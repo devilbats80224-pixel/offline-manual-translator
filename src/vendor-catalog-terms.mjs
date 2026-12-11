@@ -21,5 +21,65 @@ export const vendorCatalogs=[
  {vendor:'KLA',sources:['https://www.kla.com/wp-content/uploads/KLA_AppNote_Stylus_Profiler_Pattern_Recognition-1.pdf','https://ir.kla.com/sec-filings/all-sec-filings/content/0000319201-20-000047/klac-20200630.htm'],entries:{
   'Tencor P-7':'接觸式輪廓儀','Tencor P-17':'接觸式輪廓儀','Tencor P-170':'接觸式輪廓儀','Tencor HRP-260':'高解析接觸式輪廓儀','Surfscan SP5':'未圖案化晶圓檢測設備','Surfscan SP7':'未圖案化晶圓檢測設備','Archer Series':'影像式疊對量測設備系列','SpectraFilm F1':'光學膜厚量測設備',
  }},
+ {vendor:'Entegris 晶圓搬送與潔淨耗材',sources:['https://www.entegris.com/en/home/products/wafer-handling/wafer-processing.html','https://www.entegris.com/shop/en/USD/products/wafer-handling/wafer-processing/300-mm-front-opening-unified-pods-%28foups%29/Spectra-FOUPs/p/SpectraFOUPs','https://www.entegris.com/en/home/resources/industry-insights/targeted-contaminant-removal.html','https://www.entegris.com/en/home/our-science/by-industry/microelectronics/semiconductor/cmp.html'],entries:{
+  'Spectra FOUP':'前開式晶圓傳送盒','Spectra™ FOUP':'前開式晶圓傳送盒','A300 FOUP':'300 mm 前開式晶圓傳送盒','A300 Thick and Warped Wafer FOUP':'厚片及翹曲晶圓傳送盒','Planarcore PVA brush':'CMP 後清洗用聚乙烯醇刷','Planarcore® PVA brushes':'CMP 後清洗用聚乙烯醇刷','Wafergard gas filter':'製程氣體過濾器','FOUP door gasket':'晶圓傳送盒門密封墊','FOUP filter membrane':'晶圓傳送盒過濾膜','purge diffuser':'吹掃氣體擴散器','front purge':'前側吹掃','rear purge':'後側吹掃','CMP slurry filtration':'研磨液過濾','warped wafer handling':'翹曲晶圓搬送',
+ }},
+ {vendor:'Tokuyama 德山 半導體化學材料',sources:['https://www.tokuyama.co.jp/eng/products/electronic_materials/ipa_se.html','https://www.tokuyama.co.jp/eng/company/business.html'],entries:{
+  'IPA SE':'電子級高純度異丙醇','IPA SE series':'電子級高純度異丙醇系列','TMAH SD series':'高純度氫氧化四甲基銨系列','high-purity IPA':'高純度異丙醇','positive-type photoresist developer':'正型光阻顯影液','high-purity trichlorosilane':'高純度三氯矽烷','high-purity polycrystalline silicon':'高純度多晶矽','fumed silica for CMP':'CMP 用氣相二氧化矽',
+ }},
+ {vendor:'NITTA DuPont／Qnity CMP 耗材',sources:['https://www.nittadupont.co.jp/en/category-products/pad','https://www.dupont.com/news/qnity-and-sk-kynix-sign-long-term-cmp-pad-supply-agreement.html','https://www.sec.gov/Archives/edgar/data/2058873/000119312525142417/d942851dex991.htm'],entries:{
+  'IC1000 CMP pad':'化學機械平坦化用研磨墊','IC1000™ pad':'化學機械平坦化用研磨墊','IC1000™ series':'化學機械平坦化用研磨墊系列','VisionPad CMP pad':'化學機械平坦化用研磨墊','VisionPad™ Series':'化學機械平坦化用研磨墊系列','Ikonic CMP pad':'化學機械平坦化用研磨墊','Suba CMP pad':'化學機械平坦化用研磨墊','Optivision™ Series':'化學機械平坦化用軟質研磨墊系列','Politex CMP pad':'化學機械平坦化用研磨墊','post-CMP cleans':'化學機械平坦化後清洗',
+ }},
+ {vendor:'SUMCO 矽晶圓材料',sources:['https://www.sumcosi.com/english/products/lineup.html','https://www.sumcosi.com/english/products/process/'],entries:{
+  'polished wafer PW':'拋光晶圓','annealed wafer AW':'退火晶圓','polished silicon wafer':'拋光矽晶圓','annealed silicon wafer':'退火矽晶圓','epitaxial growth layer':'磊晶成長層','hydrogen annealing furnace':'氫氣退火爐','silicon-on-insulator wafer':'絕緣層覆矽晶圓','wafer base substrate':'晶圓基板',
+ }},
+ {vendor:'Edwards 真空與尾氣處理設備',sources:['https://www.edwardsvacuum.com/en-us/semiconductor/our-products/dry-pumps','https://www.edwardsvacuum.com/en-us/semiconductor/services/upgrades'],entries:{
+  'iXH dry pump':'乾式真空幫浦','iXM dry pump':'乾式真空幫浦','iXL dry pump':'乾式真空幫浦','iXH1210':'乾式真空幫浦','semiconductor abatement equipment':'半導體製程尾氣處理設備','harsh-duty dry pump':'嚴苛製程用乾式真空幫浦',
+ }},
+ {vendor:'MKS 氣體流量與真空量測設備',sources:['https://www.mks.com/s/semiconductor-etching-solutions/mks-handbook','https://www.mks.com/docs/ur/barainfo3.aspx','https://www.mks.com/docs/R/BaratronSelectionInstallation-AppNote.pdf'],entries:{
+  'Baratron Capacitance Manometer':'電容式壓力計','Baratron® Capacitance Manometer':'電容式壓力計','DA03B Baratron':'電容式壓力計','G Series Mass Flow Controller':'G 系列質量流量控制器','closed-loop pressure control':'閉迴路壓力控制','capacitance diaphragm gauge':'電容膜片式真空計',
+ }},
+ {vendor:'Advanced Energy 電源與匹配設備',sources:['https://www.advancedenergy.com/en-us/applications/semiconductor/','https://www.advancedenergy.com/getmedia/3cedd604-91b2-4985-9efe-55467e6f20d8/ENG-Substrate-Biasing-Sputter-Deposition-Processes-275-01.pdf'],entries:{
+  'Pinnacle III DC Power Supply':'直流電源供應器','Ascent AP Pulsed and DC Power System':'脈衝與直流電源系統','Navigator II matching network':'射頻阻抗匹配器','NavX matching network':'射頻阻抗匹配器','eVerest RF generator':'射頻電源產生器','Opti RF Power Rack':'射頻電源機櫃','substrate biasing':'基板偏壓施加','single-magnetron sputtering':'單磁控源濺鍍','dual-magnetron sputtering':'雙磁控源濺鍍',
+ }},
+ {vendor:'ASM 薄膜沉積設備',sources:['https://www.asm.com/our-technology-products/ald'],entries:{
+  'EmerALD XP':'原子層沉積製程模組','Pulsar ALD module':'高介電常數薄膜用原子層沉積模組','XP8 JQCM':'電漿輔助式原子層沉積設備','XP8® JQCM™':'電漿輔助式原子層沉積設備','conformal dielectric layer':'共形介電層',
+ }},
+ {vendor:'SCREEN 清洗與塗布顯影設備',sources:['https://www.screen.co.jp/spe/en/products/300','https://www.screen.co.jp/spe/en/process','https://hdjp-corporateweb-files-spe.screen.co.jp/6117/4122/0298/SPE_GeneralCatalog_Digital_EC_2503.pdf'],entries:{
+  'SU-3400':'單片式晶圓清洗設備','SU-3300':'單片式晶圓清洗設備','SU-3200':'單片式晶圓清洗設備','SU-2000':'單片式晶圓清洗設備','FC-3100':'濕式製程設備','SP-2100':'旋轉式晶圓處理設備','SS-80EX':'旋轉刷洗設備','SC-80EX':'噴霧塗布設備','RF-300EX':'塗布顯影設備','RF-200EX':'塗布顯影設備','DT-3000':'塗布顯影設備','ZI-2000':'晶圓圖案檢測設備',
+ }},
+ {vendor:'EBARA 荏原研磨設備',sources:['https://www.ebara.com/global-en/products/FREX/','https://ebara.com/global-en/products/FREX300XA/','https://www.ebara.com/global-en/technical-personnel/'],entries:{
+  'F-REX CMP system':'晶圓化學機械平坦化設備','FREX300XA':'晶圓化學機械平坦化設備','bevel polishing tape':'晶圓斜邊研磨帶','CMP post-cleaning':'化學機械平坦化後清洗',
+ }},
+ {vendor:'Nikon 微影設備',sources:['https://www.nikon.com/business/semi/lineup/','https://www.nikon.com/company/news/2023/1206_01/','https://www.nikon.com/company/news/2025/0925_01/'],entries:{
+  'NSR-S636E':'氟化氬浸潤式掃描曝光機','NSR-S333F':'氟化氬掃描曝光機','NSR-S322F':'氟化氬掃描曝光機','NSR-2205iL1':'i 線步進式曝光機','Litho Booster':'獨立式晶圓對位站','mix and match overlay':'跨機台疊對',
+ }},
+ {vendor:'Canon 微影設備',sources:['https://global.canon/en/product/indtech/semicon/','https://global.canon/en/product/indtech/semicon/fpa1200nz2c.html','https://global.canon/en/product/indtech/semicon/fpa6300es6a.html'],entries:{
+  'FPA-1200NZ2C':'奈米壓印微影設備','FPA-6300ES6a':'氟化氪曝光機','FPA-6400ES6a':'氟化氪曝光機','FPA-3030i6':'i 線步進式曝光機','nanoimprint lithography equipment':'奈米壓印微影設備','nanoimprint mask':'奈米壓印光罩',
+ }},
+ {vendor:'Hitachi High-Tech 日立高科量測與檢查設備',sources:['https://www.hitachi-hightech.com/global/en/products/semiconductor-manufacturing/','https://www.hitachi-hightech.com/in/en/products/semiconductor-manufacturing/cd-sem/metrology-solution/semi-cg7300.html','https://www.hitachi-hightech.com/us/en/products/semiconductor-manufacturing/cd-sem/inspection-solution/di2800.html'],entries:{
+  'CG7300':'關鍵尺寸掃描電子顯微鏡','DI2800':'暗視野晶圓缺陷檢測設備','dark field wafer defect inspection':'暗視野晶圓缺陷檢測','defect review SEM':'缺陷複檢掃描電子顯微鏡','CD-SEM tool matching':'關鍵尺寸電子顯微鏡機台間匹配',
+ }},
+ {vendor:'DISCO 晶圓切割、研磨與拋光設備',sources:['https://disco.co.jp/eg/solution/charged/index.html','https://www.disco.co.jp/jp/products/dicer/dfd6362.html','https://www.disco.co.jp/eg/solution/testcut/'],entries:{
+  'DFD6362':'全自動晶圓切割機','DFD6341':'晶圓切割機','DFG8540':'晶圓研磨設備','DGP8761':'晶圓研磨與拋光設備','DFL7161':'雷射切割設備','DFL7262':'雷射切割設備','DFP8140':'晶圓拋光設備','TAIKO grinder':'保留外周環的晶圓研磨設備',
+ }},
+ {vendor:'Nova 光學與材料量測設備',sources:['https://www.novami.com/products/products-overview','https://www.novami.com/nova-product-category/materials-metrology/'],entries:{
+  'Nova Metrion':'線上二次離子質譜量測設備','Nova Metrion®':'線上二次離子質譜量測設備','Nova Elipson':'線上拉曼光譜量測設備','Nova Elipson®':'線上拉曼光譜量測設備','integrated optical metrology':'整合式光學量測','standalone optical metrology':'獨立式光學量測',
+ }},
+ {vendor:'Axcelis 離子植入設備',sources:['https://www.axcelis.com/products/purion-xe-series-high-energy-ion-implantation/','https://www.axcelis.com/products/purion-h-high-current-ion-implantation/','https://www.axcelis.com/products/purion-m-mid-current-ion-implantation/','https://www.axcelis.com/products/medium-energy/'],entries:{
+  'Purion H':'高束流離子植入設備','Purion H6':'高束流離子植入設備','Purion H200':'高束流中能量離子植入設備','Purion M':'中束流離子植入設備','Purion XE':'高能量離子植入設備','Purion VXE':'高能量離子植入設備','Purion XEmax':'高能量離子植入設備','RF LINAC beamline':'射頻直線加速器束線','angular energy filter':'角度能量過濾器','photoresist outgassing':'光阻逸氣',
+ }},
+ {vendor:'信越化學 Shin-Etsu 光罩與光阻材料',sources:['https://www.shinetsu.co.jp/en/products/electronics-materials/photomask-blanks/','https://www.shinetsu.co.jp/en/products/electronics-materials/photoresist/'],entries:{
+  'OMOG blanks':'玻璃基板不透明鉬矽光罩基材','Opaque MoSi on Glass':'玻璃基板不透明鉬矽薄膜','half-tone phase shift photomask blank':'半色調相移光罩基材','light-shielding thin film':'遮光薄膜','synthetic quartz substrate':'合成石英基板','chromium binary photomask blank':'鉻系二元光罩基材',
+ }},
+ {vendor:'Besi 先進封裝與晶粒接合設備',sources:['https://www.besi.com/products-technology/product-details/product/datacon-2200-evo/','https://www.besi.com/products-technology/product-details/productgroup/multi-module-attach/','https://www.besi.com/products-technology/product-details/productgroup/hybrid-bonding/'],entries:{
+  'Datacon 2200 evo':'多模組晶粒接合設備','Datacon 2200 evo advanced':'多模組晶粒接合設備','Datacon 2200 evo hF':'高接合力多晶粒接合設備','Datacon 2200 evo hS':'多模組晶粒接合設備','Datacon 8800 CHAMEO ultra plus AC':'混合接合設備','multi module attach':'多模組貼裝','closed loop bond-force':'閉迴路接合力控制','automatic tool changer':'自動換工具機構','die placement accuracy':'晶粒放置精度',
+ }},
+ {vendor:'Advantest 愛德萬 半導體測試設備',sources:['https://www.advantest.com/en/products/semiconductor-test-system/soc/v93000/','https://www.advantest.com/document/en/investors/ir-library/investors-guide/Investors_Guide_2407E.pdf'],entries:{
+  'V93000':'系統單晶片測試平台','V93000 EXA Scale':'系統單晶片測試平台','T2000 SoC test system':'系統單晶片測試設備','T5503HS2':'高速 DRAM 測試設備','MPT3000HVM':'高量產 SSD 系統級測試設備','high pin count wafer sort':'高腳位數晶圓測試篩選',
+ }},
+ {vendor:'Teradyne 半導體測試設備',sources:['https://www.teradyne.com/semiconductor-testing/','https://www.teradyne.com/products/ultraflexplus/','https://www.teradyne.com/product-security/'],entries:{
+  'UltraFLEXplus':'系統單晶片測試平台','UltraFLEX test system':'半導體測試設備','J750 test system':'數位與混合訊號測試設備','Magnum memory test':'記憶體測試平台','parallel memory testing':'平行記憶體測試','test coverage':'測試涵蓋率',
+ }},
 ];
 export const vendorCatalogGlossary=vendorCatalogs.map(p=>'# '+p.vendor+' 原廠型錄\n'+Object.entries(p.entries).map(([en,zh])=>en+' = '+zh).join('\n')).join('\n\n');
