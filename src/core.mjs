@@ -165,6 +165,15 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(safe!==null)return {text:safe,caution,review:false};
   const label=catalogIdentity(source,terms);
   if(label!==null)return {text:label,caution,review:false};
+  // A preposed “using” clause names the material, not the part to wet.
+  const wiping=source.trim().match(/^using\s+(?:an?\s+|the\s+)?lightly dampened\s+([A-Za-z0-9®™ -]+?)\s*,?\s+wipe\s+(?:the\s+)?([A-Za-z0-9®™ -]+)[.]?$/iu);
+  if(wiping){
+    const material=readSupplyLabel(wiping[1])??catalogIdentity(wiping[1],terms);
+    const component=catalogIdentity(wiping[2],terms);
+    if(material&&component&&/[\p{Script=Han}]/u.test(material)&&/[\p{Script=Han}]/u.test(component)){
+      return {text:'用稍微沾濕的'+material+'擦拭'+component+'。',caution:true,review:false};
+    }
+  }
   const shown=source.trim().match(/^The\s+(.+?)\s+is shown in this figure[.]?$/iu);
   if(shown){
     const what=catalogIdentity(shown[1],terms);

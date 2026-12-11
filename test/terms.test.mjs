@@ -368,3 +368,11 @@ test('supplier fluid names and packaging structures preserve their distinct mean
   assert.equal(await exact('wafer edge trimming'),'晶圓邊緣修整（wafer edge trimming）');
  }
 });
+test('normal maintenance language reads the dampened material as the instrument, not the part',async()=>{
+ const noModel=()=>{throw Error('Reviewed assembly-cleaning clause should parse deterministically');};
+ const x=await renderText('Using lightly dampened UltraSOLV® Sponge wipe Degas Heater (See Fig 7)',fab,noModel);
+ assert.equal(x.text,'用稍微沾濕的無塵清潔海綿（UltraSOLV® Sponge）擦拭除氣加熱器（Degas Heater）（見圖 7）。');
+ assert.equal(x.caution,true);
+ const y=await renderText('Using a lightly dampened cleanroom wiper, wipe the chamber lid.',new Map([['cleanroom wiper','無塵擦拭布'],['chamber lid','腔室上蓋']]),noModel);
+ assert.equal(y.text,'用稍微沾濕的無塵擦拭布（cleanroom wiper）擦拭腔室上蓋（chamber lid）。');
+});
