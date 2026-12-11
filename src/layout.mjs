@@ -2,6 +2,7 @@ import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
+import {rasterBounds,hitsRaster} from './pdf-image-bounds.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
 const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
@@ -158,56 +159,68 @@ async function pdf(buffer,progress){
   return {sections,notes:'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
-    for(const s of sections) {
-      const page=out.getPage(s.p-1),v=s.view;
-      for(const t of s.units) {
-        if(!t.tr||t.tr===t.orig)continue;
-        if(t.boxes.some(b=>b.noOverlay)){
-          const record={page:s.p,state:'unsupported-layout',reason:'旋轉頁或非水平文字',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
-          overflow.push(record);layout.push(record);continue;
-        }
-        // Use individual original line rectangles, preserving nearby diagram regions.
-        const c=window.document.createElement('canvas'),scale=2.5;
-        const m=c.getContext('2d');
-        const font=x=>(x*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-        const glyphs=t.tr.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
-        const draw=[];
-        let found=false, fittedAt;
-        for(const ratio of [1,.93,.86,.79,.72,.65]){
-          draw.length=0;let at=0;
-          for(const box of t.boxes){
-            const size=box.h*ratio, max=box.w*scale-.6;
-            if(size<4.8||max>6400||box.h*scale>1200)break;
-            m.font=font(size);
-            let so='';
-            while(at<glyphs.length&&m.measureText(so+glyphs[at]).width<=max){so+=glyphs[at++];}
-            draw.push({box,s:so.trim(),size});
+    const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+    try {
+      const sourceDoc=await renderTask.promise;
+      for(const s of sections) {
+        const page=out.getPage(s.p-1),v=s.view;
+        if(!s.units.some(u=>u.tr&&u.tr!==u.orig))continue;
+        const originalPage=await sourceDoc.getPage(s.p);
+        const photoRegions=rasterBounds(await originalPage.getOperatorList(),pdfjs.OPS);
+        originalPage.cleanup();
+        for(const t of s.units) {
+          if(!t.tr||t.tr===t.orig)continue;
+          if(t.boxes.some(b=>b.noOverlay)){
+            const record={page:s.p,state:'unsupported-layout',reason:'旋轉頁或非水平文字',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
           }
-          if(at===glyphs.length&&draw.length===t.boxes.length){found=true;fittedAt=ratio;break;}
-        }
-        const originalLines=t.boxes.length;
-        const integralWidth=Math.max(...t.boxes.map(b=>b.w))*scale-.6;
-        m.font=font(Math.max(4.8,Math.min(...t.boxes.map(b=>b.h))));
-        const linesAtOriginalSize=estimatedLines(glyphs,integralWidth,x=>m.measureText(x).width);
-        if(!found){
-          const record={page:s.p,source:t.orig,translation:t.tr,state:'overflow',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
-          overflow.push(record);layout.push(record);continue;
-        }
-        const usedLines=draw.filter(x=>x.s).length;
-        if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
-        for(const {box,s:line,size} of draw){
-          c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
-          const g=c.getContext('2d');
-          g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
-          if(line){g.fillStyle='#111';g.font=font(size);g.textBaseline='alphabetic';g.fillText(line,.2,c.height*.79);}
-          const png=await new Promise(r=>c.toBlob(r,'image/png'));
-          if(!png)throw Error('無法排版第 '+s.p+' 頁。');
-          const img=await out.embedPng(new Uint8Array(await png.arrayBuffer()));
-          page.drawImage(img,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale});
-        }
+          // Use individual original line rectangles, preserving nearby diagram regions.
+          const c=window.document.createElement('canvas'),scale=2.5;
+          const m=c.getContext('2d');
+          const font=x=>(x*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+          if(hitsRaster(t.boxes,photoRegions,scale)){
+            const record={page:s.p,state:'image-overlap',reason:'譯文會蓋住原圖；改看中英閱讀版',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
+          const glyphs=t.tr.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
+          const draw=[];
+          let found=false, fittedAt;
+          for(const ratio of [1,.93,.86,.79,.72,.65]){
+            draw.length=0;let at=0;
+            for(const box of t.boxes){
+              const size=box.h*ratio, max=box.w*scale-.6;
+              if(size<4.8||max>6400||box.h*scale>1200)break;
+              m.font=font(size);
+              let so='';
+              while(at<glyphs.length&&m.measureText(so+glyphs[at]).width<=max){so+=glyphs[at++];}
+              draw.push({box,s:so.trim(),size});
+            }
+            if(at===glyphs.length&&draw.length===t.boxes.length){found=true;fittedAt=ratio;break;}
+          }
+          const originalLines=t.boxes.length;
+          const integralWidth=Math.max(...t.boxes.map(b=>b.w))*scale-.6;
+          m.font=font(Math.max(4.8,Math.min(...t.boxes.map(b=>b.h))));
+          const linesAtOriginalSize=estimatedLines(glyphs,integralWidth,x=>m.measureText(x).width);
+          if(!found){
+            const record={page:s.p,source:t.orig,translation:t.tr,state:'overflow',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
+          const usedLines=draw.filter(x=>x.s).length;
+          if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          for(const {box,s:line,size} of draw){
+            c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
+            const g=c.getContext('2d');
+            g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+            if(line){g.fillStyle='#111';g.font=font(size);g.textBaseline='alphabetic';g.fillText(line,.2,c.height*.79);}
+            const png=await new Promise(r=>c.toBlob(r,'image/png'));
+            if(!png)throw Error('無法排版第 '+s.p+' 頁。');
+            const img=await out.embedPng(new Uint8Array(await png.arrayBuffer()));
+            page.drawImage(img,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale});
+          }
 
+        }
       }
-    }
+    }finally{await renderTask.destroy();}
     return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout};
   }};
 }

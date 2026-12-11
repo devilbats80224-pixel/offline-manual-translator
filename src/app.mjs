@@ -167,7 +167,7 @@ $('save').onclick=async()=>{
     const ext=j.file.name.split('.').at(-1).toLowerCase();
     const suffix=j.protected&&!j.overflow.length?'_繁中_保留操作原文':draftSuffix(j.sections,j.overflow.length);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
-    status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 行尚須排版。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
+    status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
     if(j.protected)status($('status').textContent+' '+j.protected+' 處操作指令保留英文；中英閱讀版可對照。');
   }catch(e){status('匯出失敗：'+e.message,true);}
   finally{loading=false;redraw();}

@@ -39,9 +39,13 @@ try{
  cautionPage.drawText(caution,{x:10,y:110,font:nf,size:12});
  const rotatePage=narrow.addPage([400,150]);
  rotatePage.drawText('Rotated caption',{x:100,y:20,font:nf,size:12,rotate:degrees(90)});
+ const photoPage=narrow.addPage([400,150]), photoLabel='Removed heater assembly';
+ const photo=await narrow.embedPng(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMBAAZ/h1sAAAAASUVORK5CYII=','base64'));
+ photoPage.drawImage(photo,{x:15,y:34,width:260,height:100});
+ photoPage.drawText(photoLabel,{x:60,y:90,font:nf,size:12});
  const terms=defaultTerms('fab');
  const narrowFile=new File([await narrow.save()],'narrow.pdf',{type:'application/pdf'});
- const narrowWork=await makeWorkspace([{file:narrowFile,glossary:terms,sections:[{label:'PDF 第 1 頁',lines:['OK'],result:['保護蓋必須確認沒有變形和破裂'],caution:false,review:false},{label:'PDF 第 2 頁',lines:[caution],result:['請先卸載光罩。'],caution:false,review:false},{label:'PDF 第 3 頁',lines:['Rotated caption'],result:['旋轉的圖說'],caution:false,review:false}]}],terms,'fab');
+ const narrowWork=await makeWorkspace([{file:narrowFile,glossary:terms,sections:[{label:'PDF 第 1 頁',lines:['OK'],result:['保護蓋必須確認沒有變形和破裂'],caution:false,review:false},{label:'PDF 第 2 頁',lines:[caution],result:['請先卸載光罩。'],caution:false,review:false},{label:'PDF 第 3 頁',lines:['Rotated caption'],result:['旋轉的圖說'],caution:false,review:false},{label:'PDF 第 4 頁',lines:[photoLabel],result:['已拆下的加熱器組件'],caution:false,review:false}]}],terms,'fab');
  await reader.locator('#workspace-open').setInputFiles({name:'narrow.paperflow',mimeType:'application/octet-stream',buffer:Buffer.from(await narrowWork.arrayBuffer())});
  await reader.waitForFunction(()=>document.querySelector('#filename').textContent==='narrow.pdf');
  const pdfDl=reader.waitForEvent('download');
@@ -61,6 +65,9 @@ try{
  assert.equal(report[0].fontPercent,null);
  assert.deepEqual([report[1].page,report[1].state],[3,'unsupported-layout']);
  assert.equal(restored.getPages()[2].node.Contents().toString(),rotatePage.node.Contents().toString());
+ assert.deepEqual([report[2]?.page,report[2]?.state],[4,'image-overlap'],'Never cover a reference photo with an opaque translation block');
+ assert.equal(restored.getPages()[3].node.Contents().toString(),photoPage.node.Contents().toString(),'Keep the original photo and label content');
+ assert.match(await reader.locator('#results').textContent(),/已拆下的加熱器組件/u,'The existing reading view retains the photo label translation');
  const stepper=await c.newPage();
  const fakeTranslate=()=>Object.defineProperty(globalThis,'Translator',{value:{availability:async()=> 'available',create:async()=>({translate:async s=>s+"測試"})}});
  await stepper.addInitScript(fakeTranslate);
@@ -73,7 +80,7 @@ try{
  await stepper.locator('#go').click();
  await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已完成一頁')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await stepper.locator('#status').textContent(),/已完成一頁/u);
- assert.equal(await stepper.locator('#count').textContent(),'1 / 3');
+ assert.equal(await stepper.locator('#count').textContent(),'1 / 4');
  assert.ok(await stepper.locator('#save').isDisabled(),'Partial file must not be exported as complete');
  const saved=stepper.waitForEvent('download');
  await stepper.locator('#workspace-save').click();
@@ -81,12 +88,12 @@ try{
  const reopen=await c.newPage();await reopen.addInitScript(fakeTranslate);
  await reopen.goto(pathToFileURL(name).href);
  await reopen.locator('#workspace-open').setInputFiles({name:'stepwise.paperflow',mimeType:'application/octet-stream',buffer:await fs.readFile(stepSnapshot)});
- await reopen.waitForFunction(()=>document.getElementById('count').textContent==='1 / 3');
+ await reopen.waitForFunction(()=>document.getElementById('count').textContent==='1 / 4');
  await reopen.locator('#prep').click();
  await reopen.waitForFunction(()=>document.getElementById('status').textContent.includes('已啟用')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await reopen.locator('#status').textContent(),/已啟用/u);
  await reopen.locator('#go').click();
- await reopen.waitForFunction(()=>document.getElementById('count').textContent==='3 / 3');
+ await reopen.waitForFunction(()=>document.getElementById('count').textContent==='4 / 4');
  assert.ok(await reopen.locator('#save').isEnabled(),'Resumed document can be exported only when all pages are done');
  assert.deepEqual(attempted,[]);
  console.log('LAYOUT AND RESUME: local workflow verified');
