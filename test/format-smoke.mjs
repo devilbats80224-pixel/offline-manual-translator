@@ -10,14 +10,14 @@ import {createHash} from 'node:crypto';
 const t='Degas Heater AB-042';
 const docxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
- 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+ 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
  'word/media/mock.bin':'identity_for_graphic_fixture',
 };
 const xlsxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>',
  'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Main" sheetId="1"/></sheets></workbook>',
  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
- 'xl/worksheets/sheet1.xml':'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="39"/></cols><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" s="7"><f>SUM(C1:C5)</f><v>42</v></c><c r="C1"><v>2.5</v></c><c r="D1" t="inlineStr"><is><t>Inspect the Shaft</t></is></c></row></sheetData></worksheet>',
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="39"/></cols><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" s="7"><f>SUM(C1:C5)</f><v>42</v></c><c r="C1"><v>2.5</v></c><c r="D1" t="inlineStr"><is><t>Inspect the Shaft</t></is></c><c r="E1" t="inlineStr"><is><t>Target</t></is></c></row></sheetData></worksheet>',
  'xl/sharedStrings.xml':'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>'+t+'</t></si></sst>',
  'xl/styles.xml':'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font/></fonts></styleSheet>',
 };
@@ -50,14 +50,14 @@ try {
  // The default path requires exactly one action: selecting files.
  try{
   await page.waitForFunction(()=>document.querySelectorAll('#queue .doc-tab').length===3&&
-   [...document.querySelectorAll('#queue .doc-tab')].every(b=>b.textContent.includes('完成'))&&document.querySelector('#stop').disabled,{},{timeout:Number(process.env.AUTO_SMOKE_TIMEOUT??60000)});
+   [...document.querySelectorAll('#queue .doc-tab')].every(b=>b.dataset.stage==='ready')&&document.querySelector('#stop').disabled,{},{timeout:Number(process.env.AUTO_SMOKE_TIMEOUT??60000)});
  }catch(e){
   throw Error('Automatic file translation did not complete. Expected three completed documents without pressing start. Actual: '+await readState(),{cause:e});
  }
  assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
  assert.ok(await page.locator('#results pre').count()>0);
  for(const [name,b] of inputs){
-  await page.getByRole('button',{name:new RegExp(name+'.*完成')}).click();
+  await page.locator('.doc-tab').filter({hasText:name}).click();
   if(!name.endsWith('.pdf'))assert.equal(await page.locator('#pdf-compare-open').isVisible(),false);
   const translated=await page.locator('#results pre').allTextContents();
   assert.ok(translated.some(x=>x.includes('除氣加熱器（Degas Heater）')&&x.includes('AB-042')),JSON.stringify(translated));
@@ -66,10 +66,13 @@ try {
   const f=await dl;
   const bytes=await fs.readFile(await f.path());
   if(name.endsWith('docx')){
+   assert.match(translated.join(' '),/標靶（Target）/u);
+   assert.match(translated.join(' '),/依正確程序及安全規範，從加熱器總成（Heater Assembly）拆下除氣加熱器（Degas Heater）的升降環（Lift Ring）（見圖 1、2）。/u);
    const z=unzipSync(bytes),xml=strFromU8(z['word/document.xml']);
    assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);assert.match(xml,/Do not remove the Coil/u);assert.match(xml,/塗布顯影設備（LITHIUS Pro™ Z）/u);assert.match(xml,/金屬氧化物光阻（metal oxide resist）/u);
    assert.equal(strFromU8(z['word/media/mock.bin']),docxSrc['word/media/mock.bin']);
   }else if(name.endsWith('xlsx')){
+   assert.match(translated.join(' '),/靶材（Target）/u);
    const z=unzipSync(bytes),sheet=strFromU8(z['xl/worksheets/sheet1.xml']);
    assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/除氣加熱器（Degas Heater）/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
   }else{
@@ -85,7 +88,7 @@ try {
   console.log(name,'offline file-format verified',bytes.length);
  }
  // Same document/page toggle, then registered split view of the exact exported PDF.
- await page.getByRole('button',{name:/synthetic.pdf.*完成/u}).click();
+ await page.locator('.doc-tab').filter({hasText:'synthetic.pdf'}).click();
  const headings=await page.locator('#results h3').allTextContents();
  await page.locator('#view-source').click({timeout:4000});
  assert.match(await page.locator('#results pre[data-side="source"]').first().innerText(),/The Degas Heater AB-042/u);
@@ -120,7 +123,7 @@ try {
  await reader.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回')||document.querySelector('#status').dataset.bad==='true');
  assert.match(await reader.locator('#status').textContent(),/已讀回/u);
  assert.equal(await reader.locator('#queue .doc-tab').count(),3);
- await reader.getByRole('button',{name:/synthetic.xlsx.*完成/u}).click();
+ await reader.locator('.doc-tab').filter({hasText:'synthetic.xlsx'}).click();
  assert.match(await reader.locator('#results pre').first().textContent(),/除氣加熱器（Degas Heater）/u);
  assert.ok(await reader.locator('#save').isEnabled(),'Closed/reopened workspace can export without retranslating');
  assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);

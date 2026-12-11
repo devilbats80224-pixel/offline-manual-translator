@@ -55,3 +55,7 @@ TEL（東京威力科創）：[台灣官網](https://www.tel.com/about/tw/)、[�
 
 - [JSR 電子材料](https://www.jsr.co.jp/jsr_e/products/em/biz/)與[旋塗式硬遮罩](https://www.jsr.co.jp/jsr_e/news/0000049.shtml)：微影材料分金屬氧化物光阻、化學增幅型光阻及多層硬遮罩；封裝另列厚膜電鍍用光阻與感光型介電材料。
 - [Technoprobe 探針技術](https://www.technoprobe.com/technologies-and-products/our-technologies)：區分懸臂探針卡、垂直式微機電探針技術與成品測試板。
+
+## 選檔時判斷用語與圖片路徑
+
+預設一批內每份檔案分開看內文，不靠檔名選詞庫；黃光至少需要兩組獨立線索，單見品牌、Target 或 track 不切換，沒有足夠線索才回共用設備詞。手動指定術語保持優先。完整版自動翻文字層並辨識 PDF 點陣圖；沒文字層的掃描 PDF 直接走辨識。已辨識的圖中文字可一起下載中英對照；不保證能在不蓋原圖的前提下替換每個原標籤。流程測試必須和不同製程的真實整份手冊驗收分開。

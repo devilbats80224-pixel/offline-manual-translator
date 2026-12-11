@@ -141,3 +141,12 @@ test('an unresolved safety-prefaced action is not emitted as a translated instru
  assert.equal(r.untranslated,true);
  assert.equal(r.text,source);
 });
+test('a PDF run combining duration, consumable list and recovery value keeps both times',async()=>{
+ const r=await renderText('1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE® and MiraSWABS® Recovery time: 24 hours',terms,noModel);
+ assert.match(r.text,/^作業時間 1 小時，使用.+。機台恢復時間：24 小時。$/u);
+ for(const x of ['Diamond ScrubPAD','ScrubWRIGHT™ Pen','MiraWIPE®','MiraSWABS®'])assert.ok(r.text.toLowerCase().includes(x.toLowerCase()),r.text);
+ assert.equal(r.untranslated,undefined);
+ const source='1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE® and MiraSWABS® Recovery time: 24 hours';
+ assert.equal(compactPdfHeading(source,r.text),'作業 1 小時，使用Diamond ScrubPAD、ScrubWRIGHT™ Pen、MiraWIPE®、MiraSWABS®。恢復時間：24 小時。');
+ assert.equal(compactPdfHeading(source,'機台恢復時間：12 小時'),null);
+});

@@ -46,5 +46,5 @@ export async function readWorkspace(f){
     return {file,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:readReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000)};
   });
   if(offset!==f.size)throw Error('快照有未辨識的尾端資料。');
-  return {jobs,glossary:clean(h.glossary,85000),preset:h.preset==='litho'?'litho':'fab'};
+  return {jobs,glossary:clean(h.glossary,85000),preset:['auto','litho'].includes(h.preset)?h.preset:'fab'};
 }

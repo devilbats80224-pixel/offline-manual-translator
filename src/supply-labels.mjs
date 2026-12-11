@@ -55,10 +55,10 @@ export function readSupplyLabel(input){
  if(kit)return kit[1]+' 除氣腔室保養套件，料號：'+kit[2];
  const withTools=t.match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+)$/iu);
  if(withTools){
-  const recovery=withTools[2].match(/\s+Recovery time\s*:\s*$/iu);
+  const recovery=withTools[2].match(/\s+Recovery time\s*:\s*(?:(\d+(?:\.\d+)?)\s*hours?\.?)?$/iu);
   const raw=recovery?withTools[2].slice(0,recovery.index):withTools[2];
   const names=raw.split(/,?\s+and\s+|,\s*/iu).map(x=>description(x));
-  if(names.length>1&&names.every(Boolean))return '作業時間 '+withTools[1]+' 小時，使用'+names.join('、')+'。'+(recovery?'機台恢復時間：':'');
+  if(names.length>1&&names.every(Boolean))return '作業時間 '+withTools[1]+' 小時，使用'+names.join('、')+'。'+(recovery?'機台恢復時間：'+(recovery[1]?recovery[1]+' 小時。':''):'');
  }
  const and=t.match(/^and\s+(MiraSWABS?|MiraWIPES?)[®™]?$/iu);
  if(and)return '及'+description(and[1]);
@@ -91,6 +91,14 @@ export function readSupplyLabel(input){
  return description(t);
 }
 export function compactPdfHeading(source,translated){
+ // Only discard the explanatory Chinese gloss of brand names, never their
+ // identity, specifications, quantities, or the maintenance duration.
+ const run=source.trim().match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+?)\s+Recovery time\s*:\s*(?:(\d+(?:\.\d+)?)\s*hours?\.?)?$/iu);
+ if(run&&translated===readSupplyLabel(source)){
+   const names=run[2].split(/,?\s+and\s+|,\s*/iu);
+   if(names.length>1&&names.every(x=>description(x)))
+     return '作業 '+run[1]+' 小時，使用'+names.join('、')+'。恢復時間：'+(run[3]?run[3]+' 小時。':'');
+ }
  if(/^CushionPAD[®™]? and Degas Heater lift ring$/iu.test(source.trim())&&translated===readSupplyLabel(source))return '泡棉防護墊與除氣加熱器升降環';
  if(/^Degas Heater(?: lift ring)?$/iu.test(source.trim())){
   const shorter=translated.replace(/（(?:Degas Heater|Lift Ring)）\s*/giu,'');

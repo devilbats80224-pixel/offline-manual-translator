@@ -342,7 +342,7 @@ diagnostic test = 診斷測試
 functional test = 功能測試`;
 
 export function defaultTerms(profile){
-  if(profile==='fab')return fabGlossary;
+  if(profile!=='litho')return fabGlossary;
   const extra=new Map(lithographyGlossary.split('\n').filter(x=>x.includes(' = ')).map(l=>[l.split(' = ')[0].toLowerCase(),l]));
   const base=fabGlossary.split('\n').filter(x=>!x.includes(' = ')||!extra.has(x.split(' = ')[0].toLowerCase())).join('\n');
   return base+'\n\n'+lithographyGlossary;

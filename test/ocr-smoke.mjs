@@ -31,7 +31,7 @@ try{
  assert.match(await state(),/已啟用/u);
  assert.ok(await pg.locator('#ocr').isEnabled(),'PDF image OCR control should be available');
  await pg.locator('#page-step').check();
- await pg.locator('#ocr').click();
+ await pg.locator('#ocr').dispatchEvent('click');
  await until('已辨識 1 / 2');
  assert.match(await state(),/已辨識 1 \/ 2/u,await state());
  const save=pg.waitForEvent('download');await pg.locator('#workspace-save').click();
@@ -42,7 +42,7 @@ try{
  await until('已讀回');
  assert.equal(await pg.locator('#ocr-results section').count(),1);
  await pg.locator('#prep').dispatchEvent('click');await until('已啟用');
- await pg.locator('#ocr').click();
+ await pg.locator('#ocr').dispatchEvent('click');
  await until('已辨識 2 / 2');
  assert.match(await state(),/已辨識 2 \/ 2/u,await state());
  const panels=pg.locator('#ocr-results section');
@@ -53,6 +53,17 @@ try{
  const dl=pg.waitForEvent('download');
  await pg.locator('#ocr-save').click();
  assert.match(await readFile(await (await dl).path(),'utf8'),/除氣加熱器/u);
+ // Fresh profile, default controls: a mixed PDF must start OCR without a second click.
+ await pg.close();pg=await open();
+ await pg.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
+ await pg.locator('#file').setInputFiles({name:'fresh-mixed.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
+ await until('已辨識 2 / 2');
+ assert.match(await state(),/已辨識 2 \/ 2/u);
+ assert.match(await pg.locator('#ocr-results').textContent(),/除氣加熱器/u);
+ const combined=pg.waitForEvent('download');await pg.locator('#reading').click();
+ const both=await readFile(await (await combined).path(),'utf8');
+ assert.match(both,/This is page one[.]/u);
+ assert.match(both,/DEGAS HEATER/u);
  // Synthetic Group 4 mask in a JBIG2 region, generated from the words DEGAS HEATER.
  const jbig2=Buffer.from('AAAAATAAAQAAABMAAAMgAAAAoAAAAAAAAAAAAAAAAAAAAiYAAQAAAeUAAAMgAAAAoAAAAAAAAAAAAAEmoEwGr////////////////+QyCQQPDOfIZYQhmCQIpw0zMGsGQ0uIZnEEEiDeZA8xIiKOUgF4INMIP9MhnK+D4enhP/+Hw8InEDtGYr/v4fPBgOeBsCBtUEG/ngV/PBqHgXfg3oJvSb/yGp3hvw3pPdP/f7+G9JtHurf6Pf9v2+m/r//9/fSdK1b/Sv+/vS9//3/f39v////9vS0r/9K////fH/f/9v3+////9K0r/0r///He/9////b//+vb6SuH+lf6/6+wf////7zWDZ/f9L/0rYP9K/0v5AxfsH8gYMfkDD0v/Vww49X/CX/1Yb+r+IX/+GH//C/ngapDPWrg3zwa9+eDUD//qyDTrPBmer+//4wf+P54MP/9MN/p/h/S7IZvYf//b/39v////0eDO3/R4M7/b//////9LvV3/V/3/36v/q//0vXyJ/////t6v/6v/fpetX/9X/+u3+3X///pdqr/+r/v6W2tXa/1f/6W2ji+2l///4S211dtf1f+/BLhhLq2Gl/V//FSJA4YX9hhL5Ei/IkJ+FsQtXYhfq/78Fhrq2v6v++QYZsMLXBhfr/+IgwQ7gwQiO+IjiIiIj//////////////////8AEAEAAAAAMxAAEAAAAA','base64');
  const scanned=await PDFDocument.create(),scanPage=scanned.addPage([500,500]);
