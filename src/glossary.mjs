@@ -247,7 +247,22 @@ defect inspection = 缺陷檢測
 e-beam inspection = 電子束檢測
 optical inspection = 光學檢測
 measurement recipe = 量測配方
-scan range = 掃描範圍`;
+scan range = 掃描範圍
+
+# Foamtec 原廠型錄：清潔耗材依產品功能翻譯
+Diamond ScrubPAD = 鑽石研磨墊
+Diamond ScrubBELT = 鑽石研磨帶
+ScrubPAD = 清潔研磨墊
+ScrubBELT = 清潔研磨帶
+ScrubWRIGHT = 腔室細部清潔工具
+CushionPAD = 泡棉防護墊
+UltraSOLV Sponge = 無塵清潔海綿
+UltraSOLV Swab = 無塵泡棉清潔棉棒
+UltraSOLV Wiper = 無塵泡棉擦拭片
+MiraSWAB = 超細纖維無塵清潔棉棒
+MiraSWABS = 超細纖維無塵清潔棉棒
+MiraWIPE = 超細纖維無塵布
+MiraWIPES = 超細纖維無塵布`;
 
 export const lithographyGlossary = `# ASML、黃光、疊對量測
 lithography = 微影

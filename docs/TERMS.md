@@ -6,7 +6,7 @@
 - [Lesker Vacuum Basics](https://www.lesker.com/newweb/technical_info/vacuumtech/pressure_00_basicconcept.cfm)、[Advanced Energy RF 功率資料](https://www.advancedenergy.com/ja-jp/about/news/blog/understanding-forward-and-reflected-power-in-rf-systems/)、[Foamtec Endura Degas PM PDF](https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-degas-3rd-gen.pdf)、[Yale KLA P-7 SOP](https://research.yale.edu/documents/kla-p-7-sop)：保養、真空、電源、量測。
 - 同詞不同域用兩個預設：`Target` 在 PVD 為靶材，在 ASML／量測為標靶；較長詞優先。未經核對不要把詞庫翻譯視為維修指令。
 
-目前薄膜／PM 預設 238 個詞條，ASML／黃光／量測組合 306 個（含共用詞）。如英文在原句辨識不到或材質、符號不確定，請對讀原文，並修改與匯出自己的術語表。文字有不同樣式、特殊字形或分散在圖中時，可能不會擷取為同一段。
+薄膜／PM 和黃光／量測兩個預設共用維修底庫，分別追加領域與型錄詞條。如英文在原句辨識不到或材質、符號不確定，請對讀原文，並修改與匯出自己的術語表。文字有不同樣式、特殊字形或分散在圖中時，可能不會擷取為同一段。
 
 設備搬送：搭配晶圓、光罩與相近載具時，預設採用台灣專利文件也使用的「裝載（load）／卸載（unload）」。動作有明確物件才套用，電氣或機械負載等用法不受影響。參考 [尼康台灣公開專利 TW202501697A](https://patents.google.com/patent/TW202501697A/zh)。
 
@@ -17,3 +17,11 @@
 Component 按搭配詞翻譯：設備組件用「元件／零組件」，如 Vacuum Chamber Components 譯為「真空腔室零組件」；化學品的 Chemical Components 為「化學成分」，避免全域字面替換。
 
 句子驗收與詞庫驗收分開：說清楚操作對象、動作、成立條件、先後、禁止、數字單位與結果；中文採台灣設備現場用語，不跟著英文排列。已知的條件句用限定文法處理；未能識別的修飾語不得悄悄刪掉。即使版面與專名通過，整句仍須人工對照。
+
+## 原廠型錄詞庫：品牌、品名、SKU 分開
+
+一般製程術語之外，按原廠和產品系列核對型錄；商標、料號、顆粒等級、尺寸與數量保留，中文說明是台灣閱讀用語，不宣稱是官方中文品名。不能由商標推斷材質：Foamtec 的 ScrubPAD 通稱清潔研磨墊，只有原文明示 Diamond 或原廠料號可查時才用鑽石研磨墊。無法核對的料號不補猜。零件拆下、殘留物清除、軟體資料刪除分開。
+
+- Foamtec [ScrubPAD](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubpad/) 與 [ScrubWRIGHT](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubwright/)：乾濕式清潔研磨墊、帶式研磨耗材與腔室細部工具。
+- Foamtec [UltraSOLV 擦拭片與海綿](https://www.foamtecintlwcc.com/pdf/ultrasolv-wipers-and-sponges-datasheet.pdf)、[UltraSOLV 棉棒](https://www.foamtecintlwcc.com/products/cleanroom-swabs/foam/ultrasolv-swab/)、[MiraSWAB 棉棒](https://www.foamtecintlwcc.com/products/cleanroom-swabs/microfiber/miraswab/)。
+- [台灣型錄 MiraWIPE](https://www.59clean.com.tw/tw/html/product/show.php?pid=189)：超細纖維無塵布。

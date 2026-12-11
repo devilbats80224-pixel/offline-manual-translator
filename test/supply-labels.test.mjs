@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderText,parseGlossary,glossarySeed} from '../src/core.mjs';
+import {compactPdfHeading,detectVendorWordmark} from '../src/supply-labels.mjs';
+const terms=parseGlossary(glossarySeed), noModel=()=>{throw Error('Do not guess a catalog name');};
+test('translates multiple material descriptions and preserves part numbers, grit and count',async()=>{
+ const a=await renderText('• (1) AB-420 360 Grit Diamond ScrubPAD • (2) XY-12 360 Grit Diamond ScrubBELT®',terms,noModel);
+ assert.equal(a.text,'• (1) AB-420 360 號鑽石研磨墊（Diamond ScrubPAD） • (2) XY-12 360 號鑽石研磨帶（Diamond ScrubBELT®）');
+ const b=await renderText('• (3) ZZ-5 UltraSOLV® Swabs',terms,noModel);
+ assert.equal(b.text,'• (3) ZZ-5 無塵泡棉清潔棉棒（UltraSOLV® Swabs）');
+});
+test('repairs a product line when PDF separates brand and material type',async()=>{
+ const a=await renderText('• (1) HT4754 UltraSOLV',terms,noModel);
+ assert.match(a.text,/HT4754 無塵清潔海綿（UltraSOLV）/u);
+ const b=await renderText('• (1) HT4754 UltraSOLV – check expiry',terms,async t=>t);
+ assert.match(b.text,/check expiry/u);
+});
+test('compact PDF fallback is only for exact headings, never strips units or arbitrary parentheticals',()=>{
+ assert.equal(compactPdfHeading('Vaccum Chamber:','真空腔室（Vacuum Chamber）：'),'真空腔室：');
+ assert.equal(compactPdfHeading('Vacuum Chamber:','真空腔室（Vacuum Chamber）：'),'真空腔室：');
+ assert.equal(compactPdfHeading('Pressure','壓力（20 kPa）'),null);
+});
+test('restores the branded image caption only when both distinctive lines agree',()=>{
+ const hit=detectVendorWordmark(['Wilshire Contamination Control Division / ia','cleaning critical surfaces o 7)']);
+ assert.match(hit?.translation??'',/Wilshire 污染控制部門.*關鍵表面清潔/u);
+ assert.equal(detectVendorWordmark(['cleaning critical surfaces']),null);
+});
+test('maintenance figure captions use 拆下 for parts, 清除 for buildup, with original figure references',async()=>{
+ const a=await renderText('Fig 7 & 8: Removing the Degas Heater lift ring',terms,noModel);
+ assert.equal(a.text,'圖 7、8：拆下除氣加熱器（Degas Heater）的升降環（Lift Ring）');
+ const d=await renderText('Figure 4: Removing process residue',terms,noModel);
+ assert.equal(d.text,'圖 4：清除製程殘留物（Process Residue）');
+ const b=await renderText('Fig 7: Removing unknown material',terms,async t=>t);
+ assert.match(b.text,/unknown material/u);
+});
+test('reads a maintenance summary as labor, recovery and cadence rather than translating PM as time of day',async()=>{
+ const x=await renderText('2+ hours using DI water & IPA with 150+ wipes Recovery time: 24 to 48 hours Interval: PM Degas Chamber every 2 to 4 weeks',terms,noModel);
+ assert.equal(x.text,'作業時間 2 小時以上，使用去離子水（DI Water）、異丙醇（IPA）及 150 片以上的擦拭布。機台恢復需 24 至 48 小時。除氣腔室每 2 至 4 週保養一次。');
+});
+test('puts the logo caption in adjacent whitespace without covering source photos or text',()=>{
+ const regions=[[27,593,206,752],[409,593,584,752],[220,636,390,719]];
+ assert.deepEqual(findCaptionSpace([220,636,390,719],regions,[0,0,612,792]),[220,612,390,632]);
+ assert.equal(findCaptionSpace([220,636,390,719],[...regions,[213,580,395,636]],[0,0,612,792]),null);
+});
+import {findCaptionSpace} from '../src/supply-labels.mjs';
+test('translates a time-and-tools line without dropping hours or inventing a brand',async()=>{
+ const r=await renderText('1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE',terms,noModel);
+ assert.equal(r.text,'作業時間 1 小時，使用鑽石研磨墊（Diamond ScrubPAD）、腔室細部清潔研磨筆（ScrubWRIGHT™ Pen）、超細纖維無塵布（MiraWIPE）。');
+});
+test('general ScrubPAD does not imply diamond or override explicit abrasive material',async()=>{
+ const general=await renderText('ScrubPAD',terms,noModel);
+ assert.equal(general.text,'清潔研磨墊（ScrubPAD）');
+ const a=await renderText('Clean with a silicon carbide ScrubPAD.',terms,async x=>x);
+ assert.match(a.text,/silicon carbide 清潔研磨墊（ScrubPAD）/u);
+ assert.doesNotMatch(a.text,/鑽石/u);
+});

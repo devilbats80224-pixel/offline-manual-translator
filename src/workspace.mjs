@@ -8,12 +8,13 @@ function clean(z,max=500_000){
   return z;
 }
 export function workspaceName(s){return clean(s,255).replace(/[<>:"/\\|?*\x00-\x1f]/gu,'_');}
-const sectionPattern=['label','lines','result','review','caution'];
+const sectionPattern=['label','lines','result','review','caution','imageAnchor'];
 export function readReceipt(sections){
   if(!Array.isArray(sections)||sections.length>6000)throw Error('工作快照的段落格式不符。');
   return sections.map(q=>{
     if(!q||Object.keys(q).some(k=>!sectionPattern.includes(k))||!Array.isArray(q.lines)||!Array.isArray(q.result)||q.lines.length!==q.result.length||q.result.length>8000)throw Error('快照內的翻譯段落對不上。');
-    return {label:clean(q.label,512),lines:q.lines.map(x=>clean(x)),result:q.result.map(x=>clean(x)),review:!!q.review,caution:!!q.caution};
+    if(q.imageAnchor&&(!Array.isArray(q.imageAnchor)||q.imageAnchor.length!==4||!q.imageAnchor.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)))throw Error('圖說錨點格式不符。');
+    return {label:clean(q.label,512),lines:q.lines.map(x=>clean(x)),result:q.result.map(x=>clean(x)),review:!!q.review,caution:!!q.caution,...(q.imageAnchor?{imageAnchor:q.imageAnchor}:{})};
   });
 }
 // Length-prefixed JSON followed by original-file bytes, no base64 memory overhead.

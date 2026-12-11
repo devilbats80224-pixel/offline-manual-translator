@@ -1,4 +1,5 @@
 import {translationIssues} from './translation-quality.mjs';
+import {readSupplyLabel} from './supply-labels.mjs';
 import {readNarrativeZh} from './narrative-zh.mjs';
 import {readProcedureZh} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
@@ -121,7 +122,7 @@ export async function renderText(source,terms,call) {
     const prerequisite='未先去除光阻（'+rule[3]+'），不得裝載光罩（'+rule[2]+'）。';
     return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
   }
-  const safe=safeLabels(source);
+  const safe=readSupplyLabel(source)??safeLabels(source);
   if(safe!==null)return {text:safe,caution,review:false};
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
   if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
