@@ -38,6 +38,17 @@ test('public material and equipment catalogs describe specific products without 
   ['CG7300','關鍵尺寸掃描電子顯微鏡'],
   ['DGP8761','晶圓研磨與拋光設備'],
   ['Nova Metrion','線上二次離子質譜量測設備'],
+  ['Purion H200','高束流中能量離子植入設備'],
+  ['OMOG blanks','玻璃基板不透明鉬矽光罩基材'],
+  ['Datacon 8800 CHAMEO ultra plus AC','混合接合設備'],
+  ['T5503HS2','高速 DRAM 測試設備'],
+  ['UltraFLEXplus','系統單晶片測試平台'],
+  ['EVG850 LT','自動化 SOI／直接晶圓接合設備'],
+  ['XBS300 W2W','晶圓對晶圓接合設備'],
+  ['XBS300 TB','晶圓暫時接合設備'],
+  ['AP3000','晶圓探針測試設備'],
+  ['RAPID Pro Ball Bonder','自動球銲打線機'],
+  ['Atlas V','光學關鍵尺寸及薄膜量測設備'],
  ];
  for (const kind of ['fab','litho']) {
   const g=parseGlossary(defaultTerms(kind));

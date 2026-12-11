@@ -81,5 +81,23 @@ export const vendorCatalogs=[
  {vendor:'Teradyne 半導體測試設備',sources:['https://www.teradyne.com/semiconductor-testing/','https://www.teradyne.com/products/ultraflexplus/','https://www.teradyne.com/product-security/'],entries:{
   'UltraFLEXplus':'系統單晶片測試平台','UltraFLEX test system':'半導體測試設備','J750 test system':'數位與混合訊號測試設備','Magnum memory test':'記憶體測試平台','parallel memory testing':'平行記憶體測試','test coverage':'測試涵蓋率',
  }},
+ {vendor:'EV Group 晶圓接合與對位設備',sources:['https://www.evgroup.com/products/bonding/fusion-and-hybrid-bonding-systems/evg850-lt/','https://www.evgroup.com/products/bonding/fusion-and-hybrid-bonding-systems/gemini-fb','https://www.evgroup.com/products/bonding/temporary-bonding-and-debonding-systems/evg850-db/','https://www.evgroup.com/products/lithography/mask-alignment-systems'],entries:{
+  'EVG850 LT':'自動化 SOI／直接晶圓接合設備','EVG®850 LT':'自動化 SOI／直接晶圓接合設備','EVG850 DB':'自動晶圓解鍵結設備','EVG620 NT':'雙面光罩對位設備','GEMINI FB XT':'自動化晶圓直接接合設備','GEMINI FB':'自動化晶圓直接接合設備','SmartView NT':'自動接合對位設備','infrared bond alignment':'紅外線接合對位',
+ }},
+ {vendor:'SUSS 晶圓接合和光阻塗布設備',sources:['https://www.suss.com/en/products-solutions/bonding-solutions/temporary-bonding/xbs300-tb','https://www.suss.com/en/products-solutions/bonding-solutions/permanent-bonding/xbs300-w2w','https://www.suss.com/en/produkte-loesungen/'],entries:{
+  'XBS300 W2W':'晶圓對晶圓接合設備','XBS300 TB':'晶圓暫時接合設備','XBC300 Gen2 SP':'接合表面預處理設備','XBC300 Gen2 D2W':'晶粒對晶圓混合接合設備','ACS300 Gen2':'自動塗布顯影設備','wafer deflection monitoring':'晶圓撓度監測',
+ }},
+ {vendor:'Oxford Instruments 電漿製程設備',sources:['https://plasma.oxinst.com/campaigns/production-cassette-to-cassette','https://plasma.oxinst.com/service-support/upgrades/'],entries:{
+  'PlasmaPro 100 Cobra':'感應耦合電漿蝕刻設備','Atomfab ALD':'遠端電漿原子層沉積設備','PTIQ process control':'電漿製程設備控制','remote plasma ALD':'遠端電漿原子層沉積',
+ }},
+ {vendor:'ACCRETECH 東京精密晶圓探針設備',sources:['https://www.accretech.com/en/product/semicon/semi/probe_semi/probingmachine_ap3000ap3000e.html','https://www.accretech.com/en/product/semicon/semi/probe_semi/uf2000.html','https://www.accretech.com/en/product/semicon/semi/probe_semi/fp3000.html','https://www.accretech.com/en/company/history.html'],entries:{
+  'AP3000':'晶圓探針測試設備','AP3000e':'晶圓探針測試設備','UF2000':'200 mm 晶圓探針測試設備','UF3000EX':'300 mm 晶圓探針測試設備','FP3000W':'晶圓及框架探針測試設備','auto probe card exchange':'自動探針卡交換','probe card auto setup':'探針卡自動設定','probe card tilt':'探針卡傾角調整','back surface wafer ID reading':'晶圓背面識別碼讀取',
+ }},
+ {vendor:'Kulicke & Soffa 銲線接合設備',sources:['https://www.kns.com/products-services/ball-bonder/rapid-pro','https://www.kns.com/products-services/ball-bonder/rapid'],entries:{
+  'RAPID Pro Ball Bonder':'自動球銲打線機','RAPID™ Pro Ball Bonder':'自動球銲打線機','RAPID Ball Bonder':'自動球銲打線機','RAPID MEM':'記憶體用球銲打線設備','ProCu Loop':'銅線線弧控制',
+ }},
+ {vendor:'Onto Innovation 薄膜量測及檢查設備',sources:['https://ontoinnovation.com/solutions/'],entries:{
+  'Atlas V':'光學關鍵尺寸及薄膜量測設備','optical CD metrology':'光學關鍵尺寸量測',
+ }},
 ];
 export const vendorCatalogGlossary=vendorCatalogs.map(p=>'# '+p.vendor+' 原廠型錄\n'+Object.entries(p.entries).map(([en,zh])=>en+' = '+zh).join('\n')).join('\n\n');
