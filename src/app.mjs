@@ -155,6 +155,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     }
     for(let i=0;i<receipt.length;i++)for(const [k,u] of j.doc.sections[i].units.entries()){
       if(preserveInstruction(u.text)){receipt[i].caution=true;j.protected=(j.protected??0)+1;}
+      else if(receipt[i].unresolved?.[k])j.incomplete=(j.incomplete??0)+1;
       else u.put(receipt[i].result[k]);
     }
     j.sections=receipt;
@@ -206,7 +207,7 @@ async function translateJobs(selection=jobs){
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
       for(let i=j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
-        const s=j.doc.sections[i],lines=[],texts=[];
+        const s=j.doc.sections[i],lines=[],texts=[],unresolved=[];
         let caution=false,review=false;
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         for(const u of s.units){
@@ -220,13 +221,15 @@ async function translateJobs(selection=jobs){
             if(pieces.some(x=>x.untranslated)){a.untranslated=true;}
             if(cache.size<15000)cache.set(u.text,a);
           }
-          if(a.caution)j.protected=(j.protected??0)+1;else u.put(a.text);
+          if(a.caution)j.protected=(j.protected??0)+1;
+          else if(a.untranslated)j.incomplete=(j.incomplete??0)+1;
+          else u.put(a.text);
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
-          if(a.untranslated){j.incomplete=(j.incomplete??0)+1;}
+          unresolved.push(Boolean(a.untranslated));
           if(lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         const isScan=j.doc.scannedPages?.includes(s.p);
-        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan};j.sections.push(entry);
+        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};j.sections.push(entry);
         if(current===j){
           $('results').append(card(entry));$('progress').value=j.sections.length;$('count').textContent=j.sections.length+' / '+j.doc.sections.length;
         }
@@ -287,9 +290,10 @@ $('save').onclick=async()=>{
   try{
     const out=await j.doc.export(j.imageSections);j.overflow=out.overflow??[];j.layout=out.layout??[];
     const ext=j.file.name.split('.').at(-1).toLowerCase();
-    const suffix=j.protected&&!j.overflow.length?'_繁中_保留操作原文':draftSuffix(j.sections,j.overflow.length);
+    const suffix=j.protected&&!j.overflow.length&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,j.overflow.length);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
+    if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
     if(j.protected)status($('status').textContent+' '+j.protected+' 處操作指令保留英文；中英閱讀版可對照。');
   }catch(e){status('匯出失敗：'+e.message,true);}
   finally{loading=false;redraw();}

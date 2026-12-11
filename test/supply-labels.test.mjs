@@ -94,3 +94,10 @@ test('narrow exact equipment source labels have a safe Chinese-only layout fallb
  assert.equal(compactPdfHeading('Degas Heater lift ring','除氣加熱器（Degas Heater） 升降環（lift ring）'),'除氣加熱器升降環');
  assert.equal(compactPdfHeading('Degas Heater lift ring and valve','除氣加熱器升降環與閥'),null);
 });
+test('adjacent catalog and assembly names stay readable in a tight photo label',async()=>{
+ const source='CushionPAD and Degas Heater lift ring';
+ const a=await renderText(source,terms,noModel);
+ assert.equal(a.text,'泡棉防護墊（CushionPAD）與除氣加熱器（Degas Heater）的升降環（Lift Ring）');
+ assert.equal(compactPdfHeading(source,a.text),'泡棉防護墊與除氣加熱器升降環');
+ assert.equal(compactPdfHeading(source,'不同部品（CushionPAD）'),null);
+});

@@ -32,6 +32,8 @@ export function readSupplyLabel(input){
    const part=description(wet[1]), liquid={'di water':'去離子水（DI Water）','ipa':'異丙醇（IPA）','upw':'超純水（UPW）'}[wet[2].toLowerCase()];
    if(part)return '用'+liquid+'稍微沾濕'+part+'。'+(wet[3]?'見圖 '+wet[3].split(/\s*(?:&|and|,)\s*/iu).join('、')+'。':'');
  }
+ const paired=t.match(/^(CushionPAD[®™]?) and Degas Heater lift ring$/iu);
+ if(paired)return description(paired[1])+'與除氣加熱器（Degas Heater）的升降環（Lift Ring）';
  if(/^Degas Heater lift ring$/iu.test(t))return '除氣加熱器（Degas Heater）的升降環（Lift Ring）';
 
  const caption=t.match(/^fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,4})\s*[:：]\s*remov(?:e|ing)\s+(?:the\s+)?(.+?)[.]?$/iu);
@@ -80,6 +82,7 @@ export function readSupplyLabel(input){
  return description(t);
 }
 export function compactPdfHeading(source,translated){
+ if(/^CushionPAD[®™]? and Degas Heater lift ring$/iu.test(source.trim())&&translated===readSupplyLabel(source))return '泡棉防護墊與除氣加熱器升降環';
  if(/^Degas Heater(?: lift ring)?$/iu.test(source.trim())){
   const shorter=translated.replace(/（(?:Degas Heater|Lift Ring)）\s*/giu,'');
   if(/^(?:除氣加熱器)(?:的?升降環)?$/u.test(shorter)&&shorter!==translated)return shorter.replace('的升降環','升降環');

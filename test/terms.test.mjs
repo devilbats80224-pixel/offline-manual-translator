@@ -289,3 +289,12 @@ test('wrapped PDF figure numbers remain attached even when a final line has no E
  assert.equal(isPdfWrappedReference(line('Cover every area (See Fig 24 &',126,703,432,12),line('25)',126,690,18,12)),true);
  assert.equal(isPdfWrappedReference(line('Clear the residue (See Fig',126,690,432,12),line('25)',550,677,18,12)),false);
 });
+test('workspace retains distinct unresolved blocks across reopen and rejects misplaced flags',async()=>{
+ const f=new File(['source'],'ops.pdf',{type:'application/pdf'});
+ const s={label:'PDF 第 1 頁',lines:['Unresolved','Valid'],result:['原文仍難確認','已翻譯'],review:true,caution:true,unresolved:[true,false]};
+ const work=await makeWorkspace([{file:f,sections:[s]}],'','fab');
+ const reopen=await readWorkspace(work);
+ assert.deepEqual(reopen.jobs[0].sections[0].unresolved,[true,false]);
+ await assert.rejects(()=>makeWorkspace([{file:f,sections:[{...s,unresolved:[true]}]}],'','fab'),/未翻段落/u);
+ await assert.rejects(()=>makeWorkspace([{file:f,sections:[{...s,unresolved:[1,0]}]}],'','fab'),/未翻段落/u);
+});
