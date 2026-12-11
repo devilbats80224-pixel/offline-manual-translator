@@ -345,3 +345,16 @@ test('recover hours and non-exact timing without changing its unit',async()=>{
  assert.equal((await renderText('Recovery time:',fab,m)).text,'機台恢復時間：');
  assert.equal((await renderText('Recovery time: 24 to 48 hours',fab,m)).text,'機台恢復時間：24～48 小時');
 });
+test('figure cross-references survive fluently even when the engine cannot translate the citation',async()=>{
+ const src='Wipe the heater with a lint-free sheet (See Fig 7 & 8).';
+ const out=await renderText(src,new Map(), async input=>input==='Wipe the heater with a lint-free sheet.'?'用無塵擦拭紙擦拭加熱器。':'請參見圖表。');
+ assert.deepEqual(out,{text:'用無塵擦拭紙擦拭加熱器（見圖 7、8）。',caution:true,review:false});
+ const caption=await renderText('Fig 10b: Drying the panel',new Map(),async input=>input==='Drying the panel'?'乾燥面板':'面板的內容');
+ assert.equal(caption.text,'圖 10b：乾燥面板');
+});
+test('figure handling flags unknown clauses and never drops the original reference',async()=>{
+ const src='Inspect the assemblies (See Fig 6–8)';
+ const out=await renderText(src,new Map(),async()=> 'English only');
+ assert.equal(out.untranslated,true);
+ assert.equal(out.text,src);
+});

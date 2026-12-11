@@ -170,6 +170,26 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     const what=catalogIdentity(shown[1],terms);
     if(what!==null)return {text:'圖中顯示'+what+'。',caution,review:false};
   }
+  // Figure addresses are document metadata, not words for the sentence engine.
+  // Translate the attached clause intact, then render its address without inference.
+  const figureIds=String.raw`\d+[a-z]?(?:\s*(?:&|and|,|[-–])\s*\d+[a-z]?)*`;
+  const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
+  const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
+  if(follow){
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage});
+    if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
+      return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
+    }
+    return {text:source,caution,review:true,untranslated:true};
+  }
+  const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
+  if(caption){
+    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage});
+    if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
+      return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
+    }
+    return {text:source,caution,review:true,untranslated:true};
+  }
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
   if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
