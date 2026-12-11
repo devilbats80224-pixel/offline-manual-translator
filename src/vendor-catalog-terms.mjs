@@ -99,5 +99,14 @@ export const vendorCatalogs=[
  {vendor:'Onto Innovation 薄膜量測及檢查設備',sources:['https://ontoinnovation.com/solutions/'],entries:{
   'Atlas V':'光學關鍵尺寸及薄膜量測設備','optical CD metrology':'光學關鍵尺寸量測',
  }},
+ {vendor:'FUJIFILM 富士軟片 電子材料',sources:['https://www.fujifilm.com/us/en/business/semiconductor-materials','https://www.fujifilm.com/us/en/business/semiconductor-materials/cmp/front-end-slurries/applications'],entries:{
+  'barrier CMP slurry':'阻障層化學機械平坦化研磨液','barrier CMP slurries':'阻障層化學機械平坦化研磨液','post-CMP cleaner':'化學機械平坦化後清洗液','post-CMP cleaners':'化學機械平坦化後清洗液','alkaline developer':'鹼性顯影液','copper clearing step':'去除多餘銅層的研磨步驟',
+ }},
+ {vendor:'TSMC 台積電 先進封裝公開技術資料',sources:['https://3dfabric.tsmc.com/english/dedicatedFoundry/technology/cowos.htm','https://www.tsmc.com/english/dedicatedFoundry/services/advanced-packaging'],entries:{
+  'RDL interposer':'重佈線中介層','redistribution layer interposer':'重佈線中介層','local silicon interconnect':'局部矽互連','embedded local silicon interconnect':'嵌入式局部矽互連','RDL-based interposer':'重佈線式中介層','TSMC 3DFabric®':'台積電三維堆疊與先進封裝技術','CoWoS®-R':'重佈線中介層封裝','CoWoS®-L':'含局部矽互連的重佈線中介層封裝',
+ }},
+ {vendor:'TEL 東京威力科創 晶圓邊緣加工',sources:['https://www.tel.com/corporatesummary/'],entries:{
+  'wafer edge trimming':'晶圓邊緣修整',
+ }},
 ];
 export const vendorCatalogGlossary=vendorCatalogs.map(p=>'# '+p.vendor+' 原廠型錄\n'+Object.entries(p.entries).map(([en,zh])=>en+' = '+zh).join('\n')).join('\n\n');

@@ -358,3 +358,13 @@ test('figure handling flags unknown clauses and never drops the original referen
  assert.equal(out.untranslated,true);
  assert.equal(out.text,src);
 });
+test('supplier fluid names and packaging structures preserve their distinct meanings in both profiles',async()=>{
+ for(const terms of [fab,litho]){
+  const exact=async en=>(await renderText(en,terms,()=>{throw Error('Verified exact catalog term absent: '+en);})).text;
+  assert.equal(await exact('barrier CMP slurry'),'阻障層化學機械平坦化研磨液（barrier CMP slurry）');
+  assert.equal(await exact('post-CMP cleaner'),'化學機械平坦化後清洗液（post-CMP cleaner）');
+  assert.equal(await exact('RDL interposer'),'重佈線中介層（RDL interposer）');
+  assert.equal(await exact('local silicon interconnect'),'局部矽互連（local silicon interconnect）');
+  assert.equal(await exact('wafer edge trimming'),'晶圓邊緣修整（wafer edge trimming）');
+ }
+});
