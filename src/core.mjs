@@ -31,7 +31,7 @@ export function tokens(text, terms) {
   const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[action,...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
   return [...text.matchAll(rx)].map(m=>({
     start:m.index,end:m.index+m[0].length,old:m[0],
-    value:m.groups.workpieceAction?(m[0].toLowerCase()==='load'?'裝入':'卸下')+'（'+m[0]+'）':formatTerm(m[0],terms)
+    value:m.groups.workpieceAction?(m[0].toLowerCase()==='load'?'裝載':'卸載')+'（'+m[0]+'）':formatTerm(m[0],terms)
   }));
 }
 export function protect(text, terms) {
@@ -87,7 +87,7 @@ export async function renderText(source,terms,call) {
   const rule=source.trim().match(/^(?:(.+[.!?])\s+)?never\s+load\s+(?:a|the)\s+(mask|reticle)\s+without\s+first\s+(?:stripping\s+off|removing)\s+the\s+(photoresist)[.!]?$/iu);
   if(rule){
     const lead=rule[1]?await renderText(rule[1],terms,call):null;
-    const prerequisite='未先去除光阻（'+rule[3]+'），不得裝入光罩（'+rule[2]+'）。';
+    const prerequisite='未先去除光阻（'+rule[3]+'），不得裝載光罩（'+rule[2]+'）。';
     return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
   }
   const safe=safeLabels(source);

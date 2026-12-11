@@ -95,12 +95,12 @@ test('known negative load clause cannot become unload while retaining prerequisi
   const badModel=async()=> '絕對不要卸載光罩。';
   const a=await renderText(source,litho,badModel);
   assert.equal(a.caution,true);
-  assert.match(a.text,/未先去除光阻（photoresist），不得裝入光罩（mask）/u);
+  assert.match(a.text,/未先去除光阻（photoresist），不得裝載光罩（mask）/u);
   assert.doesNotMatch(a.text,/卸載/u);
 });
 test('contextual action pairs protect loading direction without redefining a generic load',()=>{
   const a=protect('Load the wafer. Unload the reticle. Check the motor load.',litho);
-  assert.match(a.seq.map(x=>x[1]).join(' '),/裝入（Load）/u);
-  assert.match(a.seq.map(x=>x[1]).join(' '),/卸下（Unload）/u);
+  assert.match(a.seq.map(x=>x[1]).join(' '),/裝載（Load）/u);
+  assert.match(a.seq.map(x=>x[1]).join(' '),/卸載（Unload）/u);
   assert.match(a.text,/motor load/u);
 });
