@@ -27,7 +27,7 @@ const latin=await sample.embedFont(StandardFonts.Helvetica);
 const graphic=await sample.embedPng(Buffer.from(imageOne,'base64'));
 for(let i=0;i<2;i++){
   const p=sample.addPage([370,420]);p.drawImage(graphic,{x:28,y:161,width:72,height:110});
-  p.drawText(i===0?'Inspect Degas Heater AB-042 before starting.':'CAUTION: DO NOT tighten the screw to 2.5 N-m.',{x:24,y:330,font:latin,size:14,color:rgb(0,0,0)});
+  p.drawText(i===0?'The Degas Heater AB-042 is shown in this figure.':'CAUTION: DO NOT tighten the screw to 2.5 N-m.',{x:24,y:330,font:latin,size:14,color:rgb(0,0,0)});
 }
 const pdf=await sample.save();
 const srcZip=a=>zipSync(Object.fromEntries(Object.entries(a).map(([k,v])=>[k,strToU8(v)])));
@@ -65,7 +65,7 @@ try {
   const bytes=await fs.readFile(await f.path());
   if(name.endsWith('docx')){
    const z=unzipSync(bytes),xml=strFromU8(z['word/document.xml']);
-   assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);
+   assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);assert.match(xml,/Do not remove the Coil/u);
    assert.equal(strFromU8(z['word/media/mock.bin']),docxSrc['word/media/mock.bin']);
   }else if(name.endsWith('xlsx')){
    const z=unzipSync(bytes),sheet=strFromU8(z['xl/worksheets/sheet1.xml']);

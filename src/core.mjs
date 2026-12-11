@@ -70,8 +70,14 @@ export function badRepeat(t) {
  const z=t.replace(/[\s·・，、。:：/]/gu,'');
  return /([\p{L}])\1{4,}/u.test(z)||/(.{2,16})\1{3,}/u.test(z);
 }
+// A local translation is a reading aid. Keep recognized high-risk instructions in the
+// original format unchanged, including when opening a snapshot authored by an older version.
+export function preserveInstruction(source){
+  return /\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
+    || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|turn\s+off|turn\s+on)\b/iu.test(source.trim());
+}
 export async function renderText(source,terms,call) {
-  const caution = /\b(?:do\s+not|must\s+not|shall\s+not|never|warning|caution|lockout|interlock|unless|only\s+if|torque)\b/iu.test(source);
+  const caution = preserveInstruction(source);
   const safe=safeLabels(source);
   if(safe!==null)return {text:safe,caution,review:false};
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);

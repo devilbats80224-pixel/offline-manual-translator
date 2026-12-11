@@ -1,6 +1,6 @@
 import {defaultTerms} from './glossary.mjs';
 import {openEngine} from './engine.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction} from './core.mjs';
 import {openLayout} from './layout.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
@@ -34,7 +34,7 @@ function showQueue(){
 }
 function card(s){
   const el=document.createElement('section');
-  el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 已保護術語後重新拆句':' · 含安全或條件用語')+'</small>':'')+'<pre>'+escapeHTML(s.result.join('\n'))+'</pre><details><summary>看原文</summary><pre>'+escapeHTML(s.lines.join('\n'))+'</pre></details>';
+  el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 偵測到操作指令，原格式保留英文')+'</small>':'')+'<pre>'+escapeHTML(s.result.join('\n'))+'</pre><details'+(s.caution||s.review?' open':'')+'><summary>看原文</summary><pre>'+escapeHTML(s.lines.join('\n'))+'</pre></details>';
   return el;
 }
 function showCurrent(){
@@ -83,7 +83,10 @@ async function addOne(file,receipt=[],glossary=''){
       const s=j.doc.sections[i],r=receipt[i];
       if(!s||r.label!==s.label||s.units.length!==r.lines.length||s.units.some((u,k)=>u.text!==r.lines[k]))throw Error('快照與重新匯入的原文無法逐段對上。');
     }
-    for(let i=0;i<receipt.length;i++)for(const [k,u] of j.doc.sections[i].units.entries())u.put(receipt[i].result[k]);
+    for(let i=0;i<receipt.length;i++)for(const [k,u] of j.doc.sections[i].units.entries()){
+      if(preserveInstruction(u.text)){receipt[i].caution=true;j.protected=(j.protected??0)+1;}
+      else u.put(receipt[i].result[k]);
+    }
     j.sections=receipt;
   }catch(e){j.error=e.message;j.doc=null;}
   return j;
@@ -116,7 +119,7 @@ $('go').onclick=async()=>{
   let cache=localCache.get(stamp);if(!cache){cache=new Map();localCache.set(stamp,cache);}
   try{
     for(const j of pending){
-      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.overflow=[];j.layout=[];}
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;}
       j.glossary=stamp;running=j;redraw();
       for(let i=j.sections.length;i<j.doc.sections.length;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
@@ -134,7 +137,8 @@ $('go').onclick=async()=>{
             if(pieces.some(x=>x.untranslated)){a.untranslated=true;}
             if(cache.size<15000)cache.set(u.text,a);
           }
-          u.put(a.text);lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
+          if(a.caution)j.protected=(j.protected??0)+1;else u.put(a.text);
+          lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           if(a.untranslated){j.incomplete=(j.incomplete??0)+1;}
           if(lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
@@ -156,9 +160,10 @@ $('save').onclick=async()=>{
   try{
     const out=await j.doc.export();j.overflow=out.overflow??[];j.layout=out.layout??[];
     const ext=j.file.name.split('.').at(-1).toLowerCase();
-    const suffix=draftSuffix(j.sections,j.overflow.length);
+    const suffix=j.protected&&!j.overflow.length?'_繁中_保留操作原文':draftSuffix(j.sections,j.overflow.length);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 行尚須排版。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
+    if(j.protected)status($('status').textContent+' '+j.protected+' 處操作指令保留英文；中英閱讀版可對照。');
   }catch(e){status('匯出失敗：'+e.message,true);}
   finally{loading=false;redraw();}
 };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {protect,restore,parseGlossary,splitLong,renderText,makeExport,draftSuffix} from '../src/core.mjs';
+import {protect,restore,parseGlossary,splitLong,renderText,makeExport,draftSuffix,preserveInstruction} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 const fab=parseGlossary(defaultTerms('fab')), litho=parseGlossary(defaultTerms('litho'));
 test('profiles and ambiguous target',()=>{
@@ -83,4 +83,10 @@ test('Office flags added explicit lines and visual expansion without claiming pa
   assert.equal(officeReflowRisk('fan','風扇'),null);
   assert.deepEqual(officeReflowRisk('Fan','風扇（Fan）'),{sourceLines:1,translatedExplicitLines:1,sourceWidthUnits:3,translatedWidthUnits:11});
   assert.equal(officeReflowRisk('Fan','風\n扇').translatedExplicitLines,2);
+});
+
+test('original output keeps recognized high-risk and step commands',()=>{
+  assert.equal(preserveInstruction('Never load a mask without stripping off the photoresist.'),true);
+  assert.equal(preserveInstruction('Step 13: Remove the cover.'),true);
+  assert.equal(preserveInstruction('The Degas Heater is shown in this figure.'),false);
 });
