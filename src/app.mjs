@@ -80,7 +80,7 @@ $('prep').onclick=async()=>{
   }catch(e){session=null;status('本機翻譯無法啟用：'+e.message,true);}
   finally{loading=false;setButtons();}
 };
-async function addOne(file,receipt=[],glossary=''){
+async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary=''){
   const j={id:String(++seq),file,sections:[],glossary};jobs.push(j);
   if(!current)current=j;
   status('讀取 '+file.name+'…');
@@ -95,6 +95,8 @@ async function addOne(file,receipt=[],glossary=''){
       else u.put(receipt[i].result[k]);
     }
     j.sections=receipt;
+    if(imageSections.length&&(!j.doc.scanIllustrations||imageSections.length>j.doc.sections.length||imageSections.some((x,i)=>!x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))))throw Error('圖片辨識快照頁碼和原檔不一致。');
+    j.imageSections=imageSections.map(x=>({...x,review:true}));j.imageGlossary=imageGlossary;
   }catch(e){j.error=e.message;j.doc=null;}
   return j;
 }
@@ -175,11 +177,12 @@ $('ocr').onclick=async()=>{
   let worker;cancelled=false;halt=new AbortController();running=j;redraw();
   try{
     const total=j.doc.sections.length, start=j.imageSections.length+1;
+    const last=$('page-step').checked?start:total;
     // Recycle the WebAssembly worker periodically on large real manuals.
-    for(let page=start;page<=total&&!cancelled;page+=4){
+    for(let page=start;page<=last&&!cancelled;page+=4){
       status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
       worker=await openOCR();
-      await j.doc.scanIllustrations(c=>worker.recognize(c),page,Math.min(page+3,total),async(index,data)=>{
+      await j.doc.scanIllustrations(c=>worker.recognize(c),page,Math.min(page+3,last),async(index,data)=>{
         if(cancelled)return;
         const lines=[],result=[];
         for(const x of data.labels){
@@ -196,7 +199,7 @@ $('ocr').onclick=async()=>{
       },()=>cancelled);
       await worker.close();worker=null;
     }
-    status('已辨識 '+j.imageSections.length+' / '+total+' 頁。譯文在對照區，原 PDF 圖片不覆蓋；若看不清請核對原圖。');
+    status('已辨識 '+j.imageSections.length+' / '+total+' 頁。譯文在對照區，原 PDF 圖片不覆蓋；未完成可存快照後繼續。');
   }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
   finally{if(worker)await worker.close().catch(()=>{});running=null;halt=null;redraw();}
 };
@@ -234,7 +237,7 @@ $('workspace-open').onchange=async e=>{
   try{
     const state=await readWorkspace(f);
     jobs=[];current=null;localCache.clear();
-    for(const j of state.jobs)await addOne(j.file,j.sections,j.glossary);
+    for(const j of state.jobs)await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary);
     $('profile').value=lastPreset=state.preset;$('terms').value=state.glossary;
     status('已讀回本機快照，可以切換文件或繼續翻譯。');
   }catch(e){status('快照無法讀回：'+e.message,true);}

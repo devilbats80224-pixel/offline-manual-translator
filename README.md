@@ -15,7 +15,7 @@
 匯出會列出 PDF 原行數、以原字級估算的換行數、實際使用的行數及縮字比例；放不下保留原文。PDF 的原行距與文字框位置不變。Word / Excel 只報新增明確換行或文字膨脹風險，不宣稱已量到 Office 最後的換頁或欄位截字。可另存排版檢查清單。
 
 ## 本機開發與測試
-`npm ci --ignore-scripts` → `bash scripts/fetch-model.sh` → `bash scripts/fetch-ocr.sh` → `npm run build`。只有**建置**才會取得公開模型；開啟生成的 HTML 不下載。模型和 WASM 的原始 SHA-256 固定在 `assets.sha256.json`，OCR 套件與資源指紋固定於建置腳本，包含上游授權聲明。OCR 只在完整版開啟，輕量版不附。產出於 `dist/`。
+`npm ci --ignore-scripts` → `bash scripts/fetch-model.sh`（含 OCR 資源）→ `npm run build`。只有**建置**才會取得公開模型；開啟生成的 HTML 不下載。模型和 WASM 的原始 SHA-256 固定在 `assets.sha256.json`，OCR 套件與資源指紋固定於建置腳本，包含上游授權聲明。OCR 只在完整版開啟，輕量版不附。產出於 `dist/`。
 
 `npm test` 檢查資格、術語/數字保護及安全匯出。在已有 Chrome 的 Mac，例如 `CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node test/format-smoke.mjs`。CI 用全新 Chromium 離線設定驗證原格式匯出；只用自行生成的資料。較長公開手冊的實際翻譯、原版面抽查與人工術語檢核另行處理，不把快速案例當成完整驗收。
 

@@ -8,7 +8,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,head
 try{
  const ctx=await browser.newContext({offline:true,acceptDownloads:true}),net=[],errors=[];
  ctx.on('request',r=>{if(/^https?:/u.test(r.url()))net.push(r.url());});
- const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+ const open=async()=>{const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));return p;};
+ let pg=await open();
  await pg.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
  const bitmap=await pg.evaluate(()=>{
   const c=document.createElement('canvas');c.width=1000;c.height=180;
@@ -28,6 +29,18 @@ try{
  await until('已啟用');
  assert.match(await state(),/已啟用/u);
  assert.ok(await pg.locator('#ocr').isEnabled(),'PDF image OCR control should be available');
+ await pg.locator('#page-step').check();
+ await pg.locator('#ocr').click();
+ await until('已辨識 1 / 2');
+ assert.match(await state(),/已辨識 1 \/ 2/u,await state());
+ const save=pg.waitForEvent('download');await pg.locator('#workspace-save').click();
+ const snapshot=await readFile(await (await save).path());
+ await pg.close();
+ pg=await open();await pg.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
+ await pg.locator('#workspace-open').setInputFiles({name:'ocr.paperflow',mimeType:'application/octet-stream',buffer:snapshot});
+ await until('已讀回');
+ assert.equal(await pg.locator('#ocr-results section').count(),1);
+ await pg.locator('#prep').click();await until('已啟用');
  await pg.locator('#ocr').click();
  await until('已辨識 2 / 2');
  assert.match(await state(),/已辨識 2 \/ 2/u,await state());

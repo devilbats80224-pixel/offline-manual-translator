@@ -201,3 +201,12 @@ test('catches swapped wafer handling directions without treating a load lock as 
   assert.deepEqual(translationIssues('Unload the wafer from the load lock.', '從裝載鎖定腔（load lock）卸載晶圓。'),[]);
   assert.deepEqual(translationIssues('Check the load lock after the test.', '測試後檢查裝載鎖定腔。'),[]);
 });
+
+test('partial PDF illustration translations survive local workspace save',async()=>{
+ const file=new File(['synthetic'],'image.pdf',{type:'application/pdf'});
+ const readout={label:'PDF 第 1 頁 · 圖片辨識待校（1 段）',lines:['DEGAS HEATER'],result:['除氣加熱器（DEGAS HEATER）'],review:true,caution:false};
+ const snap=await makeWorkspace([{file,sections:[],imageSections:[readout],imageGlossary:'heater = 加熱器'}],'heater = 加熱器','fab');
+ const resumed=(await readWorkspace(snap)).jobs[0];
+ assert.deepEqual(resumed.imageSections,[readout]);
+ assert.equal(resumed.imageGlossary,'heater = 加熱器');
+});
