@@ -1,3 +1,4 @@
+import {readProcedureZh} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
 export const choices = {sourceLanguage:'en',targetLanguage:'zh-Hant'};
 export function parseGlossary(s) {
@@ -102,10 +103,12 @@ export function badRepeat(t) {
 // A local translation is a reading aid. Keep recognized high-risk instructions in the
 // original format unchanged, including when opening a snapshot authored by an older version.
 export function preserveInstruction(source){
-  return /\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
+  return !!readProcedureZh(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
     || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|turn\s+off|turn\s+on)\b/iu.test(source.trim());
 }
 export async function renderText(source,terms,call) {
+  const native=readProcedureZh(source);
+  if(native)return {text:native,caution:true,review:false};
   const caution = preserveInstruction(source);
   // A tightly defined prohibition preserves both the action and the prerequisite.
   const rule=source.trim().match(/^(?:(.+[.!?])\s+)?never\s+load\s+(?:a|the)\s+(mask|reticle)\s+without\s+first\s+(?:stripping\s+off|removing)\s+the\s+(photoresist)[.!]?$/iu);

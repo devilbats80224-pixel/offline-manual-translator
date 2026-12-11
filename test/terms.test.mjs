@@ -150,3 +150,21 @@ test('restores the complete equipment title after reconstructing raised ordinal 
   const x=await renderText('AMAT ENDURA®* PVD DEGAS CHAMBER 3RD GENERATION HEATER',fab,async()=>{throw Error('no model');});
   assert.equal(x.text,'應用材料（AMAT）Endura®* PVD 除氣腔室第 3 代加熱器');
 });
+
+test('common SOP clauses become natural Taiwan Chinese and keep condition scope',async()=>{
+  const noModel=async()=>{throw Error('supported grammatical forms must be rendered as one clause');};
+  const checks=[
+    ['Before installing the shield, check the ceramic insulator.', '安裝遮罩（shield）前，先確認陶瓷絕緣件（ceramic insulator）。'],
+    ['Do not remove the cover until the indicator turns off.', '指示燈（indicator）熄滅前，不可拆下外蓋（cover）。'],
+    ['If the alarm remains active, stop the operation.', '如果警報（alarm）仍未解除，停止操作。'],
+    ['After cleaning the chamber, inspect the O-ring.', '清潔腔室（chamber）後，檢查 O 型環（O-ring）。'],
+  ];
+  for(const [source,want] of checks){
+    const z=await renderText(source,fab,noModel);
+    assert.equal(z.text,want,source);
+    assert.equal(z.caution,true,source);
+  }
+});
+test('procedure rewrite does not silently discard qualifications outside the supported grammar',async()=>{
+  assert.match((await renderText('Before carefully installing the shield, check the ceramic insulator.',fab,async x=>x)).text,/carefully/u);
+});

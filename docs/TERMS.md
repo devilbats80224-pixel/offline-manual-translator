@@ -15,3 +15,5 @@
 廠商名稱和平台名分層：Applied Materials 採 [台灣官方「應用材料」](https://www.appliedmaterials.com/tw/zh_tw/about/taiwan-overview.html)，[Endura® PVD](https://www.appliedmaterials.com/tw/zh_tw/product-library/endura-pvd.html) 原樣保留產品系列與製程縮寫，不能翻成 PVC 或一般名詞。
 
 Component 按搭配詞翻譯：設備組件用「元件／零組件」，如 Vacuum Chamber Components 譯為「真空腔室零組件」；化學品的 Chemical Components 為「化學成分」，避免全域字面替換。
+
+句子驗收與詞庫驗收分開：說清楚操作對象、動作、成立條件、先後、禁止、數字單位與結果；中文採台灣設備現場用語，不跟著英文排列。已知的條件句用限定文法處理；未能識別的修飾語不得悄悄刪掉。即使版面與專名通過，整句仍須人工對照。
