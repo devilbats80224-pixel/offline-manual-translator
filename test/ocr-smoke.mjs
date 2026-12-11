@@ -64,6 +64,7 @@ try{
  await pg.locator('#file').setInputFiles({name:'scan-only.pdf',mimeType:'application/pdf',buffer:Buffer.from(await scanned.save())});
  assert.ok(await pg.locator('#save').isDisabled(),'A scan-only OCR review is not a translated PDF');
  await until('已辨識 1 / 1');
+ assert.match(await state(),/已辨識 1 \/ 1/u,'Scan should automatically show the first OCR page. '+await state());
  assert.match(await pg.locator('#ocr-results').textContent(),/除氣加熱器/u);
  assert.ok(await pg.locator('#ocr-save').isEnabled());
  assert.deepEqual(net,[]);assert.deepEqual(errors,[]);

@@ -8,6 +8,7 @@ import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const $=id=>document.getElementById(id);
 const LIMIT=6;
+let viewSide='translation', compareJob=null, compareTicket=0;
 let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=false, lastPreset='fab', seq=0;
 const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
 $('terms').value=glossarySeed;
@@ -16,6 +17,9 @@ const totalBytes=()=>jobs.reduce((x,j)=>x+j.file.size,0);
 const finished=j=>!!j?.doc && !j.error && j.sections.length===j.doc.sections.length;
 function setButtons(){
   $('go').disabled=loading||!!running||!session||!jobs.some(j=>j.doc&&j.doc.hasEnglish!==false&&!finished(j));$('stop').disabled=!running||!halt;
+  $('view-source').disabled=$('view-translation').disabled=!current?.sections?.length&&!current?.imageSections?.length;
+  $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
+  $('pdf-compare-open').disabled=loading||!!running||!finished(current)||!current?.doc?.renderComparison;
   $('save').disabled=loading||!finished(current);$('reading').disabled=loading||!finished(current);$('prep').disabled=loading||!!running||!!session;
   $('file').disabled=loading||!!running||jobs.length>=LIMIT;$('terms').disabled=loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
@@ -40,11 +44,12 @@ function showQueue(){
 }
 function card(s){
   const el=document.createElement('section');
-  el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 偵測到操作指令，原格式保留英文')+'</small>':'')+'<pre>'+escapeHTML(s.result.join('\n'))+'</pre><details'+(s.caution||s.review?' open':'')+'><summary>看原文</summary><pre>'+escapeHTML(s.lines.join('\n'))+'</pre></details>';
+  el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 偵測到操作指令，原格式保留英文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
   return el;
 }
 function showCurrent(){
   const j=current;
+  if(compareJob&&compareJob!==j)closeComparison();
   $('filename').textContent=j?.file.name??'尚未選擇文件';
   $('notes').textContent=j?.error??j?.doc?.notes??'';
   $('results').replaceChildren(...(j?.sections??[]).map(card));
@@ -60,6 +65,62 @@ function showCurrent(){
   $('issues').hidden=!j?.overflow?.length;$('overflow').hidden=$('issues').hidden;
   if(!$('issues').hidden)$('issues').textContent='有 '+j.overflow.length+' 行不能安全覆蓋，PDF 原處保留英文。'+j.overflow.slice(0,12).map(x=>'\n第 '+x.page+' 頁：'+(x.reason?'（'+x.reason+'）':'')+x.source+' → '+x.translation).join('');
 }
+function viewText(side){
+  if(side===viewSide)return;
+  const sections=[...document.querySelectorAll('#results > section,#ocr-results > section')];
+  const found=sections.find(x=>x.getBoundingClientRect().bottom>=80);
+  const top=found?.getBoundingClientRect().top;
+  viewSide=side;
+  $('reading-pane').dataset.side=side;
+  $('view-source').setAttribute('aria-pressed',String(side==='source'));
+  $('view-translation').setAttribute('aria-pressed',String(side==='translation'));
+  if(found&&top<innerHeight)window.scrollBy(0,found.getBoundingClientRect().top-top);
+}
+$('view-source').onclick=()=>viewText('source');
+$('view-translation').onclick=()=>viewText('translation');
+function closeComparison(){
+  compareTicket++;compareJob=null;$('pdf-compare').hidden=true;
+}
+$('pdf-compare-close').onclick=closeComparison;
+function applySplit(){$('pdf-compare-stage').style.setProperty('--split',$('pdf-compare-range').value+'%');}
+$('pdf-compare-range').oninput=applySplit;
+$('pdf-compare-stage').addEventListener('pointerdown',e=>{
+  if(e.button!==0||$('pdf-compare-stage').dataset.ready!=='true')return;
+  const stage=$('pdf-compare-stage');stage.setPointerCapture(e.pointerId);
+  const move=ev=>{
+    const r=stage.getBoundingClientRect();$('pdf-compare-range').value=String(Math.max(0,Math.min(100,Math.round((ev.clientX-r.left)/r.width*100))));applySplit();
+  };
+  move(e);stage.addEventListener('pointermove',move);
+  stage.addEventListener('lostpointercapture',()=>stage.removeEventListener('pointermove',move),{once:true});
+});
+async function renderComparisonPage(){
+  const j=compareJob,ticket=++compareTicket,p=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
+  if(!j)return;
+  stage.dataset.ready='false';delete stage.dataset.page;
+  $('pdf-compare-note').textContent='正在本機準備第 '+p+' 頁…';
+  try{
+    const imgCount=j.imageSections?.length??0;
+    if(j.compareExport?.count!==imgCount)j.compareExport={count:imgCount,promise:j.doc.export(j.imageSections).catch(e=>{j.compareExport=null;throw e;})};
+    const pdf=await j.compareExport.promise,cs=[document.createElement('canvas'),document.createElement('canvas')];
+    await j.doc.renderComparison(p,cs,pdf.blob);
+    if(ticket!==compareTicket||compareJob!==j)return;
+    for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
+      cs[i].id=id;$(id).replaceWith(cs[i]);
+    }
+    stage.dataset.ready='true';stage.dataset.page=String(p);
+    $('pdf-compare-note').textContent='同頁比對：左側原文，右側繁中匯出版。';
+  }catch(e){if(ticket===compareTicket)$('pdf-compare-note').textContent='無法顯示對照：'+e.message;}
+}
+$('pdf-compare-open').onclick=()=>{
+  const j=current;if(!j?.doc?.renderComparison||!finished(j))return;
+  if(compareJob===j&&!$('pdf-compare').hidden){closeComparison();return;}
+  compareJob=j;$('pdf-compare').hidden=false;
+  $('pdf-compare-page').replaceChildren(...j.sections.map((_,i)=>new Option('第 '+(i+1)+' 頁',String(i+1))));
+  const visible=[...document.querySelectorAll('#results > section')].findIndex(x=>x.getBoundingClientRect().bottom>0);
+  $('pdf-compare-page').value=String(Math.max(visible+1,1));
+  renderComparisonPage();
+};
+$('pdf-compare-page').onchange=renderComparisonPage;
 function redraw(){showQueue();showCurrent();setButtons();}
 function save(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;
@@ -140,7 +201,7 @@ async function translateJobs(selection=jobs){
   let cache=localCache.get(stamp);if(!cache){cache=new Map();localCache.set(stamp,cache);}
   try{
     for(const j of pending){
-      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;}
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;redraw();
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
       for(let i=j.sections.length;i<stopAt;i++){
@@ -184,6 +245,7 @@ async function translateImages(j){
   if(__LITE__||loading||running||!session||!j?.doc?.scanIllustrations)return;
   const stamp=$('terms').value;
   let terms;try{terms=parseGlossary(stamp);}catch(e){status(e.message,true);return;}
+  closeComparison();j.compareExport=null;
   if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;}
   if(j.imageSections.length===j.doc.sections.length){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
   let worker;cancelled=false;halt=new AbortController();running=j;redraw();

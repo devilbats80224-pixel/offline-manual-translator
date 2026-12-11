@@ -207,7 +207,22 @@ async function pdf(buffer,progress,allowOcr){
       }
     }finally{await scan.destroy();}
   }
-  return {sections,scanIllustrations,hasEnglish,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁是掃描頁，請用「辨識 PDF 圖中文字」下載繁中對照。掃描頁不會假裝已在原 PDF 上翻譯。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
+  async function renderComparison(pageNumber,canvases,exportBlob){
+    const source=[documentBuffer.slice(0),await exportBlob.arrayBuffer()];
+    for(const [i,bytes] of source.entries()){
+      const work=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(bytes)});
+      try{
+        const file=await work.promise;
+        const pg=await file.getPage(pageNumber);
+        const base=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(1.8,1200/Math.max(base.width,base.height))});
+        const c=canvases[i];c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
+        await pg.render({canvas:c,viewport:v,background:'white'}).promise;
+        pg.cleanup();
+      }finally{await work.destroy();}
+    }
+    if(canvases[0].width!==canvases[1].width||canvases[0].height!==canvases[1].height)throw Error('原文與譯文頁面尺寸不同，無法精準重疊。');
+  }
+  return {sections,scanIllustrations,renderComparison,hasEnglish,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁是掃描頁，請用「辨識 PDF 圖中文字」下載繁中對照。掃描頁不會假裝已在原 PDF 上翻譯。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});

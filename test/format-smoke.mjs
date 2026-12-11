@@ -58,6 +58,7 @@ try {
  assert.ok(await page.locator('#results pre').count()>0);
  for(const [name,b] of inputs){
   await page.getByRole('button',{name:new RegExp(name+'.*完成')}).click();
+  if(!name.endsWith('.pdf'))assert.equal(await page.locator('#pdf-compare-open').isVisible(),false);
   const translated=await page.locator('#results pre').allTextContents();
   assert.ok(translated.some(x=>x.includes('除氣加熱器（Degas Heater）')&&x.includes('AB-042')),JSON.stringify(translated));
   const dl=page.waitForEvent('download',{timeout:60_000});
@@ -83,6 +84,32 @@ try {
   if(!name.endsWith('.pdf'))assert.match(await page.locator('#layout-summary').textContent(),/可能重新換行/u);
   console.log(name,'offline file-format verified',bytes.length);
  }
+ // Same document/page toggle, then registered split view of the exact exported PDF.
+ await page.getByRole('button',{name:/synthetic.pdf.*完成/u}).click();
+ const headings=await page.locator('#results h3').allTextContents();
+ await page.locator('#view-source').click({timeout:4000});
+ assert.match(await page.locator('#results pre[data-side="source"]').first().innerText(),/The Degas Heater AB-042/u);
+ assert.equal(await page.locator('#results pre[data-side="translation"]').first().isVisible(),false);
+ assert.deepEqual(await page.locator('#results h3').allTextContents(),headings);
+ await page.locator('#view-translation').click();
+ assert.equal(await page.locator('#results pre[data-side="translation"]').first().isVisible(),true);
+ await page.locator('#pdf-compare-open').click();
+ await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.ready==='true',{},{timeout:12000});
+ const before=await page.locator('#pdf-compare-before').evaluate(x=>[x.width,x.height]);
+ const after=await page.locator('#pdf-compare-after').evaluate(x=>[x.width,x.height]);
+ assert.deepEqual(before,after);
+ assert.ok(before.every(x=>x>100));
+ await page.locator('#pdf-compare-range').fill('26');
+ assert.equal(await page.locator('#pdf-compare-stage').evaluate(x=>x.style.getPropertyValue('--split')),'26%');
+ const compareStage=page.locator('#pdf-compare-stage');
+ await compareStage.scrollIntoViewIfNeeded();
+ const bounds=await compareStage.boundingBox();
+ await page.mouse.move(bounds.x+bounds.width*.26,bounds.y+45);await page.mouse.down();
+ await page.mouse.move(bounds.x+bounds.width*.73,bounds.y+45,{steps:3});await page.mouse.up();
+ assert.ok(Math.abs(Number(await page.locator('#pdf-compare-range').inputValue())-73)<=1,'Dragging the image split must change the displayed ratio');
+ await page.locator('#pdf-compare-page').selectOption('2');
+ await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='2',{},{timeout:12000});
+ assert.equal(await page.locator('#pdf-compare-note').textContent(),'同頁比對：左側原文，右側繁中匯出版。');
  const snapshotEvent=page.waitForEvent('download');
  await page.locator('#workspace-save').click();
  const snapshot=await snapshotEvent;
