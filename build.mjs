@@ -15,6 +15,13 @@ const entries={
   ...Object.fromEntries(['config.json','generation_config.json','tokenizer.json','tokenizer_config.json','special_tokens_map.json','onnx/encoder_model_quantized.onnx','onnx/decoder_model_merged_quantized.onnx'].map(x=>[x,'model-cache/'+x])),
 };
 const lock=lite?{}:JSON.parse(await readFile('assets.sha256.json','utf8'));
+const ocrAssets={
+ 'frontend.js':'000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e',
+ 'worker.js':'576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d',
+ 'core.js':'eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680',
+ 'eng.gz':'45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91',
+ 'NOTICE.txt':'7920cb52664c4cd1496c4fe4976efc60d957fd2e8286d14140a0b67bdb824713',
+};
 await mkdir('dist',{recursive:true});
 const t=await open(lite?'dist/維修手冊_輕量翻譯.html':'dist/維修手冊_離線翻譯.html','w');
 try{
@@ -27,6 +34,12 @@ try{
    await t.writeFile('<script type="application/octet-stream" data-resource="'+name+'">');
    await t.writeFile(gzipSync(body,{level:9}).toString('base64'));
    await t.writeFile('</script>\n');
+ }
+ for(const [name,sha] of Object.entries(lite?{}:ocrAssets)){
+   const body=await readFile('model-cache/ocr/'+name);
+   if(createHash('sha256').update(body).digest('hex')!==sha)throw Error('OCR 資源指紋不符：'+name);
+   if(name==='frontend.js')await t.writeFile('<script>'+guard(body.toString('utf8'))+'</script>\n');
+   else await t.writeFile('<script type="application/octet-stream" data-ocr="'+name+'">'+(name==='eng.gz'?body:gzipSync(body,{level:9})).toString('base64')+'</script>\n');
  }
  await t.writeFile(suffix);
 }finally{await t.close();}

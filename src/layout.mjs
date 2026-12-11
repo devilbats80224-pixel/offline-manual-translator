@@ -3,6 +3,7 @@ import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster} from './pdf-image-bounds.mjs';
+import {imageTextCandidates} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
 const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
@@ -156,7 +157,29 @@ async function pdf(buffer,progress){
   }finally{await task.destroy();}
   if(missing.length)throw Error('第 '+missing.join('、')+' 頁沒有可選文字。掃描頁先用公司核准的 OCR 轉成文字版再匯入；不會少翻頁面。');
   if(!sections.some(x=>x.units.length))throw Error('沒有可翻譯的英文文字。');
-  return {sections,notes:'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(){
+  async function scanIllustrations(recognize,from,to,consume,shouldStop){
+    const scan=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+    try{
+      const d=await scan.promise;
+      for(let index=from;index<=to;index++){
+        if(shouldStop())break;
+        const page=await d.getPage(index), base=page.getViewport({scale:1});
+        const view=page.getViewport({scale:Math.min(2.5,2200/Math.max(base.width,base.height))});
+        const rect=([l,bottom,r,t])=>{const [a,b]=view.convertToViewportPoint(l,bottom),[c,e]=view.convertToViewportPoint(r,t);return {x:Math.min(a,c),y:Math.min(b,e),w:Math.abs(c-a),h:Math.abs(e-b)};};
+        const imageRegions=rasterBounds(await page.getOperatorList(),pdfjs.OPS).map(rect).filter(r=>r.w>=12&&r.h>=12);
+        if(!imageRegions.length){await consume(index,{labels:[],rejected:{},imageCount:0});page.cleanup();continue;}
+        const {items}=await page.getTextContent();
+        const textRegions=items.filter(x=>x.str?.trim()).map(x=>{const [a,b]=x.transform.slice(4);return rect([a,b-x.height*.23,a+x.width,b+x.height]);});
+        const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
+        try{
+          await page.render({canvas,viewport:view,background:'white'}).promise;
+          const rows=await recognize(canvas);
+          await consume(index,{...imageTextCandidates(rows,{imageRegions,textRegions}),imageCount:imageRegions.length});
+        }finally{canvas.width=canvas.height=0;page.cleanup();}
+      }
+    }finally{await scan.destroy();}
+  }
+  return {sections,scanIllustrations,notes:'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});

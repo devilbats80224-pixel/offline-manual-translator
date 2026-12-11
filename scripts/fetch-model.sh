@@ -12,3 +12,5 @@ while IFS= read -r f; do
   printf '%s  %s\n' "$expected" "model-cache/$f.tmp" | shasum -a 256 -c -
   mv "model-cache/$f.tmp" "model-cache/$f"
 done
+# The required build step also provisions the hash-pinned offline OCR bundle.
+bash scripts/fetch-ocr.sh

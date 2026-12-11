@@ -1,4 +1,5 @@
 import {defaultTerms} from './glossary.mjs';
+import {openOCR} from './ocr-engine.mjs';
 import {openEngine} from './engine.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction} from './core.mjs';
 import {openLayout} from './layout.mjs';
@@ -18,6 +19,10 @@ function setButtons(){
   $('save').disabled=loading||!finished(current);$('reading').disabled=loading||!finished(current);$('prep').disabled=loading||!!running||!!session;
   $('file').disabled=loading||jobs.length>=LIMIT;$('terms').disabled=loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
+  $('ocr').hidden=__LITE__;
+  $('ocr').disabled=loading||!!running||!session||!current?.doc?.scanIllustrations;
+  $('ocr-save').hidden=!current?.imageSections?.length;
+  $('ocr-save').disabled=loading||!!running;
   $('workspace-save').disabled=loading||!!running||!jobs.length;$('workspace-open').disabled=loading||!!running;
 }
 function showQueue(){
@@ -43,6 +48,7 @@ function showCurrent(){
   $('filename').textContent=j?.file.name??'尚未選擇文件';
   $('notes').textContent=j?.error??j?.doc?.notes??'';
   $('results').replaceChildren(...(j?.sections??[]).map(card));
+  $('ocr-results').replaceChildren(...(j?.imageSections??[]).map(card));
   $('progress').max=j?.doc?.sections.length??1;
   $('progress').value=j?.sections.length??0;
   $('count').textContent=(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
@@ -160,6 +166,41 @@ $('go').onclick=async()=>{
   finally{running=null;halt=null;redraw();}
 };
 $('stop').onclick=()=>{cancelled=true;halt?.abort();};
+$('ocr').onclick=async()=>{
+  const j=current;if(__LITE__||loading||running||!session||!j?.doc?.scanIllustrations)return;
+  const stamp=$('terms').value;
+  let terms;try{terms=parseGlossary(stamp);}catch(e){status(e.message,true);return;}
+  if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;}
+  if(j.imageSections.length===j.doc.sections.length){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
+  let worker;cancelled=false;halt=new AbortController();running=j;redraw();
+  try{
+    const total=j.doc.sections.length, start=j.imageSections.length+1;
+    // Recycle the WebAssembly worker periodically on large real manuals.
+    for(let page=start;page<=total&&!cancelled;page+=4){
+      status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
+      worker=await openOCR();
+      await j.doc.scanIllustrations(c=>worker.recognize(c),page,Math.min(page+3,total),async(index,data)=>{
+        if(cancelled)return;
+        const lines=[],result=[];
+        for(const x of data.labels){
+          if(cancelled)return;
+          const tr=await renderText(x.text,terms,y=>session.translate(y,{signal:halt.signal}));
+          lines.push(x.text);result.push(tr.text);
+        }
+        const label='PDF 第 '+index+' 頁 · 圖片辨識待校（'+data.labels.length+' 段）';
+        if(!lines.length){lines.push('本頁無可確認的圖中文字。');result.push(data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
+        const counts=data.rejected;
+        if(counts.lowConfidence){lines.push('另有 '+counts.lowConfidence+' 段低信心結果。');result.push('未翻譯；請直接核對原圖。');}
+        j.imageSections.push({label,lines,result,review:true,caution:false});
+        if(current===j)showCurrent();
+      },()=>cancelled);
+      await worker.close();worker=null;
+    }
+    status('已辨識 '+j.imageSections.length+' / '+total+' 頁。譯文在對照區，原 PDF 圖片不覆蓋；若看不清請核對原圖。');
+  }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
+  finally{if(worker)await worker.close().catch(()=>{});running=null;halt=null;redraw();}
+};
+$('ocr-save').onclick=()=>{const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
   const j=current;if(!finished(j)||loading)return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
   try{

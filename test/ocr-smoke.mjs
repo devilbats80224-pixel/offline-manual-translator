@@ -1,0 +1,44 @@
+import {chromium} from '@playwright/test';
+import {PDFDocument, StandardFonts} from 'pdf-lib';
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-component-update']});
+try{
+ const ctx=await browser.newContext({offline:true,acceptDownloads:true}),net=[],errors=[];
+ ctx.on('request',r=>{if(/^https?:/u.test(r.url()))net.push(r.url());});
+ const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+ await pg.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
+ const bitmap=await pg.evaluate(()=>{
+  const c=document.createElement('canvas');c.width=1000;c.height=180;
+  const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.fillStyle='black';g.font='64px sans-serif';g.fillText('DEGAS HEATER',45,104);
+  return c.toDataURL('image/png').split(',')[1];
+ });
+ const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),i=await pdf.embedPng(Buffer.from(bitmap,'base64'));
+ pdf.addPage([500,500]).drawText('This is page one.',{x:30,y:420,size:14,font});
+ const b=pdf.addPage([500,500]);
+ b.drawText('Chamber Status',{x:30,y:410,size:14,font});
+ b.drawImage(i,{x:30,y:180,width:410,height:74});
+ await pg.locator('#file').setInputFiles({name:'image-manual.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
+ await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('讀到'));
+ await pg.locator('#prep').click();
+ const until=(s)=>pg.waitForFunction(expected=>document.querySelector('#status').textContent.includes(expected)||document.querySelector('#status').dataset.bad==='true',s,{timeout:120000});
+ const state=()=>pg.locator('#status').textContent();
+ await until('已啟用');
+ assert.match(await state(),/已啟用/u);
+ assert.ok(await pg.locator('#ocr').isEnabled(),'PDF image OCR control should be available');
+ await pg.locator('#ocr').click();
+ await until('已辨識 2 / 2');
+ assert.match(await state(),/已辨識 2 \/ 2/u,await state());
+ const panels=pg.locator('#ocr-results section');
+ assert.equal(await panels.count(),2);
+ assert.match(await panels.nth(0).textContent(),/無可辨識的點陣圖片/u);
+ assert.match(await panels.nth(1).textContent(),/除氣加熱器.*DEGAS HEATER/iu);
+ assert.doesNotMatch(await panels.nth(1).textContent(),/Chamber Status/iu,'Do not duplicate the searchable PDF layer');
+ const dl=pg.waitForEvent('download');
+ await pg.locator('#ocr-save').click();
+ assert.match(await readFile(await (await dl).path(),'utf8'),/除氣加熱器/u);
+ assert.deepEqual(net,[]);assert.deepEqual(errors,[]);
+ console.log('OCR FULL HTML: 2 pages, missing-image note, real WASM OCR, Taiwan glossary, 0 HTTP requests');
+}finally{await browser.close();}

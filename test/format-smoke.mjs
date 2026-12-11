@@ -98,3 +98,6 @@ try {
  assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);
  console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/XLSX OK');
 }finally{if(!closed)await browser.close();}
+
+// Keep this as part of the existing required offline browser check.
+await import('./ocr-smoke.mjs');
