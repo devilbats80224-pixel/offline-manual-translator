@@ -90,3 +90,17 @@ test('original output keeps recognized high-risk and step commands',()=>{
   assert.equal(preserveInstruction('Step 13: Remove the cover.'),true);
   assert.equal(preserveInstruction('The Degas Heater is shown in this figure.'),false);
 });
+test('known negative load clause cannot become unload while retaining prerequisite',async()=>{
+  const source='Never load a mask without first stripping off the photoresist.';
+  const badModel=async()=> '絕對不要卸載光罩。';
+  const a=await renderText(source,litho,badModel);
+  assert.equal(a.caution,true);
+  assert.match(a.text,/未先去除光阻（photoresist），不得裝入光罩（mask）/u);
+  assert.doesNotMatch(a.text,/卸載/u);
+});
+test('contextual action pairs protect loading direction without redefining a generic load',()=>{
+  const a=protect('Load the wafer. Unload the reticle. Check the motor load.',litho);
+  assert.match(a.seq.map(x=>x[1]).join(' '),/裝入（Load）/u);
+  assert.match(a.seq.map(x=>x[1]).join(' '),/卸下（Unload）/u);
+  assert.match(a.text,/motor load/u);
+});

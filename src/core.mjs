@@ -26,8 +26,13 @@ export function tokens(text, terms) {
   const fig='(?:Fig(?:ure)?s?\\.?\\s*\\d+[A-Za-z]?(?:\\s*(?:&|and|,)\\s*\\d+[A-Za-z]?)*)';
   const part='(?=[A-Z0-9./_-]{3,}\\b)(?=[A-Z0-9./_-]*[A-Z])(?=[A-Z0-9./_-]*\\d)[A-Z0-9]+(?:[./_-][A-Z0-9]+)*';
   const qty='[-+−]?(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)(?:[eE][-+−]?\\d+)?(?:\\s*'+unit+'(?![A-Za-z]))?';
-  const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
-  return [...text.matchAll(rx)].map(m=>({start:m.index,end:m.index+m[0].length,old:m[0],value:formatTerm(m[0],terms)}));
+  const workpiece='(?:wafer|reticle|photo\\s*mask|mask|cassette|FOUP|SMIF\\s+box)(?:s|es)?';
+  const action='(?<workpieceAction>load|unload)(?=\\s+(?:(?:the|a|an|this|that|any|all)\\s+)?'+workpiece+'\\b)';
+  const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[action,...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
+  return [...text.matchAll(rx)].map(m=>({
+    start:m.index,end:m.index+m[0].length,old:m[0],
+    value:m.groups.workpieceAction?(m[0].toLowerCase()==='load'?'裝入':'卸下')+'（'+m[0]+'）':formatTerm(m[0],terms)
+  }));
 }
 export function protect(text, terms) {
   const spans = tokens(text,terms); let i=0,v='',seq=[];
@@ -78,6 +83,13 @@ export function preserveInstruction(source){
 }
 export async function renderText(source,terms,call) {
   const caution = preserveInstruction(source);
+  // A tightly defined prohibition preserves both the action and the prerequisite.
+  const rule=source.trim().match(/^(?:(.+[.!?])\s+)?never\s+load\s+(?:a|the)\s+(mask|reticle)\s+without\s+first\s+(?:stripping\s+off|removing)\s+the\s+(photoresist)[.!]?$/iu);
+  if(rule){
+    const lead=rule[1]?await renderText(rule[1],terms,call):null;
+    const prerequisite='未先去除光阻（'+rule[3]+'），不得裝入光罩（'+rule[2]+'）。';
+    return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
+  }
   const safe=safeLabels(source);
   if(safe!==null)return {text:safe,caution,review:false};
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
