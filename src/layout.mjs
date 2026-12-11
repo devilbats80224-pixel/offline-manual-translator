@@ -138,7 +138,7 @@ async function pdf(buffer,progress,allowOcr){
         const prior=line.at(-1);
         const lastBody=line[0];
         const superscript=prior&&(isPdfSuperscriptOrdinal(prior,k)||isPdfRaisedTrademark(prior,k));
-        if(prior&&!superscript&&(unsupportedRun(prior)!==unsupportedRun(k)||Math.abs(lastBody.transform[5]-k.transform[5])>2 || k.transform[4]<prior.transform[4]-2 || k.transform[4]>prior.transform[4]+prior.width+Math.max(11,prior.height*1.5)||hasPdfColumnBreak(prior,k)))flush();
+        if(prior&&!superscript&&(unsupportedRun(prior)!==unsupportedRun(k)||Math.abs(lastBody.transform[5]-k.transform[5])>2 || k.transform[4]<prior.transform[4]-2 || k.transform[4]>prior.transform[4]+prior.width+Math.max(11,prior.height*1.5)||hasPdfColumnBreak(prior,k,line.map(x=>x.str).join(' '))))flush();
         if(k.str.trim())line.push(k);
         if(k.hasEOL)flush();
       }

@@ -307,3 +307,17 @@ test('exact catalog labels and simple figure references need no guessed prose',a
  const c=await renderText('The Degas Heater AB-042 is shown in this figure.',fab,noModel);
  assert.equal(c.text,'圖中顯示除氣加熱器（Degas Heater） AB-042。');
 });
+test('inline figure caption label does not split into a fake table label and independent verb',()=>{
+ const line=(str,x,width)=>({str,width,height:10,transform:[10,0,0,10,x,491]});
+ assert.equal(hasPdfColumnBreak(line(':',296,5),line('Removing',307,50),'Fig 1 & 2 :'),false);
+ assert.equal(hasPdfColumnBreak(line(':',296,5),line('Removing',392,50),'Fig 1 & 2 :'),true);
+ assert.equal(hasPdfColumnBreak(line(':',296,5),line('2 psi',307,50),'Set point :'),true);
+});
+test('equipment maintenance never gives the Prime Minister as the translation of PM',async()=>{
+ const p='These grooves were not cleaned during the previous PM.';
+ const out=await renderText(p,fab,async (input)=>input.includes('preventive maintenance')?'上次預防保養時，這些溝槽沒有清乾淨。':'上屆首相任期內沒有清理溝槽。');
+ assert.match(out.text,/預防保養/u);
+ assert.doesNotMatch(out.text,/首相/u);
+ const hazard=await renderText('The PM will become easier once the chamber is clean.',fab,async()=> '首相會更容易，等腔室清潔後。');
+ assert.equal(hazard.untranslated,true);
+});

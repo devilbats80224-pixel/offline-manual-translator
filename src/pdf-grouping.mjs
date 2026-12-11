@@ -4,8 +4,9 @@ export function isPdfSuperscriptOrdinal(prior,run){
  return /\d$/u.test(prior.str.trim())&&/^(st|nd|rd|th)$/iu.test(run.str.trim())&&rise>1&&rise<=prior.height*.65
   &&gap>=-1.5&&gap<=Math.max(3,prior.height*.35)&&run.height<=prior.height*.9;
 }
-export function hasPdfColumnBreak(prior,run){
+export function hasPdfColumnBreak(prior,run,lineText=prior.str){
  const gap=run.transform[4]-prior.transform[4]-prior.width;
+ if(/^fig(?:ure)?s?\.?\s+\d[^:：]{0,28}[:：]\s*$/iu.test(lineText.trim())&&gap<=Math.max(10,prior.height*1.15))return false;
  return /[:：]$/u.test(prior.str.trim())&&gap>=Math.max(4,prior.height*.35);
 }
 export function sharesPdfAlignment(a,b){

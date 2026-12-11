@@ -1,4 +1,4 @@
-import {translationIssues} from './translation-quality.mjs';
+import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {readSupplyLabel} from './supply-labels.mjs';
 import {readNarrativeZh} from './narrative-zh.mjs';
 import {readProcedureZh} from './procedure-zh.mjs';
@@ -165,13 +165,14 @@ export async function renderText(source,terms,call) {
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
   if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
+  const input=maintenancePM(source)?source.replace(/(?<![\d:])(?<!\d\s)\bPM(?:[’']S)?\b/gu,m=>m.length>2?'preventive maintenance cycles':'preventive maintenance'):source;
   const spans=tokens(source,terms);
-  const raw=await call(source);
+  const raw=await call(input);
   const whole=alignWholeSentence(raw,spans);
   if(whole!==null&&!translationIssues(source,whole).length)return {text:whole,caution,review:false};
   if(spans.length){
     const z=protect(source,terms);
-    const retry=await call(z.text);
+    const retry=await call(input===source?z.text:z.text.replace(/(?<![\d:])(?<!\d\s)PM(?:[’']S)?/gu,m=>m.length>2?'preventive maintenance cycles':'preventive maintenance'));
     const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
     if(fixed!==null&&!translationIssues(source,fixed).length)return {text:fixed,caution,review:true};
   }
