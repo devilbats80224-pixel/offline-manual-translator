@@ -28,13 +28,14 @@ jobs:
         run: |
           bash scripts/fetch-model.sh
           npm run build
+          npm run build -- --lite
           wc -c dist/*.html
       - name: Set up Chromium
         id: chromium
         run: npx playwright install --with-deps chromium
       - name: Cold profile with network disabled, formats and layout
         id: browser
-        run: set -o pipefail; node test/format-smoke.mjs 2>&1 | tee browser-summary.log
+        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs) 2>&1 | tee browser-summary.log
       - name: Failure details
         if: failure()
         env:

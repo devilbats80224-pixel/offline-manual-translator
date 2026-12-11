@@ -1,5 +1,11 @@
 // Starter glossary: Taiwanese reading aids, not vendor-approved terms.
 export const fabGlossary = `# 製程與設備
+AMAT = AMAT
+Endura = Endura
+SABRE = SABRE
+ASML = ASML
+YieldStar = YieldStar
+KLA = KLA
 physical vapor deposition = 物理氣相沉積
 chemical vapor deposition = 化學氣相沉積
 atomic layer deposition = 原子層沉積

@@ -47,3 +47,15 @@ test('empty model text preserves original and reports review instead of making u
     assert.equal(got.review,true);assert.equal(got.untranslated,true);
   });
 });
+
+test('numbered instructions and URLs bypass word hallucinations',async()=>{
+  const mustNotRun=()=>{throw Error('Unexpected model call');};
+  assert.equal((await renderText('Step 7:',fab,mustNotRun)).text,'步驟 7：');
+  assert.equal((await renderText('www.example.test',fab,mustNotRun)).text,'www.example.test');
+  assert.equal((await renderText('RD',fab,mustNotRun)).text,'RD');
+});
+test('repeated model garbage cannot silently reach the translated page',async()=>{
+  const x=await renderText('Reinstall Degas Heater.',fab,async()=> '裝裝裝裝裝裝裝裝');
+  assert.match(x.text,/除氣加熱器（Degas Heater）/u);assert.equal(x.review,true);
+  assert.equal(x.untranslated,true);assert.doesNotMatch(x.text,/裝裝裝/u);
+});

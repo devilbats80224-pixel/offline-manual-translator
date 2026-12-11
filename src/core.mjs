@@ -58,12 +58,26 @@ export function splitLong(text, limit=550) {
   if(t)out.push(t);
   return out;
 }
+export function safeLabels(text) {
+ const t=text.trim();
+ if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
+ if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|[A-Z])$/u.test(t))return text;
+ if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';
+ if(/^NOTE\s*[:.]?$/iu.test(t))return '備註：';
+ return null;
+}
+export function badRepeat(t) {
+ const z=t.replace(/[\s·・，、。:：/]/gu,'');
+ return /([\p{L}])\1{4,}/u.test(z)||/(.{2,16})\1{3,}/u.test(z);
+}
 export async function renderText(source,terms,call) {
   const caution = /\b(?:do\s+not|must\s+not|shall\s+not|never|warning|caution|lockout|interlock|unless|only\s+if|torque)\b/iu.test(source);
+  const safe=safeLabels(source);
+  if(safe!==null)return {text:safe,caution,review:false};
   const z=protect(source,terms);
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
   let raw=await call(z.text);
-  let fixed=raw?.trim()?restore(raw,z.seq):null;
+  let fixed=raw?.trim()&&!badRepeat(raw)?restore(raw,z.seq):null;
   if(fixed!==null)return {text:fixed,caution,review:false};
   // A model may alter sentinels. Preserve all fields deterministically and mark output for review.
   let start=0,untranslated=false;fixed='';
@@ -72,7 +86,7 @@ export async function renderText(source,terms,call) {
     if (gap.trim() && /[A-Za-z]/u.test(gap)) {
       const lead=gap.match(/^\s*/u)[0],trail=gap.match(/\s*$/u)[0];
       const hit=await call(gap.trim());
-      if (!hit?.trim()){fixed+=gap;untranslated=true;}else fixed+=lead+hit+trail;
+      if (!hit?.trim()||badRepeat(hit)){fixed+=gap;untranslated=true;}else fixed+=lead+hit+trail;
     } else fixed+=gap;
     fixed+=p.value;start=p.end;
   }

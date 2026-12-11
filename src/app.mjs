@@ -182,4 +182,4 @@ $('workspace-open').onchange=async e=>{
   }catch(e){status('快照無法讀回：'+e.message,true);}
   finally{loading=false;redraw();}
 };
-status('本檔已內嵌語言模型；不用連網下載。按「啟動內嵌翻譯」。');redraw();
+status(__LITE__?'只用公司 Chrome 已備妥的英翻繁中。按「啟動翻譯」檢查。':'本檔已內嵌語言模型；不用連網下載。按「啟動翻譯」。');redraw();
