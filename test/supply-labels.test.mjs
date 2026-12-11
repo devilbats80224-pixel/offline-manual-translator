@@ -86,3 +86,11 @@ test('keeps the proper nouns and resolves ownership in a registered trademark no
  const r=await renderText('*Applied Materials® and Endura® are registered trademarks of Applied Materials, Inc.',terms,noModel);
  assert.equal(r.text,'＊Applied Materials® 與 Endura® 均為應用材料公司的註冊商標。');
 });
+test('wetting an identified consumable preserves the action, qualifier and figure identifiers',async()=>{
+ const a=await renderText('Lightly dampen the ScrubBELT® with DI water (See Fig 40 & 41)',terms,noModel);
+ assert.equal(a.text,'用去離子水（DI Water）稍微沾濕清潔研磨帶（ScrubBELT®）。見圖 40、41。');
+});
+test('narrow exact equipment source labels have a safe Chinese-only layout fallback',()=>{
+ assert.equal(compactPdfHeading('Degas Heater lift ring','除氣加熱器（Degas Heater） 升降環（lift ring）'),'除氣加熱器升降環');
+ assert.equal(compactPdfHeading('Degas Heater lift ring and valve','除氣加熱器升降環與閥'),null);
+});

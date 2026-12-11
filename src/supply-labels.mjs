@@ -27,6 +27,13 @@ function description(t,sku){
 }
 export function readSupplyLabel(input){
  const t=input.trim();
+ const wet=t.match(/^lightly\s+dampen(?:\s+the)?\s+(.+?)\s+with\s+(DI water|IPA|UPW)(?:\s*\(see fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,5})\))?[.]?$/iu);
+ if(wet){
+   const part=description(wet[1]), liquid={'di water':'去離子水（DI Water）','ipa':'異丙醇（IPA）','upw':'超純水（UPW）'}[wet[2].toLowerCase()];
+   if(part)return '用'+liquid+'稍微沾濕'+part+'。'+(wet[3]?'見圖 '+wet[3].split(/\s*(?:&|and|,)\s*/iu).join('、')+'。':'');
+ }
+ if(/^Degas Heater lift ring$/iu.test(t))return '除氣加熱器（Degas Heater）的升降環（Lift Ring）';
+
  const caption=t.match(/^fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,4})\s*[:：]\s*remov(?:e|ing)\s+(?:the\s+)?(.+?)[.]?$/iu);
  if(caption){
   const action={
@@ -73,6 +80,11 @@ export function readSupplyLabel(input){
  return description(t);
 }
 export function compactPdfHeading(source,translated){
+ if(/^Degas Heater(?: lift ring)?$/iu.test(source.trim())){
+  const shorter=translated.replace(/（(?:Degas Heater|Lift Ring)）\s*/giu,'');
+  if(/^(?:除氣加熱器)(?:的?升降環)?$/u.test(shorter)&&shorter!==translated)return shorter.replace('的升降環','升降環');
+ }
+
  if(/^[•●]\s*\(/u.test(source.trim())&&translated===readSupplyLabel(source)){
   const shorter=translated.replace(/（(?:Diamond ScrubPAD|Diamond ScrubBELT|ScrubWRIGHT[®™]? Pen|UltraSOLV(?:[®™]? (?:Sponge|Swabs?|Wipers?))?|MiraSWABS?|MiraWIPES?|CushionPAD)[®™]?）/giu,'');
   if(shorter!==translated)return shorter;
