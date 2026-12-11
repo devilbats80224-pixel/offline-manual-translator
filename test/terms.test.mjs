@@ -168,3 +168,19 @@ test('common SOP clauses become natural Taiwan Chinese and keep condition scope'
 test('procedure rewrite does not silently discard qualifications outside the supported grammar',async()=>{
   assert.match((await renderText('Before carefully installing the shield, check the ceramic insulator.',fab,async x=>x)).text,/carefully/u);
 });
+test('roundtrip quality gate flags recurring low-level failures on unseen wording',()=>{
+  assert.deepEqual(translationIssues('Estimate the duration of tool recovery.', '估算工具回收所需的時間。'),['tool-recovery-meaning']);
+  assert.deepEqual(translationIssues('Confirm PVD settings.', '確認 PVC 設定。'),['pvd-pvc-confusion']);
+  assert.deepEqual(translationIssues('PM sheet: allow 5 minutes to settle.', '保養表：靜置 5 分鐘。'),[]);
+  assert.deepEqual(translationIssues('Apply the solution only after the light turns off.', '指示燈熄滅前就可使用溶液。'),['order-reversal']);
+  assert.deepEqual(translationIssues('If the cable is wet, do not reconnect it.', '線材潮濕時重新連接。'),['missing-prohibition']);
+  assert.deepEqual(translationIssues('Set 20 kPa.', '設為 200 kPa。'),['number-mismatch']);
+});
+
+import {translationIssues} from '../src/translation-quality.mjs';
+test('unsafe model output cannot silently become the translated draft', async()=>{
+  const x=await renderText('Estimate expected tool recovery.',fab,async()=> '估算預期工具回收。');
+  assert.equal(x.text,'Estimate expected tool recovery.');
+  assert.equal(x.review,true);
+  assert.equal(x.untranslated,true);
+});

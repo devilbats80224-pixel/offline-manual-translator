@@ -1,3 +1,4 @@
+import {translationIssues} from './translation-quality.mjs';
 import {readProcedureZh} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
 export const choices = {sourceLanguage:'en',targetLanguage:'zh-Hant'};
@@ -125,7 +126,10 @@ export async function renderText(source,terms,call) {
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
   let raw=await call(z.text);
   let fixed=raw?.trim()&&!badRepeat(raw)?restore(raw,z.seq):null;
-  if(fixed!==null)return {text:fixed,caution,review:false};
+  if(fixed!==null){
+    if(translationIssues(source,fixed).length)return {text:source,caution,review:true,untranslated:true};
+    return {text:fixed,caution,review:false};
+  }
   // A model may alter sentinels. Preserve all fields deterministically and mark output for review.
   let start=0,untranslated=false;fixed='';
   for(const p of [...tokens(source,terms),{start:source.length,end:source.length,value:''}]) {
@@ -137,6 +141,7 @@ export async function renderText(source,terms,call) {
     } else fixed+=gap;
     fixed+=p.value;start=p.end;
   }
+  if(translationIssues(source,fixed).length)return {text:source,caution,review:true,untranslated:true};
   return {text:fixed,caution,review:true,untranslated};
 }
 export function draftSuffix(sections,overflowCount){
