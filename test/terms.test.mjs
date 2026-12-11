@@ -267,3 +267,15 @@ test('a wrapped figure reference stays inside its operation, not merged across t
  assert.equal(isPdfWrappedReference(a,line('Fig 5)',322,418,31,12)),false);
  assert.equal(isPdfWrappedReference(line('Clean the assembly.',126,431,432,12),line('Fig 5)',126,418,31,12)),false);
 });
+test('a consumable trademark and its action cannot become an invented chemical',async()=>{
+ const source='Take HT1732 UltraSOLV® Swab and place it into the center hole.';
+ const result=await renderText(source,parseGlossary(''),async()=> '將超硫化物溶液 HT1732 流入中心孔。');
+ assert.equal(result.untranslated,true);
+ assert.equal(result.text,source);
+});
+test('lightly dampen cannot be translated as pressure reduction',async()=>{
+ const source='Lightly dampen the pad with approved cleaning fluid.';
+ const result=await renderText(source,parseGlossary(''),async()=> '用核准清潔劑輕度降壓。');
+ assert.equal(result.untranslated,true);
+ assert.equal(result.text,source);
+});

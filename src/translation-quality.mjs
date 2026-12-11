@@ -20,6 +20,15 @@ export function translationIssues(source,candidate){
  if(/\bPVD\b/iu.test(source)&&!/\bPVC\b|polyvinyl\s+chloride/iu.test(source)&&/\bPVC\b|聚氯乙[烯稀]/iu.test(candidate))out.push('pvd-pvc-confusion');
  if(/\bonly\s+after\b/iu.test(source)&&/(?:前|之前)\s*(?:即可|就可|就能|便可|即可先)/u.test(candidate))out.push('order-reversal');
  if(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/iu.test(source)&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
+ // A source trademark is an identifier even if it was not in the selected glossary.
+ for(const m of source.matchAll(/([A-Za-z][A-Za-z0-9-]{1,})[®™℠]/gu)){
+   const id=m[1].replace(/[-/\\^$*+?.()|[\]{}]/gu,'\\$&');
+   if(!new RegExp('(?<![A-Za-z0-9])'+id+'(?![A-Za-z0-9])','iu').test(candidate)){
+     out.push('changed-trademark');break;
+   }
+ }
+ if(/\b(?:dampen|dampened|damping)\b/iu.test(source)&&/降壓|減壓|減振|抑振/u.test(candidate)
+    &&!/\b(?:pressure|vibration)\b/iu.test(source)&&/\b(?:water|solvent|IPA|cloth|sponge|wiper|pad|cleaning fluid)\b/iu.test(source))out.push('wetting-as-pressure');
  if(figures(source)!==figures(candidate))out.push('number-mismatch');
  return out;
 }
