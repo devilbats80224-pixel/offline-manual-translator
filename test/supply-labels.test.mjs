@@ -114,3 +114,30 @@ test('TEL catalog models distinguish wafer probers from dicing-frame probers',as
  assert.equal((await renderText('Precio™ XL',terms,noModel)).text,'全自動晶圓探針測試設備（Precio™ XL）');
  assert.equal((await renderText('WDF™ 12DP+',terms,noModel)).text,'晶圓／切割框架探針測試設備（WDF™ 12DP+）');
 });
+test('supplier catalog distinctions are available offline in both presets',async()=>{
+ const pairs=[
+  ['metal oxide resist','金屬氧化物光阻'],
+  ['chemically amplified resist','化學增幅型光阻'],
+  ['spin-on hard mask','旋塗式硬遮罩'],
+  ['photo-imageable dielectric materials','感光型介電材料'],
+  ['TPEG™ Vertical MEMS','垂直式微機電探針技術'],
+  ['final test board','成品測試板'],
+ ];
+ for(const preset of ['fab','litho']){
+  const glossary=parseGlossary(defaultTerms(preset));
+  for(const [source,zh] of pairs)
+   assert.equal((await renderText(source,glossary,noModel)).text,zh+'（'+source+'）',preset+': '+source);
+  assert.equal(glossary.get('athena'),undefined);
+ }
+});
+test('prefaced removal keeps both safety requirement and assembly source, plus figure address',async()=>{
+ const r=await renderText('Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 & 2)',terms,noModel);
+ assert.equal(r.text,'依正確程序及安全規範，從加熱器總成（Heater Assembly）拆下除氣加熱器（Degas Heater）的升降環（Lift Ring）（見圖 1、2）。');
+ assert.equal(r.caution,true);
+});
+test('an unresolved safety-prefaced action is not emitted as a translated instruction',async()=>{
+ const source='Using proper procedures and safety guidelines cross-index the floating fixture.';
+ const r=await renderText(source,terms,async()=>null);
+ assert.equal(r.untranslated,true);
+ assert.equal(r.text,source);
+});

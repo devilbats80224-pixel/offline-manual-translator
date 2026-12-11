@@ -52,3 +52,6 @@ TEL（東京威力科創）：[台灣官網](https://www.tel.com/about/tw/)、[�
 - [FUJIFILM 半導體材料](https://www.fujifilm.com/us/en/business/semiconductor-materials)：區分去除阻障層的 CMP 研磨液與研磨後清洗液；不要只因同時出現 CMP 就都翻成研磨液。
 - [台積電 CoWoS 技術資料](https://3dfabric.tsmc.com/english/dedicatedFoundry/technology/cowos.htm)：區分重佈線中介層和局部矽互連；保留封裝平台名稱。
 - [TEL 產品領域](https://www.tel.com/corporatesummary/)：晶圓邊緣修整與劃片分開。
+
+- [JSR 電子材料](https://www.jsr.co.jp/jsr_e/products/em/biz/)與[旋塗式硬遮罩](https://www.jsr.co.jp/jsr_e/news/0000049.shtml)：微影材料分金屬氧化物光阻、化學增幅型光阻及多層硬遮罩；封裝另列厚膜電鍍用光阻與感光型介電材料。
+- [Technoprobe 探針技術](https://www.technoprobe.com/technologies-and-products/our-technologies)：區分懸臂探針卡、垂直式微機電探針技術與成品測試板。

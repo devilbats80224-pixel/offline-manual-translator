@@ -13,6 +13,16 @@ const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const service=input.match(/^using proper procedures and safety guidelines remove (degas heater lift ring|ceramic insulator|shield) from (?:the )?(heater assembly|chamber)$/iu);
+ if(service){
+   const component={
+     'degas heater lift ring':'除氣加熱器（Degas Heater）的升降環（Lift Ring）',
+     'ceramic insulator':'陶瓷絕緣件（Ceramic Insulator）',
+     shield:'遮罩（Shield）',
+   }[service[1].toLowerCase()];
+   const location={'heater assembly':'加熱器總成（Heater Assembly）',chamber:'腔室（Chamber）'}[service[2].toLowerCase()];
+   return '依正確程序及安全規範，從'+location+'拆下'+component+'。';
+ }
  let r=input.match(/^(before|after)\s+(\w+)\s+the\s+([a-z-]+(?:\s+[a-z-]+){0,2}),\s+(\w+)\s+the\s+([a-z-]+(?:\s+[a-z-]+){0,2})$/iu);
  if(r){
    const [v,a,w,b]=[word(gerunds,r[2]),display(r[3]),word(verbs,r[4]),display(r[5])];

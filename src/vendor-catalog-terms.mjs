@@ -111,5 +111,12 @@ export const vendorCatalogs=[
  {vendor:'TEL 東京威力科創 晶圓與切割框架探針測試',sources:['https://www.tel.com/product/precio.html','https://www.tel.com/product/wdf.html','https://www.tel.com/product/cellesta.html'],entries:{
   'Precio™ XL':'全自動晶圓探針測試設備','Precio XL':'全自動晶圓探針測試設備','Precio octo™':'晶圓探針測試設備','P-12XL':'晶圓探針測試設備','P-12XLn':'晶圓探針測試設備','P-12XLn+':'晶圓探針測試設備','P-8XLm':'晶圓探針測試設備','P-8XL':'晶圓探針測試設備','N-PAF':'多台探針機的連線操作與維護系統','WDF™ 12DP+':'晶圓／切割框架探針測試設備','wafer/dicing frame prober':'晶圓／切割框架探針測試設備','wafer edge and bevel':'晶圓邊緣及斜邊',
  }},
+ {vendor:'JSR 半導體微影及封裝材料',sources:['https://www.jsr.co.jp/jsr_e/products/em/biz/','https://www.jsr.co.jp/jsr_e/products/em/','https://www.jsr.co.jp/jsr_e/news/0000049.shtml'],entries:{
+  'metal oxide resist':'金屬氧化物光阻','metal oxide photoresist':'金屬氧化物光阻','chemically amplified resist':'化學增幅型光阻','EUV (MOR)':'極紫外光用金屬氧化物光阻','EUV (CAR)':'極紫外光用化學增幅型光阻',
+  'spin-on hard mask':'旋塗式硬遮罩','multi-layer hardmask':'多層硬遮罩','photo-imageable dielectric materials':'感光型介電材料','thick layer plating photoresists':'厚膜電鍍用光阻',
+ }},
+ {vendor:'Technoprobe 探針卡及測試介面',sources:['https://www.technoprobe.com/technologies-and-products/our-technologies','https://www.technoprobe.com/technologies-and-products/what-is-a-probe-card','https://www.technoprobe.com/technologies-and-products/athena'],entries:{
+  'TPEG™ Vertical MEMS':'垂直式微機電探針技術','cantilever probe card':'懸臂式探針卡','final test board':'成品測試板','probe card analyzer':'探針卡分析儀',
+ }},
 ];
 export const vendorCatalogGlossary=vendorCatalogs.map(p=>'# '+p.vendor+' 原廠型錄\n'+Object.entries(p.entries).map(([en,zh])=>en+' = '+zh).join('\n')).join('\n\n');
