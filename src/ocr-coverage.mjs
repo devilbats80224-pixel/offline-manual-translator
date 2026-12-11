@@ -33,3 +33,27 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
  }
  return {labels,rejected};
 }
+
+// Bound CPU and memory in the second pass; only images without a usable caption are retried.
+export function planImageCrops(regions,labels,width,height){
+ const out=[];
+ for(const r of regions.filter(valid).sort((a,b)=>area(b)-area(a))){
+  if(r.w<28||r.h<20||area(r)>width*height*.92||labels.some(x=>overlap(x.rect,r)>=area(x.rect)*.75))continue;
+  const x=Math.max(0,Math.floor(r.x-4)),y=Math.max(0,Math.floor(r.y-4));
+  const w=Math.min(width,Math.ceil(r.x+r.w+4))-x,h=Math.min(height,Math.ceil(r.y+r.h+4))-y;
+  if(w<28||h<20)continue;
+  const zoom=Math.min(3,1440/Math.max(w,h));
+  if(zoom<1.18)continue;
+  const item={x,y,w,h,zoom};
+  if(out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89))continue;
+  out.push(item);
+  if(out.length===12)break;
+ }
+ return out;
+}
+export function projectOcrRows(rows,{x,y,zoom}){
+ return rows.filter(r=>r?.bbox).map(r=>{
+  const {x0,y0,x1,y1}=r.bbox;
+  return {...r,bbox:{x0:x+x0/zoom,y0:y+y0/zoom,x1:x+x1/zoom,y1:y+y1/zoom}};
+ });
+}

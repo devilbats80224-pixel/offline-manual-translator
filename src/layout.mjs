@@ -3,7 +3,7 @@ import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster} from './pdf-image-bounds.mjs';
-import {imageTextCandidates} from './ocr-coverage.mjs';
+import {imageTextCandidates,planImageCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
 const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
@@ -173,8 +173,20 @@ async function pdf(buffer,progress){
         const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
         try{
           await page.render({canvas,viewport:view,background:'white'}).promise;
+          const settings={imageRegions,textRegions};
           const rows=await recognize(canvas);
-          await consume(index,{...imageTextCandidates(rows,{imageRegions,textRegions}),imageCount:imageRegions.length});
+          const crops=planImageCrops(imageRegions,imageTextCandidates(rows,settings).labels,canvas.width,canvas.height);
+          const crop=document.createElement('canvas');
+          try{
+            for(const plan of crops){
+              if(shouldStop())break;
+              crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
+              const ctx=crop.getContext('2d');
+              ctx.drawImage(canvas,plan.x,plan.y,plan.w,plan.h,0,0,plan.w*plan.zoom,plan.h*plan.zoom);
+              rows.push(...projectOcrRows(await recognize(crop),plan));
+            }
+          }finally{crop.width=crop.height=0;}
+          if(!shouldStop())await consume(index,{...imageTextCandidates(rows,settings),imageCount:imageRegions.length});
         }finally{canvas.width=canvas.height=0;page.cleanup();}
       }
     }finally{await scan.destroy();}

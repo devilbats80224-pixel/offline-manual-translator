@@ -35,3 +35,20 @@ test('preserves readable reference marks but does not turn photo date stamps or 
  assert.deepEqual(result.labels.map(x=>[x.text,x.kind]),[['A1','reference'],['RF','label'],['DEGAS HEATER','label']]);
  assert.equal(result.rejected.unverified,3);
 });
+
+test('plans zoomed image crops in page coordinates without re-scanning successfully read images',()=>{
+ const detected=[{rect:{x:18,y:20,w:28,h:15}}];
+ const crops=planImageCrops([
+  {x:0,y:10,w:80,h:90},
+  {x:280,y:190,w:130,h:45},
+  {x:280,y:190,w:130,h:45}, // repeated PDF image instruction
+  {x:50,y:40,w:6,h:10}, // decoration
+ ],detected,360,230);
+ assert.equal(crops.length,1);
+ assert.deepEqual([crops[0].x,crops[0].y,crops[0].w,crops[0].h],[276,186,84,44]);
+ assert.ok(crops[0].zoom>1);
+ assert.deepEqual(projectOcrRows([row('COIL',24,12,72,36)],crops[0])[0].bbox,{
+   x0:276+24/crops[0].zoom,y0:186+12/crops[0].zoom,x1:276+72/crops[0].zoom,y1:186+36/crops[0].zoom
+ });
+});
+import {planImageCrops,projectOcrRows} from '../src/ocr-coverage.mjs';
