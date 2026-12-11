@@ -136,3 +136,17 @@ test('component remains context-sensitive across equipment and chemistry',async(
   assert.equal(protect('Electronic Components',fab).seq[0][1],'電子元件（Electronic Components）');
   assert.deepEqual(protect('Absent component',fab).seq,[]);
 });
+
+import {isPdfSuperscriptOrdinal,hasPdfColumnBreak,sharesPdfAlignment} from '../src/pdf-grouping.mjs';
+test('PDF groups raised ordinal suffixes and centered paragraphs but splits table columns',()=>{
+  const unit=(str,x,y,width,height)=>({str,transform:[height,0,0,height,x,y],width,height});
+  assert.equal(isPdfSuperscriptOrdinal(unit('3',248,525,9,18),unit('RD',257,533,17,12)),true);
+  assert.equal(isPdfSuperscriptOrdinal(unit('A',248,525,9,18),unit('RD',257,533,17,12)),false);
+  assert.equal(hasPdfColumnBreak(unit('Residue:',67,386,212,12),unit('PROCESS',288,386,60,12)),true);
+  assert.equal(sharesPdfAlignment({x:109,w:394},{x:93,w:426}),true);
+  assert.equal(sharesPdfAlignment({x:67,w:185},{x:288,w:221}),false);
+});
+test('restores the complete equipment title after reconstructing raised ordinal text', async()=>{
+  const x=await renderText('AMAT ENDURA®* PVD DEGAS CHAMBER 3RD GENERATION HEATER',fab,async()=>{throw Error('no model');});
+  assert.equal(x.text,'應用材料（AMAT）Endura®* PVD 除氣腔室第 3 代加熱器');
+});

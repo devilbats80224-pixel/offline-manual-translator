@@ -1,6 +1,7 @@
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
+import {isPdfSuperscriptOrdinal,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
 const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
@@ -118,7 +119,7 @@ async function pdf(buffer,progress){
           if(str&&!/\s$/u.test(str)&&!/^\s/u.test(a.str)&&gap>Math.min(.72,Math.max(.20,prev.height*.075)))str+=' ';
           str+=a.str;
         }
-        const t=str.trim(), h=Math.max(...line.map(k=>Math.hypot(k.transform[2],k.transform[3]),1));
+        const t=str.trim(), h=Math.max(...line.map(k=>Math.hypot(k.transform[2],k.transform[3])+Math.max(0,k.transform[5]-start.transform[5])),1);
         if(latin(t)&&t.length&&start.dir!=='rtl') {
           const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
@@ -129,8 +130,11 @@ async function pdf(buffer,progress){
       }
       for(const k of raw.items){
         if(typeof k.str!=='string')continue;
+        if(!k.str.trim()){if(k.hasEOL)flush();continue;}
         const prior=line.at(-1);
-        if(prior&&(unsupportedRun(prior)!==unsupportedRun(k)||Math.abs(prior.transform[5]-k.transform[5])>2 || k.transform[4]<prior.transform[4]-2 || k.transform[4]>prior.transform[4]+prior.width+Math.max(11,prior.height*1.5)))flush();
+        const lastBody=line[0];
+        const superscript=prior&&isPdfSuperscriptOrdinal(prior,k);
+        if(prior&&!superscript&&(unsupportedRun(prior)!==unsupportedRun(k)||Math.abs(lastBody.transform[5]-k.transform[5])>2 || k.transform[4]<prior.transform[4]-2 || k.transform[4]>prior.transform[4]+prior.width+Math.max(11,prior.height*1.5)||hasPdfColumnBreak(prior,k)))flush();
         if(k.str.trim())line.push(k);
         if(k.hasEOL)flush();
       }
@@ -140,8 +144,8 @@ async function pdf(buffer,progress){
       for(const line of units){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
-        const can=old&&!old.noOverlay&&!line.noOverlay&&last.boxes.length<4&&Math.abs(old.x-line.x)<=12&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
-          &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text);
+        const can=old&&!old.noOverlay&&!line.noOverlay&&last.boxes.length<4&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+          &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text);
         if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
       }
