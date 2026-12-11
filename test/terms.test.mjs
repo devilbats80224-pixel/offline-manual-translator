@@ -59,3 +59,9 @@ test('repeated model garbage cannot silently reach the translated page',async()=
   assert.match(x.text,/除氣加熱器（Degas Heater）/u);assert.equal(x.review,true);
   assert.equal(x.untranslated,true);assert.doesNotMatch(x.text,/裝裝裝/u);
 });
+test('cleaning-liquid fragments preserve the exact technical term without calling the model',async()=>{
+  const mustNotRun=()=>{throw Error('Unexpected model call');};
+  for(const [source,want] of [['with IPA','用異丙醇（IPA）'],['with DI water','用去離子水（DI water）'],['with UPW','用超純水（UPW）'],['IT.','IT.'],['AS','AS']]){
+    assert.equal((await renderText(source,fab,mustNotRun)).text,want);
+  }
+});

@@ -61,7 +61,7 @@ export function splitLong(text, limit=550) {
 export function safeLabels(text) {
  const t=text.trim();
  if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
- if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|[A-Z])$/u.test(t))return text;
+ if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT|[A-Z])[.]?$/u.test(t))return text;
  if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';
  if(/^NOTE\s*[:.]?$/iu.test(t))return '備註：';
  return null;
@@ -74,6 +74,8 @@ export async function renderText(source,terms,call) {
   const caution = /\b(?:do\s+not|must\s+not|shall\s+not|never|warning|caution|lockout|interlock|unless|only\s+if|torque)\b/iu.test(source);
   const safe=safeLabels(source);
   if(safe!==null)return {text:safe,caution,review:false};
+  const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
+  if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
   const z=protect(source,terms);
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
   let raw=await call(z.text);

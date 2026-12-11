@@ -17,5 +17,16 @@ try{
  assert.match(await p.locator('#status').textContent(),/不提供本機翻譯/u);
  assert.ok(await p.locator('#go').isDisabled());
  assert.deepEqual(attempted,[]);
- console.log('LIGHT BUILD: no weights, disabled engine fails closed, no requests');
+ const fresh=await c.newPage();
+ await fresh.addInitScript(()=>Object.defineProperty(globalThis,'Translator',{value:{
+   availability:async()=> 'downloadable',
+   create:async()=>{window.unexpectedModelRequest=true;throw Error('language-pack download attempted');},
+ },configurable:false}));
+ await fresh.goto(pathToFileURL(name).href);
+ await fresh.locator('#prep').click();
+ await fresh.waitForFunction(()=>document.getElementById('status').textContent.includes('未回報'));
+ assert.equal(await fresh.evaluate(()=>Boolean(window.unexpectedModelRequest)),false);
+ assert.ok(await fresh.locator('#go').isDisabled());
+ assert.deepEqual(attempted,[]);
+ console.log('LIGHT BUILD: no weights; disabled/unrecognized model fails closed without attempting download; no requests');
 }finally{await b.close();}
