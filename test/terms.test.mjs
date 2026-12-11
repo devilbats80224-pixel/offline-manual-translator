@@ -335,3 +335,13 @@ test('page context disambiguates a continued PM note without confusing noon time
  const bad=await renderText(fragment,fab,async()=> '首相會變得容易。',opts);
  assert.equal(bad.untranslated,true);
 });
+test('equipment maintenance heading translates the known module and retains product and continuation marker',async()=>{
+ const x=await renderText('AMAT ENDURA®* DEGAS CHAMBER PM PROCEDURE (CONT’D):',fab,()=>{throw Error('Verified catalog heading should be deterministic');});
+ assert.equal(x.text,'應用材料（AMAT）Endura®* 除氣腔室（DEGAS CHAMBER）預防保養流程（續）：');
+});
+test('recover hours and non-exact timing without changing its unit',async()=>{
+ const m=()=>{throw Error('Known duration label must not invoke the model');};
+ assert.equal((await renderText('24 hours',fab,m)).text,'24 小時');
+ assert.equal((await renderText('Recovery time:',fab,m)).text,'機台恢復時間：');
+ assert.equal((await renderText('Recovery time: 24 to 48 hours',fab,m)).text,'機台恢復時間：24～48 小時');
+});

@@ -75,6 +75,14 @@ export function safeLabels(text) {
  if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';
  if(/^NOTE\s*[:.]?$/iu.test(t))return '備註：';
  if(/^applied materials®?\*?\s+endura\b(?:®\*?|\*)?\s+pvd$/iu.test(t))return '應用材料（Applied Materials） Endura'+(/endura®/iu.test(t)?'®':'')+' PVD';
+ const header=t.match(/^AMAT\s+ENDURA(®\*?|\*)?\s+((?:degas|preclean)\s+chamber)\s+PM\s+PROCEDURE(?:\s*\(CONT[’']?D\))?\s*:\s*$/iu);
+ if(header)return '應用材料（AMAT）Endura'+(header[1]??'')+' '+(header[2].toLowerCase().startsWith('degas')?'除氣腔室':'預清洗腔室')+'（'+header[2]+'）預防保養流程'+(/\(CONT/iu.test(t)?'（續）':'')+'：';
+ const duration=t.match(/^(?:(Recovery time):\s*)?(\d+(?:\.\d+)?)(?:\s*(?:to|[-–])\s*(\d+(?:\.\d+)?))?\s+(hours?|minutes?|seconds?)\.?$/iu);
+ if(duration){
+   const unitName=duration[4].toLowerCase().startsWith('hour')?'小時':duration[4].toLowerCase().startsWith('minute')?'分鐘':'秒';
+   return (duration[1]?'機台恢復時間：':'')+duration[2]+(duration[3]?'～'+duration[3]:'')+' '+unitName;
+ }
+ if(/^Recovery time\s*:\s*$/iu.test(t))return '機台恢復時間：';
  const title=t.match(/^(AMAT)\s+(ENDURA)(®\*?|\*)?\s+(PVD)\s+(DEGAS)$/iu);
  if(title)return 'AMAT Endura'+(title[3]??'')+' PVD 除氣';
  const series=t.match(/^AMAT ENDURA(®\*?|\*)? PVD DEGAS CHAMBER\s+([1-9]\d*)(?:st|nd|rd|th)\s+GENERATION HEATER$/iu);
