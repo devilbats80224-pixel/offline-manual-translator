@@ -251,3 +251,19 @@ test('when whole-context translation loses part ID, never guess by translating f
  assert.equal(result.untranslated,true);
  assert.ok(seen.every(input=>input.includes('before starting the next chamber check')));
 });
+test('PDF trademark runs stay with their noun on the same baseline, including an alternate trademark height',async()=>{
+ const {isPdfRaisedTrademark}=await import('../src/pdf-grouping.mjs');
+ const run=(str,x,y,width,height)=>({str,width,height,transform:[height,0,0,height,x,y]});
+ assert.equal(isPdfRaisedTrademark(run('UltraSOLV',192,470,54,12),run('® ',246,474,10,6)),true);
+ assert.equal(isPdfRaisedTrademark(run('shield',45,200,30,12),run('™',191,204,9,7)),false);
+ assert.equal(isPdfRaisedTrademark(run('hold',52,450,24,12),run('®',76,468,8,6)),false);
+});
+test('a wrapped figure reference stays inside its operation, not merged across table columns or figures',async()=>{
+ const {isPdfWrappedReference}=await import('../src/pdf-grouping.mjs');
+ const line=(text,x,y,w,h)=>({text,x,y,w,h});
+ const a=line('Assembly to help prevent moisture entering the heater (See',126,431,432,12);
+ assert.equal(isPdfWrappedReference(a,line('Fig 5)',126,418,31,12)),true);
+ assert.equal(isPdfWrappedReference(a,line('Fig 5: heater',126,418,62,12)),false);
+ assert.equal(isPdfWrappedReference(a,line('Fig 5)',322,418,31,12)),false);
+ assert.equal(isPdfWrappedReference(line('Clean the assembly.',126,431,432,12),line('Fig 5)',126,418,31,12)),false);
+});

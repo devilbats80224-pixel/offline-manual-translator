@@ -12,3 +12,14 @@ export function sharesPdfAlignment(a,b){
  if(Math.abs(a.x-b.x)<=12)return true;
  return Math.min(a.w,b.w)>=225&&Math.min(a.w,b.w)>=Math.max(a.w,b.w)*.72&&Math.abs((a.x+a.w/2)-(b.x+b.w/2))<=8;
 }
+export function isPdfRaisedTrademark(prior,run){
+ const rise=run.transform[5]-prior.transform[5],gap=run.transform[4]-prior.transform[4]-prior.width;
+ return /[\p{L}\d]$/u.test(prior.str.trim())&&/^[®™℠]$/u.test(run.str.trim())&&rise>1&&rise<=prior.height*.67
+  &&gap>=-2&&gap<=Math.max(4,prior.height*.36)&&run.height<=prior.height*.85;
+}
+export function isPdfWrappedReference(prior,run){
+ const d=prior.y-run.y;
+ return Math.abs(prior.x-run.x)<=7&&Math.abs(prior.h-run.h)<=3&&d>=prior.h*.65&&d<=prior.h*1.75
+  &&/\(\s*(?:see|refer\s+to)\s*$/iu.test(prior.text)
+  &&/^(?:fig(?:ure)?s?\.?\s*)\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(run.text);
+}
