@@ -60,6 +60,10 @@ try{
  await until('已辨識 2 / 2');
  assert.match(await state(),/已辨識 2 \/ 2/u);
  assert.match(await pg.locator('#ocr-results').textContent(),/除氣加熱器/u);
+ for(const width of [320,390,430]){
+  await pg.setViewportSize({width,height:850});
+  assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loaded OCR result overflow at '+width);
+ }
  const combined=pg.waitForEvent('download');await pg.locator('#reading').click();
  const both=await readFile(await (await combined).path(),'utf8');
  assert.match(both,/This is page one[.]/u);

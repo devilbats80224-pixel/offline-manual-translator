@@ -51,4 +51,17 @@ test('plans zoomed image crops in page coordinates without re-scanning successfu
    x0:276+24/crops[0].zoom,y0:186+12/crops[0].zoom,x1:276+72/crops[0].zoom,y1:186+36/crops[0].zoom
  });
 });
-import {planImageCrops,projectOcrRows} from '../src/ocr-coverage.mjs';
+import {planImageCrops,planSuspectCrops,projectOcrRows} from '../src/ocr-coverage.mjs';
+
+test('a second faint label in an already recognized image gets a bounded retry crop',()=>{
+ const settings={imageRegions:[{x:20,y:10,w:200,h:170}],textRegions:[{x:30,y:135,w:95,h:14}]};
+ const s=imageTextCandidates([
+  row('CHAMBER',32,30,103,45), row('EXHAUST VALVE',36,100,112,112,48),
+  row('PDF HEADER',30,135,110,147,41), row('A DATE MARK',280,100,380,115,40),
+ ],settings);
+ assert.deepEqual(s.labels.map(x=>x.text),['CHAMBER']);
+ const plans=planSuspectCrops(s.suspects,s.labels,320,220);
+ assert.equal(plans.length,1);
+ assert.deepEqual([plans[0].x,plans[0].y,plans[0].w,plans[0].h],[27,94,94,24]);
+ assert.ok(plans[0].zoom>=2);
+});

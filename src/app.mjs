@@ -274,7 +274,7 @@ async function translateImages(j){
     // Recycle the WebAssembly worker periodically on large real manuals.
     for(let page=start;page<=last&&!cancelled;page+=4){
       status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
-      await j.doc.scanIllustrations(async c=>{worker??=await openOCR();return worker.recognize(c);},page,Math.min(page+3,last),async(index,data)=>{
+      await j.doc.scanIllustrations(async(c,mode)=>{worker??=await openOCR();return worker.recognize(c,mode);},page,Math.min(page+3,last),async(index,data)=>{
         if(cancelled)return;
         const lines=[],result=[];
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);}

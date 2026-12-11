@@ -20,8 +20,8 @@ export async function openOCR(){
  const blob=URL.createObjectURL(new Blob([load,await textAsset('core.js'),'\n',await textAsset('worker.js')],{type:'application/javascript'}));
  try{
   const w=await globalThis.Tesseract.createWorker('eng',1,{workerPath:blob,workerBlobURL:false,langPath:root,cacheMethod:'none'});
-  return {async recognize(canvas){
-    await w.setParameters({tessedit_pageseg_mode:11});
+  return {async recognize(canvas,mode=11){
+    await w.setParameters({tessedit_pageseg_mode:mode===7?7:11});
     const {data}=await w.recognize(canvas,undefined,{blocks:true,text:false});
     return (data.blocks??[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
    },async close(){await w.terminate();URL.revokeObjectURL(blob);}

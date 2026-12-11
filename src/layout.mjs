@@ -5,7 +5,7 @@ import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance} from './pdf-image-bounds.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
-import {imageTextCandidates,planImageCrops,projectOcrRows} from './ocr-coverage.mjs';
+import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
 const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
@@ -181,7 +181,11 @@ async function pdf(buffer,progress,allowOcr){
           await page.render({canvas,viewport:view,background:'white'}).promise;
           const settings={imageRegions,textRegions};
           const rows=await recognize(canvas);
-          const crops=planImageCrops(imageRegions,imageTextCandidates(rows,settings).labels,canvas.width,canvas.height);
+          const first=imageTextCandidates(rows,settings);
+          const crops=[
+            ...planSuspectCrops(first.suspects,first.labels,canvas.width,canvas.height),
+            ...planImageCrops(imageRegions,first.labels,canvas.width,canvas.height),
+          ];
           const crop=document.createElement('canvas');
           try{
             for(const plan of crops){
@@ -189,7 +193,20 @@ async function pdf(buffer,progress,allowOcr){
               crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
               const ctx=crop.getContext('2d');
               ctx.drawImage(canvas,plan.x,plan.y,plan.w,plan.h,0,0,plan.w*plan.zoom,plan.h*plan.zoom);
-              rows.push(...projectOcrRows(await recognize(crop),plan));
+              if(plan.contrast){
+                const frame=ctx.getImageData(0,0,crop.width,crop.height), pixels=frame.data;
+                let min=255,max=0;
+                for(let i=0;i<pixels.length;i+=4){
+                  const g=(54*pixels[i]+183*pixels[i+1]+19*pixels[i+2])>>>8;
+                  pixels[i]=g;min=Math.min(min,g);max=Math.max(max,g);
+                }
+                for(let i=0;i<pixels.length;i+=4){
+                  const g=max-min>=18?Math.round((pixels[i]-min)*255/(max-min)):pixels[i];
+                  pixels[i]=pixels[i+1]=pixels[i+2]=g;
+                }
+                ctx.putImageData(frame,0,0);
+              }
+              rows.push(...projectOcrRows(await recognize(crop,plan.mode),plan));
             }
           }finally{crop.width=crop.height=0;}
           if(!shouldStop()){

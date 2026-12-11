@@ -8,6 +8,7 @@ import { PDFDocument,PDFName,PDFRawStream, StandardFonts, rgb } from 'pdf-lib';
 import {createHash} from 'node:crypto';
 
 const t='Degas Heater AB-042';
+const docxName='設備手冊自動換行測試_部品AB-123456789012345678901234567890_synthetic.docx';
 const docxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
  'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
@@ -31,11 +32,11 @@ for(let i=0;i<2;i++){
 }
 const pdf=await sample.save();
 const srcZip=a=>zipSync(Object.fromEntries(Object.entries(a).map(([k,v])=>[k,strToU8(v)])));
-const inputs=[['synthetic.docx',srcZip(docxSrc)],['synthetic.xlsx',srcZip(xlsxSrc)],['synthetic.pdf',pdf]];
+const inputs=[[docxName,srcZip(docxSrc)],['synthetic.xlsx',srcZip(xlsxSrc)],['synthetic.pdf',pdf]];
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-component-update','--disable-sync']});
 let closed=false;
 try {
- const ctx=await browser.newContext({offline:true,acceptDownloads:true,viewport:{width:390,height:900}});
+ const ctx=await browser.newContext({offline:true,acceptDownloads:true,hasTouch:true,isMobile:true,viewport:{width:390,height:900}});
  const attempted=[];
  await ctx.route(/^https?:/u,r=>{attempted.push(r.request().url());return r.abort();});
  const page=await ctx.newPage();
@@ -60,6 +61,12 @@ try {
   await page.locator('.doc-tab').filter({hasText:name}).click();
   if(!name.endsWith('.pdf'))assert.equal(await page.locator('#pdf-compare-open').isVisible(),false);
   const translated=await page.locator('#results pre').allTextContents();
+  for(const width of [320,390,430]){
+   await page.setViewportSize({width,height:850});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loaded '+name+' overflow at '+width);
+   assert.ok(await page.locator('#save').evaluate(x=>x.getBoundingClientRect().height>=44),'Download control tap target is too short');
+  }
+
   assert.ok(translated.some(x=>x.includes('除氣加熱器（Degas Heater）')&&x.includes('AB-042')),JSON.stringify(translated));
   const dl=page.waitForEvent('download',{timeout:60_000});
   await page.locator('#save').click();
@@ -110,6 +117,9 @@ try {
  await page.mouse.move(bounds.x+bounds.width*.26,bounds.y+45);await page.mouse.down();
  await page.mouse.move(bounds.x+bounds.width*.73,bounds.y+45,{steps:3});await page.mouse.up();
  assert.ok(Math.abs(Number(await page.locator('#pdf-compare-range').inputValue())-73)<=1,'Dragging the image split must change the displayed ratio');
+ await page.setViewportSize({width:390,height:850});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loaded comparison overflow on mobile');
+ assert.ok(await page.locator('#pdf-compare-after').evaluate(x=>x.getBoundingClientRect().width<innerWidth),'PDF preview must fit the mobile viewport');
  await page.locator('#pdf-compare-page').selectOption('2');
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='2',{},{timeout:12000});
  assert.equal(await page.locator('#pdf-compare-note').textContent(),'同頁比對：左側原文，右側繁中匯出版。');

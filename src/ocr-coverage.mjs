@@ -11,7 +11,7 @@ function labelKind(text){
  return null;
 }
 export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence=65}){
- const labels=[], rejected={invalid:0,lowConfidence:0,outsideImage:0,textLayer:0,noEnglish:0,duplicate:0,unverified:0};
+ const labels=[], suspects=[], rejected={invalid:0,lowConfidence:0,outsideImage:0,textLayer:0,noEnglish:0,duplicate:0,unverified:0};
  const figures=imageRegions.filter(valid), prior=textRegions.filter(valid);
  for(const line of rows){
   const b=line?.bbox, rect=b&&{x:b.x0,y:b.y0,w:b.x1-b.x0,h:b.y1-b.y0};
@@ -20,7 +20,12 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
   if(!/[A-Z]/iu.test(text)||normalize(text).length<2){rejected.noEnglish++;continue;}
   if(!figures.some(r=>overlap(rect,r)>=area(rect)*.68)){rejected.outsideImage++;continue;}
   if(prior.some(r=>overlap(rect,r)>=Math.min(area(rect),area(r))*.68&&overlap(rect,r)>=area(rect)*.4)){rejected.textLayer++;continue;}
-  if(line.confidence<minConfidence){rejected.lowConfidence++;continue;}
+  if(line.confidence<minConfidence){
+   rejected.lowConfidence++;
+   if(line.confidence>=22&&suspects.length<60&&rect.w>=rect.h*1.5&&labelKind(text)==='label')
+    suspects.push({rect,confidence:line.confidence});
+   continue;
+  }
   const kind=labelKind(text);
   if(!kind){rejected.unverified++;continue;}
   const match=labels.findIndex(r=>normalize(r.text)===normalize(text)&&overlap(r.rect,rect)/Math.min(area(r.rect),area(rect))>.65);
@@ -31,7 +36,7 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
   }
   labels.push({text,confidence:line.confidence,rect,kind});
  }
- return {labels,rejected};
+ return {labels,rejected,suspects};
 }
 
 // Bound CPU and memory in the second pass; only images without a usable caption are retried.
@@ -48,6 +53,23 @@ export function planImageCrops(regions,labels,width,height){
   if(out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89))continue;
   out.push(item);
   if(out.length===12)break;
+ }
+ return out;
+}
+// Even a figure with one recognized line can have more text. Revisit only
+// uncertain lines in that figure, with a small independent, per-page budget.
+export function planSuspectCrops(suspects,labels,width,height){
+ const out=[];
+ for(const {rect:r} of [...suspects].sort((a,b)=>b.confidence-a.confidence)){
+  if(!valid(r)||labels.some(q=>overlap(q.rect,r)>=area(r)*.68))continue;
+  const px=Math.max(5,Math.round(r.h*.75)),py=Math.max(4,Math.round(r.h*.5));
+  const x=Math.max(0,Math.floor(r.x-px)),y=Math.max(0,Math.floor(r.y-py));
+  const w=Math.min(width,Math.ceil(r.x+r.w+px))-x,h=Math.min(height,Math.ceil(r.y+r.h+py))-y;
+  if(w<18||h<6||w*h>width*height*.3)continue;
+  const crop={x,y,w,h,zoom:Math.min(3.5,1300/Math.max(w,h)),mode:7,contrast:true};
+  if(crop.zoom<1.2||out.some(p=>overlap(p,crop)>=Math.min(area(p),area(crop))*.78))continue;
+  out.push(crop);
+  if(out.length===4)break;
  }
  return out;
 }
