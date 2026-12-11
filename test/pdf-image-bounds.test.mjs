@@ -15,3 +15,13 @@ test('checks the actual exported box, excluding nearby non-overlapping captions'
   assert.equal(hitsRaster([{x:20,y:143,w:20,h:10}],photograph,2.5),false);
   assert.equal(hitsRaster([{x:133,y:90,w:20,h:10}],photograph,2.5),false);
 });
+test('checked expansion stops before any printed drawing stroke or colored background',async()=>{
+ const {verifiedBlankAdvance}=await import('../src/pdf-image-bounds.mjs');
+ const w=30,h=6,data=new Uint8ClampedArray(w*h*4).fill(255);
+ for(let y=0;y<h;y++){const i=(y*w+18)*4;data[i]=18;data[i+1]=24;data[i+2]=120;}
+ assert.equal(verifiedBlankAdvance(data,w,h,2,20),16);
+ const colored=new Uint8ClampedArray(w*h*4).fill(255);colored[4*2+2]=239;
+ assert.equal(verifiedBlankAdvance(colored,w,h,2,20),0);
+ assert.equal(verifiedBlankAdvance(data,w,h,-1,20),0);
+ assert.equal(verifiedBlankAdvance(data,w,h,2,2),0);
+});

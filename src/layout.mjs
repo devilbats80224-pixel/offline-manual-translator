@@ -3,7 +3,7 @@ import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
-import {rasterBounds,hitsRaster} from './pdf-image-bounds.mjs';
+import {rasterBounds,hitsRaster,verifiedBlankAdvance} from './pdf-image-bounds.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
@@ -248,7 +248,31 @@ async function pdf(buffer,progress,allowOcr){
             if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation});}
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
-        originalPage.cleanup();
+        let whiteProof;
+        async function extendIntoWhite(boxes,scale){
+          if((originalPage.rotate??0)!==0)return boxes;
+          try{
+            if(!whiteProof){
+              const proof=document.createElement('canvas'), pv=originalPage.getViewport({scale:2.7});
+              proof.width=Math.ceil(pv.width);proof.height=Math.ceil(pv.height);
+              await originalPage.render({canvas:proof,viewport:pv,background:'white'}).promise;
+              whiteProof={proof,pv,context:proof.getContext('2d',{willReadFrequently:true})};
+            }
+            const {context,pv,proof}=whiteProof;
+            return boxes.map(b=>{
+              const right=b.x+Math.ceil((b.w+.4)*scale)/scale;
+              const top=b.y-b.h*.22+Math.ceil(b.h*1.12*scale)/scale,bottom=b.y-b.h*.22;
+              const xmax=Math.min(v[2]-10,right+Math.min(44,b.w*.52));
+              if(xmax<=right||hitsRaster([{...b,w:xmax-b.x}],photoRegions,scale))return b;
+              const [x,y]=pv.convertToViewportPoint(right,top),[xr,yb]=pv.convertToViewportPoint(xmax,bottom);
+              const X=Math.floor(x),Y=Math.floor(y)-1,W=Math.floor(xr)-X,H=Math.ceil(yb)-Y+1;
+              if(X<0||Y<0||W<2||H<2||X+W>=proof.width||Y+H>=proof.height)return b;
+              const patch=context.getImageData(X,Y,W,H).data;
+              const safe=verifiedBlankAdvance(patch,W,H,0,W)/pv.scale;
+              return safe>3?{...b,w:b.w+Math.max(0,safe-2)}:b;
+            });
+          }catch{return boxes;}
+        }
         for(const t of s.units) {
           if(!t.tr||t.tr===t.orig)continue;
           if(t.boxes.some(b=>b.noOverlay)){
@@ -265,11 +289,11 @@ async function pdf(buffer,progress,allowOcr){
           }
           let glyphs=t.tr.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
           const draw=[];
-          let found=false, fittedAt;
+          let found=false, fittedAt, boxes=t.boxes;
           function fit(){
           for(const ratio of [1,.93,.86,.79,.72,.65]){
             draw.length=0;let at=0;
-            for(const box of t.boxes){
+            for(const box of boxes){
               const size=box.h*ratio, max=box.w*scale-.6;
               if(size<4.8||max>6400||box.h*scale>1200)break;
               m.font=font(size);
@@ -277,7 +301,7 @@ async function pdf(buffer,progress,allowOcr){
               while(at<glyphs.length&&m.measureText(so+glyphs[at]).width<=max){so+=glyphs[at++];}
               draw.push({box,s:so.trim(),size});
             }
-            if(at===glyphs.length&&draw.length===t.boxes.length){found=true;fittedAt=ratio;break;}
+            if(at===glyphs.length&&draw.length===boxes.length){found=true;fittedAt=ratio;break;}
           }
           }
           fit();
@@ -285,6 +309,14 @@ async function pdf(buffer,progress,allowOcr){
           if(!found){
             const short=compactPdfHeading(t.orig,t.tr);
             if(short){glyphs=Array.from(short);fit();compact=found;}
+          }
+          let expanded=false;
+          if(!found){
+            boxes=await extendIntoWhite(t.boxes,scale);
+            if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
+              glyphs=t.tr.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
+              fit();expanded=found;
+            }
           }
           const originalLines=t.boxes.length;
           const integralWidth=Math.max(...t.boxes.map(b=>b.w))*scale-.6;
@@ -295,7 +327,8 @@ async function pdf(buffer,progress,allowOcr){
             overflow.push(record);layout.push(record);continue;
           }
           const usedLines=draw.filter(x=>x.s).length;
-          if(compact)layout.push({page:s.p,state:'adjusted',reason:'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          if(expanded)layout.push({page:s.p,state:'adjusted',reason:'沿原位延伸到已確認的白色留白，避開原圖及線條',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          else if(compact)layout.push({page:s.p,state:'adjusted',reason:'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           for(const {box,s:line,size} of draw){
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
@@ -309,6 +342,8 @@ async function pdf(buffer,progress,allowOcr){
           }
 
         }
+        if(whiteProof){whiteProof.proof.width=whiteProof.proof.height=0;}
+        originalPage.cleanup();
       }
     }finally{await renderTask.destroy();}
     return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout};

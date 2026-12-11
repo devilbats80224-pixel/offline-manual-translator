@@ -36,3 +36,13 @@ export function hitsRaster(boxes,bounds,scale){
     return bounds.some(([l,b,r,t])=>Math.min(right,r)>Math.max(x,l)&&Math.min(top,t)>Math.max(bottom,b));
   });
 }
+
+// All pixels in every added column must be white; a single line/stroke ends the safe run.
+export function verifiedBlankAdvance(rgba,width,height,start,end){
+  if(![width,height,start,end].every(Number.isSafeInteger)||width<1||height<1||rgba?.length!==width*height*4||start<0||end>width||end<=start)return 0;
+  for(let x=start;x<end;x++)for(let y=0;y<height;y++){
+    const idx=(y*width+x)*4;
+    if(rgba[idx]<253||rgba[idx+1]<253||rgba[idx+2]<253||rgba[idx+3]!==255)return x-start;
+  }
+  return end-start;
+}
