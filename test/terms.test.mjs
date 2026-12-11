@@ -210,3 +210,12 @@ test('partial PDF illustration translations survive local workspace save',async(
  assert.deepEqual(resumed.imageSections,[readout]);
  assert.equal(resumed.imageGlossary,'heater = 加熱器');
 });
+
+test('maintenance narrative puts the action and purpose into natural Taiwan Chinese, without inventing an IT subject',async()=>{
+ const noModel=async()=>{throw Error('supported narrative should not go through a word-level model');};
+ const a=await renderText('It is common for different chambers to have different levels of dust, but it is important to remove all dust for stable equipment operation (See Fig 2a & 2b).',fab,noModel);
+ assert.equal(a.text,'各腔室的粉塵量不同，是常見的情況。不過，為了讓設備穩定運作，仍須清除所有粉塵。（見圖 2a、2b）');
+ assert.equal(a.caution,false);
+ const b=await renderText('It is common for different processes to have different levels of buildup, but important to remove all residue without touching the O-ring.',fab,async t=>t);
+ assert.match(b.text,/without touching/u);
+});

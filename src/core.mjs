@@ -1,4 +1,5 @@
 import {translationIssues} from './translation-quality.mjs';
+import {readNarrativeZh} from './narrative-zh.mjs';
 import {readProcedureZh} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
 export const choices = {sourceLanguage:'en',targetLanguage:'zh-Hant'};
@@ -111,6 +112,8 @@ export async function renderText(source,terms,call) {
   const native=readProcedureZh(source);
   if(native)return {text:native,caution:true,review:false};
   const caution = preserveInstruction(source);
+  const narrative=readNarrativeZh(source);
+  if(narrative)return {text:narrative,caution,review:false};
   // A tightly defined prohibition preserves both the action and the prerequisite.
   const rule=source.trim().match(/^(?:(.+[.!?])\s+)?never\s+load\s+(?:a|the)\s+(mask|reticle)\s+without\s+first\s+(?:stripping\s+off|removing)\s+the\s+(photoresist)[.!]?$/iu);
   if(rule){
