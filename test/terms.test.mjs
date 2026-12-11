@@ -39,3 +39,11 @@ test('portable local snapshot binds file and translations; rejects extra data', 
   assert.equal(b.jobs[0].file.name,'test.docx');assert.equal(await b.jobs[0].file.text(),'synthetic input');assert.deepEqual(b.jobs[0].sections,[r]);
   await assert.rejects(readWorkspace(new Blob([state,'unexpected bytes'])),/尾端/u);
 });
+test('empty model text preserves original and reports review instead of making up a translation', async()=>{
+  const source='DEFECTS FROM DEGAS CHAMBER';
+  await assert.doesNotReject(async()=>{
+    const got=await renderText(source,fab,async()=> '');
+    assert.match(got.text,/DEFECTS FROM/u);assert.match(got.text,/除氣腔室（DEGAS CHAMBER）/u);
+    assert.equal(got.review,true);assert.equal(got.untranslated,true);
+  });
+});

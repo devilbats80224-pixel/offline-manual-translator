@@ -126,9 +126,11 @@ $('go').onclick=async()=>{
               pieces.push(await renderText(part,terms,x=>session.translate(x,{signal:halt.signal})));
             }
             a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution)};
+            if(pieces.some(x=>x.untranslated)){a.untranslated=true;}
             if(cache.size<15000)cache.set(u.text,a);
           }
           u.put(a.text);lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
+          if(a.untranslated){j.incomplete=(j.incomplete??0)+1;}
           if(lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         const entry={label:s.label,lines,result:texts,caution,review};j.sections.push(entry);
@@ -139,7 +141,7 @@ $('go').onclick=async()=>{
         await new Promise(r=>setTimeout(r,0));
       }
     }
-    status((jobs.length===1?'全文字層翻譯完成。':'本批可讀文件的文字層已翻完。')+'可切換文件查看，並匯出原格式。');
+    status((jobs.some(x=>x.incomplete)?'文字層已處理，有些片段保留原文待確認。':jobs.length===1?'全文字層翻譯完成。':'本批可讀文件的文字層已翻完。')+'可切換文件查看，並匯出原格式。');
   }catch(e){status(cancelled||e.name==='AbortError'?'已暫停。保留已完成頁面，可以繼續。':'翻譯未完成：'+e.message+'。已完成部分仍保留。',!cancelled);}
   finally{running=null;halt=null;redraw();}
 };

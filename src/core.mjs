@@ -63,21 +63,20 @@ export async function renderText(source,terms,call) {
   const z=protect(source,terms);
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
   let raw=await call(z.text);
-  let fixed=restore(raw,z.seq);
+  let fixed=raw?.trim()?restore(raw,z.seq):null;
   if(fixed!==null)return {text:fixed,caution,review:false};
   // A model may alter sentinels. Preserve all fields deterministically and mark output for review.
-  let start=0;fixed='';
+  let start=0,untranslated=false;fixed='';
   for(const p of [...tokens(source,terms),{start:source.length,end:source.length,value:''}]) {
     const gap=source.slice(start,p.start);
     if (gap.trim() && /[A-Za-z]/u.test(gap)) {
       const lead=gap.match(/^\s*/u)[0],trail=gap.match(/\s*$/u)[0];
       const hit=await call(gap.trim());
-      if (!hit?.trim()) throw Error('片段翻譯內容缺失。');
-      fixed+=lead+hit+trail;
+      if (!hit?.trim()){fixed+=gap;untranslated=true;}else fixed+=lead+hit+trail;
     } else fixed+=gap;
     fixed+=p.value;start=p.end;
   }
-  return {text:fixed,caution,review:true};
+  return {text:fixed,caution,review:true,untranslated};
 }
 export const escapeHTML = s => String(s).replace(/[&<>"']/gu,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 export function makeExport(file,sections,excerpt=false) {
