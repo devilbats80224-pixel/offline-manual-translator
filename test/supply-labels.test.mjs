@@ -101,3 +101,12 @@ test('adjacent catalog and assembly names stay readable in a tight photo label',
  assert.equal(compactPdfHeading(source,a.text),'泡棉防護墊與除氣加熱器升降環');
  assert.equal(compactPdfHeading(source,'不同部品（CushionPAD）'),null);
 });
+test('consumable table keeps pack count distinct from unit quantity and preserves part numbers', async()=>{
+ const a=await renderText('• (2) AB-224 MiraSWABS® (10 MiraSWABS®) • (1) XY-7 UltraSOLV® Wipers (5 wipers)',terms,noModel);
+ assert.equal(a.text,'• (2) AB-224 超細纖維無塵清潔棉棒（MiraSWABS®），每組 10 支 • (1) XY-7 無塵泡棉擦拭片（UltraSOLV® Wipers），每組 5 片');
+});
+test('maintenance duration line retains a heading that wraps onto the next extracted block',async()=>{
+ const a=await renderText('1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE® and MiraSWABS® Recovery time:',terms,noModel);
+ assert.match(a.text,/^作業時間 1 小時，使用.+。機台恢復時間：$/u);
+ assert.match(a.text,/MiraSWABS®/u);
+});

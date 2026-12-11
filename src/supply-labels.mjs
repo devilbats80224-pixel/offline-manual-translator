@@ -55,8 +55,10 @@ export function readSupplyLabel(input){
  if(kit)return kit[1]+' 除氣腔室保養套件，料號：'+kit[2];
  const withTools=t.match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+)$/iu);
  if(withTools){
-  const names=withTools[2].split(/,?\s+and\s+|,\s*/iu).map(x=>description(x));
-  if(names.length>1&&names.every(Boolean))return '作業時間 '+withTools[1]+' 小時，使用'+names.join('、')+'。';
+  const recovery=withTools[2].match(/\s+Recovery time\s*:\s*$/iu);
+  const raw=recovery?withTools[2].slice(0,recovery.index):withTools[2];
+  const names=raw.split(/,?\s+and\s+|,\s*/iu).map(x=>description(x));
+  if(names.length>1&&names.every(Boolean))return '作業時間 '+withTools[1]+' 小時，使用'+names.join('、')+'。'+(recovery?'機台恢復時間：':'');
  }
  const and=t.match(/^and\s+(MiraSWABS?|MiraWIPES?)[®™]?$/iu);
  if(and)return '及'+description(and[1]);
@@ -65,8 +67,15 @@ export function readSupplyLabel(input){
   const translated=entries.map(entry=>{
    const m=entry.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/iu);
    if(!m)return null;
-   const name=description(m[3],m[2].toUpperCase());
-   return name?m[1]+m[2]+' '+name:null;
+   const pack=m[3].match(/^(.+?)\s+\((\d+)\s+([A-Za-z®™ ]+)\)$/u);
+   const name=description(pack?.[1]??m[3],m[2].toUpperCase());
+   if(!name)return null;
+   if(!pack)return m[1]+m[2]+' '+name;
+   const kind=pack[3].toLowerCase().replace(/[®™]/gu,'').trim();
+   const listed=pack[1].toLowerCase().replace(/[®™]/gu,'').trim();
+   if(kind!==listed&&!['swabs','wipers'].some(k=>kind===k&&listed.endsWith(' '+k)))return null;
+   if(!/(?:swabs|wipers|wipes)$/u.test(kind))return null;
+   return m[1]+m[2]+' '+name+'，每組 '+pack[2]+(/swabs$/u.test(kind)?' 支':' 片');
   });
   if(translated.every(Boolean))return translated.join(' ');
  }
