@@ -187,13 +187,14 @@ $('ocr').onclick=async()=>{
         const lines=[],result=[];
         for(const x of data.labels){
           if(cancelled)return;
-          const tr=await renderText(x.text,terms,y=>session.translate(y,{signal:halt.signal}));
+          const tr=x.kind==='reference'?{text:x.text}:await renderText(x.text,terms,y=>session.translate(y,{signal:halt.signal}));
           lines.push(x.text);result.push(tr.text);
         }
         const label='PDF 第 '+index+' 頁 · 圖片辨識待校（'+data.labels.length+' 段）';
         if(!lines.length){lines.push('本頁無可確認的圖中文字。');result.push(data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
         const counts=data.rejected;
-        if(counts.lowConfidence){lines.push('另有 '+counts.lowConfidence+' 段低信心結果。');result.push('未翻譯；請直接核對原圖。');}
+        const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
+        if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('未翻譯；請直接核對原圖。');}
         j.imageSections.push({label,lines,result,review:true,caution:false});
         if(current===j)showCurrent();
       },()=>cancelled);

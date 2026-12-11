@@ -22,3 +22,16 @@ test('image text candidate coordinates are numerically valid and duplicates on d
  assert.equal(result.labels.length,2);
  assert.equal(result.rejected.invalid,2);
 });
+
+test('preserves readable reference marks but does not turn photo date stamps or random fragments into translated instructions',()=>{
+ const result=imageTextCandidates([
+  row('a 2007/05/26 16:19',2,2,100,10),
+  row('E 7] —',2,12,65,20),
+  row('1 N',2,22,45,30),
+  row('A1',2,32,36,40),
+  row('RF',2,42,28,50),
+  row('DEGAS HEATER',2,52,90,60)
+ ],{imageRegions:[{x:0,y:0,w:120,h:70}],textRegions:[]});
+ assert.deepEqual(result.labels.map(x=>[x.text,x.kind]),[['A1','reference'],['RF','label'],['DEGAS HEATER','label']]);
+ assert.equal(result.rejected.unverified,3);
+});
