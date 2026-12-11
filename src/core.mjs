@@ -140,7 +140,7 @@ function catalogIdentity(source,terms){
  if(!refs||!terms.has(refs[1].toLowerCase()))return null;
  return formatTerm(refs[1],terms)+' '+refs[2];
 }
-export async function renderText(source,terms,call) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false}={}) {
   const native=readProcedureZh(source);
   if(native)return {text:native,caution:true,review:false};
   const caution = preserveInstruction(source);
@@ -165,16 +165,17 @@ export async function renderText(source,terms,call) {
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
   if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
-  const input=maintenancePM(source)?source.replace(/(?<![\d:])(?<!\d\s)\bPM(?:[’']S)?\b/gu,m=>m.length>2?'preventive maintenance cycles':'preventive maintenance'):source;
+  const expand=text=>text.replace(/(?<![\d:])(?<!\d\s)\bPM(?:[’']S)?\b/gu,m=>m.length>2?'preventive maintenance cycles':'preventive maintenance');
+  const input=maintenancePM(source,fromPage)?expand(source):source;
   const spans=tokens(source,terms);
   const raw=await call(input);
   const whole=alignWholeSentence(raw,spans);
-  if(whole!==null&&!translationIssues(source,whole).length)return {text:whole,caution,review:false};
+  if(whole!==null&&!translationIssues(source,whole,fromPage).length)return {text:whole,caution,review:false};
   if(spans.length){
     const z=protect(source,terms);
-    const retry=await call(input===source?z.text:z.text.replace(/(?<![\d:])(?<!\d\s)PM(?:[’']S)?/gu,m=>m.length>2?'preventive maintenance cycles':'preventive maintenance'));
+    const retry=await call(input===source?z.text:expand(z.text));
     const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
-    if(fixed!==null&&!translationIssues(source,fixed).length)return {text:fixed,caution,review:true};
+    if(fixed!==null&&!translationIssues(source,fixed,fromPage).length)return {text:fixed,caution,review:true};
   }
   // Never translate isolated gaps: without their object or condition they can invert the operation.
   let explained=source;

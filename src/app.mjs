@@ -2,6 +2,7 @@ import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {openEngine} from './engine.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction} from './core.mjs';
+import {maintenanceContext} from './translation-quality.mjs';
 import {openLayout} from './layout.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
@@ -208,18 +209,20 @@ async function translateJobs(selection=jobs){
       for(let i=j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[];
+        const maintenance=maintenanceContext(s.units.map(u=>u.text));
         let caution=false,review=false;
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         for(const u of s.units){
-          let a=cache.get(u.text);
+          const cacheKey=String(maintenance)+u.text;
+          let a=cache.get(cacheKey);
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>session.translate(x,{signal:halt.signal})));
+              pieces.push(await renderText(part,terms,x=>session.translate(x,{signal:halt.signal}),{maintenanceContext:maintenance}));
             }
             a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution)};
             if(pieces.some(x=>x.untranslated)){a.untranslated=true;}
-            if(cache.size<15000)cache.set(u.text,a);
+            if(cache.size<15000)cache.set(cacheKey,a);
           }
           if(a.caution)j.protected=(j.protected??0)+1;
           else if(a.untranslated)j.incomplete=(j.incomplete??0)+1;

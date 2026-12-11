@@ -321,3 +321,17 @@ test('equipment maintenance never gives the Prime Minister as the translation of
  const hazard=await renderText('The PM will become easier once the chamber is clean.',fab,async()=> '首相會更容易，等腔室清潔後。');
  assert.equal(hazard.untranslated,true);
 });
+test('page context disambiguates a continued PM note without confusing noon times or political text', async()=>{
+ const fragment='FREQUENTLY, THE PM WILL BECOME EASIER';
+ const model=async input=>input.includes('preventive maintenance')?'經常做，預防保養會更容易。':'首相經常會變得容易一點。';
+ const opts={maintenanceContext:true};
+ const good=await renderText(fragment,fab,model,opts);
+ assert.match(good.text,/預防保養/u);
+ assert.equal(good.untranslated,undefined);
+ const timed=await renderText('Clean the chamber after 3 PM.',fab,async input=>{
+  assert.match(input,/3 PM/u);return '下午 3 點後清潔腔室（chamber）。';
+ },opts);
+ assert.match(timed.text,/3/u);
+ const bad=await renderText(fragment,fab,async()=> '首相會變得容易。',opts);
+ assert.equal(bad.untranslated,true);
+});

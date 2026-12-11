@@ -2,9 +2,11 @@
 const figures=x=>[...x.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1')
  .matchAll(/(?<![A-Za-z0-9])[-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?(?![A-Za-z0-9])/gu)]
  .map(v=>v[0].toLowerCase().replace('−','-')).sort().join('|');
-export const maintenancePM=source=>/\bPM\b/u.test(source)&&!/\b(?:prime minister|project manager|product manager)\b/iu.test(source)
- &&/\b(?:chambers?|heater|tools?|equipment|grooves?|clean(?:s|ed|ing)?|wipers?|process debris|scheduled service|insulation)\b/iu.test(source);
-export function translationIssues(source,candidate){
+export const maintenancePM=(source,fromPage=false)=>/\bPM\b/u.test(source)&&!/\b(?:prime minister|project manager|product manager)\b/iu.test(source)
+ &&(fromPage||/\b(?:chambers?|heater|tools?|equipment|grooves?|clean(?:s|ed|ing)?|wipers?|process debris|scheduled service|insulation)\b/iu.test(source));
+export const maintenanceContext=lines=>lines.some(x=>/\b(?:PM|preventive maintenance)\s+(?:procedure|technique|checklist|schedule)\b/iu.test(x))
+ &&lines.some(x=>/\b(?:chamber|pump|heater|module|equipment|grinder|tool|filter)\b/iu.test(x));
+export function translationIssues(source,candidate,fromPage=false){
  if(typeof candidate!=='string'||!candidate.trim()||candidate.trim()===source.trim())return [];
  const out=[];
  // “It is common/important …” is a dummy subject, even in an all-caps manual.
@@ -31,7 +33,7 @@ export function translationIssues(source,candidate){
  }
  if(/\b(?:dampen|dampened|damping)\b/iu.test(source)&&/降壓|減壓|減振|抑振/u.test(candidate)
     &&!/\b(?:pressure|vibration)\b/iu.test(source)&&/\b(?:water|solvent|IPA|cloth|sponge|wiper|pad|cleaning fluid)\b/iu.test(source))out.push('wetting-as-pressure');
- if(maintenancePM(source)&&/(?:首相|總理|專案經理)/u.test(candidate))out.push('maintenance-abbreviation-wrong-domain');
+ if(maintenancePM(source,fromPage)&&/(?:首相|總理|專案經理)/u.test(candidate))out.push('maintenance-abbreviation-wrong-domain');
  if(figures(source)!==figures(candidate))out.push('number-mismatch');
  return out;
 }
