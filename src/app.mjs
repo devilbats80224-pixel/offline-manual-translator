@@ -17,6 +17,7 @@ function setButtons(){
   $('go').disabled=loading||!!running||!session||!jobs.some(j=>j.doc&&!finished(j));$('stop').disabled=!running||!halt;
   $('save').disabled=loading||!finished(current);$('reading').disabled=loading||!finished(current);$('prep').disabled=loading||!!running||!!session;
   $('file').disabled=loading||jobs.length>=LIMIT;$('terms').disabled=loading||!!running;$('profile').disabled=$('terms').disabled;
+  $('page-step').disabled=loading||!!running;
   $('workspace-save').disabled=loading||!!running||!jobs.length;$('workspace-open').disabled=loading||!!running;
 }
 function showQueue(){
@@ -113,7 +114,9 @@ $('go').onclick=async()=>{
   if(loading||running||!session)return;
   const stamp=$('terms').value;let terms;
   try{terms=parseGlossary(stamp);}catch(e){status(e.message,true);return;}
-  const pending=jobs.filter(j=>j.doc&&!finished(j));
+  const one=$('page-step').checked;
+  const unresolved=jobs.filter(j=>j.doc&&!finished(j));
+  const pending=one?(unresolved.includes(current)?[current]:unresolved.slice(0,1)):unresolved;
   if(!pending.length)return;
   cancelled=false;halt=new AbortController();
   let cache=localCache.get(stamp);if(!cache){cache=new Map();localCache.set(stamp,cache);}
@@ -121,7 +124,8 @@ $('go').onclick=async()=>{
     for(const j of pending){
       if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;}
       j.glossary=stamp;running=j;redraw();
-      for(let i=j.sections.length;i<j.doc.sections.length;i++){
+      const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
+      for(let i=j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const s=j.doc.sections[i],lines=[],texts=[];
         let caution=false,review=false;
@@ -150,6 +154,7 @@ $('go').onclick=async()=>{
         await new Promise(r=>setTimeout(r,0));
       }
     }
+    if(one&&pending.some(j=>!finished(j))){status('已完成一頁／區塊。可以存工作快照，或按開始繼續翻下一頁。');return;}
     status((jobs.some(x=>x.incomplete)?'文字層已處理，有些片段保留原文待確認。':jobs.length===1?'全文字層翻譯完成。':'本批可讀文件的文字層已翻完。')+'可切換文件查看，並匯出原格式。');
   }catch(e){status(cancelled||e.name==='AbortError'?'已暫停。保留已完成頁面，可以繼續。':'翻譯未完成：'+e.message+'。已完成部分仍保留。',!cancelled);}
   finally{running=null;halt=null;redraw();}
