@@ -51,7 +51,7 @@ function showCurrent(){
   const office=layout[0]?.state==='office-reflow-risk';
   if(layout.length)$('layout-summary').textContent=office?'有 '+layout.length+' 處譯文變長或新增換行，Office 可能重新換行；這不是實際頁數判定。':'排版自動檢查：'+layout.filter(x=>x.state==='adjusted').length+' 處縮字或使用不同行數；'+(j.overflow?.length??0)+' 處保留原文。';
   $('issues').hidden=!j?.overflow?.length;$('overflow').hidden=$('issues').hidden;
-  if(!$('issues').hidden)$('issues').textContent='有 '+j.overflow.length+' 行放不進原位置，PDF 原處保留英文。'+j.overflow.slice(0,12).map(x=>'\n第 '+x.page+' 頁：'+x.source+' → '+x.translation).join('');
+  if(!$('issues').hidden)$('issues').textContent='有 '+j.overflow.length+' 行不能安全覆蓋，PDF 原處保留英文。'+j.overflow.slice(0,12).map(x=>'\n第 '+x.page+' 頁：'+(x.reason?'（'+x.reason+'）':'')+x.source+' → '+x.translation).join('');
 }
 function redraw(){showQueue();showCurrent();setButtons();}
 function save(blob,name){

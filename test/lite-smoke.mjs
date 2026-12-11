@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import fs from 'node:fs/promises';
 import {stat} from 'node:fs/promises';
-import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {PDFDocument,StandardFonts,degrees} from 'pdf-lib';
 import {makeWorkspace} from '../src/workspace.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import assert from 'node:assert/strict';
@@ -37,9 +37,11 @@ try{
  pdfPage.drawText('OK',{x:10,y:110,font:nf,size:12});
  const cautionPage=narrow.addPage([400,150]), caution='Never load a mask without stripping off the photoresist.';
  cautionPage.drawText(caution,{x:10,y:110,font:nf,size:12});
+ const rotatePage=narrow.addPage([400,150]);
+ rotatePage.drawText('Rotated caption',{x:100,y:20,font:nf,size:12,rotate:degrees(90)});
  const terms=defaultTerms('fab');
  const narrowFile=new File([await narrow.save()],'narrow.pdf',{type:'application/pdf'});
- const narrowWork=await makeWorkspace([{file:narrowFile,glossary:terms,sections:[{label:'PDF 第 1 頁',lines:['OK'],result:['保護蓋必須確認沒有變形和破裂'],caution:false,review:false},{label:'PDF 第 2 頁',lines:[caution],result:['請先卸載光罩。'],caution:false,review:false}]}],terms,'fab');
+ const narrowWork=await makeWorkspace([{file:narrowFile,glossary:terms,sections:[{label:'PDF 第 1 頁',lines:['OK'],result:['保護蓋必須確認沒有變形和破裂'],caution:false,review:false},{label:'PDF 第 2 頁',lines:[caution],result:['請先卸載光罩。'],caution:false,review:false},{label:'PDF 第 3 頁',lines:['Rotated caption'],result:['旋轉的圖說'],caution:false,review:false}]}],terms,'fab');
  await reader.locator('#workspace-open').setInputFiles({name:'narrow.paperflow',mimeType:'application/octet-stream',buffer:Buffer.from(await narrowWork.arrayBuffer())});
  await reader.waitForFunction(()=>document.querySelector('#filename').textContent==='narrow.pdf');
  const pdfDl=reader.waitForEvent('download');
@@ -57,6 +59,8 @@ try{
  assert.equal(report[0].originalLines,1);
  assert.ok(report[0].linesAtOriginalSize>1);
  assert.equal(report[0].fontPercent,null);
+ assert.deepEqual([report[1].page,report[1].state],[3,'unsupported-layout']);
+ assert.equal(restored.getPages()[2].node.Contents().toString(),rotatePage.node.Contents().toString());
  assert.deepEqual(attempted,[]);
  console.log('LIGHT BUILD: no weights; disabled/unrecognized model fails closed without attempting download; no requests');
 }finally{await b.close();}

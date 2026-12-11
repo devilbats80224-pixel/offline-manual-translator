@@ -101,7 +101,8 @@ async function pdf(buffer,progress){
     for(let p=1;p<=pd.numPages;p++){
       const pg=await pd.getPage(p);
       const view=pg.getViewport({scale:1});
-      if((pg.rotate??0)!==0)throw Error('第 '+p+' 頁使用旋轉紙張；此版不能可靠保留該頁排版。');
+      const rotatedPage=(pg.rotate??0)!==0;
+      const unsupportedRun=k=>rotatedPage||Math.abs(k.transform[1])>0.2||k.transform[0]<0;
       const raw=await pg.getTextContent();
       const units=[];
       let line=[];
@@ -119,17 +120,17 @@ async function pdf(buffer,progress){
         }
         const t=str.trim(), h=Math.max(...line.map(k=>Math.hypot(k.transform[2],k.transform[3]),1));
         if(latin(t)&&t.length&&start.dir!=='rtl') {
-          if(line.some(k=>Math.abs(k.transform[1])>0.2||Math.abs(k.transform[2])>0.2))throw Error('第 '+p+' 頁有旋轉文字，無法安全自動覆蓋。');
+          const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
           const firstpos=Math.min(...line.map(k=>k.transform[4]));
-          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,tr:null,put(s){this.tr=s;}});
+          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,tr:null,put(s){this.tr=s;}});
         }
         line=[];
       }
       for(const k of raw.items){
         if(typeof k.str!=='string')continue;
         const prior=line.at(-1);
-        if(prior&&(Math.abs(prior.transform[5]-k.transform[5])>2 || k.transform[4]<prior.transform[4]-2 || k.transform[4]>prior.transform[4]+prior.width+Math.max(11,prior.height*1.5)))flush();
+        if(prior&&(unsupportedRun(prior)!==unsupportedRun(k)||Math.abs(prior.transform[5]-k.transform[5])>2 || k.transform[4]<prior.transform[4]-2 || k.transform[4]>prior.transform[4]+prior.width+Math.max(11,prior.height*1.5)))flush();
         if(k.str.trim())line.push(k);
         if(k.hasEOL)flush();
       }
@@ -139,7 +140,7 @@ async function pdf(buffer,progress){
       for(const line of units){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
-        const can=old&&last.boxes.length<4&&Math.abs(old.x-line.x)<=12&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+        const can=old&&!old.noOverlay&&!line.noOverlay&&last.boxes.length<4&&Math.abs(old.x-line.x)<=12&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
           &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text);
         if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
@@ -150,13 +151,17 @@ async function pdf(buffer,progress){
   }finally{await task.destroy();}
   if(missing.length)throw Error('第 '+missing.join('、')+' 頁沒有可選文字。掃描頁先用公司核准的 OCR 轉成文字版再匯入；不會少翻頁面。');
   if(!sections.some(x=>x.units.length))throw Error('沒有可翻譯的英文文字。');
-  return {sections,notes:'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(){
+  return {sections,notes:'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     for(const s of sections) {
       const page=out.getPage(s.p-1),v=s.view;
       for(const t of s.units) {
         if(!t.tr||t.tr===t.orig)continue;
+        if(t.boxes.some(b=>b.noOverlay)){
+          const record={page:s.p,state:'unsupported-layout',reason:'旋轉頁或非水平文字',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+          overflow.push(record);layout.push(record);continue;
+        }
         // Use individual original line rectangles, preserving nearby diagram regions.
         const c=window.document.createElement('canvas'),scale=2.5;
         const m=c.getContext('2d');
