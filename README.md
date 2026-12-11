@@ -16,3 +16,6 @@
 `npm test` 檢查資格、術語/數字保護及安全匯出。在已有 Chrome 的 Mac，例如 `CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node test/format-smoke.mjs`。CI 用全新 Chromium 離線設定驗證原格式匯出；只用自行生成的資料。較長公開手冊的實際翻譯、原版面抽查與人工術語檢核另行處理，不把快速案例當成完整驗收。
 
 術語來源見 [詞庫與出處](docs/TERMS.md)。模型：[OPUS-MT 英文→中文](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh)（原模型 Apache-2.0），[Xenova ONNX 版本](https://huggingface.co/Xenova/opus-mt-en-zh/tree/046f55aec303cdee3e0318604406d4df20f1e8ea)。使用 Transformers.js、ONNX Runtime Web、OpenCC-JS、PDF.js、pdf-lib、fflate。手冊、測試產出、內部資料和模型二進位不進 Git。
+
+## 批次與本機記憶
+一次可匯入最多 6 份、合計 125 MB，逐份翻譯，切換文件不會停止進度。譯好的區塊會立即顯示；同一術語設定下，本批重複的原句會沿用已翻的結果。按「存本機工作快照」才會另存 `.paperflow`，內容包含原始文件、已完成譯文與術語表。開啟快照可繼續，無自動儲存、無連網。請視快照為和原文相同的機密等級。

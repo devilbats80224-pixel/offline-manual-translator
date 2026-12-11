@@ -49,13 +49,14 @@ try {
  await page.locator('#prep').click();
  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已啟用')||document.querySelector('#status').dataset.bad==='true',{},{timeout:120_000});
  assert.match(await readState(),/已啟用/u);
+ await page.locator('#file').setInputFiles(inputs.map(([name,b])=>({name,mimeType:'application/octet-stream',buffer:Buffer.from(b)})));
+ await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('讀到')||document.querySelector('#status').dataset.bad==='true');
+ assert.match(await readState(),/讀到 3 份/u,await readState());
+ await page.evaluate(()=>{setTimeout(()=>document.querySelector('#go').click(),0);});
+ await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('本批可讀文件的文字層已翻完')||document.querySelector('#status').dataset.bad==='true',{},{timeout:120_000});
+ assert.match(await readState(),/本批可讀文件的文字層已翻完/u,await readState());
  for(const [name,b] of inputs){
-  await page.locator('#file').setInputFiles({name,mimeType:'application/octet-stream',buffer:Buffer.from(b)});
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('讀到')||document.querySelector('#status').dataset.bad==='true');
-  assert.match(await readState(),/讀到/u, await readState());
-  await page.locator('#go').click();
-  await page.waitForFunction(()=>!document.querySelector('#save').disabled||document.querySelector('#status').dataset.bad==='true',{},{timeout:60_000});
-  assert.match(await readState(),/全文字層翻譯完成/u,await readState());
+  await page.getByRole('button',{name:new RegExp(name+'.*完成')}).click();
   const translated=await page.locator('#results pre').allTextContents();
   assert.ok(translated.some(x=>x.includes('除氣加熱器（Degas Heater）')&&x.includes('AB-042')),JSON.stringify(translated));
   const dl=page.waitForEvent('download',{timeout:60_000});
@@ -80,6 +81,19 @@ try {
   }
   console.log(name,'offline file-format verified',bytes.length);
  }
+ const snapshotEvent=page.waitForEvent('download');
+ await page.locator('#workspace-save').click();
+ const snapshot=await snapshotEvent;
+ const file=await snapshot.path();
+ const reader=await ctx.newPage();
+ await reader.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60_000});
+ await reader.locator('#workspace-open').setInputFiles({name:'restore.paperflow',mimeType:'application/octet-stream',buffer:await fs.readFile(file)});
+ await reader.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回')||document.querySelector('#status').dataset.bad==='true');
+ assert.match(await reader.locator('#status').textContent(),/已讀回/u);
+ assert.equal(await reader.locator('#queue .doc-tab').count(),3);
+ await reader.getByRole('button',{name:/synthetic.xlsx.*完成/u}).click();
+ assert.match(await reader.locator('#results pre').first().textContent(),/除氣加熱器（Degas Heater）/u);
+ assert.ok(await reader.locator('#save').isEnabled(),'Closed/reopened workspace can export without retranslating');
  assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);
  console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/XLSX OK');
 }finally{if(!closed)await browser.close();}

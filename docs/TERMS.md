@@ -5,3 +5,5 @@
 - [SEMI 公開名詞彙編](https://www.semi.org/sites/semi.org/files/2024-05/CompilationTerms0324.pdf)、[工研院 IEK 半導體中英文名詞對照](https://iektrends.iek.org.tw/iekindustry/page_domain_wordbook.aspx?mainitem_id=33&page_id=5)：標準英文和台灣對照。
 - [Lesker Vacuum Basics](https://www.lesker.com/newweb/technical_info/vacuumtech/pressure_00_basicconcept.cfm)、[Advanced Energy RF 功率資料](https://www.advancedenergy.com/ja-jp/about/news/blog/understanding-forward-and-reflected-power-in-rf-systems/)、[Foamtec Endura Degas PM PDF](https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-degas-3rd-gen.pdf)、[Yale KLA P-7 SOP](https://research.yale.edu/documents/kla-p-7-sop)：保養、真空、電源、量測。
 - 同詞不同域用兩個預設：`Target` 在 PVD 為靶材，在 ASML／量測為標靶；較長詞優先。未經核對不要把詞庫翻譯視為維修指令。
+
+目前薄膜／PM 預設 198 個詞條，ASML／黃光／量測組合 266 個（含共用詞）。如英文在原句辨識不到或材質、符號不確定，請對讀原文，並修改與匯出自己的術語表。文字有不同樣式、特殊字形或分散在圖中時，可能不會擷取為同一段。

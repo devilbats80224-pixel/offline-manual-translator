@@ -29,3 +29,13 @@ test('export makes imported markup inert',()=>{
   assert.ok(text.includes('&lt;img'));assert.ok(text.includes('&lt;iframe&gt;'));assert.ok(!text.includes('<iframe>'));
 });
 test('duplicate glossary rejected',()=>assert.throws(()=>parseGlossary('RF = a\nrf = b'),/重複/u));
+
+import {makeWorkspace,readWorkspace} from '../src/workspace.mjs';
+test('portable local snapshot binds file and translations; rejects extra data', async()=>{
+  const file=new File(['synthetic input'],'test.docx',{type:'application/octet-stream'});
+  const r={label:'Word 正文',lines:['Lift ring'],result:['升降環（Lift ring）'],review:false,caution:false};
+  const state=await makeWorkspace([{file,sections:[r],glossary:'a = 文'}],'a = 文','fab');
+  const b=await readWorkspace(state);
+  assert.equal(b.jobs[0].file.name,'test.docx');assert.equal(await b.jobs[0].file.text(),'synthetic input');assert.deepEqual(b.jobs[0].sections,[r]);
+  await assert.rejects(readWorkspace(new Blob([state,'unexpected bytes'])),/尾端/u);
+});

@@ -2,116 +2,182 @@ import {defaultTerms} from './glossary.mjs';
 import {openEngine} from './engine.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML} from './core.mjs';
 import {openLayout} from './layout.mjs';
+import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
-// Direct registration avoids importing a worker from an opaque file:// origin.
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const $=id=>document.getElementById(id);
-const status=(t,bad=false)=>{$('status').textContent=t;$('status').dataset.bad=String(bad);};
-let pdfNotes, doc, file, session, data=[], done=false, busy=false, cancelled=false, stopHandle, translatedCache=new Map();
+const LIMIT=6;
+let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=false, lastPreset='fab', seq=0;
+const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
 $('terms').value=glossarySeed;
-let lastPreset='fab';
-$('profile').addEventListener('change',()=>{
-  if($('terms').value!==defaultTerms(lastPreset)&&!confirm('切換會用新預設取代目前術語表。確定？')){
-    $('profile').value=lastPreset;return;
+const localCache=new Map();
+const totalBytes=()=>jobs.reduce((x,j)=>x+j.file.size,0);
+const finished=j=>!!j?.doc && !j.error && j.sections.length===j.doc.sections.length;
+function setButtons(){
+  $('go').disabled=loading||!!running||!session||!jobs.some(j=>j.doc&&!finished(j));$('stop').disabled=!running||!halt;
+  $('save').disabled=loading||!finished(current);$('reading').disabled=loading||!finished(current);$('prep').disabled=loading||!!running||!!session;
+  $('file').disabled=loading||jobs.length>=LIMIT;$('terms').disabled=loading||!!running;$('profile').disabled=$('terms').disabled;
+  $('workspace-save').disabled=loading||!!running||!jobs.length;$('workspace-open').disabled=loading||!!running;
+}
+function showQueue(){
+  const body=$('queue');const buttons=[];
+  for(const j of jobs){
+    const li=document.createElement('li');
+    const b=document.createElement('button');b.type='button';b.className='doc-tab';b.dataset.job=j.id;b.setAttribute('aria-pressed',String(current===j));
+    const activity=j.error?'無法讀取':j===running?'翻譯中':finished(j)?'完成':'等待';
+    b.textContent=j.file.name+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??'?');
+    b.addEventListener('click',()=>{current=j;redraw();});
+    const x=document.createElement('button');x.className='remove';x.type='button';x.setAttribute('aria-label','移除 '+j.file.name);x.disabled=loading||!!running;x.textContent='移除';x.onclick=()=>{jobs=jobs.filter(k=>k!==j);if(current===j)current=jobs[0]??null;redraw();};
+    li.append(b,x);buttons.push(li);
   }
+  body.replaceChildren(...buttons);
+}
+function card(s){
+  const el=document.createElement('section');
+  el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 已保護術語後重新拆句':' · 含安全或條件用語')+'</small>':'')+'<pre>'+escapeHTML(s.result.join('\n'))+'</pre><details><summary>看原文</summary><pre>'+escapeHTML(s.lines.join('\n'))+'</pre></details>';
+  return el;
+}
+function showCurrent(){
+  const j=current;
+  $('filename').textContent=j?.file.name??'尚未選擇文件';
+  $('notes').textContent=j?.error??j?.doc?.notes??'';
+  $('results').replaceChildren(...(j?.sections??[]).map(card));
+  $('progress').max=j?.doc?.sections.length??1;
+  $('progress').value=j?.sections.length??0;
+  $('count').textContent=(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
+  $('issues').hidden=!j?.overflow?.length;$('overflow').hidden=$('issues').hidden;
+  if(!$('issues').hidden)$('issues').textContent='有 '+j.overflow.length+' 行放不進原位置，PDF 原處保留英文。'+j.overflow.slice(0,12).map(x=>'\n第 '+x.page+' 頁：'+x.source+' → '+x.translation).join('');
+}
+function redraw(){showQueue();showCurrent();setButtons();}
+function save(blob,name){
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+}
+function translatedName(f,stem){return workspaceName(f.name).replace(/\.[^.]+$/u,'')+stem;}
+$('profile').addEventListener('change',()=>{
+  if($('terms').value!==defaultTerms(lastPreset)&&!confirm('切換會用新預設取代目前術語表。確定？')){$('profile').value=lastPreset;return;}
   lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);
 });
-let inFilePreview=false;
-const setButtons=()=>{$('go').disabled=busy||!session||!doc||done;$('save').disabled=busy||!done;$('reading').disabled=busy||!done;$('stop').disabled=!busy||!stopHandle;$('prep').disabled=busy||!!session;$('file').disabled=busy;$('terms').disabled=busy;$('profile').disabled=busy;};
-function fileName(s,suffix){const raw=s.replace(/\.[^.]+$/u,'');return raw.replace(/[<>:"/\\|?*\x00-\x1f]/gu,'_')+suffix;}
-function download(blob,name){
-  const u=URL.createObjectURL(blob);const link=document.createElement('a');link.href=u;link.download=name;
-  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),30_000);
-}
-function showSupport(){
-  if(!globalThis.WebAssembly)status('瀏覽器不支援本機翻譯執行環境。',true);
-  else status('本檔已內嵌語言模型；不用連網下載。按「啟動內嵌翻譯」。');
-}
-$('prep').addEventListener('click',async()=>{
-  busy=true;setButtons();
+$('prep').onclick=async()=>{
+  if(loading||running||session)return;loading=true;setButtons();
   try{
-    session=await openEngine((phase,name)=>{if(name)status('正在讀取檔內的翻譯資源… '+name);});
-    const check=await session.translate('Safety check');
-    if(!/[\u3400-\u9fff]/u.test(check))throw Error('本機引擎試譯未回傳中文。');
+    session=await openEngine((phase,name)=>{if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);});
+    const s=await session.translate('Safety check');
+    if(!/[\u3400-\u9fff]/u.test(s))throw Error('本機引擎試譯未回傳中文。');
     status('本機翻譯已啟用。檔案只在這台電腦處理。');
   }catch(e){session=null;status('本機翻譯無法啟用：'+e.message,true);}
-  finally{busy=false;setButtons();}
-});
-async function pick(f){
-  if(busy||!f)return;
-  file=f;doc=null;didReset();busy=true;setButtons();$('filename').textContent=f.name;status('讀取文件結構…');
+  finally{loading=false;setButtons();}
+};
+async function addOne(file,receipt=[],glossary=''){
+  const j={id:String(++seq),file,sections:[],glossary};jobs.push(j);
+  if(!current)current=j;
+  status('讀取 '+file.name+'…');
   try{
-    doc=await openLayout(f,(p,n)=>{status('本機檢查 PDF：'+p+'/'+n+' 頁');});
-    pdfNotes=doc.notes;$('notes').textContent=pdfNotes;
-    const size=doc.sections.reduce((s,p)=>s+p.units.length,0);
-    status('讀到 '+doc.sections.length+' 個頁面／區塊、'+size+' 段可處理文字。'+(session?'可以開始。':'請先啟用本機翻譯。'));
-  }catch(e){status(e.message,true);}
-  finally{busy=false;setButtons();}
-}
-function didReset(){cancelled=false;done=false;data=[];translatedCache=new Map();$('notes').textContent='';$('results').replaceChildren();$('progress').value=0;$('count').textContent='0 / 0';}
-$('file').addEventListener('change',e=>pick(e.currentTarget.files?.[0]));
-$('drop').addEventListener('dragover',e=>{e.preventDefault();if(!busy)$('drop').dataset.over='true';});
-$('drop').addEventListener('dragleave',()=>{$('drop').dataset.over='false';});
-$('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').dataset.over='false';if(e.dataTransfer.files?.length===1)pick(e.dataTransfer.files[0]);else status('一次請拖一份文件。',true);});
-$('go').addEventListener('click',async()=>{
-  if(!doc||!session||busy)return;
-  let terms;
-  try{terms=parseGlossary($('terms').value);}catch(e){status(e.message,true);return;}
-  const stamp=$('terms').value; $('issues').hidden=true; $('overflow').hidden=true;
-  if(data.length&&stamp!==inFilePreview){data=[];translatedCache.clear();$('results').replaceChildren();}
-  inFilePreview=stamp;
-  cancelled=false;busy=true;stopHandle=new AbortController();setButtons();
-  $('progress').max=doc.sections.length;$('progress').value=data.length;
-  try{
-    for(let i=data.length;i<doc.sections.length;i++){
-      if(cancelled)break;
-      const s=doc.sections[i], lines=[],texts=[];
-      let caution=false,review=false;
-      for(const u of s.units){
-        let a=translatedCache.get(u.text);
-        if(!a){
-          const pieces=[];
-          for(const part of splitLong(u.text)){
-            if(cancelled)throw new DOMException('已暫停','AbortError');
-            const val=await renderText(part,terms,x=>session.translate(x,{signal:stopHandle.signal}));
-            pieces.push(val);
-          }
-          a={text:pieces.map(z=>z.text).join(' '),caution:pieces.some(z=>z.caution),review:pieces.some(z=>z.review)};
-          translatedCache.set(u.text,a);
-        }
-        u.put(a.text);lines.push(u.text);texts.push(a.text);caution||=a.caution;review||=a.review;
-        if(lines.length%4===0)await new Promise(r=>setTimeout(r,0));
-      }
-      const entry={label:s.label,lines,result:texts,caution,review};
-      data.push(entry);
-      const tag=document.createElement('section');
-      tag.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(caution||review?'<small>請核對原文'+(review?' · 已保護術語後重新拆句':' · 含安全或條件用語')+'</small>':'')+'<pre>'+escapeHTML(texts.join('\n'))+'</pre><details><summary>看原文</summary><pre>'+escapeHTML(lines.join('\n'))+'</pre></details>';
-      $('results').append(tag);
-      $('progress').value=data.length;$('count').textContent=data.length+' / '+doc.sections.length;
-      status('已完成 '+data.length+' / '+doc.sections.length+'，下方可先閱讀。');
-      await new Promise(r=>setTimeout(r,0));
+    j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'));
+    for(let i=0;i<receipt.length;i++){
+      const s=j.doc.sections[i],r=receipt[i];
+      if(!s||r.label!==s.label||s.units.length!==r.lines.length||s.units.some((u,k)=>u.text!==r.lines[k]))throw Error('快照與重新匯入的原文無法逐段對上。');
     }
-    done=data.length===doc.sections.length;
-    if(done)status('全文字層翻譯完成。可匯出原格式，或下載中英對照。');
-    else status('已暫停。按「開始／繼續翻譯」可以從下一個未完成區塊接上。');
-  }catch(e){status(cancelled||e.name==='AbortError'?'已暫停。可續翻，已完成的區塊仍在。':'翻譯未完成：'+e.message+'。已完成的區塊已保留。',!cancelled);}
-  finally{stopHandle=null;busy=false;setButtons();}
-});
-$('stop').addEventListener('click',()=>{cancelled=true;stopHandle?.abort();});
-$('save').addEventListener('click',async()=>{
-  if(!done||busy)return;
-  busy=true;setButtons();status('在本機重建原檔格式…');
+    for(let i=0;i<receipt.length;i++)for(const [k,u] of j.doc.sections[i].units.entries())u.put(receipt[i].result[k]);
+    j.sections=receipt;
+  }catch(e){j.error=e.message;j.doc=null;}
+  return j;
+}
+async function addFiles(files){
+  if(loading||!files?.length)return;
+  const available=LIMIT-jobs.length;
+  if(files.length>available){status('每次工作可同時放 '+LIMIT+' 份文件；請縮小這批。',true);return;}
+  if(totalBytes()+Array.from(files).reduce((s,f)=>s+f.size,0)>125*1024*1024){status('同批文件合計超過 125 MB，請分批。',true);return;}
+  loading=true;setButtons();
+  const added=[];
+  try{for(const f of files)added.push(await addOne(f));}
+  finally{loading=false;redraw();}
+  if(!current?.doc&&added.find(j=>j.doc)){current=added.find(j=>j.doc);redraw();}
+  if(added.some(j=>j.error)){
+    status(added.filter(j=>j.error).map(j=>j.file.name+'：'+j.error).join('；'),true);
+  }else{const count=added.reduce((a,j)=>a+j.doc.sections.length,0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'請先啟動內嵌翻譯。'));}
+}
+$('file').addEventListener('change',e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';addFiles(files);});
+$('drop').addEventListener('dragover',e=>{e.preventDefault();if(!loading)$('drop').dataset.over='true';});
+$('drop').addEventListener('dragleave',()=>{$('drop').dataset.over='false';});
+$('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').dataset.over='false';addFiles(e.dataTransfer.files);});
+$('go').onclick=async()=>{
+  if(loading||running||!session)return;
+  const stamp=$('terms').value;let terms;
+  try{terms=parseGlossary(stamp);}catch(e){status(e.message,true);return;}
+  const pending=jobs.filter(j=>j.doc&&!finished(j));
+  if(!pending.length)return;
+  cancelled=false;halt=new AbortController();
+  let cache=localCache.get(stamp);if(!cache){cache=new Map();localCache.set(stamp,cache);}
   try{
-    const out=await doc.export();const overflow=out.overflow??[];const ext=file.name.split('.').at(-1).toLowerCase();
-    download(out.blob??out,fileName(file.name,(overflow.length?'_繁中_有待排版':'_繁中')+'.'+ext));
-    if(overflow.length){
-      $('issues').hidden=false;$('issues').textContent='有 '+overflow.length+' 行放不進原位置，PDF 原處保留英文。'+overflow.slice(0,12).map(x=>'\n第 '+x.page+' 頁：'+x.source+' → '+x.translation).join('');
-      $('overflow').hidden=false;
-      $('overflow').onclick=()=>download(new Blob([JSON.stringify(overflow,null,2)],{type:'application/json'}),fileName(file.name,'_待排版清單.json'));
-      status('已匯出 PDF 草稿；不可當成已全頁排好。');
-    }else status('已匯出。翻譯僅供閱讀，維修仍須核對核准的現行原文。');
+    for(const j of pending){
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.overflow=[];}
+      j.glossary=stamp;running=j;redraw();
+      for(let i=j.sections.length;i<j.doc.sections.length;i++){
+        if(cancelled)throw new DOMException('已暫停','AbortError');
+        const s=j.doc.sections[i],lines=[],texts=[];
+        let caution=false,review=false;
+        status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
+        for(const u of s.units){
+          let a=cache.get(u.text);
+          if(!a){const pieces=[];
+            for(const part of splitLong(u.text)){
+              if(cancelled)throw new DOMException('已暫停','AbortError');
+              pieces.push(await renderText(part,terms,x=>session.translate(x,{signal:halt.signal})));
+            }
+            a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution)};
+            if(cache.size<15000)cache.set(u.text,a);
+          }
+          u.put(a.text);lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
+          if(lines.length%3===0)await new Promise(r=>setTimeout(r,0));
+        }
+        const entry={label:s.label,lines,result:texts,caution,review};j.sections.push(entry);
+        if(current===j){
+          $('results').append(card(entry));$('progress').value=j.sections.length;$('count').textContent=j.sections.length+' / '+j.doc.sections.length;
+        }
+        showQueue();setButtons();
+        await new Promise(r=>setTimeout(r,0));
+      }
+    }
+    status((jobs.length===1?'全文字層翻譯完成。':'本批可讀文件的文字層已翻完。')+'可切換文件查看，並匯出原格式。');
+  }catch(e){status(cancelled||e.name==='AbortError'?'已暫停。保留已完成頁面，可以繼續。':'翻譯未完成：'+e.message+'。已完成部分仍保留。',!cancelled);}
+  finally{running=null;halt=null;redraw();}
+};
+$('stop').onclick=()=>{cancelled=true;halt?.abort();};
+$('save').onclick=async()=>{
+  const j=current;if(!finished(j)||loading)return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
+  try{
+    const out=await j.doc.export();j.overflow=out.overflow??[];
+    const ext=j.file.name.split('.').at(-1).toLowerCase();
+    save(out.blob??out,translatedName(j.file,(j.overflow.length?'_繁中_有待排版':'_繁中')+'.'+ext));
+    status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 行尚須排版。':'已匯出。維修仍須核對核准的原文。');
   }catch(e){status('匯出失敗：'+e.message,true);}
-  finally{busy=false;setButtons();}
-});
-$('reading').addEventListener('click',()=>{if(done) download(new Blob([makeExport(file.name,data)],{type:'text/html;charset=utf-8'}),fileName(file.name,'_中英閱讀.html'));});
-showSupport();setButtons();
+  finally{loading=false;redraw();}
+};
+$('reading').onclick=()=>{const j=current;if(finished(j))save(new Blob([makeExport(j.file.name,j.sections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));};
+$('overflow').onclick=()=>{const j=current;if(j?.overflow?.length)save(new Blob([JSON.stringify(j.overflow,null,2)],{type:'application/json'}),translatedName(j.file,'_待排版清單.json'));};
+$('workspace-save').onclick=async()=>{
+  if(loading||running||!jobs.length)return;
+  loading=true;setButtons();
+  try{
+    const b=await makeWorkspace(jobs.filter(j=>j.doc),$('terms').value,lastPreset);
+    save(b,'紙上工序_本機工作快照.paperflow');
+    status('工作快照已匯出，包含原始文件和已完成譯文。請依公司規定保管這個本機檔。');
+  }catch(e){status(e.message,true);}
+  finally{loading=false;setButtons();}
+};
+$('workspace-open').onchange=async e=>{
+  const f=e.currentTarget.files?.[0];e.currentTarget.value='';
+  if(!f||loading||running)return;
+  if(jobs.length&&!confirm('開啟快照會換掉畫面上的工作；確認已另外儲存？'))return;
+  loading=true;setButtons();
+  try{
+    const state=await readWorkspace(f);
+    jobs=[];current=null;localCache.clear();
+    for(const j of state.jobs)await addOne(j.file,j.sections,j.glossary);
+    $('profile').value=lastPreset=state.preset;$('terms').value=state.glossary;
+    status('已讀回本機快照，可以切換文件或繼續翻譯。');
+  }catch(e){status('快照無法讀回：'+e.message,true);}
+  finally{loading=false;redraw();}
+};
+status('本檔已內嵌語言模型；不用連網下載。按「啟動內嵌翻譯」。');redraw();

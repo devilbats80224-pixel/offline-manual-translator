@@ -49,7 +49,7 @@ export async function openEngine(progress) {
     async translate(t,opts){
       if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
       // Marian rejects lines with too many input tokens; app splits units before calling.
-      const result=await runner(t,{max_new_tokens:420,do_sample:false,num_beams:1,repetition_penalty:1.03});
+      const result=await runner(t,{max_new_tokens:Math.min(420,Math.max(16,Math.ceil(t.length*.60)+12)),do_sample:false,num_beams:1,repetition_penalty:1.03});
       if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
       return tc(result[0].translation_text??'').trim();
     }
