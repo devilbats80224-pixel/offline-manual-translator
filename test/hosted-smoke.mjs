@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {createReadStream} from 'node:fs';
+import {stat,readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {resolve} from 'node:path';
+import {chromium} from '@playwright/test';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+
+const full=resolve('dist/維修手冊_離線翻譯.html'), bytes=(await stat(full)).size;
+const pdf=await PDFDocument.create(), font=await pdf.embedFont(StandardFonts.Helvetica);
+pdf.addPage([500,280]).drawText('Degas Heater',{x:50,y:160,size:18,font});
+const input=await pdf.save();
+const paths=[];
+const server=createServer((req,res)=>{
+  paths.push({method:req.method,path:req.url});
+  if(req.method!=='GET'||req.url!=='/offline-manual-translator/'){
+    res.writeHead(404).end();return;
+  }
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':bytes,'Cache-Control':'no-store'});
+  const stream=createReadStream(full);stream.on('error',()=>res.destroy());stream.pipe(res);
+});
+server.listen(0,'127.0.0.1');
+await once(server,'listening');
+const url='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
+let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-component-update','--disable-sync']});
+ const ctx=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});
+ const page=await ctx.newPage(),unexpected=[],errors=[];
+ await ctx.route(/^https?:/u,r=>{
+   const req=r.request();
+   if(req.method()==='GET'&&req.url()===url&&req.isNavigationRequest())return r.continue();
+   unexpected.push(req.method()+' '+new URL(req.url()).origin);return r.abort();
+ });
+ page.on('pageerror',e=>errors.push(e.message));
+ assert.ok((await page.goto(url,{timeout:90000})).ok());
+ assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
+ await ctx.setOffline(true);
+ await page.locator('#file').setInputFiles({name:'fresh-computer.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
+ await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status').dataset.bad==='true',null,{timeout:90000});
+ assert.equal(await page.locator('.doc-tab').getAttribute('data-stage'),'ready',await page.locator('#status').textContent());
+ assert.match(await page.locator('#results').textContent(),/除氣加熱器/u);
+ const event=page.waitForEvent('download',{timeout:30000});await page.locator('#save').click();const download=await event;
+ const out=await PDFDocument.load(await readFile(await download.path()));
+ assert.deepEqual(out.getPages().map(p=>p.getSize()),[{width:500,height:280}]);
+ assert.deepEqual(paths,[{method:'GET',path:'/offline-manual-translator/'}]);
+ assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
+ assert.deepEqual(errors,[]);
+ console.log(process.platform+' hosted subpath: cold browser, one GET, network disconnected before file selection, local PDF translation and download passed');
+}finally{
+ try{await browser?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+}
