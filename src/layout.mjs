@@ -1,6 +1,7 @@
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
+import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
 const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
 const at=(a,n)=>Array.from(a.attributes).find(x=>x.localName===n)?.value;
@@ -74,6 +75,7 @@ function office(buffer,type){
         }
       }
     }
+    for(const u of items){const put=u.put.bind(u);u.put=v=>{u.reflow=officeReflowRisk(u.text,v);put(v);};}
     if(items.length)updates.set(name,doc);
     const label=name==='word/document.xml'?'Word 正文':name==='xl/sharedStrings.xml'?'Excel 共用文字':name;
     chunks.push(...group(items,label, type==='docx'?10:18));
@@ -81,7 +83,11 @@ function office(buffer,type){
   if(!chunks.length)throw Error('找不到可翻的英文文字；圖片上的文字不屬於文件文字層。');
   return {
     sections:chunks, notes:type==='docx'?'保留現有段落、圖、表格和段落樣式。不同字體的文字會分開翻譯；翻後較長時，Word 可能重新換行、換頁。':'保留工作表、圖片、儲存格、公式與格式。Excel 的欄寬不會被重寫；長譯文可能需要手動調整欄寬。',
-    async export(){for(const [n,doc] of updates)ar[n]=strToU8(new XMLSerializer().serializeToString(doc));return new Blob([zipSync(ar,{level:6})],{type:mime+(type==='docx'?'wordprocessingml.document':'spreadsheetml.sheet')});}
+    async export(){
+      for(const [n,doc] of updates)ar[n]=strToU8(new XMLSerializer().serializeToString(doc));
+      const layout=chunks.flatMap(s=>s.units.flatMap((u,i)=>u.reflow?[{location:s.label+' · 文字 '+(i+1),state:'office-reflow-risk',...u.reflow}]:[]));
+      return {blob:new Blob([zipSync(ar,{level:6})],{type:mime+(type==='docx'?'wordprocessingml.document':'spreadsheetml.sheet')}),layout};
+    }
   };
 }
 const pipePDF=()=>({isEvalSupported:false,useWasm:false,useSystemFonts:true,stopAtErrors:true});
@@ -146,7 +152,7 @@ async function pdf(buffer,progress){
   if(!sections.some(x=>x.units.length))throw Error('沒有可翻譯的英文文字。');
   return {sections,notes:'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
-    const overflow=[];
+    const overflow=[],layout=[];
     for(const s of sections) {
       const page=out.getPage(s.p-1),v=s.view;
       for(const t of s.units) {
@@ -157,7 +163,7 @@ async function pdf(buffer,progress){
         const font=x=>(x*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
         const glyphs=t.tr.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
         const draw=[];
-        let found=false;
+        let found=false, fittedAt;
         for(const ratio of [1,.93,.86,.79,.72,.65]){
           draw.length=0;let at=0;
           for(const box of t.boxes){
@@ -168,9 +174,18 @@ async function pdf(buffer,progress){
             while(at<glyphs.length&&m.measureText(so+glyphs[at]).width<=max){so+=glyphs[at++];}
             draw.push({box,s:so.trim(),size});
           }
-          if(at===glyphs.length&&draw.length===t.boxes.length){found=true;break;}
+          if(at===glyphs.length&&draw.length===t.boxes.length){found=true;fittedAt=ratio;break;}
         }
-        if(!found){overflow.push({page:s.p,source:t.orig,translation:t.tr});continue;}
+        const originalLines=t.boxes.length;
+        const integralWidth=Math.max(...t.boxes.map(b=>b.w))*scale-.6;
+        m.font=font(Math.max(4.8,Math.min(...t.boxes.map(b=>b.h))));
+        const linesAtOriginalSize=estimatedLines(glyphs,integralWidth,x=>m.measureText(x).width);
+        if(!found){
+          const record={page:s.p,source:t.orig,translation:t.tr,state:'overflow',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
+          overflow.push(record);layout.push(record);continue;
+        }
+        const usedLines=draw.filter(x=>x.s).length;
+        if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
         for(const {box,s:line,size} of draw){
           c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
           const g=c.getContext('2d');
@@ -184,7 +199,7 @@ async function pdf(buffer,progress){
 
       }
     }
-    return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow};
+    return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout};
   }};
 }
 export async function openLayout(file,progress){

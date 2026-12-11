@@ -1,13 +1,17 @@
 import {chromium} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
+import fs from 'node:fs/promises';
 import {stat} from 'node:fs/promises';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {makeWorkspace} from '../src/workspace.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
 import assert from 'node:assert/strict';
 const name=resolve('dist/維修手冊_輕量翻譯.html');
 assert.ok((await stat(name)).size<5e6,'Light build accidentally carries a large model');
 const b=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking']});
 try{
- const c=await b.newContext({offline:true});const p=await c.newPage();
+ const c=await b.newContext({offline:true,acceptDownloads:true});const p=await c.newPage();
  const attempted=[];await c.route(/^https?:/u,x=>{attempted.push(x.request().url());return x.abort();});
  // Simulate site feature policy denying model creation; this test must never download a language pack.
  await p.addInitScript(()=>Object.defineProperty(globalThis,'Translator',{value:undefined,configurable:false}));
@@ -27,6 +31,26 @@ try{
  await fresh.waitForFunction(()=>document.getElementById('status').textContent.includes('未回報'));
  assert.equal(await fresh.evaluate(()=>Boolean(window.unexpectedModelRequest)),false);
  assert.ok(await fresh.locator('#go').isDisabled());
+ const reader=fresh;
+ const narrow=await PDFDocument.create(), pdfPage=narrow.addPage([120,150]);
+ const nf=await narrow.embedFont(StandardFonts.Helvetica);
+ pdfPage.drawText('OK',{x:10,y:110,font:nf,size:12});
+ const terms=defaultTerms('fab');
+ const narrowFile=new File([await narrow.save()],'narrow.pdf',{type:'application/pdf'});
+ const narrowWork=await makeWorkspace([{file:narrowFile,glossary:terms,sections:[{label:'PDF 第 1 頁',lines:['OK'],result:['保護蓋必須確認沒有變形和破裂'],caution:true,review:false}]}],terms,'fab');
+ await reader.locator('#workspace-open').setInputFiles({name:'narrow.paperflow',mimeType:'application/octet-stream',buffer:Buffer.from(await narrowWork.arrayBuffer())});
+ await reader.waitForFunction(()=>document.querySelector('#filename').textContent==='narrow.pdf');
+ const pdfDl=reader.waitForEvent('download');
+ await reader.locator('#save').click();
+ assert.match((await pdfDl).suggestedFilename(),/有待排版/u);
+ const reportDl=reader.waitForEvent('download');
+ await reader.locator('#layout-report').click();
+ const report=JSON.parse(await fs.readFile(await (await reportDl).path(),'utf8'));
+ assert.equal(report[0].page,1);
+ assert.equal(report[0].state,'overflow');
+ assert.equal(report[0].originalLines,1);
+ assert.ok(report[0].linesAtOriginalSize>1);
+ assert.equal(report[0].fontPercent,null);
  assert.deepEqual(attempted,[]);
  console.log('LIGHT BUILD: no weights; disabled/unrecognized model fails closed without attempting download; no requests');
 }finally{await b.close();}

@@ -71,3 +71,16 @@ test('flags both layout and translation drafts after loading workspace or transl
   assert.equal(draftSuffix([{review:false,caution:true}],0),'_繁中');
   assert.equal(draftSuffix([{review:true}],1),'_繁中_有待排版');
 });
+
+import {estimatedLines,officeReflowRisk} from '../src/layout-report.mjs';
+test('PDF measures extra lines and reports an unbreakable glyph longer than the box',()=>{
+  const width=s=>s.length;
+  assert.equal(estimatedLines(['冷','卻','機'],3,width),1);
+  assert.equal(estimatedLines(['冷','卻','機'],2,width),2);
+  assert.equal(estimatedLines(['Target'],5,width),null);
+});
+test('Office flags added explicit lines and visual expansion without claiming pagination',()=>{
+  assert.equal(officeReflowRisk('fan','風扇'),null);
+  assert.deepEqual(officeReflowRisk('Fan','風扇（Fan）'),{sourceLines:1,translatedExplicitLines:1,sourceWidthUnits:3,translatedWidthUnits:11});
+  assert.equal(officeReflowRisk('Fan','風\n扇').translatedExplicitLines,2);
+});

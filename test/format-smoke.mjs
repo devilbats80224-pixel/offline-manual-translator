@@ -79,6 +79,7 @@ try {
    assert.ok(before.length>0 && before.every(h=>after.includes(h)));assert.ok(after.length>before.length);
    assert.doesNotMatch(f.suggestedFilename(),/有待排版/u,'Synthetic layout should fit');
   }
+  if(!name.endsWith('.pdf'))assert.match(await page.locator('#layout-summary').textContent(),/可能重新換行/u);
   console.log(name,'offline file-format verified',bytes.length);
  }
  const snapshotEvent=page.waitForEvent('download');

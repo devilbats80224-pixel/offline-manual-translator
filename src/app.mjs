@@ -45,6 +45,11 @@ function showCurrent(){
   $('progress').max=j?.doc?.sections.length??1;
   $('progress').value=j?.sections.length??0;
   $('count').textContent=(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
+  const layout=j?.layout??[];
+  $('layout-report').hidden=!layout.length;
+  $('layout-summary').hidden=!layout.length;
+  const office=layout[0]?.state==='office-reflow-risk';
+  if(layout.length)$('layout-summary').textContent=office?'有 '+layout.length+' 處譯文變長或新增換行，Office 可能重新換行；這不是實際頁數判定。':'排版自動檢查：'+layout.filter(x=>x.state==='adjusted').length+' 處縮字或使用不同行數；'+(j.overflow?.length??0)+' 處保留原文。';
   $('issues').hidden=!j?.overflow?.length;$('overflow').hidden=$('issues').hidden;
   if(!$('issues').hidden)$('issues').textContent='有 '+j.overflow.length+' 行放不進原位置，PDF 原處保留英文。'+j.overflow.slice(0,12).map(x=>'\n第 '+x.page+' 頁：'+x.source+' → '+x.translation).join('');
 }
@@ -111,7 +116,7 @@ $('go').onclick=async()=>{
   let cache=localCache.get(stamp);if(!cache){cache=new Map();localCache.set(stamp,cache);}
   try{
     for(const j of pending){
-      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.overflow=[];}
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.overflow=[];j.layout=[];}
       j.glossary=stamp;running=j;redraw();
       for(let i=j.sections.length;i<j.doc.sections.length;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
@@ -149,7 +154,7 @@ $('stop').onclick=()=>{cancelled=true;halt?.abort();};
 $('save').onclick=async()=>{
   const j=current;if(!finished(j)||loading)return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
   try{
-    const out=await j.doc.export();j.overflow=out.overflow??[];
+    const out=await j.doc.export();j.overflow=out.overflow??[];j.layout=out.layout??[];
     const ext=j.file.name.split('.').at(-1).toLowerCase();
     const suffix=draftSuffix(j.sections,j.overflow.length);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
@@ -159,6 +164,7 @@ $('save').onclick=async()=>{
 };
 $('reading').onclick=()=>{const j=current;if(finished(j))save(new Blob([makeExport(j.file.name,j.sections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));};
 $('overflow').onclick=()=>{const j=current;if(j?.overflow?.length)save(new Blob([JSON.stringify(j.overflow,null,2)],{type:'application/json'}),translatedName(j.file,'_待排版清單.json'));};
+$('layout-report').onclick=()=>{const j=current;if(j?.layout?.length)save(new Blob([JSON.stringify(j.layout,null,2)],{type:'application/json'}),translatedName(j.file,'_排版檢查.json'));};
 $('workspace-save').onclick=async()=>{
   if(loading||running||!jobs.length)return;
   loading=true;setButtons();
