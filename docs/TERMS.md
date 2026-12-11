@@ -29,3 +29,13 @@ Component 按搭配詞翻譯：設備組件用「元件／零組件」，如 Vac
 設備商型錄另在 `src/vendor-catalog-terms.mjs` 分品牌維護，每組保留官方查證連結。薄膜和黃光預設皆內嵌這組詞庫，不需額外下載。不用容易誤判的單字代替完整系列／型號，例如不用 VECTOR 自動代指 Lam 的同名設備。
 
 TEL（東京威力科創）：[台灣官網](https://www.tel.com/about/tw/)、[原廠產品資料](https://www.tel.com/product/all/) 用於機型分類；[EPFL ACT-8 公開設備操作指引](https://www.epfl.ch/research/facilities/cmi/equipment/photolithography/tel-cleantrack-act-8/) 有操作介面、流程與模組用語，不是原廠維修手冊，也不該將 EPFL 的設備設定套到別廠。可另讀 [ACT 8 設備規格 PDF](https://www.photonicmicrodevices.com/files/TEL_Clean_Track_Act_Description_and_Specs.pdf)，但此為第三方公開託管的規格資料，不能冒稱原廠官方維修手冊。
+
+## 製程覆蓋（非已收錄所有詞）
+
+基本覆蓋矩陣與前後段詞條在 `src/process-coverage.mjs`；CI 逐類抽查直譯結果及英文原詞，而不是以總筆數代替覆蓋率。已補材料及晶圓製備、濕洗與熱處理、離子植入、磊晶、乾濕蝕刻、CMP、互連、晶圓級與先進封裝、晶圓針測、成品測試及可靠度。每份手冊另做版面、語意和圖面驗收。
+
+- [工研院 IEK 公開半導體中英文名詞表](https://iektrends.iek.org.tw/iekindustry/page_domain_wordbook.aspx?mainitem_id=33&page_id=5)：公開頁主要是產業、設備大類和 IC 名稱，不能取代實際機台詞庫。依[網站版權聲明](https://ieknet.iek.org.tw/about/Copyright.aspx)，不把完整網站詞表搬到 GitHub；作查核參考。
+- [國家教育研究院電子工程學術名詞](https://scidm.nchc.org.tw/en/dataset/best_wish15415)（政府資料開放授權第 1 版）：電子工程公開 CSV 作配對核對；如分子束磊晶、非等向電漿蝕刻、低壓化學氣相沉積及摻雜劑。採台灣現場用語，不混入全電子工程資料或異義字；不把官資料整批預設成強制替換。
+- [智慧財產局技術名詞資料集](https://data.gov.tw/dataset/32500)（政府資料開放授權第 1 版）：是多領域來源，目錄說明包含工研院；正簡對照資源不是整套英文半導體詞庫，不當成英文匯入。
+- [應用材料台灣的離子植入](https://www.appliedmaterials.com/tw/zh_tw/semiconductor/products/processes/implant.html)、[化學機械平坦化](https://www.appliedmaterials.com/tw/zh_tw/semiconductor/products/processes/cmp.html)、[先進邏輯](https://www.appliedmaterials.com/tw/zh_tw/semiconductor/markets-and-inflections/advanced-logic.html)：前段製程。
+- [台積公司 3DFabric](https://3dfabric.tsmc.com/chinese/dedicatedFoundry/technology/3DFabric.htm)、[CoWoS](https://3dfabric.tsmc.com/chinese/dedicatedFoundry/technology/cowos.htm)、[日月光測試服務](https://asekh.aseglobal.com/ch/products-services/test.html)：先進封裝、線路重佈、晶圓針測及成品測試。
