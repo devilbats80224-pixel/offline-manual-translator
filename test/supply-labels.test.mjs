@@ -78,3 +78,11 @@ test('TEL terms distinguish the deposition Episode variants from the plasma etch
  assert.equal(t.has('episode'),false);
  assert.equal(t.has('tel'),false);
 });
+test('renders the highlighted service interval as readable Traditional Chinese and preserves its multiplier',async()=>{
+ const r=await renderText('Interval: ABLE TO EXTEND CHAMBER PM OUT 1.5X to 2X CURRENT INTERVAL',terms,noModel);
+ assert.equal(r.text,'保養週期可延長至目前的 1.5～2 倍。');
+});
+test('keeps the proper nouns and resolves ownership in a registered trademark notice',async()=>{
+ const r=await renderText('*Applied Materials® and Endura® are registered trademarks of Applied Materials, Inc.',terms,noModel);
+ assert.equal(r.text,'＊Applied Materials® 與 Endura® 均為應用材料公司的註冊商標。');
+});
