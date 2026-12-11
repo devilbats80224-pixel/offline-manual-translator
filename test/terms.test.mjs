@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {protect,restore,parseGlossary,splitLong,renderText,makeExport} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+const fab=parseGlossary(defaultTerms('fab')), litho=parseGlossary(defaultTerms('litho'));
+test('profiles and ambiguous target',()=>{
+  assert.ok(fab.size>=195&&litho.size>=260);
+  assert.equal(fab.get('target'),'靶材'); assert.equal(litho.get('target'),'標靶');
+  assert.equal(litho.get('reticle'),'光罩');assert.equal(litho.get('overlay'),'疊對');
+});
+test('pins term, part number, units, fig. and prohibition',()=>{
+  const q=protect('DO NOT remove Degas Heater AB-042 (Fig 1 & 2) below 2.5 N·m.',fab);
+  const expected=['不得（DO NOT）','除氣加熱器（Degas Heater）','AB-042','Fig 1 & 2','2.5 N·m'];
+  assert.deepEqual(q.seq.map(z=>z[1]),expected);
+  const m=restore(q.text,q.seq);for(const x of expected)assert.ok(m.includes(x));
+  assert.equal(restore(q.text.replace(q.seq[2][0],''),q.seq),null);
+  assert.equal(restore(q.text+q.seq[2][0],q.seq),null);
+});
+test('lost marker cannot delete protected fields',async()=>{
+  const a=await renderText('DO NOT tighten AB-042 to 2.5 N·m.',fab,async x=>x.includes('QZXMN')?'lost':'文字');
+  assert.equal(a.review,true);assert.equal(a.caution,true);
+  for(const t of ['不得（DO NOT）','AB-042','2.5 N·m'])assert.ok(a.text.includes(t));
+});
+test('never loses even one source character when splitting',()=>{
+  for(const s of ['A'.repeat(3000),('a b c.\n').repeat(135), '甲'.repeat(800)])assert.equal(splitLong(s).join(''),s);
+});
+test('export makes imported markup inert',()=>{
+  const text=makeExport('<img src=x>',[{label:'A',lines:['</script>'],result:['<iframe>']}]);
+  assert.ok(text.includes('&lt;img'));assert.ok(text.includes('&lt;iframe&gt;'));assert.ok(!text.includes('<iframe>'));
+});
+test('duplicate glossary rejected',()=>assert.throws(()=>parseGlossary('RF = a\nrf = b'),/重複/u));

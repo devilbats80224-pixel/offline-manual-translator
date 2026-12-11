@@ -1,0 +1,86 @@
+export {fabGlossary as glossarySeed} from './glossary.mjs';
+export const choices = {sourceLanguage:'en',targetLanguage:'zh-Hant'};
+export function parseGlossary(s) {
+  const map = new Map();
+  for (const line of s.split(/\r?\n/u)) {
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    const m = line.match(/^([^=]+)=(.+)$/u);
+    if (!m || !m[1].trim() || !m[2].trim()) throw Error('術語表每行請用「英文 = 繁中」。');
+    const key = m[1].trim().toLowerCase();
+    if (map.has(key)) throw Error('有重複的術語：'+m[1].trim());
+    map.set(key,m[2].trim());
+  }
+  return map;
+}
+const literal = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const unit = '(?:N\\s*[·⋅-]?\\s*m|lbf[·⋅-]?(?:in|ft)|in[-·]lb|ft[-·]lb|mTorr|Torr|[kM]?Pa|°[CF]|[μµu]m|nm|mm|cm|mL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|sec|h)';
+function formatTerm(original,terms) {
+  const zh=terms.get(original.toLowerCase());
+  if(!zh)return original;
+  if(zh.toLowerCase()===original.toLowerCase())return original;
+  if(zh.toLowerCase().includes('（'+original.toLowerCase()+'）')||zh.toLowerCase().includes('('+original.toLowerCase()+')'))return zh;
+  return zh+'（'+original+'）';
+}
+export function tokens(text, terms) {
+  const needles = [...terms.keys()].sort((a,b)=>b.length-a.length).map(literal);
+  const fig='(?:Fig(?:ure)?s?\\.?\\s*\\d+[A-Za-z]?(?:\\s*(?:&|and|,)\\s*\\d+[A-Za-z]?)*)';
+  const part='(?=[A-Z0-9./_-]{3,}\\b)(?=[A-Z0-9./_-]*[A-Z])(?=[A-Z0-9./_-]*\\d)[A-Z0-9]+(?:[./_-][A-Z0-9]+)*';
+  const qty='[-+−]?(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)(?:[eE][-+−]?\\d+)?(?:\\s*'+unit+'(?![A-Za-z]))?';
+  const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
+  return [...text.matchAll(rx)].map(m=>({start:m.index,end:m.index+m[0].length,old:m[0],value:formatTerm(m[0],terms)}));
+}
+export function protect(text, terms) {
+  const spans = tokens(text,terms); let i=0,v='',seq=[];
+  const root = 'QZXMN';
+  if (text.toUpperCase().includes(root)) throw Error('文件含保留標記字串，請人工確認。');
+  spans.forEach((s,n)=>{ const mark=root+'AB'+String(n).padStart(4,'0')+'CDXZQ'; v+=text.slice(i,s.start)+mark; i=s.end;seq.push([mark,s.value]); });
+  return {text:v+text.slice(i),seq};
+}
+export function restore(raw, seq) {
+  if (!raw?.trim()) throw Error('翻譯引擎沒有回傳內容。');
+  const expected = new Map(seq);
+  const matches = [...raw.matchAll(/QZXMNAB\d{4,}CDXZQ/giu)];
+  const seen=matches.map(m=>m[0].toUpperCase());
+  if (seen.length!==expected.size || new Set(seen).size!==expected.size || seen.some(m=>!expected.has(m))) return null;
+  const out=raw.replace(/QZXMNAB\d{4,}CDXZQ/giu,m=>expected.get(m.toUpperCase()));
+  return out.includes('QZXMN')?null:out;
+}
+export function splitLong(text, limit=550) {
+  if (text.length<=limit) return [text];
+  let t=text, out=[];
+  while(t.length>limit) {
+    const head=t.slice(0,limit+1);
+    let i=Math.max(head.lastIndexOf('\n'),head.lastIndexOf('. '),head.lastIndexOf('; '));
+    if(i<limit/3)i=head.lastIndexOf(' ');
+    if(i<1)i=limit-1;
+    out.push(t.slice(0,i+1));t=t.slice(i+1);
+  }
+  if(t)out.push(t);
+  return out;
+}
+export async function renderText(source,terms,call) {
+  const caution = /\b(?:do\s+not|must\s+not|shall\s+not|never|warning|caution|lockout|interlock|unless|only\s+if|torque)\b/iu.test(source);
+  const z=protect(source,terms);
+  if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
+  let raw=await call(z.text);
+  let fixed=restore(raw,z.seq);
+  if(fixed!==null)return {text:fixed,caution,review:false};
+  // A model may alter sentinels. Preserve all fields deterministically and mark output for review.
+  let start=0;fixed='';
+  for(const p of [...tokens(source,terms),{start:source.length,end:source.length,value:''}]) {
+    const gap=source.slice(start,p.start);
+    if (gap.trim() && /[A-Za-z]/u.test(gap)) {
+      const lead=gap.match(/^\s*/u)[0],trail=gap.match(/\s*$/u)[0];
+      const hit=await call(gap.trim());
+      if (!hit?.trim()) throw Error('片段翻譯內容缺失。');
+      fixed+=lead+hit+trail;
+    } else fixed+=gap;
+    fixed+=p.value;start=p.end;
+  }
+  return {text:fixed,caution,review:true};
+}
+export const escapeHTML = s => String(s).replace(/[&<>"']/gu,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+export function makeExport(file,sections,excerpt=false) {
+  const esc=escapeHTML;
+  return '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><title>'+esc(file)+' · 繁中閱讀版</title><style>body{max-width:850px;margin:2rem auto;padding:0 1.2rem;font:16px/1.65 system-ui;color:#18312f}section{border-top:1px solid #bccbc8;padding:1rem 0}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}aside{color:#8f4816}@media print{section{break-inside:auto}details{display:none}}</style><h1>'+esc(file)+' · '+(excerpt?'測試試譯':'繁中閱讀版')+'</h1><p>機器翻譯僅供閱讀。實際作業依現行核准手冊/SOP。'+(excerpt?'這不是整份文件。':'')+'</p>'+sections.map((s,i)=>'<section><h2 id="s'+(i+1)+'">'+esc(s.label)+'</h2>'+(s.review||s.caution?'<aside>請對照原文'+(s.review?'：術語保護後重新拆句':'：含安全、條件或規格用語')+'</aside>':'')+'<pre>'+esc(s.result.join('\n'))+'</pre><details><summary>原文</summary><pre>'+esc(s.lines.join('\n'))+'</pre></details></section>').join('')+'</html>';
+}

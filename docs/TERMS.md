@@ -1,0 +1,7 @@
+# 詞庫來源與維護
+本專案附的是自行整理的台灣閱讀用中英術語，不是某家原廠的中文術語表，也不包裝成「全半導體」。輸入「英文 = 中文」會自動輸出中文（原詞）；沒有確定中文可以把英文填在等號兩側。
+- [Lam Research Technical Glossary](https://www.lamresearch.com/technical-glossary/)、[SABRE 3D](https://www.lamresearch.com/product/sabre-3d/)：製程、電鍍。
+- [ASML Lithography Principles](https://www.asml.com/en/technology/lithography-principles)、[Measuring accuracy](https://www.asml.com/en/technology/lithography-principles/measuring-accuracy)、[Cornell PAS 5500 操作文件](https://www.cnfusers.cornell.edu/node/3)：微影、曝光、對位、量測。
+- [SEMI 公開名詞彙編](https://www.semi.org/sites/semi.org/files/2024-05/CompilationTerms0324.pdf)、[工研院 IEK 半導體中英文名詞對照](https://iektrends.iek.org.tw/iekindustry/page_domain_wordbook.aspx?mainitem_id=33&page_id=5)：標準英文和台灣對照。
+- [Lesker Vacuum Basics](https://www.lesker.com/newweb/technical_info/vacuumtech/pressure_00_basicconcept.cfm)、[Advanced Energy RF 功率資料](https://www.advancedenergy.com/ja-jp/about/news/blog/understanding-forward-and-reflected-power-in-rf-systems/)、[Foamtec Endura Degas PM PDF](https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-degas-3rd-gen.pdf)、[Yale KLA P-7 SOP](https://research.yale.edu/documents/kla-p-7-sop)：保養、真空、電源、量測。
+- 同詞不同域用兩個預設：`Target` 在 PVD 為靶材，在 ASML／量測為標靶；較長詞優先。未經核對不要把詞庫翻譯視為維修指令。

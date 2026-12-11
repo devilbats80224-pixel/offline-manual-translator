@@ -1,0 +1,15 @@
+node_modules/
+dist/
+samples/
+private/
+*.pdf
+*.docx
+*.xlsx
+.env*
+*.pem
+*.key
+.DS_Store
+model-cache/
+test-results/
+playwright-report/
+browser-summary.log

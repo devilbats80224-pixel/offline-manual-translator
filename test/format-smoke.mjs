@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {chromium} from '@playwright/test';
+import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
+import { PDFDocument,PDFName,PDFRawStream, StandardFonts, rgb } from 'pdf-lib';
+import {createHash} from 'node:crypto';
+
+const t='Degas Heater AB-042';
+const docxSrc={
+ '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+ 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>',
+ 'word/media/mock.bin':'identity_for_graphic_fixture',
+};
+const xlsxSrc={
+ '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>',
+ 'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Main" sheetId="1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="39"/></cols><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" s="7"><f>SUM(C1:C5)</f><v>42</v></c><c r="C1"><v>2.5</v></c><c r="D1" t="inlineStr"><is><t>Inspect the Shaft</t></is></c></row></sheetData></worksheet>',
+ 'xl/sharedStrings.xml':'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>'+t+'</t></si></sst>',
+ 'xl/styles.xml':'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font/></fonts></styleSheet>',
+};
+const imageOne='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMBAAZ/h1sAAAAASUVORK5CYII=';
+const sample=await PDFDocument.create();
+const latin=await sample.embedFont(StandardFonts.Helvetica);
+const graphic=await sample.embedPng(Buffer.from(imageOne,'base64'));
+for(let i=0;i<2;i++){
+  const p=sample.addPage([370,420]);p.drawImage(graphic,{x:28,y:161,width:72,height:110});
+  p.drawText(i===0?'Inspect Degas Heater AB-042 before starting.':'CAUTION: DO NOT tighten the screw to 2.5 N-m.',{x:24,y:330,font:latin,size:14,color:rgb(0,0,0)});
+}
+const pdf=await sample.save();
+const srcZip=a=>zipSync(Object.fromEntries(Object.entries(a).map(([k,v])=>[k,strToU8(v)])));
+const inputs=[['synthetic.docx',srcZip(docxSrc)],['synthetic.xlsx',srcZip(xlsxSrc)],['synthetic.pdf',pdf]];
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-component-update','--disable-sync']});
+let closed=false;
+try {
+ const ctx=await browser.newContext({offline:true,acceptDownloads:true,viewport:{width:390,height:900}});
+ const attempted=[];
+ await ctx.route(/^https?:/u,r=>{attempted.push(r.request().url());return r.abort();});
+ const page=await ctx.newPage();
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60_000});
+ const readState=()=>page.locator('#status').textContent();
+ for(const width of [320,390,430,1440]){
+  await page.setViewportSize({width,height:900});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'Horizontal overflow '+width);
+ }
+ await page.locator('#prep').click();
+ await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已啟用')||document.querySelector('#status').dataset.bad==='true',{},{timeout:120_000});
+ assert.match(await readState(),/已啟用/u);
+ for(const [name,b] of inputs){
+  await page.locator('#file').setInputFiles({name,mimeType:'application/octet-stream',buffer:Buffer.from(b)});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('讀到')||document.querySelector('#status').dataset.bad==='true');
+  assert.match(await readState(),/讀到/u, await readState());
+  await page.locator('#go').click();
+  await page.waitForFunction(()=>!document.querySelector('#save').disabled||document.querySelector('#status').dataset.bad==='true',{},{timeout:60_000});
+  assert.match(await readState(),/全文字層翻譯完成/u,await readState());
+  const translated=await page.locator('#results pre').allTextContents();
+  assert.ok(translated.some(x=>x.includes('除氣加熱器（Degas Heater）')&&x.includes('AB-042')),JSON.stringify(translated));
+  const dl=page.waitForEvent('download',{timeout:60_000});
+  await page.locator('#save').click();
+  const f=await dl;
+  const bytes=await fs.readFile(await f.path());
+  if(name.endsWith('docx')){
+   const z=unzipSync(bytes),xml=strFromU8(z['word/document.xml']);
+   assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);
+   assert.equal(strFromU8(z['word/media/mock.bin']),docxSrc['word/media/mock.bin']);
+  }else if(name.endsWith('xlsx')){
+   const z=unzipSync(bytes),sheet=strFromU8(z['xl/worksheets/sheet1.xml']);
+   assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/除氣加熱器（Degas Heater）/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
+  }else{
+   const cmp=await PDFDocument.load(bytes);
+   assert.equal(cmp.getPageCount(),2);
+   for(const pg of cmp.getPages())assert.deepEqual(pg.getSize(),{width:370,height:420});
+   const images=d=>d.context.enumerateIndirectObjects().map(x=>x[1]).filter(p=>p instanceof PDFRawStream&&p.dict.get(PDFName.of('Subtype'))===PDFName.of('Image')).map(p=>createHash('sha256').update(p.getContents()).digest('hex'));
+   const before=images(await PDFDocument.load(pdf)),after=images(cmp);
+   assert.ok(before.length>0 && before.every(h=>after.includes(h)));assert.ok(after.length>before.length);
+   assert.doesNotMatch(f.suggestedFilename(),/有待排版/u,'Synthetic layout should fit');
+  }
+  console.log(name,'offline file-format verified',bytes.length);
+ }
+ assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);
+ console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/XLSX OK');
+}finally{if(!closed)await browser.close();}

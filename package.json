@@ -1,0 +1,1 @@
+{"name":"offline-manual-translator","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test test/*.test.mjs","test:browser":"playwright test"},"dependencies":{"@huggingface/transformers":"3.8.1","fflate":"0.8.4","opencc-js":"1.4.2","pdf-lib":"1.17.1","pdfjs-dist":"6.5.438"},"devDependencies":{"@playwright/test":"1.58.2","esbuild":"0.28.2"}}

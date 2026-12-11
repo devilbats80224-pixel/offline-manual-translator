@@ -1,0 +1,57 @@
+name: Offline document checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  offline-regression:
+    name: Offline regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Unit cases
+        id: terms
+        run: npm ci --ignore-scripts && npm test
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-${{ hashFiles('assets.sha256.json') }}
+      - name: Rebuild artifact from pinned public inputs
+        id: bundle
+        run: |
+          bash scripts/fetch-model.sh
+          npm run build
+          wc -c dist/*.html
+      - name: Set up Chromium
+        id: chromium
+        run: npx playwright install --with-deps chromium
+      - name: Cold profile with network disabled, formats and layout
+        id: browser
+        run: set -o pipefail; node test/format-smoke.mjs 2>&1 | tee browser-summary.log
+      - name: Failure details
+        if: failure()
+        env:
+          TERMS: ${{ steps.terms.outcome }}
+          BUNDLE: ${{ steps.bundle.outcome }}
+          CHROMIUM: ${{ steps.chromium.outcome }}
+          BROWSER: ${{ steps.browser.outcome }}
+        run: |
+          {
+            echo '## 離線翻譯驗證失敗'
+            printf '術語測試：%s；封裝：%s；瀏覽器準備：%s；斷網檔案測試：%s\n' "$TERMS" "$BUNDLE" "$CHROMIUM" "$BROWSER"
+            echo '預期：固定術語可追溯、指紋相符、斷網匯出沒有變更結構。'
+            if [[ -f browser-summary.log ]]; then
+              echo '```'
+              tail -30 browser-summary.log
+              echo '```'
+            else
+              echo '瀏覽器測試未執行，請由 Actions 的第一個紅燈步驟讀取原始錯誤。'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

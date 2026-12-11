@@ -1,2 +1,18 @@
-# offline-manual-translator
-Offline manual translation in a browser; no document uploads.
+# 紙上工序 · 維修手冊離線翻譯
+
+單一 HTML，內嵌英翻中的模型、執行引擎和兩組可編輯設備詞表。首次開啟亦可斷網；不需要 Chrome 語言包、插件、登入或 API。檔案不出裝置，沒有雲端 fallback。
+
+## 使用
+以近期的桌面 Chrome 開啟 HTML，按啟動，選取 PDF／DOCX／XLSX 後開始。優先用公司核准的電腦與軟體政策。若停在匯入或翻譯錯誤，不會外送或把部分結果當成整份完成。離開頁面會清除翻譯工作，不會把原檔儲存到瀏覽器資料庫。
+
+- **PDF：**保留原頁、原圖片和原版面基底，用文字位置貼繁中。換行或字級裝不下的行保留英文，另外出待排清單。中文貼片是影像，原英文仍在 PDF 文字層；掃描頁需外部核准的 OCR。以來源頁和比例檢核，不保證所有 PDF 的文字覆蓋完全匹配。
+- **DOCX：**輸出可再編輯 DOCX，保留未修改的圖、表、樣式和原包裝；因為翻譯文字長度，Word 可能自然重排行與頁。
+- **XLSX：**輸出 XLSX，保留工作表、儲存格、樣式與公式。所見為正常格內文字；不修改 Excel 欄寬、不重算公式、不自動翻譯嵌在圖中的文字。
+- 可另存逐塊中英 HTML 閱讀版。實際維修以現行核准原文為準。
+
+## 本機開發與測試
+`npm ci --ignore-scripts` → `bash scripts/fetch-model.sh` → `npm run build`。只有**建置**才會取得公開模型；開啟生成的 HTML 不下載。模型和 WASM 的原始 SHA-256 固定在 `assets.sha256.json`，成品壓縮後仍是同一模型。產出於 `dist/`。
+
+`npm test` 檢查資格、術語/數字保護及安全匯出。在已有 Chrome 的 Mac，例如 `CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node test/format-smoke.mjs`。CI 用全新 Chromium 離線設定驗證原格式匯出；只用自行生成的資料。較長公開手冊的實際翻譯、原版面抽查與人工術語檢核另行處理，不把快速案例當成完整驗收。
+
+術語來源見 [詞庫與出處](docs/TERMS.md)。模型：[OPUS-MT 英文→中文](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh)（原模型 Apache-2.0），[Xenova ONNX 版本](https://huggingface.co/Xenova/opus-mt-en-zh/tree/046f55aec303cdee3e0318604406d4df20f1e8ea)。使用 Transformers.js、ONNX Runtime Web、OpenCC-JS、PDF.js、pdf-lib、fflate。手冊、測試產出、內部資料和模型二進位不進 Git。
