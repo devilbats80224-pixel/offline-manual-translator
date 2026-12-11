@@ -184,3 +184,20 @@ test('unsafe model output cannot silently become the translated draft', async()=
   assert.equal(x.review,true);
   assert.equal(x.untranslated,true);
 });
+
+test('does not expand dummy English it as information technology in uppercase prose', async()=>{
+  const source='IT IS IMPORTANT TO CHECK THE ALIGNMENT.';
+  const good='務必確認對位狀況。';
+  assert.deepEqual(translationIssues(source,good),[]);
+  assert.deepEqual(translationIssues(source,'資訊技術對檢查對位很重要。'),['dummy-it-expanded']);
+  assert.deepEqual(translationIssues('The IT department will confirm.', '資訊科技部門會確認。'),[]);
+  const x=await renderText(source,fab,async()=> '信息技術對檢查對位很重要。');
+  assert.equal(x.text,source);
+  assert.equal(x.review,true);
+});
+test('catches swapped wafer handling directions without treating a load lock as a command',()=>{
+  assert.deepEqual(translationIssues('Load the wafer into the chamber.', '將晶圓從腔室卸載。'),['load-unload-reversal']);
+  assert.deepEqual(translationIssues('Unload the wafer from the chamber.', '將晶圓裝載到腔室。'),['load-unload-reversal']);
+  assert.deepEqual(translationIssues('Unload the wafer from the load lock.', '從裝載鎖定腔（load lock）卸載晶圓。'),[]);
+  assert.deepEqual(translationIssues('Check the load lock after the test.', '測試後檢查裝載鎖定腔。'),[]);
+});

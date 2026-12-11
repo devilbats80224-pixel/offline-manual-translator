@@ -5,6 +5,17 @@ const figures=x=>[...x.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1'
 export function translationIssues(source,candidate){
  if(typeof candidate!=='string'||!candidate.trim()||candidate.trim()===source.trim())return [];
  const out=[];
+ // “It is common/important …” is a dummy subject, even in an all-caps manual.
+ if(/\bit\s+is\s+(?:common|important|necessary|recommended|advisable|possible)\b/iu.test(source)
+    &&!/\b(?:information technology|IT department|IT system|IT support)\b/iu.test(source)
+    &&/(?:資訊|信息)(?:科技|技術)/u.test(candidate))out.push('dummy-it-expanded');
+ // Limit this check to an imperative, and ignore an opposite verb explicitly present
+ // elsewhere in the source. Do not confuse a load lock (a part) with the action.
+ const command=source.trim().match(/^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:please\s+)?(unload|load)\s+(?:the|a|an)\s+/iu)?.[1]?.toLowerCase();
+ if(command==='load'&&!/\bunload\b/iu.test(source)&&/卸載|卸下/u.test(candidate))out.push('load-unload-reversal');
+ if(command==='unload'&&!/\bload\b(?!\s+lock\b)/iu.test(source)
+    &&/裝載|裝入/u.test(candidate.replace(/(?:裝載)?鎖定腔[^）]*[）]/gu,'鎖定腔').replace(/裝載鎖定腔|裝載鎖/g,'鎖定腔'))
+    &&!/卸載|卸下/u.test(candidate))out.push('load-unload-reversal');
  if(/\b(?:tool|equipment) recovery\b/iu.test(source)&&/(?:工具|設備)\s*回收/u.test(candidate))out.push('tool-recovery-meaning');
  if(/\bPVD\b/iu.test(source)&&!/\bPVC\b|polyvinyl\s+chloride/iu.test(source)&&/\bPVC\b|聚氯乙[烯稀]/iu.test(candidate))out.push('pvd-pvc-confusion');
  if(/\bonly\s+after\b/iu.test(source)&&/(?:前|之前)\s*(?:即可|就可|就能|便可|即可先)/u.test(candidate))out.push('order-reversal');
