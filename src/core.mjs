@@ -79,6 +79,8 @@ export function safeLabels(text) {
  if(/^Vacuum\s+Chamber\s+PM\s+Technique$/iu.test(t))return '真空腔室保養方法';
  if(/^Generation Heater$/iu.test(t))return '代加熱器';
  if(/^Objective\s*:?$/iu.test(t))return '目的：';
+ if(/^Vacuum Chamber Components:?$/iu.test(t))return '真空腔室零組件（Vacuum Chamber Components）'+(t.endsWith(':')?'：':'');
+ if(/^Vacuum Chamber Process Residue:\s*PROCESS INDUCED RESIDUE\s*Vacuum Chamber Components:?$/iu.test(t))return '真空腔室製程殘留物：製程殘留物。真空腔室零組件（Vacuum Chamber Components）：';
 
  return null;
 }

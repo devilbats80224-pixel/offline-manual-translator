@@ -6,10 +6,12 @@
 - [Lesker Vacuum Basics](https://www.lesker.com/newweb/technical_info/vacuumtech/pressure_00_basicconcept.cfm)、[Advanced Energy RF 功率資料](https://www.advancedenergy.com/ja-jp/about/news/blog/understanding-forward-and-reflected-power-in-rf-systems/)、[Foamtec Endura Degas PM PDF](https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-degas-3rd-gen.pdf)、[Yale KLA P-7 SOP](https://research.yale.edu/documents/kla-p-7-sop)：保養、真空、電源、量測。
 - 同詞不同域用兩個預設：`Target` 在 PVD 為靶材，在 ASML／量測為標靶；較長詞優先。未經核對不要把詞庫翻譯視為維修指令。
 
-目前薄膜／PM 預設 228 個詞條，ASML／黃光／量測組合 296 個（含共用詞）。如英文在原句辨識不到或材質、符號不確定，請對讀原文，並修改與匯出自己的術語表。文字有不同樣式、特殊字形或分散在圖中時，可能不會擷取為同一段。
+目前薄膜／PM 預設 238 個詞條，ASML／黃光／量測組合 306 個（含共用詞）。如英文在原句辨識不到或材質、符號不確定，請對讀原文，並修改與匯出自己的術語表。文字有不同樣式、特殊字形或分散在圖中時，可能不會擷取為同一段。
 
 設備搬送：搭配晶圓、光罩與相近載具時，預設採用台灣專利文件也使用的「裝載（load）／卸載（unload）」。動作有明確物件才套用，電氣或機械負載等用法不受影響。參考 [尼康台灣公開專利 TW202501697A](https://patents.google.com/patent/TW202501697A/zh)。
 
 台灣譯名優先查工研院；原廠定義核對功能，內文保留原詞。Endura 使用者慣稱如 Chamber、Shield、Kit Parts、Target 和 Load Port 不用生硬中文取代。參考[預清洗與除氣腔室的台灣公開設備專利](https://patents.google.com/patent/TW202213580A/zh)、[台灣設備商的 EFEM 與 Load Port 用法](https://www.yunyuetech.com.tw/wafer-transfer-system-efem)、[ASML 台灣微影用語](https://www.asml.com/zh-tw/workintechtaiwan)。對焦（focus）不等同焦距（focal length）；原廠介面鍵名另保留。
 
 廠商名稱和平台名分層：Applied Materials 採 [台灣官方「應用材料」](https://www.appliedmaterials.com/tw/zh_tw/about/taiwan-overview.html)，[Endura® PVD](https://www.appliedmaterials.com/tw/zh_tw/product-library/endura-pvd.html) 原樣保留產品系列與製程縮寫，不能翻成 PVC 或一般名詞。
+
+Component 按搭配詞翻譯：設備組件用「元件／零組件」，如 Vacuum Chamber Components 譯為「真空腔室零組件」；化學品的 Chemical Components 為「化學成分」，避免全域字面替換。

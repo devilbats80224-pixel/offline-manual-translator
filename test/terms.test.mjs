@@ -129,3 +129,10 @@ test('preserve legitimate English IDs and reject invented leaked placeholder tex
   assert.equal(restore('已完成 PM-004',[]),'已完成 PM-004');
   assert.equal(restore('請不要 QZX MN',[]),null);
 });
+test('component remains context-sensitive across equipment and chemistry',async()=>{
+  const a=await renderText('Vacuum Chamber Components:',fab,async()=>{throw Error('heading should not use model');});
+  assert.equal(a.text,'真空腔室零組件（Vacuum Chamber Components）：');
+  assert.equal(protect('Chemical Component',fab).seq[0][1],'化學成分（Chemical Component）');
+  assert.equal(protect('Electronic Components',fab).seq[0][1],'電子元件（Electronic Components）');
+  assert.deepEqual(protect('Absent component',fab).seq,[]);
+});
