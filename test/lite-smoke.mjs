@@ -17,7 +17,7 @@ try{
  await p.addInitScript(()=>Object.defineProperty(globalThis,'Translator',{value:undefined,configurable:false}));
  await p.goto(pathToFileURL(name).href);
  assert.equal(await p.locator('script[data-resource]').count(),0);
- await p.locator('#prep').click();
+ await p.locator('#prep').dispatchEvent('click');
  assert.match(await p.locator('#status').textContent(),/不提供本機翻譯/u);
  assert.ok(await p.locator('#go').isDisabled());
  assert.deepEqual(attempted,[]);
@@ -27,7 +27,7 @@ try{
    create:async()=>{window.unexpectedModelRequest=true;throw Error('language-pack download attempted');},
  },configurable:false}));
  await fresh.goto(pathToFileURL(name).href);
- await fresh.locator('#prep').click();
+ await fresh.locator('#prep').dispatchEvent('click');
  await fresh.waitForFunction(()=>document.getElementById('status').textContent.includes('未回報'));
  assert.equal(await fresh.evaluate(()=>Boolean(window.unexpectedModelRequest)),false);
  assert.ok(await fresh.locator('#go').isDisabled());
@@ -72,11 +72,11 @@ try{
  const fakeTranslate=()=>Object.defineProperty(globalThis,'Translator',{value:{availability:async()=> 'available',create:async()=>({translate:async s=>s+"測試"})}});
  await stepper.addInitScript(fakeTranslate);
  await stepper.goto(pathToFileURL(name).href);
- await stepper.locator('#prep').click();
+ await stepper.locator('#prep').dispatchEvent('click');
  await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已啟用')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await stepper.locator('#status').textContent(),/已啟用/u);
- await stepper.locator('#file').setInputFiles({name:'stepwise.pdf',mimeType:'application/pdf',buffer:Buffer.from(await narrow.save())});
  await stepper.locator('#page-step').check();
+ await stepper.locator('#file').setInputFiles({name:'stepwise.pdf',mimeType:'application/pdf',buffer:Buffer.from(await narrow.save())});
  await stepper.locator('#go').click();
  await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已完成一頁')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await stepper.locator('#status').textContent(),/已完成一頁/u);
@@ -89,7 +89,7 @@ try{
  await reopen.goto(pathToFileURL(name).href);
  await reopen.locator('#workspace-open').setInputFiles({name:'stepwise.paperflow',mimeType:'application/octet-stream',buffer:await fs.readFile(stepSnapshot)});
  await reopen.waitForFunction(()=>document.getElementById('count').textContent==='1 / 4');
- await reopen.locator('#prep').click();
+ await reopen.locator('#prep').dispatchEvent('click');
  await reopen.waitForFunction(()=>document.getElementById('status').textContent.includes('已啟用')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await reopen.locator('#status').textContent(),/已啟用/u);
  await reopen.locator('#go').click();

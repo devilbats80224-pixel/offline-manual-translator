@@ -15,7 +15,7 @@ try{
  const t0=Date.now();
  await page.goto(pathToFileURL(app).href,{timeout:60_000});
  console.log('HTML opened',Date.now()-t0);
- await page.locator('#prep').click();
+ await page.locator('#prep').dispatchEvent('click');
  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已啟用') || document.querySelector('#status').dataset.bad==='true',{},{timeout:180_000});
  const check=await page.locator('#status').textContent();
  console.log('ENGINE',check,'ms',Date.now()-t0);
@@ -23,6 +23,7 @@ try{
  if(mode==='warmup') {
   if(attempted.length)throw Error('Unexpected external network attempts: '+attempted);
  }else{
+  await page.locator('#auto-start').evaluate(el=>el.checked=false);
   await page.locator('#file').setInputFiles(mode==='full'?'samples/endura-degas-pm.pdf':mode);
   await page.waitForFunction(()=>/讀到/.test(document.querySelector('#status').textContent) || document.querySelector('#status').dataset.bad==='true',{},{timeout:70_000});
   console.log('INGEST',await page.locator('#status').textContent());

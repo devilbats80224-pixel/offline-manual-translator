@@ -46,15 +46,16 @@ try {
   await page.setViewportSize({width,height:900});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'Horizontal overflow '+width);
  }
- await page.locator('#prep').click();
- await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已啟用')||document.querySelector('#status').dataset.bad==='true',{},{timeout:120_000});
- assert.match(await readState(),/已啟用/u);
  await page.locator('#file').setInputFiles(inputs.map(([name,b])=>({name,mimeType:'application/octet-stream',buffer:Buffer.from(b)})));
- await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('讀到')||document.querySelector('#status').dataset.bad==='true');
- assert.match(await readState(),/讀到 3 份/u,await readState());
- await page.evaluate(()=>{setTimeout(()=>document.querySelector('#go').click(),0);});
- await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('本批可讀文件的文字層已翻完')||document.querySelector('#status').dataset.bad==='true',{},{timeout:120_000});
- assert.match(await readState(),/本批可讀文件的文字層已翻完/u,await readState());
+ // The default path requires exactly one action: selecting files.
+ try{
+  await page.waitForFunction(()=>document.querySelectorAll('#queue .doc-tab').length===3&&
+   [...document.querySelectorAll('#queue .doc-tab')].every(b=>b.textContent.includes('完成'))&&document.querySelector('#stop').disabled,{},{timeout:Number(process.env.AUTO_SMOKE_TIMEOUT??60000)});
+ }catch(e){
+  throw Error('Automatic file translation did not complete. Expected three completed documents without pressing start. Actual: '+await readState(),{cause:e});
+ }
+ assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
+ assert.ok(await page.locator('#results pre').count()>0);
  for(const [name,b] of inputs){
   await page.getByRole('button',{name:new RegExp(name+'.*完成')}).click();
   const translated=await page.locator('#results pre').allTextContents();

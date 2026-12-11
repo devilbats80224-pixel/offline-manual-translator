@@ -17,7 +17,7 @@ const finished=j=>!!j?.doc && !j.error && j.sections.length===j.doc.sections.len
 function setButtons(){
   $('go').disabled=loading||!!running||!session||!jobs.some(j=>j.doc&&j.doc.hasEnglish!==false&&!finished(j));$('stop').disabled=!running||!halt;
   $('save').disabled=loading||!finished(current);$('reading').disabled=loading||!finished(current);$('prep').disabled=loading||!!running||!!session;
-  $('file').disabled=loading||jobs.length>=LIMIT;$('terms').disabled=loading||!!running;$('profile').disabled=$('terms').disabled;
+  $('file').disabled=loading||!!running||jobs.length>=LIMIT;$('terms').disabled=loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
   $('ocr').hidden=__LITE__;
   $('ocr').disabled=loading||!!running||!session||!current?.doc?.scanIllustrations;
@@ -70,8 +70,8 @@ $('profile').addEventListener('change',()=>{
   if($('terms').value!==defaultTerms(lastPreset)&&!confirm('切換會用新預設取代目前術語表。確定？')){$('profile').value=lastPreset;return;}
   lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);
 });
-$('prep').onclick=async()=>{
-  if(loading||running||session)return;loading=true;setButtons();
+async function prepareEngine(){
+  if(loading||running||session)return Boolean(session);loading=true;setButtons();
   try{
     session=await openEngine((phase,name)=>{if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);});
     const s=await session.translate('Safety check');
@@ -79,7 +79,9 @@ $('prep').onclick=async()=>{
     status('本機翻譯已啟用。檔案只在這台電腦處理。');
   }catch(e){session=null;status('本機翻譯無法啟用：'+e.message,true);}
   finally{loading=false;setButtons();}
-};
+  return Boolean(session);
+}
+$('prep').onclick=prepareEngine;
 async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary=''){
   const j={id:String(++seq),file,sections:[],glossary};jobs.push(j);
   if(!current)current=j;
@@ -101,7 +103,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   return j;
 }
 async function addFiles(files){
-  if(loading||!files?.length)return;
+  if(loading||running||!files?.length)return;
   const available=LIMIT-jobs.length;
   if(files.length>available){status('每次工作可同時放 '+LIMIT+' 份文件；請縮小這批。',true);return;}
   if(totalBytes()+Array.from(files).reduce((s,f)=>s+f.size,0)>125*1024*1024){status('同批文件合計超過 125 MB，請分批。',true);return;}
@@ -109,21 +111,29 @@ async function addFiles(files){
   const added=[];
   try{for(const f of files)added.push(await addOne(f));}
   finally{loading=false;redraw();}
-  if(!current?.doc&&added.find(j=>j.doc)){current=added.find(j=>j.doc);redraw();}
+  if(added.some(j=>j.doc)&&(!current?.doc||$('auto-start').checked&&!$('page-step').checked)){current=added.find(j=>j.doc);redraw();}
   if(added.some(j=>j.error)){
     status(added.filter(j=>j.error).map(j=>j.file.name+'：'+j.error).join('；'),true);
-  }else{const count=added.reduce((a,j)=>a+j.doc.sections.length,0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'請先啟動內嵌翻譯。'));}
+  }else{const count=added.reduce((a,j)=>a+j.doc.sections.length,0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'將在本機準備翻譯引擎。'));}
+  if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
+  if(!await prepareEngine())return;
+  const eligible=added.filter(j=>j.doc);
+  await translateJobs(eligible);
+  if(!__LITE__&&$('status').dataset.bad!=='true'&&(!eligible.some(j=>j.doc.hasEnglish!==false)||!cancelled))for(const j of eligible.filter(j=>j.doc.hasEnglish===false)){
+    await translateImages(j);
+    if(cancelled)break;
+  }
 }
 $('file').addEventListener('change',e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';addFiles(files);});
 $('drop').addEventListener('dragover',e=>{e.preventDefault();if(!loading)$('drop').dataset.over='true';});
 $('drop').addEventListener('dragleave',()=>{$('drop').dataset.over='false';});
 $('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').dataset.over='false';addFiles(e.dataTransfer.files);});
-$('go').onclick=async()=>{
+async function translateJobs(selection=jobs){
   if(loading||running||!session)return;
   const stamp=$('terms').value;let terms;
   try{terms=parseGlossary(stamp);}catch(e){status(e.message,true);return;}
   const one=$('page-step').checked;
-  const unresolved=jobs.filter(j=>j.doc&&j.doc.hasEnglish!==false&&!finished(j));
+  const unresolved=selection.filter(j=>j.doc&&j.doc.hasEnglish!==false&&!finished(j));
   const pending=one?(unresolved.includes(current)?[current]:unresolved.slice(0,1)):unresolved;
   if(!pending.length)return;
   cancelled=false;halt=new AbortController();
@@ -167,10 +177,11 @@ $('go').onclick=async()=>{
     status((jobs.some(x=>x.doc?.scannedPages?.length)?'可選文字已處理；掃描頁請另外按圖片辨識。':jobs.some(x=>x.incomplete)?'文字層已處理，有些片段保留原文待確認。':jobs.length===1?'全文字層翻譯完成。':'本批可讀文件的文字層已翻完。')+'可切換文件查看，並匯出原格式。');
   }catch(e){status(cancelled||e.name==='AbortError'?'已暫停。保留已完成頁面，可以繼續。':'翻譯未完成：'+e.message+'。已完成部分仍保留。',!cancelled);}
   finally{running=null;halt=null;redraw();}
-};
+}
+$('go').onclick=()=>translateJobs();
 $('stop').onclick=()=>{cancelled=true;halt?.abort();};
-$('ocr').onclick=async()=>{
-  const j=current;if(__LITE__||loading||running||!session||!j?.doc?.scanIllustrations)return;
+async function translateImages(j){
+  if(__LITE__||loading||running||!session||!j?.doc?.scanIllustrations)return;
   const stamp=$('terms').value;
   let terms;try{terms=parseGlossary(stamp);}catch(e){status(e.message,true);return;}
   if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;}
@@ -206,7 +217,8 @@ $('ocr').onclick=async()=>{
     status('已辨識 '+j.imageSections.length+' / '+total+' 頁。譯文在對照區，原 PDF 圖片不覆蓋；未完成可存快照後繼續。');
   }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
   finally{if(worker)await worker.close().catch(()=>{});running=null;halt=null;redraw();}
-};
+}
+$('ocr').onclick=()=>translateImages(current);
 $('ocr-save').onclick=()=>{const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
   const j=current;if(!finished(j)||loading)return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');

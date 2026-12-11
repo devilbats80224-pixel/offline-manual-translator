@@ -21,9 +21,10 @@ try{
  const b=pdf.addPage([500,500]);
  b.drawText('Chamber Status',{x:30,y:410,size:14,font});
  b.drawImage(i,{x:30,y:180,width:410,height:74});
+ await pg.locator('#auto-start').evaluate(el=>el.checked=false);
  await pg.locator('#file').setInputFiles({name:'image-manual.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
  await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('讀到'));
- await pg.locator('#prep').click();
+ await pg.locator('#prep').dispatchEvent('click');
  const until=(s)=>pg.waitForFunction(expected=>document.querySelector('#status').textContent.includes(expected)||document.querySelector('#status').dataset.bad==='true',s,{timeout:120000});
  const state=()=>pg.locator('#status').textContent();
  await until('已啟用');
@@ -40,7 +41,7 @@ try{
  await pg.locator('#workspace-open').setInputFiles({name:'ocr.paperflow',mimeType:'application/octet-stream',buffer:snapshot});
  await until('已讀回');
  assert.equal(await pg.locator('#ocr-results section').count(),1);
- await pg.locator('#prep').click();await until('已啟用');
+ await pg.locator('#prep').dispatchEvent('click');await until('已啟用');
  await pg.locator('#ocr').click();
  await until('已辨識 2 / 2');
  assert.match(await state(),/已辨識 2 \/ 2/u,await state());
@@ -58,12 +59,10 @@ try{
  const ix=scanned.context.register(scanned.context.stream(jbig2,{Type:'XObject',Subtype:'Image',Width:800,Height:160,ColorSpace:'DeviceGray',BitsPerComponent:1,Filter:'JBIG2Decode'}));
  const key=scanPage.node.newXObject('Scan',ix);
  scanPage.pushOperators(pushGraphicsState(),concatTransformationMatrix(410,0,0,82,30,180),drawObject(key),popGraphicsState());
+ await pg.close();pg=await open();
+ await pg.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
  await pg.locator('#file').setInputFiles({name:'scan-only.pdf',mimeType:'application/pdf',buffer:Buffer.from(await scanned.save())});
- await until('讀到');
- assert.match(await state(),/讀到/u,await state());
- await pg.getByRole('button',{name:/^scan-only.pdf/u}).click();
  assert.ok(await pg.locator('#save').isDisabled(),'A scan-only OCR review is not a translated PDF');
- await pg.locator('#ocr').click();
  await until('已辨識 1 / 1');
  assert.match(await pg.locator('#ocr-results').textContent(),/除氣加熱器/u);
  assert.ok(await pg.locator('#ocr-save').isEnabled());
