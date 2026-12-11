@@ -133,6 +133,13 @@ function alignWholeSentence(raw,spans){
  }
  return edits.sort((a,b)=>b.start-a.start).reduce((out,e)=>out.slice(0,e.start)+e.value+out.slice(e.end),raw).trim();
 }
+function catalogIdentity(source,terms){
+ const s=source.trim();
+ if(terms.has(s.toLowerCase()))return formatTerm(s,terms);
+ const refs=s.match(/^(.+?)\s+([A-Z]{1,10}(?:[./_-][A-Z]{1,10})*[-_/][A-Z0-9]*\d[A-Z0-9]*(?:[-_/][A-Z0-9]+){0,5})$/u);
+ if(!refs||!terms.has(refs[1].toLowerCase()))return null;
+ return formatTerm(refs[1],terms)+' '+refs[2];
+}
 export async function renderText(source,terms,call) {
   const native=readProcedureZh(source);
   if(native)return {text:native,caution:true,review:false};
@@ -148,6 +155,13 @@ export async function renderText(source,terms,call) {
   }
   const safe=readSupplyLabel(source)??safeLabels(source);
   if(safe!==null)return {text:safe,caution,review:false};
+  const label=catalogIdentity(source,terms);
+  if(label!==null)return {text:label,caution,review:false};
+  const shown=source.trim().match(/^The\s+(.+?)\s+is shown in this figure[.]?$/iu);
+  if(shown){
+    const what=catalogIdentity(shown[1],terms);
+    if(what!==null)return {text:'圖中顯示'+what+'。',caution,review:false};
+  }
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
   if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};

@@ -298,3 +298,12 @@ test('workspace retains distinct unresolved blocks across reopen and rejects mis
  await assert.rejects(()=>makeWorkspace([{file:f,sections:[{...s,unresolved:[true]}]}],'','fab'),/未翻段落/u);
  await assert.rejects(()=>makeWorkspace([{file:f,sections:[{...s,unresolved:[1,0]}]}],'','fab'),/未翻段落/u);
 });
+test('exact catalog labels and simple figure references need no guessed prose',async()=>{
+ const noModel=()=>{throw Error('Exact labels should not invoke machine translation');};
+ const a=await renderText('Degas Heater AB-042',fab,noModel);
+ assert.equal(a.text,'除氣加熱器（Degas Heater） AB-042');
+ const b=await renderText('LITHIUS Pro™ Z',fab,noModel);
+ assert.equal(b.text,'塗布顯影設備（LITHIUS Pro™ Z）');
+ const c=await renderText('The Degas Heater AB-042 is shown in this figure.',fab,noModel);
+ assert.equal(c.text,'圖中顯示除氣加熱器（Degas Heater） AB-042。');
+});
