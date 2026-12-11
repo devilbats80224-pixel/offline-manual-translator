@@ -25,3 +25,7 @@ Component 按搭配詞翻譯：設備組件用「元件／零組件」，如 Vac
 - Foamtec [ScrubPAD](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubpad/) 與 [ScrubWRIGHT](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubwright/)：乾濕式清潔研磨墊、帶式研磨耗材與腔室細部工具。
 - Foamtec [UltraSOLV 擦拭片與海綿](https://www.foamtecintlwcc.com/pdf/ultrasolv-wipers-and-sponges-datasheet.pdf)、[UltraSOLV 棉棒](https://www.foamtecintlwcc.com/products/cleanroom-swabs/foam/ultrasolv-swab/)、[MiraSWAB 棉棒](https://www.foamtecintlwcc.com/products/cleanroom-swabs/microfiber/miraswab/)。
 - [台灣型錄 MiraWIPE](https://www.59clean.com.tw/tw/html/product/show.php?pid=189)：超細纖維無塵布。
+
+設備商型錄另在 `src/vendor-catalog-terms.mjs` 分品牌維護，每組保留官方查證連結。薄膜和黃光預設皆內嵌這組詞庫，不需額外下載。不用容易誤判的單字代替完整系列／型號，例如不用 VECTOR 自動代指 Lam 的同名設備。
+
+TEL（東京威力科創）：[台灣官網](https://www.tel.com/about/tw/)、[原廠產品資料](https://www.tel.com/product/all/) 用於機型分類；[EPFL ACT-8 公開設備操作指引](https://www.epfl.ch/research/facilities/cmi/equipment/photolithography/tel-cleantrack-act-8/) 有操作介面、流程與模組用語，不是原廠維修手冊，也不該將 EPFL 的設備設定套到別廠。可另讀 [ACT 8 設備規格 PDF](https://www.photonicmicrodevices.com/files/TEL_Clean_Track_Act_Description_and_Specs.pdf)，但此為第三方公開託管的規格資料，不能冒稱原廠官方維修手冊。

@@ -54,3 +54,27 @@ test('general ScrubPAD does not imply diamond or override explicit abrasive mate
  assert.match(a.text,/silicon carbide 清潔研磨墊（ScrubPAD）/u);
  assert.doesNotMatch(a.text,/鑽石/u);
 });
+test('official model-name terms are bundled in both profiles, while ambiguous bare words stay open',async()=>{
+ const expectations=[
+  ['Endura PVD','物理氣相沉積平台'],['SABRE NExT','銅電鍍設備'],
+  ['SABRE 3D','先進封裝電鍍設備'],['YieldStar 500','晶圓光學疊對量測設備'],
+  ['TWINSCAN NXT:2050i','浸潤式深紫外光微影設備'],['Tencor P-7','接觸式輪廓儀'],
+ ];
+ for(const [en,zh] of expectations)for(const profile of ['fab','litho']){
+  const t=parseGlossary(defaultTerms(profile));
+  assert.equal(t.get(en.toLowerCase()),zh);
+  assert.ok(tokens('Model: '+en,t).some(x=>x.old===en&&x.value===zh+'（'+en+'）'));
+  assert.equal(t.get('vector'),undefined);
+ }
+});
+import {defaultTerms} from '../src/glossary.mjs';
+import {tokens} from '../src/core.mjs';
+test('TEL terms distinguish the deposition Episode variants from the plasma etch tool',()=>{
+ const t=parseGlossary(defaultTerms('fab'));
+ const marks=tokens('Tokyo Electron: LITHIUS Pro™ Z, CELLESTA-i MD, Episode UL, Episode 1, NT333.',t);
+ for(const [key,zh] of [['Tokyo Electron','東京威力科創'],['LITHIUS Pro™ Z','塗布顯影設備'],['CELLESTA-i MD','單片式晶圓清洗設備'],['Episode UL','電漿蝕刻設備'],['Episode 1','單片式薄膜沉積設備'],['NT333','半批次原子層沉積設備']]){
+  assert.ok(marks.some(x=>x.old===key&&x.value===zh+'（'+key+'）'),JSON.stringify(marks));
+ }
+ assert.equal(t.has('episode'),false);
+ assert.equal(t.has('tel'),false);
+});

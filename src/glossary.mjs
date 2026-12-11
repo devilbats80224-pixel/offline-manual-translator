@@ -1,3 +1,5 @@
+import {vendorCatalogGlossary} from './vendor-catalog-terms.mjs';
+
 // Starter glossary: Taiwanese reading aids, not vendor-approved terms.
 export const fabGlossary = `# 製程與設備
 Applied Materials = 應用材料
@@ -262,7 +264,7 @@ UltraSOLV Wiper = 無塵泡棉擦拭片
 MiraSWAB = 超細纖維無塵清潔棉棒
 MiraSWABS = 超細纖維無塵清潔棉棒
 MiraWIPE = 超細纖維無塵布
-MiraWIPES = 超細纖維無塵布`;
+MiraWIPES = 超細纖維無塵布`+'\n\n'+vendorCatalogGlossary;
 
 export const lithographyGlossary = `# ASML、黃光、疊對量測
 lithography = 微影

@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 const t='Degas Heater AB-042';
 const docxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
- 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>',
+ 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
  'word/media/mock.bin':'identity_for_graphic_fixture',
 };
 const xlsxSrc={
@@ -65,7 +65,7 @@ try {
   const bytes=await fs.readFile(await f.path());
   if(name.endsWith('docx')){
    const z=unzipSync(bytes),xml=strFromU8(z['word/document.xml']);
-   assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);assert.match(xml,/Do not remove the Coil/u);
+   assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);assert.match(xml,/Do not remove the Coil/u);assert.match(xml,/塗布顯影設備（LITHIUS Pro™ Z）/u);
    assert.equal(strFromU8(z['word/media/mock.bin']),docxSrc['word/media/mock.bin']);
   }else if(name.endsWith('xlsx')){
    const z=unzipSync(bytes),sheet=strFromU8(z['xl/worksheets/sheet1.xml']);
