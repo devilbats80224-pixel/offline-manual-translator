@@ -94,6 +94,10 @@ export async function renderText(source,terms,call) {
   }
   return {text:fixed,caution,review:true,untranslated};
 }
+export function draftSuffix(sections,overflowCount){
+  if(overflowCount)return '_繁中_有待排版';
+  return sections.some(x=>x.review)?'_繁中_待校對':'_繁中';
+}
 export const escapeHTML = s => String(s).replace(/[&<>"']/gu,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 export function makeExport(file,sections,excerpt=false) {
   const esc=escapeHTML;

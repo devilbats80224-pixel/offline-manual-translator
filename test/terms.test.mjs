@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {protect,restore,parseGlossary,splitLong,renderText,makeExport} from '../src/core.mjs';
+import {protect,restore,parseGlossary,splitLong,renderText,makeExport,draftSuffix} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 const fab=parseGlossary(defaultTerms('fab')), litho=parseGlossary(defaultTerms('litho'));
 test('profiles and ambiguous target',()=>{
@@ -64,4 +64,10 @@ test('cleaning-liquid fragments preserve the exact technical term without callin
   for(const [source,want] of [['with IPA','用異丙醇（IPA）'],['with DI water','用去離子水（DI water）'],['with UPW','用超純水（UPW）'],['IT.','IT.'],['AS','AS']]){
     assert.equal((await renderText(source,fab,mustNotRun)).text,want);
   }
+});
+
+test('flags both layout and translation drafts after loading workspace or translating',()=>{
+  assert.equal(draftSuffix([{review:true}],0),'_繁中_待校對');
+  assert.equal(draftSuffix([{review:false,caution:true}],0),'_繁中');
+  assert.equal(draftSuffix([{review:true}],1),'_繁中_有待排版');
 });

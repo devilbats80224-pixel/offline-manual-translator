@@ -1,6 +1,6 @@
 import {defaultTerms} from './glossary.mjs';
 import {openEngine} from './engine.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix} from './core.mjs';
 import {openLayout} from './layout.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
@@ -151,8 +151,9 @@ $('save').onclick=async()=>{
   try{
     const out=await j.doc.export();j.overflow=out.overflow??[];
     const ext=j.file.name.split('.').at(-1).toLowerCase();
-    save(out.blob??out,translatedName(j.file,(j.overflow.length?'_繁中_有待排版':'_繁中')+'.'+ext));
-    status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 行尚須排版。':'已匯出。維修仍須核對核准的原文。');
+    const suffix=draftSuffix(j.sections,j.overflow.length);
+    save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
+    status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 行尚須排版。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
   }catch(e){status('匯出失敗：'+e.message,true);}
   finally{loading=false;redraw();}
 };
