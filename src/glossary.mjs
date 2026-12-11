@@ -1,6 +1,13 @@
 // Starter glossary: Taiwanese reading aids, not vendor-approved terms.
 export const fabGlossary = `# 製程與設備
+Applied Materials = 應用材料
 AMAT = AMAT
+PVD = PVD
+CVD = CVD
+TxZ = TxZ
+Centura = Centura
+Lam Research = Lam Research
+Foamtec International = Foamtec International
 Endura = Endura
 SABRE = SABRE
 ASML = ASML

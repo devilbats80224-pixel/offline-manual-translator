@@ -41,6 +41,7 @@ export function protect(text, terms) {
   spans.forEach((s,n)=>{ const mark=root+'AB'+String(n).padStart(4,'0')+'CDXZQ'; v+=text.slice(i,s.start)+mark; i=s.end;seq.push([mark,s.value]); });
   return {text:v+text.slice(i),seq};
 }
+const leakedMarker=t=>/\b(?:Q{3,}|CD[ -]?XZ(?:Q)?|QZ[ -]?X[ -]?MN)\b|QZXMN|CDXZQ/iu.test(t);
 export function restore(raw, seq) {
   if (!raw?.trim()) throw Error('翻譯引擎沒有回傳內容。');
   const expected = new Map(seq);
@@ -48,7 +49,7 @@ export function restore(raw, seq) {
   const seen=matches.map(m=>m[0].toUpperCase());
   if (seen.length!==expected.size || new Set(seen).size!==expected.size || seen.some(m=>!expected.has(m))) return null;
   const out=raw.replace(/QZXMNAB\d{4,}CDXZQ/giu,m=>expected.get(m.toUpperCase()));
-  return out.includes('QZXMN')?null:out;
+  return leakedMarker(out)?null:out;
 }
 export function splitLong(text, limit=550) {
   if (text.length<=limit) return [text];
@@ -69,6 +70,16 @@ export function safeLabels(text) {
  if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT|[A-Z])[.]?$/u.test(t))return text;
  if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';
  if(/^NOTE\s*[:.]?$/iu.test(t))return '備註：';
+ if(/^applied materials®?\*?\s+endura\b(?:®\*?|\*)?\s+pvd$/iu.test(t))return '應用材料（Applied Materials） Endura'+(/endura®/iu.test(t)?'®':'')+' PVD';
+ const title=t.match(/^(AMAT)\s+(ENDURA)(®\*?|\*)?\s+(PVD)\s+(DEGAS)$/iu);
+ if(title)return 'AMAT Endura'+(title[3]??'')+' PVD 除氣';
+ if(/^AMAT\s+DEGAS$/iu.test(t))return 'AMAT 除氣';
+ const pm=t.match(/^Chamber\s+(before|after)\s+PM$/iu);
+ if(pm)return '保養'+(pm[1].toLowerCase()==='before'?'前':'後')+'的腔室';
+ if(/^Vacuum\s+Chamber\s+PM\s+Technique$/iu.test(t))return '真空腔室保養方法';
+ if(/^Generation Heater$/iu.test(t))return '代加熱器';
+ if(/^Objective\s*:?$/iu.test(t))return '目的：';
+
  return null;
 }
 export function badRepeat(t) {
@@ -106,7 +117,7 @@ export async function renderText(source,terms,call) {
     if (gap.trim() && /[A-Za-z]/u.test(gap)) {
       const lead=gap.match(/^\s*/u)[0],trail=gap.match(/\s*$/u)[0];
       const hit=await call(gap.trim());
-      if (!hit?.trim()||badRepeat(hit)){fixed+=gap;untranslated=true;}else fixed+=lead+hit+trail;
+      if (!hit?.trim()||badRepeat(hit)||leakedMarker(hit)){fixed+=gap;untranslated=true;}else fixed+=lead+hit+trail;
     } else fixed+=gap;
     fixed+=p.value;start=p.end;
   }

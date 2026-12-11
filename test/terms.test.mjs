@@ -112,3 +112,20 @@ test('Taiwanese fab wording keeps English labels and distinguishes focus from fo
   assert.equal(protect('Photolithography',litho).seq[0][1],'微影（Photolithography）');
   assert.equal(protect('Chamber',fab).seq[0][1],'Chamber');
 });
+
+test('manufacturer and product caption never turn into gibberish or PVC',async()=>{
+  const mustNotRun=()=>{throw Error('technical heading should bypass model');};
+  const a=await renderText('APPLIED MATERIALS® ENDURA® PVD',fab,mustNotRun);
+  assert.equal(a.text,'應用材料（Applied Materials） Endura® PVD');
+  assert.equal((await renderText('AMAT ENDURA®* PVD DEGAS',fab,mustNotRun)).text,'AMAT Endura®* PVD 除氣');
+  assert.equal((await renderText('CHAMBER BEFORE PM',fab,mustNotRun)).text,'保養前的腔室');
+  assert.equal((await renderText('CHAMBER AFTER PM',fab,mustNotRun)).text,'保養後的腔室');
+  assert.equal((await renderText('GENERATION HEATER',fab,mustNotRun)).text,'代加熱器');
+});
+test('preserve legitimate English IDs and reject invented leaked placeholder text',async()=>{
+  const seq=protect('Applied Materials met the requirement.',fab);
+  assert.equal(seq.seq[0][1],'應用材料（Applied Materials）');
+  assert.equal(restore('應用材料 QQQ',[]),null);
+  assert.equal(restore('已完成 PM-004',[]),'已完成 PM-004');
+  assert.equal(restore('請不要 QZX MN',[]),null);
+});
