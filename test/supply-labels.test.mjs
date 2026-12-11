@@ -110,3 +110,7 @@ test('maintenance duration line retains a heading that wraps onto the next extra
  assert.match(a.text,/^作業時間 1 小時，使用.+。機台恢復時間：$/u);
  assert.match(a.text,/MiraSWABS®/u);
 });
+test('TEL catalog models distinguish wafer probers from dicing-frame probers',async()=>{
+ assert.equal((await renderText('Precio™ XL',terms,noModel)).text,'全自動晶圓探針測試設備（Precio™ XL）');
+ assert.equal((await renderText('WDF™ 12DP+',terms,noModel)).text,'晶圓／切割框架探針測試設備（WDF™ 12DP+）');
+});

@@ -108,5 +108,8 @@ export const vendorCatalogs=[
  {vendor:'TEL 東京威力科創 晶圓邊緣加工',sources:['https://www.tel.com/corporatesummary/'],entries:{
   'wafer edge trimming':'晶圓邊緣修整',
  }},
+ {vendor:'TEL 東京威力科創 晶圓與切割框架探針測試',sources:['https://www.tel.com/product/precio.html','https://www.tel.com/product/wdf.html','https://www.tel.com/product/cellesta.html'],entries:{
+  'Precio™ XL':'全自動晶圓探針測試設備','Precio XL':'全自動晶圓探針測試設備','Precio octo™':'晶圓探針測試設備','P-12XL':'晶圓探針測試設備','P-12XLn':'晶圓探針測試設備','P-12XLn+':'晶圓探針測試設備','P-8XLm':'晶圓探針測試設備','P-8XL':'晶圓探針測試設備','N-PAF':'多台探針機的連線操作與維護系統','WDF™ 12DP+':'晶圓／切割框架探針測試設備','wafer/dicing frame prober':'晶圓／切割框架探針測試設備','wafer edge and bevel':'晶圓邊緣及斜邊',
+ }},
 ];
 export const vendorCatalogGlossary=vendorCatalogs.map(p=>'# '+p.vendor+' 原廠型錄\n'+Object.entries(p.entries).map(([en,zh])=>en+' = '+zh).join('\n')).join('\n\n');
