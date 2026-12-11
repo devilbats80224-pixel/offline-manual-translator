@@ -104,3 +104,11 @@ test('contextual action pairs protect loading direction without redefining a gen
   assert.match(a.seq.map(x=>x[1]).join(' '),/卸載（Unload）/u);
   assert.match(a.text,/motor load/u);
 });
+test('Taiwanese fab wording keeps English labels and distinguishes focus from focal length',()=>{
+  for(const [pair,want] of [['Preclean Chamber','預清洗腔室（Preclean Chamber）'],['LoadLock','真空裝載室（LoadLock）'],['EFEM','設備前端模組（EFEM）']]){
+    assert.equal(protect(pair,fab).seq[0][1],want);
+  }
+  assert.equal(protect('Focus',litho).seq[0][1],'對焦（Focus）');
+  assert.equal(protect('Photolithography',litho).seq[0][1],'微影（Photolithography）');
+  assert.equal(protect('Chamber',fab).seq[0][1],'Chamber');
+});
