@@ -17,9 +17,13 @@ export function isPdfRaisedTrademark(prior,run){
  return /[\p{L}\d]$/u.test(prior.str.trim())&&/^[®™℠]$/u.test(run.str.trim())&&rise>1&&rise<=prior.height*.67
   &&gap>=-2&&gap<=Math.max(4,prior.height*.36)&&run.height<=prior.height*.85;
 }
+export const isPdfFigureTail=text=>/^\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(text.trim());
 export function isPdfWrappedReference(prior,run){
  const d=prior.y-run.y;
  return Math.abs(prior.x-run.x)<=7&&Math.abs(prior.h-run.h)<=3&&d>=prior.h*.65&&d<=prior.h*1.75
-  &&/\(\s*(?:see|refer\s+to)\s*$/iu.test(prior.text)
-  &&/^(?:fig(?:ure)?s?\.?\s*)\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(run.text);
+  &&(
+   /\(\s*(?:see|refer\s+to)\s+fig(?:ure)?s?\.?\s*(?:\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*(?:,|&|and|[-–]))?\s*$/iu.test(prior.text)
+     ? isPdfFigureTail(run.text)
+     : /\(\s*(?:see|refer\s+to)\s*$/iu.test(prior.text)
+       &&/^(?:fig(?:ure)?s?\.?\s*)\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(run.text));
 }

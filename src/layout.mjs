@@ -2,7 +2,7 @@ import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
-import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster} from './pdf-image-bounds.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,projectOcrRows} from './ocr-coverage.mjs';
@@ -124,7 +124,7 @@ async function pdf(buffer,progress,allowOcr){
           str+=a.str;
         }
         const t=str.trim(), h=Math.max(...line.map(k=>Math.hypot(k.transform[2],k.transform[3])+Math.max(0,k.transform[5]-start.transform[5])),1);
-        if(latin(t)&&t.length&&start.dir!=='rtl') {
+        if((latin(t)||isPdfFigureTail(t))&&t.length&&start.dir!=='rtl') {
           const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
           const firstpos=Math.min(...line.map(k=>k.transform[4]));
@@ -148,10 +148,10 @@ async function pdf(buffer,progress,allowOcr){
       for(const line of units){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
-        const can=old&&!old.noOverlay&&!line.noOverlay&&last.boxes.length<6&&(isPdfWrappedReference(old,line)||sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+        const can=old&&!old.noOverlay&&!line.noOverlay&&last.boxes.length<6&&(isPdfWrappedReference({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
           &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text));
         if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
-        else paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
+        else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
       }
       sections.push({label:'PDF 第 '+p+' 頁',p,view,units:paragraph});
       progress?.(p,pd.numPages);pg.cleanup();

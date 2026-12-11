@@ -279,3 +279,13 @@ test('lightly dampen cannot be translated as pressure reduction',async()=>{
  assert.equal(result.untranslated,true);
  assert.equal(result.text,source);
 });
+test('wrapped PDF figure numbers remain attached even when a final line has no English letters',async()=>{
+ const {isPdfFigureTail,isPdfWrappedReference}=await import('../src/pdf-grouping.mjs');
+ const line=(text,x,y,w,h)=>({text,x,y,w,h});
+ assert.equal(isPdfFigureTail('11 & 12)'),true);
+ assert.equal(isPdfFigureTail('25)'),true);
+ assert.equal(isPdfFigureTail('25'),false);
+ assert.equal(isPdfWrappedReference(line('Clear the residue (See Fig',126,690,432,12),line('11 & 12)',126,677,46,12)),true);
+ assert.equal(isPdfWrappedReference(line('Cover every area (See Fig 24 &',126,703,432,12),line('25)',126,690,18,12)),true);
+ assert.equal(isPdfWrappedReference(line('Clear the residue (See Fig',126,690,432,12),line('25)',550,677,18,12)),false);
+});
