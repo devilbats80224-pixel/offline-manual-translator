@@ -109,6 +109,30 @@ export function preserveInstruction(source){
   return !!readProcedureZh(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
     || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|turn\s+off|turn\s+on)\b/iu.test(source.trim());
 }
+// Translate the English operation while the model can still see every term.
+function alignWholeSentence(raw,spans){
+ if(!raw?.trim()||badRepeat(raw)||leakedMarker(raw)||!/[\p{Script=Han}]/u.test(raw))return null;
+ const edits=[],used=[];
+ for(const token of spans){
+  const gloss=token.value===token.old?null:token.value.split(/[（(]/u)[0].trim();
+  const alternatives=gloss?[token.value,gloss,token.old]:[token.old];
+  let found=null;
+  for(const alternative of alternatives){
+   const english=/^[A-Za-z0-9]/u.test(alternative);
+   const pattern=(english?'(?<![A-Za-z0-9])':'')+literal(alternative)+(english?'(?![A-Za-z0-9])':'');
+   for(const m of raw.matchAll(new RegExp(pattern,'giu'))){
+    const end=m.index+m[0].length;
+    if(used.some(([l,r])=>m.index<r&&end>l))continue;
+    found={start:m.index,end,value:token.value};
+    break;
+   }
+   if(found)break;
+  }
+  if(!found)return null;
+  used.push([found.start,found.end]);edits.push(found);
+ }
+ return edits.sort((a,b)=>b.start-a.start).reduce((out,e)=>out.slice(0,e.start)+e.value+out.slice(e.end),raw).trim();
+}
 export async function renderText(source,terms,call) {
   const native=readProcedureZh(source);
   if(native)return {text:native,caution:true,review:false};
@@ -126,27 +150,22 @@ export async function renderText(source,terms,call) {
   if(safe!==null)return {text:safe,caution,review:false};
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
   if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
-  const z=protect(source,terms);
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
-  let raw=await call(z.text);
-  let fixed=raw?.trim()&&!badRepeat(raw)?restore(raw,z.seq):null;
-  if(fixed!==null){
-    if(translationIssues(source,fixed).length)return {text:source,caution,review:true,untranslated:true};
-    return {text:fixed,caution,review:false};
+  const spans=tokens(source,terms);
+  const raw=await call(source);
+  const whole=alignWholeSentence(raw,spans);
+  if(whole!==null&&!translationIssues(source,whole).length)return {text:whole,caution,review:false};
+  if(spans.length){
+    const z=protect(source,terms);
+    const retry=await call(z.text);
+    const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
+    if(fixed!==null&&!translationIssues(source,fixed).length)return {text:fixed,caution,review:true};
   }
-  // A model may alter sentinels. Preserve all fields deterministically and mark output for review.
-  let start=0,untranslated=false;fixed='';
-  for(const p of [...tokens(source,terms),{start:source.length,end:source.length,value:''}]) {
-    const gap=source.slice(start,p.start);
-    if (gap.trim() && /[A-Za-z]/u.test(gap)) {
-      const lead=gap.match(/^\s*/u)[0],trail=gap.match(/\s*$/u)[0];
-      const hit=await call(gap.trim());
-      if (!hit?.trim()||badRepeat(hit)||leakedMarker(hit)){fixed+=gap;untranslated=true;}else fixed+=lead+hit+trail;
-    } else fixed+=gap;
-    fixed+=p.value;start=p.end;
-  }
-  if(translationIssues(source,fixed).length)return {text:source,caution,review:true,untranslated:true};
-  return {text:fixed,caution,review:true,untranslated};
+  // Never translate isolated gaps: without their object or condition they can invert the operation.
+  let explained=source;
+  for(const token of [...spans].reverse())explained=explained.slice(0,token.start)+token.value+explained.slice(token.end);
+  return {text:explained,caution,review:true,untranslated:true};
+
 }
 export function draftSuffix(sections,overflowCount){
   if(overflowCount)return '_繁中_有待排版';

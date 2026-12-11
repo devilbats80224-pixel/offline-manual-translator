@@ -228,3 +228,26 @@ test('unless and only after preserve the condition that must happen before a mai
  assert.equal(y.text,'等指示燈（indicator）熄滅後，才能安裝遮罩（shield）。');
  assert.equal(y.caution,true);
 });
+test('translation receives a complete unmasked operation rather than disconnected word fragments',async()=>{
+ const source='Carefully check the Degas Heater for residue before the next step.';
+ const sentence='進行下一個步驟前，請仔細檢查除氣加熱器是否有殘留物。';
+ const seen=[];
+ const result=await renderText(source,parseGlossary('Degas Heater = 除氣加熱器'),async input=>{
+  seen.push(input);
+  return input===source?sentence:'無關文字';
+ });
+ assert.equal(result.text,'進行下一個步驟前，請仔細檢查除氣加熱器（Degas Heater）是否有殘留物。');
+ assert.deepEqual(seen,[source]);
+ assert.equal(result.untranslated,undefined);
+});
+test('when whole-context translation loses part ID, never guess by translating fragments of an unknown operation',async()=>{
+ const source='Observe AB-042 before starting the next chamber check.';
+ const seen=[];
+ const result=await renderText(source,parseGlossary(''),async input=>{
+  seen.push(input);
+  return input.includes('QZXMN')?'遺失標記':'檢查腔室前先看元件。';
+ });
+ assert.equal(result.text,source);
+ assert.equal(result.untranslated,true);
+ assert.ok(seen.every(input=>input.includes('before starting the next chamber check')));
+});
