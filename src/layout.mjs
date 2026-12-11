@@ -1,3 +1,4 @@
+import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
@@ -94,8 +95,8 @@ function office(buffer,type){
     }
   };
 }
-const pipePDF=()=>({isEvalSupported:false,useWasm:false,useSystemFonts:true,stopAtErrors:true});
-async function pdf(buffer,progress){
+const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
+async function pdf(buffer,progress,allowOcr){
   const documentBuffer=buffer.slice(0);
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
   const pd=await task.promise;
@@ -156,8 +157,9 @@ async function pdf(buffer,progress){
       progress?.(p,pd.numPages);pg.cleanup();
     }
   }finally{await task.destroy();}
-  if(missing.length)throw Error('第 '+missing.join('、')+' 頁沒有可選文字。掃描頁先用公司核准的 OCR 轉成文字版再匯入；不會少翻頁面。');
-  if(!sections.some(x=>x.units.length))throw Error('沒有可翻譯的英文文字。');
+  if(!allowOcr&&missing.length)throw Error('第 '+missing.join('、')+' 頁沒有可選文字。掃描頁先用公司核准的 OCR 轉成文字版再匯入；不會少翻頁面。');
+  const hasEnglish=sections.some(x=>x.units.length);
+  if(!hasEnglish&&(!allowOcr||!missing.length))throw Error('沒有可翻譯的英文文字。');
   async function scanIllustrations(recognize,from,to,consume,shouldStop){
     const scan=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
     try{
@@ -205,7 +207,7 @@ async function pdf(buffer,progress){
       }
     }finally{await scan.destroy();}
   }
-  return {sections,scanIllustrations,notes:'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
+  return {sections,scanIllustrations,hasEnglish,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁是掃描頁，請用「辨識 PDF 圖中文字」下載繁中對照。掃描頁不會假裝已在原 PDF 上翻譯。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
@@ -297,13 +299,13 @@ async function pdf(buffer,progress){
     return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout};
   }};
 }
-export async function openLayout(file,progress){
+export async function openLayout(file,progress,{allowOcr=false}={}){
   const type=file.name.split('.').at(-1).toLowerCase();
   if(!['pdf','docx','xlsx'].includes(type))throw Error('只支援 PDF、DOCX、XLSX；舊 Office 檔請先另存。');
   if(file.size>60*1024*1024)throw Error('檔案超過 60 MB，請先分冊。');
   const bytes=await file.arrayBuffer();
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
-  const d=type==='pdf'?await pdf(bytes,progress):office(bytes,type);
-  if(d.sections.length===0||!d.sections.some(s=>s.units.length))throw Error('沒有可翻譯的文字。');
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr):office(bytes,type);
+  if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&d.scannedPages?.length)))throw Error('沒有可翻譯的文字。');
   return d;
 }

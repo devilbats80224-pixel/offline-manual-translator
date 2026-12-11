@@ -23,6 +23,14 @@ export function readProcedureZh(text) {
    const [a,b,c,d]=[word(verbs,r[1]),display(r[2]),display(r[3]),word(states,r[4])];
    if(a&&b&&c&&d)return c+d.replace(/^已/u,'')+'前，不可'+join(a,b)+'。';
  }
+ r=input.match(/^(do not\s+)?(\w+)\s+the\s+([a-z-]+(?:\s+[a-z-]+){0,2})\s+(unless|only after)\s+the\s+([a-z-]+(?:\s+[a-z-]+){0,2})\s+(turns off|is closed|is confirmed)$/iu);
+ if(r&&Boolean(r[1])===(r[4].toLowerCase()==='unless')){
+   const [v,a,b,st]=[word(verbs,r[2]),display(r[3]),display(r[5]),word(states,r[6])];
+   if(v&&a&&b&&st){
+     if(r[1])return b+'未'+st.replace(/^已/u,'')+'前，不可'+join(v,a)+'。';
+     return '等'+b+st.replace(/^已/u,'')+'後，才能'+join(v,a)+'。';
+   }
+ }
  r=input.match(/^if the\s+([a-z-]+(?:\s+[a-z-]+){0,2})\s+(remains active|turns off|is closed),\s+(.+)$/iu);
  if(r){
    const [a,b,c]=[display(r[1]),word(states,r[2]),word(conditionalActions,r[3])];

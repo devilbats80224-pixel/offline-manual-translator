@@ -5,7 +5,11 @@ import {readFile,mkdir,open} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const lite=process.argv.includes('--lite');
 const plugins=lite?[{name:'approved-browser-engine',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));}}]:[];
-const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',plugins,define:{__LITE__:JSON.stringify(lite),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
+const pdfDecoderPath='node_modules/pdfjs-dist/wasm/';
+const codec=await readFile(pdfDecoderPath+'jbig2.wasm');
+if(createHash('sha256').update(codec).digest('hex')!=='466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0')throw Error('PDF JBIG2 資源指紋不符');
+const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].map(f=>readFile(pdfDecoderPath+f,'utf8')))).join('\n');
+const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__LITE__:JSON.stringify(lite),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 let shell=await readFile('src/shell.html','utf8');
 if(lite)shell=shell.replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','公司瀏覽器輕量版。工具不附模型，只用公司 Chrome 已經準備好的英翻繁中語言包。文件不外傳。');
@@ -41,5 +45,6 @@ try{
    if(name==='frontend.js')await t.writeFile('<script>'+guard(body.toString('utf8'))+'</script>\n');
    else await t.writeFile('<script type="application/octet-stream" data-ocr="'+name+'">'+(name==='eng.gz'?body:gzipSync(body,{level:9})).toString('base64')+'</script>\n');
  }
+ await t.writeFile('<script type="text/plain" data-license="pdf-jbig2">'+guard(decoderNotice)+'</script>\n');
  await t.writeFile(suffix);
 }finally{await t.close();}

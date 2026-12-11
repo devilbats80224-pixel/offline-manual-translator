@@ -1,5 +1,5 @@
 import {chromium} from '@playwright/test';
-import {PDFDocument, StandardFonts} from 'pdf-lib';
+import {PDFDocument, StandardFonts, pushGraphicsState, concatTransformationMatrix, drawObject, popGraphicsState} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
@@ -52,6 +52,21 @@ try{
  const dl=pg.waitForEvent('download');
  await pg.locator('#ocr-save').click();
  assert.match(await readFile(await (await dl).path(),'utf8'),/除氣加熱器/u);
+ // Synthetic Group 4 mask in a JBIG2 region, generated from the words DEGAS HEATER.
+ const jbig2=Buffer.from('AAAAATAAAQAAABMAAAMgAAAAoAAAAAAAAAAAAAAAAAAAAiYAAQAAAeUAAAMgAAAAoAAAAAAAAAAAAAEmoEwGr////////////////+QyCQQPDOfIZYQhmCQIpw0zMGsGQ0uIZnEEEiDeZA8xIiKOUgF4INMIP9MhnK+D4enhP/+Hw8InEDtGYr/v4fPBgOeBsCBtUEG/ngV/PBqHgXfg3oJvSb/yGp3hvw3pPdP/f7+G9JtHurf6Pf9v2+m/r//9/fSdK1b/Sv+/vS9//3/f39v////9vS0r/9K////fH/f/9v3+////9K0r/0r///He/9////b//+vb6SuH+lf6/6+wf////7zWDZ/f9L/0rYP9K/0v5AxfsH8gYMfkDD0v/Vww49X/CX/1Yb+r+IX/+GH//C/ngapDPWrg3zwa9+eDUD//qyDTrPBmer+//4wf+P54MP/9MN/p/h/S7IZvYf//b/39v////0eDO3/R4M7/b//////9LvV3/V/3/36v/q//0vXyJ/////t6v/6v/fpetX/9X/+u3+3X///pdqr/+r/v6W2tXa/1f/6W2ji+2l///4S211dtf1f+/BLhhLq2Gl/V//FSJA4YX9hhL5Ei/IkJ+FsQtXYhfq/78Fhrq2v6v++QYZsMLXBhfr/+IgwQ7gwQiO+IjiIiIj//////////////////8AEAEAAAAAMxAAEAAAAA','base64');
+ const scanned=await PDFDocument.create(),scanPage=scanned.addPage([500,500]);
+ const ix=scanned.context.register(scanned.context.stream(jbig2,{Type:'XObject',Subtype:'Image',Width:800,Height:160,ColorSpace:'DeviceGray',BitsPerComponent:1,Filter:'JBIG2Decode'}));
+ const key=scanPage.node.newXObject('Scan',ix);
+ scanPage.pushOperators(pushGraphicsState(),concatTransformationMatrix(410,0,0,82,30,180),drawObject(key),popGraphicsState());
+ await pg.locator('#file').setInputFiles({name:'scan-only.pdf',mimeType:'application/pdf',buffer:Buffer.from(await scanned.save())});
+ await until('讀到');
+ assert.match(await state(),/讀到/u,await state());
+ await pg.getByRole('button',{name:/^scan-only.pdf/u}).click();
+ assert.ok(await pg.locator('#save').isDisabled(),'A scan-only OCR review is not a translated PDF');
+ await pg.locator('#ocr').click();
+ await until('已辨識 1 / 1');
+ assert.match(await pg.locator('#ocr-results').textContent(),/除氣加熱器/u);
+ assert.ok(await pg.locator('#ocr-save').isEnabled());
  assert.deepEqual(net,[]);assert.deepEqual(errors,[]);
- console.log('OCR FULL HTML: 2 pages, missing-image note, real WASM OCR, Taiwan glossary, 0 HTTP requests');
+ console.log('OCR FULL HTML: 2 mixed pages and a pure JBIG2 scan, real WASM OCR, Taiwan glossary, 0 HTTP requests');
 }finally{await browser.close();}

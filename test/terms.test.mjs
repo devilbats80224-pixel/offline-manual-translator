@@ -219,3 +219,12 @@ test('maintenance narrative puts the action and purpose into natural Taiwan Chin
  const b=await renderText('It is common for different processes to have different levels of buildup, but important to remove all residue without touching the O-ring.',fab,async t=>t);
  assert.match(b.text,/without touching/u);
 });
+
+test('unless and only after preserve the condition that must happen before a maintenance action',async()=>{
+ const x=await renderText('Do not install the shield unless the valve is closed.',fab,async()=>{throw Error('use reviewed grammar');});
+ assert.equal(x.text,'閥（valve）未關閉前，不可安裝遮罩（shield）。');
+ assert.equal(x.caution,true);
+ const y=await renderText('Install the shield only after the indicator turns off.',fab,async()=>{throw Error('use reviewed grammar');});
+ assert.equal(y.text,'等指示燈（indicator）熄滅後，才能安裝遮罩（shield）。');
+ assert.equal(y.caution,true);
+});
