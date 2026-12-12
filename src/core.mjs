@@ -148,7 +148,38 @@ function catalogIdentity(source,terms){
  if(!refs||!terms.has(refs[1].toLowerCase()))return null;
  return formatTerm(refs[1],terms)+' '+refs[2];
 }
+// Recognize the small, closed set of navigation labels separately from
+// instructions or prose. Section IDs and printed page numbers are structural.
+const navigationTerms=new Map(Object.entries({
+ 'scope':'適用範圍','table of contents':'目錄','reference documents':'參考文件',
+ 'referenced within this document':'本文引用文件','external documents':'外部文件',
+ 'equipment and/or materials':'設備及／或材料','safety':'安全事項','setup procedures':'設定程序',
+ 'start program':'啟動程式','set up a scan recipe':'設定掃描配方','load the sample':'裝載樣品',
+ 'move the sample':'移動樣品','start the scan':'開始掃描','view scan results':'檢視掃描結果',
+ 'exporting data':'匯出資料','shutdown':'關機','figures':'圖例','tables':'表格',
+ 'revision history':'修訂紀錄','sample loading':'樣品裝載','xy window':'XY 視窗',
+ 'xy toolbar':'XY 工具列','analysis window':'分析視窗','recipe editor':'配方編輯器',
+ 'scan window':'掃描視窗',
+}));
+function readNavigation(source){
+ const t=source.trim();
+ const revision=t.match(/^revision\s+([A-Z]?\d{1,4}-[A-Z0-9.-]{2,30})$/iu);
+ if(revision)return '版本 '+revision[1];
+ const contents=t.match(/^(.+?)\s*(?:[.·‧]\s*){5,}(\d{1,4})$/u);
+ const title=contents?contents[1].trim():t;
+ const numbered=title.match(/^(\d{1,2}(?:\.\d{1,2}){0,3}\.?\s+)(.+)$/u);
+ const figure=title.match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)\s*[,.:：]\s*(.+?)[.]?$/iu);
+ const key=(numbered?.[2]??figure?.[2]??title).toLowerCase();
+ const structural=/^(?:scope|table of contents|reference documents|equipment and\/or materials|safety|setup procedures|figures|tables|revision history)$/u;
+ if(!contents&&!figure&&!(numbered&&structural.test(key)))return null;
+ const label=navigationTerms.get(key);
+ if(!label)return null;
+ const prefix=numbered?.[1]??(figure?'圖 '+figure[1]+'：':'');
+ return prefix+label+(contents?' ······ '+contents[2]:'');
+}
 export async function renderText(source,terms,call,{maintenanceContext:fromPage=false}={}) {
+  const nav=readNavigation(source);
+  if(nav)return {text:nav,caution:false,review:false};
   const native=readProcedureZh(source);
   if(native)return {text:native,caution:true,review:false};
   const caution = preserveInstruction(source);

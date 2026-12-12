@@ -28,3 +28,6 @@ export function isPdfWrappedReference(prior,run){
      : /\(\s*(?:see|refer\s+to)\s*$/iu.test(prior.text)
        &&/^(?:fig(?:ure)?s?\.?\s*)\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(run.text));
 }
+
+// A row ending in a printed page reference is not a wrapped paragraph.
+export const isPdfContentsRow=text=>/\p{L}.*(?:[.·‧]\s*){5,}\d{1,4}\s*$/u.test(text.trim());

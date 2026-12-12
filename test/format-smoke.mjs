@@ -29,6 +29,10 @@ const graphic=await sample.embedPng(Buffer.from(imageOne,'base64'));
 for(let i=0;i<2;i++){
   const p=sample.addPage([370,420]);p.drawImage(graphic,{x:28,y:161,width:72,height:110});
   p.drawText(i===0?'The Degas Heater AB-042 is shown in this figure.':'CAUTION: DO NOT tighten the screw to 2.5 N-m.',{x:24,y:330,font:latin,size:14,color:rgb(0,0,0)});
+  if(i===0){
+   p.drawText('1. Scope ............................................ 1',{x:24,y:310,font:latin,size:12});
+   p.drawText('2. Table of Contents ............................ 2',{x:24,y:294,font:latin,size:12});
+  }
 }
 const pdf=await sample.save();
 const srcZip=a=>zipSync(Object.fromEntries(Object.entries(a).map(([k,v])=>[k,strToU8(v)])));
@@ -83,6 +87,7 @@ try {
    const z=unzipSync(bytes),sheet=strFromU8(z['xl/worksheets/sheet1.xml']);
    assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/除氣加熱器（Degas Heater）/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
   }else{
+   assert.match(translated.join('\n'),/1\. 適用範圍 ······ 1\n2\. 目錄 ······ 2/u);
    const cmp=await PDFDocument.load(bytes);
    assert.equal(cmp.getPageCount(),2);
    for(const pg of cmp.getPages())assert.deepEqual(pg.getSize(),{width:370,height:420});

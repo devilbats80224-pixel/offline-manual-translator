@@ -137,7 +137,7 @@ test('component remains context-sensitive across equipment and chemistry',async(
   assert.deepEqual(protect('Absent component',fab).seq,[]);
 });
 
-import {isPdfSuperscriptOrdinal,hasPdfColumnBreak,sharesPdfAlignment} from '../src/pdf-grouping.mjs';
+import {isPdfSuperscriptOrdinal,hasPdfColumnBreak,sharesPdfAlignment,isPdfContentsRow} from '../src/pdf-grouping.mjs';
 test('PDF groups raised ordinal suffixes and centered paragraphs but splits table columns',()=>{
   const unit=(str,x,y,width,height)=>({str,transform:[height,0,0,height,x,y],width,height});
   assert.equal(isPdfSuperscriptOrdinal(unit('3',248,525,9,18),unit('RD',257,533,17,12)),true);
@@ -375,4 +375,15 @@ test('normal maintenance language reads the dampened material as the instrument,
  assert.equal(x.caution,true);
  const y=await renderText('Using a lightly dampened cleanroom wiper, wipe the chamber lid.',new Map([['cleanroom wiper','無塵擦拭布'],['chamber lid','腔室上蓋']]),noModel);
  assert.equal(y.text,'用稍微沾濕的無塵擦拭布（cleanroom wiper）擦拭腔室上蓋（chamber lid）。');
+});
+
+test('table of contents isolates neighboring leader rows and preserves part and page references',async()=>{
+ assert.equal(isPdfContentsRow('2. Table of Contents ....................................... 1'),true);
+ assert.equal(isPdfContentsRow('Measured at 5.0 ± 0.2 µm.'),false);
+ const terms=parseGlossary(''), notNeeded=()=>{throw Error('Recognized heading needs no model');};
+ assert.equal((await renderText('2. Table of Contents ....................................... 1',terms,notNeeded)).text,'2. 目錄 ······ 1');
+ assert.equal((await renderText('8. Revision History',terms,notNeeded)).text,'8. 修訂紀錄');
+ assert.equal((await renderText('Revision 1-051910',terms,notNeeded)).text,'版本 1-051910');
+ const sentence='The film remained in the C-1.1 chamber for 3 minutes.';
+ assert.equal((await renderText(sentence,terms,async()=>null)).untranslated,true);
 });

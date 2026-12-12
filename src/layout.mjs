@@ -2,7 +2,7 @@ import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
-import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance} from './pdf-image-bounds.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
@@ -149,7 +149,7 @@ async function pdf(buffer,progress,allowOcr){
       for(const line of units){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
-        const can=old&&!old.noOverlay&&!line.noOverlay&&last.boxes.length<6&&(isPdfWrappedReference({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+        const can=old&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&last.boxes.length<6&&(isPdfWrappedReference({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
           &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text));
         if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
