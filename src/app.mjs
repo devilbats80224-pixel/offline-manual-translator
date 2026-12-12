@@ -2,6 +2,7 @@ import {semiconductorNames} from './semiconductor-names.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
+import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice} from './image-review.mjs';
 import {openEngine} from './engine.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
@@ -204,7 +205,7 @@ function showQueue(){
     const b=document.createElement('button');b.type='button';b.className='doc-tab';b.dataset.job=j.id;b.setAttribute('aria-pressed',String(current===j));
     const ready=!awaitingImages(j)&&(finished(j)||ocrReady(j));
     b.dataset.stage=ready?'ready':'pending';
-    const draft=j.incomplete||j.protected||j.overflow?.length||j.sections.some(s=>s.review)||j.imageSections?.some(s=>s.lines[0]!=='本頁無可確認的圖中文字。');
+    const draft=j.incomplete||j.protected||j.overflow?.length||j.sections.some(s=>s.review)||j.imageSections?.some(keepImageReading);
     const activity=j.error?'無法讀取':j===running?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
     b.textContent=j.file.name+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??'?');
     b.addEventListener('click',()=>{current=j;redraw();openPdfPreview(j,{automatic:true});});
@@ -253,6 +254,7 @@ function showImageProgress(j){
  $('ocr-progress').value=scanned;
  $('ocr-count').textContent='圖片頁面 '+scanned+' / '+total+(scanned>emitted?'（已整理譯文 '+emitted+' 頁）':'');
 }
+const reportFor=j=>[...(j?.layout??[]),...imageReviewReport(j?.imageSections)];
 function showCurrent(){
   const j=current;
   if(compareJob&&compareJob!==j)closeComparison();
@@ -266,11 +268,14 @@ function showCurrent(){
   $('progress').dataset.memoryHits=String(j?.memoryHits??0);
   $('count').textContent='正文 '+(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
   showImageProgress(j);
-  const layout=j?.layout??[];
-  $('layout-report').hidden=!layout.length;
-  $('layout-summary').hidden=!layout.length;
+  const layout=j?.layout??[], imageReport=imageReviewReport(j?.imageSections);
+  const showReport=layout.length||imageReport.length;
+  $('layout-report').hidden=!showReport;
+  $('layout-summary').hidden=!showReport;
   const office=layout[0]?.state==='office-reflow-risk';
-  if(layout.length)$('layout-summary').textContent=office?'有 '+layout.length+' 處譯文變長或新增換行，Office 可能重新換行；這不是實際頁數判定。':'排版自動檢查：'+layout.filter(x=>x.state==='adjusted').length+' 處縮字或使用不同行數；'+(j.overflow?.length??0)+' 處保留原文。';
+  $('layout-summary').textContent=!layout.length?'':office?'有 '+layout.length+' 處譯文變長或新增換行，Office 可能重新換行；這不是實際頁數判定。':'排版自動檢查：'+layout.filter(x=>x.state==='adjusted').length+' 處縮字或使用不同行數；'+(j.overflow?.length??0)+' 處保留原文。';
+  const imageNotice=imageReviewNotice(imageReport);
+  if(imageNotice)$('layout-summary').textContent+=($('layout-summary').textContent?' ':'')+imageNotice;
   $('issues').hidden=!j?.overflow?.length;$('overflow').hidden=$('issues').hidden;
   if(!$('issues').hidden)$('issues').textContent='有 '+j.overflow.length+' 行不能安全覆蓋，PDF 原處保留英文。'+j.overflow.slice(0,12).map(x=>'\n第 '+x.page+' 頁：'+(x.reason?'（'+x.reason+'）':'')+x.source+' → '+x.translation).join('');
 }
@@ -663,7 +668,7 @@ async function translateImages(j,prefetch=null){
     const last=$('page-step').checked?start:total;
     const consume=async(index,data)=>{
         if(cancelled)return;
-        const lines=[],result=[],hints=[],labelBoxes=[];
+        const lines=[],result=[],hints=[],labelBoxes=[];let untranslated=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);}
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
@@ -681,14 +686,18 @@ async function translateImages(j,prefetch=null){
              x.text.length<=85&&tr.text.length<=70&&/\p{Script=Han}/u.test(tr.text)&&labelBoxes.length<12)
            labelBoxes.push({i:lines.length,box:x.box,figure:x.figure});
           lines.push(x.text);result.push(tr.text);
+          if(tr.untranslated)untranslated++;
         }
         recordLearning(j,index,hints);
         const label='PDF 第 '+index+' 頁 · 圖片辨識待校（'+(data.labels.length+Number(!!data.wordmark))+' 段）';
-        if(!lines.length){lines.push('本頁無可確認的圖中文字。');result.push(data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
+        const labels=lines.length;
+        if(!lines.length){lines.push(noConfirmedImageText);result.push(data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
         const counts=data.rejected;
         const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
-        if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('未翻譯；請直接核對原圖。');}
-        j.imageSections.push({label,lines,result,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor}:{}),...(labelBoxes.length?{labelBoxes}:{})});
+        if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
+        if(untranslated){lines.push('另有 '+untranslated+' 段圖中文字尚未譯出。');result.push('圖中文字尚未確認；已保留原圖。');}
+        const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated};
+        j.imageSections.push({label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor}:{}),...(labelBoxes.length?{labelBoxes}:{})});
         if(current===j)showCurrent();
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };
@@ -718,17 +727,19 @@ $('save').onclick=async()=>{
   try{
     const out=await exportResult(j);j.overflow=out.overflow??[];j.layout=out.layout??[];
     const ext=j.file.name.split('.').at(-1).toLowerCase();
-    const suffix=j.protected&&!j.overflow.length&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,j.overflow.length);
+    const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
+    const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
-    status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
+    status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
     if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
     if(j.protected)status($('status').textContent+' '+j.protected+' 處操作指令保留英文；中英閱讀版可對照。');
+    if(imageNotice)status($('status').textContent+' '+imageNotice);
   }catch(e){status('匯出失敗：'+e.message,true);}
   finally{loading=false;redraw();}
 };
-$('reading').onclick=()=>{const j=current;if(!awaitingImages(j)&&(finished(j)||ocrReady(j)))save(new Blob([makeExport(j.file.name,[...j.sections,...(j.imageSections??[]).filter(x=>x.lines[0]!=='本頁無可確認的圖中文字。'),...(j.repairs??[]).map(repairCard)])],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));};
+$('reading').onclick=()=>{const j=current;if(!awaitingImages(j)&&(finished(j)||ocrReady(j)))save(new Blob([makeExport(j.file.name,[...j.sections,...(j.imageSections??[]).filter(keepImageReading),...(j.repairs??[]).map(repairCard)])],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));};
 $('overflow').onclick=()=>{const j=current;if(j?.overflow?.length)save(new Blob([JSON.stringify(j.overflow,null,2)],{type:'application/json'}),translatedName(j.file,'_待排版清單.json'));};
-$('layout-report').onclick=()=>{const j=current;if(j?.layout?.length)save(new Blob([JSON.stringify(j.layout,null,2)],{type:'application/json'}),translatedName(j.file,'_排版檢查.json'));};
+$('layout-report').onclick=()=>{const j=current,report=reportFor(j);if(report.length)save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),translatedName(j.file,'_排版檢查.json'));};
 $('workspace-save').onclick=async()=>{
   if(loading||running||!jobs.length)return;
   loading=true;setButtons();
