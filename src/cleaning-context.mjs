@@ -38,6 +38,7 @@ function renderConsumablePreparation(source){
 // not copied sentences or machine-specific operating requirements.
 export const cleaningPhraseGuide=Object.freeze([
  ['刷洗及擦拭順序','原文指定先擦拭、再刷洗、最後再擦拭時，保持次序；只有原文明確限定才寫「只刷洗」。'],
+ ['手持工具與耗材分開','寫明手握的是筆身、碰零件的是套在筆身上的帶子；鬆脫沉積物用海綿接住，不延伸為跨次或跨腔室沿用。'],
  ['清潔研磨墊或研磨帶','沾上沉積物時，依原文工具清掉墊面或帶面；不套用晶圓卸載用語，也不帶入別份手冊的料號或號數。'],
  ['耗材微濕','以原文指定的液體稍微沾濕指定耗材；不把微濕改成浸透。'],
  ['擦拭與沖洗','用微濕的耗材擦拭指定部件；海綿沾附沉積物或殘留物時，依原文繼續沖洗。'],
@@ -47,6 +48,8 @@ export const cleaningPhraseGuide=Object.freeze([
  ['裝回前準備','若原文指定先擰乾海綿或先用合規設備清理腔室，譯文不得顛倒前後。'],
 ]);
 export function renderCleaningProcedure(input){
+ const pen=input.match(/^put (HT4536DW-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen) and,? using the same technique as (Diamond ScrubPAD[®™]?),? scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
+ if(pen)return '把 '+pen[1]+' 360 號鑽石研磨帶（'+pen[2]+'）套在 '+pen[3]+' 筆身（'+pen[4]+'）上。照前面用鑽石研磨墊（'+pen[5]+'）的方式，握住筆身，用研磨帶那一端刷洗除氣腔室（'+pen[6]+'）各處的邊緣和狹窄角落。';
  const pads=input.match(/^carefully place \(?(\d{1,2})\)? to \(?(\d{1,2})\)? standard fab wipers underneath (?:the )?(Degas Heater Assembly) to capture any excess moisture$/iu);
  if(pads&&+pads[1]>0&&+pads[1]<=+pads[2]){
   const count=pads[1]===pads[2]?pads[1]:pads[1]+'～'+pads[2];

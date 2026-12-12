@@ -16,3 +16,6 @@
 - Endura 原廠參考手冊：優先核對工具、動作、部位、範圍和次序。晶圓廠常用無塵擦拭布是耗材，不是排水或玻璃刮具；刷洗、擦拭、沖洗分開翻。
 - 研磨墊或研磨帶沾附沉積物時，清掉的是耗材表面的沉積物，不是做卸載動作。原文未指定處理工具時不增補。
 - [Endura 第 1 代（第 5～6 頁）](https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-endura-heater.pdf#page=5) 與 [Lam 490（第 4 頁）](https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-490-auto-etch.pdf#page=4) 驗證同一語意可以重用，但步驟、圖號、號數、料號均依各自原文。BOM 沒說「每組」時保留括號數量，不擅加。
+
+- [Foamtec 的 ScrubWRIGHT 型錄](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubwright/)和 Endura 手冊的裝、拆步驟分開列筆身與研磨帶。套好之後圖裡看起來是一支，仍須說清楚手握筆身、研磨帶接觸零件；不要把照片顏色當成其他機型的識別規格。
+- [原廠的 Endura 清潔說明](https://www.foamtecintlwcc.com/maximizing-uptime-on-amat-endura-pvd-tools-foamtecs-ultrasolv-cleaning-solutions/)描述海綿與研磨墊搭配。在有明確方向的原文中，寫出「把研磨墊從微濕海綿上拉過，讓沉積物留在海綿上」。沖洗後繼續做本次保養，不等於可以跨次或跨腔室沿用；依核准程序。

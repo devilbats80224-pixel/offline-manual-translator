@@ -53,6 +53,8 @@ try{
  assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
  assert.match(await page.locator('#reference-count').textContent(),/目前內嵌：.*完整料號.*組清潔句型/u);
  assert.match(await page.locator('#reference-parts').textContent(),/HT4536DW-1.*鑽石研磨帶/u);
+ assert.match(await page.locator('#reference-parts').textContent(),/FTPEN-1.*筆身.*裝研磨帶/u);
+ assert.match(await page.locator('#reference-parts').textContent(),/HT4754.*同一次保養.*不代表可留到下一次/u);
  const names=page.locator('#reference-names');
  assert.match(await names.textContent(),/Foamtec International Co\., Ltd\..*豐美泰克國際有限公司/u);
  assert.equal(await names.getByRole('link',{name:/00829274/u,includeHidden:true}).getAttribute('href'),

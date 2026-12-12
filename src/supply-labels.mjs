@@ -54,7 +54,7 @@ function residueLabel(text){
    if(tool&&matches(unloaded)&&(!pulled||/^it$/iu.test(pulled)||matches(pulled))){
     const isPad=/^pad$/iu.test(kind),type=isPad?'研磨墊':'研磨帶';
     const nameWithSku=(sku?sku+' ':'')+tool;
-    return nameWithSku+(/^begins?/iu.test(state)?'開始':'')+'沾附沉積物時，將'+type+'從'+(lightly?'稍微':'')+'沾濕的'+sponge+'上拉過，清掉'+(isPad?'墊':'帶')+'上的沉積物。';
+    return nameWithSku+(/^begins?/iu.test(state)?'開始':'')+'沾到沉積物時，把'+type+'在'+(lightly?'稍微':'')+'沾濕的'+sponge+'表面拉過，把'+(isPad?'墊':'帶')+'上的沉積物留在海綿上。';
    }
   }
  }
