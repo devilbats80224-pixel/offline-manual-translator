@@ -21,6 +21,37 @@ const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ // "Recipe" in exact controller/menu clauses is a machine program, not a food recipe.
+ const [,step,clause]=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?(.+)$/u)??[];
+ if(clause){
+   const prefix=step?step+' ':'';
+   if(/^adjust recipe parameters as needed$/iu.test(clause))return prefix+'視需要調整配方參數。';
+   if(/^create a new recipe$/iu.test(clause))return prefix+'建立新配方。';
+   const menu=clause.match(/^go to the (Recipe) menu$/iu);
+   if(menu)return prefix+'開啟 '+menu[1]+'（配方）選單。';
+   const save=clause.match(/^select (Save As) to save your new recipe$/iu);
+   if(save)return prefix+'選擇 '+save[1]+'（另存新檔），儲存剛建立的配方。';
+   const open=clause.match(/^click (?:on )?the (Open) button or go to the (Recipe) menu to open an existing recipe(?:\.\s+see fig(?:ure)?\.?\s+(\d{1,3}[a-z]?))?$/iu);
+   if(open)return prefix+'按 '+open[1]+'（開啟）按鈕，或從 '+open[2]+'（配方）選單開啟現有配方。'+(open[3]?'見圖 '+open[3]+'。':'');
+ }
+ // Prefer exact, complete restrictions over model guesses about the stage or stylus.
+ const onlyFlat=/^only flat wafers and flat glass are allowed$/iu;
+ const noHolders=/^you may not use dishes or other holders on the stage$/iu;
+ const raisedRisk=/^other samples with raised points may damage the stylus$/iu;
+ const restriction=part=>{
+   if(onlyFlat.test(part))return '僅可使用平整的晶圓或平板玻璃。';
+   if(noHolders.test(part))return '不可在樣品載台（Stage）上使用皿盤或其他樣品固定座。';
+   if(raisedRisk.test(part))return '表面有凸起的其他樣品可能損壞觸針（Stylus）。';
+   return null;
+ };
+ if(clause){
+   const notice=clause.match(/^((?:NOTE:\s*){1,2})(.+)$/iu);
+   const blocks=(notice?.[2]??clause).split(/\.\s+(?=[A-Z])/u);
+   const matched=blocks.map(restriction);
+   if(matched.every(Boolean))return (step?step+' ':'')+(notice?'注意：':'')+matched.join('');
+   const zoom=clause.match(/^use the (ZOOM IN) or (ZOOM OUT) buttons to view an image more clearly$/iu);
+   if(zoom)return (step?step+' ':'')+'可按 '+zoom[1]+'（放大）或 '+zoom[2]+'（縮小），讓影像看得更清楚。';
+ }
  const waitBar=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?wait\s+(?:(about|at least)\s+)?(\d{1,3}(?:\.\d+)?)\s+(seconds?|minutes?)\s+for\s+the\s+(yellow|red|green|blue)\s+bar\s+at\s+the\s+(bottom|top)\s+of\s+the\s+screen\s+to\s+disappear$/iu);
  if(waitBar){
    const [,id,estimate,value,unit,color,direction]=waitBar,qualifier=estimate?.toLowerCase();

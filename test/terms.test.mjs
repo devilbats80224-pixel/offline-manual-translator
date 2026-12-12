@@ -770,3 +770,42 @@ test('profilometer tables and positive interlocks reuse only exact labels and li
   assert.equal(Boolean(q.untranslated),false,s);
  }
 });
+
+test('measurement-recipe menu instructions use equipment meanings and retain button names',async()=>{
+  const rows=[
+    ['4.1 Adjust recipe parameters as needed.','4.1 視需要調整配方參數。'],
+    ['4.2 Create a new recipe.','4.2 建立新配方。'],
+    ['4.3 Go to the Recipe menu.','4.3 開啟 Recipe（配方）選單。'],
+    ['4.4 Select Save As to save your new recipe.','4.4 選擇 Save As（另存新檔），儲存剛建立的配方。'],
+    ['4.5 Click the Open button or go to the Recipe menu to open an existing recipe. See Figure 9.','4.5 按 Open（開啟）按鈕，或從 Recipe（配方）選單開啟現有配方。見圖 9。'],
+  ];
+  const fabricated=async()=> '選擇食譜';
+  for(const [src,expected] of rows){
+    const result=await renderText(src,fab,fabricated);
+    assert.equal(result.text,expected);
+    assert.equal(result.verifiedProcedure,true);
+  }
+  const negative=await renderText('4.4 Do not select Save As until the recipe is verified.',fab,fabricated);
+  assert.notEqual(negative.verifiedProcedure,true);
+  assert.notEqual(negative.text,rows[3][1]);
+});
+
+test('profilometer instructions retain material restrictions, equipment nouns and both zoom choices',async()=>{
+  const cases=[
+    ['Only flat wafers and flat glass are allowed.','僅可使用平整的晶圓或平板玻璃。'],
+    ['You may not use dishes or other holders on the stage.','不可在樣品載台（Stage）上使用皿盤或其他樣品固定座。'],
+    ['Other samples with raised points may damage the stylus.','表面有凸起的其他樣品可能損壞觸針（Stylus）。'],
+    ['Use the ZOOM IN or ZOOM OUT buttons to view an image more clearly.','可按 ZOOM IN（放大）或 ZOOM OUT（縮小），讓影像看得更清楚。'],
+  ];
+  for(const [src,expected] of cases){
+    assert.equal((await renderText(src,fab,async()=> '舞臺上的結晶')).text,expected);
+  }
+  const note='NOTE: '+cases.slice(0,3).map(r=>r[0]).join(' ');
+  const complete=await renderText(note,fab,async()=> '待確認');
+  assert.equal(complete.text,'注意：'+cases.slice(0,3).map(r=>r[1]).join(''));
+  assert.equal(complete.caution,true);
+  const added=await renderText(note+' Keep all covers closed.',fab,async()=> '待確認');
+  assert.notEqual(added.verifiedProcedure,true);
+  const changed=await renderText('Flat wafers are not allowed.',fab,async()=> '待確認');
+  assert.notEqual(changed.text,cases[0][1]);
+});

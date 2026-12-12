@@ -40,6 +40,7 @@ for(let i=0;i<2;i++){
    p.drawText('Fig 14:',{x:156,y:270,font:latin,size:10});
    p.drawText('ScrubPAD loaded with deposition',{x:156,y:256,font:latin,size:10});
   }else{
+   p.drawText('4.3 Go to the Recipe menu.',{x:24,y:350,font:latin,size:12});
    for(const [number,at,stem,tail] of [
      ['6.3.2',307,'Place sample in the middle of the chuck. See','Figure 1, Sample Loading.'],
      ['6.3.5',268,'Wait about 1 minute for the yellow bar at the','bottom of the screen to disappear.']
@@ -162,6 +163,7 @@ try {
    assert.match(translated.join('\n'),/1\. 適用範圍 ······ 1\n2\. 目錄 ······ 2/u);
    assert.match(translated.join(' '),/圖 14：沾有沉積物的清潔研磨墊（ScrubPAD）/u);
    const rows=translated.join('\n').split('\n');
+   assert.ok(rows.includes('4.3 開啟 Recipe（配方）選單。'),'Equipment menu and number must remain exact: '+JSON.stringify(rows));
    assert.ok(rows.some(x=>x.includes('6.3.2')&&x.includes('夾盤（Chuck）中央')&&x.includes('見圖 1（樣品裝載）')),'The figure reference must stay attached to its numbered instruction: '+JSON.stringify(rows));
    assert.ok(rows.some(x=>x.includes('6.3.5 等約 1 分鐘')&&x.includes('畫面下方的黃色進度條消失')),'The wait qualifier, position and condition must stay together on the numbered instruction: '+JSON.stringify(rows));
 
