@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pdfInk, pdfFontTraits} from '../src/pdf-style.mjs';
+import {pdfInk, pdfFontTraits, pdfEmphasisPlan} from '../src/pdf-style.mjs';
 const pack=arr=>new Uint8ClampedArray(arr.flatMap(rgb=>[...rgb,255]));
 test('blue ink remains blue over its original yellow backing',()=>{
  const yellow=[255,240,27],blue=[0,95,175];
@@ -72,4 +72,21 @@ test('colors only the verified part prefix when the printed suffix has base ink'
  const p=pdfEmphasisPlan(runs,'使用前檢查 AZ-78901 附近的外蓋。');
  assert.deepEqual(p?.spans,[{target:'AZ',bold:false,italic:false,ink:blue}]);
  for(const changed of ['AZ-78902','AZ-78901-2','AZ-78901 或 AZ-12'])assert.equal(pdfEmphasisPlan(runs,'檢查 '+changed+' 附近的外蓋。'),null);
+});
+
+test('approved recovery, interval and critical-step phrases retain their emphasis in natural Traditional Chinese',()=>{
+ const runs=[{text:'Details ',bold:false},{text:'INTERVAL',bold:true},{text:' and full maintenance ',bold:false},{text:'CRITICAL STEP',bold:true}];
+ const plan=pdfEmphasisPlan(runs,'週期與保養流程中關鍵的步驟');
+ assert.deepEqual(plan?.spans.map(x=>x.target),['週期','關鍵的步驟']);
+});
+
+test('a translated prefix may leave one exact trailing link and its clickable region untouched',async()=>{
+ const {pdfTrailingLinkPlan}=await import('../src/pdf-style.mjs');
+ const url='https://example.invalid/learn/';
+ const runs=[{text:'Watch the video at',x:40,w:95},{text:url,x:141,w:155}];
+ assert.deepEqual(pdfTrailingLinkPlan(runs,'觀看操作示範：'+url),{prefix:'觀看操作示範：',x:40,w:95});
+ assert.equal(pdfTrailingLinkPlan(runs,'網址 '+url+' 可以觀看影片。'),null);
+ assert.equal(pdfTrailingLinkPlan(runs,'觀看另一部：'+url+'other'),null);
+ assert.equal(pdfTrailingLinkPlan([{...runs[0],w:104},runs[1]],'觀看：'+url),null);
+ assert.equal(pdfTrailingLinkPlan(runs,'另有 '+url+'，觀看：'+url),null);
 });

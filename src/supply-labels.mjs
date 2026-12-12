@@ -229,6 +229,8 @@ export function compactPdfHeading(source,translated){
    if(names.length>1&&names.every(x=>description(x)))
      return '作業 '+run[1]+' 小時，使用'+names.join('、')+'。恢復時間：'+(run[3]?run[3]+' 小時。':'');
  }
+ const cleanPair=source.trim().match(/^(MiraWipes?[®™]?) and (MiraSwabs?[®™]?)$/iu);
+ if(cleanPair&&translated===readSupplyLabel(source))return cleanPair[1]+' 無塵布與 '+cleanPair[2]+' 棉棒';
  if(/^CushionPAD[®™]? and Degas Heater lift ring$/iu.test(source.trim())&&translated===readSupplyLabel(source))return '泡棉防護墊與除氣加熱器升降環';
  if(/^Degas Heater(?: lift ring)?$/iu.test(source.trim())){
   const shorter=translated.replace(/（(?:Degas Heater|Lift Ring)）\s*/giu,'');

@@ -32,13 +32,14 @@ const emphasisPhrases=new Map([
  ['safety guidelines',['安全規範']],
  ['safety precautions',['安全注意事項','安全防護措施']],
  ['recovery time',['機台恢復時間','機台恢復需','恢復時間']],
- ['interval',['保養週期','除氣腔室每']],
+ ['interval',['保養週期','除氣腔室每','週期']],
  ['pm kit p/n',['料號']],
  ['lightly dampen',['稍微沾濕']],
  ['upper region',['上半部','上部區域']],
  ['inspection',['檢查']],
  ['missed',['漏掉','遺漏']],
- ['critical step',['重要的步驟','關鍵步驟']],
+ ['critical step',['重要的步驟','關鍵步驟','關鍵的步驟']],
+ ['final wipe procedure',['最後一道擦拭']],
  ['before & after',['前後對照','前後']],
  ['before and after',['前後對照','前後']],
 
@@ -91,4 +92,17 @@ export function pdfEmphasisPlan(runs,translation){
    if(known)return {base,spans};
  }
  return null;
+}
+
+// Keep a link and any PDF annotation on its original coordinates. Only the
+// translated prefix is eligible to be painted, never the URL glyphs.
+export function pdfTrailingLinkPlan(runs,translation){
+ if(runs.length!==2||runs.some(x=>!x))return null;
+ const [lead,link]=runs,url=link.text.trim();
+ if(!/^https?:\/\/[a-z0-9.-]+(?:[:/?#][^\s<>"'，。：；!?]*)?$/iu.test(url)||
+    /https?:\/\//iu.test(lead.text)||translation.split(url).length!==2||!translation.endsWith(url))return null;
+ const prefix=translation.slice(0,-url.length).trimEnd();
+ if(!/[\p{Script=Han}]/u.test(prefix)||/https?:\/\//iu.test(prefix)||
+    ![lead.x,lead.w,link.x].every(Number.isFinite)||lead.w<20||link.x-lead.x-lead.w<1.1)return null;
+ return {prefix,x:lead.x,w:lead.w};
 }

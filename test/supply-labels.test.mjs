@@ -208,3 +208,9 @@ test('short maintenance labels and exact kit codes are translated or retained de
  }
  assert.equal((await renderText('HT4500-LAMHP1',terms,noModel,{maintenanceContext:true})).text,'HT4500-LAMHP1');
 });
+
+test('compact paired consumable heading retains both original brands',async()=>{
+ const source='MiraWIPES® and MiraSWABS®', full=(await renderText(source,terms,noModel)).text;
+ assert.equal(compactPdfHeading(source,full),'MiraWIPES® 無塵布與 MiraSWABS® 棉棒');
+ assert.equal(compactPdfHeading(source,full+'，請另備一袋'),null);
+});

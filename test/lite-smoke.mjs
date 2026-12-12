@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import fs from 'node:fs/promises';
 import {stat} from 'node:fs/promises';
-import {PDFDocument,PDFName,StandardFonts,degrees,rgb} from 'pdf-lib';
+import {PDFDocument,PDFName,PDFString,StandardFonts,degrees,rgb} from 'pdf-lib';
 import {makeWorkspace} from '../src/workspace.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import assert from 'node:assert/strict';
@@ -255,6 +255,34 @@ try{
  const wipePdf=await PDFDocument.load(await fs.readFile(await (await wipeFile).path()));
  assert.ok(wipePdf.getPages()[0].node.Resources().lookup(PDFName.of('XObject')));
  assert.doesNotMatch(await learning.locator('#status').textContent(),/操作指令保留英文/u);
+
+ const linkPdf=await PDFDocument.create(),lp=linkPdf.addPage([650,220]);
+ const lf=await linkPdf.embedFont(StandardFonts.Helvetica),lb=await linkPdf.embedFont(StandardFonts.HelveticaBold);
+ const linkUrl='https://example.invalid/learn/',linkLead='Watch the instructional video at';
+ lp.drawText('AMAT ENDURA PVD DEGAS CHAMBER PM PROCEDURE:',{x:20,y:180,font:lf,size:12});
+ lp.drawText(linkLead,{x:20,y:100,font:lf,size:13});
+ const urlX=25+lf.widthOfTextAtSize(linkLead,13);
+ lp.drawText(linkUrl,{x:urlX,y:100,font:lb,size:13,color:rgb(0,.34,.65)});
+ const rect=[urlX,97,urlX+lb.widthOfTextAtSize(linkUrl,13),113];
+ const annot=linkPdf.context.register(linkPdf.context.obj({Type:'Annot',Subtype:'Link',Rect:rect,Border:[0,0,0],A:{S:'URI',URI:PDFString.of(linkUrl)}}));
+ lp.node.set(PDFName.of('Annots'),linkPdf.context.obj([annot]));
+ await learning.locator('#memory-import').setInputFiles({name:'verified-link.json',mimeType:'application/json',
+   buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{
+     scope:'fab:amat-endura-degas',source:linkLead+' '+linkUrl,translation:'觀看操作示範影片：'+linkUrl
+   }]}))});
+ await learning.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'));
+ await learning.locator('#file').setInputFiles({name:'pdf-link-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await linkPdf.save())});
+ await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('pdf-link-example.pdf')),null,{timeout:12000});
+ const linkFile=learning.waitForEvent('download');
+ await learning.locator('#save').click();
+ const renderedLink=await PDFDocument.load(await fs.readFile(await (await linkFile).path()));
+ const poly=renderedLink.getPages()[0].node.Annots().lookup(0);
+ assert.equal(poly.lookup(PDFName.of('Rect')).toString(),linkPdf.context.lookup(annot).lookup(PDFName.of('Rect')).toString());
+ assert.equal(poly.lookup(PDFName.of('A')).lookup(PDFName.of('URI')).decodeText(),linkUrl);
+ const linkReport=learning.waitForEvent('download');
+ await learning.locator('#layout-report').click();
+ const linkNotes=JSON.parse(await fs.readFile(await (await linkReport).path(),'utf8'));
+ assert.ok(linkNotes.some(x=>x.reason==='僅套印網址前的譯文，網址與連結位置不動'),JSON.stringify(linkNotes));
 
  await learning.locator('#memory-clear').dispatchEvent('click');
  await learning.locator('#learning-clear').dispatchEvent('click');

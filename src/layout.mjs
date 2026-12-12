@@ -1,4 +1,4 @@
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
@@ -534,6 +534,35 @@ async function pdf(buffer,progress,allowOcr){
           await getPageProof();
           await loadRenderedFontNames();
           const styleFont=(size,style)=>(style?.italic?'italic ':'')+(style?.bold?'bold ':'')+font(size);
+          if(t.boxes.length===1){
+            const box=t.boxes[0],runs=styledRuns(box),link=pdfTrailingLinkPlan(runs,t.tr);
+            if(link){
+              const inkBox={...box,x:link.x,w:link.w,
+                styleRuns:box.styleRuns.slice(0,1)};
+              const cw=Math.ceil((inkBox.w+.4)*scale),ch=Math.ceil(inkBox.h*1.12*scale);
+              const style=await styleAt(inkBox,cw,ch,scale,null);
+              if(style){
+                const ratio=[1,.93,.86,.79,.72,.65].find(q=>{
+                  m.font=styleFont(box.h*q,style);
+                  return box.h*q>=4.8&&m.measureText(link.prefix).width<=cw-.8;
+                });
+                if(ratio){
+                  c.width=cw;c.height=ch;
+                  const g=c.getContext('2d');
+                  g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,cw,ch);
+                  g.font=styleFont(box.h*ratio,style);g.fillStyle=style.ink;g.textBaseline='alphabetic';
+                  g.fillText(link.prefix,.2,ch*.79);
+                  const png=await new Promise(r=>c.toBlob(r,'image/png'));
+                  if(png){
+                    const img=await out.embedPng(new Uint8Array(await png.arrayBuffer()));
+                    page.drawImage(img,{x:inkBox.x,y:box.y-box.h*.22,width:cw/scale,height:ch/scale});
+                    layout.push({page:s.p,state:'adjusted',reason:'僅套印網址前的譯文，網址與連結位置不動',source:t.orig,translation:t.tr});
+                    continue;
+                  }
+                }
+              }
+            }
+          }
           let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
           const highlightTokens=(text)=>emphasis?.spans.reduce((pieces,span)=>pieces.flatMap(k=>k.includes(span.target)?
             k.split(span.target).flatMap((v,i)=>i===0?[v]:[span.target,v]):[k]),[text]).filter(Boolean)??[text];
