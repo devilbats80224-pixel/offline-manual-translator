@@ -20,3 +20,30 @@ test('Pages publishes only the exact tested full bundle and its release identity
   await assert.rejects(stagePages(bundle,out,'abc'),/commit/u);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('Pages retry names isolate attempts and the exact uploaded ID must become visible', async()=>{
+ const mod=await import('../scripts/stage-pages.mjs');
+ const publishName=mod.pagesArtifactName??(()=> 'github-pages');
+ const wait=mod.waitForPagesArtifact??(async()=>null);
+ const first=publishName('48941047893','1'), second=publishName('48941047893','2');
+ assert.notEqual(first,second,'GitHub Pages must not see two same-named artifacts after a retry');
+ const old={name:first,id:81,expired:false,size_in_bytes:900};
+ const current={name:second,id:82,expired:false,size_in_bytes:900};
+ const responses=[[old],[old,current]];
+ const delays=[];
+ assert.equal(await wait({name:second,id:'82',read:async()=>responses.shift(),sleep:async d=>delays.push(d),delays:[0,7]}),current);
+ assert.deepEqual(delays,[7]);
+ await assert.rejects(wait({name:second,id:'82',read:async()=>[current,{...current,id:99}],delays:[0]}),/multiple/i);
+ await assert.rejects(wait({name:second,id:'82',read:async()=>[old,{...current,id:99}],delays:[0]}),/unexpected/i);
+ await assert.rejects(wait({name:second,id:'82',read:async()=>[{...current,expired:true}],delays:[0]}),/expired/i);
+});
+
+test('CI hands off one attempt-scoped artifact name across upload, visibility check and deploy',async()=>{
+ const raw=await readFile(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
+ const job=raw.split('  pages-deploy:')[1];
+ assert.match(job,/id: pages-artifact-name/u);
+ assert.match(job,/uses: actions\/upload-pages-artifact@v4\n        with:\n          name: \$\{\{ steps\.pages-artifact-name\.outputs\.name \}\}/u);
+ assert.match(job,/PAGE_ARTIFACT_ID:\s+\$\{\{ steps\.pages-upload\.outputs\.artifact_id \}\}/u);
+ assert.match(job,/uses: actions\/deploy-pages@v4\n        id: deployment\n        with:\n          artifact_name: \$\{\{ steps\.pages-artifact-name\.outputs\.name \}\}/u);
+ assert.match(job,/Read back the deployed release and exact page bytes/u);
+});
