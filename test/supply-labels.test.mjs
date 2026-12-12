@@ -319,3 +319,15 @@ test('pen and belt are separate roles, and local cleaning is not a reuse authori
  assert.match(guide.get('HT4536DW-1'),/可更換.*接觸/u);
  assert.match(guide.get('HT4754'),/同一次保養.*不代表.*下一次/u);
 });
+
+test('verified chamber purpose yields a plain operation only in its matching Endura module',async()=>{
+ const d='fab:amat-endura-degas',p='fab:amat-endura-preclean';
+ const moisture='Heat the wafer to remove adsorbed moisture before deposition';
+ const oxide='Remove native oxide from the wafer surface before deposition';
+ assert.equal((await renderText(moisture,terms,noModel,{chamberScope:d})).text,'鍍膜前，先加熱晶圓，把吸附在上面的水分去除。');
+ assert.equal((await renderText(oxide,terms,noModel,{chamberScope:p})).text,'鍍膜前，先把晶圓表面自然形成的氧化層去除。');
+ for(const [eng,scope] of [[moisture,p],[oxide,d],[oxide,'fab'],[oxide,'litho'],[oxide.replace('native oxide','buildup'),p]]){
+  const r=await renderText(eng,terms,async()=>null,{chamberScope:scope});
+  assert.notEqual(r.verifiedProcedure,true,eng+' '+scope);
+ }
+});

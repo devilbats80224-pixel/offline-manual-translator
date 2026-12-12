@@ -1,3 +1,4 @@
+import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
@@ -222,7 +223,7 @@ function independentSentences(source){
     &&(!i||!(/\b(?:it|they|them|this|that|these|those|above|below|former|latter|same|then|otherwise|instead|continue|repeat)\b/iu.test(x)
              ||/^(?:after|before|until|unless|if|while|when|and|or|but|only)\b/iu.test(x))))?sentences:[];
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true}={}) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true,chamberScope=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
@@ -238,7 +239,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
-  const native=renderControlSettings(source)??readProcedureZh(source);
+  const native=renderControlSettings(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);
@@ -274,7 +275,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
-    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry});
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
@@ -284,7 +285,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(caption){
     const known=readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
-    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry});
+    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }
@@ -313,7 +314,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     if(sentences.length){
       const result=[];
       for(const sentence of sentences){
-        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false});
+        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope});
         if(part.untranslated||!/[\p{Script=Han}]/u.test(part.text))break;
         result.push(part);
       }
@@ -330,9 +331,9 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
 }
 // Revalidate saved PDF procedure text independently, without a model. Do
 // not trust a snapshot to label arbitrary operation prose as verified.
-export async function verifySavedProcedure(source,candidate,terms){
+export async function verifySavedProcedure(source,candidate,terms,options={}){
  try{
-   const result=await renderText(source,terms,()=>{throw Error('Not a verified procedure');});
+   const result=await renderText(source,terms,()=>{throw Error('Not a verified procedure');},options);
    return result.verifiedProcedure===true&&result.text===candidate;
  }catch{return false;}
 }

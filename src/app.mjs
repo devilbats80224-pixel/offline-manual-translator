@@ -1,4 +1,5 @@
 import {semiconductorNames} from './semiconductor-names.mjs';
+import {chamberContexts,detectDocumentChamber} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
@@ -32,6 +33,11 @@ function fillBundledReference(){
    link.href=row.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=row.evidence;
    li.append(link);return li;
  }));
+ $('reference-chambers').replaceChildren(...chamberContexts.map(row=>{
+   const li=document.createElement('li'),link=document.createElement('a');
+   li.append(row.machine+'／'+row.module+'：'+row.role+' '+row.boundary+' ');
+   link.href=row.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=row.source;li.append(link);return li;
+ }));
  list('reference-parts',bundledConsumableGuide);
  list('reference-procedures',cleaningPhraseGuide);
 }
@@ -44,6 +50,7 @@ const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=S
 $('terms').value=glossarySeed;
 const localCache=new Map();
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
+const chamberScopeFor=j=>scopeFor(j)==='fab'?j?.contextChamber?.scope??null:null;
 const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?.includes(':')?j.correctionScope:fileCorrectionScope(scopeFor(j),j?.doc?.fileDigest);
 // A fresh browser never retains or reads document-derived text unless the
 // owner opts in for that specific feature. Imported corrections are usable in
@@ -260,6 +267,9 @@ function showCurrent(){
   if(compareJob&&compareJob!==j)closeComparison();
   $('filename').textContent=j?.file.name??'尚未選擇文件';
   $('notes').textContent=j?.error??(j?.doc?.notes?(($('profile').value==='auto'&&$('terms').value===defaultTerms('auto')?'辨識用語：'+(j.profile==='litho'?'黃光／量測':'共用設備／薄膜')+'。':'')+j.doc.notes):'');
+  const chamber=chamberScopeFor(j)?j.contextChamber:null;
+  $('chamber-context').hidden=!chamber;
+  $('chamber-context').textContent=chamber?'腔室用途：'+chamber.machine+'／'+chamber.module+'。'+chamber.role:'';
   $('results').replaceChildren(...(j?.sections??[]).map(s=>card(s,j)));
   $('ocr-results').replaceChildren(...(j?.imageSections??[]).map(s=>card(s)));
   $('repair-results').replaceChildren(...(j?.repairs??[]).map(repairCard).map(s=>card(s)));
@@ -476,6 +486,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.profile=detectDocumentProfile(j.doc.sections);
     j.docConsumables=deriveConsumableTerms(j.doc.sections);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
+    j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     if(automatic){
      j.autoOcr=!__LITE__&&!!j.doc.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);
      const key=await repeatLookupKey(j);
@@ -504,7 +515,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       else if(receipt[i].unresolved?.[k])j.incomplete=(j.incomplete??0)+1;
       else if(preserveInstruction(u.text)){
         receipt[i].caution=true;
-        if(j.doc.renderComparison&&(isReviewedCorrection(corrections,memoryScopeFor(j),u.text,receipt[i].result[k])||await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms)))u.put(receipt[i].result[k]);
+        if(j.doc.renderComparison&&(isReviewedCorrection(corrections,memoryScopeFor(j),u.text,receipt[i].result[k])||await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms,{chamberScope:chamberScopeFor(j)})))u.put(receipt[i].result[k]);
         else j.protected=(j.protected??0)+1;
       }
       else u.put(receipt[i].result[k]);
@@ -602,7 +613,7 @@ async function translateJobs(selection=jobs){
         let caution=false,review=false;
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         for(const u of s.units){
-          const cacheKey=JSON.stringify([memoryScopeFor(j),maintenance,u.text]);
+          const cacheKey=JSON.stringify([memoryScopeFor(j),chamberScopeFor(j),maintenance,u.text]);
           const conflict=catalogConflict(u.text,j.docConsumables);
           const remembered=conflict?null:findScopedCorrection(corrections,memoryScopeFor(j),u.text);
           if(remembered!==null)j.memoryHits=(j.memoryHits??0)+1;
@@ -611,7 +622,7 @@ async function translateJobs(selection=jobs){
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>session.translate(x,{signal:halt.signal}),{maintenanceContext:maintenance}));
+              pieces.push(await renderText(part,terms,x=>session.translate(x,{signal:halt.signal}),{maintenanceContext:maintenance,chamberScope:chamberScopeFor(j)}));
             }
             a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution),verifiedProcedure:pieces.length===1&&pieces[0].verifiedProcedure===true};
             const rejected=pieces.find(x=>x.untranslated);
@@ -758,8 +769,8 @@ $('workspace-open').onchange=async e=>{
   try{
     const state=await readWorkspace(f);
     jobs=[];current=null;localCache.clear();
-    for(const j of state.jobs)await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary,j.repairs);
     $('profile').value=lastPreset=state.preset;$('terms').value=state.glossary;
+    for(const j of state.jobs)await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary,j.repairs);
     status('已讀回本機快照，可以切換文件或繼續翻譯。');
   }catch(e){status('快照無法讀回：'+e.message,true);}
   finally{loading=false;redraw();if($('status').dataset.bad!=='true')openPdfPreview(current,{automatic:true});}
