@@ -227,6 +227,11 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
+  if(/^[*•]\s*[A-Za-z]/u.test(fragment)
+     &&[...fragment.matchAll(/(?:^|\s)[*•]\s*(?=[A-Za-z])/gu)].length>=3
+     &&/\b(?:electrical connectors?|control cables?|oxygen system|hydraulic actuators?|rubber seals?)\b/iu.test(fragment)){
+    return {text:source,caution:true,review:true,untranslated:true,issue:'dense-technical-exclusion-list'};
+  }
   if(/^(?:\d{1,3}[.)]{1,2}\s+)?(?:identify the area that needs the|allow [A-Z][A-Z\d-]{1,32}(?:[®™℠])?\s+[A-Z\d][A-Z\d-]{0,12}\s+to)$/iu.test(fragment)
      ||/^[A-Z][A-Z\d-]{1,32}[®™℠]\s+[A-Z\d][A-Z\d-]{0,12}\s+to be removed from\.$/iu.test(fragment)){
     return {text:source,caution:true,review:true,untranslated:true,issue:'incomplete-photo-instruction'};

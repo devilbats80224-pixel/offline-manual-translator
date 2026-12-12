@@ -885,3 +885,13 @@ test('cured coating is a physical state and split photo instructions stay origin
  const prefix='1.) Identify the area that needs the';
  assert.equal((await renderText(prefix,fab,model)).text,prefix);
 });
+
+test('a merged safety-sensitive exclusion list is retained instead of translating wrong items',async()=>{
+ const model=async()=> '電流表和一根電線';
+ const list='* Electrical Connectors * Sliding Joints * Control Cables * Rubber Seals';
+ const result=await renderText(list,fab,model);
+ assert.equal(result.text,list);
+ assert.equal(result.untranslated,true);
+ const simple=await renderText('* Cleaning cloth',fab,model);
+ assert.notEqual(simple.issue,'dense-technical-exclusion-list');
+});
