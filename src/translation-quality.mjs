@@ -2,6 +2,7 @@ import {checkControlSettings} from './control-settings.mjs';
 import {contextualIssues} from './contextual-terms.mjs';
 // These narrow checks catch known errors, not general translation correctness.
 const figures=x=>[...x.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1')
+ .replace(/(?<![A-Za-z0-9])(\d+)(?:st|nd|rd|th)(?=\s+generation\b|\s*(?:and|&)\s*\d+(?:st|nd|rd|th)\s+generation\b)/giu,'$1')
  .replace(/(?<![A-Za-z0-9])(\d+(?:\.\d+)?)(?=(?:nm|mm|cm|µm|um|bar|kPa|MPa|sccm|W|kV|V|mA|Hz)\b)/gu,'$1 ')
  .matchAll(/(?<![A-Za-z0-9])[-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?(?![A-Za-z0-9])/gu)]
  .map(v=>v[0].toLowerCase().replace('−','-')).sort().join('|');

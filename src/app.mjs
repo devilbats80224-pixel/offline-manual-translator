@@ -6,6 +6,7 @@ import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,dr
 import {maintenanceContext} from './translation-quality.mjs';
 import {openLayout} from './layout.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
+import {deriveConsumableTerms} from './document-consumables.mjs';
 import {boxFromPoints,repairNotes,repairCard} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,findScopedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
@@ -87,6 +88,11 @@ const finished=j=>!!j?.doc && !j.error && j.sections.length===j.doc.sections.len
 const ocrReady=j=>Boolean(j?.doc?.scanIllustrations && j.imageSections?.length===j.doc.sections.length);
 const awaitingImages=j=>Boolean(j?.autoOcr&&!ocrReady(j));
 const activeGlossary=j=>$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')?defaultTerms(j.profile):$('terms').value;
+const termsFor=(j,stamp=activeGlossary(j))=>{
+ const terms=parseGlossary(stamp);
+ for(const [key,value] of j.docConsumables??[])if(!terms.has(key))terms.set(key,value);
+ return terms;
+};
 const repeatPref=repeatKey+'.enabled';
 try{$('repeat-enabled').checked=localStorage.getItem(repeatPref)!=='off';}catch{}
 $('repeat-enabled').onchange=()=>{
@@ -407,6 +413,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   try{
     j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__,identify:true});
     j.profile=detectDocumentProfile(j.doc.sections);
+    j.docConsumables=deriveConsumableTerms(j.doc.sections);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
     if(automatic){
      j.autoOcr=!__LITE__&&!!j.doc.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);
@@ -425,7 +432,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       const s=j.doc.sections[i],r=receipt[i];
       if(!s||r.label!==s.label||s.units.length!==r.lines.length||s.units.some((u,k)=>u.text!==r.lines[k]))throw Error('快照與重新匯入的原文無法逐段對上。');
     }
-    const restoreTerms=receipt.length?parseGlossary(glossary||activeGlossary(j)):null;
+    const restoreTerms=receipt.length?termsFor(j,glossary||activeGlossary(j)):null;
     for(let i=0;i<receipt.length;i++)for(const [k,u] of j.doc.sections[i].units.entries()){
       if(receipt[i].unresolved?.[k])j.incomplete=(j.incomplete??0)+1;
       else if(preserveInstruction(u.text)){
@@ -511,7 +518,7 @@ async function translateJobs(selection=jobs){
   cancelled=false;halt=new AbortController();
   try{
     for(const j of pending){
-      const stamp=activeGlossary(j),terms=parseGlossary(stamp);
+      const stamp=activeGlossary(j),terms=termsFor(j,stamp);
       let cache=localCache.get(stamp);if(!cache){cache=new Map();localCache.set(stamp,cache);}
       if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.memoryHits=0;j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;redraw();
@@ -577,7 +584,7 @@ async function scanImageRange(job,first,last,consume,stopped){
 async function translateImages(j,prefetch=null){
   if(__LITE__||loading||running||!session||!j?.doc?.scanIllustrations)return;
   const stamp=activeGlossary(j);
-  let terms;try{terms=parseGlossary(stamp);}catch(e){status(e.message,true);return;}
+  let terms;try{terms=termsFor(j,stamp);}catch(e){status(e.message,true);return;}
   closeComparison();j.compareExport=null;
   if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;if(!prefetch)j.imageScanned=0;}
   if(j.imageSections.length===j.doc.sections.length){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}

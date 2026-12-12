@@ -658,3 +658,48 @@ test('unrecognized bounds, connectors and hardware never use the shortcut',async
    assert.equal(result.untranslated,true,source);
  }
 });
+
+test('cleaning procedures bind the fluid, tool, action, location and prerequisite without model calls',async()=>{
+ const noModel=async()=>{throw Error('This cleaning pattern must not invoke the model');};
+ const cases=[
+  ['After vacuuming the Preclean Chamber, perform a complete wipe of the chamber using additional IPA saturated MiraWIPE.','預清洗腔室（Preclean Chamber）吸塵完成後，再取以異丙醇（IPA）浸透的超細纖維無塵布（MiraWIPE），將整個腔室擦拭一遍。'],
+  ['When the entire Process Chamber has been scrubbed, saturate a single MiraWIPE with DI water and wipe throughout the entire Process Chamber.','製程腔室（Process Chamber）整個刷洗完畢後，用去離子水（DI Water）浸透一片超細纖維無塵布（MiraWIPE），將製程腔室（Process Chamber）擦拭一遍。'],
+  ['Use ScrubWRIGHT Pen to clean the three lift ring inserts along the edge of the Heater Assembly.','用腔室細部清潔研磨筆（ScrubWRIGHT Pen）清潔加熱器總成（Heater Assembly）邊緣的三個升降環嵌件。'],
+  ['Fig 7: IPA saturated MiraWIPE wiping out entire Preclean Chamber','圖 7：使用以異丙醇（IPA）浸透的超細纖維無塵布（MiraWIPE），擦遍預清洗腔室（Preclean Chamber）。'],
+  ['Fig 8: Scrubbing heavy build-up along the edges of Heater Assembly','圖 8：刷除加熱器總成（Heater Assembly）邊緣厚積的沉積物。'],
+ ];
+ for(const [source,result] of cases)assert.equal((await renderText(source,fab,noModel)).text,result,source);
+});
+test('cleaning shortcut does not adopt an unknown solvent, unmatched module or unsupported qualifier',async()=>{
+ for(const text of [
+  'After vacuuming the Preclean Chamber, perform a complete wipe of the chamber using additional acetone saturated MiraWIPE.',
+  'When the entire Process Chamber has not been scrubbed, saturate a single MiraWIPE with DI water and wipe throughout the entire Process Chamber.',
+  'When the entire Process Chamber has been scrubbed, saturate a single MiraWIPE with DI water and wipe throughout the entire Transfer Chamber.',
+  'Use ScrubWRIGHT Pen to clean the three lift ring inserts along the edge of the Heater Assembly only after release.',
+ ]){
+  let invoked=false;const result=await renderText(text,fab,async()=>{invoked=true;return '';});
+  assert.equal(result.verifiedProcedure,undefined,text);assert.ok(invoked,text);
+ }
+});
+
+test('equipment generation differences are checked numerically without rejecting correct caption translations',()=>{
+ const source='View the 1st and 3rd generation heater assemblies (Fig 7).';
+ assert.deepEqual(translationIssues(source,'查看第 1 代與第 3 代加熱器總成（見圖 7）。'),[]);
+ assert.ok(translationIssues(source,'查看第 1 代與第 2 代加熱器總成（見圖 7）。').includes('number-mismatch'));
+ assert.ok(translationIssues(source,'查看第 1 代與第 3 代加熱器總成（見圖 8）。').includes('number-mismatch'));
+});
+
+test('verified full consumable numbers reuse across pages and never match by prefix',async()=>{
+ const {deriveConsumableTerms}=await import('../src/document-consumables.mjs');
+ const sections=(...pages)=>pages.map(p=>({units:p.map(text=>({text}))}));
+ const current=deriveConsumableTerms(sections(
+  ['Known pairing: HT4536D 360 Grit Diamond ScrubPAD.','Use HT4536DW-1 360 Grit Diamond ScrubBELT on the tool.'],
+  ['HT4536D','HT4536DW-1','HT4536DW-10']));
+ const merged=new Map([...fab,...current]);
+ const engine=async()=>{throw Error('Known full SKU should never call the model');};
+ assert.match((await renderText('HT4536D',merged,engine)).text,/鑽石研磨墊.*HT4536D/u);
+ assert.match((await renderText('HT4536DW-1',merged,engine)).text,/鑽石研磨帶.*HT4536DW-1/u);
+ assert.equal(current.has('ht4536dw-10'),false);
+ const conflict=deriveConsumableTerms(sections(['HT4536D Diamond ScrubPAD','HT4536D UltraSOLV Sponge']));
+ assert.equal(conflict.has('ht4536d'),false);
+});

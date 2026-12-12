@@ -31,6 +31,10 @@ export function pdfFontTraits(font){
 const emphasisPhrases=new Map([
  ['safety guidelines',['安全規範']],
  ['safety precautions',['安全注意事項','安全防護措施']],
+ ['recovery time',['機台恢復時間','機台恢復需','恢復時間']],
+ ['interval',['保養週期','除氣腔室每']],
+ ['pm kit p/n',['料號']],
+
 ]);
 export function pdfEmphasisPlan(runs,translation){
  if(!runs.length||runs.some(x=>!x||typeof x.text!=='string'))return null;
@@ -38,12 +42,21 @@ export function pdfEmphasisPlan(runs,translation){
  if(!clean.length)return null;
  const style=x=>({bold:Boolean(x.bold),italic:Boolean(x.italic)});
  const same=(a,b)=>a.bold===b.bold&&a.italic===b.italic;
- const base=style(clean[0]);
+ const weight=new Map();
+ for(const part of clean){
+   const x=style(part),key=String(+x.bold)+String(+x.italic);
+   const v=weight.get(key)??{weight:0,style:x};
+   v.weight+=(part.text.match(/[\p{L}\d]/gu)??[]).length;weight.set(key,v);
+ }
+ const base=[...weight.values()].sort((a,b)=>b.weight-a.weight)[0].style;
  const spans=[];
  for(const run of clean){
    const traits=style(run);
    if(same(traits,base))continue;
-   const options=emphasisPhrases.get(run.text.trim().toLowerCase())??[];
+   const text=run.text.trim();
+   const figure=text.match(/^fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?)*)(?:\s*[:：.])?$/iu);
+   const part=/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(text)?text:null;
+   const options=figure?['圖 '+figure[1].split(/\s*(?:&|and|,)\s*/giu).join('、')+'：', '圖 '+figure[1].split(/\s*(?:&|and|,)\s*/giu).join('、')]:part?[part]:emphasisPhrases.get(text.toLowerCase().replace(/[:：]$/u,''))??[];
    const target=options.find(t=>translation.split(t).length===2);
    if(!target||spans.some(s=>s.target===target))return null;
    spans.push({target,...traits});

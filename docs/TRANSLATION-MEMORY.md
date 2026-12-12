@@ -24,3 +24,9 @@
 ## 同一份原檔重新選取
 
 同一個瀏覽器最多暫存最近三份完整處理結果。必須重新選取相同的原始檔，且原檔指紋、程式版本、術語及已確認譯文完全相同；只有檔名相同不會命中。只留譯文與 OCR 記錄，不保存原始檔、版面圖片或手動框選補譯；草稿標記不會變成已認證的譯文。可在「同檔快速再開」關閉或清除。這與首次翻未知手冊的速度是兩回事。
+
+## 料號與清潔句型
+
+- 料號以完整值比對，保留包裝後綴。文件印出的料號與產品名稱配對可在同一本各頁使用；同號印出不同產品、規格互相矛盾時不推斷。
+- 已從供應商核對的配對，可在該供應商手冊跨機型使用。來源：[Foamtec 研磨墊](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubpad/)、[研磨筆與研磨帶](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubwright/)、[清潔海綿](https://www.foamtecintlwcc.com/products/cleanroom-sponges/foam/ultrasolv-sponge/)、[腔室清潔套件](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubkits/)。
+- 清潔句型中，部件、工具、液體與前置動作各有獨立欄位。能共用的是已確認的語意規則；不會將前一本手冊的 IPA、去離子水、順序或機型當成這一本的值。

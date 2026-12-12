@@ -1,0 +1,46 @@
+import {cleaningTool} from './supply-labels.mjs';
+
+// Full manufacturer part numbers verified against catalogues and supplier manuals.
+// Entries include the packaging suffix; the value never invents a pack count.
+const foamtec=new Map([
+ ['ht4536d','360 Grit Diamond ScrubPAD®'],
+ ['ht4754','UltraSOLV® Sponge'],
+ ['ftpen-1','ScrubWRIGHT® Pen'],
+ ['ht5790s-25','MiraWIPE®'],
+ ['ht1511fc-5','MiraSWABS®'],
+]);
+// Find an explicitly printed full SKU immediately followed by a known product
+// family. Never infer from a prefix, vendor mention, or neighbouring sentence.
+const pair=/(?<![A-Za-z0-9-])([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})[\t ]+((?:\d+ Grit )?Diamond Scrub(?:PAD|BELT)[®™]?|ScrubWRIGHT[®™]?\s+Pen|UltraSOLV[®™]?\s+(?:Sponge|Swabs?|Foam Wipers?|Wipers?)|MiraWIPE(?:S)?[®™]?|MiraSWAB(?:S)?[®™]?|CushionPAD[®™]?)(?![A-Za-z0-9-])/giu;
+const ids=/(?<![A-Za-z0-9-])[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}(?![A-Za-z0-9-])/giu;
+const canonical=s=>s.toLowerCase().replace(/[®™]/gu,'').replace(/^\d+\s+grit\s+/u,'').replace(/(?:swabs|wipers|wipes)$/u,x=>x.slice(0,-1)).replace(/\s+/gu,' ');
+const gritOf=x=>x.match(/^(\d+)\s+grit\b/iu)?.[1];
+export function deriveConsumableTerms(sections){
+ const known=new Map(),conflicts=new Set(),seen=new Set();
+ const publisher=sections.slice(0,3).some(page=>page.units.some(x=>/\b(?:foamtecintlwcc\.com|foamtec international)\b/iu.test(x.text)));
+ for(const section of sections){
+  for(const item of section.units){
+   if(publisher)for(const id of item.text.matchAll(ids))seen.add(id[0].toLowerCase());
+   for(const [,sku0,product] of item.text.matchAll(pair)){
+    const sku=sku0.toUpperCase(),key=sku.toLowerCase();
+    const family=canonical(product),grit=gritOf(product);
+    if(conflicts.has(key))continue;
+    const last=known.get(key);
+    if(last&&(last.family!==family||last.grit&&grit&&last.grit!==grit)){
+      known.delete(key);conflicts.add(key);continue;
+    }
+    const label=cleaningTool(product);
+    if(label&&(!last||!last.grit&&grit))known.set(key,{family,grit,display:label+'（'+sku+'）'});
+   }
+  }
+ }
+ if(publisher)for(const [key,verified] of foamtec){
+  if(!seen.has(key)||conflicts.has(key))continue;
+  const present=known.get(key);
+  if(present&&(present.family!==canonical(verified)||present.grit&&gritOf(verified)&&present.grit!==gritOf(verified))){
+   known.delete(key);continue;
+  }
+  if(!present){const label=cleaningTool(verified);if(label)known.set(key,{display:label+'（'+key.toUpperCase()+'）'});}
+ }
+ return new Map([...known].map(([key,v])=>[key,v.display]));
+}

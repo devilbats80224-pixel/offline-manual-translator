@@ -27,3 +27,14 @@ test('known emphasis follows the corresponding translated words, not their old h
  assert.deepEqual(a.spans,[{target:'安全規範',bold:true,italic:false}]);
  assert.equal(pdfEmphasisPlan([{text:'Before work ',...normal},{text:'unknown emphasis',...bold}],'作業前確認。'),null);
 });
+
+test('figure prefixes and equipment part IDs keep their emphasis without making the whole translated line bold',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const norm={bold:false,italic:false};
+ const a=pdfEmphasisPlan([{text:'Fig 1 & 2:',bold:true},{text:' Removing the heater lift ring',...norm}],'圖 1、2：拆下除氣加熱器的升降環。');
+ assert.equal(a?.base.bold,false);
+ assert.deepEqual(a?.spans,[{target:'圖 1、2：',bold:true,italic:false}]);
+ const b=pdfEmphasisPlan([{text:'Use the cleaning supply ',...norm},{text:'HT9423',bold:true}],'使用 HT9423 防護墊。');
+ assert.equal(b?.spans[0]?.target,'HT9423');
+ assert.equal(pdfEmphasisPlan([{text:'Use the cleaning supply ',...norm},{text:'HT9423',bold:true}],'使用 HT9424 防護墊。'),null);
+});
