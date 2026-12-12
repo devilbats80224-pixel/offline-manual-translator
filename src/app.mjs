@@ -305,7 +305,10 @@ function viewText(side){
 $('view-source').onclick=()=>viewText('source');
 $('view-translation').onclick=()=>viewText('translation');
 function closeComparison(){
+  const j=compareJob;
   compareTicket++;compareJob=null;$('pdf-compare').hidden=true;setRegionMode(false);
+  void j?.doc.closeComparison?.();
+  for(const id of ['pdf-compare-before','pdf-compare-after'])$(id).width=$(id).height=0;
 }
 $('pdf-compare-close').onclick=closeComparison;
 function applySplit(){$('pdf-compare-stage').style.setProperty('--split',$('pdf-compare-range').value+'%');}
@@ -429,8 +432,10 @@ async function renderComparisonPage(){
   stage.dataset.ready='false';delete stage.dataset.page;setRegionMode(false);
   $('pdf-compare-note').textContent='正在本機準備第 '+p+' 頁…';
   try{
-    const pdf=await exportResult(j),cs=[document.createElement('canvas'),document.createElement('canvas')];
-    await j.doc.renderComparison(p,cs,pdf.blob);
+    const pdf=await exportResult(j);
+    if(ticket!==compareTicket||compareJob!==j)return;
+    const cs=[document.createElement('canvas'),document.createElement('canvas')];
+    if(!await j.doc.renderComparison(p,cs,pdf.blob))return;
     if(ticket!==compareTicket||compareJob!==j)return;
     for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
       cs[i].id=id;$(id).replaceWith(cs[i]);

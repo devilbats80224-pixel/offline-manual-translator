@@ -267,6 +267,33 @@ try {
    'Translated PDF underline should not run past its translated heading: '+JSON.stringify(decorations));
 
  assert.equal(await page.locator('#pdf-compare-note').textContent(),'預覽的是實際 PDF 匯出版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。');
+ const pageTwoPixels=await page.locator('#pdf-compare-after').evaluate(x=>x.toDataURL());
+ await page.evaluate(()=>{
+   const original=Blob.prototype.arrayBuffer;
+   window.previewPdfReads=0;
+   Blob.prototype.arrayBuffer=function(...args){
+     if(this.type==='application/pdf')window.previewPdfReads++;
+     return original.apply(this,args);
+   };
+ });
+ for(const number of ['1','2']){
+   await page.locator('#pdf-compare-page').selectOption(number);
+   await page.waitForFunction(n=>document.getElementById('pdf-compare-stage').dataset.page===n,number,{timeout:12000});
+ }
+ assert.equal(await page.evaluate(()=>window.previewPdfReads),0,'Page flips must reuse the same exported PDF; do not read its Blob again');
+ assert.equal(await page.locator('#pdf-compare-after').evaluate(x=>x.toDataURL()),pageTwoPixels,'Returning to a page must show the same translated pixels');
+ await page.evaluate(()=>{
+   const page=document.getElementById('pdf-compare-page');
+   for(const n of ['1','2','1']){
+     page.value=n;page.dispatchEvent(new Event('change'));
+   }
+ });
+ await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',{},{timeout:12000});
+ await page.locator('#pdf-compare-close').click();
+ assert.deepEqual(await page.locator('#pdf-compare-after').evaluate(x=>[x.width,x.height]),[0,0],'Closing releases the display canvas');
+ await page.locator('#pdf-compare-open').click();
+ await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.ready==='true',{},{timeout:12000});
+ assert.equal(await page.evaluate(()=>window.previewPdfReads),1,'Reopening must reload exactly one translated PDF');
  const snapshotEvent=page.waitForEvent('download');
  await page.locator('#workspace-save').click();
  const snapshot=await snapshotEvent;
