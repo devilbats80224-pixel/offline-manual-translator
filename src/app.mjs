@@ -9,7 +9,7 @@ import {readSupplyLabel} from './supply-labels.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './document-consumables.mjs';
 import {cleaningPhraseGuide} from './cleaning-context.mjs';
-import {boxFromPoints,repairNotes,repairCard} from './region-repair.mjs';
+import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
 import {repeatKey,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
@@ -358,9 +358,9 @@ $('region-remember').onclick=()=>{
 $('region-save').onclick=()=>{
  const a=repairDraft;if(!a||regionBusy)return;
  try{
-   a.j.repairs=repairNotes([...(a.j.repairs??[]),{page:a.p,box:a.box,source:$('region-source').value.trim(),translation:$('region-translation').value.trim()}],a.j.doc.sections.length);
-   showCurrent();$('region-status').textContent='已收入第 '+a.p+' 頁補譯。下載中英對照或存本機快照可保留。';
-   repairDraft=null;setButtons();
+   a.j.repairs=rememberRepair(a.j.repairs??[],{page:a.p,box:a.box,source:$('region-source').value.trim(),translation:$('region-translation').value.trim()},a.j.doc.sections.length);
+   showCurrent();repairDraft=null;setButtons();
+   void renderComparisonPage();
  }catch(e){$('region-status').textContent=e.message;}
 };
 
@@ -391,8 +391,8 @@ $('pdf-compare-stage').addEventListener('pointerdown',e=>{
 function exportResult(j){
   if(!j.doc.renderComparison)return j.doc.export(j.imageSections);
   const key=j.sections.length+':'+(j.imageSections?.length??0);
-  if(j.compareExport?.key!==key){
-    const result={key,promise:j.doc.export(j.imageSections)};
+  if(j.compareExport?.key!==key||j.compareExport?.repairs!==j.repairs){
+    const result={key,repairs:j.repairs,promise:j.doc.export(j.imageSections,j.repairs)};
     j.compareExport=result;
     result.promise.catch(()=>{if(j.compareExport===result)j.compareExport=null;});
   }
@@ -411,7 +411,10 @@ async function renderComparisonPage(){
       cs[i].id=id;$(id).replaceWith(cs[i]);
     }
     stage.dataset.ready='true';stage.dataset.page=String(p);
-    $('pdf-compare-note').textContent=j.doc.hasEnglish?'預覽的是實際 PDF 匯出版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。':'掃描頁保留原圖；圖中文字請看對照閱讀區。';
+    const marks=(pdf.layout??[]).filter(q=>q.page===p&&q.state.startsWith('manual-image-caption'));
+    const placed=marks.filter(q=>q.state==='manual-image-caption').length,unplaced=marks.length-placed;
+    $('pdf-compare-note').textContent=(j.doc.hasEnglish?'預覽的是實際 PDF 匯出版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。':'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
+      (placed?' '+placed+' 處框選補譯已放在原圖旁。':'')+(unplaced?' '+unplaced+' 處補譯未放入 PDF，請看中英對照。':'');
     setButtons();
   }catch(e){if(ticket===compareTicket)$('pdf-compare-note').textContent='無法顯示對照：'+e.message;}
 }
