@@ -49,6 +49,12 @@ export function readProcedureZh(text) {
    const blocks=(notice?.[2]??clause).split(/\.\s+(?=[A-Z])/u);
    const matched=blocks.map(restriction);
    if(matched.every(Boolean))return (step?step+' ':'')+(notice?'注意：':'')+matched.join('');
+   // Use the original UI strings and accept only a fully identified scan plot
+   // or pair of step-height landmarks; generic Level/Meas words do not qualify.
+   const level=clause.match(/^use (Level) to level the scan plot using two areas of equal height$/iu);
+   if(level)return (step?step+' ':'')+'用 '+level[1]+'（整平），以兩塊等高區域為基準把掃描曲線調平。';
+   const measure=clause.match(/^place the two (Meas) markers at the top and bottom of the step to measure step height$/iu);
+   if(measure)return (step?step+' ':'')+'把兩個 '+measure[1]+'（量測）標記分別對準台階頂部和底部，量出階差高度。';
    const zoom=clause.match(/^use the (ZOOM IN) or (ZOOM OUT) buttons to view an image more clearly$/iu);
    if(zoom)return (step?step+' ':'')+'可按 '+zoom[1]+'（放大）或 '+zoom[2]+'（縮小），讓影像看得更清楚。';
  }

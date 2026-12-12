@@ -48,6 +48,8 @@ export const cleaningPhraseGuide=Object.freeze([
  ['刷洗後吸塵','原文明確指出要吸塵時，保留刷洗範圍與鬆動的微粒，不翻成擦拭。'],
  ['研磨墊往單一方向清理','保持海綿、研磨墊和泥狀殘渣三者的角色，不自行加力道或改耗材。'],
  ['海綿沖洗與廢液收集','只有原文寫明沖洗、擰乾與有害廢棄物容器時，才三項都寫。'],
+ ['清掉研磨墊上的殘留物','原文明確寫到單方向拉過海綿墊時，寫清楚被清潔的是研磨墊；不把兩者角色互換。'],
+ ['先吸塵再用海綿擦拭','明確是移除鬆脫微粒時，把 vacuuming 譯為吸塵，不與抽真空混用。'],
  ['裝回前準備','若原文指定先擰乾海綿或先用合規設備清理腔室，譯文不得顛倒前後。'],
 ]);
 export function renderCleaningProcedure(input){
@@ -67,6 +69,16 @@ export function renderCleaningProcedure(input){
    const sponge=/[®™]/u.test(spongeWaste[1])?'無塵清潔海綿（'+spongeWaste[1]+'）':'無塵清潔海綿';
    return '用'+cleaningLiquid(spongeWaste[2])+'沖掉'+sponge+'上的殘渣，再擰乾海綿，讓擰出的液體流進有害廢棄物容器。';
  }
+
+ // These forms are sourced from independent cleaning manuals. A motion
+ // on one listed material cannot imply reuse or a different material.
+ const padAcross=input.match(/^pull (?:the )?(ScrubPAD[®™]?) across (?:the )?(UltraSOLV[®™]?) sponge in one direction to remove (deposition|residue) from the pad$/iu);
+ if(padAcross){
+   const dirt=/^deposition$/iu.test(padAcross[3])?'沉積物':'殘留物';
+   return '把研磨墊（'+padAcross[1]+'）沿同一方向拉過 '+padAcross[2]+' 海綿墊，去掉研磨墊上沾到的'+dirt+'。';
+ }
+ const loose=input.match(/^after vacuuming the chamber, wipe it with (?:a |the )?lightly dampened (UltraSOLV[®™]?) sponge to remove loose (particles|residue)$/iu);
+ if(loose)return '先把腔室吸塵，再用微濕的 '+loose[1]+' 海綿墊擦拭，清掉鬆脫的'+(/^particles$/iu.test(loose[2])?'微粒':'殘留物')+'。';
 
  const pen=input.match(/^put (HT4536DW-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen) and,? using the same technique as (Diamond ScrubPAD[®™]?),? scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
  if(pen)return '把 '+pen[1]+' 360 號鑽石研磨帶（'+pen[2]+'）套在 '+pen[3]+' 筆身（'+pen[4]+'）上。照前面用鑽石研磨墊（'+pen[5]+'）的方式，握住筆身，用研磨帶那一端刷洗除氣腔室（'+pen[6]+'）各處的邊緣和狹窄角落。';

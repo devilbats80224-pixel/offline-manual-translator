@@ -76,6 +76,7 @@ try{
  pg.drawText('Vacuum pressure gauge',{x:50,y:263,size:11,font});
  pg.drawText('Stylus XY Position',{x:50,y:267,size:12,font});
  pg.drawText('Concentrate on scrubbing only the top portion of chamber walls (the areas above heater)',{x:50,y:230,size:9,font});
+ pg.drawText('Pull the ScrubPAD across the UltraSOLV Sponge in one direction to remove residue from the pad.',{x:50,y:202,size:8,font});
  pg.drawImage(image,{x:45,y:100,width:410,height:74});
  const input=await pdf.save();
 
@@ -84,6 +85,7 @@ try{
  assert.match(await page.locator('#results').textContent(),/真空壓力計/u,'Cold hosted/offline candidate must compose the vetted ITRI label');
  assert.match(await page.locator('#results').textContent(),/觸針的 XY 位置（Stylus XY Position）/u);
  assert.match(await page.locator('#results').textContent(),/只刷洗腔室內壁位於加熱器上方的部分。/u);
+ assert.match(await page.locator('#results').textContent(),/沿同一方向拉過 UltraSOLV 海綿墊.*去掉研磨墊上沾到的殘留物/u);
  assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu,'OCR must have captured source data for this privacy test to count');
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:12000});
  assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
