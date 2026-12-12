@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {rememberCorrection,findCorrection,readCorrections,serializeCorrections,mergeCorrections} from '../src/translation-memory.mjs';
+const en='Check the film on the cover.';
+const zh='確認外蓋上的薄膜。';
+test('confirmed corrections are exact, domain bound, and portable',()=>{
+ const a=rememberCorrection([],{scope:'fab',source:en,translation:zh});
+ assert.equal(findCorrection(a,'fab','  Check the film  on the cover.  '),zh);
+ assert.equal(findCorrection(a,'litho',en),null);
+ assert.equal(findCorrection(a,'fab','Check the film under the cover.'),null);
+ assert.deepEqual(readCorrections(serializeCorrections(a)),a);
+});
+test('fresh imports cannot silently replace prior choices or accept reversed or partial operations',()=>{
+ const local=rememberCorrection([],{scope:'fab',source:en,translation:zh});
+ const incoming=rememberCorrection([],{scope:'fab',source:en,translation:'檢查蓋上的薄膜。'});
+ assert.equal(findCorrection(mergeCorrections(local,incoming),'fab',en),zh);
+ assert.throws(()=>rememberCorrection([],{scope:'fab',source:'Load the wafer into the chamber.',translation:'把晶圓從腔室卸載。'}),/核對/u);
+ assert.throws(()=>rememberCorrection([],{scope:'fab',source:'Wait 5 minutes before opening the shield.',translation:'等 50 分鐘再打開遮罩。'}),/核對/u);
+ assert.throws(()=>rememberCorrection([],{scope:'fab',source:'Target',translation:'標靶'}),/詞庫/u);
+});
+test('cannot remember a reversed cleaner/cloth action as approved',()=>{
+ assert.throws(()=>rememberCorrection([],{scope:'fab',source:'Apply the cleaner to the cloth.',translation:'把擦拭布塗在清潔劑上。'}),/核對/u);
+});
+
+test('a model correction must not leak to another chamber or an unknown manual',async()=>{
+ const {findScopedCorrection,detectCorrectionScope}=await import('../src/translation-memory.mjs');
+ const doc=(...text)=>[{units:text.map(text=>({text}))}];
+ const degas=detectCorrectionScope(doc('AMAT ENDURA PVD DEGAS CHAMBER PM PROCEDURE:'),'fab');
+ const preclean=detectCorrectionScope(doc('Applied Materials Endura Preclean Chamber SOP'),'fab');
+ assert.equal(degas,'fab:amat-endura-degas');
+ assert.equal(preclean,'fab:amat-endura-preclean');
+ assert.equal(detectCorrectionScope(doc('Check the Endura chamber as described above.'),'fab'),'fab');
+ assert.equal(detectCorrectionScope(doc('AMAT Endura Degas Chamber PM Procedure','AMAT Endura Preclean Chamber PM Procedure'),'fab'),'fab');
+ const learned=rememberCorrection([],{scope:degas,source:en,translation:zh});
+ assert.equal(findScopedCorrection(learned,degas,en),zh);
+ assert.equal(findScopedCorrection(learned,preclean,en),null);
+ assert.equal(findScopedCorrection(learned,'fab',en),null);
+ assert.equal(findScopedCorrection(learned,degas,'Do not check the film on the cover.'),null);
+ assert.deepEqual(readCorrections(serializeCorrections(learned)),learned);
+});
+
+test('legacy broad corrections are retained as references but never silently applied',async()=>{
+ const {findScopedCorrection}=await import('../src/translation-memory.mjs');
+ const source='Check the temperature of the chamber.';
+ const legacy=readCorrections(JSON.stringify({schema:'paperflow-corrections-v1',items:[{
+   scope:'fab',source,translation:'檢查除氣腔室的溫度。'
+ }]}));
+ assert.equal(findScopedCorrection(legacy,'fab:amat-endura-preclean',source),null);
+ assert.equal(findScopedCorrection(legacy,'fab',source),null);
+ assert.equal(findScopedCorrection(legacy,'fab:document-'+'a'.repeat(64),source),null);
+ assert.equal(readCorrections(serializeCorrections(legacy)).length,1);
+});
+
+test('unidentified manuals only share confirmations when the underlying file bytes match',async()=>{
+ const {fileCorrectionScope,findScopedCorrection}=await import('../src/translation-memory.mjs');
+ const home=fileCorrectionScope('fab','a'.repeat(64)),other=fileCorrectionScope('fab','b'.repeat(64));
+ const values=rememberCorrection([],{scope:home,source:en,translation:zh});
+ assert.equal(findScopedCorrection(values,home,en),zh);
+ assert.equal(findScopedCorrection(values,other,en),null);
+ assert.equal(findScopedCorrection(values,fileCorrectionScope('litho','a'.repeat(64)),en),null);
+ assert.deepEqual(readCorrections(serializeCorrections(values)),values);
+});
+
+test('same equipment family does not imply the same process or module',async()=>{
+ const {detectCorrectionScope,findScopedCorrection}=await import('../src/translation-memory.mjs');
+ const doc=(...text)=>[{units:text.map(text=>({text}))}];
+ const pecvd=detectCorrectionScope(doc('P5000 PE-CVD SOP'),'fab');
+ const teos=detectCorrectionScope(doc('RIT Title: P5000 Chamber A - TEOS'),'fab');
+ const hotplate=detectCorrectionScope(doc('LAM 2300 EXELAN FLEX OXIDE ETCH HOT PLATE'),'fab');
+ assert.equal(pecvd,'fab:amat-p5000-pecvd');
+ assert.equal(teos,'fab:amat-p5000-chamber-a-teos');
+ assert.equal(hotplate,'fab:lam-2300-exelan-flex-hotplate-oxide');
+ assert.equal(detectCorrectionScope(doc('LAM 2300 EXELAN FLEX and other equipment are supported.'),'fab'),'fab');
+ assert.equal(detectCorrectionScope(doc('P5000 PE-CVD SOP','P5000 Chamber A - TEOS'),'fab'),'fab');
+ const translations=rememberCorrection([],{scope:pecvd,source:en,translation:zh});
+ assert.equal(findScopedCorrection(translations,teos,en),null);
+ assert.equal(findScopedCorrection(translations,pecvd,en),zh);
+});
+
+test('only exact contextual manual approval can authorize an operation overlay',async()=>{
+ const {isReviewedCorrection}=await import('../src/translation-memory.mjs');
+ const source='Do not open the left cover until the system pressure reaches zero.';
+ const approved='系統壓力尚未降到零前，不可打開左側外蓋。';
+ const scope='fab:amat-endura-degas';
+ const m=rememberCorrection([],{scope,source,translation:approved});
+ assert.equal(isReviewedCorrection(m,scope,source,approved),true);
+ assert.equal(isReviewedCorrection(m,'fab:amat-endura-preclean',source,approved),false);
+ assert.equal(isReviewedCorrection(m,scope,source,'打開外蓋。'),false);
+ const q=rememberCorrection([],{scope:'fab',source,translation:approved});
+ assert.equal(isReviewedCorrection(q,scope,source,approved),false);
+});

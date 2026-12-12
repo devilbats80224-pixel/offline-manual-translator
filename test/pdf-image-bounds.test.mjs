@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
+const scan=(ops,argsArray)=>rasterBounds({fnArray:ops.map(x=>OPS[x]),argsArray},OPS);
+
+test('tracks transform stack and stamps common PDF raster operators',()=>{
+  const images=scan(['save','transform','paintImageXObject','paintFormXObjectBegin','paintInlineImageXObject','paintFormXObjectEnd','restore','paintImageXObjectRepeat'],
+    [[],[110,0,0,90,20,50],[],[[.5,0,0,.5,1,0]],[],[],[],['photo',10,20,[300,301,330,331]]]);
+  assert.deepEqual(images,[[20,50,130,140],[130,50,185,95],[300,301,310,321],[330,331,340,351]]);
+});
+test('checks the actual exported box, excluding nearby non-overlapping captions',()=>{
+  const photograph=[[20,50,130,140]];
+  assert.equal(hitsRaster([{x:21,y:90,w:20,h:10}],photograph,2.5),true);
+  assert.equal(hitsRaster([{x:20,y:143,w:20,h:10}],photograph,2.5),false);
+  assert.equal(hitsRaster([{x:133,y:90,w:20,h:10}],photograph,2.5),false);
+});
+test('checked expansion stops before any printed drawing stroke or colored background',async()=>{
+ const {verifiedBlankAdvance}=await import('../src/pdf-image-bounds.mjs');
+ const w=30,h=6,data=new Uint8ClampedArray(w*h*4).fill(255);
+ for(let y=0;y<h;y++){const i=(y*w+18)*4;data[i]=18;data[i+1]=24;data[i+2]=120;}
+ assert.equal(verifiedBlankAdvance(data,w,h,2,20),16);
+ const colored=new Uint8ClampedArray(w*h*4).fill(255);colored[4*2+2]=239;
+ assert.equal(verifiedBlankAdvance(colored,w,h,2,20),0);
+ assert.equal(verifiedBlankAdvance(data,w,h,-1,20),0);
+ assert.equal(verifiedBlankAdvance(data,w,h,2,2),0);
+});
+
+test('a caption near a photo uses a free nearby slot or keeps the original',async()=>{
+ const {nearCaptionSlot}=await import('../src/pdf-image-bounds.mjs');
+ const anchor=[80,100,130,111], page=[0,0,250,250], photo=[60,100,155,170];
+ const slot=nearCaptionSlot(anchor,page,[photo],70,14,()=>true);
+ assert.deepEqual(slot,[70,81,140,95]);
+ assert.equal(nearCaptionSlot(anchor,page,[photo],70,14,()=>false),null);
+ assert.equal(nearCaptionSlot(anchor,page,[[0,0,250,250]],70,14,()=>true),null);
+});
+
+test('text paint occlusion requires identical actual pixels, not a bounding box alone',async()=>{
+ const {sameRgba}=await import('../src/pdf-image-bounds.mjs');
+ assert.equal(sameRgba(Uint8ClampedArray.of(180,90,99,255),Uint8ClampedArray.of(180,90,99,255)),true);
+ assert.equal(sameRgba(Uint8ClampedArray.of(180,90,99,255),Uint8ClampedArray.of(180,90,100,255)),false);
+ assert.equal(sameRgba([],[]),false);
+});

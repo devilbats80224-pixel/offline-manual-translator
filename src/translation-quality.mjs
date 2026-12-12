@@ -1,0 +1,62 @@
+import {checkControlSettings} from './control-settings.mjs';
+import {contextualIssues} from './contextual-terms.mjs';
+// These narrow checks catch known errors, not general translation correctness.
+const figures=x=>[...x.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1')
+ .replace(/(?<![A-Za-z0-9])(\d+)(?:st|nd|rd|th)(?=\s+generation\b|\s*(?:and|&)\s*\d+(?:st|nd|rd|th)\s+generation\b)/giu,'$1')
+ .replace(/(?<![A-Za-z0-9])(\d+(?:\.\d+)?)(?=(?:nm|mm|cm|µm|um|bar|kPa|MPa|sccm|W|kV|V|mA|Hz)\b)/gu,'$1 ')
+ .matchAll(/(?<![A-Za-z0-9])[-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?(?![A-Za-z0-9])/gu)]
+ .map(v=>v[0].toLowerCase().replace('−','-')).sort().join('|');
+export const maintenancePM=(source,fromPage=false)=>/\bPM\b/u.test(source)&&!/\b(?:prime minister|project manager|product manager)\b/iu.test(source)
+ &&(fromPage||/\b(?:chambers?|heater|tools?|equipment|grooves?|clean(?:s|ed|ing)?|wipers?|process debris|scheduled service|insulation)\b/iu.test(source));
+export const maintenanceContext=lines=>lines.some(x=>/\b(?:PM|preventive maintenance)\s+(?:procedure|technique|checklist|schedule)\b/iu.test(x))
+ &&lines.some(x=>/\b(?:chamber|pump|heater|module|equipment|grinder|tool|filter)\b/iu.test(x));
+export function translationIssues(source,candidate,fromPage=false){
+ if(typeof candidate!=='string'||!candidate.trim()||candidate.trim()===source.trim())return [];
+ const out=[];
+ // “It is common/important …” is a dummy subject, even in an all-caps manual.
+ if(/\bit\s+is\s+(?:common|important|necessary|recommended|advisable|possible)\b/iu.test(source)
+    &&!/\b(?:information technology|IT department|IT system|IT support)\b/iu.test(source)
+    &&/(?:資訊|信息)(?:科技|技術)/u.test(candidate))out.push('dummy-it-expanded');
+ // Limit this check to an imperative, and ignore an opposite verb explicitly present
+ // elsewhere in the source. Do not confuse a load lock (a part) with the action.
+ const command=source.trim().match(/^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:please\s+)?(unload|load)\s+(?:the|a|an)\s+/iu)?.[1]?.toLowerCase();
+ if(command==='load'&&!/\bunload\b/iu.test(source)&&/卸載|卸下/u.test(candidate))out.push('load-unload-reversal');
+ if(command==='unload'&&!/\bload\b(?!\s+lock\b)/iu.test(source)
+    &&/裝載|裝入/u.test(candidate.replace(/(?:裝載)?鎖定腔[^）]*[）]/gu,'鎖定腔').replace(/裝載鎖定腔|裝載鎖/g,'鎖定腔'))
+    &&!/卸載|卸下/u.test(candidate))out.push('load-unload-reversal');
+ out.push(...contextualIssues(source,candidate));
+ if(checkControlSettings(source,candidate))out.push('control-value-mismatch');
+ const cleanerTo=/\bapply\s+(?:(?:the|some)\s+)?(?:cleaner|cleaning solution|IPA|DI water|solvent)\s+(?:to|onto)\s+(?:(?:the|a)\s+)?(?:cloth|wiper|swab|pad|sponge)\b/iu;
+ if(cleanerTo.test(source)&&/(?:把|將)\s*(?:擦拭布|布|棉棒|研磨墊|海綿)(?:（[^）]+）)?\s*(?:塗|沾|抹|敷)\s*(?:在|到|於|上)\s*(?:清潔劑|清洗液|異丙醇|去離子水|溶劑)/u.test(candidate))
+   out.push('apply-role-reversal');
+ if(/\bDI\s+water\b/iu.test(source)&&!/(?:去離子水|脫離子水|\bDI\s+water\b)/iu.test(candidate))out.push('missing-di-water');
+ if(/\b(?:tool|equipment) recovery\b/iu.test(source)&&/(?:工具|設備)\s*回收/u.test(candidate))out.push('tool-recovery-meaning');
+ if(/\bPVD\b/iu.test(source)&&!/\bPVC\b|polyvinyl\s+chloride/iu.test(source)&&/\bPVC\b|聚氯乙[烯稀]/iu.test(candidate))out.push('pvd-pvc-confusion');
+ if(/\bonly\s+after\b/iu.test(source)&&/(?:前|之前)\s*(?:即可|就可|就能|便可|即可先)/u.test(candidate))out.push('order-reversal');
+ if(/\b(?:unless|until|only after|provided that)\b/iu.test(source)
+    &&!/(?:前|後|以後|以前|除非|直到|直至|待|等到|必須在|須在|才|條件|方可|為止|一旦)/u.test(candidate))out.push('missing-condition');
+ // Detect a full English clause left around translated terms. Abbreviations,
+ // names/part numbers and original glossary parentheses do not count.
+ const plain=candidate.replace(/（[^）]{1,110}）|\([^)]{1,110}\)/gu,' · ')
+   .replace(/(?:https?:\/\/|www\.)\S+/giu,' · ');
+ const common=/^(?:the|a|an|with|and|before|after|of|when|then|not|in|it|that|into|to|is|must|should|until|shall|from|on|if|only)$/iu;
+ const fromSource=new Set((source.match(/[a-z]+/giu)??[]).map(x=>x.toLowerCase()));
+ if(Array.from(plain.matchAll(/\b(?:[a-z]+[ \t]+){3,}[a-z]+\b/giu)).some(([span])=>{
+   const words=span.toLowerCase().split(/[ \t]+/u);
+   return words.filter(x=>common.test(x)).length>=2&&words.filter(w=>fromSource.has(w)).length>=Math.min(4,words.length);
+ }))out.push('english-clause-left');
+
+ if(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/iu.test(source)&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
+ // A source trademark is an identifier even if it was not in the selected glossary.
+ for(const m of source.matchAll(/([A-Za-z][A-Za-z0-9-]{1,})[®™℠]/gu)){
+   const id=m[1].replace(/[-/\\^$*+?.()|[\]{}]/gu,'\\$&');
+   if(!new RegExp('(?<![A-Za-z0-9])'+id+'(?![A-Za-z0-9])','iu').test(candidate)){
+     out.push('changed-trademark');break;
+   }
+ }
+ if(/\b(?:dampen|dampened|damping)\b/iu.test(source)&&/降壓|減壓|減振|抑振/u.test(candidate)
+    &&!/\b(?:pressure|vibration)\b/iu.test(source)&&/\b(?:water|solvent|IPA|cloth|sponge|wiper|pad|cleaning fluid)\b/iu.test(source))out.push('wetting-as-pressure');
+ if(maintenancePM(source,fromPage)&&/(?:首相|總理|專案經理)/u.test(candidate))out.push('maintenance-abbreviation-wrong-domain');
+ if(figures(source)!==figures(candidate))out.push('number-mismatch');
+ return out;
+}

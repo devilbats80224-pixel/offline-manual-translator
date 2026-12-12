@@ -1,0 +1,270 @@
+// Descriptions use product function in Taiwan Chinese; part numbers stay unchanged.
+// References: Foamtec ScrubPAD, ScrubWRIGHT, UltraSOLV and MiraSWAB maker catalogues.
+const variants=[
+ [/^(?:(\d+)\s+grit\s+)?diamond\s+scrubpad(?:s)?[®™]?$/iu,'鑽石研磨墊'],
+ [/^(?:(\d+)\s+grit\s+)?diamond\s+scrubbelt(?:s)?[®™]?$/iu,'鑽石研磨帶'],
+ [/^scrubwright[®™]?\s+pen$/iu,'腔室細部清潔研磨筆'],
+ [/^ultrasolv[®™]?\s+sponge$/iu,'無塵清潔海綿'],
+ [/^ultrasolv[®™]?\s+swabs?$/iu,'無塵泡棉清潔棉棒'],
+ [/^ultrasolv[®™]?\s+(?:foam\s+)?wipers?$/iu,'無塵泡棉擦拭片'],
+ [/^miraswabs?[®™]?$/iu,'超細纖維無塵清潔棉棒'],
+ [/^mirawipes?[®™]?$/iu,'超細纖維無塵布'],
+ [/^cushionpad[®™]?(?:\s+(\d+\s*["”″]\s*[x×]\s*\d+\s*["”″]))?$/iu,'泡棉防護墊'],
+ [/^scrubpads?[®™]?$/iu,'清潔研磨墊'],
+ [/^scrubbelts?[®™]?$/iu,'清潔研磨帶'],
+];
+function description(t,sku){
+ for(const [re,zh] of variants){
+   const m=t.match(re);if(!m)continue;
+   const spec=m[1];const name=t.replace(/^\d+\s+grit\s+/iu,'').replace(/\s+\d+\s*["”″].*$/u,'');
+   return (/^[0-9]+$/u.test(spec??'')?spec+' 號':'')+zh+'（'+name+'）'+(spec&&!/^\d+$/u.test(spec)?' '+spec.replace(/\s*[x×]\s*/iu,' × '):'');
+ }
+ if(/^ultrasolv[®™]?$/iu.test(t)){
+   const type={'HT4754':'無塵清潔海綿','HT1732-5':'無塵泡棉清潔棉棒','HT4790-5':'無塵泡棉擦拭片'}[sku];
+   if(type)return type+'（'+t+'）';
+ }
+ return null;
+}
+// In consumable cleaning, "load/unload" can describe residues on pads, not wafer motion.
+function residueLabel(text){
+ const clean=text.match(/^(.+?)\s+loaded with (?:process\s+)?(?:deposition|residue)[.]?$/iu);
+ if(clean){
+  const tool=description(clean[1]);if(tool)return '沾有沉積物的'+tool;
+ }
+ const state=text.match(/^unloaded\s+(.+?)[.]?$/iu);
+ if(state){
+  const tool=description(state[1]);if(tool&&/pad|belt|sponge/iu.test(state[1]))return '已清除沉積物的'+tool;
+ }
+ const rinsed=text.match(/^(.+?)\s+free of (?:process\s+)?(?:deposition|residue) after rins(?:e|ing) in (DI water|UPW)[.]?$/iu);
+ if(rinsed){
+  const tool=description(rinsed[1]),liquid=/^DI/iu.test(rinsed[2])?'去離子水（DI Water）':'超純水（UPW）';
+  if(tool)return '用'+liquid+'沖洗並清除沉積物後的'+tool;
+ }
+ const unload=text.match(/^as\s+(?:the\s+)?(.+?)\s+begins?\s+to\s+load\s+up\s+with\s+(?:deposition|process residue),\s+pull\s+(?:it\s+)?across\s+(?:the\s+)?(lightly\s+)?dampened\s+(.+?)\s+to\s+unload\s+(?:the\s+)?(.+?)[.]?$/iu);
+ if(unload&&unload[1].toLowerCase()===unload[4].toLowerCase()){
+  const tool=description(unload[1]),sponge=description(unload[3]);
+  const type=/pad/iu.test(unload[1])?'研磨墊':/belt/iu.test(unload[1])?'研磨帶':null;
+  if(tool&&sponge&&type&&/sponge$/iu.test(unload[3]))return tool+'開始沾附沉積物時，將'+type+'從'+(unload[2]?'稍微':'')+'沾濕的'+sponge+'上拉過，清掉'+(type==='研磨墊'?'墊':'帶')+'上的沉積物。';
+ }
+ return null;
+}
+export function readSupplyLabel(input,exactTerms){
+ const t=input.trim();
+ const residue=residueLabel(t);
+ if(residue)return residue;
+ const wet=t.match(/^lightly\s+dampen(?:\s+the)?\s+(.+?)\s+with\s+(DI water|IPA|UPW)(?:\s*\(see fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,5})\))?[.]?$/iu);
+ if(wet){
+   const part=description(wet[1]), liquid={'di water':'去離子水（DI Water）','ipa':'異丙醇（IPA）','upw':'超純水（UPW）'}[wet[2].toLowerCase()];
+   if(part)return '用'+liquid+'稍微沾濕'+part+'。'+(wet[3]?'見圖 '+wet[3].split(/\s*(?:&|and|,)\s*/iu).join('、')+'。':'');
+ }
+ const paired=t.match(/^(CushionPAD[®™]?) and Degas Heater lift ring$/iu);
+ if(paired)return description(paired[1])+'與除氣加熱器（Degas Heater）的升降環（Lift Ring）';
+ if(/^Degas Heater lift ring$/iu.test(t))return '除氣加熱器（Degas Heater）的升降環（Lift Ring）';
+
+ const caption=t.match(/^fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,4})\s*[:：]\s*remov(?:e|ing)\s+(?:the\s+)?(.+?)[.]?$/iu);
+ if(caption){
+  const action={
+    'degas heater lift ring':'拆下除氣加熱器（Degas Heater）的升降環（Lift Ring）',
+    'lift ring':'拆下升降環（Lift Ring）','target':'拆下靶材（Target）',
+    'shield':'拆下遮罩（Shield）','process residue':'清除製程殘留物（Process Residue）',
+    'process-induced residue':'清除製程殘留物（Process-Induced Residue）','residue':'清除殘留物（Residue）',
+  }[caption[2].toLowerCase()];
+  if(action)return '圖 '+caption[1].split(/\s*(?:&|and|,)\s*/iu).join('、')+'：'+action;
+ }
+ const summary=t.match(/^(\d+)\+\s+hours\s+using\s+DI water\s*&\s*IPA\s+with\s+(\d+)\+\s+wipes\s+Recovery time:\s+(\d+)\s+to\s+(\d+)\s+hours\s+Interval:\s+PM Degas Chamber every\s+(\d+)\s+to\s+(\d+)\s+weeks$/iu);
+ if(summary)return '作業時間 '+summary[1]+' 小時以上，使用去離子水（DI Water）、異丙醇（IPA）及 '+summary[2]+' 片以上的擦拭布。機台恢復需 '+summary[3]+' 至 '+summary[4]+' 小時。除氣腔室每 '+summary[5]+' 至 '+summary[6]+' 週保養一次。';
+ const interval=t.match(/^Interval:\s+able to extend chamber PM out\s+(\d+(?:\.\d+)?)x\s+to\s+(\d+(?:\.\d+)?)x\s+current interval$/iu);
+ if(interval)return '保養週期可延長至目前的 '+interval[1]+'～'+interval[2]+' 倍。';
+ if(/^\*?Applied Materials® and Endura® are registered trademarks of Applied Materials,? Inc\.?$/iu.test(t))return (t.startsWith('*')?'＊':'')+'Applied Materials® 與 Endura® 均為應用材料公司的註冊商標。';
+ const kit=t.match(/^(AMAT\s+ENDURA[®™*]?)\s+Degas Chamber PM Kit\s+PM Kit P\/N:\s+([A-Z0-9-]+)$/iu);
+ if(kit)return kit[1]+' 除氣腔室保養套件，料號：'+kit[2];
+ const withTools=t.match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+)$/iu);
+ if(withTools){
+  const recovery=withTools[2].match(/\s+Recovery time\s*:\s*(?:(\d+(?:\.\d+)?)\s*hours?\.?)?$/iu);
+  const raw=recovery?withTools[2].slice(0,recovery.index):withTools[2];
+  const names=raw.split(/,?\s+and\s+|,\s*/iu).map(x=>description(x));
+  if(names.length>1&&names.every(Boolean))return '作業時間 '+withTools[1]+' 小時，使用'+names.join('、')+'。'+(recovery?'機台恢復時間：'+(recovery[1]?recovery[1]+' 小時。':''):'');
+ }
+ const pairedWipers=t.match(/^(MiraWipes?[®™]?) and (MiraSwabs?[®™]?)$/iu);
+ if(pairedWipers)return description(pairedWipers[1])+'與'+description(pairedWipers[2]);
+ const and=t.match(/^and\s+(MiraSWABS?|MiraWIPES?)[®™]?$/iu);
+ if(and)return '及'+description(and[1]);
+ const entries=t.split(/\s+(?=[•●]\s*\()/u);
+ if(entries.every(x=>/^[•●]\s*\(/u.test(x))){
+  const translated=entries.map(entry=>{
+   const m=entry.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/iu);
+   if(!m)return null;
+   const pack=m[3].match(/^(.+?)\s+\((\d+)\s+([A-Za-z®™ ]+)\)$/u);
+   let name=description(pack?.[1]??m[3],m[2].toUpperCase());
+   if(!name)return null;
+   const fixed=exactTerms?.get(m[2].toLowerCase());
+   if(fixed?.endsWith('（'+m[2].toUpperCase()+'）')&&fixed.includes('（'))
+     name=name.replace(/^[^（]+(?=（)/u,fixed.slice(0,fixed.indexOf('（')));
+   if(!pack)return m[1]+m[2]+' '+name;
+   const kind=pack[3].toLowerCase().replace(/[®™]/gu,'').trim();
+   const listed=pack[1].toLowerCase().replace(/[®™]/gu,'').trim();
+   if(kind!==listed&&!['swabs','wipers'].some(k=>kind===k&&listed.endsWith(' '+k)))return null;
+   if(!/(?:swabs|wipers|wipes)$/u.test(kind))return null;
+   return m[1]+m[2]+' '+name+'，每組 '+pack[2]+(/swabs$/u.test(kind)?' 支':' 片');
+  });
+  if(translated.every(Boolean))return translated.join(' ');
+ }
+ if(/^(?:VACC?UM|VACUU?M)\s+CHAMBER\s*[:：]?$/iu.test(t))return '真空腔室（Vacuum Chamber）'+(/[:：]$/u.test(t)?'：':'');
+ if(/^VACUUM CHAMBER PRODUCTS\s*[:：]?$/iu.test(t))return '真空腔室清潔耗材：';
+ if(/^\(\d+\s+MIRA(?:SWABS|WIPES)[®™]?\)?$/iu.test(t)){
+  const m=t.match(/^\((\d+)\s+(MIRA(?:SWABS|WIPES)[®™]?)/iu);
+  return '（'+m[1]+(/SWABS/iu.test(m[2])?' 支）':' 片）');
+ }
+ if(/^swabs$/iu.test(t))return '清潔棉棒';
+ const m=t.match(/^wipers\s*\((\d+)\s+wipers\)$/iu);
+ if(m)return '擦拭片（'+m[1]+' 片）';
+ return description(t);
+}
+// A figure's clearly named tool, action and target are separate from model prose.
+// Scope the grammar to a figure and decline unfamiliar modifiers.
+const parts = {
+ 'degas heater':'除氣加熱器','degas heater assembly':'除氣加熱器總成','heater assembly':'加熱器總成',
+ 'degas chamber':'除氣腔室','preclean chamber':'預清洗腔室','transfer chamber':'傳送腔室','process chamber':'製程腔室',
+ 'degas chamber lift ring':'除氣腔室升降環','lift ring':'升降環',
+ 'slit valve':'狹縫閥','chamber':'腔室','lift ring inserts':'升降環嵌件',
+ 'hot plate':'加熱盤','hot plate assembly':'加熱盤總成','etch hot plate':'蝕刻加熱盤',
+};
+const fixedPart=x=>parts[x.toLowerCase()]?parts[x.toLowerCase()]+'（'+x+'）':null;
+export const cleaningPart=x=>fixedPart(x.trim().replace(/^(?:the|an?)\s+/iu,''));
+export const cleaningLiquid=x=>({'di water':'去離子水（DI Water）',ipa:'異丙醇（IPA）',upw:'超純水（UPW）'})[x.toLowerCase()]??null;
+export function cleaningTool(raw){
+ const x=raw.trim().replace(/^(?:the|an?)\s+/iu,'');
+ const sku=x.match(/^([A-Z]{2,6}\d[A-Z0-9-]*)\s+(.+)$/iu);
+ const desc=description(sku?.[2]??x,sku?.[1]?.toUpperCase());
+ return desc?(sku?sku[1]+' ':'')+desc:null;
+}
+
+function captionTarget(raw){
+ const x=raw.replace(/^(?:the|an?)\s+/iu,'').trim();
+ const direct=fixedPart(x);
+ if(direct)return direct;
+ const relation=x.match(/^(?:small portion of|(?:entire )?surface of|(?:all )?of|areas throughout|edges and tight areas throughout|tight (?:areas and )?grooves along (?:the )?top of|top and bottom portion of)\s+(?:the\s+)?(.+)$/iu);
+ if(relation){
+  const node=fixedPart(relation[1].replace(/ area$/iu,''));
+  if(!node)return null;
+  const rest=x.slice(0,x.length-relation[1].length).trim().toLowerCase();
+  if(rest.startsWith('small portion'))return node+'的一小區域';
+  if(rest.startsWith('edges and tight areas'))return node+'各處的邊緣與狹窄區域';
+  if(rest.startsWith('tight areas and grooves'))return node+'頂部的狹窄區域與溝槽';
+  if(rest.startsWith('tight grooves'))return node+'頂部狹槽';
+  if(rest.startsWith('areas throughout'))return node+'各區域';
+  if(rest.startsWith('top and bottom'))return node+'區域的上方和下方';
+  if(rest.startsWith('entire surface'))return node+'的整個表面';
+  if(rest.startsWith('surface'))return node+'的表面';
+  return '整個'+node;
+ }
+ if(/^entire /iu.test(x)){const node=fixedPart(x.slice(7));return node?'整個'+node:null;}
+ const inserted=x.match(/^lift ring inserts along (?:the )?edge of (.+)$/iu);
+ if(inserted){const node=fixedPart(inserted[1]);if(node)return node+'邊緣的升降環嵌件（lift ring inserts）';}
+ return null;
+}
+export function readCleaningCaption(raw){
+ const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ const saturated=t.match(/^(DI water|IPA|UPW) saturated (.+?) wiping (?:out|down|throughout) (?:the )?(?:entire )?(.+)$/iu);
+ if(saturated){
+  const fluid=cleaningLiquid(saturated[1]),tool=cleaningTool(saturated[2]),part=cleaningPart(saturated[3]);
+  if(fluid&&tool&&part)return '使用以'+fluid+'浸透的'+tool+'，擦遍'+part+'。';
+ }
+ const wipe=t.match(/^wiping (?:out|down|throughout) (?:the )?(?:entire )?(.+?) with (.+?) using (DI water|IPA|UPW)$/iu);
+ if(wipe){
+  const part=cleaningPart(wipe[1]),tool=cleaningTool(wipe[2]),fluid=cleaningLiquid(wipe[3]);
+  if(part&&tool&&fluid)return '使用沾有'+fluid+'的'+tool+'，擦遍'+part+'。';
+ }
+ const vacuum=t.match(/^vacuuming (?:the )?(.+?) with (?:a )?certified fab vacuum$/iu);
+ if(vacuum){
+  const part=cleaningPart(vacuum[1]);if(part)return '用經晶圓廠認證的吸塵設備清理'+part+'。';
+ }
+ const edge=t.match(/^scrubbing heavy build[- ]?up along (?:the )?edges of (?:the )?(.+)$/iu);
+ if(edge){
+  const part=cleaningPart(edge[1]);if(part)return '刷除'+part+'邊緣厚積的沉積物。';
+ }
+ const freed=t.match(/^deposition pulled off (?:of )?(?:the )?surface of (?:the )?(.+)$/iu);
+ if(freed){
+  const part=cleaningPart(freed[1]);if(part)return '從'+part+'表面清除的沉積物。';
+ }
+ const afterUse=t.match(/^(.+?) after (?:completely )?wiping (?:the )?(?:entire )?(.+?) with (DI water|IPA|UPW)$/iu);
+ if(afterUse){
+  const tool=cleaningTool(afterUse[1].replace(/^single /iu,'')),part=cleaningPart(afterUse[2]),fluid=cleaningLiquid(afterUse[3]);
+  if(tool&&part&&fluid)return '以'+fluid+'擦遍'+part+'後的'+(/^single /iu.test(afterUse[1])?'單片':'')+tool+'。';
+ }
+
+ const kit=t.match(/^([A-Z]{2,5}\d[A-Z0-9-]*) (CushionPAD[®™]?) and (Degas Heater lift ring)$/iu);
+ if(kit)return kit[1]+' '+description(kit[2])+'與'+readSupplyLabel(kit[3]);
+ const inCenter=t.match(/^(.+?) in (?:the )?center of (?:the )?(.+)$/iu);
+ if(inCenter&&/swab[®™]?$/iu.test(inCenter[1])){
+   const tool=description(inCenter[1]),node=fixedPart(inCenter[2]);
+   if(tool&&node)return '位於'+node+'中央的'+tool;
+ }
+ const stage=t.match(/^(.+?) (before|after) scrub with (?:the )?(.+)$/iu);
+ if(stage){
+   const node=fixedPart(stage[1]),tool=description(stage[3]);
+   if(node&&tool&&/scrub(?:pad|belt)[®™]?$/iu.test(stage[3]))
+     return '使用'+tool+'擦洗'+(stage[2].toLowerCase()==='before'?'前':'後')+'的'+node;
+ }
+ const liquid=t.match(/^(Saturating|Lightly dampening) (.+?) with (DI(?: Water)?|IPA|UPW)$/iu);
+ if(liquid){
+   const tool=description(liquid[2]),fluid={'di':'去離子水（DI）','di water':'去離子水（DI Water）',ipa:'異丙醇（IPA）',upw:'超純水（UPW）'}[liquid[3].toLowerCase()];
+   if(tool&&fluid)return '用'+fluid+(liquid[1].toLowerCase()==='saturating'?'浸透':'稍微沾濕')+tool;
+ }
+ const abrasive=t.match(/^(?:((?:[A-Z]{2,5}\d[A-Z0-9-]* )?.+?)\s+)?(scrubbing|cleaning(?: out)?|wiping(?: down| out)?)\s+(.+)$/iu);
+ if(abrasive){
+   const [,_tool,verb,region]=abrasive;
+   const loc=region.match(/^(.+) on (?:the )?(workstation)$/iu);
+   const node=captionTarget(loc?.[1]??region);
+   const sku=_tool?.match(/^([A-Z]{2,5}\d[A-Z0-9-]*) (.+)$/iu);
+   let tool=_tool&&description(sku?.[2]??_tool,sku?.[1]);
+   if(tool&&sku)tool=sku[1]+' '+tool;
+   const act=verb.toLowerCase().startsWith('scrub')?'擦洗':verb.toLowerCase().startsWith('clean')?'清潔':'擦拭';
+   if(node&&(!_tool||tool))return (loc?'在工作台上':'')+(tool?'用'+tool:'')+act+node;
+ }
+ return null;
+}
+export function compactPdfHeading(source,translated){
+ // Only discard the explanatory Chinese gloss of brand names, never their
+ // identity, specifications, quantities, or the maintenance duration.
+ const run=source.trim().match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+?)\s+Recovery time\s*:\s*(?:(\d+(?:\.\d+)?)\s*hours?\.?)?$/iu);
+ if(run&&translated===readSupplyLabel(source)){
+   const names=run[2].split(/,?\s+and\s+|,\s*/iu);
+   if(names.length>1&&names.every(x=>description(x)))
+     return '作業 '+run[1]+' 小時，使用'+names.join('、')+'。恢復時間：'+(run[3]?run[3]+' 小時。':'');
+ }
+ const cleanPair=source.trim().match(/^(MiraWipes?[®™]?) and (MiraSwabs?[®™]?)$/iu);
+ if(cleanPair&&translated===readSupplyLabel(source))return cleanPair[1]+' 無塵布與 '+cleanPair[2]+' 棉棒';
+ if(/^CushionPAD[®™]? and Degas Heater lift ring$/iu.test(source.trim())&&translated===readSupplyLabel(source))return '泡棉防護墊與除氣加熱器升降環';
+ if(/^Degas Heater(?: lift ring)?$/iu.test(source.trim())){
+  const shorter=translated.replace(/（(?:Degas Heater|Lift Ring)）\s*/giu,'');
+  if(/^(?:除氣加熱器)(?:的?升降環)?$/u.test(shorter)&&shorter!==translated)return shorter.replace('的升降環','升降環');
+ }
+
+ if(/^[•●]\s*\(/u.test(source.trim())&&translated===readSupplyLabel(source)){
+  const shorter=translated.replace(/（(?:Diamond ScrubPAD|Diamond ScrubBELT|ScrubWRIGHT[®™]? Pen|UltraSOLV(?:[®™]? (?:Sponge|Swabs?|Wipers?))?|MiraSWABS?|MiraWIPES?|CushionPAD)[®™]?）/giu,'');
+  if(shorter!==translated)return shorter;
+ }
+ if(!/^(?:VACC?UM|VACUU?M)\s+CHAMBER\s*[:：]?$/iu.test(source.trim()))return null;
+ const m=translated.trim().match(/^(真空腔室)（Vacuum Chamber）([:：])?$/iu);
+ return m?m[1]+(m[2]?'：':''):null;
+}
+export function detectVendorWordmark(lines){
+ if(!lines.some(x=>/wilshire\s+contaminat[io]on\s+control\s+division/iu.test(x))
+    ||!lines.some(x=>/cleaning\s+critical\s+surfaces/iu.test(x)))return null;
+ return {source:'Foamtec International · Wilshire Contamination Control Division · cleaning critical surfaces',
+         translation:'Foamtec International｜Wilshire 污染控制部門｜關鍵表面清潔'};
+}
+
+export function findCaptionSpace(anchor,occupied,page){
+ if(!Array.isArray(anchor)||anchor.length!==4||!anchor.every(Number.isFinite))return null;
+ const [l,b,r,t]=anchor;
+ if(r-l<95||b<page[1]||t>page[3]||l<page[0]||r>page[2])return null;
+ if(!occupied.some(q=>q.every((x,i)=>Math.abs(x-anchor[i])<1.2)))return null;
+ for(const gap of [4,8,12,16,20]){
+   const c=[l,b-gap-20,r,b-gap];
+   if(c[1]<page[1]+8)continue;
+   if(!occupied.some(q=>Math.min(c[2],q[2])>Math.max(c[0],q[0])&&Math.min(c[3],q[3])>Math.max(c[1],q[1])))return c;
+ }
+ return null;
+}

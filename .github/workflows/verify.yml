@@ -1,0 +1,200 @@
+name: Offline document checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    name: Build pinned HTML once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Unit cases and regressions
+        id: terms
+        run: set -o pipefail; (npm ci --ignore-scripts && npm test) 2>&1 | tee unit-summary.log
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Rebuild artifact from pinned public inputs
+        id: bundle
+        run: |
+          bash scripts/fetch-model.sh
+          npm run build
+          npm run build -- --lite
+          (cd dist && sha256sum *.html > SHA256SUMS)
+          wc -c dist/*.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-html
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Build failure details
+        if: failure()
+        env:
+          TERMS: ${{ steps.terms.outcome }}
+          BUNDLE: ${{ steps.bundle.outcome }}
+        run: |
+          {
+            echo '## 離線 HTML 產物未建立'
+            printf '預期：單元案例與指紋驗證全過；實際：案例 %s、封裝 %s。\n' "$TERMS" "$BUNDLE"
+            if [[ -f unit-summary.log && "$TERMS" == failure ]]; then
+              echo '~~~text'
+              tail -50 unit-summary.log
+              echo '~~~'
+            else
+              echo '查看第一個失敗步驟的失敗資源、指紋或檔名；其後未執行不算通過。'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  browser:
+    name: Cold browser on ${{ matrix.platform }}
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: Windows, runner: windows-latest}
+          - {platform: macOS, runner: macos-latest}
+          - {platform: Linux, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 17
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          path: dist
+      - name: Verify the same built HTML on every OS
+        id: integrity
+        run: node scripts/verify-dist.mjs
+      - name: Set up Chromium
+        id: chromium
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install chromium
+          fi
+      - name: Run cold offline files and hosted subpath
+        id: browser
+        run: set -o pipefail; (node test/hosted-smoke.mjs && node test/format-smoke.mjs && node test/lite-smoke.mjs) 2>&1 | tee browser-summary.log
+      - name: Browser failure details
+        if: failure()
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          INTEGRITY: ${{ steps.integrity.outcome }}
+          CHROMIUM: ${{ steps.chromium.outcome }}
+          BROWSER: ${{ steps.browser.outcome }}
+        run: |
+          {
+            printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
+            printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、案例 %s。\n' "$INTEGRITY" "$CHROMIUM" "$BROWSER"
+            if [[ -f browser-summary.log ]]; then
+              echo '~~~text'
+              tail -50 browser-summary.log
+              echo '~~~'
+            else
+              echo '瀏覽器未執行；查看前面第一個失敗步驟。'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+  offline-regression:
+    name: Offline regression
+    needs: [bundle, browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the build and every OS
+        env:
+          BUNDLE_RESULT: ${{ needs.bundle.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          printf 'Expected: build and Windows, macOS, Linux all succeed. Actual: build=%s, browser matrix=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success
+
+  pages-deploy:
+    name: Deploy verified GitHub Pages
+    needs: [bundle, browser, offline-regression]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: paperflow-production-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          path: dist
+      - name: Verify and stage only the tested HTML
+        id: stage
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          node scripts/verify-dist.mjs
+          node scripts/stage-pages.mjs pages-output
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: pages-output
+      - name: Publish verified bundle
+        uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Read back the deployed release and exact page bytes
+        id: readback
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          base="https://devilbats80224-pixel.github.io/offline-manual-translator"
+          test "${PAGE_URL%/}" = "$base"
+          expected="$(jq -r .index_sha256 pages-output/build.json)"
+          for delay in 0 3 8 15; do
+            sleep "$delay"
+            if curl --fail --silent --show-error --max-time 30 "$base/build.json?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-build.json" &&
+              jq -e --arg sha "$GITHUB_SHA" --arg hash "$expected" '.commit==$sha and .index_sha256==$hash' "$RUNNER_TEMP/paperflow-build.json" >/dev/null &&
+              curl --fail --silent --show-error --max-time 120 "$base/?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-index.html" &&
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-index.html" | cut -d' ' -f1)" = "$expected"; then
+              printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          printf 'Expected Pages release %s with index SHA-256 %s. Actual: deployment URL, release identity, or returned HTML did not match; see this step log.\n' "$GITHUB_SHA" "$expected" >&2
+          exit 1
+      - name: Pages failure details
+        if: failure()
+        env:
+          STAGED: ${{ steps.stage.outcome }}
+          DEPLOYED: ${{ steps.deployment.outcome }}
+          READ_BACK: ${{ steps.readback.outcome }}
+        run: |
+          printf 'Expected: exact main bundle staged, deployed and read back. Actual: stage=%s, deployment=%s, readback=%s. First non-successful stage is the first available failure boundary.\n' "$STAGED" "$DEPLOYED" "$READ_BACK" | tee -a "$GITHUB_STEP_SUMMARY"

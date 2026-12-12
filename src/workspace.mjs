@@ -1,0 +1,55 @@
+import {repairNotes} from './region-repair.mjs';
+const decoder=new TextDecoder();
+export const schema='paperflow-workspace-v1';
+export const fileLimit=60*1024*1024;
+export const workspaceLimit=125*1024*1024;
+const entriesLimit=6;
+function clean(z,max=500_000){
+  if(typeof z!=='string'||z.length>max)throw Error('工作快照的內容不符或超出限制。');
+  return z;
+}
+export function workspaceName(s){return clean(s,255).replace(/[<>:"/\\|?*\x00-\x1f]/gu,'_');}
+const sectionPattern=['label','lines','result','review','caution','imageAnchor','unresolved','labelBoxes'];
+export function readReceipt(sections){
+  if(!Array.isArray(sections)||sections.length>6000)throw Error('工作快照的段落格式不符。');
+  return sections.map(q=>{
+    if(!q||Object.keys(q).some(k=>!sectionPattern.includes(k))||!Array.isArray(q.lines)||!Array.isArray(q.result)||q.lines.length!==q.result.length||q.result.length>8000)throw Error('快照內的翻譯段落對不上。');
+    if(q.imageAnchor&&(!Array.isArray(q.imageAnchor)||q.imageAnchor.length!==4||!q.imageAnchor.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)))throw Error('圖說錨點格式不符。');
+    const coord=b=>Array.isArray(b)&&b.length===4&&b.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)&&b[2]>b[0]&&b[3]>b[1];
+    if(q.labelBoxes!==undefined&&(!Array.isArray(q.labelBoxes)||q.labelBoxes.length>12||!q.labelBoxes.every(a=>
+      a&&Object.keys(a).length===3&&Number.isSafeInteger(a.i)&&a.i>=0&&a.i<q.lines.length&&coord(a.box)&&coord(a.figure))||
+      new Set(q.labelBoxes.map(a=>a.i)).size!==q.labelBoxes.length))throw Error('快照的圖片文字位置不符。');
+    if(q.unresolved!==undefined&&(!Array.isArray(q.unresolved)||q.unresolved.length!==q.lines.length||!q.unresolved.every(x=>typeof x==='boolean')))throw Error('快照的未翻段落標記不符。');
+    return {label:clean(q.label,512),lines:q.lines.map(x=>clean(x)),result:q.result.map(x=>clean(x)),review:!!q.review,caution:!!q.caution,...(q.imageAnchor?{imageAnchor:q.imageAnchor}:{}),...(q.unresolved?{unresolved:q.unresolved}:{}),...(q.labelBoxes?{labelBoxes:q.labelBoxes}:{})};
+  });
+}
+// Length-prefixed JSON followed by original-file bytes, no base64 memory overhead.
+export async function makeWorkspace(jobs, glossary, preset){
+  if(!jobs.length||jobs.length>entriesLimit)throw Error('工作快照可存 1 至 6 份。');
+  const header={schema,preset,glossary:clean(glossary,85000),jobs:jobs.map(j=>{
+    if(!j.file||j.file.size>fileLimit)throw Error('文件超過快照的每檔上限。');
+    return {name:workspaceName(j.file.name),bytes:j.file.size,mime:j.file.type,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:readReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
+  })};
+  const bytes=new TextEncoder().encode(JSON.stringify(header));
+  const totals=jobs.reduce((a,b)=>a+b.file.size,bytes.length+4);
+  if(totals>workspaceLimit||bytes.length>32*1024*1024)throw Error('快照超過 125 MB，請分批儲存。');
+  const size=new Uint8Array(4);new DataView(size.buffer).setUint32(0,bytes.length,false);
+  return new Blob([size,bytes,...jobs.map(j=>j.file)],{type:'application/octet-stream'});
+}
+export async function readWorkspace(f){
+  if(!f||f.size>workspaceLimit||f.size<5)throw Error('不是支援的快照。');
+  const n=new DataView(await f.slice(0,4).arrayBuffer()).getUint32(0,false);
+  if(!n||n>32*1024*1024||n+4>=f.size)throw Error('快照檔頭不完整。');
+  const h=JSON.parse(decoder.decode(await f.slice(4,4+n).arrayBuffer()));
+  if(h?.schema!==schema||!Array.isArray(h.jobs)||!h.jobs.length||h.jobs.length>entriesLimit)throw Error('快照格式不支援。');
+  let offset=4+n;
+  const jobs=h.jobs.map(j=>{
+    const size=j.bytes;
+    if(!Number.isSafeInteger(size)||size<1||size>fileLimit||size+offset>f.size)throw Error('快照內的文件長度不符。');
+    const name=workspaceName(j.name);
+    const file=new File([f.slice(offset,offset+size)],name,{type:typeof j.mime==='string'?j.mime:''});offset+=size;
+    return {file,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:readReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
+  });
+  if(offset!==f.size)throw Error('快照有未辨識的尾端資料。');
+  return {jobs,glossary:clean(h.glossary,85000),preset:['auto','litho'].includes(h.preset)?h.preset:'fab'};
+}

@@ -1,0 +1,320 @@
+import {renderControlSettings} from './control-settings.mjs';
+import {contextualTerms} from './contextual-terms.mjs';
+import {translationIssues,maintenancePM} from './translation-quality.mjs';
+import {readSupplyLabel,readCleaningCaption} from './supply-labels.mjs';
+import {readNarrativeZh} from './narrative-zh.mjs';
+import {readProcedureZh} from './procedure-zh.mjs';
+export {fabGlossary as glossarySeed} from './glossary.mjs';
+export const choices = {sourceLanguage:'en',targetLanguage:'zh-Hant'};
+export function parseGlossary(s) {
+  const map = new Map();
+  for (const line of s.split(/\r?\n/u)) {
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    const m = line.match(/^([^=]+)=(.+)$/u);
+    if (!m || !m[1].trim() || !m[2].trim()) throw Error('術語表每行請用「英文 = 繁中」。');
+    const key = m[1].trim().toLowerCase();
+    if (map.has(key)) throw Error('有重複的術語：'+m[1].trim());
+    map.set(key,m[2].trim());
+  }
+  return map;
+}
+const literal = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const unit = '(?:N\\s*[·⋅-]?\\s*m|lbf[·⋅-]?(?:in|ft)|in[-·]lb|ft[-·]lb|mTorr|Torr|[kM]?Pa|°[CF]|[μµu]m|nm|mm|cm|mL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|sec|h)';
+function formatTerm(original,terms) {
+  const zh=terms.get(original.toLowerCase());
+  if(!zh)return original;
+  if(zh.toLowerCase()===original.toLowerCase())return original;
+  if(zh.toLowerCase().includes('（'+original.toLowerCase()+'）')||zh.toLowerCase().includes('('+original.toLowerCase()+')'))return zh;
+  return zh+'（'+original+'）';
+}
+export function tokens(text, terms) {
+  const needles = [...terms.keys()].sort((a,b)=>b.length-a.length).map(literal);
+  const fig='(?:Fig(?:ure)?s?\\.?\\s*\\d+[A-Za-z]?(?:\\s*(?:&|and|,)\\s*\\d+[A-Za-z]?)*)';
+  const part='(?=[A-Z0-9./_-]{3,}\\b)(?=[A-Z0-9./_-]*[A-Z])(?=[A-Z0-9./_-]*\\d)[A-Z0-9]+(?:[./_-][A-Z0-9]+)*';
+  const qty='[-+−]?(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)(?:[eE][-+−]?\\d+)?(?:\\s*'+unit+'(?![A-Za-z]))?';
+  const workpiece='(?:wafer|reticle|photo\\s*mask|mask|cassette|FOUP|SMIF\\s+box)(?:s|es)?';
+  const action='(?<workpieceAction>load|unload)(?=\\s+(?:(?:the|a|an|this|that|any|all)\\s+)?'+workpiece+'\\b)';
+  const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[action,...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
+  return [...text.matchAll(rx)].map(m=>({
+    start:m.index,end:m.index+m[0].length,old:m[0],
+    value:m.groups.workpieceAction?(m[0].toLowerCase()==='load'?'裝載':'卸載')+'（'+m[0]+'）':formatTerm(m[0],terms)
+  }));
+}
+export function protect(text, terms) {
+  const spans = tokens(text,terms); let i=0,v='',seq=[];
+  const root = 'QZXMN';
+  if (text.toUpperCase().includes(root)) throw Error('文件含保留標記字串，請人工確認。');
+  spans.forEach((s,n)=>{ const mark=root+'AB'+String(n).padStart(4,'0')+'CDXZQ'; v+=text.slice(i,s.start)+mark; i=s.end;seq.push([mark,s.value]); });
+  return {text:v+text.slice(i),seq};
+}
+const leakedMarker=t=>/\b(?:Q{3,}|CD[ -]?XZ(?:Q)?|QZ[ -]?X[ -]?MN)\b|QZXMN|CDXZQ/iu.test(t);
+export function restore(raw, seq) {
+  if (!raw?.trim()) throw Error('翻譯引擎沒有回傳內容。');
+  const expected = new Map(seq);
+  const matches = [...raw.matchAll(/QZXMNAB\d{4,}CDXZQ/giu)];
+  const seen=matches.map(m=>m[0].toUpperCase());
+  if (seen.length!==expected.size || new Set(seen).size!==expected.size || seen.some(m=>!expected.has(m))) return null;
+  const out=raw.replace(/QZXMNAB\d{4,}CDXZQ/giu,m=>expected.get(m.toUpperCase()));
+  return leakedMarker(out)?null:out;
+}
+export function splitLong(text, limit=550) {
+  if (text.length<=limit) return [text];
+  let t=text, out=[];
+  while(t.length>limit) {
+    const head=t.slice(0,limit+1);
+    let i=Math.max(head.lastIndexOf('\n'),head.lastIndexOf('. '),head.lastIndexOf('; '));
+    if(i<limit/3)i=head.lastIndexOf(' ');
+    if(i<1)i=limit-1;
+    out.push(t.slice(0,i+1));t=t.slice(i+1);
+  }
+  if(t)out.push(t);
+  return out;
+}
+export function safeLabels(text,{maintenanceContext=false}={}) {
+ const t=text.trim();
+ if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
+ if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT|[A-Z])[.]?$/u.test(t))return text;
+ if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';
+ if(/^NOTE\s*[:.]?$/iu.test(t))return '備註：';
+ if(/^applied materials®?\*?\s+endura\b(?:®\*?|\*)?\s+pvd$/iu.test(t))return '應用材料（Applied Materials） Endura'+(/endura®/iu.test(t)?'®':'')+' PVD';
+ const header=t.match(/^AMAT\s+ENDURA(®\*?|\*)?\s+((?:degas|preclean)\s+chamber)\s+PM\s+PROCEDURE(?:\s*\(CONT[’']?D\))?\s*:\s*$/iu);
+ if(header)return '應用材料（AMAT）Endura'+(header[1]??'')+' '+(header[2].toLowerCase().startsWith('degas')?'除氣腔室':'預清洗腔室')+'（'+header[2]+'）預防保養流程'+(/\(CONT/iu.test(t)?'（續）':'')+'：';
+ const hotPlate=t.match(/^Lam\s+2300\s+Exelan\s+Flex\s+(Oxide\s+Etch\s+)?Hot\s+Plate(?:\s+(PM\s+Procedure)(\s*\(Cont[’']?d\))?)?\s*(:)?$/iu);
+ if(hotPlate)return 'Lam 2300 Exelan Flex '+(hotPlate[1]?'氧化物蝕刻':'')+'加熱盤（Hot Plate）'+(hotPlate[2]?'預防保養流程':'')+(hotPlate[3]?'（續）':'')+(hotPlate[4]?'：':'');
+ if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+\d{6,8}\.docx$/iu.test(t))return t;
+ if(/^Hot\s+Plate$/iu.test(t))return '加熱盤（Hot Plate）';
+ if(/^Completed Hot Plate PM$/iu.test(t))return '加熱盤（Hot Plate）保養完成';
+ if(/^Completed Process Chamber PM$/iu.test(t))return '製程腔室（Process Chamber）保養完成';
+ if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch$/iu.test(t))return 'Lam 2300 Exelan Flex 氧化物蝕刻';
+ if(/^Lam\s+2300\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+Kit\s+PM\s+Kit\s+P\/N:$/iu.test(t))return 'Lam 2300 氧化物蝕刻加熱盤（Hot Plate）保養套件，料號：';
+ if(maintenanceContext&&/^HT4500-LAMHP1$/iu.test(t))return t;
+ if(/^Improved tool recovery$/iu.test(t))return '改善機台恢復';
+ if(/^Using IPA$/iu.test(t))return '使用異丙醇（IPA）';
+ const duration=t.match(/^(?:(Recovery time):\s*)?(\d+(?:\.\d+)?)(?:\s*(?:to|[-–])\s*(\d+(?:\.\d+)?))?\s+(hours?|minutes?|seconds?)\.?$/iu);
+ if(duration){
+   const unitName=duration[4].toLowerCase().startsWith('hour')?'小時':duration[4].toLowerCase().startsWith('minute')?'分鐘':'秒';
+   return (duration[1]?'機台恢復時間：':'')+duration[2]+(duration[3]?'～'+duration[3]:'')+' '+unitName;
+ }
+ if(/^Recovery time\s*:\s*$/iu.test(t))return '機台恢復時間：';
+ const title=t.match(/^(AMAT)\s+(ENDURA)(®\*?|\*)?\s+(PVD)\s+(DEGAS)$/iu);
+ if(title)return 'AMAT Endura'+(title[3]??'')+' PVD 除氣';
+ const series=t.match(/^AMAT ENDURA(®\*?|\*)? PVD DEGAS CHAMBER\s+([1-9]\d*)(?:st|nd|rd|th)\s+GENERATION HEATER$/iu);
+ if(series)return '應用材料（AMAT）Endura'+(series[1]??'')+' PVD 除氣腔室第 '+series[2]+' 代加熱器';
+ if(/^Vacuum Chamber Process Residue:?$/iu.test(t))return '真空腔室製程殘留物：';
+ const procedure=t.match(/^(Old|New) Procedure:?$/iu);
+ if(procedure)return (procedure[1].toLowerCase()==='old'?'舊版流程':'新版流程')+'：';
+ if(/^AMAT\s+DEGAS$/iu.test(t))return 'AMAT 除氣';
+ const pm=t.match(/^Chamber\s+(before|after)\s+PM$/iu);
+ if(pm)return '保養'+(pm[1].toLowerCase()==='before'?'前':'後')+'的腔室';
+ if(/^Vacuum\s+Chamber\s+PM\s+Technique$/iu.test(t))return '真空腔室保養方法';
+ if(/^Generation Heater$/iu.test(t))return '代加熱器';
+ const gen=t.match(/^Chamber\s+([1-9]\d*)(?:st|nd|rd|th)\s+Generation Heater$/iu);
+ if(gen)return '腔室第 '+gen[1]+' 代加熱器';
+ if(/^Process(?:-| )Induced Residue:?$/iu.test(t))return '製程殘留物（Process-Induced Residue）';
+ if(/^to effectively pm the applied materials®?\*? endura®? pvd degas chamber 3rd generation heater in a timely manner while improving tool recovery and extending the mean time between cleans \(mtbc\)$/iu.test(t))return '迅速完成應用材料（Applied Materials）Endura® PVD 除氣腔室第 3 代加熱器的保養，改善機台恢復狀況，並延長平均清潔間隔（MTBC）。';
+ const assembly=t.match(/^Degas Chamber Heater Assembly\s*[–—-]\s*([1-9]\d*)(?:st|nd|rd|th)\s+Generation$/iu);
+ if(assembly)return '除氣腔室第 '+assembly[1]+' 代加熱器總成';
+ if(/^Objective\s*:?$/iu.test(t))return '目的：';
+ if(/^Vacuum Chamber Components:?$/iu.test(t))return '真空腔室零組件（Vacuum Chamber Components）'+(t.endsWith(':')?'：':'');
+ if(/^Vacuum Chamber Process Residue:\s*PROCESS INDUCED RESIDUE\s*Vacuum Chamber Components:?$/iu.test(t))return '真空腔室製程殘留物：製程殘留物。真空腔室零組件（Vacuum Chamber Components）：';
+
+ return null;
+}
+export function badRepeat(t) {
+ const z=t.replace(/[\s·・，、。:：/]/gu,'');
+ return /([\p{L}])\1{4,}/u.test(z)||/(.{2,16})\1{3,}/u.test(z);
+}
+// A local translation is a reading aid. Keep recognized high-risk instructions in the
+// original format unchanged, including when opening a snapshot authored by an older version.
+export function preserveInstruction(source){
+  return !!renderControlSettings(source)||!!readProcedureZh(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
+    || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|press|click|select|turn\s+off|turn\s+on)\b/iu.test(source.trim());
+}
+// Translate the English operation while the model can still see every term.
+function alignWholeSentence(raw,spans){
+ if(!raw?.trim()||badRepeat(raw)||leakedMarker(raw)||!/[\p{Script=Han}]/u.test(raw))return null;
+ const edits=[],used=[];
+ for(const token of spans){
+  const gloss=token.value===token.old?null:token.value.split(/[（(]/u)[0].trim();
+  const alternatives=gloss?[token.value,gloss,token.old]:[token.old];
+  let found=null;
+  for(const alternative of alternatives){
+   const english=/^[A-Za-z0-9]/u.test(alternative);
+   const pattern=(english?'(?<![A-Za-z0-9])':'')+literal(alternative)+(english?'(?![A-Za-z0-9])':'');
+   for(const m of raw.matchAll(new RegExp(pattern,'giu'))){
+    const end=m.index+m[0].length;
+    if(used.some(([l,r])=>m.index<r&&end>l))continue;
+    found={start:m.index,end,value:token.value};
+    break;
+   }
+   if(found)break;
+  }
+  if(!found)return null;
+  used.push([found.start,found.end]);edits.push(found);
+ }
+ return edits.sort((a,b)=>b.start-a.start).reduce((out,e)=>out.slice(0,e.start)+e.value+out.slice(e.end),raw).trim();
+}
+function catalogIdentity(source,terms){
+ const s=source.trim();
+ if(terms.has(s.toLowerCase()))return formatTerm(s,terms);
+ const refs=s.match(/^(.+?)\s+([A-Z]{1,10}(?:[./_-][A-Z]{1,10})*[-_/][A-Z0-9]*\d[A-Z0-9]*(?:[-_/][A-Z0-9]+){0,5})$/u);
+ if(!refs||!terms.has(refs[1].toLowerCase()))return null;
+ return formatTerm(refs[1],terms)+' '+refs[2];
+}
+// Recognize the small, closed set of navigation labels separately from
+// instructions or prose. Section IDs and printed page numbers are structural.
+const navigationTerms=new Map(Object.entries({
+ 'scope':'適用範圍','table of contents':'目錄','reference documents':'參考文件',
+ 'referenced within this document':'本文引用文件','external documents':'外部文件',
+ 'equipment and/or materials':'設備及／或材料','safety':'安全事項','setup procedures':'設定程序',
+ 'start program':'啟動程式','set up a scan recipe':'設定掃描配方','load the sample':'裝載樣品',
+ 'move the sample':'移動樣品','start the scan':'開始掃描','view scan results':'檢視掃描結果',
+ 'exporting data':'匯出資料','shutdown':'關機','figures':'圖例','tables':'表格',
+ 'revision history':'修訂紀錄','sample loading':'樣品裝載','xy window':'XY 視窗',
+ 'xy toolbar':'XY 工具列','analysis window':'分析視窗','recipe editor':'配方編輯器',
+ 'scan window':'掃描視窗',
+}));
+function readNavigation(source){
+ const t=source.trim();
+ const opticalTitle=t.match(/^((?:Karl\s+Suss|Suss(?:\s+MicroTec)?)\s+[A-Z]{1,4}-?\d{1,4}[A-Z]?)\s+(Mask Aligner)$/iu);
+ if(opticalTitle)return opticalTitle[1]+' 光罩對位機（'+opticalTitle[2]+'）';
+ const heading=t.match(/^((?:KLA[- ]Tencor|Tencor|SUSS|Oxford Instruments|Oxford|ASML)(?:\s+[A-Z]+[-]?\d{1,4})?)\s+(profilometer|mask aligner|etcher|wafer prober|spin coater)\s+(SOP|operating procedures?)$/iu);
+ if(heading){
+   const types={'profilometer':'輪廓儀','mask aligner':'光罩對位機','etcher':'蝕刻機','wafer prober':'晶圓探針測試機','spin coater':'旋轉塗布機'};
+   return heading[1]+' '+types[heading[2].toLowerCase()]+'操作規程（'+heading[2]+' '+heading[3]+'）';
+ }
+ const revision=t.match(/^revision\s+([A-Z]?\d{1,4}-[A-Z0-9.-]{2,30})$/iu);
+ if(revision)return '版本 '+revision[1];
+ const contents=t.match(/^(.+?)\s*(?:[.·‧]\s*){5,}(\d{1,4})$/u);
+ const title=contents?contents[1].trim():t;
+ const numbered=title.match(/^(\d{1,2}(?:\.\d{1,2}){0,3}\.?\s+)(.+)$/u);
+ const figure=title.match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)\s*[,.:：]\s*(.+?)[.]?$/iu);
+ const key=(numbered?.[2]??figure?.[2]??title).toLowerCase();
+ const structural=/^(?:scope|table of contents|reference documents|equipment and\/or materials|safety|setup procedures|figures|tables|revision history)$/u;
+ if(!contents&&!figure&&!(numbered&&structural.test(key)))return null;
+ const label=navigationTerms.get(key);
+ if(!label)return null;
+ const prefix=numbered?.[1]??(figure?'圖 '+figure[1]+'：':'');
+ return prefix+label+(contents?' ······ '+contents[2]:'');
+}
+function independentSentences(source){
+ if(source.length>520||typeof Intl.Segmenter!=='function'||/[()（）]/u.test(source)
+    ||/\b(?:Fig|Figs|No|e\.g|i\.e|vs)\./iu.test(source))return [];
+ const sentences=Array.from(new Intl.Segmenter('en',{granularity:'sentence'}).segment(source),x=>x.segment.trim());
+ if(sentences.length<2||sentences.length>3)return [];
+ return sentences.every((x,i)=>/^[A-Z]/u.test(x)&&/[.!?]$/u.test(x)
+    &&(x.match(/[A-Za-z]+/gu)??[]).length>=3
+    &&(!i||!(/\b(?:it|they|them|this|that|these|those|above|below|former|latter|same|then|otherwise|instead|continue|repeat)\b/iu.test(x)
+             ||/^(?:after|before|until|unless|if|while|when|and|or|but|only)\b/iu.test(x))))?sentences:[];
+}
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true}={}) {
+  terms=contextualTerms(source,terms);
+  const nav=readNavigation(source);
+  if(nav)return {text:nav,caution:false,review:false};
+  const native=renderControlSettings(source)??readProcedureZh(source);
+  if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
+  const caution = preserveInstruction(source);
+  const narrative=readNarrativeZh(source);
+  if(narrative)return {text:narrative,caution,review:false};
+  // A tightly defined prohibition preserves both the action and the prerequisite.
+  const rule=source.trim().match(/^(?:(.+[.!?])\s+)?never\s+load\s+(?:a|the)\s+(mask|reticle)\s+without\s+first\s+(?:stripping\s+off|removing)\s+the\s+(photoresist)[.!]?$/iu);
+  if(rule){
+    const lead=rule[1]?await renderText(rule[1],terms,call):null;
+    const prerequisite='未先去除光阻（'+rule[3]+'），不得裝載光罩（'+rule[2]+'）。';
+    return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
+  }
+  const safe=readSupplyLabel(source,terms)??safeLabels(source,{maintenanceContext:fromPage});
+  if(safe!==null)return {text:safe,caution,review:false};
+  const label=catalogIdentity(source,terms);
+  if(label!==null)return {text:label,caution,review:false};
+  // A preposed “using” clause names the material, not the part to wet.
+  const wiping=source.trim().match(/^using\s+(?:an?\s+|the\s+)?lightly dampened\s+([A-Za-z0-9®™ -]+?)\s*,?\s+wipe\s+(?:the\s+)?([A-Za-z0-9®™ -]+)[.]?$/iu);
+  if(wiping){
+    const material=readSupplyLabel(wiping[1])??catalogIdentity(wiping[1],terms);
+    const component=catalogIdentity(wiping[2],terms);
+    if(material&&component&&/[\p{Script=Han}]/u.test(material)&&/[\p{Script=Han}]/u.test(component)){
+      return {text:'用稍微沾濕的'+material+'擦拭'+component+'。',caution:true,review:false};
+    }
+  }
+  const shown=source.trim().match(/^The\s+(.+?)\s+is shown in this figure[.]?$/iu);
+  if(shown){
+    const what=catalogIdentity(shown[1],terms);
+    if(what!==null)return {text:'圖中顯示'+what+'。',caution,review:false};
+  }
+  // Figure addresses are document metadata, not words for the sentence engine.
+  // Translate the attached clause intact, then render its address without inference.
+  const figureIds=String.raw`\d+[a-z]?(?:\s*(?:&|and|,|[-–])\s*\d+[a-z]?)*`;
+  const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
+  const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
+  if(follow){
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry});
+    if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
+      return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
+    }
+    return {text:source,caution,review:true,untranslated:true};
+  }
+  const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
+  if(caption){
+    const known=readCleaningCaption(caption[2]);
+    if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
+    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry});
+    if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
+      return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
+    }
+    return {text:source,caution,review:true,untranslated:true};
+  }
+  const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
+  if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
+  if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
+  const expand=text=>text.replace(/(?<![\d:])(?<!\d\s)\bPM(?:[’']S)?\b/gu,m=>m.length>2?'preventive maintenance cycles':'preventive maintenance');
+  const input=maintenancePM(source,fromPage)?expand(source):source;
+  const spans=tokens(source,terms);
+  const raw=await call(input);
+  const whole=alignWholeSentence(raw,spans);
+  const primaryIssues=whole===null?['protected-anchor-unmatched']:translationIssues(source,whole,fromPage);
+  if(!primaryIssues.length)return {text:whole,caution,review:false};
+  if(spans.length){
+    const z=protect(source,terms);
+    const retry=await call(input===source?z.text:expand(z.text));
+    const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
+    if(fixed!==null&&!translationIssues(source,fixed,fromPage).length)return {text:fixed,caution,review:true};
+  }
+  // Retry only whole standalone sentences, and only once after the full context
+  // failed. A single failed sentence rejects the merged candidate.
+  if(allowSentenceRetry){
+    const sentences=independentSentences(source);
+    if(sentences.length){
+      const result=[];
+      for(const sentence of sentences){
+        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false});
+        if(part.untranslated||!/[\p{Script=Han}]/u.test(part.text))break;
+        result.push(part);
+      }
+      const text=result.map(p=>p.text).join(' ');
+      if(result.length===sentences.length&&!translationIssues(source,text,fromPage).length)
+        return {text,caution:caution||result.some(p=>p.caution),review:true,untranslated:false};
+    }
+  }
+  // Never translate isolated gaps: without their object or condition they can invert the operation.
+  let explained=source;
+  for(const token of [...spans].reverse())explained=explained.slice(0,token.start)+token.value+explained.slice(token.end);
+  return {text:explained,caution,review:true,untranslated:true,issue:primaryIssues[0]};
+
+}
+// Revalidate saved PDF procedure text independently, without a model. Do
+// not trust a snapshot to label arbitrary operation prose as verified.
+export async function verifySavedProcedure(source,candidate,terms){
+ try{
+   const result=await renderText(source,terms,()=>{throw Error('Not a verified procedure');});
+   return result.verifiedProcedure===true&&result.text===candidate;
+ }catch{return false;}
+}
+export function draftSuffix(sections,overflowCount){
+  if(overflowCount)return '_繁中_有待排版';
+  return sections.some(x=>x.review)?'_繁中_待校對':'_繁中';
+}
+export const escapeHTML = s => String(s).replace(/[&<>"']/gu,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+export function makeExport(file,sections,excerpt=false) {
+  const esc=escapeHTML;
+  return '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><title>'+esc(file)+' · 繁中閱讀版</title><style>body{max-width:850px;margin:2rem auto;padding:0 1.2rem;font:16px/1.65 system-ui;color:#18312f}section{border-top:1px solid #bccbc8;padding:1rem 0}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}aside{color:#8f4816}@media print{section{break-inside:auto}details{display:none}}</style><h1>'+esc(file)+' · '+(excerpt?'測試試譯':'繁中閱讀版')+'</h1><p>機器翻譯僅供閱讀。實際作業依現行核准手冊/SOP。'+(excerpt?'這不是整份文件。':'')+'</p>'+sections.map((s,i)=>'<section><h2 id="s'+(i+1)+'">'+esc(s.label)+'</h2>'+(s.review||s.caution?'<aside>請對照原文'+(s.review?'：術語保護後重新拆句':'：含安全、條件或規格用語')+'</aside>':'')+'<pre>'+esc(s.result.join('\n'))+'</pre><details><summary>原文</summary><pre>'+esc(s.lines.join('\n'))+'</pre></details></section>').join('')+'</html>';
+}

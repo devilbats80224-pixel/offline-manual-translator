@@ -1,0 +1,78 @@
+import {translationIssues} from './translation-quality.mjs';
+const schema='paperflow-corrections-v1', limit=500;
+const normalize=s=>s.trim().replace(/\s+/gu,' ');
+const modelTitles=[
+ {scope:'fab:amat-p5000-pecvd',label:'AMAT P5000／PE-CVD',match:/^(?:(?:AMAT|Applied Materials)\s+)?P5000\s+PE[- ]?CVD\s+(?:SOP|operating procedures?)[:.]?$/iu},
+ {scope:'fab:amat-p5000-chamber-a-teos',label:'AMAT P5000／腔室 A TEOS',match:/^(?:RIT\s+Title:\s+)?(?:(?:AMAT|Applied Materials)\s+)?P5000\s+Chamber\s+A\s*[-–—:]?\s*TEOS(?:\s+SOP)?[:.]?$/iu},
+ {scope:'fab:lam-2300-exelan-flex-hotplate-oxide',label:'Lam 2300 Exelan Flex／氧化物蝕刻熱板',match:/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate(?:\s+PM(?:\s+Procedure)?)?[:.]?$/iu},
+];
+const scopes=new Set(['fab','litho','fab:amat-endura-degas','fab:amat-endura-preclean','fab:amat-endura-transfer','fab:amat-endura-buffer',...modelTitles.map(x=>x.scope)]);
+const enduraModule=/^(?:(?:AMAT|Applied Materials)[®™*]?\s+)?Endura[®™*]*(?:\s+PVD)?\s+(Degas|Preclean|Transfer|Buffer)\s+Chamber(?:\s+(?:(?:PM\s+)?(?:SOP|Procedures?)|PM))?(?:\s*\(cont[’']?d\))?[:.]?$/iu;
+const docScope=/^(?:fab|litho):document-[a-f0-9]{64}$/u;
+const verifiedScope=scope=>typeof scope==='string'&&(docScope.test(scope)||scopes.has(scope)&&scope.includes(':'));
+const scopeLabel=scope=>docScope.test(scope)?'僅同一份原檔':modelTitles.find(x=>x.scope===scope)?.label??(verifiedScope(scope)?'AMAT Endura／'+scope.split('-').at(-1):'舊記錄，僅供校對參考');
+export function fileCorrectionScope(profile,digest){
+ return /^(?:fab|litho)$/u.test(profile)&&/^[a-f0-9]{64}$/u.test(digest??'')?profile+':document-'+digest:profile;
+}
+export const isLegacyCorrection=scope=>!verifiedScope(scope);
+export function detectCorrectionScope(sections,profile){
+ if(profile!=='fab')return profile;
+ const headings=sections.slice(0,3).flatMap(s=>s.units.slice(0,35)).flatMap(u=>u.text.split(/\r?\n/u));
+ const modules=new Set();
+ for(const heading of headings){
+   const title=normalize(heading.normalize('NFKC')),hit=title.match(enduraModule);
+   if(hit)modules.add('fab:amat-endura-'+hit[1].toLowerCase());
+   for(const rule of modelTitles)if(rule.match.test(title))modules.add(rule.scope);
+ }
+ return modules.size===1?[...modules][0]:profile;
+}
+export const memoryKey='paperflow.private-corrections.v1';
+function check(item){
+ const {scope,source,translation}=item??{};
+ if(!scopes.has(scope)&&!docScope.test(scope)||typeof source!=='string'||source.length>1400||typeof translation!=='string'||translation.length>2200)
+   throw Error('修正檔的文句或適用情境不符。');
+ const original=normalize(source),zh=normalize(translation);
+ if((original.match(/[A-Za-z]+/gu)??[]).length<4)throw Error('短詞請存術語詞庫；確切句子才收入修正記憶。');
+ if(!/[\p{Script=Han}]/u.test(zh)||translationIssues(original,zh).length)throw Error('修正未通過數字、條件或動作核對，請先對照原文。');
+ return {scope,source:original,translation:zh};
+}
+export function rememberCorrection(items,entry){
+ const next=check(entry),at=items.findIndex(x=>x.scope===next.scope&&x.source===next.source);
+ if(at<0&&items.length>=limit)throw Error('修正已達 500 筆，請先管理或另存修正檔。');
+ if(at<0)return [...items,next];
+ return items.map((x,i)=>i===at?next:x);
+}
+export function findCorrection(items,scope,source){
+ const original=normalize(source);
+ return items.find(x=>x.scope===scope&&x.source===original)?.translation??null;
+}
+export function findScopedCorrection(items,scope,source){
+ return verifiedScope(scope)?findCorrection(items,scope,source):null;
+}
+export function isReviewedCorrection(items,scope,source,candidate){
+ const exact=findScopedCorrection(items,scope,source);
+ return typeof candidate==='string'&&exact!==null&&exact===normalize(candidate);
+}
+export function mergeCorrections(local,incoming){
+ let list=[...local];
+ for(const entry of incoming){
+   const item=check(entry);
+   if(findCorrection(list,item.scope,item.source)===null)list=rememberCorrection(list,item);
+ }
+ return list;
+}
+export const serializeCorrections=items=>JSON.stringify({schema,items:items.map(check)},null,2);
+export function readCorrections(json){
+ if(typeof json!=='string'||json.length>2_000_000)throw Error('修正檔太大。');
+ const m=JSON.parse(json);
+ if(m.schema!==schema||!Array.isArray(m.items)||m.items.length>limit)throw Error('無法讀取修正檔。');
+ return mergeCorrections([],m.items);
+}
+
+export function correctionsMarkdown(items){
+ const safe=t=>t.replace(/[&<>]/gu,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+ return '# 私有修正清單\n\n已確認 '+items.length+' 筆。此檔供查看；要讓另一台電腦套用，請匯入 JSON 修正檔。\n\n'+items.map((entry,i)=>{
+  const q=check(entry);
+  return '## '+(i+1)+' · '+scopeLabel(q.scope)+'\n\n原文：'+safe(q.source)+'\n\n繁中：'+safe(q.translation);
+ }).join('\n\n');
+}

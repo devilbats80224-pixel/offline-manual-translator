@@ -1,0 +1,813 @@
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor} from './pdf-style.mjs';
+import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
+import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
+import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
+import {all,pdfjs} from './read.mjs';
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows} from './pdf-grouping.mjs';
+import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba} from './pdf-image-bounds.mjs';
+import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
+import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
+import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
+import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
+const limit=160*1024*1024;
+const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
+const at=(a,n)=>Array.from(a.attributes).find(x=>x.localName===n)?.value;
+const wr=(n,v)=>{n.textContent=v;if(/^\s|\s$/u.test(v))n.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');};
+function xml(bytes,name){
+  const text=strFromU8(bytes);
+  if(/<!DOCTYPE|<!ENTITY/iu.test(text))throw Error('拒絕含外部 XML 宣告：'+name);
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  if(doc.querySelector('parsererror'))throw Error('XML 無法解析：'+name);
+  return doc;
+}
+function zip(buf){
+  let bytes=0;
+  return unzipSync(new Uint8Array(buf),{filter:m=>{
+    if(m.name.length>512||m.name.split('/').includes('..'))throw Error('Office 檔含異常路徑。');
+    if((bytes+=m.originalSize)>limit)throw Error('Office 檔解壓超過 160 MB。');
+    return true;
+  }});
+}
+function group(rows,label,N){
+  const out=[];
+  for(let i=0;i<rows.length;i+=N)out.push({label:label+' · '+String(i+1)+'–'+Math.min(i+N,rows.length),units:rows.slice(i,i+N)});
+  return out;
+}
+const latin=t=>/[A-Za-z]/u.test(t);
+const mime='application/vnd.openxmlformats-officedocument.';
+function office(buffer,type){
+  const ar=zip(buffer), updates=new Map(), chunks=[];
+  const rules=type==='docx'?/^word\/(document|header\d+|footer\d+|footnotes|endnotes)\.xml$/u:/^xl\/(sharedStrings|worksheets\/[^/]+)\.xml$/u;
+  const required=type==='docx'?'word/document.xml':'xl/workbook.xml';
+  if(!ar[required]||!ar['[Content_Types].xml'])throw Error('不是完整的 '+type.toUpperCase()+' 文件。');
+  for(const name of Object.keys(ar).filter(x=>rules.test(x)).sort()) {
+    const doc=xml(ar[name],name), items=[];
+    if(type==='docx'){
+      for(const p of all(doc,'p')){
+        // Join adjacent text nodes with identical run styling only.
+        let spans=[],prev=null;
+        for(const r of childs(p,'r')){
+          const props=childs(r,'rPr')[0];
+          const style=props?new XMLSerializer().serializeToString(props):'';
+          let ts=childs(r,'t');
+          for(const t of ts){
+            if(prev===style&&spans.length)spans.at(-1).push(t);
+            else spans.push([t]);
+            prev=style;
+          }
+          if(!ts.length||r.children.length>ts.length+(props?1:0))prev=null;
+        }
+        // Handles text inside hyperlinks, drawing text boxes and tracked insertions.
+        const claimed=new Set(spans.flat());
+        for(const t of all(p,'t'))if(!claimed.has(t)&&t.closest('p')===p&&!t.closest('del'))spans.push([t]);
+        for(const ts of spans){
+          const text=ts.map(t=>t.textContent).join('');
+          if(latin(text))items.push({text,put(v){wr(ts[0],v);for(const t of ts.slice(1))wr(t,'');}});
+        }
+      }
+    }else if(name==='xl/sharedStrings.xml'){
+      for(const si of all(doc,'si')){
+        const ts=all(si,'t').filter(t=>!t.closest('rPh'));
+        for(const t of ts)if(latin(t.textContent))items.push({text:t.textContent,put:v=>wr(t,v)});
+      }
+    }else{
+      for(const cell of all(doc,'c')){
+        // Preserve all numeric/string formula cells and cached calculation values.
+        if(childs(cell,'f').length)continue;
+        if(at(cell,'t')==='inlineStr'){
+          const is=childs(cell,'is')[0];if(!is)continue;
+          for(const t of all(is,'t').filter(x=>!x.closest('rPh')))if(latin(t.textContent))items.push({text:t.textContent,put:v=>wr(t,v)});
+        } else if(at(cell,'t')==='str'){
+          const v=childs(cell,'v')[0];if(v&&latin(v.textContent))items.push({text:v.textContent,put:x=>wr(v,x)});
+        }
+      }
+    }
+    for(const u of items){const put=u.put.bind(u);u.put=v=>{u.reflow=officeReflowRisk(u.text,v);put(v);};}
+    if(items.length)updates.set(name,doc);
+    const label=name==='word/document.xml'?'Word 正文':name==='xl/sharedStrings.xml'?'Excel 共用文字':name;
+    chunks.push(...group(items,label, type==='docx'?10:18));
+  }
+  if(!chunks.length)throw Error('找不到可翻的英文文字；圖片上的文字不屬於文件文字層。');
+  return {
+    sections:chunks, notes:type==='docx'?'保留現有段落、圖、表格和段落樣式。不同字體的文字會分開翻譯；翻後較長時，Word 可能重新換行、換頁。':'保留工作表、圖片、儲存格、公式與格式。Excel 的欄寬不會被重寫；長譯文可能需要手動調整欄寬。',
+    async export(){
+      for(const [n,doc] of updates)ar[n]=strToU8(new XMLSerializer().serializeToString(doc));
+      const layout=chunks.flatMap(s=>s.units.flatMap((u,i)=>u.reflow?[{location:s.label+' · 文字 '+(i+1),state:'office-reflow-risk',...u.reflow}]:[]));
+      return {blob:new Blob([zipSync(ar,{level:6})],{type:mime+(type==='docx'?'wordprocessingml.document':'spreadsheetml.sheet')}),layout};
+    }
+  };
+}
+function presentation(buffer){
+ const ar=zip(buffer), changes=new Map(), sections=[];
+ const presentationName='ppt/presentation.xml', relsName='ppt/_rels/presentation.xml.rels';
+ if(!ar[presentationName]||!ar[relsName]||!ar['[Content_Types].xml'])throw Error('不是完整的 PPTX 文件。');
+ const readRelationships=(name,suffix)=>{
+   if(!ar[name])return new Map();
+   const result=new Map();
+   for(const r of all(xml(ar[name],name),'Relationship')){
+     if(!(at(r,'Type')??'').endsWith('/'+suffix)||at(r,'TargetMode')==='External')continue;
+     const id=at(r,'Id');
+     if(!id||result.has(id))throw Error('PowerPoint 關聯識別碼重複或無效。');
+     result.set(id,at(r,'Target'));
+   }
+   return result;
+ };
+ const pres=xml(ar[presentationName],presentationName), lists=childs(pres.documentElement,'sldIdLst');
+ const ids=lists.length===1?childs(lists[0],'sldId').map(n=>[...n.attributes].find(a=>a.localName==='id'&&/\/relationships$/u.test(a.namespaceURI??''))?.value):[];
+ const slides=orderedPptxSlides(ids,readRelationships(relsName,'slide'));
+ if(new Set(slides).size!==slides.length)throw Error('PowerPoint 投影片關聯重複。');
+ function collect(name,label){
+   if(!ar[name])throw Error('PowerPoint 缺少 '+label+' 的檔案。');
+   const doc=xml(ar[name],name), items=[];
+   for(const paragraph of all(doc,'p')){
+     if(!/drawingml\/(?:2006\/)?main$/u.test(paragraph.namespaceURI??''))continue;
+     const spans=[];let previous=null;
+     for(const run of paragraph.children){
+       const field=run.localName!=='r';
+       if(field){previous=null;continue;}
+       const props=childs(run,'rPr')[0];
+       const style=props?new XMLSerializer().serializeToString(props):'';
+       const ts=childs(run,'t');
+       if(!ts.length){previous=null;continue;}
+       if(style===previous&&spans.length)spans.at(-1).push(...ts);
+       else spans.push(ts);
+       previous=style;
+     }
+     for(const ts of spans){
+       const text=ts.map(t=>t.textContent).join('');
+       if(!latin(text))continue;
+       items.push({text,put(v){this.reflow=officeReflowRisk(text,v);wr(ts[0],v);for(const other of ts.slice(1))wr(other,'');}});
+     }
+   }
+   if(items.length){changes.set(name,doc);sections.push(...group(items,label,13));}
+ }
+ for(const [i,slide] of slides.entries()){
+   const label='PPT 第 '+(i+1)+' 張';
+   collect(slide,label);
+   const file=slide.split('/').at(-1);
+   const notes=[...readRelationships('ppt/slides/_rels/'+file+'.rels','notesSlide').values()];
+   if(notes.length>1)throw Error('PowerPoint 講者備忘稿關聯不符。');
+   if(notes.length)collect(pptxPart(slide,notes[0],'ppt/notesSlides/'),label+' · 講者備忘稿');
+ }
+ return {
+   sections,notes:'保留投影片順序、尺寸、版面、圖片與表格結構，翻譯可編輯文字和講者備忘稿；譯字過長可能換行。圖片內和圖表內的文字不會替換。',
+   async export(){
+     for(const [name,doc] of changes)ar[name]=strToU8(new XMLSerializer().serializeToString(doc));
+     const layout=sections.flatMap(s=>s.units.flatMap((u,i)=>u.reflow?[{location:s.label+' · 文字 '+(i+1),state:'office-reflow-risk',...u.reflow}]:[]));
+     return {blob:new Blob([zipSync(ar,{level:6})],{type:mime+'presentationml.presentation'}),layout};
+   },
+ };
+}
+const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
+async function pdf(buffer,progress,allowOcr){
+  const documentBuffer=buffer.slice(0);
+  const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
+  const pd=await task.promise;
+  const missing=[],sections=[],illustratedPages=[];
+  try {
+    if(pd.numPages>400)throw Error('PDF 超過 400 頁，請先分冊。');
+    for(let p=1;p<=pd.numPages;p++){
+      const pg=await pd.getPage(p);
+      const view=pg.getViewport({scale:1});
+      const rotatedPage=(pg.rotate??0)!==0;
+      const unsupportedRun=k=>rotatedPage||Math.abs(k.transform[1])>0.2||k.transform[0]<0;
+      const raw=await pg.getTextContent();
+      const units=[];
+      let line=[];
+      function flush(){
+        if(!line.length)return;
+        const start=line[0], end=line.at(-1);
+        let str=start.str;
+        for(let i=1;i<line.length;i++){
+          const a=line[i];
+          const prev=line[i-1];
+          // Adjacent PDF runs can split a word into a large initial and small caps.
+          const gap=a.transform[4]-prev.transform[4]-prev.width;
+          if(str&&!/^[®™℠]/u.test(a.str.trim())&&!/\s$/u.test(str)&&!/^\s/u.test(a.str)&&gap>Math.min(.72,Math.max(.20,prev.height*.075)))str+=' ';
+          str+=a.str;
+        }
+        const t=str.trim(), h=Math.max(...line.map(k=>Math.hypot(k.transform[2],k.transform[3])+Math.max(0,k.transform[5]-start.transform[5])),1);
+        if((latin(t)||isPdfFigureTail(t))&&t.length&&start.dir!=='rtl') {
+          const noOverlay=line.some(unsupportedRun);
+          const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
+          const firstpos=Math.min(...line.map(k=>k.transform[4]));
+          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],w:k.width})),tr:null,put(s){this.tr=s;}});
+        }
+        line=[];
+      }
+      const runs=raw.items.filter(k=>typeof k.str==='string'&&(k.str.trim()||k.hasEOL));
+      for(const [runIndex,k] of runs.entries()){
+        if(typeof k.str!=='string')continue;
+        if(!k.str.trim()){if(k.hasEOL)flush();continue;}
+        const prior=line.at(-1);
+        const lastBody=line[0];
+        const superscript=prior&&(isPdfSuperscriptOrdinal(prior,k)||isPdfRaisedTrademark(prior,k));
+        if(prior&&!superscript&&(unsupportedRun(prior)!==unsupportedRun(k)||Math.abs(lastBody.transform[5]-k.transform[5])>2 || k.transform[4]<prior.transform[4]-2 || (k.transform[4]>prior.transform[4]+prior.width+Math.max(11,prior.height*1.5)&&!isPdfJustifiedWordGap(runs,runIndex,lastBody))||hasPdfColumnBreak(prior,k,line.map(x=>x.str).join(' '))))flush();
+        if(k.str.trim())line.push(k);
+        if(k.hasEOL)flush();
+      }
+      flush();
+      if(!raw.items.some(x=>x.str?.trim()))missing.push(p);
+      if(allowOcr&&rasterBounds(await pg.getOperatorList(),pdfjs.OPS).some(([l,b,r,t])=>r-l>=12&&t-b>=12))illustratedPages.push(p);
+      const paragraph=[];
+      for(const line of units){
+        const last=paragraph.at(-1), old=last?.boxes.at(-1);
+        const dy=old?old.y-line.y:0;
+        const can=old&&canJoinPdfSupplyRows(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&last.boxes.length<6&&(isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+          &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text));
+        if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
+        else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
+      }
+      sections.push({label:'PDF 第 '+p+' 頁',p,view,units:paragraph});
+      progress?.(p,pd.numPages);pg.cleanup();
+    }
+  }finally{await task.destroy();}
+  if(!allowOcr&&missing.length)throw Error('第 '+missing.join('、')+' 頁沒有可選文字。掃描頁先用公司核准的 OCR 轉成文字版再匯入；不會少翻頁面。');
+  const hasEnglish=sections.some(x=>x.units.length);
+  if(!hasEnglish&&(!allowOcr||!missing.length))throw Error('沒有可翻譯的英文文字。');
+  async function scanIllustrations(recognize,from,to,consume,shouldStop){
+    const scan=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+    try{
+      const d=await scan.promise;
+      for(let index=from;index<=to;index++){
+        if(shouldStop())break;
+        if(!illustratedPages.includes(index)){await consume(index,{labels:[],rejected:{},imageCount:0});continue;}
+        const page=await d.getPage(index), base=page.getViewport({scale:1});
+        const view=page.getViewport({scale:Math.min(2.5,2200/Math.max(base.width,base.height))});
+        const rect=([l,bottom,r,t])=>{const [a,b]=view.convertToViewportPoint(l,bottom),[c,e]=view.convertToViewportPoint(r,t);return {x:Math.min(a,c),y:Math.min(b,e),w:Math.abs(c-a),h:Math.abs(e-b)};};
+        const originals=rasterBounds(await page.getOperatorList(),pdfjs.OPS);
+        const imageRegions=originals.map(rect).filter(r=>r.w>=12&&r.h>=12);
+        if(!imageRegions.length){await consume(index,{labels:[],rejected:{},imageCount:0});page.cleanup();continue;}
+        const {items}=await page.getTextContent();
+        const textRegions=items.filter(x=>x.str?.trim()).map(x=>{const [a,b]=x.transform.slice(4);return rect([a,b-x.height*.23,a+x.width,b+x.height]);});
+        const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
+        try{
+          await page.render({canvas,viewport:view,background:'white'}).promise;
+          const settings={imageRegions,textRegions};
+          const rows=await recognize(canvas);
+          const first=imageTextCandidates(rows,settings);
+          const crops=[
+            ...planSuspectCrops(first.suspects,first.labels,canvas.width,canvas.height),
+            ...planImageCrops(imageRegions,first.labels,canvas.width,canvas.height),
+          ];
+          const crop=document.createElement('canvas');
+          try{
+            for(const plan of crops){
+              if(shouldStop())break;
+              crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
+              const ctx=crop.getContext('2d');
+              ctx.drawImage(canvas,plan.x,plan.y,plan.w,plan.h,0,0,plan.w*plan.zoom,plan.h*plan.zoom);
+              if(plan.contrast){
+                const frame=ctx.getImageData(0,0,crop.width,crop.height), pixels=frame.data;
+                let min=255,max=0;
+                for(let i=0;i<pixels.length;i+=4){
+                  const g=(54*pixels[i]+183*pixels[i+1]+19*pixels[i+2])>>>8;
+                  pixels[i]=g;min=Math.min(min,g);max=Math.max(max,g);
+                }
+                for(let i=0;i<pixels.length;i+=4){
+                  const g=max-min>=18?Math.round((pixels[i]-min)*255/(max-min)):pixels[i];
+                  pixels[i]=pixels[i+1]=pixels[i+2]=g;
+                }
+                ctx.putImageData(frame,0,0);
+              }
+              rows.push(...projectOcrRows(await recognize(crop,plan.mode),plan));
+            }
+          }finally{crop.width=crop.height=0;}
+          if(!shouldStop()){
+            const wordmark=detectVendorWordmark(rows.map(r=>r.text??''));
+            if(wordmark){
+              const phrases=[/wilshire/iu,/cleaning\s+critical\s+surfaces/iu];
+              const anchors=originals.filter(q=>{
+                const k=rect(q);
+                return phrases.every(phrase=>rows.some(({text,bbox:b})=>b&&phrase.test(text??'')
+                  &&b.x0>=k.x-18&&b.x0<k.x+k.w-8&&(b.y0+b.y1)/2>=k.y&&(b.y0+b.y1)/2<=k.y+k.h));
+              });
+              if(anchors.length===1)wordmark.anchor=anchors[0];
+            }
+            const found=imageTextCandidates(rows,settings);
+            // Bind the recognized line to one actual source image. Ambiguous
+            // overlaps stay in the bilingual reading panel only.
+            const position=r=>{
+              const a=view.convertToPdfPoint(r.x,r.y+r.h),b=view.convertToPdfPoint(r.x+r.w,r.y);
+              return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
+            };
+            const labels=found.labels.map(x=>{
+              if((page.rotate??0)!==0)return x;
+              const box=position(x.rect), eligible=originals.filter(([l,b,r,t])=>l<=box[0]+1&&b<=box[1]+1&&r>=box[2]-1&&t>=box[3]-1);
+              return eligible.length===1?{...x,box,figure:eligible[0]}:x;
+            });
+            await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length});
+          }
+        }finally{canvas.width=canvas.height=0;page.cleanup();}
+      }
+    }finally{await scan.destroy();}
+  }
+  async function regionCanvas(pageNumber,box){
+    const work=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+    let canvas;
+    try{
+      const d=await work.promise, page=await d.getPage(pageNumber);
+      const base=page.getViewport({scale:1});
+      const scale=Math.min(5,1800/Math.max(base.width*box.w,base.height*box.h));
+      const v=page.getViewport({scale}), tx=v.width*box.x, ty=v.height*box.y;
+      canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.ceil(v.width*box.w));canvas.height=Math.max(1,Math.ceil(v.height*box.h));
+      await page.render({canvas,viewport:v,transform:[1,0,0,1,-tx,-ty],background:'white'}).promise;
+      page.cleanup();return canvas;
+    }catch(e){if(canvas)canvas.width=canvas.height=0;throw e;}
+    finally{await work.destroy();}
+  }
+  async function renderComparison(pageNumber,canvases,exportBlob){
+    const source=[documentBuffer.slice(0),await exportBlob.arrayBuffer()];
+    for(const [i,bytes] of source.entries()){
+      const work=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(bytes)});
+      try{
+        const file=await work.promise;
+        const pg=await file.getPage(pageNumber);
+        const base=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(1.8,1200/Math.max(base.width,base.height))});
+        const c=canvases[i];c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
+        await pg.render({canvas:c,viewport:v,background:'white'}).promise;
+        pg.cleanup();
+      }finally{await work.destroy();}
+    }
+    if(canvases[0].width!==canvases[1].width||canvases[0].height!==canvases[1].height)throw Error('原文與譯文頁面尺寸不同，無法精準重疊。');
+  }
+  return {sections,scanIllustrations,renderComparison,regionCanvas,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
+    const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
+    const overflow=[],layout=[];
+    const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+    try {
+      const sourceDoc=await renderTask.promise;
+      for(const s of sections) {
+        const page=out.getPage(s.p-1),v=s.view.viewBox;
+        const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,labelBoxes=notes?.labelBoxes??[];
+        if(!mark&&!labelBoxes.length&&!s.units.some(u=>u.tr&&u.tr!==u.orig))continue;
+        const originalPage=await sourceDoc.getPage(s.p);
+        const opList=await originalPage.getOperatorList();
+        const photoRegions=rasterBounds(opList,pdfjs.OPS),vectorMarks=pdfVectorMarks(opList,pdfjs.OPS);
+        const committedCaptions=[];
+        if(mark){
+          const raw=await originalPage.getTextContent();
+          const textRegions=raw.items.filter(x=>x.str?.trim()).map(x=>{const [a,b]=x.transform.slice(4);return [a-1,b-x.height*.24,a+x.width+1,b+x.height];});
+          const free=(originalPage.rotate??0)===0&&findCaptionSpace(mark,[...photoRegions,...textRegions],v);
+          const translation='Wilshire 污染控制部門｜關鍵表面清潔';
+          if(free){
+            const [l,b,r,t]=free, c=document.createElement('canvas'), scale=3;
+            c.width=(r-l)*scale;c.height=(t-b)*scale;
+            const g=c.getContext('2d'),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            g.textAlign='center';g.textBaseline='middle';g.fillStyle='#141414';g.font='bold 20px '+family;
+            g.fillText('Wilshire 污染控制部門',c.width/2,c.height*.28,c.width-8);
+            g.fillStyle='#005e94';g.font='italic 23px '+family;
+            g.fillText('關鍵表面清潔',c.width/2,c.height*.73,c.width-8);
+            const png=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
+            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,anchor:mark,box:free});}
+          }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
+        }
+        let whiteProof, textFreeProof, renderedFontNames;
+        const fontKey=n=>String(n).replace(/^g_d\d+_/u,'');
+        async function loadRenderedFontNames(){
+          if(renderedFontNames)return;
+          const {items}=await originalPage.getTextContent();
+          renderedFontNames=new Map(items.filter(i=>i.fontName).map(i=>[fontKey(i.fontName),i.fontName]));
+        }
+        async function getPageProof(){
+          if(!whiteProof){
+            const proof=document.createElement('canvas'), pv=originalPage.getViewport({scale:2.7});
+            proof.width=Math.ceil(pv.width);proof.height=Math.ceil(pv.height);
+            if(proof.width*proof.height>12_000_000)return null;
+            await originalPage.render({canvas:proof,viewport:pv,background:'white'}).promise;
+            whiteProof={proof,pv,context:proof.getContext('2d',{willReadFrequently:true})};
+          }
+          return whiteProof;
+        }
+        async function getTextFreeProof(){
+          const proof=await getPageProof();if(!proof)return null;
+          if(!textFreeProof){
+            const clean=document.createElement('canvas');
+            clean.width=proof.proof.width;clean.height=proof.proof.height;
+            const textOps=new Set([pdfjs.OPS.showText,pdfjs.OPS.showSpacedText,pdfjs.OPS.nextLineShowText,pdfjs.OPS.nextLineSetSpacingShowText]);
+            await originalPage.render({canvas:clean,viewport:proof.pv,background:'white',
+              operationsFilter:(i,op)=>!textOps.has(op.fnArray[i])}).promise;
+            textFreeProof={canvas:clean,context:clean.getContext('2d',{willReadFrequently:true})};
+          }
+          return {...proof,clean:textFreeProof};
+        }
+        async function hiddenUnderImage(t){
+          if((originalPage.rotate??0)!==0||t.boxes.length>3)return false;
+          const covers=({x,y,w,h})=>photoRegions.some(([l,b,r,top])=>l<=x-1&&b<=y-h*.3&&r>=x+w+1&&top>=y+h);
+          if(!t.boxes.every(covers))return false;
+          const proof=await getTextFreeProof();if(!proof)return false;
+          const {pv,proof:normal,context:normalCtx,clean}=proof;
+          return t.boxes.every(b=>{
+            const [x0,y0]=pv.convertToViewportPoint(b.x-1,b.y+b.h);
+            const [x1,y1]=pv.convertToViewportPoint(b.x+b.w+1,b.y-b.h*.3);
+            const x=Math.floor(x0),y=Math.floor(y0),w=Math.ceil(x1)-x,h=Math.ceil(y1)-y;
+            if(x<0||y<0||x+w>normal.width||y+h>normal.height||w<1||h<1)return false;
+            return sameRgba(normalCtx.getImageData(x,y,w,h).data,clean.context.getImageData(x,y,w,h).data);
+          });
+        }
+        function styledRuns(box){
+          return (box.styleRuns??[]).map(({text,fontName:n,x,w})=>{
+            try{return {text,x,w,...pdfFontTraits(originalPage.commonObjs.get(renderedFontNames?.get(fontKey(n))??n))};}catch{return null;}
+          });
+        }
+        function traitsAt(box){
+          const styles=styledRuns(box);
+          return styles.length&&styles.every(q=>q&&q.bold===styles[0]?.bold&&q.italic===styles[0]?.italic)?styles[0]:null;
+        }
+        function sourceInk(p,left,top,right,bottom){
+          const x=Math.floor(left),y=Math.floor(top),rw=Math.ceil(right)-x,rh=Math.ceil(bottom)-y;
+          if(x<0||y<0||rw<1||rh<1||x+rw>p.proof.width||y+rh>p.proof.height)return null;
+          return pdfInk(p.context.getImageData(x,y,rw,rh).data,p.clean.context.getImageData(x,y,rw,rh).data);
+        }
+        async function colorPlan(boxes,tr,scale){
+          const p=await getTextFreeProof();if(!p)return null;
+          const colors=[];
+          const nearInk=(ink)=>{
+            const rgb=ink.match(/\d+/gu).map(Number);
+            const match=colors.find(c=>rgb.every((x,i)=>Math.abs(x-c.rgb[i])<=18));
+            if(match)return match.ink;
+            colors.push({rgb,ink});return ink;
+          };
+          const result=[];
+          for(const b of boxes){
+            const low=b.y-b.h*.22;
+            const high=low+Math.ceil(b.h*1.12*scale)/scale;
+            const [l,t]=p.pv.convertToViewportPoint(b.x,high);
+            const [r,bot]=p.pv.convertToViewportPoint(b.x+b.w,low);
+            const whole=sourceInk(p,l,t,r,bot);
+            for(const run of styledRuns(b)){
+              if(!run||!(run.w>0))return null;
+              const [x]=p.pv.convertToViewportPoint(run.x+Math.min(.21,run.w*.09),high);
+              const [right]=p.pv.convertToViewportPoint(run.x+run.w-Math.min(.21,run.w*.09),low);
+              // Use the complete line only when its foreground is unambiguous.
+              const ink=whole??sourceInk(p,x,t,right,bot);
+              if(ink){result.push({...run,ink:nearInk(ink)});continue;}
+              // PDF.js can return the colored identifier and its label as one
+              // text item. Compare their interior ink on both sides; never
+              // assign the mixed item's dominant color to the whole phrase.
+              const paired=run.text.trim().match(/^(.{5,32}?:)\s+([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})$/u);
+              if(!paired)return null;
+              const ctx=document.createElement('canvas').getContext('2d');
+              ctx.font=(run.bold?'bold ':'')+(run.italic?'italic ':'')+'18px Arial, sans-serif';
+              const fraction=ctx.measureText(paired[1]+' ').width/ctx.measureText(paired[0]).width;
+              const boundary=x+(right-x)*fraction;
+              const labelInk=sourceInk(p,x+(boundary-x)*.08,t,x+(boundary-x)*.78,bot);
+              const codeInk=sourceInk(p,boundary+(right-boundary)*.22,t,right-(right-boundary)*.08,bot);
+              if(!labelInk||!codeInk||labelInk===codeInk)return null;
+              result.push({...run,text:paired[1],ink:nearInk(labelInk)},{...run,text:paired[2],ink:nearInk(codeInk)});
+            }
+          }
+          return pdfEmphasisPlan(result,tr);
+        }
+        async function styleAt(box,w,h,scale,emphasis){
+          const p=await getTextFreeProof();if(!p)return null;
+          const low=box.y-box.h*.22;
+          const [left,top]=p.pv.convertToViewportPoint(box.x,low+h/scale);
+          const [right,bottom]=p.pv.convertToViewportPoint(box.x+w/scale,low);
+          const ink=emphasis?.base.ink??sourceInk(p,left,top,right,bottom);
+          if(!ink)return null;
+          const traits=emphasis?.base??traitsAt(box);
+          if(!traits)return null;
+          return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
+        }
+        async function paintNearCaption(source,translation,anchor,context,state='image-caption',sourceBox=null){
+          const pts=6.5, px=3;
+          context.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+          const width=context.measureText(translation).width/px+8;
+          if(width>180)return false;
+          const h=11, snapshot=await getPageProof();
+          if(!snapshot)return false;
+          const {pv,proof,context:pix}=snapshot;
+          const textRects=s.units.flatMap(line=>line.boxes.map(b=>[b.x-1,b.y-b.h*.25-1,b.x+b.w+1,b.y+b.h+1]));
+          const box=nearCaptionSlot(anchor,v,[...photoRegions,...textRects,...committedCaptions],width,h,q=>{
+            const [x0,y0]=pv.convertToViewportPoint(q[0],q[3]),[x1,y1]=pv.convertToViewportPoint(q[2],q[1]);
+            const x=Math.floor(x0),y=Math.floor(y0),w=Math.ceil(x1)-x,hh=Math.ceil(y1)-y;
+            if(x<0||y<0||x+w>proof.width||y+hh>proof.height||w<1||hh<1)return false;
+            const data=pix.getImageData(x,y,w,hh).data;
+            for(let i=0;i<data.length;i+=4)if(Math.min(data[i],data[i+1],data[i+2])<247)return false;
+            return true;
+          });
+          if(!box)return false;
+          const c=document.createElement('canvas');c.width=Math.ceil(width*px);c.height=h*px;
+          const paint=c.getContext('2d');paint.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+          paint.fillStyle='#174c51';paint.textAlign='center';paint.textBaseline='middle';paint.fillText(translation,c.width/2,c.height/2);
+          const png=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;
+          if(!png)return false;
+          page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:box[0],y:box[1],width,height:h});
+          committedCaptions.push(box);
+          layout.push({page:s.p,state,source,translation:translation,reason:'保留原圖及原標籤，在鄰近確認留白加繁中',anchor,box,...(sourceBox?{sourceBox}:{})});
+          return true;
+        }
+        async function addNearCaption(t,context){
+          const source=t.orig.trim();
+          if((originalPage.rotate??0)!==0||source.length>85||t.tr.length>70||!/[\p{Script=Han}]/u.test(t.tr))return false;
+          const looksLikeLabel=/\b(?:before|after)\b/iu.test(source)
+            ||(source===source.toUpperCase()&&/\b(?:chamber|degas|heater|view|section|detail)\b/iu.test(source));
+          if(!looksLikeLabel||/[.!?]/u.test(source)||/^(?:do|press|remove|apply|clean|install|run)\b/iu.test(source))return false;
+          const anchor=t.boxes.reduce((a,b)=>[Math.min(a[0],b.x),Math.min(a[1],b.y-b.h*.26),Math.max(a[2],b.x+b.w),Math.max(a[3],b.y+b.h)], [Infinity,Infinity,-Infinity,-Infinity]);
+          return paintNearCaption(t.orig,t.tr,anchor,context);
+        }
+        for(const {i,box,figure} of labelBoxes){
+          const source=notes.lines[i],translation=notes.result[i];
+          const figCurrent=photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
+          if(!figCurrent||(originalPage.rotate??0)!==0||!/[^\s]/u.test(source)||!/\p{Script=Han}/u.test(translation)||
+             box[0]<figure[0]-1||box[1]<figure[1]-1||box[2]>figure[2]+1||box[3]>figure[3]+1)continue;
+          const context=document.createElement('canvas').getContext('2d');
+          if(!await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false)){
+            const record={page:s.p,state:'image-caption-unplaced',source,translation,reason:'圖旁沒有可確認的留白，繁中保留於對照閱讀',anchor:figCurrent,sourceBox:box};
+            overflow.push(record);layout.push(record);
+          }
+        }
+        async function extendIntoWhite(boxes,scale){
+          if((originalPage.rotate??0)!==0)return boxes;
+          try{
+            const snapshot=await getPageProof();
+            if(!snapshot)return boxes;
+            const {context,pv,proof}=snapshot;
+            return boxes.map(b=>{
+              const right=b.x+Math.ceil((b.w+.4)*scale)/scale;
+              const top=b.y-b.h*.22+Math.ceil(b.h*1.12*scale)/scale,bottom=b.y-b.h*.22;
+              const xmax=Math.min(v[2]-10,right+Math.min(44,b.w*.52));
+              if(xmax<=right||hitsRaster([{...b,w:xmax-b.x}],[...photoRegions,...committedCaptions],scale))return b;
+              const [x,y]=pv.convertToViewportPoint(right,top),[xr,yb]=pv.convertToViewportPoint(xmax,bottom);
+              const X=Math.floor(x),Y=Math.floor(y)-1,W=Math.floor(xr)-X,H=Math.ceil(yb)-Y+1;
+              if(X<0||Y<0||W<2||H<2||X+W>=proof.width||Y+H>=proof.height)return b;
+              const patch=context.getImageData(X,Y,W,H).data;
+              const safe=verifiedBlankAdvance(patch,W,H,0,W)/pv.scale;
+              return safe>3?{...b,w:b.w+Math.max(0,safe-2)}:b;
+            });
+          }catch{return boxes;}
+        }
+        for(const t of s.units) {
+          if(!t.tr||t.tr===t.orig)continue;
+          if(t.boxes.some(b=>b.noOverlay)){
+            const record={page:s.p,state:'unsupported-layout',reason:'旋轉頁或非水平文字',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
+          // Use individual original line rectangles, preserving nearby diagram regions.
+          const c=window.document.createElement('canvas'),scale=2.5;
+          const m=c.getContext('2d');
+          const font=x=>(x*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+          if(hitsRaster(t.boxes,photoRegions,scale)){
+            if(await hiddenUnderImage(t).catch(()=>false)){
+              layout.push({page:s.p,state:'not-visible',source:t.orig,translation:t.tr,reason:'拿掉原字後像素無變化；原頁沒顯示這行，不蓋圖補字'});
+              continue;
+            }
+            if(await addNearCaption(t,m).catch(()=>false))continue;
+            const record={page:s.p,state:'image-overlap',reason:'譯文會蓋住原圖；改看中英閱讀版',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
+          await getPageProof();
+          await loadRenderedFontNames();
+          const styleFont=(size,style)=>(style?.italic?'italic ':'')+(style?.bold?'bold ':'')+font(size);
+          if(t.boxes.length===1){
+            const box=t.boxes[0],runs=styledRuns(box),link=pdfTrailingLinkPlan(runs,t.tr);
+            const part=pdfSupplyAnchor(runs,t.orig,t.tr);
+            if(part){
+              const tail=runs[part.run],proof=await getTextFreeProof();
+              let left=part.wholeRun?tail.x-.28:null;
+              if(proof&&!part.wholeRun){
+                const text=tail.text.trim();
+                m.font=styleFont(box.h,tail);
+                const expected=tail.x+tail.w*m.measureText(part.suffix+' ').width/m.measureText(text).width;
+                const [rawX,rawY]=proof.pv.convertToViewportPoint(expected-2.8,box.y+box.h*.82);
+                const [rawR,rawB]=proof.pv.convertToViewportPoint(expected+2.8,box.y-box.h*.07);
+                const X=Math.max(0,Math.floor(rawX)),Y=Math.max(0,Math.floor(rawY)),W=Math.ceil(rawR)-X,H=Math.ceil(rawB)-Y;
+                if(W>2&&H>3&&X+W<=proof.proof.width&&Y+H<=proof.proof.height){
+                  const a=proof.context.getImageData(X,Y,W,H).data,b=proof.clean.context.getImageData(X,Y,W,H).data;
+                  const options=[];
+                  for(let col=1;col<W-1;col++){
+                    let blank=true;
+                    for(let y=0;y<H&&blank;y++)for(let k=0;k<3;k++){
+                      const q=(y*W+col)*4+k;
+                      if(Math.abs(a[q]-b[q])>25){blank=false;break;}
+                    }
+                    if(blank)options.push(X+col+.4);
+                  }
+                  const [mid]=proof.pv.convertToViewportPoint(expected,box.y);
+                  options.sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid));
+                  if(options.length)left=proof.pv.convertToPdfPoint(options[0],rawB)[0];
+                }
+              }
+              // Leave the entire printed quantity, exact ID, color and underline
+              // in the original PDF, painting only the adjoining description.
+              if(left!==null&&left>box.x&&box.x+box.w-left>20){
+                const inkBox={...box,x:left,w:box.x+box.w-left,styleRuns:box.styleRuns.slice(part.run)};
+                const cw=Math.ceil((inkBox.w+.4)*scale),ch=Math.ceil(inkBox.h*1.12*scale);
+                const style=await styleAt(inkBox,cw,ch,scale,null);
+                if(style){
+                  const short=compactPdfHeading(t.orig,t.tr)?.slice(part.prefix.length).trim();
+                  let chosen;
+                  const fit=(text,ratios)=>ratios.find(q=>{
+                    m.font=styleFont(box.h*q,style);
+                    return box.h*q>=4.8&&m.measureText(text).width<=cw-.8;
+                  });
+                  const best=fit(part.description,[1,.93,.86,.79,.72,.65]);
+                  const compact=short?fit(short,[1,.93,.86,.79,.72,.65]):null;
+                  if(compact&&(best===undefined||compact-best>=.19))chosen=[short,compact];
+                  else if(best)chosen=[part.description,best];
+                  if(chosen){
+                    c.width=cw;c.height=ch;
+                    const g=c.getContext('2d');
+                    g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,cw,ch);
+                    g.font=styleFont(box.h*chosen[1],style);g.fillStyle=style.ink;g.textBaseline='alphabetic';
+                    g.fillText(chosen[0],.2,ch*.79);
+                    const png=await new Promise(r=>c.toBlob(r,'image/png'));
+                    if(png){
+                      page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:left,y:box.y-box.h*.22,width:cw/scale,height:ch/scale});
+                      layout.push({page:s.p,state:'decoration-aligned',kind:'consumable',source:t.orig,translation:t.tr,identifier:part.code,anchor:{x:left,y:box.y}});
+                      continue;
+                    }
+                  }
+                }
+              }
+            }
+
+            if(link){
+              const inkBox={...box,x:link.x,w:link.w,
+                styleRuns:box.styleRuns.slice(0,1)};
+              const cw=Math.ceil((inkBox.w+.4)*scale),ch=Math.ceil(inkBox.h*1.12*scale);
+              const style=await styleAt(inkBox,cw,ch,scale,null);
+              if(style){
+                const ratio=[1,.93,.86,.79,.72,.65].find(q=>{
+                  m.font=styleFont(box.h*q,style);
+                  return box.h*q>=4.8&&m.measureText(link.prefix).width<=cw-.8;
+                });
+                if(ratio){
+                  c.width=cw;c.height=ch;
+                  const g=c.getContext('2d');
+                  g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,cw,ch);
+                  g.font=styleFont(box.h*ratio,style);g.fillStyle=style.ink;g.textBaseline='alphabetic';
+                  g.fillText(link.prefix,.2,ch*.79);
+                  const png=await new Promise(r=>c.toBlob(r,'image/png'));
+                  if(png){
+                    const img=await out.embedPng(new Uint8Array(await png.arrayBuffer()));
+                    page.drawImage(img,{x:inkBox.x,y:box.y-box.h*.22,width:cw/scale,height:ch/scale});
+                    layout.push({page:s.p,state:'adjusted',reason:'僅套印網址前的譯文，網址與連結位置不動',source:t.orig,translation:t.tr});
+                    continue;
+                  }
+                }
+              }
+            }
+          }
+          const allowHighlight=/^Interval:\s+ABLE TO EXTEND CHAMBER PM OUT \d+(?:\.\d+)?X to \d+(?:\.\d+)?X CURRENT INTERVAL$/iu.test(t.orig)
+            && /^(保養週期)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr);
+          let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
+          const highlightTokens=(text)=>emphasis?.spans.reduce((pieces,span)=>pieces.flatMap(k=>k.includes(span.target)?
+            k.split(span.target).flatMap((v,i)=>i===0?[v]:[span.target,v]):[k]),[text]).filter(Boolean)??[text];
+          const styledAtoms=text=>highlightTokens(text).flatMap(p=>emphasis?.spans.some(x=>x.target===p)?[p]:(p.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[]));
+          const styledMeasure=(ctx,line,size,b)=>highlightTokens(line).reduce((px,v)=>{
+            ctx.font=styleFont(size,emphasis?.spans.find(x=>x.target===v)??emphasis?.base??traitsAt(b));
+            return px+ctx.measureText(v).width;
+          },0);
+          let glyphs=styledAtoms(t.tr);
+          const draw=[];
+          let found=false, fittedAt, boxes=t.boxes;
+          function fit(){
+          for(const ratio of [1,.93,.86,.79,.72,.65]){
+            draw.length=0;let at=0;
+            for(const box of boxes){
+              const size=box.h*ratio, max=box.w*scale-.6;
+              if(size<4.8||max>6400||box.h*scale>1200)break;
+              m.font=styleFont(size,traitsAt(box));
+              let so='';
+              while(at<glyphs.length&&(emphasis?styledMeasure(m,so+glyphs[at],size,box):m.measureText(so+glyphs[at]).width)<=max){so+=glyphs[at++];}
+              draw.push({box,s:so.trim(),size});
+            }
+            if(at===glyphs.length&&draw.length===boxes.length){found=true;fittedAt=ratio;break;}
+          }
+          }
+          fit();
+          let compact=false;
+          if(!found){
+            const short=compactPdfHeading(t.orig,t.tr);
+            if(short){glyphs=styledAtoms(short);fit();compact=found;}
+          }
+          let expanded=false;
+          if(!found){
+            boxes=await extendIntoWhite(t.boxes,scale);
+            if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
+              glyphs=styledAtoms(t.tr);
+              fit();expanded=found;
+            }
+          }
+          const originalLines=t.boxes.length;
+          const integralWidth=Math.max(...t.boxes.map(b=>b.w))*scale-.6;
+          m.font=font(Math.max(4.8,Math.min(...t.boxes.map(b=>b.h))));
+          const linesAtOriginalSize=estimatedLines(glyphs,integralWidth,x=>m.measureText(x).width);
+          if(!found){
+            const record={page:s.p,source:t.orig,translation:t.tr,state:'overflow',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
+          async function checkStyles(){
+            const measured=[];
+            for(const {box} of draw)measured.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale,emphasis));
+            return measured;
+          }
+          let styles=await checkStyles();
+          if(styles.some(x=>!x)){
+            const exactColor=await colorPlan(t.boxes,t.tr,scale);
+            if(exactColor){
+              emphasis=exactColor;glyphs=styledAtoms(compact?compactPdfHeading(t.orig,t.tr):t.tr);found=false;fit();
+              if(found)styles=await checkStyles();
+            }
+          }
+          if(!found||styles.some(x=>!x)){
+            const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'無法確認原行的字色或字型變化，保留原樣並列出譯文',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
+          const usedLines=draw.filter(x=>x.s).length;
+          if(expanded)layout.push({page:s.p,state:'adjusted',reason:'沿原位延伸到已確認的白色留白，避開原圖及線條',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          else if(compact)layout.push({page:s.p,state:'adjusted',reason:'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          for(const [i,{box,s:line,size}] of draw.entries()){
+            const style=styles[i];
+            c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
+            const g=c.getContext('2d');
+            g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,c.width,c.height);
+            const inkRuns=[];
+            let at=.2;
+            for(const v of line?highlightTokens(line):[]){
+              const styleRun=emphasis?.spans.find(x=>x.target===v)??style;
+              const type=styleFont(size,styleRun);g.font=type;
+              const runWidth=g.measureText(v).width;
+              inkRuns.push({v,type,at,width:runWidth,ink:styleRun.ink??style.ink});at+=runWidth;
+            }
+            const {underlines,highlights}=attachedVectorMarks(vectorMarks,box,Boolean(allowHighlight));
+            const cleanProof=underlines.length||highlights.length?await getTextFreeProof():null;
+            let shift=0;
+            const baseline=box.y-box.h*.22;
+            function restyle(marks,width,start){
+              if(!cleanProof||!marks.length)return false;
+              const spans=marks.map(({box:q})=>q);
+              const bounds=spans.reduce((q,r)=>[Math.min(q[0],r[0]),Math.min(q[1],r[1]),Math.max(q[2],r[2]),Math.max(q[3],r[3])]);
+              const [l,b,r,t]=bounds,ink=marks[0].ink;
+              if(marks.some(m=>m.ink!==ink)||photoRegions.some(q=>Math.min(q[2],r)>Math.max(q[0],l)&&Math.min(q[3],t)>Math.max(q[1],b)))return false;
+              const p=cleanProof,[xx,yy]=p.pv.convertToViewportPoint(l,t),[rr,bb]=p.pv.convertToViewportPoint(r,b);
+              const X=Math.floor(xx),Y=Math.floor(yy),W=Math.ceil(rr)-X,H=Math.ceil(bb)-Y;
+              if(X<0||Y<0||W<1||H<1||X+W>p.proof.width||Y+H>p.proof.height)return false;
+              const data=p.clean.context.getImageData(X,Y,W,H).data;
+              const sourceColor=ink.match(/[0-9a-f]{2}/giu).map(v=>parseInt(v,16));
+              for(let i=0;i<data.length;i+=4){
+                const fractions=sourceColor.flatMap((d,k)=>d<251?[(255-data[i+k])/(255-d)]:[]);
+                if(sourceColor.some((d,k)=>d>=251&&data[i+k]<245)||
+                   (fractions.length&&Math.max(...fractions)-Math.min(...fractions)>.24))return false;
+              }
+              // Keep the original paint outside these proven text-bound marks.
+              // Subpixel padding is limited to avoid remnants at the old edges.
+              const pad=.19;
+              page.drawRectangle({x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad,color:pdfRgb(1,1,1)});
+              const top=c.height-(t-baseline)*scale, bottom=c.height-(b-baseline)*scale;
+              g.fillStyle='#fff';g.fillRect((l-box.x-pad)*scale,top-pad*scale,(r-l+2*pad)*scale,(t-b+2*pad)*scale);
+              // The height and vertical anchor are taken from the source path.
+              if(width>0){
+                g.fillStyle=ink;g.fillRect(start,top,width,bottom-top);
+              }
+              return true;
+            }
+            if(highlights.length){
+              let prefix=0;
+              if(i===0&&line.startsWith('保養週期')){
+                g.font=inkRuns[0]?.type??styleFont(size,style);prefix=g.measureText('保養週期').width;
+              }
+              if(restyle(highlights,line?Math.max(0,at+.45-prefix):0,.2+prefix))
+                layout.push({page:s.p,state:'decoration-aligned',kind:'highlight',source:t.orig,anchor:{x:box.x,y:box.y}});
+            }
+            if(underlines.length){
+              const pageCenter=(v[0]+v[2])/2;
+              const offset=box.w>150&&Math.abs(box.x+box.w/2-pageCenter)<10?Math.max(0,(c.width-at)/2):0;
+              if(restyle(underlines,line?at:0,offset))shift=offset;
+            }
+            g.textBaseline='alphabetic';
+            for(const run of inkRuns){
+              g.fillStyle=run.ink;g.font=run.type;g.fillText(run.v,run.at+shift,c.height*.79);
+            }
+            const png=await new Promise(r=>c.toBlob(r,'image/png'));
+            if(!png)throw Error('無法排版第 '+s.p+' 頁。');
+            const img=await out.embedPng(new Uint8Array(await png.arrayBuffer()));
+            page.drawImage(img,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale});
+          }
+
+        }
+        if(whiteProof){whiteProof.proof.width=whiteProof.proof.height=0;}
+        if(textFreeProof){textFreeProof.canvas.width=textFreeProof.canvas.height=0;}
+        originalPage.cleanup();
+      }
+    }finally{await renderTask.destroy();}
+    return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout};
+  }};
+}
+export async function openLayout(file,progress,{allowOcr=false,identify=false}={}){
+  const type=file.name.split('.').at(-1).toLowerCase();
+  if(!['pdf','docx','pptx','xlsx'].includes(type))throw Error('只支援 PDF、DOCX、PPTX、XLSX；舊 Office 檔請先另存。');
+  if(file.size>60*1024*1024)throw Error('檔案超過 60 MB，請先分冊。');
+  const bytes=await file.arrayBuffer();
+  const digest=identify&&globalThis.crypto?.subtle?crypto.subtle.digest('SHA-256',bytes)
+    .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null;
+  if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr):type==='pptx'?presentation(bytes):office(bytes,type);
+  if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&d.scannedPages?.length)))throw Error('沒有可翻譯的文字。');
+  if(digest)d.fileDigest=await digest;
+  return d;
+}

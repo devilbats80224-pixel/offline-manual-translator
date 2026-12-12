@@ -1,0 +1,85 @@
+// Distinguish table label/value rows from word spacing, and read wide centered text as a paragraph.
+export function isPdfSuperscriptOrdinal(prior,run){
+ const rise=run.transform[5]-prior.transform[5],gap=run.transform[4]-prior.transform[4]-prior.width;
+ return /\d$/u.test(prior.str.trim())&&/^(st|nd|rd|th)$/iu.test(run.str.trim())&&rise>1&&rise<=prior.height*.65
+  &&gap>=-1.5&&gap<=Math.max(3,prior.height*.35)&&run.height<=prior.height*.9;
+}
+export function hasPdfColumnBreak(prior,run,lineText=prior.str){
+ const gap=run.transform[4]-prior.transform[4]-prior.width;
+ if(/^fig(?:ure)?s?\.?\s+\d[^:：]{0,28}[:：]\s*$/iu.test(lineText.trim())&&gap<=Math.max(10,prior.height*1.15))return false;
+ return /[:：]$/u.test(prior.str.trim())&&gap>=Math.max(4,prior.height*.35);
+}
+export function sharesPdfAlignment(a,b){
+ if(Math.abs(a.x-b.x)<=12)return true;
+ return Math.min(a.w,b.w)>=225&&Math.min(a.w,b.w)>=Math.max(a.w,b.w)*.72&&Math.abs((a.x+a.w/2)-(b.x+b.w/2))<=8;
+}
+export function isPdfRaisedTrademark(prior,run){
+ const rise=run.transform[5]-prior.transform[5],gap=run.transform[4]-prior.transform[4]-prior.width;
+ return /[\p{L}\d]$/u.test(prior.str.trim())&&/^[®™℠]$/u.test(run.str.trim())&&rise>1&&rise<=prior.height*.67
+  &&gap>=-2&&gap<=Math.max(4,prior.height*.36)&&run.height<=prior.height*.85;
+}
+export const isPdfFigureTail=text=>/^\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(text.trim());
+export function isPdfWrappedReference(prior,run){
+ const d=prior.y-run.y;
+ return Math.abs(prior.x-run.x)<=7&&Math.abs(prior.h-run.h)<=3&&d>=prior.h*.65&&d<=prior.h*1.75
+  &&(
+   /\(\s*(?:see|refer\s+to)\s+fig(?:ure)?s?\.?\s*(?:\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*(?:,|&|and|[-–]))?\s*$/iu.test(prior.text)
+     ? isPdfFigureTail(run.text)
+     : /\(\s*(?:see|refer\s+to)\s*$/iu.test(prior.text)
+       &&/^(?:fig(?:ure)?s?\.?\s*)\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(run.text));
+}
+
+// A row ending in a printed page reference is not a wrapped paragraph.
+export const isPdfContentsRow=text=>/\p{L}.*(?:[.·‧]\s*){5,}\d{1,4}\s*$/u.test(text.trim());
+
+export function isPdfCaptionContinuation(prior,run){
+ const dy=prior.y-run.y;
+ return /^fig(?:ure)?s?\.?\s+\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*[:：]$/iu.test(prior.text.trim())
+   &&Math.abs(prior.x-run.x)<=8&&Math.abs(prior.h-run.h)<=2.5&&dy>=prior.h*.7&&dy<=prior.h*1.65
+   &&/^[A-Za-z][^\n]{4,170}$/u.test(run.text.trim())
+   &&!/^\s*(?:step\b|note\b|fig(?:ure)?\b|warning\b|caution\b|\d|press\b|remove\b|do\s+not\b)/iu.test(run.text);
+}
+
+// A short centered maintenance heading can wrap over lines much narrower
+// than a paragraph. Require a complete known grammatical continuation.
+export function isPdfStackedMaintenanceLabel(a,b){
+ const prior=a?.text?.trim()??'', next=b?.text?.trim()??'';
+ const sentence=prior+' '+next;
+ if(!/^COMPLETED (?:HOT PLATE|PROCESS CHAMBER) PM$/iu.test(sentence)||!/^[A-Z ]+$/u.test(sentence))return false;
+ const dy=a.y-b.y,midA=a.x+a.w/2,midB=b.x+b.w/2;
+ return a.w>=32&&b.w>=32&&Math.abs(midA-midB)<=5&&Math.abs(a.h-b.h)<=2.5
+  &&dy>=a.h*.7&&dy<=a.h*1.6;
+}
+
+// Letter-spaced/justified instructions may store every word as a separate run.
+// Only bridge a wider gap when neighboring words demonstrate the same spacing.
+// Do not change the table label, reverse-flow, or explicit line break rules.
+export function isPdfJustifiedWordGap(runs,i,body){
+ const prev=runs[i-1],run=runs[i];
+ const y=body?.transform?.[5],h=Math.hypot(body?.transform?.[2]??0,body?.transform?.[3]??0);
+ if(!prev?.str?.trim()||!run?.str?.trim()||h<6||prev.hasEOL)return false;
+ const same=a=>a?.str?.trim()&&Math.abs(a.transform[5]-y)<=1.2
+   &&a.transform[0]>0&&Math.abs(a.transform[1])<=.2&&Math.abs(a.height-h)<=2;
+ if(!(same(run)&&(same(prev)||/^[®™℠]$/u.test(prev.str.trim())))||/[:：]$/u.test(prev.str.trim()))return false;
+ const gap=(a,b)=>b.transform[4]-a.transform[4]-a.width;
+ const distance=gap(prev,run);
+ if(distance<h*.65||distance>h*1.8)return false;
+ let left=i,right=i;
+ while(left>Math.max(1,i-7)&&!runs[left-1]?.hasEOL&&(same(runs[left-1])||/^[®™℠]$/u.test(runs[left-1]?.str?.trim()??'')))left--;
+ while(right<Math.min(i+8,runs.length-1)&&!runs[right]?.hasEOL&&same(runs[right+1]))right++;
+ let similar=0;
+ for(let n=left;n<right;n++){
+   const a=runs[n],b=runs[n+1];
+   if(a?.hasEOL||!same(a)||!same(b)||/[:：]$/u.test(a.str.trim()))continue;
+   const g=gap(a,b);
+   if(g>=h*.65&&Math.abs(g-distance)<=Math.max(2,h*.14))similar++;
+ }
+ return similar>=3;
+}
+
+// A printed BOM bullet starts a new physical row, even when the text uses
+// the same font, indentation and line spacing as the previous bullet.
+export function canJoinPdfSupplyRows(prior,next){
+ return !/^[•●]\s*\(\d+\)\s+[A-Z][A-Z\d-]*\d[A-Z\d-]*(?:\s|$)/iu.test(next?.text?.trim()??'')
+   || !/^[•●]\s*\(\d+\)/u.test(prior?.text?.trim()??'');
+}

@@ -1,0 +1,747 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {protect,restore,parseGlossary,splitLong,renderText,makeExport,draftSuffix,preserveInstruction} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+const fab=parseGlossary(defaultTerms('fab')), litho=parseGlossary(defaultTerms('litho'));
+test('profiles and ambiguous target',()=>{
+  assert.ok(fab.size>=195&&litho.size>=260);
+  assert.equal(fab.get('target'),'靶材'); assert.equal(litho.get('target'),'標靶');
+  assert.equal(litho.get('reticle'),'光罩');assert.equal(litho.get('overlay'),'疊對');
+});
+test('pins term, part number, units, fig. and prohibition',()=>{
+  const q=protect('DO NOT remove Degas Heater AB-042 (Fig 1 & 2) below 2.5 N·m.',fab);
+  const expected=['不得（DO NOT）','除氣加熱器（Degas Heater）','AB-042','Fig 1 & 2','2.5 N·m'];
+  assert.deepEqual(q.seq.map(z=>z[1]),expected);
+  const m=restore(q.text,q.seq);for(const x of expected)assert.ok(m.includes(x));
+  assert.equal(restore(q.text.replace(q.seq[2][0],''),q.seq),null);
+  assert.equal(restore(q.text+q.seq[2][0],q.seq),null);
+});
+test('lost marker cannot delete protected fields',async()=>{
+  const a=await renderText('DO NOT tighten AB-042 to 2.5 N·m.',fab,async x=>x.includes('QZXMN')?'lost':'文字');
+  assert.equal(a.review,true);assert.equal(a.caution,true);
+  for(const t of ['不得（DO NOT）','AB-042','2.5 N·m'])assert.ok(a.text.includes(t));
+});
+test('never loses even one source character when splitting',()=>{
+  for(const s of ['A'.repeat(3000),('a b c.\n').repeat(135), '甲'.repeat(800)])assert.equal(splitLong(s).join(''),s);
+});
+test('export makes imported markup inert',()=>{
+  const text=makeExport('<img src=x>',[{label:'A',lines:['</script>'],result:['<iframe>']}]);
+  assert.ok(text.includes('&lt;img'));assert.ok(text.includes('&lt;iframe&gt;'));assert.ok(!text.includes('<iframe>'));
+});
+test('duplicate glossary rejected',()=>assert.throws(()=>parseGlossary('RF = a\nrf = b'),/重複/u));
+
+import {makeWorkspace,readWorkspace} from '../src/workspace.mjs';
+test('portable local snapshot binds file and translations; rejects extra data', async()=>{
+  const file=new File(['synthetic input'],'test.docx',{type:'application/octet-stream'});
+  const r={label:'Word 正文',lines:['Lift ring'],result:['升降環（Lift ring）'],review:false,caution:false};
+  const state=await makeWorkspace([{file,sections:[r],glossary:'a = 文'}],'a = 文','fab');
+  const b=await readWorkspace(state);
+  assert.equal(b.jobs[0].file.name,'test.docx');assert.equal(await b.jobs[0].file.text(),'synthetic input');assert.deepEqual(b.jobs[0].sections,[r]);
+  await assert.rejects(readWorkspace(new Blob([state,'unexpected bytes'])),/尾端/u);
+});
+test('empty model text preserves original and reports review instead of making up a translation', async()=>{
+  const source='DEFECTS FROM DEGAS CHAMBER';
+  await assert.doesNotReject(async()=>{
+    const got=await renderText(source,fab,async()=> '');
+    assert.match(got.text,/DEFECTS FROM/u);assert.match(got.text,/除氣腔室（DEGAS CHAMBER）/u);
+    assert.equal(got.review,true);assert.equal(got.untranslated,true);
+  });
+});
+
+test('numbered instructions and URLs bypass word hallucinations',async()=>{
+  const mustNotRun=()=>{throw Error('Unexpected model call');};
+  assert.equal((await renderText('Step 7:',fab,mustNotRun)).text,'步驟 7：');
+  assert.equal((await renderText('www.example.test',fab,mustNotRun)).text,'www.example.test');
+  assert.equal((await renderText('RD',fab,mustNotRun)).text,'RD');
+});
+test('repeated model garbage cannot silently reach the translated page',async()=>{
+  const x=await renderText('Reinstall Degas Heater.',fab,async()=> '裝裝裝裝裝裝裝裝');
+  assert.match(x.text,/除氣加熱器（Degas Heater）/u);assert.equal(x.review,true);
+  assert.equal(x.untranslated,true);assert.doesNotMatch(x.text,/裝裝裝/u);
+});
+test('cleaning-liquid fragments preserve the exact technical term without calling the model',async()=>{
+  const mustNotRun=()=>{throw Error('Unexpected model call');};
+  for(const [source,want] of [['with IPA','用異丙醇（IPA）'],['with DI water','用去離子水（DI water）'],['with UPW','用超純水（UPW）'],['IT.','IT.'],['AS','AS']]){
+    assert.equal((await renderText(source,fab,mustNotRun)).text,want);
+  }
+});
+
+test('flags both layout and translation drafts after loading workspace or translating',()=>{
+  assert.equal(draftSuffix([{review:true}],0),'_繁中_待校對');
+  assert.equal(draftSuffix([{review:false,caution:true}],0),'_繁中');
+  assert.equal(draftSuffix([{review:true}],1),'_繁中_有待排版');
+});
+
+import {estimatedLines,officeReflowRisk} from '../src/layout-report.mjs';
+test('PDF measures extra lines and reports an unbreakable glyph longer than the box',()=>{
+  const width=s=>s.length;
+  assert.equal(estimatedLines(['冷','卻','機'],3,width),1);
+  assert.equal(estimatedLines(['冷','卻','機'],2,width),2);
+  assert.equal(estimatedLines(['Target'],5,width),null);
+});
+test('Office flags added explicit lines and visual expansion without claiming pagination',()=>{
+  assert.equal(officeReflowRisk('fan','風扇'),null);
+  assert.deepEqual(officeReflowRisk('Fan','風扇（Fan）'),{sourceLines:1,translatedExplicitLines:1,sourceWidthUnits:3,translatedWidthUnits:11});
+  assert.equal(officeReflowRisk('Fan','風\n扇').translatedExplicitLines,2);
+});
+
+test('original output keeps recognized high-risk and step commands',()=>{
+  assert.equal(preserveInstruction('Never load a mask without stripping off the photoresist.'),true);
+  assert.equal(preserveInstruction('Step 13: Remove the cover.'),true);
+  assert.equal(preserveInstruction('The Degas Heater is shown in this figure.'),false);
+});
+test('known negative load clause cannot become unload while retaining prerequisite',async()=>{
+  const source='Never load a mask without first stripping off the photoresist.';
+  const badModel=async()=> '絕對不要卸載光罩。';
+  const a=await renderText(source,litho,badModel);
+  assert.equal(a.caution,true);
+  assert.match(a.text,/未先去除光阻（photoresist），不得裝載光罩（mask）/u);
+  assert.doesNotMatch(a.text,/卸載/u);
+});
+test('contextual action pairs protect loading direction without redefining a generic load',()=>{
+  const a=protect('Load the wafer. Unload the reticle. Check the motor load.',litho);
+  assert.match(a.seq.map(x=>x[1]).join(' '),/裝載（Load）/u);
+  assert.match(a.seq.map(x=>x[1]).join(' '),/卸載（Unload）/u);
+  assert.match(a.text,/motor load/u);
+});
+test('Taiwanese fab wording keeps English labels and distinguishes focus from focal length',()=>{
+  for(const [pair,want] of [['Preclean Chamber','預清洗腔室（Preclean Chamber）'],['LoadLock','真空裝載室（LoadLock）'],['EFEM','設備前端模組（EFEM）']]){
+    assert.equal(protect(pair,fab).seq[0][1],want);
+  }
+  assert.equal(protect('Focus',litho).seq[0][1],'對焦（Focus）');
+  assert.equal(protect('Photolithography',litho).seq[0][1],'微影（Photolithography）');
+  assert.equal(protect('Chamber',fab).seq[0][1],'Chamber');
+});
+
+test('manufacturer and product caption never turn into gibberish or PVC',async()=>{
+  const mustNotRun=()=>{throw Error('technical heading should bypass model');};
+  const a=await renderText('APPLIED MATERIALS® ENDURA® PVD',fab,mustNotRun);
+  assert.equal(a.text,'應用材料（Applied Materials） Endura® PVD');
+  assert.equal((await renderText('AMAT ENDURA®* PVD DEGAS',fab,mustNotRun)).text,'AMAT Endura®* PVD 除氣');
+  assert.equal((await renderText('CHAMBER BEFORE PM',fab,mustNotRun)).text,'保養前的腔室');
+  assert.equal((await renderText('CHAMBER AFTER PM',fab,mustNotRun)).text,'保養後的腔室');
+  assert.equal((await renderText('GENERATION HEATER',fab,mustNotRun)).text,'代加熱器');
+});
+test('preserve legitimate English IDs and reject invented leaked placeholder text',async()=>{
+  const seq=protect('Applied Materials met the requirement.',fab);
+  assert.equal(seq.seq[0][1],'應用材料（Applied Materials）');
+  assert.equal(restore('應用材料 QQQ',[]),null);
+  assert.equal(restore('已完成 PM-004',[]),'已完成 PM-004');
+  assert.equal(restore('請不要 QZX MN',[]),null);
+});
+test('component remains context-sensitive across equipment and chemistry',async()=>{
+  const a=await renderText('Vacuum Chamber Components:',fab,async()=>{throw Error('heading should not use model');});
+  assert.equal(a.text,'真空腔室零組件（Vacuum Chamber Components）：');
+  assert.equal(protect('Chemical Component',fab).seq[0][1],'化學成分（Chemical Component）');
+  assert.equal(protect('Electronic Components',fab).seq[0][1],'電子元件（Electronic Components）');
+  assert.deepEqual(protect('Absent component',fab).seq,[]);
+});
+
+import {isPdfSuperscriptOrdinal,hasPdfColumnBreak,sharesPdfAlignment,isPdfContentsRow} from '../src/pdf-grouping.mjs';
+test('PDF groups raised ordinal suffixes and centered paragraphs but splits table columns',()=>{
+  const unit=(str,x,y,width,height)=>({str,transform:[height,0,0,height,x,y],width,height});
+  assert.equal(isPdfSuperscriptOrdinal(unit('3',248,525,9,18),unit('RD',257,533,17,12)),true);
+  assert.equal(isPdfSuperscriptOrdinal(unit('A',248,525,9,18),unit('RD',257,533,17,12)),false);
+  assert.equal(hasPdfColumnBreak(unit('Residue:',67,386,212,12),unit('PROCESS',288,386,60,12)),true);
+  assert.equal(sharesPdfAlignment({x:109,w:394},{x:93,w:426}),true);
+  assert.equal(sharesPdfAlignment({x:67,w:185},{x:288,w:221}),false);
+});
+test('restores the complete equipment title after reconstructing raised ordinal text', async()=>{
+  const x=await renderText('AMAT ENDURA®* PVD DEGAS CHAMBER 3RD GENERATION HEATER',fab,async()=>{throw Error('no model');});
+  assert.equal(x.text,'應用材料（AMAT）Endura®* PVD 除氣腔室第 3 代加熱器');
+});
+
+test('common SOP clauses become natural Taiwan Chinese and keep condition scope',async()=>{
+  const noModel=async()=>{throw Error('supported grammatical forms must be rendered as one clause');};
+  const checks=[
+    ['Before installing the shield, check the ceramic insulator.', '安裝遮罩（shield）前，先確認陶瓷絕緣件（ceramic insulator）。'],
+    ['Do not remove the cover until the indicator turns off.', '指示燈（indicator）熄滅前，不可拆下外蓋（cover）。'],
+    ['If the alarm remains active, stop the operation.', '如果警報（alarm）仍未解除，停止操作。'],
+    ['After cleaning the chamber, inspect the O-ring.', '清潔腔室（chamber）後，檢查 O 型環（O-ring）。'],
+  ];
+  for(const [source,want] of checks){
+    const z=await renderText(source,fab,noModel);
+    assert.equal(z.text,want,source);
+    assert.equal(z.caution,true,source);
+  }
+});
+test('procedure rewrite does not silently discard qualifications outside the supported grammar',async()=>{
+  assert.match((await renderText('Before carefully installing the shield, check the ceramic insulator.',fab,async x=>x)).text,/carefully/u);
+});
+test('roundtrip quality gate flags recurring low-level failures on unseen wording',()=>{
+  assert.deepEqual(translationIssues('Estimate the duration of tool recovery.', '估算工具回收所需的時間。'),['tool-recovery-meaning']);
+  assert.deepEqual(translationIssues('Confirm PVD settings.', '確認 PVC 設定。'),['pvd-pvc-confusion']);
+  assert.deepEqual(translationIssues('PM sheet: allow 5 minutes to settle.', '保養表：靜置 5 分鐘。'),[]);
+  assert.deepEqual(translationIssues('Apply the solution only after the light turns off.', '指示燈熄滅前就可使用溶液。'),['order-reversal']);
+  assert.deepEqual(translationIssues('If the cable is wet, do not reconnect it.', '線材潮濕時重新連接。'),['missing-prohibition']);
+  assert.deepEqual(translationIssues('Set 20 kPa.', '設為 200 kPa。'),['number-mismatch']);
+});
+
+import {translationIssues} from '../src/translation-quality.mjs';
+test('unsafe model output cannot silently become the translated draft', async()=>{
+  const x=await renderText('Estimate expected tool recovery.',fab,async()=> '估算預期工具回收。');
+  assert.equal(x.text,'Estimate expected tool recovery.');
+  assert.equal(x.review,true);
+  assert.equal(x.untranslated,true);
+});
+
+test('does not expand dummy English it as information technology in uppercase prose', async()=>{
+  const source='IT IS IMPORTANT TO CHECK THE ALIGNMENT.';
+  const good='務必確認對位狀況。';
+  assert.deepEqual(translationIssues(source,good),[]);
+  assert.deepEqual(translationIssues(source,'資訊技術對檢查對位很重要。'),['dummy-it-expanded']);
+  assert.deepEqual(translationIssues('The IT department will confirm.', '資訊科技部門會確認。'),[]);
+  const x=await renderText(source,fab,async()=> '信息技術對檢查對位很重要。');
+  assert.equal(x.text,source);
+  assert.equal(x.review,true);
+});
+test('catches swapped wafer handling directions without treating a load lock as a command',()=>{
+  assert.deepEqual(translationIssues('Load the wafer into the chamber.', '將晶圓從腔室卸載。'),['load-unload-reversal']);
+  assert.deepEqual(translationIssues('Unload the wafer from the chamber.', '將晶圓裝載到腔室。'),['load-unload-reversal']);
+  assert.deepEqual(translationIssues('Unload the wafer from the load lock.', '從裝載鎖定腔（load lock）卸載晶圓。'),[]);
+  assert.deepEqual(translationIssues('Check the load lock after the test.', '測試後檢查裝載鎖定腔。'),[]);
+});
+
+test('partial PDF illustration translations survive local workspace save',async()=>{
+ const file=new File(['synthetic'],'image.pdf',{type:'application/pdf'});
+ const readout={label:'PDF 第 1 頁 · 圖片辨識待校（1 段）',lines:['DEGAS HEATER'],result:['除氣加熱器（DEGAS HEATER）'],review:true,caution:false};
+ const snap=await makeWorkspace([{file,sections:[],imageSections:[readout],imageGlossary:'heater = 加熱器'}],'heater = 加熱器','fab');
+ const resumed=(await readWorkspace(snap)).jobs[0];
+ assert.deepEqual(resumed.imageSections,[readout]);
+ assert.equal(resumed.imageGlossary,'heater = 加熱器');
+});
+
+test('maintenance narrative puts the action and purpose into natural Taiwan Chinese, without inventing an IT subject',async()=>{
+ const noModel=async()=>{throw Error('supported narrative should not go through a word-level model');};
+ const a=await renderText('It is common for different chambers to have different levels of dust, but it is important to remove all dust for stable equipment operation (See Fig 2a & 2b).',fab,noModel);
+ assert.equal(a.text,'各腔室的粉塵量不同，是常見的情況。不過，為了讓設備穩定運作，仍須清除所有粉塵。（見圖 2a、2b）');
+ assert.equal(a.caution,false);
+ const b=await renderText('It is common for different processes to have different levels of buildup, but important to remove all residue without touching the O-ring.',fab,async t=>t);
+ assert.match(b.text,/without touching/u);
+});
+
+test('unless and only after preserve the condition that must happen before a maintenance action',async()=>{
+ const x=await renderText('Do not install the shield unless the valve is closed.',fab,async()=>{throw Error('use reviewed grammar');});
+ assert.equal(x.text,'閥（valve）未關閉前，不可安裝遮罩（shield）。');
+ assert.equal(x.caution,true);
+ const y=await renderText('Install the shield only after the indicator turns off.',fab,async()=>{throw Error('use reviewed grammar');});
+ assert.equal(y.text,'等指示燈（indicator）熄滅後，才能安裝遮罩（shield）。');
+ assert.equal(y.caution,true);
+});
+test('translation receives a complete unmasked operation rather than disconnected word fragments',async()=>{
+ const source='Carefully check the Degas Heater for residue before the next step.';
+ const sentence='進行下一個步驟前，請仔細檢查除氣加熱器是否有殘留物。';
+ const seen=[];
+ const result=await renderText(source,parseGlossary('Degas Heater = 除氣加熱器'),async input=>{
+  seen.push(input);
+  return input===source?sentence:'無關文字';
+ });
+ assert.equal(result.text,'進行下一個步驟前，請仔細檢查除氣加熱器（Degas Heater）是否有殘留物。');
+ assert.deepEqual(seen,[source]);
+ assert.equal(result.untranslated,undefined);
+});
+test('when whole-context translation loses part ID, never guess by translating fragments of an unknown operation',async()=>{
+ const source='Observe AB-042 before starting the next chamber check.';
+ const seen=[];
+ const result=await renderText(source,parseGlossary(''),async input=>{
+  seen.push(input);
+  return input.includes('QZXMN')?'遺失標記':'檢查腔室前先看元件。';
+ });
+ assert.equal(result.text,source);
+ assert.equal(result.untranslated,true);
+ assert.ok(seen.every(input=>input.includes('before starting the next chamber check')));
+});
+test('PDF trademark runs stay with their noun on the same baseline, including an alternate trademark height',async()=>{
+ const {isPdfRaisedTrademark}=await import('../src/pdf-grouping.mjs');
+ const run=(str,x,y,width,height)=>({str,width,height,transform:[height,0,0,height,x,y]});
+ assert.equal(isPdfRaisedTrademark(run('UltraSOLV',192,470,54,12),run('® ',246,474,10,6)),true);
+ assert.equal(isPdfRaisedTrademark(run('shield',45,200,30,12),run('™',191,204,9,7)),false);
+ assert.equal(isPdfRaisedTrademark(run('hold',52,450,24,12),run('®',76,468,8,6)),false);
+});
+test('a wrapped figure reference stays inside its operation, not merged across table columns or figures',async()=>{
+ const {isPdfWrappedReference}=await import('../src/pdf-grouping.mjs');
+ const line=(text,x,y,w,h)=>({text,x,y,w,h});
+ const a=line('Assembly to help prevent moisture entering the heater (See',126,431,432,12);
+ assert.equal(isPdfWrappedReference(a,line('Fig 5)',126,418,31,12)),true);
+ assert.equal(isPdfWrappedReference(a,line('Fig 5: heater',126,418,62,12)),false);
+ assert.equal(isPdfWrappedReference(a,line('Fig 5)',322,418,31,12)),false);
+ assert.equal(isPdfWrappedReference(line('Clean the assembly.',126,431,432,12),line('Fig 5)',126,418,31,12)),false);
+});
+test('a consumable trademark and its action cannot become an invented chemical',async()=>{
+ const source='Take HT1732 UltraSOLV® Swab and place it into the center hole.';
+ const result=await renderText(source,parseGlossary(''),async()=> '將超硫化物溶液 HT1732 流入中心孔。');
+ assert.equal(result.untranslated,true);
+ assert.equal(result.text,source);
+});
+test('lightly dampen cannot be translated as pressure reduction',async()=>{
+ const source='Lightly dampen the pad with approved cleaning fluid.';
+ const result=await renderText(source,parseGlossary(''),async()=> '用核准清潔劑輕度降壓。');
+ assert.equal(result.untranslated,true);
+ assert.equal(result.text,source);
+});
+test('wrapped PDF figure numbers remain attached even when a final line has no English letters',async()=>{
+ const {isPdfFigureTail,isPdfWrappedReference}=await import('../src/pdf-grouping.mjs');
+ const line=(text,x,y,w,h)=>({text,x,y,w,h});
+ assert.equal(isPdfFigureTail('11 & 12)'),true);
+ assert.equal(isPdfFigureTail('25)'),true);
+ assert.equal(isPdfFigureTail('25'),false);
+ assert.equal(isPdfWrappedReference(line('Clear the residue (See Fig',126,690,432,12),line('11 & 12)',126,677,46,12)),true);
+ assert.equal(isPdfWrappedReference(line('Cover every area (See Fig 24 &',126,703,432,12),line('25)',126,690,18,12)),true);
+ assert.equal(isPdfWrappedReference(line('Clear the residue (See Fig',126,690,432,12),line('25)',550,677,18,12)),false);
+});
+test('workspace retains distinct unresolved blocks across reopen and rejects misplaced flags',async()=>{
+ const f=new File(['source'],'ops.pdf',{type:'application/pdf'});
+ const s={label:'PDF 第 1 頁',lines:['Unresolved','Valid'],result:['原文仍難確認','已翻譯'],review:true,caution:true,unresolved:[true,false]};
+ const work=await makeWorkspace([{file:f,sections:[s]}],'','fab');
+ const reopen=await readWorkspace(work);
+ assert.deepEqual(reopen.jobs[0].sections[0].unresolved,[true,false]);
+ await assert.rejects(()=>makeWorkspace([{file:f,sections:[{...s,unresolved:[true]}]}],'','fab'),/未翻段落/u);
+ await assert.rejects(()=>makeWorkspace([{file:f,sections:[{...s,unresolved:[1,0]}]}],'','fab'),/未翻段落/u);
+});
+test('exact catalog labels and simple figure references need no guessed prose',async()=>{
+ const noModel=()=>{throw Error('Exact labels should not invoke machine translation');};
+ const a=await renderText('Degas Heater AB-042',fab,noModel);
+ assert.equal(a.text,'除氣加熱器（Degas Heater） AB-042');
+ const b=await renderText('LITHIUS Pro™ Z',fab,noModel);
+ assert.equal(b.text,'塗布顯影設備（LITHIUS Pro™ Z）');
+ const c=await renderText('The Degas Heater AB-042 is shown in this figure.',fab,noModel);
+ assert.equal(c.text,'圖中顯示除氣加熱器（Degas Heater） AB-042。');
+});
+test('inline figure caption label does not split into a fake table label and independent verb',()=>{
+ const line=(str,x,width)=>({str,width,height:10,transform:[10,0,0,10,x,491]});
+ assert.equal(hasPdfColumnBreak(line(':',296,5),line('Removing',307,50),'Fig 1 & 2 :'),false);
+ assert.equal(hasPdfColumnBreak(line(':',296,5),line('Removing',392,50),'Fig 1 & 2 :'),true);
+ assert.equal(hasPdfColumnBreak(line(':',296,5),line('2 psi',307,50),'Set point :'),true);
+});
+test('equipment maintenance never gives the Prime Minister as the translation of PM',async()=>{
+ const p='These grooves were not cleaned during the previous PM.';
+ const out=await renderText(p,fab,async (input)=>input.includes('preventive maintenance')?'上次預防保養時，這些溝槽沒有清乾淨。':'上屆首相任期內沒有清理溝槽。');
+ assert.match(out.text,/預防保養/u);
+ assert.doesNotMatch(out.text,/首相/u);
+ const hazard=await renderText('The PM will become easier once the chamber is clean.',fab,async()=> '首相會更容易，等腔室清潔後。');
+ assert.equal(hazard.untranslated,true);
+});
+test('page context disambiguates a continued PM note without confusing noon times or political text', async()=>{
+ const fragment='FREQUENTLY, THE PM WILL BECOME EASIER';
+ const model=async input=>input.includes('preventive maintenance')?'經常做，預防保養會更容易。':'首相經常會變得容易一點。';
+ const opts={maintenanceContext:true};
+ const good=await renderText(fragment,fab,model,opts);
+ assert.match(good.text,/預防保養/u);
+ assert.equal(good.untranslated,undefined);
+ const timed=await renderText('Clean the chamber after 3 PM.',fab,async input=>{
+  assert.match(input,/3 PM/u);return '下午 3 點後清潔腔室（chamber）。';
+ },opts);
+ assert.match(timed.text,/3/u);
+ const bad=await renderText(fragment,fab,async()=> '首相會變得容易。',opts);
+ assert.equal(bad.untranslated,true);
+});
+test('equipment maintenance heading translates the known module and retains product and continuation marker',async()=>{
+ const x=await renderText('AMAT ENDURA®* DEGAS CHAMBER PM PROCEDURE (CONT’D):',fab,()=>{throw Error('Verified catalog heading should be deterministic');});
+ assert.equal(x.text,'應用材料（AMAT）Endura®* 除氣腔室（DEGAS CHAMBER）預防保養流程（續）：');
+});
+test('recover hours and non-exact timing without changing its unit',async()=>{
+ const m=()=>{throw Error('Known duration label must not invoke the model');};
+ assert.equal((await renderText('24 hours',fab,m)).text,'24 小時');
+ assert.equal((await renderText('Recovery time:',fab,m)).text,'機台恢復時間：');
+ assert.equal((await renderText('Recovery time: 24 to 48 hours',fab,m)).text,'機台恢復時間：24～48 小時');
+});
+test('figure cross-references survive fluently even when the engine cannot translate the citation',async()=>{
+ const src='Wipe the heater with a lint-free sheet (See Fig 7 & 8).';
+ const out=await renderText(src,new Map(), async input=>input==='Wipe the heater with a lint-free sheet.'?'用無塵擦拭紙擦拭加熱器。':'請參見圖表。');
+ assert.deepEqual(out,{text:'用無塵擦拭紙擦拭加熱器（見圖 7、8）。',caution:true,review:false});
+ const caption=await renderText('Fig 10b: Drying the panel',new Map(),async input=>input==='Drying the panel'?'乾燥面板':'面板的內容');
+ assert.equal(caption.text,'圖 10b：乾燥面板');
+});
+test('figure handling flags unknown clauses and never drops the original reference',async()=>{
+ const src='Inspect the assemblies (See Fig 6–8)';
+ const out=await renderText(src,new Map(),async()=> 'English only');
+ assert.equal(out.untranslated,true);
+ assert.equal(out.text,src);
+});
+test('supplier fluid names and packaging structures preserve their distinct meanings in both profiles',async()=>{
+ for(const terms of [fab,litho]){
+  const exact=async en=>(await renderText(en,terms,()=>{throw Error('Verified exact catalog term absent: '+en);})).text;
+  assert.equal(await exact('barrier CMP slurry'),'阻障層化學機械平坦化研磨液（barrier CMP slurry）');
+  assert.equal(await exact('post-CMP cleaner'),'化學機械平坦化後清洗液（post-CMP cleaner）');
+  assert.equal(await exact('RDL interposer'),'重佈線中介層（RDL interposer）');
+  assert.equal(await exact('local silicon interconnect'),'局部矽互連（local silicon interconnect）');
+  assert.equal(await exact('wafer edge trimming'),'晶圓邊緣修整（wafer edge trimming）');
+ }
+});
+test('normal maintenance language reads the dampened material as the instrument, not the part',async()=>{
+ const noModel=()=>{throw Error('Reviewed assembly-cleaning clause should parse deterministically');};
+ const x=await renderText('Using lightly dampened UltraSOLV® Sponge wipe Degas Heater (See Fig 7)',fab,noModel);
+ assert.equal(x.text,'用稍微沾濕的無塵清潔海綿（UltraSOLV® Sponge）擦拭除氣加熱器（Degas Heater）（見圖 7）。');
+ assert.equal(x.caution,true);
+ const y=await renderText('Using a lightly dampened cleanroom wiper, wipe the chamber lid.',new Map([['cleanroom wiper','無塵擦拭布'],['chamber lid','腔室上蓋']]),noModel);
+ assert.equal(y.text,'用稍微沾濕的無塵擦拭布（cleanroom wiper）擦拭腔室上蓋（chamber lid）。');
+});
+
+test('table of contents isolates neighboring leader rows and preserves part and page references',async()=>{
+ assert.equal(isPdfContentsRow('2. Table of Contents ....................................... 1'),true);
+ assert.equal(isPdfContentsRow('Measured at 5.0 ± 0.2 µm.'),false);
+ const terms=parseGlossary(''), notNeeded=()=>{throw Error('Recognized heading needs no model');};
+ assert.equal((await renderText('2. Table of Contents ....................................... 1',terms,notNeeded)).text,'2. 目錄 ······ 1');
+ assert.equal((await renderText('8. Revision History',terms,notNeeded)).text,'8. 修訂紀錄');
+ assert.equal((await renderText('Revision 1-051910',terms,notNeeded)).text,'版本 1-051910');
+ const sentence='The film remained in the C-1.1 chamber for 3 minutes.';
+ assert.equal((await renderText(sentence,terms,async()=>null)).untranslated,true);
+});
+
+test('UI steps retain exact keys, section ID, and figure reference while translating the sentence',async()=>{
+ const noGuess=()=>{throw Error('Known device keys must not be guessed by the model');};
+ const a=await renderText('6.3.3 Press Man Load button. See Figure 3.',fab,noGuess);
+ assert.equal(a.text,'6.3.3 按下 Man Load（手動裝載）按鈕。見圖 3。');
+ assert.equal(a.caution,true);
+ assert.equal(preserveInstruction('6.3.3 Press Man Load button. See Figure 3.'),true);
+ const b=await renderText('7.2.1 Click the Level button. See Figure 4, Analysis Window.',fab,noGuess);
+ assert.equal(b.text,'7.2.1 點選 Level（整平）按鈕。見圖 4（分析視窗）。');
+ const c=await renderText('Press the override button only if the lamp turns green.',fab,async()=>null);
+ assert.equal(c.untranslated,true);
+});
+test('known document title translates SOP while keeping the equipment maker name',async()=>{
+ const a=await renderText('Tencor Profilometer SOP',fab,()=>{throw Error('Do not guess a known equipment heading');});
+ assert.equal(a.text,'Tencor 輪廓儀操作規程（Profilometer SOP）');
+});
+
+test('standalone figure IDs can reconnect to the next aligned caption but not another column',async()=>{
+ const {isPdfCaptionContinuation}=await import('../src/pdf-grouping.mjs');
+ const a={x:95,y:400,w:44,h:10,text:'Fig 42 & 43:'};
+ const b={x:97,y:386,w:220,h:11,text:'ScrubWRIGHT Pen cleaning tight grooves along the top'};
+ assert.equal(isPdfCaptionContinuation(a,b),true);
+ assert.equal(isPdfCaptionContinuation(a,{...b,x:300}),false);
+ assert.equal(isPdfCaptionContinuation(a,{...b,text:'Step 5: Remove hardware'}),false);
+});
+
+test('partial glossary output cannot silently count an English instruction as translated',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const original='Wipe the chamber with DI water before installing the shield.';
+ const mixed='擦拭腔室（chamber）後 before installing the shield.';
+ const plausible='安裝遮罩（shield）前，先用去離子水（DI water）擦拭腔室（chamber）。';
+ assert.ok(translationIssues(original,mixed).includes('english-clause-left'));
+ assert.ok(!translationIssues(original,plausible).includes('english-clause-left'));
+ assert.ok(translationIssues('Do not start until the interlock is confirmed.','不可啟動。').includes('missing-condition'));
+ assert.ok(!translationIssues('Do not start until the interlock is confirmed.','連鎖保護未確認前，不可啟動。').includes('missing-condition'));
+});
+
+test('cleaning instructions preserve fluid and equipment boundary in natural Chinese',async()=>{
+ const rejected=()=>{throw Error('Known safety boundary should not need fallback');};
+ const a=await renderText('DO NOT ALLOW DI WATER TO RUN BELOW HEATER',fab,rejected);
+ assert.equal(a.text,'不可讓去離子水（DI Water）流到加熱器下方。');
+ assert.equal(a.caution,true);
+ const b=await renderText('Do not allow the IPA to run inside the chamber.',fab,rejected);
+ assert.equal(b.text,'不可讓異丙醇（IPA）流入腔室內。');
+ const c=await renderText('Do not allow DI water to run below heater while bypassing the regulator.',fab,async()=>null);
+ assert.equal(c.untranslated,true);
+});
+
+test('optical mask is not a face mask; exact optical setup action remains in order',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const a='1.1 Prior to loading your mask, verify CH1 is green on the CIC controller';
+ assert.ok(translationIssues(a,'1.1 裝載口罩前，確認 CIC 控制器上的 CH1 亮綠燈。').includes('wrong-mask-domain'));
+ assert.equal(translationIssues('Wear a mask when entering the cleanroom.','進入無塵室時請戴口罩。').includes('wrong-mask-domain'),false);
+ const prepared=await renderText(a,litho,()=>{throw Error('Known optical check should keep CH1 and CIC');});
+ assert.equal(prepared.text,'1.1 裝載光罩（mask）前，確認 CIC 控制器上的 CH1 亮綠燈。');
+ const b=await renderText('Prior to loading the mask, verify CH2 is green on the CIC controller',litho,()=>{throw Error('Keep the real channel name');});
+ assert.match(b.text,/CH2/);
+});
+
+test('checks known liquid/applicator roles, and tolerates typography in unchanged units',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const en='Apply the cleaner to the cloth.';
+ assert.ok(translationIssues(en,'把擦拭布塗在清潔劑上。').includes('apply-role-reversal'));
+ assert.ok(!translationIssues(en,'把清潔劑塗在擦拭布上。').includes('apply-role-reversal'));
+ const v=await renderText('Apply IPA to the sponge.',fab,()=>{throw Error('Known fluid-applicator role should not need a model');});
+ assert.equal(v.text,'將異丙醇（IPA）塗在海綿上。');
+ assert.ok(!translationIssues('Verify output at 365nm on CH1.', '確認 CH1 在 365 nm 下的輸出。').includes('number-mismatch'));
+ assert.ok(translationIssues('Verify output at 365nm on CH1.', '確認 CH1 在 366 nm 下的輸出。').includes('number-mismatch'));
+ assert.ok(translationIssues('Use DI water on the heater.', '用水處理加熱器。').includes('missing-di-water'));
+ assert.ok(translationIssues('The stylus will lower and the scan will begin.', '筆將下降，掃描將開始。').includes('stylus-not-pen'));
+});
+
+test('one manual can contain optical, PPE, metrology and touchscreen terms independently',async()=>{
+ const fake=async s=>({
+  'Inspect the mask before exposure.':'曝光前，檢查光罩。',
+  'Wear a mask in the exposure room.':'在曝光室內請戴口罩。',
+  'A mask is required.':'需要遮罩。',
+  'Use the stylus on the touchscreen.':'使用觸控筆操作觸控螢幕。',
+  'The stylus scans the surface on the profilometer.':'輪廓儀（profilometer）的觸針掃描表面。',
+ }[s]??'');
+ for(const terms of [fab,litho]){
+  const a=await renderText('Inspect the mask before exposure.',terms,fake);
+  assert.match(a.text,/光罩（mask）/u);
+  const b=await renderText('Wear a mask in the exposure room.',terms,fake);
+  assert.match(b.text,/口罩（mask）/u);assert.doesNotMatch(b.text,/光罩/u);
+  const c=await renderText('A mask is required.',terms,fake);
+  assert.doesNotMatch(c.text,/光罩|口罩/u);
+  const d=await renderText('Use the stylus on the touchscreen.',terms,fake);
+  assert.match(d.text,/觸控筆（stylus）/u);assert.doesNotMatch(d.text,/觸針/u);
+  const e=await renderText('The stylus scans the surface on the profilometer.',terms,fake);
+  assert.match(e.text,/觸針（stylus）/u);
+ }
+});
+
+test('neighboring optical sentence cannot trigger an unrelated mask; mixed senses are not swapped',async()=>{
+ const mixed='The exposure stage is ready. A mask is required.';
+ const a=await renderText(mixed,litho,async()=> '曝光台已就緒。必須準備光罩。');
+ assert.equal(a.untranslated,true);
+ const two='Wear the mask, then load the mask into the aligner.';
+ const b=await renderText(two,litho,async()=> '請先戴上口罩，再把光罩裝載到對位機。');
+ assert.match(b.text,/口罩.*光罩.*裝載/u);
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ assert.ok(translationIssues('Wear the mask in the exposure room.','進入曝光室請戴光罩。').includes('wrong-mask-domain'));
+});
+
+test('scrubbing residue is cleared from an abrasive without changing wafer unload',async()=>{
+ const fail=()=>{throw Error('Verified procedure grammar should not need a model');};
+ const q=await renderText('Repeat steps 7 – 13, scrubbing the remaining areas of the Degas Heater, ensuring to rinse UltraSOLV® Sponge and unload 360 Grit Diamond ScrubPAD as necessary (See Fig 19)',fab,fail);
+ assert.match(q.text,/步驟 7～13.*擦洗.*除氣加熱器.*沖洗.*UltraSOLV® Sponge.*360.*Diamond ScrubPAD.*沉積物.*圖 19/u);
+ assert.doesNotMatch(q.text,/卸載/u);
+ const wafer=await renderText('Unload the wafer.',fab,fail);
+ assert.match(wafer.text,/卸載.*晶圓/u);
+ const ambiguous=await renderText('Unload the abrasive from the carrier.',fab,async()=> '將磨料從載具上卸下。');
+ assert.doesNotMatch(ambiguous.text,/沉積物/u);
+});
+test('optical equipment titles recognize model and aligner type without changing its name',async()=>{
+ const t=await renderText('Karl Suss MA6 Mask Aligner',fab,()=>{throw Error('Known device type should not need a model');});
+ assert.equal(t.text,'Karl Suss MA6 光罩對位機（Mask Aligner）');
+});
+
+test('cleaning captions preserve tool, action, target and references without guessing other layouts',async()=>{
+ const fail=()=>{throw Error('Known caption grammar should not use fallback');};
+ const fixtures=[
+ ['Fig 3: HT9423 CushionPAD and Degas Heater lift ring',/圖 3：.*HT9423.*CushionPAD.*升降環/u],
+ ['Fig 5: UltraSOLV® swab in center of Degas Heater Assembly',/圖 5：.*加熱器總成.*中央.*UltraSOLV® swab/u],
+ ['Fig 8 & 9: Diamond ScrubPAD scrubbing a small portion of Degas Heater',/圖 8、9：用.*Diamond ScrubPAD.*擦洗.*除氣加熱器.*小區域/u],
+ ['Fig 10b: Degas Heater before scrub with 360 Grit Diamond ScrubPAD',/圖 10b：.*360 號.*Diamond ScrubPAD.*擦洗前.*除氣加熱器/u],
+ ['Fig 42 & 43: ScrubWRIGHT™ Pen cleaning tight grooves along top of Degas Heater',/圖 42、43：用.*ScrubWRIGHT™ Pen.*清潔.*加熱器.*頂部狹槽/u],
+ ['Fig 55 - 58: Scrubbing Degas Chamber lift ring on workstation',/圖 55～58：.*工作台.*擦洗.*除氣腔室.*升降環/u],
+ ['Fig 60: Saturating MiraWIPE® with IPA',/圖 60：.*異丙醇.*浸透.*MiraWIPE®/u],
+ ['Fig 61: Wiping down entire lift ring',/圖 61：擦拭整個升降環/u],
+ ];
+ for(const [source,zh] of fixtures)assert.match((await renderText(source,fab,fail)).text,zh);
+ const unknown=await renderText('Fig 4: ScrubWRIGHT™ Pen cleaning optical sensor while powered.',fab,async()=>null);
+ assert.equal(unknown.untranslated,true);
+ assert.match(unknown.text,/while powered/u);
+});
+
+test('PDF justified word spacing does not split a sentence or swallow a column',async()=>{
+ const {isPdfJustifiedWordGap}=await import('../src/pdf-grouping.mjs');
+ const run=(str,x,w,y=314.34,h=12)=>({str,width:w,height:h,transform:[h,0,0,h,x,y]});
+ const sample=[
+  run('TIGHT',126,38.6),run('MICROFIBER',182.93,79.5),run('IN',280.82,15),
+  run('ORDER',314.22,43.2),run('TO',375.75,16.6),run('SATURATE',410.75,63.7),
+  run('IT.',492.76,16.9),run('THIS',528.01,29.9),
+ ];
+ assert.equal(isPdfJustifiedWordGap(sample,3,sample[0]),true);
+ assert.equal(isPdfJustifiedWordGap(sample,6,sample[0]),true);
+ const shifted=sample.map((r,i)=>i>=4?run(r.str,r.transform[4]+45,r.width):r);
+ assert.equal(isPdfJustifiedWordGap(shifted,4,shifted[0]),false);
+ const report=[run('Status:',126,40),run('Ready',184.4,32),run('Filter:',234.8,25),run('Clean',278.2,30),run('Valve:',326.6,38)];
+ assert.equal(isPdfJustifiedWordGap(report,1,report[0]),false);
+ const trademark=[
+   run('Put',126,17.3),run('P-1',156.7,31),run('360',201.1,19.7),
+   run('Grit',234.2,19.1),run('ScrubBELT',266.7,56.7),run('®',323.4,7.4,319.86,8),
+   run('onto',344.2,23.7),run('the',381.3,17.0),run('tool',411.7,25),
+ ];
+ assert.equal(isPdfJustifiedWordGap(trademark,6,trademark[0]),true);
+ const newLine=trademark.slice();newLine[6]=run('onto',344.2,23.7,301.38);
+ assert.equal(isPdfJustifiedWordGap(newLine,6,newLine[0]),false);
+});
+
+test('a failing paragraph gets one automatic retry by complete independent sentences, not words',async()=>{
+ const whole='Inspect the shield. Record the serial number.';
+ const attempts=[];
+ const model=async s=>{
+   attempts.push(s);
+   if(s==='Inspect the shield.')return '檢查遮罩。';
+   if(s==='Record the serial number.')return '記錄序號。';
+   return null;
+ };
+ const r=await renderText(whole,fab,model);
+ assert.equal(r.untranslated,false);
+ assert.equal(r.review,true);
+ assert.match(r.text,/檢查遮罩.*記錄序號/u);
+ assert.deepEqual(attempts.filter(x=>!x.includes('QZXMN')), [whole,'Inspect the shield.','Record the serial number.']);
+ const dependent='Inspect the shield. Do not move it until the indicator turns off.';
+ const seen=[];
+ const blocked=await renderText(dependent,fab,async s=>{seen.push(s);return null;});
+ assert.equal(blocked.untranslated,true);
+ assert.ok(!seen.includes('Do not move it until the indicator turns off.'));
+});
+
+test('numeric settings stay bound to their exact named control even if clause order changes',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const en='For the recipe, set OUT CLEAN to 15 s and IN CLEAN to 30 s.';
+ const swapped='將 OUT CLEAN 設為 30 秒，將 IN CLEAN 設為 15 秒。';
+ const proper='將 IN CLEAN 設為 30 秒，將 OUT CLEAN 設為 15 秒。';
+ assert.ok(translationIssues(en,swapped).includes('control-value-mismatch'));
+ assert.deepEqual(translationIssues(en,proper),[]);
+ assert.ok(translationIssues(en,'將 OUT CLEAN 設為 15 分鐘，將 IN CLEAN 設為 30 秒。').includes('control-value-mismatch'));
+ const a=await renderText(en,fab,async()=>swapped);
+ assert.equal(a.untranslated,true);
+ const b=await renderText(en,fab,async()=>proper);
+ assert.equal(b.untranslated,undefined);
+ assert.equal(b.text,proper);
+ const generic='Set RF POWER to 100 W and BIAS POWER to 200 W.';
+ assert.ok(translationIssues(generic,'RF POWER 設為 200 W，BIAS POWER 設為 100 W。').includes('control-value-mismatch'));
+});
+test('an otherwise complete sentence cannot swap mixed optical and wearable mask roles',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const source='Wear the mask, then align the mask in the mask holder.';
+ assert.ok(translationIssues(source,'戴上光罩，然後將口罩對位到光罩架。').includes('mixed-mask-role-reversal'));
+ assert.equal(translationIssues(source,'戴上口罩，然後將光罩對位到光罩架。').includes('mixed-mask-role-reversal'),false);
+});
+test('touchscreen and profilometer stylus choices must agree with their separate contexts',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const source='Use the stylus on the touchscreen. Inspect the stylus on the profilometer.';
+ assert.ok(translationIssues(source,'在觸控螢幕上使用觸針。檢查輪廓儀上的觸控筆。').includes('mixed-stylus-role-reversal'));
+ assert.equal(translationIssues(source,'檢查輪廓儀上的觸針。用觸控筆操作觸控螢幕。').includes('mixed-stylus-role-reversal'),false);
+});
+test('known numeric control statements render from the original named settings without model guesses',async()=>{
+ const source='8. Change the OUT CLEAN to 15 s and the IN CLEAN to 30 s.';
+ const a=await renderText(source,fab,()=>{throw Error('Known assignment grammar should not ask the model');});
+ assert.equal(a.text,'8. 將 OUT CLEAN 設為 15 秒，並將 IN CLEAN 設為 30 秒。');
+ assert.equal(a.caution,true);
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ assert.deepEqual(translationIssues(source,a.text),[]);
+});
+test('procedure notes and setup instructions keep complete actions, generations and equipment identities',async()=>{
+ const fail=()=>{throw Error('Verified whole operation should not need a model');};
+ const a=await renderText('FOR AN ACCURATE EXPLANATION, THIS PROCEDURE REFERS TO BOTH 1ST & 3RD GENERATION DEGAS HEATER ASSEMBLYS',fab,fail);
+ assert.equal(a.text,'為了說明清楚，本程序同時涵蓋第 1 代與第 3 代的除氣加熱器總成（DEGAS HEATER ASSEMBLYS）。');
+ const b=await renderText('Using proper procedures and safety guidelines prepare AMAT Endura® Degas Chamber for wet clean',fab,fail);
+ assert.match(b.text,/依正確程序與安全規範.*應用材料.*Endura®.*除氣腔室.*濕式清潔/u);
+ const c=await renderText('Properly stage HT9423 CushionPAD on flat workstation and place lift ring on top of CushionPAD (See Fig 3)',fab,fail);
+ assert.match(c.text,/平整的工作台.*HT9423.*泡棉防護墊.*將升降環放在.*墊上.*圖 3/u);
+ const d=await renderText('Stage the protective pad to catch coolant below the unit.',fab,async()=>null);
+ assert.ok(d.untranslated);
+});
+test('only exact deterministic procedure translations can be trusted again after restore',async()=>{
+ const {verifySavedProcedure}=await import('../src/core.mjs');
+ const s='Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 & 2)';
+ const a=await renderText(s,fab,async()=>null);
+ assert.equal(a.verifiedProcedure,true);
+ assert.ok(await verifySavedProcedure(s,a.text,fab));
+ assert.equal(await verifySavedProcedure(s,a.text.replace('拆下','裝入'),fab),false);
+ assert.equal(await verifySavedProcedure('CAUTION: Adjust output without verification.','注意：不必核對輸出。',fab),false);
+});
+
+test('reusable technical procedure patterns handle conditions and time without any model call',async()=>{
+ const forbidden=async()=>{throw Error('recognized action + condition must bypass the model');};
+ const samples=[
+  ['Wait at least 5 minutes before opening the cover.', '至少等 5 分鐘，再打開外蓋（cover）。'],
+  ['Wait 30 seconds before installing the filter.', '等 30 秒，再安裝濾芯（filter）。'],
+  ['Before opening the access panel, verify that the valve is closed.', '打開檢修面板（access panel）前，先確認閥（valve）已關閉。'],
+  ['Check that the interlock is engaged before removing the shield.', '拆下遮罩（shield）前，先確認連鎖保護（interlock）已啟用。'],
+  ['After the indicator turns off, open the cover.', '指示燈（indicator）熄滅後，打開外蓋（cover）。'],
+  ['Do not open the cover until the pressure is confirmed.', '壓力（pressure）確認前，不可打開外蓋（cover）。'],
+ ];
+ for(const profile of [fab,litho])for(const [source,want] of samples){
+   assert.deepEqual(await renderText(source,profile,forbidden),{text:want,caution:true,review:false,verifiedProcedure:true},source);
+ }
+});
+test('unrecognized bounds, connectors and hardware never use the shortcut',async()=>{
+ for(const source of [
+  'Wait no more than 5 minutes before opening the cover.',
+  'Wait 5 minutes after opening the cover.',
+  'Wait at least 5 minutes before opening the cover if pressure is stable.',
+  'After the indicator turns off, open the cover slowly.',
+  'Check that the interlock is engaged before removing the manifold.',
+  'Before opening the access panel, verify that the valve is not closed.',
+  'Before opening the access panel, verify that the pressure is closed.',
+ ]){
+   let calls=0;
+   const result=await renderText(source,fab,async()=>{calls++;return '';});
+   assert.equal(result.verifiedProcedure,undefined,source);
+   assert.ok(calls>0,source);
+   assert.equal(result.untranslated,true,source);
+ }
+});
+
+test('cleaning procedures bind the fluid, tool, action, location and prerequisite without model calls',async()=>{
+ const noModel=async()=>{throw Error('This cleaning pattern must not invoke the model');};
+ const cases=[
+  ['After vacuuming the Preclean Chamber, perform a complete wipe of the chamber using additional IPA saturated MiraWIPE.','預清洗腔室（Preclean Chamber）吸塵完成後，再取以異丙醇（IPA）浸透的超細纖維無塵布（MiraWIPE），將整個腔室擦拭一遍。'],
+  ['When the entire Process Chamber has been scrubbed, saturate a single MiraWIPE with DI water and wipe throughout the entire Process Chamber.','製程腔室（Process Chamber）整個刷洗完畢後，用去離子水（DI Water）浸透一片超細纖維無塵布（MiraWIPE），將製程腔室（Process Chamber）擦拭一遍。'],
+  ['Use ScrubWRIGHT Pen to clean the three lift ring inserts along the edge of the Heater Assembly.','用腔室細部清潔研磨筆（ScrubWRIGHT Pen）清潔加熱器總成（Heater Assembly）邊緣的三個升降環嵌件。'],
+  ['Fig 7: IPA saturated MiraWIPE wiping out entire Preclean Chamber','圖 7：使用以異丙醇（IPA）浸透的超細纖維無塵布（MiraWIPE），擦遍預清洗腔室（Preclean Chamber）。'],
+  ['Fig 8: Scrubbing heavy build-up along the edges of Heater Assembly','圖 8：刷除加熱器總成（Heater Assembly）邊緣厚積的沉積物。'],
+ ];
+ for(const [source,result] of cases)assert.equal((await renderText(source,fab,noModel)).text,result,source);
+});
+test('cleaning shortcut does not adopt an unknown solvent, unmatched module or unsupported qualifier',async()=>{
+ for(const text of [
+  'After vacuuming the Preclean Chamber, perform a complete wipe of the chamber using additional acetone saturated MiraWIPE.',
+  'When the entire Process Chamber has not been scrubbed, saturate a single MiraWIPE with DI water and wipe throughout the entire Process Chamber.',
+  'When the entire Process Chamber has been scrubbed, saturate a single MiraWIPE with DI water and wipe throughout the entire Transfer Chamber.',
+  'Use ScrubWRIGHT Pen to clean the three lift ring inserts along the edge of the Heater Assembly only after release.',
+ ]){
+  let invoked=false;const result=await renderText(text,fab,async()=>{invoked=true;return '';});
+  assert.equal(result.verifiedProcedure,undefined,text);assert.ok(invoked,text);
+ }
+});
+
+test('equipment generation differences are checked numerically without rejecting correct caption translations',()=>{
+ const source='View the 1st and 3rd generation heater assemblies (Fig 7).';
+ assert.deepEqual(translationIssues(source,'查看第 1 代與第 3 代加熱器總成（見圖 7）。'),[]);
+ assert.ok(translationIssues(source,'查看第 1 代與第 2 代加熱器總成（見圖 7）。').includes('number-mismatch'));
+ assert.ok(translationIssues(source,'查看第 1 代與第 3 代加熱器總成（見圖 8）。').includes('number-mismatch'));
+});
+
+test('verified full consumable numbers reuse across pages and never match by prefix',async()=>{
+ const {deriveConsumableTerms}=await import('../src/document-consumables.mjs');
+ const sections=(...pages)=>pages.map(p=>({units:p.map(text=>({text}))}));
+ const current=deriveConsumableTerms(sections(
+  ['Known pairing: HT4536D 360 Grit Diamond ScrubPAD.','Use HT4536DW-1 360 Grit Diamond ScrubBELT on the tool.'],
+  ['HT4536D','HT4536DW-1','HT4536DW-10']));
+ const merged=new Map([...fab,...current]);
+ const engine=async()=>{throw Error('Known full SKU should never call the model');};
+ assert.match((await renderText('HT4536D',merged,engine)).text,/鑽石研磨墊.*HT4536D/u);
+ assert.match((await renderText('HT4536DW-1',merged,engine)).text,/鑽石研磨帶.*HT4536DW-1/u);
+ assert.equal(current.has('ht4536dw-10'),false);
+ const conflict=deriveConsumableTerms(sections(['HT4536D Diamond ScrubPAD','HT4536D UltraSOLV Sponge']));
+ assert.equal(conflict.has('ht4536d'),false);
+});
+
+test('centered stacked maintenance completion captions merge only a confirmed noun continuation',async()=>{
+ const {isPdfStackedMaintenanceLabel}=await import('../src/pdf-grouping.mjs');
+ const a={text:'COMPLETED HOT',x:108.72,w:132.7,y:172.39,h:16.97};
+ const b={text:'PLATE PM',x:136.32,w:77.45,y:155.53,h:16.97};
+ assert.equal(isPdfStackedMaintenanceLabel(a,b),true);
+ assert.equal(isPdfStackedMaintenanceLabel(a,{...b,x:156}),false);
+ assert.equal(isPdfStackedMaintenanceLabel(a,{...b,text:'PLATE SIZE'}),false);
+ assert.equal(isPdfStackedMaintenanceLabel(a,{...b,y:110}),false);
+ assert.equal((await renderText('COMPLETED HOT PLATE PM',fab,()=>{throw Error('known heading requested model');})).text,'加熱盤（Hot Plate）保養完成');
+});
+
+test('saved OCR caption positions bind a valid source row and bounded figure rectangle',async()=>{
+ const {readReceipt}=await import('../src/workspace.mjs');
+ const page={label:'PDF 第 1 頁',lines:['DEGAS HEATER'],result:['除氣加熱器']};
+ const item={i:0,box:[25,60,63,70],figure:[20,40,120,100]};
+ const d=readReceipt([{...page,labelBoxes:[item]}]);
+ assert.deepEqual(d[0].labelBoxes,[item]);
+ assert.throws(()=>readReceipt([{...page,labelBoxes:[{...item,i:1}]}]),/圖片文字位置/);
+ assert.throws(()=>readReceipt([{...page,labelBoxes:[{...item,box:[25,60,63,Infinity]}]}]),/圖片文字位置/);
+ assert.throws(()=>readReceipt([{...page,labelBoxes:[item,item]}]),/圖片文字位置/);
+});
+
+test('the same verified SKU has a fixed full specification on all pages, and contradictory names stay pending',async()=>{
+ const {deriveConsumableTerms,catalogConflict}=await import('../src/document-consumables.mjs');
+ const doc=(...p)=>p.map(rows=>({units:rows.map(text=>({text}))}));
+ const a=deriveConsumableTerms(doc(['Foamtec International','HT4536D-10-1 Diamond ScrubPAD'],['HT4536D-10-1']));
+ const b=deriveConsumableTerms(doc(['Foamtec International'],['HT4536D-10-1']));
+ assert.equal(a.get('ht4536d-10-1'),b.get('ht4536d-10-1'),'An omitted grit on one occurrence must not drop the verified grit');
+ assert.match(a.get('ht4536d-10-1'),/360 號鑽石研磨墊/u);
+ const conflict=deriveConsumableTerms(doc(['Foamtec International','HT4536D-10-1 400 Grit Diamond ScrubPAD'],['HT4536D-10-1']));
+ assert.equal(catalogConflict('Use HT4536D-10-1 now.',conflict),'HT4536D-10-1');
+ assert.equal(catalogConflict('Use HT4536D-10-10 now.',conflict),null);
+});
+
+test('verified consumable types and grit stay fixed on a bill-of-materials line without asking the model',async()=>{
+ const {deriveConsumableTerms}=await import('../src/document-consumables.mjs');
+ const source='• (1) HT4536D-10-1 Diamond ScrubPAD';
+ const map=new Map([...fab,...deriveConsumableTerms([{units:[{text:'Foamtec International'},{text:source}]}])]);
+ const r=await renderText(source,map,()=>{throw Error('exact catalog row must not call the model');});
+ assert.match(r.text,/HT4536D-10-1 360 號鑽石研磨墊/u);
+});

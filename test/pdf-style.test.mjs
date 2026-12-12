@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {pdfInk, pdfFontTraits, pdfEmphasisPlan} from '../src/pdf-style.mjs';
+const pack=arr=>new Uint8ClampedArray(arr.flatMap(rgb=>[...rgb,255]));
+test('blue ink remains blue over its original yellow backing',()=>{
+ const yellow=[255,240,27],blue=[0,95,175];
+ const before=pack([yellow,blue,blue,[30,111,157],yellow,yellow]);
+ const textFree=pack(Array(6).fill(yellow));
+ assert.equal(pdfInk(before,textFree),'rgb(0, 95, 175)');
+ assert.deepEqual([...textFree], [...pack(Array(6).fill(yellow))]);
+});
+test('cannot flatten two equally strong text colors or infer text when nothing was seen',()=>{
+ const white=[255,255,255],blue=[0,95,175],red=[198,0,13];
+ assert.equal(pdfInk(pack([white,blue,blue,red,red]),pack(Array(5).fill(white))),null);
+ assert.equal(pdfInk(pack([white,white]),pack([white,white])),null);
+});
+test('explicit font appearance keeps bold and italic separately',()=>{
+ assert.deepEqual(pdfFontTraits({name:'Arial-BoldItalicMT'}),{bold:true,italic:true});
+ assert.deepEqual(pdfFontTraits({name:'Humanist-Oblique'}),{bold:false,italic:true});
+});
+
+test('known emphasis follows the corresponding translated words, not their old horizontal position',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const normal={bold:false,italic:false}, bold={bold:true,italic:false};
+ const a=pdfEmphasisPlan([{text:'Using proper procedures and ',...normal},{text:'safety guidelines',...bold},{text:' prepare the tool',...normal}],'依正確程序及安全規範，備妥機台。');
+ assert.equal(a.base.bold,false);
+ assert.deepEqual(a.spans,[{target:'安全規範',bold:true,italic:false}]);
+ assert.equal(pdfEmphasisPlan([{text:'Before work ',...normal},{text:'unknown emphasis',...bold}],'作業前確認。'),null);
+});
+
+test('figure prefixes and equipment part IDs keep their emphasis without making the whole translated line bold',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const norm={bold:false,italic:false};
+ const a=pdfEmphasisPlan([{text:'Fig 1 & 2:',bold:true},{text:' Removing the heater lift ring',...norm}],'圖 1、2：拆下除氣加熱器的升降環。');
+ assert.equal(a?.base.bold,false);
+ assert.deepEqual(a?.spans,[{target:'圖 1、2：',bold:true,italic:false}]);
+ const b=pdfEmphasisPlan([{text:'Use the cleaning supply ',...norm},{text:'HT9423',bold:true}],'使用 HT9423 防護墊。');
+ assert.equal(b?.spans[0]?.target,'HT9423');
+ assert.equal(pdfEmphasisPlan([{text:'Use the cleaning supply ',...norm},{text:'HT9423',bold:true}],'使用 HT9424 防護墊。'),null);
+});
+
+test('an emphasized phrase can split across original lines and a figure range keeps its bounds',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const a=pdfEmphasisPlan([{text:'Clean the chamber walls in ',bold:false},{text:'UPPER',bold:true},{text:'REGION',bold:true},{text:' only with suitable tools.',bold:false}],'只用適用工具清潔腔壁上半部。');
+ assert.deepEqual(a?.spans,[{target:'上半部',bold:true,italic:false}]);
+ const b=pdfEmphasisPlan([{text:'Fig 55 - 58',bold:true},{text:' Removing deposition on the test surface',bold:false}],'圖 55～58：清除測試表面的沉積物。');
+ assert.deepEqual(b?.spans,[{target:'圖 55～58：',bold:true,italic:false}]);
+});
+
+test('an ordinary caption body stays ordinary even when the two emphasized phrases take more characters',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const a=pdfEmphasisPlan([{text:'Fig 46 & 47',bold:true},{text:'Insert',bold:false},{text:'BEFORE & AFTER',bold:true}],'圖 46、47：嵌件清潔前後對照。');
+ assert.equal(a?.base.bold,false);
+ assert.deepEqual(a?.spans.map(s=>s.target),['圖 46、47：','前後對照']);
+});
+
+test('mixed color follows an exact complete part ID including a split suffix',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const ink='rgb(0, 0, 0)',blue='rgb(0, 98, 145)';
+ const runs=[{text:'Use the abrasive belt ',ink},{text:'HT4536DW',ink:blue},{text:'-1',ink:blue},{text:' on the cleaning tool.',ink}];
+ const p=pdfEmphasisPlan(runs,'用清潔工具搭配 HT4536DW-1 研磨帶。');
+ assert.equal(p?.base.ink,ink);
+ assert.deepEqual(p?.spans,[{target:'HT4536DW-1',bold:false,italic:false,ink:blue}]);
+ assert.equal(pdfEmphasisPlan(runs,'使用 HT4536DW-2 或 HT4536DW。'),null);
+ assert.equal(pdfEmphasisPlan(runs,'換下 HT4536DW-1，擦拭 HT4536DW-1。'),null);
+});
+
+test('colors only the verified part prefix when the printed suffix has base ink',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const ink='rgb(0, 0, 0)',blue='rgb(0, 98, 145)';
+ const runs=[{text:'Inspect the cover near ',ink},{text:'AZ',ink:blue},{text:'-78901',ink},{text:' before use.',ink}];
+ const p=pdfEmphasisPlan(runs,'使用前檢查 AZ-78901 附近的外蓋。');
+ assert.deepEqual(p?.spans,[{target:'AZ',bold:false,italic:false,ink:blue}]);
+ for(const changed of ['AZ-78902','AZ-78901-2','AZ-78901 或 AZ-12'])assert.equal(pdfEmphasisPlan(runs,'檢查 '+changed+' 附近的外蓋。'),null);
+});
+
+test('approved recovery, interval and critical-step phrases retain their emphasis in natural Traditional Chinese',()=>{
+ const runs=[{text:'Details ',bold:false},{text:'INTERVAL',bold:true},{text:' and full maintenance ',bold:false},{text:'CRITICAL STEP',bold:true}];
+ const plan=pdfEmphasisPlan(runs,'週期與保養流程中關鍵的步驟');
+ assert.deepEqual(plan?.spans.map(x=>x.target),['週期','關鍵的步驟']);
+});
+
+test('a translated prefix may leave one exact trailing link and its clickable region untouched',async()=>{
+ const {pdfTrailingLinkPlan}=await import('../src/pdf-style.mjs');
+ const url='https://example.invalid/learn/';
+ const runs=[{text:'Watch the video at',x:40,w:95},{text:url,x:141,w:155}];
+ assert.deepEqual(pdfTrailingLinkPlan(runs,'觀看操作示範：'+url),{prefix:'觀看操作示範：',x:40,w:95});
+ assert.equal(pdfTrailingLinkPlan(runs,'網址 '+url+' 可以觀看影片。'),null);
+ assert.equal(pdfTrailingLinkPlan(runs,'觀看另一部：'+url+'other'),null);
+ assert.equal(pdfTrailingLinkPlan([{...runs[0],w:104},runs[1]],'觀看：'+url),null);
+ assert.equal(pdfTrailingLinkPlan(runs,'另有 '+url+'，觀看：'+url),null);
+});
+
+test('adjacent numbered consumables stay separate, but a wrapped name can complete its own row', async () => {
+ const {canJoinPdfSupplyRows=()=>true}=await import('../src/pdf-grouping.mjs');
+ const first={text:'• (1) HT9423 CushionPAD 24” X 24”'};
+ const second={text:'• (2) HT4536D-10-1 360 Grit Diamond ScrubPAD'};
+ assert.equal(canJoinPdfSupplyRows(first,second),false,'A part number and the next blue identifier must not reflow into the same row');
+ assert.equal(canJoinPdfSupplyRows({...first,text:'• (1) HT9423 CushionPAD'}, {text:'24” X 24”'}),true);
+});
+
+test('a split catalog identifier retains the blue prefix and translates the adjacent product text independently',()=>{
+ const ink='rgb(0, 0, 0)', blue='rgb(0, 98, 145)';
+ const runs=[{text:'(1)',ink},{text:'FTPEN',ink:blue},{text:'-1 ScrubWRIGHT PEN',ink}];
+ assert.deepEqual(pdfEmphasisPlan(runs,'• (1) FTPEN-1 腔室細部清潔研磨筆。')?.spans.map(s=>s.target),['FTPEN']);
+ assert.equal(pdfEmphasisPlan(runs,'FTPEN-12 研磨筆'),null);
+});
+
+test('only a horizontal colored path at the source baseline belongs to its text',async()=>{
+ const {attachedVectorMarks=()=>({})}=await import('../src/pdf-style.mjs');
+ const line={x:45,y:100,w:160,h:12};
+ const good={box:[45,97.8,205,98.7],ink:'#0070c0'};
+ const rule={box:[15,97.8,340,98.7],ink:'#0070c0'};
+ const unrelated={box:[45,92.8,205,93.7],ink:'#0070c0'};
+ const yellow={box:[83,97.7,205,111],ink:'#ffff00'};
+ assert.deepEqual(attachedVectorMarks([good,rule,unrelated,yellow],line,true),{underlines:[good],highlights:[yellow]});
+ assert.deepEqual(attachedVectorMarks([rule,unrelated,yellow],line,false),{underlines:[],highlights:[]});
+});
+
+test('a numbered consumable identifies the exact anchored code without painting the quantity or code',async()=>{
+ const {pdfSupplyAnchor=()=>null}=await import('../src/pdf-style.mjs');
+ const a=[{text:'(1)',x:45,w:12},{text:'HT9423',x:61,w:34},{text:'CushionPAD',x:99,w:62}];
+ const b=[{text:'(1)',x:45,w:12},{text:'FTPEN',x:61,w:30},{text:'-1 ScrubWRIGHT PEN',x:91,w:110}];
+ assert.deepEqual(pdfSupplyAnchor(a,'• (1) HT9423 CushionPAD','• (1) HT9423 泡棉防護墊'),{code:'HT9423',prefix:'• (1) HT9423',description:'泡棉防護墊',wholeRun:true,run:2});
+ assert.deepEqual(pdfSupplyAnchor(b,'• (1) FTPEN-1 ScrubWRIGHT PEN','• (1) FTPEN-1 腔室細部清潔研磨筆'),{code:'FTPEN-1',prefix:'• (1) FTPEN-1',description:'腔室細部清潔研磨筆',wholeRun:false,run:2,suffix:'-1'});
+ assert.equal(pdfSupplyAnchor(b,'• (1) FTPEN-1 ScrubWRIGHT PEN','• (1) FTPEN-2 腔室細部清潔研磨筆'),null);
+});
