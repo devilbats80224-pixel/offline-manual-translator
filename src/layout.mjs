@@ -1,4 +1,4 @@
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
@@ -368,7 +368,7 @@ async function pdf(buffer,progress,allowOcr){
             else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁留白不足以印出可讀繁中，見圖片中英對照'});
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
-        let whiteProof, textFreeProof, renderedFontNames;
+        let whiteProof, textFreeProof, renderedFontNames, annotationBoxes;
         const fontKey=n=>String(n).replace(/^g_d\d+_/u,'');
         async function loadRenderedFontNames(){
           if(renderedFontNames)return;
@@ -659,8 +659,19 @@ async function pdf(buffer,progress,allowOcr){
           const allowHighlight=/^Interval:\s+ABLE TO EXTEND CHAMBER PM OUT \d+(?:\.\d+)?X to \d+(?:\.\d+)?X CURRENT INTERVAL$/iu.test(t.orig)
             && /^(保養週期)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr);
           let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
-          const highlightTokens=(text)=>emphasis?.spans.reduce((pieces,span)=>pieces.flatMap(k=>k.includes(span.target)?
-            k.split(span.target).flatMap((v,i)=>i===0?[v]:[span.target,v]):[k]),[text]).filter(Boolean)??[text];
+          const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
+          let inlineMarks=[];
+          if(inlineCandidates.length){
+            annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            inlineMarks=inlineCandidates.filter(({mark})=>!annotationBoxes.some(q=>
+              Math.min(q[2],mark.box[2])>Math.max(q[0],mark.box[0])&&
+              Math.min(q[3],mark.box[3])>Math.max(q[1],mark.box[1])));
+          }
+          const highlightTokens=(text)=>{
+            const targets=[...new Set([...(emphasis?.spans??[]).map(x=>x.target),...inlineMarks.map(x=>x.code)])];
+            return targets.reduce((pieces,target)=>pieces.flatMap(k=>k.includes(target)?
+             k.split(target).flatMap((v,i)=>i===0?[v]:[target,v]):[k]),[text]).filter(Boolean);
+          };
           const styledAtoms=text=>highlightTokens(text).flatMap(p=>emphasis?.spans.some(x=>x.target===p)?[p]:(p.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[]));
           const styledMeasure=(ctx,line,size,b)=>highlightTokens(line).reduce((px,v)=>{
             ctx.font=styleFont(size,emphasis?.spans.find(x=>x.target===v)??emphasis?.base??traitsAt(b));
@@ -740,7 +751,8 @@ async function pdf(buffer,progress,allowOcr){
               inkRuns.push({v,type,at,width:runWidth,ink:styleRun.ink??style.ink});at+=runWidth;
             }
             const {underlines,highlights}=attachedVectorMarks(vectorMarks,box,Boolean(allowHighlight));
-            const cleanProof=underlines.length||highlights.length?await getTextFreeProof():null;
+            const oldInline=inlineMarks.filter(m=>m.baseY===box.y);
+            const cleanProof=underlines.length||highlights.length||oldInline.length?await getTextFreeProof():null;
             let shift=0;
             const baseline=box.y-box.h*.22;
             function restyle(marks,width,start){
@@ -779,6 +791,7 @@ async function pdf(buffer,progress,allowOcr){
               if(restyle(highlights,line?Math.max(0,at+.45-prefix):0,.2+prefix))
                 layout.push({page:s.p,state:'decoration-aligned',kind:'highlight',source:t.orig,anchor:{x:box.x,y:box.y}});
             }
+            for(const m of oldInline)restyle([m.mark],0,0);
             if(underlines.length){
               const pageCenter=(v[0]+v[2])/2;
               const offset=box.w>150&&Math.abs(box.x+box.w/2-pageCenter)<10?Math.max(0,(c.width-at)/2):0;
@@ -786,7 +799,13 @@ async function pdf(buffer,progress,allowOcr){
             }
             g.textBaseline='alphabetic';
             for(const run of inkRuns){
-              g.fillStyle=run.ink;g.font=run.type;g.fillText(run.v,run.at+shift,c.height*.79);
+              const m=inlineMarks.find(m=>m.code===run.v);
+              g.fillStyle=m?.mark.ink??run.ink;g.font=run.type;g.fillText(run.v,run.at+shift,c.height*.79);
+              if(m){
+                const [,bottom,,top]=m.mark.box;
+                const y=c.height*.79+(m.baseY-top)*scale;
+                g.fillRect(run.at+shift,y,run.width,(top-bottom)*scale);
+              }
             }
             const png=await new Promise(r=>c.toBlob(r,'image/png'));
             if(!png)throw Error('無法排版第 '+s.p+' 頁。');

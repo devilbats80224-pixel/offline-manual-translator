@@ -125,3 +125,12 @@ test('a numbered consumable identifies the exact anchored code without painting 
  assert.deepEqual(pdfSupplyAnchor(b,'• (1) FTPEN-1 ScrubWRIGHT PEN','• (1) FTPEN-1 腔室細部清潔研磨筆'),{code:'FTPEN-1',prefix:'• (1) FTPEN-1',description:'腔室細部清潔研磨筆',wholeRun:false,run:2,suffix:'-1'});
  assert.equal(pdfSupplyAnchor(b,'• (1) FTPEN-1 ScrubWRIGHT PEN','• (1) FTPEN-2 腔室細部清潔研磨筆'),null);
 });
+
+test('an inline underline belongs only to its exact SKU and never to the translated word at the old x',async()=>{
+ const {pdfInlineSkuMarks=()=>[]}=await import('../src/pdf-style.mjs');
+ const a={box:[206.5,260.7,247.9,261.5],ink:'#0070c0'}, rule={box:[126,260.7,558,261.5],ink:'#0070c0'};
+ const runs=[{text:'Rinse out the',x:126,w:75},{text:'HT4754',x:206.5,w:41.4}];
+ assert.deepEqual(pdfInlineSkuMarks([a,rule],runs,{y:262.5,h:11},'用去離子水沖洗 HT4754 海綿。'),[{code:'HT4754',mark:a,baseY:262.5}]);
+ assert.deepEqual(pdfInlineSkuMarks([a],runs,{y:262.5,h:11},'用去離子水沖洗 HT47541 海綿。'),[]);
+ assert.deepEqual(pdfInlineSkuMarks([a],runs,{y:262.5,h:11},'用去離子水沖洗 HT4754 或 HT4754 海綿。'),[]);
+});
