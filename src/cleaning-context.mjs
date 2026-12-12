@@ -18,6 +18,11 @@ function renderConsumablePreparation(source){
    const tool=cleaningTool(m[1]),liquid=cleaningLiquid(m[2]);
    if(tool&&liquid)return '取'+(/^[A-Z0-9]/u.test(tool)?' ':'')+tool+'，用'+liquid+'稍微沾濕。'+suffix;
  }
+ m=input.match(/^using (?:an? |the )?lightly dampened (.+?),?\s+wipe (.+)$/iu);
+ if(m){
+   const tool=cleaningTool(m[1]),part=cleaningPart(m[2]);
+   if(tool&&part)return '用稍微沾濕的'+tool+'擦拭'+part+(suffix?'（'+suffix.slice(0,-1)+'）':'')+'。';
+ }
  return null;
 }
 

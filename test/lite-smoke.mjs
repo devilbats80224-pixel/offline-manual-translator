@@ -236,6 +236,17 @@ try{
  assert.ok(rinsePdf.getPages()[0].node.Resources().lookup(PDFName.of('XObject')));
  assert.doesNotMatch(await learning.locator('#status').textContent(),/操作指令保留英文/u);
 
+ const wipe='Using lightly dampened UltraSOLV® Sponge wipe Preclean Chamber (See Fig 9)';
+ await learning.locator('#file').setInputFiles(await memoryFixture('verified-figure-wipe.pdf','PRECLEAN',wipe));
+ await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('verified-figure-wipe.pdf')),null,{timeout:12000});
+ assert.match(await learning.locator('#results').textContent(),/擦拭預清洗腔室（Preclean Chamber）（見圖 9/u);
+ assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),wipe),false);
+ const wipeFile=learning.waitForEvent('download');
+ await learning.locator('#save').click();
+ const wipePdf=await PDFDocument.load(await fs.readFile(await (await wipeFile).path()));
+ assert.ok(wipePdf.getPages()[0].node.Resources().lookup(PDFName.of('XObject')));
+ assert.doesNotMatch(await learning.locator('#status').textContent(),/操作指令保留英文/u);
+
  await learning.locator('#memory-clear').dispatchEvent('click');
  await learning.locator('#learning-clear').dispatchEvent('click');
  await learning.reload();

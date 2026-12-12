@@ -176,3 +176,11 @@ test('picking up and lightly dampening a named consumable preserves qualifier an
  const negative=await renderText('Take the HT4754 UltraSOLV® Sponge and do not dampen with DI water',terms,async()=>null);
  assert.equal(negative.untranslated,true);
 });
+
+test('a prepared tool, wipe target and figure reference can produce a verified PDF operation',async()=>{
+ const r=await renderText('Using lightly dampened UltraSOLV® Sponge wipe Degas Heater (See Fig 7)',terms,noModel);
+ assert.equal(r.text,'用稍微沾濕的無塵清潔海綿（UltraSOLV® Sponge）擦拭除氣加熱器（Degas Heater）（見圖 7）。');
+ assert.equal(r.verifiedProcedure,true);
+ const modified=await renderText('Using lightly dampened UltraSOLV® Sponge do not wipe Degas Heater (See Fig 7)',terms,async()=>null);
+ assert.equal(modified.verifiedProcedure,undefined);
+});
