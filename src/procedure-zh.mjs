@@ -99,7 +99,15 @@ export function readProcedureZh(text) {
    const [,from,to,where,sponge,abrasive]=repeatScrub;
    const part={'degas heater':'除氣加熱器',heater:'加熱器',chamber:'腔室'}[where.toLowerCase()];
    const sp=readSupplyLabel(sponge),ab=readSupplyLabel(abrasive);
-   if(+from<=+to&&sp&&ab)return '重複步驟 '+from+'～'+to+'，擦洗'+part+'（'+where+'）其餘區域。視需要沖洗'+sp+'，並清除'+ab+'上的沉積物。';
+   if(+from<=+to&&sp&&ab){
+     const currentTarget=part+'（'+where+'）剩下的部位';
+     const start='重複步驟 '+from+'～'+to+'，';
+     // The verified Degas 7–13 sequence names this pad as the tool on
+     // the heater in step 9 and cleaning the pad itself as step 12.
+     if(from==='7'&&to==='13'&&/^Degas Heater$/iu.test(where)&&/^360 Grit Diamond ScrubPAD[®™]?$/iu.test(abrasive))
+       return start+'用 '+ab+'刷洗'+currentTarget+'。視需要沖洗'+sp+'，也把研磨墊沾到的沉積物清掉。';
+     return start+'刷洗'+currentTarget+'。視需要沖洗'+sp+'，並清掉沾在'+ab+'上的沉積物。';
+   }
  }
  const waferMotion=input.match(/^(load|unload) the (wafer|cassette|reticle|FOUP)$/iu);
  if(waferMotion){

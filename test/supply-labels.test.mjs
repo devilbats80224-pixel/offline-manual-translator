@@ -265,3 +265,8 @@ test('recognized wordmark carries a sourced Chinese company name in bilingual ou
  assert.match(hit.translation,/Wilshire 污染管制部/u);
  assert.equal(detectVendorWordmark(['Foamtec','cleaning critical surfaces']),null);
 });
+
+test('heater scrub captions name the surface being scrubbed',async()=>{
+ assert.equal((await renderText('Fig 19: Scrubbing the remaining areas of Degas Heater',terms,async()=> '擦擦剩餘地區')).text,
+   '圖 19：刷洗除氣加熱器（Degas Heater）剩下的部位');
+});

@@ -166,6 +166,8 @@ function captionTarget(raw){
 }
 export function readCleaningCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ if(/^scrubbing the remaining areas of (?:the )?Degas Heater$/iu.test(t))
+   return '刷洗除氣加熱器（Degas Heater）剩下的部位';
  const saturated=t.match(/^(DI water|IPA|UPW) saturated (.+?) wiping (?:out|down|throughout) (?:the )?(?:entire )?(.+)$/iu);
  if(saturated){
   const fluid=cleaningLiquid(saturated[1]),tool=cleaningTool(saturated[2]),part=cleaningPart(saturated[3]);
