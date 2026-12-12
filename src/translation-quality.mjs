@@ -1,3 +1,4 @@
+import {checkControlSettings} from './control-settings.mjs';
 import {contextualIssues} from './contextual-terms.mjs';
 // These narrow checks catch known errors, not general translation correctness.
 const figures=x=>[...x.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1')
@@ -23,6 +24,7 @@ export function translationIssues(source,candidate,fromPage=false){
     &&/裝載|裝入/u.test(candidate.replace(/(?:裝載)?鎖定腔[^）]*[）]/gu,'鎖定腔').replace(/裝載鎖定腔|裝載鎖/g,'鎖定腔'))
     &&!/卸載|卸下/u.test(candidate))out.push('load-unload-reversal');
  out.push(...contextualIssues(source,candidate));
+ if(checkControlSettings(source,candidate))out.push('control-value-mismatch');
  const cleanerTo=/\bapply\s+(?:(?:the|some)\s+)?(?:cleaner|cleaning solution|IPA|DI water|solvent)\s+(?:to|onto)\s+(?:(?:the|a)\s+)?(?:cloth|wiper|swab|pad|sponge)\b/iu;
  if(cleanerTo.test(source)&&/(?:把|將)\s*(?:擦拭布|布|棉棒|研磨墊|海綿)(?:（[^）]+）)?\s*(?:塗|沾|抹|敷)\s*(?:在|到|於|上)\s*(?:清潔劑|清洗液|異丙醇|去離子水|溶劑)/u.test(candidate))
    out.push('apply-role-reversal');

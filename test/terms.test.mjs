@@ -569,3 +569,32 @@ test('a failing paragraph gets one automatic retry by complete independent sente
  assert.equal(blocked.untranslated,true);
  assert.ok(!seen.includes('Do not move it until the indicator turns off.'));
 });
+
+test('numeric settings stay bound to their exact named control even if clause order changes',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const en='Set OUT CLEAN to 15 s and IN CLEAN to 30 s.';
+ const swapped='將 OUT CLEAN 設為 30 秒，將 IN CLEAN 設為 15 秒。';
+ const proper='將 IN CLEAN 設為 30 秒，將 OUT CLEAN 設為 15 秒。';
+ assert.ok(translationIssues(en,swapped).includes('control-value-mismatch'));
+ assert.deepEqual(translationIssues(en,proper),[]);
+ assert.ok(translationIssues(en,'將 OUT CLEAN 設為 15 分鐘，將 IN CLEAN 設為 30 秒。').includes('control-value-mismatch'));
+ const a=await renderText(en,fab,async()=>swapped);
+ assert.equal(a.untranslated,true);
+ const b=await renderText(en,fab,async()=>proper);
+ assert.equal(b.untranslated,undefined);
+ assert.equal(b.text,proper);
+ const generic='Set RF POWER to 100 W and BIAS POWER to 200 W.';
+ assert.ok(translationIssues(generic,'RF POWER 設為 200 W，BIAS POWER 設為 100 W。').includes('control-value-mismatch'));
+});
+test('an otherwise complete sentence cannot swap mixed optical and wearable mask roles',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const source='Wear the mask, then align the mask in the mask holder.';
+ assert.ok(translationIssues(source,'戴上光罩，然後將口罩對位到光罩架。').includes('mixed-mask-role-reversal'));
+ assert.equal(translationIssues(source,'戴上口罩，然後將光罩對位到光罩架。').includes('mixed-mask-role-reversal'),false);
+});
+test('touchscreen and profilometer stylus choices must agree with their separate contexts',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const source='Use the stylus on the touchscreen. Inspect the stylus on the profilometer.';
+ assert.ok(translationIssues(source,'在觸控螢幕上使用觸針。檢查輪廓儀上的觸控筆。').includes('mixed-stylus-role-reversal'));
+ assert.equal(translationIssues(source,'檢查輪廓儀上的觸針。用觸控筆操作觸控螢幕。').includes('mixed-stylus-role-reversal'),false);
+});

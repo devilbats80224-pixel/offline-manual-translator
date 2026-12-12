@@ -47,6 +47,20 @@ export function contextualIssues(source,candidate){
  if(!mask&&[...source.matchAll(rules[0].match)].length===1&&/光罩|口罩|面罩/u.test(candidate)
     &&!/\b(?:photomask|reticle|respirator|face shield|hard mask|etch mask|bit mask|layer mask|image mask|solder mask|shadow mask)\b/iu.test(source))
    out.push('mask-sense-unconfirmed');
+ const rawWear=/\b(?:wear|don|put on)\s+(?:(?:the|a|your)\s+)?mask\b/iu;
+ const rawAlign=/\b(?:align|load|mount)\s+(?:(?:the|a|your)\s+)?mask\b.*\b(?:mask holder|reticle|aligner|photoresist)\b/iu;
+ if(rawWear.test(source)&&rawAlign.test(source)
+    &&/(?:戴(?:上|好)|配戴|佩戴)\s*(?:光罩|光掩模)|(?:將|把)\s*(?:口罩|面罩)[^，。；、]{0,8}(?:對位|裝載|裝入|安裝)|(?:對位|裝載|裝入|安裝)\s*(?:口罩|面罩)/u.test(candidate))
+   out.push('mixed-mask-role-reversal');
+ const inputSenses=source.split(/(?<=[.!?;])\s+|[\r\n]+/u).map(part=>sense(rules[1],part));
+ if(inputSenses.includes('觸控筆')&&inputSenses.includes('觸針')){
+   const reversed=candidate.split(/[。；;!?！？，,]/u).some(part=>{
+     const touch=/觸控螢幕|觸控屏|touchscreen/iu.test(part);
+     const probe=/輪廓儀|profilometer/iu.test(part);
+     return touch!==probe&&(touch?/觸針|探針/u.test(part)&&!/觸控筆/u.test(part):/觸控筆/u.test(part)&&!/觸針|探針/u.test(part));
+   });
+   if(reversed)out.push('mixed-stylus-role-reversal');
+ }
  const stylus=sense(rules[1],source);
  if(stylus==='觸針'&&/筆/u.test(candidate)&&!/觸針|探針/u.test(candidate))
    out.push('stylus-not-pen');
