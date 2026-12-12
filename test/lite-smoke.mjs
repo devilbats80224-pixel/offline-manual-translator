@@ -209,11 +209,19 @@ try{
  const inkBounds=await learning.evaluate(()=>['before','after'].map(side=>{
    const canvas=document.getElementById('pdf-compare-'+side);
    const pix=canvas.getContext('2d').getImageData(0,Math.round(canvas.height*.49),canvas.width,Math.round(canvas.height*.12)).data;
-   let left=Infinity,count=0;
-   for(let i=0;i<pix.length;i+=4)if(pix[i]<72&&pix[i+1]>36&&pix[i+1]<150&&pix[i+2]>124&&pix[i+2]-pix[i+1]>37){left=Math.min(left,(i/4)%canvas.width);count++;}
-   return {left,count};
+   let left=Infinity,count=0,neutralLeft=Infinity,neutral=0;
+   for(let i=0;i<pix.length;i+=4){
+     const pos=(i/4)%canvas.width;
+     if(pix[i]<72&&pix[i+1]>36&&pix[i+1]<150&&pix[i+2]>124&&pix[i+2]-pix[i+1]>37){left=Math.min(left,pos);count++;}
+     if(Math.max(pix[i],pix[i+1],pix[i+2])<95){neutralLeft=Math.min(neutralLeft,pos);neutral++;}
+   }
+   return {left,count,neutralLeft,neutral};
  }));
- assert.ok(inkBounds.every(r=>r.count>8)&&inkBounds[1].left+12<inkBounds[0].left,JSON.stringify(inkBounds));
+ // Source-font substitution and PDF run segmentation vary by Chromium/OS.
+ // Verify relocation and that the new Chinese prefix stays distinct ink.
+ const [sourceInk,translatedInk]=inkBounds;
+ assert.ok(inkBounds.every(r=>r.count>8)&&Math.abs(translatedInk.left-sourceInk.left)>12&&
+   translatedInk.neutral>8&&translatedInk.neutralLeft+8<translatedInk.left,JSON.stringify(inkBounds));
  // A fresh model/module uses its own rinse fluid and figure; no previous
  // newly reviewed sentence or model fallback should be needed.
  const rinse='Continue rinsing UltraSOLV® Sponge with UPW as the sponge begins to load up with deposition (See Fig 16)';
