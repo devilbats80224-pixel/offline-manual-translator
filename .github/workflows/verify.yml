@@ -130,3 +130,71 @@ jobs:
         run: |
           printf 'Expected: build and Windows, macOS, Linux all succeed. Actual: build=%s, browser matrix=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success
+
+  pages-deploy:
+    name: Deploy verified GitHub Pages
+    needs: [bundle, browser, offline-regression]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: paperflow-production-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          path: dist
+      - name: Verify and stage only the tested HTML
+        id: stage
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          node scripts/verify-dist.mjs
+          node scripts/stage-pages.mjs pages-output
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: pages-output
+      - name: Publish verified bundle
+        uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Read back the deployed release and exact page bytes
+        id: readback
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          base="https://devilbats80224-pixel.github.io/offline-manual-translator"
+          test "${PAGE_URL%/}" = "$base"
+          expected="$(jq -r .index_sha256 pages-output/build.json)"
+          for delay in 0 3 8 15; do
+            sleep "$delay"
+            if curl --fail --silent --show-error --max-time 30 "$base/build.json?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-build.json" &&
+              jq -e --arg sha "$GITHUB_SHA" --arg hash "$expected" '.commit==$sha and .index_sha256==$hash' "$RUNNER_TEMP/paperflow-build.json" >/dev/null &&
+              curl --fail --silent --show-error --max-time 120 "$base/?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-index.html" &&
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-index.html" | cut -d' ' -f1)" = "$expected"; then
+              printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          printf 'Expected Pages release %s with index SHA-256 %s. Actual: deployment URL, release identity, or returned HTML did not match; see this step log.\n' "$GITHUB_SHA" "$expected" >&2
+          exit 1
+      - name: Pages failure details
+        if: failure()
+        env:
+          STAGED: ${{ steps.stage.outcome }}
+          DEPLOYED: ${{ steps.deployment.outcome }}
+          READ_BACK: ${{ steps.readback.outcome }}
+        run: |
+          printf 'Expected: exact main bundle staged, deployed and read back. Actual: stage=%s, deployment=%s, readback=%s. First non-successful stage is the first available failure boundary.\n' "$STAGED" "$DEPLOYED" "$READ_BACK" | tee -a "$GITHUB_STEP_SUMMARY"
