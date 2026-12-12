@@ -7,7 +7,7 @@ import {maintenanceContext} from './translation-quality.mjs';
 import {openLayout} from './layout.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {boxFromPoints,repairNotes,repairCard} from './region-repair.mjs';
-import {memoryKey,rememberCorrection,findScopedCorrection,detectCorrectionScope,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
+import {memoryKey,rememberCorrection,findScopedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
@@ -21,7 +21,7 @@ const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=S
 $('terms').value=glossarySeed;
 const localCache=new Map();
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
-const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?j.correctionScope:scopeFor(j);
+const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?.includes(':')?j.correctionScope:fileCorrectionScope(scopeFor(j),j?.doc?.fileDigest);
 let corrections=[];
 try{const cached=localStorage.getItem(memoryKey);if(cached)corrections=readCorrections(cached);}catch{}
 let learning=[],learningDirty=false;
@@ -59,7 +59,8 @@ function persistLearning(){
 $('learning-review').addEventListener('toggle',refreshLearning);
 $('learning-export').onclick=()=>{if(learning.length)save(new Blob([serializeLearningQueue(learning)],{type:'application/json;charset=utf-8'}),'紙上工序_本機待確認清單.json');};
 function refreshMemory(){
- $('memory-count').textContent='本機已有 '+corrections.length+' 筆已確認修正。';
+ const legacy=corrections.filter(x=>isLegacyCorrection(x.scope)).length;
+ $('memory-count').textContent='本機 '+(corrections.length-legacy)+' 筆可套用的修正。'+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'');
  $('memory-export').disabled=$('memory-md').disabled=!corrections.length;
  $('memory-import').disabled=loading||!!running;
 }
@@ -134,7 +135,7 @@ function card(s,j=null){
       const hint=document.createElement('p');hint.className='hint';hint.setAttribute('role','status');
       const confirm=document.createElement('button');confirm.type='button';confirm.textContent='記住已校對譯文';
       for(const [i,line] of s.lines.entries())if((line.match(/[A-Za-z]+/gu)??[]).length>=4)selector.add(new Option(line,String(i)));
-      const select=()=>{translation.value=s.result[Number(selector.value)]??'';hint.textContent='適用範圍：'+memoryScopeFor(j)+'。僅在遇到相同原文時沿用。';};
+      const select=()=>{translation.value=s.result[Number(selector.value)]??'';hint.textContent='適用範圍：'+(memoryScopeFor(j).includes(':document-')?'僅同一份原檔':memoryScopeFor(j))+'。僅在遇到相同原文時沿用。';};
       selector.addEventListener('change',select);
       confirm.addEventListener('click',()=>{
         if(loading||running){hint.textContent='請等目前文件處理完成。';return;}
@@ -371,7 +372,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   if(!current)current=j;
   status('讀取 '+file.name+'…');
   try{
-    j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__});
+    j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__,identify:true});
     j.profile=detectDocumentProfile(j.doc.sections);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
     for(let i=0;i<receipt.length;i++){

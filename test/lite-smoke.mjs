@@ -115,6 +115,11 @@ try{
    if(known)p.drawText(known,{x:20,y:60,font,size:12});
    return {name:filename,mimeType:'application/pdf',buffer:Buffer.from(await f.save())};
  }
+ await learning.locator('#memory-import').setInputFiles({name:'legacy.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{
+   scope:'fab',source:sentence,translation:'除氣腔室的透明外蓋保持原位。'
+  }]}))});
+ await learning.waitForFunction(()=>document.getElementById('memory-count').textContent.includes('1 筆舊記錄'));
  await learning.locator('#file').setInputFiles(await memoryFixture('first-memory.pdf','DEGAS',sentence));
  await learning.waitForFunction(()=>document.querySelector('#queue [data-stage="ready"]')?.textContent.includes('first-memory.pdf'));
  await learning.locator('#results .memory-review summary').click({timeout:5000});
@@ -141,6 +146,7 @@ try{
  await learning.locator('#file').setInputFiles(await memoryFixture('other-module.pdf','PRECLEAN',sentence,'A third instruction is present.'));
  await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('other-module.pdf')));
  assert.equal(await learning.locator('#progress').getAttribute('data-memory-hits'),'0','Other module must not apply an Endura Degas correction');
+ assert.doesNotMatch(await learning.locator('#results').textContent(),/除氣腔室的透明外蓋/u,'Legacy generic fabricated module must not be applied');
  assert.doesNotMatch(await learning.locator('#results').textContent(),/透明外蓋保持原位/u);
  assert.equal(await learning.evaluate(s=>window.modelInputs.filter(x=>x===s).length,sentence),2,'Different module must request its own translation');
  await learning.reload();

@@ -17,7 +17,9 @@ try{
   return c.toDataURL('image/png').split(',')[1];
  });
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),i=await pdf.embedPng(Buffer.from(bitmap,'base64'));
- pdf.addPage([500,500]).drawText('This is page one.',{x:30,y:420,size:14,font});
+ const first=pdf.addPage([500,500]);
+ first.drawText('AMAT ENDURA PVD DEGAS CHAMBER PM PROCEDURE:',{x:30,y:460,size:11,font});
+ first.drawText('This is page one.',{x:30,y:420,size:14,font});
  const b=pdf.addPage([500,500]);
  b.drawText('Chamber Status',{x:30,y:410,size:14,font});
  b.drawImage(i,{x:30,y:180,width:410,height:74});
@@ -114,6 +116,7 @@ try{
  await migrated.locator('#memory-import').setInputFiles({name:'checked.json',mimeType:'application/json',buffer:memory});
  await migrated.waitForFunction(()=>document.getElementById('memory-count').textContent.includes('1 筆'));
  const next=await PDFDocument.create(),p=next.addPage([480,260]),f=await next.embedFont(StandardFonts.Helvetica);
+ p.drawText('AMAT ENDURA PVD DEGAS CHAMBER PM PROCEDURE:',{x:25,y:220,size:10,font:f});
  p.drawText('Inspect the chamber with a lamp.',{x:35,y:120,size:15,font:f});
  const textAsImage=await migrated.evaluate(()=>{
    const c=document.createElement('canvas');c.width=1200;c.height=160;

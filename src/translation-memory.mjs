@@ -3,7 +3,13 @@ const schema='paperflow-corrections-v1', limit=500;
 const normalize=s=>s.trim().replace(/\s+/gu,' ');
 const scopes=new Set(['fab','litho','fab:amat-endura-degas','fab:amat-endura-preclean','fab:amat-endura-transfer','fab:amat-endura-buffer']);
 const enduraModule=/^(?:(?:AMAT|Applied Materials)[®™*]?\s+)?Endura[®™*]*(?:\s+PVD)?\s+(Degas|Preclean|Transfer|Buffer)\s+Chamber(?:\s+(?:(?:PM\s+)?(?:SOP|Procedures?)|PM))?(?:\s*\(cont[’']?d\))?[:.]?$/iu;
-const scopeLabel=scope=>scope.includes(':')?'AMAT Endura／'+scope.split('-').at(-1):scope==='litho'?'黃光／量測':'共用設備／薄膜';
+const docScope=/^(?:fab|litho):document-[a-f0-9]{64}$/u;
+const verifiedScope=scope=>typeof scope==='string'&&(docScope.test(scope)||scopes.has(scope)&&scope.includes(':'));
+const scopeLabel=scope=>docScope.test(scope)?'僅同一份原檔':verifiedScope(scope)?'AMAT Endura／'+scope.split('-').at(-1):'舊記錄，僅供校對參考';
+export function fileCorrectionScope(profile,digest){
+ return /^(?:fab|litho)$/u.test(profile)&&/^[a-f0-9]{64}$/u.test(digest??'')?profile+':document-'+digest:profile;
+}
+export const isLegacyCorrection=scope=>!verifiedScope(scope);
 export function detectCorrectionScope(sections,profile){
  if(profile!=='fab')return profile;
  const headings=sections.slice(0,3).flatMap(s=>s.units.slice(0,35)).flatMap(u=>u.text.split(/\r?\n/u));
@@ -17,7 +23,7 @@ export function detectCorrectionScope(sections,profile){
 export const memoryKey='paperflow.private-corrections.v1';
 function check(item){
  const {scope,source,translation}=item??{};
- if(!scopes.has(scope)||typeof source!=='string'||source.length>1400||typeof translation!=='string'||translation.length>2200)
+ if(!scopes.has(scope)&&!docScope.test(scope)||typeof source!=='string'||source.length>1400||typeof translation!=='string'||translation.length>2200)
    throw Error('修正檔的文句或適用情境不符。');
  const original=normalize(source),zh=normalize(translation);
  if((original.match(/[A-Za-z]+/gu)??[]).length<4)throw Error('短詞請存術語詞庫；確切句子才收入修正記憶。');
@@ -35,7 +41,7 @@ export function findCorrection(items,scope,source){
  return items.find(x=>x.scope===scope&&x.source===original)?.translation??null;
 }
 export function findScopedCorrection(items,scope,source){
- return findCorrection(items,scope,source)??(scope.includes(':')?findCorrection(items,scope.split(':')[0],source):null);
+ return verifiedScope(scope)?findCorrection(items,scope,source):null;
 }
 export function mergeCorrections(local,incoming){
  let list=[...local];

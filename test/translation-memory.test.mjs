@@ -38,3 +38,25 @@ test('a model correction must not leak to another chamber or an unknown manual',
  assert.equal(findScopedCorrection(learned,degas,'Do not check the film on the cover.'),null);
  assert.deepEqual(readCorrections(serializeCorrections(learned)),learned);
 });
+
+test('legacy broad corrections are retained as references but never silently applied',async()=>{
+ const {findScopedCorrection}=await import('../src/translation-memory.mjs');
+ const source='Check the temperature of the chamber.';
+ const legacy=readCorrections(JSON.stringify({schema:'paperflow-corrections-v1',items:[{
+   scope:'fab',source,translation:'檢查除氣腔室的溫度。'
+ }]}));
+ assert.equal(findScopedCorrection(legacy,'fab:amat-endura-preclean',source),null);
+ assert.equal(findScopedCorrection(legacy,'fab',source),null);
+ assert.equal(findScopedCorrection(legacy,'fab:document-'+'a'.repeat(64),source),null);
+ assert.equal(readCorrections(serializeCorrections(legacy)).length,1);
+});
+
+test('unidentified manuals only share confirmations when the underlying file bytes match',async()=>{
+ const {fileCorrectionScope,findScopedCorrection}=await import('../src/translation-memory.mjs');
+ const home=fileCorrectionScope('fab','a'.repeat(64)),other=fileCorrectionScope('fab','b'.repeat(64));
+ const values=rememberCorrection([],{scope:home,source:en,translation:zh});
+ assert.equal(findScopedCorrection(values,home,en),zh);
+ assert.equal(findScopedCorrection(values,other,en),null);
+ assert.equal(findScopedCorrection(values,fileCorrectionScope('litho','a'.repeat(64)),en),null);
+ assert.deepEqual(readCorrections(serializeCorrections(values)),values);
+});

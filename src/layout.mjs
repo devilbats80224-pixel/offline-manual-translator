@@ -575,13 +575,16 @@ async function pdf(buffer,progress,allowOcr){
     return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout};
   }};
 }
-export async function openLayout(file,progress,{allowOcr=false}={}){
+export async function openLayout(file,progress,{allowOcr=false,identify=false}={}){
   const type=file.name.split('.').at(-1).toLowerCase();
   if(!['pdf','docx','pptx','xlsx'].includes(type))throw Error('只支援 PDF、DOCX、PPTX、XLSX；舊 Office 檔請先另存。');
   if(file.size>60*1024*1024)throw Error('檔案超過 60 MB，請先分冊。');
   const bytes=await file.arrayBuffer();
+  const digest=identify&&globalThis.crypto?.subtle?crypto.subtle.digest('SHA-256',bytes)
+    .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null;
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
   const d=type==='pdf'?await pdf(bytes,progress,allowOcr):type==='pptx'?presentation(bytes):office(bytes,type);
   if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&d.scannedPages?.length)))throw Error('沒有可翻譯的文字。');
+  if(digest)d.fileDigest=await digest;
   return d;
 }
