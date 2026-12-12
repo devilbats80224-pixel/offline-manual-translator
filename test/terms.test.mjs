@@ -839,7 +839,11 @@ test('hyphenated trademark identifiers validate literally in Unicode mode',async
  assert.equal(translationIssues(source,'用 Aero-Coat® 擦拭。').includes('changed-trademark'),false);
  assert.equal(translationIssues(source,'用 Aero Coat 擦拭。').includes('changed-trademark'),true);
  assert.equal(translationIssues(source,'用 MegaAero-Coat 擦拭。').includes('changed-trademark'),true);
+ assert.equal(translationIssues(source,'用 Aero-Coat-Plus 擦拭。').includes('changed-trademark'),true);
  assert.equal(translationIssues(source,'用 AERO-COAT 擦拭。').includes('changed-trademark'),false);
+ const repeated='Use the Aero-Coat® sprayer with an Aero-Coat® can.';
+ assert.equal(translationIssues(repeated,'Aero-Coat 噴槍須搭配 Aero-Cut 罐。').includes('changed-trademark'),true);
+ assert.equal(translationIssues(repeated,'Aero-Coat 噴槍須搭配 Aero-Coat 罐。').includes('changed-trademark'),false);
 });
 
 test('pre-coating surface masking never uses reticle or PPE meanings',async()=>{

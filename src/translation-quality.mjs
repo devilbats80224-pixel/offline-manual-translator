@@ -48,11 +48,16 @@ export function translationIssues(source,candidate,fromPage=false){
 
  if(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/iu.test(source)&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
  // A source trademark is an identifier even if it was not in the selected glossary.
+ const trademarks=new Map();
  for(const m of source.matchAll(/([A-Za-z][A-Za-z0-9-]{1,})[®™℠]/gu)){
-   // The capture alphabet is ASCII letters, digits and literal hyphens.
+   const id=m[1].toLowerCase();
+   trademarks.set(id,(trademarks.get(id)??0)+1);
+ }
+ for(const [id,count] of trademarks){
+   // This capture alphabet is ASCII letters, digits and literal hyphens.
    // A hyphen outside a character class cannot be identity-escaped with /u.
-   const id=m[1];
-   if(!new RegExp('(?<![A-Za-z0-9])'+id+'(?![A-Za-z0-9])','iu').test(candidate)){
+   const literalId=new RegExp('(?<![A-Za-z0-9-])'+id+'(?![A-Za-z0-9-])','giu');
+   if([...candidate.matchAll(literalId)].length<count){
      out.push('changed-trademark');break;
    }
  }
