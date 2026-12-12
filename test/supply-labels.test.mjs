@@ -258,3 +258,10 @@ test('narrow measurement table cells use the verified Chinese label while retain
  assert.equal(compactPdfHeading('Contact Speed','接觸速度（Contact Speed）'),'接觸速度');
  assert.equal(compactPdfHeading('Position','位置（Position）必須重新校正'),null);
 });
+
+test('recognized wordmark carries a sourced Chinese company name in bilingual output',()=>{
+ const hit=detectVendorWordmark(['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
+ assert.match(hit.translation,/豐美泰克國際有限公司（Foamtec International）/u);
+ assert.match(hit.translation,/Wilshire 污染管制部/u);
+ assert.equal(detectVendorWordmark(['Foamtec','cleaning critical surfaces']),null);
+});

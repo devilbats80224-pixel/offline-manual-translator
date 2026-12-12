@@ -53,6 +53,11 @@ try{
  assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
  assert.match(await page.locator('#reference-count').textContent(),/目前內嵌：.*完整料號.*組清潔句型/u);
  assert.match(await page.locator('#reference-parts').textContent(),/HT4536DW-1.*鑽石研磨帶/u);
+ const names=page.locator('#reference-names');
+ assert.match(await names.textContent(),/Foamtec International Co\., Ltd\..*豐美泰克國際有限公司/u);
+ assert.equal(await names.getByRole('link',{name:/00829274/u,includeHidden:true}).getAttribute('href'),
+  'https://www.findcompany.com.tw/trademark/00829274_086064626');
+ assert.match(await names.textContent(),/Wilshire 污染管制部.*職能翻譯/u);
  assert.match(await page.locator('#reference-procedures').textContent(),/先刷洗再擦拭/u);
  for(const id of ['repeat-enabled','learning-collect','memory-enabled']){
    assert.equal(await page.locator('#'+id).isChecked(),false,'Fresh hosted use must not save document text by default: '+id);
