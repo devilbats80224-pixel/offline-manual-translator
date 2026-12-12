@@ -75,6 +75,8 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  if(/^RIT SMFL$/u.test(t)||/^R\s*[·•]\s*I\s*[·•]\s*T$/u.test(t))return t;
  if(/^Title:\s*ASML Stepper$/iu.test(t))return '名稱：ASML 步進式曝光機（Stepper）';
  if(/^Instructions$/iu.test(t))return '操作說明';
+ const cured=t.match(/^removing cured ([A-Z][A-Z\d-]{1,35}[®™℠](?:\s+[A-Z\d][A-Z\d-]{0,12}))\s*(?:\(continued from page\s+(\d{1,4})\))?\s*:$/iu);
+ if(cured)return '去除已固化的 '+cured[1]+(cured[2]?'（接續第 '+cured[2]+' 頁）':'')+'：';
  if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
  if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT|[A-Z])[.]?$/u.test(t))return text;
  if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';
@@ -222,6 +224,18 @@ function independentSentences(source){
 }
 export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true}={}) {
   terms=contextualTerms(source,terms);
+  // Isolated fragments on multi-column photographs must not fabricate a
+  // coating identity, action, or dwell time from a neighboring caption.
+  const fragment=source.trim();
+  if(/^[*•]\s*[A-Za-z]/u.test(fragment)
+     &&[...fragment.matchAll(/(?:^|\s)[*•]\s*(?=[A-Za-z])/gu)].length>=3
+     &&/\b(?:electrical connectors?|control cables?|oxygen system|hydraulic actuators?|rubber seals?)\b/iu.test(fragment)){
+    return {text:source,caution:true,review:true,untranslated:true,issue:'dense-technical-exclusion-list'};
+  }
+  if(/^(?:\d{1,3}[.)]{1,2}\s+)?(?:identify the area that needs the|allow [A-Z][A-Z\d-]{1,32}(?:[®™℠])?\s+[A-Z\d][A-Z\d-]{0,12}\s+to)$/iu.test(fragment)
+     ||/^[A-Z][A-Z\d-]{1,32}[®™℠]\s+[A-Z\d][A-Z\d-]{0,12}\s+to be removed from\.$/iu.test(fragment)){
+    return {text:source,caution:true,review:true,untranslated:true,issue:'incomplete-photo-instruction'};
+  }
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
   const native=renderControlSettings(source)??readProcedureZh(source);

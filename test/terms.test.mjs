@@ -832,3 +832,70 @@ test('paired bare Load/Unload callouts use equipment verbs only in an identified
  assert.equal(opticalPanelLabel(figure.filter(s=>s!=='Reticle'),'Load'),null);
  assert.equal(opticalPanelLabel(figure,'Load current'),null);
 });
+
+test('hyphenated trademark identifiers validate literally in Unicode mode',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const source='Wipe with Aero-Coat®.';
+ assert.equal(translationIssues(source,'用 Aero-Coat® 擦拭。').includes('changed-trademark'),false);
+ assert.equal(translationIssues(source,'用 Aero Coat 擦拭。').includes('changed-trademark'),true);
+ assert.equal(translationIssues(source,'用 MegaAero-Coat 擦拭。').includes('changed-trademark'),true);
+ assert.equal(translationIssues(source,'用 Aero-Coat-Plus 擦拭。').includes('changed-trademark'),true);
+ assert.equal(translationIssues(source,'用 AERO-COAT 擦拭。').includes('changed-trademark'),false);
+ const repeated='Use the Aero-Coat® sprayer with an Aero-Coat® can.';
+ assert.equal(translationIssues(repeated,'Aero-Coat 噴槍須搭配 Aero-Cut 罐。').includes('changed-trademark'),true);
+ assert.equal(translationIssues(repeated,'Aero-Coat 噴槍須搭配 Aero-Coat 罐。').includes('changed-trademark'),false);
+});
+
+test('pre-coating surface masking never uses reticle or PPE meanings',async()=>{
+ const {contextualTerms,contextualIssues}=await import('../src/contextual-terms.mjs');
+ const surface='Mask the areas not to be coated to prevent exposure to spray.';
+ assert.equal(contextualTerms(surface,litho).get('mask'),'遮蔽');
+ assert.equal(contextualTerms('Mask exposed areas before applying the coating.',litho).get('mask'),'遮蔽');
+ assert.equal(contextualTerms('Wear a mask to limit exposure to spray.',litho).get('mask'),'口罩');
+ assert.equal(contextualTerms('Load the mask into the lithography reticle holder.',litho).get('mask'),'光罩');
+ assert.equal(contextualTerms('The mask has a two-part shell.',litho).has('mask'),false);
+ assert.ok(contextualIssues(surface,'把不噴塗的區域用光罩蓋住。').includes('wrong-mask-domain'));
+ assert.equal(contextualIssues(surface,'將不噴塗的區域遮蔽。').includes('wrong-mask-domain'),false);
+});
+
+test('masking instructions keep the excluded surface, timing and example lead-in',async()=>{
+ const fallback=async()=> '把區域蓋住';
+ const cases=[
+  ['Mask surfaces that are not to be painted, such as:','請遮蔽不需上漆的表面，例如：'],
+  ['Mask areas that will not to be coated, such as:','請遮蔽不需塗佈的區域，例如：'],
+  ['Masking procedures to follow prior to applying Aero-Coat® 23:','使用 Aero-Coat® 23 前的遮蔽步驟：'],
+ ];
+ for(const [src,expected] of cases)assert.equal((await renderText(src,fab,fallback)).text,expected);
+ const reverse=await renderText('Mask areas that are to be coated, such as:',fab,fallback);
+ assert.notEqual(reverse.text,cases[1][1]);
+});
+
+test('rinse or wipe alternatives are preserved instead of conflated',async()=>{
+ const source='4.) Rinse the area with water or take a water-soaked rag and wipe up the area until it is clean.';
+ const r=await renderText(source,fab,async()=> '灌溉再清掃');
+ assert.equal(r.text,'4.) 用水沖洗該處，或用浸過水的抹布把該處擦乾淨。');
+ assert.equal(r.verifiedProcedure,true);
+ const changed=await renderText(source.replace('water or take','water and take'),fab,async()=> '待確認');
+ assert.notEqual(changed.verifiedProcedure,true);
+});
+
+test('cured coating is a physical state and split photo instructions stay original until their identity is known',async()=>{
+ const model=async()=> '移除受詛咒的塗料';
+ assert.equal((await renderText('Removing Cured Aero-Coat® 23 (Continued From Page 9):',fab,model)).text,'去除已固化的 Aero-Coat® 23（接續第 9 頁）：');
+ const fragment='3.) Allow Aero-Strip 125M to';
+ const report=await renderText(fragment,fab,model);
+ assert.equal(report.text,fragment);
+ assert.equal(report.untranslated,true);
+ const prefix='1.) Identify the area that needs the';
+ assert.equal((await renderText(prefix,fab,model)).text,prefix);
+});
+
+test('a merged safety-sensitive exclusion list is retained instead of translating wrong items',async()=>{
+ const model=async()=> '電流表和一根電線';
+ const list='* Electrical Connectors * Sliding Joints * Control Cables * Rubber Seals';
+ const result=await renderText(list,fab,model);
+ assert.equal(result.text,list);
+ assert.equal(result.untranslated,true);
+ const simple=await renderText('* Cleaning cloth',fab,model);
+ assert.notEqual(simple.issue,'dense-technical-exclusion-list');
+});

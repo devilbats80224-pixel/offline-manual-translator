@@ -4,8 +4,11 @@ const rules=[
  {term:'mask',
   match:/\bmask\b/giu,
   decide:source=>{
+   const appliedMask=/^\s*(?:(?:\d+\.)+\d*\s+)?(?:(?:carefully|temporarily|fully)\s+)?mask\s+(?:(?:all|any|the|these|those)\s+)?(?:(?:exposed|adjacent|remaining|uncoated)\s+)?(?:areas?|surfaces?|parts?|connectors?|openings?)\b/iu.test(source)
+      &&/\b(?:coat(?:ed|ing)?|paint(?:ed|ing)?|spray(?:ed|ing)?|overspray|adhesive|primer|solvent)\b/iu.test(source);
+   if(appliedMask)return '遮蔽';
    const protective=/\b(?:wear|don|put on|wearing)\s+(?:(?:your|a|the)\s+)?mask\b|\b(?:surgical mask|protective mask|respiratory protection|face covering)\b/iu.test(source);
-   const optical=/\b(?:lithograph(?:y|ic)|exposure|reticle|CIC\s+controller|mask holder|mask vacuum|mask clamp|photoresist|mask aligner)\b/iu.test(source);
+   const optical=/\b(?:lithograph(?:y|ic)|exposure (?:dose|field|tool|system)|reticle|CIC\s+controller|mask holder|mask vacuum|mask clamp|photoresist|mask aligner)\b/iu.test(source)||/\b(?:inspect|check|align)\s+(?:the\s+)?mask\s+before\s+exposure[.!]?\s*$/iu.test(source);
    const other=/\b(?:etch mask|hard mask|bit mask|layer mask|image mask|solder mask|shadow mask)\b/iu.test(source);
    const directOptical=/\b(?:load(?:ing)?|align(?:ing)?|mount(?:ing)?)\s+(?:(?:your|a|the)\s+)?mask\b/iu.test(source);
    if(other||(protective&&optical&&directOptical))return null;
@@ -43,7 +46,7 @@ export function contextualTerms(source,terms){
 export function contextualIssues(source,candidate){
  const out=[];
  const mask=sense(rules[0],source);
- if(mask==='光罩'&&/口罩|面罩/u.test(candidate)||mask==='口罩'&&/光罩/u.test(candidate))out.push('wrong-mask-domain');
+ if(mask==='光罩'&&/口罩|面罩/u.test(candidate)||mask==='口罩'&&/光罩/u.test(candidate)||mask==='遮蔽'&&/光罩|光掩模|口罩|面罩/u.test(candidate))out.push('wrong-mask-domain');
  if(!mask&&[...source.matchAll(rules[0].match)].length===1&&/光罩|口罩|面罩/u.test(candidate)
     &&!/\b(?:photomask|reticle|respirator|face shield|hard mask|etch mask|bit mask|layer mask|image mask|solder mask|shadow mask)\b/iu.test(source))
    out.push('mask-sense-unconfirmed');
