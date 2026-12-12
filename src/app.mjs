@@ -2,9 +2,10 @@ import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
 import {openEngine} from './engine.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction,verifySavedProcedure} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {openLayout} from './layout.mjs';
+import {readSupplyLabel} from './supply-labels.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {deriveConsumableTerms} from './document-consumables.mjs';
 import {boxFromPoints,repairNotes,repairCard} from './region-repair.mjs';
@@ -399,7 +400,7 @@ async function renderComparisonPage(){
       cs[i].id=id;$(id).replaceWith(cs[i]);
     }
     stage.dataset.ready='true';stage.dataset.page=String(p);
-    $('pdf-compare-note').textContent=j.doc.hasEnglish?'預覽的是實際 PDF 匯出版。拖曳可對照原文；圖片補譯另列，不會塗蓋原圖。':'掃描頁保留原圖；圖中文字請看對照閱讀區。';
+    $('pdf-compare-note').textContent=j.doc.hasEnglish?'預覽的是實際 PDF 匯出版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。':'掃描頁保留原圖；圖中文字請看對照閱讀區。';
     setButtons();
   }catch(e){if(ticket===compareTicket)$('pdf-compare-note').textContent='無法顯示對照：'+e.message;}
 }
@@ -632,7 +633,7 @@ async function translateImages(j,prefetch=null){
     const last=$('page-step').checked?start:total;
     const consume=async(index,data)=>{
         if(cancelled)return;
-        const lines=[],result=[],hints=[];
+        const lines=[],result=[],hints=[],labelBoxes=[];
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);}
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
@@ -643,6 +644,12 @@ async function translateImages(j,prefetch=null){
             hints.push(...pendingTermHints(memoryScopeFor(j),x.text,terms));
             if(tr.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:tr.issue??'whole-sentence-unverified',source:x.text});
           }
+          // Show only trusted short diagram labels in the PDF. Unclear OCR
+          // or model-only guesses remain in the separate review panel.
+          const trusted=remembered||readSupplyLabel(x.text)||safeLabels(x.text)||terms.get(x.text.toLowerCase());
+          if(x.kind==='label'&&x.confidence>=82&&x.box&&x.figure&&!tr.untranslated&&!tr.caution&&trusted&&
+             x.text.length<=85&&tr.text.length<=70&&/\p{Script=Han}/u.test(tr.text)&&labelBoxes.length<12)
+           labelBoxes.push({i:lines.length,box:x.box,figure:x.figure});
           lines.push(x.text);result.push(tr.text);
         }
         recordLearning(j,index,hints);
@@ -651,7 +658,7 @@ async function translateImages(j,prefetch=null){
         const counts=data.rejected;
         const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('未翻譯；請直接核對原圖。');}
-        j.imageSections.push({label,lines,result,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor}:{})});
+        j.imageSections.push({label,lines,result,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor}:{}),...(labelBoxes.length?{labelBoxes}:{})});
         if(current===j)showCurrent();
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };

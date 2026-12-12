@@ -190,7 +190,7 @@ try {
  assert.ok(await page.locator('#pdf-compare-after').evaluate(x=>x.getBoundingClientRect().width<innerWidth),'PDF preview must fit the mobile viewport');
  await page.locator('#pdf-compare-page').selectOption('2');
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='2',{},{timeout:12000});
- assert.equal(await page.locator('#pdf-compare-note').textContent(),'預覽的是實際 PDF 匯出版。拖曳可對照原文；圖片補譯另列，不會塗蓋原圖。');
+ assert.equal(await page.locator('#pdf-compare-note').textContent(),'預覽的是實際 PDF 匯出版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。');
  const snapshotEvent=page.waitForEvent('download');
  await page.locator('#workspace-save').click();
  const snapshot=await snapshotEvent;

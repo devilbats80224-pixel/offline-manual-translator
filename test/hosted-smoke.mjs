@@ -3,10 +3,11 @@ import {createReadStream} from 'node:fs';
 import {stat,readFile,mkdtemp,rm} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
+import {createHash} from 'node:crypto';
 import {resolve,join} from 'node:path';
 import {stagePages} from '../scripts/stage-pages.mjs';
 import {chromium} from '@playwright/test';
-import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {PDFDocument,PDFName,PDFRawStream,StandardFonts} from 'pdf-lib';
 
 const tmp=await mkdtemp(resolve('dist/.hosted-'));
 const output=join(tmp,'pages');
@@ -70,9 +71,32 @@ try{
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:12000});
  assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
  assert.ok(await page.locator('#region-mode').isEnabled(),'The hosted preview must expose crop translation');
+ const captionInk=await page.evaluate(()=>{
+   const count=id=>{
+     const c=document.getElementById(id),g=c.getContext('2d'),sx=c.width/500,sy=c.height/360;
+     const p=g.getImageData(Math.round(45*sx),Math.round((360-100)*sy),Math.round(410*sx),Math.round(41*sy)).data;
+     let n=0;for(let i=0;i<p.length;i+=4)if(p[i]<65&&p[i+1]>60&&p[i+1]<150&&p[i+2]>65&&p[i+2]<165)n++;
+     return n;
+   };return [count('pdf-compare-before'),count('pdf-compare-after')];
+ });
+ assert.equal(captionInk[0],0);
+ assert.ok(captionInk[1]>12,'Original-layout preview must paint the translated OCR label in adjacent space: '+JSON.stringify(captionInk));
  const event=page.waitForEvent('download',{timeout:30000});await page.locator('#save').click();const download=await event;
  const out=await PDFDocument.load(await readFile(await download.path()));
  assert.deepEqual(out.getPages().map(p=>p.getSize()),[{width:500,height:360}]);
+ const imageHashes=doc=>doc.context.enumerateIndirectObjects().flatMap(([,x])=>
+  x instanceof PDFRawStream&&x.dict.get(PDFName.of('Subtype'))===PDFName.of('Image')?[createHash('sha256').update(x.getContents()).digest('hex')]:[]);
+ const originalImages=imageHashes(await PDFDocument.load(input)),savedImages=imageHashes(out);
+ assert.ok(originalImages.length>0&&originalImages.every(hash=>savedImages.includes(hash)),'The original photo must survive unchanged');
+ assert.ok(savedImages.length>=originalImages.length+2,'Downloaded PDF contains both body translation and placed OCR label');
+ const report=page.waitForEvent('download');
+ await page.locator('#layout-report').click();
+ const evidence=JSON.parse(await readFile(await (await report).path(),'utf8'));
+ const placement=evidence.find(x=>x.state==='ocr-image-caption');
+ assert.match(placement?.translation??'',/除氣加熱器/u);
+ assert.match(placement?.source??'',/DEGAS HEATER/iu);
+ assert.ok(placement.box[3]<placement.anchor[1],'Caption should be outside the original figure');
+
  assert.deepEqual(await privateKeys(page),[],'Default session must not retain source filename, text or OCR');
  await page.locator('#memory-import').setInputFiles({name:'room-only.json',mimeType:'application/json',
    buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{scope:'fab',source:'The transparent cover stays in its original position.',translation:'透明外蓋保持原位。'}]}))});

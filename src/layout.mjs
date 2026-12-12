@@ -284,7 +284,19 @@ async function pdf(buffer,progress,allowOcr){
               });
               if(anchors.length===1)wordmark.anchor=anchors[0];
             }
-            await consume(index,{...imageTextCandidates(rows,settings),wordmark,imageCount:imageRegions.length});
+            const found=imageTextCandidates(rows,settings);
+            // Bind the recognized line to one actual source image. Ambiguous
+            // overlaps stay in the bilingual reading panel only.
+            const position=r=>{
+              const a=view.convertToPdfPoint(r.x,r.y+r.h),b=view.convertToPdfPoint(r.x+r.w,r.y);
+              return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
+            };
+            const labels=found.labels.map(x=>{
+              if((page.rotate??0)!==0)return x;
+              const box=position(x.rect), eligible=originals.filter(([l,b,r,t])=>l<=box[0]+1&&b<=box[1]+1&&r>=box[2]-1&&t>=box[3]-1);
+              return eligible.length===1?{...x,box,figure:eligible[0]}:x;
+            });
+            await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length});
           }
         }finally{canvas.width=canvas.height=0;page.cleanup();}
       }
@@ -328,10 +340,11 @@ async function pdf(buffer,progress,allowOcr){
       const sourceDoc=await renderTask.promise;
       for(const s of sections) {
         const page=out.getPage(s.p-1),v=s.view.viewBox;
-        const mark=ocrNotes[s.p-1]?.imageAnchor;
-        if(!mark&&!s.units.some(u=>u.tr&&u.tr!==u.orig))continue;
+        const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,labelBoxes=notes?.labelBoxes??[];
+        if(!mark&&!labelBoxes.length&&!s.units.some(u=>u.tr&&u.tr!==u.orig))continue;
         const originalPage=await sourceDoc.getPage(s.p);
         const photoRegions=rasterBounds(await originalPage.getOperatorList(),pdfjs.OPS);
+        const committedCaptions=[];
         if(mark){
           const raw=await originalPage.getTextContent();
           const textRegions=raw.items.filter(x=>x.str?.trim()).map(x=>{const [a,b]=x.transform.slice(4);return [a-1,b-x.height*.24,a+x.width+1,b+x.height];});
@@ -346,7 +359,7 @@ async function pdf(buffer,progress,allowOcr){
             g.fillStyle='#005e94';g.font='italic 23px '+family;
             g.fillText('關鍵表面清潔',c.width/2,c.height*.73,c.width-8);
             const png=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
-            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,anchor:mark,box:free});}
+            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,anchor:mark,box:free});}
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
         let whiteProof, textFreeProof, renderedFontNames;
@@ -356,7 +369,6 @@ async function pdf(buffer,progress,allowOcr){
           const {items}=await originalPage.getTextContent();
           renderedFontNames=new Map(items.filter(i=>i.fontName).map(i=>[fontKey(i.fontName),i.fontName]));
         }
-        const committedCaptions=[];
         async function getPageProof(){
           if(!whiteProof){
             const proof=document.createElement('canvas'), pv=originalPage.getViewport({scale:2.7});
@@ -458,16 +470,10 @@ async function pdf(buffer,progress,allowOcr){
           if(!traits)return null;
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
-        async function addNearCaption(t,context){
-          const source=t.orig.trim();
-          if((originalPage.rotate??0)!==0||source.length>85||t.tr.length>70||!/[\p{Script=Han}]/u.test(t.tr))return false;
-          const looksLikeLabel=/\b(?:before|after)\b/iu.test(source)
-            ||(source===source.toUpperCase()&&/\b(?:chamber|degas|heater|view|section|detail)\b/iu.test(source));
-          if(!looksLikeLabel||/[.!?]/u.test(source)||/^(?:do|press|remove|apply|clean|install|run)\b/iu.test(source))return false;
-          const anchor=t.boxes.reduce((a,b)=>[Math.min(a[0],b.x),Math.min(a[1],b.y-b.h*.26),Math.max(a[2],b.x+b.w),Math.max(a[3],b.y+b.h)], [Infinity,Infinity,-Infinity,-Infinity]);
+        async function paintNearCaption(source,translation,anchor,context,state='image-caption',sourceBox=null){
           const pts=6.5, px=3;
           context.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-          const width=context.measureText(t.tr).width/px+8;
+          const width=context.measureText(translation).width/px+8;
           if(width>180)return false;
           const h=11, snapshot=await getPageProof();
           if(!snapshot)return false;
@@ -484,13 +490,33 @@ async function pdf(buffer,progress,allowOcr){
           if(!box)return false;
           const c=document.createElement('canvas');c.width=Math.ceil(width*px);c.height=h*px;
           const paint=c.getContext('2d');paint.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-          paint.fillStyle='#174c51';paint.textAlign='center';paint.textBaseline='middle';paint.fillText(t.tr,c.width/2,c.height/2);
+          paint.fillStyle='#174c51';paint.textAlign='center';paint.textBaseline='middle';paint.fillText(translation,c.width/2,c.height/2);
           const png=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;
           if(!png)return false;
           page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:box[0],y:box[1],width,height:h});
           committedCaptions.push(box);
-          layout.push({page:s.p,state:'image-caption',source:t.orig,translation:t.tr,reason:'保留原圖及原標籤，在鄰近確認留白加繁中',anchor,box});
+          layout.push({page:s.p,state,source,translation:translation,reason:'保留原圖及原標籤，在鄰近確認留白加繁中',anchor,box,...(sourceBox?{sourceBox}:{})});
           return true;
+        }
+        async function addNearCaption(t,context){
+          const source=t.orig.trim();
+          if((originalPage.rotate??0)!==0||source.length>85||t.tr.length>70||!/[\p{Script=Han}]/u.test(t.tr))return false;
+          const looksLikeLabel=/\b(?:before|after)\b/iu.test(source)
+            ||(source===source.toUpperCase()&&/\b(?:chamber|degas|heater|view|section|detail)\b/iu.test(source));
+          if(!looksLikeLabel||/[.!?]/u.test(source)||/^(?:do|press|remove|apply|clean|install|run)\b/iu.test(source))return false;
+          const anchor=t.boxes.reduce((a,b)=>[Math.min(a[0],b.x),Math.min(a[1],b.y-b.h*.26),Math.max(a[2],b.x+b.w),Math.max(a[3],b.y+b.h)], [Infinity,Infinity,-Infinity,-Infinity]);
+          return paintNearCaption(t.orig,t.tr,anchor,context);
+        }
+        for(const {i,box,figure} of labelBoxes){
+          const source=notes.lines[i],translation=notes.result[i];
+          const figCurrent=photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
+          if(!figCurrent||(originalPage.rotate??0)!==0||!/[^\s]/u.test(source)||!/\p{Script=Han}/u.test(translation)||
+             box[0]<figure[0]-1||box[1]<figure[1]-1||box[2]>figure[2]+1||box[3]>figure[3]+1)continue;
+          const context=document.createElement('canvas').getContext('2d');
+          if(!await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false)){
+            const record={page:s.p,state:'image-caption-unplaced',source,translation,reason:'圖旁沒有可確認的留白，繁中保留於對照閱讀',anchor:figCurrent,sourceBox:box};
+            overflow.push(record);layout.push(record);
+          }
         }
         async function extendIntoWhite(boxes,scale){
           if((originalPage.rotate??0)!==0)return boxes;
@@ -502,7 +528,7 @@ async function pdf(buffer,progress,allowOcr){
               const right=b.x+Math.ceil((b.w+.4)*scale)/scale;
               const top=b.y-b.h*.22+Math.ceil(b.h*1.12*scale)/scale,bottom=b.y-b.h*.22;
               const xmax=Math.min(v[2]-10,right+Math.min(44,b.w*.52));
-              if(xmax<=right||hitsRaster([{...b,w:xmax-b.x}],photoRegions,scale))return b;
+              if(xmax<=right||hitsRaster([{...b,w:xmax-b.x}],[...photoRegions,...committedCaptions],scale))return b;
               const [x,y]=pv.convertToViewportPoint(right,top),[xr,yb]=pv.convertToViewportPoint(xmax,bottom);
               const X=Math.floor(x),Y=Math.floor(y)-1,W=Math.floor(xr)-X,H=Math.ceil(yb)-Y+1;
               if(X<0||Y<0||W<2||H<2||X+W>=proof.width||Y+H>=proof.height)return b;

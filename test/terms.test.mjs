@@ -714,3 +714,14 @@ test('centered stacked maintenance completion captions merge only a confirmed no
  assert.equal(isPdfStackedMaintenanceLabel(a,{...b,y:110}),false);
  assert.equal((await renderText('COMPLETED HOT PLATE PM',fab,()=>{throw Error('known heading requested model');})).text,'加熱盤（Hot Plate）保養完成');
 });
+
+test('saved OCR caption positions bind a valid source row and bounded figure rectangle',async()=>{
+ const {readReceipt}=await import('../src/workspace.mjs');
+ const page={label:'PDF 第 1 頁',lines:['DEGAS HEATER'],result:['除氣加熱器']};
+ const item={i:0,box:[25,60,63,70],figure:[20,40,120,100]};
+ const d=readReceipt([{...page,labelBoxes:[item]}]);
+ assert.deepEqual(d[0].labelBoxes,[item]);
+ assert.throws(()=>readReceipt([{...page,labelBoxes:[{...item,i:1}]}]),/圖片文字位置/);
+ assert.throws(()=>readReceipt([{...page,labelBoxes:[{...item,box:[25,60,63,Infinity]}]}]),/圖片文字位置/);
+ assert.throws(()=>readReceipt([{...page,labelBoxes:[item,item]}]),/圖片文字位置/);
+});
