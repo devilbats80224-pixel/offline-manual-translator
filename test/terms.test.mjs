@@ -524,3 +524,27 @@ test('cleaning captions preserve tool, action, target and references without gue
  assert.equal(unknown.untranslated,true);
  assert.match(unknown.text,/while powered/u);
 });
+
+test('PDF justified word spacing does not split a sentence or swallow a column',async()=>{
+ const {isPdfJustifiedWordGap}=await import('../src/pdf-grouping.mjs');
+ const run=(str,x,w,y=314.34,h=12)=>({str,width:w,height:h,transform:[h,0,0,h,x,y]});
+ const sample=[
+  run('TIGHT',126,38.6),run('MICROFIBER',182.93,79.5),run('IN',280.82,15),
+  run('ORDER',314.22,43.2),run('TO',375.75,16.6),run('SATURATE',410.75,63.7),
+  run('IT.',492.76,16.9),run('THIS',528.01,29.9),
+ ];
+ assert.equal(isPdfJustifiedWordGap(sample,3,sample[0]),true);
+ assert.equal(isPdfJustifiedWordGap(sample,6,sample[0]),true);
+ const shifted=sample.map((r,i)=>i>=4?run(r.str,r.transform[4]+45,r.width):r);
+ assert.equal(isPdfJustifiedWordGap(shifted,4,shifted[0]),false);
+ const report=[run('Status:',126,40),run('Ready',184.4,32),run('Filter:',234.8,25),run('Clean',278.2,30),run('Valve:',326.6,38)];
+ assert.equal(isPdfJustifiedWordGap(report,1,report[0]),false);
+ const trademark=[
+   run('Put',126,17.3),run('P-1',156.7,31),run('360',201.1,19.7),
+   run('Grit',234.2,19.1),run('ScrubBELT',266.7,56.7),run('®',323.4,7.4,319.86,8),
+   run('onto',344.2,23.7),run('the',381.3,17.0),run('tool',411.7,25),
+ ];
+ assert.equal(isPdfJustifiedWordGap(trademark,6,trademark[0]),true);
+ const newLine=trademark.slice();newLine[6]=run('onto',344.2,23.7,301.38);
+ assert.equal(isPdfJustifiedWordGap(newLine,6,newLine[0]),false);
+});
