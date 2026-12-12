@@ -93,7 +93,9 @@ try{
  await reopen.waitForFunction(()=>document.getElementById('status').textContent.includes('已啟用')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await reopen.locator('#status').textContent(),/已啟用/u);
  await reopen.locator('#go').click();
- await reopen.waitForFunction(()=>document.getElementById('count').textContent==='4 / 4');
+ await reopen.waitForFunction(()=>document.getElementById('count').textContent==='正文 4 / 4').catch(async error=>{
+  throw new Error('Lite resumed document: expected 正文 4 / 4, actual '+await reopen.locator('#count').textContent()+'; status='+await reopen.locator('#status').textContent(),{cause:error});
+ });
  assert.ok(await reopen.locator('#save').isEnabled(),'Resumed document can be exported only when all pages are done');
  assert.deepEqual(attempted,[]);
  console.log('LAYOUT AND RESUME: local workflow verified');
