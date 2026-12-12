@@ -1,3 +1,4 @@
+import {ocrCropCache} from './ocr-crop-cache.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
@@ -224,6 +225,7 @@ async function pdf(buffer,progress,allowOcr){
   if(!allowOcr&&missing.length)throw Error('第 '+missing.join('、')+' 頁沒有可選文字。掃描頁先用公司核准的 OCR 轉成文字版再匯入；不會少翻頁面。');
   const hasEnglish=sections.some(x=>x.units.length);
   if(!hasEnglish&&(!allowOcr||!missing.length))throw Error('沒有可翻譯的英文文字。');
+  const cropCache=ocrCropCache();
   async function scanIllustrations(recognize,from,to,consume,shouldStop){
     const scan=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
     try{
@@ -256,8 +258,9 @@ async function pdf(buffer,progress,allowOcr){
               crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
               const ctx=crop.getContext('2d');
               ctx.drawImage(canvas,plan.x,plan.y,plan.w,plan.h,0,0,plan.w*plan.zoom,plan.h*plan.zoom);
+              const frame=ctx.getImageData(0,0,crop.width,crop.height);
               if(plan.contrast){
-                const frame=ctx.getImageData(0,0,crop.width,crop.height), pixels=frame.data;
+                const pixels=frame.data;
                 let min=255,max=0;
                 for(let i=0;i<pixels.length;i+=4){
                   const g=(54*pixels[i]+183*pixels[i+1]+19*pixels[i+2])>>>8;
@@ -269,7 +272,8 @@ async function pdf(buffer,progress,allowOcr){
                 }
                 ctx.putImageData(frame,0,0);
               }
-              rows.push(...projectOcrRows(await recognize(crop,plan.mode),plan));
+              const rawRows=await cropCache.read(frame,plan.mode??11,()=>recognize(crop,plan.mode));
+              rows.push(...projectOcrRows(rawRows,plan));
             }
           }finally{crop.width=crop.height=0;}
           if(!shouldStop()){
@@ -319,7 +323,7 @@ async function pdf(buffer,progress,allowOcr){
     }
     if(canvases[0].width!==canvases[1].width||canvases[0].height!==canvases[1].height)throw Error('原文與譯文頁面尺寸不同，無法精準重疊。');
   }
-  return {sections,scanIllustrations,renderComparison,regionCanvas,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
+  return {sections,scanIllustrations,imageTimingStats:()=>cropCache.stats(),renderComparison,regionCanvas,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
