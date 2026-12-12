@@ -159,7 +159,7 @@ function presentation(buffer){
    },
  };
 }
-const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
+export const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
 async function pdf(buffer,progress,allowOcr){
   const documentBuffer=buffer.slice(0);
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
