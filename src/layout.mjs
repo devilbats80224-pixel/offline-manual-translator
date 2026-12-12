@@ -191,7 +191,7 @@ async function pdf(buffer,progress,allowOcr){
           const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
           const firstpos=Math.min(...line.map(k=>k.transform[4]));
-          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName})),tr:null,put(s){this.tr=s;}});
+          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],w:k.width})),tr:null,put(s){this.tr=s;}});
         }
         line=[];
       }
@@ -394,22 +394,65 @@ async function pdf(buffer,progress,allowOcr){
           });
         }
         function styledRuns(box){
-          return (box.styleRuns??[]).map(({text,fontName:n})=>{
-            try{return {text,...pdfFontTraits(originalPage.commonObjs.get(renderedFontNames?.get(fontKey(n))??n))};}catch{return null;}
+          return (box.styleRuns??[]).map(({text,fontName:n,x,w})=>{
+            try{return {text,x,w,...pdfFontTraits(originalPage.commonObjs.get(renderedFontNames?.get(fontKey(n))??n))};}catch{return null;}
           });
         }
         function traitsAt(box){
           const styles=styledRuns(box);
           return styles.length&&styles.every(q=>q&&q.bold===styles[0]?.bold&&q.italic===styles[0]?.italic)?styles[0]:null;
         }
+        function sourceInk(p,left,top,right,bottom){
+          const x=Math.floor(left),y=Math.floor(top),rw=Math.ceil(right)-x,rh=Math.ceil(bottom)-y;
+          if(x<0||y<0||rw<1||rh<1||x+rw>p.proof.width||y+rh>p.proof.height)return null;
+          return pdfInk(p.context.getImageData(x,y,rw,rh).data,p.clean.context.getImageData(x,y,rw,rh).data);
+        }
+        async function colorPlan(boxes,tr,scale){
+          const p=await getTextFreeProof();if(!p)return null;
+          const colors=[];
+          const nearInk=(ink)=>{
+            const rgb=ink.match(/\d+/gu).map(Number);
+            const match=colors.find(c=>rgb.every((x,i)=>Math.abs(x-c.rgb[i])<=18));
+            if(match)return match.ink;
+            colors.push({rgb,ink});return ink;
+          };
+          const result=[];
+          for(const b of boxes){
+            const low=b.y-b.h*.22;
+            const high=low+Math.ceil(b.h*1.12*scale)/scale;
+            const [l,t]=p.pv.convertToViewportPoint(b.x,high);
+            const [r,bot]=p.pv.convertToViewportPoint(b.x+b.w,low);
+            const whole=sourceInk(p,l,t,r,bot);
+            for(const run of styledRuns(b)){
+              if(!run||!(run.w>0))return null;
+              const [x]=p.pv.convertToViewportPoint(run.x+Math.min(.21,run.w*.09),high);
+              const [right]=p.pv.convertToViewportPoint(run.x+run.w-Math.min(.21,run.w*.09),low);
+              // Use the complete line only when its foreground is unambiguous.
+              const ink=whole??sourceInk(p,x,t,right,bot);
+              if(ink){result.push({...run,ink:nearInk(ink)});continue;}
+              // PDF.js can return the colored identifier and its label as one
+              // text item. Compare their interior ink on both sides; never
+              // assign the mixed item's dominant color to the whole phrase.
+              const paired=run.text.trim().match(/^(.{5,32}?:)\s+([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})$/u);
+              if(!paired)return null;
+              const ctx=document.createElement('canvas').getContext('2d');
+              ctx.font=(run.bold?'bold ':'')+(run.italic?'italic ':'')+'18px Arial, sans-serif';
+              const fraction=ctx.measureText(paired[1]+' ').width/ctx.measureText(paired[0]).width;
+              const boundary=x+(right-x)*fraction;
+              const labelInk=sourceInk(p,x+(boundary-x)*.08,t,x+(boundary-x)*.78,bot);
+              const codeInk=sourceInk(p,boundary+(right-boundary)*.22,t,right-(right-boundary)*.08,bot);
+              if(!labelInk||!codeInk||labelInk===codeInk)return null;
+              result.push({...run,text:paired[1],ink:nearInk(labelInk)},{...run,text:paired[2],ink:nearInk(codeInk)});
+            }
+          }
+          return pdfEmphasisPlan(result,tr);
+        }
         async function styleAt(box,w,h,scale,emphasis){
           const p=await getTextFreeProof();if(!p)return null;
           const low=box.y-box.h*.22;
           const [left,top]=p.pv.convertToViewportPoint(box.x,low+h/scale);
           const [right,bottom]=p.pv.convertToViewportPoint(box.x+w/scale,low);
-          const x=Math.floor(left),y=Math.floor(top),rw=Math.ceil(right)-x,rh=Math.ceil(bottom)-y;
-          if(x<0||y<0||rw<1||rh<1||x+rw>p.proof.width||y+rh>p.proof.height)return null;
-          const ink=pdfInk(p.context.getImageData(x,y,rw,rh).data,p.clean.context.getImageData(x,y,rw,rh).data);
+          const ink=emphasis?.base.ink??sourceInk(p,left,top,right,bottom);
           if(!ink)return null;
           const traits=emphasis?.base??traitsAt(box);
           if(!traits)return null;
@@ -491,7 +534,7 @@ async function pdf(buffer,progress,allowOcr){
           await getPageProof();
           await loadRenderedFontNames();
           const styleFont=(size,style)=>(style?.italic?'italic ':'')+(style?.bold?'bold ':'')+font(size);
-          const emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
+          let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
           const highlightTokens=(text)=>emphasis?.spans.reduce((pieces,span)=>pieces.flatMap(k=>k.includes(span.target)?
             k.split(span.target).flatMap((v,i)=>i===0?[v]:[span.target,v]):[k]),[text]).filter(Boolean)??[text];
           const styledAtoms=text=>highlightTokens(text).flatMap(p=>emphasis?.spans.some(x=>x.target===p)?[p]:(p.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[]));
@@ -538,25 +581,38 @@ async function pdf(buffer,progress,allowOcr){
             const record={page:s.p,source:t.orig,translation:t.tr,state:'overflow',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
+          async function checkStyles(){
+            const measured=[];
+            for(const {box} of draw)measured.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale,emphasis));
+            return measured;
+          }
+          let styles=await checkStyles();
+          if(styles.some(x=>!x)){
+            const exactColor=await colorPlan(t.boxes,t.tr,scale);
+            if(exactColor&&!compact){
+              emphasis=exactColor;glyphs=styledAtoms(t.tr);found=false;fit();
+              if(found)styles=await checkStyles();
+            }
+          }
+          if(!found||styles.some(x=>!x)){
+            const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'無法確認原行的字色或字型變化，保留原樣並列出譯文',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
           const usedLines=draw.filter(x=>x.s).length;
           if(expanded)layout.push({page:s.p,state:'adjusted',reason:'沿原位延伸到已確認的白色留白，避開原圖及線條',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(compact)layout.push({page:s.p,state:'adjusted',reason:'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
-          const styles=[];
-          for(const {box} of draw)styles.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale,emphasis));
-          if(styles.some(x=>!x)){
-            const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'無法確認原行的字色或字型變化，保留原樣並列出譯文',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
-            overflow.push(record);layout.push(record);continue;
-          }
           for(const [i,{box,s:line,size}] of draw.entries()){
             const style=styles[i];
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
             const g=c.getContext('2d');
             g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,c.width,c.height);
             if(line){
-              g.fillStyle=style.ink;g.textBaseline='alphabetic';let at=.2;
+              g.textBaseline='alphabetic';let at=.2;
               for(const v of highlightTokens(line)){
-                g.font=styleFont(size,emphasis?.spans.find(x=>x.target===v)??style);
+                const painted=emphasis?.spans.find(x=>x.target===v)??style;
+                g.fillStyle=painted.ink??style.ink;
+                g.font=styleFont(size,painted);
                 g.fillText(v,at,c.height*.79);at+=g.measureText(v).width;
               }
             }

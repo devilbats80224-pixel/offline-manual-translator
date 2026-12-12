@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import fs from 'node:fs/promises';
 import {stat} from 'node:fs/promises';
-import {PDFDocument,PDFName,StandardFonts,degrees} from 'pdf-lib';
+import {PDFDocument,PDFName,StandardFonts,degrees,rgb} from 'pdf-lib';
 import {makeWorkspace} from '../src/workspace.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import assert from 'node:assert/strict';
@@ -184,6 +184,36 @@ try{
  assert.doesNotMatch(await learning.locator('#status').textContent(),/操作指令保留英文/u);
 
 
+ // Two meaningful ink colors must survive an exact part ID moving in the translated line.
+ const mixed=await PDFDocument.create(), mx=mixed.addPage([650,220]);
+ const mf=await mixed.embedFont(StandardFonts.Helvetica), mb=await mixed.embedFont(StandardFonts.HelveticaBold);
+ const first='Inspect the cover near ', id='AZ-78901', original=first+id+'.';
+ mx.drawText('AMAT ENDURA PVD DEGAS CHAMBER PM PROCEDURE:',{x:20,y:180,font:mf,size:12});
+ let x=20;
+ for(const [word,font,color] of [[first,mf,rgb(0,0,0)],[id,mb,rgb(0,.34,.65)],['.',mf,rgb(0,0,0)]]){
+   mx.drawText(word,{x,y:100,font,size:14,color});
+   x+=font.widthOfTextAtSize(word,14);
+ }
+ const mixedTranslation='檢查 '+id+' 附近的外蓋。';
+ await learning.locator('#memory-import').setInputFiles({name:'exact-mixed-ink.json',mimeType:'application/json',
+   buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{scope:'fab:amat-endura-degas',source:original,translation:mixedTranslation}]}))});
+ await learning.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'));
+ await learning.locator('#file').setInputFiles({name:'mixed-ink.pdf',mimeType:'application/pdf',buffer:Buffer.from(await mixed.save())});
+ await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('mixed-ink.pdf')),null,{timeout:12000});
+ assert.match(await learning.locator('#results [data-side="translation"]').first().textContent(),/檢查 AZ-78901 附近的外蓋/u);
+ await learning.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.ready==='true',null,{timeout:12000});
+ const downloaded=learning.waitForEvent('download');
+ await learning.locator('#save').click();
+ await downloaded;
+ assert.doesNotMatch(await learning.locator('#status').textContent(),/保留原文|操作指令保留英文/u,'Exact mixed-ink line should be painted, not a reading-only translation');
+ const inkBounds=await learning.evaluate(()=>['before','after'].map(side=>{
+   const canvas=document.getElementById('pdf-compare-'+side);
+   const pix=canvas.getContext('2d').getImageData(0,Math.round(canvas.height*.49),canvas.width,Math.round(canvas.height*.12)).data;
+   let left=Infinity,count=0;
+   for(let i=0;i<pix.length;i+=4)if(pix[i]<72&&pix[i+1]>36&&pix[i+1]<150&&pix[i+2]>124&&pix[i+2]-pix[i+1]>37){left=Math.min(left,(i/4)%canvas.width);count++;}
+   return {left,count};
+ }));
+ assert.ok(inkBounds.every(r=>r.count>8)&&inkBounds[1].left+12<inkBounds[0].left,JSON.stringify(inkBounds));
  assert.deepEqual(attempted,[]);
  console.log('SCOPED MEMORY: known exact text reused across PDFs without model call; other module did not reuse');
  console.log('LAYOUT AND RESUME: local workflow verified');

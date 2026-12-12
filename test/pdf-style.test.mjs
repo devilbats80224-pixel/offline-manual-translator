@@ -38,3 +38,38 @@ test('figure prefixes and equipment part IDs keep their emphasis without making 
  assert.equal(b?.spans[0]?.target,'HT9423');
  assert.equal(pdfEmphasisPlan([{text:'Use the cleaning supply ',...norm},{text:'HT9423',bold:true}],'使用 HT9424 防護墊。'),null);
 });
+
+test('an emphasized phrase can split across original lines and a figure range keeps its bounds',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const a=pdfEmphasisPlan([{text:'Clean the chamber walls in ',bold:false},{text:'UPPER',bold:true},{text:'REGION',bold:true},{text:' only with suitable tools.',bold:false}],'只用適用工具清潔腔壁上半部。');
+ assert.deepEqual(a?.spans,[{target:'上半部',bold:true,italic:false}]);
+ const b=pdfEmphasisPlan([{text:'Fig 55 - 58',bold:true},{text:' Removing deposition on the test surface',bold:false}],'圖 55～58：清除測試表面的沉積物。');
+ assert.deepEqual(b?.spans,[{target:'圖 55～58：',bold:true,italic:false}]);
+});
+
+test('an ordinary caption body stays ordinary even when the two emphasized phrases take more characters',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const a=pdfEmphasisPlan([{text:'Fig 46 & 47',bold:true},{text:'Insert',bold:false},{text:'BEFORE & AFTER',bold:true}],'圖 46、47：嵌件清潔前後對照。');
+ assert.equal(a?.base.bold,false);
+ assert.deepEqual(a?.spans.map(s=>s.target),['圖 46、47：','前後對照']);
+});
+
+test('mixed color follows an exact complete part ID including a split suffix',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const ink='rgb(0, 0, 0)',blue='rgb(0, 98, 145)';
+ const runs=[{text:'Use the abrasive belt ',ink},{text:'HT4536DW',ink:blue},{text:'-1',ink:blue},{text:' on the cleaning tool.',ink}];
+ const p=pdfEmphasisPlan(runs,'用清潔工具搭配 HT4536DW-1 研磨帶。');
+ assert.equal(p?.base.ink,ink);
+ assert.deepEqual(p?.spans,[{target:'HT4536DW-1',bold:false,italic:false,ink:blue}]);
+ assert.equal(pdfEmphasisPlan(runs,'使用 HT4536DW-2 或 HT4536DW。'),null);
+ assert.equal(pdfEmphasisPlan(runs,'換下 HT4536DW-1，擦拭 HT4536DW-1。'),null);
+});
+
+test('colors only the verified part prefix when the printed suffix has base ink',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const ink='rgb(0, 0, 0)',blue='rgb(0, 98, 145)';
+ const runs=[{text:'Inspect the cover near ',ink},{text:'AZ',ink:blue},{text:'-78901',ink},{text:' before use.',ink}];
+ const p=pdfEmphasisPlan(runs,'使用前檢查 AZ-78901 附近的外蓋。');
+ assert.deepEqual(p?.spans,[{target:'AZ',bold:false,italic:false,ink:blue}]);
+ for(const changed of ['AZ-78902','AZ-78901-2','AZ-78901 或 AZ-12'])assert.equal(pdfEmphasisPlan(runs,'檢查 '+changed+' 附近的外蓋。'),null);
+});
