@@ -874,3 +874,14 @@ test('rinse or wipe alternatives are preserved instead of conflated',async()=>{
  const changed=await renderText(source.replace('water or take','water and take'),fab,async()=> '待確認');
  assert.notEqual(changed.verifiedProcedure,true);
 });
+
+test('cured coating is a physical state and split photo instructions stay original until their identity is known',async()=>{
+ const model=async()=> '移除受詛咒的塗料';
+ assert.equal((await renderText('Removing Cured Aero-Coat® 23 (Continued From Page 9):',fab,model)).text,'去除已固化的 Aero-Coat® 23（接續第 9 頁）：');
+ const fragment='3.) Allow Aero-Strip 125M to';
+ const report=await renderText(fragment,fab,model);
+ assert.equal(report.text,fragment);
+ assert.equal(report.untranslated,true);
+ const prefix='1.) Identify the area that needs the';
+ assert.equal((await renderText(prefix,fab,model)).text,prefix);
+});
