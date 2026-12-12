@@ -37,6 +37,8 @@ function renderConsumablePreparation(source){
 // Public guide for the same rules used below, written as reusable patterns,
 // not copied sentences or machine-specific operating requirements.
 export const cleaningPhraseGuide=Object.freeze([
+ ['刷洗及擦拭順序','原文指定先擦拭、再刷洗、最後再擦拭時，保持次序；只有原文明確限定才寫「只刷洗」。'],
+ ['清潔研磨墊或研磨帶','沾上沉積物時，依原文工具清掉墊面或帶面；不套用晶圓卸載用語，也不帶入別份手冊的料號或號數。'],
  ['耗材微濕','以原文指定的液體稍微沾濕指定耗材；不把微濕改成浸透。'],
  ['擦拭與沖洗','用微濕的耗材擦拭指定部件；海綿沾附沉積物或殘留物時，依原文繼續沖洗。'],
  ['先刷洗再擦拭','刷洗完指定部件後，依原文液體浸透擦拭布。初步擦拭和最後一道擦拭分開處理。'],
@@ -45,6 +47,22 @@ export const cleaningPhraseGuide=Object.freeze([
  ['裝回前準備','若原文指定先擰乾海綿或先用合規設備清理腔室，譯文不得顛倒前後。'],
 ]);
 export function renderCleaningProcedure(input){
+ const pads=input.match(/^carefully place \(?(\d{1,2})\)? to \(?(\d{1,2})\)? standard fab wipers underneath (?:the )?(Degas Heater Assembly) to capture any excess moisture$/iu);
+ if(pads&&+pads[1]>0&&+pads[1]<=+pads[2]){
+  const count=pads[1]===pads[2]?pads[1]:pads[1]+'～'+pads[2];
+  return '小心將 '+count+' 片晶圓廠常用的無塵擦拭布墊在除氣加熱器總成（'+pads[3]+'）下方，吸收多餘水分。';
+ }
+ const onlyUpper=input.match(/^concentrate on scrubbing only the top portion of chamber walls \(the areas above (?:the )?heater\)$/iu);
+ if(onlyUpper)return '只刷洗腔室內壁位於加熱器上方的部分。';
+ const wipeScrubWipe=input.match(/^when cleaning of (?:the )?(Degas Heater) is complete, move on to scrubbing the upper region of (?:the )?(Degas Chamber) walls using the same technique described above; wipe\s*[-–—]\s*scrub\s*[-–—]\s*wipe$/iu);
+ if(wipeScrubWipe)return '清潔完除氣加熱器（'+wipeScrubWipe[1]+'）後，照前面的順序「先擦拭、再刷洗、最後再擦拭」，清潔除氣腔室（'+wipeScrubWipe[2]+'）內壁上方。';
+ if(/^the completion of this step may take some extra time, as these grooves probably have not been effectively cleaned during previous PM['’]s$/iu.test(input))
+  return '這一步可能會多花一點時間，因為先前保養時，這些溝槽可能沒清乾淨。';
+ const finalWipe=input.match(/^to complete an effective final wipe procedure of PM on the 3rd generation (Degas Heater Assembly), fold (?:the )?([A-Z]{1,5}\d[A-Z0-9-]*) (UltraSOLV[®™]? Foam Wiper) into quarters, lightly dampen with (IPA) and pull across entire surface of (Degas Heater Assembly)$/iu);
+ if(finalWipe&&same(finalWipe[1],finalWipe[5])){
+  const fluid=cleaningLiquid(finalWipe[4]);
+  if(fluid)return '第 3 代除氣加熱器總成（'+finalWipe[1]+'）做最後一道擦拭時，將 '+finalWipe[2]+' 無塵泡棉擦拭片（'+finalWipe[3]+'）對摺兩次，稍微沾濕'+fluid+'，再拉動擦拭片，把總成的整個表面擦過一遍。';
+ }
  const preparation=renderConsumablePreparation(input);
  if(preparation)return preparation;
  let rinse=input.match(/^rinse out (?:the )?(.+?) with (DI water|IPA|UPW) and wipe (?:the )?entire (.+?) in preparation for (?:the )?inspection(?: step)?$/iu);
