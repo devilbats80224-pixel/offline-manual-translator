@@ -65,3 +65,5 @@ export function nearCaptionSlot(anchor,page,occupied,width,height,isWhite){
  }
  return null;
 }
+
+export const sameRgba=(a,b)=>Boolean(a?.length&&a.length===b?.length&&a.every((v,i)=>v===b[i]));

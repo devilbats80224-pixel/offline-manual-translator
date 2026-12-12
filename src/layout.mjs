@@ -3,7 +3,7 @@ import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
-import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot} from './pdf-image-bounds.mjs';
+import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba} from './pdf-image-bounds.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
@@ -282,7 +282,7 @@ async function pdf(buffer,progress,allowOcr){
             if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation});}
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
-        let whiteProof;
+        let whiteProof, textFreeProof;
         const committedCaptions=[];
         async function getPageProof(){
           if(!whiteProof){
@@ -293,6 +293,27 @@ async function pdf(buffer,progress,allowOcr){
             whiteProof={proof,pv,context:proof.getContext('2d',{willReadFrequently:true})};
           }
           return whiteProof;
+        }
+        async function hiddenUnderImage(t){
+          if((originalPage.rotate??0)!==0||t.boxes.length>3)return false;
+          const covers=({x,y,w,h})=>photoRegions.some(([l,b,r,top])=>l<=x-1&&b<=y-h*.3&&r>=x+w+1&&top>=y+h);
+          if(!t.boxes.every(covers))return false;
+          const proof=await getPageProof();if(!proof)return false;
+          const {pv,proof:normal,context:normalCtx}=proof;
+          if(!textFreeProof){
+            const clean=document.createElement('canvas');clean.width=normal.width;clean.height=normal.height;
+            const textOps=new Set([pdfjs.OPS.showText,pdfjs.OPS.showSpacedText,pdfjs.OPS.nextLineShowText,pdfjs.OPS.nextLineSetSpacingShowText]);
+            await originalPage.render({canvas:clean,viewport:pv,background:'white',
+              operationsFilter:(i,op)=>!textOps.has(op.fnArray[i])}).promise;
+            textFreeProof={canvas:clean,context:clean.getContext('2d',{willReadFrequently:true})};
+          }
+          return t.boxes.every(b=>{
+            const [x0,y0]=pv.convertToViewportPoint(b.x-1,b.y+b.h);
+            const [x1,y1]=pv.convertToViewportPoint(b.x+b.w+1,b.y-b.h*.3);
+            const x=Math.floor(x0),y=Math.floor(y0),w=Math.ceil(x1)-x,h=Math.ceil(y1)-y;
+            if(x<0||y<0||x+w>normal.width||y+h>normal.height||w<1||h<1)return false;
+            return sameRgba(normalCtx.getImageData(x,y,w,h).data,textFreeProof.context.getImageData(x,y,w,h).data);
+          });
         }
         async function addNearCaption(t,context){
           const source=t.orig.trim();
@@ -359,6 +380,10 @@ async function pdf(buffer,progress,allowOcr){
           const m=c.getContext('2d');
           const font=x=>(x*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
           if(hitsRaster(t.boxes,photoRegions,scale)){
+            if(await hiddenUnderImage(t).catch(()=>false)){
+              layout.push({page:s.p,state:'not-visible',source:t.orig,translation:t.tr,reason:'拿掉原字後像素無變化；原頁沒顯示這行，不蓋圖補字'});
+              continue;
+            }
             if(await addNearCaption(t,m).catch(()=>false))continue;
             const record={page:s.p,state:'image-overlap',reason:'譯文會蓋住原圖；改看中英閱讀版',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
@@ -419,6 +444,7 @@ async function pdf(buffer,progress,allowOcr){
 
         }
         if(whiteProof){whiteProof.proof.width=whiteProof.proof.height=0;}
+        if(textFreeProof){textFreeProof.canvas.width=textFreeProof.canvas.height=0;}
         originalPage.cleanup();
       }
     }finally{await renderTask.destroy();}

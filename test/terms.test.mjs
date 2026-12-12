@@ -412,3 +412,25 @@ test('standalone figure IDs can reconnect to the next aligned caption but not an
  assert.equal(isPdfCaptionContinuation(a,{...b,x:300}),false);
  assert.equal(isPdfCaptionContinuation(a,{...b,text:'Step 5: Remove hardware'}),false);
 });
+
+test('partial glossary output cannot silently count an English instruction as translated',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const original='Wipe the chamber with DI water before installing the shield.';
+ const mixed='擦拭腔室（chamber）後 before installing the shield.';
+ const plausible='安裝遮罩（shield）前，先用去離子水（DI water）擦拭腔室（chamber）。';
+ assert.ok(translationIssues(original,mixed).includes('english-clause-left'));
+ assert.ok(!translationIssues(original,plausible).includes('english-clause-left'));
+ assert.ok(translationIssues('Do not start until the interlock is confirmed.','不可啟動。').includes('missing-condition'));
+ assert.ok(!translationIssues('Do not start until the interlock is confirmed.','連鎖保護未確認前，不可啟動。').includes('missing-condition'));
+});
+
+test('cleaning instructions preserve fluid and equipment boundary in natural Chinese',async()=>{
+ const rejected=()=>{throw Error('Known safety boundary should not need fallback');};
+ const a=await renderText('DO NOT ALLOW DI WATER TO RUN BELOW HEATER',fab,rejected);
+ assert.equal(a.text,'不可讓去離子水（DI Water）流到加熱器下方。');
+ assert.equal(a.caution,true);
+ const b=await renderText('Do not allow the IPA to run inside the chamber.',fab,rejected);
+ assert.equal(b.text,'不可讓異丙醇（IPA）流入腔室內。');
+ const c=await renderText('Do not allow DI water to run below heater while bypassing the regulator.',fab,async()=>null);
+ assert.equal(c.untranslated,true);
+});

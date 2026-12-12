@@ -23,6 +23,19 @@ export function translationIssues(source,candidate,fromPage=false){
  if(/\b(?:tool|equipment) recovery\b/iu.test(source)&&/(?:工具|設備)\s*回收/u.test(candidate))out.push('tool-recovery-meaning');
  if(/\bPVD\b/iu.test(source)&&!/\bPVC\b|polyvinyl\s+chloride/iu.test(source)&&/\bPVC\b|聚氯乙[烯稀]/iu.test(candidate))out.push('pvd-pvc-confusion');
  if(/\bonly\s+after\b/iu.test(source)&&/(?:前|之前)\s*(?:即可|就可|就能|便可|即可先)/u.test(candidate))out.push('order-reversal');
+ if(/\b(?:unless|until|only after|provided that)\b/iu.test(source)
+    &&!/(?:前|後|以後|以前|除非|直到|待|等到|必須在|須在|才|條件|方可|為止|一旦)/u.test(candidate))out.push('missing-condition');
+ // Detect a full English clause left around translated terms. Abbreviations,
+ // names/part numbers and original glossary parentheses do not count.
+ const plain=candidate.replace(/（[^）]{1,110}）|\([^)]{1,110}\)/gu,' · ')
+   .replace(/(?:https?:\/\/|www\.)\S+/giu,' · ');
+ const common=/^(?:the|a|an|with|and|before|after|of|when|then|not|in|it|that|into|to|is|must|should|until|shall|from|on|if|only)$/iu;
+ const fromSource=new Set((source.match(/[a-z]+/giu)??[]).map(x=>x.toLowerCase()));
+ if(Array.from(plain.matchAll(/\b(?:[a-z]+[ \t]+){3,}[a-z]+\b/giu)).some(([span])=>{
+   const words=span.toLowerCase().split(/[ \t]+/u);
+   return words.filter(x=>common.test(x)).length>=2&&words.filter(w=>fromSource.has(w)).length>=Math.min(4,words.length);
+ }))out.push('english-clause-left');
+
  if(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/iu.test(source)&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
  // A source trademark is an identifier even if it was not in the selected glossary.
  for(const m of source.matchAll(/([A-Za-z][A-Za-z0-9-]{1,})[®™℠]/gu)){

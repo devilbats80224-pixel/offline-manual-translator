@@ -18,6 +18,13 @@ const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const barrier=input.match(/^do not allow\s+(?:the\s+)?(DI water|IPA|UPW)\s+to (?:run|flow)\s+(below|under(?:neath)?|into|inside)\s+(?:the\s+)?(heater|chamber|lift ring)$/iu);
+ if(barrier){
+   const fluid={'di water':'去離子水（DI Water）',ipa:'異丙醇（IPA）',upw:'超純水（UPW）'}[barrier[1].toLowerCase()];
+   const part={heater:'加熱器',chamber:'腔室','lift ring':'升降環'}[barrier[3].toLowerCase()];
+   const inside=/^in/iu.test(barrier[2]);
+   return '不可讓'+fluid+(inside?'流入':'流到')+part+(inside?'內':'下方')+'。';
+ }
  const keyStep=input.match(/^(?:(\d{1,3}(?:\.\d{1,3}){1,5})\s+)?(press|click|select)\s+(?:the\s+)?([A-Za-z][A-Za-z0-9 ]{0,40}?)(\s+button)?(?:\.\s+(?:see|refer to)\s+fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)(?:\s*,\s*([A-Za-z ]{1,25}))?)?$/iu);
  if(keyStep){
    const [,id,verb,rawKey,button,figure,name]=keyStep;

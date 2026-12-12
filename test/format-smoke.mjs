@@ -27,7 +27,9 @@ const sample=await PDFDocument.create();
 const latin=await sample.embedFont(StandardFonts.Helvetica);
 const graphic=await sample.embedPng(Buffer.from(imageOne,'base64'));
 for(let i=0;i<2;i++){
-  const p=sample.addPage([370,420]);p.drawImage(graphic,{x:28,y:161,width:72,height:110});
+  const p=sample.addPage([370,420]);
+  if(i===0)p.drawText('CHAMBER AFTER PM',{x:33,y:218,font:latin,size:5.8});
+  p.drawImage(graphic,{x:28,y:161,width:72,height:110});
   p.drawText(i===0?'The Degas Heater AB-042 is shown in this figure.':'CAUTION: DO NOT tighten the screw to 2.5 N-m.',{x:24,y:330,font:latin,size:14,color:rgb(0,0,0)});
   if(i===0){
    p.drawText('1. Scope ............................................ 1',{x:24,y:310,font:latin,size:12});
@@ -104,6 +106,7 @@ try {
    await page.locator('#layout-report').click();
    const annotations=JSON.parse(await fs.readFile(await (await layoutDownload).path(),'utf8'));
    assert.ok(annotations.some(x=>x.state==='image-caption'&&x.source==='CHAMBER BEFORE PM'&&x.translation==='保養前的腔室'),JSON.stringify(annotations));
+   assert.ok(annotations.some(x=>x.state==='not-visible'&&x.source==='CHAMBER AFTER PM'),JSON.stringify(annotations));
 
   }
   if(!name.endsWith('.pdf'))assert.match(await page.locator('#layout-summary').textContent(),/可能重新換行/u);

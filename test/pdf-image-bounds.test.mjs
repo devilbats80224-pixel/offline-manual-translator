@@ -34,3 +34,10 @@ test('a caption near a photo uses a free nearby slot or keeps the original',asyn
  assert.equal(nearCaptionSlot(anchor,page,[photo],70,14,()=>false),null);
  assert.equal(nearCaptionSlot(anchor,page,[[0,0,250,250]],70,14,()=>true),null);
 });
+
+test('text paint occlusion requires identical actual pixels, not a bounding box alone',async()=>{
+ const {sameRgba}=await import('../src/pdf-image-bounds.mjs');
+ assert.equal(sameRgba(Uint8ClampedArray.of(180,90,99,255),Uint8ClampedArray.of(180,90,99,255)),true);
+ assert.equal(sameRgba(Uint8ClampedArray.of(180,90,99,255),Uint8ClampedArray.of(180,90,100,255)),false);
+ assert.equal(sameRgba([],[]),false);
+});
