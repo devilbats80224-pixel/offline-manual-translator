@@ -34,6 +34,7 @@ try{
  await pg.locator('#ocr').dispatchEvent('click');
  await until('已辨識 1 / 2');
  assert.match(await state(),/已辨識 1 \/ 2/u,await state());
+ assert.match(await pg.locator('#ocr-count').textContent({timeout:2500}),/圖片頁面 1 \/ 2/u);
  const save=pg.waitForEvent('download');await pg.locator('#workspace-save').click();
  const snapshot=await readFile(await (await save).path());
  await pg.close();
@@ -59,6 +60,7 @@ try{
  await pg.locator('#file').setInputFiles({name:'fresh-mixed.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
  await until('已辨識 2 / 2');
  assert.match(await state(),/已辨識 2 \/ 2/u);
+ assert.match(await pg.locator('#ocr-count').textContent({timeout:2500}),/圖片頁面 2 \/ 2/u);
  assert.match(await pg.locator('#ocr-results').textContent(),/除氣加熱器/u);
  for(const width of [320,390,430]){
   await pg.setViewportSize({width,height:850});

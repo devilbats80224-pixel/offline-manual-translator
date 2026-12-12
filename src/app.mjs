@@ -88,6 +88,17 @@ function card(s){
   el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
   return el;
 }
+function showImageProgress(j){
+ const total=j?.doc?.sections.length??0;
+ const available=Boolean(j?.doc?.scanIllustrations&&(j.doc.illustratedPages?.length||j.doc.hasEnglish===false));
+ $('ocr-progress-row').hidden=!available;
+ if(!available){$('ocr-count').textContent='';return;}
+ const emitted=j.imageSections?.length??0;
+ const scanned=Math.max(emitted,j.imageScanned??0);
+ $('ocr-progress').max=total||1;
+ $('ocr-progress').value=scanned;
+ $('ocr-count').textContent='圖片頁面 '+scanned+' / '+total+(scanned>emitted?'（已整理譯文 '+emitted+' 頁）':'');
+}
 function showCurrent(){
   const j=current;
   if(compareJob&&compareJob!==j)closeComparison();
@@ -98,7 +109,8 @@ function showCurrent(){
   $('repair-results').replaceChildren(...(j?.repairs??[]).map(repairCard).map(card));
   $('progress').max=j?.doc?.sections.length??1;
   $('progress').value=j?.sections.length??0;
-  $('count').textContent=(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
+  $('count').textContent='正文 '+(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
+  showImageProgress(j);
   const layout=j?.layout??[];
   $('layout-report').hidden=!layout.length;
   $('layout-summary').hidden=!layout.length;
@@ -334,10 +346,12 @@ async function runBatch(eligible){
   const stamp=j&&activeGlossary(j);
   const usePrefetch=!__LITE__&&j&&j.doc?.hasEnglish!==false&&!$('page-step').checked&&!finished(j)&&awaitingImages(j);
   const first=usePrefetch&&j.imageGlossary===stamp?j.imageSections.length+1:1;
+  if(usePrefetch)j.imageScanned=first-1;
   const prefetch=usePrefetch?prefetchImagePages(async(emit,signal)=>{
     for(let start=first;start<=j.doc.sections.length&&!signal.aborted;start+=4)
       await scanImageRange(j,start,Math.min(start+3,j.doc.sections.length),(index,data)=>{
-        $('progress').dataset.prefetchedImage=String(index);
+        $('progress').dataset.prefetchedImage=String(index);j.imageScanned=index;
+        if(current===j)showImageProgress(j);
         emit(index,data);
       },()=>signal.aborted);
   }):null;
@@ -401,7 +415,7 @@ async function translateJobs(selection=jobs){
         const isScan=j.doc.scannedPages?.includes(s.p);
         const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};j.sections.push(entry);
         if(current===j){
-          $('results').append(card(entry));$('progress').value=j.sections.length;$('count').textContent=j.sections.length+' / '+j.doc.sections.length;
+          $('results').append(card(entry));$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
         }
         showQueue();setButtons();
         await new Promise(r=>setTimeout(r,0));
@@ -428,7 +442,7 @@ async function translateImages(j,prefetch=null){
   const stamp=activeGlossary(j);
   let terms;try{terms=parseGlossary(stamp);}catch(e){status(e.message,true);return;}
   closeComparison();j.compareExport=null;
-  if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;}
+  if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;if(!prefetch)j.imageScanned=0;}
   if(j.imageSections.length===j.doc.sections.length){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
   cancelled=false;halt=new AbortController();running=j;redraw();
   try{
@@ -452,6 +466,7 @@ async function translateImages(j,prefetch=null){
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('未翻譯；請直接核對原圖。');}
         j.imageSections.push({label,lines,result,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor}:{})});
         if(current===j)showCurrent();
+        status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };
     let next=start;
     if(prefetch){
