@@ -25,8 +25,33 @@ function description(t,sku){
  }
  return null;
 }
+// In consumable cleaning, "load/unload" can describe residues on pads, not wafer motion.
+function residueLabel(text){
+ const clean=text.match(/^(.+?)\s+loaded with (?:process\s+)?(?:deposition|residue)[.]?$/iu);
+ if(clean){
+  const tool=description(clean[1]);if(tool)return '沾有沉積物的'+tool;
+ }
+ const state=text.match(/^unloaded\s+(.+?)[.]?$/iu);
+ if(state){
+  const tool=description(state[1]);if(tool&&/pad|belt|sponge/iu.test(state[1]))return '已清除沉積物的'+tool;
+ }
+ const rinsed=text.match(/^(.+?)\s+free of (?:process\s+)?(?:deposition|residue) after rins(?:e|ing) in (DI water|UPW)[.]?$/iu);
+ if(rinsed){
+  const tool=description(rinsed[1]),liquid=/^DI/iu.test(rinsed[2])?'去離子水（DI Water）':'超純水（UPW）';
+  if(tool)return '用'+liquid+'沖洗並清除沉積物後的'+tool;
+ }
+ const unload=text.match(/^as\s+(?:the\s+)?(.+?)\s+begins?\s+to\s+load\s+up\s+with\s+(?:deposition|process residue),\s+pull\s+(?:it\s+)?across\s+(?:the\s+)?(lightly\s+)?dampened\s+(.+?)\s+to\s+unload\s+(?:the\s+)?(.+?)[.]?$/iu);
+ if(unload&&unload[1].toLowerCase()===unload[4].toLowerCase()){
+  const tool=description(unload[1]),sponge=description(unload[3]);
+  const type=/pad/iu.test(unload[1])?'研磨墊':/belt/iu.test(unload[1])?'研磨帶':null;
+  if(tool&&sponge&&type&&/sponge$/iu.test(unload[3]))return tool+'開始沾附沉積物時，將'+type+'從'+(unload[2]?'稍微':'')+'沾濕的'+sponge+'上拉過，清掉'+(type==='研磨墊'?'墊':'帶')+'上的沉積物。';
+ }
+ return null;
+}
 export function readSupplyLabel(input){
  const t=input.trim();
+ const residue=residueLabel(t);
+ if(residue)return residue;
  const wet=t.match(/^lightly\s+dampen(?:\s+the)?\s+(.+?)\s+with\s+(DI water|IPA|UPW)(?:\s*\(see fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,5})\))?[.]?$/iu);
  if(wet){
    const part=description(wet[1]), liquid={'di water':'去離子水（DI Water）','ipa':'異丙醇（IPA）','upw':'超純水（UPW）'}[wet[2].toLowerCase()];

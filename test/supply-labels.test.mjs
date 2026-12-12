@@ -150,3 +150,12 @@ test('a PDF run combining duration, consumable list and recovery value keeps bot
  assert.equal(compactPdfHeading(source,r.text),'作業 1 小時，使用Diamond ScrubPAD、ScrubWRIGHT™ Pen、MiraWIPE®、MiraSWABS®。恢復時間：24 小時。');
  assert.equal(compactPdfHeading(source,'機台恢復時間：12 小時'),null);
 });
+
+test('residue loading and unloading is not a wafer transport operation',async()=>{
+ const r=await renderText('As ScrubPAD begins to load up with deposition, pull across dampened UltraSOLV® Sponge to unload ScrubPAD (See Fig 14, 15 & 16)',terms,noModel);
+ assert.equal(r.text,'清潔研磨墊（ScrubPAD）開始沾附沉積物時，將研磨墊從沾濕的無塵清潔海綿（UltraSOLV® Sponge）上拉過，清掉墊上的沉積物（見圖 14、15、16）。');
+ const c=await renderText('Fig 14: ScrubPAD loaded with deposition',terms,noModel);
+ assert.equal(c.text,'圖 14：沾有沉積物的清潔研磨墊（ScrubPAD）');
+ const unknown=await renderText('As ScrubPAD begins to load up with deposition, pull across dampened UltraSOLV® Sponge to unload the carrier',terms,async()=>null);
+ assert.equal(unknown.untranslated,true);
+});

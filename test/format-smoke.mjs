@@ -33,6 +33,8 @@ for(let i=0;i<2;i++){
    p.drawText('1. Scope ............................................ 1',{x:24,y:310,font:latin,size:12});
    p.drawText('2. Table of Contents ............................ 2',{x:24,y:294,font:latin,size:12});
    p.drawText('CHAMBER BEFORE PM',{x:34,y:171,font:latin,size:9});
+   p.drawText('Fig 14:',{x:156,y:270,font:latin,size:10});
+   p.drawText('ScrubPAD loaded with deposition',{x:156,y:256,font:latin,size:10});
   }
 }
 const pdf=await sample.save();
@@ -90,6 +92,7 @@ try {
    assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/除氣加熱器（Degas Heater）/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
   }else{
    assert.match(translated.join('\n'),/1\. 適用範圍 ······ 1\n2\. 目錄 ······ 2/u);
+   assert.match(translated.join(' '),/圖 14：沾有沉積物的清潔研磨墊（ScrubPAD）/u);
    const cmp=await PDFDocument.load(bytes);
    assert.equal(cmp.getPageCount(),2);
    for(const pg of cmp.getPages())assert.deepEqual(pg.getSize(),{width:370,height:420});

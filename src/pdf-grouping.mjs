@@ -31,3 +31,11 @@ export function isPdfWrappedReference(prior,run){
 
 // A row ending in a printed page reference is not a wrapped paragraph.
 export const isPdfContentsRow=text=>/\p{L}.*(?:[.·‧]\s*){5,}\d{1,4}\s*$/u.test(text.trim());
+
+export function isPdfCaptionContinuation(prior,run){
+ const dy=prior.y-run.y;
+ return /^fig(?:ure)?s?\.?\s+\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*[:：]$/iu.test(prior.text.trim())
+   &&Math.abs(prior.x-run.x)<=8&&Math.abs(prior.h-run.h)<=2.5&&dy>=prior.h*.7&&dy<=prior.h*1.65
+   &&/^[A-Za-z][^\n]{4,170}$/u.test(run.text.trim())
+   &&!/^\s*(?:step\b|note\b|fig(?:ure)?\b|warning\b|caution\b|\d|press\b|remove\b|do\s+not\b)/iu.test(run.text);
+}

@@ -403,3 +403,12 @@ test('known document title translates SOP while keeping the equipment maker name
  const a=await renderText('Tencor Profilometer SOP',fab,()=>{throw Error('Do not guess a known equipment heading');});
  assert.equal(a.text,'Tencor 輪廓儀操作規程（Profilometer SOP）');
 });
+
+test('standalone figure IDs can reconnect to the next aligned caption but not another column',async()=>{
+ const {isPdfCaptionContinuation}=await import('../src/pdf-grouping.mjs');
+ const a={x:95,y:400,w:44,h:10,text:'Fig 42 & 43:'};
+ const b={x:97,y:386,w:220,h:11,text:'ScrubWRIGHT Pen cleaning tight grooves along the top'};
+ assert.equal(isPdfCaptionContinuation(a,b),true);
+ assert.equal(isPdfCaptionContinuation(a,{...b,x:300}),false);
+ assert.equal(isPdfCaptionContinuation(a,{...b,text:'Step 5: Remove hardware'}),false);
+});
