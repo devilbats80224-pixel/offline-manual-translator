@@ -1,5 +1,6 @@
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
+import {prefetchImagePages} from './image-prefetch.mjs';
 import {openEngine} from './engine.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
@@ -12,6 +13,7 @@ import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const $=id=>document.getElementById(id);
 const LIMIT=6;
+let pendingImagePrefetch=null;
 let viewSide='translation', compareJob=null, compareTicket=0, repairDraft=null, regionBusy=false;
 let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=false, lastPreset='auto', seq=0;
 const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
@@ -323,10 +325,27 @@ async function addFiles(files){
 }
 async function runBatch(eligible){
   cancelled=false;
-  await translateJobs(eligible);
-  if($('status').dataset.bad!=='true'&&!cancelled&&!$('page-step').checked)for(const j of eligible.filter(awaitingImages)){
-    await translateImages(j);
-    if(cancelled||$('status').dataset.bad==='true')break;
+  const j=eligible.length===1?eligible[0]:null;
+  const stamp=j&&activeGlossary(j);
+  const usePrefetch=!__LITE__&&j&&j.doc?.hasEnglish!==false&&!$('page-step').checked&&!finished(j)&&awaitingImages(j);
+  const first=usePrefetch&&j.imageGlossary===stamp?j.imageSections.length+1:1;
+  const prefetch=usePrefetch?prefetchImagePages(async(emit,signal)=>{
+    for(let start=first;start<=j.doc.sections.length&&!signal.aborted;start+=4)
+      await scanImageRange(j,start,Math.min(start+3,j.doc.sections.length),(index,data)=>{
+        $('progress').dataset.prefetchedImage=String(index);
+        emit(index,data);
+      },()=>signal.aborted);
+  }):null;
+  pendingImagePrefetch=prefetch;
+  try{
+    await translateJobs(eligible);
+    if($('status').dataset.bad!=='true'&&!cancelled&&!$('page-step').checked)for(const job of eligible.filter(awaitingImages)){
+      await translateImages(job,job===j?prefetch:null);
+      if(cancelled||$('status').dataset.bad==='true')break;
+    }
+  }finally{
+    await prefetch?.close();
+    if(pendingImagePrefetch===prefetch)pendingImagePrefetch=null;
   }
 }
 $('file').addEventListener('change',e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';addFiles(files);});
@@ -389,22 +408,28 @@ async function translateJobs(selection=jobs){
   finally{running=null;halt=null;redraw();}
 }
 $('go').onclick=()=>runBatch(jobs);
-$('stop').onclick=()=>{cancelled=true;halt?.abort();};
-async function translateImages(j){
+$('stop').onclick=()=>{cancelled=true;halt?.abort();pendingImagePrefetch?.cancel();};
+async function scanImageRange(job,first,last,consume,stopped){
+ let worker;
+ try{
+  await job.doc.scanIllustrations(async(c,mode)=>{
+    worker??=await openOCR();
+    return worker.recognize(c,mode);
+  },first,last,consume,stopped);
+ }finally{await worker?.close();}
+}
+async function translateImages(j,prefetch=null){
   if(__LITE__||loading||running||!session||!j?.doc?.scanIllustrations)return;
   const stamp=activeGlossary(j);
   let terms;try{terms=parseGlossary(stamp);}catch(e){status(e.message,true);return;}
   closeComparison();j.compareExport=null;
   if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;}
   if(j.imageSections.length===j.doc.sections.length){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
-  let worker;cancelled=false;halt=new AbortController();running=j;redraw();
+  cancelled=false;halt=new AbortController();running=j;redraw();
   try{
     const total=j.doc.sections.length, start=j.imageSections.length+1;
     const last=$('page-step').checked?start:total;
-    // Recycle the WebAssembly worker periodically on large real manuals.
-    for(let page=start;page<=last&&!cancelled;page+=4){
-      status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
-      await j.doc.scanIllustrations(async(c,mode)=>{worker??=await openOCR();return worker.recognize(c,mode);},page,Math.min(page+3,last),async(index,data)=>{
+    const consume=async(index,data)=>{
         if(cancelled)return;
         const lines=[],result=[];
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);}
@@ -422,12 +447,25 @@ async function translateImages(j){
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('未翻譯；請直接核對原圖。');}
         j.imageSections.push({label,lines,result,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor}:{})});
         if(current===j)showCurrent();
-      },()=>cancelled);
-      if(worker)await worker.close();worker=null;
+    };
+    let next=start;
+    if(prefetch){
+      status('離線辨識圖片：第 '+next+' / '+total+' 頁。');
+      while(next<=last&&!cancelled){
+        const data=await prefetch.take(next);
+        if(!data||cancelled)break;
+        await consume(next++,data);
+      }
+      // On failure or cap, do not overlap two OCR workers while falling back.
+      await prefetch.close();
+    }
+    for(let page=next;page<=last&&!cancelled;page+=4){
+      status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
+      await scanImageRange(j,page,Math.min(page+3,last),consume,()=>cancelled);
     }
     status('已辨識 '+j.imageSections.length+' / '+total+' 頁。圖中文字列在繁中對照，不覆蓋原圖；辨識不清的部分仍待核對。');
   }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
-  finally{if(worker)await worker.close().catch(()=>{});running=null;halt=null;redraw();}
+  finally{running=null;halt=null;redraw();}
 }
 $('ocr').onclick=()=>translateImages(current);
 $('ocr-save').onclick=()=>{const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
