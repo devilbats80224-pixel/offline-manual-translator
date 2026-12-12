@@ -31,7 +31,8 @@ for(let i=0;i<2;i++){
   const p=sample.addPage([370,420]);
   if(i===0)p.drawText('CHAMBER AFTER PM',{x:33,y:218,font:latin,size:5.8});
   p.drawImage(graphic,{x:28,y:161,width:72,height:110});
-  p.drawText(i===0?'The Degas Heater AB-042 is shown in this figure.':'CAUTION: DO NOT tighten the screw to 2.5 N-m.',{x:24,y:330,font:latin,size:14,color:rgb(0,0,0)});
+  if(i===0)p.drawRectangle({x:24,y:326,width:312,height:20,color:rgb(1,.94,.12)});
+  p.drawText(i===0?'The Degas Heater AB-042 is shown in this figure.':'CAUTION: DO NOT tighten the screw to 2.5 N-m.',{x:24,y:330,font:latin,size:14,color:i===0?rgb(0,.34,.66):rgb(0,0,0)});
   if(i===0){
    p.drawText('1. Scope ............................................ 1',{x:24,y:310,font:latin,size:12});
    p.drawText('2. Table of Contents ............................ 2',{x:24,y:294,font:latin,size:12});
@@ -134,10 +135,10 @@ try {
    const images=d=>d.context.enumerateIndirectObjects().map(x=>x[1]).filter(p=>p instanceof PDFRawStream&&p.dict.get(PDFName.of('Subtype'))===PDFName.of('Image')).map(p=>createHash('sha256').update(p.getContents()).digest('hex'));
    const before=images(await PDFDocument.load(pdf)),after=images(cmp);
    assert.ok(before.length>0 && before.every(h=>after.includes(h)));assert.ok(after.length>before.length);
-   assert.doesNotMatch(f.suggestedFilename(),/有待排版/u,'Synthetic layout should fit');
    const layoutDownload=page.waitForEvent('download');
    await page.locator('#layout-report').click();
    const annotations=JSON.parse(await fs.readFile(await (await layoutDownload).path(),'utf8'));
+   assert.doesNotMatch(f.suggestedFilename(),/有待排版/u,JSON.stringify(annotations));
    assert.ok(annotations.some(x=>x.state==='image-caption'&&x.source==='CHAMBER BEFORE PM'&&x.translation==='保養前的腔室'),JSON.stringify(annotations));
    assert.ok(annotations.some(x=>x.state==='not-visible'&&x.source==='CHAMBER AFTER PM'),JSON.stringify(annotations));
 
@@ -160,6 +161,22 @@ try {
  const after=await page.locator('#pdf-compare-after').evaluate(x=>[x.width,x.height]);
  assert.deepEqual(before,after);
  assert.ok(before.every(x=>x>100));
+ const colorEvidence=await page.evaluate(()=>{
+   const counts=id=>{
+     const c=document.getElementById(id),cx=c.getContext('2d'),rx=c.width/370,ry=c.height/420;
+     const p=cx.getImageData(Math.floor(24*rx),Math.floor(74*ry),Math.floor(257*rx),Math.floor(20*ry)).data;
+     let blue=0,yellow=0;
+     for(let i=0;i<p.length;i+=4){
+       if(p[i]<70&&p[i+1]>40&&p[i+1]<140&&p[i+2]>120)blue++;
+       if(p[i]>230&&p[i+1]>200&&p[i+2]<80)yellow++;
+     }
+     return {blue,yellow};
+   };
+   return [counts('pdf-compare-before'),counts('pdf-compare-after')];
+ });
+ assert.ok(colorEvidence.every(v=>v.blue>30&&v.yellow>400),JSON.stringify(colorEvidence));
+ assert.ok(colorEvidence[1].yellow>=colorEvidence[0].yellow*.80,'Yellow highlight cannot disappear under the translated line');
+
  await page.locator('#pdf-compare-range').fill('26');
  assert.equal(await page.locator('#pdf-compare-stage').evaluate(x=>x.style.getPropertyValue('--split')),'26%');
  const compareStage=page.locator('#pdf-compare-stage');

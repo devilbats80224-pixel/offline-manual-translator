@@ -201,7 +201,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
   const native=renderControlSettings(source)??readProcedureZh(source);
-  if(native)return {text:native,caution:true,review:false};
+  if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);
   if(narrative)return {text:narrative,caution,review:false};
@@ -288,6 +288,14 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   for(const token of [...spans].reverse())explained=explained.slice(0,token.start)+token.value+explained.slice(token.end);
   return {text:explained,caution,review:true,untranslated:true};
 
+}
+// Revalidate saved PDF procedure text independently, without a model. Do
+// not trust a snapshot to label arbitrary operation prose as verified.
+export async function verifySavedProcedure(source,candidate,terms){
+ try{
+   const result=await renderText(source,terms,()=>{throw Error('Not a verified procedure');});
+   return result.verifiedProcedure===true&&result.text===candidate;
+ }catch{return false;}
 }
 export function draftSuffix(sections,overflowCount){
   if(overflowCount)return '_繁中_有待排版';

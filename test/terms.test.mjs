@@ -606,3 +606,23 @@ test('known numeric control statements render from the original named settings w
  const {translationIssues}=await import('../src/translation-quality.mjs');
  assert.deepEqual(translationIssues(source,a.text),[]);
 });
+test('procedure notes and setup instructions keep complete actions, generations and equipment identities',async()=>{
+ const fail=()=>{throw Error('Verified whole operation should not need a model');};
+ const a=await renderText('FOR AN ACCURATE EXPLANATION, THIS PROCEDURE REFERS TO BOTH 1ST & 3RD GENERATION DEGAS HEATER ASSEMBLYS',fab,fail);
+ assert.equal(a.text,'為了說明清楚，本程序同時涵蓋第 1 代與第 3 代的除氣加熱器總成（DEGAS HEATER ASSEMBLYS）。');
+ const b=await renderText('Using proper procedures and safety guidelines prepare AMAT Endura® Degas Chamber for wet clean',fab,fail);
+ assert.match(b.text,/依正確程序與安全規範.*應用材料.*Endura®.*除氣腔室.*濕式清潔/u);
+ const c=await renderText('Properly stage HT9423 CushionPAD on flat workstation and place lift ring on top of CushionPAD (See Fig 3)',fab,fail);
+ assert.match(c.text,/平整的工作台.*HT9423.*泡棉防護墊.*將升降環放在.*墊上.*圖 3/u);
+ const d=await renderText('Stage the protective pad to catch coolant below the unit.',fab,async()=>null);
+ assert.ok(d.untranslated);
+});
+test('only exact deterministic procedure translations can be trusted again after restore',async()=>{
+ const {verifySavedProcedure}=await import('../src/core.mjs');
+ const s='Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 & 2)';
+ const a=await renderText(s,fab,async()=>null);
+ assert.equal(a.verifiedProcedure,true);
+ assert.ok(await verifySavedProcedure(s,a.text,fab));
+ assert.equal(await verifySavedProcedure(s,a.text.replace('拆下','裝入'),fab),false);
+ assert.equal(await verifySavedProcedure('CAUTION: Adjust output without verification.','注意：不必核對輸出。',fab),false);
+});

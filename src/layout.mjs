@@ -1,3 +1,4 @@
+import {pdfInk,pdfFontTraits} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
@@ -190,7 +191,7 @@ async function pdf(buffer,progress,allowOcr){
           const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
           const firstpos=Math.min(...line.map(k=>k.transform[4]));
-          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,tr:null,put(s){this.tr=s;}});
+          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,fontNames:[...new Set(line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>k.fontName))],tr:null,put(s){this.tr=s;}});
         }
         line=[];
       }
@@ -339,13 +340,22 @@ async function pdf(buffer,progress,allowOcr){
           if(free){
             const [l,b,r,t]=free, c=document.createElement('canvas'), scale=3;
             c.width=(r-l)*scale;c.height=(t-b)*scale;
-            const g=c.getContext('2d');g.font='26px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';g.fillStyle='#193653';g.textAlign='center';g.textBaseline='middle';
-            g.fillText(translation,c.width/2,c.height/2,c.width-8);
+            const g=c.getContext('2d'),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            g.textAlign='center';g.textBaseline='middle';g.fillStyle='#141414';g.font='bold 20px '+family;
+            g.fillText('Wilshire 污染控制部門',c.width/2,c.height*.28,c.width-8);
+            g.fillStyle='#005e94';g.font='italic 23px '+family;
+            g.fillText('關鍵表面清潔',c.width/2,c.height*.73,c.width-8);
             const png=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
-            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation});}
+            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,anchor:mark,box:free});}
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
-        let whiteProof, textFreeProof;
+        let whiteProof, textFreeProof, renderedFontNames;
+        const fontKey=n=>String(n).replace(/^g_d\d+_/u,'');
+        async function loadRenderedFontNames(){
+          if(renderedFontNames)return;
+          const {items}=await originalPage.getTextContent();
+          renderedFontNames=new Map(items.filter(i=>i.fontName).map(i=>[fontKey(i.fontName),i.fontName]));
+        }
         const committedCaptions=[];
         async function getPageProof(){
           if(!whiteProof){
@@ -357,26 +367,50 @@ async function pdf(buffer,progress,allowOcr){
           }
           return whiteProof;
         }
+        async function getTextFreeProof(){
+          const proof=await getPageProof();if(!proof)return null;
+          if(!textFreeProof){
+            const clean=document.createElement('canvas');
+            clean.width=proof.proof.width;clean.height=proof.proof.height;
+            const textOps=new Set([pdfjs.OPS.showText,pdfjs.OPS.showSpacedText,pdfjs.OPS.nextLineShowText,pdfjs.OPS.nextLineSetSpacingShowText]);
+            await originalPage.render({canvas:clean,viewport:proof.pv,background:'white',
+              operationsFilter:(i,op)=>!textOps.has(op.fnArray[i])}).promise;
+            textFreeProof={canvas:clean,context:clean.getContext('2d',{willReadFrequently:true})};
+          }
+          return {...proof,clean:textFreeProof};
+        }
         async function hiddenUnderImage(t){
           if((originalPage.rotate??0)!==0||t.boxes.length>3)return false;
           const covers=({x,y,w,h})=>photoRegions.some(([l,b,r,top])=>l<=x-1&&b<=y-h*.3&&r>=x+w+1&&top>=y+h);
           if(!t.boxes.every(covers))return false;
-          const proof=await getPageProof();if(!proof)return false;
-          const {pv,proof:normal,context:normalCtx}=proof;
-          if(!textFreeProof){
-            const clean=document.createElement('canvas');clean.width=normal.width;clean.height=normal.height;
-            const textOps=new Set([pdfjs.OPS.showText,pdfjs.OPS.showSpacedText,pdfjs.OPS.nextLineShowText,pdfjs.OPS.nextLineSetSpacingShowText]);
-            await originalPage.render({canvas:clean,viewport:pv,background:'white',
-              operationsFilter:(i,op)=>!textOps.has(op.fnArray[i])}).promise;
-            textFreeProof={canvas:clean,context:clean.getContext('2d',{willReadFrequently:true})};
-          }
+          const proof=await getTextFreeProof();if(!proof)return false;
+          const {pv,proof:normal,context:normalCtx,clean}=proof;
           return t.boxes.every(b=>{
             const [x0,y0]=pv.convertToViewportPoint(b.x-1,b.y+b.h);
             const [x1,y1]=pv.convertToViewportPoint(b.x+b.w+1,b.y-b.h*.3);
             const x=Math.floor(x0),y=Math.floor(y0),w=Math.ceil(x1)-x,h=Math.ceil(y1)-y;
             if(x<0||y<0||x+w>normal.width||y+h>normal.height||w<1||h<1)return false;
-            return sameRgba(normalCtx.getImageData(x,y,w,h).data,textFreeProof.context.getImageData(x,y,w,h).data);
+            return sameRgba(normalCtx.getImageData(x,y,w,h).data,clean.context.getImageData(x,y,w,h).data);
           });
+        }
+        function traitsAt(box){
+          const styles=(box.fontNames??[]).map(n=>{
+            try{return pdfFontTraits(originalPage.commonObjs.get(renderedFontNames?.get(fontKey(n))??n));}catch{return null;}
+          });
+          return styles.length&&styles.every(q=>q&&q.bold===styles[0]?.bold&&q.italic===styles[0]?.italic)?styles[0]:null;
+        }
+        async function styleAt(box,w,h,scale){
+          const p=await getTextFreeProof();if(!p)return null;
+          const low=box.y-box.h*.22;
+          const [left,top]=p.pv.convertToViewportPoint(box.x,low+h/scale);
+          const [right,bottom]=p.pv.convertToViewportPoint(box.x+w/scale,low);
+          const x=Math.floor(left),y=Math.floor(top),rw=Math.ceil(right)-x,rh=Math.ceil(bottom)-y;
+          if(x<0||y<0||rw<1||rh<1||x+rw>p.proof.width||y+rh>p.proof.height)return null;
+          const ink=pdfInk(p.context.getImageData(x,y,rw,rh).data,p.clean.context.getImageData(x,y,rw,rh).data);
+          if(!ink)return null;
+          const traits=traitsAt(box);
+          if(!traits)return null;
+          return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
         async function addNearCaption(t,context){
           const source=t.orig.trim();
@@ -451,6 +485,9 @@ async function pdf(buffer,progress,allowOcr){
             const record={page:s.p,state:'image-overlap',reason:'譯文會蓋住原圖；改看中英閱讀版',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
+          await getPageProof();
+          await loadRenderedFontNames();
+          const styleFont=(size,style)=>(style?.italic?'italic ':'')+(style?.bold?'bold ':'')+font(size);
           let glyphs=t.tr.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
           const draw=[];
           let found=false, fittedAt, boxes=t.boxes;
@@ -460,7 +497,7 @@ async function pdf(buffer,progress,allowOcr){
             for(const box of boxes){
               const size=box.h*ratio, max=box.w*scale-.6;
               if(size<4.8||max>6400||box.h*scale>1200)break;
-              m.font=font(size);
+              m.font=styleFont(size,traitsAt(box));
               let so='';
               while(at<glyphs.length&&m.measureText(so+glyphs[at]).width<=max){so+=glyphs[at++];}
               draw.push({box,s:so.trim(),size});
@@ -494,11 +531,18 @@ async function pdf(buffer,progress,allowOcr){
           if(expanded)layout.push({page:s.p,state:'adjusted',reason:'沿原位延伸到已確認的白色留白，避開原圖及線條',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(compact)layout.push({page:s.p,state:'adjusted',reason:'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
-          for(const {box,s:line,size} of draw){
+          const styles=[];
+          for(const {box} of draw)styles.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale));
+          if(styles.some(x=>!x)){
+            const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'無法確認原行的字色或字型變化，保留原樣並列出譯文',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
+          for(const [i,{box,s:line,size}] of draw.entries()){
+            const style=styles[i];
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
             const g=c.getContext('2d');
-            g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
-            if(line){g.fillStyle='#111';g.font=font(size);g.textBaseline='alphabetic';g.fillText(line,.2,c.height*.79);}
+            g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,c.width,c.height);
+            if(line){g.fillStyle=style.ink;g.font=styleFont(size,style);g.textBaseline='alphabetic';g.fillText(line,.2,c.height*.79);}
             const png=await new Promise(r=>c.toBlob(r,'image/png'));
             if(!png)throw Error('無法排版第 '+s.p+' 頁。');
             const img=await out.embedPng(new Uint8Array(await png.arrayBuffer()));

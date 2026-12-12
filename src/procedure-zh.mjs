@@ -19,6 +19,20 @@ const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const versions=input.match(/^for an accurate explanation,\s*this procedure refers to both (\d+)(?:st|nd|rd|th)\s*(?:&|and)\s*(\d+)(?:st|nd|rd|th) generation (Degas Heater Assembl(?:y(?:s)?|ies))$/iu);
+ if(versions&&versions[1]!==versions[2]){
+   return '為了說明清楚，本程序同時涵蓋第 '+versions[1]+' 代與第 '+versions[2]+' 代的除氣加熱器總成（'+versions[3]+'）。';
+ }
+ const setup=input.match(/^using proper procedures and safety guidelines,? prepare (?:the )?(AMAT|Applied Materials) (Endura[®™]?) (Degas Chamber|Preclean Chamber) for (wet clean(?:ing)?|dry clean(?:ing)?)$/iu);
+ if(setup){
+   const [,maker,model,part,method]=setup;
+   return '依正確程序與安全規範，做好應用材料（'+maker+'）'+model+' '+(/^degas/iu.test(part)?'除氣腔室':'預清洗腔室')+'（'+part+'）'+(/^wet/iu.test(method)?'濕式':'乾式')+'清潔前的準備。';
+ }
+ const stage=input.match(/^(?:properly )?(?:stage|place) ([A-Z]{2,5}\d[A-Z0-9-]*)\s+(CushionPAD[®™]?) on (?:a |the )?flat workstation and place (?:the )?(lift ring|shield|cover) on top of (?:the )?(CushionPAD[®™]?)$/iu);
+ if(stage&&stage[2].toLowerCase().replace(/[®™]/gu,'')===stage[4].toLowerCase().replace(/[®™]/gu,'')){
+   const tool=readSupplyLabel(stage[2]),part=entities[stage[3].toLowerCase()]??(stage[3].toLowerCase()==='lift ring'?'升降環':null);
+   if(tool&&part)return '在平整的工作台上放好 '+stage[1]+' '+tool+'，再將'+part+'放在防護墊上。';
+ }
  // Scope “unload” to residue only when the sentence describes rinsing a
  // cleaning sponge and scrubbing with a named abrasive; never override cargo.
  const repeatScrub=input.match(/^repeat steps? (\d+)\s*[-–—]\s*(\d+),\s*scrubbing the remaining areas of (?:the )?(Degas Heater|heater|chamber),\s*ensuring to rinse (?:the )?(UltraSOLV[®™]? Sponge) and unload (?:the )?((?:\d+ Grit )?Diamond Scrub(?:PAD|BELT)[®™]?) as necessary$/iu);

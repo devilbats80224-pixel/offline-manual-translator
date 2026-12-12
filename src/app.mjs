@@ -2,7 +2,7 @@ import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages} from './image-prefetch.mjs';
 import {openEngine} from './engine.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction,verifySavedProcedure} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {openLayout} from './layout.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
@@ -85,7 +85,7 @@ function showQueue(){
 }
 function card(s){
   const el=document.createElement('section');
-  el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 偵測到操作指令，原格式保留英文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
+  el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
   return el;
 }
 function showCurrent(){
@@ -291,9 +291,14 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       const s=j.doc.sections[i],r=receipt[i];
       if(!s||r.label!==s.label||s.units.length!==r.lines.length||s.units.some((u,k)=>u.text!==r.lines[k]))throw Error('快照與重新匯入的原文無法逐段對上。');
     }
+    const restoreTerms=receipt.length?parseGlossary(glossary||activeGlossary(j)):null;
     for(let i=0;i<receipt.length;i++)for(const [k,u] of j.doc.sections[i].units.entries()){
-      if(preserveInstruction(u.text)){receipt[i].caution=true;j.protected=(j.protected??0)+1;}
-      else if(receipt[i].unresolved?.[k])j.incomplete=(j.incomplete??0)+1;
+      if(receipt[i].unresolved?.[k])j.incomplete=(j.incomplete??0)+1;
+      else if(preserveInstruction(u.text)){
+        receipt[i].caution=true;
+        if(j.doc.renderComparison&&await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms))u.put(receipt[i].result[k]);
+        else j.protected=(j.protected??0)+1;
+      }
       else u.put(receipt[i].result[k]);
     }
     j.sections=receipt;
@@ -382,12 +387,12 @@ async function translateJobs(selection=jobs){
               if(cancelled)throw new DOMException('已暫停','AbortError');
               pieces.push(await renderText(part,terms,x=>session.translate(x,{signal:halt.signal}),{maintenanceContext:maintenance}));
             }
-            a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution)};
+            a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution),verifiedProcedure:pieces.length===1&&pieces[0].verifiedProcedure===true};
             if(pieces.some(x=>x.untranslated)){a.untranslated=true;}
             if(cache.size<15000)cache.set(cacheKey,a);
           }
-          if(a.caution)j.protected=(j.protected??0)+1;
-          else if(a.untranslated)j.incomplete=(j.incomplete??0)+1;
+          if(a.untranslated)j.incomplete=(j.incomplete??0)+1;
+          else if(a.caution&&!(j.doc.renderComparison&&a.verifiedProcedure))j.protected=(j.protected??0)+1;
           else u.put(a.text);
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));
