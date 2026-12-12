@@ -159,3 +159,16 @@ test('joins an exact unfinished restriction across the wrap without treating a n
  assert.equal(isPdfRestrictionContinuation(first,{...next,y:416}),false);
  assert.equal(isPdfRestrictionContinuation(first,{...next,styleRuns:[{fontName:'f9'}]}),false);
 });
+
+test('stepper control wrap keeps the complete command and prohibition in the same numbered step',async()=>{
+ const {isPdfNumberedContinuation}=await import('../src/pdf-grouping.mjs');
+ const top=(text)=>({text,x:122,y:191,w:447,h:12,styleRuns:[
+   {text:'6.1.3',x:122,w:24,fontName:'plain'},{text:'Make sure',x:158,w:160,fontName:'plain'},
+   {text:'0 Exit',x:473,w:30,fontName:'bold'}
+ ]});
+ const next={text:'from the Main Menu.',x:158,y:177,w:115,h:12,styleRuns:[{fontName:'plain'}]};
+ assert.ok(isPdfNumberedContinuation(top('6.1.3 Make sure that the computer is on the Main Menu, if not select 0 Exit. Do not exit'),next));
+ assert.equal(isPdfNumberedContinuation(top('6.1.3 You may exit'),next),false);
+ assert.equal(isPdfNumberedContinuation(top('6.1.3 Do not exit'),{...next,x:210}),false);
+ assert.ok(isPdfNumberedContinuation(top('6.1.3 In the service chase behind the tool, make sure the ASML N2 is on and the ASML'),{...next,text:'vacuum pump is on.'}));
+});

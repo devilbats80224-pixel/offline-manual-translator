@@ -72,6 +72,9 @@ export function splitLong(text, limit=550) {
 }
 export function safeLabels(text,{maintenanceContext=false}={}) {
  const t=text.trim();
+ if(/^RIT SMFL$/u.test(t)||/^R\s*[·•]\s*I\s*[·•]\s*T$/u.test(t))return t;
+ if(/^Title:\s*ASML Stepper$/iu.test(t))return '名稱：ASML 步進式曝光機（Stepper）';
+ if(/^Instructions$/iu.test(t))return '操作說明';
  if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
  if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT|[A-Z])[.]?$/u.test(t))return text;
  if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';

@@ -52,6 +52,12 @@ export function readProcedureZh(text) {
    const zoom=clause.match(/^use the (ZOOM IN) or (ZOOM OUT) buttons to view an image more clearly$/iu);
    if(zoom)return (step?step+' ':'')+'可按 '+zoom[1]+'（放大）或 '+zoom[2]+'（縮小），讓影像看得更清楚。';
  }
+ if(clause){
+   const navigation=clause.match(/^make sure that the computer is on the (Main Menu),\s*if not select (0 Exit)\.\s*do not exit from the (Main Menu)$/iu);
+   if(navigation)return (step?step+' ':'')+'確認電腦目前顯示 '+navigation[1]+'（主選單）。若不在主選單，請選擇 '+navigation[2]+'。不要從主選單離開。';
+   const supply=clause.match(/^in the service chase behind the tool,\s*make sure the ASML (N2|N₂) is on and the ASML vacuum pump is on$/iu);
+   if(supply)return (step?step+' ':'')+'在機台後方的維修通道內，確認 ASML 的氮氣（'+supply[1]+'）供應已開啟，真空泵也在運轉。';
+ }
  const waitBar=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?wait\s+(?:(about|at least)\s+)?(\d{1,3}(?:\.\d+)?)\s+(seconds?|minutes?)\s+for\s+the\s+(yellow|red|green|blue)\s+bar\s+at\s+the\s+(bottom|top)\s+of\s+the\s+screen\s+to\s+disappear$/iu);
  if(waitBar){
    const [,id,estimate,value,unit,color,direction]=waitBar,qualifier=estimate?.toLowerCase();
