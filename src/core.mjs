@@ -191,6 +191,8 @@ function readNavigation(source){
  const readout=t.match(/^\d+(?:\.\d+)?\s*(?:nm|µm|μm|um|mm)\s*\/\s*\d+(?:\.\d+)?\s*(?:Å|A|nm|µm|μm|um|mm)$/u);
  if(readout)return t;
  const labels={'Stylus Force':'探針力（Stylus Force）','Contact Speed':'接觸速度（Contact Speed）',Position:'位置（Position）'};
+ const stylusXY=t.match(/^stylus\s+xy\s+position$/iu);
+ if(stylusXY)return '觸針的 XY 位置（'+t+'）';
  if(Object.hasOwn(labels,t))return labels[t];
  const opticalTitle=t.match(/^((?:Karl\s+Suss|Suss(?:\s+MicroTec)?)\s+[A-Z]{1,4}-?\d{1,4}[A-Z]?)\s+(Mask Aligner)$/iu);
  if(opticalTitle)return opticalTitle[1]+' 光罩對位機（'+opticalTitle[2]+'）';

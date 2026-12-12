@@ -19,7 +19,11 @@ const rules=[
  {term:'stylus',match:/\bstylus\b/giu,
   decide:source=>{
    const touch=/\b(?:touch\s*screen|digital pen|tablet)\b/iu.test(source);
-   const measurement=/\b(?:profilometer|profilometry|stylus force|stylus tip radius|(?:stylus|the stylus) will lower and the scan will begin|stylus scans?(?: the)? (?:wafer|surface|sample)|scan(?:s|ning)?(?: the)? (?:wafer|surface|sample))\b/iu.test(source);
+   const measurement=/\b(?:profilometer|profilometry|stylus force|stylus tip radius|stylus will lower\s*[,，]?\s+and the scan will begin|stylus scans?(?: the)? (?:wafer|surface|sample)|scan(?:s|ning)?(?: the)? (?:wafer|surface|sample))\b/iu.test(source);
+   // A short XY label can survive figure extraction with “Position” on a separate line.
+   // Explicit touchscreen context outranks this label-only hint, not other measurement evidence.
+   const xyLabel=/^\s*(?:cursor\s+)?stylus\s+xy(?:[\s-]+position)?[.:]?\s*$/iu.test(source);
+   if(!touch&&xyLabel)return '觸針';
    if(touch===measurement)return null;
    return touch?'觸控筆':'觸針';
   }},

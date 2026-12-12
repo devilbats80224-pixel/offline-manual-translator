@@ -912,3 +912,29 @@ test('Taiwan vendor names are present in both bundled glossaries, with the corre
   assert.deepEqual(seq.map(z=>z[1]),['豐美泰克國際有限公司（Foamtec International Co., Ltd.）']);
  }
 });
+
+test('profilometer XY labels and punctuated motion preserve the measuring stylus',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const {contextualTerms}=await import('../src/contextual-terms.mjs');
+ const protectScoped=source=>protect(source,contextualTerms(source,fab));
+ for(const source of [
+   'Stylus XY Position',
+   'Stylus XY',
+   'Cursor Stylus XY',
+   'The stylus will lower, and the scan will begin.',
+ ]){
+   assert.ok(protectScoped(source).seq.some(([,value])=>value.includes('觸針')),source);
+   assert.ok(translationIssues(source,'以觸控筆標示位置。').includes('stylus-not-pen'),source);
+ }
+ const ambiguous='Stylus position';
+ assert.equal(protectScoped(ambiguous).seq.some(([,value])=>value.includes('觸針')),false);
+ const touchscreen='Read the stylus XY position on the touchscreen.';
+ assert.ok(protectScoped(touchscreen).seq.some(([,value])=>value.includes('觸控筆')));
+ assert.ok(!translationIssues(touchscreen,'讀取觸控筆位置。').includes('stylus-not-pen'));
+});
+
+test('short profiler display label is translated without the model',async()=>{
+ const out=await renderText('Stylus XY Position',fab,()=>{throw Error('known label should not need the model');});
+ assert.equal(out.text,'觸針的 XY 位置（Stylus XY Position）');
+ assert.equal(out.review,false);
+});
