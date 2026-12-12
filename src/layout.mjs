@@ -226,6 +226,21 @@ async function pdf(buffer,progress,allowOcr){
       }
     }finally{await scan.destroy();}
   }
+  async function regionCanvas(pageNumber,box){
+    const work=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+    let canvas;
+    try{
+      const d=await work.promise, page=await d.getPage(pageNumber);
+      const base=page.getViewport({scale:1});
+      const scale=Math.min(5,1800/Math.max(base.width*box.w,base.height*box.h));
+      const v=page.getViewport({scale}), tx=v.width*box.x, ty=v.height*box.y;
+      canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.ceil(v.width*box.w));canvas.height=Math.max(1,Math.ceil(v.height*box.h));
+      await page.render({canvas,viewport:v,transform:[1,0,0,1,-tx,-ty],background:'white'}).promise;
+      page.cleanup();return canvas;
+    }catch(e){if(canvas)canvas.width=canvas.height=0;throw e;}
+    finally{await work.destroy();}
+  }
   async function renderComparison(pageNumber,canvases,exportBlob){
     const source=[documentBuffer.slice(0),await exportBlob.arrayBuffer()];
     for(const [i,bytes] of source.entries()){
@@ -241,7 +256,7 @@ async function pdf(buffer,progress,allowOcr){
     }
     if(canvases[0].width!==canvases[1].width||canvases[0].height!==canvases[1].height)throw Error('原文與譯文頁面尺寸不同，無法精準重疊。');
   }
-  return {sections,scanIllustrations,renderComparison,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
+  return {sections,scanIllustrations,renderComparison,regionCanvas,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});

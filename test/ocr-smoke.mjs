@@ -68,6 +68,35 @@ try{
  const both=await readFile(await (await combined).path(),'utf8');
  assert.match(both,/This is page one[.]/u);
  assert.match(both,/DEGAS HEATER/u);
+ // Draw over the bitmap on its original page; the actual bundled OCR reads
+ // the crop. A correction is local, retained in the reading download, and
+ // does not become an opaque overlay on the source PDF.
+ await pg.locator('#pdf-compare-open').click();await pg.locator('#pdf-compare-page').selectOption('2');
+ await pg.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='2',null,{timeout:35000});
+ await pg.locator('#region-mode').click();
+ const area=pg.locator('#pdf-compare-stage');
+ await area.scrollIntoViewIfNeeded();
+ const dims=await area.boundingBox();
+ await pg.mouse.move(dims.x+dims.width*.035,dims.y+dims.height*.48);
+ await pg.mouse.down();
+ await pg.mouse.move(dims.x+dims.width*.92,dims.y+dims.height*.66,{steps:6});
+ await pg.mouse.up();
+ await pg.waitForFunction(()=>document.getElementById('region-translation').value.includes('除氣加熱器'),null,{timeout:45000});
+ assert.match(await pg.locator('#region-source').inputValue(),/DEGAS HEATER/iu);
+ await pg.locator('#region-source').fill('Degas Heater');
+ await pg.locator('#region-translate').click();
+ await pg.waitForFunction(()=>document.getElementById('region-status').textContent.includes('已重翻'));
+ assert.match(await pg.locator('#region-translation').inputValue(),/除氣加熱器（Degas Heater）/u);
+ await pg.locator('#region-save').click();
+ assert.match(await pg.locator('#repair-results').textContent(),/PDF 第 2 頁 · 框選補譯/u);
+ const withRepair=pg.waitForEvent('download');await pg.locator('#reading').click();
+ assert.match(await readFile(await (await withRepair).path(),'utf8'),/PDF 第 2 頁 · 框選補譯/u);
+ const repairSaved=pg.waitForEvent('download');await pg.locator('#workspace-save').click();
+ const savedRepair=await readFile(await (await repairSaved).path());
+ await pg.close();pg=await open();await pg.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
+ await pg.locator('#workspace-open').setInputFiles({name:'fixture-repair.paperflow',mimeType:'application/octet-stream',buffer:savedRepair});
+ await until('已讀回');
+ assert.match(await pg.locator('#repair-results').textContent(),/除氣加熱器/u);
  // Synthetic Group 4 mask in a JBIG2 region, generated from the words DEGAS HEATER.
  const jbig2=Buffer.from('AAAAATAAAQAAABMAAAMgAAAAoAAAAAAAAAAAAAAAAAAAAiYAAQAAAeUAAAMgAAAAoAAAAAAAAAAAAAEmoEwGr////////////////+QyCQQPDOfIZYQhmCQIpw0zMGsGQ0uIZnEEEiDeZA8xIiKOUgF4INMIP9MhnK+D4enhP/+Hw8InEDtGYr/v4fPBgOeBsCBtUEG/ngV/PBqHgXfg3oJvSb/yGp3hvw3pPdP/f7+G9JtHurf6Pf9v2+m/r//9/fSdK1b/Sv+/vS9//3/f39v////9vS0r/9K////fH/f/9v3+////9K0r/0r///He/9////b//+vb6SuH+lf6/6+wf////7zWDZ/f9L/0rYP9K/0v5AxfsH8gYMfkDD0v/Vww49X/CX/1Yb+r+IX/+GH//C/ngapDPWrg3zwa9+eDUD//qyDTrPBmer+//4wf+P54MP/9MN/p/h/S7IZvYf//b/39v////0eDO3/R4M7/b//////9LvV3/V/3/36v/q//0vXyJ/////t6v/6v/fpetX/9X/+u3+3X///pdqr/+r/v6W2tXa/1f/6W2ji+2l///4S211dtf1f+/BLhhLq2Gl/V//FSJA4YX9hhL5Ei/IkJ+FsQtXYhfq/78Fhrq2v6v++QYZsMLXBhfr/+IgwQ7gwQiO+IjiIiIj//////////////////8AEAEAAAAAMxAAEAAAAA','base64');
  const scanned=await PDFDocument.create(),scanPage=scanned.addPage([500,500]);

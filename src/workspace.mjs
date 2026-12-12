@@ -1,3 +1,4 @@
+import {repairNotes} from './region-repair.mjs';
 const decoder=new TextDecoder();
 export const schema='paperflow-workspace-v1';
 export const fileLimit=60*1024*1024;
@@ -23,7 +24,7 @@ export async function makeWorkspace(jobs, glossary, preset){
   if(!jobs.length||jobs.length>entriesLimit)throw Error('工作快照可存 1 至 6 份。');
   const header={schema,preset,glossary:clean(glossary,85000),jobs:jobs.map(j=>{
     if(!j.file||j.file.size>fileLimit)throw Error('文件超過快照的每檔上限。');
-    return {name:workspaceName(j.file.name),bytes:j.file.size,mime:j.file.type,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:readReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000)};
+    return {name:workspaceName(j.file.name),bytes:j.file.size,mime:j.file.type,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:readReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
   })};
   const bytes=new TextEncoder().encode(JSON.stringify(header));
   const totals=jobs.reduce((a,b)=>a+b.file.size,bytes.length+4);
@@ -43,7 +44,7 @@ export async function readWorkspace(f){
     if(!Number.isSafeInteger(size)||size<1||size>fileLimit||size+offset>f.size)throw Error('快照內的文件長度不符。');
     const name=workspaceName(j.name);
     const file=new File([f.slice(offset,offset+size)],name,{type:typeof j.mime==='string'?j.mime:''});offset+=size;
-    return {file,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:readReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000)};
+    return {file,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:readReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
   });
   if(offset!==f.size)throw Error('快照有未辨識的尾端資料。');
   return {jobs,glossary:clean(h.glossary,85000),preset:['auto','litho'].includes(h.preset)?h.preset:'fab'};
