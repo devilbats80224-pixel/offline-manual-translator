@@ -260,7 +260,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const spans=tokens(source,terms);
   const raw=await call(input);
   const whole=alignWholeSentence(raw,spans);
-  if(whole!==null&&!translationIssues(source,whole,fromPage).length)return {text:whole,caution,review:false};
+  const primaryIssues=whole===null?['protected-anchor-unmatched']:translationIssues(source,whole,fromPage);
+  if(!primaryIssues.length)return {text:whole,caution,review:false};
   if(spans.length){
     const z=protect(source,terms);
     const retry=await call(input===source?z.text:expand(z.text));
@@ -286,7 +287,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   // Never translate isolated gaps: without their object or condition they can invert the operation.
   let explained=source;
   for(const token of [...spans].reverse())explained=explained.slice(0,token.start)+token.value+explained.slice(token.end);
-  return {text:explained,caution,review:true,untranslated:true};
+  return {text:explained,caution,review:true,untranslated:true,issue:primaryIssues[0]};
 
 }
 // Revalidate saved PDF procedure text independently, without a model. Do

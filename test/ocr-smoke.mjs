@@ -73,7 +73,15 @@ try{
  // Draw over the bitmap on its original page; the actual bundled OCR reads
  // the crop. A correction is local, retained in the reading download, and
  // does not become an opaque overlay on the source PDF.
- await pg.locator('#pdf-compare-open').click();await pg.locator('#pdf-compare-page').selectOption('2');
+ // Completed upload must show a real translated page and expose manual OCR without another click.
+ await pg.waitForFunction(()=>!document.getElementById('pdf-compare').hidden&&
+   document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:10_000});
+ assert.equal(await pg.locator('#pdf-compare-range').inputValue(),'0','Default preview should show the full translated page');
+ assert.ok(await pg.locator('#region-mode').isVisible());
+ assert.ok(await pg.locator('#region-mode').isEnabled());
+ await pg.locator('#pdf-compare-open').click();
+ assert.equal(await pg.locator('#pdf-compare-range').inputValue(),'50');
+ await pg.locator('#pdf-compare-page').selectOption('2');
  await pg.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='2',null,{timeout:35000});
  await pg.locator('#region-mode').click();
  const area=pg.locator('#pdf-compare-stage');
