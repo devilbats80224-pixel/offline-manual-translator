@@ -4,6 +4,7 @@ import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefe
 import {openEngine} from './engine.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
+import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout} from './layout.mjs';
 import {readSupplyLabel} from './supply-labels.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
@@ -585,7 +586,7 @@ async function translateJobs(selection=jobs){
       for(let i=j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];
-        const maintenance=maintenanceContext(s.units.map(u=>u.text));
+        const pageSources=s.units.map(u=>u.text),maintenance=maintenanceContext(pageSources);
         let caution=false,review=false;
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         for(const u of s.units){
@@ -593,7 +594,8 @@ async function translateJobs(selection=jobs){
           const conflict=catalogConflict(u.text,j.docConsumables);
           const remembered=conflict?null:findScopedCorrection(corrections,memoryScopeFor(j),u.text);
           if(remembered!==null)j.memoryHits=(j.memoryHits??0)+1;
-          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered===null?cache.get(cacheKey):{text:remembered,review:false,caution:preserveInstruction(u.text)};
+          const panelLabel=Number.isInteger(s.p)?opticalPanelLabel(pageSources,u.text):null;
+          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');

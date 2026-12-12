@@ -822,3 +822,13 @@ test('stepper identity and a main-menu interlock do not go through literal model
  const different=await renderText(text.replace('0 Exit','9 Exit'),litho,model);
  assert.notEqual(different.verifiedProcedure,true);
 });
+
+test('paired bare Load/Unload callouts use equipment verbs only in an identified optical panel',async()=>{
+ const {opticalPanelLabel=()=>null}=await import('../src/contextual-terms.mjs');
+ const figure=['Title: ASML Stepper','Reticle','Unload','Load','Starting the System'];
+ assert.equal(opticalPanelLabel(figure,'Load'),'裝載（Load）');
+ assert.equal(opticalPanelLabel(figure,'Unload'),'卸載（Unload）');
+ assert.equal(opticalPanelLabel(['Motor rating','Load','Unload'],'Load'),null);
+ assert.equal(opticalPanelLabel(figure.filter(s=>s!=='Reticle'),'Load'),null);
+ assert.equal(opticalPanelLabel(figure,'Load current'),null);
+});
