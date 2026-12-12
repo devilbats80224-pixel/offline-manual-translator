@@ -853,3 +853,24 @@ test('pre-coating surface masking never uses reticle or PPE meanings',async()=>{
  assert.ok(contextualIssues(surface,'把不噴塗的區域用光罩蓋住。').includes('wrong-mask-domain'));
  assert.equal(contextualIssues(surface,'將不噴塗的區域遮蔽。').includes('wrong-mask-domain'),false);
 });
+
+test('masking instructions keep the excluded surface, timing and example lead-in',async()=>{
+ const fallback=async()=> '把區域蓋住';
+ const cases=[
+  ['Mask surfaces that are not to be painted, such as:','請遮蔽不需上漆的表面，例如：'],
+  ['Mask areas that will not to be coated, such as:','請遮蔽不需塗佈的區域，例如：'],
+  ['Masking procedures to follow prior to applying Aero-Coat® 23:','使用 Aero-Coat® 23 前的遮蔽步驟：'],
+ ];
+ for(const [src,expected] of cases)assert.equal((await renderText(src,fab,fallback)).text,expected);
+ const reverse=await renderText('Mask areas that are to be coated, such as:',fab,fallback);
+ assert.notEqual(reverse.text,cases[1][1]);
+});
+
+test('rinse or wipe alternatives are preserved instead of conflated',async()=>{
+ const source='4.) Rinse the area with water or take a water-soaked rag and wipe up the area until it is clean.';
+ const r=await renderText(source,fab,async()=> '灌溉再清掃');
+ assert.equal(r.text,'4.) 用水沖洗該處，或用浸過水的抹布把該處擦乾淨。');
+ assert.equal(r.verifiedProcedure,true);
+ const changed=await renderText(source.replace('water or take','water and take'),fab,async()=> '待確認');
+ assert.notEqual(changed.verifiedProcedure,true);
+});

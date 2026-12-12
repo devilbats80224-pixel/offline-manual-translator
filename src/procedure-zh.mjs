@@ -58,6 +58,14 @@ export function readProcedureZh(text) {
    const supply=clause.match(/^in the service chase behind the tool,\s*make sure the ASML (N2|N₂) is on and the ASML vacuum pump is on$/iu);
    if(supply)return (step?step+' ':'')+'在機台後方的維修通道內，確認 ASML 的氮氣（'+supply[1]+'）供應已開啟，真空泵也在運轉。';
  }
+ if(clause){
+   const masking=clause.match(/^mask\s+(?:the\s+)?(areas|surfaces)\s+that\s+(?:are not to|will not(?: to)?)\s+be\s+(coated|painted)(,\s*such as\s*:)?$/iu);
+   if(masking)return (step?step+' ':'')+'請遮蔽不需'+(/^painted$/iu.test(masking[2])?'上漆':'塗佈')+'的'+(/^surfaces$/iu.test(masking[1])?'表面':'區域')+(masking[3]?'，例如：':'。');
+   const heading=clause.match(/^masking procedures(?: to follow)? prior to applying ([A-Z][A-Z\d-]{1,35}[®™℠](?:\s+[A-Z\d][A-Z\d-]{0,12})?):$/iu);
+   if(heading)return (step?step+' ':'')+'使用 '+heading[1]+' 前的遮蔽步驟：';
+ }
+ const rinseOrWipe=input.match(/^(?:(\d{1,3}[.)]{1,2})\s+)?rinse the area with water or take a water[- ]soaked rag and wipe up the area until it is clean$/iu);
+ if(rinseOrWipe)return (rinseOrWipe[1]?rinseOrWipe[1]+' ':'')+'用水沖洗該處，或用浸過水的抹布把該處擦乾淨。';
  const waitBar=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?wait\s+(?:(about|at least)\s+)?(\d{1,3}(?:\.\d+)?)\s+(seconds?|minutes?)\s+for\s+the\s+(yellow|red|green|blue)\s+bar\s+at\s+the\s+(bottom|top)\s+of\s+the\s+screen\s+to\s+disappear$/iu);
  if(waitBar){
    const [,id,estimate,value,unit,color,direction]=waitBar,qualifier=estimate?.toLowerCase();
