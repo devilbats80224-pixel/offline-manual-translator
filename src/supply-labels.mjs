@@ -41,11 +41,22 @@ function residueLabel(text){
   const tool=description(rinsed[1]),liquid=/^DI/iu.test(rinsed[2])?'去離子水（DI Water）':'超純水（UPW）';
   if(tool)return '用'+liquid+'沖洗並清除沉積物後的'+tool;
  }
- const unload=text.match(/^as\s+(?:the\s+)?(.+?)\s+begins?\s+to\s+load\s+up\s+with\s+(?:deposition|process residue),\s+pull\s+(?:it\s+)?across\s+(?:the\s+)?(lightly\s+)?dampened\s+(.+?)\s+to\s+unload\s+(?:the\s+)?(.+?)[.]?$/iu);
- if(unload&&unload[1].toLowerCase()===unload[4].toLowerCase()){
-  const tool=description(unload[1]),sponge=description(unload[3]);
-  const type=/pad/iu.test(unload[1])?'研磨墊':/belt/iu.test(unload[1])?'研磨帶':null;
-  if(tool&&sponge&&type&&/sponge$/iu.test(unload[3]))return tool+'開始沾附沉積物時，將'+type+'從'+(unload[2]?'稍微':'')+'沾濕的'+sponge+'上拉過，清掉'+(type==='研磨墊'?'墊':'帶')+'上的沉積物。';
+ const unload=text.match(/^as\s+(?:the\s+)?(.+?)\s+(begins?\s+to\s+load|loads?)\s+up\s+with\s+(?:deposition|process residue),\s+pull\s+(?:(.+?)\s+)?across\s+(?:the\s+)?(lightly\s+)?dampened\s+(.+?)\s+to\s+(?:properly\s+)?unload\s+(?:the\s+)?(.+?)[.]?$/iu);
+ if(unload){
+  const [,source,state,pulled,lightly,spongeName,unloaded]=unload;
+  const pad=source.match(/^(?:([a-z]{1,5}\d[a-z0-9-]*)\s+)?((?:\d+\s+grit\s+)?(?:diamond\s+)?scrub(pad|belt)[®™]?)$/iu);
+  const sponge=description(spongeName);
+  if(pad&&sponge&&/^ultrasolv[®™]?\s+sponge$/iu.test(spongeName)){
+   const [,sku,name,kind]=pad;
+   const canonical=x=>x.toLowerCase().replace(/[®™]/gu,'').replace(/\s+/gu,' ').trim();
+   const matches=x=>[source,name,'scrub'+kind].some(y=>canonical(y)===canonical(x));
+   const tool=description(name,sku?.toUpperCase());
+   if(tool&&matches(unloaded)&&(!pulled||/^it$/iu.test(pulled)||matches(pulled))){
+    const isPad=/^pad$/iu.test(kind),type=isPad?'研磨墊':'研磨帶';
+    const nameWithSku=(sku?sku+' ':'')+tool;
+    return nameWithSku+(/^begins?/iu.test(state)?'開始':'')+'沾附沉積物時，將'+type+'從'+(lightly?'稍微':'')+'沾濕的'+sponge+'上拉過，清掉'+(isPad?'墊':'帶')+'上的沉積物。';
+   }
+  }
  }
  return null;
 }
@@ -57,6 +68,11 @@ export function readSupplyLabel(input,exactTerms){
  if(wet){
    const part=description(wet[1]), liquid={'di water':'去離子水（DI Water）','ipa':'異丙醇（IPA）','upw':'超純水（UPW）'}[wet[2].toLowerCase()];
    if(part)return '用'+liquid+'稍微沾濕'+part+'。'+(wet[3]?'見圖 '+wet[3].split(/\s*(?:&|and|,)\s*/iu).join('、')+'。':'');
+ }
+ const wall=t.match(/^fig(?:ure)?\.?\s+(\d+[a-z]?)\s*[:：]\s*(scrubbing top portion of(?: the)? chamber walls|wiping degas chamber wall(?: clean)?)[.]?$/iu);
+ if(wall){
+  const action=/^scrubbing/iu.test(wall[2])?'刷洗腔室內壁上方。':/ clean$/iu.test(wall[2])?'把除氣腔室（Degas Chamber）內壁擦乾淨。':'擦拭除氣腔室（Degas Chamber）內壁。';
+  return '圖 '+wall[1]+'：'+action;
  }
  const paired=t.match(/^(CushionPAD[®™]?) and Degas Heater lift ring$/iu);
  if(paired)return description(paired[1])+'與除氣加熱器（Degas Heater）的升降環（Lift Ring）';
@@ -106,7 +122,8 @@ export function readSupplyLabel(input,exactTerms){
    const listed=pack[1].toLowerCase().replace(/[®™]/gu,'').trim();
    if(kind!==listed&&!['swabs','wipers'].some(k=>kind===k&&listed.endsWith(' '+k)))return null;
    if(!/(?:swabs|wipers|wipes)$/u.test(kind))return null;
-   return m[1]+m[2]+' '+name+'，每組 '+pack[2]+(/swabs$/u.test(kind)?' 支':' 片');
+   // A parenthetical count can be the line total; do not invent a per-pack count.
+   return m[1]+m[2]+' '+name+'（'+pack[2]+(/swabs$/u.test(kind)?' 支':' 片')+'）';
   });
   if(translated.every(Boolean))return translated.join(' ');
  }

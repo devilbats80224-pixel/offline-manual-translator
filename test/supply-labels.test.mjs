@@ -105,7 +105,7 @@ test('adjacent catalog and assembly names stay readable in a tight photo label',
 });
 test('consumable table keeps pack count distinct from unit quantity and preserves part numbers', async()=>{
  const a=await renderText('• (2) AB-224 MiraSWABS® (10 MiraSWABS®) • (1) XY-7 UltraSOLV® Wipers (5 wipers)',terms,noModel);
- assert.equal(a.text,'• (2) AB-224 超細纖維無塵清潔棉棒（MiraSWABS®），每組 10 支 • (1) XY-7 無塵泡棉擦拭片（UltraSOLV® Wipers），每組 5 片');
+ assert.equal(a.text,'• (2) AB-224 超細纖維無塵清潔棉棒（MiraSWABS®）（10 支） • (1) XY-7 無塵泡棉擦拭片（UltraSOLV® Wipers）（5 片）');
 });
 test('maintenance duration line retains a heading that wraps onto the next extracted block',async()=>{
  const a=await renderText('1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE® and MiraSWABS® Recovery time:',terms,noModel);
@@ -269,4 +269,38 @@ test('recognized wordmark carries a sourced Chinese company name in bilingual ou
 test('heater scrub captions name the surface being scrubbed',async()=>{
  assert.equal((await renderText('Fig 19: Scrubbing the remaining areas of Degas Heater',terms,async()=> '擦擦剩餘地區')).text,
    '圖 19：刷洗除氣加熱器（Degas Heater）剩下的部位');
+});
+
+test('residue cleaning reuses the action but retains the current procedure’s abrasive and part number',async()=>{
+ const long='As the HT4528D 280 Grit Diamond ScrubPAD begins to load up with deposition, pull ScrubPAD across dampened UltraSOLV® Sponge to properly unload ScrubPAD (See Fig 6, 7 & 8)';
+ const first='As ScrubPAD loads up with deposition, pull across the dampened UltraSOLV® Sponge to unload ScrubPAD';
+ const r=await renderText(long,terms,noModel);
+ assert.equal(r.text,'HT4528D 280 號鑽石研磨墊（Diamond ScrubPAD）開始沾附沉積物時，將研磨墊從沾濕的無塵清潔海綿（UltraSOLV® Sponge）上拉過，清掉墊上的沉積物（見圖 6、7、8）。');
+ assert.doesNotMatch(r.text,/360|卸載|HT4528D-10-1/u);
+ assert.match((await renderText(first,terms,noModel)).text,/^清潔研磨墊（ScrubPAD）沾附沉積物時/u);
+ for(const input of [long.replace('pull ScrubPAD','pull the belt'),long.replace('unload ScrubPAD','unload the wafer'),long.replace('pull ScrubPAD','pull 360 Grit Diamond ScrubPAD')]){
+   assert.equal((await renderText(input,terms,async()=>null)).untranslated,true,input);
+ }
+ for(const [sku,n,qty] of [['HT5790S-5',2,10],['HT5790S-25',1,25]]){
+  const r=await renderText('• ('+n+') '+sku+' MiraWIPES® ('+qty+' MiraWIPES®)',terms,noModel);
+  assert.equal(r.text,'• ('+n+') '+sku+' 超細纖維無塵布（MiraWIPES®）（'+qty+' 片）');
+ }
+});
+
+test('page-by-page Endura review keeps the action, restrictions, tools and targets distinct',async()=>{
+ const rows=[
+ ['Carefully place (4) to (6) standard fab wipers underneath the Degas Heater Assembly to capture any excess moisture (See Fig 9)',/4～6 片晶圓廠常用的無塵擦拭布墊在除氣加熱器總成.*下方，吸收多餘水分.*圖 9/u],
+ ['Concentrate on scrubbing only the top portion of chamber walls (the areas above heater)',/^只刷洗腔室內壁位於加熱器上方的部分。$/u],
+ ['When cleaning of Degas Heater is complete, move on to scrubbing the upper region of the Degas Chamber walls using the same technique described above; WIPE – SCRUB – WIPE (See Fig 21, 22 & 23)',/「先擦拭、再刷洗、最後再擦拭」.*腔室.*上方.*圖 21、22、23/u],
+ ['The completion of this step may take some extra time, as these grooves probably have not been effectively cleaned during previous PM’s.',/可能會多花一點時間.*溝槽可能沒清乾淨/u],
+ ['To complete an effective final wipe procedure of PM on the 3rd Generation Degas Heater Assembly, fold the HT4790 UltraSOLV® Foam Wiper into quarters, lightly dampen with IPA and pull across entire surface of Degas Heater Assembly (See Fig 73 & 74)',/HT4790.*對摺兩次.*稍微沾濕.*異丙醇.*整個表面.*圖 73、74/u],
+ ];
+ for(const [source,zh] of rows){
+  const r=await renderText(source,terms,noModel);
+  assert.match(r.text,zh,source);
+ }
+ for(const source of ['Concentrate on scrubbing only the bottom portion of chamber walls (the areas above heater)','Carefully place (8) to (6) standard fab wipers underneath the Degas Heater Assembly to capture any excess moisture']){
+   assert.equal((await renderText(source,terms,async()=>null)).untranslated,true);
+ }
+ assert.equal((await renderText('Fig 19: Wiping Degas chamber wall clean',terms,noModel)).text,'圖 19：把除氣腔室（Degas Chamber）內壁擦乾淨。');
 });

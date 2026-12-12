@@ -59,6 +59,7 @@ try{
   'https://www.findcompany.com.tw/trademark/00829274_086064626');
  assert.match(await names.textContent(),/Wilshire 污染管制部.*職能翻譯/u);
  assert.match(await page.locator('#reference-procedures').textContent(),/先刷洗再擦拭/u);
+ assert.match(await page.locator('#reference-procedures').textContent(),/清潔研磨墊或研磨帶.*不帶入別份手冊的料號或號數/u);
  for(const id of ['repeat-enabled','learning-collect','memory-enabled']){
    assert.equal(await page.locator('#'+id).isChecked(),false,'Fresh hosted use must not save document text by default: '+id);
  }
@@ -70,11 +71,13 @@ try{
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),image=await pdf.embedPng(Buffer.from(bmp,'base64'));
  const pg=pdf.addPage([500,360]);
  pg.drawText('Coil',{x:50,y:300,size:18,font});
+ pg.drawText('Concentrate on scrubbing only the top portion of chamber walls (the areas above heater)',{x:50,y:230,size:9,font});
  pg.drawImage(image,{x:45,y:100,width:410,height:74});
  const input=await pdf.save();
 
  await select(page,'fresh-computer-private-marker.pdf',input);
  assert.match(await page.locator('#results').textContent(),/線圈/u);
+ assert.match(await page.locator('#results').textContent(),/只刷洗腔室內壁位於加熱器上方的部分。/u);
  assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu,'OCR must have captured source data for this privacy test to count');
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:12000});
  assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
