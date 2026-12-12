@@ -495,7 +495,7 @@ test('neighboring optical sentence cannot trigger an unrelated mask; mixed sense
 test('scrubbing residue is cleared from an abrasive without changing wafer unload',async()=>{
  const fail=()=>{throw Error('Verified procedure grammar should not need a model');};
  const q=await renderText('Repeat steps 7 – 13, scrubbing the remaining areas of the Degas Heater, ensuring to rinse UltraSOLV® Sponge and unload 360 Grit Diamond ScrubPAD as necessary (See Fig 19)',fab,fail);
- assert.match(q.text,/步驟 7～13.*擦洗.*除氣加熱器.*沖洗.*UltraSOLV® Sponge.*360.*Diamond ScrubPAD.*沉積物.*圖 19/u);
+ assert.equal(q.text,"重複步驟 7～13，用 360 號鑽石研磨墊（Diamond ScrubPAD）刷洗除氣加熱器（Degas Heater）剩下的部位。視需要沖洗無塵清潔海綿（UltraSOLV® Sponge），也把研磨墊沾到的沉積物清掉（見圖 19）。");
  assert.doesNotMatch(q.text,/卸載/u);
  const wafer=await renderText('Unload the wafer.',fab,fail);
  assert.match(wafer.text,/卸載.*晶圓/u);
