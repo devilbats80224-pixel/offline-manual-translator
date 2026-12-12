@@ -105,6 +105,7 @@ try{
    })}});
  });
  await learning.goto(pathToFileURL(name).href);
+ for(const id of ['memory-enabled','learning-collect'])await learning.locator('#'+id).evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
  const sentence='The transparent cover stays in its original position.';
  const confirmed='透明外蓋保持原位。';
  async function memoryFixture(filename,module,body,novel,known){
@@ -235,6 +236,12 @@ try{
  assert.ok(rinsePdf.getPages()[0].node.Resources().lookup(PDFName.of('XObject')));
  assert.doesNotMatch(await learning.locator('#status').textContent(),/操作指令保留英文/u);
 
+ await learning.locator('#memory-clear').dispatchEvent('click');
+ await learning.locator('#learning-clear').dispatchEvent('click');
+ await learning.reload();
+ assert.match(await learning.locator('#memory-count').textContent(),/本機 0 筆/u);
+ assert.match(await learning.locator('#learning-count').textContent(),/本機 0 筆/u);
+ assert.deepEqual(await learning.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled'))),[]);
  assert.deepEqual(attempted,[]);
  console.log('SCOPED MEMORY: known exact text reused across PDFs without model call; other module did not reuse');
  console.log('LAYOUT AND RESUME: local workflow verified');

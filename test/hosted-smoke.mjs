@@ -12,9 +12,6 @@ const tmp=await mkdtemp(resolve('dist/.hosted-'));
 const output=join(tmp,'pages');
 await stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40));
 const full=join(output,'index.html'), bytes=(await stat(full)).size;
-const pdf=await PDFDocument.create(), font=await pdf.embedFont(StandardFonts.Helvetica);
-pdf.addPage([500,280]).drawText('Degas Heater',{x:50,y:160,size:18,font});
-const input=await pdf.save();
 const paths=[];
 const server=createServer((req,res)=>{
   paths.push({method:req.method,path:req.url});
@@ -27,46 +24,87 @@ const server=createServer((req,res)=>{
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
 const url='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
-let browser;
-try{
- browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-component-update','--disable-sync']});
- const ctx=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});
- const page=await ctx.newPage(),unexpected=[],errors=[];
+let ctx;
+const unexpected=[],errors=[],profile=join(tmp,'isolated-profile');
+const reopen=async()=>{
+ await ctx?.close();
+ ctx=await chromium.launchPersistentContext(profile,{executablePath:process.env.CHROME_PATH,headless:true,acceptDownloads:true,serviceWorkers:'block',
+   args:['--disable-background-networking','--disable-component-update','--disable-sync']});
  await ctx.route(/^https?:/u,r=>{
    const req=r.request();
    if(req.method()==='GET'&&req.url()===url&&req.isNavigationRequest())return r.continue();
    unexpected.push(req.method()+' '+new URL(req.url()).origin);return r.abort();
  });
+ const page=ctx.pages()[0]??await ctx.newPage();
  page.on('pageerror',e=>errors.push(e.message));
  assert.ok((await page.goto(url,{timeout:90000})).ok());
- assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
+ return page;
+};
+const privateKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled')));
+const select=async(page,name,input)=>{
  await ctx.setOffline(true);
- await page.locator('#file').setInputFiles({name:'fresh-computer.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
+ await page.locator('#file').setInputFiles({name,mimeType:'application/pdf',buffer:Buffer.from(input)});
  await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status').dataset.bad==='true',null,{timeout:90000});
  assert.equal(await page.locator('.doc-tab').getAttribute('data-stage'),'ready',await page.locator('#status').textContent());
- assert.match(await page.locator('#results').textContent(),/除氣加熱器/u);
+};
+try{
+ let page=await reopen();
+ assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
+ for(const id of ['repeat-enabled','learning-collect','memory-enabled']){
+   assert.equal(await page.locator('#'+id).isChecked(),false,'Fresh hosted use must not save document text by default: '+id);
+ }
+ const bmp=await page.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=1000;c.height=180;
+   const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.fillStyle='black';g.font='64px sans-serif';g.fillText('DEGAS HEATER',45,104);
+   return c.toDataURL('image/png').split(',')[1];
+ });
+ const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),image=await pdf.embedPng(Buffer.from(bmp,'base64'));
+ const pg=pdf.addPage([500,360]);
+ pg.drawText('Coil',{x:50,y:300,size:18,font});
+ pg.drawImage(image,{x:45,y:100,width:410,height:74});
+ const input=await pdf.save();
+
+ await select(page,'fresh-computer-private-marker.pdf',input);
+ assert.match(await page.locator('#results').textContent(),/線圈/u);
+ assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu,'OCR must have captured source data for this privacy test to count');
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:12000});
  assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
  assert.ok(await page.locator('#region-mode').isEnabled(),'The hosted preview must expose crop translation');
  const event=page.waitForEvent('download',{timeout:30000});await page.locator('#save').click();const download=await event;
  const out=await PDFDocument.load(await readFile(await download.path()));
- assert.deepEqual(out.getPages().map(p=>p.getSize()),[{width:500,height:280}]);
+ assert.deepEqual(out.getPages().map(p=>p.getSize()),[{width:500,height:360}]);
+ assert.deepEqual(await privateKeys(page),[],'Default session must not retain source filename, text or OCR');
+ await page.locator('#memory-import').setInputFiles({name:'room-only.json',mimeType:'application/json',
+   buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{scope:'fab',source:'The transparent cover stays in its original position.',translation:'透明外蓋保持原位。'}]}))});
+ await page.waitForFunction(()=>document.getElementById('memory-status').textContent.length>0,null,{timeout:8000});
+ assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
+ assert.deepEqual(await privateKeys(page),[],'A manual import without opt-in must remain session-only');
+
+ page=await reopen();
+ assert.deepEqual(await privateKeys(page),[],'No document-derived records may survive a real browser restart');
+ assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
+ await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
+ await select(page,'explicit-repeat-opt-in.pdf',input);
  await page.waitForFunction(()=>Boolean(localStorage.getItem('paperflow.private-repeat.v1')),null,{timeout:8000});
- await ctx.setOffline(false);
- const again=await ctx.newPage();
- again.on('pageerror',e=>errors.push(e.message));
- assert.ok((await again.goto(url,{timeout:90000})).ok());
+
+ const again=await reopen();
+ assert.equal(await again.locator('#repeat-enabled').isChecked(),true);
  await ctx.setOffline(true);
  await again.locator('#file').setInputFiles({name:'renamed-same-original.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
  await again.waitForFunction(()=>document.getElementById('status').textContent.includes('已沿用這份原檔'),null,{timeout:9000});
  assert.ok(await again.locator('#prep').isEnabled(),'No attempt to initialize the language model for identical bytes');
  await again.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:12000});
  assert.ok(await again.locator('#save').isEnabled());
- assert.match(await again.locator('#results').textContent(),/除氣加熱器/u);
- assert.deepEqual(paths,[{method:'GET',path:'/offline-manual-translator/'},{method:'GET',path:'/offline-manual-translator/'}]);
+ assert.match(await again.locator('#ocr-results').textContent(),/DEGAS HEATER/iu);
+ await again.locator('#repeat-clear').dispatchEvent('click');
+ await again.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+ page=await reopen();
+ assert.deepEqual(await privateKeys(page),[],'Cleared samples must not return when the browser restarts');
+ assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
+ assert.deepEqual(paths,Array.from({length:4},()=>({method:'GET',path:'/offline-manual-translator/'})));
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
- console.log(process.platform+' hosted subpath: cold browser, one GET per navigation, offline PDF translation, download and identical-file reuse passed');
+ console.log(process.platform+' hosted subpath: default no-save across browser restart; offline OCR, preview, download, opt-in reopen and clear passed');
 }finally{
- try{await browser?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
+ try{await ctx?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
 }

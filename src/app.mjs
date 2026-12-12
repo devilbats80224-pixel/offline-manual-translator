@@ -24,10 +24,20 @@ $('terms').value=glossarySeed;
 const localCache=new Map();
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
 const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?.includes(':')?j.correctionScope:fileCorrectionScope(scopeFor(j),j?.doc?.fileDigest);
-let corrections=[];
-try{const cached=localStorage.getItem(memoryKey);if(cached)corrections=readCorrections(cached);}catch{}
-let learning=[],learningDirty=false;
-try{const stored=localStorage.getItem(learningKey);if(stored)learning=readLearningQueue(stored);}catch{}
+// A fresh browser never retains or reads document-derived text unless the
+// owner opts in for that specific feature. Imported corrections are usable in
+// this tab regardless; they are not saved by merely importing them.
+function storageOption(id,key){
+ const checkbox=$(id), pref=key+'.enabled';
+ try{checkbox.checked=localStorage.getItem(pref)==='on';}catch{checkbox.checked=false;}
+ return {checkbox, write(){try{localStorage.setItem(pref,checkbox.checked?'on':'off');}catch{}}};
+}
+function loadOptIn(key,parse){
+ try{const stored=localStorage.getItem(key);return stored?parse(stored):[];}catch{return [];}
+}
+const memoryOption=storageOption('memory-enabled',memoryKey), learningOption=storageOption('learning-collect',learningKey);
+let corrections=memoryOption.checkbox.checked?loadOptIn(memoryKey,readCorrections):[];
+let learning=learningOption.checkbox.checked?loadOptIn(learningKey,readLearningQueue):[],learningDirty=false;
 const learningLabels={
  'unknown-identifier':'識別碼／料號待確認', 'protected-anchor-unmatched':'術語或識別碼對不上',
  'missing-condition':'前置條件需確認', 'number-mismatch':'數字需核對',
@@ -51,7 +61,7 @@ function recordLearning(j,page,hints){
  learning=addLearningHints(learning,hints,{file:j.file.name,page});learningDirty=true;
 }
 function persistLearning(){
- if(learningDirty){
+ if(learningDirty&&learningOption.checkbox.checked){
   try{localStorage.setItem(learningKey,serializeLearningQueue(learning));$('learning-storage').textContent='待確認項目已保留在本機。';}
   catch{$('learning-storage').textContent='瀏覽器未能保存，這次仍可匯出 JSON。';}
   learningDirty=false;
@@ -59,6 +69,16 @@ function persistLearning(){
  refreshLearning();
 }
 $('learning-review').addEventListener('toggle',refreshLearning);
+learningOption.checkbox.onchange=()=>{
+ learningOption.write();learningDirty=false;
+ learning=learningOption.checkbox.checked?loadOptIn(learningKey,readLearningQueue):[];
+ $('learning-storage').textContent=learningOption.checkbox.checked?'已開啟跨次保留待確認資料。':'停止記錄；要刪掉既有資料請按清除。';
+ refreshLearning();
+};
+$('learning-clear').onclick=()=>{
+ try{localStorage.removeItem(learningKey);learning=[];learningDirty=false;refreshLearning();$('learning-storage').textContent='已清除瀏覽器中的待確認紀錄。';}
+ catch{$('learning-storage').textContent='瀏覽器未能清除待確認紀錄。';}
+};
 $('learning-export').onclick=()=>{if(learning.length)save(new Blob([serializeLearningQueue(learning)],{type:'application/json;charset=utf-8'}),'紙上工序_本機待確認清單.json');};
 function refreshMemory(){
  const legacy=corrections.filter(x=>isLegacyCorrection(x.scope)).length;
@@ -68,8 +88,21 @@ function refreshMemory(){
 }
 function saveCorrections(items){
  corrections=items;localCache.clear();refreshMemory();
+ if(!memoryOption.checkbox.checked)return false;
  try{localStorage.setItem(memoryKey,serializeCorrections(corrections));return true;}catch{return false;}
 }
+memoryOption.checkbox.onchange=()=>{
+ memoryOption.write();
+ if(memoryOption.checkbox.checked){
+   const combined=mergeCorrections(loadOptIn(memoryKey,readCorrections),corrections);
+   const persisted=combined.length&&saveCorrections(combined);
+   $('memory-status').textContent=!combined.length||persisted?'已開啟跨次保留修正。':'此瀏覽器未能保存修正。';
+ }else $('memory-status').textContent='停止跨次保存；要刪掉既有資料請按清除。';
+};
+$('memory-clear').onclick=()=>{
+ try{localStorage.removeItem(memoryKey);corrections=[];localCache.clear();refreshMemory();$('memory-status').textContent='已清除已存修正及本次匯入的修正。';}
+ catch{$('memory-status').textContent='瀏覽器未能清除修正。';}
+};
 $('memory-export').onclick=()=>{if(corrections.length)save(new Blob([serializeCorrections(corrections)],{type:'application/json;charset=utf-8'}),'紙上工序_私有修正記憶.json');};
 $('memory-md').onclick=()=>{if(corrections.length)save(new Blob([correctionsMarkdown(corrections)],{type:'text/markdown;charset=utf-8'}),'紙上工序_私有修正清單.md');};
 $('memory-import').onchange=async e=>{
@@ -79,7 +112,7 @@ $('memory-import').onchange=async e=>{
   if(f.size>2_000_000)throw Error('修正檔太大。');
   const list=readCorrections(await f.text()), before=corrections.length;
   const saved=saveCorrections(mergeCorrections(corrections,list));
-  $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆修正；已有的保留。'+(saved?'':' 此瀏覽器禁用本機記憶；本次有效，請另存檔。');
+  $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆修正；已有的保留。'+(saved?'':' 本次有效，未保存到瀏覽器；需要可匯出。');
  }catch(err){$('memory-status').textContent=err.message;}
 };
 
@@ -93,10 +126,10 @@ const termsFor=(j,stamp=activeGlossary(j))=>{
  for(const [key,value] of j.docConsumables??[])if(!terms.has(key))terms.set(key,value);
  return terms;
 };
-const repeatPref=repeatKey+'.enabled';
-try{$('repeat-enabled').checked=localStorage.getItem(repeatPref)!=='off';}catch{}
-$('repeat-enabled').onchange=()=>{
- try{localStorage.setItem(repeatPref,$('repeat-enabled').checked?'on':'off');}catch{}
+const repeatOption=storageOption('repeat-enabled',repeatKey);
+repeatOption.checkbox.onchange=()=>{
+ repeatOption.write();
+ $('repeat-note').textContent=repeatOption.checkbox.checked?'已開啟同檔快速再開。':'停止暫存；要刪掉既有資料請按清除。';
 };
 $('repeat-clear').onclick=()=>{
  try{localStorage.removeItem(repeatKey);$('repeat-note').textContent='已清除這個瀏覽器的同檔暫存。';}
@@ -117,7 +150,7 @@ async function saveRepeat(j){
  const stamp=activeGlossary(j);
  if(j.doc.hasEnglish!==false&&j.glossary!==stamp||j.autoOcr&&j.imageGlossary!==stamp)return;
  const key=await repeatLookupKey(j);
- if(!key)return;
+ if(!key||!repeatOption.checkbox.checked)return;
  try{
   const old=localStorage.getItem(repeatKey)??'';
   const packed=packRepeat(j.sections,j.imageSections??[]);
@@ -180,7 +213,7 @@ function card(s,j=null){
         if(loading||running){hint.textContent='請等目前文件處理完成。';return;}
         try{
           const persisted=saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(j),source:s.lines[Number(selector.value)],translation:translation.value}));
-          hint.textContent=persisted?'已記住。下次讀到相同原文時會直接沿用。':'本次有效。此瀏覽器不允許保存，請匯出 JSON 備份。';
+          hint.textContent=persisted?'已記住。下次讀到相同原文時會直接沿用。':'本次分頁有效，未保存到瀏覽器；需要可匯出。';
         }catch(e){hint.textContent=e.message;}
       });
       details.append(selector,translation,confirm,hint);select();
@@ -307,7 +340,7 @@ $('region-remember').onclick=()=>{
  const a=repairDraft;if(!a||regionBusy)return;
  try{
   const saved=saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(a.j),source:$('region-source').value,translation:$('region-translation').value}));
-  $('region-status').textContent=saved?'已記住這個原句和修正。相同領域、相同原句才套用。':'本次已記住；瀏覽器不保存這筆修正，可先匯出。';
+  $('region-status').textContent=saved?'已記住這個原句和修正。相同領域、相同原句才套用。':'本次已記住，未保存到瀏覽器；需要可匯出。';
  }catch(e){$('region-status').textContent=e.message;}
 };
 $('region-save').onclick=()=>{
