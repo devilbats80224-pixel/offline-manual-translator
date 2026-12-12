@@ -703,3 +703,14 @@ test('verified full consumable numbers reuse across pages and never match by pre
  const conflict=deriveConsumableTerms(sections(['HT4536D Diamond ScrubPAD','HT4536D UltraSOLV Sponge']));
  assert.equal(conflict.has('ht4536d'),false);
 });
+
+test('centered stacked maintenance completion captions merge only a confirmed noun continuation',async()=>{
+ const {isPdfStackedMaintenanceLabel}=await import('../src/pdf-grouping.mjs');
+ const a={text:'COMPLETED HOT',x:108.72,w:132.7,y:172.39,h:16.97};
+ const b={text:'PLATE PM',x:136.32,w:77.45,y:155.53,h:16.97};
+ assert.equal(isPdfStackedMaintenanceLabel(a,b),true);
+ assert.equal(isPdfStackedMaintenanceLabel(a,{...b,x:156}),false);
+ assert.equal(isPdfStackedMaintenanceLabel(a,{...b,text:'PLATE SIZE'}),false);
+ assert.equal(isPdfStackedMaintenanceLabel(a,{...b,y:110}),false);
+ assert.equal((await renderText('COMPLETED HOT PLATE PM',fab,()=>{throw Error('known heading requested model');})).text,'加熱盤（Hot Plate）保養完成');
+});

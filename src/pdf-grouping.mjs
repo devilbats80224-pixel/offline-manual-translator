@@ -40,6 +40,17 @@ export function isPdfCaptionContinuation(prior,run){
    &&!/^\s*(?:step\b|note\b|fig(?:ure)?\b|warning\b|caution\b|\d|press\b|remove\b|do\s+not\b)/iu.test(run.text);
 }
 
+// A short centered maintenance heading can wrap over lines much narrower
+// than a paragraph. Require a complete known grammatical continuation.
+export function isPdfStackedMaintenanceLabel(a,b){
+ const prior=a?.text?.trim()??'', next=b?.text?.trim()??'';
+ const sentence=prior+' '+next;
+ if(!/^COMPLETED (?:HOT PLATE|PROCESS CHAMBER) PM$/iu.test(sentence)||!/^[A-Z ]+$/u.test(sentence))return false;
+ const dy=a.y-b.y,midA=a.x+a.w/2,midB=b.x+b.w/2;
+ return a.w>=32&&b.w>=32&&Math.abs(midA-midB)<=5&&Math.abs(a.h-b.h)<=2.5
+  &&dy>=a.h*.7&&dy<=a.h*1.6;
+}
+
 // Letter-spaced/justified instructions may store every word as a separate run.
 // Only bridge a wider gap when neighboring words demonstrate the same spacing.
 // Do not change the table label, reverse-flow, or explicit line break rules.

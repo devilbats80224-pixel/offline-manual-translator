@@ -163,6 +163,7 @@ try{
  cp.drawText('HT4536DW-1 360 Grit Diamond ScrubBELT',{x:20,y:132,font:cf,size:12});
  later.drawText('HT4536D',{x:20,y:175,font:cf,size:12});
  later.drawText('HT4536DW-1',{x:20,y:130,font:cf,size:12});
+ for(const [caption,y] of [['COMPLETED HOT',83],['PLATE PM',66]])later.drawText(caption,{x:250-cf.widthOfTextAtSize(caption,16)/2,y,font:cf,size:16});
  await learning.locator('#file').setInputFiles({name:'supplier-synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from(await catalog.save())});
  await learning.waitForFunction(()=>document.getElementById('count').textContent==='正文 2 / 2',null,{timeout:12000});
  assert.match(await learning.locator('#results section').first().locator('[data-side="translation"]').textContent(),/Lam 2300 Exelan Flex 氧化物蝕刻加熱盤/u);
@@ -171,6 +172,8 @@ try{
  const laterText=await learning.locator('#results section').nth(1).locator('[data-side="translation"]').textContent();
  assert.match(laterText,/鑽石研磨墊.*HT4536D/u);
  assert.match(laterText,/鑽石研磨帶.*HT4536DW-1/u);
+ assert.match(laterText,/加熱盤（Hot Plate）保養完成/u);
+ assert.match(await learning.locator('#results section').nth(1).locator('[data-side="source"]').textContent(),/COMPLETED HOT PLATE PM/u);
  assert.equal(await learning.evaluate(()=>window.modelInputs.some(t=>t==='HT4536D'||t==='HT4536DW-1')),false);
 
  // Exact, previously approved wording may be rendered; unapproved draft
