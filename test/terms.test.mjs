@@ -626,3 +626,35 @@ test('only exact deterministic procedure translations can be trusted again after
  assert.equal(await verifySavedProcedure(s,a.text.replace('拆下','裝入'),fab),false);
  assert.equal(await verifySavedProcedure('CAUTION: Adjust output without verification.','注意：不必核對輸出。',fab),false);
 });
+
+test('reusable technical procedure patterns handle conditions and time without any model call',async()=>{
+ const forbidden=async()=>{throw Error('recognized action + condition must bypass the model');};
+ const samples=[
+  ['Wait at least 5 minutes before opening the cover.', '至少等 5 分鐘，再打開外蓋（cover）。'],
+  ['Wait 30 seconds before installing the filter.', '等 30 秒，再安裝濾芯（filter）。'],
+  ['Before opening the access panel, verify that the valve is closed.', '打開檢修面板（access panel）前，先確認閥（valve）已關閉。'],
+  ['Check that the interlock is engaged before removing the shield.', '拆下遮罩（shield）前，先確認連鎖保護（interlock）已啟用。'],
+  ['After the indicator turns off, open the cover.', '指示燈（indicator）熄滅後，打開外蓋（cover）。'],
+  ['Do not open the cover until the pressure is confirmed.', '壓力（pressure）確認前，不可打開外蓋（cover）。'],
+ ];
+ for(const profile of [fab,litho])for(const [source,want] of samples){
+   assert.deepEqual(await renderText(source,profile,forbidden),{text:want,caution:true,review:false,verifiedProcedure:true},source);
+ }
+});
+test('unrecognized bounds, connectors and hardware never use the shortcut',async()=>{
+ for(const source of [
+  'Wait no more than 5 minutes before opening the cover.',
+  'Wait 5 minutes after opening the cover.',
+  'Wait at least 5 minutes before opening the cover if pressure is stable.',
+  'After the indicator turns off, open the cover slowly.',
+  'Check that the interlock is engaged before removing the manifold.',
+  'Before opening the access panel, verify that the valve is not closed.',
+  'Before opening the access panel, verify that the pressure is closed.',
+ ]){
+   let calls=0;
+   const result=await renderText(source,fab,async()=>{calls++;return '';});
+   assert.equal(result.verifiedProcedure,undefined,source);
+   assert.ok(calls>0,source);
+   assert.equal(result.untranslated,true,source);
+ }
+});

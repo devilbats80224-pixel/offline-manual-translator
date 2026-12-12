@@ -107,11 +107,12 @@ try{
  await learning.goto(pathToFileURL(name).href);
  const sentence='The transparent cover stays in its original position.';
  const confirmed='透明外蓋保持原位。';
- async function memoryFixture(filename,module,body,novel){
+ async function memoryFixture(filename,module,body,novel,known){
    const f=await PDFDocument.create(),p=f.addPage([650,220]),font=await f.embedFont(StandardFonts.Helvetica);
    p.drawText('AMAT ENDURA PVD '+module+' CHAMBER PM PROCEDURE:',{x:20,y:180,font,size:12});
    p.drawText(body,{x:20,y:140,font,size:12});
    if(novel)p.drawText(novel,{x:20,y:100,font,size:12});
+   if(known)p.drawText(known,{x:20,y:60,font,size:12});
    return {name:filename,mimeType:'application/pdf',buffer:Buffer.from(await f.save())};
  }
  await learning.locator('#file').setInputFiles(await memoryFixture('first-memory.pdf','DEGAS',sentence));
@@ -123,10 +124,14 @@ try{
  await learning.getByRole('button',{name:'記住已校對譯文'}).click();
  await learning.getByText('已記住。下次讀到相同原文時會直接沿用。',{exact:true}).waitFor();
  const newSentence='A second instruction is present in the new file.';
- await learning.locator('#file').setInputFiles(await memoryFixture('second-memory.pdf','DEGAS',sentence,newSentence));
+ const knownProcedure='Wait at least 5 minutes before opening the cover.';
+ await learning.locator('#file').setInputFiles(await memoryFixture('second-memory.pdf','DEGAS',sentence,newSentence,knownProcedure));
  await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('second-memory.pdf')));
  assert.equal(await learning.locator('#progress').getAttribute('data-memory-hits'),'1','One exact approved segment must be used across different PDFs');
  assert.match(await learning.locator('#results').textContent(),/透明外蓋保持原位/u);
+ assert.match(await learning.locator('#results').textContent(),/至少等 5 分鐘，再打開外蓋/u);
+ assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),knownProcedure),false,'Recognized conditions and timing must be handled without the model');
+ assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),newSentence),true,'Unknown text must still reach the translator');
  assert.equal(await learning.evaluate(s=>window.modelInputs.filter(x=>x===s).length,sentence),1,'Approved repeat must bypass the model');
  await learning.locator('#file').setInputFiles(await memoryFixture('other-module.pdf','PRECLEAN',sentence,'A third instruction is present.'));
  await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('other-module.pdf')));

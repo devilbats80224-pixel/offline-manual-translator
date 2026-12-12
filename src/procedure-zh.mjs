@@ -1,3 +1,4 @@
+import {renderMaintenancePattern} from './maintenance-patterns.mjs';
 import {readSupplyLabel} from './supply-labels.mjs';
 // Only rewrite recognized clauses. Unknown verbs or qualifications go to the draft translator.
 const entities={
@@ -19,6 +20,8 @@ const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const pattern=renderMaintenancePattern(input);
+ if(pattern)return pattern;
  const versions=input.match(/^for an accurate explanation,\s*this procedure refers to both (\d+)(?:st|nd|rd|th)\s*(?:&|and)\s*(\d+)(?:st|nd|rd|th) generation (Degas Heater Assembl(?:y(?:s)?|ies))$/iu);
  if(versions&&versions[1]!==versions[2]){
    return '為了說明清楚，本程序同時涵蓋第 '+versions[1]+' 代與第 '+versions[2]+' 代的除氣加熱器總成（'+versions[3]+'）。';
