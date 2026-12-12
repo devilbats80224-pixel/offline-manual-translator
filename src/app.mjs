@@ -7,7 +7,7 @@ import {maintenanceContext} from './translation-quality.mjs';
 import {openLayout} from './layout.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {boxFromPoints,repairNotes,repairCard} from './region-repair.mjs';
-import {memoryKey,rememberCorrection,findCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
+import {memoryKey,rememberCorrection,findScopedCorrection,detectCorrectionScope,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -20,6 +20,7 @@ const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=S
 $('terms').value=glossarySeed;
 const localCache=new Map();
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
+const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?j.correctionScope:scopeFor(j);
 let corrections=[];
 try{const cached=localStorage.getItem(memoryKey);if(cached)corrections=readCorrections(cached);}catch{}
 function refreshMemory(){
@@ -83,9 +84,33 @@ function showQueue(){
   }
   body.replaceChildren(...buttons);
 }
-function card(s){
+function card(s,j=null){
   const el=document.createElement('section');
   el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
+  if(j&&s.lines.some(line=>(line.match(/[A-Za-z]+/gu)??[]).length>=4)){
+    const details=document.createElement('details');
+    details.className='memory-review';
+    const summary=document.createElement('summary');summary.textContent='校對並記住段落';details.append(summary);
+    details.addEventListener('toggle',()=>{
+      if(!details.open||details.childElementCount>1)return;
+      const selector=document.createElement('select');selector.setAttribute('aria-label','原文段落');
+      const translation=document.createElement('textarea');translation.setAttribute('aria-label','已校對的繁中譯文');
+      const hint=document.createElement('p');hint.className='hint';hint.setAttribute('role','status');
+      const confirm=document.createElement('button');confirm.type='button';confirm.textContent='記住已校對譯文';
+      for(const [i,line] of s.lines.entries())if((line.match(/[A-Za-z]+/gu)??[]).length>=4)selector.add(new Option(line,String(i)));
+      const select=()=>{translation.value=s.result[Number(selector.value)]??'';hint.textContent='適用範圍：'+memoryScopeFor(j)+'。僅在遇到相同原文時沿用。';};
+      selector.addEventListener('change',select);
+      confirm.addEventListener('click',()=>{
+        if(loading||running){hint.textContent='請等目前文件處理完成。';return;}
+        try{
+          const persisted=saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(j),source:s.lines[Number(selector.value)],translation:translation.value}));
+          hint.textContent=persisted?'已記住。下次讀到相同原文時會直接沿用。':'本次有效。此瀏覽器不允許保存，請匯出 JSON 備份。';
+        }catch(e){hint.textContent=e.message;}
+      });
+      details.append(selector,translation,confirm,hint);select();
+    });
+    el.append(details);
+  }
   return el;
 }
 function showImageProgress(j){
@@ -104,11 +129,12 @@ function showCurrent(){
   if(compareJob&&compareJob!==j)closeComparison();
   $('filename').textContent=j?.file.name??'尚未選擇文件';
   $('notes').textContent=j?.error??(j?.doc?.notes?(($('profile').value==='auto'&&$('terms').value===defaultTerms('auto')?'辨識用語：'+(j.profile==='litho'?'黃光／量測':'共用設備／薄膜')+'。':'')+j.doc.notes):'');
-  $('results').replaceChildren(...(j?.sections??[]).map(card));
-  $('ocr-results').replaceChildren(...(j?.imageSections??[]).map(card));
-  $('repair-results').replaceChildren(...(j?.repairs??[]).map(repairCard).map(card));
+  $('results').replaceChildren(...(j?.sections??[]).map(s=>card(s,j)));
+  $('ocr-results').replaceChildren(...(j?.imageSections??[]).map(s=>card(s)));
+  $('repair-results').replaceChildren(...(j?.repairs??[]).map(repairCard).map(s=>card(s)));
   $('progress').max=j?.doc?.sections.length??1;
   $('progress').value=j?.sections.length??0;
+  $('progress').dataset.memoryHits=String(j?.memoryHits??0);
   $('count').textContent='正文 '+(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
   showImageProgress(j);
   const layout=j?.layout??[];
@@ -204,7 +230,7 @@ $('region-translate').onclick=async()=>{
 $('region-remember').onclick=()=>{
  const a=repairDraft;if(!a||regionBusy)return;
  try{
-  const saved=saveCorrections(rememberCorrection(corrections,{scope:scopeFor(a.j),source:$('region-source').value,translation:$('region-translation').value}));
+  const saved=saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(a.j),source:$('region-source').value,translation:$('region-translation').value}));
   $('region-status').textContent=saved?'已記住這個原句和修正。相同領域、相同原句才套用。':'本次已記住；瀏覽器不保存這筆修正，可先匯出。';
  }catch(e){$('region-status').textContent=e.message;}
 };
@@ -299,6 +325,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   try{
     j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__});
     j.profile=detectDocumentProfile(j.doc.sections);
+    j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
     for(let i=0;i<receipt.length;i++){
       const s=j.doc.sections[i],r=receipt[i];
       if(!s||r.label!==s.label||s.units.length!==r.lines.length||s.units.some((u,k)=>u.text!==r.lines[k]))throw Error('快照與重新匯入的原文無法逐段對上。');
@@ -383,7 +410,7 @@ async function translateJobs(selection=jobs){
     for(const j of pending){
       const stamp=activeGlossary(j),terms=parseGlossary(stamp);
       let cache=localCache.get(stamp);if(!cache){cache=new Map();localCache.set(stamp,cache);}
-      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.memoryHits=0;j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;redraw();
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
       for(let i=j.sections.length;i<stopAt;i++){
@@ -393,8 +420,9 @@ async function translateJobs(selection=jobs){
         let caution=false,review=false;
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         for(const u of s.units){
-          const cacheKey=String(maintenance)+u.text;
-          const remembered=findCorrection(corrections,scopeFor(j),u.text);
+          const cacheKey=JSON.stringify([memoryScopeFor(j),maintenance,u.text]);
+          const remembered=findScopedCorrection(corrections,memoryScopeFor(j),u.text);
+          if(remembered!==null)j.memoryHits=(j.memoryHits??0)+1;
           let a=remembered===null?cache.get(cacheKey):{text:remembered,review:false,caution:preserveInstruction(u.text)};
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
@@ -415,7 +443,7 @@ async function translateJobs(selection=jobs){
         const isScan=j.doc.scannedPages?.includes(s.p);
         const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};j.sections.push(entry);
         if(current===j){
-          $('results').append(card(entry));$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
+          $('results').append(card(entry,j));$('progress').dataset.memoryHits=String(j.memoryHits??0);$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
         }
         showQueue();setButtons();
         await new Promise(r=>setTimeout(r,0));
@@ -455,7 +483,7 @@ async function translateImages(j,prefetch=null){
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
           if(cancelled)return;
-          const remembered=findCorrection(corrections,scopeFor(j),x.text);
+          const remembered=findScopedCorrection(corrections,memoryScopeFor(j),x.text);
           const tr=x.kind==='reference'?{text:x.text}:remembered?{text:remembered}:await renderText(x.text,terms,y=>session.translate(y,{signal:halt.signal}));
           lines.push(x.text);result.push(tr.text);
         }

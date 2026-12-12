@@ -1,10 +1,23 @@
 import {translationIssues} from './translation-quality.mjs';
 const schema='paperflow-corrections-v1', limit=500;
 const normalize=s=>s.trim().replace(/\s+/gu,' ');
+const scopes=new Set(['fab','litho','fab:amat-endura-degas','fab:amat-endura-preclean','fab:amat-endura-transfer','fab:amat-endura-buffer']);
+const enduraModule=/^(?:(?:AMAT|Applied Materials)[®™*]?\s+)?Endura[®™*]*(?:\s+PVD)?\s+(Degas|Preclean|Transfer|Buffer)\s+Chamber(?:\s+(?:(?:PM\s+)?(?:SOP|Procedures?)|PM))?(?:\s*\(cont[’']?d\))?[:.]?$/iu;
+const scopeLabel=scope=>scope.includes(':')?'AMAT Endura／'+scope.split('-').at(-1):scope==='litho'?'黃光／量測':'共用設備／薄膜';
+export function detectCorrectionScope(sections,profile){
+ if(profile!=='fab')return profile;
+ const headings=sections.slice(0,3).flatMap(s=>s.units.slice(0,35)).flatMap(u=>u.text.split(/\r?\n/u));
+ const modules=new Set();
+ for(const heading of headings){
+   const hit=normalize(heading).match(enduraModule);
+   if(hit)modules.add(hit[1].toLowerCase());
+ }
+ return modules.size===1?'fab:amat-endura-'+[...modules][0]:profile;
+}
 export const memoryKey='paperflow.private-corrections.v1';
 function check(item){
  const {scope,source,translation}=item??{};
- if(!['fab','litho'].includes(scope)||typeof source!=='string'||source.length>1400||typeof translation!=='string'||translation.length>2200)
+ if(!scopes.has(scope)||typeof source!=='string'||source.length>1400||typeof translation!=='string'||translation.length>2200)
    throw Error('修正檔的文句或適用情境不符。');
  const original=normalize(source),zh=normalize(translation);
  if((original.match(/[A-Za-z]+/gu)??[]).length<4)throw Error('短詞請存術語詞庫；確切句子才收入修正記憶。');
@@ -20,6 +33,9 @@ export function rememberCorrection(items,entry){
 export function findCorrection(items,scope,source){
  const original=normalize(source);
  return items.find(x=>x.scope===scope&&x.source===original)?.translation??null;
+}
+export function findScopedCorrection(items,scope,source){
+ return findCorrection(items,scope,source)??(scope.includes(':')?findCorrection(items,scope.split(':')[0],source):null);
 }
 export function mergeCorrections(local,incoming){
  let list=[...local];
@@ -41,6 +57,6 @@ export function correctionsMarkdown(items){
  const safe=t=>t.replace(/[&<>]/gu,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
  return '# 私有修正清單\n\n已確認 '+items.length+' 筆。此檔供查看；要讓另一台電腦套用，請匯入 JSON 修正檔。\n\n'+items.map((entry,i)=>{
   const q=check(entry);
-  return '## '+(i+1)+' · '+(q.scope==='litho'?'黃光／量測':'共用設備／薄膜')+'\n\n原文：'+safe(q.source)+'\n\n繁中：'+safe(q.translation);
+  return '## '+(i+1)+' · '+scopeLabel(q.scope)+'\n\n原文：'+safe(q.source)+'\n\n繁中：'+safe(q.translation);
  }).join('\n\n');
 }

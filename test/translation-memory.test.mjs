@@ -21,3 +21,20 @@ test('fresh imports cannot silently replace prior choices or accept reversed or 
 test('cannot remember a reversed cleaner/cloth action as approved',()=>{
  assert.throws(()=>rememberCorrection([],{scope:'fab',source:'Apply the cleaner to the cloth.',translation:'把擦拭布塗在清潔劑上。'}),/核對/u);
 });
+
+test('a model correction must not leak to another chamber or an unknown manual',async()=>{
+ const {findScopedCorrection,detectCorrectionScope}=await import('../src/translation-memory.mjs');
+ const doc=(...text)=>[{units:text.map(text=>({text}))}];
+ const degas=detectCorrectionScope(doc('AMAT ENDURA PVD DEGAS CHAMBER PM PROCEDURE:'),'fab');
+ const preclean=detectCorrectionScope(doc('Applied Materials Endura Preclean Chamber SOP'),'fab');
+ assert.equal(degas,'fab:amat-endura-degas');
+ assert.equal(preclean,'fab:amat-endura-preclean');
+ assert.equal(detectCorrectionScope(doc('Check the Endura chamber as described above.'),'fab'),'fab');
+ assert.equal(detectCorrectionScope(doc('AMAT Endura Degas Chamber PM Procedure','AMAT Endura Preclean Chamber PM Procedure'),'fab'),'fab');
+ const learned=rememberCorrection([],{scope:degas,source:en,translation:zh});
+ assert.equal(findScopedCorrection(learned,degas,en),zh);
+ assert.equal(findScopedCorrection(learned,preclean,en),null);
+ assert.equal(findScopedCorrection(learned,'fab',en),null);
+ assert.equal(findScopedCorrection(learned,degas,'Do not check the film on the cover.'),null);
+ assert.deepEqual(readCorrections(serializeCorrections(learned)),learned);
+});
