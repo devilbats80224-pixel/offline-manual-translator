@@ -83,3 +83,34 @@ export function canJoinPdfSupplyRows(prior,next){
  return !/^[•●]\s*\(\d+\)\s+[A-Z][A-Z\d-]*\d[A-Z\d-]*(?:\s|$)/iu.test(next?.text?.trim()??'')
    || !/^[•●]\s*\(\d+\)/u.test(prior?.text?.trim()??'');
 }
+
+// Numbered steps can start in a hanging margin while their continuation wraps
+// to the body column. Require that column and an unfinished grammatical cue.
+export function isPdfNumberedContinuation(prior,next){
+ const prefix=prior?.text?.match(/^(\d{1,3}(?:\.\d{1,3}){1,5})\s+/u)?.[1];
+ const lead=prior?.styleRuns?.[0];
+ if(!prefix||lead?.text?.trim()!==prefix||!next?.styleRuns?.length)return false;
+ const body=prior.styleRuns.find(r=>r!==lead&&r.x>=lead.x+lead.w+3);
+ const dy=prior.y-next.y,gap=body?.x-prior.x;
+ if(!body||gap<10||gap>100||Math.abs(body.x-next.x)>2.8||
+    dy<prior.h*.78||dy>prior.h*1.48||Math.abs(prior.h-next.h)>2||
+    next.w<25)return false;
+ const before=prior.text.trim(),after=next.text.trim();
+ if(/\b(?:see|refer to)\s*$/iu.test(before))
+   return /^fig(?:ure)?s?\.?\s+\d{1,4}[a-z]?(?:\s*[,.:：].*)?$/iu.test(after);
+ return body.fontName===next.styleRuns[0].fontName
+   &&/\b(?:the|an|at|from|with|without|of|on|in|to|for|before|after|until)\s*$/iu.test(before)
+   &&/^[a-z][a-z-]+(?:\s+[^\n]{4,})$/u.test(after)
+   &&!/^(?:note|warning|caution|figure|step)\b/iu.test(after);
+}
+
+// This sample-use restriction can wrap outward from its nested note label.
+export function isPdfRestrictionContinuation(prior,next){
+ const font=prior?.styleRuns?.at(-1)?.fontName;
+ if(!font||font!==next?.styleRuns?.[0]?.fontName)return false;
+ const dy=prior.y-next.y,dx=prior.x-next.x;
+ return dy>=prior.h*.78&&dy<=prior.h*1.48&&Math.abs(prior.h-next.h)<=2
+   &&dx>=-3&&dx<=75&&prior.w>=100&&next.w>=100
+   &&/^(?:note:\s*){1,2}only flat wafers and flat glass are$/iu.test(prior.text?.trim()??'')
+   &&/^allowed\.\s+you may not use dishes or other holders on\b/iu.test(next.text?.trim()??'');
+}

@@ -745,3 +745,67 @@ test('verified consumable types and grit stay fixed on a bill-of-materials line 
  const r=await renderText(source,map,()=>{throw Error('exact catalog row must not call the model');});
  assert.match(r.text,/HT4536D-10-1 360 號鑽石研磨墊/u);
 });
+
+test('verified UI steps carry each current wait qualifier, screen position and figure number',async()=>{
+ const {readProcedureZh}=await import('../src/procedure-zh.mjs');
+ assert.equal(readProcedureZh('6.3.5 Wait about 1 minute for the yellow bar at the bottom of the screen to disappear.'),'6.3.5 等約 1 分鐘，直到畫面下方的黃色進度條消失。');
+ assert.equal(readProcedureZh('6.3.5 Wait at least 12 seconds for the red bar at the top of the screen to disappear.'),'6.3.5 至少等 12 秒，直到畫面上方的紅色進度條消失。');
+ assert.equal(readProcedureZh('6.3.2 Place sample in the middle of the chuck. See Figure 1, Sample Loading.'),'6.3.2 將樣品放在夾盤（Chuck）中央。見圖 1（樣品裝載）。');
+ assert.equal(readProcedureZh('6.3.5 Wait at most 12 seconds for the red bar above the control panel to disappear.'),null);
+});
+
+test('profilometer tables and positive interlocks reuse only exact labels and literal readouts',async()=>{
+ const exact=[
+  ['3.1.1 None','3.1.1 無'],
+  ['4.2 Tencor Profilometer','4.2 Tencor 輪廓儀（Profilometer）'],
+  ['4.1 Wafer/Sample','4.1 晶圓／樣品'],
+  ['Stylus Force','探針力（Stylus Force）'],
+  ['Contact Speed','接觸速度（Contact Speed）'],
+  ['327um/0.1953125A','327um/0.1953125A'],
+  ['Do not remove the sample without first moving the chuck out by selecting MAN LOAD.','必須先選擇 MAN LOAD（手動裝載），等夾盤（Chuck）移出後，才能取下樣品。'],
+ ];
+ for(const [s,t] of exact){
+  const q=await renderText(s,fab,async()=>{throw Error('Verified literal supplied to model: '+s);});
+  assert.equal(q.text,t,s);
+  assert.equal(Boolean(q.untranslated),false,s);
+ }
+});
+
+test('measurement-recipe menu instructions use equipment meanings and retain button names',async()=>{
+  const rows=[
+    ['4.1 Adjust recipe parameters as needed.','4.1 視需要調整配方參數。'],
+    ['4.2 Create a new recipe.','4.2 建立新配方。'],
+    ['4.3 Go to the Recipe menu.','4.3 開啟 Recipe（配方）選單。'],
+    ['4.4 Select Save As to save your new recipe.','4.4 選擇 Save As（另存新檔），儲存剛建立的配方。'],
+    ['4.5 Click the Open button or go to the Recipe menu to open an existing recipe. See Figure 9.','4.5 按 Open（開啟）按鈕，或從 Recipe（配方）選單開啟現有配方。見圖 9。'],
+  ];
+  const fabricated=async()=> '選擇食譜';
+  for(const [src,expected] of rows){
+    const result=await renderText(src,fab,fabricated);
+    assert.equal(result.text,expected);
+    assert.equal(result.verifiedProcedure,true);
+  }
+  const negative=await renderText('4.4 Do not select Save As until the recipe is verified.',fab,fabricated);
+  assert.notEqual(negative.verifiedProcedure,true);
+  assert.notEqual(negative.text,rows[3][1]);
+});
+
+test('profilometer instructions retain material restrictions, equipment nouns and both zoom choices',async()=>{
+  const cases=[
+    ['Only flat wafers and flat glass are allowed.','僅可使用平整的晶圓或平板玻璃。'],
+    ['You may not use dishes or other holders on the stage.','不可在樣品載台（Stage）上使用皿盤或其他樣品固定座。'],
+    ['Other samples with raised points may damage the stylus.','表面有凸起的其他樣品可能損壞觸針（Stylus）。'],
+    ['Use the ZOOM IN or ZOOM OUT buttons to view an image more clearly.','可按 ZOOM IN（放大）或 ZOOM OUT（縮小），讓影像看得更清楚。'],
+  ];
+  for(const [src,expected] of cases){
+    assert.equal((await renderText(src,fab,async()=> '舞臺上的結晶')).text,expected);
+  }
+  const note='NOTE: '+cases.slice(0,3).map(r=>r[0]).join(' ');
+  const complete=await renderText(note,fab,async()=> '待確認');
+  assert.equal(complete.text,'注意：'+cases.slice(0,3).map(r=>r[1]).join(''));
+  assert.equal(complete.caution,true);
+  const added=await renderText(note+' Keep all covers closed.',fab,async()=> '待確認');
+  assert.notEqual(added.verifiedProcedure,true);
+  const changed=await renderText('Flat wafers are not allowed.',fab,async()=> '待確認');
+  assert.notEqual(changed.text,cases[0][1]);
+});

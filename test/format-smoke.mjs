@@ -40,6 +40,15 @@ for(let i=0;i<2;i++){
    p.drawText('Fig 14:',{x:156,y:270,font:latin,size:10});
    p.drawText('ScrubPAD loaded with deposition',{x:156,y:256,font:latin,size:10});
   }else{
+   p.drawText('4.3 Go to the Recipe menu.',{x:24,y:350,font:latin,size:12});
+   for(const [number,at,stem,tail] of [
+     ['6.3.2',307,'Place sample in the middle of the chuck. See','Figure 1, Sample Loading.'],
+     ['6.3.5',268,'Wait about 1 minute for the yellow bar at the','bottom of the screen to disappear.']
+   ]){
+     p.drawText(number,{x:103,y:at,font:latin,size:11});
+     p.drawText(stem,{x:142,y:at,font:latin,size:11});
+     p.drawText(tail,{x:142,y:at-13.3,font:latin,size:11});
+   }
    const sky=rgb(0,.34,.66), marker=rgb(1,1,0);
    for(const [j,line] of [
      '• (1) HT9423 CushionPAD 24” X 24”',
@@ -154,6 +163,10 @@ try {
    assert.match(translated.join('\n'),/1\. 適用範圍 ······ 1\n2\. 目錄 ······ 2/u);
    assert.match(translated.join(' '),/圖 14：沾有沉積物的清潔研磨墊（ScrubPAD）/u);
    const rows=translated.join('\n').split('\n');
+   assert.ok(rows.includes('4.3 開啟 Recipe（配方）選單。'),'Equipment menu and number must remain exact: '+JSON.stringify(rows));
+   assert.ok(rows.some(x=>x.includes('6.3.2')&&x.includes('夾盤（Chuck）中央')&&x.includes('見圖 1（樣品裝載）')),'The figure reference must stay attached to its numbered instruction: '+JSON.stringify(rows));
+   assert.ok(rows.some(x=>x.includes('6.3.5 等約 1 分鐘')&&x.includes('畫面下方的黃色進度條消失')),'The wait qualifier, position and condition must stay together on the numbered instruction: '+JSON.stringify(rows));
+
    assert.ok(rows.some(x=>x.includes('HT9423')&&x.includes('泡棉防護墊')&&!x.includes('HT4536D-10-1')),
      'Expected first consumable to keep a separate row; actual: '+rows.filter(x=>x.includes('HT9423')).join(' | '));
    assert.ok(rows.some(x=>x.includes('HT4536D-10-1')&&x.includes('360 號鑽石研磨墊')&&!x.includes('HT9423')),

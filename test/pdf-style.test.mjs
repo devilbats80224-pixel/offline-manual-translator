@@ -134,3 +134,28 @@ test('an inline underline belongs only to its exact SKU and never to the transla
  assert.deepEqual(pdfInlineSkuMarks([a],runs,{y:262.5,h:11},'用去離子水沖洗 HT47541 海綿。'),[]);
  assert.deepEqual(pdfInlineSkuMarks([a],runs,{y:262.5,h:11},'用去離子水沖洗 HT4754 或 HT4754 海綿。'),[]);
 });
+
+test('joins only the actual hanging continuation of a numbered PDF step',async()=>{
+ const {isPdfNumberedContinuation=()=>false}=await import('../src/pdf-grouping.mjs');
+ const prior={text:'6.3.2 Put the sample on the chuck. See',x:72,y:411,w:255,h:12,styleRuns:[
+  {text:'6.3.2',x:72,w:24,fontName:'f1'},{text:'Put the sample on the chuck. See',x:112,w:206,fontName:'f1'}
+ ]};
+ const ref={text:'Figure 1, Sample Loading.',x:112,y:397,w:126,h:12,styleRuns:[{text:'Figure 1, Sample Loading.',x:112,w:126,fontName:'f1'}]};
+ assert.equal(isPdfNumberedContinuation(prior,ref),true);
+ assert.equal(isPdfNumberedContinuation(prior,{...ref,styleRuns:[{...ref.styleRuns[0],fontName:'figure-link'}]}),true);
+ assert.equal(isPdfNumberedContinuation(prior,{...ref,x:406,y:311}),false);
+ assert.equal(isPdfNumberedContinuation(prior,{...ref,text:'6.3.3 Press the button.'}),false);
+ assert.equal(isPdfNumberedContinuation({...prior,text:'6.3.5 Wait for the yellow bar at the',styleRuns:[{...prior.styleRuns[0],text:'6.3.5'},prior.styleRuns[1]]}, {...ref,text:'bottom of the screen to disappear.'}),true);
+ assert.equal(isPdfNumberedContinuation({...prior,text:'6.3.2 Always tighten the knob.'}, {...ref,text:'bottom of the screen to disappear.'}),false);
+});
+
+test('joins an exact unfinished restriction across the wrap without treating a new warning as continuation',async()=>{
+ const {isPdfRestrictionContinuation=()=>false}=await import('../src/pdf-grouping.mjs');
+ const first={text:'NOTE: Only flat wafers and flat glass are',x:130,y:472,w:194,h:12,styleRuns:[{fontName:'f3'}]};
+ const next={text:'allowed. You may not use dishes or other holders on',x:79,y:458,w:240,h:12,styleRuns:[{fontName:'f3'}]};
+ assert.equal(isPdfRestrictionContinuation(first,next),true);
+ assert.equal(isPdfRestrictionContinuation(first,{...next,text:'not allowed for this test.'}),false);
+ assert.equal(isPdfRestrictionContinuation(first,{...next,x:270}),false);
+ assert.equal(isPdfRestrictionContinuation(first,{...next,y:416}),false);
+ assert.equal(isPdfRestrictionContinuation(first,{...next,styleRuns:[{fontName:'f9'}]}),false);
+});
