@@ -70,7 +70,7 @@ export function splitLong(text, limit=550) {
   if(t)out.push(t);
   return out;
 }
-export function safeLabels(text) {
+export function safeLabels(text,{maintenanceContext=false}={}) {
  const t=text.trim();
  if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
  if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT|[A-Z])[.]?$/u.test(t))return text;
@@ -82,6 +82,12 @@ export function safeLabels(text) {
  const hotPlate=t.match(/^Lam\s+2300\s+Exelan\s+Flex\s+(Oxide\s+Etch\s+)?Hot\s+Plate(?:\s+(PM\s+Procedure)(\s*\(Cont[’']?d\))?)?\s*(:)?$/iu);
  if(hotPlate)return 'Lam 2300 Exelan Flex '+(hotPlate[1]?'氧化物蝕刻':'')+'加熱盤（Hot Plate）'+(hotPlate[2]?'預防保養流程':'')+(hotPlate[3]?'（續）':'')+(hotPlate[4]?'：':'');
  if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+\d{6,8}\.docx$/iu.test(t))return t;
+ if(/^Hot\s+Plate$/iu.test(t))return '加熱盤（Hot Plate）';
+ if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch$/iu.test(t))return 'Lam 2300 Exelan Flex 氧化物蝕刻';
+ if(/^Lam\s+2300\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+Kit\s+PM\s+Kit\s+P\/N:$/iu.test(t))return 'Lam 2300 氧化物蝕刻加熱盤（Hot Plate）保養套件，料號：';
+ if(maintenanceContext&&/^HT4500-LAMHP1$/iu.test(t))return t;
+ if(/^Improved tool recovery$/iu.test(t))return '改善機台恢復';
+ if(/^Using IPA$/iu.test(t))return '使用異丙醇（IPA）';
  const duration=t.match(/^(?:(Recovery time):\s*)?(\d+(?:\.\d+)?)(?:\s*(?:to|[-–])\s*(\d+(?:\.\d+)?))?\s+(hours?|minutes?|seconds?)\.?$/iu);
  if(duration){
    const unitName=duration[4].toLowerCase().startsWith('hour')?'小時':duration[4].toLowerCase().startsWith('minute')?'分鐘':'秒';
@@ -215,7 +221,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     const prerequisite='未先去除光阻（'+rule[3]+'），不得裝載光罩（'+rule[2]+'）。';
     return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
   }
-  const safe=readSupplyLabel(source)??safeLabels(source);
+  const safe=readSupplyLabel(source)??safeLabels(source,{maintenanceContext:fromPage});
   if(safe!==null)return {text:safe,caution,review:false};
   const label=catalogIdentity(source,terms);
   if(label!==null)return {text:label,caution,review:false};

@@ -194,3 +194,17 @@ test('maintenance headings retain Lam variant, process and continuation without 
  const changed=await renderText('LAM 2300 EXELAN FLEX METAL ETCH HOT PLATE',terms,async()=>null);
  assert.equal(changed.untranslated,true,'Do not apply oxide labels to another recipe');
 });
+
+test('short maintenance labels and exact kit codes are translated or retained deterministically',async()=>{
+ for(const [source,zh] of [
+  ['HOT PLATE','加熱盤（Hot Plate）'],
+  ['LAM 2300 EXELAN FLEX OXIDE ETCH','Lam 2300 Exelan Flex 氧化物蝕刻'],
+  ['LAM 2300 OXIDE ETCH HOT PLATE PM KIT PM Kit P/N:','Lam 2300 氧化物蝕刻加熱盤（Hot Plate）保養套件，料號：'],
+  ['IMPROVED TOOL RECOVERY','改善機台恢復'],
+  ['using IPA','使用異丙醇（IPA）'],
+  ['MiraWIPES® and MiraSWABS®','超細纖維無塵布（MiraWIPES®）與超細纖維無塵清潔棉棒（MiraSWABS®）'],
+ ]){
+   assert.equal((await renderText(source,terms,noModel)).text,zh,source);
+ }
+ assert.equal((await renderText('HT4500-LAMHP1',terms,noModel,{maintenanceContext:true})).text,'HT4500-LAMHP1');
+});

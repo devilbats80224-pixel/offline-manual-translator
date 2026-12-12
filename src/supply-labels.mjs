@@ -85,6 +85,8 @@ export function readSupplyLabel(input){
   const names=raw.split(/,?\s+and\s+|,\s*/iu).map(x=>description(x));
   if(names.length>1&&names.every(Boolean))return '作業時間 '+withTools[1]+' 小時，使用'+names.join('、')+'。'+(recovery?'機台恢復時間：'+(recovery[1]?recovery[1]+' 小時。':''):'');
  }
+ const pairedWipers=t.match(/^(MiraWipes?[®™]?) and (MiraSwabs?[®™]?)$/iu);
+ if(pairedWipers)return description(pairedWipers[1])+'與'+description(pairedWipers[2]);
  const and=t.match(/^and\s+(MiraSWABS?|MiraWIPES?)[®™]?$/iu);
  if(and)return '及'+description(and[1]);
  const entries=t.split(/\s+(?=[•●]\s*\()/u);

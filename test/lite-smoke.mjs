@@ -158,12 +158,16 @@ try{
  const cp=catalog.addPage([500,220]),later=catalog.addPage([500,220]);
  cp.drawText('Foamtec International Tools',{x:20,y:177,font:cf,size:12});
  cp.drawText('LAM 2300 EXELAN FLEX OXIDE ETCH HOT PLATE',{x:20,y:154,font:cf,size:12});
+ cp.drawText('IMPROVED TOOL RECOVERY',{x:20,y:102,font:cf,size:12});
+ cp.drawText('MiraWIPES® and MiraSWABS®',{x:20,y:68,font:cf,size:12});
  cp.drawText('HT4536DW-1 360 Grit Diamond ScrubBELT',{x:20,y:132,font:cf,size:12});
  later.drawText('HT4536D',{x:20,y:175,font:cf,size:12});
  later.drawText('HT4536DW-1',{x:20,y:130,font:cf,size:12});
  await learning.locator('#file').setInputFiles({name:'supplier-synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from(await catalog.save())});
  await learning.waitForFunction(()=>document.getElementById('count').textContent==='正文 2 / 2',null,{timeout:12000});
  assert.match(await learning.locator('#results section').first().locator('[data-side="translation"]').textContent(),/Lam 2300 Exelan Flex 氧化物蝕刻加熱盤/u);
+ assert.match(await learning.locator('#results section').first().locator('[data-side="translation"]').textContent(),/改善機台恢復[\s\S]*超細纖維無塵布.*無塵清潔棉棒/u);
+ assert.equal(await learning.evaluate(()=>window.modelInputs.some(t=>/^(IMPROVED TOOL RECOVERY|MiraWIPES® and MiraSWABS®)$/.test(t))),false);
  const laterText=await learning.locator('#results section').nth(1).locator('[data-side="translation"]').textContent();
  assert.match(laterText,/鑽石研磨墊.*HT4536D/u);
  assert.match(laterText,/鑽石研磨帶.*HT4536DW-1/u);
