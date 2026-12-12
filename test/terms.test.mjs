@@ -506,3 +506,21 @@ test('optical equipment titles recognize model and aligner type without changing
  const t=await renderText('Karl Suss MA6 Mask Aligner',fab,()=>{throw Error('Known device type should not need a model');});
  assert.equal(t.text,'Karl Suss MA6 光罩對位機（Mask Aligner）');
 });
+
+test('cleaning captions preserve tool, action, target and references without guessing other layouts',async()=>{
+ const fail=()=>{throw Error('Known caption grammar should not use fallback');};
+ const fixtures=[
+ ['Fig 3: HT9423 CushionPAD and Degas Heater lift ring',/圖 3：.*HT9423.*CushionPAD.*升降環/u],
+ ['Fig 5: UltraSOLV® swab in center of Degas Heater Assembly',/圖 5：.*加熱器總成.*中央.*UltraSOLV® swab/u],
+ ['Fig 8 & 9: Diamond ScrubPAD scrubbing a small portion of Degas Heater',/圖 8、9：用.*Diamond ScrubPAD.*擦洗.*除氣加熱器.*小區域/u],
+ ['Fig 10b: Degas Heater before scrub with 360 Grit Diamond ScrubPAD',/圖 10b：.*360 號.*Diamond ScrubPAD.*擦洗前.*除氣加熱器/u],
+ ['Fig 42 & 43: ScrubWRIGHT™ Pen cleaning tight grooves along top of Degas Heater',/圖 42、43：用.*ScrubWRIGHT™ Pen.*清潔.*加熱器.*頂部狹槽/u],
+ ['Fig 55 - 58: Scrubbing Degas Chamber lift ring on workstation',/圖 55～58：.*工作台.*擦洗.*除氣腔室.*升降環/u],
+ ['Fig 60: Saturating MiraWIPE® with IPA',/圖 60：.*異丙醇.*浸透.*MiraWIPE®/u],
+ ['Fig 61: Wiping down entire lift ring',/圖 61：擦拭整個升降環/u],
+ ];
+ for(const [source,zh] of fixtures)assert.match((await renderText(source,fab,fail)).text,zh);
+ const unknown=await renderText('Fig 4: ScrubWRIGHT™ Pen cleaning optical sensor while powered.',fab,async()=>null);
+ assert.equal(unknown.untranslated,true);
+ assert.match(unknown.text,/while powered/u);
+});

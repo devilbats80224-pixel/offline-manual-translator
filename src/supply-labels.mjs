@@ -115,6 +115,71 @@ export function readSupplyLabel(input){
  if(m)return '擦拭片（'+m[1]+' 片）';
  return description(t);
 }
+// A figure's clearly named tool, action and target are separate from model prose.
+// Scope the grammar to a figure and decline unfamiliar modifiers.
+const parts = {
+ 'degas heater':'除氣加熱器','degas heater assembly':'除氣加熱器總成','heater assembly':'加熱器總成',
+ 'degas chamber':'除氣腔室','degas chamber lift ring':'除氣腔室升降環','lift ring':'升降環',
+ 'slit valve':'狹縫閥','chamber':'腔室','lift ring inserts':'升降環嵌件',
+};
+const fixedPart=x=>parts[x.toLowerCase()]?parts[x.toLowerCase()]+'（'+x+'）':null;
+function captionTarget(raw){
+ const x=raw.replace(/^(?:the|an?)\s+/iu,'').trim();
+ const direct=fixedPart(x);
+ if(direct)return direct;
+ const relation=x.match(/^(?:small portion of|(?:entire )?surface of|(?:all )?of|areas throughout|edges and tight areas throughout|tight (?:areas and )?grooves along (?:the )?top of|top and bottom portion of)\s+(?:the\s+)?(.+)$/iu);
+ if(relation){
+  const node=fixedPart(relation[1].replace(/ area$/iu,''));
+  if(!node)return null;
+  const rest=x.slice(0,x.length-relation[1].length).trim().toLowerCase();
+  if(rest.startsWith('small portion'))return node+'的一小區域';
+  if(rest.startsWith('edges and tight areas'))return node+'各處的邊緣與狹窄區域';
+  if(rest.startsWith('tight areas and grooves'))return node+'頂部的狹窄區域與溝槽';
+  if(rest.startsWith('tight grooves'))return node+'頂部狹槽';
+  if(rest.startsWith('areas throughout'))return node+'各區域';
+  if(rest.startsWith('top and bottom'))return node+'區域的上方和下方';
+  if(rest.startsWith('entire surface'))return node+'的整個表面';
+  if(rest.startsWith('surface'))return node+'的表面';
+  return '整個'+node;
+ }
+ if(/^entire /iu.test(x)){const node=fixedPart(x.slice(7));return node?'整個'+node:null;}
+ const inserted=x.match(/^lift ring inserts along (?:the )?edge of (.+)$/iu);
+ if(inserted){const node=fixedPart(inserted[1]);if(node)return node+'邊緣的升降環嵌件（lift ring inserts）';}
+ return null;
+}
+export function readCleaningCaption(raw){
+ const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ const kit=t.match(/^([A-Z]{2,5}\d[A-Z0-9-]*) (CushionPAD[®™]?) and (Degas Heater lift ring)$/iu);
+ if(kit)return kit[1]+' '+description(kit[2])+'與'+readSupplyLabel(kit[3]);
+ const inCenter=t.match(/^(.+?) in (?:the )?center of (?:the )?(.+)$/iu);
+ if(inCenter&&/swab[®™]?$/iu.test(inCenter[1])){
+   const tool=description(inCenter[1]),node=fixedPart(inCenter[2]);
+   if(tool&&node)return '位於'+node+'中央的'+tool;
+ }
+ const stage=t.match(/^(.+?) (before|after) scrub with (?:the )?(.+)$/iu);
+ if(stage){
+   const node=fixedPart(stage[1]),tool=description(stage[3]);
+   if(node&&tool&&/scrub(?:pad|belt)[®™]?$/iu.test(stage[3]))
+     return '使用'+tool+'擦洗'+(stage[2].toLowerCase()==='before'?'前':'後')+'的'+node;
+ }
+ const liquid=t.match(/^(Saturating|Lightly dampening) (.+?) with (DI(?: Water)?|IPA|UPW)$/iu);
+ if(liquid){
+   const tool=description(liquid[2]),fluid={'di':'去離子水（DI）','di water':'去離子水（DI Water）',ipa:'異丙醇（IPA）',upw:'超純水（UPW）'}[liquid[3].toLowerCase()];
+   if(tool&&fluid)return '用'+fluid+(liquid[1].toLowerCase()==='saturating'?'浸透':'稍微沾濕')+tool;
+ }
+ const abrasive=t.match(/^(?:((?:[A-Z]{2,5}\d[A-Z0-9-]* )?.+?)\s+)?(scrubbing|cleaning(?: out)?|wiping(?: down| out)?)\s+(.+)$/iu);
+ if(abrasive){
+   const [,_tool,verb,region]=abrasive;
+   const loc=region.match(/^(.+) on (?:the )?(workstation)$/iu);
+   const node=captionTarget(loc?.[1]??region);
+   const sku=_tool?.match(/^([A-Z]{2,5}\d[A-Z0-9-]*) (.+)$/iu);
+   let tool=_tool&&description(sku?.[2]??_tool,sku?.[1]);
+   if(tool&&sku)tool=sku[1]+' '+tool;
+   const act=verb.toLowerCase().startsWith('scrub')?'擦洗':verb.toLowerCase().startsWith('clean')?'清潔':'擦拭';
+   if(node&&(!_tool||tool))return (loc?'在工作台上':'')+(tool?'用'+tool:'')+act+node;
+ }
+ return null;
+}
 export function compactPdfHeading(source,translated){
  // Only discard the explanatory Chinese gloss of brand names, never their
  // identity, specifications, quantities, or the maintenance duration.

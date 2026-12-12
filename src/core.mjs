@@ -1,6 +1,6 @@
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
-import {readSupplyLabel} from './supply-labels.mjs';
+import {readSupplyLabel,readCleaningCaption} from './supply-labels.mjs';
 import {readNarrativeZh} from './narrative-zh.mjs';
 import {readProcedureZh} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
@@ -233,6 +233,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
   if(caption){
+    const known=readCleaningCaption(caption[2]);
+    if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
     const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
