@@ -55,4 +55,15 @@ mask vacuum = 光罩真空吸附
 mask to wafer alignment = 光罩與晶圓對位
 surgical mask = 外科口罩
 face shield = 防護面罩
-filtering facepiece respirator = 過濾式防護口罩`;
+filtering facepiece respirator = 過濾式防護口罩
+
+# 工研院公開技術：電漿診斷與薄膜量測
+vacuum pressure sensor = 真空壓力感測器
+vacuum pressure gauge = 真空壓力計
+spectrometer = 光譜儀
+sensor wafer = 感測晶圓
+plasma potential = 電漿電位
+floating potential = 浮動電位
+plasma density = 電漿密度
+thin-film thickness = 薄膜厚度
+spectral reflectometer = 光譜反射儀`;
