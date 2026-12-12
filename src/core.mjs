@@ -164,6 +164,8 @@ const navigationTerms=new Map(Object.entries({
 }));
 function readNavigation(source){
  const t=source.trim();
+ const opticalTitle=t.match(/^((?:Karl\s+Suss|Suss(?:\s+MicroTec)?)\s+[A-Z]{1,4}-?\d{1,4}[A-Z]?)\s+(Mask Aligner)$/iu);
+ if(opticalTitle)return opticalTitle[1]+' 光罩對位機（'+opticalTitle[2]+'）';
  const heading=t.match(/^((?:KLA[- ]Tencor|Tencor|SUSS|Oxford Instruments|Oxford|ASML)(?:\s+[A-Z]+[-]?\d{1,4})?)\s+(profilometer|mask aligner|etcher|wafer prober|spin coater)\s+(SOP|operating procedures?)$/iu);
  if(heading){
    const types={'profilometer':'輪廓儀','mask aligner':'光罩對位機','etcher':'蝕刻機','wafer prober':'晶圓探針測試機','spin coater':'旋轉塗布機'};

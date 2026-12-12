@@ -491,3 +491,18 @@ test('neighboring optical sentence cannot trigger an unrelated mask; mixed sense
  const {translationIssues}=await import('../src/translation-quality.mjs');
  assert.ok(translationIssues('Wear the mask in the exposure room.','進入曝光室請戴光罩。').includes('wrong-mask-domain'));
 });
+
+test('scrubbing residue is cleared from an abrasive without changing wafer unload',async()=>{
+ const fail=()=>{throw Error('Verified procedure grammar should not need a model');};
+ const q=await renderText('Repeat steps 7 – 13, scrubbing the remaining areas of the Degas Heater, ensuring to rinse UltraSOLV® Sponge and unload 360 Grit Diamond ScrubPAD as necessary (See Fig 19)',fab,fail);
+ assert.match(q.text,/步驟 7～13.*擦洗.*除氣加熱器.*沖洗.*UltraSOLV® Sponge.*360.*Diamond ScrubPAD.*沉積物.*圖 19/u);
+ assert.doesNotMatch(q.text,/卸載/u);
+ const wafer=await renderText('Unload the wafer.',fab,fail);
+ assert.match(wafer.text,/卸載.*晶圓/u);
+ const ambiguous=await renderText('Unload the abrasive from the carrier.',fab,async()=> '將磨料從載具上卸下。');
+ assert.doesNotMatch(ambiguous.text,/沉積物/u);
+});
+test('optical equipment titles recognize model and aligner type without changing its name',async()=>{
+ const t=await renderText('Karl Suss MA6 Mask Aligner',fab,()=>{throw Error('Known device type should not need a model');});
+ assert.equal(t.text,'Karl Suss MA6 光罩對位機（Mask Aligner）');
+});

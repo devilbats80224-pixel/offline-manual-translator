@@ -1,3 +1,4 @@
+import {readSupplyLabel} from './supply-labels.mjs';
 // Only rewrite recognized clauses. Unknown verbs or qualifications go to the draft translator.
 const entities={
  'shield':'遮罩','ceramic insulator':'陶瓷絕緣件','cover':'外蓋','indicator':'指示燈',
@@ -18,6 +19,20 @@ const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ // Scope “unload” to residue only when the sentence describes rinsing a
+ // cleaning sponge and scrubbing with a named abrasive; never override cargo.
+ const repeatScrub=input.match(/^repeat steps? (\d+)\s*[-–—]\s*(\d+),\s*scrubbing the remaining areas of (?:the )?(Degas Heater|heater|chamber),\s*ensuring to rinse (?:the )?(UltraSOLV[®™]? Sponge) and unload (?:the )?((?:\d+ Grit )?Diamond Scrub(?:PAD|BELT)[®™]?) as necessary$/iu);
+ if(repeatScrub){
+   const [,from,to,where,sponge,abrasive]=repeatScrub;
+   const part={'degas heater':'除氣加熱器',heater:'加熱器',chamber:'腔室'}[where.toLowerCase()];
+   const sp=readSupplyLabel(sponge),ab=readSupplyLabel(abrasive);
+   if(+from<=+to&&sp&&ab)return '重複步驟 '+from+'～'+to+'，擦洗'+part+'（'+where+'）其餘區域。視需要沖洗'+sp+'，並清除'+ab+'上的沉積物。';
+ }
+ const waferMotion=input.match(/^(load|unload) the (wafer|cassette|reticle|FOUP)$/iu);
+ if(waferMotion){
+   const what={wafer:'晶圓',cassette:'晶圓盒',reticle:'光罩',foup:'前開式晶圓傳送盒'}[waferMotion[2].toLowerCase()];
+   return (waferMotion[1].toLowerCase()==='load'?'裝載':'卸載')+what+'（'+waferMotion[2]+'）。';
+ }
  const applicator=input.match(/^apply\s+(?:(?:the|some)\s+)?(cleaner|cleaning solution|IPA|DI water|solvent)\s+(?:to|onto)\s+(?:(?:the|a)\s+)?(cloth|wiper|swab|pad|sponge)$/iu);
  if(applicator){
    const fluid={'cleaner':'清潔劑','cleaning solution':'清洗液',ipa:'異丙醇（IPA）','di water':'去離子水（DI Water）',solvent:'溶劑'}[applicator[1].toLowerCase()];
