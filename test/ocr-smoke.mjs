@@ -1,6 +1,7 @@
 import {chromium} from '@playwright/test';
-import {PDFDocument, StandardFonts, pushGraphicsState, concatTransformationMatrix, drawObject, popGraphicsState} from 'pdf-lib';
+import {PDFDocument, PDFName, PDFRawStream, StandardFonts, rgb, pushGraphicsState, concatTransformationMatrix, drawObject, popGraphicsState} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
@@ -23,6 +24,16 @@ try{
  const b=pdf.addPage([500,500]);
  b.drawText('Chamber Status',{x:30,y:410,size:14,font});
  b.drawImage(i,{x:30,y:180,width:410,height:74});
+ const secondBitmap=await pg.evaluate(()=>{
+  const c=document.createElement('canvas');c.width=640;c.height=120;
+  const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.fillStyle='black';g.font='46px sans-serif';g.fillText('MYSTERY TRIM',24,75);
+  return c.toDataURL('image/png').split(',')[1];
+ });
+ b.drawImage(await pdf.embedPng(Buffer.from(secondBitmap,'base64')),{x:310,y:315,width:150,height:36});
+ b.drawLine({start:{x:16,y:224},end:{x:65,y:222},thickness:1.7,color:rgb(.9,.04,.06)});
+ const assets=d=>d.context.enumerateIndirectObjects().map(x=>x[1]).filter(p=>p instanceof PDFRawStream&&p.dict.get(PDFName.of('Subtype'))===PDFName.of('Image')).map(p=>createHash('sha256').update(p.getContents()).digest('hex'));
+ const originalAssets=assets(await PDFDocument.load(await pdf.save()));
+ assert.equal(originalAssets.length,2);
  await pg.locator('#auto-start').evaluate(el=>el.checked=false);
  await pg.locator('#file').setInputFiles({name:'image-manual.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
  await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('讀到'));
@@ -89,9 +100,9 @@ try{
  const area=pg.locator('#pdf-compare-stage');
  await area.scrollIntoViewIfNeeded();
  const dims=await area.boundingBox();
- await pg.mouse.move(dims.x+dims.width*.035,dims.y+dims.height*.48);
+ await pg.mouse.move(dims.x+dims.width*.067,dims.y+dims.height*.505);
  await pg.mouse.down();
- await pg.mouse.move(dims.x+dims.width*.92,dims.y+dims.height*.66,{steps:6});
+ await pg.mouse.move(dims.x+dims.width*.55,dims.y+dims.height*.617,{steps:6});
  await pg.mouse.up();
  await pg.waitForFunction(()=>document.getElementById('region-translation').value.includes('除氣加熱器'),null,{timeout:45000});
  assert.match(await pg.locator('#region-source').inputValue(),/DEGAS HEATER/iu);
@@ -134,9 +145,60 @@ try{
  await migrated.waitForFunction(()=>document.getElementById('status').textContent.includes('已辨識 2 / 2'),null,{timeout:120000});
  assert.match(await migrated.locator('#ocr-results section').nth(1).textContent(),/用照明燈檢查腔室/u);
  await other.close();
+ const beforeRepair=await pg.locator('#pdf-compare-after').evaluate(c=>c.toDataURL());
  await pg.locator('#region-source').fill('Degas Heater');
- await pg.locator('#region-translation').fill('除氣加熱器（Degas Heater）');
+ await pg.locator('#region-translation').fill('除氣加熱器，人工校正版');
  await pg.locator('#region-save').click();
+ await pg.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='2',null,{timeout:20000});
+ const afterRepair=await pg.locator('#pdf-compare-after').evaluate(c=>c.toDataURL());
+ assert.notEqual(createHash('sha256').update(afterRepair).digest('hex'),createHash('sha256').update(beforeRepair).digest('hex'),
+   'Saving a checked crop must replace the warmed PDF preview, not only the reading panel');
+ const select=async(x1,y1,x2,y2)=>{
+   await pg.locator('#region-mode').click();
+   await area.scrollIntoViewIfNeeded();
+   const d=await area.boundingBox();
+   await pg.mouse.move(d.x+d.width*x1,d.y+d.height*y1);await pg.mouse.down();
+   await pg.mouse.move(d.x+d.width*x2,d.y+d.height*y2,{steps:5});await pg.mouse.up();
+   await pg.waitForFunction(()=>!document.getElementById('region-source').disabled&&
+    !document.getElementById('region-status').textContent.includes('正在這台裝置辨識'),null,{timeout:50000});
+ };
+ const saveManual=async(src,tr)=>{
+  await pg.locator('#region-source').fill(src);await pg.locator('#region-translation').fill(tr);
+  await pg.locator('#region-save').click();
+  await pg.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='2',null,{timeout:20000});
+ };
+ await select(.626,.306,.907,.361);
+ await saveManual('Mystery Trim','微調旋鈕');
+ await select(.067,.505,.55,.617);
+ await saveManual('Degas Heater','除氣加熱器，最後版');
+ assert.equal(await pg.locator('#repair-results section').count(),2,'Re-editing an overlapping anchor replaces it, rather than making a duplicate');
+ const manualDownload=pg.waitForEvent('download');await pg.locator('#save').click();
+ const manualFile=await readFile(await (await manualDownload).path());
+ const manualDoc=await PDFDocument.load(manualFile);
+ assert.deepEqual(manualDoc.getPages().map(p=>p.getSize()),pdf.getPages().map(p=>p.getSize()));
+ assert.ok(originalAssets.every(x=>assets(manualDoc).includes(x)),'Both original raster byte streams must survive');
+ const manualLayout=pg.waitForEvent('download');await pg.locator('#layout-report').click();
+ const log=JSON.parse(await readFile(await (await manualLayout).path(),'utf8'));
+ const markers=log.filter(q=>q.state==='manual-image-caption');
+ const unchanged=await pg.evaluate(()=>{
+   const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');
+   const s=a.width/500;
+   const bounds=[[30,248,410,70],[310,151,150,30],[14,271,56,14]];
+   return bounds.map(([x,y,w,h])=>{
+     const box=[x,y,w,h].map(v=>Math.round(v*s));
+     const aa=a.getContext('2d').getImageData(...box).data,bb=b.getContext('2d').getImageData(...box).data;
+     return aa.every((v,i)=>v===bb[i]);
+   });
+ });
+ assert.deepEqual(unchanged,[true,true,true],'Both source figures and the red pointer remain untouched in the rendered export');
+ assert.deepEqual(markers.map(x=>[x.source,x.translation,x.anchor]),[
+  ['Degas Heater','除氣加熱器，最後版',[30,180,440,254]],
+  ['Mystery Trim','微調旋鈕',[310,315,460,351]]
+ ]);
+ assert.ok(!log.some(x=>x.state==='ocr-image-caption'&&/DEGAS HEATER/iu.test(x.source)),'Do not also print the old automatic label on the repaired region');
+ await select(.30,.76,.44,.82);
+ await saveManual('No figure here','無法定位的示意');
+ assert.match(await pg.locator('#pdf-compare-note').textContent(),/1 處補譯未放入 PDF/u);
  assert.match(await pg.locator('#repair-results').textContent(),/PDF 第 2 頁 · 框選補譯/u);
  const withRepair=pg.waitForEvent('download');await pg.locator('#reading').click();
  assert.match(await readFile(await (await withRepair).path(),'utf8'),/PDF 第 2 頁 · 框選補譯/u);

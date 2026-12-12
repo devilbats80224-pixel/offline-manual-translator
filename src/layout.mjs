@@ -5,6 +5,7 @@ import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba} from './pdf-image-bounds.mjs';
+import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
@@ -332,7 +333,7 @@ async function pdf(buffer,progress,allowOcr){
     }
     if(canvases[0].width!==canvases[1].width||canvases[0].height!==canvases[1].height)throw Error('原文與譯文頁面尺寸不同，無法精準重疊。');
   }
-  return {sections,scanIllustrations,renderComparison,regionCanvas,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[]){
+  return {sections,scanIllustrations,renderComparison,regionCanvas,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[]){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
@@ -341,7 +342,8 @@ async function pdf(buffer,progress,allowOcr){
       for(const s of sections) {
         const page=out.getPage(s.p-1),v=s.view.viewBox;
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,labelBoxes=notes?.labelBoxes??[];
-        if(!mark&&!labelBoxes.length&&!s.units.some(u=>u.tr&&u.tr!==u.orig))continue;
+        const manual=repairs.filter(r=>r.page===s.p);
+        if(!mark&&!labelBoxes.length&&!manual.length&&!s.units.some(u=>u.tr&&u.tr!==u.orig))continue;
         const originalPage=await sourceDoc.getPage(s.p);
         const opList=await originalPage.getOperatorList();
         const photoRegions=rasterBounds(opList,pdfjs.OPS),vectorMarks=pdfVectorMarks(opList,pdfjs.OPS);
@@ -476,16 +478,16 @@ async function pdf(buffer,progress,allowOcr){
           if(!traits)return null;
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
-        async function paintNearCaption(source,translation,anchor,context,state='image-caption',sourceBox=null){
-          const pts=6.5, px=3;
+        async function paintNearCaption(source,translation,anchor,context,state='image-caption',sourceBox=null,geometry=anchor){
+          const pts=state==='manual-image-caption'?9:6.5, px=3;
           context.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
           const width=context.measureText(translation).width/px+8;
           if(width>180)return false;
-          const h=11, snapshot=await getPageProof();
+          const h=state==='manual-image-caption'?15:11, snapshot=await getPageProof();
           if(!snapshot)return false;
           const {pv,proof,context:pix}=snapshot;
           const textRects=s.units.flatMap(line=>line.boxes.map(b=>[b.x-1,b.y-b.h*.25-1,b.x+b.w+1,b.y+b.h+1]));
-          const box=nearCaptionSlot(anchor,v,[...photoRegions,...textRects,...committedCaptions],width,h,q=>{
+          const box=nearCaptionSlot(geometry,v,[...photoRegions,...textRects,...committedCaptions],width,h,q=>{
             const [x0,y0]=pv.convertToViewportPoint(q[0],q[3]),[x1,y1]=pv.convertToViewportPoint(q[2],q[1]);
             const x=Math.floor(x0),y=Math.floor(y0),w=Math.ceil(x1)-x,hh=Math.ceil(y1)-y;
             if(x<0||y<0||x+w>proof.width||y+hh>proof.height||w<1||hh<1)return false;
@@ -513,7 +515,22 @@ async function pdf(buffer,progress,allowOcr){
           const anchor=t.boxes.reduce((a,b)=>[Math.min(a[0],b.x),Math.min(a[1],b.y-b.h*.26),Math.max(a[2],b.x+b.w),Math.max(a[3],b.y+b.h)], [Infinity,Infinity,-Infinity,-Infinity]);
           return paintNearCaption(t.orig,t.tr,anchor,context);
         }
+        const selected=manual.map(note=>({...note,...pdfRepairRegion(note,s.view,photoRegions)}));
+        for(const {source,translation,sourceBox,figure} of selected){
+          const text=translation.trim();
+          const eligible=(originalPage.rotate??0)===0&&figure&&text.length<=70&&!/[\r\n]/u.test(text)&&/\p{Script=Han}/u.test(text);
+          if(eligible){
+            const center=(sourceBox[0]+sourceBox[2])/2;
+            const placement=[center,figure[1],center,figure[3]];
+            const context=document.createElement('canvas').getContext('2d');
+            if(await paintNearCaption(source,text,figure,context,'manual-image-caption',sourceBox,placement).catch(()=>false))continue;
+          }
+          const record={page:s.p,state:'manual-image-caption-unplaced',source,translation,sourceBox,
+            ...(figure?{anchor:figure}:{}),reason:'無法確認同一張原圖或圖旁沒有足夠留白；補譯保留在中英對照。'};
+          overflow.push(record);layout.push(record);
+        }
         for(const {i,box,figure} of labelBoxes){
+          if(selected.some(r=>matchingOcrRepair(r,box,figure)))continue;
           const source=notes.lines[i],translation=notes.result[i];
           const figCurrent=photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
           if(!figCurrent||(originalPage.rotate??0)!==0||!/[^\s]/u.test(source)||!/\p{Script=Han}/u.test(translation)||
