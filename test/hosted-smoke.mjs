@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
-import {stat,readFile} from 'node:fs/promises';
+import {stat,readFile,mkdtemp,rm} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
-import {resolve} from 'node:path';
+import {resolve,join} from 'node:path';
+import {stagePages} from '../scripts/stage-pages.mjs';
 import {chromium} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 
-const full=resolve('dist/維修手冊_離線翻譯.html'), bytes=(await stat(full)).size;
+const tmp=await mkdtemp(resolve('dist/.hosted-'));
+const output=join(tmp,'pages');
+await stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40));
+const full=join(output,'index.html'), bytes=(await stat(full)).size;
 const pdf=await PDFDocument.create(), font=await pdf.embedFont(StandardFonts.Helvetica);
 pdf.addPage([500,280]).drawText('Degas Heater',{x:50,y:160,size:18,font});
 const input=await pdf.save();
@@ -41,6 +45,9 @@ try{
  await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status').dataset.bad==='true',null,{timeout:90000});
  assert.equal(await page.locator('.doc-tab').getAttribute('data-stage'),'ready',await page.locator('#status').textContent());
  assert.match(await page.locator('#results').textContent(),/除氣加熱器/u);
+ await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:12000});
+ assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
+ assert.ok(await page.locator('#region-mode').isEnabled(),'The hosted preview must expose crop translation');
  const event=page.waitForEvent('download',{timeout:30000});await page.locator('#save').click();const download=await event;
  const out=await PDFDocument.load(await readFile(await download.path()));
  assert.deepEqual(out.getPages().map(p=>p.getSize()),[{width:500,height:280}]);
@@ -49,5 +56,5 @@ try{
  assert.deepEqual(errors,[]);
  console.log(process.platform+' hosted subpath: cold browser, one GET, network disconnected before file selection, local PDF translation and download passed');
 }finally{
- try{await browser?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+ try{await browser?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
 }
