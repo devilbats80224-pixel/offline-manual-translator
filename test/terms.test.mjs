@@ -832,3 +832,24 @@ test('paired bare Load/Unload callouts use equipment verbs only in an identified
  assert.equal(opticalPanelLabel(figure.filter(s=>s!=='Reticle'),'Load'),null);
  assert.equal(opticalPanelLabel(figure,'Load current'),null);
 });
+
+test('hyphenated trademark identifiers validate literally in Unicode mode',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const source='Wipe with Aero-Coat®.';
+ assert.equal(translationIssues(source,'用 Aero-Coat® 擦拭。').includes('changed-trademark'),false);
+ assert.equal(translationIssues(source,'用 Aero Coat 擦拭。').includes('changed-trademark'),true);
+ assert.equal(translationIssues(source,'用 MegaAero-Coat 擦拭。').includes('changed-trademark'),true);
+ assert.equal(translationIssues(source,'用 AERO-COAT 擦拭。').includes('changed-trademark'),false);
+});
+
+test('pre-coating surface masking never uses reticle or PPE meanings',async()=>{
+ const {contextualTerms,contextualIssues}=await import('../src/contextual-terms.mjs');
+ const surface='Mask the areas not to be coated to prevent exposure to spray.';
+ assert.equal(contextualTerms(surface,litho).get('mask'),'遮蔽');
+ assert.equal(contextualTerms('Mask exposed areas before applying the coating.',litho).get('mask'),'遮蔽');
+ assert.equal(contextualTerms('Wear a mask to limit exposure to spray.',litho).get('mask'),'口罩');
+ assert.equal(contextualTerms('Load the mask into the lithography reticle holder.',litho).get('mask'),'光罩');
+ assert.equal(contextualTerms('The mask has a two-part shell.',litho).has('mask'),false);
+ assert.ok(contextualIssues(surface,'把不噴塗的區域用光罩蓋住。').includes('wrong-mask-domain'));
+ assert.equal(contextualIssues(surface,'將不噴塗的區域遮蔽。').includes('wrong-mask-domain'),false);
+});
