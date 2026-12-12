@@ -60,3 +60,32 @@ test('unidentified manuals only share confirmations when the underlying file byt
  assert.equal(findScopedCorrection(values,fileCorrectionScope('litho','a'.repeat(64)),en),null);
  assert.deepEqual(readCorrections(serializeCorrections(values)),values);
 });
+
+test('same equipment family does not imply the same process or module',async()=>{
+ const {detectCorrectionScope,findScopedCorrection}=await import('../src/translation-memory.mjs');
+ const doc=(...text)=>[{units:text.map(text=>({text}))}];
+ const pecvd=detectCorrectionScope(doc('P5000 PE-CVD SOP'),'fab');
+ const teos=detectCorrectionScope(doc('RIT Title: P5000 Chamber A - TEOS'),'fab');
+ const hotplate=detectCorrectionScope(doc('LAM 2300 EXELAN FLEX OXIDE ETCH HOT PLATE'),'fab');
+ assert.equal(pecvd,'fab:amat-p5000-pecvd');
+ assert.equal(teos,'fab:amat-p5000-chamber-a-teos');
+ assert.equal(hotplate,'fab:lam-2300-exelan-flex-hotplate-oxide');
+ assert.equal(detectCorrectionScope(doc('LAM 2300 EXELAN FLEX and other equipment are supported.'),'fab'),'fab');
+ assert.equal(detectCorrectionScope(doc('P5000 PE-CVD SOP','P5000 Chamber A - TEOS'),'fab'),'fab');
+ const translations=rememberCorrection([],{scope:pecvd,source:en,translation:zh});
+ assert.equal(findScopedCorrection(translations,teos,en),null);
+ assert.equal(findScopedCorrection(translations,pecvd,en),zh);
+});
+
+test('only exact contextual manual approval can authorize an operation overlay',async()=>{
+ const {isReviewedCorrection}=await import('../src/translation-memory.mjs');
+ const source='Do not open the left cover until the system pressure reaches zero.';
+ const approved='系統壓力尚未降到零前，不可打開左側外蓋。';
+ const scope='fab:amat-endura-degas';
+ const m=rememberCorrection([],{scope,source,translation:approved});
+ assert.equal(isReviewedCorrection(m,scope,source,approved),true);
+ assert.equal(isReviewedCorrection(m,'fab:amat-endura-preclean',source,approved),false);
+ assert.equal(isReviewedCorrection(m,scope,source,'打開外蓋。'),false);
+ const q=rememberCorrection([],{scope:'fab',source,translation:approved});
+ assert.equal(isReviewedCorrection(q,scope,source,approved),false);
+});

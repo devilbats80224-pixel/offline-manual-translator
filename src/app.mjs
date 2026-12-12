@@ -1,6 +1,6 @@
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
-import {prefetchImagePages} from './image-prefetch.mjs';
+import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
 import {openEngine} from './engine.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction,verifySavedProcedure} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
@@ -8,7 +8,7 @@ import {openLayout} from './layout.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {deriveConsumableTerms} from './document-consumables.mjs';
 import {boxFromPoints,repairNotes,repairCard} from './region-repair.mjs';
-import {memoryKey,rememberCorrection,findScopedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
+import {memoryKey,rememberCorrection,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
 import {repeatKey,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
@@ -437,7 +437,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       if(receipt[i].unresolved?.[k])j.incomplete=(j.incomplete??0)+1;
       else if(preserveInstruction(u.text)){
         receipt[i].caution=true;
-        if(j.doc.renderComparison&&await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms))u.put(receipt[i].result[k]);
+        if(j.doc.renderComparison&&(isReviewedCorrection(corrections,memoryScopeFor(j),u.text,receipt[i].result[k])||await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms)))u.put(receipt[i].result[k]);
         else j.protected=(j.protected??0)+1;
       }
       else u.put(receipt[i].result[k]);
@@ -481,12 +481,17 @@ async function runBatch(eligible){
   const first=usePrefetch&&j.imageGlossary===stamp?j.imageSections.length+1:1;
   if(usePrefetch)j.imageScanned=first-1;
   const prefetch=usePrefetch?prefetchImagePages(async(emit,signal)=>{
-    for(let start=first;start<=j.doc.sections.length&&!signal.aborted;start+=4)
-      await scanImageRange(j,start,Math.min(start+3,j.doc.sections.length),(index,data)=>{
+    const last=j.doc.sections.length;
+    const lanes=chooseImageLanes({pages:last-first+1,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
+    $('progress').dataset.ocrLanes=String(lanes);
+    await scanImageGroups((from,to,deliver,stopped)=>scanImageRange(j,from,to,deliver,stopped),{
+      first,last,lanes,shouldStop:()=>signal.aborted,
+      emit(index,data){
         $('progress').dataset.prefetchedImage=String(index);j.imageScanned=index;
         if(current===j)showImageProgress(j);
         emit(index,data);
-      },()=>signal.aborted);
+      }
+    });
   }):null;
   pendingImagePrefetch=prefetch;
   try{
@@ -549,7 +554,7 @@ async function translateJobs(selection=jobs){
             if(a.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:a.issue??'whole-sentence-unverified',source:u.text});
           }
           if(a.untranslated)j.incomplete=(j.incomplete??0)+1;
-          else if(a.caution&&!(j.doc.renderComparison&&a.verifiedProcedure))j.protected=(j.protected??0)+1;
+          else if(a.caution&&!(j.doc.renderComparison&&(a.verifiedProcedure||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,a.text))))j.protected=(j.protected??0)+1;
           else u.put(a.text);
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));
@@ -625,7 +630,7 @@ async function translateImages(j,prefetch=null){
         if(!data||cancelled)break;
         await consume(next++,data);
       }
-      // On failure or cap, do not overlap two OCR workers while falling back.
+      // On failure or cap, wait for all upstream workers before fallback.
       await prefetch.close();
     }
     for(let page=next;page<=last&&!cancelled;page+=4){

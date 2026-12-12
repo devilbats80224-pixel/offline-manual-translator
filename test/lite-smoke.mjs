@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import fs from 'node:fs/promises';
 import {stat} from 'node:fs/promises';
-import {PDFDocument,StandardFonts,degrees} from 'pdf-lib';
+import {PDFDocument,PDFName,StandardFonts,degrees} from 'pdf-lib';
 import {makeWorkspace} from '../src/workspace.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import assert from 'node:assert/strict';
@@ -165,6 +165,24 @@ try{
  assert.match(laterText,/鑽石研磨墊.*HT4536D/u);
  assert.match(laterText,/鑽石研磨帶.*HT4536DW-1/u);
  assert.equal(await learning.evaluate(()=>window.modelInputs.some(t=>t==='HT4536D'||t==='HT4536DW-1')),false);
+
+ // Exact, previously approved wording may be rendered; unapproved draft
+ // operations still retain the original, including when restoring a snapshot.
+ await learning.locator('#memory-import').setInputFiles({name:'reviewed-operation.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{
+    scope:'fab:amat-endura-degas',source:'Do not open the left cover until the system pressure reaches zero.',
+    translation:'系統壓力尚未降到零前，不可打開左側外蓋。'
+  }]}))});
+ await learning.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'));
+ const instruction='Do not open the left cover until the system pressure reaches zero.';
+ await learning.locator('#file').setInputFiles(await memoryFixture('approved-operation.pdf','DEGAS',instruction));
+ await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('approved-operation.pdf')),null,{timeout:12000});
+ const fileEvent=learning.waitForEvent('download');
+ await learning.locator('#save').click();
+ const checked=await PDFDocument.load(await fs.readFile(await (await fileEvent).path()));
+ assert.ok(checked.getPages()[0].node.Resources().lookup(PDFName.of('XObject')),'Approved original PDF needs an actual translated overlay, not only reading text');
+ assert.doesNotMatch(await learning.locator('#status').textContent(),/操作指令保留英文/u);
+
 
  assert.deepEqual(attempted,[]);
  console.log('SCOPED MEMORY: known exact text reused across PDFs without model call; other module did not reuse');

@@ -1,11 +1,16 @@
 import {translationIssues} from './translation-quality.mjs';
 const schema='paperflow-corrections-v1', limit=500;
 const normalize=s=>s.trim().replace(/\s+/gu,' ');
-const scopes=new Set(['fab','litho','fab:amat-endura-degas','fab:amat-endura-preclean','fab:amat-endura-transfer','fab:amat-endura-buffer']);
+const modelTitles=[
+ {scope:'fab:amat-p5000-pecvd',label:'AMAT P5000／PE-CVD',match:/^(?:(?:AMAT|Applied Materials)\s+)?P5000\s+PE[- ]?CVD\s+(?:SOP|operating procedures?)[:.]?$/iu},
+ {scope:'fab:amat-p5000-chamber-a-teos',label:'AMAT P5000／腔室 A TEOS',match:/^(?:RIT\s+Title:\s+)?(?:(?:AMAT|Applied Materials)\s+)?P5000\s+Chamber\s+A\s*[-–—:]?\s*TEOS(?:\s+SOP)?[:.]?$/iu},
+ {scope:'fab:lam-2300-exelan-flex-hotplate-oxide',label:'Lam 2300 Exelan Flex／氧化物蝕刻熱板',match:/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate(?:\s+PM(?:\s+Procedure)?)?[:.]?$/iu},
+];
+const scopes=new Set(['fab','litho','fab:amat-endura-degas','fab:amat-endura-preclean','fab:amat-endura-transfer','fab:amat-endura-buffer',...modelTitles.map(x=>x.scope)]);
 const enduraModule=/^(?:(?:AMAT|Applied Materials)[®™*]?\s+)?Endura[®™*]*(?:\s+PVD)?\s+(Degas|Preclean|Transfer|Buffer)\s+Chamber(?:\s+(?:(?:PM\s+)?(?:SOP|Procedures?)|PM))?(?:\s*\(cont[’']?d\))?[:.]?$/iu;
 const docScope=/^(?:fab|litho):document-[a-f0-9]{64}$/u;
 const verifiedScope=scope=>typeof scope==='string'&&(docScope.test(scope)||scopes.has(scope)&&scope.includes(':'));
-const scopeLabel=scope=>docScope.test(scope)?'僅同一份原檔':verifiedScope(scope)?'AMAT Endura／'+scope.split('-').at(-1):'舊記錄，僅供校對參考';
+const scopeLabel=scope=>docScope.test(scope)?'僅同一份原檔':modelTitles.find(x=>x.scope===scope)?.label??(verifiedScope(scope)?'AMAT Endura／'+scope.split('-').at(-1):'舊記錄，僅供校對參考');
 export function fileCorrectionScope(profile,digest){
  return /^(?:fab|litho)$/u.test(profile)&&/^[a-f0-9]{64}$/u.test(digest??'')?profile+':document-'+digest:profile;
 }
@@ -15,10 +20,11 @@ export function detectCorrectionScope(sections,profile){
  const headings=sections.slice(0,3).flatMap(s=>s.units.slice(0,35)).flatMap(u=>u.text.split(/\r?\n/u));
  const modules=new Set();
  for(const heading of headings){
-   const hit=normalize(heading).match(enduraModule);
-   if(hit)modules.add(hit[1].toLowerCase());
+   const title=normalize(heading.normalize('NFKC')),hit=title.match(enduraModule);
+   if(hit)modules.add('fab:amat-endura-'+hit[1].toLowerCase());
+   for(const rule of modelTitles)if(rule.match.test(title))modules.add(rule.scope);
  }
- return modules.size===1?'fab:amat-endura-'+[...modules][0]:profile;
+ return modules.size===1?[...modules][0]:profile;
 }
 export const memoryKey='paperflow.private-corrections.v1';
 function check(item){
@@ -42,6 +48,10 @@ export function findCorrection(items,scope,source){
 }
 export function findScopedCorrection(items,scope,source){
  return verifiedScope(scope)?findCorrection(items,scope,source):null;
+}
+export function isReviewedCorrection(items,scope,source,candidate){
+ const exact=findScopedCorrection(items,scope,source);
+ return typeof candidate==='string'&&exact!==null&&exact===normalize(candidate);
 }
 export function mergeCorrections(local,incoming){
  let list=[...local];
