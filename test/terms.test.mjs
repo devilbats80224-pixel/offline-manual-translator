@@ -938,3 +938,22 @@ test('short profiler display label is translated without the model',async()=>{
  assert.equal(out.text,'觸針的 XY 位置（Stylus XY Position）');
  assert.equal(out.review,false);
 });
+
+test('independently checked ITRI metrology labels work offline in both profiles',async()=>{
+  const expected=[
+    ['vacuum pressure sensor','真空壓力感測器'],['vacuum pressure gauge','真空壓力計'],
+    ['spectrometer','光譜儀'],['sensor wafer','感測晶圓'],
+    ['plasma potential','電漿電位'],['floating potential','浮動電位'],
+    ['plasma density','電漿密度'],['thin-film thickness','薄膜厚度'],
+    ['spectral reflectometer','光譜反射儀'],
+  ];
+  for(const terms of [fab,litho])for(const [en,zh] of expected){
+    assert.equal(terms.get(en),zh,en);
+    const label=await renderText(en,terms,()=>{throw Error('Known label called model: '+en);});
+    assert.ok(label.text.includes(zh)&&!label.untranslated,label.text);
+  }
+  for(const terms of [fab,litho]){
+    const pinned=protect('Compare vacuum pressure sensor with vacuum pressure gauge at 2.5 Pa.',terms);
+    assert.deepEqual(pinned.seq.map(x=>x[1]).slice(0,2),['真空壓力感測器（vacuum pressure sensor）','真空壓力計（vacuum pressure gauge）']);
+  }
+});

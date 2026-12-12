@@ -68,6 +68,11 @@ TEL（東京威力科創）：[台灣官網](https://www.tel.com/about/tw/)、[�
 - [工研院高階半導體黃光課綱](https://college.itri.org.tw/Lesson/LessonData/D708E074-E921-4F2A-AC7B-CA4B72E0F925)與[紅外線疊對技術](https://aoiea.itri.org.tw/Home/TechDetail/2598)：核對疊對、臨界尺寸偏移、線寬粗糙度、圖形倒塌、重工率和曝光用語。課綱的「臨界尺寸」和其他原廠常用「關鍵尺寸」並存；不因改詞表而全面覆寫現行設備用語。[工研院設備故障預診斷](https://ictjournal.itri.org.tw/xcdoc/cont?sid=0O359510518807261355&xsmsid=0M236556470056558161)核對質量流量控制器。
 - 依 [IEK 版權聲明](https://ieknet.iek.org.tw/about/Copyright.aspx)，來源只做逐概念核對，不把詞表原樣複製或放進 Git。年鑑付費附錄與找不到公開原文的內容不列已收。機型、保養零件和耗材仍分別回查原廠或公開全冊，不冒稱工研院有完整維修手冊詞庫。
 
+補充工研院公開技術介紹，個別確認、只收入詞義，不移植設備設定或操作步驟：
+- [電漿沉積環境監測模組](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233405427625204&SiteID=1&Trt_idx=9764)：分清真空壓力感測器、真空壓力計與光譜儀。
+- [晶圓式電漿感測系統](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233375626243454&SiteID=1&Trt_idx=11153)：感測晶圓，以及電漿電位、浮動電位、電漿密度三種不同量測用語。
+- [光電半導體薄膜量測技術](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233405427625204&SiteID=1&Trt_idx=4989)：薄膜厚度與量測工具光譜反射儀是不同詞條。
+
 ### 多義用語與例外觸發
 
 文件型態只決定詞庫起點，不代表全篇每個同字都用同一譯法。`src/contextual-terms.mjs` 管理必須看原文語境的短詞。舉例：原句有曝光、光罩夾具、光阻等線索時，才保護 `mask` 為光罩；「戴上口罩」動作優先於「在曝光室」的地點。如果一句內有多個不同用途的 mask，或證據互相衝突，不做整句單一替換。也不借用相鄰另一個句子的單字當證據。輪廓量測的 `stylus` 是觸針；觸控螢幕用的是觸控筆。
