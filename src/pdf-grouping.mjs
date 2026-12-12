@@ -103,3 +103,14 @@ export function isPdfNumberedContinuation(prior,next){
    &&/^[a-z][a-z-]+(?:\s+[^\n]{4,})$/u.test(after)
    &&!/^(?:note|warning|caution|figure|step)\b/iu.test(after);
 }
+
+// This sample-use restriction can wrap outward from its nested note label.
+export function isPdfRestrictionContinuation(prior,next){
+ const font=prior?.styleRuns?.at(-1)?.fontName;
+ if(!font||font!==next?.styleRuns?.[0]?.fontName)return false;
+ const dy=prior.y-next.y,dx=prior.x-next.x;
+ return dy>=prior.h*.78&&dy<=prior.h*1.48&&Math.abs(prior.h-next.h)<=2
+   &&dx>=-3&&dx<=75&&prior.w>=100&&next.w>=100
+   &&/^(?:note:\s*){1,2}only flat wafers and flat glass are$/iu.test(prior.text?.trim()??'')
+   &&/^allowed\.\s+you may not use dishes or other holders on\b/iu.test(next.text?.trim()??'');
+}

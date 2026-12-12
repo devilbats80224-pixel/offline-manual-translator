@@ -148,3 +148,14 @@ test('joins only the actual hanging continuation of a numbered PDF step',async()
  assert.equal(isPdfNumberedContinuation({...prior,text:'6.3.5 Wait for the yellow bar at the',styleRuns:[{...prior.styleRuns[0],text:'6.3.5'},prior.styleRuns[1]]}, {...ref,text:'bottom of the screen to disappear.'}),true);
  assert.equal(isPdfNumberedContinuation({...prior,text:'6.3.2 Always tighten the knob.'}, {...ref,text:'bottom of the screen to disappear.'}),false);
 });
+
+test('joins an exact unfinished restriction across the wrap without treating a new warning as continuation',async()=>{
+ const {isPdfRestrictionContinuation=()=>false}=await import('../src/pdf-grouping.mjs');
+ const first={text:'NOTE: Only flat wafers and flat glass are',x:130,y:472,w:194,h:12,styleRuns:[{fontName:'f3'}]};
+ const next={text:'allowed. You may not use dishes or other holders on',x:79,y:458,w:240,h:12,styleRuns:[{fontName:'f3'}]};
+ assert.equal(isPdfRestrictionContinuation(first,next),true);
+ assert.equal(isPdfRestrictionContinuation(first,{...next,text:'not allowed for this test.'}),false);
+ assert.equal(isPdfRestrictionContinuation(first,{...next,x:270}),false);
+ assert.equal(isPdfRestrictionContinuation(first,{...next,y:416}),false);
+ assert.equal(isPdfRestrictionContinuation(first,{...next,styleRuns:[{fontName:'f9'}]}),false);
+});
