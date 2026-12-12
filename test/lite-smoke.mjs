@@ -80,7 +80,7 @@ try{
  await stepper.locator('#go').click();
  await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已完成一頁')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await stepper.locator('#status').textContent(),/已完成一頁/u);
- assert.equal(await stepper.locator('#count').textContent(),'1 / 4');
+ assert.equal(await stepper.locator('#count').textContent(),'正文 1 / 4');
  assert.ok(await stepper.locator('#save').isDisabled(),'Partial file must not be exported as complete');
  const saved=stepper.waitForEvent('download');
  await stepper.locator('#workspace-save').click();
@@ -88,7 +88,7 @@ try{
  const reopen=await c.newPage();await reopen.addInitScript(fakeTranslate);
  await reopen.goto(pathToFileURL(name).href);
  await reopen.locator('#workspace-open').setInputFiles({name:'stepwise.paperflow',mimeType:'application/octet-stream',buffer:await fs.readFile(stepSnapshot)});
- await reopen.waitForFunction(()=>document.getElementById('count').textContent==='1 / 4');
+ await reopen.waitForFunction(()=>document.getElementById('count').textContent==='正文 1 / 4');
  await reopen.locator('#prep').dispatchEvent('click');
  await reopen.waitForFunction(()=>document.getElementById('status').textContent.includes('已啟用')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await reopen.locator('#status').textContent(),/已啟用/u);
