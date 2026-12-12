@@ -284,6 +284,12 @@ try{
  const linkNotes=JSON.parse(await fs.readFile(await (await linkReport).path(),'utf8'));
  assert.ok(linkNotes.some(x=>x.reason==='僅套印網址前的譯文，網址與連結位置不動'),JSON.stringify(linkNotes));
 
+ await learning.getByRole("button",{name:"移除 pdf-link-example.pdf",exact:true}).click();
+ const stagedWipe='After scrubbing the Hot Plate, soak one MiraWIPE® in DI water and do a final wipe.';
+ await learning.locator('#file').setInputFiles(await memoryFixture('bundled-roles.pdf','PRECLEAN',stagedWipe));
+ await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('bundled-roles.pdf')),null,{timeout:12000});
+ assert.match(await learning.locator('#results').textContent(),/加熱盤.*去離子水.*最後一道擦拭/u);
+ assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),stagedWipe),false);
  await learning.locator('#memory-clear').dispatchEvent('click');
  await learning.locator('#learning-clear').dispatchEvent('click');
  await learning.reload();

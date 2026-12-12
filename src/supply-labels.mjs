@@ -124,6 +124,7 @@ const parts = {
  'degas chamber':'除氣腔室','preclean chamber':'預清洗腔室','transfer chamber':'傳送腔室','process chamber':'製程腔室',
  'degas chamber lift ring':'除氣腔室升降環','lift ring':'升降環',
  'slit valve':'狹縫閥','chamber':'腔室','lift ring inserts':'升降環嵌件',
+ 'hot plate':'加熱盤','hot plate assembly':'加熱盤總成','etch hot plate':'蝕刻加熱盤',
 };
 const fixedPart=x=>parts[x.toLowerCase()]?parts[x.toLowerCase()]+'（'+x+'）':null;
 export const cleaningPart=x=>fixedPart(x.trim().replace(/^(?:the|an?)\s+/iu,''));

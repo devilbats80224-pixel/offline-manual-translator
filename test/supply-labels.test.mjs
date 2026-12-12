@@ -214,3 +214,12 @@ test('compact paired consumable heading retains both original brands',async()=>{
  assert.equal(compactPdfHeading(source,full),'MiraWIPES® 無塵布與 MiraSWABS® 棉棒');
  assert.equal(compactPdfHeading(source,full+'，請另備一袋'),null);
 });
+
+test('shared built-in cleaning sequences keep the actual item, liquid and stage from the input',async()=>{
+ const a=await renderText('After scrubbing the Preclean Chamber, soak one MiraWIPE® in IPA and do an initial wipe.',terms,noModel);
+ assert.equal(a.text,'預清洗腔室（Preclean Chamber）擦洗完畢後，用異丙醇（IPA）浸透一片超細纖維無塵布（MiraWIPE®），再初步擦拭預清洗腔室（Preclean Chamber）。');
+ const b=await renderText('After scrubbing the Hot Plate, soak one MiraWIPE® in DI water and do a final wipe.',terms,noModel);
+ assert.equal(b.text,'加熱盤（Hot Plate）擦洗完畢後，用去離子水（DI Water）浸透一片超細纖維無塵布（MiraWIPE®），再對加熱盤（Hot Plate）做最後一道擦拭。');
+ const neg=await renderText('After scrubbing the Hot Plate, do not soak one MiraWIPE® in DI water and do a final wipe.',terms,async()=>null);
+ assert.equal(neg.verifiedProcedure,undefined);
+});

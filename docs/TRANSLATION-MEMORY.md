@@ -32,3 +32,7 @@
 - 料號以完整值比對，保留包裝後綴。文件印出的料號與產品名稱配對可在同一本各頁使用；同號印出不同產品、規格互相矛盾時不推斷。
 - 已從供應商核對的配對，可在該供應商手冊跨機型使用。來源：[Foamtec 研磨墊](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubpad/)、[研磨筆與研磨帶](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubwright/)、[清潔海綿](https://www.foamtecintlwcc.com/products/cleanroom-sponges/foam/ultrasolv-sponge/)、[腔室清潔套件](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubkits/)。
 - 清潔句型中，部件、工具、液體與前置動作各有獨立欄位。能共用的是已確認的語意規則；不會將前一本手冊的 IPA、去離子水、順序或機型當成這一本的值。
+
+## 持續增補內嵌資料庫
+
+每批公開手冊在本機逐頁核對。將能跨手冊沿用、查得到來源的完整料號、術語和操作角色加入程式內嵌資料，並同批測試另一份新文件；保留原檔、完整校對稿在本機，公開版本只含共用術語、廠商料號事實、原創句型與合成測試。網頁的「已內嵌的術語、料號與句型」與實際翻譯使用同一份定義，不用匯入才能生效。未確認的機翻不自動升級為已校對規則。

@@ -4,11 +4,16 @@ import {cleaningTool} from './supply-labels.mjs';
 // Entries include the packaging suffix; the value never invents a pack count.
 const foamtec=new Map([
  ['ht4536d','360 Grit Diamond ScrubPAD®'],
+ ['ht4536d-10-1','360 Grit Diamond ScrubPAD®'],
+ ['ht4536dw-1','360 Grit Diamond ScrubBELT®'],
  ['ht4754','UltraSOLV® Sponge'],
  ['ftpen-1','ScrubWRIGHT® Pen'],
  ['ht5790s-25','MiraWIPE®'],
+ ['ht5790s-5','MiraWIPE®'],
  ['ht1511fc-5','MiraSWABS®'],
+ ['ht9423','CushionPAD®'],
 ]);
+export const bundledConsumableGuide=Object.freeze([...foamtec].map(([sku,product])=>[sku.toUpperCase(),cleaningTool(product)]));
 // Find an explicitly printed full SKU immediately followed by a known product
 // family. Never infer from a prefix, vendor mention, or neighbouring sentence.
 const pair=/(?<![A-Za-z0-9-])([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})[\t ]+((?:\d+ Grit )?Diamond Scrub(?:PAD|BELT)[®™]?|ScrubWRIGHT[®™]?\s+Pen|UltraSOLV[®™]?\s+(?:Sponge|Swabs?|Foam Wipers?|Wipers?)|MiraWIPE(?:S)?[®™]?|MiraSWAB(?:S)?[®™]?|CushionPAD[®™]?)(?![A-Za-z0-9-])/giu;

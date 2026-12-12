@@ -51,6 +51,9 @@ const select=async(page,name,input)=>{
 try{
  let page=await reopen();
  assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
+ assert.match(await page.locator('#reference-count').textContent(),/目前內嵌：.*完整料號.*組清潔句型/u);
+ assert.match(await page.locator('#reference-parts').textContent(),/HT4536DW-1.*鑽石研磨帶/u);
+ assert.match(await page.locator('#reference-procedures').textContent(),/先刷洗再擦拭/u);
  for(const id of ['repeat-enabled','learning-collect','memory-enabled']){
    assert.equal(await page.locator('#'+id).isChecked(),false,'Fresh hosted use must not save document text by default: '+id);
  }

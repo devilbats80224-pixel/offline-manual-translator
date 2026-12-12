@@ -7,7 +7,8 @@ import {maintenanceContext} from './translation-quality.mjs';
 import {openLayout} from './layout.mjs';
 import {readSupplyLabel} from './supply-labels.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
-import {deriveConsumableTerms} from './document-consumables.mjs';
+import {deriveConsumableTerms,bundledConsumableGuide} from './document-consumables.mjs';
+import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
@@ -16,6 +17,16 @@ import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializ
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const $=id=>document.getElementById(id);
+function fillBundledReference(){
+ const fab=parseGlossary(defaultTerms('fab')).size, litho=parseGlossary(defaultTerms('litho')).size;
+ $('reference-count').textContent='目前內嵌：薄膜／電鍍等 '+fab+' 詞、黃光／量測等 '+litho+' 詞，另有 '+bundledConsumableGuide.length+' 筆完整料號與 '+cleaningPhraseGuide.length+' 組清潔句型。兩份術語表有共用詞。';
+ const list=(id,items)=>$(id).replaceChildren(...items.map(([title,description])=>{
+   const li=document.createElement('li');li.textContent=title+'：'+description;return li;
+ }));
+ list('reference-parts',bundledConsumableGuide);
+ list('reference-procedures',cleaningPhraseGuide);
+}
+fillBundledReference();
 const LIMIT=6;
 let pendingImagePrefetch=null;
 let viewSide='translation', compareJob=null, compareTicket=0, repairDraft=null, regionBusy=false;

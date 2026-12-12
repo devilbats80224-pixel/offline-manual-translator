@@ -23,9 +23,27 @@ function renderConsumablePreparation(source){
    const tool=cleaningTool(m[1]),part=cleaningPart(m[2]);
    if(tool&&part)return '用稍微沾濕的'+tool+'擦拭'+part+(suffix?'（'+suffix.slice(0,-1)+'）':'')+'。';
  }
+ m=input.match(/^(?:after scrubbing (?:the )?(.+?)|once scrubbing off buildup throughout (?:the )?(.+?) is complete),\s*(saturate|soak)\s+(?:the )?(one |a single )?(.+?)\s+(?:with|in)\s+(DI water|IPA|UPW)\s+and\s+(?:do|perform)\s+an?\s+(initial|final)\s+wipe(?:\s+down)?(?:\s+of\s+(?:the )?(.+))?$/iu);
+ if(m){
+   const target=m[1]??m[2],part=cleaningPart(target),material=cleaningTool(m[5]),liquid=cleaningLiquid(m[6]);
+   if(part&&material&&liquid&&(!m[8]||same(target,m[8]))){
+     const wipe=/^initial$/iu.test(m[7])?'再初步擦拭'+part:'再對'+part+'做最後一道擦拭';
+     return part+'擦洗完畢後，用'+liquid+'浸透'+(m[4]?'一片':'')+material+'，'+wipe+'。'+suffix;
+   }
+ }
  return null;
 }
 
+// Public guide for the same rules used below, written as reusable patterns,
+// not copied sentences or machine-specific operating requirements.
+export const cleaningPhraseGuide=Object.freeze([
+ ['耗材微濕','以原文指定的液體稍微沾濕指定耗材；不把微濕改成浸透。'],
+ ['擦拭與沖洗','用微濕的耗材擦拭指定部件；海綿沾附沉積物或殘留物時，依原文繼續沖洗。'],
+ ['先刷洗再擦拭','刷洗完指定部件後，依原文液體浸透擦拭布。初步擦拭和最後一道擦拭分開處理。'],
+ ['全腔擦拭','保留先吸塵或先刷洗的前提，以及指定的耗材和完整擦拭範圍。'],
+ ['升降環嵌件','從本段讀出嵌件數量、部位及清潔工具，不沿用別份手冊的數量。'],
+ ['裝回前準備','若原文指定先擰乾海綿或先用合規設備清理腔室，譯文不得顛倒前後。'],
+]);
 export function renderCleaningProcedure(input){
  const preparation=renderConsumablePreparation(input);
  if(preparation)return preparation;
