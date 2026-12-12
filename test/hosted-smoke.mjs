@@ -51,10 +51,22 @@ try{
  const event=page.waitForEvent('download',{timeout:30000});await page.locator('#save').click();const download=await event;
  const out=await PDFDocument.load(await readFile(await download.path()));
  assert.deepEqual(out.getPages().map(p=>p.getSize()),[{width:500,height:280}]);
- assert.deepEqual(paths,[{method:'GET',path:'/offline-manual-translator/'}]);
+ await page.waitForFunction(()=>Boolean(localStorage.getItem('paperflow.private-repeat.v1')),null,{timeout:8000});
+ await ctx.setOffline(false);
+ const again=await ctx.newPage();
+ again.on('pageerror',e=>errors.push(e.message));
+ assert.ok((await again.goto(url,{timeout:90000})).ok());
+ await ctx.setOffline(true);
+ await again.locator('#file').setInputFiles({name:'renamed-same-original.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
+ await again.waitForFunction(()=>document.getElementById('status').textContent.includes('已沿用這份原檔'),null,{timeout:9000});
+ assert.ok(await again.locator('#prep').isEnabled(),'No attempt to initialize the language model for identical bytes');
+ await again.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:12000});
+ assert.ok(await again.locator('#save').isEnabled());
+ assert.match(await again.locator('#results').textContent(),/除氣加熱器/u);
+ assert.deepEqual(paths,[{method:'GET',path:'/offline-manual-translator/'},{method:'GET',path:'/offline-manual-translator/'}]);
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
- console.log(process.platform+' hosted subpath: cold browser, one GET, network disconnected before file selection, local PDF translation and download passed');
+ console.log(process.platform+' hosted subpath: cold browser, one GET per navigation, offline PDF translation, download and identical-file reuse passed');
 }finally{
  try{await browser?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
 }

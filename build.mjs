@@ -26,6 +26,9 @@ const ocrAssets={
  'eng.gz':'45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91',
  'NOTICE.txt':'7920cb52664c4cd1496c4fe4976efc60d957fd2e8286d14140a0b67bdb824713',
 };
+// The cache identity changes with the compiled application and pinned models.
+const recipe=createHash('sha256').update(out.outputFiles[0].contents).update(JSON.stringify([lock,ocrAssets])).digest('hex');
+shell=shell.replace('@@REPEAT_BUILD@@',recipe);
 await mkdir('dist',{recursive:true});
 const t=await open(lite?'dist/維修手冊_輕量翻譯.html':'dist/維修手冊_離線翻譯.html','w');
 try{
