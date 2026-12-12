@@ -59,3 +59,17 @@ test('public material and equipment catalogs describe specific products without 
   for(const w of ['spectra','ascent','pulsar','compass','edge','vision','navigator','sumco'])assert.equal(g.has(w),false,w);
  }
 });
+
+test('IEK cross-check covers twenty semiconductor concepts without forcing ambiguous bare words',()=>{
+ const expected=['analog ic','asic','assp','discrete semiconductor device','dynamic random access memory','fabless','integrated circuit','idm','logic ic','memory ic','microcomponent','optoelectronic device','semiconductor','static random access memory','eda/sip','ic manufacturing equipment','ic manufacturing materials','ic packaging equipment','ic packaging materials','ic testing equipment'];
+ for(const name of ['fab','litho']){
+  const g=parseGlossary(defaultTerms(name));
+  for(const key of expected)assert.ok(g.has(key),key);
+  assert.equal(g.get('photomask'),'光罩');
+  assert.equal(g.get('surgical mask'),'外科口罩');
+  assert.equal(g.get('face shield'),'防護面罩');
+  assert.equal(g.get('cd shift'),'臨界尺寸偏移');
+  assert.equal(g.get('mass flow controller'),'質量流量控制器');
+  for(const ambiguous of ['mask','discrete','memory','optoelectronic','cd'])assert.equal(g.has(ambiguous),false,ambiguous);
+ }
+});

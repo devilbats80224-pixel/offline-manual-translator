@@ -1,3 +1,4 @@
+import {industryBaselineGlossary} from './itri-baseline-terms.mjs';
 import {processCoverageGlossary} from './process-coverage.mjs';
 import {vendorCatalogGlossary} from './vendor-catalog-terms.mjs';
 
@@ -265,7 +266,7 @@ UltraSOLV Wiper = 無塵泡棉擦拭片
 MiraSWAB = 超細纖維無塵清潔棉棒
 MiraSWABS = 超細纖維無塵清潔棉棒
 MiraWIPE = 超細纖維無塵布
-MiraWIPES = 超細纖維無塵布`+'\n\n'+processCoverageGlossary+'\n\n'+vendorCatalogGlossary;
+MiraWIPES = 超細纖維無塵布`+'\n\n'+processCoverageGlossary+'\n\n'+vendorCatalogGlossary+'\n\n'+industryBaselineGlossary;
 
 export const lithographyGlossary = `# ASML、黃光、疊對量測
 lithography = 微影

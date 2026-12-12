@@ -59,3 +59,11 @@ TEL（東京威力科創）：[台灣官網](https://www.tel.com/about/tw/)、[�
 ## 選檔時判斷用語與圖片路徑
 
 預設一批內每份檔案分開看內文，不靠檔名選詞庫；黃光至少需要兩組獨立線索，單見品牌、Target 或 track 不切換，沒有足夠線索才回共用設備詞。手動指定術語保持優先。完整版自動翻文字層並辨識 PDF 點陣圖；沒文字層的掃描 PDF 直接走辨識。已辨識的圖中文字可一起下載中英對照；不保證能在不蓋原圖的前提下替換每個原標籤。流程測試必須和不同製程的真實整份手冊驗收分開。
+
+## 工研院公開用語盤點的範圍
+
+- [IEK 半導體中英文名詞對照](https://iektrends.iek.org.tw/iekindustry/page_domain_wordbook.aspx?mainitem_id=33&page_id=5)：公開頁 22 列，兩組內容重複，合計 20 個不同產業／元件概念。程式用獨立編寫的台灣詞條涵蓋這 20 個概念，必要時用具體複合詞避免歧義，例如 discrete semiconductor device，不把英文形容詞 discrete 到處換成元件名。
+- [IEK 電子材料中英文名詞對照](https://iektrends.iek.org.tw/iekindustry/page_domain_wordbook.aspx?mainitem_id=49&page_id=22)：公開 66 個詞條，含顯示、PCB 與電池，不等於半導體設備。已對照濺鍍靶材、多晶矽與 CMP 等相關項，沒有把其餘資料標成半導體詞彙。
+- [IEK 顯示器暨電子零組件名詞對照](https://iektrends.iek.org.tw/iekindustry/page_domain_wordbook.aspx?mainitem_id=41&page_id=20)：公開 52 個詞條，有其他終端產業用語；只在讀到相關內容時另外核對。
+- [工研院高階半導體黃光課綱](https://college.itri.org.tw/Lesson/LessonData/D708E074-E921-4F2A-AC7B-CA4B72E0F925)與[紅外線疊對技術](https://aoiea.itri.org.tw/Home/TechDetail/2598)：核對疊對、臨界尺寸偏移、線寬粗糙度、圖形倒塌、重工率和曝光用語。課綱的「臨界尺寸」和其他原廠常用「關鍵尺寸」並存；不因改詞表而全面覆寫現行設備用語。[工研院設備故障預診斷](https://ictjournal.itri.org.tw/xcdoc/cont?sid=0O359510518807261355&xsmsid=0M236556470056558161)核對質量流量控制器。
+- 依 [IEK 版權聲明](https://ieknet.iek.org.tw/about/Copyright.aspx)，來源只做逐概念核對，不把詞表原樣複製或放進 Git。年鑑付費附錄與找不到公開原文的內容不列已收。機型、保養零件和耗材仍分別回查原廠或公開全冊，不冒稱工研院有完整維修手冊詞庫。

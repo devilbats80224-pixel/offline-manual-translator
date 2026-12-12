@@ -20,6 +20,9 @@ export function translationIssues(source,candidate,fromPage=false){
  if(command==='unload'&&!/\bload\b(?!\s+lock\b)/iu.test(source)
     &&/裝載|裝入/u.test(candidate.replace(/(?:裝載)?鎖定腔[^）]*[）]/gu,'鎖定腔').replace(/裝載鎖定腔|裝載鎖/g,'鎖定腔'))
     &&!/卸載|卸下/u.test(candidate))out.push('load-unload-reversal');
+ const optical=/\bmask(?:s)?\b/iu.test(source)&&/\b(?:lithograph(?:y|ic)|exposure|reticle|CIC\s+controller|mask holder|mask vacuum|mask clamp|photoresist|aligner)\b/iu.test(source);
+ if(optical&&!/\b(?:respirator|surgical|face shield|protective mask|wear a mask)\b/iu.test(source)&&/口罩|面罩/u.test(candidate))
+   out.push('wrong-mask-domain');
  if(/\b(?:tool|equipment) recovery\b/iu.test(source)&&/(?:工具|設備)\s*回收/u.test(candidate))out.push('tool-recovery-meaning');
  if(/\bPVD\b/iu.test(source)&&!/\bPVC\b|polyvinyl\s+chloride/iu.test(source)&&/\bPVC\b|聚氯乙[烯稀]/iu.test(candidate))out.push('pvd-pvc-confusion');
  if(/\bonly\s+after\b/iu.test(source)&&/(?:前|之前)\s*(?:即可|就可|就能|便可|即可先)/u.test(candidate))out.push('order-reversal');

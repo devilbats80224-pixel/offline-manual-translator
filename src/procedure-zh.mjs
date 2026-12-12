@@ -18,6 +18,8 @@ const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const opticalKey=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,4})\s+)?(?:prior to|before) loading (?:your |the )?mask,\s*(?:verify|confirm)\s+(CH\d+)\s+is green on the\s+(CIC)\s+controller$/iu);
+ if(opticalKey)return (opticalKey[1]?opticalKey[1]+' ':'')+'裝載光罩（mask）前，確認 '+opticalKey[3]+' 控制器上的 '+opticalKey[2]+' 亮綠燈。';
  const barrier=input.match(/^do not allow\s+(?:the\s+)?(DI water|IPA|UPW)\s+to (?:run|flow)\s+(below|under(?:neath)?|into|inside)\s+(?:the\s+)?(heater|chamber|lift ring)$/iu);
  if(barrier){
    const fluid={'di water':'去離子水（DI Water）',ipa:'異丙醇（IPA）',upw:'超純水（UPW）'}[barrier[1].toLowerCase()];

@@ -434,3 +434,14 @@ test('cleaning instructions preserve fluid and equipment boundary in natural Chi
  const c=await renderText('Do not allow DI water to run below heater while bypassing the regulator.',fab,async()=>null);
  assert.equal(c.untranslated,true);
 });
+
+test('optical mask is not a face mask; exact optical setup action remains in order',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const a='1.1 Prior to loading your mask, verify CH1 is green on the CIC controller';
+ assert.ok(translationIssues(a,'1.1 裝載口罩前，確認 CIC 控制器上的 CH1 亮綠燈。').includes('wrong-mask-domain'));
+ assert.equal(translationIssues('Wear a mask when entering the cleanroom.','進入無塵室時請戴口罩。').includes('wrong-mask-domain'),false);
+ const prepared=await renderText(a,litho,()=>{throw Error('Known optical check should keep CH1 and CIC');});
+ assert.equal(prepared.text,'1.1 裝載光罩（mask）前，確認 CIC 控制器上的 CH1 亮綠燈。');
+ const b=await renderText('Prior to loading the mask, verify CH2 is green on the CIC controller',litho,()=>{throw Error('Keep the real channel name');});
+ assert.match(b.text,/CH2/);
+});
