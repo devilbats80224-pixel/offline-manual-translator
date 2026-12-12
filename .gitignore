@@ -5,6 +5,7 @@ private/
 *.pdf
 *.docx
 *.xlsx
+*.pptx
 .env*
 *.pem
 *.key

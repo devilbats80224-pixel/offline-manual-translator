@@ -6,6 +6,7 @@ import {chromium} from '@playwright/test';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import { PDFDocument,PDFName,PDFRawStream, StandardFonts, rgb } from 'pdf-lib';
 import {createHash} from 'node:crypto';
+import PptxGenJS from 'pptxgenjs';
 
 const t='Degas Heater AB-042';
 const docxName='設備手冊自動換行測試_部品AB-123456789012345678901234567890_synthetic.docx';
@@ -41,7 +42,24 @@ for(let i=0;i<2;i++){
 }
 const pdf=await sample.save();
 const srcZip=a=>zipSync(Object.fromEntries(Object.entries(a).map(([k,v])=>[k,strToU8(v)])));
-const inputs=[[docxName,srcZip(docxSrc)],['synthetic.xlsx',srcZip(xlsxSrc)],['synthetic.pdf',pdf]];
+const ppt=new PptxGenJS();ppt.layout='LAYOUT_WIDE';
+const deckA=ppt.addSlide(),deckB=ppt.addSlide();
+deckA.addText('LITHIUS Pro™ Z',{x:1.1,y:.8,w:6,h:.55,bold:true,fontSize:24});
+deckA.addNotes('Tokyo Electron');
+deckB.addText(t,{x:1.2,y:1.15,w:5.8,h:.55,bold:true,color:'336699',fontSize:22});
+deckB.addTable([['Yaw Angle','Degas Heater']],{x:1.2,y:2.2,w:4.2,rowH:.55,border:{pt:1,color:'005566'}});
+deckB.addImage({data:'image/png;base64,'+imageOne,x:8.2,y:1.6,w:.5,h:.5});
+const pptInitial=unzipSync(new Uint8Array(await ppt.write({outputType:'arraybuffer'})));
+const presPath='ppt/presentation.xml';
+const pptOrder=strFromU8(pptInitial[presPath]).replace(/<p:sldIdLst>([\s\S]*?)<\/p:sldIdLst>/u,(_,body)=>{
+ const links=body.match(/<p:sldId\b[^>]*\/>/gu);
+ assert.equal(links?.length,2,'Expected two linked real slides in the generated fixture');
+ return '<p:sldIdLst>'+links.reverse().join('')+'</p:sldIdLst>';
+});
+assert.notEqual(pptOrder,strFromU8(pptInitial[presPath]),'Fixture must distinguish logical order and filename order');
+pptInitial[presPath]=strToU8(pptOrder);
+const inputs=[[docxName,srcZip(docxSrc)],['synthetic.xlsx',srcZip(xlsxSrc)],['synthetic.pptx',zipSync(pptInitial)],['synthetic.pdf',pdf]];
+
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-component-update','--disable-sync']});
 let closed=false;
 try {
@@ -59,17 +77,17 @@ try {
  await page.locator('#file').setInputFiles(inputs.map(([name,b])=>({name,mimeType:'application/octet-stream',buffer:Buffer.from(b)})));
  // The default path requires exactly one action: selecting files.
  try{
-  await page.waitForFunction(()=>document.querySelectorAll('#queue .doc-tab').length===3&&
+  await page.waitForFunction(()=>document.querySelectorAll('#queue .doc-tab').length===4&&
    [...document.querySelectorAll('#queue .doc-tab')].every(b=>b.dataset.stage==='ready')&&document.querySelector('#stop').disabled,{},{timeout:Number(process.env.AUTO_SMOKE_TIMEOUT??60000)});
  }catch(e){
-  throw Error('Automatic file translation did not complete. Expected three completed documents without pressing start. Actual: '+await readState(),{cause:e});
+  throw Error('Automatic file translation did not complete. Expected four ready documents without pressing start. Actual: '+await readState(),{cause:e});
  }
  assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
  assert.ok(await page.locator('#results pre').count()>0);
  for(const [name,b] of inputs){
   await page.locator('.doc-tab').filter({hasText:name}).click();
   if(!name.endsWith('.pdf'))assert.equal(await page.locator('#pdf-compare-open').isVisible(),false);
-  const translated=await page.locator('#results pre').allTextContents();
+  const translated=await page.locator('#results pre[data-side="translation"]').allTextContents();
   for(const width of [320,390,430]){
    await page.setViewportSize({width,height:850});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loaded '+name+' overflow at '+width);
@@ -88,6 +106,21 @@ try {
    const z=unzipSync(bytes),xml=strFromU8(z['word/document.xml']);
    assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);assert.match(xml,/Do not remove the Coil/u);assert.match(xml,/6\.3\.3 Press Man Load button/u);assert.match(xml,/塗布顯影設備（LITHIUS Pro™ Z）/u);assert.match(xml,/金屬氧化物光阻（metal oxide resist）/u);
    assert.equal(strFromU8(z['word/media/mock.bin']),docxSrc['word/media/mock.bin']);
+  }else if(name.endsWith('.pptx')){
+   assert.match(f.suggestedFilename(),/\.pptx$/u);
+   assert.match((await page.locator('#results h3').allTextContents())[0],/^PPT 第 1 張/u);
+   assert.match(translated[0],/除氣加熱器（Degas Heater）.*AB-042/u);
+   assert.match(translated.at(-1),/東京威力科創（Tokyo Electron）/u);
+   const z=unzipSync(bytes);
+   assert.equal(strFromU8(z[presPath]),pptOrder,'PPTX slide order and size must not be repacked by filename');
+   const actual=strFromU8(z['ppt/slides/slide2.xml']),orig=strFromU8(pptInitial['ppt/slides/slide2.xml']);
+   assert.match(actual,/除氣加熱器（Degas Heater）/u);
+   assert.match(actual,/<a:tbl>/u);
+   assert.deepEqual(actual.match(/<a:(?:off|ext|rPr)\b[^>]*>/gu),orig.match(/<a:(?:off|ext|rPr)\b[^>]*>/gu),'Keep positioning, sizing and run styling');
+   const pptUntouched=Object.keys(pptInitial).filter(k=>/^ppt\/(?:media|slideMasters|slideLayouts)\//u.test(k)||k.endsWith('.rels'));
+   assert.ok(pptUntouched.some(k=>k.startsWith('ppt/media/')));
+   for(const k of pptUntouched)assert.deepEqual(z[k],pptInitial[k],k+' must remain byte-identical');
+   assert.match(strFromU8(z['ppt/notesSlides/notesSlide1.xml']),/東京威力科創/u);
   }else if(name.endsWith('xlsx')){
    assert.match(translated.join(' '),/靶材（Target）/u);
    const z=unzipSync(bytes),sheet=strFromU8(z['xl/worksheets/sheet1.xml']);
@@ -150,12 +183,12 @@ try {
  await reader.locator('#workspace-open').setInputFiles({name:'restore.paperflow',mimeType:'application/octet-stream',buffer:await fs.readFile(file)});
  await reader.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回')||document.querySelector('#status').dataset.bad==='true');
  assert.match(await reader.locator('#status').textContent(),/已讀回/u);
- assert.equal(await reader.locator('#queue .doc-tab').count(),3);
+ assert.equal(await reader.locator('#queue .doc-tab').count(),4);
  await reader.locator('.doc-tab').filter({hasText:'synthetic.xlsx'}).click();
  assert.match(await reader.locator('#results pre').first().textContent(),/除氣加熱器（Degas Heater）/u);
  assert.ok(await reader.locator('#save').isEnabled(),'Closed/reopened workspace can export without retranslating');
  assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);
- console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/XLSX OK');
+ console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/PPTX/XLSX OK');
 }finally{if(!closed)await browser.close();}
 
 // Keep this as part of the existing required offline browser check.

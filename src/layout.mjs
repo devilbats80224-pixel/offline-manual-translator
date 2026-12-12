@@ -7,6 +7,7 @@ import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba} f
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
+import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
 const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
 const at=(a,n)=>Array.from(a.attributes).find(x=>x.localName===n)?.value;
@@ -94,6 +95,67 @@ function office(buffer,type){
       return {blob:new Blob([zipSync(ar,{level:6})],{type:mime+(type==='docx'?'wordprocessingml.document':'spreadsheetml.sheet')}),layout};
     }
   };
+}
+function presentation(buffer){
+ const ar=zip(buffer), changes=new Map(), sections=[];
+ const presentationName='ppt/presentation.xml', relsName='ppt/_rels/presentation.xml.rels';
+ if(!ar[presentationName]||!ar[relsName]||!ar['[Content_Types].xml'])throw Error('不是完整的 PPTX 文件。');
+ const readRelationships=(name,suffix)=>{
+   if(!ar[name])return new Map();
+   const result=new Map();
+   for(const r of all(xml(ar[name],name),'Relationship')){
+     if(!(at(r,'Type')??'').endsWith('/'+suffix)||at(r,'TargetMode')==='External')continue;
+     const id=at(r,'Id');
+     if(!id||result.has(id))throw Error('PowerPoint 關聯識別碼重複或無效。');
+     result.set(id,at(r,'Target'));
+   }
+   return result;
+ };
+ const pres=xml(ar[presentationName],presentationName), lists=childs(pres.documentElement,'sldIdLst');
+ const ids=lists.length===1?childs(lists[0],'sldId').map(n=>[...n.attributes].find(a=>a.localName==='id'&&/\/relationships$/u.test(a.namespaceURI??''))?.value):[];
+ const slides=orderedPptxSlides(ids,readRelationships(relsName,'slide'));
+ if(new Set(slides).size!==slides.length)throw Error('PowerPoint 投影片關聯重複。');
+ function collect(name,label){
+   if(!ar[name])throw Error('PowerPoint 缺少 '+label+' 的檔案。');
+   const doc=xml(ar[name],name), items=[];
+   for(const paragraph of all(doc,'p')){
+     if(!/drawingml\/(?:2006\/)?main$/u.test(paragraph.namespaceURI??''))continue;
+     const spans=[];let previous=null;
+     for(const run of paragraph.children){
+       const field=run.localName!=='r';
+       if(field){previous=null;continue;}
+       const props=childs(run,'rPr')[0];
+       const style=props?new XMLSerializer().serializeToString(props):'';
+       const ts=childs(run,'t');
+       if(!ts.length){previous=null;continue;}
+       if(style===previous&&spans.length)spans.at(-1).push(...ts);
+       else spans.push(ts);
+       previous=style;
+     }
+     for(const ts of spans){
+       const text=ts.map(t=>t.textContent).join('');
+       if(!latin(text))continue;
+       items.push({text,put(v){this.reflow=officeReflowRisk(text,v);wr(ts[0],v);for(const other of ts.slice(1))wr(other,'');}});
+     }
+   }
+   if(items.length){changes.set(name,doc);sections.push(...group(items,label,13));}
+ }
+ for(const [i,slide] of slides.entries()){
+   const label='PPT 第 '+(i+1)+' 張';
+   collect(slide,label);
+   const file=slide.split('/').at(-1);
+   const notes=[...readRelationships('ppt/slides/_rels/'+file+'.rels','notesSlide').values()];
+   if(notes.length>1)throw Error('PowerPoint 講者備忘稿關聯不符。');
+   if(notes.length)collect(pptxPart(slide,notes[0],'ppt/notesSlides/'),label+' · 講者備忘稿');
+ }
+ return {
+   sections,notes:'保留投影片順序、尺寸、版面、圖片與表格結構，翻譯可編輯文字和講者備忘稿；譯字過長可能換行。圖片內和圖表內的文字不會替換。',
+   async export(){
+     for(const [name,doc] of changes)ar[name]=strToU8(new XMLSerializer().serializeToString(doc));
+     const layout=sections.flatMap(s=>s.units.flatMap((u,i)=>u.reflow?[{location:s.label+' · 文字 '+(i+1),state:'office-reflow-risk',...u.reflow}]:[]));
+     return {blob:new Blob([zipSync(ar,{level:6})],{type:mime+'presentationml.presentation'}),layout};
+   },
+ };
 }
 const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
 async function pdf(buffer,progress,allowOcr){
@@ -453,11 +515,11 @@ async function pdf(buffer,progress,allowOcr){
 }
 export async function openLayout(file,progress,{allowOcr=false}={}){
   const type=file.name.split('.').at(-1).toLowerCase();
-  if(!['pdf','docx','xlsx'].includes(type))throw Error('只支援 PDF、DOCX、XLSX；舊 Office 檔請先另存。');
+  if(!['pdf','docx','pptx','xlsx'].includes(type))throw Error('只支援 PDF、DOCX、PPTX、XLSX；舊 Office 檔請先另存。');
   if(file.size>60*1024*1024)throw Error('檔案超過 60 MB，請先分冊。');
   const bytes=await file.arrayBuffer();
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
-  const d=type==='pdf'?await pdf(bytes,progress,allowOcr):office(bytes,type);
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr):type==='pptx'?presentation(bytes):office(bytes,type);
   if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&d.scannedPages?.length)))throw Error('沒有可翻譯的文字。');
   return d;
 }
