@@ -1,4 +1,4 @@
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
@@ -563,6 +563,67 @@ async function pdf(buffer,progress,allowOcr){
           const styleFont=(size,style)=>(style?.italic?'italic ':'')+(style?.bold?'bold ':'')+font(size);
           if(t.boxes.length===1){
             const box=t.boxes[0],runs=styledRuns(box),link=pdfTrailingLinkPlan(runs,t.tr);
+            const part=pdfSupplyAnchor(runs,t.orig,t.tr);
+            if(part){
+              const tail=runs[part.run],proof=await getTextFreeProof();
+              let left=part.wholeRun?tail.x-.28:null;
+              if(proof&&!part.wholeRun){
+                const text=tail.text.trim();
+                m.font=styleFont(box.h,tail);
+                const expected=tail.x+tail.w*m.measureText(part.suffix+' ').width/m.measureText(text).width;
+                const [rawX,rawY]=proof.pv.convertToViewportPoint(expected-2.8,box.y+box.h*.82);
+                const [rawR,rawB]=proof.pv.convertToViewportPoint(expected+2.8,box.y-box.h*.07);
+                const X=Math.max(0,Math.floor(rawX)),Y=Math.max(0,Math.floor(rawY)),W=Math.ceil(rawR)-X,H=Math.ceil(rawB)-Y;
+                if(W>2&&H>3&&X+W<=proof.proof.width&&Y+H<=proof.proof.height){
+                  const a=proof.context.getImageData(X,Y,W,H).data,b=proof.clean.context.getImageData(X,Y,W,H).data;
+                  const options=[];
+                  for(let col=1;col<W-1;col++){
+                    let blank=true;
+                    for(let y=0;y<H&&blank;y++)for(let k=0;k<3;k++){
+                      const q=(y*W+col)*4+k;
+                      if(Math.abs(a[q]-b[q])>25){blank=false;break;}
+                    }
+                    if(blank)options.push(X+col+.4);
+                  }
+                  const [mid]=proof.pv.convertToViewportPoint(expected,box.y);
+                  options.sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid));
+                  if(options.length)left=proof.pv.convertToPdfPoint(options[0],rawB)[0];
+                }
+              }
+              // Leave the entire printed quantity, exact ID, color and underline
+              // in the original PDF, painting only the adjoining description.
+              if(left!==null&&left>box.x&&box.x+box.w-left>20){
+                const inkBox={...box,x:left,w:box.x+box.w-left,styleRuns:box.styleRuns.slice(part.run)};
+                const cw=Math.ceil((inkBox.w+.4)*scale),ch=Math.ceil(inkBox.h*1.12*scale);
+                const style=await styleAt(inkBox,cw,ch,scale,null);
+                if(style){
+                  const short=compactPdfHeading(t.orig,t.tr)?.slice(part.prefix.length).trim();
+                  let chosen;
+                  const fit=(text,ratios)=>ratios.find(q=>{
+                    m.font=styleFont(box.h*q,style);
+                    return box.h*q>=4.8&&m.measureText(text).width<=cw-.8;
+                  });
+                  const best=fit(part.description,[1,.93,.86,.79,.72,.65]);
+                  const compact=short?fit(short,[1,.93,.86,.79,.72,.65]):null;
+                  if(compact&&(best===undefined||compact-best>=.19))chosen=[short,compact];
+                  else if(best)chosen=[part.description,best];
+                  if(chosen){
+                    c.width=cw;c.height=ch;
+                    const g=c.getContext('2d');
+                    g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,cw,ch);
+                    g.font=styleFont(box.h*chosen[1],style);g.fillStyle=style.ink;g.textBaseline='alphabetic';
+                    g.fillText(chosen[0],.2,ch*.79);
+                    const png=await new Promise(r=>c.toBlob(r,'image/png'));
+                    if(png){
+                      page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:left,y:box.y-box.h*.22,width:cw/scale,height:ch/scale});
+                      layout.push({page:s.p,state:'decoration-aligned',kind:'consumable',source:t.orig,translation:t.tr,identifier:part.code,anchor:{x:left,y:box.y}});
+                      continue;
+                    }
+                  }
+                }
+              }
+            }
+
             if(link){
               const inkBox={...box,x:link.x,w:link.w,
                 styleRuns:box.styleRuns.slice(0,1)};

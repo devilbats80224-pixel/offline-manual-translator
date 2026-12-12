@@ -44,7 +44,14 @@ for(let i=0;i<2;i++){
    for(const [j,line] of [
      '• (1) HT9423 CushionPAD 24” X 24”',
      '• (2) HT4536D-10-1 360 Grit Diamond ScrubPAD',
-   ].entries())p.drawText(line,{x:30,y:140-j*14,font:latin,size:11});
+   ].entries()){
+     const [lead,count,id,...tail]=line.split(' '),y=140-j*14,x=31,size=11;
+     p.drawText(lead+' '+count,{x,y,font:latin,size});
+     const idX=64,idW=latin.widthOfTextAtSize(id,size);
+     p.drawText(id,{x:idX,y,font:latin,size,color:sky});
+     p.drawLine({start:{x:idX,y:y-1.4},end:{x:idX+idW,y:y-1.4},thickness:.7,color:sky});
+     p.drawText(tail.join(' '),{x:idX+idW+2.7,y,font:latin,size});
+   }
    const underlined='Vacuum Chamber Products:';
    const bound=latin.widthOfTextAtSize(underlined,14);
    p.drawLine({start:{x:24,y:90.3},end:{x:24+bound,y:90.3},thickness:.9,color:sky});
@@ -230,6 +237,14 @@ try {
    }));
  });
  const [srcMarks,dstMarks]=decorations;
+ const anchoredInk=await page.evaluate(()=>{
+   const pixels=id=>{
+     const c=document.getElementById(id),x=c.width/370,y=c.height/420;
+     return Array.from(c.getContext('2d').getImageData(Math.floor(63*x),Math.floor((420-150)*y),Math.floor(36*x),Math.floor(12*y)).data);
+   };
+   return ['pdf-compare-before','pdf-compare-after'].map(pixels);
+ });
+ assert.deepEqual(anchoredInk[0],anchoredInk[1],'Full-size part-number glyphs and blue underline must remain in their original coordinates');
  assert.ok(srcMarks.unusedYellow>30&&srcMarks.emptyWrap>30&&srcMarks.underlineTail>10,
    'Original fixture must contain a long yellow highlight, wrapped yellow, and blue underline: '+JSON.stringify(decorations));
  assert.ok(dstMarks.unusedYellow<srcMarks.unusedYellow*.18&&dstMarks.emptyWrap<srcMarks.emptyWrap*.18&&dstMarks.usedYellow>20,

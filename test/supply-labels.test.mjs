@@ -223,3 +223,11 @@ test('shared built-in cleaning sequences keep the actual item, liquid and stage 
  const neg=await renderText('After scrubbing the Hot Plate, do not soak one MiraWIPE® in DI water and do a final wipe.',terms,async()=>null);
  assert.equal(neg.verifiedProcedure,undefined);
 });
+
+test('a completed scrub permits the indicated tool, fluid and wiping target, never a neighboring manual’s choices',async()=>{
+ const {renderCleaningProcedure}=await import('../src/cleaning-context.mjs');
+ const base='When scrub of lift ring is complete, saturate HT5790S MiraWIPE® with IPA and perform a complete lift ring wipe down';
+ assert.equal(renderCleaningProcedure(base),'升降環（Lift Ring）刷洗完畢後，用異丙醇（IPA）浸透 HT5790S 超細纖維無塵布（MiraWIPE®），將升降環（Lift Ring）完整擦拭一遍。');
+ assert.match(renderCleaningProcedure(base.replace('with IPA','with DI water')),/去離子水.*HT5790S/u);
+ assert.equal(renderCleaningProcedure(base.replace('complete lift ring wipe','complete chamber wipe')),null);
+});

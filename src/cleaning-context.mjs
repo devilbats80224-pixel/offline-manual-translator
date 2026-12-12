@@ -60,6 +60,13 @@ export function renderCleaningProcedure(input){
    return part+'整個刷洗完畢後，用'+fluid+'浸透'+(m[2]?'一片':'')+tool+'，將'+part+'擦拭一遍。';
   return null;
  }
+ m=input.match(/^when (?:the )?scrub of (?:the )?(.+?) is complete, saturate (?:the )?(.+?) with (DI water|IPA|UPW) and perform a complete (.+?) wipe down$/iu);
+ if(m){
+  const part=cleaningPart(/^lift ring$/iu.test(m[1])?'Lift Ring':m[1]),tool=cleaningTool(m[2]),fluid=cleaningLiquid(m[3]);
+  if(part&&tool&&fluid&&same(m[1],m[4]))
+   return part+'刷洗完畢後，用'+fluid+'浸透'+(/^[A-Z0-9]/u.test(tool)?' ':'')+tool+'，將'+part+'完整擦拭一遍。';
+  return null;
+ }
  m=input.match(/^once scrubbing all the process buildup throughout (?:the )?(.+?) is complete, saturate (?:the )?(.+?) with (DI water|IPA|UPW) and perform a complete chamber wipe down$/iu);
  if(m){
   const part=cleaningPart(m[1]),tool=cleaningTool(m[2]),fluid=cleaningLiquid(m[3]);

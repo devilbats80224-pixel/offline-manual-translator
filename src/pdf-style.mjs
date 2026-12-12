@@ -156,3 +156,21 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
  }
  return marks;
 }
+
+export function pdfSupplyAnchor(runs,source,translation){
+ const line=t=>t.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u);
+ const s=line(source),v=line(translation);
+ if(!s||!v||s[1]!==v[1]||s[2]!==v[2]||!/\p{Script=Han}/u.test(v[3]))return null;
+ const code=s[2],prefix=s[1]+code;
+ const combined=runs.findIndex(r=>r?.text.trim().startsWith(code+' '));
+ if(combined>=0)return {code,prefix,description:v[3],wholeRun:false,run:combined,suffix:code};
+ const at=runs.findIndex(r=>r?.text.trim()===code);
+ if(at>=0&&runs[at+1]?.x>runs[at].x+runs[at].w+.3)
+   return {code,prefix,description:v[3],wholeRun:true,run:at+1};
+ for(const [i,r] of runs.entries()){
+  const p=r?.text.trim(),tail=runs[i+1],suffix=p&&code.startsWith(p)?code.slice(p.length):'';
+  if(/^-[A-Z0-9-]+$/u.test(suffix)&&tail?.text.trim().startsWith(suffix+' '))
+   return {code,prefix,description:v[3],wholeRun:false,run:i+1,suffix};
+ }
+ return null;
+}

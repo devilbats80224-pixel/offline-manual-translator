@@ -116,3 +116,12 @@ test('only a horizontal colored path at the source baseline belongs to its text'
  assert.deepEqual(attachedVectorMarks([good,rule,unrelated,yellow],line,true),{underlines:[good],highlights:[yellow]});
  assert.deepEqual(attachedVectorMarks([rule,unrelated,yellow],line,false),{underlines:[],highlights:[]});
 });
+
+test('a numbered consumable identifies the exact anchored code without painting the quantity or code',async()=>{
+ const {pdfSupplyAnchor=()=>null}=await import('../src/pdf-style.mjs');
+ const a=[{text:'(1)',x:45,w:12},{text:'HT9423',x:61,w:34},{text:'CushionPAD',x:99,w:62}];
+ const b=[{text:'(1)',x:45,w:12},{text:'FTPEN',x:61,w:30},{text:'-1 ScrubWRIGHT PEN',x:91,w:110}];
+ assert.deepEqual(pdfSupplyAnchor(a,'• (1) HT9423 CushionPAD','• (1) HT9423 泡棉防護墊'),{code:'HT9423',prefix:'• (1) HT9423',description:'泡棉防護墊',wholeRun:true,run:2});
+ assert.deepEqual(pdfSupplyAnchor(b,'• (1) FTPEN-1 ScrubWRIGHT PEN','• (1) FTPEN-1 腔室細部清潔研磨筆'),{code:'FTPEN-1',prefix:'• (1) FTPEN-1',description:'腔室細部清潔研磨筆',wholeRun:false,run:2,suffix:'-1'});
+ assert.equal(pdfSupplyAnchor(b,'• (1) FTPEN-1 ScrubWRIGHT PEN','• (1) FTPEN-2 腔室細部清潔研磨筆'),null);
+});
