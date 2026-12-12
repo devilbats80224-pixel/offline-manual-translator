@@ -548,3 +548,24 @@ test('PDF justified word spacing does not split a sentence or swallow a column',
  const newLine=trademark.slice();newLine[6]=run('onto',344.2,23.7,301.38);
  assert.equal(isPdfJustifiedWordGap(newLine,6,newLine[0]),false);
 });
+
+test('a failing paragraph gets one automatic retry by complete independent sentences, not words',async()=>{
+ const whole='Inspect the shield. Record the serial number.';
+ const attempts=[];
+ const model=async s=>{
+   attempts.push(s);
+   if(s==='Inspect the shield.')return '檢查遮罩。';
+   if(s==='Record the serial number.')return '記錄序號。';
+   return null;
+ };
+ const r=await renderText(whole,fab,model);
+ assert.equal(r.untranslated,false);
+ assert.equal(r.review,true);
+ assert.match(r.text,/檢查遮罩.*記錄序號/u);
+ assert.deepEqual(attempts.filter(x=>!x.includes('QZXMN')), [whole,'Inspect the shield.','Record the serial number.']);
+ const dependent='Inspect the shield. Do not move it until the indicator turns off.';
+ const seen=[];
+ const blocked=await renderText(dependent,fab,async s=>{seen.push(s);return null;});
+ assert.equal(blocked.untranslated,true);
+ assert.ok(!seen.includes('Do not move it until the indicator turns off.'));
+});

@@ -185,7 +185,17 @@ function readNavigation(source){
  const prefix=numbered?.[1]??(figure?'圖 '+figure[1]+'：':'');
  return prefix+label+(contents?' ······ '+contents[2]:'');
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false}={}) {
+function independentSentences(source){
+ if(source.length>520||typeof Intl.Segmenter!=='function'||/[()（）]/u.test(source)
+    ||/\b(?:Fig|Figs|No|e\.g|i\.e|vs)\./iu.test(source))return [];
+ const sentences=Array.from(new Intl.Segmenter('en',{granularity:'sentence'}).segment(source),x=>x.segment.trim());
+ if(sentences.length<2||sentences.length>3)return [];
+ return sentences.every((x,i)=>/^[A-Z]/u.test(x)&&/[.!?]$/u.test(x)
+    &&(x.match(/[A-Za-z]+/gu)??[]).length>=3
+    &&(!i||!(/\b(?:it|they|them|this|that|these|those|above|below|former|latter|same|then|otherwise|instead|continue|repeat)\b/iu.test(x)
+             ||/^(?:after|before|until|unless|if|while|when|and|or|but|only)\b/iu.test(x))))?sentences:[];
+}
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true}={}) {
   terms=contextualTerms(source,terms);
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
@@ -225,7 +235,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
-    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage});
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
@@ -235,7 +245,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(caption){
     const known=readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
-    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage});
+    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }
@@ -255,6 +265,22 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     const retry=await call(input===source?z.text:expand(z.text));
     const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
     if(fixed!==null&&!translationIssues(source,fixed,fromPage).length)return {text:fixed,caution,review:true};
+  }
+  // Retry only whole standalone sentences, and only once after the full context
+  // failed. A single failed sentence rejects the merged candidate.
+  if(allowSentenceRetry){
+    const sentences=independentSentences(source);
+    if(sentences.length){
+      const result=[];
+      for(const sentence of sentences){
+        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false});
+        if(part.untranslated||!/[\p{Script=Han}]/u.test(part.text))break;
+        result.push(part);
+      }
+      const text=result.map(p=>p.text).join(' ');
+      if(result.length===sentences.length&&!translationIssues(source,text,fromPage).length)
+        return {text,caution:caution||result.some(p=>p.caution),review:true,untranslated:false};
+    }
   }
   // Never translate isolated gaps: without their object or condition they can invert the operation.
   let explained=source;
