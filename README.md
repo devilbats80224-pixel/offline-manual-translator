@@ -41,3 +41,5 @@
 Chrome 對未使用過翻譯功能的網頁可能隱藏下載狀態，因此輕量版無法只靠查詢判斷其他頁面是否用過語言包。不接受下載時，未回報可用就不呼叫翻譯引擎。完整版不受此限制。詳見 [Chrome 說明](https://developer.chrome.com/docs/ai/translator-api#model_download)。
 
 PowerPoint、Word 和 Excel 請使用 .pptx、.docx、.xlsx；舊版 .ppt、.doc、.xls 請先另存為新版格式。
+
+圖片辨識不確定、或辨識出文字但無法可靠翻譯時，即使正文已完成，網頁仍會標出待校對頁碼，PDF 保留原圖，並在下載狀態及排版檢查報告記下問題。沒有圖字候選的空白圖不會因此被標成有未翻字。

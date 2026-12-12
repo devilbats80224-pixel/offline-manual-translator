@@ -136,6 +136,50 @@ try{
  page=await reopen();
  assert.deepEqual(await privateKeys(page),[],'Cleared samples must not return when the browser restarts');
  assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
+
+ // Reopen a v1 receipt with text rejected before any OCR label was accepted.
+ // Its first line is shared with an ordinary empty page, not a review signal.
+ const simple=await PDFDocument.create();
+ const f=await simple.embedFont(StandardFonts.Helvetica);
+ simple.addPage([400,250]).drawText('Coil',{x:25,y:200,size:14,font:f});
+ const fixture=Buffer.from(await simple.save());
+ const makeOCRWorkspace=(name,rejected)=>{
+  const lines=['本頁無可確認的圖中文字。'],result=['本頁無可辨識的點陣圖片。'];
+  if(rejected){lines.push('另有 1 段辨識不確定。');result.push('未翻譯；請直接核對原圖。');}
+  const options={schema:'paperflow-workspace-v1',preset:'fab',glossary:'',jobs:[{name,bytes:fixture.length,mime:'application/pdf',glossary:'',
+   sections:[{label:'PDF 第 1 頁',lines:['Coil'],result:['線圈'],review:false,caution:false}],
+   imageSections:[{label:'PDF 第 1 頁 · 圖片辨識待校（0 段）',lines,result,review:true,caution:false}]}]};
+  const header=Buffer.from(JSON.stringify(options)),n=Buffer.alloc(4);
+  n.writeUInt32BE(header.length);
+  return Buffer.concat([n,header,fixture]);
+ };
+ const openOCRWorkspace=async(name,rejected)=>{
+  if(await page.locator('.doc-tab').count())page.once('dialog',d=>d.accept());
+  await ctx.setOffline(true);
+  await page.locator('#workspace-open').setInputFiles({name:'ocr-review.paperflow',mimeType:'application/octet-stream',buffer:makeOCRWorkspace(name,rejected)});
+  await page.waitForFunction(label=>document.querySelector('.doc-tab')?.textContent.includes(label)&&document.querySelector('#status').textContent.includes('已讀回'),name,{timeout:15000});
+ };
+ const getDownload=async id=>{
+  const promise=page.waitForEvent('download',{timeout:25000});
+  await page.locator(id).click({timeout:12000});
+  const download=await promise;
+  return {name:download.suggestedFilename(),bytes:await readFile(await download.path())};
+ };
+ await openOCRWorkspace('rejected-only.pdf',true);
+ assert.match(await page.locator('.doc-tab').innerText(),/草稿待校對/u,'rejected-only OCR must not look like a complete translation');
+ const reading=await getDownload('#reading');
+ assert.match(reading.bytes.toString('utf8'),/第 1 頁.*圖片辨識待校[\s\S]*另有 1 段辨識不確定/u);
+ const exported=await getDownload('#save');
+ assert.match(exported.name,/_繁中_圖中文字待校對\.pdf$/u);
+ assert.match(await page.locator('#status').textContent(),/1 頁圖中文字尚未確認/u);
+ assert.equal((await PDFDocument.load(exported.bytes)).getPageCount(),1);
+ const imageReport=JSON.parse((await getDownload('#layout-report')).bytes.toString('utf8'));
+ assert.equal(imageReport.filter(x=>x.state==='image-ocr-review'&&x.page===1&&x.uncertain===1).length,1);
+ await openOCRWorkspace('empty-artwork.pdf',false);
+ assert.match(await page.locator('.doc-tab').innerText(),/譯稿可預覽/u);
+ assert.doesNotMatch((await getDownload('#reading')).bytes.toString('utf8'),/圖片辨識待校|辨識不確定/u);
+ assert.match((await getDownload('#save')).name,/_繁中\.pdf$/u);
+ assert.doesNotMatch(await page.locator('#status').textContent(),/圖中文字尚未確認/u);
  assert.deepEqual(paths,Array.from({length:4},()=>({method:'GET',path:'/offline-manual-translator/'})));
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
