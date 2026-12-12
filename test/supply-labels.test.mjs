@@ -251,3 +251,10 @@ test('the cover wordmark labels get a legible two-line translation, and a rinse 
  assert.equal(renderCleaningProcedure(source),'先用去離子水（DI Water）把 HT4754 無塵清潔海綿（UltraSOLV® Sponge）沖乾淨，再把整個腔室擦一遍，準備檢查。');
  assert.equal(renderCleaningProcedure(source.replace('DI water','tap water')),null);
 });
+
+test('narrow measurement table cells use the verified Chinese label while retaining the full reading version',()=>{
+ assert.equal(compactPdfHeading('Position','位置（Position）'),'位置');
+ assert.equal(compactPdfHeading('Stylus Force','探針力（Stylus Force）'),'探針力');
+ assert.equal(compactPdfHeading('Contact Speed','接觸速度（Contact Speed）'),'接觸速度');
+ assert.equal(compactPdfHeading('Position','位置（Position）必須重新校正'),null);
+});

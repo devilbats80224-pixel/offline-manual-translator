@@ -225,6 +225,9 @@ export function readCleaningCaption(raw){
  return null;
 }
 export function compactPdfHeading(source,translated){
+ const field={'Position':'位置','Stylus Force':'探針力','Contact Speed':'接觸速度'};
+ const title=source.trim();
+ if(Object.hasOwn(field,title)&&translated===field[title]+'（'+title+'）')return field[title];
  // Keep Chinese material names on the PDF; full brand names remain in
  // the bilingual reading pane. Do not drop numerical specifications.
  const run=source.trim().match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+?)\s+Recovery time\s*:\s*(?:(\d+(?:\.\d+)?)\s*hours?\.?)?$/iu);
