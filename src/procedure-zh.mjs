@@ -21,6 +21,16 @@ const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const waitBar=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?wait\s+(?:(about|at least)\s+)?(\d{1,3}(?:\.\d+)?)\s+(seconds?|minutes?)\s+for\s+the\s+(yellow|red|green|blue)\s+bar\s+at\s+the\s+(bottom|top)\s+of\s+the\s+screen\s+to\s+disappear$/iu);
+ if(waitBar){
+   const [,id,estimate,value,unit,color,direction]=waitBar,qualifier=estimate?.toLowerCase();
+   const palette={yellow:'黃',red:'紅',green:'綠',blue:'藍'};
+   return (id?id+' ':'')+(qualifier==='at least'?'至少等':'等'+(qualifier==='about'?'約':''))+' '+value+(/^second/iu.test(unit)?' 秒':' 分鐘')+'，直到畫面'+(direction.toLowerCase()==='top'?'上':'下')+'方的'+palette[color.toLowerCase()]+'色進度條消失。';
+ }
+ const removeSample=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?do not remove the sample without first moving the chuck out by selecting (MAN LOAD)$/iu);
+ if(removeSample)return (removeSample[1]?removeSample[1]+' ':'')+'必須先選擇 '+removeSample[2]+'（手動裝載），等夾盤（Chuck）移出後，才能取下樣品。';
+ const centerSample=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?place\s+(?:the\s+)?sample\s+in\s+the\s+(?:middle|center)\s+of\s+the\s+chuck(?:\.\s+see\s+fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)(?:,\s*(sample loading))?)?$/iu);
+ if(centerSample)return (centerSample[1]?centerSample[1]+' ':'')+'將樣品放在夾盤（Chuck）中央。'+(centerSample[2]?'見圖 '+centerSample[2]+(centerSample[3]?'（樣品裝載）':'')+'。':'');
  const pattern=renderMaintenancePattern(input)??renderCleaningProcedure(input);
  if(pattern)return pattern;
  const versions=input.match(/^for an accurate explanation,\s*this procedure refers to both (\d+)(?:st|nd|rd|th)\s*(?:&|and)\s*(\d+)(?:st|nd|rd|th) generation (Degas Heater Assembl(?:y(?:s)?|ies))$/iu);

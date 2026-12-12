@@ -745,3 +745,28 @@ test('verified consumable types and grit stay fixed on a bill-of-materials line 
  const r=await renderText(source,map,()=>{throw Error('exact catalog row must not call the model');});
  assert.match(r.text,/HT4536D-10-1 360 號鑽石研磨墊/u);
 });
+
+test('verified UI steps carry each current wait qualifier, screen position and figure number',async()=>{
+ const {readProcedureZh}=await import('../src/procedure-zh.mjs');
+ assert.equal(readProcedureZh('6.3.5 Wait about 1 minute for the yellow bar at the bottom of the screen to disappear.'),'6.3.5 等約 1 分鐘，直到畫面下方的黃色進度條消失。');
+ assert.equal(readProcedureZh('6.3.5 Wait at least 12 seconds for the red bar at the top of the screen to disappear.'),'6.3.5 至少等 12 秒，直到畫面上方的紅色進度條消失。');
+ assert.equal(readProcedureZh('6.3.2 Place sample in the middle of the chuck. See Figure 1, Sample Loading.'),'6.3.2 將樣品放在夾盤（Chuck）中央。見圖 1（樣品裝載）。');
+ assert.equal(readProcedureZh('6.3.5 Wait at most 12 seconds for the red bar above the control panel to disappear.'),null);
+});
+
+test('profilometer tables and positive interlocks reuse only exact labels and literal readouts',async()=>{
+ const exact=[
+  ['3.1.1 None','3.1.1 無'],
+  ['4.2 Tencor Profilometer','4.2 Tencor 輪廓儀（Profilometer）'],
+  ['4.1 Wafer/Sample','4.1 晶圓／樣品'],
+  ['Stylus Force','探針力（Stylus Force）'],
+  ['Contact Speed','接觸速度（Contact Speed）'],
+  ['327um/0.1953125A','327um/0.1953125A'],
+  ['Do not remove the sample without first moving the chuck out by selecting MAN LOAD.','必須先選擇 MAN LOAD（手動裝載），等夾盤（Chuck）移出後，才能取下樣品。'],
+ ];
+ for(const [s,t] of exact){
+  const q=await renderText(s,fab,async()=>{throw Error('Verified literal supplied to model: '+s);});
+  assert.equal(q.text,t,s);
+  assert.equal(Boolean(q.untranslated),false,s);
+ }
+});

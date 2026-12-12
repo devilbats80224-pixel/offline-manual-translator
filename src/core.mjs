@@ -176,6 +176,16 @@ const navigationTerms=new Map(Object.entries({
 }));
 function readNavigation(source){
  const t=source.trim();
+ const item=t.match(/^(\d{1,2}(?:\.\d{1,2}){1,4})\s+(None|Wafer\s*\/\s*Sample|(?:KLA[- ]?)?Tencor Profilometer)$/iu);
+ if(item){
+  const name=item[2];
+  const text=/^none$/iu.test(name)?'無':/^wafer/iu.test(name)?'晶圓／樣品':name.replace(/\s+Profilometer$/iu,' 輪廓儀（Profilometer）');
+  return item[1]+' '+text;
+ }
+ const readout=t.match(/^\d+(?:\.\d+)?\s*(?:nm|µm|μm|um|mm)\s*\/\s*\d+(?:\.\d+)?\s*(?:Å|A|nm|µm|μm|um|mm)$/u);
+ if(readout)return t;
+ const labels={'Stylus Force':'探針力（Stylus Force）','Contact Speed':'接觸速度（Contact Speed）',Position:'位置（Position）'};
+ if(Object.hasOwn(labels,t))return labels[t];
  const opticalTitle=t.match(/^((?:Karl\s+Suss|Suss(?:\s+MicroTec)?)\s+[A-Z]{1,4}-?\d{1,4}[A-Z]?)\s+(Mask Aligner)$/iu);
  if(opticalTitle)return opticalTitle[1]+' 光罩對位機（'+opticalTitle[2]+'）';
  const heading=t.match(/^((?:KLA[- ]Tencor|Tencor|SUSS|Oxford Instruments|Oxford|ASML)(?:\s+[A-Z]+[-]?\d{1,4})?)\s+(profilometer|mask aligner|etcher|wafer prober|spin coater)\s+(SOP|operating procedures?)$/iu);
