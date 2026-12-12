@@ -102,8 +102,9 @@ try{
  await pg.locator('#region-source').fill('Inspect the chamber with a lamp.');
  await pg.locator('#region-translation').fill('用照明燈檢查腔室。');
  await pg.locator('#region-remember').click();
- assert.match(await pg.locator('#region-status').textContent(),/已記住/u);
- await pg.getByText('本機修正記憶',{exact:true}).click();
+ assert.match(await pg.locator('#region-status').textContent(),/本次已記住.*未保存到瀏覽器/u);
+ assert.equal(await pg.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Region correction is session-only by default');
+ await pg.getByText('本次修正與本機記憶',{exact:true}).click();
  const exp=pg.waitForEvent('download');await pg.locator('#memory-export').click();
  const memory=await readFile(await (await exp).path());
  const md=pg.waitForEvent('download');await pg.locator('#memory-md').click();
@@ -115,6 +116,7 @@ try{
  assert.match(await migrated.locator('#memory-count').textContent(),/0 筆/u);
  await migrated.locator('#memory-import').setInputFiles({name:'checked.json',mimeType:'application/json',buffer:memory});
  await migrated.waitForFunction(()=>document.getElementById('memory-count').textContent.includes('1 筆'));
+ assert.equal(await migrated.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Imported correction is not retained by default');
  const next=await PDFDocument.create(),p=next.addPage([480,260]),f=await next.embedFont(StandardFonts.Helvetica);
  p.drawText('AMAT ENDURA PVD DEGAS CHAMBER PM PROCEDURE:',{x:25,y:220,size:10,font:f});
  p.drawText('Inspect the chamber with a lamp.',{x:35,y:120,size:15,font:f});

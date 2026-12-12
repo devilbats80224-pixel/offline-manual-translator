@@ -184,3 +184,13 @@ test('a prepared tool, wipe target and figure reference can produce a verified P
  const modified=await renderText('Using lightly dampened UltraSOLV® Sponge do not wipe Degas Heater (See Fig 7)',terms,async()=>null);
  assert.equal(modified.verifiedProcedure,undefined);
 });
+
+test('maintenance headings retain Lam variant, process and continuation without passing to machine translation',async()=>{
+ const header=await renderText("LAM 2300 EXELAN FLEX HOT PLATE PM PROCEDURE (CONT’D):",terms,noModel);
+ assert.equal(header.text,'Lam 2300 Exelan Flex 加熱盤（Hot Plate）預防保養流程（續）：');
+ assert.equal((await renderText('LAM 2300 EXELAN FLEX OXIDE ETCH HOT PLATE',terms,noModel)).text,'Lam 2300 Exelan Flex 氧化物蝕刻加熱盤（Hot Plate）');
+ const footer=await renderText('LAM 2300 Exelan Flex OXIDE ETCH HOT PLATE PM 100608.docx',terms,noModel);
+ assert.equal(footer.text,'LAM 2300 Exelan Flex OXIDE ETCH HOT PLATE PM 100608.docx','Actual filename remains exact');
+ const changed=await renderText('LAM 2300 EXELAN FLEX METAL ETCH HOT PLATE',terms,async()=>null);
+ assert.equal(changed.untranslated,true,'Do not apply oxide labels to another recipe');
+});
