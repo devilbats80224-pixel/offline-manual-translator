@@ -1,3 +1,5 @@
+import {bundledConsumableGuide} from '../src/document-consumables.mjs';
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {renderText,parseGlossary,glossarySeed} from '../src/core.mjs';
@@ -155,7 +157,7 @@ test('a PDF run combining duration, consumable list and recovery value keeps bot
 
 test('residue loading and unloading is not a wafer transport operation',async()=>{
  const r=await renderText('As ScrubPAD begins to load up with deposition, pull across dampened UltraSOLV® Sponge to unload ScrubPAD (See Fig 14, 15 & 16)',terms,noModel);
- assert.equal(r.text,'清潔研磨墊（ScrubPAD）開始沾附沉積物時，將研磨墊從沾濕的無塵清潔海綿（UltraSOLV® Sponge）上拉過，清掉墊上的沉積物（見圖 14、15、16）。');
+ assert.equal(r.text,'清潔研磨墊（ScrubPAD）開始沾到沉積物時，把研磨墊在沾濕的無塵清潔海綿（UltraSOLV® Sponge）表面拉過，把墊上的沉積物留在海綿上（見圖 14、15、16）。');
  const c=await renderText('Fig 14: ScrubPAD loaded with deposition',terms,noModel);
  assert.equal(c.text,'圖 14：沾有沉積物的清潔研磨墊（ScrubPAD）');
  const unknown=await renderText('As ScrubPAD begins to load up with deposition, pull across dampened UltraSOLV® Sponge to unload the carrier',terms,async()=>null);
@@ -275,9 +277,9 @@ test('residue cleaning reuses the action but retains the current procedure’s a
  const long='As the HT4528D 280 Grit Diamond ScrubPAD begins to load up with deposition, pull ScrubPAD across dampened UltraSOLV® Sponge to properly unload ScrubPAD (See Fig 6, 7 & 8)';
  const first='As ScrubPAD loads up with deposition, pull across the dampened UltraSOLV® Sponge to unload ScrubPAD';
  const r=await renderText(long,terms,noModel);
- assert.equal(r.text,'HT4528D 280 號鑽石研磨墊（Diamond ScrubPAD）開始沾附沉積物時，將研磨墊從沾濕的無塵清潔海綿（UltraSOLV® Sponge）上拉過，清掉墊上的沉積物（見圖 6、7、8）。');
+ assert.equal(r.text,'HT4528D 280 號鑽石研磨墊（Diamond ScrubPAD）開始沾到沉積物時，把研磨墊在沾濕的無塵清潔海綿（UltraSOLV® Sponge）表面拉過，把墊上的沉積物留在海綿上（見圖 6、7、8）。');
  assert.doesNotMatch(r.text,/360|卸載|HT4528D-10-1/u);
- assert.match((await renderText(first,terms,noModel)).text,/^清潔研磨墊（ScrubPAD）沾附沉積物時/u);
+ assert.match((await renderText(first,terms,noModel)).text,/^清潔研磨墊（ScrubPAD）沾到沉積物時/u);
  for(const input of [long.replace('pull ScrubPAD','pull the belt'),long.replace('unload ScrubPAD','unload the wafer'),long.replace('pull ScrubPAD','pull 360 Grit Diamond ScrubPAD')]){
    assert.equal((await renderText(input,terms,async()=>null)).untranslated,true,input);
  }
@@ -303,4 +305,17 @@ test('page-by-page Endura review keeps the action, restrictions, tools and targe
    assert.equal((await renderText(source,terms,async()=>null)).untranslated,true);
  }
  assert.equal((await renderText('Fig 19: Wiping Degas chamber wall clean',terms,noModel)).text,'圖 19：把除氣腔室（Degas Chamber）內壁擦乾淨。');
+});
+
+test('pen and belt are separate roles, and local cleaning is not a reuse authorization',async()=>{
+ const line='Put HT4536DW-1 360 Grit Diamond ScrubBELT® onto the FTPEN-1 ScrubWRIGHT™ Pen and, using the same technique as diamond ScrubPAD, scrub the edges and tight corners throughout the Degas Chamber (See Fig 37, 38 & 39)';
+ const v=await renderText(line,terms,noModel);
+ assert.match(v.text,/HT4536DW-1.*套在 FTPEN-1.*筆身.*用研磨帶那一端.*刷洗.*邊緣和狹窄角落.*圖 37、38、39/u);
+ for(const unsupported of [line.replace('360','280'),line.replace('FTPEN-1','OTHERPEN-2')]){
+  assert.equal((await renderText(unsupported,terms,async()=>null)).untranslated,true);
+ }
+ const guide=new Map(bundledConsumableGuide);
+ assert.match(guide.get('FTPEN-1'),/筆身.*裝/u);
+ assert.match(guide.get('HT4536DW-1'),/可更換.*接觸/u);
+ assert.match(guide.get('HT4754'),/同一次保養.*不代表.*下一次/u);
 });
