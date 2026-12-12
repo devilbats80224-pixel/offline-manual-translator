@@ -142,6 +142,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
@@ -163,12 +164,26 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           node scripts/verify-dist.mjs
           node scripts/stage-pages.mjs pages-output
-      - uses: actions/upload-pages-artifact@v4
+      - name: Choose an artifact name unique to this run attempt
+        id: pages-artifact-name
+        run: node --input-type=module -e 'import {pagesArtifactName} from "./scripts/stage-pages.mjs"; console.log("name="+pagesArtifactName(process.env.GITHUB_RUN_ID,process.env.GITHUB_RUN_ATTEMPT));' >> "$GITHUB_OUTPUT"
+      - id: pages-upload
+        uses: actions/upload-pages-artifact@v4
         with:
+          name: ${{ steps.pages-artifact-name.outputs.name }}
           path: pages-output
+      - name: Wait for the exact upload to appear in GitHub Actions
+        id: pages-visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGE_ARTIFACT_NAME: ${{ steps.pages-artifact-name.outputs.name }}
+          PAGE_ARTIFACT_ID: ${{ steps.pages-upload.outputs.artifact_id }}
+        run: node scripts/await-pages-artifact.mjs
       - name: Publish verified bundle
         uses: actions/deploy-pages@v4
         id: deployment
+        with:
+          artifact_name: ${{ steps.pages-artifact-name.outputs.name }}
       - name: Read back the deployed release and exact page bytes
         id: readback
         env:
@@ -194,7 +209,8 @@ jobs:
         if: failure()
         env:
           STAGED: ${{ steps.stage.outcome }}
+          VISIBLE: ${{ steps.pages-visible.outcome }}
           DEPLOYED: ${{ steps.deployment.outcome }}
           READ_BACK: ${{ steps.readback.outcome }}
         run: |
-          printf 'Expected: exact main bundle staged, deployed and read back. Actual: stage=%s, deployment=%s, readback=%s. First non-successful stage is the first available failure boundary.\n' "$STAGED" "$DEPLOYED" "$READ_BACK" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'Expected: exact main bundle staged, upload visible, deployed and read back. Actual: stage=%s, visible=%s, deployment=%s, readback=%s. First non-successful stage is the first available failure boundary.\n' "$STAGED" "$VISIBLE" "$DEPLOYED" "$READ_BACK" | tee -a "$GITHUB_STEP_SUMMARY"

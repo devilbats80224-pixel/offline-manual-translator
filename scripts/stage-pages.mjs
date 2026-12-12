@@ -18,3 +18,27 @@ export async function stagePages(bundle,dest,commit){
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  await stagePages(resolve('dist/維修手冊_離線翻譯.html'),resolve(process.argv[2]??'pages-output'),process.env.GITHUB_SHA);
 }
+
+export function pagesArtifactName(run,attempt){
+ if(!/^[1-9]\d*$/u.test(run??'')||!(/^[1-9]\d*$/u.test(attempt??'')))throw Error('Expected workflow run and attempt numbers');
+ return 'github-pages-'+run+'-'+attempt;
+}
+
+export async function waitForPagesArtifact({name,id,read,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),
+                                           delays=[0,3000,5000,8000,13000,21000,21000]}){
+ if(!/^github-pages-[1-9]\d*-[1-9]\d*$/u.test(name??'')||!/^[1-9]\d*$/u.test(id??''))throw Error('Expected the current upload name and ID');
+ for(const delay of delays){
+  if(delay)await sleep(delay);
+  const entries=await read();
+  if(!Array.isArray(entries))throw Error('Invalid Actions artifact listing');
+  const matches=entries.filter(a=>a?.name===name);
+  if(matches.length>1)throw Error('Multiple artifacts match the current Pages attempt');
+  const record=matches[0];
+  if(!record)continue;
+  if(String(record.id)!==String(id))throw Error('Unexpected artifact ID for the current Pages attempt');
+  if(record.expired!==false||!Number.isSafeInteger(record.size_in_bytes)||record.size_in_bytes<1)
+    throw Error('Current Pages artifact is expired or empty');
+  return record;
+ }
+ throw Error('The uploaded Pages artifact did not become visible on the current run');
+}
