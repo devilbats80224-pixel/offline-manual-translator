@@ -18,6 +18,12 @@ const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const applicator=input.match(/^apply\s+(?:(?:the|some)\s+)?(cleaner|cleaning solution|IPA|DI water|solvent)\s+(?:to|onto)\s+(?:(?:the|a)\s+)?(cloth|wiper|swab|pad|sponge)$/iu);
+ if(applicator){
+   const fluid={'cleaner':'清潔劑','cleaning solution':'清洗液',ipa:'異丙醇（IPA）','di water':'去離子水（DI Water）',solvent:'溶劑'}[applicator[1].toLowerCase()];
+   const target={cloth:'擦拭布',wiper:'擦拭布',swab:'清潔棉棒',pad:'清潔墊',sponge:'海綿'}[applicator[2].toLowerCase()];
+   return '將'+fluid+'塗在'+target+'上。';
+ }
  const opticalKey=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,4})\s+)?(?:prior to|before) loading (?:your |the )?mask,\s*(?:verify|confirm)\s+(CH\d+)\s+is green on the\s+(CIC)\s+controller$/iu);
  if(opticalKey)return (opticalKey[1]?opticalKey[1]+' ':'')+'裝載光罩（mask）前，確認 '+opticalKey[3]+' 控制器上的 '+opticalKey[2]+' 亮綠燈。';
  const barrier=input.match(/^do not allow\s+(?:the\s+)?(DI water|IPA|UPW)\s+to (?:run|flow)\s+(below|under(?:neath)?|into|inside)\s+(?:the\s+)?(heater|chamber|lift ring)$/iu);

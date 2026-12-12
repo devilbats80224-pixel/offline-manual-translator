@@ -105,9 +105,19 @@ try{
  await migrated.waitForFunction(()=>document.getElementById('memory-count').textContent.includes('1 筆'));
  const next=await PDFDocument.create(),p=next.addPage([480,260]),f=await next.embedFont(StandardFonts.Helvetica);
  p.drawText('Inspect the chamber with a lamp.',{x:35,y:120,size:15,font:f});
+ const textAsImage=await migrated.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=1200;c.height=160;
+   const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+   g.fillStyle='black';g.font='56px sans-serif';g.fillText('Inspect the chamber with a lamp.',35,105);
+   return c.toDataURL('image/png').split(',')[1];
+ });
+ const asImage=await next.embedPng(Buffer.from(textAsImage,'base64'));
+ next.addPage([480,260]).drawImage(asImage,{x:22,y:120,width:436,height:58});
  await migrated.locator('#file').setInputFiles({name:'different-document.pdf',mimeType:'application/pdf',buffer:Buffer.from(await next.save())});
  await migrated.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status').dataset.bad==='true',null,{timeout:90000});
  assert.match(await migrated.locator('#results').textContent(),/用照明燈檢查腔室/u);
+ await migrated.waitForFunction(()=>document.getElementById('status').textContent.includes('已辨識 2 / 2'),null,{timeout:120000});
+ assert.match(await migrated.locator('#ocr-results section').nth(1).textContent(),/用照明燈檢查腔室/u);
  await other.close();
  await pg.locator('#region-source').fill('Degas Heater');
  await pg.locator('#region-translation').fill('除氣加熱器（Degas Heater）');

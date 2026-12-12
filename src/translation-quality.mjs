@@ -1,5 +1,7 @@
+import {contextualIssues} from './contextual-terms.mjs';
 // These narrow checks catch known errors, not general translation correctness.
 const figures=x=>[...x.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1')
+ .replace(/(?<![A-Za-z0-9])(\d+(?:\.\d+)?)(?=(?:nm|mm|cm|µm|um|bar|kPa|MPa|sccm|W|kV|V|mA|Hz)\b)/gu,'$1 ')
  .matchAll(/(?<![A-Za-z0-9])[-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?(?![A-Za-z0-9])/gu)]
  .map(v=>v[0].toLowerCase().replace('−','-')).sort().join('|');
 export const maintenancePM=(source,fromPage=false)=>/\bPM\b/u.test(source)&&!/\b(?:prime minister|project manager|product manager)\b/iu.test(source)
@@ -20,14 +22,16 @@ export function translationIssues(source,candidate,fromPage=false){
  if(command==='unload'&&!/\bload\b(?!\s+lock\b)/iu.test(source)
     &&/裝載|裝入/u.test(candidate.replace(/(?:裝載)?鎖定腔[^）]*[）]/gu,'鎖定腔').replace(/裝載鎖定腔|裝載鎖/g,'鎖定腔'))
     &&!/卸載|卸下/u.test(candidate))out.push('load-unload-reversal');
- const optical=/\bmask(?:s)?\b/iu.test(source)&&/\b(?:lithograph(?:y|ic)|exposure|reticle|CIC\s+controller|mask holder|mask vacuum|mask clamp|photoresist|aligner)\b/iu.test(source);
- if(optical&&!/\b(?:respirator|surgical|face shield|protective mask|wear a mask)\b/iu.test(source)&&/口罩|面罩/u.test(candidate))
-   out.push('wrong-mask-domain');
+ out.push(...contextualIssues(source,candidate));
+ const cleanerTo=/\bapply\s+(?:(?:the|some)\s+)?(?:cleaner|cleaning solution|IPA|DI water|solvent)\s+(?:to|onto)\s+(?:(?:the|a)\s+)?(?:cloth|wiper|swab|pad|sponge)\b/iu;
+ if(cleanerTo.test(source)&&/(?:把|將)\s*(?:擦拭布|布|棉棒|研磨墊|海綿)(?:（[^）]+）)?\s*(?:塗|沾|抹|敷)\s*(?:在|到|於|上)\s*(?:清潔劑|清洗液|異丙醇|去離子水|溶劑)/u.test(candidate))
+   out.push('apply-role-reversal');
+ if(/\bDI\s+water\b/iu.test(source)&&!/(?:去離子水|脫離子水|\bDI\s+water\b)/iu.test(candidate))out.push('missing-di-water');
  if(/\b(?:tool|equipment) recovery\b/iu.test(source)&&/(?:工具|設備)\s*回收/u.test(candidate))out.push('tool-recovery-meaning');
  if(/\bPVD\b/iu.test(source)&&!/\bPVC\b|polyvinyl\s+chloride/iu.test(source)&&/\bPVC\b|聚氯乙[烯稀]/iu.test(candidate))out.push('pvd-pvc-confusion');
  if(/\bonly\s+after\b/iu.test(source)&&/(?:前|之前)\s*(?:即可|就可|就能|便可|即可先)/u.test(candidate))out.push('order-reversal');
  if(/\b(?:unless|until|only after|provided that)\b/iu.test(source)
-    &&!/(?:前|後|以後|以前|除非|直到|待|等到|必須在|須在|才|條件|方可|為止|一旦)/u.test(candidate))out.push('missing-condition');
+    &&!/(?:前|後|以後|以前|除非|直到|直至|待|等到|必須在|須在|才|條件|方可|為止|一旦)/u.test(candidate))out.push('missing-condition');
  // Detect a full English clause left around translated terms. Abbreviations,
  // names/part numbers and original glossary parentheses do not count.
  const plain=candidate.replace(/（[^）]{1,110}）|\([^)]{1,110}\)/gu,' · ')

@@ -411,7 +411,8 @@ async function translateImages(j){
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
           if(cancelled)return;
-          const tr=x.kind==='reference'?{text:x.text}:await renderText(x.text,terms,y=>session.translate(y,{signal:halt.signal}));
+          const remembered=findCorrection(corrections,scopeFor(j),x.text);
+          const tr=x.kind==='reference'?{text:x.text}:remembered?{text:remembered}:await renderText(x.text,terms,y=>session.translate(y,{signal:halt.signal}));
           lines.push(x.text);result.push(tr.text);
         }
         const label='PDF 第 '+index+' 頁 · 圖片辨識待校（'+(data.labels.length+Number(!!data.wordmark))+' 段）';

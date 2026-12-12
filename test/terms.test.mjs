@@ -445,3 +445,49 @@ test('optical mask is not a face mask; exact optical setup action remains in ord
  const b=await renderText('Prior to loading the mask, verify CH2 is green on the CIC controller',litho,()=>{throw Error('Keep the real channel name');});
  assert.match(b.text,/CH2/);
 });
+
+test('checks known liquid/applicator roles, and tolerates typography in unchanged units',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const en='Apply the cleaner to the cloth.';
+ assert.ok(translationIssues(en,'把擦拭布塗在清潔劑上。').includes('apply-role-reversal'));
+ assert.ok(!translationIssues(en,'把清潔劑塗在擦拭布上。').includes('apply-role-reversal'));
+ const v=await renderText('Apply IPA to the sponge.',fab,()=>{throw Error('Known fluid-applicator role should not need a model');});
+ assert.equal(v.text,'將異丙醇（IPA）塗在海綿上。');
+ assert.ok(!translationIssues('Verify output at 365nm on CH1.', '確認 CH1 在 365 nm 下的輸出。').includes('number-mismatch'));
+ assert.ok(translationIssues('Verify output at 365nm on CH1.', '確認 CH1 在 366 nm 下的輸出。').includes('number-mismatch'));
+ assert.ok(translationIssues('Use DI water on the heater.', '用水處理加熱器。').includes('missing-di-water'));
+ assert.ok(translationIssues('The stylus will lower and the scan will begin.', '筆將下降，掃描將開始。').includes('stylus-not-pen'));
+});
+
+test('one manual can contain optical, PPE, metrology and touchscreen terms independently',async()=>{
+ const fake=async s=>({
+  'Inspect the mask before exposure.':'曝光前，檢查光罩。',
+  'Wear a mask in the exposure room.':'在曝光室內請戴口罩。',
+  'A mask is required.':'需要遮罩。',
+  'Use the stylus on the touchscreen.':'使用觸控筆操作觸控螢幕。',
+  'The stylus scans the surface on the profilometer.':'輪廓儀（profilometer）的觸針掃描表面。',
+ }[s]??'');
+ for(const terms of [fab,litho]){
+  const a=await renderText('Inspect the mask before exposure.',terms,fake);
+  assert.match(a.text,/光罩（mask）/u);
+  const b=await renderText('Wear a mask in the exposure room.',terms,fake);
+  assert.match(b.text,/口罩（mask）/u);assert.doesNotMatch(b.text,/光罩/u);
+  const c=await renderText('A mask is required.',terms,fake);
+  assert.doesNotMatch(c.text,/光罩|口罩/u);
+  const d=await renderText('Use the stylus on the touchscreen.',terms,fake);
+  assert.match(d.text,/觸控筆（stylus）/u);assert.doesNotMatch(d.text,/觸針/u);
+  const e=await renderText('The stylus scans the surface on the profilometer.',terms,fake);
+  assert.match(e.text,/觸針（stylus）/u);
+ }
+});
+
+test('neighboring optical sentence cannot trigger an unrelated mask; mixed senses are not swapped',async()=>{
+ const mixed='The exposure stage is ready. A mask is required.';
+ const a=await renderText(mixed,litho,async()=> '曝光台已就緒。必須準備光罩。');
+ assert.equal(a.untranslated,true);
+ const two='Wear the mask, then load the mask into the aligner.';
+ const b=await renderText(two,litho,async()=> '請先戴上口罩，再把光罩裝載到對位機。');
+ assert.match(b.text,/口罩.*光罩.*裝載/u);
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ assert.ok(translationIssues('Wear the mask in the exposure room.','進入曝光室請戴光罩。').includes('wrong-mask-domain'));
+});

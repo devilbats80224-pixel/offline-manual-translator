@@ -18,3 +18,6 @@ test('fresh imports cannot silently replace prior choices or accept reversed or 
  assert.throws(()=>rememberCorrection([],{scope:'fab',source:'Wait 5 minutes before opening the shield.',translation:'等 50 分鐘再打開遮罩。'}),/核對/u);
  assert.throws(()=>rememberCorrection([],{scope:'fab',source:'Target',translation:'標靶'}),/詞庫/u);
 });
+test('cannot remember a reversed cleaner/cloth action as approved',()=>{
+ assert.throws(()=>rememberCorrection([],{scope:'fab',source:'Apply the cleaner to the cloth.',translation:'把擦拭布塗在清潔劑上。'}),/核對/u);
+});

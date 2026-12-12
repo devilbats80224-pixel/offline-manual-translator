@@ -1,3 +1,4 @@
+import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {readSupplyLabel} from './supply-labels.mjs';
 import {readNarrativeZh} from './narrative-zh.mjs';
@@ -183,6 +184,7 @@ function readNavigation(source){
  return prefix+label+(contents?' ······ '+contents[2]:'');
 }
 export async function renderText(source,terms,call,{maintenanceContext:fromPage=false}={}) {
+  terms=contextualTerms(source,terms);
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
   const native=readProcedureZh(source);
