@@ -19,3 +19,9 @@
 
 - [Foamtec 的 ScrubWRIGHT 型錄](https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubwright/)和 Endura 手冊的裝、拆步驟分開列筆身與研磨帶。套好之後圖裡看起來是一支，仍須說清楚手握筆身、研磨帶接觸零件；不要把照片顏色當成其他機型的識別規格。
 - [原廠的 Endura 清潔說明](https://www.foamtecintlwcc.com/maximizing-uptime-on-amat-endura-pvd-tools-foamtecs-ultrasolv-cleaning-solutions/)描述海綿與研磨墊搭配。在有明確方向的原文中，寫出「把研磨墊從微濕海綿上拉過，讓沉積物留在海綿上」。沖洗後繼續做本次保養，不等於可以跨次或跨腔室沿用；依核准程序。
+
+## 看機型和腔室再對工序
+
+- AMAT Endura PVD 的除氣腔室：著眼在晶圓水分等揮發物；加熱器保養的擦拭或刷洗，是清零件而非晶圓製程。查證：[Applied Materials 專利](https://patents.google.com/patent/US20150204606A1/en)。
+- AMAT Endura PVD 的預清洗腔室：鍍膜前處理晶圓表面自然形成的氧化層。查證：[Applied Materials Endura PVD](https://www.appliedmaterials.com/eu/en/product-library/endura-pvd.html)。同平台可以配不同腔室，不能把某一份手冊的電漿、氣體、功率或保養用品套到另一配置。
+- 只從原文的機型與腔室標題確定範圍；多腔室或認不出模組時先不套。原句須說清楚動作、對象及目的，腔室用途提示不補寫原文缺失的參數或工序。

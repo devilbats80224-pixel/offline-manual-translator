@@ -182,6 +182,22 @@ try{
  assert.doesNotMatch((await getDownload('#reading')).bytes.toString('utf8'),/圖片辨識待校|辨識不確定/u);
  assert.match((await getDownload('#save')).name,/_繁中\.pdf$/u);
  assert.doesNotMatch(await page.locator('#status').textContent(),/圖中文字尚未確認/u);
+
+ const chamberReference=page.locator('#reference-chambers');
+ assert.match(await chamberReference.textContent(),/除氣腔室.*水分.*預清洗腔室.*氧化層/u);
+ assert.equal(await chamberReference.getByRole('link',{includeHidden:true}).count(),2);
+ for(const [name,title,english,expected,role] of [
+  ['preclean.pdf','AMAT Endura Preclean Chamber SOP','Remove native oxide from the wafer surface before deposition',/自然形成的氧化層去除/u,/預清洗腔室.*氧化層/u],
+  ['degas.pdf','AMAT Endura Degas Chamber SOP','Heat the wafer to remove adsorbed moisture before deposition',/加熱晶圓.*吸附在上面的水分/u,/除氣腔室.*水分/u]
+ ]){
+  await page.locator('button.remove').first().click();
+  const item=await PDFDocument.create(),font=await item.embedFont(StandardFonts.Helvetica),p=item.addPage([470,300]);
+  p.drawText(title,{x:40,y:250,font,size:14});
+  p.drawText(english,{x:40,y:180,font,size:11});
+  await select(page,name,await item.save());
+  assert.match(await page.locator('#chamber-context').innerText(),role,name);
+  assert.match(await page.locator('#results').innerText(),expected,name);
+ }
  assert.deepEqual(paths,Array.from({length:4},()=>({method:'GET',path:'/offline-manual-translator/'})));
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
