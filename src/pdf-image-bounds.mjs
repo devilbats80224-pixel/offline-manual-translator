@@ -46,3 +46,22 @@ export function verifiedBlankAdvance(rgba,width,height,start,end){
   }
   return end-start;
 }
+
+// An annotation may occupy only verified adjacent white space, never its
+// source raster rectangle. Prefer the closest aligned position below or above.
+export function nearCaptionSlot(anchor,page,occupied,width,height,isWhite){
+ if(![...anchor,...page,width,height].every(Number.isFinite)||width<=0||height<=0)return null;
+ const [l,b,r,t]=anchor, [minX,minY,maxX,maxY]=page;
+ const center=(l+r-width)/2;
+ const overlap=(a,c)=>Math.min(a[2],c[2])>Math.max(a[0],c[0])&&Math.min(a[3],c[3])>Math.max(a[1],c[1]);
+ for(const gap of [5,10,16,23,31]){
+  for(const y of [b-gap-height,t+gap]){
+   for(const shift of [0,-8,8,-17,17]){
+    const x=center+shift, box=[x,y,x+width,y+height];
+    if(x<minX+6||y<minY+6||box[2]>maxX-6||box[3]>maxY-6||occupied.some(q=>overlap(box,q)))continue;
+    if(isWhite(box))return box;
+   }
+  }
+ }
+ return null;
+}

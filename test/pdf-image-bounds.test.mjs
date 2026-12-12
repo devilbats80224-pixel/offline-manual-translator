@@ -25,3 +25,12 @@ test('checked expansion stops before any printed drawing stroke or colored backg
  assert.equal(verifiedBlankAdvance(data,w,h,-1,20),0);
  assert.equal(verifiedBlankAdvance(data,w,h,2,2),0);
 });
+
+test('a caption near a photo uses a free nearby slot or keeps the original',async()=>{
+ const {nearCaptionSlot}=await import('../src/pdf-image-bounds.mjs');
+ const anchor=[80,100,130,111], page=[0,0,250,250], photo=[60,100,155,170];
+ const slot=nearCaptionSlot(anchor,page,[photo],70,14,()=>true);
+ assert.deepEqual(slot,[70,81,140,95]);
+ assert.equal(nearCaptionSlot(anchor,page,[photo],70,14,()=>false),null);
+ assert.equal(nearCaptionSlot(anchor,page,[[0,0,250,250]],70,14,()=>true),null);
+});

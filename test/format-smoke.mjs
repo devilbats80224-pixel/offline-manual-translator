@@ -32,6 +32,7 @@ for(let i=0;i<2;i++){
   if(i===0){
    p.drawText('1. Scope ............................................ 1',{x:24,y:310,font:latin,size:12});
    p.drawText('2. Table of Contents ............................ 2',{x:24,y:294,font:latin,size:12});
+   p.drawText('CHAMBER BEFORE PM',{x:34,y:171,font:latin,size:9});
   }
 }
 const pdf=await sample.save();
@@ -96,6 +97,11 @@ try {
    const before=images(await PDFDocument.load(pdf)),after=images(cmp);
    assert.ok(before.length>0 && before.every(h=>after.includes(h)));assert.ok(after.length>before.length);
    assert.doesNotMatch(f.suggestedFilename(),/有待排版/u,'Synthetic layout should fit');
+   const layoutDownload=page.waitForEvent('download');
+   await page.locator('#layout-report').click();
+   const annotations=JSON.parse(await fs.readFile(await (await layoutDownload).path(),'utf8'));
+   assert.ok(annotations.some(x=>x.state==='image-caption'&&x.source==='CHAMBER BEFORE PM'&&x.translation==='保養前的腔室'),JSON.stringify(annotations));
+
   }
   if(!name.endsWith('.pdf'))assert.match(await page.locator('#layout-summary').textContent(),/可能重新換行/u);
   console.log(name,'offline file-format verified',bytes.length);

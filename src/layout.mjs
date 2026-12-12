@@ -3,7 +3,7 @@ import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment} from './pdf-grouping.mjs';
-import {rasterBounds,hitsRaster,verifiedBlankAdvance} from './pdf-image-bounds.mjs';
+import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot} from './pdf-image-bounds.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
@@ -263,7 +263,7 @@ async function pdf(buffer,progress,allowOcr){
     try {
       const sourceDoc=await renderTask.promise;
       for(const s of sections) {
-        const page=out.getPage(s.p-1),v=s.view;
+        const page=out.getPage(s.p-1),v=s.view.viewBox;
         const mark=ocrNotes[s.p-1]?.imageAnchor;
         if(!mark&&!s.units.some(u=>u.tr&&u.tr!==u.orig))continue;
         const originalPage=await sourceDoc.getPage(s.p);
@@ -283,16 +283,57 @@ async function pdf(buffer,progress,allowOcr){
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
         let whiteProof;
+        const committedCaptions=[];
+        async function getPageProof(){
+          if(!whiteProof){
+            const proof=document.createElement('canvas'), pv=originalPage.getViewport({scale:2.7});
+            proof.width=Math.ceil(pv.width);proof.height=Math.ceil(pv.height);
+            if(proof.width*proof.height>12_000_000)return null;
+            await originalPage.render({canvas:proof,viewport:pv,background:'white'}).promise;
+            whiteProof={proof,pv,context:proof.getContext('2d',{willReadFrequently:true})};
+          }
+          return whiteProof;
+        }
+        async function addNearCaption(t,context){
+          const source=t.orig.trim();
+          if((originalPage.rotate??0)!==0||source.length>85||t.tr.length>70||!/[\p{Script=Han}]/u.test(t.tr))return false;
+          const looksLikeLabel=/\b(?:before|after)\b/iu.test(source)
+            ||(source===source.toUpperCase()&&/\b(?:chamber|degas|heater|view|section|detail)\b/iu.test(source));
+          if(!looksLikeLabel||/[.!?]/u.test(source)||/^(?:do|press|remove|apply|clean|install|run)\b/iu.test(source))return false;
+          const anchor=t.boxes.reduce((a,b)=>[Math.min(a[0],b.x),Math.min(a[1],b.y-b.h*.26),Math.max(a[2],b.x+b.w),Math.max(a[3],b.y+b.h)], [Infinity,Infinity,-Infinity,-Infinity]);
+          const pts=6.5, px=3;
+          context.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+          const width=context.measureText(t.tr).width/px+8;
+          if(width>180)return false;
+          const h=11, snapshot=await getPageProof();
+          if(!snapshot)return false;
+          const {pv,proof,context:pix}=snapshot;
+          const textRects=s.units.flatMap(line=>line.boxes.map(b=>[b.x-1,b.y-b.h*.25-1,b.x+b.w+1,b.y+b.h+1]));
+          const box=nearCaptionSlot(anchor,v,[...photoRegions,...textRects,...committedCaptions],width,h,q=>{
+            const [x0,y0]=pv.convertToViewportPoint(q[0],q[3]),[x1,y1]=pv.convertToViewportPoint(q[2],q[1]);
+            const x=Math.floor(x0),y=Math.floor(y0),w=Math.ceil(x1)-x,hh=Math.ceil(y1)-y;
+            if(x<0||y<0||x+w>proof.width||y+hh>proof.height||w<1||hh<1)return false;
+            const data=pix.getImageData(x,y,w,hh).data;
+            for(let i=0;i<data.length;i+=4)if(Math.min(data[i],data[i+1],data[i+2])<247)return false;
+            return true;
+          });
+          if(!box)return false;
+          const c=document.createElement('canvas');c.width=Math.ceil(width*px);c.height=h*px;
+          const paint=c.getContext('2d');paint.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+          paint.fillStyle='#174c51';paint.textAlign='center';paint.textBaseline='middle';paint.fillText(t.tr,c.width/2,c.height/2);
+          const png=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;
+          if(!png)return false;
+          page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:box[0],y:box[1],width,height:h});
+          committedCaptions.push(box);
+          layout.push({page:s.p,state:'image-caption',source:t.orig,translation:t.tr,reason:'保留原圖及原標籤，在鄰近確認留白加繁中',anchor,box});
+          return true;
+        }
         async function extendIntoWhite(boxes,scale){
           if((originalPage.rotate??0)!==0)return boxes;
           try{
-            if(!whiteProof){
-              const proof=document.createElement('canvas'), pv=originalPage.getViewport({scale:2.7});
-              proof.width=Math.ceil(pv.width);proof.height=Math.ceil(pv.height);
-              await originalPage.render({canvas:proof,viewport:pv,background:'white'}).promise;
-              whiteProof={proof,pv,context:proof.getContext('2d',{willReadFrequently:true})};
-            }
-            const {context,pv,proof}=whiteProof;
+            const snapshot=await getPageProof();
+            if(!snapshot)return boxes;
+            const {context,pv,proof}=snapshot;
             return boxes.map(b=>{
               const right=b.x+Math.ceil((b.w+.4)*scale)/scale;
               const top=b.y-b.h*.22+Math.ceil(b.h*1.12*scale)/scale,bottom=b.y-b.h*.22;
@@ -318,6 +359,7 @@ async function pdf(buffer,progress,allowOcr){
           const m=c.getContext('2d');
           const font=x=>(x*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
           if(hitsRaster(t.boxes,photoRegions,scale)){
+            if(await addNearCaption(t,m).catch(()=>false))continue;
             const record={page:s.p,state:'image-overlap',reason:'譯文會蓋住原圖；改看中英閱讀版',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
