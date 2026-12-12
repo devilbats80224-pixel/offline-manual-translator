@@ -809,3 +809,26 @@ test('profilometer instructions retain material restrictions, equipment nouns an
   const changed=await renderText('Flat wafers are not allowed.',fab,async()=> '待確認');
   assert.notEqual(changed.text,cases[0][1]);
 });
+
+test('stepper identity and a main-menu interlock do not go through literal model guesses',async()=>{
+ const model=async()=> '猜測譯文';
+ assert.equal((await renderText('RIT SMFL',litho,model)).text,'RIT SMFL');
+ assert.equal((await renderText('Title: ASML Stepper',litho,model)).text,'名稱：ASML 步進式曝光機（Stepper）');
+ const text='3.4 Make sure that the computer is on the Main Menu, if not select 0 Exit. Do not exit from the Main Menu.';
+ const result=await renderText(text,litho,model);
+ assert.equal(result.text,'3.4 確認電腦目前顯示 Main Menu（主選單）。若不在主選單，請選擇 0 Exit。不要從主選單離開。');
+ assert.equal(result.verifiedProcedure,true);
+ assert.equal(result.caution,true);
+ const different=await renderText(text.replace('0 Exit','9 Exit'),litho,model);
+ assert.notEqual(different.verifiedProcedure,true);
+});
+
+test('paired bare Load/Unload callouts use equipment verbs only in an identified optical panel',async()=>{
+ const {opticalPanelLabel=()=>null}=await import('../src/contextual-terms.mjs');
+ const figure=['Title: ASML Stepper','Reticle','Unload','Load','Starting the System'];
+ assert.equal(opticalPanelLabel(figure,'Load'),'裝載（Load）');
+ assert.equal(opticalPanelLabel(figure,'Unload'),'卸載（Unload）');
+ assert.equal(opticalPanelLabel(['Motor rating','Load','Unload'],'Load'),null);
+ assert.equal(opticalPanelLabel(figure.filter(s=>s!=='Reticle'),'Load'),null);
+ assert.equal(opticalPanelLabel(figure,'Load current'),null);
+});

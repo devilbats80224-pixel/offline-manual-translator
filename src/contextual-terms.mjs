@@ -67,3 +67,14 @@ export function contextualIssues(source,candidate){
  if(stylus==='觸控筆'&&/觸針|探針/u.test(candidate))out.push('stylus-not-probe');
  return out;
 }
+
+// A bare "Load" is ambiguous. Only a matched optical-control panel gives
+// permission to name the paired actions; electrical and mechanical load remain untouched.
+export function opticalPanelLabel(rows,source){
+ const word=source.trim();
+ if(!/^(?:load|unload)$/iu.test(word))return null;
+ const have=expr=>rows.some(row=>expr.test(row.trim()));
+ if(!have(/^(?:title:\s*)?(?:ASML\s+)?(?:stepper|mask aligner)$/iu)||
+    !have(/^reticle$/iu)||!have(/^load$/iu)||!have(/^unload$/iu))return null;
+ return (/^unload$/iu.test(word)?'卸載':'裝載')+'（'+word+'）';
+}

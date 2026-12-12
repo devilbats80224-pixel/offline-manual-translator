@@ -96,6 +96,10 @@ export function isPdfNumberedContinuation(prior,next){
     dy<prior.h*.78||dy>prior.h*1.48||Math.abs(prior.h-next.h)>2||
     next.w<25)return false;
  const before=prior.text.trim(),after=next.text.trim();
+ if(body.fontName===next.styleRuns[0].fontName&&(
+   (/\bon the Main Menu,\s*if not select 0 Exit\.\s*Do not exit$/iu.test(before)&&/^from the Main Menu\.$/iu.test(after))||
+   (/\bmake sure the ASML (?:N2|N₂) is on and the ASML$/iu.test(before)&&/^vacuum pump is on\.$/iu.test(after))
+ ))return true;
  if(/\b(?:see|refer to)\s*$/iu.test(before))
    return /^fig(?:ure)?s?\.?\s+\d{1,4}[a-z]?(?:\s*[,.:：].*)?$/iu.test(after);
  return body.fontName===next.styleRuns[0].fontName
