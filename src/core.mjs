@@ -115,7 +115,7 @@ export function badRepeat(t) {
 // original format unchanged, including when opening a snapshot authored by an older version.
 export function preserveInstruction(source){
   return !!readProcedureZh(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
-    || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|turn\s+off|turn\s+on)\b/iu.test(source.trim());
+    || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|press|click|select|turn\s+off|turn\s+on)\b/iu.test(source.trim());
 }
 // Translate the English operation while the model can still see every term.
 function alignWholeSentence(raw,spans){
@@ -163,6 +163,11 @@ const navigationTerms=new Map(Object.entries({
 }));
 function readNavigation(source){
  const t=source.trim();
+ const heading=t.match(/^((?:KLA[- ]Tencor|Tencor|SUSS|Oxford Instruments|Oxford|ASML)(?:\s+[A-Z]+[-]?\d{1,4})?)\s+(profilometer|mask aligner|etcher|wafer prober|spin coater)\s+(SOP|operating procedures?)$/iu);
+ if(heading){
+   const types={'profilometer':'輪廓儀','mask aligner':'光罩對位機','etcher':'蝕刻機','wafer prober':'晶圓探針測試機','spin coater':'旋轉塗布機'};
+   return heading[1]+' '+types[heading[2].toLowerCase()]+'操作規程（'+heading[2]+' '+heading[3]+'）';
+ }
  const revision=t.match(/^revision\s+([A-Z]?\d{1,4}-[A-Z0-9.-]{2,30})$/iu);
  if(revision)return '版本 '+revision[1];
  const contents=t.match(/^(.+?)\s*(?:[.·‧]\s*){5,}(\d{1,4})$/u);

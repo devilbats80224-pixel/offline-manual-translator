@@ -387,3 +387,19 @@ test('table of contents isolates neighboring leader rows and preserves part and 
  const sentence='The film remained in the C-1.1 chamber for 3 minutes.';
  assert.equal((await renderText(sentence,terms,async()=>null)).untranslated,true);
 });
+
+test('UI steps retain exact keys, section ID, and figure reference while translating the sentence',async()=>{
+ const noGuess=()=>{throw Error('Known device keys must not be guessed by the model');};
+ const a=await renderText('6.3.3 Press Man Load button. See Figure 3.',fab,noGuess);
+ assert.equal(a.text,'6.3.3 按下 Man Load（手動裝載）按鈕。見圖 3。');
+ assert.equal(a.caution,true);
+ assert.equal(preserveInstruction('6.3.3 Press Man Load button. See Figure 3.'),true);
+ const b=await renderText('7.2.1 Click the Level button. See Figure 4, Analysis Window.',fab,noGuess);
+ assert.equal(b.text,'7.2.1 點選 Level（整平）按鈕。見圖 4（分析視窗）。');
+ const c=await renderText('Press the override button only if the lamp turns green.',fab,async()=>null);
+ assert.equal(c.untranslated,true);
+});
+test('known document title translates SOP while keeping the equipment maker name',async()=>{
+ const a=await renderText('Tencor Profilometer SOP',fab,()=>{throw Error('Do not guess a known equipment heading');});
+ assert.equal(a.text,'Tencor 輪廓儀操作規程（Profilometer SOP）');
+});

@@ -8,11 +8,23 @@ const verbs={check:'確認',verify:'確認',inspect:'檢查',remove:'拆下',loa
 const states={'turns off':'熄滅','remains active':'仍未解除','is closed':'已關閉','is confirmed':'已確認'};
 const gerunds={installing:'安裝',cleaning:'清潔',removing:'拆下',loading:'裝載',unloading:'卸載'};
 const conditionalActions={'stop the operation':'停止操作','do not resume operation':'不可恢復操作'};
+const keyGloss={
+ 'man load':'手動裝載','focus':'對焦','level':'整平','start':'開始','cancel':'取消',
+ 'stop':'停止','recipe edit':'編輯配方','scan':'掃描','load wafer':'裝載晶圓',
+};
+const figurePanel={'analysis window':'分析視窗','xy toolbar':'XY 工具列','xy window':'XY 視窗','scan window':'掃描視窗','recipe editor':'配方編輯器'};
 const display=x=>{const a=entities[x.toLowerCase()];return a?a+'（'+x+'）':null;};
 const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const keyStep=input.match(/^(?:(\d{1,3}(?:\.\d{1,3}){1,5})\s+)?(press|click|select)\s+(?:the\s+)?([A-Za-z][A-Za-z0-9 ]{0,40}?)(\s+button)?(?:\.\s+(?:see|refer to)\s+fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)(?:\s*,\s*([A-Za-z ]{1,25}))?)?$/iu);
+ if(keyStep){
+   const [,id,verb,rawKey,button,figure,name]=keyStep;
+   const gloss=keyGloss[rawKey.toLowerCase()], panel=name&&figurePanel[name.toLowerCase()];
+   if(gloss&&(!name||panel))
+     return (id?id+' ':'')+(verb.toLowerCase()==='press'?'按下 ':'點選 ')+rawKey+'（'+gloss+'）'+(button?'按鈕':'')+'。'+(figure?'見圖 '+figure+(panel?'（'+panel+'）':'')+'。':'');
+ }
  const service=input.match(/^using proper procedures and safety guidelines remove (degas heater lift ring|ceramic insulator|shield) from (?:the )?(heater assembly|chamber)$/iu);
  if(service){
    const component={
