@@ -1,3 +1,4 @@
+import {semiconductorNameGlossary} from './semiconductor-names.mjs';
 import {industryBaselineGlossary} from './itri-baseline-terms.mjs';
 import {processCoverageGlossary} from './process-coverage.mjs';
 import {vendorCatalogGlossary} from './vendor-catalog-terms.mjs';
@@ -11,7 +12,7 @@ CVD = CVD
 TxZ = TxZ
 Centura = Centura
 Lam Research = Lam Research
-Foamtec International = Foamtec International
+${semiconductorNameGlossary}
 Endura = Endura
 SABRE = SABRE
 ASML = ASML

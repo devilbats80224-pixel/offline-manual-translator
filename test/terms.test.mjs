@@ -899,3 +899,16 @@ test('a merged safety-sensitive exclusion list is retained instead of translatin
  const simple=await renderText('* Cleaning cloth',fab,model);
  assert.notEqual(simple.issue,'dense-technical-exclusion-list');
 });
+
+test('Taiwan vendor names are present in both bundled glossaries, with the correct entity scope',()=>{
+ for(const profile of ['fab','litho']){
+  const terms=parseGlossary(defaultTerms(profile));
+  assert.equal(terms.get('foamtec international'),'豐美泰克國際');
+  assert.equal(terms.get('foamtec international co., ltd.'),'豐美泰克國際有限公司');
+  assert.equal(terms.get('wilshire contamination control division'),'Wilshire 污染管制部');
+  assert.equal(terms.has('foamtec'),false);
+  const original='Foamtec International Co., Ltd.';
+  const {seq}=protect(original,terms);
+  assert.deepEqual(seq.map(z=>z[1]),['豐美泰克國際有限公司（Foamtec International Co., Ltd.）']);
+ }
+});

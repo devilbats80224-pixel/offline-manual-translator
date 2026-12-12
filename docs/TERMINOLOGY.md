@@ -1,0 +1,12 @@
+# 半導體術語查證與收錄
+
+網站的「已內嵌的術語、料號與句型」顯示有來源的名稱。HTML 內建詞庫，使用者離線翻譯時不需要打開來源連結，也不會把手冊傳給外部查詢。
+
+| 原文 | 台灣手冊選用 | 依據與限制 |
+| --- | --- | --- |
+| Foamtec International Co., Ltd. | 豐美泰克國際有限公司 | [ULTRASOLV 商標 00829274](https://www.findcompany.com.tw/trademark/00829274_086064626)、[MIRASWAB 商標 01308051](https://www.findcompany.com.tw/trademark/01308051_096017689) 的台灣商標公資料轉載，兩筆均明列中英文權利人。原文簡稱 Foamtec International 則用豐美泰克國際。 |
+| Wilshire Contamination Control Division | Wilshire 污染管制部 | [Foamtec 公開沿革](https://www.foamtecintlwcc.com/our-history/) 用的是英文部門名。Wilshire 保留原文，其餘為職能翻譯，並非已驗證的正式中文部門登記名稱。 |
+
+同一英文公司名在不同管轄區或專利、商標紀錄會有不同中文寫法。例：[台灣專利公開本 TW201214539A，第 1 頁](https://patentimages.storage.googleapis.com/1b/09/da/9202da57549e26/TW201214539A.pdf#page=1) 與 [香港專利公報](https://www.ipd.gov.hk/hkipjournal/27012017/Patent_27012017.pdf#page=135) 的寫法不同。本詞庫採台灣相關清潔耗材商標資料的寫法，不用它改寫其他來源已印出的中文公司名。
+
+未核實的名稱不音譯補猜。清楚可讀者列入查證；辨識不清的圖字、商標、序號、批號與部分被切掉的料號先保留原圖／原文。只記下已查證可重用的詞、分類和公開依據，不把私人手冊原文或照片加進網站詞庫。

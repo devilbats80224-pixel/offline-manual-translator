@@ -1,3 +1,4 @@
+import {semiconductorNames} from './semiconductor-names.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
@@ -23,6 +24,12 @@ function fillBundledReference(){
  $('reference-count').textContent='目前內嵌：薄膜／電鍍等 '+fab+' 詞、黃光／量測等 '+litho+' 詞，另有 '+bundledConsumableGuide.length+' 筆完整料號與 '+cleaningPhraseGuide.length+' 組清潔句型。兩份術語表有共用詞。';
  const list=(id,items)=>$(id).replaceChildren(...items.map(([title,description])=>{
    const li=document.createElement('li');li.textContent=title+'：'+description;return li;
+ }));
+ $('reference-names').replaceChildren(...semiconductorNames.map(row=>{
+   const li=document.createElement('li'), link=document.createElement('a');
+   li.append(row.english+'：'+row.chinese+'。');
+   link.href=row.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=row.evidence;
+   li.append(link);return li;
  }));
  list('reference-parts',bundledConsumableGuide);
  list('reference-procedures',cleaningPhraseGuide);

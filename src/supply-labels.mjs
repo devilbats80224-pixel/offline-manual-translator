@@ -1,3 +1,4 @@
+import {foamtecName,wilshireName} from './semiconductor-names.mjs';
 // Descriptions use product function in Taiwan Chinese; part numbers stay unchanged.
 // References: Foamtec ScrubPAD, ScrubWRIGHT, UltraSOLV and MiraSWAB maker catalogues.
 const variants=[
@@ -255,8 +256,8 @@ export function compactPdfHeading(source,translated){
 }
 export const vendorWordmarkCaption=Object.freeze({
   source:'Foamtec International · Wilshire Contamination Control Division · cleaning critical surfaces',
-  translation:'Foamtec International｜Wilshire 污染管制部｜專做關鍵表面清潔',
-  lines:Object.freeze(['Wilshire 污染管制部','專做關鍵表面清潔']),
+  translation:foamtecName.chinese+'（'+foamtecName.shortEnglish+'）｜'+wilshireName.chinese+'｜專做關鍵表面清潔',
+  lines:Object.freeze([wilshireName.chinese,'專做關鍵表面清潔']),
   minPointSize:10.5,
 });
 export function detectVendorWordmark(lines){
