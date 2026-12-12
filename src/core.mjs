@@ -4,6 +4,7 @@ import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {readSupplyLabel,readCleaningCaption} from './supply-labels.mjs';
 import {readNarrativeZh} from './narrative-zh.mjs';
 import {readProcedureZh} from './procedure-zh.mjs';
+import {readExplicitPackaging} from './catalog-packaging.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
 export const choices = {sourceLanguage:'en',targetLanguage:'zh-Hant'};
 export function parseGlossary(s) {
@@ -224,6 +225,8 @@ function independentSentences(source){
 }
 export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true}={}) {
   terms=contextualTerms(source,terms);
+  const packRow=readExplicitPackaging(source);
+  if(packRow)return {text:packRow,caution:true,review:false};
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();

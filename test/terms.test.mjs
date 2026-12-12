@@ -899,3 +899,21 @@ test('a merged safety-sensitive exclusion list is retained instead of translatin
  const simple=await renderText('* Cleaning cloth',fab,model);
  assert.notEqual(simple.issue,'dense-technical-exclusion-list');
 });
+
+test('unambiguous packaging rows preserve exact SKU, quantities and source units',async()=>{
+ const rows=[
+   ['*Case of 8 of 12 fl oz (355 mL) Aerosols-002391','* 每箱 8 罐噴霧劑，每罐 12 fl oz（355 mL）；料號 002391'],
+   ['*Case of 7 each Quart (946 mL)-002392','* 每箱 7 件，每件 1 Quart（946 mL）；料號 002392'],
+   ['*5 Gallon (18.9 Liter) Pails-002393','* 每桶 5 Gallon（18.9 Liter）；料號 002393'],
+   ['*55 Gallon (208 Liter) Drum-002394','* 每大桶 55 Gallon（208 Liter）；料號 002394'],
+   ['*Case of 6 Canisters of Towelettes-002395','* 每箱 6 筒擦拭巾；料號 002395'],
+   ['*Case of 80 Individual Towelettes-002396','* 每箱 80 片單片擦拭巾；料號 002396'],
+ ];
+ for(const [src,expected] of rows){
+   const result=await renderText(src,fab,async()=> '包裝');
+   assert.equal(result.text,expected);
+   assert.equal(result.caution,true,'Keep the numbered original row for structural verification');
+ }
+ const combined='*5 Gallon (18.9 Liter) Pails-002393 *55 Gallon (208 Liter) Drum-002394';
+ assert.notEqual((await renderText(combined,fab,async()=> '包裝')).text,rows[2][1]);
+});
