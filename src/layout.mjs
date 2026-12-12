@@ -5,7 +5,7 @@ import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba} from './pdf-image-bounds.mjs';
-import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
+import {compactPdfHeading,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
@@ -349,18 +349,23 @@ async function pdf(buffer,progress,allowOcr){
         if(mark){
           const raw=await originalPage.getTextContent();
           const textRegions=raw.items.filter(x=>x.str?.trim()).map(x=>{const [a,b]=x.transform.slice(4);return [a-1,b-x.height*.24,a+x.width+1,b+x.height];});
-          const free=(originalPage.rotate??0)===0&&findCaptionSpace(mark,[...photoRegions,...textRegions],v);
-          const translation='Wilshire 污染控制部門｜關鍵表面清潔';
+          const free=(originalPage.rotate??0)===0&&findCaptionSpace(mark,[...photoRegions,...textRegions],v,30);
+          const {translation,lines,minPointSize}=vendorWordmarkCaption;
           if(free){
             const [l,b,r,t]=free, c=document.createElement('canvas'), scale=3;
             c.width=(r-l)*scale;c.height=(t-b)*scale;
             const g=c.getContext('2d'),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-            g.textAlign='center';g.textBaseline='middle';g.fillStyle='#141414';g.font='bold 20px '+family;
-            g.fillText('Wilshire 污染控制部門',c.width/2,c.height*.28,c.width-8);
-            g.fillStyle='#005e94';g.font='italic 23px '+family;
-            g.fillText('關鍵表面清潔',c.width/2,c.height*.73,c.width-8);
-            const png=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
-            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,anchor:mark,box:free});}
+            g.textAlign='center';g.textBaseline='middle';
+            const fontSize=(r-l)>=137?11.5:minPointSize;
+            g.font='bold '+fontSize*scale+'px '+family;
+            const fit=lines.every(line=>g.measureText(line).width<=c.width-10);
+            if(fit)for(const [i,line] of lines.entries()){
+              g.fillStyle=i?'#005e94':'#141414';
+              g.fillText(line,c.width/2,c.height*(i ? .74 : .26));
+            }
+            const png=fit?await new Promise(resolve=>c.toBlob(resolve,'image/png')):null;
+            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,anchor:mark,box:free,fontPoints:fontSize});}
+            else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁留白不足以印出可讀繁中，見圖片中英對照'});
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
         let whiteProof, textFreeProof, renderedFontNames;

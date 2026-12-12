@@ -47,6 +47,14 @@ export const cleaningPhraseGuide=Object.freeze([
 export function renderCleaningProcedure(input){
  const preparation=renderConsumablePreparation(input);
  if(preparation)return preparation;
+ let rinse=input.match(/^rinse out (?:the )?(.+?) with (DI water|IPA|UPW) and wipe (?:the )?entire (.+?) in preparation for (?:the )?inspection(?: step)?$/iu);
+ if(rinse){
+  const tool=cleaningTool(rinse[1]),fluid=cleaningLiquid(rinse[2]),part=cleaningPart(rinse[3]);
+  if(tool&&fluid&&part&&/sponge$/iu.test(rinse[1])){
+   const noun=/^chamber$/iu.test(rinse[3])?'腔室':part;
+   return '先用'+fluid+'把'+(/^[A-Z0-9]/u.test(tool)?' ':'')+tool+'沖乾淨，再把整個'+noun+'擦一遍，準備檢查。';
+  }
+ }
  let m=input.match(/^after vacuuming (?:the )?(.+?), perform a complete wipe of the chamber using additional (DI water|IPA|UPW) saturated (.+)$/iu);
  if(m){
   const part=cleaningPart(m[1]),fluid=cleaningLiquid(m[2]),tool=cleaningTool(m[3]);
