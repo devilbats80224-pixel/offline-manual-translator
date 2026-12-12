@@ -1,4 +1,4 @@
-import {pdfInk,pdfFontTraits} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument} from 'pdf-lib';
@@ -191,7 +191,7 @@ async function pdf(buffer,progress,allowOcr){
           const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
           const firstpos=Math.min(...line.map(k=>k.transform[4]));
-          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,fontNames:[...new Set(line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>k.fontName))],tr:null,put(s){this.tr=s;}});
+          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName})),tr:null,put(s){this.tr=s;}});
         }
         line=[];
       }
@@ -393,13 +393,16 @@ async function pdf(buffer,progress,allowOcr){
             return sameRgba(normalCtx.getImageData(x,y,w,h).data,clean.context.getImageData(x,y,w,h).data);
           });
         }
-        function traitsAt(box){
-          const styles=(box.fontNames??[]).map(n=>{
-            try{return pdfFontTraits(originalPage.commonObjs.get(renderedFontNames?.get(fontKey(n))??n));}catch{return null;}
+        function styledRuns(box){
+          return (box.styleRuns??[]).map(({text,fontName:n})=>{
+            try{return {text,...pdfFontTraits(originalPage.commonObjs.get(renderedFontNames?.get(fontKey(n))??n))};}catch{return null;}
           });
+        }
+        function traitsAt(box){
+          const styles=styledRuns(box);
           return styles.length&&styles.every(q=>q&&q.bold===styles[0]?.bold&&q.italic===styles[0]?.italic)?styles[0]:null;
         }
-        async function styleAt(box,w,h,scale){
+        async function styleAt(box,w,h,scale,emphasis){
           const p=await getTextFreeProof();if(!p)return null;
           const low=box.y-box.h*.22;
           const [left,top]=p.pv.convertToViewportPoint(box.x,low+h/scale);
@@ -408,7 +411,7 @@ async function pdf(buffer,progress,allowOcr){
           if(x<0||y<0||rw<1||rh<1||x+rw>p.proof.width||y+rh>p.proof.height)return null;
           const ink=pdfInk(p.context.getImageData(x,y,rw,rh).data,p.clean.context.getImageData(x,y,rw,rh).data);
           if(!ink)return null;
-          const traits=traitsAt(box);
+          const traits=emphasis?.base??traitsAt(box);
           if(!traits)return null;
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
@@ -488,7 +491,15 @@ async function pdf(buffer,progress,allowOcr){
           await getPageProof();
           await loadRenderedFontNames();
           const styleFont=(size,style)=>(style?.italic?'italic ':'')+(style?.bold?'bold ':'')+font(size);
-          let glyphs=t.tr.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
+          const emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
+          const highlightTokens=(text)=>emphasis?.spans.reduce((pieces,span)=>pieces.flatMap(k=>k.includes(span.target)?
+            k.split(span.target).flatMap((v,i)=>i===0?[v]:[span.target,v]):[k]),[text]).filter(Boolean)??[text];
+          const styledAtoms=text=>highlightTokens(text).flatMap(p=>emphasis?.spans.some(x=>x.target===p)?[p]:(p.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[]));
+          const styledMeasure=(ctx,line,size,b)=>highlightTokens(line).reduce((px,v)=>{
+            ctx.font=styleFont(size,emphasis?.spans.find(x=>x.target===v)??emphasis?.base??traitsAt(b));
+            return px+ctx.measureText(v).width;
+          },0);
+          let glyphs=styledAtoms(t.tr);
           const draw=[];
           let found=false, fittedAt, boxes=t.boxes;
           function fit(){
@@ -499,7 +510,7 @@ async function pdf(buffer,progress,allowOcr){
               if(size<4.8||max>6400||box.h*scale>1200)break;
               m.font=styleFont(size,traitsAt(box));
               let so='';
-              while(at<glyphs.length&&m.measureText(so+glyphs[at]).width<=max){so+=glyphs[at++];}
+              while(at<glyphs.length&&(emphasis?styledMeasure(m,so+glyphs[at],size,box):m.measureText(so+glyphs[at]).width)<=max){so+=glyphs[at++];}
               draw.push({box,s:so.trim(),size});
             }
             if(at===glyphs.length&&draw.length===boxes.length){found=true;fittedAt=ratio;break;}
@@ -515,7 +526,7 @@ async function pdf(buffer,progress,allowOcr){
           if(!found){
             boxes=await extendIntoWhite(t.boxes,scale);
             if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
-              glyphs=t.tr.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
+              glyphs=styledAtoms(t.tr);
               fit();expanded=found;
             }
           }
@@ -532,7 +543,7 @@ async function pdf(buffer,progress,allowOcr){
           else if(compact)layout.push({page:s.p,state:'adjusted',reason:'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           const styles=[];
-          for(const {box} of draw)styles.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale));
+          for(const {box} of draw)styles.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale,emphasis));
           if(styles.some(x=>!x)){
             const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'無法確認原行的字色或字型變化，保留原樣並列出譯文',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
@@ -542,7 +553,13 @@ async function pdf(buffer,progress,allowOcr){
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
             const g=c.getContext('2d');
             g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,c.width,c.height);
-            if(line){g.fillStyle=style.ink;g.font=styleFont(size,style);g.textBaseline='alphabetic';g.fillText(line,.2,c.height*.79);}
+            if(line){
+              g.fillStyle=style.ink;g.textBaseline='alphabetic';let at=.2;
+              for(const v of highlightTokens(line)){
+                g.font=styleFont(size,emphasis?.spans.find(x=>x.target===v)??style);
+                g.fillText(v,at,c.height*.79);at+=g.measureText(v).width;
+              }
+            }
             const png=await new Promise(r=>c.toBlob(r,'image/png'));
             if(!png)throw Error('無法排版第 '+s.p+' 頁。');
             const img=await out.embedPng(new Uint8Array(await png.arrayBuffer()));

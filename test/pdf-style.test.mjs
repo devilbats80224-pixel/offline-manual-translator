@@ -18,3 +18,12 @@ test('explicit font appearance keeps bold and italic separately',()=>{
  assert.deepEqual(pdfFontTraits({name:'Arial-BoldItalicMT'}),{bold:true,italic:true});
  assert.deepEqual(pdfFontTraits({name:'Humanist-Oblique'}),{bold:false,italic:true});
 });
+
+test('known emphasis follows the corresponding translated words, not their old horizontal position',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const normal={bold:false,italic:false}, bold={bold:true,italic:false};
+ const a=pdfEmphasisPlan([{text:'Using proper procedures and ',...normal},{text:'safety guidelines',...bold},{text:' prepare the tool',...normal}],'依正確程序及安全規範，備妥機台。');
+ assert.equal(a.base.bold,false);
+ assert.deepEqual(a.spans,[{target:'安全規範',bold:true,italic:false}]);
+ assert.equal(pdfEmphasisPlan([{text:'Before work ',...normal},{text:'unknown emphasis',...bold}],'作業前確認。'),null);
+});

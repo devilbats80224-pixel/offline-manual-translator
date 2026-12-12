@@ -25,3 +25,28 @@ export function pdfFontTraits(font){
  const name=font?.name??'';
  return {bold:!!font?.bold||font?.black||/(?:bold|semibold|demi|heavy|black)/iu.test(name),italic:!!font?.italic||/(?:italic|oblique)/iu.test(name)};
 }
+
+// Mixed typography may be carried only when each emphasized source phrase
+// has an unambiguous counterpart. Unrecognized styling remains untouched.
+const emphasisPhrases=new Map([
+ ['safety guidelines',['安全規範']],
+ ['safety precautions',['安全注意事項','安全防護措施']],
+]);
+export function pdfEmphasisPlan(runs,translation){
+ if(!runs.length||runs.some(x=>!x||typeof x.text!=='string'))return null;
+ const clean=runs.filter(x=>/[\p{L}\d]/u.test(x.text));
+ if(!clean.length)return null;
+ const style=x=>({bold:Boolean(x.bold),italic:Boolean(x.italic)});
+ const same=(a,b)=>a.bold===b.bold&&a.italic===b.italic;
+ const base=style(clean[0]);
+ const spans=[];
+ for(const run of clean){
+   const traits=style(run);
+   if(same(traits,base))continue;
+   const options=emphasisPhrases.get(run.text.trim().toLowerCase())??[];
+   const target=options.find(t=>translation.split(t).length===2);
+   if(!target||spans.some(s=>s.target===target))return null;
+   spans.push({target,...traits});
+ }
+ return {base,spans};
+}
