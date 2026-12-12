@@ -463,8 +463,6 @@ async function translateImages(j,prefetch=null){
       status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
       await scanImageRange(j,page,Math.min(page+3,last),consume,()=>cancelled);
     }
-    const metrics=j.doc.imageTimingStats?.();
-    if(metrics)$('progress').dataset.ocrCropCache=JSON.stringify(metrics);
     status('已辨識 '+j.imageSections.length+' / '+total+' 頁。圖中文字列在繁中對照，不覆蓋原圖；辨識不清的部分仍待核對。');
   }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
   finally{running=null;halt=null;redraw();}
