@@ -73,15 +73,17 @@ export function pdfEmphasisPlan(runs,translation){
      const run=clean[i],traits=style(run);
      if(same(traits,base))continue;
      const a=run.text.trim(), b=clean[i+1]?.text.trim();
+     const splitSuffix=b?.match(/^(-[A-Z0-9-]+)(?:\s|$)/u)?.[1];
      const shared=clean[i+1]&&same(style(clean[i+1]),traits);
      const exact=(t)=>{
        if(!/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(t))return translation.split(t).length===2;
        const occurrences=[...translation.matchAll(new RegExp('(?<![A-Za-z0-9_-])'+t+'(?![A-Za-z0-9_-])','gu'))];
        return occurrences.length===1&&translation.split(t).length===2;
      };
-     const splitId=/^[A-Z]{2,8}(?:[-_]?\d[A-Z0-9]*)?$/u.test(a)&&/^-[A-Z0-9-]+$/u.test(b)&&options(a+b)[0]===a+b;
-     let target=splitId&&exact(a+b)?(shared?a+b:translation.split(a).length===2&&same(style(clean[i+1]),base)?a:null):splitId?null:options(a).find(exact);
-     if(splitId&&target)i++;
+     const splitId=/^[A-Z]{2,8}(?:[-_]?\d[A-Z0-9]*)?$/u.test(a)&&splitSuffix&&options(a+splitSuffix)[0]===a+splitSuffix;
+     const full=a+splitSuffix;
+     let target=splitId&&exact(full)?(shared&&splitSuffix===b?full:!shared&&translation.split(a).length===2&&same(style(clean[i+1]),base)?a:null):splitId?null:options(a).find(exact);
+     if(splitId&&target&&splitSuffix===b)i++;
      else if(!splitId&&!target&&shared){
        target=options((a+' '+b).replace(/\s+/gu,' ')).find(exact);
        if(target)i++;
@@ -105,4 +107,52 @@ export function pdfTrailingLinkPlan(runs,translation){
  if(!/[\p{Script=Han}]/u.test(prefix)||/https?:\/\//iu.test(prefix)||
     ![lead.x,lead.w,link.x].every(Number.isFinite)||lead.w<20||link.x-lead.x-lead.w<1.1)return null;
  return {prefix,x:lead.x,w:lead.w};
+}
+
+export function attachedVectorMarks(marks,{x,y,w,h},allowHighlight){
+ const underlines=[],highlights=[];
+ for(const mark of marks){
+  const [l,b,r,t]=mark.box, height=t-b, top=y+h*.97, bottom=y-h*.31;
+  const m=mark.ink?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu);
+  if(!m)continue;
+  const [red,green,blue]=m.slice(1).map(v=>parseInt(v,16));
+  const blueInk=blue>red+48&&blue>green+20;
+  if(blueInk&&height<=h*.22&&b>=bottom-.20&&t<=y-.22&&
+     (Math.abs(l-x)<=4&&Math.abs(r-x-w)<=4 ||
+      Math.abs((l+r)/2-x-w/2)<4&&Math.abs(r-l-w)<=Math.min(85,w*.39)))underlines.push(mark);
+  if(allowHighlight&&red>222&&green>222&&blue<100&&height>=h*.61&&height<=h*1.35&&
+     b>=bottom-.65&&t<=top+.65&&b<y&&t>y+h*.59&&
+     l>=x-1&&l<x+w*.63&&Math.abs(r-x-w)<=3)highlights.push(mark);
+ }
+ return {underlines,highlights};
+}
+
+export function pdfVectorMarks({fnArray,argsArray},ops){
+ const identity=[1,0,0,1,0,0],stack=[],marks=[];
+ let m=identity,fill='',stroke='',width=1;
+ for(let i=0;i<fnArray.length;i++){
+  const k=fnArray[i],a=argsArray[i];
+  if(k===ops.save){stack.push({m,fill,stroke,width});continue;}
+  if(k===ops.restore){({m,fill,stroke,width}=stack.pop()??{m:identity,fill:'',stroke:'',width:1});continue;}
+  if(k===ops.transform){
+    const [s,b,c,d,e,f]=m,[g,h,j,l,x,y]=a;
+    m=[s*g+c*h,b*g+d*h,s*j+c*l,b*j+d*l,s*x+c*y+e,b*x+d*y+f];continue;
+  }
+  if(k===ops.setFillRGBColor||k===ops.setFillGray){fill=a?.[0];continue;}
+  if(k===ops.setStrokeRGBColor||k===ops.setStrokeGray){stroke=a?.[0];continue;}
+  if(k===ops.setLineWidth){width=a?.[0];continue;}
+  if(k!==ops.constructPath||m[1]!==0||m[2]!==0||m[0]<=0||m[3]<=0)continue;
+  const [draw,paths,raw]=a,path=paths?.[0];
+  if(!path||!raw||paths.length!==1)continue;
+  let [l,b,r,t]=raw,ink;
+  if(draw===ops.fill&&path.length===13&&path[0]===0&&path[3]===1&&path[6]===1&&path[9]===1&&path[12]===4&&
+     ((path[2]===path[5]&&path[4]===path[7]&&path[8]===path[11]&&path[1]===path[10])||
+      (path[1]===path[4]&&path[5]===path[8]&&path[7]===path[10]&&path[11]===path[2])))ink=fill;
+  else if(draw===ops.stroke&&path[0]===0&&((path.length===6&&path[3]===1)||(path.length===9&&path[3]===0&&path[6]===1&&path[1]===path[4]&&path[2]===path[5]))&&b===t&&width>0&&width<3){
+     ink=stroke;b-=width/2;t+=width/2;
+  }else continue;
+  if(!/^#[\da-f]{6}$/iu.test(ink??'')||r-l<8||t-b<=0)continue;
+  marks.push({box:[l*m[0]+m[4],b*m[3]+m[5],r*m[0]+m[4],t*m[3]+m[5]],ink});
+ }
+ return marks;
 }

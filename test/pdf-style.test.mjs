@@ -90,3 +90,29 @@ test('a translated prefix may leave one exact trailing link and its clickable re
  assert.equal(pdfTrailingLinkPlan([{...runs[0],w:104},runs[1]],'觀看：'+url),null);
  assert.equal(pdfTrailingLinkPlan(runs,'另有 '+url+'，觀看：'+url),null);
 });
+
+test('adjacent numbered consumables stay separate, but a wrapped name can complete its own row', async () => {
+ const {canJoinPdfSupplyRows=()=>true}=await import('../src/pdf-grouping.mjs');
+ const first={text:'• (1) HT9423 CushionPAD 24” X 24”'};
+ const second={text:'• (2) HT4536D-10-1 360 Grit Diamond ScrubPAD'};
+ assert.equal(canJoinPdfSupplyRows(first,second),false,'A part number and the next blue identifier must not reflow into the same row');
+ assert.equal(canJoinPdfSupplyRows({...first,text:'• (1) HT9423 CushionPAD'}, {text:'24” X 24”'}),true);
+});
+
+test('a split catalog identifier retains the blue prefix and translates the adjacent product text independently',()=>{
+ const ink='rgb(0, 0, 0)', blue='rgb(0, 98, 145)';
+ const runs=[{text:'(1)',ink},{text:'FTPEN',ink:blue},{text:'-1 ScrubWRIGHT PEN',ink}];
+ assert.deepEqual(pdfEmphasisPlan(runs,'• (1) FTPEN-1 腔室細部清潔研磨筆。')?.spans.map(s=>s.target),['FTPEN']);
+ assert.equal(pdfEmphasisPlan(runs,'FTPEN-12 研磨筆'),null);
+});
+
+test('only a horizontal colored path at the source baseline belongs to its text',async()=>{
+ const {attachedVectorMarks=()=>({})}=await import('../src/pdf-style.mjs');
+ const line={x:45,y:100,w:160,h:12};
+ const good={box:[45,97.8,205,98.7],ink:'#0070c0'};
+ const rule={box:[15,97.8,340,98.7],ink:'#0070c0'};
+ const unrelated={box:[45,92.8,205,93.7],ink:'#0070c0'};
+ const yellow={box:[83,97.7,205,111],ink:'#ffff00'};
+ assert.deepEqual(attachedVectorMarks([good,rule,unrelated,yellow],line,true),{underlines:[good],highlights:[yellow]});
+ assert.deepEqual(attachedVectorMarks([rule,unrelated,yellow],line,false),{underlines:[],highlights:[]});
+});

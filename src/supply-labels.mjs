@@ -48,7 +48,7 @@ function residueLabel(text){
  }
  return null;
 }
-export function readSupplyLabel(input){
+export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
  const residue=residueLabel(t);
  if(residue)return residue;
@@ -95,8 +95,11 @@ export function readSupplyLabel(input){
    const m=entry.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/iu);
    if(!m)return null;
    const pack=m[3].match(/^(.+?)\s+\((\d+)\s+([A-Za-z®™ ]+)\)$/u);
-   const name=description(pack?.[1]??m[3],m[2].toUpperCase());
+   let name=description(pack?.[1]??m[3],m[2].toUpperCase());
    if(!name)return null;
+   const fixed=exactTerms?.get(m[2].toLowerCase());
+   if(fixed?.endsWith('（'+m[2].toUpperCase()+'）')&&fixed.includes('（'))
+     name=name.replace(/^[^（]+(?=（)/u,fixed.slice(0,fixed.indexOf('（')));
    if(!pack)return m[1]+m[2]+' '+name;
    const kind=pack[3].toLowerCase().replace(/[®™]/gu,'').trim();
    const listed=pack[1].toLowerCase().replace(/[®™]/gu,'').trim();

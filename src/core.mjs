@@ -223,7 +223,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     const prerequisite='未先去除光阻（'+rule[3]+'），不得裝載光罩（'+rule[2]+'）。';
     return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
   }
-  const safe=readSupplyLabel(source)??safeLabels(source,{maintenanceContext:fromPage});
+  const safe=readSupplyLabel(source,terms)??safeLabels(source,{maintenanceContext:fromPage});
   if(safe!==null)return {text:safe,caution,review:false};
   const label=catalogIdentity(source,terms);
   if(label!==null)return {text:label,caution,review:false};

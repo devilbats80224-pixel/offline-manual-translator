@@ -7,7 +7,7 @@ import {maintenanceContext} from './translation-quality.mjs';
 import {openLayout} from './layout.mjs';
 import {readSupplyLabel} from './supply-labels.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
-import {deriveConsumableTerms,bundledConsumableGuide} from './document-consumables.mjs';
+import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './document-consumables.mjs';
 import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
@@ -479,7 +479,13 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     }
     const restoreTerms=receipt.length?termsFor(j,glossary||activeGlossary(j)):null;
     for(let i=0;i<receipt.length;i++)for(const [k,u] of j.doc.sections[i].units.entries()){
-      if(receipt[i].unresolved?.[k])j.incomplete=(j.incomplete??0)+1;
+      const contradicted=catalogConflict(u.text,j.docConsumables);
+      if(contradicted){
+        receipt[i].result[k]=u.text;
+        (receipt[i].unresolved??=receipt[i].lines.map(()=>false))[k]=true;
+        receipt[i].review=true;j.incomplete=(j.incomplete??0)+1;
+      }
+      else if(receipt[i].unresolved?.[k])j.incomplete=(j.incomplete??0)+1;
       else if(preserveInstruction(u.text)){
         receipt[i].caution=true;
         if(j.doc.renderComparison&&(isReviewedCorrection(corrections,memoryScopeFor(j),u.text,receipt[i].result[k])||await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms)))u.put(receipt[i].result[k]);
@@ -581,9 +587,10 @@ async function translateJobs(selection=jobs){
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         for(const u of s.units){
           const cacheKey=JSON.stringify([memoryScopeFor(j),maintenance,u.text]);
-          const remembered=findScopedCorrection(corrections,memoryScopeFor(j),u.text);
+          const conflict=catalogConflict(u.text,j.docConsumables);
+          const remembered=conflict?null:findScopedCorrection(corrections,memoryScopeFor(j),u.text);
           if(remembered!==null)j.memoryHits=(j.memoryHits??0)+1;
-          let a=remembered===null?cache.get(cacheKey):{text:remembered,review:false,caution:preserveInstruction(u.text)};
+          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered===null?cache.get(cacheKey):{text:remembered,review:false,caution:preserveInstruction(u.text)};
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');

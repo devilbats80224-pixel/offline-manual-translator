@@ -76,3 +76,10 @@ export function isPdfJustifiedWordGap(runs,i,body){
  }
  return similar>=3;
 }
+
+// A printed BOM bullet starts a new physical row, even when the text uses
+// the same font, indentation and line spacing as the previous bullet.
+export function canJoinPdfSupplyRows(prior,next){
+ return !/^[•●]\s*\(\d+\)\s+[A-Z][A-Z\d-]*\d[A-Z\d-]*(?:\s|$)/iu.test(next?.text?.trim()??'')
+   || !/^[•●]\s*\(\d+\)/u.test(prior?.text?.trim()??'');
+}

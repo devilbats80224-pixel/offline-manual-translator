@@ -1,9 +1,9 @@
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
-import {PDFDocument} from 'pdf-lib';
+import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
-import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap} from './pdf-grouping.mjs';
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba} from './pdf-image-bounds.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
@@ -213,7 +213,7 @@ async function pdf(buffer,progress,allowOcr){
       for(const line of units){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
-        const can=old&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&last.boxes.length<6&&(isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+        const can=old&&canJoinPdfSupplyRows(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&last.boxes.length<6&&(isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
           &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text));
         if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
@@ -343,7 +343,8 @@ async function pdf(buffer,progress,allowOcr){
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,labelBoxes=notes?.labelBoxes??[];
         if(!mark&&!labelBoxes.length&&!s.units.some(u=>u.tr&&u.tr!==u.orig))continue;
         const originalPage=await sourceDoc.getPage(s.p);
-        const photoRegions=rasterBounds(await originalPage.getOperatorList(),pdfjs.OPS);
+        const opList=await originalPage.getOperatorList();
+        const photoRegions=rasterBounds(opList,pdfjs.OPS),vectorMarks=pdfVectorMarks(opList,pdfjs.OPS);
         const committedCaptions=[];
         if(mark){
           const raw=await originalPage.getTextContent();
@@ -589,6 +590,8 @@ async function pdf(buffer,progress,allowOcr){
               }
             }
           }
+          const allowHighlight=/^Interval:\s+ABLE TO EXTEND CHAMBER PM OUT \d+(?:\.\d+)?X to \d+(?:\.\d+)?X CURRENT INTERVAL$/iu.test(t.orig)
+            && /^(保養週期)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr);
           let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
           const highlightTokens=(text)=>emphasis?.spans.reduce((pieces,span)=>pieces.flatMap(k=>k.includes(span.target)?
             k.split(span.target).flatMap((v,i)=>i===0?[v]:[span.target,v]):[k]),[text]).filter(Boolean)??[text];
@@ -618,7 +621,7 @@ async function pdf(buffer,progress,allowOcr){
           let compact=false;
           if(!found){
             const short=compactPdfHeading(t.orig,t.tr);
-            if(short){glyphs=Array.from(short);fit();compact=found;}
+            if(short){glyphs=styledAtoms(short);fit();compact=found;}
           }
           let expanded=false;
           if(!found){
@@ -644,8 +647,8 @@ async function pdf(buffer,progress,allowOcr){
           let styles=await checkStyles();
           if(styles.some(x=>!x)){
             const exactColor=await colorPlan(t.boxes,t.tr,scale);
-            if(exactColor&&!compact){
-              emphasis=exactColor;glyphs=styledAtoms(t.tr);found=false;fit();
+            if(exactColor){
+              emphasis=exactColor;glyphs=styledAtoms(compact?compactPdfHeading(t.orig,t.tr):t.tr);found=false;fit();
               if(found)styles=await checkStyles();
             }
           }
@@ -662,14 +665,62 @@ async function pdf(buffer,progress,allowOcr){
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
             const g=c.getContext('2d');
             g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,c.width,c.height);
-            if(line){
-              g.textBaseline='alphabetic';let at=.2;
-              for(const v of highlightTokens(line)){
-                const painted=emphasis?.spans.find(x=>x.target===v)??style;
-                g.fillStyle=painted.ink??style.ink;
-                g.font=styleFont(size,painted);
-                g.fillText(v,at,c.height*.79);at+=g.measureText(v).width;
+            const inkRuns=[];
+            let at=.2;
+            for(const v of line?highlightTokens(line):[]){
+              const styleRun=emphasis?.spans.find(x=>x.target===v)??style;
+              const type=styleFont(size,styleRun);g.font=type;
+              const runWidth=g.measureText(v).width;
+              inkRuns.push({v,type,at,width:runWidth,ink:styleRun.ink??style.ink});at+=runWidth;
+            }
+            const {underlines,highlights}=attachedVectorMarks(vectorMarks,box,Boolean(allowHighlight));
+            const cleanProof=underlines.length||highlights.length?await getTextFreeProof():null;
+            let shift=0;
+            const baseline=box.y-box.h*.22;
+            function restyle(marks,width,start){
+              if(!cleanProof||!marks.length)return false;
+              const spans=marks.map(({box:q})=>q);
+              const bounds=spans.reduce((q,r)=>[Math.min(q[0],r[0]),Math.min(q[1],r[1]),Math.max(q[2],r[2]),Math.max(q[3],r[3])]);
+              const [l,b,r,t]=bounds,ink=marks[0].ink;
+              if(marks.some(m=>m.ink!==ink)||photoRegions.some(q=>Math.min(q[2],r)>Math.max(q[0],l)&&Math.min(q[3],t)>Math.max(q[1],b)))return false;
+              const p=cleanProof,[xx,yy]=p.pv.convertToViewportPoint(l,t),[rr,bb]=p.pv.convertToViewportPoint(r,b);
+              const X=Math.floor(xx),Y=Math.floor(yy),W=Math.ceil(rr)-X,H=Math.ceil(bb)-Y;
+              if(X<0||Y<0||W<1||H<1||X+W>p.proof.width||Y+H>p.proof.height)return false;
+              const data=p.clean.context.getImageData(X,Y,W,H).data;
+              const sourceColor=ink.match(/[0-9a-f]{2}/giu).map(v=>parseInt(v,16));
+              for(let i=0;i<data.length;i+=4){
+                const fractions=sourceColor.flatMap((d,k)=>d<251?[(255-data[i+k])/(255-d)]:[]);
+                if(sourceColor.some((d,k)=>d>=251&&data[i+k]<245)||
+                   (fractions.length&&Math.max(...fractions)-Math.min(...fractions)>.24))return false;
               }
+              // Keep the original paint outside these proven text-bound marks.
+              // Subpixel padding is limited to avoid remnants at the old edges.
+              const pad=.19;
+              page.drawRectangle({x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad,color:pdfRgb(1,1,1)});
+              const top=c.height-(t-baseline)*scale, bottom=c.height-(b-baseline)*scale;
+              g.fillStyle='#fff';g.fillRect((l-box.x-pad)*scale,top-pad*scale,(r-l+2*pad)*scale,(t-b+2*pad)*scale);
+              // The height and vertical anchor are taken from the source path.
+              if(width>0){
+                g.fillStyle=ink;g.fillRect(start,top,width,bottom-top);
+              }
+              return true;
+            }
+            if(highlights.length){
+              let prefix=0;
+              if(i===0&&line.startsWith('保養週期')){
+                g.font=inkRuns[0]?.type??styleFont(size,style);prefix=g.measureText('保養週期').width;
+              }
+              if(restyle(highlights,line?Math.max(0,at+.45-prefix):0,.2+prefix))
+                layout.push({page:s.p,state:'decoration-aligned',kind:'highlight',source:t.orig,anchor:{x:box.x,y:box.y}});
+            }
+            if(underlines.length){
+              const pageCenter=(v[0]+v[2])/2;
+              const offset=box.w>150&&Math.abs(box.x+box.w/2-pageCenter)<10?Math.max(0,(c.width-at)/2):0;
+              if(restyle(underlines,line?at:0,offset))shift=offset;
+            }
+            g.textBaseline='alphabetic';
+            for(const run of inkRuns){
+              g.fillStyle=run.ink;g.font=run.type;g.fillText(run.v,run.at+shift,c.height*.79);
             }
             const png=await new Promise(r=>c.toBlob(r,'image/png'));
             if(!png)throw Error('無法排版第 '+s.p+' 頁。');

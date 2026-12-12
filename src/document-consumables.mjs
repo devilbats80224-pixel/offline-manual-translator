@@ -43,9 +43,16 @@ export function deriveConsumableTerms(sections){
   if(!seen.has(key)||conflicts.has(key))continue;
   const present=known.get(key);
   if(present&&(present.family!==canonical(verified)||present.grit&&gritOf(verified)&&present.grit!==gritOf(verified))){
-   known.delete(key);continue;
+   known.delete(key);conflicts.add(key);continue;
   }
-  if(!present){const label=cleaningTool(verified);if(label)known.set(key,{display:label+'（'+key.toUpperCase()+'）'});}
+  const label=cleaningTool(verified);if(label)known.set(key,{display:label+'（'+key.toUpperCase()+'）'});
  }
- return new Map([...known].map(([key,v])=>[key,v.display]));
+ const terms=new Map([...known].map(([key,v])=>[key,v.display]));
+ Object.defineProperty(terms,'conflicts',{value:conflicts});
+ return terms;
+}
+
+export function catalogConflict(source,terms){
+ const hit=[...source.matchAll(ids)].find(m=>terms?.conflicts?.has(m[0].toLowerCase()));
+ return hit?.[0].toUpperCase()??null;
 }

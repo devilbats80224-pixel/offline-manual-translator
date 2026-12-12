@@ -725,3 +725,23 @@ test('saved OCR caption positions bind a valid source row and bounded figure rec
  assert.throws(()=>readReceipt([{...page,labelBoxes:[{...item,box:[25,60,63,Infinity]}]}]),/圖片文字位置/);
  assert.throws(()=>readReceipt([{...page,labelBoxes:[item,item]}]),/圖片文字位置/);
 });
+
+test('the same verified SKU has a fixed full specification on all pages, and contradictory names stay pending',async()=>{
+ const {deriveConsumableTerms,catalogConflict}=await import('../src/document-consumables.mjs');
+ const doc=(...p)=>p.map(rows=>({units:rows.map(text=>({text}))}));
+ const a=deriveConsumableTerms(doc(['Foamtec International','HT4536D-10-1 Diamond ScrubPAD'],['HT4536D-10-1']));
+ const b=deriveConsumableTerms(doc(['Foamtec International'],['HT4536D-10-1']));
+ assert.equal(a.get('ht4536d-10-1'),b.get('ht4536d-10-1'),'An omitted grit on one occurrence must not drop the verified grit');
+ assert.match(a.get('ht4536d-10-1'),/360 號鑽石研磨墊/u);
+ const conflict=deriveConsumableTerms(doc(['Foamtec International','HT4536D-10-1 400 Grit Diamond ScrubPAD'],['HT4536D-10-1']));
+ assert.equal(catalogConflict('Use HT4536D-10-1 now.',conflict),'HT4536D-10-1');
+ assert.equal(catalogConflict('Use HT4536D-10-10 now.',conflict),null);
+});
+
+test('verified consumable types and grit stay fixed on a bill-of-materials line without asking the model',async()=>{
+ const {deriveConsumableTerms}=await import('../src/document-consumables.mjs');
+ const source='• (1) HT4536D-10-1 Diamond ScrubPAD';
+ const map=new Map([...fab,...deriveConsumableTerms([{units:[{text:'Foamtec International'},{text:source}]}])]);
+ const r=await renderText(source,map,()=>{throw Error('exact catalog row must not call the model');});
+ assert.match(r.text,/HT4536D-10-1 360 號鑽石研磨墊/u);
+});

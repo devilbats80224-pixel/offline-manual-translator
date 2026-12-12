@@ -39,6 +39,23 @@ for(let i=0;i<2;i++){
    p.drawText('CHAMBER BEFORE PM',{x:34,y:171,font:latin,size:9});
    p.drawText('Fig 14:',{x:156,y:270,font:latin,size:10});
    p.drawText('ScrubPAD loaded with deposition',{x:156,y:256,font:latin,size:10});
+  }else{
+   const sky=rgb(0,.34,.66), marker=rgb(1,1,0);
+   for(const [j,line] of [
+     '• (1) HT9423 CushionPAD 24” X 24”',
+     '• (2) HT4536D-10-1 360 Grit Diamond ScrubPAD',
+   ].entries())p.drawText(line,{x:30,y:140-j*14,font:latin,size:11});
+   const underlined='Vacuum Chamber Products:';
+   const bound=latin.widthOfTextAtSize(underlined,14);
+   p.drawLine({start:{x:24,y:90.3},end:{x:24+bound,y:90.3},thickness:.9,color:sky});
+   p.drawText(underlined,{x:24,y:92,font:latin,size:14,color:sky});
+   const intervals=['Interval: ABLE TO EXTEND CHAMBER PM OUT 1.5X to','2X CURRENT INTERVAL'];
+   for(const [j,line] of intervals.entries()){
+     const x=24,y=64-j*13,sz=10,skip=j?0:latin.widthOfTextAtSize('Interval: ',sz);
+     p.drawRectangle({x:x+skip,y:y-1.8,width:latin.widthOfTextAtSize(line,sz)-skip,height:10.2,color:marker});
+     p.drawText(line,{x,y,font:latin,size:sz,color:sky});
+   }
+
   }
 }
 const pdf=await sample.save();
@@ -129,6 +146,12 @@ try {
   }else{
    assert.match(translated.join('\n'),/1\. 適用範圍 ······ 1\n2\. 目錄 ······ 2/u);
    assert.match(translated.join(' '),/圖 14：沾有沉積物的清潔研磨墊（ScrubPAD）/u);
+   const rows=translated.join('\n').split('\n');
+   assert.ok(rows.some(x=>x.includes('HT9423')&&x.includes('泡棉防護墊')&&!x.includes('HT4536D-10-1')),
+     'Expected first consumable to keep a separate row; actual: '+rows.filter(x=>x.includes('HT9423')).join(' | '));
+   assert.ok(rows.some(x=>x.includes('HT4536D-10-1')&&x.includes('360 號鑽石研磨墊')&&!x.includes('HT9423')),
+     'Expected second consumable to keep a separate row; actual: '+rows.filter(x=>x.includes('HT4536D-10-1')).join(' | '));
+
    const cmp=await PDFDocument.load(bytes);
    assert.equal(cmp.getPageCount(),2);
    for(const pg of cmp.getPages())assert.deepEqual(pg.getSize(),{width:370,height:420});
@@ -177,6 +200,7 @@ try {
  assert.ok(colorEvidence.every(v=>v.blue>30&&v.yellow>400),JSON.stringify(colorEvidence));
  assert.ok(colorEvidence[1].yellow>=colorEvidence[0].yellow*.80,'Yellow highlight cannot disappear under the translated line');
 
+
  await page.locator('#pdf-compare-range').fill('26');
  assert.equal(await page.locator('#pdf-compare-stage').evaluate(x=>x.style.getPropertyValue('--split')),'26%');
  const compareStage=page.locator('#pdf-compare-stage');
@@ -190,6 +214,29 @@ try {
  assert.ok(await page.locator('#pdf-compare-after').evaluate(x=>x.getBoundingClientRect().width<innerWidth),'PDF preview must fit the mobile viewport');
  await page.locator('#pdf-compare-page').selectOption('2');
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='2',{},{timeout:12000});
+ const decorations=await page.evaluate(()=>{
+   function count(id,x,y,w,h,kind){
+     const c=document.getElementById(id),r=c.width/370,v=c.height/420;
+     const data=c.getContext('2d').getImageData(Math.round(x*r),Math.round((420-y-h)*v),Math.round(w*r),Math.round(h*v)).data;
+     let n=0;
+     for(let i=0;i<data.length;i+=4){
+       if(kind==='yellow'?(data[i]>225&&data[i+1]>215&&data[i+2]<80):(data[i]<70&&data[i+1]>30&&data[i+2]>120))n++;
+     }
+     return n;
+   }
+   return ['pdf-compare-before','pdf-compare-after'].map(id=>({
+     usedYellow:count(id,60,62.4,45,7,'yellow'),unusedYellow:count(id,218,62.4,37,7,'yellow'),
+     emptyWrap:count(id,35,50,70,7,'yellow'),underlineTail:count(id,166,89.7,25,1.2,'blue')
+   }));
+ });
+ const [srcMarks,dstMarks]=decorations;
+ assert.ok(srcMarks.unusedYellow>30&&srcMarks.emptyWrap>30&&srcMarks.underlineTail>10,
+   'Original fixture must contain a long yellow highlight, wrapped yellow, and blue underline: '+JSON.stringify(decorations));
+ assert.ok(dstMarks.unusedYellow<srcMarks.unusedYellow*.18&&dstMarks.emptyWrap<srcMarks.emptyWrap*.18&&dstMarks.usedYellow>20,
+   'Translated PDF highlight should follow the sentence, not the unused old wrap: '+JSON.stringify(decorations));
+ assert.ok(dstMarks.underlineTail<srcMarks.underlineTail*.20,
+   'Translated PDF underline should not run past its translated heading: '+JSON.stringify(decorations));
+
  assert.equal(await page.locator('#pdf-compare-note').textContent(),'預覽的是實際 PDF 匯出版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。');
  const snapshotEvent=page.waitForEvent('download');
  await page.locator('#workspace-save').click();
