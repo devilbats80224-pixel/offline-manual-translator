@@ -174,3 +174,17 @@ export function pdfSupplyAnchor(runs,source,translation){
  }
  return null;
 }
+
+export function pdfInlineSkuMarks(marks,runs,line,translation){
+ const found=[];
+ for(const r of runs){
+  const code=r?.text?.trim();
+  if(!/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code??'')||
+     translation.split(code).length!==2||
+     !new RegExp('(?<![A-Za-z0-9_-])'+code+'(?![A-Za-z0-9_-])','u').test(translation))continue;
+  const matches=attachedVectorMarks(marks,{x:r.x,w:r.w,h:line.h,y:line.y},false).underlines.filter(m=>
+    Math.abs(m.box[0]-r.x)<1.2&&Math.abs(m.box[2]-(r.x+r.w))<1.2);
+  if(matches.length===1)found.push({code,mark:matches[0],baseY:line.y});
+ }
+ return found;
+}

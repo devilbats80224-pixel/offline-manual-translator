@@ -225,13 +225,14 @@ export function readCleaningCaption(raw){
  return null;
 }
 export function compactPdfHeading(source,translated){
- // Only discard the explanatory Chinese gloss of brand names, never their
- // identity, specifications, quantities, or the maintenance duration.
+ // Keep Chinese material names on the PDF; full brand names remain in
+ // the bilingual reading pane. Do not drop numerical specifications.
  const run=source.trim().match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+?)\s+Recovery time\s*:\s*(?:(\d+(?:\.\d+)?)\s*hours?\.?)?$/iu);
  if(run&&translated===readSupplyLabel(source)){
-   const names=run[2].split(/,?\s+and\s+|,\s*/iu);
-   if(names.length>1&&names.every(x=>description(x)))
-     return '作業 '+run[1]+' 小時，使用'+names.join('、')+'。恢復時間：'+(run[3]?run[3]+' 小時。':'');
+   const names=run[2].split(/,?\s+and\s+|,\s*/iu).map(x=>description(x)?.replace(/（[^）]+）/u,'')
+     .replace(/^腔室細部清潔研磨筆$/u,'研磨筆').replace(/^超細纖維無塵布$/u,'無塵布').replace(/^超細纖維無塵清潔棉棒$/u,'清潔棉棒'));
+   if(names.length>1&&names.every(Boolean))
+     return '作業 '+run[1]+' 小時，用'+names.join('、')+'。機台恢復：'+(run[3]?run[3]+' 小時。':'');
  }
  const cleanPair=source.trim().match(/^(MiraWipes?[®™]?) and (MiraSwabs?[®™]?)$/iu);
  if(cleanPair&&translated===readSupplyLabel(source))return cleanPair[1]+' 無塵布與 '+cleanPair[2]+' 棉棒';
@@ -249,20 +250,25 @@ export function compactPdfHeading(source,translated){
  const m=translated.trim().match(/^(真空腔室)（Vacuum Chamber）([:：])?$/iu);
  return m?m[1]+(m[2]?'：':''):null;
 }
+export const vendorWordmarkCaption=Object.freeze({
+  source:'Foamtec International · Wilshire Contamination Control Division · cleaning critical surfaces',
+  translation:'Foamtec International｜Wilshire 污染管制部｜專做關鍵表面清潔',
+  lines:Object.freeze(['Wilshire 污染管制部','專做關鍵表面清潔']),
+  minPointSize:10.5,
+});
 export function detectVendorWordmark(lines){
  if(!lines.some(x=>/wilshire\s+contaminat[io]on\s+control\s+division/iu.test(x))
     ||!lines.some(x=>/cleaning\s+critical\s+surfaces/iu.test(x)))return null;
- return {source:'Foamtec International · Wilshire Contamination Control Division · cleaning critical surfaces',
-         translation:'Foamtec International｜Wilshire 污染控制部門｜關鍵表面清潔'};
+ return {...vendorWordmarkCaption};
 }
 
-export function findCaptionSpace(anchor,occupied,page){
- if(!Array.isArray(anchor)||anchor.length!==4||!anchor.every(Number.isFinite))return null;
+export function findCaptionSpace(anchor,occupied,page,height=20){
+ if(!Array.isArray(anchor)||anchor.length!==4||!anchor.every(Number.isFinite)||!Number.isFinite(height)||height<14||height>45)return null;
  const [l,b,r,t]=anchor;
  if(r-l<95||b<page[1]||t>page[3]||l<page[0]||r>page[2])return null;
  if(!occupied.some(q=>q.every((x,i)=>Math.abs(x-anchor[i])<1.2)))return null;
  for(const gap of [4,8,12,16,20]){
-   const c=[l,b-gap-20,r,b-gap];
+   const c=[l,b-gap-height,r,b-gap];
    if(c[1]<page[1]+8)continue;
    if(!occupied.some(q=>Math.min(c[2],q[2])>Math.max(c[0],q[0])&&Math.min(c[3],q[3])>Math.max(c[1],q[1])))return c;
  }

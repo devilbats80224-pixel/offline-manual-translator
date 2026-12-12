@@ -1,11 +1,11 @@
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba} from './pdf-image-bounds.mjs';
-import {compactPdfHeading,detectVendorWordmark,findCaptionSpace} from './supply-labels.mjs';
+import {compactPdfHeading,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
@@ -349,21 +349,26 @@ async function pdf(buffer,progress,allowOcr){
         if(mark){
           const raw=await originalPage.getTextContent();
           const textRegions=raw.items.filter(x=>x.str?.trim()).map(x=>{const [a,b]=x.transform.slice(4);return [a-1,b-x.height*.24,a+x.width+1,b+x.height];});
-          const free=(originalPage.rotate??0)===0&&findCaptionSpace(mark,[...photoRegions,...textRegions],v);
-          const translation='Wilshire 污染控制部門｜關鍵表面清潔';
+          const free=(originalPage.rotate??0)===0&&findCaptionSpace(mark,[...photoRegions,...textRegions],v,30);
+          const {translation,lines,minPointSize}=vendorWordmarkCaption;
           if(free){
             const [l,b,r,t]=free, c=document.createElement('canvas'), scale=3;
             c.width=(r-l)*scale;c.height=(t-b)*scale;
             const g=c.getContext('2d'),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-            g.textAlign='center';g.textBaseline='middle';g.fillStyle='#141414';g.font='bold 20px '+family;
-            g.fillText('Wilshire 污染控制部門',c.width/2,c.height*.28,c.width-8);
-            g.fillStyle='#005e94';g.font='italic 23px '+family;
-            g.fillText('關鍵表面清潔',c.width/2,c.height*.73,c.width-8);
-            const png=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
-            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,anchor:mark,box:free});}
+            g.textAlign='center';g.textBaseline='middle';
+            const fontSize=(r-l)>=137?11.5:minPointSize;
+            g.font='bold '+fontSize*scale+'px '+family;
+            const fit=lines.every(line=>g.measureText(line).width<=c.width-10);
+            if(fit)for(const [i,line] of lines.entries()){
+              g.fillStyle=i?'#005e94':'#141414';
+              g.fillText(line,c.width/2,c.height*(i ? .74 : .26));
+            }
+            const png=fit?await new Promise(resolve=>c.toBlob(resolve,'image/png')):null;
+            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,anchor:mark,box:free,fontPoints:fontSize});}
+            else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁留白不足以印出可讀繁中，見圖片中英對照'});
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
-        let whiteProof, textFreeProof, renderedFontNames;
+        let whiteProof, textFreeProof, renderedFontNames, annotationBoxes;
         const fontKey=n=>String(n).replace(/^g_d\d+_/u,'');
         async function loadRenderedFontNames(){
           if(renderedFontNames)return;
@@ -654,8 +659,19 @@ async function pdf(buffer,progress,allowOcr){
           const allowHighlight=/^Interval:\s+ABLE TO EXTEND CHAMBER PM OUT \d+(?:\.\d+)?X to \d+(?:\.\d+)?X CURRENT INTERVAL$/iu.test(t.orig)
             && /^(保養週期)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr);
           let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
-          const highlightTokens=(text)=>emphasis?.spans.reduce((pieces,span)=>pieces.flatMap(k=>k.includes(span.target)?
-            k.split(span.target).flatMap((v,i)=>i===0?[v]:[span.target,v]):[k]),[text]).filter(Boolean)??[text];
+          const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
+          let inlineMarks=[];
+          if(inlineCandidates.length){
+            annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            inlineMarks=inlineCandidates.filter(({mark})=>!annotationBoxes.some(q=>
+              Math.min(q[2],mark.box[2])>Math.max(q[0],mark.box[0])&&
+              Math.min(q[3],mark.box[3])>Math.max(q[1],mark.box[1])));
+          }
+          const highlightTokens=(text)=>{
+            const targets=[...new Set([...(emphasis?.spans??[]).map(x=>x.target),...inlineMarks.map(x=>x.code)])];
+            return targets.reduce((pieces,target)=>pieces.flatMap(k=>k.includes(target)?
+             k.split(target).flatMap((v,i)=>i===0?[v]:[target,v]):[k]),[text]).filter(Boolean);
+          };
           const styledAtoms=text=>highlightTokens(text).flatMap(p=>emphasis?.spans.some(x=>x.target===p)?[p]:(p.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[]));
           const styledMeasure=(ctx,line,size,b)=>highlightTokens(line).reduce((px,v)=>{
             ctx.font=styleFont(size,emphasis?.spans.find(x=>x.target===v)??emphasis?.base??traitsAt(b));
@@ -735,7 +751,8 @@ async function pdf(buffer,progress,allowOcr){
               inkRuns.push({v,type,at,width:runWidth,ink:styleRun.ink??style.ink});at+=runWidth;
             }
             const {underlines,highlights}=attachedVectorMarks(vectorMarks,box,Boolean(allowHighlight));
-            const cleanProof=underlines.length||highlights.length?await getTextFreeProof():null;
+            const oldInline=inlineMarks.filter(m=>m.baseY===box.y);
+            const cleanProof=underlines.length||highlights.length||oldInline.length?await getTextFreeProof():null;
             let shift=0;
             const baseline=box.y-box.h*.22;
             function restyle(marks,width,start){
@@ -774,6 +791,7 @@ async function pdf(buffer,progress,allowOcr){
               if(restyle(highlights,line?Math.max(0,at+.45-prefix):0,.2+prefix))
                 layout.push({page:s.p,state:'decoration-aligned',kind:'highlight',source:t.orig,anchor:{x:box.x,y:box.y}});
             }
+            for(const m of oldInline)restyle([m.mark],0,0);
             if(underlines.length){
               const pageCenter=(v[0]+v[2])/2;
               const offset=box.w>150&&Math.abs(box.x+box.w/2-pageCenter)<10?Math.max(0,(c.width-at)/2):0;
@@ -781,7 +799,13 @@ async function pdf(buffer,progress,allowOcr){
             }
             g.textBaseline='alphabetic';
             for(const run of inkRuns){
-              g.fillStyle=run.ink;g.font=run.type;g.fillText(run.v,run.at+shift,c.height*.79);
+              const m=inlineMarks.find(m=>m.code===run.v);
+              g.fillStyle=m?.mark.ink??run.ink;g.font=run.type;g.fillText(run.v,run.at+shift,c.height*.79);
+              if(m){
+                const [,bottom,,top]=m.mark.box;
+                const y=c.height*.79+(m.baseY-top)*scale;
+                g.fillRect(run.at+shift,y,run.width,(top-bottom)*scale);
+              }
             }
             const png=await new Promise(r=>c.toBlob(r,'image/png'));
             if(!png)throw Error('無法排版第 '+s.p+' 頁。');

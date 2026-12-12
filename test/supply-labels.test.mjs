@@ -22,7 +22,7 @@ test('compact PDF fallback is only for exact headings, never strips units or arb
 });
 test('restores the branded image caption only when both distinctive lines agree',()=>{
  const hit=detectVendorWordmark(['Wilshire Contamination Control Division / ia','cleaning critical surfaces o 7)']);
- assert.match(hit?.translation??'',/Wilshire 污染控制部門.*關鍵表面清潔/u);
+ assert.match(hit?.translation??'',/Wilshire 污染管制部.*專做關鍵表面清潔/u);
  assert.equal(detectVendorWordmark(['cleaning critical surfaces']),null);
 });
 test('maintenance figure captions use 拆下 for parts, 清除 for buildup, with original figure references',async()=>{
@@ -41,6 +41,8 @@ test('puts the logo caption in adjacent whitespace without covering source photo
  const regions=[[27,593,206,752],[409,593,584,752],[220,636,390,719]];
  assert.deepEqual(findCaptionSpace([220,636,390,719],regions,[0,0,612,792]),[220,612,390,632]);
  assert.equal(findCaptionSpace([220,636,390,719],[...regions,[213,580,395,636]],[0,0,612,792]),null);
+ assert.deepEqual(findCaptionSpace([220,636,390,719],regions,[0,0,612,792],30),[220,602,390,632]);
+ assert.equal(findCaptionSpace([220,636,390,719],[...regions,[216,599,396,612]],[0,0,612,792],30),null);
 });
 import {findCaptionSpace} from '../src/supply-labels.mjs';
 test('translates a time-and-tools line without dropping hours or inventing a brand',async()=>{
@@ -147,7 +149,7 @@ test('a PDF run combining duration, consumable list and recovery value keeps bot
  for(const x of ['Diamond ScrubPAD','ScrubWRIGHT™ Pen','MiraWIPE®','MiraSWABS®'])assert.ok(r.text.toLowerCase().includes(x.toLowerCase()),r.text);
  assert.equal(r.untranslated,undefined);
  const source='1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE® and MiraSWABS® Recovery time: 24 hours';
- assert.equal(compactPdfHeading(source,r.text),'作業 1 小時，使用Diamond ScrubPAD、ScrubWRIGHT™ Pen、MiraWIPE®、MiraSWABS®。恢復時間：24 小時。');
+ assert.equal(compactPdfHeading(source,r.text),'作業 1 小時，用鑽石研磨墊、研磨筆、無塵布、清潔棉棒。機台恢復：24 小時。');
  assert.equal(compactPdfHeading(source,'機台恢復時間：12 小時'),null);
 });
 
@@ -230,4 +232,22 @@ test('a completed scrub permits the indicated tool, fluid and wiping target, nev
  assert.equal(renderCleaningProcedure(base),'升降環（Lift Ring）刷洗完畢後，用異丙醇（IPA）浸透 HT5790S 超細纖維無塵布（MiraWIPE®），將升降環（Lift Ring）完整擦拭一遍。');
  assert.match(renderCleaningProcedure(base.replace('with IPA','with DI water')),/去離子水.*HT5790S/u);
  assert.equal(renderCleaningProcedure(base.replace('complete lift ring wipe','complete chamber wipe')),null);
+});
+
+test('a narrow summary keeps Chinese product categories rather than leaving all products in English',()=>{
+ const source='1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE® and MiraSWABS® Recovery time: 24 hours';
+ const full='作業時間 1 小時，使用鑽石研磨墊（Diamond ScrubPAD）、腔室細部清潔研磨筆（ScrubWRIGHT™ Pen）、超細纖維無塵布（MiraWIPE®）、超細纖維無塵清潔棉棒（MiraSWABS®）。機台恢復時間：24 小時。';
+ assert.match(compactPdfHeading(source,full),/研磨墊、研磨筆、無塵布、清潔棉棒/u);
+});
+
+test('the cover wordmark labels get a legible two-line translation, and a rinse is written like a work instruction',async()=>{
+ const hit=detectVendorWordmark(['Wilshire Contamination Control Division','cleaning critical surfaces']);
+ assert.deepEqual(hit.lines,['Wilshire 污染管制部','專做關鍵表面清潔']);
+ assert.equal(hit.minPointSize,10.5);
+ hit.anchor=[1,2,3,4];
+ assert.equal(detectVendorWordmark(['Wilshire Contamination Control Division','cleaning critical surfaces']).anchor,undefined);
+ const {renderCleaningProcedure}=await import('../src/cleaning-context.mjs');
+ const source='Rinse out the HT4754 UltraSOLV® Sponge with DI water and wipe the entire chamber in preparation for inspection step';
+ assert.equal(renderCleaningProcedure(source),'先用去離子水（DI Water）把 HT4754 無塵清潔海綿（UltraSOLV® Sponge）沖乾淨，再把整個腔室擦一遍，準備檢查。');
+ assert.equal(renderCleaningProcedure(source.replace('DI water','tap water')),null);
 });
