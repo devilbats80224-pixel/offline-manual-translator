@@ -572,7 +572,7 @@ test('a failing paragraph gets one automatic retry by complete independent sente
 
 test('numeric settings stay bound to their exact named control even if clause order changes',async()=>{
  const {translationIssues}=await import('../src/translation-quality.mjs');
- const en='Set OUT CLEAN to 15 s and IN CLEAN to 30 s.';
+ const en='For the recipe, set OUT CLEAN to 15 s and IN CLEAN to 30 s.';
  const swapped='將 OUT CLEAN 設為 30 秒，將 IN CLEAN 設為 15 秒。';
  const proper='將 IN CLEAN 設為 30 秒，將 OUT CLEAN 設為 15 秒。';
  assert.ok(translationIssues(en,swapped).includes('control-value-mismatch'));
@@ -597,4 +597,12 @@ test('touchscreen and profilometer stylus choices must agree with their separate
  const source='Use the stylus on the touchscreen. Inspect the stylus on the profilometer.';
  assert.ok(translationIssues(source,'在觸控螢幕上使用觸針。檢查輪廓儀上的觸控筆。').includes('mixed-stylus-role-reversal'));
  assert.equal(translationIssues(source,'檢查輪廓儀上的觸針。用觸控筆操作觸控螢幕。').includes('mixed-stylus-role-reversal'),false);
+});
+test('known numeric control statements render from the original named settings without model guesses',async()=>{
+ const source='8. Change the OUT CLEAN to 15 s and the IN CLEAN to 30 s.';
+ const a=await renderText(source,fab,()=>{throw Error('Known assignment grammar should not ask the model');});
+ assert.equal(a.text,'8. 將 OUT CLEAN 設為 15 秒，並將 IN CLEAN 設為 30 秒。');
+ assert.equal(a.caution,true);
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ assert.deepEqual(translationIssues(source,a.text),[]);
 });

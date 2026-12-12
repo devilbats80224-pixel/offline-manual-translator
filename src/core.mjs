@@ -1,3 +1,4 @@
+import {renderControlSettings} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {readSupplyLabel,readCleaningCaption} from './supply-labels.mjs';
@@ -115,7 +116,7 @@ export function badRepeat(t) {
 // A local translation is a reading aid. Keep recognized high-risk instructions in the
 // original format unchanged, including when opening a snapshot authored by an older version.
 export function preserveInstruction(source){
-  return !!readProcedureZh(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
+  return !!renderControlSettings(source)||!!readProcedureZh(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
     || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|press|click|select|turn\s+off|turn\s+on)\b/iu.test(source.trim());
 }
 // Translate the English operation while the model can still see every term.
@@ -199,7 +200,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   terms=contextualTerms(source,terms);
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
-  const native=readProcedureZh(source);
+  const native=renderControlSettings(source)??readProcedureZh(source);
   if(native)return {text:native,caution:true,review:false};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);

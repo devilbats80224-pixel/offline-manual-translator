@@ -26,3 +26,16 @@ export function checkControlSettings(source,candidate){
    return tied.length!==1||numberNorm(tied[0][1])!==numberNorm(n)||unitNorm(tied[0][2])!==unitNorm(unit);
  });
 }
+
+const recipeUnitZh={s:'秒',ms:'毫秒',min:'分鐘',h:'小時'};
+export function renderControlSettings(source){
+ const text=source.normalize('NFKC').trim();
+ const frame=text.match(/^(?:(\d{1,3}[.):])\s+)?(?:set|change|adjust)\s+(.+?)[.]?$/iu);
+ if(!frame)return null;
+ const pairs=frame[2].split(/,?\s+and\s+|,\s*/iu);
+ if(pairs.length<2||pairs.length>3)return null;
+ const one=new RegExp(String.raw`^(?:(?:[Tt]he)\s+)?([A-Z][A-Z0-9_-]{1,18}(?: [A-Z][A-Z0-9_-]{1,18}){0,2})\s+to`+numeric+'$','u');
+ const rows=pairs.map(x=>x.match(one));
+ if(rows.some(x=>!x)||new Set(rows.map(x=>x[1])).size!==rows.length)return null;
+ return (frame[1]?frame[1]+' ':'')+rows.map(([,name,n,unit])=>'將 '+name+' 設為 '+n+' '+(recipeUnitZh[unitNorm(unit)]??unit)).join('，並')+'。';
+}
