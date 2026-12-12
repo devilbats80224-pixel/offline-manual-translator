@@ -214,6 +214,19 @@ try{
    return {left,count};
  }));
  assert.ok(inkBounds.every(r=>r.count>8)&&inkBounds[1].left+12<inkBounds[0].left,JSON.stringify(inkBounds));
+ // A fresh model/module uses its own rinse fluid and figure; no previous
+ // newly reviewed sentence or model fallback should be needed.
+ const rinse='Continue rinsing UltraSOLV® Sponge with UPW as the sponge begins to load up with deposition (See Fig 16)';
+ await learning.locator('#file').setInputFiles(await memoryFixture('other-module-rinse.pdf','PRECLEAN',rinse));
+ await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('other-module-rinse.pdf')),null,{timeout:12000});
+ assert.match(await learning.locator('#results').textContent(),/開始沾附沉積物時，繼續用超純水（UPW）沖洗。見圖 16/u);
+ assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),rinse),false);
+ const rinseFile=learning.waitForEvent('download');
+ await learning.locator('#save').click();
+ const rinsePdf=await PDFDocument.load(await fs.readFile(await (await rinseFile).path()));
+ assert.ok(rinsePdf.getPages()[0].node.Resources().lookup(PDFName.of('XObject')));
+ assert.doesNotMatch(await learning.locator('#status').textContent(),/操作指令保留英文/u);
+
  assert.deepEqual(attempted,[]);
  console.log('SCOPED MEMORY: known exact text reused across PDFs without model call; other module did not reuse');
  console.log('LAYOUT AND RESUME: local workflow verified');

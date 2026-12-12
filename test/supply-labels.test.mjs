@@ -159,3 +159,20 @@ test('residue loading and unloading is not a wafer transport operation',async()=
  const unknown=await renderText('As ScrubPAD begins to load up with deposition, pull across dampened UltraSOLV® Sponge to unload the carrier',terms,async()=>null);
  assert.equal(unknown.untranslated,true);
 });
+
+test('reuses a sponge rinse instruction without carrying over fluid, SKU, or figure numbers',async()=>{
+ const a=await renderText('Continue rinsing UltraSOLV® Sponge with DI water as the sponge begins to load up with deposition (See Fig 3 & 4)',terms,noModel);
+ assert.equal(a.text,'無塵清潔海綿（UltraSOLV® Sponge）開始沾附沉積物時，繼續用去離子水（DI Water）沖洗。見圖 3、4。');
+ assert.equal(a.verifiedProcedure,true);
+ const b=await renderText('Continue to rinse HT4754 UltraSOLV® Sponge with UPW as sponge begins to load up with residue (See Figure 8b)',terms,noModel);
+ assert.equal(b.text,'HT4754 無塵清潔海綿（UltraSOLV® Sponge）開始沾附殘留物時，繼續用超純水（UPW）沖洗。見圖 8b。');
+ const unknown=await renderText('Continue to rinse UltraSOLV® Sponge with the previous solvent as sponge begins to load up with deposition (See Fig 3)',terms,async()=>null);
+ assert.equal(unknown.untranslated,true);
+});
+test('picking up and lightly dampening a named consumable preserves qualifier and liquid',async()=>{
+ const r=await renderText('Take the HT4754 UltraSOLV® Sponge and lightly dampen with DI water (See Fig 8)',terms,noModel);
+ assert.equal(r.text,'取 HT4754 無塵清潔海綿（UltraSOLV® Sponge），用去離子水（DI Water）稍微沾濕。見圖 8。');
+ assert.equal(r.verifiedProcedure,true);
+ const negative=await renderText('Take the HT4754 UltraSOLV® Sponge and do not dampen with DI water',terms,async()=>null);
+ assert.equal(negative.untranslated,true);
+});

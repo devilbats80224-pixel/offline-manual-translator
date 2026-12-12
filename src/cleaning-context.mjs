@@ -3,7 +3,27 @@ import {cleaningPart,cleaningLiquid,cleaningTool} from './supply-labels.mjs';
 // A shortcut is valid only when each role can be translated without guessing.
 const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
 const numberWords={one:'一',two:'兩',three:'三',four:'四',five:'五',six:'六',seven:'七',eight:'八',nine:'九',ten:'十'};
+function renderConsumablePreparation(source){
+ const figure=source.match(/\s*\(see fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,5})\)$/iu);
+ const input=figure?source.slice(0,figure.index).trimEnd():source;
+ const suffix=figure?'見圖 '+figure[1].split(/\s*(?:&|and|,)\s*/iu).join('、')+'。':'';
+ let m=input.match(/^continue (?:to rinse|rinsing) (.+?) with (DI water|UPW) as (?:the )?sponge begins? to load up with (deposition|residue)$/iu);
+ if(m){
+   const tool=cleaningTool(m[1]),liquid=cleaningLiquid(m[2]);
+   if(tool&&liquid&&/\bsponge$/iu.test(m[1]))
+     return tool+'開始沾附'+(/^deposition$/iu.test(m[3])?'沉積物':'殘留物')+'時，繼續用'+liquid+'沖洗。'+suffix;
+ }
+ m=input.match(/^take (.+?) and lightly dampen with (DI water|IPA|UPW)$/iu);
+ if(m){
+   const tool=cleaningTool(m[1]),liquid=cleaningLiquid(m[2]);
+   if(tool&&liquid)return '取'+(/^[A-Z0-9]/u.test(tool)?' ':'')+tool+'，用'+liquid+'稍微沾濕。'+suffix;
+ }
+ return null;
+}
+
 export function renderCleaningProcedure(input){
+ const preparation=renderConsumablePreparation(input);
+ if(preparation)return preparation;
  let m=input.match(/^after vacuuming (?:the )?(.+?), perform a complete wipe of the chamber using additional (DI water|IPA|UPW) saturated (.+)$/iu);
  if(m){
   const part=cleaningPart(m[1]),fluid=cleaningLiquid(m[2]),tool=cleaningTool(m[3]);
