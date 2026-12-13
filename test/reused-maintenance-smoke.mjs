@@ -46,7 +46,8 @@ try{
  await expect(p.locator('#count')).toHaveText('正文 3 / 3');
  for(const text of ['危害廢棄物袋','HT1732 UltraSOLV® 拭子','不可滴水'])
    await expect(p.locator('#results pre[data-side=translation]').filter({hasText:text})).toHaveCount(1);
- await expect(p.locator('#progress')).toHaveAttribute('data-memory-hits','3');
+ await expect(p.locator('#progress')).toHaveAttribute('data-procedure-hits','3');
+ await expect(p.locator('#progress')).toHaveAttribute('data-memory-hits','0');
  assert.deepEqual(modelStarts,[],'known reusable text should bypass model startup for an unseen exact input');
  assert.deepEqual(requests,[]);
  assert.deepEqual(errors,[]);

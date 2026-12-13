@@ -291,7 +291,7 @@ function showCurrent(){
   $('repair-results').replaceChildren(...(j?.repairs??[]).map(repairCard).map(s=>card(s)));
   $('progress').max=j?.doc?.sections.length??1;
   $('progress').value=j?.sections.length??0;
-  $('progress').dataset.memoryHits=String(j?.memoryHits??0);
+  $('progress').dataset.memoryHits=String(j?.memoryHits??0);$('progress').dataset.procedureHits=String(j?.procedureHits??0);
   $('count').textContent='正文 '+(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
   showImageProgress(j);
   const layout=j?.layout??[], imageReport=imageReviewReport(j?.imageSections);
@@ -656,7 +656,7 @@ async function translateJobs(selection=jobs){
   try{
     for(const j of pending){
       const stamp=activeGlossary(j);
-      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.memoryHits=0;j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.memoryHits=0;j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;redraw();
       publicCatalog.startFor(j.doc.sections);
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
@@ -689,7 +689,7 @@ async function translateJobs(selection=jobs){
             if(rejected){a.untranslated=true;a.issue=rejected.issue;}
             if(cache.size<15000)cache.set(cacheKey,a);
           }
-          if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.memoryHits=(j.memoryHits??0)+1;
+          if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.procedureHits=(j.procedureHits??0)+1;
           if($('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),u.text,terms));
             if(a.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:a.issue??'whole-sentence-unverified',source:u.text});
@@ -706,7 +706,7 @@ async function translateJobs(selection=jobs){
         (j.keptOriginalByPage??=[])[i]=keptOriginal;
         const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};j.sections.push(entry);
         if(current===j){
-          $('results').append(card(entry,j));$('progress').dataset.memoryHits=String(j.memoryHits??0);$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
+          $('results').append(card(entry,j));$('progress').dataset.memoryHits=String(j.memoryHits??0);$('progress').dataset.procedureHits=String(j.procedureHits??0);$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
         }
         showQueue();setButtons();
         await new Promise(r=>setTimeout(r,0));
