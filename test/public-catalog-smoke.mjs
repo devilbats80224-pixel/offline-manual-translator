@@ -34,6 +34,7 @@ async function verifyCatalogReuse(pg,seen){
    'HT99911111 ScrubPAD','HT99922222 ScrubPAD','HT4580D ScrubPAD'])});
   await pg.waitForFunction(()=>document.querySelector('#public-catalog-results').textContent.includes('HT4580D'),null,{timeout:40000});
   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
+  console.log(device+': first-translation-complete');
   const queries=seen.slice(before).map(r=>new URL(r.url).searchParams.get('search')).filter(Boolean).sort();
   assert.deepEqual(queries,['HT4580D','HT99911111','HT99922222','lam-4520'].sort(),'Third candidate cannot be dropped after first batch');
   for(const x of seen.slice(before)){
@@ -47,12 +48,15 @@ async function verifyCatalogReuse(pg,seen){
   const after=seen.length;
   await pg.reload({timeout:90000});
   await pg.locator('#public-research summary').click();
+  console.log(device+': reload-complete');
+  console.log(device+': second-translation-start');
   await pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:await newPdf([
    'Foamtec International private 19018','LAM 4520 Oxide Etch','HT4580D ScrubPAD'])});
   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
+  console.log(device+': second-translation-complete');
 }
 let browser;
 try{
