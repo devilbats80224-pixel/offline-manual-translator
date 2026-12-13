@@ -268,7 +268,8 @@ try {
 
  const previewNote=await page.locator('#pdf-compare-note').textContent();
  assert.match(previewNote,/^自動翻譯預覽。第 2 頁至少 1 段保留英文，尚未校對。/u,'待校對案例預期須指出有英文未覆蓋，不可讓原稿看起來已完成');
- assert.ok(previewNote.endsWith('預覽的是實際 PDF 匯出版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'),'既有的原圖保護與對照提示仍須存在');
+ assert.ok(previewNote.endsWith('目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'),'既有的原圖保護與對照提示仍須存在');
+ assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','預覽只排版所選頁面');
  const pageTwoPixels=await page.locator('#pdf-compare-after').evaluate(x=>x.toDataURL());
  await page.evaluate(()=>{
    const original=Blob.prototype.arrayBuffer;
@@ -282,7 +283,7 @@ try {
    await page.locator('#pdf-compare-page').selectOption(number);
    await page.waitForFunction(n=>document.getElementById('pdf-compare-stage').dataset.page===n,number,{timeout:12000});
  }
- assert.equal(await page.evaluate(()=>window.previewPdfReads),0,'Page flips must reuse the same exported PDF; do not read its Blob again');
+ assert.equal(await page.evaluate(()=>window.previewPdfReads),1,'First visit to page 1 loads one page PDF; returning to cached page 2 does not reread a Blob');
  assert.equal(await page.locator('#pdf-compare-after').evaluate(x=>x.toDataURL()),pageTwoPixels,'Returning to a page must show the same translated pixels');
  await page.evaluate(()=>{
    const page=document.getElementById('pdf-compare-page');
@@ -295,7 +296,8 @@ try {
  assert.deepEqual(await page.locator('#pdf-compare-after').evaluate(x=>[x.width,x.height]),[0,0],'Closing releases the display canvas');
  await page.locator('#pdf-compare-open').click();
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.ready==='true',{},{timeout:12000});
- assert.equal(await page.evaluate(()=>window.previewPdfReads),1,'Reopening must reload exactly one translated PDF');
+ assert.equal(await page.evaluate(()=>window.previewPdfReads),2,'Reopening after canvas cleanup loads only one additional page PDF');
+ assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','重新開啟仍只排版所選頁面');
  const snapshotEvent=page.waitForEvent('download');
  await page.locator('#workspace-save').click();
  const snapshot=await snapshotEvent;
