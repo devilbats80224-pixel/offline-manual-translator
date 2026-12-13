@@ -155,6 +155,35 @@ try{
    assert.match(await pg.locator('#results').textContent(),/除氣加熱器/u,'Catalog miss still uses semiconductor maintenance glossary');
    assert.doesNotMatch(await pg.locator('#public-catalog-results').textContent(),/HT999000999/);
   }
+  if(live!=='live'){
+   console.log('catalog coverage: three exact lookup candidates; full known source reuse across two files');
+   await pg.locator('#public-catalog-clear').click();
+   await pg.locator('button.remove').first().click();
+   const newPdf=async(lines)=>{
+    const d=await PDFDocument.create(),ff=await d.embedFont(StandardFonts.Helvetica),p=d.addPage([500,400]);
+    lines.forEach((t,i)=>p.drawText(t,{font:ff,size:12,x:35,y:330-i*30}));
+    return Buffer.from(await d.save());
+   };
+   const before=seen.length;
+   await pg.locator('#file').setInputFiles({name:'third-candidate-private-19017.pdf',mimeType:'application/pdf',buffer:await newPdf([
+    'Foamtec International private 19017','LAM 4520 Oxide Etch',
+    'HT99911111 ScrubPAD','HT99922222 ScrubPAD','HT4580D ScrubPAD'])});
+   await pg.waitForFunction(()=>document.querySelector('#public-catalog-results').textContent.includes('HT4580D'),null,{timeout:40000});
+   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
+   const queries=seen.slice(before).map(r=>new URL(r.url).searchParams.get('search')).filter(Boolean).sort();
+   assert.deepEqual(queries,['HT4580D','HT99911111','HT99922222','lam-4520'].sort(),'Third candidate cannot be dropped after first batch');
+   for(const x of seen.slice(before))assert.doesNotMatch(x.url,/19017|private/i);
+   assert.equal(await pg.locator('#public-manual-results a').count(),1);
+   const after=seen.length;
+   await pg.reload({timeout:90000});
+   await pg.locator('#public-research summary').click();
+   await pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:await newPdf([
+    'Foamtec International private 19018','LAM 4520 Oxide Etch','HT4580D ScrubPAD'])});
+   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
+   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
+   assert.equal(await pg.locator('#public-manual-results a').count(),1);
+   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
+  }
   await pg.close();
  }
  assert.deepEqual(errors,[]);

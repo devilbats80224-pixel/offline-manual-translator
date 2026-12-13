@@ -1,6 +1,9 @@
 const origin='https://www.foamtecintlwcc.com', base=origin+'/wp-json/wp/v2/';
 const labels={diamond:'鑽石','silicon carbide':'碳化矽','aluminum oxide':'氧化鋁'};
 export const publicCatalogKey='paperflow.verified-public-catalog.v1';
+export const publicManualHistoryKey='paperflow.public-manual-sources.v1';
+const publicModelVariants=new Set(['AMAT 5500 TXZ']);
+const modelSlug=model=>model.toLowerCase().replaceAll(' ','-');
 export function validSku(s){
  if(typeof s!=='string'||s.length>25||/[^A-Z0-9-]/i.test(s)||!/^HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*$/i.test(s))return null;
  return s.toUpperCase();
@@ -79,26 +82,40 @@ export function applyCatalogFacts(original,sections,records){
 
 
 export function validModel(s){
- if(typeof s!=='string'||s.length>28||/[^A-Z0-9 -]/i.test(s)||!/^(?:LAM|AMAT|TEL|ASML|KLA) [A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(s))return null;
+ if(typeof s!=='string'||s.length>28||/[^A-Z0-9 -]/i.test(s)||!(/^(?:LAM|AMAT|TEL|ASML|KLA) [A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(s)||publicModelVariants.has(s.toUpperCase())))return null;
  return s.toUpperCase();
 }
 export async function discoverPublicManuals({model,approved},fetcher=globalThis.fetch){
  model=validModel(model);
  if(approved!==true||!model)throw Error('approved public model required');
- const slug=model.toLowerCase().replace(' ','-');
+ const slug=modelSlug(model);
  const qs=new URLSearchParams({search:slug,per_page:'20',_fields:'slug,source_url,mime_type'});
  const hits=await json(base+'media?'+qs,fetcher);
  if(!Array.isArray(hits))throw Error('public library response');
  const out=new Map();
  for(const hit of hits){
   const name=hit?.slug,url=hit?.source_url;
-  if(typeof name!=='string'||!/^[-a-z0-9]{3,130}$/.test(name)||name!==slug&&!name.startsWith(slug+'-')||
-     hit.mime_type!=='application/pdf'||typeof url!=='string'||
-     !/^https:\/\/www\.foamtecintlwcc\.com\/wp-content\/uploads\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.pdf$/i.test(url))continue;
-  if(new URL(url).origin!==origin)continue;
+  if(hit?.mime_type!=='application/pdf'||!allowedManualLink(slug,{name,url}))continue;
   out.set(url,{name,url});
  }
  return [...out.values()].slice(0,8);
+}
+
+function allowedManualLink(slug,{name,url}={}){
+ return typeof name==='string'&&/^[-a-z0-9]{3,130}$/.test(name)&&(name===slug||name.startsWith(slug+'-'))&&
+  typeof url==='string'&&/^https:\/\/www\.foamtecintlwcc\.com\/wp-content\/uploads\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.pdf$/i.test(url)&&new URL(url).origin===origin;
+}
+export function renderablePublicManualHistory(rows,now=Date.now()){
+ if(!Array.isArray(rows))return [];
+ const out=new Map();
+ for(const row of rows.slice(-50)){
+  const model=validModel(row?.model),checkedAt=row?.checkedAt;
+  if(!model||model!==row.model||!Number.isSafeInteger(checkedAt)||checkedAt<now-7*86400000||checkedAt>now||!Array.isArray(row.links))continue;
+  const links=new Map();
+  for(const x of row.links.slice(0,8))if(x&&allowedManualLink(modelSlug(model),x))links.set(x.url,{name:x.name,url:x.url});
+  if(links.size&&(!out.has(model)||out.get(model).checkedAt<=checkedAt))out.set(model,{model,checkedAt,links:[...links.values()]});
+ }
+ return [...out.values()];
 }
 
 export function suggestPublicQueries(sections,known=[]){
@@ -109,7 +126,10 @@ export function suggestPublicQueries(sections,known=[]){
  const models=new Set(),skus=new Set(),existing=new Set(known);
  for(const m of header.matchAll(/\b(LAM|AMAT|TEL|ASML|KLA)[ \t]+([A-Z0-9]+(?:-[A-Z0-9]+)*)(?![A-Z0-9-])/gi)){
   if(/\d/.test(m[2])&&!/^\d+(?:MM|CM|NM)$/i.test(m[2])){
-   const code=validModel((m[1]+' '+m[2]).toUpperCase());if(code)models.add(code);
+   const base=(m[1]+' '+m[2]).toUpperCase();
+   const next=header.slice(m.index+m[0].length).match(/^[ \t]+([A-Z0-9]+)(?![A-Z0-9-])/i)?.[1];
+   const variant=next?base+' '+next.toUpperCase():'';
+   const code=validModel(publicModelVariants.has(variant)?variant:base);if(code)models.add(code);
   }
   if(models.size>=6)break;
  }
