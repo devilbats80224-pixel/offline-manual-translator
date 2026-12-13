@@ -55,3 +55,26 @@ test('local-only suggestions require a printed supplier and recognized use, keep
  assert.deepEqual(suggestPublicQueries(sections('AMAT 5200','HT4580D Diamond ScrubPAD')),{models:[],skus:[]});
  assert.deepEqual(suggestPublicQueries(sections('Foamtec International','LAM 4520XLE 5','not a sku: HT4580D','HT4580D1 800 Grit Diamond ScrubPAD'),['HT4580D1']),{models:['LAM 4520XLE'],skus:[]});
 });
+
+test('recognizes the public AMAT 5500 TxZ platform variant without accepting arbitrary private suffixes',async()=>{
+ const {suggestPublicQueries,validModel,discoverPublicManuals}=await import('../src/public-catalog.mjs');
+ const sections=(...t)=>[{units:t.map(text=>({text}))}];
+ assert.deepEqual(suggestPublicQueries(sections('Foamtec International','AMAT 5500 TxZ chamber','AMAT 5500 TxZ chamber procedure')), {models:['AMAT 5500 TXZ'],skus:[]});
+ assert.equal(validModel('AMAT 5500 PROJECT ALPHA'),null);
+ assert.equal(validModel('AMAT 5500 TXZ secret'),null);
+ const hit={slug:'amat-5500-txz-example',source_url:vendor+'/wp-content/uploads/2023/09/amat-5500-txz-example.pdf',mime_type:'application/pdf'};
+ assert.deepEqual(await discoverPublicManuals({model:'AMAT 5500 TXZ',approved:true},async(url,opts)=>{
+  assert.equal(new URL(url).searchParams.get('search'),'amat-5500-txz');
+  return replies([hit,{...hit,slug:'amat-5500-txzx-example'}])(url,opts);
+ }),[{name:hit.slug,url:hit.source_url}]);
+});
+
+test('official manual evidence cache accepts only exact model and links, keeps no text, and expires',async()=>{
+ const {renderablePublicManualHistory}=await import('../src/public-catalog.mjs');
+ const now= Date.UTC(2026,11,13);
+ const hit={name:'lam-4520-oxide-etch',url:vendor+'/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf',fullText:'private'};
+ const a={model:'LAM 4520',checkedAt:now,links:[hit,{...hit,name:'lam-4520xle-oxide-etch'},{...hit,url:'https://evil.test/a.pdf'}],private:'never retained'};
+ assert.deepEqual(renderablePublicManualHistory([a],now),[{model:a.model,checkedAt:now,links:[{name:hit.name,url:hit.url}]}]);
+ assert.deepEqual(renderablePublicManualHistory([a],now+8*86400000),[]);
+ assert.deepEqual(renderablePublicManualHistory([{...a,checkedAt:now+1000},{...a,links:[]}],now),[]);
+});

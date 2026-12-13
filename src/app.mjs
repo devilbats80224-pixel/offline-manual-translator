@@ -230,7 +230,7 @@ function showQueue(){
     const activity=j.error?'無法讀取':j===running?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
     b.textContent=j.file.name+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??'?');
     b.addEventListener('click',()=>{current=j;redraw();openPdfPreview(j,{automatic:true});});
-    const x=document.createElement('button');x.className='remove';x.type='button';x.setAttribute('aria-label','移除 '+j.file.name);x.disabled=loading||!!running;x.textContent='移除';x.onclick=()=>{jobs=jobs.filter(k=>k!==j);if(current===j)current=jobs[0]??null;redraw();};
+    const x=document.createElement('button');x.className='remove';x.type='button';x.setAttribute('aria-label','移除 '+j.file.name);x.disabled=loading||!!running;x.textContent='移除';x.onclick=()=>{publicCatalog.forget(j.doc?.sections);jobs=jobs.filter(k=>k!==j);if(current===j)current=jobs[0]??null;redraw();};
     li.append(b,x);buttons.push(li);
   }
   body.replaceChildren(...buttons);
@@ -628,6 +628,7 @@ async function translateJobs(selection=jobs){
       const stamp=activeGlossary(j);
       if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.memoryHits=0;j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;redraw();
+      publicCatalog.startFor(j.doc.sections);
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
       for(let i=j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
@@ -685,7 +686,7 @@ async function translateJobs(selection=jobs){
   finally{running=null;halt=null;persistLearning();redraw();}
 }
 $('go').onclick=()=>runBatch(jobs);
-$('stop').onclick=()=>{cancelled=true;halt?.abort();pendingImagePrefetch?.cancel();};
+$('stop').onclick=()=>{cancelled=true;publicCatalog.stopPending();halt?.abort();pendingImagePrefetch?.cancel();};
 async function scanImageRange(job,first,last,consume,stopped){
  let worker;
  try{
