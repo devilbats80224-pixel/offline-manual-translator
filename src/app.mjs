@@ -3,6 +3,7 @@ import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-ter
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
 import {applyReviewedResult} from './reviewed-results-pack.mjs';
+import {reviewedFigureScope} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {semiconductorNames} from './semiconductor-names.mjs';
@@ -291,6 +292,7 @@ function showQueue(){
     if(j.publicResultRevision)b.dataset.publicResult=j.publicResultRevision;
     if(j.reviewedAtlas)b.dataset.publicAtlas=String(j.reviewedAtlas.pages.length);
     if(j.reviewedPackCheck)b.dataset.reviewedPackCheck=j.reviewedPackCheck;
+    if(j.reviewedPhotoOnly?.size)b.dataset.photoOnly=String(j.reviewedPhotoOnly.size);
     const draft=j.incomplete||j.protected||j.overflow?.length||j.sections.some(s=>s.review)||j.imageSections?.some(keepImageReading);
     const activity=j.error?'無法讀取':j===running?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
     b.textContent=j.file.name+(recognized?' · 符合公開手冊文字：'+recognized.title:'')+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??'?');
@@ -618,6 +620,9 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       const atlas=await prepareReviewedPreviewAtlas({id:j.doc.publicManual?.id,edition:j.doc.publicManual?.key,pages:j.doc.sections.length,expectedRevision:approved.revision,prove,read:readSiteAtlas});
       if(atlas?.revision===approved.revision&&await validateAtlasImages(atlas))j.reviewedAtlas=atlas;
      }
+     if(standardDefaults&&j.autoOcr&&!j.doc.scannedPages?.length){
+      j.reviewedPhotoOnly=await reviewedFigureScope({source:j.doc.publicManual,prove});
+     }
      j.reviewedPackCheck=j.reviewedAtlas?'atlas':approved?'text':'miss';
      const keys=approved?[]:await repeatLookupKeys(j,{legacy:true});
      if(keys.length)try{
@@ -857,12 +862,17 @@ async function scanImageRange(job,first,last,consume,stopped){
     worker??=await openOCR();
     return worker.recognize(c,mode);
   },lo,hi,consume,stopped);
-  if(!reusable)return await run(first,last);
+  const reviewed=job.reviewedPhotoOnly;
+  if(!reusable&&!reviewed?.size)return await run(first,last);
+  const savedAt=i=>reusable?.[i-1];
+  const photoOnlyAt=i=>reviewed?.get(i);
   for(let page=first;page<=last&&!stopped();){
-   const section=reusable[page-1];
+   const section=savedAt(page);
    if(section){await consume(page++,{savedSection:section});continue;}
+   const count=photoOnlyAt(page);
+   if(count){await consume(page++,{labels:[],rejected:{},imageCount:count,reviewedPhotoOnly:true});continue;}
    const lo=page++;
-   while(page<=last&&!reusable[page-1])page++;
+   while(page<=last&&!savedAt(page)&&!photoOnlyAt(page))page++;
    await run(lo,page-1);
   }
  }finally{await worker?.close();}
@@ -910,7 +920,7 @@ async function translateImages(j,prefetch=null){
         recordLearning(j,index,hints);
         const label='PDF 第 '+index+' 頁 · 圖片辨識待校（'+(data.labels.length+Number(!!data.wordmark))+' 段）';
         const labels=lines.length;
-        if(!lines.length){lines.push(noConfirmedImageText);result.push(data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
+        if(!lines.length){lines.push(noConfirmedImageText);result.push(data.reviewedPhotoOnly?'這一版的原照片已核對，沒有偵測到需翻譯的圖中說明；照片與原有標記照樣保留。':data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
         const counts=data.rejected;
         const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
