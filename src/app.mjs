@@ -188,19 +188,22 @@ async function repeatLookupKey(j){
   return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
  }catch{return null;}
 }
+const automaticImageReview=j=>!__LITE__&&!!j.doc?.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);
 const readyDocument=j=>Boolean(j?.doc&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
-async function saveRepeat(j){
- if(!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed||j.catalogMixed)return;
+async function saveRepeat(j,{fromSnapshot=false}={}){
+ if(!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed||j.catalogMixed)return false;
+ if(fromSnapshot&&automaticImageReview(j)&&!ocrReady(j))return false;
  const stamp=activeGlossary(j);
- if(j.doc.hasEnglish!==false&&j.glossary!==stamp||j.autoOcr&&j.imageGlossary!==stamp)return;
+ if(j.doc.hasEnglish!==false&&j.glossary!==stamp||(j.autoOcr||fromSnapshot&&ocrReady(j))&&j.imageGlossary!==stamp)return;
  const key=await repeatLookupKey(j);
  if(!key||!repeatOption.checkbox.checked)return;
  try{
   const old=localStorage.getItem(repeatKey)??'';
-  const packed=packRepeat(j.sections,j.imageSections??[]);
+  const packed=packRepeat(j.sections,j.imageSections??[],j.repairs??[]);
   const value=writeRepeatCache(old,key,packed);
   if(value!==old)localStorage.setItem(repeatKey,value);
- }catch{}
+  return readRepeatCache(value,key)!==null;
+ }catch{return false;}
 }
 function setButtons(){
   $('go').disabled=loading||!!running||!jobs.some(j=>j.doc&&(awaitingImages(j)||j.doc.hasEnglish!==false&&!finished(j)));$('stop').disabled=!running||!halt;
@@ -533,14 +536,14 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     if(automatic){
-     j.autoOcr=!__LITE__&&!!j.doc.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);
+     j.autoOcr=automaticImageReview(j);
      const key=await repeatLookupKey(j);
      if(key)try{
       const hit=inflateRepeat(readRepeatCache(localStorage.getItem(repeatKey),key),j.doc.sections);
       if(hit&&(j.doc.hasEnglish===false||hit.body.length===j.doc.sections.length)&&
          (!j.autoOcr||hit.images.length===j.doc.sections.length)&&
          hit.images.every((x,i)=>j.doc.scanIllustrations&&x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))){
-        receipt=hit.body;imageSections=hit.images;
+        receipt=hit.body;imageSections=hit.images;repairs=hit.repairs??[];
         glossary=imageGlossary=activeGlossary(j);j.glossary=glossary;j.resumed=true;
       }
      }catch{}
@@ -595,7 +598,6 @@ async function addFiles(files){
   }else{const count=added.reduce((a,j)=>a+j.doc.sections.length,0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'先比對已驗詞句，有新內容才啟動本機翻譯引擎。'));}
   if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
-  if(current?.doc)publicCatalog.startFor(current.doc.sections);
   if(eligible.every(readyDocument)){
     status('已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     openPdfPreview(current,{automatic:true});return;
@@ -832,8 +834,12 @@ $('workspace-open').onchange=async e=>{
     const state=await readWorkspace(f);
     jobs=[];current=null;localCache.clear();
     $('profile').value=lastPreset=state.preset;$('terms').value=state.glossary;
-    for(const j of state.jobs)await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary,j.repairs);
-    status('已讀回本機快照，可以切換文件或繼續翻譯。');
+    let primed=0;
+    for(const j of state.jobs){
+      const restored=await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary,j.repairs);
+      if(await saveRepeat(restored,{fromSnapshot:true}))primed++;
+    }
+    status('已讀回本機快照，可以切換文件或繼續翻譯。'+(primed?'已加入 '+primed+' 份同檔快速再開。':''));
   }catch(e){status('快照無法讀回：'+e.message,true);}
   finally{loading=false;redraw();if($('status').dataset.bad!=='true')openPdfPreview(current,{automatic:true});}
 };

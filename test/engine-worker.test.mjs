@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 
-function context(){
+function context(webKit=false){
  const events={},workers=[],revoked=[],timers=new Map();let nextTimer=0;
  const url={createObjectURL:()=> 'blob:offline',revokeObjectURL:x=>revoked.push(x)};
  class WorkerStub{
@@ -15,9 +15,11 @@ function context(){
  const el={dataset:{resource:'runtime.wasm'},textContent:'YQ=='};
  const doc={querySelectorAll:()=>[el],querySelector:()=>({textContent:'worker fixture'})};
  const src=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8');
- const srcForTest=src.replace('export async function openEngine','async function openEngine')+'\nopenEngine;';
- const load=runInNewContext(srcForTest,{document:doc,addEventListener:(k,v)=>events[k]=v,Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:f=>{const i=++nextTimer;timers.set(i,f);return i;},clearTimeout:i=>timers.delete(i)});
- return {load,events,workers,revoked,fire:()=>{const [i,f]=timers.entries().next().value;timers.delete(i);f();}};
+ const srcForTest=src.replace('export async function openEngine','async function openEngine').replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\nopenEngine;';
+ let fallbackStarts=0,fallbackDisposals=0;
+ const loadCore=async()=>({loadWasmEngine:async()=>{fallbackStarts++;return {translate:async t=>'本機：'+t,dispose(){fallbackDisposals++;}};}});
+ const load=runInNewContext(srcForTest,{document:doc,loadCore,navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:f=>{const i=++nextTimer;timers.set(i,f);return i;},clearTimeout:i=>timers.delete(i)});
+ return {load,events,workers,revoked,fallbackStarts:()=>fallbackStarts,fallbackDisposals:()=>fallbackDisposals,fire:()=>{const [i,f]=timers.entries().next().value;timers.delete(i);f();}};
 }
 test('offline WASM worker serves only embedded assets and coalesces starts',async()=>{
  const {load,workers}=context();
@@ -91,4 +93,16 @@ test('worker blob remains available throughout instance ownership and is revoked
  assert.deepEqual(revoked,[],'the current worker owns one blob URL until termination');
  events.pagehide();
  assert.deepEqual(revoked,['blob:offline']);
+});
+
+test('WebKit recovers from a silent worker through one local independent runtime',async()=>{
+ const {load,workers,events,fire,fallbackStarts,fallbackDisposals}=context(true);
+ const pending=load(),same=load();
+ assert.equal(workers.length,1);
+ fire();
+ const winner=await Promise.race([pending,new Promise((_,reject)=>setTimeout(()=>reject(Error('WebKit used the same silent worker owner again')),100))]);
+ assert.equal(await same,winner);
+ assert.equal(workers.length,1);assert.equal(workers[0].terminated,true);
+ assert.equal(fallbackStarts(),1);assert.equal(await winner.translate('review line'),'本機：review line');
+ events.pagehide();assert.equal(fallbackDisposals(),1);
 });

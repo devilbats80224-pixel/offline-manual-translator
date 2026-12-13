@@ -21,3 +21,11 @@ test('capacity is bounded and invalid envelopes never block a fresh run',()=>{
  assert.equal(readRepeatCache('{"unrelated":true}', 'd'.repeat(64)),null);
  assert.ok(readRepeatCache(raw,'b'.repeat(64)));
 });
+
+test('same-file reuse keeps approved local region notes without changing older result data',()=>{
+ const repairs=[{page:1,box:{x:.1,y:.2,w:.3,h:.4},source:'Diagram warning',translation:'圖示警告'}];
+ const value=packRepeat(body,images,repairs);
+ assert.deepEqual(inflateRepeat(value,sections),{body,images,repairs});
+ assert.equal(inflateRepeat({...value,repairs:[{...repairs[0],page:2}]},sections),null);
+ assert.deepEqual(inflateRepeat(packRepeat(body,images),sections),{body,images});
+});

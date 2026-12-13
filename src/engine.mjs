@@ -1,6 +1,6 @@
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
-let pageEpoch=0,bootTimer=null;
+let pageEpoch=0,bootTimer=null,localFallback=null;
 const bootIdle=20000;
 const silenceCode='EMBEDDED_WASM_NO_PROGRESS';
 function closeWorker(reason,{release=true}={}){
@@ -12,7 +12,11 @@ function closeWorker(reason,{release=true}={}){
  for(const p of waiting.values())p.reject(reason instanceof Error?reason:Error(reason));
  waiting.clear();
 }
-addEventListener('pagehide',()=>{pageEpoch++;closeWorker('頁面已關閉或離開。');});
+addEventListener('pagehide',()=>{
+ pageEpoch++;closeWorker('頁面已關閉或離開。');
+ const previous=localFallback;localFallback=null;
+ if(previous)void Promise.resolve(previous.dispose?.()).catch(()=>{});
+});
 function call(type,rest={}){
  const id=++serial;
  return new Promise((resolve,reject)=>{
@@ -29,12 +33,12 @@ function startAttempt(progress){
  try{worker=new Worker(url,{name:'offline-translation'});workerURL=url;}
  catch(err){URL.revokeObjectURL(url);throw err;}
  const current=worker;
- let initializing=true;
+ let initializing=true,lastPhase='worker-message';
  const watch=()=>{
   clearTimeout(bootTimer);
   bootTimer=setTimeout(()=>{
    if(current===worker&&initializing){
-    const failure=Error('本機翻譯引擎啟動未回應，已保留原稿。');
+    const failure=Error('本機翻譯引擎啟動未回應，已保留原稿。（'+lastPhase+'）');
     failure.code=silenceCode;
     closeWorker(failure,{release:false});
    }
@@ -47,11 +51,15 @@ function startAttempt(progress){
   // Keep the worker's source reachable for deferred startup/import work.
   // closeWorker revokes the single URL after terminating its owner.
   if(data.type==='asset'){
+   if(assets.has(data.name))lastPhase='asset-'+data.name.replace(/[^a-z0-9.-]/giu,'-');
    let raw;
    try{const n=assets.get(data.name);if(n)raw=decoded(n.textContent.trim());}catch{}
    if(raw)current.postMessage({type:'asset-result',id:data.id,asset:raw.buffer},[raw.buffer]);
    else current.postMessage({type:'asset-result',id:data.id,failure:true});
-  }else if(data.type==='progress')progressReporter?.(data.phase,data.name);
+  }else if(data.type==='progress'){
+   if(typeof data.phase==='string'&&/^[a-z-]{1,35}$/u.test(data.phase))lastPhase=data.phase;
+   progressReporter?.(data.phase,data.name);
+  }
   else if(data.type==='result'){
    const p=waiting.get(data.id);if(!p)return;
    waiting.delete(data.id);if(data.error)p.reject(Error(data.error));else p.resolve(data.value);
@@ -67,6 +75,35 @@ function startAttempt(progress){
   throw error;
  });
 }
+function usesWebKit(){
+ const ua=globalThis.navigator?.userAgent??'';
+ return /AppleWebKit/iu.test(ua)&&(/iPhone|iPad|iPod/iu.test(ua)||!/Chrome|Chromium|Edg|OPR/iu.test(ua));
+}
+async function startLocalFallback(progress,epoch){
+ const elements=new Map(Array.from(document.querySelectorAll('script[data-resource]'),e=>[e.dataset.resource,e]));
+ const load=async name=>{
+  const e=elements.get(name);
+  if(!e)throw Error('內嵌翻譯資源無法載入。');
+  const compressed=decoded(e.textContent.trim());
+  return new Uint8Array(await new Response(new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+ };
+ let timer=null,expired=false;
+ const loadHere=(async()=>{
+  const {loadWasmEngine}=await import('./engine-wasm-core.mjs');
+  const instance=await loadWasmEngine(load,new Set(elements.keys()),progress);
+  if(expired||epoch!==pageEpoch){
+   await instance.dispose?.();
+   throw Error('頁面已關閉或本機翻譯啟動已逾時。');
+  }
+  localFallback=instance;
+  return true;
+ })();
+ try{
+  return await Promise.race([loadHere,new Promise((_,reject)=>{
+   timer=setTimeout(()=>{expired=true;reject(Error('本機翻譯備援未回應，已保留原稿。'));},22000);
+  })]);
+ }finally{clearTimeout(timer);}
+}
 function prepare(progress){
  if(ready)return ready;
  const epoch=pageEpoch;
@@ -75,7 +112,7 @@ function prepare(progress){
   catch(e){
    if(e.code!==silenceCode||epoch!==pageEpoch)throw e;
    progress?.('retry','本機引擎重新啟動一次');
-   return startAttempt(progress);
+   return usesWebKit()?startLocalFallback(progress,epoch):startAttempt(progress);
   }
  })();
  ready=loading.catch(e=>{if(epoch===pageEpoch)ready=null;throw e;});
@@ -84,7 +121,7 @@ function prepare(progress){
 const session={async translate(t,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  await prepare(progressReporter);
- const result=await call('translate',{text:t});
+ const result=localFallback?await localFallback.translate(t,opts):await call('translate',{text:t});
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  return result;
 }};

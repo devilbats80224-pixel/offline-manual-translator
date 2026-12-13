@@ -7,7 +7,7 @@ function requestAsset(name){
 }
 async function load(name){
  const compressed=await requestAsset(name);
- return new Uint8Array(await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+ return new Uint8Array(await new Response(new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 addEventListener('message',async ({data})=>{
  if(data.type==='asset-result'){

@@ -15,6 +15,7 @@ export async function loadWasmEngine(load,resources,progress) {
   if(raw.split(locator).length!==2)throw Error('翻譯引擎版本的內嵌路徑不符。');
   const asm=raw.replace(locator,'new URL('+JSON.stringify(wasmURL)+')');
   const wasmJS=URL.createObjectURL(new Blob([asm],{type:'text/javascript'}));
+  progress?.('runtime-module-ready');
   env.allowLocalModels=true;env.allowRemoteModels=false;env.useBrowserCache=false;env.useFSCache=false;
   env.useCustomCache=true;env.localModelPath='/offline-assets/';
   env.customCache={
@@ -32,8 +33,12 @@ export async function loadWasmEngine(load,resources,progress) {
   env.backends.onnx.wasm.proxy=false;
   env.backends.onnx.wasm.wasmPaths={mjs:wasmJS,wasm:wasmURL};
   env.backends.onnx.wasm.wasmBinary=wasm;
-  const runner=await pipeline('translation',modelId,{device:'wasm',dtype:'q8',local_files_only:true,progress_callback:x=>progress?.(x.status,x.file)});
+  const release=()=>{URL.revokeObjectURL(wasmURL);URL.revokeObjectURL(wasmJS);};
+  let runner;
+  try{runner=await pipeline('translation',modelId,{device:'wasm',dtype:'q8',local_files_only:true,progress_callback:x=>progress?.(x.status,x.file)});}
+  catch(e){release();throw e;}
   return {
+    async dispose(){try{await runner.dispose();}finally{release();}},
     async translate(t,opts){
       if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
       // Marian rejects lines with too many input tokens; app splits units before calling.
