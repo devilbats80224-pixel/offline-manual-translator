@@ -43,3 +43,12 @@ test('find current official manual links only; reject sibling model or injected 
  assert.deepEqual(await discoverPublicManuals({model:'LAM 4520',approved:true},fetcher),[{name:row.slug,url}]);
  await assert.rejects(discoverPublicManuals({model:'LAM 4520 private',approved:true},async()=>assert.fail('network')));
 });
+
+test('local-only suggestions require a printed supplier and recognized use, keep full SKU and never export raw context',async()=>{
+ const {suggestPublicQueries}=await import('../src/public-catalog.mjs');
+ const sections=(...texts)=>[{units:texts.map(text=>({text}))}];
+ const fields=suggestPublicQueries(sections('Confidential for display only','Foamtec International','Vacuum Chamber: LAM 4520 oxide etch chamber','(1) HT4580D-10 800 Grit Diamond ScrubPAD','ACME HT1111 Internal login keypad','(1) HT4754 UltraSOLV Sponge'));
+ assert.deepEqual(fields,{models:['LAM 4520'],skus:['HT4580D-10']});
+ assert.deepEqual(suggestPublicQueries(sections('AMAT 5200','HT4580D Diamond ScrubPAD')),{models:[],skus:[]});
+ assert.deepEqual(suggestPublicQueries(sections('Foamtec International','LAM 4520XLE 5','not a sku: HT4580D','HT4580D1 800 Grit Diamond ScrubPAD'),['HT4580D1']),{models:['LAM 4520XLE'],skus:[]});
+});

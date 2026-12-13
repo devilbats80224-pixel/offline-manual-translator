@@ -1,21 +1,36 @@
-import {applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,renderablePublicRows,searchPublicCatalog,validModel,validSku} from './public-catalog.mjs';
+import {applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
 export function initPublicCatalog($){
- let rows=[],busy=false;
+ let rows=[],busy=false,currentSections=null;
+ const fromDocument=new Map();
  try{rows=renderablePublicRows(JSON.parse(localStorage.getItem(publicCatalogKey)||'[]'));}catch{}
  const status=$('public-lookup-status'), sku=$('public-sku'), model=$('public-model'), allow=$('public-approved'), submit=$('public-lookup'), clear=$('public-catalog-clear');
  const link=(url,title)=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;return a;};
- const paint=()=>{
+ const suggest=()=>{
+  const fields=suggestPublicQueries(currentSections,rows.map(x=>x.sku));
+  const buttons=[...fields.skus.map(x=>[sku,x]),...fields.models.map(x=>[model,x])].map(([field,value])=>{
+   const b=document.createElement('button');b.type='button';b.textContent=value;b.disabled=busy;
+   b.onclick=()=>{field.value=value;allow.checked=false;fromDocument.set(field,value);status.textContent='已帶入，尚未送出。';};
+   return b;
+  });
+  $('public-suggestions').replaceChildren(...(buttons.length?buttons:[document.createTextNode('目前沒有符合的待查項目，也可以直接輸入公開料號。')]));
+ };
+ const updateDocument=sections=>{
+  if(currentSections===sections)return;
+  for(const [field,value] of fromDocument)if(field.value===value)field.value='';
+  fromDocument.clear();allow.checked=false;currentSections=sections;suggest();
+ };
+ const paint=()=>{suggest();
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
   $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||!rows.length;
  };
- for(const el of [sku,model])el.addEventListener('input',()=>{allow.checked=false;});
+ for(const el of [sku,model])el.addEventListener('input',()=>{allow.checked=false;fromDocument.delete(el);});
  submit.onclick=async()=>{
   if(busy||!allow.checked||(!sku.value&&!model.value)){status.textContent='請先輸入並確認可公開的料號或機型。';return;}
   const query={sku:sku.value?validSku(sku.value):null,model:model.value?validModel(model.value):null,approved:true};
   if(sku.value&&!query.sku||model.value&&!query.model){status.textContent='只接受 Foamtec 的完整 HT 料號，或廠商加機型（例如 LAM 4520）；不可貼句子或檔名。';return;}
   busy=true;submit.disabled=true;clear.disabled=true;sku.disabled=true;model.disabled=true;allow.disabled=true;
   $('public-manual-results').replaceChildren();
-  status.textContent='正在查 Foamtec 公開來源…';
+  status.textContent='正在查 Foamtec 公開來源…';suggest();
   try{
    const [product,manuals]=await Promise.allSettled([query.sku?searchPublicCatalog(query):null,query.model?discoverPublicManuals(query):null]);
    const feedback=[];
@@ -42,5 +57,5 @@ export function initPublicCatalog($){
  };
  clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);rows=[];paint();status.textContent='已清除本機查證型錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
- return (documentTerms,sections)=>applyCatalogFacts(documentTerms,sections,rows);
+ return {apply:(documentTerms,sections)=>applyCatalogFacts(documentTerms,sections,rows),updateDocument};
 }

@@ -98,3 +98,26 @@ export async function discoverPublicManuals({model,approved},fetcher=globalThis.
  }
  return [...out.values()].slice(0,8);
 }
+
+export function suggestPublicQueries(sections,known=[]){
+ if(!Array.isArray(sections))return {models:[],skus:[]};
+ const textOf=s=>(s?.units??[]).slice(0,2000).map(u=>String(u?.text??'').slice(0,500)).join(' ');
+ const header=sections.slice(0,2).map(textOf).join(' ').slice(0,16000);
+ if(!/\b(?:Foamtec International|(?:www\.)?foamtecintlwcc\.com)\b/i.test(header))return {models:[],skus:[]};
+ const models=new Set(),skus=new Set(),existing=new Set(known);
+ for(const m of header.matchAll(/\b(LAM|AMAT|TEL|ASML|KLA)[ \t]+([A-Z0-9]+(?:-[A-Z0-9]+)*)(?![A-Z0-9-])/gi)){
+  if(/\d/.test(m[2])&&!/^\d+(?:MM|CM|NM)$/i.test(m[2])){
+   const code=validModel((m[1]+' '+m[2]).toUpperCase());if(code)models.add(code);
+  }
+  if(models.size>=6)break;
+ }
+ for(const section of sections.slice(0,50)){
+  for(const m of textOf(section).matchAll(localPair)){
+   const code=validSku(m[1]);
+   if(code&&m[4].toUpperCase()==='PAD'&&!existing.has(code))skus.add(code);
+   if(skus.size>=14)break;
+  }
+  if(skus.size>=14)break;
+ }
+ return {models:[...models],skus:[...skus]};
+}

@@ -25,7 +25,7 @@ import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const $=id=>document.getElementById(id);
 initFinishedPair();
-const attachPublicCatalog=initPublicCatalog($);
+const publicCatalog=initPublicCatalog($);
 function fillBundledReference(){
  const fab=parseGlossary(defaultTerms('fab')).size, litho=parseGlossary(defaultTerms('litho')).size;
  $('reference-count').textContent='目前內嵌：薄膜／電鍍等 '+fab+' 詞、黃光／量測等 '+litho+' 詞，另有 '+bundledConsumableGuide.length+' 筆完整料號與 '+cleaningPhraseGuide.length+' 組清潔句型。兩份術語表有共用詞。';
@@ -465,7 +465,7 @@ function openPdfPreview(j,{automatic=false}={}){
 }
 $('pdf-compare-open').onclick=()=>openPdfPreview(current);
 $('pdf-compare-page').onchange=renderComparisonPage;
-function redraw(){showQueue();showCurrent();setButtons();}
+function redraw(){publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();showCurrent();setButtons();}
 function save(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
@@ -494,7 +494,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   try{
     j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__,identify:true});
     j.profile=detectDocumentProfile(j.doc.sections);
-    j.docConsumables=attachPublicCatalog(deriveConsumableTerms(j.doc.sections),j.doc.sections);
+    j.docConsumables=publicCatalog.apply(deriveConsumableTerms(j.doc.sections),j.doc.sections);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     if(automatic){

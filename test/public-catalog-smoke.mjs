@@ -43,16 +43,31 @@ try{
  await page.goto(pageUrl,{timeout:90000});
  await page.locator('#public-research summary').click();
  const file=await PDFDocument.create(),font=await file.embedFont(StandardFonts.Helvetica);
- file.addPage([500,360]).drawText('Foamtec International HT4580D PRIVATE MARKER 715149',{font,size:10,x:40,y:180});
+ const sheet=file.addPage([500,360]);
+ sheet.drawText('Foamtec International: PRIVATE MARKER 715149',{font,size:10,x:40,y:250});
+ sheet.drawText('Vacuum Chamber: LAM 4520 oxide etch',{font,size:10,x:40,y:220});
+ sheet.drawText('HT4580D 800 Grit Diamond ScrubPAD',{font,size:10,x:40,y:190});
  await page.evaluate(()=>{document.querySelector('#auto-start').checked=false;});
  await page.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
  await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='pending'&&!document.querySelector('#file').disabled&&document.querySelector('#status').textContent.includes('讀到 1 份'),null,{timeout:30000});
  assert.equal(seen.length,0,'Selecting a private PDF with real-looking SKU must be offline');
- await page.locator('#public-sku').fill('HT4580D');
- await page.locator('#public-model').fill('LAM 4520');
+ assert.deepEqual(await page.locator('#public-suggestions button').allTextContents(),['HT4580D','LAM 4520']);
+ await page.locator('#public-suggestions button',{hasText:'HT4580D'}).click();
+ await page.locator('#public-suggestions button',{hasText:'LAM 4520'}).click();
+ assert.equal(await page.locator('#public-sku').inputValue(),'HT4580D');
+ assert.equal(await page.locator('#public-model').inputValue(),'LAM 4520');
+ assert.equal(await page.locator('#public-approved').isChecked(),false);
+ assert.equal(seen.length,0,'Accepting a local suggestion does not permit egress');
  await page.locator('#public-lookup').click();
  assert.match(await page.locator('#public-lookup-status').textContent(),/先輸入並確認/u);
  assert.equal(seen.length,0,'Typing/lookup without consent must never connect');
+ await page.locator('#public-approved').check();
+ await page.locator('button.remove').first().click();
+ assert.equal(await page.locator('#public-approved').isChecked(),false,'Changing document revokes pending approval');
+ assert.equal(await page.locator('#public-sku').inputValue(),'');
+ assert.equal(seen.length,0);
+ await page.locator('#public-sku').fill('HT4580D');
+ await page.locator('#public-model').fill('LAM 4520');
  await page.locator('#public-approved').check();
  await page.locator('#public-lookup').click();
  await page.waitForFunction(()=>document.querySelector('#public-lookup').disabled===false,null,{timeout:35000});
@@ -77,6 +92,14 @@ try{
  await page.locator('#public-catalog-clear').click();
  assert.equal(await page.locator('#public-catalog-results li').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('paperflow.verified-public-catalog.v1')),null);
+ if(process.env.PUBLIC_SOURCE_PDF){
+  await page.evaluate(()=>{document.querySelector('#auto-start').checked=false;});
+  await page.locator('#file').setInputFiles(process.env.PUBLIC_SOURCE_PDF);
+  await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='pending'&&!document.querySelector('#file').disabled&&document.querySelector('#status').textContent.includes('讀到 1 份'),null,{timeout:30000});
+  const original=await page.locator('#public-suggestions button').allTextContents();
+  assert.ok(original.includes('LAM 4520')&&original.includes('HT4580D'),JSON.stringify(original));
+  assert.equal(seen.length,3,'Actual public source remains offline unless separately approved');
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS packaged '+device+' '+live+': private file zero egress, explicit catalog and manual retrieval, exact match, saved only verified public product, re-open/clear');
 }finally{await browser?.close();server.close();}
