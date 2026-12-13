@@ -67,6 +67,7 @@ async function verifyCatalogReuse(pg,seen){
   await pg.reload({timeout:90000});
   await pg.locator('#public-research summary').click();
   console.log(device+': reload-complete');
+  if(process.env.TEST_FORCE_RETRY==='1'||process.env.TEST_FORCE_INFERENCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.removeItem('paperflow.webkit-engine-owner.v1'));
   phase('second-translation-start');
   const secondPdf=await bounded('second-fixture-build',10000,()=>newPdf([
    'Foamtec International private 19018','LAM 4520 Oxide Etch','HT4580D ScrubPAD']));
@@ -80,6 +81,7 @@ async function verifyCatalogReuse(pg,seen){
     if(document.querySelector('#public-catalog-results')?.textContent.includes('HT4580D')&&document.querySelector('#public-manual-results a'))emit('second-catalog-readback');
     if(status?.textContent.includes('本機翻譯已啟用'))emit('second-wasm-ready');
     if(status?.textContent.includes('未回傳譯文，切換本機備援'))emit('second-inference-fallback');
+    if(status?.textContent.includes('使用單一本機翻譯引擎')){sessionStorage.setItem('test-reopened-local-observed','yes');emit('second-reopened-local');}
     if(document.querySelector('#results pre[data-side=translation]'))emit('second-first-result');
     if(status?.dataset.bad==='true')emit('second-app-error');
    };
@@ -95,12 +97,16 @@ async function verifyCatalogReuse(pg,seen){
    if(el.dataset.bad!=='true')return null;
    const t=el.textContent??'';
    return t.includes('啟動未回應')?'embedded-model-start-timeout:'+(/（([a-z0-9.-]{1,75})）/u.exec(t)?.[1]??'unknown'):
+      t.includes('備援未回應')?'embedded-local-fallback-timeout:'+(/（([a-z0-9.-]{1,75})）/u.exec(t)?.[1]??'unknown'):
+      t.includes('Importing a module script failed')?'embedded-runtime-import-failure':
       t.includes('試譯未回傳中文')?'engine-probe-did-not-return-chinese':
       t.includes('已啟動，但譯文未回傳')?'embedded-worker-inference-no-reply':
       t.includes('執行緒無法啟動')?'translation-worker-start-failure':
       t.includes('The I/O read operation failed')?'local-file-io':'unclassified-app-error';
   });
   assert.equal(terminal,null,'重開後的本機翻譯應完成；第一個可確認的失敗階段：'+terminal);
+  if(device==='ios-webkit'&&process.env.TEST_FORCE_RETRY!=='1'&&process.env.TEST_FORCE_INFERENCE_RETRY!=='1')
+   assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-reopened-local-observed')),'yes','The iPhone same-tab reopen must use the one-runtime path');
   if(process.env.TEST_FORCE_INFERENCE_RETRY==='1')assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-inference-silenced')),'yes','the candidate really had to recover the first lost post-probe inference');
  if(process.env.TEST_FORCE_RETRY==='1')assert.ok(await pg.evaluate(()=>sessionStorage.getItem('test-catalog-next-page')==='true'));
   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');

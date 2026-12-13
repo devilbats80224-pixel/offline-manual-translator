@@ -1,5 +1,77 @@
 // Short, independently reviewed lexical entries. No manual pages or operation recipes.
 const groups=[
+[
+ "amat-pvd-txz",
+ "\\bAMAT\\s+PVD\\s+TxZ(?![A-Z0-9_-])\\b",
+ "https://www.foamtecintlwcc.com/wp-content/uploads/2026/06/amat-pvd-txz-sop-by-foamtec-international.pdf",
+ {
+  "ft1301": "帶蓋清潔桶",
+  "ht4754": "UltraSOLV® 海綿墊",
+  "ht4536d-10-1": "360 號鑽石研磨墊",
+  "ht4580d-10-1": "800 號鑽石研磨墊",
+  "ht4580dc3-1": "800 號鑽石研磨盤",
+  "ht4580dw-1": "800 號鑽石研磨帶",
+  "ht5790s-ehs": "預浸超純水的 MiraSAT™ 無塵擦拭布",
+  "ft901": "ErgoSCRUB® 研磨盤手柄",
+  "ftpen-1": "ScrubWRIGHT® 研磨筆身",
+  "lock-out/tag-out": "上鎖掛牌",
+  "chamber body cleaning": "清潔腔體本體",
+  "vacuum sealing surfaces": "真空密封面",
+  "gas box": "氣體分配盒（Gas Box）",
+  "mca heater": "MCA 加熱器",
+  "waste disposal": "廢棄物處理"
+ },
+ {
+  "sha256": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+  "pages": {
+   "ft1301": [
+    1
+   ],
+   "ht4754": [
+    1
+   ],
+   "ht4536d-10-1": [
+    1
+   ],
+   "ht4580d-10-1": [
+    1
+   ],
+   "ht4580dc3-1": [
+    1
+   ],
+   "ht4580dw-1": [
+    1
+   ],
+   "ht5790s-ehs": [
+    2
+   ],
+   "ft901": [
+    2
+   ],
+   "ftpen-1": [
+    2
+   ],
+   "lock-out/tag-out": [
+    2
+   ],
+   "chamber body cleaning": [
+    2
+   ],
+   "vacuum sealing surfaces": [
+    3
+   ],
+   "gas box": [
+    3
+   ],
+   "mca heater": [
+    3
+   ],
+   "waste disposal": [
+    4
+   ]
+  }
+ }
+],
  [
   "amat-hdp",
   "\\bAMAT\\s+(?:5200\\s+Centura\\s+)?(?:200\\s*MM\\s+)?HDP\\b",

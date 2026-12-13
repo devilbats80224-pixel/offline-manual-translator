@@ -2,6 +2,11 @@ const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.f
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
 let pageEpoch=0,bootTimer=null,localFallback=null;
 const bootIdle=20000;
+const reopenKey='paperflow.webkit-engine-owner.v1';
+function reopenedWebKit(){
+ if(!usesWebKit())return false;
+ try{return sessionStorage.getItem(reopenKey)==='ready';}catch{return false;}
+}
 const silenceCode='EMBEDDED_WASM_NO_PROGRESS', inferenceSilence='EMBEDDED_WASM_TRANSLATE_NO_REPLY';
 function closeWorker(reason,{release=true}={}){
  const previous=worker;worker=null;
@@ -89,16 +94,34 @@ function usesWebKit(){
 }
 async function startLocalFallback(progress,epoch){
  const elements=new Map(Array.from(document.querySelectorAll('script[data-resource]'),e=>[e.dataset.resource,e]));
+ let idleTimer=null,hardTimer=null,expired=false,lastPhase='module-import',invalidate;
+ const expiry=new Promise((_,reject)=>{invalidate=reject;});
+ const expire=kind=>{
+  expired=true;
+  invalidate(Error('本機翻譯備援未回應，已保留原稿。（'+kind+'-'+lastPhase+'）'));
+ };
+ const advance=(phase,name)=>{
+  if(expired||epoch!==pageEpoch)return;
+  if(typeof phase==='string'&&/^[a-z0-9.-]{1,65}$/u.test(phase))lastPhase=phase;
+  clearTimeout(idleTimer);
+  idleTimer=setTimeout(()=>expire('idle'),22000);
+  progress?.(phase,name);
+ };
  const load=async name=>{
   const e=elements.get(name);
   if(!e)throw Error('內嵌翻譯資源無法載入。');
+  const marker=name.replace(/[^a-z0-9.-]/giu,'-');
+  advance('asset-'+marker);
   const compressed=decoded(e.textContent.trim());
-  return new Uint8Array(await new Response(new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const result=new Uint8Array(await new Response(new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  advance('unpacked-'+marker);
+  return result;
  };
- let timer=null,expired=false;
+ advance('module-import');
+ hardTimer=setTimeout(()=>expire('limit'),52000);
  const loadHere=(async()=>{
   const {loadWasmEngine}=await import('./engine-wasm-core.mjs');
-  const instance=await loadWasmEngine(load,new Set(elements.keys()),progress);
+  const instance=await loadWasmEngine(load,new Set(elements.keys()),advance);
   if(expired||epoch!==pageEpoch){
    await instance.dispose?.();
    throw Error('頁面已關閉或本機翻譯啟動已逾時。');
@@ -107,15 +130,21 @@ async function startLocalFallback(progress,epoch){
   return true;
  })();
  try{
-  return await Promise.race([loadHere,new Promise((_,reject)=>{
-   timer=setTimeout(()=>{expired=true;reject(Error('本機翻譯備援未回應，已保留原稿。'));},22000);
-  })]);
- }finally{clearTimeout(timer);}
+  return await Promise.race([loadHere,expiry]);
+ }finally{clearTimeout(idleTimer);clearTimeout(hardTimer);}
 }
 function prepare(progress){
  if(ready)return ready;
  const epoch=pageEpoch;
  const loading=(async()=>{
+  // On a same-tab WebKit reload, starting a new worker and then
+  // compiling the in-page fallback can contend with the closing page's
+  // model. Use a single offline engine path. This stores no document data.
+  if(reopenedWebKit()){
+   progressReporter=progress;
+   progress?.('reopened-local','重新開啟頁面，使用單一本機翻譯引擎');
+   return startLocalFallback(progress,epoch);
+  }
   try{return await startAttempt(progress);}
   catch(e){
    if(e.code!==silenceCode||epoch!==pageEpoch)throw e;
@@ -146,4 +175,8 @@ const session={async translate(t,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  return result;
 }};
-export async function openEngine(progress){await prepare(progress);return session;}
+export async function openEngine(progress){
+ await prepare(progress);
+ if(usesWebKit())try{sessionStorage.setItem(reopenKey,'ready');}catch{}
+ return session;
+}

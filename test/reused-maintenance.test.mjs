@@ -81,7 +81,7 @@ test('remaining reviewed records attach exact scoped vocabulary without borrowin
  const lam=reviewedCorpusTerms(doc('Lam Rainbow 9600 Metal Etch System'));
  assert.equal(lam.get('exit load lock'),'出口裝載室');
  assert.equal(lam.get('ht4528d-10-1'),undefined,'MIT operator vocabulary cannot bring in another vendor PM kit');
- assert.equal(verifiedCorpusTermCount,214);
+ assert.equal(verifiedCorpusTermCount,229);
 });
 
 test('embedded part names do not attach to a prefix of another part number',async()=>{
@@ -104,4 +104,21 @@ test('exact scoped labels from the added manuals render without a model',async()
    const r=await renderText(source,terms,()=>{throw Error('exact known label tried to load a model: '+source);});
    assert.match(r.text,expected);
  }
+});
+
+test('AMAT PVD TxZ keeps ultrapure-water wipes separate from 5500 TxZ and IPA-based kits',async()=>{
+ const {reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs');
+ const {renderText}=await import('../src/core.mjs');
+ const doc=(...units)=>[{units:units.map(text=>({text}))}];
+ const scope=reviewedCorpusTerms(doc('Maintenance Cleaning Procedure for AMAT PVD TxZ Chamber'));
+ const result=await renderText('HT5790S-EHS',scope,()=>assert.fail('known exact TxZ part was sent to the model'));
+ assert.match(result.text,/預浸超純水/u);
+ assert.doesNotMatch(result.text,/異丙醇|IPA/u);
+ assert.equal(scope.get('ht4580dc3-1'),'800 號鑽石研磨盤');
+ assert.equal(scope.get('ht4580dw-1'),'800 號鑽石研磨帶');
+ assert.equal(scope.has('ht5790s100'),false);
+ assert.equal(reviewedCorpusTerms(doc('AMAT 5500 TxZ Chamber PM')).has('ht5790s-ehs'),false);
+ assert.equal(reviewedCorpusTerms(doc('Related equipment only: AMAT PVD TxZ')).size,0);
+ assert.equal(reviewedCorpusTerms(doc('AMAT PVD TxZ2 Chamber')).size,0);
+ assert.equal(reviewedCorpusTerms(doc('AMAT 5500 TxZ Chamber','AMAT PVD TxZ Chamber')).size,0);
 });
