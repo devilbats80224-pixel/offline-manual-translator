@@ -32,6 +32,9 @@ test('reuse checked names only where explicit document supplier, SKU, material a
  assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D 800 Grit Diamond ScrubPAD'),[fact]).get('ht4580d'),'800 號鑽石研磨墊（HT4580D）');
  for(const lines of [['HT4580D 800 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D 360 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D-10 800 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D 800 Grit Diamond ScrubBELT'],['Foamtec International','HT4580D 800 Grit Diamond ScrubPAD','HT4580D 360 Grit Diamond ScrubPAD']]) assert.equal(applyCatalogFacts(original,sections(...lines),[fact]).size,0);
  assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D ScrubPAD'),[fact]).get('ht4580d'),'800 號鑽石研磨墊（HT4580D）');
+ const conflict=applyCatalogFacts(new Map([['ht4580d','360 號']]),sections('Foamtec International','HT4580D 360 Grit Diamond ScrubPAD'),[fact]);
+ assert.equal(conflict.has('ht4580d'),false);
+ assert.equal(conflict.conflicts.has('ht4580d'),true);
  assert.equal(original.size,0);
 });
 
@@ -42,4 +45,13 @@ test('find current official manual links only; reject sibling model or injected 
  const fetcher=replies([row,{...row,slug:'lam-4520xle-oxide-etch'},{...row,source_url:'https://untrusted.test/not.pdf'}]);
  assert.deepEqual(await discoverPublicManuals({model:'LAM 4520',approved:true},fetcher),[{name:row.slug,url}]);
  await assert.rejects(discoverPublicManuals({model:'LAM 4520 private',approved:true},async()=>assert.fail('network')));
+});
+
+test('local-only suggestions require a printed supplier and recognized use, keep full SKU and never export raw context',async()=>{
+ const {suggestPublicQueries}=await import('../src/public-catalog.mjs');
+ const sections=(...texts)=>[{units:texts.map(text=>({text}))}];
+ const fields=suggestPublicQueries(sections('Confidential for display only','Foamtec International','Vacuum Chamber: LAM 4520 oxide etch chamber','(1) HT4580D-10 800 Grit Diamond ScrubPAD','ACME HT1111 Internal login keypad','(1) HT4754 UltraSOLV Sponge'));
+ assert.deepEqual(fields,{models:['LAM 4520'],skus:['HT4580D-10']});
+ assert.deepEqual(suggestPublicQueries(sections('AMAT 5200','HT4580D Diamond ScrubPAD')),{models:[],skus:[]});
+ assert.deepEqual(suggestPublicQueries(sections('Foamtec International','LAM 4520XLE 5','not a sku: HT4580D','HT4580D1 800 Grit Diamond ScrubPAD'),['HT4580D1']),{models:['LAM 4520XLE'],skus:[]});
 });

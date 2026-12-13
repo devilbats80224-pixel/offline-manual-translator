@@ -59,7 +59,7 @@ export function mergeVerifiedCatalog(rows,row){
 const localPair=/(?<![A-Z0-9-])(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(?:(\d{2,4})[ \t]+Grit[ \t]+(Diamond|Silicon Carbide|Aluminum Oxide)[ \t]+)?Scrub(PAD|BELT)\b/gi;
 export function applyCatalogFacts(original,sections,records){
  const out=new Map(original);
- Object.defineProperty(out,'conflicts',{value:original.conflicts});
+ Object.defineProperty(out,'conflicts',{value:new Set(original.conflicts??[])});
  const foamtec=sections.slice(0,3).some(s=>s.units.some(u=>/\b(?:foamtec international|foamtecintlwcc\.com)\b/i.test(u.text)));
  if(!foamtec)return out;
  const observations=new Map();
@@ -70,7 +70,9 @@ export function applyCatalogFacts(original,sections,records){
  }
  for(const x of renderablePublicRows(records)){
   const obs=observations.get(x.sku), key=x.sku.toLowerCase();
-  if(!out.has(key)&&!out.conflicts?.has(key)&&obs?.size&&[...obs].every(o=>o==='PAD'||o===[x.grit,x.material,'PAD'].join(':')))out.set(key,x.zh+'（'+x.sku+'）');
+  if(!obs?.size)continue;
+  if([...obs].some(o=>o!=='PAD'&&o!==[x.grit,x.material,'PAD'].join(':'))){out.delete(key);out.conflicts.add(key);continue;}
+  if(!out.conflicts.has(key))out.set(key,x.zh+'（'+x.sku+'）');
  }
  return out;
 }
@@ -97,4 +99,27 @@ export async function discoverPublicManuals({model,approved},fetcher=globalThis.
   out.set(url,{name,url});
  }
  return [...out.values()].slice(0,8);
+}
+
+export function suggestPublicQueries(sections,known=[]){
+ if(!Array.isArray(sections))return {models:[],skus:[]};
+ const textOf=s=>(s?.units??[]).slice(0,2000).map(u=>String(u?.text??'').slice(0,500)).join(' ');
+ const header=sections.slice(0,2).map(textOf).join(' ').slice(0,16000);
+ if(!/\b(?:Foamtec International|(?:www\.)?foamtecintlwcc\.com)\b/i.test(header))return {models:[],skus:[]};
+ const models=new Set(),skus=new Set(),existing=new Set(known);
+ for(const m of header.matchAll(/\b(LAM|AMAT|TEL|ASML|KLA)[ \t]+([A-Z0-9]+(?:-[A-Z0-9]+)*)(?![A-Z0-9-])/gi)){
+  if(/\d/.test(m[2])&&!/^\d+(?:MM|CM|NM)$/i.test(m[2])){
+   const code=validModel((m[1]+' '+m[2]).toUpperCase());if(code)models.add(code);
+  }
+  if(models.size>=6)break;
+ }
+ for(const section of sections.slice(0,50)){
+  for(const m of textOf(section).matchAll(localPair)){
+   const code=validSku(m[1]);
+   if(code&&m[4].toUpperCase()==='PAD'&&!existing.has(code))skus.add(code);
+   if(skus.size>=14)break;
+  }
+  if(skus.size>=14)break;
+ }
+ return {models:[...models],skus:[...skus]};
 }
