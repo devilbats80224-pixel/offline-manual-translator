@@ -211,3 +211,9 @@ try{
 }finally{
  try{await ctx?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
 }
+
+// Keep the new hosted paths mandatory under the existing cross-OS CI job.
+const {execFileSync}=await import('node:child_process');
+for(const viewport of ['desktop','android-chromium']){
+ execFileSync(process.execPath,['test/public-catalog-smoke.mjs',viewport],{stdio:'inherit'});
+}

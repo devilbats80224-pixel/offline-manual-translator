@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {searchPublicCatalog,validSku,mergeVerifiedCatalog,renderablePublicRows,applyCatalogFacts} from '../src/public-catalog.mjs';
+const vendor='https://www.foamtecintlwcc.com', link=vendor+'/product/ht4580d/';
+const candidate={id:3219,title:'HT4580D',url:link,subtype:'product'};
+const product={id:3219,title:{rendered:'HT4580D'},link,content:{protected:false,rendered:'<p>800 Diamond Grit</p>\n'}};
+const replies=(...rows)=>async (url,opts)=>{
+ assert.equal(new URL(url).origin,vendor);
+ assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error'); assert.equal(opts.referrerPolicy,'no-referrer');
+ return new Response(JSON.stringify(rows.shift()),{headers:{'content-type':'application/json'}});
+};
+test('reject raw text, unapproved queries and missing permission before network', async ()=>{
+ const no=async()=>assert.fail('unexpected connection');
+ for(const input of ['HT4580D private','/HT4580D','HT4580D\nsecret','LAM 4520','HT4580D?foo','HT4580D\n',' HT4580D'])assert.equal(validSku(input),null);
+ await assert.rejects(searchPublicCatalog({sku:'HT4580D',approved:false},no));
+ await assert.rejects(searchPublicCatalog({sku:'file.pdf',approved:true},no));
+});
+test('find exact public SKU via search, then independently verify product record and material',async()=>{
+ const result=await searchPublicCatalog({sku:'HT4580D',approved:true},replies([{...candidate,title:'HT4580D-10'},candidate],product));
+ assert.deepEqual(result,{sku:'HT4580D',grit:800,material:'diamond',zh:'800 號鑽石研磨墊',source:link});
+ assert.deepEqual(mergeVerifiedCatalog([result],result),[result]);
+ assert.equal(renderablePublicRows([result,{...result,source:'https://untrusted.test/'}]).length,1);
+});
+test('reject suffix, foreign URL, unverified spec and duplicate exact records',async()=>{
+ for(const rows of [[{...candidate,title:'HT4580D-10'}],[{...candidate,url:'https://untrusted.test/'}],[candidate,{...candidate,id:3220}]])assert.equal(await searchPublicCatalog({sku:'HT4580D',approved:true},replies(rows)),null);
+ for(const p of [{...product,title:{rendered:'HT4580D-10'}},{...product,content:{protected:false,rendered:'<p>800 Diamond Grit</p><p>silicon</p>'}},{...product,content:{protected:true,rendered:'<p>800 Diamond Grit</p>'}}])assert.equal(await searchPublicCatalog({sku:'HT4580D',approved:true},replies([candidate],p)),null);
+});
+test('reuse checked names only where explicit document supplier, SKU, material and grit agree',async()=>{
+ const fact=await searchPublicCatalog({sku:'HT4580D',approved:true},replies([candidate],product));
+ const sections=(...text)=>[{units:text.map(x=>({text:x}))}];
+ const original=new Map();
+ assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D 800 Grit Diamond ScrubPAD'),[fact]).get('ht4580d'),'800 號鑽石研磨墊（HT4580D）');
+ for(const lines of [['HT4580D 800 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D 360 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D-10 800 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D 800 Grit Diamond ScrubBELT'],['Foamtec International','HT4580D 800 Grit Diamond ScrubPAD','HT4580D 360 Grit Diamond ScrubPAD']]) assert.equal(applyCatalogFacts(original,sections(...lines),[fact]).size,0);
+ assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D ScrubPAD'),[fact]).get('ht4580d'),'800 號鑽石研磨墊（HT4580D）');
+ assert.equal(original.size,0);
+});
+
+test('find current official manual links only; reject sibling model or injected URL',async()=>{
+ const {discoverPublicManuals}=await import('../src/public-catalog.mjs');
+ const url=vendor+'/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf';
+ const row={slug:'lam-4520-oxide-etch',source_url:url,mime_type:'application/pdf'};
+ const fetcher=replies([row,{...row,slug:'lam-4520xle-oxide-etch'},{...row,source_url:'https://untrusted.test/not.pdf'}]);
+ assert.deepEqual(await discoverPublicManuals({model:'LAM 4520',approved:true},fetcher),[{name:row.slug,url}]);
+ await assert.rejects(discoverPublicManuals({model:'LAM 4520 private',approved:true},async()=>assert.fail('network')));
+});

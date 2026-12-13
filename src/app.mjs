@@ -1,3 +1,4 @@
+import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
 import {semiconductorNames} from './semiconductor-names.mjs';
 import {chamberContexts,detectDocumentChamber} from './chamber-context.mjs';
@@ -24,6 +25,7 @@ import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const $=id=>document.getElementById(id);
 initFinishedPair();
+const attachPublicCatalog=initPublicCatalog($);
 function fillBundledReference(){
  const fab=parseGlossary(defaultTerms('fab')).size, litho=parseGlossary(defaultTerms('litho')).size;
  $('reference-count').textContent='目前內嵌：薄膜／電鍍等 '+fab+' 詞、黃光／量測等 '+litho+' 詞，另有 '+bundledConsumableGuide.length+' 筆完整料號與 '+cleaningPhraseGuide.length+' 組清潔句型。兩份術語表有共用詞。';
@@ -170,7 +172,7 @@ async function repeatLookupKey(j){
  const revision=document.querySelector('meta[name="paperflow-build"]')?.content;
  if(!$('repeat-enabled').checked||!j.doc.fileDigest||!revision||!globalThis.crypto?.subtle)return null;
  try{
-  const values=[revision,j.doc.fileDigest,scopeFor(j),activeGlossary(j),serializeCorrections(corrections),__LITE__?navigator.userAgent:''];
+  const values=[revision,j.doc.fileDigest,scopeFor(j),activeGlossary(j),[...(j.docConsumables??[])],serializeCorrections(corrections),__LITE__?navigator.userAgent:''];
   const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(values)));
   return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
  }catch{return null;}
@@ -492,7 +494,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   try{
     j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__,identify:true});
     j.profile=detectDocumentProfile(j.doc.sections);
-    j.docConsumables=deriveConsumableTerms(j.doc.sections);
+    j.docConsumables=attachPublicCatalog(deriveConsumableTerms(j.doc.sections),j.doc.sections);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     if(automatic){
