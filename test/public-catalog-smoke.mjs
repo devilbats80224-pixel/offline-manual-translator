@@ -100,6 +100,41 @@ try{
   assert.ok(original.includes('LAM 4520')&&original.includes('HT4580D'),JSON.stringify(original));
   assert.equal(seen.length,3,'Actual public source remains offline unless separately approved');
  }
+ if(process.env.TEST_CATALOG_RESUME==='1'){
+  const resume=await PDFDocument.create(),ff=await resume.embedFont(StandardFonts.Helvetica);
+  for(let i=0;i<2;i++){
+   const page=resume.addPage([600,400]);
+   page.drawText('Foamtec International',{font:ff,size:12,x:35,y:290});
+   page.drawText('• (1) HT4580D ScrubPAD',{font:ff,size:14,x:35,y:210});
+  }
+  console.log('catalog resume: start resume scenario');
+  const pg=await ctx.newPage();
+  await pg.goto(pageUrl,{timeout:90000});
+  await pg.locator('#public-research summary').click();
+  console.log('catalog resume: prepare offline engine');
+  await pg.getByText('進階設定',{exact:true}).click();
+  await pg.locator('#prep').click();
+  await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('啟用'),null,{timeout:90000});
+  console.log('catalog resume: offline engine ready');
+  await pg.locator('#page-step').check();
+  await pg.locator('#file').setInputFiles({name:'resume-private.pdf',mimeType:'application/pdf',buffer:Buffer.from(await resume.save())});
+  await pg.locator('#go').click();
+  await pg.waitForFunction(()=>document.querySelector('#count').textContent.includes('1 / 2'),null,{timeout:60000});
+  console.log('catalog resume: page one translated');
+  const before=await pg.locator('#results pre[data-side=translation]').first().textContent();
+  assert.doesNotMatch(before,/800 號/);
+  await pg.locator('#public-suggestions button',{hasText:'HT4580D'}).click();
+  console.log('catalog resume: local candidate selected');
+  await pg.locator('#public-approved').check();
+  await pg.locator('#public-lookup').click();
+  await pg.waitForFunction(()=>document.querySelector('#public-lookup-status').textContent.includes('已補入本機型錄'),null,{timeout:30000});
+  await pg.locator('#go').click();
+  await pg.waitForFunction(()=>document.querySelector('#count').textContent.includes('2 / 2'),null,{timeout:60000});
+  console.log('catalog resume: page two translated');
+  assert.equal(await pg.locator('#results pre[data-side=translation]').first().textContent(),before,'Already rendered page unchanged');
+  assert.match(await pg.locator('#results pre[data-side=translation]').nth(1).textContent(),/800 號鑽石研磨墊/);
+  await pg.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS packaged '+device+' '+live+': private file zero egress, explicit catalog and manual retrieval, exact match, saved only verified public product, re-open/clear');
 }finally{await browser?.close();server.close();}

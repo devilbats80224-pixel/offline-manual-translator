@@ -32,6 +32,9 @@ test('reuse checked names only where explicit document supplier, SKU, material a
  assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D 800 Grit Diamond ScrubPAD'),[fact]).get('ht4580d'),'800 號鑽石研磨墊（HT4580D）');
  for(const lines of [['HT4580D 800 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D 360 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D-10 800 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D 800 Grit Diamond ScrubBELT'],['Foamtec International','HT4580D 800 Grit Diamond ScrubPAD','HT4580D 360 Grit Diamond ScrubPAD']]) assert.equal(applyCatalogFacts(original,sections(...lines),[fact]).size,0);
  assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D ScrubPAD'),[fact]).get('ht4580d'),'800 號鑽石研磨墊（HT4580D）');
+ const conflict=applyCatalogFacts(new Map([['ht4580d','360 號']]),sections('Foamtec International','HT4580D 360 Grit Diamond ScrubPAD'),[fact]);
+ assert.equal(conflict.has('ht4580d'),false);
+ assert.equal(conflict.conflicts.has('ht4580d'),true);
  assert.equal(original.size,0);
 });
 

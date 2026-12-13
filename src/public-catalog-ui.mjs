@@ -39,7 +39,7 @@ export function initPublicCatalog($){
     else if(!product.value)feedback.push('沒有可精確核對的料號規格，未入庫');
     else {
      rows=mergeVerifiedCatalog(rows,product.value);
-     try{localStorage.setItem(publicCatalogKey,JSON.stringify(rows));feedback.push('已查證，已補入本機型錄');}
+     try{localStorage.setItem(publicCatalogKey,JSON.stringify(rows));feedback.push('已查證，已補入本機型錄；繼續翻譯時會用在符合的後續頁面，已完成的頁面不改');}
      catch{feedback.push('已查證；瀏覽器未允許保存，這次開啟仍有效');}
     }
    }

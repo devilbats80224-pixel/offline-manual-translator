@@ -154,6 +154,15 @@ const finished=j=>!!j?.doc && !j.error && j.sections.length===j.doc.sections.len
 const ocrReady=j=>Boolean(j?.doc?.scanIllustrations && j.imageSections?.length===j.doc.sections.length);
 const awaitingImages=j=>Boolean(j?.autoOcr&&!ocrReady(j));
 const activeGlossary=j=>$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')?defaultTerms(j.profile):$('terms').value;
+const catalogStamp=map=>JSON.stringify([[...(map??[])].sort(),[...(map?.conflicts??[])].sort()]);
+function refreshDocumentCatalog(j){
+ if(!j?.doc)return;
+ const next=publicCatalog.apply(j.sourceConsumables,j.doc.sections);
+ if(catalogStamp(next)!==catalogStamp(j.docConsumables)){
+  if(j.sections.length||j.imageSections?.length)j.catalogMixed=true;
+  j.docConsumables=next;
+ }
+}
 const termsFor=(j,stamp=activeGlossary(j))=>{
  const terms=parseGlossary(stamp);
  for(const [key,value] of j.docConsumables??[])if(!terms.has(key))terms.set(key,value);
@@ -172,14 +181,14 @@ async function repeatLookupKey(j){
  const revision=document.querySelector('meta[name="paperflow-build"]')?.content;
  if(!$('repeat-enabled').checked||!j.doc.fileDigest||!revision||!globalThis.crypto?.subtle)return null;
  try{
-  const values=[revision,j.doc.fileDigest,scopeFor(j),activeGlossary(j),[...(j.docConsumables??[])],serializeCorrections(corrections),__LITE__?navigator.userAgent:''];
+  const values=[revision,j.doc.fileDigest,scopeFor(j),activeGlossary(j),catalogStamp(j.docConsumables),serializeCorrections(corrections),__LITE__?navigator.userAgent:''];
   const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(values)));
   return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
  }catch{return null;}
 }
 const readyDocument=j=>Boolean(j?.doc&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
 async function saveRepeat(j){
- if(!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed)return;
+ if(!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed||j.catalogMixed)return;
  const stamp=activeGlossary(j);
  if(j.doc.hasEnglish!==false&&j.glossary!==stamp||j.autoOcr&&j.imageGlossary!==stamp)return;
  const key=await repeatLookupKey(j);
@@ -494,7 +503,8 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   try{
     j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__,identify:true});
     j.profile=detectDocumentProfile(j.doc.sections);
-    j.docConsumables=publicCatalog.apply(deriveConsumableTerms(j.doc.sections),j.doc.sections);
+    j.sourceConsumables=deriveConsumableTerms(j.doc.sections);
+    j.docConsumables=publicCatalog.apply(j.sourceConsumables,j.doc.sections);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     if(automatic){
@@ -562,6 +572,8 @@ async function addFiles(files){
   await runBatch(eligible);
 }
 async function runBatch(eligible){
+  if(loading||running||!session)return;
+  for(const job of eligible)if(job.doc&&(!finished(job)||awaitingImages(job)))refreshDocumentCatalog(job);
   cancelled=false;
   const j=eligible.length===1?eligible[0]:null;
   const stamp=j&&activeGlossary(j);
@@ -612,7 +624,8 @@ async function translateJobs(selection=jobs){
   try{
     for(const j of pending){
       const stamp=activeGlossary(j),terms=termsFor(j,stamp);
-      let cache=localCache.get(stamp);if(!cache){cache=new Map();localCache.set(stamp,cache);}
+      const cacheStamp=JSON.stringify([stamp,catalogStamp(j.docConsumables)]);
+      let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
       if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.memoryHits=0;j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;redraw();
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
@@ -743,7 +756,7 @@ async function translateImages(j,prefetch=null){
   }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
   finally{running=null;halt=null;persistLearning();redraw();}
 }
-$('ocr').onclick=()=>translateImages(current);
+$('ocr').onclick=()=>{if(!loading&&!running)refreshDocumentCatalog(current);return translateImages(current);};
 $('ocr-save').onclick=()=>{const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
   const j=current;if(!finished(j)||awaitingImages(j)||loading)return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');

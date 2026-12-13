@@ -59,7 +59,7 @@ export function mergeVerifiedCatalog(rows,row){
 const localPair=/(?<![A-Z0-9-])(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(?:(\d{2,4})[ \t]+Grit[ \t]+(Diamond|Silicon Carbide|Aluminum Oxide)[ \t]+)?Scrub(PAD|BELT)\b/gi;
 export function applyCatalogFacts(original,sections,records){
  const out=new Map(original);
- Object.defineProperty(out,'conflicts',{value:original.conflicts});
+ Object.defineProperty(out,'conflicts',{value:new Set(original.conflicts??[])});
  const foamtec=sections.slice(0,3).some(s=>s.units.some(u=>/\b(?:foamtec international|foamtecintlwcc\.com)\b/i.test(u.text)));
  if(!foamtec)return out;
  const observations=new Map();
@@ -70,7 +70,9 @@ export function applyCatalogFacts(original,sections,records){
  }
  for(const x of renderablePublicRows(records)){
   const obs=observations.get(x.sku), key=x.sku.toLowerCase();
-  if(!out.has(key)&&!out.conflicts?.has(key)&&obs?.size&&[...obs].every(o=>o==='PAD'||o===[x.grit,x.material,'PAD'].join(':')))out.set(key,x.zh+'（'+x.sku+'）');
+  if(!obs?.size)continue;
+  if([...obs].some(o=>o!=='PAD'&&o!==[x.grit,x.material,'PAD'].join(':'))){out.delete(key);out.conflicts.add(key);continue;}
+  if(!out.conflicts.has(key))out.set(key,x.zh+'（'+x.sku+'）');
  }
  return out;
 }
