@@ -948,7 +948,7 @@ async function translateImages(j,prefetch=null){
         recordLearning(j,index,hints);
         const label='PDF 第 '+index+' 頁 · 圖片辨識待校（'+(data.labels.length+Number(!!data.wordmark))+' 段）';
         const labels=lines.length;
-        if(!lines.length){lines.push(noConfirmedImageText);result.push(data.reviewedPhotoOnly?'這一版的原照片已核對，沒有偵測到需翻譯的圖中說明；照片與原有標記照樣保留。':data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
+        if(!lines.length){lines.push(noConfirmedImageText);result.push(data.reviewedPhotoOnly?'此版照片已逐張核對。當頁的操作圖說仍由正文處理；照片上的日期、衣物或其他非操作標記保留原樣。':data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
         const counts=data.rejected;
         const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
