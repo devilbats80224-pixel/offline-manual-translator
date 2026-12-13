@@ -7,7 +7,7 @@ import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
 assert.ok(['desktop','ios-webkit','android-chromium'].includes(selected),'Expected an explicit supported profile, received '+JSON.stringify(selected));
-const file='dist/維修手冊_離線翻譯.html',size=(await stat(file)).size;
+const file=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html',size=(await stat(file)).size;
 const endpoint='/offline-manual-translator/';
 const server=createServer((req,res)=>{
  if(req.method!=='GET'||req.url!==endpoint){res.writeHead(404).end();return;}
@@ -38,12 +38,32 @@ try{
  ]){
   const page=doc.addPage([1100,420]);page.drawText(text,{x:40,y:340,size:10,font});
  }
+ const step=await c.newPage();
+ await step.goto(url,{timeout:90000});
+ await step.locator('#page-step').check();
+ await step.locator('#file').setInputFiles({name:'partial-first-preview.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())});
+ await step.locator('#go').click();
+ await expect(step.locator('#count')).toHaveText('正文 1 / 3',{timeout:45000});
+ await expect(step.locator('#pdf-compare-open')).toBeEnabled({timeout:3500});
+ await step.locator('#pdf-compare-open').click();
+ await step.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
+ assert.equal(await step.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1');
+ await expect(step.locator('#pdf-compare-page option[value="2"]')).toBeDisabled();
+ await expect(step.locator('#save')).toBeDisabled();
+ await expect(step.locator('#pdf-compare-note')).toContainText('其餘頁面尚未全部處理');
+ await step.close();
+ await p.evaluate(()=>{
+  window.firstProgressivePreviewOffer=null;
+  const panel=document.getElementById('pdf-compare');
+  new MutationObserver(()=>{if(!panel.hidden&&!window.firstProgressivePreviewOffer)window.firstProgressivePreviewOffer=document.getElementById('count').textContent;}).observe(panel,{attributes:true,attributeFilter:['hidden']});
+ });
  const t=performance.now();
  await p.locator('#file').setInputFiles({name:'unseen-degas-maintenance-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())},{timeout:20000});
  const terminal=await p.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status')?.dataset.bad==='true',null,{polling:250,timeout:45000});
  assert.equal(await terminal.jsonValue(),true);
  assert.equal(await p.locator('.doc-tab').getAttribute('data-stage'),'ready',await p.locator('#status').textContent());
  await expect(p.locator('#count')).toHaveText('正文 3 / 3');
+ assert.equal(await p.evaluate(()=>window.firstProgressivePreviewOffer),'正文 1 / 3','cold automatic preview must open when page 1 is ready, not after the entire file');
  for(const text of ['危害廢棄物袋','HT1732 UltraSOLV® 拭子','不可滴水'])
    await expect(p.locator('#results pre[data-side=translation]').filter({hasText:text})).toHaveCount(1);
  await expect(p.locator('#progress')).toHaveAttribute('data-procedure-hits','3');
