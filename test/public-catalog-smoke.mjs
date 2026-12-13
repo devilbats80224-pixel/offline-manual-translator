@@ -46,6 +46,12 @@ async function verifyCatalogReuse(pg,seen){
   await pg.waitForFunction(()=>document.querySelector('#public-catalog-results').textContent.includes('HT4580D'),null,{timeout:40000});
   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
   console.log(device+': first-translation-complete');
+  // Ready text and ready PDF are independent. Verify the first product all the
+  // way to its actual first preview before exercising a normal cold reload.
+  // This avoids reopening while both heavy package owners are still in flight.
+  await bounded('first-pdf-preview',25000,()=>pg.waitForFunction(
+   ()=>document.querySelector('#pdf-compare-stage')?.dataset.ready==='true',null,{polling:250,timeout:20000}));
+  phase('first-pdf-preview-complete');
   const queries=seen.slice(before).map(r=>new URL(r.url).searchParams.get('search')).filter(Boolean).sort();
   assert.deepEqual(queries,['HT4580D','HT99911111','HT99922222','lam-4520'].sort(),'Third candidate cannot be dropped after first batch');
   for(const x of seen.slice(before)){
@@ -79,7 +85,18 @@ async function verifyCatalogReuse(pg,seen){
   },tracePrefix));
   await bounded('second-file-set',25000,()=>pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:secondPdf},{timeout:20000}));
   phase('second-file-accepted');
-  await bounded('second-translation-ready',72000,()=>pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{polling:250,timeout:65000}));
+  await bounded('second-translation-ready',72000,()=>pg.waitForFunction(()=>{
+   return document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status')?.dataset.bad==='true';
+  },null,{polling:250,timeout:65000}));
+  const terminal=await pg.locator('#status').evaluate(el=>{
+   if(el.dataset.bad!=='true')return null;
+   const t=el.textContent??'';
+   return t.includes('啟動未回應')?'embedded-model-start-timeout':
+      t.includes('試譯未回傳中文')?'engine-probe-did-not-return-chinese':
+      t.includes('執行緒無法啟動')?'translation-worker-start-failure':
+      t.includes('The I/O read operation failed')?'local-file-io':'unclassified-app-error';
+  });
+  assert.equal(terminal,null,'重開後的本機翻譯應完成；第一個可確認的失敗階段：'+terminal);
   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
