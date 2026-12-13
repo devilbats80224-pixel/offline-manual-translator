@@ -12,3 +12,16 @@ test('only the exact structurally checked edition can skip timestamp-only photog
  assert.equal((await reviewedFigureScope({...opts,prove:async()=>[h('b'),h('c'),h('f')]})).size,0);
  assert.equal((await reviewedFigureScope({...opts,records:[{...record,reviewedPhotoOnly:[[2,3],[2,3]]}]})).size,0);
 });
+
+test('incidental-only pages do not suppress cover or tool-mark scanning',async()=>{
+ const {publishedPhotoScopes}=await import('../src/reviewed-figure-scope.mjs');
+ const [record]=publishedPhotoScopes;
+ const src={id:record.id,key:record.edition};
+ const run=proof=>reviewedFigureScope({source:src,prove:async()=>proof});
+ const exact=await run(record.proof);
+ assert.equal(exact.size,16);
+ for(const p of [8,14,15])assert.equal(exact.get(p),5);
+ for(const p of [1,11])assert.equal(exact.has(p),false);
+ const edited=[...record.proof];edited[7]=h('a');
+ assert.equal((await run(edited)).size,0);
+});

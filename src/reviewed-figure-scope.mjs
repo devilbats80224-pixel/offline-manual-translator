@@ -20,7 +20,7 @@ export async function reviewedFigureScope({source,records=publishedPhotoScopes,p
  }catch{return noScope;}
 }
 
-const publishedPhotoScopes=Object.freeze([
+export const publishedPhotoScopes=Object.freeze([
  {
   "id": "foamtec-08",
   "edition": "8bec85486858548231f8c53f690e787e0a4058e203027647cbf9befda771ed0d",
@@ -69,6 +69,7 @@ const publishedPhotoScopes=Object.freeze([
     7,
     4
    ],
+   [8,5], // Camera timestamps only; leave original pixels unchanged.
    [
     9,
     6
@@ -85,6 +86,8 @@ const publishedPhotoScopes=Object.freeze([
     13,
     5
    ],
+   [14,5], // Cropped garment marks, not an operating label.
+   [15,5],
    [
     16,
     5
