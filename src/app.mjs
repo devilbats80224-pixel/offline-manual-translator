@@ -256,6 +256,7 @@ function showQueue(){
     const li=document.createElement('li');
     const b=document.createElement('button');b.type='button';b.className='doc-tab';b.dataset.job=j.id;b.setAttribute('aria-pressed',String(current===j));
     const ready=!awaitingImages(j)&&(finished(j)||ocrReady(j));
+    b.dataset.reviewedTerms=String(j.reviewedTerms?.size??0);
     b.dataset.stage=ready?'ready':'pending';
     const draft=j.incomplete||j.protected||j.overflow?.length||j.sections.some(s=>s.review)||j.imageSections?.some(keepImageReading);
     const activity=j.error?'無法讀取':j===running?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';

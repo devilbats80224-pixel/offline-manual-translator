@@ -1,6 +1,77 @@
 // Short, independently reviewed lexical entries. No manual pages or operation recipes.
 const groups=[
 [
+ "utah-tencor-p10",
+ "^Tencor Profilometer SOP$",
+ "https://www.nanofab.utah.edu/wp-content/uploads/2022/12/Tencor-SOP-in-PDF-Format.pdf",
+ {
+  "tencor profilometer sop": "Tencor 輪廓儀 SOP",
+  "recipe editor": "量測配方編輯器",
+  "scan recipe": "掃描配方",
+  "scan data": "掃描資料",
+  "export data": "匯出資料",
+  "man load": "手動裝卸",
+  "stylus xy": "觸針 XY 位置",
+  "scan length": "掃描長度",
+  "stylus force": "觸針施力",
+  "range/resolution": "量測範圍／解析度",
+  "profile type": "輪廓類型"
+ },
+ {
+  "sha256": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+  "pages": {
+   "tencor profilometer sop": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "recipe editor": [
+    2,
+    6
+   ],
+   "scan recipe": [
+    1,
+    2,
+    4
+   ],
+   "scan data": [
+    4,
+    6
+   ],
+   "export data": [
+    4
+   ],
+   "man load": [
+    3,
+    4,
+    5
+   ],
+   "stylus xy": [
+    5
+   ],
+   "scan length": [
+    3,
+    5,
+    7
+   ],
+   "stylus force": [
+    7
+   ],
+   "range/resolution": [
+    7
+   ],
+   "profile type": [
+    7
+   ]
+  },
+  "equipmentPage": "https://www.nanofab.utah.edu/wiki/profilometer-tencor-p-10/"
+ }
+],
+[
  "amat-pvd-txz",
  "\\bAMAT\\s+PVD\\s+TxZ(?![A-Z0-9_-])\\b",
  "https://www.foamtecintlwcc.com/wp-content/uploads/2026/06/amat-pvd-txz-sop-by-foamtec-international.pdf",
@@ -625,8 +696,12 @@ export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]
 export function reviewedCorpusTerms(sections){
  const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());
  const ids=new Set();
+ const utahP10Revision=sections?.length===7&&[0,1].every(i=>{
+  const h=(sections[i]?.units??[]).slice(0,5).map(u=>String(u.text??'').trim().replace(/\s+/gu,' '));
+  return h.includes('Tencor Profilometer SOP')&&h.includes('Page '+(i+1)+' of 7')&&h.includes('Revision 1-051910');
+ });
  const reference=/^(?:see also|related(?: equipment| models?)?|other (?:equipment|models?)|compatible with|reference(?: only)?)(?:\b|:)/iu;
- for(const [id,rule] of groups)if(headings.some(h=>h.length<=140&&!reference.test(h)&&
+ for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
    !(id==='amat-hdp'&&/\b(?!200\s*mm\b)\d{2,4}\s*mm\b/iu.test(h))&&new RegExp(rule,'iu').test(h)))ids.add(id);
  if(ids.size!==1)return new Map();
  const [id]=ids,seen=new Map(),conflicts=new Set();
