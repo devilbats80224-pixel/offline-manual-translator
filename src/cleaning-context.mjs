@@ -91,6 +91,26 @@ export function renderCleaningProcedure(input){
   if(part&&liquid&&tool&&/chamber$/iu.test(reinstall[1])&&/miraWIPE[®™]?$/iu.test(reinstall[3]))
    return '升降環正確裝回'+part+'後，使用以'+liquid+'浸透的'+tool+'做最後一道擦拭。';
  }
+ // The named liquid wets the abrasive, not the workpiece. Leave the
+ // material, grit/part number and previous-pass condition bound to the source.
+ const second=input.match(/^moisten (?:the |a )?second (.+?) with (DI water|IPA|UPW) and scrub off (?:the )?process buildup missed during (?:the )?initial scrub of (?:the )?(.+)$/iu);
+ if(second){
+  const tool=cleaningTool(second[1]),fluid=cleaningLiquid(second[2]),part=cleaningPart(second[3]);
+  if(tool&&fluid&&part&&/\bscrubpad[®™]?$/iu.test(second[1]))
+   return '用'+fluid+'沾濕第二片 '+tool+'，刷掉第一次刷洗'+part+'時漏掉的製程沉積物。';
+ }
+ const rotate=input.match(/^ensure to rotate (?:the )?(.+?) around (?:the )?(.+?) as you scrub to prevent straining a single area on (?:the )?(ScrubBELT[®™]?) causing it to break$/iu);
+ if(rotate){
+  const belt=cleaningTool(rotate[1]),pen=cleaningTool(rotate[2]);
+  if(belt&&pen&&/\bscrubbelt[®™]?$/iu.test(rotate[1])&&/\bscrubwright[®™]? pen$/iu.test(rotate[2]))
+   return '刷洗時務必把 '+belt+'繞著'+pen+'轉動，讓研磨帶各處輪流受力，避免某一處一直受力而斷裂。';
+ }
+ const ports=input.match(/^1[.)] make sure to wipe all pump ports, slit valves and o[- ]ring surfaces[.]?\s+2[.)] wipe (?:the )?top reflector plate with (?:an? )?freshly (DI water|IPA|UPW)[ -]saturated (.+)$/iu);
+ if(ports){
+  const fluid=cleaningLiquid(ports[1]),tool=cleaningTool(ports[2]);
+  if(fluid&&tool&&/miraWIPE[®™]?$/iu.test(ports[2]))
+   return '1. 務必擦拭所有抽氣口、狹縫閥與 O 型環表面。 2. 用剛以'+fluid+'浸透的'+tool+'擦拭上方的反射板。';
+ }
  // Normalized maintenance grammar. Only the roles and conditions explicitly
  // present in the current source are used; no model-specific SKU or recipe.
  if(/^vacuum the scrubbed areas to (?:ensure final removal of|remove) (?:the )?loosened particles$/iu.test(input))
