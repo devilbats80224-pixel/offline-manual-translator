@@ -138,7 +138,9 @@ try{
  assert.ok(storedBody.every(row=>!('keptOriginal' in row)),'頁面預覽的執行期計數不得破壞已存在的快取欄位');
  const snapshotEvent=page.waitForEvent('download');
  await page.locator('#workspace-save').click();
- assert.match((await snapshotEvent).suggestedFilename(),/\.paperflow$/u,'使用者開啟快速再用後，仍可儲存工作快照');
+ const snapshotDownload=await snapshotEvent;
+ assert.match(snapshotDownload.suggestedFilename(),/\.paperflow$/u,'使用者開啟快速再用後，仍可儲存工作快照');
+ const completeSnapshot=await readFile(await snapshotDownload.path());
 
  const again=await reopen();
  assert.equal(await again.locator('#repeat-enabled').isChecked(),true);
@@ -154,6 +156,42 @@ try{
  page=await reopen();
  assert.deepEqual(await privateKeys(page),[],'Cleared samples must not return when the browser restarts');
  assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
+
+ // A complete locally imported snapshot should prime repeat only with explicit opt-in.
+ const restoreComplete=async p=>{
+  await ctx.setOffline(true);
+  await p.locator('#workspace-open').setInputFiles({name:'complete.paperflow',mimeType:'application/octet-stream',buffer:completeSnapshot});
+  await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回'),null,{timeout:15000});
+ };
+ await restoreComplete(page);
+ assert.deepEqual(await privateKeys(page),[],'Opening a complete snapshot without opt-in does not persist it');
+ page=await reopen();
+ await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
+ const originalHeaderSize=completeSnapshot.readUInt32BE();
+ const partial=JSON.parse(completeSnapshot.subarray(4,4+originalHeaderSize));
+ partial.jobs[0].imageSections=[];
+ const partialHeader=Buffer.from(JSON.stringify(partial)),partialLength=Buffer.alloc(4);
+ partialLength.writeUInt32BE(partialHeader.length);
+ await ctx.setOffline(true);
+ await page.locator('#workspace-open').setInputFiles({name:'partial.paperflow',mimeType:'application/octet-stream',
+   buffer:Buffer.concat([partialLength,partialHeader,completeSnapshot.subarray(4+originalHeaderSize)])});
+ await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回'),null,{timeout:15000});
+ assert.deepEqual(await privateKeys(page),[],'缺少圖片結果的快照不可登記為完整同檔重用');
+ page=await reopen();
+ await restoreComplete(page);
+ const imported=await page.evaluate(()=>JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')??'null'));
+ assert.ok(imported?.rows.length===1,'完整快照：已開啟同檔暫存且正文、圖字都已匯入，預期保存一筆；實際未保存');
+ assert.equal(imported.rows[0].value.body.length,1);
+ assert.equal(imported.rows[0].value.images.length,1);
+ page=await reopen();
+ await ctx.setOffline(true);
+ await page.locator('#file').setInputFiles({name:'raw-original-after-snapshot.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
+ await page.waitForFunction(()=>document.getElementById('status').textContent.includes('已沿用這份原檔'),null,{timeout:9000});
+ assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu);
+ assert.ok(await page.locator('#prep').isEnabled());
+ await page.locator('#repeat-clear').dispatchEvent('click');
+ await page.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+ page=await reopen();
 
  // Reopen a v1 receipt with text rejected before any OCR label was accepted.
  // Its first line is shared with an ordinary empty page, not a review signal.
@@ -214,7 +252,7 @@ try{
   assert.match(await page.locator('#chamber-context').innerText(),role,name);
   assert.match(await page.locator('#results').innerText(),expected,name);
  }
- assert.deepEqual(paths,Array.from({length:4},()=>({method:'GET',path:'/offline-manual-translator/'})));
+ assert.deepEqual(paths,Array.from({length:8},()=>({method:'GET',path:'/offline-manual-translator/'})));
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
  console.log(process.platform+' hosted subpath: default no-save across browser restart; offline OCR, preview, download, opt-in reopen and clear passed');

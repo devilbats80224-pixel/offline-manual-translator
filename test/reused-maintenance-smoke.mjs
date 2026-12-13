@@ -69,3 +69,7 @@ try{
  assert.deepEqual(errors,[]);
  console.log('Verified cleaning phrases: '+selected+', new PDF, all 3 translations reused, '+Math.round(performance.now()-t)+' ms, zero model initialization and network requests');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
+
+// Both existing required mobile jobs also exercise the packaged private exact-file path.
+// Run it after closing the known-text browser so the two never overlap on mobile CI.
+if(selected!=='desktop')await import('./mobile-snapshot-reuse.mjs');

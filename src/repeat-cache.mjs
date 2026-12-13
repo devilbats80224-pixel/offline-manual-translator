@@ -1,4 +1,5 @@
 import {readReceipt} from './workspace.mjs';
+import {repairNotes} from './region-repair.mjs';
 export const repeatKey='paperflow.private-repeat.v1';
 const maxRows=3,maxChars=1_500_000;
 const schema='paperflow-repeat-v1';
@@ -8,8 +9,8 @@ function rows(raw){
  try{const e=JSON.parse(raw);return e?.schema===schema&&Array.isArray(e.rows)?e.rows.slice(0,maxRows).filter(x=>validKey(x?.key)):[];}
  catch{return [];}
 }
-export function packRepeat(body,images){
- return {body:readReceipt(body).map(({lines,...result})=>result),images:readReceipt(images)};
+export function packRepeat(body,images,repairs=[]){
+ return {body:readReceipt(body).map(({lines,...result})=>result),images:readReceipt(images),...(repairs.length?{repairs:repairNotes(repairs,Math.max(body.length,images.length))}:{})};
 }
 export function inflateRepeat(entry,sections){
  try{
@@ -19,7 +20,9 @@ export function inflateRepeat(entry,sections){
     if(!current||current.label!==x.label)throw Error('Page changed');
     return {...x,lines:current.units.map(u=>u.text)};
   }));
-  return {body,images:readReceipt(entry.images)};
+  const images=readReceipt(entry.images);
+  const repairs=repairNotes(entry.repairs??[],sections.length);
+  return {body,images,...(repairs.length?{repairs}:{})};
  }catch{return null;}
 }
 export function readRepeatCache(raw,key){return rows(raw).find(x=>x.key===key)?.value??null;}
