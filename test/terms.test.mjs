@@ -957,3 +957,46 @@ test('independently checked ITRI metrology labels work offline in both profiles'
     assert.deepEqual(pinned.seq.map(x=>x[1]).slice(0,2),['真空壓力感測器（vacuum pressure sensor）','真空壓力計（vacuum pressure gauge）']);
   }
 });
+
+test('known cleaning clauses avoid inference without losing area, follow-up, or required tool',async()=>{
+ const noModel=()=>{throw Error('cleaning clause unexpectedly invoked inference');};
+ const samples=[
+  ['Using lightly dampened 360 Grit Diamond ScrubPAD, scrub an approximate 3” x 5” portion of the Hot Plate.',[/稍微沾濕/u,/360 號/u,/3 × 5 英吋/u,/加熱盤/u]],
+  ['After wiping the entire Preclean Chamber with MiraWIPE® and UPW, do a thorough inspection of the entire chamber looking for areas containing process buildup that may have been missed during initial scrub.',[/整個預清洗腔室/u,/超純水/u,/仔細檢查/u,/第一次刷洗/u]],
+  ['Ensure to align the lift ring in accordance with Applied Materials’ recommendation using the Preclean Chamber Lift Ring Alignment Fixture.',[/依應用材料/u,/預清洗腔室/u,/校準治具/u,/對準升降環/u]],
+ ];
+ for(const [src,fields] of samples){
+  const a=await renderText(src,fab,noModel);
+  assert.equal(a.verifiedProcedure,true);
+  for(const field of fields)assert.match(a.text,field);
+ }
+ for(const src of [
+  'Using dry 360 Grit Diamond ScrubPAD, scrub an approximate 3” x 5” portion of the Hot Plate.',
+  'Using lightly dampened 360 Grit Diamond ScrubPAD, scrub an approximate 3” x 5 mm portion of the Hot Plate.',
+  'After wiping the entire Preclean Chamber with MiraWIPE® and UPW, do a thorough inspection of the entire Transfer Chamber looking for areas containing process buildup that may have been missed during initial scrub.',
+  'Ensure to align the lift ring in accordance with Unknown Vendor’s recommendation using the Preclean Chamber Lift Ring Alignment Fixture.',
+  'Ensure to align the lift ring in accordance with Applied Materials’ recommendation using the Preclean Chamber Lift Ring Alignment Fixture before energizing.',
+ ]){
+  await assert.rejects(renderText(src,fab,noModel),/invoked inference/u);
+ }
+});
+
+test('recognized final wipe keeps the consumable, reference chamber and stop condition',async()=>{
+ const noModel=()=>{throw Error('final-wipe clause unexpectedly invoked inference');};
+ const samples=[
+  ['Replace residue saturated MiraWIPE® with a fresh MiraWIPE® as needed, and keep wiping the Preclean Chamber until MiraWIPE® no longer removes process film from the chamber.',[/沾滿殘留物/u,/視需要更換/u,/預清洗腔室/u,/直到/u,/製程薄膜/u]],
+  ['When the lift ring has been properly reinstalled into the Preclean Chamber, perform a final wipe using an UPW saturated MiraWIPE®.',[/升降環/u,/裝回/u,/用超純水/u,/最後一道擦拭/u]],
+ ];
+ for(const [src,fields] of samples){
+  const a=await renderText(src,fab,noModel);
+  assert.equal(a.verifiedProcedure,true);
+  for(const field of fields)assert.match(a.text,field);
+ }
+ for(const src of [
+  'Replace residue saturated MiraWIPE® with a fresh MiraWIPE® as needed, and keep wiping the Preclean Chamber until MiraWIPE® no longer removes process film from the Transfer Chamber.',
+  'Replace residue saturated MiraWIPE® with a fresh MiraSWAB® as needed, and keep wiping the Preclean Chamber until MiraWIPE® no longer removes process film from the chamber.',
+  'When the lift ring has been properly reinstalled into the Preclean Chamber, perform a final wipe using an UPW dampened MiraWIPE®.',
+ ]){
+  await assert.rejects(renderText(src,fab,noModel),/invoked inference/u);
+ }
+});

@@ -53,6 +53,44 @@ export const cleaningPhraseGuide=Object.freeze([
  ['裝回前準備','若原文指定先擰乾海綿或先用合規設備清理腔室，譯文不得顛倒前後。'],
 ]);
 export function renderCleaningProcedure(input){
+ // Keep inch marks paired with both exact dimensions; a mismatched unit,
+ // unknown pad, or trailing restriction must still use the guarded draft path.
+ const area=input.match(/^using (?:an? |the )?lightly dampened (.+?)(?:,)?\s+scrub an approximate (\d{1,3}(?:\.\d{1,3})?)["”″]\s*[x×]\s*(\d{1,3}(?:\.\d{1,3})?)["”″] portion of (?:the )?(.+)$/iu);
+ if(area){
+  const tool=cleaningTool(area[1]),part=cleaningPart(area[4]);
+  if(tool&&part&&/\bscrubpad[®™]?$/iu.test(area[1])&&+area[2]>0&&+area[3]>0)
+   return '用稍微沾濕的'+(/^[A-Z0-9]/u.test(tool)?' ':'')+tool+'刷洗'+part+'上約 '+area[2]+' × '+area[3]+' 英吋的範圍。';
+ }
+ const inspect=input.match(/^after wiping (?:the )?entire (.+?) with (.+?) and (DI water|IPA|UPW),\s*do a thorough inspection of (?:the )?entire (.+?) looking for areas containing process buildup that may have been missed during (?:the )?initial scrub$/iu);
+ if(inspect){
+  const chamber=inspect[1].toLowerCase()==='chamber'?inspect[4]:inspect[1];
+  const part=cleaningPart(chamber),tool=cleaningTool(inspect[2]),liquid=cleaningLiquid(inspect[3]);
+  if(part&&tool&&liquid&&/chamber$/iu.test(chamber)&&(same(inspect[1],inspect[4])||same(inspect[1],'chamber')||same(inspect[4],'chamber')))
+   return '用'+tool+'和'+liquid+'把整個'+part+'擦拭完後，仔細檢查整個腔室，找出第一次刷洗可能漏掉的製程沉積物。';
+ }
+ const align=input.match(/^ensure to align (?:the )?lift ring in accordance with (AMAT|Applied Materials)(?:[’']s|(?<=s)[’']) recommendation using (?:the )?(.+? Chamber) Lift Ring Alignment Fixture$/iu);
+ if(align){
+  const part=cleaningPart(align[2]);
+  if(part)return '依應用材料（'+align[1]+'）的建議，用'+part+'的升降環校準治具對準升降環。';
+ }
+ // Match the three roles separately so a different wiper or chamber
+ // never inherits this stopping condition. Do not relax "saturated".
+ const replace=input.match(/^replace (deposition|residue)[ -]saturated (.+?) with a fresh (.+?) as (?:necessary|needed),?\s*and (?:continue|keep) wiping (?:the )?(.+?) until (.+?) (?:is no longer able to remove|no longer removes) process film from (?:the )?(.+)$/iu);
+ if(replace){
+  const tool=cleaningTool(replace[2]),part=cleaningPart(replace[4]);
+  if(tool&&part&&/miraWIPE[®™]?$/iu.test(replace[2])&&/chamber$/iu.test(replace[4])
+    &&same(replace[2],replace[3])&&same(replace[2],replace[5])
+    &&(same(replace[4],replace[6])||same(replace[6],'chamber'))){
+   const dirt=/^residue$/iu.test(replace[1])?'殘留物':'沉積物';
+   return '視需要更換沾滿'+dirt+'的'+tool+'，換上新的後繼續擦拭'+part+'，直到擦拭布不再從腔室擦下製程薄膜。';
+  }
+ }
+ const reinstall=input.match(/^when (?:the )?lift ring has been properly reinstalled into (?:the )?(.+?),\s*perform a final wipe using (?:an? )?(DI water|IPA|UPW)[ -]saturated (.+)$/iu);
+ if(reinstall){
+  const part=cleaningPart(reinstall[1]),liquid=cleaningLiquid(reinstall[2]),tool=cleaningTool(reinstall[3]);
+  if(part&&liquid&&tool&&/chamber$/iu.test(reinstall[1])&&/miraWIPE[®™]?$/iu.test(reinstall[3]))
+   return '升降環正確裝回'+part+'後，用'+liquid+'浸透'+tool+'，再做最後一道擦拭。';
+ }
  // Normalized maintenance grammar. Only the roles and conditions explicitly
  // present in the current source are used; no model-specific SKU or recipe.
  if(/^vacuum the scrubbed areas to (?:ensure final removal of|remove) (?:the )?loosened particles$/iu.test(input))
