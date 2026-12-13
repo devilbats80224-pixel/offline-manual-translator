@@ -319,6 +319,30 @@ async function pdf(buffer,progress,allowOcr){
     }catch(e){if(canvas)canvas.width=canvas.height=0;throw e;}
     finally{await work.destroy();}
   }
+  // Canonical visible-page evidence. The producer, filename, trailer and
+  // metadata may differ; the extracted text and painted page must still agree.
+  async function snapshotPageContent(onProgress){
+    if(!globalThis.crypto?.subtle||sections.length>120)return null;
+    const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+    const digests=[];
+    try {
+      const source=await task.promise;
+      for(const s of sections){
+       const pg=await source.getPage(s.p),v=pg.getViewport({scale:1.65});
+       const width=Math.ceil(v.width),height=Math.ceil(v.height);
+       if(width*height>4_000_000)return null;
+       const c=document.createElement('canvas');c.width=width;c.height=height;
+       try{
+        await pg.render({canvas:c,viewport:v,background:'white'}).promise;
+        const pixels=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
+        const signature=await crypto.subtle.digest('SHA-256',pixels);
+        digests.push([width,height,pg.rotate,Array.from(new Uint8Array(signature),x=>x.toString(16).padStart(2,'0')).join('')]);
+       }finally{c.width=c.height=0;pg.cleanup();}
+       onProgress?.(s.p,sections.length);
+      }
+      return digests;
+    }finally{await task.destroy();}
+  }
   const preview=pdfPreviewSession({
     open:bytes=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(bytes)}),
     originalBytes:()=>documentBuffer.slice(0),
@@ -337,7 +361,7 @@ async function pdf(buffer,progress,allowOcr){
     return true;
   }
   const closeComparison=preview.close;
-  return {sections,scanIllustrations,renderComparison,closeComparison,regionCanvas,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[]){
+  return {sections,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[]){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});

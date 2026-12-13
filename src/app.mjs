@@ -19,8 +19,8 @@ import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './do
 import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
-import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
-import {repeatKey,repeatKeyCandidates,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
+import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
+import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,hasRepeatAliases,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -183,17 +183,33 @@ $('repeat-clear').onclick=()=>{
  try{localStorage.removeItem(repeatKey);$('repeat-note').textContent='已清除這個瀏覽器的同檔暫存。';}
  catch{$('repeat-note').textContent='瀏覽器沒有開放清除暫存。';}
 };
-async function repeatLookupKeys(j,{legacy=false}={}){
+async function repeatLookupKeys(j,{legacy=false,visual=false}={}){
  const recipe=document.querySelector('meta[name="paperflow-build"]')?.content;
  if(!$('repeat-enabled').checked||!j.doc.fileDigest||!recipe||!globalThis.crypto?.subtle)return [];
  const legacyRecipe=legacy?document.querySelector('meta[name="paperflow-legacy-recipe"]')?.content:'';
  try{
-  return await repeatKeyCandidates({recipe,fileDigest:j.doc.fileDigest,scope:scopeFor(j),
+   const identity=visual?await snapshotContentKey(j):j.doc.fileDigest;
+  if(!identity)return [];
+  return await repeatKeyCandidates({recipe,fileDigest:identity,scope:scopeFor(j),
    glossary:activeGlossary(j),catalog:catalogStamp(j.docConsumables),corrections:serializeCorrections(corrections),
    reviewed:catalogStamp(j.reviewedTerms),liteAgent:__LITE__?navigator.userAgent:'',
    sourceLayout:JSON.stringify([automaticImageReview(j),j.doc.illustratedPages,j.doc.sections.map(s=>[s.label,s.units.map(u=>u.text)])])
   },{legacyRecipe});
  }catch{return [];}
+}
+async function snapshotContentKey(j){
+ if(!j.doc.snapshotPageContent)return null;
+ if(!j.contentProof)j.contentProof=j.doc.snapshotPageContent().catch(()=>null);
+ const pages=await j.contentProof;
+ return pages?'whole-visual-pages-v1:'+JSON.stringify(pages):null;
+}
+async function sameContextPageProofs(j){
+ if(!j.contentProof)return null;
+ const pages=await j.contentProof;
+ const recipe=document.querySelector('meta[name="paperflow-build"]')?.content;
+ if(!pages||!recipe)return null;
+ return repeatPageProofs([recipe,scopeFor(j),chamberScopeFor(j),memoryScopeFor(j)?.includes(':document-')?'per-file-scope':(j.correctionScope??''),activeGlossary(j),
+  catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),serializeCorrections(corrections),automaticImageReview(j)],pages,j.doc.sections);
 }
 const automaticImageReview=j=>!__LITE__&&!!j.doc?.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);
 const readyDocument=j=>Boolean(j?.doc&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
@@ -207,7 +223,10 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
  try{
   const old=localStorage.getItem(repeatKey)??'';
   const packed=packRepeat(j.sections,j.imageSections??[],j.repairs??[]);
-  const value=writeRepeatCache(old,key,packed);
+  const aliases=await repeatLookupKeys(j,{visual:true});
+  const pageProof=await sameContextPageProofs(j);
+  if(!repeatOption.checkbox.checked)return false;
+  const value=writeRepeatCache(old,key,packed,{aliases,pageProof});
   if(value!==old)localStorage.setItem(repeatKey,value);
   return readRepeatCache(value,key)!==null;
  }catch{return false;}
@@ -550,18 +569,35 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const keys=await repeatLookupKeys(j,{legacy:true});
      if(keys.length)try{
       const raw=localStorage.getItem(repeatKey);
-      for(const [x,key] of keys.entries()){
-       const entry=readRepeatCache(raw,key),hit=inflateRepeat(entry,j.doc.sections);
-      if(hit&&(j.doc.hasEnglish===false||hit.body.length===j.doc.sections.length)&&
+      const get=k=>{
+       const entry=readRepeatCache(raw,k),hit=inflateRepeat(entry,j.doc.sections);
+       return hit&&(j.doc.hasEnglish===false||hit.body.length===j.doc.sections.length)&&
          (!j.autoOcr||hit.images.length===j.doc.sections.length)&&
-         hit.images.every((x,i)=>j.doc.scanIllustrations&&x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))){
-        receipt=hit.body;imageSections=hit.images;repairs=hit.repairs??[];
-        glossary=imageGlossary=activeGlossary(j);j.glossary=glossary;j.resumed=true;
-        // A compatible old entry is copied locally to the semantic key.
-        // Do not let denied storage or quota force a retranslation.
-        if(x&&repeatOption.checkbox.checked)try{localStorage.setItem(repeatKey,writeRepeatCache(raw,keys[0],entry));}catch{}
-        break;
+         hit.images.every((x,i)=>j.doc.scanIllustrations&&x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))?{hit,entry,k}:null;
+      };
+      let found=keys.map(get).find(Boolean);
+      if(!found&&hasRepeatAliases(raw)&&j.doc.snapshotPageContent){
+       $('repeat-note').textContent='沒有同一檔案的紀錄，正在比對頁面內容。';
+       const [visual]=await repeatLookupKeys(j,{visual:true});
+       if(visual)found=get(visual);
+       if(!found){
+        const near=findRepeatPages(raw,await sameContextPageProofs(j));
+        if(near){
+         const matched=new Set(near.match);
+         const body=near.value.body.map((r,i)=>matched.has(i)?readReceipt([{...r,lines:j.doc.sections[i].units.map(u=>u.text)}])[0]:null);
+         const images=near.value.images.map((r,i)=>matched.has(i)?readReceipt([r])[0]:null);
+         const repairs=repairNotes(near.value.repairs??[],j.doc.sections.length).filter(r=>matched.has(r.page-1));
+         j.pageReuse={body,images,repairs,count:matched.size,stamp:activeGlossary(j),catalog:catalogStamp(j.docConsumables)};
+        }
        }
+      }
+      if(found){
+       const {hit,k,entry}=found;
+       receipt=hit.body;imageSections=hit.images;repairs=hit.repairs??[];
+       glossary=imageGlossary=activeGlossary(j);j.glossary=glossary;j.resumed=true;
+       if(k!==keys[0]&&repeatOption.checkbox.checked)try{
+        localStorage.setItem(repeatKey,writeRepeatCache(raw,keys[0],entry,{aliases:keys.includes(k)?[]:[k],pageProof:await sameContextPageProofs(j)}));
+       }catch{}
       }
      }catch{}
     }
@@ -595,7 +631,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     if(imageSections.length&&(!j.doc.scanIllustrations||imageSections.length>j.doc.sections.length||imageSections.some((x,i)=>!x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))))throw Error('圖片辨識快照頁碼和原檔不一致。');
     j.imageSections=imageSections.map(x=>({...x,review:true}));j.imageGlossary=imageGlossary;
     if(repairs.length&&!j.doc.regionCanvas)throw Error('框選補譯只支援 PDF。');
-    j.repairs=repairNotes(repairs,j.doc.sections.length);
+    j.repairs=repairNotes(repairs.length?repairs:j.pageReuse?.repairs??[],j.doc.sections.length);
   }catch(e){j.error=e.message;j.doc=null;}
   return j;
 }
@@ -619,7 +655,7 @@ async function addFiles(files){
     status('已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     openPdfPreview(current,{automatic:true});return;
   }
-  $('repeat-note').textContent=repeatOption.checkbox.checked?'這次未找到相符的暫存，才會處理未有結果的文件。':'同檔暫存未開啟。需要跨次省下翻譯與圖字辨識時，可開啟上方同檔快速再開。';
+  $('repeat-note').textContent=current?.pageReuse?'依頁面內容找到 '+current.pageReuse.count+' 頁可沿用；只重做不同的頁面。':repeatOption.checkbox.checked?'這次未找到相符的暫存，才會處理未有結果的文件。':'同檔暫存未開啟。需要跨次省下翻譯與圖字辨識時，可開啟上方同檔快速再開。';
   await runBatch(eligible);
 }
 async function runBatch(eligible){
@@ -677,7 +713,8 @@ async function translateJobs(selection=jobs){
     for(const j of pending){
       const stamp=activeGlossary(j);
       if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.memoryHits=0;j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
-      j.glossary=stamp;running=j;redraw();
+      j.glossary=stamp;running=j;
+      $('progress').dataset.reusedBody='0';$('progress').dataset.reusedImages='0';redraw();
       publicCatalog.startFor(j.doc.sections);
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
       for(let i=j.sections.length;i<stopAt;i++){
@@ -687,6 +724,25 @@ async function translateJobs(selection=jobs){
         const cacheStamp=JSON.stringify([stamp,catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms)]);
         let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];let keptOriginal=0;
+        const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)?j.pageReuse:null;
+        const cached=partial?.body[i];
+        if(cached&&cached.label===s.label&&cached.result?.length===s.units.length){
+         $('progress').dataset.reusedBody=String(Number($('progress').dataset.reusedBody??0)+1);
+         for(const [k,u] of s.units.entries()){
+          const result=cached.result[k];
+          if(typeof result!=='string'||cached.unresolved?.[k]||catalogConflict(u.text,j.docConsumables)){
+           j.incomplete=(j.incomplete??0)+1;keptOriginal++;
+          }else if(!preserveInstruction(u.text)||await verifySavedProcedure(u.text,result,terms,{chamberScope:chamberScopeFor(j)})||
+               isReviewedCorrection(corrections,memoryScopeFor(j),u.text,result)){
+           u.put(result);
+          }else{j.protected=(j.protected??0)+1;keptOriginal++;}
+         }
+         (j.keptOriginalByPage??=[])[i]=keptOriginal;
+         const saved={...cached,lines:s.units.map(u=>u.text)};
+         j.sections.push(saved);
+         if(current===j){$('results').append(card(saved,j));$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;}
+         continue;
+        }
         const pageSources=s.units.map(u=>u.text),maintenance=maintenanceContext(pageSources);
         const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
         let caution=false,review=false;
@@ -742,10 +798,19 @@ $('stop').onclick=()=>{cancelled=true;publicCatalog.stopPending();halt?.abort();
 async function scanImageRange(job,first,last,consume,stopped){
  let worker;
  try{
-  await job.doc.scanIllustrations(async(c,mode)=>{
+  const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
+  const run=(lo,hi)=>job.doc.scanIllustrations(async(c,mode)=>{
     worker??=await openOCR();
     return worker.recognize(c,mode);
-  },first,last,consume,stopped);
+  },lo,hi,consume,stopped);
+  if(!reusable)return await run(first,last);
+  for(let page=first;page<=last&&!stopped();){
+   const section=reusable[page-1];
+   if(section){await consume(page++,{savedSection:section});continue;}
+   const lo=page++;
+   while(page<=last&&!reusable[page-1])page++;
+   await run(lo,page-1);
+  }
  }finally{await worker?.close();}
 }
 async function translateImages(j,prefetch=null){
@@ -761,6 +826,12 @@ async function translateImages(j,prefetch=null){
     const last=$('page-step').checked?start:total;
     const consume=async(index,data)=>{
         if(cancelled)return;
+        if(data.savedSection){
+         $('progress').dataset.reusedImages=String(Number($('progress').dataset.reusedImages??0)+1);
+         j.imageSections.push(data.savedSection);
+         if(current===j)showCurrent();
+         return;
+        }
         const lines=[],result=[],hints=[],labelBoxes=[];let untranslated=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);}
         for(const x of data.labels){

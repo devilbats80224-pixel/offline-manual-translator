@@ -42,3 +42,25 @@ test('cache compatibility tracks semantics and applicable inputs, and migrates o
  assert.equal((await repeatKeyCandidates({...args,fileDigest:'7'.repeat(64)},{legacyRecipe:recipe})).length,1);
  assert.equal((await repeatKeyCandidates(args,{legacyRecipe:'7'.repeat(64)})).length,1);
 });
+
+test('a complete local receipt can be found by proven same page content without duplicate entries',()=>{
+ const strict='a'.repeat(64), visual='b'.repeat(64);
+ const receipt=packRepeat(body,images);
+ const saved=writeRepeatCache('',strict,receipt,{aliases:[visual]});
+ assert.equal(JSON.parse(saved).rows.length,1);
+ assert.deepEqual(readRepeatCache(saved,visual),receipt);
+ assert.equal(readRepeatCache(saved,'c'.repeat(64)),null);
+ assert.equal(readRepeatCache(saved,'unvalidated-alias'),null);
+});
+
+test('partial page recall reuses unchanged page positions only, within the same reviewed context',async()=>{
+ const {findRepeatPages}=await import('../src/repeat-cache.mjs');
+ const keys=['a','b','c','d'].map(x=>x.repeat(64)),ctx='e'.repeat(64);
+ const stored={scope:ctx,keys};
+ let saved=writeRepeatCache('','1'.repeat(64),{body:[1,2,3,4],images:[]},{pageProof:stored});
+ const changed=[...keys];changed[2]='f'.repeat(64);
+ const hit=findRepeatPages(saved,{scope:ctx,keys:changed});
+ assert.deepEqual(hit.match,[0,1,3]);
+ assert.equal(findRepeatPages(saved,{scope:'0'.repeat(64),keys:changed}),null);
+ assert.equal(findRepeatPages(saved,{scope:ctx,keys:[...keys].reverse()}),null);
+});
