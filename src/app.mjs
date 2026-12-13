@@ -1,4 +1,4 @@
-import {getPdfPreviewOutput} from './pdf-preview-scope.mjs';
+import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput} from './pdf-preview-scope.mjs';
 import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
@@ -387,6 +387,7 @@ $('view-translation').onclick=()=>viewText('translation');
 function closeComparison(){
   const j=compareJob;
   compareTicket++;compareJob=null;$('pdf-compare').hidden=true;setRegionMode(false);
+  clearPdfDirectPreview(j);
   void j?.doc.closeComparison?.();
   for(const id of ['pdf-compare-before','pdf-compare-after'])$(id).width=$(id).height=0;
 }
@@ -513,14 +514,18 @@ async function renderComparisonPage(){
   stage.dataset.ready='false';delete stage.dataset.page;setRegionMode(false);
   $('pdf-compare-note').textContent='正在本機準備第 '+p+' 頁…';
   try{
-    const pdf=j.reviewedAtlas?{laidOutPages:0}:await getPdfPreviewOutput(j,p);
+    const allocate=()=>[document.createElement('canvas'),document.createElement('canvas')];
+    const frame=j.reviewedAtlas?null:await getPdfDirectPreview(j,p,allocate).catch(()=>null);
     if(ticket!==compareTicket||compareJob!==j)return;
-    const cs=[document.createElement('canvas'),document.createElement('canvas')];
-    if(!(j.reviewedAtlas?await paintAtlasImages(j.reviewedAtlas,p,cs):await j.doc.renderComparison(p,cs,pdf.blob)))return;
+    const cs=frame?.canvases??allocate();
+    const pdf=j.reviewedAtlas?{laidOutPages:0}:frame?.pdf??await getPdfPreviewOutput(j,p);
+    if(ticket!==compareTicket||compareJob!==j)return;
+    if(!(j.reviewedAtlas?await paintAtlasImages(j.reviewedAtlas,p,cs):pdf.direct||await j.doc.renderComparison(p,cs,pdf.blob)))return;
     if(ticket!==compareTicket||compareJob!==j)return;
     for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
       cs[i].id=id;$(id).replaceWith(cs[i]);
     }
+    stage.dataset.renderPath=j.reviewedAtlas?'reviewed-atlas':pdf.direct?'direct':'pdf';
     stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     const marks=(pdf.layout??[]).filter(q=>q.page===p&&q.state.startsWith('manual-image-caption'));
     const placed=marks.filter(q=>q.state==='manual-image-caption').length,unplaced=marks.length-placed;

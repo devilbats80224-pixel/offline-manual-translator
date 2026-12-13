@@ -20,3 +20,34 @@ export function getPdfPreviewOutput(job,page){
  value.promise.catch(()=>{if(cache.get(page)===value)cache.delete(page);});
  return value.promise;
 }
+
+// A document owns one paint queue. Keep only the two most recent pairs; the
+// full document and the current translated PDF never enter this preview cache.
+const directFrames=new WeakMap();
+export function getPdfDirectPreview(job,page,allocate){
+ pdfPreviewSections(job.doc.sections??job.sections,page);
+ let state=directFrames.get(job);
+ if(!state){state={cache:new Map(),tail:Promise.resolve(),last:null};directFrames.set(job,state);}
+ const scope=[job.doc,job.sections[page-1],job.imageSections?.[page-1],job.repairs,job.glossary];
+ const old=state.cache.get(page);
+ if(old&&scope.every((item,i)=>item===old.scope[i])){
+  state.cache.delete(page);state.cache.set(page,old);state.last=old;
+  return old.promise;
+ }
+ const value={scope,promise:null};
+ state.cache.delete(page);state.cache.set(page,value);state.last=value;
+ while(state.cache.size>2)state.cache.delete(state.cache.keys().next().value);
+ value.promise=state.tail.then(async()=>{
+  if(directFrames.get(job)!==state||state.last!==value)return null;
+  const canvases=allocate();
+  const pdf=await job.doc.export(job.imageSections,job.repairs,page,canvases);
+  return pdf?.direct?{pdf,canvases}:null;
+ });
+ state.tail=value.promise.then(frame=>{
+  if(!frame&&state.cache.get(page)===value)state.cache.delete(page);
+ },()=>{
+  if(state.cache.get(page)===value)state.cache.delete(page);
+ });
+ return value.promise;
+}
+export function clearPdfDirectPreview(job){if(job)directFrames.delete(job);}

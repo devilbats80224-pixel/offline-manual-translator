@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
+import {PDFDocument,StandardFonts,rgb,degrees} from 'pdf-lib';
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
 assert.ok(['desktop','ios-webkit','android-chromium'].includes(selected),'Expected an explicit supported profile, received '+JSON.stringify(selected));
@@ -123,9 +123,14 @@ try{
  // Cached body and figures must prepare only the selected preview page, not the whole PDF.
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','first preview must not re-layout the full export');
+ assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'direct','selected translated page must not use PDF export for preview');
+ await p.evaluate(()=>{window.firstCachedFrame=document.querySelector('#pdf-compare-after');});
  await p.locator('#pdf-compare-page').selectOption('4');
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="4"]').waitFor({timeout:15000});
  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','page changes only lay out the selected page');
+ await p.locator('#pdf-compare-page').selectOption('1');
+ await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
+ assert.equal(await p.evaluate(()=>window.firstCachedFrame===document.querySelector('#pdf-compare-after')),true,'return to unchanged page reuses the actual painted canvas');
  const download=p.waitForEvent('download',{timeout:22000});
  await p.locator('#save').click();
  const translated=await PDFDocument.load(await (await import('node:fs/promises')).readFile(await (await download).path()));
@@ -143,7 +148,15 @@ try{
    throw new Error('expected 3 of 4 unchanged pages to reuse; '+pageReuse+'; phase='+phase,{cause:error});
  });
  assert.match(await p.locator('#repeat-note').textContent(),/3 頁可沿用/u);
-  assert.deepEqual(requests,[]);
+ const rotated=await PDFDocument.create(),rotatedFont=await rotated.embedFont(StandardFonts.Helvetica);
+ const rp=rotated.addPage([1100,420]);rp.setRotation(degrees(90));
+ rp.drawText('Using DI water, lightly dampen UltraSOLV® sponge and HT4536D 360 grit diamond ScrubPAD. Ensure items are only lightly dampened and not dripping with DI water (See Fig 6).',{x:40,y:340,size:10,font:rotatedFont});
+ await p.locator('.remove').first().click();
+ await p.locator('#file').setInputFiles({name:'rotated-native-fallback.pdf',mimeType:'application/pdf',buffer:Buffer.from(await rotated.save())});
+ await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
+ assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'pdf','90-degree original must keep the supported PDF preview fallback');
+ assert.equal(await p.evaluate(()=>{const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');return a.height>a.width&&a.height===b.height&&a.width===b.width;}),true,'rotated fallback preserves source orientation and matching geometry');
+ assert.deepEqual(requests,[]);
  assert.deepEqual(errors,[]);
  console.log('Verified cleaning phrases: '+selected+', new PDF, all 3 translations reused, '+Math.round(performance.now()-t)+' ms, zero model initialization and network requests');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

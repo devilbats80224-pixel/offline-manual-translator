@@ -274,6 +274,7 @@ try {
  await page.evaluate(()=>{
    const original=Blob.prototype.arrayBuffer;
    window.previewPdfReads=0;
+   window.directPageTwoCanvas=document.getElementById('pdf-compare-after');
    Blob.prototype.arrayBuffer=function(...args){
      if(this.type==='application/pdf')window.previewPdfReads++;
      return original.apply(this,args);
@@ -283,7 +284,9 @@ try {
    await page.locator('#pdf-compare-page').selectOption(number);
    await page.waitForFunction(n=>document.getElementById('pdf-compare-stage').dataset.page===n,number,{timeout:12000});
  }
- assert.equal(await page.evaluate(()=>window.previewPdfReads),2,'Each selected page loads its own page PDF; a separate unit test verifies that revisiting a page does not re-export it');
+ assert.equal(await page.evaluate(()=>window.previewPdfReads),0,'Page 2 → 1 → 2 expects zero temporary PDF reads while the exact same translated canvas is reused');
+ assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-render-path'),'direct','normal horizontal page must use direct painting');
+ assert.equal(await page.evaluate(()=>window.directPageTwoCanvas===document.getElementById('pdf-compare-after')),true,'Returning to a recent page must reuse its same canvas object');
  assert.equal(await page.locator('#pdf-compare-after').evaluate(x=>x.toDataURL()),pageTwoPixels,'Returning to a page must show the same translated pixels');
  await page.evaluate(()=>{
    const page=document.getElementById('pdf-compare-page');
@@ -297,7 +300,8 @@ try {
  const readsBeforeReopen=await page.evaluate(()=>window.previewPdfReads);
  await page.locator('#pdf-compare-open').click();
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.ready==='true',{},{timeout:12000});
- assert.equal(await page.evaluate(()=>window.previewPdfReads),readsBeforeReopen+1,'Reopening after canvas cleanup loads only one additional page PDF');
+ assert.equal(await page.evaluate(()=>window.previewPdfReads),readsBeforeReopen,'Reopening after canvas cleanup expects no temporary PDF reads');
+ assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-render-path'),'direct','normal preview remains direct after reopening');
  assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','重新開啟仍只排版所選頁面');
  const snapshotEvent=page.waitForEvent('download');
  await page.locator('#workspace-save').click();

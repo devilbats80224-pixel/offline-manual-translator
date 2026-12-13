@@ -370,18 +370,41 @@ async function pdf(buffer,progress,allowOcr,identify){
   }
   const closeComparison=preview.close;
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
-  return {sections,publicManual,publicFigurePages,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[],previewPage=null){
-    const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
+  return {sections,publicManual,publicFigurePages,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null){
+    const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
+    const out=direct?null:await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
     try {
       const sourceDoc=await renderTask.promise;
       for(const s of pdfPreviewSections(sections,previewPage)) {
-        const page=out.getPage(s.p-1),v=s.view.viewBox;
+        const page=out?.getPage(s.p-1),v=s.view.viewBox;
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,labelBoxes=notes?.labelBoxes??[];
         const manual=repairs.filter(r=>r.page===s.p);
-        if(!mark&&!labelBoxes.length&&!manual.length&&!s.units.some(u=>u.tr&&u.tr!==u.orig))continue;
+        const hasWork=mark||labelBoxes.length||manual.length||s.units.some(u=>u.tr&&u.tr!==u.orig);
+        if(!direct&&!hasWork)continue;
         const originalPage=await sourceDoc.getPage(s.p);
+        let canvasViewport, target;
+        if(direct){
+          if((originalPage.rotate??0)!==0)return null;
+          const base=originalPage.getViewport({scale:1});
+          canvasViewport=originalPage.getViewport({scale:Math.min(1.8,1200/Math.max(base.width,base.height))});
+          const [before,after]=directCanvases;
+          before.width=after.width=Math.ceil(canvasViewport.width);before.height=after.height=Math.ceil(canvasViewport.height);
+          await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
+          target=after.getContext('2d');target.drawImage(before,0,0);
+          if(!hasWork){originalPage.cleanup();continue;}
+        }
+        function targetBox({x,y,width,height}){
+          const [left,top]=canvasViewport.convertToViewportPoint(x,y+height);
+          return [left,top,width*canvasViewport.scale,height*canvasViewport.scale];
+        }
+        async function stamp(canvas,rect){
+          if(direct){target.drawImage(canvas,...targetBox(rect));return true;}
+          const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+          if(!png)return false;
+          page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),rect);return true;
+        }
         const opList=await originalPage.getOperatorList();
         const photoRegions=rasterBounds(opList,pdfjs.OPS),vectorMarks=pdfVectorMarks(opList,pdfjs.OPS);
         const committedCaptions=[];
@@ -404,8 +427,7 @@ async function pdf(buffer,progress,allowOcr,identify){
               g.fillStyle=i===1?'#141414':'#005e94';
               g.fillText(line,c.width/2,c.height*(i+.5)/lines.length);
             }
-            const png=fit?await new Promise(resolve=>c.toBlob(resolve,'image/png')):null;
-            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,renderedLines:[...lines],anchor:mark,box:free,fontPoints:fontSize});}
+            if(fit&&await stamp(c,{x:l,y:b,width:r-l,height:t-b})){committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,renderedLines:[...lines],anchor:mark,box:free,fontPoints:fontSize});}
             else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁留白不足以印出可讀繁中，見圖片中英對照'});
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
@@ -538,9 +560,8 @@ async function pdf(buffer,progress,allowOcr,identify){
           const c=document.createElement('canvas');c.width=Math.ceil(width*px);c.height=h*px;
           const paint=c.getContext('2d');paint.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
           paint.fillStyle='#174c51';paint.textAlign='center';paint.textBaseline='middle';paint.fillText(translation,c.width/2,c.height/2);
-          const png=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;
-          if(!png)return false;
-          page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:box[0],y:box[1],width,height:h});
+          const stamped=await stamp(c,{x:box[0],y:box[1],width,height:h});c.width=c.height=0;
+          if(!stamped)return false;
           committedCaptions.push(box);
           layout.push({page:s.p,state,source,translation:translation,reason:'保留原圖及原標籤，在鄰近確認留白加繁中',anchor,box,...(sourceBox?{sourceBox}:{})});
           return true;
@@ -674,9 +695,7 @@ async function pdf(buffer,progress,allowOcr,identify){
                     g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,cw,ch);
                     g.font=styleFont(box.h*chosen[1],style);g.fillStyle=style.ink;g.textBaseline='alphabetic';
                     g.fillText(chosen[0],.2,ch*.79);
-                    const png=await new Promise(r=>c.toBlob(r,'image/png'));
-                    if(png){
-                      page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:left,y:box.y-box.h*.22,width:cw/scale,height:ch/scale});
+                    if(await stamp(c,{x:left,y:box.y-box.h*.22,width:cw/scale,height:ch/scale})){
                       layout.push({page:s.p,state:'decoration-aligned',kind:'consumable',source:t.orig,translation:t.tr,identifier:part.code,anchor:{x:left,y:box.y}});
                       continue;
                     }
@@ -701,10 +720,7 @@ async function pdf(buffer,progress,allowOcr,identify){
                   g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,cw,ch);
                   g.font=styleFont(box.h*ratio,style);g.fillStyle=style.ink;g.textBaseline='alphabetic';
                   g.fillText(link.prefix,.2,ch*.79);
-                  const png=await new Promise(r=>c.toBlob(r,'image/png'));
-                  if(png){
-                    const img=await out.embedPng(new Uint8Array(await png.arrayBuffer()));
-                    page.drawImage(img,{x:inkBox.x,y:box.y-box.h*.22,width:cw/scale,height:ch/scale});
+                  if(await stamp(c,{x:inkBox.x,y:box.y-box.h*.22,width:cw/scale,height:ch/scale})){
                     layout.push({page:s.p,state:'adjusted',reason:'僅套印網址前的譯文，網址與連結位置不動',source:t.orig,translation:t.tr});
                     continue;
                   }
@@ -830,7 +846,9 @@ async function pdf(buffer,progress,allowOcr,identify){
               // Keep the original paint outside these proven text-bound marks.
               // Subpixel padding is limited to avoid remnants at the old edges.
               const pad=.19;
-              page.drawRectangle({x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad,color:pdfRgb(1,1,1)});
+              const blank={x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad};
+              if(direct){target.fillStyle='#fff';target.fillRect(...targetBox(blank));}
+              else page.drawRectangle({...blank,color:pdfRgb(1,1,1)});
               const top=c.height-(t-baseline)*scale, bottom=c.height-(b-baseline)*scale;
               g.fillStyle='#fff';g.fillRect((l-box.x-pad)*scale,top-pad*scale,(r-l+2*pad)*scale,(t-b+2*pad)*scale);
               // The height and vertical anchor are taken from the source path.
@@ -863,10 +881,8 @@ async function pdf(buffer,progress,allowOcr,identify){
                 g.fillRect(run.at+shift,y,run.width,(top-bottom)*scale);
               }
             }
-            const png=await new Promise(r=>c.toBlob(r,'image/png'));
-            if(!png)throw Error('無法排版第 '+s.p+' 頁。');
-            const img=await out.embedPng(new Uint8Array(await png.arrayBuffer()));
-            page.drawImage(img,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale});
+            if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale}))
+              throw Error('無法排版第 '+s.p+' 頁。');
           }
 
         }
@@ -875,7 +891,7 @@ async function pdf(buffer,progress,allowOcr,identify){
         originalPage.cleanup();
       }
     }finally{await renderTask.destroy();}
-    return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,laidOutPages:previewPage===null?sections.length:1};
+    return {blob:direct?null:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,laidOutPages:previewPage===null?sections.length:1,direct};
   }};
 }
 export async function openLayout(file,progress,{allowOcr=false,identify=false}={}){
