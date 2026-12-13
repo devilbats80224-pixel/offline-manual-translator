@@ -66,6 +66,22 @@ try{
   expected.forEach(re=>assert.match(text,re,head));
   if(head.startsWith('TEL'))assert.doesNotMatch(text,/2[24]\s*[×x]\s*44/u,'Never invent or resolve conflicting cloth sizes');
  }
+
+ // Actual candidate bundle collection: a lookalike revision must not use Utah's dictionary.
+ for(const [revision,want] of [['1-051910',11],['1-051911',0]]){
+  await p.locator('.remove').first().click();
+  await p.locator('#auto-start').evaluate(e=>{e.checked=false;});
+  const issue=await PDFDocument.create(),font=await issue.embedFont(StandardFonts.Helvetica);
+  for(let i=0;i<7;i++){
+   const pg=issue.addPage([420,310]);
+   for(const [j,line] of ['Tencor Profilometer SOP','Page '+(i+1)+' of 7','Revision '+revision,'Stylus Force'].entries())
+    pg.drawText(line,{x:24,y:270-38*j,size:12,font});
+  }
+  await p.locator('#file').setInputFiles({name:'clean-scope-probe.pdf',mimeType:'application/pdf',buffer:Buffer.from(await issue.save())});
+  await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'));
+  assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),'Utah P-10 terms scope / revision '+revision);
+ }
+ await p.locator('#auto-start').evaluate(e=>{e.checked=true;});
  // Prove a byte-different re-save reuses the result and a one-page
  // visual edit cannot reuse the old page. No production manuals in CI.
  await p.locator('.remove').first().click();
