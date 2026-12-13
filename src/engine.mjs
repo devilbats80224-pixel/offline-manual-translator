@@ -2,6 +2,11 @@ const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.f
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
 let pageEpoch=0,bootTimer=null,localFallback=null;
 const bootIdle=20000;
+const reopenKey='paperflow.webkit-engine-owner.v1';
+function reopenedWebKit(){
+ if(!usesWebKit())return false;
+ try{return sessionStorage.getItem(reopenKey)==='ready';}catch{return false;}
+}
 const silenceCode='EMBEDDED_WASM_NO_PROGRESS', inferenceSilence='EMBEDDED_WASM_TRANSLATE_NO_REPLY';
 function closeWorker(reason,{release=true}={}){
  const previous=worker;worker=null;
@@ -132,6 +137,14 @@ function prepare(progress){
  if(ready)return ready;
  const epoch=pageEpoch;
  const loading=(async()=>{
+  // On a same-tab WebKit reload, starting a new worker and then
+  // compiling the in-page fallback can contend with the closing page's
+  // model. Use a single offline engine path. This stores no document data.
+  if(reopenedWebKit()){
+   progressReporter=progress;
+   progress?.('reopened-local','重新開啟頁面，使用單一本機翻譯引擎');
+   return startLocalFallback(progress,epoch);
+  }
   try{return await startAttempt(progress);}
   catch(e){
    if(e.code!==silenceCode||epoch!==pageEpoch)throw e;
@@ -162,4 +175,8 @@ const session={async translate(t,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  return result;
 }};
-export async function openEngine(progress){await prepare(progress);return session;}
+export async function openEngine(progress){
+ await prepare(progress);
+ if(usesWebKit())try{sessionStorage.setItem(reopenKey,'ready');}catch{}
+ return session;
+}

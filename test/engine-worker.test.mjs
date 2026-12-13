@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 
-function context(webKit=false,{holdFallback=false}={}){
+function context(webKit=false,{holdFallback=false,reopened=false}={}){
  const events={},workers=[],revoked=[],timers=new Map();let nextTimer=0;
  const url={createObjectURL:()=> 'blob:offline',revokeObjectURL:x=>revoked.push(x)};
  class WorkerStub{
@@ -18,7 +18,7 @@ function context(webKit=false,{holdFallback=false}={}){
  const srcForTest=src.replace('export async function openEngine','async function openEngine').replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\nopenEngine;';
  let fallbackStarts=0,fallbackDisposals=0,fallbackProgress,finishFallback;
  const loadCore=async()=>({loadWasmEngine:async(_read,_keys,progress)=>{fallbackStarts++;fallbackProgress=progress;if(holdFallback)await new Promise(r=>{finishFallback=r;});return {translate:async t=>'本機：'+t,dispose(){fallbackDisposals++;}};}});
- const load=runInNewContext(srcForTest,{document:doc,loadCore,navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
+ const load=runInNewContext(srcForTest,{document:doc,loadCore,sessionStorage:{getItem:()=>reopened?"ready":null,setItem:()=>{}},navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
  return {load,events,workers,revoked,fallbackStarts:()=>fallbackStarts,fallbackDisposals:()=>fallbackDisposals,progress:p=>fallbackProgress(p),finish:()=>finishFallback(),inspect:()=>[...timers].map(([id,{ms}])=>({id,ms})),fire:()=>{const [i,{f}]=timers.entries().next().value;timers.delete(i);f();}};
 }
 test('offline WASM worker serves only embedded assets and coalesces starts',async()=>{
@@ -141,4 +141,15 @@ test('WebKit retries an unanswered translation once in the independent local run
  assert.equal(w.terminated,true);
  assert.equal(workers.length,1);
  assert.equal(fallbackStarts(),1);
+});
+
+test('WebKit page reload uses one already-proved in-page offline engine and skips a competing worker compile',async()=>{
+ const c=context(true,{reopened:true});
+ const phases=[];
+ const a=c.load((phase)=>phases.push(phase)),b=c.load();
+ assert.equal(c.workers.length,0,'A same-tab reload must not start the old and new engine paths back to back');
+ assert.equal(await a,await b);
+ assert.equal(c.fallbackStarts(),1);
+ assert.equal(await (await a).translate('scan bounds'),'本機：scan bounds');
+ assert.ok(phases.includes('reopened-local'));
 });
