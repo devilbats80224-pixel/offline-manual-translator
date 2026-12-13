@@ -19,8 +19,10 @@ const foam='https://www.foamtecintlwcc.com';
 const product=foam+'/product/ht4580d/', source=foam+'/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf';
 async function verifyCatalogReuse(pg,seen){
   console.log('catalog coverage: three exact lookup candidates; full known source reuse across two files');
-  await pg.locator('#public-catalog-clear').click();
-  await pg.locator('button.remove').first().click();
+  const clear=pg.locator('#public-catalog-clear');
+  if(await clear.isEnabled())await clear.click();
+  const priorFile=pg.locator('button.remove').first();
+  if(await priorFile.count())await priorFile.click();
   const newPdf=async(lines)=>{
    const d=await PDFDocument.create(),ff=await d.embedFont(StandardFonts.Helvetica),p=d.addPage([500,400]);
    lines.forEach((t,i)=>p.drawText(t,{font:ff,size:12,x:35,y:330-i*30}));
