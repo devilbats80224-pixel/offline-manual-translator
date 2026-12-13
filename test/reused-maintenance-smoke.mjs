@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {createReadStream} from 'node:fs';
+import {stat} from 'node:fs/promises';
+import {chromium,webkit,devices,expect} from '@playwright/test';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+
+const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
+const file='dist/維修手冊_離線翻譯.html',size=(await stat(file)).size;
+const endpoint='/offline-manual-translator/';
+const server=createServer((req,res)=>{
+ if(req.method!=='GET'||req.url!==endpoint){res.writeHead(404).end();return;}
+ res.writeHead(200,{'content-type':'text/html; charset=utf-8','content-length':size});
+ createReadStream(file).pipe(res);
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+server.address().port+endpoint;
+let browser;
+try{
+ browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
+ const profile=ios?devices['iPhone 13']:selected==='android-chromium'?devices['Pixel 7']:{};
+ const c=await browser.newContext({...profile,serviceWorkers:'block'});
+ const requests=[],errors=[],modelStarts=[];
+ await c.route(/^https?:/u,r=>{
+  if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();
+  requests.push(r.request().method());return r.abort();
+ });
+ const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));
+ p.on('worker',w=>modelStarts.push(w.url()));
+ await p.goto(url,{timeout:90000});
+ // After app load, the route above denies every HTTP(S) request other than navigation.
+ const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
+ for(const text of [
+  'Place a hazardous waste bag beside the chamber so the HT4754 UltraSOLV® sponge and Diamond ScrubPAD can be rinsed with DI water.',
+  'Insert the HT1732 UltraSOLV® swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater (See Fig 9).',
+  'Using DI water, lightly dampen UltraSOLV® sponge and HT4536D 360 grit diamond ScrubPAD. Ensure items are only lightly dampened and not dripping with DI water (See Fig 6).',
+ ]){
+  const page=doc.addPage([1100,420]);page.drawText(text,{x:40,y:340,size:10,font});
+ }
+ const t=performance.now();
+ await p.locator('#file').setInputFiles({name:'unseen-degas-maintenance-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())},{timeout:20000});
+ const terminal=await p.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status')?.dataset.bad==='true',null,{polling:250,timeout:45000});
+ assert.equal(await terminal.jsonValue(),true);
+ assert.equal(await p.locator('.doc-tab').getAttribute('data-stage'),'ready',await p.locator('#status').textContent());
+ await expect(p.locator('#count')).toHaveText('正文 3 / 3');
+ for(const text of ['危害廢棄物袋','HT1732 UltraSOLV® 拭子','不可滴水'])
+   await expect(p.locator('#results pre[data-side=translation]').filter({hasText:text})).toHaveCount(1);
+ await expect(p.locator('#progress')).toHaveAttribute('data-memory-hits','3');
+ assert.deepEqual(modelStarts,[],'known reusable text should bypass model startup for an unseen exact input');
+ assert.deepEqual(requests,[]);
+ assert.deepEqual(errors,[]);
+ console.log('Verified cleaning phrases: '+selected+', new PDF, all 3 translations reused, '+Math.round(performance.now()-t)+' ms, zero model initialization and network requests');
+}finally{await browser?.close();await new Promise(r=>server.close(r));}
