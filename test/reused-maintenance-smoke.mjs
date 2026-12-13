@@ -6,6 +6,7 @@ import {chromium,webkit,devices,expect} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
+assert.ok(['desktop','ios-webkit','android-chromium'].includes(selected),'Expected an explicit supported profile, received '+JSON.stringify(selected));
 const file='dist/維修手冊_離線翻譯.html',size=(await stat(file)).size;
 const endpoint='/offline-manual-translator/';
 const server=createServer((req,res)=>{
