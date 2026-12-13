@@ -161,3 +161,7 @@ for(const [figures,atlas] of [['0','0'],['1','0'],['1','1']]){
   env:{...process.env,FIGURE_PACK_MODE:figures,ATLAS_PACK_MODE:atlas},stdio:'inherit',timeout:120000,
  });
 }
+
+// Keep the existing CI entry point and device matrix. This separate fixture
+// exercises the packed model-worker protocol without needing real manuals.
+await import('./parallel-inference-smoke.mjs');

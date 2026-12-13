@@ -1,4 +1,5 @@
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function createEngineOwner({auxiliary=false}={}){
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
 let pageEpoch=0,bootTimer=null,localFallback=null;
 const bootIdle=20000;
@@ -17,11 +18,12 @@ function closeWorker(reason,{release=true}={}){
  for(const p of waiting.values())p.reject(reason instanceof Error?reason:Error(reason));
  waiting.clear();
 }
-addEventListener('pagehide',()=>{
+function shutDown(){
  pageEpoch++;closeWorker('頁面已關閉或離開。');
  const previous=localFallback;localFallback=null;
  if(previous)void Promise.resolve(previous.dispose?.()).catch(()=>{});
-});
+}
+addEventListener('pagehide',shutDown);
 function call(type,rest={}){
  const id=++serial;
  return new Promise((resolve,reject)=>{
@@ -43,7 +45,7 @@ function startAttempt(progress){
  if(!script||!assets.size)throw Error('找不到單檔內嵌的翻譯引擎。');
  progressReporter=progress;
  const url=URL.createObjectURL(new Blob([script.textContent],{type:'text/javascript'}));
- try{worker=new Worker(url,{name:'offline-translation'});workerURL=url;}
+ try{worker=new Worker(url,{name:auxiliary?'offline-translation-aux':'offline-translation'});workerURL=url;}
  catch(err){URL.revokeObjectURL(url);throw err;}
  const current=worker;
  let initializing=true,lastPhase='worker-message';
@@ -151,7 +153,7 @@ function prepare(progress){
   if(reopenedWebKit())progress?.('reopened-worker','重新開啟頁面，使用本機背景翻譯引擎');
   try{return await startAttempt(progress);}
   catch(e){
-   if(e.code!==silenceCode||epoch!==pageEpoch)throw e;
+   if(auxiliary||e.code!==silenceCode||epoch!==pageEpoch)throw e;
    progress?.('retry','本機引擎重新啟動一次');
    return usesWebKit()?startLocalFallback(progress,epoch):startAttempt(progress);
   }
@@ -167,7 +169,7 @@ const session={async translate(t,opts){
  if(localFallback)result=await localFallback.translate(t,opts);
  else try{result=await call('translate',{text:t});}
  catch(e){
-  if(e.code!==inferenceSilence||epoch!==pageEpoch||!usesWebKit()||opts?.signal?.aborted)throw e;
+  if(auxiliary||e.code!==inferenceSilence||epoch!==pageEpoch||!usesWebKit()||opts?.signal?.aborted)throw e;
   if(!ready){
    progressReporter?.('inference-retry','本機引擎已啟動但未回傳譯文，切換本機備援');
    ready=startLocalFallback(progressReporter,epoch).catch(error=>{if(epoch===pageEpoch)ready=null;throw error;});
@@ -179,8 +181,13 @@ const session={async translate(t,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  return result;
 }};
-export async function openEngine(progress){
- await prepare(progress);
- if(usesWebKit())try{sessionStorage.setItem(reopenKey,'ready');}catch{}
- return session;
+ async function open(progress){
+  await prepare(progress);
+  if(!auxiliary&&usesWebKit())try{sessionStorage.setItem(reopenKey,'ready');}catch{}
+  return session;
+ }
+ return {open,close(){removeEventListener('pagehide',shutDown);shutDown();}};
 }
+const mainEngine=createEngineOwner();
+export const openEngine=mainEngine.open;
+export function createAuxiliaryEngine(){return createEngineOwner({auxiliary:true});}

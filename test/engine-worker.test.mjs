@@ -15,11 +15,11 @@ function context(webKit=false,{holdFallback=false,reopened=false}={}){
  const el={dataset:{resource:'runtime.wasm'},textContent:'YQ=='};
  const doc={querySelectorAll:()=>[el],querySelector:()=>({textContent:'worker fixture'})};
  const src=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8');
- const srcForTest=src.replace('export async function openEngine','async function openEngine').replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\nopenEngine;';
+ const srcForTest=src.replace(/^export (?:async )?(?=(?:const|function) )/gmu,m=>m.replace('export ','')).replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\n({openEngine,createAuxiliaryEngine});';
  let fallbackStarts=0,fallbackDisposals=0,fallbackProgress,finishFallback;
  const loadCore=async()=>({loadWasmEngine:async(_read,_keys,progress)=>{fallbackStarts++;fallbackProgress=progress;if(holdFallback)await new Promise(r=>{finishFallback=r;});return {translate:async t=>'本機：'+t,dispose(){fallbackDisposals++;}};}});
- const load=runInNewContext(srcForTest,{document:doc,loadCore,sessionStorage:{getItem:()=>reopened?"ready":null,setItem:()=>{}},navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
- return {load,events,workers,revoked,fallbackStarts:()=>fallbackStarts,fallbackDisposals:()=>fallbackDisposals,progress:p=>fallbackProgress(p),finish:()=>finishFallback(),inspect:()=>[...timers].map(([id,{ms}])=>({id,ms})),fire:()=>{const [i,{f}]=timers.entries().next().value;timers.delete(i);f();}};
+ const {openEngine:load,createAuxiliaryEngine:auxiliary}=runInNewContext(srcForTest,{document:doc,loadCore,sessionStorage:{getItem:()=>reopened?"ready":null,setItem:()=>{}},navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,removeEventListener:(k,v)=>{if(events[k]===v)delete events[k];},Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
+ return {load,auxiliary,events,workers,revoked,fallbackStarts:()=>fallbackStarts,fallbackDisposals:()=>fallbackDisposals,progress:p=>fallbackProgress(p),finish:()=>finishFallback(),inspect:()=>[...timers].map(([id,{ms}])=>({id,ms})),fire:()=>{const [i,{f}]=timers.entries().next().value;timers.delete(i);f();}};
 }
 test('offline WASM worker serves only embedded assets and coalesces starts',async()=>{
  const {load,workers}=context();
@@ -177,4 +177,22 @@ test('in-page WebKit fallback decompresses one embedded asset at a time',async()
  assert.deepEqual(begun,['encoder']);
  release();assert.deepEqual(await Promise.all([one,two]),['encoder','decoder']);
  assert.deepEqual(begun,['encoder','decoder']);
+});
+
+test('an auxiliary timeout does not start a third worker or kill the primary',async()=>{
+ const c=context(true);
+ const main=c.load(),primary=c.workers[0],p=primary.sent.shift().m;
+ primary.emit({type:'result',id:p.id,value:true});
+ const live=await main;
+ const aux=c.auxiliary(),pending=aux.open();
+ const secondary=c.workers[1];
+ c.fire();await assert.rejects(pending,/未回應/u);
+ assert.equal(c.workers.length,2);assert.equal(c.fallbackStarts(),0);
+ aux.close();
+ assert.equal(secondary.terminated,true);assert.equal(primary.terminated,undefined);
+ const query=live.translate('original');
+ await Promise.resolve();
+ const d=primary.sent.shift().m;
+ primary.emit({type:'result',id:d.id,value:'原文'});
+ assert.equal(await query,'原文');
 });
