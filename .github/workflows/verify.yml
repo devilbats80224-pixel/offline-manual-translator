@@ -98,6 +98,11 @@ jobs:
       - name: Run cold offline files and hosted subpath
         id: browser
         run: set -o pipefail; (node test/hosted-smoke.mjs && node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee browser-summary.log
+      - name: Verify catalog reuse on desktop
+        id: catalog
+        run: |
+          set -euo pipefail
+          TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs desktop fixture 2>&1 | tee catalog-desktop.log
       - name: Browser failure details
         if: failure()
         env:
@@ -105,11 +110,17 @@ jobs:
           INTEGRITY: ${{ steps.integrity.outcome }}
           CHROMIUM: ${{ steps.chromium.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
+          CATALOG: ${{ steps.catalog.outcome }}
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、案例 %s。\n' "$INTEGRITY" "$CHROMIUM" "$BROWSER"
-            if [[ -f browser-summary.log ]]; then
+            if [[ "$CATALOG" == failure && -f catalog-desktop.log ]]; then
+              echo '預期：第三筆精確命中，重開沿用，不重發、不送出原檔；實際：失敗階段如下。'
+              echo '~~~text'
+              tail -35 catalog-desktop.log
+              echo '~~~'
+            elif [[ -f browser-summary.log ]]; then
               echo '~~~text'
               tail -50 browser-summary.log
               echo '~~~'
@@ -117,9 +128,75 @@ jobs:
               echo '瀏覽器未執行；查看前面第一個失敗步驟。'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+  mobile:
+    name: Cold mobile on ${{ matrix.platform }}
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: iPhone WebKit, runner: macos-latest, engine: webkit, profile: ios-webkit}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          path: dist
+      - name: Verify the same candidate bundle
+        id: mobile_integrity
+        run: node scripts/verify-dist.mjs
+      - name: Prepare the pinned mobile browser
+        id: mobile_browser
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npx playwright install --with-deps "$ENGINE"
+          else
+            npx playwright install "$ENGINE"
+          fi
+      - name: Verify catalog reuse with a fresh mobile profile
+        id: mobile_catalog
+        timeout-minutes: 5
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+          TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture 2>&1 | tee catalog-mobile.log
+      - name: Mobile failure details
+        if: failure()
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          CHECKSUM: ${{ steps.mobile_integrity.outcome }}
+          BROWSER: ${{ steps.mobile_browser.outcome }}
+          CATALOG: ${{ steps.mobile_catalog.outcome }}
+        run: |
+          {
+            printf '## %s 驗證失敗\n' "$PLATFORM"
+            printf '預期：第三筆精確命中，重開沿用，不重發、不外傳；實際：產物 %s、瀏覽器 %s、翻譯路徑 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG"
+            if [[ -f catalog-mobile.log ]]; then
+              echo '~~~text'
+              tail -35 catalog-mobile.log
+              echo '~~~'
+            else
+              echo '案例未進入；查看第一個失敗步驟。'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   offline-regression:
     name: Offline regression
-    needs: [bundle, browser]
+    needs: [bundle, browser, mobile]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -127,9 +204,10 @@ jobs:
         env:
           BUNDLE_RESULT: ${{ needs.bundle.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
+          MOBILE_RESULT: ${{ needs.mobile.result }}
         run: |
-          printf 'Expected: build and Windows, macOS, Linux all succeed. Actual: build=%s, browser matrix=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success
+          printf 'Expected: build, all desktop and both mobile profiles succeed. Actual: build=%s, desktops=%s, mobile=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success
 
   pages-deploy:
     name: Deploy verified GitHub Pages

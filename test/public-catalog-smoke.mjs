@@ -17,6 +17,74 @@ server.listen(0,'127.0.0.1');await once(server,'listening');
 const pageUrl='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
 const foam='https://www.foamtecintlwcc.com';
 const product=foam+'/product/ht4580d/', source=foam+'/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf';
+async function bounded(phase,ms,operation){
+ let timer;
+ try{
+  return await Promise.race([operation(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(device+': '+phase+' exceeded '+ms+' ms')),ms);})]);
+ }finally{clearTimeout(timer);}
+}
+async function verifyCatalogReuse(pg,seen){
+  const tracePrefix='CATALOG_REUSE_STAGE:';
+  const phase=name=>console.log(device+': '+name);
+  pg.on('console',m=>{const t=m.text();if(t.startsWith(tracePrefix)&&/^CATALOG_REUSE_STAGE:[a-z-]+$/u.test(t))phase(t.slice(tracePrefix.length));});
+  pg.once('crash',()=>phase('page-crash'));
+
+  console.log('catalog coverage: three exact lookup candidates; full known source reuse across two files');
+  const clear=pg.locator('#public-catalog-clear');
+  if(await clear.isEnabled())await clear.click();
+  const priorFile=pg.locator('button.remove').first();
+  if(await priorFile.count())await priorFile.click();
+  const newPdf=async(lines)=>{
+   const d=await PDFDocument.create(),ff=await d.embedFont(StandardFonts.Helvetica),p=d.addPage([500,400]);
+   lines.forEach((t,i)=>p.drawText(t,{font:ff,size:12,x:35,y:330-i*30}));
+   return Buffer.from(await d.save());
+  };
+  const before=seen.length;
+  await pg.locator('#file').setInputFiles({name:'third-candidate-private-19017.pdf',mimeType:'application/pdf',buffer:await newPdf([
+   'Foamtec International private 19017','LAM 4520 Oxide Etch',
+   'HT99911111 ScrubPAD','HT99922222 ScrubPAD','HT4580D ScrubPAD'])});
+  await pg.waitForFunction(()=>document.querySelector('#public-catalog-results').textContent.includes('HT4580D'),null,{timeout:40000});
+  await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
+  console.log(device+': first-translation-complete');
+  const queries=seen.slice(before).map(r=>new URL(r.url).searchParams.get('search')).filter(Boolean).sort();
+  assert.deepEqual(queries,['HT4580D','HT99911111','HT99922222','lam-4520'].sort(),'Third candidate cannot be dropped after first batch');
+  for(const x of seen.slice(before)){
+   assert.doesNotMatch(x.url,/19017|private/i);
+   assert.equal(x.method,'GET');
+   assert.equal(x.body,null);
+   assert.equal(x.cookie,undefined);
+   assert.equal(x.referrer,undefined);
+  }
+  assert.equal(await pg.locator('#public-manual-results a').count(),1);
+  const after=seen.length;
+  await pg.reload({timeout:90000});
+  await pg.locator('#public-research summary').click();
+  console.log(device+': reload-complete');
+  phase('second-translation-start');
+  const secondPdf=await bounded('second-fixture-build',10000,()=>newPdf([
+   'Foamtec International private 19018','LAM 4520 Oxide Etch','HT4580D ScrubPAD']));
+  phase('second-fixture-ready');
+  await bounded('second-marker-install',10000,()=>pg.evaluate(prefix=>{
+   const seen=new Set(), emit=name=>{if(!seen.has(name)){seen.add(name);console.info(prefix+name);}};
+   document.addEventListener('change',event=>{if(event.target?.id==='file')emit('second-file-change');},{capture:true,once:true});
+   const sample=()=>{
+    const status=document.querySelector('#status');
+    if(document.querySelector('.doc-tab')&&/讀到 [0-9]+ 份|正在讀本檔案內嵌|本機翻譯已啟用/u.test(status?.textContent??''))emit('second-import-ready');
+    if(document.querySelector('#public-catalog-results')?.textContent.includes('HT4580D')&&document.querySelector('#public-manual-results a'))emit('second-catalog-readback');
+    if(status?.textContent.includes('本機翻譯已啟用'))emit('second-wasm-ready');
+    if(document.querySelector('#results pre[data-side=translation]'))emit('second-first-result');
+    if(status?.dataset.bad==='true')emit('second-app-error');
+   };
+   new MutationObserver(sample).observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['data-bad','data-stage']});
+  },tracePrefix));
+  await bounded('second-file-set',25000,()=>pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:secondPdf},{timeout:20000}));
+  phase('second-file-accepted');
+  await bounded('second-translation-ready',72000,()=>pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{polling:250,timeout:65000}));
+  assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
+  assert.equal(await pg.locator('#public-manual-results a').count(),1);
+  assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
+  console.log(device+': second-translation-complete');
+}
 let browser;
 try{
  browser=await browserType.launch({headless:true,...(browserType===chromium&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
@@ -42,6 +110,11 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(pageUrl,{timeout:90000});
  await page.locator('#public-research summary').click();
+ if(process.env.TEST_CATALOG_REUSE_ONLY==='1'){
+  await verifyCatalogReuse(page,seen);
+  assert.deepEqual(errors,[]);
+  console.log('PASS '+device+' '+live+': verified third candidate, persisted same-browser reuse, no document data sent');
+ }else{
  const file=await PDFDocument.create(),font=await file.embedFont(StandardFonts.Helvetica);
  const sheet=file.addPage([500,360]);
  sheet.drawText('Foamtec International: PRIVATE MARKER 715149',{font,size:10,x:40,y:250});
@@ -156,36 +229,17 @@ try{
    assert.doesNotMatch(await pg.locator('#public-catalog-results').textContent(),/HT999000999/);
   }
   if(live!=='live'){
-   console.log('catalog coverage: three exact lookup candidates; full known source reuse across two files');
-   await pg.locator('#public-catalog-clear').click();
-   await pg.locator('button.remove').first().click();
-   const newPdf=async(lines)=>{
-    const d=await PDFDocument.create(),ff=await d.embedFont(StandardFonts.Helvetica),p=d.addPage([500,400]);
-    lines.forEach((t,i)=>p.drawText(t,{font:ff,size:12,x:35,y:330-i*30}));
-    return Buffer.from(await d.save());
-   };
-   const before=seen.length;
-   await pg.locator('#file').setInputFiles({name:'third-candidate-private-19017.pdf',mimeType:'application/pdf',buffer:await newPdf([
-    'Foamtec International private 19017','LAM 4520 Oxide Etch',
-    'HT99911111 ScrubPAD','HT99922222 ScrubPAD','HT4580D ScrubPAD'])});
-   await pg.waitForFunction(()=>document.querySelector('#public-catalog-results').textContent.includes('HT4580D'),null,{timeout:40000});
-   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
-   const queries=seen.slice(before).map(r=>new URL(r.url).searchParams.get('search')).filter(Boolean).sort();
-   assert.deepEqual(queries,['HT4580D','HT99911111','HT99922222','lam-4520'].sort(),'Third candidate cannot be dropped after first batch');
-   for(const x of seen.slice(before))assert.doesNotMatch(x.url,/19017|private/i);
-   assert.equal(await pg.locator('#public-manual-results a').count(),1);
-   const after=seen.length;
-   await pg.reload({timeout:90000});
-   await pg.locator('#public-research summary').click();
-   await pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:await newPdf([
-    'Foamtec International private 19018','LAM 4520 Oxide Etch','HT4580D ScrubPAD'])});
-   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
-   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
-   assert.equal(await pg.locator('#public-manual-results a').count(),1);
-   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
+   await verifyCatalogReuse(pg,seen);
   }
   await pg.close();
  }
  assert.deepEqual(errors,[]);
  console.log('PASS packaged '+device+' '+live+': private file zero egress, explicit catalog and manual retrieval, exact match, saved only verified public product, re-open/clear');
-}finally{await browser?.close();server.close();}
+ }
+}finally{
+  server.close();
+  console.log(device+': browser-cleanup-start');
+  try{await bounded('browser-cleanup',12000,async()=>{await browser?.close();});}
+  catch(e){console.error(e.message);process.exit(1);}
+  console.log(device+': browser-cleanup-complete');
+}

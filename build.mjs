@@ -10,6 +10,7 @@ const codec=await readFile(pdfDecoderPath+'jbig2.wasm');
 if(createHash('sha256').update(codec).digest('hex')!=='466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0')throw Error('PDF JBIG2 資源指紋不符');
 const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].map(f=>readFile(pdfDecoderPath+f,'utf8')))).join('\n');
 const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__LITE__:JSON.stringify(lite),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
+const translationWorker=lite?null:await build({entryPoints:['src/engine-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 let shell=await readFile('src/shell.html','utf8');
 if(lite)shell=shell.replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','公司瀏覽器輕量版。工具不附模型，只用公司 Chrome 已經準備好的英翻繁中語言包。文件不外傳。');
@@ -27,13 +28,14 @@ const ocrAssets={
  'NOTICE.txt':'7920cb52664c4cd1496c4fe4976efc60d957fd2e8286d14140a0b67bdb824713',
 };
 // The cache identity changes with the compiled application and pinned models.
-const recipe=createHash('sha256').update(out.outputFiles[0].contents).update(JSON.stringify([lock,ocrAssets])).digest('hex');
+const recipe=createHash('sha256').update(out.outputFiles[0].contents).update(translationWorker?.outputFiles[0].contents??'').update(JSON.stringify([lock,ocrAssets])).digest('hex');
 shell=shell.replace('@@REPEAT_BUILD@@',recipe);
 await mkdir('dist',{recursive:true});
 const t=await open(lite?'dist/維修手冊_輕量翻譯.html':'dist/維修手冊_離線翻譯.html','w');
 try{
  const [prefix,suffix]=shell.replace('@@APP@@',()=>guard(out.outputFiles[0].text)).split('@@ASSETS@@');
  await t.writeFile(prefix);
+ if(translationWorker)await t.writeFile('<script type="application/octet-stream" data-translation-worker>'+guard(translationWorker.outputFiles[0].text)+'</script>\n');
  for(const [name,file] of Object.entries(lite?{}:entries)){
    const body=await readFile(file);
    const dig=createHash('sha256').update(body).digest('hex');
