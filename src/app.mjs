@@ -457,7 +457,7 @@ async function renderComparisonPage(){
     stage.dataset.ready='true';stage.dataset.page=String(p);
     const marks=(pdf.layout??[]).filter(q=>q.page===p&&q.state.startsWith('manual-image-caption'));
     const placed=marks.filter(q=>q.state==='manual-image-caption').length,unplaced=marks.length-placed;
-    const kept=j.sections[p-1]?.keptOriginal??0;
+    const kept=j.keptOriginalByPage?.[p-1]??0;
     const overflow=(pdf.layout??[]).filter(x=>x.page===p&&x.state==='overflow').length;
     const pending=Math.max(kept,overflow);
     const caveat='自動翻譯預覽。'+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
@@ -550,20 +550,26 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       if(!s||r.label!==s.label||s.units.length!==r.lines.length||s.units.some((u,k)=>u.text!==r.lines[k]))throw Error('快照與重新匯入的原文無法逐段對上。');
     }
     const restoreTerms=receipt.length?termsFor(j,glossary||activeGlossary(j)):null;
-    for(let i=0;i<receipt.length;i++)for(const [k,u] of j.doc.sections[i].units.entries()){
+    j.keptOriginalByPage=[];
+    for(let i=0;i<receipt.length;i++){
+     const keepOriginal=()=>{j.keptOriginalByPage[i]=(j.keptOriginalByPage[i]??0)+1;};
+     const sourcePage=j.doc.sections[i];
+     const builtin=await lookupReviewedPdfPage(j.doc.fileDigest,sourcePage.p,sourcePage.units);
+     for(const [k,u] of sourcePage.units.entries()){
       const contradicted=catalogConflict(u.text,j.docConsumables);
       if(contradicted){
         receipt[i].result[k]=u.text;
         (receipt[i].unresolved??=receipt[i].lines.map(()=>false))[k]=true;
-        receipt[i].review=true;j.incomplete=(j.incomplete??0)+1;
+        receipt[i].review=true;j.incomplete=(j.incomplete??0)+1;keepOriginal();
       }
-      else if(receipt[i].unresolved?.[k])j.incomplete=(j.incomplete??0)+1;
+      else if(receipt[i].unresolved?.[k]){j.incomplete=(j.incomplete??0)+1;keepOriginal();}
       else if(preserveInstruction(u.text)){
         receipt[i].caution=true;
-        if(j.doc.renderComparison&&(isReviewedCorrection(corrections,memoryScopeFor(j),u.text,receipt[i].result[k])||await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms,{chamberScope:chamberScopeFor(j)})))u.put(receipt[i].result[k]);
-        else j.protected=(j.protected??0)+1;
+        if(j.doc.renderComparison&&(builtin.get(u)===receipt[i].result[k]||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,receipt[i].result[k])||await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms,{chamberScope:chamberScopeFor(j)})))u.put(receipt[i].result[k]);
+        else{j.protected=(j.protected??0)+1;keepOriginal();}
       }
       else u.put(receipt[i].result[k]);
+     }
     }
     j.sections=receipt;
     if(imageSections.length&&(!j.doc.scanIllustrations||imageSections.length>j.doc.sections.length||imageSections.some((x,i)=>!x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))))throw Error('圖片辨識快照頁碼和原檔不一致。');
@@ -658,7 +664,7 @@ async function translateJobs(selection=jobs){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         refreshDocumentCatalog(j);
         const terms=termsFor(j,stamp);
-        const cacheStamp=JSON.stringify([stamp,catalogStamp(j.docConsumables)]);
+        const cacheStamp=JSON.stringify([stamp,catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms)]);
         let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];let keptOriginal=0;
         const pageSources=s.units.map(u=>u.text),maintenance=maintenanceContext(pageSources);
@@ -697,7 +703,8 @@ async function translateJobs(selection=jobs){
         }
         recordLearning(j,i+1,hints);
         const isScan=j.doc.scannedPages?.includes(s.p);
-        const entry={label:s.label,lines,result:texts,caution,keptOriginal,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};j.sections.push(entry);
+        (j.keptOriginalByPage??=[])[i]=keptOriginal;
+        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};j.sections.push(entry);
         if(current===j){
           $('results').append(card(entry,j));$('progress').dataset.memoryHits=String(j.memoryHits??0);$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
         }
