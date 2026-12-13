@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {readFile} from 'node:fs/promises';
+import path from 'node:path';
+import {build} from 'esbuild';
+import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
+import {chromium,webkit,devices} from '@playwright/test';
+import {reviewedResultUnitKey} from '../src/reviewed-results-pack.mjs';
+import {atlasDigest} from '../src/reviewed-preview-atlas.mjs';
+
+const rasterPack=process.env.FIGURE_PACK_MODE==='1';
+const atlasMode=process.env.ATLAS_PACK_MODE==='1';
+const nPages=atlasMode?18:2;
+const atlasReference=atlasMode?JSON.parse(await readFile(new URL('./reviewed-atlas-18page-synthetic.fixture.json',import.meta.url),'utf8')):null;
+const pair=['UklGRioAAABXRUJQVlA4TB4AAAAvF8ADAA8w//M///MfeCCTtqH+PS/3HET0P9A+AAA=','UklGRiwAAABXRUJQVlA4TB8AAAAvF8ADAA8w//M///MfeCDMNsr8Zc+g7zOI6H+gfQAAAA=='].map(x=>Buffer.from(x,'base64'));
+const atlasBytes=Buffer.concat(Array.from({length:nPages},()=>pair).flat());
+const atlasSha=await atlasDigest(atlasBytes);
+const atlasPath='/assets/reviewed-atlas/'+atlasSha+'.webp-pairs';
+const rasterData=['iVBORw0KGgoAAAANSUhEUgAAABQAAAAOCAAAAAAKr2MsAAAAHElEQVR4nGO4BAQKQIBMM1AoiC4AoikVHFB3AgBwZ4chBhJEEgAAAABJRU5ErkJggg==', 'iVBORw0KGgoAAAANSUhEUgAAABQAAAAOCAAAAAAKr2MsAAAAHElEQVR4nGNQAIJLQIBMM1AoiC4AoikVHFB3AgCXzoGR3jShFQAAAABJRU5ErkJggg=='];
+const guard=s=>s.replace(/<\/script/giu,'<\\/script');
+const html=await readFile('src/shell.html','utf8');
+const lite={name:'lite',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));}};
+const def={__LITE__:'true','import.meta.url':'location.href'};
+const config={bundle:true,minify:true,write:false,platform:'browser',define:def,format:'iife',loader:{'.wasm':'binary'}};
+const probe=(await build({...config,stdin:{contents:`
+import {openLayout} from './layout.mjs';
+import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
+import {pdfjs} from './read.mjs';
+import * as worker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+globalThis.pdfjsWorker=worker;
+import {publicPdfIdentity,normalizeSourcePage} from './public-reviewed-identification.mjs';
+window.inspectFixture=async data=>{
+ const buf=Uint8Array.from(data),task=pdfjs.getDocument({data:buf.slice()}),d=await task.promise,pages=[];
+ try{
+  for(let p=1;p<=d.numPages;p++){
+   const pg=await d.getPage(p), raw=await pg.getTextContent();
+   pages.push(normalizeSourcePage({view:pg.view,rotate:pg.rotate,items:raw.items}));
+  }
+ }finally{await task.destroy();}
+ const source=new File([buf],'synthetic.pdf',{type:'application/pdf'});
+ const j=await openLayout(source,null,{allowOcr:false});
+ return {key:await publicPdfIdentity(pages),visual:await reviewedPdfPageProof(source),lines:j.sections.map(s=>s.units.map(u=>u.text))};
+};`,resolveDir:path.resolve('src'),loader:'js'}})).outputFiles[0].text;
+let app='';
+const reference={
+ key:'ed88d69fa15708ff931dc92cd843e218b92282d16b84a906ae689ccf0655518f',
+ visual:['7c2b466c5d3f8b32346c7ecc4fabd5bacba87ec903c35e1456e00e230d1023f1','ac17263d2b26754ffba017a901ba6ed8974811956593649fe6485580445000c4'],
+ lines:[['Flow cell'],['Blue label 135']],
+};
+const server=createServer((req,res)=>{
+ if(req.method!=='GET')return res.writeHead(405).end();
+ if(atlasMode&&req.url===atlasPath)return res.writeHead(200,{'content-type':'application/octet-stream'}).end(atlasBytes);
+ if(req.url==='/probe')return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end('<script>'+guard(probe)+'</script>');
+ if(req.url==='/')return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end(app);
+ res.writeHead(404).end();
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');const url='http://127.0.0.1:'+server.address().port+'/';
+async function make(editedText=false,editedFigure=false){
+ const d=await PDFDocument.create(), f=await d.embedFont(StandardFonts.Helvetica);
+ for(let i=0;i<nPages;i++){
+  const p=d.addPage([360,260]);
+  p.drawText(i===0?'Flow cell':editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
+  p.drawRectangle({x:24,y:90,width:20,height:20,color:rgb(i===1&&editedFigure&&!rasterPack?.2:.7,.2,.5)});
+  if(i===1&&rasterPack)p.drawImage(await d.embedPng(Buffer.from(rasterData[+editedFigure],'base64')),{x:110,y:60,width:70,height:46});
+ }
+ return Buffer.from(await d.save());
+}
+const orig=await make(), changedDiagram=await make(false,true), changedText=await make(true);
+const copy=await PDFDocument.load(orig);copy.setTitle('Resaved on another computer');const resaved=Buffer.from(await copy.save({useObjectStreams:false}));
+assert.notDeepEqual(orig,resaved);
+const channels=process.argv.slice(2);
+try {
+ for(const name of (channels.length?channels:['ios-webkit','android-chromium','desktop-chromium'])){
+  const ios=name==='ios-webkit',engine=ios?webkit:chromium,launch=!ios&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{};
+  const b=await engine.launch({headless:true,...launch});
+  try{
+   const producer=await b.newPage();await producer.goto(url+'probe');
+   await producer.waitForFunction(()=>Boolean(window.inspectFixture));
+   const proof=await producer.evaluate(bytes=>window.inspectFixture(bytes),[...orig]);await producer.close();
+   const fixed=atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
+   assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
+   const id={id:'test-build-only',kind:'PDF',count:nPages,key:fixed.key,title:'自製測試'};
+   const pack={schema:rasterPack?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?'測試用流槽':'測試用藍色標籤 135']))})))};
+   if(rasterPack){
+    for(const p of pack.pages)p.figureCoverage='none';
+    pack.pages[1].figureCoverage='reviewed';
+    pack.pages[1].captions=[{box:{x:.34,y:.63,w:.10,h:.05},translation:'圖中的量測標記'}];
+   }
+   const atlas={schema:1,id:id.id,edition:id.key,revision:pack.revision,distribution:'approved',format:'webp',sha:atlasSha,bytes:atlasBytes.length,pages:fixed.visual.map((proof,i)=>({page:i+1,proof,width:24,height:16,left:pair[0].length,right:pair[1].length}))};
+   const fixtures={name:'synthetic-fixtures-only',setup(builder){
+    builder.onLoad({filter:/public-reviewed-identification\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([','Object.freeze(['+JSON.stringify(id)+',')}));
+    if(atlasMode)builder.onLoad({filter:/reviewed-preview-atlas\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+JSON.stringify([atlas])+')')}));
+    builder.onLoad({filter:/reviewed-results-pack\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+JSON.stringify([pack])+')')}));
+   }};
+   const entry=(await build({...config,entryPoints:['src/app.mjs'],plugins:[lite,fixtures]})).outputFiles[0].text;
+   app=html.replace('@@APP@@',()=>guard(entry)).replace('@@ASSETS@@','');
+   if(atlasMode)app=app.replace('https://devilbats80224-pixel.github.io/offline-manual-translator/assets/reviewed-atlas/',url+'assets/reviewed-atlas/');
+   const results=[];
+   for(const [label,payload,reused] of [['fresh-rename',orig,true],['fresh-resave',resaved,true],['changed-number',changedText,false],['changed-diagram',changedDiagram,false]]){
+    const cx=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
+    let network=0,workers=0,atlasGets=0;
+    await cx.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();if(atlasMode&&r.request().url()===new URL(atlasPath,url).href&&r.request().method()==='GET'){atlasGets++;return r.continue();}network++;return r.abort();});
+    const p=await cx.newPage();p.on('worker',()=>workers++);
+    await p.goto(url);
+    assert.equal(await p.evaluate(()=>localStorage.length),0,'fresh storage');
+    assert.equal(await p.locator('#repeat-enabled').isChecked(),false);
+    const start=performance.now();
+    await p.locator('#file').setInputFiles({name:label+'.pdf',mimeType:'application/pdf',buffer:payload});
+    let previewMs=null;
+    if(reused){
+     await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('網站內建的已校對譯文'));
+     assert.equal(await p.locator('#results section').count(),nPages);
+     assert.match(await p.locator('#results').textContent(),/測試用藍色標籤 135/u);
+     assert.equal(await p.locator('[data-public-result="fixture-v1"]').count(),1);
+     await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:10000});
+     previewMs=Math.round(performance.now()-start);
+     await p.locator('#pdf-compare-page').selectOption(String(nPages));
+     await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+nPages+'"]').waitFor({timeout:10000});
+     assert.equal(await p.evaluate(()=>{
+      const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');
+      return a.width===b.width&&a.height===b.height&&a.toDataURL()!==b.toDataURL();
+     }),true,'page 2 output must differ visually without changing size');
+     if(rasterPack)assert.match(await p.locator('#repair-results').textContent(),/圖中的量測標記/u);
+     assert.equal(workers,0);
+     if(atlasMode){assert.equal(await p.locator('[data-public-atlas="'+nPages+'"]').count(),1);assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'0');assert.match(await p.locator('#pdf-compare-note').textContent(),/整份 18 頁/u);}
+    }else{
+     await p.waitForFunction(()=>document.querySelector('.doc-tab')&&!document.querySelector('#file').disabled,null,{timeout:15000});
+     assert.equal(await p.locator('[data-public-result]').count(),0);
+    }
+    assert.equal(network,0);
+    assert.equal(atlasGets,atlasMode&&reused?1:0,'unmatched input must not request the prepared deck');
+    results.push({label,reused,previewMs,ms:Math.round(performance.now()-start)});
+    await cx.close();
+   }
+   console.log(JSON.stringify({name,results}));
+  }finally{await b.close();}
+ }
+}finally{server.closeAllConnections();await new Promise(done=>server.close(done));}
