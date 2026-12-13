@@ -362,15 +362,17 @@ async function pdf(buffer,progress,allowOcr){
             c.width=(r-l)*scale;c.height=(t-b)*scale;
             const g=c.getContext('2d'),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
             g.textAlign='center';g.textBaseline='middle';
-            const fontSize=(r-l)>=137?11.5:minPointSize;
+            // A full caption must include the company, division and slogan.
+            // Prefer three evenly spaced lines without shrinking the glyphs.
+            const fontSize=minPointSize;
             g.font='bold '+fontSize*scale+'px '+family;
             const fit=lines.every(line=>g.measureText(line).width<=c.width-10);
             if(fit)for(const [i,line] of lines.entries()){
-              g.fillStyle=i?'#005e94':'#141414';
-              g.fillText(line,c.width/2,c.height*(i ? .74 : .26));
+              g.fillStyle=i===1?'#141414':'#005e94';
+              g.fillText(line,c.width/2,c.height*(i+.5)/lines.length);
             }
             const png=fit?await new Promise(resolve=>c.toBlob(resolve,'image/png')):null;
-            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,anchor:mark,box:free,fontPoints:fontSize});}
+            if(png){page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),{x:l,y:b,width:r-l,height:t-b});committedCaptions.push(free);layout.push({page:s.p,state:'image-caption',source:'Foamtec International wordmark',translation,renderedLines:[...lines],anchor:mark,box:free,fontPoints:fontSize});}
             else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁留白不足以印出可讀繁中，見圖片中英對照'});
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }

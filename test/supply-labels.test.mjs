@@ -242,9 +242,9 @@ test('a narrow summary keeps Chinese product categories rather than leaving all 
  assert.match(compactPdfHeading(source,full),/研磨墊、研磨筆、無塵布、清潔棉棒/u);
 });
 
-test('the cover wordmark labels get a legible two-line translation, and a rinse is written like a work instruction',async()=>{
+test('the cover wordmark labels get a legible three-line translation, and a rinse is written like a work instruction',async()=>{
  const hit=detectVendorWordmark(['Wilshire Contamination Control Division','cleaning critical surfaces']);
- assert.deepEqual(hit.lines,['Wilshire 污染管制部','專做關鍵表面清潔']);
+ assert.deepEqual(hit.lines,['豐美泰克國際','Wilshire 污染管制部','專做關鍵表面清潔']);
  assert.equal(hit.minPointSize,10.5);
  hit.anchor=[1,2,3,4];
  assert.equal(detectVendorWordmark(['Wilshire Contamination Control Division','cleaning critical surfaces']).anchor,undefined);

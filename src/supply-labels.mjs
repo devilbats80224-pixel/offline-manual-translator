@@ -276,7 +276,7 @@ export function compactPdfHeading(source,translated){
 export const vendorWordmarkCaption=Object.freeze({
   source:'Foamtec International · Wilshire Contamination Control Division · cleaning critical surfaces',
   translation:foamtecName.chinese+'（'+foamtecName.shortEnglish+'）｜'+wilshireName.chinese+'｜專做關鍵表面清潔',
-  lines:Object.freeze([wilshireName.chinese,'專做關鍵表面清潔']),
+  lines:Object.freeze([foamtecName.shortChinese,wilshireName.chinese,'專做關鍵表面清潔']),
   minPointSize:10.5,
 });
 export function detectVendorWordmark(lines){

@@ -68,6 +68,34 @@ try{
  assert.deepEqual([report[2]?.page,report[2]?.state],[4,'image-overlap'],'Never cover a reference photo with an opaque translation block');
  assert.equal(restored.getPages()[3].node.Contents().toString(),photoPage.node.Contents().toString(),'Keep the original photo and label content');
  assert.match(await reader.locator('#results').textContent(),/已拆下的加熱器組件/u,'The existing reading view retains the photo label translation');
+ // Imported snapshots must visibly render all three translations without
+ // replacing any part of the source image or invoking the translator.
+ const cover=await PDFDocument.create(),coverPage=cover.addPage([360,440]);
+ const font=await cover.embedFont(StandardFonts.Helvetica);
+ const coverLogo=await cover.embedPng(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMBAAZ/h1sAAAAASUVORK5CYII=','base64'));
+ const logoBox=[110,300,250,375];
+ coverPage.drawImage(coverLogo,{x:110,y:300,width:140,height:75});
+ coverPage.drawText('Manual',{x:130,y:245,size:12,font});
+ const coverFile=new File([await cover.save()],'cover-caption.pdf',{type:'application/pdf'});
+ const coverWork=await makeWorkspace([{file:coverFile,glossary:terms,
+  sections:[{label:'PDF 第 1 頁',lines:['Manual'],result:['手冊'],review:false,caution:false}],
+  imageSections:[{label:'PDF 第 1 頁 · 圖片辨識待校（1 段）',lines:['Foamtec International · Wilshire Contamination Control Division · cleaning critical surfaces'],
+   result:['豐美泰克國際有限公司（Foamtec International）｜Wilshire 污染管制部｜專做關鍵表面清潔'],review:true,caution:false,imageAnchor:logoBox}]}],terms,'fab');
+ const coverReader=await c.newPage();
+ await coverReader.goto(pathToFileURL(name).href);
+ await coverReader.locator('#workspace-open').setInputFiles({name:'cover-caption.paperflow',mimeType:'application/octet-stream',buffer:Buffer.from(await coverWork.arrayBuffer())});
+ await coverReader.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回')||document.querySelector('#status').dataset.bad==='true');
+ assert.match(await coverReader.locator('#status').textContent(),/已讀回/u);
+ const coverExport=coverReader.waitForEvent('download');
+ await coverReader.locator('#save').click();
+ await coverExport;
+ const coverReport=coverReader.waitForEvent('download');
+ await coverReader.locator('#layout-report').click();
+ const coverRows=JSON.parse(await fs.readFile(await (await coverReport).path(),'utf8'));
+ const logoCaption=coverRows.find(x=>x.source==='Foamtec International wordmark');
+ assert.equal(logoCaption?.state,'image-caption',JSON.stringify(coverRows));
+ assert.deepEqual(logoCaption.renderedLines,['豐美泰克國際','Wilshire 污染管制部','專做關鍵表面清潔']);
+ assert.ok(logoCaption.box[3]<logoBox[1]&&logoCaption.fontPoints>=10.5);
  const stepper=await c.newPage();
  const fakeTranslate=()=>Object.defineProperty(globalThis,'Translator',{value:{availability:async()=> 'available',create:async()=>({translate:async s=>s+"測試"})}});
  await stepper.addInitScript(fakeTranslate);
