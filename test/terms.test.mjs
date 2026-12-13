@@ -1000,3 +1000,25 @@ test('recognized final wipe keeps the consumable, reference chamber and stop con
   await assert.rejects(renderText(src,fab,noModel),/invoked inference/u);
  }
 });
+
+test('cleaning roles preserve the wetted consumable, movement and named surfaces',async()=>{
+ const noModel=()=>{throw Error('cleaning roles unexpectedly use a draft');};
+ const good=[
+  ['Moisten a second 800 Grit Diamond ScrubPAD with UPW and scrub off the process buildup missed during the initial scrub of the Preclean Chamber.',[/用超純水/u,/第二片/u,/800 號/u,/預清洗腔室/u,/第一次刷洗/u]],
+  ['Ensure to rotate the 360 Grit Diamond ScrubBELT® around the ScrubWRIGHT™ Pen as you scrub to prevent straining a single area on the ScrubBELT® causing it to break.',[/刷洗時/u,/研磨帶.+繞著.+研磨筆.+轉動/u,/輪流/u,/受力/u,/斷裂/u]],
+  ['1. Make sure to wipe all pump ports, slit valves and O-ring surfaces. 2. Wipe the top reflector plate with a freshly IPA-saturated MiraWIPE®.',[/1\./u,/抽氣口/u,/狹縫閥/u,/O 型環/u,/2\./u,/剛以異丙醇/u,/上方的反射板/u]],
+ ];
+ for(const [source,parts] of good){
+  const z=await renderText(source,fab,noModel);
+  assert.equal(z.verifiedProcedure,true);
+  for(const f of parts)assert.match(z.text,f);
+ }
+ for(const source of [
+  'Moisten a second 800 Grit Diamond ScrubPAD with water and scrub off the process buildup missed during the initial scrub of the Preclean Chamber.',
+  'Moisten a second 800 Grit Pad with UPW and scrub off the process buildup missed during the initial scrub of the Preclean Chamber.',
+  'Ensure to rotate the 360 Grit Diamond ScrubBELT® around the ScrubWRIGHT™ Pen as you scrub to prevent straining a single area on the ScrubBELT® causing it to break, except near the seal.',
+  '1. Make sure to wipe all pump ports, slit valves and O-ring surfaces. 2. Wipe the top reflector plate with a lightly IPA-dampened MiraWIPE®.',
+ ]){
+  await assert.rejects(renderText(source,fab,noModel),/unexpectedly use a draft/u);
+ }
+});
