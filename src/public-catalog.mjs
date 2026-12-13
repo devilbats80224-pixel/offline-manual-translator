@@ -1,0 +1,100 @@
+const origin='https://www.foamtecintlwcc.com', base=origin+'/wp-json/wp/v2/';
+const labels={diamond:'鑽石','silicon carbide':'碳化矽','aluminum oxide':'氧化鋁'};
+export const publicCatalogKey='paperflow.verified-public-catalog.v1';
+export function validSku(s){
+ if(typeof s!=='string'||s.length>25||/[^A-Z0-9-]/i.test(s)||!/^HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*$/i.test(s))return null;
+ return s.toUpperCase();
+}
+const productLink=s=>origin+'/product/'+s.toLowerCase()+'/';
+const label=(n,m)=>n+' 號'+labels[m]+'研磨墊';
+async function json(request, fetcher){
+ const aborter=new AbortController(), timer=setTimeout(()=>aborter.abort(),10000);
+ try{
+  const response=await fetcher(request,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:aborter.signal});
+  if(!response.ok||!/^application\/json\b/i.test(response.headers.get('content-type')||''))throw Error('public catalog response');
+  const reader=response.body.getReader(), chunks=[];let size=0;
+  while(true){
+   const {value,done}=await reader.read();
+   if(done) break;
+   size+=value.length;
+   if(size>96000){await reader.cancel();throw Error('public catalog size');}
+   chunks.push(value);
+  }
+  const bytes=new Uint8Array(size);let offset=0;
+  for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+  return JSON.parse(new TextDecoder().decode(bytes));
+ }finally{clearTimeout(timer);}
+}
+export async function searchPublicCatalog({sku,approved},fetcher=globalThis.fetch){
+ sku=validSku(sku);
+ if(approved!==true||!sku)throw Error('approved public SKU required');
+ const link=productLink(sku), qs=new URLSearchParams({search:sku,per_page:'30',_fields:'id,title,url,subtype'});
+ const hits=await json(base+'search?'+qs,fetcher);
+ if(!Array.isArray(hits))throw Error('public catalog response');
+ const exact=hits.filter(h=>h?.title===sku&&h.subtype==='product'&&h.url===link&&Number.isSafeInteger(h.id)&&h.id>0);
+ if(exact.length!==1)return null;
+ const row=await json(base+'product/'+exact[0].id+'?_fields=id,link,title,content',fetcher);
+ if(row?.id!==exact[0].id||row.link!==link||row.title?.rendered!==sku||row.content?.protected!==false)return null;
+ const spec=typeof row.content.rendered==='string'&&row.content.rendered.trim().match(/^<p>(\d{2,4}) (Diamond|Silicon Carbide|Aluminum Oxide) Grit<\/p>$/i);
+ if(!spec)return null;
+ const grit=Number(spec[1]),material=spec[2].toLowerCase();
+ return {sku,grit,material,zh:label(grit,material),source:link};
+}
+export function renderablePublicRows(rows){
+ if(!Array.isArray(rows))return [];
+ const out=new Map();
+ for(const x of rows.slice(-100)){
+  if(!x||validSku(x.sku)!==x.sku||!x.sku||x.source!==productLink(x.sku)||!Number.isInteger(x.grit)||x.grit<10||x.grit>9999||!Object.hasOwn(labels,x.material)||x.zh!==label(x.grit,x.material))continue;
+  const {sku,grit,material,zh,source}=x;out.set(sku,{sku,grit,material,zh,source});
+ }
+ return [...out.values()];
+}
+export function mergeVerifiedCatalog(rows,row){
+ const clean=renderablePublicRows(rows), fresh=renderablePublicRows([row])[0];
+ if(!fresh)return clean;
+ const prev=clean.find(x=>x.sku===fresh.sku);
+ if(prev&&(prev.grit!==fresh.grit||prev.material!==fresh.material))throw Error('public catalog conflict');
+ return renderablePublicRows([...clean.filter(x=>x.sku!==fresh.sku),fresh]);
+}
+const localPair=/(?<![A-Z0-9-])(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(?:(\d{2,4})[ \t]+Grit[ \t]+(Diamond|Silicon Carbide|Aluminum Oxide)[ \t]+)?Scrub(PAD|BELT)\b/gi;
+export function applyCatalogFacts(original,sections,records){
+ const out=new Map(original);
+ Object.defineProperty(out,'conflicts',{value:original.conflicts});
+ const foamtec=sections.slice(0,3).some(s=>s.units.some(u=>/\b(?:foamtec international|foamtecintlwcc\.com)\b/i.test(u.text)));
+ if(!foamtec)return out;
+ const observations=new Map();
+ for(const section of sections)for(const unit of section.units)for(const m of unit.text.matchAll(localPair)){
+  const sku=m[1].toUpperCase();
+  if(!observations.has(sku))observations.set(sku,new Set());
+  observations.get(sku).add(m[2]?[Number(m[2]),m[3].toLowerCase(),m[4].toUpperCase()].join(':'):m[4].toUpperCase());
+ }
+ for(const x of renderablePublicRows(records)){
+  const obs=observations.get(x.sku), key=x.sku.toLowerCase();
+  if(!out.has(key)&&!out.conflicts?.has(key)&&obs?.size&&[...obs].every(o=>o==='PAD'||o===[x.grit,x.material,'PAD'].join(':')))out.set(key,x.zh+'（'+x.sku+'）');
+ }
+ return out;
+}
+
+
+export function validModel(s){
+ if(typeof s!=='string'||s.length>28||/[^A-Z0-9 -]/i.test(s)||!/^(?:LAM|AMAT|TEL|ASML|KLA) [A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(s))return null;
+ return s.toUpperCase();
+}
+export async function discoverPublicManuals({model,approved},fetcher=globalThis.fetch){
+ model=validModel(model);
+ if(approved!==true||!model)throw Error('approved public model required');
+ const slug=model.toLowerCase().replace(' ','-');
+ const qs=new URLSearchParams({search:slug,per_page:'20',_fields:'slug,source_url,mime_type'});
+ const hits=await json(base+'media?'+qs,fetcher);
+ if(!Array.isArray(hits))throw Error('public library response');
+ const out=new Map();
+ for(const hit of hits){
+  const name=hit?.slug,url=hit?.source_url;
+  if(typeof name!=='string'||!/^[-a-z0-9]{3,130}$/.test(name)||name!==slug&&!name.startsWith(slug+'-')||
+     hit.mime_type!=='application/pdf'||typeof url!=='string'||
+     !/^https:\/\/www\.foamtecintlwcc\.com\/wp-content\/uploads\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.pdf$/i.test(url))continue;
+  if(new URL(url).origin!==origin)continue;
+  out.set(url,{name,url});
+ }
+ return [...out.values()].slice(0,8);
+}

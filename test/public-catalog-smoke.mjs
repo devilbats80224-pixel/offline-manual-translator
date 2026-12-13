@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import {createReadStream,statSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {chromium,webkit,devices} from '@playwright/test';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+const [device='desktop',live='fixture']=process.argv.slice(2);
+const browserType=device==='ios-webkit'?webkit:chromium;
+const profile=device==='ios-webkit'?devices['iPhone 13']:device==='android-chromium'?devices['Pixel 7']:{};
+const html='dist/維修手冊_離線翻譯.html';
+const server=createServer((req,res)=>{
+ if(req.method!=='GET'||req.url!=='/offline-manual-translator/')return res.writeHead(404).end();
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':statSync(html).size});
+ createReadStream(html).pipe(res);
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');
+const pageUrl='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
+const foam='https://www.foamtecintlwcc.com';
+const product=foam+'/product/ht4580d/', source=foam+'/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf';
+let browser;
+try{
+ browser=await browserType.launch({headless:true,...(browserType===chromium&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+ const ctx=await browser.newContext({...profile,serviceWorkers:'block'});
+ const seen=[];
+ await ctx.route(/^https?:/u,async route=>{
+  const r=route.request(), u=new URL(r.url());
+  if(r.method()==='GET'&&r.url()===pageUrl&&r.isNavigationRequest())return route.continue();
+  const request={method:r.method(),url:r.url(),body:r.postData(),cookie:(await r.allHeaders()).cookie,referrer:(await r.allHeaders()).referer};
+  seen.push(request);
+  if(r.method()!=='GET'||u.origin!==foam||r.postData()||!u.pathname.startsWith('/wp-json/wp/v2/'))return route.abort();
+  if(live==='live')return route.continue();
+  let reply;
+  switch(u.pathname){
+   case '/wp-json/wp/v2/search':reply=[{id:3220,title:'HT4580D-10',url:product.replace('80d/','80d-10/'),subtype:'product'},{id:3219,title:'HT4580D',url:product,subtype:'product'}];break;
+   case '/wp-json/wp/v2/product/3219':reply={id:3219,link:product,title:{rendered:'HT4580D'},content:{protected:false,rendered:'<p>800 Diamond Grit</p>'}};break;
+   case '/wp-json/wp/v2/media':reply=[{slug:'lam-4520-oxide-etch',source_url:source,mime_type:'application/pdf'},{slug:'lam-4520xle',source_url:source,mime_type:'application/pdf'}];break;
+   default:return route.abort();
+  }
+  return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(reply)});
+ });
+ const page=await ctx.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(pageUrl,{timeout:90000});
+ await page.locator('#public-research summary').click();
+ const file=await PDFDocument.create(),font=await file.embedFont(StandardFonts.Helvetica);
+ file.addPage([500,360]).drawText('Foamtec International HT4580D PRIVATE MARKER 715149',{font,size:10,x:40,y:180});
+ await page.evaluate(()=>{document.querySelector('#auto-start').checked=false;});
+ await page.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
+ await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='pending'&&!document.querySelector('#file').disabled&&document.querySelector('#status').textContent.includes('讀到 1 份'),null,{timeout:30000});
+ assert.equal(seen.length,0,'Selecting a private PDF with real-looking SKU must be offline');
+ await page.locator('#public-sku').fill('HT4580D');
+ await page.locator('#public-model').fill('LAM 4520');
+ await page.locator('#public-lookup').click();
+ assert.match(await page.locator('#public-lookup-status').textContent(),/先輸入並確認/u);
+ assert.equal(seen.length,0,'Typing/lookup without consent must never connect');
+ await page.locator('#public-approved').check();
+ await page.locator('#public-lookup').click();
+ await page.waitForFunction(()=>document.querySelector('#public-lookup').disabled===false,null,{timeout:35000});
+ assert.match(await page.locator('#public-lookup-status').textContent(),/已補入本機型錄.*尚未證明料號適用/u);
+ assert.equal(await page.locator('#public-catalog-results a').getAttribute('href'),product);
+ assert.equal(await page.locator('#public-manual-results a').count(),1);
+ assert.equal(await page.locator('#public-manual-results a').getAttribute('href'),source);
+ assert.equal(seen.length,3);
+ for(const req of seen){
+  const u=new URL(req.url);
+  assert.equal(u.origin,foam);assert.equal(req.method,'GET');assert.equal(req.body,null);
+  assert.equal(req.cookie,undefined);assert.equal(req.referrer,undefined);
+  const q=u.searchParams.get('search');
+  assert.equal(q,u.pathname.endsWith('/media')?'lam-4520':u.pathname.endsWith('/search')?'HT4580D':null);
+  assert.doesNotMatch(req.url,/715149|private/i);
+ }
+ await page.reload({timeout:90000});
+ await page.locator('#public-research summary').click();
+ assert.match(await page.locator('#public-catalog-results').textContent(),/800 號鑽石研磨墊.*HT4580D/u);
+ assert.equal(await page.locator('#public-approved').isChecked(),false);
+ assert.equal(seen.length,3,'Reload and saved result must cause no requests');
+ await page.locator('#public-catalog-clear').click();
+ assert.equal(await page.locator('#public-catalog-results li').count(),0);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('paperflow.verified-public-catalog.v1')),null);
+ assert.deepEqual(errors,[]);
+ console.log('PASS packaged '+device+' '+live+': private file zero egress, explicit catalog and manual retrieval, exact match, saved only verified public product, re-open/clear');
+}finally{await browser?.close();server.close();}
