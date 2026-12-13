@@ -29,7 +29,9 @@ function formatTerm(original,terms) {
   return zh+'（'+original+'）';
 }
 export function tokens(text, terms) {
-  const needles = [...terms.keys()].sort((a,b)=>b.length-a.length).map(literal);
+  const needles = [...terms.keys()].sort((a,b)=>b.length-a.length).map(key=>
+    /^[a-z]{1,10}\d[a-z0-9]*(?:[-._/][a-z0-9]+)*$/iu.test(key)
+      ?'(?<![A-Za-z0-9][-._/])'+literal(key)+'(?![-._/][A-Za-z0-9])':literal(key));
   const fig='(?:Fig(?:ure)?s?\\.?\\s*\\d+[A-Za-z]?(?:\\s*(?:&|and|,)\\s*\\d+[A-Za-z]?)*)';
   const part='(?=[A-Z0-9./_-]{3,}\\b)(?=[A-Z0-9./_-]*[A-Z])(?=[A-Z0-9./_-]*\\d)[A-Z0-9]+(?:[./_-][A-Z0-9]+)*';
   const qty='[-+−]?(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)(?:[eE][-+−]?\\d+)?(?:\\s*'+unit+'(?![A-Za-z]))?';

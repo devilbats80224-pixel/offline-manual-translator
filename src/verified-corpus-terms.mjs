@@ -224,12 +224,334 @@ const groups=[
    "process window": "製程窗口",
    "process tolerance": "製程容差"
   }
+ ] ,
+ [
+  "amat-endura-degas",
+  "\\b(?:AMAT|APPLIED\\s+MATERIALS)\\s*ENDURA(?:\\s+PVD)?\\s+DEGAS\\b",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-degas-3rd-gen.pdf",
+  {
+   "degas heater assembly": "除氣加熱器總成",
+   "degas heater lift ring": "除氣加熱器升降環",
+   "center hole": "中央孔",
+   "ht4500-dgas4": "除氣腔室保養套件",
+   "ht9423": "CushionPAD® 緩衝墊",
+   "ht4536d-10-1": "360 號鑽石研磨墊",
+   "ht4536d": "360 號鑽石研磨墊",
+   "ht4536dw-1": "360 號鑽石研磨帶",
+   "ftpen-1": "ScrubWRIGHT™ 研磨筆身",
+   "ht4754": "UltraSOLV® 海綿墊",
+   "ht1732-5": "UltraSOLV® 清潔拭子",
+   "ht1732": "UltraSOLV® 清潔拭子",
+   "ht1511fc-5": "MiraSWABS® 清潔拭子",
+   "ht5790s-25": "MiraWIPES® 無塵擦拭布",
+   "ht4790-5": "UltraSOLV® 擦拭布"
+  },
+  {
+   "sha256": "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67",
+   "pages": {
+    "degas heater assembly": [
+     2,
+     3,
+     11,
+     12,
+     18
+    ],
+    "degas heater lift ring": [
+     2,
+     14,
+     17
+    ],
+    "center hole": [
+     3
+    ],
+    "ht4500-dgas4": [
+     1
+    ],
+    "ht9423": [
+     1,
+     2
+    ],
+    "ht4536d-10-1": [
+     1
+    ],
+    "ht4536d": [
+     3,
+     8,
+     10
+    ],
+    "ht4536dw-1": [
+     1,
+     10,
+     16
+    ],
+    "ftpen-1": [
+     1,
+     10,
+     16
+    ],
+    "ht4754": [
+     1,
+     3,
+     5,
+     8
+    ],
+    "ht1732-5": [
+     1
+    ],
+    "ht1732": [
+     3
+    ],
+    "ht1511fc-5": [
+     1
+    ],
+    "ht5790s-25": [
+     1
+    ],
+    "ht4790-5": [
+     1
+    ]
+   }
+  }
+ ],
+ [
+  "amat-p5000-cvd",
+  "\\b(?:AMAT|APPLIED\\s+MATERIALS)\\s*P5000\\s+CVD\\b",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-p5000.pdf",
+  {
+   "nitride passivation layer": "氮化物鈍化層",
+   "wet wipe": "濕擦",
+   "re-adhesion": "再次附著",
+   "final wiping": "最後一道擦拭",
+   "ht4536ds-10": "360 號開槽式鑽石研磨墊",
+   "ht4536d-10": "360 號鑽石研磨墊",
+   "ht4540s-10": "400 號開槽式碳化矽研磨墊",
+   "ht4790": "UltraSOLV® 擦拭布",
+   "ht5790s": "MiraWIPE® 無塵擦拭布",
+   "ht1700": "UltraSOLV® 清潔拭子",
+   "ht1701": "UltraSOLV® 清潔拭子"
+  },
+  {
+   "sha256": "055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39",
+   "pages": {
+    "nitride passivation layer": [
+     1
+    ],
+    "wet wipe": [
+     1
+    ],
+    "re-adhesion": [
+     1
+    ],
+    "final wiping": [
+     1
+    ],
+    "ht4536ds-10": [
+     1
+    ],
+    "ht4536d-10": [
+     1
+    ],
+    "ht4540s-10": [
+     1
+    ],
+    "ht4790": [
+     1
+    ],
+    "ht5790s": [
+     1
+    ],
+    "ht1700": [
+     1
+    ],
+    "ht1701": [
+     1
+    ]
+   }
+  }
+ ],
+ [
+  "lam-rainbow-9600-metal-etch",
+  "\\bLAM\\s+RAINBOW\\s+9600\\b",
+  "https://web.mit.edu/scholvin/www/mq753/Documents/SOP.rainbow.pdf",
+  {
+   "metal dry etcher": "金屬乾式蝕刻機",
+   "single wafer processor": "單片式晶圓處理機台",
+   "transfer arm": "傳送手臂",
+   "entrance load lock": "入口裝載室",
+   "transfer pressure": "傳送壓力",
+   "rf power": "射頻電源",
+   "exit load lock": "出口裝載室",
+   "resist strip": "去光阻",
+   "dry surface passivation": "乾式表面鈍化",
+   "rinse station": "沖洗站",
+   "wet passivation": "濕式鈍化",
+   "spin-dried": "離心甩乾",
+   "exit storage cassette": "出口晶圓匣",
+   "hard alarm": "重大警報",
+   "soft alarm": "非重大警報"
+  },
+  {
+   "sha256": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+   "pages": {
+    "metal dry etcher": [
+     1
+    ],
+    "single wafer processor": [
+     1
+    ],
+    "transfer arm": [
+     1
+    ],
+    "entrance load lock": [
+     1
+    ],
+    "transfer pressure": [
+     1
+    ],
+    "rf power": [
+     1
+    ],
+    "exit load lock": [
+     1
+    ],
+    "resist strip": [
+     1,
+     2
+    ],
+    "dry surface passivation": [
+     1
+    ],
+    "rinse station": [
+     1
+    ],
+    "wet passivation": [
+     1
+    ],
+    "spin-dried": [
+     1
+    ],
+    "exit storage cassette": [
+     1
+    ],
+    "hard alarm": [
+     1
+    ],
+    "soft alarm": [
+     1
+    ]
+   }
+  }
+ ],
+ [
+  "tel-oxs-etch",
+  "\\bTEL\\s+OXS\\b",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2026/06/tel-oxs-app-note-by-foamtec-international.pdf",
+  {
+   "load lock": "裝載室",
+   "ht4580d-10-1": "800 號鑽石研磨墊",
+   "ht4580dw-1": "800 號鑽石研磨帶",
+   "ftpen-1": "ScrubWRIGHT™ 研磨筆身",
+   "ht4754": "UltraSOLV® 海綿墊",
+   "ht5291k": "黑色 PolyCHECK® 檢查用擦拭布",
+   "ht5790s100": "MiraSAT® 預浸異丙醇無塵擦拭布",
+   "ht5723b-1": "MiraWIPE® 大型無塵擦拭布"
+  },
+  {
+   "sha256": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+   "pages": {
+    "load lock": [
+     7
+    ],
+    "ht4580d-10-1": [
+     1,
+     4
+    ],
+    "ht4580dw-1": [
+     1,
+     5
+    ],
+    "ftpen-1": [
+     1,
+     5
+    ],
+    "ht4754": [
+     1,
+     4
+    ],
+    "ht5291k": [
+     6,
+     7
+    ],
+    "ht5790s100": [
+     1,
+     2,
+     6,
+     7
+    ],
+    "ht5723b-1": [
+     1,
+     2
+    ]
+   }
+  }
+ ],
+ [
+  "tel-oxs-etch",
+  "\\bTEL\\s+OXS\\b",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2026/06/tel-oxs-sop-by-foamtec-international.pdf",
+  {
+   "electrostatic chuck": "靜電吸盤",
+   "load lock": "裝載室",
+   "loose deposition": "鬆動的沉積物",
+   "ht4580d-10-1": "800 號鑽石研磨墊",
+   "ht4580dw-1": "800 號鑽石研磨帶",
+   "ftpen-1": "ScrubWRIGHT™ 研磨筆身",
+   "ht4754": "UltraSOLV® 海綿墊",
+   "ht5291k-5": "黑色 PolyCHECK® 檢查用擦拭布",
+   "ht5790s100": "MiraSAT® 預浸異丙醇無塵擦拭布",
+   "ht5723b-1": "MiraWIPE® 大型無塵擦拭布"
+  },
+  {
+   "sha256": "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+   "pages": {
+    "electrostatic chuck": [
+     1
+    ],
+    "load lock": [
+     2
+    ],
+    "loose deposition": [
+     1
+    ],
+    "ht4580d-10-1": [
+     1
+    ],
+    "ht4580dw-1": [
+     1
+    ],
+    "ftpen-1": [
+     1
+    ],
+    "ht4754": [
+     1
+    ],
+    "ht5291k-5": [
+     1
+    ],
+    "ht5790s100": [
+     1
+    ],
+    "ht5723b-1": [
+     1
+    ]
+   }
+  }
  ]
 ];
 
 export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0);
 export function reviewedCorpusTerms(sections){
- const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').normalize('NFKC').replace(/\s+/gu,' ').trim());
+ const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());
  const ids=new Set();
  const reference=/^(?:see also|related(?: equipment| models?)?|other (?:equipment|models?)|compatible with|reference(?: only)?)(?:\b|:)/iu;
  for(const [id,rule] of groups)if(headings.some(h=>h.length<=140&&!reference.test(h)&&
