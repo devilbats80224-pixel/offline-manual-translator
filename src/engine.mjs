@@ -2,7 +2,7 @@ const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.f
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
 let pageEpoch=0,bootTimer=null,localFallback=null;
 const bootIdle=20000;
-const silenceCode='EMBEDDED_WASM_NO_PROGRESS';
+const silenceCode='EMBEDDED_WASM_NO_PROGRESS', inferenceSilence='EMBEDDED_WASM_TRANSLATE_NO_REPLY';
 function closeWorker(reason,{release=true}={}){
  const previous=worker;worker=null;
  if(release)ready=null;
@@ -20,8 +20,16 @@ addEventListener('pagehide',()=>{
 function call(type,rest={}){
  const id=++serial;
  return new Promise((resolve,reject)=>{
-  waiting.set(id,{resolve,reject});
-  try{worker.postMessage({type,id,...rest});}catch(err){waiting.delete(id);reject(err);}
+  const owner=worker;
+  const giveUp=type==='translate'?setTimeout(()=>{
+   if(owner!==worker||!waiting.has(id))return;
+   const error=Error('本機翻譯執行緒已啟動，但譯文未回傳，已保留原稿。');
+   error.code=inferenceSilence;
+   closeWorker(error);
+  },Math.min(26000,12000+rest.text.length*40)):null;
+  const settle=fn=>value=>{clearTimeout(giveUp);fn(value);};
+  waiting.set(id,{resolve:settle(resolve),reject:settle(reject)});
+  try{owner.postMessage({type,id,...rest});}catch(err){waiting.delete(id);settle(reject)(err);}
  });
 }
 function startAttempt(progress){
@@ -137,7 +145,20 @@ function prepare(progress){
 const session={async translate(t,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  await prepare(progressReporter);
- const result=localFallback?await localFallback.translate(t,opts):await call('translate',{text:t});
+ const epoch=pageEpoch;
+ let result;
+ if(localFallback)result=await localFallback.translate(t,opts);
+ else try{result=await call('translate',{text:t});}
+ catch(e){
+  if(e.code!==inferenceSilence||epoch!==pageEpoch||!usesWebKit()||opts?.signal?.aborted)throw e;
+  if(!ready){
+   progressReporter?.('inference-retry','本機引擎已啟動但未回傳譯文，切換本機備援');
+   ready=startLocalFallback(progressReporter,epoch).catch(error=>{if(epoch===pageEpoch)ready=null;throw error;});
+  }
+  await ready;
+  if(epoch!==pageEpoch||opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
+  result=await localFallback.translate(t,opts);
+ }
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  return result;
 }};

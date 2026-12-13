@@ -43,8 +43,8 @@ test('a WebKit timeout identifies the last successful phase without logging docu
   assert.ok(script.includes(stage),stage+' must be distinguishable');
  }
  assert.match(script,/setInputFiles\([\s\S]*?timeout:20000/);
- assert.match(script,/terminalTimeout=device==='ios-webkit'\?105000:65000/);
- assert.match(script,/polling:250,timeout:terminalTimeout/);
+ assert.match(script,/polling:250,timeout:65000/);
+ assert.match(script,/bounded\('second-translation-ready',72000/);
  assert.match(script,/embedded-local-fallback-timeout/);
  assert.match(script,/Second file uses prior verified term/);
  assert.match(script,/Cached official manual link and exact verified spec reused after reload without requesting again/);
