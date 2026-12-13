@@ -151,3 +151,13 @@ try{
 // Both existing required mobile jobs also exercise the packaged private exact-file path.
 // Run it after closing the known-text browser so the two never overlap on mobile CI.
 if(selected!=='desktop')await import('./mobile-snapshot-reuse.mjs');
+
+// Extend the existing required cross-device Actions worker. These fixtures are
+// ours, and are never copied into a shipping build or matched on public files.
+const {execFileSync}=await import('node:child_process');
+const reviewedProfile=selected==='desktop'?'desktop-chromium':selected;
+for(const [figures,atlas] of [['0','0'],['1','0'],['1','1']]){
+ execFileSync(process.execPath,['test/reviewed-pack-browser.mjs',reviewedProfile],{
+  env:{...process.env,FIGURE_PACK_MODE:figures,ATLAS_PACK_MODE:atlas},stdio:'inherit',timeout:120000,
+ });
+}

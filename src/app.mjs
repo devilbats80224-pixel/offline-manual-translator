@@ -2,6 +2,9 @@ import {getPdfPreviewOutput} from './pdf-preview-scope.mjs';
 import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
+import {applyReviewedResult} from './reviewed-results-pack.mjs';
+import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
+import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {semiconductorNames} from './semiconductor-names.mjs';
 import {chamberContexts,detectDocumentChamber} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -238,7 +241,7 @@ async function sameContextPageProofs(j){
 const automaticImageReview=j=>!__LITE__&&!!j.doc?.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);
 const readyDocument=j=>Boolean(j?.doc&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
 async function saveRepeat(j,{fromSnapshot=false}={}){
- if(!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed||j.catalogMixed)return false;
+ if(!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed||j.publicResultRevision||j.catalogMixed)return false;
  if(fromSnapshot&&automaticImageReview(j)&&!ocrReady(j))return false;
  const stamp=activeGlossary(j);
  if(j.doc.hasEnglish!==false&&j.glossary!==stamp||(j.autoOcr||fromSnapshot&&ocrReady(j))&&j.imageGlossary!==stamp)return;
@@ -267,7 +270,7 @@ function setButtons(){
   $('ocr').hidden=__LITE__;
   $('ocr').disabled=loading||!!running||!current?.doc?.scanIllustrations;
   $('region-mode').hidden=__LITE__;
-  $('region-mode').disabled=loading||!!running||regionBusy||!compareJob||$('pdf-compare-stage').dataset.ready!=='true';
+  $('region-mode').disabled=loading||!!running||regionBusy||!compareJob||!!compareJob.reviewedAtlas||$('pdf-compare-stage').dataset.ready!=='true';
   $('region-translate').disabled=$('region-save').disabled=$('region-remember').disabled=regionBusy||!repairDraft;
   $('ocr-save').hidden=!current?.imageSections?.length;
   $('ocr-save').disabled=loading||!!running;
@@ -283,9 +286,14 @@ function showQueue(){
     const ready=!awaitingImages(j)&&(finished(j)||ocrReady(j));
     b.dataset.reviewedTerms=String(j.reviewedTerms?.size??0);
     b.dataset.stage=ready?'ready':'pending';
+    const recognized=j.doc?.publicManual;
+    if(recognized)b.dataset.publicManual=recognized.id;
+    if(j.publicResultRevision)b.dataset.publicResult=j.publicResultRevision;
+    if(j.reviewedAtlas)b.dataset.publicAtlas=String(j.reviewedAtlas.pages.length);
+    if(j.reviewedPackCheck)b.dataset.reviewedPackCheck=j.reviewedPackCheck;
     const draft=j.incomplete||j.protected||j.overflow?.length||j.sections.some(s=>s.review)||j.imageSections?.some(keepImageReading);
     const activity=j.error?'無法讀取':j===running?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
-    b.textContent=j.file.name+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??'?');
+    b.textContent=j.file.name+(recognized?' · 符合公開手冊文字：'+recognized.title:'')+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??'?');
     b.addEventListener('click',()=>{current=j;redraw();openPdfPreview(j,{automatic:true});});
     const x=document.createElement('button');x.className='remove';x.type='button';x.setAttribute('aria-label','移除 '+j.file.name);x.disabled=loading||!!running;x.textContent='移除';x.onclick=()=>{publicCatalog.forget(j.doc?.sections);jobs=jobs.filter(k=>k!==j);if(current===j)current=jobs[0]??null;redraw();};
     li.append(b,x);buttons.push(li);
@@ -502,10 +510,10 @@ async function renderComparisonPage(){
   stage.dataset.ready='false';delete stage.dataset.page;setRegionMode(false);
   $('pdf-compare-note').textContent='正在本機準備第 '+p+' 頁…';
   try{
-    const pdf=await getPdfPreviewOutput(j,p);
+    const pdf=j.reviewedAtlas?{laidOutPages:0}:await getPdfPreviewOutput(j,p);
     if(ticket!==compareTicket||compareJob!==j)return;
     const cs=[document.createElement('canvas'),document.createElement('canvas')];
-    if(!await j.doc.renderComparison(p,cs,pdf.blob))return;
+    if(!(j.reviewedAtlas?await paintAtlasImages(j.reviewedAtlas,p,cs):await j.doc.renderComparison(p,cs,pdf.blob)))return;
     if(ticket!==compareTicket||compareJob!==j)return;
     for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
       cs[i].id=id;$(id).replaceWith(cs[i]);
@@ -518,7 +526,7 @@ async function renderComparisonPage(){
     const pending=Math.max(kept,overflow);
     const caveat='自動翻譯預覽。'+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
     stage.dataset.imagesReady=String(imagesReady);
-    stage.dataset.pageNote=caveat+(j.doc.hasEnglish?'目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。':'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
+    stage.dataset.pageNote=j.reviewedAtlas?'整份 '+j.reviewedAtlas.pages.length+' 頁的已校對圖文對照皆已備妥。':caveat+(j.doc.hasEnglish?'目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。':'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
       (placed?' '+placed+' 處框選補譯已放在原圖旁。':'')+(unplaced?' '+unplaced+' 處補譯未放入 PDF，請看中英對照。':'');
     $('pdf-compare-note').textContent=previewPartial(j,p)+stage.dataset.pageNote;
     setButtons();
@@ -597,7 +605,21 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     if(automatic){
      j.autoOcr=automaticImageReview(j);
-     const keys=await repeatLookupKeys(j,{legacy:true});
+     const standardDefaults=$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length;
+     let visualProof;const prove=()=>visualProof??=reviewedPdfPageProof(file);
+     const approved=standardDefaults&&!j.doc.scannedPages?.length&&j.doc.sections.every(s=>s.units.every(u=>!preserveInstruction(u.text)&&!catalogConflict(u.text,j.docConsumables)))?
+       await applyReviewedResult({source:j.doc.publicManual,sections:j.doc.sections,illustratedPages:j.doc.publicFigurePages??[],prove}):null;
+     if(approved){
+      receipt=approved.body;
+      repairs=approved.repairs;
+      j.autoOcr=false;
+      glossary=j.glossary=activeGlossary(j);
+      j.publicResultRevision=approved.revision;
+      const atlas=await prepareReviewedPreviewAtlas({id:j.doc.publicManual?.id,edition:j.doc.publicManual?.key,pages:j.doc.sections.length,expectedRevision:approved.revision,prove,read:readSiteAtlas});
+      if(atlas?.revision===approved.revision&&await validateAtlasImages(atlas))j.reviewedAtlas=atlas;
+     }
+     j.reviewedPackCheck=j.reviewedAtlas?'atlas':approved?'text':'miss';
+     const keys=approved?[]:await repeatLookupKeys(j,{legacy:true});
      if(keys.length)try{
       const raw=localStorage.getItem(repeatKey);
       const get=k=>{
@@ -683,7 +705,7 @@ async function addFiles(files){
   if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
-    status('已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
+    status(eligible.every(j=>j.publicResultRevision)?'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。':'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     openPdfPreview(current,{automatic:true});return;
   }
   $('repeat-note').textContent=current?.pageReuse?'依頁面內容找到 '+current.pageReuse.count+' 頁可沿用；只重做不同的頁面。':repeatOption.checkbox.checked?'這次未找到相符的暫存，才會處理未有結果的文件。':'同檔暫存未開啟。需要跨次省下翻譯與圖字辨識時，可開啟上方同檔快速再開。';
@@ -743,7 +765,7 @@ async function translateJobs(selection=jobs){
   try{
     for(const j of pending){
       const stamp=activeGlossary(j);
-      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.memoryHits=0;j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;
       $('progress').dataset.reusedBody='0';$('progress').dataset.reusedImages='0';redraw();
       publicCatalog.startFor(j.doc.sections);

@@ -1,4 +1,5 @@
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
+import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfPreviewSession} from './pdf-preview-session.mjs';
 import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
@@ -162,11 +163,12 @@ function presentation(buffer){
  };
 }
 export const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
-async function pdf(buffer,progress,allowOcr){
+async function pdf(buffer,progress,allowOcr,identify){
   const documentBuffer=buffer.slice(0);
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
   const pd=await task.promise;
-  const missing=[],sections=[],illustratedPages=[];
+  const missing=[],sections=[],illustratedPages=[],publicFigurePages=[],sourcePages=[];
+  const recognizePublic=identify&&canIdentifyReviewedPdf(pd.numPages);
   try {
     if(pd.numPages>400)throw Error('PDF 超過 400 頁，請先分冊。');
     for(let p=1;p<=pd.numPages;p++){
@@ -175,6 +177,7 @@ async function pdf(buffer,progress,allowOcr){
       const rotatedPage=(pg.rotate??0)!==0;
       const unsupportedRun=k=>rotatedPage||Math.abs(k.transform[1])>0.2||k.transform[0]<0;
       const raw=await pg.getTextContent();
+      if(recognizePublic)sourcePages.push(normalizeSourcePage({view:pg.view,rotate:pg.rotate,items:raw.items}));
       const units=[];
       let line=[];
       function flush(){
@@ -211,7 +214,11 @@ async function pdf(buffer,progress,allowOcr){
       }
       flush();
       if(!raw.items.some(x=>x.str?.trim()))missing.push(p);
-      if(allowOcr&&rasterBounds(await pg.getOperatorList(),pdfjs.OPS).some(([l,b,r,t])=>r-l>=12&&t-b>=12))illustratedPages.push(p);
+      if(allowOcr||recognizePublic){
+        const raster=rasterBounds(await pg.getOperatorList(),pdfjs.OPS);
+        if(allowOcr&&raster.some(([l,b,r,t])=>r-l>=12&&t-b>=12))illustratedPages.push(p);
+        if(recognizePublic&&raster.some(([l,b,r,t])=>r>l&&t>b))publicFigurePages.push(p);
+      }
       const paragraph=[];
       for(const line of units){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
@@ -362,7 +369,8 @@ async function pdf(buffer,progress,allowOcr){
     return true;
   }
   const closeComparison=preview.close;
-  return {sections,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[],previewPage=null){
+  const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
+  return {sections,publicManual,publicFigurePages,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[],previewPage=null){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
@@ -878,7 +886,7 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false}={
   const digest=identify&&globalThis.crypto?.subtle?crypto.subtle.digest('SHA-256',bytes)
     .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null;
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
-  const d=type==='pdf'?await pdf(bytes,progress,allowOcr):type==='pptx'?presentation(bytes):office(bytes,type);
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify):type==='pptx'?presentation(bytes):office(bytes,type);
   if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&d.scannedPages?.length)))throw Error('沒有可翻譯的文字。');
   if(digest)d.fileDigest=await digest;
   return d;
