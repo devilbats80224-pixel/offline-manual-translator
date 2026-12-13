@@ -12,7 +12,8 @@ import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice} from './image-review.mjs';
-import {openEngine} from './engine.mjs';
+import {openEngine,createAuxiliaryEngine} from './engine.mjs';
+import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
@@ -767,6 +768,26 @@ async function translateJobs(selection=jobs){
   const pending=one?(unresolved.includes(current)?[current]:unresolved.slice(0,1)):unresolved;
   if(!pending.length)return;
   cancelled=false;halt=new AbortController();
+  const signal=halt.signal;
+  let extra=null,extraSession,extraUnavailable=false;
+  const releaseExtra=()=>{extra?.close();extra=null;extraSession=null;};
+  signal.addEventListener('abort',releaseExtra,{once:true});
+  async function translateDraft(text,lane){
+   if(lane===0)return translateOnDemand(text,signal);
+   if(signal.aborted)throw new DOMException('已暫停','AbortError');
+   if(extraUnavailable)throw new SecondaryInferenceError('本機第二引擎不可用。');
+   try{
+    extra??=createAuxiliaryEngine();
+    extraSession??=extra.open();
+    const client=await extraSession;
+    if(signal.aborted)throw new DOMException('已暫停','AbortError');
+    return await client.translate(text,{signal});
+   }catch(error){
+    if(signal.aborted)throw error;
+    extraUnavailable=true;releaseExtra();
+    throw new SecondaryInferenceError('本機第二引擎不可用，改由主要引擎接手。',{cause:error});
+   }
+  }
   try{
     for(const j of pending){
       const stamp=activeGlossary(j);
@@ -806,24 +827,31 @@ async function translateJobs(selection=jobs){
         const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
         let caution=false,review=false;
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
-        for(const u of s.units){
+        async function resolveDraft(u,lane){
           const cacheKey=JSON.stringify([memoryScopeFor(j),chamberScopeFor(j),maintenance,u.text]);
           const conflict=catalogConflict(u.text,j.docConsumables);
           const remembered=conflict?null:findScopedCorrection(corrections,memoryScopeFor(j),u.text);
           const builtinText=conflict?null:builtIn.get(u)??null;
-          if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
+
           const panelLabel=Number.isInteger(s.p)?opticalPanelLabel(pageSources,u.text):null;
           let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>translateOnDemand(x,halt.signal),{maintenanceContext:maintenance,chamberScope:chamberScopeFor(j)}));
+              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,chamberScope:chamberScopeFor(j)}));
             }
             a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution),verifiedProcedure:pieces.length===1&&pieces[0].verifiedProcedure===true};
             const rejected=pieces.find(x=>x.untranslated);
             if(rejected){a.untranslated=true;a.issue=rejected.issue;}
             if(cache.size<15000)cache.set(cacheKey,a);
           }
+          return {u,a,remembered,builtinText};
+        }
+        const parallel=!__LITE__&&!one&&!extraUnavailable&&i>0&&!!j.doc.renderComparison&&
+          allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});
+        const drafts=await runOrderedInference(s.units,resolveDraft,{parallel,signal});
+        for(const {u,a,remembered,builtinText} of drafts){
+          if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
           if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.procedureHits=(j.procedureHits??0)+1;
           if($('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),u.text,terms));
@@ -850,7 +878,7 @@ async function translateJobs(selection=jobs){
     if(one&&pending.some(j=>!finished(j))){status('已完成一頁／區塊。可以存工作快照，或按開始繼續翻下一頁。');return;}
     status((jobs.some(x=>x.doc?.scannedPages?.length)?'已處理文字層；掃描頁另列圖片對照。':jobs.some(x=>x.incomplete)?'文字層已處理，有些片段保留原文待確認。':jobs.length===1?'已處理文字層。':'本批已處理文字層。')+'可切換文件查看，並匯出原格式。');
   }catch(e){status(cancelled||e.name==='AbortError'?'已暫停。保留已完成頁面，可以繼續。':'翻譯未完成：'+e.message+'。已完成部分仍保留。',!cancelled);}
-  finally{running=null;halt=null;persistLearning();redraw();}
+  finally{signal.removeEventListener('abort',releaseExtra);releaseExtra();running=null;halt=null;persistLearning();redraw();}
 }
 $('go').onclick=()=>runBatch(jobs);
 $('stop').onclick=()=>{cancelled=true;publicCatalog.stopPending();halt?.abort();pendingImagePrefetch?.cancel();};

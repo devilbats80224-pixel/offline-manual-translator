@@ -10,3 +10,5 @@ export async function openEngine(progress){
   handle={translate:(text,options)=>translator.translate(text,options)};
   return handle;
 }
+
+export function createAuxiliaryEngine(){throw Error('輕量版沒有第二個翻譯引擎。');}
