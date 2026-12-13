@@ -89,7 +89,7 @@ export function renderCleaningProcedure(input){
  if(reinstall){
   const part=cleaningPart(reinstall[1]),liquid=cleaningLiquid(reinstall[2]),tool=cleaningTool(reinstall[3]);
   if(part&&liquid&&tool&&/chamber$/iu.test(reinstall[1])&&/miraWIPE[®™]?$/iu.test(reinstall[3]))
-   return '升降環正確裝回'+part+'後，用'+liquid+'浸透'+tool+'，再做最後一道擦拭。';
+   return '升降環正確裝回'+part+'後，使用以'+liquid+'浸透的'+tool+'做最後一道擦拭。';
  }
  // Normalized maintenance grammar. Only the roles and conditions explicitly
  // present in the current source are used; no model-specific SKU or recipe.

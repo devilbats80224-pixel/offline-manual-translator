@@ -985,7 +985,7 @@ test('recognized final wipe keeps the consumable, reference chamber and stop con
  const noModel=()=>{throw Error('final-wipe clause unexpectedly invoked inference');};
  const samples=[
   ['Replace residue saturated MiraWIPE® with a fresh MiraWIPE® as needed, and keep wiping the Preclean Chamber until MiraWIPE® no longer removes process film from the chamber.',[/沾滿殘留物/u,/視需要更換/u,/預清洗腔室/u,/直到/u,/製程薄膜/u]],
-  ['When the lift ring has been properly reinstalled into the Preclean Chamber, perform a final wipe using an UPW saturated MiraWIPE®.',[/升降環/u,/裝回/u,/用超純水/u,/最後一道擦拭/u]],
+  ['When the lift ring has been properly reinstalled into the Preclean Chamber, perform a final wipe using an UPW saturated MiraWIPE®.',[/升降環/u,/裝回/u,/使用以超純水（UPW）浸透的超細纖維無塵布（MiraWIPE®）/u,/最後一道擦拭/u]],
  ];
  for(const [src,fields] of samples){
   const a=await renderText(src,fab,noModel);
