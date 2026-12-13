@@ -290,6 +290,7 @@ function showQueue(){
     if(recognized)b.dataset.publicManual=recognized.id;
     if(j.publicResultRevision)b.dataset.publicResult=j.publicResultRevision;
     if(j.reviewedAtlas)b.dataset.publicAtlas=String(j.reviewedAtlas.pages.length);
+    if(j.reviewedPackCheck)b.dataset.reviewedPackCheck=j.reviewedPackCheck;
     const draft=j.incomplete||j.protected||j.overflow?.length||j.sections.some(s=>s.review)||j.imageSections?.some(keepImageReading);
     const activity=j.error?'無法讀取':j===running?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
     b.textContent=j.file.name+(recognized?' · 符合公開手冊文字：'+recognized.title:'')+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??'?');
@@ -617,6 +618,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       const atlas=await prepareReviewedPreviewAtlas({id:j.doc.publicManual?.id,edition:j.doc.publicManual?.key,pages:j.doc.sections.length,expectedRevision:approved.revision,prove,read:readSiteAtlas});
       if(atlas?.revision===approved.revision&&await validateAtlasImages(atlas))j.reviewedAtlas=atlas;
      }
+     j.reviewedPackCheck=j.reviewedAtlas?'atlas':approved?'text':'miss';
      const keys=approved?[]:await repeatLookupKeys(j,{legacy:true});
      if(keys.length)try{
       const raw=localStorage.getItem(repeatKey);

@@ -125,7 +125,12 @@ try {
      assert.equal(workers,0);
      if(atlasMode){assert.equal(await p.locator('[data-public-atlas="'+nPages+'"]').count(),1);assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'0');assert.match(await p.locator('#pdf-compare-note').textContent(),/整份 18 頁/u);}
     }else{
-     await p.waitForFunction(()=>document.querySelector('.doc-tab')&&!document.querySelector('#file').disabled,null,{timeout:15000});
+     // The local fallback may use the browser's built-in model. CI proves
+     // the exact pack was rejected, not how long unrelated inference takes.
+     await p.locator('.doc-tab[data-reviewed-pack-check="miss"]').waitFor({timeout:15000}).catch(async e=>{
+      const status=await p.locator('#status').textContent();
+      throw new Error(label+' expected a completed rejection before prebuilt asset fetch; actual status: '+status,{cause:e});
+     });
      assert.equal(await p.locator('[data-public-result]').count(),0);
     }
     assert.equal(network,0);
