@@ -20,7 +20,7 @@ import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,workspaceName} from './workspace.mjs';
-import {repeatKey,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
+import {repeatKey,repeatKeyCandidates,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -171,22 +171,29 @@ const termsFor=(j,stamp=activeGlossary(j))=>{
  return terms;
 };
 const repeatOption=storageOption('repeat-enabled',repeatKey);
-repeatOption.checkbox.onchange=()=>{
+repeatOption.checkbox.onchange=async()=>{
  repeatOption.write();
  $('repeat-note').textContent=repeatOption.checkbox.checked?'已開啟同檔快速再開。':'停止暫存；要刪掉既有資料請按清除。';
+ if(!repeatOption.checkbox.checked)return;
+ let added=0;
+ for(const j of jobs)if(await saveRepeat(j,{fromSnapshot:true}))added++;
+ if(added&&repeatOption.checkbox.checked)$('repeat-note').textContent='已把目前完成的 '+added+' 份結果存到這個瀏覽器。';
 };
 $('repeat-clear').onclick=()=>{
  try{localStorage.removeItem(repeatKey);$('repeat-note').textContent='已清除這個瀏覽器的同檔暫存。';}
  catch{$('repeat-note').textContent='瀏覽器沒有開放清除暫存。';}
 };
-async function repeatLookupKey(j){
- const revision=document.querySelector('meta[name="paperflow-build"]')?.content;
- if(!$('repeat-enabled').checked||!j.doc.fileDigest||!revision||!globalThis.crypto?.subtle)return null;
+async function repeatLookupKeys(j,{legacy=false}={}){
+ const recipe=document.querySelector('meta[name="paperflow-build"]')?.content;
+ if(!$('repeat-enabled').checked||!j.doc.fileDigest||!recipe||!globalThis.crypto?.subtle)return [];
+ const legacyRecipe=legacy?document.querySelector('meta[name="paperflow-legacy-recipe"]')?.content:'';
  try{
-  const values=[revision,j.doc.fileDigest,scopeFor(j),activeGlossary(j),catalogStamp(j.docConsumables),serializeCorrections(corrections),__LITE__?navigator.userAgent:''];
-  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(values)));
-  return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
- }catch{return null;}
+  return await repeatKeyCandidates({recipe,fileDigest:j.doc.fileDigest,scope:scopeFor(j),
+   glossary:activeGlossary(j),catalog:catalogStamp(j.docConsumables),corrections:serializeCorrections(corrections),
+   reviewed:catalogStamp(j.reviewedTerms),liteAgent:__LITE__?navigator.userAgent:'',
+   sourceLayout:JSON.stringify([automaticImageReview(j),j.doc.illustratedPages,j.doc.sections.map(s=>[s.label,s.units.map(u=>u.text)])])
+  },{legacyRecipe});
+ }catch{return [];}
 }
 const automaticImageReview=j=>!__LITE__&&!!j.doc?.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);
 const readyDocument=j=>Boolean(j?.doc&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
@@ -195,7 +202,7 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
  if(fromSnapshot&&automaticImageReview(j)&&!ocrReady(j))return false;
  const stamp=activeGlossary(j);
  if(j.doc.hasEnglish!==false&&j.glossary!==stamp||(j.autoOcr||fromSnapshot&&ocrReady(j))&&j.imageGlossary!==stamp)return;
- const key=await repeatLookupKey(j);
+ const [key]=await repeatLookupKeys(j);
  if(!key||!repeatOption.checkbox.checked)return;
  try{
   const old=localStorage.getItem(repeatKey)??'';
@@ -498,7 +505,10 @@ async function ensureEngine(){
   if(session)return session;
   if(engineBoot)return engineBoot;
   const start=(async()=>{
-    const candidate=await openEngine((phase,name)=>{if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);});
+    const candidate=await openEngine((phase,name)=>{
+      if(/^(?:module-import|runtime-module-ready|reopened-worker|inference-retry|asset-[a-z0-9.-]{1,55}|unpacked-[a-z0-9.-]{1,55})$/u.test(phase))$('status').dataset.enginePhase=phase;
+      if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);
+    });
     const test=await candidate.translate('Safety check');
     if(!/[\u3400-\u9fff]/u.test(test))throw Error('本機引擎試譯未回傳中文。');
     session=candidate;
@@ -537,14 +547,21 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     if(automatic){
      j.autoOcr=automaticImageReview(j);
-     const key=await repeatLookupKey(j);
-     if(key)try{
-      const hit=inflateRepeat(readRepeatCache(localStorage.getItem(repeatKey),key),j.doc.sections);
+     const keys=await repeatLookupKeys(j,{legacy:true});
+     if(keys.length)try{
+      const raw=localStorage.getItem(repeatKey);
+      for(const [x,key] of keys.entries()){
+       const entry=readRepeatCache(raw,key),hit=inflateRepeat(entry,j.doc.sections);
       if(hit&&(j.doc.hasEnglish===false||hit.body.length===j.doc.sections.length)&&
          (!j.autoOcr||hit.images.length===j.doc.sections.length)&&
          hit.images.every((x,i)=>j.doc.scanIllustrations&&x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))){
         receipt=hit.body;imageSections=hit.images;repairs=hit.repairs??[];
         glossary=imageGlossary=activeGlossary(j);j.glossary=glossary;j.resumed=true;
+        // A compatible old entry is copied locally to the semantic key.
+        // Do not let denied storage or quota force a retranslation.
+        if(x&&repeatOption.checkbox.checked)try{localStorage.setItem(repeatKey,writeRepeatCache(raw,keys[0],entry));}catch{}
+        break;
+       }
       }
      }catch{}
     }
@@ -602,6 +619,7 @@ async function addFiles(files){
     status('已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     openPdfPreview(current,{automatic:true});return;
   }
+  $('repeat-note').textContent=repeatOption.checkbox.checked?'這次未找到相符的暫存，才會處理未有結果的文件。':'同檔暫存未開啟。需要跨次省下翻譯與圖字辨識時，可開啟上方同檔快速再開。';
   await runBatch(eligible);
 }
 async function runBatch(eligible){

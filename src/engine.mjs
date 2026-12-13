@@ -92,6 +92,14 @@ function usesWebKit(){
  const ua=globalThis.navigator?.userAgent??'';
  return /AppleWebKit/iu.test(ua)&&(/iPhone|iPad|iPod/iu.test(ua)||!/Chrome|Chromium|Edg|OPR/iu.test(ua));
 }
+function serializeAssetReads(read){
+ let tail=Promise.resolve();
+ return name=>{
+  const next=tail.then(()=>read(name));
+  tail=next.catch(()=>{});
+  return next;
+ };
+}
 async function startLocalFallback(progress,epoch){
  const elements=new Map(Array.from(document.querySelectorAll('script[data-resource]'),e=>[e.dataset.resource,e]));
  let idleTimer=null,hardTimer=null,expired=false,lastPhase='module-import',invalidate;
@@ -107,7 +115,8 @@ async function startLocalFallback(progress,epoch){
   idleTimer=setTimeout(()=>expire('idle'),22000);
   progress?.(phase,name);
  };
- const load=async name=>{
+ const load=serializeAssetReads(async name=>{
+  if(expired||epoch!==pageEpoch)throw Error('本機翻譯啟動已取消。');
   const e=elements.get(name);
   if(!e)throw Error('內嵌翻譯資源無法載入。');
   const marker=name.replace(/[^a-z0-9.-]/giu,'-');
@@ -116,7 +125,7 @@ async function startLocalFallback(progress,epoch){
   const result=new Uint8Array(await new Response(new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   advance('unpacked-'+marker);
   return result;
- };
+ });
  advance('module-import');
  hardTimer=setTimeout(()=>expire('limit'),52000);
  const loadHere=(async()=>{
@@ -137,14 +146,9 @@ function prepare(progress){
  if(ready)return ready;
  const epoch=pageEpoch;
  const loading=(async()=>{
-  // On a same-tab WebKit reload, starting a new worker and then
-  // compiling the in-page fallback can contend with the closing page's
-  // model. Use a single offline engine path. This stores no document data.
-  if(reopenedWebKit()){
-   progressReporter=progress;
-   progress?.('reopened-local','重新開啟頁面，使用單一本機翻譯引擎');
-   return startLocalFallback(progress,epoch);
-  }
+  // Reopening WebKit must not run WASM inference on the page's UI thread.
+  // Start one worker; retain the existing bounded recovery if it goes silent.
+  if(reopenedWebKit())progress?.('reopened-worker','重新開啟頁面，使用本機背景翻譯引擎');
   try{return await startAttempt(progress);}
   catch(e){
    if(e.code!==silenceCode||epoch!==pageEpoch)throw e;
