@@ -63,7 +63,7 @@ async function verifyCatalogReuse(pg,seen){
   }
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   const after=seen.length;
-  if(process.env.TEST_FORCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.setItem('test-catalog-next-page','true'));
+  if(process.env.TEST_FORCE_RETRY==='1'||process.env.TEST_FORCE_INFERENCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.setItem('test-catalog-next-page','true'));
   await pg.reload({timeout:90000});
   await pg.locator('#public-research summary').click();
   console.log(device+': reload-complete');
@@ -79,10 +79,12 @@ async function verifyCatalogReuse(pg,seen){
     if(document.querySelector('.doc-tab')&&/讀到 [0-9]+ 份|正在讀本檔案內嵌|本機翻譯已啟用/u.test(status?.textContent??''))emit('second-import-ready');
     if(document.querySelector('#public-catalog-results')?.textContent.includes('HT4580D')&&document.querySelector('#public-manual-results a'))emit('second-catalog-readback');
     if(status?.textContent.includes('本機翻譯已啟用'))emit('second-wasm-ready');
+    if(status?.textContent.includes('未回傳譯文，切換本機備援'))emit('second-inference-fallback');
     if(document.querySelector('#results pre[data-side=translation]'))emit('second-first-result');
     if(status?.dataset.bad==='true')emit('second-app-error');
    };
    new MutationObserver(sample).observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['data-bad','data-stage']});
+   for(const seconds of [5,15,30,50])setTimeout(()=>emit('second-heartbeat-'+seconds),1000*seconds);
   },tracePrefix));
   await bounded('second-file-set',25000,()=>pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:secondPdf},{timeout:20000}));
   phase('second-file-accepted');
@@ -94,11 +96,13 @@ async function verifyCatalogReuse(pg,seen){
    const t=el.textContent??'';
    return t.includes('啟動未回應')?'embedded-model-start-timeout:'+(/（([a-z0-9.-]{1,75})）/u.exec(t)?.[1]??'unknown'):
       t.includes('試譯未回傳中文')?'engine-probe-did-not-return-chinese':
+      t.includes('已啟動，但譯文未回傳')?'embedded-worker-inference-no-reply':
       t.includes('執行緒無法啟動')?'translation-worker-start-failure':
       t.includes('The I/O read operation failed')?'local-file-io':'unclassified-app-error';
   });
   assert.equal(terminal,null,'重開後的本機翻譯應完成；第一個可確認的失敗階段：'+terminal);
-  if(process.env.TEST_FORCE_RETRY==='1')assert.ok(await pg.evaluate(()=>sessionStorage.getItem('test-catalog-next-page')==='true'));
+  if(process.env.TEST_FORCE_INFERENCE_RETRY==='1')assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-inference-silenced')),'yes','the candidate really had to recover the first lost post-probe inference');
+ if(process.env.TEST_FORCE_RETRY==='1')assert.ok(await pg.evaluate(()=>sessionStorage.getItem('test-catalog-next-page')==='true'));
   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
@@ -124,6 +128,24 @@ try{
   };
   window.setTimeout=(fn,ms,...args)=>{
    if(ms===20000&&!shortened){shortened=true;return nativeTimeout(fn,100,...args);}
+   return nativeTimeout(fn,ms,...args);
+  };
+ });
+ if(process.env.TEST_FORCE_INFERENCE_RETRY==='1')await ctx.addInitScript(()=>{
+  if(sessionStorage.getItem('test-catalog-next-page')!=='true')return;
+  const NativeWorker=window.Worker, nativeTimeout=window.setTimeout;
+  let injected=false, shortened=false;
+  window.Worker=class extends NativeWorker{
+   postMessage(message,...rest){
+    if(!injected&&message?.type==='translate'&&message?.text!=='Safety check'){
+     injected=true;sessionStorage.setItem('test-inference-silenced','yes');
+     console.info('CATALOG_REUSE_STAGE:forced-silent-after-wasm-ready');return;
+    }
+    super.postMessage(message,...rest);
+   }
+  };
+  window.setTimeout=(fn,ms,...args)=>{
+   if(!shortened&&ms>12500&&ms<14000){shortened=true;return nativeTimeout(()=>{console.info('CATALOG_REUSE_STAGE:forced-inference-timer-fired');fn(...args);},150);}
    return nativeTimeout(fn,ms,...args);
   };
  });
