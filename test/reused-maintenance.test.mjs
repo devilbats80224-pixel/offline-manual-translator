@@ -61,3 +61,47 @@ test('reference-only models, different wafer sizes and suffixes do not import sc
  assert.ok(reviewedCorpusTerms(doc('AMAT 200MM HDP Chamber PM')).has('ht4536d-10-1'));
  assert.ok(reviewedCorpusTerms(doc('AMAT 5500 TxZ Chamber PM')).has('heater well'));
 });
+
+test('remaining reviewed records attach exact scoped vocabulary without borrowing another model or part suffix',async()=>{
+ const {reviewedCorpusTerms,verifiedCorpusTermCount}=await import('../src/verified-corpus-terms.mjs');
+ const doc=(...units)=>[{units:units.map(text=>({text}))}];
+ const degas=reviewedCorpusTerms(doc('AMAT ENDURA®* PVD DEGAS CHAMBER'));
+ assert.equal(degas.get('degas heater lift ring'),'除氣加熱器升降環');
+ assert.equal(degas.get('ht1732'),'UltraSOLV® 清潔拭子');
+ assert.equal(degas.get('ht1732-50'),undefined);
+ assert.equal(reviewedCorpusTerms(doc('AMAT ENDURA PVD Preclean Chamber')).size,0);
+ const amat=reviewedCorpusTerms(doc('AMAT P5000 CVD CHAMBER'));
+ assert.notEqual(amat.get('ht4536d-10'),amat.get('ht4536ds-10'),'Separate exact IDs must never substitute for one another');
+ assert.equal(amat.get('ht4540s-10'),'400 號開槽式碳化矽研磨墊');
+ const tel=reviewedCorpusTerms(doc('TEL OXS ETCH'));
+ assert.equal(tel.get('ht5723b-1'),'MiraWIPE® 大型無塵擦拭布','Do not choose a size when the source gives conflicting dimensions');
+ assert.equal(tel.get('ht5291k-5'),'黑色 PolyCHECK® 檢查用擦拭布');
+ assert.equal(tel.get('ht4580dw-1'),'800 號鑽石研磨帶');
+ assert.equal(reviewedCorpusTerms(doc('TEL OXS','AMAT P5000 CVD')).size,0);
+ const lam=reviewedCorpusTerms(doc('Lam Rainbow 9600 Metal Etch System'));
+ assert.equal(lam.get('exit load lock'),'出口裝載室');
+ assert.equal(lam.get('ht4528d-10-1'),undefined,'MIT operator vocabulary cannot bring in another vendor PM kit');
+ assert.equal(verifiedCorpusTermCount,214);
+});
+
+test('embedded part names do not attach to a prefix of another part number',async()=>{
+ const {tokens}=await import('../src/core.mjs');
+ const found=tokens('Use HT1732-50 with HT1732 and HT4536D-10-1.',new Map([['ht1732','拭子'],['ht4536d-10','360 號研磨墊']]));
+ assert.deepEqual(found.map(x=>x.value),['HT1732-50','拭子（HT1732）','HT4536D-10-1']);
+});
+
+test('exact scoped labels from the added manuals render without a model',async()=>{
+ const {reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs');
+ const {renderText}=await import('../src/core.mjs');
+ const fixtures=[
+  ['AMAT ENDURA®* PVD DEGAS CHAMBER','Degas Heater Lift Ring',/除氣加熱器.*升降環/u],
+  ['AMAT P5000 CVD CHAMBER','HT4540S-10',/400 號開槽式碳化矽研磨墊/u],
+  ['TEL OXS ETCH','HT5291K-5',/黑色 PolyCHECK® 檢查用擦拭布/u],
+  ['Lam Rainbow 9600 Metal Etch System','Exit Load Lock',/出口裝載室/u]
+ ];
+ for(const [head,source,expected] of fixtures){
+   const terms=reviewedCorpusTerms([{units:[{text:head}]}]);
+   const r=await renderText(source,terms,()=>{throw Error('exact known label tried to load a model: '+source);});
+   assert.match(r.text,expected);
+ }
+});
