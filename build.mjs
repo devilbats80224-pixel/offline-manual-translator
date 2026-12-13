@@ -15,8 +15,8 @@ const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 let shell=await readFile('src/shell.html','utf8');
 if(lite)shell=shell.replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','公司瀏覽器輕量版。工具不附模型，只用公司 Chrome 已經準備好的英翻繁中語言包。文件不外傳。');
 const entries={
-  'runtime.mjs':'node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs',
-  'runtime.wasm':'node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm',
+  'runtime.mjs':'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
+  'runtime.wasm':'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
   ...Object.fromEntries(['config.json','generation_config.json','tokenizer.json','tokenizer_config.json','special_tokens_map.json','onnx/encoder_model_quantized.onnx','onnx/decoder_model_merged_quantized.onnx'].map(x=>[x,'model-cache/'+x])),
 };
 const lock=lite?{}:JSON.parse(await readFile('assets.sha256.json','utf8'));
@@ -43,7 +43,7 @@ const a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('
 if(a<0||b<=a)throw Error('PDF 圖字比對指紋範圍不符');
 const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,
  lock,ocrAssets,semanticFiles,portions,layout.slice(a,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
-const auditedLegacyRecipe='61b6a2e8c3775c2014ac56a352b5d5684eb3bbacf241b97d3619a2317d897a29'; // Freezes the specifically audited full v2 migration scope.
+const auditedLegacyRecipe='65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
 await mkdir('dist',{recursive:true});
 const t=await open(lite?'dist/維修手冊_輕量翻譯.html':'dist/維修手冊_離線翻譯.html','w');

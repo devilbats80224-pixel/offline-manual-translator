@@ -143,13 +143,38 @@ test('WebKit retries an unanswered translation once in the independent local run
  assert.equal(fallbackStarts(),1);
 });
 
-test('WebKit page reload uses one already-proved in-page offline engine and skips a competing worker compile',async()=>{
+test('WebKit same-tab reload keeps inference off the page and never starts a second engine on success',async()=>{
  const c=context(true,{reopened:true});
  const phases=[];
- const a=c.load((phase)=>phases.push(phase)),b=c.load();
- assert.equal(c.workers.length,0,'A same-tab reload must not start the old and new engine paths back to back');
- assert.equal(await a,await b);
- assert.equal(c.fallbackStarts(),1);
- assert.equal(await (await a).translate('scan bounds'),'本機：scan bounds');
- assert.ok(phases.includes('reopened-local'));
+ const a=c.load(phase=>phases.push(phase)),b=c.load();
+ assert.equal(c.workers.length,1,'A WebKit reload must be able to keep inference off its UI thread');
+ const owner=c.workers[0],prep=owner.sent.shift().m;
+ owner.emit({type:'result',id:prep.id,value:true});
+ const session=await a;assert.equal(await b,session);
+ const translation=session.translate('scan bounds');
+ await Promise.resolve();
+ const call=owner.sent.shift().m;
+ assert.equal(call.type,'translate');
+ owner.emit({type:'result',id:call.id,value:'掃描範圍'});
+ assert.equal(await translation,'掃描範圍');
+ assert.equal(c.fallbackStarts(),0);
+ assert.ok(phases.includes('reopened-worker'));
+});
+
+test('in-page WebKit fallback decompresses one embedded asset at a time',async()=>{
+ const source=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('function serializeAssetReads('),end=source.indexOf('async function startLocalFallback');
+ assert.ok(start>=0&&end>start);
+ const serialize=runInNewContext(source.slice(start,end)+'\nserializeAssetReads;');
+ const begun=[];let release;
+ const read=serialize(async asset=>{
+  begun.push(asset);
+  if(asset==='encoder')await new Promise(r=>{release=r;});
+  return asset;
+ });
+ const one=read('encoder'),two=read('decoder');
+ await Promise.resolve();
+ assert.deepEqual(begun,['encoder']);
+ release();assert.deepEqual(await Promise.all([one,two]),['encoder','decoder']);
+ assert.deepEqual(begun,['encoder','decoder']);
 });

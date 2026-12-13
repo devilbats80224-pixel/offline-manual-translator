@@ -81,11 +81,13 @@ async function verifyCatalogReuse(pg,seen){
     if(document.querySelector('#public-catalog-results')?.textContent.includes('HT4580D')&&document.querySelector('#public-manual-results a'))emit('second-catalog-readback');
     if(status?.textContent.includes('本機翻譯已啟用'))emit('second-wasm-ready');
     if(status?.textContent.includes('未回傳譯文，切換本機備援'))emit('second-inference-fallback');
-    if(status?.textContent.includes('使用單一本機翻譯引擎')){sessionStorage.setItem('test-reopened-local-observed','yes');emit('second-reopened-local');}
+    if(status?.textContent.includes('使用本機背景翻譯引擎')){sessionStorage.setItem('test-reopened-worker-observed','yes');emit('second-reopened-worker');}
     if(document.querySelector('#results pre[data-side=translation]'))emit('second-first-result');
     if(status?.dataset.bad==='true')emit('second-app-error');
+    const phase=status?.dataset.enginePhase;
+    if(/^(?:module-import|runtime-module-ready|reopened-worker|inference-retry|asset-[a-z0-9.-]{1,55}|unpacked-[a-z0-9.-]{1,55})$/u.test(phase??''))emit('second-engine-'+phase);
    };
-   new MutationObserver(sample).observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['data-bad','data-stage']});
+   new MutationObserver(sample).observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['data-bad','data-stage','data-engine-phase']});
    for(const seconds of [5,15,30,50])setTimeout(()=>emit('second-heartbeat-'+seconds),1000*seconds);
   },tracePrefix));
   await bounded('second-file-set',25000,()=>pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:secondPdf},{timeout:20000}));
@@ -106,7 +108,7 @@ async function verifyCatalogReuse(pg,seen){
   });
   assert.equal(terminal,null,'重開後的本機翻譯應完成；第一個可確認的失敗階段：'+terminal);
   if(device==='ios-webkit'&&process.env.TEST_FORCE_RETRY!=='1'&&process.env.TEST_FORCE_INFERENCE_RETRY!=='1')
-   assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-reopened-local-observed')),'yes','The iPhone same-tab reopen must use the one-runtime path');
+   assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-reopened-worker-observed')),'yes','The iPhone same-tab reopen must start translation off the UI thread');
   if(process.env.TEST_FORCE_INFERENCE_RETRY==='1')assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-inference-silenced')),'yes','the candidate really had to recover the first lost post-probe inference');
  if(process.env.TEST_FORCE_RETRY==='1')assert.ok(await pg.evaluate(()=>sessionStorage.getItem('test-catalog-next-page')==='true'));
   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');

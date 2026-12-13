@@ -11,7 +11,7 @@ export async function loadWasmEngine(load,resources,progress) {
   const raw=new TextDecoder().decode(await load('runtime.mjs'));
   // A blob module cannot resolve a relative URL against its own origin.
   // Bind this pinned Emscripten asset to its embedded binary, not the file system or network.
-  const locator='new URL("ort-wasm-simd-threaded.jsep.wasm",import.meta.url)';
+  const locator='new URL("ort-wasm-simd-threaded.wasm",import.meta.url)';
   if(raw.split(locator).length!==2)throw Error('翻譯引擎版本的內嵌路徑不符。');
   const asm=raw.replace(locator,'new URL('+JSON.stringify(wasmURL)+')');
   const wasmJS=URL.createObjectURL(new Blob([asm],{type:'text/javascript'}));
