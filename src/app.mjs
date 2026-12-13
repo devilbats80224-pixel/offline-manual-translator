@@ -1,3 +1,4 @@
+import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
 import {semiconductorNames} from './semiconductor-names.mjs';
 import {chamberContexts,detectDocumentChamber} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -617,15 +618,17 @@ async function translateJobs(selection=jobs){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];
         const pageSources=s.units.map(u=>u.text),maintenance=maintenanceContext(pageSources);
+        const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
         let caution=false,review=false;
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         for(const u of s.units){
           const cacheKey=JSON.stringify([memoryScopeFor(j),chamberScopeFor(j),maintenance,u.text]);
           const conflict=catalogConflict(u.text,j.docConsumables);
           const remembered=conflict?null:findScopedCorrection(corrections,memoryScopeFor(j),u.text);
-          if(remembered!==null)j.memoryHits=(j.memoryHits??0)+1;
+          const builtinText=conflict?null:builtIn.get(u)??null;
+          if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
           const panelLabel=Number.isInteger(s.p)?opticalPanelLabel(pageSources,u.text):null;
-          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
+          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
