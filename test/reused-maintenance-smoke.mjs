@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
 assert.ok(['desktop','ios-webkit','android-chromium'].includes(selected),'Expected an explicit supported profile, received '+JSON.stringify(selected));
@@ -66,7 +66,37 @@ try{
   expected.forEach(re=>assert.match(text,re,head));
   if(head.startsWith('TEL'))assert.doesNotMatch(text,/2[24]\s*[×x]\s*44/u,'Never invent or resolve conflicting cloth sizes');
  }
- assert.deepEqual(requests,[]);
+ // Prove a byte-different re-save reuses the result and a one-page
+ // visual edit cannot reuse the old page. No production manuals in CI.
+ await p.locator('.remove').first().click();
+ await p.locator('#repeat-enabled').check();
+ const four=await PDFDocument.create(),h=await four.embedFont(StandardFonts.Helvetica);
+ for(let i=0;i<4;i++){
+  const pg=four.addPage([960,300]);
+  pg.drawText('Insert the HT1732 UltraSOLV® swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater (See Fig '+(i+8)+').',{x:35,y:255,size:12,font:h});
+ }
+ const inFile={name:'seed.pdf',mimeType:'application/pdf',buffer:Buffer.from(await four.save())};
+ await p.locator('#file').setInputFiles(inFile);
+ await p.waitForFunction(()=>JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')||'{}').rows?.some(r=>r.pageProof?.keys?.length===4),null,{timeout:25000});
+ await p.locator('.remove').first().click();
+ four.setSubject('New producer metadata only');
+ const repacked=Buffer.from(await four.save());
+ assert.notDeepEqual(repacked,inFile.buffer);
+ await p.locator('#file').setInputFiles({...inFile,name:'same-page-content.pdf',buffer:repacked});
+ await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已沿用'),null,{timeout:25000});
+ await p.locator('.remove').first().click();
+ const edited=await PDFDocument.load(repacked);
+ edited.getPages()[2].drawRectangle({x:70,y:30,width:28,height:18,color:rgb(1,0,0)});
+ const editedBytes=Buffer.from(await edited.save());
+ assert.notDeepEqual(editedBytes,repacked);
+ await p.locator('#file').setInputFiles({...inFile,name:'one-page-edited.pdf',buffer:editedBytes});
+ await p.waitForFunction(()=>document.querySelector('#progress').dataset.reusedBody==='3'&&document.querySelector('#count').textContent.includes('4 / 4'),null,{timeout:25000}).catch(async error=>{
+   const phase=await p.locator('#status').textContent().catch(()=> 'unavailable');
+   const pageReuse=await p.locator('#repeat-note').textContent().catch(()=> 'unavailable');
+   throw new Error('expected 3 of 4 unchanged pages to reuse; '+pageReuse+'; phase='+phase,{cause:error});
+ });
+ assert.match(await p.locator('#repeat-note').textContent(),/3 頁可沿用/u);
+  assert.deepEqual(requests,[]);
  assert.deepEqual(errors,[]);
  console.log('Verified cleaning phrases: '+selected+', new PDF, all 3 translations reused, '+Math.round(performance.now()-t)+' ms, zero model initialization and network requests');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

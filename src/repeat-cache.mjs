@@ -39,10 +39,43 @@ export function inflateRepeat(entry,sections){
   return {body,images,...(repairs.length?{repairs}:{})};
  }catch{return null;}
 }
-export function readRepeatCache(raw,key){return rows(raw).find(x=>x.key===key)?.value??null;}
-export function writeRepeatCache(raw,key,value){
+const aliasesOf=row=>Array.isArray(row?.aliases)?row.aliases.slice(0,2).filter(validKey):[];
+export const hasRepeatAliases=raw=>rows(raw).some(x=>aliasesOf(x).length);
+export function readRepeatCache(raw,key){
+ if(!validKey(key))return null;
+ const entries=rows(raw);
+ return (entries.find(x=>x.key===key)??entries.find(x=>aliasesOf(x).includes(key)))?.value??null;
+}
+export async function repeatPageProofs(context,pages,sections){
+ if(!Array.isArray(pages)||!pages.length||pages.length!==sections.length)return null;
+ const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x)))),b=>b.toString(16).padStart(2,'0')).join('');
+ const scope=await digest(['page-content-v1',context]);
+ const keys=await Promise.all(pages.map((page,i)=>digest([i+1,page,sections[i].label,sections[i].units.map(u=>u.text)])));
+ return {scope,keys};
+}
+const checkedProof=p=>p&&validKey(p.scope)&&Array.isArray(p.keys)&&p.keys.length>0&&p.keys.length<=120&&p.keys.every(validKey)?{scope:p.scope,keys:p.keys}:null;
+export function findRepeatPages(raw,proof){
+ const current=checkedProof(proof);
+ if(!current)return null;
+ let best=null;
+ for(const row of rows(raw)){
+  const prior=checkedProof(row.pageProof);
+  if(!prior||prior.scope!==current.scope||prior.keys.length!==current.keys.length||
+     !Array.isArray(row.value?.images)||!Array.isArray(row.value?.body))continue;
+  const match=current.keys.flatMap((key,i)=>prior.keys[i]===key?[i]:[]);
+  // Don't infer related editions from a single common cover or blank page.
+  if(match.length<Math.max(2,Math.ceil(current.keys.length*.70)))continue;
+  if(!best||best.match.length<match.length)best={match,value:row.value};
+ }
+ return best;
+}
+export function writeRepeatCache(raw,key,value,{aliases=[],pageProof=null}={}){
  if(!validKey(key))throw Error('Invalid receipt key');
- const entries=[{key,value},...rows(raw).filter(x=>x.key!==key)].slice(0,maxRows);
+ const compatible=[...new Set(aliases.filter(x=>validKey(x)&&x!==key))].slice(0,2);
+ const proof=checkedProof(pageProof);
+ const entries=[{key,value,...(compatible.length?{aliases:compatible}:{}),...(proof?{pageProof:proof}:{})},...rows(raw).filter(x=>
+  x.key!==key&&!compatible.some(a=>a===x.key||aliasesOf(x).includes(a))
+ )].slice(0,maxRows);
  while(entries.length){
    const out=JSON.stringify({schema,rows:entries});
    if(out.length<=maxChars)return out;
