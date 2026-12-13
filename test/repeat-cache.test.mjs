@@ -29,3 +29,16 @@ test('same-file reuse keeps approved local region notes without changing older r
  assert.equal(inflateRepeat({...value,repairs:[{...repairs[0],page:2}]},sections),null);
  assert.deepEqual(inflateRepeat(packRepeat(body,images),sections),{body,images});
 });
+
+test('cache compatibility tracks semantics and applicable inputs, and migrates only the audited exact Endura file',async()=>{
+ const {repeatKeyCandidates,legacyRepeatRevisions}=await import('../src/repeat-cache.mjs');
+ const audit='bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67';
+ const recipe='8'.repeat(64), args={recipe,fileDigest:audit,scope:'Endura',glossary:'verified',catalog:'[]',corrections:'[]',reviewed:'[]',sourceLayout:'pages',liteAgent:''};
+ const x=await repeatKeyCandidates(args,{legacyRecipe:recipe});
+ assert.equal(x.length,1+legacyRepeatRevisions.length);
+ assert.equal(new Set(x).size,x.length);
+ for(const k of ['scope','glossary','catalog','corrections','reviewed','sourceLayout','recipe','fileDigest'])
+  assert.notEqual((await repeatKeyCandidates({...args,[k]:'other'}))[0],x[0],k);
+ assert.equal((await repeatKeyCandidates({...args,fileDigest:'7'.repeat(64)},{legacyRecipe:recipe})).length,1);
+ assert.equal((await repeatKeyCandidates(args,{legacyRecipe:'7'.repeat(64)})).length,1);
+});

@@ -27,9 +27,24 @@ const ocrAssets={
  'eng.gz':'45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91',
  'NOTICE.txt':'7920cb52664c4cd1496c4fe4976efc60d957fd2e8286d14140a0b67bdb824713',
 };
-// The cache identity changes with the compiled application and pinned models.
-const recipe=createHash('sha256').update(out.outputFiles[0].contents).update(translationWorker?.outputFiles[0].contents??'').update(JSON.stringify([lock,ocrAssets])).digest('hex');
-shell=shell.replace('@@REPEAT_BUILD@@',recipe);
+// Identity follows extraction, translation and OCR semantics, not the
+// compiled application, CSS, launch/recovery or PDF preview/paint code.
+const semanticFiles=[
+ 'read','core','glossary','translation-quality','translation-memory','chamber-context',
+ 'cleaning-context','contextual-terms','document-consumables','document-profile',
+ 'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-patterns',
+ 'narrative-zh','ocr-coverage','ocr-engine','pdf-grouping','pdf-local-codecs','pdf-style','procedure-zh',
+ 'process-coverage','public-catalog','region-repair','reviewed-pdf-reuse','semiconductor-names',
+ 'supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
+];
+const portions=await Promise.all(semanticFiles.map(n=>readFile('src/'+n+'.mjs','utf8')));
+const layout=await readFile('src/layout.mjs','utf8');
+const a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('  async function regionCanvas(');
+if(a<0||b<=a)throw Error('PDF 圖字比對指紋範圍不符');
+const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,
+ lock,ocrAssets,semanticFiles,portions,layout.slice(a,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
+const auditedLegacyRecipe='61b6a2e8c3775c2014ac56a352b5d5684eb3bbacf241b97d3619a2317d897a29'; // Freezes the specifically audited full v2 migration scope.
+shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
 await mkdir('dist',{recursive:true});
 const t=await open(lite?'dist/維修手冊_輕量翻譯.html':'dist/維修手冊_離線翻譯.html','w');
 try{
