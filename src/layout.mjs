@@ -1,3 +1,4 @@
+import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {pdfPreviewSession} from './pdf-preview-session.mjs';
 import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
@@ -361,13 +362,13 @@ async function pdf(buffer,progress,allowOcr){
     return true;
   }
   const closeComparison=preview.close;
-  return {sections,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[]){
+  return {sections,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[],previewPage=null){
     const out=await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
     try {
       const sourceDoc=await renderTask.promise;
-      for(const s of sections) {
+      for(const s of pdfPreviewSections(sections,previewPage)) {
         const page=out.getPage(s.p-1),v=s.view.viewBox;
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,labelBoxes=notes?.labelBoxes??[];
         const manual=repairs.filter(r=>r.page===s.p);
@@ -866,7 +867,7 @@ async function pdf(buffer,progress,allowOcr){
         originalPage.cleanup();
       }
     }finally{await renderTask.destroy();}
-    return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout};
+    return {blob:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,laidOutPages:previewPage===null?sections.length:1};
   }};
 }
 export async function openLayout(file,progress,{allowOcr=false,identify=false}={}){

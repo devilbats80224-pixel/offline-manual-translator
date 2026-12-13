@@ -100,6 +100,17 @@ try{
  assert.notDeepEqual(repacked,inFile.buffer);
  await p.locator('#file').setInputFiles({...inFile,name:'same-page-content.pdf',buffer:repacked});
  await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已沿用'),null,{timeout:25000});
+ // Cached body and figures must prepare only the selected preview page, not the whole PDF.
+ await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
+ assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','first preview must not re-layout the full export');
+ await p.locator('#pdf-compare-page').selectOption('4');
+ await p.locator('#pdf-compare-stage[data-ready="true"][data-page="4"]').waitFor({timeout:15000});
+ assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','page changes only lay out the selected page');
+ const download=p.waitForEvent('download',{timeout:22000});
+ await p.locator('#save').click();
+ const translated=await PDFDocument.load(await (await import('node:fs/promises')).readFile(await (await download).path()));
+ assert.equal(translated.getPageCount(),4,'independent download must still include all pages');
+
  await p.locator('.remove').first().click();
  const edited=await PDFDocument.load(repacked);
  edited.getPages()[2].drawRectangle({x:70,y:30,width:28,height:18,color:rgb(1,0,0)});
