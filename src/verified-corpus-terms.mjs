@@ -73,7 +73,7 @@ const groups=[
  ],
  [
   "lam-4520",
-  "\\bLAM\\s+4520\\b(?!\\s*XLE)",
+  "\\bLAM\\s+4520\\b(?![\\s–—-]*XLE)",
   "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf",
   {
    "vacuum chamber": "真空腔體",
@@ -231,7 +231,9 @@ export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]
 export function reviewedCorpusTerms(sections){
  const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').normalize('NFKC').replace(/\s+/gu,' ').trim());
  const ids=new Set();
- for(const [id,rule] of groups)if(headings.some(h=>h.length<=140&&new RegExp(rule,'iu').test(h)))ids.add(id);
+ const reference=/^(?:see also|related(?: equipment| models?)?|other (?:equipment|models?)|compatible with|reference(?: only)?)(?:\b|:)/iu;
+ for(const [id,rule] of groups)if(headings.some(h=>h.length<=140&&!reference.test(h)&&
+   !(id==='amat-hdp'&&/\b(?!200\s*mm\b)\d{2,4}\s*mm\b/iu.test(h))&&new RegExp(rule,'iu').test(h)))ids.add(id);
  if(ids.size!==1)return new Map();
  const [id]=ids,seen=new Map(),conflicts=new Set();
  for(const [candidate,,,entries] of groups)if(candidate===id){

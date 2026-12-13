@@ -1,13 +1,18 @@
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
-function closeWorker(reason){
- const previous=worker;worker=null;ready=null;
+let pageEpoch=0,bootTimer=null;
+const bootIdle=20000;
+const silenceCode='EMBEDDED_WASM_NO_PROGRESS';
+function closeWorker(reason,{release=true}={}){
+ const previous=worker;worker=null;
+ if(release)ready=null;
+ clearTimeout(bootTimer);bootTimer=null;
  previous?.terminate();
  if(workerURL)URL.revokeObjectURL(workerURL);workerURL=null;
- for(const p of waiting.values())p.reject(Error(reason));
+ for(const p of waiting.values())p.reject(reason instanceof Error?reason:Error(reason));
  waiting.clear();
 }
-addEventListener('pagehide',()=>closeWorker('頁面已關閉或離開。'));
+addEventListener('pagehide',()=>{pageEpoch++;closeWorker('頁面已關閉或離開。');});
 function call(type,rest={}){
  const id=++serial;
  return new Promise((resolve,reject)=>{
@@ -15,8 +20,7 @@ function call(type,rest={}){
   try{worker.postMessage({type,id,...rest});}catch(err){waiting.delete(id);reject(err);}
  });
 }
-function prepare(progress){
- if(ready)return ready;
+function startAttempt(progress){
  const assets=new Map(Array.from(document.querySelectorAll('script[data-resource]'),e=>[e.dataset.resource,e]));
  const script=document.querySelector('script[data-translation-worker]');
  if(!script||!assets.size)throw Error('找不到單檔內嵌的翻譯引擎。');
@@ -25,8 +29,21 @@ function prepare(progress){
  try{worker=new Worker(url,{name:'offline-translation'});workerURL=url;}
  catch(err){URL.revokeObjectURL(url);throw err;}
  const current=worker;
+ let initializing=true;
+ const watch=()=>{
+  clearTimeout(bootTimer);
+  bootTimer=setTimeout(()=>{
+   if(current===worker&&initializing){
+    const failure=Error('本機翻譯引擎啟動未回應，已保留原稿。');
+    failure.code=silenceCode;
+    closeWorker(failure,{release:false});
+   }
+  },bootIdle);
+ };
+ watch();
  current.onmessage=({data})=>{
   if(current!==worker)return;
+  if(initializing)watch();
   if(workerURL===url){URL.revokeObjectURL(url);workerURL=null;}
   if(data.type==='asset'){
    let raw;
@@ -39,8 +56,28 @@ function prepare(progress){
    waiting.delete(data.id);if(data.error)p.reject(Error(data.error));else p.resolve(data.value);
   }
  };
- current.onerror=()=>{URL.revokeObjectURL(url);if(current===worker)closeWorker('本機翻譯執行緒無法啟動。');};
- ready=call('prepare',{resources:[...assets.keys()]}).catch(e=>{if(current===worker)closeWorker(e.message);throw e;});
+ current.onerror=()=>{if(current===worker)closeWorker('本機翻譯執行緒無法啟動。',{release:!initializing});};
+ return call('prepare',{resources:[...assets.keys()]}).then(result=>{
+  initializing=false;
+  if(current===worker){clearTimeout(bootTimer);bootTimer=null;}
+  return result;
+ },error=>{
+  if(current===worker)closeWorker(error,{release:false});
+  throw error;
+ });
+}
+function prepare(progress){
+ if(ready)return ready;
+ const epoch=pageEpoch;
+ const loading=(async()=>{
+  try{return await startAttempt(progress);}
+  catch(e){
+   if(e.code!==silenceCode||epoch!==pageEpoch)throw e;
+   progress?.('retry','本機引擎重新啟動一次');
+   return startAttempt(progress);
+  }
+ })();
+ ready=loading.catch(e=>{if(epoch===pageEpoch)ready=null;throw e;});
  return ready;
 }
 const session={async translate(t,opts){

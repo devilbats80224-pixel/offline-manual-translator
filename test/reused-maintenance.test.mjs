@@ -51,3 +51,13 @@ test('verified corpus terms follow equipment and exact SKU instead of spilling i
  assert.equal(reviewedCorpusTerms(docs('ASML PAS5500 Operating Procedures')).get('barc'),'底部抗反射塗層');
  assert.equal(reviewedCorpusTerms(docs('TEL UNITY 2 DRM Chamber')).get('ceramic focus ring'),'陶瓷聚焦環');
 });
+
+test('reference-only models, different wafer sizes and suffixes do not import scoped supplies',async()=>{
+ const {reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs');
+ const doc=(...units)=>[{units:units.map(text=>({text}))}];
+ assert.equal(reviewedCorpusTerms(doc('AMAT P5000 Chamber PM','Related equipment only: LAM 4520')).size,0);
+ assert.equal(reviewedCorpusTerms(doc('300 MM AMAT HDP Chamber PM')).size,0);
+ assert.equal(reviewedCorpusTerms(doc('LAM 4520-XLE Oxide Etch Chamber')).size,0);
+ assert.ok(reviewedCorpusTerms(doc('AMAT 200MM HDP Chamber PM')).has('ht4536d-10-1'));
+ assert.ok(reviewedCorpusTerms(doc('AMAT 5500 TxZ Chamber PM')).has('heater well'));
+});
