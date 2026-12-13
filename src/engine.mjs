@@ -44,7 +44,8 @@ function startAttempt(progress){
  current.onmessage=({data})=>{
   if(current!==worker)return;
   if(initializing)watch();
-  if(workerURL===url){URL.revokeObjectURL(url);workerURL=null;}
+  // Keep the worker's source reachable for deferred startup/import work.
+  // closeWorker revokes the single URL after terminating its owner.
   if(data.type==='asset'){
    let raw;
    try{const n=assets.get(data.name);if(n)raw=decoded(n.textContent.trim());}catch{}

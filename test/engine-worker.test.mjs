@@ -79,3 +79,16 @@ test('two silent boot workers fail visibly and never start a third in that attem
  assert.equal(workers.length,2);
  assert.ok(workers.every(w=>w.terminated));
 });
+
+test('worker blob remains available throughout instance ownership and is revoked on close',async()=>{
+ const {load,events,workers,revoked}=context();
+ const opening=load();
+ const w=workers[0],prep=w.sent[0].m;
+ w.emit({type:'asset',id:1,name:'runtime.wasm'});
+ assert.deepEqual(revoked,[],'a first asset message does not prove all deferred worker loading has finished');
+ w.emit({type:'result',id:prep.id,value:true});
+ await opening;
+ assert.deepEqual(revoked,[],'the current worker owns one blob URL until termination');
+ events.pagehide();
+ assert.deepEqual(revoked,['blob:offline']);
+});
