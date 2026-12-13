@@ -86,13 +86,16 @@ async function verifyCatalogReuse(pg,seen){
   },tracePrefix));
   await bounded('second-file-set',25000,()=>pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:secondPdf},{timeout:20000}));
   phase('second-file-accepted');
-  await bounded('second-translation-ready',72000,()=>pg.waitForFunction(()=>{
+  const terminalTimeout=device==='ios-webkit'?105000:65000;
+  await bounded('second-translation-ready',terminalTimeout+7000,()=>pg.waitForFunction(()=>{
    return document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status')?.dataset.bad==='true';
-  },null,{polling:250,timeout:65000}));
+  },null,{polling:250,timeout:terminalTimeout}));
   const terminal=await pg.locator('#status').evaluate(el=>{
    if(el.dataset.bad!=='true')return null;
    const t=el.textContent??'';
    return t.includes('啟動未回應')?'embedded-model-start-timeout:'+(/（([a-z0-9.-]{1,75})）/u.exec(t)?.[1]??'unknown'):
+      t.includes('備援未回應')?'embedded-local-fallback-timeout:'+(/（([a-z0-9.-]{1,75})）/u.exec(t)?.[1]??'unknown'):
+      t.includes('Importing a module script failed')?'embedded-runtime-import-failure':
       t.includes('試譯未回傳中文')?'engine-probe-did-not-return-chinese':
       t.includes('執行緒無法啟動')?'translation-worker-start-failure':
       t.includes('The I/O read operation failed')?'local-file-io':'unclassified-app-error';
