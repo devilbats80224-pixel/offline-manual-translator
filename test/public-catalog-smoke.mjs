@@ -26,7 +26,7 @@ async function bounded(phase,ms,operation){
 async function verifyCatalogReuse(pg,seen){
   const tracePrefix='CATALOG_REUSE_STAGE:';
   const phase=name=>console.log(device+': '+name);
-  pg.on('console',m=>{const t=m.text();if(t.startsWith(tracePrefix)&&/^CATALOG_REUSE_STAGE:[a-z-]+$/u.test(t))phase(t.slice(tracePrefix.length));});
+  pg.on('console',m=>{const t=m.text();if(t.startsWith(tracePrefix)&&/^CATALOG_REUSE_STAGE:[a-z0-9.-]+$/u.test(t))phase(t.slice(tracePrefix.length));});
   pg.once('crash',()=>phase('page-crash'));
 
   console.log('catalog coverage: three exact lookup candidates; full known source reuse across two files');
@@ -63,6 +63,7 @@ async function verifyCatalogReuse(pg,seen){
   }
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   const after=seen.length;
+  if(process.env.TEST_FORCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.setItem('test-catalog-next-page','true'));
   await pg.reload({timeout:90000});
   await pg.locator('#public-research summary').click();
   console.log(device+': reload-complete');
@@ -91,12 +92,13 @@ async function verifyCatalogReuse(pg,seen){
   const terminal=await pg.locator('#status').evaluate(el=>{
    if(el.dataset.bad!=='true')return null;
    const t=el.textContent??'';
-   return t.includes('啟動未回應')?'embedded-model-start-timeout':
+   return t.includes('啟動未回應')?'embedded-model-start-timeout:'+(/（([a-z0-9.-]{1,75})）/u.exec(t)?.[1]??'unknown'):
       t.includes('試譯未回傳中文')?'engine-probe-did-not-return-chinese':
       t.includes('執行緒無法啟動')?'translation-worker-start-failure':
       t.includes('The I/O read operation failed')?'local-file-io':'unclassified-app-error';
   });
   assert.equal(terminal,null,'重開後的本機翻譯應完成；第一個可確認的失敗階段：'+terminal);
+  if(process.env.TEST_FORCE_RETRY==='1')assert.ok(await pg.evaluate(()=>sessionStorage.getItem('test-catalog-next-page')==='true'));
   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
@@ -106,6 +108,25 @@ let browser;
 try{
  browser=await browserType.launch({headless:true,...(browserType===chromium&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
  const ctx=await browser.newContext({...profile,serviceWorkers:'block'});
+ // Optional deterministic recovery injection: only the second fixture's
+ // initial worker ignores prepare; the production retry and model run unmodified.
+ if(process.env.TEST_FORCE_RETRY==='1')await ctx.addInitScript(()=>{
+  if(sessionStorage.getItem('test-catalog-next-page')!=='true')return;
+  const NativeWorker=window.Worker, nativeTimeout=window.setTimeout;
+  let injected=false, shortened=false;
+  window.Worker=class extends NativeWorker{
+   postMessage(message,...rest){
+    if(!injected&&message?.type==='prepare'){
+     injected=true;console.info('CATALOG_REUSE_STAGE:forced-silent-first-start');return;
+    }
+    super.postMessage(message,...rest);
+   }
+  };
+  window.setTimeout=(fn,ms,...args)=>{
+   if(ms===20000&&!shortened){shortened=true;return nativeTimeout(fn,100,...args);}
+   return nativeTimeout(fn,ms,...args);
+  };
+ });
  const seen=[];
  await ctx.route(/^https?:/u,async route=>{
   const r=route.request(), u=new URL(r.url());
