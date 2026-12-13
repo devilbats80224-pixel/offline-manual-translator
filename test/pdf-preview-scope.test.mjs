@@ -19,3 +19,39 @@ test('same rendered page reuses a pending result without warming all pages; upda
  j.repairs=[{page:1}];await getPdfPreviewOutput(j,1);
  assert.deepEqual(requests,[1,2,1]);
 });
+
+test('direct previews use one paint for the same page, reopen without PDF and invalidate after OCR',async()=>{
+ const calls=[],scope=await import('../src/pdf-preview-scope.mjs');
+ const j={doc:{sections:[{p:1},{p:2}],export:async (im,re,p,cs)=>{
+  assert.equal(cs.length,2);calls.push([p,im[p-1]]);
+  return {blob:null,direct:true,p};
+ }},sections:[{p:1},{p:2}],imageSections:[],repairs:[]};
+ const allocate=()=>[{},{}];
+ const one=await scope.getPdfDirectPreview(j,1,allocate);
+ assert.equal((await scope.getPdfDirectPreview(j,1,allocate)).canvases,one.canvases);
+ await scope.getPdfDirectPreview(j,2,allocate);
+ assert.equal((await scope.getPdfDirectPreview(j,1,allocate)).canvases,one.canvases);
+ j.imageSections[0]={imageReview:true};
+ assert.notEqual((await scope.getPdfDirectPreview(j,1,allocate)).canvases,one.canvases);
+ assert.deepEqual(calls,[[1,undefined],[2,undefined],[1,j.imageSections[0]]]);
+ scope.clearPdfDirectPreview(j);
+ assert.equal((await scope.getPdfDirectPreview(j,1,allocate)).pdf.direct,true);
+ assert.equal(calls.length,4);
+});
+test('rapid navigation drops stale queued work, retains last page, and allows rotated fallback',async()=>{
+ const calls=[],scope=await import('../src/pdf-preview-scope.mjs');
+ let release;
+ const gate=new Promise(r=>{release=r;});
+ const j={doc:{sections:[{p:1},{p:2},{p:3}],export:async (im,re,p)=>{
+  calls.push(p);if(p===1)await gate;
+  return p===3?null:{direct:true};
+ }},sections:[{p:1},{p:2},{p:3}],imageSections:[],repairs:[]};
+ const allocate=()=>[{},{}];
+ const one=scope.getPdfDirectPreview(j,1,allocate);
+ await Promise.resolve();
+ const two=scope.getPdfDirectPreview(j,2,allocate);
+ const three=scope.getPdfDirectPreview(j,3,allocate);
+ release();assert.equal((await one).pdf.direct,true);
+ assert.equal(await two,null);assert.equal(await three,null);
+ assert.deepEqual(calls,[1,3]);
+});

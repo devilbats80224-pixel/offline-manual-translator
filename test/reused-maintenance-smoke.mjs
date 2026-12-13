@@ -123,9 +123,14 @@ try{
  // Cached body and figures must prepare only the selected preview page, not the whole PDF.
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','first preview must not re-layout the full export');
+ assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'direct','selected translated page must not use PDF export for preview');
+ await p.evaluate(()=>{window.firstCachedFrame=document.querySelector('#pdf-compare-after');});
  await p.locator('#pdf-compare-page').selectOption('4');
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="4"]').waitFor({timeout:15000});
  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','page changes only lay out the selected page');
+ await p.locator('#pdf-compare-page').selectOption('1');
+ await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
+ assert.equal(await p.evaluate(()=>window.firstCachedFrame===document.querySelector('#pdf-compare-after')),true,'return to unchanged page reuses the actual painted canvas');
  const download=p.waitForEvent('download',{timeout:22000});
  await p.locator('#save').click();
  const translated=await PDFDocument.load(await (await import('node:fs/promises')).readFile(await (await download).path()));
