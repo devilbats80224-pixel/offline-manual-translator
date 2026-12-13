@@ -106,3 +106,22 @@ test('WebKit recovers from a silent worker through one local independent runtime
  assert.equal(fallbackStarts(),1);assert.equal(await winner.translate('review line'),'本機：review line');
  events.pagehide();assert.equal(fallbackDisposals(),1);
 });
+
+test('WebKit retries an unanswered translation once in the independent local runtime after a successful probe',async()=>{
+ const {load,workers,fire,fallbackStarts}=context(true);
+ const opening=load(),w=workers[0];
+ w.emit({type:'result',id:w.sent[0].m.id,value:true});
+ const session=await opening;
+ const probe=session.translate('Safety check');
+ await Promise.resolve();
+ w.emit({type:'result',id:w.sent.at(-1).m.id,value:'安全檢查'});
+ assert.equal(await probe,'安全檢查');
+ const waiting=session.translate('second fixture');
+ await Promise.resolve();
+ assert.equal(w.sent.at(-1).m.type,'translate');
+ fire();
+ assert.equal(await waiting,'本機：second fixture');
+ assert.equal(w.terminated,true);
+ assert.equal(workers.length,1);
+ assert.equal(fallbackStarts(),1);
+});
