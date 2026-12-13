@@ -128,7 +128,17 @@ try{
  assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
  await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
  await select(page,'explicit-repeat-opt-in.pdf',input);
- await page.waitForFunction(()=>Boolean(localStorage.getItem('paperflow.private-repeat.v1')),null,{timeout:8000});
+ try{
+  await page.waitForFunction(()=>Boolean(localStorage.getItem('paperflow.private-repeat.v1')),null,{timeout:8000});
+ }catch(e){
+  throw Error('同檔快取：預期已完成的 PDF 能寫入選用的本機快取；實際無快取。最後成功：PDF 文字與圖片處理完畢；最早失敗：保存翻譯結果。',{cause:e});
+ }
+ const storedBody=await page.evaluate(()=>JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')).rows[0].value.body);
+ assert.equal(storedBody.length,1,'保存的頁面應與完成的翻譯一致');
+ assert.ok(storedBody.every(row=>!('keptOriginal' in row)),'頁面預覽的執行期計數不得破壞已存在的快取欄位');
+ const snapshotEvent=page.waitForEvent('download');
+ await page.locator('#workspace-save').click();
+ assert.match((await snapshotEvent).suggestedFilename(),/\.paperflow$/u,'使用者開啟快速再用後，仍可儲存工作快照');
 
  const again=await reopen();
  assert.equal(await again.locator('#repeat-enabled').isChecked(),true);

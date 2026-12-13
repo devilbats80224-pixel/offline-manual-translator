@@ -1,3 +1,4 @@
+import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 import {renderCleaningProcedure} from './cleaning-context.mjs';
 import {renderMaintenancePattern} from './maintenance-patterns.mjs';
 import {readSupplyLabel} from './supply-labels.mjs';
@@ -20,6 +21,8 @@ const display=x=>{const a=entities[x.toLowerCase()];return a?a+'（'+x+'）':nul
 const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
 export function readProcedureZh(text) {
+ const verified=readVerifiedCleaningClause(text);
+ if(verified)return verified;
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
  // "Recipe" in exact controller/menu clauses is a machine program, not a food recipe.
  const [,step,clause]=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?(.+)$/u)??[];

@@ -266,7 +266,9 @@ try {
  assert.ok(dstMarks.underlineTail<srcMarks.underlineTail*.20,
    'Translated PDF underline should not run past its translated heading: '+JSON.stringify(decorations));
 
- assert.equal(await page.locator('#pdf-compare-note').textContent(),'預覽的是實際 PDF 匯出版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。');
+ const previewNote=await page.locator('#pdf-compare-note').textContent();
+ assert.match(previewNote,/^自動翻譯預覽。第 2 頁至少 1 段保留英文，尚未校對。/u,'待校對案例預期須指出有英文未覆蓋，不可讓原稿看起來已完成');
+ assert.ok(previewNote.endsWith('預覽的是實際 PDF 匯出版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'),'既有的原圖保護與對照提示仍須存在');
  const pageTwoPixels=await page.locator('#pdf-compare-after').evaluate(x=>x.toDataURL());
  await page.evaluate(()=>{
    const original=Blob.prototype.arrayBuffer;

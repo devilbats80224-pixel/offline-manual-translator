@@ -4,7 +4,7 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 
 function context(){
- const events={},workers=[],revoked=[];
+ const events={},workers=[],revoked=[],timers=new Map();let nextTimer=0;
  const url={createObjectURL:()=> 'blob:offline',revokeObjectURL:x=>revoked.push(x)};
  class WorkerStub{
   constructor(){this.sent=[];workers.push(this);}
@@ -16,8 +16,8 @@ function context(){
  const doc={querySelectorAll:()=>[el],querySelector:()=>({textContent:'worker fixture'})};
  const src=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8');
  const srcForTest=src.replace('export async function openEngine','async function openEngine')+'\nopenEngine;';
- const load=runInNewContext(srcForTest,{document:doc,addEventListener:(k,v)=>events[k]=v,Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub});
- return {load,events,workers,revoked};
+ const load=runInNewContext(srcForTest,{document:doc,addEventListener:(k,v)=>events[k]=v,Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:f=>{const i=++nextTimer;timers.set(i,f);return i;},clearTimeout:i=>timers.delete(i)});
+ return {load,events,workers,revoked,fire:()=>{const [i,f]=timers.entries().next().value;timers.delete(i);f();}};
 }
 test('offline WASM worker serves only embedded assets and coalesces starts',async()=>{
  const {load,workers}=context();
@@ -52,4 +52,30 @@ test('page replacement ends old WASM ownership and rejects pending calls',async(
  w.emit({type:'result',id:p.id,value:false});
  now.emit({type:'result',id:p.id,value:true});
  assert.equal(await next,session);
+});
+
+test('a silent cold worker is replaced once and simultaneous callers share the recovered engine',async()=>{
+ const {load,workers,fire}=context(),steps=[];
+ const a=load((phase)=>steps.push(phase));
+ const b=load();
+ const old=workers[0],attempt=old.sent[0].m;
+ fire();
+ for(let i=0;i<4;i++)await Promise.resolve();
+ const current=workers[1];
+ assert.equal(old.terminated,true);
+ assert.ok(current,'must retry automatically after a cold worker never replies');
+ assert.equal(workers.length,2);
+ old.emit({type:'result',id:attempt.id,value:true});
+ current.emit({type:'result',id:current.sent[0].m.id,value:true});
+ assert.equal(await a,await b);
+ assert.deepEqual(steps,['retry']);
+});
+test('two silent boot workers fail visibly and never start a third in that attempt',async()=>{
+ const {load,workers,fire}=context();
+ const flight=load();
+ const caught=assert.rejects(flight,/未回應/u);
+ fire();for(let i=0;i<4;i++)await Promise.resolve();fire();
+ await caught;
+ assert.equal(workers.length,2);
+ assert.ok(workers.every(w=>w.terminated));
 });
