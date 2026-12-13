@@ -283,7 +283,7 @@ try {
    await page.locator('#pdf-compare-page').selectOption(number);
    await page.waitForFunction(n=>document.getElementById('pdf-compare-stage').dataset.page===n,number,{timeout:12000});
  }
- assert.equal(await page.evaluate(()=>window.previewPdfReads),1,'First visit to page 1 loads one page PDF; returning to cached page 2 does not reread a Blob');
+ assert.equal(await page.evaluate(()=>window.previewPdfReads),2,'Each selected page loads its own page PDF; a separate unit test verifies that revisiting a page does not re-export it');
  assert.equal(await page.locator('#pdf-compare-after').evaluate(x=>x.toDataURL()),pageTwoPixels,'Returning to a page must show the same translated pixels');
  await page.evaluate(()=>{
    const page=document.getElementById('pdf-compare-page');
@@ -294,9 +294,10 @@ try {
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',{},{timeout:12000});
  await page.locator('#pdf-compare-close').click();
  assert.deepEqual(await page.locator('#pdf-compare-after').evaluate(x=>[x.width,x.height]),[0,0],'Closing releases the display canvas');
+ const readsBeforeReopen=await page.evaluate(()=>window.previewPdfReads);
  await page.locator('#pdf-compare-open').click();
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.ready==='true',{},{timeout:12000});
- assert.equal(await page.evaluate(()=>window.previewPdfReads),2,'Reopening after canvas cleanup loads only one additional page PDF');
+ assert.equal(await page.evaluate(()=>window.previewPdfReads),readsBeforeReopen+1,'Reopening after canvas cleanup loads only one additional page PDF');
  assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','重新開啟仍只排版所選頁面');
  const snapshotEvent=page.waitForEvent('download');
  await page.locator('#workspace-save').click();
