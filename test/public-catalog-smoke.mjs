@@ -31,7 +31,7 @@ try{
   if(live==='live')return route.continue();
   let reply;
   switch(u.pathname){
-   case '/wp-json/wp/v2/search':reply=[{id:3220,title:'HT4580D-10',url:product.replace('80d/','80d-10/'),subtype:'product'},{id:3219,title:'HT4580D',url:product,subtype:'product'}];break;
+   case '/wp-json/wp/v2/search':reply=u.searchParams.get('search')!=='HT4580D'?[]:[{id:3220,title:'HT4580D-10',url:product.replace('80d/','80d-10/'),subtype:'product'},{id:3219,title:'HT4580D',url:product,subtype:'product'}];break;
    case '/wp-json/wp/v2/product/3219':reply={id:3219,link:product,title:{rendered:'HT4580D'},content:{protected:false,rendered:'<p>800 Diamond Grit</p>'}};break;
    case '/wp-json/wp/v2/media':reply=[{slug:'lam-4520-oxide-etch',source_url:source,mime_type:'application/pdf'},{slug:'lam-4520xle',source_url:source,mime_type:'application/pdf'}];break;
    default:return route.abort();
@@ -56,19 +56,14 @@ try{
  await page.locator('#public-suggestions button',{hasText:'LAM 4520'}).click();
  assert.equal(await page.locator('#public-sku').inputValue(),'HT4580D');
  assert.equal(await page.locator('#public-model').inputValue(),'LAM 4520');
- assert.equal(await page.locator('#public-approved').isChecked(),false);
- assert.equal(seen.length,0,'Accepting a local suggestion does not permit egress');
- await page.locator('#public-lookup').click();
- assert.match(await page.locator('#public-lookup-status').textContent(),/先輸入並確認/u);
- assert.equal(seen.length,0,'Typing/lookup without consent must never connect');
- await page.locator('#public-approved').check();
+ assert.equal(await page.locator('#public-auto').isChecked(),true);
+ assert.equal(await page.locator('#public-approved').count(),0);
+ assert.equal(seen.length,0,'Prefilling before translation does not send anything');
  await page.locator('button.remove').first().click();
- assert.equal(await page.locator('#public-approved').isChecked(),false,'Changing document revokes pending approval');
  assert.equal(await page.locator('#public-sku').inputValue(),'');
  assert.equal(seen.length,0);
  await page.locator('#public-sku').fill('HT4580D');
  await page.locator('#public-model').fill('LAM 4520');
- await page.locator('#public-approved').check();
  await page.locator('#public-lookup').click();
  await page.waitForFunction(()=>document.querySelector('#public-lookup').disabled===false,null,{timeout:35000});
  assert.match(await page.locator('#public-lookup-status').textContent(),/已補入本機型錄.*尚未證明料號適用/u);
@@ -87,7 +82,7 @@ try{
  await page.reload({timeout:90000});
  await page.locator('#public-research summary').click();
  assert.match(await page.locator('#public-catalog-results').textContent(),/800 號鑽石研磨墊.*HT4580D/u);
- assert.equal(await page.locator('#public-approved').isChecked(),false);
+ assert.equal(await page.locator('#public-auto').isChecked(),true);
  assert.equal(seen.length,3,'Reload and saved result must cause no requests');
  await page.locator('#public-catalog-clear').click();
  assert.equal(await page.locator('#public-catalog-results li').count(),0);
@@ -98,7 +93,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='pending'&&!document.querySelector('#file').disabled&&document.querySelector('#status').textContent.includes('讀到 1 份'),null,{timeout:30000});
   const original=await page.locator('#public-suggestions button').allTextContents();
   assert.ok(original.includes('LAM 4520')&&original.includes('HT4580D'),JSON.stringify(original));
-  assert.equal(seen.length,3,'Actual public source remains offline unless separately approved');
+  assert.equal(seen.length,3,'Preview without translation stays local');
  }
  if(process.env.TEST_CATALOG_RESUME==='1'){
   const resume=await PDFDocument.create(),ff=await resume.embedFont(StandardFonts.Helvetica);
@@ -111,6 +106,7 @@ try{
   const pg=await ctx.newPage();
   await pg.goto(pageUrl,{timeout:90000});
   await pg.locator('#public-research summary').click();
+  await pg.locator('#public-auto').uncheck();
   console.log('catalog resume: prepare offline engine');
   await pg.getByText('進階設定',{exact:true}).click();
   await pg.locator('#prep').click();
@@ -125,7 +121,6 @@ try{
   assert.doesNotMatch(before,/800 號/);
   await pg.locator('#public-suggestions button',{hasText:'HT4580D'}).click();
   console.log('catalog resume: local candidate selected');
-  await pg.locator('#public-approved').check();
   await pg.locator('#public-lookup').click();
   await pg.waitForFunction(()=>document.querySelector('#public-lookup-status').textContent.includes('已補入本機型錄'),null,{timeout:30000});
   await pg.locator('#go').click();
@@ -133,6 +128,33 @@ try{
   console.log('catalog resume: page two translated');
   assert.equal(await pg.locator('#results pre[data-side=translation]').first().textContent(),before,'Already rendered page unchanged');
   assert.match(await pg.locator('#results pre[data-side=translation]').nth(1).textContent(),/800 號鑽石研磨墊/);
+  assert.equal(seen.length,5,'One manual SKU lookup and detail, nothing while auto is off');
+  await pg.locator('#public-catalog-clear').click();
+  await pg.locator('button.remove').first().click();
+  await pg.locator('#public-auto').check();
+  await pg.locator('#page-step').uncheck();
+  await pg.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
+  await pg.waitForFunction(()=>document.querySelector('#public-lookup-status').textContent.includes('已補入本機型錄'),null,{timeout:35000});
+  await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
+  assert.equal(seen.length,8,'Automatic translation sends only two short known search fields and one product ID');
+  assert.equal(await pg.locator('#public-approved').count(),0);
+  assert.match(await pg.locator('#public-catalog-results').textContent(),/800 號鑽石研磨墊.*HT4580D/u);
+  for(const req of seen.slice(5)){
+   assert.doesNotMatch(req.url,/715149|private/i);
+   assert.equal(req.body,null);assert.equal(req.cookie,undefined);assert.equal(req.referrer,undefined);
+  }
+  const nohit=await PDFDocument.create(),nf=await nohit.embedFont(StandardFonts.Helvetica),sh=nohit.addPage([550,370]);
+  sh.drawText('Foamtec International',{font:nf,x:40,y:270,size:11});
+  sh.drawText('HT999000999 ScrubPAD',{font:nf,x:40,y:210,size:11});
+  sh.drawText('Degas Heater',{font:nf,x:40,y:150,size:14});
+  if(live!=='live'){
+   await pg.locator('button.remove').first().click();
+   await pg.locator('#file').setInputFiles({name:'fallback-private.pdf',mimeType:'application/pdf',buffer:Buffer.from(await nohit.save())});
+   await pg.waitForFunction(()=>document.querySelector('#public-lookup-status').textContent.includes('沒有可精確核對'),null,{timeout:35000});
+   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
+   assert.match(await pg.locator('#results').textContent(),/除氣加熱器/u,'Catalog miss still uses semiconductor maintenance glossary');
+   assert.doesNotMatch(await pg.locator('#public-catalog-results').textContent(),/HT999000999/);
+  }
   await pg.close();
  }
  assert.deepEqual(errors,[]);

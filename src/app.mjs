@@ -564,6 +564,7 @@ async function addFiles(files){
   }else{const count=added.reduce((a,j)=>a+j.doc.sections.length,0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'將在本機準備翻譯引擎。'));}
   if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
+  if(current?.doc)publicCatalog.startFor(current.doc.sections);
   if(eligible.every(readyDocument)){
     status('已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     openPdfPreview(current,{automatic:true});return;
@@ -574,6 +575,7 @@ async function addFiles(files){
 async function runBatch(eligible){
   if(loading||running||!session)return;
   for(const job of eligible)if(job.doc&&(!finished(job)||awaitingImages(job)))refreshDocumentCatalog(job);
+  if(eligible.includes(current))publicCatalog.startFor(current?.doc?.sections);
   cancelled=false;
   const j=eligible.length===1?eligible[0]:null;
   const stamp=j&&activeGlossary(j);
@@ -623,14 +625,16 @@ async function translateJobs(selection=jobs){
   cancelled=false;halt=new AbortController();
   try{
     for(const j of pending){
-      const stamp=activeGlossary(j),terms=termsFor(j,stamp);
-      const cacheStamp=JSON.stringify([stamp,catalogStamp(j.docConsumables)]);
-      let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
+      const stamp=activeGlossary(j);
       if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.memoryHits=0;j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;redraw();
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
       for(let i=j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
+        refreshDocumentCatalog(j);
+        const terms=termsFor(j,stamp);
+        const cacheStamp=JSON.stringify([stamp,catalogStamp(j.docConsumables)]);
+        let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];
         const pageSources=s.units.map(u=>u.text),maintenance=maintenanceContext(pageSources);
         const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
