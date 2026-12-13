@@ -36,3 +36,14 @@ test('mobile device profiles each start from their own hosted runner and block r
  assert.match(wf,/needs: \[bundle, browser, mobile\]/);
  assert.match(wf,/test "\$MOBILE_RESULT" = success/);
 });
+
+test('a WebKit timeout identifies the last successful phase without logging document text',()=>{
+ const script=readFileSync(new URL('./public-catalog-smoke.mjs',import.meta.url),'utf8');
+ for(const stage of ['second-fixture-ready','second-file-accepted','second-file-change','second-import-ready','second-catalog-readback','second-wasm-ready','second-first-result','page-crash','browser-cleanup']){
+  assert.ok(script.includes(stage),stage+' must be distinguishable');
+ }
+ assert.match(script,/setInputFiles\([\s\S]*?timeout:20000/);
+ assert.match(script,/polling:250,timeout:65000/);
+ assert.match(script,/Second file uses prior verified term/);
+ assert.match(script,/Cached official manual link and exact verified spec reused after reload without requesting again/);
+});

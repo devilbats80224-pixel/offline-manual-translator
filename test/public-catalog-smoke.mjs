@@ -17,7 +17,18 @@ server.listen(0,'127.0.0.1');await once(server,'listening');
 const pageUrl='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
 const foam='https://www.foamtecintlwcc.com';
 const product=foam+'/product/ht4580d/', source=foam+'/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf';
+async function bounded(phase,ms,operation){
+ let timer;
+ try{
+  return await Promise.race([operation(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(device+': '+phase+' exceeded '+ms+' ms')),ms);})]);
+ }finally{clearTimeout(timer);}
+}
 async function verifyCatalogReuse(pg,seen){
+  const tracePrefix='CATALOG_REUSE_STAGE:';
+  const phase=name=>console.log(device+': '+name);
+  pg.on('console',m=>{const t=m.text();if(t.startsWith(tracePrefix)&&/^CATALOG_REUSE_STAGE:[a-z-]+$/u.test(t))phase(t.slice(tracePrefix.length));});
+  pg.once('crash',()=>phase('page-crash'));
+
   console.log('catalog coverage: three exact lookup candidates; full known source reuse across two files');
   const clear=pg.locator('#public-catalog-clear');
   if(await clear.isEnabled())await clear.click();
@@ -49,10 +60,26 @@ async function verifyCatalogReuse(pg,seen){
   await pg.reload({timeout:90000});
   await pg.locator('#public-research summary').click();
   console.log(device+': reload-complete');
-  console.log(device+': second-translation-start');
-  await pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:await newPdf([
-   'Foamtec International private 19018','LAM 4520 Oxide Etch','HT4580D ScrubPAD'])});
-  await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
+  phase('second-translation-start');
+  const secondPdf=await bounded('second-fixture-build',10000,()=>newPdf([
+   'Foamtec International private 19018','LAM 4520 Oxide Etch','HT4580D ScrubPAD']));
+  phase('second-fixture-ready');
+  await bounded('second-marker-install',10000,()=>pg.evaluate(prefix=>{
+   const seen=new Set(), emit=name=>{if(!seen.has(name)){seen.add(name);console.info(prefix+name);}};
+   document.addEventListener('change',event=>{if(event.target?.id==='file')emit('second-file-change');},{capture:true,once:true});
+   const sample=()=>{
+    const status=document.querySelector('#status');
+    if(document.querySelector('.doc-tab')&&/讀到 [0-9]+ 份|正在讀本檔案內嵌|本機翻譯已啟用/u.test(status?.textContent??''))emit('second-import-ready');
+    if(document.querySelector('#public-catalog-results')?.textContent.includes('HT4580D')&&document.querySelector('#public-manual-results a'))emit('second-catalog-readback');
+    if(status?.textContent.includes('本機翻譯已啟用'))emit('second-wasm-ready');
+    if(document.querySelector('#results pre[data-side=translation]'))emit('second-first-result');
+    if(status?.dataset.bad==='true')emit('second-app-error');
+   };
+   new MutationObserver(sample).observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['data-bad','data-stage']});
+  },tracePrefix));
+  await bounded('second-file-set',25000,()=>pg.locator('#file').setInputFiles({name:'second-private-19018.pdf',mimeType:'application/pdf',buffer:secondPdf},{timeout:20000}));
+  phase('second-file-accepted');
+  await bounded('second-translation-ready',72000,()=>pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{polling:250,timeout:65000}));
   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
@@ -209,4 +236,10 @@ try{
  assert.deepEqual(errors,[]);
  console.log('PASS packaged '+device+' '+live+': private file zero egress, explicit catalog and manual retrieval, exact match, saved only verified public product, re-open/clear');
  }
-}finally{await browser?.close();server.close();}
+}finally{
+  server.close();
+  console.log(device+': browser-cleanup-start');
+  try{await bounded('browser-cleanup',12000,async()=>{await browser?.close();});}
+  catch(e){console.error(e.message);process.exit(1);}
+  console.log(device+': browser-cleanup-complete');
+}
