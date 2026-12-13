@@ -95,9 +95,23 @@ jobs:
           else
             npx playwright install chromium
           fi
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            npx playwright install webkit
+          fi
       - name: Run cold offline files and hosted subpath
         id: browser
         run: set -o pipefail; (node test/hosted-smoke.mjs && node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee browser-summary.log
+      - name: Verify verified-catalog reuse on desktop and mobile
+        id: catalog
+        run: |
+          set -euo pipefail
+          {
+            TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs desktop fixture
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs ios-webkit fixture
+              TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs android-chromium fixture
+            fi
+          } 2>&1 | tee catalog-summary.log
       - name: Browser failure details
         if: failure()
         env:
@@ -105,11 +119,17 @@ jobs:
           INTEGRITY: ${{ steps.integrity.outcome }}
           CHROMIUM: ${{ steps.chromium.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
+          CATALOG: ${{ steps.catalog.outcome }}
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、案例 %s。\n' "$INTEGRITY" "$CHROMIUM" "$BROWSER"
-            if [[ -f browser-summary.log ]]; then
+            if [[ "$CATALOG" == failure ]]; then
+              echo '預期：前兩筆查無資料仍查第三筆，重開後用第二份檔案沿用，不重發、不外傳。實際：下列第一個未通過的瀏覽器案例。'
+              echo '~~~text'
+              tail -50 catalog-summary.log
+              echo '~~~'
+            elif [[ -f browser-summary.log ]]; then
               echo '~~~text'
               tail -50 browser-summary.log
               echo '~~~'
