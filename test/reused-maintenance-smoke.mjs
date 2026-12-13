@@ -54,6 +54,7 @@ try{
   ['AMAT P5000 CVD CHAMBER',['HT4536D-10','HT4536DS-10','HT4540S-10'],[/360 號鑽石研磨墊.*HT4536D-10/u,/360 號開槽式鑽石研磨墊.*HT4536DS-10/u,/400 號開槽式碳化矽研磨墊.*HT4540S-10/u]],
   ['TEL OXS ETCH',['HT5723B-1','HT5291K-5'],[/MiraWIPE® 大型無塵擦拭布.*HT5723B-1/u,/黑色 PolyCHECK® 檢查用擦拭布.*HT5291K-5/u]],
   ['Lam Rainbow 9600 Metal Etch System',['Exit Load Lock'],[/出口裝載室/u]],
+  ['AMAT PVD TxZ Chamber',['HT5790S-EHS','HT4580DC3-1'],[/預浸超純水.*HT5790S-EHS/u,/800 號鑽石研磨盤.*HT4580DC3-1/u]],
  ]){
   await p.locator('.remove').first().click();
   const single=await PDFDocument.create(),f=await single.embedFont(StandardFonts.Helvetica),pg=single.addPage([520,360]);
