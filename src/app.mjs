@@ -1,3 +1,4 @@
+import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
 import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput} from './pdf-preview-scope.mjs';
 import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
@@ -854,6 +855,7 @@ async function translateJobs(selection=jobs){
       const stamp=activeGlossary(j);
       if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;
+      $('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries??0);
       $('progress').dataset.reusedBody='0';$('progress').dataset.reusedImages='0';redraw();
       publicCatalog.startFor(j.doc.sections);
       queuePublicMaintenance(j);
@@ -900,7 +902,12 @@ async function translateJobs(selection=jobs){
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,chamberScope:chamberScopeFor(j)}));
+              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,chamberScope:chamberScopeFor(j),
+               verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
+                const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
+                if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
+                return skip;
+               }}));
             }
             a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution),verifiedProcedure:pieces.length===1&&pieces[0].verifiedProcedure===true};
             const rejected=pieces.find(x=>x.untranslated);
