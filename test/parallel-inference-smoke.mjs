@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
@@ -81,4 +83,55 @@ try{
  assert.deepEqual(await verify({fail:false,cores:8}),serial);
  assert.deepEqual(await verify({fail:true,cores:8}),serial);
  console.log('Verified serial, parallel and failed-auxiliary recovery in original page order:',profile);
+ // Use the main packed app/worker protocol but only our invented files.  The
+ // SHA seam maps a known synthetic source and masked input to tested entries.
+ const proofSource=await readFile(new URL('../src/anchor-retry-proof.mjs',import.meta.url),'utf8');
+ const proofEdition=proofSource.match(/const publicEdition='([a-f0-9]{64})'/u)?.[1];
+ const proofQuery=proofSource.match(/const failed=new Set\(\["([a-f0-9]{64})"/u)?.[1];
+ assert.ok(proofEdition&&proofQuery);
+ const phrase='Please retain sensor AB-042 during this comparison.';
+ const mockPdf=await PDFDocument.create(),mockFont=await mockPdf.embedFont(StandardFonts.Helvetica);
+ mockPdf.addPage([610,380]).drawText(phrase,{font:mockFont,size:14,x:30,y:300});
+ const original=Buffer.from(await mockPdf.save());
+ const changedPdf=await PDFDocument.load(original);
+ changedPdf.setTitle('A different source edition for the CI negative case');
+ const changed=Buffer.from(await changedPdf.save());
+ assert.notDeepEqual(original,changed);
+ const syntheticDigest=createHash('sha256').update(original).digest('hex');
+ for(const [file,expected] of [[original,1],[changed,0]]){
+  const ctx=await browser.newContext({...ios?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
+  try{
+   await ctx.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===url?r.continue():r.abort());
+   await ctx.addInitScript(({syntheticDigest,proofEdition,proofQuery})=>{
+    const digest=crypto.subtle.digest.bind(crypto.subtle);
+    window.digestFixtureHits=0;
+    crypto.subtle.digest=async (algo,data)=>{
+     const result=await digest(algo,data);
+     const hex=[...new Uint8Array(result)].map(n=>n.toString(16).padStart(2,'0')).join('');
+     const text=new TextDecoder().decode(data);
+     const normalized=text.match(/^Please retain sensor QZXMNAB0000CDXZQ during this comparison\.$/u);
+     const hit=hex===syntheticDigest;if(hit)window.digestFixtureHits++;
+     const replacement=hit?proofEdition:normalized?proofQuery:null;
+     return replacement?Uint8Array.from(replacement.match(/.{2}/g),v=>parseInt(v,16)).buffer:result;
+    };
+    const Native=window.Worker;
+    window.anchorSeen=[];
+    window.Worker=function(path,options){
+     if(!options?.name?.startsWith('offline-translation'))return new Native(path,options);
+     return {postMessage(data){
+      if(data.type==='translate')window.anchorSeen.push(data.text);
+      if(data.type==='translate'||data.type==='prepare')setTimeout(()=>this.onmessage({data:{type:'result',id:data.id,value:data.type==='prepare'?true:'比較時請保留感測器。'}}),0);
+     },terminate(){}};
+    };
+   },{syntheticDigest,proofEdition,proofQuery});
+   const p=await ctx.newPage();await p.goto(url,{timeout:90000});
+   await p.locator('#file').setInputFiles({name:'synthetic-name-independent.pdf',mimeType:'application/pdf',buffer:file});
+   await expect(p.locator('#count')).toHaveText('正文 1 / 1',{timeout:30000});
+   assert.equal(await p.evaluate(()=>window.digestFixtureHits),expected,'only the unchanged synthetic edition may qualify');
+   await expect(p.locator('#progress')).toHaveAttribute('data-avoided-anchor-retries',String(expected));
+   assert.equal(await p.evaluate(()=>window.anchorSeen.filter(t=>t.includes('QZXMN')).length),1-expected);
+   await expect(p.locator('#results pre[data-side=translation]')).toContainText('AB-042');
+  }finally{await ctx.close();}
+ }
+ console.log('Verified packed anchor-proof bypass, review retained and changed-file fallback:',profile);
 }finally{await browser.close();server.closeAllConnections();server.close();}

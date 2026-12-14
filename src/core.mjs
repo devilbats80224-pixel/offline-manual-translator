@@ -228,7 +228,7 @@ function independentSentences(source){
     &&(!i||!(/\b(?:it|they|them|this|that|these|those|above|below|former|latter|same|then|otherwise|instead|continue|repeat)\b/iu.test(x)
              ||/^(?:after|before|until|unless|if|while|when|and|or|but|only)\b/iu.test(x))))?sentences:[];
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true,chamberScope=null}={}) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true,chamberScope=null,verifiedFailedAnchorRetry=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
@@ -280,7 +280,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
-    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope});
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
@@ -290,7 +290,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(caption){
     const known=readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
-    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope});
+    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }
@@ -308,7 +308,10 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(!primaryIssues.length)return {text:whole,caution,review:false};
   if(spans.length){
     const z=protect(source,terms);
-    const retry=await call(input===source?z.text:expand(z.text));
+    const retryInput=input===source?z.text:expand(z.text);
+    let knownFailure=false;
+    try{knownFailure=(await verifiedFailedAnchorRetry?.(retryInput))===true;}catch{}
+    const retry=knownFailure?null:await call(retryInput);
     const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
     if(fixed!==null&&!translationIssues(source,fixed,fromPage).length)return {text:fixed,caution,review:true};
   }
@@ -319,7 +322,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     if(sentences.length){
       const result=[];
       for(const sentence of sentences){
-        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope});
+        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry});
         if(part.untranslated||!/[\p{Script=Han}]/u.test(part.text))break;
         result.push(part);
       }

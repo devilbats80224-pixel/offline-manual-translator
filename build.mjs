@@ -9,7 +9,10 @@ const pdfDecoderPath='node_modules/pdfjs-dist/wasm/';
 const codec=await readFile(pdfDecoderPath+'jbig2.wasm');
 if(createHash('sha256').update(codec).digest('hex')!=='466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0')throw Error('PDF JBIG2 資源指紋不符');
 const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].map(f=>readFile(pdfDecoderPath+f,'utf8')))).join('\n');
-const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__LITE__:JSON.stringify(lite),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
+const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs'];
+const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
+ [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
+const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__LITE__:JSON.stringify(lite),__ANCHOR_ENGINE__:JSON.stringify(anchorStamp),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 const translationWorker=lite?null:await build({entryPoints:['src/engine-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 let shell=await readFile('src/shell.html','utf8');
@@ -39,7 +42,7 @@ const semanticFiles=[
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-patterns',
  'narrative-zh','ocr-coverage','ocr-engine','pdf-grouping','pdf-local-codecs','pdf-style','procedure-zh',
  'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
- 'supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
+ 'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
 ];
 const portions=await Promise.all(semanticFiles.map(n=>readFile('src/'+n+'.mjs','utf8')));
 const layout=await readFile('src/layout.mjs','utf8');
