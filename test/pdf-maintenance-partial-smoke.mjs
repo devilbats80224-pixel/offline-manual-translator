@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {createReadStream} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {once} from 'node:events';
+import {PDFDict,PDFDocument,PDFName,StandardFonts} from 'pdf-lib';
+import {chromium,webkit,devices,expect} from '@playwright/test';
+import {openAdvanced} from './open-advanced.mjs';
+const mode=process.argv[2]??'desktop', isIos=mode==='ios-webkit';
+const server=createServer((q,r)=>{
+ if(q.method!=='GET'||q.url!=='/')return r.writeHead(404).end();
+ r.writeHead(200,{'content-type':'text/html;charset=utf-8','cache-control':'no-store'});
+ createReadStream(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html').pipe(r);
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');
+const url='http://127.0.0.1:'+server.address().port+'/';
+let browser;
+try {
+ browser=await (isIos?webkit:chromium).launch(isIos?{}:{executablePath:process.env.CHROME_PATH});
+ const profile=isIos?devices['iPhone 13']:mode==='android-chromium'?devices['Pixel 7']:{};
+ const ctx=await browser.newContext({...profile,serviceWorkers:'block'});
+ await ctx.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():r.abort());
+ const p=await ctx.newPage();
+ await p.goto(url,{timeout:60000});
+ await (await openAdvanced(p,'repeat-enabled')).check();
+ async function fixture({otherPageEdit=false,qualifierEdit=false}={}){
+ const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
+ for(let i=0;i<4;i++){
+  const page=doc.addPage([580,300]);
+  if(i===0){
+   page.drawText('LAM 2300 EXELAN GRAPHITE ELECTRODE PM PROCEDURE:',{x:25,y:255,size:10,font});
+   page.drawText('Vacuum chamber door cleaning procedure:',{x:25,y:215,size:10,font});
+  }else if(i===2){
+   page.drawText('AB-12345',{x:25,y:230,size:14,font});
+   if(otherPageEdit)page.drawText('CD-67890',{x:25,y:200,size:14,font});
+  }else page.drawText('Rinse the '+['shield','shield','lift ring','shield'][i]+' with '+(i===1||i===3&&qualifierEdit?'UPW':'DI water')+'.',{x:25,y:230,size:14,font});
+ }
+ return {name:'original-maintenance.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())};
+ }
+ const file=await fixture();
+ const ready=async()=>p.locator('#pdf-compare-stage[data-ready="true"][data-page="4"]').waitFor({timeout:15000});
+ const paint=async()=>p.evaluate(()=>['#pdf-compare-before','#pdf-compare-after'].map(id=>document.querySelector(id).toDataURL()));
+ await p.locator('#file').setInputFiles(file);
+ await expect(p.locator('#count')).toHaveText('正文 4 / 4',{timeout:65000});
+ await expect(p.locator('#results')).toContainText('用去離子水沖洗遮罩。');
+ await p.waitForFunction(()=>!!JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')||'{}').rows?.find(r=>r.pageProof?.keys?.length===4),null,{timeout:15000});
+ await p.locator('#pdf-compare-page').selectOption('4');await ready();
+ const exportInk=async pageNumber=>{
+  const event=p.waitForEvent('download',{timeout:25000});
+  await p.locator('#save').click();
+  const pdf=await PDFDocument.load(await readFile(await (await event).path()));
+  const nodes=pdf.getPage(pageNumber-1).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict);
+  return (nodes?.entries()??[]).map(([,ref])=>createHash('sha256').update(pdf.context.lookup(ref).getContents()).digest('hex'));
+ };
+ const cold=await paint();
+ assert.notEqual(cold[0],cold[1],'fresh known context paints Chinese in-place');
+ const coldInk=await exportInk(4);
+ assert.ok(coldInk.length,'fresh PDF export stamps the verified translation');
+ await p.locator('.remove').first().click();
+ await p.locator('#file').setInputFiles(await fixture({otherPageEdit:true}));
+ await expect(p.locator('#count')).toHaveText('正文 4 / 4',{timeout:65000});
+ await expect(p.locator('#progress')).toHaveAttribute('data-reused-body','3');
+ await expect(p.locator('#results')).toContainText('用去離子水沖洗遮罩。');
+ await p.locator('#pdf-compare-page').selectOption('4');await ready();
+ const partial=await paint();
+ assert.equal(partial[0],cold[0],'unchanged source page under a true partial hit');
+ assert.ok(partial[1]===cold[1]&&partial[1]!==partial[0],'partial cache kept Chinese reading but did not paint accepted unchanged-page procedure (preview=fresh '+(partial[1]===cold[1])+', preview=source '+(partial[1]===partial[0])+')');
+ assert.deepEqual(await exportInk(4),coldInk,'partial PDF export must stamp the exact same Chinese ink');
+ assert.deepEqual(await exportInk(3),[],'PDF export must not stamp a bare identifier');
+ await p.locator('#pdf-compare-page').selectOption('3');
+ await p.locator('#pdf-compare-stage[data-ready="true"][data-page="3"]').waitFor({timeout:15000});
+ const ids=await paint();
+ assert.equal(ids[0],ids[1],'unaltered identifiers must remain exactly as printed');
+ await p.locator('.remove').first().click();
+ await p.locator('#file').setInputFiles(await fixture({qualifierEdit:true}));
+ await expect(p.locator('#count')).toHaveText('正文 4 / 4',{timeout:65000});
+ await expect(p.locator('#progress')).toHaveAttribute('data-reused-body','3');
+ await p.locator('#pdf-compare-page').selectOption('4');await ready();
+ const changed=await paint();
+ assert.notEqual(changed[0],cold[0],'fluid edit changes the source');
+ assert.notEqual(changed[1],cold[1],'fluid edit must never inherit the previous painted translation');
+ assert.notEqual(changed[1],changed[0],'new, verified fluid must still be painted');
+ assert.notDeepEqual(await exportInk(4),coldInk,'edited qualifier must refresh export ink');
+ await expect(p.locator('#results')).not.toContainText('用去離子水沖洗遮罩。');
+ await expect(p.locator('#results')).toContainText('用超純水沖洗遮罩。');
+ console.log('partial cache reused three unchanged pages, still painted verified Chinese, preserved bare IDs, and recalculated the edited solvent');
+
+}finally{await browser?.close();server.closeAllConnections();server.close();}

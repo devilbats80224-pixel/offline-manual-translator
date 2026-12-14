@@ -3,7 +3,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfSkuMarkOverlapsAnnotation} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfSkuMarkOverlapsAnnotation} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
@@ -789,11 +789,13 @@ async function pdf(buffer,progress,allowOcr,identify){
             || /^<\s*\d{1,3} minutes using diamond scrubpads®?\s*&\s*di water able to remove much more deposition buildup with diamond scrubpads®?$/iu.test(t.orig)
                && /^用鑽石研磨墊和去離子水清潔，耗時少於 \d{1,3} 分鐘；可刷除更多累積的沉積物。$/u.test(t.tr);
           const tabInk=t.boxes.length===1&&pdfTabInkPair(styledRuns(t.boxes[0]),t.tr,t.orig);
-          let emphasis=tabInk?await colorPlan(t.boxes,t.tr,scale,{perRun:true,source:t.orig}):
+          const controlInk=pdfFeedControlInkPair(t.orig,t.tr);
+          const segmentedInk=tabInk||controlInk;
+          let emphasis=segmentedInk?await colorPlan(t.boxes,t.tr,scale,{perRun:true,source:t.orig}):
             t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr,{singleLine:t.boxes.length===1}):null;
-          if(tabInk&&(!emphasis?.base.ink||emphasis.spans.some(x=>!x.ink))){
+          if(segmentedInk&&(!emphasis?.base.ink||emphasis.spans.some(x=>!x.ink))){
             const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',
-              reason:'無法分辨頁籤原色與敘述文字，保留原行供校對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
+              reason:'無法分辨控制標籤原色與敘述文字，保留原行供校對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
           const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
@@ -872,7 +874,7 @@ async function pdf(buffer,progress,allowOcr,identify){
           }
           let styles=await checkStyles();
           if(styles.some(x=>!x)){
-            const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(tabInk),source:t.orig});
+            const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(segmentedInk),source:t.orig});
             if(exactColor){
               emphasis=exactColor;glyphs=styledAtoms(compact?compactPdfHeading(t.orig,t.tr):t.tr);found=false;fit();
               if(found)styles=await checkStyles();

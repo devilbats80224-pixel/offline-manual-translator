@@ -58,6 +58,13 @@ export function pdfTabInkPair(runs,translation,source){
  const output=translation.match(/^(?:(\d{1,3}[.)])\s+)?點選「([\p{Script=Han}][\p{Script=Han}0-9 ／/、-]{0,27}（([A-Za-z0-9 /&-]{2,54})）)」頁籤。$/u);
  return command&&output&&command[1]===output[1]&&command[2]===output[3]?{name:command[2],target:output[2]}:null;
 }
+// Painting evidence only; authorization/meaning is checked before layout.
+export function pdfFeedControlInkPair(source,translation){
+ const command=source?.trim().match(/^the (STOP|FEED HOLD) command only prevents?\b/iu);
+ if(!command)return null;
+ const label=command[1].toUpperCase();
+ return translation.startsWith(label+' 指令只會阻止')&&translation.split(label).length===2?label:null;
+}
 export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
  if(!runs.length||runs.some(x=>!x||typeof x.text!=='string'))return null;
  const clean=runs.filter(x=>/[\p{L}\d]/u.test(x.text));
@@ -65,6 +72,7 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
  const style=x=>({bold:Boolean(x.bold),italic:Boolean(x.italic),...(x.ink?{ink:x.ink}:{})});
  const same=(a,b)=>a.bold===b.bold&&a.italic===b.italic&&a.ink===b.ink;
  const tab=singleLine?pdfTabInkPair(runs,translation,source):null;
+ const feedControl=pdfFeedControlInkPair(source,translation);
  if(tab){
    const exact=clean.filter(r=>r.text.trim()===tab.name);
    const neighbors=clean.filter(r=>r.text.trim()!==tab.name);
@@ -81,6 +89,7 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
  }
  const choices=[...weight.values()].sort((a,b)=>b.weight-a.weight).map(x=>x.style);
  function options(text){
+   if(feedControl&&text===feedControl)return [feedControl];
    const limit=text.match(/^do not use more than\s+([1-9]\d{0,2})\s+UltraSOLV®?\s+Foam Wipers?$/iu);
    const keptLimit=translation.match(/^(無塵泡棉擦拭片（UltraSOLV®?\s+Foam Wipers?）不得超過\s+(\d{1,3})\s+片)(?=（見圖|\s*。?$)/iu);
    if(limit)return keptLimit&&keptLimit[2]===limit[1]?[keptLimit[1]]:[];
