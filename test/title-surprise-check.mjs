@@ -4,7 +4,7 @@ export async function verifyTitleSurprise(p){
  const start=p.locator('main header h1 #title-surprise-trigger'), dialog=p.locator('#title-surprise'),picture=dialog.locator('img');
  assert.match(await p.title(),/^翻譯翻譯/u);
  const research=p.locator('#public-research');
- assert.equal(await research.locator('summary').innerText(),'查公開料號與設備資料');
+ assert.equal(await research.locator('summary').textContent(),'查公開料號與設備資料');
  assert.match(await research.locator('#lookup-source-scope').textContent(),/AMAT、ASML、LAM、KLA、TEL。即時上網查料號：目前接入 Foamtec/u,'describe current provider scope inside the tools, not as the tool name');
  assert.equal(await start.innerText(),'離線翻譯整份設備文件');
  assert.equal(await start.getAttribute('title'),null,'pointer users must not see a hint');
