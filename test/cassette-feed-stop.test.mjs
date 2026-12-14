@@ -44,3 +44,14 @@ test('an apparent printed transposition is accepted only with the verified editi
   cassetteFeedProcedureContext(fixture(...flow[0].units.slice(0,2).map(x=>x.text)),edition),
  ])assert.notEqual((await deliver(typo,ctx)).verifiedProcedure,true);
 });
+
+test('the named control keeps its measured emphasis in a wrapped translated command-limit explanation',async()=>{
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const ordinary={bold:false,italic:false,ink:'rgb(0, 0, 0)'},heavy={...ordinary,bold:true};
+ const runs=[{text:'The',...ordinary},{text:'FEED HOLD',...heavy},{text:'command only prevents additional wafers',...ordinary},{text:'from proceeding into the process tool.',...ordinary}];
+ const en=runs.map(r=>r.text).join(' ');
+ const zh='FEED HOLD 指令只會阻止後續晶圓進入製程設備。';
+ assert.deepEqual(pdfEmphasisPlan(runs,zh,{source:en}),{base:ordinary,spans:[{target:'FEED HOLD',...heavy}]});
+ for(const invalid of [zh.replace('FEED HOLD','STOP'),zh+' FEED HOLD',zh.replace('只會阻止','會切斷')])
+  assert.equal(pdfEmphasisPlan(runs,invalid,{source:en}),null);
+});
