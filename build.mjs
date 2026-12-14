@@ -38,7 +38,7 @@ const semanticFiles=[
  'cleaning-context','contextual-terms','document-consumables','document-profile',
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-patterns',
  'narrative-zh','ocr-coverage','ocr-engine','pdf-grouping','pdf-local-codecs','pdf-style','procedure-zh',
- 'process-coverage','public-catalog','public-chemical-identity','region-repair','reviewed-pdf-reuse','semiconductor-names',
+ 'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
  'supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
 ];
 const portions=await Promise.all(semanticFiles.map(n=>readFile('src/'+n+'.mjs','utf8')));
