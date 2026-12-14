@@ -30,12 +30,17 @@ export function pdfFontTraits(font){
 // has an unambiguous counterpart. Unrecognized styling remains untouched.
 const emphasisPhrases=new Map([
  ['safety guidelines',['安全規範']],
+ ['safety',['安全']],
+ ['dry',['乾燥']],
  ['safety precautions',['安全注意事項','安全防護措施']],
- ['recovery time',['機台恢復時間','機台恢復需','恢復時間']],
+ ['recovery time',['機台恢復時間','機台恢復需','復機時間：','復機時間','恢復時間']],
+ ['improved recovery time',['有助縮短復機時間']],
+ ['with particle reduction',['微粒減少']],
+ ['using diamond scrubpads & di water',['用鑽石研磨墊和去離子水清潔']],
  ['interval',['保養週期','除氣腔室每','週期']],
  ['pm kit p/n',['料號']],
  ['lightly dampen',['稍微沾濕']],
- ['upper region',['上半部','上部區域']],
+ ['upper region',['內壁上方','上半部','上部區域']],
  ['inspection',['檢查']],
  ['missed',['漏掉','遺漏']],
  ['critical step',['重要的步驟','關鍵步驟','關鍵的步驟']],
@@ -58,6 +63,12 @@ export function pdfEmphasisPlan(runs,translation){
  }
  const choices=[...weight.values()].sort((a,b)=>b.weight-a.weight).map(x=>x.style);
  function options(text){
+   const limit=text.match(/^do not use more than\s+([1-9]\d{0,2})\s+UltraSOLV®?\s+Foam Wipers?$/iu);
+   const keptLimit=translation.match(/^(無塵泡棉擦拭片（UltraSOLV®?\s+Foam Wipers?）不得超過\s+(\d{1,3})\s+片)(?=（見圖|\s*。?$)/iu);
+   if(limit)return keptLimit&&keptLimit[2]===limit[1]?[keptLimit[1]]:[];
+   const under=text.match(/^<\s*(\d{1,3})\s+minutes$/iu);
+   if(under){const kept=translation.match(/耗時少於\s+(\d{1,3})\s+分鐘/u);return kept&&kept[1]===under[1]?[kept[0]]:[];}
+
    const figure=text.match(/^fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,|[-–—])\s*\d+[a-z]?)*)(?:\s*[:：.])?$/iu);
    if(figure){
      const label='圖 '+figure[1].replace(/\s*[-–—]\s*/gu,'～').split(/\s*(?:&|and|,)\s*/giu).join('、');

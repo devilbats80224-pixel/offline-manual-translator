@@ -16,7 +16,7 @@ import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefe
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice} from './image-review.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout} from './layout.mjs';
@@ -561,7 +561,7 @@ async function renderComparisonPage({preserveVisible=false}={}){
     const marks=(pdf.layout??[]).filter(q=>q.page===p&&q.state.startsWith('manual-image-caption'));
     const placed=marks.filter(q=>q.state==='manual-image-caption').length,unplaced=marks.length-placed;
     const kept=j.keptOriginalByPage?.[p-1]??0;
-    const overflow=(pdf.layout??[]).filter(x=>x.page===p&&x.state==='overflow').length;
+    const overflow=(pdf.overflow??[]).filter(x=>x.page===p).length;
     const pending=Math.max(kept,overflow);
     const caveat='自動翻譯預覽。'+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
     stage.dataset.imagesReady=String(imagesReady);
@@ -871,6 +871,7 @@ async function translateJobs(selection=jobs){
        allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});
       const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
       const reusesAhead=new Map();
+      const documentMaintenance=Boolean(j.doc.renderComparison)&&maintenanceContext(j.doc.sections.slice(0,2).flatMap(section=>section.units.map(unit=>unit.text)));
       async function preparePageDraft(index){
         const s=j.doc.sections[index],revision=pageRevision();
         const [glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber]=revision;
@@ -890,7 +891,7 @@ async function translateJobs(selection=jobs){
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,chamberScope:chamber,
+              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,documentMaintenanceContext:documentMaintenance,chamberScope:chamber,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
                 const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
                 if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
@@ -1109,10 +1110,12 @@ $('save').onclick=async()=>{
     const out=await exportResult(j);j.overflow=out.overflow??[];j.layout=out.layout??[];
     const ext=j.file.name.split('.').at(-1).toLowerCase();
     const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
-    const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
+    const gaps=untranslatedParagraphs(j.sections);
+    const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':gaps.length?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
-    if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
+    if(gaps.length)status('已匯出待補譯版：另核對到 '+gaps.length+' 段譯文未完成。不能把處理完的頁數當成完整中文。');
+    else if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
     if(j.protected)status($('status').textContent+' '+j.protected+' 處操作指令保留英文；中英閱讀版可對照。');
     if(imageNotice)status($('status').textContent+' '+imageNotice);
   }catch(e){status('匯出失敗：'+e.message,true);}

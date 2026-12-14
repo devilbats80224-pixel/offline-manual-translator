@@ -85,6 +85,13 @@ export function readProcedureZh(text) {
  if(removeSample)return (removeSample[1]?removeSample[1]+' ':'')+'必須先選擇 '+removeSample[2]+'（手動裝載），等夾盤（Chuck）移出後，才能取下樣品。';
  const centerSample=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?place\s+(?:the\s+)?sample\s+in\s+the\s+(?:middle|center)\s+of\s+the\s+chuck(?:\.\s+see\s+fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)(?:,\s*(sample loading))?)?$/iu);
  if(centerSample)return (centerSample[1]?centerSample[1]+' ':'')+'將樣品放在夾盤（Chuck）中央。'+(centerSample[2]?'見圖 '+centerSample[2]+(centerSample[3]?'（樣品裝載）':'')+'。':'');
+ const repeatByNumber=input.match(/^(?:(\d{1,3}[.)])\s+)?repeat steps?\s+(\d{1,3}(?:\s*,\s*\d{1,3}){0,8}\s*,?\s+(?:and|&)\s+\d{1,3})\s+(?:until|till) you are done$/iu);
+ if(repeatByNumber){
+   const order=repeatByNumber[2].match(/\d+/gu);
+   return (repeatByNumber[1]?repeatByNumber[1]+' ':'')+'依序重複步驟 '+order.join('、')+'，直到完成。';
+ }
+ const moreDeposition=input.match(/^([a-z][:.])?\s*if you have more depositions,?\s+run the (?:the )?one from step (\d{1,3})$/iu);
+ if(moreDeposition)return (moreDeposition[1]?moreDeposition[1]+' ':'')+'如果還有下一次鍍膜，執行步驟 '+moreDeposition[2]+' 所用的程序。';
  const pattern=renderMaintenancePattern(input)??renderCleaningProcedure(input);
  if(pattern)return pattern;
  const versions=input.match(/^for an accurate explanation,\s*this procedure refers to both (\d+)(?:st|nd|rd|th)\s*(?:&|and)\s*(\d+)(?:st|nd|rd|th) generation (Degas Heater Assembl(?:y(?:s)?|ies))$/iu);

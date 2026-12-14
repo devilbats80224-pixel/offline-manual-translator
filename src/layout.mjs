@@ -8,7 +8,7 @@ import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
-import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,isPdfNumberedContinuation,isPdfRestrictionContinuation} from './pdf-grouping.mjs';
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
@@ -228,7 +228,7 @@ async function pdf(buffer,progress,allowOcr,identify){
       for(const line of units){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
-        const can=old&&!isPdfMaintenanceTimeRow(line.text)&&!/^PM Kit P\/N:/iu.test(line.text)&&canJoinPdfSupplyRows(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&last.boxes.length<6&&(isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+        const can=old&&!isPdfMaintenanceTimeRow(line.text)&&!/^PM Kit P\/N:/iu.test(line.text)&&canJoinPdfSupplyRows(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&last.boxes.length<6&&(isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfTechnicalPhraseContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
           &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text));
         if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
@@ -765,7 +765,9 @@ async function pdf(buffer,progress,allowOcr,identify){
             }
           }
           const allowHighlight=/^Interval:\s+ABLE TO EXTEND CHAMBER PM OUT \d+(?:\.\d+)?X to \d+(?:\.\d+)?X CURRENT INTERVAL$/iu.test(t.orig)
-            && /^(保養週期：?)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr);
+            && /^(保養週期：?)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr)
+            || /^<\s*\d{1,3} minutes using diamond scrubpads®?\s*&\s*di water able to remove much more deposition buildup with diamond scrubpads®?$/iu.test(t.orig)
+               && /^用鑽石研磨墊和去離子水清潔，耗時少於 \d{1,3} 分鐘；可刷除更多累積的沉積物。$/u.test(t.tr);
           let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
           const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
           let inlineMarks=[];

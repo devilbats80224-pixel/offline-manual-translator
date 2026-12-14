@@ -264,6 +264,10 @@ export function readCleaningCaption(raw){
  return null;
 }
 export function compactPdfHeading(source,translated){
+ if(/^after ScotchBrite®?$/iu.test(source.trim())&&/^用 Scotch-Brite 清潔後/u.test(translated))return 'Scotch-Brite 清潔後';
+ if(/^after Diamond ScrubPAD®?$/iu.test(source.trim())&&/^用鑽石研磨墊/u.test(translated))return '鑽石研磨墊刷洗後';
+ if(/^oxide etch graphite electrode$/iu.test(source.trim())&&/^氧化物蝕刻用石墨電極/u.test(translated))return '氧化層蝕刻用石墨電極';
+
  const field={'Position':'位置','Stylus Force':'探針力','Contact Speed':'接觸速度'};
  const title=source.trim();
  if(Object.hasOwn(field,title)&&translated===field[title]+'（'+title+'）')return field[title];
@@ -322,6 +326,132 @@ export function findCaptionSpace(anchor,occupied,page,height=20){
    const c=[l,b-gap-height,r,b-gap];
    if(c[1]<page[1]+8)continue;
    if(!occupied.some(q=>Math.min(c[2],q[2])>Math.max(c[0],q[0])&&Math.min(c[3],q[3])>Math.max(c[1],q[1])))return c;
+ }
+ return null;
+}
+
+// Slot-based maintenance grammar: known objects, motions and approved
+// translation terms only. Never substitute a different chemical or tool.
+export function renderCleaningGrammar(input){
+ const t=input.trim().replace(/\.$/u,'');
+ const partNames={'electrode':'電極','outer electrode':'外電極','inner electrode':'內電極','graphite electrode':'石墨電極',shield:'遮罩','lift ring':'升降環'};
+ const fluidNames={'di water':'去離子水',upw:'超純水',ipa:'異丙醇（IPA）'};
+ const normalized=x=>x.toLowerCase().replace(/\s+/gu,' ').trim();
+ const part=x=>partNames[normalized(x)]??description(x);
+ const fluid=x=>fluidNames[normalized(x)];
+ const oldMethod=t.match(/^(\d{1,3})\+\s+hours? using ScotchBrite®?\s*&\s*DI water$/iu);
+ if(oldMethod)return '用 Scotch-Brite 和去離子水清潔，耗時 '+oldMethod[1]+' 小時以上。';
+ if(/^recovery time:\s*varies with particle issues$/iu.test(t))return '復機時間：依微粒狀況而定。';
+ if(/^lam 2300 oxide etch graphite electrode pm kit$/iu.test(t))return 'Lam 2300 氧化層蝕刻石墨電極保養套件';
+ if(/^pm kit p\/n:$/iu.test(t))return '保養套件料號：';
+ if(/^interval:\s*pm graphite electrode on every lam oxide etch pm every two weeks$/iu.test(t))
+   return '保養週期：每兩週保養一次 Lam 氧化層蝕刻機，每次都保養石墨電極。';
+ if(/^recovery time:\s*improved recovery time with particle reduction$/iu.test(t))return '復機時間：微粒減少，有助縮短復機時間。';
+ const goal=t.match(/^to effectively pm the (LAM OXIDE ETCH) graphite electrode in a timely manner, while helping to improve tool recovery and reduce particle problems(?: associated with trying to clean with ScotchBrite®?)?$/iu);
+ if(goal)return '加快 Lam 氧化層蝕刻機石墨電極的保養，改善復機情況，並減少'+(/ScotchBrite/iu.test(t)?'用 Scotch-Brite 清潔時遇到的':'')+'微粒問題。';
+ if(/^associated with trying to clean with ScotchBrite®?$/iu.test(t))return '指使用 Scotch-Brite 清潔時遇到的微粒問題。';
+ const faster=t.match(/^<\s*(\d{1,3}) minutes using diamond scrubpads®?\s*&\s*DI water able to remove much more deposition buildup with diamond scrubpads®?$/iu);
+ if(faster)return '用鑽石研磨墊和去離子水清潔，耗時少於 '+faster[1]+' 分鐘；可刷除更多累積的沉積物。';
+ if(/^each grit diamond scrubpad®?\s+will provide a finer polished look to the electrode, helping return the electrode back to a newer condition$/iu.test(t))
+   return '依序換用較細的鑽石研磨墊，能把電極表面磨得更細緻，外觀更接近新品。';
+ const deeper=t.match(/^the (UltraSOLV®?\s+Foam Wiper) is an important step to help remove loose particles that are deep within the outer electrode$/iu);
+ if(deeper)return '用'+description(deeper[1])+'擦拭這一步很重要，有助去除外電極深處的鬆散微粒。';
+ if(/^to ensure best recovery results, recommend using foamtec international wcc cleaning technique for remainder of lam 2300 oxide etch chamber pm$/iu.test(t))
+   return '為了改善復機結果，Foamtec International WCC 建議用該公司的清潔方法，完成 Lam 2300 氧化層蝕刻腔室其餘保養項目。';
+ if(/^•\s*use IPA with MiraWIPES®?\s+and MiraSWABS®?\s+and wipe down remaining chamber parts and chamber body$/iu.test(t))
+   return '• 用異丙醇（IPA）搭配 MiraWIPES® 擦拭布和 MiraSWABS® 清潔棒，擦拭其餘腔室零件和腔體。';
+ if(/^•\s*follow application note for cleaning hot plate assembly$/iu.test(t))
+   return '• 加熱盤總成依另一份應用說明清潔。';
+ if(/^outer electrode in ultrasonic sink$/iu.test(t))return '外電極放在超音波清洗槽。';
+ const header=t.match(/^LAM\s+2300\s+EXELAN\s+GRAPHITE ELECTRODE PM PROCEDURE(?:\s*\(CONT[’']?D\))?\s*:\s*$/iu);
+ if(header)return 'Lam 2300 Exelan 石墨電極保養流程'+(/\(CONT/iu.test(t)?'（續）':'')+'：';
+ const film=t.match(/^View [“"]How to[”"] instructional videos on (https?:\/\/(?:www\.)?foamtecintlwcc\.com\/[A-Za-z\d/._-]+)$/iu);
+ if(film)return 'Foamtec 操作教學影片：'+film[1];
+ const moisten=t.match(/^take (\d{1,4}) grit diamond scrubpad®?\s+and moisten with (DI water|UPW)$/iu);
+ if(moisten)return '取 '+moisten[1]+' 號鑽石研磨墊，用'+fluid(moisten[2])+'沾濕。';
+ const ultrasound=t.match(/^place the (outer electrode|inner electrode|electrode) in ultrasonic sink to help rinse the part effectively$/iu);
+ if(ultrasound)return '把'+partNames[normalized(ultrasound[1])]+'放進超音波清洗槽，有助把零件沖洗乾淨。';
+ const scrubbed=t.match(/^a completely scrubbed (outer electrode|inner electrode|electrode)$/iu);
+ if(scrubbed)return '已刷洗完成的'+partNames[normalized(scrubbed[1])]+'。';
+ const loose=t.match(/^after completely scrubbing the (outer electrode|inner electrode|electrode), take the (HT\d{4,8}(?:-\d+)?)(\s+UltraSOLV®?\s+Foam Wiper) and pull across the entire electrode to help remove any loosely embedded deposition within the electrode$/iu);
+ if(loose)return partNames[normalized(loose[1])]+'刷洗完成後，用 '+loose[2]+' UltraSOLV® 泡棉擦拭片擦過整個電極，帶走附著不牢的沉積物。';
+ const soaked=t.match(/^particles removed by (UltraSOLV®?\s+Foam Wiper) after soaking in ultrasonic sink$/iu);
+ if(soaked)return '在超音波清洗槽浸洗後，用'+description(soaked[1])+'擦下的微粒。';
+ const afterBake=t.match(/^after baking the inner and outer electrode in (?:the )?oven and prior to placing back into (LAM OXIDE ETCH) Chamber, wipe the graphite on the backside of the electrode with the remaining dry (.+)$/iu);
+ if(afterBake){
+  const tool=description(afterBake[2]);
+  if(tool&&/wipers?$/iu.test(afterBake[2]))return '內、外電極烘乾後、裝回 Lam 氧化層蝕刻腔室前，用剩下的乾燥'+tool+'擦拭電極背面的石墨表面。';
+ }
+ const backside=t.match(/^wiping graphite on (?:the )?backside of (?:the )?electrode with dry (.+)$/iu);
+ if(backside){
+  const tool=description(backside[1]);
+  if(tool&&/wipers?$/iu.test(backside[1]))return '用乾燥的'+tool+'擦拭電極背面的石墨表面。';
+ }
+ const processReturn=t.match(/^using (LAM) approved procedures, return (?:the )?graphite electrode back into (?:the )?(LAM OXIDE ETCH) Chamber and return (?:the )?tool back to production$/iu)
+   ??t.match(/^using (LAM) approved procedures, return (?:the )?graphite electrode back to (?:the )?(LAM OXIDE ETCH) Chamber and return (?:the )?tool back to production$/iu);
+ if(processReturn)return '依 Lam 核准的程序，把石墨電極裝回 Lam 氧化層蝕刻腔室，讓機台恢復生產。';
+ const approvedRemoval=t.match(/^using proper procedures and safety guidelines(?: and|,)? remove (LAM OXIDE ETCH) graphite electrode from (?:the )?etch chamber and prepare for PM$/iu);
+ if(approvedRemoval)return '按正確作業程序及安全規範，從蝕刻腔室拆下 Lam 氧化層蝕刻用石墨電極，準備保養。';
+ const repeat=t.match(/^after (?:completely )?scrubbing (?:the )?entire front side of (?:the )?(.+?) with (?:the )?(\d{1,4}) grit diamond scrubpad[®™]?, using the same technique described above, repeat steps (\d{1,3})\s*[-–—]\s*(\d{1,3}) using (?:the )?(\d{1,4}) grit diamond scrubpad[®™]?$/iu);
+ if(repeat&&Number(repeat[3])<=Number(repeat[4])){
+  const what=partNames[normalized(repeat[1])];
+  if(what)return '用 '+repeat[2]+' 號鑽石研磨墊刷完整個'+what+'正面後，換 '+repeat[5]+' 號鑽石研磨墊，照相同方式重做步驟 '+repeat[3]+'～'+repeat[4]+'。';
+ }
+ const wiper=t.match(/^pulling (?:the )?(.+?) across (?:the )?(.+)$/iu);
+ if(wiper&&/wipers?$/iu.test(wiper[1])){
+  const tool=description(wiper[1]),what=partNames[normalized(wiper[2])];
+  if(tool&&what)return '用'+tool+'擦過'+what+'。';
+ }
+ const pairedRinse=t.match(/^in conjunction with using (?:the )?((?:(?:\d{1,4}\s+)?grit\s+)?diamond scrubpad[®™]?), continue to rinse off (?:the )?(.+?) with (DI water|UPW)$/iu);
+ if(pairedRinse){
+  const tool=description(pairedRinse[1].replace(/^grit\s+/iu,'')),what=partNames[normalized(pairedRinse[2])];
+  if(tool&&what)return '用'+tool.replace(/（[^）]+）$/u,'')+'刷洗時，持續用'+fluid(pairedRinse[3])+'沖洗'+what+'。';
+ }
+ const residueRinse=t.match(/^continue to rinse off (?:the )?((?:\d{1,4}\s+grit\s+|grit\s+)?diamond scrubpad[®™]?) as it loads up with deposition$/iu);
+ if(residueRinse){
+  const tool=description(residueRinse[1].replace(/^grit\s+/iu,''));
+  if(tool)return tool+'沾上沉積物時，持續把墊上的沉積物沖掉。';
+ }
+ const surface=t.match(/^(continue to scrub (?:the )?entire front side of (?:the )?)?(.+?) with (?:the )?(\d{1,4}) grit diamond scrubpad[®™]?$/iu);
+ if(surface?.[1]){
+  const what=partNames[normalized(surface[2])];
+  if(what)return '繼續用 '+surface[3]+' 號鑽石研磨墊刷洗整個'+what+'正面。';
+ }
+ const top=t.match(/^(\d{1,4}) grit diamond scrubpad[®™]? cleaning off top of (?:the )?(.+)$/iu);
+ if(top){
+  const what=partNames[normalized(top[2])];
+  if(what)return '用 '+top[1]+' 號鑽石研磨墊清潔'+what+'上表面。';
+ }
+ const bake=t.match(/^place (?:the )?(.+?) in (?:the )?oven and bake out moisture to help reduce outgassing$/iu);
+ if(bake){
+  const what=partNames[normalized(bake[1])];
+  if(what)return '把'+what+'放進烘箱，烘除水分以減少逸氣。';
+ }
+ const bench=t.match(/^(?:place\s+)?(?:the\s+)?(.+?)\s+(?:onto|on)\s+(?:(?:a|the)\s+)?wet clean (?:workbench|bench)$/iu);
+ if(bench){
+  const what=partNames[normalized(bench[1])];
+  if(what)return /^place\b/iu.test(t)?'把'+what+'放到濕式清洗工作台。':what+'放在濕式清洗工作台上。';
+ }
+ const rinse=t.match(/^(continue to\s+)?rins(?:e|ing)\s+(?:off\s+)?(?:the\s+)?(.+?)\s+with\s+(DI water|UPW)$/iu);
+ if(rinse){
+  const what=part(rinse[2]);
+  if(what)return (rinse[1]?'繼續':'')+'用'+fluid(rinse[3])+'沖洗'+what+'。';
+ }
+ const dirty=t.match(/^(?:the\s+)?(.+?)\s+loaded up with\s+(?:process\s+)?(?:deposition|residue)$/iu);
+ if(dirty&&/scrub(?:pad|belt)/iu.test(dirty[1])){
+  const what=description(dirty[1]);
+  if(what)return what+'上沾有沉積物。';
+ }
+ const limit=t.match(/^do not use more than\s+([1-9]\d{0,2})\s+(.+)$/iu);
+ if(limit){
+  const what=description(limit[2]);
+  const count=/foam wipers?$/iu.test(limit[2])?'片':/\bswabs?$/iu.test(limit[2])?'支':null;
+  if(what&&count)return what+'不得超過 '+limit[1]+' '+count+'。';
+ }
+ const wetScrub=t.match(/^moisten the top of the (.+?) with (DI water|UPW) and scrub off the deposition from the (.+)$/iu);
+ if(wetScrub&&normalized(wetScrub[1])===normalized(wetScrub[3])){
+  const what=partNames[normalized(wetScrub[1])];
+  if(what)return '先用'+fluid(wetScrub[2])+'沾濕'+what+'上表面，再刷除'+what+'上的沉積物。';
  }
  return null;
 }

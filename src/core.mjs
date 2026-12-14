@@ -2,7 +2,7 @@ import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
-import {readSupplyLabel,readCleaningCaption} from './supply-labels.mjs';
+import {readSupplyLabel,readCleaningCaption,renderCleaningGrammar} from './supply-labels.mjs';
 import {readNarrativeZh} from './narrative-zh.mjs';
 import {readProcedureZh} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
@@ -228,7 +228,7 @@ function independentSentences(source){
     &&(!i||!(/\b(?:it|they|them|this|that|these|those|above|below|former|latter|same|then|otherwise|instead|continue|repeat)\b/iu.test(x)
              ||/^(?:after|before|until|unless|if|while|when|and|or|but|only)\b/iu.test(x))))?sentences:[];
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true,chamberScope=null,verifiedFailedAnchorRetry=null}={}) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,verifiedFailedAnchorRetry=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
@@ -244,7 +244,11 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
-  const native=renderControlSettings(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope);
+  // The cited figure and source disagree about the object. Present that
+  // discrepancy in Chinese; never turn a guess into a maintenance command.
+  const degasConflict=chamberScope==='fab:amat-endura-degas'&&fragment.match(/^replace the degas chamber by following amat[’']s recommended lift ring replacement procedure\s+\(\s*see fig\.?\s+(\d+)\s*&\s*(\d+)\s*\)\.?$/iu);
+  if(degasConflict)return {text:'【原文矛盾】正文寫「更換除氣腔室」，引用的是 AMAT 升降環更換程序。圖 '+degasConflict[1]+'、'+degasConflict[2]+' 顯示升降環；操作前請依 AMAT 核准程序確認。',caution:true,review:true,verifiedProcedure:true,issue:'inconsistent-procedure-source'};
+  const native=renderControlSettings(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);
@@ -280,7 +284,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
-    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope,verifiedFailedAnchorRetry});
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
@@ -290,7 +294,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(caption){
     const known=readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
-    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope,verifiedFailedAnchorRetry});
+    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }
@@ -331,6 +335,18 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
         return {text,caution:caution||result.some(p=>p.caution),review:true,untranslated:false};
     }
   }
+  // An ordinary "ensure to …" directive can be retried as the same
+  // complete imperative. Keep the force, object, order, and every value:
+  // never drop a condition, restriction or noun phrase to force a result.
+  const rewritten=allowInstructionRetry&&fromPage&&source.trim().match(/^ensure to\s+((?:clean|scrub|wipe|rinse|inspect|check|remove|place)\b.{9,320})$/iu);
+  if(rewritten&&!/\b(?:unless|not|never|no|except|only|before|after|until|without|do not)\b/i.test(rewritten[1])){
+    const body=rewritten[1][0].toUpperCase()+rewritten[1].slice(1);
+    const retry=await renderText(body,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry});
+    if(!retry.untranslated&&/\p{Script=Han}/u.test(retry.text)){
+      const marked=/^(?:務必|必須)/u.test(retry.text)?retry.text:'務必'+retry.text;
+      if(!translationIssues(source,marked,fromPage).length)return {text:marked,caution,review:true};
+    }
+  }
   // Never translate isolated gaps: without their object or condition they can invert the operation.
   let explained=source;
   for(const token of [...spans].reverse())explained=explained.slice(0,token.start)+token.value+explained.slice(token.end);
@@ -344,6 +360,21 @@ export async function verifySavedProcedure(source,candidate,terms,options={}){
    const result=await renderText(source,terms,()=>{throw Error('Not a verified procedure');},options);
    return result.verifiedProcedure===true&&result.text===candidate;
  }catch{return false;}
+}
+// Audit on final output, independently of page-complete counters. This is
+// an exception detector, not a claim that a model translation is correct.
+export function untranslatedParagraphs(sections){
+ const out=[];
+ for(const [si,s] of sections.entries())for(const [ui,source] of (s.lines??[]).entries()){
+  const candidate=s.result?.[ui]??'';
+  const words=source.match(/[A-Za-z]+/gu)??[];
+  const action=/\b(?:ensure|must|do|never|allow|run|close|use|repeat|scrub|wipe|rinse|clean|place|remove|check|install|wait|verify|press|until|before|after)\b/iu;
+  if(s.unresolved?.[ui]||words.length>=4&&action.test(source)&&
+    (!/\p{Script=Han}/u.test(candidate)||translationIssues(source,candidate,true).includes('english-clause-left'))){
+   out.push({section:si+1,unit:ui+1});
+  }
+ }
+ return out;
 }
 export function draftSuffix(sections,overflowCount){
   if(overflowCount)return '_繁中_有待排版';
