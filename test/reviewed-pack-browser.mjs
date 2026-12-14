@@ -82,7 +82,8 @@ async function make(editedText=false,editedFigure=false){
   if(conflictMode&&i===0){
    p.drawText(conflictSku+' 360 Grit Diamond ScrubPAD',{x:24,y:210,font:f,size:14});
    p.drawText(conflictSku+' 800 Grit Diamond ScrubPAD',{x:24,y:160,font:f,size:14});
-  }else p.drawText(i===0?(protectedMode?'Do not proceed until the access cover is installed.':'Flow cell'):partialMode?'Recovery Time: '+(i===7&&editedText?136:135+i)+' hours.':editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
+  }else if(conflictMode&&i===1)p.drawText(editedText?'Recovery Time: 136 hours.':'Recovery Time: 135 hours.',{x:24,y:210,font:f,size:14});
+  else p.drawText(i===0?(protectedMode?'Do not proceed until the access cover is installed.':'Flow cell'):partialMode?'Recovery Time: '+(i===7&&editedText?136:135+i)+' hours.':editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
   p.drawRectangle({x:24,y:90,width:20,height:20,color:rgb(i===1&&editedFigure&&!rasterPack?.2:.7,.2,.5)});
   if(rasterPack&&(i===(partialMode?7:1)||fullOcr&&i===8))p.drawImage(await d.embedPng(Buffer.from(rasterData[+(editedFigure&&i===(partialMode?7:1))],'base64')),{x:110,y:60,width:70,height:46});
  }
@@ -116,6 +117,7 @@ try {
     assert.equal(fixed.lines[0].length,2);
     for(const page of pack.pages)page.figureCoverage='none';
     for(const row of pack.pages[0].units)row.splice(1,1,conflictSku,'keep-catalog-conflict');
+    pack.isolatedPages=[2];
    }
    const atlas={schema:1,id:id.id,edition:id.key,revision:pack.revision,distribution:'approved',format:'webp',sha:atlasSha,bytes:atlasBytes.length,pages:fixed.visual.map((proof,i)=>({page:i+1,proof,width:24,height:16,left:pair[0].length,right:pair[1].length}))};
    const fixtures={name:'synthetic-fixtures-only',setup(builder){
@@ -168,6 +170,17 @@ try {
       await p.locator('#pdf-compare-stage[data-ready="true"][data-page="18"][data-images-ready="true"]').waitFor({timeout:10000});
      }
 
+    }else if(conflictMode&&label==='changed-diagram'){
+     const tab=p.locator('.doc-tab[data-reviewed-pack-check="partial"]');
+     await tab.waitFor({timeout:18000});
+     await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 5 / 5',null,{timeout:16000}).catch(async error=>{
+      throw new Error('Short reviewed fixture failed to finish changed page; actual '+await p.locator('#status').textContent()+', '+await p.locator('#count').textContent(),{cause:error});
+     });
+     assert.equal(await p.locator('#progress').getAttribute('data-reused-body'),'4','edited illustration page alone is processed again');
+     assert.equal(await p.locator('#results [data-reviewed-conflict]').count(),1);
+     assert.match(await p.locator('#results [data-reviewed-conflict]').innerText(),new RegExp(conflictSku));
+     const changedSection=p.locator('#results section').nth(1).locator('pre[data-side="translation"]');
+     assert.doesNotMatch(await changedSection.innerText(),/測試用藍色標籤 135/u,'changed page cannot copy approved overlay');
     }else if(reused){
      const candidate=p.locator('.doc-tab[data-reviewed-pack-check]');
      await candidate.waitFor({timeout:15000});
@@ -206,7 +219,7 @@ try {
       const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');
       return a.width===b.width&&a.height===b.height&&a.toDataURL()!==b.toDataURL();
      }),true,'page 2 output must differ visually without changing size');
-     if(protectedMode){
+     if(protectedMode||conflictMode){
       for(let pageNo=2;pageNo<nPages;pageNo++){
        await p.locator('#pdf-compare-page').selectOption(String(pageNo));
        await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+pageNo+'"]').waitFor({timeout:10000});
