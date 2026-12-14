@@ -116,6 +116,19 @@ async function verifyCatalogReuse(pg,seen){
   assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
+  await pg.locator('button.remove').first().click();
+  await pg.locator('#public-auto').uncheck();
+  const beforeTip=seen.length;
+  await pg.locator('#file').setInputFiles({name:'typed-tip-offline-fixture.pdf',mimeType:'application/pdf',buffer:await newPdf([
+   'Foamtec International','HT179080 800 Grit Diamond ScrubTIP','HT179080D 800 Grit Diamond ScrubTIP'])});
+  await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:55000});
+  const tip=await pg.locator('#results pre[data-side=translation]').first().textContent();
+  assert.match(tip,/HT179080 800 Grit Diamond ScrubTIP/u,'Contradictory print line stays in the source wording: '+tip);
+  assert.match(tip,/800 號鑽石研磨頭.*HT179080D/u,'Exact supported SKU remains an abrasive tip: '+tip);
+  assert.doesNotMatch(tip,/800 號碳化矽研磨頭/u,'Do not quietly select a different material for the conflict');
+  assert.equal(seen.length,beforeTip,'Bundled verified tips protect the first page without a network request');
+  console.log(device+': compiled abrasive tip distinction and contradictory original preserved offline');
+
   console.log(device+': second-translation-complete');
 }
 let browser;
