@@ -493,6 +493,25 @@ async function pdf(buffer,progress,allowOcr,identify){
           }
           return {...proof,clean:textFreeProof};
         }
+        function confirmedMarkBackdrop(marks,p){
+          if(!p||!marks.length)return null;
+          const spans=marks.map(({box:q})=>q);
+          const [l,b,r,t]=spans.reduce((q,z)=>[Math.min(q[0],z[0]),Math.min(q[1],z[1]),Math.max(q[2],z[2]),Math.max(q[3],z[3])]);
+          const ink=marks[0].ink;
+          if(marks.some(m=>m.ink!==ink)||photoRegions.some(q=>Math.min(q[2],r)>Math.max(q[0],l)&&Math.min(q[3],t)>Math.max(q[1],b)))return null;
+          const pad=ink==='#000000'?.7:.19, samplePad=ink==='#000000'?pad:0;
+          const [xx,yy]=p.pv.convertToViewportPoint(l-samplePad,t+samplePad),[rr,bb]=p.pv.convertToViewportPoint(r+samplePad,b-samplePad);
+          const X=Math.floor(xx),Y=Math.floor(yy),W=Math.ceil(rr)-X,H=Math.ceil(bb)-Y;
+          if(X<0||Y<0||W<1||H<1||X+W>p.proof.width||Y+H>p.proof.height)return null;
+          const data=p.clean.context.getImageData(X,Y,W,H).data;
+          const sourceColor=ink.match(/[0-9a-f]{2}/giu).map(v=>parseInt(v,16));
+          for(let i=0;i<data.length;i+=4){
+            const fractions=sourceColor.flatMap((d,k)=>d<251?[(255-data[i+k])/(255-d)]:[]);
+            if(sourceColor.some((d,k)=>d>=251&&data[i+k]<245)||
+               (fractions.length&&Math.max(...fractions)-Math.min(...fractions)>.24))return null;
+          }
+          return {l,b,r,t,ink,pad};
+        }
         async function hiddenUnderImage(t){
           if((originalPage.rotate??0)!==0||t.boxes.length>3)return false;
           const covers=({x,y,w,h})=>photoRegions.some(([l,b,r,top])=>l<=x-1&&b<=y-h*.3&&r>=x+w+1&&top>=y+h);
@@ -781,9 +800,19 @@ async function pdf(buffer,progress,allowOcr,identify){
           let inlineMarks=[];
           if(inlineCandidates.length){
             annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
-            inlineMarks=inlineCandidates.filter(({mark})=>!annotationBoxes.some(q=>
-              Math.min(q[2],mark.box[2])>Math.max(q[0],mark.box[0])&&
-              Math.min(q[3],mark.box[3])>Math.max(q[1],mark.box[1])));
+            const overlaps=({mark,provenCombined,baseY})=>annotationBoxes.some(q=>
+                Math.min(q[2],mark.box[2])>Math.max(q[0],mark.box[0])&&
+                Math.min(q[3],provenCombined?baseY+Math.max(...t.boxes.map(b=>b.h)):mark.box[3])>Math.max(q[1],mark.box[1]));
+            const verified=inlineCandidates.filter(m=>m.provenCombined);
+            if(verified.length){
+              const cleanProof=await getTextFreeProof();
+              if(verified.some(m=>overlaps(m)||!confirmedMarkBackdrop([m.mark],cleanProof))){
+                const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',
+                  reason:'無法安全移動料號底線或原連結範圍；保留原行供核對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
+                overflow.push(record);layout.push(record);continue;
+              }
+            }
+            inlineMarks=inlineCandidates.filter(m=>!overlaps(m));
           }
           const highlightTokens=(text)=>{
             const targets=[...new Set([...(emphasis?.spans??[]).map(x=>x.target),...inlineMarks.map(x=>x.code)])];
@@ -877,23 +906,9 @@ async function pdf(buffer,progress,allowOcr,identify){
             let shift=0;
             const baseline=box.y-box.h*.22;
             function restyle(marks,width,start){
-              if(!cleanProof||!marks.length)return false;
-              const spans=marks.map(({box:q})=>q);
-              const bounds=spans.reduce((q,r)=>[Math.min(q[0],r[0]),Math.min(q[1],r[1]),Math.max(q[2],r[2]),Math.max(q[3],r[3])]);
-              const [l,b,r,t]=bounds,ink=marks[0].ink;
-              if(marks.some(m=>m.ink!==ink)||photoRegions.some(q=>Math.min(q[2],r)>Math.max(q[0],l)&&Math.min(q[3],t)>Math.max(q[1],b)))return false;
-              const pad=ink==='#000000'?.7:.19;
-              const samplePad=ink==='#000000'?pad:0;
-              const p=cleanProof,[xx,yy]=p.pv.convertToViewportPoint(l-samplePad,t+samplePad),[rr,bb]=p.pv.convertToViewportPoint(r+samplePad,b-samplePad);
-              const X=Math.floor(xx),Y=Math.floor(yy),W=Math.ceil(rr)-X,H=Math.ceil(bb)-Y;
-              if(X<0||Y<0||W<1||H<1||X+W>p.proof.width||Y+H>p.proof.height)return false;
-              const data=p.clean.context.getImageData(X,Y,W,H).data;
-              const sourceColor=ink.match(/[0-9a-f]{2}/giu).map(v=>parseInt(v,16));
-              for(let i=0;i<data.length;i+=4){
-                const fractions=sourceColor.flatMap((d,k)=>d<251?[(255-data[i+k])/(255-d)]:[]);
-                if(sourceColor.some((d,k)=>d>=251&&data[i+k]<245)||
-                   (fractions.length&&Math.max(...fractions)-Math.min(...fractions)>.24))return false;
-              }
+              const proof=confirmedMarkBackdrop(marks,cleanProof);
+              if(!proof)return false;
+              const {l,b,r,t,ink,pad}=proof;
               // Keep the original paint outside these proven text-bound marks.
               // Subpixel padding is limited to avoid remnants at the old edges.
               const blank={x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad};

@@ -211,3 +211,24 @@ test('a gauge-clipped black cover heading underline fits and a kit ID keeps its 
  assert.equal(pdfKitSkuPlan([blue,blue],line,en,zh),null);
  assert.equal(pdfKitSkuPlan([{...blue,box:[130,169,270,170]}],line,en,zh),null);
 });
+
+test('a merged PDF text run can recover a SKU underline only from a proven detached glyph operation',async()=>{
+ const {pdfVectorMarks,pdfInlineSkuMarks}=await import('../src/pdf-style.mjs');
+ const O={fill:1,constructPath:2,showText:3,endText:4,beginText:5,setTextMatrix:6,setFillRGBColor:7};
+ const l=130,r=171,b=316,t=316.75,y=318;
+ const rectangle=[0,l,b,1,r,b,1,r,t,1,l,t,4];
+ const code='ZX6721';
+ const ops={fnArray:[O.setFillRGBColor,O.showText,O.endText,O.constructPath,O.beginText,O.setTextMatrix],
+  argsArray:[['#0070c0'],[[...code].map(unicode=>({unicode}))],null,[O.fill,[rectangle],[l,b,r,t]],null,[[12,0,0,12,r,y]]]};
+ const run={text:'Use '+code+' and clean water.',x:60,w:240};
+ const translation='用 '+code+' 和清水擦拭。';
+ const marks=pdfVectorMarks(ops,O);
+ assert.equal(marks[0].boundSku?.code,code);
+ assert.equal(pdfInlineSkuMarks(marks,[run],{y,h:12},translation)[0]?.provenCombined,true);
+ for(const i of [1,5]){
+  const mutated={...ops,argsArray:ops.argsArray.map((a,n)=>n!==i?a:i===1?[[{unicode:'other'}]]:[[12,0,0,12,r+9,y]])};
+  assert.equal(pdfInlineSkuMarks(pdfVectorMarks(mutated,O),[run],{y,h:12},translation).length,0);
+ }
+ assert.equal(pdfInlineSkuMarks(marks,[run,run],{y,h:12},translation).length,0);
+ assert.equal(pdfInlineSkuMarks(marks,[run],{y,h:12},'用 '+code+' 或 '+code+'。').length,0);
+});
