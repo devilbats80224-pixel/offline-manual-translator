@@ -87,6 +87,17 @@ try{
   if(head.startsWith('TEL'))assert.doesNotMatch(text,/2[24]\s*[×x]\s*44/u,'Never invent or resolve conflicting cloth sizes');
  }
 
+ // Official model context is read locally on first import, never derived from a private filename.
+ for(const [title,want] of [['TEL CLEAN TRACK LITHIUS',1],['TEL CLEAN TRACK ACT 8',0]]){
+  await p.locator('.remove').first().click();
+  await p.locator('#auto-start').evaluate(e=>{e.checked=false;});
+  const oem=await PDFDocument.create(),f=await oem.embedFont(StandardFonts.Helvetica),pg=oem.addPage([500,310]);
+  pg.drawText(title,{x:24,y:270,size:12,font:f});
+  await p.locator('#file').setInputFiles({name:'local-oem-context-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await oem.save())});
+  await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'));
+  await expect(p.locator('#oem-context-sources a')).toHaveCount(want);
+  if(want)await expect(p.locator('#oem-context-sources a')).toHaveAttribute('href','https://www.tel.com/product/lithius.html');
+ }
  // Actual candidate bundle collection: a lookalike revision must not use Utah's dictionary.
  for(const [revision,want] of [['1-051910',11],['1-051911',0]]){
   await p.locator('.remove').first().click();
