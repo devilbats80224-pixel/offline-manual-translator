@@ -1,3 +1,4 @@
+import {naerEvidenceSource,publicMaintenanceTitleProof} from './public-maintenance-evidence.mjs';
 import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
 import {applyCorroboratedPublicTerms,cleanPublicResearch,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt} from './public-excerpt-research.mjs';
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
@@ -47,11 +48,18 @@ export function initPublicCatalog($){
  };
  const paint=()=>{suggest();
   const list=$('public-excerpt-results');
-  list.replaceChildren(...publicResearch.slice(-6).flatMap(record=>record.links.slice(0,1).map(row=>{
+  list.replaceChildren(...publicResearch.slice(-6).map(record=>{
    const li=document.createElement('li');
-   li.append(link(row.url,row.title),record.matches.length?'（已核對採用的術語：'+record.matches.join('、')+'）':'（文獻線索，未寫入譯法）');
+   const newNames=(record.learned??[]).map(x=>x.en);
+   const row=record.links.find(x=>newNames.some(en=>publicMaintenanceTitleProof(x.title,en)))??record.links[0];
+   const names=[...new Set([...record.matches,...newNames])];
+   li.append(link(row.url,row.title),names.length?'（已核對採用的術語：'+names.join('、')+'）':'（文獻線索，未寫入譯法）');
+   if(record.learned?.length){
+    li.append('。用語來源：',link(naerEvidenceSource.dataset,naerEvidenceSource.title+' '+naerEvidenceSource.version),
+     '，依',link(naerEvidenceSource.license,'政府資料開放授權條款第 1 版'),'提供；本工具依半導體維修語境篩選。');
+   }
    return li;
-  })));
+  }));
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
   for(const {cas,zh,formula,source} of chemicals){const li=document.createElement('li');li.append(zh+'（CAS '+cas+'，'+formula+'） ',link(source,'NIH PubChem'));items.push(li);}
   $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicResearch.length);
@@ -140,7 +148,7 @@ export function initPublicCatalog($){
    publicResearch=cleanPublicResearch([...publicResearch,record]);
    let persistent=true;
    try{localStorage.setItem(publicEvidenceKey,JSON.stringify(publicResearch));}catch{persistent=false;}
-   line.textContent=record.matches.length?(persistent?'找到來源，已補進本機詞庫。':'找到來源，這次開啟可用；瀏覽器未能保存。'):'找到可能相關的公開文獻，未自動採用譯法。';
+   line.textContent=(record.matches.length||record.learned?.length)?(persistent?'找到來源，已補進本機詞庫。':'找到來源，這次開啟可用；瀏覽器未能保存。'):'找到可能相關的公開文獻，未自動採用譯法。';
    paint();
   }catch{if(auto.checked&&excerptEpoch===startedEpoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';}
  };
@@ -162,6 +170,7 @@ export function initPublicCatalog($){
   if(!auto.checked||globalThis.navigator?.onLine===false)return;
   const probe=prepareVerifiedPublicExcerpt(input);
   if(!probe||(excerptBudget.get(input.documentDigest)??0)>=2)return;
+  if(input.discoverTerm&&applyCorroboratedPublicTerms(input.documentDigest,input.sections,publicResearch).has(input.discoverTerm))return;
   const id=input.documentDigest+'\n'+probe.query;
   if(activeExcerpt?.id===id)return activeExcerpt.done;
   if(pendingExcerpts.has(id))return pendingExcerpts.get(id).done;
