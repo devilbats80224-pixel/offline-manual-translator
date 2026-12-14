@@ -78,3 +78,29 @@ test('official manual evidence cache accepts only exact model and links, keeps n
  assert.deepEqual(renderablePublicManualHistory([a],now+8*86400000),[]);
  assert.deepEqual(renderablePublicManualHistory([{...a,checkedAt:now+1000},{...a,links:[]}],now),[]);
 });
+
+test('type exact public abrasive tips separately and flag a contradictory abrasive rather than replacing it',async()=>{
+ const {suggestPublicQueries}=await import('../src/public-catalog.mjs');
+ const probe=async(sku,id,abrasive)=>{
+  const link=vendor+'/product/'+sku.toLowerCase()+'/';
+  return searchPublicCatalog({sku,approved:true},replies([{id,title:sku,subtype:'product',url:link}],{id,title:{rendered:sku},link,content:{protected:false,rendered:'<p>Rigid Large Dual Tip with Angle, 5.5 inch Handle 800 '+abrasive+' Grit</p>\n'}}));
+ };
+ const carbide=await probe('HT179080',3123,'SiC'),diamond=await probe('HT179080D',3141,'Diamond');
+ assert.equal(carbide?.zh,'800 號碳化矽研磨頭');
+ assert.equal(diamond?.zh,'800 號鑽石研磨頭');
+ assert.equal(carbide?.kind,'TIP');
+ assert.equal(diamond?.kind,'TIP');
+ const doc=[{units:['Foamtec International','HT179080 800 Grit Diamond ScrubTIP','HT179080D 800 Grit Diamond ScrubTIP'].map(text=>({text}))}];
+ assert.deepEqual(suggestPublicQueries(doc).skus,['HT179080','HT179080D']);
+ const terms=applyCatalogFacts(new Map(),doc,[carbide,diamond]);
+ assert.equal(terms.has('ht179080'),false);
+ assert.ok(terms.conflicts.has('ht179080'));
+ assert.equal(terms.get('ht179080d'),'800 號鑽石研磨頭（HT179080D）');
+ assert.equal(terms.conflicts.has('ht179080d'),false);
+ const freshOffline=applyCatalogFacts(new Map(),doc,[]);
+ assert.ok(freshOffline.conflicts.has('ht179080'),'catch the printed conflict even if the public API has not answered');
+ assert.equal(freshOffline.get('ht179080d'),'800 號鑽石研磨頭（HT179080D）');
+ const wrongKind=[{units:[{text:'Foamtec International'},{text:'HT179080D 800 Grit Diamond ScrubPAD'}]}];
+ assert.ok(applyCatalogFacts(new Map(),wrongKind,[diamond]).conflicts.has('ht179080d'));
+ assert.throws(()=>mergeVerifiedCatalog([diamond],{...diamond,kind:undefined,zh:'800 號鑽石研磨墊'}),/conflict/u);
+});

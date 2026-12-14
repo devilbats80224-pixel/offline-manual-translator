@@ -10,7 +10,9 @@ export function validSku(s){
  return s.toUpperCase();
 }
 const productLink=s=>origin+'/product/'+s.toLowerCase()+'/';
-const label=(n,m)=>n+' 號'+labels[m]+'研磨墊';
+const materialName=m=>m.toLowerCase()==='sic'?'silicon carbide':m.toLowerCase();
+const kindOf=row=>row.kind??'PAD';
+const label=(n,m,kind='PAD')=>n+' 號'+labels[m]+(kind==='TIP'?'研磨頭':'研磨墊');
 async function json(request, fetcher){
  const aborter=new AbortController(), timer=setTimeout(()=>aborter.abort(),10000);
  try{
@@ -39,17 +41,22 @@ export async function searchPublicCatalog({sku,approved},fetcher=globalThis.fetc
  if(exact.length!==1)return null;
  const row=await json(base+'product/'+exact[0].id+'?_fields=id,link,title,content',fetcher);
  if(row?.id!==exact[0].id||row.link!==link||row.title?.rendered!==sku||row.content?.protected!==false)return null;
- const spec=typeof row.content.rendered==='string'&&row.content.rendered.trim().match(/^<p>(\d{2,4}) (Diamond|Silicon Carbide|Aluminum Oxide) Grit<\/p>$/i);
+ const desc=typeof row.content.rendered==='string'?row.content.rendered.trim():'';
+ const pad=desc.match(/^<p>(\d{2,4}) (Diamond|Silicon Carbide|Aluminum Oxide) Grit<\/p>$/i);
+ // Explicit tip, handle and abrasive in the exact manufacturer product row.
+ // Never infer the product family or material from the SKU suffix.
+ const tip=desc.match(/^<p>(?:Rigid|Semi-Flexible|Flexible) (?:[A-Za-z][A-Za-z -]{0,64} )?Tip(?: with Angle)?,? (?:\d{1,2}(?:\.\d{1,2})? inch Handle) (\d{2,4}) (Diamond|SiC|Silicon Carbide|Aluminum Oxide) Grit<\/p>$/i);
+ const spec=pad??tip;
  if(!spec)return null;
- const grit=Number(spec[1]),material=spec[2].toLowerCase();
- return {sku,grit,material,zh:label(grit,material),source:link};
+ const grit=Number(spec[1]),material=materialName(spec[2]),kind=tip?'TIP':'PAD';
+ return {sku,grit,material,zh:label(grit,material,kind),source:link,...(kind==='TIP'?{kind}:{})};
 }
 export function renderablePublicRows(rows){
  if(!Array.isArray(rows))return [];
  const out=new Map();
  for(const x of rows.slice(-100)){
-  if(!x||validSku(x.sku)!==x.sku||!x.sku||x.source!==productLink(x.sku)||!Number.isInteger(x.grit)||x.grit<10||x.grit>9999||!Object.hasOwn(labels,x.material)||x.zh!==label(x.grit,x.material))continue;
-  const {sku,grit,material,zh,source}=x;out.set(sku,{sku,grit,material,zh,source});
+  if(!x||validSku(x.sku)!==x.sku||!x.sku||x.source!==productLink(x.sku)||!Number.isInteger(x.grit)||x.grit<10||x.grit>9999||!Object.hasOwn(labels,x.material)||!['TIP','PAD'].includes(kindOf(x))||x.zh!==label(x.grit,x.material,kindOf(x)))continue;
+  const {sku,grit,material,zh,source}=x;out.set(sku,{sku,grit,material,zh,source,...(kindOf(x)==='TIP'?{kind:'TIP'}:{})});
  }
  return [...out.values()];
 }
@@ -57,10 +64,17 @@ export function mergeVerifiedCatalog(rows,row){
  const clean=renderablePublicRows(rows), fresh=renderablePublicRows([row])[0];
  if(!fresh)return clean;
  const prev=clean.find(x=>x.sku===fresh.sku);
- if(prev&&(prev.grit!==fresh.grit||prev.material!==fresh.material))throw Error('public catalog conflict');
+ if(prev&&(prev.grit!==fresh.grit||prev.material!==fresh.material||kindOf(prev)!==kindOf(fresh)))throw Error('public catalog conflict');
  return renderablePublicRows([...clean.filter(x=>x.sku!==fresh.sku),fresh]);
 }
-const localPair=/(?<![A-Z0-9-])(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(?:(\d{2,4})[ \t]+Grit[ \t]+(Diamond|Silicon Carbide|Aluminum Oxide)[ \t]+)?Scrub(PAD|BELT)\b/gi;
+// Supplier catalogue individually verifies both complete SKUs. These first
+// translate offline, so a delayed network response cannot miss the conflict
+// on the first PDF page. Catalog identities do not authorize the procedure.
+// https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubtip/
+const bundledTipRecords=Object.freeze([
+ ['HT179080','silicon carbide'],['HT179080D','diamond'],
+].map(([sku,material])=>Object.freeze({sku,material,grit:800,zh:label(800,material,'TIP'),source:productLink(sku),kind:'TIP'})));
+const localPair=/(?<![A-Z0-9-])(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(?:(\d{2,4})[ \t]+Grit[ \t]+(Diamond|SiC|Silicon Carbide|Aluminum Oxide)[ \t]+)?Scrub(PAD|BELT|TIP)\b/gi;
 export function applyCatalogFacts(original,sections,records){
  const out=new Map(original);
  Object.defineProperty(out,'conflicts',{value:new Set(original.conflicts??[])});
@@ -70,12 +84,20 @@ export function applyCatalogFacts(original,sections,records){
  for(const section of sections)for(const unit of section.units)for(const m of unit.text.matchAll(localPair)){
   const sku=m[1].toUpperCase();
   if(!observations.has(sku))observations.set(sku,new Set());
-  observations.get(sku).add(m[2]?[Number(m[2]),m[3].toLowerCase(),m[4].toUpperCase()].join(':'):m[4].toUpperCase());
+  observations.get(sku).add(m[2]?[Number(m[2]),materialName(m[3]),m[4].toUpperCase()].join(':'):m[4].toUpperCase());
  }
- for(const x of renderablePublicRows(records)){
+ let catalog=renderablePublicRows(records);
+ for(const bundled of bundledTipRecords){
+  try{catalog=mergeVerifiedCatalog(catalog,bundled);}
+  catch{const key=bundled.sku.toLowerCase();
+   if(observations.has(bundled.sku)){out.delete(key);out.conflicts.add(key);}
+  }
+ }
+ for(const x of catalog){
   const obs=observations.get(x.sku), key=x.sku.toLowerCase();
   if(!obs?.size)continue;
-  if([...obs].some(o=>o!=='PAD'&&o!==[x.grit,x.material,'PAD'].join(':'))){out.delete(key);out.conflicts.add(key);continue;}
+  const kind=kindOf(x);
+  if([...obs].some(o=>o!==kind&&o!==[x.grit,x.material,kind].join(':'))){out.delete(key);out.conflicts.add(key);continue;}
   if(!out.conflicts.has(key))out.set(key,x.zh+'（'+x.sku+'）');
  }
  return out;
@@ -137,7 +159,7 @@ export function suggestPublicQueries(sections,known=[]){
  for(const section of sections.slice(0,50)){
   for(const m of textOf(section).matchAll(localPair)){
    const code=validSku(m[1]);
-   if(code&&m[4].toUpperCase()==='PAD'&&!existing.has(code))skus.add(code);
+   if(code&&['PAD','TIP'].includes(m[4].toUpperCase())&&!existing.has(code))skus.add(code);
    if(skus.size>=14)break;
   }
   if(skus.size>=14)break;
