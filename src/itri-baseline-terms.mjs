@@ -96,4 +96,16 @@ copper clad laminate = 銅箔基板
 flexible copper clad laminate = 軟性銅箔基板
 electrodeposited copper foil = 電解銅箔
 rolled copper foil = 壓延銅箔
-polyimide = 聚醯亞胺`;
+polyimide = 聚醯亞胺
+
+# 金屬化、填孔電鍍與光學疊對
+semi-additive process = 半加成製程
+sputtered seed layer = 濺鍍種子層
+copper electroplating = 銅電鍍
+wet surface metallization = 濕式表面金屬化
+through-glass via = 玻璃穿孔
+void-free copper filling = 無空洞填銅
+infrared overlay microscopy = 紅外疊對顯微量測
+overlay deviation = 疊對偏差
+brightfield illumination = 亮場照明
+backlight illumination = 背光照明`;

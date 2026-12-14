@@ -1076,3 +1076,22 @@ test('ITRI packaging material terms use exact full names, not ambiguous acronyms
   assert.deepEqual(pair.seq.map(([,value])=>value),['軟性銅箔基板（flexible copper clad laminate）','銅箔基板（copper clad laminate）']);
  }
 });
+
+test('verified cross-process terms distinguish plating, glass vias and optical metrology',async()=>{
+ const samples=[
+  ['semi-additive process','半加成製程'],['sputtered seed layer','濺鍍種子層'],
+  ['copper electroplating','銅電鍍'],['wet surface metallization','濕式表面金屬化'],
+  ['through-glass via','玻璃穿孔'],['void-free copper filling','無空洞填銅'],
+  ['infrared overlay microscopy','紅外疊對顯微量測'],['overlay deviation','疊對偏差'],
+  ['brightfield illumination','亮場照明'],['backlight illumination','背光照明'],
+ ];
+ for(const terms of [fab,litho]){
+  for(const [en,zh] of samples){
+   assert.equal(terms.get(en),zh,en);
+   assert.match((await renderText(en,terms,()=>{throw Error('Known process term called the model: '+en);})).text,new RegExp(zh,'u'));
+  }
+  const pair=protect('Compare through-glass via with through-silicon via.',terms);
+  assert.deepEqual(pair.seq.map(([,value])=>value),['玻璃穿孔（through-glass via）','矽穿孔（through-silicon via）']);
+  assert.equal(terms.get('seed layer'),'種子層');
+ }
+});
