@@ -84,7 +84,7 @@ test('TEL terms distinguish the deposition Episode variants from the plasma etch
 });
 test('renders the highlighted service interval as readable Traditional Chinese and preserves its multiplier',async()=>{
  const r=await renderText('Interval: ABLE TO EXTEND CHAMBER PM OUT 1.5X to 2X CURRENT INTERVAL',terms,noModel);
- assert.equal(r.text,'保養週期可延長至目前的 1.5～2 倍。');
+ assert.equal(r.text,'保養週期：可延長至目前的 1.5～2 倍。');
 });
 test('keeps the proper nouns and resolves ownership in a registered trademark notice',async()=>{
  const r=await renderText('*Applied Materials® and Endura® are registered trademarks of Applied Materials, Inc.',terms,noModel);
@@ -330,4 +330,16 @@ test('verified chamber purpose yields a plain operation only in its matching End
   const r=await renderText(eng,terms,async()=>null,{chamberScope:scope});
   assert.notEqual(r.verifiedProcedure,true,eng+' '+scope);
  }
+});
+
+test('maintenance timing rows translate independently while preserving the label and the measured values',async()=>{
+ const {readSupplyLabel}=await import('../src/supply-labels.mjs');
+ assert.equal(readSupplyLabel('2+ hours using DI water & IPA with 150+ wipes'),'作業時間 2 小時以上，使用去離子水（DI Water）、異丙醇（IPA）及 150 片以上的擦拭布。');
+ assert.equal(readSupplyLabel('Interval: PM Degas Chamber every 2 to 4 weeks'),'保養週期：除氣腔室每 2～4 週保養一次。');
+ const {isPdfMaintenanceTimeRow}=await import('../src/pdf-grouping.mjs');
+ assert.equal(isPdfMaintenanceTimeRow('Recovery time: 24 hours'),true);
+ assert.equal(isPdfMaintenanceTimeRow('Recovery time:'),true);
+ assert.equal(isPdfMaintenanceTimeRow('Interval: ABLE TO EXTEND CHAMBER PM OUT 1.5X to'),true);
+ assert.equal(isPdfMaintenanceTimeRow('2X CURRENT INTERVAL'),false);
+ assert.equal(isPdfMaintenanceTimeRow('Recovery time depends on the recipe.'),false);
 });

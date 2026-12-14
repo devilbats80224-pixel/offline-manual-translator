@@ -36,3 +36,5 @@ try{
   console.log(label+': expected shortened black underline and unchanged separator; actual '+JSON.stringify(r));
  }
 }finally{await browser.close();}
+
+await import("./pdf-maintenance-timing-smoke.mjs");

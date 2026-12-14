@@ -90,8 +90,12 @@ export function readSupplyLabel(input,exactTerms){
  }
  const summary=t.match(/^(\d+)\+\s+hours\s+using\s+DI water\s*&\s*IPA\s+with\s+(\d+)\+\s+wipes\s+Recovery time:\s+(\d+)\s+to\s+(\d+)\s+hours\s+Interval:\s+PM Degas Chamber every\s+(\d+)\s+to\s+(\d+)\s+weeks$/iu);
  if(summary)return '作業時間 '+summary[1]+' 小時以上，使用去離子水（DI Water）、異丙醇（IPA）及 '+summary[2]+' 片以上的擦拭布。機台恢復需 '+summary[3]+' 至 '+summary[4]+' 小時。除氣腔室每 '+summary[5]+' 至 '+summary[6]+' 週保養一次。';
+ const oldWork=t.match(/^(\d+)\+\s+hours\s+using\s+DI water\s*&\s*IPA\s+with\s+(\d+)\+\s+wipes$/iu);
+ if(oldWork)return '作業時間 '+oldWork[1]+' 小時以上，使用去離子水（DI Water）、異丙醇（IPA）及 '+oldWork[2]+' 片以上的擦拭布。';
+ const scheduledInterval=t.match(/^Interval:\s+PM Degas Chamber every\s+(\d+)\s+to\s+(\d+)\s+weeks$/iu);
+ if(scheduledInterval)return '保養週期：除氣腔室每 '+scheduledInterval[1]+'～'+scheduledInterval[2]+' 週保養一次。';
  const interval=t.match(/^Interval:\s+able to extend chamber PM out\s+(\d+(?:\.\d+)?)x\s+to\s+(\d+(?:\.\d+)?)x\s+current interval$/iu);
- if(interval)return '保養週期可延長至目前的 '+interval[1]+'～'+interval[2]+' 倍。';
+ if(interval)return '保養週期：可延長至目前的 '+interval[1]+'～'+interval[2]+' 倍。';
  if(/^\*?Applied Materials® and Endura® are registered trademarks of Applied Materials,? Inc\.?$/iu.test(t))return (t.startsWith('*')?'＊':'')+'Applied Materials® 與 Endura® 均為應用材料公司的註冊商標。';
  const kit=t.match(/^(AMAT\s+ENDURA[®™*]?)\s+Degas Chamber PM Kit\s+PM Kit P\/N:\s+([A-Z0-9-]+)$/iu);
  if(kit)return kit[1]+' 除氣腔室保養套件，料號：'+kit[2];
@@ -250,6 +254,14 @@ export function compactPdfHeading(source,translated){
  if(Object.hasOwn(field,title)&&translated===field[title]+'（'+title+'）')return field[title];
  // Keep Chinese material names on the PDF; full brand names remain in
  // the bilingual reading pane. Do not drop numerical specifications.
+ const oldWork=title.match(/^(\d+)\+\s+hours\s+using\s+DI water\s*&\s*IPA\s+with\s+(\d+)\+\s+wipes$/iu);
+ if(oldWork&&translated===readSupplyLabel(source))return '作業 '+oldWork[1]+' 小時以上，用去離子水、IPA 及 '+oldWork[2]+' 片以上擦拭布。';
+ const toolsOnly=title.match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+)$/iu);
+ if(toolsOnly&&translated===readSupplyLabel(source)&&!/\bRecovery time\b/iu.test(title)){
+  const names=toolsOnly[2].split(/,?\s+and\s+|,\s*/iu).map(x=>description(x)?.replace(/（[^）]+）/u,'')
+    .replace(/^腔室細部清潔研磨筆$/u,'研磨筆').replace(/^超細纖維無塵布$/u,'無塵布').replace(/^超細纖維無塵清潔棉棒$/u,'清潔棉棒'));
+  if(names.length>1&&names.every(Boolean))return '作業 '+toolsOnly[1]+' 小時，用'+names.join('、')+'。';
+ }
  const run=source.trim().match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+?)\s+Recovery time\s*:\s*(?:(\d+(?:\.\d+)?)\s*hours?\.?)?$/iu);
  if(run&&translated===readSupplyLabel(source)){
    const names=run[2].split(/,?\s+and\s+|,\s*/iu).map(x=>description(x)?.replace(/（[^）]+）/u,'')

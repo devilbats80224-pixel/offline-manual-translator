@@ -1,4 +1,7 @@
 // Distinguish table label/value rows from word spacing, and read wide centered text as a paragraph.
+// A printed timing heading owns a physical row; do not let the preceding
+// tools list or sentence absorb it. It may still wrap onto the next line.
+export const isPdfMaintenanceTimeRow=text=>/^(?:Recovery time|Interval)\s*:/iu.test(text?.trim()??'');
 export function isPdfSuperscriptOrdinal(prior,run){
  const rise=run.transform[5]-prior.transform[5],gap=run.transform[4]-prior.transform[4]-prior.width;
  return /\d$/u.test(prior.str.trim())&&/^(st|nd|rd|th)$/iu.test(run.str.trim())&&rise>1&&rise<=prior.height*.65
