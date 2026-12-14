@@ -21,6 +21,7 @@ export async function identifyReviewedPdf(pages,registry=publicReviewedPdf){
  return matched.length===1?matched[0]:null;
 }
 export const publicReviewedPdf=Object.freeze([
+  {"id": "foamtec-24", "kind": "PDF", "count": 5, "key": "b38104b1a2930570d56096be32abcd3a75f5aabd7cad8144c9d647a7d450a0a9", "title": "Lam 2300 Exelan Flex Graphite Electrode Maintenance (PDF)"},
   {
     "id": "foamtec-02",
     "kind": "PDF",

@@ -127,5 +127,7 @@ export const publishedPhotoScopes=Object.freeze([
     4
    ]
   ]
- }
+ },
+ // Original edition photos on pages 2–5 have only camera timestamps; captions are in the text layer.
+ {"id": "foamtec-24", "edition": "b38104b1a2930570d56096be32abcd3a75f5aabd7cad8144c9d647a7d450a0a9", "proof": ["e5d49bb79ac682bbdd115093c55657829ebe45f31766f05674f8baff30edbbf7", "92d2557f4afc93ee3c651dd3925ed3e601d7d0df3419189ab59a27abf69b7c46", "2a9aa91db0a973969307f325e0c5ae5d3fb3bbe016ed222655c9464548633f0b", "fafa22987ee5998fe4b2da62db69756dca1eea87ba29faeebf4716aa78fd3805", "11f05a8ea93ec3c029b0a047c3de0417242bf2a5812bfe0469a879d7af0b82a7"], "reviewedPhotoOnly": [[2, 3], [3, 3], [4, 2], [5, 3]], "reviewedWordmarks": [{"page": 1, "anchor": [222, 630.8999939, 391.654007, 713.3999939]}]}
 ]);

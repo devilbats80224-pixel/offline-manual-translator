@@ -136,3 +136,19 @@ test('mixed duration and consumable runs bind to translated spans, regardless of
  assert.equal(plan?.base.bold,true);
  assert.deepEqual(plan?.spans.map(x=>x.target),['用鑽石研磨墊和去離子水清潔']);
 });
+
+test('reviewed photo-only skips require the exact drawing edition and never include the unverified cover',async()=>{
+ const {publishedPhotoScopes,reviewedFigurePlan}=await import('../src/reviewed-figure-scope.mjs');
+ const {publicReviewedPdf}=await import('../src/public-reviewed-identification.mjs');
+ const source=publicReviewedPdf.find(x=>x.id==='foamtec-24');
+ const record=publishedPhotoScopes.find(x=>x.id==='foamtec-24');
+ assert.ok(source&&record);
+ const anchor=[222,630.8999939,391.654007,713.3999939];
+ const proof=await reviewedFigurePlan({source,prove:async()=>record.proof,rasterAt:()=>[anchor]});
+ assert.deepEqual([...proof.photos.keys()],[2,3,4,5]);
+ assert.deepEqual(proof.wordmarks.get(1)?.anchor,anchor);
+ const ambiguous=await reviewedFigurePlan({source,prove:async()=>record.proof,rasterAt:()=>[anchor,anchor]});
+ assert.equal(ambiguous.wordmarks.has(1),false);
+ const changed=[...record.proof];changed[3]='f'.repeat(64);
+ assert.equal((await reviewedFigurePlan({source,prove:async()=>changed})).photos.size,0);
+});
