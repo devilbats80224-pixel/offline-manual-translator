@@ -21,6 +21,11 @@ const novelQuery='defect reduction semiconductor wafer plasma etch';
 const additionalTerms=['defect analysis','defect classification','vacuum seal'];
 const novelPublished=await fixture('Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.');
 const secondPublished=await fixture('Metal etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.');
+const txz=await PDFDocument.create(),txzFont=await txz.embedFont(StandardFonts.Helvetica);
+for(const text of ['AMAT 5500 TxZ Chamber','view port','edges of chamber seal','final wipe','sealing surfaces'])
+ txz.addPage([720,350]).drawText(text,{x:30,y:280,size:12,font:txzFont});
+const txzPublished=Buffer.from(await txz.save()),txzDigest=createHash('sha256').update(txzPublished).digest('hex');
+const txzAllowed='5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931';
 const novelDigest=createHash('sha256').update(novelPublished).digest('hex');
 const secondDigest=createHash('sha256').update(secondPublished).digest('hex');
 const secondAllowed='d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3';
@@ -36,14 +41,14 @@ try{
  const ctx=await b.newContext({...ios?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
  // Synthetic file only: treat its exact binary SHA as registered. This is
  // the original CI HTML; there is no replacement for the search or store.
- await ctx.addInitScript(({fixtureDigest,allowedDigest,novelDigest,secondDigest,secondAllowed})=>{
+ await ctx.addInitScript(({fixtureDigest,allowedDigest,novelDigest,secondDigest,secondAllowed,txzDigest,txzAllowed})=>{
   const subtle=crypto.subtle,original=subtle.digest.bind(subtle);
   subtle.digest=async (...args)=>{
    const res=await original(...args),hex=[...new Uint8Array(res)].map(n=>n.toString(16).padStart(2,'0')).join('');
-   const replacement=hex===fixtureDigest||hex===novelDigest?allowedDigest:hex===secondDigest?secondAllowed:null;
+   const replacement=hex===fixtureDigest||hex===novelDigest?allowedDigest:hex===secondDigest?secondAllowed:hex===txzDigest?txzAllowed:null;
    return replacement?Uint8Array.from(replacement.match(/.{2}/g),h=>parseInt(h,16)).buffer:res;
   };
- },{fixtureDigest,allowedDigest,novelDigest,secondDigest,secondAllowed});
+ },{fixtureDigest,allowedDigest,novelDigest,secondDigest,secondAllowed,txzDigest,txzAllowed});
  const requests=[],blocked=[];let localOnly=false;
  await ctx.route(/^https?:/u,async r=>{
   const req=r.request(),u=new URL(req.url());
@@ -105,6 +110,17 @@ try{
  assert.equal(requests.length,afterLearning,'all four should be reused without another request');
  assert.equal(requests.filter(x=>x.query===novelQuery).length,1,'a second verified matching manual must reuse the locally learned term, not requery it');
  assert.deepEqual(blocked,[]);
+ await page.locator('button.remove').first().click();
+ await page.evaluate(()=>{const opt=document.querySelector('#public-auto');opt.checked=false;opt.dispatchEvent(new Event('change'));});
+ await choose(txzPublished);
+ await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:65000});
+ const txzRead=await page.locator('#results pre[data-side=translation]').allTextContents();
+ assert.equal(txzRead.length,5,'verified edition keep all imported pages');
+ for(const [i,expected] of [[1,'觀察窗'],[2,'腔室密封邊緣'],[3,'最後擦拭'],[4,'密封面']]){
+  assert.match(txzRead[i],new RegExp(expected,'u'),'verified TxZ terminology at page '+(i+1));
+ }
+ assert.equal(requests.length,afterLearning,'embedded TxZ terms need no online search');
+ console.log('Verified exact 5500 TxZ reviewed edition terminology in the compiled app: '+profile);
  console.log(profile+': compiled public search and 32-history rollover, verified vocabulary retained offline, reused in a second eligible document, private PDF never sent');
 }finally{
  try{await b?.close();}finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
