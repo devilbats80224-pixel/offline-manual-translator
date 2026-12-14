@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderText,verifySavedProcedure} from '../src/core.mjs';
+import {renderText,verifySavedProcedure,preserveInstruction} from '../src/core.mjs';
 import {publicReviewedPdf} from '../src/public-reviewed-identification.mjs';
 import {cassetteFeedProcedureContext} from '../src/procedure-zh.mjs';
 const edition=publicReviewedPdf.find(x=>x.id==='mit-lam-rainbow');
@@ -16,6 +16,8 @@ const deliver=async(source,context)=>renderText(source,new Map(),async()=>null,{
 
 test('a corroborated cassette feed procedure preserves control label, only, source and destination',async()=>{
  const ctx=cassetteFeedProcedureContext(flow);
+ assert.equal(preserveInstruction(normal),true);
+ assert.equal(await verifySavedProcedure(typo,'STOP 指令只會阻止後續晶圓從進料晶圓匣送入設備處理。',new Map()),false);
  const got=await deliver(normal,ctx);
  assert.equal(got.verifiedProcedure,true);
  assert.equal(got.text,'FEED HOLD 指令只會阻止後續晶圓從進料晶圓匣送入設備處理。');

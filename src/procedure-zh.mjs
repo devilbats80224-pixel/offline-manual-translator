@@ -36,6 +36,7 @@ export function cassetteFeedProcedureContext(sections,identity){
  return {transfer:true,corroboratedPrintTransposition:Boolean(currentFeedButton&&accepted)};
 }
 const feedStopFrame=/^the (STOP|FEED HOLD) command only prevents? (other|additional) wafers from (?:the )?(load|input) cassette (from|form) (going through|entering) (?:the )?(system|tool) for processing[.]?$/iu;
+export const isCassetteFeedLimitStatement=source=>feedStopFrame.test(source.trim().replace(/\s+/gu,' '));
 export function readCassetteFeedLimit(source,context){
  const m=source.trim().replace(/\s+/gu,' ').match(feedStopFrame);
  if(!m)return null;
