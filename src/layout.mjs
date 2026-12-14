@@ -3,7 +3,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfSkuMarkOverlapsAnnotation} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
@@ -800,9 +800,8 @@ async function pdf(buffer,progress,allowOcr,identify){
           let inlineMarks=[];
           if(inlineCandidates.length){
             annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
-            const overlaps=({mark,provenCombined,baseY})=>annotationBoxes.some(q=>
-                Math.min(q[2],mark.box[2])>Math.max(q[0],mark.box[0])&&
-                Math.min(q[3],provenCombined?baseY+Math.max(...t.boxes.map(b=>b.h)):mark.box[3])>Math.max(q[1],mark.box[1]));
+            const height=Math.max(...t.boxes.map(b=>b.h));
+            const overlaps=item=>annotationBoxes.some(q=>pdfSkuMarkOverlapsAnnotation(item,q,height));
             const verified=inlineCandidates.filter(m=>m.provenCombined);
             if(verified.length){
               const cleanProof=await getTextFreeProof();

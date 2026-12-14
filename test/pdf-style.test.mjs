@@ -232,3 +232,12 @@ test('a merged PDF text run can recover a SKU underline only from a proven detac
  assert.equal(pdfInlineSkuMarks(marks,[run,run],{y,h:12},translation).length,0);
  assert.equal(pdfInlineSkuMarks(marks,[run],{y,h:12},'用 '+code+' 或 '+code+'。').length,0);
 });
+
+test('a proven underline does not move under a clickable rectangle covering its glyphs',async()=>{
+ const {pdfSkuMarkOverlapsAnnotation}=await import('../src/pdf-style.mjs');
+ const item={mark:{box:[130,316,171,316.75]},baseY:318,provenCombined:true};
+ assert.equal(pdfSkuMarkOverlapsAnnotation(item,[137,318,166,327],12),true);
+ assert.equal(pdfSkuMarkOverlapsAnnotation(item,[172,318,191,327],12),false);
+ assert.equal(pdfSkuMarkOverlapsAnnotation(item,[137,331,166,337],12),false);
+ assert.equal(pdfSkuMarkOverlapsAnnotation({...item,provenCombined:false},[137,318,166,327],12),false);
+});

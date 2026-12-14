@@ -266,3 +266,10 @@ export function pdfInlineSkuMarks(marks,runs,line,translation){
  }
  return found;
 }
+
+// A clickable annotation can sit above the underline, covering only glyphs.
+// Never detach that underline from the original link rectangle.
+export function pdfSkuMarkOverlapsAnnotation({mark,provenCombined,baseY},rect,height){
+ return Math.min(rect[2],mark.box[2])>Math.max(rect[0],mark.box[0])&&
+   Math.min(rect[3],provenCombined?baseY+height:mark.box[3])>Math.max(rect[1],mark.box[1]);
+}
