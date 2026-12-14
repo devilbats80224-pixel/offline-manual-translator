@@ -1,11 +1,11 @@
 import {naerEvidenceSource,publicMaintenanceTitleProof} from './public-maintenance-evidence.mjs';
 import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
-import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,cleanPublicResearch,excerptLookupIdentity,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt} from './public-excerpt-research.mjs';
+import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,excerptLookupIdentity,loadPublicResearchState,publicAcceptedEvidenceKey,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt,savePublicResearchState} from './public-excerpt-research.mjs';
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
 import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
 export function initPublicCatalog($){
- let rows=[],manualHistory=[],chemicals=[],publicResearch=[],busy=false,activeExcerpt=null,excerptEpoch=0,currentSections=null;
+ let rows=[],manualHistory=[],chemicals=[],publicState={history:[],accepted:[]},busy=false,activeExcerpt=null,excerptEpoch=0,currentSections=null;
  const triedExcerpts=new Set(),excerptBudget=new Map(),pendingExcerpts=new Map();
  const discardExcerpts=(predicate=()=>true)=>{
   for(const [id,item] of pendingExcerpts)if(predicate(item.input)){pendingExcerpts.delete(id);item.resolve();}
@@ -15,7 +15,7 @@ export function initPublicCatalog($){
  const currentLinks=()=>renderablePublicManualHistory(manualHistory);
  try{rows=renderablePublicRows(JSON.parse(localStorage.getItem(publicCatalogKey)||'[]'));}catch{}
  try{chemicals=cleanChemicalIdentities(JSON.parse(localStorage.getItem(publicChemicalKey)||'[]'));}catch{}
- try{publicResearch=cleanPublicResearch(JSON.parse(localStorage.getItem(publicEvidenceKey)||'[]'));}catch{}
+ try{publicState=loadPublicResearchState(localStorage);}catch{}
  const status=$('public-lookup-status'),sku=$('public-sku'),model=$('public-model'),auto=$('public-auto'),submit=$('public-lookup'),clear=$('public-catalog-clear');
  $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；不代表其他廠商沒有資料。';
  const pref=publicCatalogKey+'.auto.enabled';
@@ -48,7 +48,9 @@ export function initPublicCatalog($){
  };
  const paint=()=>{suggest();
   const list=$('public-excerpt-results');
-  list.replaceChildren(...publicResearch.slice(-6).map(record=>{
+  const records=publicState.history.slice(-6),shown=new Set(records.map(record=>record.queryKey));
+  const prior=publicState.accepted.filter(record=>!shown.has(record.queryKey)).slice(0,4);
+  list.replaceChildren(...[...records,...prior].map(record=>{
    const li=document.createElement('li');
    const newNames=(record.learned??[]).map(x=>x.en);
    const row=record.links.find(x=>newNames.some(en=>publicMaintenanceTitleProof(x.title,en)))??record.links[0];
@@ -62,7 +64,7 @@ export function initPublicCatalog($){
   }));
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
   for(const {cas,zh,formula,source} of chemicals){const li=document.createElement('li');li.append(zh+'（CAS '+cas+'，'+formula+'） ',link(source,'NIH PubChem'));items.push(li);}
-  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicResearch.length);
+  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicState.history.length&&!publicState.accepted.length);
  };
  for(const el of [sku,model])el.addEventListener('input',()=>fromDocument.delete(el));
  const begin=({skus=[],models=[],casIds=[],automatic=false,sections=currentSections}={})=>{
@@ -134,14 +136,14 @@ export function initPublicCatalog($){
  const startFor=sections=>{if(auto.checked&&Array.isArray(sections)){queuedDocuments.add(sections);drain();}};
  const maxFor=candidate=>candidate?16:2;
  const budgetKey=(input,candidate)=>input.documentDigest+'|'+(candidate?'term':'general');
- const learnedAlready=(input,candidate)=>candidate&&applyCorroboratedPublicTerms(input.documentDigest,input.sections,publicResearch).has(candidate.en);
+ const learnedAlready=(input,candidate)=>candidate&&applyCorroboratedPublicTerms(input.documentDigest,input.sections,publicState.history,publicState.accepted).has(candidate.en);
  const runExcerpt=async (input,probe,candidate)=>{
   const budget=budgetKey(input,candidate);
   if(!auto.checked||globalThis.navigator?.onLine===false||(excerptBudget.get(budget)??0)>=maxFor(candidate)||learnedAlready(input,candidate))return;
   const startedEpoch=excerptEpoch;
   try{
    const key=await publicQueryKey(input.documentDigest,excerptLookupIdentity(probe,candidate));
-   if(!auto.checked||excerptEpoch!==startedEpoch||!key||triedExcerpts.has(key)||publicResearch.some(r=>r.queryKey===key))return;
+   if(!auto.checked||excerptEpoch!==startedEpoch||!key||triedExcerpts.has(key)||publicState.history.some(r=>r.queryKey===key))return;
    triedExcerpts.add(key);
    excerptBudget.set(budget,(excerptBudget.get(budget)??0)+1);
    const line=$('public-excerpt-status');
@@ -149,9 +151,8 @@ export function initPublicCatalog($){
    const record=await researchVerifiedPublicExcerpt(input);
    if(!auto.checked||excerptEpoch!==startedEpoch)return;
    if(!record){line.textContent='這段沒找到可直接核對的公開資料。';return;}
-   publicResearch=cleanPublicResearch([...publicResearch,record]);
-   let persistent=true;
-   try{localStorage.setItem(publicEvidenceKey,JSON.stringify(publicResearch));}catch{persistent=false;}
+   let persistent=false;
+   try{persistent=savePublicResearchState(localStorage,publicState,record);}catch{}
    line.textContent=(record.matches.length||record.learned?.length)?(persistent?'找到來源，已補進本機詞庫。':'找到來源，這次開啟可用；瀏覽器未能保存。'):'找到可能相關的公開文獻，未自動採用譯法。';
    paint();
   }catch{if(auto.checked&&excerptEpoch===startedEpoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';}
@@ -187,12 +188,12 @@ export function initPublicCatalog($){
   drainExcerpts();
   return done;
  };
- clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicResearch=[];discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
  return {apply:(documentTerms,sections,digest)=>{
   const out=applyCatalogFacts(documentTerms,sections,rows);
   for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
-  for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicResearch))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
+  for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicState.history,publicState.accepted))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   return out;
   },updateDocument,startFor,searchExcerpt,forget:sections=>{
   queuedDocuments.delete(sections);
