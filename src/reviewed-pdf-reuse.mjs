@@ -48,7 +48,16 @@ const scoped=Object.freeze({
       ]
     ]
   },
+  // UIC P7 page 1 calls this mg setting “Pressure”; page 2 calls it
+  // applied force. KLA source: KLA_AppNote_Stylus_Sensor_Technology-1.pdf.
+  // Only the complete exact specification in this edition is corrected.
   "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51": {
+    "1": [
+      [
+        [4, "c69ceaa3e680a2583c2437965112174a8b59a0fac7f8e1faf6ac494f8d1b5eb4",
+          "• 取樣率：1 – 2000 Hz • 掃描速度：2 – 25000 μm/sec • 觸針施力：0.5 – 2 mg（原文標為 Pressure）"]
+      ]
+    ],
     "5": [
       [
         [
