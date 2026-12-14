@@ -152,3 +152,13 @@ test('reviewed photo-only skips require the exact drawing edition and never incl
  const changed=[...record.proof];changed[3]='f'.repeat(64);
  assert.equal((await reviewedFigurePlan({source,prove:async()=>changed})).photos.size,0);
 });
+
+test('clear workshop wording preserves a wetting step and does not invent ultrasonic equipment',async()=>{
+ const ctx={documentMaintenanceContext:true};
+ const wet=await renderText('Take 220 Grit Diamond ScrubPAD and moisten with DI water',new Map(),async()=>null,ctx);
+ assert.match(wet.text,/取 220 號鑽石研磨墊.*去離子水沾濕/u);
+ const tool=await renderText('Place the outer electrode in Ultrasonic Sink to help rinse the part effectively (See Fig 19)',new Map(),async()=>null,ctx);
+ assert.match(tool.text,/外電極放進超音波清洗槽.*19/u);
+ const picture=await renderText('Fig 21: Particles removed by UltraSOLV® Foam Wiper AFTER soaking in Ultrasonic Sink',new Map(),async()=>null,ctx);
+ assert.match(picture.text,/圖 21.*浸洗後.*擦下的微粒/u);
+});

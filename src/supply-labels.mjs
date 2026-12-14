@@ -363,6 +363,20 @@ export function renderCleaningGrammar(input){
  if(/^•\s*follow application note for cleaning hot plate assembly$/iu.test(t))
    return '• 加熱盤總成依另一份應用說明清潔。';
  if(/^outer electrode in ultrasonic sink$/iu.test(t))return '外電極放在超音波清洗槽。';
+ const header=t.match(/^LAM\s+2300\s+EXELAN\s+GRAPHITE ELECTRODE PM PROCEDURE(?:\s*\(CONT[’']?D\))?\s*:\s*$/iu);
+ if(header)return 'Lam 2300 Exelan 石墨電極保養流程'+(/\(CONT/iu.test(t)?'（續）':'')+'：';
+ const film=t.match(/^View [“"]How to[”"] instructional videos on (https?:\/\/(?:www\.)?foamtecintlwcc\.com\/[A-Za-z\d/._-]+)$/iu);
+ if(film)return 'Foamtec 操作教學影片：'+film[1];
+ const moisten=t.match(/^take (\d{1,4}) grit diamond scrubpad®?\s+and moisten with (DI water|UPW)$/iu);
+ if(moisten)return '取 '+moisten[1]+' 號鑽石研磨墊，用'+fluid(moisten[2])+'沾濕。';
+ const ultrasound=t.match(/^place the (outer electrode|inner electrode|electrode) in ultrasonic sink to help rinse the part effectively$/iu);
+ if(ultrasound)return '把'+partNames[normalized(ultrasound[1])]+'放進超音波清洗槽，有助把零件沖洗乾淨。';
+ const scrubbed=t.match(/^a completely scrubbed (outer electrode|inner electrode|electrode)$/iu);
+ if(scrubbed)return '已刷洗完成的'+partNames[normalized(scrubbed[1])]+'。';
+ const loose=t.match(/^after completely scrubbing the (outer electrode|inner electrode|electrode), take the (HT\d{4,8}(?:-\d+)?)(\s+UltraSOLV®?\s+Foam Wiper) and pull across the entire electrode to help remove any loosely embedded deposition within the electrode$/iu);
+ if(loose)return partNames[normalized(loose[1])]+'刷洗完成後，用 '+loose[2]+' UltraSOLV® 泡棉擦拭片擦過整個電極，帶走附著不牢的沉積物。';
+ const soaked=t.match(/^particles removed by (UltraSOLV®?\s+Foam Wiper) after soaking in ultrasonic sink$/iu);
+ if(soaked)return '在超音波清洗槽浸洗後，用'+description(soaked[1])+'擦下的微粒。';
  const afterBake=t.match(/^after baking the inner and outer electrode in (?:the )?oven and prior to placing back into (LAM OXIDE ETCH) Chamber, wipe the graphite on the backside of the electrode with the remaining dry (.+)$/iu);
  if(afterBake){
   const tool=description(afterBake[2]);
