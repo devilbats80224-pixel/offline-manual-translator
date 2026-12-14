@@ -90,3 +90,33 @@ test('disabling automatic search discards queued passages and the active respons
  assert.deepEqual(sent,[phrases[0]]);
  assert.equal(mem.has(publicEvidenceKey),false);
 });
+
+test('three vetted new terms in one paragraph are searched once each and reused after reload',async(t)=>{
+ const mem=new Map(),els=new Map(),sent=[];
+ const node=()=>({checked:false,textContent:'',addEventListener(){},replaceChildren(){},append(){}});
+ const $=key=>els.get(key)??(els.set(key,node()),els.get(key));
+ const descriptors=new Map(['document','localStorage','fetch'].map(n=>[n,Object.getOwnPropertyDescriptor(globalThis,n)]));
+ t.after(()=>{for(const [key,value] of descriptors){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:node,createTextNode:text=>({text})}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)}});
+ Object.defineProperty(globalThis,'fetch',{configurable:true,value:async(url)=>{
+  const query=new URL(url).searchParams.get('query.bibliographic');
+  const term=query.replace(' semiconductor wafer plasma etch','');sent.push(term);
+  return new Response(JSON.stringify({message:{items:[{DOI:'10.1234/'+term.replaceAll(' ','-'),title:[term+' in semiconductor wafer plasma etching']}]}}),{headers:{'content-type':'application/json'}});
+ }});
+ const {preflightPublicMaintenanceQueries}=await import('../src/public-excerpt-research.mjs');
+ const documentDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
+ const text='In the semiconductor plasma etch chamber, compare defect reduction, defect analysis, and defect classification.';
+ const sections=[{units:[{text},{text}]}];
+ const queries=preflightPublicMaintenanceQueries(documentDigest,sections);
+ assert.deepEqual(queries.map(x=>x.discoverTerm),['defect reduction','defect analysis','defect classification']);
+ const ui=initPublicCatalog($);
+ await Promise.all([...queries,...queries].map(q=>ui.searchExcerpt(q)));
+ assert.deepEqual(sent,queries.map(x=>x.discoverTerm));
+ const restarted=initPublicCatalog($);
+ const peer='f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677';
+ assert.deepEqual([...restarted.apply(new Map(),sections,peer).keys()],sent);
+ assert.equal(restarted.apply(new Map(),[{units:[{text:'Textile fabric defect classification'}]}],peer).size,0);
+ assert.equal(restarted.apply(new Map(),sections,'f'.repeat(64)).size,0);
+ assert.ok(!mem.get(publicEvidenceKey).includes(text));
+});

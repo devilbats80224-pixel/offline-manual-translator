@@ -17,8 +17,9 @@ const fixture=async(input)=>{
 const published=await fixture(phrase),privateCopy=await fixture(phrase+' Private revision X500');
 const fixtureDigest=createHash('sha256').update(published).digest('hex');
 const novelQuery='defect reduction semiconductor wafer plasma etch';
-const novelPublished=await fixture('The plasma etch chamber cleaning process supports defect reduction.');
-const secondPublished=await fixture('Metal etch chamber cleaning improves defect reduction.');
+const additionalTerms=['defect analysis','defect classification'];
+const novelPublished=await fixture('Plasma etch chamber: defect reduction, defect analysis, and defect classification.');
+const secondPublished=await fixture('Metal etch chamber: defect reduction, defect analysis, and defect classification.');
 const novelDigest=createHash('sha256').update(novelPublished).digest('hex');
 const secondDigest=createHash('sha256').update(secondPublished).digest('hex');
 const secondAllowed='d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3';
@@ -49,7 +50,9 @@ try{
   if(u.origin!=='https://api.crossref.org'||u.pathname!=='/works'){blocked.push(req.url());return r.abort();}
   requests.push({query:u.searchParams.get('query.bibliographic'),method:req.method(),body:req.postData(),referer:(await req.allHeaders()).referer});
   const known=u.searchParams.get('query.bibliographic');
-  const evidence=known===novelQuery?[{DOI:'10.1109/asmc64512.2025.11010698',title:['A New and Innovative In situ Plasma Etch Pin-up Clean for Defect Reduction and Process Simplification']}]:
+  const extra=additionalTerms.find(e=>known===e+' semiconductor wafer plasma etch');
+  const evidence=extra?[{DOI:'10.1234/ci-'+extra.replaceAll(' ','-'),title:[extra+' in semiconductor wafer plasma etching']}]:
+   known===novelQuery?[{DOI:'10.1109/asmc64512.2025.11010698',title:['A New and Innovative In situ Plasma Etch Pin-up Clean for Defect Reduction and Process Simplification']}]:
    known===phrase?[{DOI:'10.1234/ci-graphite',title:['Graphite electrode performance in oxide etch chambers']}]:[];
   return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:{items:evidence}})});
  });
@@ -71,15 +74,23 @@ try{
  assert.equal(requests.length,1,'selecting the same filename with a changed, unverified document must not query');
  await page.reload({timeout:90000});
  await choose(novelPublished);
- await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'[]').some(r=>r.learned?.some(e=>e.en==='defect reduction'&&e.row===31283)),key,{timeout:60000}).catch(async error=>{
+ await page.waitForFunction(k=>{
+  const terms=JSON.parse(localStorage.getItem(k)??'[]').flatMap(r=>r.learned??[]);
+  return [['defect reduction',31283],['defect analysis',31264],['defect classification',31267]].every(([en,row])=>terms.some(x=>x.en===en&&x.row===row));
+ },key,{timeout:60000}).catch(async error=>{
   throw Error('公開新術語查證：預期機械術語原始列及公開文獻共同證實；實際 '+await page.locator('#public-excerpt-status').textContent()+' / '+await page.locator('#status').textContent(),{cause:error});
  });
- assert.equal(requests.filter(x=>x.query===novelQuery).length,1);
+ for(const q of [novelQuery,...additionalTerms.map(x=>x+' semiconductor wafer plasma etch')]){
+  assert.deepEqual(requests.filter(r=>r.query===q),[{query:q,method:'GET',body:null,referer:undefined}]);
+ }
+ const afterLearning=requests.length;
  await page.reload({timeout:90000});
  assert.match(await page.locator('#public-excerpt-results').textContent(),/國家教育研究院/u);
  await choose(secondPublished);
  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:65000});
- assert.match(await page.locator('#results').innerText(),/減少缺陷/u);
+ const translated=await page.locator('#results').innerText();
+ for(const term of ['減少缺陷','缺陷分析','缺陷分類'])assert.ok(translated.includes(term), '譯文應沿用 '+term+'；實際：'+translated);
+ assert.equal(requests.length,afterLearning,'all three should be reused without another request');
  assert.equal(requests.filter(x=>x.query===novelQuery).length,1,'a second verified matching manual must reuse the locally learned term, not requery it');
  assert.deepEqual(blocked,[]);
  console.log(profile+': compiled public search, verified vocabulary and source attribution, reuse in a second approved publication, private PDF never sent');

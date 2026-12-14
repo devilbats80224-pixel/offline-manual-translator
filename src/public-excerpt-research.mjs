@@ -65,8 +65,10 @@ export function choosePublicResearchExcerpt(documentDigest,sections,page,drafts)
  }
  return best?.input??null;
 }
-export function preflightPublicMaintenanceQuery(documentDigest,sections){
- if(!verifiedPublicSource(documentDigest)||!Array.isArray(sections))return null;
+export function preflightPublicMaintenanceQueries(documentDigest,sections,limit=16){
+ if(!verifiedPublicSource(documentDigest)||!Array.isArray(sections)||!Number.isInteger(limit)||limit<1)return [];
+ const hits=new Map();
+ limit=Math.min(limit,16);
  for(const [i,s] of sections.slice(0,60).entries()){
   if(s?.p!==undefined&&s.p!==i+1)continue;
   for(const u of (s?.units??[]).slice(0,70)){
@@ -74,19 +76,29 @@ export function preflightPublicMaintenanceQuery(documentDigest,sections){
    const input={documentDigest,sections,page:i+1,text:u.text};
    const exact=prepareVerifiedPublicExcerpt(input);
    if(!exact)continue;
-   const entry=findMaintenanceEvidenceTerms(exact.query,sections,i+1).find(e=>!bilingual.some(([en])=>en===e.en));
-   if(entry)return {...input,discoverTerm:entry.en};
+   for(const entry of findMaintenanceEvidenceTerms(exact.query,sections,i+1)){
+    if(bilingual.some(([en])=>en===entry.en)||hits.has(entry.en))continue;
+    hits.set(entry.en,{...input,discoverTerm:entry.en});
+    if(hits.size===limit)return [...hits.values()];
+   }
   }
  }
- return null;
+ return [...hits.values()];
 }
+export function preflightPublicMaintenanceQuery(documentDigest,sections){
+ return preflightPublicMaintenanceQueries(documentDigest,sections,1)[0]??null;
+}
+export function checkedMaintenanceDiscovery(input,probe){
+ return input?.discoverTerm&&probe?findMaintenanceEvidenceTerms(probe.query,input.sections,probe.page).find(e=>e.en===input.discoverTerm)??null:null;
+}
+export const excerptLookupIdentity=(probe,candidate)=>candidate?'maintenance:'+candidate.en:probe.query;
 export async function researchVerifiedPublicExcerpt(input,fetcher=globalThis.fetch){
  const probe=prepareVerifiedPublicExcerpt(input);
  if(!probe)return null;
- const candidate=input.discoverTerm&&findMaintenanceEvidenceTerms(probe.query,input.sections,probe.page).find(e=>e.en===input.discoverTerm);
+ const candidate=checkedMaintenanceDiscovery(input,probe);
  if(input.discoverTerm&&!candidate)return null;
  const query=candidate?candidate.en+' semiconductor wafer plasma etch':probe.query;
- const queryKey=await publicQueryKey(input.documentDigest,probe.query),keywords=useful(query);
+ const queryKey=await publicQueryKey(input.documentDigest,excerptLookupIdentity(probe,candidate)),keywords=useful(candidate?.en??query);
  if(!queryKey||keywords.size<2)return null;
  const url='https://api.crossref.org/works?'+new URLSearchParams({'query.bibliographic':query,rows:'6',select:'DOI,title'});
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);

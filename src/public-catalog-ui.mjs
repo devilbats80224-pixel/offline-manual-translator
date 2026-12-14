@@ -1,6 +1,6 @@
 import {naerEvidenceSource,publicMaintenanceTitleProof} from './public-maintenance-evidence.mjs';
 import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
-import {applyCorroboratedPublicTerms,cleanPublicResearch,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt} from './public-excerpt-research.mjs';
+import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,cleanPublicResearch,excerptLookupIdentity,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt} from './public-excerpt-research.mjs';
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
 import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
@@ -132,14 +132,18 @@ export function initPublicCatalog($){
   }
  };
  const startFor=sections=>{if(auto.checked&&Array.isArray(sections)){queuedDocuments.add(sections);drain();}};
- const runExcerpt=async (input,probe)=>{
-  if(!auto.checked||globalThis.navigator?.onLine===false||(excerptBudget.get(input.documentDigest)??0)>=2)return;
+ const maxFor=candidate=>candidate?16:2;
+ const budgetKey=(input,candidate)=>input.documentDigest+'|'+(candidate?'term':'general');
+ const learnedAlready=(input,candidate)=>candidate&&applyCorroboratedPublicTerms(input.documentDigest,input.sections,publicResearch).has(candidate.en);
+ const runExcerpt=async (input,probe,candidate)=>{
+  const budget=budgetKey(input,candidate);
+  if(!auto.checked||globalThis.navigator?.onLine===false||(excerptBudget.get(budget)??0)>=maxFor(candidate)||learnedAlready(input,candidate))return;
   const startedEpoch=excerptEpoch;
   try{
-   const key=await publicQueryKey(input.documentDigest,probe.query);
+   const key=await publicQueryKey(input.documentDigest,excerptLookupIdentity(probe,candidate));
    if(!auto.checked||excerptEpoch!==startedEpoch||!key||triedExcerpts.has(key)||publicResearch.some(r=>r.queryKey===key))return;
    triedExcerpts.add(key);
-   excerptBudget.set(input.documentDigest,(excerptBudget.get(input.documentDigest)??0)+1);
+   excerptBudget.set(budget,(excerptBudget.get(budget)??0)+1);
    const line=$('public-excerpt-status');
    line.textContent='正在背景查公開文獻，翻譯照常。';
    const record=await researchVerifiedPublicExcerpt(input);
@@ -160,7 +164,7 @@ export function initPublicCatalog($){
   const [id,item]=entry.value;
   pendingExcerpts.delete(id);
   activeExcerpt={id,...item};
-  void runExcerpt(item.input,item.probe).finally(()=>{
+  void runExcerpt(item.input,item.probe,item.candidate).finally(()=>{
    activeExcerpt=null;
    item.resolve();
    drainExcerpts();
@@ -169,16 +173,17 @@ export function initPublicCatalog($){
  const searchExcerpt=async input=>{
   if(!auto.checked||globalThis.navigator?.onLine===false)return;
   const probe=prepareVerifiedPublicExcerpt(input);
-  if(!probe||(excerptBudget.get(input.documentDigest)??0)>=2)return;
-  if(input.discoverTerm&&applyCorroboratedPublicTerms(input.documentDigest,input.sections,publicResearch).has(input.discoverTerm))return;
-  const id=input.documentDigest+'\n'+probe.query;
+  if(!probe)return;
+  const candidate=checkedMaintenanceDiscovery(input,probe);
+  if((input.discoverTerm&&!candidate)||(excerptBudget.get(budgetKey(input,candidate))??0)>=maxFor(candidate)||learnedAlready(input,candidate))return;
+  const id=input.documentDigest+'\n'+excerptLookupIdentity(probe,candidate);
   if(activeExcerpt?.id===id)return activeExcerpt.done;
   if(pendingExcerpts.has(id))return pendingExcerpts.get(id).done;
   // Hold only a bounded number of verified inputs while the first query runs.
-  if(pendingExcerpts.size>=8)return;
+  if(pendingExcerpts.size>=(candidate?32:8))return;
   let resolve;
   const done=new Promise(r=>{resolve=r;});
-  pendingExcerpts.set(id,{input,probe,done,resolve});
+  pendingExcerpts.set(id,{input,probe,candidate,done,resolve});
   drainExcerpts();
   return done;
  };
