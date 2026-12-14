@@ -4,8 +4,11 @@ import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
 import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
 export function initPublicCatalog($){
- let rows=[],manualHistory=[],chemicals=[],publicResearch=[],busy=false,excerptBusy=false,excerptEpoch=0,currentSections=null;
- const triedExcerpts=new Set(),excerptBudget=new Map();
+ let rows=[],manualHistory=[],chemicals=[],publicResearch=[],busy=false,activeExcerpt=null,excerptEpoch=0,currentSections=null;
+ const triedExcerpts=new Set(),excerptBudget=new Map(),pendingExcerpts=new Map();
+ const discardExcerpts=(predicate=()=>true)=>{
+  for(const [id,item] of pendingExcerpts)if(predicate(item.input)){pendingExcerpts.delete(id);item.resolve();}
+ };
  const fromDocument=new Map(),attempts=new WeakMap(),queuedDocuments=new Set();
  try{manualHistory=renderablePublicManualHistory(JSON.parse(localStorage.getItem(publicManualHistoryKey)||'[]'));}catch{}
  const currentLinks=()=>renderablePublicManualHistory(manualHistory);
@@ -16,7 +19,7 @@ export function initPublicCatalog($){
  $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；不代表其他廠商沒有資料。';
  const pref=publicCatalogKey+'.auto.enabled';
  try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
- auto.onchange=()=>{if(!auto.checked){queuedDocuments.clear();excerptEpoch++;}try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
+ auto.onchange=()=>{if(!auto.checked){queuedDocuments.clear();discardExcerpts();excerptEpoch++;}try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
  const link=(url,title)=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;return a;};
  const suggest=()=>{
   const fields=suggestPublicQueries(currentSections,rows.map(x=>x.sku));
@@ -121,12 +124,8 @@ export function initPublicCatalog($){
   }
  };
  const startFor=sections=>{if(auto.checked&&Array.isArray(sections)){queuedDocuments.add(sections);drain();}};
- const searchExcerpt=async input=>{
-  if(excerptBusy||!auto.checked||globalThis.navigator?.onLine===false)return;
-  const probe=prepareVerifiedPublicExcerpt(input);
-  if(!probe||(excerptBudget.get(input.documentDigest)??0)>=2)return;
-  // Set the gate before hashing, so an image-and-body burst cannot fan out.
-  excerptBusy=true;
+ const runExcerpt=async (input,probe)=>{
+  if(!auto.checked||globalThis.navigator?.onLine===false||(excerptBudget.get(input.documentDigest)??0)>=2)return;
   const startedEpoch=excerptEpoch;
   try{
    const key=await publicQueryKey(input.documentDigest,probe.query);
@@ -144,14 +143,46 @@ export function initPublicCatalog($){
    line.textContent=record.matches.length?(persistent?'找到來源，已補進本機詞庫。':'找到來源，這次開啟可用；瀏覽器未能保存。'):'找到可能相關的公開文獻，未自動採用譯法。';
    paint();
   }catch{if(auto.checked&&excerptEpoch===startedEpoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';}
-  finally{excerptBusy=false;}
  };
- clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicResearch=[];excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ const drainExcerpts=()=>{
+  if(activeExcerpt)return;
+  if(!auto.checked||globalThis.navigator?.onLine===false){discardExcerpts();return;}
+  const entry=pendingExcerpts.entries().next();
+  if(entry.done)return;
+  const [id,item]=entry.value;
+  pendingExcerpts.delete(id);
+  activeExcerpt={id,...item};
+  void runExcerpt(item.input,item.probe).finally(()=>{
+   activeExcerpt=null;
+   item.resolve();
+   drainExcerpts();
+  });
+ };
+ const searchExcerpt=async input=>{
+  if(!auto.checked||globalThis.navigator?.onLine===false)return;
+  const probe=prepareVerifiedPublicExcerpt(input);
+  if(!probe||(excerptBudget.get(input.documentDigest)??0)>=2)return;
+  const id=input.documentDigest+'\n'+probe.query;
+  if(activeExcerpt?.id===id)return activeExcerpt.done;
+  if(pendingExcerpts.has(id))return pendingExcerpts.get(id).done;
+  // Hold only a bounded number of verified inputs while the first query runs.
+  if(pendingExcerpts.size>=8)return;
+  let resolve;
+  const done=new Promise(r=>{resolve=r;});
+  pendingExcerpts.set(id,{input,probe,done,resolve});
+  drainExcerpts();
+  return done;
+ };
+ clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicResearch=[];discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
  return {apply:(documentTerms,sections,digest)=>{
   const out=applyCatalogFacts(documentTerms,sections,rows);
   for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicResearch))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   return out;
- },updateDocument,startFor,searchExcerpt,forget:sections=>queuedDocuments.delete(sections),stopPending:()=>queuedDocuments.clear()};
+  },updateDocument,startFor,searchExcerpt,forget:sections=>{
+  queuedDocuments.delete(sections);
+  discardExcerpts(input=>input.sections===sections);
+  if(activeExcerpt?.input.sections===sections)excerptEpoch++;
+ },stopPending:()=>{queuedDocuments.clear();discardExcerpts();excerptEpoch++;}};
 }
