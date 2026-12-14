@@ -9,7 +9,7 @@ import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import {chromium,webkit,devices} from '@playwright/test';
 import {reviewedResultUnitKey} from '../src/reviewed-results-pack.mjs';
 import {atlasDigest} from '../src/reviewed-preview-atlas.mjs';
-import {activeReviewedBrowserPool} from './reviewed-browser-pool.mjs';
+import {activeReviewedBrowserPool,compileReviewedFixture,bindReviewedFixture} from './reviewed-browser-pool.mjs';
 
 const partialMode=process.env.PARTIAL_PACK_MODE==='1';
 const fullOcr=partialMode&&process.env.PARTIAL_PACK_FULL_MODE==='1';
@@ -43,7 +43,7 @@ const packagedOcr=fullOcr?await readPackagedOcr():'';
 const lite={name:'lite',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));}};
 const def={__LITE__:JSON.stringify(!fullOcr),'import.meta.url':'location.href'};
 const config={bundle:true,minify:true,write:false,platform:'browser',define:def,format:'iife',loader:{'.wasm':'binary'}};
-let probe=(await build({...config,stdin:{contents:`
+let probe=await compileReviewedFixture('probe',async ()=>(await build({...config,stdin:{contents:`
 import {openLayout} from './layout.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {pdfjs} from './read.mjs';
@@ -61,7 +61,7 @@ window.inspectFixture=async data=>{
  const source=new File([buf],'synthetic.pdf',{type:'application/pdf'});
  const j=await openLayout(source,null,{allowOcr:false});
  return {key:await publicPdfIdentity(pages),visual:await reviewedPdfPageProof(source),lines:j.sections.map(s=>s.units.map(u=>u.text))};
-};`,resolveDir:path.resolve('src'),loader:'js'}})).outputFiles[0].text;
+};`,resolveDir:path.resolve('src'),loader:'js'}})).outputFiles[0].text);
 let app='';
 const reference={
  key:'ed88d69fa15708ff931dc92cd843e218b92282d16b84a906ae689ccf0655518f',
@@ -124,12 +124,14 @@ try {
     pack.isolatedPages=[2];
    }
    const atlas={schema:1,id:id.id,edition:id.key,revision:pack.revision,distribution:'approved',format:'webp',sha:atlasSha,bytes:atlasBytes.length,pages:fixed.visual.map((proof,i)=>({page:i+1,proof,width:24,height:16,left:pair[0].length,right:pair[1].length}))};
+   const binding=(name)=>JSON.stringify('PAPERFLOW_TEST_FIXTURE_'+name+'_V1');
    const fixtures={name:'synthetic-fixtures-only',setup(builder){
-    builder.onLoad({filter:/public-reviewed-identification\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([','Object.freeze(['+JSON.stringify(id)+',')}));
-    if(atlasMode)builder.onLoad({filter:/reviewed-preview-atlas\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+JSON.stringify([atlas])+')')}));
-    builder.onLoad({filter:/reviewed-results-pack\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+JSON.stringify([pack])+')')}));
+    builder.onLoad({filter:/public-reviewed-identification\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([','Object.freeze(['+binding('IDENTITY')+',')}));
+    builder.onLoad({filter:/reviewed-preview-atlas\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+binding('ATLAS')+')')}));
+    builder.onLoad({filter:/reviewed-results-pack\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+binding('RESULT')+')')}));
    }};
-   const entry=(await build({...config,entryPoints:['src/app.mjs'],plugins:fullOcr?[fixtures]:[lite,fixtures]})).outputFiles[0].text;
+   const template=await compileReviewedFixture(fullOcr?'full-app':'lite-app',async ()=>(await build({...config,entryPoints:['src/app.mjs'],plugins:fullOcr?[fixtures]:[lite,fixtures]})).outputFiles[0].text);
+   const entry=bindReviewedFixture(template,[[binding('IDENTITY'),id],[binding('ATLAS'),atlasMode?[atlas]:[]],[binding('RESULT'),[pack]]]);
    app=html.replace('@@APP@@',()=>guard(entry)).replace('@@ASSETS@@',()=>packagedOcr);
    if(atlasMode)app=app.replace('https://devilbats80224-pixel.github.io/offline-manual-translator/assets/reviewed-atlas/',url+'assets/reviewed-atlas/');
    const results=[];
