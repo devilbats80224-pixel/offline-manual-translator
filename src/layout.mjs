@@ -3,7 +3,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
@@ -524,7 +524,7 @@ async function pdf(buffer,progress,allowOcr,identify){
           if(x<0||y<0||rw<1||rh<1||x+rw>p.proof.width||y+rh>p.proof.height)return null;
           return pdfInk(p.context.getImageData(x,y,rw,rh).data,p.clean.context.getImageData(x,y,rw,rh).data);
         }
-        async function colorPlan(boxes,tr,scale){
+        async function colorPlan(boxes,tr,scale,{perRun=false}={}){
           const p=await getTextFreeProof();if(!p)return null;
           const colors=[];
           const nearInk=(ink)=>{
@@ -539,9 +539,10 @@ async function pdf(buffer,progress,allowOcr,identify){
             const high=low+Math.ceil(b.h*1.12*scale)/scale;
             const [l,t]=p.pv.convertToViewportPoint(b.x,high);
             const [r,bot]=p.pv.convertToViewportPoint(b.x+b.w,low);
-            const whole=sourceInk(p,l,t,r,bot);
+            const whole=perRun?null:sourceInk(p,l,t,r,bot);
             for(const run of styledRuns(b)){
               if(!run||!(run.w>0))return null;
+              if(perRun&&!/[\p{L}\d]/u.test(run.text)){result.push(run);continue;}
               const [x]=p.pv.convertToViewportPoint(run.x+Math.min(.21,run.w*.09),high);
               const [right]=p.pv.convertToViewportPoint(run.x+run.w-Math.min(.21,run.w*.09),low);
               // Use the complete line only when its foreground is unambiguous.
@@ -768,7 +769,14 @@ async function pdf(buffer,progress,allowOcr,identify){
             && /^(保養週期：?)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr)
             || /^<\s*\d{1,3} minutes using diamond scrubpads®?\s*&\s*di water able to remove much more deposition buildup with diamond scrubpads®?$/iu.test(t.orig)
                && /^用鑽石研磨墊和去離子水清潔，耗時少於 \d{1,3} 分鐘；可刷除更多累積的沉積物。$/u.test(t.tr);
-          let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr,{singleLine:t.boxes.length===1}):null;
+          const tabInk=t.boxes.length===1&&pdfTabInkPair(styledRuns(t.boxes[0]),t.tr);
+          let emphasis=tabInk?await colorPlan(t.boxes,t.tr,scale,{perRun:true}):
+            t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr,{singleLine:t.boxes.length===1}):null;
+          if(tabInk&&(!emphasis?.base.ink||emphasis.spans.some(x=>!x.ink))){
+            const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',
+              reason:'無法分辨頁籤原色與敘述文字，保留原行供校對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
           const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
           let inlineMarks=[];
           if(inlineCandidates.length){
@@ -836,7 +844,7 @@ async function pdf(buffer,progress,allowOcr,identify){
           }
           let styles=await checkStyles();
           if(styles.some(x=>!x)){
-            const exactColor=await colorPlan(t.boxes,t.tr,scale);
+            const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(tabInk)});
             if(exactColor){
               emphasis=exactColor;glyphs=styledAtoms(compact?compactPdfHeading(t.orig,t.tr):t.tr);found=false;fit();
               if(found)styles=await checkStyles();
