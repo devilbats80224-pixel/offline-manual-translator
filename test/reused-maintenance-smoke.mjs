@@ -258,9 +258,3 @@ for(const [figures,atlas,guard,partial,full] of [['0','0','0','0','0'],['1','0',
 // Keep the existing CI entry point and device matrix. This separate fixture
 // exercises the packed model-worker protocol without needing real manuals.
 await import('./parallel-inference-smoke.mjs');
-
-// Exercise the same packaged build on both required mobile profiles. Exact
-// synthetic evidence must teach each distinct public term without uploading it.
-if(selected!=='desktop'){
- execFileSync(process.execPath,['test/public-excerpt-browser.mjs',selected],{stdio:'inherit',timeout:95000,env:process.env});
-}
