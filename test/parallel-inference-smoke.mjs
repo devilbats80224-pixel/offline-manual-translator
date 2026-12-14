@@ -25,7 +25,8 @@ try{
   p.drawText('Read the example concerning a '+word+' folder.',{font,size:14,x:35,y:180});
  }
  const buffer=Buffer.from(await pdf.save());
- async function verify({fail,cores}){
+ const correctionScope='fab:document-'+createHash('sha256').update(buffer).digest('hex');
+ async function verify({fail,cores,revoke=false}){
   const context=await browser.newContext({...ios?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
   try{
    let outbound=0;
@@ -33,11 +34,14 @@ try{
     if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();
     outbound++;return r.abort();
    });
-   await context.addInitScript(({fail,cores})=>{
+   await context.addInitScript(({fail,cores,revoke,correctionScope})=>{
     Object.defineProperty(navigator,'hardwareConcurrency',{value:cores});
     Object.defineProperty(navigator,'deviceMemory',{value:8});
     const Native=window.Worker;
     window.audit=[];
+    if(revoke)localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({
+     schema:'paperflow-corrections-v1',items:[{scope:correctionScope,source:'Read the example concerning a Cranberry folder.',translation:'這是已經撤銷的舊修正。'}]
+    }));
     window.Worker=function(path,options){
      if(!options?.name?.startsWith('offline-translation'))return new Native(path,options);
      const name=options.name,aux=name.endsWith('-aux');
@@ -49,12 +53,16 @@ try{
        if(data.type!=='translate')return;
        const error=aux&&fail;
        window.audit.push({name,type:'translate',text:data.text,error});
+       if(revoke&&!window.revisionProbe&&/contains a simple description/u.test(data.text)&&/Cranberry/iu.test(data.text)){
+        window.revisionProbe={count:document.querySelector('#count').textContent};
+        document.querySelector('#memory-clear').click();
+       }
        setTimeout(()=>{if(!this.terminated)this.onmessage({data:{type:'result',id:data.id,...error?{error:'Synthetic auxiliary failure'}:{value:'此文件夾中有一段中文說明。'}}});},2);
       },
       terminate(){this.terminated=true;window.audit.push({name,type:'stop'});}
      };
     };
-   },{fail,cores});
+   },{fail,cores,revoke,correctionScope});
    const p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto(url,{timeout:90000});
    await p.locator('#file').setInputFiles({name:'synthetic-lane-evidence.pdf',mimeType:'application/pdf',buffer});
@@ -74,15 +82,24 @@ try{
     }
    }
    const drafts=await p.locator('#results pre[data-side=translation]').allTextContents();
+   if(revoke){
+    assert.deepEqual(await p.evaluate(()=>window.revisionProbe),{count:'正文 1 / 8'},'page three draft starts before page two publishes');
+    assert.doesNotMatch(drafts[2],/已經撤銷的舊修正/u);
+    assert.match(drafts[2],/中文說明/u);
+   }
+   await p.locator('#pdf-compare-page').selectOption('3');
+   await p.locator('#pdf-compare-stage[data-ready="true"][data-page="3"]').waitFor({timeout:10000});
+   const canvas=await p.locator('#pdf-compare-after').evaluate(el=>el.toDataURL('image/png'));
    assert.equal(drafts.length,8);assert.ok(drafts.every(t=>t.includes('中文說明')));
    assert.deepEqual(errors,[]);assert.equal(outbound,0);
-   return drafts;
+   return {drafts,canvas};
   }finally{await context.close();}
  }
  const serial=await verify({fail:false,cores:2});
- assert.deepEqual(await verify({fail:false,cores:8}),serial);
+ assert.deepEqual(await verify({fail:false,cores:8,revoke:true}),serial);
  assert.deepEqual(await verify({fail:true,cores:8}),serial);
  console.log('Verified serial, parallel and failed-auxiliary recovery in original page order:',profile);
+ console.log('Verified packed cross-page preview revises revoked corrections without stale text or pixels:',profile);
  // Use the main packed app/worker protocol but only our invented files.  The
  // SHA seam maps a known synthetic source and masked input to tested entries.
  const proofSource=await readFile(new URL('../src/anchor-retry-proof.mjs',import.meta.url),'utf8');
