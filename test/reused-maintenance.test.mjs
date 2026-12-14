@@ -83,7 +83,7 @@ test('remaining reviewed records attach exact scoped vocabulary without borrowin
  const lam=reviewedCorpusTerms(doc('Lam Rainbow 9600 Metal Etch System'));
  assert.equal(lam.get('exit load lock'),'出口裝載室');
  assert.equal(lam.get('ht4528d-10-1'),undefined,'MIT operator vocabulary cannot bring in another vendor PM kit');
- assert.equal(verifiedCorpusTermCount,240);
+ assert.equal(verifiedCorpusTermCount,253);
 });
 
 test('embedded part names do not attach to a prefix of another part number',async()=>{

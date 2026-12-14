@@ -101,6 +101,20 @@ try{
   await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'));
   assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),'Utah P-10 terms scope / revision '+revision);
  }
+ // Fresh upload can enable the verified CMP glossary without local storage;
+ // the source-specific identifier must be checked, not guessed from its prefix.
+ for(const [sku,want] of [['FS206',13],['FS207',0]]){
+  await p.locator('.remove').first().click();
+  const cmp=await PDFDocument.create(),f=await cmp.embedFont(StandardFonts.Helvetica);
+  for(let i=0;i<5;i++){
+   const pg=cmp.addPage([550,325]);
+   const lines=i===0?['AMAT CMP','TUNGSTEN AND OXIDE SLURRY CLEAN']:i===4?['LEXAN PANEL CLEAN',sku+' ScrubCLEAN Sponge']:['CMP glossary scope sample'];
+   for(const [k,line] of lines.entries())pg.drawText(line,{x:25,y:273-k*35,size:12,font:f});
+  }
+  await p.locator('#file').setInputFiles({name:'cmp-corpus-scope-synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from(await cmp.save())});
+  await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'));
+  assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),'CMP scope and exact manufacturer SKU '+sku);
+ }
  await p.locator('#auto-start').evaluate(e=>{e.checked=true;});
  // Prove a byte-different re-save reuses the result and a one-page
  // visual edit cannot reuse the old page. No production manuals in CI.
