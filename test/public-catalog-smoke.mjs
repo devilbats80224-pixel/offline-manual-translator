@@ -321,4 +321,5 @@ try{
 if(process.env.TEST_CATALOG_REUSE_ONLY==='1'&&live==='fixture'){
  const {execFileSync}=await import('node:child_process');
  execFileSync(process.execPath,['test/public-chemical-browser.mjs',device],{stdio:'inherit',timeout:110000});
+ execFileSync(process.execPath,['test/public-excerpt-browser.mjs',device],{stdio:'inherit',timeout:140000});
 }
