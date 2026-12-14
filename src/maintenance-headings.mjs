@@ -1,0 +1,51 @@
+// Compose constrained noun-phrase headings. Names and actions are independent;
+// unknown parts, prerequisites, model IDs and prose still go through the engine.
+const areas=new Map([
+ ['degas chamber','除氣腔室'],['preclean chamber','預清潔腔室'],
+ ['vacuum chamber','真空腔室'],['process chamber','製程腔室'],
+ ['load lock chamber','裝卸載鎖腔'],['load lock','裝卸載鎖腔'],['chamber','腔室'],
+]);
+const parts=new Map([
+ ['heater','加熱器'],['heater lift ring','加熱器升降環'],['lift ring','升降環'],
+ ['lid','上蓋'],['door','門'],['shield','護罩'],['liner','內襯'],
+ ['electrostatic chuck','靜電吸盤'],['contact ring','接觸環'],
+]);
+const actions=new Map([
+ ['cleaning','清潔'],['removal','拆卸'],['installation','安裝'],
+ ['replacement','更換'],['inspection','檢查'],['calibration','校正'],
+]);
+const actionPattern=[...actions.keys()].join('|');
+const postfix=new RegExp('^(.+?) ('+actionPattern+') (?:procedure|steps?)$','u');
+const prefix=new RegExp('^('+actionPattern+') (?:procedure|steps?) for (?:the )?(.+)$','u');
+const scopeOf=raw=>{
+ const s=raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
+ const colon=s.endsWith(':');
+ const lower=s.replace(/:$/u,'').toLowerCase();
+ const trailing=lower.match(postfix);
+ const leading=trailing?null:lower.match(prefix);
+ if(!trailing&&!leading)return null;
+ const [item,action]=trailing?trailing.slice(1):[leading[2],leading[1]];
+ return {item,action,colon};
+};
+export function readMaintenanceHeading(raw){
+ const scope=scopeOf(raw);
+ if(!scope)return null;
+ const {item,action,colon}=scope;
+ let component=areas.get(item)??parts.get(item);
+ if(!component)for(const [area,zh] of areas){
+  if(!item.startsWith(area+' '))continue;
+  const tail=parts.get(item.slice(area.length+1));
+  if(tail){component=zh+tail;break;}
+ }
+ if(!component)return null;
+ return component+'的'+actions.get(action)+'步驟'+(colon?'：':'');
+}
+export function hasUntranslatedMaintenanceHeading(source,candidate){
+ const heading=scopeOf(source);
+ if(!heading)return false;
+ // Bilingual parentheses are allowed once the visible title has a Chinese
+ // action. A few translated nouns do not count as a translated heading.
+ const primary=candidate.replace(/\([^()]*\)|（[^（）]*）/gu,'');
+ return !/\p{Script=Han}/u.test(primary)||
+   new RegExp('\\b'+heading.action+' (?:procedure|steps?)\\b','iu').test(primary);
+}
