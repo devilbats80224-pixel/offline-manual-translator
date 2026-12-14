@@ -10,6 +10,7 @@ const html='dist/維修手冊_離線翻譯.html',len=statSync(html).size;
 const phrase='Inspect the graphite electrode in the oxide etch chamber.';
 const allowedDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
 const key='paperflow.searched-public-references.v1';
+const acceptedKey='paperflow.accepted-public-vocabulary.v1';
 const fixture=async(input)=>{
  const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica),p=d.addPage([720,350]);
  p.drawText(input,{x:30,y:280,size:12,font:f});return Buffer.from(await d.save());
@@ -43,10 +44,11 @@ try{
    return replacement?Uint8Array.from(replacement.match(/.{2}/g),h=>parseInt(h,16)).buffer:res;
   };
  },{fixtureDigest,allowedDigest,novelDigest,secondDigest,secondAllowed});
- const requests=[],blocked=[];
+ const requests=[],blocked=[];let localOnly=false;
  await ctx.route(/^https?:/u,async r=>{
   const req=r.request(),u=new URL(req.url());
   if(req.isNavigationRequest()&&req.url()===origin)return r.continue();
+  if(localOnly){blocked.push(req.method());return r.abort();}
   if(u.origin!=='https://api.crossref.org'||u.pathname!=='/works'){blocked.push(req.url());return r.abort();}
   requests.push({query:u.searchParams.get('query.bibliographic'),method:req.method(),body:req.postData(),referer:(await req.allHeaders()).referer});
   const known=u.searchParams.get('query.bibliographic');
@@ -84,6 +86,16 @@ try{
   assert.deepEqual(requests.filter(r=>r.query===q),[{query:q,method:'GET',body:null,referer:undefined}]);
  }
  const afterLearning=requests.length;
+ await page.evaluate(({key,acceptedKey})=>{
+  const accepted=JSON.parse(localStorage.getItem(acceptedKey)??'[]');
+  if(!accepted.some(r=>r.learned?.some(x=>x.en==='vacuum seal')))throw Error('The separately stored learned vacuum seal is missing before rotation');
+  const existing=JSON.parse(localStorage.getItem(key)??'[]');
+  const cite=existing.find(r=>r.learned?.length);
+  if(!cite)throw Error('new-document citation missing');
+  const recent=Array.from({length:32},(_,i)=>({...cite,matches:[],learned:[],queryKey:(i+65536).toString(16).padStart(64,'0')}));
+  localStorage.setItem(key,JSON.stringify(recent));
+ },{key,acceptedKey});
+ localOnly=true;
  await page.reload({timeout:90000});
  assert.match(await page.locator('#public-excerpt-results').textContent(),/國家教育研究院/u);
  await choose(secondPublished);
@@ -93,7 +105,7 @@ try{
  assert.equal(requests.length,afterLearning,'all four should be reused without another request');
  assert.equal(requests.filter(x=>x.query===novelQuery).length,1,'a second verified matching manual must reuse the locally learned term, not requery it');
  assert.deepEqual(blocked,[]);
- console.log(profile+': compiled public search, verified vocabulary and source attribution, reuse in a second approved publication, private PDF never sent');
+ console.log(profile+': compiled public search and 32-history rollover, verified vocabulary retained offline, reused in a second eligible document, private PDF never sent');
 }finally{
  try{await b?.close();}finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 }

@@ -1,6 +1,7 @@
 import {findMaintenanceEvidenceTerms,finishMaintenanceEvidence,scanMaintenanceApplies} from './public-maintenance-evidence.mjs';
 import {prepareVerifiedPublicExcerpt,verifiedPublicSource} from './verified-public-query.mjs';
 export const publicEvidenceKey='paperflow.searched-public-references.v1';
+export const publicAcceptedEvidenceKey='paperflow.accepted-public-vocabulary.v1';
 // Independently checked Taiwan terms; a search result title alone cannot
 // justify a new translation, material, setting or substitute component.
 const bilingual=[
@@ -37,19 +38,67 @@ async function bodyJson(res){
  }
  return JSON.parse(result+decoder.decode());
 }
+function cleanPublicRecord(row){
+ const source=verifiedPublicSource(row?.digest);
+ if(!source||row.source!==source||!Number.isInteger(row.page)||row.page<1||row.page>400||!/^[a-f0-9]{64}$/u.test(row?.queryKey??''))return null;
+ const links=cleanLinks(row.links);if(!links.length)return null;
+ const matches=new Set(Array.isArray(row.matches)?row.matches:[]);
+ const trusted=bilingual.flatMap(([en,,context])=>(matches.has(en)&&links.some(x=>phrase(x.title,en)&&context.test(x.title)))?[en]:[]);
+ const learned=(Array.isArray(row.learned)?row.learned:[]).slice(0,4).map(r=>finishMaintenanceEvidence(r,links)).filter(Boolean)
+  .map(({en,row,scope})=>({en,row,scope}));
+ return {digest:row.digest,source,page:row.page,queryKey:row.queryKey,links,matches:trusted,...learned.length?{learned}:{}};
+}
 export function cleanPublicResearch(rows){
  const unique=new Map();
  for(const row of (Array.isArray(rows)?rows:[]).slice(-32)){
-  const source=verifiedPublicSource(row?.digest);
-  if(!source||row.source!==source||!Number.isInteger(row.page)||row.page<1||row.page>400||!/^[a-f0-9]{64}$/u.test(row?.queryKey??''))continue;
-  const links=cleanLinks(row.links);if(!links.length)continue;
-  const matches=new Set(Array.isArray(row.matches)?row.matches:[]);
-  const trusted=bilingual.flatMap(([en,,context])=>(matches.has(en)&&links.some(x=>phrase(x.title,en)&&context.test(x.title)))?[en]:[]);
-  const learned=(Array.isArray(row.learned)?row.learned:[]).slice(0,4).map(r=>finishMaintenanceEvidence(r,links)).filter(Boolean)
-   .map(({en,row,scope})=>({en,row,scope}));
-  unique.set(row.queryKey,{digest:row.digest,source,page:row.page,queryKey:row.queryKey,links,matches:trusted,...learned.length?{learned}:{}});
+  const clean=cleanPublicRecord(row);
+  if(clean)unique.set(clean.queryKey,clean);
  }
  return [...unique.values()];
+}
+export function cleanAcceptedPublicEvidence(rows){
+ const accepted=new Map();
+ for(const row of (Array.isArray(rows)?rows:[]).slice(-256)){
+  const clean=cleanPublicRecord(row);
+  if(!clean)continue;
+  const {learned=[],matches,...base}=clean;
+  // Findings verified as reusable terminology are keyed by scope and term.
+  // Older exact-source matches remain tied to their original public edition.
+  for(const value of learned){
+   const id='scope|'+value.scope+'|'+value.en;
+   if(!accepted.has(id))accepted.set(id,{...base,matches:[],learned:[value]});
+  }
+  for(const term of matches){
+   const id='edition|'+clean.digest+'|'+term;
+   if(!accepted.has(id))accepted.set(id,{...base,matches:[term]});
+  }
+ }
+ // Source/term allowlists currently bound this well below 128 distinct entries.
+ // A citation with no corroborated wording can never occupy a vocabulary slot.
+ return [...accepted.values()].slice(0,128);
+}
+function loadEvidence(storage,key){
+ try{const rows=JSON.parse(storage.getItem(key)||'[]');return Array.isArray(rows)?rows:[];}catch{return [];}
+}
+export function loadPublicResearchState(storage){
+ const history=cleanPublicResearch(loadEvidence(storage,publicEvidenceKey));
+ const before=loadEvidence(storage,publicAcceptedEvidenceKey);
+ const accepted=cleanAcceptedPublicEvidence([...before,...history]);
+ if(JSON.stringify(accepted)!==JSON.stringify(before))try{
+  storage.setItem(publicAcceptedEvidenceKey,JSON.stringify(accepted));
+ }catch{/* Keep the old history intact if its learned terms cannot be migrated. */}
+ return {history,accepted};
+}
+export function savePublicResearchState(storage,state,record){
+ state.accepted=cleanAcceptedPublicEvidence([...state.accepted,...state.history,record]);
+ state.history=cleanPublicResearch([...state.history,record]);
+ try{
+  const body=JSON.stringify(state.accepted);
+  // Never advance citation history on disk before validated vocabulary is safe.
+  if((storage.getItem(publicAcceptedEvidenceKey)||'[]')!==body)storage.setItem(publicAcceptedEvidenceKey,body);
+  storage.setItem(publicEvidenceKey,JSON.stringify(state.history));
+  return true;
+ }catch{return false;}
 }
 export function choosePublicResearchExcerpt(documentDigest,sections,page,drafts){
  let best=null;
@@ -119,10 +168,10 @@ export async function researchVerifiedPublicExcerpt(input,fetcher=globalThis.fet
    ...(learned?{learned:[{en:learned.en,row:learned.row,scope:learned.scope}]}:{})};
  }finally{clearTimeout(timer);}
 }
-export function applyCorroboratedPublicTerms(digest,sections,rows){
+export function applyCorroboratedPublicTerms(digest,sections,rows,accepted=[]){
  const choices=new Map();
  if(!verifiedPublicSource(digest)||!Array.isArray(sections))return choices;
- const validated=cleanPublicResearch(rows),pool=validated.filter(x=>x.digest===digest);
+ const validated=cleanAcceptedPublicEvidence([...accepted,...cleanPublicResearch(rows)]),pool=validated.filter(x=>x.digest===digest);
  for(const r of validated)for(const row of r.learned??[]){
   const e=finishMaintenanceEvidence(row,r.links);
   if(e&&!choices.has(e.en)&&scanMaintenanceApplies(sections,e.en))choices.set(e.en,e.zh);
