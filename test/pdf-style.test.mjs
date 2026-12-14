@@ -197,3 +197,17 @@ test('a black field underline follows its translated text but a separator does n
  assert.deepEqual(attachedVectorMarks([separator,displaced,exact],line,false).underlines,[exact]);
  assert.deepEqual(attachedVectorMarks([exact,{...exact}],line,false).underlines,[]);
 });
+
+test('a gauge-clipped black cover heading underline fits and a kit ID keeps its independently measured blue line',async()=>{
+ const {attachedVectorMarks,pdfKitSkuPlan}=await import('../src/pdf-style.mjs');
+ const heading={x:66,y:199.14,w:153.16692,h:10.98},close={box:[66,197.28,215.28,198.36],ink:'#000000'};
+ assert.deepEqual(attachedVectorMarks([close],heading,false).underlines,[close]);
+ assert.deepEqual(attachedVectorMarks([{...close,box:[66,198.45,215.28,199.13]}],heading,false).underlines,[]);
+ const line={x:66.129,w:157.36,y:172.723,h:10.98};
+ const blue={box:[137.83,170.146,223.246,171.226],ink:'#0070c0'};
+ const en='PM Kit P/N: HT4500-DGAS4',zh='料號：HT4500-DGAS4';
+ assert.equal(pdfKitSkuPlan([blue],line,en,zh)?.code,'HT4500-DGAS4');
+ assert.equal(pdfKitSkuPlan([blue],line,en,'料號：HT4500-CHANGED'),null);
+ assert.equal(pdfKitSkuPlan([blue,blue],line,en,zh),null);
+ assert.equal(pdfKitSkuPlan([{...blue,box:[130,169,270,170]}],line,en,zh),null);
+});

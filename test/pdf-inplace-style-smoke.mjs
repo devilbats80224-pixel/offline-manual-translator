@@ -38,3 +38,5 @@ try{
 }finally{await browser.close();}
 
 await import("./pdf-maintenance-timing-smoke.mjs");
+
+await import("./pdf-kit-underline-smoke.mjs");
