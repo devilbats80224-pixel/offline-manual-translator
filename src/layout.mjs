@@ -562,7 +562,7 @@ async function pdf(buffer,progress,allowOcr,identify){
               result.push({...run,text:paired[1],ink:nearInk(labelInk)},{...run,text:paired[2],ink:nearInk(codeInk)});
             }
           }
-          return pdfEmphasisPlan(result,tr);
+          return pdfEmphasisPlan(result,tr,{singleLine:boxes.length===1});
         }
         async function styleAt(box,w,h,scale,emphasis){
           const p=await getTextFreeProof();if(!p)return null;
@@ -768,7 +768,7 @@ async function pdf(buffer,progress,allowOcr,identify){
             && /^(保養週期：?)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr)
             || /^<\s*\d{1,3} minutes using diamond scrubpads®?\s*&\s*di water able to remove much more deposition buildup with diamond scrubpads®?$/iu.test(t.orig)
                && /^用鑽石研磨墊和去離子水清潔，耗時少於 \d{1,3} 分鐘；可刷除更多累積的沉積物。$/u.test(t.tr);
-          let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
+          let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr,{singleLine:t.boxes.length===1}):null;
           const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
           let inlineMarks=[];
           if(inlineCandidates.length){
