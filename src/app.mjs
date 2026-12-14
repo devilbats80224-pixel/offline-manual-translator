@@ -320,6 +320,12 @@ function showQueue(){
 function card(s,j=null){
   const el=document.createElement('section');
   el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
+  const conflicts=[...new Set((s.retainedCatalogConflicts??[]).filter(Boolean))];
+  if(conflicts.length){
+   const warning=document.createElement('p');warning.className='hint';warning.dataset.reviewedConflict='true';
+   warning.textContent='原文與耗材資料的料號或規格不一致，已保留原文，請勿用譯文代替核對：'+conflicts.join('、')+'。';
+   el.querySelector('h3').after(warning);
+  }
   if(j&&s.lines.some(line=>(line.match(/[A-Za-z]+/gu)??[]).length>=4)){
     const details=document.createElement('details');
     details.className='memory-review';
@@ -646,8 +652,9 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      // occur in an embedded illustration that we have not yet recognized.
      const standardDefaults=$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(j));
      let visualProof;const prove=()=>visualProof??=reviewedPdfPageProof(file);
-     const approved=standardDefaults&&!j.doc.scannedPages?.length&&j.doc.sections.every(s=>s.units.every(u=>!catalogConflict(u.text,j.docConsumables)))?
-       await applyReviewedResult({source:j.doc.publicManual,sections:j.doc.sections,illustratedPages:j.doc.publicFigurePages??[],prove}):null;
+     const catalogConflictFor=u=>catalogConflict(u.text,j.docConsumables);
+     const approved=standardDefaults&&!j.doc.scannedPages?.length?
+       await applyReviewedResult({source:j.doc.publicManual,sections:j.doc.sections,illustratedPages:j.doc.publicFigurePages??[],prove,catalogConflictFor}):null;
      if(approved){
       receipt=approved.body;
       repairs=approved.repairs;
@@ -661,9 +668,8 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       j.reviewedPhotoOnly=reviewed.photos;j.reviewedWordmarks=reviewed.wordmarks;
       j.verifiedFigurePreview=new Map([...reviewed.wordmarks].map(([p,m])=>[p,{imageAnchor:m.anchor,verifiedWordmark:true}]));
      }
-     const partial=!approved&&standardDefaults&&j.doc.renderComparison&&!j.doc.scannedPages?.length&&
-       j.doc.sections.every(s=>s.units.every(u=>!catalogConflict(u.text,j.docConsumables)))?
-       await applyPartialReviewedResult({sections:j.doc.sections,illustratedPages:[...new Set([...j.doc.illustratedPages,...(j.doc.publicFigurePages??[])])],prove,
+     const partial=!approved&&standardDefaults&&j.doc.renderComparison&&!j.doc.scannedPages?.length?
+       await applyPartialReviewedResult({sections:j.doc.sections,illustratedPages:[...new Set([...j.doc.illustratedPages,...(j.doc.publicFigurePages??[])])],prove,catalogConflictFor,
         isIndependent:s=>s.units.length>0&&s.units.every(u=>!preserveInstruction(u.text))}):null;
      if(partial){
       j.pageReuse={body:partial.body,images:partial.body.map((entry,i)=>entry?{
@@ -770,7 +776,7 @@ async function addFiles(files){
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
     for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);}
-    status(eligible.every(j=>j.publicResultRevision)?'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。':'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
+    status(eligible.every(j=>j.publicResultRevision)?(eligible.some(j=>j.incomplete)?'已套用網站內建的已校對內容；有衝突的段落保留原文，請查看提示。':'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。'):'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     openPdfPreview(current,{automatic:true});return;
   }
   $('repeat-note').textContent=current?.pageReuse?'依頁面內容找到 '+current.pageReuse.count+' 頁可沿用；只重做不同的頁面。':repeatOption.checkbox.checked?'這次未找到相符的暫存，才會處理未有結果的文件。':'同檔暫存未開啟。需要跨次省下翻譯與圖字辨識時，可開啟上方同檔快速再開。';

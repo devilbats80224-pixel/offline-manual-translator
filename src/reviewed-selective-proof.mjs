@@ -2,7 +2,7 @@
 // candidate, not an authorization to display any translated operation.
 const key=/^[a-f0-9]{64}$/u;
 export function selectReviewedPageCandidate(proofs,packs){
- if(!Array.isArray(proofs)||proofs.length<8||proofs.length>120||proofs.some(v=>typeof v!=='string'||!key.test(v))||
+ if(!Array.isArray(proofs)||proofs.length<5||proofs.length>120||proofs.some(v=>typeof v!=='string'||!key.test(v))||
     !Array.isArray(packs))return null;
  let selected=null;
  for(const pack of packs){

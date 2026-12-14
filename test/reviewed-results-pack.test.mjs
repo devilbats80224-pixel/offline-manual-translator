@@ -64,3 +64,24 @@ test('a pack can keep an exact short website label, but ordinary untranslated so
  pack.pages[0].units[2]=[await reviewedResultUnitKey(docs[0].units[2].text),docs[0].units[2].text,'keep-website-label'];
  assert.equal(await apply(),null);
 });
+
+test('exact reviewed catalog conflict stays in its original row while the unaffected rows are reusable',async()=>{
+ const pack=await fixture(),docs=sections(),code='HT179080D';
+ pack.pages[0].units[0]=[await reviewedResultUnitKey(docs[0].units[0].text),code,'keep-catalog-conflict'];
+ const apply=(catalogConflictFor=()=>null, change={},source=docs)=>applyReviewedResult({
+  source:id,sections:source,packs:[pack],prove:async()=>visual().map(x=>x[0]),catalogConflictFor,...change,
+ });
+ const conflict=u=>u===docs[0].units[0]?code:null;
+ const result=await apply(conflict);
+ assert.ok(result);
+ assert.deepEqual(result.body[0].result,[docs[0].units[0].text,'藍色圓形。']);
+ assert.deepEqual(result.body[0].unresolved,[true,false]);
+ assert.deepEqual(result.body[0].retainedCatalogConflicts,[code,null]);
+ assert.equal(result.body[0].review,true);
+ assert.equal(await apply(),null,'a stale conflict label cannot authorize skipping translation');
+ assert.equal(await apply(u=>u===docs[0].units[0]?'HT179080':null),null);
+ assert.equal(await apply(()=>code),null,'a new unlisted conflict cannot reuse a translated row');
+ assert.equal(await apply(conflict,{prove:async()=>[pack.pages[0].visual,'0'.repeat(64)]}),null);
+ const changed=sections();changed[0].units[0].text='Use sample B at 120 mm.';
+ assert.equal(await apply(()=>code,{},changed),null);
+});
