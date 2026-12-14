@@ -74,6 +74,8 @@ try{
  });
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),image=await pdf.embedPng(Buffer.from(bmp,'base64'));
  const pg=pdf.addPage([500,360]);
+ pg.drawText('Through-Glass Via',{x:50,y:340,size:10,font});
+ pg.drawText('Flexible Copper Clad Laminate',{x:50,y:322,size:10,font});
  pg.drawText('Coil',{x:50,y:300,size:18,font});
  pg.drawText('Vacuum pressure gauge',{x:50,y:263,size:11,font});
  pg.drawText('Stylus XY Position',{x:50,y:267,size:12,font});
@@ -86,6 +88,8 @@ try{
 
  await select(page,'fresh-computer-private-marker.pdf',input);
  assert.match(await page.locator('#results').textContent(),/線圈/u);
+ assert.match(await page.locator('#results').textContent(),/玻璃穿孔/u);
+ assert.match(await page.locator('#results').textContent(),/軟性銅箔基板/u);
  assert.match(await page.locator('#results').textContent(),/真空壓力計/u,'Cold hosted/offline candidate must compose the vetted ITRI label');
  assert.match(await page.locator('#results').textContent(),/電漿蝕刻終點監測/u);
  assert.match(await page.locator('#results').textContent(),/拋光墊修整/u);

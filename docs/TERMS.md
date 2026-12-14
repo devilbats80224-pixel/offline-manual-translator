@@ -77,6 +77,12 @@ TEL（東京威力科創）：[台灣官網](https://www.tel.com/about/tw/)、[�
 - [工研院電漿診斷模組](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233405427625204&SiteID=1&Trt_idx=10576)：核對偏壓電極、電漿鞘層及晶圓表面離子通量。
 - [工研院產業學習網 CMP 拋光墊監測](https://college.itri.org.tw/Home/InfoData/f6e19f2d-f81c-421c-bc36-ea6409ba0a5d/12eb7b6c-1c45-475c-8cc5-a16d25db2402)：拋光墊粗糙度、材料移除率、拋光墊修整與使用壽命分開；只收術語，不引入配方與數值。
 
+補上封裝材料和載板類的精確名稱，核對 [IEK 電子材料](https://iektrends.iek.org.tw/iekindustry/page_domain_wordbook.aspx?mainitem_id=49&page_id=22)、[工研院異方性導電膠膜](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233405427625204&SiteID=1&Trt_idx=2556)、[日月光導線架封裝](https://asekh.aseglobal.com/ch/products-services/lead-frame.html)及[工研院壓延銅箔](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233405427625204&SiteID=1&Trt_idx=2234)。電解銅箔、壓延銅箔及軟性銅箔基板分列。模封料不代指所有接合膠，接合線是材料而非打線動作。EMC、PI 等多義縮寫不新增為全域替換；公開表的顯示器、電池和消費性產品用語只在手冊有需要時才核對。
+
+工研院的[大面積鍍銅](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233405427625204&SiteID=1&Trt_idx=5791)、[玻璃通孔填銅](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233405427625204&SiteID=1&Trt_idx=11147)及[晶圓紅外疊對技術](https://aoiea.itri.org.tw/Home/TechDetail/2598)用於區分濺鍍種子層和後續銅電鍍、玻璃穿孔和矽穿孔、疊對偏差和照明模式。只保留詞義關係，不把技術案例裡的數值、基材規格或配方當成維修指令。
+
+如何確認主要類別仍有缺口，見 [設備用語覆蓋表](PROCESS-TERMS-COVERAGE.md)。
+
 ### 多義用語與例外觸發
 
 文件型態只決定詞庫起點，不代表全篇每個同字都用同一譯法。`src/contextual-terms.mjs` 管理必須看原文語境的短詞。舉例：原句有曝光、光罩夾具、光阻等線索時，才保護 `mask` 為光罩；「戴上口罩」動作優先於「在曝光室」的地點。如果一句內有多個不同用途的 mask，或證據互相衝突，不做整句單一替換。也不借用相鄰另一個句子的單字當證據。輪廓量測的 `stylus` 是觸針；觸控螢幕用的是觸控筆。

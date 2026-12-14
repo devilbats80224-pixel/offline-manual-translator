@@ -41,12 +41,25 @@ try{
  assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),null);
  const first=choose(['Degas Heater','CAS 141-43-5','PRIVATE CONTROL CAS 887766-24-1']);
  try{
-  await Promise.race([seen,p.waitForFunction(()=>document.getElementById('public-lookup-status').textContent.includes('背景查'),null,{timeout:12000})]);
-  await p.waitForFunction(()=>document.querySelector('#results').textContent.includes('除氣加熱器'),null,{timeout:30000});
+  let deadline;
+  try{
+   await Promise.race([seen,new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('背景查證：預期發出一筆公開 CAS 查詢，但未發出。')),15000);})]);
+  }finally{clearTimeout(deadline);}
+  // Wait for translation to start, not for heavy WebKit model initialization
+  // to finish while deliberately withholding the response: the real fetch
+  // is designed to abort at 6 s and must not be held beyond that in this test.
+  if(!live){
+   await p.waitForFunction(()=>{
+    const status=document.querySelector('#status');
+    return /翻譯第/u.test(status?.textContent??'')||Boolean(status?.dataset.enginePhase)||document.querySelector('#results').textContent.includes('除氣加熱器');
+   },null,{polling:50,timeout:4000});
+   assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),null,'translation started before the public response was returned');
+  }
  }finally{queued();}
  await first;
  await p.waitForFunction(k=>Boolean(localStorage.getItem(k)),key,{timeout:15000});
  await ready();
+ assert.match(await p.locator('#results').textContent(),/除氣加熱器/u,'chemical lookup preserves the maintenance-language route');
  assert.equal(requests.length,1);
  assert.ok(await p.locator('#public-catalog-results').textContent().then(t=>t.includes('單乙醇胺')));
  await p.reload({timeout:90000});

@@ -78,4 +78,34 @@ wafer surface ion flux = 晶圓表面離子通量
 polishing pad surface roughness = 拋光墊表面粗糙度
 material removal rate = 材料移除率
 polishing pad conditioning = 拋光墊修整
-polishing pad service life = 拋光墊使用壽命`;
+polishing pad service life = 拋光墊使用壽命
+
+# 台灣半導體封裝材料、載板與銅箔
+anisotropic conductive film = 異方性導電膠膜
+anisotropically conductive film = 異方性導電膠膜
+non-conductive adhesive = 非導電接合膠
+nonconductive adhesive = 非導電接合膠
+epoxy molding compound = 環氧樹脂模封料
+liquid encapsulant = 液態封裝材料
+lead frame = 導線架
+leadframe = 導線架
+bonding wire = 接合線
+solder ball = 錫球
+IC substrate = IC 載板
+copper clad laminate = 銅箔基板
+flexible copper clad laminate = 軟性銅箔基板
+electrodeposited copper foil = 電解銅箔
+rolled copper foil = 壓延銅箔
+polyimide = 聚醯亞胺
+
+# 金屬化、填孔電鍍與光學疊對
+semi-additive process = 半加成製程
+sputtered seed layer = 濺鍍種子層
+copper electroplating = 銅電鍍
+wet surface metallization = 濕式表面金屬化
+through-glass via = 玻璃穿孔
+void-free copper filling = 無空洞填銅
+infrared overlay microscopy = 紅外疊對顯微量測
+overlay deviation = 疊對偏差
+brightfield illumination = 亮場照明
+backlight illumination = 背光照明`;
