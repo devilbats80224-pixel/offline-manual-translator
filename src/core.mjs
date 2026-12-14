@@ -104,6 +104,7 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
    return (duration[1]?'機台恢復時間：':'')+duration[2]+(duration[3]?'～'+duration[3]:'')+' '+unitName;
  }
  if(/^Recovery time\s*:\s*$/iu.test(t))return '機台恢復時間：';
+ if(/^Interval\s*:\s*$/iu.test(t))return '保養週期：';
  const title=t.match(/^(AMAT)\s+(ENDURA)(®\*?|\*)?\s+(PVD)\s+(DEGAS)$/iu);
  if(title)return 'AMAT Endura'+(title[3]??'')+' PVD 除氣';
  const series=t.match(/^AMAT ENDURA(®\*?|\*)? PVD DEGAS CHAMBER\s+([1-9]\d*)(?:st|nd|rd|th)\s+GENERATION HEATER$/iu);
