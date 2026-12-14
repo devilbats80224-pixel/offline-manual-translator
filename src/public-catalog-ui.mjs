@@ -7,8 +7,9 @@ import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifie
 export function initPublicCatalog($){
  let rows=[],manualHistory=[],chemicals=[],publicState={history:[],accepted:[]},busy=false,activeExcerpt=null,excerptEpoch=0,currentSections=null;
  const triedExcerpts=new Set(),excerptBudget=new Map(),pendingExcerpts=new Map();
+ const servedDocuments=new Map();let excerptTurn=0;
  const discardExcerpts=(predicate=()=>true)=>{
-  for(const [id,item] of pendingExcerpts)if(predicate(item.input)){pendingExcerpts.delete(id);item.resolve();}
+  for(const [id,item] of pendingExcerpts)if(predicate(item.input)){pendingExcerpts.delete(id);item.resolve('cancelled');}
  };
  const fromDocument=new Map(),attempts=new WeakMap(),queuedDocuments=new Set();
  try{manualHistory=renderablePublicManualHistory(JSON.parse(localStorage.getItem(publicManualHistoryKey)||'[]'));}catch{}
@@ -20,7 +21,7 @@ export function initPublicCatalog($){
  $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；不代表其他廠商沒有資料。';
  const pref=publicCatalogKey+'.auto.enabled';
  try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
- auto.onchange=()=>{if(!auto.checked){queuedDocuments.clear();discardExcerpts();excerptEpoch++;}try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
+ auto.onchange=()=>{if(!auto.checked){queuedDocuments.clear();discardExcerpts();excerptEpoch++;}else drainExcerpts();try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
  const link=(url,title)=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;return a;};
  const suggest=()=>{
   const fields=suggestPublicQueries(currentSections,rows.map(x=>x.sku));
@@ -139,13 +140,16 @@ export function initPublicCatalog($){
  const learnedAlready=(input,candidate)=>candidate&&applyCorroboratedPublicTerms(input.documentDigest,input.sections,publicState.history,publicState.accepted).has(candidate.en);
  const runExcerpt=async (input,probe,candidate)=>{
   const budget=budgetKey(input,candidate);
-  if(!auto.checked||globalThis.navigator?.onLine===false||(excerptBudget.get(budget)??0)>=maxFor(candidate)||learnedAlready(input,candidate))return;
+  if(!auto.checked||(excerptBudget.get(budget)??0)>=maxFor(candidate)||learnedAlready(input,candidate))return;
+  if(globalThis.navigator?.onLine===false)return 'offline';
   const startedEpoch=excerptEpoch;
   try{
    const key=await publicQueryKey(input.documentDigest,excerptLookupIdentity(probe,candidate));
    if(!auto.checked||excerptEpoch!==startedEpoch||!key||triedExcerpts.has(key)||publicState.history.some(r=>r.queryKey===key))return;
+   if(globalThis.navigator?.onLine===false)return 'offline';
    triedExcerpts.add(key);
    excerptBudget.set(budget,(excerptBudget.get(budget)??0)+1);
+   if(activeExcerpt)activeExcerpt.counted=true;
    const line=$('public-excerpt-status');
    line.textContent='正在背景查公開文獻，翻譯照常。';
    const record=await researchVerifiedPublicExcerpt(input);
@@ -157,38 +161,65 @@ export function initPublicCatalog($){
    paint();
   }catch{if(auto.checked&&excerptEpoch===startedEpoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';}
  };
+ const showExcerptQueue=()=>{
+  const line=$('public-excerpt-status');
+  if(pendingExcerpts.size)line.textContent=globalThis.navigator?.onLine===false
+   ?'等網路恢復：'+pendingExcerpts.size+' 筆公開文獻尚未查詢，翻譯照常。'
+   :'已排隊 '+pendingExcerpts.size+' 筆公開文獻查詢，翻譯照常。';
+ };
  const drainExcerpts=()=>{
-  if(activeExcerpt)return;
-  if(!auto.checked||globalThis.navigator?.onLine===false){discardExcerpts();return;}
-  const entry=pendingExcerpts.entries().next();
-  if(entry.done)return;
-  const [id,item]=entry.value;
+  if(activeExcerpt||!auto.checked)return;
+  if(globalThis.navigator?.onLine===false){showExcerptQueue();return;}
+  // Give the least recently served verified edition the next turn. Within
+  // that edition alternate the typed and generic lanes when both have work.
+  // The verified source registry bounds editions; per-edition lane budgets
+  // bound retained work independently of the number of uploaded copies.
+  let selected;
+  for(const [id,item] of pendingExcerpts){
+   const prior=servedDocuments.get(item.input.documentDigest);
+   const rank=prior?.turn??0,repeat=Boolean(prior&&prior.typed===Boolean(item.candidate));
+   if(!selected||rank<selected.rank||(rank===selected.rank&&selected.repeat&&!repeat))selected={id,item,rank,repeat};
+  }
+  if(!selected)return;
+  const {id,item}=selected;
   pendingExcerpts.delete(id);
   activeExcerpt={id,...item};
-  void runExcerpt(item.input,item.probe,item.candidate).finally(()=>{
+  servedDocuments.set(item.input.documentDigest,{turn:++excerptTurn,typed:Boolean(item.candidate)});
+  const epoch=excerptEpoch;
+  void runExcerpt(item.input,item.probe,item.candidate).catch(()=>{
+   if(auto.checked&&excerptEpoch===epoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';
+  }).then(result=>{
    activeExcerpt=null;
-   item.resolve();
+   if(result==='offline'&&auto.checked&&excerptEpoch===epoch)pendingExcerpts.set(id,item);
+   else item.resolve(result);
    drainExcerpts();
   });
  };
+ globalThis.addEventListener?.('online',drainExcerpts);
  const searchExcerpt=async input=>{
-  if(!auto.checked||globalThis.navigator?.onLine===false)return;
+  if(!auto.checked)return;
   const probe=prepareVerifiedPublicExcerpt(input);
   if(!probe)return;
   const candidate=checkedMaintenanceDiscovery(input,probe);
-  if((input.discoverTerm&&!candidate)||(excerptBudget.get(budgetKey(input,candidate))??0)>=maxFor(candidate)||learnedAlready(input,candidate))return;
+  if((input.discoverTerm&&!candidate)||learnedAlready(input,candidate))return;
   const id=input.documentDigest+'\n'+excerptLookupIdentity(probe,candidate);
   if(activeExcerpt?.id===id)return activeExcerpt.done;
   if(pendingExcerpts.has(id))return pendingExcerpts.get(id).done;
-  // Hold only a bounded number of verified inputs while the first query runs.
-  if(pendingExcerpts.size>=(candidate?32:8))return;
+  const key=budgetKey(input,candidate);
+  let reserved=(excerptBudget.get(key)??0)+Number(activeExcerpt&&budgetKey(activeExcerpt.input,activeExcerpt.candidate)===key&&!activeExcerpt.counted);
+  for(const item of pendingExcerpts.values())if(budgetKey(item.input,item.candidate)===key)reserved++;
+  if(reserved>=maxFor(candidate)){
+   $('public-excerpt-status').textContent='這份手冊已達本輪公開文獻查詢上限；其餘項目尚未查詢，翻譯照常。';
+   return 'deferred-limit';
+  }
   let resolve;
   const done=new Promise(r=>{resolve=r;});
   pendingExcerpts.set(id,{input,probe,candidate,done,resolve});
+  if(activeExcerpt||globalThis.navigator?.onLine===false)showExcerptQueue();
   drainExcerpts();
   return done;
  };
- clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
  return {apply:(documentTerms,sections,digest)=>{
   const out=applyCatalogFacts(documentTerms,sections,rows);
