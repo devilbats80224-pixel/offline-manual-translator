@@ -35,3 +35,18 @@ literature evidence, not the user's document text. The same browser can apply it
 another verified PDF only if the same eligible vocabulary and scope actually appear.
 A miss, an adjacent meaning, a blocked request, a new browser, or disabled lookup
 does not expand technical content. This is not a general search or model training.
+
+### Cornell ASML job-programming guide (verified public version)
+
+- Correct accession is Cornell's 15-page **ASML Job Cheat Sheet 2020**,
+  not the separate Cornell operation guide excluded for access information.
+  Match download SHA-256 to the vetted original before any lookup.
+- Two terms are reviewed only in the documented wafer-layout and lithography
+  controls: **Edge Exclusion** (晶圓邊緣排除區) and **Global Alignment** (全域對準).
+  Evidence is [Lam Research's Taiwanese reference](https://www.lamresearch.com/zh-hant/product/coronus-product-family/),
+  [Taiwan patent TWI873398B](https://patents.google.com/patent/TWI873398B/en),
+  and [TW202507438A](https://patents.google.com/patent/TW202507438A/en).
+  This neither changes operating values nor marks the manual's full translation reviewed.
+- Search remains independent of loading or export. Automatic learning of new
+  terms is still restricted to the verified etch vocabulary scope; adding a
+  lithography guide to the source registry doesn't extend that learning scope.

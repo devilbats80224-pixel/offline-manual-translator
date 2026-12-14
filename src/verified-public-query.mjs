@@ -2,6 +2,10 @@
 // original reader, never from a provided filename, HTTP form, or UI claim.
 const sources=new Map([
  [
+  "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+  "https://www.cnfusers.cornell.edu/sites/default/files/Equipment-Resources/ASML%20Job%20Cheat%20Sheet2020.pdf"
+ ],
+ [
   "0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
   "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-hdp-chamber-scrub-pm.pdf"
  ],

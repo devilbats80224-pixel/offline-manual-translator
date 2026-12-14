@@ -1,6 +1,19 @@
 // Short, independently reviewed lexical entries. No manual pages or operation recipes.
 const groups=[
 [
+ "cornell-asml-job-cheat-sheet",
+ "^ASML Job Cheat Sheet$",
+ "https://www.cnfusers.cornell.edu/sites/default/files/Equipment-Resources/ASML%20Job%20Cheat%20Sheet2020.pdf",
+ {
+  "edge exclusion": "晶圓邊緣排除區",
+  "global alignment": "全域對準"
+ },
+ {
+  "sha256": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+  "pages": {"edge exclusion":[3],"global alignment":[4]}
+ }
+],
+[
  "lam-2300-exelan-graphite-electrode",
  "^LAM 2300 EXELAN FLEX(?: OXIDE ETCH)?$",
  "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-2300-electrode.pdf",
@@ -918,8 +931,15 @@ export function reviewedCorpusTerms(sections){
  const pennProfilmRev=sections?.length===10&&pennCover.includes('Filmetrics Profilm3D White Light Interferometer')&&pennCover.includes('(MET-05)')&&pennCover.includes('Version 1.0.0, Updated 4/19/2023');
  const lamGraphiteHeading=cmpCover.some((h,i)=>/^LAM 2300 EXELAN FLEX$/iu.test(h)&&/^OXIDE ETCH GRAPHITE ELECTRODE$/iu.test(cmpCover[i+1]??''));
  const lamGraphiteEdition=sections?.length===5&&lamGraphiteHeading&&(sections[1].units??[]).slice(0,10).some(u=>/^LAM 2300 EXELAN GRAPHITE ELECTRODE PM PROCEDURE:?$/iu.test(String(u.text??'').normalize('NFKC').trim().replace(/\s+/gu,' ')));
+ const cornellPageHas=(index,rule)=>(sections?.[index]?.units??[]).slice(0,18)
+  .some(u=>rule.test(String(u.text??'').normalize('NFKC').trim().replace(/\s+/gu,' ')));
+ const cornellJobGuide=sections?.length===15&&
+  cornellPageHas(0,/^ASML Job Cheat Sheet$/iu)&&cornellPageHas(0,/^Job Definition$/iu)&&
+  cornellPageHas(2,/^Wafer Layout$/iu)&&cornellPageHas(2,/^Cell Structure$/iu)&&
+  cornellPageHas(3,/^Alignment Definition$/iu)&&cornellPageHas(3,/\bOptical and Global Alignment\b/iu)&&
+  cornellPageHas(11,/^Strategy Selection$/iu)&&cornellPageHas(11,/\bReticle Alignment Method\b/iu);
  const reference=/^(?:see also|related(?: equipment| models?)?|other (?:equipment|models?)|compatible with|reference(?: only)?)(?:\b|:)/iu;
- for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&(id!=='amat-cmp-tungsten-oxide'||cmpGuide)&&(id!=='penn-profilm3d-met05-v1'||pennProfilmRev)&&(id!=='lam-2300-exelan-graphite-electrode'||lamGraphiteEdition)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
+ for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&(id!=='amat-cmp-tungsten-oxide'||cmpGuide)&&(id!=='penn-profilm3d-met05-v1'||pennProfilmRev)&&(id!=='lam-2300-exelan-graphite-electrode'||lamGraphiteEdition)&&(id!=='cornell-asml-job-cheat-sheet'||cornellJobGuide)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
    !(id==='amat-hdp'&&/\b(?!200\s*mm\b)\d{2,4}\s*mm\b/iu.test(h))&&new RegExp(rule,'iu').test(h)))ids.add(id);
  if(ids.size!==1)return new Map();
  const [id]=ids,seen=new Map(),conflicts=new Set();
