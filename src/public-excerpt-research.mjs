@@ -72,7 +72,7 @@ export function preflightPublicMaintenanceQueries(documentDigest,sections,limit=
  for(const [i,s] of sections.slice(0,60).entries()){
   if(s?.p!==undefined&&s.p!==i+1)continue;
   for(const u of (s?.units??[]).slice(0,70)){
-   if(typeof u?.text!=='string'||!/(?:defect|wafer|plasma)\b/iu.test(u.text))continue;
+   if(typeof u?.text!=='string'||!/(?:defect|wafer|plasma|vacuum)\b/iu.test(u.text))continue;
    const input={documentDigest,sections,page:i+1,text:u.text};
    const exact=prepareVerifiedPublicExcerpt(input);
    if(!exact)continue;

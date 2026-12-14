@@ -11,15 +11,15 @@ const phrase='Inspect the graphite electrode in the oxide etch chamber.';
 const allowedDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
 const key='paperflow.searched-public-references.v1';
 const fixture=async(input)=>{
- const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica),p=d.addPage([520,350]);
+ const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica),p=d.addPage([720,350]);
  p.drawText(input,{x:30,y:280,size:12,font:f});return Buffer.from(await d.save());
 };
 const published=await fixture(phrase),privateCopy=await fixture(phrase+' Private revision X500');
 const fixtureDigest=createHash('sha256').update(published).digest('hex');
 const novelQuery='defect reduction semiconductor wafer plasma etch';
-const additionalTerms=['defect analysis','defect classification'];
-const novelPublished=await fixture('Plasma etch chamber: defect reduction, defect analysis, and defect classification.');
-const secondPublished=await fixture('Metal etch chamber: defect reduction, defect analysis, and defect classification.');
+const additionalTerms=['defect analysis','defect classification','vacuum seal'];
+const novelPublished=await fixture('Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.');
+const secondPublished=await fixture('Metal etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.');
 const novelDigest=createHash('sha256').update(novelPublished).digest('hex');
 const secondDigest=createHash('sha256').update(secondPublished).digest('hex');
 const secondAllowed='d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3';
@@ -51,7 +51,7 @@ try{
   requests.push({query:u.searchParams.get('query.bibliographic'),method:req.method(),body:req.postData(),referer:(await req.allHeaders()).referer});
   const known=u.searchParams.get('query.bibliographic');
   const extra=additionalTerms.find(e=>known===e+' semiconductor wafer plasma etch');
-  const evidence=extra?[{DOI:'10.1234/ci-'+extra.replaceAll(' ','-'),title:[extra+' in semiconductor wafer plasma etching']}]:
+  const evidence=extra==='vacuum seal'?[{DOI:'10.1016/s1350-4789(96)80021-3',title:['Protective collar for a vacuum seal in a plasma etch reactor']}]:extra?[{DOI:'10.1234/ci-'+extra.replaceAll(' ','-'),title:[extra+' in semiconductor wafer plasma etching']}]:
    known===novelQuery?[{DOI:'10.1109/asmc64512.2025.11010698',title:['A New and Innovative In situ Plasma Etch Pin-up Clean for Defect Reduction and Process Simplification']}]:
    known===phrase?[{DOI:'10.1234/ci-graphite',title:['Graphite electrode performance in oxide etch chambers']}]:[];
   return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:{items:evidence}})});
@@ -76,7 +76,7 @@ try{
  await choose(novelPublished);
  await page.waitForFunction(k=>{
   const terms=JSON.parse(localStorage.getItem(k)??'[]').flatMap(r=>r.learned??[]);
-  return [['defect reduction',31283],['defect analysis',31264],['defect classification',31267]].every(([en,row])=>terms.some(x=>x.en===en&&x.row===row));
+  return [['defect reduction',31283],['defect analysis',31264],['defect classification',31267],['vacuum seal',134350]].every(([en,row])=>terms.some(x=>x.en===en&&x.row===row));
  },key,{timeout:60000}).catch(async error=>{
   throw Error('公開新術語查證：預期機械術語原始列及公開文獻共同證實；實際 '+await page.locator('#public-excerpt-status').textContent()+' / '+await page.locator('#status').textContent(),{cause:error});
  });
@@ -89,8 +89,8 @@ try{
  await choose(secondPublished);
  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:65000});
  const translated=await page.locator('#results').innerText();
- for(const term of ['減少缺陷','缺陷分析','缺陷分類'])assert.ok(translated.includes(term), '譯文應沿用 '+term+'；實際：'+translated);
- assert.equal(requests.length,afterLearning,'all three should be reused without another request');
+ for(const term of ['減少缺陷','缺陷分析','缺陷分類','真空密封'])assert.ok(translated.includes(term), '譯文應沿用 '+term+'；實際：'+translated);
+ assert.equal(requests.length,afterLearning,'all four should be reused without another request');
  assert.equal(requests.filter(x=>x.query===novelQuery).length,1,'a second verified matching manual must reuse the locally learned term, not requery it');
  assert.deepEqual(blocked,[]);
  console.log(profile+': compiled public search, verified vocabulary and source attribution, reuse in a second approved publication, private PDF never sent');
