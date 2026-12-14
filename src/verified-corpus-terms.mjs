@@ -689,7 +689,80 @@ const groups=[
     ]
    }
   }
- ]
+ ],
+ [
+ "amat-cmp-tungsten-oxide",
+ "^(?:AMAT CMP )?TUNGSTEN AND OXIDE SLURRY CLEAN$",
+ "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-cmp-tungsten-oxide-cleaning.pdf",
+ {
+  "tungsten slurry": "鎢研磨液",
+  "oxide slurry": "氧化物研磨液",
+  "cmp pedestal": "CMP 承座",
+  "new polishing pad": "新的拋光墊",
+  "cmp polishing head": "CMP 拋光頭",
+  "lexan panel": "Lexan 聚碳酸酯面板",
+  "ceramic scraper": "陶瓷刮刀",
+  "diamond scrubpad": "Diamond ScrubPAD 鑽石研磨墊",
+  "scrubclean sponge": "ScrubCLEAN® 海綿",
+  "ultrasolv sponge": "UltraSOLV® 海綿",
+  "fs206": "FS206 ScrubCLEAN® 海綿",
+  "slurry build-up": "堆積的研磨液",
+  "scotch-brite residual": "Scotch-Brite 留下的殘屑"
+ },
+ {
+  "sha256": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+  "pages": {
+   "tungsten slurry": [
+    1,
+    3
+   ],
+   "oxide slurry": [
+    1,
+    4
+   ],
+   "cmp pedestal": [
+    1
+   ],
+   "new polishing pad": [
+    1
+   ],
+   "cmp polishing head": [
+    4
+   ],
+   "lexan panel": [
+    1,
+    5
+   ],
+   "ceramic scraper": [
+    1
+   ],
+   "diamond scrubpad": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "scrubclean sponge": [
+    1,
+    5
+   ],
+   "ultrasolv sponge": [
+    1
+   ],
+   "fs206": [
+    5
+   ],
+   "slurry build-up": [
+    1,
+    3
+   ],
+   "scotch-brite residual": [
+    1,
+    2
+   ]
+  }
+ }
+]
 ];
 
 export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0);
@@ -700,8 +773,13 @@ export function reviewedCorpusTerms(sections){
   const h=(sections[i]?.units??[]).slice(0,5).map(u=>String(u.text??'').trim().replace(/\s+/gu,' '));
   return h.includes('Tencor Profilometer SOP')&&h.includes('Page '+(i+1)+' of 7')&&h.includes('Revision 1-051910');
  });
+ const cmpCover=(sections?.[0]?.units??[]).slice(0,8).map(u=>String(u.text??'').normalize('NFKC').replace(/\s+/gu,' ').trim());
+ const cmpHeading=cmpCover.some((h,i)=>/^AMAT CMP TUNGSTEN AND OXIDE SLURRY CLEAN$/iu.test(h)||
+  /^AMAT CMP$/iu.test(h)&&/^TUNGSTEN AND OXIDE SLURRY CLEAN$/iu.test(cmpCover[i+1]??''));
+ const cmpGuide=sections?.length===5&&cmpHeading&&
+  (sections[4]?.units??[]).some(u=>/\bFS206\s+ScrubCLEAN\b/iu.test(u.text??''));
  const reference=/^(?:see also|related(?: equipment| models?)?|other (?:equipment|models?)|compatible with|reference(?: only)?)(?:\b|:)/iu;
- for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
+ for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&(id!=='amat-cmp-tungsten-oxide'||cmpGuide)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
    !(id==='amat-hdp'&&/\b(?!200\s*mm\b)\d{2,4}\s*mm\b/iu.test(h))&&new RegExp(rule,'iu').test(h)))ids.add(id);
  if(ids.size!==1)return new Map();
  const [id]=ids,seen=new Map(),conflicts=new Set();
