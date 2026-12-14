@@ -539,7 +539,8 @@ async function renderComparisonPage(){
     const pending=Math.max(kept,overflow);
     const caveat='自動翻譯預覽。'+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
     stage.dataset.imagesReady=String(imagesReady);
-    stage.dataset.pageNote=j.reviewedAtlas?'整份 '+j.reviewedAtlas.pages.length+' 頁的已校對圖文對照皆已備妥。':caveat+(j.doc.hasEnglish?'已核對位置的圖字可原位替換；未確認位置的圖字保留原圖，譯文顯示在圖旁或閱讀對照。':'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
+    const hasInPlaceImageText=(pdf.layout??[]).some(x=>x.page===p&&x.state==='image-text-replaced');
+    stage.dataset.pageNote=j.reviewedAtlas?'整份 '+j.reviewedAtlas.pages.length+' 頁的已校對圖文對照皆已備妥。':caveat+(j.doc.hasEnglish?(hasInPlaceImageText?'已核對位置的圖字已在原位替換；其餘圖字保留原圖，可看閱讀對照。':'目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'):'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
       (placed?' '+placed+' 處框選補譯已放在原圖旁。':'')+(unplaced?' '+unplaced+' 處補譯未放入 PDF，請看中英對照。':'');
     $('pdf-compare-note').textContent=previewPartial(j,p)+stage.dataset.pageNote;
     setButtons();
