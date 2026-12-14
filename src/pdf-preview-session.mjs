@@ -45,3 +45,42 @@ export function pdfPreviewSession({open,originalBytes,paint}){
   }
   return {render,close};
 }
+
+// Direct painting uses one lazily opened source per visible comparison.
+// Serialize page work and let close invalidate queued work without destroying
+// a PDF.js task while its page is still being painted.
+export function pdfDirectSourceSession({open}){
+  let task=null,epoch=0,tail=Promise.resolve();
+  function enqueue(fn){
+    const work=tail.then(fn);
+    tail=work.catch(()=>{});
+    return work;
+  }
+  async function release(){
+    const old=task;
+    task=null;
+    if(old)await Promise.allSettled([Promise.resolve().then(()=>old.destroy())]);
+  }
+  function withDocument(paint){
+    const ticket=epoch;
+    return enqueue(async()=>{
+      if(ticket!==epoch)return null;
+      try{
+        task??=open();
+        const doc=await task.promise;
+        if(ticket!==epoch)return null;
+        const result=await paint(doc);
+        return ticket===epoch?result:null;
+      }catch(e){
+        await release();
+        if(ticket!==epoch)return null;
+        throw e;
+      }
+    });
+  }
+  function close(){
+    epoch++;
+    return enqueue(release);
+  }
+  return {withDocument,close};
+}
