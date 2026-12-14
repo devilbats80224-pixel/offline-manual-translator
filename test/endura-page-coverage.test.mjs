@@ -77,3 +77,21 @@ test('wrapped caption liquid and maintenance frequency stay attached to their so
  assert.equal(isPdfTechnicalPhraseContinuation(a,{...water,text:'solvent'}),false);
  assert.equal(isPdfTechnicalPhraseContinuation({x:326,y:351,h:12,w:210,text:'AS THIS STEP IS PERFORMED MORE'},{x:126,y:338,h:12,w:240,text:'FREQUENTLY, THE PM WILL BECOME EASIER'}),true);
 });
+
+test('known cleaning grammar applies to unseen manuals without a model-name match',async()=>{
+ const ctx={documentMaintenanceContext:true};
+ const model=async()=>null;
+ for(const [s,expect] of [
+  ['Place inner electrode onto a wet clean workbench (See Fig 2)',/把內電極放到濕式清洗工作台.*圖 2/u],
+  ['Fig 7: Rinsing off the shield with DI water',/圖 7.*用去離子水沖洗遮罩/u],
+  ['Do not use more than 3 UltraSOLV® Foam Wipers (See Fig 12)',/UltraSOLV®.*不得超過 3 片.*圖 12/u],
+  ['Fig 12: ScrubPAD loaded up with deposition',/圖 12.*研磨墊（ScrubPAD）上沾有沉積物/u],
+ ]){
+  const r=await renderText(s,new Map(),model,ctx);
+  assert.match(r.text,expect);
+  assert.equal(r.untranslated??false,false);
+ }
+ for(const s of ['Rinsing off the shield with sulfuric acid','Do not use more than 3 UltraSOLV® Foam Wipers until the cover opens','Place battery onto a wet clean workbench']){
+  assert.equal((await renderText(s,new Map(),model,ctx)).untranslated,true);
+ }
+});

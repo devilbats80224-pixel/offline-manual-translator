@@ -325,3 +325,41 @@ export function findCaptionSpace(anchor,occupied,page,height=20){
  }
  return null;
 }
+
+// Slot-based maintenance grammar: known objects, motions and approved
+// translation terms only. Never substitute a different chemical or tool.
+export function renderCleaningGrammar(input){
+ const t=input.trim().replace(/\.$/u,'');
+ const partNames={'electrode':'電極','outer electrode':'外電極','inner electrode':'內電極',shield:'遮罩','lift ring':'升降環'};
+ const fluidNames={'di water':'去離子水',upw:'超純水',ipa:'異丙醇（IPA）'};
+ const normalized=x=>x.toLowerCase().replace(/\s+/gu,' ').trim();
+ const part=x=>partNames[normalized(x)]??description(x);
+ const fluid=x=>fluidNames[normalized(x)];
+ const bench=t.match(/^(?:place\s+)?(?:the\s+)?(.+?)\s+(?:onto|on)\s+(?:(?:a|the)\s+)?wet clean (?:workbench|bench)$/iu);
+ if(bench){
+  const what=partNames[normalized(bench[1])];
+  if(what)return /^place\b/iu.test(t)?'把'+what+'放到濕式清洗工作台。':what+'放在濕式清洗工作台上。';
+ }
+ const rinse=t.match(/^(continue to\s+)?rins(?:e|ing)\s+(?:off\s+)?(?:the\s+)?(.+?)\s+with\s+(DI water|UPW)$/iu);
+ if(rinse){
+  const what=part(rinse[2]);
+  if(what)return (rinse[1]?'繼續':'')+'用'+fluid(rinse[3])+'沖洗'+what+'。';
+ }
+ const dirty=t.match(/^(?:the\s+)?(.+?)\s+loaded up with\s+(?:process\s+)?(?:deposition|residue)$/iu);
+ if(dirty&&/scrub(?:pad|belt)/iu.test(dirty[1])){
+  const what=description(dirty[1]);
+  if(what)return what+'上沾有沉積物。';
+ }
+ const limit=t.match(/^do not use more than\s+([1-9]\d{0,2})\s+(.+)$/iu);
+ if(limit){
+  const what=description(limit[2]);
+  const count=/foam wipers?$/iu.test(limit[2])?'片':/\bswabs?$/iu.test(limit[2])?'支':null;
+  if(what&&count)return what+'不得超過 '+limit[1]+' '+count+'。';
+ }
+ const wetScrub=t.match(/^moisten the top of the (.+?) with (DI water|UPW) and scrub off the deposition from the (.+)$/iu);
+ if(wetScrub&&normalized(wetScrub[1])===normalized(wetScrub[3])){
+  const what=partNames[normalized(wetScrub[1])];
+  if(what)return '先用'+fluid(wetScrub[2])+'沾濕'+what+'上表面，再刷除'+what+'上的沉積物。';
+ }
+ return null;
+}

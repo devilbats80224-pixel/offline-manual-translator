@@ -871,6 +871,7 @@ async function translateJobs(selection=jobs){
        allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});
       const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
       const reusesAhead=new Map();
+      const documentMaintenance=Boolean(j.doc.renderComparison)&&maintenanceContext(j.doc.sections.slice(0,2).flatMap(section=>section.units.map(unit=>unit.text)));
       async function preparePageDraft(index){
         const s=j.doc.sections[index],revision=pageRevision();
         const [glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber]=revision;
@@ -890,7 +891,7 @@ async function translateJobs(selection=jobs){
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,chamberScope:chamber,
+              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,documentMaintenanceContext:documentMaintenance,chamberScope:chamber,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
                 const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
                 if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}

@@ -2,7 +2,7 @@ import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
-import {readSupplyLabel,readCleaningCaption} from './supply-labels.mjs';
+import {readSupplyLabel,readCleaningCaption,renderCleaningGrammar} from './supply-labels.mjs';
 import {readNarrativeZh} from './narrative-zh.mjs';
 import {readProcedureZh} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
@@ -228,7 +228,7 @@ function independentSentences(source){
     &&(!i||!(/\b(?:it|they|them|this|that|these|those|above|below|former|latter|same|then|otherwise|instead|continue|repeat)\b/iu.test(x)
              ||/^(?:after|before|until|unless|if|while|when|and|or|but|only)\b/iu.test(x))))?sentences:[];
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,verifiedFailedAnchorRetry=null}={}) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,verifiedFailedAnchorRetry=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
@@ -248,7 +248,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   // discrepancy in Chinese; never turn a guess into a maintenance command.
   const degasConflict=chamberScope==='fab:amat-endura-degas'&&fragment.match(/^replace the degas chamber by following amat[’']s recommended lift ring replacement procedure\s+\(\s*see fig\.?\s+(\d+)\s*&\s*(\d+)\s*\)\.?$/iu);
   if(degasConflict)return {text:'【原文矛盾】正文寫「更換除氣腔室」，引用的是 AMAT 升降環更換程序。圖 '+degasConflict[1]+'、'+degasConflict[2]+' 顯示升降環；操作前請依 AMAT 核准程序確認。',caution:true,review:true,verifiedProcedure:true,issue:'inconsistent-procedure-source'};
-  const native=renderControlSettings(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope);
+  const native=renderControlSettings(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);
@@ -284,7 +284,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
-    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
@@ -294,7 +294,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(caption){
     const known=readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
-    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
+    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }
