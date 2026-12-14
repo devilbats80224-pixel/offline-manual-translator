@@ -28,7 +28,7 @@ import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,i
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
 import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,hasRepeatAliases,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
-import {choosePublicResearchExcerpt,preflightPublicMaintenanceQuery} from './public-excerpt-research.mjs';
+import {choosePublicResearchExcerpt,preflightPublicMaintenanceQueries} from './public-excerpt-research.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -767,11 +767,16 @@ async function addFiles(files){
   if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
+    for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);}
     status(eligible.every(j=>j.publicResultRevision)?'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。':'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     openPdfPreview(current,{automatic:true});return;
   }
   $('repeat-note').textContent=current?.pageReuse?'依頁面內容找到 '+current.pageReuse.count+' 頁可沿用；只重做不同的頁面。':repeatOption.checkbox.checked?'這次未找到相符的暫存，才會處理未有結果的文件。':'同檔暫存未開啟。需要跨次省下翻譯與圖字辨識時，可開啟上方同檔快速再開。';
   await runBatch(eligible);
+}
+function queuePublicMaintenance(job){
+ if(!$('public-auto').checked||$('page-step').checked)return;
+ for(const term of preflightPublicMaintenanceQueries(job.doc.fileDigest,job.doc.sections))void publicCatalog.searchExcerpt(term);
 }
 async function runBatch(eligible){
   if(loading||running)return;
@@ -851,10 +856,7 @@ async function translateJobs(selection=jobs){
       j.glossary=stamp;running=j;
       $('progress').dataset.reusedBody='0';$('progress').dataset.reusedImages='0';redraw();
       publicCatalog.startFor(j.doc.sections);
-      if(!one&&$('public-auto').checked){
-       const newTerm=preflightPublicMaintenanceQuery(j.doc.fileDigest,j.doc.sections);
-       if(newTerm)void publicCatalog.searchExcerpt(newTerm);
-      }
+      queuePublicMaintenance(j);
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
       for(let i=j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
