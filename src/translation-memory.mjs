@@ -46,6 +46,9 @@ export function findCorrection(items,scope,source){
  const original=normalize(source);
  return items.find(x=>x.scope===scope&&x.source===original)?.translation??null;
 }
+export function hasScopedCorrections(items,scope){
+ return verifiedScope(scope)&&items.some(item=>item.scope===scope);
+}
 export function findScopedCorrection(items,scope,source){
  return verifiedScope(scope)?findCorrection(items,scope,source):null;
 }

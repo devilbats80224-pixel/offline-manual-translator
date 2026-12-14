@@ -89,3 +89,16 @@ test('only exact contextual manual approval can authorize an operation overlay',
  const q=rememberCorrection([],{scope:'fab',source,translation:approved});
  assert.equal(isReviewedCorrection(q,scope,source,approved),false);
 });
+
+test('only a potentially applicable verified scope can block prepared previews',async()=>{
+ const {hasScopedCorrections,fileCorrectionScope}=await import('../src/translation-memory.mjs');
+ const same=fileCorrectionScope('fab','a'.repeat(64)),different=fileCorrectionScope('fab','b'.repeat(64));
+ let memory=rememberCorrection([],{scope:'fab',source:en,translation:zh});
+ memory=rememberCorrection(memory,{scope:different,source:en,translation:zh});
+ assert.equal(hasScopedCorrections(memory,'fab'),false,'legacy broad memory cannot change output');
+ assert.equal(hasScopedCorrections(memory,same),false,'a different file must retain its approved preview');
+ assert.equal(hasScopedCorrections(memory,different),true,'a matching file must honor its correction');
+ memory=rememberCorrection(memory,{scope:'fab:amat-endura-degas',source:en,translation:zh});
+ assert.equal(hasScopedCorrections(memory,'fab:amat-endura-degas'),true);
+ assert.equal(hasScopedCorrections(memory,'fab:amat-endura-preclean'),false);
+});
