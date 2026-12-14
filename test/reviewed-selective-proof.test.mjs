@@ -25,12 +25,15 @@ test('partial proof cannot retarget a different edition through a moved page/cov
 });
 
 test('a changed page cannot receive stale body, figure captions, or old procedural data',async()=>{
- const {applyPartialReviewedResult,reviewedResultUnitKey}=await import('../src/reviewed-results-pack.mjs');
+ const {applyPartialReviewedResult,applyReviewedResult,reviewedResultUnitKey}=await import('../src/reviewed-results-pack.mjs');
  const sections=visual.map((_,i)=>({label:'PDF 第 '+(i+1)+' 頁',units:[{text:'Illustration '+(i+1)}]}));
  const pages=await Promise.all(visual.map(async (visual,i)=>({visual,figureCoverage:i===7||i===8?'reviewed':'none',units:[[await reviewedResultUnitKey(sections[i].units[0].text),'圖解 '+(i+1)]],
   ...(i===7||i===8?{captions:[{box:{x:.1,y:.1,w:.1,h:.1},translation:'圖示標籤 '+(i+1)}]}:{})
  })));
  const approved={...pack,schema:2,revision:'isolated',pages};
+ const whole=await applyReviewedResult({source:{id:approved.id,key:approved.edition},sections,packs:[approved],illustratedPages:[8,9],prove:async()=>visual});
+ assert.equal(whole.body.filter(Boolean).length,18,'the opted-in pack still reuses every unchanged page via the exact edition path');
+ assert.deepEqual(whole.repairs.map(r=>r.page),[8,9]);
  sections[7].units[0].text='Edited illustration';
  const args={sections,packs:[approved],illustratedPages:[8,9],prove:async()=>edited(8),isIndependent:()=>true};
  const result=await applyPartialReviewedResult(args);
