@@ -202,6 +202,13 @@ export function readCleaningCaption(raw){
  if(current){const part=cleaningPart(current[1]);if(part)return '擦遍'+part+'後，原本使用的晶圓廠擦拭布。';}
  const staged=t.match(/^(.+?) placed onto (?:the )?protective workstation$/iu);
  if(staged){const part=cleaningPart(staged[1]);if(part)return '放在有防護措施的工作台上的'+part+'。';}
+ // Only caption form: retain the named consumable and rinse phase.
+ // No fluid, timing, additional action, or use/reuse recommendation is inferred.
+ const rinsePhase=t.match(/^((?:HT4754 )?UltraSOLV[®™]? Sponge) (before|after) (?:the )?rins(?:e|ing)$/iu);
+ if(rinsePhase){
+  const tool=cleaningTool(rinsePhase[1]);
+  if(tool)return '沖洗'+(rinsePhase[2].toLowerCase()==='before'?'前':'後')+'的'+(tool.startsWith('HT4754 ')?' ':'')+tool;
+ }
  const beforeAfter=t.match(/^(.+?) before\s*(?:&|and)\s*after$/iu);
  if(beforeAfter){const part=cleaningPart(beforeAfter[1]);if(part)return part+'處理前後。';}
  const saturated=t.match(/^(DI water|IPA|UPW) saturated (.+?) wiping (?:out|down|throughout) (?:the )?(?:entire )?(.+)$/iu);
