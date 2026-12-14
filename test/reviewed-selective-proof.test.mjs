@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createHash} from 'node:crypto';
+import {selectReviewedPageCandidate} from '../src/reviewed-selective-proof.mjs';
+
+const digest=x=>createHash('sha256').update(String(x)).digest('hex');
+const visual=Array.from({length:18},(_,i)=>digest(i));
+const pack={id:'own-fixture-v1',edition:digest('edition'),distribution:'approved',pages:visual.map(visual=>({visual})),isolatedPages:[8]};
+function edited(n,v=digest('different')){const a=visual.slice();a[n-1]=v;return a;}
+test('one independent text or figure edit leaves 17 approved ordered graphics without storage',()=>{
+ for(const v of [digest('changed text'),digest('changed bitmap')]){
+  const proof=edited(8,v), answer=selectReviewedPageCandidate(proof,[pack]);
+  assert.equal(answer?.pack,pack);
+  assert.equal(answer.changed,8);
+  assert.deepEqual(answer.reused,Array.from({length:18},(_,i)=>i+1).filter(x=>x!==8));
+ }
+});
+test('partial proof cannot retarget a different edition through a moved page/cover/shared layout/ambiguity',()=>{
+ const shifted=visual.slice();[shifted[6],shifted[7]]=[shifted[7],shifted[6]];
+ for(const p of [edited(1),edited(12),edited(8,null),shifted,visual,visual.slice(1),visual.map(x=>digest(x))])
+  assert.equal(selectReviewedPageCandidate(p,[pack]),null);
+ assert.equal(selectReviewedPageCandidate(edited(8),[pack,{...pack,id:'ambiguous'}]),null);
+ assert.equal(selectReviewedPageCandidate(edited(8),[{...pack,isolatedPages:[]}]),null);
+ assert.equal(selectReviewedPageCandidate(edited(8),[{...pack,distribution:'draft'}]),null);
+});
+
+test('a changed page cannot receive stale body, figure captions, or old procedural data',async()=>{
+ const {applyPartialReviewedResult,reviewedResultUnitKey}=await import('../src/reviewed-results-pack.mjs');
+ const sections=visual.map((_,i)=>({label:'PDF 第 '+(i+1)+' 頁',units:[{text:'Illustration '+(i+1)}]}));
+ const pages=await Promise.all(visual.map(async (visual,i)=>({visual,figureCoverage:i===7||i===8?'reviewed':'none',units:[[await reviewedResultUnitKey(sections[i].units[0].text),'圖解 '+(i+1)]],
+  ...(i===7||i===8?{captions:[{box:{x:.1,y:.1,w:.1,h:.1},translation:'圖示標籤 '+(i+1)}]}:{})
+ })));
+ const approved={...pack,schema:2,revision:'isolated',pages};
+ sections[7].units[0].text='Edited illustration';
+ const args={sections,packs:[approved],illustratedPages:[8,9],prove:async()=>edited(8),isIndependent:()=>true};
+ const result=await applyPartialReviewedResult(args);
+ assert.equal(result.changed,8);
+ assert.equal(result.body.filter(Boolean).length,17);
+ assert.equal(result.body[7],null);
+ assert.deepEqual(result.repairs.map(r=>r.page),[9]);
+ assert.equal(await applyPartialReviewedResult({...args,isIndependent:()=>false}),null);
+ sections[8].units[0].text='Unexpected second changed source';
+ assert.equal(await applyPartialReviewedResult(args),null);
+});
