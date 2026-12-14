@@ -607,6 +607,7 @@ async function prepareEngine(){
 $('prep').onclick=prepareEngine;
 async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary='',repairs=[],automatic=false){
   const j={id:String(++seq),file,sections:[],glossary};jobs.push(j);
+  let provePublicResult;
   if(!current)current=j;
   status('讀取 '+file.name+'…');
   try{
@@ -621,7 +622,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      j.autoOcr=automaticImageReview(j);
      const standardDefaults=$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length;
      let visualProof;const prove=()=>visualProof??=reviewedPdfPageProof(file);
-     const approved=standardDefaults&&!j.doc.scannedPages?.length&&j.doc.sections.every(s=>s.units.every(u=>!preserveInstruction(u.text)&&!catalogConflict(u.text,j.docConsumables)))?
+     const approved=standardDefaults&&!j.doc.scannedPages?.length&&j.doc.sections.every(s=>s.units.every(u=>!catalogConflict(u.text,j.docConsumables)))?
        await applyReviewedResult({source:j.doc.publicManual,sections:j.doc.sections,illustratedPages:j.doc.publicFigurePages??[],prove}):null;
      if(approved){
       receipt=approved.body;
@@ -629,15 +630,14 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       j.autoOcr=false;
       glossary=j.glossary=activeGlossary(j);
       j.publicResultRevision=approved.revision;
-      const atlas=await prepareReviewedPreviewAtlas({id:j.doc.publicManual?.id,edition:j.doc.publicManual?.key,pages:j.doc.sections.length,expectedRevision:approved.revision,prove,read:readSiteAtlas});
-      if(atlas?.revision===approved.revision&&await validateAtlasImages(atlas))j.reviewedAtlas=atlas;
+      provePublicResult=prove;
      }
-     if(standardDefaults&&j.autoOcr&&!j.doc.scannedPages?.length){
+     if(standardDefaults&&(j.autoOcr||approved)&&!j.doc.scannedPages?.length){
       const reviewed=await reviewedFigurePlan({source:j.doc.publicManual,prove,rasterAt:j.doc.rasterAt});
       j.reviewedPhotoOnly=reviewed.photos;j.reviewedWordmarks=reviewed.wordmarks;
       j.verifiedFigurePreview=new Map([...reviewed.wordmarks].map(([p,m])=>[p,{imageAnchor:m.anchor,verifiedWordmark:true}]));
      }
-     j.reviewedPackCheck=j.reviewedAtlas?'atlas':approved?'text':'miss';
+     j.reviewedPackCheck=approved?'text':'miss';
      const keys=approved?[]:await repeatLookupKeys(j,{legacy:true});
      if(keys.length)try{
       const raw=localStorage.getItem(repeatKey);
@@ -697,6 +697,15 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
         else{j.protected=(j.protected??0)+1;keepOriginal();}
       }
       else u.put(receipt[i].result[k]);
+     }
+    }
+    // An approved reading translation can be reused even when the original
+    // warning must stay visible. An atlas cannot bypass that per-unit decision.
+    if(provePublicResult&&!j.protected&&!j.incomplete){
+     const revision=j.publicResultRevision;
+     const atlas=await prepareReviewedPreviewAtlas({id:j.doc.publicManual?.id,edition:j.doc.publicManual?.key,pages:j.doc.sections.length,expectedRevision:revision,prove:provePublicResult,read:readSiteAtlas});
+     if(atlas?.revision===revision&&await validateAtlasImages(atlas)){
+      j.reviewedAtlas=atlas;j.reviewedPackCheck='atlas';
      }
     }
     j.sections=receipt;
