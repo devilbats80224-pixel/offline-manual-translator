@@ -80,7 +80,7 @@ try{
  pg.drawText('Concentrate on scrubbing only the top portion of chamber walls (the areas above heater)',{x:50,y:230,size:9,font});
  pg.drawText('Pull the ScrubPAD across the UltraSOLV Sponge in one direction to remove residue from the pad.',{x:50,y:202,size:8,font});
  pg.drawText('Plasma etch endpoint monitoring',{x:50,y:181,size:10,font});
- pg.drawText('Polishing pad conditioning',{x:50,y:165,size:10,font});
+ pg.drawText('Polishing pad conditioning',{x:50,y:36,size:10,font});
  pg.drawImage(image,{x:45,y:100,width:410,height:74});
  const input=await pdf.save();
 
