@@ -27,7 +27,14 @@ const scopeOf=raw=>{
  const [item,action]=trailing?trailing.slice(1):[leading[2],leading[1]];
  return {item,action,colon};
 };
+// These short heading forms are used in the Lam 9600 Metal Etch public
+// reference editions. Never infer the process from ETCH by itself.
+const lam9600MetalHeading=raw=>raw.normalize('NFKC').trim().replace(/\s+/gu,' ')
+ .match(/^LAM 9600 METAL ETCH( SUPER CLEAN)? PM PROCEDURE(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu);
 export function readMaintenanceHeading(raw){
+ if(/^LAM 9600 METAL ETCH$/iu.test(raw.normalize('NFKC').trim().replace(/\s+/gu,' ')))return 'Lam 9600 金屬蝕刻';
+ const lam=lam9600MetalHeading(raw);
+ if(lam)return 'Lam 9600 金屬蝕刻'+(lam[1]?'深度清潔保養流程':'預防保養流程')+(lam[2]?'（續）':'')+(lam[3]?'：':'');
  const scope=scopeOf(raw);
  if(!scope)return null;
  const {item,action,colon}=scope;

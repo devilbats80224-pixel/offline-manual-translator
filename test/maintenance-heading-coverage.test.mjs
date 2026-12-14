@@ -29,3 +29,22 @@ test('a styled all-caps action heading is a coverage gap when unchanged or parti
  const s={lines:[title,title,title,'AX-800','MiraWIPES®'],result:[title,'真空腔室門 CLEANING PROCEDURE:','真空腔室門的清潔步驟：','AX-800','MiraWIPES®']};
  assert.deepEqual(untranslatedParagraphs([s]),[{section:1,unit:1},{section:1,unit:2}]);
 });
+
+test('verified Lam 9600 metal etch headings keep the process and the observed cleanup variant',async()=>{
+ const noModel=async()=>{throw new Error('verified Lam heading reached fallback');};
+ const base='LAM 9600 METAL ETCH';
+ for(const [s,zh] of [
+  [base,'Lam 9600 金屬蝕刻'],
+  [base+' PM PROCEDURE:', 'Lam 9600 金屬蝕刻預防保養流程：'],
+  [base+' SUPER CLEAN PM PROCEDURE (CONT’D):', 'Lam 9600 金屬蝕刻深度清潔保養流程（續）：'],
+ ])assert.equal((await renderText(s,new Map(),noModel,{documentMaintenanceContext:true})).text,zh,s);
+ for(const s of [
+  'LAM 9600 OXIDE ETCH SUPER CLEAN PM PROCEDURE (CONT’D):',
+  'LAM 9600 PTX METAL ETCH PM PROCEDURE:',
+  'LAM 9600 METAL ETCH SUPER CLEAN PM PROCEDURE: DO NOT START',
+  'ETCH PM PROCEDURE:',
+ ]) {
+  const actual=await renderText(s,new Map(),async()=>null,{documentMaintenanceContext:true});
+  assert.doesNotMatch(actual.text,/金屬蝕刻/u,s);
+ }
+});
