@@ -1,3 +1,4 @@
+import {openAdvanced} from './open-advanced.mjs';
 import {chromium} from '@playwright/test';
 import {PDFDocument, PDFName, PDFRawStream, StandardFonts, rgb, pushGraphicsState, concatTransformationMatrix, drawObject, popGraphicsState} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
@@ -43,12 +44,12 @@ try{
  await until('已啟用');
  assert.match(await state(),/已啟用/u);
  assert.ok(await pg.locator('#ocr').isEnabled(),'PDF image OCR control should be available');
- await pg.locator('#page-step').check();
+ await (await openAdvanced(pg,'page-step')).check();
  await pg.locator('#ocr').dispatchEvent('click');
  await until('已辨識 1 / 2');
  assert.match(await state(),/已辨識 1 \/ 2/u,await state());
  assert.match(await pg.locator('#ocr-count').textContent({timeout:2500}),/圖片頁面 1 \/ 2/u);
- const save=pg.waitForEvent('download');await pg.locator('#workspace-save').click();
+ const save=pg.waitForEvent('download');await (await openAdvanced(pg,'workspace-save')).click();
  const snapshot=await readFile(await (await save).path());
  await pg.close();
  pg=await open();await pg.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
@@ -65,7 +66,7 @@ try{
  assert.match(await panels.nth(1).textContent(),/除氣加熱器.*DEGAS HEATER/iu);
  assert.doesNotMatch(await panels.nth(1).textContent(),/Chamber Status/iu,'Do not duplicate the searchable PDF layer');
  const dl=pg.waitForEvent('download');
- await pg.locator('#ocr-save').click();
+ await (await openAdvanced(pg,'ocr-save')).click();
  assert.match(await readFile(await (await dl).path(),'utf8'),/除氣加熱器/u);
  // Fresh profile, default controls: a mixed PDF must start OCR without a second click.
  await pg.close();pg=await open();
@@ -79,7 +80,7 @@ try{
   await pg.setViewportSize({width,height:850});
   assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loaded OCR result overflow at '+width);
  }
- const combined=pg.waitForEvent('download');await pg.locator('#reading').click();
+ const combined=pg.waitForEvent('download');await (await openAdvanced(pg,'reading')).click();
  const both=await readFile(await (await combined).path(),'utf8');
  assert.match(both,/This is page one[.]/u);
  assert.match(both,/DEGAS HEATER/u);
@@ -90,13 +91,13 @@ try{
  await pg.waitForFunction(()=>!document.getElementById('pdf-compare').hidden&&
    document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:10_000});
  assert.equal(await pg.locator('#pdf-compare-range').inputValue(),'0','Default preview should show the full translated page');
- assert.ok(await pg.locator('#region-mode').isVisible());
+ assert.ok(await (await openAdvanced(pg,'region-mode')).isVisible());
  assert.ok(await pg.locator('#region-mode').isEnabled());
  await pg.locator('#pdf-compare-open').click();
  assert.equal(await pg.locator('#pdf-compare-range').inputValue(),'50');
  await pg.locator('#pdf-compare-page').selectOption('2');
  await pg.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='2',null,{timeout:35000});
- await pg.locator('#region-mode').click();
+ await (await openAdvanced(pg,'region-mode')).click();
  const area=pg.locator('#pdf-compare-stage');
  await area.scrollIntoViewIfNeeded();
  const dims=await area.boundingBox();
@@ -115,10 +116,10 @@ try{
  await pg.locator('#region-remember').click();
  assert.match(await pg.locator('#region-status').textContent(),/本次已記住.*未保存到瀏覽器/u);
  assert.equal(await pg.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Region correction is session-only by default');
- await pg.getByText('本次修正與本機記憶',{exact:true}).click();
- const exp=pg.waitForEvent('download');await pg.locator('#memory-export').click();
+ await openAdvanced(pg,'memory-options');
+ const exp=pg.waitForEvent('download');await (await openAdvanced(pg,'memory-export')).click();
  const memory=await readFile(await (await exp).path());
- const md=pg.waitForEvent('download');await pg.locator('#memory-md').click();
+ const md=pg.waitForEvent('download');await (await openAdvanced(pg,'memory-md')).click();
  assert.match(await readFile(await (await md).path(),'utf8'),/用照明燈檢查腔室/u);
  const other=await browser.newContext({offline:true,acceptDownloads:true});
  const migrated=await other.newPage();
@@ -154,7 +155,7 @@ try{
  assert.notEqual(createHash('sha256').update(afterRepair).digest('hex'),createHash('sha256').update(beforeRepair).digest('hex'),
    'Saving a checked crop must replace the warmed PDF preview, not only the reading panel');
  const select=async(x1,y1,x2,y2)=>{
-   await pg.locator('#region-mode').click();
+   await (await openAdvanced(pg,'region-mode')).click();
    await area.scrollIntoViewIfNeeded();
    const d=await area.boundingBox();
    await pg.mouse.move(d.x+d.width*x1,d.y+d.height*y1);await pg.mouse.down();
@@ -177,7 +178,7 @@ try{
  const manualDoc=await PDFDocument.load(manualFile);
  assert.deepEqual(manualDoc.getPages().map(p=>p.getSize()),pdf.getPages().map(p=>p.getSize()));
  assert.ok(originalAssets.every(x=>assets(manualDoc).includes(x)),'Both original raster byte streams must survive');
- const manualLayout=pg.waitForEvent('download');await pg.locator('#layout-report').click();
+ const manualLayout=pg.waitForEvent('download');await (await openAdvanced(pg,'layout-report')).click();
  const log=JSON.parse(await readFile(await (await manualLayout).path(),'utf8'));
  const markers=log.filter(q=>q.state==='manual-image-caption');
  const unchanged=await pg.evaluate(()=>{
@@ -200,9 +201,9 @@ try{
  await saveManual('No figure here','無法定位的示意');
  assert.match(await pg.locator('#pdf-compare-note').textContent(),/1 處補譯未放入 PDF/u);
  assert.match(await pg.locator('#repair-results').textContent(),/PDF 第 2 頁 · 框選補譯/u);
- const withRepair=pg.waitForEvent('download');await pg.locator('#reading').click();
+ const withRepair=pg.waitForEvent('download');await (await openAdvanced(pg,'reading')).click();
  assert.match(await readFile(await (await withRepair).path(),'utf8'),/PDF 第 2 頁 · 框選補譯/u);
- const repairSaved=pg.waitForEvent('download');await pg.locator('#workspace-save').click();
+ const repairSaved=pg.waitForEvent('download');await (await openAdvanced(pg,'workspace-save')).click();
  const savedRepair=await readFile(await (await repairSaved).path());
  await pg.close();pg=await open();await pg.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
  await pg.locator('#workspace-open').setInputFiles({name:'fixture-repair.paperflow',mimeType:'application/octet-stream',buffer:savedRepair});

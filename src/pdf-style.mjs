@@ -124,7 +124,7 @@ export function attachedVectorMarks(marks,{x,y,w,h},allowHighlight){
   // path whose endpoints match the text (allowing for final punctuation).
   if(red===green&&green===blue&&red<30&&height<=h*.14&&
      Math.abs(l-x)<1&&r-x>=8&&r<=x+w+1&&x+w-r<=h*.46&&
-     b>=y-h*.31&&t<=y-h*.10)blackUnderlines.push(mark);
+     b>=y-h*.31&&t<=y-h*.06)blackUnderlines.push(mark);
   if(allowHighlight&&red>222&&green>222&&blue<100&&height>=h*.61&&height<=h*1.35&&
      b>=bottom-.65&&t<=top+.65&&b<y&&t>y+h*.59&&
      l>=x-1&&l<x+w*.63&&Math.abs(r-x-w)<=3)highlights.push(mark);
@@ -162,6 +162,21 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
  return marks;
 }
 
+// Exact kit IDs do not need typesetting. When the last token already has
+// its own verified rule, repaint only the separate label at its source row.
+export function pdfKitSkuPlan(marks,box,source,translation){
+ const match=source.match(/^PM Kit P\/N:\s+((?:[A-Z]{2,8})\d[A-Z0-9-]{2,22})$/iu);
+ if(!match||translation!=='料號：'+match[1])return null;
+ const {x,y,w,h}=box;
+ const candidates=marks.filter(({box:[l,b,r,t],ink})=>{
+  if(!/^#[0-9a-f]{6}$/iu.test(ink??''))return false;
+  const [red,green,blue]=ink.slice(1).match(/../gu).map(v=>parseInt(v,16));
+  return blue>red+48&&blue>green+20&&t-b<=h*.22&&b>=y-h*.31&&t<=y-h*.06&&
+   l>x+h*1.9&&Math.abs(r-x-w)<2&&r-l>match[1].length*h*.3&&r-l<match[1].length*h*.86;
+ });
+ if(candidates.length!==1)return null;
+ return {prefix:'料號：',x,w:candidates[0].box[0]-x-.75,code:match[1]};
+}
 export function pdfSupplyAnchor(runs,source,translation){
  const line=t=>t.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u);
  const s=line(source),v=line(translation);

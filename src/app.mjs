@@ -119,7 +119,7 @@ $('learning-clear').onclick=()=>{
  try{localStorage.removeItem(learningKey);learning=[];learningDirty=false;refreshLearning();$('learning-storage').textContent='已清除瀏覽器中的待確認紀錄。';}
  catch{$('learning-storage').textContent='瀏覽器未能清除待確認紀錄。';}
 };
-$('learning-export').onclick=()=>{if(learning.length)save(new Blob([serializeLearningQueue(learning)],{type:'application/json;charset=utf-8'}),'紙上工序_本機待確認清單.json');};
+$('learning-export').onclick=()=>{if(learning.length)save(new Blob([serializeLearningQueue(learning)],{type:'application/json;charset=utf-8'}),'翻譯翻譯_本機待確認清單.json');};
 function refreshMemory(){
  const legacy=corrections.filter(x=>isLegacyCorrection(x.scope)).length;
  $('memory-count').textContent='本機 '+(corrections.length-legacy)+' 筆可套用的修正。'+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'');
@@ -143,8 +143,8 @@ $('memory-clear').onclick=()=>{
  try{localStorage.removeItem(memoryKey);corrections=[];localCache.clear();refreshMemory();$('memory-status').textContent='已清除已存修正及本次匯入的修正。';}
  catch{$('memory-status').textContent='瀏覽器未能清除修正。';}
 };
-$('memory-export').onclick=()=>{if(corrections.length)save(new Blob([serializeCorrections(corrections)],{type:'application/json;charset=utf-8'}),'紙上工序_私有修正記憶.json');};
-$('memory-md').onclick=()=>{if(corrections.length)save(new Blob([correctionsMarkdown(corrections)],{type:'text/markdown;charset=utf-8'}),'紙上工序_私有修正清單.md');};
+$('memory-export').onclick=()=>{if(corrections.length)save(new Blob([serializeCorrections(corrections)],{type:'application/json;charset=utf-8'}),'翻譯翻譯_私有修正記憶.json');};
+$('memory-md').onclick=()=>{if(corrections.length)save(new Blob([correctionsMarkdown(corrections)],{type:'text/markdown;charset=utf-8'}),'翻譯翻譯_私有修正清單.md');};
 $('memory-import').onchange=async e=>{
  const f=e.target.files?.[0];e.target.value='';
  if(!f||loading||running)return;
@@ -270,6 +270,7 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
 }
 function setButtons(){
   $('go').disabled=loading||!!running||!jobs.some(j=>j.doc&&(awaitingImages(j)||j.doc.hasEnglish!==false&&!finished(j)));$('stop').disabled=!running||!halt;
+  $('go').hidden=$('go').disabled; $('stop').hidden=$('stop').disabled;
   $('view-source').disabled=$('view-translation').disabled=!current?.sections?.length&&!current?.imageSections?.length;
   $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
   $('pdf-compare-open').disabled=loading||!previewReadyCount(current);
@@ -283,6 +284,7 @@ function setButtons(){
   $('region-mode').disabled=loading||!!running||regionBusy||!compareJob||!!compareJob.reviewedAtlas||$('pdf-compare-stage').dataset.ready!=='true';
   $('region-translate').disabled=$('region-save').disabled=$('region-remember').disabled=regionBusy||!repairDraft;
   $('ocr-save').hidden=!current?.imageSections?.length;
+  $('ocr-download-option').hidden=$('ocr-save').hidden;
   $('ocr-save').disabled=loading||!!running;
   $('workspace-save').disabled=loading||!!running||!jobs.length;$('workspace-open').disabled=loading||!!running;
   refreshMemory();
@@ -371,12 +373,14 @@ function showCurrent(){
   const layout=j?.layout??[], imageReport=imageReviewReport(j?.imageSections);
   const showReport=layout.length||imageReport.length;
   $('layout-report').hidden=!showReport;
+  $('layout-download-option').hidden=$('layout-report').hidden;
   $('layout-summary').hidden=!showReport;
   const office=layout[0]?.state==='office-reflow-risk';
   $('layout-summary').textContent=!layout.length?'':office?'有 '+layout.length+' 處譯文變長或新增換行，Office 可能重新換行；這不是實際頁數判定。':'排版自動檢查：'+layout.filter(x=>x.state==='adjusted').length+' 處縮字或使用不同行數；'+(j.overflow?.length??0)+' 處保留原文。';
   const imageNotice=imageReviewNotice(imageReport);
   if(imageNotice)$('layout-summary').textContent+=($('layout-summary').textContent?' ':'')+imageNotice;
   $('issues').hidden=!j?.overflow?.length;$('overflow').hidden=$('issues').hidden;
+  $('overflow-download-option').hidden=$('overflow').hidden;
   if(!$('issues').hidden)$('issues').textContent='有 '+j.overflow.length+' 行不能安全覆蓋，PDF 原處保留英文。'+j.overflow.slice(0,12).map(x=>'\n第 '+x.page+' 頁：'+(x.reason?'（'+x.reason+'）':'')+x.source+' → '+x.translation).join('');
 }
 function viewText(side){
@@ -1057,7 +1061,7 @@ $('workspace-save').onclick=async()=>{
   loading=true;setButtons();
   try{
     const b=await makeWorkspace(jobs.filter(j=>j.doc),$('terms').value,lastPreset);
-    save(b,'紙上工序_本機工作快照.paperflow');
+    save(b,'翻譯翻譯_本機工作快照.paperflow');
     status('工作快照已匯出，包含原始文件和已完成譯文。請依公司規定保管這個本機檔。');
   }catch(e){status(e.message,true);}
   finally{loading=false;setButtons();}
@@ -1081,3 +1085,16 @@ $('workspace-open').onchange=async e=>{
   finally{loading=false;redraw();if($('status').dataset.bad!=='true')openPdfPreview(current,{automatic:true});}
 };
 status(__LITE__?'只用公司 Chrome 已備妥的英翻繁中。按「啟動翻譯」檢查。':'本檔已內嵌語言模型；不用連網下載。按「啟動翻譯」。');redraw();
+
+const surprise=$('title-surprise'),surpriseTrigger=$('title-surprise-trigger'),surpriseImage=$('title-surprise-image');
+surpriseTrigger.onclick=()=>{
+ if(surprise.open)return;
+ if(!surpriseImage.hasAttribute('src')){
+  const encoded=$('title-surprise-data').content.textContent.trim();
+  if(!encoded||encoded.startsWith('@@'))return;
+  surpriseImage.src='data:image/png;base64,'+encoded;
+ }
+ surprise.showModal();
+};
+surprise.onclick=event=>{if(event.target===surprise)surprise.close();};
+surprise.addEventListener('close',()=>surpriseTrigger.focus({preventScroll:true}));

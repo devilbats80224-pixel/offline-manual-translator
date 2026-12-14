@@ -1,9 +1,11 @@
+import {openAdvanced} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {PDFDocument,StandardFonts,rgb,degrees} from 'pdf-lib';
+import {verifyTitleSurprise} from './title-surprise-check.mjs';
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
 assert.ok(['desktop','ios-webkit','android-chromium'].includes(selected),'Expected an explicit supported profile, received '+JSON.stringify(selected));
@@ -29,6 +31,18 @@ try{
  const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));
  p.on('worker',w=>modelStarts.push(w.url()));
  await p.goto(url,{timeout:90000});
+ await verifyTitleSurprise(p);
+ await expect(p.locator('#file')).toBeVisible();
+ await expect(p.locator('#save')).toBeVisible();
+ for(const id of ['go','stop','page-step','reading','workspace-open','workspace-save','repeat-enabled'])
+   await expect(p.locator('#'+id),id+' should not crowd the primary interface').toBeHidden({timeout:1500});
+ await p.locator('#result-more > summary').focus();
+ await p.keyboard.press('Enter');
+ await expect(p.locator('#workspace-open')).toBeVisible();
+ await p.keyboard.press('Enter');
+ await expect(p.locator('#workspace-open')).toBeHidden();
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'The simplified view must fit the mobile viewport');
+
  // After app load, the route above denies every HTTP(S) request other than navigation.
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
  for(const text of [
@@ -40,7 +54,7 @@ try{
  }
  const step=await c.newPage();
  await step.goto(url,{timeout:90000});
- await step.locator('#page-step').check();
+ await (await openAdvanced(step,'page-step')).check();
  await step.locator('#file').setInputFiles({name:'partial-first-preview.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())});
  await step.locator('#go').click();
  await expect(step.locator('#count')).toHaveText('正文 1 / 3',{timeout:45000});
@@ -48,6 +62,11 @@ try{
  await step.locator('#pdf-compare-open').click();
  await step.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  assert.equal(await step.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1');
+ await expect(step.locator('#pdf-compare-page')).toBeVisible();
+ await expect(step.locator('#pdf-compare-range')).toBeVisible();
+ await expect(step.locator('#region-mode')).toBeHidden();
+ await step.locator('#preview-more > summary').click();
+ await expect(step.locator('#region-mode')).toBeVisible();
  await expect(step.locator('#pdf-compare-page option[value="2"]')).toBeDisabled();
  await expect(step.locator('#save')).toBeDisabled();
  await expect(step.locator('#pdf-compare-note')).toContainText('其餘頁面尚未全部處理');
@@ -130,7 +149,7 @@ try{
  // Prove a byte-different re-save reuses the result and a one-page
  // visual edit cannot reuse the old page. No production manuals in CI.
  await p.locator('.remove').first().click();
- await p.locator('#repeat-enabled').check();
+ await (await openAdvanced(p,'repeat-enabled')).check();
  const four=await PDFDocument.create(),h=await four.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<4;i++){
   const pg=four.addPage([960,300]);

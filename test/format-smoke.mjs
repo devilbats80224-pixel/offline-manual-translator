@@ -1,3 +1,4 @@
+import {openAdvanced} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
@@ -180,7 +181,7 @@ try {
    const before=images(await PDFDocument.load(pdf)),after=images(cmp);
    assert.ok(before.length>0 && before.every(h=>after.includes(h)));assert.ok(after.length>before.length);
    const layoutDownload=page.waitForEvent('download');
-   await page.locator('#layout-report').click();
+   await (await openAdvanced(page,'layout-report')).click();
    const annotations=JSON.parse(await fs.readFile(await (await layoutDownload).path(),'utf8'));
    assert.doesNotMatch(f.suggestedFilename(),/有待排版/u,JSON.stringify(annotations));
    assert.ok(annotations.some(x=>x.state==='image-caption'&&x.source==='CHAMBER BEFORE PM'&&x.translation==='保養前的腔室'),JSON.stringify(annotations));
@@ -295,7 +296,7 @@ try {
    }
  });
  await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',{},{timeout:12000});
- await page.locator('#pdf-compare-close').click();
+ await (await openAdvanced(page,'pdf-compare-close')).click();
  assert.deepEqual(await page.locator('#pdf-compare-after').evaluate(x=>[x.width,x.height]),[0,0],'Closing releases the display canvas');
  const readsBeforeReopen=await page.evaluate(()=>window.previewPdfReads);
  await page.locator('#pdf-compare-open').click();
@@ -304,7 +305,7 @@ try {
  assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-render-path'),'direct','normal preview remains direct after reopening');
  assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','重新開啟仍只排版所選頁面');
  const snapshotEvent=page.waitForEvent('download');
- await page.locator('#workspace-save').click();
+ await (await openAdvanced(page,'workspace-save')).click();
  const snapshot=await snapshotEvent;
  const file=await snapshot.path();
  const reader=await ctx.newPage();

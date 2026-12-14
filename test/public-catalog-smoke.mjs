@@ -1,3 +1,4 @@
+import {openAdvanced} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream,statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -65,6 +66,7 @@ async function verifyCatalogReuse(pg,seen){
   const after=seen.length;
   if(process.env.TEST_FORCE_RETRY==='1'||process.env.TEST_FORCE_INFERENCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.setItem('test-catalog-next-page','true'));
   await pg.reload({timeout:90000});
+  await openAdvanced(pg,'reference-tools');
   await pg.locator('#public-research summary').click();
   console.log(device+': reload-complete');
   if(process.env.TEST_FORCE_RETRY==='1'||process.env.TEST_FORCE_INFERENCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.removeItem('paperflow.webkit-engine-owner.v1'));
@@ -177,7 +179,8 @@ try{
  const page=await ctx.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(pageUrl,{timeout:90000});
- await page.locator('#public-research summary').click();
+ await openAdvanced(page,'reference-tools');
+  await page.locator('#public-research summary').click();
  if(process.env.TEST_CATALOG_REUSE_ONLY==='1'){
   await verifyCatalogReuse(page,seen);
   assert.deepEqual(errors,[]);
@@ -221,7 +224,8 @@ try{
   assert.doesNotMatch(req.url,/715149|private/i);
  }
  await page.reload({timeout:90000});
- await page.locator('#public-research summary').click();
+ await openAdvanced(page,'reference-tools');
+  await page.locator('#public-research summary').click();
  assert.match(await page.locator('#public-catalog-results').textContent(),/800 號鑽石研磨墊.*HT4580D/u);
  assert.equal(await page.locator('#public-auto').isChecked(),true);
  assert.equal(seen.length,3,'Reload and saved result must cause no requests');
@@ -246,14 +250,14 @@ try{
   console.log('catalog resume: start resume scenario');
   const pg=await ctx.newPage();
   await pg.goto(pageUrl,{timeout:90000});
+  await openAdvanced(pg,'reference-tools');
   await pg.locator('#public-research summary').click();
   await pg.locator('#public-auto').uncheck();
   console.log('catalog resume: prepare offline engine');
-  await pg.getByText('進階設定',{exact:true}).click();
-  await pg.locator('#prep').click();
+  await (await openAdvanced(pg,'prep')).click();
   await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('啟用'),null,{timeout:90000});
   console.log('catalog resume: offline engine ready');
-  await pg.locator('#page-step').check();
+  await (await openAdvanced(pg,'page-step')).check();
   await pg.locator('#file').setInputFiles({name:'resume-private.pdf',mimeType:'application/pdf',buffer:Buffer.from(await resume.save())});
   await pg.locator('#go').click();
   await pg.waitForFunction(()=>document.querySelector('#count').textContent.includes('1 / 2'),null,{timeout:60000});
@@ -273,7 +277,7 @@ try{
   await pg.locator('#public-catalog-clear').click();
   await pg.locator('button.remove').first().click();
   await pg.locator('#public-auto').check();
-  await pg.locator('#page-step').uncheck();
+  await (await openAdvanced(pg,'page-step')).uncheck();
   await pg.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
   await pg.waitForFunction(()=>document.querySelector('#public-lookup-status').textContent.includes('已補入本機型錄'),null,{timeout:35000});
   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
