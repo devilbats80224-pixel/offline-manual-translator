@@ -55,3 +55,18 @@ test('rapid navigation drops stale queued work, retains last page, and allows ro
  assert.equal(await two,null);assert.equal(await three,null);
  assert.deepEqual(calls,[1,3]);
 });
+
+test('a geometry-verified wordmark paints on the first frame and does not repaint on receipt arrival',async()=>{
+ const {getPdfDirectPreview,getPdfPreviewOutput}=await import('../src/pdf-preview-scope.mjs');
+ const calls=[],mark={imageAnchor:[220,636,389,718],verifiedWordmark:true};
+ const job={doc:{sections:[{p:1}],export:async(notes,repairs,p,canvases)=>{
+  calls.push(notes[p-1]);
+  return {direct:Boolean(canvases)};
+ }},sections:[{p:1}],verifiedFigurePreview:new Map([[1,mark]]),imageSections:[],repairs:[]};
+ const first=await getPdfDirectPreview(job,1,()=>[{},{}]);
+ assert.equal(calls[0],mark);
+ job.imageSections[0]={...mark,lines:['original'],result:['translated']};
+ assert.equal(await getPdfDirectPreview(job,1,()=>[{},{}]),first);
+ await getPdfPreviewOutput(job,1);
+ assert.deepEqual(calls,[mark,mark]);
+});

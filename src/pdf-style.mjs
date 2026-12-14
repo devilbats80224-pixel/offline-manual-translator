@@ -110,7 +110,7 @@ export function pdfTrailingLinkPlan(runs,translation){
 }
 
 export function attachedVectorMarks(marks,{x,y,w,h},allowHighlight){
- const underlines=[],highlights=[];
+ const underlines=[],highlights=[],blackUnderlines=[];
  for(const mark of marks){
   const [l,b,r,t]=mark.box, height=t-b, top=y+h*.97, bottom=y-h*.31;
   const m=mark.ink?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu);
@@ -120,11 +120,16 @@ export function attachedVectorMarks(marks,{x,y,w,h},allowHighlight){
   if(blueInk&&height<=h*.22&&b>=bottom-.20&&t<=y-.22&&
      (Math.abs(l-x)<=4&&Math.abs(r-x-w)<=4 ||
       Math.abs((l+r)/2-x-w/2)<4&&Math.abs(r-l-w)<=Math.min(85,w*.39)))underlines.push(mark);
+  // Black rules are common. Require a single narrow, baseline-aligned
+  // path whose endpoints match the text (allowing for final punctuation).
+  if(red===green&&green===blue&&red<30&&height<=h*.14&&
+     Math.abs(l-x)<1&&r-x>=8&&r<=x+w+1&&x+w-r<=h*.46&&
+     b>=y-h*.31&&t<=y-h*.10)blackUnderlines.push(mark);
   if(allowHighlight&&red>222&&green>222&&blue<100&&height>=h*.61&&height<=h*1.35&&
      b>=bottom-.65&&t<=top+.65&&b<y&&t>y+h*.59&&
      l>=x-1&&l<x+w*.63&&Math.abs(r-x-w)<=3)highlights.push(mark);
  }
- return {underlines,highlights};
+ return {underlines:underlines.length===0&&blackUnderlines.length===1?blackUnderlines:underlines,highlights};
 }
 
 export function pdfVectorMarks({fnArray,argsArray},ops){

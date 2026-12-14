@@ -79,3 +79,6 @@ try{
  assert.deepEqual(errors,[]);
  console.log('Finished PDF pair: mobile synchronized view, actual PDF pixels, mismatch refusal, zero requests');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
+
+// The same clean Chromium run also verifies source-positioned PDF underlines.
+await import("./pdf-inplace-style-smoke.mjs");

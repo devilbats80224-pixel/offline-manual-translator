@@ -161,7 +161,7 @@ const finished=j=>!!j?.doc && !j.error && j.sections.length===j.doc.sections.len
 const ocrReady=j=>Boolean(j?.doc?.scanIllustrations && j.imageSections?.length===j.doc.sections.length);
 const awaitingImages=j=>Boolean(j?.autoOcr&&!ocrReady(j));
 const previewReadyCount=j=>!j?.doc?.renderComparison?0:j.doc.hasEnglish===false?(j.imageSections?.length??0):j.sections.length;
-const previewPageWaitingForImages=(j,p)=>Boolean(j?.autoOcr&&((j.imageGlossary!==j.glossary)||(j.imageSections?.length??0)<p));
+const previewPageWaitingForImages=(j,p)=>Boolean(j?.autoOcr&&!j.verifiedFigurePreview?.has(p)&&((j.imageGlossary!==j.glossary)||(j.imageSections?.length??0)<p));
 function previewPartial(j,p){
  if(!finished(j))return '這是目前頁面；其餘頁面尚未全部處理。'+(previewPageWaitingForImages(j,p)?'本頁圖中文字仍在處理，先保留原圖。':'');
  if(!awaitingImages(j))return '';
@@ -539,7 +539,8 @@ async function renderComparisonPage(){
     const pending=Math.max(kept,overflow);
     const caveat='自動翻譯預覽。'+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
     stage.dataset.imagesReady=String(imagesReady);
-    stage.dataset.pageNote=j.reviewedAtlas?'整份 '+j.reviewedAtlas.pages.length+' 頁的已校對圖文對照皆已備妥。':caveat+(j.doc.hasEnglish?'目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。':'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
+    const hasInPlaceImageText=(pdf.layout??[]).some(x=>x.page===p&&x.state==='image-text-replaced');
+    stage.dataset.pageNote=j.reviewedAtlas?'整份 '+j.reviewedAtlas.pages.length+' 頁的已校對圖文對照皆已備妥。':caveat+(j.doc.hasEnglish?(hasInPlaceImageText?'已核對位置的圖字已在原位替換；其餘圖字保留原圖，可看閱讀對照。':'目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'):'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
       (placed?' '+placed+' 處框選補譯已放在原圖旁。':'')+(unplaced?' '+unplaced+' 處補譯未放入 PDF，請看中英對照。':'');
     $('pdf-compare-note').textContent=previewPartial(j,p)+stage.dataset.pageNote;
     setButtons();
@@ -634,6 +635,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      if(standardDefaults&&j.autoOcr&&!j.doc.scannedPages?.length){
       const reviewed=await reviewedFigurePlan({source:j.doc.publicManual,prove,rasterAt:j.doc.rasterAt});
       j.reviewedPhotoOnly=reviewed.photos;j.reviewedWordmarks=reviewed.wordmarks;
+      j.verifiedFigurePreview=new Map([...reviewed.wordmarks].map(([p,m])=>[p,{imageAnchor:m.anchor,verifiedWordmark:true}]));
      }
      j.reviewedPackCheck=j.reviewedAtlas?'atlas':approved?'text':'miss';
      const keys=approved?[]:await repeatLookupKeys(j,{legacy:true});
@@ -910,7 +912,7 @@ async function scanImageRange(job,first,last,consume,stopped){
    const section=savedAt(page);
    if(section){await consume(page++,{savedSection:section});continue;}
    const mark=wordmarks?.get(page);
-   if(mark){await consume(page++,{labels:[],rejected:{},imageCount:mark.imageCount,wordmark:{...vendorWordmarkCaption,anchor:mark.anchor}});continue;}
+   if(mark){await consume(page++,{labels:[],rejected:{},imageCount:mark.imageCount,wordmark:{...vendorWordmarkCaption,anchor:mark.anchor,verifiedPlacement:true}});continue;}
    const count=photoOnlyAt(page);
    if(count){await consume(page++,{labels:[],rejected:{},imageCount:count,reviewedPhotoOnly:true});continue;}
    const lo=page++;
@@ -974,7 +976,7 @@ async function translateImages(j,prefetch=null){
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
         if(untranslated){lines.push('另有 '+untranslated+' 段圖中文字尚未譯出。');result.push('圖中文字尚未確認；已保留原圖。');}
         const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated};
-        appendImageSection(j,{label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor}:{}),...(labelBoxes.length?{labelBoxes}:{})});
+        appendImageSection(j,{label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})});
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };
     let next=start;
@@ -992,7 +994,7 @@ async function translateImages(j,prefetch=null){
       status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
       await scanImageRange(j,page,Math.min(page+3,last),consume,()=>cancelled);
     }
-    status('已辨識 '+j.imageSections.length+' / '+total+' 頁。圖中文字列在繁中對照，不覆蓋原圖；辨識不清的部分仍待核對。');
+    status('已辨識 '+j.imageSections.length+' / '+total+' 頁。已核對位置的圖字可原位顯示；辨識不清的部分保留原圖，仍待核對。');
   }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
   finally{running=null;halt=null;persistLearning();redraw();}
 }
