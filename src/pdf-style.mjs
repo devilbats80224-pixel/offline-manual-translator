@@ -186,7 +186,23 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
      ink=stroke;b-=width/2;t+=width/2;
   }else continue;
   if(!/^#[\da-f]{6}$/iu.test(ink??'')||r-l<8||t-b<=0)continue;
-  marks.push({box:[l*m[0]+m[4],b*m[3]+m[5],r*m[0]+m[4],t*m[3]+m[5]],ink});
+  const mark={box:[l*m[0]+m[4],b*m[3]+m[5],r*m[0]+m[4],t*m[3]+m[5]],ink};
+  // PDF.js may coalesce differently colored glyphs in getTextContent. A
+  // separate exact SKU showText immediately followed by its same-color thin
+  // rule and a restart at the rule's right edge supplies a geometric anchor.
+  const matrix=argsArray[i+2]?.[0],glyphs=argsArray[i-2]?.[0];
+  const [red,green,blue]=ink.match(/[a-f0-9]{2}/giu).map(x=>parseInt(x,16));
+  if(draw===ops.fill&&blue>red+48&&blue>green+20&&t-b<=2
+     &&fnArray[i-2]===ops.showText&&fnArray[i-1]===ops.endText
+     &&fnArray[i+1]===ops.beginText&&fnArray[i+2]===ops.setTextMatrix
+     &&matrix?.length===6&&matrix[1]===0&&matrix[2]===0&&matrix[3]>0
+     &&Math.abs(matrix[4]-r)<=.6&&matrix[5]-t>=.15&&matrix[5]-b<=matrix[3]*.32
+     &&Array.isArray(glyphs)&&glyphs.every(g=>typeof g==='number'||/^[A-Z0-9-]$/u.test(g?.unicode??''))){
+    const code=glyphs.map(g=>g?.unicode??'').join('');
+    if(/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code))
+      mark.boundSku={code,baseY:matrix[5]*m[3]+m[5]};
+  }
+  marks.push(mark);
  }
  return marks;
 }
@@ -235,5 +251,25 @@ export function pdfInlineSkuMarks(marks,runs,line,translation){
     Math.abs(m.box[0]-r.x)<1.2&&Math.abs(m.box[2]-(r.x+r.w))<1.2);
   if(matches.length===1)found.push({code,mark:matches[0],baseY:line.y});
  }
+ for(const mark of marks){
+  const bound=mark.boundSku;
+  if(!bound||Math.abs(bound.baseY-line.y)>.65||found.some(f=>f.code===bound.code))continue;
+  const code=bound.code, token=()=>new RegExp('(?<![A-Za-z0-9_-])'+code+'(?![A-Za-z0-9_-])','gu');
+  if([...translation.matchAll(token())].length!==1||translation.split(code).length!==2)continue;
+  const pieces=runs.flatMap(run=>[...(run?.text??'').matchAll(token())].map(()=>run));
+  if(pieces.length!==1)continue;
+  const combined=pieces[0],w=combined.w;
+  if(!Number.isFinite(combined.x)||!Number.isFinite(w)||combined.text.trim()===code||
+     mark.box[0]<combined.x-.65||mark.box[2]>combined.x+w+.65||
+     marks.filter(m=>m.boundSku?.code===code&&Math.abs(m.boundSku.baseY-line.y)<=.65).length!==1)continue;
+  found.push({code,mark,baseY:line.y,provenCombined:true});
+ }
  return found;
+}
+
+// A clickable annotation can sit above the underline, covering only glyphs.
+// Never detach that underline from the original link rectangle.
+export function pdfSkuMarkOverlapsAnnotation({mark,provenCombined,baseY},rect,height){
+ return Math.min(rect[2],mark.box[2])>Math.max(rect[0],mark.box[0])&&
+   Math.min(rect[3],provenCombined?baseY+height:mark.box[3])>Math.max(rect[1],mark.box[1]);
 }

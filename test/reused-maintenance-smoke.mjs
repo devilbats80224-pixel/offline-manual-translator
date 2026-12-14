@@ -302,3 +302,5 @@ try{
 // mobile catalog step owns the packaged model-worker and anchor-proof suite;
 // desktop keeps running it here.
 if(selected==='desktop')await import('./parallel-inference-smoke.mjs');
+
+await import('./pdf-context-reuse-smoke.mjs');

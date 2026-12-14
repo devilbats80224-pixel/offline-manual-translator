@@ -33,6 +33,14 @@ import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializ
 import {choosePublicResearchExcerpt,preflightPublicMaintenanceQueries} from './public-excerpt-research.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+
+function documentMaintenanceFor(doc){
+  return Boolean(doc.renderComparison)&&maintenanceContext(doc.sections.slice(0,2).flatMap(section=>section.units.map(unit=>unit.text)));
+}
+function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceContext=documentMaintenanceFor(doc)){
+  return {maintenanceContext:maintenanceContext(doc.sections[index]?.units.map(unit=>unit.text)??[]),documentMaintenanceContext,chamberScope};
+}
+
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const $=id=>document.getElementById(id);
 initFinishedPair();
@@ -720,10 +728,12 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       if(!s||r.label!==s.label||s.units.length!==r.lines.length||s.units.some((u,k)=>u.text!==r.lines[k]))throw Error('快照與重新匯入的原文無法逐段對上。');
     }
     const restoreTerms=receipt.length?termsFor(j,glossary||activeGlossary(j)):null;
+    const restoredMaintenance=documentMaintenanceFor(j.doc);
     j.keptOriginalByPage=[];
     for(let i=0;i<receipt.length;i++){
      const keepOriginal=()=>{j.keptOriginalByPage[i]=(j.keptOriginalByPage[i]??0)+1;};
      const sourcePage=j.doc.sections[i];
+     const restoredContext=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),restoredMaintenance);
      const builtin=await lookupReviewedPdfPage(j.doc.fileDigest,sourcePage.p,sourcePage.units);
      for(const [k,u] of sourcePage.units.entries()){
       const contradicted=catalogConflict(u.text,j.docConsumables);
@@ -735,7 +745,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       else if(receipt[i].unresolved?.[k]){j.incomplete=(j.incomplete??0)+1;keepOriginal();}
       else if(preserveInstruction(u.text)){
         receipt[i].caution=true;
-        if(j.doc.renderComparison&&(builtin.get(u)===receipt[i].result[k]||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,receipt[i].result[k])||await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms,{chamberScope:chamberScopeFor(j)})))u.put(receipt[i].result[k]);
+        if(j.doc.renderComparison&&(builtin.get(u)===receipt[i].result[k]||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,receipt[i].result[k])||await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms,restoredContext)))u.put(receipt[i].result[k]);
         else{j.protected=(j.protected??0)+1;keepOriginal();}
       }
       else u.put(receipt[i].result[k]);
@@ -871,14 +881,15 @@ async function translateJobs(selection=jobs){
        allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});
       const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
       const reusesAhead=new Map();
-      const documentMaintenance=Boolean(j.doc.renderComparison)&&maintenanceContext(j.doc.sections.slice(0,2).flatMap(section=>section.units.map(unit=>unit.text)));
+      const documentMaintenance=documentMaintenanceFor(j.doc);
       async function preparePageDraft(index){
         const s=j.doc.sections[index],revision=pageRevision();
         const [glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber]=revision;
         const catalog=j.docConsumables,terms=termsFor(j,glossary);
         const cacheStamp=JSON.stringify([glossary,catalogKey,reviewedKey]);
         let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
-        const pageSources=s.units.map(u=>u.text),maintenance=maintenanceContext(pageSources);
+        const pageSources=s.units.map(u=>u.text),renderContext=maintenanceRenderingContext(j.doc,index,chamber,documentMaintenance);
+        const maintenance=renderContext.maintenanceContext;
         const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
         async function resolveDraft(u,lane){
           const cacheKey=JSON.stringify([scope,chamber,maintenance,u.text]);
@@ -891,7 +902,7 @@ async function translateJobs(selection=jobs){
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,documentMaintenanceContext:documentMaintenance,chamberScope:chamber,
+              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{...renderContext,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
                 const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
                 if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
