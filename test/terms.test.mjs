@@ -1022,3 +1022,28 @@ test('cleaning roles preserve the wetted consumable, movement and named surfaces
   await assert.rejects(renderText(source,fab,noModel),/unexpectedly use a draft/u);
  }
 });
+
+test('ITRI process monitoring terms preserve specific CMP and plasma roles without model inference',async()=>{
+ const expected=[
+  ['plasma etch endpoint monitoring','電漿蝕刻終點監測'],
+  ['emission spectrometer','放射光譜儀'],
+  ['optical emission spectroscopy','光學放射光譜法'],
+  ['bias electrode','偏壓電極'],
+  ['plasma sheath','電漿鞘層'],
+  ['wafer surface ion flux','晶圓表面離子通量'],
+  ['polishing pad surface roughness','拋光墊表面粗糙度'],
+  ['material removal rate','材料移除率'],
+  ['polishing pad conditioning','拋光墊修整'],
+  ['polishing pad service life','拋光墊使用壽命'],
+ ];
+ for(const terms of [fab,litho]){
+  for(const [en,zh] of expected){
+   assert.equal(terms.get(en),zh,en);
+   const label=await renderText(en,terms,()=>{throw Error('known label unexpectedly reached the model: '+en);});
+   assert.ok(label.text.includes(zh)&&!label.untranslated,label.text);
+  }
+  assert.equal(fab.get('spectrometer'),'光譜儀');
+  const near=protect('Reopen the API endpoint; change the conditioning label.',terms);
+  assert.ok(!near.seq.some(([,v])=>/蝕刻終點|拋光墊修整/u.test(v)));
+ }
+});

@@ -66,4 +66,16 @@ plasma potential = 電漿電位
 floating potential = 浮動電位
 plasma density = 電漿密度
 thin-film thickness = 薄膜厚度
-spectral reflectometer = 光譜反射儀`;
+spectral reflectometer = 光譜反射儀
+
+# 工研院公開技術：電漿蝕刻終點與拋光墊監測
+plasma etch endpoint monitoring = 電漿蝕刻終點監測
+emission spectrometer = 放射光譜儀
+optical emission spectroscopy = 光學放射光譜法
+bias electrode = 偏壓電極
+plasma sheath = 電漿鞘層
+wafer surface ion flux = 晶圓表面離子通量
+polishing pad surface roughness = 拋光墊表面粗糙度
+material removal rate = 材料移除率
+polishing pad conditioning = 拋光墊修整
+polishing pad service life = 拋光墊使用壽命`;

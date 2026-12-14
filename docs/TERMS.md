@@ -73,6 +73,10 @@ TEL（東京威力科創）：[台灣官網](https://www.tel.com/about/tw/)、[�
 - [晶圓式電漿感測系統](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233375626243454&SiteID=1&Trt_idx=11153)：感測晶圓，以及電漿電位、浮動電位、電漿密度三種不同量測用語。
 - [光電半導體薄膜量測技術](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233405427625204&SiteID=1&Trt_idx=4989)：薄膜厚度與量測工具光譜反射儀是不同詞條。
 
+- [工研院電漿蝕刻終點監測](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233375626243454&SiteID=1&Trt_idx=9765)與[電漿放射光譜量測](https://college.itri.org.tw/Info/InfoData/03ada7f1-96ab-41bc-a182-4816b0402a88)：區分蝕刻終點監測、使用的光譜儀、量測方法，不把一般 endpoint 視為蝕刻終點。
+- [工研院電漿診斷模組](https://www.itri.org.tw/ListStyle.aspx?DisplayStyle=13_content&MmmID=1036233405427625204&SiteID=1&Trt_idx=10576)：核對偏壓電極、電漿鞘層及晶圓表面離子通量。
+- [工研院產業學習網 CMP 拋光墊監測](https://college.itri.org.tw/Home/InfoData/f6e19f2d-f81c-421c-bc36-ea6409ba0a5d/12eb7b6c-1c45-475c-8cc5-a16d25db2402)：拋光墊粗糙度、材料移除率、拋光墊修整與使用壽命分開；只收術語，不引入配方與數值。
+
 ### 多義用語與例外觸發
 
 文件型態只決定詞庫起點，不代表全篇每個同字都用同一譯法。`src/contextual-terms.mjs` 管理必須看原文語境的短詞。舉例：原句有曝光、光罩夾具、光阻等線索時，才保護 `mask` 為光罩；「戴上口罩」動作優先於「在曝光室」的地點。如果一句內有多個不同用途的 mask，或證據互相衝突，不做整句單一替換。也不借用相鄰另一個句子的單字當證據。輪廓量測的 `stylus` 是觸針；觸控螢幕用的是觸控筆。
