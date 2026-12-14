@@ -131,6 +131,26 @@ try{
  await p.locator('#pdf-compare-page').selectOption('1');
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  assert.equal(await p.evaluate(()=>window.firstCachedFrame===document.querySelector('#pdf-compare-after')),true,'return to unchanged page reuses the actual painted canvas');
+ // Navigate past the two-frame limit; the source PDF itself must not be
+ // re-copied for each uncached page. Check both refresh and genuine eviction.
+ const firstPixels=await p.locator('#pdf-compare-after').evaluate(c=>c.toDataURL());
+ await p.evaluate(length=>{
+  const original=ArrayBuffer.prototype.slice;
+  window.previewSourceCopies=0;
+  ArrayBuffer.prototype.slice=function(start,end){
+   if(this.byteLength===length&&start===0&&end===undefined&&
+      new Uint8Array(this,0,5).join(',')==='37,80,68,70,45')window.previewSourceCopies++;
+   return Reflect.apply(original,this,arguments);
+  };
+ },repacked.length);
+ for(const number of ['2','3','1']){
+  await p.locator('#pdf-compare-page').selectOption(number);
+  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+number+'"]').waitFor({timeout:15000});
+  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'direct','uncached page '+number+' must use direct paint');
+ }
+ assert.equal(await p.evaluate(()=>window.firstCachedFrame===document.querySelector('#pdf-compare-after')),false,'page 1 was actually evicted and repainted');
+ assert.equal(await p.locator('#pdf-compare-after').evaluate(c=>c.toDataURL()),firstPixels,'evicted page still has exactly the same visual translation');
+ assert.equal(await p.evaluate(()=>window.previewSourceCopies),0,'uncached 1 → 2 → 3 → 1 should not copy and reopen the source PDF');
  const download=p.waitForEvent('download',{timeout:22000});
  await p.locator('#save').click();
  const translated=await PDFDocument.load(await (await import('node:fs/promises')).readFile(await (await download).path()));

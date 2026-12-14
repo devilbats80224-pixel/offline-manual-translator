@@ -83,3 +83,45 @@ test('failed PDF load releases both tasks and permits retry',async()=>{
   await s.close();
   assert.equal(closed,4);
 });
+
+test('direct source keeps one task through 1→2→3→1 and evicts it on close',async()=>{
+  const opens=[],paints=[],closes=[];
+  const {pdfDirectSourceSession}=await import('../src/pdf-preview-session.mjs');
+  const s=pdfDirectSourceSession({open(){
+    const id=opens.push('source');
+    return {promise:Promise.resolve(id),async destroy(){closes.push(id);}};
+  }});
+  for(const page of [1,2,3,1])await s.withDocument(id=>paints.push([id,page]));
+  assert.deepEqual(paints,[[1,1],[1,2],[1,3],[1,1]]);
+  assert.deepEqual(closes,[]);
+  await s.close();
+  assert.deepEqual(closes,[1]);
+  assert.equal(await s.withDocument(id=>id),2);
+  await s.close();
+  assert.deepEqual(closes,[1,2]);
+});
+
+test('close skips queued stale paints and waits for the active page; failed loads can be retried',async()=>{
+  const {pdfDirectSourceSession}=await import('../src/pdf-preview-session.mjs');
+  let openCount=0;const closes=[];
+  const s=pdfDirectSourceSession({open(){
+    const id=++openCount;
+    return {promise:id===1?Promise.reject(Error('broken source')):Promise.resolve(id),destroy(){closes.push(id);}};
+  }});
+  await assert.rejects(s.withDocument(()=>assert.fail('failed load painted')),/broken source/);
+  assert.deepEqual(closes,[1]);
+  let entered,unblock;
+  const inPaint=new Promise(r=>entered=r),stalled=new Promise(r=>unblock=r);
+  const active=s.withDocument(async()=>{entered();await stalled;return 'old';});
+  await inPaint;
+  const queued=s.withDocument(()=>assert.fail('closed session painted'));
+  const closing=s.close(),reopened=s.withDocument(id=>id);
+  assert.deepEqual(closes,[1]);
+  unblock();
+  assert.equal(await active,null);
+  assert.equal(await queued,null);
+  await closing;
+  assert.equal(await reopened,3);
+  await s.close();
+  assert.deepEqual(closes,[1,2,3]);
+});

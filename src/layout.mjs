@@ -1,6 +1,7 @@
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
-import {pdfPreviewSession} from './pdf-preview-session.mjs';
+import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
+import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
@@ -197,7 +198,7 @@ async function pdf(buffer,progress,allowOcr,identify){
           const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
           const firstpos=Math.min(...line.map(k=>k.transform[4]));
-          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],w:k.width})),tr:null,put(s){this.tr=s;}});
+          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}});
         }
         line=[];
       }
@@ -368,15 +369,14 @@ async function pdf(buffer,progress,allowOcr,identify){
     if(canvases[0].width!==canvases[1].width||canvases[0].height!==canvases[1].height)throw Error('原文與譯文頁面尺寸不同，無法精準重疊。');
     return true;
   }
-  const closeComparison=preview.close;
+  const directSource=pdfDirectSourceSession({open:()=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))})});
+  const closeComparison=()=>Promise.all([preview.close(),directSource.close()]);
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
   return {sections,publicManual,publicFigurePages,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null){
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const out=direct?null:await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
-    const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
-    try {
-      const sourceDoc=await renderTask.promise;
+    async function compose(sourceDoc){
       for(const s of pdfPreviewSections(sections,previewPage)) {
         const page=out?.getPage(s.p-1),v=s.view.viewBox;
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,labelBoxes=notes?.labelBoxes??[];
@@ -384,6 +384,7 @@ async function pdf(buffer,progress,allowOcr,identify){
         const hasWork=mark||labelBoxes.length||manual.length||s.units.some(u=>u.tr&&u.tr!==u.orig);
         if(!direct&&!hasWork)continue;
         const originalPage=await sourceDoc.getPage(s.p);
+        try {
         let canvasViewport, target;
         if(direct){
           if((originalPage.rotate??0)!==0)return null;
@@ -393,7 +394,7 @@ async function pdf(buffer,progress,allowOcr,identify){
           before.width=after.width=Math.ceil(canvasViewport.width);before.height=after.height=Math.ceil(canvasViewport.height);
           await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
           target=after.getContext('2d');target.drawImage(before,0,0);
-          if(!hasWork){originalPage.cleanup();continue;}
+          if(!hasWork)continue;
         }
         function targetBox({x,y,width,height}){
           const [left,top]=canvasViewport.convertToViewportPoint(x,y+height);
@@ -432,11 +433,10 @@ async function pdf(buffer,progress,allowOcr,identify){
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
         let whiteProof, textFreeProof, renderedFontNames, annotationBoxes;
-        const fontKey=n=>String(n).replace(/^g_d\d+_/u,'');
         async function loadRenderedFontNames(){
           if(renderedFontNames)return;
           const {items}=await originalPage.getTextContent();
-          renderedFontNames=new Map(items.filter(i=>i.fontName).map(i=>[fontKey(i.fontName),i.fontName]));
+          renderedFontNames=indexPdfPageFonts(items);
         }
         async function getPageProof(){
           if(!whiteProof){
@@ -475,8 +475,11 @@ async function pdf(buffer,progress,allowOcr,identify){
           });
         }
         function styledRuns(box){
-          return (box.styleRuns??[]).map(({text,fontName:n,x,w})=>{
-            try{return {text,x,w,...pdfFontTraits(originalPage.commonObjs.get(renderedFontNames?.get(fontKey(n))??n))};}catch{return null;}
+          return (box.styleRuns??[]).map(run=>{
+            const name=renderedFontNames?.(run);
+            if(!name)return null;
+            const {text,x,w}=run;
+            try{return {text,x,w,...pdfFontTraits(originalPage.commonObjs.get(name))};}catch{return null;}
           });
         }
         function traitsAt(box){
@@ -888,10 +891,13 @@ async function pdf(buffer,progress,allowOcr,identify){
         }
         if(whiteProof){whiteProof.proof.width=whiteProof.proof.height=0;}
         if(textFreeProof){textFreeProof.canvas.width=textFreeProof.canvas.height=0;}
-        originalPage.cleanup();
+        }finally{originalPage.cleanup();}
       }
-    }finally{await renderTask.destroy();}
-    return {blob:direct?null:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,laidOutPages:previewPage===null?sections.length:1,direct};
+      return {blob:direct?null:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,laidOutPages:previewPage===null?sections.length:1,direct};
+    }
+    if(direct)return directSource.withDocument(compose);
+    const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+    try{return await compose(await renderTask.promise);}finally{await renderTask.destroy();}
   }};
 }
 export async function openLayout(file,progress,{allowOcr=false,identify=false}={}){
