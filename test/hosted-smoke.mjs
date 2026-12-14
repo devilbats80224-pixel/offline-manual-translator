@@ -79,12 +79,16 @@ try{
  pg.drawText('Stylus XY Position',{x:50,y:267,size:12,font});
  pg.drawText('Concentrate on scrubbing only the top portion of chamber walls (the areas above heater)',{x:50,y:230,size:9,font});
  pg.drawText('Pull the ScrubPAD across the UltraSOLV Sponge in one direction to remove residue from the pad.',{x:50,y:202,size:8,font});
+ pg.drawText('Plasma etch endpoint monitoring',{x:50,y:181,size:10,font});
+ pg.drawText('Polishing pad conditioning',{x:50,y:165,size:10,font});
  pg.drawImage(image,{x:45,y:100,width:410,height:74});
  const input=await pdf.save();
 
  await select(page,'fresh-computer-private-marker.pdf',input);
  assert.match(await page.locator('#results').textContent(),/線圈/u);
  assert.match(await page.locator('#results').textContent(),/真空壓力計/u,'Cold hosted/offline candidate must compose the vetted ITRI label');
+ assert.match(await page.locator('#results').textContent(),/電漿蝕刻終點監測/u);
+ assert.match(await page.locator('#results').textContent(),/拋光墊修整/u);
  assert.match(await page.locator('#results').textContent(),/觸針的 XY 位置（Stylus XY Position）/u);
  assert.match(await page.locator('#results').textContent(),/只刷洗腔室內壁位於加熱器上方的部分。/u);
  assert.match(await page.locator('#results').textContent(),/沿同一方向拉過 UltraSOLV 海綿墊.*去掉研磨墊上沾到的殘留物/u);
