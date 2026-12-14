@@ -1,6 +1,101 @@
 // Short, independently reviewed lexical entries. No manual pages or operation recipes.
 const groups=[
 [
+ "penn-profilm3d-met05-v1",
+ "^Filmetrics Profilm3D White Light Interferometer$",
+ "https://repository.upenn.edu/handle/20.500.14332/45917",
+ {
+  "autofocus": "自動對焦",
+  "load/unload": "裝載／卸載",
+  "scan top": "掃描上限",
+  "scan bottom": "掃描下限",
+  "emergency stop": "緊急停止",
+  "current position": "目前位置",
+  "set zero": "設為零點",
+  "reset zero": "重設零點",
+  "x-y stage": "X–Y 載台",
+  "image intensity": "影像強度",
+  "reset peak": "重設峰值",
+  "starting image": "原始影像",
+  "leveled image": "整平後的影像",
+  "3-point": "三點整平",
+  "facet": "以平面區域整平",
+  "line profile orientation": "線段輪廓方向",
+  "line width:": "線寬：",
+  "step-height result:": "階差高度量測結果：",
+  "use independent rectangles": "各自調整兩個矩形"
+ },
+ {
+  "sha256": "6d88b710c3de4b1327916c20fa77e8e26c228ad41bbce28fbdfd8f71cc8fa1da",
+  "pages": {
+   "autofocus": [
+    5,
+    6
+   ],
+   "load/unload": [
+    5,
+    6
+   ],
+   "scan top": [
+    5,
+    6
+   ],
+   "scan bottom": [
+    5,
+    6
+   ],
+   "emergency stop": [
+    6
+   ],
+   "current position": [
+    5,
+    6
+   ],
+   "set zero": [
+    5,
+    6
+   ],
+   "reset zero": [
+    5,
+    6
+   ],
+   "x-y stage": [
+    6
+   ],
+   "image intensity": [
+    6
+   ],
+   "reset peak": [
+    6
+   ],
+   "starting image": [
+    7
+   ],
+   "leveled image": [
+    7
+   ],
+   "3-point": [
+    7
+   ],
+   "facet": [
+    7
+   ],
+   "line profile orientation": [
+    7
+   ],
+   "line width:": [
+    7
+   ],
+   "step-height result:": [
+    7
+   ],
+   "use independent rectangles": [
+    8
+   ]
+  }
+ }
+],
+[
  "utah-tencor-p10",
  "^Tencor Profilometer SOP$",
  "https://www.nanofab.utah.edu/wp-content/uploads/2022/12/Tencor-SOP-in-PDF-Format.pdf",
@@ -778,8 +873,10 @@ export function reviewedCorpusTerms(sections){
   /^AMAT CMP$/iu.test(h)&&/^TUNGSTEN AND OXIDE SLURRY CLEAN$/iu.test(cmpCover[i+1]??''));
  const cmpGuide=sections?.length===5&&cmpHeading&&
   (sections[4]?.units??[]).some(u=>/\bFS206\s+ScrubCLEAN\b/iu.test(u.text??''));
+ const pennCover=(sections?.[0]?.units??[]).slice(0,8).map(u=>String(u.text??'').normalize('NFKC').replace(/\s+/gu,' ').trim());
+ const pennProfilmRev=sections?.length===10&&pennCover.includes('Filmetrics Profilm3D White Light Interferometer')&&pennCover.includes('(MET-05)')&&pennCover.includes('Version 1.0.0, Updated 4/19/2023');
  const reference=/^(?:see also|related(?: equipment| models?)?|other (?:equipment|models?)|compatible with|reference(?: only)?)(?:\b|:)/iu;
- for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&(id!=='amat-cmp-tungsten-oxide'||cmpGuide)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
+ for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&(id!=='amat-cmp-tungsten-oxide'||cmpGuide)&&(id!=='penn-profilm3d-met05-v1'||pennProfilmRev)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
    !(id==='amat-hdp'&&/\b(?!200\s*mm\b)\d{2,4}\s*mm\b/iu.test(h))&&new RegExp(rule,'iu').test(h)))ids.add(id);
  if(ids.size!==1)return new Map();
  const [id]=ids,seen=new Map(),conflicts=new Set();

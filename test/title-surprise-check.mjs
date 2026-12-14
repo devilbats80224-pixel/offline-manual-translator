@@ -9,7 +9,7 @@ export async function verifyTitleSurprise(p){
  assert.match(await learning.locator('p').first().textContent(),/不需要自己翻譯/);
  assert.equal(await learning.locator('#learning-collect').isChecked(),false);
  assert.equal(await research.locator('summary').textContent(),'查公開料號與設備資料');
- assert.match(await research.locator('#lookup-source-scope').textContent(),/AMAT、ASML、LAM、KLA、TEL。即時上網查料號：目前接入 Foamtec/u,'describe current provider scope inside the tools, not as the tool name');
+ assert.match(await research.locator('#lookup-source-scope').textContent(),/AMAT、ASML、LAM、KLA、TEL。即時上網查料號：目前接入 Foamtec 公開型錄，化學品身分查美國 NIH PubChem/u,'describe current provider scope inside the tools, not as the tool name');
  assert.equal(await start.innerText(),'離線翻譯整份設備文件');
  assert.equal(await start.getAttribute('title'),null,'pointer users must not see a hint');
  assert.equal(await start.evaluate(e=>getComputedStyle(e).cursor),await start.evaluate(e=>getComputedStyle(e.parentElement).cursor));
