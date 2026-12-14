@@ -2,7 +2,7 @@ import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput} from './p
 import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
-import {applyReviewedResult} from './reviewed-results-pack.mjs';
+import {applyReviewedResult,applyPartialReviewedResult} from './reviewed-results-pack.mjs';
 import {reviewedFigurePlan} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
@@ -650,8 +650,20 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       j.reviewedPhotoOnly=reviewed.photos;j.reviewedWordmarks=reviewed.wordmarks;
       j.verifiedFigurePreview=new Map([...reviewed.wordmarks].map(([p,m])=>[p,{imageAnchor:m.anchor,verifiedWordmark:true}]));
      }
-     j.reviewedPackCheck=approved?'text':'miss';
-     const keys=approved?[]:await repeatLookupKeys(j,{legacy:true});
+     const partial=!approved&&standardDefaults&&j.doc.renderComparison&&!j.doc.scannedPages?.length&&
+       j.doc.sections.every(s=>s.units.every(u=>!catalogConflict(u.text,j.docConsumables)))?
+       await applyPartialReviewedResult({sections:j.doc.sections,illustratedPages:[...new Set([...j.doc.illustratedPages,...(j.doc.publicFigurePages??[])])],prove,
+        isIndependent:s=>s.units.length>0&&s.units.every(u=>!preserveInstruction(u.text))}):null;
+     if(partial){
+      j.pageReuse={body:partial.body,images:partial.body.map((entry,i)=>entry?{
+       label:'PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（0 段）',lines:[noConfirmedImageText],
+       result:['本頁圖文已核對，請看原位預覽。'],review:false,caution:false,
+      }:null),repairs:partial.repairs,count:partial.reused.length,stamp:activeGlossary(j),catalog:catalogStamp(j.docConsumables)};
+      j.verifiedFigurePreview??=new Map();
+      for(const p of partial.reused)if(!j.verifiedFigurePreview.has(p))j.verifiedFigurePreview.set(p,j.pageReuse.images[p-1]);
+     }
+     j.reviewedPackCheck=approved?'text':partial?'partial':'miss';
+     const keys=approved||partial?[]:await repeatLookupKeys(j,{legacy:true});
      if(keys.length)try{
       const raw=localStorage.getItem(repeatKey);
       const get=k=>{

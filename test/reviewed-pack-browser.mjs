@@ -9,10 +9,12 @@ import {chromium,webkit,devices} from '@playwright/test';
 import {reviewedResultUnitKey} from '../src/reviewed-results-pack.mjs';
 import {atlasDigest} from '../src/reviewed-preview-atlas.mjs';
 
+const partialMode=process.env.PARTIAL_PACK_MODE==='1';
+const fullOcr=partialMode&&process.env.PARTIAL_PACK_FULL_MODE==='1';
 const protectedMode=process.env.PROTECTED_PACK_MODE==='1';
-const rasterPack=protectedMode||process.env.FIGURE_PACK_MODE==='1';
+const rasterPack=partialMode||protectedMode||process.env.FIGURE_PACK_MODE==='1';
 const atlasMode=process.env.ATLAS_PACK_MODE==='1';
-const nPages=atlasMode||protectedMode?18:2;
+const nPages=atlasMode||protectedMode||partialMode?18:2;
 const atlasReference=atlasMode?JSON.parse(await readFile(new URL('./reviewed-atlas-18page-synthetic.fixture.json',import.meta.url),'utf8')):null;
 const pair=['UklGRioAAABXRUJQVlA4TB4AAAAvF8ADAA8w//M///MfeCCTtqH+PS/3HET0P9A+AAA=','UklGRiwAAABXRUJQVlA4TB8AAAAvF8ADAA8w//M///MfeCDMNsr8Zc+g7zOI6H+gfQAAAA=='].map(x=>Buffer.from(x,'base64'));
 const atlasBytes=Buffer.concat(Array.from({length:nPages},()=>pair).flat());
@@ -21,8 +23,21 @@ const atlasPath='/assets/reviewed-atlas/'+atlasSha+'.webp-pairs';
 const rasterData=['iVBORw0KGgoAAAANSUhEUgAAABQAAAAOCAAAAAAKr2MsAAAAHElEQVR4nGO4BAQKQIBMM1AoiC4AoikVHFB3AgBwZ4chBhJEEgAAAABJRU5ErkJggg==', 'iVBORw0KGgoAAAANSUhEUgAAABQAAAAOCAAAAAAKr2MsAAAAHElEQVR4nGNQAIJLQIBMM1AoiC4AoikVHFB3AgCXzoGR3jShFQAAAABJRU5ErkJggg=='];
 const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 const html=await readFile('src/shell.html','utf8');
+// Take the OCR scripts from the exact packaged HTML under test. Do not
+// include the model; this fixture uses known text and measures OCR separately.
+async function readPackagedOcr(){
+ const bytes=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');
+ const tail=bytes.indexOf('data-resource="onnx/decoder_model_merged_quantized.onnx"');
+ const close=bytes.indexOf('</script>',tail);
+ const end=bytes.indexOf('<script type="text/plain" data-license="pdf-jbig2">',close);
+ assert.ok(tail>0&&close>tail&&end>close,'the exact CI artifact must contain authentic OCR assets');
+ const ocr=bytes.toString('utf8',close+'</script>'.length,end);
+ for(const script of ['worker.js','core.js','eng.gz'])assert.ok(ocr.includes('data-ocr="'+script+'"'));
+ return ocr;
+}
+const packagedOcr=fullOcr?await readPackagedOcr():'';
 const lite={name:'lite',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));}};
-const def={__LITE__:'true','import.meta.url':'location.href'};
+const def={__LITE__:JSON.stringify(!fullOcr),'import.meta.url':'location.href'};
 const config={bundle:true,minify:true,write:false,platform:'browser',define:def,format:'iife',loader:{'.wasm':'binary'}};
 const probe=(await build({...config,stdin:{contents:`
 import {openLayout} from './layout.mjs';
@@ -61,9 +76,9 @@ async function make(editedText=false,editedFigure=false){
  const d=await PDFDocument.create(), f=await d.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<nPages;i++){
   const p=d.addPage([360,260]);
-  p.drawText(i===0?(protectedMode?'Do not proceed until the access cover is installed.':'Flow cell'):editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
+  p.drawText(i===0?(protectedMode?'Do not proceed until the access cover is installed.':'Flow cell'):partialMode?'Recovery Time: '+(i===7&&editedText?136:135+i)+' hours.':editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
   p.drawRectangle({x:24,y:90,width:20,height:20,color:rgb(i===1&&editedFigure&&!rasterPack?.2:.7,.2,.5)});
-  if(i===1&&rasterPack)p.drawImage(await d.embedPng(Buffer.from(rasterData[+editedFigure],'base64')),{x:110,y:60,width:70,height:46});
+  if(rasterPack&&(i===(partialMode?7:1)||fullOcr&&i===8))p.drawImage(await d.embedPng(Buffer.from(rasterData[+(editedFigure&&i===(partialMode?7:1))],'base64')),{x:110,y:60,width:70,height:46});
  }
  return Buffer.from(await d.save());
 }
@@ -79,26 +94,30 @@ try {
    const producer=await b.newPage();await producer.goto(url+'probe');
    await producer.waitForFunction(()=>Boolean(window.inspectFixture));
    const proof=await producer.evaluate(bytes=>window.inspectFixture(bytes),[...orig]);await producer.close();
-   const fixed=protectedMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
+   const fixed=protectedMode||partialMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
    assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
    const id={id:'test-build-only',kind:'PDF',count:nPages,key:fixed.key,title:'自製測試'};
    const pack={schema:rasterPack?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?(protectedMode?'裝好護蓋前，不得繼續。':'測試用流槽'):'測試用藍色標籤 135']))})))};
    if(rasterPack){
     for(const p of pack.pages)p.figureCoverage='none';
-    pack.pages[1].figureCoverage='reviewed';
-    pack.pages[1].captions=[{box:{x:.34,y:.63,w:.10,h:.05},translation:'圖中的量測標記'}];
+    const figure=pack.pages[partialMode?7:1];
+    figure.figureCoverage='reviewed';
+    figure.captions=[{box:{x:.34,y:.63,w:.10,h:.05},translation:'圖中的量測標記'}];
+    if(fullOcr){pack.pages[8].figureCoverage='reviewed';pack.pages[8].captions=[];}
    }
+   if(partialMode)pack.isolatedPages=[8];
    const atlas={schema:1,id:id.id,edition:id.key,revision:pack.revision,distribution:'approved',format:'webp',sha:atlasSha,bytes:atlasBytes.length,pages:fixed.visual.map((proof,i)=>({page:i+1,proof,width:24,height:16,left:pair[0].length,right:pair[1].length}))};
    const fixtures={name:'synthetic-fixtures-only',setup(builder){
     builder.onLoad({filter:/public-reviewed-identification\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([','Object.freeze(['+JSON.stringify(id)+',')}));
     if(atlasMode)builder.onLoad({filter:/reviewed-preview-atlas\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+JSON.stringify([atlas])+')')}));
     builder.onLoad({filter:/reviewed-results-pack\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+JSON.stringify([pack])+')')}));
    }};
-   const entry=(await build({...config,entryPoints:['src/app.mjs'],plugins:[lite,fixtures]})).outputFiles[0].text;
-   app=html.replace('@@APP@@',()=>guard(entry)).replace('@@ASSETS@@','');
+   const entry=(await build({...config,entryPoints:['src/app.mjs'],plugins:fullOcr?[fixtures]:[lite,fixtures]})).outputFiles[0].text;
+   app=html.replace('@@APP@@',()=>guard(entry)).replace('@@ASSETS@@',()=>packagedOcr);
    if(atlasMode)app=app.replace('https://devilbats80224-pixel.github.io/offline-manual-translator/assets/reviewed-atlas/',url+'assets/reviewed-atlas/');
    const results=[];
    for(const [label,payload,reused] of [['fresh-rename',orig,true],['fresh-resave',resaved,true],['changed-number',changedText,false],['changed-diagram',changedDiagram,false]]){
+    if(fullOcr&&reused)continue;
     const cx=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
     let network=0,workers=0,atlasGets=0;
     await cx.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();if(atlasMode&&r.request().url()===new URL(atlasPath,url).href&&r.request().method()==='GET'){atlasGets++;return r.continue();}network++;return r.abort();});
@@ -109,7 +128,26 @@ try {
     const start=performance.now();
     await p.locator('#file').setInputFiles({name:label+'.pdf',mimeType:'application/pdf',buffer:payload});
     let previewMs=null;
-    if(reused){
+    if(partialMode&&!reused){
+     const tab=p.locator('.doc-tab[data-reviewed-pack-check="partial"]');
+     await tab.waitFor({timeout:20000});
+     await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 18 / 18',null,{timeout:22000});
+     assert.equal(await p.locator('#progress').getAttribute('data-reused-body'),'17','only changed page may take the ordinary body route');
+     const text=await p.locator('#results section').nth(7).locator('pre[data-side="translation"]').innerText();
+     assert.doesNotMatch(text,/測試用藍色標籤 135/u,'the changed page must never show the old preset wording');
+     assert.match(text,label==='changed-number'?/136/u:/142/u,'fresh translation must retain the selected original value');
+     assert.equal(await p.locator('#repair-results').textContent().then(x=>x.includes('圖中的量測標記')),false,'no stale image annotation can survive');
+     if(fullOcr){
+      await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已辨識 18 / 18')||document.querySelector('#status').dataset.bad==='true',null,{timeout:30000});
+      assert.match(await p.locator('#status').textContent(),/已辨識 18 \/ 18/u,'changed bitmap must finish actual packaged OCR');
+      assert.equal(await p.locator('#progress').getAttribute('data-reused-images'),'17','all unchanged pages must bypass the OCR workflow, including an independently reviewed illustration');
+      assert.equal(await p.locator('#ocr-results section').count(),18);
+      assert.equal(workers,1,'only one OCR worker; no embedded translation model in this fixture');
+      await p.locator('#pdf-compare-page').selectOption('18');
+      await p.locator('#pdf-compare-stage[data-ready="true"][data-page="18"][data-images-ready="true"]').waitFor({timeout:10000});
+     }
+
+    }else if(reused){
      if(protectedMode){
       const tab=p.locator('.doc-tab[data-reviewed-pack-check]');
       await tab.waitFor({timeout:15000});
@@ -155,7 +193,7 @@ try {
     }
     assert.equal(network,0);
     assert.equal(atlasGets,atlasMode&&reused?1:0,'unmatched input must not request the prepared deck');
-    results.push({label,reused,previewMs,ms:Math.round(performance.now()-start)});
+    results.push({label,reused,...(partialMode&&!reused?{reusedPages:17,processedPages:1,...(fullOcr?{reusedImagePages:17,scannedImagePages:1}:{})}:{}),previewMs,ms:Math.round(performance.now()-start)});
     await cx.close();
    }
    console.log(JSON.stringify({name,results}));
