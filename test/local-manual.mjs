@@ -1,3 +1,4 @@
+import {openAdvanced} from './open-advanced.mjs';
 import {chromium} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -40,7 +41,7 @@ try{
   await page.locator('#save').click();
   const d=await result;
   const f=resolve('samples',d.suggestedFilename());await d.saveAs(f);
-  const htmlResult=page.waitForEvent('download',{timeout:90_000});await page.locator('#reading').click();
+  const htmlResult=page.waitForEvent('download',{timeout:90_000});await (await openAdvanced(page,'reading')).click();
   const h=await htmlResult;
   const reading=resolve('samples',h.suggestedFilename());await h.saveAs(reading);
   const notes=await page.locator('#issues').textContent();

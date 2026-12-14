@@ -1,3 +1,4 @@
+import {openAdvanced} from './open-advanced.mjs';
 import {chromium} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
@@ -56,7 +57,7 @@ try{
  const restored=await PDFDocument.load(await fs.readFile(await exported.path()));
  assert.deepEqual(restored.getPages()[1].node.Contents().toString(),cautionPage.node.Contents().toString(),'Safety instruction page must not receive a translation overlay');
  const reportDl=reader.waitForEvent('download');
- await reader.locator('#layout-report').click();
+ await (await openAdvanced(reader,'layout-report')).click();
  const report=JSON.parse(await fs.readFile(await (await reportDl).path(),'utf8'));
  assert.equal(report[0].page,1);
  assert.equal(report[0].state,'overflow');
@@ -90,7 +91,7 @@ try{
  await coverReader.locator('#save').click();
  await coverExport;
  const coverReport=coverReader.waitForEvent('download');
- await coverReader.locator('#layout-report').click();
+ await (await openAdvanced(coverReader,'layout-report')).click();
  const coverRows=JSON.parse(await fs.readFile(await (await coverReport).path(),'utf8'));
  const logoCaption=coverRows.find(x=>x.source==='Foamtec International wordmark');
  assert.equal(logoCaption?.state,'image-caption',JSON.stringify(coverRows));
@@ -103,7 +104,7 @@ try{
  await stepper.locator('#prep').dispatchEvent('click');
  await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已啟用')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await stepper.locator('#status').textContent(),/已啟用/u);
- await stepper.locator('#page-step').check();
+ await (await openAdvanced(stepper,'page-step')).check();
  await stepper.locator('#file').setInputFiles({name:'stepwise.pdf',mimeType:'application/pdf',buffer:Buffer.from(await narrow.save())});
  await stepper.locator('#go').click();
  await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已完成一頁')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
@@ -111,7 +112,7 @@ try{
  assert.equal(await stepper.locator('#count').textContent(),'正文 1 / 4');
  assert.ok(await stepper.locator('#save').isDisabled(),'Partial file must not be exported as complete');
  const saved=stepper.waitForEvent('download');
- await stepper.locator('#workspace-save').click();
+ await (await openAdvanced(stepper,'workspace-save')).click();
  const stepSnapshot=await (await saved).path();
  const reopen=await c.newPage();await reopen.addInitScript(fakeTranslate);
  await reopen.goto(pathToFileURL(name).href);
@@ -166,7 +167,8 @@ try{
  assert.match(await learning.locator('#results').textContent(),/至少等 5 分鐘，再打開外蓋/u);
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),knownProcedure),false,'Recognized conditions and timing must be handled without the model');
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),newSentence),true,'Unknown text must still reach the translator');
- await learning.locator('#learning-review summary').click();
+ await openAdvanced(learning,'reference-tools');
+  await learning.locator('#learning-review summary').click();
  await learning.waitForFunction(()=>document.getElementById('learning-list').textContent.includes('HT-9441'),null,{timeout:5000});
  assert.match(await learning.locator('#learning-list').textContent(),/HT-9441/u);
  assert.match(await learning.locator('#learning-list').textContent(),/second-memory\.pdf/u);
@@ -179,7 +181,8 @@ try{
  assert.doesNotMatch(await learning.locator('#results').textContent(),/透明外蓋保持原位/u);
  assert.equal(await learning.evaluate(s=>window.modelInputs.filter(x=>x===s).length,sentence),2,'Different module must request its own translation');
  await learning.reload();
- await learning.locator('#learning-review summary').click();
+ await openAdvanced(learning,'reference-tools');
+  await learning.locator('#learning-review summary').click();
  await learning.waitForFunction(()=>document.getElementById('learning-list').textContent.includes('HT-9441'),null,{timeout:5000});
  assert.match(await learning.locator('#learning-list').textContent(),/HT-9441/u,'Local review candidates must survive reopening');
  const catalog=await PDFDocument.create(), cf=await catalog.embedFont(StandardFonts.Helvetica);
@@ -308,7 +311,7 @@ try{
  assert.equal(poly.lookup(PDFName.of('Rect')).toString(),linkPdf.context.lookup(annot).lookup(PDFName.of('Rect')).toString());
  assert.equal(poly.lookup(PDFName.of('A')).lookup(PDFName.of('URI')).decodeText(),linkUrl);
  const linkReport=learning.waitForEvent('download');
- await learning.locator('#layout-report').click();
+ await (await openAdvanced(learning,'layout-report')).click();
  const linkNotes=JSON.parse(await fs.readFile(await (await linkReport).path(),'utf8'));
  assert.ok(linkNotes.some(x=>x.reason==='僅套印網址前的譯文，網址與連結位置不動'),JSON.stringify(linkNotes));
 

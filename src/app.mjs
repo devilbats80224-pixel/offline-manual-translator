@@ -270,6 +270,7 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
 }
 function setButtons(){
   $('go').disabled=loading||!!running||!jobs.some(j=>j.doc&&(awaitingImages(j)||j.doc.hasEnglish!==false&&!finished(j)));$('stop').disabled=!running||!halt;
+  $('go').hidden=$('go').disabled; $('stop').hidden=$('stop').disabled;
   $('view-source').disabled=$('view-translation').disabled=!current?.sections?.length&&!current?.imageSections?.length;
   $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
   $('pdf-compare-open').disabled=loading||!previewReadyCount(current);
@@ -283,6 +284,7 @@ function setButtons(){
   $('region-mode').disabled=loading||!!running||regionBusy||!compareJob||!!compareJob.reviewedAtlas||$('pdf-compare-stage').dataset.ready!=='true';
   $('region-translate').disabled=$('region-save').disabled=$('region-remember').disabled=regionBusy||!repairDraft;
   $('ocr-save').hidden=!current?.imageSections?.length;
+  $('ocr-download-option').hidden=$('ocr-save').hidden;
   $('ocr-save').disabled=loading||!!running;
   $('workspace-save').disabled=loading||!!running||!jobs.length;$('workspace-open').disabled=loading||!!running;
   refreshMemory();
@@ -371,12 +373,14 @@ function showCurrent(){
   const layout=j?.layout??[], imageReport=imageReviewReport(j?.imageSections);
   const showReport=layout.length||imageReport.length;
   $('layout-report').hidden=!showReport;
+  $('layout-download-option').hidden=$('layout-report').hidden;
   $('layout-summary').hidden=!showReport;
   const office=layout[0]?.state==='office-reflow-risk';
   $('layout-summary').textContent=!layout.length?'':office?'有 '+layout.length+' 處譯文變長或新增換行，Office 可能重新換行；這不是實際頁數判定。':'排版自動檢查：'+layout.filter(x=>x.state==='adjusted').length+' 處縮字或使用不同行數；'+(j.overflow?.length??0)+' 處保留原文。';
   const imageNotice=imageReviewNotice(imageReport);
   if(imageNotice)$('layout-summary').textContent+=($('layout-summary').textContent?' ':'')+imageNotice;
   $('issues').hidden=!j?.overflow?.length;$('overflow').hidden=$('issues').hidden;
+  $('overflow-download-option').hidden=$('overflow').hidden;
   if(!$('issues').hidden)$('issues').textContent='有 '+j.overflow.length+' 行不能安全覆蓋，PDF 原處保留英文。'+j.overflow.slice(0,12).map(x=>'\n第 '+x.page+' 頁：'+(x.reason?'（'+x.reason+'）':'')+x.source+' → '+x.translation).join('');
 }
 function viewText(side){

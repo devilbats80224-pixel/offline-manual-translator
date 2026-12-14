@@ -1,3 +1,4 @@
+import {openAdvanced} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {stat,readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -87,7 +88,9 @@ try{
  assert.match(await page.locator('#results').textContent(),/只刷洗腔室內壁位於加熱器上方的部分。/u);
  assert.match(await page.locator('#results').textContent(),/沿同一方向拉過 UltraSOLV 海綿墊.*去掉研磨墊上沾到的殘留物/u);
  assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu,'OCR must have captured source data for this privacy test to count');
- await page.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:12000});
+ // A preview now stays visible while the OCR overlay is drawn. Do not
+ // sample the pixels from the valid earlier (translated-body only) canvas.
+ await page.locator('#pdf-compare-stage[data-page="1"][data-ready="true"][data-images-ready="true"]').waitFor({timeout:12000});
  assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
  assert.ok(await page.locator('#region-mode').isEnabled(),'The hosted preview must expose crop translation');
  const captionInk=await page.evaluate(()=>{
@@ -109,7 +112,7 @@ try{
  assert.ok(originalImages.length>0&&originalImages.every(hash=>savedImages.includes(hash)),'The original photo must survive unchanged');
  assert.ok(savedImages.length>=originalImages.length+2,'Downloaded PDF contains both body translation and placed OCR label');
  const report=page.waitForEvent('download');
- await page.locator('#layout-report').click();
+ await (await openAdvanced(page,'layout-report')).click();
  const evidence=JSON.parse(await readFile(await (await report).path(),'utf8'));
  const placement=evidence.find(x=>x.state==='ocr-image-caption');
  assert.match(placement?.translation??'',/除氣加熱器/u);
@@ -137,7 +140,7 @@ try{
  assert.equal(storedBody.length,1,'保存的頁面應與完成的翻譯一致');
  assert.ok(storedBody.every(row=>!('keptOriginal' in row)),'頁面預覽的執行期計數不得破壞已存在的快取欄位');
  const snapshotEvent=page.waitForEvent('download');
- await page.locator('#workspace-save').click();
+ await (await openAdvanced(page,'workspace-save')).click();
  const snapshotDownload=await snapshotEvent;
  assert.match(snapshotDownload.suggestedFilename(),/\.paperflow$/u,'使用者開啟快速再用後，仍可儲存工作快照');
  const completeSnapshot=await readFile(await snapshotDownload.path());
@@ -217,7 +220,7 @@ try{
  };
  const getDownload=async id=>{
   const promise=page.waitForEvent('download',{timeout:25000});
-  await page.locator(id).click({timeout:12000});
+  await (await openAdvanced(page,id.slice(1))).click({timeout:12000});
   const download=await promise;
   return {name:download.suggestedFilename(),bytes:await readFile(await download.path())};
  };
