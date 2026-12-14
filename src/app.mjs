@@ -634,7 +634,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   try{
     j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__,identify:true});
     j.profile=detectDocumentProfile(j.doc.sections);
-    j.reviewedTerms=reviewedCorpusTerms(j.doc.sections);
+    j.reviewedTerms=reviewedCorpusTerms(j.doc.sections,j.doc.fileDigest);
     j.sourceConsumables=deriveConsumableTerms(j.doc.sections);
     j.docConsumables=publicCatalog.apply(j.sourceConsumables,j.doc.sections,j.doc.fileDigest);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);

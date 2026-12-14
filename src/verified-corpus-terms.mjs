@@ -914,8 +914,17 @@ const groups=[
 ]
 ];
 
-export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0);
-export function reviewedCorpusTerms(sections){
+// Exact Foamtec AMAT 5500 TxZ deep-clean edition, public source and local
+// page review. Do not add procedure parameters or resolve its conflicted IDs.
+const amatTxzDeepCleanEdition='5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931';
+const amatTxzDeepCleanTerms={
+ 'view port':['觀察窗',[1,4]],
+ 'edges of chamber seal':['腔室密封邊緣',[3]],
+ 'final wipe':['最後擦拭',[5]],
+ 'sealing surfaces':['密封面',[5]],
+};
+export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length;
+export function reviewedCorpusTerms(sections,documentDigest){
  const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());
  const ids=new Set();
  const utahP10Revision=sections?.length===7&&[0,1].every(i=>{
@@ -950,5 +959,7 @@ export function reviewedCorpusTerms(sections){
   }
  }
  for(const k of conflicts)seen.delete(k);
+ if(id==='amat-5500-txz'&&sections?.length===5&&documentDigest===amatTxzDeepCleanEdition)
+  for(const [en,[zh]] of Object.entries(amatTxzDeepCleanTerms))if(!seen.has(en)&&!conflicts.has(en))seen.set(en,zh);
  return seen;
 }
