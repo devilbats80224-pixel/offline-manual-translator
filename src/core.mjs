@@ -245,6 +245,15 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
+  // Selecting a recognized tab is navigation, not permission to submit a
+  // setting or perform a subsequent action. Match the entire single command.
+  const tab=fragment.match(/^(?:(\d{1,3}[.)])\s+)?(?:click(?: on)?|select) (?:the )?[“"]\s*([A-Za-z][A-Za-z0-9 /&-]{1,53}?)\s*[”"] tab[.]?$/iu);
+  if(tab){
+    const title=tab[2].trim(),zh=terms.get(title.toLowerCase());
+    if(typeof zh==='string'&&/^[\p{Script=Han}][\p{Script=Han}0-9 ／/、-]{0,27}$/u.test(zh)){
+      return {text:(tab[1]?tab[1]+' ':'')+'點選「'+zh+'（'+title+'）」頁籤。',caution:true,review:false,verifiedProcedure:true};
+    }
+  }
   // The cited figure and source disagree about the object. Present that
   // discrepancy in Chinese; never turn a guess into a maintenance command.
   const degasConflict=chamberScope==='fab:amat-endura-degas'&&fragment.match(/^replace the degas chamber by following amat[’']s recommended lift ring replacement procedure\s+\(\s*see fig\.?\s+(\d+)\s*&\s*(\d+)\s*\)\.?$/iu);
