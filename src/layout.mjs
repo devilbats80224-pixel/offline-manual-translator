@@ -1,3 +1,4 @@
+import {reviewedWordmarkPlacement} from './reviewed-figure-scope.mjs';
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
@@ -413,7 +414,36 @@ async function pdf(buffer,progress,allowOcr,identify){
         const geometry=imageGeometry.get(s.p);
         const photoRegions=geometry?.raster??rasterBounds(opList,pdfjs.OPS),vectorMarks=pdfVectorMarks(opList,pdfjs.OPS);
         const committedCaptions=[];
-        if(mark){
+        const replacement=mark&&(originalPage.rotate??0)===0&&
+          photoRegions.filter(q=>q.every((n,i)=>Math.abs(n-mark[i])<.05)).length===1
+          ?reviewedWordmarkPlacement(mark,notes?.verifiedWordmark):null;
+        let wordmarkReplaced=false;
+        if(replacement){
+          const family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif',scale=3;
+          const tiles=replacement.map(({box,labels})=>{
+            const [l,b,r,t]=box,c=document.createElement('canvas');
+            c.width=Math.ceil((r-l)*scale);c.height=Math.ceil((t-b)*scale);
+            const g=c.getContext('2d');
+            g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+            g.textBaseline='middle';g.textAlign='center';
+            for(const {i,size,y,ink} of labels){
+              g.font='bold '+size*scale+'px '+family;
+              const text=vendorWordmarkCaption.lines[i];
+              if(g.measureText(text).width>c.width-6)return null;
+              g.fillStyle=ink;g.fillText(text,c.width/2,(t-y)*scale);
+            }
+            return {box,c,rect:{x:l,y:b,width:r-l,height:t-b}};
+          });
+          if(tiles.every(Boolean)){
+            for(const tile of tiles){
+              if(!await stamp(tile.c,tile.rect))throw Error('無法排版已校對圖字');
+              committedCaptions.push(tile.box);
+            }
+            wordmarkReplaced=true;
+            layout.push({page:s.p,state:'image-text-replaced',anchor:mark,boxes:tiles.map(x=>x.box)});
+          }
+        }
+        if(mark&&!wordmarkReplaced){
           const textRegions=(geometry?.text??captureSourceTextGeometry((await originalPage.getTextContent()).items)).map(previewTextBox);
           const free=(originalPage.rotate??0)===0&&findCaptionSpace(mark,[...photoRegions,...textRegions],v,30);
           const {translation,lines,minPointSize}=vendorWordmarkCaption;
@@ -772,8 +802,11 @@ async function pdf(buffer,progress,allowOcr,identify){
             if(at===glyphs.length&&draw.length===boxes.length){found=true;fittedAt=ratio;break;}
           }
           }
+          const concise=compactPdfHeading(t.orig,t.tr);
+          const fieldHeading=/^Vacuum Chamber(?: Process Residue| Components)?:$/iu.test(t.orig.trim());
+          let compact=Boolean(concise&&fieldHeading);
+          if(compact)glyphs=styledAtoms(concise);
           fit();
-          let compact=false;
           if(!found){
             const short=compactPdfHeading(t.orig,t.tr);
             if(short){glyphs=styledAtoms(short);fit();compact=found;}
@@ -839,7 +872,8 @@ async function pdf(buffer,progress,allowOcr,identify){
               const bounds=spans.reduce((q,r)=>[Math.min(q[0],r[0]),Math.min(q[1],r[1]),Math.max(q[2],r[2]),Math.max(q[3],r[3])]);
               const [l,b,r,t]=bounds,ink=marks[0].ink;
               if(marks.some(m=>m.ink!==ink)||photoRegions.some(q=>Math.min(q[2],r)>Math.max(q[0],l)&&Math.min(q[3],t)>Math.max(q[1],b)))return false;
-              const p=cleanProof,[xx,yy]=p.pv.convertToViewportPoint(l,t),[rr,bb]=p.pv.convertToViewportPoint(r,b);
+              const pad=ink==='#000000'?.7:.19;
+              const p=cleanProof,[xx,yy]=p.pv.convertToViewportPoint(l-pad,t+pad),[rr,bb]=p.pv.convertToViewportPoint(r+pad,b-pad);
               const X=Math.floor(xx),Y=Math.floor(yy),W=Math.ceil(rr)-X,H=Math.ceil(bb)-Y;
               if(X<0||Y<0||W<1||H<1||X+W>p.proof.width||Y+H>p.proof.height)return false;
               const data=p.clean.context.getImageData(X,Y,W,H).data;
@@ -851,7 +885,6 @@ async function pdf(buffer,progress,allowOcr,identify){
               }
               // Keep the original paint outside these proven text-bound marks.
               // Subpixel padding is limited to avoid remnants at the old edges.
-              const pad=.19;
               const blank={x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad};
               if(direct){target.fillStyle='#fff';target.fillRect(...targetBox(blank));}
               else page.drawRectangle({...blank,color:pdfRgb(1,1,1)});
@@ -875,7 +908,10 @@ async function pdf(buffer,progress,allowOcr,identify){
             if(underlines.length){
               const pageCenter=(v[0]+v[2])/2;
               const offset=box.w>150&&Math.abs(box.x+box.w/2-pageCenter)<10?Math.max(0,(c.width-at)/2):0;
-              if(restyle(underlines,line?at:0,offset))shift=offset;
+              if(restyle(underlines,line?at:0,offset)){
+                shift=offset;
+                layout.push({page:s.p,state:'decoration-aligned',kind:'underline',source:t.orig,anchor:{x:box.x,y:box.y},width:line?at/scale:0});
+              }
             }
             g.textBaseline='alphabetic';
             for(const run of inkRuns){

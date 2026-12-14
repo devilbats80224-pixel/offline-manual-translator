@@ -187,3 +187,13 @@ test('source font roles map by the exact page run, not PDF.js font-number order'
  assert.equal(index({text:'Ambiguous',x:25,y:150,w:40,fontName:'g_d1_f8'}),null);
  assert.equal(index({text:'Caption',x:25,y:199,w:45,fontName:'g_d1_f2'}),null);
 });
+
+test('a black field underline follows its translated text but a separator does not',async()=>{
+ const {attachedVectorMarks}=await import('../src/pdf-style.mjs');
+ const line={x:67.393,y:386.489,w:211.967,h:12};
+ const exact={box:[67.643,383.662,274.727,384.862],ink:'#000000'};
+ const separator={box:[45,383.662,557,384.862],ink:'#000000'};
+ const displaced={...exact,box:[67.643,377,274.727,378.2]};
+ assert.deepEqual(attachedVectorMarks([separator,displaced,exact],line,false).underlines,[exact]);
+ assert.deepEqual(attachedVectorMarks([exact,{...exact}],line,false).underlines,[]);
+});

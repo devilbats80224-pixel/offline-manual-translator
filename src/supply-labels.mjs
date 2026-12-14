@@ -269,6 +269,7 @@ export function compactPdfHeading(source,translated){
   const shorter=translated.replace(/（(?:Diamond ScrubPAD|Diamond ScrubBELT|ScrubWRIGHT[®™]? Pen|UltraSOLV(?:[®™]? (?:Sponge|Swabs?|Wipers?))?|MiraSWABS?|MiraWIPES?|CushionPAD)[®™]?）/giu,'');
   if(shorter!==translated)return shorter;
  }
+ if(/^Vacuum Chamber Components:$/iu.test(title)&&translated==='真空腔室零組件（Vacuum Chamber Components）：')return '真空腔室零組件：';
  if(!/^(?:VACC?UM|VACUU?M)\s+CHAMBER\s*[:：]?$/iu.test(source.trim()))return null;
  const m=translated.trim().match(/^(真空腔室)（Vacuum Chamber）([:：])?$/iu);
  return m?m[1]+(m[2]?'：':''):null;

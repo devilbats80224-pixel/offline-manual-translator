@@ -32,6 +32,19 @@ export async function reviewedFigurePlan({source,records=publishedPhotoScopes,pr
  }catch{return noScope;}
 }
 
+// These rectangles cover the lettering only. The symbol lives to their left.
+export function reviewedWordmarkPlacement(anchor,verified){
+ const exact=[220.0800018,636.1199951,389.7340088,718.6199951];
+ if(verified!==true||!Array.isArray(anchor)||anchor.length!==4||
+    !anchor.every((n,i)=>Number.isFinite(n)&&Math.abs(n-exact[i])<.05))return null;
+ return [
+  {box:[270.4,667.7,anchor[2],anchor[3]],labels:[{i:0,size:16,y:690,ink:'#005e94'}]},
+  {box:[anchor[0],anchor[1],anchor[2],667.35],labels:[
+   {i:1,size:10,y:661,ink:'#141414'},{i:2,size:11,y:644,ink:'#005e94'}
+  ]}
+ ];
+}
+
 export const publishedPhotoScopes=Object.freeze([
  {
   "id": "foamtec-08",
