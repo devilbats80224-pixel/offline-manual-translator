@@ -561,7 +561,7 @@ async function renderComparisonPage({preserveVisible=false}={}){
     const marks=(pdf.layout??[]).filter(q=>q.page===p&&q.state.startsWith('manual-image-caption'));
     const placed=marks.filter(q=>q.state==='manual-image-caption').length,unplaced=marks.length-placed;
     const kept=j.keptOriginalByPage?.[p-1]??0;
-    const overflow=(pdf.layout??[]).filter(x=>x.page===p&&x.state==='overflow').length;
+    const overflow=(pdf.overflow??[]).filter(x=>x.page===p).length;
     const pending=Math.max(kept,overflow);
     const caveat='自動翻譯預覽。'+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
     stage.dataset.imagesReady=String(imagesReady);

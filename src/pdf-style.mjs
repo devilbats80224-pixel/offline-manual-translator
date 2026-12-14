@@ -35,7 +35,7 @@ const emphasisPhrases=new Map([
  ['interval',['保養週期','除氣腔室每','週期']],
  ['pm kit p/n',['料號']],
  ['lightly dampen',['稍微沾濕']],
- ['upper region',['上半部','上部區域']],
+ ['upper region',['內壁上方','上半部','上部區域']],
  ['inspection',['檢查']],
  ['missed',['漏掉','遺漏']],
  ['critical step',['重要的步驟','關鍵步驟','關鍵的步驟']],

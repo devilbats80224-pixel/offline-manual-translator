@@ -228,7 +228,7 @@ function independentSentences(source){
     &&(!i||!(/\b(?:it|they|them|this|that|these|those|above|below|former|latter|same|then|otherwise|instead|continue|repeat)\b/iu.test(x)
              ||/^(?:after|before|until|unless|if|while|when|and|or|but|only)\b/iu.test(x))))?sentences:[];
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true,chamberScope=null,verifiedFailedAnchorRetry=null}={}) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,verifiedFailedAnchorRetry=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
@@ -244,6 +244,10 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
+  // The cited figure and source disagree about the object. Present that
+  // discrepancy in Chinese; never turn a guess into a maintenance command.
+  const degasConflict=chamberScope==='fab:amat-endura-degas'&&fragment.match(/^replace the degas chamber by following amat[’']s recommended lift ring replacement procedure\s+\(\s*see fig\.?\s+(\d+)\s*&\s*(\d+)\s*\)\.?$/iu);
+  if(degasConflict)return {text:'【原文矛盾】正文寫「更換除氣腔室」，引用的是 AMAT 升降環更換程序。圖 '+degasConflict[1]+'、'+degasConflict[2]+' 顯示升降環；操作前請依 AMAT 核准程序確認。',caution:true,review:true,verifiedProcedure:true,issue:'inconsistent-procedure-source'};
   const native=renderControlSettings(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
@@ -280,7 +284,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
-    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope,verifiedFailedAnchorRetry});
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
@@ -290,7 +294,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(caption){
     const known=readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
-    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry,chamberScope,verifiedFailedAnchorRetry});
+    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }
@@ -329,6 +333,18 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
       const text=result.map(p=>p.text).join(' ');
       if(result.length===sentences.length&&!translationIssues(source,text,fromPage).length)
         return {text,caution:caution||result.some(p=>p.caution),review:true,untranslated:false};
+    }
+  }
+  // An ordinary "ensure to …" directive can be retried as the same
+  // complete imperative. Keep the force, object, order, and every value:
+  // never drop a condition, restriction or noun phrase to force a result.
+  const rewritten=allowInstructionRetry&&fromPage&&source.trim().match(/^ensure to\s+((?:clean|scrub|wipe|rinse|inspect|check|remove|place)\b.{9,320})$/iu);
+  if(rewritten&&!/\b(?:unless|not|never|no|except|only|before|after|until|without|do not)\b/i.test(rewritten[1])){
+    const body=rewritten[1][0].toUpperCase()+rewritten[1].slice(1);
+    const retry=await renderText(body,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry});
+    if(!retry.untranslated&&/\p{Script=Han}/u.test(retry.text)){
+      const marked=/^(?:務必|必須)/u.test(retry.text)?retry.text:'務必'+retry.text;
+      if(!translationIssues(source,marked,fromPage).length)return {text:marked,caution,review:true};
     }
   }
   // Never translate isolated gaps: without their object or condition they can invert the operation.

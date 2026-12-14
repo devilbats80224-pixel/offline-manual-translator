@@ -45,6 +45,16 @@ export function translationIssues(source,candidate,fromPage=false){
    const words=span.toLowerCase().split(/[ \t]+/u);
    return words.filter(x=>common.test(x)).length>=2&&words.filter(w=>fromSource.has(w)).length>=Math.min(4,words.length);
  }))out.push('english-clause-left');
+ // Bilingual nouns can split the remaining English into short pieces. Strip
+ // only the gloss parentheses; a name or identifier is never a grammar word.
+ if(fromPage&&!out.includes('english-clause-left')&&/\p{Script=Han}/u.test(candidate)){
+   const words=(plain.match(/[A-Za-z]+/gu)??[]).map(x=>x.toLowerCase());
+   const taskVerbs=/^(?:allow|apply|attach|bring|clean|close|continue|do|ensure|inspect|install|load|place|remove|rinse|scrub|unload|use|wipe)$/u;
+   const linked=words.filter(w=>fromSource.has(w));
+   if(linked.length>=5&&linked.filter(w=>common.test(w)).length>=2&&linked.some(w=>taskVerbs.test(w))){
+     out.push('english-clause-left');
+   }
+ }
 
  if(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/iu.test(source)&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
  // A source trademark is an identifier even if it was not in the selected glossary.

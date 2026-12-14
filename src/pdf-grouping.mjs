@@ -121,3 +121,13 @@ export function isPdfRestrictionContinuation(prior,next){
    &&/^(?:note:\s*){1,2}only flat wafers and flat glass are$/iu.test(prior.text?.trim()??'')
    &&/^allowed\.\s+you may not use dishes or other holders on\b/iu.test(next.text?.trim()??'');
 }
+
+// A short line can finish a technical phrase even when narrower than a
+// paragraph, but not when it belongs to a distant figure/column.
+export function isPdfTechnicalPhraseContinuation(prior,next){
+ const dy=prior.y-next.y;
+ if(dy<prior.h*.65||dy>prior.h*1.7||Math.abs(prior.h-next.h)>2.5)return false;
+ const a=prior.text.trim(),b=next.text.trim(),dx=prior.x-next.x;
+ if(Math.abs(dx)<=4&&/^fig(?:ure)?s?\.?\s+\d[^:]{0,25}:\s*lightly dampening\b.+\bwith DI$/iu.test(a)&&/^water\.?$/iu.test(b))return true;
+ return dx>=-4&&dx<=260&&/^as this step is performed more$/iu.test(a)&&/^frequently, the pm will become easier\.?$/iu.test(b);
+}

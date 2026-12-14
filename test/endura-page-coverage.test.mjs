@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderText} from '../src/core.mjs';
+import {pdfEmphasisPlan} from '../src/pdf-style.mjs';
+const scope='fab:amat-endura-degas';
+const context={maintenanceContext:true,chamberScope:scope};
+const badModel=async()=>null;
+test('scoped known clean actions and photo captions preserve the source tool, object, order and figure',async()=>{
+ const samples=[
+  ['Ensure to target all areas within chamber above heater assembly (See Fig 24 & 25)',/清潔加熱器總成上方的所有腔室區域.*24、25/u],
+  ['Fig 28: Complete initial scrub of Degas Heater and chamber with (1) 360 Grit Diamond ScrubPAD',/圖 28.*一片 360 號.*初次刷洗/u],
+  ['Fig 89: ScrubPAD pulled across UltraSOLV® Sponge',/圖 89.*沿著.*海綿.*拉過/u],
+  ['Place lift ring on protective workstation in preparation for lift ring scrub (See Fig 61)',/升降環放到防護工作台.*61/u],
+  ['Fig 91: Particles removed by using HT4790 UltraSOLV® Foam Wiper on surface of heater assembly',/圖 91.*HT4790.*擦下的微粒/u],
+ ];
+ for(const [s,target] of samples){
+  const result=await renderText(s,new Map(),badModel,context);
+  assert.equal(result.untranslated??false,false,s);
+  assert.match(result.text,target);
+ }
+ for(const [s,chamberScope] of [
+  [samples[0][0],'fab:amat-endura-preclean'],
+  [samples[1][0].replace('360','800'),scope],
+  [samples[0][0].replace('above','below'),scope],
+  [samples[0][0].replace('all areas','selected areas'),scope],
+ ]){
+  const result=await renderText(s,new Map(),badModel,{...context,chamberScope});
+  assert.equal(result.untranslated,true,s);
+ }
+});
+test('bold upper-region emphasis survives the translation and two PDF lines',()=>{
+ const plan=pdfEmphasisPlan([{text:'Clean the '},{text:'UPPER',bold:true},{text:'REGION',bold:true},{text:' of the chamber walls'}],'只清潔腔室內壁上方。');
+ assert.deepEqual(plan?.spans,[{target:'內壁上方',bold:true,italic:false}]);
+});
+
+test('disagreeing source and figures are explained in Chinese, not silently cast into a command',async()=>{
+ const r=await renderText('Replace the Degas Chamber by following AMAT’s recommended lift ring replacement procedure (See Fig 69 & 70)',new Map(),badModel,context);
+ assert.equal(r.issue,'inconsistent-procedure-source');
+ assert.equal(r.review,true);
+ assert.match(r.text,/^【原文矛盾】.*圖 69、70.*確認。$/u);
+ assert.doesNotMatch(r.text,/^把升降環裝回/u);
+});
+
+test('cleaning context does not misread removing debris from a belt as wafer unloading',async()=>{
+ const result=await renderText('Continue to use UltraSOLV® Sponge to unload 360 Grit Diamond ScrubBELT®, but use MiraWIPE® dampened with DI water to wipe off the deposition from this detailed work done on Degas Heater',new Map(),badModel,context);
+ assert.equal(result.untranslated??false,false);
+ assert.match(result.text,/海綿清掉.*研磨帶上的沉積物.*去離子水沾濕.*無塵布擦掉。/u);
+ assert.doesNotMatch(result.text,/卸載/u);
+});
+
+test('unseen instruction can retranslate its whole action while preserving the required force',async()=>{
+ const prompts=[];
+ const model=async source=>{
+  prompts.push(source);
+  return /^Clean /u.test(source)?'用軟毛刷清潔凹槽。':'';
+ };
+ const r=await renderText('Ensure to clean the recess with a soft brush.',new Map(),model,{maintenanceContext:true});
+ assert.equal(r.text,'務必用軟毛刷清潔凹槽。');
+ assert.equal(r.untranslated??false,false);
+ assert.ok(prompts.includes('Ensure to clean the recess with a soft brush.'));
+ assert.ok(prompts.includes('Clean the recess with a soft brush.'));
+});
+
+test('unchanged English action across bilingual terms is not counted as fully translated',async()=>{
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const source='Use the sponge to remove debris from the belt.';
+ assert.ok(translationIssues(source,'USE THE 海綿（Sponge） TO REMOVE DEBRIS FROM THE 研磨帶（Belt）。',true).includes('english-clause-left'));
+ assert.ok(!translationIssues(source,'用海綿（Sponge）清掉研磨帶（Belt）上的碎屑。',true).includes('english-clause-left'));
+});
+
+test('wrapped caption liquid and maintenance frequency stay attached to their source sentence',async()=>{
+ const {isPdfTechnicalPhraseContinuation}=await import('../src/pdf-grouping.mjs');
+ const a={x:249,y:558,h:10,w:100,text:'Fig 40 & 41: Lightly dampening ScrubBELT® with DI'};
+ const water={x:249,y:546,h:10,w:25,text:'water'};
+ assert.equal(isPdfTechnicalPhraseContinuation(a,water),true);
+ assert.equal(isPdfTechnicalPhraseContinuation(a,{...water,x:410}),false);
+ assert.equal(isPdfTechnicalPhraseContinuation(a,{...water,text:'solvent'}),false);
+ assert.equal(isPdfTechnicalPhraseContinuation({x:326,y:351,h:12,w:210,text:'AS THIS STEP IS PERFORMED MORE'},{x:126,y:338,h:12,w:240,text:'FREQUENTLY, THE PM WILL BECOME EASIER'}),true);
+});
