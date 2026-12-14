@@ -9,6 +9,7 @@ import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import {chromium,webkit,devices} from '@playwright/test';
 import {reviewedResultUnitKey} from '../src/reviewed-results-pack.mjs';
 import {atlasDigest} from '../src/reviewed-preview-atlas.mjs';
+import {activeReviewedBrowserPool} from './reviewed-browser-pool.mjs';
 
 const partialMode=process.env.PARTIAL_PACK_MODE==='1';
 const fullOcr=partialMode&&process.env.PARTIAL_PACK_FULL_MODE==='1';
@@ -42,7 +43,7 @@ const packagedOcr=fullOcr?await readPackagedOcr():'';
 const lite={name:'lite',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));}};
 const def={__LITE__:JSON.stringify(!fullOcr),'import.meta.url':'location.href'};
 const config={bundle:true,minify:true,write:false,platform:'browser',define:def,format:'iife',loader:{'.wasm':'binary'}};
-const probe=(await build({...config,stdin:{contents:`
+let probe=(await build({...config,stdin:{contents:`
 import {openLayout} from './layout.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {pdfjs} from './read.mjs';
@@ -92,15 +93,18 @@ async function make(editedText=false,editedFigure=false){
 const orig=await make(), changedDiagram=await make(false,true), changedText=await make(true);
 const copy=await PDFDocument.load(orig);copy.setTitle('Resaved on another computer');const resaved=Buffer.from(await copy.save({useObjectStreams:false}));
 assert.notDeepEqual(orig,resaved);
-const channels=process.argv.slice(2);
+const channels=process.env.PAPERFLOW_REVIEWED_PROFILE?[process.env.PAPERFLOW_REVIEWED_PROFILE]:process.argv.slice(2);
 try {
  for(const name of (channels.length?channels:['ios-webkit','android-chromium','desktop-chromium'])){
   const ios=name==='ios-webkit',engine=ios?webkit:chromium,launch=!ios&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{};
-  const b=await engine.launch({headless:true,...launch});
+  const shared=activeReviewedBrowserPool;
+  const open=()=>engine.launch({headless:true,...launch});
+  const b=await (shared?shared.acquire(name,open):open());
   try{
-   const producer=await b.newPage();await producer.goto(url+'probe');
+   const producerContext=await b.newContext({serviceWorkers:'block'});
+   const producer=await producerContext.newPage();await producer.goto(url+'probe');
    await producer.waitForFunction(()=>Boolean(window.inspectFixture));
-   const proof=await producer.evaluate(bytes=>window.inspectFixture(bytes),[...orig]);await producer.close();
+   const proof=await producer.evaluate(bytes=>window.inspectFixture(bytes),[...orig]);await producerContext.close();
    const fixed=protectedMode||partialMode||conflictMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
    assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
    const id={id:'test-build-only',kind:'PDF',count:nPages,key:fixed.key,title:'自製測試'};
@@ -261,6 +265,6 @@ try {
    }
    if(conflictMode)console.log('Verified short reviewed manual retains exact conflicting text and reuses unaffected pages: '+name);
    console.log(JSON.stringify({name,results}));
-  }finally{await b.close();}
+  }finally{if(!shared)await b.close();}
  }
-}finally{server.closeAllConnections();await new Promise(done=>server.close(done));}
+}finally{app='';probe='';server.closeAllConnections();await new Promise(done=>server.close(done));}
