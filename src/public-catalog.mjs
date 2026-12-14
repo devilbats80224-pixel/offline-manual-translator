@@ -1,4 +1,5 @@
-const origin='https://www.foamtecintlwcc.com', base=origin+'/wp-json/wp/v2/';
+export const activePublicCatalog=Object.freeze({name:'Foamtec',origin:'https://www.foamtecintlwcc.com'});
+const {origin}=activePublicCatalog,base=origin+'/wp-json/wp/v2/';
 const labels={diamond:'鑽石','silicon carbide':'碳化矽','aluminum oxide':'氧化鋁'};
 export const publicCatalogKey='paperflow.verified-public-catalog.v1';
 export const publicManualHistoryKey='paperflow.public-manual-sources.v1';

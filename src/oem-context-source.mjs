@@ -12,6 +12,7 @@ const catalog=[
  {id:'coat-develop',vendor:'TEL',title:'TEL CLEAN TRACK LITHIUS',description:'光阻塗佈與顯影設備系列；不把其他 CLEAN TRACK 機型視作同一台。',url:'https://www.tel.com/product/lithius.html',
   matches:[/^(?:(?:tel|tokyo electron) )?clean track lithius(?![a-z0-9])/iu]}
 ];
+export const builtInOemSources=()=>[...new Set(catalog.map(row=>row.vendor))];
 export function researchOemContext(sections){
  const lines=(sections?.[0]?.units??[]).slice(0,8).map(u=>String(u?.text??'').normalize('NFKC').replace(/[®™]/gu,'').replace(/\s+/gu,' ').trim());
  const found=catalog.filter(row=>lines.some(x=>x.length<=130&&row.matches.some(pattern=>pattern.test(x))));

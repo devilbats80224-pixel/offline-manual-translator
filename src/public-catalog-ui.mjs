@@ -1,5 +1,5 @@
-import {researchOemContext} from './oem-context-source.mjs';
-import {applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
+import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
+import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
 export function initPublicCatalog($){
  let rows=[],manualHistory=[],busy=false,currentSections=null;
  const fromDocument=new Map(),attempts=new WeakMap(),queuedDocuments=new Set();
@@ -7,6 +7,7 @@ export function initPublicCatalog($){
  const currentLinks=()=>renderablePublicManualHistory(manualHistory);
  try{rows=renderablePublicRows(JSON.parse(localStorage.getItem(publicCatalogKey)||'[]'));}catch{}
  const status=$('public-lookup-status'),sku=$('public-sku'),model=$('public-model'),auto=$('public-auto'),submit=$('public-lookup'),clear=$('public-catalog-clear');
+ $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄；不代表其他廠商沒有資料。';
  const pref=publicCatalogKey+'.auto.enabled';
  try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
  auto.onchange=()=>{if(!auto.checked)queuedDocuments.clear();try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
@@ -45,7 +46,7 @@ export function initPublicCatalog($){
   if(automatic)for(const x of [...skus,...models])attempts.get(sections).add(x);
   busy=true;submit.disabled=true;clear.disabled=true;sku.disabled=true;model.disabled=true;
   if(!automatic)$('public-manual-results').replaceChildren();
-  if(!automatic||sections===currentSections)status.textContent=(automatic?'正在背景查':'正在查')+' Foamtec 公開資料。翻譯可繼續。';suggest();
+  if(!automatic||sections===currentSections)status.textContent=(automatic?'正在背景查':'正在查')+' '+activePublicCatalog.name+' 公開資料。翻譯可繼續。';suggest();
   return (async()=>{
    try{
     const [products,manuals]=await Promise.all([
