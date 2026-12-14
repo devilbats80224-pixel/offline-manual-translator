@@ -24,7 +24,7 @@ import {detectDocumentProfile} from './document-profile.mjs';
 import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './document-consumables.mjs';
 import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
-import {memoryKey,rememberCorrection,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
+import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
 import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,hasRepeatAliases,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
@@ -637,7 +637,10 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     if(automatic){
      j.autoOcr=automaticImageReview(j);
-     const standardDefaults=$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length;
+     // A saved correction for a different tool/file cannot affect this preview.
+     // Relevant scopes still take the normal route: an exact text match can
+     // occur in an embedded illustration that we have not yet recognized.
+     const standardDefaults=$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(j));
      let visualProof;const prove=()=>visualProof??=reviewedPdfPageProof(file);
      const approved=standardDefaults&&!j.doc.scannedPages?.length&&j.doc.sections.every(s=>s.units.every(u=>!catalogConflict(u.text,j.docConsumables)))?
        await applyReviewedResult({source:j.doc.publicManual,sections:j.doc.sections,illustratedPages:j.doc.publicFigurePages??[],prove}):null;

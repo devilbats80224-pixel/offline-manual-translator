@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {build} from 'esbuild';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
@@ -125,6 +126,16 @@ try {
     await p.goto(url);
     assert.equal(await p.evaluate(()=>localStorage.length),0,'fresh storage');
     assert.equal(await p.locator('#repeat-enabled').isChecked(),false);
+    if((reused&&label==='fresh-rename')||(partialMode&&label==='changed-number')){
+     const items=[
+      {scope:'fab',source:'Inspect the chamber with a lamp.',translation:'用照明燈檢查腔室。'},
+      {scope:'fab:amat-endura-degas',source:'Inspect the chamber with a lamp.',translation:'用照明燈檢查腔室。'},
+     ];
+     await p.evaluate(entries=>localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({schema:'paperflow-corrections-v1',items:entries})),items);
+     await p.reload();
+     assert.equal(await p.locator('#memory-enabled').isChecked(),true);
+     assert.match(await p.locator('#memory-count').textContent(),/1 筆可套用的修正.*1 筆舊記錄/u);
+    }
     const start=performance.now();
     await p.locator('#file').setInputFiles({name:label+'.pdf',mimeType:'application/pdf',buffer:payload});
     let previewMs=null;
@@ -148,6 +159,9 @@ try {
      }
 
     }else if(reused){
+     const candidate=p.locator('.doc-tab[data-reviewed-pack-check]');
+     await candidate.waitFor({timeout:15000});
+     assert.equal(await candidate.getAttribute('data-reviewed-pack-check'),'text',label+': corrections from another scope must not block the prepared result');
      if(protectedMode){
       const tab=p.locator('.doc-tab[data-reviewed-pack-check]');
       await tab.waitFor({timeout:15000});
@@ -195,6 +209,22 @@ try {
     assert.equal(atlasGets,atlasMode&&reused?1:0,'unmatched input must not request the prepared deck');
     results.push({label,reused,...(partialMode&&!reused?{reusedPages:17,processedPages:1,...(fullOcr?{reusedImagePages:17,scannedImagePages:1}:{})}:{}),previewMs,ms:Math.round(performance.now()-start)});
     await cx.close();
+   }
+   if(protectedMode){
+    const local=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
+    await local.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():r.abort());
+    const page=await local.newPage();await page.goto(url);
+    const scope='fab:document-'+createHash('sha256').update(orig).digest('hex');
+    const correction={scope,source:'Do not proceed until the access cover is installed.',translation:'外蓋還沒裝好前，不可繼續。'};
+    await page.evaluate(row=>localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({schema:'paperflow-corrections-v1',items:[row]})),correction);
+    await page.reload();
+    await page.locator('#file').setInputFiles({name:'same-document-with-confirmed-correction.pdf',mimeType:'application/pdf',buffer:orig});
+    await page.locator('.doc-tab[data-reviewed-pack-check="miss"]').waitFor({timeout:20000});
+    await page.locator('#results section').first().locator('pre[data-side="translation"]').filter({hasText:correction.translation}).waitFor({timeout:20000});
+    await page.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
+    assert.equal(await page.locator('[data-public-result], [data-public-atlas]').count(),0,'Matching corrections must bypass stale prepared overlays');
+    assert.notEqual(await page.locator('#pdf-compare-before').evaluate(c=>c.toDataURL()),await page.locator('#pdf-compare-after').evaluate(c=>c.toDataURL()),'The exact validated correction must reach the in-place preview');
+    await local.close();
    }
    console.log(JSON.stringify({name,results}));
   }finally{await b.close();}
