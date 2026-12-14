@@ -5,6 +5,7 @@ import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {PDFDocument,StandardFonts,rgb,degrees} from 'pdf-lib';
+import {verifyTitleSurprise} from './title-surprise-check.mjs';
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
 assert.ok(['desktop','ios-webkit','android-chromium'].includes(selected),'Expected an explicit supported profile, received '+JSON.stringify(selected));
@@ -30,6 +31,7 @@ try{
  const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));
  p.on('worker',w=>modelStarts.push(w.url()));
  await p.goto(url,{timeout:90000});
+ await verifyTitleSurprise(p);
  await expect(p.locator('#file')).toBeVisible();
  await expect(p.locator('#save')).toBeVisible();
  for(const id of ['go','stop','page-step','reading','workspace-open','workspace-save','repeat-enabled'])

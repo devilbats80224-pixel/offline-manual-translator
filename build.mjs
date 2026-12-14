@@ -13,6 +13,10 @@ const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minif
 const translationWorker=lite?null:await build({entryPoints:['src/engine-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 let shell=await readFile('src/shell.html','utf8');
+const surprise=await readFile('assets/title-surprise.png');
+if(createHash('sha256').update(surprise).digest('hex')!=='53f4dfe9b007a0a442c843a9a85d85f42a1cf7266113b6b28542318464045ba4')throw Error('標題彩蛋圖檔指紋不符');
+shell=shell.replace('@@TITLE_SURPRISE@@',()=>surprise.toString('base64'));
+
 if(lite)shell=shell.replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','公司瀏覽器輕量版。工具不附模型，只用公司 Chrome 已經準備好的英翻繁中語言包。文件不外傳。');
 const entries={
   'runtime.mjs':'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
