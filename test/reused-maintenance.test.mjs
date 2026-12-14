@@ -83,7 +83,7 @@ test('remaining reviewed records attach exact scoped vocabulary without borrowin
  const lam=reviewedCorpusTerms(doc('Lam Rainbow 9600 Metal Etch System'));
  assert.equal(lam.get('exit load lock'),'出口裝載室');
  assert.equal(lam.get('ht4528d-10-1'),undefined,'MIT operator vocabulary cannot bring in another vendor PM kit');
- assert.equal(verifiedCorpusTermCount,280);
+ assert.equal(verifiedCorpusTermCount,284);
 });
 
 test('embedded part names do not attach to a prefix of another part number',async()=>{
@@ -156,4 +156,25 @@ test('the Lam graphite electrode vocabulary is gated by the actual split heading
  ]){
   assert.equal(reviewedCorpusTerms(doc).has('after scotchbrite'),false);
  }
+});
+
+test('5500 TxZ reuses exact reviewed maintenance nouns without changing a solvent or tool choice',async()=>{
+ const {reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs');
+ const {prepareVerifiedPublicExcerpt}=await import('../src/verified-public-query.mjs');
+ const digest='5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931';
+ const text='Inspect the view port and sealing surfaces.';
+ const doc=Array.from({length:5},(_,i)=>({units:[{text:i?'Vacuum chamber: AMAT':'AMAT 5500 TxZ Chamber'},{text}]}));
+ const found=reviewedCorpusTerms(doc,digest);
+ assert.equal(found.get('view port'),'觀察窗');
+ assert.equal(found.get('final wipe'),'最後擦拭');
+ assert.equal(found.get('sealing surfaces'),'密封面');
+ assert.equal(found.get('edges of chamber seal'),'腔室密封邊緣');
+ assert.equal(found.get('pump port'),'抽氣口');
+ assert.equal(found.has('ht179080'),false);
+ assert.equal(found.has('ht179080d'),false);
+ const privateLookalike=reviewedCorpusTerms(doc,'1'.repeat(64));
+ assert.equal(privateLookalike.has('final wipe'),false);
+ assert.equal(privateLookalike.has('sealing surfaces'),false);
+ assert.equal(prepareVerifiedPublicExcerpt({documentDigest:'1'.repeat(64),sections:doc,page:3,text}),null);
+ assert.ok(prepareVerifiedPublicExcerpt({documentDigest:digest,sections:doc,page:3,text}));
 });
