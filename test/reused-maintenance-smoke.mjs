@@ -36,10 +36,15 @@ try{
  await expect(p.locator('#save')).toBeVisible();
  for(const id of ['go','stop','page-step','reading','workspace-open','workspace-save','repeat-enabled'])
    await expect(p.locator('#'+id),id+' should not crowd the primary interface').toBeHidden({timeout:1500});
- await p.locator('#result-more > summary').focus();
- await p.keyboard.press('Enter');
+ const resultTools=p.locator('#result-more');
+ const resultSummary=resultTools.locator(':scope > summary');
+ // Native keyboard activation must be directed to the disclosure, not whichever
+ // control received global focus after the dialog closed or the page scrolled.
+ await resultSummary.press('Enter');
+ await expect(resultTools).toHaveJSProperty('open',true);
  await expect(p.locator('#workspace-open')).toBeVisible();
- await p.keyboard.press('Enter');
+ await resultSummary.press('Enter');
+ await expect(resultTools).toHaveJSProperty('open',false);
  await expect(p.locator('#workspace-open')).toBeHidden();
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'The simplified view must fit the mobile viewport');
 
