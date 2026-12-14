@@ -41,3 +41,16 @@ test('text paint occlusion requires identical actual pixels, not a bounding box 
  assert.equal(sameRgba(Uint8ClampedArray.of(180,90,99,255),Uint8ClampedArray.of(180,90,100,255)),false);
  assert.equal(sameRgba([],[]),false);
 });
+
+test('recognition and preview reuse source text geometry with their own margins',async()=>{
+ const {captureSourceTextGeometry,ocrTextBox,previewTextBox}=await import('../src/pdf-image-bounds.mjs');
+ const data=[
+   {str:'Printed label',transform:[10,0,0,10,12,80],width:47,height:10},
+   {str:'   ',transform:[3,0,0,3,59,89],width:3,height:3},
+   {type:'beginMarkedContent'},
+ ];
+ const geometry=captureSourceTextGeometry(data);
+ assert.deepEqual(geometry,[[12,80,47,10]]);
+ assert.deepEqual(geometry.map(ocrTextBox),[[12,77.7,59,90]]);
+ assert.deepEqual(geometry.map(previewTextBox),[[11,77.6,60,90]]);
+});

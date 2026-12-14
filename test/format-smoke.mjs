@@ -322,3 +322,6 @@ try {
 
 // Keep this as part of the existing required offline browser check.
 await import('./ocr-smoke.mjs');
+
+// Exercise the figure commit path inside the existing cross-OS browser job.
+await import("./preview-geometry-smoke.mjs");
