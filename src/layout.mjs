@@ -3,7 +3,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
@@ -228,7 +228,7 @@ async function pdf(buffer,progress,allowOcr,identify){
       for(const line of units){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
-        const can=old&&!isPdfMaintenanceTimeRow(line.text)&&canJoinPdfSupplyRows(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&last.boxes.length<6&&(isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+        const can=old&&!isPdfMaintenanceTimeRow(line.text)&&!/^PM Kit P\/N:/iu.test(line.text)&&canJoinPdfSupplyRows(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&last.boxes.length<6&&(isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
           &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text));
         if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
@@ -680,7 +680,7 @@ async function pdf(buffer,progress,allowOcr,identify){
           await loadRenderedFontNames();
           const styleFont=(size,style)=>(style?.italic?'italic ':'')+(style?.bold?'bold ':'')+font(size);
           if(t.boxes.length===1){
-            const box=t.boxes[0],runs=styledRuns(box),link=pdfTrailingLinkPlan(runs,t.tr);
+            const box=t.boxes[0],runs=styledRuns(box),sku=pdfKitSkuPlan(vectorMarks,box,t.orig,t.tr),link=sku??pdfTrailingLinkPlan(runs,t.tr);
             const part=pdfSupplyAnchor(runs,t.orig,t.tr);
             if(part){
               const tail=runs[part.run],proof=await getTextFreeProof();
@@ -757,7 +757,7 @@ async function pdf(buffer,progress,allowOcr,identify){
                   g.font=styleFont(box.h*ratio,style);g.fillStyle=style.ink;g.textBaseline='alphabetic';
                   g.fillText(link.prefix,.2,ch*.79);
                   if(await stamp(c,{x:inkBox.x,y:box.y-box.h*.22,width:cw/scale,height:ch/scale})){
-                    layout.push({page:s.p,state:'adjusted',reason:'僅套印網址前的譯文，網址與連結位置不動',source:t.orig,translation:t.tr});
+                    layout.push({page:s.p,state:sku?'decoration-aligned':'adjusted',...(sku?{kind:'kit-sku',identifier:sku.code}:{reason:'僅套印網址前的譯文，網址與連結位置不動'}),source:t.orig,translation:t.tr});
                     continue;
                   }
                 }

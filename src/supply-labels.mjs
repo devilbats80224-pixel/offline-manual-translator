@@ -99,6 +99,11 @@ export function readSupplyLabel(input,exactTerms){
  if(/^\*?Applied Materials® and Endura® are registered trademarks of Applied Materials,? Inc\.?$/iu.test(t))return (t.startsWith('*')?'＊':'')+'Applied Materials® 與 Endura® 均為應用材料公司的註冊商標。';
  const kit=t.match(/^(AMAT\s+ENDURA[®™*]?)\s+Degas Chamber PM Kit\s+PM Kit P\/N:\s+([A-Z0-9-]+)$/iu);
  if(kit)return kit[1]+' 除氣腔室保養套件，料號：'+kit[2];
+ const kitName=t.match(/^(AMAT\s+ENDURA[®™*]?)\s+Degas Chamber PM Kit$/iu);
+ if(kitName)return kitName[1]+' 除氣腔室保養套件';
+ const kitNumber=t.match(/^PM Kit P\/N:\s+([A-Z]{2,8}\d[A-Z0-9-]{2,22})$/iu);
+ if(kitNumber)return '料號：'+kitNumber[1];
+
  const withTools=t.match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+)$/iu);
  if(withTools){
   const recovery=withTools[2].match(/\s+Recovery time\s*:\s*(?:(\d+(?:\.\d+)?)\s*hours?\.?)?$/iu);
