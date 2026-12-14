@@ -194,6 +194,16 @@ export function readCleaningCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
  if(/^scrubbing the remaining areas of (?:the )?Degas Heater$/iu.test(t))
    return '刷洗除氣加熱器（Degas Heater）剩下的部位';
+ // A photo caption names an observed action, not a new maintenance instruction.
+ // Unknown components, substances, added qualifications or dwell times miss.
+ const loose=t.match(/^UltraSOLV®? Sponge wiping loose residue on (?:the )?surface of (?:the )?(.+)$/iu);
+ if(loose){const part=cleaningPart(loose[1]);if(part)return '用 UltraSOLV® 清潔海綿擦去'+part+'表面鬆動的殘留物。';}
+ const current=t.match(/^current fab wiper after completely wiping (?:the )?(.+)$/iu);
+ if(current){const part=cleaningPart(current[1]);if(part)return '擦遍'+part+'後，原本使用的晶圓廠擦拭布。';}
+ const staged=t.match(/^(.+?) placed onto (?:the )?protective workstation$/iu);
+ if(staged){const part=cleaningPart(staged[1]);if(part)return '放在有防護措施的工作台上的'+part+'。';}
+ const beforeAfter=t.match(/^(.+?) before\s*(?:&|and)\s*after$/iu);
+ if(beforeAfter){const part=cleaningPart(beforeAfter[1]);if(part)return part+'處理前後。';}
  const saturated=t.match(/^(DI water|IPA|UPW) saturated (.+?) wiping (?:out|down|throughout) (?:the )?(?:entire )?(.+)$/iu);
  if(saturated){
   const fluid=cleaningLiquid(saturated[1]),tool=cleaningTool(saturated[2]),part=cleaningPart(saturated[3]);

@@ -1095,3 +1095,26 @@ test('verified cross-process terms distinguish plating, glass vias and optical m
   assert.equal(terms.get('seed layer'),'種子層');
  }
 });
+
+test('unambiguous maintenance figure descriptions preserve the action and target with zero model calls',async()=>{
+ const noModel=()=>{throw Error('Unexpected inference for an exact figure construction');};
+ for(const [source,zh] of [
+  ['Fig 12: UltraSOLV® Sponge wiping loose residue on surface of preclean chamber.','圖 12：用 UltraSOLV® 清潔海綿擦去預清洗腔室（preclean chamber）表面鬆動的殘留物。'],
+  ['Fig 7b: Current fab wiper after completely wiping transfer chamber.','圖 7b：擦遍傳送腔室（transfer chamber）後，原本使用的晶圓廠擦拭布。'],
+  ['Fig 8: lift ring placed onto protective workstation','圖 8：放在有防護措施的工作台上的升降環（lift ring）。'],
+  ['Fig 9a & 9b: lift ring inserts BEFORE & AFTER','圖 9a、9b：升降環嵌件（lift ring inserts）處理前後。'],
+ ]){
+  const a=await renderText(source,fab,noModel);
+  assert.equal(a.text,zh);
+  assert.equal(a.review,false);
+ }
+ for(const source of [
+  'Fig 22: Never use a sponge to wipe residue from the polished mask.',
+  'Fig 7: Current fab wiper after completely wiping oxygen manifold.',
+  'Fig 8: Lift ring placed onto protective workstation for 20 minutes.',
+ ]){
+  let tried=0;
+  await renderText(source,fab,async()=>{tried++;return '';});
+  assert.ok(tried,source+' must not enter the new caption grammar');
+ }
+});

@@ -55,7 +55,9 @@ try{
   'Insert the HT1732 UltraSOLV® swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater (See Fig 9).',
   'Using DI water, lightly dampen UltraSOLV® sponge and HT4536D 360 grit diamond ScrubPAD. Ensure items are only lightly dampened and not dripping with DI water (See Fig 6).',
  ]){
+  const firstPage=doc.getPageCount()===0;
   const page=doc.addPage([1100,420]);page.drawText(text,{x:40,y:340,size:10,font});
+  if(firstPage)page.drawText('Fig 12: UltraSOLV Sponge wiping loose residue on surface of preclean chamber.',{x:40,y:285,size:10,font});
  }
  const step=await c.newPage();
  await step.goto(url,{timeout:90000});
@@ -88,7 +90,7 @@ try{
  assert.equal(await p.locator('.doc-tab').getAttribute('data-stage'),'ready',await p.locator('#status').textContent());
  await expect(p.locator('#count')).toHaveText('正文 3 / 3');
  assert.equal(await p.evaluate(()=>window.firstProgressivePreviewOffer),'正文 1 / 3','cold automatic preview must open when page 1 is ready, not after the entire file');
- for(const text of ['危害廢棄物袋','HT1732 UltraSOLV® 拭子','不可滴水'])
+ for(const text of ['危害廢棄物袋','HT1732 UltraSOLV® 拭子','不可滴水','表面鬆動的殘留物'])
    await expect(p.locator('#results pre[data-side=translation]').filter({hasText:text})).toHaveCount(1);
  await expect(p.locator('#progress')).toHaveAttribute('data-procedure-hits','3');
  await expect(p.locator('#progress')).toHaveAttribute('data-memory-hits','0');
