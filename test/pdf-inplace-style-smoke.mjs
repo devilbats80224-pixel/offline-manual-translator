@@ -40,3 +40,5 @@ try{
 await import("./pdf-maintenance-timing-smoke.mjs");
 
 await import("./pdf-kit-underline-smoke.mjs");
+
+await import("./pdf-ui-tab-ink-smoke.mjs");
