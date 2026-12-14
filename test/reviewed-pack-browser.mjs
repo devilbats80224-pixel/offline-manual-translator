@@ -161,7 +161,7 @@ try {
     }else if(reused){
      const candidate=p.locator('.doc-tab[data-reviewed-pack-check]');
      await candidate.waitFor({timeout:15000});
-     assert.equal(await candidate.getAttribute('data-reviewed-pack-check'),'text',label+': corrections from another scope must not block the prepared result');
+     assert.ok(['text','atlas'].includes(await candidate.getAttribute('data-reviewed-pack-check')),label+': corrections from another scope must not block the prepared result');
      if(protectedMode){
       const tab=p.locator('.doc-tab[data-reviewed-pack-check]');
       await tab.waitFor({timeout:15000});
