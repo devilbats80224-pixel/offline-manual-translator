@@ -1,6 +1,47 @@
 // Short, independently reviewed lexical entries. No manual pages or operation recipes.
 const groups=[
 [
+ "lam-2300-exelan-graphite-electrode",
+ "^LAM 2300 EXELAN FLEX(?: OXIDE ETCH)?$",
+ "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-2300-electrode.pdf",
+ {
+  "lam 2300 exelan flex": "LAM 2300 EXELAN FLEX",
+  "graphite electrode": "石墨電極",
+  "oxide etch graphite electrode": "氧化物蝕刻用石墨電極",
+  "after scotchbrite": "用 Scotch-Brite 清潔後",
+  "after diamond scrubpad": "用鑽石研磨墊（Diamond ScrubPAD）清潔後",
+  "scotchbrite": "Scotch-Brite"
+ },
+ {
+  "sha256": "1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82",
+  "pages": {
+   "lam 2300 exelan flex": [
+    1
+   ],
+   "graphite electrode": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "oxide etch graphite electrode": [
+    1,
+    2
+   ],
+   "after scotchbrite": [
+    1
+   ],
+   "after diamond scrubpad": [
+    1
+   ],
+   "scotchbrite": [
+    1
+   ]
+  }
+ }
+],
+[
  "penn-profilm3d-met05-v1",
  "^Filmetrics Profilm3D White Light Interferometer$",
  "https://repository.upenn.edu/handle/20.500.14332/45917",
@@ -875,8 +916,10 @@ export function reviewedCorpusTerms(sections){
   (sections[4]?.units??[]).some(u=>/\bFS206\s+ScrubCLEAN\b/iu.test(u.text??''));
  const pennCover=(sections?.[0]?.units??[]).slice(0,8).map(u=>String(u.text??'').normalize('NFKC').replace(/\s+/gu,' ').trim());
  const pennProfilmRev=sections?.length===10&&pennCover.includes('Filmetrics Profilm3D White Light Interferometer')&&pennCover.includes('(MET-05)')&&pennCover.includes('Version 1.0.0, Updated 4/19/2023');
+ const lamGraphiteHeading=cmpCover.some((h,i)=>/^LAM 2300 EXELAN FLEX$/iu.test(h)&&/^OXIDE ETCH GRAPHITE ELECTRODE$/iu.test(cmpCover[i+1]??''));
+ const lamGraphiteEdition=sections?.length===5&&lamGraphiteHeading&&(sections[1].units??[]).slice(0,10).some(u=>/^LAM 2300 EXELAN GRAPHITE ELECTRODE PM PROCEDURE:?$/iu.test(String(u.text??'').normalize('NFKC').trim().replace(/\s+/gu,' ')));
  const reference=/^(?:see also|related(?: equipment| models?)?|other (?:equipment|models?)|compatible with|reference(?: only)?)(?:\b|:)/iu;
- for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&(id!=='amat-cmp-tungsten-oxide'||cmpGuide)&&(id!=='penn-profilm3d-met05-v1'||pennProfilmRev)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
+ for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&(id!=='amat-cmp-tungsten-oxide'||cmpGuide)&&(id!=='penn-profilm3d-met05-v1'||pennProfilmRev)&&(id!=='lam-2300-exelan-graphite-electrode'||lamGraphiteEdition)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
    !(id==='amat-hdp'&&/\b(?!200\s*mm\b)\d{2,4}\s*mm\b/iu.test(h))&&new RegExp(rule,'iu').test(h)))ids.add(id);
  if(ids.size!==1)return new Map();
  const [id]=ids,seen=new Map(),conflicts=new Set();
