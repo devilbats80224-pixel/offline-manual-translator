@@ -161,7 +161,7 @@ const finished=j=>!!j?.doc && !j.error && j.sections.length===j.doc.sections.len
 const ocrReady=j=>Boolean(j?.doc?.scanIllustrations && j.imageSections?.length===j.doc.sections.length);
 const awaitingImages=j=>Boolean(j?.autoOcr&&!ocrReady(j));
 const previewReadyCount=j=>!j?.doc?.renderComparison?0:j.doc.hasEnglish===false?(j.imageSections?.length??0):j.sections.length;
-const previewPageWaitingForImages=(j,p)=>Boolean(j?.autoOcr&&!j.verifiedFigurePreview?.has(p)&&((j.imageGlossary!==j.glossary)||(j.imageSections?.length??0)<p));
+const previewPageWaitingForImages=(j,p)=>Boolean(j?.autoOcr&&j.doc.illustratedPages.includes(p)&&!j.reviewedPhotoOnly?.has(p)&&!j.verifiedFigurePreview?.has(p)&&((j.imageGlossary!==j.glossary)||(j.imageSections?.length??0)<p));
 function previewPartial(j,p){
  if(!finished(j))return '這是目前頁面；其餘頁面尚未全部處理。'+(previewPageWaitingForImages(j,p)?'本頁圖中文字仍在處理，先保留原圖。':'');
  if(!awaitingImages(j))return '';
@@ -179,7 +179,10 @@ function refreshPdfPreviewProgress(j){
   const page=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
   if(stage.dataset.ready!=='true'||stage.dataset.page!==String(page))return;
   const hasImages=String(!previewPageWaitingForImages(j,page));
-  if(stage.dataset.imagesReady!==hasImages){void renderComparisonPage();return;}
+  if(stage.dataset.imagesReady!==hasImages){
+    if(stage.dataset.updating!=='true')void renderComparisonPage({preserveVisible:true});
+    return;
+  }
   $('pdf-compare-note').textContent=previewPartial(j,page)+(stage.dataset.pageNote??'');
 }
 function offerProgressivePreview(j){
@@ -512,12 +515,20 @@ function exportResult(j){
   }
   return j.compareExport.promise;
 }
-async function renderComparisonPage(){
+async function renderComparisonPage({preserveVisible=false}={}){
   const j=compareJob,ticket=++compareTicket,p=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
   if(!j||p<1||p>previewReadyCount(j))return;
   const imagesReady=!previewPageWaitingForImages(j,p);
-  stage.dataset.ready='false';delete stage.dataset.page;setRegionMode(false);
-  $('pdf-compare-note').textContent='正在本機準備第 '+p+' 頁…';
+  const retain=preserveVisible&&stage.dataset.ready==='true'&&stage.dataset.page===String(p);
+  if(retain){
+    stage.dataset.updating='true';
+    $('pdf-compare-note').textContent='本頁正文已顯示，正在加上圖中文字。';
+  }else{
+    delete stage.dataset.updating;
+    if(stage.dataset.ready!=='false')stage.dataset.ready='false';
+    delete stage.dataset.page;setRegionMode(false);
+    $('pdf-compare-note').textContent='正在本機準備第 '+p+' 頁…';
+  }
   try{
     const allocate=()=>[document.createElement('canvas'),document.createElement('canvas')];
     const frame=j.reviewedAtlas?null:await getPdfDirectPreview(j,p,allocate).catch(()=>null);
@@ -531,7 +542,8 @@ async function renderComparisonPage(){
       cs[i].id=id;$(id).replaceWith(cs[i]);
     }
     stage.dataset.renderPath=j.reviewedAtlas?'reviewed-atlas':pdf.direct?'direct':'pdf';
-    stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
+    if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
+    delete stage.dataset.updating;
     const marks=(pdf.layout??[]).filter(q=>q.page===p&&q.state.startsWith('manual-image-caption'));
     const placed=marks.filter(q=>q.state==='manual-image-caption').length,unplaced=marks.length-placed;
     const kept=j.keptOriginalByPage?.[p-1]??0;
@@ -545,7 +557,8 @@ async function renderComparisonPage(){
     $('pdf-compare-note').textContent=previewPartial(j,p)+stage.dataset.pageNote;
     setButtons();
     if(imagesReady===previewPageWaitingForImages(j,p))refreshPdfPreviewProgress(j);
-  }catch(e){if(ticket===compareTicket)$('pdf-compare-note').textContent='無法顯示對照：'+e.message;}
+  }catch(e){if(ticket===compareTicket){delete stage.dataset.updating;$('pdf-compare-note').textContent=(retain?'已保留本頁正文，圖字暫未更新：':'無法顯示對照：')+e.message;}}
+  finally{if(ticket===compareTicket)delete stage.dataset.updating;}
 }
 function openPdfPreview(j,{automatic=false}={}){
   if(j!==current||loading||!previewReadyCount(j))return;
