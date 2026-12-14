@@ -54,14 +54,38 @@ export async function reviewedPdfPageProof(file){
    for(const k of v.keys().sort((a,b)=>a.toString()<b.toString()?-1:a.toString()>b.toString()?1:0))if(!ignored.has(k.toString()))out.push([k.toString(),await node(v.get(k),depth+1)]);
    return out;
   }
+  // Only unambiguous passive links. Preserve their original location and
+  // destination in the fingerprint; never call the destination here.
+  function passiveLink(a){
+   if(!(a instanceof PDFDict)||a.lookup(N('Subtype'))?.toString()!=='/Link')return false;
+   const allowed=new Set(['/A','/BS','/Border','/H','/Rect','/Subtype','/Type','/F']);
+   if(!a.keys().every(k=>allowed.has(k.toString())))return false;
+   const r=a.lookup(N('Rect'));
+   if(!(r instanceof PDFArray)||r.size()!==4||!r.asArray().every(v=>v instanceof PDFNumber&&Number.isFinite(v.asNumber())))return false;
+   const act=a.lookup(N('A'));
+   if(!(act instanceof PDFDict)||act.keys().length!==2||act.lookup(N('S'))?.toString()!=='/URI'||!act.has(N('URI')))return false;
+   const raw=act.lookup(N('URI'));
+   if(!(raw instanceof PDFString||raw instanceof PDFHexString))return false;
+   const value=raw.decodeText();
+   if(value.length>1024||/[^\x21-\x7e]/u.test(value))return false;
+   if(/^mailto:[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,20}$/iu.test(value))return true;
+   if(!/^https?:\/\//iu.test(value))return false;
+   try{
+    const url=new URL(value);
+    return Boolean(url.hostname&&!url.username&&!url.password);
+   }catch{return false;}
+  }
   const layers=await hash(encode(await node(pdf.catalog.get(N('OCProperties')),0)));
   const keys=[];
   for(const page of pages){
    const annotations=page.node.lookup(N('Annots'));
-   if(annotations&&(!(annotations instanceof PDFArray)||annotations.size()>0)||page.node.has(N('AA')))return null;
+   if(annotations&&(!(annotations instanceof PDFArray)||annotations.size()>32)||page.node.has(N('AA')))return null;
+   if(annotations?.size()>0&&!annotations.asArray().every(v=>passiveLink(pdf.context.lookup(v))))return null;
    const values=[page.getMediaBox(),page.getCropBox(),page.getRotation().angle];
    for(const n of ['Contents','Group','UserUnit','BleedBox','TrimBox','ArtBox'])values.push(await node(page.node.get(N(n)),0));
    values.push(await node(page.node.Resources(),0));
+   // Keep unchanged proof values for every existing annotation-free pack.
+   if(annotations?.size()>0)values.push(['passive-links-v1',await node(annotations,0)]);
    keys.push(await hash(encode(['reviewed-decoded-page-v1',layers,values])));
   }
   return keys;
