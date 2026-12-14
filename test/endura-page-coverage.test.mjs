@@ -95,3 +95,44 @@ test('known cleaning grammar applies to unseen manuals without a model-name matc
   assert.equal((await renderText(s,new Map(),model,ctx)).untranslated,true);
  }
 });
+
+test('coordinated cleaning actions translate all roles and preserve the repeat range and grit levels',async()=>{
+ const done=async s=>(await renderText(s,new Map(),async()=>null,{documentMaintenanceContext:true})).text;
+ assert.match(await done('After scrubbing entire front side of the graphite electrode with the 180 Grit Diamond ScrubPAD, using the same technique described above, repeat steps 5 – 9 using the 400 Grit Diamond ScrubPAD'),/180 號.*正面.*400 號.*步驟 5～9/u);
+ assert.match(await done('In conjunction with using the Grit Diamond ScrubPAD, continue to rinse off the outer electrode with DI water (See Fig 17)'),/研磨墊刷洗時.*去離子水沖洗外電極.*17/u);
+ assert.match(await done('Fig 2: Pulling the UltraSOLV® Foam Wiper across the electrode'),/圖 2.*UltraSOLV.*擦過電極/u);
+ const wrong='After scrubbing entire front side of the graphite electrode with the 180 Grit Diamond ScrubPAD, using the same technique described above, repeat steps 5 – 9 using the 400 Grit Diamond ScrubPAD unless the shield is loose';
+ assert.equal((await renderText(wrong,new Map(),async()=>null,{documentMaintenanceContext:true})).untranslated,true);
+});
+
+test('numeric step references and conditional deposition branches are kept in order',async()=>{
+ const report=async s=>(await renderText(s,new Map(),async()=>null)).text;
+ assert.equal(await report('29. Repeat step 8, 5 and 7 until you are done.'),'29. 依序重複步驟 8、5、7，直到完成。');
+ assert.equal(await report('c: If you have more depositions run the one from step 6.'),'c: 如果還有下一次鍍膜，執行步驟 6 所用的程序。');
+ const unsafe='c: If you have more depositions run the one from step 6 unless the load lock is open.';
+ assert.equal((await renderText(unsafe,new Map(),async()=>null)).untranslated,true);
+});
+
+test('page counts cannot certify a bilingual draft, and labels are not counted as leaked instructions',async()=>{
+ const {untranslatedParagraphs}=await import('../src/core.mjs');
+ const lines=['Ensure to rinse the cover with water.','Use the sponge to remove debris from the belt.','UltraSOLV Foam Wiper','HT4790-5'];
+ const result=[lines[0],'USE THE 海綿（Sponge） TO REMOVE DEBRIS FROM THE 研磨帶（Belt）。',lines[2],lines[3]];
+ assert.deepEqual(untranslatedParagraphs([{lines,result}]),[{section:1,unit:1},{section:1,unit:2}]);
+ assert.deepEqual(untranslatedParagraphs([{lines,result:['務必用水沖洗外蓋。','用海綿清掉研磨帶上的碎屑。',lines[2],lines[3]]}]),[]);
+});
+
+test('PDF styled quantity warnings retain the exact limit and do not consume the figure reference',()=>{
+ const runs=[{text:'DO NOT USE MORE THAN 2 ULTRASOLV® FOAM WIPERS',bold:true},{text:'(See Fig 8)'}];
+ const exact='無塵泡棉擦拭片（ULTRASOLV® FOAM WIPERS）不得超過 2 片（見圖 8）。';
+ assert.equal(pdfEmphasisPlan(runs,exact)?.spans[0]?.target,'無塵泡棉擦拭片（ULTRASOLV® FOAM WIPERS）不得超過 2 片');
+ assert.equal(pdfEmphasisPlan(runs,exact.replace('2 片','3 片')),null);
+});
+
+test('mixed duration and consumable runs bind to translated spans, regardless of ordering',()=>{
+ const plan=pdfEmphasisPlan([
+  {text:'<30 Minutes',bold:true},{text:'using Diamond ScrubPADS & DI water'},
+  {text:'ABLE TO REMOVE MUCH',bold:true},{text:'MORE DEPOSITION',bold:true},{text:'BUILDUP WITH DIAMOND SCRUBPADS',bold:true},
+ ],'用鑽石研磨墊和去離子水清潔，耗時少於 30 分鐘；可刷除更多累積的沉積物。');
+ assert.equal(plan?.base.bold,true);
+ assert.deepEqual(plan?.spans.map(x=>x.target),['用鑽石研磨墊和去離子水清潔']);
+});

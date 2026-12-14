@@ -765,7 +765,9 @@ async function pdf(buffer,progress,allowOcr,identify){
             }
           }
           const allowHighlight=/^Interval:\s+ABLE TO EXTEND CHAMBER PM OUT \d+(?:\.\d+)?X to \d+(?:\.\d+)?X CURRENT INTERVAL$/iu.test(t.orig)
-            && /^(保養週期：?)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr);
+            && /^(保養週期：?)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr)
+            || /^<\s*\d{1,3} minutes using diamond scrubpads®?\s*&\s*di water able to remove much more deposition buildup with diamond scrubpads®?$/iu.test(t.orig)
+               && /^用鑽石研磨墊和去離子水清潔，耗時少於 \d{1,3} 分鐘；可刷除更多累積的沉積物。$/u.test(t.tr);
           let emphasis=t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr):null;
           const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
           let inlineMarks=[];

@@ -361,6 +361,21 @@ export async function verifySavedProcedure(source,candidate,terms,options={}){
    return result.verifiedProcedure===true&&result.text===candidate;
  }catch{return false;}
 }
+// Audit on final output, independently of page-complete counters. This is
+// an exception detector, not a claim that a model translation is correct.
+export function untranslatedParagraphs(sections){
+ const out=[];
+ for(const [si,s] of sections.entries())for(const [ui,source] of (s.lines??[]).entries()){
+  const candidate=s.result?.[ui]??'';
+  const words=source.match(/[A-Za-z]+/gu)??[];
+  const action=/\b(?:ensure|must|do|never|allow|run|close|use|repeat|scrub|wipe|rinse|clean|place|remove|check|install|wait|verify|press|until|before|after)\b/iu;
+  if(s.unresolved?.[ui]||words.length>=4&&action.test(source)&&
+    (!/\p{Script=Han}/u.test(candidate)||translationIssues(source,candidate,true).includes('english-clause-left'))){
+   out.push({section:si+1,unit:ui+1});
+  }
+ }
+ return out;
+}
 export function draftSuffix(sections,overflowCount){
   if(overflowCount)return '_繁中_有待排版';
   return sections.some(x=>x.review)?'_繁中_待校對':'_繁中';

@@ -16,7 +16,7 @@ import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefe
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice} from './image-review.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout} from './layout.mjs';
@@ -1110,10 +1110,12 @@ $('save').onclick=async()=>{
     const out=await exportResult(j);j.overflow=out.overflow??[];j.layout=out.layout??[];
     const ext=j.file.name.split('.').at(-1).toLowerCase();
     const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
-    const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
+    const gaps=untranslatedParagraphs(j.sections);
+    const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':gaps.length?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
-    if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
+    if(gaps.length)status('已匯出待補譯版：另核對到 '+gaps.length+' 段譯文未完成。不能把處理完的頁數當成完整中文。');
+    else if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
     if(j.protected)status($('status').textContent+' '+j.protected+' 處操作指令保留英文；中英閱讀版可對照。');
     if(imageNotice)status($('status').textContent+' '+imageNotice);
   }catch(e){status('匯出失敗：'+e.message,true);}

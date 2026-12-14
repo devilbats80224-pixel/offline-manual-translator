@@ -129,5 +129,9 @@ export function isPdfTechnicalPhraseContinuation(prior,next){
  if(dy<prior.h*.65||dy>prior.h*1.7||Math.abs(prior.h-next.h)>2.5)return false;
  const a=prior.text.trim(),b=next.text.trim(),dx=prior.x-next.x;
  if(Math.abs(dx)<=4&&/^fig(?:ure)?s?\.?\s+\d[^:]{0,25}:\s*lightly dampening\b.+\bwith DI$/iu.test(a)&&/^water\.?$/iu.test(b))return true;
+ if(Math.abs(dx)<=110&&/^•\s*use IPA with MiraWIPES®?\s+and MiraSWABS®?\s+and wipe$/iu.test(a)&&/^down remaining chamber parts and chamber body\.?$/iu.test(b))return true;
+ if(Math.abs(dx)<=45&&/^•\s*follow application note for cleaning hot plate$/iu.test(a)&&/^assembly\.?$/iu.test(b))return true;
+ if(Math.abs(dx)<=45&&/^fig(?:ure)?\.?\s+\d+:\s+outer electrode in ultrasonic$/iu.test(a)&&/^sink\.?$/iu.test(b))return true;
+ if(Math.abs(dx)<=80&&/\bparticle problems$/iu.test(a)&&/^associated with trying to clean with ScotchBrite®?\.?$/iu.test(b))return true;
  return dx>=-4&&dx<=260&&/^as this step is performed more$/iu.test(a)&&/^frequently, the pm will become easier\.?$/iu.test(b);
 }
