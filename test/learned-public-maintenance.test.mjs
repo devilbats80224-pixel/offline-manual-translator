@@ -43,3 +43,25 @@ test('rejects a tempting glossary overlap in an unrelated domain and an uncorrob
  assert.ok(!weak?.learned?.length);
  assert.equal(research.preflightPublicMaintenanceQuery('0'.repeat(64),entry.sections),null);
 });
+
+test('a newly encountered vacuum seal is checked and reused only for eligible etch manuals',async()=>{
+ const source=[{p:1,units:[{text:'Semiconductor plasma etch chamber: inspect the vacuum seal.'}]}];
+ const nextSource=[{p:1,units:[{text:'Check the vacuum seal of the metal etch chamber.'}]}];
+ const otherUse=[{p:1,units:[{text:'Check the vacuum seal of a leather dye boiler.'}]}];
+ const [entry]=research.preflightPublicMaintenanceQueries(first,source);
+ assert.equal(entry?.discoverTerm,'vacuum seal','The verified public source must queue both vacuum words as one term');
+ const calls=[];
+ const found=await research.researchVerifiedPublicExcerpt(entry,async(url,opts)=>{
+  calls.push([new URL(url).searchParams.get('query.bibliographic'),opts.method,opts.body,opts.referrerPolicy]);
+  return new Response(JSON.stringify({message:{items:[{
+   DOI:'10.1016/s1350-4789(96)80021-3',title:['Protective collar for a vacuum seal in a plasma etch reactor']
+  }]}}),{headers:{'content-type':'application/json'}});
+ });
+ assert.deepEqual(calls,[['vacuum seal semiconductor wafer plasma etch','GET',undefined,'no-referrer']]);
+ assert.deepEqual(found?.learned,[{en:'vacuum seal',row:134350,scope:'semiconductor-plasma-etch'}]);
+ const restored=research.cleanPublicResearch(JSON.parse(JSON.stringify([found])));
+ assert.equal(research.applyCorroboratedPublicTerms(next,nextSource,restored).get('vacuum seal'),'真空密封');
+ assert.equal(research.applyCorroboratedPublicTerms(next,otherUse,restored).has('vacuum seal'),false);
+ assert.deepEqual(research.preflightPublicMaintenanceQueries('0'.repeat(64),source),[]);
+ assert.deepEqual(research.preflightPublicMaintenanceQueries(next,otherUse),[]);
+});
