@@ -1,3 +1,4 @@
+import {researchOemContext} from './oem-context-source.mjs';
 import {applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
 export function initPublicCatalog($){
  let rows=[],manualHistory=[],busy=false,currentSections=null;
@@ -28,6 +29,11 @@ export function initPublicCatalog($){
   if(currentSections===sections)return;
   for(const [field,value] of fromDocument)if(field.value===value)field.value='';
   fromDocument.clear();currentSections=sections;showManuals(suggestPublicQueries(sections).models);suggest();
+  const records=researchOemContext(sections),target=$('oem-context-sources');
+  target.hidden=!records.length;
+  target.replaceChildren(...records.map(row=>{
+   const item=document.createElement('li');item.append(link(row.url,row.title),'：'+row.description);return item;
+  }));
  };
  const paint=()=>{suggest();
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
