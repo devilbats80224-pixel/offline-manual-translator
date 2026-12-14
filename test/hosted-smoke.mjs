@@ -63,7 +63,8 @@ try{
  assert.match(await names.textContent(),/Wilshire 污染管制部.*職能翻譯/u);
  assert.match(await page.locator('#reference-procedures').textContent(),/先刷洗再擦拭/u);
  assert.match(await page.locator('#reference-procedures').textContent(),/清潔研磨墊或研磨帶.*不帶入別份手冊的料號或號數/u);
- for(const id of ['repeat-enabled','learning-collect','memory-enabled']){
+ assert.equal(await page.locator('#memory-enabled').isChecked(),true,'已校對的原句與譯文：全新瀏覽器預設應勾選，實際未勾選');
+ for(const id of ['repeat-enabled','learning-collect']){
    assert.equal(await page.locator('#'+id).isChecked(),false,'Fresh hosted use must not save document text by default: '+id);
  }
  const bmp=await page.evaluate(()=>{
@@ -120,14 +121,28 @@ try{
  assert.ok(placement.box[3]<placement.anchor[1],'Caption should be outside the original figure');
 
  assert.deepEqual(await privateKeys(page),[],'Default session must not retain source filename, text or OCR');
- await page.locator('#memory-import').setInputFiles({name:'room-only.json',mimeType:'application/json',
-   buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{scope:'fab',source:'The transparent cover stays in its original position.',translation:'透明外蓋保持原位。'}]}))});
- await page.waitForFunction(()=>document.getElementById('memory-status').textContent.length>0,null,{timeout:8000});
- assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
- assert.deepEqual(await privateKeys(page),[],'A manual import without opt-in must remain session-only');
-
+ const correction={scope:'fab',source:'The transparent cover stays in its original position.',translation:'透明外蓋保持原位。'};
+ const importCorrection=async()=>{
+   await page.locator('#memory-import').setInputFiles({name:'room-only.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[correction]}))});
+   await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'),null,{timeout:8000});
+ };
+ const correctionKey='paperflow.private-corrections.v1';
+ await importCorrection();
+ assert.deepEqual(await privateKeys(page),[correctionKey],'Only the deliberately added bilingual correction may be retained');
+ const stored=JSON.parse(await page.evaluate(key=>localStorage.getItem(key),correctionKey));
+ assert.deepEqual(stored.items.map(({source,translation})=>({source,translation})),[{source:correction.source,translation:correction.translation}]);
  page=await reopen();
- assert.deepEqual(await privateKeys(page),[],'No document-derived records may survive a real browser restart');
+ assert.equal(await page.locator('#memory-enabled').isChecked(),true);
+ assert.deepEqual(await privateKeys(page),[correctionKey],'Verified pairs survive real browser restart on this device');
+ await page.locator('#memory-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+ await page.locator('#memory-clear').evaluate(el=>el.click());
+ await importCorrection();
+ assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
+ assert.deepEqual(await privateKeys(page),[],'A manual import with memory disabled must remain session-only');
+ page=await reopen();
+ assert.equal(await page.locator('#memory-enabled').isChecked(),false,'Explicit off must beat the new default after browser restart');
+ assert.deepEqual(await privateKeys(page),[],'Session-only document data must not survive a real browser restart');
  assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
  await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
  await select(page,'explicit-repeat-opt-in.pdf',input);
@@ -255,10 +270,10 @@ try{
   assert.match(await page.locator('#chamber-context').innerText(),role,name);
   assert.match(await page.locator('#results').innerText(),expected,name);
  }
- assert.deepEqual(paths,Array.from({length:8},()=>({method:'GET',path:'/offline-manual-translator/'})));
+ assert.deepEqual(paths,Array.from({length:9},()=>({method:'GET',path:'/offline-manual-translator/'})));
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
- console.log(process.platform+' hosted subpath: default no-save across browser restart; offline OCR, preview, download, opt-in reopen and clear passed');
+ console.log(process.platform+' hosted subpath: approved pairs only by default; browser restart and explicit off; offline OCR, preview, download, opt-in reopen and clear passed');
 }finally{
  try{await ctx?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
 }

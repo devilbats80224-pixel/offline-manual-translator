@@ -113,9 +113,10 @@ try{
  assert.match(await pg.locator('#region-translation').inputValue(),/除氣加熱器（Degas Heater）/u);
  await pg.locator('#region-source').fill('Inspect the chamber with a lamp.');
  await pg.locator('#region-translation').fill('用照明燈檢查腔室。');
+ await pg.locator('#memory-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  await pg.locator('#region-remember').click();
  assert.match(await pg.locator('#region-status').textContent(),/本次已記住.*未保存到瀏覽器/u);
- assert.equal(await pg.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Region correction is session-only by default');
+ assert.equal(await pg.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Region correction is session-only after explicitly disabling memory');
  await openAdvanced(pg,'memory-options');
  const exp=pg.waitForEvent('download');await (await openAdvanced(pg,'memory-export')).click();
  const memory=await readFile(await (await exp).path());
@@ -126,9 +127,10 @@ try{
  other.on('request',r=>{if(/^https?:/u.test(r.url()))net.push(r.url());});
  await migrated.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
  assert.match(await migrated.locator('#memory-count').textContent(),/0 筆/u);
+ await migrated.locator('#memory-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  await migrated.locator('#memory-import').setInputFiles({name:'checked.json',mimeType:'application/json',buffer:memory});
  await migrated.waitForFunction(()=>document.getElementById('memory-count').textContent.includes('1 筆'));
- assert.equal(await migrated.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Imported correction is not retained by default');
+ assert.equal(await migrated.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Imported correction stays in the tab when memory is off');
  const next=await PDFDocument.create(),p=next.addPage([480,260]),f=await next.embedFont(StandardFonts.Helvetica);
  p.drawText('AMAT ENDURA PVD DEGAS CHAMBER PM PROCEDURE:',{x:25,y:220,size:10,font:f});
  p.drawText('Inspect the chamber with a lamp.',{x:35,y:120,size:15,font:f});

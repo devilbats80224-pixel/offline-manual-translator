@@ -64,18 +64,18 @@ const localCache=new Map();
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
 const chamberScopeFor=j=>scopeFor(j)==='fab'?j?.contextChamber?.scope??null:null;
 const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?.includes(':')?j.correctionScope:fileCorrectionScope(scopeFor(j),j?.doc?.fileDigest);
-// A fresh browser never retains or reads document-derived text unless the
-// owner opts in for that specific feature. Imported corrections are usable in
-// this tab regardless; they are not saved by merely importing them.
-function storageOption(id,key){
+// Only manually verified corrections default to local persistence. Explicit
+// choices override defaults; automated OCR and learning data remain opt-in.
+function storageOption(id,key,{defaultEnabled=false}={}){
  const checkbox=$(id), pref=key+'.enabled';
- try{checkbox.checked=localStorage.getItem(pref)==='on';}catch{checkbox.checked=false;}
+ try{const saved=localStorage.getItem(pref);checkbox.checked=saved===null?defaultEnabled:saved==='on';}
+ catch{checkbox.checked=false;}
  return {checkbox, write(){try{localStorage.setItem(pref,checkbox.checked?'on':'off');}catch{}}};
 }
 function loadOptIn(key,parse){
  try{const stored=localStorage.getItem(key);return stored?parse(stored):[];}catch{return [];}
 }
-const memoryOption=storageOption('memory-enabled',memoryKey), learningOption=storageOption('learning-collect',learningKey);
+const memoryOption=storageOption('memory-enabled',memoryKey,{defaultEnabled:true}), learningOption=storageOption('learning-collect',learningKey);
 let corrections=memoryOption.checkbox.checked?loadOptIn(memoryKey,readCorrections):[];
 let learning=learningOption.checkbox.checked?loadOptIn(learningKey,readLearningQueue):[],learningDirty=false;
 const learningLabels={
