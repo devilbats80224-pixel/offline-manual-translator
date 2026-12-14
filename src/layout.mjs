@@ -524,7 +524,7 @@ async function pdf(buffer,progress,allowOcr,identify){
           if(x<0||y<0||rw<1||rh<1||x+rw>p.proof.width||y+rh>p.proof.height)return null;
           return pdfInk(p.context.getImageData(x,y,rw,rh).data,p.clean.context.getImageData(x,y,rw,rh).data);
         }
-        async function colorPlan(boxes,tr,scale,{perRun=false}={}){
+        async function colorPlan(boxes,tr,scale,{perRun=false,source}={}){
           const p=await getTextFreeProof();if(!p)return null;
           const colors=[];
           const nearInk=(ink)=>{
@@ -563,7 +563,7 @@ async function pdf(buffer,progress,allowOcr,identify){
               result.push({...run,text:paired[1],ink:nearInk(labelInk)},{...run,text:paired[2],ink:nearInk(codeInk)});
             }
           }
-          return pdfEmphasisPlan(result,tr,{singleLine:boxes.length===1});
+          return pdfEmphasisPlan(result,tr,{singleLine:boxes.length===1,source});
         }
         async function styleAt(box,w,h,scale,emphasis){
           const p=await getTextFreeProof();if(!p)return null;
@@ -769,8 +769,8 @@ async function pdf(buffer,progress,allowOcr,identify){
             && /^(保養週期：?)(?=可延長至目前的 \d+(?:\.\d+)?[～~]\d+(?:\.\d+)? 倍。$)/u.test(t.tr)
             || /^<\s*\d{1,3} minutes using diamond scrubpads®?\s*&\s*di water able to remove much more deposition buildup with diamond scrubpads®?$/iu.test(t.orig)
                && /^用鑽石研磨墊和去離子水清潔，耗時少於 \d{1,3} 分鐘；可刷除更多累積的沉積物。$/u.test(t.tr);
-          const tabInk=t.boxes.length===1&&pdfTabInkPair(styledRuns(t.boxes[0]),t.tr);
-          let emphasis=tabInk?await colorPlan(t.boxes,t.tr,scale,{perRun:true}):
+          const tabInk=t.boxes.length===1&&pdfTabInkPair(styledRuns(t.boxes[0]),t.tr,t.orig);
+          let emphasis=tabInk?await colorPlan(t.boxes,t.tr,scale,{perRun:true,source:t.orig}):
             t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr,{singleLine:t.boxes.length===1}):null;
           if(tabInk&&(!emphasis?.base.ink||emphasis.spans.some(x=>!x.ink))){
             const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',
@@ -844,7 +844,7 @@ async function pdf(buffer,progress,allowOcr,identify){
           }
           let styles=await checkStyles();
           if(styles.some(x=>!x)){
-            const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(tabInk)});
+            const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(tabInk),source:t.orig});
             if(exactColor){
               emphasis=exactColor;glyphs=styledAtoms(compact?compactPdfHeading(t.orig,t.tr):t.tr);found=false;fit();
               if(found)styles=await checkStyles();

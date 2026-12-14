@@ -51,20 +51,20 @@ const emphasisPhrases=new Map([
 ]);
 // Both ends of an in-place tab translation must identify the same single
 // quoted UI label. Only this special form requires segmented ink verification.
-export function pdfTabInkPair(runs,translation){
+export function pdfTabInkPair(runs,translation,source){
  if(!runs.length||runs.some(r=>!r||typeof r.text!=='string'))return null;
- const input=runs.map(r=>r.text).join(' ').replace(/\s+/gu,' ').trim();
+ const input=(source??runs.map(r=>r.text).join(' ')).replace(/\s+/gu,' ').trim();
  const command=input.match(/^(?:(\d{1,3}[.)])\s+)?(?:click(?: on)?|select) (?:the )?[“"]\s*([A-Za-z][A-Za-z0-9 /&-]{1,53}?)\s*[”"]\s*tab[.]?$/iu);
  const output=translation.match(/^(?:(\d{1,3}[.)])\s+)?點選「([\p{Script=Han}][\p{Script=Han}0-9 ／/、-]{0,27}（([A-Za-z0-9 /&-]{2,54})）)」頁籤。$/u);
  return command&&output&&command[1]===output[1]&&command[2]===output[3]?{name:command[2],target:output[2]}:null;
 }
-export function pdfEmphasisPlan(runs,translation,{singleLine=false}={}){
+export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
  if(!runs.length||runs.some(x=>!x||typeof x.text!=='string'))return null;
  const clean=runs.filter(x=>/[\p{L}\d]/u.test(x.text));
  if(!clean.length)return null;
  const style=x=>({bold:Boolean(x.bold),italic:Boolean(x.italic),...(x.ink?{ink:x.ink}:{})});
  const same=(a,b)=>a.bold===b.bold&&a.italic===b.italic&&a.ink===b.ink;
- const tab=singleLine?pdfTabInkPair(runs,translation):null;
+ const tab=singleLine?pdfTabInkPair(runs,translation,source):null;
  if(tab){
    const exact=clean.filter(r=>r.text.trim()===tab.name);
    const neighbors=clean.filter(r=>r.text.trim()!==tab.name);

@@ -23,6 +23,8 @@ test('an unambiguous bilingual UI label preserves its original blue and bold ink
  const heavy={bold:true,italic:false,ink:'rgb(24, 112, 191)'};
  const runs=[{text:'6. Click on the “',...normal},{text:label,...heavy},{text:'” tab',...normal}];
  assert.deepEqual(pdfEmphasisPlan(runs,target,{singleLine:true}),{base:normal,spans:[{target:'曲線顯示選項（'+label+'）',...heavy}]});
+ const withoutClosingQuote=[runs[0],runs[1],{text:'tab',...normal}];
+ assert.deepEqual(pdfEmphasisPlan(withoutClosingQuote,target,{singleLine:true,source}),{base:normal,spans:[{target:'曲線顯示選項（'+label+'）',...heavy}]});
  assert.equal(pdfEmphasisPlan(runs,target.replace(label,'Other Options'),{singleLine:true}),null);
  assert.equal(pdfEmphasisPlan(runs,target+' 曲線顯示選項（'+label+'）',{singleLine:true}),null);
  assert.equal(pdfEmphasisPlan([{...runs[0],ink:heavy.ink,...heavy},runs[1],runs[2]],target,{singleLine:true}),null);

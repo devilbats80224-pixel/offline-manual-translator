@@ -5,12 +5,13 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const source='Trace Display Options',zh='曲線顯示選項';
 const doc=await PDFDocument.create(),page=doc.addPage([400,400]);
-const regular=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
+const regular=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),quoteFont=await doc.embedFont(StandardFonts.HelveticaOblique);
 let x=40;
 for(const [text,font,color] of [
  ['6. Click on the "',regular,rgb(0,0,0)],
  [source,bold,rgb(.10,.44,.75)],
- ['" tab',regular,rgb(0,0,0)],
+ ['"',quoteFont,rgb(0,0,0)],
+ [' tab',regular,rgb(0,0,0)],
 ]){
  page.drawText(text,{x,y:300,font,size:12,color});
  x+=font.widthOfTextAtSize(text,12);
