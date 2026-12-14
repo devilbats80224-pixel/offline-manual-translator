@@ -258,7 +258,7 @@ async function sameContextPageProofs(j){
  const pages=await j.contentProof;
  const recipe=document.querySelector('meta[name="paperflow-build"]')?.content;
  if(!pages||!recipe)return null;
- return repeatPageProofs([recipe,scopeFor(j),chamberScopeFor(j),memoryScopeFor(j)?.includes(':document-')?'per-file-scope':(j.correctionScope??''),activeGlossary(j),
+ return repeatPageProofs([recipe,scopeFor(j),chamberScopeFor(j),memoryScopeFor(j)?.includes(':document-')?'per-file-scope':(j.correctionScope??''),activeGlossary(j),j.cassetteFeedContext,
   catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),serializeCorrections(corrections),automaticImageReview(j)],pages,j.doc.sections);
 }
 const automaticImageReview=j=>!__LITE__&&!!j.doc?.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);

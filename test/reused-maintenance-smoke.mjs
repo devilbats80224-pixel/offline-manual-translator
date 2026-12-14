@@ -304,3 +304,5 @@ try{
 if(selected==='desktop')await import('./parallel-inference-smoke.mjs');
 
 await import('./pdf-context-reuse-smoke.mjs');
+
+await import('./pdf-cassette-context-smoke.mjs');
