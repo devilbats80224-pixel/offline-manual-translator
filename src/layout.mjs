@@ -375,7 +375,7 @@ async function pdf(buffer,progress,allowOcr,identify){
   const directSource=pdfDirectSourceSession({open:()=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))})});
   const closeComparison=()=>Promise.all([preview.close(),directSource.close()]);
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
-  return {sections,publicManual,publicFigurePages,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null){
+  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖內沒有文字層的英文不會被替換；旋轉頁、非水平文字或無法在合理字級放入的行會保留原文，另列人工排版清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null){
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const out=direct?null:await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];

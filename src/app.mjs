@@ -3,7 +3,7 @@ import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-ter
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
 import {applyReviewedResult} from './reviewed-results-pack.mjs';
-import {reviewedFigureScope} from './reviewed-figure-scope.mjs';
+import {reviewedFigurePlan} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {semiconductorNames} from './semiconductor-names.mjs';
@@ -19,7 +19,7 @@ import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout} from './layout.mjs';
 import {initFinishedPair} from './pdf-pair.mjs';
-import {readSupplyLabel} from './supply-labels.mjs';
+import {vendorWordmarkCaption,readSupplyLabel} from './supply-labels.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './document-consumables.mjs';
 import {cleaningPhraseGuide} from './cleaning-context.mjs';
@@ -632,7 +632,8 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       if(atlas?.revision===approved.revision&&await validateAtlasImages(atlas))j.reviewedAtlas=atlas;
      }
      if(standardDefaults&&j.autoOcr&&!j.doc.scannedPages?.length){
-      j.reviewedPhotoOnly=await reviewedFigureScope({source:j.doc.publicManual,prove});
+      const reviewed=await reviewedFigurePlan({source:j.doc.publicManual,prove,rasterAt:j.doc.rasterAt});
+      j.reviewedPhotoOnly=reviewed.photos;j.reviewedWordmarks=reviewed.wordmarks;
      }
      j.reviewedPackCheck=j.reviewedAtlas?'atlas':approved?'text':'miss';
      const keys=approved?[]:await repeatLookupKeys(j,{legacy:true});
@@ -901,16 +902,19 @@ async function scanImageRange(job,first,last,consume,stopped){
     return worker.recognize(c,mode);
   },lo,hi,consume,stopped);
   const reviewed=job.reviewedPhotoOnly;
-  if(!reusable&&!reviewed?.size)return await run(first,last);
+  const wordmarks=job.reviewedWordmarks;
+  if(!reusable&&!reviewed?.size&&!wordmarks?.size)return await run(first,last);
   const savedAt=i=>reusable?.[i-1];
   const photoOnlyAt=i=>reviewed?.get(i);
   for(let page=first;page<=last&&!stopped();){
    const section=savedAt(page);
    if(section){await consume(page++,{savedSection:section});continue;}
+   const mark=wordmarks?.get(page);
+   if(mark){await consume(page++,{labels:[],rejected:{},imageCount:mark.imageCount,wordmark:{...vendorWordmarkCaption,anchor:mark.anchor}});continue;}
    const count=photoOnlyAt(page);
    if(count){await consume(page++,{labels:[],rejected:{},imageCount:count,reviewedPhotoOnly:true});continue;}
    const lo=page++;
-   while(page<=last&&!savedAt(page)&&!photoOnlyAt(page))page++;
+   while(page<=last&&!savedAt(page)&&!photoOnlyAt(page)&&!wordmarks?.has(page))page++;
    await run(lo,page-1);
   }
  }finally{await worker?.close();}

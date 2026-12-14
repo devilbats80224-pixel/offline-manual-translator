@@ -1,8 +1,12 @@
 // Geometric review facts only: no photo bytes, recognized words, or manuals.
 // If a single page drawing differs, do not apply a source-specific OCR plan.
 const digest=/^[0-9a-f]{64}$/u;
-export async function reviewedFigureScope({source,records=publishedPhotoScopes,prove}){
- const noScope=new Map();
+export async function reviewedFigureScope(options){
+ return (await reviewedFigurePlan(options)).photos;
+}
+
+export async function reviewedFigurePlan({source,records=publishedPhotoScopes,prove,rasterAt}){
+ const noScope={photos:new Map(),wordmarks:new Map()};
  if(!source||typeof prove!=='function')return noScope;
  try{
   const matches=records.filter(r=>r.id===source.id&&r.edition===source.key);
@@ -16,7 +20,15 @@ export async function reviewedFigureScope({source,records=publishedPhotoScopes,p
   }
   const actual=await prove();
   if(!Array.isArray(actual)||actual.length!==size||actual.some((x,i)=>x!==r.proof[i]))return noScope;
-  return skips;
+  const wordmarks=new Map();
+  for(const {page,anchor} of r.reviewedWordmarks??[]){
+   if(!Number.isInteger(page)||page<1||page>size||skips.has(page)||wordmarks.has(page)||!Array.isArray(anchor)||anchor.length!==4||!anchor.every(Number.isFinite))return noScope;
+   const images=rasterAt?.(page);
+   if(!Array.isArray(images))continue;
+   const matching=images.filter(box=>Array.isArray(box)&&box.length===4&&box.every((n,i)=>Math.abs(n-anchor[i])<.05));
+   if(matching.length===1)wordmarks.set(page,{anchor:matching[0],imageCount:images.length});
+  }
+  return {photos:skips,wordmarks};
  }catch{return noScope;}
 }
 
@@ -44,6 +56,7 @@ export const publishedPhotoScopes=Object.freeze([
    "d6af2b8100d2e105dff933b1451135084c08f84fe5ee5a325d17c762e3e31226",
    "891ecbe863daf20f0b90f6abe6496af66cde6023ee87c7c094c36765c1144877"
   ],
+  "reviewedWordmarks": [{"page":1,"anchor":[220.0800018,636.1199951,389.7340088,718.6199951]}],
   "reviewedPhotoOnly": [
    [
     2,
