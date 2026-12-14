@@ -252,16 +252,31 @@ if(selected!=='desktop')await import('./mobile-snapshot-reuse.mjs');
 
 // Extend the existing required cross-device Actions worker. These fixtures are
 // ours, and are never copied into a shipping build or matched on public files.
-const {execFileSync}=await import('node:child_process');
-// The changed-page cases run once with the packaged OCR, rather than a
-// second browser startup duplicating the cheaper body-only assertions.
+const {createReviewedBrowserPool,setReviewedBrowserPool}=await import('./reviewed-browser-pool.mjs');
 const reviewedProfile=selected==='desktop'?'desktop-chromium':selected;
-for(const [figures,atlas,guard,partial,full,conflict] of [['0','0','0','0','0','0'],['1','0','0','0','0','0'],['1','1','0','0','0','0'],['1','0','1','0','0','0'],['1','0','0','1','1','0'],['0','0','0','0','0','1']]){
- execFileSync(process.execPath,['test/reviewed-pack-browser.mjs',reviewedProfile],{
-  env:{...process.env,FIGURE_PACK_MODE:figures,ATLAS_PACK_MODE:atlas,PROTECTED_PACK_MODE:guard,PARTIAL_PACK_MODE:partial,PARTIAL_PACK_FULL_MODE:full,CONFLICT_PACK_MODE:conflict},stdio:'inherit',timeout:120000,
- });
+const reviewedPool=createReviewedBrowserPool();
+setReviewedBrowserPool(reviewedPool);
+const flags=['FIGURE_PACK_MODE','ATLAS_PACK_MODE','PROTECTED_PACK_MODE','PARTIAL_PACK_MODE','PARTIAL_PACK_FULL_MODE','CONFLICT_PACK_MODE'];
+const names=[...flags,'PAPERFLOW_REVIEWED_PROFILE'];
+const prev=Object.fromEntries(names.map(name=>[name,process.env[name]]));
+try{
+ process.env.PAPERFLOW_REVIEWED_PROFILE=reviewedProfile;
+ const modes=[['0','0','0','0','0','0'],['1','0','0','0','0','0'],['1','1','0','0','0','0'],['1','0','1','0','0','0'],['1','0','0','1','1','0'],['0','0','0','0','0','1']];
+ for(const [index,mode] of modes.entries()){
+  flags.forEach((name,i)=>{process.env[name]=mode[i];});
+  // Each module still creates an isolated server, browser contexts and mock
+  // fixture contents; it only borrows the profile's already-started browser.
+  let timer;
+  try{
+   await Promise.race([import('./reviewed-pack-browser.mjs?fixture='+index),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Prepared-page fixture '+(index+1)+' timed out')),120000);})]);
+  }finally{clearTimeout(timer);}
+ }
+}finally{
+ for(const name of names){if(prev[name]===undefined)delete process.env[name];else process.env[name]=prev[name];}
+ try{await reviewedPool.close();}finally{setReviewedBrowserPool(null);}
 }
 
-// Keep the existing CI entry point and device matrix. This separate fixture
-// exercises the packed model-worker protocol without needing real manuals.
-await import('./parallel-inference-smoke.mjs');
+// Both required device steps run against the same verified bundle. The
+// mobile catalog step owns the packaged model-worker and anchor-proof suite;
+// desktop keeps running it here.
+if(selected==='desktop')await import('./parallel-inference-smoke.mjs');
