@@ -67,3 +67,14 @@ export function nearCaptionSlot(anchor,page,occupied,width,height,isWhite){
 }
 
 export const sameRgba=(a,b)=>Boolean(a?.length&&a.length===b?.length&&a.every((v,i)=>v===b[i]));
+
+// Capture compact PDF coordinates, not canvases, text, or worker objects.
+export function captureSourceTextGeometry(items){
+ return items.flatMap(x=>{
+  if(!x.str?.trim())return [];
+  const [left,base]=x.transform.slice(4),w=x.width,h=x.height;
+  return [left,base,w,h].every(Number.isFinite)?[[left,base,w,h]]:[];
+ });
+}
+export const ocrTextBox=([x,y,w,h])=>[x,y-h*.23,x+w,y+h];
+export const previewTextBox=([x,y,w,h])=>[x-1,y-h*.24,x+w+1,y+h];

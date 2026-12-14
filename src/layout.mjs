@@ -8,7 +8,7 @@ import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,isPdfNumberedContinuation,isPdfRestrictionContinuation} from './pdf-grouping.mjs';
-import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba} from './pdf-image-bounds.mjs';
+import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
@@ -168,7 +168,7 @@ async function pdf(buffer,progress,allowOcr,identify){
   const documentBuffer=buffer.slice(0);
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
   const pd=await task.promise;
-  const missing=[],sections=[],illustratedPages=[],publicFigurePages=[],sourcePages=[];
+  const missing=[],sections=[],illustratedPages=[],publicFigurePages=[],sourcePages=[],imageGeometry=new Map();
   const recognizePublic=identify&&canIdentifyReviewedPdf(pd.numPages);
   try {
     if(pd.numPages>400)throw Error('PDF 超過 400 頁，請先分冊。');
@@ -217,7 +217,10 @@ async function pdf(buffer,progress,allowOcr,identify){
       if(!raw.items.some(x=>x.str?.trim()))missing.push(p);
       if(allowOcr||recognizePublic){
         const raster=rasterBounds(await pg.getOperatorList(),pdfjs.OPS);
-        if(allowOcr&&raster.some(([l,b,r,t])=>r-l>=12&&t-b>=12))illustratedPages.push(p);
+        if(allowOcr&&raster.some(([l,b,r,t])=>r-l>=12&&t-b>=12)){
+          illustratedPages.push(p);
+          imageGeometry.set(p,{raster,text:captureSourceTextGeometry(raw.items)});
+        }
         if(recognizePublic&&raster.some(([l,b,r,t])=>r>l&&t>b))publicFigurePages.push(p);
       }
       const paragraph=[];
@@ -246,11 +249,11 @@ async function pdf(buffer,progress,allowOcr,identify){
         const page=await d.getPage(index), base=page.getViewport({scale:1});
         const view=page.getViewport({scale:Math.min(2.5,2200/Math.max(base.width,base.height))});
         const rect=([l,bottom,r,t])=>{const [a,b]=view.convertToViewportPoint(l,bottom),[c,e]=view.convertToViewportPoint(r,t);return {x:Math.min(a,c),y:Math.min(b,e),w:Math.abs(c-a),h:Math.abs(e-b)};};
-        const originals=rasterBounds(await page.getOperatorList(),pdfjs.OPS);
+        const geometry=imageGeometry.get(index);
+        const originals=geometry.raster;
         const imageRegions=originals.map(rect).filter(r=>r.w>=12&&r.h>=12);
         if(!imageRegions.length){await consume(index,{labels:[],rejected:{},imageCount:0});page.cleanup();continue;}
-        const {items}=await page.getTextContent();
-        const textRegions=items.filter(x=>x.str?.trim()).map(x=>{const [a,b]=x.transform.slice(4);return rect([a,b-x.height*.23,a+x.width,b+x.height]);});
+        const textRegions=geometry.text.map(box=>rect(ocrTextBox(box)));
         const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
         try{
           await page.render({canvas,viewport:view,background:'white'}).promise;
@@ -407,11 +410,11 @@ async function pdf(buffer,progress,allowOcr,identify){
           page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),rect);return true;
         }
         const opList=await originalPage.getOperatorList();
-        const photoRegions=rasterBounds(opList,pdfjs.OPS),vectorMarks=pdfVectorMarks(opList,pdfjs.OPS);
+        const geometry=imageGeometry.get(s.p);
+        const photoRegions=geometry?.raster??rasterBounds(opList,pdfjs.OPS),vectorMarks=pdfVectorMarks(opList,pdfjs.OPS);
         const committedCaptions=[];
         if(mark){
-          const raw=await originalPage.getTextContent();
-          const textRegions=raw.items.filter(x=>x.str?.trim()).map(x=>{const [a,b]=x.transform.slice(4);return [a-1,b-x.height*.24,a+x.width+1,b+x.height];});
+          const textRegions=(geometry?.text??captureSourceTextGeometry((await originalPage.getTextContent()).items)).map(previewTextBox);
           const free=(originalPage.rotate??0)===0&&findCaptionSpace(mark,[...photoRegions,...textRegions],v,30);
           const {translation,lines,minPointSize}=vendorWordmarkCaption;
           if(free){
