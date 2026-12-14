@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as research from '../src/public-excerpt-research.mjs';
+
+const first='f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677';
+const next='d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3';
+const other='1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51';
+const term='Defect reduction';
+const en='Reduce wafer defects in the plasma etch chamber.';
+const sections=[{units:[{text:en},{text:term}]}];
+const otherSections=[{units:[{text:'Check the vacuum chamber after the metal etch cleaning.'},{text:'Defect reduction is a process objective.'}]}];
+const offTopic=[{units:[{text:'Defect reduction for cast steel in a mechanical workshop.'}]}];
+const fetchEvidence=async(url)=>{
+ assert.equal(new URL(url).searchParams.get('query.bibliographic'),'defect reduction semiconductor wafer plasma etch');
+ return new Response(JSON.stringify({message:{items:[
+  {DOI:'10.1109/asmc64512.2025.11010698',title:['A New and Innovative In situ Plasma Etch Pin-up Clean for Defect Reduction and Process Simplification']}
+ ]}}),{headers:{'content-type':'application/json'}});
+};
+test('a genuinely new exact domain term is learned from agency evidence plus literature and reused across two public manuals',async()=>{
+ const draft=research.choosePublicResearchExcerpt(first,sections,1,[{u:{text:term},a:{review:false}}]);
+ assert.ok(draft,'public source-specific language finder should select a new term without a previous seed or review flag');
+ const proof=await research.researchVerifiedPublicExcerpt(draft,fetchEvidence);
+ assert.ok(proof?.learned?.some(r=>r.en==='defect reduction' && r.row===31283));
+ const restored=research.cleanPublicResearch(JSON.parse(JSON.stringify([proof])));
+ assert.equal(research.applyCorroboratedPublicTerms(first,sections,restored).get('defect reduction'),'減少缺陷');
+ assert.equal(research.applyCorroboratedPublicTerms(next,otherSections,restored).get('defect reduction'),'減少缺陷');
+ assert.equal(research.applyCorroboratedPublicTerms(other,offTopic,restored).has('defect reduction'),false);
+ assert.equal(research.applyCorroboratedPublicTerms('0'.repeat(64),sections,restored).has('defect reduction'),false);
+});
+
+test('rejects a tempting glossary overlap in an unrelated domain and an uncorroborated title',async()=>{
+ const off=['Use light pressure during installation.','Lock chamber used in cast steel.', 'Defect reduction in a boiler line.'];
+ for(const text of off){
+  const sections=[{units:[{text}]}];
+  assert.equal(research.preflightPublicMaintenanceQuery(first,sections),null);
+ }
+ const entry=research.preflightPublicMaintenanceQuery(first,[{p:1,units:[{text:en}]},{p:2,units:[{text:term}]}]);
+ assert.equal(entry?.discoverTerm,'defect reduction','preflight must reserve the first search for the novel term on a later page');
+ assert.equal(entry?.page,2);
+ const weak=await research.researchVerifiedPublicExcerpt(entry,async()=>new Response(JSON.stringify({
+  message:{items:[{DOI:'10.1234/cast-steel',title:['Defect reduction in cast steel and industrial boilers']}]}
+ }),{headers:{'content-type':'application/json'}}));
+ assert.ok(!weak?.learned?.length);
+ assert.equal(research.preflightPublicMaintenanceQuery('0'.repeat(64),entry.sections),null);
+});

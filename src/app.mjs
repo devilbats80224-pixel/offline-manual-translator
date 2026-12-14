@@ -28,7 +28,7 @@ import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,i
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
 import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,hasRepeatAliases,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
-import {choosePublicResearchExcerpt} from './public-excerpt-research.mjs';
+import {choosePublicResearchExcerpt,preflightPublicMaintenanceQuery} from './public-excerpt-research.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -851,6 +851,10 @@ async function translateJobs(selection=jobs){
       j.glossary=stamp;running=j;
       $('progress').dataset.reusedBody='0';$('progress').dataset.reusedImages='0';redraw();
       publicCatalog.startFor(j.doc.sections);
+      if(!one&&$('public-auto').checked){
+       const newTerm=preflightPublicMaintenanceQuery(j.doc.fileDigest,j.doc.sections);
+       if(newTerm)void publicCatalog.searchExcerpt(newTerm);
+      }
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
       for(let i=j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');

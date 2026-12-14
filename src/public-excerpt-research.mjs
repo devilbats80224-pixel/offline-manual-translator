@@ -1,3 +1,4 @@
+import {findMaintenanceEvidenceTerms,finishMaintenanceEvidence,scanMaintenanceApplies} from './public-maintenance-evidence.mjs';
 import {prepareVerifiedPublicExcerpt,verifiedPublicSource} from './verified-public-query.mjs';
 export const publicEvidenceKey='paperflow.searched-public-references.v1';
 // Independently checked Taiwan terms; a search result title alone cannot
@@ -44,7 +45,9 @@ export function cleanPublicResearch(rows){
   const links=cleanLinks(row.links);if(!links.length)continue;
   const matches=new Set(Array.isArray(row.matches)?row.matches:[]);
   const trusted=bilingual.flatMap(([en,,context])=>(matches.has(en)&&links.some(x=>phrase(x.title,en)&&context.test(x.title)))?[en]:[]);
-  unique.set(row.queryKey,{digest:row.digest,source,page:row.page,queryKey:row.queryKey,links,matches:trusted});
+  const learned=(Array.isArray(row.learned)?row.learned:[]).slice(0,4).map(r=>finishMaintenanceEvidence(r,links)).filter(Boolean)
+   .map(({en,row,scope})=>({en,row,scope}));
+  unique.set(row.queryKey,{digest:row.digest,source,page:row.page,queryKey:row.queryKey,links,matches:trusted,...learned.length?{learned}:{}});
  }
  return [...unique.values()];
 }
@@ -55,18 +58,37 @@ export function choosePublicResearchExcerpt(documentDigest,sections,page,drafts)
   const excerpt=prepareVerifiedPublicExcerpt(input);
   if(!excerpt||useful(excerpt.query).size<2)continue;
   const recheck=bilingual.some(([en])=>phrase(excerpt.query,en));
-  if(!recheck&&!a?.review&&!a?.untranslated)continue;
-  const score=(recheck?100:0)+(a?.untranslated?30:0)+Math.min(useful(excerpt.query).size,24);
-  if(!best||score>best.score)best={score,input};
+  const discover=findMaintenanceEvidenceTerms(excerpt.query,sections,page).find(e=>!bilingual.some(([en])=>en===e.en));
+  if(!discover&&!recheck&&!a?.review&&!a?.untranslated)continue;
+  const score=(discover?150:recheck?100:0)+(a?.untranslated?30:0)+Math.min(useful(excerpt.query).size,24);
+  if(!best||score>best.score)best={score,input:discover?{...input,discoverTerm:discover.en}:input};
  }
  return best?.input??null;
+}
+export function preflightPublicMaintenanceQuery(documentDigest,sections){
+ if(!verifiedPublicSource(documentDigest)||!Array.isArray(sections))return null;
+ for(const [i,s] of sections.slice(0,60).entries()){
+  if(s?.p!==undefined&&s.p!==i+1)continue;
+  for(const u of (s?.units??[]).slice(0,70)){
+   if(typeof u?.text!=='string'||!/(?:defect|wafer|plasma)\b/iu.test(u.text))continue;
+   const input={documentDigest,sections,page:i+1,text:u.text};
+   const exact=prepareVerifiedPublicExcerpt(input);
+   if(!exact)continue;
+   const entry=findMaintenanceEvidenceTerms(exact.query,sections,i+1).find(e=>!bilingual.some(([en])=>en===e.en));
+   if(entry)return {...input,discoverTerm:entry.en};
+  }
+ }
+ return null;
 }
 export async function researchVerifiedPublicExcerpt(input,fetcher=globalThis.fetch){
  const probe=prepareVerifiedPublicExcerpt(input);
  if(!probe)return null;
- const queryKey=await publicQueryKey(input.documentDigest,probe.query),keywords=useful(probe.query);
+ const candidate=input.discoverTerm&&findMaintenanceEvidenceTerms(probe.query,input.sections,probe.page).find(e=>e.en===input.discoverTerm);
+ if(input.discoverTerm&&!candidate)return null;
+ const query=candidate?candidate.en+' semiconductor wafer plasma etch':probe.query;
+ const queryKey=await publicQueryKey(input.documentDigest,probe.query),keywords=useful(query);
  if(!queryKey||keywords.size<2)return null;
- const url='https://api.crossref.org/works?'+new URLSearchParams({'query.bibliographic':probe.query,rows:'6',select:'DOI,title'});
+ const url='https://api.crossref.org/works?'+new URLSearchParams({'query.bibliographic':query,rows:'6',select:'DOI,title'});
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
  try{
   const res=await fetcher(url,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:controller.signal});
@@ -80,13 +102,19 @@ export async function researchVerifiedPublicExcerpt(input,fetcher=globalThis.fet
   if(!links.length)return null;
   const matches=bilingual.flatMap(([en,,context])=>phrase(probe.query,en)&&links.some(x=>phrase(x.title,en)&&context.test(x.title))?[en]:[]);
   // The literal source excerpt is deliberately not persisted.
-  return {digest:input.documentDigest,source:probe.publicSource,page:probe.page,queryKey,links,matches};
+  const learned=candidate&&finishMaintenanceEvidence(candidate,links);
+  return {digest:input.documentDigest,source:probe.publicSource,page:probe.page,queryKey,links,matches,
+   ...(learned?{learned:[{en:learned.en,row:learned.row,scope:learned.scope}]}:{})};
  }finally{clearTimeout(timer);}
 }
 export function applyCorroboratedPublicTerms(digest,sections,rows){
  const choices=new Map();
  if(!verifiedPublicSource(digest)||!Array.isArray(sections))return choices;
- const pool=cleanPublicResearch(rows).filter(x=>x.digest===digest);
+ const validated=cleanPublicResearch(rows),pool=validated.filter(x=>x.digest===digest);
+ for(const r of validated)for(const row of r.learned??[]){
+  const e=finishMaintenanceEvidence(row,r.links);
+  if(e&&!choices.has(e.en)&&scanMaintenanceApplies(sections,e.en))choices.set(e.en,e.zh);
+ }
  for(const [en,zh] of bilingual){
   if(pool.some(x=>x.matches.includes(en)&&(sections[x.page-1]?.units??[]).some(u=>typeof u?.text==='string'&&phrase(u.text,en))))choices.set(en,zh);
  }

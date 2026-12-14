@@ -13,3 +13,25 @@
 
 ### 網頁自行查詢的範圍
 公開原稿必須與已查證來源的檔案內容一致。這個版本可將核對不到的短段交給 [Crossref 公開文獻查詢](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)，不等待結果才翻譯；查詢不送檔名、原檔或私人內容，未確認公開的同名檔也不送。查詢只暫時使用選出的原文字，保留的是查詢指紋、公開來源與可利用的對應詞，不是手冊段落。先顯示可能相關文獻；只有能對上獨立查證過的英中術語才寫進本機詞庫，用於同份公開手冊下次翻譯。查不到、逾時或關閉網路都不阻止原流程。此來源不是任意網頁搜尋，也不證明某項原廠零件或操作正確。
+
+### Evidence-backed learning for new vocabulary
+
+The site identifies a candidate from an already verified public PDF, then looks
+for independent semiconductor etch evidence in Crossref. The independent
+Taiwanese wording comes from the National Academy for Educational Research
+(國家教育研究院), 2026, **國家教育研究院-機械工程學術名詞**, catalog record
+[15447](https://data.gov.tw/dataset/15447), metadata version 2026-08-12. Data is
+used under the [Taiwan Open Government Data License v1.0](https://data.gov.tw/license);
+this app filters and normalizes an evidence subset and does not imply agency endorsement.
+The exact upstream CSV hash and originating row are included in the derived asset.
+`python3 -B scripts/build-naer-maintenance-evidence.py --check` checks the asset
+against the official pinned CSV. An upstream revision needs a new reviewed hash.
+
+The dataset is evidence, not a fallback glossary. No candidate wakes the translation
+model or changes an instruction. Only a limited set of non-procedural noun families
+with exact supporting etch context and a matching literature title can be learned.
+A record holds the identifier, scoped English term, approved data row, and bounded
+literature evidence, not the user's document text. The same browser can apply it to
+another verified PDF only if the same eligible vocabulary and scope actually appear.
+A miss, an adjacent meaning, a blocked request, a new browser, or disabled lookup
+does not expand technical content. This is not a general search or model training.
