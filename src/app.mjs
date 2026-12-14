@@ -1,3 +1,4 @@
+import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
 import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput} from './pdf-preview-scope.mjs';
 import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
@@ -860,12 +861,59 @@ async function translateJobs(selection=jobs){
       publicCatalog.startFor(j.doc.sections);
       queuePublicMaintenance(j);
       const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
+      const canPair=i=>!__LITE__&&!one&&!extraUnavailable&&i>0&&!!j.doc.renderComparison&&
+       allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});
+      const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
+      const reusesAhead=new Map();
+      async function preparePageDraft(index){
+        const s=j.doc.sections[index],revision=pageRevision();
+        const [glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber]=revision;
+        const catalog=j.docConsumables,terms=termsFor(j,glossary);
+        const cacheStamp=JSON.stringify([glossary,catalogKey,reviewedKey]);
+        let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
+        const pageSources=s.units.map(u=>u.text),maintenance=maintenanceContext(pageSources);
+        const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
+        async function resolveDraft(u,lane){
+          const cacheKey=JSON.stringify([scope,chamber,maintenance,u.text]);
+          const conflict=catalogConflict(u.text,catalog);
+          const remembered=conflict?null:findScopedCorrection(correctionSnapshot,scope,u.text);
+          const builtinText=conflict?null:builtIn.get(u)??null;
+
+          const panelLabel=Number.isInteger(s.p)?opticalPanelLabel(pageSources,u.text):null;
+          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
+          if(!a){const pieces=[];
+            for(const part of splitLong(u.text)){
+              if(cancelled)throw new DOMException('已暫停','AbortError');
+              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,chamberScope:chamber,
+               verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
+                const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
+                if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
+                return skip;
+               }}));
+            }
+            a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution),verifiedProcedure:pieces.length===1&&pieces[0].verifiedProcedure===true};
+            const rejected=pieces.find(x=>x.untranslated);
+            if(rejected){a.untranslated=true;a.issue=rejected.issue;}
+            if(cache.size<15000)cache.set(cacheKey,a);
+          }
+          return {u,a,remembered,builtinText};
+        }
+        return {units:s.units,revision,resolveDraft};
+      }
+      async function computePageDrafts(first,count){
+        const plans=await Promise.all(Array.from({length:count},(_,offset)=>preparePageDraft(first+offset)));
+        const input=plans.flatMap((p,index)=>p.units.map(u=>({index,u})));
+        const result=await runOrderedInference(input,({index,u},lane)=>plans[index].resolveDraft(u,lane),{parallel:canPair(first),signal});
+        let offset=0;
+        for(const [i,plan] of plans.entries()){
+          reusesAhead.set(first+i,{drafts:result.slice(offset,offset+plan.units.length),revision:plan.revision,guarded:count>1});
+          offset+=plan.units.length;
+        }
+      }
       for(let i=j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         refreshDocumentCatalog(j);
         const terms=termsFor(j,stamp);
-        const cacheStamp=JSON.stringify([stamp,catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms)]);
-        let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];let keptOriginal=0;
         const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)?j.pageReuse:null;
         const cached=partial?.body[i];
@@ -887,38 +935,26 @@ async function translateJobs(selection=jobs){
          offerProgressivePreview(j);
          continue;
         }
-        const pageSources=s.units.map(u=>u.text),maintenance=maintenanceContext(pageSources);
-        const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
         let caution=false,review=false;
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
-        async function resolveDraft(u,lane){
-          const cacheKey=JSON.stringify([memoryScopeFor(j),chamberScopeFor(j),maintenance,u.text]);
-          const conflict=catalogConflict(u.text,j.docConsumables);
-          const remembered=conflict?null:findScopedCorrection(corrections,memoryScopeFor(j),u.text);
-          const builtinText=conflict?null:builtIn.get(u)??null;
-
-          const panelLabel=Number.isInteger(s.p)?opticalPanelLabel(pageSources,u.text):null;
-          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
-          if(!a){const pieces=[];
-            for(const part of splitLong(u.text)){
-              if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{maintenanceContext:maintenance,chamberScope:chamberScopeFor(j),
-               verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
-                const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
-                if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
-                return skip;
-               }}));
-            }
-            a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution),verifiedProcedure:pieces.length===1&&pieces[0].verifiedProcedure===true};
-            const rejected=pieces.find(x=>x.untranslated);
-            if(rejected){a.untranslated=true;a.issue=rejected.issue;}
-            if(cache.size<15000)cache.set(cacheKey,a);
-          }
-          return {u,a,remembered,builtinText};
+        if(!reusesAhead.has(i)){
+          const allowAhead=canPair(i)&&!j.pageReuse&&i+1<stopAt;
+          await computePageDrafts(i,allowAhead?2:1);
         }
-        const parallel=!__LITE__&&!one&&!extraUnavailable&&i>0&&!!j.doc.renderComparison&&
-          allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});
-        const drafts=await runOrderedInference(s.units,resolveDraft,{parallel,signal});
+        let evidence=reusesAhead.get(i);reusesAhead.delete(i);
+        const speculative=evidence.guarded;
+        if(speculative){
+          const liveRevision=()=>{refreshDocumentCatalog(j);return pageRevision();};
+          evidence=await verifiedPageDraft(evidence,liveRevision,async()=>{
+            await computePageDrafts(i,1);
+            const currentDraft=reusesAhead.get(i);reusesAhead.delete(i);
+            return currentDraft;
+          });
+          const currentRevision=liveRevision();
+          if(!evidence||evidence.revision.some((value,k)=>value!==currentRevision[k]))throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
+          if(signal.aborted)throw new DOMException('已暫停','AbortError');
+        }
+        const drafts=evidence.drafts;
         if(Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
           const candidate=choosePublicResearchExcerpt(j.doc.fileDigest,j.doc.sections,s.p,drafts);
           if(candidate)void publicCatalog.searchExcerpt(candidate);
@@ -936,7 +972,7 @@ async function translateJobs(selection=jobs){
           else u.put(a.text);
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));
-          if(lines.length%3===0)await new Promise(r=>setTimeout(r,0));
+          if(!speculative&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         recordLearning(j,i+1,hints);
         const isScan=j.doc.scannedPages?.includes(s.p);
