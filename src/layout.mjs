@@ -1,6 +1,7 @@
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
+import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTrailingLinkPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
@@ -197,7 +198,7 @@ async function pdf(buffer,progress,allowOcr,identify){
           const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
           const firstpos=Math.min(...line.map(k=>k.transform[4]));
-          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],w:k.width})),tr:null,put(s){this.tr=s;}});
+          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}});
         }
         line=[];
       }
@@ -432,11 +433,10 @@ async function pdf(buffer,progress,allowOcr,identify){
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
         let whiteProof, textFreeProof, renderedFontNames, annotationBoxes;
-        const fontKey=n=>String(n).replace(/^g_d\d+_/u,'');
         async function loadRenderedFontNames(){
           if(renderedFontNames)return;
           const {items}=await originalPage.getTextContent();
-          renderedFontNames=new Map(items.filter(i=>i.fontName).map(i=>[fontKey(i.fontName),i.fontName]));
+          renderedFontNames=indexPdfPageFonts(items);
         }
         async function getPageProof(){
           if(!whiteProof){
@@ -475,8 +475,11 @@ async function pdf(buffer,progress,allowOcr,identify){
           });
         }
         function styledRuns(box){
-          return (box.styleRuns??[]).map(({text,fontName:n,x,w})=>{
-            try{return {text,x,w,...pdfFontTraits(originalPage.commonObjs.get(renderedFontNames?.get(fontKey(n))??n))};}catch{return null;}
+          return (box.styleRuns??[]).map(run=>{
+            const name=renderedFontNames?.(run);
+            if(!name)return null;
+            const {text,x,w}=run;
+            try{return {text,x,w,...pdfFontTraits(originalPage.commonObjs.get(name))};}catch{return null;}
           });
         }
         function traitsAt(box){

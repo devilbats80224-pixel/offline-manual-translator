@@ -172,3 +172,18 @@ test('stepper control wrap keeps the complete command and prohibition in the sam
  assert.equal(isPdfNumberedContinuation(top('6.1.3 Do not exit'),{...next,x:210}),false);
  assert.ok(isPdfNumberedContinuation(top('6.1.3 In the service chase behind the tool, make sure the ASML N2 is on and the ASML'),{...next,text:'vacuum pump is on.'}));
 });
+
+test('source font roles map by the exact page run, not PDF.js font-number order',async()=>{
+ const {indexPdfPageFonts}=await import('../src/pdf-preview-fonts.mjs');
+ const row=(str,x,y,width,fontName)=>({str,transform:[1,0,0,1,x,y],width,fontName});
+ const index=indexPdfPageFonts([
+   row('Caption',25,280,45,'g_d6_f2'),
+   row('Caption',25,200,45,'g_d6_f7'),
+   row('Ambiguous',25,150,40,'g_d6_f8'),
+   row('Ambiguous',25,150,40,'g_d6_f9'),
+ ]);
+ assert.equal(index({text:'Caption',x:25,y:280,w:45,fontName:'g_d1_f7'}),'g_d6_f2');
+ assert.equal(index({text:'Caption',x:25,y:200,w:45,fontName:'g_d1_f6'}),'g_d6_f7');
+ assert.equal(index({text:'Ambiguous',x:25,y:150,w:40,fontName:'g_d1_f8'}),null);
+ assert.equal(index({text:'Caption',x:25,y:199,w:45,fontName:'g_d1_f2'}),null);
+});
