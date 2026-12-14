@@ -256,9 +256,9 @@ const {execFileSync}=await import('node:child_process');
 // The changed-page cases run once with the packaged OCR, rather than a
 // second browser startup duplicating the cheaper body-only assertions.
 const reviewedProfile=selected==='desktop'?'desktop-chromium':selected;
-for(const [figures,atlas,guard,partial,full] of [['0','0','0','0','0'],['1','0','0','0','0'],['1','1','0','0','0'],['1','0','1','0','0'],['1','0','0','1','1']]){
+for(const [figures,atlas,guard,partial,full,conflict] of [['0','0','0','0','0','0'],['1','0','0','0','0','0'],['1','1','0','0','0','0'],['1','0','1','0','0','0'],['1','0','0','1','1','0'],['0','0','0','0','0','1']]){
  execFileSync(process.execPath,['test/reviewed-pack-browser.mjs',reviewedProfile],{
-  env:{...process.env,FIGURE_PACK_MODE:figures,ATLAS_PACK_MODE:atlas,PROTECTED_PACK_MODE:guard,PARTIAL_PACK_MODE:partial,PARTIAL_PACK_FULL_MODE:full},stdio:'inherit',timeout:120000,
+  env:{...process.env,FIGURE_PACK_MODE:figures,ATLAS_PACK_MODE:atlas,PROTECTED_PACK_MODE:guard,PARTIAL_PACK_MODE:partial,PARTIAL_PACK_FULL_MODE:full,CONFLICT_PACK_MODE:conflict},stdio:'inherit',timeout:120000,
  });
 }
 

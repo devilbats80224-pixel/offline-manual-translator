@@ -15,7 +15,9 @@ const fullOcr=partialMode&&process.env.PARTIAL_PACK_FULL_MODE==='1';
 const protectedMode=process.env.PROTECTED_PACK_MODE==='1';
 const rasterPack=partialMode||protectedMode||process.env.FIGURE_PACK_MODE==='1';
 const atlasMode=process.env.ATLAS_PACK_MODE==='1';
-const nPages=atlasMode||protectedMode||partialMode?18:2;
+const conflictMode=process.env.CONFLICT_PACK_MODE==='1';
+const conflictSku='HT99123';
+const nPages=conflictMode?5:atlasMode||protectedMode||partialMode?18:2;
 const atlasReference=atlasMode?JSON.parse(await readFile(new URL('./reviewed-atlas-18page-synthetic.fixture.json',import.meta.url),'utf8')):null;
 const pair=['UklGRioAAABXRUJQVlA4TB4AAAAvF8ADAA8w//M///MfeCCTtqH+PS/3HET0P9A+AAA=','UklGRiwAAABXRUJQVlA4TB8AAAAvF8ADAA8w//M///MfeCDMNsr8Zc+g7zOI6H+gfQAAAA=='].map(x=>Buffer.from(x,'base64'));
 const atlasBytes=Buffer.concat(Array.from({length:nPages},()=>pair).flat());
@@ -77,7 +79,11 @@ async function make(editedText=false,editedFigure=false){
  const d=await PDFDocument.create(), f=await d.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<nPages;i++){
   const p=d.addPage([360,260]);
-  p.drawText(i===0?(protectedMode?'Do not proceed until the access cover is installed.':'Flow cell'):partialMode?'Recovery Time: '+(i===7&&editedText?136:135+i)+' hours.':editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
+  if(conflictMode&&i===0){
+   p.drawText(conflictSku+' 360 Grit Diamond ScrubPAD',{x:24,y:210,font:f,size:14});
+   p.drawText(conflictSku+' 800 Grit Diamond ScrubPAD',{x:24,y:160,font:f,size:14});
+  }else if(conflictMode&&i===1)p.drawText(editedText?'Recovery Time: 136 hours.':'Recovery Time: 135 hours.',{x:24,y:210,font:f,size:14});
+  else p.drawText(i===0?(protectedMode?'Do not proceed until the access cover is installed.':'Flow cell'):partialMode?'Recovery Time: '+(i===7&&editedText?136:135+i)+' hours.':editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
   p.drawRectangle({x:24,y:90,width:20,height:20,color:rgb(i===1&&editedFigure&&!rasterPack?.2:.7,.2,.5)});
   if(rasterPack&&(i===(partialMode?7:1)||fullOcr&&i===8))p.drawImage(await d.embedPng(Buffer.from(rasterData[+(editedFigure&&i===(partialMode?7:1))],'base64')),{x:110,y:60,width:70,height:46});
  }
@@ -95,10 +101,10 @@ try {
    const producer=await b.newPage();await producer.goto(url+'probe');
    await producer.waitForFunction(()=>Boolean(window.inspectFixture));
    const proof=await producer.evaluate(bytes=>window.inspectFixture(bytes),[...orig]);await producer.close();
-   const fixed=protectedMode||partialMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
+   const fixed=protectedMode||partialMode||conflictMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
    assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
    const id={id:'test-build-only',kind:'PDF',count:nPages,key:fixed.key,title:'自製測試'};
-   const pack={schema:rasterPack?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?(protectedMode?'裝好護蓋前，不得繼續。':'測試用流槽'):'測試用藍色標籤 135']))})))};
+   const pack={schema:rasterPack||conflictMode?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?(protectedMode?'裝好護蓋前，不得繼續。':'測試用流槽'):'測試用藍色標籤 135']))})))};
    if(rasterPack){
     for(const p of pack.pages)p.figureCoverage='none';
     const figure=pack.pages[partialMode?7:1];
@@ -107,6 +113,12 @@ try {
     if(fullOcr){pack.pages[8].figureCoverage='reviewed';pack.pages[8].captions=[];}
    }
    if(partialMode)pack.isolatedPages=[8];
+   if(conflictMode){
+    assert.equal(fixed.lines[0].length,2);
+    for(const page of pack.pages)page.figureCoverage='none';
+    for(const row of pack.pages[0].units)row.splice(1,1,conflictSku,'keep-catalog-conflict');
+    pack.isolatedPages=[2];
+   }
    const atlas={schema:1,id:id.id,edition:id.key,revision:pack.revision,distribution:'approved',format:'webp',sha:atlasSha,bytes:atlasBytes.length,pages:fixed.visual.map((proof,i)=>({page:i+1,proof,width:24,height:16,left:pair[0].length,right:pair[1].length}))};
    const fixtures={name:'synthetic-fixtures-only',setup(builder){
     builder.onLoad({filter:/public-reviewed-identification\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([','Object.freeze(['+JSON.stringify(id)+',')}));
@@ -158,6 +170,17 @@ try {
       await p.locator('#pdf-compare-stage[data-ready="true"][data-page="18"][data-images-ready="true"]').waitFor({timeout:10000});
      }
 
+    }else if(conflictMode&&label==='changed-diagram'){
+     const tab=p.locator('.doc-tab[data-reviewed-pack-check="partial"]');
+     await tab.waitFor({timeout:18000});
+     await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 5 / 5',null,{timeout:16000}).catch(async error=>{
+      throw new Error('Short reviewed fixture failed to finish changed page; actual '+await p.locator('#status').textContent()+', '+await p.locator('#count').textContent(),{cause:error});
+     });
+     assert.equal(await p.locator('#progress').getAttribute('data-reused-body'),'4','edited illustration page alone is processed again');
+     assert.equal(await p.locator('#results [data-reviewed-conflict]').count(),1);
+     assert.match(await p.locator('#results [data-reviewed-conflict]').innerText(),new RegExp(conflictSku));
+     const changedSection=p.locator('#results section').nth(1).locator('pre[data-side="translation"]');
+     assert.doesNotMatch(await changedSection.innerText(),/測試用藍色標籤 135/u,'changed page cannot copy approved overlay');
     }else if(reused){
      const candidate=p.locator('.doc-tab[data-reviewed-pack-check]');
      await candidate.waitFor({timeout:15000});
@@ -167,7 +190,17 @@ try {
       await tab.waitFor({timeout:15000});
       assert.equal(await tab.getAttribute('data-reviewed-pack-check'),'text','protected line cannot veto the entire approved pack');
      }
-     await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('網站內建的已校對譯文'));
+     await p.waitForFunction(conflict=>document.querySelector('#status').textContent.includes(conflict?'有衝突的段落保留原文':'網站內建的已校對譯文'),conflictMode);
+     if(conflictMode){
+      const warning=p.locator('#results [data-reviewed-conflict]');
+      assert.equal(await warning.count(),1);
+      assert.match(await warning.innerText(),new RegExp(conflictSku));
+      const row=await p.locator('#results section').first().locator('pre[data-side="translation"]').innerText();
+      assert.equal(row,fixed.lines[0].join('\n'));
+      assert.equal(await p.locator('[data-public-atlas]').count(),0);
+      await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:10000});
+      assert.equal(await p.evaluate(()=>document.querySelector('#pdf-compare-before').toDataURL()===document.querySelector('#pdf-compare-after').toDataURL()),true,'exact conflicting lines remain untouched on the rendered page');
+     }
      assert.equal(await p.locator('#results section').count(),nPages);
      assert.match(await p.locator('#results').textContent(),/測試用藍色標籤 135/u);
      assert.equal(await p.locator('[data-public-result="fixture-v1"]').count(),1);
@@ -186,7 +219,7 @@ try {
       const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');
       return a.width===b.width&&a.height===b.height&&a.toDataURL()!==b.toDataURL();
      }),true,'page 2 output must differ visually without changing size');
-     if(protectedMode){
+     if(protectedMode||conflictMode){
       for(let pageNo=2;pageNo<nPages;pageNo++){
        await p.locator('#pdf-compare-page').selectOption(String(pageNo));
        await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+pageNo+'"]').waitFor({timeout:10000});
@@ -226,6 +259,7 @@ try {
     assert.notEqual(await page.locator('#pdf-compare-before').evaluate(c=>c.toDataURL()),await page.locator('#pdf-compare-after').evaluate(c=>c.toDataURL()),'The exact validated correction must reach the in-place preview');
     await local.close();
    }
+   if(conflictMode)console.log('Verified short reviewed manual retains exact conflicting text and reuses unaffected pages: '+name);
    console.log(JSON.stringify({name,results}));
   }finally{await b.close();}
  }

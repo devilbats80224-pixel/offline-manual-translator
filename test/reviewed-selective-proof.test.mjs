@@ -45,3 +45,20 @@ test('a changed page cannot receive stale body, figure captions, or old procedur
  sections[8].units[0].text='Unexpected second changed source';
  assert.equal(await applyPartialReviewedResult(args),null);
 });
+
+test('an edition can opt in to reuse four proved pages of a five-page manual, never its changed page',async()=>{
+ const {applyPartialReviewedResult,reviewedResultUnitKey}=await import('../src/reviewed-results-pack.mjs');
+ const proofs=visual.slice(0,5), sections=proofs.map((_,i)=>({label:'PDF 第 '+(i+1)+' 頁',units:[{text:'Illustration '+(i+1)}]}));
+ const pages=await Promise.all(proofs.map(async (visual,i)=>({visual,figureCoverage:'none',units:[[await reviewedResultUnitKey(sections[i].units[0].text),'圖解 '+(i+1)]]})));
+ const code='HT179080D';pages[0].units[0]=[pages[0].units[0][0],code,'keep-catalog-conflict'];
+ const approved={...pack,schema:2,revision:'short-fixture',pages,isolatedPages:[2]};
+ const changed=proofs.slice();changed[1]=digest('changed-second-page');
+ sections[1].units[0].text='Revised illustration';
+ const args={sections,packs:[approved],prove:async()=>changed,isIndependent:()=>true,catalogConflictFor:u=>u===sections[0].units[0]?code:null};
+ const result=await applyPartialReviewedResult(args);
+ assert.deepEqual(result?.reused,[1,3,4,5]);
+ assert.equal(result.body[1],null);
+ assert.deepEqual(result.body[0].unresolved,[true]);
+ assert.equal(await applyPartialReviewedResult({...args,catalogConflictFor:()=>code}),null);
+ assert.equal(await applyPartialReviewedResult({...args,isIndependent:()=>false}),null);
+});
