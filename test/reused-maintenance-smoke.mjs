@@ -57,7 +57,12 @@ try{
  ]){
   const firstPage=doc.getPageCount()===0;
   const page=doc.addPage([1100,420]);page.drawText(text,{x:40,y:340,size:10,font});
-  if(firstPage)page.drawText('Fig 12: UltraSOLV Sponge wiping loose residue on surface of preclean chamber.',{x:40,y:285,size:10,font});
+  if(firstPage){
+   page.drawText('Fig 12: UltraSOLV Sponge wiping loose residue on surface of preclean chamber.',{x:40,y:285,size:10,font});
+   const heading='VACUUM CHAMBER DOOR CLEANING PROCEDURE:';
+   page.drawText(heading,{x:40,y:235,size:14,font,color:rgb(.05,.16,.58)});
+   page.drawLine({start:{x:40,y:233},end:{x:40+font.widthOfTextAtSize(heading,14),y:233},thickness:.7,color:rgb(.05,.16,.58)});
+  }
  }
  const step=await c.newPage();
  await step.goto(url,{timeout:90000});
@@ -90,11 +95,28 @@ try{
  assert.equal(await p.locator('.doc-tab').getAttribute('data-stage'),'ready',await p.locator('#status').textContent());
  await expect(p.locator('#count')).toHaveText('正文 3 / 3');
  assert.equal(await p.evaluate(()=>window.firstProgressivePreviewOffer),'正文 1 / 3','cold automatic preview must open when page 1 is ready, not after the entire file');
- for(const text of ['危害廢棄物袋','HT1732 UltraSOLV® 拭子','不可滴水','表面鬆動的殘留物'])
+ for(const text of ['危害廢棄物袋','HT1732 UltraSOLV® 拭子','不可滴水','表面鬆動的殘留物','真空腔室門的清潔步驟：'])
    await expect(p.locator('#results pre[data-side=translation]').filter({hasText:text})).toHaveCount(1);
- await expect(p.locator('#progress')).toHaveAttribute('data-procedure-hits','3');
+ await expect(p.locator('#progress')).toHaveAttribute('data-procedure-hits','4');
  await expect(p.locator('#progress')).toHaveAttribute('data-memory-hits','0');
  assert.deepEqual(modelStarts,[],'known reusable text should bypass model startup for an unseen exact input');
+ await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
+ const region=await p.evaluate(()=>{
+  const canvases=['pdf-compare-before','pdf-compare-after'].map(id=>document.getElementById(id));
+  if(!canvases.every(x=>x?.width>0))return null;
+  const [before,after]=canvases.map(c=>{
+   const left=Math.floor(c.width*38/1100),top=Math.floor(c.height*169/420);
+   return c.getContext('2d').getImageData(left,top,Math.floor(c.width*390/1100),Math.ceil(c.height*24/420)).data;
+  });
+  let diff=0,blue=0;
+  for(let i=0;i<before.length;i+=4){
+   if(before[i]!==after[i]||before[i+1]!==after[i+1]||before[i+2]!==after[i+2])diff++;
+   if(after[i+2]>after[i]+30&&after[i+2]>after[i+1]+24)blue++;
+  }
+  return {diff,blue};
+ });
+ assert.ok(region?.diff>30&&region.blue>20,'translated heading must replace the original in its blue preview region; observed '+JSON.stringify(region));
+
  // No workbook or glossary import: the fresh document identifies its own scope.
  for(const [head,source,expected] of [
   ['AMAT P5000 CVD CHAMBER',['HT4536D-10','HT4536DS-10','HT4540S-10'],[/360 號鑽石研磨墊.*HT4536D-10/u,/360 號開槽式鑽石研磨墊.*HT4536DS-10/u,/400 號開槽式碳化矽研磨墊.*HT4540S-10/u]],
@@ -243,7 +265,7 @@ try{
  assert.equal(await p.evaluate(()=>{const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');return a.height>a.width&&a.height===b.height&&a.width===b.width;}),true,'rotated fallback preserves source orientation and matching geometry');
  assert.deepEqual(requests,[]);
  assert.deepEqual(errors,[]);
- console.log('Verified cleaning phrases: '+selected+', new PDF, all 3 translations reused, '+Math.round(performance.now()-t)+' ms, zero model initialization and network requests');
+ console.log('Verified cleaning phrases: '+selected+', new PDF, known headings and procedure text reused, '+Math.round(performance.now()-t)+' ms, zero model initialization and network requests');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
 
 // Both existing required mobile jobs also exercise the packaged private exact-file path.

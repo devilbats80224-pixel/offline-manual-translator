@@ -1,3 +1,4 @@
+import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading} from './maintenance-headings.mjs';
 import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
@@ -248,7 +249,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   // discrepancy in Chinese; never turn a guess into a maintenance command.
   const degasConflict=chamberScope==='fab:amat-endura-degas'&&fragment.match(/^replace the degas chamber by following amat[’']s recommended lift ring replacement procedure\s+\(\s*see fig\.?\s+(\d+)\s*&\s*(\d+)\s*\)\.?$/iu);
   if(degasConflict)return {text:'【原文矛盾】正文寫「更換除氣腔室」，引用的是 AMAT 升降環更換程序。圖 '+degasConflict[1]+'、'+degasConflict[2]+' 顯示升降環；操作前請依 AMAT 核准程序確認。',caution:true,review:true,verifiedProcedure:true,issue:'inconsistent-procedure-source'};
-  const native=renderControlSettings(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?renderCleaningGrammar(source):null);
+  const native=renderControlSettings(source)??readMaintenanceHeading(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);
@@ -369,7 +370,7 @@ export function untranslatedParagraphs(sections){
   const candidate=s.result?.[ui]??'';
   const words=source.match(/[A-Za-z]+/gu)??[];
   const action=/\b(?:ensure|must|do|never|allow|run|close|use|repeat|scrub|wipe|rinse|clean|place|remove|check|install|wait|verify|press|until|before|after)\b/iu;
-  if(s.unresolved?.[ui]||words.length>=4&&action.test(source)&&
+  if(s.unresolved?.[ui]||hasUntranslatedMaintenanceHeading(source,candidate)||words.length>=4&&action.test(source)&&
     (!/\p{Script=Han}/u.test(candidate)||translationIssues(source,candidate,true).includes('english-clause-left'))){
    out.push({section:si+1,unit:ui+1});
   }
