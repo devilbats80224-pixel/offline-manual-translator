@@ -1,13 +1,15 @@
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
+import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
 export function initPublicCatalog($){
- let rows=[],manualHistory=[],busy=false,currentSections=null;
+ let rows=[],manualHistory=[],chemicals=[],busy=false,currentSections=null;
  const fromDocument=new Map(),attempts=new WeakMap(),queuedDocuments=new Set();
  try{manualHistory=renderablePublicManualHistory(JSON.parse(localStorage.getItem(publicManualHistoryKey)||'[]'));}catch{}
  const currentLinks=()=>renderablePublicManualHistory(manualHistory);
  try{rows=renderablePublicRows(JSON.parse(localStorage.getItem(publicCatalogKey)||'[]'));}catch{}
+ try{chemicals=cleanChemicalIdentities(JSON.parse(localStorage.getItem(publicChemicalKey)||'[]'));}catch{}
  const status=$('public-lookup-status'),sku=$('public-sku'),model=$('public-model'),auto=$('public-auto'),submit=$('public-lookup'),clear=$('public-catalog-clear');
- $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄；不代表其他廠商沒有資料。';
+ $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；不代表其他廠商沒有資料。';
  const pref=publicCatalogKey+'.auto.enabled';
  try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
  auto.onchange=()=>{if(!auto.checked)queuedDocuments.clear();try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
@@ -38,20 +40,22 @@ export function initPublicCatalog($){
  };
  const paint=()=>{suggest();
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
-  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length);
+  for(const {cas,zh,formula,source} of chemicals){const li=document.createElement('li');li.append(zh+'（CAS '+cas+'，'+formula+'） ',link(source,'NIH PubChem'));items.push(li);}
+  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length);
  };
  for(const el of [sku,model])el.addEventListener('input',()=>fromDocument.delete(el));
- const begin=({skus=[],models=[],automatic=false,sections=currentSections}={})=>{
-  if(busy||!skus.length&&!models.length)return;
-  if(automatic)for(const x of [...skus,...models])attempts.get(sections).add(x);
+ const begin=({skus=[],models=[],casIds=[],automatic=false,sections=currentSections}={})=>{
+  if(busy||!skus.length&&!models.length&&!casIds.length)return;
+  if(automatic)for(const x of [...skus,...models,...casIds])attempts.get(sections).add(x);
   busy=true;submit.disabled=true;clear.disabled=true;sku.disabled=true;model.disabled=true;
   if(!automatic)$('public-manual-results').replaceChildren();
-  if(!automatic||sections===currentSections)status.textContent=(automatic?'正在背景查':'正在查')+' '+activePublicCatalog.name+' 公開資料。翻譯可繼續。';suggest();
+  if(!automatic||sections===currentSections)status.textContent=(automatic?'正在背景查':'正在查')+'公開來源。翻譯可繼續。';suggest();
   return (async()=>{
    try{
-    const [products,manuals]=await Promise.all([
+    const [products,manuals,identities]=await Promise.all([
      Promise.allSettled(skus.map(sku=>searchPublicCatalog({sku,approved:true}))),
      Promise.allSettled(models.map(model=>discoverPublicManuals({model,approved:true}))),
+     Promise.allSettled(casIds.map(cas=>lookupChemicalIdentity(cas))),
     ]);
     const feedback=[];
     for(const product of products){
@@ -73,6 +77,11 @@ export function initPublicCatalog($){
       feedback.push(manual.value.length?'找到 '+manual.value.length+' 份來源候選，尚未證明料號適用':'沒有找到精確機型的公開 PDF');
      }
     }
+    if(identities.some(x=>x.status==='fulfilled'&&x.value)){
+     chemicals=cleanChemicalIdentities([...chemicals,...identities.flatMap(x=>x.status==='fulfilled'&&x.value?[x.value]:[])]);
+     try{localStorage.setItem(publicChemicalKey,JSON.stringify(chemicals));feedback.push('公開化學品身分已補入本機詞庫');}
+     catch{feedback.push('已查證；瀏覽器未允許保存，這次開啟仍有效');}
+    }else if(casIds.length)feedback.push('未查證到可用的化學品身分，翻譯照常');
     if(!automatic||sections===currentSections){
      showManuals(automatic?suggestPublicQueries(sections).models:models);
      status.textContent=[...new Set(feedback)].join('。')+'。';
@@ -95,13 +104,18 @@ export function initPublicCatalog($){
    if(!attempts.has(sections))attempts.set(sections,new Set());
    const attempted=attempts.get(sections),knownModels=new Set(currentLinks().map(x=>x.model));
    const skus=fields.skus.filter(x=>!attempted.has(x)).slice(0,2),models=fields.models.filter(x=>!attempted.has(x)&&!knownModels.has(x)).slice(0,1);
-   if(!skus.length&&!models.length){queuedDocuments.delete(sections);continue;}
-   void begin({skus,models,automatic:true,sections});
+   const casIds=approvedChemicalIds(sections,chemicals.map(x=>x.cas)).filter(x=>!attempted.has(x)).slice(0,1);
+   if(!skus.length&&!models.length&&!casIds.length){queuedDocuments.delete(sections);continue;}
+   void begin({skus,models,casIds,automatic:true,sections});
    return;
   }
  };
  const startFor=sections=>{if(auto.checked&&Array.isArray(sections)){queuedDocuments.add(sections);drain();}};
- clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);rows=[];manualHistory=[];queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);rows=[];manualHistory=[];chemicals=[];queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
- return {apply:(documentTerms,sections)=>applyCatalogFacts(documentTerms,sections,rows),updateDocument,startFor,forget:sections=>queuedDocuments.delete(sections),stopPending:()=>queuedDocuments.clear()};
+ return {apply:(documentTerms,sections)=>{
+  const out=applyCatalogFacts(documentTerms,sections,rows);
+  for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
+  return out;
+ },updateDocument,startFor,forget:sections=>queuedDocuments.delete(sections),stopPending:()=>queuedDocuments.clear()};
 }

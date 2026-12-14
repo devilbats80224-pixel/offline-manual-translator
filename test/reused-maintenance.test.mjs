@@ -83,7 +83,7 @@ test('remaining reviewed records attach exact scoped vocabulary without borrowin
  const lam=reviewedCorpusTerms(doc('Lam Rainbow 9600 Metal Etch System'));
  assert.equal(lam.get('exit load lock'),'出口裝載室');
  assert.equal(lam.get('ht4528d-10-1'),undefined,'MIT operator vocabulary cannot bring in another vendor PM kit');
- assert.equal(verifiedCorpusTermCount,253);
+ assert.equal(verifiedCorpusTermCount,272);
 });
 
 test('embedded part names do not attach to a prefix of another part number',async()=>{
@@ -123,4 +123,18 @@ test('AMAT PVD TxZ keeps ultrapure-water wipes separate from 5500 TxZ and IPA-ba
  assert.equal(reviewedCorpusTerms(doc('Related equipment only: AMAT PVD TxZ')).size,0);
  assert.equal(reviewedCorpusTerms(doc('AMAT PVD TxZ2 Chamber')).size,0);
  assert.equal(reviewedCorpusTerms(doc('AMAT 5500 TxZ Chamber','AMAT PVD TxZ Chamber')).size,0);
+});
+
+test('reviewed Profilm3D UI labels require Penn MET-05 and this source revision',async()=>{
+ const {reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs');
+ const pdf=(title='Filmetrics Profilm3D White Light Interferometer',id='(MET-05)',revision='Version 1.0.0, Updated 4/19/2023',size=10)=>Array.from({length:size},(_,i)=>({units:(i===0?[title,id,revision]:i===1?['Filmetrics Profilm3D','Procedure Overview']:[]).map(text=>({text}))}));
+ const terms=reviewedCorpusTerms(pdf());
+ assert.equal(terms.size,19);
+ assert.equal(terms.get('scan top'),'掃描上限');
+ assert.equal(terms.get('load/unload'),'裝載／卸載');
+ assert.equal(terms.get('step-height result:'),'階差高度量測結果：');
+ assert.equal(terms.has('level'),false,'Do not override a general word with one software command');
+ for(const d of [pdf('See also Filmetrics Profilm3D White Light Interferometer'),pdf(undefined,'(MET-06)'),pdf(undefined,undefined,'Version 1.0.1, Updated 4/19/2023'),pdf(undefined,undefined,undefined,9),pdf('KLA Tencor P-7 Stylus Profilometer SOP')]){
+  assert.equal(reviewedCorpusTerms(d).has('scan top'),false);
+ }
 });
