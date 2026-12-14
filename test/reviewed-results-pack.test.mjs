@@ -50,3 +50,17 @@ test('illustrated approved packs require figure coverage and bounded captions, t
  bad.pages[1].captions[0].box.w=.99;
  assert.equal(await apply(bad),null,'invalid caption coordinates must be rejected before reuse');
 });
+
+test('a pack can keep an exact short website label, but ordinary untranslated source is rejected',async()=>{
+ const pack=await fixture(),docs=sections(),label='www.example.com';
+ docs[0].units.push({text:label});
+ const entry=[await reviewedResultUnitKey(label),label,'keep-website-label'];
+ pack.pages[0].units.push(entry);
+ const apply=()=>applyReviewedResult({source:id,sections:docs,packs:[pack],prove:async()=>visual().map(x=>x[0])});
+ assert.equal((await apply())?.body[0].result[2],label);
+ entry.pop();
+ assert.equal(await apply(),null);
+ docs[0].units[2].text='This paragraph was not translated.';
+ pack.pages[0].units[2]=[await reviewedResultUnitKey(docs[0].units[2].text),docs[0].units[2].text,'keep-website-label'];
+ assert.equal(await apply(),null);
+});

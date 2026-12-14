@@ -31,8 +31,10 @@ export async function applyReviewedResult({source,sections,packs=publishedReview
    const lines=section.units.map(u=>u.text), result=[];
    if(lines.some(l=>typeof l!=='string'||!l.trim()))return null;
    const keys=await Promise.all(lines.map(reviewedResultUnitKey));
-   for(const [i,[key,zh]] of page.units.entries()){
-    if(!digest.test(key)||key!==keys[i]||typeof zh!=='string'||!zh.trim()||zh===lines[i])return null;
+   for(const [i,[key,zh,flag]] of page.units.entries()){
+    if(!digest.test(key)||key!==keys[i]||typeof zh!=='string'||!zh.trim())return null;
+    if(flag!==undefined&&(flag!=='keep-website-label'||zh!==lines[i]))return null;
+    if(zh===lines[i]&&(flag!=='keep-website-label'||!/^www\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/iu.test(zh)||zh.length>120))return null;
     result.push(zh);
    }
    body.push({label:section.label,lines,result,review:false});

@@ -9,9 +9,10 @@ import {chromium,webkit,devices} from '@playwright/test';
 import {reviewedResultUnitKey} from '../src/reviewed-results-pack.mjs';
 import {atlasDigest} from '../src/reviewed-preview-atlas.mjs';
 
-const rasterPack=process.env.FIGURE_PACK_MODE==='1';
+const protectedMode=process.env.PROTECTED_PACK_MODE==='1';
+const rasterPack=protectedMode||process.env.FIGURE_PACK_MODE==='1';
 const atlasMode=process.env.ATLAS_PACK_MODE==='1';
-const nPages=atlasMode?18:2;
+const nPages=atlasMode||protectedMode?18:2;
 const atlasReference=atlasMode?JSON.parse(await readFile(new URL('./reviewed-atlas-18page-synthetic.fixture.json',import.meta.url),'utf8')):null;
 const pair=['UklGRioAAABXRUJQVlA4TB4AAAAvF8ADAA8w//M///MfeCCTtqH+PS/3HET0P9A+AAA=','UklGRiwAAABXRUJQVlA4TB8AAAAvF8ADAA8w//M///MfeCDMNsr8Zc+g7zOI6H+gfQAAAA=='].map(x=>Buffer.from(x,'base64'));
 const atlasBytes=Buffer.concat(Array.from({length:nPages},()=>pair).flat());
@@ -60,7 +61,7 @@ async function make(editedText=false,editedFigure=false){
  const d=await PDFDocument.create(), f=await d.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<nPages;i++){
   const p=d.addPage([360,260]);
-  p.drawText(i===0?'Flow cell':editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
+  p.drawText(i===0?(protectedMode?'Do not proceed until the access cover is installed.':'Flow cell'):editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
   p.drawRectangle({x:24,y:90,width:20,height:20,color:rgb(i===1&&editedFigure&&!rasterPack?.2:.7,.2,.5)});
   if(i===1&&rasterPack)p.drawImage(await d.embedPng(Buffer.from(rasterData[+editedFigure],'base64')),{x:110,y:60,width:70,height:46});
  }
@@ -78,10 +79,10 @@ try {
    const producer=await b.newPage();await producer.goto(url+'probe');
    await producer.waitForFunction(()=>Boolean(window.inspectFixture));
    const proof=await producer.evaluate(bytes=>window.inspectFixture(bytes),[...orig]);await producer.close();
-   const fixed=atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
+   const fixed=protectedMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
    assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
    const id={id:'test-build-only',kind:'PDF',count:nPages,key:fixed.key,title:'自製測試'};
-   const pack={schema:rasterPack?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?'測試用流槽':'測試用藍色標籤 135']))})))};
+   const pack={schema:rasterPack?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?(protectedMode?'裝好護蓋前，不得繼續。':'測試用流槽'):'測試用藍色標籤 135']))})))};
    if(rasterPack){
     for(const p of pack.pages)p.figureCoverage='none';
     pack.pages[1].figureCoverage='reviewed';
@@ -109,18 +110,37 @@ try {
     await p.locator('#file').setInputFiles({name:label+'.pdf',mimeType:'application/pdf',buffer:payload});
     let previewMs=null;
     if(reused){
+     if(protectedMode){
+      const tab=p.locator('.doc-tab[data-reviewed-pack-check]');
+      await tab.waitFor({timeout:15000});
+      assert.equal(await tab.getAttribute('data-reviewed-pack-check'),'text','protected line cannot veto the entire approved pack');
+     }
      await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('網站內建的已校對譯文'));
      assert.equal(await p.locator('#results section').count(),nPages);
      assert.match(await p.locator('#results').textContent(),/測試用藍色標籤 135/u);
      assert.equal(await p.locator('[data-public-result="fixture-v1"]').count(),1);
      await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:10000});
      previewMs=Math.round(performance.now()-start);
+     if(protectedMode){
+      assert.match(await p.locator('#results').textContent(),/裝好護蓋前，不得繼續/u,'reviewed text is available immediately in reading pane');
+      assert.equal(await p.evaluate(()=>document.querySelector('#pdf-compare-before').toDataURL()===document.querySelector('#pdf-compare-after').toDataURL()),true,
+       'a warning not validated for overwrite stays unmodified on the source page');
+      assert.equal(await p.locator('[data-public-atlas]').count(),0);
+     }
+
      await p.locator('#pdf-compare-page').selectOption(String(nPages));
      await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+nPages+'"]').waitFor({timeout:10000});
      assert.equal(await p.evaluate(()=>{
       const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');
       return a.width===b.width&&a.height===b.height&&a.toDataURL()!==b.toDataURL();
      }),true,'page 2 output must differ visually without changing size');
+     if(protectedMode){
+      for(let pageNo=2;pageNo<nPages;pageNo++){
+       await p.locator('#pdf-compare-page').selectOption(String(pageNo));
+       await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+pageNo+'"]').waitFor({timeout:10000});
+       assert.notEqual(await p.locator('#pdf-compare-before').evaluate(c=>c.toDataURL()),await p.locator('#pdf-compare-after').evaluate(c=>c.toDataURL()));
+      }
+     }
      if(rasterPack)assert.match(await p.locator('#repair-results').textContent(),/圖中的量測標記/u);
      assert.equal(workers,0);
      if(atlasMode){assert.equal(await p.locator('[data-public-atlas="'+nPages+'"]').count(),1);assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'0');assert.match(await p.locator('#pdf-compare-note').textContent(),/整份 18 頁/u);}
