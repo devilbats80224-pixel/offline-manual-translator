@@ -336,4 +336,11 @@ if(process.env.TEST_CATALOG_REUSE_ONLY==='1'&&live==='fixture'){
  execFileSync(process.execPath,['test/public-chemical-browser.mjs',device],{stdio:'inherit',timeout:110000});
  execFileSync(process.execPath,['test/public-excerpt-browser.mjs',device],{stdio:'inherit',timeout:190000});
  execFileSync(process.execPath,['test/public-research-queue-browser.mjs',device],{stdio:'inherit',timeout:35000});
+ // Same browser profile and exact tested artifact; merely use the other
+ // required mobile step's time budget without dropping any assertions.
+ if(device==='ios-webkit'||device==='android-chromium'){
+  console.log(device+': run mandatory packaged model, cross-page, and anchor-proof regressions');
+  execFileSync(process.execPath,['test/parallel-inference-smoke.mjs',device],{stdio:'inherit',timeout:120000});
+ }
+
 }

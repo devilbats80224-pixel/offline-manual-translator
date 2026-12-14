@@ -276,6 +276,7 @@ try{
  try{await reviewedPool.close();}finally{setReviewedBrowserPool(null);}
 }
 
-// Keep the existing CI entry point and device matrix. This separate fixture
-// exercises the packed model-worker protocol without needing real manuals.
-await import('./parallel-inference-smoke.mjs');
+// Both required device steps run against the same verified bundle. The
+// mobile catalog step owns the packaged model-worker and anchor-proof suite;
+// desktop keeps running it here.
+if(selected==='desktop')await import('./parallel-inference-smoke.mjs');
