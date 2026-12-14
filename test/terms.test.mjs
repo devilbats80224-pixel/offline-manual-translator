@@ -1047,3 +1047,32 @@ test('ITRI process monitoring terms preserve specific CMP and plasma roles witho
   assert.ok(!near.seq.some(([,v])=>/蝕刻終點|拋光墊修整/u.test(v)));
  }
 });
+
+test('ITRI packaging material terms use exact full names, not ambiguous acronyms',async()=>{
+ const nouns=[
+  ['anisotropic conductive film','異方性導電膠膜'],
+  ['non-conductive adhesive','非導電接合膠'],
+  ['epoxy molding compound','環氧樹脂模封料'],
+  ['liquid encapsulant','液態封裝材料'],
+  ['lead frame','導線架'],
+  ['bonding wire','接合線'],
+  ['solder ball','錫球'],
+  ['ic substrate','IC 載板'],
+  ['copper clad laminate','銅箔基板'],
+  ['flexible copper clad laminate','軟性銅箔基板'],
+  ['electrodeposited copper foil','電解銅箔'],
+  ['rolled copper foil','壓延銅箔'],
+  ['polyimide','聚醯亞胺'],
+ ];
+ for(const terms of [fab,litho]){
+  for(const [en,zh] of nouns){
+   assert.equal(terms.get(en),zh,en);
+   const r=await renderText(en,terms,()=>{throw Error('Known material name called the model: '+en);});
+   assert.ok(r.text.includes(zh)&&!r.untranslated,r.text);
+  }
+  const risk=protect('Check EMC limits, PI control, adhesive strength and foil tension under this SOP.',terms);
+  assert.ok(!risk.seq.some(([,v])=>/環氧樹脂模封料|聚醯亞胺|非導電接合膠|電解銅箔/u.test(v)));
+  const pair=protect('Compare flexible copper clad laminate with copper clad laminate.',terms);
+  assert.deepEqual(pair.seq.map(([,value])=>value),['軟性銅箔基板（flexible copper clad laminate）','銅箔基板（copper clad laminate）']);
+ }
+});
