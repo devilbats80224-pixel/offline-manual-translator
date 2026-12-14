@@ -923,7 +923,13 @@ const amatTxzDeepCleanTerms={
  'final wipe':['最後擦拭',[5]],
  'sealing surfaces':['密封面',[5]],
 };
-export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length;
+// Exact public Foamtec Lam 9600 Metal Etch application note, pp. 1 and 4:
+// https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-9600-metal-etch.pdf
+// Manufacturer corroborates the base HT174936D grit and tip family:
+// https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubtip/
+// The -1 spelling belongs to the source edition. No substitute SKU is inferred.
+const lam9600MetalEtchEdition='c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe';
+export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length+1;
 export function reviewedCorpusTerms(sections,documentDigest){
  const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());
  const ids=new Set();
@@ -961,5 +967,9 @@ export function reviewedCorpusTerms(sections,documentDigest){
  for(const k of conflicts)seen.delete(k);
  if(id==='amat-5500-txz'&&sections?.length===5&&documentDigest===amatTxzDeepCleanEdition)
   for(const [en,[zh]] of Object.entries(amatTxzDeepCleanTerms))if(!seen.has(en)&&!conflicts.has(en))seen.set(en,zh);
+ if(id==='lam-9600'&&sections?.length===6&&documentDigest===lam9600MetalEtchEdition&&
+  headings.some(h=>/^LAM 9600 METAL ETCH(?: PM PROCEDURE:?)?$/iu.test(h))&&
+  !seen.has('ht174936d-1')&&!conflicts.has('ht174936d-1'))
+  seen.set('ht174936d-1','360 號鑽石研磨頭（ScrubTIP®）');
  return seen;
 }
