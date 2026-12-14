@@ -1,3 +1,4 @@
+import {publicReviewedPdf} from './public-reviewed-identification.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 import {renderCleaningProcedure} from './cleaning-context.mjs';
 import {renderMaintenancePattern} from './maintenance-patterns.mjs';
@@ -20,6 +21,31 @@ const figurePanel={'analysis window':'分析視窗','xy toolbar':'XY 工具列',
 const display=x=>{const a=entities[x.toLowerCase()];return a?a+'（'+x+'）':null;};
 const word=(m,x)=>m[x.toLowerCase()]??null;
 const join=(v,n)=>v+(/^[A-Z0-9]/u.test(n)?' ':'')+n;
+const rainbowPrintedStopEdition=publicReviewedPdf.find(r=>r.id==='mit-lam-rainbow');
+export function cassetteFeedProcedureContext(sections,identity){
+ // Independent nearby text must establish processing mode and the origin;
+ // a filename, control label or isolated sentence is not context evidence.
+ const text=sections.slice(0,3).flatMap(s=>s.units.slice(0,100)).map(u=>u.text)
+    .join(' ').normalize('NFKC').replace(/\s+/gu,' ');
+ const transfer=/\bsingle[- ]wafer processor\b/iu.test(text)
+    && /\bautomatic mode\b.{0,140}\bcassette[- ]to[- ]cassette (?:wafer )?transfer\b/iu.test(text)
+    && /\b(?:picks?|takes?|removes?|withdraws?)\b.{0,42}\bwafer\b.{0,30}\bfrom (?:the )?(?:load|input) cassette\b/iu.test(text);
+ if(!transfer)return null;
+ const currentFeedButton=/\bpress (?:the )?STOP (?:push )?button after (?:the )?first wafer (?:is starting to load|begins loading|starts loading)\b/iu.test(text);
+ const accepted=identity?.id===rainbowPrintedStopEdition?.id&&identity?.key===rainbowPrintedStopEdition?.key;
+ return {transfer:true,corroboratedPrintTransposition:Boolean(currentFeedButton&&accepted)};
+}
+const feedStopFrame=/^the (STOP|FEED HOLD) command only prevents? (other|additional) wafers from (?:the )?(load|input) cassette (from|form) (going through|entering) (?:the )?(system|tool) for processing[.]?$/iu;
+export function readCassetteFeedLimit(source,context){
+ const m=source.trim().replace(/\s+/gu,' ').match(feedStopFrame);
+ if(!m)return null;
+ const printed=m[4].toLowerCase()==='form';
+ if(context?.transfer!==true||printed&&!context.corroboratedPrintTransposition)
+   return {text:source,caution:true,review:true,untranslated:true,issue:'unverified-cassette-feed-context'};
+ const part=m[2].toLowerCase()==='other'?'其他':'後續',target=m[6].toLowerCase()==='tool'?'設備':'系統';
+ return {text:m[1].toUpperCase()+' 指令只會阻止'+part+'晶圓從進料晶圓匣送入'+target+'處理。',
+    caution:true,review:printed,verifiedProcedure:true,...(printed?{issue:'corroborated-printed-form-for-from'}:{})};
+}
 export function readProcedureZh(text) {
  const verified=readVerifiedCleaningClause(text);
  if(verified)return verified;

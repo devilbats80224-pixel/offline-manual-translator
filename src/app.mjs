@@ -1,3 +1,4 @@
+import {cassetteFeedProcedureContext} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
 import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput} from './pdf-preview-scope.mjs';
@@ -37,8 +38,8 @@ import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 function documentMaintenanceFor(doc){
   return Boolean(doc.renderComparison)&&maintenanceContext(doc.sections.slice(0,2).flatMap(section=>section.units.map(unit=>unit.text)));
 }
-function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceContext=documentMaintenanceFor(doc)){
-  return {maintenanceContext:maintenanceContext(doc.sections[index]?.units.map(unit=>unit.text)??[]),documentMaintenanceContext,chamberScope};
+function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceContext=documentMaintenanceFor(doc),cassetteFeedContext=null){
+  return {maintenanceContext:maintenanceContext(doc.sections[index]?.units.map(unit=>unit.text)??[]),documentMaintenanceContext,chamberScope,cassetteFeedContext};
 }
 
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -653,6 +654,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.docConsumables=publicCatalog.apply(j.sourceConsumables,j.doc.sections,j.doc.fileDigest);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
+    j.cassetteFeedContext=cassetteFeedProcedureContext(j.doc.sections,j.doc.publicManual);
     if(automatic){
      j.autoOcr=automaticImageReview(j);
      // A saved correction for a different tool/file cannot affect this preview.
@@ -733,7 +735,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     for(let i=0;i<receipt.length;i++){
      const keepOriginal=()=>{j.keptOriginalByPage[i]=(j.keptOriginalByPage[i]??0)+1;};
      const sourcePage=j.doc.sections[i];
-     const restoredContext=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),restoredMaintenance);
+     const restoredContext=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),restoredMaintenance,j.cassetteFeedContext);
      const builtin=await lookupReviewedPdfPage(j.doc.fileDigest,sourcePage.p,sourcePage.units);
      for(const [k,u] of sourcePage.units.entries()){
       const contradicted=catalogConflict(u.text,j.docConsumables);
@@ -888,11 +890,11 @@ async function translateJobs(selection=jobs){
         const catalog=j.docConsumables,terms=termsFor(j,glossary);
         const cacheStamp=JSON.stringify([glossary,catalogKey,reviewedKey]);
         let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
-        const pageSources=s.units.map(u=>u.text),renderContext=maintenanceRenderingContext(j.doc,index,chamber,documentMaintenance);
+        const pageSources=s.units.map(u=>u.text),renderContext=maintenanceRenderingContext(j.doc,index,chamber,documentMaintenance,j.cassetteFeedContext);
         const maintenance=renderContext.maintenanceContext;
         const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
         async function resolveDraft(u,lane){
-          const cacheKey=JSON.stringify([scope,chamber,maintenance,u.text]);
+          const cacheKey=JSON.stringify([scope,chamber,maintenance,j.cassetteFeedContext,u.text]);
           const conflict=catalogConflict(u.text,catalog);
           const remembered=conflict?null:findScopedCorrection(correctionSnapshot,scope,u.text);
           const builtinText=conflict?null:builtIn.get(u)??null;
@@ -941,7 +943,7 @@ async function translateJobs(selection=jobs){
           const result=cached.result[k];
           if(typeof result!=='string'||cached.unresolved?.[k]||catalogConflict(u.text,j.docConsumables)){
            j.incomplete=(j.incomplete??0)+1;keptOriginal++;
-          }else if(!preserveInstruction(u.text)||await verifySavedProcedure(u.text,result,terms,{chamberScope:chamberScopeFor(j)})||
+          }else if(!preserveInstruction(u.text)||await verifySavedProcedure(u.text,result,terms,maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext))||
                isReviewedCorrection(corrections,memoryScopeFor(j),u.text,result)){
            u.put(result);
           }else{j.protected=(j.protected??0)+1;keptOriginal++;}
