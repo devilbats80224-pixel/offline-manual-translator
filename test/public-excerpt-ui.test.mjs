@@ -34,3 +34,59 @@ test('the website searches and learns a public term without a click, then reopen
  assert.equal(restarted.apply(new Map(),sections,digest).has('graphite electrode'),false);
  assert.equal(mem.has(publicEvidenceKey),false);
 });
+
+test('a slow lookup does not drop the next public passage; duplicates and unverified documents never spend the budget',async(t)=>{
+ const mem=new Map(),elements=new Map(),sent=[];
+ const el=()=>({checked:false,textContent:'',children:[],addEventListener(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
+ const $=id=>elements.get(id)??(elements.set(id,el()),elements.get(id));
+ const original=new Map(['document','localStorage','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+ t.after(()=>{for(const [name,d] of original){if(d)Object.defineProperty(globalThis,name,d);else delete globalThis[name];}});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:el,createTextNode:text=>({text})}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)}});
+ const firstSeen=Promise.withResolvers(),release=Promise.withResolvers();
+ Object.defineProperty(globalThis,'fetch',{configurable:true,value:async (url)=>{
+  sent.push(new URL(url).searchParams.get('query.bibliographic'));
+  if(sent.length===1){firstSeen.resolve();await release.promise;}
+  return new Response(JSON.stringify({message:{items:[]}}),{headers:{'content-type':'application/json'}});
+ }});
+ const doc=initPublicCatalog($),digest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
+ const phrases=['Check the graphite electrode in the etch chamber.','Check optical emission spectroscopy by the plasma chamber.','Confirm the final plasma etch chamber label.'];
+ const sections=phrases.map(text=>({units:[{text}]}));
+ const search=(i,documentDigest=digest)=>doc.searchExcerpt({documentDigest,sections,page:i+1,text:phrases[i]});
+ const first=search(0);
+ await firstSeen.promise;
+ const second=search(1),same=search(1),third=search(2),unverified=search(2,'f'.repeat(64));
+ assert.deepEqual(sent,[phrases[0]],'only one outbound lookup may be in flight');
+ release.resolve();
+ await Promise.all([first,second,same,third,unverified]);
+ assert.deepEqual(sent,phrases.slice(0,2),'next valid passage is kept and the per-source cap still holds');
+});
+
+test('disabling automatic search discards queued passages and the active response cannot repopulate the glossary',async(t)=>{
+ const mem=new Map(),elements=new Map(),sent=[];
+ const el=()=>({checked:false,textContent:'',children:[],addEventListener(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
+ const $=id=>elements.get(id)??(elements.set(id,el()),elements.get(id));
+ const descriptors=new Map(['document','localStorage','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+ t.after(()=>{for(const [name,d] of descriptors){if(d)Object.defineProperty(globalThis,name,d);else delete globalThis[name];}});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:el,createTextNode:text=>({text})}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)}});
+ const started=Promise.withResolvers(),release=Promise.withResolvers();
+ Object.defineProperty(globalThis,'fetch',{configurable:true,value:async url=>{
+  sent.push(new URL(url).searchParams.get('query.bibliographic'));started.resolve();
+  await release.promise;
+  return new Response(JSON.stringify({message:{items:[{DOI:'10.1234/evidence',title:['Graphite electrode performance in plasma etch']}]}}),{headers:{'content-type':'application/json'}});
+ }});
+ const doc=initPublicCatalog($),documentDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
+ const phrases=['Inspect graphite electrode performance in plasma etch.','Check optical emission spectroscopy in plasma etch.'];
+ const sections=phrases.map(text=>({units:[{text}]}));
+ const first=doc.searchExcerpt({documentDigest,sections,page:1,text:phrases[0]});
+ await started.promise;
+ const next=doc.searchExcerpt({documentDigest,sections,page:2,text:phrases[1]});
+ $('public-auto').checked=false;
+ $('public-auto').onchange();
+ await next;
+ release.resolve();
+ await first;
+ assert.deepEqual(sent,[phrases[0]]);
+ assert.equal(mem.has(publicEvidenceKey),false);
+});
