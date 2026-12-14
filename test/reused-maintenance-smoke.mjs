@@ -145,6 +145,20 @@ try{
   await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'));
   assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),'CMP scope and exact manufacturer SKU '+sku);
  }
+ // Exact component title reuses the reviewed terms. The same model's hot
+ // plate must not inherit graphite-electrode vocabulary or the photo labels.
+ for(const [hardware,want] of [['GRAPHITE ELECTRODE',6],['HOT PLATE',0]]){
+  await p.locator('.remove').first().click();
+  const lam=await PDFDocument.create(),font=await lam.embedFont(StandardFonts.Helvetica);
+  for(let i=0;i<5;i++){
+   const pg=lam.addPage([500,350]);
+   const lines=i===0?['LAM 2300 EXELAN FLEX','OXIDE ETCH '+hardware]:i===1?['LAM 2300 EXELAN '+hardware+' PM PROCEDURE:']:['Fixture only'];
+   for(const [j,line] of lines.entries())pg.drawText(line,{x:25,y:300-j*32,font,size:12});
+  }
+  await p.locator('#file').setInputFiles({name:'same-vendor-near-miss.pdf',mimeType:'application/pdf',buffer:Buffer.from(await lam.save())});
+  await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'),null,{timeout:15000});
+  assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),hardware+' scope in shipped bundle');
+ }
  await p.locator('#auto-start').evaluate(e=>{e.checked=true;});
  // Prove a byte-different re-save reuses the result and a one-page
  // visual edit cannot reuse the old page. No production manuals in CI.

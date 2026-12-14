@@ -1,0 +1,83 @@
+// Preflight only: no network transport. The digest must come from the local
+// original reader, never from a provided filename, HTTP form, or UI claim.
+const sources=new Map([
+ [
+  "0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-hdp-chamber-scrub-pm.pdf"
+ ],
+ [
+  "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-cmp-tungsten-oxide-cleaning.pdf"
+ ],
+ [
+  "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-degas-3rd-gen.pdf"
+ ],
+ [
+  "2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-etch.pdf"
+ ],
+ [
+  "055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-p5000.pdf"
+ ],
+ [
+  "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2026/06/amat-pvd-txz-sop-by-foamtec-international.pdf"
+ ],
+ [
+  "da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-txz-pm.pdf"
+ ],
+ [
+  "1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-2300-electrode.pdf"
+ ],
+ [
+  "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf"
+ ],
+ [
+  "d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-9600-metal-etch-super-clean-pm.pdf"
+ ],
+ [
+  "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/metal-etch-chamber-pm.pdf"
+ ],
+ [
+  "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+  "https://web.mit.edu/scholvin/www/mq753/Documents/SOP.rainbow.pdf"
+ ],
+ [
+  "1fc24e00b119b576b8fe56a7b13c539096d820d99dc533d3c910b3b56aa44f51",
+  "https://ncf.uic.edu/wp-content/uploads/sites/819/2022/04/KLA-Tencor-P7-Stylus-Profiler-Manual.pdf"
+ ],
+ [
+  "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2026/06/tel-oxs-app-note-by-foamtec-international.pdf"
+ ],
+ [
+  "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2026/06/tel-oxs-sop-by-foamtec-international.pdf"
+ ],
+ [
+  "5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/tel-unity-drm-chamber.pdf"
+ ]
+]);
+export const verifiedPublicSource=digest=>sources.get(digest)??null;
+const normalize=(value)=>value.normalize('NFC').replace(/\s+/gu,' ').trim();
+const forbidden=/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]|\b(?:https?:\/\/|www\.)|\.(?:docx?|pdf|xlsx?|pptx?|txt)\b|[\w+.-]+@[\w.-]+\.[a-z]{2,}/iu;
+// This returns only a short passage actually present in the proved public source.
+// It does not publish the passage, authorize other editions, or infer ownership.
+export function prepareVerifiedPublicExcerpt({documentDigest,sections,page,text}={}){
+ const publicSource=sources.get(documentDigest);
+ if(!publicSource||!Number.isInteger(page)||page<1||!Array.isArray(sections)||page>sections.length||typeof text!=='string'||text.length>720||forbidden.test(text))return null;
+ const query=normalize(text);
+ const words=query.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)??[];
+ if(query.length<12||query.length>360||words.length<2||words.length>45)return null;
+ const exact=(sections[page-1]?.units??[]).some(unit=>typeof unit?.text==='string'&&normalize(unit.text).includes(query));
+ if(!exact)return null;
+ return {query,publicSource,page};
+}

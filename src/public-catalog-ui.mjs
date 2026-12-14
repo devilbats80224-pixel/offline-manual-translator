@@ -1,18 +1,22 @@
+import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
+import {applyCorroboratedPublicTerms,cleanPublicResearch,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt} from './public-excerpt-research.mjs';
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
 import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
 export function initPublicCatalog($){
- let rows=[],manualHistory=[],chemicals=[],busy=false,currentSections=null;
+ let rows=[],manualHistory=[],chemicals=[],publicResearch=[],busy=false,excerptBusy=false,excerptEpoch=0,currentSections=null;
+ const triedExcerpts=new Set(),excerptBudget=new Map();
  const fromDocument=new Map(),attempts=new WeakMap(),queuedDocuments=new Set();
  try{manualHistory=renderablePublicManualHistory(JSON.parse(localStorage.getItem(publicManualHistoryKey)||'[]'));}catch{}
  const currentLinks=()=>renderablePublicManualHistory(manualHistory);
  try{rows=renderablePublicRows(JSON.parse(localStorage.getItem(publicCatalogKey)||'[]'));}catch{}
  try{chemicals=cleanChemicalIdentities(JSON.parse(localStorage.getItem(publicChemicalKey)||'[]'));}catch{}
+ try{publicResearch=cleanPublicResearch(JSON.parse(localStorage.getItem(publicEvidenceKey)||'[]'));}catch{}
  const status=$('public-lookup-status'),sku=$('public-sku'),model=$('public-model'),auto=$('public-auto'),submit=$('public-lookup'),clear=$('public-catalog-clear');
  $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；不代表其他廠商沒有資料。';
  const pref=publicCatalogKey+'.auto.enabled';
  try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
- auto.onchange=()=>{if(!auto.checked)queuedDocuments.clear();try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
+ auto.onchange=()=>{if(!auto.checked){queuedDocuments.clear();excerptEpoch++;}try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
  const link=(url,title)=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;return a;};
  const suggest=()=>{
   const fields=suggestPublicQueries(currentSections,rows.map(x=>x.sku));
@@ -39,9 +43,15 @@ export function initPublicCatalog($){
   }));
  };
  const paint=()=>{suggest();
+  const list=$('public-excerpt-results');
+  list.replaceChildren(...publicResearch.slice(-6).flatMap(record=>record.links.slice(0,1).map(row=>{
+   const li=document.createElement('li');
+   li.append(link(row.url,row.title),record.matches.length?'（已核對採用的術語：'+record.matches.join('、')+'）':'（文獻線索，未寫入譯法）');
+   return li;
+  })));
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
   for(const {cas,zh,formula,source} of chemicals){const li=document.createElement('li');li.append(zh+'（CAS '+cas+'，'+formula+'） ',link(source,'NIH PubChem'));items.push(li);}
-  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length);
+  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicResearch.length);
  };
  for(const el of [sku,model])el.addEventListener('input',()=>fromDocument.delete(el));
  const begin=({skus=[],models=[],casIds=[],automatic=false,sections=currentSections}={})=>{
@@ -111,11 +121,37 @@ export function initPublicCatalog($){
   }
  };
  const startFor=sections=>{if(auto.checked&&Array.isArray(sections)){queuedDocuments.add(sections);drain();}};
- clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);rows=[];manualHistory=[];chemicals=[];queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ const searchExcerpt=async input=>{
+  if(excerptBusy||!auto.checked||globalThis.navigator?.onLine===false)return;
+  const probe=prepareVerifiedPublicExcerpt(input);
+  if(!probe||(excerptBudget.get(input.documentDigest)??0)>=2)return;
+  // Set the gate before hashing, so an image-and-body burst cannot fan out.
+  excerptBusy=true;
+  const startedEpoch=excerptEpoch;
+  try{
+   const key=await publicQueryKey(input.documentDigest,probe.query);
+   if(!auto.checked||excerptEpoch!==startedEpoch||!key||triedExcerpts.has(key)||publicResearch.some(r=>r.queryKey===key))return;
+   triedExcerpts.add(key);
+   excerptBudget.set(input.documentDigest,(excerptBudget.get(input.documentDigest)??0)+1);
+   const line=$('public-excerpt-status');
+   line.textContent='正在背景查公開文獻，翻譯照常。';
+   const record=await researchVerifiedPublicExcerpt(input);
+   if(!auto.checked||excerptEpoch!==startedEpoch)return;
+   if(!record){line.textContent='這段沒找到可直接核對的公開資料。';return;}
+   publicResearch=cleanPublicResearch([...publicResearch,record]);
+   let persistent=true;
+   try{localStorage.setItem(publicEvidenceKey,JSON.stringify(publicResearch));}catch{persistent=false;}
+   line.textContent=record.matches.length?(persistent?'找到來源，已補進本機詞庫。':'找到來源，這次開啟可用；瀏覽器未能保存。'):'找到可能相關的公開文獻，未自動採用譯法。';
+   paint();
+  }catch{if(auto.checked&&excerptEpoch===startedEpoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';}
+  finally{excerptBusy=false;}
+ };
+ clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicResearch=[];excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
- return {apply:(documentTerms,sections)=>{
+ return {apply:(documentTerms,sections,digest)=>{
   const out=applyCatalogFacts(documentTerms,sections,rows);
   for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
+  for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicResearch))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   return out;
- },updateDocument,startFor,forget:sections=>queuedDocuments.delete(sections),stopPending:()=>queuedDocuments.clear()};
+ },updateDocument,startFor,searchExcerpt,forget:sections=>queuedDocuments.delete(sections),stopPending:()=>queuedDocuments.clear()};
 }

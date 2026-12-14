@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareVerifiedPublicExcerpt} from '../src/verified-public-query.mjs';
+const known='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
+const text='After Scotchbrite';
+const paragraph='Example equipment heading. '+text+'\nContinue to the next step.';
+const ctx={documentDigest:known,sections:[{units:[{text:paragraph}]}],page:1,text};
+test('lets an actual text excerpt from a verified public source be researched directly',()=>{
+ const p=prepareVerifiedPublicExcerpt(ctx);
+ assert.equal(p.query,text);
+ assert.equal(p.publicSource,'https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-2300-electrode.pdf');
+ assert.equal(p.page,1);
+ assert.equal(prepareVerifiedPublicExcerpt({...ctx,text:text+' Continue to the next step.'}).query,text+' Continue to the next step.');
+});
+test('respects verified original+exact text, never using private filenames or adjacent data',()=>{
+ for(const unsafe of [{...ctx,documentDigest:'f'.repeat(64),fileName:'lam-2300-electrode.pdf'},
+  {...ctx,text:text+' PRIVATE_715149_QA'}, {...ctx,page:2}, {...ctx,sections:[]}, {...ctx,text:'odd'},
+  {...ctx,text:text+'\u202E'}, {...ctx,text:paragraph.repeat(30)}]){
+  assert.equal(prepareVerifiedPublicExcerpt(unsafe),null);
+ }
+});
+
+test('searches the public excerpt in a real open literature index, saves only bounded links and applies corroborated names',async()=>{
+ const {researchVerifiedPublicExcerpt,applyCorroboratedPublicTerms,cleanPublicResearch}=await import('../src/public-excerpt-research.mjs');
+ const source='Inspect the graphite electrode in the oxide etch chamber.';
+ const onPage={documentDigest:known,page:1,sections:[{units:[{text:source}]}],text:source};
+ const queries=[];
+ const fetcher=async (url,options)=>{queries.push([url,options]);return new Response(JSON.stringify({message:{items:[
+  {DOI:'10.1234/etch32',title:['Plasma oxide etch characterization with a graphite electrode'],publisher:'Publisher'},
+  {DOI:'javascript:alert(1)',title:['Graphite electrode plasma etch'],publisher:'Fake'},
+ ]}}),{headers:{'content-type':'application/json'}});};
+ const result=await researchVerifiedPublicExcerpt(onPage,fetcher);
+ assert.equal(queries.length,1);
+ assert.equal(new URL(queries[0][0]).searchParams.get('query.bibliographic'),source);
+ assert.equal(queries[0][1].credentials,'omit');assert.equal(queries[0][1].referrerPolicy,'no-referrer');
+ assert.equal(result.links.length,1);
+ assert.equal(result.links[0].url,'https://doi.org/10.1234/etch32');
+ assert.ok(!JSON.stringify(result).includes(source),'not storing the source sentence itself in the term database');
+ assert.equal(applyCorroboratedPublicTerms(known,onPage.sections,cleanPublicResearch([result])).get('graphite electrode'),'石墨電極');
+ assert.equal(applyCorroboratedPublicTerms('f'.repeat(64),onPage.sections,[result]).size,0);
+ assert.equal(await researchVerifiedPublicExcerpt({...onPage,documentDigest:'0'.repeat(64)},()=>assert.fail('private document must not query')),null);
+ assert.equal(await researchVerifiedPublicExcerpt(onPage,async()=>new Response('{"message":{"items":[]}}',{headers:{'content-type':'application/json'}})),null);
+});
+
+test('the automatic path prefers a real technical passage and never a similar private file',async()=>{
+ const {choosePublicResearchExcerpt}=await import('../src/public-excerpt-research.mjs');
+ const line='Inspect the graphite electrode in the oxide etch chamber.';
+ const fixture=[
+  {u:{text:'Graphite electrode notes.docx'},a:{untranslated:true}},
+  {u:{text:'General safety and other information'},a:{review:true}},
+  {u:{text:line},a:{review:false}},
+ ];
+ const pages=[{units:fixture.map(d=>d.u)}];
+ const chosen=choosePublicResearchExcerpt(known,pages,1,fixture);
+ assert.equal(chosen.text,line);
+ assert.equal(choosePublicResearchExcerpt('1'.repeat(64),pages,1,fixture),null);
+ assert.equal(choosePublicResearchExcerpt(known,pages,1,[fixture[0]]),null);
+});

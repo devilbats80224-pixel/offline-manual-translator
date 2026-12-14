@@ -28,6 +28,8 @@ import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,i
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
 import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,hasRepeatAliases,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
+import {choosePublicResearchExcerpt} from './public-excerpt-research.mjs';
+import {verifiedPublicSource} from './verified-public-query.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const $=id=>document.getElementById(id);
@@ -195,7 +197,7 @@ const activeGlossary=j=>$('profile').value==='auto'&&$('terms').value===defaultT
 const catalogStamp=map=>JSON.stringify([[...(map??[])].sort(),[...(map?.conflicts??[])].sort()]);
 function refreshDocumentCatalog(j){
  if(!j?.doc)return;
- const next=publicCatalog.apply(j.sourceConsumables,j.doc.sections);
+ const next=publicCatalog.apply(j.sourceConsumables,j.doc.sections,j.doc.fileDigest);
  if(catalogStamp(next)!==catalogStamp(j.docConsumables)){
   if(j.sections.length||j.imageSections?.length)j.catalogMixed=true;
   j.docConsumables=next;
@@ -632,7 +634,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.profile=detectDocumentProfile(j.doc.sections);
     j.reviewedTerms=reviewedCorpusTerms(j.doc.sections);
     j.sourceConsumables=deriveConsumableTerms(j.doc.sections);
-    j.docConsumables=publicCatalog.apply(j.sourceConsumables,j.doc.sections);
+    j.docConsumables=publicCatalog.apply(j.sourceConsumables,j.doc.sections,j.doc.fileDigest);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     if(automatic){
@@ -904,6 +906,11 @@ async function translateJobs(selection=jobs){
         const parallel=!__LITE__&&!one&&!extraUnavailable&&i>0&&!!j.doc.renderComparison&&
           allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});
         const drafts=await runOrderedInference(s.units,resolveDraft,{parallel,signal});
+        if(Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
+          const candidate=choosePublicResearchExcerpt(j.doc.fileDigest,j.doc.sections,s.p,drafts);
+          if(candidate)void publicCatalog.searchExcerpt(candidate);
+        }
+
         for(const {u,a,remembered,builtinText} of drafts){
           if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
           if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.procedureHits=(j.procedureHits??0)+1;

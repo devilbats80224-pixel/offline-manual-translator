@@ -1,0 +1,94 @@
+import {prepareVerifiedPublicExcerpt,verifiedPublicSource} from './verified-public-query.mjs';
+export const publicEvidenceKey='paperflow.searched-public-references.v1';
+// Independently checked Taiwan terms; a search result title alone cannot
+// justify a new translation, material, setting or substitute component.
+const bilingual=[
+ ['graphite electrode','石墨電極',/\b(?:plasma|etch|semiconductor)\b/iu],
+ ['optical emission spectroscopy','光學放射光譜法',/\b(?:plasma|etch|semiconductor)\b/iu],
+ ['chemical mechanical planarization','化學機械平坦化',/\b(?:wafer|copper|semiconductor|planari[sz]ation)\b/iu],
+ ['reactive ion etching','反應式離子蝕刻',/\b(?:plasma|silicon|wafer|semiconductor|etching)\b/iu],
+];
+const norm=s=>s.normalize('NFKC').replace(/[^\p{L}\d]+/gu,' ').trim().toLowerCase();
+const stop=new Set(['with','your','the','then','into','after','until','using','only','from','have','done','both','next','each','this','before','when','and','you','may','can','use','keep','or','on','set','see','that','continue','around','such','over','some','same','first','will','must','ensure','these','them','under']);
+const useful=s=>new Set(norm(s).split(' ').filter(w=>w.length>=4&&!stop.has(w)));
+const doiPattern=/^10\.\d{4,9}\/[A-Za-z0-9][A-Za-z0-9._;()/:-]{1,145}$/u;
+const phrase=(t,needle)=>(' '+norm(t)+' ').includes(' '+norm(needle)+' ');
+const cleanLinks=rows=>{
+ const out=new Map();
+ for(const row of (Array.isArray(rows)?rows:[]).slice(0,8)){
+  const doi=row?.doi;
+  const title=typeof row?.title==='string'?row.title.replace(/<[^>]{0,120}>/gu,'').replace(/\s+/gu,' ').trim():'';
+  if(typeof doi!=='string'||!doiPattern.test(doi)||title.length<10||title.length>260||/[<>\u0000-\u001F\u202A-\u202E]/u.test(title))continue;
+  out.set(doi.toLowerCase(),{doi:doi.toLowerCase(),title,url:'https://doi.org/'+encodeURI(doi.toLowerCase())});
+ }
+ return [...out.values()].slice(0,4);
+};
+export async function publicQueryKey(documentDigest,query){
+ if(!verifiedPublicSource(documentDigest)||typeof query!=='string'||query.length>360||!globalThis.crypto?.subtle)return null;
+ const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(documentDigest+'\n'+norm(query))));
+ return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function bodyJson(res){
+ const reader=res.body.getReader(),decoder=new TextDecoder();let result='',size=0;
+ for(;;){const {value,done}=await reader.read();if(done)break;
+  size+=value.length;if(size>48000){await reader.cancel();throw Error('public search response too large');}
+  result+=decoder.decode(value,{stream:true});
+ }
+ return JSON.parse(result+decoder.decode());
+}
+export function cleanPublicResearch(rows){
+ const unique=new Map();
+ for(const row of (Array.isArray(rows)?rows:[]).slice(-32)){
+  const source=verifiedPublicSource(row?.digest);
+  if(!source||row.source!==source||!Number.isInteger(row.page)||row.page<1||row.page>400||!/^[a-f0-9]{64}$/u.test(row?.queryKey??''))continue;
+  const links=cleanLinks(row.links);if(!links.length)continue;
+  const matches=new Set(Array.isArray(row.matches)?row.matches:[]);
+  const trusted=bilingual.flatMap(([en,,context])=>(matches.has(en)&&links.some(x=>phrase(x.title,en)&&context.test(x.title)))?[en]:[]);
+  unique.set(row.queryKey,{digest:row.digest,source,page:row.page,queryKey:row.queryKey,links,matches:trusted});
+ }
+ return [...unique.values()];
+}
+export function choosePublicResearchExcerpt(documentDigest,sections,page,drafts){
+ let best=null;
+ for(const {u,a} of drafts??[]){
+  const input={documentDigest,sections,page,text:u?.text};
+  const excerpt=prepareVerifiedPublicExcerpt(input);
+  if(!excerpt||useful(excerpt.query).size<2)continue;
+  const recheck=bilingual.some(([en])=>phrase(excerpt.query,en));
+  if(!recheck&&!a?.review&&!a?.untranslated)continue;
+  const score=(recheck?100:0)+(a?.untranslated?30:0)+Math.min(useful(excerpt.query).size,24);
+  if(!best||score>best.score)best={score,input};
+ }
+ return best?.input??null;
+}
+export async function researchVerifiedPublicExcerpt(input,fetcher=globalThis.fetch){
+ const probe=prepareVerifiedPublicExcerpt(input);
+ if(!probe)return null;
+ const queryKey=await publicQueryKey(input.documentDigest,probe.query),keywords=useful(probe.query);
+ if(!queryKey||keywords.size<2)return null;
+ const url='https://api.crossref.org/works?'+new URLSearchParams({'query.bibliographic':probe.query,rows:'6',select:'DOI,title'});
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
+ try{
+  const res=await fetcher(url,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:controller.signal});
+  if(res.status===404)return null;
+  if(!res.ok||!/^application\/json\b/i.test(res.headers.get('content-type')??''))throw Error('public literature search unavailable');
+  const items=(await bodyJson(res))?.message?.items;
+  if(!Array.isArray(items))return null;
+  const links=cleanLinks(items.map(x=>({doi:x?.DOI,title:x?.title?.[0]}))).filter(x=>{
+   const words=useful(x.title);return [...keywords].filter(w=>words.has(w)).length>=2;
+  });
+  if(!links.length)return null;
+  const matches=bilingual.flatMap(([en,,context])=>phrase(probe.query,en)&&links.some(x=>phrase(x.title,en)&&context.test(x.title))?[en]:[]);
+  // The literal source excerpt is deliberately not persisted.
+  return {digest:input.documentDigest,source:probe.publicSource,page:probe.page,queryKey,links,matches};
+ }finally{clearTimeout(timer);}
+}
+export function applyCorroboratedPublicTerms(digest,sections,rows){
+ const choices=new Map();
+ if(!verifiedPublicSource(digest)||!Array.isArray(sections))return choices;
+ const pool=cleanPublicResearch(rows).filter(x=>x.digest===digest);
+ for(const [en,zh] of bilingual){
+  if(pool.some(x=>x.matches.includes(en)&&(sections[x.page-1]?.units??[]).some(u=>typeof u?.text==='string'&&phrase(u.text,en))))choices.set(en,zh);
+ }
+ return choices;
+}

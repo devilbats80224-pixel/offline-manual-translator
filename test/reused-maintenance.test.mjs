@@ -83,7 +83,7 @@ test('remaining reviewed records attach exact scoped vocabulary without borrowin
  const lam=reviewedCorpusTerms(doc('Lam Rainbow 9600 Metal Etch System'));
  assert.equal(lam.get('exit load lock'),'出口裝載室');
  assert.equal(lam.get('ht4528d-10-1'),undefined,'MIT operator vocabulary cannot bring in another vendor PM kit');
- assert.equal(verifiedCorpusTermCount,272);
+ assert.equal(verifiedCorpusTermCount,278);
 });
 
 test('embedded part names do not attach to a prefix of another part number',async()=>{
@@ -136,5 +136,24 @@ test('reviewed Profilm3D UI labels require Penn MET-05 and this source revision'
  assert.equal(terms.has('level'),false,'Do not override a general word with one software command');
  for(const d of [pdf('See also Filmetrics Profilm3D White Light Interferometer'),pdf(undefined,'(MET-06)'),pdf(undefined,undefined,'Version 1.0.1, Updated 4/19/2023'),pdf(undefined,undefined,undefined,9),pdf('KLA Tencor P-7 Stylus Profilometer SOP')]){
   assert.equal(reviewedCorpusTerms(d).has('scan top'),false);
+ }
+});
+
+test('the Lam graphite electrode vocabulary is gated by the actual split heading and following-page scope',async()=>{
+ const {reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs');
+ const create=(component='OXIDE ETCH GRAPHITE ELECTRODE',next='LAM 2300 EXELAN GRAPHITE ELECTRODE PM PROCEDURE:',title='LAM 2300 EXELAN FLEX',size=5)=>Array.from({length:size},(_,i)=>({units:(i===0?[title,component,'AFTER SCOTCHBRITE']:i===1?[next]:[]).map(text=>({text}))}));
+ const hits=reviewedCorpusTerms(create());
+ assert.equal(hits.size,6);
+ assert.equal(hits.get('lam 2300 exelan flex'),'LAM 2300 EXELAN FLEX');
+ assert.equal(hits.get('graphite electrode'),'石墨電極');
+ assert.equal(hits.get('after scotchbrite'),'用 Scotch-Brite 清潔後');
+ assert.equal(hits.get('after diamond scrubpad'),'用鑽石研磨墊（Diamond ScrubPAD）清潔後');
+ for(const doc of [
+  create('OXIDE ETCH HOT PLATE','LAM 2300 EXELAN FLEX OXIDE ETCH HOT PLATE PM PROCEDURE:'),
+  create(undefined,undefined,'LAM 2300 EXELAN FLEX2'),
+  create(undefined,undefined,undefined,6),
+  create(undefined,'see also LAM 2300 EXELAN GRAPHITE ELECTRODE PM PROCEDURE:'),
+ ]){
+  assert.equal(reviewedCorpusTerms(doc).has('after scotchbrite'),false);
  }
 });
