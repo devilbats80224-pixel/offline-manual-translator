@@ -23,5 +23,45 @@ export function ocrFlatLabelBackdrop(pixels,w,h){
    const mix=(background[k]-pixels[i+k])/max;
    if(mix<-.03||mix>1.03||delta.some((d,j)=>Math.abs(background[j]-pixels[i+j]-mix*d)>7))return null;
  }
+ if(hasDetachedNonLetter(pixels,w,h,k,background[k],max))return null;
  return {background,ink};
+}
+
+// Ink color alone does not distinguish a diagram mark from English. A short
+// disconnected symbol with no plausible attachment to a letter is ambiguous,
+// so leave both untouched; the caller may still lay out a translated note.
+function hasDetachedNonLetter(pixels,w,h,channel,background,contrast){
+ const mask=new Uint8Array(w*h), components=[];
+ for(let p=0;p<mask.length;p++){
+   if(background-pixels[p*4+channel]>Math.max(13,contrast*.15))mask[p]=1;
+ }
+ let tallest=0;
+ for(let i=0;i<mask.length;i++){
+   if(!mask[i])continue;
+   const queue=[i];mask[i]=0;
+   let l=w,t=h,r=0,b=0;
+   for(let j=0;j<queue.length;j++){
+     const p=queue[j],x=p%w,y=Math.floor(p/w);
+     l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+     for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++){
+       for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){
+         const n=yy*w+xx;
+         if(mask[n]){mask[n]=0;queue.push(n);}
+       }
+     }
+   }
+   const height=b-t+1,width=r-l+1;
+   tallest=Math.max(tallest,height);
+   components.push({l,r,t,b,height,width});
+   if(components.length>180)return true;
+ }
+ // A plausible dotted letter has two components but is not a detached
+ // punctuation-like stroke beside the label. The combined letter must reach
+ // the same height band as the surrounding full letters.
+ const dotAbove=(dot,stem)=>dot.height<=tallest*.37&&dot.width<=tallest*.45&&
+   stem.height>=tallest*.53&&stem.width<=tallest*.82&&
+   stem.t>dot.b&&stem.t-dot.b<=Math.max(3,tallest*.48)&&
+   stem.b-dot.t+1>=tallest*.72&&Math.min(dot.r,stem.r)>=Math.max(dot.l,stem.l);
+ return components.some(c=>c.height<tallest*.72&&
+   !components.some(other=>dotAbove(c,other)||dotAbove(other,c)));
 }

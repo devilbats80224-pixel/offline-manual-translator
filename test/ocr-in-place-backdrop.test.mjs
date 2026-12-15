@@ -28,3 +28,17 @@ test('a blank region is not evidence of printed text and dark textured surfaces 
   assert.equal(review.ocrFlatLabelBackdrop?.(...blank),null);
   assert.equal(review.ocrFlatLabelBackdrop?.(...sample(()=>{},[60,57,61])),null);
 });
+
+test('a detached same-ink arrow inside the OCR rectangle blocks full repaint',()=>{
+  const arrow=set=>{
+    for(let x=41;x<=47;x++)set(x,10,[30,40,150]);
+    for(const [x,y] of [[46,9],[46,11],[45,8],[45,12]])set(x,y,[30,40,150]);
+  };
+  assert.equal(review.ocrFlatLabelBackdrop(...sample(arrow)),null,'same ink does not make a detached diagram mark a letter');
+});
+test('a normal detached small dot aligned over its own stem still permits repaint',()=>{
+  const letter=set=>{
+    for(const y of [7,8])for(let x=22;x<=24;x++)set(x,y,[249,248,240]);
+  };
+  assert.deepEqual(review.ocrFlatLabelBackdrop(...sample(letter)),{background:[249,248,240],ink:[30,40,150]});
+});
