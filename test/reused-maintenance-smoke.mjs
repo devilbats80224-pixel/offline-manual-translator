@@ -298,13 +298,9 @@ try{
  try{await reviewedPool.close();}finally{setReviewedBrowserPool(null);}
 }
 
-// Both required device steps run against the same verified bundle. The
-// mobile catalog step owns the packaged model-worker and anchor-proof suite;
-// desktop keeps running it here.
-if(selected==='desktop')await import('./parallel-inference-smoke.mjs');
-
-await import('./pdf-context-reuse-smoke.mjs');
-
-await import('./pdf-cassette-context-smoke.mjs');
-
-await import('./pdf-maintenance-partial-smoke.mjs');
+// Desktop keeps both groups in its existing aggregate. Required mobile jobs
+// run the second group in an independently timed step on the same artifact.
+if(selected==='desktop'){
+ await import('./parallel-inference-smoke.mjs');
+ await import('./pdf-maintenance-context-suites.mjs');
+}
