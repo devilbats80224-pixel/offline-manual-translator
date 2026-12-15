@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+const profile=process.argv[2]??'desktop';
+assert.ok(['desktop','ios-webkit','android-chromium'].includes(profile),'Unknown PDF context test profile');
+const suites=[
+ ['same-context full PDF reuse','unchanged source and rendered Chinese across reopening',()=>import('./pdf-context-reuse-smoke.mjs')],
+ ['cassette context and changed-scope refusal','unchanged Chinese on legitimate reuse; edited context/typo preserve original without borrowing a translation',()=>import('./pdf-cassette-context-smoke.mjs')],
+ ['same-context partial PDF reuse','same confirmed Chinese preview and exported ink for unchanged pages, edited conditions and IDs retained',()=>import('./pdf-maintenance-partial-smoke.mjs')],
+];
+for(const [name,expected,run] of suites){
+ const t=performance.now();
+ console.log('PDF context check START: '+profile+' / '+name+'; expected: '+expected);
+ try{await run();}
+ catch(e){
+  console.error('PDF context check FAILED: '+profile+' / '+name+'; expected: '+expected+'; observed: see immediately following first assertion.');
+  throw e;
+ }
+ console.log('PDF context check PASS: '+profile+' / '+name+' ('+Math.round(performance.now()-t)+'ms)');
+}
