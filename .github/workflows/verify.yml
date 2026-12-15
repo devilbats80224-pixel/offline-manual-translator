@@ -180,6 +180,12 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
+      - name: Verify complete and partial mobile PDF context reuse
+        id: mobile_context
+        timeout-minutes: 3
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-mobile.log
       - name: Mobile failure details
         if: failure()
         env:
@@ -188,10 +194,11 @@ jobs:
           BROWSER: ${{ steps.mobile_browser.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
           KNOWN: ${{ steps.mobile_known.outcome }}
+          CONTEXT: ${{ steps.mobile_context.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
-            printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN"
+            printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、PDF 來源情境 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$CONTEXT"
             if [[ -f catalog-mobile.log ]]; then
               echo '~~~text'
               tail -35 catalog-mobile.log
@@ -203,6 +210,13 @@ jobs:
               echo '~~~text'
               tail -35 known-mobile.log
               echo '~~~'
+            fi
+            if [[ -f context-mobile.log ]]; then
+              echo '~~~text'
+              tail -35 context-mobile.log
+              echo '~~~'
+            else
+              echo 'PDF 來源情境案例未進入；查看最後成功與第一個失敗步驟。'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
