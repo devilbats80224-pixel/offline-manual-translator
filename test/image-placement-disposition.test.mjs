@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import * as review from '../src/image-review.mjs';
+
+const figure=[0,0,100,80];
+const safe={kind:'label',confidence:99,box:[5,6,25,13],figure,text:'Inspection tool'};
+const translation={text:'檢查工具'};
+const result=(candidate=safe,tr=translation,trusted=true,used=0)=>review.imagePlacementDisposition(candidate,tr,trusted,used);
+test('an OCR label with translated text remains pending when no verified placement is allowed',()=>{
+ assert.equal(result(safe,translation,false),'unverified');
+ assert.equal(result({...safe,box:null}),'anchor-blocked');
+});
+test('the 13th trusted placement is deferred rather than invisible or counted as replaced',()=>{
+ assert.equal(result(safe,translation,true,11),'candidate');
+ assert.equal(result(safe,translation,true,12),'budget-deferred');
+});
+test('untouched identifiers do not count as missed translation and explicit reading-only labels do',()=>{
+ assert.equal(result({...safe,kind:'reference'}, {text:'RE-12'}),'retained-reference');
+ const section={label:'PDF 第 2 頁 · 圖片辨識待校（2 段）',imageReview:{images:1,labels:2,uncertain:0,untranslated:0,unplaced:1}};
+ const report=review.imageReviewReport([section]);
+ assert.equal(report[0]?.unplaced,1);
+ assert.equal(review.checkedImageReview(section.imageReview).unplaced,1);
+ assert.match(review.imageReviewNotice(report),/未放回圖上/);
+ assert.throws(()=>review.checkedImageReview({...section.imageReview,unplaced:3}));
+});
+test('moved figures, rotated pages and outside boxes cannot disappear from the placement audit',()=>{
+ const box=[5,6,25,13];
+ const valid={page:2,source:'Clean guide',translation:'清潔導引板',box,figure,current:figure,rotation:0};
+ assert.equal(review.ocrPlacementBlock(valid),null);
+ for(const [change,code] of [[{current:undefined},'figure-mismatch'],[{rotation:90},'rotated-page'],[{box:[5,6,105,13]},'box-outside-figure']]){
+  const record=review.ocrPlacementBlock({...valid,...change});
+  assert.equal(record.state,'image-caption-unplaced');
+  assert.equal(record.blocker,code);
+  assert.equal(record.page,2);
+  assert.equal(record.translation,'清潔導引板');
+ }
+});
