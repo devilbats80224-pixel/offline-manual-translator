@@ -214,3 +214,26 @@ export function readProcedureZh(text) {
  }
  return null;
 }
+
+// A complete two-clause procedure with explicit process/part/operation.
+// This is not a partial keyword substitution: modifiers, restrictions and
+// unknown arguments go through the ordinary whole-sentence path.
+export function readWaferTransferAfter(source){
+ const match=source.trim().match(/^(?:(\d{1,3}[.)])\s+)?(.+?)[.]?$/u);
+ if(!match)return null;
+ const prefix=match[1]?match[1]+' ':'',body=match[2].replace(/\s+/gu,' ');
+ const complete=body.match(/^(?:when|once) (?:the )?(deposition|etch|etching|coating) (?:is (?:done|complete|completed)|(?:has )?finished),? (?:move|transfer) (?:the )?(wafers?) back (?:into|to|in) (?:the )?(load lock|cassette|wafer tray)$/iu);
+ const location={'load lock':'真空裝載室',cassette:'晶圓盒','wafer tray':'晶圓承盤'};
+ if(complete){
+  const [,process,object,destination]=complete.map(x=>x.toLowerCase());
+  const stages={deposition:'薄膜沉積',etch:'蝕刻',etching:'蝕刻',coating:'塗佈'};
+  const wafers=object==='wafers'?'這些晶圓':'晶圓';
+  return prefix+stages[process]+'完成後，將'+wafers+'移回'+location[destination]+'。';
+ }
+ const returned=body.match(/^(?:when|once) (?:the )?wafers (?:are back in|have returned to) (?:the )?(wafer tray|cassette),? (open|close) (?:the )?vacuum valve to (?:the )?load lock$/iu);
+ if(returned){
+  const [,dest,action]=returned.map(x=>x.toLowerCase());
+  return prefix+'晶圓回到'+location[dest]+'後，再'+(action==='open'?'開啟':'關閉')+'真空裝載室的真空閥。';
+ }
+ return null;
+}
