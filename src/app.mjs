@@ -1,4 +1,5 @@
 import {p15CursorReading} from './verified-p15-cursor.mjs';
+import {createPublicSentenceFallback} from './public-sentence-fallback.mjs';
 import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScope,newAutomaticProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
@@ -78,6 +79,7 @@ let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=
 const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
 $('terms').value=glossarySeed;
 const localCache=new Map();
+const publicFallback=createPublicSentenceFallback({get storage(){try{return globalThis.localStorage;}catch{return null;}}});
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
 const chamberScopeFor=j=>scopeFor(j)==='fab'?j?.contextChamber?.scope??null:null;
 const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?.includes(':')?j.correctionScope:fileCorrectionScope(scopeFor(j),j?.doc?.fileDigest);
@@ -997,6 +999,10 @@ async function translateJobs(selection=jobs){
             const rejected=pieces.find(x=>x.untranslated);
             if(rejected){a.untranslated=true;a.issue=rejected.issue;}
             if(cache.size<15000)cache.set(cacheKey,a);
+          }
+          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&a.untranslated){
+            const alternate=await publicFallback({documentDigest:j.doc.fileDigest,sections:j.doc.sections,page:s.p,text:u.text,failed:a,signal});
+            if(alternate)a={text:alternate,review:true,caution:false,issue:'public-sentence-draft'};
           }
           return {u,a,remembered,builtinText,autoHit};
         }
