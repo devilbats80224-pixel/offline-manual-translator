@@ -358,6 +358,16 @@ export function renderCleaningGrammar(input){
   const reagent=take??use;
   return '當已鬆動的沉積物開始堆積在'+(/and plate/iu.test(surface)?'腔室壁和板面':'腔室壁')+'時，用 '+reagent.replace(/ Sponge$/iu,' 無塵清潔海綿')+'擦掉該區域的沉積物。';
  }
+ // Bounded two-clause cleaning workflow. Here “unload” takes a named
+ // abrasive, not a wafer; the rinse and deposit removal have separate objects.
+ const repeatScrub=t.match(/^repeat steps (\d{1,3})\s*(?:[-–—]|\bto\b)\s*(\d{1,3}), scrubbing the remaining areas of (?:the )?chamber (plate\s*(?:&|and)\s*wall|wall|plate) assembly\.\s+rinse (?:the )?(UltraSOLV[®™]? Sponge) and unload (?:the )?((\d{1,4}) grit (Diamond ScrubPAD[®™]?)) as (?:necessary|needed)$/iu);
+ if(repeatScrub){
+  const [,start,end,surface,sponge,,grit,pad]=repeatScrub;
+  if(+start>0&&+start<=+end&&+grit>0){
+   const area=/wall/iu.test(surface)?(/plate/iu.test(surface)?'腔室板與內壁總成':'腔室內壁總成'):'腔室板總成';
+   return '重做步驟 '+start+'～'+end+'，刷洗'+area+'其餘區域。視需要沖洗 '+sponge.replace(/ Sponge$/iu,' 無塵清潔海綿')+'，並清除 '+grit+' 號鑽石研磨墊（'+pad+'）上的沉積物。';
+  }
+ }
  const normalized=x=>x.toLowerCase().replace(/\s+/gu,' ').trim();
  const part=x=>partNames[normalized(x)]??description(x);
  const fluid=x=>fluidNames[normalized(x)];
