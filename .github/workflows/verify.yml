@@ -198,6 +198,12 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/sop-pdf-bridge-browser.mjs "$PROFILE" 2>&1 | tee sop-bridge-mobile.log
+      - name: Verify consumable wet-prep preview and PDF export
+        id: mobile_moisten
+        timeout-minutes: 3
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/pdf-moisten-roles-smoke.mjs "$PROFILE" 2>&1 | tee moisten-mobile.log
       - name: Mobile failure details
         if: failure()
         env:
@@ -209,11 +215,13 @@ jobs:
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
+          MOISTEN: ${{ steps.mobile_moisten.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
-            printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、SOP 交接 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$SOP_BRIDGE"
+            printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、SOP 交接 %s、耗材沾濕預覽與 PDF %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$SOP_BRIDGE" "$MOISTEN"
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
+            if [[ -f moisten-mobile.log ]]; then tail -35 moisten-mobile.log; fi
             if [[ -f catalog-mobile.log ]]; then
               echo '~~~text'
               tail -35 catalog-mobile.log
