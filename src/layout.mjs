@@ -1,4 +1,5 @@
 import {reviewedWordmarkPlacement} from './reviewed-figure-scope.mjs';
+import {ocrPlacementBlock} from './image-review.mjs';
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
@@ -649,8 +650,8 @@ async function pdf(buffer,progress,allowOcr,identify){
           if(selected.some(r=>matchingOcrRepair(r,box,figure)))continue;
           const source=notes.lines[i],translation=notes.result[i];
           const figCurrent=photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
-          if(!figCurrent||(originalPage.rotate??0)!==0||!/[^\s]/u.test(source)||!/\p{Script=Han}/u.test(translation)||
-             box[0]<figure[0]-1||box[1]<figure[1]-1||box[2]>figure[2]+1||box[3]>figure[3]+1)continue;
+          const block=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
+          if(block){overflow.push(block);layout.push(block);continue;}
           const context=document.createElement('canvas').getContext('2d');
           if(!await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false)){
             const record={page:s.p,state:'image-caption-unplaced',source,translation,reason:'圖旁沒有可確認的留白，繁中保留於對照閱讀',anchor:figCurrent,sourceBox:box};
