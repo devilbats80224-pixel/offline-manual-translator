@@ -44,3 +44,18 @@ test('coverage catches text omissions without treating valid part numbers as mis
   {section:1,unit:1},{section:1,unit:4},{section:1,unit:5}
  ]);
 });
+
+test('maintenance purpose and initial consumable notes use composable equipment and intent, not a manual ID',async()=>{
+ const cases=[
+  ['TO PM THE 200 MM AMAT HDP CHAMBER IN AN EFFECTIVE AND TIMELY MANNER, WHILE IMPROVING TOOL RECOVERY AND PARTICLE PERFORMANCE','有效且及時地完成 AMAT 200 mm 高密度電漿（HDP）腔室的預防保養，同時改善機台復機狀況與微粒表現。'],
+  ['FIRST CLEAN MAY REQUIRE THE USE OF MORE PRODUCTS DUE TO THE CURRENT CONDITION OF THE HDP CHAMBER','視高密度電漿（HDP）腔室目前的狀況，初次清潔可能需要用更多清潔耗材。'],
+  ['To perform preventive maintenance on the vacuum chamber in an effective and timely manner, while improving particle performance.','有效且及時地完成真空腔室的預防保養，同時改善微粒表現。'],
+  ['Initial cleaning may require more cleaning supplies due to the current condition of the process chamber.','視製程腔室目前的狀況，初次清潔可能需要用更多清潔耗材。'],
+ ];
+ for(const [line,zh] of cases)assert.equal((await renderText(line,terms,unavailable,maintenance)).text,zh,line);
+ for(const changed of [
+  'First clean must not use more products due to the current condition of the HDP chamber.',
+  'First clean may require more products due to the current condition of the unknown chamber.',
+  'To PM the vacuum chamber in an effective and timely manner, while improving particle performance, unless the valve is open.',
+ ])assert.notEqual((await renderText(changed,terms,unavailable,maintenance)).verifiedProcedure,true,changed);
+});

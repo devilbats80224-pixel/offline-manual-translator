@@ -70,3 +70,32 @@ export function readHdpMaintenanceLabel(raw){
  if(/^film from HDP\/CVD residue$/iu.test(text))return '高密度電漿化學氣相沉積（HDP/CVD）留下的薄膜';
  return null;
 }
+
+// Reusable purpose and explanatory frames. Only consume a whole clause if
+// its equipment and every qualification can be mapped without inference.
+function maintenanceObject(source){
+ const id=source.match(/^([1-9]\d{1,3}) mm AMAT HDP chamber$/iu);
+ if(id)return 'AMAT '+id[1]+' mm 高密度電漿（HDP）腔室';
+ if(/^HDP chamber$/iu.test(source))return '高密度電漿（HDP）腔室';
+ return areas.get(source.toLowerCase())??null;
+}
+const improvement=new Map([
+ ['tool recovery','機台復機狀況'],['particle performance','微粒表現'],
+]);
+export function readMaintenanceRationale(raw){
+ const text=raw.normalize('NFKC').trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
+ const purpose=text.match(/^to (?:PM|perform preventive maintenance on) the (.+?) in an effective and timely manner,? while improving (.+)$/iu);
+ if(purpose){
+  const target=maintenanceObject(purpose[1]);
+  const effects=purpose[2].toLowerCase().split(' and ').map(x=>improvement.get(x));
+  if(target&&effects.length<=2&&effects.every(Boolean)&&new Set(effects).size===effects.length)
+   return '有效且及時地完成'+(/^[A-Z0-9]/u.test(target)?' ':'')+target+'的預防保養，同時改善'+effects.join('與')+'。';
+  return null;
+ }
+ const usage=text.match(/^(?:first clean|initial cleaning) may require (?:the use of )?more (?:products|cleaning supplies) due to the current condition of the (.+)$/iu);
+ if(usage){
+  const target=maintenanceObject(usage[1]);
+  if(target)return '視'+(/^[A-Z0-9]/u.test(target)?' ':'')+target+'目前的狀況，初次清潔可能需要用更多清潔耗材。';
+ }
+ return null;
+}
