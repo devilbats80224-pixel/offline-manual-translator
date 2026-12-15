@@ -22,6 +22,7 @@ import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDisposition} from './image-review.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
+import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
@@ -702,10 +703,12 @@ async function ensureEngine(){
   if(session)return session;
   if(engineBoot)return engineBoot;
   const start=(async()=>{
-    const candidate=await openEngine((phase,name)=>{
-      if(/^(?:module-import|runtime-module-ready|reopened-worker|inference-retry|asset-[a-z0-9.-]{1,55}|unpacked-[a-z0-9.-]{1,55})$/u.test(phase))$('status').dataset.enginePhase=phase;
-      if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);
-    });
+    const report=(phase,name)=>{
+      if(/^(?:waiting-for-package|module-import|runtime-module-ready|reopened-worker|inference-retry|asset-[a-z0-9.-]{1,55}|unpacked-[a-z0-9.-]{1,55})$/u.test(phase))$('status').dataset.enginePhase=phase;
+      if(phase==='waiting-for-package')status('正在等本檔案內嵌的翻譯資源讀取完整…');
+      else if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);
+    };
+    const candidate=await (__LITE__?openEngine(report):openPackagedEngine(openEngine,report));
     const test=await candidate.translate('Safety check');
     if(!/[\u3400-\u9fff]/u.test(test))throw Error('本機引擎試譯未回傳中文。');
     session=candidate;
@@ -1009,7 +1012,7 @@ async function translateJobs(selection=jobs){
    if(extraUnavailable)throw new SecondaryInferenceError('本機第二引擎不可用。');
    try{
     extra??=createAuxiliaryEngine();
-    extraSession??=extra.open();
+    extraSession??=(__LITE__?extra.open():openPackagedEngine(extra.open,undefined,signal));
     const client=await extraSession;
     if(signal.aborted)throw new DOMException('已暫停','AbortError');
     return await client.translate(text,{signal});
