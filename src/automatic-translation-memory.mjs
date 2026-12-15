@@ -1,14 +1,64 @@
 // Only locally verified phrases may persist. This format never stores source
 // sentences, paths, filenames or original PDF content, and has no network API.
-import {isNamedCorrectionScope} from './translation-memory.mjs';
+import {isNamedCorrectionScope,namedCorrectionHeading} from './translation-memory.mjs';
 export const automaticMemoryKey='paperflow.verified-automatic-sentences.v1';
 const limit=240, sha=/^[a-f0-9]{64}$/u;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
 const acceptable=t=>typeof t==='string'&&t.length<=760&&/\p{Script=Han}/u.test(t);
 const sensitive=/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|(?:https?:\/\/|www\.)/iu;
+const extraTitles=[
+ ['fab:tel-g5-rie-pc',/^TFT-LCD G5 TEL RIE-PC CHAMBER(?: PLATE (?:&|AND) WALL CLEAN(?: PM PROCEDURE(?:\s*\(CONT[’']?D\))?)?)?[:.]?$/iu],
+ ['litho:kla-tencor-p15',/^KLA Tencor P15 (?:Step|Stylus) Profilometer(?: (?:SOP|Operating Procedures?))?[:.]?$/iu],
+ ['fab:amat-wxz-wxp',/^AMAT WxZ\s*\/\s*WxP(?: CHAMBER PM PROCEDURE(?:\s*\(CONT[’']?D\))?)?[:.]?$/iu],
+ ['litho:asml-pas5500-300-stepper',/^ASML PAS\s*5500\s*\/\s*300 (?:Stepper|Wafer Stepper)(?: (?:SOP|Operating Procedures?))?[:.]?$/iu],
+];
+const similarTitle=[
+ /^KLA Tencor P[- ]?\d+[a-z]? (?:Step |Stylus )?Profilometer(?: (?:SOP|Operating Procedures?))?[:.]?$/iu,
+ /^ASML PAS\s*5500\s*\/\s*\d+[a-z]? (?:Stepper|Wafer Stepper)(?: (?:SOP|Operating Procedures?))?[:.]?$/iu,
+ /^TFT-LCD G\d+ TEL RIE[- ]?[A-Z]{1,5} CHAMBER(?:\s+PLATE (?:&|AND) WALL CLEAN(?: PM PROCEDURE(?:\s*\(CONT[’']?D\))?)?)?[:.]?$/iu,
+];
+const recognized=s=>isNamedCorrectionScope(s)||extraTitles.some(([scope])=>scope===s);
+const scopeOfTitle=title=>namedCorrectionHeading(title)??extraTitles.find(([,pattern])=>pattern.test(title))?.[0];
+export function detectAutomaticMemoryScope(sections){
+ if(!Array.isArray(sections)||!sections.length||sections.length>1200)return null;
+ let front=null, seen=null, count=0;
+ for(const [page,section] of sections.entries()){
+  const units=section?.units;
+  if(!Array.isArray(units))return null;
+  for(const [unit,item] of units.entries()){
+   // Do not silently certify a document if its scan could not finish.
+   const text=item?.text;
+   if(typeof text!=='string'||text.length>120000)return null;
+   for(const chunk of text.split(/\r?\n/u)){
+    if(++count>180000)return null;
+    if(chunk.length>180)continue;
+    const title=norm(chunk.normalize('NFKC'));
+    const scope=scopeOfTitle(title);
+    if(!scope){if(similarTitle.some(pattern=>pattern.test(title)))return null;continue;}
+    if(seen&&seen!==scope)return null;
+    seen=scope;
+    if(page<3&&unit<35)front=scope;
+   }
+  }
+ }
+ return front;
+}
+const admissible=(scope,source)=>recognized(scope)&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&
+ (source.match(/[A-Za-z]+/gu)??[]).length>=4;
+export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
+export function offerAutomaticProposal(queue,row){
+ if(queue.rows.length>=80||!admissible(row?.scope,row?.source)||!acceptable(row?.translation))return;
+ const signature=JSON.stringify([row.scope,norm(row.source),row.translation]);
+ if(queue.seen.has(signature))return;
+ queue.seen.add(signature);
+ queue.rows.push(row);
+}
+export function automaticMemoryStatus(memory){
+ const blocked=memory.filter(x=>x.blocked).length;
+ return {eligible:memory.length-blocked,blocked,remaining:limit-memory.length,full:memory.length>=limit};
+}
 async function keyFor(scope,source){
- if(!isNamedCorrectionScope(scope)||typeof source!=='string'||source.length>420||sensitive.test(source)||
-   (source.match(/[A-Za-z]+/gu)??[]).length<4||!globalThis.crypto?.subtle)return null;
+ if(!admissible(scope,source)||!globalThis.crypto?.subtle)return null;
  const bytes=new TextEncoder().encode(JSON.stringify(['verified-automatic-phrase-v1',scope,norm(source)]));
  const hash=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes));
  return Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('');
@@ -32,7 +82,9 @@ export const serializeAutomaticMemory=rows=>JSON.stringify({version:1,rows});
 export async function learnFinishedTranslations(base,proposals,{completed,verify}){
  if(!completed||typeof verify!=='function'||!proposals?.length)return base;
  let memory=base;
- for(const row of proposals.slice(0,80)){
+ const queue=newAutomaticProposals();
+ for(const row of proposals){if(queue.rows.length>=80)break;offerAutomaticProposal(queue,row);}
+ for(const row of queue.rows){
   if(!acceptable(row.translation))continue;
   const key=await keyFor(row.scope,row.source);
   if(key===null)continue;

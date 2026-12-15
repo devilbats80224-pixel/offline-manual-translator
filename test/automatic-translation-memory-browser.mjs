@@ -9,11 +9,18 @@ const bytes=statSync(file).size;
 const source='Once the etch is complete, transfer the wafers back into the cassette.';
 const target='蝕刻完成後，將這些晶圓移回晶圓盒。';
 const key='paperflow.verified-automatic-sentences.v1';
-async function make(title,marker){
+async function make(title,marker,{phrase=source,later=null}={}){
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),p=pdf.addPage([800,255]);
  pdf.setTitle(marker);
  p.drawText(title,{x:42,y:220,size:17,font});
- p.drawText(source,{x:42,y:155,size:15,font});
+ p.drawText(phrase,{x:42,y:155,size:15,font});
+ if(later){
+  for(let i=2;i<=4;i++){
+   const page=pdf.addPage([800,255]);
+   page.drawText(i===4?later:'Page '+i+' reference information',{x:42,y:220,size:17,font});
+   if(i===4)page.drawText(phrase,{x:42,y:155,size:15,font});
+  }
+ }
  return Buffer.from(await pdf.save());
 }
 const [one,two,foreign]=await Promise.all([
@@ -46,13 +53,13 @@ try{
   window.Worker.prototype=Object.create(Native.prototype);
  });
  let page=await c.newPage();
- async function translate(data){
+ async function translate(data, expected=target){
   await page.goto(link,{timeout:90000});
   assert.equal(await page.locator('#memory-enabled').isChecked(),true);
   assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
   await page.locator('#file').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:data});
   await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
-  await page.waitForFunction(zh=>document.querySelector('#results pre[data-side=translation]')?.textContent.includes(zh),target,{timeout:15000});
+  await page.waitForFunction(zh=>document.querySelector('#results pre[data-side=translation]')?.textContent.includes(zh),expected,{timeout:15000});
  }
  await translate(one);
  await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'{}').rows?.length===1,key,{timeout:10000})
@@ -68,6 +75,30 @@ try{
  await page.close();page=await c.newPage();
  await translate(foreign);
  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0');
+ await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'{}').rows?.length===2,key,{timeout:10000});
+ const isolated=await page.evaluate(k=>localStorage.getItem(k),key);
+ // The enforced PDF goes beyond the old three-page equipment scope scan.
+ await page.close();page=await c.newPage();
+ await translate(await make('AMAT P5000 PE-CVD SOP','late alternate module invalidates reuse',{later:'P5000 Chamber A TEOS SOP'}));
+ assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0','mixed manual must not reuse the cover module sentence');
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),isolated,'mixed manual must not write either');
+ const phrase='Inspection procedure for the lid:', zh='上蓋的檢查步驟：';
+ for(const [index,title] of ['TFT-LCD G5 TEL RIE-PC CHAMBER','KLA Tencor P15 Step Profilometer'].entries()){
+  await page.close();page=await c.newPage();
+  await translate(await make(title,'new family '+index,{phrase}),zh);
+  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0','another model must not borrow the exact same phrase');
+  await page.waitForFunction(([k,n])=>JSON.parse(localStorage.getItem(k)??'{}').rows?.length===n,[key,index+3],{timeout:10000});
+  await page.close();page=await c.newPage();
+  await translate(await make(title,'different PDF with verified heading '+index,{phrase}),zh);
+  await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
+ }
+ await page.evaluate(k=>{
+  const rows=Array.from({length:240},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已驗證的測試譯句。'}));
+  localStorage.setItem(k,JSON.stringify({version:1,rows}));
+ },key);
+ await page.reload({timeout:90000});
+ await page.waitForFunction(()=>document.querySelector('#memory-count').textContent.includes('自動句庫已滿'),null,{timeout:10000});
  assert.equal(outside.length,0,'the opted-in local sentence storage does not request the network');
+ console.log('Two additional equipment scopes saved and reused independent fixtures; mixed page-four modules neither used nor wrote phrases.');
  console.log('A second distinct PDF used the sentence saved after the first; a different module did not.');
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
