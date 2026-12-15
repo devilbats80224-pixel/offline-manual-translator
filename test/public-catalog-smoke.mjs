@@ -123,11 +123,14 @@ async function verifyCatalogReuse(pg,seen){
    'Foamtec International','HT179080 800 Grit Diamond ScrubTIP','HT179080D 800 Grit Diamond ScrubTIP'])});
   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:55000});
   const tip=await pg.locator('#results pre[data-side=translation]').first().textContent();
-  assert.match(tip,/HT179080 800 Grit Diamond ScrubTIP/u,'Contradictory print line stays in the source wording: '+tip);
+  const printed=await pg.locator('#results pre[data-side=source]').first().textContent();
+  assert.match(printed,/HT179080 800 Grit Diamond ScrubTIP/u,'Contradictory print remains exact in the original column');
+  assert.match(tip,/〔料號或規格有出入，勿作操作依據〕HT179080 800 號鑽石研磨頭（ScrubTIP）/u,'Translate the explicit printed description; visibly forbid using the disputed specification as an instruction: '+tip);
+  assert.doesNotMatch(tip,/HT179080 800 Grit Diamond ScrubTIP/u,'Do not pass the whole English line off as the translation');
   assert.match(tip,/800 號鑽石研磨頭.*HT179080D/u,'Exact supported SKU remains an abrasive tip: '+tip);
   assert.doesNotMatch(tip,/800 號碳化矽研磨頭/u,'Do not quietly select a different material for the conflict');
   assert.equal(seen.length,beforeTip,'Bundled verified tips protect the first page without a network request');
-  console.log(device+': compiled abrasive tip distinction and contradictory original preserved offline');
+  console.log(device+': compiled abrasive tip distinction, conditional Chinese reading and exact contradictory original offline');
 
   console.log(device+': second-translation-complete');
 }

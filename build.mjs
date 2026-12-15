@@ -38,7 +38,7 @@ const ocrAssets={
 // compiled application, CSS, launch/recovery or PDF preview/paint code.
 const semanticFiles=[
  'read','core','glossary','translation-quality','translation-memory','chamber-context',
- 'cleaning-context','contextual-terms','document-consumables','document-profile',
+ 'cleaning-context','contextual-terms','document-consumables','catalog-conflict-draft','document-profile',
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-patterns',
  'narrative-zh','ocr-coverage','ocr-engine','pdf-grouping','pdf-local-codecs','pdf-style','procedure-zh',
  'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
