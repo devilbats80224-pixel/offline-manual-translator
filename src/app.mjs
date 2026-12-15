@@ -1,3 +1,4 @@
+import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScope,newAutomaticProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
@@ -980,7 +981,7 @@ async function translateJobs(selection=jobs){
           const autoHit=conflict||remembered!==null||builtinText!==null||!memoryOption.checkbox.checked?null:
            await getAutomaticTranslation(automaticMemory,j.automaticScope,u.text,(source,translation)=>verifySavedProcedure(source,translation,terms,renderContext));
 
-          const panelLabel=Number.isInteger(s.p)?opticalPanelLabel(pageSources,u.text):null;
+          const panelLabel=Number.isInteger(s.p)?(p15CursorReading(j.doc.fileDigest,s.p,u.text)??opticalPanelLabel(pageSources,u.text)):null;
           let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
@@ -1157,7 +1158,8 @@ async function translateImages(j,prefetch=null){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
           if(cancelled)return;
           const remembered=findScopedCorrection(corrections,memoryScopeFor(j),x.text);
-          const tr=x.kind==='reference'?{text:x.text}:remembered?{text:remembered}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal));
+          const cursorReading=p15CursorReading(j.doc.fileDigest,index,x.text,{image:true});
+          const tr=x.kind==='reference'?{text:x.text}:remembered?{text:remembered}:cursorReading?{text:cursorReading}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal));
           if($('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),x.text,terms));
             if(tr.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:tr.issue??'whole-sentence-unverified',source:x.text});

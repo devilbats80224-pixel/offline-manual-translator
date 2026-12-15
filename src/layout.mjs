@@ -1,3 +1,4 @@
+import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
 import {reviewedWordmarkPlacement} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
 import {ocrFlatLabelBackdrop} from './ocr-flat-label-layout.mjs';
@@ -167,7 +168,7 @@ function presentation(buffer){
  };
 }
 export const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
-async function pdf(buffer,progress,allowOcr,identify){
+async function pdf(buffer,progress,allowOcr,identify,digest){
   const documentBuffer=buffer.slice(0);
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
   const pd=await task.promise;
@@ -726,6 +727,29 @@ async function pdf(buffer,progress,allowOcr,identify){
           const c=window.document.createElement('canvas'),scale=2.5;
           const m=c.getContext('2d');
           const font=x=>(x*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+          if(t.boxes.length===1&&t.orig==='Line Cursors'&&t.tr===p15CursorChinese&&p15CursorMatches(await digest,s.p,t.orig)){
+            const b=t.boxes[0];
+            const left=b.x,right=b.x+b.w,bottom=b.y-b.h*.22,top=bottom+b.h*1.12;
+            const proof=await getTextFreeProof();
+            if(proof){
+              const {pv,context,clean,proof:canvas}=proof;
+              const [a,z]=pv.convertToViewportPoint(left,top),[d,f]=pv.convertToViewportPoint(right,bottom);
+              const x=Math.floor(a),y=Math.floor(z),width=Math.ceil(d)-x,height=Math.ceil(f)-y;
+              annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+              if(width>6&&height>6&&x>=0&&y>=0&&x+width<=canvas.width&&y+height<=canvas.height
+                 &&!annotationBoxes.some(([l,b,r,t])=>l<right&&r>left&&b<top&&t>bottom)
+                 &&p15CursorPatchSafe(context.getImageData(x,y,width,height).data,clean.context.getImageData(x,y,width,height).data)){
+                c.width=width;c.height=height;
+                m.drawImage(clean.canvas,x,y,width,height,0,0,width,height);
+                m.font=font(Math.min(b.h,width/(scale*3.2)));m.fillStyle='#171717';m.textBaseline='middle';
+                m.fillText(p15CursorChinese,1,height*.52);
+                if(await stamp(c,{x:left,y:bottom,width:right-left,height:top-bottom})){
+                  layout.push({page:s.p,state:'ocr-image-text-replaced',source:t.orig,translation:p15CursorChinese,anchor:[left,bottom,right,top]});
+                  continue;
+                }
+              }
+            }
+          }
           if(hitsRaster(t.boxes,photoRegions,scale)){
             if(await hiddenUnderImage(t).catch(()=>false)){
               layout.push({page:s.p,state:'not-visible',source:t.orig,translation:t.tr,reason:'拿掉原字後像素無變化；原頁沒顯示這行，不蓋圖補字'});
@@ -1027,7 +1051,7 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false}={
   const digest=identify&&globalThis.crypto?.subtle?crypto.subtle.digest('SHA-256',bytes)
     .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null;
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
-  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify):type==='pptx'?presentation(bytes):office(bytes,type);
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest):type==='pptx'?presentation(bytes):office(bytes,type);
   if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&d.scannedPages?.length)))throw Error('沒有可翻譯的文字。');
   if(digest)d.fileDigest=await digest;
   return d;
