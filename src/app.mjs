@@ -1,3 +1,4 @@
+import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
@@ -28,7 +29,7 @@ import {detectDocumentProfile} from './document-profile.mjs';
 import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './document-consumables.mjs';
 import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
-import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
+import {memoryKey,isNamedCorrectionScope,rememberCorrection,hasScopedCorrections,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
 import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,hasRepeatAliases,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
@@ -79,8 +80,8 @@ const localCache=new Map();
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
 const chamberScopeFor=j=>scopeFor(j)==='fab'?j?.contextChamber?.scope??null:null;
 const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?.includes(':')?j.correctionScope:fileCorrectionScope(scopeFor(j),j?.doc?.fileDigest);
-// Only manually verified corrections default to local persistence. Explicit
-// choices override defaults; automated OCR and learning data remain opt-in.
+// The local memory control covers manual corrections and independently
+// verified automatic sentences. Draft/OCR learning remains separate.
 function storageOption(id,key,{defaultEnabled=false}={}){
  const checkbox=$(id), pref=key+'.enabled';
  try{const saved=localStorage.getItem(pref);checkbox.checked=saved===null?defaultEnabled:saved==='on';}
@@ -92,6 +93,7 @@ function loadOptIn(key,parse){
 }
 const memoryOption=storageOption('memory-enabled',memoryKey,{defaultEnabled:true}), learningOption=storageOption('learning-collect',learningKey);
 let corrections=memoryOption.checkbox.checked?loadOptIn(memoryKey,readCorrections):[];
+let automaticMemory=memoryOption.checkbox.checked?loadOptIn(automaticMemoryKey,readAutomaticMemory):[];
 let learning=learningOption.checkbox.checked?loadOptIn(learningKey,readLearningQueue):[],learningDirty=false;
 const learningLabels={
  'unknown-identifier':'識別碼／料號待確認', 'protected-anchor-unmatched':'術語或識別碼對不上',
@@ -137,7 +139,7 @@ $('learning-clear').onclick=()=>{
 $('learning-export').onclick=()=>{if(learning.length)save(new Blob([serializeLearningQueue(learning)],{type:'application/json;charset=utf-8'}),'翻譯翻譯_本機待確認清單.json');};
 function refreshMemory(){
  const legacy=corrections.filter(x=>isLegacyCorrection(x.scope)).length;
- $('memory-count').textContent='本機 '+(corrections.length-legacy)+' 筆可套用的修正。'+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'');
+ $('memory-count').textContent='本機 '+(corrections.length-legacy)+' 筆手動修正，'+automaticMemory.filter(x=>!x.blocked).length+' 筆自動驗過的句子。'+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'');
  $('memory-export').disabled=$('memory-md').disabled=!corrections.length;
  $('memory-import').disabled=loading||!!running;
 }
@@ -149,13 +151,14 @@ function saveCorrections(items){
 memoryOption.checkbox.onchange=()=>{
  memoryOption.write();
  if(memoryOption.checkbox.checked){
+   automaticMemory=loadOptIn(automaticMemoryKey,readAutomaticMemory);refreshMemory();
    const combined=mergeCorrections(loadOptIn(memoryKey,readCorrections),corrections);
    const persisted=combined.length&&saveCorrections(combined);
    $('memory-status').textContent=!combined.length||persisted?'已開啟跨次保留修正。':'此瀏覽器未能保存修正。';
- }else $('memory-status').textContent='停止跨次保存；要刪掉既有資料請按清除。';
+ }else {automaticMemory=[];refreshMemory();$('memory-status').textContent='停止自動句庫及跨次保存；要刪掉既有資料請按清除。';}
 };
 $('memory-clear').onclick=()=>{
- try{localStorage.removeItem(memoryKey);corrections=[];localCache.clear();refreshMemory();$('memory-status').textContent='已清除已存修正及本次匯入的修正。';}
+ try{localStorage.removeItem(memoryKey);localStorage.removeItem(automaticMemoryKey);corrections=[];automaticMemory=[];localCache.clear();refreshMemory();$('memory-status').textContent='已清除已存修正及本次匯入的修正。';}
  catch{$('memory-status').textContent='瀏覽器未能清除修正。';}
 };
 $('memory-export').onclick=()=>{if(corrections.length)save(new Blob([serializeCorrections(corrections)],{type:'application/json;charset=utf-8'}),'翻譯翻譯_私有修正記憶.json');};
@@ -855,6 +858,23 @@ function queuePublicMaintenance(job){
  if(!$('public-auto').checked||$('page-step').checked)return;
  for(const term of preflightPublicMaintenanceQueries(job.doc.fileDigest,job.doc.sections))void publicCatalog.searchExcerpt(term);
 }
+async function learnFinishedJob(job){
+ if(!memoryOption.checkbox.checked||!readyDocument(job)||cancelled||$('page-step').checked||
+    scopeFor(job)!=='fab'||job.resumed||job.publicResultRevision||!job.autoProposals?.length)return;
+ const scope=memoryScopeFor(job);
+ if(!isNamedCorrectionScope(scope))return;
+ const savedState=automaticMemory;
+ const proposals=job.autoProposals.filter(x=>x.scope===scope&&!job.sections[x.page]?.unresolved?.[x.unit]&&
+  job.sections[x.page]?.result[x.unit]===x.translation&&!catalogConflict(x.source,job.docConsumables)&&
+  !findScopedCorrection(corrections,scope,x.source));
+ const terms=termsFor(job),version=activeGlossary(job);
+ const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,verify:(source,translation,row)=>
+    verifySavedProcedure(source,translation,terms,maintenanceRenderingContext(job.doc,row.page,chamberScopeFor(job),undefined,job.cassetteFeedContext))});
+ if(memory===savedState||automaticMemory!==savedState||!jobs.includes(job)||!memoryOption.checkbox.checked||
+    cancelled||!readyDocument(job)||memoryScopeFor(job)!==scope||activeGlossary(job)!==version)return;
+ try{localStorage.setItem(automaticMemoryKey,serializeAutomaticMemory(memory));automaticMemory=memory;refreshMemory();}
+ catch{/* Manual corrections and the current translation are untouched. */}
+}
 async function runBatch(eligible){
   if(loading||running)return;
   for(const job of eligible)if(job.doc&&(!finished(job)||awaitingImages(job)))refreshDocumentCatalog(job);
@@ -890,7 +910,7 @@ async function runBatch(eligible){
     if(pendingImagePrefetch===prefetch)pendingImagePrefetch=null;
     if(!cancelled&&!$('page-step').checked&&$('status').dataset.bad!=='true'){
       if(eligible.includes(current))offerProgressivePreview(current);
-      for(const job of eligible)await saveRepeat(job);
+      for(const job of eligible){await learnFinishedJob(job);await saveRepeat(job);}
     }
     void retrySettledEvidence();
   }
@@ -930,9 +950,10 @@ async function translateJobs(selection=jobs){
   try{
     for(const j of pending){
       const stamp=activeGlossary(j);
-      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.autoMemoryHits=0;j.autoProposals=[];j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;
       $('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries??0);
+      $('progress').dataset.autoMemoryHits=String(j.autoMemoryHits??0);
       $('progress').dataset.reusedBody='0';$('progress').dataset.reusedImages='0';redraw();
       publicCatalog.startFor(j.doc.sections);
       queuePublicMaintenance(j);
@@ -956,9 +977,11 @@ async function translateJobs(selection=jobs){
           const conflict=catalogConflict(u.text,catalog);
           const remembered=conflict?null:findScopedCorrection(correctionSnapshot,scope,u.text);
           const builtinText=conflict?null:builtIn.get(u)??null;
+          const autoHit=conflict||remembered!==null||builtinText!==null||!memoryOption.checkbox.checked?null:
+           await getAutomaticTranslation(automaticMemory,scope,u.text,(source,translation)=>verifySavedProcedure(source,translation,terms,renderContext));
 
           const panelLabel=Number.isInteger(s.p)?opticalPanelLabel(pageSources,u.text):null;
-          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
+          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
@@ -974,7 +997,7 @@ async function translateJobs(selection=jobs){
             if(rejected){a.untranslated=true;a.issue=rejected.issue;}
             if(cache.size<15000)cache.set(cacheKey,a);
           }
-          return {u,a,remembered,builtinText};
+          return {u,a,remembered,builtinText,autoHit};
         }
         return {units:s.units,revision,resolveDraft};
       }
@@ -1038,7 +1061,8 @@ async function translateJobs(selection=jobs){
           if(candidate)void publicCatalog.searchExcerpt(candidate);
         }
 
-        for(const {u,a,remembered,builtinText} of drafts){
+        for(const {u,a,remembered,builtinText,autoHit} of drafts){
+          if(autoHit!==null){j.autoMemoryHits=(j.autoMemoryHits??0)+1;$('progress').dataset.autoMemoryHits=String(j.autoMemoryHits);}
           if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
           if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.procedureHits=(j.procedureHits??0)+1;
           if($('learning-collect').checked){
@@ -1047,7 +1071,12 @@ async function translateJobs(selection=jobs){
           }
           if(a.untranslated){j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
           else if(a.caution&&!(j.doc.renderComparison&&(a.verifiedProcedure||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,a.text)))){j.protected=(j.protected??0)+1;keptOriginal++;}
-          else u.put(a.text);
+          else {
+           u.put(a.text);
+           if(a.verifiedProcedure===true&&!a.review&&!a.issue&&remembered===null&&builtinText===null&&autoHit===null&&
+             isNamedCorrectionScope(memoryScopeFor(j))&&memoryOption.checkbox.checked&&(j.autoProposals?.length??0)<80)
+            (j.autoProposals??=[]).push({scope:memoryScopeFor(j),page:i,unit:lines.length,source:u.text,translation:a.text});
+          }
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));
           if(!speculative&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));

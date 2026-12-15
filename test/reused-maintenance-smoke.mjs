@@ -301,6 +301,7 @@ try{
 // The same checked bundle must relay newly learned evidence to the visible preview.
 await import('./late-verified-term-browser.mjs');
 await import('./procedure-dimension-browser.mjs');
+await import('./automatic-translation-memory-browser.mjs');
 
 // Desktop keeps both groups in its existing aggregate. Required mobile jobs
 // run the second group in an independently timed step on the same artifact.
