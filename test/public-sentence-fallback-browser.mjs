@@ -35,6 +35,10 @@ try{
    };
    const send=Worker.prototype.postMessage;
    Worker.prototype.postMessage=function(m,...a){
+    // This boundary scenario mocks deterministic model failure, not inference
+    // health (covered by its own mandatory compiled worker suite). Mock the
+    // matching prepare handshake to avoid decoding the full pack per context.
+    if(m?.type==='prepare'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:true}})));return;}
     if(m?.type==='translate'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:m.text==='Safety check'?'安全檢查':'unverified word sequence'}})));return;}
     return send.call(this,m,...a);
    };

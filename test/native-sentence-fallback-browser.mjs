@@ -22,9 +22,12 @@ const url='http://127.0.0.1:'+server.address().port+'/';
 let browser;
 try{
  browser=await (profile==='ios-webkit'?webkit:chromium).launch(profile==='ios-webkit'?{}:{executablePath:process.env.CHROME_PATH});
- for(const mode of ['valid','disabled','unavailable','reversed']){
+ for(const mode of ['valid','disabled','unavailable','reversed','unbranded']){
   const ctx=await browser.newContext({...profile==='ios-webkit'?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
   await ctx.addInitScript(({mode,expected})=>{
+   // CI ships Chromium, not Google Chrome. Simulate the supported desktop
+   // Chrome brand alongside the native capability; keep an unbranded veto.
+   Object.defineProperty(navigator,'userAgentData',{value:{mobile:false,brands:[{brand:mode==='unbranded'?'Chromium':'Google Chrome',version:'138'}]},configurable:true});
    window.nativeCalls=0;window.nativePrepares=0;
    window.Translator={
     availability:async()=>mode==='unavailable'?'unavailable':'downloadable',
@@ -35,6 +38,10 @@ try{
    };
    const send=Worker.prototype.postMessage;
    Worker.prototype.postMessage=function(m,...a){
+    // This boundary scenario mocks deterministic model failure, not inference
+    // health (covered by its own mandatory compiled worker suite). Mock the
+    // matching prepare handshake to avoid decoding the full pack per context.
+    if(m?.type==='prepare'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:true}})));return;}
     if(m?.type==='translate'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:m.text==='Safety check'?'安全檢查':'unverified word sequence'}})));return;}
     return send.call(this,m,...a);
    };
@@ -50,9 +57,10 @@ try{
   });
   const p=await ctx.newPage();await p.goto(url,{timeout:90000});
   await p.locator('#reference-tools > summary').click();
-  await p.locator('#native-fallback-options > summary').click();
+  if(mode==='unbranded')await expect(p.locator('#native-fallback-options')).toBeHidden();
+  else await p.locator('#native-fallback-options > summary').click();
   assert.equal(await p.evaluate(()=>window.nativePrepares),0,'opening page or panel never downloads a language pack');
-  if(mode!=='disabled'){
+  if(!['disabled','unbranded'].includes(mode)){
    await p.locator('#native-fallback-enable').click();
    await expect(p.locator('#native-fallback-status')).toContainText(mode==='unavailable'?'未啟用':'已啟用');
   }
