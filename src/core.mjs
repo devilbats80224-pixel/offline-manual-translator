@@ -1,5 +1,5 @@
 import {renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
-import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale} from './maintenance-headings.mjs';
+import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
@@ -278,7 +278,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(degasConflict)return {text:'【原文矛盾】正文寫「更換除氣腔室」，引用的是 AMAT 升降環更換程序。圖 '+degasConflict[1]+'、'+degasConflict[2]+' 顯示升降環；操作前請依 AMAT 核准程序確認。',caution:true,review:true,verifiedProcedure:true,issue:'inconsistent-procedure-source'};
   const cassetteLimit=readCassetteFeedLimit(source,cassetteFeedContext);
   if(cassetteLimit)return cassetteLimit;
-  const native=renderControlSettings(source)??readMaintenanceHeading(source)??readWaferTransferAfter(source)??renderExplicitWaferTransfer(source)??renderExplicitWaferMoveMenu(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??readMaintenanceRationale(source)??renderCleaningGrammar(source):null);
+  const native=renderControlSettings(source)??readMaintenanceHeading(source)??readSemiconductorRecipeNavigation(source)??readWaferTransferAfter(source)??renderExplicitWaferTransfer(source)??renderExplicitWaferMoveMenu(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??readMaintenanceRationale(source)??renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);

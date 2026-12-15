@@ -84,7 +84,7 @@ test('semiconductor Recipe screens use 配方 and distinguish deposition from sa
  const opts={documentMaintenanceContext:true};
  const fail=async()=>{throw new Error('known complete recipe navigation was sent to the model');};
  const s='Go to the Recipe screen and select the cleaning process appropriate for the material you plan to deposit. For example Si O2 CLEAN.';
- assert.equal((await renderText('7. '+s,new Map(),fail,opts)).text,
+ assert.equal((await renderText('7. '+s,new Map(),fail)).text,
   '7. 進入配方畫面（Recipe），依接下來要沉積的材料選擇適用的清潔程序，例如 Si O2 CLEAN。');
  for(const other of [s.replace('select','run'),s.replace('deposit','remove'),s.replace('For example','Do not select')]){
   assert.notEqual((await renderText(other,new Map(),async()=>null,opts)).verifiedProcedure,true);

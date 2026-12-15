@@ -123,11 +123,15 @@ function parsePurposeEffects(source){
  const rendered=units.map(unit=>purposeEffect.get(unit));
  return rendered.length<=3&&rendered.every(Boolean)&&new Set(rendered).size===rendered.length?rendered:null;
 }
-export function readMaintenanceRationale(raw){
+export function readSemiconductorRecipeNavigation(raw){
  const text=raw.normalize('NFKC').trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
  const recipe=text.match(/^(?:(\d{1,3}[.)])\s+)?go to the Recipe screen and select the cleaning process appropriate for the material you (?:want|plan) to deposit\s*\.?\s+for example,? (Si\s*O2 CLEAN)$/iu);
  if(recipe)return (recipe[1]?recipe[1]+' ':'')+
   '進入配方畫面（Recipe），依接下來要沉積的材料選擇適用的清潔程序，例如 '+recipe[2]+'。';
+ return null;
+}
+export function readMaintenanceRationale(raw){
+ const text=raw.normalize('NFKC').trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
  const timely=text.match(/^to effectively (?:PM|perform preventive maintenance on) the (.+?) in a timely manner,? while (.+)$/iu);
  if(timely){
   const target=maintenanceObject(timely[1]),effects=parsePurposeEffects(timely[2]);
