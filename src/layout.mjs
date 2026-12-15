@@ -309,7 +309,7 @@ async function pdf(buffer,progress,allowOcr,identify){
               return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
             };
             const labels=found.labels.map(x=>{
-              if((page.rotate??0)!==0)return x;
+              if(x.readingOnly||(page.rotate??0)!==0)return x;
               const box=position(x.rect), eligible=originals.filter(([l,b,r,t])=>l<=box[0]+1&&b<=box[1]+1&&r>=box[2]-1&&t>=box[3]-1);
               return eligible.length===1?{...x,box,figure:eligible[0]}:x;
             });
@@ -895,7 +895,11 @@ async function pdf(buffer,progress,allowOcr,identify){
             boxes=await extendIntoWhite(t.boxes,scale);
             if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
               glyphs=styledAtoms(t.tr);
-              fit();expanded=found;
+              fit();compact=false;
+              if(!found&&concise){
+                glyphs=styledAtoms(concise);fit();compact=found;
+              }
+              expanded=found;
             }
           }
           const originalLines=t.boxes.length;
