@@ -6,6 +6,7 @@ const suites=[
  ['cassette context and changed-scope refusal','unchanged Chinese on legitimate reuse; edited context/typo preserve original without borrowing a translation',()=>import('./pdf-cassette-context-smoke.mjs')],
  ['same-context partial PDF reuse','same confirmed Chinese preview and exported ink for unchanged pages, edited conditions and IDs retained',()=>import('./pdf-maintenance-partial-smoke.mjs')],
  ['OCR image labels in their original place','safe label replaced in preview and export; graphic pixels unchanged and unsafe label not counted',()=>import('./ocr-in-place-browser.mjs')],
+ ['trim highlight while preserving nearby graphics','trim only the proven tail in preview and PDF, preserve blue graphic pixels',()=>import('./pdf-highlight-tail-browser.mjs')],
 ];
 for(const [name,expected,run] of suites){
  const t=performance.now();

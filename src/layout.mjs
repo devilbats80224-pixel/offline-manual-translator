@@ -5,7 +5,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfSkuMarkOverlapsAnnotation} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfSkuMarkOverlapsAnnotation} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
@@ -967,8 +967,18 @@ async function pdf(buffer,progress,allowOcr,identify){
               if(i===0&&line.startsWith('保養週期')){
                 g.font=inkRuns[0]?.type??styleFont(size,style);prefix=g.measureText(line.startsWith('保養週期：')?'保養週期：':'保養週期').width;
               }
-              if(restyle(highlights,line?Math.max(0,at+.45-prefix):0,.2+prefix))
+              if(restyle(highlights,line?Math.max(0,at+.45-prefix):0,.2+prefix)){
                 layout.push({page:s.p,state:'decoration-aligned',kind:'highlight',source:t.orig,anchor:{x:box.x,y:box.y}});
+              }else if(line&&prefix===0&&highlights.length===1&&Math.abs(highlights[0].box[0]-box.x)<.8){
+                const otherText=s.units.filter(unit=>unit!==t).flatMap(unit=>unit.boxes);
+                const tail=pdfClearHighlightTail(highlights[0],box.x+at/scale,m=>{
+                  const [l,b,r,t]=m.box;
+                  return !otherText.some(q=>Math.min(r,q.x+q.w)>Math.max(l,q.x)&&
+                    Math.min(t,q.y+q.h)>Math.max(b,q.y-q.h*.22))&&Boolean(confirmedMarkBackdrop([m],cleanProof));
+                });
+                if(tail&&restyle([tail],0,0))layout.push({page:s.p,state:'decoration-tail-trimmed',kind:'highlight',
+                  source:t.orig,anchor:{x:box.x,y:box.y},removedTail:tail.box});
+              }
             }
             for(const m of oldInline)restyle([m.mark],0,0);
             if(underlines.length){
