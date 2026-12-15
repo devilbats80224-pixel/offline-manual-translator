@@ -241,3 +241,14 @@ test('a proven underline does not move under a clickable rectangle covering its 
  assert.equal(pdfSkuMarkOverlapsAnnotation(item,[137,331,166,337],12),false);
  assert.equal(pdfSkuMarkOverlapsAnnotation({...item,provenCombined:false},[137,318,166,327],12),false);
 });
+
+test('blue multi-line maintenance warning preserves the emphasized Chinese critical step',()=>{
+ const blue='rgb(46, 116, 181)';
+ const plan=pdfEmphasisPlan([
+  {text:'The operator compares the two results and considers this the most',ink:blue},
+  {text:'CRITICAL STEP',bold:true,ink:blue},
+  {text:'for maintenance.',ink:blue}
+ ],'操作員比較兩組結果，認為這是保養最關鍵的一步。');
+ assert.equal(plan?.base.ink,blue);
+ assert.deepEqual(plan.spans,[{target:'關鍵的一步',bold:true,italic:false,ink:blue}]);
+});

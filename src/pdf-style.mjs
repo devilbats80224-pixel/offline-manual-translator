@@ -43,7 +43,7 @@ const emphasisPhrases=new Map([
  ['upper region',['內壁上方','上半部','上部區域']],
  ['inspection',['檢查']],
  ['missed',['漏掉','遺漏']],
- ['critical step',['重要的步驟','關鍵步驟','關鍵的步驟']],
+ ['critical step',['重要的步驟','關鍵步驟','關鍵的步驟','關鍵的一步']],
  ['final wipe procedure',['最後一道擦拭']],
  ['before & after',['前後對照','前後']],
  ['before and after',['前後對照','前後']],
