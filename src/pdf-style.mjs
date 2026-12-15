@@ -147,6 +147,21 @@ export function pdfTrailingLinkPlan(runs,translation){
  return {prefix,x:lead.x,w:lead.w};
 }
 
+// Keep a narrow allowance around the translated glyphs and a nearby
+// confirmed graphic. Only a separately proved suffix of the old mark may
+// be cleared; do not re-create or flatten the surrounding graphic.
+export function pdfClearHighlightTail(mark,newEnd,prove){
+ const [left,bottom,right,top]=mark.box;
+ if(!Number.isFinite(newEnd)||newEnd<=left||right-newEnd<8)return null;
+ for(const gap of [.7,1.7,2.7,4.7,6.7]){
+   const start=newEnd+gap;
+   if(right-start<8)break;
+   const tail={...mark,box:[start,bottom,right,top]};
+   if(prove(tail))return tail;
+ }
+ return null;
+}
+
 export function attachedVectorMarks(marks,{x,y,w,h},allowHighlight){
  const underlines=[],highlights=[],blackUnderlines=[];
  for(const mark of marks){
