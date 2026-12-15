@@ -80,3 +80,15 @@ test('two independently verified public PM editions can automatically research d
  }
  assert.deepEqual(choosePublicResearchExcerpts('f'.repeat(64),sections,1,rows),[]);
 });
+
+test('admits Arizona P15 paragraphs only for the byte-exact public edition and still filters sensitive text',()=>{
+ const sha='762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3';
+ const source='https://mfc.arizona.edu/sites/default/files/2025-09/Tencor-Profilometer-SOP-MFC.pdf';
+ const pass='Compare the height at the two measurement positions.';
+ const input={documentDigest:sha,page:1,text:pass,sections:[{units:[{text:pass}]}]};
+ assert.deepEqual(prepareVerifiedPublicExcerpt(input),{query:pass,publicSource:source,page:1});
+ assert.equal(prepareVerifiedPublicExcerpt({...input,documentDigest:sha.slice(0,-1)+'0'}),null);
+ const unsafe=['Use the password TEST-ONLY-123 before scan.','Contact operator@example.test for scan access.','Read local-run.pdf for the job.'];
+ for(const phrase of unsafe)assert.equal(prepareVerifiedPublicExcerpt({...input,text:phrase,sections:[{units:[{text:phrase}]}]}),null);
+ assert.equal(prepareVerifiedPublicExcerpt({...input,text:'Some unrelated synthetic instructions.'}),null);
+});

@@ -1,6 +1,13 @@
 // Preflight only: no network transport. The digest must come from the local
 // original reader, never from a provided filename, HTTP form, or UI claim.
 const sources=new Map([
+ // Byte-identical to the Arizona Nanofab publisher GET; paragraph lookup
+ // eligibility only. This is not a vocabulary, layout, or rights assertion.
+ [
+  "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+  "https://mfc.arizona.edu/sites/default/files/2025-09/Tencor-Profilometer-SOP-MFC.pdf"
+ ],
+
  [
   "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
   "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/tel-rie-chamber-clean.pdf"
