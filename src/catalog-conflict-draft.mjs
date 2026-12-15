@@ -14,7 +14,11 @@ export async function renderCatalogConflictDraft(source,terms,catalog,call,optio
   for(const key of catalog.conflicts)isolated.delete(key);
   // If the source itself spells out the tool, render that exact printed
   // label rather than resolving the conflicting SKU through a catalogue.
-  const sourceLabel=source.trim().split(/\s/u)[0]?.toUpperCase()===conflict ? cleaningTool(source) : null;
+  const exactLabel=source.trim().match(/^([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})\s+(\d+)\s+Grit\s+(Diamond|Silicon Carbide)\s+(ScrubTIP[®™]?)$/iu);
+  const picturedTip=exactLabel&&exactLabel[1].toUpperCase()===conflict
+   ? exactLabel[1]+' '+exactLabel[2]+' 號'+(/^diamond$/iu.test(exactLabel[3])?'鑽石':'碳化矽')+'研磨頭（'+exactLabel[4]+'）'
+   : null;
+  const sourceLabel=picturedTip??(source.trim().split(/\s/u)[0]?.toUpperCase()===conflict ? cleaningTool(source) : null);
   const draft=sourceLabel ? {text:sourceLabel} : await renderText(source,isolated,call,options);
   const same=JSON.stringify(exactAnchors(draft.text))===JSON.stringify(exactAnchors(source));
   const safe=!draft.untranslated&&han.test(draft.text)&&same&&!translationIssues(source,draft.text,options.maintenanceContext).length;
