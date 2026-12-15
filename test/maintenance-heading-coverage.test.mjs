@@ -55,6 +55,7 @@ test('AMAT and TEL source model IDs stay identities, while their full maintenanc
    ['AMAT WxP','AMAT WxP'],
    ['AMAT WxZ / WxP','AMAT WxZ / WxP'],
    ['AMAT WXZ/WXP CHAMBER PM PROCEDURE (CONT’D):','AMAT WXZ/WXP 腔室預防保養流程（續）：'],
+   ['TFT-LCD G5 TEL RIE-PC CHAMBER','TFT-LCD G5 TEL RIE-PC 腔室'],
    ['TFT-LCD G5 TEL RIE-PC CHAMBER PLATE & WALL CLEAN PM PROCEDURE:','TFT-LCD G5 TEL RIE-PC 腔室板與內壁的清潔保養流程：'],
  ]) assert.equal((await renderText(source,new Map(),noModel,{documentMaintenanceContext:true})).text,zh,source);
  for(const s of ['AMAT WxP enable the load lock','AMAT WxP2','TEL RIE-PC PLUS CHAMBER PLATE & WALL CLEAN PM PROCEDURE:','AMAT WXZ/WXP CHAMBER PM PROCEDURE: only if cool']){

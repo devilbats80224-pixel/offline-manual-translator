@@ -44,6 +44,8 @@ const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
  const text=headingText(raw);
  if(modelOnly.test(text))return text;
+ const namedChamber=text.match(modelChamber);
+ if(namedChamber)return namedChamber[1]+' 腔室';
  const amat=text.match(fullAmatHeading);
  if(amat)return amat[1]+' 腔室預防保養流程'+trailer(amat);
  const tel=text.match(fullTelHeading);
