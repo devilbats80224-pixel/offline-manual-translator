@@ -104,3 +104,53 @@ export function projectOcrRows(rows,{x,y,zoom}){
  return rows.filter(r=>r?.bbox).map(r=>({...r,bbox:project(r.bbox),
   ...(Array.isArray(r.words)?{words:r.words.filter(w=>w?.bbox).map(w=>({...w,bbox:project(w.bbox)}))}:{})}));
 }
+
+// An OCR engine can silently omit a smaller sibling in an otherwise read
+// figure. Inspect only the flat, short strip just beside a recognized label
+// (rather than running a new full-picture/page OCR pass). Pixel evidence here
+// only nominates a crop; it does not establish text or authorize repainting.
+export function planUnseenSiblingCrops({labels,rows,imageRegions,textRegions,width,height,readPixels}){
+ const out=[], accounted=[...textRegions,...rows.map(r=>rowRect(r?.bbox)).filter(valid)];
+ const light=(a,i)=>(54*a[i]+183*a[i+1]+19*a[i+2])>>>8;
+ for(const label of labels.filter(v=>v.kind==='label'&&v.confidence>=82&&!v.readingOnly).slice(0,5)){
+  const a=label.rect;if(a.h<12||a.h>62||a.w<a.h*2||a.w>width*.65)continue;
+  const regions=imageRegions.filter(r=>overlap(a,r)>=area(a)*.98);if(regions.length!==1)continue;
+  const r=regions[0], x=Math.max(1,Math.ceil(r.x+3),Math.floor(a.x-a.h*.6));
+  const right=Math.min(width-1,Math.floor(r.x+r.w-3),Math.ceil(x+Math.min(330,Math.max(140,a.w*1.23))));
+  const w=right-x;if(w<70)continue;
+  for(const above of [false,true]){
+   const start=above?a.y-a.h*1.9:a.y+a.h+2, end=above?a.y-2:a.y+a.h*2.9;
+   const y=Math.max(1,Math.ceil(r.y+2),Math.ceil(start)),bottom=Math.min(height-1,Math.floor(r.y+r.h-2),Math.floor(end));
+   const h=bottom-y;if(h<14||h>125)continue;
+   const pixels=readPixels(x,y,w,h);
+   const perimeter=[];
+   for(let ix=0;ix<w;ix+=7){perimeter.push(light(pixels,ix*4),light(pixels,((h-1)*w+ix)*4));}
+   for(let iy=0;iy<h;iy+=3)perimeter.push(light(pixels,iy*w*4),light(pixels,(iy*w+w-1)*4));
+   const bg=Math.max(...perimeter);if(bg<225||bg-Math.min(...perimeter)>18)continue;
+   const dark=(xx,yy)=>light(pixels,(yy*w+xx)*4)<bg-34;
+   const spans=[];let span=null,noise=false;
+   for(let yy=1;yy<h-1;yy++){
+    let n=0;
+    for(let xx=1;xx<w-1;xx++)if(dark(xx,yy))n++;
+    if(n>w*.57){noise=true;break;}
+    if(n>=3){if(!span)span=[yy,yy];else span[1]=yy;}
+    else if(span&&yy-span[1]>1){spans.push(span);span=null;}
+   }
+   if(span)spans.push(span);if(noise||spans.length!==1)continue;
+   const [lo,hi]=spans[0],lineH=hi-lo+1;if(lo<2||hi>h-3||lineH<5||lineH>a.h*.8)continue;
+   const columns=[];
+   for(let xx=1;xx<w-1;xx++){
+    let ink=false;for(let yy=lo;yy<=hi;yy++)if(dark(xx,yy)){ink=true;break;}
+    if(ink)columns.push(xx);
+   }
+   const l=columns[0],rr=columns.at(-1),runs=columns.filter((q,i)=>i===0||q>columns[i-1]+1).length;
+   if(l<3||rr>w-4||x+l>a.x+a.h*.65||rr-l<lineH*3||runs<4||runs>42||columns.length>(rr-l+1)*.91)continue;
+   const ink={x:x+l,y:y+lo,w:rr-l+1,h:lineH};
+   if(accounted.some(q=>overlap(q,ink)>=area(ink)*.25)||out.some(q=>overlap(q,ink)>0))continue;
+   const px=Math.min(6,l-1,w-rr-2),py=Math.min(5,lo, h-hi-1);
+   out.push({x:ink.x-px,y:ink.y-py,w:ink.w+px*2,h:ink.h+py*2,zoom:Math.min(4,960/(ink.w+px*2)),mode:7,contrast:true,unseenSibling:true});
+   if(out.length===2)return out;
+  }
+ }
+ return out;
+}

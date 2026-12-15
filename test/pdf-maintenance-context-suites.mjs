@@ -8,6 +8,7 @@ const suites=[
  ['OCR image labels in their original place','safe label replaced in preview and export; graphic pixels unchanged and unsafe label not counted',()=>import('./ocr-in-place-browser.mjs')],
  ['trim highlight while preserving nearby graphics','trim only the proven tail in preview and PDF, preserve blue graphic pixels',()=>import('./pdf-highlight-tail-browser.mjs')],
 ];
+suites.push(['Previously unseen OCR sibling inside a recognized figure','real local OCR finds the smaller label, paints a safe Chinese caption in preview/export, and retains the original label when in-place placement is unsafe',()=>import('./ocr-unseen-sibling-browser.mjs')]);
 suites.push(['complete residue statements without a final period','typed residue and repeat-scrub clauses retain separate tools, paint the source rows and export',()=>import('./pdf-tel-residue-wipe-smoke.mjs')]);
 suites.push(['bounded public sentence fallback','approved public example paints preview and export; blocked, unavailable or wrong-unit result never replaces source',()=>import('./public-sentence-fallback-browser.mjs')]);
 if(profile==='desktop')suites.push(['optional native Chrome sentence fallback','explicit user gesture only; local private mock paints preview and export, with no providers called',()=>import('./native-sentence-fallback-browser.mjs')]);
