@@ -192,6 +192,12 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-mobile.log
+      - name: Verify the embedded offline model when a PDF is selected during a streamed load
+        id: model_streaming_mobile
+        timeout-minutes: 3
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/embedded-model-streaming-browser.mjs "$PROFILE" 2>&1 | tee model-streaming-mobile.log
       - name: Verify on-device PDF handoff from the SOP workspace
         id: sop_bridge_mobile
         timeout-minutes: 3
@@ -209,11 +215,13 @@ jobs:
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
+          MODEL_STREAMING: ${{ steps.model_streaming_mobile.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
-            printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、SOP 交接 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$SOP_BRIDGE"
+            printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、SOP 交接 %s、內嵌模型載入 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$SOP_BRIDGE" "$MODEL_STREAMING"
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
+            if [[ -f model-streaming-mobile.log ]]; then tail -35 model-streaming-mobile.log; fi
             if [[ -f catalog-mobile.log ]]; then
               echo '~~~text'
               tail -35 catalog-mobile.log

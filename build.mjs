@@ -66,6 +66,7 @@ try{
    await t.writeFile(gzipSync(body,{level:9}).toString('base64'));
    await t.writeFile('</script>\n');
  }
+ if(!lite)await t.writeFile('<template data-translation-assets-ready></template>\n');
  for(const [name,sha] of Object.entries(lite?{}:ocrAssets)){
    const body=await readFile('model-cache/ocr/'+name);
    if(createHash('sha256').update(body).digest('hex')!==sha)throw Error('OCR 資源指紋不符：'+name);

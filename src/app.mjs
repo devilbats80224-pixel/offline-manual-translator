@@ -703,8 +703,9 @@ async function ensureEngine(){
   if(engineBoot)return engineBoot;
   const start=(async()=>{
     const candidate=await openEngine((phase,name)=>{
-      if(/^(?:module-import|runtime-module-ready|reopened-worker|inference-retry|asset-[a-z0-9.-]{1,55}|unpacked-[a-z0-9.-]{1,55})$/u.test(phase))$('status').dataset.enginePhase=phase;
-      if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);
+      if(/^(?:waiting-for-package|module-import|runtime-module-ready|reopened-worker|inference-retry|asset-[a-z0-9.-]{1,55}|unpacked-[a-z0-9.-]{1,55})$/u.test(phase))$('status').dataset.enginePhase=phase;
+      if(phase==='waiting-for-package')status('正在等本檔案內嵌的翻譯資源讀取完整…');
+      else if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);
     });
     const test=await candidate.translate('Safety check');
     if(!/[\u3400-\u9fff]/u.test(test))throw Error('本機引擎試譯未回傳中文。');
