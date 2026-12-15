@@ -277,6 +277,13 @@ export function compactPdfHeading(source,translated){
 
  const field={'Position':'位置','Stylus Force':'探針力','Contact Speed':'接觸速度'};
  const title=source.trim();
+ // The long title stays in the reading view. Remove only its repeated
+ // English gloss, never apparatus names, product marks, or quantities.
+ if(/^Title: ASML Stepper$/iu.test(title)&&translated==='名稱：ASML 步進式曝光機（Stepper）')
+  return '名稱：ASML 步進式曝光機';
+ const sponge=title.match(/^(UltraSOLV[®™]?) Sponge$/iu);
+ if(sponge&&translated===readSupplyLabel(title))return sponge[1]+' 無塵海綿';
+ if(/^DI water$/iu.test(title)&&/^去離子水（DI water）$/iu.test(translated))return '去離子水';
  if(Object.hasOwn(field,title)&&translated===field[title]+'（'+title+'）')return field[title];
  // Keep Chinese material names on the PDF; full brand names remain in
  // the bilingual reading pane. Do not drop numerical specifications.

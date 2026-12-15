@@ -39,3 +39,29 @@ export function renderControlSettings(source){
  if(rows.some(x=>!x)||new Set(rows.map(x=>x[1])).size!==rows.length)return null;
  return (frame[1]?frame[1]+' ':'')+rows.map(([,name,n,unit])=>'將 '+name+' 設為 '+n+' '+(recipeUnitZh[unitNorm(unit)]??unit)).join('，並')+'。';
 }
+
+// Read a single printed instrument field rather than translating its number
+// and unit as free prose. Only exact label–unit pairs carry this trust.
+const measurementFields=new Map([
+ ['stylus radius',['觸針半徑','μm','µm']],
+ ['point interval',['取樣點間距','μm','µm']],
+ ['applied force',['觸針施力','mg','mg']],
+ ['sampling rate',['取樣率','hz','Hz']],
+ ['individual trace',['單次掃描時間','s','s']],
+]);
+export function renderMeasurementField(source){
+ const match=source.normalize('NFKC').trim().match(/^([a-z]+(?: +[a-z]+){1,2})\s*\(([^()\s]{1,4})\)\s*:\s*(?:([0-9]{1,9}(?:\.[0-9]{1,9})?))?$/iu);
+ if(!match)return null;
+ const field=measurementFields.get(match[1].toLowerCase().replace(/ +/gu,' '));
+ if(!field||unitNorm(match[2])!==field[1])return null;
+ return field[0]+'（'+field[2]+'）：'+(match[3]??'');
+}
+
+
+// OCR is allowed to identify the words of the field, not to retype the
+// instrument's displayed value. Even high confidence can lose a decimal.
+export function measurementOcrLabel(source){
+ if(!renderMeasurementField(source))return null;
+ const m=source.trim().match(/^(.*?[:：])\s*([0-9]{1,9}(?:\.[0-9]{1,9})?)$/u);
+ return m?{label:m[1],value:m[2]}:null;
+}

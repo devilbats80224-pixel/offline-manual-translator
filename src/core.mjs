@@ -1,6 +1,6 @@
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale} from './maintenance-headings.mjs';
 import {chamberProcessWording} from './chamber-context.mjs';
-import {renderControlSettings} from './control-settings.mjs';
+import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {readSupplyLabel,readCleaningCaption,renderCleaningGrammar} from './supply-labels.mjs';
@@ -76,6 +76,8 @@ export function splitLong(text, limit=550) {
 }
 export function safeLabels(text,{maintenanceContext=false}={}) {
  const t=text.trim();
+ const measurement=renderMeasurementField(t);
+ if(measurement)return measurement;
  if(/^RIT SMFL$/u.test(t)||/^R\s*[·•]\s*I\s*[·•]\s*T$/u.test(t))return t;
  if(/^Title:\s*ASML Stepper$/iu.test(t))return '名稱：ASML 步進式曝光機（Stepper）';
  if(/^Instructions$/iu.test(t))return '操作說明';
