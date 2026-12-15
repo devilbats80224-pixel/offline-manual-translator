@@ -8,6 +8,7 @@ const suites=[
  ['OCR image labels in their original place','safe label replaced in preview and export; graphic pixels unchanged and unsafe label not counted',()=>import('./ocr-in-place-browser.mjs')],
  ['trim highlight while preserving nearby graphics','trim only the proven tail in preview and PDF, preserve blue graphic pixels',()=>import('./pdf-highlight-tail-browser.mjs')],
 ];
+suites.push(['complete residue clause without a final period','typed PVD-style residue buildup condition and named sponge paint the source row and export',()=>import('./pdf-tel-residue-wipe-smoke.mjs')]);
 for(const [name,expected,run] of suites){
  const t=performance.now();
  console.log('PDF context check START: '+profile+' / '+name+'; expected: '+expected);

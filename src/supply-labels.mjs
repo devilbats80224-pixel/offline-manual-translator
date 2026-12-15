@@ -350,6 +350,14 @@ export function renderCleaningGrammar(input){
  const t=input.trim().replace(/\.$/u,'');
  const partNames={'electrode':'電極','outer electrode':'外電極','inner electrode':'內電極','graphite electrode':'石墨電極',shield:'遮罩','lift ring':'升降環'};
  const fluidNames={'di water':'去離子水',upw:'超純水',ipa:'異丙醇（IPA）'};
+ // This clause can be a complete PDF list item without a final period.
+ // Direction, condition, part/consumable, method, and purpose are fixed slots.
+ const accumulated=t.match(/^(?:as|when) loosened deposition begins to (?:build up|accumulate) on (?:the )?(chamber walls?(?: and plate)?), (?:take (?:an? )?(UltraSOLV[®™]? Sponge) and|use (?:an? )?(UltraSOLV[®™]? Sponge) to) wipe the area free of deposition$/iu);
+ if(accumulated){
+  const [,surface,take,use]=accumulated;
+  const reagent=take??use;
+  return '當已鬆動的沉積物開始堆積在'+(/and plate/iu.test(surface)?'腔室壁和板面':'腔室壁')+'時，用 '+reagent.replace(/ Sponge$/iu,' 無塵清潔海綿')+'擦掉該區域的沉積物。';
+ }
  const normalized=x=>x.toLowerCase().replace(/\s+/gu,' ').trim();
  const part=x=>partNames[normalized(x)]??description(x);
  const fluid=x=>fluidNames[normalized(x)];
