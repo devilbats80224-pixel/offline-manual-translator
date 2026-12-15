@@ -26,6 +26,65 @@ export function lookupReviewedPdfPage(fileDigest,page,units) {
 }
 
 const scoped=Object.freeze({
+  // 200MM DPS second page, source identity and individual text unit anchored.
+  "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61": {"2": [
+  [
+    [
+      2,
+      "fea8eca3ab3d3d8a5133644d97b8669284a453e1b89aaa18726e8476496fc1aa",
+      "AMAT DPS®* 200MM 腔體刷洗預防保養流程："
+    ]
+  ],
+  [
+    [
+      5,
+      "ccc21111e1bca287a36a5eaef4edf24b6969b3204d35a10d11dfe6bd961b47a8",
+      "按照正確程序與安全規範，把 AMAT DPS® 腔體從蝕刻機拆下，備妥後再做濕式清潔。"
+    ]
+  ],
+  [
+    [
+      7,
+      "ae6b7347166e2a66e4e14fc80dc958d5ad10603ca045d90930b4b91518efd548",
+      "必要時，用廠內核准的吸塵器先吸除 DPS® 腔體內過多的剝落碎屑，再做濕式清潔。"
+    ]
+  ],
+  [
+    [
+      9,
+      "06736fefd0bd5562e1103747f5355bf97115cdf4c04c0b3a7902a8f38f882ccc",
+      "將去離子水倒入小容器，裝到 1/3 滿，再放在 DPS® 腔體旁（見圖 1）。"
+    ]
+  ],
+  [
+    [
+      11,
+      "76865f67c0cec2c9af3d4b30134f9b14147fc8e349e0a9bb1cb4be1343472ae9",
+      "把 HT4754 UltraSOLV® 海綿放進裝有去離子水的容器裡，將海綿沾濕。"
+    ]
+  ],
+  [
+    [
+      13,
+      "84f42d23d7a076a61170c2c77fe85b97c35d944a0a144e5317c5cfb9a774f7e2",
+      "用沾濕的 UltraSOLV® 海綿開始擦除 DPS® 腔體內壁的沉積物（見圖 2、3）。"
+    ]
+  ],
+  [
+    [
+      14,
+      "3bdc536ce473cc34655184ea621c7008b311eaeb7203287eac75c9bd1f8adb2d",
+      "圖 1：準備清潔腔體時使用的 Foamtec International 產品"
+    ]
+  ],
+  [
+    [
+      15,
+      "ae8e6bb5394b9f41c3cedd3b07513a7165144dfe94a9e5c2083b9aca31ddb103",
+      "圖 2、3：用沾濕的 UltraSOLV® 海綿擦除 DPS® 腔體的沉積物"
+    ]
+  ]
+]},
   "d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3": {
     "3": [
       [
