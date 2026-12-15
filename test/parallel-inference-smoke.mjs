@@ -68,6 +68,9 @@ try{
    await p.locator('#file').setInputFiles({name:'synthetic-lane-evidence.pdf',mimeType:'application/pdf',buffer});
    await expect(p.locator('#count')).toHaveText('正文 8 / 8',{timeout:45000});
    await expect(p.locator('#save')).toBeEnabled();
+   // The last page enables export before runBatch's next tick/finally releases
+   // the auxiliary worker. Still require release, but wait for its own event.
+   if(cores>=4)await p.waitForFunction(()=>window.audit.some(x=>x.name.endsWith('-aux')&&x.type==='stop'),{},{timeout:5000});
    const a=await p.evaluate(()=>window.audit);
    const aux=a.filter(x=>x.name.endsWith('-aux'));
    assert.equal(aux.filter(x=>x.type==='start').length,cores>=4?1:0);
