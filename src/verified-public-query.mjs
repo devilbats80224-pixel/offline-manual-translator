@@ -2,6 +2,14 @@
 // original reader, never from a provided filename, HTTP form, or UI claim.
 const sources=new Map([
  [
+  "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/tel-rie-chamber-clean.pdf"
+ ],
+ [
+  "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+  "https://www.foamtecintlwcc.com/wp-content/uploads/2023/02/amat-wxp-wxz-chamber-pm.pdf"
+ ],
+ [
   "5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
   "https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-5500-txz-super-clean-pm.pdf"
  ],
@@ -76,7 +84,7 @@ const sources=new Map([
 ]);
 export const verifiedPublicSource=digest=>sources.get(digest)??null;
 const normalize=(value)=>value.normalize('NFC').replace(/\s+/gu,' ').trim();
-const forbidden=/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]|\b(?:https?:\/\/|www\.)|\.(?:docx?|pdf|xlsx?|pptx?|txt)\b|[\w+.-]+@[\w.-]+\.[a-z]{2,}/iu;
+const forbidden=/\b(?:passwords?|passcodes?|credentials?|private keys?|access tokens?|api[- ]?keys?)\b|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]|\b(?:https?:\/\/|www\.)|\.(?:docx?|pdf|xlsx?|pptx?|txt)\b|[\w+.-]+@[\w.-]+\.[a-z]{2,}/iu;
 // This returns only a short passage actually present in the proved public source.
 // It does not publish the passage, authorize other editions, or infer ownership.
 export function prepareVerifiedPublicExcerpt({documentDigest,sections,page,text}={}){

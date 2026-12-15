@@ -100,8 +100,9 @@ export function savePublicResearchState(storage,state,record){
   return true;
  }catch{return false;}
 }
-export function choosePublicResearchExcerpt(documentDigest,sections,page,drafts){
- let best=null;
+export function choosePublicResearchExcerpts(documentDigest,sections,page,drafts,limit=3){
+ if(!Number.isSafeInteger(limit)||limit<1)return [];
+ const ranked=new Map();
  for(const {u,a} of drafts??[]){
   const input={documentDigest,sections,page,text:u?.text};
   const excerpt=prepareVerifiedPublicExcerpt(input);
@@ -110,9 +111,14 @@ export function choosePublicResearchExcerpt(documentDigest,sections,page,drafts)
   const discover=findMaintenanceEvidenceTerms(excerpt.query,sections,page).find(e=>!bilingual.some(([en])=>en===e.en));
   if(!discover&&!recheck&&!a?.review&&!a?.untranslated)continue;
   const score=(discover?150:recheck?100:0)+(a?.untranslated?30:0)+Math.min(useful(excerpt.query).size,24);
-  if(!best||score>best.score)best={score,input:discover?{...input,discoverTerm:discover.en}:input};
+  const key=discover?'term:'+discover.en:'excerpt:'+norm(excerpt.query);
+  const previous=ranked.get(key);
+  if(!previous||score>previous.score)ranked.set(key,{score,input:discover?{...input,discoverTerm:discover.en}:input});
  }
- return best?.input??null;
+ return [...ranked.values()].sort((a,b)=>b.score-a.score).slice(0,Math.min(limit,4)).map(x=>x.input);
+}
+export function choosePublicResearchExcerpt(documentDigest,sections,page,drafts){
+ return choosePublicResearchExcerpts(documentDigest,sections,page,drafts,1)[0]??null;
 }
 export function preflightPublicMaintenanceQueries(documentDigest,sections,limit=16){
  if(!verifiedPublicSource(documentDigest)||!Array.isArray(sections)||!Number.isInteger(limit)||limit<1)return [];

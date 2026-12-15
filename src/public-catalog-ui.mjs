@@ -159,7 +159,7 @@ export function initPublicCatalog($,{onLearned=()=>{}}={}){
    try{persistent=savePublicResearchState(localStorage,publicState,record);}catch{}
    line.textContent=(record.matches.length||record.learned?.length)?(persistent?'找到來源，已補進本機詞庫。':'找到來源，這次開啟可用；瀏覽器未能保存。'):'找到可能相關的公開文獻，未自動採用譯法。';
    paint();
-   if(record.learned?.length)onLearned(input.documentDigest,input.sections);
+   if(record.matches.length||record.learned?.length)onLearned(input.documentDigest,input.sections);
   }catch{if(auto.checked&&excerptEpoch===startedEpoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';}
  };
  const showExcerptQueue=()=>{

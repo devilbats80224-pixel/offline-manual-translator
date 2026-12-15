@@ -33,7 +33,7 @@ import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,i
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
 import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,hasRepeatAliases,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
-import {choosePublicResearchExcerpt,preflightPublicMaintenanceQueries} from './public-excerpt-research.mjs';
+import {choosePublicResearchExcerpts,preflightPublicMaintenanceQueries} from './public-excerpt-research.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 
@@ -1057,8 +1057,8 @@ async function translateJobs(selection=jobs){
         }
         const drafts=evidence.drafts;
         if(Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
-          const candidate=choosePublicResearchExcerpt(j.doc.fileDigest,j.doc.sections,s.p,drafts);
-          if(candidate)void publicCatalog.searchExcerpt(candidate);
+          for(const candidate of choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts))
+            void publicCatalog.searchExcerpt(candidate);
         }
 
         for(const {u,a,remembered,builtinText,autoHit} of drafts){

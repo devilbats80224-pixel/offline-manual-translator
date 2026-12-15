@@ -141,6 +141,18 @@ export function renderCleaningProcedure(input){
 
  // These forms are sourced from independent cleaning manuals. A motion
  // on one listed material cannot imply reuse or a different material.
+ // Manufacturer guidance distinguishes cleaning a loaded abrasive from
+ // wiping the chamber and from the wafer-unload operation.
+ const loadedPad=input.match(/^(?:when|as) (?:the )?(ScrubPAD[®™]?) loads? up with (deposition|residue),?\s*pull(?: (?:the )?(ScrubPAD[®™]?))? across (?:the )?(UltraSOLV[®™]?) sponge to unload (?:the )?(ScrubPAD[®™]?) to (?:keep the|maintain (?:its|the)) function and efficiency$/iu);
+ if(loadedPad&&(!loadedPad[3]||same(loadedPad[1].replace(/[®™]/gu,''),loadedPad[3].replace(/[®™]/gu,'')))){
+  const dirt=/^deposition$/iu.test(loadedPad[2])?'沉積物':'殘留物';
+  return '研磨墊（'+loadedPad[1]+'）沾滿'+dirt+'時，把研磨墊拉過無塵清潔海綿（'+loadedPad[4]+'），清掉墊上的'+dirt+'，維持研磨墊的功能和效率。';
+ }
+ const loadedSponge=input.match(/^(?:when|as) (?:the )?(UltraSOLV[®™]?) sponge becomes loaded with (deposition|residue),?\s*rinse(?: it)? in (?:a |the )?container of DI water$/iu);
+ if(loadedSponge){
+  const dirt=/^deposition$/iu.test(loadedSponge[2])?'沉積物':'殘留物';
+  return '無塵清潔海綿（'+loadedSponge[1]+'）沾滿'+dirt+'時，放進裝有去離子水的容器裡沖洗。';
+ }
  const padAcross=input.match(/^pull (?:the )?(ScrubPAD[®™]?) across (?:the )?(UltraSOLV[®™]?) sponge in one direction to remove (deposition|residue) from the pad$/iu);
  if(padAcross){
    const dirt=/^deposition$/iu.test(padAcross[3])?'沉積物':'殘留物';
