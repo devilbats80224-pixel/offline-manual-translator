@@ -376,6 +376,8 @@ export function renderCleaningGrammar(input){
  if(/^recovery time:\s*varies with particle issues$/iu.test(t))return '復機時間：依微粒狀況而定。';
  if(/^lam 2300 oxide etch graphite electrode pm kit$/iu.test(t))return 'Lam 2300 氧化層蝕刻石墨電極保養套件';
  if(/^pm kit p\/n:$/iu.test(t))return '保養套件料號：';
+ const printedKit=t.match(/^PM Kit P\/N:\s+((?:[A-Z]{2,8})\d[A-Z0-9-]{2,22}(?:\s+[–-]\s+[A-Z][A-Z0-9-]{2,18})?)$/iu);
+ if(printedKit)return '料號：'+printedKit[1];
  if(/^interval:\s*pm graphite electrode on every lam oxide etch pm every two weeks$/iu.test(t))
    return '保養週期：每兩週保養一次 Lam 氧化層蝕刻機，每次都保養石墨電極。';
  if(/^recovery time:\s*improved recovery time with particle reduction$/iu.test(t))return '復機時間：微粒減少，有助縮短復機時間。';

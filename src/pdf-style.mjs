@@ -234,7 +234,7 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
 // Exact kit IDs do not need typesetting. When the last token already has
 // its own verified rule, repaint only the separate label at its source row.
 export function pdfKitSkuPlan(marks,box,source,translation){
- const match=source.match(/^PM Kit P\/N:\s+((?:[A-Z]{2,8})\d[A-Z0-9-]{2,22})$/iu);
+ const match=source.match(/^PM Kit P\/N:\s+((?:[A-Z]{2,8})\d[A-Z0-9-]{2,22}(?:\s+[–-]\s+[A-Z][A-Z0-9-]{2,18})?)$/iu);
  if(!match||translation!=='料號：'+match[1])return null;
  const {x,y,w,h}=box;
  const candidates=marks.filter(({box:[l,b,r,t],ink})=>{

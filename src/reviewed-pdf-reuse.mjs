@@ -92,16 +92,30 @@ const scoped=Object.freeze({
     ],
     [
       [
-        25,
-        "8459c56f5a16fd0b6b97792ce9d111d62d59a3a8377ac0877837a11da9f7ab9a",
-        "保養套件料號：HT4500 – AMTDPS2 • (2) HT4754 UltraSOLV® 海綿"
+        26,
+        "d3bcc2530779d36b1fb935c0e11646700e1cd71ab57ff4eff5b2cff912ec35c6",
+        "• (2) HT4754 UltraSOLV® 海綿"
       ]
     ],
     [
       [
-        27,
+        28,
         "ee1681d455993d9f6609aeb6220fc0f189e95d685383f70dc4853d618dce7be4",
         "• (1) HT179080D-1 800 號鑽石研磨頭（ScrubTIP®）"
+      ]
+    ],
+    [
+      [
+        29,
+        "65ee4b140a0000dd5ee897915c3ee03db8130755e4e8dc80244c8d724e07f63f",
+        "• (2) HT5790S-5 MiraWIPE® 擦拭布 (10pc)"
+      ]
+    ],
+    [
+      [
+        30,
+        "ed2a6de53dbc3075781cab13de010faeb86999a7cacb13e59d04f3c4a3a508f9",
+        "• (2) HT1501FC-5 MiraSWAB® 擦拭棒 (10pc)"
       ]
     ]
   ],
