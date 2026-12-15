@@ -11,6 +11,7 @@ const suites=[
 suites.push(['complete residue statements without a final period','typed residue and repeat-scrub clauses retain separate tools, paint the source rows and export',()=>import('./pdf-tel-residue-wipe-smoke.mjs')]);
 suites.push(['bounded public sentence fallback','approved public example paints preview and export; blocked, unavailable or wrong-unit result never replaces source',()=>import('./public-sentence-fallback-browser.mjs')]);
 if(profile==='desktop')suites.push(['optional native Chrome sentence fallback','explicit user gesture only; local private mock paints preview and export, with no providers called',()=>import('./native-sentence-fallback-browser.mjs')]);
+if(profile==='desktop')suites.push(['Keep named consumables and liquid in moistening instructions','previously missed single and paired source instructions are visibly translated at the original positions in preview and PDF',()=>import('./pdf-moisten-roles-smoke.mjs')]);
 for(const [name,expected,run] of suites){
  const t=performance.now();
  console.log('PDF context check START: '+profile+' / '+name+'; expected: '+expected);

@@ -368,6 +368,20 @@ export function renderCleaningGrammar(input){
    return '重做步驟 '+start+'～'+end+'，刷洗'+area+'其餘區域。視需要沖洗 '+sponge.replace(/ Sponge$/iu,' 無塵清潔海綿')+'，並清除 '+grit+' 號鑽石研磨墊（'+pad+'）上的沉積物。';
   }
  }
+ // A wet-prep sentence identifies the consumables, the liquid, and the
+ // object of "moisten". A different purpose or a change of object is not
+ // equivalent. Restrict the named consumables and liquid to these roles.
+ const wetContainer=t.match(/^(?:place|put) (?:the )?((?:[A-Z]{2,6}\d[A-Z\d-]{0,15} )?UltraSOLV[®™]? Sponge)(?: and (?:the )?((?:[A-Z]{2,6}\d[A-Z\d-]{0,15} )?[1-9]\d{0,3} Grit Diamond ScrubPAD[®™]?))? (?:in|into) (?:(?:a|the) )?container of (DI water|deionized water|UPW) to moisten(?: (?:the )?(sponge|both products|both consumables))?$/iu);
+ if(wetContainer){
+  const [,sponge,pad,water,object]=wetContainer;
+  const liquid=/^UPW$/iu.test(water)?'超純水':'去離子水';
+  const both=object&&/^both /iu.test(object);
+  if((pad&&!object)||(pad&&both)||(!pad&&/^sponge$/iu.test(object??''))){
+   const spongeLabel=cleaningTool(sponge),padLabel=pad?cleaningTool(pad):null;
+   if(spongeLabel&&(!pad||padLabel))
+    return '把'+spongeLabel+(padLabel?'和 '+padLabel:'')+'放入裝有'+liquid+'的容器裡，將'+(pad?'兩樣耗材':'海綿')+'沾濕。';
+  }
+ }
  const normalized=x=>x.toLowerCase().replace(/\s+/gu,' ').trim();
  const part=x=>partNames[normalized(x)]??description(x);
  const fluid=x=>fluidNames[normalized(x)];
