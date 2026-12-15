@@ -56,3 +56,27 @@ test('the automatic path prefers a real technical passage and never a similar pr
  assert.equal(choosePublicResearchExcerpt('1'.repeat(64),pages,1,fixture),null);
  assert.equal(choosePublicResearchExcerpt(known,pages,1,[fixture[0]]),null);
 });
+
+test('two independently verified public PM editions can automatically research different unresolved passages',async()=>{
+ const {choosePublicResearchExcerpts}=await import('../src/public-excerpt-research.mjs');
+ const scopes=[
+  ['288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3','tel-rie-chamber-clean.pdf'],
+  ['c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3','amat-wxp-wxz-chamber-pm.pdf'],
+ ];
+ const phrases=[
+   'Evaluate polymer deposits near the edge of the chamber plate.',
+   'Check if the material accumulates inside the exhaust channel.',
+ ];
+ const rows=phrases.map(text=>({u:{text},a:{untranslated:true}}));
+ const duplicate={u:{text:phrases[0].toUpperCase()},a:{untranslated:true}};
+ const privateLine={u:{text:'The technician uses the access password internal_example for lookup.'},a:{untranslated:true}};
+ const units=[...rows,duplicate,privateLine].map(x=>x.u);
+ const sections=[{units}];
+ for(const [documentDigest,basename] of scopes){
+  const proof=prepareVerifiedPublicExcerpt({documentDigest,sections,page:1,text:phrases[0]});
+  assert.ok(proof?.publicSource.endsWith('/'+basename));
+  assert.deepEqual(choosePublicResearchExcerpts(documentDigest,sections,1,[...rows,duplicate,privateLine]).map(r=>r.text).sort(),[...phrases].sort());
+  assert.equal(prepareVerifiedPublicExcerpt({documentDigest,sections,page:1,text:privateLine.u.text}),null);
+ }
+ assert.deepEqual(choosePublicResearchExcerpts('f'.repeat(64),sections,1,rows),[]);
+});

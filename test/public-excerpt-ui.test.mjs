@@ -15,7 +15,8 @@ test('the website searches and learns a public term without a click, then reopen
   sent.push({url,options});
   return new Response(JSON.stringify({message:{items:[{DOI:'10.1234/evidence',title:['Graphite electrode performance in plasma etch'],publisher:'Synthetic test'}]}}),{headers:{'content-type':'application/json'}});
  }});
- const doc=initPublicCatalog($);
+ const learned=[];
+ const doc=initPublicCatalog($,{onLearned:(digest,sections)=>learned.push([digest,sections])});
  const digest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
  const text='Inspect the graphite electrode for plasma etch.';
  const sections=[{units:[{text}]}];
@@ -23,6 +24,7 @@ test('the website searches and learns a public term without a click, then reopen
  assert.equal(sent.length,0,'unknown source may not send the text');
  await doc.searchExcerpt({documentDigest:digest,sections,page:1,text});
  assert.equal(sent.length,1);
+ assert.deepEqual(learned,[[digest,sections]],'confirmed public terms must wake the unfinished translation, not only update the glossary');
  assert.equal(new URL(sent[0].url).searchParams.get('query.bibliographic'),text);
  assert.equal($( 'public-excerpt-status').textContent,'找到來源，已補進本機詞庫。');
  assert.ok(!mem.get(publicEvidenceKey).includes(text),'must not retain the raw public query in the glossary');

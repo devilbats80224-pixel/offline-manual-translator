@@ -50,3 +50,17 @@ test('paired wiper and swab explanation identifies the swab without adding a new
  assert.match(readVerifiedCleaningClause(x),/擦拭布.*拭子搭配使用。拭子會把鬆動的沉積物帶到加熱器總成上方。$/u);
  assert.equal(readVerifiedCleaningClause(x.replace('as the swabs','as the wipes')),null);
 });
+
+test('cross-manual pad and sponge cleaning keep the two roles, conditions and source figures',async()=>{
+ const pad='When ScrubPAD loads up with residue, pull across UltraSOLV® Sponge to unload ScrubPAD to maintain its function and efficiency (See Fig 4 & 5).';
+ const sponge='As UltraSOLV® Sponge becomes loaded with residue, rinse it in a container of DI water (See Fig 6).';
+ const verified=async()=>assert.fail('verified maintenance grammar unexpectedly used the model');
+ const p=await renderText(pad,new Map(),verified,{documentMaintenanceContext:true});
+ assert.match(p.text,/研磨墊.*沾滿殘留物.*拉過.*海綿.*清掉墊上的殘留物.*維持.*圖 4、5/u);
+ const s=await renderText(sponge,new Map(),verified,{documentMaintenanceContext:true});
+ assert.match(s.text,/海綿.*沾滿殘留物.*裝有去離子水的容器.*沖洗.*圖 6/u);
+ for(const original of [pad.replace('across UltraSOLV® Sponge','across the wafer'),sponge.replace('DI water','IPA'),sponge.replace('rinse it','dry it')]){
+  const r=await renderText(original,new Map(),async()=>null,{documentMaintenanceContext:true});
+  assert.notEqual(r.verifiedProcedure,true);
+ }
+});
