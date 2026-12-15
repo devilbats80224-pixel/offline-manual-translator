@@ -111,6 +111,11 @@ function storageOption(id,key,{defaultEnabled=false}={}){
  catch{checkbox.checked=false;}
  return {checkbox, write(){try{localStorage.setItem(pref,checkbox.checked?'on':'off');}catch{}}};
 }
+if(!__LITE__){
+  const option=storageOption('public-sentence-enable','paperflow.public-sentence-translation.v1');
+  option.checkbox.onchange=option.write;
+  $('public-sentence-option').hidden=false;
+}
 function loadOptIn(key,parse){
  try{const stored=localStorage.getItem(key);return stored?parse(stored):[];}catch{return [];}
 }
@@ -1022,7 +1027,7 @@ async function translateJobs(selection=jobs){
           }
           if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&a.untranslated){
             const onDevice=await nativeFallback.translate(u.text,a,signal);
-            const alternate=onDevice??($('public-auto').checked?await publicFallback({documentDigest:j.doc.fileDigest,sections:j.doc.sections,page:s.p,text:u.text,failed:a,signal}):null);
+            const alternate=onDevice??($('public-auto').checked&&$('public-sentence-enable').checked?await publicFallback({documentDigest:j.doc.fileDigest,sections:j.doc.sections,page:s.p,text:u.text,failed:a,signal}):null);
             if(alternate)a={text:alternate,review:true,caution:false,issue:onDevice?'native-sentence-draft':'public-sentence-draft'};
           }
           return {u,a,remembered,builtinText,autoHit};
