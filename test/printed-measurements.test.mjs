@@ -32,3 +32,31 @@ test('model with the wrong symbol is retried with a protected measurement and re
   assert.equal(rendered.text,'薄膜厚度為 30 nm。');
   assert.ok(inputs.length>1);
 });
+
+test('comparison operators, complete compound units and superscript quantities stay attached',()=>{
+ const pairs=[
+  ['The flow rate is 2 mL/min.','流量為 2 mL/min。','2 mL/s'],
+  ['The supply current is 10 A.','電源電流為 10 A。','10 mA'],
+  ['The pressure is 1.2 × 10⁻⁷ Torr.','壓力為 1.2 × 10⁻⁷ Torr。','1.2 × 10⁻⁷ Pa'],
+  ['The layer is 30 nm thick.','膜厚為 30 nm。','30 nm/min'],
+  ['The thickness must be ≤ 20 nm.','厚度必須 ≤ 20 nm。','≥ 20 nm']
+ ];
+ for(const [source,correct,changed] of pairs){
+  assert.deepEqual(translationIssues(source,correct),[],source);
+  assert.ok(translationIssues(source,correct.replace(/[≤≥]?\s*\d[^。]+/u,' '+changed)).includes('printed-measurement-changed'),changed);
+ }
+});
+
+test('guarded retry restores an entire compound unit as one literal and translates the clause',async()=>{
+ const source='The flow rate is 2 mL/min.';
+ let protectedPrompt;
+ const rendered=await renderText(source,new Map(),async input=>{
+   if(input===source)return '流量為 2 mL/s。';
+   const ids=input.match(/QZXMNAB\d+CDXZQ/gu);
+   if(ids){protectedPrompt=input;assert.equal(ids.length,1);return '流量為 '+ids[0]+'。';}
+   return '流量為 2 mL/s。';
+ });
+ assert.ok(protectedPrompt);
+ assert.doesNotMatch(protectedPrompt,/mL|\/min/u);
+ assert.equal(rendered.text,'流量為 2 mL/min。');
+});
