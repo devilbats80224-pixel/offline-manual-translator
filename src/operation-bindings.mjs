@@ -33,6 +33,24 @@ export function numberUnitConflict(source,candidate){
 }
 const enPlaces='load lock|cassette|wafer tray|process chamber';
 const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓盒|晶圓卡匣|晶圓承盤|晶圓托盤|製程腔室|製程腔';
+// Printed technical symbols are identifiers, not prose. Keep the original
+// numerical group including sign, decimal, range or tolerance. This check
+// compares the literal spelling (case matters) and ignores only white space.
+const measurementNumber=String.raw`[-+−]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
+const measurementUnit=String.raw`(?:N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg)`;
+function printedPairs(text){
+ const re=new RegExp(String.raw`(?<![A-Za-z0-9.,])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
+ return [...text.matchAll(re)].map(([literal])=>literal.replace(/\s+/gu,''));
+}
+export function printedMeasurementConflict(source,candidate){
+ const current=printedPairs(candidate);
+ for(const expected of printedPairs(source)){
+   const index=current.indexOf(expected);
+   if(index<0)return true;
+   current.splice(index,1);
+ }
+ return false;
+}
 const transferPattern=new RegExp(String.raw`^(?:(\d{1,3}[.)])\s+)?(?:transfer|move) (?:the )?(wafers?) from (?:the )?(empty )?(${enPlaces}) (?:into|to) (?:the )?(empty )?(${enPlaces})[.]?$`,'iu');
 const zhTransfer=new RegExp(String.raw`(?:從|由)\s*(?:空的?|空置的?)?(${zhPlaces})\s*(?:[（(][^）)]{1,48}[）)])?\s*(?:將晶圓|把晶圓)?\s*(?:移入|移到|移至|轉入|轉移到|轉移至|搬到|搬入)\s*(?:空的?|空置的?)?(${zhPlaces})`,'u');
 const placeZh={'load lock':'真空裝載室',cassette:'晶圓盒','wafer tray':'晶圓承盤','process chamber':'製程腔室'};
