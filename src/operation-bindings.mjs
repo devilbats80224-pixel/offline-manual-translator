@@ -1,0 +1,76 @@
+// Comparisons are intentionally limited to explicit, non-converted units
+// and complete commands with well-defined equipment names.
+const dimensional=String.raw`(?<![A-Za-z0-9.,])([-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+−]?\d+)?)\s*(°\s*[CF]|mTorr|Torr|kPa|MPa|Pa|milliseconds?|ms|seconds?|sec(?:s)?|minutes?|mins?|hours?|hrs?|s|h|毫秒|秒(?:鐘)?|分鐘|分|小時)(?![A-Za-z0-9])`;
+const normNum=n=>n.replace('−','-').toLowerCase();
+function unit(raw){
+ const s=raw.toLowerCase().replace(/\s+/gu,'');
+ if(/^°[cf]$/u.test(s))return s;
+ if(/^(?:milliseconds?|ms|毫秒)$/u.test(s))return 'ms';
+ if(/^(?:s|sec(?:s)?|seconds?|秒(?:鐘)?)$/u.test(s))return 's';
+ if(/^(?:mins?|minutes?|分鐘|分)$/u.test(s))return 'min';
+ if(/^(?:h|hrs?|hours?|小時)$/u.test(s))return 'h';
+ // SI prefixes are case-sensitive: mPa is not MPa.
+ return raw;
+}
+function unitPairs(value){
+ const plain=value.normalize('NFKC').replace(/(?<=\d),(?=\d{3}(?:\D|$))/gu,'');
+ const pairs=[...plain.matchAll(new RegExp(dimensional,'gu'))].map(m=>[normNum(m[1]),unit(m[2])]);
+ pairs.push(...[...plain.matchAll(/([攝華])氏\s*([-+−]?(?:\d+(?:\.\d+)?|\.\d+))\s*度/gu)].map(m=>[normNum(m[2]),m[1]==='攝'?'°c':'°f']));
+ return pairs;
+}
+export function numberUnitConflict(source,candidate){
+ const expected=unitPairs(source);
+ // Avoid silently changing conversions or expanding ambiguous single-unit
+ // ranges. Scope this check to explicit separable value/unit pairs.
+ if(new Set(expected.map(x=>x[1])).size<2)return false;
+ const got=unitPairs(candidate).map(x=>x.join('|'));
+ for(const pair of expected){
+  const i=got.indexOf(pair.join('|'));
+  if(i<0)return true;
+  got.splice(i,1);
+ }
+ return false;
+}
+const enPlaces='load lock|cassette|wafer tray|process chamber';
+const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓盒|晶圓卡匣|晶圓承盤|晶圓托盤|製程腔室|製程腔';
+const transferPattern=new RegExp(String.raw`^(?:(\d{1,3}[.)])\s+)?(?:transfer|move) (?:the )?(wafers?) from (?:the )?(empty )?(${enPlaces}) (?:into|to) (?:the )?(empty )?(${enPlaces})[.]?$`,'iu');
+const zhTransfer=new RegExp(String.raw`(?:從|由)\s*(?:空的?|空置的?)?(${zhPlaces})\s*(?:[（(][^）)]{1,48}[）)])?\s*(?:將晶圓|把晶圓)?\s*(?:移入|移到|移至|轉入|轉移到|轉移至|搬到|搬入)\s*(?:空的?|空置的?)?(${zhPlaces})`,'u');
+const placeZh={'load lock':'真空裝載室',cassette:'晶圓盒','wafer tray':'晶圓承盤','process chamber':'製程腔室'};
+const placeEn={'真空裝載室':'load lock','裝卸載鎖腔':'load lock','裝載鎖定腔':'load lock','裝載室':'load lock',
+ '晶圓盒':'cassette','晶圓卡匣':'cassette','晶圓承盤':'wafer tray','晶圓托盤':'wafer tray','製程腔室':'process chamber','製程腔':'process chamber'};
+const parseTransfer=source=>source.trim().replace(/\s+/gu,' ').match(transferPattern);
+export function transferRoleConflict(source,candidate){
+ const a=parseTransfer(source),b=candidate.match(zhTransfer);
+ if(!a||!b)return false;
+ const from=a[4].toLowerCase(),to=a[6].toLowerCase();
+ return from!==to&&placeEn[b[1]]===to&&placeEn[b[2]]===from;
+}
+export function renderExplicitWaferTransfer(source){
+ const match=parseTransfer(source);
+ if(!match)return null;
+ const [,step,object,emptyFrom,from,emptyTo,to]=match;
+ const a=from.toLowerCase(),b=to.toLowerCase();
+ if(a===b)return null;
+ return (step?step+' ':'')+'將'+(object.toLowerCase()==='wafers'?'這些晶圓':'晶圓')+
+   '從'+(emptyFrom?'空的':'')+placeZh[a]+'移入'+(emptyTo?'空的':'')+placeZh[b]+'。';
+}
+export function renderExplicitTemperatureHold(source){
+ const match=source.trim().replace(/\s+/gu,' ').match(/^(?:(\d{1,3}[.)])\s+)?hold (?:the )?(pump|oven|fixture) at ([-+−]?\d+(?:\.\d+)?)\s*°\s*([CF]) for (\d+(?:\.\d+)?) (seconds?|minutes?|hours?)[.]?$/iu);
+ if(!match)return null;
+ const [,step,object,temp,scale,duration,time]=match;
+ const nouns={pump:'幫浦',oven:'烘箱',fixture:'治具'};
+ const timeZh={s:'秒',min:'分鐘',h:'小時'};
+ return (step?step+' ':'')+'將'+nouns[object.toLowerCase()]+'維持在 '+temp+' °'+scale.toUpperCase()+'，共 '+duration+' '+timeZh[unit(time)]+'。';
+}
+
+// Labels are UI text: preserve the exact English caption along with its
+// Chinese role. Bind both clicks before accepting; never assign destination
+// to the selected wafer or move the safety-qualified form into this rule.
+export function renderExplicitWaferMoveMenu(source){
+ const text=source.trim().replace(/\s+/gu,' ');
+ const m=text.match(/^(?:(\d{1,3}[.):])\s+)?(?:click(?: on)?|select) (?:the|your) wafer and (?:click|select|choose) (Source for move)(?:[.,;]\s*|\s+)(?:then )?(?:click(?: on)?|select) an empty slot in (?:the )?load lock and (?:click|select|choose) (Destination for move)[.]?(?: (repeat for (?:the )?(?:the )?rest of (?:the|your) wafers)[.]?)?$/iu);
+ if(!m)return null;
+ const [,step,from,to,repeat]=m;
+ return (step?step+' ':'')+'點選晶圓，再選「移動來源（'+from+'）」。接著點選真空裝載室的空槽，再選「移動目的地（'+to+'）」。'+
+  (repeat?'其餘晶圓也照這個方式處理。':'');
+}
