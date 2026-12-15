@@ -1,4 +1,5 @@
 import {canRetryBlankRaster} from './pdf-blank-raster-retry.mjs';
+import {readProcedureZh} from './procedure-zh.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
 import {reviewedWordmarkPlacement} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
@@ -719,7 +720,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }catch{return boxes;}
         }
         async function retryBlankRasterBox(t,scale){
-          if(t.boxes.length!==1||(originalPage.rotate??0)!==0)return false;
+          // A draft restored from a workspace may have t.tr without being a
+          // verified operation. Do not grant it new raster paint authority.
+          const verifiedSpan=readProcedureZh(t.orig)===t.tr;
+          if(!verifiedSpan||t.boxes.length!==1||(originalPage.rotate??0)!==0)return false;
           const b=t.boxes[0],w=Math.ceil((b.w+.4)*scale)/scale,h=Math.ceil(b.h*1.12*scale)/scale,y=b.y-b.h*.22;
           const overlaps=q=>Math.min(q[2],b.x+w)>Math.max(q[0],b.x)&&Math.min(q[3],y+h)>Math.max(q[1],y);
           if(s.units.some(q=>q!==t&&q.boxes.some(k=>overlaps([k.x,k.y-k.h*.22,k.x+k.w,k.y+k.h*.9]))))return false;
@@ -733,7 +737,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           const id=s.p+':'+s.units.indexOf(t);
           return canRetryBlankRaster({source:t.orig,translation:t.tr,sourceUnit:id,candidateUnit:id,sourceBox:frame,candidateBox:frame,
             before:p.context.getImageData(x,z,x2-x,z2-z).data,background:p.clean.context.getImageData(x,z,x2-x,z2-z).data,
-            isolated:true,attempt:0});
+            verifiedSpan,isolated:true,attempt:0});
         }
         for(const t of s.units) {
           if(!t.tr||t.tr===t.orig)continue;

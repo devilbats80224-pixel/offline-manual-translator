@@ -47,9 +47,14 @@ try{
  const photo=await narrow.embedPng(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMBAAZ/h1sAAAAASUVORK5CYII=','base64'));
  photoPage.drawImage(photo,{x:15,y:34,width:260,height:100});
  photoPage.drawText(photoLabel,{x:60,y:90,font:nf,size:12});
+ // Exact deterministic procedure, unlike the arbitrary restored caption above.
+ const rasterConfirmedPage=narrow.addPage([680,150]),rasterConfirmed='Wait 5 seconds for the blue bar at the bottom of the screen to disappear.';
+ const rasterConfirmedZh='等 5 秒，直到畫面下方的藍色進度條消失。';
+ rasterConfirmedPage.drawImage(photo,{x:15,y:34,width:525,height:100});
+ rasterConfirmedPage.drawText(rasterConfirmed,{x:60,y:90,font:nf,size:12});
  const terms=defaultTerms('fab');
  const narrowFile=new File([await narrow.save()],'narrow.pdf',{type:'application/pdf'});
- const narrowWork=await makeWorkspace([{file:narrowFile,glossary:terms,sections:[{label:'PDF 第 1 頁',lines:['OK'],result:['保護蓋必須確認沒有變形和破裂'],caution:false,review:false},{label:'PDF 第 2 頁',lines:[caution],result:['請先卸載光罩。'],caution:false,review:false},{label:'PDF 第 3 頁',lines:['Rotated caption'],result:['旋轉的圖說'],caution:false,review:false},{label:'PDF 第 4 頁',lines:[photoLabel],result:['已拆下的加熱器組件'],caution:false,review:false}]}],terms,'fab');
+ const narrowWork=await makeWorkspace([{file:narrowFile,glossary:terms,sections:[{label:'PDF 第 1 頁',lines:['OK'],result:['保護蓋必須確認沒有變形和破裂'],caution:false,review:false},{label:'PDF 第 2 頁',lines:[caution],result:['請先卸載光罩。'],caution:false,review:false},{label:'PDF 第 3 頁',lines:['Rotated caption'],result:['旋轉的圖說'],caution:false,review:false},{label:'PDF 第 4 頁',lines:[photoLabel],result:['已拆下的加熱器組件'],caution:false,review:false},{label:'PDF 第 5 頁',lines:[rasterConfirmed],result:[rasterConfirmedZh],caution:true,review:false}]}],terms,'fab');
  await reader.locator('#workspace-open').setInputFiles({name:'narrow.paperflow',mimeType:'application/octet-stream',buffer:Buffer.from(await narrowWork.arrayBuffer())});
  await reader.waitForFunction(()=>document.querySelector('#filename').textContent==='narrow.pdf');
  const pdfDl=reader.waitForEvent('download');
@@ -71,6 +76,11 @@ try{
  assert.equal(restored.getPages()[2].node.Contents().toString(),rotatePage.node.Contents().toString());
  assert.deepEqual([report[2]?.page,report[2]?.state],[4,'image-overlap'],'Never cover a reference photo with an opaque translation block');
  assert.equal(restored.getPages()[3].node.Contents().toString(),photoPage.node.Contents().toString(),'Keep the original photo and label content');
+ const recovered=report.find(r=>r.page===5&&r.state==='original-box-retry');
+ assert.equal(recovered?.translation,rasterConfirmedZh,'Exact qualified operation must paint once in its original whitespace frame');
+ assert.equal(report.filter(r=>r.page===5&&r.state==='original-box-retry').length,1);
+ assert.notEqual(restored.getPages()[4].node.Contents().toString(),rasterConfirmedPage.node.Contents().toString(),'Qualified Chinese was actually added to the exported page');
+
  assert.match(await reader.locator('#results').textContent(),/已拆下的加熱器組件/u,'The existing reading view retains the photo label translation');
  // Imported snapshots must visibly render all three translations without
  // replacing any part of the source image or invoking the translator.
@@ -112,7 +122,7 @@ try{
  await stepper.locator('#go').click();
  await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已完成一頁')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await stepper.locator('#status').textContent(),/已完成一頁/u);
- assert.equal(await stepper.locator('#count').textContent(),'正文 1 / 4');
+ assert.equal(await stepper.locator('#count').textContent(),'正文 1 / 5');
  assert.ok(await stepper.locator('#save').isDisabled(),'Partial file must not be exported as complete');
  const saved=stepper.waitForEvent('download');
  await (await openAdvanced(stepper,'workspace-save')).click();
@@ -120,13 +130,13 @@ try{
  const reopen=await c.newPage();await reopen.addInitScript(fakeTranslate);
  await reopen.goto(pathToFileURL(name).href);
  await reopen.locator('#workspace-open').setInputFiles({name:'stepwise.paperflow',mimeType:'application/octet-stream',buffer:await fs.readFile(stepSnapshot)});
- await reopen.waitForFunction(()=>document.getElementById('count').textContent==='正文 1 / 4');
+ await reopen.waitForFunction(()=>document.getElementById('count').textContent==='正文 1 / 5');
  await reopen.locator('#prep').dispatchEvent('click');
  await reopen.waitForFunction(()=>document.getElementById('status').textContent.includes('已啟用')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
  assert.match(await reopen.locator('#status').textContent(),/已啟用/u);
  await reopen.locator('#go').click();
- await reopen.waitForFunction(()=>document.getElementById('count').textContent==='正文 4 / 4').catch(async error=>{
-  throw new Error('Lite resumed document: expected 正文 4 / 4, actual '+await reopen.locator('#count').textContent()+'; status='+await reopen.locator('#status').textContent(),{cause:error});
+ await reopen.waitForFunction(()=>document.getElementById('count').textContent==='正文 5 / 5').catch(async error=>{
+  throw new Error('Lite resumed document: expected 正文 5 / 5, actual '+await reopen.locator('#count').textContent()+'; status='+await reopen.locator('#status').textContent(),{cause:error});
  });
  assert.ok(await reopen.locator('#save').isEnabled(),'Resumed document can be exported only when all pages are done');
  const learning=await c.newPage();

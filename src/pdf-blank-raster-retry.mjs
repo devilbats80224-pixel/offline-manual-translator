@@ -3,8 +3,8 @@
 const tokens=/[A-Z]{1,10}-\d[A-Z\d-]*|[A-Z]{1,8}\d[A-Z\d-]*|\d+(?:\.\d+)?(?:[.)](?=\s))?|°[CF]?|[≥≤±%µμ]|[A-Z]{2,}(?: [A-Z]{2,})*/gu;
 const critical=s=>(s.match(tokens)??[]).sort().join('\u0000');
 const rect=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isInteger)&&b[2]>b[0]&&b[3]>b[1];
-export function canRetryBlankRaster({source,translation,sourceUnit,candidateUnit,sourceBox,candidateBox,before,background,isolated,attempt}){
- if(attempt!==0||!isolated||!sourceUnit||candidateUnit!==sourceUnit||!rect(sourceBox)||!rect(candidateBox)||
+export function canRetryBlankRaster({source,translation,sourceUnit,candidateUnit,sourceBox,candidateBox,before,background,verifiedSpan,isolated,attempt}){
+ if(attempt!==0||verifiedSpan!==true||!isolated||!sourceUnit||candidateUnit!==sourceUnit||!rect(sourceBox)||!rect(candidateBox)||
   sourceBox.some((n,i)=>n!==candidateBox[i])||!/[\p{Script=Han}]/u.test(translation)||source===translation||
   critical(source)!==critical(translation))return false;
  const pixels=(sourceBox[2]-sourceBox[0])*(sourceBox[3]-sourceBox[1]);
