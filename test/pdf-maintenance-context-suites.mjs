@@ -5,6 +5,7 @@ const suites=[
  ['same-context full PDF reuse','unchanged source and rendered Chinese across reopening',()=>import('./pdf-context-reuse-smoke.mjs')],
  ['cassette context and changed-scope refusal','unchanged Chinese on legitimate reuse; edited context/typo preserve original without borrowing a translation',()=>import('./pdf-cassette-context-smoke.mjs')],
  ['same-context partial PDF reuse','same confirmed Chinese preview and exported ink for unchanged pages, edited conditions and IDs retained',()=>import('./pdf-maintenance-partial-smoke.mjs')],
+ ['OCR image labels in their original place','safe label replaced in preview and export; graphic pixels unchanged and unsafe label not counted',()=>import('./ocr-in-place-browser.mjs')],
 ];
 for(const [name,expected,run] of suites){
  const t=performance.now();
