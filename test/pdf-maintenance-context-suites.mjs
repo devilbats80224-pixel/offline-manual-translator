@@ -9,6 +9,8 @@ const suites=[
  ['trim highlight while preserving nearby graphics','trim only the proven tail in preview and PDF, preserve blue graphic pixels',()=>import('./pdf-highlight-tail-browser.mjs')],
 ];
 suites.push(['complete residue clause without a final period','typed PVD-style residue buildup condition and named sponge paint the source row and export',()=>import('./pdf-tel-residue-wipe-smoke.mjs')]);
+suites.push(['bounded public sentence fallback','approved public example paints preview and export; blocked, unavailable or wrong-unit result never replaces source',()=>import('./public-sentence-fallback-browser.mjs')]);
+if(profile==='desktop')suites.push(['optional native Chrome sentence fallback','explicit user gesture only; local private mock paints preview and export, with no providers called',()=>import('./native-sentence-fallback-browser.mjs')]);
 for(const [name,expected,run] of suites){
  const t=performance.now();
  console.log('PDF context check START: '+profile+' / '+name+'; expected: '+expected);

@@ -1022,7 +1022,7 @@ async function translateJobs(selection=jobs){
           }
           if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&a.untranslated){
             const onDevice=await nativeFallback.translate(u.text,a,signal);
-            const alternate=onDevice??await publicFallback({documentDigest:j.doc.fileDigest,sections:j.doc.sections,page:s.p,text:u.text,failed:a,signal});
+            const alternate=onDevice??($('public-auto').checked?await publicFallback({documentDigest:j.doc.fileDigest,sections:j.doc.sections,page:s.p,text:u.text,failed:a,signal}):null);
             if(alternate)a={text:alternate,review:true,caution:false,issue:onDevice?'native-sentence-draft':'public-sentence-draft'};
           }
           return {u,a,remembered,builtinText,autoHit};

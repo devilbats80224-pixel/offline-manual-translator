@@ -24,9 +24,10 @@ const url='http://127.0.0.1:'+server.address().port+'/';
 let browser;
 try{
  browser=await (profile==='ios-webkit'?webkit:chromium).launch(profile==='ios-webkit'?{}:{executablePath:process.env.CHROME_PATH});
- for(const mode of ['valid','changed','no-hit','reversed']){
+ for(const mode of ['valid','changed','no-hit','reversed','opt-out']){
   const ctx=await browser.newContext({...profile==='ios-webkit'?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
-  await ctx.addInitScript(d=>{
+  await ctx.addInitScript(({d,profile})=>{
+   if(profile!=='desktop')window.Translator={availability(){throw Error('mobile cannot activate native pack');}};
    const hash=crypto.subtle.digest.bind(crypto.subtle);
    crypto.subtle.digest=async(...args)=>{
     const result=await hash(...args),hex=Array.from(new Uint8Array(result),b=>b.toString(16).padStart(2,'0')).join('');
@@ -37,7 +38,7 @@ try{
     if(m?.type==='translate'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:m.text==='Safety check'?'安全檢查':'unverified word sequence'}})));return;}
     return send.call(this,m,...a);
    };
-  },sha);
+  },{d:sha,profile});
   let calls=0;
   await ctx.route(/^https?:/u,async r=>{
    const req=r.request(),target=new URL(req.url());
@@ -48,6 +49,8 @@ try{
    return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({responseStatus:200,responseData:{translatedText:value}})});
   });
   const p=await ctx.newPage();await p.goto(url,{timeout:90000});
+  if(mode==='opt-out')await p.locator('#public-auto').evaluate(x=>x.checked=false);
+  if(profile!=='desktop')await expect(p.locator('#native-fallback-options')).toBeHidden();
   await p.locator('#file').setInputFiles({name:'generated-fallback.pdf',mimeType:'application/pdf',buffer:mode==='changed'?altered:original});
   await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 1 / 1'||document.querySelector('#status').dataset.bad==='true',null,{timeout:65000});assert.equal(await p.locator('#count').textContent(),'正文 1 / 1',await p.locator('#status').textContent());
   await p.locator('#pdf-compare-stage[data-ready="true"]').waitFor({timeout:20000});
@@ -58,7 +61,7 @@ try{
   const overlays=pdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
   assert.equal(pixels[0]!==pixels[1],mode==='valid',mode);
   assert.equal(overlays,mode==='valid'?1:0,mode);
-  assert.equal(calls,mode==='changed'?0:1,mode);
+  assert.equal(calls,['changed','opt-out'].includes(mode)?0:1,mode);
   if(mode==='valid')await expect(p.locator('#results')).toContainText(expected);
   await ctx.close();
  }
