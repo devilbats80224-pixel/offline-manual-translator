@@ -1,5 +1,6 @@
 import {reviewedWordmarkPlacement} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
+import {ocrFlatLabelBackdrop} from './ocr-flat-label-layout.mjs';
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
@@ -596,6 +597,40 @@ async function pdf(buffer,progress,allowOcr,identify){
           if(!traits)return null;
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
+        async function replaceFlatOcrLabel(source,translation,box,figure){
+          const [l,b,r,t]=box, pad=1.6, w=r-l+2*pad,h=t-b+2*pad;
+          if(!/^[\p{L}\d][^\r\n]{1,84}$/u.test(source)||/[\r\n]/u.test(translation)||h<8||h>28||w<14||w>165)return false;
+          const rect=[l-pad,b-pad,r+pad,t+pad];
+          if(rect.some((x,i)=>i<2?x<figure[i]:x>figure[i]))return false;
+          const overlap=q=>Math.min(q[2],rect[2])>Math.max(q[0],rect[0])&&Math.min(q[3],rect[3])>Math.max(q[1],rect[1]);
+          const textRects=s.units.flatMap(line=>line.boxes.map(u=>[u.x-1,u.y-u.h*.25-1,u.x+u.w+1,u.y+u.h+1]));
+          if([...committedCaptions,...textRects,...photoRegions.filter(q=>q!==figure)].some(overlap))return false;
+          const snap=await getPageProof();if(!snap)return false;
+          const {pv,context,proof}=snap;
+          const a=pv.convertToViewportPoint(rect[0],rect[3]), z=pv.convertToViewportPoint(rect[2],rect[1]);
+          const x=Math.floor(a[0]),y=Math.floor(a[1]),pw=Math.ceil(z[0])-x,ph=Math.ceil(z[1])-y;
+          if(x<0||y<0||x+pw>proof.width||y+ph>proof.height||pw<14||ph<12)return false;
+          const colors=ocrFlatLabelBackdrop(context.getImageData(x,y,pw,ph).data,pw,ph);
+          if(!colors)return false;
+          const c=document.createElement('canvas'), px=3;
+          c.width=Math.ceil(w*px);c.height=Math.ceil(h*px);
+          try {
+            const g=c.getContext('2d'),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            let size=Math.min(13, h-2);
+            for(;size>=6;size-=.5){
+              g.font=size*px+'px '+family;
+              if(g.measureText(translation).width<=(w-2)*px)break;
+            }
+            if(size<6)return false;
+            g.fillStyle='rgb('+colors.background.join(',')+')';g.fillRect(0,0,c.width,c.height);
+            g.fillStyle='rgb('+colors.ink.join(',')+')';g.textAlign='center';g.textBaseline='middle';
+            g.fillText(translation,c.width/2,c.height/2);
+            if(!await stamp(c,{x:rect[0],y:rect[1],width:w,height:h}))return false;
+            committedCaptions.push(rect);
+            layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:size});
+            return true;
+          }finally{c.width=c.height=0;}
+        }
         async function paintNearCaption(source,translation,anchor,context,state='image-caption',sourceBox=null,geometry=anchor){
           const pts=state==='manual-image-caption'?9:6.5, px=3;
           context.font=pts*px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
@@ -647,16 +682,19 @@ async function pdf(buffer,progress,allowOcr,identify){
           overflow.push(record);layout.push(record);
         }
         for(const {i,box,figure} of labelBoxes){
-          if(selected.some(r=>matchingOcrRepair(r,box,figure)))continue;
+
           const source=notes.lines[i],translation=notes.result[i];
           const figCurrent=photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
           const block=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
           if(block){overflow.push(block);layout.push(block);continue;}
+          if(await replaceFlatOcrLabel(source,translation,box,figCurrent).catch(()=>false))continue;
           const context=document.createElement('canvas').getContext('2d');
-          if(!await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false)){
-            const record={page:s.p,state:'image-caption-unplaced',source,translation,reason:'圖旁沒有可確認的留白，繁中保留於對照閱讀',anchor:figCurrent,sourceBox:box};
-            overflow.push(record);layout.push(record);
-          }
+          const near=selected.some(r=>matchingOcrRepair(r,box,figure))||
+            await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false);
+          const record={page:s.p,state:'image-caption-unplaced',source,translation,
+            reason:near?'有鄰近補譯，但原圖仍顯示英文；不算原位翻譯。':'無法安全覆蓋原圖；繁中保留於對照閱讀。',
+            anchor:figCurrent,sourceBox:box};
+          overflow.push(record);layout.push(record);
         }
         async function extendIntoWhite(boxes,scale){
           if((originalPage.rotate??0)!==0)return boxes;
