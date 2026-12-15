@@ -1,6 +1,6 @@
 // Build-time, source-authorized translations only. Never load a pack from an
 // uploaded document, query parameter, remote search result or browser storage.
-import {repairNotes} from './region-repair.mjs';
+import {repairNotes,repairIntersection} from './region-repair.mjs';
 import {selectReviewedPageCandidate} from './reviewed-selective-proof.mjs';
 import {reviewedUnitDigest as reviewedResultUnitKey} from './reviewed-pdf-reuse.mjs';
 export {reviewedResultUnitKey};
@@ -18,10 +18,16 @@ async function reuseOnePage(pack,index,section,figures,catalogConflictFor){
  if(pack.schema===2){
   const illustrated=figures.has(p);
   if(page.figureCoverage!==(illustrated?'reviewed':'none')||(!illustrated&&page.captions?.length)||
-     (illustrated&&!Array.isArray(page.captions)))return null;
+     (illustrated&&(!Array.isArray(page.captions)||page.captions.length>200)))return null;
   if(illustrated)for(const caption of page.captions){
    if(typeof caption?.translation!=='string'||!/[\p{Script=Han}]/u.test(caption.translation))return null;
-   captions.push({page:p,box:caption.box,source:'原圖標記（原頁可對照）',translation:caption.translation});
+   const [note]=repairNotes([{page:p,box:caption.box,source:'原圖標記（原頁可對照）',translation:caption.translation}],p);
+   const bounds=({x,y,w,h})=>[x,y,x+w,y+h];
+   // Two translated labels cannot both own effectively the same source pixels.
+   // Validate before proving/marking ready, not when canvases are already painted.
+   if(captions.some(c=>repairIntersection(bounds(note.box),bounds(c.box))>=
+     .65*Math.min(note.box.w*note.box.h,c.box.w*c.box.h)))return null;
+   captions.push(note);
   }
  }
  const lines=section.units.map(u=>u.text),result=[],retainedCatalogConflicts=lines.map(()=>null);
