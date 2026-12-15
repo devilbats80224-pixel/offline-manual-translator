@@ -3,6 +3,7 @@
 import {renderText,tokens} from './core.mjs';
 import {catalogConflict} from './document-consumables.mjs';
 import {translationIssues} from './translation-quality.mjs';
+import {cleaningTool} from './supply-labels.mjs';
 
 const han=/\p{Script=Han}/u;
 const exactAnchors=text=>tokens(text,new Map()).map(x=>x.old.normalize('NFC').replace(/\s+/gu,' ').trim()).sort();
@@ -11,7 +12,10 @@ export async function renderCatalogConflictDraft(source,terms,catalog,call,optio
   if(!conflict)throw new Error('Expected a source catalog conflict.');
   const isolated=new Map(terms);
   for(const key of catalog.conflicts)isolated.delete(key);
-  const draft=await renderText(source,isolated,call,options);
+  // If the source itself spells out the tool, render that exact printed
+  // label rather than resolving the conflicting SKU through a catalogue.
+  const sourceLabel=source.trim().split(/\s/u)[0]?.toUpperCase()===conflict ? cleaningTool(source) : null;
+  const draft=sourceLabel ? {text:sourceLabel} : await renderText(source,isolated,call,options);
   const same=JSON.stringify(exactAnchors(draft.text))===JSON.stringify(exactAnchors(source));
   const safe=!draft.untranslated&&han.test(draft.text)&&same&&!translationIssues(source,draft.text,options.maintenanceContext).length;
   return {

@@ -33,6 +33,7 @@ try{
  await p.locator('#public-auto').evaluate(box=>{box.checked=false;box.dispatchEvent(new Event('change',{bubbles:true}));});
  await p.locator('#file').setInputFiles({name:'synthetic-private-conflict.pdf',mimeType:'application/pdf',buffer:source});
  await expect(p.locator('#results [data-side="translation"]').first()).toContainText('〔料號或規格有出入，勿作操作依據〕'+expected,{timeout:18000});
+ await expect(p.locator('#results [data-side="translation"]').first()).toContainText('HT4754 120 號鑽石研磨墊');
  assert.ok(await p.evaluate(()=>window.conflictCalls)>0,'local model must receive unseen sentence despite catalog conflict');
  assert.deepEqual(egress,[]);
  console.log('Packaged iPhone WebKit: conflict no longer skips the local engine; exact anchors and review warning; no outbound request.');

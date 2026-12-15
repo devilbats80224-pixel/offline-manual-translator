@@ -32,3 +32,17 @@ test('a changed grit or substituted part number never becomes a successful draft
     assert.equal(result.verifiedProcedure,false);
   }
 });
+
+
+test('a complete printed supply label describes the source item, never the conflicting catalog alias',async()=>{
+  const catalog=new Map();
+  Object.defineProperty(catalog,'conflicts',{value:new Set(['ht4754'])});
+  for(const [source,part] of [['HT4754 120 Grit Diamond ScrubPAD','120 號鑽石研磨墊'],['HT4754 280 Grit Diamond ScrubBELT','280 號鑽石研磨帶']]){
+    const draft=await renderCatalogConflictDraft(source,new Map([['ht4754','無塵海綿']]),catalog,()=>{throw new Error('complete printed label needs no model guess');});
+    assert.equal(draft.untranslated,false);
+    assert.equal(draft.verifiedProcedure,false);
+    assert.match(draft.text,/HT4754/);
+    assert.ok(draft.text.includes(part));
+    assert.ok(!draft.text.includes('海綿'));
+  }
+});
