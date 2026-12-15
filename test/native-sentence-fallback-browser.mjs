@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {createReadStream} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {once} from 'node:events';
+import {PDFDocument,PDFDict,PDFName,StandardFonts} from 'pdf-lib';
+import {chromium,webkit,devices,expect} from '@playwright/test';
+const profile=process.argv[2]??'desktop';
+const sentence='The layer is 30 nm thick on part AB-995.';
+const expected='零件 AB-995 上的薄膜厚度為 30 nm。';
+const unknown='The credential check rejected sample F-49.';
+const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),page=doc.addPage([700,300]);
+page.drawText(sentence,{font,size:13,x:40,y:240});page.drawText(unknown,{font,size:13,x:40,y:175});
+const original=Buffer.from(await doc.save());
+const server=createServer((q,r)=>{
+ if(q.method!=='GET'||q.url!=='/')return r.writeHead(404).end();
+ r.writeHead(200,{'content-type':'text/html;charset=utf-8'});
+ createReadStream(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html').pipe(r);
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');
+const url='http://127.0.0.1:'+server.address().port+'/';
+let browser;
+try{
+ browser=await (profile==='ios-webkit'?webkit:chromium).launch(profile==='ios-webkit'?{}:{executablePath:process.env.CHROME_PATH});
+ for(const mode of ['valid','disabled','unavailable','reversed','unbranded']){
+  const ctx=await browser.newContext({...profile==='ios-webkit'?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
+  await ctx.addInitScript(({mode,expected})=>{
+   // CI ships Chromium, not Google Chrome. Simulate the supported desktop
+   // Chrome brand alongside the native capability; keep an unbranded veto.
+   Object.defineProperty(navigator,'userAgentData',{value:{mobile:false,brands:[{brand:mode==='unbranded'?'Chromium':'Google Chrome',version:'138'}]},configurable:true});
+   window.nativeCalls=0;window.nativePrepares=0;
+   window.Translator={
+    availability:async()=>mode==='unavailable'?'unavailable':'downloadable',
+    create:async()=>{window.nativePrepares++;return {
+     translate:async()=>{window.nativeCalls++;return mode==='reversed'?expected.replace(' nm',' mm'):expected;},
+     destroy(){}
+    };}
+   };
+   const send=Worker.prototype.postMessage;
+   Worker.prototype.postMessage=function(m,...a){
+    // This boundary scenario mocks deterministic model failure, not inference
+    // health (covered by its own mandatory compiled worker suite). Mock the
+    // matching prepare handshake to avoid decoding the full pack per context.
+    if(m?.type==='prepare'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:true}})));return;}
+    if(m?.type==='translate'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:m.text==='Safety check'?'安全檢查':'unverified word sequence'}})));return;}
+    return send.call(this,m,...a);
+   };
+  },{mode,expected});
+  let calls=0;
+  await ctx.route(/^https?:/u,async r=>{
+   const req=r.request(),target=new URL(req.url());
+   if(req.isNavigationRequest()&&req.url()===url)return r.continue();
+   if(target.origin!=='https://api.mymemory.translated.net')return r.abort();
+   calls++;assert.equal(req.method(),'GET');assert.equal(req.postData(),null);assert.equal(target.searchParams.get('q'),sentence);
+   const value=mode==='valid'?expected:mode==='reversed'?'零件 AB-995 上的薄膜厚度為 30 mm。':'';
+   return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({responseStatus:200,responseData:{translatedText:value}})});
+  });
+  const p=await ctx.newPage();await p.goto(url,{timeout:90000});
+  await p.locator('#reference-tools > summary').click();
+  if(mode==='unbranded')await expect(p.locator('#native-fallback-options')).toBeHidden();
+  else await p.locator('#native-fallback-options > summary').click();
+  assert.equal(await p.evaluate(()=>window.nativePrepares),0,'opening page or panel never downloads a language pack');
+  if(!['disabled','unbranded'].includes(mode)){
+   await p.locator('#native-fallback-enable').click();
+   await expect(p.locator('#native-fallback-status')).toContainText(mode==='unavailable'?'未啟用':'已啟用');
+  }
+  await p.locator('#file').setInputFiles({name:'generated-PRIVATE.pdf',mimeType:'application/pdf',buffer:original});
+  await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 1 / 1'||document.querySelector('#status').dataset.bad==='true',null,{timeout:65000});assert.equal(await p.locator('#count').textContent(),'正文 1 / 1',await p.locator('#status').textContent());
+  await p.locator('#pdf-compare-stage[data-ready="true"]').waitFor({timeout:20000});
+  const pixels=await p.evaluate(()=>['pdf-compare-before','pdf-compare-after'].map(id=>document.getElementById(id).toDataURL()));
+  const event=p.waitForEvent('download',{timeout:25000});
+  await p.locator('#save').click();
+  const pdf=await PDFDocument.load(await readFile(await (await event).path()));
+  const overlays=pdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
+  assert.equal(pixels[0]!==pixels[1],mode==='valid',mode);
+  assert.equal(overlays,mode==='valid'?1:0,mode);
+  assert.equal(calls,0,'private document never attempts a public lookup');
+  assert.equal(await p.evaluate(()=>window.nativePrepares),['valid','reversed'].includes(mode)?1:0);
+  if(mode==='valid')await expect(p.locator('#results')).toContainText(expected);
+  await ctx.close();
+ }
+ console.log('mock Chrome-native prepares only on click, private preview/export supported, no public egress');
+}finally{await browser?.close();server.closeAllConnections();server.close();}

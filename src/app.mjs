@@ -1,4 +1,6 @@
 import {p15CursorReading} from './verified-p15-cursor.mjs';
+import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
+import {createPublicSentenceFallback} from './public-sentence-fallback.mjs';
 import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScope,newAutomaticProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
@@ -78,6 +80,26 @@ let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=
 const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
 $('terms').value=glossarySeed;
 const localCache=new Map();
+const publicFallback=createPublicSentenceFallback({get storage(){try{return globalThis.localStorage;}catch{return null;}}});
+const nativeFallback=createNativeSentenceFallback();
+if(!__LITE__&&nativeFallback.supported()){
+ $('native-fallback-options').hidden=false;
+ $('native-fallback-enable').onclick=async()=>{
+  if(running||loading)return;
+  const button=$('native-fallback-enable'),indicator=$('native-fallback-status');
+  button.disabled=true;indicator.textContent='Chrome 正在準備本機英翻繁中語言包。';
+  try{
+   const success=await nativeFallback.enable();
+   indicator.textContent=success?'已啟用。後續本機漏譯的短句可在裝置上補譯；不傳原文。':'未啟用。仍使用原本的本機翻譯，不會自動準備 Chrome 語言包。';
+   $('native-fallback-disable').hidden=!success;button.hidden=success;
+  }finally{button.disabled=false;}
+ };
+ $('native-fallback-disable').onclick=()=>{
+  nativeFallback.disable();$('native-fallback-disable').hidden=true;$('native-fallback-enable').hidden=false;
+  $('native-fallback-status').textContent='已停用本機備援。Chrome 語言包仍由瀏覽器管理。';
+ };
+}
+
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
 const chamberScopeFor=j=>scopeFor(j)==='fab'?j?.contextChamber?.scope??null:null;
 const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?.includes(':')?j.correctionScope:fileCorrectionScope(scopeFor(j),j?.doc?.fileDigest);
@@ -88,6 +110,11 @@ function storageOption(id,key,{defaultEnabled=false}={}){
  try{const saved=localStorage.getItem(pref);checkbox.checked=saved===null?defaultEnabled:saved==='on';}
  catch{checkbox.checked=false;}
  return {checkbox, write(){try{localStorage.setItem(pref,checkbox.checked?'on':'off');}catch{}}};
+}
+if(!__LITE__){
+  const option=storageOption('public-sentence-enable','paperflow.public-sentence-translation.v1');
+  option.checkbox.onchange=option.write;
+  $('public-sentence-option').hidden=false;
 }
 function loadOptIn(key,parse){
  try{const stored=localStorage.getItem(key);return stored?parse(stored):[];}catch{return [];}
@@ -997,6 +1024,11 @@ async function translateJobs(selection=jobs){
             const rejected=pieces.find(x=>x.untranslated);
             if(rejected){a.untranslated=true;a.issue=rejected.issue;}
             if(cache.size<15000)cache.set(cacheKey,a);
+          }
+          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&a.untranslated){
+            const onDevice=await nativeFallback.translate(u.text,a,signal);
+            const alternate=onDevice??($('public-auto').checked&&$('public-sentence-enable').checked?await publicFallback({documentDigest:j.doc.fileDigest,sections:j.doc.sections,page:s.p,text:u.text,failed:a,signal}):null);
+            if(alternate)a={text:alternate,review:true,caution:false,issue:onDevice?'native-sentence-draft':'public-sentence-draft'};
           }
           return {u,a,remembered,builtinText,autoHit};
         }

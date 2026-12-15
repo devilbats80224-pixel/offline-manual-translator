@@ -18,6 +18,9 @@ try{
  await p.addInitScript(()=>Object.defineProperty(globalThis,'Translator',{value:undefined,configurable:false}));
  await p.goto(pathToFileURL(name).href);
  assert.equal(await p.locator('script[data-resource]').count(),0);
+ assert.equal(await p.locator('#public-sentence-option').getAttribute('hidden'),'');
+ assert.equal(await p.locator('#native-fallback-options').getAttribute('hidden'),'');
+ assert.doesNotMatch(await p.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),/api\.mymemory\.translated\.net/u);
  await p.locator('#prep').dispatchEvent('click');
  assert.match(await p.locator('#status').textContent(),/不提供本機翻譯/u);
  assert.ok(await p.locator('#go').isDisabled());

@@ -4,7 +4,7 @@ import {build} from 'esbuild';
 import {readFile,mkdir,open} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const lite=process.argv.includes('--lite');
-const plugins=lite?[{name:'approved-browser-engine',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));}}]:[];
+const plugins=lite?[{name:'approved-browser-engine',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));b.onResolve({filter:/^\.\/(?:public|native)-sentence-fallback\.mjs$/},()=>({path:path.resolve('src/sentence-backup-lite.mjs')}));}}]:[];
 const pdfDecoderPath='node_modules/pdfjs-dist/wasm/';
 const codec=await readFile(pdfDecoderPath+'jbig2.wasm');
 if(createHash('sha256').update(codec).digest('hex')!=='466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0')throw Error('PDF JBIG2 資源指紋不符');
@@ -20,7 +20,7 @@ const surprise=await readFile('assets/title-surprise.png');
 if(createHash('sha256').update(surprise).digest('hex')!=='53f4dfe9b007a0a442c843a9a85d85f42a1cf7266113b6b28542318464045ba4')throw Error('標題彩蛋圖檔指紋不符');
 shell=shell.replace('@@TITLE_SURPRISE@@',()=>surprise.toString('base64'));
 
-if(lite)shell=shell.replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','公司瀏覽器輕量版。工具不附模型，只用公司 Chrome 已經準備好的英翻繁中語言包。文件不外傳。');
+if(lite)shell=shell.replace(' https://api.mymemory.translated.net/get','').replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','公司瀏覽器輕量版。工具不附模型，只用公司 Chrome 已經準備好的英翻繁中語言包。文件不外傳。');
 const entries={
   'runtime.mjs':'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
   'runtime.wasm':'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
