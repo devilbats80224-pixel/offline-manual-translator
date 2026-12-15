@@ -1,8 +1,16 @@
-import {copyFile,mkdir,writeFile,lstat} from 'node:fs/promises';
+import {copyFile,mkdir,writeFile,lstat,readFile} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+
+export function localSopBundle(html){
+ let count=0, roots=0;
+ const bridge=html.replace(/<html(?=\s)/u,()=>{roots++;return '<html data-sop-pdf-bridge="v1"';})
+  .replace(/connect-src [^;"<>]+;/u,()=>{count++;return 'connect-src blob: data:;';});
+ if(count!==1||roots!==1||!bridge.slice(0,2000).includes('Content-Security-Policy'))throw Error('Local-only SOP policy not applied');
+ return bridge;
+}
 
 export async function stagePages(bundle,dest,commit){
  if(!/^[a-f0-9]{40}$/u.test(commit??''))throw Error('Expected exact Pages commit SHA');
@@ -13,7 +21,10 @@ export async function stagePages(bundle,dest,commit){
  await copyFile(bundle,index);
  const hash=createHash('sha256');
  for await(const chunk of createReadStream(index))hash.update(chunk);
- await writeFile(join(dest,'build.json'),JSON.stringify({commit,index_sha256:hash.digest('hex')})+'\n',{flag:'wx'});
+ const original=await readFile(bundle,'utf8');
+ const bridge=localSopBundle(original);
+ await writeFile(join(dest,'sop-pdf.html'),bridge,{flag:'wx'});
+ await writeFile(join(dest,'build.json'),JSON.stringify({commit,index_sha256:hash.digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex')})+'\n',{flag:'wx'});
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  await stagePages(resolve('dist/維修手冊_離線翻譯.html'),resolve(process.argv[2]??'pages-output'),process.env.GITHUB_SHA);

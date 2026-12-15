@@ -241,3 +241,25 @@ test('a proven underline does not move under a clickable rectangle covering its 
  assert.equal(pdfSkuMarkOverlapsAnnotation(item,[137,331,166,337],12),false);
  assert.equal(pdfSkuMarkOverlapsAnnotation({...item,provenCombined:false},[137,318,166,327],12),false);
 });
+
+test('blue multi-line maintenance warning preserves the emphasized Chinese critical step',()=>{
+ const blue='rgb(46, 116, 181)';
+ const plan=pdfEmphasisPlan([
+  {text:'The operator compares the two results and considers this the most',ink:blue},
+  {text:'CRITICAL STEP',bold:true,ink:blue},
+  {text:'for maintenance.',ink:blue}
+ ],'操作員比較兩組結果，認為這是保養最關鍵的一步。');
+ assert.equal(plan?.base.ink,blue);
+ assert.deepEqual(plan.spans,[{target:'關鍵的一步',bold:true,italic:false,ink:blue}]);
+});
+
+test('separate the kit identifier row from the first listed consumable; preserve a spaced kit ID',async()=>{
+ const {canJoinPdfSupplyRows}=await import('../src/pdf-grouping.mjs');
+ const {pdfKitSkuPlan}=await import('../src/pdf-style.mjs');
+ const kit='PM Kit P/N: HT4500 – AMTDPS2';
+ assert.equal(canJoinPdfSupplyRows({text:kit},{text:'• (2) HT4754 UltraSOLV® Sponge'}),false);
+ const line={x:66.129,w:157.36,y:172.723,h:10.98};
+ const rule={box:[137.83,170.146,223.246,171.226],ink:'#0070c0'};
+ assert.equal(pdfKitSkuPlan([rule],line,kit,'料號：HT4500 – AMTDPS2')?.code,'HT4500 – AMTDPS2');
+ assert.equal(pdfKitSkuPlan([rule],line,kit,'料號：HT4500-AMTDPS2'),null,'the printed spacing and dash are not substitutes');
+});

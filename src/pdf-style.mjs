@@ -43,7 +43,7 @@ const emphasisPhrases=new Map([
  ['upper region',['內壁上方','上半部','上部區域']],
  ['inspection',['檢查']],
  ['missed',['漏掉','遺漏']],
- ['critical step',['重要的步驟','關鍵步驟','關鍵的步驟']],
+ ['critical step',['重要的步驟','關鍵步驟','關鍵的步驟','關鍵的一步']],
  ['final wipe procedure',['最後一道擦拭']],
  ['before & after',['前後對照','前後']],
  ['before and after',['前後對照','前後']],
@@ -234,7 +234,7 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
 // Exact kit IDs do not need typesetting. When the last token already has
 // its own verified rule, repaint only the separate label at its source row.
 export function pdfKitSkuPlan(marks,box,source,translation){
- const match=source.match(/^PM Kit P\/N:\s+((?:[A-Z]{2,8})\d[A-Z0-9-]{2,22})$/iu);
+ const match=source.match(/^PM Kit P\/N:\s+((?:[A-Z]{2,8})\d[A-Z0-9-]{2,22}(?:\s+[–-]\s+[A-Z][A-Z0-9-]{2,18})?)$/iu);
  if(!match||translation!=='料號：'+match[1])return null;
  const {x,y,w,h}=box;
  const candidates=marks.filter(({box:[l,b,r,t],ink})=>{

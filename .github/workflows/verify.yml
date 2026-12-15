@@ -192,6 +192,12 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-mobile.log
+      - name: Verify on-device PDF handoff from the SOP workspace
+        id: sop_bridge_mobile
+        timeout-minutes: 3
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/sop-pdf-bridge-browser.mjs "$PROFILE" 2>&1 | tee sop-bridge-mobile.log
       - name: Mobile failure details
         if: failure()
         env:
@@ -202,10 +208,12 @@ jobs:
           KNOWN: ${{ steps.mobile_known.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
+          SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
-            printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT"
+            printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、SOP 交接 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$SOP_BRIDGE"
+            if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
             if [[ -f catalog-mobile.log ]]; then
               echo '~~~text'
               tail -35 catalog-mobile.log
@@ -309,12 +317,15 @@ jobs:
           base="https://devilbats80224-pixel.github.io/offline-manual-translator"
           test "${PAGE_URL%/}" = "$base"
           expected="$(jq -r .index_sha256 pages-output/build.json)"
+          bridge="$(jq -r .sop_pdf_sha256 pages-output/build.json)"
           for delay in 0 3 8 15; do
             sleep "$delay"
             if curl --fail --silent --show-error --max-time 30 "$base/build.json?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-build.json" &&
-              jq -e --arg sha "$GITHUB_SHA" --arg hash "$expected" '.commit==$sha and .index_sha256==$hash' "$RUNNER_TEMP/paperflow-build.json" >/dev/null &&
+              jq -e --arg sha "$GITHUB_SHA" --arg hash "$expected" --arg bridge "$bridge" '.commit==$sha and .index_sha256==$hash and .sop_pdf_sha256==$bridge' "$RUNNER_TEMP/paperflow-build.json" >/dev/null &&
               curl --fail --silent --show-error --max-time 120 "$base/?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-index.html" &&
-              test "$(sha256sum "$RUNNER_TEMP/paperflow-index.html" | cut -d' ' -f1)" = "$expected"; then
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-index.html" | cut -d' ' -f1)" = "$expected" &&
+              curl --fail --silent --show-error --max-time 120 "$base/sop-pdf.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop.html" &&
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge"; then
               printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi

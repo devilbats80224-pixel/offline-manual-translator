@@ -84,7 +84,7 @@ export function isPdfJustifiedWordGap(runs,i,body){
 // the same font, indentation and line spacing as the previous bullet.
 export function canJoinPdfSupplyRows(prior,next){
  return !/^[•●]\s*\(\d+\)\s+[A-Z][A-Z\d-]*\d[A-Z\d-]*(?:\s|$)/iu.test(next?.text?.trim()??'')
-   || !/^[•●]\s*\(\d+\)/u.test(prior?.text?.trim()??'');
+   || !/^(?:[•●]\s*\(\d+\)|PM Kit P\/N:)/iu.test(prior?.text?.trim()??'');
 }
 
 // Numbered steps can start in a hanging margin while their continuation wraps

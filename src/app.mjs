@@ -1,3 +1,4 @@
+import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback} from './public-sentence-fallback.mjs';
@@ -944,6 +945,49 @@ async function runBatch(eligible){
   }
 }
 $('file').addEventListener('change',e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';addFiles(files);});
+// This receiver is enabled only in the separately staged, no-network bundle.
+if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window){
+ let port, pendingOpen=false, wanted=1, lastSent=null, polling;
+ const statusNode=$('status'),stage=$('pdf-compare-stage'),select=$('pdf-compare-page');
+ const send=(type,fields={})=>port?.postMessage({type,...fields});
+ const render=()=>{
+  if(!port||!compareJob)return;
+  if(select.value!==String(wanted)){
+   if(![...select.options].some(o=>Number(o.value)===wanted&&!o.disabled))return;
+   select.value=String(wanted);void renderComparisonPage();return;
+  }
+  if(stage.dataset.ready!=='true'||stage.dataset.page!==String(wanted))return;
+  const canvas=$('pdf-compare-after'),page=wanted;
+  if(canvas===lastSent||!canvas.width||!canvas.height)return;
+  lastSent=canvas;
+  canvas.toBlob(blob=>{if(blob&&page===wanted&&canvas===lastSent)send('sop:preview:v1',{page,blob,note:$('pdf-compare-note').textContent});},'image/png');
+ };
+ new MutationObserver(render).observe(stage,{attributes:true,childList:true});
+ window.addEventListener('message',async event=>{
+  if(port||pendingOpen||event.source!==window.parent)return;
+  pendingOpen=true;
+  try{
+   if(!await acceptedSopOpen(event,window.parent,location.origin))return;
+   const {nonce,file,page}=event.data;
+   port=event.ports[0];wanted=page;
+   port.onmessage=({data})=>{
+    if(data?.type!=='sop:page:v1'||!Number.isSafeInteger(data.page)||data.page<1||wanted===data.page)return;
+    wanted=data.page;lastSent=null;render();
+   };
+   send('sop:ready:v1',{nonce});
+   // Port payload contains a browser-only Blob, never a LAN URL or credentials.
+   // The dedicated artifact's CSP prevents external fetches even when settings are present.
+   $('repeat-enabled').checked=false;
+   polling=setInterval(render,250);
+   await addFiles([new File([file],'SOP.pdf',{type:'application/pdf'})]);
+   if(!current?.doc||!compareJob)throw Error('無法產生翻譯預覽。');
+   render();
+  }catch{send('sop:error:v1',{message:statusNode.dataset.bad==='true'?statusNode.textContent:'無法產生翻譯預覽。'});if(polling)clearInterval(polling);}
+  finally{pendingOpen=false;}
+ });
+ window.addEventListener('pagehide',()=>{clearInterval(polling);port?.close();},{once:true});
+}
+
 $('drop').addEventListener('dragover',e=>{e.preventDefault();if(!loading)$('drop').dataset.over='true';});
 $('drop').addEventListener('dragleave',()=>{$('drop').dataset.over='false';});
 $('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').dataset.over='false';addFiles(e.dataTransfer.files);});
