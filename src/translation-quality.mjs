@@ -1,4 +1,4 @@
-import {numberUnitConflict,transferRoleConflict} from './operation-bindings.mjs';
+import {numberUnitConflict,printedMeasurementConflict,transferRoleConflict} from './operation-bindings.mjs';
 import {checkControlSettings} from './control-settings.mjs';
 import {contextualIssues} from './contextual-terms.mjs';
 // These narrow checks catch known errors, not general translation correctness.
@@ -77,6 +77,9 @@ export function translationIssues(source,candidate,fromPage=false){
  if(maintenancePM(source,fromPage)&&/(?:首相|總理|專案經理)/u.test(candidate))out.push('maintenance-abbreviation-wrong-domain');
  if(transferRoleConflict(source,candidate))out.push('transfer-role-reversal');
  if(figures(source)!==figures(candidate))out.push('number-mismatch');
- else if(numberUnitConflict(source,candidate))out.push('number-unit-binding');
+ else {
+   if(numberUnitConflict(source,candidate))out.push('number-unit-binding');
+   if(printedMeasurementConflict(source,candidate))out.push('printed-measurement-changed');
+ }
  return out;
 }

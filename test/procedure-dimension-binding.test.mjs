@@ -9,7 +9,9 @@ const transfer='Transfer the wafers from the cassette into the empty load lock.'
 test('the same figures are not interchangeable across temperature and duration units',()=>{
  assert.ok(translationIssues(hold,badHold).includes('number-unit-binding'));
  assert.deepEqual(translationIssues(hold,goodHold),[]);
- assert.deepEqual(translationIssues('Maintain the oven at 110 °F for 30 seconds.','將烘箱維持在華氏 110 度，共 30 秒。'),[]);
+ const fahrenheit='Maintain the oven at 110 °F for 30 seconds.';
+ assert.ok(translationIssues(fahrenheit,'將烘箱維持在華氏 110 度，共 30 秒。').includes('printed-measurement-changed'));
+ assert.deepEqual(translationIssues(fahrenheit,'將烘箱維持在 110 °F，共 30 秒。'),[]);
  assert.ok(translationIssues('Keep the fixture at 3 kPa for 5 seconds.','將治具保持在 5 kPa，共 3 秒。').includes('number-unit-binding'));
  assert.ok(translationIssues(hold,goodHold.replace('40','39')).includes('number-mismatch'));
 });
