@@ -1,3 +1,4 @@
+import {canRetryBlankRaster} from './pdf-blank-raster-retry.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
 import {reviewedWordmarkPlacement} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
@@ -717,6 +718,23 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             });
           }catch{return boxes;}
         }
+        async function retryBlankRasterBox(t,scale){
+          if(t.boxes.length!==1||(originalPage.rotate??0)!==0)return false;
+          const b=t.boxes[0],w=Math.ceil((b.w+.4)*scale)/scale,h=Math.ceil(b.h*1.12*scale)/scale,y=b.y-b.h*.22;
+          const overlaps=q=>Math.min(q[2],b.x+w)>Math.max(q[0],b.x)&&Math.min(q[3],y+h)>Math.max(q[1],y);
+          if(s.units.some(q=>q!==t&&q.boxes.some(k=>overlaps([k.x,k.y-k.h*.22,k.x+k.w,k.y+k.h*.9]))))return false;
+          if(committedCaptions.some(overlaps))return false;
+          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          if(annotationBoxes.some(overlaps))return false;
+          const p=await getTextFreeProof();if(!p)return false;
+          const [l,top]=p.pv.convertToViewportPoint(b.x,y+h),[r,bottom]=p.pv.convertToViewportPoint(b.x+w,y);
+          const frame=[Math.floor(l),Math.floor(top),Math.ceil(r),Math.ceil(bottom)], [x,z,x2,z2]=frame;
+          if(x<0||z<0||x2>p.proof.width||z2>p.proof.height||x2<=x||z2<=z||(x2-x)*(z2-z)>180000)return false;
+          const id=s.p+':'+s.units.indexOf(t);
+          return canRetryBlankRaster({source:t.orig,translation:t.tr,sourceUnit:id,candidateUnit:id,sourceBox:frame,candidateBox:frame,
+            before:p.context.getImageData(x,z,x2-x,z2-z).data,background:p.clean.context.getImageData(x,z,x2-x,z2-z).data,
+            isolated:true,attempt:0});
+        }
         for(const t of s.units) {
           if(!t.tr||t.tr===t.orig)continue;
           if(t.boxes.some(b=>b.noOverlay)){
@@ -750,7 +768,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               }
             }
           }
-          if(hitsRaster(t.boxes,photoRegions,scale)){
+          const rasterOverlap=hitsRaster(t.boxes,photoRegions,scale);
+          // A single, bounded retry from the original box only. Neither figure
+          // pixels nor any operation blocked before t.tr are eligible.
+          const blankRasterRetry=rasterOverlap&&await retryBlankRasterBox(t,scale).catch(()=>false);
+          if(rasterOverlap&&!blankRasterRetry){
             if(await hiddenUnderImage(t).catch(()=>false)){
               layout.push({page:s.p,state:'not-visible',source:t.orig,translation:t.tr,reason:'拿掉原字後像素無變化；原頁沒顯示這行，不蓋圖補字'});
               continue;
@@ -762,7 +784,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           await getPageProof();
           await loadRenderedFontNames();
           const styleFont=(size,style)=>(style?.italic?'italic ':'')+(style?.bold?'bold ':'')+font(size);
-          if(t.boxes.length===1){
+          if(t.boxes.length===1&&!blankRasterRetry){
             const box=t.boxes[0],runs=styledRuns(box),sku=pdfKitSkuPlan(vectorMarks,box,t.orig,t.tr),link=sku??pdfTrailingLinkPlan(runs,t.tr);
             const part=pdfSupplyAnchor(runs,t.orig,t.tr);
             if(part){
@@ -861,7 +883,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               reason:'無法分辨控制標籤原色與敘述文字，保留原行供校對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
-          const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
+          const inlineCandidates=blankRasterRetry?[]:t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
           let inlineMarks=[];
           if(inlineCandidates.length){
             annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
@@ -907,15 +929,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }
           const concise=compactPdfHeading(t.orig,t.tr);
           const fieldHeading=/^Vacuum Chamber(?: Process Residue| Components)?:$/iu.test(t.orig.trim());
-          let compact=Boolean(concise&&fieldHeading);
+          let compact=Boolean(!blankRasterRetry&&concise&&fieldHeading);
           if(compact)glyphs=styledAtoms(concise);
           fit();
-          if(!found){
+          if(!found&&!blankRasterRetry){
             const short=compactPdfHeading(t.orig,t.tr);
             if(short){glyphs=styledAtoms(short);fit();compact=found;}
           }
           let expanded=false;
-          if(!found){
+          if(!found&&!blankRasterRetry){
             boxes=await extendIntoWhite(t.boxes,scale);
             if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
               glyphs=styledAtoms(t.tr);
@@ -968,7 +990,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               const runWidth=g.measureText(v).width;
               inkRuns.push({v,type,at,width:runWidth,ink:styleRun.ink??style.ink});at+=runWidth;
             }
-            const {underlines,highlights}=attachedVectorMarks(vectorMarks,box,Boolean(allowHighlight));
+            const {underlines,highlights}=blankRasterRetry?{underlines:[],highlights:[]}:attachedVectorMarks(vectorMarks,box,Boolean(allowHighlight));
             const oldInline=inlineMarks.filter(m=>m.baseY===box.y);
             const cleanProof=underlines.length||highlights.length||oldInline.length?await getTextFreeProof():null;
             let shift=0;
@@ -1029,6 +1051,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             }
             if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale}))
               throw Error('無法排版第 '+s.p+' 頁。');
+            if(blankRasterRetry)layout.push({page:s.p,state:'original-box-retry',reason:'確認重疊圖層底色為白，僅在原文字框套印',source:t.orig,translation:t.tr,anchor:{x:box.x,y:box.y}});
           }
 
         }
