@@ -15,7 +15,7 @@ import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdf
 import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
-import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
+import {imageTextCandidates,planImageCrops,planSuspectCrops,planUnseenSiblingCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
 const limit=160*1024*1024;
@@ -267,6 +267,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           const crops=[
             ...planSuspectCrops(first.suspects,first.labels,canvas.width,canvas.height),
             ...planImageCrops(imageRegions,first.labels,canvas.width,canvas.height),
+            ...planUnseenSiblingCrops({labels:first.labels,rows,imageRegions,textRegions,width:canvas.width,height:canvas.height,
+              readPixels:(x,y,w,h)=>canvas.getContext('2d').getImageData(x,y,w,h).data}),
           ];
           const crop=document.createElement('canvas');
           try{
@@ -288,7 +290,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
                 }
                 ctx.putImageData(frame,0,0);
               }
-              rows.push(...projectOcrRows(await recognize(crop,plan.mode),plan));
+              const recovered=await recognize(crop,plan.mode);
+              rows.push(...projectOcrRows(plan.unseenSibling?recovered.filter(r=>r.confidence>=82):recovered,plan));
             }
           }finally{crop.width=crop.height=0;}
           if(!shouldStop()){
