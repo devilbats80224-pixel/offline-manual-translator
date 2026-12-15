@@ -153,6 +153,7 @@ try {
      await p.reload();
      assert.equal(await p.locator('#memory-enabled').isChecked(),true);
      assert.match(await p.locator('#memory-count').textContent(),/1 筆可套用的修正.*1 筆舊記錄/u);
+     assert.match(await p.locator('#memory-count').textContent(),/0 筆自動驗過的句子/u,'old unscoped record must not become automatically learned memory');
     }
     const start=performance.now();
     await p.locator('#file').setInputFiles({name:label+'.pdf',mimeType:'application/pdf',buffer:payload});

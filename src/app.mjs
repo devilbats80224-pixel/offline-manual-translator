@@ -139,7 +139,7 @@ $('learning-clear').onclick=()=>{
 $('learning-export').onclick=()=>{if(learning.length)save(new Blob([serializeLearningQueue(learning)],{type:'application/json;charset=utf-8'}),'翻譯翻譯_本機待確認清單.json');};
 function refreshMemory(){
  const legacy=corrections.filter(x=>isLegacyCorrection(x.scope)).length;
- $('memory-count').textContent='本機 '+(corrections.length-legacy)+' 筆手動修正，'+automaticMemory.filter(x=>!x.blocked).length+' 筆自動驗過的句子。'+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'');
+ $('memory-count').textContent='本機 '+(corrections.length-legacy)+' 筆可套用的修正（手動），'+automaticMemory.filter(x=>!x.blocked).length+' 筆自動驗過的句子。'+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'');
  $('memory-export').disabled=$('memory-md').disabled=!corrections.length;
  $('memory-import').disabled=loading||!!running;
 }
