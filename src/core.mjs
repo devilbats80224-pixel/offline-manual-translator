@@ -1,4 +1,4 @@
-import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading} from './maintenance-headings.mjs';
+import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel} from './maintenance-headings.mjs';
 import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
@@ -229,6 +229,19 @@ function independentSentences(source){
     &&(!i||!(/\b(?:it|they|them|this|that|these|those|above|below|former|latter|same|then|otherwise|instead|continue|repeat)\b/iu.test(x)
              ||/^(?:after|before|until|unless|if|while|when|and|or|but|only)\b/iu.test(x))))?sentences:[];
 }
+// Retry an all-caps English sentence with ordinary words in sentence case,
+// while leaving acronyms, marked items, catalog tokens and numbers unchanged.
+const ordinaryUpper=/^(?:AFTER|ADJUSTMENT|ALLOW|AND|ARE|BEFORE|CLEAN|CLEANED|CLEANING|CLOSE|CONDITION|CONTINUE|COVER|CURRENT|DO|DUE|ENSURE|FIRST|FOR|FROM|GUARD|HAS|HAVE|IN|INSPECT|INSTALL|IS|LONGER|MAY|MORE|MUST|NEVER|NOT|OF|ON|ONLY|OPEN|PLACE|PRODUCTS|REMOVE|REPEAT|REQUIRE|RINSE|SECONDS|MINUTES|HOURS|SHOULD|TAKE|THE|THEN|TO|UNLESS|UNTIL|USE|WASH|WATER|WHEN|WHILE|WIPE|WITH|WITHOUT)$/u;
+function retrySentenceCase(input,spans){
+ if(!/^[^a-z]*[A-Z][^a-z]*$/u.test(input)||input.length>420)return null;
+ let changed=0;
+ const candidate=input.replace(/(?<![A-Z0-9._/-])[A-Z]{2,}(?![A-Z0-9_/®™℠-]|\.[A-Z0-9])/gu,(word,offset)=>{
+  if(!ordinaryUpper.test(word)||spans.some(x=>x.start<offset+word.length&&x.end>offset))return word;
+  changed++;
+  return /[A-Z]/u.test(input.slice(0,offset))?word.toLowerCase():word[0]+word.slice(1).toLowerCase();
+ });
+ return changed>=3&&candidate!==input?candidate:null;
+}
 export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
@@ -260,7 +273,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(degasConflict)return {text:'【原文矛盾】正文寫「更換除氣腔室」，引用的是 AMAT 升降環更換程序。圖 '+degasConflict[1]+'、'+degasConflict[2]+' 顯示升降環；操作前請依 AMAT 核准程序確認。',caution:true,review:true,verifiedProcedure:true,issue:'inconsistent-procedure-source'};
   const cassetteLimit=readCassetteFeedLimit(source,cassetteFeedContext);
   if(cassetteLimit)return cassetteLimit;
-  const native=renderControlSettings(source)??readMaintenanceHeading(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?renderCleaningGrammar(source):null);
+  const native=renderControlSettings(source)??readMaintenanceHeading(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);
@@ -322,6 +335,16 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const whole=alignWholeSentence(raw,spans);
   const primaryIssues=whole===null?['protected-anchor-unmatched']:translationIssues(source,whole,fromPage);
   if(!primaryIssues.length)return {text:whole,caution,review:false};
+  // A failed full paragraph gets one case-normalized retry, not another
+  // whole page pass. Judge it against the original, not against the rewrite.
+  if((fromPage||documentMaintenanceContext)&&input===source){
+    const normalized=retrySentenceCase(input,spans);
+    if(normalized){
+      const restored=alignWholeSentence(await call(normalized),spans);
+      if(restored!==null&&!translationIssues(source,restored,fromPage).length)
+        return {text:restored,caution,review:true};
+    }
+  }
   if(spans.length){
     const z=protect(source,terms);
     const retryInput=input===source?z.text:expand(z.text);
@@ -381,7 +404,11 @@ export function untranslatedParagraphs(sections){
   const candidate=s.result?.[ui]??'';
   const words=source.match(/[A-Za-z]+/gu)??[];
   const action=/\b(?:ensure|must|do|never|allow|run|close|use|repeat|scrub|wipe|rinse|clean|place|remove|check|install|wait|verify|press|until|before|after)\b/iu;
-  if(s.unresolved?.[ui]||hasUntranslatedMaintenanceHeading(source,candidate)||words.length>=4&&action.test(source)&&
+  const writtenLabel=/^[A-Z]{3,}(?:[ \t]+[A-Z]{3,})+[:.]?$/u.test(source.trim());
+  const prose=words.length>=4&&words.some(w=>/^(?:the|with|before|after|from|of|will|may|has|a|is|are|in|on)$/iu.test(w));
+  const missing=words.length>0&&!candidate.trim();
+  const unchanged=candidate.trim().toLowerCase()===source.trim().toLowerCase();
+  if(s.unresolved?.[ui]||missing||unchanged&&(writtenLabel||prose)||hasUntranslatedMaintenanceHeading(source,candidate)||words.length>=4&&action.test(source)&&
     (!/\p{Script=Han}/u.test(candidate)||translationIssues(source,candidate,true).includes('english-clause-left'))){
    out.push({section:si+1,unit:ui+1});
   }

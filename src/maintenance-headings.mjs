@@ -56,3 +56,17 @@ export function hasUntranslatedMaintenanceHeading(source,candidate){
  return !/\p{Script=Han}/u.test(primary)||
    new RegExp('\\b'+heading.action+' (?:procedure|steps?)\\b','iu').test(primary);
 }
+
+
+// In maintenance text, "film" in this precise residue construction is a
+// deposited layer, not video. Preserve the stated manufacturer and dimension;
+// never extrapolate the names below to other units, vendors or instructions.
+export function readHdpMaintenanceLabel(raw){
+ const text=raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
+ const title=text.match(/^([1-9]\d{1,3}) mm AMAT HDP (CHAMBER SCRUB|DOME)$/iu);
+ if(title)return 'AMAT '+title[1]+' mm 高密度電漿（HDP）腔室'+
+   (title[2].toLowerCase()==='dome'?'的圓頂':'刷洗');
+ if(/^chamber walls$/iu.test(text))return '腔室內壁';
+ if(/^film from HDP\/CVD residue$/iu.test(text))return '高密度電漿化學氣相沉積（HDP/CVD）留下的薄膜';
+ return null;
+}
