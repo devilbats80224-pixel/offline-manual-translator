@@ -1,3 +1,4 @@
+import {renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale} from './maintenance-headings.mjs';
 import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
@@ -277,7 +278,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(degasConflict)return {text:'【原文矛盾】正文寫「更換除氣腔室」，引用的是 AMAT 升降環更換程序。圖 '+degasConflict[1]+'、'+degasConflict[2]+' 顯示升降環；操作前請依 AMAT 核准程序確認。',caution:true,review:true,verifiedProcedure:true,issue:'inconsistent-procedure-source'};
   const cassetteLimit=readCassetteFeedLimit(source,cassetteFeedContext);
   if(cassetteLimit)return cassetteLimit;
-  const native=renderControlSettings(source)??readMaintenanceHeading(source)??readWaferTransferAfter(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??readMaintenanceRationale(source)??renderCleaningGrammar(source):null);
+  const native=renderControlSettings(source)??readMaintenanceHeading(source)??readWaferTransferAfter(source)??renderExplicitWaferTransfer(source)??renderExplicitWaferMoveMenu(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??readMaintenanceRationale(source)??renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);
@@ -339,6 +340,9 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const whole=alignWholeSentence(raw,spans);
   const primaryIssues=whole===null?['protected-anchor-unmatched']:translationIssues(source,whole,fromPage);
   if(!primaryIssues.length)return {text:whole,caution,review:false};
+  const hold=renderExplicitTemperatureHold(source);
+  if(hold!==null&&!translationIssues(source,hold,fromPage).length)
+    return {text:hold,caution:true,review:false,verifiedProcedure:true};
   // A failed full paragraph gets one case-normalized retry, not another
   // whole page pass. Judge it against the original, not against the rewrite.
   if((fromPage||documentMaintenanceContext)&&input===source){
