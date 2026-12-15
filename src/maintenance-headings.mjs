@@ -31,7 +31,23 @@ const scopeOf=raw=>{
 // reference editions. Never infer the process from ETCH by itself.
 const lam9600MetalHeading=raw=>raw.normalize('NFKC').trim().replace(/\s+/gu,' ')
  .match(/^LAM 9600 METAL ETCH( SUPER CLEAN)? PM PROCEDURE(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu);
+// Distinguish model names from actions and controls. Only accept the whole
+// label or known heading structure, never prefix-match a newer model.
+const amatWx=String.raw`AMAT Wx[ZP](?:\s*\/\s*Wx[ZP])?`;
+const telRie=String.raw`TFT-LCD G5 TEL RIE-PC`;
+const modelOnly=new RegExp('^'+amatWx+'$','iu');
+const modelChamber=new RegExp('^('+amatWx+'|'+telRie+') chamber$','iu');
+const fullAmatHeading=new RegExp('^('+amatWx+') chamber PM procedure'+String.raw`(?:\s*\((CONT[’']?D)\))?\s*(:)?$`,'iu');
+const fullTelHeading=new RegExp('^('+telRie+') chamber plate (?:&|and) wall clean PM procedure'+String.raw`(?:\s*\((CONT[’']?D)\))?\s*(:)?$`,'iu');
+const headingText=raw=>raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
+const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
+ const text=headingText(raw);
+ if(modelOnly.test(text))return text;
+ const amat=text.match(fullAmatHeading);
+ if(amat)return amat[1]+' 腔室預防保養流程'+trailer(amat);
+ const tel=text.match(fullTelHeading);
+ if(tel)return tel[1]+' 腔室板與內壁的清潔保養流程'+trailer(tel);
  if(/^LAM 9600 METAL ETCH$/iu.test(raw.normalize('NFKC').trim().replace(/\s+/gu,' ')))return 'Lam 9600 金屬蝕刻';
  const lam=lam9600MetalHeading(raw);
  if(lam)return 'Lam 9600 金屬蝕刻'+(lam[1]?'深度清潔保養流程':'預防保養流程')+(lam[2]?'（續）':'')+(lam[3]?'：':'');
@@ -48,6 +64,10 @@ export function readMaintenanceHeading(raw){
  return component+'的'+actions.get(action)+'步驟'+(colon?'：':'');
 }
 export function hasUntranslatedMaintenanceHeading(source,candidate){
+ const text=headingText(source);
+ if(fullAmatHeading.test(text)||fullTelHeading.test(text)){
+  return !/預防保養流程|清潔保養流程/u.test(candidate);
+ }
  const heading=scopeOf(source);
  if(!heading)return false;
  // Bilingual parentheses are allowed once the visible title has a Chinese
@@ -75,6 +95,8 @@ export function readHdpMaintenanceLabel(raw){
 // its equipment and every qualification can be mapped without inference.
 function maintenanceObject(source){
  const id=source.match(/^([1-9]\d{1,3}) mm AMAT HDP chamber$/iu);
+ const chamber=source.match(modelChamber);
+ if(chamber)return chamber[1]+' 腔室';
  if(id)return 'AMAT '+id[1]+' mm 高密度電漿（HDP）腔室';
  if(/^HDP chamber$/iu.test(source))return '高密度電漿（HDP）腔室';
  return areas.get(source.toLowerCase())??null;
@@ -82,8 +104,30 @@ function maintenanceObject(source){
 const improvement=new Map([
  ['tool recovery','機台復機狀況'],['particle performance','微粒表現'],
 ]);
+const purposeEffect=new Map([
+ ['minimize particle issues','減少微粒問題'],
+ ['improve tool performance','改善機台效能'],
+ ['reduce hazardous waste','減少有害廢棄物'],
+ ['improve tool recovery','改善機台復機狀況'],
+ ['improve particle performance','改善微粒表現'],
+ ['improve tool recovery and particle performance','改善機台復機狀況與微粒表現'],
+]);
+const baseVerb=new Map([['minimizing','minimize'],['improving','improve'],['reducing','reduce']]);
+function parsePurposeEffects(source){
+ const normalized=source.toLowerCase().replace(/^help(?:ing)? to /u,'')
+  .replace(/\b(minimizing|improving|reducing)\b/gu,verb=>baseVerb.get(verb));
+ if(purposeEffect.has(normalized))return [purposeEffect.get(normalized)];
+ const units=normalized.split(/,\s*(?:and )?| and (?=(?:minimize|improve|reduce)\b)/u);
+ const rendered=units.map(unit=>purposeEffect.get(unit));
+ return rendered.length<=3&&rendered.every(Boolean)&&new Set(rendered).size===rendered.length?rendered:null;
+}
 export function readMaintenanceRationale(raw){
  const text=raw.normalize('NFKC').trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
+ const timely=text.match(/^to effectively (?:PM|perform preventive maintenance on) the (.+?) in a timely manner,? while (.+)$/iu);
+ if(timely){
+  const target=maintenanceObject(timely[1]),effects=parsePurposeEffects(timely[2]);
+  return target&&effects?'有效且及時地完成'+(/^[A-Z0-9]/u.test(target)?' ':'')+target+'的預防保養，同時'+effects.join('、')+'。':null;
+ }
  const purpose=text.match(/^to (?:PM|perform preventive maintenance on) the (.+?) in an effective and timely manner,? while improving (.+)$/iu);
  if(purpose){
   const target=maintenanceObject(purpose[1]);

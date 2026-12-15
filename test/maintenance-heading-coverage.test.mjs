@@ -48,3 +48,33 @@ test('verified Lam 9600 metal etch headings keep the process and the observed cl
   assert.doesNotMatch(actual.text,/金屬蝕刻/u,s);
  }
 });
+
+test('AMAT and TEL source model IDs stay identities, while their full maintenance titles translate',async()=>{
+ const noModel=async()=>{throw new Error('known model label was unnecessarily sent to the model');};
+ for(const [source,zh] of [
+   ['AMAT WxP','AMAT WxP'],
+   ['AMAT WxZ / WxP','AMAT WxZ / WxP'],
+   ['AMAT WXZ/WXP CHAMBER PM PROCEDURE (CONT’D):','AMAT WXZ/WXP 腔室預防保養流程（續）：'],
+   ['TFT-LCD G5 TEL RIE-PC CHAMBER PLATE & WALL CLEAN PM PROCEDURE:','TFT-LCD G5 TEL RIE-PC 腔室板與內壁的清潔保養流程：'],
+ ]) assert.equal((await renderText(source,new Map(),noModel,{documentMaintenanceContext:true})).text,zh,source);
+ for(const s of ['AMAT WxP enable the load lock','AMAT WxP2','TEL RIE-PC PLUS CHAMBER PLATE & WALL CLEAN PM PROCEDURE:','AMAT WXZ/WXP CHAMBER PM PROCEDURE: only if cool']){
+  const r=await renderText(s,new Map(),async()=>null,{documentMaintenanceContext:true});
+  assert.notEqual(r.verifiedProcedure,true,s);
+ }
+});
+
+test('timely PM purpose translates all named benefits or lets the engine see the entire clause',async()=>{
+ const opts={documentMaintenanceContext:true}, fail=async()=>{throw new Error('complete known purpose went to model');};
+ const examples=[
+ ['To effectively PM the AMAT WxZ/WxP chamber in a timely manner, while improving tool performance and reducing hazardous waste.',
+  '有效且及時地完成 AMAT WxZ/WxP 腔室的預防保養，同時改善機台效能、減少有害廢棄物。'],
+ ['To effectively PM the TFT-LCD G5 TEL RIE-PC chamber in a timely manner, while helping to minimize particle issues and improve tool recovery.',
+  '有效且及時地完成 TFT-LCD G5 TEL RIE-PC 腔室的預防保養，同時減少微粒問題、改善機台復機狀況。'],
+ ];
+ for(const [source,zh] of examples)assert.equal((await renderText(source,new Map(),fail,opts)).text,zh);
+ for(const suffix of [' and turn off the alarm',' unless the chamber is hot',' and reduce toxic vapor']){
+  const source=examples[0][0].slice(0,-1)+suffix+'.';
+  const r=await renderText(source,new Map(),async()=>null,opts);
+  assert.notEqual(r.verifiedProcedure,true,source);
+ }
+});
