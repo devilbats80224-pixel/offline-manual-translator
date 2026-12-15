@@ -1,3 +1,4 @@
+import {renderCatalogConflictDraft} from './catalog-conflict-draft.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback} from './public-sentence-fallback.mjs';
@@ -1009,7 +1010,7 @@ async function translateJobs(selection=jobs){
            await getAutomaticTranslation(automaticMemory,j.automaticScope,u.text,(source,translation)=>verifySavedProcedure(source,translation,terms,renderContext));
 
           const panelLabel=Number.isInteger(s.p)?(p15CursorReading(j.doc.fileDigest,s.p,u.text)??opticalPanelLabel(pageSources,u.text)):null;
-          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
+          let a=conflict?await renderCatalogConflictDraft(u.text,terms,catalog,x=>translateDraft(x,lane),renderContext):remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
@@ -1051,7 +1052,7 @@ async function translateJobs(selection=jobs){
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];let keptOriginal=0;
         const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)?j.pageReuse:null;
         const cached=partial?.body[i];
-        if(cached&&cached.label===s.label&&cached.result?.length===s.units.length){
+        if(cached&&cached.label===s.label&&cached.result?.length===s.units.length&&!s.units.some(u=>catalogConflict(u.text,j.docConsumables))){
          $('progress').dataset.reusedBody=String(Number($('progress').dataset.reusedBody??0)+1);
          for(const [k,u] of s.units.entries()){
           const result=cached.result[k];
