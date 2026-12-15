@@ -4,7 +4,7 @@ import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,excerptLookupId
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
 import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
-export function initPublicCatalog($){
+export function initPublicCatalog($,{onLearned=()=>{}}={}){
  let rows=[],manualHistory=[],chemicals=[],publicState={history:[],accepted:[]},busy=false,activeExcerpt=null,excerptEpoch=0,currentSections=null;
  const triedExcerpts=new Set(),excerptBudget=new Map(),pendingExcerpts=new Map();
  const servedDocuments=new Map();let excerptTurn=0;
@@ -159,6 +159,7 @@ export function initPublicCatalog($){
    try{persistent=savePublicResearchState(localStorage,publicState,record);}catch{}
    line.textContent=(record.matches.length||record.learned?.length)?(persistent?'找到來源，已補進本機詞庫。':'找到來源，這次開啟可用；瀏覽器未能保存。'):'找到可能相關的公開文獻，未自動採用譯法。';
    paint();
+   if(record.learned?.length)onLearned(input.documentDigest,input.sections);
   }catch{if(auto.checked&&excerptEpoch===startedEpoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';}
  };
  const showExcerptQueue=()=>{

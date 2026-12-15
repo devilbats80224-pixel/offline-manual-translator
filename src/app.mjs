@@ -4,6 +4,7 @@ import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
 import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput} from './pdf-preview-scope.mjs';
 import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
+import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-plan.mjs';
 import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
 import {applyReviewedResult,applyPartialReviewedResult} from './reviewed-results-pack.mjs';
 import {reviewedFigurePlan} from './reviewed-figure-scope.mjs';
@@ -45,7 +46,8 @@ function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceC
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const $=id=>document.getElementById(id);
 initFinishedPair();
-const publicCatalog=initPublicCatalog($);
+const publicCatalog=initPublicCatalog($,{onLearned:queueVerifiedTermRetry});
+const lateEvidenceJobs=new Map();
 function fillBundledReference(){
  const fab=parseGlossary(defaultTerms('fab')).size, litho=parseGlossary(defaultTerms('litho')).size;
  $('reference-count').textContent='目前內嵌：薄膜／電鍍等 '+fab+' 詞、黃光／量測等 '+litho+' 詞，另有 '+bundledConsumableGuide.length+' 筆完整料號與 '+cleaningPhraseGuide.length+' 組清潔句型，另有 '+verifiedCorpusTermCount+' 筆依機型套用的已校對名詞與料號。';
@@ -220,6 +222,61 @@ const termsFor=(j,stamp=activeGlossary(j))=>{
  for(const [key,value] of j?.reviewedTerms??[])if(!terms.has(key)&&!(j.docConsumables?.conflicts?.has(key)))terms.set(key,value);
  return terms;
 };
+// The lookup has already validated the public source, scope and wording.
+// Only retry a previously failed unit for that same loaded document.
+function queueVerifiedTermRetry(digest,sections){
+ const job=jobs.find(j=>j.doc?.fileDigest===digest&&j.doc.sections===sections);
+ if(!job||job.publicResultRevision||job.resumed||job.reviewedAtlas||$('page-step').checked)return;
+ if(!lateEvidenceJobs.has(job))lateEvidenceJobs.set(job,new Map(job.docConsumables??[]));
+ queueMicrotask(()=>{void retrySettledEvidence();});
+}
+async function retrySettledEvidence(){
+ if(loading||running||pendingImagePrefetch||cancelled||$('page-step').checked)return;
+ for(const [job,before] of lateEvidenceJobs){
+  if(!jobs.includes(job)||job.error||job.reviewedAtlas||job.resumed){lateEvidenceJobs.delete(job);continue;}
+  if(!finished(job)||awaitingImages(job))continue;
+  lateEvidenceJobs.delete(job);
+  if(job.glossary!==activeGlossary(job))continue;
+  refreshDocumentCatalog(job);
+  const after=job.docConsumables??new Map();
+  if(!lateVerifiedTermPlan(job.sections,before,after).length)continue;
+  const controller=new AbortController(), signal=controller.signal;
+  const stamp=activeGlossary(job), correctionSnapshot=corrections;
+  const terms=termsFor(job,stamp), changedPages=new Set();
+  halt=controller;running=job;setButtons();
+  try{
+   await retryLateVerifiedTerms(job.sections,before,after,{
+    resolve:({section,source})=>{
+     if(catalogConflict(source,after)||findScopedCorrection(corrections,memoryScopeFor(job),source)!==null)return null;
+     const context=maintenanceRenderingContext(job.doc,section,chamberScopeFor(job),undefined,job.cassetteFeedContext);
+     return renderText(source,terms,text=>translateOnDemand(text,signal),context);
+    },
+    shouldStop:()=>signal.aborted||!jobs.includes(job)||correctionSnapshot!==corrections||
+     activeGlossary(job)!==stamp||job.docConsumables!==after,
+    commit:({section,unit,source},result)=>{
+     const target=job.doc.sections[section]?.units?.[unit];
+     if(target?.text!==source||catalogConflict(source,after))return false;
+     const previous=job.sections[section],out={...previous,result:previous.result.slice(),unresolved:previous.unresolved.slice()};
+     out.result[unit]=result.text;out.unresolved[unit]=false;
+     target.put(result.text);job.sections[section]=out;
+     job.incomplete=Math.max(0,(job.incomplete??0)-1);
+     if(job.keptOriginalByPage?.[section]>0)job.keptOriginalByPage[section]--;
+     job.compareExport=null;changedPages.add(section+1);return true;
+    },
+   });
+  }catch{/* The earlier draft and its unresolved state stay visible. */}
+  finally{
+   if(halt===controller){halt=null;running=null;}
+   redraw();
+   if(changedPages.size){
+    if(compareJob===job&&changedPages.has(Number($('pdf-compare-page').value)))
+     void renderComparisonPage({preserveVisible:true});
+    await saveRepeat(job);
+   }
+  }
+  if(cancelled||loading||running)break;
+ }
+}
 const repeatOption=storageOption('repeat-enabled',repeatKey);
 repeatOption.checkbox.onchange=async()=>{
  repeatOption.write();
@@ -835,6 +892,7 @@ async function runBatch(eligible){
       if(eligible.includes(current))offerProgressivePreview(current);
       for(const job of eligible)await saveRepeat(job);
     }
+    void retrySettledEvidence();
   }
 }
 $('file').addEventListener('change',e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';addFiles(files);});

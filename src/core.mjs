@@ -81,6 +81,8 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  if(/^RIT SMFL$/u.test(t)||/^R\s*[·•]\s*I\s*[·•]\s*T$/u.test(t))return t;
  if(/^Title:\s*ASML Stepper$/iu.test(t))return '名稱：ASML 步進式曝光機（Stepper）';
  if(/^Instructions$/iu.test(t))return '操作說明';
+ if(/^Date\s*\/\s*Rev\.?$/iu.test(t))return '日期／版次';
+ if(/^Rev\.?\s*\/\s*Date$/iu.test(t))return '版次／日期';
  const cured=t.match(/^removing cured ([A-Z][A-Z\d-]{1,35}[®™℠](?:\s+[A-Z\d][A-Z\d-]{0,12}))\s*(?:\(continued from page\s+(\d{1,4})\))?\s*:$/iu);
  if(cured)return '去除已固化的 '+cured[1]+(cured[2]?'（接續第 '+cured[2]+' 頁）':'')+'：';
  if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
@@ -398,6 +400,21 @@ export async function verifySavedProcedure(source,candidate,terms,options={}){
    return result.verifiedProcedure===true&&result.text===candidate;
  }catch{return false;}
 }
+// Fields often have one or two mixed-case words, so a prose length
+// threshold cannot identify them. Recognize reviewed field names and short
+// colon-delimited multiword labels; numeric/code-only input remains literal.
+function missingDisplayField(source,candidate){
+ const s=source.normalize('NFKC').trim();
+ const lead=s.match(/^([a-z][a-z /]{2,44}?)(?:\s*\([^()]{1,8}\))?\s*:\s*(?:[0-9.]+)?$/iu)?.[1]?.trim();
+ const key=(lead??s).toLowerCase().replace(/\s+/gu,' ');
+ const known=/^(?:recovery time|interval|stylus radius|load|unload|date\s*\/\s*rev\.?|rev\.?\s*\/\s*date)$/u.test(key);
+ const generic=Boolean(lead&&/^[A-Za-z]{3,}(?: +[A-Za-z]{3,}){1,3}$/u.test(lead));
+ if(!known&&!generic)return false;
+ const bare=candidate.normalize('NFKC').replace(/\([^()]*\)/gu,' ').trim();
+ return !/\p{Script=Han}/u.test(bare)||
+   new RegExp('^'+literal(lead??s)+'(?=$|[^A-Za-z])','iu').test(bare);
+}
+
 // Audit on final output, independently of page-complete counters. This is
 // an exception detector, not a claim that a model translation is correct.
 export function untranslatedParagraphs(sections){
@@ -410,7 +427,7 @@ export function untranslatedParagraphs(sections){
   const prose=words.length>=4&&words.some(w=>/^(?:the|with|before|after|from|of|will|may|has|a|is|are|in|on)$/iu.test(w));
   const missing=words.length>0&&!candidate.trim();
   const unchanged=candidate.trim().toLowerCase()===source.trim().toLowerCase();
-  if(s.unresolved?.[ui]||missing||unchanged&&(writtenLabel||prose)||hasUntranslatedMaintenanceHeading(source,candidate)||words.length>=4&&action.test(source)&&
+  if(s.unresolved?.[ui]||missing||missingDisplayField(source,candidate)||unchanged&&(writtenLabel||prose)||hasUntranslatedMaintenanceHeading(source,candidate)||words.length>=4&&action.test(source)&&
     (!/\p{Script=Han}/u.test(candidate)||translationIssues(source,candidate,true).includes('english-clause-left'))){
    out.push({section:si+1,unit:ui+1});
   }
