@@ -1,4 +1,4 @@
-import {renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
+import {renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold,printedMeasurementSpans} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
@@ -40,10 +40,12 @@ export function tokens(text, terms) {
   const workpiece='(?:wafer|reticle|photo\\s*mask|mask|cassette|FOUP|SMIF\\s+box)(?:s|es)?';
   const action='(?<workpieceAction>load|unload)(?=\\s+(?:(?:the|a|an|this|that|any|all)\\s+)?'+workpiece+'\\b)';
   const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[action,...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
-  return [...text.matchAll(rx)].map(m=>({
+  const printed=printedMeasurementSpans(text);
+  const other=[...text.matchAll(rx)].map(m=>({
     start:m.index,end:m.index+m[0].length,old:m[0],
     value:m.groups.workpieceAction?(m[0].toLowerCase()==='load'?'裝載':'卸載')+'（'+m[0]+'）':formatTerm(m[0],terms)
-  }));
+  })).filter(span=>!printed.some(p=>span.start<p.end&&span.end>p.start));
+  return [...printed,...other].sort((a,b)=>a.start-b.start);
 }
 export function protect(text, terms) {
   const spans = tokens(text,terms); let i=0,v='',seq=[];

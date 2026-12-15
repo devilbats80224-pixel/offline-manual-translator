@@ -36,12 +36,15 @@ const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓
 // Printed technical symbols are identifiers, not prose. Keep the original
 // numerical group including sign, decimal, range or tolerance. This check
 // compares the literal spelling (case matters) and ignores only white space.
-const measurementNumber=String.raw`[-+−]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
-const measurementUnit=String.raw`(?:N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg)`;
-function printedPairs(text){
- const re=new RegExp(String.raw`(?<![A-Za-z0-9.,])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
- return [...text.matchAll(re)].map(([literal])=>literal.replace(/\s+/gu,''));
+const measurementPlain=String.raw`[-+−]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)`;
+const measurementNumber=String.raw`${measurementPlain}(?:[Ee][-+−]?\d+|\s*[×x]\s*10(?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\s*\^\s*[-+−]?\d+))?`;
+const measurementUnit=String.raw`(?:N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|[µμumk]?A|kV|V|Ω|%|rpm|sccm|mg|kg)`;
+const measurementDenominator=String.raw`(?:min|sec|ms|s|h|mol|[mcdk]?m|[µμum]?L|kg|g|Pa|mA|A|V)(?:[²³]|\^\d+)?`;
+export function printedMeasurementSpans(text){
+ const re=new RegExp(String.raw`(?<![A-Za-z0-9.,])(?:[≤≥<>]=?\s*)?${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?:\s*/\s*${measurementDenominator})?(?![A-Za-z0-9/]|\s*/)`,'gu');
+ return [...text.matchAll(re)].map(m=>({start:m.index,end:m.index+m[0].length,old:m[0],value:m[0]}));
 }
+function printedPairs(text){return printedMeasurementSpans(text).map(({old})=>old.replace(/\s+/gu,''));}
 export function printedMeasurementConflict(source,candidate){
  const current=printedPairs(candidate);
  for(const expected of printedPairs(source)){
