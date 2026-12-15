@@ -53,8 +53,16 @@ try{
   window.Worker.prototype=Object.create(Native.prototype);
  });
  let page=await c.newPage();
+ let documentLoads=0;
+ c.on('request',r=>{if(r.isNavigationRequest()&&r.url()===link)documentLoads++;});
+ await page.goto(link,{timeout:90000});
  async function translate(data, expected=target){
-  await page.goto(link,{timeout:90000});
+  const removed=await page.locator('.remove').count();
+  if(removed){
+   assert.equal(removed,1,'every test starts with only the preceding fixture');
+   await page.locator('.remove').click();
+   await page.locator('.doc-tab').waitFor({state:'detached'});
+  }
   assert.equal(await page.locator('#memory-enabled').isChecked(),true);
   assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
   await page.locator('#file').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:data});
@@ -69,26 +77,23 @@ try{
  assert.equal(initial.includes(source),false,'raw source sentence must not be stored');
  assert.equal(initial.includes('fixture.pdf'),false);
  await page.close();page=await c.newPage();
+ await page.goto(link,{timeout:90000});
  await translate(two);
  await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),initial,'repeat sentence should not add another row');
- await page.close();page=await c.newPage();
  await translate(foreign);
  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0');
  await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'{}').rows?.length===2,key,{timeout:10000});
  const isolated=await page.evaluate(k=>localStorage.getItem(k),key);
  // The enforced PDF goes beyond the old three-page equipment scope scan.
- await page.close();page=await c.newPage();
  await translate(await make('AMAT P5000 PE-CVD SOP','late alternate module invalidates reuse',{later:'P5000 Chamber A TEOS SOP'}));
  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0','mixed manual must not reuse the cover module sentence');
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),isolated,'mixed manual must not write either');
  const phrase='Inspection procedure for the lid:', zh='上蓋的檢查步驟：';
  for(const [index,title] of ['TFT-LCD G5 TEL RIE-PC CHAMBER','KLA Tencor P15 Step Profilometer'].entries()){
-  await page.close();page=await c.newPage();
   await translate(await make(title,'new family '+index,{phrase}),zh);
   assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0','another model must not borrow the exact same phrase');
   await page.waitForFunction(([k,n])=>JSON.parse(localStorage.getItem(k)??'{}').rows?.length===n,[key,index+3],{timeout:10000});
-  await page.close();page=await c.newPage();
   await translate(await make(title,'different PDF with verified heading '+index,{phrase}),zh);
   await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
  }
@@ -98,6 +103,7 @@ try{
  },key);
  await page.reload({timeout:90000});
  await page.waitForFunction(()=>document.querySelector('#memory-count').textContent.includes('自動句庫已滿'),null,{timeout:10000});
+ assert.equal(documentLoads,3,'only initial load, explicit second-tab persistence proof and final capacity reload use a full HTML load');
  assert.equal(outside.length,0,'the opted-in local sentence storage does not request the network');
  console.log('Two additional equipment scopes saved and reused independent fixtures; mixed page-four modules neither used nor wrote phrases.');
  console.log('A second distinct PDF used the sentence saved after the first; a different module did not.');
