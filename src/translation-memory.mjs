@@ -16,14 +16,17 @@ export function fileCorrectionScope(profile,digest){
  return /^(?:fab|litho)$/u.test(profile)&&/^[a-f0-9]{64}$/u.test(digest??'')?profile+':document-'+digest:profile;
 }
 export const isLegacyCorrection=scope=>!verifiedScope(scope);
+export function namedCorrectionHeading(raw){
+ const title=normalize(raw.normalize('NFKC'));
+ const hit=title.match(enduraModule);
+ return hit?'fab:amat-endura-'+hit[1].toLowerCase():modelTitles.find(rule=>rule.match.test(title))?.scope??null;
+}
 export function detectCorrectionScope(sections,profile){
  if(profile!=='fab')return profile;
  const headings=sections.slice(0,3).flatMap(s=>s.units.slice(0,35)).flatMap(u=>u.text.split(/\r?\n/u));
  const modules=new Set();
  for(const heading of headings){
-   const title=normalize(heading.normalize('NFKC')),hit=title.match(enduraModule);
-   if(hit)modules.add('fab:amat-endura-'+hit[1].toLowerCase());
-   for(const rule of modelTitles)if(rule.match.test(title))modules.add(rule.scope);
+   const scope=namedCorrectionHeading(heading);if(scope)modules.add(scope);
  }
  return modules.size===1?[...modules][0]:profile;
 }
