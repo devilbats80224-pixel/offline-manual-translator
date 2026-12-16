@@ -14,13 +14,17 @@ test('Pages publishes only the exact tested full bundle and its release identity
   await writeFile(bundle,bytes);
   await writeFile(join(dir,'unrelated-private-fixture.pdf'),'do not publish');
   await stagePages(bundle,out,sha);
-  assert.deepEqual((await readdir(out)).sort(),['build.json','index.html','sop-pdf.html']);
+  assert.deepEqual((await readdir(out)).sort(),['build.json','index.html','sop-full.html','sop-pdf.html']);
   assert.deepEqual(await readFile(join(out,'index.html')),bytes);
   const bridge=await readFile(join(out,'sop-pdf.html'),'utf8');
   assert.match(bridge,/data-sop-pdf-bridge="v1"/u);
   assert.match(bridge,/connect-src blob: data:;/u);
   assert.doesNotMatch(bridge,/https:\/\/example\.test/u);
-  assert.deepEqual(JSON.parse(await readFile(join(out,'build.json'),'utf8')),{commit:sha,index_sha256:createHash('sha256').update(bytes).digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex')});
+  const full=await readFile(join(out,'sop-full.html'),'utf8');
+  assert.match(full,/data-sop-full-bridge="v1"/u);
+  assert.match(full,/connect-src blob: data:;/u);
+  assert.doesNotMatch(full,/https:\/\/example\.test/u);
+  assert.deepEqual(JSON.parse(await readFile(join(out,'build.json'),'utf8')),{commit:sha,index_sha256:createHash('sha256').update(bytes).digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex')});
   await assert.rejects(stagePages(bundle,out,'abc'),/commit/u);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
