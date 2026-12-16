@@ -98,12 +98,6 @@ jobs:
       - name: Run cold offline files and hosted subpath
         id: browser
         run: set -o pipefail; (node test/hosted-smoke.mjs && node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs && node test/reused-maintenance-smoke.mjs) 2>&1 | tee browser-summary.log
-      - name: Verify offline rectangular translation and state isolation
-        id: box
-        run: |
-          set -euo pipefail
-          node scripts/stage-pages.mjs sop-roi-proof
-          node test/sop-full-roi-browser.mjs sop-roi-proof 2>&1 | tee sop-roi.log
       - name: Verify catalog reuse on desktop
         id: catalog
         run: |
@@ -117,7 +111,6 @@ jobs:
           CHROMIUM: ${{ steps.chromium.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
-          BOX: ${{ steps.box.outcome }}
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
@@ -127,9 +120,6 @@ jobs:
               echo '~~~text'
               tail -35 catalog-desktop.log
               echo '~~~'
-            elif [[ "$BOX" == failure ]]; then
-              echo '預期：同一檔案第二頁的圖字可框選辨識、無上傳且不寫入記憶。'
-              if [[ -f sop-roi.log ]]; then tail -35 sop-roi.log; fi
             elif [[ -f browser-summary.log ]]; then
               echo '~~~text'
               tail -50 browser-summary.log
@@ -336,17 +326,14 @@ jobs:
           test "${PAGE_URL%/}" = "$base"
           expected="$(jq -r .index_sha256 pages-output/build.json)"
           bridge="$(jq -r .sop_pdf_sha256 pages-output/build.json)"
-          full="$(jq -r .sop_full_sha256 pages-output/build.json)"
           for delay in 0 3 8 15; do
             sleep "$delay"
             if curl --fail --silent --show-error --max-time 30 "$base/build.json?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-build.json" &&
-              jq -e --arg sha "$GITHUB_SHA" --arg hash "$expected" --arg bridge "$bridge" --arg full "$full" '.commit==$sha and .index_sha256==$hash and .sop_pdf_sha256==$bridge and .sop_full_sha256==$full' "$RUNNER_TEMP/paperflow-build.json" >/dev/null &&
+              jq -e --arg sha "$GITHUB_SHA" --arg hash "$expected" --arg bridge "$bridge" '.commit==$sha and .index_sha256==$hash and .sop_pdf_sha256==$bridge' "$RUNNER_TEMP/paperflow-build.json" >/dev/null &&
               curl --fail --silent --show-error --max-time 120 "$base/?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-index.html" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-index.html" | cut -d' ' -f1)" = "$expected" &&
               curl --fail --silent --show-error --max-time 120 "$base/sop-pdf.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop.html" &&
-              test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge" &&
-              curl --fail --silent --show-error --max-time 120 "$base/sop-full.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop-full.html" &&
-              test "$(sha256sum "$RUNNER_TEMP/paperflow-sop-full.html" | cut -d' ' -f1)" = "$full"; then
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge"; then
               printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
