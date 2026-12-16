@@ -282,6 +282,11 @@ try{
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
  console.log(process.platform+' hosted subpath: approved pairs only by default; browser restart and explicit off; offline OCR, preview, download, opt-in reopen and clear passed');
+ await ctx.close();ctx=null;
+ // Exercise the locally packaged full receiver in the already-required
+ // hosted browser gate. The stage route is never tested against a stub.
+ (await import('node:child_process')).execFileSync(process.execPath,
+   ['test/sop-full-roi-browser.mjs',output],{stdio:'inherit',env:process.env});
 }finally{
  try{await ctx?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
 }

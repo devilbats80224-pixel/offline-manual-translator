@@ -4,7 +4,7 @@ import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,excerptLookupId
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
 import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
-export function initPublicCatalog($,{onLearned=()=>{}}={}){
+export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true}={}){
  let rows=[],manualHistory=[],chemicals=[],publicState={history:[],accepted:[]},busy=false,activeExcerpt=null,excerptEpoch=0,currentSections=null;
  const triedExcerpts=new Set(),excerptBudget=new Map(),pendingExcerpts=new Map();
  const servedDocuments=new Map();let excerptTurn=0;
@@ -21,7 +21,8 @@ export function initPublicCatalog($,{onLearned=()=>{}}={}){
  $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；不代表其他廠商沒有資料。';
  const pref=publicCatalogKey+'.auto.enabled';
  try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
- auto.onchange=()=>{if(!auto.checked){queuedDocuments.clear();discardExcerpts();excerptEpoch++;}else drainExcerpts();try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
+ if(!allowNetwork){auto.checked=false;auto.disabled=true;}
+ auto.onchange=()=>{if(!allowNetwork)return;if(!auto.checked){queuedDocuments.clear();discardExcerpts();excerptEpoch++;}else drainExcerpts();try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
  const link=(url,title)=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;return a;};
  const suggest=()=>{
   const fields=suggestPublicQueries(currentSections,rows.map(x=>x.sku));
@@ -116,12 +117,14 @@ export function initPublicCatalog($,{onLearned=()=>{}}={}){
   })();
  };
  submit.onclick=()=>{
+  if(!allowNetwork){status.textContent='此工作區只在本機處理。';return;}
   if(busy)return;
   const s=sku.value?validSku(sku.value):null,m=model.value?validModel(model.value):null;
   if(!s&&!m||sku.value&&!s||model.value&&!m){status.textContent='只接受 Foamtec 的完整 HT 料號，或廠商加機型（例如 LAM 4520）；不可貼句子或檔名。';return;}
   return begin({skus:s?[s]:[],models:m?[m]:[]});
  };
  const drain=()=>{
+  if(!allowNetwork)return;
   if(busy||!auto.checked||globalThis.navigator?.onLine===false)return;
   for(const sections of queuedDocuments){
    const fields=suggestPublicQueries(sections,rows.map(x=>x.sku));
@@ -134,7 +137,7 @@ export function initPublicCatalog($,{onLearned=()=>{}}={}){
    return;
   }
  };
- const startFor=sections=>{if(auto.checked&&Array.isArray(sections)){queuedDocuments.add(sections);drain();}};
+ const startFor=sections=>{if(allowNetwork&&auto.checked&&Array.isArray(sections)){queuedDocuments.add(sections);drain();}};
  const maxFor=candidate=>candidate?16:2;
  const budgetKey=(input,candidate)=>input.documentDigest+'|'+(candidate?'term':'general');
  const learnedAlready=(input,candidate)=>candidate&&applyCorroboratedPublicTerms(input.documentDigest,input.sections,publicState.history,publicState.accepted).has(candidate.en);
@@ -198,7 +201,7 @@ export function initPublicCatalog($,{onLearned=()=>{}}={}){
  };
  globalThis.addEventListener?.('online',drainExcerpts);
  const searchExcerpt=async input=>{
-  if(!auto.checked)return;
+  if(!allowNetwork||!auto.checked)return;
   const probe=prepareVerifiedPublicExcerpt(input);
   if(!probe)return;
   const candidate=checkedMaintenanceDiscovery(input,probe);
@@ -220,7 +223,7 @@ export function initPublicCatalog($,{onLearned=()=>{}}={}){
   drainExcerpts();
   return done;
  };
- clear.onclick=()=>{if(busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ clear.onclick=()=>{if(!allowNetwork||busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
  return {apply:(documentTerms,sections,digest)=>{
   const out=applyCatalogFacts(documentTerms,sections,rows);
