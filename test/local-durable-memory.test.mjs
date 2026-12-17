@@ -39,3 +39,15 @@ test('a scheduled automatic write checks permission again inside the native upda
  await entering;allow=false;releaseUpdate();await rejected;
  assert.equal(disk.data.automatic,'last valid');
 });
+test('backup terms import preserves revision, never overwrites live terms or clears',async()=>{
+ let raw;
+ const move=async f=>{if(f){const next=f(structuredClone(raw));if(next!==undefined)raw=structuredClone(next);}return structuredClone(raw);};
+ const validate=o=>({corrections:o?.corrections??'',automatic:'',glossary:''});
+ const m=createDurableMemory({move,seed:()=>({}),validate});
+ await m.start();
+ const r={version:1,revision:14,cleared:false,data:{corrections:'清潔腔室'}};
+ assert.equal(await m.restoreIfEmpty(r),true);assert.equal(raw.revision,14);
+ assert.equal(await m.restoreIfEmpty({...r,revision:19}),false);assert.equal(raw.revision,14);
+ await m.clear();
+ assert.equal(await m.restoreIfEmpty({...r,revision:50}),false);assert.equal(raw.cleared,true);
+});
