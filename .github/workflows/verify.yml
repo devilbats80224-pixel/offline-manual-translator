@@ -98,9 +98,9 @@ jobs:
       - name: Run cold offline files and hosted subpath
         id: browser
         run: set -o pipefail; (node test/hosted-smoke.mjs && node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs && node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs) 2>&1 | tee browser-summary.log
-      - name: Verify caution-preserving scan-limit painting and PDF readback
+      - name: Verify scan-limit and chamber-heading painting and PDF readback
         id: scan-limit-render
-        run: set -o pipefail; node test/pdf-verified-scan-step-render-smoke.mjs 2>&1 | tee scan-limit-render.log
+        run: set -o pipefail; (node test/pdf-verified-scan-step-render-smoke.mjs && node test/pdf-chamber-heading-anchor-render-smoke.mjs) 2>&1 | tee scan-limit-render.log
       - name: Verify catalog reuse on desktop
         id: catalog
         run: |
