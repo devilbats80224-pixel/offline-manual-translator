@@ -71,9 +71,9 @@ try{
    await page.mouse.move(left,top);await page.mouse.down();await page.mouse.move(right,bottom,{steps:5});await page.mouse.up();
   }
  };
- const positive=[.235,.248,.53,.101];
+ const positive=real?[.235,.248,.53,.101]:[.235,.248,.61,.101];
  await drag(positive);
- await expect(page.locator('#region-source')).toHaveValue(/CHAMBER 3RD GENERATION HEATER/u,{timeout:14000});
+ await expect(page.locator('#region-source'),await page.locator('#region-status').textContent()).toHaveValue(/CHAMBER 3RD GENERATION HEATER/u,{timeout:14000});
  await expect(page.locator('#region-status')).toContainText('同一頁原位');
  await expect(page.locator('#region-translation')).toHaveValue(/第 3 代加熱器/u);
  const canonicalText=await page.locator('#results pre[data-side=translation]').first().textContent();

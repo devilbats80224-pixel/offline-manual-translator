@@ -747,6 +747,7 @@ async function renderPatch(source,j){
 async function recognizeRegion(box,{manual=false}={}){
  const j=compareJob,p=Number($('pdf-compare-page').value),ticket=compareTicket;
  if(__LITE__||regionBusy||!j?.doc?.regionCanvas)return;
+ if(fullSopOffline)return recognizeManualRegion(j,p,box,ticket);
  clearNativeRegionPaint();
  $('region-online').hidden=true;
  $('region-ocr').hidden=true;
@@ -772,27 +773,29 @@ async function recognizeRegion(box,{manual=false}={}){
   if(consentUI?.job===j&&currentNativeRegionLookup(consentUI.plan,p,native.units).length)$('region-online').hidden=false;
   setButtons();return;
  }
- if(!fullSopOffline&&!manual){
+ if(!manual){
   $('region-source').value=$('region-translation').value='';
   $('region-status').textContent='這個框沒有可對回整份譯稿的文字，畫面保留原文。可另外建立手動辨識草稿，它不會取代整份譯稿。';
   standaloneRegionSelection={j,p,box,ticket};$('region-ocr').hidden=false;setButtons();return;
  }
- regionBusy=true;repairDraft={j,p,box,ticket,nativeUnits:native.units};setButtons();
+ return recognizeManualRegion(j,p,box,ticket);
+}
+// SOP's existing isolated image draft retains its original model→crop→OCR
+// ordering and stays independent of the standalone canonical selection.
+async function recognizeManualRegion(j,p,box,ticket){
+ regionBusy=true;repairDraft={j,p,box,ticket};setButtons();
  $('region-source').value=$('region-translation').value='';
  $('region-status').textContent='正在這台裝置辨識框選範圍…';
  let crop,worker;
  try{
-   let source;
-   {
-    crop=await j.doc.regionCanvas(p,box);worker=await openOCR();
-    let lines=await worker.recognize(crop,11);
-    if(!lines.some(x=>x.confidence>=32&&typeof x.text==='string'&&/[A-Za-z]/u.test(x.text)))lines=await worker.recognize(crop,7);
-    source=lines.filter(x=>x.confidence>=32&&typeof x.text==='string'&&/[A-Za-z]/u.test(x.text)).map(x=>x.text.trim()).join('\n').slice(0,1400);
-   }
+   if(!await prepareEngine())throw Error('本機翻譯引擎未就緒。');
+   crop=await j.doc.regionCanvas(p,box);worker=await openOCR();
+   let lines=await worker.recognize(crop,11);
+   if(!lines.some(x=>x.confidence>=32&&typeof x.text==='string'&&/[A-Za-z]/u.test(x.text)))lines=await worker.recognize(crop,7);
+   const source=lines.filter(x=>x.confidence>=32&&typeof x.text==='string'&&/[A-Za-z]/u.test(x.text)).map(x=>x.text.trim()).join('\n').slice(0,1400);
    if(compareJob!==j||ticket!==compareTicket||!repairDraft)return;
    $('region-source').value=source;
    if(!source){$('region-status').textContent='沒有讀到清楚的英文。可重新小範圍框選，或自己輸入原文再翻。';return;}
-   if(!await prepareEngine())throw Error('本機翻譯引擎未就緒。');
    const r=await renderPatch(source,j);
    if(compareJob!==j||ticket!==compareTicket||!repairDraft)return;
    $('region-translation').value=r.translation.slice(0,2200);
