@@ -39,6 +39,48 @@ function initialPunctuationPair(list,ops,item){
  }
  return matches.length===1?matches[0]:null;
 }
+// A PDF line move resets the glyph cursor from its independent line origin.
+// Follow only one local, axis-aligned BT scope; unsupported state invalidates it.
+function relativeNativeRow(list,ops,item){
+ const pass=new Set([ops.dependency,ops.setCharSpacing,ops.setWordSpacing,
+  ops.setFillRGBColor,ops.setStrokeRGBColor,ops.beginMarkedContentProps,ops.endMarkedContent]);
+ const position=new Set([ops.moveText,ops.setLeadingMoveText,ops.setTextMatrix,ops.endText]);
+ const matches=[];let matrix,dx=0,dy=0,font=null,size=0,relative=false,inText=false;
+ for(const [i,op] of list.fnArray.entries()){
+  const args=list.argsArray[i];
+  if(op===ops.beginText){inText=true;matrix=null;dx=dy=0;font=null;size=0;relative=false;continue;}
+  if(!inText)continue;
+  if(op===ops.endText){inText=false;continue;}
+  if(op===ops.setFont){[font,size]=args??[];continue;}
+  if(op===ops.setTextMatrix){
+   const m=args?.[0];
+   matrix=m?.length===6&&Array.from(m).every(Number.isFinite)&&m[0]>0&&m[3]>0&&m[1]===0&&m[2]===0?m:null;
+   dx=dy=0;relative=false;continue;
+  }
+  if(op===ops.moveText||op===ops.setLeadingMoveText){
+   if(args?.length!==2||!Array.from(args).every(Number.isFinite)){inText=false;continue;}
+   dx+=args[0];dy+=args[1];relative=true;continue;
+  }
+  if(op===ops.showText){
+   if(matrix&&relative&&font===item.fontName&&Number.isFinite(size)&&size>0&&exactText(glyphText(args))===exactText(item.str)){
+    const [sx,,,sy,ox,oy]=matrix,geometric=[sx*size,0,0,sy*size,ox+sx*dx,oy+sy*dy];
+    if(geometric.every((value,j)=>Math.abs(value-item.transform[j])<.05)){
+     let reset=false;
+     for(let j=i+1;j<Math.min(i+20,list.fnArray.length);j++){
+      const at=list.fnArray[j];
+      if(position.has(at)){reset=true;break;}
+      if(at!==ops.setFont&&!pass.has(at))break;
+     }
+     if(reset)matches.push([i]);
+    }
+   }
+   // A second paint on this line consumes glyph advances, which are not inferred.
+   relative=false;continue;
+  }
+  if(!pass.has(op))inText=false;
+ }
+ return matches.length===1?matches[0]:null;
+}
 function knownVisibleMembership(oc,row){
  if(!row||row.type!=='OCMD'||row.expression!==null||
     ![null,'AnyOn','AllOn','AnyOff','AllOff'].includes(row.policy)||
@@ -56,7 +98,7 @@ export async function provePdfRegionLayers(page,{list,items,v,box,OPS,makeCanvas
     w*h>100_000||x+w>v.width||y+h>v.height)return null;
  const names=['dependency','save','restore','transform','beginText','endText','setFont','setCharSpacing',
   'setWordSpacing','setTextMatrix','moveText','setLeadingMoveText','setFillRGBColor','setStrokeRGBColor',
-  'setLineWidth','setMiterLimit','setLineJoin','setFlatness','beginMarkedContentProps','endMarkedContent',
+  'setLineWidth','setLineCap','setMiterLimit','setLineJoin','setFlatness','beginMarkedContentProps','endMarkedContent',
   'setDash','closePath','setLeading','nextLine','clip'];
  const state=new Set(names.map(k=>OPS[k]).filter(Number.isSafeInteger));
  const textOp=OPS.showText,paint=new Set([OPS.constructPath,OPS.paintImageXObject]);
@@ -75,6 +117,7 @@ export async function provePdfRegionLayers(page,{list,items,v,box,OPS,makeCanvas
   else if(op===OPS.endMarkedContent){if(--nested<0)return null;}
   else if(op===OPS.save)paintDepth++;
   else if(op===OPS.restore&&--paintDepth<0)return null;
+  if(op===OPS.setLineCap&&(args?.length!==1||![0,1,2].includes(args[0])))return null;
   if(op===OPS.constructPath&&!deconstructed.has(args?.[0]))return null;
   if(op!==textOp&&!state.has(op)&&!paint.has(op))return null;
  }
@@ -112,7 +155,7 @@ export async function provePdfRegionLayers(page,{list,items,v,box,OPS,makeCanvas
    }
    if(matches(1)||(Number.isFinite(fontSize)&&fontSize>0&&matches(fontSize)))indexes.push(i);
   }
-  const bound=indexes.length===1?indexes:indexes.length===0?initialPunctuationPair(list,OPS,a):null;
+  const bound=indexes.length===1?indexes:indexes.length===0?(initialPunctuationPair(list,OPS,a)??relativeNativeRow(list,OPS,a)):null;
   if(!bound||bound.some(i=>chosen.has(i)))return null;
   for(const i of bound)chosen.add(i);
  }
