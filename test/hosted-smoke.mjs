@@ -1,3 +1,4 @@
+import {readVetted} from './read-vetted-browser.mjs';
 import {openAdvanced} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
@@ -135,16 +136,17 @@ try{
     buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[correction]}))});
    await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'),null,{timeout:8000});
  };
- const correctionKey='paperflow.private-corrections.v1';
  await importCorrection();
- assert.deepEqual(await privateKeys(page),[correctionKey],'Only the deliberately added bilingual correction may be retained');
- const stored=JSON.parse(await page.evaluate(key=>localStorage.getItem(key),correctionKey));
+ assert.deepEqual(await privateKeys(page),[],'No new legacy/private storage key is written');
+ const stored=JSON.parse(await page.evaluate(readVetted,'corrections'));
  assert.deepEqual(stored.items.map(({source,translation})=>({source,translation})),[{source:correction.source,translation:correction.translation}]);
  page=await reopen();
  assert.equal(await page.locator('#memory-enabled').isChecked(),true);
- assert.deepEqual(await privateKeys(page),[correctionKey],'Verified pairs survive real browser restart on this device');
+ assert.equal(await page.evaluate(readVetted,'corrections'),JSON.stringify(stored,null,2),'Verified pairs survive real browser restart on this device');
  await page.locator('#memory-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  await page.locator('#memory-clear').evaluate(el=>el.click());
+ await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已清除本機'));
+ assert.equal((await page.evaluate(readVetted)).cleared,true);
  await importCorrection();
  assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
  assert.deepEqual(await privateKeys(page),[],'A manual import with memory disabled must remain session-only');

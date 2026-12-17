@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {createReadStream} from 'node:fs';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {createServer} from 'node:http';
+import {chromium,expect} from '@playwright/test';
+import {readVetted} from './read-vetted-browser.mjs';
+const key='paperflow.private-corrections.v1',pass='The transparent cover remains in its original position.';
+const zh='透明外蓋保持原位。',legacy=JSON.stringify({schema:'paperflow-corrections-v1',items:[{scope:'fab',source:pass,translation:zh}]});
+const loop=createServer((q,r)=>{if(q.url!=='/'||q.method!=='GET')return r.writeHead(404).end();r.writeHead(200,{'content-type':'text/html; charset=utf-8'});createReadStream(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html').pipe(r);});
+await new Promise(ok=>loop.listen(0,'127.0.0.1',ok));const url='http://127.0.0.1:'+loop.address().port+'/';
+const profile=await mkdtemp(resolve('dist/durable-vetted-profile-')),outside=[],errors=[];
+let ctx;
+const open=async seed=>{
+ ctx=await chromium.launchPersistentContext(profile,{executablePath:process.env.CHROME_PATH,args:['--disable-background-networking','--disable-component-update']});
+ await ctx.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===url?r.continue():(outside.push(r.request().method()),r.abort()));
+ if(seed)await ctx.addInitScript(({key,legacy})=>{localStorage.setItem(key,legacy);localStorage.setItem('paperflow-unrelated-test-key','keep');},{key,legacy});
+ const p=ctx.pages()[0];p.on('pageerror',e=>errors.push(e.message));await p.goto(url,{timeout:80000});
+ await expect(p.locator('#memory-status')).toContainText('已讀回瀏覽器的本機詞句記憶',{timeout:8000});
+ return p;
+};
+try{
+ let p=await open(true);
+ assert.equal(JSON.parse(await p.evaluate(readVetted,'corrections')).items[0].translation,zh);
+ assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),legacy,'Original remains untouched after verified migration');
+ await p.locator('#reference-tools > summary').click();
+ await p.getByText('進階：指定現場術語',{exact:true}).click();
+ const field=p.locator('#terms');
+ await field.fill('vacuum chamber = 真空腔室');
+ await field.press('Tab');
+ await expect(p.locator('#memory-status')).toContainText('自訂術語已在本機保存');
+ const g=await p.evaluate(readVetted,'glossary');
+ await ctx.close();ctx=null;p=await open(false);
+ assert.equal(await p.locator('#terms').inputValue(),'vacuum chamber = 真空腔室');
+ assert.equal(await p.evaluate(readVetted,'glossary'),g);
+ assert.equal(JSON.parse(await p.evaluate(readVetted,'corrections')).items[0].translation,zh);
+ await p.locator('#memory-clear').evaluate(el=>el.click());await expect(p.locator('#memory-status')).toContainText('已清除本機');
+ assert.equal((await p.evaluate(readVetted)).cleared,true);
+ assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow-unrelated-test-key')),'keep');
+ await p.evaluate(({key,legacy})=>localStorage.setItem(key,legacy),{key,legacy});
+ await ctx.close();ctx=null;p=await open(false);
+ assert.equal((await p.evaluate(readVetted)).cleared,true);
+ assert.equal(await p.evaluate(readVetted,'corrections'),'');
+ assert.equal(await p.evaluate(readVetted,'glossary'),'');
+ assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({browserRestart:true,migratedOriginalPreserved:true,durableGlossary:true,tombstoneNoResurrection:true,unrelatedKeyPreserved:true,outsideRequests:0}));
+}finally{await ctx?.close();loop.closeAllConnections();loop.close();await rm(profile,{recursive:true,force:true});}

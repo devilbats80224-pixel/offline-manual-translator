@@ -1,0 +1,67 @@
+export const durableMemoryName='paperflow-vetted-memory-v1';
+const store='memory', key='vetted', version=1;
+export function indexedMemoryIO(factory){
+ const open=()=>new Promise((ok,no)=>{
+  if(!factory){no(Error('IndexedDB unavailable'));return;}
+  const probe=factory.open(durableMemoryName,version);
+  let failed=false;
+  const fail=()=>{failed=true;no(Error('IndexedDB unavailable'));};
+  const timer=setTimeout(fail,2500);
+  probe.onblocked=()=>{clearTimeout(timer);fail();};
+  probe.onerror=()=>{clearTimeout(timer);fail();};
+  probe.onupgradeneeded=()=>{if(!probe.result.objectStoreNames.contains(store))probe.result.createObjectStore(store);};
+  probe.onsuccess=()=>{clearTimeout(timer);if(failed)probe.result.close();else ok(probe.result);};
+ });
+ return async function move(update){
+  const db=await open();
+  try{return await new Promise((ok,no)=>{
+   const tx=db.transaction(store,update?'readwrite':'readonly');
+   const os=tx.objectStore(store),read=os.get(key);let value,problem;
+   read.onsuccess=()=>{
+    value=read.result;
+    if(update)try{const next=update(value);if(next!==undefined){os.put(next,key);value=next;}}
+    catch(e){problem=e;tx.abort();}
+   };
+   tx.oncomplete=()=>ok(value);
+   tx.onabort=tx.onerror=()=>no(problem??Error('IndexedDB transaction failed'));
+  });}finally{db.close();}
+ };
+}
+// Replace only bounded vetted payloads. A failed compare-and-swap never silently
+// overwrites another tab, including a clear tombstone.
+export function createDurableMemory({move,seed,validate}){
+ let state,tail=Promise.resolve();
+ const enqueue=f=>{const p=tail.then(f);tail=p.catch(()=>{});return p;};
+ const checked=r=>{
+  if(!r||r.version!==version||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.cleared!=='boolean')throw Error('Invalid memory record');
+  return {...r,data:validate(r.data)};
+ };
+ const read=async candidate=>{
+  const next=checked(await move());
+  if(!candidate||next.revision<candidate.revision||
+     next.revision===candidate.revision&&JSON.stringify(next)!==JSON.stringify(candidate))throw Error('Invalid durable memory readback');
+  state=next;return state;
+ };
+ const recover=async()=>{state=checked(await move());return state;};
+ return {
+  start:()=>enqueue(async()=>{
+   const existing=await move(r=>r===undefined?{version,revision:1,cleared:false,data:validate(seed())}:undefined);
+   return read(checked(existing));
+  }),
+  save:patch=>enqueue(async()=>{
+   if(!state)throw Error('Memory not ready');
+   try{
+    const committed=await move(old=>{
+     const current=checked(old);
+     if(current.revision!==state.revision)throw Error('Memory changed in another tab');
+     return {...current,revision:current.revision+1,cleared:false,data:validate({...current.data,...patch})};
+    });
+    return await read(checked(committed));
+   }catch(e){try{await recover();}catch{}throw e;}
+  }),
+  clear:()=>enqueue(async()=>{
+   const committed=await move(old=>({version,revision:old===undefined?1:checked(old).revision+1,cleared:true,data:validate({})}));
+   return read(checked(committed));
+  })
+ };
+}

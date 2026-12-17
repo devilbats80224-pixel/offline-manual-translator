@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createDurableMemory} from '../src/local-durable-memory.mjs';
+function fixture(){
+ let raw,reads=0,seeds=0;const move=async f=>{if(!f)reads++;else{const next=f(structuredClone(raw));if(next!==undefined)raw=structuredClone(next);}return structuredClone(raw);};
+ const validate=o=>({corrections:typeof o?.corrections==='string'?o.corrections:'',automatic:'',glossary:''});
+ return {instance:()=>createDurableMemory({move,validate,seed:()=>{seeds++;return {corrections:'legacy',pdf:'raw-file'};}}),read:()=>raw,counters:()=>({reads,seeds})};
+}
+test('migrate vetted legacy once, commit then reopen readback and keep the immutable source separate',async()=>{
+ const f=fixture(),a=f.instance();const r=await a.start();
+ assert.equal(r.data.corrections,'legacy');assert.equal('pdf' in r.data,false);
+ const b=f.instance();assert.deepEqual(await b.start(),r);
+ assert.deepEqual(f.counters(),{reads:2,seeds:1});
+});
+test('clear creates a tombstone and no stale tab or legacy seed resurrects rows',async()=>{
+ const f=fixture(),a=f.instance(),b=f.instance();await a.start();await b.start();
+ await a.clear();await assert.rejects(b.save({corrections:'stale'}),/another tab/u);
+ assert.deepEqual((await f.instance().start()).data,{corrections:'',automatic:'',glossary:''});
+ assert.equal(f.read().cleared,true);assert.equal(f.counters().seeds,1);
+ await b.save({corrections:'a new explicit correction'});assert.equal(f.read().data.corrections,'a new explicit correction');
+});
