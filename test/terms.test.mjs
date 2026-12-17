@@ -574,7 +574,7 @@ test('numeric settings stay bound to their exact named control even if clause or
  const {translationIssues}=await import('../src/translation-quality.mjs');
  const en='For the recipe, set OUT CLEAN to 15 s and IN CLEAN to 30 s.';
  const swapped='將 OUT CLEAN 設為 30 秒，將 IN CLEAN 設為 15 秒。';
- const proper='將 IN CLEAN 設為 30 秒，將 OUT CLEAN 設為 15 秒。';
+ const proper='將 IN CLEAN 設為 30 s，將 OUT CLEAN 設為 15 s。';
  assert.ok(translationIssues(en,swapped).includes('control-value-mismatch'));
  assert.deepEqual(translationIssues(en,proper),[]);
  assert.ok(translationIssues(en,'將 OUT CLEAN 設為 15 分鐘，將 IN CLEAN 設為 30 秒。').includes('control-value-mismatch'));
@@ -601,7 +601,7 @@ test('touchscreen and profilometer stylus choices must agree with their separate
 test('known numeric control statements render from the original named settings without model guesses',async()=>{
  const source='8. Change the OUT CLEAN to 15 s and the IN CLEAN to 30 s.';
  const a=await renderText(source,fab,()=>{throw Error('Known assignment grammar should not ask the model');});
- assert.equal(a.text,'8. 將 OUT CLEAN 設為 15 秒，並將 IN CLEAN 設為 30 秒。');
+ assert.equal(a.text,'8. 將 OUT CLEAN 設為 15 s，並將 IN CLEAN 設為 30 s。');
  assert.equal(a.caution,true);
  const {translationIssues}=await import('../src/translation-quality.mjs');
  assert.deepEqual(translationIssues(source,a.text),[]);

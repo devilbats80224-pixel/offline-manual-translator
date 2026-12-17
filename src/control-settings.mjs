@@ -37,7 +37,7 @@ export function renderControlSettings(source){
  const one=new RegExp(String.raw`^(?:(?:[Tt]he)\s+)?([A-Z][A-Z0-9_-]{1,18}(?: [A-Z][A-Z0-9_-]{1,18}){0,2})\s+to`+numeric+'$','u');
  const rows=pairs.map(x=>x.match(one));
  if(rows.some(x=>!x)||new Set(rows.map(x=>x[1])).size!==rows.length)return null;
- return (frame[1]?frame[1]+' ':'')+rows.map(([,name,n,unit])=>'將 '+name+' 設為 '+n+' '+(recipeUnitZh[unitNorm(unit)]??unit)).join('，並')+'。';
+ return (frame[1]?frame[1]+' ':'')+rows.map(([,name,n,unit])=>'將 '+name+' 設為 '+n+' '+(/^(?:s|ms|secs?|min|h)$/u.test(unit)?unit:recipeUnitZh[unitNorm(unit)]??unit)).join('，並')+'。';
 }
 
 // Read a single printed instrument field rather than translating its number

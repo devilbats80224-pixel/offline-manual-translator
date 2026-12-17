@@ -37,10 +37,16 @@ const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓
 // numerical group including sign, decimal, range or tolerance. This check
 // compares the literal spelling (case matters) and ignores only white space.
 const measurementNumber=String.raw`[-+−]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
-const measurementUnit=String.raw`(?:N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg)`;
+const measurementUnit=String.raw`(?:N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)`;
 function printedPairs(text){
  const re=new RegExp(String.raw`(?<![A-Za-z0-9.,])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
  return [...text.matchAll(re)].map(([literal])=>literal.replace(/\s+/gu,''));
+}
+const isolatedMeasurement=new RegExp(String.raw`^${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}$`,'u');
+export function isStandalonePrintedNotation(source){
+ const text=source.trim();
+ return isolatedMeasurement.test(text)||
+       /^(?:IPA|5500 TXZ®?\*?|LAM 2300(?: EXELAN FLEX)?|Endura®?\*?|HT\d{3,}[A-Z0-9]*(?:-[A-Z0-9]+){0,3})$/iu.test(text);
 }
 export function printedMeasurementConflict(source,candidate){
  const current=printedPairs(candidate);
