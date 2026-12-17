@@ -72,7 +72,7 @@ try{
   if(/除氣加熱器/u.test(zh))break;
   await new Promise(ok=>setTimeout(ok,250));
  }while(Date.now()<deadline);
- assert.match(source,/DEGAS HEATER/iu);
+ assert.match(source,/DEGAS HEATER/iu,JSON.stringify({phase:'staged SOP image source',expected:'selected image source',actualHasText:Boolean(source),status:await frame.locator('#region-status').textContent(),errors}));
  assert.doesNotMatch(source,/PAGE ONE|Chamber Status/iu);
  assert.match(zh,/除氣加熱器/u,await frame.locator('#region-status').textContent());
  assert.equal(await area.getAttribute('data-page'),'2');
