@@ -252,11 +252,32 @@ try {
    if(protectedMode){
     const local=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
     await local.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():r.abort());
+    // Prove actual UI readiness instead of bypassing the disabled file input.
+    await local.addInitScript(()=>{
+     const open=IDBFactory.prototype.open;let delayed=false;
+     IDBFactory.prototype.open=function(name,...args){
+      const req=open.call(this,name,...args);
+      if(name==='paperflow-vetted-memory-v1'&&!delayed){
+       delayed=true;
+       Object.defineProperty(req,'onsuccess',{set(handler){
+        req.addEventListener('success',()=>setTimeout(()=>handler.call(req),500),{once:true});
+       }});
+      }
+      return req;
+     };
+    });
     const page=await local.newPage();await page.goto(url);
     const scope='fab:document-'+createHash('sha256').update(orig).digest('hex');
     const correction={scope,source:'Do not proceed until the access cover is installed.',translation:'外蓋還沒裝好前，不可繼續。'};
+    await page.waitForFunction(()=>document.querySelector('#memory-import')?.disabled===false,null,{timeout:10000}).catch(async cause=>{
+     const actual=await page.locator('#memory-status').textContent();
+     throw Error('Protected-pack correction import: expected enabled after local memory bootstrap; actual memory status: '+actual,{cause});
+    });
     await page.locator('#memory-import').setInputFiles({name:'reviewed-correction.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[correction]}))});
-    await page.waitForFunction(()=>document.getElementById('memory-status').textContent==='已新增 1 筆修正；已有的保留。');
+    await page.waitForFunction(()=>document.getElementById('memory-status').textContent==='已新增 1 筆修正；已有的保留。').catch(async cause=>{
+     const actual=await page.locator('#memory-status').textContent();
+     throw Error('Protected-pack correction import: expected one confirmed durable correction; actual memory status: '+actual,{cause});
+    });
     await page.reload();
     await page.locator('#file').setInputFiles({name:'same-document-with-confirmed-correction.pdf',mimeType:'application/pdf',buffer:orig});
     await page.locator('.doc-tab[data-reviewed-pack-check="miss"]').waitFor({timeout:20000});

@@ -312,10 +312,18 @@ async function memoryProtection(){
  $('memory-durability').textContent=fullSopOffline?'':persisted?'已取得瀏覽器持久儲存保護。清除網站資料仍會移除。':
  '保存於這個瀏覽器。清除網站資料、私密瀏覽結束，或瀏覽器回收空間時可能遺失。';
 }
-async function loadVettedMemory({mergeSession=false,recoverTimeout=false}={}){
+async function loadVettedMemory({mergeSession=false,recoverTimeout=false,retryOpening=false}={}){
  const epoch=++memoryEpoch;
  try{
-  const next=await vettedMemory.start();
+  let next;
+  try{next=await vettedMemory.start();}
+  catch(error){
+   // A transient cold IndexedDB timeout on a reopened tab must not start
+   // translating with an apparently empty ledger. Retry once at the same
+   // per-open bound while file intake still awaits the boot promise.
+   if(!retryOpening||error?.name!=='TimeoutError'||epoch!==memoryEpoch||!memoryOption.checkbox.checked)throw error;
+   next=await vettedMemory.start();
+  }
   if(epoch!==memoryEpoch||!memoryOption.checkbox.checked)return false;
   memoryNeedsRetry=false;
   const prior=next.data.corrections?readCorrections(next.data.corrections):[];
@@ -1860,7 +1868,7 @@ $('workspace-open').onchange=async e=>{
   }catch(e){status('快照無法讀回：'+e.message,true);}
   finally{loading=false;redraw();if($('status').dataset.bad!=='true')openPdfPreview(current,{automatic:true});}
 };
-if(memoryPending)memoryBootstrap=loadVettedMemory();
+if(memoryPending)memoryBootstrap=loadVettedMemory({retryOpening:true});
 if(!fullSopOffline)void memoryProtection();
 status(__LITE__?'只用公司 Chrome 已備妥的英翻繁中。按「啟動翻譯」檢查。':'本檔已內嵌語言模型；不用連網下載。按「啟動翻譯」。');redraw();
 

@@ -71,7 +71,11 @@ try{
  const deadline=Date.now()+70000;
  let source='',zh='';
  do{
-  source=await frame.locator('#region-source').inputValue();zh=await frame.locator('#region-translation').inputValue();
+  // Sample both fields in the same browser turn: OCR and its translation
+  // can complete between separate protocol reads, yielding a torn result.
+  [source,zh]=await frame.locator('html').evaluate(()=>[
+   document.querySelector('#region-source').value,document.querySelector('#region-translation').value,
+  ]);
   if(/除氣加熱器/u.test(zh))break;
   await new Promise(ok=>setTimeout(ok,250));
  }while(Date.now()<deadline);

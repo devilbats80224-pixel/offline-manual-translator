@@ -45,8 +45,9 @@ try{
  const outside=[];
  await c.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===link?r.continue():(outside.push(r.request().method()),r.abort()));
  await c.addInitScript(slowInit=>{
-  if(slowInit&&!localStorage.getItem('synthetic-first-vetted-open-delay')){
-   localStorage.setItem('synthetic-first-vetted-open-delay','on');
+  // Exercise the transient first open in independently loaded tabs, including
+  // the reopen that must reuse the already-written row.
+  if(slowInit){
    const nativeOpen=IDBFactory.prototype.open;let delayed=false;
    IDBFactory.prototype.open=function(name,...args){
     const q=nativeOpen.call(this,name,...args);
@@ -98,7 +99,11 @@ try{
  await page.close();page=await c.newPage();
  await page.goto(link,{timeout:90000});
  await translate(two);
- await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
+ if(slowInit)assert.equal(await page.evaluate(()=>window.syntheticFirstVettedOpenDelay),true,'Expected to exercise a transient IndexedDB timeout after reopening');
+ await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000}).catch(async cause=>{
+  const hits=await page.locator('#progress').getAttribute('data-auto-memory-hits');
+  throw Error(JSON.stringify({phase:'automatic memory after browser-tab reopen',expectedHits:1,actualHits:hits,durableRows:(await automaticRows(page)).length,memoryStatus:await page.locator('#memory-status').textContent()}),{cause});
+ });
  assert.equal(await page.evaluate(readVetted,key),initial,'repeat sentence should not add another row');
  if(firstOnly){assert.equal(outside.length,0);console.log('First durable write and distinct-PDF reuse after close/reopen passed: '+profile);}
  if(!firstOnly){
