@@ -19,11 +19,10 @@ const tests={
 };
 const expr=(...lanes)=>lanes.map(x=>"matrix.lane == '"+x+"'").join(' || ');
 
-test('iPhone coverage partitions into independent pinned lanes without weakening the existing cap',()=>{
+test('one native iPhone runner executes both independent browser suites without weakening the existing cap',()=>{
  const rows=[...mobile.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), engine: ([^,]+), profile: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(rows,[
-  ['iPhone WebKit','macos-15','webkit','ios-webkit','preview'],
-  ['iPhone WebKit retrieval','macos-latest','webkit','ios-webkit','retrieval'],
+  ['iPhone WebKit','macos-15','webkit','ios-webkit','all'],
   ['Android Chromium','ubuntu-24.04','chromium','android-chromium','all'],
  ],'actual configured pinned platform lanes, original check names and division');
  assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: 12/u);
@@ -32,7 +31,7 @@ test('iPhone coverage partitions into independent pinned lanes without weakening
   const matches=steps.filter(s=>s.includes('\n        id: '+id+'\n'));
   assert.equal(matches.length,1,id+' must remain one independently scheduled check');
   const [step]=matches;
-  assert.ok(step.includes('\n        if: '+expr('all',lane)+'\n'),id+' must run on Android and exactly one WebKit lane');
+  assert.ok(step.includes("!cancelled() && steps.mobile_browser.outcome == 'success'"),id+' must run on Android and native WebKit');
   assert.ok(step.includes(script),id+' must invoke its original test');
   assert.match(step,lane==='retrieval'&&id==='mobile_catalog'?/timeout-minutes: 5/u:/timeout-minutes: 3/u);
  }
@@ -46,7 +45,9 @@ test('iPhone coverage partitions into independent pinned lanes without weakening
  assert.ok(audit?.includes('require_outcomes success WEBKIT_HOST'));
  assert.ok(audit?.includes('require_outcomes "$retrieval" CATALOG KNOWN'));
  assert.ok(audit.includes('require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE'));
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile\][\s\S]*test "\$MOBILE_RESULT" = success/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-retrieval\][\s\S]*test "\$MOBILE_RESULT" = success/u);
+ assert.match(workflow,/mobile-retrieval:[\s\S]*name: Cold mobile on iPhone WebKit retrieval[\s\S]*needs: mobile[\s\S]*cmp -s expected webkit-retrieval-receipt/u);
+ assert.match(workflow,/test "\$RETRIEVAL_RESULT" = success/u);
  assert.match(workflow,/pages-deploy:\s*\n\s+name: Deploy verified GitHub Pages\s*\n\s+needs: \[bundle, browser, offline-regression\]/u);
 });
 
@@ -88,5 +89,5 @@ test('the two native Intel desktop lanes gate the same full assertion set within
  assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED CATALOG FORMATS'));
  assert.ok(audit.includes('require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART'));
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile\][\s\S]*test "\$BROWSER_RESULT" = success/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-retrieval\][\s\S]*test "\$BROWSER_RESULT" = success/u);
 });
