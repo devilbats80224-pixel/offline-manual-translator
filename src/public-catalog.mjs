@@ -13,9 +13,12 @@ const productLink=s=>origin+'/product/'+s.toLowerCase()+'/';
 const materialName=m=>m.toLowerCase()==='sic'?'silicon carbide':m.toLowerCase();
 const kindOf=row=>row.kind??'PAD';
 const label=(n,m,kind='PAD')=>n+' 號'+labels[m]+(kind==='TIP'?'研磨頭':'研磨墊');
-async function json(request, fetcher){
- const aborter=new AbortController(), timer=setTimeout(()=>aborter.abort(),10000);
+async function json(request, fetcher, signal){
+ const aborter=new AbortController(), stop=()=>aborter.abort(),timer=setTimeout(stop,10000);
+ if(signal?.aborted)stop();
+ else signal?.addEventListener('abort',stop,{once:true});
  try{
+  if(aborter.signal.aborted)throw new DOMException('Lookup cancelled','AbortError');
   const response=await fetcher(request,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:aborter.signal});
   if(!response.ok||!/^application\/json\b/i.test(response.headers.get('content-type')||''))throw Error('public catalog response');
   const reader=response.body.getReader(), chunks=[];let size=0;
@@ -29,17 +32,17 @@ async function json(request, fetcher){
   const bytes=new Uint8Array(size);let offset=0;
   for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
   return JSON.parse(new TextDecoder().decode(bytes));
- }finally{clearTimeout(timer);}
+ }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
 }
-export async function searchPublicCatalog({sku,approved},fetcher=globalThis.fetch){
+export async function searchPublicCatalog({sku,approved,signal},fetcher=globalThis.fetch){
  sku=validSku(sku);
  if(approved!==true||!sku)throw Error('approved public SKU required');
  const link=productLink(sku), qs=new URLSearchParams({search:sku,per_page:'30',_fields:'id,title,url,subtype'});
- const hits=await json(base+'search?'+qs,fetcher);
+ const hits=await json(base+'search?'+qs,fetcher,signal);
  if(!Array.isArray(hits))throw Error('public catalog response');
  const exact=hits.filter(h=>h?.title===sku&&h.subtype==='product'&&h.url===link&&Number.isSafeInteger(h.id)&&h.id>0);
  if(exact.length!==1)return null;
- const row=await json(base+'product/'+exact[0].id+'?_fields=id,link,title,content',fetcher);
+ const row=await json(base+'product/'+exact[0].id+'?_fields=id,link,title,content',fetcher,signal);
  if(row?.id!==exact[0].id||row.link!==link||row.title?.rendered!==sku||row.content?.protected!==false)return null;
  const desc=typeof row.content.rendered==='string'?row.content.rendered.trim():'';
  const pad=desc.match(/^<p>(\d{2,4}) (Diamond|Silicon Carbide|Aluminum Oxide) Grit<\/p>$/i);
@@ -108,12 +111,12 @@ export function validModel(s){
  if(typeof s!=='string'||s.length>28||/[^A-Z0-9 -]/i.test(s)||!(/^(?:LAM|AMAT|TEL|ASML|KLA) [A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(s)||publicModelVariants.has(s.toUpperCase())))return null;
  return s.toUpperCase();
 }
-export async function discoverPublicManuals({model,approved},fetcher=globalThis.fetch){
+export async function discoverPublicManuals({model,approved,signal},fetcher=globalThis.fetch){
  model=validModel(model);
  if(approved!==true||!model)throw Error('approved public model required');
  const slug=modelSlug(model);
  const qs=new URLSearchParams({search:slug,per_page:'20',_fields:'slug,source_url,mime_type'});
- const hits=await json(base+'media?'+qs,fetcher);
+ const hits=await json(base+'media?'+qs,fetcher,signal);
  if(!Array.isArray(hits))throw Error('public library response');
  const out=new Map();
  for(const hit of hits){

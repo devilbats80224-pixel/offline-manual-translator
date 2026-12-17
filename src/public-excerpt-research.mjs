@@ -147,6 +147,32 @@ export function checkedMaintenanceDiscovery(input,probe){
  return input?.discoverTerm&&probe?findMaintenanceEvidenceTerms(probe.query,input.sections,probe.page).find(e=>e.en===input.discoverTerm)??null:null;
 }
 export const excerptLookupIdentity=(probe,candidate)=>candidate?'maintenance:'+candidate.en:probe.query;
+async function literatureClues(query,keywords,fetcher,signal){
+ const url='https://api.crossref.org/works?'+new URLSearchParams({'query.bibliographic':query,rows:'6',select:'DOI,title'});
+ const controller=new AbortController(),stop=()=>controller.abort(),timer=setTimeout(stop,6500);
+ if(signal?.aborted)stop();else signal?.addEventListener('abort',stop,{once:true});
+ try{
+  if(controller.signal.aborted)return [];
+  const res=await fetcher(url,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:controller.signal});
+  if(res.status===404)return [];
+  if(!res.ok||!/^application\/json\b/i.test(res.headers.get('content-type')??''))throw Error('public literature search unavailable');
+  const items=(await bodyJson(res))?.message?.items;
+  if(!Array.isArray(items))return [];
+  const links=cleanLinks(items.map(x=>({doi:x?.DOI,title:x?.title?.[0]}))).filter(x=>{
+   const words=useful(x.title);return [...keywords].filter(w=>words.has(w)).length>=2;
+  });
+  return controller.signal.aborted?[]:links;
+ }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+}
+export const ordinaryTechnicalAnchor=/\b(?:wafer|chamber|plasma|etch(?:ing)?|vacuum|valve|pump|filter|heater|actuator|sensor|gauge|calibrat(?:e|ion)|abrasive|ceramic|coolant|semiconductor|deposition|interferomet(?:er|ry)|profilomet(?:er|ry)|spectroscop(?:y|ic))\b/iu;
+export function validOrdinaryTechnicalTerm(term){
+ return typeof term==='string'&&/^[a-z]{2,20}(?:[- ][a-z]{2,20}){1,4}$/iu.test(term)&&
+  term.length<=70&&ordinaryTechnicalAnchor.test(term)&&useful(term).size>=2;
+}
+export async function researchOrdinaryTechnicalTerm(term,fetcher=globalThis.fetch,signal){
+ if(!validOrdinaryTechnicalTerm(term))return [];
+ return literatureClues(term,useful(term),fetcher,signal);
+}
 export async function researchVerifiedPublicExcerpt(input,fetcher=globalThis.fetch){
  const probe=prepareVerifiedPublicExcerpt(input);
  if(!probe)return null;
@@ -155,24 +181,13 @@ export async function researchVerifiedPublicExcerpt(input,fetcher=globalThis.fet
  const query=candidate?candidate.en+' semiconductor wafer plasma etch':probe.query;
  const queryKey=await publicQueryKey(input.documentDigest,excerptLookupIdentity(probe,candidate)),keywords=useful(candidate?.en??query);
  if(!queryKey||keywords.size<2)return null;
- const url='https://api.crossref.org/works?'+new URLSearchParams({'query.bibliographic':query,rows:'6',select:'DOI,title'});
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
- try{
-  const res=await fetcher(url,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:controller.signal});
-  if(res.status===404)return null;
-  if(!res.ok||!/^application\/json\b/i.test(res.headers.get('content-type')??''))throw Error('public literature search unavailable');
-  const items=(await bodyJson(res))?.message?.items;
-  if(!Array.isArray(items))return null;
-  const links=cleanLinks(items.map(x=>({doi:x?.DOI,title:x?.title?.[0]}))).filter(x=>{
-   const words=useful(x.title);return [...keywords].filter(w=>words.has(w)).length>=2;
-  });
-  if(!links.length)return null;
-  const matches=bilingual.flatMap(([en,,context])=>phrase(probe.query,en)&&links.some(x=>phrase(x.title,en)&&context.test(x.title))?[en]:[]);
-  // The literal source excerpt is deliberately not persisted.
-  const learned=candidate&&finishMaintenanceEvidence(candidate,links);
-  return {digest:input.documentDigest,source:probe.publicSource,page:probe.page,queryKey,links,matches,
+ const links=await literatureClues(query,keywords,fetcher);
+ if(!links.length)return null;
+ const matches=bilingual.flatMap(([en,,context])=>phrase(probe.query,en)&&links.some(x=>phrase(x.title,en)&&context.test(x.title))?[en]:[]);
+ // The literal source excerpt is deliberately not persisted.
+ const learned=candidate&&finishMaintenanceEvidence(candidate,links);
+ return {digest:input.documentDigest,source:probe.publicSource,page:probe.page,queryKey,links,matches,
    ...(learned?{learned:[{en:learned.en,row:learned.row,scope:learned.scope}]}:{})};
- }finally{clearTimeout(timer);}
 }
 export function applyCorroboratedPublicTerms(digest,sections,rows,accepted=[]){
  const choices=new Map();

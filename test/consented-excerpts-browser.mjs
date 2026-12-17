@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
+import {createHash} from 'node:crypto';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 
@@ -9,12 +10,20 @@ const profile=process.argv[2]??'android-chromium';
 const short='The inspection surface has a uniform finish.';
 const withId='Different label AB-431 appeared during measurement.';
 const secret='INTERNAL USE ONLY';
-const sourceDoc=async list=>{
+const sourceDoc=async (list,title)=>{
  const d=await PDFDocument.create(),page=d.addPage([640,300]),font=await d.embedFont(StandardFonts.Helvetica);
+ if(title)d.setTitle(title);
  list.forEach((text,i)=>page.drawText(text,{font,size:14,x:26,y:260-i*42}));
  return Buffer.from(await d.save());
 };
 const ordinary=await sourceDoc([short,withId]),blocked=await sourceDoc([secret,short]),other=await sourceDoc([short]);
+const equipment=['Model: AMAT 5500 TXZ','Vendor P/N: HT179080D','Serial number: HT888888',
+ 'Password: HT667788','Technical term: vacuum chamber calibration','Manufacturer: Synthetic Fabrication Tools',
+ 'Vendor P/N: TEST-212'];
+const registered=await sourceDoc(equipment,'Registered synthetic fixture'),unlisted=await sourceDoc(equipment,'Unlisted synthetic fixture');
+const registeredHash=createHash('sha256').update(registered).digest('hex');
+assert.notEqual(createHash('sha256').update(unlisted).digest('hex'),registeredHash);
+const publicFixtureDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
 const server=createServer((q,r)=>{
  if(q.method!=='GET'||q.url!=='/')return r.writeHead(404).end();
  r.writeHead(200,{'content-type':'text/html; charset=utf-8'});
@@ -27,18 +36,43 @@ let browser;
 try{
  browser=await (isIos?webkit:chromium).launch(isIos?{}:{executablePath:process.env.CHROME_PATH});
  const ctx=await browser.newContext({...isIos?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{viewport:{width:1180,height:700}},serviceWorkers:'block'});
- await ctx.addInitScript(()=>{
+ await ctx.addInitScript(({registeredHash,publicFixtureDigest})=>{
+  globalThis.__registeredDigests=0;
+  const nativeDigest=crypto.subtle.digest.bind(crypto.subtle);
+  crypto.subtle.digest=async(...args)=>{const data=await nativeDigest(...args),digest=Array.from(new Uint8Array(data),v=>v.toString(16).padStart(2,'0')).join('');
+   if(digest===registeredHash)globalThis.__registeredDigests++;
+   return digest===registeredHash?Uint8Array.from(publicFixtureDigest.match(/.{2}/g),h=>parseInt(h,16)).buffer:data;};
   const send=Worker.prototype.postMessage;
   Worker.prototype.postMessage=function(m,...a){
    if(m?.type==='prepare'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:true}})));return;}
    if(m?.type==='translate'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:m.text==='Safety check'?'安全檢查':'unverified word sequence'}})));return;}
    return send.call(this,m,...a);
   };
- });
- const calls=[],unexpected=[];let release;
+ },{registeredHash,publicFixtureDigest});
+ const calls=[],catalogCalls=[],unexpected=[];let release;
  await ctx.route(/^https?:/u,async route=>{
   const req=route.request(),u=new URL(req.url());
   if(req.isNavigationRequest()&&req.url()===root)return route.continue();
+  if(['https://www.foamtecintlwcc.com','https://api.crossref.org'].includes(u.origin)){
+   assert.equal(req.method(),'GET');assert.equal(req.postData(),null);assert.equal(req.headers().referer,undefined);
+   const prefix='/wp-json/wp/v2/';
+   let payload;
+   if(u.origin==='https://api.crossref.org'){
+    assert.equal(u.pathname,'/works');
+    assert.ok(['vacuum chamber','vacuum chamber calibration'].includes(u.searchParams.get('query.bibliographic')));
+    payload={message:{items:[{DOI:'10.1234/public-example',title:['Vacuum chamber calibration']}] }};
+   }else if(u.pathname===prefix+'search'){
+    assert.equal(u.searchParams.get('search'),'HT179080D');
+    payload=[{title:'HT179080D',subtype:'product',url:'https://www.foamtecintlwcc.com/product/ht179080d/',id:7}];
+   }else if(u.pathname===prefix+'product/7'){
+    payload={id:7,link:'https://www.foamtecintlwcc.com/product/ht179080d/',title:{rendered:'HT179080D'},content:{protected:false,rendered:'<p>800 Diamond Grit</p>'}};
+   }else{
+    assert.equal(u.pathname,prefix+'media');assert.equal(u.searchParams.get('search'),'amat-5500-txz');
+    payload=[];
+   }
+   catalogCalls.push({origin:u.origin,path:u.pathname,query:[...u.searchParams]});
+   return route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(payload)});
+  }
   if(u.origin!=='https://api.mymemory.translated.net'||u.pathname!=='/get'){
    unexpected.push([req.method(),u.origin,u.pathname]);return route.abort();
   }
@@ -51,13 +85,17 @@ try{
  const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.goto(root,{timeout:90000});
  const box=p.locator('#short-network-option'),file=p.locator('#file');
+ await p.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
  await file.setInputFiles([
   {name:'routine-reference.pdf',mimeType:'application/pdf',buffer:ordinary},
   {name:'unmarked-looking.pdf',mimeType:'application/pdf',buffer:blocked},
   {name:'next-reference.pdf',mimeType:'application/pdf',buffer:other},
+  {name:'registered-equipment.pdf',mimeType:'application/pdf',buffer:registered},
+  {name:'unlisted-equipment.pdf',mimeType:'application/pdf',buffer:unlisted},
  ]);
- await expect(p.locator('.doc-tab[data-stage="ready"]')).toHaveCount(3,{timeout:65000});
+ await expect(p.locator('.doc-tab[data-stage="ready"]')).toHaveCount(5,{timeout:65000});
  assert.equal(calls.length,0,'No automatic sends for unregistered originals');
+ assert.ok(await p.evaluate(()=>globalThis.__registeredDigests)>=1,'Registered fixture exercised its hash route');
  const tab=label=>p.getByRole('button',{name:new RegExp('^'+label.replace('.', '\\.'),'u')}).first();
  await tab('unmarked-looking.pdf').click();
  await expect(box).toBeHidden();
@@ -87,8 +125,34 @@ try{
  await expect(p.locator('#short-network-start')).toBeDisabled();
  await expect(p.locator('#short-network-drafts li')).toHaveCount(0);
  assert.deepEqual(calls[1],calls[0]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+ const equipmentBox=p.locator('#ordinary-network-option'),equipmentItem=p.locator('#ordinary-network-item');
+ const choose=async label=>{await equipmentItem.selectOption({label});await expect(p.locator('#ordinary-network-summary')).toContainText(label);};
+ for(const fileName of ['registered-equipment.pdf','unlisted-equipment.pdf']){
+  await tab(fileName).click();
+  await equipmentBox.locator('summary').click();
+  const options=await equipmentItem.locator('option').allTextContents();
+  for(const good of ['AMAT 5500 TXZ','HT179080D','Synthetic Fabrication Tools','TEST-212','vacuum chamber calibration'])assert.ok(options.includes(good),JSON.stringify(options));
+  for(const forbidden of ['HT888888','HT667788'])assert.ok(!options.includes(forbidden));
+  await choose('AMAT 5500 TXZ');
+  const held=catalogCalls.length;
+  await expect(p.locator('#ordinary-network-summary')).toContainText('Foamtec 公開型錄');assert.equal(catalogCalls.length,held);
+  await p.locator('#ordinary-network-start').click();
+  await expect(p.locator('#ordinary-network-status')).toContainText('沒有查到可用');
+  await choose('HT179080D');await p.locator('#ordinary-network-start').click();
+  await expect(p.locator('#ordinary-network-results')).toContainText('HT179080D');
+  await choose('vacuum chamber calibration');await p.locator('#ordinary-network-start').click();
+  await expect(p.locator('#ordinary-network-results')).toContainText('Vacuum chamber calibration');
+  await choose('TEST-212');
+  const link=new URL(await p.locator('#ordinary-network-search').getAttribute('href'));
+  assert.equal(link.origin,'https://www.google.com');assert.equal(link.searchParams.get('q'),'TEST-212');
+  await expect(p.locator('#ordinary-network-start')).toBeHidden();
+  assert.equal(catalogCalls.length,held+4,'Manual ordinary search link is never opened automatically');
+ }
+ assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.verified-public-catalog.v1')),null);
+ assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.accepted-public-vocabulary.v1')),null);
+ assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  const dimension=await p.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth}));
  assert.ok(dimension.scroll<=dimension.viewport,JSON.stringify(dimension));
  console.log(JSON.stringify({profile,unregisteredDocumentConsentOnly:true,previewedActualQuery:true,confidentialBlocked:true,
-  noIdentifiersOrFiles:true,sessionScopedConsent:true,lateDraftDiscarded:true,readingExportUnchanged:true,unexpectedRequests:0,...dimension}));
+  noIdentifiersOrFiles:true,sessionScopedConsent:true,lateDraftDiscarded:true,readingExportUnchanged:true,ordinaryRegisteredAndUnlisted:true,exactModelAndVendorPart:true,serialAndPasswordExcluded:true,catalogCalls:catalogCalls.length,unexpectedRequests:0,...dimension}));
 }finally{await browser?.close();server.closeAllConnections();server.close();}

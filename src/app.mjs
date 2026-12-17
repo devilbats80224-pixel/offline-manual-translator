@@ -1,6 +1,7 @@
 import {acceptedFullSopOpen,fullSopNavigation,fullSopParent} from './sop-full-handoff.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
+import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink} from './ordinary-equipment-lookup.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createConsentedExcerptFallback,planConsentedExcerpts} from './public-sentence-fallback.mjs';
 import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScope,newAutomaticProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
@@ -152,6 +153,61 @@ $('short-network-remove').onclick=()=>{
 };
 globalThis.addEventListener('online',refreshConsentedExcerpts);
 globalThis.addEventListener('offline',()=>{if(consentUI?.busy)$('short-network-cancel').click();refreshConsentedExcerpts();});
+const ordinaryLookup=createOrdinaryEquipmentLookup();let ordinaryUI=null;
+function drawOrdinaryChoice(){
+ const ui=ordinaryUI,item=ui?.plan[Number($('ordinary-network-item').value)];
+ const provider=ordinaryProvider(item),link=ui&&item?ordinarySearchLink(ui.job,item):null;
+ $('ordinary-network-summary').textContent=item?'查詢內容：'+item.query+'。來源：'+provider+'。':'';
+ $('ordinary-network-search').hidden=!link;
+ if(link)$('ordinary-network-search').href=link;else $('ordinary-network-search').removeAttribute('href');
+ $('ordinary-network-start').hidden=!!link||!item;
+ $('ordinary-network-start').disabled=Boolean(ui?.busy||!item||navigator.onLine===false||ui?.used.has(item));
+ $('ordinary-network-start').textContent='確認查詢 '+(provider??'這筆資料');
+}
+function refreshOrdinaryEquipment(){
+ const box=$('ordinary-network-option');
+ if(fullSopOffline||!current?.doc||loading){
+  ordinaryLookup.select(null);ordinaryUI=null;box.open=false;box.hidden=true;return;
+ }
+ if(ordinaryUI?.job!==current){
+  ordinaryLookup.select(current);box.open=false;
+  const plan=ordinaryEquipmentPlan(current);
+  ordinaryUI={job:current,plan,busy:false,used:new Set()};
+  $('ordinary-network-item').replaceChildren(...plan.map((item,i)=>{
+   const o=document.createElement('option');o.value=String(i);o.textContent=item.query;return o;
+  }));
+  $('ordinary-network-results').replaceChildren();
+  $('ordinary-network-status').textContent='尚未查詢；這份文件不必是已登錄的公開版本。';
+ }
+ box.hidden=!ordinaryUI.plan.length;
+ drawOrdinaryChoice();
+}
+$('ordinary-network-item').onchange=()=>{
+ if(ordinaryUI?.busy)ordinaryLookup.stop();
+ if(ordinaryUI)ordinaryUI.busy=false;
+ $('ordinary-network-results').replaceChildren();$('ordinary-network-status').textContent='';
+ drawOrdinaryChoice();
+};
+$('ordinary-network-start').onclick=async event=>{
+ const ui=ordinaryUI,item=ui?.plan[Number($('ordinary-network-item').value)];
+ if(!event.isTrusted||!item||ui.job!==current||ui.busy||ui.used.has(item)||navigator.onLine===false)return;
+ ui.busy=true;ui.used.add(item);drawOrdinaryChoice();
+ $('ordinary-network-results').replaceChildren();
+ $('ordinary-network-status').textContent='查詢中，翻譯照常。';
+ const result=await ordinaryLookup.run({job:ui.job,item,approved:true});
+ if(ordinaryUI!==ui||!ui.busy||item!==ui.plan[Number($('ordinary-network-item').value)])return;
+ ui.busy=false;drawOrdinaryChoice();
+ if(!result||result.unavailable){$('ordinary-network-status').textContent='這個來源暫時查不到，沒有變更譯文或詞庫。';return;}
+ if(!result.items.length){$('ordinary-network-status').textContent='這個來源沒有查到可用的資料，沒有變更譯文或詞庫。';return;}
+ $('ordinary-network-status').textContent='以下是來源線索，不是已查證譯法或代用料件，沒有寫入詞庫。';
+ for(const resultItem of result.items){
+  const li=document.createElement('li'),a=document.createElement('a');
+  a.href=resultItem.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=resultItem.title;li.append(a);
+  $('ordinary-network-results').append(li);
+ }
+};
+globalThis.addEventListener('online',drawOrdinaryChoice);
+globalThis.addEventListener('offline',drawOrdinaryChoice);
 const nativeFallback=createNativeSentenceFallback();
 if(!fullSopOffline&&!__LITE__&&nativeFallback.supported()){
  $('native-fallback-options').hidden=false;
@@ -471,6 +527,7 @@ function setButtons(){
   refreshMemory();
   refreshLearning();
   refreshConsentedExcerpts();
+  refreshOrdinaryEquipment();
 }
 function showQueue(){
   const body=$('queue');const buttons=[];
