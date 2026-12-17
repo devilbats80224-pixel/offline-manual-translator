@@ -383,7 +383,7 @@ function refreshMemory(){
  $('memory-export').disabled=$('memory-md').disabled=!corrections.length;
  $('memory-import').disabled=memoryPending||loading||!!running;
  memoryOption.checkbox.disabled=fullSopOffline||memoryPending||loading||!!running;
- $('memory-clear').disabled=fullSopOffline||memoryPending||loading||!!running;
+ $('memory-clear').disabled=fullSopOffline||memoryPending||loading;
 }
 async function saveCorrections(items){
  if(fullSopOffline||memoryPending)return false;
@@ -399,13 +399,14 @@ memoryOption.checkbox.onchange=()=>{
  }else {memoryEpoch++;automaticMemory=[];refreshMemory();$('memory-status').textContent='停止自動句庫及跨次保存；要刪掉既有資料請按清除。';}
 };
 $('memory-clear').onclick=async()=>{
- if(fullSopOffline||memoryPending||loading||running)return;
+ if(fullSopOffline||memoryPending||loading)return;
+ // Revoke synchronously before an in-flight paired draft can be published.
+ corrections=[];automaticMemory=[];localCache.clear();$('terms').value=defaultTerms($('profile').value);
  memoryPending=true;setButtons();
  memoryBootstrap=(async()=>{
   try{
    await vettedMemory.clear();
    try{localStorage.removeItem(memoryKey);localStorage.removeItem(automaticMemoryKey);}catch{}
-   corrections=[];automaticMemory=[];localCache.clear();$('terms').value=defaultTerms($('profile').value);
    $('memory-status').textContent='已清除本機已存詞句及本次匯入的修正。';
   }catch{$('memory-status').textContent='無法確認清除，未標記成功。';}
   finally{memoryPending=false;setButtons();}
@@ -1175,7 +1176,7 @@ async function prepareEngine(){
 }
 $('prep').onclick=prepareEngine;
 async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary='',repairs=[],automatic=false,fullSopPage=0){
-  await historyBootstrap;
+  if(!fullSopOffline)await historyBootstrap;
   const j={id:String(++seq),file,sections:[],glossary,fullSopPage:fullSopPage||null};jobs.push(j);
   let provePublicResult;
   if(!current)current=j;
@@ -1320,7 +1321,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   return j;
 }
 async function addFiles(files,{fullSopPage=0}={}){
-  await memoryBootstrap;
+  if(!fullSopOffline)await memoryBootstrap;
   if(loading||running||!files?.length)return;
   const available=LIMIT-jobs.length;
   if(files.length>available){status('每次工作可同時放 '+LIMIT+' 份文件；請縮小這批。',true);return;}
@@ -1334,7 +1335,8 @@ async function addFiles(files,{fullSopPage=0}={}){
   if(added.some(j=>j.error)){
     status(added.filter(j=>j.error).map(j=>j.file.name+'：'+j.error).join('；'),true);
   }else{const count=added.reduce((a,j)=>a+j.doc.sections.length,0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'先比對已驗詞句，有新內容才啟動本機翻譯引擎。'));}
-  if(fullSopOffline||!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
+  if(fullSopOffline)return added[0]??null;
+  if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
     for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);if(job.historyLegacy)await saveHistory(job);}
@@ -1460,7 +1462,8 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
      showFullSopPage(job);
     }
    };
-   await processing;
+   const actualJob=await processing;
+   job=actualJob??job;
    if(!job?.doc){port.postMessage({type:'sop:full-error:v1',id});return;}
    if(job.fullSopPage>job.doc.sections.length)job.fullSopPage=1;
    if(current===job)openPdfPreview(job);

@@ -41,6 +41,9 @@ try{
   const original=Storage.prototype.setItem;
   if(location.pathname==='/sop-browser/')original.call(localStorage,'paperflow.private-corrections.v1.enabled','on');
   if(location.pathname.endsWith('/sop-full.html')){
+   window.sopIndexedDbOpens=0;
+   const nativeOpen=indexedDB.open.bind(indexedDB);
+   indexedDB.open=(...args)=>{window.sopIndexedDbOpens++;return nativeOpen(...args);};
    window.priorMemoryWasOn=localStorage.getItem('paperflow.private-corrections.v1.enabled')==='on';
    Storage.prototype.setItem=function(...args){window.regionStorageWrites++;return original.apply(this,args);};
   }
@@ -77,6 +80,7 @@ try{
  assert.match(zh,/除氣加熱器/u,await frame.locator('#region-status').textContent());
  assert.equal(await area.getAttribute('data-page'),'2');
  assert.equal(await frame.locator('html').evaluate(()=>regionStorageWrites),0);
+ assert.equal(await frame.locator('html').evaluate(()=>sopIndexedDbOpens),0,'The offline SOP helper must not open standalone app storage');
  assert.deepEqual(network,[]);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({page:2,source,translation:zh,fullDocumentTranslationStarted:false,outsideRequests:network.length,persistentWrites:0}));
+ console.log(JSON.stringify({page:2,source,translation:zh,fullDocumentTranslationStarted:false,outsideRequests:network.length,persistentWrites:0,indexedDbOpens:0}));
 }finally{await browser?.close();server.close();}

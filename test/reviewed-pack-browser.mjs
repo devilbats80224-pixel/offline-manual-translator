@@ -140,19 +140,18 @@ try {
     const cx=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
     let network=0,workers=0,atlasGets=0;
     await cx.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();if(atlasMode&&r.request().url()===new URL(atlasPath,url).href&&r.request().method()==='GET'){atlasGets++;return r.continue();}network++;return r.abort();});
+    const seedsLegacy=(reused&&label==='fresh-rename')||(partialMode&&label==='changed-number');
+    if(seedsLegacy)await cx.addInitScript(entries=>localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({schema:'paperflow-corrections-v1',items:entries})),[
+     {scope:'fab',source:'Inspect the chamber with a lamp.',translation:'用照明燈檢查腔室。'},
+     {scope:'fab:amat-endura-degas',source:'Inspect the chamber with a lamp.',translation:'用照明燈檢查腔室。'},
+    ]);
     const p=await cx.newPage();p.on('worker',()=>workers++);
     await p.goto(url);
-    assert.equal(await p.evaluate(()=>localStorage.length),0,'fresh storage');
+    assert.equal(await p.evaluate(()=>localStorage.length),seedsLegacy?1:0,'only legacy migration fixture may pre-seed one key');
     assert.equal(await p.locator('#repeat-enabled').isChecked(),false);
-    if((reused&&label==='fresh-rename')||(partialMode&&label==='changed-number')){
-     const items=[
-      {scope:'fab',source:'Inspect the chamber with a lamp.',translation:'用照明燈檢查腔室。'},
-      {scope:'fab:amat-endura-degas',source:'Inspect the chamber with a lamp.',translation:'用照明燈檢查腔室。'},
-     ];
-     await p.evaluate(entries=>localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({schema:'paperflow-corrections-v1',items:entries})),items);
-     await p.reload();
+    if(seedsLegacy){
      assert.equal(await p.locator('#memory-enabled').isChecked(),true);
-     assert.match(await p.locator('#memory-count').textContent(),/1 筆可套用的修正.*1 筆舊記錄/u);
+     await p.waitForFunction(()=>/1 筆可套用的修正.*1 筆舊記錄/u.test(document.getElementById('memory-count').textContent));
      assert.match(await p.locator('#memory-count').textContent(),/0 筆自動驗過的句子/u,'old unscoped record must not become automatically learned memory');
     }
     const start=performance.now();
@@ -256,7 +255,8 @@ try {
     const page=await local.newPage();await page.goto(url);
     const scope='fab:document-'+createHash('sha256').update(orig).digest('hex');
     const correction={scope,source:'Do not proceed until the access cover is installed.',translation:'外蓋還沒裝好前，不可繼續。'};
-    await page.evaluate(row=>localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({schema:'paperflow-corrections-v1',items:[row]})),correction);
+    await page.locator('#memory-import').setInputFiles({name:'reviewed-correction.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[correction]}))});
+    await page.waitForFunction(()=>document.getElementById('memory-status').textContent==='已新增 1 筆修正；已有的保留。');
     await page.reload();
     await page.locator('#file').setInputFiles({name:'same-document-with-confirmed-correction.pdf',mimeType:'application/pdf',buffer:orig});
     await page.locator('.doc-tab[data-reviewed-pack-check="miss"]').waitFor({timeout:20000});
