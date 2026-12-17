@@ -42,6 +42,21 @@ async function boundedJson(res){
  return JSON.parse(t+decode.decode());
  }finally{r.releaseLock();}
 }
+async function requestBackup(q,{fetcher,signal}){
+ if(signal?.aborted)return null;
+ const abort=new AbortController(),stop=()=>abort.abort();
+ const timer=setTimeout(stop,1600);signal?.addEventListener('abort',stop,{once:true});
+ try{
+  const u=new URL('https://api.mymemory.translated.net/get');
+  u.searchParams.set('q',q);u.searchParams.set('langpair','en|zh-TW');
+  const res=await fetcher(u,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:abort.signal});
+  if(!res.ok||abort.signal.aborted)return null;
+  const parsed=await boundedJson(res),raw=parsed?.responseData?.translatedText;
+  if(parsed?.responseStatus!==200||abort.signal.aborted)return null;
+  return approvedBackupDraft(q,raw);
+ }catch{return null;}
+ finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+}
 export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}={}){
  const docs=new Map();let count=0;
  return async function fallback(input){
@@ -54,17 +69,63 @@ export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}=
   const seen=docs.get(input.documentDigest)??new Set();
   if(seen.size>=4||seen.has(q)||!charge(storage,size))return null;
   seen.add(q);docs.set(input.documentDigest,seen);count++;
-  const abort=new AbortController(),stop=()=>abort.abort();
-  const timer=setTimeout(stop,1600);signal?.addEventListener('abort',stop,{once:true});
-  try{
-   const u=new URL('https://api.mymemory.translated.net/get');
-   u.searchParams.set('q',q);u.searchParams.set('langpair','en|zh-TW');
-   const res=await fetcher(u,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:abort.signal});
-   if(!res.ok)return null;
-   const parsed=await boundedJson(res),raw=parsed?.responseData?.translatedText;
-   if(parsed?.responseStatus!==200||abort.signal.aborted)return null;
-   return approvedBackupDraft(q,raw);
-  }catch{return null;}
-  finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+  return requestBackup(q,{fetcher,signal});
  };
+}
+
+// This independent path is opt-in for the *shown proof list* of the currently
+// selected document. It does not infer permission from localStorage or a PDF's
+// name, digest, prefix, or whether it was in the already-verified public list.
+const restrictDocument=/\b(?:confidential|proprietary|restricted|internal use only|do not (?:distribute|share|disclose)|trade secret|non[- ]disclosure|nda|personal (?:data|information)|export controlled|security classification)\b|機密|內部限閱|僅供內部|禁止外傳|不得外傳|敏感個資|個人資料|受管制/uim;
+const privateClue=/\b(?:serial|identifier|access|login|pass(?:word|code)|credentials?|secret|token|auth(?:entication|orization)|key(?:s|ing)?|account|customer|supplier|vendor|employee|operator name|site|location|facility|floor|building|contact|call|email|address|signature|badge|birthday|credit|medical|personal|internal|report|inciden[ct]|project|network|host(?:name)?|recipe|wafer id|work order|batches?|lot|tickets?|supervisor|submi(?:t|tted|ssion)|personnel|form|staff|signature|approved by|hired|works at|born|i|me|my|you|your|he|she|his|her|they|their)\b/iu;
+const normalized=s=>s.normalize('NFC').replace(/ +/gu,' ').trim();
+const shortProof=s=>typeof s==='string'&&/^[A-Za-z][a-z ',’-]{12,200}\.$/u.test(s)&&
+  s.trim().split(/ +/u).length>=4&&!privateClue.test(s)&&safeBackupSentence(s);
+function hasRestrictedDataTag(job){
+ if(typeof job?.file?.name!=='string'||restrictDocument.test(job.file.name.replace(/[_-]/gu,' ')))return true;
+ for(const section of job.doc?.sections??[]){
+  for(const unit of section.units??[])
+   if(typeof unit.text!=='string'||restrictDocument.test(unit.text))return true;
+ }
+ return false;
+}
+function exactUnresolved(job,row){
+ const native=job?.doc?.sections?.[row.section]?.units?.[row.unit]?.text;
+ const current=job?.sections?.[row.section];
+ return typeof native==='string'&&typeof current?.lines?.[row.unit]==='string'&&
+  normalized(native)===row.text&&normalized(current.lines[row.unit])===row.text&&current.unresolved?.[row.unit]===true;
+}
+export function planConsentedExcerpts(job){
+ if(hasRestrictedDataTag(job))return [];
+ const seen=new Set(),list=[];
+ for(const [section,part] of (job.sections??[]).entries()){
+  for(const [unit,text] of (part.lines??[]).entries()){
+   if(typeof text!=='string'||/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u.test(text))continue;
+   const q=normalized(text),row={section,unit,text:q};
+   if(seen.has(q)||!shortProof(q)||!exactUnresolved(job,row))continue;
+   seen.add(q);list.push(Object.freeze(row));
+   if(list.length===4)return list;
+  }
+ }
+ return list;
+}
+export function createConsentedExcerptFallback({fetcher=globalThis.fetch}={}){
+ const used=new WeakSet();let active=null,total=0;
+ function revoke(){active?.controller.abort();active=null;}
+ return {revoke,grant(job,list){
+  revoke();
+  if(!job||typeof job!=='object'||used.has(job)||total>=8||!Array.isArray(list))return 0;
+  const proved=planConsentedExcerpts(job);
+  if(!proved.length||list.length!==proved.length||list.length+total>8||
+     list.some((x,i)=>x?.section!==proved[i].section||x?.unit!==proved[i].unit||x?.text!==proved[i].text||!Object.isFrozen(x)))return 0;
+  used.add(job);active={job,list:new Set(list),controller:new AbortController()};
+  return list.length;
+ },async request(job,row){
+  const at=active;
+  if(!at||at.job!==job||!at.list.has(row)||at.controller.signal.aborted||total>=8||
+     hasRestrictedDataTag(job)||!shortProof(row.text)||!exactUnresolved(job,row))return null;
+  at.list.delete(row);total++;
+  const value=await requestBackup(row.text,{fetcher,signal:at.controller.signal});
+  return active===at&&!at.controller.signal.aborted&&exactUnresolved(job,row)?value:null;
+ }};
 }

@@ -46,6 +46,9 @@ select:focus-visible{outline:3px solid #188d73;outline-offset:2px}
 #title-surprise-frame{position:relative;overflow:hidden;aspect-ratio:1676/709;width:min(100%,calc((100vh - 2 * clamp(12px,2.5vmin,28px)) * 1676 / 709));width:min(100%,calc((100dvh - 2 * clamp(12px,2.5vmin,28px)) * 1676 / 709))}
 #title-surprise img{display:block;position:absolute;max-width:none;width:calc(100% * 2048 / 1676);height:auto;left:calc(-100% * 186 / 1676);top:calc(-100% * 117 / 709);user-select:none}
 body:has(#title-surprise[open]){overflow:hidden}
+#short-network-option{min-width:0}
+#short-network-option li,#short-network-option p,#short-network-option button{overflow-wrap:anywhere;white-space:normal}
+#short-network-option ol{padding-inline-start:1.5rem}
 </style>
 <main><header><span class="kicker">翻譯翻譯 · 設備手冊工具</span><h1><button id="title-surprise-trigger" type="button" aria-haspopup="dialog">離線翻譯整份設備文件</button></h1><p class="lede">英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。</p></header>
 
@@ -63,6 +66,17 @@ body:has(#title-surprise[open]){overflow:hidden}
 </details>
 <div class="result"><h2>翻譯結果</h2><p id="status" role="status" aria-live="polite">確認瀏覽器功能中…</p>
 <div class="controls" aria-label="主要翻譯操作"><button id="go" hidden disabled>開始／繼續翻譯</button><button id="stop" hidden disabled>暫停</button><button id="save" class="primary" disabled aria-describedby="main-export-help">下載譯稿（原格式）</button></div><p id="main-export-help" class="lede">下載保留原檔格式的譯稿；只想閱讀可直接看下方預覽。</p>
+<details id="short-network-option" class="secondary-tools" hidden>
+<summary>補譯這份文件的短句（可選連網）</summary>
+<p>只有按下確認，MyMemory 才會收到下列英文短句。原檔、檔名及圖片留在本機。不確定可否外送，或包含姓名、機密、內部資料時，請不要按。</p>
+<ol id="short-network-list"></ol>
+<div class="controls">
+<button type="button" id="short-network-start">確認這些短句可外送，交給 MyMemory 補譯</button>
+<button type="button" id="short-network-cancel" hidden>停止這次連網補譯</button>
+<button type="button" id="short-network-remove" hidden>清除連網草稿</button>
+</div>
+<p id="short-network-status" role="status" aria-live="polite"></p><ol id="short-network-drafts"></ol>
+</details>
 <details id="result-more" class="secondary-tools"><summary>其他下載與工作工具</summary>
 <p class="lede">需要中英對照、排版檢查，或中途存檔時再展開。</p>
 <div class="tool-actions">
