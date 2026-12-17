@@ -62,3 +62,11 @@ export function getPdfDirectPreview(job,page,allocate){
  return value.promise;
 }
 export function clearPdfDirectPreview(job){if(job)directFrames.delete(job);}
+
+// Manual page-step changes sequencing, not the provenance required for paper.
+export async function loadPageStepFigurePreview(job,{standardDefaults,fullSopOffline,reviewedFigures}){
+ if(fullSopOffline||!standardDefaults||!job.doc?.publicManual||job.doc.scannedPages?.length)return;
+ const verified=await reviewedFigures();
+ if(verified.wordmarks.size)
+  job.verifiedFigurePreview=new Map([...verified.wordmarks].map(([p,m])=>[p,{imageAnchor:m.anchor,verifiedWordmark:true}]));
+}

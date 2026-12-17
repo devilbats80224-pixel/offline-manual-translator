@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {imageTextCandidates} from '../src/ocr-coverage.mjs';
-import {keepImageReading,imageReviewReport,imageReviewNotice,noConfirmedImageText} from '../src/image-review.mjs';
+import {keepImageReading,pendingImageReview,imageReviewReport,imageReviewNotice,noConfirmedImageText} from '../src/image-review.mjs';
 import {makeWorkspace,readWorkspace,readReceipt} from '../src/workspace.mjs';
 import {packRepeat,inflateRepeat} from '../src/repeat-cache.mjs';
 const page=(p,lines,imageReview)=>({label:'PDF 第 '+p+' 頁 · 圖片辨識待校（0 段）',lines,result:lines,review:true,caution:false,...(imageReview?{imageReview}:{})});
@@ -30,4 +30,17 @@ test('legacy warning survives the empty sentinel but a real empty section does n
  assert.equal(keepImageReading(old),true);
  assert.deepEqual(imageReviewReport(readReceipt([blank,old])).map(x=>[x.page,x.uncertain]),[[4,9]]);
  assert.throws(()=>readReceipt([page(1,[],{images:1,labels:0,uncertain:0,untranslated:1})]),/圖片辨識狀態/u);
+});
+
+test('coverage distinguishes missing raster scans from an explicitly completed empty/verified graphic',()=>{
+ const doc={sections:[0,1,2,3],publicFigurePages:[2,4,1],illustratedPages:[2],scannedPages:[]};
+ const completed=page(2,[noConfirmedImageText],{images:3,labels:0,uncertain:0,untranslated:0});
+ const unresolved=page(4,['Press F11'],{images:1,labels:1,uncertain:0,untranslated:0,unplaced:1});
+ const missing=pendingImageReview(doc,[completed,unresolved]);
+ assert.deepEqual(missing,[1]);
+ assert.deepEqual(pendingImageReview(doc,[completed,completed,unresolved]),[1,2]);
+ assert.deepEqual(pendingImageReview({sections:doc.sections},[]),[]);
+ const state=imageReviewReport([completed,unresolved],missing);
+ assert.deepEqual(state.map(x=>[x.page,x.state]),[[1,'image-ocr-not-run'],[4,'image-ocr-review']]);
+ assert.match(imageReviewNotice(state),/尚未辨識：第 1 頁.*未放回圖上.*第 4 頁/u);
 });
