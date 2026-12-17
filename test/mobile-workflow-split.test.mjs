@@ -46,3 +46,17 @@ test('iPhone coverage partitions into independent pinned lanes without weakening
  assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile\][\s\S]*test "\$MOBILE_RESULT" = success/u);
  assert.match(workflow,/pages-deploy:\s*\n\s+name: Deploy verified GitHub Pages\s*\n\s+needs: \[bundle, browser, offline-regression\]/u);
 });
+
+test('macOS desktop stays native on the same major version and runs every previous desktop assertion',()=>{
+ const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
+ assert.match(desktop,/\{platform: macOS, runner: macos-26-intel\}/u);
+ assert.ok(desktop.includes("if: matrix.platform == 'macOS'"));
+ for(const probe of ['RUNNER_OS','RUNNER_ARCH','sw_vers -productVersion',"process.platform!=='darwin'","process.arch!=='x64'"])
+  assert.ok(desktop.includes(probe),'native host receipt must verify '+probe);
+ assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
+ assert.match(desktop,/name: offline-html\s+path: dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install chromium/u);
+ for(const file of ['hosted-smoke.mjs','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs','reused-maintenance-smoke.mjs',
+  'pdf-bounded-white-prefix-browser.mjs','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs',
+  'scoped-shared-reuse-render-smoke.mjs','public-catalog-smoke.mjs','durable-vetted-browser.mjs'])
+  assert.ok(desktop.includes('node test/'+file),'retains actual desktop test '+file);
+});

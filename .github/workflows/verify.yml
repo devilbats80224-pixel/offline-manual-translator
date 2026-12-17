@@ -66,7 +66,7 @@ jobs:
       matrix:
         include:
           - {platform: Windows, runner: windows-latest}
-          - {platform: macOS, runner: macos-latest}
+          - {platform: macOS, runner: macos-26-intel}
           - {platform: Linux, runner: ubuntu-24.04}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 17
@@ -87,6 +87,14 @@ jobs:
       - name: Verify the same built HTML on every OS
         id: integrity
         run: node scripts/verify-dist.mjs
+      - name: Verify native macOS Desktop runner identity
+        if: matrix.platform == 'macOS'
+        run: |
+          set -euo pipefail
+          major="$(sw_vers -productVersion)"
+          printf 'Native desktop runner: OS=%s version=%s arch=%s; expected macOS 26 x64.\n' "$RUNNER_OS" "$major" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 && "$major" == 26.* ]]
+          node -e "if(process.platform!=='darwin'||process.arch!=='x64')process.exit(1)"
       - name: Set up Chromium
         id: chromium
         run: |
