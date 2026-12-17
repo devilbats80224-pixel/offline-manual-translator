@@ -329,6 +329,18 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   // Translate the attached clause intact, then render its address without inference.
   const figureIds=String.raw`\d+[a-z]?(?:\s*(?:&|and|,|[-–])\s*\d+[a-z]?)*`;
   const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
+  // A complete address contains no equipment action. Rebuild the figure
+  // identifier from source spans; never ask the model to repeat markers.
+  const address=source.trim();
+  const figureWord=String.raw`fig(?:ure)?s?\.?\s+`;
+  const bareAddress=address.match(new RegExp('^'+figureWord+'('+figureIds+')([:.]?)$', 'iu'));
+  const linkAddress=address.match(new RegExp('^(\\()?\\s*(?:see|refer to)\\s+'+figureWord+'('+figureIds+')\\s*(\\))?([.]?)$', 'iu'));
+  const immutableIds=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、');
+  if(bareAddress)return {text:'圖 '+immutableIds(bareAddress[1])+bareAddress[2],caution,review:false,untranslated:false};
+  if(linkAddress&&Boolean(linkAddress[1])===Boolean(linkAddress[3])){
+    const result='見圖 '+immutableIds(linkAddress[2]);
+    return {text:(linkAddress[1]?'（'+result+'）':result)+(linkAddress[4]?'。':''),caution,review:false,untranslated:false};
+  }
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
     const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
@@ -357,7 +369,15 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const contextual=contextualDataRetryRequest(source,terms,spans);
   const raw=await call(input);
   const whole=alignWholeSentence(raw,spans);
-  const primaryIssues=whole===null?['protected-anchor-unmatched']:translationIssues(source,whole,fromPage);
+  const failedDraftReason=()=>{
+    if(typeof raw!=='string'||!raw.trim())return 'draft-empty';
+    if(leakedMarker(raw)||badRepeat(raw))return 'protected-anchor-unmatched';
+    const comparable=text=>text.trim().replace(/\s+/gu,' ').toLowerCase();
+    if(!/\p{Script=Han}/u.test(source)&&[source,input].some(x=>comparable(x)===comparable(raw)))return 'draft-source-echo';
+    if(!/\p{Script=Han}/u.test(raw))return 'draft-no-target-script';
+    return 'protected-anchor-unmatched';
+  };
+  const primaryIssues=whole===null?[failedDraftReason()]:translationIssues(source,whole,fromPage);
   if(contextual&&whole!==null&&!acceptsContextualDataRetry(contextual,whole))primaryIssues.push('data-intent-unverified');
   const scanLimit=readScanStepHeightContract(source);
   if(scanLimit){
