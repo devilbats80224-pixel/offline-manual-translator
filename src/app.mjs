@@ -349,6 +349,8 @@ async function loadVettedMemory({mergeSession=false,recoverTimeout=false,retryOp
 let learning=learningOption.checkbox.checked?loadOptIn(learningKey,readLearningQueue):[],learningDirty=false;
 const learningLabels={
  'unknown-identifier':'識別碼／料號待確認', 'protected-anchor-unmatched':'術語或識別碼對不上',
+ 'draft-empty':'引擎沒有輸出','draft-source-echo':'引擎原樣回傳英文','draft-no-target-script':'引擎輸出無可驗的中文',
+
  'missing-condition':'前置條件需確認', 'number-mismatch':'數字需核對',
  'changed-trademark':'品牌名稱需確認','whole-sentence-unverified':'句意無法確認',
 };
