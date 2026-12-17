@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 
 function offlineSopBundle(html,mode){
  let count=0, roots=0;
- const bridge=html.replace(/<html(?=\s)/u,()=>{roots++;return '<html data-sop-'+mode+'-bridge="v1"';})
+ const bridge=html.replace(/<html(?=\s)/u,()=>{roots++;return '<html data-sop-'+mode+'-bridge="v1"'+(mode==='full'?' data-sop-region-bridge="verified-v1"':'');})
   .replace(/connect-src [^;"<>]+;/u,()=>{count++;return 'connect-src blob: data:;';});
  if(count!==1||roots!==1||!bridge.slice(0,2000).includes('Content-Security-Policy'))throw Error('Local-only SOP policy not applied');
  return bridge;
