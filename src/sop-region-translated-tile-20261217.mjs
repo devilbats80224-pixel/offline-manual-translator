@@ -28,13 +28,15 @@ export function composeTextTile(crop,translated,source,proof){
    ink++;
   }
   if(diff)erased++;
-  // PDF raster and viewer canvases use different scales. Cover the source
-  // glyph's anti-aliased fringe with a tiny disk, never the selection rectangle.
+  // The one-line ownership checks still cover the entire original crop.
+  // A few *blank* pixels outside the OCR ink envelope can be safely painted:
+  // the live canvas uses a different sampling grid, especially LCD text.
+  // Actual source ink outside that envelope remains a hard rejection above.
   let fringe=false;
-  if(allowed&&!diff&&!alpha){
-   for(let dy=-3;dy<=3&&!fringe;dy++)for(let dx=-3;dx<=3;dx++){
+  if(!diff&&!alpha&&x>x0-5&&x<x1+5&&y>y0-5&&y<y1+5&&x>0&&y>0&&x<w-1&&y<h-1){
+   for(let dy=-5;dy<=5&&!fringe;dy++)for(let dx=-5;dx<=5;dx++){
     const u=x+dx,v=y+dy;
-    if(dx*dx+dy*dy>9||u<x0||u>=x1||v<y0||v>=y1)continue;
+    if(dx*dx+dy*dy>25||u<x0||u>=x1||v<y0||v>=y1)continue;
     if(crop.data[(v*w+u)*4]!==rgb[0]){fringe=true;break;}
    }
   }
