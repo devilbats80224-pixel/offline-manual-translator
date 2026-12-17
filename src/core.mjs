@@ -1,14 +1,15 @@
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
-import {isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
+import {renderScopedHomeSentence,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {readSupplyLabel,readCleaningCaption,renderCleaningGrammar} from './supply-labels.mjs';
-import {readNarrativeZh} from './narrative-zh.mjs';
+import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
+import {readNarrativeZh,readSharedConsumableOutcome} from './narrative-zh.mjs';
 import {readProcedureZh,readCassetteFeedLimit,isCassetteFeedLimitStatement,readWaferTransferAfter} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
 export const choices = {sourceLanguage:'en',targetLanguage:'zh-Hant'};
@@ -250,7 +251,7 @@ function retrySentenceCase(input,spans){
  });
  return changed>=3&&candidate!==input?candidate:null;
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null}={}) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
@@ -264,6 +265,10 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
      ||/^[A-Z][A-Z\d-]{1,32}[®™℠]\s+[A-Z\d][A-Z\d-]{0,12}\s+to be removed from\.$/iu.test(fragment)){
     return {text:source,caution:true,review:true,untranslated:true,issue:'incomplete-photo-instruction'};
   }
+  const rinse=readVerifiedRinseOutcome(source);
+  if(rinse)return {text:rinse[0],caution:false,review:false,verifiedProcedure:true};
+  const home=renderScopedHomeSentence(source,documentScope);
+  if(home)return home;
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
   // Selecting a recognized tab is navigation, not permission to submit a
@@ -287,6 +292,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(chamberTitle&&!translationIssues(source,chamberTitle,fromPage).length)
     return {text:chamberTitle,caution:false,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
+  const sharedOutcome=(fromPage||documentMaintenanceContext||chamberScope)?readSharedConsumableOutcome(source):null;
+  if(sharedOutcome)return {text:sharedOutcome,caution:false,review:false,verifiedProcedure:true};
   const narrative=readNarrativeZh(source);
   if(narrative)return {text:narrative,caution,review:false};
   // A tightly defined prohibition preserves both the action and the prerequisite.
@@ -438,6 +445,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
 // Revalidate saved PDF procedure text independently, without a model. Do
 // not trust a snapshot to label arbitrary operation prose as verified.
 export async function verifySavedProcedure(source,candidate,terms,options={}){
+ const rinse=readVerifiedRinseOutcome(source);
+ if(rinse)return rinse.includes(candidate);
  if(readScanStepHeightContract(source))
    return verifyCanonicalScanStepHeight(source,candidate)&&!translationIssues(source,candidate,options.maintenanceContext).length;
  try{

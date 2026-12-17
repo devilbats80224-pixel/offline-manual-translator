@@ -62,11 +62,12 @@ photoresist = 光阻
 plasma = 電漿
 tantalum nitride = 氮化鉭
 wafer = 晶圓
+wafers = 晶圓
 wafer breakage = 晶圓破片
 broken wafer = 晶圓破片
 
 # Chamber、真空、搬送
-Chamber = Chamber
+Chamber = 腔室
 Degas Heater = 除氣加熱器
 Degas Chamber = 除氣腔室
 degassing chamber = 除氣腔室

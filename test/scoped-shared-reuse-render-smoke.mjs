@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import {createReadStream,statSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {chromium,expect} from '@playwright/test';
+import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
+
+const file=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
+const key='paperflow.verified-automatic-sentences.v1';
+const title='Title: P5000 Chamber A - TEOS';
+const axis='4.3.7 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.';
+const target='4.3.7 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
+const wiper='MiraWIPES® are the key step for defect reduction and improved tool recovery';
+const outcome='使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。';
+const tolerance='± 0.870 nm';
+const fixture=async(label,heading,rows,shift=0)=>{
+ const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),p=pdf.addPage([1200,500]);
+ pdf.setTitle(label);
+ [heading,'Preventive maintenance procedure',...rows].forEach((text,i)=>p.drawText(text,{x:64+shift,y:450-i*38,size:15,font}));
+ p.drawRectangle({x:115,y:80,width:150,height:62,color:rgb(.19,.51,.8)});
+ p.drawLine({start:{x:290,y:70},end:{x:460,y:100},thickness:2,color:rgb(.17,.43,.27)});
+ return {name:label+'.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())};
+};
+const first=await fixture('first-synthetic',title,[axis,wiper,tolerance]);
+const second=await fixture('second-synthetic','P5000 Chamber A TEOS SOP',[axis,wiper,tolerance],13);
+const foreign=await fixture('different-equipment','AMAT P5000 PE-CVD SOP',[axis,'Press the Home button.']);
+assert.notEqual(Buffer.compare(first.buffer,second.buffer),0);
+const server=createServer((req,res)=>{
+ if(req.method!=='GET'||req.url!=='/')return res.writeHead(404).end();
+ res.writeHead(200,{'content-type':'text/html; charset=utf-8','content-length':statSync(file).size});createReadStream(file).pipe(res);
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+server.address().port+'/';
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+try{
+ const c=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});
+ const attempts=[];
+ await c.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===url?r.continue():(attempts.push(r.request().method()),r.abort()));
+ await c.addInitScript(()=>{
+  const Native=Worker;window.knownModelQueries=[];
+  window.Worker=function(url,options){
+   if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
+   return {onmessage:null,onerror:null,terminate(){},postMessage(m){
+    if(m.type==='translate')window.knownModelQueries.push(m.text);
+    // Cannot produce a translation; in-scope rendering and memory must be real.
+    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value:m.type==='prepare'?true:'unverified output'}}));
+   }};
+  };
+  window.Worker.prototype=Object.create(Native.prototype);
+ });
+ let page=await c.newPage();
+ async function load(input){
+  await page.locator('#file').setInputFiles(input);
+  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:55000});
+  await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:15000});
+ }
+ async function assertions(){
+  for(const zh of [target,outcome,tolerance])await expect(page.locator('#results')).toContainText(zh);
+  const model=await page.evaluate(()=>window.knownModelQueries);
+  assert.ok(model.every(x=>!/Home all Robot Axes|are the key step for defect reduction|0\.870 nm/iu.test(x)),JSON.stringify(model));
+ }
+ const imageReady=(id,full)=>page.locator('#'+id+'[data-ready="true"]'+(full?'[data-images-ready="true"]':'')).waitFor({timeout:25000});
+ async function verifyPixels(left,right){
+  const pixel=await page.evaluate(([l,r])=>{
+   const a=document.getElementById(l),b=document.getElementById(r);
+   if(a.width!==b.width||a.height!==b.height)return null;
+   const x=a.getContext('2d').getImageData(0,0,a.width,a.height).data,y=b.getContext('2d').getImageData(0,0,b.width,b.height).data;
+   let changedHome=0,changedNarrative=0,changedTolerance=0,changedArt=0;
+   for(let i=0;i<x.length;i+=4){
+    if(x[i]===y[i]&&x[i+1]===y[i+1]&&x[i+2]===y[i+2]&&x[i+3]===y[i+3])continue;
+    const yy=Math.floor((i/4)/a.width)/a.height,xx=((i/4)%a.width)/a.width;
+    if(yy>.20&&yy<.27)changedHome++;
+    if(yy>.27&&yy<.35)changedNarrative++;
+    if(yy>.35&&yy<.44)changedTolerance++;
+    if(xx<.40&&yy>.67&&yy<.93)changedArt++;
+   }
+   return {changedHome,changedNarrative,changedTolerance,changedArt};
+  },[left,right]);
+  assert.ok(pixel&&pixel.changedHome>10&&pixel.changedNarrative>10&&pixel.changedArt===0&&pixel.changedTolerance===0,JSON.stringify(pixel));
+  return pixel;
+ }
+ await page.goto(url,{timeout:55000});await load(first);await assertions();
+ await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'{}').rows?.some(q=>q.translation.includes('所有機器人軸歸原點')),key,{timeout:12000});
+ const stored=await page.evaluate(k=>localStorage.getItem(k),key);
+ assert.ok(stored&&!stored.includes(axis)&&!stored.includes('first-synthetic'));
+ await page.close();page=await c.newPage();await page.goto(url,{timeout:55000});
+ await load(second);await assertions();
+ await expect(page.locator('#progress')).toHaveAttribute('data-auto-memory-hits',/^[1-9][0-9]*$/u);
+ await imageReady('pdf-compare-stage',true);
+ const preview=await verifyPixels('pdf-compare-before','pdf-compare-after');
+ const [download]=await Promise.all([page.waitForEvent('download',{timeout:35000}),page.locator('#save').click()]);
+ const bytes=await readFile(await download.path());assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
+ await page.locator('#finished-pair summary').click();
+ await page.locator('#pair-source').setInputFiles(second);
+ await page.locator('#pair-translation').setInputFiles({name:'independent-output.pdf',mimeType:'application/pdf',buffer:bytes});
+ await page.locator('#pair-open').click();await imageReady('pair-stage',false);
+ const exportPixels=await verifyPixels('pair-before','pair-after');
+ await page.close();page=await c.newPage();await page.goto(url,{timeout:55000});await load(foreign);
+ await expect(page.locator('#progress')).toHaveAttribute('data-auto-memory-hits','0');
+ await expect(page.locator('#results')).not.toContainText(target);
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),stored,'foreign/ambiguous result cannot grow reusable memory');
+ assert.deepEqual(attempts,[]);
+ console.log(JSON.stringify({preview,exportPixels,contextHitAcrossDistinctPDFs:true,foreignScopeNoHit:true,verifiedTargetModelCalls:0,outside:attempts.length}));
+}finally{await browser.close();server.closeAllConnections();server.close();}

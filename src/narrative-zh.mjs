@@ -8,8 +8,16 @@ const quantities={
 };
 const actions={'remove all residue':'清除所有殘留物','remove all dust':'清除所有粉塵'};
 const reasons={'efficient tool performance':'維持機台的運作效率','stable equipment operation':'讓設備穩定運作'};
-export function readNarrativeZh(text){
- const t=text.trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
+const normalize=text=>text.trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
+export function readSharedConsumableOutcome(text){
+ // Descriptive supplier sentence repeated across independently checked
+ // manuals; its meaning does not depend on the equipment's chamber.
+ const wiper=normalize(text).match(/^(MiraWIPES®?) are the key step for defect reduction and improved tool recovery$/iu);
+ return wiper?'使用高纖無塵布（'+wiper[1]+'）是減少缺陷並改善復機的關鍵步驟。':null;
+}
+export function readNarrativeZh(text,{maintenanceContext=false}={}){
+ const t=normalize(text);
+ if(maintenanceContext){const shared=readSharedConsumableOutcome(text);if(shared)return shared;}
  const r=t.match(/^it is common for different ([a-z]+) to have different levels of ([\w -]+?),? but (?:it is )?important to ([\w -]+?) for ([\w -]+?)(?: \(see (?:fig(?:ure)?s?\.?\s+)(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,3})\))?$/iu);
  if(!r)return null;
  const [where,measure,action,why]=[scopes,quantities,actions,reasons].map((d,i)=>d[r[i+1].toLowerCase()]);

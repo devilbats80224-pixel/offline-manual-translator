@@ -110,7 +110,10 @@ test('Taiwanese fab wording keeps English labels and distinguishes focus from fo
   }
   assert.equal(protect('Focus',litho).seq[0][1],'對焦（Focus）');
   assert.equal(protect('Photolithography',litho).seq[0][1],'微影（Photolithography）');
-  assert.equal(protect('Chamber',fab).seq[0][1],'Chamber');
+  initKnownSemantic('Chamber','腔室（Chamber）');
+  initKnownSemantic('Wafer','晶圓（Wafer）');
+  initKnownSemantic('Wafers','晶圓（Wafers）');
+  function initKnownSemantic(source,want){for(const terms of [fab,litho])assert.equal(protect(source,terms).seq[0][1],want);}
 });
 
 test('manufacturer and product caption never turn into gibberish or PVC',async()=>{
