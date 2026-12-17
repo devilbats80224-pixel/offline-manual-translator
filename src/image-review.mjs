@@ -40,8 +40,17 @@ export function keepImageReading(section){
  const {labels,uncertain,untranslated}=imageReviewOf(section);
  return labels>0||uncertain>0||untranslated>0;
 }
-export function imageReviewReport(sections=[]){
- return sections.flatMap(section=>{
+// Having no OCR result is not evidence that the raster contains no text. Match
+// actual page receipts by their page id, not just section count or position.
+export function pendingImageReview(doc,sections=[]){
+ const pages=new Set([...(doc?.publicFigurePages??[]),...(doc?.illustratedPages??[]),...(doc?.scannedPages??[])]);
+ const recorded=new Map();
+ for(const section of sections){const p=pageNumber(section);recorded.set(p,(recorded.get(p)??0)+1);}
+ return [...pages].filter(p=>Number.isInteger(p)&&p>0&&p<=(doc?.sections?.length??0)&&recorded.get(p)!==1)
+  .sort((a,b)=>a-b);
+}
+export function imageReviewReport(sections=[],pending=[]){
+ return [...pending.map(page=>({page,state:'image-ocr-not-run',reason:'此頁有圖片，但沒有完成辨識的紀錄；不能算整頁已完整翻譯。'})),...sections.flatMap(section=>{
    const page=pageNumber(section);
    if(!Number.isSafeInteger(page)||page<1)return [];
    const {uncertain,untranslated,unplaced=0}=imageReviewOf(section);
@@ -49,9 +58,14 @@ export function imageReviewReport(sections=[]){
    return [{page,state:'image-ocr-review',uncertain,untranslated,
      ...(unplaced?{unplaced}:{}),
      reason:unplaced?'部分圖中文字已有譯文，但尚未放回圖上；不算已完成翻譯。':'圖中文字辨識或翻譯尚未確認，已保留原圖；不算已完成翻譯。'}];
- });
+ })];
 }
 export function imageReviewNotice(report){
+ const pending=report.filter(r=>r.state==='image-ocr-not-run');
+ if(pending.length){
+  const more=imageReviewNotice(report.filter(r=>r.state!=='image-ocr-not-run'));
+  return '圖字尚未辨識：第 '+pending.map(r=>r.page).join('、')+' 頁。'+(more?' '+more:'');
+ }
  if(report.some(r=>r.unplaced))return report.length+' 頁圖中文字尚未確認或未放回圖上：第 '+report.map(r=>r.page).join('、')+' 頁。原圖已保留。';
  return report.length?report.length+' 頁圖中文字尚未確認：第 '+report.map(r=>r.page).join('、')+' 頁。原圖已保留。':'';
 }

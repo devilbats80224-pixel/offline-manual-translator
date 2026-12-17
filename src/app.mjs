@@ -24,7 +24,7 @@ import {chamberContexts,detectDocumentChamber} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
-import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDisposition} from './image-review.mjs';
+import {noConfirmedImageText,keepImageReading,imageReviewReport,pendingImageReview,imageReviewNotice,imagePlacementDisposition} from './image-review.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
@@ -718,7 +718,9 @@ function setButtons(){
   $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
   $('pdf-compare-open').disabled=loading||!previewReadyCount(current);
   if(compareJob===current)syncPdfPreviewOptions(current);
-  $('save').disabled=loading||!finished(current)||awaitingImages(current);$('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
+  const pendingFigures=pendingImageReview(current?.doc,current?.imageSections);
+  $('save').textContent=!pendingFigures.length?'下載譯稿（原格式）':__LITE__?'下載圖字未辨識草稿':'先辨識圖字，再下載譯稿';
+  $('save').disabled=loading||!!running||!finished(current)||awaitingImages(current);$('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
   $('file').disabled=memoryPending||loading||!!running||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
   $('ocr').hidden=__LITE__;
@@ -806,7 +808,8 @@ function showImageProgress(j){
  $('ocr-progress').value=scanned;
  $('ocr-count').textContent='圖片頁面 '+scanned+' / '+total+(scanned>emitted?'（已整理譯文 '+emitted+' 頁）':'');
 }
-const reportFor=j=>[...(j?.layout??[]),...imageReviewReport(j?.imageSections)];
+const imageReportFor=j=>imageReviewReport(j?.imageSections,pendingImageReview(j?.doc,j?.imageSections));
+const reportFor=j=>[...(j?.layout??[]),...imageReportFor(j)];
 function showCurrent(){
   const j=current;
   if(compareJob&&compareJob!==j)closeComparison();
@@ -826,7 +829,7 @@ function showCurrent(){
   showLayoutResult(j);
 }
 function showLayoutResult(j){
-  const layout=j?.layout??[], imageReport=imageReviewReport(j?.imageSections);
+  const layout=j?.layout??[], imageReport=imageReportFor(j);
   const showReport=layout.length||imageReport.length;
   $('layout-report').hidden=!showReport;
   $('layout-download-option').hidden=$('layout-report').hidden;
@@ -1742,7 +1745,7 @@ function appendImageSection(j,section){
  }
  offerProgressivePreview(j);
 }
-async function translateImages(j,prefetch=null){
+async function translateImages(j,prefetch=null,{finishForExport=false}={}){
   if(__LITE__||loading||running||!j?.doc?.scanIllustrations)return;
   const stamp=activeGlossary(j);
   let terms;try{terms=termsFor(j,stamp);}catch(e){status(e.message,true);return;}
@@ -1752,7 +1755,7 @@ async function translateImages(j,prefetch=null){
   cancelled=false;halt=new AbortController();running=j;redraw();
   try{
     const total=j.doc.sections.length, start=j.imageSections.length+1;
-    const last=$('page-step').checked?start:total;
+    const last=$('page-step').checked&&!finishForExport?start:total;
     const consume=async(index,data)=>{
         if(cancelled)return;
         if(data.savedSection){
@@ -1815,11 +1818,19 @@ async function translateImages(j,prefetch=null){
 $('ocr').onclick=async()=>{const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
 $('ocr-save').onclick=()=>{const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
-  const j=current;if(!finished(j)||awaitingImages(j)||loading)return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
+  const j=current;if(!finished(j)||awaitingImages(j)||loading||running)return;
+  if(!__LITE__&&pendingImageReview(j.doc,j.imageSections).length){
+    await translateImages(j,null,{finishForExport:true});
+    if(!cancelled)await saveHistory(j);
+    // Do not download while newly detected or unplaced figure text is being
+    // reported. The next explicit click can export the labeled result.
+    return;
+  }
+  loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
   try{
     const out=await exportResult(j);j.overflow=out.overflow??[];j.layout=out.layout??[];
     const ext=j.file.name.split('.').at(-1).toLowerCase();
-    const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
+    const imageNotice=imageReviewNotice(imageReportFor(j));
     const gaps=untranslatedParagraphs(j.sections);
     const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':gaps.length?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
     // The visible layout report belongs to this download, not to the later IndexedDB commit.
