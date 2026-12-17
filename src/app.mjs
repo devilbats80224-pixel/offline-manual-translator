@@ -289,7 +289,7 @@ function loadOptIn(key,parse){
 }
 const memoryOption=storageOption('memory-enabled',memoryKey,{defaultEnabled:true}), learningOption=storageOption('learning-collect',learningKey);
 let corrections=[],automaticMemory=[],memoryPending=!fullSopOffline&&memoryOption.checkbox.checked;
-let memoryBootstrap=Promise.resolve(),memoryEpoch=0;
+let memoryBootstrap=Promise.resolve(),memoryEpoch=0,memoryNeedsRetry=false;
 function legacyVettedPayload(){
  const get=key=>{try{return localStorage.getItem(key)??'';}catch{return '';}};
  return {corrections:get(memoryKey),automatic:get(automaticMemoryKey)};
@@ -312,11 +312,12 @@ async function memoryProtection(){
  $('memory-durability').textContent=fullSopOffline?'':persisted?'已取得瀏覽器持久儲存保護。清除網站資料仍會移除。':
  '保存於這個瀏覽器。清除網站資料、私密瀏覽結束，或瀏覽器回收空間時可能遺失。';
 }
-async function loadVettedMemory({mergeSession=false}={}){
+async function loadVettedMemory({mergeSession=false,recoverTimeout=false}={}){
  const epoch=++memoryEpoch;
  try{
   const next=await vettedMemory.start();
-  if(epoch!==memoryEpoch||!memoryOption.checkbox.checked)return;
+  if(epoch!==memoryEpoch||!memoryOption.checkbox.checked)return false;
+  memoryNeedsRetry=false;
   const prior=next.data.corrections?readCorrections(next.data.corrections):[];
   if(!next.cleared&&mergeSession&&corrections.length){
    corrections=mergeCorrections(prior,corrections);
@@ -328,8 +329,13 @@ async function loadVettedMemory({mergeSession=false}={}){
    $('profile').value=lastPreset=preset;$('terms').value=terms;
   }
   $('memory-status').textContent='已讀回瀏覽器的本機詞句記憶。';
- }catch{
-  if(epoch===memoryEpoch)$('memory-status').textContent='本機詞句記憶無法確認，這次仍可翻譯，但不能保證關閉後保留。';
+  return !next.cleared;
+ }catch(error){
+  if(epoch===memoryEpoch){
+   memoryNeedsRetry=!recoverTimeout&&error?.name==='TimeoutError';
+   $('memory-status').textContent='本機詞句記憶無法確認，這次仍可翻譯，但不能保證關閉後保留。';
+  }
+  return false;
  }finally{if(epoch===memoryEpoch){memoryPending=false;localCache.clear();setButtons();}}
 }
 let learning=learningOption.checkbox.checked?loadOptIn(learningKey,readLearningQueue):[],learningDirty=false;
@@ -396,11 +402,12 @@ memoryOption.checkbox.onchange=()=>{
  memoryOption.write();
  if(memoryOption.checkbox.checked){
   memoryPending=true;setButtons();memoryBootstrap=loadVettedMemory({mergeSession:true});
- }else {memoryEpoch++;automaticMemory=[];refreshMemory();$('memory-status').textContent='停止自動句庫及跨次保存；要刪掉既有資料請按清除。';}
+ }else {memoryEpoch++;memoryNeedsRetry=false;automaticMemory=[];refreshMemory();$('memory-status').textContent='停止自動句庫及跨次保存；要刪掉既有資料請按清除。';}
 };
 $('memory-clear').onclick=async()=>{
  if(fullSopOffline||memoryPending||loading)return;
  // Revoke synchronously before an in-flight paired draft can be published.
+ memoryEpoch++;memoryNeedsRetry=false;
  corrections=[];automaticMemory=[];localCache.clear();$('terms').value=defaultTerms($('profile').value);
  memoryPending=true;setButtons();
  memoryBootstrap=(async()=>{
@@ -1356,7 +1363,15 @@ function queuePublicMaintenance(job){
 async function learnFinishedJob(job){
  if(fullSopOffline||!memoryOption.checkbox.checked||!readyDocument(job)||cancelled||$('page-step').checked||
     job.resumed||job.publicResultRevision||!job.autoProposals?.rows.length||!job.automaticScope)return;
- const scope=job.automaticScope,manualScope=memoryScopeFor(job);
+ // The preview is ready. If the initial IndexedDB open timed out, reopen
+ // once now, without delaying extraction or translation. Do not treat a
+ // missing ledger as empty or merge in a different glossary generation.
+ if(memoryNeedsRetry){
+  memoryNeedsRetry=false;
+  if(!await loadVettedMemory({recoverTimeout:true})||!jobs.includes(job)||cancelled||
+     !memoryOption.checkbox.checked||!readyDocument(job)||activeGlossary(job)!==job.glossary)return;
+ }
+ const scope=job.automaticScope,manualScope=memoryScopeFor(job),epoch=memoryEpoch;
  const savedState=automaticMemory;
  const proposals=job.autoProposals.rows.filter(x=>x.scope===scope&&!job.sections[x.page]?.unresolved?.[x.unit]&&
   job.sections[x.page]?.result[x.unit]===x.translation&&!catalogConflict(x.source,job.docConsumables)&&
@@ -1364,9 +1379,10 @@ async function learnFinishedJob(job){
  const terms=termsFor(job),version=activeGlossary(job);
  const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,verify:(source,translation,row)=>
     verifySavedProcedure(source,translation,terms,maintenanceRenderingContext(job.doc,row.page,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope))});
- if(memory===savedState||automaticMemory!==savedState||!jobs.includes(job)||!memoryOption.checkbox.checked||
+ if(memory===savedState||memoryEpoch!==epoch||automaticMemory!==savedState||!jobs.includes(job)||!memoryOption.checkbox.checked||
     cancelled||!readyDocument(job)||job.automaticScope!==scope||memoryScopeFor(job)!==manualScope||activeGlossary(job)!==version)return;
- try{await vettedMemory.save({automatic:serializeAutomaticMemory(memory)});if(memoryOption.checkbox.checked&&automaticMemory===savedState){automaticMemory=memory;refreshMemory();}}
+ try{const allowed=()=>memoryEpoch===epoch&&memoryOption.checkbox.checked&&!cancelled&&jobs.includes(job);
+  await vettedMemory.save({automatic:serializeAutomaticMemory(memory)},{allowed});if(allowed()&&automaticMemory===savedState){automaticMemory=memory;refreshMemory();}}
  catch{/* Manual corrections and the current translation are untouched. */}
 }
 async function runBatch(eligible){

@@ -5,8 +5,8 @@ export function indexedMemoryIO(factory){
   if(!factory){no(Error('IndexedDB unavailable'));return;}
   const probe=factory.open(durableMemoryName,version);
   let failed=false;
-  const fail=()=>{failed=true;no(Error('IndexedDB unavailable'));};
-  const timer=setTimeout(fail,2500);
+  const fail=error=>{failed=true;no(error??Error('IndexedDB unavailable'));};
+  const timer=setTimeout(()=>fail(new DOMException('Timed out opening the local vetted memory.','TimeoutError')),2500);
   probe.onblocked=()=>{clearTimeout(timer);fail();};
   probe.onerror=()=>{clearTimeout(timer);fail();};
   probe.onupgradeneeded=()=>{if(!probe.result.objectStoreNames.contains(store))probe.result.createObjectStore(store);};
@@ -48,10 +48,12 @@ export function createDurableMemory({move,seed,validate}){
    const existing=await move(r=>r===undefined?{version,revision:1,cleared:false,data:validate(seed())}:undefined);
    return read(checked(existing));
   }),
-  save:patch=>enqueue(async()=>{
+  save:(patch,{allowed=()=>true}={})=>enqueue(async()=>{
+   if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
    if(!state)throw Error('Memory not ready');
    try{
     const committed=await move(old=>{
+     if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
      const current=checked(old);
      if(current.revision!==state.revision)throw Error('Memory changed in another tab');
      return {...current,revision:current.revision+1,cleared:false,data:validate({...current.data,...patch})};

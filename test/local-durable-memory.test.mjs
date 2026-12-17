@@ -19,3 +19,23 @@ test('clear creates a tombstone and no stale tab or legacy seed resurrects rows'
  assert.equal(f.read().cleared,true);assert.equal(f.counters().seeds,1);
  await b.save({corrections:'a new explicit correction'});assert.equal(f.read().data.corrections,'a new explicit correction');
 });
+test('a scheduled automatic write checks permission again inside the native update',async()=>{
+ let disk,allow=true,releaseUpdate,entered;
+ const entering=new Promise(r=>{entered=r;});
+ const pause=new Promise(r=>{releaseUpdate=r;});
+ let slow=false;
+ const move=async update=>{
+  if(update){
+   if(slow){entered();await pause;}
+   const candidate=update(structuredClone(disk));
+   if(candidate!==undefined)disk=structuredClone(candidate);
+  }
+  return structuredClone(disk);
+ };
+ const memory=createDurableMemory({move,seed:()=>({automatic:'last valid'}),validate:x=>x});
+ await memory.start();
+ slow=true;
+ const rejected=assert.rejects(memory.save({automatic:'should not persist'},{allowed:()=>allow}),{name:'AbortError'});
+ await entering;allow=false;releaseUpdate();await rejected;
+ assert.equal(disk.data.automatic,'last valid');
+});

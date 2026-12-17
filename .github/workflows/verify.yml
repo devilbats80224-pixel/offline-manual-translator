@@ -204,7 +204,7 @@ jobs:
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
-        run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" 2>&1 | tee memory-mobile.log
+        run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         timeout-minutes: 3

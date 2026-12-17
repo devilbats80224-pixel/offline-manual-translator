@@ -9,9 +9,9 @@ const file=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html
 const bytes=statSync(file).size;
 const source='Once the etch is complete, transfer the wafers back into the cassette.';
 const target='蝕刻完成後，將這些晶圓移回晶圓盒。';
-const key='automatic';
+const key='automatic', slowInit=ios&&process.argv.includes('--slow-vetted-open'), firstOnly=process.argv.includes('--first-and-reopen-only');
 const automaticRows=async page=>JSON.parse(await page.evaluate(readVetted,key)||'{}').rows??[];
-const countRows=async (page,n)=>{const end=Date.now()+10000;while(Date.now()<end){if((await automaticRows(page)).length===n)return;await new Promise(r=>setTimeout(r,150));}throw Error('Expected '+n+' durable verified rows');};
+const countRows=async (page,n)=>{const end=Date.now()+10000;let seen=null;while(Date.now()<end){seen=(await automaticRows(page)).length;if(seen===n)return;await new Promise(r=>setTimeout(r,150));}throw Error('Expected '+n+' durable verified rows; observed '+seen+'. Storage status: '+await page.locator('#memory-status').textContent());};
 async function make(title,marker,{phrase=source,later=null}={}){
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),p=pdf.addPage([800,255]);
  pdf.setTitle(marker);
@@ -44,7 +44,22 @@ try{
  const c=await browser.newContext({...ios?devices['iPhone 13']:android?devices['Pixel 7']:{},serviceWorkers:'block'});
  const outside=[];
  await c.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===link?r.continue():(outside.push(r.request().method()),r.abort()));
- await c.addInitScript(()=>{
+ await c.addInitScript(slowInit=>{
+  if(slowInit&&!localStorage.getItem('synthetic-first-vetted-open-delay')){
+   localStorage.setItem('synthetic-first-vetted-open-delay','on');
+   const nativeOpen=IDBFactory.prototype.open;let delayed=false;
+   IDBFactory.prototype.open=function(name,...args){
+    const q=nativeOpen.call(this,name,...args);
+    if(name==='paperflow-vetted-memory-v1'&&!delayed){
+     delayed=true;
+     window.syntheticFirstVettedOpenDelay=true;
+     Object.defineProperty(q,'onsuccess',{set(fn){
+      q.addEventListener('success',()=>setTimeout(()=>fn.call(q),2900),{once:true});
+     }});
+    }
+    return q;
+   };
+  }
   const Native=Worker;
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
@@ -54,7 +69,7 @@ try{
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);
- });
+ },slowInit);
  let page=await c.newPage();
  let documentLoads=0;
  c.on('request',r=>{if(r.isNavigationRequest()&&r.url()===link)documentLoads++;});
@@ -73,6 +88,7 @@ try{
   await page.waitForFunction(zh=>document.querySelector('#results pre[data-side=translation]')?.textContent.includes(zh),expected,{timeout:15000});
  }
  await translate(one);
+ if(slowInit)assert.equal(await page.evaluate(()=>window.syntheticFirstVettedOpenDelay),true,'Expected to exercise a transient startup IndexedDB timeout');
  await countRows(page,1)
   .catch(cause=>{throw Error('the first finished PDF never wrote a verified reusable sentence',{cause});});
  const initial=await page.evaluate(readVetted,key);
@@ -84,6 +100,8 @@ try{
  await translate(two);
  await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
  assert.equal(await page.evaluate(readVetted,key),initial,'repeat sentence should not add another row');
+ if(firstOnly){assert.equal(outside.length,0);console.log('First durable write and distinct-PDF reuse after close/reopen passed: '+profile);}
+ if(!firstOnly){
  await translate(foreign);
  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0');
  await countRows(page,2);
@@ -108,4 +126,5 @@ try{
  assert.equal(outside.length,0,'the opted-in local sentence storage does not request the network');
  console.log('Two additional equipment scopes saved and reused independent fixtures; mixed page-four modules neither used nor wrote phrases.');
  console.log('A second distinct PDF used the sentence saved after the first; a different module did not.');
+ }
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
