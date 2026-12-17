@@ -135,3 +135,28 @@ export function isPdfTechnicalPhraseContinuation(prior,next){
  if(Math.abs(dx)<=80&&/\bparticle problems$/iu.test(a)&&/^associated with trying to clean with ScotchBrite®?\.?$/iu.test(b))return true;
  return dx>=-4&&dx<=260&&/^as this step is performed more$/iu.test(a)&&/^frequently, the pm will become easier\.?$/iu.test(b);
 }
+
+// A page heading or list entry cannot be the continuation of an open line.
+// The separator after the dot matters: `\b` alone misses “2. Begin”.
+export const startsPdfIndependentRow=text=>/^(?:\d{1,3}(?:\.\d{1,3})*\.(?:\s|$)|[A-Z][.)]\s|[•●])/u.test(text.trim())
+  ||/^(?:step|note|fig(?:ure)?|warning|caution|danger)\b/iu.test(text.trim());
+
+export function isPdfUnfinishedClauseContinuation(prior,next,count){
+ const before=prior.text.trim(),after=next.text.trim();
+ const dy=prior.y-next.y,dx=next.x-prior.x;
+ const aFont=prior.styleRuns?.at(-1)?.fontName,bFont=next.styleRuns?.[0]?.fontName;
+ if(!aFont||aFont!==bFont||!/^[a-z]/u.test(after)||startsPdfIndependentRow(after)||
+    prior.w<100||Math.abs(prior.h-next.h)>2||dy<prior.h*.75||dy>prior.h*1.52)return false;
+ const determiner=/\b(?:the|an|a)$/iu.test(before);
+ const openClause=/\b(?:required|recommended|important|essential|better|possible) that$/iu.test(before);
+ if(Math.abs(dx)<=3){
+  if((determiner||openClause)&&count>=6&&count<8&&next.w>=32&&next.w<=prior.w+36)return true;
+  return count<8&&determiner&&next.w<32&&/^[a-z]{3,26}\.$/u.test(after);
+ }
+ // Hanging-indented simple numbered prose: look for an explicitly unfinished
+ // verification clause rather than guessing from indentation or a manual name.
+ if(count>=6||dx<10||dx>28||next.w<prior.w*.60||next.x+next.w>prior.x+prior.w+9)return false;
+ return /^\d{1,3}\.\s/u.test(before)
+    && /\b(?:check|confirm|ensure|verify)\b[^.!?;:]{0,100}\bthat\s+the\s+[a-z-]+$/iu.test(before)
+    && /^[a-z][a-z-]*\s+(?:won['’]t|can(?:not|['’]t)|should|must|will|would|may|might|is|are|was|were|does|do|has|have)\b/u.test(after);
+}

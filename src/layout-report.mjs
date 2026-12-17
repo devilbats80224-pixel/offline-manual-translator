@@ -1,3 +1,30 @@
+import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
+const plainPdfAtoms=text=>text.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
+
+// Treat complete printed value+unit ranges as layout atoms, without rewriting a
+// single character. Emphasis can change paint style inside an atom, never its
+// break position. Keep explicit line breaks and SKU suffixes out of the rule.
+export function pdfWrapAtoms(text,styleTargets=[]){
+ const protectedRanges=printedEngineeringLiteralRanges(text).filter(([start,end])=>
+  !/[\r\n\u2028\u2029]/u.test(text.slice(start,end))&&!/[A-Za-z0-9][_/.-]$/u.test(text.slice(Math.max(0,start-2),start)));
+ for(const target of new Set(styleTargets)){
+  if(!target)continue;
+  for(let index=text.indexOf(target);index!==-1;index=text.indexOf(target,index+target.length))
+   protectedRanges.push([index,index+target.length]);
+ }
+ if(!protectedRanges.length)return plainPdfAtoms(text);
+ const union=[];
+ for(const range of protectedRanges.sort((a,b)=>a[0]-b[0]||b[1]-a[1])){
+  const previous=union.at(-1);
+  if(previous&&range[0]<previous[1])previous[1]=Math.max(previous[1],range[1]);
+  else union.push(range);
+ }
+ const atoms=[];let start=0;
+ for(const [left,right] of union){
+  atoms.push(...plainPdfAtoms(text.slice(start,left)),text.slice(left,right));start=right;
+ }
+ return atoms.concat(plainPdfAtoms(text.slice(start)));
+}
 // The PDF exporter passes the actual glyph-width measurement from its canvas.
 export function estimatedLines(glyphs, width, measure){
   if(!glyphs.length)return 0;
