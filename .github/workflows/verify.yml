@@ -97,7 +97,10 @@ jobs:
           fi
       - name: Run cold offline files and hosted subpath
         id: browser
-        run: set -o pipefail; (node test/hosted-smoke.mjs && node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs && node test/reused-maintenance-smoke.mjs) 2>&1 | tee browser-summary.log
+        run: set -o pipefail; (node test/hosted-smoke.mjs && node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs && node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs) 2>&1 | tee browser-summary.log
+      - name: Verify caution-preserving scan-limit painting and PDF readback
+        id: scan-limit-render
+        run: set -o pipefail; node test/pdf-verified-scan-step-render-smoke.mjs 2>&1 | tee scan-limit-render.log
       - name: Verify catalog reuse on desktop
         id: catalog
         run: |
@@ -111,11 +114,17 @@ jobs:
           CHROMIUM: ${{ steps.chromium.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
+          SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、案例 %s。\n' "$INTEGRITY" "$CHROMIUM" "$BROWSER"
-            if [[ "$CATALOG" == failure && -f catalog-desktop.log ]]; then
+            if [[ "$SCAN_LIMIT" == failure && -f scan-limit-render.log ]]; then
+              echo '預期：嚴格比較限制以原位中文呈現、圖形像素不變、不同語意保留原文；實際的首次失敗階段見下。'
+              echo '~~~text'
+              tail -35 scan-limit-render.log
+              echo '~~~'
+            elif [[ "$CATALOG" == failure && -f catalog-desktop.log ]]; then
               echo '預期：第三筆精確命中，重開沿用，不重發、不送出原檔；實際：失敗階段如下。'
               echo '~~~text'
               tail -35 catalog-desktop.log

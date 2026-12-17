@@ -1,4 +1,5 @@
 import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
+import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
 import {reviewedWordmarkPlacement} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
@@ -12,12 +13,12 @@ import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
-import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation} from './pdf-grouping.mjs';
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfUnfinishedClauseContinuation,startsPdfIndependentRow} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
-import {estimatedLines,officeReflowRisk} from './layout-report.mjs';
+import {estimatedLines,officeReflowRisk,pdfWrapAtoms} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
 const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
@@ -232,8 +233,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
       for(const line of units){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
-        const can=old&&!isPdfMaintenanceTimeRow(line.text)&&!/^PM Kit P\/N:/iu.test(line.text)&&canJoinPdfSupplyRows(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&last.boxes.length<6&&(isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfTechnicalPhraseContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
-          &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!/^(step|note|fig(?:ure)?|\d+\.)\b/iu.test(line.text));
+        const can=old&&!isPdfMaintenanceTimeRow(line.text)&&!/^PM Kit P\/N:/iu.test(line.text)&&canJoinPdfSupplyRows(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text)&&(isPdfUnfinishedClauseContinuation(old,line,last.boxes.length)||last.boxes.length<6&&(isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfTechnicalPhraseContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+          &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!startsPdfIndependentRow(line.text)));
         if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
       }
@@ -698,23 +699,34 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             anchor:figCurrent,sourceBox:box};
           overflow.push(record);layout.push(record);
         }
-        async function extendIntoWhite(boxes,scale){
+        async function extendIntoWhite(unit,scale){
+          const boxes=unit.boxes;
           if((originalPage.rotate??0)!==0)return boxes;
           try{
             const snapshot=await getPageProof();
             if(!snapshot)return boxes;
             const {context,pv,proof}=snapshot;
+            annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            const protectedBoxes=[...photoRegions,...committedCaptions,...annotationBoxes,
+              ...s.units.filter(t=>t!==unit).flatMap(t=>t.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]))];
             return boxes.map(b=>{
               const right=b.x+Math.ceil((b.w+.4)*scale)/scale;
               const top=b.y-b.h*.22+Math.ceil(b.h*1.12*scale)/scale,bottom=b.y-b.h*.22;
-              const xmax=Math.min(v[2]-10,right+Math.min(44,b.w*.52));
-              if(xmax<=right||hitsRaster([{...b,w:xmax-b.x}],[...photoRegions,...committedCaptions],scale))return b;
+              // Use the clear prefix, not the entire theoretical expansion.
+              // A farther raster, annotation or text rectangle is a hard stop
+              // even if its pixels happen to be white.
+              let xmax=Math.min(v[2]-10,right+Math.min(44,b.w*.52));
+              for(const [l,low,r,high] of protectedBoxes)
+                if(r>right&&high>bottom&&low<top)xmax=Math.min(xmax,l-1/scale);
+              if(xmax<=right)return b;
               const [x,y]=pv.convertToViewportPoint(right,top),[xr,yb]=pv.convertToViewportPoint(xmax,bottom);
               const X=Math.floor(x),Y=Math.floor(y)-1,W=Math.floor(xr)-X,H=Math.ceil(yb)-Y+1;
               if(X<0||Y<0||W<2||H<2||X+W>=proof.width||Y+H>=proof.height)return b;
               const patch=context.getImageData(X,Y,W,H).data;
               const safe=verifiedBlankAdvance(patch,W,H,0,W)/pv.scale;
-              return safe>3?{...b,w:b.w+Math.max(0,safe-2)}:b;
+              if(safe<=3)return b;
+              const expanded={...b,w:b.w+safe-2};
+              return hitsRaster([expanded],protectedBoxes,scale)?b:expanded;
             });
           }catch{return boxes;}
         }
@@ -884,7 +896,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             return targets.reduce((pieces,target)=>pieces.flatMap(k=>k.includes(target)?
              k.split(target).flatMap((v,i)=>i===0?[v]:[target,v]):[k]),[text]).filter(Boolean);
           };
-          const styledAtoms=text=>highlightTokens(text).flatMap(p=>emphasis?.spans.some(x=>x.target===p)?[p]:(p.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[]));
+          const styledAtoms=text=>pdfWrapAtoms(text,emphasis?.spans.map(x=>x.target));
           const styledMeasure=(ctx,line,size,b)=>highlightTokens(line).reduce((px,v)=>{
             ctx.font=styleFont(size,emphasis?.spans.find(x=>x.target===v)??emphasis?.base??traitsAt(b));
             return px+ctx.measureText(v).width;
@@ -906,18 +918,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             if(at===glyphs.length&&draw.length===boxes.length){found=true;fittedAt=ratio;break;}
           }
           }
-          const concise=compactPdfHeading(t.orig,t.tr);
+          let concise=compactPdfHeading(t.orig,t.tr);
           const fieldHeading=/^Vacuum Chamber(?: Process Residue| Components)?:$/iu.test(t.orig.trim());
           let compact=Boolean(concise&&fieldHeading);
           if(compact)glyphs=styledAtoms(concise);
           fit();
           if(!found){
-            const short=compactPdfHeading(t.orig,t.tr);
-            if(short){glyphs=styledAtoms(short);fit();compact=found;}
+            if(!concise&&t.boxes.length===1&&digest)
+              concise=verifiedCompactPdfField(t.orig,t.tr,await digest,s.p);
+            if(concise){glyphs=styledAtoms(concise);fit();compact=found;}
           }
           let expanded=false;
           if(!found){
-            boxes=await extendIntoWhite(t.boxes,scale);
+            boxes=await extendIntoWhite(t,scale);
             if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
               glyphs=styledAtoms(t.tr);
               fit();compact=false;
@@ -944,7 +957,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           if(styles.some(x=>!x)){
             const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(segmentedInk),source:t.orig});
             if(exactColor){
-              emphasis=exactColor;glyphs=styledAtoms(compact?compactPdfHeading(t.orig,t.tr):t.tr);found=false;fit();
+              emphasis=exactColor;glyphs=styledAtoms(compact?concise:t.tr);found=false;fit();
               if(found)styles=await checkStyles();
             }
           }

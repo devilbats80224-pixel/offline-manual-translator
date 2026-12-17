@@ -12,6 +12,43 @@ function labelKind(text){
  return null;
 }
 const rowRect=b=>b&&{x:b.x0,y:b.y0,w:b.x1-b.x0,h:b.y1-b.y0};
+
+// Sparse OCR can combine independent labels printed side-by-side within one
+// screenshot. Split only when the recognizer provides complete, confident,
+// ordered words, one large gutter, and two independent-looking text runs.
+// Never segment measured values, IDs, or multiply ambiguous rows.
+function splitOcrCaptionColumns(line,figures,minConfidence){
+ const source=typeof line?.text==='string'?line.text.replace(/\s+/gu,' ').trim():'';
+ const raw=rowRect(line?.bbox),words=line?.words;
+ if(!valid(raw)||!Number.isFinite(line.confidence)||line.confidence<Math.max(85,minConfidence)||
+    /[\d±°¼½¾]/u.test(source)||!Array.isArray(words)||words.length<6||words.length>30)return [line];
+ const items=words.map(w=>({text:typeof w?.text==='string'?w.text.trim():'',r:rowRect(w?.bbox),c:w?.confidence}));
+ if(items.some(({text,r,c})=>!text||!valid(r)||!Number.isFinite(c)||c<Math.max(85,minConfidence)||
+    r.x<raw.x-1||r.y<raw.y-1||r.x+r.w>raw.x+raw.w+1||r.y+r.h>raw.y+raw.h+1)||
+    items.map(w=>w.text).join(' ')!==source)return [line];
+ const gaps=items.slice(1).map(({r},i)=>r.x-items[i].r.x-items[i].r.w);
+ if(gaps.some(g=>g< -1))return [line];
+ const median=a=>[...a].sort((x,y)=>x-y)[Math.floor(a.length/2)];
+ const localGap=median(gaps.filter(x=>x>0)), height=median(items.map(x=>x.r.h));
+ if(!Number.isFinite(localGap)||localGap<=0||height<=0)return [line];
+ const breaks=gaps.flatMap((g,i)=>g>=Math.max(3.5*height,6*localGap)?[i+1]:[]);
+ if(breaks.length!==1||breaks[0]<3||items.length-breaks[0]<3)return [line];
+ const group=(a,b)=>{
+  const keep=items.slice(a,b), x0=Math.min(...keep.map(w=>w.r.x)),x1=Math.max(...keep.map(w=>w.r.x+w.r.w)),
+    y0=Math.min(...keep.map(w=>w.r.y)),y1=Math.max(...keep.map(w=>w.r.y+w.r.h));
+  if(keep.some(w=>Math.min(w.r.y+w.r.h,raw.y+raw.h)-Math.max(w.r.y,raw.y)<.80*w.r.h))return null;
+  const text=keep.map(w=>w.text).join(' ');
+  if(!/^[A-Z][a-z]{2,} /u.test(text))return null;
+  return {...line,text,confidence:Math.min(line.confidence,...keep.map(w=>w.c)),bbox:{x0,y0,x1,y1},words:words.slice(a,b)};
+ };
+ const left=group(0,breaks[0]),right=group(breaks[0],words.length);
+ if(!left||!right)return [line];
+ const a=rowRect(left.bbox),b=rowRect(right.bbox);
+ if(Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)<Math.min(a.h,b.h)*.72||
+    !figures.some(f=>overlap(a,f)>=.90*area(a)&&overlap(b,f)>=.90*area(b)))return [line];
+ return [left,right];
+}
+
 // A translated OCR label may cover only its own verified word geometry,
 // never the published instrument value (even when OCR is confident).
 function measurementLabelGeometry(line,text,rect){
@@ -37,7 +74,7 @@ function measurementLabelGeometry(line,text,rect){
 export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence=65}){
  const labels=[], suspects=[], rejected={invalid:0,lowConfidence:0,outsideImage:0,textLayer:0,noEnglish:0,duplicate:0,unverified:0};
  const figures=imageRegions.filter(valid), prior=textRegions.filter(valid);
- for(const line of rows){
+ for(const line of rows.flatMap(row=>splitOcrCaptionColumns(row,figures,minConfidence))){
   const rawRect=rowRect(line?.bbox);
   const raw=typeof line?.text==='string'?line.text.replace(/\s+/gu,' ').trim():'';
   const {text,rect,readingOnly}=valid(rawRect)?measurementLabelGeometry(line,raw,rawRect):{text:raw,rect:rawRect};

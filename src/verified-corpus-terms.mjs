@@ -217,6 +217,7 @@ const groups=[
     7
    ]
   },
+  "compactPdfFields": ["recipe editor","scan recipe","scan data","export data","man load","stylus xy","scan length","stylus force","range/resolution","profile type"],
   "equipmentPage": "https://www.nanofab.utah.edu/wiki/profilometer-tencor-p-10/"
  }
 ],
@@ -972,4 +973,19 @@ export function reviewedCorpusTerms(sections,documentDigest){
   !seen.has('ht174936d-1')&&!conflicts.has('ht174936d-1'))
   seen.set('ht174936d-1','360 號鑽石研磨頭（ScrubTIP®）');
  return seen;
+}
+
+
+// This is a visual-only choice. The reviewed bilingual text remains in the
+// reading view. A new document, page, wording or additional modifier is not
+// proof that an English label echoed in parentheses is redundant.
+export function verifiedCompactPdfField(source,translated,documentDigest,page){
+ if(typeof source!=='string'||typeof translated!=='string'||
+    !/^[0-9a-f]{64}$/u.test(documentDigest??'')||!Number.isSafeInteger(page)||page<1)return null;
+ const label=source.trim(),key=label.toLowerCase();
+ const matches=groups.filter(row=>row[4]?.sha256===documentDigest&&
+   row[4].compactPdfFields?.includes(key)&&row[4].pages?.[key]?.includes(page)&&Object.hasOwn(row[3],key));
+ if(matches.length!==1)return null;
+ const zh=matches[0][3][key];
+ return translated===zh+'（'+label+'）'?zh:null;
 }

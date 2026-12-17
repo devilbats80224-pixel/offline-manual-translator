@@ -1,3 +1,5 @@
+import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
+import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
 import {isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
@@ -143,7 +145,7 @@ export function badRepeat(t) {
 // A local translation is a reading aid. Keep recognized high-risk instructions in the
 // original format unchanged, including when opening a snapshot authored by an older version.
 export function preserveInstruction(source){
-  return !!renderControlSettings(source)||!!readProcedureZh(source)||isCassetteFeedLimitStatement(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
+  return !!renderControlSettings(source)||!!readProcedureZh(source)||!!readScanStepHeightContract(source)||isCassetteFeedLimitStatement(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
     || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|press|click|select|turn\s+off|turn\s+on)\b/iu.test(source.trim());
 }
 // Translate the English operation while the model can still see every term.
@@ -248,7 +250,7 @@ function retrySentenceCase(input,spans){
  });
  return changed>=3&&candidate!==input?candidate:null;
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null}={}) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
@@ -340,14 +342,46 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
   const expand=text=>text.replace(/(?<![\d:])(?<!\d\s)\bPM(?:[’']S)?\b/gu,m=>m.length>2?'preventive maintenance cycles':'preventive maintenance');
   const input=maintenancePM(source,fromPage)?expand(source):source;
+  terms=scopedDataRetryTerms(source,terms);
   const spans=tokens(source,terms);
+  const contextual=contextualDataRetryRequest(source,terms,spans);
   const raw=await call(input);
   const whole=alignWholeSentence(raw,spans);
   const primaryIssues=whole===null?['protected-anchor-unmatched']:translationIssues(source,whole,fromPage);
+  if(contextual&&whole!==null&&!acceptsContextualDataRetry(contextual,whole))primaryIssues.push('data-intent-unverified');
+  const scanLimit=readScanStepHeightContract(source);
+  if(scanLimit){
+    const fixed=renderScanStepHeight(scanLimit);
+    if(verifyCanonicalScanStepHeight(source,fixed)&&!translationIssues(source,fixed,fromPage).length){
+      return {text:fixed,caution:true,review:true,verifiedProcedure:true,untranslated:false,retryKind:'verified-scan-step-height'};
+    }
+    return {text:source,caution:true,review:true,untranslated:true,issue:primaryIssues[0]??'scan-step-limit-unverified'};
+  }
   if(!primaryIssues.length)return {text:whole,caution,review:false};
+
   const hold=renderExplicitTemperatureHold(source);
   if(hold!==null&&!translationIssues(source,hold,fromPage).length)
     return {text:hold,caution:true,review:false,verifiedProcedure:true};
+  // A failed closed-shape data action gets at most one optional local
+  // contextual inference. The rendered target is never accepted solely
+  // because it has Han text and the same printed number.
+  if(contextual){
+    const accept=draft=>{
+      if(!acceptsContextualDataRetry(contextual,draft))return null;
+      const fixed=alignWholeSentence(draft,spans);
+      return fixed!==null&&!translationIssues(source,fixed,fromPage).length
+        &&acceptsContextualDataRetry(contextual,fixed)?fixed:null;
+    };
+    if(typeof contextualRetry==='function'){
+      let draft;
+      try{draft=await contextualRetry(contextual.request);}catch{}
+      const fixed=accept(draft);
+      if(fixed!==null)return {text:fixed,caution,review:true,untranslated:false,retryKind:'contextual-data-retention'};
+    }
+    const fixed=accept(composeVerifiedDataRetry(contextual));
+    if(fixed!==null)return {text:fixed,caution,review:true,untranslated:false,retryKind:'verified-data-retention'};
+    return {text:source,caution,review:true,untranslated:true,issue:primaryIssues[0]};
+  }
   // A failed full paragraph gets one case-normalized retry, not another
   // whole page pass. Judge it against the original, not against the rewrite.
   if((fromPage||documentMaintenanceContext)&&input===source){
@@ -404,6 +438,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
 // Revalidate saved PDF procedure text independently, without a model. Do
 // not trust a snapshot to label arbitrary operation prose as verified.
 export async function verifySavedProcedure(source,candidate,terms,options={}){
+ if(readScanStepHeightContract(source))
+   return verifyCanonicalScanStepHeight(source,candidate)&&!translationIssues(source,candidate,options.maintenanceContext).length;
  try{
    const result=await renderText(source,terms,()=>{throw Error('Not a verified procedure');},options);
    return result.verifiedProcedure===true&&result.text===candidate;
