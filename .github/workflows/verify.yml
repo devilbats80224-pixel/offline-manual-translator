@@ -154,8 +154,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {platform: iPhone WebKit, runner: macos-latest, engine: webkit, profile: ios-webkit}
-          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium}
+          # These scripts start independent browser profiles. Split only WebKit
+          # so its original 12m job cap covers every required assertion.
+          - {platform: iPhone WebKit, runner: macos-latest, engine: webkit, profile: ios-webkit, lane: preview}
+          - {platform: iPhone WebKit retrieval, runner: macos-latest, engine: webkit, profile: ios-webkit, lane: retrieval}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: all}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     defaults:
@@ -187,6 +190,7 @@ jobs:
           fi
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
+        if: matrix.lane == 'all' || matrix.lane == 'retrieval'
         timeout-minutes: 5
         env:
           PROFILE: ${{ matrix.profile }}
@@ -195,18 +199,21 @@ jobs:
           TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture 2>&1 | tee catalog-mobile.log
       - name: Verify known text bypasses the mobile translation model
         id: mobile_known
+        if: matrix.lane == 'all' || matrix.lane == 'retrieval'
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
       - name: Verify automatic phrase memory on a clean mobile browser
         id: mobile_automatic_memory
+        if: matrix.lane == 'all' || matrix.lane == 'preview'
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
+        if: matrix.lane == 'all' || matrix.lane == 'preview'
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
@@ -216,34 +223,72 @@ jobs:
           PDF_CONTEXT_GROUP=core node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-mobile.log
       - name: Verify bounded public fallback in mobile PDF preview and export
         id: mobile_context_public_fallback
+        if: matrix.lane == 'all' || matrix.lane == 'preview'
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; PDF_CONTEXT_GROUP=network node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-public-mobile.log
       - name: Verify the embedded offline model when a PDF is selected during a streamed load
         id: model_streaming_mobile
+        if: matrix.lane == 'all' || matrix.lane == 'preview'
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/embedded-model-streaming-browser.mjs "$PROFILE" 2>&1 | tee model-streaming-mobile.log
       - name: Verify on-device PDF handoff from the SOP workspace
         id: sop_bridge_mobile
+        if: matrix.lane == 'all' || matrix.lane == 'preview'
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/sop-pdf-bridge-browser.mjs "$PROFILE" 2>&1 | tee sop-bridge-mobile.log
       - name: Verify consented technical excerpts and disclose rejected drafts
         id: mobile_excerpt_status
+        if: matrix.lane == 'all' || matrix.lane == 'preview'
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/consented-excerpts-browser.mjs "$PROFILE" 2>&1 | tee consented-excerpts-mobile.log
       - name: Verify native selectable heading stays original until same-page inline paint
         id: standalone_native_region
+        if: matrix.lane == 'all' || matrix.lane == 'preview'
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/standalone-native-region-browser.mjs "$PROFILE" 2>&1 | tee standalone-native-region-mobile.log
+      - name: Require every check assigned to this mobile lane
+        env:
+          LANE: ${{ matrix.lane }}
+          CATALOG: ${{ steps.mobile_catalog.outcome }}
+          KNOWN: ${{ steps.mobile_known.outcome }}
+          AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
+          CONTEXT: ${{ steps.mobile_context.outcome }}
+          PUBLIC_FALLBACK: ${{ steps.mobile_context_public_fallback.outcome }}
+          STREAMING: ${{ steps.model_streaming_mobile.outcome }}
+          SOP: ${{ steps.sop_bridge_mobile.outcome }}
+          CONSENT: ${{ steps.mobile_excerpt_status.outcome }}
+          RECTANGLE: ${{ steps.standalone_native_region.outcome }}
+        run: |
+          set -euo pipefail
+          case "$LANE" in
+            all) retrieval=success; preview=success ;;
+            retrieval) retrieval=success; preview=skipped ;;
+            preview) retrieval=skipped; preview=success ;;
+            *) echo "Unknown mobile CI lane" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+          esac
+          require_outcomes() {
+            local expected="$1"; shift
+            local bad=0
+            for step in "$@"; do
+              if [[ "${!step}" != "$expected" ]]; then
+                printf 'Mobile %s: %s expected=%s actual=%s.\n' "$LANE" "$step" "$expected" "${!step}" | tee -a "$GITHUB_STEP_SUMMARY"
+                bad=1
+              fi
+            done
+            return "$bad"
+          }
+          require_outcomes "$retrieval" CATALOG KNOWN
+          require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
       - name: Mobile failure details
         if: failure()
         env:
@@ -265,7 +310,7 @@ jobs:
             printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、公開句驗證 %s、SOP 交接 %s、內嵌模型載入 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$CONTEXT_PUBLIC" "$SOP_BRIDGE" "$MODEL_STREAMING"
             printf '短句補譯預期：四句同意後送出，3 句僅列草稿、1 句單位誤變拒絕；不合格及保密內容不傳。實際步驟：%s。\n' "$CONSENTED_EXCERPTS"
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
-            printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行只保留原頁。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
+            printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
             if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
             if [[ -f model-streaming-mobile.log ]]; then tail -35 model-streaming-mobile.log; fi
@@ -308,7 +353,7 @@ jobs:
           BROWSER_RESULT: ${{ needs.browser.result }}
           MOBILE_RESULT: ${{ needs.mobile.result }}
         run: |
-          printf 'Expected: build, all desktop and both mobile profiles succeed. Actual: build=%s, desktops=%s, mobile=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'Expected: build, all desktop profiles, Android, and both required iPhone lanes succeed. Actual: build=%s, desktops=%s, mobile=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success
 
   pages-deploy:
