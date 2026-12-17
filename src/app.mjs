@@ -3,7 +3,7 @@ import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
-import {createPublicSentenceFallback,createConsentedExcerptFallback,planConsentedExcerpts} from './public-sentence-fallback.mjs';
+import {createPublicSentenceFallback,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
 import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScope,newAutomaticProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
@@ -99,17 +99,22 @@ function refreshConsentedExcerpts(){
  }
  if(consentUI?.job!==current){
   consentedExcerpts.revoke();box.open=false;
-  const plan=planConsentedExcerpts(current);
-  consentUI={job:current,plan,busy:false};
+  const report=inspectConsentedExcerpts(current),plan=report.list;
+  consentUI={job:current,plan,report,busy:false};
+  const reasons=[['private','可能含個資或私有欄位'],['safety','操作或安全指令'],['format','段落太長、含未確認的代碼或不符合短句格式'],['mismatch','無法對回原文'],['limit','超過本次 4 句上限']];
+  const groups=reasons.filter(([key])=>report.excluded[key]).map(([key,label])=>label+' '+report.excluded[key]+' 句');
+  $('short-network-exclusions').textContent=report.restricted?'偵測到文件有保密／限制標記；不會送出任何短句。':
+   groups.length?'以下原因的短句不會送出：'+groups.join('、')+'。':'';
   $('short-network-list').replaceChildren(...plan.map(row=>{
    const el=document.createElement('li');el.textContent=row.text;return el;
   }));
   $('short-network-drafts').replaceChildren();
-  $('short-network-status').textContent=consumedExcerptJobs.has(current)?'這份文件本次已執行過，沒有保留同意。':'尚未傳送任何短句。';
+  $('short-network-status').textContent=consumedExcerptJobs.has(current)?'這份文件本次已執行過，沒有保留同意。':plan.length?'等待你的確認；尚未送出。':'沒有可外送的短句，未送出。';
  }
- const {job,plan,busy}=consentUI;
- box.hidden=!plan.length;
- $('short-network-start').disabled=busy||consumedExcerptJobs.has(job)||navigator.onLine===false;
+ const {job,plan,busy,report}=consentUI;
+ box.hidden=!report.unresolved;
+ $('short-network-start').hidden=!plan.length;
+ $('short-network-start').disabled=!plan.length||busy||consumedExcerptJobs.has(job)||navigator.onLine===false;
  $('short-network-start').textContent='我確認下列 '+plan.length+' 句可外送，交給 MyMemory 補譯';
  $('short-network-cancel').hidden=!busy;
  $('short-network-remove').hidden=!$('short-network-drafts').childElementCount;
@@ -125,19 +130,25 @@ $('short-network-start').onclick=async event=>{
  $('short-network-status').textContent='正在送出你確認的短句。最多 '+plan.length+' 句。';
  refreshConsentedExcerpts();
  try{
+  let attempted=0,usable=0,skipped=0;
   for(const row of plan){
    if(consentUI!==record||!record.busy||current!==job)break;
-   const draft=await consentedExcerpts.request(job,row);
+   const outcome=await consentedExcerpts.requestOutcome(job,row);
    if(consentUI!==record||!record.busy||current!==job)break;
-   if(draft){
+   if(outcome.state==='not-sent'){skipped++;continue;}
+   attempted++;
+   if(outcome.state==='draft'){
+    usable++;
     const el=document.createElement('li');
     const label=document.createElement('p'),src=document.createElement('p');
-    label.textContent='第 '+(row.section+1)+' 頁／區塊 · MyMemory 草稿（待校對）：'+draft;
+    label.textContent='第 '+(row.section+1)+' 頁／區塊 · MyMemory 草稿（待校對）：'+outcome.draft;
     src.textContent='原文：'+row.text;el.append(label,src);$('short-network-drafts').append(el);
    }
   }
-  if(consentUI===record&&record.busy)$('short-network-status').textContent=$('short-network-drafts').childElementCount?
-   '連網已結束。下方短句為待校對草稿，未寫入譯稿、匯出或詞庫。':'沒有得到可用草稿。原文與本機譯稿不受影響。';
+  if(consentUI===record&&record.busy)$('short-network-status').textContent=
+   '已嘗試 '+attempted+' 句：有待校對草稿 '+usable+'，沒有可用結果 '+(attempted-usable)+'。'+
+   (skipped?'另有 '+skipped+' 句未送出（原文或可外送條件已變更）。':'')+
+   '未寫入譯稿、匯出或詞庫。';
  }finally{
   if(consentUI===record){record.busy=false;consentedExcerpts.revoke();refreshConsentedExcerpts();}
  }

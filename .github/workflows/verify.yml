@@ -222,6 +222,12 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/sop-pdf-bridge-browser.mjs "$PROFILE" 2>&1 | tee sop-bridge-mobile.log
+      - name: Verify consented technical excerpts and disclose rejected drafts
+        id: mobile_excerpt_status
+        timeout-minutes: 3
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/consented-excerpts-browser.mjs "$PROFILE" 2>&1 | tee consented-excerpts-mobile.log
       - name: Mobile failure details
         if: failure()
         env:
@@ -235,10 +241,13 @@ jobs:
           CONTEXT_PUBLIC: ${{ steps.mobile_context_public_fallback.outcome }}
           SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
           MODEL_STREAMING: ${{ steps.model_streaming_mobile.outcome }}
+          CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
             printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、公開句驗證 %s、SOP 交接 %s、內嵌模型載入 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$CONTEXT_PUBLIC" "$SOP_BRIDGE" "$MODEL_STREAMING"
+            printf '短句補譯預期：四句同意後送出，3 句僅列草稿、1 句單位誤變拒絕；不合格及保密內容不傳。實際步驟：%s。\n' "$CONSENTED_EXCERPTS"
+            if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
             if [[ -f model-streaming-mobile.log ]]; then tail -35 model-streaming-mobile.log; fi
             if [[ -f catalog-mobile.log ]]; then

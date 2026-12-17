@@ -8,6 +8,7 @@ import {chromium,webkit,devices,expect} from '@playwright/test';
 
 const profile=process.argv[2]??'android-chromium';
 const short='The inspection surface has a uniform finish.';
+const technical=['The cleaning cloth is MiraWIPE.','The sample is made of PFA.','Typical settling time is 15 s'];
 const withId='Different label AB-431 appeared during measurement.';
 const secret='INTERNAL USE ONLY';
 const sourceDoc=async (list,title)=>{
@@ -16,7 +17,7 @@ const sourceDoc=async (list,title)=>{
  list.forEach((text,i)=>page.drawText(text,{font,size:14,x:26,y:260-i*42}));
  return Buffer.from(await d.save());
 };
-const ordinary=await sourceDoc([short,withId]),blocked=await sourceDoc([secret,short]),other=await sourceDoc([short]);
+const ordinary=await sourceDoc([short,...technical,withId]),blocked=await sourceDoc([secret,short]),other=await sourceDoc([short]);
 const equipment=['Model: AMAT 5500 TXZ','Vendor P/N: HT179080D','Serial number: HT888888',
  'Password: HT667788','Technical term: vacuum chamber calibration','Manufacturer: Synthetic Fabrication Tools',
  'Vendor P/N: TEST-212'];
@@ -80,9 +81,9 @@ try{
   }
   calls.push([...u.searchParams]);assert.equal(req.method(),'GET');assert.equal(req.postData(),null);
   assert.equal(req.headers().referer,undefined);assert.equal(req.headers().cookie,undefined);
-  if(calls.length===2)await new Promise(r=>release=r);
+  if(calls.length===5)await new Promise(r=>release=r);
   await route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},
-   body:JSON.stringify({responseStatus:200,responseData:{translatedText:'檢查表面的光潔度均勻。'}})}).catch(()=>{});
+   body:JSON.stringify({responseStatus:200,responseData:{translatedText:({[technical[0]]:'清潔布為 MiraWIPE。',[technical[1]]:'試片材質為 PFA。',[technical[2]]:'典型穩定時間為 15 ms'})[u.searchParams.get('q')]??'檢查表面的光潔度均勻。'}})}).catch(()=>{});
  });
  const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.goto(root,{timeout:90000});
@@ -101,25 +102,30 @@ try{
  assert.ok(await p.evaluate(()=>globalThis.__registeredDigests)>=1,'Registered fixture exercised its hash route');
  const tab=label=>p.getByRole('button',{name:new RegExp('^'+label.replace('.', '\\.'),'u')}).first();
  await tab('unmarked-looking.pdf').click();
- await expect(box).toBeHidden();
+ await box.locator('summary').click();
+ await expect(p.locator('#short-network-exclusions')).toContainText('不會送出任何短句');
+ await expect(p.locator('#short-network-list li')).toHaveCount(0);
  assert.equal(calls.length,0,'Restricted text anywhere in source blocks manual choice');
  await tab('routine-reference.pdf').click();
  await box.locator('summary').click();
- await expect(p.locator('#short-network-list li')).toHaveCount(1);
- await expect(p.locator('#short-network-list')).toHaveText(short);
+ await expect(p.locator('#short-network-list li')).toHaveText([short,...technical]);
+ await expect(p.locator('#short-network-exclusions')).toContainText('不符合短句格式 1 句');
  assert.equal(calls.length,0,'Showing the list is not consent to send');
  await p.locator('#short-network-start').click();
  await expect(p.locator('#short-network-drafts')).toContainText('檢查表面的光潔度均勻。');
+ await expect(p.locator('#short-network-status')).toContainText('已嘗試 4 句：有待校對草稿 3，沒有可用結果 1');
  await expect(p.locator('#short-network-status')).toContainText('未寫入譯稿');
+ await expect(p.locator('#short-network-drafts')).not.toContainText('15 ms');
  await expect(p.locator('#results')).not.toContainText('檢查表面的光潔度均勻。');
+ assert.deepEqual(calls.map(q=>q[0][1]),[short,...technical]);
  assert.deepEqual(calls[0],[['q',short],['langpair','en|zh-TW']]);
  await p.locator('#short-network-remove').click();await expect(p.locator('#short-network-drafts li')).toHaveCount(0);
  await tab('next-reference.pdf').click();
  await box.locator('summary').click();
  await expect(p.locator('#short-network-start')).toBeEnabled();
- assert.equal(calls.length,1,'A different file does not inherit consent');
+ assert.equal(calls.length,4,'A different file does not inherit consent');
  await p.locator('#short-network-start').click();
- await expect.poll(()=>calls.length).toBe(2);
+ await expect.poll(()=>calls.length).toBe(5);
  await tab('routine-reference.pdf').click();
  release();
  await expect(p.locator('#short-network-drafts li')).toHaveCount(0);
@@ -127,7 +133,7 @@ try{
  await box.locator('summary').click();
  await expect(p.locator('#short-network-start')).toBeDisabled();
  await expect(p.locator('#short-network-drafts li')).toHaveCount(0);
- assert.deepEqual(calls[1],calls[0]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+ assert.deepEqual(calls[4],calls[0]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  const equipmentBox=p.locator('#ordinary-network-option'),plan=p.locator('#ordinary-network-plan li');
  for(const fileName of ['registered-equipment.pdf','unlisted-equipment.pdf']){
   await tab(fileName).click();
