@@ -39,6 +39,9 @@ function residueLabel(text){
  const rinsed=text.match(/^(.+?)\s+free of (?:process\s+)?(?:deposition|residue) after rins(?:e|ing) in (DI water|UPW)[.]?$/iu);
  if(rinsed){
   const tool=description(rinsed[1]),liquid=/^DI/iu.test(rinsed[2])?'去離子水（DI Water）':'超純水（UPW）';
+  // A photograph describes the observed state after rinsing, not another action.
+  if(tool&&/^UltraSOLV®? Sponge free of deposition after rinse in DI water[.]?$/iu.test(text))
+   return '用去離子水沖洗後，'+tool+'已無沉積物。';
   if(tool)return '用'+liquid+'沖洗並清除沉積物後的'+tool;
  }
  const unload=text.match(/^as\s+(?:the\s+)?(.+?)\s+(begins?\s+to\s+load|loads?)\s+up\s+with\s+(?:deposition|process residue),\s+pull\s+(?:(.+?)\s+)?across\s+(?:the\s+)?(lightly\s+)?dampened\s+(.+?)\s+to\s+(?:properly\s+)?unload\s+(?:the\s+)?(.+?)[.]?$/iu);
