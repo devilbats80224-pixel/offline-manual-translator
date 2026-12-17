@@ -130,9 +130,23 @@ try {
   }
 
   assert.ok(translated.some(x=>x.includes('除氣加熱器（Degas Heater）')&&x.includes('AB-042')),JSON.stringify(translated));
+  // Snapshot the actual layout notice synchronously at the browser-download link.
+  // This catches a delayed notice even when the history write completes before Playwright receives the download event.
+  await page.evaluate(()=>{
+   const capture=e=>{
+    const link=e.target.closest('a[download]');
+    if(!link)return;
+    const notice=document.getElementById('layout-summary');
+    document.documentElement.dataset.layoutAtDownload=notice.hidden?'':notice.textContent;
+    document.removeEventListener('click',capture,true);
+   };
+   document.addEventListener('click',capture,true);
+  });
   const dl=page.waitForEvent('download',{timeout:60_000});
   await page.locator('#save').click();
   const f=await dl;
+  if(!name.endsWith('.pdf'))assert.match(await page.locator('html').getAttribute('data-layout-at-download'),/可能重新換行/u,
+   name+': expected layout warning to be visible at download, not after history persistence');
   const bytes=await fs.readFile(await f.path());
   if(name.endsWith('docx')){
    assert.match(translated.join(' '),/標靶（Target）/u);
@@ -188,7 +202,6 @@ try {
    assert.ok(annotations.some(x=>x.state==='not-visible'&&x.source==='CHAMBER AFTER PM'),JSON.stringify(annotations));
 
   }
-  if(!name.endsWith('.pdf'))assert.match(await page.locator('#layout-summary').textContent(),/可能重新換行/u);
   console.log(name,'offline file-format verified',bytes.length);
  }
  // Same document/page toggle, then registered split view of the exact exported PDF.

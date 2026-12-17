@@ -817,6 +817,9 @@ function showCurrent(){
   $('progress').dataset.memoryHits=String(j?.memoryHits??0);$('progress').dataset.procedureHits=String(j?.procedureHits??0);
   $('count').textContent='正文 '+(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
   showImageProgress(j);
+  showLayoutResult(j);
+}
+function showLayoutResult(j){
   const layout=j?.layout??[], imageReport=imageReviewReport(j?.imageSections);
   const showReport=layout.length||imageReport.length;
   $('layout-report').hidden=!showReport;
@@ -1820,6 +1823,8 @@ $('save').onclick=async()=>{
     const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
     const gaps=untranslatedParagraphs(j.sections);
     const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':gaps.length?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
+    // The visible layout report belongs to this download, not to the later IndexedDB commit.
+    if(current===j)showLayoutResult(j);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
     if(gaps.length)status('已匯出待補譯版：另核對到 '+gaps.length+' 段譯文未完成。不能把處理完的頁數當成完整中文。');

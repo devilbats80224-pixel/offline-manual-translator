@@ -9,6 +9,13 @@ const ios=profile==='ios-webkit',direct=process.argv[3]==='direct';
 const document=await PDFDocument.create(),page=document.addPage([650,220]);
 page.drawText('The cat drinks milk near the window.',{x:54,y:140,size:14,font:await document.embedFont(StandardFonts.Helvetica)});
 const pdf=Buffer.from(await document.save());
+// Cold failure must be a different source, not a renamed exact translation from
+// the positive tab, which the same-origin history should reopen without a worker.
+const truncatedDoc=await PDFDocument.create(),truncatedPage=truncatedDoc.addPage([650,220]);
+truncatedPage.drawText('The puppy sleeps near the window.',{x:54,y:140,size:14,font:await truncatedDoc.embedFont(StandardFonts.Helvetica)});
+const truncated=Buffer.from(await truncatedDoc.save());
+assert.notEqual(Buffer.compare(pdf,truncated),0);
+
 const html=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');
 const encoder=html.indexOf('data-resource="onnx/encoder_model_quantized.onnx"');
 const cut=encoder+8*1024*1024;
@@ -60,7 +67,7 @@ try{
   await n.goto(base+'/model',{waitUntil:'commit'});
   await n.locator('#status').waitFor({state:'attached',timeout:18000});
   await n.waitForFunction(()=>document.querySelector('script[data-resource="onnx/encoder_model_quantized.onnx"]')?.textContent.length>1_000_000,null,{timeout:18000});
-  await n.locator('#file').setInputFiles({name:'truncated-package.pdf',mimeType:'application/pdf',buffer:pdf});
+  await n.locator('#file').setInputFiles({name:'truncated-package.pdf',mimeType:'application/pdf',buffer:truncated});
   await expect(n.locator('#status')).toHaveAttribute('data-engine-phase','waiting-for-package',{timeout:18000});
   reply.end(); // successful HTTP completion with incomplete HTML, no marker
   await expect(n.locator('#status')).toContainText('離線翻譯模型尚未完整讀入',{timeout:15000});
