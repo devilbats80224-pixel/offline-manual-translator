@@ -19,13 +19,13 @@ const tests={
 };
 const expr=(...lanes)=>lanes.map(x=>"matrix.lane == '"+x+"'").join(' || ');
 
-test('one native iPhone runner executes both independent browser suites without weakening the existing cap',()=>{
+test('one native iPhone runner executes both independent browser suites within a bounded WebKit budget',()=>{
  const rows=[...mobile.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), engine: ([^,]+), profile: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(rows,[
   ['iPhone WebKit','macos-15','webkit','ios-webkit','all'],
   ['Android Chromium','ubuntu-24.04','chromium','android-chromium','all'],
  ],'actual configured pinned platform lanes, original check names and division');
- assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: 12/u);
+ assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: \$\{\{ matrix\.engine == 'webkit' && 17 \|\| 12 \}\}/u);
  assert.match(mobile,/name: offline-html\s+path: dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install "\$ENGINE"/u);
  for(const [id,[lane,script]] of Object.entries(tests)){
   const matches=steps.filter(s=>s.includes('\n        id: '+id+'\n'));

@@ -224,7 +224,9 @@ jobs:
           - {platform: iPhone WebKit, runner: macos-15, engine: webkit, profile: ios-webkit, lane: all}
           - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: all}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    # Combined cold iPhone retrieval + preview reached the former 12-minute
+    # job cap after a successful rectangle receipt; keep every step gate intact.
+    timeout-minutes: ${{ matrix.engine == 'webkit' && 17 || 12 }}
     defaults:
       run:
         shell: bash
