@@ -23,7 +23,7 @@ function layoutDTO(raw=[]){
 }
 function metadata(raw={},type){
  const out={type,requiresOriginal:true};
- for(const k of ['pageCount','sectionCount','ocrSectionCount','warningCount'])if(Number.isSafeInteger(raw[k])&&raw[k]>=0)out[k]=raw[k];
+ for(const k of ['pageCount','sectionCount','ocrSectionCount','warningCount','lastPage'])if(Number.isSafeInteger(raw[k])&&raw[k]>=0)out[k]=raw[k];
  return out;
 }
 function legacyRecord(row){
@@ -45,10 +45,11 @@ function savedRecord(input,at){
   createdAt:at,updatedAt:at,state:'saved',status:input.status==='approved'&&!flags(rows)&&!layout.some(r=>!['adjusted','decoration-aligned','decoration-tail-trimmed','image-caption','ocr-image-text-replaced','image-text-replaced','not-visible'].includes(r.state))&&!exportMeta.warningCount?'approved':'draft',
   body:rows.body,images:rows.images,repairs:rows.repairs??[],layout,exportMeta};
 }
+const validRecord=r=>r?.state==='saved'&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.repairs)&&Array.isArray(r.layout)&&r.exportMeta&&[...r.body,...r.images].every(x=>x&&typeof x.label==='string'&&Array.isArray(x.result)&&x.result.every(y=>typeof y==='string'));
 const summary=r=>({key:r.key,name:r.name,type:r.type,fileDigest:r.fileDigest,recipe:r.recipe,status:r.status,
  updatedAt:r.updatedAt,sectionCount:r.body.length,ocrSectionCount:r.images.length,exportMeta:r.exportMeta});
 export function historyReadingDTO(r){
- if(r?.state!=='saved')return null;
+ if(!validRecord(r))return null;
  const view=q=>({label:q.label,result:[...q.result],...(q.unresolved?{unresolved:[...q.unresolved]}:{})});
  return {...summary(r),sections:r.body.map(view),imageSections:r.images.map(view),layout:layoutDTO(r.layout)};
 }
@@ -67,11 +68,11 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
   close,
   snapshot:()=>using('readonly',async (db,s)=>{
    const all=await db.all('docs');
-   return {generation:s.generation,legacyBlocked:s.legacyBlocked,documents:all.filter(r=>r.state==='saved').map(summary).sort((a,b)=>b.updatedAt-a.updatedAt||a.key.localeCompare(b.key))};
+   return {generation:s.generation,legacyBlocked:s.legacyBlocked,corruptCount:all.filter(r=>r.state==='saved'&&!validRecord(r)).length,documents:all.filter(validRecord).map(summary).sort((a,b)=>b.updatedAt-a.updatedAt||a.key.localeCompare(b.key))};
   }),
   get:identity=>using('readonly',async (db,s)=>{
    const r=id(identity?.key)&&id(identity.fileDigest)&&id(identity.recipe)?await db.get('docs',identity.key):null;
-   const exact=r?.state==='saved'&&r.fileDigest===identity.fileDigest&&r.recipe===identity.recipe;
+   const exact=validRecord(r)&&r.fileDigest===identity.fileDigest&&r.recipe===identity.recipe;
    return {generation:s.generation,record:exact||r?.state==='legacy'&&identity.allowLegacy===true&&!s.legacyBlocked?r:null};
   }),
   read:key=>using('readonly',async db=>id(key)?historyReadingDTO(await db.get('docs',key)):null),
@@ -86,6 +87,11 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
     await db.put('docs',row.key,row);return {saved:true,record:summary(row)};
    });
   },
+  updateView:(identity,lastPage,{generation}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const r=id(identity?.key)?await db.get('docs',identity.key):null;
+   if(!validRecord(r)||r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe||!Number.isSafeInteger(lastPage)||lastPage<1||lastPage>(r.exportMeta.pageCount??r.body.length))return false;
+   r.exportMeta={...r.exportMeta,lastPage};await db.put('docs',r.key,r);return true;
+  }),
   remove:(key,{generation}={})=>using('readwrite',async (db,s)=>{
    check(s,generation);if(!id(key))throw TypeError('無效紀錄鍵。');
    await db.put('docs',key,{key,state:'deleted'});s.generation++;
@@ -116,8 +122,12 @@ export async function openDocumentHistory({indexedDB=globalThis.indexedDB,dbName
   for(const name of ['docs','meta'])if(!opening.result.objectStoreNames.contains(name))opening.result.createObjectStore(name);
  };
  const db=await new Promise((resolve,reject)=>{
-  opening.onsuccess=()=>resolve(opening.result);opening.onerror=()=>reject(opening.error);
-  opening.onblocked=()=>reject(new DOMException('請關閉同站舊分頁後再開啟文件歷史。','InvalidStateError'));
+  let blocked=false;
+  const refuse=()=>{blocked=true;reject(new DOMException('無法完成本機文件紀錄的開啟。','InvalidStateError'));};
+  const timer=setTimeout(refuse,2500);
+  opening.onsuccess=()=>{clearTimeout(timer);if(blocked)opening.result.close();else resolve(opening.result);};
+  opening.onerror=()=>{clearTimeout(timer);reject(opening.error);};
+  opening.onblocked=()=>{clearTimeout(timer);refuse();};
  });
  db.onversionchange=()=>db.close();
  return makeDocumentHistory(async(mode,operation)=>{

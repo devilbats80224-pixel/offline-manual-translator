@@ -53,6 +53,9 @@ const select=async(page,name,input)=>{
 try{
  let page=await reopen();
  assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
+ // This fixture owns the legacy three-file optional cache. The exact packed
+ // durable-history fixture independently tests the default-on history path.
+ await page.locator('#history-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  assert.match(await page.locator('#reference-count').textContent(),/目前內嵌：.*完整料號.*組清潔句型/u);
  assert.match(await page.locator('#reference-parts').textContent(),/HT4536DW-1.*鑽石研磨帶/u);
  assert.match(await page.locator('#reference-parts').textContent(),/FTPEN-1.*筆身.*裝研磨帶/u);
@@ -129,7 +132,7 @@ try{
  assert.match(placement?.source??'',/DEGAS HEATER/iu);
  assert.ok(placement.box[3]<placement.anchor[1],'Caption should be outside the original figure');
 
- assert.deepEqual(await privateKeys(page),[],'Default session must not retain source filename, text or OCR');
+ assert.deepEqual(await privateKeys(page),[],'The optional legacy storage remains off; no raw source payload is introduced into localStorage');
  const correction={scope:'fab',source:'The transparent cover stays in its original position.',translation:'透明外蓋保持原位。'};
  const importCorrection=async()=>{
    await page.locator('#memory-import').setInputFiles({name:'room-only.json',mimeType:'application/json',
