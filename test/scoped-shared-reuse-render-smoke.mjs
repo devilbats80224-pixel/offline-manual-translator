@@ -37,13 +37,17 @@ try{
  const attempts=[];
  await c.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===url?r.continue():(attempts.push(r.request().method()),r.abort()));
  await c.addInitScript(()=>{
-  const Native=Worker;window.knownModelQueries=[];
+  const Native=Worker;window.knownModelQueries=[];window.fixtureWorkerPhases=[];
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(m){
+    window.fixtureWorkerPhases.push(m.type);
     if(m.type==='translate')window.knownModelQueries.push(m.text);
-    // Cannot produce a translation; in-scope rendering and memory must be real.
-    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value:m.type==='prepare'?true:'unverified output'}}));
+    // Satisfy only the production engine's health probe; no document input
+    // can receive Chinese from this test double. Any target model request
+    // still gets recorded and fails the independent no-model assertion.
+    const value=m.type==='prepare'?true:m.type==='translate'&&m.text==='Safety check'?'安全檢查':'unverified output';
+    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value}}));
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);
@@ -51,8 +55,17 @@ try{
  let page=await c.newPage();
  async function load(input){
   await page.locator('#file').setInputFiles(input);
-  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:55000});
-  await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:15000});
+  try{
+   await page.waitForFunction(()=>document.querySelector('.doc-tab[data-stage=ready],#status[data-bad=true]'),null,{timeout:55000});
+   assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
+   await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:15000});
+  }catch(cause){
+   const phase=await page.evaluate(()=>({status:document.querySelector('#status')?.textContent,body:document.querySelector('#count')?.textContent,
+    queue:Array.from(document.querySelectorAll('.doc-tab'),x=>({stage:x.dataset.stage,description:x.textContent})),worker:window.fixtureWorkerPhases,
+    imageProgress:document.querySelector('#progress')?.dataset.prefetchedImage??null})).catch(()=>null);
+   console.error('Scoped reuse first failure; expected parsed native text + finished automatic preview:',JSON.stringify({fixture:input.name,phase,blockedHttp:attempts.length}));
+   throw cause;
+  }
  }
  async function assertions(){
   for(const zh of [target,outcome,tolerance])await expect(page.locator('#results')).toContainText(zh);
