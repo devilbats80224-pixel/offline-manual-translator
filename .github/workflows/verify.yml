@@ -67,7 +67,8 @@ jobs:
         include:
           - {platform: Windows, runner: windows-latest, lane: all}
           # Native Intel runs each of the same fixtures; isolate the two most
-          # expensive independent hosted/catalog paths to preserve the 17m cap.
+          # expensive independent hosted/catalog paths and cold formats to balance
+          # measured runner time within the unchanged 17m cap.
           - {platform: macOS, runner: macos-26-intel, lane: render}
           - {platform: macOS hosted and catalog, runner: macos-26-intel, lane: hosted}
           - {platform: Linux, runner: ubuntu-24.04, lane: all}
@@ -110,10 +111,14 @@ jobs:
         id: hosted
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
         run: set -o pipefail; node test/hosted-smoke.mjs 2>&1 | tee hosted-desktop.log
-      - name: Run cold offline files and canonical PDF previews
+      - name: Run cold Office files, lite and paired PDF previews
+        id: cold-formats
+        if: matrix.lane == 'all' || matrix.lane == 'hosted'
+        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
+      - name: Run cold canonical PDF reuse and bounded recovery
         id: browser
         if: matrix.lane == 'all' || matrix.lane == 'render'
-        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs && node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs) 2>&1 | tee browser-summary.log
+        run: set -o pipefail; (node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs) 2>&1 | tee browser-summary.log
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
         if: matrix.lane == 'all' || matrix.lane == 'render'
@@ -134,6 +139,7 @@ jobs:
           LANE: ${{ matrix.lane }}
           HOSTED: ${{ steps.hosted.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
+          FORMATS: ${{ steps.cold-formats.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
           HISTORY_RESTART: ${{ steps.history-restart.outcome }}
@@ -156,7 +162,7 @@ jobs:
             done
             return "$bad"
           }
-          require_outcomes "$hosted" HOSTED CATALOG
+          require_outcomes "$hosted" HOSTED CATALOG FORMATS
           require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART
       - name: Browser failure details
         if: failure()
@@ -165,6 +171,7 @@ jobs:
           INTEGRITY: ${{ steps.integrity.outcome }}
           CHROMIUM: ${{ steps.chromium.outcome }}
           HOSTED: ${{ steps.hosted.outcome }}
+          FORMATS: ${{ steps.cold-formats.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
@@ -192,6 +199,11 @@ jobs:
               echo '預期：網站子路徑、SOP 及查詞的實際候選皆通過；實際第一個失敗階段如下。'
               echo '~~~text'
               tail -50 hosted-desktop.log
+              echo '~~~'
+            elif [[ "$FORMATS" == failure && -f cold-formats.log ]]; then
+              echo '預期：離線 PDF／Office、輕量版和雙 PDF 預覽完成；實際第一個失敗階段如下。'
+              echo '~~~text'
+              tail -50 cold-formats.log
               echo '~~~'
             elif [[ -f browser-summary.log ]]; then
               echo '~~~text'

@@ -70,7 +70,8 @@ test('the two native Intel desktop lanes gate the same full assertion set within
  ]);
  assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"),'both Intel lanes independently attest the native architecture');
  const assigned={hosted:['hosted','hosted-smoke.mjs'],catalog:['hosted','public-catalog-smoke.mjs'],
-  browser:['render','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs','reused-maintenance-smoke.mjs','pdf-bounded-white-prefix-browser.mjs'],
+  'cold-formats':['hosted','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs'],
+  browser:['render','reused-maintenance-smoke.mjs','pdf-bounded-white-prefix-browser.mjs'],
   'scan-limit-render':['render','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs','scoped-shared-reuse-render-smoke.mjs'],
   'history-restart':['render','durable-vetted-browser.mjs']};
  const desktopSteps=desktop.split(/^      - name: /mu).slice(1);
@@ -81,7 +82,7 @@ test('the two native Intel desktop lanes gate the same full assertion set within
   for(const script of scripts)assert.ok(step[0].includes('node test/'+script),id+' must still run '+script);
  }
  const audit=desktopSteps.find(s=>s.startsWith('Require every check assigned to this desktop lane'));
- assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED CATALOG'));
+ assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED CATALOG FORMATS'));
  assert.ok(audit.includes('require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART'));
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
  assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile\][\s\S]*test "\$BROWSER_RESULT" = success/u);
