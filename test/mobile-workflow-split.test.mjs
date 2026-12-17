@@ -49,8 +49,8 @@ test('iPhone coverage partitions into independent pinned lanes without weakening
 
 test('macOS desktop stays native on the same major version and runs every previous desktop assertion',()=>{
  const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
- assert.match(desktop,/\{platform: macOS, runner: macos-26-intel\}/u);
- assert.ok(desktop.includes("if: matrix.platform == 'macOS'"));
+ assert.match(desktop,/\{platform: macOS, runner: macos-26-intel, lane: render\}/u);
+ assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"));
  for(const probe of ['RUNNER_OS','RUNNER_ARCH','sw_vers -productVersion',"process.platform!=='darwin'","process.arch!=='x64'"])
   assert.ok(desktop.includes(probe),'native host receipt must verify '+probe);
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
@@ -59,4 +59,30 @@ test('macOS desktop stays native on the same major version and runs every previo
   'pdf-bounded-white-prefix-browser.mjs','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs',
   'scoped-shared-reuse-render-smoke.mjs','public-catalog-smoke.mjs','durable-vetted-browser.mjs'])
   assert.ok(desktop.includes('node test/'+file),'retains actual desktop test '+file);
+});
+
+test('the two native Intel desktop lanes gate the same full assertion set within the original budget',()=>{
+ const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
+ const matrix=[...desktop.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
+ assert.deepEqual(matrix,[
+  ['Windows','windows-latest','all'],['macOS','macos-26-intel','render'],
+  ['macOS hosted and catalog','macos-26-intel','hosted'],['Linux','ubuntu-24.04','all'],
+ ]);
+ assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"),'both Intel lanes independently attest the native architecture');
+ const assigned={hosted:['hosted','hosted-smoke.mjs'],catalog:['hosted','public-catalog-smoke.mjs'],
+  browser:['render','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs','reused-maintenance-smoke.mjs','pdf-bounded-white-prefix-browser.mjs'],
+  'scan-limit-render':['render','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs','scoped-shared-reuse-render-smoke.mjs'],
+  'history-restart':['render','durable-vetted-browser.mjs']};
+ const desktopSteps=desktop.split(/^      - name: /mu).slice(1);
+ for(const [id,[lane,...scripts]] of Object.entries(assigned)){
+  const step=desktopSteps.filter(s=>s.includes('\n        id: '+id+'\n'));
+  assert.equal(step.length,1,id+' must run exactly once');
+  assert.ok(step[0].includes('\n        if: '+expr('all',lane)+'\n'),id+' required on both other OSes and exactly one Intel lane');
+  for(const script of scripts)assert.ok(step[0].includes('node test/'+script),id+' must still run '+script);
+ }
+ const audit=desktopSteps.find(s=>s.startsWith('Require every check assigned to this desktop lane'));
+ assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED CATALOG'));
+ assert.ok(audit.includes('require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART'));
+ assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile\][\s\S]*test "\$BROWSER_RESULT" = success/u);
 });

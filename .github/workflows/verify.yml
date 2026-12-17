@@ -65,9 +65,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {platform: Windows, runner: windows-latest}
-          - {platform: macOS, runner: macos-26-intel}
-          - {platform: Linux, runner: ubuntu-24.04}
+          - {platform: Windows, runner: windows-latest, lane: all}
+          # Native Intel runs each of the same fixtures; isolate the two most
+          # expensive independent hosted/catalog paths to preserve the 17m cap.
+          - {platform: macOS, runner: macos-26-intel, lane: render}
+          - {platform: macOS hosted and catalog, runner: macos-26-intel, lane: hosted}
+          - {platform: Linux, runner: ubuntu-24.04, lane: all}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 17
     defaults:
@@ -88,7 +91,7 @@ jobs:
         id: integrity
         run: node scripts/verify-dist.mjs
       - name: Verify native macOS Desktop runner identity
-        if: matrix.platform == 'macOS'
+        if: matrix.runner == 'macos-26-intel'
         run: |
           set -euo pipefail
           major="$(sw_vers -productVersion)"
@@ -103,27 +106,65 @@ jobs:
           else
             npx playwright install chromium
           fi
-      - name: Run cold offline files and hosted subpath
+      - name: Run cold hosted subpath and staged SOP fixture
+        id: hosted
+        if: matrix.lane == 'all' || matrix.lane == 'hosted'
+        run: set -o pipefail; node test/hosted-smoke.mjs 2>&1 | tee hosted-desktop.log
+      - name: Run cold offline files and canonical PDF previews
         id: browser
-        run: set -o pipefail; (node test/hosted-smoke.mjs && node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs && node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs) 2>&1 | tee browser-summary.log
+        if: matrix.lane == 'all' || matrix.lane == 'render'
+        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs && node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs) 2>&1 | tee browser-summary.log
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
+        if: matrix.lane == 'all' || matrix.lane == 'render'
         run: set -o pipefail; (node test/pdf-verified-scan-step-render-smoke.mjs && node test/pdf-chamber-heading-anchor-render-smoke.mjs && node test/scoped-shared-reuse-render-smoke.mjs) 2>&1 | tee scan-limit-render.log
       - name: Verify catalog reuse on desktop
         id: catalog
+        if: matrix.lane == 'all' || matrix.lane == 'hosted'
         run: |
           set -euo pipefail
           TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs desktop fixture 2>&1 | tee catalog-desktop.log
       - name: Verify five local histories and vetted terminology across actual Chromium restart
         id: history-restart
+        if: matrix.lane == 'all' || matrix.lane == 'render'
         timeout-minutes: 4
         run: set -o pipefail; node test/durable-vetted-browser.mjs 2>&1 | tee history-restart.log
+      - name: Require every check assigned to this desktop lane
+        env:
+          LANE: ${{ matrix.lane }}
+          HOSTED: ${{ steps.hosted.outcome }}
+          CATALOG: ${{ steps.catalog.outcome }}
+          BROWSER: ${{ steps.browser.outcome }}
+          SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
+          HISTORY_RESTART: ${{ steps.history-restart.outcome }}
+        run: |
+          set -euo pipefail
+          case "$LANE" in
+            all) hosted=success; render=success ;;
+            hosted) hosted=success; render=skipped ;;
+            render) hosted=skipped; render=success ;;
+            *) echo "Unknown desktop CI lane" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+          esac
+          require_outcomes() {
+            local expected="$1"; shift
+            local bad=0
+            for step in "$@"; do
+              if [[ "${!step}" != "$expected" ]]; then
+                printf 'Desktop %s: %s expected=%s actual=%s.\n' "$LANE" "$step" "$expected" "${!step}" | tee -a "$GITHUB_STEP_SUMMARY"
+                bad=1
+              fi
+            done
+            return "$bad"
+          }
+          require_outcomes "$hosted" HOSTED CATALOG
+          require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART
       - name: Browser failure details
         if: failure()
         env:
           PLATFORM: ${{ matrix.platform }}
           INTEGRITY: ${{ steps.integrity.outcome }}
           CHROMIUM: ${{ steps.chromium.outcome }}
+          HOSTED: ${{ steps.hosted.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
@@ -131,7 +172,7 @@ jobs:
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
-            printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、案例 %s。\n' "$INTEGRITY" "$CHROMIUM" "$BROWSER"
+            printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、網站子路徑 %s、離線文件 %s。\n' "$INTEGRITY" "$CHROMIUM" "$HOSTED" "$BROWSER"
             if [[ "$HISTORY_RESTART" == failure && -f history-restart.log ]]; then
               echo '預期：五份可從紀錄閱讀、重開精確原文不重翻、修改鍵不得沿用、清除不可復活；實際的第一個失敗與前一階段見下。'
               echo '~~~text'
@@ -146,6 +187,11 @@ jobs:
               echo '預期：第三筆精確命中，重開沿用，不重發、不送出原檔；實際：失敗階段如下。'
               echo '~~~text'
               tail -35 catalog-desktop.log
+              echo '~~~'
+            elif [[ "$HOSTED" == failure && -f hosted-desktop.log ]]; then
+              echo '預期：網站子路徑、SOP 及查詞的實際候選皆通過；實際第一個失敗階段如下。'
+              echo '~~~text'
+              tail -50 hosted-desktop.log
               echo '~~~'
             elif [[ -f browser-summary.log ]]; then
               echo '~~~text'
