@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as island from '../src/native-white-island.mjs';
+const OPS=Object.fromEntries(['beginText','setFont','setTextMatrix','setFillRGBColor','setStrokeRGBColor','showText','endText','setTextRenderingMode'].map((k,i)=>[k,i+1]));
+const item={str:'Speed',dir:'ltr',transform:[11,0,0,11,109,327],width:27,height:11};
+const b={x:109,y:327,w:27,h:11};
+const list={fnArray:[1,2,3,4,5,6,7],argsArray:[null,['f1',11],[[1,0,0,1,109,327]],['#000000'],['#000000'],[[...item.str].map(unicode=>({unicode}))],null]};
+test('bind exact native black fill glyph only, not an alternate item, ambiguous drawing or unverified rendering mode',()=>{
+ assert.equal(island.nativeBlackLabelOp('Speed',b,[item],list,OPS),5);
+ assert.equal(island.nativeBlackLabelOp('Speed',b,[item,item],list,OPS),null);
+ assert.equal(island.nativeBlackLabelOp('Speed',{...b,y:328},[item],list,OPS),null);
+ assert.equal(island.nativeBlackLabelOp('Speed',b,[item],{...list,fnArray:[1,2,3,4,8,6,7]},OPS),null);
+ assert.equal(island.nativeBlackLabelOp('Speed',b,[item],{...list,argsArray:list.argsArray.map((x,i)=>i===3?['#334455']:x)},OPS),null);
+ assert.equal(island.nativeBlackLabelOp('Speed 10 nm',b,[item],list,OPS),null);
+});
+test('a removed native glyph must reveal all-white RGBA with existing art and edge ink refused',()=>{
+ const w=28,h=16;const bg=new Uint8ClampedArray(w*h*4).fill(255),normal=bg.slice();
+ for(let y=4;y<12;y++)for(let x=5;x<20;x++)normal.fill(20,(y*w+x)*4,(y*w+x)*4+3);
+ assert.equal(island.opaquePaperAfterGlyphRemoval(normal,bg,w,h),true);
+ const graphic=bg.slice();graphic[8]=254;
+ assert.equal(island.opaquePaperAfterGlyphRemoval(normal,graphic,w,h),false);
+ const edge=normal.slice();edge[0]=0;
+ assert.equal(island.opaquePaperAfterGlyphRemoval(edge,bg,w,h),false);
+ assert.equal(island.opaquePaperAfterGlyphRemoval(bg,bg,w,h),false);
+});
