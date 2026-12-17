@@ -730,8 +730,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             if(await replaceNativeLevel(source,translation,box,figCurrent).catch(()=>false))continue;
           }else if(await replaceFlatOcrLabel(source,translation,box,figCurrent).catch(()=>false))continue;
           const context=document.createElement('canvas').getContext('2d');
-          const near=selected.some(r=>matchingOcrRepair(r,box,figure))||
-            await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false);
+          const near=!nativeLevel&&(selected.some(r=>matchingOcrRepair(r,box,figure))||
+            await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false));
           const record={page:s.p,state:'image-caption-unplaced',source,translation,
             reason:near?'有鄰近補譯，但原圖仍顯示英文；不算原位翻譯。':'無法安全覆蓋原圖；繁中保留於對照閱讀。',
             anchor:figCurrent,sourceBox:box};
