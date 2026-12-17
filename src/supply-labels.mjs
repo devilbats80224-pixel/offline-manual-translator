@@ -198,6 +198,21 @@ export function readCleaningCaption(raw){
  // Unknown components, substances, added qualifications or dwell times miss.
  const loose=t.match(/^UltraSOLV®? Sponge wiping loose residue on (?:the )?surface of (?:the )?(.+)$/iu);
  if(loose){const part=cleaningPart(loose[1]);if(part)return '用 UltraSOLV® 清潔海綿擦去'+part+'表面鬆動的殘留物。';}
+ // Closed descriptive photo grammar. The role/qualifier boundaries come
+ // directly from the source, not model placement or a complete-handbook ID.
+ const removal=t.match(/^(dampened |lightly dampened )?(.+?) (wiping (?:off|away)|removing) (loose )?(deposition|residue) from (?:the )?(.+)$/iu);
+ if(removal){
+  const [,wet,toolSource,action,loose,material,target]=removal;
+  const tool=cleaningTool(toolSource);
+  const typedChamber=target.match(/^([A-Za-z][A-Za-z0-9-]{1,19}[®™]?) chamber$/iu);
+  const part=cleaningPart(target)??(typedChamber&&/[A-Z]/u.test(typedChamber[1])?typedChamber[1]+' 腔室':null);
+  if(tool&&part){
+   const moisture=wet?(wet.toLowerCase().startsWith('lightly')?'稍微沾濕的':'沾濕的'):'';
+   const verb=action.toLowerCase().startsWith('wiping')?'擦去':'去除';
+   return '圖示為用'+moisture+tool+'，'+verb+' '+part+(loose?'上已鬆動的':'上的')+
+    (material.toLowerCase()==='deposition'?'沉積物。':'殘留物。');
+  }
+ }
  const current=t.match(/^current fab wiper after completely wiping (?:the )?(.+)$/iu);
  if(current){const part=cleaningPart(current[1]);if(part)return '擦遍'+part+'後，原本使用的晶圓廠擦拭布。';}
  const staged=t.match(/^(.+?) placed onto (?:the )?protective workstation$/iu);
