@@ -1,8 +1,9 @@
 import {acceptedFullSopOpen,fullSopNavigation,fullSopParent} from './sop-full-handoff.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
+import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
-import {createPublicSentenceFallback} from './public-sentence-fallback.mjs';
+import {createPublicSentenceFallback,createConsentedExcerptFallback,planConsentedExcerpts} from './public-sentence-fallback.mjs';
 import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScope,newAutomaticProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
@@ -87,6 +88,150 @@ const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=S
 $('terms').value=glossarySeed;
 const localCache=new Map();
 const publicFallback=createPublicSentenceFallback({get storage(){try{return globalThis.localStorage;}catch{return null;}}});
+const consentedExcerpts=createConsentedExcerptFallback();
+let consentUI=null;
+const consumedExcerptJobs=new WeakSet();
+function refreshConsentedExcerpts(){
+ const box=$('short-network-option');
+ if(__LITE__||fullSopOffline||!current?.doc||running||loading){
+  if(consentUI){consentedExcerpts.revoke();consentUI=null;box.open=false;}
+  box.hidden=true;return;
+ }
+ if(consentUI?.job!==current){
+  consentedExcerpts.revoke();box.open=false;
+  const plan=planConsentedExcerpts(current);
+  consentUI={job:current,plan,busy:false};
+  $('short-network-list').replaceChildren(...plan.map(row=>{
+   const el=document.createElement('li');el.textContent=row.text;return el;
+  }));
+  $('short-network-drafts').replaceChildren();
+  $('short-network-status').textContent=consumedExcerptJobs.has(current)?'這份文件本次已執行過，沒有保留同意。':'尚未傳送任何短句。';
+ }
+ const {job,plan,busy}=consentUI;
+ box.hidden=!plan.length;
+ $('short-network-start').disabled=busy||consumedExcerptJobs.has(job)||navigator.onLine===false;
+ $('short-network-start').textContent='我確認下列 '+plan.length+' 句可外送，交給 MyMemory 補譯';
+ $('short-network-cancel').hidden=!busy;
+ $('short-network-remove').hidden=!$('short-network-drafts').childElementCount;
+}
+$('short-network-start').onclick=async event=>{
+ const record=consentUI;
+ if(!event.isTrusted||!record||record.job!==current||record.busy||running||loading||navigator.onLine===false)return;
+ const {job,plan}=record;
+ if(!consentedExcerpts.grant(job,plan)){
+  $('short-network-status').textContent='本次已用完可查詢的短句額度，或可外送內容已變更。原文與本機譯稿不受影響。';return;
+ }
+ consumedExcerptJobs.add(job);record.busy=true;
+ $('short-network-status').textContent='正在送出你確認的短句。最多 '+plan.length+' 句。';
+ refreshConsentedExcerpts();
+ try{
+  for(const row of plan){
+   if(consentUI!==record||!record.busy||current!==job)break;
+   const draft=await consentedExcerpts.request(job,row);
+   if(consentUI!==record||!record.busy||current!==job)break;
+   if(draft){
+    const el=document.createElement('li');
+    const label=document.createElement('p'),src=document.createElement('p');
+    label.textContent='第 '+(row.section+1)+' 頁／區塊 · MyMemory 草稿（待校對）：'+draft;
+    src.textContent='原文：'+row.text;el.append(label,src);$('short-network-drafts').append(el);
+   }
+  }
+  if(consentUI===record&&record.busy)$('short-network-status').textContent=$('short-network-drafts').childElementCount?
+   '連網已結束。下方短句為待校對草稿，未寫入譯稿、匯出或詞庫。':'沒有得到可用草稿。原文與本機譯稿不受影響。';
+ }finally{
+  if(consentUI===record){record.busy=false;consentedExcerpts.revoke();refreshConsentedExcerpts();}
+ }
+};
+$('short-network-cancel').onclick=()=>{
+ if(!consentUI?.busy)return;
+ consentUI.busy=false;consentedExcerpts.revoke();
+ $('short-network-status').textContent='已停止送出其餘短句；已送出的無法收回。';refreshConsentedExcerpts();
+};
+$('short-network-remove').onclick=()=>{
+ $('short-network-drafts').replaceChildren();
+ $('short-network-status').textContent='已清除這次草稿；不會撤回已傳送給 MyMemory 的短句。';refreshConsentedExcerpts();
+};
+globalThis.addEventListener('online',refreshConsentedExcerpts);
+globalThis.addEventListener('offline',()=>{if(consentUI?.busy)$('short-network-cancel').click();refreshConsentedExcerpts();});
+const ordinaryLookup=createOrdinaryEquipmentLookup(),attemptedOrdinary=new WeakMap();
+let ordinaryUI=null;
+const waitingOrdinary=ui=>ui?.plan.filter(item=>supportsOrdinaryBatch(item)&&!ui.used.has(item.query.toLowerCase()))??[];
+function drawOrdinaryBatch(){
+ const ui=ordinaryUI,remaining=waitingOrdinary(ui);
+ $('ordinary-network-plan').replaceChildren(...remaining.map(item=>{
+  const row=document.createElement('li');row.textContent=item.query+' · '+ordinaryProvider(item);return row;
+ }));
+ const start=$('ordinary-network-start');
+ start.disabled=Boolean(ui?.ticket||!remaining.length||navigator.onLine===false);
+ start.textContent='確認讓網站查詢上面 '+remaining.length+' 項';
+ $('ordinary-network-cancel').hidden=!ui?.ticket;
+}
+function refreshOrdinaryEquipment(){
+ const box=$('ordinary-network-option');
+ if(fullSopOffline||!current?.doc||loading){
+  ordinaryLookup.select(null);ordinaryUI=null;box.open=false;box.hidden=true;return;
+ }
+ if(ordinaryUI?.job!==current){
+  ordinaryLookup.select(current);box.open=false;
+  const plan=ordinaryEquipmentPlan(current);
+  if(!attemptedOrdinary.has(current))attemptedOrdinary.set(current,new Set());
+  ordinaryUI={job:current,plan,ticket:null,used:attemptedOrdinary.get(current)};
+  const links=plan.flatMap(item=>{
+   const href=ordinarySearchLink(current,item);
+   if(!href)return [];
+   const li=document.createElement('li'),a=document.createElement('a');
+   a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='用 Google 搜尋 '+item.query;li.append(a);return [li];
+  });
+  $('ordinary-network-links').replaceChildren(...links);
+  $('ordinary-network-links-heading').hidden=!links.length;
+  $('ordinary-network-results').replaceChildren();
+  $('ordinary-network-status').textContent='尚未查詢；這份文件不必是已登錄的公開版本。';
+ }
+ box.hidden=!ordinaryUI.plan.length;
+ drawOrdinaryBatch();
+}
+function showOrdinaryResult(item,result){
+ const row=document.createElement('li'),provider=ordinaryProvider(item);
+ row.textContent=item.query+'（'+provider+'）：'+(!result||result.unavailable?'來源暫不可用':result.items.length?'找到來源線索':'沒有查到可用資料');
+ if(result?.items.length){
+  const links=document.createElement('ul');
+  for(const r of result.items){
+   const li=document.createElement('li'),a=document.createElement('a');
+   a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=r.title;li.append(a);links.append(li);
+  }
+  row.append(links);
+ }
+ $('ordinary-network-results').append(row);
+}
+$('ordinary-network-start').onclick=async event=>{
+ const ui=ordinaryUI,plan=waitingOrdinary(ui);
+ if(!event.isTrusted||!ui||!plan.length||ui.job!==current||ui.ticket||navigator.onLine===false)return;
+ const ticket={};ui.ticket=ticket;drawOrdinaryBatch();
+ const active=()=>ordinaryUI===ui&&ui.ticket===ticket&&current===ui.job;
+ let finished=0,found=0,noHit=0,unavailable=0;
+ $('ordinary-network-status').textContent='依序查詢上面 '+plan.length+' 項，翻譯照常。';
+ for(const item of plan){
+  if(!active())return;
+  ui.used.add(item.query.toLowerCase());
+  const result=await ordinaryLookup.run({job:ui.job,item,approved:true});
+  if(!active())return;
+  finished++;
+  if(!result||result.unavailable)unavailable++;
+  else if(result.items.length)found++;
+  else noHit++;
+  showOrdinaryResult(item,result);
+  $('ordinary-network-status').textContent='本輪已處理 '+finished+'／'+plan.length+' 項：有線索 '+found+'，無資料 '+noHit+'，暫不可用 '+unavailable+'。結果未寫入譯文或詞庫。';
+ }
+ if(active()){ui.ticket=null;drawOrdinaryBatch();}
+};
+function stopOrdinaryBatch(){
+ if(!ordinaryUI?.ticket)return;
+ ordinaryUI.ticket=null;ordinaryLookup.stop();
+ $('ordinary-network-status').textContent='已停止這輪查詢。未查的項目需要重新確認，已送出的無法收回。';drawOrdinaryBatch();
+}
+$('ordinary-network-cancel').onclick=stopOrdinaryBatch;
+globalThis.addEventListener('online',drawOrdinaryBatch);
+globalThis.addEventListener('offline',()=>{stopOrdinaryBatch();drawOrdinaryBatch();});
 const nativeFallback=createNativeSentenceFallback();
 if(!fullSopOffline&&!__LITE__&&nativeFallback.supported()){
  $('native-fallback-options').hidden=false;
@@ -405,6 +550,8 @@ function setButtons(){
   $('workspace-save').disabled=loading||!!running||!jobs.length;$('workspace-open').disabled=loading||!!running;
   refreshMemory();
   refreshLearning();
+  refreshConsentedExcerpts();
+  refreshOrdinaryEquipment();
 }
 function showQueue(){
   const body=$('queue');const buttons=[];

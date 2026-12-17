@@ -2,3 +2,6 @@
 // dictionaries. The primary preinstalled on-device engine is unchanged.
 export function createPublicSentenceFallback(){return async()=>null;}
 export function createNativeSentenceFallback(){return {supported:()=>false,enable:async()=>false,disable(){},translate:async()=>null};}
+
+export function planConsentedExcerpts(){return [];}
+export function createConsentedExcerptFallback(){return {grant:()=>0,revoke(){},async request(){return null;}};}

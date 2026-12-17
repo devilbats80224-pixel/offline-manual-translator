@@ -14,12 +14,13 @@ const expected=[
  'trim highlight while preserving nearby graphics',
  'complete residue statements without a final period',
  'bounded public sentence fallback',
+ 'current-file consent for unresolved excerpts',
 ];
 for(const profile of ['ios-webkit','android-chromium','desktop'])test(profile+' split tests are exhaustive and nonoverlapping',()=>{
  const all=list(profile,'all'),core=list(profile,'core'),network=list(profile,'network');
  const baseline=profile==='desktop'?[...expected,'optional native Chrome sentence fallback']:expected;
  assert.deepEqual(all,baseline);
- assert.deepEqual(network,['bounded public sentence fallback']);
+ assert.deepEqual(network,['bounded public sentence fallback','current-file consent for unresolved excerpts']);
  assert.equal(core.length+network.length,all.length);
  assert.deepEqual([...core,...network].sort(),[...all].sort());
 });

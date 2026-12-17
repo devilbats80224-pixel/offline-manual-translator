@@ -10,8 +10,10 @@ const suites=[
 ];
 suites.push(['complete residue statements without a final period','typed residue and repeat-scrub clauses retain separate tools, paint the source rows and export',()=>import('./pdf-tel-residue-wipe-smoke.mjs')]);
 suites.push(['bounded public sentence fallback','approved public example paints preview and export; blocked, unavailable or wrong-unit result never replaces source',()=>import('./public-sentence-fallback-browser.mjs')]);
+suites.push(['current-file consent for unresolved excerpts','unregistered short list requires consent; restricted lines, file switch, no-learning and no-oversharing stay fail closed',()=>import('./consented-excerpts-browser.mjs')]);
 if(profile==='desktop')suites.push(['optional native Chrome sentence fallback','explicit user gesture only; local private mock paints preview and export, with no providers called',()=>import('./native-sentence-fallback-browser.mjs')]);
-const groups={core:suites.filter(([name])=>name!=='bounded public sentence fallback'),network:suites.filter(([name])=>name==='bounded public sentence fallback')};
+const networkNames=new Set(['bounded public sentence fallback','current-file consent for unresolved excerpts']);
+const groups={core:suites.filter(([name])=>!networkNames.has(name)),network:suites.filter(([name])=>networkNames.has(name))};
 const group=process.env.PDF_CONTEXT_GROUP??'all';
 assert.ok(group==='all'||Object.hasOwn(groups,group),'Unknown PDF context test group');
 const runList=group==='all'?suites:groups[group];
