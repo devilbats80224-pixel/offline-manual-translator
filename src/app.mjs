@@ -1,5 +1,4 @@
 import {inflateHistory,openDocumentHistory} from './document-history.mjs';
-import {canonicalNativeRegionResult,currentNativeRegionLookup,planNativePreviewRegion} from './standalone-native-region.mjs';
 import {createDurableMemory,indexedMemoryIO} from './local-durable-memory.mjs';
 import {acceptedFullSopOpen,fullSopNavigation,fullSopParent} from './sop-full-handoff.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
@@ -86,7 +85,7 @@ fillBundledReference();
 const LIMIT=6;
 let pendingImagePrefetch=null;
 let standaloneRegionSelection=null;
-let viewSide='translation', compareJob=null, compareTicket=0, repairDraft=null, regionBusy=false, nativeRegionFrame=null;
+let viewSide='translation', compareJob=null, compareTicket=0, repairDraft=null, regionBusy=false;
 let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=false, lastPreset='auto', seq=0;
 const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
 $('terms').value=glossarySeed;
@@ -725,7 +724,7 @@ function setButtons(){
   $('ocr').hidden=__LITE__;
   $('ocr').disabled=loading||!!running||!current?.doc?.scanIllustrations;
   $('region-mode').hidden=__LITE__;
-  $('region-mode').disabled=loading||!!running||regionBusy||!compareJob||!!compareJob.reviewedAtlas||$('pdf-compare-stage').dataset.ready!=='true';
+  $('region-mode').disabled=loading||!!running||regionBusy||!compareJob||fullSopOffline&&!!compareJob.reviewedAtlas||$('pdf-compare-stage').dataset.ready!=='true';
   $('region-translate').disabled=$('region-save').disabled=regionBusy||!repairDraft;
   $('region-remember').hidden=fullSopOffline;$('region-remember').disabled=fullSopOffline||regionBusy||!repairDraft;
   $('ocr-save').hidden=!current?.imageSections?.length;
@@ -855,7 +854,7 @@ $('view-source').onclick=()=>viewText('source');
 $('view-translation').onclick=()=>viewText('translation');
 function closeComparison(){
   const j=compareJob;
-  compareTicket++;compareJob=null;nativeRegionFrame=null;$('pdf-compare').hidden=true;setRegionMode(false);
+  compareTicket++;compareJob=null;$('pdf-compare').hidden=true;setRegionMode(false);
   clearPdfDirectPreview(j);
   void j?.doc.closeComparison?.();
   for(const id of ['pdf-compare-before','pdf-compare-after'])$(id).width=$(id).height=0;
@@ -863,42 +862,40 @@ function closeComparison(){
 $('pdf-compare-close').onclick=closeComparison;
 function applySplit(){$('pdf-compare-stage').style.setProperty('--split',$('pdf-compare-range').value+'%');}
 $('pdf-compare-range').oninput=applySplit;
-function clearNativeRegionPaint(){
- const canvas=$('native-region-paint');
- canvas.hidden=true;canvas.width=canvas.height=0;
+function clearCanonicalRegion(){
+ const stage=$('pdf-compare-stage');
+ delete stage.dataset.regionMask;
+ for(const key of ['--roi-top','--roi-right','--roi-bottom','--roi-left'])stage.style.removeProperty(key);
  $('region-undo').hidden=true;
 }
-function paintNativeRegion(frame,plan){
- const {before,after,data}=frame;
- if($('pdf-compare-before')!==before||$('pdf-compare-after')!==after||before.width!==data.width||before.height!==data.height||
-    after.width!==data.width||after.height!==data.height||data.width*data.height>2_000_000)return false;
- const overlay=$('native-region-paint');
- overlay.width=data.width;overlay.height=data.height;
- const context=overlay.getContext('2d');
- if(!context)return false;
- const a=before.getContext('2d'),b=after.getContext('2d');
- let different=0;
- for(const [x,y,r,t] of plan.boxes){
-  const w=r-x,h=t-y,old=a.getImageData(x,y,w,h),ink=b.getImageData(x,y,w,h);
-  if(!ink.data.some((n,i)=>n!==old.data[i]))continue;
-  context.putImageData(ink,x,y);different++;
- }
- if(!different){clearNativeRegionPaint();return false;}
- overlay.hidden=false;$('region-undo').hidden=false;
+function showCanonicalRegion(box,j,page){
+ const stage=$('pdf-compare-stage'),before=$('pdf-compare-before'),after=$('pdf-compare-after');
+ if(j!==compareJob||stage.dataset.ready!=='true'||stage.dataset.page!==String(page)||
+  !before.width||!before.height||before.width!==after.width||before.height!==after.height)return false;
+ const {x,y,w,h}=box;
+ if(![x,y,w,h].every(Number.isFinite)||x<0||y<0||w<=0||h<=0||x+w>1.000001||y+h>1.000001)return false;
+ // This is the very same immutable pair used by the original/translated slider.
+ // No region parsing, reflow, raster transfer, OCR, or document/export mutation.
+ for(const [key,n] of Object.entries({top:y,right:1-x-w,bottom:1-y-h,left:x}))
+  stage.style.setProperty('--roi-'+key,(Math.max(0,n)*100)+'%');
+ stage.dataset.regionMask='true';
+ $('region-undo').hidden=false;
  return true;
 }
-$('region-undo').onclick=()=>{clearNativeRegionPaint();showBox(null);$('region-status').textContent='已還原框選畫面，原頁沒有改動。';};
+$('region-undo').onclick=()=>{
+ setRegionMode(true);
+ $('region-status').textContent='已還原成原文預覽，文件與譯稿沒有更動。';
+};
 function setRegionMode(active){
- clearNativeRegionPaint();standaloneRegionSelection=null;
- $('region-ocr').hidden=true;
+ clearCanonicalRegion();standaloneRegionSelection=null;
+ $('region-ocr').hidden=true;$('region-repair-tools').hidden=!fullSopOffline;
  const stage=$('pdf-compare-stage');stage.dataset.region=String(active);
  $('region-mode').setAttribute('aria-pressed',String(active));
- stage.setAttribute('aria-label',active?'在原頁拖曳框選要補譯的文字':'原文在左、繁中在右，拖曳分隔線');
+ stage.setAttribute('aria-label',active?(fullSopOffline?'在原頁拖曳框選要補譯的文字':'拖曳框選要顯示整份譯稿的區域'):'原文在左、繁中在右，拖曳分隔線');
  $('pdf-compare-range').disabled=active;
  $('region-form').hidden=!active;$('region-box').hidden=true;
  $('region-source').value=$('region-translation').value='';
- $('region-online').hidden=true;
- $('region-status').textContent=active?'在原頁用滑鼠或手指框住要補譯的文字。':'';
+ $('region-status').textContent=active?(fullSopOffline?'在原頁用滑鼠或手指框住要補譯的文字。':'拖曳框出想看譯稿的範圍；框外維持原文。'):'';
  repairDraft=null;setButtons();
 }
 $('region-mode').onclick=()=>setRegionMode($('pdf-compare-stage').dataset.region!=='true');
@@ -921,42 +918,22 @@ async function renderPatch(source,j){
 }
 async function recognizeRegion(box,{manual=false}={}){
  const j=compareJob,p=Number($('pdf-compare-page').value),ticket=compareTicket;
- if(__LITE__||regionBusy||!j?.doc?.regionCanvas)return;
- if(fullSopOffline)return recognizeManualRegion(j,p,box,ticket);
- clearNativeRegionPaint();
- $('region-online').hidden=true;
- $('region-ocr').hidden=true;
- standaloneRegionSelection=null;
- const matching=nativeRegionFrame?.ticket===ticket&&nativeRegionFrame.job===j&&nativeRegionFrame.data.page===p?nativeRegionFrame:null;
- const before=matching?.before,data=matching?.data;
- const pixels=before&&$('pdf-compare-before')===before&&before.width===data.width&&before.height===data.height
-   ?before.getContext('2d'):null;
- const native=planNativePreviewRegion(data,box,pixels?(...args)=>pixels.getImageData(...args):null);
- repairDraft=null;
- if(native.state==='partial'){
-  $('region-source').value=$('region-translation').value='';
-  $('region-status').textContent='框選切到原文的一部分。請框住完整標題或段落；沒有用 OCR 猜字。';setButtons();return;
+ if(__LITE__||regionBusy||!j)return;
+ if(fullSopOffline||manual){
+  if(!j.doc.regionCanvas)return;
+  clearCanonicalRegion();$('region-repair-tools').hidden=false;
+  return recognizeManualRegion(j,p,box,ticket);
  }
- if(native.source){
-  const canonical=canonicalNativeRegionResult(j.sections[p-1],native.units),combined=canonical.results.join('\n');
-  $('region-source').value=native.source;
-  if(!manual&&native.state==='placed'&&canonical.complete&&combined===native.translation&&paintNativeRegion(matching,native)){
-   $('region-translation').value=combined;
-   $('region-status').textContent='已在同一頁原位顯示整份譯稿的同一結果，未重新 OCR 或外送。按「還原原文」可清除本次原位預覽。';setButtons();return;
-  }
-  $('region-translation').value=canonical.results.filter(Boolean).join('\n');
-  $('region-status').textContent=canonical.complete?'已採用整份譯稿中的相同文字。這個範圍無法確認安全原位顯示，因此畫面保留原文。':
-   '整份譯稿在這個框內有段落未通過，畫面先保留原文。下方只列已通過的段落，沒有另外重新翻譯。';
-  standaloneRegionSelection={j,p,box,ticket,nativeUnits:native.units};
-  if(consentUI?.job===j&&currentNativeRegionLookup(consentUI.plan,p,native.units).length)$('region-online').hidden=false;
-  setButtons();return;
+ clearCanonicalRegion();repairDraft=null;
+ $('region-source').value=$('region-translation').value='';$('region-repair-tools').hidden=true;
+ standaloneRegionSelection=null;$('region-ocr').hidden=true;
+ if(!showCanonicalRegion(box,j,p)){
+  $('region-status').textContent='這頁的整份譯稿預覽還沒準備好。原頁沒有更動。';return;
  }
- if(!manual){
-  $('region-source').value=$('region-translation').value='';
-  $('region-status').textContent='這個框沒有可對回整份譯稿的文字，畫面保留原文。可另外建立手動辨識草稿，它不會取代整份譯稿。';
-  standaloneRegionSelection={j,p,box,ticket};$('region-ocr').hidden=false;setButtons();return;
- }
- return recognizeManualRegion(j,p,box,ticket);
+ standaloneRegionSelection={j,p,box,ticket};
+ // OCR is an explicitly separate action, never a side effect of drawing a box.
+ $('region-ocr').hidden=!j.doc.regionCanvas;
+ $('region-status').textContent='框內顯示整份譯稿的同一畫面，框外保留原文。整份譯稿未翻到的文字在框內也不會改動。';
 }
 // SOP's existing isolated image draft retains its original model→crop→OCR
 // ordering and stays independent of the standalone canonical selection.
@@ -986,13 +963,6 @@ async function recognizeManualRegion(j,p,box,ticket){
 $('region-ocr').onclick=event=>{
  const a=standaloneRegionSelection;
  if(event.isTrusted&&a&&a.j===current&&a.j===compareJob&&a.ticket===compareTicket)void recognizeRegion(a.box,{manual:true});
-};
-$('region-online').onclick=event=>{
- const a=standaloneRegionSelection;
- if(!event.isTrusted||!a||a.j!==current||a.j!==compareJob||a.ticket!==compareTicket||consentUI?.job!==a.j||
-    !currentNativeRegionLookup(consentUI.plan,a.p,a.nativeUnits).length||$('short-network-option').hidden)return;
- const options=$('short-network-option');options.open=true;options.scrollIntoView({block:'nearest'});
- options.querySelector('summary').focus({preventScroll:true});
 };
 $('region-translate').onclick=async()=>{
  const a=repairDraft;if(!a||regionBusy)return;
@@ -1028,13 +998,19 @@ $('pdf-compare-stage').addEventListener('pointerdown',e=>{
   const stage=$('pdf-compare-stage');
   if(stage.dataset.region==='true'){
     if(regionBusy)return;
+    if(!fullSopOffline)clearCanonicalRegion();
     const from=[e.clientX,e.clientY], pid=e.pointerId;
     const box=ev=>boxFromPoints(stage.getBoundingClientRect(),from,[ev.clientX,ev.clientY]);
     const move=ev=>{if(ev.pointerId===pid)showBox(box(ev));};
     const stop=ev=>{
       if(ev.pointerId!==pid)return;
       for(const [type,fn] of [['pointermove',move],['pointerup',stop],['pointercancel',stop],['lostpointercapture',stop]])stage.removeEventListener(type,fn);
-      const b=ev.type==='pointerup'?box(ev):null;showBox(b);if(b)recognizeRegion(b);
+      const b=ev.type==='pointerup'?box(ev):null;showBox(b);
+      if(b)recognizeRegion(b);
+      else if(ev.type==='pointerup'&&!fullSopOffline){
+        setRegionMode(true);
+        $('region-status').textContent='框選範圍太小。請稍微拉大，或放大預覽後再框選。原頁沒有更動。';
+      }
     };
     e.preventDefault();stage.setPointerCapture(pid);
     for(const [type,fn] of [['pointermove',move],['pointerup',stop],['pointercancel',stop],['lostpointercapture',stop]])stage.addEventListener(type,fn);
@@ -1060,7 +1036,7 @@ function exportResult(j){
 async function renderComparisonPage({preserveVisible=false}={}){
   const j=compareJob,ticket=++compareTicket,p=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
   if(!j||p<1||p>previewReadyCount(j))return;
-  nativeRegionFrame=null;clearNativeRegionPaint();
+  clearCanonicalRegion();
   const imagesReady=!previewPageWaitingForImages(j,p);
   const retain=preserveVisible&&stage.dataset.ready==='true'&&stage.dataset.page===String(p);
   if(retain){
@@ -1098,7 +1074,7 @@ async function renderComparisonPage({preserveVisible=false}={}){
     for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
       cs[i].id=id;$(id).replaceWith(cs[i]);
     }
-    if(frame?.pdf.nativeRegion)nativeRegionFrame={job:j,ticket,data:frame.pdf.nativeRegion,before:cs[0],after:cs[1]};
+
     stage.dataset.renderPath=j.reviewedAtlas?'reviewed-atlas':pdf.direct?'direct':'pdf';
     if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     delete stage.dataset.updating;

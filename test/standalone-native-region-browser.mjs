@@ -49,74 +49,124 @@ try{
  await page.locator('#go').click();
  await expect(page.locator('#count')).toHaveText(real?'正文 1 / 18':'正文 1 / 1',{timeout:45000});
  await page.locator('#pdf-compare-open').click();
+ const first=page.locator('#results pre[data-side=translation]').first();
+ await expect(first).toContainText(/第 3 代加熱器/u);
+ await expect(page.locator('#results pre[data-side=source]').first()).toContainText(/CHAMBER 3RD GENERATION HEATER/u,{useInnerText:false});
  const stage=page.locator('#pdf-compare-stage[data-ready="true"][data-page="1"][data-render-path="direct"]');
  await expect(stage).toBeVisible({timeout:25000});
+ await stage.evaluate(e=>e.scrollIntoView({block:'center'}));
+ const snap=()=>stage.screenshot({scale:'css',animations:'disabled'});
+ const canvasBytes=()=>stage.evaluate(e=>Array.from(e.querySelectorAll('canvas'),c=>c.toDataURL()));
+ const sourceBytes=await canvasBytes();
+ // Hold viewport, stage and raster sampling constant. Turn only the trusted
+ // already rendered comparison canvas on or off to get independent references.
+ const after=page.locator('#pdf-compare-after');
+ async function reference(whole){
+  const previous=await after.evaluate((el,show)=>{
+   const state=[el.style.visibility,el.style.clipPath];
+   el.style.visibility=show?'visible':'hidden';el.style.clipPath='inset(0)';
+   return state;
+  },whole);
+  try{return await snap();}
+  finally{await after.evaluate((el,[v,c])=>{el.style.visibility=v;el.style.clipPath=c;},previous);}
+ }
  await page.locator('#preview-more > summary').click();
  regionActive=true;
- await page.locator('#region-mode').click();
  const w0=workers.length;
- const originalData=()=>page.locator('#pdf-compare-before').evaluate(canvas=>canvas.toDataURL());
- const originalBefore=await originalData();
- const drag=async([x,y,w,h])=>{
+ let downloads=0;page.on('download',()=>downloads++);
+ const openMode=()=>page.locator('#region-mode').click();await openMode();
+ async function drag([x,y,w,h],reverse=false){
   await stage.evaluate(e=>e.scrollIntoView({block:'center'}));
-  const b=await stage.boundingBox(),left=b.x+x*b.width,top=b.y+y*b.height,right=left+w*b.width,bottom=top+h*b.height;
+  const b=await stage.boundingBox();
+  const l=b.x+x*b.width,t=b.y+y*b.height,r=l+w*b.width,d=t+h*b.height;
+  if(!(t>=0&&d<await page.evaluate(()=>innerHeight))){
+   await page.evaluate(v=>window.scrollBy(0,v-innerHeight*.5),(t+d)/2);
+  }
+  const now=await stage.boundingBox();
+  const p=[now.x+x*now.width,now.y+y*now.height],q=[p[0]+w*now.width,p[1]+h*now.height];
+  const [a,z]=reverse?[q,p]:[p,q],pto=xy=>({x:xy[0],y:xy[1]});
   if(profile==='android-chromium'){
    const cdp=await context.newCDPSession(page);
    try{
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:left,y:top}]});
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:right,y:bottom}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pto(a)]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[pto(z)]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    }finally{await cdp.detach();}
-  }else{
-   await page.mouse.move(left,top);await page.mouse.down();await page.mouse.move(right,bottom,{steps:5});await page.mouse.up();
-  }
- };
- // The full title ends above the next glyph. Both tight reference boxes cross
- // the padded ascent of OBJECTIVE but stop short of any of its visible ink.
- const positive=real?[189/928,291/1200,560/928,152/1200]:[.235,.248,.61,438/1200-.248];
-
- await drag(positive);
- if(real&&process.env.PAPERFLOW_EXPECT_OLD_NEIGHBOR_REFUSAL==='1'){
-  const bounds=await page.locator('#region-box').evaluate(el=>[el.style.left,el.style.top,el.style.width,el.style.height]);
-  console.log(JSON.stringify({profile,digest:sha,input:positive,bounds,status:await page.locator('#region-status').textContent()}));
-  await expect(page.locator('#region-status')).toContainText('框選切到原文的一部分');
-  await expect(page.locator('#native-region-paint')).toBeHidden();
- }else{
- await expect(page.locator('#region-source'),await page.locator('#region-status').textContent()).toHaveValue(/CHAMBER 3RD GENERATION HEATER/u,{timeout:14000});
- await expect(page.locator('#region-status')).toContainText('同一頁原位');
- await expect(page.locator('#region-translation')).toHaveValue(/第 3 代加熱器/u);
- assert.doesNotMatch(await page.locator('#region-source').inputValue(),/OBJECTIVE/u);
- const canonicalText=await page.locator('#results pre[data-side=translation]').first().textContent();
- const regionText=await page.locator('#region-translation').inputValue();
- for(const line of regionText.split('\n'))assert.ok(canonicalText.split('\n').includes(line),'Each selected result must byte-match the canonical current-page translation');
- const result=await page.evaluate(([x,y,w,h])=>{
-  const tile=document.getElementById('native-region-paint'),original=document.getElementById('pdf-compare-before');
-  const a=original.getContext('2d').getImageData(0,0,tile.width,tile.height).data;
-  const b=tile.getContext('2d').getImageData(0,0,tile.width,tile.height).data;
-  const full=document.getElementById('pdf-compare-after').getContext('2d').getImageData(0,0,tile.width,tile.height).data;
-  let delta=0,outside=0,fullParityMismatch=0;
-  for(let i=0;i<b.length;i+=4)if(b[i+3]){
-   const pixel=i/4,col=pixel%tile.width,row=Math.floor(pixel/tile.width);
-   if(col<Math.floor(x*tile.width)||col>=Math.ceil((x+w)*tile.width)||row<Math.floor(y*tile.height)||row>=Math.ceil((y+h)*tile.height))outside++;
-   if(b[i]!==full[i]||b[i+1]!==full[i+1]||b[i+2]!==full[i+2]||b[i+3]!==full[i+3])fullParityMismatch++;
-   if(b[i]!==a[i]||b[i+1]!==a[i+1]||b[i+2]!==a[i+2])delta++;
-  }
-  return {delta,outside,fullParityMismatch,stage:document.getElementById('pdf-compare-stage').dataset.page};
- },positive);
- assert.ok(result.delta>50&&result.outside===0&&result.fullParityMismatch===0&&result.stage==='1',JSON.stringify(result));
- assert.equal(workers.length,w0,'Matching aligned preview must not start crop OCR or model');
- await page.locator('#region-undo').click();
- await expect(page.locator('#region-status')).toContainText('已還原框選畫面');
- await expect(page.locator('#native-region-paint')).toBeHidden();
- assert.equal(await originalData(),originalBefore,'undo leaves all original pixels unchanged');
- // Moving the same edge into visible neighbor ink must still refuse and not paint.
- await drag([positive[0],positive[1],positive[2],453/1200-positive[1]]);
- await expect(page.locator('#region-status')).toContainText('框選切到原文的一部分');
- await expect(page.locator('#native-region-paint')).toBeHidden();
- await drag([.275,.28,.12,.04]);
- await expect(page.locator('#region-status')).toContainText('框選切到原文的一部分');
- await expect(page.locator('#native-region-paint')).toBeHidden();
- assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({profile,real:Boolean(real),page:1,digest:sha,ocrOrModelWorkerDelta:workers.length-w0,word:'3RD',samePageUndoExact:true,visibleNeighborRefused:true,clippedTitleRefused:true,...result}));
+  }else{await page.mouse.move(...a);await page.mouse.down();await page.mouse.move(...z,{steps:4});await page.mouse.up();}
  }
+ async function proof(rendered,coordinates,sourceImage,wholeImage){
+  return page.evaluate(async({frames,coordinates})=>{
+   async function pixels(base64){
+    const bytes=Uint8Array.from(atob(base64),q=>q.charCodeAt(0));
+    const im=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+    const c=new OffscreenCanvas(im.width,im.height),g=c.getContext('2d');
+    g.drawImage(im,0,0);const pixels=g.getImageData(0,0,im.width,im.height);im.close();return pixels;
+   }
+   const [a,b,m]=await Promise.all(frames.map(pixels));
+   const {width,height}=a;
+   if(width!==b.width||height!==b.height||width!==m.width||height!==m.height)throw Error('stage dimensions changed');
+   const [left,top,right,bottom]=coordinates;
+   let inside=0,outside=0,diff=0,skipped=0,insideMismatch=0,outsideMismatch=0;
+   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const s=(y*width+x)*4,p=(x+.5)/width,q=(y+.5)/height;
+    // CSS clips in compositor screen coordinates. Exclude its two antialias
+    // boundary pixels so the comparison uses only provably inside/outside bytes.
+    if(Math.min(Math.abs(p-left),Math.abs(p-right))*width<2||
+       Math.min(Math.abs(q-top),Math.abs(q-bottom))*height<2){skipped++;continue;}
+    const within=p>left&&p<right&&q>top&&q<bottom;
+    const mismatch=e=>[0,1,2,3].some(k=>e.data[s+k]!==m.data[s+k]);
+    if(within){inside++;if(mismatch(b))insideMismatch++;if(mismatch(a))diff++;}
+    else{outside++;if(mismatch(a))outsideMismatch++;}
+   }
+   return {width,height,inside,outside,insideMismatch,outsideMismatch,skipped,diff};
+  },{frames:[sourceImage,wholeImage,rendered].map(x=>x.toString('base64')),coordinates});
+ }
+ const broad=real?[8/928,562/1200,917/928,635/1200]:[.17,.23,.73,.70];
+ const x0=real?.275:.26,x1=real?.86:.86;
+ let seed=2747;
+ const random=()=>((seed=(seed*1664525+1013904223)>>>0)/2**32);
+ const gestures=[
+  [broad,false,'broad'],
+  [[.325,.28,.16,.045],false,'visible-clipped-glyph'],
+  [broad,true,'reverse'],
+  [real?[.65,.76,.23,.17]:[.90,.73,.06,.09],false,'unchanged'],
+  ...Array.from({length:5},(_,i)=>{
+   const x=x0+random()*.13,y=.22+random()*.063;
+   return [[x,y,x1-x-random()*.07,.093+random()*.16],i%2===0,'varied-'+i];
+  })
+ ];
+ const checks=[];
+ for(const [rect,reverse,label] of gestures){
+  await drag(rect,reverse);
+  await expect(stage).toHaveAttribute('data-region-mask','true');
+  await expect(page.locator('#region-status')).toContainText('框內顯示整份譯稿的同一畫面');
+  await expect(page.locator('#region-repair-tools')).toBeHidden();
+  const region=await stage.evaluate(e=>{
+   const n=k=>parseFloat(e.style.getPropertyValue('--roi-'+k))/100;
+   return [n('left'),n('top'),1-n('right'),1-n('bottom')];
+  });
+  const rendered=await snap(),sourceImage=await reference(false),wholeImage=await reference(true);
+  const check=await proof(rendered,region,sourceImage,wholeImage);checks.push({label,region,...check});
+  assert.ok(check.inside>0&&check.outside>0&&!check.insideMismatch&&!check.outsideMismatch,JSON.stringify(checks.at(-1)));
+  if(label==='broad'||label==='reverse'||label==='visible-clipped-glyph')assert.ok(check.diff>0,JSON.stringify(checks.at(-1)));
+  if(label==='unchanged')assert.equal(check.diff,0,'an unchanged canonical area is not newly translated');
+  assert.equal(await page.locator('#region-source').inputValue(),'');
+  assert.equal(await page.locator('#region-translation').inputValue(),'');
+  assert.equal(await stage.getAttribute('data-page'),'1');
+  assert.equal(page.url(),url);
+  assert.deepEqual(await canvasBytes(),sourceBytes,'rectangle does not change either source or canonical canvas');
+  await page.locator('#region-undo').click();
+  assert.equal(await stage.getAttribute('data-region-mask'),null);
+  const restored=await snap();
+  assert.deepEqual(restored,await reference(false),'undo must exactly restore the full original screenshot');
+ }
+ await drag([.32,.29,.008,.018]);
+ assert.equal(await stage.getAttribute('data-region-mask'),null);
+ await expect(page.locator('#region-status')).toContainText('框選範圍太小');
+ const tiny=await snap();assert.deepEqual(tiny,await reference(false));
+ assert.equal(workers.length,w0,'the visual mask does not start OCR or model');
+ assert.equal(downloads,0,'a visual comparison does not create or modify exports');
+ assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({profile,real:Boolean(real),page:1,digest:sha,ocrOrModelWorkerDelta:workers.length-w0,
+   samePageUndoExact:true,originalAndCanonicalCanvasesUnchanged:true,downloadDelta:downloads,checks}));
 }finally{await browser?.close();server.closeAllConnections();server.close();}
