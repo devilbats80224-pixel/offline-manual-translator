@@ -931,7 +931,11 @@ async function recognizeRegion(box,{manual=false}={}){
  const before=matching?.before,data=matching?.data;
  const pixels=before&&$('pdf-compare-before')===before&&before.width===data.width&&before.height===data.height
    ?before.getContext('2d'):null;
- const native=planNativePreviewRegion(data,box,pixels?(...args)=>pixels.getImageData(...args):null);
+ const after=matching?.after;
+ const canonicalPixels=after&&$('pdf-compare-after')===after&&after.width===data.width&&after.height===data.height
+   ?after.getContext('2d'):null;
+ const native=planNativePreviewRegion(data,box,pixels?(...args)=>pixels.getImageData(...args):null,
+  canonicalPixels?(...args)=>canonicalPixels.getImageData(...args):null);
  repairDraft=null;
  if(native.state==='partial'){
   $('region-source').value=$('region-translation').value='';
@@ -1034,7 +1038,12 @@ $('pdf-compare-stage').addEventListener('pointerdown',e=>{
     const stop=ev=>{
       if(ev.pointerId!==pid)return;
       for(const [type,fn] of [['pointermove',move],['pointerup',stop],['pointercancel',stop],['lostpointercapture',stop]])stage.removeEventListener(type,fn);
-      const b=ev.type==='pointerup'?box(ev):null;showBox(b);if(b)recognizeRegion(b);
+      const b=ev.type==='pointerup'?box(ev):null;showBox(b);
+      if(b)recognizeRegion(b);
+      else if(ev.type==='pointerup'){
+        setRegionMode(true);
+        $('region-status').textContent='框選範圍太小。請稍微拉大，或放大預覽後再框選。這次沒有改動原頁。';
+      }
     };
     e.preventDefault();stage.setPointerCapture(pid);
     for(const [type,fn] of [['pointermove',move],['pointerup',stop],['pointercancel',stop],['lostpointercapture',stop]])stage.addEventListener(type,fn);

@@ -1,10 +1,15 @@
 const clamp=n=>Math.max(0,Math.min(1,n));
 export function boxFromPoints(r,a,b){
- if(!r||r.width<1||r.height<1||![...a,...b].every(Number.isFinite))return null;
+ if(!r||r.width<1||r.height<1||![r.left,r.top,r.width,r.height,...a,...b].every(Number.isFinite))return null;
+ // WebKit sends integer CSS pointer coordinates even on fractional canvas sizes.
+ // Test the clipped size in the original units before division can round 7 below 7.
+ const css=(n,low,size)=>Math.max(low,Math.min(low+size,n));
+ if(Math.abs(css(a[0],r.left,r.width)-css(b[0],r.left,r.width))<7||
+    Math.abs(css(a[1],r.top,r.height)-css(b[1],r.top,r.height))<7)return null;
  const x1=clamp((a[0]-r.left)/r.width),x2=clamp((b[0]-r.left)/r.width);
  const y1=clamp((a[1]-r.top)/r.height),y2=clamp((b[1]-r.top)/r.height);
  const x=Math.min(x1,x2),y=Math.min(y1,y2),w=Math.abs(x1-x2),h=Math.abs(y1-y2);
- return w*r.width>=7&&h*r.height>=7?{x,y,w,h}:null;
+ return {x,y,w,h};
 }
 export function repairNotes(rows,maxPage=400){
  if(!Array.isArray(rows)||rows.length>200)throw Error('補譯最多存 200 處。');

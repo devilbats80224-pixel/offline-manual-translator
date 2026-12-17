@@ -48,3 +48,25 @@ test('unresolved or absent native rows have no competing result; accepted rows s
  assert.deepEqual(canonicalNativeRegionResult({lines:['First','Wrong'],result:['第一','第二']},u),{complete:false,results:['第一',null]});
  assert.deepEqual(canonicalNativeRegionResult({lines:['First','Second'],result:['第一','第二']},u),{complete:true,results:['第一','第二']});
 });
+
+test('a measured paper-only source fringe may be trimmed only with the same canonical tile and byte-identical outside',()=>{
+ const one={rowId:4,source:'Verified title',boxes:[[20,36,80,49]]};
+ const tile={rowId:4,source:one.source,translation:'經核對的標題',boxes:[[20,36,80,49]]};
+ const frame={width:100,height:100,rows:[one],placements:[tile],protectedPaint:[]};
+ const selection={x:.19,y:.38,w:.64,h:.15};
+ const white=(_x,_y,w,h)=>({data:new Uint8ClampedArray(w*h*4).fill(255)});
+ const source=(x,y,w,h)=>{const out=white(x,y,w,h);if(y>=38)out.data[0]=0;return out;};
+ const actual=planNativePreviewRegion(frame,selection,source,white);
+ assert.equal(actual.state,'placed');
+ assert.deepEqual(actual.boxes,[[20,38,80,49]]);
+ assert.equal(planNativePreviewRegion(frame,selection,source).state,'partial');
+ const dirty=(x,y,w,h)=>{const d=white(x,y,w,h);d.data[0]=254;return d;};
+ for(const solid of [dirty,()=>{throw Error('source canvas failure');},()=>({data:[255]})])
+  assert.equal(planNativePreviewRegion(frame,selection,solid,white).state,'partial');
+ assert.notEqual(planNativePreviewRegion(frame,selection,source,dirty).state,'placed');
+ assert.notEqual(planNativePreviewRegion({...frame,protectedPaint:[[22,36,23,37]]},selection,source,white).state,'placed');
+ assert.notEqual(planNativePreviewRegion({...frame,rows:[one,{...one,rowId:5}]},selection,source,white).state,'placed');
+ assert.notEqual(planNativePreviewRegion({...frame,placements:[{...tile,translation:'unverified English'}]},selection,source,white).state,'placed');
+ assert.notEqual(planNativePreviewRegion({...frame,placements:[{...tile,boxes:[[20,30,80,49]]}]},selection,source,white).state,'placed');
+ assert.equal(planNativePreviewRegion(frame,{...selection,y:.43},source,white).state,'partial','wide crop cannot be rescued by white callback');
+});
