@@ -23,7 +23,7 @@ test('iPhone coverage partitions into independent pinned lanes without weakening
  const rows=[...mobile.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), engine: ([^,]+), profile: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(rows,[
   ['iPhone WebKit','macos-15','webkit','ios-webkit','preview'],
-  ['iPhone WebKit retrieval','macos-latest','webkit','ios-webkit','retrieval'],
+  ['iPhone WebKit retrieval','macos-15','webkit','ios-webkit','retrieval'],
   ['Android Chromium','ubuntu-24.04','chromium','android-chromium','all'],
  ],'actual configured pinned platform lanes, original check names and division');
  assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: 12/u);

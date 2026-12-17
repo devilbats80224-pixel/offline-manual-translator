@@ -223,7 +223,7 @@ jobs:
           # These scripts start independent browser profiles. Split only WebKit
           # so its original 12m job cap covers every required assertion.
           - {platform: iPhone WebKit, runner: macos-15, engine: webkit, profile: ios-webkit, lane: preview}
-          - {platform: iPhone WebKit retrieval, runner: macos-latest, engine: webkit, profile: ios-webkit, lane: retrieval}
+          - {platform: iPhone WebKit retrieval, runner: macos-15, engine: webkit, profile: ios-webkit, lane: retrieval}
           - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: all}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
