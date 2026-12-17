@@ -26,3 +26,17 @@ test('literal IDs, control or optics senses, numbered steps and duplicate source
   assert.equal(r.verifiedContextualHeading,undefined,source);
  }
 });
+
+test('this fast path does not reject legitimate Chinese repetition or convert an isolated instrument label into a document heading',async()=>{
+ const line='人人都要逐一確認。';
+ assert.equal((await renderText(line,new Map(),async()=>{throw Error('already Chinese');},{nativePageLines:['SCOPE',line]})).text,line);
+ let calls=0;
+ const result=await renderText('SCOPE',new Map(),async()=>{calls++;return '示波器';},{
+  nativePageLines:['Oscilloscope controls','SCOPE','This document describes the console.','Instrument inputs'],
+ });
+ assert.equal(result.text,'示波器');assert.equal(result.verifiedContextualHeading,undefined);assert.equal(calls,1);
+ const r=await renderText('As the alarm sounds, step back, step back.',new Map(),async()=> '警報響起時，向後退、向後退。',{
+   nativePageLines:['Emergency precautions','As the alarm sounds, step back, step back.','IMPORTANT'],
+ });
+ assert.equal(r.verifiedContextualHeading,undefined,'adjacent known heading cannot change an entire instruction');
+});
