@@ -98,7 +98,11 @@ try{
  await page.close();page=await c.newPage();await page.goto(url,{timeout:55000});await load(foreign);
  await expect(page.locator('#progress')).toHaveAttribute('data-auto-memory-hits','0');
  await expect(page.locator('#results')).not.toContainText(target);
+ await expect(page.locator('#results pre[data-side="translation"]')).toContainText('Press the Home button.');
+ await expect(page.locator('#results small')).toContainText('有待校對');
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),stored,'foreign/ambiguous result cannot grow reusable memory');
+ assert.deepEqual(await page.evaluate(()=>['paperflow.verified-public-catalog.v1','paperflow.accepted-public-vocabulary.v1'].map(k=>localStorage.getItem(k))),[null,null],
+  'a rejected source must not claim or write new glossary evidence');
  assert.deepEqual(attempts,[]);
  console.log(JSON.stringify({preview,exportPixels,contextHitAcrossDistinctPDFs:true,foreignScopeNoHit:true,verifiedTargetModelCalls:0,outside:attempts.length}));
 }finally{await browser.close();server.closeAllConnections();server.close();}
