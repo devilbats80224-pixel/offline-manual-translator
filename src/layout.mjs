@@ -4,6 +4,7 @@ import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p
 import {reviewedWordmarkPlacement} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
 import {ocrFlatLabelBackdrop} from './ocr-flat-label-layout.mjs';
+import {directRgbImageOwner,normalPdfImagePaints,nativeLevelGlyphMask,nativeLevelPixels,verifiedNativeLevelControl} from './pdf-native-monochrome-owner.mjs';
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
@@ -385,6 +386,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const out=direct?null:await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
+    const scopedLevels=s=>{
+      const notes=ocrNotes[s.p-1];
+      return notes?.labelBoxes?.some(({i})=>verifiedNativeLevelControl(notes.lines[i],s.units.map(u=>u.orig??u.text))===notes.result[i]);
+    };
+    const nativeLevelWork=pdfPreviewSections(sections,previewPage).some(scopedLevels);
+    // Source-image edits must use the very same PDF route for preview and
+    // independent export; the usual fast canvas stamping cannot own pixels.
+    if(direct&&nativeLevelWork)return null;
     async function compose(sourceDoc){
       for(const s of pdfPreviewSections(sections,previewPage)) {
         const page=out?.getPage(s.p-1),v=s.view.viewBox;
@@ -684,13 +693,42 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             ...(figure?{anchor:figure}:{}),reason:'無法確認同一張原圖或圖旁沒有足夠留白；補譯保留在中英對照。'};
           overflow.push(record);layout.push(record);
         }
+        async function replaceNativeLevel(source,translation,box,figure){
+          if(!page||!out||verifiedNativeLevelControl(source,s.units.map(u=>u.orig??u.text))!==translation)return false;
+          if(!await getPageProof())return false;
+          const paints=normalPdfImagePaints(opList,pdfjs.OPS,id=>{
+            try{return originalPage.objs.get(id);}catch{return null;}
+          },rasterBounds);
+          const owner=directRgbImageOwner(out,page,paints,figure,box);
+          if(!owner)return false;
+          const sourceMask=nativeLevelGlyphMask(owner,figure,box);
+          if(!sourceMask)return false;
+          const tile=document.createElement('canvas');tile.width=owner.width;tile.height=owner.height;
+          try{
+            const g=tile.getContext('2d');if(!g)return false;
+            const size=Math.floor(Math.min(owner.width*.39,owner.height*.48));
+            if(size<12)return false;
+            g.font=size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            if(g.measureText(translation).width>owner.width-4)return false;
+            g.fillStyle='#000';g.textAlign='center';g.textBaseline='middle';
+            g.fillText(translation,owner.width/2,owner.height/2);
+            const edited=nativeLevelPixels(owner,sourceMask,g.getImageData(0,0,owner.width,owner.height).data);
+            if(!edited||!owner.replace(edited))return false;
+            committedCaptions.push(figure);
+            layout.push({page:s.p,state:'ocr-native-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:sourceMask.inkBox});
+            return true;
+          }finally{tile.width=tile.height=0;}
+        }
         for(const {i,box,figure} of labelBoxes){
 
           const source=notes.lines[i],translation=notes.result[i];
           const figCurrent=photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
           const block=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
           if(block){overflow.push(block);layout.push(block);continue;}
-          if(await replaceFlatOcrLabel(source,translation,box,figCurrent).catch(()=>false))continue;
+          const nativeLevel=verifiedNativeLevelControl(source,s.units.map(u=>u.orig??u.text))===translation;
+          if(nativeLevel){
+            if(await replaceNativeLevel(source,translation,box,figCurrent).catch(()=>false))continue;
+          }else if(await replaceFlatOcrLabel(source,translation,box,figCurrent).catch(()=>false))continue;
           const context=document.createElement('canvas').getContext('2d');
           const near=selected.some(r=>matchingOcrRepair(r,box,figure))||
             await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false);
@@ -1053,7 +1091,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
       return {blob:direct?null:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,laidOutPages:previewPage===null?sections.length:1,direct};
     }
     if(direct)return directSource.withDocument(compose);
-    const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+    const renderTask=pdfjs.getDocument({...pipePDF(),...(nativeLevelWork?{isOffscreenCanvasSupported:false,isImageDecoderSupported:false}:{}),data:new Uint8Array(documentBuffer.slice(0))});
     try{return await compose(await renderTask.promise);}finally{await renderTask.destroy();}
   }};
 }

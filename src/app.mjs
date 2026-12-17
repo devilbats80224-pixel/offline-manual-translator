@@ -33,6 +33,7 @@ import {openLayout,openSopVerifiedRegion} from './layout.mjs';
 import {createRegionReceiver} from './sop-region-receiver-20261217.mjs';
 import {translationIssues as regionIssues} from './translation-quality.mjs';
 import {initFinishedPair} from './pdf-pair.mjs';
+import {verifiedNativeLevelControl} from './pdf-native-monochrome-owner.mjs';
 import {vendorWordmarkCaption,readSupplyLabel} from './supply-labels.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './document-consumables.mjs';
@@ -1479,14 +1480,15 @@ async function translateImages(j,prefetch=null){
           if(cancelled)return;
           const remembered=findScopedCorrection(corrections,memoryScopeFor(j),x.text);
           const cursorReading=p15CursorReading(j.doc.fileDigest,index,x.text,{image:true});
-          const tr=x.kind==='reference'?{text:x.text}:remembered?{text:remembered}:cursorReading?{text:cursorReading}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal));
+          const levelControl=verifiedNativeLevelControl(x.text,j.doc.sections[index-1]?.units.map(u=>u.orig??u.text));
+          const tr=x.kind==='reference'?{text:x.text}:remembered?{text:remembered}:cursorReading?{text:cursorReading}:levelControl?{text:levelControl}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal));
           if($('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),x.text,terms));
             if(tr.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:tr.issue??'whole-sentence-unverified',source:x.text});
           }
           // Show only trusted short diagram labels in the PDF. Unclear OCR
           // or model-only guesses remain in the separate review panel.
-          const trusted=remembered||readSupplyLabel(x.text)||safeLabels(x.text)||terms.get(x.text.toLowerCase());
+          const trusted=remembered||levelControl===tr.text&&levelControl||readSupplyLabel(x.text)||safeLabels(x.text)||terms.get(x.text.toLowerCase());
           const placement=imagePlacementDisposition(x,tr,trusted,labelBoxes.length);
           if(placement==='candidate')labelBoxes.push({i:lines.length,box:x.box,figure:x.figure});
           else if(x.kind==='label'&&!tr.untranslated&&tr.text!==x.text&&/\p{Script=Han}/u.test(tr.text))unplaced++;

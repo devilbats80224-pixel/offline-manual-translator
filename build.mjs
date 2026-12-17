@@ -41,7 +41,7 @@ const semanticFiles=[
  'scan-step-height-recovery','contextual-data-retry',
  'cleaning-context','contextual-terms','document-consumables','document-profile',
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-patterns',
- 'narrative-zh','ocr-coverage','ocr-engine','pdf-grouping','pdf-local-codecs','pdf-style','procedure-zh',
+ 'narrative-zh','ocr-coverage','ocr-engine','pdf-grouping','pdf-local-codecs','pdf-native-monochrome-owner','pdf-style','procedure-zh',
  'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
  'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
 ];
