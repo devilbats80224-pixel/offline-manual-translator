@@ -753,7 +753,10 @@ async function recognizeRegion(box,{manual=false}={}){
  $('region-ocr').hidden=true;
  standaloneRegionSelection=null;
  const matching=nativeRegionFrame?.ticket===ticket&&nativeRegionFrame.job===j&&nativeRegionFrame.data.page===p?nativeRegionFrame:null;
- const native=planNativePreviewRegion(matching?.data,box);
+ const before=matching?.before,data=matching?.data;
+ const pixels=before&&$('pdf-compare-before')===before&&before.width===data.width&&before.height===data.height
+   ?before.getContext('2d'):null;
+ const native=planNativePreviewRegion(data,box,pixels?(...args)=>pixels.getImageData(...args):null);
  repairDraft=null;
  if(native.state==='partial'){
   $('region-source').value=$('region-translation').value='';
