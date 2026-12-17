@@ -50,7 +50,7 @@ body:has(#title-surprise[open]){overflow:hidden}
 #short-network-option li,#short-network-option p,#short-network-option button{overflow-wrap:anywhere;white-space:normal}
 #short-network-option ol{padding-inline-start:1.5rem}
 #ordinary-network-option{min-width:0;overflow-wrap:anywhere}
-#ordinary-network-item{max-width:100%}
+#ordinary-network-option ol,#ordinary-network-option ul{padding-inline-start:1.5rem}
 #ordinary-network-option button{white-space:normal}
 </style>
 <main><header><span class="kicker">翻譯翻譯 · 設備手冊工具</span><h1><button id="title-surprise-trigger" type="button" aria-haspopup="dialog">離線翻譯整份設備文件</button></h1><p class="lede">英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。</p></header>
@@ -71,12 +71,11 @@ body:has(#title-surprise[open]){overflow:hidden}
 <div class="controls" aria-label="主要翻譯操作"><button id="go" hidden disabled>開始／繼續翻譯</button><button id="stop" hidden disabled>暫停</button><button id="save" class="primary" disabled aria-describedby="main-export-help">下載譯稿（原格式）</button></div><p id="main-export-help" class="lede">下載保留原檔格式的譯稿；只想閱讀可直接看下方預覽。</p>
 <details id="ordinary-network-option" class="secondary-tools" hidden>
 <summary>查這份文件的廠牌、型號或料號（可選連網）</summary>
-<p>確認後，只把選到的一筆廠牌、型號、原廠料號或技術詞送給畫面列出的來源。不傳全文、檔名、圖片或設備序號。</p>
-<label for="ordinary-network-item">目前文件的可查項目</label>
-<select id="ordinary-network-item"></select>
-<p id="ordinary-network-summary"></p>
-<button type="button" id="ordinary-network-start">確認查詢</button>
-<a id="ordinary-network-search" target="_blank" rel="noopener noreferrer" hidden>另開 Google 搜尋這一項</a>
+<p>按一次確認，網站會依序查上面列出的型錄或文獻項目。每次只送一項；不傳全文、檔名、圖片或設備序號。</p>
+<ol id="ordinary-network-plan"></ol>
+<div class="controls"><button type="button" id="ordinary-network-start">確認查詢上面的項目</button><button type="button" id="ordinary-network-cancel" hidden>停止這輪查詢</button></div>
+<p id="ordinary-network-links-heading" hidden>網站沒有接這些型錄；下列一般搜尋連結只有點了才會開啟。</p>
+<ul id="ordinary-network-links"></ul>
 <p id="ordinary-network-status" role="status" aria-live="polite"></p>
 <ul id="ordinary-network-results"></ul>
 </details>

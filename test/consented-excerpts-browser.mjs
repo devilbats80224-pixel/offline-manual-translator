@@ -21,6 +21,7 @@ const equipment=['Model: AMAT 5500 TXZ','Vendor P/N: HT179080D','Serial number: 
  'Password: HT667788','Technical term: vacuum chamber calibration','Manufacturer: Synthetic Fabrication Tools',
  'Vendor P/N: TEST-212'];
 const registered=await sourceDoc(equipment,'Registered synthetic fixture'),unlisted=await sourceDoc(equipment,'Unlisted synthetic fixture');
+const canceled=await sourceDoc(equipment,'Canceled batch synthetic fixture');
 const registeredHash=createHash('sha256').update(registered).digest('hex');
 assert.notEqual(createHash('sha256').update(unlisted).digest('hex'),registeredHash);
 const publicFixtureDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
@@ -49,7 +50,7 @@ try{
    return send.call(this,m,...a);
   };
  },{registeredHash,publicFixtureDigest});
- const calls=[],catalogCalls=[],unexpected=[];let release;
+ const calls=[],catalogCalls=[],unexpected=[];let release,releaseCatalog,holdCatalog=false;
  await ctx.route(/^https?:/u,async route=>{
   const req=route.request(),u=new URL(req.url());
   if(req.isNavigationRequest()&&req.url()===root)return route.continue();
@@ -71,7 +72,8 @@ try{
     payload=[];
    }
    catalogCalls.push({origin:u.origin,path:u.pathname,query:[...u.searchParams]});
-   return route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(payload)});
+   if(holdCatalog)await new Promise(r=>releaseCatalog=r);
+   return route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(payload)}).catch(()=>{});
   }
   if(u.origin!=='https://api.mymemory.translated.net'||u.pathname!=='/get'){
    unexpected.push([req.method(),u.origin,u.pathname]);return route.abort();
@@ -92,8 +94,9 @@ try{
   {name:'next-reference.pdf',mimeType:'application/pdf',buffer:other},
   {name:'registered-equipment.pdf',mimeType:'application/pdf',buffer:registered},
   {name:'unlisted-equipment.pdf',mimeType:'application/pdf',buffer:unlisted},
+  {name:'cancel-equipment.pdf',mimeType:'application/pdf',buffer:canceled},
  ]);
- await expect(p.locator('.doc-tab[data-stage="ready"]')).toHaveCount(5,{timeout:65000});
+ await expect(p.locator('.doc-tab[data-stage="ready"]')).toHaveCount(6,{timeout:65000});
  assert.equal(calls.length,0,'No automatic sends for unregistered originals');
  assert.ok(await p.evaluate(()=>globalThis.__registeredDigests)>=1,'Registered fixture exercised its hash route');
  const tab=label=>p.getByRole('button',{name:new RegExp('^'+label.replace('.', '\\.'),'u')}).first();
@@ -125,34 +128,42 @@ try{
  await expect(p.locator('#short-network-start')).toBeDisabled();
  await expect(p.locator('#short-network-drafts li')).toHaveCount(0);
  assert.deepEqual(calls[1],calls[0]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
- const equipmentBox=p.locator('#ordinary-network-option'),equipmentItem=p.locator('#ordinary-network-item');
- const choose=async label=>{await equipmentItem.selectOption({label});await expect(p.locator('#ordinary-network-summary')).toContainText(label);};
+ const equipmentBox=p.locator('#ordinary-network-option'),plan=p.locator('#ordinary-network-plan li');
  for(const fileName of ['registered-equipment.pdf','unlisted-equipment.pdf']){
   await tab(fileName).click();
   await equipmentBox.locator('summary').click();
-  const options=await equipmentItem.locator('option').allTextContents();
-  for(const good of ['AMAT 5500 TXZ','HT179080D','Synthetic Fabrication Tools','TEST-212','vacuum chamber calibration'])assert.ok(options.includes(good),JSON.stringify(options));
-  for(const forbidden of ['HT888888','HT667788'])assert.ok(!options.includes(forbidden));
-  await choose('AMAT 5500 TXZ');
-  const held=catalogCalls.length;
-  await expect(p.locator('#ordinary-network-summary')).toContainText('Foamtec 公開型錄');assert.equal(catalogCalls.length,held);
+  const options=await plan.allTextContents();
+  assert.deepEqual(options,['HT179080D · Foamtec 公開型錄','AMAT 5500 TXZ · Foamtec 公開型錄','vacuum chamber calibration · Crossref 公開文獻']);
+  const links=p.locator('#ordinary-network-links a');
+  assert.deepEqual(await links.allTextContents(),['用 Google 搜尋 TEST-212','用 Google 搜尋 Synthetic Fabrication Tools']);
+  for(const forbidden of ['HT888888','HT667788'])assert.ok(!(await equipmentBox.textContent()).includes(forbidden));
+  const before=catalogCalls.length;
+  await expect(p.locator('#ordinary-network-start')).toContainText('3 項');
   await p.locator('#ordinary-network-start').click();
-  await expect(p.locator('#ordinary-network-status')).toContainText('沒有查到可用');
-  await choose('HT179080D');await p.locator('#ordinary-network-start').click();
+  await expect(p.locator('#ordinary-network-status')).toContainText('已處理 3／3 項：有線索 2，無資料 1，暫不可用 0');
   await expect(p.locator('#ordinary-network-results')).toContainText('HT179080D');
-  await choose('vacuum chamber calibration');await p.locator('#ordinary-network-start').click();
   await expect(p.locator('#ordinary-network-results')).toContainText('Vacuum chamber calibration');
-  await choose('TEST-212');
-  const link=new URL(await p.locator('#ordinary-network-search').getAttribute('href'));
+  const link=new URL(await links.first().getAttribute('href'));
   assert.equal(link.origin,'https://www.google.com');assert.equal(link.searchParams.get('q'),'TEST-212');
-  await expect(p.locator('#ordinary-network-start')).toBeHidden();
-  assert.equal(catalogCalls.length,held+4,'Manual ordinary search link is never opened automatically');
+  assert.equal(catalogCalls.length,before+4,'One action completes three supported terms; Google link never opens automatically');
+  await expect(p.locator('#ordinary-network-start')).toBeDisabled();
  }
+ await tab('cancel-equipment.pdf').click();
+ await equipmentBox.locator('summary').click();
+ holdCatalog=true;const catalogBefore=catalogCalls.length;
+ await p.locator('#ordinary-network-start').click();
+ await expect.poll(()=>catalogCalls.length).toBe(catalogBefore+1);
+ await tab('registered-equipment.pdf').click();holdCatalog=false;releaseCatalog();
+ await tab('cancel-equipment.pdf').click();
+ await equipmentBox.locator('summary').click();
+ await expect(plan).toHaveCount(2);
+ await expect(p.locator('#ordinary-network-results li')).toHaveCount(0);
+ assert.equal(catalogCalls.length,catalogBefore+1,'File switch must abandon the other terms in the consented batch');
  assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.verified-public-catalog.v1')),null);
  assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.accepted-public-vocabulary.v1')),null);
  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  const dimension=await p.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth}));
  assert.ok(dimension.scroll<=dimension.viewport,JSON.stringify(dimension));
  console.log(JSON.stringify({profile,unregisteredDocumentConsentOnly:true,previewedActualQuery:true,confidentialBlocked:true,
-  noIdentifiersOrFiles:true,sessionScopedConsent:true,lateDraftDiscarded:true,readingExportUnchanged:true,ordinaryRegisteredAndUnlisted:true,exactModelAndVendorPart:true,serialAndPasswordExcluded:true,catalogCalls:catalogCalls.length,unexpectedRequests:0,...dimension}));
+  noIdentifiersOrFiles:true,sessionScopedConsent:true,lateDraftDiscarded:true,readingExportUnchanged:true,ordinaryRegisteredAndUnlisted:true,exactModelAndVendorPart:true,serialAndPasswordExcluded:true,oneActionBatch:true,catalogSwitchAborts:true,catalogCalls:catalogCalls.length,unexpectedRequests:0,...dimension}));
 }finally{await browser?.close();server.closeAllConnections();server.close();}

@@ -38,8 +38,8 @@ export function ordinaryEquipmentPlan(job){
     for(const m of line.matchAll(/\b(HT[0-9][A-Za-z0-9-]{2,24})\s+(?=(?:\d{2,4} grit [a-z ]{2,25} )?Scrub(?:PAD|TIP|BELT)\b)/giu)){
      const sku=validSku(m[1]);if(sku)add('catalog-part',sku);
     }
-    for(const m of line.matchAll(generic))add('literature',m[0].toLowerCase());
     const field=line.match(fieldLabel);
+    if(!field)for(const m of line.matchAll(generic))add('literature',m[0].toLowerCase());
     if(!field)continue;
     let value=clean(field[3].replace(/[.]$/u,'')),tag=field[2].toLowerCase();
     if(/^(?:p\s*\/\s*n|part |原廠料號)/iu.test(tag)&&regularPart(value)){
@@ -64,6 +64,7 @@ export const ordinaryProvider=item=>{
   default:return null;
  }
 };
+export const supportsOrdinaryBatch=item=>['catalog-part','catalog-model','literature'].includes(item?.kind);
 const matchesPlan=(job,item)=>item&&typeof item==='object'&&Object.isFrozen(item)&&ordinaryEquipmentPlan(job).some(x=>x.query===item.query&&x.kind===item.kind);
 export function ordinarySearchLink(job,item){
  if(!matchesPlan(job,item)||ordinaryProvider(item)!=='Google 搜尋')return null;
@@ -77,7 +78,7 @@ export function createOrdinaryEquipmentLookup({fetcher=globalThis.fetch}={}){
   stop(){session?.abort();session=null;},
   async run({job,item,approved}={}){
    if(approved!==true||!job||job!==current||session||attempts>=16||!matchesPlan(job,item)||
-      !['catalog-part','catalog-model','literature'].includes(item.kind))return null;
+      !supportsOrdinaryBatch(item))return null;
    const list=sent.get(job)??new Set(),key=item.kind+':'+item.query.toLowerCase();
    if(list.has(key)||list.size>=8)return null;
    list.add(key);sent.set(job,list);attempts++;
