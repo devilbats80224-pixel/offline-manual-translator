@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {inflateHistory,makeDocumentHistory} from '../src/document-history.mjs';
 import {packRepeat,writeRepeatCache} from '../src/repeat-cache.mjs';
+import {flushFolderRemovals,makeLocalBackup,selectBackupRestore} from '../src/local-document-backup.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const clone=structuredClone;
 function store(){
@@ -102,4 +103,83 @@ test('OCR uncertainty is not approved and derived layout keeps only allowlisted 
  const out=await h.read(x.key);
  assert.equal(out.status,'draft');
  assert.deepEqual(out.layout,[{page:1,state:'ocr-image-text-replaced',anchor:[1,2,3,4],sourceBox:[1,1,2,3],renderedLines:['標示']}]);
+});
+test('backup restore is atomic, preserves approved versus draft and honours newer local deletion',async()=>{
+ const source=store().open(),{generation}=await source.snapshot();
+ const a=doc(1),b=doc(2,{status:'draft'}),c=doc(3);
+ await source.save(a,{generation});await source.save(b,{generation});await source.save(c,{generation});
+ assert.equal((await source.exportForBackup()).length,2);
+ const rows=await source.exportForBackup({includeDrafts:true});
+ const storage=store(),dest=storage.open();let current=(await dest.snapshot()).generation;
+ ({generation:current}=await dest.remove(c.key,{generation:current}));
+ storage.quota(true);
+ await assert.rejects(dest.restoreFromBackup(rows,{generation:current}),{name:'QuotaExceededError'});
+ assert.equal((await dest.snapshot()).documents.length,0);
+ storage.quota(false);
+ assert.equal((await dest.restoreFromBackup(rows,{generation:current})).restored,2);
+ assert.equal((await dest.read(b.key)).status,'draft');assert.equal((await dest.read(a.key)).status,'approved');assert.equal(await dest.read(c.key),null);
+ assert.equal((await dest.restoreFromBackup(rows,{generation:current})).restored,0);
+ ({generation:current}=await dest.clear({generation:current}));
+ assert.deepEqual(await dest.restoreFromBackup(rows,{generation:current}),{restored:0,blockedByClear:true});
+});
+
+function reconnectableFolder(){
+ const values=new Map();let active=true,failed=false;
+ const directory={kind:'directory',queryPermission:async()=>active?'granted':'denied',
+  async getFileHandle(name,{create=false}={}){
+   if(!values.has(name)){if(!create)throw new DOMException('not here','NotFoundError');values.set(name,'');}
+   return {getFile:async()=>new Blob([values.get(name)]),async createWritable(){
+    let n;return {async write(v){n=v;},async close(){if(failed)throw new DOMException('failed','QuotaExceededError');values.set(name,n);},async abort(){}};
+   }};
+  },
+ };
+ const backup=makeLocalBackup({directory,lock:fn=>fn()});
+ return {backup,setOnline:x=>{active=x;},setWriteFailure:x=>{failed=x;}};
+}
+async function previousAB(){
+ const folders=reconnectableFolder(),storage=store(),history=storage.open(),{backup}=folders;
+ await backup.initialize();
+ const {generation}=await history.snapshot();await history.save(doc(1),{generation});await history.save(doc(2),{generation});
+ const {folderId}=await backup.load();
+ await backup.save({epoch:0,documents:await history.exportForBackup()});
+ return {folders,storage,history,backup,folderId,generation};
+}
+test('A+B in backup: offline B removal is local first; reconnect readback clears only the same-folder outbox',async()=>{
+ const {folders,storage,history,backup,folderId,generation}=await previousAB();
+ const a=doc(1).key,b=doc(2).key;
+ folders.setOnline(false);
+ await history.remove(b,{generation,backupFolderId:folderId});
+ assert.equal(await history.read(b),null);
+ assert.deepEqual(await history.pendingFolderRemovals(),[{folderId,keys:[b]}]);
+ await assert.rejects(backup.load(),{name:'NotAllowedError'});
+ folders.setOnline(true);
+ const afterRestart=storage.open(), before=await backup.load();
+ assert.deepEqual(before.documents.map(x=>x.key),[a,b]);
+ const other=reconnectableFolder().backup;await other.initialize();
+ await flushFolderRemovals(afterRestart,other,await other.load());
+ assert.equal((await afterRestart.pendingFolderRemovals()).length,1);
+ folders.setWriteFailure(true);
+ await assert.rejects(flushFolderRemovals(afterRestart,backup,before),{name:'QuotaExceededError'});
+ assert.equal((await afterRestart.pendingFolderRemovals()).length,1);
+ folders.setWriteFailure(false);
+ const verified=await flushFolderRemovals(afterRestart,backup,await backup.load());
+ assert.deepEqual(verified.documents.map(x=>x.key),[a]);assert.ok(verified.removed.includes(b));
+ assert.deepEqual(await afterRestart.pendingFolderRemovals(),[]);
+});
+test('A+B backup, B removed offline, then site wipe: dated inventory requires explicit selection',async()=>{
+ const {folders,history,backup,folderId,generation}=await previousAB();
+ folders.setOnline(false);
+ await history.remove(doc(2).key,{generation,backupFolderId:folderId});
+ const replacement=store().open(); // Browser site data, including deletion outbox, was wiped.
+ assert.deepEqual(await replacement.pendingFolderRemovals(),[]);
+ folders.setOnline(true);
+ const inventory=await backup.load();
+ assert.ok(Number.isSafeInteger(inventory.savedAt));
+ assert.deepEqual(inventory.documents.map(x=>x.key),[doc(1).key,doc(2).key]);
+ assert.throws(()=>selectBackupRestore(inventory,inventory,{acknowledged:false,keys:[doc(1).key]}),{name:'DataError'});
+ assert.deepEqual(selectBackupRestore(inventory,inventory,{acknowledged:true}).documents,[]);
+ assert.deepEqual((await replacement.snapshot()).documents,[]);
+ const picked=selectBackupRestore(inventory,await backup.load(),{acknowledged:true,keys:[doc(1).key]});
+ await replacement.restoreFromBackup(picked.documents,{generation:0});
+ assert.ok(await replacement.read(doc(1).key));assert.equal(await replacement.read(doc(2).key),null);
 });

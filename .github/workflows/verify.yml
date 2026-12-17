@@ -456,9 +456,37 @@ jobs:
             exit 1
           fi
 
+  folder-backup:
+    name: Packaged private folder backup and site-clear recovery
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          path: dist
+      - run: node scripts/verify-dist.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Verify packaged backup and full origin clear recovery
+        run: |
+          set -o pipefail
+          (node test/local-backup-packaged-browser.mjs && node test/local-backup-full-origin-clear-browser.mjs) 2>&1 | tee folder-backup.log
+      - name: Report the first backup failure
+        if: failure()
+        run: |
+          echo 'Expected: local backup write, explicit correct-folder restore after an origin clear, and no silent recovery. See first failed step.' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f folder-backup.log ]]; then tail -35 folder-backup.log >> "$GITHUB_STEP_SUMMARY"; fi
+
   offline-regression:
     name: Offline regression
-    needs: [bundle, browser, mobile, mobile-retrieval]
+    needs: [bundle, browser, mobile, mobile-retrieval, folder-backup]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -466,11 +494,12 @@ jobs:
         env:
           BUNDLE_RESULT: ${{ needs.bundle.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
+          BACKUP_RESULT: ${{ needs.folder-backup.result }}
           RETRIEVAL_RESULT: ${{ needs.mobile-retrieval.result }}
           MOBILE_RESULT: ${{ needs.mobile.result }}
         run: |
           printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$RETRIEVAL_RESULT" = success
+          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success
 
   pages-deploy:
     name: Deploy verified GitHub Pages

@@ -61,6 +61,22 @@ export function createDurableMemory({move,seed,validate}){
     return await read(checked(committed));
    }catch(e){try{await recover();}catch{}throw e;}
   }),
+  restoreIfEmpty:record=>enqueue(async()=>{
+   const candidate=checked(record);
+   if(candidate.cleared)return false;
+   let restored=false;
+   const saved=await move(old=>{
+    if(old!==undefined){
+     const current=checked(old);
+     if(current.cleared||Object.values(current.data).some(Boolean))return undefined;
+     candidate.revision=Math.max(candidate.revision,current.revision+1);
+    }
+    if(!Number.isSafeInteger(candidate.revision))throw Error('Memory revision outside safe range');
+    restored=true;return candidate;
+   });
+   if(restored)await read(checked(saved));
+   return restored;
+  }),
   clear:()=>enqueue(async()=>{
    const committed=await move(old=>({version,revision:old===undefined?1:checked(old).revision+1,cleared:true,data:validate({})}));
    return read(checked(committed));

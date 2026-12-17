@@ -45,6 +45,7 @@ function savedRecord(input,at){
   createdAt:at,updatedAt:at,state:'saved',status:input.status==='approved'&&!flags(rows)&&!layout.some(r=>!['adjusted','decoration-aligned','decoration-tail-trimmed','image-caption','ocr-image-text-replaced','image-text-replaced','not-visible'].includes(r.state))&&!exportMeta.warningCount?'approved':'draft',
   body:rows.body,images:rows.images,repairs:rows.repairs??[],layout,exportMeta};
 }
+const intDate=n=>Number.isSafeInteger(n)&&n>=0;
 const validRecord=r=>r?.state==='saved'&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.repairs)&&Array.isArray(r.layout)&&r.exportMeta&&[...r.body,...r.images].every(x=>x&&typeof x.label==='string'&&Array.isArray(x.result)&&x.result.every(y=>typeof y==='string'));
 const summary=r=>({key:r.key,name:r.name,type:r.type,fileDigest:r.fileDigest,recipe:r.recipe,status:r.status,
  updatedAt:r.updatedAt,sectionCount:r.body.length,ocrSectionCount:r.images.length,exportMeta:r.exportMeta});
@@ -58,7 +59,7 @@ export function inflateHistory(r,identity,sections){
     r.state==='saved'&&(r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe))return null;
  return inflateRepeat(r,sections);
 }
-const rootKey='state',initial=()=>({generation:0,legacyBlocked:false});
+const rootKey='state',folderOutbox='folder-removals',isFolderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),initial=()=>({generation:0,legacyBlocked:false});
 const check=(s,g)=>{
  if(!Number.isSafeInteger(g)||s.generation!==g)throw new DOMException('文件紀錄已清除或刪除，請重新開始這次儲存。','InvalidStateError');
 };
@@ -87,13 +88,43 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
     await db.put('docs',row.key,row);return {saved:true,record:summary(row)};
    });
   },
+  exportForBackup:({includeDrafts=false}={})=>using('readonly',async db=>
+   (await db.all('docs')).filter(r=>validRecord(r)&&(includeDrafts||r.status==='approved'))),
+  restoreFromBackup:(records,{generation}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);
+   if(s.legacyBlocked)return {restored:0,blockedByClear:true};
+   if(!Array.isArray(records)||records.length>20000)throw TypeError('備份文件格式不符。');
+   let restored=0;
+   for(const row of records){
+    const old=await db.get('docs',row.key);
+    // Explicit recovery never replaces any existing record or deletion marker.
+    if(old!==undefined)continue;
+    if(!validRecord(row)||!intDate(row.createdAt)||!intDate(row.updatedAt))throw TypeError('備份文件格式不符。');
+    const checked=savedRecord({...row,body:row.body.map(q=>({...q,lines:q.result.map(()=>'' )})),completed:true},row.updatedAt);
+    checked.createdAt=row.createdAt;
+    await db.put('docs',checked.key,checked);restored++;
+   }
+   return {restored};
+  }),
   updateView:(identity,lastPage,{generation}={})=>using('readwrite',async(db,s)=>{
    check(s,generation);const r=id(identity?.key)?await db.get('docs',identity.key):null;
    if(!validRecord(r)||r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe||!Number.isSafeInteger(lastPage)||lastPage<1||lastPage>(r.exportMeta.pageCount??r.body.length))return false;
    r.exportMeta={...r.exportMeta,lastPage};await db.put('docs',r.key,r);return true;
   }),
-  remove:(key,{generation}={})=>using('readwrite',async (db,s)=>{
+  pendingFolderRemovals:()=>using('readonly',async db=>(await db.get('meta',folderOutbox))??[]),
+  confirmFolderRemovals:(folderId,keys)=>using('readwrite',async db=>{
+   const rows=(await db.get('meta',folderOutbox))??[],discard=new Set(keys);
+   const kept=rows.map(x=>x.folderId===folderId?{...x,keys:x.keys.filter(k=>!discard.has(k))}:x).filter(x=>x.keys.length);
+   await db.put('meta',folderOutbox,kept);
+  }),
+  remove:(key,{generation,backupFolderId}={})=>using('readwrite',async (db,s)=>{
    check(s,generation);if(!id(key))throw TypeError('無效紀錄鍵。');
+   if(backupFolderId!==undefined){
+    if(!isFolderId(backupFolderId))throw TypeError('備份資料夾身分不符。');
+    const queue=(await db.get('meta',folderOutbox))??[];
+    const other=queue.filter(x=>x.folderId!==backupFolderId),old=queue.find(x=>x.folderId===backupFolderId);
+    await db.put('meta',folderOutbox,[...other,{folderId:backupFolderId,keys:[...new Set([...(old?.keys??[]),key])]}]);
+   }
    await db.put('docs',key,{key,state:'deleted'});s.generation++;
    await db.put('meta',rootKey,s);return {generation:s.generation};
   }),
