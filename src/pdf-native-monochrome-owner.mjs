@@ -19,6 +19,48 @@ export function directRgbImageOwner(doc,page,painted,figure,sourceBox){
     !Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<20||w>96||h<14||h>50||!(bytes instanceof Uint8Array)||bytes.length!==3*w*h)return null;
  const lookup=r=>doc.context.lookup(r),resources=page.node.Resources(),matrix=lookup(resources?.get(N('XObject')));
  if(!(resources instanceof PDFDict)||!(matrix instanceof PDFDict)||matrix.entries().length>48)return null;
+ const group=lookup(page.node.get(N('Group')));
+ if(page.node.has(N('Group'))&&(!(group instanceof PDFDict)||
+    lookup(group.get(N('S')))?.toString()!=='/Transparency'||
+    lookup(group.get(N('CS')))?.toString()!=='/DeviceRGB'||
+    group.entries().some(([k,v])=>{
+     const value=lookup(v)?.toString();
+     switch(k.toString()){
+      case '/Type':return value!=='/Group';
+      case '/S':
+      case '/CS':return false;
+      default:return true;
+     }
+    })))return null;
+ // Resource inheritance normally chooses the nearest Resources dictionary.
+ // Reject conflicting defaults anywhere on this bounded page ancestry anyway;
+ // no renderer-specific fallback may silently choose a different color space.
+ const seen=new Set();
+ for(let node=page.node;node;){
+  if(!(node instanceof PDFDict)||seen.has(node)||seen.size>=32)return null;
+  seen.add(node);
+  const r=lookup(node.get(N('Resources')));
+  if(node.has(N('Resources'))&&!(r instanceof PDFDict))return null;
+  if(node!==page.node&&node.has(N('Group')))return null;
+  const colors=lookup(r?.get(N('ColorSpace'))),states=lookup(r?.get(N('ExtGState')));
+  if(r?.has(N('ColorSpace'))&&(!(colors instanceof PDFDict)||colors.has(N('DefaultRGB'))))return null;
+  if(r?.has(N('ExtGState'))&&(!(states instanceof PDFDict)||states.entries().length>48||states.entries().some(([,reference])=>{
+   const state=lookup(reference);
+   return !(state instanceof PDFDict)||state.entries().some(([k,v])=>{
+    const value=lookup(v)?.toString();
+    switch(k.toString()){
+     case '/Type':return value!=='/ExtGState';
+     case '/BM':return value!=='/Normal'&&value!=='/Compatible';
+     case '/ca':
+     case '/CA':return Number(value)!==1;
+     default:return true;
+    }
+   });
+  })))return null;
+  const parent=lookup(node.get(N('Parent')));
+  if(node.has(N('Parent'))&&!(parent instanceof PDFDict))return null;
+  node=parent;
+ }
  const matches=[];
  for(const [name,ref] of matrix.entries()){
   if(!(ref instanceof PDFRef))return null;
@@ -30,7 +72,7 @@ export function directRgbImageOwner(doc,page,painted,figure,sourceBox){
   if(Number(label('Width'))!==w||Number(label('Height'))!==h)continue;
   if(label('Filter')!=='/FlateDecode'||label('ColorSpace')!=='/DeviceRGB'||label('BitsPerComponent')!=='8'||
      (get('Interpolate')&&label('Interpolate')!=='false')||
-     ['ImageMask','SMask','SMaskInData','Mask','Decode','DecodeParms','OC','Alternates','OPI'].some(k=>get(k)))continue;
+     ['ImageMask','SMask','SMaskInData','Mask','Decode','DecodeParms','OC','Alternates','OPI','Intent','Matte'].some(k=>get(k)))continue;
   const stream=raw.getContents();if(stream.length<8||stream.length>8192)continue;
   let decoded;try{decoded=unzlibSync(stream,{out:new Uint8Array(3*w*h+1)});}catch{continue;}
   if(eq(decoded,bytes))matches.push({name,raw});

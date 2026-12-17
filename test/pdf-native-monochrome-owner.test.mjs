@@ -64,3 +64,28 @@ test('paint ownership refuses aliases from forms and optional-content pages',()=
  for(const [op,argv] of [[3,null],[4,['OC',{}]]])
   assert.equal(normalPdfImagePaints({fnArray:[op,...list.fnArray],argsArray:[argv,...list.argsArray]},OPS,read,rasterBounds),null);
 });
+
+test('alternate color or compositing cannot masquerade as a matched RGB byte buffer',async()=>{
+ const {doc,p}=await goodPdf();
+ const r=p.node.Resources(),key=PDFName.of('ColorSpace');
+ r.set(key,doc.context.obj({DefaultRGB:['CalRGB',{WhitePoint:[1,1,1]}]}));
+ assert.equal(directRgbImageOwner(doc,p,[paint],figure,box),null);
+ r.delete(key);
+ for(const group of [{S:'Transparency',CS:'DeviceCMYK'},{S:'Transparency',CS:'DeviceRGB',K:true}]){
+  p.node.set(PDFName.of('Group'),doc.context.obj(group));
+  assert.equal(directRgbImageOwner(doc,p,[paint],figure,box),null);
+ }
+ p.node.set(PDFName.of('Group'),doc.context.obj({Type:'Group',S:'Transparency',CS:'DeviceRGB'}));
+ assert.ok(directRgbImageOwner(doc,p,[paint],figure,box));
+ for(const state of [{ca:.99},{BM:'Multiply'},{TR2:'Identity'},{SMask:'None'}]){
+  r.set(PDFName.of('ExtGState'),doc.context.obj({XS:state}));
+  assert.equal(directRgbImageOwner(doc,p,[paint],figure,box),null);
+ }
+ r.set(PDFName.of('ExtGState'),doc.context.obj({XS:{Type:'ExtGState',BM:'Normal',ca:1,CA:1}}));
+ assert.ok(directRgbImageOwner(doc,p,[paint],figure,box));
+ const parent=doc.context.lookup(p.node.get(PDFName.of('Parent')),PDFDict);
+ parent.set(PDFName.of('Resources'),doc.context.obj({ColorSpace:{DefaultRGB:['CalRGB',{WhitePoint:[1,1,1]}]}}));
+ assert.equal(directRgbImageOwner(doc,p,[paint],figure,box),null,'reject conflicting ancestor defaults even with own resources');
+ parent.set(PDFName.of('Resources'),doc.context.obj({ExtGState:{Base:{BM:'Multiply'}}}));
+ assert.equal(directRgbImageOwner(doc,p,[paint],figure,box),null,'reject conflicting ancestor state');
+});
