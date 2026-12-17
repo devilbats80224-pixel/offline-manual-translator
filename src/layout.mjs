@@ -1,3 +1,4 @@
+import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
 import {reviewedWordmarkPlacement} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
@@ -1055,4 +1056,19 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false}={
   if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&d.scannedPages?.length)))throw Error('沒有可翻譯的文字。');
   if(digest)d.fileDigest=await digest;
   return d;
+}
+
+export async function openSopVerifiedRegion(file){
+ const work=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(await file.arrayBuffer())});
+ try{
+  const doc=await work.promise;
+  return {count:doc.numPages,close:()=>work.destroy(),
+   crop:async(page,rect)=>{
+    const p=await doc.getPage(page);
+    try{return await verifiedPdfRegion(p,rect,{OPS:pdfjs.OPS,annotationMode:pdfjs.AnnotationMode.DISABLE,
+     optionalContentConfigPromise:doc.getOptionalContentConfig(),
+     makeCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});}
+    finally{p.cleanup();}
+   }};
+ }catch(e){await work.destroy();throw e;}
 }

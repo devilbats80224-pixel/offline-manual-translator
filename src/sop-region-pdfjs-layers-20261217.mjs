@@ -1,0 +1,107 @@
+// Experimental bounded fallback. Operator ownership is independently corroborated by
+// the full unfiltered page, complement masks, and exact pixel reconstruction.
+export async function provePdfRegionLayers(page,{list,items,v,box,OPS,makeCanvas,annotationMode,optionalContentConfigPromise}) {
+ const {x:fx,y:fy,w:fw,h:fh}=box,x=Math.floor(fx),y=Math.floor(fy);
+ const w=Math.ceil(fx+fw)-x,h=Math.ceil(fy+fh)-y;
+ if(typeof page.render!=='function'||!optionalContentConfigPromise||v.width*v.height>4_000_000||
+    w*h>100_000||x+w>v.width||y+h>v.height)return null;
+ const names=['dependency','save','restore','transform','beginText','endText','setFont','setCharSpacing',
+  'setWordSpacing','setTextMatrix','moveText','setLeadingMoveText','setFillRGBColor','setStrokeRGBColor',
+  'setLineWidth','setMiterLimit','setLineJoin','setFlatness','beginMarkedContentProps','endMarkedContent',
+  'setDash','closePath','setLeading','nextLine','clip'];
+ const state=new Set(names.map(k=>OPS[k]).filter(Number.isSafeInteger));
+ const textOp=OPS.showText,paint=new Set([OPS.constructPath,OPS.paintImageXObject]);
+ const deconstructed=new Set([OPS.fill,OPS.stroke,OPS.endPath]);
+ let nested=0,paintDepth=0;
+ for(const [i,op] of list.fnArray.entries()){
+  const args=list.argsArray[i];
+  if(op===OPS.beginMarkedContentProps){if(typeof args?.[0]!=='string'||args[0]==='OC')return null;nested++;}
+  else if(op===OPS.endMarkedContent){if(--nested<0)return null;}
+  else if(op===OPS.save)paintDepth++;
+  else if(op===OPS.restore&&--paintDepth<0)return null;
+  if(op===OPS.constructPath&&!deconstructed.has(args?.[0]))return null;
+  if(op!==textOp&&!state.has(op)&&!paint.has(op))return null;
+ }
+ if(nested||paintDepth)return null;
+ const selected=[];
+ for(const a of items){
+  if(typeof a.str!=='string'||!a.str.trim())continue;
+  const m=a.transform;
+  if(m?.length!==6||!Array.from(m).every(Number.isFinite)||a.dir!=='ltr'||m[1]!==0||m[2]!==0||
+     m[0]<=0||m[3]<=0||!(a.width>0&&a.height>0))continue;
+  const [left,base]=v.convertToViewportPoint(m[4],m[5]),right=left+a.width*v.scale;
+  const top=base-a.height*v.scale,bottom=base+a.height*.3*v.scale;
+  if(left>x&&right<x+w&&top>y&&bottom<y+h)selected.push({a,left,right,base,top,bottom});
+ }
+ if(!selected.length||selected.length>12||!selected.some(({a})=>/\p{Letter}/u.test(a.str)))return null;
+ selected.sort((a,b)=>a.left-b.left);
+ for(const [i,a] of selected.entries()){
+  if(Math.abs(a.base-selected[0].base)>.5||
+     (i&&((a.left-selected[i-1].right)<-.5||(a.left-selected[i-1].right)>a.a.height*v.scale*.6)))return null;
+ }
+ const key=t=>t.trim().normalize('NFKC').replace(/\s+/gu,' ');
+ const chosen=new Set();
+ for(const {a} of selected){
+  const indexes=[];
+  for(const [i,op] of list.fnArray.entries()){
+   if(op!==textOp||!Array.isArray(list.argsArray[i]?.[0]))continue;
+   if(key(list.argsArray[i][0].map(g=>g?.unicode||'').join(''))!==key(a.str))continue;
+   const mat=list.fnArray[i-1]===OPS.setTextMatrix&&list.argsArray[i-1]?.[0];
+   if(mat?.length!==6)continue;
+   const matches=scale=>Array.from(mat).every((q,j)=>Math.abs(q*(j<4?scale:1)-a.transform[j])<.05);
+   let fontSize=0;
+   for(let j=i-2;j>=0&&list.fnArray[j]!==OPS.beginText;j--){
+    if(list.fnArray[j]===OPS.setFont){fontSize=list.argsArray[j]?.[1];break;}
+    if(list.fnArray[j]===OPS.transform||list.fnArray[j]===OPS.restore||list.fnArray[j]===OPS.save)break;
+   }
+   if(matches(1)||(Number.isFinite(fontSize)&&fontSize>0&&matches(fontSize)))indexes.push(i);
+  }
+  if(indexes.length!==1||chosen.has(indexes[0]))return null;
+  chosen.add(indexes[0]);
+ }
+ const paper=makeCanvas(w,h),full=makeCanvas(Math.ceil(v.width),Math.ceil(v.height));
+ const render=async(canvas,background,operationsFilter,offset=true)=>{
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  await page.render({canvas,background,viewport:v,annotationMode,optionalContentConfigPromise,
+   transform:offset?[1,0,0,1,-x,-y]:null,operationsFilter}).promise;
+  return ctx.getImageData(offset?0:x,offset?0:y,w,h);
+ };
+ const transparent='rgba(0,0,0,0)',otherFilter=i=>!chosen.has(i);
+ const targetFilter=(i,ops)=>chosen.has(i)||(ops.fnArray[i]!==textOp&&
+   (!paint.has(ops.fnArray[i])||ops.fnArray[i]===OPS.constructPath&&ops.argsArray[i]?.[0]===OPS.endPath));
+ let ok=false;
+ try{
+  const independent=await render(full,'white',null,false);
+  full.width=full.height=0;
+  const original=await render(paper,'white');
+  const equal=(a,b)=>a.every((v,i)=>v===b[i]);
+  if(!equal(original.data,independent.data))return null;
+  const base=await render(paper,'white',otherFilter),occupied=await render(paper,transparent,otherFilter);
+  const target=await render(paper,transparent,targetFilter);
+  // A second offscreen canvas repeats browser source-over math. Compare all channels exactly.
+  const separate=makeCanvas(w,h);
+  try{
+   const ctx=paper.getContext('2d'),other=separate.getContext('2d');
+   ctx.putImageData(base,0,0);other.putImageData(target,0,0);ctx.drawImage(separate,0,0);
+   if(!equal(ctx.getImageData(0,0,w,h).data,original.data))return null;
+   let ink=0,changed=0;
+   for(let i=0;i<target.data.length;i+=4){
+    const diff=original.data[i]!==base.data[i]||original.data[i+1]!==base.data[i+1]||
+     original.data[i+2]!==base.data[i+2]||original.data[i+3]!==base.data[i+3];
+    if(diff)changed++;
+    if(target.data[i+3]){if(occupied.data[i+3])return null;ink++;}
+    else if(diff)return null;
+   }
+   if(!ink||!changed)return null;
+   ctx.putImageData(original,0,0);
+  }finally{separate.width=separate.height=0;}
+  const nativeText=selected.map((s,i)=>i&&!s.a.str.match(/^\s*[\p{Punctuation}]/u)&&
+    s.left-selected[i-1].right>.6?' '+s.a.str:s.a.str).join('').trim();
+  ok=true;
+  return {canvas:paper,nativeText,layers:{original,base,occupied:occupied.data,target:target.data,
+    band:{left:selected[0].left-x,top:Math.min(...selected.map(s=>s.top))-y,
+     right:selected.at(-1).right-x,baseline:selected[0].base-y,bottom:Math.max(...selected.map(s=>s.bottom))-y}}};
+ }finally{full.width=full.height=0;if(!ok)paper.width=paper.height=0;}
+}

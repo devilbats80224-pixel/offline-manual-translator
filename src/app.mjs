@@ -28,7 +28,9 @@ import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} fro
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
-import {openLayout} from './layout.mjs';
+import {openLayout,openSopVerifiedRegion} from './layout.mjs';
+import {createRegionReceiver} from './sop-region-receiver-20261217.mjs';
+import {translationIssues as regionIssues} from './translation-quality.mjs';
 import {initFinishedPair} from './pdf-pair.mjs';
 import {vendorWordmarkCaption,readSupplyLabel} from './supply-labels.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
@@ -984,15 +986,41 @@ function showFullSopPage(j){
 }
 if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.origin)){
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
- let pending=false,consumed=false,port,job;
+ const regionOnly=!__LITE__&&document.documentElement.dataset.sopRegionBridge==='verified-v1'&&new URLSearchParams(location.search).get('sopRegion')==='1';
+ let pending=false,consumed=false,port,job,regionDoc,ended=false;
  window.addEventListener('message',async event=>{
   if(pending||consumed||jobs.length||loading||running||event.source!==window.parent||event.origin!==location.origin)return;
   pending=true;
   try{
-   if(!await acceptedFullSopOpen(event,{parent:window.parent,origin:location.origin,nonce,localOnly:fullSopOffline}))return;
+   if(!await acceptedFullSopOpen(event,{parent:window.parent,origin:location.origin,nonce,localOnly:fullSopOffline,regionOnly}))return;
    if(jobs.length||loading||running)return;
    consumed=true;port=event.ports[0];
    const {id,file,page}=event.data;
+   if(event.data.mode==='region-only'){
+    regionDoc=await openSopVerifiedRegion(file);
+    if(ended){await regionDoc.close();return;}
+    const handler=createRegionReceiver({id,pageCount:()=>regionDoc.count,jobIsCurrent:()=>!ended,
+     verifiedCrop:regionDoc.crop,openOCR:async()=>{
+      const ready=()=>Boolean(globalThis.Tesseract?.createWorker&&['eng.gz','core.js','worker.js'].every(name=>document.querySelector('script[data-ocr="'+name+'"]')?.textContent.trim()));
+      if(!ready()&&document.readyState==='loading'){
+       await new Promise(resolve=>{
+        const loaded=()=>{clearTimeout(timer);resolve();};
+        const timer=setTimeout(()=>{document.removeEventListener('DOMContentLoaded',loaded);resolve();},5000);
+        document.addEventListener('DOMContentLoaded',loaded,{once:true});
+       });
+      }
+      if(!ready())throw new DOMException('內嵌 OCR 資源未就緒','NotFoundError');
+      return openOCR();
+     },
+     translate:async source=>{
+      if(!await prepareEngine())return null;
+      return renderPatch(source,{profile:'auto'});
+     },
+     issues:(source,target)=>regionIssues(source,target,true)});
+    port.onmessage=async({data})=>{const a=await handler(data);if(a&&!ended)port.postMessage(a);};
+    port.postMessage({type:'sop:full-accepted:v1',id,regions:'verified-region-render:v1'});return;
+   }
+
    const processing=addFiles([file],{fullSopPage:page});
    job=jobs[0];
    port.onmessage=({data})=>{
@@ -1011,8 +1039,8 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
   }catch{if(port)port.postMessage({type:'sop:full-error:v1',id:event.data?.id});}
   finally{pending=false;}
  });
- window.addEventListener('pagehide',()=>port?.close(),{once:true});
- window.parent.postMessage({type:'sop:full-ready:v1',nonce},location.origin);
+ window.addEventListener('pagehide',()=>{ended=true;port?.close();void regionDoc?.close();},{once:true});
+ window.parent.postMessage({type:'sop:full-ready:v1',nonce,...(regionOnly?{regions:'verified-region-render:v1'}:{})},location.origin);
 }
 // This receiver is enabled only in the separately staged, no-network bundle.
 if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window){
