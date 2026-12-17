@@ -43,7 +43,7 @@ async function boundedJson(res){
  return JSON.parse(t+decode.decode());
  }finally{r.releaseLock();}
 }
-async function requestBackup(q,{fetcher,signal}){
+async function requestBackup(q,{fetcher,signal,accept=approvedBackupDraft}){
  if(signal?.aborted)return null;
  const abort=new AbortController(),stop=()=>abort.abort();
  const timer=setTimeout(stop,1600);signal?.addEventListener('abort',stop,{once:true});
@@ -54,7 +54,7 @@ async function requestBackup(q,{fetcher,signal}){
   if(!res.ok||abort.signal.aborted)return null;
   const parsed=await boundedJson(res),raw=parsed?.responseData?.translatedText;
   if(parsed?.responseStatus!==200||abort.signal.aborted)return null;
-  return approvedBackupDraft(q,raw);
+  return accept(q,raw);
  }catch{return null;}
  finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
 }
@@ -79,32 +79,53 @@ export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}=
 // name, digest, prefix, or whether it was in the already-verified public list.
 const privateClue=/\b(?:serial|identifier|access|login|pass(?:word|code)|credentials?|secret|token|auth(?:entication|orization)|key(?:s|ing)?|account|customer|supplier|vendor|employee|operator name|site|location|facility|floor|building|contact|call|email|address|signature|badge|birthday|credit|medical|personal|internal|report|inciden[ct]|project|network|host(?:name)?|recipe|wafer id|work order|batches?|lot|tickets?|supervisor|submi(?:t|tted|ssion)|personnel|form|staff|signature|approved by|hired|works at|born|i|me|my|you|your|he|she|his|her|they|their)\b/iu;
 const normalized=s=>s.normalize('NFC').replace(/ +/gu,' ').trim();
-const shortProof=s=>typeof s==='string'&&/^[A-Za-z][a-z ',’-]{12,200}\.$/u.test(s)&&
-  s.trim().split(/ +/u).length>=4&&!privateClue.test(s)&&safeBackupSentence(s);
+const control=/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u;
+const knownTechnical=/\b(?:MiraWIPE|PFA)\b/gu;
+const secondsLiteral=/(?<![\w.-])(?:0|[1-9]\d{0,3})(?:\.\d{1,3})? s\b/gu;
+const proofText=q=>q.replace(knownTechnical,'term').replace(secondsLiteral,'seconds');
+function rejection(q){
+ if(privateClue.test(q)||/[\w+-]@|\b(?:https?:|www\.)/iu.test(q))return 'private';
+ if(preserveInstruction(q)||sourceRisk.test(q))return 'safety';
+ const text=proofText(q);
+ return bytes(q)<=320&&/^[A-Za-z][a-z ',’-]{12,200}\.?$/u.test(text)&&
+  text.split(/ +/u).length>=4&&!/\b(?:[a-z]+-){2,}[a-z]+\b/u.test(text)?null:'format';
+}
+function approvedConsentedDraft(q,raw){
+ const draft=approvedBackupDraft(q,raw);
+ const anchored=(s,re)=>(s.match(re)??[]).sort().join('|');
+ return draft&&anchored(q,knownTechnical)===anchored(draft,knownTechnical)&&
+  anchored(q,secondsLiteral)===anchored(draft,secondsLiteral)?draft:null;
+}
 function exactUnresolved(job,row){
  const native=job?.doc?.sections?.[row.section]?.units?.[row.unit]?.text;
  const current=job?.sections?.[row.section];
  return typeof native==='string'&&typeof current?.lines?.[row.unit]==='string'&&
   normalized(native)===row.text&&normalized(current.lines[row.unit])===row.text&&current.unresolved?.[row.unit]===true;
 }
-export function planConsentedExcerpts(job){
- if(documentDisallowsEgress(job))return [];
- const seen=new Set(),list=[];
+export function inspectConsentedExcerpts(job){
+ const seen=new Set(),list=[],excluded={private:0,safety:0,format:0,mismatch:0,limit:0};
+ const restricted=documentDisallowsEgress(job);
+ let unresolved=0;
  for(const [section,part] of (job.sections??[]).entries()){
   for(const [unit,text] of (part.lines??[]).entries()){
-   if(typeof text!=='string'||/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u.test(text))continue;
+   if(part.unresolved?.[unit]!==true||typeof text!=='string'||!/[A-Za-z]/u.test(text))continue;
    const q=normalized(text),row={section,unit,text:q};
-   if(seen.has(q)||!shortProof(q)||!exactUnresolved(job,row))continue;
-   seen.add(q);list.push(Object.freeze(row));
-   if(list.length===4)return list;
+   if(seen.has(q))continue;
+   seen.add(q);unresolved++;
+   if(restricted)continue;
+   const reason=control.test(text)?'format':!exactUnresolved(job,row)?'mismatch':rejection(q);
+   if(reason){excluded[reason]++;continue;}
+   if(list.length===4){excluded.limit++;continue;}
+   list.push(Object.freeze(row));
   }
  }
- return list;
+ return {list,excluded,restricted,unresolved};
 }
+export function planConsentedExcerpts(job){return inspectConsentedExcerpts(job).list;}
 export function createConsentedExcerptFallback({fetcher=globalThis.fetch}={}){
  const used=new WeakSet();let active=null,total=0;
  function revoke(){active?.controller.abort();active=null;}
- return {revoke,grant(job,list){
+ const api={revoke,grant(job,list){
   revoke();
   if(!job||typeof job!=='object'||used.has(job)||total>=8||!Array.isArray(list))return 0;
   const proved=planConsentedExcerpts(job);
@@ -112,12 +133,14 @@ export function createConsentedExcerptFallback({fetcher=globalThis.fetch}={}){
      list.some((x,i)=>x?.section!==proved[i].section||x?.unit!==proved[i].unit||x?.text!==proved[i].text||!Object.isFrozen(x)))return 0;
   used.add(job);active={job,list:new Set(list),controller:new AbortController()};
   return list.length;
- },async request(job,row){
+ },async requestOutcome(job,row){
   const at=active;
   if(!at||at.job!==job||!at.list.has(row)||at.controller.signal.aborted||total>=8||
-     documentDisallowsEgress(job)||!shortProof(row.text)||!exactUnresolved(job,row))return null;
+     documentDisallowsEgress(job)||rejection(row.text)||!exactUnresolved(job,row))return {state:'not-sent'};
   at.list.delete(row);total++;
-  const value=await requestBackup(row.text,{fetcher,signal:at.controller.signal});
-  return active===at&&!at.controller.signal.aborted&&exactUnresolved(job,row)?value:null;
- }};
+  const value=await requestBackup(row.text,{fetcher,signal:at.controller.signal,accept:approvedConsentedDraft});
+  if(active!==at||at.controller.signal.aborted||!exactUnresolved(job,row))return {state:'interrupted'};
+  return value?{state:'draft',draft:value}:{state:'no-usable-draft'};
+ },async request(job,row){return (await api.requestOutcome(job,row)).draft??null;}};
+ return api;
 }
