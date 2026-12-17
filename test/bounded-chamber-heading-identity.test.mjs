@@ -40,3 +40,20 @@ test('known model spelling is retained, while lookalikes and prose do not bypass
   eligible.replace('TxZ®*','TxZ®*\n'),
  ])assert.equal(renderScopedChamberTitle(source,true),null,source);
 });
+
+test('verified chamber heading roles preserve model, printed unit, etch chemistry and continuation',async()=>{
+ const rows=[
+  ['LAM 9400 POLY ETCH CHAMBER PM PROCEDURE (CONT’D):','LAM 9400 多晶矽蝕刻腔室預防保養流程（續）：'],
+  ['LAM 490 CHAMBER PM PROCEDURE (CONT’D):','LAM 490 腔室預防保養流程（續）：'],
+  ['AMAT QUANTUM–X™ PROCESS CHAMBER PM PROCEDURE (CONT’D):','AMAT QUANTUM–X™ 製程腔室預防保養流程（續）：'],
+  ['AMAT DPS®* 200MM CHAMBER SCRUB PM PROCEDURE:','AMAT DPS®* 200MM 腔室刷洗預防保養流程：'],
+  ['AMAT XGEN 300 CVD POLY CHAMBER PM PROCEDURE (CONT’D):','AMAT XGEN 300 CVD 多晶矽腔室預防保養流程（續）：']
+ ];
+ for(const [source,target] of rows){
+  assert.equal(renderScopedChamberTitle(source,true),target);
+  const r=await renderText(source,new Map(),()=>assert.fail('no model for verified heading'),scope);
+  assert.equal(r.text,target);
+ }
+ for(const source of ['LAM 9410 POLY ETCH CHAMBER PM PROCEDURE:','LAM 9400 POLY ETCH CHAMBER PM PROCEDURE before shutdown','LAM 9400 POLY ETCH CHAMBER SCRUB PM KIT','DO NOT SCRUB LAM 9400 POLY ETCH CHAMBER','AMAT XGEN 300 CVD POLY CHAMBER PM PROCEDURE without venting','AMAT DPS®* 200MM CHAMBER SCRUB PM PROCEDURE: 20 min'])
+  assert.equal(renderScopedChamberTitle(source,true),null,source);
+});
