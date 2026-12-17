@@ -1,3 +1,4 @@
+import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
 import {renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording} from './chamber-context.mjs';
@@ -280,6 +281,9 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(cassetteLimit)return cassetteLimit;
   const native=renderControlSettings(source)??readMaintenanceHeading(source)??readSemiconductorRecipeNavigation(source)??readWaferTransferAfter(source)??renderExplicitWaferTransfer(source)??renderExplicitWaferMoveMenu(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??readMaintenanceRationale(source)??renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
+  const chamberTitle=renderScopedChamberTitle(source,fromPage||documentMaintenanceContext);
+  if(chamberTitle&&!translationIssues(source,chamberTitle,fromPage).length)
+    return {text:chamberTitle,caution:false,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
   const narrative=readNarrativeZh(source);
   if(narrative)return {text:narrative,caution,review:false};

@@ -11,7 +11,13 @@ const suites=[
 suites.push(['complete residue statements without a final period','typed residue and repeat-scrub clauses retain separate tools, paint the source rows and export',()=>import('./pdf-tel-residue-wipe-smoke.mjs')]);
 suites.push(['bounded public sentence fallback','approved public example paints preview and export; blocked, unavailable or wrong-unit result never replaces source',()=>import('./public-sentence-fallback-browser.mjs')]);
 if(profile==='desktop')suites.push(['optional native Chrome sentence fallback','explicit user gesture only; local private mock paints preview and export, with no providers called',()=>import('./native-sentence-fallback-browser.mjs')]);
-for(const [name,expected,run] of suites){
+const groups={core:suites.filter(([name])=>name!=='bounded public sentence fallback'),network:suites.filter(([name])=>name==='bounded public sentence fallback')};
+const group=process.env.PDF_CONTEXT_GROUP??'all';
+assert.ok(group==='all'||Object.hasOwn(groups,group),'Unknown PDF context test group');
+const runList=group==='all'?suites:groups[group];
+assert.ok(runList.length>0,'PDF context test group must not be empty');
+if(process.argv.includes('--list'))console.log(JSON.stringify(runList.map(([name])=>name)));
+else for(const [name,expected,run] of runList){
  const t=performance.now();
  console.log('PDF context check START: '+profile+' / '+name+'; expected: '+expected);
  try{await run();}
