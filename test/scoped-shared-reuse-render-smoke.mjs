@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readVetted} from './read-vetted-browser.mjs';
 import {createReadStream,statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -6,7 +7,7 @@ import {chromium,expect} from '@playwright/test';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 
 const file=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
-const key='paperflow.verified-automatic-sentences.v1';
+const legacyKey='paperflow.verified-automatic-sentences.v1';
 const title='Title: P5000 Chamber A - TEOS';
 const axis='4.3.7 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.';
 const target='4.3.7 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
@@ -93,8 +94,10 @@ try{
   return pixel;
  }
  await page.goto(url,{timeout:55000});await load(first);await assertions();
- await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'{}').rows?.some(q=>q.translation.includes('所有機器人軸歸原點')),key,{timeout:12000});
- const stored=await page.evaluate(k=>localStorage.getItem(k),key);
+ await expect.poll(async()=>JSON.parse(await page.evaluate(readVetted,'automatic')??'{}').rows
+  ?.some(q=>q.translation.includes('所有機器人軸歸原點'))??false,{timeout:12000}).toBe(true);
+ const stored=await page.evaluate(readVetted,'automatic');
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),legacyKey),null,'vetted rows must not be duplicated into legacy storage');
  assert.ok(stored&&!stored.includes(axis)&&!stored.includes('first-synthetic'));
  await page.close();page=await c.newPage();await page.goto(url,{timeout:55000});
  await load(second);await assertions();
@@ -113,7 +116,7 @@ try{
  await expect(page.locator('#results')).not.toContainText(target);
  await expect(page.locator('#results pre[data-side="translation"]')).toContainText('Press the Home button.');
  await expect(page.locator('#results small')).toContainText('有待校對');
- assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),stored,'foreign/ambiguous result cannot grow reusable memory');
+ assert.equal(await page.evaluate(readVetted,'automatic'),stored,'foreign/ambiguous result cannot grow reusable memory');
  assert.deepEqual(await page.evaluate(()=>['paperflow.verified-public-catalog.v1','paperflow.accepted-public-vocabulary.v1'].map(k=>localStorage.getItem(k))),[null,null],
   'a rejected source must not claim or write new glossary evidence');
  assert.deepEqual(attempts,[]);

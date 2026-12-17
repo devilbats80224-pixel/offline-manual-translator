@@ -1,3 +1,4 @@
+import {readVetted} from './read-vetted-browser.mjs';
 import {openAdvanced} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
@@ -52,6 +53,9 @@ const select=async(page,name,input)=>{
 try{
  let page=await reopen();
  assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
+ // This fixture owns the legacy three-file optional cache. The exact packed
+ // durable-history fixture independently tests the default-on history path.
+ await page.locator('#history-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  assert.match(await page.locator('#reference-count').textContent(),/目前內嵌：.*完整料號.*組清潔句型/u);
  assert.match(await page.locator('#reference-parts').textContent(),/HT4536DW-1.*鑽石研磨帶/u);
  assert.match(await page.locator('#reference-parts').textContent(),/FTPEN-1.*筆身.*裝研磨帶/u);
@@ -128,23 +132,24 @@ try{
  assert.match(placement?.source??'',/DEGAS HEATER/iu);
  assert.ok(placement.box[3]<placement.anchor[1],'Caption should be outside the original figure');
 
- assert.deepEqual(await privateKeys(page),[],'Default session must not retain source filename, text or OCR');
+ assert.deepEqual(await privateKeys(page),[],'The optional legacy storage remains off; no raw source payload is introduced into localStorage');
  const correction={scope:'fab',source:'The transparent cover stays in its original position.',translation:'透明外蓋保持原位。'};
  const importCorrection=async()=>{
    await page.locator('#memory-import').setInputFiles({name:'room-only.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[correction]}))});
    await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'),null,{timeout:8000});
  };
- const correctionKey='paperflow.private-corrections.v1';
  await importCorrection();
- assert.deepEqual(await privateKeys(page),[correctionKey],'Only the deliberately added bilingual correction may be retained');
- const stored=JSON.parse(await page.evaluate(key=>localStorage.getItem(key),correctionKey));
+ assert.deepEqual(await privateKeys(page),[],'No new legacy/private storage key is written');
+ const stored=JSON.parse(await page.evaluate(readVetted,'corrections'));
  assert.deepEqual(stored.items.map(({source,translation})=>({source,translation})),[{source:correction.source,translation:correction.translation}]);
  page=await reopen();
  assert.equal(await page.locator('#memory-enabled').isChecked(),true);
- assert.deepEqual(await privateKeys(page),[correctionKey],'Verified pairs survive real browser restart on this device');
+ assert.equal(await page.evaluate(readVetted,'corrections'),JSON.stringify(stored,null,2),'Verified pairs survive real browser restart on this device');
  await page.locator('#memory-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  await page.locator('#memory-clear').evaluate(el=>el.click());
+ await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已清除本機'));
+ assert.equal((await page.evaluate(readVetted)).cleared,true);
  await importCorrection();
  assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
  assert.deepEqual(await privateKeys(page),[],'A manual import with memory disabled must remain session-only');

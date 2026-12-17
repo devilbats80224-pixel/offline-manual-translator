@@ -106,6 +106,10 @@ jobs:
         run: |
           set -euo pipefail
           TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs desktop fixture 2>&1 | tee catalog-desktop.log
+      - name: Verify five local histories and vetted terminology across actual Chromium restart
+        id: history-restart
+        timeout-minutes: 4
+        run: set -o pipefail; node test/durable-vetted-browser.mjs 2>&1 | tee history-restart.log
       - name: Browser failure details
         if: failure()
         env:
@@ -115,11 +119,17 @@ jobs:
           BROWSER: ${{ steps.browser.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
+          HISTORY_RESTART: ${{ steps.history-restart.outcome }}
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、案例 %s。\n' "$INTEGRITY" "$CHROMIUM" "$BROWSER"
-            if [[ "$SCAN_LIMIT" == failure && -f scan-limit-render.log ]]; then
+            if [[ "$HISTORY_RESTART" == failure && -f history-restart.log ]]; then
+              echo '預期：五份可從紀錄閱讀、重開精確原文不重翻、修改鍵不得沿用、清除不可復活；實際的第一個失敗與前一階段見下。'
+              echo '~~~text'
+              tail -35 history-restart.log
+              echo '~~~'
+            elif [[ "$SCAN_LIMIT" == failure && -f scan-limit-render.log ]]; then
               echo '預期：嚴格比較限制以原位中文呈現、圖形像素不變、不同語意保留原文；實際的首次失敗階段見下。'
               echo '~~~text'
               tail -35 scan-limit-render.log
@@ -194,7 +204,7 @@ jobs:
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
-        run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" 2>&1 | tee memory-mobile.log
+        run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         timeout-minutes: 3

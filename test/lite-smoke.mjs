@@ -325,6 +325,7 @@ try{
  assert.match(await learning.locator('#results').textContent(),/加熱盤.*去離子水.*最後一道擦拭/u);
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),stagedWipe),false);
  await learning.locator('#memory-clear').dispatchEvent('click');
+ await learning.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已清除本機'));
  await learning.locator('#learning-clear').dispatchEvent('click');
  await learning.reload();
  assert.match(await learning.locator('#memory-count').textContent(),/本機 0 筆/u);

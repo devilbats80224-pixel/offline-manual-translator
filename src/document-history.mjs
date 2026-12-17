@@ -1,0 +1,149 @@
+import {packRepeat,inflateRepeat,repeatKey} from './repeat-cache.mjs';
+import {readReceipt} from './workspace.mjs';
+import {repairNotes} from './region-repair.mjs';
+export const documentHistoryName='paperflow-document-history-v1',legacyDocumentHistoryKey=repeatKey;
+const id=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
+const simple=(x,n)=>typeof x==='string'&&x.length<=n;
+const number=x=>typeof x==='number'&&Number.isFinite(x);
+const box=x=>Array.isArray(x)&&x.length===4&&x.every(number);
+const flags=r=>[...r.body,...r.images].some(q=>q.review||q.caution||q.unresolved?.some(Boolean)||[q.imageReview?.uncertain,q.imageReview?.untranslated,q.imageReview?.unplaced].some(x=>x>0));
+function layoutDTO(raw=[]){
+ if(!Array.isArray(raw)||raw.length>100000)throw TypeError('不支援的排版紀錄。');
+ return raw.map(r=>{
+  if(!r||Array.isArray(r)||typeof r!=='object')throw TypeError('不支援的排版項目。');
+  const out={};
+  for(const k of ['page','line','index','sourceWidth','translatedWidth','capacity','actual','limit','lineCount','fontSize','fontPoints','fontPercent','ratio','width','usedLines','originalLines','linesAtOriginalSize','uncertain','untranslated','unplaced'])if(number(r[k]))out[k]=r[k];
+  for(const k of ['state','reason','location','kind','status','blocker','translation','identifier'])if(simple(r[k],1024))out[k]=r[k];
+  for(const k of ['box','sourceBox','anchor'])if(box(r[k]))out[k]=[...r[k]];
+  if(Array.isArray(r.boxes)&&r.boxes.length<=300&&r.boxes.every(box))out.boxes=r.boxes.map(x=>[...x]);
+  if(r.anchor&&!Array.isArray(r.anchor)&&number(r.anchor.x)&&number(r.anchor.y))out.anchor={x:r.anchor.x,y:r.anchor.y};
+  if(Array.isArray(r.renderedLines)&&r.renderedLines.length<=300&&r.renderedLines.every(x=>simple(x,3000)))out.renderedLines=[...r.renderedLines];
+  return out;
+ });
+}
+function metadata(raw={},type){
+ const out={type,requiresOriginal:true};
+ for(const k of ['pageCount','sectionCount','ocrSectionCount','warningCount','lastPage'])if(Number.isSafeInteger(raw[k])&&raw[k]>=0)out[k]=raw[k];
+ return out;
+}
+function legacyRecord(row){
+ if(!id(row?.key)||!row.value)throw TypeError('無效舊版紀錄。');
+ const body=readReceipt(row.value.body.map(q=>({...q,lines:q.result.map(()=>'' )}))).map(({lines,...rest})=>rest);
+ const images=readReceipt(row.value.images);
+ if(!body.length&&!images.length)throw TypeError('沒有翻譯。');
+ return {key:row.key,state:'legacy',legacy:true,body,images,
+  repairs:repairNotes(row.value.repairs??[],Math.max(body.length,images.length)),status:'draft',layout:[],exportMeta:{requiresOriginal:true}};
+}
+function savedRecord(input,at){
+ if(!id(input?.key)||!id(input.fileDigest)||!id(input.recipe)||!['pdf','docx','pptx','xlsx'].includes(input.type)||
+    !simple(input.name,512)||!input.name||input.completed!==true||!['approved','draft'].includes(input.status))
+  throw TypeError('只儲存已處理完、可識別檔案與翻譯設定的紀錄。');
+ const rows=packRepeat(input.body,input.images??[],input.repairs??[]);
+ if(!rows.body.length&&!rows.images.length)throw TypeError('沒有可儲存的譯文。');
+ const layout=layoutDTO(input.layout),exportMeta=metadata(input.exportMeta,input.type);
+ return {key:input.key,fileDigest:input.fileDigest,recipe:input.recipe,name:input.name,type:input.type,
+  createdAt:at,updatedAt:at,state:'saved',status:input.status==='approved'&&!flags(rows)&&!layout.some(r=>!['adjusted','decoration-aligned','decoration-tail-trimmed','image-caption','ocr-image-text-replaced','image-text-replaced','not-visible'].includes(r.state))&&!exportMeta.warningCount?'approved':'draft',
+  body:rows.body,images:rows.images,repairs:rows.repairs??[],layout,exportMeta};
+}
+const validRecord=r=>r?.state==='saved'&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.repairs)&&Array.isArray(r.layout)&&r.exportMeta&&[...r.body,...r.images].every(x=>x&&typeof x.label==='string'&&Array.isArray(x.result)&&x.result.every(y=>typeof y==='string'));
+const summary=r=>({key:r.key,name:r.name,type:r.type,fileDigest:r.fileDigest,recipe:r.recipe,status:r.status,
+ updatedAt:r.updatedAt,sectionCount:r.body.length,ocrSectionCount:r.images.length,exportMeta:r.exportMeta});
+export function historyReadingDTO(r){
+ if(!validRecord(r))return null;
+ const view=q=>({label:q.label,result:[...q.result],...(q.unresolved?{unresolved:[...q.unresolved]}:{})});
+ return {...summary(r),sections:r.body.map(view),imageSections:r.images.map(view),layout:layoutDTO(r.layout)};
+}
+export function inflateHistory(r,identity,sections){
+ if((r?.state!=='saved'&&r?.state!=='legacy')||r.key!==identity?.key||!id(identity.fileDigest)||!id(identity.recipe)||
+    r.state==='saved'&&(r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe))return null;
+ return inflateRepeat(r,sections);
+}
+const rootKey='state',initial=()=>({generation:0,legacyBlocked:false});
+const check=(s,g)=>{
+ if(!Number.isSafeInteger(g)||s.generation!==g)throw new DOMException('文件紀錄已清除或刪除，請重新開始這次儲存。','InvalidStateError');
+};
+export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
+ const using=(mode,fn)=>transact(mode,async db=>fn(db,(await db.get('meta',rootKey))??initial()));
+ return {
+  close,
+  snapshot:()=>using('readonly',async (db,s)=>{
+   const all=await db.all('docs');
+   return {generation:s.generation,legacyBlocked:s.legacyBlocked,corruptCount:all.filter(r=>r.state==='saved'&&!validRecord(r)).length,documents:all.filter(validRecord).map(summary).sort((a,b)=>b.updatedAt-a.updatedAt||a.key.localeCompare(b.key))};
+  }),
+  get:identity=>using('readonly',async (db,s)=>{
+   const r=id(identity?.key)&&id(identity.fileDigest)&&id(identity.recipe)?await db.get('docs',identity.key):null;
+   const exact=validRecord(r)&&r.fileDigest===identity.fileDigest&&r.recipe===identity.recipe;
+   return {generation:s.generation,record:exact||r?.state==='legacy'&&identity.allowLegacy===true&&!s.legacyBlocked?r:null};
+  }),
+  read:key=>using('readonly',async db=>id(key)?historyReadingDTO(await db.get('docs',key)):null),
+  async save(input,{generation}={}){
+   const row=savedRecord(input,now());
+   return using('readwrite',async (db,s)=>{
+    check(s,generation);const old=await db.get('docs',row.key);
+    if(old?.state==='deleted')return {saved:false,reason:'deleted'};
+    if(old?.state==='saved'&&(old.fileDigest!==row.fileDigest||old.recipe!==row.recipe))throw TypeError('翻譯紀錄身分衝突。');
+    if(old?.status==='approved'&&row.status!=='approved')return {saved:false,reason:'retain-approved',record:summary(old)};
+    row.createdAt=old?.createdAt??row.createdAt;
+    await db.put('docs',row.key,row);return {saved:true,record:summary(row)};
+   });
+  },
+  updateView:(identity,lastPage,{generation}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const r=id(identity?.key)?await db.get('docs',identity.key):null;
+   if(!validRecord(r)||r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe||!Number.isSafeInteger(lastPage)||lastPage<1||lastPage>(r.exportMeta.pageCount??r.body.length))return false;
+   r.exportMeta={...r.exportMeta,lastPage};await db.put('docs',r.key,r);return true;
+  }),
+  remove:(key,{generation}={})=>using('readwrite',async (db,s)=>{
+   check(s,generation);if(!id(key))throw TypeError('無效紀錄鍵。');
+   await db.put('docs',key,{key,state:'deleted'});s.generation++;
+   await db.put('meta',rootKey,s);return {generation:s.generation};
+  }),
+  clear:({generation}={})=>using('readwrite',async (db,s)=>{
+   check(s,generation);await db.clear('docs');s.generation++;s.legacyBlocked=true;
+   await db.put('meta',rootKey,s);return {generation:s.generation};
+  }),
+  migrateLegacy:(raw,{generation}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);if(s.legacyBlocked||!simple(raw,1_500_000))return {migrated:0};
+   let rows;try{const data=JSON.parse(raw);if(data.schema==='paperflow-repeat-v1') rows=data.rows;}catch{return {migrated:0};}
+   if(!Array.isArray(rows))return {migrated:0};
+   let migrated=0;
+   for(const raw of rows){let r;try{r=legacyRecord(raw);}catch{continue;}
+    if(await db.get('docs',r.key))continue;
+    await db.put('docs',r.key,r);migrated++;
+   }
+   return {migrated};
+  }),
+ };
+}
+const req=x=>new Promise((resolve,reject)=>{x.onsuccess=()=>resolve(x.result);x.onerror=()=>reject(x.error);});
+export async function openDocumentHistory({indexedDB=globalThis.indexedDB,dbName=documentHistoryName}={}){
+ if(!indexedDB)throw new DOMException('此瀏覽器沒有開放文件歷史。','NotSupportedError');
+ const opening=indexedDB.open(dbName,1);
+ opening.onupgradeneeded=()=>{
+  for(const name of ['docs','meta'])if(!opening.result.objectStoreNames.contains(name))opening.result.createObjectStore(name);
+ };
+ const db=await new Promise((resolve,reject)=>{
+  let blocked=false;
+  const refuse=()=>{blocked=true;reject(new DOMException('無法完成本機文件紀錄的開啟。','InvalidStateError'));};
+  const timer=setTimeout(refuse,2500);
+  opening.onsuccess=()=>{clearTimeout(timer);if(blocked)opening.result.close();else resolve(opening.result);};
+  opening.onerror=()=>{clearTimeout(timer);reject(opening.error);};
+  opening.onblocked=()=>{clearTimeout(timer);refuse();};
+ });
+ db.onversionchange=()=>db.close();
+ return makeDocumentHistory(async(mode,operation)=>{
+  const tx=db.transaction(['docs','meta'],mode);
+  const completion=new Promise((resolve,reject)=>{
+   tx.oncomplete=resolve;
+   tx.onabort=()=>reject(tx.error??new DOMException('文件紀錄交易未完成。','AbortError'));
+  });
+  completion.catch(()=>{});
+  const store=name=>tx.objectStore(name);
+  try{
+   const result=await operation({
+    get:(name,key)=>req(store(name).get(key)),all:name=>req(store(name).getAll()),
+    put:(name,key,value)=>req(store(name).put(value,key)),clear:name=>req(store(name).clear()),
+   });
+   await completion;return result;
+  }catch(e){try{tx.abort();}catch{}throw e;}
+ },{close:()=>db.close()});
+}

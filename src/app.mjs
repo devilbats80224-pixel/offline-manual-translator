@@ -1,4 +1,6 @@
+import {inflateHistory,openDocumentHistory} from './document-history.mjs';
 import {canonicalNativeRegionResult,currentNativeRegionLookup,planNativePreviewRegion} from './standalone-native-region.mjs';
+import {createDurableMemory,indexedMemoryIO} from './local-durable-memory.mjs';
 import {acceptedFullSopOpen,fullSopNavigation,fullSopParent} from './sop-full-handoff.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
@@ -286,8 +288,56 @@ function loadOptIn(key,parse){
  try{const stored=localStorage.getItem(key);return stored?parse(stored):[];}catch{return [];}
 }
 const memoryOption=storageOption('memory-enabled',memoryKey,{defaultEnabled:true}), learningOption=storageOption('learning-collect',learningKey);
-let corrections=memoryOption.checkbox.checked?loadOptIn(memoryKey,readCorrections):[];
-let automaticMemory=memoryOption.checkbox.checked?loadOptIn(automaticMemoryKey,readAutomaticMemory):[];
+let corrections=[],automaticMemory=[],memoryPending=!fullSopOffline&&memoryOption.checkbox.checked;
+let memoryBootstrap=Promise.resolve(),memoryEpoch=0,memoryNeedsRetry=false;
+function legacyVettedPayload(){
+ const get=key=>{try{return localStorage.getItem(key)??'';}catch{return '';}};
+ return {corrections:get(memoryKey),automatic:get(automaticMemoryKey)};
+}
+function validateVettedPayload(value){
+ const clean=(raw,read,serialize)=>{try{return raw?serialize(read(raw)):'';}catch{return '';}};
+ let glossary='';
+ try{const parsed=JSON.parse(value?.glossary??'null');
+  if(['auto','fab','litho'].includes(parsed?.preset)&&typeof parsed.terms==='string'&&parsed.terms.length<=100_000&&parseGlossary(parsed.terms).size<=2000)
+   glossary=JSON.stringify({preset:parsed.preset,terms:parsed.terms});
+ }catch{}
+ return {corrections:clean(value?.corrections,readCorrections,serializeCorrections),
+  automatic:clean(value?.automatic,readAutomaticMemory,serializeAutomaticMemory),glossary};
+}
+const vettedMemory=fullSopOffline?null:createDurableMemory({move:indexedMemoryIO(globalThis.indexedDB),seed:legacyVettedPayload,validate:validateVettedPayload});
+async function memoryProtection(){
+ let persisted=false,capable=false;
+ try{capable=typeof navigator.storage?.persist==='function';persisted=(await navigator.storage?.persisted?.())===true;}catch{}
+ $('memory-protect').hidden=fullSopOffline||!capable||persisted;
+ $('memory-durability').textContent=fullSopOffline?'':persisted?'已取得瀏覽器持久儲存保護。清除網站資料仍會移除。':
+ '保存於這個瀏覽器。清除網站資料、私密瀏覽結束，或瀏覽器回收空間時可能遺失。';
+}
+async function loadVettedMemory({mergeSession=false,recoverTimeout=false}={}){
+ const epoch=++memoryEpoch;
+ try{
+  const next=await vettedMemory.start();
+  if(epoch!==memoryEpoch||!memoryOption.checkbox.checked)return false;
+  memoryNeedsRetry=false;
+  const prior=next.data.corrections?readCorrections(next.data.corrections):[];
+  if(!next.cleared&&mergeSession&&corrections.length){
+   corrections=mergeCorrections(prior,corrections);
+   await vettedMemory.save({corrections:serializeCorrections(corrections)});
+  }else corrections=prior;
+  automaticMemory=next.data.automatic?readAutomaticMemory(next.data.automatic):[];
+  if(next.data.glossary){
+   const {preset,terms}=JSON.parse(next.data.glossary);
+   $('profile').value=lastPreset=preset;$('terms').value=terms;
+  }
+  $('memory-status').textContent='已讀回瀏覽器的本機詞句記憶。';
+  return !next.cleared;
+ }catch(error){
+  if(epoch===memoryEpoch){
+   memoryNeedsRetry=!recoverTimeout&&error?.name==='TimeoutError';
+   $('memory-status').textContent='本機詞句記憶無法確認，這次仍可翻譯，但不能保證關閉後保留。';
+  }
+  return false;
+ }finally{if(epoch===memoryEpoch){memoryPending=false;localCache.clear();setButtons();}}
+}
 let learning=learningOption.checkbox.checked?loadOptIn(learningKey,readLearningQueue):[],learningDirty=false;
 const learningLabels={
  'unknown-identifier':'識別碼／料號待確認', 'protected-anchor-unmatched':'術語或識別碼對不上',
@@ -337,38 +387,64 @@ function refreshMemory(){
  const legacy=corrections.filter(x=>isLegacyCorrection(x.scope)).length,learned=automaticMemoryStatus(automaticMemory);
  $('memory-count').textContent='本機 '+(corrections.length-legacy)+' 筆可套用的修正（手動），'+learned.eligible+' 筆自動驗過的句子。'+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'')+(learned.blocked?' '+learned.blocked+' 筆有衝突，不會套用。':'')+(learned.full?' 自動句庫已滿，仍沿用已驗證的句子，但不再新增。':'');
  $('memory-export').disabled=$('memory-md').disabled=!corrections.length;
- $('memory-import').disabled=loading||!!running;
+ $('memory-import').disabled=memoryPending||loading||!!running;
+ memoryOption.checkbox.disabled=fullSopOffline||memoryPending||loading||!!running;
+ $('memory-clear').disabled=fullSopOffline||memoryPending||loading;
 }
-function saveCorrections(items){
- if(fullSopOffline)return false;
+async function saveCorrections(items){
+ if(fullSopOffline||memoryPending)return false;
  corrections=items;localCache.clear();refreshMemory();
  if(!memoryOption.checkbox.checked)return false;
- try{localStorage.setItem(memoryKey,serializeCorrections(corrections));return true;}catch{return false;}
+ try{await vettedMemory.save({corrections:serializeCorrections(corrections)});return true;}catch{return false;}
 }
 memoryOption.checkbox.onchange=()=>{
- if(fullSopOffline)return;
+ if(fullSopOffline||memoryPending)return;
  memoryOption.write();
  if(memoryOption.checkbox.checked){
-   automaticMemory=loadOptIn(automaticMemoryKey,readAutomaticMemory);refreshMemory();
-   const combined=mergeCorrections(loadOptIn(memoryKey,readCorrections),corrections);
-   const persisted=combined.length&&saveCorrections(combined);
-   $('memory-status').textContent=!combined.length||persisted?'已開啟跨次保留修正。':'此瀏覽器未能保存修正。';
- }else {automaticMemory=[];refreshMemory();$('memory-status').textContent='停止自動句庫及跨次保存；要刪掉既有資料請按清除。';}
+  memoryPending=true;setButtons();memoryBootstrap=loadVettedMemory({mergeSession:true});
+ }else {memoryEpoch++;memoryNeedsRetry=false;automaticMemory=[];refreshMemory();$('memory-status').textContent='停止自動句庫及跨次保存；要刪掉既有資料請按清除。';}
 };
-$('memory-clear').onclick=()=>{if(fullSopOffline)return;
- try{localStorage.removeItem(memoryKey);localStorage.removeItem(automaticMemoryKey);corrections=[];automaticMemory=[];localCache.clear();refreshMemory();$('memory-status').textContent='已清除已存修正及本次匯入的修正。';}
- catch{$('memory-status').textContent='瀏覽器未能清除修正。';}
+$('memory-clear').onclick=async()=>{
+ if(fullSopOffline||memoryPending||loading)return;
+ // Revoke synchronously before an in-flight paired draft can be published.
+ memoryEpoch++;memoryNeedsRetry=false;
+ corrections=[];automaticMemory=[];localCache.clear();$('terms').value=defaultTerms($('profile').value);
+ memoryPending=true;setButtons();
+ memoryBootstrap=(async()=>{
+  try{
+   await vettedMemory.clear();
+   try{localStorage.removeItem(memoryKey);localStorage.removeItem(automaticMemoryKey);}catch{}
+   $('memory-status').textContent='已清除本機已存詞句及本次匯入的修正。';
+  }catch{$('memory-status').textContent='無法確認清除，未標記成功。';}
+  finally{memoryPending=false;setButtons();}
+ })();
+ await memoryBootstrap;
 };
+$('memory-protect').onclick=async event=>{
+ if(!event.isTrusted||fullSopOffline)return;
+ try{await navigator.storage?.persist?.();}catch{}
+ await memoryProtection();
+};
+async function saveManualGlossary(){
+ if(fullSopOffline||memoryPending||!memoryOption.checkbox.checked)return;
+ const terms=$('terms').value,preset=$('profile').value;
+ try{
+  if(terms.length>100_000||parseGlossary(terms).size>2000)throw Error('bounds');
+  await vettedMemory.save({glossary:JSON.stringify({terms,preset})});
+  $('memory-status').textContent='自訂術語已在本機保存。';
+ }catch{$('memory-status').textContent='自訂術語這次仍可用，但無法確認已在本機保存。';}
+}
+$('terms').addEventListener('change',saveManualGlossary);
 $('memory-export').onclick=()=>{if(fullSopOffline)return;if(corrections.length)save(new Blob([serializeCorrections(corrections)],{type:'application/json;charset=utf-8'}),'翻譯翻譯_私有修正記憶.json');};
 $('memory-md').onclick=()=>{if(fullSopOffline)return;if(corrections.length)save(new Blob([correctionsMarkdown(corrections)],{type:'text/markdown;charset=utf-8'}),'翻譯翻譯_私有修正清單.md');};
 $('memory-import').onchange=async e=>{
  if(fullSopOffline)return;
  const f=e.target.files?.[0];e.target.value='';
- if(!f||loading||running)return;
+ if(!f||loading||running||memoryPending)return;
  try{
   if(f.size>2_000_000)throw Error('修正檔太大。');
   const list=readCorrections(await f.text()), before=corrections.length;
-  const saved=saveCorrections(mergeCorrections(corrections,list));
+  const saved=await saveCorrections(mergeCorrections(corrections,list));
   $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆修正；已有的保留。'+(saved?'':' 本次有效，未保存到瀏覽器；需要可匯出。');
  }catch(err){$('memory-status').textContent=err.message;}
 };
@@ -473,11 +549,106 @@ async function retrySettledEvidence(){
    if(changedPages.size){
     if(compareJob===job&&changedPages.has(Number($('pdf-compare-page').value)))
      void renderComparisonPage({preserveVisible:true});
-    await saveRepeat(job);
+    await saveHistory(job);await saveRepeat(job);
    }
   }
   if(cancelled||loading||running)break;
  }
+}
+const historyOption=storageOption('history-enabled','paperflow.document-history.v1',{defaultEnabled:true});
+const historyStatus=message=>{$('history-status').textContent=message;};
+let historyStore=null;
+const historyBootstrap=fullSopOffline?Promise.resolve():openDocumentHistory()
+ .then(async h=>{
+  historyStore=h;
+  if(historyOption.checkbox.checked){
+   const snap=await h.snapshot();
+   let legacy='';try{legacy=localStorage.getItem(repeatKey)??'';}catch{}
+   if(legacy&&!snap.legacyBlocked)await h.migrateLegacy(legacy,{generation:snap.generation});
+  }
+  await refreshHistory();
+ }).catch(()=>historyStatus('無法讀取本機翻譯紀錄。這次可翻譯，但不能保證關閉後保留。'));
+if(fullSopOffline)$('history-options').hidden=true;
+async function refreshHistory(){
+ if(fullSopOffline||!historyStore)return;
+ const {generation,documents,corruptCount}=await historyStore.snapshot();
+ $('history-count').textContent='本機有 '+documents.length+' 份翻譯紀錄。'+(corruptCount?' '+corruptCount+' 筆損壞，已排除，不會套用。':'');
+ $('history-list').replaceChildren(...documents.map(doc=>{
+  const li=document.createElement('li'),b=document.createElement('button'),remove=document.createElement('button');
+  b.type=remove.type='button';b.textContent=doc.name+' · '+(doc.status==='approved'?'已通過':'待校對草稿');
+  b.dataset.historyKey=doc.key;
+  b.onclick=async()=>{
+   try{
+    const reading=await historyStore.read(doc.key);
+    if(!reading){historyStatus('找不到有效的紀錄，沒有顯示或套用損壞資料。');return;}
+    const wrap=$('history-reading');wrap.replaceChildren();
+    const title=document.createElement('h3');title.textContent=reading.name;wrap.append(title);
+    const meta=document.createElement('p');meta.textContent=(reading.status==='approved'?'已通過的譯文。':'這份紀錄含待校對或保留原文。')+
+     (reading.exportMeta.lastPage?' 上次看到第 '+reading.exportMeta.lastPage+' 頁。':'')+
+     ' 這裡可直接讀譯文；原圖、原位預覽和 PDF 匯出要重新選同一份原檔。';wrap.append(meta);
+    for(const row of [...reading.sections,...reading.imageSections]){
+     const section=document.createElement('section'),heading=document.createElement('h4'),text=document.createElement('pre');
+     heading.textContent=row.label;text.textContent=row.result.map((v,i)=>row.unresolved?.[i]?'［該段待補譯］':v).join('\n');
+     section.append(heading,text);wrap.append(section);
+    }
+    if(reading.layout.length){
+     const details=document.createElement('details'),label=document.createElement('summary');label.textContent='已保留的排版紀錄（'+reading.layout.length+' 筆）';details.append(label);
+     const pre=document.createElement('pre');pre.textContent=reading.layout.map(r=>[r.page?'第 '+r.page+' 頁':'',r.state,r.reason].filter(Boolean).join(' · ')).join('\n');details.append(pre);wrap.append(details);
+    }
+   }catch{historyStatus('無法讀出這份翻譯紀錄。');}
+  };
+  remove.textContent='移除紀錄';remove.onclick=async()=>{
+   if(!confirm('移除此翻譯紀錄？不會刪除你的原檔。'))return;
+   try{await historyStore.remove(doc.key,{generation});$('history-reading').replaceChildren();await refreshHistory();historyStatus('已移除；不會從舊暫存還原。');}
+   catch{historyStatus('未確認移除，請重新讀取紀錄。');}
+  };
+  li.append(b,remove);return li;
+ }));
+}
+historyOption.checkbox.onchange=()=>{
+ historyOption.write();
+ historyStatus(historyOption.checkbox.checked?'已開啟同一瀏覽器的自動翻譯紀錄。':'停止自動保存與自動套用；既有紀錄仍可查看或清除。');
+};
+$('history-clear').onclick=async()=>{
+ if(!historyStore||!confirm('清除此瀏覽器的翻譯紀錄？不會刪除原檔、你自己的詞句，或網站內建的公開手冊譯文。'))return;
+ try{
+  const snap=await historyStore.snapshot();
+  await historyStore.clear({generation:snap.generation});
+  if(!(await historyStore.snapshot()).legacyBlocked)throw Error('clear readback');
+  try{localStorage.removeItem(repeatKey);}catch{}
+  $('history-reading').replaceChildren();await refreshHistory();historyStatus('已清除文件紀錄；既有工作不會自動恢復已清除的檔案。');
+ }catch{historyStatus('無法確認清除文件紀錄。');}
+};
+const historyRecipe=()=>document.querySelector('meta[name="paperflow-build"]')?.content;
+async function historyIdentity(j){
+ if(!historyStore||!historyOption.checkbox.checked)return null;
+ const recipe=historyRecipe(),fileDigest=j.doc?.fileDigest;
+ if(!/^[a-f0-9]{64}$/u.test(recipe??'')||!/^[a-f0-9]{64}$/u.test(fileDigest??''))return null;
+ const [key]=await repeatLookupKeys(j,{history:true});
+ return key?{key,fileDigest,recipe}:null;
+}
+async function saveHistory(j){
+ if(fullSopOffline||!historyStore||!historyOption.checkbox.checked||!readyDocument(j)||j.error||j.publicResultRevision||j.catalogMixed||
+    !Number.isSafeInteger(j.historyGeneration))return false;
+ const stamp=activeGlossary(j);
+ if(j.doc.hasEnglish!==false&&j.glossary!==stamp||j.autoOcr&&j.imageGlossary!==stamp)return false;
+ const identity=await historyIdentity(j),type=j.file.name.split('.').at(-1).toLowerCase();
+ if(!identity)return false;
+ try{
+  const saved=await historyStore.save({...identity,name:j.file.name,type,
+   body:j.sections,images:j.imageSections??[],repairs:j.repairs??[],layout:j.layout??[],completed:true,
+   status:!j.layout?.length||j.protected||j.incomplete||j.overflow?.length||j.sections.some(x=>x.review||x.caution)?'draft':'approved',
+   exportMeta:{pageCount:j.doc.sections.length,sectionCount:j.sections.length,ocrSectionCount:j.imageSections?.length??0,
+    warningCount:(j.overflow?.length??0)+(j.incomplete??0)+(j.protected??0),lastPage:j.historyPage??1}
+  },{generation:j.historyGeneration});
+  if(saved.saved){
+   const seen=await historyStore.get(identity);
+   if(!seen.record||seen.generation!==j.historyGeneration)throw Error('History readback mismatch');
+   j.historyIdentity=identity;await refreshHistory();historyStatus('已自動保存譯文；不必匯出 JSON。');
+  }
+  return saved.saved;
+ }catch(e){historyStatus(e?.name==='QuotaExceededError'?'本機容量不足，這次沒有保存；先前成功保存的資料保留。':
+  e?.name==='InvalidStateError'?'紀錄已清除或變更；這次正在處理的文件不會重新寫回。':'未能確認這次文件已保存；先前紀錄不會被替換。');return false;}
 }
 const repeatOption=storageOption('repeat-enabled',repeatKey);
 if(fullSopOffline){repeatOption.checkbox.checked=false;repeatOption.checkbox.disabled=true;}
@@ -493,9 +664,9 @@ $('repeat-clear').onclick=()=>{
  try{localStorage.removeItem(repeatKey);$('repeat-note').textContent='已清除這個瀏覽器的同檔暫存。';}
  catch{$('repeat-note').textContent='瀏覽器沒有開放清除暫存。';}
 };
-async function repeatLookupKeys(j,{legacy=false,visual=false}={}){
+async function repeatLookupKeys(j,{legacy=false,visual=false,history=false}={}){
  const recipe=document.querySelector('meta[name="paperflow-build"]')?.content;
- if(!$('repeat-enabled').checked||!j.doc.fileDigest||!recipe||!globalThis.crypto?.subtle)return [];
+ if(!history&&!$('repeat-enabled').checked||!j.doc.fileDigest||!recipe||!globalThis.crypto?.subtle)return [];
  const legacyRecipe=legacy?document.querySelector('meta[name="paperflow-legacy-recipe"]')?.content:'';
  try{
    const identity=visual?await snapshotContentKey(j):j.doc.fileDigest;
@@ -549,7 +720,7 @@ function setButtons(){
   $('pdf-compare-open').disabled=loading||!previewReadyCount(current);
   if(compareJob===current)syncPdfPreviewOptions(current);
   $('save').disabled=loading||!finished(current)||awaitingImages(current);$('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
-  $('file').disabled=loading||!!running||jobs.length>=LIMIT;$('terms').disabled=loading||!!running;$('profile').disabled=$('terms').disabled;
+  $('file').disabled=memoryPending||loading||!!running||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
   $('ocr').hidden=__LITE__;
   $('ocr').disabled=loading||!!running||!current?.doc?.scanIllustrations;
@@ -577,6 +748,7 @@ function showQueue(){
     const recognized=j.doc?.publicManual;
     if(recognized)b.dataset.publicManual=recognized.id;
     if(j.publicResultRevision)b.dataset.publicResult=j.publicResultRevision;
+    if(j.historyRestored)b.dataset.historyRestored='true';
     if(j.reviewedAtlas)b.dataset.publicAtlas=String(j.reviewedAtlas.pages.length);
     if(j.reviewedPackCheck)b.dataset.reviewedPackCheck=j.reviewedPackCheck;
     if(j.reviewedPhotoOnly?.size)b.dataset.photoOnly=String(j.reviewedPhotoOnly.size);
@@ -611,10 +783,10 @@ function card(s,j=null){
       for(const [i,line] of s.lines.entries())if((line.match(/[A-Za-z]+/gu)??[]).length>=4)selector.add(new Option(line,String(i)));
       const select=()=>{translation.value=s.result[Number(selector.value)]??'';hint.textContent='適用範圍：'+(memoryScopeFor(j).includes(':document-')?'僅同一份原檔':memoryScopeFor(j))+'。僅在遇到相同原文時沿用。';};
       selector.addEventListener('change',select);
-      confirm.addEventListener('click',()=>{
+      confirm.addEventListener('click',async()=>{
         if(loading||running){hint.textContent='請等目前文件處理完成。';return;}
         try{
-          const persisted=saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(j),source:s.lines[Number(selector.value)],translation:translation.value}));
+          const persisted=await saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(j),source:s.lines[Number(selector.value)],translation:translation.value}));
           hint.textContent=persisted?'已記住。下次讀到相同原文時會直接沿用。':'本次分頁有效，未保存到瀏覽器；需要可匯出。';
         }catch(e){hint.textContent=e.message;}
       });
@@ -652,6 +824,9 @@ function showCurrent(){
   $('progress').dataset.memoryHits=String(j?.memoryHits??0);$('progress').dataset.procedureHits=String(j?.procedureHits??0);
   $('count').textContent='正文 '+(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
   showImageProgress(j);
+  showLayoutResult(j);
+}
+function showLayoutResult(j){
   const layout=j?.layout??[], imageReport=imageReviewReport(j?.imageSections);
   const showReport=layout.length||imageReport.length;
   $('layout-report').hidden=!showReport;
@@ -831,11 +1006,11 @@ $('region-translate').onclick=async()=>{
  }catch(e){if(repairDraft===a)$('region-status').textContent=e.message;}
  finally{regionBusy=false;setButtons();}
 };
-$('region-remember').onclick=()=>{
+$('region-remember').onclick=async()=>{
  if(fullSopOffline)return;
  const a=repairDraft;if(!a||regionBusy)return;
  try{
-  const saved=saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(a.j),source:$('region-source').value,translation:$('region-translation').value}));
+  const saved=await saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(a.j),source:$('region-source').value,translation:$('region-translation').value}));
   $('region-status').textContent=saved?'已記住這個原句和修正。相同領域、相同原句才套用。':'本次已記住，未保存到瀏覽器；需要可匯出。';
  }catch(e){$('region-status').textContent=e.message;}
 };
@@ -953,12 +1128,18 @@ function openPdfPreview(j,{automatic=false}={}){
   $('pdf-compare-page').replaceChildren(...j.doc.sections.map((_,i)=>new Option('第 '+(i+1)+' 頁',String(i+1))));
   const visible=automatic?0:[...document.querySelectorAll('#results > section')].findIndex(x=>x.getBoundingClientRect().bottom>0);
   syncPdfPreviewOptions(j);
-  $('pdf-compare-page').value=String(Math.min(previewReadyCount(j),Math.max(j.fullSopPage??visible+1,1)));
+  $('pdf-compare-page').value=String(Math.min(previewReadyCount(j),Math.max(j.fullSopPage??j.historyPage??visible+1,1)));
   if(j.fullSopPage===Number($('pdf-compare-page').value))j.fullSopPage=null;
   void renderComparisonPage();
 }
 $('pdf-compare-open').onclick=()=>openPdfPreview(current);
-$('pdf-compare-page').onchange=renderComparisonPage;
+$('pdf-compare-page').onchange=()=>{
+ const j=compareJob;void renderComparisonPage();
+ if(j&&Number.isSafeInteger(Number($('pdf-compare-page').value))){
+  j.historyPage=Number($('pdf-compare-page').value);
+  if(j.historyIdentity&&historyOption.checkbox.checked)void historyStore?.updateView(j.historyIdentity,j.historyPage,{generation:j.historyGeneration}).catch(()=>{});
+ }
+};
 function redraw(){publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();showCurrent();setButtons();}
 function save(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;
@@ -967,7 +1148,7 @@ function save(blob,name){
 function translatedName(f,stem){return workspaceName(f.name).replace(/\.[^.]+$/u,'')+stem;}
 $('profile').addEventListener('change',()=>{
   if($('terms').value!==defaultTerms(lastPreset)&&!confirm('切換會用新預設取代目前術語表。確定？')){$('profile').value=lastPreset;return;}
-  lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);
+  lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);void saveManualGlossary();
 });
 let engineBoot=null;
 async function ensureEngine(){
@@ -1005,11 +1186,13 @@ async function prepareEngine(){
 }
 $('prep').onclick=prepareEngine;
 async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary='',repairs=[],automatic=false,fullSopPage=0){
+  if(!fullSopOffline)await historyBootstrap;
   const j={id:String(++seq),file,sections:[],glossary,fullSopPage:fullSopPage||null};jobs.push(j);
   let provePublicResult;
   if(!current)current=j;
   status('讀取 '+file.name+'…');
   try{
+    if(historyStore)try{const h=await historyStore.snapshot();j.historyLegacyBlocked=h.legacyBlocked;if(historyOption.checkbox.checked)j.historyGeneration=h.generation;}catch{}
     j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__,identify:true});
     j.profile=detectDocumentProfile(j.doc.sections);
     j.reviewedTerms=reviewedCorpusTerms(j.doc.sections,j.doc.fileDigest);
@@ -1054,7 +1237,20 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       for(const p of partial.reused)if(!j.verifiedFigurePreview.has(p))j.verifiedFigurePreview.set(p,j.pageReuse.images[p-1]);
      }
      j.reviewedPackCheck=approved?'text':partial?'partial':'miss';
-     const keys=approved||partial?[]:await repeatLookupKeys(j,{legacy:true});
+     if(!approved&&!partial&&Number.isSafeInteger(j.historyGeneration))try{
+      const identity=await historyIdentity(j);
+      if(identity){
+       const {record,generation}=await historyStore.get({...identity,allowLegacy:true});
+       const hit=generation===j.historyGeneration&&inflateHistory(record,identity,j.doc.sections);
+       if(hit&&(j.doc.hasEnglish===false||hit.body.length===j.doc.sections.length)&&(!j.autoOcr||hit.images.length===j.doc.sections.length)&&
+         hit.images.every((x,i)=>j.doc.scanIllustrations&&x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))){
+        receipt=hit.body;imageSections=hit.images;repairs=hit.repairs??[];
+        glossary=imageGlossary=j.glossary=activeGlossary(j);j.resumed=true;j.historyIdentity=identity;
+        j.historyPage=record.exportMeta.lastPage??1;j.historyRestored=true;j.historyLegacy=record.state==='legacy';j.layout=record.layout??[];
+       }
+      }
+     }catch{}
+     const keys=approved||partial||j.historyRestored||j.historyLegacyBlocked?[]:await repeatLookupKeys(j,{legacy:true});
      if(keys.length)try{
       const raw=localStorage.getItem(repeatKey);
       const get=k=>{
@@ -1135,6 +1331,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   return j;
 }
 async function addFiles(files,{fullSopPage=0}={}){
+  if(!fullSopOffline)await memoryBootstrap;
   if(loading||running||!files?.length)return;
   const available=LIMIT-jobs.length;
   if(files.length>available){status('每次工作可同時放 '+LIMIT+' 份文件；請縮小這批。',true);return;}
@@ -1148,10 +1345,11 @@ async function addFiles(files,{fullSopPage=0}={}){
   if(added.some(j=>j.error)){
     status(added.filter(j=>j.error).map(j=>j.file.name+'：'+j.error).join('；'),true);
   }else{const count=added.reduce((a,j)=>a+j.doc.sections.length,0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'先比對已驗詞句，有新內容才啟動本機翻譯引擎。'));}
-  if(fullSopOffline||!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
+  if(fullSopOffline)return added[0]??null;
+  if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
-    for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);}
+    for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);if(job.historyLegacy)await saveHistory(job);}
     status(eligible.every(j=>j.publicResultRevision)?(eligible.some(j=>j.incomplete)?'已套用網站內建的已校對內容；有衝突的段落保留原文，請查看提示。':'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。'):'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     openPdfPreview(current,{automatic:true});return;
   }
@@ -1165,7 +1363,15 @@ function queuePublicMaintenance(job){
 async function learnFinishedJob(job){
  if(fullSopOffline||!memoryOption.checkbox.checked||!readyDocument(job)||cancelled||$('page-step').checked||
     job.resumed||job.publicResultRevision||!job.autoProposals?.rows.length||!job.automaticScope)return;
- const scope=job.automaticScope,manualScope=memoryScopeFor(job);
+ // The preview is ready. If the initial IndexedDB open timed out, reopen
+ // once now, without delaying extraction or translation. Do not treat a
+ // missing ledger as empty or merge in a different glossary generation.
+ if(memoryNeedsRetry){
+  memoryNeedsRetry=false;
+  if(!await loadVettedMemory({recoverTimeout:true})||!jobs.includes(job)||cancelled||
+     !memoryOption.checkbox.checked||!readyDocument(job)||activeGlossary(job)!==job.glossary)return;
+ }
+ const scope=job.automaticScope,manualScope=memoryScopeFor(job),epoch=memoryEpoch;
  const savedState=automaticMemory;
  const proposals=job.autoProposals.rows.filter(x=>x.scope===scope&&!job.sections[x.page]?.unresolved?.[x.unit]&&
   job.sections[x.page]?.result[x.unit]===x.translation&&!catalogConflict(x.source,job.docConsumables)&&
@@ -1173,12 +1379,14 @@ async function learnFinishedJob(job){
  const terms=termsFor(job),version=activeGlossary(job);
  const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,verify:(source,translation,row)=>
     verifySavedProcedure(source,translation,terms,maintenanceRenderingContext(job.doc,row.page,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope))});
- if(memory===savedState||automaticMemory!==savedState||!jobs.includes(job)||!memoryOption.checkbox.checked||
+ if(memory===savedState||memoryEpoch!==epoch||automaticMemory!==savedState||!jobs.includes(job)||!memoryOption.checkbox.checked||
     cancelled||!readyDocument(job)||job.automaticScope!==scope||memoryScopeFor(job)!==manualScope||activeGlossary(job)!==version)return;
- try{localStorage.setItem(automaticMemoryKey,serializeAutomaticMemory(memory));automaticMemory=memory;refreshMemory();}
+ try{const allowed=()=>memoryEpoch===epoch&&memoryOption.checkbox.checked&&!cancelled&&jobs.includes(job);
+  await vettedMemory.save({automatic:serializeAutomaticMemory(memory)},{allowed});if(allowed()&&automaticMemory===savedState){automaticMemory=memory;refreshMemory();}}
  catch{/* Manual corrections and the current translation are untouched. */}
 }
 async function runBatch(eligible){
+  await memoryBootstrap;
   if(loading||running)return;
   for(const job of eligible)if(job.doc&&(!finished(job)||awaitingImages(job)))refreshDocumentCatalog(job);
   if(eligible.includes(current))publicCatalog.startFor(current?.doc?.sections);
@@ -1211,9 +1419,10 @@ async function runBatch(eligible){
   }finally{
     await prefetch?.close();
     if(pendingImagePrefetch===prefetch)pendingImagePrefetch=null;
-    if(!cancelled&&!$('page-step').checked&&$('status').dataset.bad!=='true'){
-      if(eligible.includes(current))offerProgressivePreview(current);
-      for(const job of eligible){await learnFinishedJob(job);await saveRepeat(job);}
+    if(!cancelled&&$('status').dataset.bad!=='true'){
+      const whole=!$('page-step').checked;
+      if(whole&&eligible.includes(current))offerProgressivePreview(current);
+      for(const job of eligible){if(whole)await learnFinishedJob(job);await saveHistory(job);if(whole)await saveRepeat(job);}
     }
     void retrySettledEvidence();
   }
@@ -1272,7 +1481,8 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
      showFullSopPage(job);
     }
    };
-   await processing;
+   const actualJob=await processing;
+   job=actualJob??job;
    if(!job?.doc){port.postMessage({type:'sop:full-error:v1',id});return;}
    if(job.fullSopPage>job.doc.sections.length)job.fullSopPage=1;
    if(current===job)openPdfPreview(job);
@@ -1619,7 +1829,7 @@ async function translateImages(j,prefetch=null){
   }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
   finally{running=null;halt=null;persistLearning();redraw();}
 }
-$('ocr').onclick=()=>{if(!loading&&!running)refreshDocumentCatalog(current);return translateImages(current);};
+$('ocr').onclick=async()=>{const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
 $('ocr-save').onclick=()=>{const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
   const j=current;if(!finished(j)||awaitingImages(j)||loading)return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
@@ -1629,12 +1839,15 @@ $('save').onclick=async()=>{
     const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
     const gaps=untranslatedParagraphs(j.sections);
     const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':gaps.length?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
+    // The visible layout report belongs to this download, not to the later IndexedDB commit.
+    if(current===j)showLayoutResult(j);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
     if(gaps.length)status('已匯出待補譯版：另核對到 '+gaps.length+' 段譯文未完成。不能把處理完的頁數當成完整中文。');
     else if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
     if(j.protected)status($('status').textContent+' '+j.protected+' 處操作指令保留英文；中英閱讀版可對照。');
     if(imageNotice)status($('status').textContent+' '+imageNotice);
+    await saveHistory(j);
   }catch(e){status('匯出失敗：'+e.message,true);}
   finally{loading=false;redraw();}
 };
@@ -1653,6 +1866,7 @@ $('workspace-save').onclick=async()=>{
 };
 $('workspace-open').onchange=async e=>{
   const f=e.currentTarget.files?.[0];e.currentTarget.value='';
+  await memoryBootstrap;
   if(!f||loading||running)return;
   if(jobs.length&&!confirm('開啟快照會換掉畫面上的工作；確認已另外儲存？'))return;
   loading=true;setButtons();
@@ -1669,6 +1883,8 @@ $('workspace-open').onchange=async e=>{
   }catch(e){status('快照無法讀回：'+e.message,true);}
   finally{loading=false;redraw();if($('status').dataset.bad!=='true')openPdfPreview(current,{automatic:true});}
 };
+if(memoryPending)memoryBootstrap=loadVettedMemory();
+if(!fullSopOffline)void memoryProtection();
 status(__LITE__?'只用公司 Chrome 已備妥的英翻繁中。按「啟動翻譯」檢查。':'本檔已內嵌語言模型；不用連網下載。按「啟動翻譯」。');redraw();
 
 const surprise=$('title-surprise'),surpriseTrigger=$('title-surprise-trigger'),surpriseImage=$('title-surprise-image');
