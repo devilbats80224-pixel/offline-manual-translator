@@ -1178,13 +1178,20 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.automaticScope=j.doc.scannedPages?.length?null:detectAutomaticMemoryScope(j.doc.sections);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     j.cassetteFeedContext=cassetteFeedProcedureContext(j.doc.sections,j.doc.publicManual);
+    // A saved correction for a different tool/file cannot affect this preview.
+    // Keep the existing scope guard when loading reviewed figure paint.
+    const standardDefaults=$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(j));
+    let visualProof;const prove=()=>visualProof??=reviewedPdfPageProof(file);
+    const reviewedFigures=()=>reviewedFigurePlan({source:j.doc.publicManual,prove,rasterAt:j.doc.rasterAt});
+    const populateVerifiedFigurePreview=reviewed=>{
+      if(reviewed.wordmarks.size)j.verifiedFigurePreview=new Map([...reviewed.wordmarks].map(([p,m])=>[p,{imageAnchor:m.anchor,verifiedWordmark:true}]));
+    };
+    // Page-step only disables the automatic whole-document translation path,
+    // not the same pre-reviewed, exact-page figure renderer.
+    if(!automatic&&!fullSopOffline&&$('page-step').checked&&j.doc.publicManual&&standardDefaults&&!j.doc.scannedPages?.length)
+     populateVerifiedFigurePreview(await reviewedFigures());
     if(automatic){
      j.autoOcr=automaticImageReview(j);
-     // A saved correction for a different tool/file cannot affect this preview.
-     // Relevant scopes still take the normal route: an exact text match can
-     // occur in an embedded illustration that we have not yet recognized.
-     const standardDefaults=$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(j));
-     let visualProof;const prove=()=>visualProof??=reviewedPdfPageProof(file);
      const catalogConflictFor=u=>catalogConflict(u.text,j.docConsumables);
      const approved=standardDefaults&&!j.doc.scannedPages?.length?
        await applyReviewedResult({source:j.doc.publicManual,sections:j.doc.sections,illustratedPages:j.doc.publicFigurePages??[],prove,catalogConflictFor}):null;
@@ -1197,9 +1204,9 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       provePublicResult=prove;
      }
      if(standardDefaults&&(j.autoOcr||approved)&&!j.doc.scannedPages?.length){
-      const reviewed=await reviewedFigurePlan({source:j.doc.publicManual,prove,rasterAt:j.doc.rasterAt});
+      const reviewed=await reviewedFigures();
       j.reviewedPhotoOnly=reviewed.photos;j.reviewedWordmarks=reviewed.wordmarks;
-      j.verifiedFigurePreview=new Map([...reviewed.wordmarks].map(([p,m])=>[p,{imageAnchor:m.anchor,verifiedWordmark:true}]));
+      populateVerifiedFigurePreview(reviewed);
      }
      const partial=!approved&&standardDefaults&&j.doc.renderComparison&&!j.doc.scannedPages?.length?
        await applyPartialReviewedResult({sections:j.doc.sections,illustratedPages:[...new Set([...j.doc.illustratedPages,...(j.doc.publicFigurePages??[])])],prove,catalogConflictFor,
