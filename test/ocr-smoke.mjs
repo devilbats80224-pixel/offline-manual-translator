@@ -105,6 +105,7 @@ try{
  await pg.mouse.down();
  await pg.mouse.move(dims.x+dims.width*.55,dims.y+dims.height*.617,{steps:6});
  await pg.mouse.up();
+ await pg.locator('#region-ocr').click();
  await pg.waitForFunction(()=>document.getElementById('region-translation').value.includes('除氣加熱器'),null,{timeout:45000});
  assert.match(await pg.locator('#region-source').inputValue(),/DEGAS HEATER/iu);
  await pg.locator('#region-source').fill('Degas Heater');
@@ -162,6 +163,7 @@ try{
    const d=await area.boundingBox();
    await pg.mouse.move(d.x+d.width*x1,d.y+d.height*y1);await pg.mouse.down();
    await pg.mouse.move(d.x+d.width*x2,d.y+d.height*y2,{steps:5});await pg.mouse.up();
+   await pg.locator('#region-ocr').click();
    await pg.waitForFunction(()=>!document.getElementById('region-source').disabled&&
     !document.getElementById('region-status').textContent.includes('正在這台裝置辨識'),null,{timeout:50000});
  };

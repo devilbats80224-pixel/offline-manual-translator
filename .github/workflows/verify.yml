@@ -228,6 +228,12 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/consented-excerpts-browser.mjs "$PROFILE" 2>&1 | tee consented-excerpts-mobile.log
+      - name: Verify native selectable heading stays original until same-page inline paint
+        id: standalone_native_region
+        timeout-minutes: 3
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/standalone-native-region-browser.mjs "$PROFILE" 2>&1 | tee standalone-native-region-mobile.log
       - name: Mobile failure details
         if: failure()
         env:
@@ -242,12 +248,15 @@ jobs:
           SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
           MODEL_STREAMING: ${{ steps.model_streaming_mobile.outcome }}
           CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
+          STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
             printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、公開句驗證 %s、SOP 交接 %s、內嵌模型載入 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$CONTEXT_PUBLIC" "$SOP_BRIDGE" "$MODEL_STREAMING"
             printf '短句補譯預期：四句同意後送出，3 句僅列草稿、1 句單位誤變拒絕；不合格及保密內容不傳。實際步驟：%s。\n' "$CONSENTED_EXCERPTS"
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
+            printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行只保留原頁。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
+            if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
             if [[ -f model-streaming-mobile.log ]]; then tail -35 model-streaming-mobile.log; fi
             if [[ -f catalog-mobile.log ]]; then

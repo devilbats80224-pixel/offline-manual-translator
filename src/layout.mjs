@@ -385,6 +385,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const out=direct?null:await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
+    let nativeRegion=null;
     async function compose(sourceDoc){
       for(const s of pdfPreviewSections(sections,previewPage)) {
         const page=out?.getPage(s.p-1),v=s.view.viewBox;
@@ -403,14 +404,23 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           before.width=after.width=Math.ceil(canvasViewport.width);before.height=after.height=Math.ceil(canvasViewport.height);
           await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
           target=after.getContext('2d');target.drawImage(before,0,0);
+          nativeRegion={page:s.p,width:before.width,height:before.height,rows:s.units.map((u,rowId)=>({
+            rowId,source:u.orig,boxes:u.boxes.map(b=>pixelBox({x:b.x,y:b.y-b.h*.22,width:b.w,height:b.h*1.22}))})),placements:[],protectedPaint:[]};
           if(!hasWork)continue;
         }
         function targetBox({x,y,width,height}){
           const [left,top]=canvasViewport.convertToViewportPoint(x,y+height);
           return [left,top,width*canvasViewport.scale,height*canvasViewport.scale];
         }
-        async function stamp(canvas,rect){
-          if(direct){target.drawImage(canvas,...targetBox(rect));return true;}
+        function pixelBox(rect){
+          const [x,y,w,h]=targetBox(rect);
+          return [Math.floor(x),Math.floor(y),Math.ceil(x+w),Math.ceil(y+h)];
+        }
+        async function stamp(canvas,rect,painted){
+          if(direct){
+            target.drawImage(canvas,...targetBox(rect));
+            (painted??nativeRegion.protectedPaint).push(pixelBox(rect));return true;
+          }
           const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
           if(!png)return false;
           page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),rect);return true;
@@ -730,7 +740,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             });
           }catch{return boxes;}
         }
-        for(const t of s.units) {
+        for(const [rowId,t] of s.units.entries()) {
           if(!t.tr||t.tr===t.orig)continue;
           if(t.boxes.some(b=>b.noOverlay)){
             const record={page:s.p,state:'unsupported-layout',reason:'旋轉頁或非水平文字',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
@@ -969,6 +979,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           if(expanded)layout.push({page:s.p,state:'adjusted',reason:'沿原位延伸到已確認的白色留白，避開原圖及線條',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(compact)layout.push({page:s.p,state:'adjusted',reason:'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          const nativeTiles=[];
           for(const [i,{box,s:line,size}] of draw.entries()){
             const style=styles[i];
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
@@ -994,7 +1005,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               // Keep the original paint outside these proven text-bound marks.
               // Subpixel padding is limited to avoid remnants at the old edges.
               const blank={x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad};
-              if(direct){target.fillStyle='#fff';target.fillRect(...targetBox(blank));}
+              if(direct){
+                target.fillStyle='#fff';target.fillRect(...targetBox(blank));
+                // This backdrop passed the same independent page/mark check
+                // as the attached native text; it is part of this row's paint.
+                nativeTiles.push(pixelBox(blank));
+              }
               else page.drawRectangle({...blank,color:pdfRgb(1,1,1)});
               const top=c.height-(t-baseline)*scale, bottom=c.height-(b-baseline)*scale;
               g.fillStyle='#fff';g.fillRect((l-box.x-pad)*scale,top-pad*scale,(r-l+2*pad)*scale,(t-b+2*pad)*scale);
@@ -1041,16 +1057,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
                 g.fillRect(run.at+shift,y,run.width,(top-bottom)*scale);
               }
             }
-            if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale}))
+            if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale},nativeTiles))
               throw Error('無法排版第 '+s.p+' 頁。');
           }
+          if(direct&&nativeTiles.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:nativeTiles});
 
         }
         if(whiteProof){whiteProof.proof.width=whiteProof.proof.height=0;}
         if(textFreeProof){textFreeProof.canvas.width=textFreeProof.canvas.height=0;}
         }finally{originalPage.cleanup();}
       }
-      return {blob:direct?null:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,laidOutPages:previewPage===null?sections.length:1,direct};
+      return {blob:direct?null:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
     }
     if(direct)return directSource.withDocument(compose);
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});

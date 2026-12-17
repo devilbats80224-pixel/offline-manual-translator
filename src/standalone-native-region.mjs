@@ -1,0 +1,44 @@
+// Screen coordinates come from the same unrotated direct preview that supplied
+// both canvases. This never reconstructs pixels from OCR or a cached unrelated PDF.
+const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+const contains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
+const valid=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[2]>b[0]&&b[3]>b[1];
+export function planNativePreviewRegion(frame,box){
+ if(!frame||!box)return {state:'unavailable'};
+ const {width,height,rows,placements,protectedPaint=[]}=frame;
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Array.isArray(rows)||!Array.isArray(placements))return {state:'unavailable'};
+ const crop=[Math.floor(box.x*width),Math.floor(box.y*height),Math.ceil((box.x+box.w)*width),Math.ceil((box.y+box.h)*height)];
+ const page=[0,0,width,height];
+ if(!valid(crop)||!contains(page,crop)||rows.some(row=>!row.boxes?.length||row.boxes.some(b=>!valid(b))))return {state:'unavailable'};
+ const matches=rows.filter(row=>row.boxes.some(b=>overlap(crop,b)));
+ if(!matches.length)return {state:'no-native'};
+ if(matches.length>12||matches.some(row=>row.boxes.some(b=>!contains(crop,b))))return {state:'partial'};
+ const source=matches.map(r=>r.source).join('\n');
+ const units=matches.map(({rowId,source})=>({rowId,source}));
+ if(!source||source.length>1400)return {state:'partial'};
+ const tiles=matches.map(row=>{
+  const found=placements.filter(p=>p.rowId===row.rowId&&p.source===row.source);
+  return found.length===1?found[0]:null;
+ });
+ if(tiles.some(p=>!p||!/\p{Script=Han}/u.test(p.translation)||!p.boxes?.length||
+   p.boxes.some(b=>!valid(b)||!contains(crop,b))))return {state:'native-unplaced',source,units};
+ const boxes=tiles.flatMap(p=>p.boxes);
+ const other=[...protectedPaint,...placements.filter(p=>!tiles.includes(p)).flatMap(p=>p.boxes)];
+ if(boxes.some(b=>other.some(x=>!valid(x)||overlap(b,x))))return {state:'native-unplaced',source,units};
+ return {state:'placed',source,units,translation:tiles.map(p=>p.translation).join('\n'),boxes};
+}
+
+// Discovery only; no grant, fetch or reconstruction from selected/OCR text.
+export function currentNativeRegionLookup(plan,page,units){
+ if(!Number.isSafeInteger(page)||page<1||!Array.isArray(plan)||!Array.isArray(units))return [];
+ const exact=s=>typeof s==='string'?s.normalize('NFC').replace(/ +/gu,' ').trim():null;
+ return plan.filter(r=>r.section===page-1&&units.some(u=>u.rowId===r.unit&&exact(u.source)===r.text));
+}
+
+// Rebind visible tiles to canonical current-page outputs, not a separate model.
+// Unresolved or missing rows remain distinct even if another row is available.
+export function canonicalNativeRegionResult(entry,units){
+ const results=(units??[]).map(({rowId,source})=>entry?.lines?.[rowId]===source&&
+   !entry.unresolved?.[rowId]&&typeof entry.result?.[rowId]==='string'&&/\p{Script=Han}/u.test(entry.result[rowId])?entry.result[rowId]:null);
+ return {complete:results.length>0&&results.every(r=>r!==null),results};
+}
