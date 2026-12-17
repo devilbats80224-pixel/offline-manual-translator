@@ -10,7 +10,7 @@ import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFin
 import {cassetteFeedProcedureContext} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
-import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput} from './pdf-preview-scope.mjs';
+import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput,loadPageStepFigurePreview} from './pdf-preview-scope.mjs';
 import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-plan.mjs';
@@ -1191,8 +1191,8 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     };
     // Page-step only disables the automatic whole-document translation path,
     // not the same pre-reviewed, exact-page figure renderer.
-    if(!automatic&&!fullSopOffline&&$('page-step').checked&&j.doc.publicManual&&standardDefaults&&!j.doc.scannedPages?.length)
-     populateVerifiedFigurePreview(await reviewedFigures());
+    if(!automatic&&$('page-step').checked)
+     await loadPageStepFigurePreview(j,{standardDefaults,fullSopOffline,reviewedFigures});
     if(automatic){
      j.autoOcr=automaticImageReview(j);
      const catalogConflictFor=u=>catalogConflict(u.text,j.docConsumables);
