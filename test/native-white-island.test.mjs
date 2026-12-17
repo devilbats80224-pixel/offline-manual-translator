@@ -19,6 +19,10 @@ test('a removed native glyph must reveal all-white RGBA with existing art and ed
  assert.equal(island.opaquePaperAfterGlyphRemoval(normal,bg,w,h),true);
  const graphic=bg.slice();graphic[8]=254;
  assert.equal(island.opaquePaperAfterGlyphRemoval(normal,graphic,w,h),false);
+ const subpixel=normal.slice();subpixel[(7*w+7)*4+1]=102;
+ assert.equal(island.opaquePaperAfterGlyphRemoval(subpixel,bg,w,h),false);
+ assert.equal(island.opaquePaperAfterGlyphRemoval(subpixel,bg,w,h,{boundBlackPdfOp:true}),true);
+ assert.equal(island.opaquePaperAfterGlyphRemoval(subpixel,graphic,w,h,{boundBlackPdfOp:true}),false);
  const edge=normal.slice();edge[0]=0;
  assert.equal(island.opaquePaperAfterGlyphRemoval(edge,bg,w,h),false);
  assert.equal(island.opaquePaperAfterGlyphRemoval(bg,bg,w,h),false);

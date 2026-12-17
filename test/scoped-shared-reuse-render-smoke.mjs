@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readVetted} from './read-vetted-browser.mjs';
+import {openAdvanced} from './open-advanced.mjs';
 import {createReadStream,statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -69,8 +70,10 @@ try{
   window.Worker.prototype=Object.create(Native.prototype);
  });
  let page=await c.newPage();
- async function load(input){
+ async function load(input,{nativePageOnly=false}={}){
+  if(nativePageOnly)await (await openAdvanced(page,'page-step')).check();
   await page.locator('#file').setInputFiles(input);
+  if(nativePageOnly)await page.locator('#go').click();
   try{
    await page.waitForFunction(()=>document.querySelector('.doc-tab[data-stage=ready],#status[data-bad=true]'),null,{timeout:55000});
    assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
@@ -143,7 +146,9 @@ try{
   const input=await paperFixture(occupied);
   await page.goto(url,{timeout:55000});
   await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
-  await load(input);
+  // Keep the targeted native test deterministic: unrelated background
+  // OCR can read this synthetic label again on different system fonts.
+  await load(input,{nativePageOnly:true});
   await expect(page.locator('#results pre[data-side=translation]')).toContainText('速度');
   await expect(page.locator('#results pre[data-side=translation]')).toContainText(tolerance);
   assert.ok(!(await page.evaluate(()=>window.knownModelQueries)).includes('Speed'));

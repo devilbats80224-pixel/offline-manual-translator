@@ -24,14 +24,16 @@ export function nativeBlackLabelOp(source,box,items,list,ops){
  }
  return found.length===1?found[0]:null;
 }
-export function opaquePaperAfterGlyphRemoval(normal,base,width,height){
+export function opaquePaperAfterGlyphRemoval(normal,base,width,height,{boundBlackPdfOp=false}={}){
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<12||height<12||width*height>18000||
     normal?.length!==width*height*4||base?.length!==normal.length||!base.every(v=>v===255))return false;
  let ink=0;
  for(let i=0;i<normal.length;i+=4){
   const a=normal[i];
-  if(normal[i+1]!==a||normal[i+2]!==a||normal[i+3]!==255)return false;
-  if(a===255)continue;
+  if(normal[i+3]!==255||!boundBlackPdfOp&&(normal[i+1]!==a||normal[i+2]!==a))return false;
+  // Source LCD subpixel fringes are rendering artifacts only when the
+  // caller independently removed the unique black PDF text operation.
+  if(a===255&&normal[i+1]===255&&normal[i+2]===255)continue;
   const x=(i/4)%width,y=Math.floor(i/(4*width));
   if(x<2||x>=width-2||y<2||y>=height-2)return false;
   ink++;
