@@ -18,7 +18,7 @@ const makeSource=async()=>{
  draw(left,start,525,18);draw('RD',ordinal,533,11);
  draw('GENERATION HEATER',ordinal+font.widthOfTextAtSize('RD',11)+4,525,18);
  draw('OBJECTIVE:',270,493,12);
- p.drawRectangle({x:154,y:503,width:270,height:2,color});
+ p.drawRectangle({x:154,y:507,width:270,height:2,color});
  return Buffer.from(await doc.save());
 };
 const file=real?await readFile(real):await makeSource();
@@ -71,11 +71,21 @@ try{
    await page.mouse.move(left,top);await page.mouse.down();await page.mouse.move(right,bottom,{steps:5});await page.mouse.up();
   }
  };
- const positive=real?[.235,.248,.53,.101]:[.235,.248,.61,.101];
+ // The full title ends above the next glyph. Both tight reference boxes cross
+ // the padded ascent of OBJECTIVE but stop short of any of its visible ink.
+ const positive=real?[189/928,291/1200,560/928,152/1200]:[.235,.248,.61,438/1200-.248];
+
  await drag(positive);
+ if(real&&process.env.PAPERFLOW_EXPECT_OLD_NEIGHBOR_REFUSAL==='1'){
+  const bounds=await page.locator('#region-box').evaluate(el=>[el.style.left,el.style.top,el.style.width,el.style.height]);
+  console.log(JSON.stringify({profile,digest:sha,input:positive,bounds,status:await page.locator('#region-status').textContent()}));
+  await expect(page.locator('#region-status')).toContainText('框選切到原文的一部分');
+  await expect(page.locator('#native-region-paint')).toBeHidden();
+ }else{
  await expect(page.locator('#region-source'),await page.locator('#region-status').textContent()).toHaveValue(/CHAMBER 3RD GENERATION HEATER/u,{timeout:14000});
  await expect(page.locator('#region-status')).toContainText('同一頁原位');
  await expect(page.locator('#region-translation')).toHaveValue(/第 3 代加熱器/u);
+ assert.doesNotMatch(await page.locator('#region-source').inputValue(),/OBJECTIVE/u);
  const canonicalText=await page.locator('#results pre[data-side=translation]').first().textContent();
  const regionText=await page.locator('#region-translation').inputValue();
  for(const line of regionText.split('\n'))assert.ok(canonicalText.split('\n').includes(line),'Each selected result must byte-match the canonical current-page translation');
@@ -99,9 +109,14 @@ try{
  await expect(page.locator('#region-status')).toContainText('已還原框選畫面');
  await expect(page.locator('#native-region-paint')).toBeHidden();
  assert.equal(await originalData(),originalBefore,'undo leaves all original pixels unchanged');
+ // Moving the same edge into visible neighbor ink must still refuse and not paint.
+ await drag([positive[0],positive[1],positive[2],453/1200-positive[1]]);
+ await expect(page.locator('#region-status')).toContainText('框選切到原文的一部分');
+ await expect(page.locator('#native-region-paint')).toBeHidden();
  await drag([.275,.28,.12,.04]);
  await expect(page.locator('#region-status')).toContainText('框選切到原文的一部分');
  await expect(page.locator('#native-region-paint')).toBeHidden();
  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({profile,real:Boolean(real),page:1,digest:sha,ocrOrModelWorkerDelta:workers.length-w0,word:'3RD',samePageUndoExact:true,...result}));
+ console.log(JSON.stringify({profile,real:Boolean(real),page:1,digest:sha,ocrOrModelWorkerDelta:workers.length-w0,word:'3RD',samePageUndoExact:true,visibleNeighborRefused:true,clippedTitleRefused:true,...result}));
+ }
 }finally{await browser?.close();server.closeAllConnections();server.close();}

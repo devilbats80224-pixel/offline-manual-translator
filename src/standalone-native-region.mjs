@@ -3,14 +3,30 @@
 const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 const contains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
 const valid=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[2]>b[0]&&b[3]>b[1];
-export function planNativePreviewRegion(frame,box){
+export function planNativePreviewRegion(frame,box,readSourcePixels){
  if(!frame||!box)return {state:'unavailable'};
  const {width,height,rows,placements,protectedPaint=[]}=frame;
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Array.isArray(rows)||!Array.isArray(placements))return {state:'unavailable'};
  const crop=[Math.floor(box.x*width),Math.floor(box.y*height),Math.ceil((box.x+box.w)*width),Math.ceil((box.y+box.h)*height)];
  const page=[0,0,width,height];
  if(!valid(crop)||!contains(page,crop)||rows.some(row=>!row.boxes?.length||row.boxes.some(b=>!valid(b))))return {state:'unavailable'};
- const matches=rows.filter(row=>row.boxes.some(b=>overlap(crop,b)));
+ // PDF text metrics include invisible ascent and descent margins. Do not count
+ // a partly hit row when every hit fragment is proven opaque paper in the
+ // original rendered page. Missing pixel evidence remains conservative.
+ let budget=32_768;
+ function hits(b){
+  if(!overlap(crop,b))return false;
+  if(contains(crop,b)||typeof readSourcePixels!=='function')return true;
+  const x=Math.max(b[0],crop[0]),y=Math.max(b[1],crop[1]);
+  const w=Math.min(b[2],crop[2])-x,h=Math.min(b[3],crop[3])-y;
+  if(![x,y,w,h].every(Number.isSafeInteger)||w*h>budget)return true;
+  budget-=w*h;
+  try{
+   const data=readSourcePixels(x,y,w,h)?.data;
+   return !data||data.length!==w*h*4||data.some(v=>v!==255);
+  }catch{return true;}
+ }
+ const matches=rows.filter(row=>row.boxes.some(hits));
  if(!matches.length)return {state:'no-native'};
  if(matches.length>12||matches.some(row=>row.boxes.some(b=>!contains(crop,b))))return {state:'partial'};
  const source=matches.map(r=>r.source).join('\n');
