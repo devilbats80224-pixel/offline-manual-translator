@@ -1,5 +1,6 @@
 // Only locally verified phrases may persist. This format never stores source
 // sentences, paths, filenames or original PDF content, and has no network API.
+import {equivalentVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {isNamedCorrectionScope,namedCorrectionHeading} from './translation-memory.mjs';
 export const automaticMemoryKey='paperflow.verified-automatic-sentences.v1';
 const limit=240, sha=/^[a-f0-9]{64}$/u;
@@ -43,7 +44,19 @@ export function detectAutomaticMemoryScope(sections){
  }
  return front;
 }
-const admissible=(scope,source)=>recognized(scope)&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&
+// Identical button labels can trigger navigation or equipment motion even
+// within one model. Require a complete role in the source, never a bare UI name.
+function disambiguatedHome(source){
+ const s=norm(source.normalize('NFKC'));
+ if(!/\bhome\b/iu.test(s))return true;
+ const navigation=/\b(?:open|go to|return to|navigate to) (?:the )?home (?:page|screen|tab)\b/iu.test(s)
+   &&/\b(?:main menu|navigation|website|browser|toolbar)\b/iu.test(s);
+ const motion=/\bhome (?:all )?(?:(?:the )?(?:robot|loader) axes|(?:the )?[XYZ] axis|the robot)\b/iu.test(s);
+ if(navigation===motion)return false;
+ return navigation?!/\b(?:axis|axes|robot|loader|motion|stage)\b/iu.test(s):
+   !/\b(?:home (?:page|screen|tab)|website|browser)\b/iu.test(s);
+}
+const admissible=(scope,source)=>recognized(scope)&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
  (source.match(/[A-Za-z]+/gu)??[]).length>=4;
 export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
 export function offerAutomaticProposal(queue,row){
@@ -92,6 +105,7 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
   if(old?.blocked||old?.translation===row.translation)continue;
   let verified=false;try{verified=await verify(row.source,row.translation,row)===true;}catch{}
   if(!verified)continue;
+  if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation))continue;
   if(old){memory=memory.map(r=>r.key===key?{key,blocked:true}:r);continue;}
   if(memory.length>=limit)continue;
   memory=[...memory,{key,translation:row.translation}];

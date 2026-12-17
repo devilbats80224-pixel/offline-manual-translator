@@ -3,7 +3,7 @@ const schema='paperflow-corrections-v1', limit=500;
 const normalize=s=>s.trim().replace(/\s+/gu,' ');
 const modelTitles=[
  {scope:'fab:amat-p5000-pecvd',label:'AMAT P5000／PE-CVD',match:/^(?:(?:AMAT|Applied Materials)\s+)?P5000\s+PE[- ]?CVD\s+(?:SOP|operating procedures?)[:.]?$/iu},
- {scope:'fab:amat-p5000-chamber-a-teos',label:'AMAT P5000／腔室 A TEOS',match:/^(?:RIT\s+Title:\s+)?(?:(?:AMAT|Applied Materials)\s+)?P5000\s+Chamber\s+A\s*[-–—:]?\s*TEOS(?:\s+SOP)?[:.]?$/iu},
+ {scope:'fab:amat-p5000-chamber-a-teos',label:'AMAT P5000／腔室 A TEOS',match:/^(?:(?:RIT\s+)?Title:\s+)?(?:(?:AMAT|Applied Materials)\s+)?P5000\s+Chamber\s+A\s*[-–—:]?\s*TEOS(?:\s+SOP)?[:.]?$/iu},
  {scope:'fab:lam-2300-exelan-flex-hotplate-oxide',label:'Lam 2300 Exelan Flex／氧化物蝕刻熱板',match:/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate(?:\s+PM(?:\s+Procedure)?)?[:.]?$/iu},
 ];
 const scopes=new Set(['fab','litho','fab:amat-endura-degas','fab:amat-endura-preclean','fab:amat-endura-transfer','fab:amat-endura-buffer',...modelTitles.map(x=>x.scope)]);

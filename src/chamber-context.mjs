@@ -54,7 +54,6 @@ const degasMaintenance=[
 
  [/^continue to use ultrasolv®?\s+sponge to unload 360 grit diamond scrubbelt®?\s*, but use mirawipe®?\s+dampened with di water to wipe off the deposition from this detailed work done on degas heater$/iu,'繼續用 UltraSOLV® 海綿清掉 360 號鑽石研磨帶上的沉積物；加熱器上的沉積物，則用去離子水沾濕 MiraWIPE® 無塵布擦掉。'],
  [/^as this step is performed more frequently, the pm will become easier$/iu,'之後每次保養都做這一步，往後清起來會更容易。'],
- [/^mirawipes®?\s+are the key step for defect reduction and improved tool recovery$/iu,'用 MiraWIPES® 擦拭是減少缺陷、改善復機的關鍵步驟。'],
  [/^mirawipes®?\s+and miraswabs®?\s+are the key steps for defect reduction and improved tool recovery$/iu,'用 MiraWIPES® 擦拭布與 MiraSWABS® 清潔棒擦拭，是減少缺陷、改善復機的關鍵步驟。'],
  [/^(?:note:\s*)?never allow the tip of the vacuum to rub any portion of the chamber$/iu,'切勿讓吸塵器吸嘴摩擦腔室任何部位。'],
  [/^close (?:the )?degas chamber and bring it back to production using amat[’']s recommended recovery procedure$/iu,'關閉除氣腔室，依 AMAT 建議的復機流程恢復生產。'],

@@ -1,3 +1,94 @@
+const exactText=s=>s.trim().normalize('NFKC').replace(/\s+/gu,' ');
+const glyphText=raw=>Array.isArray(raw?.[0])?raw[0].map(g=>g?.unicode||'').join(''):'';
+// The only additional binding allowed is an initial, unrotated text row
+// with a single split punctuation mark. No guessed position after painting,
+// arbitrary concatenation, or omission of a glyph that advances a later run.
+function initialPunctuationPair(list,ops,item){
+ const stateOnly=new Set([ops.beginMarkedContentProps,ops.endMarkedContent,ops.dependency,
+  ops.setFillRGBColor,ops.setFont,ops.setCharSpacing,ops.setWordSpacing]);
+ const matches=[];
+ for(const [start,op] of list.fnArray.entries()){
+  if(op!==ops.moveText)continue;
+  const move=list.argsArray[start];
+  if(!move||move.length!==2||!Array.from(move).every(Number.isFinite)||
+    Math.abs(move[0]-item.transform[4])>.05||Math.abs(move[1]-item.transform[5])>.05)continue;
+  let opened=false,scale=0;
+  for(let i=start-1;i>=Math.max(0,start-24);i--){
+   const at=list.fnArray[i];
+   if(at===ops.beginText){opened=true;break;}
+   if(!stateOnly.has(at))break;
+   if(at===ops.setFont&&!scale)scale=list.argsArray[i]?.[1];
+  }
+  if(!opened||!Number.isFinite(scale)||scale<=0||
+     Math.abs(scale-item.transform[0])>.05||Math.abs(scale-item.transform[3])>.05)continue;
+  const indexes=[];let text='',reset=false;
+  for(let i=start+1;i<Math.min(list.fnArray.length,start+12);i++){
+   const at=list.fnArray[i];
+   if(at===ops.showText){
+    const glyphs=glyphText(list.argsArray[i]);
+    if(!glyphs||indexes.length>=2||(!indexes.length&&!/[A-Za-z]/u.test(glyphs))||
+       (indexes.length===1&&!/^[.:;!?]$/u.test(exactText(glyphs))))break;
+    indexes.push(i);text+=glyphs;
+   }else if(at===ops.setCharSpacing||at===ops.setWordSpacing||(indexes.length===2&&at===ops.setFont))continue;
+   else {
+    reset=at===ops.endText||at===ops.moveText||at===ops.setTextMatrix;
+    break;
+   }
+  }
+  if(reset&&indexes.length===2&&exactText(text)===exactText(item.str))matches.push(indexes);
+ }
+ return matches.length===1?matches[0]:null;
+}
+// A PDF line move resets the glyph cursor from its independent line origin.
+// Follow only one local, axis-aligned BT scope; unsupported state invalidates it.
+function relativeNativeRow(list,ops,item){
+ const pass=new Set([ops.dependency,ops.setCharSpacing,ops.setWordSpacing,
+  ops.setFillRGBColor,ops.setStrokeRGBColor,ops.beginMarkedContentProps,ops.endMarkedContent]);
+ const position=new Set([ops.moveText,ops.setLeadingMoveText,ops.setTextMatrix,ops.endText]);
+ const matches=[];let matrix,dx=0,dy=0,font=null,size=0,relative=false,inText=false;
+ for(const [i,op] of list.fnArray.entries()){
+  const args=list.argsArray[i];
+  if(op===ops.beginText){inText=true;matrix=null;dx=dy=0;font=null;size=0;relative=false;continue;}
+  if(!inText)continue;
+  if(op===ops.endText){inText=false;continue;}
+  if(op===ops.setFont){[font,size]=args??[];continue;}
+  if(op===ops.setTextMatrix){
+   const m=args?.[0];
+   matrix=m?.length===6&&Array.from(m).every(Number.isFinite)&&m[0]>0&&m[3]>0&&m[1]===0&&m[2]===0?m:null;
+   dx=dy=0;relative=false;continue;
+  }
+  if(op===ops.moveText||op===ops.setLeadingMoveText){
+   if(args?.length!==2||!Array.from(args).every(Number.isFinite)){inText=false;continue;}
+   dx+=args[0];dy+=args[1];relative=true;continue;
+  }
+  if(op===ops.showText){
+   if(matrix&&relative&&font===item.fontName&&Number.isFinite(size)&&size>0&&exactText(glyphText(args))===exactText(item.str)){
+    const [sx,,,sy,ox,oy]=matrix,geometric=[sx*size,0,0,sy*size,ox+sx*dx,oy+sy*dy];
+    if(geometric.every((value,j)=>Math.abs(value-item.transform[j])<.05)){
+     let reset=false;
+     for(let j=i+1;j<Math.min(i+20,list.fnArray.length);j++){
+      const at=list.fnArray[j];
+      if(position.has(at)){reset=true;break;}
+      if(at!==ops.setFont&&!pass.has(at))break;
+     }
+     if(reset)matches.push([i]);
+    }
+   }
+   // A second paint on this line consumes glyph advances, which are not inferred.
+   relative=false;continue;
+  }
+  if(!pass.has(op))inText=false;
+ }
+ return matches.length===1?matches[0]:null;
+}
+function knownVisibleMembership(oc,row){
+ if(!row||row.type!=='OCMD'||row.expression!==null||
+    ![null,'AnyOn','AllOn','AnyOff','AllOff'].includes(row.policy)||
+    !Array.isArray(row.ids)||!row.ids.length||row.ids.length>16||
+    new Set(row.ids).size!==row.ids.length||typeof oc?.getGroup!=='function'||typeof oc?.isVisible!=='function')return false;
+ return row.ids.every(id=>typeof id==='string'&&/^\d+R$/u.test(id)&&Boolean(oc.getGroup(id)))&&oc.isVisible(row)===true;
+}
+
 // Experimental bounded fallback. Operator ownership is independently corroborated by
 // the full unfiltered page, complement masks, and exact pixel reconstruction.
 export async function provePdfRegionLayers(page,{list,items,v,box,OPS,makeCanvas,annotationMode,optionalContentConfigPromise}) {
@@ -7,18 +98,26 @@ export async function provePdfRegionLayers(page,{list,items,v,box,OPS,makeCanvas
     w*h>100_000||x+w>v.width||y+h>v.height)return null;
  const names=['dependency','save','restore','transform','beginText','endText','setFont','setCharSpacing',
   'setWordSpacing','setTextMatrix','moveText','setLeadingMoveText','setFillRGBColor','setStrokeRGBColor',
-  'setLineWidth','setMiterLimit','setLineJoin','setFlatness','beginMarkedContentProps','endMarkedContent',
+  'setLineWidth','setLineCap','setMiterLimit','setLineJoin','setFlatness','beginMarkedContentProps','endMarkedContent',
   'setDash','closePath','setLeading','nextLine','clip'];
  const state=new Set(names.map(k=>OPS[k]).filter(Number.isSafeInteger));
  const textOp=OPS.showText,paint=new Set([OPS.constructPath,OPS.paintImageXObject]);
  const deconstructed=new Set([OPS.fill,OPS.stroke,OPS.endPath]);
- let nested=0,paintDepth=0;
+ let optionalContent=null,nested=0,paintDepth=0;
  for(const [i,op] of list.fnArray.entries()){
   const args=list.argsArray[i];
-  if(op===OPS.beginMarkedContentProps){if(typeof args?.[0]!=='string'||args[0]==='OC')return null;nested++;}
+  if(op===OPS.beginMarkedContentProps){
+   if(typeof args?.[0]!=='string')return null;
+   if(args[0]==='OC'){
+    optionalContent??=await optionalContentConfigPromise;
+    if(!knownVisibleMembership(optionalContent,args[1]))return null;
+   }
+   nested++;
+  }
   else if(op===OPS.endMarkedContent){if(--nested<0)return null;}
   else if(op===OPS.save)paintDepth++;
   else if(op===OPS.restore&&--paintDepth<0)return null;
+  if(op===OPS.setLineCap&&(args?.length!==1||![0,1,2].includes(args[0])))return null;
   if(op===OPS.constructPath&&!deconstructed.has(args?.[0]))return null;
   if(op!==textOp&&!state.has(op)&&!paint.has(op))return null;
  }
@@ -39,7 +138,7 @@ export async function provePdfRegionLayers(page,{list,items,v,box,OPS,makeCanvas
   if(Math.abs(a.base-selected[0].base)>.5||
      (i&&((a.left-selected[i-1].right)<-.5||(a.left-selected[i-1].right)>a.a.height*v.scale*.6)))return null;
  }
- const key=t=>t.trim().normalize('NFKC').replace(/\s+/gu,' ');
+ const key=exactText;
  const chosen=new Set();
  for(const {a} of selected){
   const indexes=[];
@@ -56,8 +155,9 @@ export async function provePdfRegionLayers(page,{list,items,v,box,OPS,makeCanvas
    }
    if(matches(1)||(Number.isFinite(fontSize)&&fontSize>0&&matches(fontSize)))indexes.push(i);
   }
-  if(indexes.length!==1||chosen.has(indexes[0]))return null;
-  chosen.add(indexes[0]);
+  const bound=indexes.length===1?indexes:indexes.length===0?(initialPunctuationPair(list,OPS,a)??relativeNativeRow(list,OPS,a)):null;
+  if(!bound||bound.some(i=>chosen.has(i)))return null;
+  for(const i of bound)chosen.add(i);
  }
  const paper=makeCanvas(w,h),full=makeCanvas(Math.ceil(v.width),Math.ceil(v.height));
  const render=async(canvas,background,operationsFilter,offset=true)=>{

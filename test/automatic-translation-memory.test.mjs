@@ -87,3 +87,21 @@ test('capacity stays visible and a verified conflict remains blocked even at cap
  assert.deepEqual(m.automaticMemoryStatus(flagged),{eligible:239,blocked:1,remaining:0,full:true});
  assert.equal(await m.getAutomaticTranslation(flagged,same,conflict.source,async()=>true),null);
 });
+
+test('identical Home labels do not migrate between screen navigation and equipment motion',async()=>{
+ const m=await import('../src/automatic-translation-memory.mjs');
+ const ambiguous='Press the Home button.';
+ const navigation={...proposal,source:'Open the Home page from the main menu.',translation:'從主選單開啟首頁。'};
+ const motion={...proposal,source:'Select Home all Robot Axes and confirm.',translation:'選擇讓機器人所有軸歸原點，然後確認。'};
+ const verified=async(a,b)=>[navigation,motion].some(q=>q.source===a&&q.translation===b);
+ const wrongCandidate={...proposal,source:ambiguous,translation:'按下回首頁按鈕。'};
+ const isolated=await m.learnFinishedTranslations([], [wrongCandidate],{completed:true,verify:async()=>true});
+ assert.deepEqual(isolated,[]);
+ const library=await m.learnFinishedTranslations([], [navigation,motion],{completed:true,verify:verified});
+ assert.equal(library.length,2);
+ for(const row of [navigation,motion])assert.equal(await m.getAutomaticTranslation(library,same,row.source,verified),row.translation);
+ for(const source of [ambiguous,'Home',navigation.source.replace('main menu','robot control'),motion.source.replace('Robot Axes','Home page')]){
+  assert.equal(await m.getAutomaticTranslation(library,same,source,async()=>assert.fail('no-hit must not invoke validation or inference')),null);
+ }
+ assert.equal(await m.getAutomaticTranslation(library,other,navigation.source,verified),null);
+});

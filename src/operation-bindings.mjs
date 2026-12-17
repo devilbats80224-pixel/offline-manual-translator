@@ -36,7 +36,7 @@ const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓
 // Printed technical symbols are identifiers, not prose. Keep the original
 // numerical group including sign, decimal, range or tolerance. This check
 // compares the literal spelling (case matters) and ignores only white space.
-const measurementNumber=String.raw`[-+−]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
+const measurementNumber=String.raw`(?:±[ \t\u00a0]*|[-+−])?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
 const measurementUnit=String.raw`(?:N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)`;
 const printedPattern=new RegExp(String.raw`(?<![A-Za-z0-9.,])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
 export function printedEngineeringLiteralRanges(text){
@@ -100,4 +100,17 @@ export function renderExplicitWaferMoveMenu(source){
  const [,step,from,to,repeat]=m;
  return (step?step+' ':'')+'點選晶圓，再選「移動來源（'+from+'）」。接著點選真空裝載室的空槽，再選「移動目的地（'+to+'）」。'+
   (repeat?'其餘晶圓也照這個方式處理。':'');
+}
+
+// Same menu label has unrelated meanings. Render only complete, source-bound
+// roles, and never manufacture a missing clearance instruction.
+export function renderScopedHomeSentence(source,scope){
+ if(!scope)return null;
+ const input=source.trim().replace(/\s+/gu,' ');
+ if(/^open the home page from the main menu[.]$/iu.test(input))
+  return {text:'從主選單開啟首頁。',caution:false,review:false,verifiedProcedure:true};
+ if(scope!=='fab:amat-p5000-chamber-a-teos')return null;
+ const axis=input.match(/^(?:(\d{1,3}(?:\.\d{1,3}){1,5}[.]?) )?Select (Home all Robot Axes) and confirm\. Keep clear of wafer handler as it moves\.$/iu);
+ if(!axis)return null;
+ return {text:(axis[1]?axis[1]+' ':'')+'選擇「'+axis[2]+'」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。',caution:true,review:false,verifiedProcedure:true};
 }

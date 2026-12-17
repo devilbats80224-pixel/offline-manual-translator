@@ -49,8 +49,8 @@ import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 function documentMaintenanceFor(doc){
   return Boolean(doc.renderComparison)&&maintenanceContext(doc.sections.slice(0,2).flatMap(section=>section.units.map(unit=>unit.text)));
 }
-function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceContext=documentMaintenanceFor(doc),cassetteFeedContext=null){
-  return {maintenanceContext:maintenanceContext(doc.sections[index]?.units.map(unit=>unit.text)??[]),documentMaintenanceContext,chamberScope,cassetteFeedContext};
+function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceContext=documentMaintenanceFor(doc),cassetteFeedContext=null,documentScope=null){
+  return {maintenanceContext:maintenanceContext(doc.sections[index]?.units.map(unit=>unit.text)??[]),documentMaintenanceContext,chamberScope,cassetteFeedContext,documentScope};
 }
 
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -437,7 +437,7 @@ async function retrySettledEvidence(){
    await retryLateVerifiedTerms(job.sections,before,after,{
     resolve:({section,source})=>{
      if(catalogConflict(source,after)||findScopedCorrection(corrections,memoryScopeFor(job),source)!==null)return null;
-     const context=maintenanceRenderingContext(job.doc,section,chamberScopeFor(job),undefined,job.cassetteFeedContext);
+     const context=maintenanceRenderingContext(job.doc,section,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope);
      return renderText(source,terms,text=>translateOnDemand(text,signal),context);
     },
     shouldStop:()=>signal.aborted||!jobs.includes(job)||correctionSnapshot!==corrections||
@@ -1004,7 +1004,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     for(let i=0;i<receipt.length;i++){
      const keepOriginal=()=>{j.keptOriginalByPage[i]=(j.keptOriginalByPage[i]??0)+1;};
      const sourcePage=j.doc.sections[i];
-     const restoredContext=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),restoredMaintenance,j.cassetteFeedContext);
+     const restoredContext=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),restoredMaintenance,j.cassetteFeedContext,j.automaticScope);
      const builtin=await lookupReviewedPdfPage(j.doc.fileDigest,sourcePage.p,sourcePage.units);
      for(const [k,u] of sourcePage.units.entries()){
       const contradicted=catalogConflict(u.text,j.docConsumables);
@@ -1077,7 +1077,7 @@ async function learnFinishedJob(job){
   !findScopedCorrection(corrections,manualScope,x.source));
  const terms=termsFor(job),version=activeGlossary(job);
  const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,verify:(source,translation,row)=>
-    verifySavedProcedure(source,translation,terms,maintenanceRenderingContext(job.doc,row.page,chamberScopeFor(job),undefined,job.cassetteFeedContext))});
+    verifySavedProcedure(source,translation,terms,maintenanceRenderingContext(job.doc,row.page,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope))});
  if(memory===savedState||automaticMemory!==savedState||!jobs.includes(job)||!memoryOption.checkbox.checked||
     cancelled||!readyDocument(job)||job.automaticScope!==scope||memoryScopeFor(job)!==manualScope||activeGlossary(job)!==version)return;
  try{localStorage.setItem(automaticMemoryKey,serializeAutomaticMemory(memory));automaticMemory=memory;refreshMemory();}
@@ -1285,7 +1285,7 @@ async function translateJobs(selection=jobs){
         const catalog=j.docConsumables,terms=termsFor(j,glossary);
         const cacheStamp=JSON.stringify([glossary,catalogKey,reviewedKey]);
         let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
-        const pageSources=s.units.map(u=>u.text),renderContext=maintenanceRenderingContext(j.doc,index,chamber,documentMaintenance,j.cassetteFeedContext);
+        const pageSources=s.units.map(u=>u.text),renderContext=maintenanceRenderingContext(j.doc,index,chamber,documentMaintenance,j.cassetteFeedContext,j.automaticScope);
         const maintenance=renderContext.maintenanceContext;
         const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
         async function resolveDraft(u,lane){
@@ -1345,7 +1345,7 @@ async function translateJobs(selection=jobs){
           const result=cached.result[k];
           if(typeof result!=='string'||cached.unresolved?.[k]||catalogConflict(u.text,j.docConsumables)){
            j.incomplete=(j.incomplete??0)+1;keptOriginal++;
-          }else if(!preserveInstruction(u.text)||await verifySavedProcedure(u.text,result,terms,maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext))||
+          }else if(!preserveInstruction(u.text)||await verifySavedProcedure(u.text,result,terms,maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope))||
                isReviewedCorrection(corrections,memoryScopeFor(j),u.text,result)){
            u.put(result);
           }else{j.protected=(j.protected??0)+1;keptOriginal++;}
