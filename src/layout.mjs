@@ -1,3 +1,4 @@
+import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval} from './native-white-island.mjs';
 import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
 import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
@@ -396,6 +397,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         const originalPage=await sourceDoc.getPage(s.p);
         try {
         let canvasViewport, target;
+        const stampedRegions=[];
         if(direct){
           if((originalPage.rotate??0)!==0)return null;
           const base=originalPage.getViewport({scale:1});
@@ -419,11 +421,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         async function stamp(canvas,rect,painted){
           if(direct){
             target.drawImage(canvas,...targetBox(rect));
-            (painted??nativeRegion.protectedPaint).push(pixelBox(rect));return true;
+            (painted??nativeRegion.protectedPaint).push(pixelBox(rect));
+            stampedRegions.push([rect.x,rect.y,rect.x+rect.width,rect.y+rect.height]);return true;
           }
           const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
           if(!png)return false;
-          page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),rect);return true;
+          page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),rect);
+          stampedRegions.push([rect.x,rect.y,rect.x+rect.width,rect.y+rect.height]);return true;
         }
         const opList=await originalPage.getOperatorList();
         const geometry=imageGeometry.get(s.p);
@@ -740,6 +744,65 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             });
           }catch{return boxes;}
         }
+        let whiteLabelBudget=5, nativeLabelItems;
+        async function replaceNativeWhiteIsland(t,rowId){
+          if(whiteLabelBudget<=0||t.boxes.length!==1||t.tr.length<2||t.tr.length>8||
+             !/^[A-Za-z]{3,24}$/u.test(t.orig)||!/^\p{Script=Han}+$/u.test(t.tr)||(originalPage.rotate??0)!==0)return false;
+          const b=t.boxes[0];
+          nativeLabelItems??=(await originalPage.getTextContent()).items;
+          const only=nativeBlackLabelOp(t.orig,b,nativeLabelItems,opList,pdfjs.OPS);
+          if(only===null)return false;
+          whiteLabelBudget--;
+          const pageProof=await getPageProof();if(!pageProof)return false;
+          const {pv,proof,context}=pageProof;
+          const [l,t0]=pv.convertToViewportPoint(b.x-.7,b.y+b.h);
+          const [r,b0]=pv.convertToViewportPoint(b.x+b.w+.7,b.y-b.h*.30);
+          const x=Math.floor(l), y=Math.floor(t0), w=Math.ceil(r)-x,h=Math.ceil(b0)-y;
+          if(x<0||y<0||w<12||h<12||x+w>proof.width||y+h>proof.height||w*h>18000)return false;
+          const [left,top]=pv.convertToPdfPoint(x,y),[right,bottom]=pv.convertToPdfPoint(x+w,y+h);
+          const region=[left,bottom,right,top];
+          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          // A neighbor’s font metric can overlap despite no painted content;
+          // remove only our bound glyph below and require all other ink absent.
+          const near=[...annotationBoxes,...committedCaptions,...stampedRegions];
+          if(near.some(([l,b,r,t])=>l<right&&r>left&&b<top&&t>bottom))return false;
+          const c=document.createElement('canvas');c.width=w;c.height=h;
+          try{
+            const ctx=c.getContext('2d',{willReadFrequently:true});
+            const original=context.getImageData(x,y,w,h).data;
+            // PDF.js/Chromium may rasterize translated canvas origins
+            // differently (even for integral crop offsets). Compare images
+            // from the same full-page viewport, fonts and origin instead.
+            // The only change to the render is suppression of the bound op.
+            const filtered=document.createElement('canvas');
+            filtered.width=proof.width;filtered.height=proof.height;
+            let paper;
+            try{
+              await originalPage.render({canvas:filtered,viewport:pv,background:'white',
+                operationsFilter:i=>i!==only}).promise;
+              paper=filtered.getContext('2d',{willReadFrequently:true}).getImageData(x,y,w,h);
+            }finally{filtered.width=filtered.height=0;}
+            if(!opaquePaperAfterGlyphRemoval(original,paper.data,w,h,{boundBlackPdfOp:true}))return false;
+            ctx.putImageData(paper,0,0);
+            const px=Math.min(b.h*pv.scale,h-6);
+            if(px<8*pv.scale)return false;
+            ctx.font=px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            ctx.textBaseline='alphabetic';
+            const m=ctx.measureText(t.tr);
+            const baseline=pv.convertToViewportPoint(left,b.y)[1]-y;
+            if(![m.width,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent,baseline].every(Number.isFinite)||
+              m.width>w-5||baseline-m.actualBoundingBoxAscent<2||baseline+m.actualBoundingBoxDescent>h-2)return false;
+            ctx.fillStyle='#000000';
+            ctx.fillText(t.tr,2.5,baseline);
+            if(!opaquePaperAfterGlyphRemoval(ctx.getImageData(0,0,w,h).data,paper.data,w,h))return false;
+            const tiles=[];
+            if(!await stamp(c,{x:left,y:bottom,width:right-left,height:top-bottom},tiles))return false;
+            if(direct&&tiles.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:tiles});
+            committedCaptions.push(region);
+            layout.push({page:s.p,state:'verified-native-paper-island',source:t.orig,translation:t.tr,anchor:region});
+            return true;
+          }finally{c.width=c.height=0;}
+        }
         for(const [rowId,t] of s.units.entries()) {
           if(!t.tr||t.tr===t.orig)continue;
           if(t.boxes.some(b=>b.noOverlay)){
@@ -774,6 +837,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             }
           }
           if(hitsRaster(t.boxes,photoRegions,scale)){
+            if(await replaceNativeWhiteIsland(t,rowId).catch(()=>false))continue;
             if(await hiddenUnderImage(t).catch(()=>false)){
               layout.push({page:s.p,state:'not-visible',source:t.orig,translation:t.tr,reason:'拿掉原字後像素無變化；原頁沒顯示這行，不蓋圖補字'});
               continue;

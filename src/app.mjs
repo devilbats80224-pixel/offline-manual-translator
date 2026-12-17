@@ -52,7 +52,8 @@ function documentMaintenanceFor(doc){
   return Boolean(doc.renderComparison)&&maintenanceContext(doc.sections.slice(0,2).flatMap(section=>section.units.map(unit=>unit.text)));
 }
 function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceContext=documentMaintenanceFor(doc),cassetteFeedContext=null,documentScope=null){
-  return {maintenanceContext:maintenanceContext(doc.sections[index]?.units.map(unit=>unit.text)??[]),documentMaintenanceContext,chamberScope,cassetteFeedContext,documentScope};
+  const lines=doc.sections[index]?.units.map(unit=>unit.text)??[];
+  return {maintenanceContext:maintenanceContext(lines),documentMaintenanceContext,chamberScope,cassetteFeedContext,documentScope,nativePageLines:doc.renderComparison?lines:null};
 }
 
 globalThis.pdfjsWorker={WorkerMessageHandler};

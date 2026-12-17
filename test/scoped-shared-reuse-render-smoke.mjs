@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {readVetted} from './read-vetted-browser.mjs';
+import {openAdvanced} from './open-advanced.mjs';
 import {createReadStream,statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {chromium,expect} from '@playwright/test';
-import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
+import {PDFDocument,StandardFonts,rgb,beginText,endText,setFontAndSize,setTextMatrix,setFillingColor,showText} from 'pdf-lib';
 
 const file=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
 const legacyKey='paperflow.verified-automatic-sentences.v1';
@@ -22,6 +23,21 @@ const fixture=async(label,heading,rows,shift=0)=>{
  p.drawLine({start:{x:290,y:70},end:{x:460,y:100},thickness:2,color:rgb(.17,.43,.27)});
  return {name:label+'.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())};
 };
+// Generated colored raster below the label; negative adds a second colored
+// stripe actually under the text. No real source pixels enter this fixture.
+const paperPng='iVBORw0KGgoAAAANSUhEUgAAAAgAAAAMCAIAAADQ/GvKAAAAFklEQVR4nGP4jwMwDBcJs9jZWBHpEgC8p/N5X2K4XwAAAABJRU5ErkJggg==';
+const inkPng='iVBORw0KGgoAAAANSUhEUgAAAAgAAAAMCAIAAADQ/GvKAAAAGUlEQVR4nGP4jwMwkC5hFjsbKyJDYlC6CgDmo8gRBXz4pgAAAABJRU5ErkJggg==';
+async function paperFixture(art){
+ const doc=await PDFDocument.create(),p=doc.addPage([612,500]),font=await doc.embedFont(StandardFonts.Helvetica);
+ const key=p.node.newFontDictionary(font.name,font.ref);
+ const picture=await doc.embedPng(Buffer.from(art?inkPng:paperPng,'base64'));
+ p.drawImage(picture,{x:54,y:272,width:152,height:60});
+ p.drawText('Movement',{x:64,y:350,size:14,font});
+ p.pushOperators(beginText(),setFontAndSize(key,14),setTextMatrix(1,0,0,1,64,304),setFillingColor(rgb(0,0,0)),showText(font.encodeText('Speed')),endText());
+ p.drawText('Start Button',{x:64,y:255,size:14,font});
+ p.drawText('± 0.870 nm',{x:64,y:190,size:14,font});
+ return {name:art?'synthetic-colored-underlay.pdf':'synthetic-white-island.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())};
+}
 const first=await fixture('first-synthetic',title,[axis,wiper,tolerance]);
 const second=await fixture('second-synthetic','P5000 Chamber A TEOS SOP',[axis,wiper,tolerance],13);
 const foreign=await fixture('different-equipment','AMAT P5000 PE-CVD SOP',[axis,'Press the Home button.']);
@@ -54,8 +70,10 @@ try{
   window.Worker.prototype=Object.create(Native.prototype);
  });
  let page=await c.newPage();
- async function load(input){
+ async function load(input,{nativePageOnly=false}={}){
+  if(nativePageOnly)await (await openAdvanced(page,'page-step')).check();
   await page.locator('#file').setInputFiles(input);
+  if(nativePageOnly)await page.locator('#go').click();
   try{
    await page.waitForFunction(()=>document.querySelector('.doc-tab[data-stage=ready],#status[data-bad=true]'),null,{timeout:55000});
    assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
@@ -93,6 +111,7 @@ try{
   assert.ok(pixel&&pixel.changedHome>10&&pixel.changedNarrative>10&&pixel.changedArt===0&&pixel.changedTolerance===0,JSON.stringify(pixel));
   return pixel;
  }
+ if(process.env.PAPERFLOW_ONLY_NATIVE_PAPER_FIXTURE!=='1'){
  await page.goto(url,{timeout:55000});await load(first);await assertions();
  await expect.poll(async()=>JSON.parse(await page.evaluate(readVetted,'automatic')??'{}').rows
   ?.some(q=>q.translation.includes('所有機器人軸歸原點'))??false,{timeout:12000}).toBe(true);
@@ -119,6 +138,46 @@ try{
  assert.equal(await page.evaluate(readVetted,'automatic'),stored,'foreign/ambiguous result cannot grow reusable memory');
  assert.deepEqual(await page.evaluate(()=>['paperflow.verified-public-catalog.v1','paperflow.accepted-public-vocabulary.v1'].map(k=>localStorage.getItem(k))),[null,null],
   'a rejected source must not claim or write new glossary evidence');
- assert.deepEqual(attempts,[]);
  console.log(JSON.stringify({preview,exportPixels,contextHitAcrossDistinctPDFs:true,foreignScopeNoHit:true,verifiedTargetModelCalls:0,outside:attempts.length}));
+ await page.close();page=await c.newPage();
+ }
+ for(const occupied of [false,true]){
+  if(occupied){await page.close();page=await c.newPage();}
+  const input=await paperFixture(occupied);
+  await page.goto(url,{timeout:55000});
+  await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
+  // Keep the targeted native test deterministic: unrelated background
+  // OCR can read this synthetic label again on different system fonts.
+  await load(input,{nativePageOnly:true});
+  await expect(page.locator('#results pre[data-side=translation]')).toContainText('速度');
+  await expect(page.locator('#results pre[data-side=translation]')).toContainText(tolerance);
+  assert.ok(!(await page.evaluate(()=>window.knownModelQueries)).includes('Speed'));
+  await page.locator('#pdf-compare-open').click();
+  await imageReady('pdf-compare-stage',false);
+  const read=async(ids)=>page.evaluate(([a,b])=>{
+   const ca=document.getElementById(a),cb=document.getElementById(b),{width:w,height:h}=ca;
+   if(w!==cb.width||h!==cb.height)return null;
+   const x=ca.getContext('2d').getImageData(0,0,w,h).data,y=cb.getContext('2d').getImageData(0,0,w,h).data;
+   let changedLabel=0,changedArt=0,changedLiteral=0;
+   for(let i=0;i<x.length;i+=4){if(x[i]===y[i]&&x[i+1]===y[i+1]&&x[i+2]===y[i+2]&&x[i+3]===y[i+3])continue;
+    const col=i/4%w/w*612,row=500-Math.floor(i/4/w)/h*500;
+    if(col>61&&col<112&&row>298&&row<321)changedLabel++;
+    if(col>54&&col<206&&row>272&&row<287)changedArt++;
+    if(col>61&&col<150&&row>180&&row<205)changedLiteral++;
+   }
+   return {changedLabel,changedArt,changedLiteral};
+  },ids);
+  const check=x=>assert.ok(x&&(occupied?x.changedLabel===0:x.changedLabel>25)&&x.changedArt===0&&x.changedLiteral===0,JSON.stringify({occupied,x}));
+  const preview=await read(['pdf-compare-before','pdf-compare-after']);check(preview);
+  const [download]=await Promise.all([page.waitForEvent('download',{timeout:35000}),page.locator('#save').click()]);
+  const bytes=await readFile(await download.path());assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
+  await page.locator('#finished-pair summary').click();
+  await page.locator('#pair-source').setInputFiles(input);
+  await page.locator('#pair-translation').setInputFiles({name:'independent-synthetic-paper.pdf',mimeType:'application/pdf',buffer:bytes});
+  await page.locator('#pair-open').click();
+  await imageReady('pair-stage',false);
+  const exported=await read(['pair-before','pair-after']);check(exported);
+  console.log(JSON.stringify({case:'native-label-on-paper-island',occupied,preview,exported}));
+ }
+ assert.deepEqual(attempts,[]);
 }finally{await browser.close();server.closeAllConnections();server.close();}

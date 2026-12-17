@@ -1,3 +1,4 @@
+import {verifiedNativeHeading} from './native-contextual-heading.mjs';
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
@@ -251,11 +252,13 @@ function retrySentenceCase(input,spans){
  });
  return changed>=3&&candidate!==input?candidate:null;
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null}={}) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
+  const scopedHeading=verifiedNativeHeading(source,nativePageLines);
+  if(scopedHeading!==null)return {text:scopedHeading,caution:false,review:false,verifiedContextualHeading:true};
   if(/^[*•]\s*[A-Za-z]/u.test(fragment)
      &&[...fragment.matchAll(/(?:^|\s)[*•]\s*(?=[A-Za-z])/gu)].length>=3
      &&/\b(?:electrical connectors?|control cables?|oxygen system|hydraulic actuators?|rubber seals?)\b/iu.test(fragment)){
