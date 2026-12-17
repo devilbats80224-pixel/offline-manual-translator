@@ -63,7 +63,16 @@ export async function verifiedPdfRegion(page,rect,{OPS,makeCanvas,annotationMode
  if(hits.length!==1)return layered();
  const canvas=makeCanvas(w,h);
  try{
-  await page.render({canvas,viewport:v,transform:[1,0,0,1,-x,-y],background:'white',annotationMode}).promise;
+  // Draw onto transparency first so LCD-dependent subpixel antialiasing
+  // cannot color a black glyph. Flatten rather than desaturate: genuine
+  // colored source ink keeps its channels and the later safety gate holds it.
+  const context=canvas.getContext('2d',{alpha:true,willReadFrequently:true});
+  if(!context)return null;
+  await page.render({canvas,canvasContext:context,viewport:v,transform:[1,0,0,1,-x,-y],background:'rgba(0,0,0,0)',annotationMode}).promise;
+  context.save();
+  try{
+   context.globalCompositeOperation='destination-over';context.fillStyle='white';context.fillRect(0,0,w,h);
+  }finally{context.restore();}
   return {canvas,nativeText:hits[0],graphicsAbsent:true};
  }catch{canvas.width=canvas.height=0;return null;}
 }
