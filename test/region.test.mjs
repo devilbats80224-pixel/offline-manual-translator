@@ -6,6 +6,15 @@ test('selection is normalized, handles reverse and off-page drags, rejects taps'
  assert.deepEqual(boxFromPoints(r,[500,600],[120,200]),{x:.25,y:.2,w:.75,h:.8});
  assert.equal(boxFromPoints(r,[20,100],[21,101]),null);
 });
+test('exactly seven delivered CSS pixels is valid before normalized arithmetic',()=>{
+ const rect={left:45,top:597.171875,width:300,height:387.927};
+ const a=[62,606],b=[126,613];
+ assert.ok(boxFromPoints(rect,a,b));
+ assert.deepEqual(boxFromPoints(rect,a,b),boxFromPoints(rect,b,a));
+ assert.equal(boxFromPoints(rect,a,[126,612.999]),null);
+ assert.equal(boxFromPoints(rect,[62,592],[126,604]),null,'clipped CSS size, not unbounded pointer travel, controls the minimum');
+});
+
 test('fixed snippets retain their page position and reject an out-of-page crop',()=>{
  const a={page:3,box:{x:.1,y:.2,w:.3,h:.4},source:'HEATER',translation:'加熱器'};
  assert.deepEqual(repairNotes([a]),[a]);

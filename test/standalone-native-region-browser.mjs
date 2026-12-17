@@ -116,6 +116,43 @@ try{
  await drag([.275,.28,.12,.04]);
  await expect(page.locator('#region-status')).toContainText('框選切到原文的一部分');
  await expect(page.locator('#native-region-paint')).toBeHidden();
+ // A true under-minimum drag must explain why nothing happened, not paint or time out.
+ const widthBeforeTiny=(await stage.boundingBox()).width;
+ await drag([.33,.30,6/widthBeforeTiny,.025]);
+ await expect(page.locator('#region-status')).toContainText('框選範圍太小');
+ await expect(page.locator('#native-region-paint')).toBeHidden();
+ // The very next gesture must still work after a too-small physical drag.
+ // This synthetic title has two pixels of vertically omitted opaque paper
+ // in the original source row; it is not a relaxed clipped-character case.
+ if(!real){
+  const fringe=[.431,436/1200,.151,47/1200];
+  await drag(fringe);
+  await expect(page.locator('#region-status'),await page.locator('#region-status').textContent()).toContainText('同一頁原位');
+  await expect(page.locator('#region-source')).toHaveValue('OBJECTIVE:');
+  await expect(page.locator('#region-translation')).toHaveValue('目的：');
+  const pixels=await page.evaluate(()=>{
+   const layer=document.getElementById('native-region-paint'),box=document.getElementById('region-box'),{width:w,height:h}=layer;
+   const [x,y,r,q]=[box.style.left,box.style.top,box.style.width,box.style.height].map(s=>parseFloat(s)/100);
+   const scope=[Math.floor(x*w),Math.floor(y*h),Math.ceil((x+r)*w),Math.ceil((y+q)*h)];
+   const read=id=>document.getElementById(id).getContext('2d').getImageData(0,0,w,h).data;
+   const source=read('pdf-compare-before'),paint=read('native-region-paint'),full=read('pdf-compare-after');
+   let changed=0,outside=0,mismatch=0;
+   for(let i=0;i<paint.length;i+=4){
+    if(paint[i+3]===0)continue;
+    const px=i/4%w,py=(i/4/w)|0;
+    if(px<scope[0]||px>=scope[2]||py<scope[1]||py>=scope[3])outside++;
+    if(!paint.subarray(i,i+4).every((v,k)=>v===full[i+k]))mismatch++;
+    if(!paint.subarray(i,i+4).every((v,k)=>v===source[i+k]))changed++;
+   }
+   return {changed,outside,mismatch};
+  });
+  assert.ok(pixels.changed>50&&pixels.outside===0&&pixels.mismatch===0,JSON.stringify(pixels));
+  await page.locator('#region-undo').click();
+  await expect(page.locator('#native-region-paint')).toBeHidden();
+  assert.equal(await originalData(),originalBefore);
+  assert.equal(workers.length,w0);
+  console.log(JSON.stringify({crossFeature:'tiny-drag-then-opaque-fringe',profile,...pixels,undoExact:true}));
+ }
  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({profile,real:Boolean(real),page:1,digest:sha,ocrOrModelWorkerDelta:workers.length-w0,word:'3RD',samePageUndoExact:true,visibleNeighborRefused:true,clippedTitleRefused:true,...result}));
  }
