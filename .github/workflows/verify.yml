@@ -222,7 +222,7 @@ jobs:
         include:
           # These scripts start independent browser profiles. Split only WebKit
           # so its original 12m job cap covers every required assertion.
-          - {platform: iPhone WebKit, runner: macos-latest, engine: webkit, profile: ios-webkit, lane: preview}
+          - {platform: iPhone WebKit, runner: macos-15, engine: webkit, profile: ios-webkit, lane: preview}
           - {platform: iPhone WebKit retrieval, runner: macos-latest, engine: webkit, profile: ios-webkit, lane: retrieval}
           - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: all}
     runs-on: ${{ matrix.runner }}
@@ -254,6 +254,18 @@ jobs:
           else
             npx playwright install "$ENGINE"
           fi
+      - name: Attest native Apple Silicon and the pinned iPhone WebKit engine
+        id: mobile_webkit_host
+        if: matrix.engine == 'webkit'
+        env:
+          EXPECT_V15: ${{ matrix.runner == 'macos-15' }}
+        run: |
+          set -euo pipefail
+          version="$(sw_vers -productVersion)"
+          [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 ]]
+          if [[ "$EXPECT_V15" == true ]]; then [[ "$version" == 15.* ]]; fi
+          node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const path=webkit.executablePath(); if(process.platform!=="darwin"||process.arch!=="arm64"||!path.includes("/webkit-2248/"))process.exit(1); accessSync(path);'
+          printf 'Native %s %s %s; WebKit revision 2248 and iPhone CI profile.\n' "$RUNNER_OS" "$version" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
         if: matrix.lane == 'all' || matrix.lane == 'retrieval'
@@ -325,6 +337,7 @@ jobs:
       - name: Require every check assigned to this mobile lane
         env:
           LANE: ${{ matrix.lane }}
+          WEBKIT_HOST: ${{ steps.mobile_webkit_host.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
           KNOWN: ${{ steps.mobile_known.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
@@ -353,6 +366,7 @@ jobs:
             done
             return "$bad"
           }
+          if [[ "$LANE" == all ]]; then require_outcomes skipped WEBKIT_HOST; else require_outcomes success WEBKIT_HOST; fi
           require_outcomes "$retrieval" CATALOG KNOWN
           require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
       - name: Mobile failure details

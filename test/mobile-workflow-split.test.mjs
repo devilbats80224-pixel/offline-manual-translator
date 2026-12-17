@@ -22,7 +22,7 @@ const expr=(...lanes)=>lanes.map(x=>"matrix.lane == '"+x+"'").join(' || ');
 test('iPhone coverage partitions into independent pinned lanes without weakening the existing cap',()=>{
  const rows=[...mobile.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), engine: ([^,]+), profile: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(rows,[
-  ['iPhone WebKit','macos-latest','webkit','ios-webkit','preview'],
+  ['iPhone WebKit','macos-15','webkit','ios-webkit','preview'],
   ['iPhone WebKit retrieval','macos-latest','webkit','ios-webkit','retrieval'],
   ['Android Chromium','ubuntu-24.04','chromium','android-chromium','all'],
  ],'actual configured pinned platform lanes, original check names and division');
@@ -40,7 +40,10 @@ test('iPhone coverage partitions into independent pinned lanes without weakening
  assert.match(steps.find(s=>s.includes('id: mobile_context_public_fallback\n')),/PDF_CONTEXT_GROUP=network/u);
  assert.match(steps.find(s=>s.includes('id: mobile_catalog\n')),/TEST_CATALOG_REUSE_ONLY=1/u);
  assert.match(steps.find(s=>s.includes('id: mobile_automatic_memory\n')),/--slow-vetted-open/u);
+ const attestation=steps.find(s=>s.includes('id: mobile_webkit_host\n'));
+ assert.match(attestation,/if: matrix.engine == 'webkit'[\s\S]*ARM64[\s\S]*webkit-2248/u);
  const audit=steps.find(s=>s.startsWith('Require every check assigned to this mobile lane'));
+ assert.ok(audit?.includes('require_outcomes success WEBKIT_HOST'));
  assert.ok(audit?.includes('require_outcomes "$retrieval" CATALOG KNOWN'));
  assert.ok(audit.includes('require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE'));
  assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile\][\s\S]*test "\$MOBILE_RESULT" = success/u);
