@@ -5,7 +5,7 @@ import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.m
 import {chooseLocalBackupDirectory,flushFolderRemovals,makeLocalBackup,openBackupFolderPreference,selectBackupRestore} from './local-document-backup.mjs';
 import {inflateHistory,openDocumentHistory} from './document-history.mjs';
 import {createDurableMemory,indexedMemoryIO} from './local-durable-memory.mjs';
-import {acceptedFullSopOpen,fullSopNavigation,fullSopParent} from './sop-full-handoff.mjs';
+import {acceptedFullSopEnvelope,acceptedFullSopFile,fullSopNavigation,fullSopParent} from './sop-full-handoff.mjs';
 import {createSopWarmRegion,clipSopWarmRegion} from './sop-warm-region.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
@@ -1601,8 +1601,14 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
   if(pending||consumed||jobs.length||loading||running||event.source!==window.parent||event.origin!==location.origin)return;
   pending=true;
   try{
-   if(!await acceptedFullSopOpen(event,{parent:window.parent,origin:location.origin,nonce,localOnly:fullSopOffline,regionOnly,pageFocus}))return;
-   if(jobs.length||loading||running)return;
+   if(!acceptedFullSopEnvelope(event,{parent:window.parent,origin:location.origin,nonce,localOnly:fullSopOffline,regionOnly,pageFocus}))return;
+   const focusRequest=event.data.mode==='page-focus';
+   const header=await acceptedFullSopFile(event.data.file,{recoverHeader:focusRequest});
+   if(!header){
+    if(focusRequest&&!ended)event.ports[0].postMessage({type:'sop:page-focus:v1',id:event.data.id,page:event.data.page,phase:'unavailable'});
+    return;
+   }
+   if(ended||jobs.length||loading||running)return;
    consumed=true;port=event.ports[0];
    const {id,file,page}=event.data;
    if(event.data.mode==='page-focus'){
