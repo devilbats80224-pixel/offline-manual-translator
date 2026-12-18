@@ -205,8 +205,26 @@ function captionTarget(raw){
  if(inserted){const node=fixedPart(inserted[1]);if(node)return node+'邊緣的升降環嵌件（lift ring inserts）';}
  return null;
 }
-export function readCleaningCaption(raw){
+// A source-owned three-frame photo sequence resolves “across” as contact
+// with the sponge surface rather than reversing the tools or adding a step.
+function readFigurePadPullPath(label,figure,nativeLines){
+ const path=label.match(/^Pull (ScrubPAD[®™]?) across (UltraSOLV[®™]?) Sponge$/iu);
+ if(!path||!/^\d{1,4}$/u.test(figure??'')||!Array.isArray(nativeLines))return null;
+ const current=Number(figure);
+ if(current<2)return null;
+ const adjacent=n=>{
+   const matching=nativeLines.map(x=>x.trim().match(/^fig(?:ure)?\.?\s+(\d{1,4})\s*:\s*(.+)$/iu))
+     .filter(x=>x&&Number(x[1])===n);
+   return matching.length===1?matching[0][2].trim().replace(/[.]$/u,''):null;
+ };
+ if(!/^(?:Diamond )?ScrubPAD[®™]? loaded with deposition$/iu.test(adjacent(current-1)??'')||
+    !/^(?:Clean\s*[, &]\s*)?Unloaded (?:Diamond )?ScrubPAD[®™]?$/iu.test(adjacent(current+1)??''))return null;
+ return '把清潔研磨墊（'+path[1]+'）沿著 '+path[2]+' 無塵清潔海綿的表面拉過。';
+}
+export function readCleaningCaption(raw,{figure=null,nativePageLines=null}={}){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ const padPath=readFigurePadPullPath(t,figure,nativePageLines);
+ if(padPath!==null)return padPath;
  if(/^scrubbing the remaining areas of (?:the )?Degas Heater$/iu.test(t))
    return '刷洗除氣加熱器（Degas Heater）剩下的部位';
  // A photo caption names an observed action, not a new maintenance instruction.
