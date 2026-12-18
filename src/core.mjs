@@ -1,3 +1,4 @@
+import {verifiedWaferCassetteDescription} from './wafer-cassette-transfer-role.mjs';
 import {verifiedNativeHeading} from './native-contextual-heading.mjs';
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
@@ -257,6 +258,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
+  const cassetteDescription=verifiedWaferCassetteDescription(source,nativePageLines);
+  if(cassetteDescription!==null)return {text:cassetteDescription,caution:false,review:false};
   const scopedHeading=verifiedNativeHeading(source,nativePageLines);
   if(scopedHeading!==null)return {text:scopedHeading,caution:false,review:false,verifiedContextualHeading:true};
   if(/^[*•]\s*[A-Za-z]/u.test(fragment)
