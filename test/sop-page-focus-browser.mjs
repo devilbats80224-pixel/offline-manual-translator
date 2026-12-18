@@ -37,7 +37,16 @@ try{
  await ctx.addInitScript(({bytes,holdHeader,badMagic})=>{
   if(location.pathname.startsWith('/offline-manual-translator/')){
    window.processedPages=[];window.persistentWrites=0;
-   const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],binaryHeaderReads:[],stalledHeaderTimers:0,out:[],postErrors:[]};
+   const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],binaryHeaderReads:[],stalledHeaderTimers:0,out:[],postErrors:[],paintMarkCalls:[]};
+   // Native User Timing entries may share startTime and sort ties differently.
+   // Observe successful calls in their real order without altering either mark.
+   const nativeMark=Performance.prototype.mark;
+   Performance.prototype.mark=function(name,...args){
+    const marked=nativeMark.call(this,name,...args);
+    if(typeof name==='string'&&/^sop-page-focus:(?:paint-settled|encoder-invoked|encoder-settled)$/u.test(name)&&
+       boundary.paintMarkCalls.length<8)boundary.paintMarkCalls.push(name);
+    return marked;
+   };
    if(holdHeader){
     boundary.headerFaultArmed=true;
     const schedule=window.setTimeout;
@@ -191,8 +200,7 @@ try{
  assert.deepEqual(boundary.postErrors,[]);
  assert.deepEqual(await page.evaluate(()=>window.coldDiagnostic.rawPort),
   badMagic?['unavailable']:['reading','text','figures','render','preview']);
- assert.deepEqual(await frame.evaluate(()=>performance.getEntriesByType('mark')
-  .filter(m=>m.name.startsWith('sop-page-focus:')).map(m=>m.name)),
+ assert.deepEqual(boundary.paintMarkCalls,
   badMagic?[]:['sop-page-focus:paint-settled','sop-page-focus:encoder-invoked','sop-page-focus:encoder-settled']);
  assert.deepEqual(await page.evaluate(()=>window.coldTrace),badMagic?[[2,'unavailable']]:[[2,'reading'],[2,'text'],[2,'figures'],[2,'render'],[2,'preview']]);
  assert.equal(result.page,2);
