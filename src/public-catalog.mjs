@@ -81,6 +81,7 @@ const localPair=/(?<![A-Z0-9-])(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(?:(\d{2,4})[
 export function applyCatalogFacts(original,sections,records){
  const out=new Map(original);
  Object.defineProperty(out,'conflicts',{value:new Set(original.conflicts??[])});
+ Object.defineProperty(out,'identityBySku',{value:new Map(original.identityBySku??[])});
  const foamtec=sections.slice(0,3).some(s=>s.units.some(u=>/\b(?:foamtec international|foamtecintlwcc\.com)\b/i.test(u.text)));
  if(!foamtec)return out;
  const observations=new Map();

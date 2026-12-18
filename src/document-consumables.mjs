@@ -51,10 +51,11 @@ export function deriveConsumableTerms(sections){
   if(present&&(present.family!==canonical(verified)||present.grit&&gritOf(verified)&&present.grit!==gritOf(verified))){
    known.delete(key);conflicts.add(key);continue;
   }
-  const label=cleaningTool(verified);if(label)known.set(key,{display:label+'（'+key.toUpperCase()+'）'});
+  const label=cleaningTool(verified);if(label)known.set(key,{family:canonical(verified),grit:gritOf(verified),display:label+'（'+key.toUpperCase()+'）'});
  }
  const terms=new Map([...known].map(([key,v])=>[key,v.display]));
  Object.defineProperty(terms,'conflicts',{value:conflicts});
+ Object.defineProperty(terms,'identityBySku',{value:new Map(known)});
  return terms;
 }
 
