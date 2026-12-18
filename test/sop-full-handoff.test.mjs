@@ -46,21 +46,23 @@ test('page focus is separately negotiated and never silently accepted by the old
  assert.equal(await acceptedFullSopOpen({...focused,ports:[channel.port1],data:{...focused.data,file:new File(['%PDF!'],'not-a-pdf',{type:'application/pdf'})}},{...settings,pageFocus:true}),false);
 });
 
-test('cold header recovery finishes bounded and never admits anything except the original five bytes',async()=>{
+test('cold header starts only an independent exact five-byte binary read, and wrong media cannot use text',async()=>{
  const original=new TextEncoder().encode('%PDF-').buffer;
  const changed=new TextEncoder().encode('%PDF!').buffer;
+ const short=new TextEncoder().encode('%PDF').buffer;
  const stuck=()=>new Promise(()=>{});
- const options={recoverHeader:true,textTimeout:5,bytesTimeout:5};
- let byteReads=0,sliceArgs=null;
- const simulated=(text,bytes)=>({slice(...args){sliceArgs=args;return {text,arrayBuffer(){byteReads++;return bytes();}};}});
- assert.equal(await acceptedFullSopFile(simulated(async()=>'%PDF-',async()=>original),options),true);
- assert.equal(byteReads,0);
- assert.deepEqual(sliceArgs,[0,5]);
+ const options={recoverHeader:true,headerTimeout:5};
+ let binaryReads=0,textReads=0,sliceArgs=null;
+ const simulated=(text,bytes)=>({slice(...args){sliceArgs=args;return {text(){textReads++;return text();},
+  arrayBuffer(){binaryReads++;return bytes();}};}});
  assert.equal(await acceptedFullSopFile(simulated(stuck,async()=>original),options),true);
- assert.equal(await acceptedFullSopFile(simulated(stuck,async()=>changed),options),false);
- assert.equal(await acceptedFullSopFile(simulated(stuck,stuck),options),false);
- assert.equal(await acceptedFullSopFile(simulated(async()=>'%PDF!',async()=>original),options),false);
- assert.equal(byteReads,3,'definite malformed text never uses alternate API');
+ assert.equal(binaryReads,1);
+ assert.deepEqual(sliceArgs,[0,5]);
+ assert.equal(await acceptedFullSopFile(simulated(async()=>'%PDF-',async()=>changed),options),false);
+ assert.equal(await acceptedFullSopFile(simulated(async()=>'%PDF-',async()=>short),options),false);
+ assert.equal(await acceptedFullSopFile(simulated(async()=>'%PDF-',stuck),options),false);
+ assert.equal(await acceptedFullSopFile(simulated(async()=>'%PDF-',async()=>{throw Error('local read failure');}),options),false);
+ assert.equal(textReads,0,'a healthy, malformed, stalled or failed binary read cannot be overridden by the textual decoder');
 });
 
 test('a pending header admits no duplicate; unsuccessful authorization does not consume next valid open',()=>{

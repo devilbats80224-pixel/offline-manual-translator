@@ -7,6 +7,7 @@ import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 
 const ios=process.argv[2]==='ios-webkit';
 const holdHeader=process.env.SOP_TEST_STALL_HEADER==='1';
+const badMagic=process.env.SOP_TEST_BAD_COLD_MAGIC==='1';
 const raw=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','utf8');
 const html=Buffer.from(raw.includes('data-sop-full-bridge="v1"')?raw:localFullSopBundle(raw));
 const cut=html.indexOf('<script type="application/octet-stream" data-translation-worker>');
@@ -33,10 +34,24 @@ try{
  const ctx=await browser.newContext({...devices[ios?'iPhone 13':'Pixel 7'],serviceWorkers:'block'});
  const outside=[];
  await ctx.route(/^https?:/u,r=>new URL(r.request().url()).origin===base&&r.request().method()==='GET'?r.continue():(outside.push(r.request().method()),r.abort()));
- await ctx.addInitScript(({bytes,holdHeader})=>{
+ await ctx.addInitScript(({bytes,holdHeader,badMagic})=>{
   if(location.pathname.startsWith('/offline-manual-translator/')){
    window.processedPages=[];window.persistentWrites=0;
-   const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],out:[],postErrors:[]};
+   const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],binaryHeaderReads:[],stalledHeaderTimers:0,out:[],postErrors:[]};
+   if(holdHeader){
+    boundary.headerFaultArmed=true;
+    const schedule=window.setTimeout;
+    window.setTimeout=function(fn,interval,...args){
+     if(interval===450&&boundary.headerReads[0]?.state==='fixture-stalled'){
+      boundary.stalledHeaderTimers++;return 0;
+     }
+     // The old code scheduled its recovery before starting the text read.
+     if(interval===450&&boundary.binaryHeaderReads.length===0){
+      boundary.stalledHeaderTimers++;return 0;
+     }
+     return schedule.call(this,fn,interval,...args);
+    };
+   }
    addEventListener('message',e=>{
     if(e.data?.type!=='sop:full-open:v1'||boundary.arrivals.length>=3)return;
     const file=e.data.file;
@@ -55,6 +70,15 @@ try{
     if(this.size===5&&boundary.headerReads.length<3){
      const record={state:'started'};boundary.headerReads.push(record);
      result.then(value=>{record.state=value==='%PDF-'?'accepted':'unexpected';},()=>{record.state='rejected';});
+    }
+    return result;
+   };
+   const originalBytes=Blob.prototype.arrayBuffer;
+   Blob.prototype.arrayBuffer=function(...args){
+    const result=originalBytes.apply(this,args);
+    if(this.size===5&&boundary.binaryHeaderReads.length<3){
+     const entry={state:'started'};boundary.binaryHeaderReads.push(entry);
+     result.then(bytes=>{entry.state=bytes.byteLength===5?'read':'unexpected-size';},()=>{entry.state='rejected';});
     }
     return result;
    };
@@ -109,7 +133,9 @@ try{
      }
     }
    };
-   const file=new File([new Uint8Array(bytes)],'synthetic-ocr-tail.pdf',{type:'application/pdf'});
+   const payload=new Uint8Array(bytes);
+   if(badMagic)payload[4]=0x21;
+   const file=new File([payload],'synthetic-ocr-tail.pdf',{type:'application/pdf'});
    try{
     const packet={type:'sop:full-open:v1',mode:'page-focus',nonce:e.data.nonce,id,file,page};
     frame.contentWindow.postMessage(packet,location.origin,[port2]);
@@ -117,7 +143,7 @@ try{
 
    }catch(e){window.coldDiagnostic.parentSend=e.name;}
   });
- },{bytes:file,holdHeader});
+ },{bytes:file,holdHeader,badMagic});
  const page=await ctx.newPage();
  const errors=[];
  page.on('pageerror',e=>{if(errors.length<8)errors.push(e.name);});
@@ -130,7 +156,7 @@ try{
   window.coldDiagnostic.mounted=true;document.body.append(iframe);
  });
  try{
-  if(holdHeader)await expect.poll(()=>page.evaluate(()=>window.coldTrace?.[0]?.[1]??window.coldResult.phase),{timeout:8000}).toBe('reading');
+  if(holdHeader&&!badMagic)await expect.poll(()=>page.evaluate(()=>window.coldTrace?.[0]?.[1]??window.coldResult.phase),{timeout:8000}).toBe('reading');
   await expect.poll(()=>page.evaluate(()=>window.coldResult.phase),{timeout:55000}).toMatch(/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
  }catch(e){
   const parent=await page.evaluate(()=>window.coldDiagnostic).catch(()=>null);
@@ -143,20 +169,22 @@ try{
  }
  const result=await page.evaluate(()=>window.coldResult);
  if(process.env.SOP_TEST_BOUNDARY_PROBE==='1')console.log(JSON.stringify({stage:'SOP boundary success',parent:await page.evaluate(()=>window.coldDiagnostic),child:await page.frames().find(f=>f.url().includes('/sop-full.html')).evaluate(()=>window.pageFocusBoundary)}));
- assert.equal(result.phase,'preview',JSON.stringify(result));
+ assert.equal(result.phase,badMagic?'unavailable':'preview',JSON.stringify(result));
  const frame=page.frames().find(f=>f.url().includes('sop-full.html'));
- assert.deepEqual(await frame.evaluate(()=>window.processedPages),[2],'other pages must not enter translation or image recognition');
+ assert.deepEqual(await frame.evaluate(()=>window.processedPages),badMagic?[]:[2],'other pages must not enter translation or image recognition');
  assert.equal(await frame.evaluate(()=>window.persistentWrites),0);
  const boundary=await frame.evaluate(()=>window.pageFocusBoundary);
  assert.equal(boundary.arrivals.length,1,'Exercise one transfer as in the deployed SOP, not three competing transfers.');
  assert.deepEqual(boundary.arrivals.map(x=>x.portCount),[1]);
- assert.equal(boundary.headerReads.length,1);
- assert.equal(boundary.headerReads[0]?.state,holdHeader?'fixture-stalled':'accepted');
+ assert.equal(boundary.headerFaultArmed===true,holdHeader);
+ assert.deepEqual(boundary.headerReads,[],'the cold path must not wait on the text decoder');
+ assert.deepEqual(boundary.binaryHeaderReads,[{state:'read'}]);
+ assert.equal(boundary.stalledHeaderTimers,0,'there should be no timer-triggered fallback dependency');
  assert.deepEqual(boundary.postErrors,[]);
- assert.deepEqual(await page.evaluate(()=>window.coldTrace),[[2,'reading'],[2,'text'],[2,'figures'],[2,'render'],[2,'preview']]);
+ assert.deepEqual(await page.evaluate(()=>window.coldTrace),badMagic?[[2,'unavailable']]:[[2,'reading'],[2,'text'],[2,'figures'],[2,'render'],[2,'preview']]);
  assert.equal(result.page,2);
- assert.equal(result.tileType,'image/png');
- assert.ok(result.tileBytes>0);
+ assert.equal(result.tileType,badMagic?undefined:'image/png');
+ assert.ok(badMagic?result.tileBytes===0:result.tileBytes>0);
  assert.deepEqual(outside,[]);
  console.log(JSON.stringify({profile:ios?'ios-webkit':'android-chromium',scope:"selected-page-only",outside:0,result}));
 }finally{body?.destroy();await browser?.close();server.closeAllConnections();server.close();}
