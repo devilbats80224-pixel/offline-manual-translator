@@ -99,7 +99,11 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  if(cured)return '去除已固化的 '+cured[1]+(cured[2]?'（接續第 '+cured[2]+' 頁）':'')+'：';
  if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
  if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT|[A-Z])[.]?$/u.test(t))return text;
- if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';
+ // Reference footers and maintenance headings are reusable across manuals,
+ // not arbitrary substitutions inside directions or compound statements.
+ if(/^(?:This|The)\s+Document(?:\s+is)?\s+For\s+Reference\s+Only[.!]?$/iu.test(t))return '本文件僅供參考';
+ const finalWipeHeading=maintenanceContext&&t.match(/^Final\s+(?:(IPA)\s+)?Wipe\s+Procedure\s*:?$/iu);
+ if(finalWipeHeading)return finalWipeHeading[1]?'最後用 '+finalWipeHeading[1]+' 擦拭的流程：':'最後擦拭流程：';
  if(/^NOTE\s*[:.]?$/iu.test(t))return '備註：';
  if(/^applied materials®?\*?\s+endura\b(?:®\*?|\*)?\s+pvd$/iu.test(t))return '應用材料（Applied Materials） Endura'+(/endura®/iu.test(t)?'®':'')+' PVD';
  const header=t.match(/^AMAT\s+ENDURA(®\*?|\*)?\s+((?:degas|preclean)\s+chamber)\s+PM\s+PROCEDURE(?:\s*\(CONT[’']?D\))?\s*:\s*$/iu);
