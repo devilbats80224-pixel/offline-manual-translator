@@ -1,3 +1,4 @@
+import {readVerifiedSingleDirectionWipe} from './verified-maintenance-phrases.mjs';
 import {verifiedAlignmentMarkLocation} from './alignment-mark-location-role.mjs';
 import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {visualInspectionWipeOrder,verifiedVisualInspectionWipeOrder} from './visual-inspection-wipe-order.mjs';
@@ -356,13 +357,15 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     const result='見圖 '+immutableIds(linkAddress[2]);
     return {text:(linkAddress[1]?'（'+result+'）':result)+(linkAddress[4]?'。':''),caution,review:false,untranslated:false};
   }
+  const slotWipe=readVerifiedSingleDirectionWipe(source,fromPage||documentMaintenanceContext);
+  if(slotWipe)return {text:slotWipe,caution:true,review:false,verifiedProcedure:true};
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
     const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
-    return {text:source,caution,review:true,untranslated:true};
+    return {text:source,caution,review:true,untranslated:true,...(body.issue?{issue:body.issue}:{})};
   }
   const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
   if(caption){
@@ -372,7 +375,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }
-    return {text:source,caution,review:true,untranslated:true};
+    return {text:source,caution,review:true,untranslated:true,...(body.issue?{issue:body.issue}:{})};
   }
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
   if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};

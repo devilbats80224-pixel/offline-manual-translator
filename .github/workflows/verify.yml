@@ -118,7 +118,7 @@ jobs:
       - name: Run cold canonical PDF reuse and bounded recovery
         id: browser
         if: matrix.lane == 'all' || matrix.lane == 'render'
-        run: set -o pipefail; (node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs) 2>&1 | tee browser-summary.log
+        run: set -o pipefail; (node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs && node test/pdf-sku-white-knockout-browser.mjs) 2>&1 | tee browser-summary.log
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
         if: matrix.lane == 'all' || matrix.lane == 'render'

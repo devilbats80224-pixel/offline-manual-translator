@@ -263,3 +263,28 @@ test('separate the kit identifier row from the first listed consumable; preserve
  assert.equal(pdfKitSkuPlan([rule],line,kit,'料號：HT4500 – AMTDPS2')?.code,'HT4500 – AMTDPS2');
  assert.equal(pdfKitSkuPlan([rule],line,kit,'料號：HT4500-AMTDPS2'),null,'the printed spacing and dash are not substitutes');
 });
+
+test('detach an exact SKU rule across only a neutral text reset, not unrelated paint',async()=>{
+ const {pdfVectorMarks}=await import('../src/pdf-style.mjs');
+ const O={fill:1,constructPath:2,showText:3,endText:4,beginText:5,setTextMatrix:6,setFillRGBColor:7,setCharSpacing:8};
+ const l=130,r=171,b=316,t=316.75,y=318;
+ const argsArray=[['#0070c0'],[[...'HT4754'].map(unicode=>({unicode}))],null,[O.fill,[[0,l,b,1,r,b,1,r,t,1,l,t,4]],[l,b,r,t]],null,['#000000'],[0],[[12,0,0,12,r,y]]];
+ const fnArray=[7,3,4,2,5,7,8,6];
+ assert.equal(pdfVectorMarks({fnArray,argsArray},O)[0].boundSku?.code,'HT4754');
+ for(const [i,replacement] of [[5,['#aa4100']],[6,[.25]],[7,[[12,0,0,12,r+6,y]]]]){
+  const changed=argsArray.map((a,n)=>i===n?replacement:a);
+  assert.equal(pdfVectorMarks({fnArray,argsArray:changed},O)[0].boundSku,undefined);
+ }
+});
+
+test('old SKU knockout only permits a changed mark over proven opaque white',async()=>{
+ const {isOpaqueWhiteMarkKnockout}=await import('../src/pdf-style.mjs');
+ const before=new Uint8ClampedArray([5,14,120,255,255,255,255,255]);
+ const white=new Uint8ClampedArray(8).fill(255);
+ assert.ok(isOpaqueWhiteMarkKnockout(before,white));
+ assert.equal(isOpaqueWhiteMarkKnockout(white,white),false);
+ const tinted=white.slice();tinted[0]=253;
+ assert.equal(isOpaqueWhiteMarkKnockout(before,tinted),false);
+ const transparent=white.slice();transparent[3]=0;
+ assert.equal(isOpaqueWhiteMarkKnockout(before,transparent),false);
+});

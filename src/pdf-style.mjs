@@ -214,17 +214,22 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
   // PDF.js may coalesce differently colored glyphs in getTextContent. A
   // separate exact SKU showText immediately followed by its same-color thin
   // rule and a restart at the rule's right edge supplies a geometric anchor.
-  const matrix=argsArray[i+2]?.[0],glyphs=argsArray[i-2]?.[0];
+  // A producer can explicitly restore black and zero character spacing
+  // before moving to the next text run. Neither op paints or moves pixels.
+  const neutralRestart=fnArray[i+2]===ops.setFillRGBColor&&argsArray[i+2]?.[0]==='#000000'
+    &&fnArray[i+3]===ops.setCharSpacing&&argsArray[i+3]?.[0]===0;
+  const restart=i+(neutralRestart?4:2);
+  const matrix=argsArray[restart]?.[0],glyphs=argsArray[i-2]?.[0];
   const [red,green,blue]=ink.match(/[a-f0-9]{2}/giu).map(x=>parseInt(x,16));
   if(draw===ops.fill&&blue>red+48&&blue>green+20&&t-b<=2
      &&fnArray[i-2]===ops.showText&&fnArray[i-1]===ops.endText
-     &&fnArray[i+1]===ops.beginText&&fnArray[i+2]===ops.setTextMatrix
+     &&fnArray[i+1]===ops.beginText&&fnArray[restart]===ops.setTextMatrix
      &&matrix?.length===6&&matrix[1]===0&&matrix[2]===0&&matrix[3]>0
      &&Math.abs(matrix[4]-r)<=.6&&matrix[5]-t>=.15&&matrix[5]-b<=matrix[3]*.32
      &&Array.isArray(glyphs)&&glyphs.every(g=>typeof g==='number'||/^[A-Z0-9-]$/u.test(g?.unicode??''))){
     const code=glyphs.map(g=>g?.unicode??'').join('');
     if(/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code))
-      mark.boundSku={code,baseY:matrix[5]*m[3]+m[5]};
+      mark.boundSku={code,...(neutralRestart?{pathIndex:i}:{}),baseY:matrix[5]*m[3]+m[5]};
   }
   marks.push(mark);
  }
@@ -296,4 +301,15 @@ export function pdfInlineSkuMarks(marks,runs,line,translation){
 export function pdfSkuMarkOverlapsAnnotation({mark,provenCombined,baseY},rect,height){
  return Math.min(rect[2],mark.box[2])>Math.max(rect[0],mark.box[0])&&
    Math.min(rect[3],provenCombined?baseY+height:mark.box[3])>Math.max(rect[1],mark.box[1]);
+}
+
+// Only use a larger knockout on unambiguously opaque paper.
+export function isOpaqueWhiteMarkKnockout(painted,clean){
+ if(!painted?.length||painted.length!==clean?.length||painted.length%4!==0)return false;
+ let changed=false;
+ for(let i=0;i<clean.length;i++){
+  if(clean[i]!==255||i%4===3&&painted[i]!==255)return false;
+  changed ||= painted[i]!==clean[i];
+ }
+ return changed;
 }
