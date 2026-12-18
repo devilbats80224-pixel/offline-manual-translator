@@ -10,9 +10,11 @@ test('an OCR label with translated text remains pending when no verified placeme
  assert.equal(result(safe,translation,false),'unverified');
  assert.equal(result({...safe,box:null}),'anchor-blocked');
 });
-test('the 13th trusted placement is deferred rather than invisible or counted as replaced',()=>{
+test('the 13th candidate can be attempted; the 25th is explicitly deferred',()=>{
  assert.equal(result(safe,translation,true,11),'candidate');
- assert.equal(result(safe,translation,true,12),'budget-deferred');
+ assert.equal(result(safe,translation,true,12),'candidate');
+ assert.equal(result(safe,translation,true,23),'candidate');
+ assert.equal(result(safe,translation,true,24),'budget-deferred');
 });
 test('untouched identifiers do not count as missed translation and explicit reading-only labels do',()=>{
  assert.equal(result({...safe,kind:'reference'}, {text:'RE-12'}),'retained-reference');
@@ -34,4 +36,13 @@ test('moved figures, rotated pages and outside boxes cannot disappear from the p
   assert.equal(record.page,2);
   assert.equal(record.translation,'清潔導引板');
  }
+});
+
+test('deferred OCR candidates remain a distinct validated draft status',async()=>{
+ const {readReceipt}=await import('../src/workspace.mjs');
+ const lines=Array(24).fill('TEST'),result=Array(24).fill('測試');
+ const section={label:'PDF 第 1 頁 · 圖片辨識待校（25 段）',lines,result,labelBoxes:lines.map((_,i)=>({i,box:safe.box,figure})),imageReview:{images:1,labels:25,uncertain:0,untranslated:0,deferred:1}};
+ const [q]=readReceipt([section]);assert.equal(q.labelBoxes.length,24);
+ assert.throws(()=>readReceipt([{...section,labelBoxes:[...section.labelBoxes,section.labelBoxes[0]]}]));
+ assert.match(review.imageReviewNotice(review.imageReviewReport([q])),/超出排版候選上限/);
 });

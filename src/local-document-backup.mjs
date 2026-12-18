@@ -16,7 +16,7 @@ export function backupDocumentDTO(r){
  const images=readReceipt(r.images);
  const repairs=repairNotes(r.repairs??[],Math.max(body.length,images.length));
  check(body.length+images.length>0,'備份不接受空白紀錄。');
- const flagged=[...body,...images].some(q=>q.review||q.caution||q.unresolved?.some(Boolean)||[q.imageReview?.uncertain,q.imageReview?.untranslated,q.imageReview?.unplaced].some(x=>x>0));
+ const flagged=[...body,...images].some(q=>q.review||q.caution||q.unresolved?.some(Boolean)||[q.imageReview?.uncertain,q.imageReview?.untranslated,q.imageReview?.unplaced,q.imageReview?.deferred].some(x=>x>0));
  const layout=r.layout.map(q=>{
   check(q&&string(q.state,1024),'無效的排版紀錄。');
   const out={state:q.state};
