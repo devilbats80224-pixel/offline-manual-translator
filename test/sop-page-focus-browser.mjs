@@ -64,7 +64,7 @@ try{
    addEventListener('message',e=>{
     if(e.data?.type!=='sop:full-open:v1'||boundary.arrivals.length>=3)return;
     const file=e.data.file;
-    boundary.arrivals.push({parentMatch:e.source===window.parent,originMatch:e.origin===location.origin,
+    boundary.arrivals.push({atMs:Math.round(performance.timeOrigin+performance.now()),parentMatch:e.source===window.parent,originMatch:e.origin===location.origin,
      modeMatch:e.data.mode==='page-focus',nonceMatch:window.parent.coldReadyNonce===e.data.nonce,portCount:e.ports.length,fileBrand:file instanceof File,
      mimeMatch:file?.type==='application/pdf',bounded:typeof file?.size==='number'&&file.size>=5&&file.size<125*1024*1024});
    });
@@ -96,7 +96,7 @@ try{
     if(packet?.type!=='sop:page-focus:v1')return post.call(this,packet,...rest);
     try{
      const result=post.call(this,packet,...rest);
-     if(boundary.out.length<8)boundary.out.push({phase:packet.phase,ready:document.readyState});
+     if(boundary.out.length<8)boundary.out.push({phase:packet.phase,ready:document.readyState,atMs:Math.round(performance.timeOrigin+performance.now())});
      return result;
     }catch(e){if(boundary.postErrors.length<4)boundary.postErrors.push(e.name);throw e;}
    };
@@ -130,6 +130,7 @@ try{
    window.coldDiagnostic.parentSend='open';
    window.coldDiagnostic.loadedBeforeSend=window.coldDiagnostic.loaded;
    const started=performance.now();
+   window.coldDiagnostic.dispatchedAtMs=Math.round(performance.timeOrigin+started);
    port1.addEventListener('message',({data})=>{
     const stages=['reading','text','figures','render','preview','unavailable'];
     if(window.coldDiagnostic.rawPort.length<8)window.coldDiagnostic.rawPort.push(
@@ -169,13 +170,14 @@ try{
   const iframe=document.createElement('iframe');
   iframe.title='translation';iframe.src='/offline-manual-translator/sop-full.html?sopPageFocus=1';
   iframe.addEventListener('load',()=>{window.coldDiagnostic.loaded=true;},{once:true});
+  window.coldDiagnostic.mountedAtMs=Math.round(performance.timeOrigin+performance.now());
   window.coldDiagnostic.mounted=true;document.body.append(iframe);
  });
  try{
   if(holdHeader&&!badMagic)await expect.poll(()=>page.evaluate(()=>window.coldTrace?.[0]?.[1]??window.coldResult.phase),{timeout:8000}).toBe('reading');
   await expect.poll(()=>page.evaluate(()=>window.coldResult.phase),{timeout:55000}).toMatch(/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
  }catch(e){
-  const parent=await page.evaluate(()=>window.coldDiagnostic).catch(()=>null);
+  const parent=await page.evaluate(()=>JSON.stringify({...window.coldDiagnostic,observedAtMs:Math.round(performance.timeOrigin+performance.now())})).then(JSON.parse).catch(()=>null);
   const f=page.frames().find(x=>x.url().includes('/sop-full.html'));
   const child=await f?.evaluate(()=>({ready:document.readyState,full:document.documentElement.dataset.sopFullBridge==='v1',
     statusNode:!!document.querySelector('#status'),observer:typeof window.persistentWrites==='number',
