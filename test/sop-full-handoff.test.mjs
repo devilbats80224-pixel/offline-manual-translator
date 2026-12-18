@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {acceptedFullSopOpen,acceptedFullSopFile,fullSopNavigation} from '../src/sop-full-handoff.mjs';
+import {acceptedFullSopOpen,acceptedFullSopFile,createFullSopOpenGate,fullSopNavigation} from '../src/sop-full-handoff.mjs';
 import {localSopBundle,localFullSopBundle} from '../scripts/stage-pages.mjs';
 const origin='http://127.0.0.1:8642', nonce='c'.repeat(32), id='d'.repeat(32);
 const parent={location:{pathname:'/sop-browser/'}};
@@ -61,4 +61,16 @@ test('cold header recovery finishes bounded and never admits anything except the
  assert.equal(await acceptedFullSopFile(simulated(stuck,stuck),options),false);
  assert.equal(await acceptedFullSopFile(simulated(async()=>'%PDF!',async()=>original),options),false);
  assert.equal(byteReads,3,'definite malformed text never uses alternate API');
+});
+
+test('a pending header admits no duplicate; unsuccessful authorization does not consume next valid open',()=>{
+ const opening=createFullSopOpenGate();
+ assert.equal(opening.begin(),true);
+ assert.equal(opening.begin(),false,'a duplicate cannot read bytes or replace port during validation');
+ opening.end();
+ assert.equal(opening.begin(),true,'a failed authentication did not consume the iframe');
+ opening.consume();
+ assert.equal(opening.begin(),false);
+ opening.end();
+ assert.equal(opening.begin(),false,'once accepted, even after async finalization no second port can open this iframe');
 });

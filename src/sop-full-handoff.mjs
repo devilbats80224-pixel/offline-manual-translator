@@ -5,6 +5,16 @@ export function fullSopParent(parent,origin){
  try{return validSopParent(parent.location.origin??origin,origin)&&/^\/sop-browser\/(?:index\.html)?$/u.test(parent.location.pathname);}
  catch{return false;}
 }
+// Only one request may own the asynchronous header read. An invalid request
+// releases the reservation; accepting a request consumes this iframe session.
+export function createFullSopOpenGate(){
+ let active=false,used=false;
+ return {
+  begin(){if(active||used)return false;active=true;return true;},
+  consume(){if(active)used=true;},
+  end(){active=false;}
+ };
+}
 export function acceptedFullSopEnvelope(e,{parent,origin,nonce,localOnly,regionOnly=false,pageFocus=false}){
  const d=e.data;
  return Boolean(localOnly&&e.origin===origin&&e.source===parent&&fullSopParent(parent,origin)&&

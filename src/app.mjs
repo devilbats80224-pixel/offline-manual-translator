@@ -5,7 +5,7 @@ import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.m
 import {chooseLocalBackupDirectory,flushFolderRemovals,makeLocalBackup,openBackupFolderPreference,selectBackupRestore} from './local-document-backup.mjs';
 import {inflateHistory,openDocumentHistory} from './document-history.mjs';
 import {createDurableMemory,indexedMemoryIO} from './local-durable-memory.mjs';
-import {acceptedFullSopEnvelope,acceptedFullSopFile,fullSopNavigation,fullSopParent} from './sop-full-handoff.mjs';
+import {acceptedFullSopEnvelope,acceptedFullSopFile,createFullSopOpenGate,fullSopNavigation,fullSopParent} from './sop-full-handoff.mjs';
 import {createSopWarmRegion,clipSopWarmRegion} from './sop-warm-region.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
@@ -1596,10 +1596,10 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
  const regionOnly=!__LITE__&&document.documentElement.dataset.sopRegionBridge==='verified-v1'&&new URLSearchParams(location.search).get('sopRegion')==='1';
  const pageFocus=document.documentElement.dataset.sopRegionBridge==='verified-v1'&&new URLSearchParams(location.search).get('sopPageFocus')==='1';
- let pending=false,consumed=false,port,job,regionDoc,ended=false;
+ const opening=createFullSopOpenGate();
+ let port,job,regionDoc,ended=false;
  window.addEventListener('message',async event=>{
-  if(pending||consumed||jobs.length||loading||running||event.source!==window.parent||event.origin!==location.origin)return;
-  pending=true;
+  if(jobs.length||loading||running||event.source!==window.parent||event.origin!==location.origin||!opening.begin())return;
   try{
    if(!acceptedFullSopEnvelope(event,{parent:window.parent,origin:location.origin,nonce,localOnly:fullSopOffline,regionOnly,pageFocus}))return;
    const focusRequest=event.data.mode==='page-focus';
@@ -1609,7 +1609,7 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
     return;
    }
    if(ended||jobs.length||loading||running)return;
-   consumed=true;port=event.ports[0];
+   opening.consume();port=event.ports[0];
    const {id,file,page}=event.data;
    if(event.data.mode==='page-focus'){
     const send=(phase,fields={})=>{if(!ended)port.postMessage({type:'sop:page-focus:v1',id,page,phase,...fields});};
@@ -1672,7 +1672,7 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
    else showFullSopPage(job);
    port.postMessage({type:'sop:full-accepted:v1',id});
   }catch{if(port&&!ended)port.postMessage(event.data?.mode==='page-focus'?{type:'sop:page-focus:v1',id:event.data.id,page:event.data.page,phase:'unavailable'}:{type:'sop:full-error:v1',id:event.data?.id});}
-  finally{pending=false;}
+  finally{opening.end();}
  });
  window.addEventListener('pagehide',()=>{ended=true;if(pageFocus){cancelled=true;halt?.abort();}port?.close();void regionDoc?.close();},{once:true});
  window.parent.postMessage({type:'sop:full-ready:v1',nonce,...(pageFocus?{pageFocus:sopPageFocus}:{}),...(regionOnly?{regions:'verified-region-render:v1'}:{})},location.origin);

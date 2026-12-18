@@ -36,7 +36,7 @@ try{
  await ctx.addInitScript(({bytes,holdHeader})=>{
   if(location.pathname.startsWith('/offline-manual-translator/')){
    window.processedPages=[];window.persistentWrites=0;
-   const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],out:[]};
+   const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],out:[],postErrors:[]};
    addEventListener('message',e=>{
     if(e.data?.type!=='sop:full-open:v1'||boundary.arrivals.length>=3)return;
     const file=e.data.file;
@@ -60,8 +60,12 @@ try{
    };
    const post=MessagePort.prototype.postMessage;
    MessagePort.prototype.postMessage=function(packet,...rest){
-    if(packet?.type==='sop:page-focus:v1'&&boundary.out.length<8)boundary.out.push(packet.phase);
-    return post.call(this,packet,...rest);
+    if(packet?.type!=='sop:page-focus:v1')return post.call(this,packet,...rest);
+    try{
+     const result=post.call(this,packet,...rest);
+     if(boundary.out.length<8)boundary.out.push({phase:packet.phase,ready:document.readyState});
+     return result;
+    }catch(e){if(boundary.postErrors.length<4)boundary.postErrors.push(e.name);throw e;}
    };
    const put=Storage.prototype.setItem;
    Storage.prototype.setItem=function(...args){window.persistentWrites++;return put.apply(this,args);};
@@ -91,6 +95,7 @@ try{
    window.coldRequestPort?.close();window.coldRequestPort=port1;
    window.coldReadyNonce=e.data.nonce;
    window.coldDiagnostic.parentSend='open';
+   window.coldDiagnostic.loadedBeforeSend=window.coldDiagnostic.loaded;
    const started=performance.now();
    port1.onmessageerror=()=>{window.coldDiagnostic.parentPortMessageError=true;};
    port1.onmessage=({data})=>{
@@ -101,7 +106,6 @@ try{
      window.coldResult={phase:data.phase,page:data.page,incomplete:data.incomplete,tileType:data.blob?.type,tileBytes:data.blob?.size??0};
      if(data.phase==='preview'||data.phase==='unavailable'){
       window.coldRequestPort?.close();window.coldRequestPort=null;
-      window.coldDuplicatePort?.close();window.coldDuplicatePort=null;
      }
     }
    };
@@ -110,15 +114,7 @@ try{
     const packet={type:'sop:full-open:v1',mode:'page-focus',nonce:e.data.nonce,id,file,page};
     frame.contentWindow.postMessage(packet,location.origin,[port2]);
     window.coldDiagnostic.parentSend='posted';
-    if(holdHeader){
-     // Deliver another correct-looking packet while the first magic read is
-     // pending. Neither the extra port nor the missing-port version can own it.
-     const duplicate=new MessageChannel();
-     window.coldDuplicatePort=duplicate.port1;window.coldDiagnostic.duplicateResponses=0;
-     duplicate.port1.onmessage=()=>{window.coldDiagnostic.duplicateResponses++;};
-     frame.contentWindow.postMessage({...packet,id:'1123456789abcdef0123456789abcdef'},location.origin,[duplicate.port2]);
-     frame.contentWindow.postMessage({...packet,id:'2123456789abcdef0123456789abcdef'},location.origin);
-    }
+
    }catch(e){window.coldDiagnostic.parentSend=e.name;}
   });
  },{bytes:file,holdHeader});
@@ -151,12 +147,12 @@ try{
  const frame=page.frames().find(f=>f.url().includes('sop-full.html'));
  assert.deepEqual(await frame.evaluate(()=>window.processedPages),[2],'other pages must not enter translation or image recognition');
  assert.equal(await frame.evaluate(()=>window.persistentWrites),0);
- if(holdHeader){
-  const boundary=await frame.evaluate(()=>window.pageFocusBoundary);
-  assert.equal(boundary.headerReads[0]?.state,'fixture-stalled');
-  assert.equal(boundary.headerReads.length,1,'duplicate and missing ports cannot start another header read');
-  assert.equal(await page.evaluate(()=>window.coldDiagnostic.duplicateResponses),0,'only the active authenticated channel may receive output');
- }
+ const boundary=await frame.evaluate(()=>window.pageFocusBoundary);
+ assert.equal(boundary.arrivals.length,1,'Exercise one transfer as in the deployed SOP, not three competing transfers.');
+ assert.deepEqual(boundary.arrivals.map(x=>x.portCount),[1]);
+ assert.equal(boundary.headerReads.length,1);
+ assert.equal(boundary.headerReads[0]?.state,holdHeader?'fixture-stalled':'accepted');
+ assert.deepEqual(boundary.postErrors,[]);
  assert.deepEqual(await page.evaluate(()=>window.coldTrace),[[2,'reading'],[2,'text'],[2,'figures'],[2,'render'],[2,'preview']]);
  assert.equal(result.page,2);
  assert.equal(result.tileType,'image/png');
