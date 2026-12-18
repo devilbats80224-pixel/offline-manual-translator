@@ -26,13 +26,32 @@ const pair=/(?<![A-Za-z0-9-])([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})[\t ]+((?:\d+ Gri
 const ids=/(?<![A-Za-z0-9-])[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}(?![A-Za-z0-9-])/giu;
 const canonical=s=>s.toLowerCase().replace(/[®™]/gu,'').replace(/^\d+\s+grit\s+/u,'').replace(/(?:swabs|wipers|wipes)$/u,x=>x.slice(0,-1)).replace(/\s+/gu,' ');
 const gritOf=x=>x.match(/^(\d+)\s+grit\b/iu)?.[1];
+// A printed kit heading may establish that the space-separated ID in its
+// instructions is one identifier, never a standalone SKU for each component.
+const kitHeading=/^Products[ \t]+([A-Z]{2,8}\d[A-Z0-9]{0,12})-([A-Z]{2,8}\d[A-Z0-9]{0,12}):$/iu;
+const reverseGrit=/^(?:[•*▪][ \t]*)?([A-Z]{2,8}\d[A-Z0-9-]{0,20}):[ \t]+(Diamond Scrub(?:PAD|BELT)[®™]?)[ \t]+(\d{2,4})[ \t]+Grit$/iu;
+function partOfPrintedKit(source,index,token,kits){
+ const starts=kits?.get(token.toLowerCase());
+ if(!starts)return false;
+ const prefix=source.slice(0,index).match(/(?<![A-Za-z0-9-])([A-Z]{2,8}\d[A-Z0-9]{0,12})[ \t]+$/iu)?.[1];
+ return prefix!==undefined&&starts.has(prefix.toLowerCase());
+}
 export function deriveConsumableTerms(sections){
- const known=new Map(),conflicts=new Set(),seen=new Set();
+ const known=new Map(),conflicts=new Set(),seen=new Set(),kits=new Map(),reverseSpecs=new Map();
+ for(const section of sections)for(const {text} of section.units){
+  const kit=kitHeading.exec(text.trim());
+  if(kit){const k=kit[2].toLowerCase(); if(!kits.has(k))kits.set(k,new Set());kits.get(k).add(kit[1].toLowerCase());}
+  const spec=reverseGrit.exec(text.trim());
+  if(spec){const k=spec[1].toLowerCase();if(!reverseSpecs.has(k))reverseSpecs.set(k,[]);
+   reverseSpecs.get(k).push({family:canonical(spec[2]),grit:spec[3]});}
+ }
  const publisher=sections.slice(0,3).some(page=>page.units.some(x=>/\b(?:foamtecintlwcc\.com|foamtec international)\b/iu.test(x.text)));
  for(const section of sections){
   for(const item of section.units){
    if(publisher)for(const id of item.text.matchAll(ids))seen.add(id[0].toLowerCase());
-   for(const [,sku0,product] of item.text.matchAll(pair)){
+   for(const entry of item.text.matchAll(pair)){
+    if(partOfPrintedKit(item.text,entry.index,entry[1],kits))continue;
+    const [,sku0,product]=entry;
     const sku=sku0.toUpperCase(),key=sku.toLowerCase();
     const family=canonical(product),grit=gritOf(product);
     if(conflicts.has(key))continue;
@@ -53,13 +72,25 @@ export function deriveConsumableTerms(sections){
   }
   const label=cleaningTool(verified);if(label)known.set(key,{family:canonical(verified),grit:gritOf(verified),display:label+'（'+key.toUpperCase()+'）'});
  }
+ // Supply a checkable explicit spec to the resolver without rewriting a
+ // label to insert grit into prose where the source did not print it.
+ for(const [key,specs] of reverseSpecs){
+  const first=specs[0], previous=known.get(key);
+  if(conflicts.has(key))continue;
+  if(specs.some(s=>s.family!==first.family||s.grit!==first.grit)||
+    previous&&(previous.family!==first.family||previous.grit&&previous.grit!==first.grit)){
+   conflicts.add(key);known.delete(key);continue;
+  }
+  if(previous)known.set(key,{...previous,grit:first.grit});
+ }
  const terms=new Map([...known].map(([key,v])=>[key,v.display]));
  Object.defineProperty(terms,'conflicts',{value:conflicts});
+ Object.defineProperty(terms,'printedKitPrefixes',{value:kits});
  Object.defineProperty(terms,'identityBySku',{value:new Map(known)});
  return terms;
 }
 
 export function catalogConflict(source,terms){
- const hit=[...source.matchAll(ids)].find(m=>terms?.conflicts?.has(m[0].toLowerCase()));
+ const hit=[...source.matchAll(ids)].find(m=>terms?.conflicts?.has(m[0].toLowerCase())&&!partOfPrintedKit(source,m.index,m[0],terms.printedKitPrefixes));
  return hit?.[0].toUpperCase()??null;
 }
