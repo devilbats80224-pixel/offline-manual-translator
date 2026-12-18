@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {acceptedFullSopOpen,fullSopNavigation} from '../src/sop-full-handoff.mjs';
+import {acceptedFullSopOpen,acceptedFullSopFile,createFullSopOpenGate,fullSopNavigation} from '../src/sop-full-handoff.mjs';
 import {localSopBundle,localFullSopBundle} from '../scripts/stage-pages.mjs';
 const origin='http://127.0.0.1:8642', nonce='c'.repeat(32), id='d'.repeat(32);
 const parent={location:{pathname:'/sop-browser/'}};
@@ -37,4 +37,40 @@ test('page focus is separately negotiated and never silently accepted by the old
  assert.equal(await acceptedFullSopOpen(focused,{...settings,pageFocus:true}),true);
  assert.equal(await acceptedFullSopOpen({...focused,data:{...focused.data,rect:{x:.1}}},{...settings,pageFocus:true}),false);
  assert.equal(await acceptedFullSopOpen({...focused,origin:'null'},{...settings,pageFocus:true}),false);
+ assert.equal(await acceptedFullSopOpen({...focused,ports:[{close(){}}]},{...settings,pageFocus:true}),false);
+ assert.equal(await acceptedFullSopOpen({...focused,ports:[]},{...settings,pageFocus:true}),false);
+ const channel=new MessageChannel();
+ channel.port1.close();channel.port2.close();
+ // MessagePort exposes no closed flag. An authorized, closed endpoint
+ // cannot produce a result or broaden admission; the protocol stays isolated.
+ assert.equal(await acceptedFullSopOpen({...focused,ports:[channel.port1],data:{...focused.data,file:new File(['%PDF!'],'not-a-pdf',{type:'application/pdf'})}},{...settings,pageFocus:true}),false);
+});
+
+test('cold header recovery finishes bounded and never admits anything except the original five bytes',async()=>{
+ const original=new TextEncoder().encode('%PDF-').buffer;
+ const changed=new TextEncoder().encode('%PDF!').buffer;
+ const stuck=()=>new Promise(()=>{});
+ const options={recoverHeader:true,textTimeout:5,bytesTimeout:5};
+ let byteReads=0,sliceArgs=null;
+ const simulated=(text,bytes)=>({slice(...args){sliceArgs=args;return {text,arrayBuffer(){byteReads++;return bytes();}};}});
+ assert.equal(await acceptedFullSopFile(simulated(async()=>'%PDF-',async()=>original),options),true);
+ assert.equal(byteReads,0);
+ assert.deepEqual(sliceArgs,[0,5]);
+ assert.equal(await acceptedFullSopFile(simulated(stuck,async()=>original),options),true);
+ assert.equal(await acceptedFullSopFile(simulated(stuck,async()=>changed),options),false);
+ assert.equal(await acceptedFullSopFile(simulated(stuck,stuck),options),false);
+ assert.equal(await acceptedFullSopFile(simulated(async()=>'%PDF!',async()=>original),options),false);
+ assert.equal(byteReads,3,'definite malformed text never uses alternate API');
+});
+
+test('a pending header admits no duplicate; unsuccessful authorization does not consume next valid open',()=>{
+ const opening=createFullSopOpenGate();
+ assert.equal(opening.begin(),true);
+ assert.equal(opening.begin(),false,'a duplicate cannot read bytes or replace port during validation');
+ opening.end();
+ assert.equal(opening.begin(),true,'a failed authentication did not consume the iframe');
+ opening.consume();
+ assert.equal(opening.begin(),false);
+ opening.end();
+ assert.equal(opening.begin(),false,'once accepted, even after async finalization no second port can open this iframe');
 });

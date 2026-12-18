@@ -317,7 +317,7 @@ jobs:
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
-        run: set -o pipefail; (node test/sop-pdf-bridge-browser.mjs "$PROFILE" && node test/sop-warm-packaged-browser.mjs "$PROFILE" && node test/sop-cold-ocr-streaming-browser.mjs "$PROFILE" && node test/sop-page-focus-browser.mjs "$PROFILE" && node test/sop-settled-figure-browser.mjs "$PROFILE") 2>&1 | tee sop-bridge-mobile.log
+        run: set -o pipefail; (node test/sop-pdf-bridge-browser.mjs "$PROFILE" && node test/sop-warm-packaged-browser.mjs "$PROFILE" && node test/sop-cold-ocr-streaming-browser.mjs "$PROFILE" && node test/sop-page-focus-browser.mjs "$PROFILE" && SOP_TEST_STALL_HEADER=1 node test/sop-page-focus-browser.mjs "$PROFILE" && node test/sop-settled-figure-browser.mjs "$PROFILE") 2>&1 | tee sop-bridge-mobile.log
       - name: Verify consented technical excerpts and disclose rejected drafts
         id: mobile_excerpt_status
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
