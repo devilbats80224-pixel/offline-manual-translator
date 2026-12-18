@@ -49,7 +49,7 @@ test('puts the logo caption in adjacent whitespace without covering source photo
 import {findCaptionSpace} from '../src/supply-labels.mjs';
 test('translates a time-and-tools line without dropping hours or inventing a brand',async()=>{
  const r=await renderText('1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE',terms,noModel);
- assert.equal(r.text,'作業時間 1 小時，使用鑽石研磨墊（Diamond ScrubPAD）、腔室細部清潔研磨筆（ScrubWRIGHT™ Pen）、超細纖維無塵布（MiraWIPE）。');
+ assert.equal(r.text,'作業時間 1 小時，使用鑽石研磨墊（Diamond ScrubPAD）、腔室細部清潔研磨筆（ScrubWRIGHT™ Pen）、高纖無塵布（MiraWIPE）。');
 });
 test('general ScrubPAD does not imply diamond or override explicit abrasive material',async()=>{
  const general=await renderText('ScrubPAD',terms,noModel);
@@ -151,7 +151,7 @@ test('a PDF run combining duration, consumable list and recovery value keeps bot
  for(const x of ['Diamond ScrubPAD','ScrubWRIGHT™ Pen','MiraWIPE®','MiraSWABS®'])assert.ok(r.text.toLowerCase().includes(x.toLowerCase()),r.text);
  assert.equal(r.untranslated,undefined);
  const source='1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE® and MiraSWABS® Recovery time: 24 hours';
- assert.equal(compactPdfHeading(source,r.text),'作業 1 小時，用鑽石研磨墊、研磨筆、無塵布、清潔棉棒。機台恢復：24 小時。');
+ assert.equal(compactPdfHeading(source,r.text),'作業 1 小時，用鑽石研磨墊、研磨筆、高纖無塵布、清潔棉棒。機台恢復：24 小時。');
  assert.equal(compactPdfHeading(source,'機台恢復時間：12 小時'),null);
 });
 
@@ -206,7 +206,7 @@ test('short maintenance labels and exact kit codes are translated or retained de
   ['LAM 2300 OXIDE ETCH HOT PLATE PM KIT PM Kit P/N:','Lam 2300 氧化物蝕刻加熱盤（Hot Plate）保養套件，料號：'],
   ['IMPROVED TOOL RECOVERY','改善機台恢復'],
   ['using IPA','使用異丙醇（IPA）'],
-  ['MiraWIPES® and MiraSWABS®','超細纖維無塵布（MiraWIPES®）與超細纖維無塵清潔棉棒（MiraSWABS®）'],
+  ['MiraWIPES® and MiraSWABS®','高纖無塵布（MiraWIPES®）與超細纖維無塵清潔棉棒（MiraSWABS®）'],
  ]){
    assert.equal((await renderText(source,terms,noModel)).text,zh,source);
  }
@@ -215,15 +215,15 @@ test('short maintenance labels and exact kit codes are translated or retained de
 
 test('compact paired consumable heading retains both original brands',async()=>{
  const source='MiraWIPES® and MiraSWABS®', full=(await renderText(source,terms,noModel)).text;
- assert.equal(compactPdfHeading(source,full),'MiraWIPES® 無塵布與 MiraSWABS® 棉棒');
+ assert.equal(compactPdfHeading(source,full),'MiraWIPES® 高纖無塵布與 MiraSWABS® 棉棒');
  assert.equal(compactPdfHeading(source,full+'，請另備一袋'),null);
 });
 
 test('shared built-in cleaning sequences keep the actual item, liquid and stage from the input',async()=>{
  const a=await renderText('After scrubbing the Preclean Chamber, soak one MiraWIPE® in IPA and do an initial wipe.',terms,noModel);
- assert.equal(a.text,'預清洗腔室（Preclean Chamber）擦洗完畢後，用異丙醇（IPA）浸透一片超細纖維無塵布（MiraWIPE®），再初步擦拭預清洗腔室（Preclean Chamber）。');
+ assert.equal(a.text,'預清洗腔室（Preclean Chamber）擦洗完畢後，用異丙醇（IPA）浸透一片高纖無塵布（MiraWIPE®），再初步擦拭預清洗腔室（Preclean Chamber）。');
  const b=await renderText('After scrubbing the Hot Plate, soak one MiraWIPE® in DI water and do a final wipe.',terms,noModel);
- assert.equal(b.text,'加熱盤（Hot Plate）擦洗完畢後，用去離子水（DI Water）浸透一片超細纖維無塵布（MiraWIPE®），再對加熱盤（Hot Plate）做最後一道擦拭。');
+ assert.equal(b.text,'加熱盤（Hot Plate）擦洗完畢後，用去離子水（DI Water）浸透一片高纖無塵布（MiraWIPE®），再對加熱盤（Hot Plate）做最後一道擦拭。');
  const neg=await renderText('After scrubbing the Hot Plate, do not soak one MiraWIPE® in DI water and do a final wipe.',terms,async()=>null);
  assert.equal(neg.verifiedProcedure,undefined);
 });
@@ -231,15 +231,15 @@ test('shared built-in cleaning sequences keep the actual item, liquid and stage 
 test('a completed scrub permits the indicated tool, fluid and wiping target, never a neighboring manual’s choices',async()=>{
  const {renderCleaningProcedure}=await import('../src/cleaning-context.mjs');
  const base='When scrub of lift ring is complete, saturate HT5790S MiraWIPE® with IPA and perform a complete lift ring wipe down';
- assert.equal(renderCleaningProcedure(base),'升降環（Lift Ring）刷洗完畢後，用異丙醇（IPA）浸透 HT5790S 超細纖維無塵布（MiraWIPE®），將升降環（Lift Ring）完整擦拭一遍。');
+ assert.equal(renderCleaningProcedure(base),'升降環（Lift Ring）刷洗完畢後，用異丙醇（IPA）浸透 HT5790S 高纖無塵布（MiraWIPE®），將升降環（Lift Ring）完整擦拭一遍。');
  assert.match(renderCleaningProcedure(base.replace('with IPA','with DI water')),/去離子水.*HT5790S/u);
  assert.equal(renderCleaningProcedure(base.replace('complete lift ring wipe','complete chamber wipe')),null);
 });
 
 test('a narrow summary keeps Chinese product categories rather than leaving all products in English',()=>{
  const source='1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE® and MiraSWABS® Recovery time: 24 hours';
- const full='作業時間 1 小時，使用鑽石研磨墊（Diamond ScrubPAD）、腔室細部清潔研磨筆（ScrubWRIGHT™ Pen）、超細纖維無塵布（MiraWIPE®）、超細纖維無塵清潔棉棒（MiraSWABS®）。機台恢復時間：24 小時。';
- assert.match(compactPdfHeading(source,full),/研磨墊、研磨筆、無塵布、清潔棉棒/u);
+ const full='作業時間 1 小時，使用鑽石研磨墊（Diamond ScrubPAD）、腔室細部清潔研磨筆（ScrubWRIGHT™ Pen）、高纖無塵布（MiraWIPE®）、超細纖維無塵清潔棉棒（MiraSWABS®）。機台恢復時間：24 小時。';
+ assert.match(compactPdfHeading(source,full),/研磨墊、研磨筆、高纖無塵布、清潔棉棒/u);
 });
 
 test('the cover wordmark labels get a legible three-line translation, and a rinse is written like a work instruction',async()=>{
@@ -285,7 +285,7 @@ test('residue cleaning reuses the action but retains the current procedure’s a
  }
  for(const [sku,n,qty] of [['HT5790S-5',2,10],['HT5790S-25',1,25]]){
   const r=await renderText('• ('+n+') '+sku+' MiraWIPES® ('+qty+' MiraWIPES®)',terms,noModel);
-  assert.equal(r.text,'• ('+n+') '+sku+' 超細纖維無塵布（MiraWIPES®）（'+qty+' 片）');
+  assert.equal(r.text,'• ('+n+') '+sku+' 高纖無塵布（MiraWIPES®）（'+qty+' 片）');
  }
 });
 

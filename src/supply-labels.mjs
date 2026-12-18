@@ -9,7 +9,7 @@ const variants=[
  [/^ultrasolv[®™]?\s+swabs?$/iu,'無塵泡棉清潔棉棒'],
  [/^ultrasolv[®™]?\s+(?:foam\s+)?wipers?$/iu,'無塵泡棉擦拭片'],
  [/^miraswabs?[®™]?$/iu,'超細纖維無塵清潔棉棒'],
- [/^mirawipes?[®™]?$/iu,'超細纖維無塵布'],
+ [/^mirawipes?[®™]?$/iu,'高纖無塵布'],
  [/^cushionpad[®™]?(?:\s+(\d+\s*["”″]\s*[x×]\s*\d+\s*["”″]))?$/iu,'泡棉防護墊'],
  [/^scrubpads?[®™]?$/iu,'清潔研磨墊'],
  [/^scrubbelts?[®™]?$/iu,'清潔研磨帶'],
@@ -307,18 +307,18 @@ export function compactPdfHeading(source,translated){
  const toolsOnly=title.match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+)$/iu);
  if(toolsOnly&&translated===readSupplyLabel(source)&&!/\bRecovery time\b/iu.test(title)){
   const names=toolsOnly[2].split(/,?\s+and\s+|,\s*/iu).map(x=>description(x)?.replace(/（[^）]+）/u,'')
-    .replace(/^腔室細部清潔研磨筆$/u,'研磨筆').replace(/^超細纖維無塵布$/u,'無塵布').replace(/^超細纖維無塵清潔棉棒$/u,'清潔棉棒'));
+    .replace(/^腔室細部清潔研磨筆$/u,'研磨筆').replace(/^超細纖維無塵清潔棉棒$/u,'清潔棉棒'));
   if(names.length>1&&names.every(Boolean))return '作業 '+toolsOnly[1]+' 小時，用'+names.join('、')+'。';
  }
  const run=source.trim().match(/^(\d+(?:\.\d+)?)\s+hours?\s+using\s+(.+?)\s+Recovery time\s*:\s*(?:(\d+(?:\.\d+)?)\s*hours?\.?)?$/iu);
  if(run&&translated===readSupplyLabel(source)){
    const names=run[2].split(/,?\s+and\s+|,\s*/iu).map(x=>description(x)?.replace(/（[^）]+）/u,'')
-     .replace(/^腔室細部清潔研磨筆$/u,'研磨筆').replace(/^超細纖維無塵布$/u,'無塵布').replace(/^超細纖維無塵清潔棉棒$/u,'清潔棉棒'));
+     .replace(/^腔室細部清潔研磨筆$/u,'研磨筆').replace(/^超細纖維無塵清潔棉棒$/u,'清潔棉棒'));
    if(names.length>1&&names.every(Boolean))
      return '作業 '+run[1]+' 小時，用'+names.join('、')+'。機台恢復：'+(run[3]?run[3]+' 小時。':'');
  }
  const cleanPair=source.trim().match(/^(MiraWipes?[®™]?) and (MiraSwabs?[®™]?)$/iu);
- if(cleanPair&&translated===readSupplyLabel(source))return cleanPair[1]+' 無塵布與 '+cleanPair[2]+' 棉棒';
+ if(cleanPair&&translated===readSupplyLabel(source))return cleanPair[1]+' 高纖無塵布與 '+cleanPair[2]+' 棉棒';
  if(/^CushionPAD[®™]? and Degas Heater lift ring$/iu.test(source.trim())&&translated===readSupplyLabel(source))return '泡棉防護墊與除氣加熱器升降環';
  if(/^Degas Heater(?: lift ring)?$/iu.test(source.trim())){
   const shorter=translated.replace(/（(?:Degas Heater|Lift Ring)）\s*/giu,'');

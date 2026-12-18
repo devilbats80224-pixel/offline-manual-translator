@@ -665,10 +665,10 @@ test('unrecognized bounds, connectors and hardware never use the shortcut',async
 test('cleaning procedures bind the fluid, tool, action, location and prerequisite without model calls',async()=>{
  const noModel=async()=>{throw Error('This cleaning pattern must not invoke the model');};
  const cases=[
-  ['After vacuuming the Preclean Chamber, perform a complete wipe of the chamber using additional IPA saturated MiraWIPE.','預清洗腔室（Preclean Chamber）吸塵完成後，再取以異丙醇（IPA）浸透的超細纖維無塵布（MiraWIPE），將整個腔室擦拭一遍。'],
-  ['When the entire Process Chamber has been scrubbed, saturate a single MiraWIPE with DI water and wipe throughout the entire Process Chamber.','製程腔室（Process Chamber）整個刷洗完畢後，用去離子水（DI Water）浸透一片超細纖維無塵布（MiraWIPE），將製程腔室（Process Chamber）擦拭一遍。'],
+  ['After vacuuming the Preclean Chamber, perform a complete wipe of the chamber using additional IPA saturated MiraWIPE.','預清洗腔室（Preclean Chamber）吸塵完成後，再取以異丙醇（IPA）浸透的高纖無塵布（MiraWIPE），將整個腔室擦拭一遍。'],
+  ['When the entire Process Chamber has been scrubbed, saturate a single MiraWIPE with DI water and wipe throughout the entire Process Chamber.','製程腔室（Process Chamber）整個刷洗完畢後，用去離子水（DI Water）浸透一片高纖無塵布（MiraWIPE），將製程腔室（Process Chamber）擦拭一遍。'],
   ['Use ScrubWRIGHT Pen to clean the three lift ring inserts along the edge of the Heater Assembly.','用腔室細部清潔研磨筆（ScrubWRIGHT Pen）清潔加熱器總成（Heater Assembly）邊緣的三個升降環嵌件。'],
-  ['Fig 7: IPA saturated MiraWIPE wiping out entire Preclean Chamber','圖 7：使用以異丙醇（IPA）浸透的超細纖維無塵布（MiraWIPE），擦遍預清洗腔室（Preclean Chamber）。'],
+  ['Fig 7: IPA saturated MiraWIPE wiping out entire Preclean Chamber','圖 7：使用以異丙醇（IPA）浸透的高纖無塵布（MiraWIPE），擦遍預清洗腔室（Preclean Chamber）。'],
   ['Fig 8: Scrubbing heavy build-up along the edges of Heater Assembly','圖 8：刷除加熱器總成（Heater Assembly）邊緣厚積的沉積物。'],
  ];
  for(const [source,result] of cases)assert.equal((await renderText(source,fab,noModel)).text,result,source);
@@ -988,7 +988,7 @@ test('recognized final wipe keeps the consumable, reference chamber and stop con
  const noModel=()=>{throw Error('final-wipe clause unexpectedly invoked inference');};
  const samples=[
   ['Replace residue saturated MiraWIPE® with a fresh MiraWIPE® as needed, and keep wiping the Preclean Chamber until MiraWIPE® no longer removes process film from the chamber.',[/沾滿殘留物/u,/視需要更換/u,/預清洗腔室/u,/直到/u,/製程薄膜/u]],
-  ['When the lift ring has been properly reinstalled into the Preclean Chamber, perform a final wipe using an UPW saturated MiraWIPE®.',[/升降環/u,/裝回/u,/使用以超純水（UPW）浸透的超細纖維無塵布（MiraWIPE®）/u,/最後一道擦拭/u]],
+  ['When the lift ring has been properly reinstalled into the Preclean Chamber, perform a final wipe using an UPW saturated MiraWIPE®.',[/升降環/u,/裝回/u,/使用以超純水（UPW）浸透的高纖無塵布（MiraWIPE®）/u,/最後一道擦拭/u]],
  ];
  for(const [src,fields] of samples){
   const a=await renderText(src,fab,noModel);

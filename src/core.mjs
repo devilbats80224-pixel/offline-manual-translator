@@ -1,3 +1,4 @@
+import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {visualInspectionWipeOrder,verifiedVisualInspectionWipeOrder} from './visual-inspection-wipe-order.mjs';
 import {verifiedWaferCassetteDescription} from './wafer-cassette-transfer-role.mjs';
 import {verifiedNativeHeading} from './native-contextual-heading.mjs';
@@ -259,6 +260,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
+  const verifiedLabel=exactVerifiedEquipmentLabel(source,terms,nativePageLines);
+  if(verifiedLabel!==null)return {text:verifiedLabel,caution:false,review:false};
   const visualWipe=verifiedVisualInspectionWipeOrder(source,nativeDocumentLines);
   if(visualWipe!==null&&!translationIssues(source,visualWipe,fromPage).length)
     return {text:visualWipe,caution:true,review:true,verifiedProcedure:true};
