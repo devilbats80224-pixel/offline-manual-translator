@@ -1,3 +1,4 @@
+import {resolveWipeActionRelationship} from './wipe-action-roles.mjs';
 import {readVerifiedSingleDirectionWipe} from './verified-maintenance-phrases.mjs';
 import {verifiedAlignmentMarkLocation} from './alignment-mark-location-role.mjs';
 import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
@@ -257,6 +258,11 @@ function retrySentenceCase(input,spans){
  });
  return changed>=3&&candidate!==input?candidate:null;
 }
+export function resolveVerifiedWipeDraft(source,{nativePageLines=null,maintenanceContext=false}={}){
+ const result=resolveWipeActionRelationship(source,nativePageLines);
+ return result&&!translationIssues(source,result.text,maintenanceContext).length?
+  {...result,caution:true,review:true,verifiedProcedure:true}:null;
+}
 export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
@@ -266,6 +272,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(verifiedLabel!==null)return {text:verifiedLabel,caution:false,review:false};
   const alignmentLocation=verifiedAlignmentMarkLocation(source,nativePageLines);
   if(alignmentLocation&&!translationIssues(source,alignmentLocation,fromPage).length)return {text:alignmentLocation,caution:false,review:false};
+  const finalWipe=resolveVerifiedWipeDraft(source,{nativePageLines,maintenanceContext:fromPage});
+  if(finalWipe)return finalWipe;
   const visualWipe=verifiedVisualInspectionWipeOrder(source,nativeDocumentLines);
   if(visualWipe!==null&&!translationIssues(source,visualWipe,fromPage).length)
     return {text:visualWipe,caution:true,review:true,verifiedProcedure:true};

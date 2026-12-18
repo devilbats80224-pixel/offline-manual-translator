@@ -34,7 +34,7 @@ import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotic
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels,resolveVerifiedWipeDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion} from './layout.mjs';
@@ -1673,7 +1673,7 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
 }
 // This receiver is enabled only in the separately staged, no-network bundle.
 if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window){
- let port, pendingOpen=false, wanted=1, lastSent=null, polling;
+ let port, pendingOpen=false, wanted=1, lastSent=null, polling,batchSettled=false;
  const warmOffered=new URLSearchParams(location.search).get('sopWarm')==='1';
  const warmRevision='reviewed-native-direct:v1',warmPages=new Map();
  let warmAccept,warmNonce,warmAnchor;
@@ -1708,13 +1708,21 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window)
    if(![...select.options].some(o=>Number(o.value)===wanted&&!o.disabled))return;
    select.value=String(wanted);void renderComparisonPage();return;
   }
-  if(stage.dataset.ready!=='true'||stage.dataset.page!==String(wanted))return;
-  const canvas=$('pdf-compare-after'),page=wanted;
+  const finalEnough=()=>stage.dataset.ready==='true'&&stage.dataset.page===String(wanted)&&
+    stage.dataset.updating!=='true'&&(stage.dataset.imagesReady==='true'||batchSettled);
+  // The SOP parent keeps the first bitmap per page. Do not publish an
+  // intermediate text-only frame which that reader cannot upgrade.
+  if(!finalEnough())return;
+  const canvas=$('pdf-compare-after'),page=wanted,ticket=compareTicket;
+  const sameFrame=()=>page===wanted&&canvas===lastSent&&canvas===$('pdf-compare-after')&&ticket===compareTicket&&finalEnough();
   if(canvas===lastSent||!canvas.width||!canvas.height)return;
   lastSent=canvas;
-  canvas.toBlob(async blob=>{if(!blob||page!==wanted||canvas!==lastSent)return;
+  canvas.toBlob(async blob=>{
+   if(!blob||!sameFrame()){if(lastSent===canvas)lastSent=null;return;}
    let warm=false;try{warm=await recordWarm(page,canvas);}catch{}
-   if(page===wanted&&canvas===lastSent)send('sop:preview:v1',{page,blob,note:$('pdf-compare-note').textContent,...(warm?{canonical:{revision:warmRevision,digest:compareJob.doc.fileDigest}}:{})});
+   if(!sameFrame()){if(lastSent===canvas)lastSent=null;return;}
+   const note=$('pdf-compare-note').textContent+(stage.dataset.imagesReady==='true'?'':' 本頁圖中文字處理未完成，圖片保留原樣。');
+   send('sop:preview:v1',{page,blob,note,...(warm?{canonical:{revision:warmRevision,digest:compareJob.doc.fileDigest}}:{})});
   },'image/png');
  };
  new MutationObserver(render).observe(stage,{attributes:true,childList:true});
@@ -1736,6 +1744,7 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window)
    $('repeat-enabled').checked=false;
    polling=setInterval(render,250);
    await addFiles([new File([file],'SOP.pdf',{type:'application/pdf'})]);
+   batchSettled=true;
    if(!current?.doc||!compareJob)throw Error('無法產生翻譯預覽。');
    render();
   }catch{send('sop:error:v1',{message:statusNode.dataset.bad==='true'?statusNode.textContent:'無法產生翻譯預覽。'});if(polling)clearInterval(polling);}
@@ -1811,8 +1820,12 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const autoHit=conflict||remembered!==null||lexicalLabel||builtinText!==null||!memoryOption.checkbox.checked?null:
            await getAutomaticTranslation(automaticMemory,j.automaticScope,u.text,(source,translation)=>verifySavedProcedure(source,translation,terms,renderContext));
 
+          // Context-sensitive verified rules bypass the text cache in both
+          // directions: another page may contain identical text but lack these roles.
+          const controlledDraft=conflict||remembered!==null||lexicalLabel||builtinText!==null||autoHit!==null?null:
+           resolveVerifiedWipeDraft(u.text,renderContext);
           const panelLabel=Number.isInteger(s.p)?(p15CursorReading(j.doc.fileDigest,s.p,u.text)??opticalPanelLabel(pageSources,u.text)):null;
-          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:lexicalLabel?{text:lexicalLabel,review:false,caution:false}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
+          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:lexicalLabel?{text:lexicalLabel,review:false,caution:false}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:controlledDraft??(panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey));
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
@@ -1826,7 +1839,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution),verifiedProcedure:pieces.length===1&&pieces[0].verifiedProcedure===true};
             const rejected=pieces.find(x=>x.untranslated);
             if(rejected){a.untranslated=true;a.issue=rejected.issue;}
-            if(cache.size<15000)cache.set(cacheKey,a);
+            if(cache.size<15000&&!pieces.some(x=>x.relations?.length))cache.set(cacheKey,a);
           }
           if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&a.untranslated){
             const onDevice=fullSopOffline?null:await nativeFallback.translate(u.text,a,signal);

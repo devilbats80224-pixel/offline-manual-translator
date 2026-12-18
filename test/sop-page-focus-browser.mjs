@@ -15,10 +15,12 @@ doc.addPage([500,500]).drawText('FIRST PAGE NEVER TRANSLATED',{x:60,y:340,size:1
 doc.addPage([500,500]).drawText('OBJECTIVE:',{x:60,y:340,size:16,font});
 const file=Array.from(await doc.save());
 let body;
+const http={parent:false,child:false,childFinished:false};
 const server=createServer((q,r)=>{
  if(q.method!=='GET')return r.writeHead(405).end();
- if(q.url==='/sop-browser/')return r.writeHead(200,{'content-type':'text/html'}).end('<iframe title="translation" src="/offline-manual-translator/sop-full.html?sopPageFocus=1"></iframe>');
+ if(q.url==='/sop-browser/'){http.parent=true;return r.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><html><body></body></html>');}
  if(q.url!=='/offline-manual-translator/sop-full.html?sopPageFocus=1')return r.writeHead(404).end();
+ http.child=true;r.once('finish',()=>{http.childFinished=true;});
  r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
  r.end(html);body=r;
 });
@@ -46,8 +48,13 @@ try{
   if(!location.pathname.startsWith('/sop-browser/'))return;
   const id='0123456789abcdef0123456789abcdef',page=2;
   window.coldResult={phase:'waiting-handshake'};
+  window.coldDiagnostic={mounted:false,loaded:false,events:[]};
   addEventListener('message',e=>{
    const frame=document.querySelector('iframe');
+   if(window.coldDiagnostic.events.length<8)window.coldDiagnostic.events.push({
+    frameMatch:e.source===frame?.contentWindow,originMatch:e.origin===location.origin,
+    ready:e.data?.type==='sop:full-ready:v1',pageFocus:e.data?.pageFocus==='whole-page-focus:v1'
+   });
    if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='sop:full-ready:v1')return;
    if(e.data.pageFocus!=='whole-page-focus:v1'){window.coldResult={phase:'peer-does-not-support-page-focus'};return;}
    const {port1,port2}=new MessageChannel();
@@ -62,8 +69,27 @@ try{
   });
  },file);
  const page=await ctx.newPage();
- await page.goto(base+'/sop-browser/',{waitUntil:'commit'});
- await expect.poll(()=>page.evaluate(()=>window.coldResult.phase),{timeout:55000}).toMatch(/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
+ const errors=[];
+ page.on('pageerror',e=>{if(errors.length<8)errors.push(e.name);});
+ await page.goto(base+'/sop-browser/',{waitUntil:'domcontentloaded'});
+ await page.evaluate(()=>{
+  if(window.coldDiagnostic?.mounted!==false)throw Error('SOP parent probe was not installed');
+  const iframe=document.createElement('iframe');
+  iframe.title='translation';iframe.src='/offline-manual-translator/sop-full.html?sopPageFocus=1';
+  iframe.addEventListener('load',()=>{window.coldDiagnostic.loaded=true;},{once:true});
+  window.coldDiagnostic.mounted=true;document.body.append(iframe);
+ });
+ try{
+  await expect.poll(()=>page.evaluate(()=>window.coldResult.phase),{timeout:55000}).toMatch(/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
+ }catch(e){
+  const parent=await page.evaluate(()=>window.coldDiagnostic).catch(()=>null);
+  const f=page.frames().find(x=>x.url().includes('/sop-full.html'));
+  const child=await f?.evaluate(()=>({ready:document.readyState,full:document.documentElement.dataset.sopFullBridge==='v1',
+    statusNode:!!document.querySelector('#status'),observer:typeof window.persistentWrites==='number',
+    modelMarker:!!document.querySelector('[data-translation-assets-ready]'),ocrMarker:!!document.querySelector('[data-ocr-assets-ready]')})).catch(()=>null);
+  console.error(JSON.stringify({stage:'SOP page-focus handshake',http,parent,child,errors}));
+  throw e;
+ }
  const result=await page.evaluate(()=>window.coldResult);
  assert.equal(result.phase,'preview',JSON.stringify(result));
  const frame=page.frames().find(f=>f.url().includes('sop-full.html'));
