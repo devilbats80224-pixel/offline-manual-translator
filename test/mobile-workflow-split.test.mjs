@@ -22,7 +22,7 @@ const expr=(...lanes)=>lanes.map(x=>"matrix.lane == '"+x+"'").join(' || ');
 test('one native iPhone runner executes both independent browser suites within a bounded WebKit budget',()=>{
  const rows=[...mobile.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), engine: ([^,]+), profile: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(rows,[
-  ['iPhone WebKit','macos-15','webkit','ios-webkit','all'],
+  ['iPhone WebKit','macos-26','webkit','ios-webkit','all'],
   ['Android Chromium','ubuntu-24.04','chromium','android-chromium','all'],
  ],'actual configured pinned platform lanes, original check names and division');
  assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: \$\{\{ matrix\.engine == 'webkit' && 17 \|\| 12 \}\}/u);
@@ -41,6 +41,9 @@ test('one native iPhone runner executes both independent browser suites within a
  assert.match(steps.find(s=>s.includes('id: mobile_automatic_memory\n')),/--slow-vetted-open/u);
  const attestation=steps.find(s=>s.includes('id: mobile_webkit_host\n'));
  assert.match(attestation,/if: matrix.engine == 'webkit'[\s\S]*ARM64[\s\S]*webkit-2248/u);
+ assert.ok(attestation.includes('[[ "$version" == 26.* ]]'),'native iPhone job must explicitly attest the pinned macOS major');
+ for(const assertion of ['process.platform!=="darwin"','process.arch!=="arm64"','!path.includes("/webkit-2248/")','accessSync(path)'])
+  assert.ok(attestation.includes(assertion),'native WebKit launcher must retain '+assertion);
  const audit=steps.find(s=>s.startsWith('Require every check assigned to this mobile lane'));
  assert.ok(audit?.includes('require_outcomes success WEBKIT_HOST'));
  assert.ok(audit?.includes('require_outcomes "$retrieval" CATALOG KNOWN'));
