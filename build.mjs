@@ -74,6 +74,7 @@ try{
    if(name==='frontend.js')await t.writeFile('<script>'+guard(body.toString('utf8'))+'</script>\n');
    else await t.writeFile('<script type="application/octet-stream" data-ocr="'+name+'">'+(name==='eng.gz'?body:gzipSync(body,{level:9})).toString('base64')+'</script>\n');
  }
+ if(!lite)await t.writeFile('<template data-ocr-assets-ready></template>\n');
  await t.writeFile('<script type="text/plain" data-license="pdf-jbig2">'+guard(decoderNotice)+'</script>\n');
  await t.writeFile(suffix);
 }finally{await t.close();}
