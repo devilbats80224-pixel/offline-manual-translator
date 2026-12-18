@@ -1,3 +1,4 @@
+import {verifiedAlignmentMarkLocation} from './alignment-mark-location-role.mjs';
 import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {visualInspectionWipeOrder,verifiedVisualInspectionWipeOrder} from './visual-inspection-wipe-order.mjs';
 import {verifiedWaferCassetteDescription} from './wafer-cassette-transfer-role.mjs';
@@ -262,6 +263,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const fragment=source.trim();
   const verifiedLabel=exactVerifiedEquipmentLabel(source,terms,nativePageLines);
   if(verifiedLabel!==null)return {text:verifiedLabel,caution:false,review:false};
+  const alignmentLocation=verifiedAlignmentMarkLocation(source,nativePageLines);
+  if(alignmentLocation&&!translationIssues(source,alignmentLocation,fromPage).length)return {text:alignmentLocation,caution:false,review:false};
   const visualWipe=verifiedVisualInspectionWipeOrder(source,nativeDocumentLines);
   if(visualWipe!==null&&!translationIssues(source,visualWipe,fromPage).length)
     return {text:visualWipe,caution:true,review:true,verifiedProcedure:true};
