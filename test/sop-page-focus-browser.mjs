@@ -7,6 +7,7 @@ import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 
 const ios=process.argv[2]==='ios-webkit';
 const holdHeader=process.env.SOP_TEST_STALL_HEADER==='1';
+const badMagic=process.env.SOP_TEST_BAD_COLD_MAGIC==='1';
 const raw=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','utf8');
 const html=Buffer.from(raw.includes('data-sop-full-bridge="v1"')?raw:localFullSopBundle(raw));
 const cut=html.indexOf('<script type="application/octet-stream" data-translation-worker>');
@@ -33,14 +34,37 @@ try{
  const ctx=await browser.newContext({...devices[ios?'iPhone 13':'Pixel 7'],serviceWorkers:'block'});
  const outside=[];
  await ctx.route(/^https?:/u,r=>new URL(r.request().url()).origin===base&&r.request().method()==='GET'?r.continue():(outside.push(r.request().method()),r.abort()));
- await ctx.addInitScript(({bytes,holdHeader})=>{
+ await ctx.addInitScript(({bytes,holdHeader,badMagic})=>{
   if(location.pathname.startsWith('/offline-manual-translator/')){
    window.processedPages=[];window.persistentWrites=0;
-   const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],out:[],postErrors:[]};
+   const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],binaryHeaderReads:[],stalledHeaderTimers:0,out:[],postErrors:[],paintMarkCalls:[]};
+   // Native User Timing entries may share startTime and sort ties differently.
+   // Observe successful calls in their real order without altering either mark.
+   const nativeMark=Performance.prototype.mark;
+   Performance.prototype.mark=function(name,...args){
+    const marked=nativeMark.call(this,name,...args);
+    if(typeof name==='string'&&/^sop-page-focus:(?:paint-settled|encoder-invoked|encoder-settled)$/u.test(name)&&
+       boundary.paintMarkCalls.length<8)boundary.paintMarkCalls.push(name);
+    return marked;
+   };
+   if(holdHeader){
+    boundary.headerFaultArmed=true;
+    const schedule=window.setTimeout;
+    window.setTimeout=function(fn,interval,...args){
+     if(interval===450&&boundary.headerReads[0]?.state==='fixture-stalled'){
+      boundary.stalledHeaderTimers++;return 0;
+     }
+     // The old code scheduled its recovery before starting the text read.
+     if(interval===450&&boundary.binaryHeaderReads.length===0){
+      boundary.stalledHeaderTimers++;return 0;
+     }
+     return schedule.call(this,fn,interval,...args);
+    };
+   }
    addEventListener('message',e=>{
     if(e.data?.type!=='sop:full-open:v1'||boundary.arrivals.length>=3)return;
     const file=e.data.file;
-    boundary.arrivals.push({parentMatch:e.source===window.parent,originMatch:e.origin===location.origin,
+    boundary.arrivals.push({atMs:Math.round(performance.timeOrigin+performance.now()),parentMatch:e.source===window.parent,originMatch:e.origin===location.origin,
      modeMatch:e.data.mode==='page-focus',nonceMatch:window.parent.coldReadyNonce===e.data.nonce,portCount:e.ports.length,fileBrand:file instanceof File,
      mimeMatch:file?.type==='application/pdf',bounded:typeof file?.size==='number'&&file.size>=5&&file.size<125*1024*1024});
    });
@@ -58,12 +82,21 @@ try{
     }
     return result;
    };
+   const originalBytes=Blob.prototype.arrayBuffer;
+   Blob.prototype.arrayBuffer=function(...args){
+    const result=originalBytes.apply(this,args);
+    if(this.size===5&&boundary.binaryHeaderReads.length<3){
+     const entry={state:'started'};boundary.binaryHeaderReads.push(entry);
+     result.then(bytes=>{entry.state=bytes.byteLength===5?'read':'unexpected-size';},()=>{entry.state='rejected';});
+    }
+    return result;
+   };
    const post=MessagePort.prototype.postMessage;
    MessagePort.prototype.postMessage=function(packet,...rest){
     if(packet?.type!=='sop:page-focus:v1')return post.call(this,packet,...rest);
     try{
      const result=post.call(this,packet,...rest);
-     if(boundary.out.length<8)boundary.out.push({phase:packet.phase,ready:document.readyState});
+     if(boundary.out.length<8)boundary.out.push({phase:packet.phase,ready:document.readyState,atMs:Math.round(performance.timeOrigin+performance.now())});
      return result;
     }catch(e){if(boundary.postErrors.length<4)boundary.postErrors.push(e.name);throw e;}
    };
@@ -80,7 +113,7 @@ try{
   if(!location.pathname.startsWith('/sop-browser/'))return;
   const id='0123456789abcdef0123456789abcdef',page=2;
   window.coldResult={phase:'waiting-handshake'};
-  window.coldDiagnostic={mounted:false,loaded:false,events:[]};
+  window.coldDiagnostic={mounted:false,loaded:false,events:[],rawPort:[]};
   addEventListener('message',e=>{
    const frame=document.querySelector('iframe');
    if(window.coldDiagnostic.events.length<8)window.coldDiagnostic.events.push({
@@ -97,6 +130,12 @@ try{
    window.coldDiagnostic.parentSend='open';
    window.coldDiagnostic.loadedBeforeSend=window.coldDiagnostic.loaded;
    const started=performance.now();
+   window.coldDiagnostic.dispatchedAtMs=Math.round(performance.timeOrigin+started);
+   port1.addEventListener('message',({data})=>{
+    const stages=['reading','text','figures','render','preview','unavailable'];
+    if(window.coldDiagnostic.rawPort.length<8)window.coldDiagnostic.rawPort.push(
+     data?.type==='sop:page-focus:v1'&&stages.includes(data.phase)?data.phase:'other');
+   });
    port1.onmessageerror=()=>{window.coldDiagnostic.parentPortMessageError=true;};
    port1.onmessage=({data})=>{
     if(data.type==='sop:page-focus:v1'){
@@ -109,7 +148,11 @@ try{
      }
     }
    };
-   const file=new File([new Uint8Array(bytes)],'synthetic-ocr-tail.pdf',{type:'application/pdf'});
+   port1.start();
+   window.coldDiagnostic.parentPortStarted=true;
+   const payload=new Uint8Array(bytes);
+   if(badMagic)payload[4]=0x21;
+   const file=new File([payload],'synthetic-ocr-tail.pdf',{type:'application/pdf'});
    try{
     const packet={type:'sop:full-open:v1',mode:'page-focus',nonce:e.data.nonce,id,file,page};
     frame.contentWindow.postMessage(packet,location.origin,[port2]);
@@ -117,7 +160,7 @@ try{
 
    }catch(e){window.coldDiagnostic.parentSend=e.name;}
   });
- },{bytes:file,holdHeader});
+ },{bytes:file,holdHeader,badMagic});
  const page=await ctx.newPage();
  const errors=[];
  page.on('pageerror',e=>{if(errors.length<8)errors.push(e.name);});
@@ -127,36 +170,44 @@ try{
   const iframe=document.createElement('iframe');
   iframe.title='translation';iframe.src='/offline-manual-translator/sop-full.html?sopPageFocus=1';
   iframe.addEventListener('load',()=>{window.coldDiagnostic.loaded=true;},{once:true});
+  window.coldDiagnostic.mountedAtMs=Math.round(performance.timeOrigin+performance.now());
   window.coldDiagnostic.mounted=true;document.body.append(iframe);
  });
  try{
-  if(holdHeader)await expect.poll(()=>page.evaluate(()=>window.coldTrace?.[0]?.[1]??window.coldResult.phase),{timeout:8000}).toBe('reading');
+  if(holdHeader&&!badMagic)await expect.poll(()=>page.evaluate(()=>window.coldTrace?.[0]?.[1]??window.coldResult.phase),{timeout:8000}).toBe('reading');
   await expect.poll(()=>page.evaluate(()=>window.coldResult.phase),{timeout:55000}).toMatch(/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
  }catch(e){
-  const parent=await page.evaluate(()=>window.coldDiagnostic).catch(()=>null);
+  const parent=await page.evaluate(()=>JSON.stringify({...window.coldDiagnostic,observedAtMs:Math.round(performance.timeOrigin+performance.now())})).then(JSON.parse).catch(()=>null);
   const f=page.frames().find(x=>x.url().includes('/sop-full.html'));
   const child=await f?.evaluate(()=>({ready:document.readyState,full:document.documentElement.dataset.sopFullBridge==='v1',
     statusNode:!!document.querySelector('#status'),observer:typeof window.persistentWrites==='number',
-    modelMarker:!!document.querySelector('[data-translation-assets-ready]'),boundary:window.pageFocusBoundary,ocrMarker:!!document.querySelector('[data-ocr-assets-ready]')})).catch(()=>null);
+    modelMarker:!!document.querySelector('[data-translation-assets-ready]'),boundary:window.pageFocusBoundary,
+    paintStages:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('sop-page-focus:')).map(m=>m.name),ocrMarker:!!document.querySelector('[data-ocr-assets-ready]')})).catch(()=>null);
   console.error(JSON.stringify({stage:'SOP page-focus handshake',http,parent,child,errors}));
   throw e;
  }
  const result=await page.evaluate(()=>window.coldResult);
  if(process.env.SOP_TEST_BOUNDARY_PROBE==='1')console.log(JSON.stringify({stage:'SOP boundary success',parent:await page.evaluate(()=>window.coldDiagnostic),child:await page.frames().find(f=>f.url().includes('/sop-full.html')).evaluate(()=>window.pageFocusBoundary)}));
- assert.equal(result.phase,'preview',JSON.stringify(result));
+ assert.equal(result.phase,badMagic?'unavailable':'preview',JSON.stringify(result));
  const frame=page.frames().find(f=>f.url().includes('sop-full.html'));
- assert.deepEqual(await frame.evaluate(()=>window.processedPages),[2],'other pages must not enter translation or image recognition');
+ assert.deepEqual(await frame.evaluate(()=>window.processedPages),badMagic?[]:[2],'other pages must not enter translation or image recognition');
  assert.equal(await frame.evaluate(()=>window.persistentWrites),0);
  const boundary=await frame.evaluate(()=>window.pageFocusBoundary);
  assert.equal(boundary.arrivals.length,1,'Exercise one transfer as in the deployed SOP, not three competing transfers.');
  assert.deepEqual(boundary.arrivals.map(x=>x.portCount),[1]);
- assert.equal(boundary.headerReads.length,1);
- assert.equal(boundary.headerReads[0]?.state,holdHeader?'fixture-stalled':'accepted');
+ assert.equal(boundary.headerFaultArmed===true,holdHeader);
+ assert.deepEqual(boundary.headerReads,[],'the cold path must not wait on the text decoder');
+ assert.deepEqual(boundary.binaryHeaderReads,[{state:'read'}]);
+ assert.equal(boundary.stalledHeaderTimers,0,'there should be no timer-triggered fallback dependency');
  assert.deepEqual(boundary.postErrors,[]);
- assert.deepEqual(await page.evaluate(()=>window.coldTrace),[[2,'reading'],[2,'text'],[2,'figures'],[2,'render'],[2,'preview']]);
+ assert.deepEqual(await page.evaluate(()=>window.coldDiagnostic.rawPort),
+  badMagic?['unavailable']:['reading','text','figures','render','preview']);
+ assert.deepEqual(boundary.paintMarkCalls,
+  badMagic?[]:['sop-page-focus:paint-settled','sop-page-focus:encoder-invoked','sop-page-focus:encoder-settled']);
+ assert.deepEqual(await page.evaluate(()=>window.coldTrace),badMagic?[[2,'unavailable']]:[[2,'reading'],[2,'text'],[2,'figures'],[2,'render'],[2,'preview']]);
  assert.equal(result.page,2);
- assert.equal(result.tileType,'image/png');
- assert.ok(result.tileBytes>0);
+ assert.equal(result.tileType,badMagic?undefined:'image/png');
+ assert.ok(badMagic?result.tileBytes===0:result.tileBytes>0);
  assert.deepEqual(outside,[]);
  console.log(JSON.stringify({profile:ios?'ios-webkit':'android-chromium',scope:"selected-page-only",outside:0,result}));
 }finally{body?.destroy();await browser?.close();server.closeAllConnections();server.close();}

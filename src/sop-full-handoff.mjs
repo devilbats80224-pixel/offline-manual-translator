@@ -33,16 +33,14 @@ function readBounded(read,ms){
   });
  });
 }
-export async function acceptedFullSopFile(file,{recoverHeader=false,textTimeout=450,bytesTimeout=1250}={}){
- const prefix=file.slice(0,pdfHeader.length);
- if(!recoverHeader)return await prefix.text()==='%PDF-';
- const primary=await readBounded(()=>prefix.text(),textTimeout);
- if(primary!==noRead)return primary==='%PDF-';
- // A valid same-origin request can receive an unavailable result if the
- // browser stalls either API. Never admit a file without the exact five bytes.
- const recovered=await readBounded(()=>prefix.arrayBuffer(),bytesTimeout);
- if(!(recovered instanceof ArrayBuffer)||recovered.byteLength!==pdfHeader.length)return false;
- return new Uint8Array(recovered).every((b,i)=>b===pdfHeader[i]);
+export async function acceptedFullSopFile(file,{recoverHeader=false,headerTimeout=1700}={}){
+ if(!recoverHeader)return await file.slice(0,pdfHeader.length).text()==='%PDF-';
+ // Start the authoritative binary read before waiting on any timer. In a
+ // hidden WebKit frame, a timer queued behind a stalled Blob.text() must not
+ // be the only way to start checking the selected local file.
+ const bytes=await readBounded(()=>file.slice(0,pdfHeader.length).arrayBuffer(),headerTimeout);
+ if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==pdfHeader.length)return false;
+ return new Uint8Array(bytes).every((b,i)=>b===pdfHeader[i]);
 }
 export async function acceptedFullSopOpen(e,conditions){
  return acceptedFullSopEnvelope(e,conditions)&&await acceptedFullSopFile(e.data.file,{recoverHeader:e.data.mode==='page-focus'});

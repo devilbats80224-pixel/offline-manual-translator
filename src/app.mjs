@@ -1,4 +1,4 @@
-import {sopPageFocus,sopFocusPageSpan} from './sop-page-focus.mjs';
+import {sopPageFocus,sopFocusPageSpan,openSopPageFocusReply} from './sop-page-focus.mjs';
 import {waitForPackedOCR} from './embedded-ocr-package.mjs';
 import {resolveScopedLexicalTerms,scopedLexicalConflict,scopedLexicalRevision} from './scoped-lexical-resolution.mjs';
 import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
@@ -1612,7 +1612,8 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
    opening.consume();port=event.ports[0];
    const {id,file,page}=event.data;
    if(event.data.mode==='page-focus'){
-    const send=(phase,fields={})=>{if(!ended)port.postMessage({type:'sop:page-focus:v1',id,page,phase,...fields});};
+    const send=openSopPageFocusReply(port,{id,page,ended:()=>ended});
+    if(!send)return;
     send('reading');
     job=await addFiles([file]);
     if(ended)return;
@@ -1631,8 +1632,11 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
     send('render');
     const frame=await getPdfDirectPreview(paintJob,page,()=>[document.createElement('canvas'),document.createElement('canvas')]);
     if(ended)return;
+    performance.mark('sop-page-focus:paint-settled');
     if(!frame?.pdf?.nativeRegion?.placements?.length){send('unavailable');return;}
+    performance.mark('sop-page-focus:encoder-invoked');
     const blob=await new Promise(resolve=>frame.canvases[1].toBlob(resolve,'image/png'));
+    performance.mark('sop-page-focus:encoder-settled');
     if(!blob?.size){send('unavailable');return;}
     const incomplete=Boolean(entry.review||entry.unresolved?.some(Boolean)||job.keptOriginalByPage?.[page-1]||frame.pdf.overflow?.length||
       (job.doc.scanIllustrations&&!figures)||figures?.imageReview?.uncertain||figures?.imageReview?.untranslated||figures?.imageReview?.unplaced||figures?.imageReview?.deferred);
@@ -2141,4 +2145,10 @@ surpriseTrigger.onclick=()=>{
  surprise.showModal();
 };
 surprise.onclick=event=>{if(event.target===surprise)surprise.close();};
-surprise.addEventListener('close',()=>surpriseTrigger.focus({preventScroll:true}));
+surprise.addEventListener('close',()=>{
+ // Native close already restores prior focus. Only help when focus is lost;
+ // its queued event must not take focus from a newly selected control.
+ const active=document.activeElement;
+ if(!surprise.open&&(!active||active===document.body||surprise.contains(active)))
+  surpriseTrigger.focus({preventScroll:true});
+});

@@ -125,8 +125,22 @@ try{
  }
  const rows=Array.from({length:240},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已驗證的測試譯句。'}));
  await page.evaluate(replaceVettedAutomaticForCapacityTest,JSON.stringify({version:1,rows}));
+ await countRows(page,240);
  await page.reload({timeout:90000});
- await page.waitForFunction(()=>document.querySelector('#memory-count').textContent.includes('自動句庫已滿'),null,{timeout:10000});
+ await page.waitForFunction(()=>document.querySelector('#memory-count').textContent.includes('自動句庫已滿'),null,{timeout:10000}).catch(async cause=>{
+  const rendered=await page.evaluate(()=>({
+   enabled:document.querySelector('#memory-enabled')?.checked??null,
+   ready:document.readyState,
+   status:document.querySelector('#memory-status')?.textContent??null,
+   count:document.querySelector('#memory-count')?.textContent??null
+  }));
+  let readTimer;
+  try{
+   const durable=await Promise.race([automaticRows(page).then(value=>value.length),
+    new Promise(resolve=>{readTimer=setTimeout(()=>resolve('read-timed-out'),3000);})]).catch(error=>error.name);
+   throw Error(JSON.stringify({phase:'capacity after reload',expectedDurableRows:240,actualDurableRows:durable,rendered}),{cause});
+  }finally{clearTimeout(readTimer);}
+ });
  assert.equal(documentLoads,3,'only initial load, explicit second-tab persistence proof and final capacity reload use a full HTML load');
  assert.equal(outside.length,0,'the opted-in local sentence storage does not request the network');
  console.log('Two additional equipment scopes saved and reused independent fixtures; mixed page-four modules neither used nor wrote phrases.');
