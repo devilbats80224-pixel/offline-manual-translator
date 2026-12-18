@@ -104,7 +104,7 @@ try{
   if(!location.pathname.startsWith('/sop-browser/'))return;
   const id='0123456789abcdef0123456789abcdef',page=2;
   window.coldResult={phase:'waiting-handshake'};
-  window.coldDiagnostic={mounted:false,loaded:false,events:[]};
+  window.coldDiagnostic={mounted:false,loaded:false,events:[],rawPort:[]};
   addEventListener('message',e=>{
    const frame=document.querySelector('iframe');
    if(window.coldDiagnostic.events.length<8)window.coldDiagnostic.events.push({
@@ -121,6 +121,11 @@ try{
    window.coldDiagnostic.parentSend='open';
    window.coldDiagnostic.loadedBeforeSend=window.coldDiagnostic.loaded;
    const started=performance.now();
+   port1.addEventListener('message',({data})=>{
+    const stages=['reading','text','figures','render','preview','unavailable'];
+    if(window.coldDiagnostic.rawPort.length<8)window.coldDiagnostic.rawPort.push(
+     data?.type==='sop:page-focus:v1'&&stages.includes(data.phase)?data.phase:'other');
+   });
    port1.onmessageerror=()=>{window.coldDiagnostic.parentPortMessageError=true;};
    port1.onmessage=({data})=>{
     if(data.type==='sop:page-focus:v1'){
@@ -133,6 +138,8 @@ try{
      }
     }
    };
+   port1.start();
+   window.coldDiagnostic.parentPortStarted=true;
    const payload=new Uint8Array(bytes);
    if(badMagic)payload[4]=0x21;
    const file=new File([payload],'synthetic-ocr-tail.pdf',{type:'application/pdf'});
@@ -163,7 +170,8 @@ try{
   const f=page.frames().find(x=>x.url().includes('/sop-full.html'));
   const child=await f?.evaluate(()=>({ready:document.readyState,full:document.documentElement.dataset.sopFullBridge==='v1',
     statusNode:!!document.querySelector('#status'),observer:typeof window.persistentWrites==='number',
-    modelMarker:!!document.querySelector('[data-translation-assets-ready]'),boundary:window.pageFocusBoundary,ocrMarker:!!document.querySelector('[data-ocr-assets-ready]')})).catch(()=>null);
+    modelMarker:!!document.querySelector('[data-translation-assets-ready]'),boundary:window.pageFocusBoundary,
+    paintStages:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('sop-page-focus:')).map(m=>m.name),ocrMarker:!!document.querySelector('[data-ocr-assets-ready]')})).catch(()=>null);
   console.error(JSON.stringify({stage:'SOP page-focus handshake',http,parent,child,errors}));
   throw e;
  }
@@ -181,6 +189,11 @@ try{
  assert.deepEqual(boundary.binaryHeaderReads,[{state:'read'}]);
  assert.equal(boundary.stalledHeaderTimers,0,'there should be no timer-triggered fallback dependency');
  assert.deepEqual(boundary.postErrors,[]);
+ assert.deepEqual(await page.evaluate(()=>window.coldDiagnostic.rawPort),
+  badMagic?['unavailable']:['reading','text','figures','render','preview']);
+ assert.deepEqual(await frame.evaluate(()=>performance.getEntriesByType('mark')
+  .filter(m=>m.name.startsWith('sop-page-focus:')).map(m=>m.name)),
+  badMagic?[]:['sop-page-focus:paint-settled','sop-page-focus:encoder-invoked','sop-page-focus:encoder-settled']);
  assert.deepEqual(await page.evaluate(()=>window.coldTrace),badMagic?[[2,'unavailable']]:[[2,'reading'],[2,'text'],[2,'figures'],[2,'render'],[2,'preview']]);
  assert.equal(result.page,2);
  assert.equal(result.tileType,badMagic?undefined:'image/png');
