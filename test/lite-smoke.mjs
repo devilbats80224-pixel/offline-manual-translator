@@ -239,9 +239,22 @@ try{
    x+=font.widthOfTextAtSize(word,14);
  }
  const mixedTranslation='檢查 '+id+' 附近的外蓋。';
+ // Force slow file reading so a previous import's identical status cannot
+ // accidentally satisfy the new fixture's readiness condition.
+ await learning.evaluate(()=>{
+  const real=File.prototype.text;
+  File.prototype.text=async function(...args){
+   if(this.name==='exact-mixed-ink.json')await new Promise(done=>setTimeout(done,650));
+   return real.apply(this,args);
+  };
+ });
+ const priorImportCount=Number((await learning.locator('#memory-count').textContent()).match(/本機 (\d+) 筆可套用/u)?.[1]);
+ assert.ok(Number.isSafeInteger(priorImportCount),'Expected the verified manual correction count before importing the mixed-ink case');
  await learning.locator('#memory-import').setInputFiles({name:'exact-mixed-ink.json',mimeType:'application/json',
    buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{scope:'fab:amat-endura-degas',source:original,translation:mixedTranslation}]}))});
- await learning.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'));
+ // This is a fresh observable update to the actual applied correction table;
+ // the last import's repeated status text is not a readiness signal.
+ await learning.waitForFunction(expected=>document.getElementById('memory-count').textContent.startsWith('本機 '+expected+' 筆可套用'),priorImportCount+1);
  await learning.locator('#file').setInputFiles({name:'mixed-ink.pdf',mimeType:'application/pdf',buffer:Buffer.from(await mixed.save())});
  await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('mixed-ink.pdf')),null,{timeout:12000});
  assert.match(await learning.locator('#results [data-side="translation"]').first().textContent(),/檢查 AZ-78901 附近的外蓋/u);
