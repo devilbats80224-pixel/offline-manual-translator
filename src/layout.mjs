@@ -1,3 +1,4 @@
+import {rotatedNativeFrame,splitNativeFromWhitePage} from './rotated-native-frame.mjs';
 import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval} from './native-white-island.mjs';
 import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
 import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
@@ -12,7 +13,7 @@ import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfSkuMarkOverlapsAnnotation} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
-import {PDFDocument,rgb as pdfRgb} from 'pdf-lib';
+import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfUnfinishedClauseContinuation,startsPdfIndependentRow} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
@@ -803,9 +804,55 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             return true;
           }finally{c.width=c.height=0;}
         }
+        let rotatedBudget=4;const rotatedRegions=[];
+        async function placeRotatedNativePaper(t){
+          // Rotated direct preview still falls back to the independently
+          // rendered PDF. Commit a display-aligned overlay, not a page rewrite.
+          if(direct||!page||!originalPage.rotate||t.boxes.length!==1||!/\p{Script=Han}/u.test(t.tr)||/[\r\n]/u.test(t.tr))return false;
+          const proof=await getPageProof();
+          if(!proof)return false;
+          const {pv,context,proof:canvas}=proof;
+          nativeLabelItems??=(await originalPage.getTextContent()).items;
+          const frame=rotatedNativeFrame(t.orig,nativeLabelItems,opList,pdfjs.OPS,pv,originalPage.rotate);
+          if(!frame||rotatedBudget<=0)return false;
+          const [L,T,R,B]=frame.rect,w=R-L,h=B-T;
+          if(rotatedRegions.some(([l,t,r,b])=>r>L&&l<R&&b>T&&t<B))return false;
+          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          if([...photoRegions,...annotationBoxes].some(([x,y,r,b])=>{
+            const p=pv.convertToViewportPoint(x,y),q=pv.convertToViewportPoint(r,b);
+            return Math.max(p[0],q[0])>L&&Math.min(p[0],q[0])<R&&Math.max(p[1],q[1])>T&&Math.min(p[1],q[1])<B;
+          }))return false;
+          rotatedBudget--;
+          const clean=document.createElement('canvas'),stampCanvas=document.createElement('canvas');
+          clean.width=canvas.width;clean.height=canvas.height;
+          try{
+            await originalPage.render({canvas:clean,viewport:pv,background:'white',operationsFilter:i=>i!==frame.only}).promise;
+            if(!splitNativeFromWhitePage(context.getImageData(0,0,canvas.width,canvas.height).data,
+              clean.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data,canvas.width,frame.rect))return false;
+            stampCanvas.width=w;stampCanvas.height=h;
+            const g=stampCanvas.getContext('2d');
+            g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#000';g.textBaseline='middle';
+            let size=Math.min(frame.displayHeight*.78,h-5);
+            for(;size>=6*pv.scale;size-=.25*pv.scale){
+              g.font=size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+              const m=g.measureText(t.tr);
+              if(m.width<=w-6&&m.actualBoundingBoxAscent<=h/2-2&&m.actualBoundingBoxDescent<=h/2-2)break;
+            }
+            if(size<6*pv.scale)return false;
+            g.fillText(t.tr,3,h/2);
+            const blob=await new Promise(resolve=>stampCanvas.toBlob(resolve,'image/png'));
+            if(!blob)return false;
+            const [x,y]=frame.stampOrigin;
+            page.drawImage(await out.embedPng(new Uint8Array(await blob.arrayBuffer())),{x,y,width:w/pv.scale,height:h/pv.scale,rotate:degrees(originalPage.rotate)});
+            rotatedRegions.push(frame.rect);
+            layout.push({page:s.p,state:'verified-rotated-native-paper',source:t.orig,translation:t.tr,displayRect:frame.rect.map(v=>v/pv.scale)});
+            return true;
+          }finally{clean.width=clean.height=stampCanvas.width=stampCanvas.height=0;}
+        }
         for(const [rowId,t] of s.units.entries()) {
           if(!t.tr||t.tr===t.orig)continue;
           if(t.boxes.some(b=>b.noOverlay)){
+            if(await placeRotatedNativePaper(t).catch(()=>false))continue;
             const record={page:s.p,state:'unsupported-layout',reason:'旋轉頁或非水平文字',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
