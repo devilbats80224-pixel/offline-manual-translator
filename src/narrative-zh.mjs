@@ -15,6 +15,21 @@ export function readSharedConsumableOutcome(text){
  const wiper=normalize(text).match(/^(MiraWIPES®?) are the key step for defect reduction and improved tool recovery$/iu);
  return wiper?'使用高纖無塵布（'+wiper[1]+'）是減少缺陷並改善復機的關鍵步驟。':null;
 }
+export function verifiedConsumablePhaseDescription(text,nativePageLines){
+ if(!Array.isArray(nativePageLines))return null;
+ const context=nativePageLines.join(' ');
+ if(!/\b(?:etch|chamber|wafer|degas)\b/iu.test(context)||
+    !/\b(?:wipe|scrub)\b/iu.test(context)||!/\bUltraSOLV® Sponge\b/u.test(context))return null;
+ const source=normalize(text);
+ const subject=String.raw`(?:the use of|using) (?:the )?(UltraSOLV[®™]? Sponge)`;
+ const absence=String.raw`(?:eliminates|removes) the need for (MiraWIPES?[®™]?)`;
+ const phase=String.raw`during (?:the )?(gross|initial|preliminary) cleaning phase`;
+ const suffix=source.match(new RegExp('^'+subject+' '+absence+' '+phase+'$','iu'));
+ const prefix=source.match(new RegExp('^'+phase+', '+subject+' '+absence+'$','iu'));
+ if(!suffix&&!prefix)return null;
+ const [sponge,cloth,scope]=suffix?suffix.slice(1):[prefix[2],prefix[3],prefix[1]];
+ return '在'+(scope.toLowerCase()==='gross'?'粗清潔':'初步清潔')+'階段，使用無塵清潔海綿（'+sponge+'）就不必使用高纖無塵布（'+cloth+'）。';
+}
 export function readNarrativeZh(text,{maintenanceContext=false}={}){
  const t=normalize(text);
  if(maintenanceContext){const shared=readSharedConsumableOutcome(text);if(shared)return shared;}

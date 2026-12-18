@@ -12,7 +12,7 @@ import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {readSupplyLabel,readCleaningCaption,renderCleaningGrammar} from './supply-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
-import {readNarrativeZh,readSharedConsumableOutcome} from './narrative-zh.mjs';
+import {readNarrativeZh,readSharedConsumableOutcome,verifiedConsumablePhaseDescription} from './narrative-zh.mjs';
 import {readProcedureZh,readCassetteFeedLimit,isCassetteFeedLimitStatement,readWaferTransferAfter} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
 export const choices = {sourceLanguage:'en',targetLanguage:'zh-Hant'};
@@ -304,6 +304,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const caution = preserveInstruction(source);
   const sharedOutcome=(fromPage||documentMaintenanceContext||chamberScope)?readSharedConsumableOutcome(source):null;
   if(sharedOutcome)return {text:sharedOutcome,caution:false,review:false,verifiedProcedure:true};
+  const phaseDescription=verifiedConsumablePhaseDescription(source,nativePageLines);
+  if(phaseDescription&&!translationIssues(source,phaseDescription,fromPage).length)return {text:phaseDescription,caution:false,review:false};
   const narrative=readNarrativeZh(source);
   if(narrative)return {text:narrative,caution,review:false};
   // A tightly defined prohibition preserves both the action and the prerequisite.
