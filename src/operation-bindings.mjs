@@ -39,8 +39,12 @@ const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓
 const measurementNumber=String.raw`(?:±[ \t\u00a0]*|[-+−])?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
 const measurementUnit=String.raw`(?:N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)`;
 const printedPattern=new RegExp(String.raw`(?<![A-Za-z0-9.,])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
+// Two inch marks around an explicit multiplication sign are engineering
+// dimensions, unlike a lone quotation mark or an ordinary reference number.
+const inchArea=String.raw`(?<![A-Za-z0-9.,])\d+(?:\.\d+)?["”″]\s*[xX×]\s*\d+(?:\.\d+)?["”″](?![A-Za-z0-9])`;
 export function printedEngineeringLiteralRanges(text){
- return [...text.matchAll(printedPattern)].map(m=>[m.index,m.index+m[0].length]);
+ return [...text.matchAll(printedPattern),...text.matchAll(new RegExp(inchArea,'gu'))]
+   .sort((a,b)=>a.index-b.index).map(m=>[m.index,m.index+m[0].length]);
 }
 function printedPairs(text){
  return printedEngineeringLiteralRanges(text).map(([start,end])=>text.slice(start,end).replace(/\s+/gu,''));

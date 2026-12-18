@@ -66,11 +66,11 @@ export function renderCleaningProcedure(input){
 
  // Keep inch marks paired with both exact dimensions; a mismatched unit,
  // unknown pad, or trailing restriction must still use the guarded draft path.
- const area=input.match(/^using (?:an? |the )?lightly dampened (.+?)(?:,)?\s+scrub an approximate (\d{1,3}(?:\.\d{1,3})?)["”″]\s*[x×]\s*(\d{1,3}(?:\.\d{1,3})?)["”″] portion of (?:the )?(.+)$/iu);
+ const area=input.match(/^using (?:an? |the )?lightly dampened (.+?)(?:,)?\s+scrub an approximate ((\d{1,3}(?:\.\d{1,3})?)["”″]\s*[x×]\s*(\d{1,3}(?:\.\d{1,3})?)["”″]) portion of (?:the )?(.+)$/iu);
  if(area){
-  const tool=cleaningTool(area[1]),part=cleaningPart(area[4]);
-  if(tool&&part&&/\bscrubpad[®™]?$/iu.test(area[1])&&+area[2]>0&&+area[3]>0)
-   return '用稍微沾濕的'+(/^[A-Z0-9]/u.test(tool)?' ':'')+tool+'刷洗'+part+'上約 '+area[2]+' × '+area[3]+' 英吋的範圍。';
+  const tool=cleaningTool(area[1]),part=cleaningPart(area[5]);
+  if(tool&&part&&/\bscrubpad[®™]?$/iu.test(area[1])&&+area[3]>0&&+area[4]>0)
+   return '用稍微沾濕的'+(/^[A-Z0-9]/u.test(tool)?' ':'')+tool+'刷洗'+part+'上約 '+area[2]+' 的範圍。';
  }
  const inspect=input.match(/^after wiping (?:the )?entire (.+?) with (.+?) and (DI water|IPA|UPW),\s*do a thorough inspection of (?:the )?entire (.+?) looking for areas containing process buildup that may have been missed during (?:the )?initial scrub$/iu);
  if(inspect){

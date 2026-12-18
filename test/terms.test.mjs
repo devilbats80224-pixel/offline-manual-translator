@@ -964,7 +964,7 @@ test('independently checked ITRI metrology labels work offline in both profiles'
 test('known cleaning clauses avoid inference without losing area, follow-up, or required tool',async()=>{
  const noModel=()=>{throw Error('cleaning clause unexpectedly invoked inference');};
  const samples=[
-  ['Using lightly dampened 360 Grit Diamond ScrubPAD, scrub an approximate 3” x 5” portion of the Hot Plate.',[/稍微沾濕/u,/360 號/u,/3 × 5 英吋/u,/加熱盤/u]],
+  ['Using lightly dampened 360 Grit Diamond ScrubPAD, scrub an approximate 3” x 5” portion of the Hot Plate.',[/稍微沾濕/u,/360 號/u,/3” x 5”/u,/加熱盤/u]],
   ['After wiping the entire Preclean Chamber with MiraWIPE® and UPW, do a thorough inspection of the entire chamber looking for areas containing process buildup that may have been missed during initial scrub.',[/整個預清洗腔室/u,/超純水/u,/仔細檢查/u,/第一次刷洗/u]],
   ['Ensure to align the lift ring in accordance with Applied Materials’ recommendation using the Preclean Chamber Lift Ring Alignment Fixture.',[/依應用材料/u,/預清洗腔室/u,/校準治具/u,/對準升降環/u]],
  ];
