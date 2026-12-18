@@ -10,6 +10,31 @@ import {defaultTerms} from '../src/glossary.mjs';
 import assert from 'node:assert/strict';
 const name=resolve('dist/維修手冊_輕量翻譯.html');
 assert.ok((await stat(name)).size<5e6,'Light build accidentally carries a large model');
+const fixtureAdmissionTimeout=12000;
+async function selectReadyFixture(page,fixture){
+ const file=page.locator('#file');
+ const named=page.locator('#queue [data-job]').filter({hasText:fixture.name});
+ const intake=page.locator('#file:not([disabled])');
+ const diagnostic=()=>page.evaluate(filename=>{
+  const input=document.getElementById('file'),stop=document.getElementById('stop');
+  const queue=[...document.querySelectorAll('#queue [data-job]')], row=queue.find(n=>n.textContent.startsWith(filename+' · '));
+  return {inputDisabled:input.disabled,jobRunning:!stop.disabled,queueSize:queue.length,namedStage:row?.dataset.stage??'absent',statusIsReadError:row?.textContent.includes('無法讀取')??false};
+ },fixture.name);
+ let phase='wait for intake';
+ try{
+  await intake.waitFor({timeout:fixtureAdmissionTimeout});
+  assert.equal(await named.count(),0,'fixture must not match a previously enqueued job');
+  phase='select fixture';
+  await file.setInputFiles(fixture);
+  const deadline=Date.now()+fixtureAdmissionTimeout;
+  phase='wait for named job admission';
+  await named.waitFor({timeout:Math.max(1,deadline-Date.now())});
+  phase='wait for named job ready';
+  await page.waitForFunction(filename=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.startsWith(filename+' · ')),fixture.name,{timeout:Math.max(1,deadline-Date.now())});
+ }catch(error){
+  throw new Error('Lite fixture '+fixture.name+' failed: '+phase+'; '+JSON.stringify(await diagnostic()),{cause:error});
+ }
+}
 const b=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking']});
 try{
  const c=await b.newContext({offline:true,acceptDownloads:true});const p=await c.newPage();
@@ -148,6 +173,40 @@ try{
    if(known)p.drawText(known,{x:20,y:60,font,size:12});
    return {name:filename,mimeType:'application/pdf',buffer:Buffer.from(await f.save())};
  }
+ // Prove Playwright can dispatch a disabled file input's change event,
+ // while the real app refuses intake during its initial file read.
+ const intakeGuard=await c.newPage();
+ await intakeGuard.addInitScript(()=>{
+  Object.defineProperty(globalThis,'Translator',{value:{availability:async()=> 'available',create:async()=>({translate:async()=> '測試譯句。'})}});
+  const original=File.prototype.arrayBuffer;
+  File.prototype.arrayBuffer=async function(...args){
+   if(this.name==='busy-intake.pdf')await new Promise(resolve=>{window.releaseFixtureRead=resolve;});
+   return original.apply(this,args);
+  };
+  document.addEventListener('change',e=>{
+    if(e.target.id==='file'&&e.target.disabled)window.disabledFileChangeCount=(window.disabledFileChangeCount??0)+1;
+  },true);
+ });
+ await intakeGuard.goto(pathToFileURL(name).href);
+ const busy=await memoryFixture('busy-intake.pdf','DEGAS','Reference text for the busy file.');
+ const next=await memoryFixture('admitted-intake.pdf','PRECLEAN','Reference text for the next file.');
+ await intakeGuard.locator('#file:not([disabled])').waitFor({timeout:fixtureAdmissionTimeout});
+ await intakeGuard.locator('#file').setInputFiles(busy);
+ await intakeGuard.waitForFunction(()=>typeof window.releaseFixtureRead==='function'&&document.getElementById('file').disabled,null,{timeout:fixtureAdmissionTimeout});
+ await intakeGuard.locator('#file').setInputFiles(next);
+ await intakeGuard.waitForFunction(()=>window.disabledFileChangeCount===1,null,{timeout:fixtureAdmissionTimeout});
+ assert.equal(await intakeGuard.locator('#queue [data-job]').filter({hasText:next.name}).count(),0,'busy intake must not silently count the refused upload as enqueued');
+ const guarded=selectReadyFixture(intakeGuard,next).then(()=>null,error=>error);
+ // Hold the actual file read long enough to observe whether the helper tries
+ // the disabled control. A direct setInputFiles has already shown it can.
+ await intakeGuard.evaluate(()=>new Promise(resolve=>setTimeout(resolve,500)));
+ const refused=await intakeGuard.evaluate(()=>window.disabledFileChangeCount??0);
+ await intakeGuard.evaluate(()=>window.releaseFixtureRead());
+ assert.equal(refused,1,'guarded fixture must not send an extra change while intake is locked');
+ const admissionError=await guarded;
+ if(admissionError)throw admissionError;
+ await intakeGuard.close();
+
  await learning.locator('#memory-import').setInputFiles({name:'legacy.json',mimeType:'application/json',
   buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{
    scope:'fab',source:sentence,translation:'除氣腔室的透明外蓋保持原位。'
@@ -282,8 +341,7 @@ try{
  // A fresh model/module uses its own rinse fluid and figure; no previous
  // newly reviewed sentence or model fallback should be needed.
  const rinse='Continue rinsing UltraSOLV® Sponge with UPW as the sponge begins to load up with deposition (See Fig 16)';
- await learning.locator('#file').setInputFiles(await memoryFixture('other-module-rinse.pdf','PRECLEAN',rinse));
- await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('other-module-rinse.pdf')),null,{timeout:12000});
+ await selectReadyFixture(learning,await memoryFixture('other-module-rinse.pdf','PRECLEAN',rinse));
  assert.match(await learning.locator('#results').textContent(),/開始沾附沉積物時，繼續用超純水（UPW）沖洗。見圖 16/u);
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),rinse),false);
  const rinseFile=learning.waitForEvent('download');
