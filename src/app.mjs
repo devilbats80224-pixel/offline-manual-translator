@@ -1,3 +1,4 @@
+import {sopPageFocus,sopFocusPageSpan} from './sop-page-focus.mjs';
 import {waitForPackedOCR} from './embedded-ocr-package.mjs';
 import {resolveScopedLexicalTerms,scopedLexicalConflict,scopedLexicalRevision} from './scoped-lexical-resolution.mjs';
 import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
@@ -1594,15 +1595,43 @@ function showFullSopPage(j){
 if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.origin)){
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
  const regionOnly=!__LITE__&&document.documentElement.dataset.sopRegionBridge==='verified-v1'&&new URLSearchParams(location.search).get('sopRegion')==='1';
+ const pageFocus=document.documentElement.dataset.sopRegionBridge==='verified-v1'&&new URLSearchParams(location.search).get('sopPageFocus')==='1';
  let pending=false,consumed=false,port,job,regionDoc,ended=false;
  window.addEventListener('message',async event=>{
   if(pending||consumed||jobs.length||loading||running||event.source!==window.parent||event.origin!==location.origin)return;
   pending=true;
   try{
-   if(!await acceptedFullSopOpen(event,{parent:window.parent,origin:location.origin,nonce,localOnly:fullSopOffline,regionOnly}))return;
+   if(!await acceptedFullSopOpen(event,{parent:window.parent,origin:location.origin,nonce,localOnly:fullSopOffline,regionOnly,pageFocus}))return;
    if(jobs.length||loading||running)return;
    consumed=true;port=event.ports[0];
    const {id,file,page}=event.data;
+   if(event.data.mode==='page-focus'){
+    const send=(phase,fields={})=>{if(!ended)port.postMessage({type:'sop:page-focus:v1',id,page,phase,...fields});};
+    send('reading');
+    job=await addFiles([file]);
+    if(ended)return;
+    if(!job?.doc?.renderComparison||!sopFocusPageSpan(page,job.doc.sections.length)){send('unavailable');return;}
+    send('text');
+    const entry=await translateJobs([job],{focusPage:page});
+    if(ended)return;
+    if(!entry){send('unavailable');return;}
+    send('figures');
+    if(job.doc.scanIllustrations)await waitForPackedOCR();
+    const figures=await translateImages(job,null,{focusPage:page});
+    if(ended)return;
+    const paintJob={...job,sections:[],imageSections:[]};
+    paintJob.sections[page-1]=entry;
+    if(figures)paintJob.imageSections[page-1]=figures;
+    send('render');
+    const frame=await getPdfDirectPreview(paintJob,page,()=>[document.createElement('canvas'),document.createElement('canvas')]);
+    if(ended)return;
+    if(!frame?.pdf?.nativeRegion?.placements?.length){send('unavailable');return;}
+    const blob=await new Promise(resolve=>frame.canvases[1].toBlob(resolve,'image/png'));
+    if(!blob?.size){send('unavailable');return;}
+    const incomplete=Boolean(entry.review||entry.unresolved?.some(Boolean)||job.keptOriginalByPage?.[page-1]||frame.pdf.overflow?.length||
+      (job.doc.scanIllustrations&&!figures)||figures?.imageReview?.uncertain||figures?.imageReview?.untranslated||figures?.imageReview?.unplaced||figures?.imageReview?.deferred);
+    send('preview',{blob,incomplete});return;
+   }
    if(event.data.mode==='region-only'){
     regionDoc=await openSopVerifiedRegion(file);
     if(ended){await regionDoc.close();return;}
@@ -1636,11 +1665,11 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
    if(current===job)openPdfPreview(job);
    else showFullSopPage(job);
    port.postMessage({type:'sop:full-accepted:v1',id});
-  }catch{if(port)port.postMessage({type:'sop:full-error:v1',id:event.data?.id});}
+  }catch{if(port&&!ended)port.postMessage(event.data?.mode==='page-focus'?{type:'sop:page-focus:v1',id:event.data.id,page:event.data.page,phase:'unavailable'}:{type:'sop:full-error:v1',id:event.data?.id});}
   finally{pending=false;}
  });
- window.addEventListener('pagehide',()=>{ended=true;port?.close();void regionDoc?.close();},{once:true});
- window.parent.postMessage({type:'sop:full-ready:v1',nonce,...(regionOnly?{regions:'verified-region-render:v1'}:{})},location.origin);
+ window.addEventListener('pagehide',()=>{ended=true;if(pageFocus){cancelled=true;halt?.abort();}port?.close();void regionDoc?.close();},{once:true});
+ window.parent.postMessage({type:'sop:full-ready:v1',nonce,...(pageFocus?{pageFocus:sopPageFocus}:{}),...(regionOnly?{regions:'verified-region-render:v1'}:{})},location.origin);
 }
 // This receiver is enabled only in the separately staged, no-network bundle.
 if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window){
@@ -1718,7 +1747,7 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window)
 $('drop').addEventListener('dragover',e=>{e.preventDefault();if(!loading)$('drop').dataset.over='true';});
 $('drop').addEventListener('dragleave',()=>{$('drop').dataset.over='false';});
 $('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').dataset.over='false';addFiles(e.dataTransfer.files);});
-async function translateJobs(selection=jobs){
+async function translateJobs(selection=jobs,{focusPage=0}={}){
   if(loading||running)return;
 
   const one=$('page-step').checked;
@@ -1756,8 +1785,10 @@ async function translateJobs(selection=jobs){
       $('progress').dataset.reusedBody='0';$('progress').dataset.reusedImages='0';redraw();
       publicCatalog.startFor(j.doc.sections);
       queuePublicMaintenance(j);
-      const stopAt=one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length;
-      const canPair=i=>!__LITE__&&!one&&!extraUnavailable&&i>0&&!!j.doc.renderComparison&&
+      const focus=focusPage?sopFocusPageSpan(focusPage,j.doc.sections.length):null;
+      if(focusPage&&(!focus||!fullSopOffline||selection.length!==1))throw Error('不適用指定頁處理');
+      const stopAt=focus?.stop??(one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length);
+      const canPair=i=>!focus&&!__LITE__&&!one&&!extraUnavailable&&i>0&&!!j.doc.renderComparison&&
        allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});
       const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
       const reusesAhead=new Map();
@@ -1816,7 +1847,7 @@ async function translateJobs(selection=jobs){
           offset+=plan.units.length;
         }
       }
-      for(let i=j.sections.length;i<stopAt;i++){
+      for(let i=focus?.start??j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         refreshDocumentCatalog(j);
         const terms=termsFor(j,stamp);
@@ -1836,6 +1867,7 @@ async function translateJobs(selection=jobs){
          }
          (j.keptOriginalByPage??=[])[i]=keptOriginal;
          const saved={...cached,lines:s.units.map(u=>u.text)};
+         if(focus)return saved;
          j.sections.push(saved);
          if(current===j){$('results').append(card(saved,j));$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;}
          offerProgressivePreview(j);
@@ -1889,7 +1921,9 @@ async function translateJobs(selection=jobs){
         recordLearning(j,i+1,hints);
         const isScan=j.doc.scannedPages?.includes(s.p);
         (j.keptOriginalByPage??=[])[i]=keptOriginal;
-        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};j.sections.push(entry);
+        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};
+        if(focus)return entry;
+        j.sections.push(entry);
         if(current===j){
           $('results').append(card(entry,j));$('progress').dataset.memoryHits=String(j.memoryHits??0);$('progress').dataset.procedureHits=String(j.procedureHits??0);$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
         }
@@ -1938,7 +1972,7 @@ function appendImageSection(j,section){
  }
  offerProgressivePreview(j);
 }
-async function translateImages(j,prefetch=null){
+async function translateImages(j,prefetch=null,{focusPage=0}={}){
   if(__LITE__||loading||running||!j?.doc?.scanIllustrations)return;
   const stamp=activeGlossary(j);
   let terms;try{terms=termsFor(j,stamp);}catch(e){status(e.message,true);return;}
@@ -1947,13 +1981,18 @@ async function translateImages(j,prefetch=null){
   if(j.imageSections.length===j.doc.sections.length){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
   cancelled=false;halt=new AbortController();running=j;redraw();
   try{
-    const total=j.doc.sections.length, start=j.imageSections.length+1;
-    const last=$('page-step').checked?start:total;
+    const total=j.doc.sections.length;
+    const focus=focusPage?sopFocusPageSpan(focusPage,total):null;
+    if(focusPage&&(!focus||!fullSopOffline))throw Error('不適用指定頁辨識');
+    const start=focus?focus.start+1:j.imageSections.length+1;
+    const last=focus?start:$('page-step').checked?start:total;
+    let focused;
+    const store=section=>{if(focus)focused=section;else appendImageSection(j,section);};
     const consume=async(index,data)=>{
         if(cancelled)return;
         if(data.savedSection){
          $('progress').dataset.reusedImages=String(Number($('progress').dataset.reusedImages??0)+1);
-         appendImageSection(j,data.savedSection);
+         store(data.savedSection);
          return;
         }
         const lines=[],result=[],hints=[],labelBoxes=[];let untranslated=0,unplaced=0,deferred=0;
@@ -1991,7 +2030,7 @@ async function translateImages(j,prefetch=null){
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
         if(untranslated){lines.push('另有 '+untranslated+' 段圖中文字尚未譯出。');result.push('圖中文字尚未確認；已保留原圖。');}
         const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{})};
-        appendImageSection(j,{label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})});
+        store({label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})});
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };
     let next=start;
@@ -2009,6 +2048,7 @@ async function translateImages(j,prefetch=null){
       status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
       await scanImageRange(j,page,Math.min(page+3,last),consume,()=>cancelled);
     }
+    if(focus)return focused;
     status('已辨識 '+j.imageSections.length+' / '+total+' 頁。已核對位置的圖字可原位顯示；辨識不清的部分保留原圖，仍待核對。');
   }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
   finally{running=null;halt=null;persistLearning();redraw();}
