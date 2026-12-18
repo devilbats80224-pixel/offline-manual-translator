@@ -31,3 +31,28 @@ test('compact PDF only removes redundant English where the exact closed technica
  assert.equal(compactVerifiedEquipmentLabel('MiraWIPE®','高纖無塵布（MiraWIPE®）'),null);
  assert.equal(compactVerifiedEquipmentLabel('Photoresist','化學品（Photoresist）'),null);
 });
+
+test('profiler control has a positive native-panel scope, not a general Level translation',async()=>{
+ const {renderText}=await import('../src/core.mjs');
+ const noModel=async()=>{throw Error('unnecessary model call');};
+ const panel=['Figure 2, Recipe Editor','Scan Data','Level Button','Line Cursors','XY Button','Figure 8, Analysis Window'];
+ assert.equal(exactVerifiedEquipmentLabel('Level Button',new Map(),panel),'調平按鈕（Level Button）');
+ assert.equal((await renderText('Level Button',new Map(),noModel,{nativePageLines:panel})).text,'調平按鈕（Level Button）');
+ for(const [label,scope] of [
+  ['TOP LEVEL MENU',panel],['Liquid Level Button',panel],['Click the Level button again',panel],
+  ['Level Button',['Liquid Level','Level Button','Figure 7, Analysis Window']],
+  ['Level Button',panel.filter(s=>s!=='Line Cursors')],['Level Button',panel.filter(s=>s!=='Scan Data')],
+  ['Level Button',['Level Button',...panel]],['Level Button',[...panel.slice(0,-1),'Figure 7, Liquid Level','Figure 8, Analysis Window']],
+ ])assert.equal(exactVerifiedEquipmentLabel(label,new Map(),scope),null);
+});
+
+test('only the verified non-operational control can use original-box compact display',async()=>{
+ const {compactVerifiedEquipmentLabel:c}=await import('../src/verified-equipment-lexical-labels.mjs');
+ const panel=['Line Cursors','Level Button','Scan Data','XY Button','Figure 8, Analysis Window'];
+ assert.equal(c('Level Button','調平按鈕（Level Button）',panel),'調平按鈕');
+ assert.equal(c('Level Button','調平按鈕（Level Button）',[]),null);
+ assert.equal(c('Click the Level Button','點選 Level Button（調平按鈕）。',panel),null);
+ assert.equal(c('Level Button 2','調平按鈕（Level Button 2）',panel),null);
+ assert.equal(c('XY Button','XY 按鈕（XY Button）',panel),null);
+ assert.equal(c('Level Button','調平按鈕（Level Button）後開始',panel),null);
+});
