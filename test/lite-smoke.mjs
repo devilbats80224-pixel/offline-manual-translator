@@ -201,7 +201,7 @@ try{
  await learning.locator('#file').setInputFiles({name:'supplier-synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from(await catalog.save())});
  await learning.waitForFunction(()=>document.getElementById('count').textContent==='正文 2 / 2',null,{timeout:12000});
  assert.match(await learning.locator('#results section').first().locator('[data-side="translation"]').textContent(),/Lam 2300 Exelan Flex 氧化物蝕刻加熱盤/u);
- assert.match(await learning.locator('#results section').first().locator('[data-side="translation"]').textContent(),/改善機台恢復[\s\S]*超細纖維無塵布.*無塵清潔棉棒/u);
+ assert.match(await learning.locator('#results section').first().locator('[data-side="translation"]').textContent(),/改善機台恢復[\s\S]*高纖無塵布（MiraWIPES®）與超細纖維無塵清潔棉棒（MiraSWABS®）/u);
  assert.equal(await learning.evaluate(()=>window.modelInputs.some(t=>/^(IMPROVED TOOL RECOVERY|MiraWIPES® and MiraSWABS®)$/.test(t))),false);
  const laterText=await learning.locator('#results section').nth(1).locator('[data-side="translation"]').textContent();
  assert.match(laterText,/鑽石研磨墊.*HT4536D/u);
