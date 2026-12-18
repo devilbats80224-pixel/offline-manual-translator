@@ -29,3 +29,12 @@ test('build has dedicated offline-only endpoint; old bridge mode stays separate'
  assert.match(inline,/data-sop-pdf-bridge="v1"/);
  assert.doesNotMatch(inline,/sop-full-bridge/);
 });
+test('page focus is separately negotiated and never silently accepted by the older receiver',async()=>{
+ const settings={parent,origin,nonce,localOnly:true};
+ const focused={...e,data:{...data,mode:'page-focus'}};
+ assert.equal(await acceptedFullSopOpen(focused,settings),false);
+ assert.equal(await acceptedFullSopOpen(focused,{...settings,regionOnly:true}),false);
+ assert.equal(await acceptedFullSopOpen(focused,{...settings,pageFocus:true}),true);
+ assert.equal(await acceptedFullSopOpen({...focused,data:{...focused.data,rect:{x:.1}}},{...settings,pageFocus:true}),false);
+ assert.equal(await acceptedFullSopOpen({...focused,origin:'null'},{...settings,pageFocus:true}),false);
+});
