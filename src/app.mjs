@@ -1,3 +1,4 @@
+import {waitForPackedOCR} from './embedded-ocr-package.mjs';
 import {resolveScopedLexicalTerms,scopedLexicalConflict,scopedLexicalRevision} from './scoped-lexical-resolution.mjs';
 import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {chooseLocalBackupDirectory,flushFolderRemovals,makeLocalBackup,openBackupFolderPreference,selectBackupRestore} from './local-document-backup.mjs';
@@ -1607,15 +1608,7 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
     if(ended){await regionDoc.close();return;}
     const handler=createRegionReceiver({id,pageCount:()=>regionDoc.count,jobIsCurrent:()=>!ended,
      verifiedCrop:regionDoc.crop,openOCR:async()=>{
-      const ready=()=>Boolean(globalThis.Tesseract?.createWorker&&['eng.gz','core.js','worker.js'].every(name=>document.querySelector('script[data-ocr="'+name+'"]')?.textContent.trim()));
-      if(!ready()&&document.readyState==='loading'){
-       await new Promise(resolve=>{
-        const loaded=()=>{clearTimeout(timer);resolve();};
-        const timer=setTimeout(()=>{document.removeEventListener('DOMContentLoaded',loaded);resolve();},5000);
-        document.addEventListener('DOMContentLoaded',loaded,{once:true});
-       });
-      }
-      if(!ready())throw new DOMException('內嵌 OCR 資源未就緒','NotFoundError');
+      await waitForPackedOCR();
       return openOCR();
      },
      translate:async source=>{
