@@ -1,3 +1,4 @@
+import {visualInspectionWipeOrder,verifiedVisualInspectionWipeOrder} from './visual-inspection-wipe-order.mjs';
 import {verifiedWaferCassetteDescription} from './wafer-cassette-transfer-role.mjs';
 import {verifiedNativeHeading} from './native-contextual-heading.mjs';
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
@@ -148,7 +149,7 @@ export function badRepeat(t) {
 // A local translation is a reading aid. Keep recognized high-risk instructions in the
 // original format unchanged, including when opening a snapshot authored by an older version.
 export function preserveInstruction(source){
-  return !!renderControlSettings(source)||!!readProcedureZh(source)||!!readScanStepHeightContract(source)||isCassetteFeedLimitStatement(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
+  return !!visualInspectionWipeOrder(source)||!!renderControlSettings(source)||!!readProcedureZh(source)||!!readScanStepHeightContract(source)||isCassetteFeedLimitStatement(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
     || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|press|click|select|turn\s+off|turn\s+on)\b/iu.test(source.trim());
 }
 // Translate the English operation while the model can still see every term.
@@ -253,11 +254,14 @@ function retrySentenceCase(input,spans){
  });
  return changed>=3&&candidate!==input?candidate:null;
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null}={}) {
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
+  const visualWipe=verifiedVisualInspectionWipeOrder(source,nativeDocumentLines);
+  if(visualWipe!==null&&!translationIssues(source,visualWipe,fromPage).length)
+    return {text:visualWipe,caution:true,review:true,verifiedProcedure:true};
   const cassetteDescription=verifiedWaferCassetteDescription(source,nativePageLines);
   if(cassetteDescription!==null)return {text:cassetteDescription,caution:false,review:false};
   const scopedHeading=verifiedNativeHeading(source,nativePageLines);
