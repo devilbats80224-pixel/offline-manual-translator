@@ -27,3 +27,13 @@ export function readVerifiedCleaningClause(value){
  if(paired)return '請把 '+paired[1]+' 擦拭布和 '+paired[2]+' 拭子搭配使用。拭子會把鬆動的沉積物帶到加熱器總成上方。';
  return null;
 }
+
+// Keep object, method, instrument and direction in explicit, closed slots.
+export function readVerifiedSingleDirectionWipe(source,scoped){
+ if(!scoped)return null;
+ const m=source.trim().match(/^to clear (ScrubPAD®?) of sludge, wipe lightly, in one direction, with (?:an? )?(HT4754 UltraSOLV®? Sponge|HT4790-5 UltraSOLV®? Wiper)[.]?$/iu);
+ if(!m)return null;
+ const fields=m[2].match(/^(HT4754|HT4790-5) (UltraSOLV®?) (Sponge|Wiper)$/u);
+ if(!fields || (fields[1]==='HT4754')!==(fields[3]==='Sponge'))return null;
+ return '用 '+fields[1]+' '+fields[2]+' '+(fields[3]==='Sponge'?'清潔海綿':'擦拭片')+'沿單一方向輕擦，清除 '+m[1]+' 研磨墊上的泥狀殘留物。';
+}

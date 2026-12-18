@@ -11,7 +11,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfSkuMarkOverlapsAnnotation} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfSkuMarkOverlapsAnnotation,isOpaqueWhiteMarkKnockout} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
@@ -533,6 +533,24 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }
           return {l,b,r,t,ink,pad};
         }
+        async function verifiedSkuKnockout(mark,p){
+          const operation=mark.boundSku?.pathIndex;
+          if(!p||!Number.isInteger(operation))return null;
+          const pad=.7,[l,b,r,t]=mark.box;
+          const e=[l-pad,b-pad,r+pad,t+pad];
+          if(photoRegions.some(q=>Math.min(e[2],q[2])>Math.max(e[0],q[0])&&Math.min(e[3],q[3])>Math.max(e[1],q[1])))return null;
+          const [xx,yy]=p.pv.convertToViewportPoint(e[0],e[3]),[rr,bb]=p.pv.convertToViewportPoint(e[2],e[1]);
+          const X=Math.floor(xx),Y=Math.floor(yy),W=Math.ceil(rr)-X,H=Math.ceil(bb)-Y;
+          if(X<0||Y<0||W<1||H<1||W*H>4500||X+W>p.proof.width||Y+H>p.proof.height)return null;
+          const canvas=document.createElement('canvas');
+          canvas.width=p.proof.width;canvas.height=p.proof.height;
+          try{
+            await originalPage.render({canvas,viewport:p.pv,background:'white',operationsFilter:i=>i!==operation}).promise;
+            const before=p.context.getImageData(X,Y,W,H).data;
+            const after=canvas.getContext('2d',{willReadFrequently:true}).getImageData(X,Y,W,H).data;
+            return isOpaqueWhiteMarkKnockout(before,after)?pad:null;
+          }finally{canvas.width=canvas.height=0;}
+        }
         async function hiddenUnderImage(t){
           if((originalPage.rotate??0)!==0||t.boxes.length>3)return false;
           const covers=({x,y,w,h})=>photoRegions.some(([l,b,r,top])=>l<=x-1&&b<=y-h*.3&&r>=x+w+1&&top>=y+h);
@@ -1013,7 +1031,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             const verified=inlineCandidates.filter(m=>m.provenCombined);
             if(verified.length){
               const cleanProof=await getTextFreeProof();
-              if(verified.some(m=>overlaps(m)||!confirmedMarkBackdrop([m.mark],cleanProof))){
+              for(const m of verified){
+                if(!overlaps(m)&&confirmedMarkBackdrop([m.mark],cleanProof))m.knockoutPad=Number.isInteger(m.mark.boundSku?.pathIndex)?await verifiedSkuKnockout(m.mark,cleanProof):confirmedMarkBackdrop([m.mark],cleanProof).pad;
+              }
+              if(verified.some(m=>!m.knockoutPad)){
                 const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',
                   reason:'無法安全移動料號底線或原連結範圍；保留原行供核對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
                 overflow.push(record);layout.push(record);continue;
@@ -1118,10 +1139,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             const cleanProof=underlines.length||highlights.length||oldInline.length?await getTextFreeProof():null;
             let shift=0;
             const baseline=box.y-box.h*.22;
-            function restyle(marks,width,start){
+            function restyle(marks,width,start,verifiedPad=null){
               const proof=confirmedMarkBackdrop(marks,cleanProof);
               if(!proof)return false;
-              const {l,b,r,t,ink,pad}=proof;
+              const {l,b,r,t,ink}=proof,pad=verifiedPad??proof.pad;
               // Keep the original paint outside these proven text-bound marks.
               // Subpixel padding is limited to avoid remnants at the old edges.
               const blank={x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad};
@@ -1158,7 +1179,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
                   source:t.orig,anchor:{x:box.x,y:box.y},removedTail:tail.box});
               }
             }
-            for(const m of oldInline)restyle([m.mark],0,0);
+            for(const m of oldInline)restyle([m.mark],0,0,m.knockoutPad);
             if(underlines.length){
               const pageCenter=(v[0]+v[2])/2;
               const offset=box.w>150&&Math.abs(box.x+box.w/2-pageCenter)<10?Math.max(0,(c.width-at)/2):0;
