@@ -1,8 +1,9 @@
+import {equivalentVerifiedConsumableRole} from './consumable-role-equivalence.mjs';
 import {verifiedLexicalLabels} from './verified-equipment-lexical-labels.mjs';
 const fixed=new Set(verifiedLexicalLabels.filter(row=>!row[2].endsWith('-context')).map(row=>row[0]));
 const carrier=new Set(['wafer cassette','wafer cassettes','cassette','cassettes']);
 const equivalent=(key,a,b)=>a===b||carrier.has(key)&&[a,b].every(x=>/^(?:晶圓匣|晶圓盒)$/u.test(x));
-export const scopedLexicalRevision='scoped-lexical-precedence-v1';
+export const scopedLexicalRevision='scoped-lexical-precedence-v2';
 export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,reviewedAuthoritative=true}){
  const terms=new Map(current);
  const conflicts=new Set();
@@ -13,7 +14,7 @@ export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,r
   const a=catalogue?.get(key),b=reviewed?.get(key);
   if(!reviewedAuthoritative&&!a){if(b&&!terms.has(key))terms.set(key,b);continue;}
   if(!reviewedAuthoritative&&a){terms.set(key,a);continue;}
-  if(a&&b&&!equivalent(key,a,b)){terms.delete(key);conflicts.add(key);continue;}
+  if(a&&b&&!equivalent(key,a,b)&&!equivalentVerifiedConsumableRole(key,catalogue,a,b)){terms.delete(key);conflicts.add(key);continue;}
   const value=a??b;
   if(value&&(!terms.has(key)||defaults.get(key)===terms.get(key)))terms.set(key,value);
  }
