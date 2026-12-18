@@ -8,7 +8,7 @@ import {verifiedNativeHeading} from './native-contextual-heading.mjs';
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
-import {renderScopedHomeSentence,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
+import {renderScopedHomeSentence,isStandalonePrintedNotation,printedEngineeringLiteralRanges,printedMeasurementConflict,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
@@ -51,10 +51,12 @@ export function tokens(text, terms) {
   const workpiece='(?:wafer|reticle|photo\\s*mask|mask|cassette|FOUP|SMIF\\s+box)(?:s|es)?';
   const action='(?<workpieceAction>load|unload)(?=\\s+(?:(?:the|a|an|this|that|any|all)\\s+)?'+workpiece+'\\b)';
   const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[action,...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
-  return [...text.matchAll(rx)].map(m=>({
+  const physical=printedEngineeringLiteralRanges(text).map(([start,end])=>({start,end,old:text.slice(start,end),value:text.slice(start,end),printed:true}));
+  const ordinary=[...text.matchAll(rx)].filter(m=>!physical.some(x=>m.index<x.end&&m.index+m[0].length>x.start)).map(m=>({
     start:m.index,end:m.index+m[0].length,old:m[0],
     value:m.groups.workpieceAction?(m[0].toLowerCase()==='load'?'裝載':'卸載')+'（'+m[0]+'）':formatTerm(m[0],terms)
   }));
+  return [...ordinary,...physical].sort((a,b)=>a.start-b.start);
 }
 export function protect(text, terms) {
   const spans = tokens(text,terms); let i=0,v='',seq=[];
@@ -167,7 +169,7 @@ function alignWholeSentence(raw,spans){
   for(const alternative of alternatives){
    const english=/^[A-Za-z0-9]/u.test(alternative);
    const pattern=(english?'(?<![A-Za-z0-9])':'')+literal(alternative)+(english?'(?![A-Za-z0-9])':'');
-   for(const m of raw.matchAll(new RegExp(pattern,'giu'))){
+   for(const m of raw.matchAll(new RegExp(pattern,token.printed?'gu':'giu'))){
     const end=m.index+m[0].length;
     if(used.some(([l,r])=>m.index<r&&end>l))continue;
     found={start:m.index,end,value:token.value};
@@ -263,7 +265,16 @@ export function resolveVerifiedWipeDraft(source,{nativePageLines=null,maintenanc
  return result&&!translationIssues(source,result.text,maintenanceContext).length?
   {...result,caution:true,review:true,verifiedProcedure:true}:null;
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null}={}) {
+export async function renderText(source,terms,call,options){
+ const draft=await renderTextUnchecked(source,terms,call,options);
+ // Neither a direct known phrase nor a model result may retype a measured
+ // literal. Keep the source and mark the row for correction rather than
+ // guessing at where a changed numeric token belonged.
+ if(!draft.untranslated&&printedMeasurementConflict(source,draft.text))
+  return {text:source,caution:true,review:true,untranslated:true,issue:'printed-measurement-changed'};
+ return draft;
+}
+async function renderTextUnchecked(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null}={}) {
   terms=contextualTerms(source,terms);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
