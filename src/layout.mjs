@@ -1,3 +1,4 @@
+import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {rotatedNativeFrame,splitNativeFromWhitePage} from './rotated-native-frame.mjs';
 import {maxOcrPlacementCandidates,maxOcrPaintedLabels} from './image-review.mjs';
 import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval} from './native-white-island.mjs';
@@ -876,6 +877,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             return true;
           }finally{clean.width=clean.height=stampCanvas.width=stampCanvas.height=0;}
         }
+        const nativePageLines=s.units.map(unit=>unit.orig);
         for(const [rowId,t] of s.units.entries()) {
           if(!t.tr||t.tr===t.orig)continue;
           if(t.boxes.some(b=>b.noOverlay)){
@@ -1074,13 +1076,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           let compact=Boolean(concise&&fieldHeading);
           if(compact)glyphs=styledAtoms(concise);
           fit();
+          let compactScopedControl=false;
           if(!found){
+            if(!concise&&t.boxes.length===1){
+              concise=compactVerifiedEquipmentLabel(t.orig,t.tr,nativePageLines);
+              compactScopedControl=concise!==null;
+            }
             if(!concise&&t.boxes.length===1&&digest)
               concise=verifiedCompactPdfField(t.orig,t.tr,await digest,s.p);
             if(concise){glyphs=styledAtoms(concise);fit();compact=found;}
           }
           let expanded=false;
-          if(!found){
+          if(!found&&!compactScopedControl){
             boxes=await extendIntoWhite(t,scale);
             if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
               glyphs=styledAtoms(t.tr);

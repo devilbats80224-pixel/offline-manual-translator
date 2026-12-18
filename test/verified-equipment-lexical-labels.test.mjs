@@ -45,3 +45,14 @@ test('profiler control has a positive native-panel scope, not a general Level tr
   ['Level Button',['Level Button',...panel]],['Level Button',[...panel.slice(0,-1),'Figure 7, Liquid Level','Figure 8, Analysis Window']],
  ])assert.equal(exactVerifiedEquipmentLabel(label,new Map(),scope),null);
 });
+
+test('only the verified non-operational control can use original-box compact display',async()=>{
+ const {compactVerifiedEquipmentLabel:c}=await import('../src/verified-equipment-lexical-labels.mjs');
+ const panel=['Line Cursors','Level Button','Scan Data','XY Button','Figure 8, Analysis Window'];
+ assert.equal(c('Level Button','調平按鈕（Level Button）',panel),'調平按鈕');
+ assert.equal(c('Level Button','調平按鈕（Level Button）',[]),null);
+ assert.equal(c('Click the Level Button','點選 Level Button（調平按鈕）。',panel),null);
+ assert.equal(c('Level Button 2','調平按鈕（Level Button 2）',panel),null);
+ assert.equal(c('XY Button','XY 按鈕（XY Button）',panel),null);
+ assert.equal(c('Level Button','調平按鈕（Level Button）後開始',panel),null);
+});

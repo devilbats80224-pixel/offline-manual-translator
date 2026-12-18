@@ -50,12 +50,15 @@ export function exactVerifiedEquipmentLabel(source,terms,nativePageLines){
 // Only a closed ordinary noun already rendered to its exact approved
 // bilingual string may omit the redundant parenthesis on the PDF canvas.
 // Branded/marked labels and contextual short labels remain conservative.
-export function compactVerifiedEquipmentLabel(source,translated){
+export function compactVerifiedEquipmentLabel(source,translated,nativePageLines){
  const m=source.trim().match(/^([A-Za-z ]+?)([:：]?)$/u);
  if(!m)return null;
  const [,raw,punct]=m;
  const entry=entries.get(raw.toLowerCase());
- if(!entry||entry[2].endsWith('-context')||entry[2]==='carrier'||entry[2]==='consumable')return null;
+ if(!entry)return null;
+ if(entry[2]==='profiler-control-context'){
+  if(!inProfileAnalysisPanel(nativePageLines))return null;
+ }else if(entry[2].endsWith('-context')||entry[2]==='carrier'||entry[2]==='consumable')return null;
  const tail=punct?'：':'';
  return translated===entry[1]+'（'+raw+'）'+tail?entry[1]+tail:null;
 }
