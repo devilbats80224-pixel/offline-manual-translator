@@ -43,18 +43,20 @@ export function renderControlSettings(source){
 // Read a single printed instrument field rather than translating its number
 // and unit as free prose. Only exact label–unit pairs carry this trust.
 const measurementFields=new Map([
- ['stylus radius',['觸針半徑','μm','µm']],
- ['point interval',['取樣點間距','μm','µm']],
- ['applied force',['觸針施力','mg','mg']],
- ['sampling rate',['取樣率','hz','Hz']],
- ['individual trace',['單次掃描時間','s','s']],
+ ['stylus radius',['觸針半徑','μm']],
+ ['point interval',['取樣點間距','μm']],
+ ['applied force',['觸針施力','mg']],
+ ['sampling rate',['取樣率','hz']],
+ ['individual trace',['單次掃描時間','s']],
 ]);
 export function renderMeasurementField(source){
- const match=source.normalize('NFKC').trim().match(/^([a-z]+(?: +[a-z]+){1,2})\s*\(([^()\s]{1,4})\)\s*:\s*(?:([0-9]{1,9}(?:\.[0-9]{1,9})?))?$/iu);
+ // Normalize for matching only; do not copy normalization into protected
+ // symbols, the printed numeric value, or its horizontal separator.
+ const match=source.trim().match(/^([a-zＡ-Ｚａ-ｚ]+(?:[\p{Zs}\t]+[a-zＡ-Ｚａ-ｚ]+){1,2})[\p{Zs}\t]*[(（]([^()（）\s]{1,4})[)）][\p{Zs}\t]*[:：]([\p{Zs}\t]*)([0-9０-９]{1,9}(?:[.．][0-9０-９]{1,9})?)?$/iu);
  if(!match)return null;
- const field=measurementFields.get(match[1].toLowerCase().replace(/ +/gu,' '));
- if(!field||unitNorm(match[2])!==field[1])return null;
- return field[0]+'（'+field[2]+'）：'+(match[3]??'');
+ const field=measurementFields.get(match[1].normalize('NFKC').toLowerCase().replace(/[\p{Zs}\t]+/gu,' '));
+ if(!field||unitNorm(match[2].normalize('NFKC'))!==field[1])return null;
+ return field[0]+'（'+match[2]+'）：'+(match[4]?match[3]+match[4]:'');
 }
 
 

@@ -5,12 +5,15 @@ import {renderText,safeLabels} from '../src/core.mjs';
 test('known technical display labels translate and reuse their exact shown values and unit', async()=>{
  const noModel=async()=>{throw Error('verified measurement fields must not go through the model');};
  for(const [input,output] of [
-  ['Stylus Radius (um): 200','觸針半徑（µm）：200'],
-  ['Point Interval (μm): 0.043609','取樣點間距（µm）：0.043609'],
-  ['Applied Force (mg): 1.00','觸針施力（mg）：1.00'],
-  ['Sampling Rate (Hz): 5000','取樣率（Hz）：5000'],
-  ['Individual Trace (s): 8','單次掃描時間（s）：8'],
+  ['Stylus Radius (um): 200','觸針半徑（um）： 200'],
+  ['Point Interval (μm): 0.043609','取樣點間距（μm）： 0.043609'],
+  ['Applied Force (mg): 1.00','觸針施力（mg）： 1.00'],
+  ['Sampling Rate (Hz): 5000','取樣率（Hz）： 5000'],
+  ['Individual Trace (s): 8','單次掃描時間（s）： 8'],
   ['Stylus Radius (µm):','觸針半徑（µm）：'],
+  ['Stylus Radius (um): 250','觸針半徑（um）： 250'],
+  ['Individual Trace (s):  5','單次掃描時間（s）：  5'],
+  ['Point Interval （μm）： ０.０４','取樣點間距（μm）： ０.０４'],
  ]){
   assert.equal(safeLabels(input),output,input);
   assert.equal((await renderText(input,new Map(),noModel)).text,output,input);
@@ -41,7 +44,7 @@ test('OCR measurement fields translate only the English label and never reprint 
  assert.equal(unproven.readingOnly,true);
  const [crossed]=imageTextCandidates([{...raw,words:[...raw.words.slice(0,3),ws('200',125,172)]}],options).labels;
  assert.equal(crossed.readingOnly,true);
- assert.equal((await renderText(fixed.text,new Map(),async()=>null)).text,'觸針半徑（µm）：');
+ assert.equal((await renderText(fixed.text,new Map(),async()=>null)).text,'觸針半徑（um）：');
 });
 
 test('crop coordinate mapping preserves independent word boundaries in the original image',async()=>{

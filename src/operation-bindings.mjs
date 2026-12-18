@@ -1,6 +1,6 @@
 // Comparisons are intentionally limited to explicit, non-converted units
 // and complete commands with well-defined equipment names.
-const dimensional=String.raw`(?<![A-Za-z0-9.,])([-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+−]?\d+)?)\s*(°\s*[CF]|mTorr|Torr|kPa|MPa|Pa|milliseconds?|ms|seconds?|sec(?:s)?|minutes?|mins?|hours?|hrs?|s|h|毫秒|秒(?:鐘)?|分鐘|分|小時)(?![A-Za-z0-9])`;
+const dimensional=String.raw`(?<![A-Za-z0-9.,_/-])([-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+−]?\d+)?)\s*(°\s*[CF]|mTorr|Torr|kPa|MPa|Pa|milliseconds?|ms|seconds?|sec(?:s)?|minutes?|mins?|hours?|hrs?|s|h|毫秒|秒(?:鐘)?|分鐘|分|小時)(?![A-Za-z0-9])`;
 const normNum=n=>n.replace('−','-').toLowerCase();
 function unit(raw){
  const s=raw.toLowerCase().replace(/\s+/gu,'');
@@ -35,15 +35,20 @@ const enPlaces='load lock|cassette|wafer tray|process chamber';
 const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓盒|晶圓卡匣|晶圓承盤|晶圓托盤|製程腔室|製程腔';
 // Printed technical symbols are identifiers, not prose. Keep the original
 // numerical group including sign, decimal, range or tolerance. This check
-// compares the literal spelling (case matters) and ignores only white space.
+// compares the original spelling, case, signs, and internal spacing.
 const measurementNumber=String.raw`(?:±[ \t\u00a0]*|[-+−])?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
 const measurementUnit=String.raw`(?:N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)`;
-const printedPattern=new RegExp(String.raw`(?<![A-Za-z0-9.,])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
+const printedPattern=new RegExp(String.raw`(?<![A-Za-z0-9.,_/-])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
+// Two inch marks around an explicit multiplication sign are engineering
+// dimensions, unlike a lone quotation mark or an ordinary reference number.
+const inchArea=String.raw`(?<![A-Za-z0-9.,_/-])\d+(?:\.\d+)?["”″]\s*[xX×]\s*\d+(?:\.\d+)?["”″](?![A-Za-z0-9])`;
 export function printedEngineeringLiteralRanges(text){
- return [...text.matchAll(printedPattern)].map(m=>[m.index,m.index+m[0].length]);
+ return [...text.matchAll(printedPattern),...text.matchAll(new RegExp(inchArea,'gu'))]
+   .filter(m=>!/(?:^|\W)(?:fig(?:ure)?\.?|step|section)\s+$/iu.test(text.slice(Math.max(0,m.index-16),m.index)))
+   .sort((a,b)=>a.index-b.index).map(m=>[m.index,m.index+m[0].length]);
 }
 function printedPairs(text){
- return printedEngineeringLiteralRanges(text).map(([start,end])=>text.slice(start,end).replace(/\s+/gu,''));
+ return printedEngineeringLiteralRanges(text).map(([start,end])=>text.slice(start,end));
 }
 const isolatedMeasurement=new RegExp(String.raw`^${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}$`,'u');
 export function isStandalonePrintedNotation(source){
