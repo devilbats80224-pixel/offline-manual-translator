@@ -26,6 +26,7 @@ async function launch(){
   window.showDirectoryPicker=async ({mode})=>{
    if(mode!=='readwrite')throw Error('Unexpected chooser mode');
    window.fixturePicks++;
+   if(window.fixtureDelayedReselect)await new Promise(done=>setTimeout(done,1200));
    return (await navigator.storage.getDirectory()).getDirectoryHandle(window.fixtureWrongFolder?'synthetic-empty-folder':'synthetic-backup',{create:true});
   };
  });
@@ -73,14 +74,20 @@ try{
  await p.locator('#folder-backup-pick').click();
  await expect(status()).toContainText('可還原 0 份');
  await p.locator('#folder-backup-restore').click();
- await expect(p.locator('#folder-backup-inventory')).not.toContainText(/synthetic-(one|two)/u);
+ const inv=p.locator('#folder-backup-inventory');
+ await expect(inv).toBeVisible();
+ await expect(inv).not.toContainText(/synthetic-(one|two)/u);
  await expect(rows()).toHaveCount(0);
- await p.evaluate(()=>{window.fixtureWrongFolder=false;});
+ await p.evaluate(()=>{window.fixtureWrongFolder=false;window.fixtureDelayedReselect=true;});
  await p.locator('#folder-backup-pick').click();
+ // Unlike the enabled button, this inventory count is specific to the
+ // newly selected folder after its asynchronous loading/registration.
+ await expect(status()).toContainText('可還原 2 份');
+ await expect(inv).toBeHidden();
  await expect(p.locator('#folder-backup-restore')).toBeEnabled();
  await expect(rows()).toHaveCount(0);
  await p.locator('#folder-backup-restore').click();
- const inv=p.locator('#folder-backup-inventory');
+ await expect(inv).toBeVisible();
  await expect(inv).toContainText('備份時間');
  await expect(inv.getByRole('checkbox',{name:/synthetic-two/u})).not.toBeChecked();
  await inv.getByRole('checkbox',{name:/synthetic-one/u}).check();
