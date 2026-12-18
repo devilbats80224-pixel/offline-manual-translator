@@ -19,7 +19,7 @@ function description(t,sku){
  for(const [re,zh] of variants){
    const m=t.match(re);if(!m)continue;
    const spec=m[1];const name=t.replace(/^\d+\s+grit\s+/iu,'').replace(/\s+\d+\s*["”″].*$/u,'');
-   return (/^[0-9]+$/u.test(spec??'')?spec+' 號':'')+zh+'（'+name+'）'+(spec&&!/^\d+$/u.test(spec)?' '+spec.replace(/\s*[x×]\s*/iu,' × '):'');
+   return (/^[0-9]+$/u.test(spec??'')?spec+' 號':'')+zh+'（'+name+'）'+(spec&&!/^\d+$/u.test(spec)?' '+spec:'');
  }
  if(/^ultrasolv[®™]?$/iu.test(t)){
    const type={'HT4754':'無塵清潔海綿','HT1732-5':'無塵泡棉清潔棉棒','HT4790-5':'無塵泡棉擦拭片'}[sku];
