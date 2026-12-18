@@ -61,6 +61,16 @@ function residueLabel(text){
  }
  return null;
 }
+// The canonical tagged role uses one name in reading and painting. Brand
+// spelling/marks and dimensional notation come from this very source row.
+function canonicalListLabel(source,existing){
+ const parsed=existing.match(/^(.*?)（([^）]+)）.*$/u);
+ if(!parsed)return null;
+ const [,zh,printed]=parsed;
+ const brand=printed.match(/^((?:UltraSOLV|ScrubWRIGHT)[®™]?)\s+(?:Sponge|Swabs?|(?:Foam )?Wipers?|Pen)$/iu)?.[1]??printed;
+ const dimensions=source.match(/\s+(\d+(?:\.\d+)?\s*["”″]\s*[x×]\s*\d+(?:\.\d+)?\s*["”″])$/iu)?.[1];
+ return brand+' '+zh+(dimensions?' '+dimensions:'');
+}
 export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
  const residue=residueLabel(t);
@@ -124,8 +134,12 @@ export function readSupplyLabel(input,exactTerms){
    const pack=m[3].match(/^(.+?)\s+\((\d+)\s+([A-Za-z®™ ]+)\)$/u);
    let name=description(pack?.[1]??m[3],m[2].toUpperCase());
    if(!name)return null;
-   const fixed=exactTerms?.get(m[2].toLowerCase());
-   if(fixed?.endsWith('（'+m[2].toUpperCase()+'）')&&fixed.includes('（'))
+   const key=m[2].toLowerCase();
+   const fixed=exactTerms?.get(key);
+   if(exactTerms?.canonicalConsumableKeys?.has(key)){
+     const canonical=canonicalListLabel(pack?.[1]??m[3],name);
+     if(canonical)name=canonical;
+   }else if(fixed?.endsWith('（'+m[2].toUpperCase()+'）')&&fixed.includes('（'))
      name=name.replace(/^[^（]+(?=（)/u,fixed.slice(0,fixed.indexOf('（')));
    if(!pack)return m[1]+m[2]+' '+name;
    const kind=pack[3].toLowerCase().replace(/[®™]/gu,'').trim();

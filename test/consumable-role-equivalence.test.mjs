@@ -35,3 +35,13 @@ test('real product, grit, literal spec conflicts, untrusted plain map and invali
  const trueConflict=catalogueFor(['XS101 MiraWIPE®','XS101 UltraSOLV® Sponge']);
  assert.equal(catalogConflict('XS101 MiraWIPE®',trueConflict),'XS101');
 });
+import {readSupplyLabel,compactPdfHeading} from '../src/supply-labels.mjs';
+test('one verified canonical writing in reading and visual path, source mark and dimension operator literal',()=>{
+ const lines=['• (1) XS105 UltraSOLV® Sponge','• (2) XS101 CushionPAD 24” X 24”'];
+ const catalogue=catalogueFor(lines);
+ const r=resolve(catalogue,[['xs105','UltraSOLV® 海綿墊'],['xs101','CushionPAD® 緩衝墊']]);
+ for(const [i,text] of ['• (1) XS105 UltraSOLV® 無塵清潔海綿','• (2) XS101 CushionPAD 泡棉防護墊 24” X 24”'].entries()){
+  assert.equal(readSupplyLabel(lines[i],r.terms),text);
+  assert.equal(compactPdfHeading(lines[i],text),null);
+ }
+});
