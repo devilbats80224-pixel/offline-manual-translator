@@ -38,8 +38,24 @@ try{
    await expect(p.locator('#'+id),id+' should not crowd the primary interface').toBeHidden({timeout:1500});
  const resultTools=p.locator('#result-more');
  const resultSummary=resultTools.locator(':scope > summary');
- // Native keyboard activation must be directed to the disclosure, not whichever
- // control received global focus after the dialog closed or the page scrolled.
+ // Closing a native dialog queues its close event. Put focus on the next
+ // control before that event runs, as a fast keyboard user can do.
+ const nextFocus=await p.evaluate(async()=>{
+  const dialog=document.getElementById('title-surprise');
+  const summary=document.querySelector('#result-more > summary');
+  document.getElementById('title-surprise-trigger').click();
+  if(!dialog.open)throw new Error('Title dialog did not open before the focus check');
+  const afterClose=new Promise(resolve=>dialog.addEventListener('close',()=>resolve({
+   onSummary:document.activeElement===summary,
+   actual:document.activeElement?.id || document.activeElement?.tagName,
+  }),{once:true}));
+  dialog.close();
+  summary.focus();
+  if(document.activeElement!==summary)throw new Error('Could not focus the result disclosure after closing the dialog');
+  return afterClose;
+ });
+ assert.equal(nextFocus.onSummary,true,
+  'Expected focus to stay on the result disclosure after the title dialog close event; actual: '+nextFocus.actual);
  await resultSummary.press('Enter');
  await expect(resultTools).toHaveJSProperty('open',true);
  await expect(p.locator('#workspace-open')).toBeVisible();

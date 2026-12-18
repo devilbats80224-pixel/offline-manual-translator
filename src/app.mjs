@@ -2145,4 +2145,10 @@ surpriseTrigger.onclick=()=>{
  surprise.showModal();
 };
 surprise.onclick=event=>{if(event.target===surprise)surprise.close();};
-surprise.addEventListener('close',()=>surpriseTrigger.focus({preventScroll:true}));
+surprise.addEventListener('close',()=>{
+ // Native close already restores prior focus. Only help when focus is lost;
+ // its queued event must not take focus from a newly selected control.
+ const active=document.activeElement;
+ if(!surprise.open&&(!active||active===document.body||surprise.contains(active)))
+  surpriseTrigger.focus({preventScroll:true});
+});
