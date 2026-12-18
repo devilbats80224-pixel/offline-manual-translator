@@ -1,3 +1,4 @@
+import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {foamtecName,wilshireName} from './semiconductor-names.mjs';
 // Descriptions use product function in Taiwan Chinese; part numbers stay unchanged.
 // References: Foamtec ScrubPAD, ScrubWRIGHT, UltraSOLV and MiraSWAB maker catalogues.
@@ -286,6 +287,8 @@ export function readCleaningCaption(raw){
  return null;
 }
 export function compactPdfHeading(source,translated){
+ const lexical=compactVerifiedEquipmentLabel(source,translated);
+ if(lexical!==null)return lexical;
  if(/^after ScotchBrite®?$/iu.test(source.trim())&&/^用 Scotch-Brite 清潔後/u.test(translated))return 'Scotch-Brite 清潔後';
  if(/^after Diamond ScrubPAD®?$/iu.test(source.trim())&&/^用鑽石研磨墊/u.test(translated))return '鑽石研磨墊刷洗後';
  if(/^oxide etch graphite electrode$/iu.test(source.trim())&&/^氧化物蝕刻用石墨電極/u.test(translated))return '氧化層蝕刻用石墨電極';

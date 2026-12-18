@@ -29,6 +29,19 @@ export function exactVerifiedEquipmentLabel(source,terms,nativePageLines){
  if(entry[2]==='carrier-context'&&(!carrierPronoun.test(evidence)||/\b(?:video|audio|tape) cassette\b/iu.test(evidence)))return null;
  const chosen=terms.get(key);
  const carrier=entry[2].startsWith('carrier');
- const zh=carrier&&/^(?:晶圓盒|晶圓匣)$/u.test(chosen??'')?chosen:entry[1];
+ const zh=(terms.userKeys?.has(key)&&chosen)||(carrier&&/^(?:晶圓盒|晶圓匣)$/u.test(chosen??'')?chosen:entry[1]);
  return zh+'（'+raw+brand+'）'+(punct?'：':'');
+}
+
+// Only a closed ordinary noun already rendered to its exact approved
+// bilingual string may omit the redundant parenthesis on the PDF canvas.
+// Branded/marked labels and contextual short labels remain conservative.
+export function compactVerifiedEquipmentLabel(source,translated){
+ const m=source.trim().match(/^([A-Za-z ]+?)([:：]?)$/u);
+ if(!m)return null;
+ const [,raw,punct]=m;
+ const entry=entries.get(raw.toLowerCase());
+ if(!entry||entry[2].endsWith('-context')||entry[2]==='carrier'||entry[2]==='consumable')return null;
+ const tail=punct?'：':'';
+ return translated===entry[1]+'（'+raw+'）'+tail?entry[1]+tail:null;
 }

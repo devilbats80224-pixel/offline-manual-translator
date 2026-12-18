@@ -1,3 +1,5 @@
+import {resolveScopedLexicalTerms,scopedLexicalConflict,scopedLexicalRevision} from './scoped-lexical-resolution.mjs';
+import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {chooseLocalBackupDirectory,flushFolderRemovals,makeLocalBackup,openBackupFolderPreference,selectBackupRestore} from './local-document-backup.mjs';
 import {inflateHistory,openDocumentHistory} from './document-history.mjs';
 import {createDurableMemory,indexedMemoryIO} from './local-durable-memory.mjs';
@@ -506,11 +508,15 @@ function refreshDocumentCatalog(j){
   j.docConsumables=next;
  }
 }
+const lexicalResolutionKey=Symbol('document-scoped-terms');
 const termsFor=(j,stamp=activeGlossary(j))=>{
- const terms=parseGlossary(stamp);
- for(const [key,value] of j.docConsumables??[])if(!terms.has(key))terms.set(key,value);
- for(const [key,value] of j?.reviewedTerms??[])if(!terms.has(key)&&!(j.docConsumables?.conflicts?.has(key)))terms.set(key,value);
- return terms;
+ const resolution=resolveScopedLexicalTerms({
+  defaults:parseGlossary(defaultTerms(j.profile)),current:parseGlossary(stamp),
+  catalogue:j.docConsumables,reviewed:j.reviewedTerms,
+  reviewedAuthoritative:!!verifiedPublicSource(j.doc?.fileDigest),
+ });
+ Object.defineProperty(resolution.terms,lexicalResolutionKey,{value:resolution});
+ return resolution.terms;
 };
 // The lookup has already validated the public source, scope and wording.
 // Only retry a previously failed unit for that same loaded document.
@@ -1733,21 +1739,22 @@ async function translateJobs(selection=jobs){
         const s=j.doc.sections[index],revision=pageRevision();
         const [glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber]=revision;
         const catalog=j.docConsumables,terms=termsFor(j,glossary);
-        const cacheStamp=JSON.stringify([glossary,catalogKey,reviewedKey]);
+        const cacheStamp=JSON.stringify([scopedLexicalRevision,glossary,catalogKey,reviewedKey]);
         let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
         const pageSources=s.units.map(u=>u.text),renderContext=maintenanceRenderingContext(j.doc,index,chamber,documentMaintenance,j.cassetteFeedContext,j.automaticScope);
         const maintenance=renderContext.maintenanceContext;
         const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
         async function resolveDraft(u,lane){
           const cacheKey=JSON.stringify([scope,chamber,maintenance,j.cassetteFeedContext,u.text]);
-          const conflict=catalogConflict(u.text,catalog);
+          const conflict=catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]);
           const remembered=conflict?null:findScopedCorrection(correctionSnapshot,scope,u.text);
-          const builtinText=conflict?null:builtIn.get(u)??null;
-          const autoHit=conflict||remembered!==null||builtinText!==null||!memoryOption.checkbox.checked?null:
+          const lexicalLabel=conflict?null:exactVerifiedEquipmentLabel(u.text,terms,renderContext.nativePageLines);
+          const builtinText=conflict||lexicalLabel?null:builtIn.get(u)??null;
+          const autoHit=conflict||remembered!==null||lexicalLabel||builtinText!==null||!memoryOption.checkbox.checked?null:
            await getAutomaticTranslation(automaticMemory,j.automaticScope,u.text,(source,translation)=>verifySavedProcedure(source,translation,terms,renderContext));
 
           const panelLabel=Number.isInteger(s.p)?(p15CursorReading(j.doc.fileDigest,s.p,u.text)??opticalPanelLabel(pageSources,u.text)):null;
-          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
+          let a=conflict?{text:u.text,review:true,untranslated:true,issue:'catalog-conflict:'+conflict}:remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:lexicalLabel?{text:lexicalLabel,review:false,caution:false}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey);
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
@@ -1929,7 +1936,11 @@ async function translateImages(j,prefetch=null){
           if(cancelled)return;
           const remembered=findScopedCorrection(corrections,memoryScopeFor(j),x.text);
           const cursorReading=p15CursorReading(j.doc.fileDigest,index,x.text,{image:true});
-          const tr=x.kind==='reference'?{text:x.text}:remembered?{text:remembered}:cursorReading?{text:cursorReading}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal));
+          const localLines=j.doc.sections[index-1]?.units.map(u=>u.text)??[];
+          const conflict=catalogConflict(x.text,j.docConsumables)??scopedLexicalConflict(x.text,terms[lexicalResolutionKey]);
+          const lexicalLabel=exactVerifiedEquipmentLabel(x.text,terms,localLines);
+          const tr=x.kind==='reference'?{text:x.text}:conflict?{text:x.text,untranslated:true,review:true,issue:'catalog-conflict:'+conflict}:
+            remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines});
           if($('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),x.text,terms));
             if(tr.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:tr.issue??'whole-sentence-unverified',source:x.text});

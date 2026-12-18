@@ -24,3 +24,10 @@ test('bare ambiguous terms need applicable local evidence; actions/settings cann
   assert.equal(exactVerifiedEquipmentLabel(s,noTerms,['The tape cassette plays audio.']),null);
  }
 });
+import {compactVerifiedEquipmentLabel} from '../src/verified-equipment-lexical-labels.mjs';
+test('compact PDF only removes redundant English where the exact closed technical label already proved',()=>{
+ assert.equal(compactVerifiedEquipmentLabel('Photoresist','光阻（Photoresist）'),'光阻');
+ assert.equal(compactVerifiedEquipmentLabel('Photoresist 30 nm','光阻（Photoresist）'),null);
+ assert.equal(compactVerifiedEquipmentLabel('MiraWIPE®','高纖無塵布（MiraWIPE®）'),null);
+ assert.equal(compactVerifiedEquipmentLabel('Photoresist','化學品（Photoresist）'),null);
+});
