@@ -1673,7 +1673,7 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
 }
 // This receiver is enabled only in the separately staged, no-network bundle.
 if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window){
- let port, pendingOpen=false, wanted=1, lastSent=null, polling;
+ let port, pendingOpen=false, wanted=1, lastSent=null, polling,batchSettled=false;
  const warmOffered=new URLSearchParams(location.search).get('sopWarm')==='1';
  const warmRevision='reviewed-native-direct:v1',warmPages=new Map();
  let warmAccept,warmNonce,warmAnchor;
@@ -1708,13 +1708,21 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window)
    if(![...select.options].some(o=>Number(o.value)===wanted&&!o.disabled))return;
    select.value=String(wanted);void renderComparisonPage();return;
   }
-  if(stage.dataset.ready!=='true'||stage.dataset.page!==String(wanted))return;
-  const canvas=$('pdf-compare-after'),page=wanted;
+  const finalEnough=()=>stage.dataset.ready==='true'&&stage.dataset.page===String(wanted)&&
+    stage.dataset.updating!=='true'&&(stage.dataset.imagesReady==='true'||batchSettled);
+  // The SOP parent keeps the first bitmap per page. Do not publish an
+  // intermediate text-only frame which that reader cannot upgrade.
+  if(!finalEnough())return;
+  const canvas=$('pdf-compare-after'),page=wanted,ticket=compareTicket;
+  const sameFrame=()=>page===wanted&&canvas===lastSent&&canvas===$('pdf-compare-after')&&ticket===compareTicket&&finalEnough();
   if(canvas===lastSent||!canvas.width||!canvas.height)return;
   lastSent=canvas;
-  canvas.toBlob(async blob=>{if(!blob||page!==wanted||canvas!==lastSent)return;
+  canvas.toBlob(async blob=>{
+   if(!blob||!sameFrame()){if(lastSent===canvas)lastSent=null;return;}
    let warm=false;try{warm=await recordWarm(page,canvas);}catch{}
-   if(page===wanted&&canvas===lastSent)send('sop:preview:v1',{page,blob,note:$('pdf-compare-note').textContent,...(warm?{canonical:{revision:warmRevision,digest:compareJob.doc.fileDigest}}:{})});
+   if(!sameFrame()){if(lastSent===canvas)lastSent=null;return;}
+   const note=$('pdf-compare-note').textContent+(stage.dataset.imagesReady==='true'?'':' 本頁圖中文字處理未完成，圖片保留原樣。');
+   send('sop:preview:v1',{page,blob,note,...(warm?{canonical:{revision:warmRevision,digest:compareJob.doc.fileDigest}}:{})});
   },'image/png');
  };
  new MutationObserver(render).observe(stage,{attributes:true,childList:true});
@@ -1736,6 +1744,7 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window)
    $('repeat-enabled').checked=false;
    polling=setInterval(render,250);
    await addFiles([new File([file],'SOP.pdf',{type:'application/pdf'})]);
+   batchSettled=true;
    if(!current?.doc||!compareJob)throw Error('無法產生翻譯預覽。');
    render();
   }catch{send('sop:error:v1',{message:statusNode.dataset.bad==='true'?statusNode.textContent:'無法產生翻譯預覽。'});if(polling)clearInterval(polling);}
