@@ -4,6 +4,7 @@ import {chooseLocalBackupDirectory,flushFolderRemovals,makeLocalBackup,openBacku
 import {inflateHistory,openDocumentHistory} from './document-history.mjs';
 import {createDurableMemory,indexedMemoryIO} from './local-durable-memory.mjs';
 import {acceptedFullSopOpen,fullSopNavigation,fullSopParent} from './sop-full-handoff.mjs';
+import {createSopWarmRegion,clipSopWarmRegion} from './sop-warm-region.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
@@ -1208,6 +1209,7 @@ function exportResult(j){
   }
   return j.compareExport.promise;
 }
+let sopWarmComparison=null;
 async function renderComparisonPage({preserveVisible=false}={}){
   const j=compareJob,ticket=++compareTicket,p=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
   if(!j||p<1||p>previewReadyCount(j))return;
@@ -1250,6 +1252,8 @@ async function renderComparisonPage({preserveVisible=false}={}){
       cs[i].id=id;$(id).replaceWith(cs[i]);
     }
 
+    if(document.documentElement.dataset.sopPdfBridge==='v1')
+      sopWarmComparison=pdf.direct&&pdf.nativeRegion?{job:j,page:p,ticket,native:pdf.nativeRegion,before:cs[0],after:cs[1]}:null;
     stage.dataset.renderPath=j.reviewedAtlas?'reviewed-atlas':pdf.direct?'direct':'pdf';
     if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     delete stage.dataset.updating;
@@ -1648,6 +1652,32 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
 // This receiver is enabled only in the separately staged, no-network bundle.
 if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window){
  let port, pendingOpen=false, wanted=1, lastSent=null, polling;
+ const warmOffered=new URLSearchParams(location.search).get('sopWarm')==='1';
+ const warmRevision='reviewed-native-direct:v1',warmPages=new Map();
+ let warmAccept,warmNonce,warmAnchor;
+ async function recordWarm(page,canvas){
+  const f=sopWarmComparison,j=compareJob,source=j?.doc?.sections[page-1],entry=j?.sections[page-1],digest=j?.doc?.fileDigest;
+  if(!warmOffered||!digest||f?.job!==j||f.page!==page||f.after!==canvas||!source||!entry||f.ticket!==compareTicket)return false;
+  const builtin=await lookupReviewedPdfPage(digest,page,source.units);
+  if(!builtin.size||f!==sopWarmComparison||f.ticket!==compareTicket||compareJob!==j)return false;
+  const native=f.native;
+  const approved=new Map();
+  for(const row of native.rows){
+   const unit=source.units[row.rowId],text=builtin.get(unit);
+   if(typeof text==='string'&&unit?.text===row.source&&entry.lines[row.rowId]===row.source&&entry.result[row.rowId]===text&&!entry.unresolved?.[row.rowId]&&
+      native.placements.some(p=>p.rowId===row.rowId&&p.source===row.source&&p.translation===text))approved.set(row.rowId,row.source);
+  }
+  if(!approved.size)return false;
+  for(const c of [f.before,f.after])if(c.width!==native.width||c.height!==native.height)return false;
+  const copy=canvas=>{const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;c.getContext('2d').drawImage(canvas,0,0);return c;};
+  const after=copy(f.after),before=copy(f.before);
+  const proof={job:j,entry,digest,revision:warmRevision,native,after,readSourcePixels:(...args)=>before.getContext('2d').getImageData(...args),approves:u=>approved.get(u.rowId)===u.source};
+  warmPages.delete(page);warmPages.set(page,proof);
+  while(warmPages.size>2)warmPages.delete([...warmPages.keys()].find(p=>p!==warmAnchor));
+  warmAccept??=createSopWarmRegion({digest,revision:warmRevision,id:warmNonce,current:page=>{const saved=warmPages.get(page);return saved?.job===compareJob&&saved.entry===compareJob.sections[page-1]?saved:null;},clip:clipSopWarmRegion});
+  return true;
+ }
+
  const statusNode=$('status'),stage=$('pdf-compare-stage'),select=$('pdf-compare-page');
  const send=(type,fields={})=>port?.postMessage({type,...fields});
  const render=()=>{
@@ -1660,7 +1690,10 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window)
   const canvas=$('pdf-compare-after'),page=wanted;
   if(canvas===lastSent||!canvas.width||!canvas.height)return;
   lastSent=canvas;
-  canvas.toBlob(blob=>{if(blob&&page===wanted&&canvas===lastSent)send('sop:preview:v1',{page,blob,note:$('pdf-compare-note').textContent});},'image/png');
+  canvas.toBlob(async blob=>{if(!blob||page!==wanted||canvas!==lastSent)return;
+   let warm=false;try{warm=await recordWarm(page,canvas);}catch{}
+   if(page===wanted&&canvas===lastSent)send('sop:preview:v1',{page,blob,note:$('pdf-compare-note').textContent,...(warm?{canonical:{revision:warmRevision,digest:compareJob.doc.fileDigest}}:{})});
+  },'image/png');
  };
  new MutationObserver(render).observe(stage,{attributes:true,childList:true});
  window.addEventListener('message',async event=>{
@@ -1669,12 +1702,13 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window)
   try{
    if(!await acceptedSopOpen(event,window.parent,location.origin))return;
    const {nonce,file,page}=event.data;
-   port=event.ports[0];wanted=page;
-   port.onmessage=({data})=>{
+   port=event.ports[0];wanted=page;warmNonce=nonce;warmAnchor=page;
+   port.onmessage=async({data})=>{
+    if(warmOffered&&data?.type==='sop:canonical-region:v1'){const r=await warmAccept?.(data);if(r)port?.postMessage(r);return;}
     if(data?.type!=='sop:page:v1'||!Number.isSafeInteger(data.page)||data.page<1||wanted===data.page)return;
     wanted=data.page;lastSent=null;render();
    };
-   send('sop:ready:v1',{nonce});
+   send('sop:ready:v1',{nonce,...(warmOffered?{canonical:warmRevision}:{})});
    // Port payload contains a browser-only Blob, never a LAN URL or credentials.
    // The dedicated artifact's CSP prevents external fetches even when settings are present.
    $('repeat-enabled').checked=false;
