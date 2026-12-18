@@ -1,5 +1,5 @@
 import {repairNotes} from './region-repair.mjs';
-import {checkedImageReview} from './image-review.mjs';
+import {checkedImageReview,maxOcrPlacementCandidates} from './image-review.mjs';
 const decoder=new TextDecoder();
 export const schema='paperflow-workspace-v1';
 export const fileLimit=60*1024*1024;
@@ -17,7 +17,7 @@ export function readReceipt(sections){
     if(!q||Object.keys(q).some(k=>!sectionPattern.includes(k))||!Array.isArray(q.lines)||!Array.isArray(q.result)||q.lines.length!==q.result.length||q.result.length>8000)throw Error('快照內的翻譯段落對不上。');
     if(q.imageAnchor&&(!Array.isArray(q.imageAnchor)||q.imageAnchor.length!==4||!q.imageAnchor.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)))throw Error('圖說錨點格式不符。');
     const coord=b=>Array.isArray(b)&&b.length===4&&b.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)&&b[2]>b[0]&&b[3]>b[1];
-    if(q.labelBoxes!==undefined&&(!Array.isArray(q.labelBoxes)||q.labelBoxes.length>12||!q.labelBoxes.every(a=>
+    if(q.labelBoxes!==undefined&&(!Array.isArray(q.labelBoxes)||q.labelBoxes.length>maxOcrPlacementCandidates||!q.labelBoxes.every(a=>
       a&&Object.keys(a).length===3&&Number.isSafeInteger(a.i)&&a.i>=0&&a.i<q.lines.length&&coord(a.box)&&coord(a.figure))||
       new Set(q.labelBoxes.map(a=>a.i)).size!==q.labelBoxes.length))throw Error('快照的圖片文字位置不符。');
     if(q.unresolved!==undefined&&(!Array.isArray(q.unresolved)||q.unresolved.length!==q.lines.length||!q.unresolved.every(x=>typeof x==='boolean')))throw Error('快照的未翻段落標記不符。');

@@ -1,4 +1,5 @@
 import {rotatedNativeFrame,splitNativeFromWhitePage} from './rotated-native-frame.mjs';
+import {maxOcrPlacementCandidates,maxOcrPaintedLabels} from './image-review.mjs';
 import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval} from './native-white-island.mjs';
 import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
 import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
@@ -699,16 +700,24 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             ...(figure?{anchor:figure}:{}),reason:'無法確認同一張原圖或圖旁沒有足夠留白；補譯保留在中英對照。'};
           overflow.push(record);layout.push(record);
         }
+        let paintedImageLabels=0, triedImageLabels=0;
         for(const {i,box,figure} of labelBoxes){
 
           const source=notes.lines[i],translation=notes.result[i];
           const figCurrent=photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
+          if(++triedImageLabels>maxOcrPlacementCandidates||paintedImageLabels>=maxOcrPaintedLabels){
+            const record={page:s.p,state:'image-caption-unplaced',blocker:'budget-deferred',source,translation,sourceBox:box,
+              reason:'本頁已達圖字排版上限；此段未試排，不能視作無法安全回填。'};
+            overflow.push(record);layout.push(record);continue;
+          }
           const block=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
           if(block){overflow.push(block);layout.push(block);continue;}
-          if(await replaceFlatOcrLabel(source,translation,box,figCurrent).catch(()=>false))continue;
+          if(await replaceFlatOcrLabel(source,translation,box,figCurrent).catch(()=>false)){paintedImageLabels++;continue;}
           const context=document.createElement('canvas').getContext('2d');
-          const near=selected.some(r=>matchingOcrRepair(r,box,figure))||
-            await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false);
+          const already=selected.some(r=>matchingOcrRepair(r,box,figure));
+          const newlyPainted=!already&&await paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false);
+          if(newlyPainted)paintedImageLabels++;
+          const near=already||newlyPainted;
           const record={page:s.p,state:'image-caption-unplaced',source,translation,
             reason:near?'有鄰近補譯，但原圖仍顯示英文；不算原位翻譯。':'無法安全覆蓋原圖；繁中保留於對照閱讀。',
             anchor:figCurrent,sourceBox:box};

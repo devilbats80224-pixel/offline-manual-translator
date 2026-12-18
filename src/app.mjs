@@ -1929,7 +1929,7 @@ async function translateImages(j,prefetch=null){
          appendImageSection(j,data.savedSection);
          return;
         }
-        const lines=[],result=[],hints=[],labelBoxes=[];let untranslated=0,unplaced=0;
+        const lines=[],result=[],hints=[],labelBoxes=[];let untranslated=0,unplaced=0,deferred=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);}
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
@@ -1950,6 +1950,7 @@ async function translateImages(j,prefetch=null){
           const trusted=remembered||readSupplyLabel(x.text)||safeLabels(x.text)||terms.get(x.text.toLowerCase());
           const placement=imagePlacementDisposition(x,tr,trusted,labelBoxes.length);
           if(placement==='candidate')labelBoxes.push({i:lines.length,box:x.box,figure:x.figure});
+          else if(placement==='budget-deferred')deferred++;
           else if(x.kind==='label'&&!tr.untranslated&&tr.text!==x.text&&/\p{Script=Han}/u.test(tr.text))unplaced++;
           lines.push(x.text);result.push(tr.text);
           if(tr.untranslated)untranslated++;
@@ -1962,7 +1963,7 @@ async function translateImages(j,prefetch=null){
         const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
         if(untranslated){lines.push('另有 '+untranslated+' 段圖中文字尚未譯出。');result.push('圖中文字尚未確認；已保留原圖。');}
-        const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{})};
+        const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{})};
         appendImageSection(j,{label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})});
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };

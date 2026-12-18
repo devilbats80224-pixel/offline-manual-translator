@@ -122,7 +122,7 @@ jobs:
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
         if: matrix.lane == 'all' || matrix.lane == 'render'
-        run: set -o pipefail; (node test/pdf-verified-scan-step-render-smoke.mjs && node test/pdf-chamber-heading-anchor-render-smoke.mjs && node test/scoped-shared-reuse-render-smoke.mjs) 2>&1 | tee scan-limit-render.log
+        run: set -o pipefail; (node test/pdf-verified-scan-step-render-smoke.mjs && node test/pdf-chamber-heading-anchor-render-smoke.mjs && node test/scoped-shared-reuse-render-smoke.mjs && node test/ocr-admission-render-browser.mjs) 2>&1 | tee scan-limit-render.log
       - name: Verify catalog reuse on desktop
         id: catalog
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
