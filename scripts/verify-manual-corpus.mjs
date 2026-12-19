@@ -1,6 +1,7 @@
 // Private receipts only. Run against a separately reviewed source inventory and
 // candidate captures; never derive expected words from the translating code.
-import {readFileSync,realpathSync} from 'node:fs';
+import {readFileSync,realpathSync,statSync} from 'node:fs';
+import {PDFDocument} from 'pdf-lib';
 import {createHash} from 'node:crypto';
 import {resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -34,6 +35,22 @@ const matchesLiteral=(literal,text)=>{
  const raw=literal.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&');
  return new RegExp('(?<![A-Za-z0-9_-])'+raw+'(?![A-Za-z0-9_-]|[./]\\d)','u').test(text);
 };
+export async function isDecodableManualArtifact(bytes,surface,pages){
+ try{
+  const body=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  if(surface==='export'){
+   if(body.subarray(0,5).toString()!=='%PDF-')return false;
+   const pdf=await PDFDocument.load(body,{updateMetadata:false,throwOnInvalidObject:true});
+   return Number.isSafeInteger(pages)&&pdf.getPageCount()===pages&&pdf.getPages().every(p=>p.getWidth()>0&&p.getHeight()>0);
+  }
+  if(body.length<33||body.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||body.subarray(12,16).toString()!=='IHDR')return false;
+  const pixels=body.readUInt32BE(16)*body.readUInt32BE(20);
+  if(!pixels||pixels>25000000)return false;
+  const pdf=await PDFDocument.create();
+  const png=await pdf.embedPng(body);
+  return png.width*png.height===pixels;
+ }catch{return false;}
+}
 export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyArtifact}) {
  const failures=[]; let pages=0,rows=0;
  const fail=(code,doc='-',page=0,slot='-',surface='-')=>failures.push({code,doc,page,slot,surface});
@@ -71,7 +88,7 @@ export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyAr
     const count=[...slots.values()].filter(s=>s.region===region).length;
     if(q.regions?.[region]!==(count?'checked':'none'))fail('region-unchecked',id,n,region);
    }
-   if(!slots.size&&(!nonzeroSha(q.blankProof)||verifyArtifact&&!verifyArtifact(q.blankProof,'source')))fail('unverified-blank-page',id,n);
+   if(!slots.size&&(!nonzeroSha(q.blankProof)||verifyArtifact&&!verifyArtifact(q.blankProof,'source',id)))fail('unverified-blank-page',id,n);
    for(const [sid,slot] of slots){
     rows++;
     const row=rowMap.get(key(n,sid));rowMap.delete(key(n,sid));
@@ -104,7 +121,7 @@ export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyAr
      if(norm(item.text)!==display)fail('visible-text-mismatch',id,n,sid,s);
      guard(norm(item.text),s);
      if(item.inPlace!==true||item.clipped!==false||!nonzeroSha(item.artifact))fail('visible-geometry',id,n,sid,s);
-     if(verifyArtifact&&!verifyArtifact(item.artifact,s))fail('artifact-unverified',id,n,sid,s);
+     if(verifyArtifact&&!verifyArtifact(item.artifact,s,id))fail('artifact-unverified',id,n,sid,s);
      if(s==='export'&&item.reopened!==true)fail('export-not-reopened',id,n,sid,s);
     }
    }
@@ -134,22 +151,28 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    if(actor(independentInventory.translator)!==actor(approval.translator)
       ||actor(independentInventory.inventoryReviewer)!==actor(approval.inventoryReviewer)
       ||asArray(outputProof.documents).some(doc=>asArray(doc.rows).some(row=>!asArray(approval.outputReviewers).map(actor).includes(actor(row.reviewer)))))throw Error('unapproved-roles');
-   const folder=realpathSync(artifacts),cache=new Map();
-   const verifyArtifact=(digest,surface)=>{
-    if(!nonzeroSha(digest))return false;
-    const pdf=surface==='export',name=digest+(pdf?'.pdf':'.png');
-    if(cache.has(name))return cache.get(name);
+   const folder=realpathSync(artifacts),cache=new Map(),spec=new Map(cases.map(c=>[c.id,c.pages]));
+   const fileKey=(digest,surface,doc)=>digest+(surface==='export'?'-pdf-'+spec.get(doc):'-png');
+   const probe=async(digest,surface,doc)=>{
+    if(!nonzeroSha(digest))return;
+    const k=fileKey(digest,surface,doc);
+    if(cache.has(k))return;
     let valid=false;
     try{
-     const file=resolve(folder,name);
-     if(!file.startsWith(folder+sep)||realpathSync(file)!==file)return false;
+     const file=resolve(folder,digest+(surface==='export'?'.pdf':'.png'));
+     if(!file.startsWith(folder+sep)||realpathSync(file)!==file||statSync(file).size>250*1024*1024)return;
      const body=readFileSync(file);
-     const magic=pdf?body.subarray(0,5).toString()==='%PDF-':body.subarray(0,8).toString('hex')==='89504e470d0a1a0a';
-     valid=magic&&createHash('sha256').update(body).digest('hex')===digest;
+     valid=createHash('sha256').update(body).digest('hex')===digest
+       &&await isDecodableManualArtifact(body,surface,spec.get(doc));
     }catch{}
-    cache.set(name,valid);
-    return valid;
+    cache.set(k,valid);
    };
+   for(const doc of asArray(independentInventory.documents))
+    for(const page of asArray(doc.inventory))if(page.blankProof)await probe(page.blankProof,'source',doc.id);
+   for(const doc of asArray(outputProof.documents))
+    for(const row of asArray(doc.rows))
+     for(const item of asArray(row.visible))await probe(item.artifact,item.surface,doc.id);
+   const verifyArtifact=(digest,surface,doc)=>cache.get(fileKey(digest,surface,doc))===true;
    const result=verifyManualCorpus({cases,inventory:independentInventory,proof:outputProof,expectedBuild:approval.build,verifyArtifact});
    // Never print source lines, proof paths or private translations in CI.
    console.log(JSON.stringify({...result,failures:result.failures.slice(0,120),failureCount:result.failures.length}));

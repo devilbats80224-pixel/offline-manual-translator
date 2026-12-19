@@ -74,8 +74,11 @@ test('CLI verifies independent approval, the exact receipt bytes, and local arti
  const d=mkdtempSync(join(tmpdir(),'manual-acceptance-test-'));
  const digest=b=>createHash('sha256').update(b).digest('hex');
  try{
-  const copy=structuredClone(sample), asset=Buffer.from('89504e470d0a1a0a','hex');
-  const ext=Buffer.from('%PDF-1.7\n');
+  const {PDFDocument}=await import('pdf-lib');
+  const copy=structuredClone(sample);
+  const asset=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0ioAAAAASUVORK5CYII=','base64');
+  const file=await PDFDocument.create();file.addPage([612,792]);
+  const ext=Buffer.from(await file.save());
   for(const x of copy.documents[0].rows[0].visible){
    const pdf=x.surface==='export',bytes=pdf?ext:asset;
    x.artifact=digest(bytes);
@@ -97,4 +100,13 @@ test('CLI verifies independent approval, the exact receipt bytes, and local arti
   assert.match(forged.stderr,/invalid-or-unreadable-private-receipt/u);
   assert.doesNotMatch(forged.stderr,/大學/u);
  }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+test('only file headers are not a genuine preview or reopened export',async()=>{
+ const {isDecodableManualArtifact}=await import('../scripts/verify-manual-corpus.mjs');
+ assert.equal(await isDecodableManualArtifact(Buffer.from('89504e470d0a1a0a','hex'),'translator',1),false);
+ assert.equal(await isDecodableManualArtifact(Buffer.from('%PDF-1.7\n'),'export',1),false);
+ const {PDFDocument}=await import('pdf-lib');
+ const doc=await PDFDocument.create();doc.addPage([612,792]);
+ assert.equal(await isDecodableManualArtifact(Buffer.from(await doc.save()),'export',2),false);
 });
