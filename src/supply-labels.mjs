@@ -300,7 +300,24 @@ export function readCleaningCaption(raw){
  }
  return null;
 }
+// Use the verified product role in the narrow visual row, where a repeated
+// English gloss can crowd out the Chinese. Keep source count, SKU, grit,
+// shape and any explicitly printed trademark; the reading pane stays full.
+export function preferredVerifiedDiamondRow(source,translated){
+ const m=source.trim().match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(\d+)\s+grit\s+diamond\s+(scrubpad|scrubbelt)([®™]?)$/iu);
+ if(!m)return null;
+ const [,prefix,sku,grit,role,mark]=m;
+ const name=role.toLowerCase()==='scrubpad'?'研磨墊':'研磨帶';
+ const zh=grit+' 號鑽石'+name;
+ const full=readSupplyLabel(source);
+ const canonical=prefix+sku+' Diamond '+role+mark+' '+zh;
+ if(translated!==full&&translated!==canonical)return null;
+ const brand=role.toLowerCase()==='scrubpad'?'ScrubPAD':'ScrubBELT';
+ return prefix+sku+' '+zh+(mark?'（'+brand+mark+'）':'');
+}
 export function compactPdfHeading(source,translated){
+ const diamond=preferredVerifiedDiamondRow(source,translated);
+ if(diamond!==null)return diamond;
  const lexical=compactVerifiedEquipmentLabel(source,translated);
  if(lexical!==null)return lexical;
  if(/^after ScotchBrite®?$/iu.test(source.trim())&&/^用 Scotch-Brite 清潔後/u.test(translated))return 'Scotch-Brite 清潔後';

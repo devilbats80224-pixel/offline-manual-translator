@@ -20,7 +20,7 @@ import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfUnfinishedClauseContinuation,startsPdfIndependentRow} from './pdf-grouping.mjs';
 import {rasterBounds,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
-import {compactPdfHeading,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
+import {compactPdfHeading,preferredVerifiedDiamondRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
@@ -1073,7 +1073,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }
           let concise=compactPdfHeading(t.orig,t.tr);
           const fieldHeading=/^Vacuum Chamber(?: Process Residue| Components)?:$/iu.test(t.orig.trim());
-          let compact=Boolean(concise&&fieldHeading);
+          const diamondRow=t.boxes.length===1?preferredVerifiedDiamondRow(t.orig,t.tr):null;
+          let compact=Boolean(concise&&(fieldHeading||diamondRow));
           if(compact)glyphs=styledAtoms(concise);
           fit();
           let compactScopedControl=false;
@@ -1090,8 +1091,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           if(!found&&!compactScopedControl){
             boxes=await extendIntoWhite(t,scale);
             if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
-              glyphs=styledAtoms(t.tr);
-              fit();compact=false;
+              glyphs=styledAtoms(diamondRow??t.tr);
+              fit();compact=Boolean(diamondRow)&&found;
               if(!found&&concise){
                 glyphs=styledAtoms(concise);fit();compact=found;
               }
