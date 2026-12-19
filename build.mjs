@@ -37,7 +37,7 @@ const ocrAssets={
 // Identity follows extraction, translation and OCR semantics, not the
 // compiled application, CSS, launch/recovery or PDF preview/paint code.
 const semanticFiles=[
- 'read','core','glossary','etch-equipment-terms','translation-quality','translation-memory','chamber-context',
+ 'read','core','glossary','etch-equipment-terms','approved-consumable-brands','translation-quality','translation-memory','chamber-context',
  'scan-step-height-recovery','contextual-data-retry','wafer-cassette-transfer-role','visual-inspection-wipe-order','wipe-action-roles','verified-equipment-lexical-labels','alignment-mark-location-role','scoped-lexical-resolution','consumable-role-equivalence',
  'cleaning-context','contextual-terms','document-consumables','document-profile',
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-patterns',

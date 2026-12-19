@@ -1,3 +1,4 @@
+import {acceptsApprovedBrandText, approvedBrandTerm} from './approved-consumable-brands.mjs';
 import {acceptsApprovedEtchText, approvedEtchEquipmentTerm} from './etch-equipment-terms.mjs';
 import {sopPageFocus,sopFocusPageSpan,openSopPageFocusReply} from './sop-page-focus.mjs';
 import {waitForPackedOCR} from './embedded-ocr-package.mjs';
@@ -1826,10 +1827,10 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const cacheKey=JSON.stringify([scope,chamber,maintenance,j.cassetteFeedContext,u.text]);
           const conflict=catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]);
           const learned=conflict?null:findScopedCorrection(correctionSnapshot,scope,u.text);
-          const remembered=acceptsApprovedEtchText(u.text,learned)?learned:null;
+          const remembered=acceptsApprovedEtchText(u.text,learned)&&acceptsApprovedBrandText(u.text,learned)?learned:null;
           const lexicalLabel=conflict?null:exactVerifiedEquipmentLabel(u.text,terms,renderContext.nativePageLines);
           const builtInDraft=conflict||lexicalLabel?null:builtIn.get(u)??null;
-          const builtinText=acceptsApprovedEtchText(u.text,builtInDraft)?builtInDraft:null;
+          const builtinText=acceptsApprovedEtchText(u.text,builtInDraft)&&acceptsApprovedBrandText(u.text,builtInDraft)?builtInDraft:null;
           const autoHit=conflict||remembered!==null||lexicalLabel||builtinText!==null||!memoryOption.checkbox.checked?null:
            await getAutomaticTranslation(automaticMemory,j.automaticScope,u.text,(source,translation)=>verifySavedProcedure(source,translation,terms,renderContext));
 
@@ -1857,7 +1858,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&a.untranslated){
             const onDevice=fullSopOffline?null:await nativeFallback.translate(u.text,a,signal);
             const alternate=onDevice??(!fullSopOffline&&$('public-auto').checked&&$('public-sentence-enable').checked?await publicFallback({documentDigest:j.doc.fileDigest,sections:j.doc.sections,page:s.p,text:u.text,failed:a,signal}):null);
-            if(alternate&&acceptsApprovedEtchText(u.text,alternate))a={text:alternate,review:true,caution:false,issue:onDevice?'native-sentence-draft':'public-sentence-draft'};
+            if(alternate&&acceptsApprovedEtchText(u.text,alternate)&&acceptsApprovedBrandText(u.text,alternate))a={text:alternate,review:true,caution:false,issue:onDevice?'native-sentence-draft':'public-sentence-draft'};
           }
           return {u,a,remembered,builtinText,autoHit};
         }
@@ -2027,8 +2028,8 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
           if(cancelled)return;
           const learned=findScopedCorrection(corrections,memoryScopeFor(j),x.text);
-          const remembered=acceptsApprovedEtchText(x.text,learned)?learned:null;
-          const approvedEquipment=approvedEtchEquipmentTerm(x.text.trim());
+          const remembered=acceptsApprovedEtchText(x.text,learned)&&acceptsApprovedBrandText(x.text,learned)?learned:null;
+          const approvedEquipment=approvedBrandTerm(x.text.trim())??approvedEtchEquipmentTerm(x.text.trim());
           const cursorReading=p15CursorReading(j.doc.fileDigest,index,x.text,{image:true});
           const localLines=j.doc.sections[index-1]?.units.map(u=>u.text)??[];
           const conflict=catalogConflict(x.text,j.docConsumables)??scopedLexicalConflict(x.text,terms[lexicalResolutionKey]);
