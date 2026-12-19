@@ -1681,7 +1681,16 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
   finally{opening.end();}
  });
  window.addEventListener('pagehide',()=>{ended=true;if(pageFocus){cancelled=true;halt?.abort();}port?.close();void regionDoc?.close();},{once:true});
- window.parent.postMessage({type:'sop:full-ready:v1',nonce,...(pageFocus?{pageFocus:sopPageFocus}:{}),...(regionOnly?{regions:'verified-region-render:v1'}:{})},location.origin);
+ const announce=()=>{
+  if(!ended)window.parent.postMessage({type:'sop:full-ready:v1',nonce,...(pageFocus?{pageFocus:sopPageFocus}:{}),...(regionOnly?{regions:'verified-region-render:v1'}:{})},location.origin);
+ };
+ if(pageFocus){
+  // The bundle runs the app before its large embedded model/OCR tail.
+  // Do not invite the parent to transfer a File during that streaming task.
+  const afterLoad=()=>setTimeout(announce,0);
+  if(document.readyState==='complete')afterLoad();
+  else window.addEventListener('load',afterLoad,{once:true});
+ }else announce();
 }
 // This receiver is enabled only in the separately staged, no-network bundle.
 if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window){

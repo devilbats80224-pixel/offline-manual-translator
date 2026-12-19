@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {chromium,webkit,devices,expect} from '@playwright/test';
+import {chromium,webkit,devices} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 
@@ -27,7 +27,8 @@ const server=createServer((q,r)=>{
  r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
  body=r;
  if(slowColdBundle){
-  const delay=setTimeout(()=>{if(!r.destroyed)r.end(html);},9000);
+  r.write(html.subarray(0,cut));
+  const delay=setTimeout(()=>{if(!r.destroyed)r.end(html.subarray(cut));},9000);
   delay.unref();r.once('close',()=>clearTimeout(delay));return;
  }
  r.end(html);
@@ -120,6 +121,7 @@ try{
   const id='0123456789abcdef0123456789abcdef',page=2;
   window.coldResult={phase:'waiting-handshake'};
   window.coldDiagnostic={mounted:false,loaded:false,events:[],rawPort:[]};
+  window.coldTerminal=new Promise(resolve=>{window.resolveColdTerminal=resolve;});
   addEventListener('message',e=>{
    const frame=document.querySelector('iframe');
    if(window.coldDiagnostic.events.length<8)window.coldDiagnostic.events.push({
@@ -127,7 +129,7 @@ try{
     ready:e.data?.type==='sop:full-ready:v1',pageFocus:e.data?.pageFocus==='whole-page-focus:v1'
    });
    if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='sop:full-ready:v1')return;
-   if(e.data.pageFocus!=='whole-page-focus:v1'){window.coldResult={phase:'peer-does-not-support-page-focus'};return;}
+   if(e.data.pageFocus!=='whole-page-focus:v1'){window.coldResult={phase:'peer-does-not-support-page-focus'};window.resolveColdTerminal(window.coldResult.phase);return;}
    const {port1,port2}=new MessageChannel();
    // The actual SOP reader retains this channel in its in-flight rectangle
    // state until terminal response. Keep the synthetic parent equivalent.
@@ -135,6 +137,7 @@ try{
    window.coldReadyNonce=e.data.nonce;
    window.coldDiagnostic.parentSend='open';
    window.coldDiagnostic.loadedBeforeSend=window.coldDiagnostic.loaded;
+   window.coldDiagnostic.childReadyAtDispatch=frame.contentDocument?.readyState;
    const started=performance.now();
    window.coldDiagnostic.dispatchedAtMs=Math.round(performance.timeOrigin+started);
    port1.addEventListener('message',({data})=>{
@@ -150,6 +153,8 @@ try{
      if(data.phase==='preview')window.coldDiagnostic.previewMs=Math.round(performance.now()-started);
      window.coldResult={phase:data.phase,page:data.page,incomplete:data.incomplete,tileType:data.blob?.type,tileBytes:data.blob?.size??0};
      if(data.phase==='preview'||data.phase==='unavailable'){
+      window.coldDiagnostic.terminalAtMs=Math.round(performance.timeOrigin+performance.now());
+      window.resolveColdTerminal(data.phase);
       window.coldRequestPort?.close();window.coldRequestPort=null;
      }
     }
@@ -178,11 +183,17 @@ try{
   iframe.addEventListener('load',()=>{window.coldDiagnostic.loaded=true;},{once:true});
   window.coldDiagnostic.mountedAtMs=Math.round(performance.timeOrigin+performance.now());
   window.coldDiagnostic.mounted=true;document.body.append(iframe);
+  setTimeout(()=>window.resolveColdTerminal('absolute-timeout'),55000);
  });
  try{
   // Keep the full cold scenario bounded from mounting the frame. The separate
   // eight-second response budget starts when the parent posts the File.
-  await expect.poll(()=>page.evaluate(()=>window.coldResult.phase),{timeout:55000}).toMatch(/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
+  const phase=await page.evaluate(()=>window.coldTerminal);
+  assert.match(phase,/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
+  const clocks=await page.evaluate(()=>window.coldDiagnostic);
+  assert.equal(clocks.childReadyAtDispatch,'complete','Never dispatch a File into a still-streaming receiver.');
+  assert.ok(Number.isInteger(clocks.terminalAtMs)&&clocks.terminalAtMs-clocks.mountedAtMs<=55000,'SOP preview absolute budget: '+JSON.stringify(clocks));
+  if(!badMagic)assert.ok(Number.isInteger(clocks.firstReadingMs)&&clocks.firstReadingMs<=8000,'SOP first reading from actual File post: '+JSON.stringify(clocks));
  }catch(e){
   const parent=await page.evaluate(()=>JSON.stringify({...window.coldDiagnostic,observedAtMs:Math.round(performance.timeOrigin+performance.now())})).then(JSON.parse).catch(()=>null);
   const f=page.frames().find(x=>x.url().includes('/sop-full.html'));
