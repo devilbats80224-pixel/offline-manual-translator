@@ -1,3 +1,4 @@
+import {acceptsApprovedEtchText, approvedEtchEquipmentTerm} from './etch-equipment-terms.mjs';
 import {sopPageFocus,sopFocusPageSpan,openSopPageFocusReply} from './sop-page-focus.mjs';
 import {waitForPackedOCR} from './embedded-ocr-package.mjs';
 import {resolveScopedLexicalTerms,scopedLexicalConflict,scopedLexicalRevision} from './scoped-lexical-resolution.mjs';
@@ -59,7 +60,7 @@ function documentMaintenanceFor(doc){
 }
 function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceContext=documentMaintenanceFor(doc),cassetteFeedContext=null,documentScope=null){
   const lines=doc.sections[index]?.units.map(unit=>unit.text)??[];
-  return {maintenanceContext:maintenanceContext(lines),documentMaintenanceContext,chamberScope,cassetteFeedContext,documentScope,nativePageLines:doc.renderComparison?lines:null,nativeDocumentLines:doc.renderComparison?doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)):null};
+  return {maintenanceContext:maintenanceContext(lines),documentMaintenanceContext,chamberScope,cassetteFeedContext,documentScope,documentDigest:doc.fileDigest,sourcePage:doc.sections[index]?.p,nativePageLines:doc.renderComparison?lines:null,nativeDocumentLines:doc.renderComparison?doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)):null};
 }
 
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -1824,9 +1825,11 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         async function resolveDraft(u,lane){
           const cacheKey=JSON.stringify([scope,chamber,maintenance,j.cassetteFeedContext,u.text]);
           const conflict=catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]);
-          const remembered=conflict?null:findScopedCorrection(correctionSnapshot,scope,u.text);
+          const learned=conflict?null:findScopedCorrection(correctionSnapshot,scope,u.text);
+          const remembered=acceptsApprovedEtchText(u.text,learned)?learned:null;
           const lexicalLabel=conflict?null:exactVerifiedEquipmentLabel(u.text,terms,renderContext.nativePageLines);
-          const builtinText=conflict||lexicalLabel?null:builtIn.get(u)??null;
+          const builtInDraft=conflict||lexicalLabel?null:builtIn.get(u)??null;
+          const builtinText=acceptsApprovedEtchText(u.text,builtInDraft)?builtInDraft:null;
           const autoHit=conflict||remembered!==null||lexicalLabel||builtinText!==null||!memoryOption.checkbox.checked?null:
            await getAutomaticTranslation(automaticMemory,j.automaticScope,u.text,(source,translation)=>verifySavedProcedure(source,translation,terms,renderContext));
 
@@ -1854,7 +1857,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&a.untranslated){
             const onDevice=fullSopOffline?null:await nativeFallback.translate(u.text,a,signal);
             const alternate=onDevice??(!fullSopOffline&&$('public-auto').checked&&$('public-sentence-enable').checked?await publicFallback({documentDigest:j.doc.fileDigest,sections:j.doc.sections,page:s.p,text:u.text,failed:a,signal}):null);
-            if(alternate)a={text:alternate,review:true,caution:false,issue:onDevice?'native-sentence-draft':'public-sentence-draft'};
+            if(alternate&&acceptsApprovedEtchText(u.text,alternate))a={text:alternate,review:true,caution:false,issue:onDevice?'native-sentence-draft':'public-sentence-draft'};
           }
           return {u,a,remembered,builtinText,autoHit};
         }
@@ -2023,12 +2026,14 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
           if(cancelled)return;
-          const remembered=findScopedCorrection(corrections,memoryScopeFor(j),x.text);
+          const learned=findScopedCorrection(corrections,memoryScopeFor(j),x.text);
+          const remembered=acceptsApprovedEtchText(x.text,learned)?learned:null;
+          const approvedEquipment=approvedEtchEquipmentTerm(x.text.trim());
           const cursorReading=p15CursorReading(j.doc.fileDigest,index,x.text,{image:true});
           const localLines=j.doc.sections[index-1]?.units.map(u=>u.text)??[];
           const conflict=catalogConflict(x.text,j.docConsumables)??scopedLexicalConflict(x.text,terms[lexicalResolutionKey]);
           const lexicalLabel=exactVerifiedEquipmentLabel(x.text,terms,localLines);
-          const tr=x.kind==='reference'?{text:x.text}:conflict?{text:x.text,untranslated:true,review:true,issue:'catalog-conflict:'+conflict}:
+          const tr=x.kind==='reference'?{text:x.text}:approvedEquipment?{text:approvedEquipment}:conflict?{text:x.text,untranslated:true,review:true,issue:'catalog-conflict:'+conflict}:
             remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines});
           if($('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),x.text,terms));
@@ -2036,7 +2041,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           }
           // Show only trusted short diagram labels in the PDF. Unclear OCR
           // or model-only guesses remain in the separate review panel.
-          const trusted=remembered||readSupplyLabel(x.text)||safeLabels(x.text)||terms.get(x.text.toLowerCase());
+          const trusted=approvedEquipment||remembered||readSupplyLabel(x.text)||safeLabels(x.text)||terms.get(x.text.toLowerCase());
           const placement=imagePlacementDisposition(x,tr,trusted,labelBoxes.length);
           if(placement==='candidate')labelBoxes.push({i:lines.length,box:x.box,figure:x.figure});
           else if(placement==='budget-deferred')deferred++;

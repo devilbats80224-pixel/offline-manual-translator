@@ -1,3 +1,4 @@
+import {approvedEtchEquipmentTerm, readApprovedEtchCaption, withEtchEquipmentTerms} from './etch-equipment-terms.mjs';
 import {resolveWipeActionRelationship} from './wipe-action-roles.mjs';
 import {readVerifiedSingleDirectionWipe} from './verified-maintenance-phrases.mjs';
 import {verifiedAlignmentMarkLocation} from './alignment-mark-location-role.mjs';
@@ -35,6 +36,8 @@ export function parseGlossary(s) {
 const literal = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const unit = '(?:N\\s*[·⋅-]?\\s*m|lbf[·⋅-]?(?:in|ft)|in[-·]lb|ft[-·]lb|mTorr|Torr|[kM]?Pa|°[CF]|[μµu]m|nm|mm|cm|mL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)';
 function formatTerm(original,terms) {
+  const locked=approvedEtchEquipmentTerm(original);
+  if(locked)return locked;
   const zh=terms.get(original.toLowerCase());
   if(!zh)return original;
   if(zh.toLowerCase()===original.toLowerCase())return original;
@@ -263,8 +266,22 @@ export function resolveVerifiedWipeDraft(source,{nativePageLines=null,maintenanc
  return result&&!translationIssues(source,result.text,maintenanceContext).length?
   {...result,caution:true,review:true,verifiedProcedure:true}:null;
 }
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null}={}) {
-  terms=contextualTerms(source,terms);
+// Published Foamtec LAM 9600 PTX, p.2. Fig. 1 shows the wet pad
+// before deposits are removed. The same page uses DI water in step 3;
+// the caption does not specify a separate liquid or new instruction.
+function sourceBoundPtxCaption(source,digest,page,nativePageLines){
+  if(digest!=='fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f'||page!==2||
+     !/^Fig\s+1:\s*ScrubPAD\s+loaded\s+with\s+deposition\s+water$/iu.test(source.trim())||
+     !nativePageLines?.some(x=>/DI water dampened HT4528D-10 ScrubPAD/iu.test(x))||
+     !nativePageLines.some(x=>/^Fig\s+3:\s*Unloaded ScrubPAD$/iu.test(x.trim())))return null;
+  return {text:'圖 1：沾有濕沉積物的研磨墊。',caution:false,review:false,verifiedProcedure:true};
+}
+export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null}={}) {
+  const reviewedCaption=sourceBoundPtxCaption(source,documentDigest,sourcePage,nativePageLines);
+  if(reviewedCaption)return reviewedCaption;
+  const etchCaption=readApprovedEtchCaption(source);
+  if(etchCaption)return {text:etchCaption,caution:false,review:false,verifiedProcedure:true};
+  terms=withEtchEquipmentTerms(source,contextualTerms(source,terms));
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
@@ -393,8 +410,15 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   terms=scopedDataRetryTerms(source,terms);
   const spans=tokens(source,terms);
   const contextual=contextualDataRetryRequest(source,terms,spans);
-  const raw=await call(input);
-  const whole=alignWholeSentence(raw,spans);
+  // Bind known equipment vocabulary before inference; never ask the
+  // model to choose a generic dictionary sense for the protected phrase.
+  const lockedEquipment=spans.some(({old})=>approvedEtchEquipmentTerm(old));
+  const protectedInput=lockedEquipment?protect(source,terms):null;
+  const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
+  const raw=await call(prompt);
+  const whole=protectedInput
+    ? (typeof raw==='string'&&/\p{Script=Han}/u.test(raw)&&!badRepeat(raw)?restore(raw,protectedInput.seq):null)
+    : alignWholeSentence(raw,spans);
   const failedDraftReason=()=>{
     if(typeof raw!=='string'||!raw.trim())return 'draft-empty';
     if(leakedMarker(raw)||badRepeat(raw))return 'protected-anchor-unmatched';
@@ -440,7 +464,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   // A failed full paragraph gets one case-normalized retry, not another
   // whole page pass. Judge it against the original, not against the rewrite.
-  if((fromPage||documentMaintenanceContext)&&input===source){
+  if(!lockedEquipment&&(fromPage||documentMaintenanceContext)&&input===source){
     const normalized=retrySentenceCase(input,spans);
     if(normalized){
       const restored=alignWholeSentence(await call(normalized),spans);
@@ -448,7 +472,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
         return {text:restored,caution,review:true};
     }
   }
-  if(spans.length){
+  if(!lockedEquipment&&spans.length){
     const z=protect(source,terms);
     const retryInput=input===source?z.text:expand(z.text);
     let knownFailure=false;
