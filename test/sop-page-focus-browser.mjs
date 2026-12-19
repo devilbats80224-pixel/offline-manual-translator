@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
+import {performance} from 'node:perf_hooks';
 import {readFile} from 'node:fs/promises';
-import {chromium,webkit,devices,expect} from '@playwright/test';
+import {chromium,webkit,devices} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 
 const ios=process.argv[2]==='ios-webkit';
 const holdHeader=process.env.SOP_TEST_STALL_HEADER==='1';
 const badMagic=process.env.SOP_TEST_BAD_COLD_MAGIC==='1';
+const slowColdBundle=holdHeader;
 const raw=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','utf8');
 const html=Buffer.from(raw.includes('data-sop-full-bridge="v1"')?raw:localFullSopBundle(raw));
 const cut=html.indexOf('<script type="application/octet-stream" data-translation-worker>');
@@ -17,14 +19,24 @@ doc.addPage([500,500]).drawText('FIRST PAGE NEVER TRANSLATED',{x:60,y:340,size:1
 doc.addPage([500,500]).drawText('OBJECTIVE:',{x:60,y:340,size:16,font});
 const file=Array.from(await doc.save());
 let body;
-const http={parent:false,child:false,childFinished:false};
+const http={parent:false,child:false,childFinished:false,encodedBytes:html.length};
+const nodeEpoch=()=>Math.round(performance.timeOrigin+performance.now());
+const nodeLoopStart=performance.eventLoopUtilization();
 const server=createServer((q,r)=>{
  if(q.method!=='GET')return r.writeHead(405).end();
  if(q.url==='/sop-browser/'){http.parent=true;return r.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><html><body></body></html>');}
  if(q.url!=='/offline-manual-translator/sop-full.html?sopPageFocus=1')return r.writeHead(404).end();
- http.child=true;r.once('finish',()=>{http.childFinished=true;});
+ http.child=true;http.childRequestAtMs=nodeEpoch();
+ r.once('finish',()=>{http.childFinished=true;http.childFinishedAtMs=nodeEpoch();});
  r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
- r.end(html);body=r;
+ body=r;
+ http.firstWriteAtMs=nodeEpoch();
+ if(slowColdBundle){
+  r.write(html.subarray(0,cut));
+  const delay=setTimeout(()=>{if(!r.destroyed){http.tailWriteAtMs=nodeEpoch();r.end(html.subarray(cut));}},9000);
+  delay.unref();r.once('close',()=>clearTimeout(delay));return;
+ }
+ r.end(html);
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
@@ -37,6 +49,11 @@ try{
  await ctx.addInitScript(({bytes,holdHeader,badMagic})=>{
   if(location.pathname.startsWith('/offline-manual-translator/')){
    window.processedPages=[];window.persistentWrites=0;
+   window.coldNavigationEvents={init:Math.round(performance.timeOrigin+performance.now())};
+   const mark=name=>{window.coldNavigationEvents[name]??=Math.round(performance.timeOrigin+performance.now());};
+   document.addEventListener('readystatechange',()=>mark(document.readyState));
+   document.addEventListener('DOMContentLoaded',()=>mark('domContentLoaded'),{once:true});
+   window.addEventListener('load',()=>mark('load'),{once:true});
    const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],binaryHeaderReads:[],stalledHeaderTimers:0,out:[],postErrors:[],paintMarkCalls:[]};
    // Native User Timing entries may share startTime and sort ties differently.
    // Observe successful calls in their real order without altering either mark.
@@ -114,6 +131,7 @@ try{
   const id='0123456789abcdef0123456789abcdef',page=2;
   window.coldResult={phase:'waiting-handshake'};
   window.coldDiagnostic={mounted:false,loaded:false,events:[],rawPort:[]};
+  window.coldTerminal=new Promise(resolve=>{window.resolveColdTerminal=resolve;});
   addEventListener('message',e=>{
    const frame=document.querySelector('iframe');
    if(window.coldDiagnostic.events.length<8)window.coldDiagnostic.events.push({
@@ -121,7 +139,7 @@ try{
     ready:e.data?.type==='sop:full-ready:v1',pageFocus:e.data?.pageFocus==='whole-page-focus:v1'
    });
    if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='sop:full-ready:v1')return;
-   if(e.data.pageFocus!=='whole-page-focus:v1'){window.coldResult={phase:'peer-does-not-support-page-focus'};return;}
+   if(e.data.pageFocus!=='whole-page-focus:v1'){window.coldResult={phase:'peer-does-not-support-page-focus'};window.resolveColdTerminal(window.coldResult.phase);return;}
    const {port1,port2}=new MessageChannel();
    // The actual SOP reader retains this channel in its in-flight rectangle
    // state until terminal response. Keep the synthetic parent equivalent.
@@ -129,6 +147,7 @@ try{
    window.coldReadyNonce=e.data.nonce;
    window.coldDiagnostic.parentSend='open';
    window.coldDiagnostic.loadedBeforeSend=window.coldDiagnostic.loaded;
+   window.coldDiagnostic.childReadyAtDispatch=frame.contentDocument?.readyState;
    const started=performance.now();
    window.coldDiagnostic.dispatchedAtMs=Math.round(performance.timeOrigin+started);
    port1.addEventListener('message',({data})=>{
@@ -144,6 +163,8 @@ try{
      if(data.phase==='preview')window.coldDiagnostic.previewMs=Math.round(performance.now()-started);
      window.coldResult={phase:data.phase,page:data.page,incomplete:data.incomplete,tileType:data.blob?.type,tileBytes:data.blob?.size??0};
      if(data.phase==='preview'||data.phase==='unavailable'){
+      window.coldDiagnostic.terminalAtMs=Math.round(performance.timeOrigin+performance.now());
+      window.resolveColdTerminal(data.phase);
       window.coldRequestPort?.close();window.coldRequestPort=null;
      }
     }
@@ -172,10 +193,28 @@ try{
   iframe.addEventListener('load',()=>{window.coldDiagnostic.loaded=true;},{once:true});
   window.coldDiagnostic.mountedAtMs=Math.round(performance.timeOrigin+performance.now());
   window.coldDiagnostic.mounted=true;document.body.append(iframe);
+  setTimeout(()=>window.resolveColdTerminal('absolute-timeout'),55000);
  });
+ async function startupTiming(){
+  const child=page.frames().find(x=>x.url().includes('/sop-full.html'));
+  const navigation=await child?.evaluate(()=>{
+   const n=performance.getEntriesByType('navigation')[0];
+   const fields=['startTime','requestStart','responseStart','responseEnd','domInteractive','domContentLoadedEventEnd','loadEventEnd','encodedBodySize','decodedBodySize'];
+   return {timeOrigin:Math.round(performance.timeOrigin),events:window.coldNavigationEvents??null,relative:n?Object.fromEntries(fields.map(k=>[k,n[k]])):null};
+  }).catch(()=>null);
+  const loop=performance.eventLoopUtilization(nodeLoopStart);
+  const memory=process.memoryUsage();
+  return {http,navigation,node:{activeMs:Math.round(loop.active),idleMs:Math.round(loop.idle),rssMiB:Math.round(memory.rss/1048576),externalMiB:Math.round(memory.external/1048576)}};
+ }
  try{
-  if(holdHeader&&!badMagic)await expect.poll(()=>page.evaluate(()=>window.coldTrace?.[0]?.[1]??window.coldResult.phase),{timeout:8000}).toBe('reading');
-  await expect.poll(()=>page.evaluate(()=>window.coldResult.phase),{timeout:55000}).toMatch(/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
+  // Keep the full cold scenario bounded from mounting the frame. The separate
+  // eight-second response budget starts when the parent posts the File.
+  const phase=await page.evaluate(()=>window.coldTerminal);
+  assert.match(phase,/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
+  const clocks=await page.evaluate(()=>window.coldDiagnostic);
+  assert.equal(clocks.childReadyAtDispatch,'complete','Never dispatch a File into a still-streaming receiver.');
+  assert.ok(Number.isInteger(clocks.terminalAtMs)&&clocks.terminalAtMs-clocks.mountedAtMs<=55000,'SOP preview absolute budget: '+JSON.stringify(clocks));
+  if(!badMagic)assert.ok(Number.isInteger(clocks.firstReadingMs)&&clocks.firstReadingMs<=8000,'SOP first reading from actual File post: '+JSON.stringify(clocks));
  }catch(e){
   const parent=await page.evaluate(()=>JSON.stringify({...window.coldDiagnostic,observedAtMs:Math.round(performance.timeOrigin+performance.now())})).then(JSON.parse).catch(()=>null);
   const f=page.frames().find(x=>x.url().includes('/sop-full.html'));
@@ -183,10 +222,22 @@ try{
     statusNode:!!document.querySelector('#status'),observer:typeof window.persistentWrites==='number',
     modelMarker:!!document.querySelector('[data-translation-assets-ready]'),boundary:window.pageFocusBoundary,
     paintStages:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('sop-page-focus:')).map(m=>m.name),ocrMarker:!!document.querySelector('[data-ocr-assets-ready]')})).catch(()=>null);
-  console.error(JSON.stringify({stage:'SOP page-focus handshake',http,parent,child,errors}));
+  console.error(JSON.stringify({stage:'SOP page-focus handshake',startup:await startupTiming(),parent,child,errors}));
   throw e;
  }
  const result=await page.evaluate(()=>window.coldResult);
+ if(holdHeader&&!badMagic){
+  const timing=await page.evaluate(()=>({
+   mountedAtMs:window.coldDiagnostic.mountedAtMs,
+   dispatchedAtMs:window.coldDiagnostic.dispatchedAtMs,
+   firstReadingMs:window.coldDiagnostic.firstReadingMs,
+  }));
+  assert.ok(timing.dispatchedAtMs-timing.mountedAtMs>=8000,
+   'Regression must exercise a bundle that takes longer than the response budget to become ready: '+JSON.stringify(timing));
+  assert.ok(Number.isInteger(timing.firstReadingMs)&&timing.firstReadingMs>=0&&timing.firstReadingMs<=8000,
+   'SOP must receive reading within eight seconds of posting the real File: '+JSON.stringify(timing));
+  console.log(JSON.stringify({stage:'SOP slow-bundle and request budgets',...timing}));
+ }
  if(process.env.SOP_TEST_BOUNDARY_PROBE==='1')console.log(JSON.stringify({stage:'SOP boundary success',parent:await page.evaluate(()=>window.coldDiagnostic),child:await page.frames().find(f=>f.url().includes('/sop-full.html')).evaluate(()=>window.pageFocusBoundary)}));
  assert.equal(result.phase,badMagic?'unavailable':'preview',JSON.stringify(result));
  const frame=page.frames().find(f=>f.url().includes('sop-full.html'));
@@ -209,5 +260,5 @@ try{
  assert.equal(result.tileType,badMagic?undefined:'image/png');
  assert.ok(badMagic?result.tileBytes===0:result.tileBytes>0);
  assert.deepEqual(outside,[]);
- console.log(JSON.stringify({profile:ios?'ios-webkit':'android-chromium',scope:"selected-page-only",outside:0,result}));
+ console.log(JSON.stringify({profile:ios?'ios-webkit':'android-chromium',scope:"selected-page-only",outside:0,startup:await startupTiming(),result}));
 }finally{body?.destroy();await browser?.close();server.closeAllConnections();server.close();}

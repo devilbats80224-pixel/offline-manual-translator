@@ -11,6 +11,7 @@ const pdf=await PDFDocument.create(), font=await pdf.embedFont(StandardFonts.Hel
 for(const text of ['Maintenance instructions','Safety check']){
  const page=pdf.addPage([510,720]);page.drawText(text,{x:40,y:640,size:20,font});
 }
+pdf.getPage(0).drawText('• (2) HT4536D-10-1 360 Grit Diamond ScrubPAD',{x:48,y:385,size:11,font});
 const image=await pdf.embedPng(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAASwAAABQCAAAAACGgRenAAAAyUlEQVR4nO3ZoQ3AMBAEQVeS/ru0SWgkL7IczcBDr6U/JtvG6QNuIlYgViBWIFYgViBWIFYgViBWIFYgViBWIFYgViBWIFYgViBWIFYgViBWIFYgViBWIFYgViBWIFYgVvAV63n9e47ECsQKxArECsQKxArECsQKxArECsQKxArECsQKxArECsQKxArECsQKxArECsQKxAp8pAOxArECsQKxArECsQKxArECsQKxArECsQKxArECsQKxArECsQKxArECsQKxArGCBRUPiXvBtI5MAAAAAElFTkSuQmCC','base64'));
 pdf.getPage(1).drawImage(image,{x:50,y:350,width:300,height:80});
 const bytes=Array.from(await pdf.save()),parent='<!doctype html><iframe src="/sop-pdf.html" title="SOP engine"></iframe>';
@@ -24,6 +25,12 @@ try{
  const outside=[];
  await context.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url().startsWith(base+'/')?r.continue():(outside.push(r.request().method()),r.abort()));
  await context.addInitScript(()=>{
+  const paint=CanvasRenderingContext2D.prototype.fillText;
+  window.diamondSupplyPaint=[];
+  CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+   if(/HT4536D-10-1|鑽石研磨墊/u.test(String(text)))window.diamondSupplyPaint.push(String(text));
+   return paint.call(this,text,...args);
+  };
   const post=Worker.prototype.postMessage;
   window.heldFigure=null;window.releaseFigure=false; window.figureCount=0;
   Worker.prototype.postMessage=function(msg,...extra){
@@ -56,6 +63,9 @@ try{
  assert.match(await iframe.locator('#results pre[data-side=translation]').nth(1).innerText(),/安全檢查/u);
  await page.evaluate(()=>bridgePort.postMessage({type:'sop:page:v1',page:1}));
  await expectPage(1);
+ const painted=await peer.evaluate(()=>window.diamondSupplyPaint);
+ assert.ok(painted.some(s=>s.includes('360 號鑽石研磨墊')&&!s.includes('ScrubPAD')),
+  'expected concise Chinese supply actually painted; saw '+JSON.stringify(painted));
  assert.deepEqual(outside,[]);
  console.log('SOP held the first bitmap during actual image OCR, then returned settled same page; settled native-only p1 still navigates and emits, no HTTP egress.');
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
