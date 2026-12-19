@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {performance} from 'node:perf_hooks';
-import {readFile} from 'node:fs/promises';
+import {open} from 'node:fs/promises';
+import {createReadStream} from 'node:fs';
+import {pipeline} from 'node:stream/promises';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {createHash} from 'node:crypto';
 import {chromium,webkit,devices} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
@@ -9,34 +13,79 @@ import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 const ios=process.argv[2]==='ios-webkit';
 const holdHeader=process.env.SOP_TEST_STALL_HEADER==='1';
 const badMagic=process.env.SOP_TEST_BAD_COLD_MAGIC==='1';
-const slowColdBundle=holdHeader;
-const raw=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','utf8');
-const html=Buffer.from(raw.includes('data-sop-full-bridge="v1"')?raw:localFullSopBundle(raw));
-const cut=html.indexOf('<script type="application/octet-stream" data-translation-worker>');
-assert.ok(cut>0 && cut<html.indexOf('<script type="application/octet-stream" data-ocr="worker.js">'));
+// Diagnostics can isolate stimulus; existing CI invocations retain both delays.
+const bundleDelayOverride=process.env.SOP_TEST_SLOW_COLD_BUNDLE;
+assert.ok(bundleDelayOverride===undefined||['0','1'].includes(bundleDelayOverride),'Invalid cold bundle delay override.');
+const slowColdBundle=bundleDelayOverride===undefined?holdHeader:bundleDelayOverride==='1';
+const htmlPath=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
+const translationMarker=Buffer.from('<script type="application/octet-stream" data-translation-worker>');
+const ocrMarker=Buffer.from('<script type="application/octet-stream" data-ocr="worker.js">');
+const headEndMarker=Buffer.from('">');
+const fileHandle=await open(htmlPath,'r');
+const {size}=await fileHandle.stat();
+let header,headerEnd,cut=-1,ocrAt=-1;
+try{
+ const leading=Buffer.alloc(2048);
+ const {bytesRead}=await fileHandle.read(leading,0,leading.length,0);
+ const cspLabel=leading.indexOf('http-equiv="Content-Security-Policy"');
+ assert.ok(cspLabel>=0);
+ headerEnd=leading.indexOf(headEndMarker,cspLabel)+headEndMarker.length;
+ assert.ok(headerEnd>cspLabel && headerEnd<bytesRead,'fixture CSP must stay in the bounded HTML prefix');
+ const head=leading.subarray(0,headerEnd).toString('utf8');
+ header=Buffer.from(head.includes('data-sop-full-bridge="v1"')?head:localFullSopBundle(head));
+ const scratch=Buffer.alloc(65536+128);
+ let carried=0;
+ for(let filePos=0;filePos<size&&ocrAt===-1;){
+  const {bytesRead:n}=await fileHandle.read(scratch,carried,65536,filePos);
+  assert.ok(n>0,'fixture file ended during marker scan');
+  const search=scratch.subarray(0,carried+n);
+  const t=cut<0?search.indexOf(translationMarker):-1;
+  if(t>=0)cut=filePos-carried+t;
+  const o=search.indexOf(ocrMarker);
+  if(o>=0)ocrAt=filePos-carried+o;
+  carried=Math.min(search.length,128);
+  search.copy(scratch,0,search.length-carried);
+  filePos+=n;
+ }
+ assert.ok(cut>headerEnd&&cut<ocrAt);
+}finally{await fileHandle.close();}
+const encodedBytes=size-headerEnd+header.length;
 const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
 doc.addPage([500,500]).drawText('FIRST PAGE NEVER TRANSLATED',{x:60,y:340,size:16,font});
 doc.addPage([500,500]).drawText('OBJECTIVE:',{x:60,y:340,size:16,font});
 const file=Array.from(await doc.save());
 let body;
-const http={parent:false,child:false,childFinished:false,encodedBytes:html.length};
+const http={parent:false,child:false,childFinished:false,encodedBytes};
 const nodeEpoch=()=>Math.round(performance.timeOrigin+performance.now());
 const nodeLoopStart=performance.eventLoopUtilization();
+const externalAtStart=process.memoryUsage().external;
 const server=createServer((q,r)=>{
  if(q.method!=='GET')return r.writeHead(405).end();
  if(q.url==='/sop-browser/'){http.parent=true;return r.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><html><body></body></html>');}
- if(q.url!=='/offline-manual-translator/sop-full.html?sopPageFocus=1')return r.writeHead(404).end();
+ if(q.url!=='/offline-manual-translator/sop-full.html?sopPageFocus=1'||http.child)return r.writeHead(404).end();
  http.child=true;http.childRequestAtMs=nodeEpoch();
  r.once('finish',()=>{http.childFinished=true;http.childFinishedAtMs=nodeEpoch();});
- r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
+ r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-length':encodedBytes});
  body=r;
- http.firstWriteAtMs=nodeEpoch();
- if(slowColdBundle){
-  r.write(html.subarray(0,cut));
-  const delay=setTimeout(()=>{if(!r.destroyed){http.tailWriteAtMs=nodeEpoch();r.end(html.subarray(cut));}},9000);
-  delay.unref();r.once('close',()=>clearTimeout(delay));return;
- }
- r.end(html);
+ const abort=new AbortController();
+ r.once('close',()=>abort.abort());
+ const hash=createHash('sha256');
+ const pump=async(start,end)=>{
+  const data=createReadStream(htmlPath,{start,end,highWaterMark:65536});
+  data.on('data',chunk=>{hash.update(chunk);http.sentBytes+=chunk.length;});
+  await pipeline(data,r,{end:false,signal:abort.signal});
+ };
+ void (async()=>{
+  http.firstWriteAtMs=nodeEpoch();http.sentBytes=header.length;hash.update(header);r.write(header);
+  if(slowColdBundle){
+   await pump(headerEnd,cut-1);
+   await sleep(9000,undefined,{signal:abort.signal});
+   http.tailWriteAtMs=nodeEpoch();
+   await pump(cut,size-1);
+  }else await pump(headerEnd,size-1);
+  http.servedSha256=hash.digest('hex');
+  r.end();
+ })().catch(e=>{if(!abort.signal.aborted){http.failure=e.code??e.name;r.destroy();}});
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
@@ -45,7 +94,14 @@ try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const ctx=await browser.newContext({...devices[ios?'iPhone 13':'Pixel 7'],serviceWorkers:'block'});
  const outside=[];
- await ctx.route(/^https?:/u,r=>new URL(r.request().url()).origin===base&&r.request().method()==='GET'?r.continue():(outside.push(r.request().method()),r.abort()));
+ // The two loopback GETs are served only by this fixture. Keep them out of
+ // the interception callback; any external HTTP(S) is still blocked.
+ const isFixture=url=>url.origin===base&&['/sop-browser/','/offline-manual-translator/sop-full.html?sopPageFocus=1'].includes(url.pathname+url.search);
+ ctx.on('request',request=>{
+  const url=new URL(request.url());
+  if(/^https?:$/u.test(url.protocol)&&(!isFixture(url)||request.method()!=='GET'))outside.push(request.method());
+ });
+ await ctx.route(url=>/^https?:$/u.test(url.protocol)&&!isFixture(url),r=>r.abort());
  await ctx.addInitScript(({bytes,holdHeader,badMagic})=>{
   if(location.pathname.startsWith('/offline-manual-translator/')){
    window.processedPages=[];window.persistentWrites=0;
@@ -226,7 +282,7 @@ try{
   throw e;
  }
  const result=await page.evaluate(()=>window.coldResult);
- if(holdHeader&&!badMagic){
+ if(slowColdBundle&&!badMagic){
   const timing=await page.evaluate(()=>({
    mountedAtMs:window.coldDiagnostic.mountedAtMs,
    dispatchedAtMs:window.coldDiagnostic.dispatchedAtMs,
@@ -260,5 +316,9 @@ try{
  assert.equal(result.tileType,badMagic?undefined:'image/png');
  assert.ok(badMagic?result.tileBytes===0:result.tileBytes>0);
  assert.deepEqual(outside,[]);
+ assert.equal(http.sentBytes,encodedBytes,'Serve every original byte after the SOP header.');
+ assert.match(http.servedSha256,/^[a-f0-9]{64}$/u,'Record the exact response, not a smaller fixture.');
+ assert.ok(externalAtStart<32*1048576,'Do not buffer the complete 119 MiB package in Node before exercising WebKit.');
+
  console.log(JSON.stringify({profile:ios?'ios-webkit':'android-chromium',scope:"selected-page-only",outside:0,startup:await startupTiming(),result}));
 }finally{body?.destroy();await browser?.close();server.closeAllConnections();server.close();}
