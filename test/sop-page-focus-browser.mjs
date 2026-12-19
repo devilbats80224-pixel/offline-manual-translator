@@ -8,6 +8,7 @@ import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 const ios=process.argv[2]==='ios-webkit';
 const holdHeader=process.env.SOP_TEST_STALL_HEADER==='1';
 const badMagic=process.env.SOP_TEST_BAD_COLD_MAGIC==='1';
+const slowColdBundle=holdHeader;
 const raw=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','utf8');
 const html=Buffer.from(raw.includes('data-sop-full-bridge="v1"')?raw:localFullSopBundle(raw));
 const cut=html.indexOf('<script type="application/octet-stream" data-translation-worker>');
@@ -24,7 +25,12 @@ const server=createServer((q,r)=>{
  if(q.url!=='/offline-manual-translator/sop-full.html?sopPageFocus=1')return r.writeHead(404).end();
  http.child=true;r.once('finish',()=>{http.childFinished=true;});
  r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
- r.end(html);body=r;
+ body=r;
+ if(slowColdBundle){
+  const delay=setTimeout(()=>{if(!r.destroyed)r.end(html);},9000);
+  delay.unref();r.once('close',()=>clearTimeout(delay));return;
+ }
+ r.end(html);
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
@@ -174,7 +180,8 @@ try{
   window.coldDiagnostic.mounted=true;document.body.append(iframe);
  });
  try{
-  if(holdHeader&&!badMagic)await expect.poll(()=>page.evaluate(()=>window.coldTrace?.[0]?.[1]??window.coldResult.phase),{timeout:8000}).toBe('reading');
+  // Keep the full cold scenario bounded from mounting the frame. The separate
+  // eight-second response budget starts when the parent posts the File.
   await expect.poll(()=>page.evaluate(()=>window.coldResult.phase),{timeout:55000}).toMatch(/^(preview|unavailable|peer-does-not-support-page-focus)$/u);
  }catch(e){
   const parent=await page.evaluate(()=>JSON.stringify({...window.coldDiagnostic,observedAtMs:Math.round(performance.timeOrigin+performance.now())})).then(JSON.parse).catch(()=>null);
@@ -187,6 +194,18 @@ try{
   throw e;
  }
  const result=await page.evaluate(()=>window.coldResult);
+ if(holdHeader&&!badMagic){
+  const timing=await page.evaluate(()=>({
+   mountedAtMs:window.coldDiagnostic.mountedAtMs,
+   dispatchedAtMs:window.coldDiagnostic.dispatchedAtMs,
+   firstReadingMs:window.coldDiagnostic.firstReadingMs,
+  }));
+  assert.ok(timing.dispatchedAtMs-timing.mountedAtMs>=8000,
+   'Regression must exercise a bundle that takes longer than the response budget to become ready: '+JSON.stringify(timing));
+  assert.ok(Number.isInteger(timing.firstReadingMs)&&timing.firstReadingMs>=0&&timing.firstReadingMs<=8000,
+   'SOP must receive reading within eight seconds of posting the real File: '+JSON.stringify(timing));
+  console.log(JSON.stringify({stage:'SOP slow-bundle and request budgets',...timing}));
+ }
  if(process.env.SOP_TEST_BOUNDARY_PROBE==='1')console.log(JSON.stringify({stage:'SOP boundary success',parent:await page.evaluate(()=>window.coldDiagnostic),child:await page.frames().find(f=>f.url().includes('/sop-full.html')).evaluate(()=>window.pageFocusBoundary)}));
  assert.equal(result.phase,badMagic?'unavailable':'preview',JSON.stringify(result));
  const frame=page.frames().find(f=>f.url().includes('sop-full.html'));
