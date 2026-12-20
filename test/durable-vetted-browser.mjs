@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createServer} from 'node:http';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
@@ -28,6 +29,19 @@ const storeUpdate=async ([key,action])=>await new Promise((ok,no)=>{
   t.oncomplete=()=>{d.close();ok();};t.onerror=()=>{d.close();no(t.error);};
  };
 });
+// The upgraded app must not display a known misleading, source-less PDF
+// history, even though the durable row (including its source ID) remains intact.
+const syntheticHistory=async ([key,insert])=>await new Promise((ok,no)=>{
+ const q=indexedDB.open('paperflow-document-history-v1',1);
+ q.onerror=()=>no(q.error);q.onsuccess=()=>{
+  const d=q.result,t=d.transaction('docs',insert?'readwrite':'readonly'),s=t.objectStore('docs');
+  let value;const g=insert?s.put(insert,key):s.get(key);
+  g.onsuccess=()=>{value=g.result;};
+  t.oncomplete=()=>{d.close();ok(value);};t.onerror=()=>{d.close();no(t.error);};
+ };
+});
+const sha=x=>createHash('sha256').update(x).digest('hex');
+
 const open=async seed=>{
  ctx=await chromium.launchPersistentContext(profile,{executablePath:process.env.CHROME_PATH,args:['--disable-background-networking','--disable-component-update']});
  await ctx.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===url?r.continue():(outside.push(r.request().method()),r.abort()));
@@ -101,6 +115,49 @@ try{
  await p.locator('#history-options > summary').click();
  await expect(p.locator('#history-count')).toContainText('1 筆損壞');
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(6);
+ const example=await PDFDocument.create(),sheet=example.addPage([700,320]),font=await example.embedFont(StandardFonts.Helvetica);
+ sheet.drawText('Vacuum Chamber PM Technique',{x:45,y:268,font,size:14});
+ const objective=[
+  'To effectively PM the AMAT Endura CVD/PVD Lid in a timely manner,',
+  'while improving particle performance and eliminating',
+  'the use of H2O2.'
+ ];
+ for(const [i,text] of objective.entries())sheet.drawText(text,{x:350-font.widthOfTextAtSize(text,12)/2,y:210-14*i,font,size:12});
+ const input={name:'history-peroxide-synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from(await example.save())};
+ const heldKey=sha('old synthetic peroxide record');
+ const old={key:heldKey,fileDigest:sha(input.buffer),recipe:sha('prior extraction policy'),name:input.name,type:'pdf',state:'saved',status:'draft',createdAt:1,updatedAt:1,
+  body:[{label:'PDF 第 1 頁',result:['This change improves throughput while eliminating','使用H2O2和減少危險廢物']}],images:[],repairs:[],layout:[],
+  exportMeta:{type:'pdf',requiresOriginal:true,pageCount:1,lastPage:1}};
+ await p.evaluate(syntheticHistory,[heldKey,old]);
+ await p.reload({timeout:80000});
+ await p.locator('#history-options > summary').click();
+ const held=p.locator('[data-history-key="'+heldKey+'"]');
+ await expect(held).toContainText('需重新翻譯');
+ await held.click();
+ const reading=p.locator('#history-reading');
+ await expect(reading).toContainText('原紀錄保留');
+ await expect(reading.locator('pre')).toHaveCount(0);
+ await expect(p.locator('#save')).toBeDisabled();
+ await expect(p.locator('#region-mode')).toBeDisabled();
+ assert.deepEqual(await p.evaluate(syntheticHistory,[heldKey,null]),old);
+ assert.ok(!('lines' in (await p.evaluate(syntheticHistory,[heldKey,null])).body[0]),'History cannot provide the original file or native text');
+ const choose=p.waitForEvent('filechooser');
+ await reading.getByRole('button',{name:'重新選取原檔'}).click();
+ await (await choose).setFiles(input);
+ await expect(p.locator('#results pre[data-side="translation"]').first()).toContainText('不再使用雙氧水（H2O2）',{timeout:25000});
+ await expect(p.locator('.doc-tab[data-history-restored=true]')).toHaveCount(0);
+ await expect(p.locator('#save')).toBeEnabled();
+ const download=p.waitForEvent('download');
+ await p.locator('#save').click();
+ const translated=await PDFDocument.load(await readFile(await (await download).path()));
+ assert.equal(translated.getPageCount(),1);
+ await expect(p.locator('#history-list [data-history-key]')).toHaveCount(8);
+ const fresh=p.locator('#history-list [data-history-key]').filter({hasText:input.name}).filter({hasNotText:'需重新翻譯'});
+ await fresh.click();
+ await expect(reading).toContainText('不再使用雙氧水（H2O2）');
+ await p.locator('#history-list').getByRole('button',{name:/^routine-two\.pdf/u}).click();
+ await expect(reading).toContainText('真空腔室製程殘留物');
+ assert.deepEqual(await p.evaluate(syntheticHistory,[heldKey,null]),old);
  p.on('dialog',d=>d.accept());await p.locator('#history-clear').click();
  await expect(p.locator('#history-status')).toContainText('已清除文件紀錄');
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(0);

@@ -39,10 +39,15 @@ const modelOnly=new RegExp('^'+amatWx+'$','iu');
 const modelChamber=new RegExp('^('+amatWx+'|'+telRie+') chamber$','iu');
 const fullAmatHeading=new RegExp('^('+amatWx+') chamber PM procedure'+String.raw`(?:\s*\((CONT[’']?D)\))?\s*(:)?$`,'iu');
 const fullTelHeading=new RegExp('^('+telRie+') chamber plate (?:&|and) wall clean PM procedure'+String.raw`(?:\s*\((CONT[’']?D)\))?\s*(:)?$`,'iu');
+// The process abbreviations may be printed as their own heading block,
+// below a separately extracted model name. Keep the named process and part.
+const filmLidHeading=/^(CVD\s*\/\s*PVD|PVD\s*\/\s*CVD|CVD|PVD) (lid|cover) clean(?:ing)? PM procedure(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu;
 const headingText=raw=>raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
 const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
  const text=headingText(raw);
+ const filmLid=text.match(filmLidHeading);
+ if(filmLid)return filmLid[1]+' '+(filmLid[2].toLowerCase()==='lid'?'上蓋':'外蓋')+'清潔保養流程'+(filmLid[3]?'（續）':'')+(filmLid[4]?'：':'');
  if(modelOnly.test(text))return text;
  const namedChamber=text.match(modelChamber);
  if(namedChamber)return namedChamber[1]+' 腔室';
@@ -67,7 +72,7 @@ export function readMaintenanceHeading(raw){
 }
 export function hasUntranslatedMaintenanceHeading(source,candidate){
  const text=headingText(source);
- if(fullAmatHeading.test(text)||fullTelHeading.test(text)){
+ if(fullAmatHeading.test(text)||fullTelHeading.test(text)||filmLidHeading.test(text)){
   return !/預防保養流程|清潔保養流程/u.test(candidate);
  }
  const heading=scopeOf(source);
@@ -130,7 +135,27 @@ export function readSemiconductorRecipeNavigation(raw){
   '進入配方畫面（Recipe），依接下來要沉積的材料選擇適用的清潔程序，例如 '+recipe[2]+'。';
  return null;
 }
+// This explanatory grammar only handles proven clauses. Keep the exact
+// printed formula (including subscript glyphs when present), not the case
+// folded or compatibility-normalized representation used for vocabulary.
+function readEliminationPurpose(raw){
+ const text=raw.trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
+ const purpose=text.match(/^to effectively (?:PM|perform preventive maintenance on) the (AMAT\s+ENDURA[®™]?)\s+(CVD\s*\/\s*PVD)\s+LID in a timely manner,? while (.+)$/iu);
+ if(!purpose)return null;
+ const outcomes=purpose[3].match(/^(?:(improving (?:tool recovery(?:,? (?:and )?particle performance)?|particle performance))(?:,? and |, )?)?eliminating the use of (H[2₂]O[2₂])(?:,? and reducing hazardous waste)?$/iu);
+ if(!outcomes)return null;
+ const improvement=outcomes[1]?.toLowerCase()??'';
+ const effects=[];
+ if(improvement.includes('tool recovery'))effects.push('改善機台復機狀況');
+ if(improvement.includes('particle performance'))effects.push('改善微粒表現');
+ effects.push('不再使用雙氧水（'+outcomes[2]+'）');
+ if(/reducing hazardous waste$/iu.test(purpose[3]))effects.push('減少有害廢棄物');
+ return '及時完成 '+purpose[1]+' '+purpose[2]+' 上蓋的預防保養，同時'+effects.join('、')+'。';
+}
+
 export function readMaintenanceRationale(raw){
+ const elimination=readEliminationPurpose(raw);
+ if(elimination)return elimination;
  const text=raw.normalize('NFKC').trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
  const timely=text.match(/^to effectively (?:PM|perform preventive maintenance on) the (.+?) in a timely manner,? while (.+)$/iu);
  if(timely){

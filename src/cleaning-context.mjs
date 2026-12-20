@@ -72,7 +72,7 @@ export function renderCleaningProcedure(input){
   if(tool&&part&&/\bscrubpad[®™]?$/iu.test(area[1])&&+area[2]>0&&+area[3]>0)
    return '用稍微沾濕的'+(/^[A-Z0-9]/u.test(tool)?' ':'')+tool+'刷洗'+part+'上約 '+area[2]+' × '+area[3]+' 英吋的範圍。';
  }
- const inspect=input.match(/^after wiping (?:the )?entire (.+?) with (.+?) and (DI water|IPA|UPW),\s*do a thorough inspection of (?:the )?entire (.+?) looking for areas containing process buildup that may have been missed during (?:the )?initial scrub$/iu);
+ const inspect=input.match(/^after wiping (?:the )?entire (.+?) with (.+?) and (DI water|IPA|UPW),\s*do a thorough inspection of (?:the )?entire (.+?),?\s+looking for areas containing process build[ -]?up that may have been missed during (?:the )?initial scrub$/iu);
  if(inspect){
   const chamber=inspect[1].toLowerCase()==='chamber'?inspect[4]:inspect[1];
   const part=cleaningPart(chamber),tool=cleaningTool(inspect[2]),liquid=cleaningLiquid(inspect[3]);
@@ -104,11 +104,11 @@ export function renderCleaningProcedure(input){
  }
  // The named liquid wets the abrasive, not the workpiece. Leave the
  // material, grit/part number and previous-pass condition bound to the source.
- const second=input.match(/^moisten (?:the |a )?second (.+?) with (DI water|IPA|UPW) and scrub off (?:the )?process buildup missed during (?:the )?initial scrub of (?:the )?(.+)$/iu);
+ const second=input.match(/^moisten (?:the |a )?second (.+?) with (DI water|IPA|UPW) and (?:proceed to )?scrub off (?:the )?process (build[ -]?up|residue) (?:that was )?missed during (?:the )?initial scrub of (?:the )?(.+)$/iu);
  if(second){
-  const tool=cleaningTool(second[1]),fluid=cleaningLiquid(second[2]),part=cleaningPart(second[3]);
+  const tool=cleaningTool(second[1]),fluid=cleaningLiquid(second[2]),part=cleaningPart(second[4]);
   if(tool&&fluid&&part&&/\bscrubpad[®™]?$/iu.test(second[1]))
-   return '用'+fluid+'沾濕第二片 '+tool+'，刷掉第一次刷洗'+part+'時漏掉的製程沉積物。';
+   return '用'+fluid+'沾濕第二片 '+tool+'，刷掉第一次刷洗'+part+'時漏掉的製程'+(/^residue$/iu.test(second[3])?'殘留物':'沉積物')+'。';
  }
  const rotate=input.match(/^ensure to rotate (?:the )?(.+?) around (?:the )?(.+?) as you scrub to prevent straining a single area on (?:the )?(ScrubBELT[®™]?) causing it to break$/iu);
  if(rotate){
@@ -161,6 +161,9 @@ export function renderCleaningProcedure(input){
  const loose=input.match(/^after vacuuming the chamber, wipe it with (?:a |the )?lightly dampened (UltraSOLV[®™]?) sponge to remove loose (particles|residue)$/iu);
  if(loose)return '先把腔室吸塵，再用微濕的 '+loose[1]+' 海綿墊擦拭，清掉鬆脫的'+(/^particles$/iu.test(loose[2])?'微粒':'殘留物')+'。';
 
+ // The two printed 360-grit belt SKUs are distinct; never normalize the W.
+ const attachBelt=input.match(/^put (HT4536DW?-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen),? and (?:proceed to )?scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
+ if(attachBelt)return '把 '+attachBelt[1]+' 360 號鑽石研磨帶（'+attachBelt[2]+'）套在 '+attachBelt[3]+' 清潔筆（'+attachBelt[4]+'）上，再刷洗除氣腔室（'+attachBelt[5]+'）各處的邊緣和狹窄角落。';
  const pen=input.match(/^put (HT4536DW-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen) and,? using the same technique as (Diamond ScrubPAD[®™]?),? scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
  if(pen)return '把 '+pen[1]+' 360 號鑽石研磨帶（'+pen[2]+'）套在 '+pen[3]+' 筆身（'+pen[4]+'）上。照前面用鑽石研磨墊（'+pen[5]+'）的方式，握住筆身，用研磨帶那一端刷洗除氣腔室（'+pen[6]+'）各處的邊緣和狹窄角落。';
  const pads=input.match(/^carefully place \(?(\d{1,2})\)? to \(?(\d{1,2})\)? standard fab wipers underneath (?:the )?(Degas Heater Assembly) to capture any excess moisture$/iu);

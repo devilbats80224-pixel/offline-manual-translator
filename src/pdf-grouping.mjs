@@ -54,6 +54,16 @@ export function isPdfStackedMaintenanceLabel(a,b){
   &&dy>=a.h*.7&&dy<=a.h*1.6;
 }
 
+// A printed diamond rating can use two title-case label rows. Restrict this
+// to the immediate narrow continuation in the same left-aligned label column.
+export function isPdfStackedDiamondGritLabel(a,b){
+ if(!/^\d{2,4} Diamond$/iu.test(a?.text?.trim())||!/^Grit$/iu.test(b?.text?.trim()))return false;
+ const dy=a.y-b.y;
+ return a.h>=6&&a.h<=30&&Math.abs(a.h-b.h)<=1.5&&Math.abs(a.x-b.x)<=2
+  &&a.w>=a.h*3&&a.w<=a.h*10&&b.w>=a.h*1.25&&b.w<=a.h*3&&b.w<=a.w*.5
+  &&dy>=a.h*.8&&dy<=a.h*1.5;
+}
+
 // Letter-spaced/justified instructions may store every word as a separate run.
 // Only bridge a wider gap when neighboring words demonstrate the same spacing.
 // Do not change the table label, reverse-flow, or explicit line break rules.
@@ -140,6 +150,33 @@ export function isPdfTechnicalPhraseContinuation(prior,next){
 // The separator after the dot matters: `\b` alone misses “2. Begin”.
 export const startsPdfIndependentRow=text=>/^(?:\d{1,3}(?:\.\d{1,3})*\.(?:\s|$)|[A-Z][.)]\s|[•●])/u.test(text.trim())
   ||/^(?:step|note|fig(?:ure)?|warning|caution|danger)\b/iu.test(text.trim());
+
+// A centered paragraph's last line can be much narrower than adjacent lines.
+// Do not detach a reagent object from its elimination verb: translating the
+// object as an independent unit can reverse the intended operating meaning.
+function hasPdfEliminationContinuationWords(prior,next){
+ const a=prior.text.trim(),b=next.text.trim();
+ return !startsPdfIndependentRow(a)&&/\b(?:eliminat(?:e|es|ing)|discontinu(?:e|es|ing)|avoid(?:s|ing)?)$/iu.test(a)
+  &&/^(?:the )?use of (?:H[2₂]O[2₂]|hydrogen peroxide|IPA|isopropyl alcohol|acetone)(?:[.!]?|,?\s+and\s+(?:reduc(?:e|es|ing)|improv(?:e|es|ing)|minimiz(?:e|es|ing))\b[^!?]{4,120}[.!]?)$/iu.test(b);
+}
+function staysWithinPdfEliminationColumn(prior,next){
+ const edgeSlop=Math.min(4,prior.h*.30);
+ return next.x>=prior.x-edgeSlop&&next.x+next.w<=prior.x+prior.w+edgeSlop;
+}
+// Do not let the permissive generic left-alignment fallback bypass the
+// horizontal column constraint for a recognized elimination pair.
+export function blocksPdfCrossColumnElimination(prior,next){
+ return hasPdfEliminationContinuationWords(prior,next)&&!staysWithinPdfEliminationColumn(prior,next);
+}
+export function isPdfEliminationContinuation(prior,next){
+ const font=prior.styleRuns?.at(-1)?.fontName;
+ if(!font||font!==next.styleRuns?.[0]?.fontName||
+    !hasPdfEliminationContinuationWords(prior,next)||!staysWithinPdfEliminationColumn(prior,next))return false;
+ const dy=prior.y-next.y,left=Math.abs(prior.x-next.x)<=5;
+ const centered=Math.abs((prior.x+prior.w/2)-(next.x+next.w/2))<=5;
+ return (left||centered)&&prior.w>=125&&next.w>=42&&Math.abs(prior.h-next.h)<=1.5
+  &&dy>=prior.h*.82&&dy<=prior.h*1.44;
+}
 
 export function isPdfUnfinishedClauseContinuation(prior,next,count){
  const before=prior.text.trim(),after=next.text.trim();
