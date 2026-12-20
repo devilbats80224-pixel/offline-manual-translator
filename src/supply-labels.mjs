@@ -280,6 +280,13 @@ export function readCleaningCaption(raw){
    return '刷洗除氣加熱器（Degas Heater）剩下的部位';
  // A photo caption names an observed action, not a new maintenance instruction.
  // Unknown components, substances, added qualifications or dwell times miss.
+ // Descriptive tool/surface caption, not an instruction or a wetness claim.
+ const etchedWipe=t.match(/^(UltraSOLV[®™]?) Sponge wiping(?:\s+down)? (?:the )?(metal|oxide) ETCH Chamber$/iu);
+ if(etchedWipe){
+  const [,brand,process]=etchedWipe;
+  const kind=process.toLowerCase()==='metal'?'金屬蝕刻':'氧化物蝕刻';
+  return '圖示為用無塵清潔海綿（'+brand+'）擦拭'+kind+' Chamber。';
+ }
  const loose=t.match(/^UltraSOLV®? Sponge wiping loose residue on (?:the )?surface of (?:the )?(.+)$/iu);
  if(loose){const part=cleaningPart(loose[1]);if(part)return '用 UltraSOLV® 清潔海綿擦去'+part+'表面鬆動的殘留物。';}
  // Closed descriptive photo grammar. The role/qualifier boundaries come
