@@ -29,6 +29,14 @@ export function readVerifiedCleaningClause(value){
   const [,liquid,brand,part]=inside;
   return '用'+(/^DI/iu.test(liquid)?'去離子水':'水')+'沾濕的無塵清潔海綿（'+brand+' '+part+'）把 Chamber 內部擦拭乾淨。這一步有必要，可去除剝落或大塊的沉積物，免得研磨墊沾上過多沉積物。';
  }
+ // Treat this complete native wipe as one action and purpose; the source
+ // only says dampened. A nearby bath does not establish the liquid here.
+ const fullSurface=input.match(/^(?:using (?:a|the) dampened (?<brand1>UltraSOLV[®™]?) sponge, (?:proceed to )?wipe(?:\s*-\s*|\s+)down|use (?:a|the) dampened (?<brand2>UltraSOLV[®™]?) sponge to wipe(?:\s*-\s*|\s+)down) all areas (?:throughout|of) (?:the )?(?<kind>metal|oxide) ETCH chamber, slit valve,? and turbo flange(?:, as this will remove| to remove) (?:any )?flakes and gross deposition build[- ]?up\s*\(see fig(?:ure)?\.?\s+(?<fig>\d{1,4}[a-z]?)\)$/iu);
+ if(fullSurface){
+  const {brand1,brand2,kind,fig}=fullSurface.groups;
+  const type=kind.toLowerCase()==='metal'?'金屬蝕刻':'氧化物蝕刻';
+  return '用已沾濕的無塵清潔海綿（'+(brand1??brand2)+'）擦拭'+type+' Chamber、狹縫閥和 Turbo 法蘭的所有區域，清除剝落物及大量堆積的沉積物（見圖 '+fig+'）。';
+ }
  const waste=input.match(/^(?:stage a hazardous waste bag next to chamber allowing easy access for rinsing out|place a hazardous waste bag beside the chamber so the) (HT4754) UltraSOLV®? sponge and diamond ScrubPAD (?:with DI water|can be rinsed with DI water)$/iu);
  if(waste)return '先把危害廢棄物袋放在腔室旁、容易拿取的地方，方便用去離子水沖洗 '+waste[1]+' UltraSOLV® 海綿和鑽石研磨墊。';
  const seal=input.match(/^(?:take (HT1732) UltraSOLV®? swab and place into center hole of Degas Heater Assembly to help prevent any moisture from entering into the Degas Heater|insert the (HT1732) UltraSOLV®? swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater)\s*\(see fig(?:ure)?\.? (\d{1,2}[a-z]?)\)$/iu);
