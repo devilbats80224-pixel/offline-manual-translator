@@ -3,7 +3,8 @@ import {createReadStream,statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {chromium} from '@playwright/test';
-import {PDFDocument,PDFDict,PDFName,StandardFonts,rgb} from 'pdf-lib';
+import {PDFDocument,PDFDict,PDFName,StandardFonts,rgb,beginText,endText,setFontAndSize,
+ setTextMatrix,setFillingColor,setStrokingColor,showText} from 'pdf-lib';
 
 const html=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html', size=statSync(html).size;
 const control='7. Be sure to wipe every pump port, slit valve, and O-ring surface.';
@@ -21,6 +22,23 @@ async function fixture(second,tag){
   [control,171],[second,101],
  ])page.drawText(line,{x:44,y,size:13,font});
  page.drawRectangle({x:557,y:112,width:54,height:36,color:rgb(.10,.44,.84)});
+ return Buffer.from(await pdf.save());
+}
+// Native single-op labels sit on a raster-backed white field. Synthetic gray
+// control occupies only the caution rectangle and must never be overpainted.
+const paperRows=[334,292,250,208,166,124],cautionY=64,paperW=440,paperH=370;
+async function safetyFixture(gray){
+ const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
+ const paper=await pdf.embedPng(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGP4DwYMEAoAU7oL9ZisIGcAAAAASUVORK5CYII=','base64'));
+ const page=pdf.addPage([paperW,paperH]);
+ page.drawImage(paper,{x:0,y:0,width:paperW,height:paperH});
+ if(gray)page.drawRectangle({x:40,y:54,width:155,height:33,color:rgb(.79,.79,.79)});
+ page.drawRectangle({x:310,y:62,width:40,height:32,color:rgb(.16,.5,.77)});
+ const key=page.node.newFontDictionary(font.name,font.ref);
+ for(const [s,y] of [...paperRows.map(y=>['Instructions',y]),['CAUTION',cautionY]]){
+  page.pushOperators(beginText(),setFontAndSize(key,14),setTextMatrix(1,0,0,1,54,y),
+   setFillingColor(rgb(0,0,0)),setStrokingColor(rgb(0,0,0)),showText(font.encodeText(s)),endText());
+ }
  return Buffer.from(await pdf.save());
 }
 const pair=await Promise.all([fixture(reflector,'fixture A'),fixture(changed,'fixture B'),fixture(reflector,'distinct re-open fixture C')]);
@@ -94,6 +112,46 @@ try{
   }
   await page.close();
  }
+ async function inspectSafety(isGray){
+  const label=isGray?'native caution nonwhite negative':'native caution after five generic labels';
+  phase=label+' read and propose';
+  const page=await context.newPage();
+  await page.goto(url,{timeout:90000});
+  await page.locator('#file').setInputFiles({name:'synthetic-paper-labels.pdf',mimeType:'application/pdf',buffer:await safetyFixture(isGray)});
+  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
+  const output=await page.locator('#results pre[data-side=translation]').first().textContent();
+  assert.ok(output.includes('注意（CAUTION）'),'the reading draft must exist before testing placement');
+  phase=label+' settled layout';
+  await page.locator('#pdf-compare-stage[data-ready=true]').waitFor({timeout:20000});
+  const diff=await page.evaluate(({paperRows,cautionY,paperW,paperH})=>{
+   const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');
+   const A=a.getContext('2d').getImageData(0,0,a.width,a.height).data;
+   const B=b.getContext('2d').getImageData(0,0,b.width,b.height).data;
+   const rows=[...paperRows,cautionY].map(y=>[50,y-7,148,y+17]);
+   const counts=rows.map(()=>0);let outside=0;
+   for(let p=0;p<A.length;p+=4)if(A[p]!==B[p]||A[p+1]!==B[p+1]||A[p+2]!==B[p+2]||A[p+3]!==B[p+3]){
+    const x=(p/4%a.width)*paperW/a.width,y=paperH-Math.floor(p/4/a.width)*paperH/a.height;
+    const i=rows.findIndex(([l,bt,r,t])=>x>=l&&x<r&&y>bt&&y<=t);
+    if(i<0)outside++;else counts[i]++;
+   }
+   return {counts,outside};
+  },{paperRows,cautionY,paperW,paperH});
+  const generic=diff.counts.slice(0,paperRows.length);
+  assert.equal(generic.filter(x=>x>30).length,5,'five generic proof slots must paint before the warning: '+JSON.stringify(diff));
+  assert.equal(diff.counts[paperRows.length]>30,!isGray,'preview warning mask not held/placed as expected: '+JSON.stringify(diff));
+  assert.equal(diff.outside,0,'neighbor or image changed outside source strips');
+  phase=label+' normal Save and reopen';
+  const event=page.waitForEvent('download',{timeout:25000});await page.locator('#save').click();
+  const download=await event;
+  const out=await PDFDocument.load(await readFile(await download.path()));
+  assert.equal(out.getPageCount(),1);
+  const images=out.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
+  const paintedGenerics=generic.filter(x=>x>30).length;
+  assert.equal(images,1+paintedGenerics+(isGray?0:1),'saved file must retain background plus exactly the verified overlays');
+  await page.close();
+ }
+ await inspectSafety(false);
+ await inspectSafety(true);
  await inspect(pair[0],'fresh packaged tab',true);
  await inspect(pair[1],'scope negative in distinct tab',false);
  await inspect(pair[2],'reopened packaged tab on distinct bytes',true);
