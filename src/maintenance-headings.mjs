@@ -39,10 +39,15 @@ const modelOnly=new RegExp('^'+amatWx+'$','iu');
 const modelChamber=new RegExp('^('+amatWx+'|'+telRie+') chamber$','iu');
 const fullAmatHeading=new RegExp('^('+amatWx+') chamber PM procedure'+String.raw`(?:\s*\((CONT[’']?D)\))?\s*(:)?$`,'iu');
 const fullTelHeading=new RegExp('^('+telRie+') chamber plate (?:&|and) wall clean PM procedure'+String.raw`(?:\s*\((CONT[’']?D)\))?\s*(:)?$`,'iu');
+// The process abbreviations may be printed as their own heading block,
+// below a separately extracted model name. Keep the named process and part.
+const filmLidHeading=/^(CVD\s*\/\s*PVD|PVD\s*\/\s*CVD|CVD|PVD) (lid|cover) clean(?:ing)? PM procedure(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu;
 const headingText=raw=>raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
 const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
  const text=headingText(raw);
+ const filmLid=text.match(filmLidHeading);
+ if(filmLid)return filmLid[1]+' '+(filmLid[2].toLowerCase()==='lid'?'上蓋':'外蓋')+'清潔保養流程'+(filmLid[3]?'（續）':'')+(filmLid[4]?'：':'');
  if(modelOnly.test(text))return text;
  const namedChamber=text.match(modelChamber);
  if(namedChamber)return namedChamber[1]+' 腔室';
@@ -67,7 +72,7 @@ export function readMaintenanceHeading(raw){
 }
 export function hasUntranslatedMaintenanceHeading(source,candidate){
  const text=headingText(source);
- if(fullAmatHeading.test(text)||fullTelHeading.test(text)){
+ if(fullAmatHeading.test(text)||fullTelHeading.test(text)||filmLidHeading.test(text)){
   return !/預防保養流程|清潔保養流程/u.test(candidate);
  }
  const heading=scopeOf(source);

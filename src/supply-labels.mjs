@@ -73,6 +73,8 @@ function canonicalListLabel(source,existing){
 }
 export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
+ const grit=t.match(/^(\d{2,4})\s+Diamond\s+Grit$/iu);
+ if(grit)return grit[1]+' 號鑽石';
  const residue=residueLabel(t);
  if(residue)return residue;
  const wet=t.match(/^lightly\s+dampen(?:\s+the)?\s+(.+?)\s+with\s+(DI water|IPA|UPW)(?:\s*\(see fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,5})\))?[.]?$/iu);
@@ -207,6 +209,10 @@ function captionTarget(raw){
 }
 export function readCleaningCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ // The abrasiveness comparison is a grit rating, not plant/agricultural
+ // grade or grain diameter. Preserve the relative choice without adding a grade.
+ if(/^for a (?:more polished|smoother) finish,? use (?:a|the) higher grit (?:size|number)$/iu.test(t))
+   return '若要讓表面更平滑，請使用號數較高的研磨材。';
  if(/^scrubbing the remaining areas of (?:the )?Degas Heater$/iu.test(t))
    return '刷洗除氣加熱器（Degas Heater）剩下的部位';
  // A photo caption names an observed action, not a new maintenance instruction.
