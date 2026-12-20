@@ -1,3 +1,4 @@
+import {makeHostedPhases} from './hosted-phase-observation.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
 import {openAdvanced} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
@@ -11,9 +12,10 @@ import {stagePages} from '../scripts/stage-pages.mjs';
 import {chromium} from '@playwright/test';
 import {PDFDocument,PDFName,PDFRawStream,StandardFonts} from 'pdf-lib';
 
-const tmp=await mkdtemp(resolve('dist/.hosted-'));
+const phase=makeHostedPhases();
+const tmp=await phase.during('package-temp',()=>mkdtemp(resolve('dist/.hosted-')));
 const output=join(tmp,'pages');
-await stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40));
+await phase.during('package-stage',()=>stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40)));
 const full=join(output,'index.html'), bytes=(await stat(full)).size;
 const paths=[];
 const server=createServer((req,res)=>{
@@ -25,14 +27,14 @@ const server=createServer((req,res)=>{
   const stream=createReadStream(full);stream.on('error',()=>res.destroy());stream.pipe(res);
 });
 server.listen(0,'127.0.0.1');
-await once(server,'listening');
+await phase.during('loopback-listen',()=>once(server,'listening'));
 const url='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
 let ctx;
 const unexpected=[],errors=[],profile=join(tmp,'isolated-profile');
 const reopen=async()=>{
- await ctx?.close();
- ctx=await chromium.launchPersistentContext(profile,{executablePath:process.env.CHROME_PATH,headless:true,acceptDownloads:true,serviceWorkers:'block',
-   args:['--disable-background-networking','--disable-component-update','--disable-sync']});
+ if(ctx)await phase.during('chrome-close-for-restart',()=>ctx.close());
+ ctx=await phase.during('chrome-launch',()=>chromium.launchPersistentContext(profile,{executablePath:process.env.CHROME_PATH,headless:true,acceptDownloads:true,serviceWorkers:'block',
+   args:['--disable-background-networking','--disable-component-update','--disable-sync']}));
  await ctx.route(/^https?:/u,r=>{
    const req=r.request();
    if(req.method()==='GET'&&req.url()===url&&req.isNavigationRequest())return r.continue();
@@ -40,7 +42,7 @@ const reopen=async()=>{
  });
  const page=ctx.pages()[0]??await ctx.newPage();
  page.on('pageerror',e=>errors.push(e.message));
- assert.ok((await page.goto(url,{timeout:90000})).ok());
+ assert.ok((await phase.during('hosted-navigation',()=>page.goto(url,{timeout:90000}))).ok());
  return page;
 };
 const privateKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled')));
@@ -88,6 +90,7 @@ try{
  pg.drawText('Plasma etch endpoint monitoring',{x:50,y:181,size:10,font});
  pg.drawText('Polishing pad conditioning',{x:50,y:36,size:10,font});
  pg.drawImage(image,{x:45,y:100,width:410,height:74});
+ phase.checkpoint('first-source-translate');
  const input=await pdf.save();
 
  await select(page,'fresh-computer-private-marker.pdf',input);
@@ -116,6 +119,7 @@ try{
  });
  assert.equal(captionInk[0],0);
  assert.ok(captionInk[1]>12,'Original-layout preview must paint the translated OCR label in adjacent space: '+JSON.stringify(captionInk));
+ phase.checkpoint('first-pdf-save');
  const event=page.waitForEvent('download',{timeout:30000});await page.locator('#save').click();const download=await event;
  const out=await PDFDocument.load(await readFile(await download.path()));
  assert.deepEqual(out.getPages().map(p=>p.getSize()),[{width:500,height:360}]);
@@ -133,6 +137,7 @@ try{
  assert.ok(placement.box[3]<placement.anchor[1],'Caption should be outside the original figure');
 
  assert.deepEqual(await privateKeys(page),[],'The optional legacy storage remains off; no raw source payload is introduced into localStorage');
+ phase.checkpoint('vetted-terms-and-reopen');
  const correction={scope:'fab',source:'The transparent cover stays in its original position.',translation:'透明外蓋保持原位。'};
  const importCorrection=async()=>{
    await page.locator('#memory-import').setInputFiles({name:'room-only.json',mimeType:'application/json',
@@ -189,6 +194,7 @@ try{
  assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
 
  // A complete locally imported snapshot should prime repeat only with explicit opt-in.
+ phase.checkpoint('durable-history-restore');
  const restoreComplete=async p=>{
   await ctx.setOffline(true);
   await p.locator('#workspace-open').setInputFiles({name:'complete.paperflow',mimeType:'application/octet-stream',buffer:completeSnapshot});
@@ -226,6 +232,7 @@ try{
 
  // Reopen a v1 receipt with text rejected before any OCR label was accepted.
  // Its first line is shared with an ordinary empty page, not a review signal.
+ phase.checkpoint('ocr-fixtures');
  const simple=await PDFDocument.create();
  const f=await simple.embedFont(StandardFonts.Helvetica);
  simple.addPage([400,250]).drawText('Coil',{x:25,y:200,size:14,font:f});
@@ -268,6 +275,7 @@ try{
  assert.match((await getDownload('#save')).name,/_繁中\.pdf$/u);
  assert.doesNotMatch(await page.locator('#status').textContent(),/圖中文字尚未確認/u);
 
+ phase.checkpoint('chamber-fixtures');
  const chamberReference=page.locator('#reference-chambers');
  assert.match(await chamberReference.textContent(),/除氣腔室.*水分.*預清洗腔室.*氧化層/u);
  assert.equal(await chamberReference.getByRole('link',{includeHidden:true}).count(),2);
@@ -287,17 +295,21 @@ try{
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
  console.log(process.platform+' hosted subpath: approved pairs only by default; browser restart and explicit off; offline OCR, preview, download, opt-in reopen and clear passed');
- await ctx.close();ctx=null;
+ await phase.during('chrome-close-before-sop',()=>ctx.close());ctx=null;
  // Exercise the locally packaged full receiver in the already-required
  // hosted browser gate. The stage route is never tested against a stub.
- (await import('node:child_process')).execFileSync(process.execPath,
-   ['test/sop-full-roi-browser.mjs',output],{stdio:'inherit',env:process.env});
+ const {execFileSync}=await import('node:child_process');
+ await phase.during('sop-roi-child',()=>execFileSync(process.execPath,
+   ['test/sop-full-roi-browser.mjs',output],{stdio:'inherit',env:process.env}));
 }finally{
- try{await ctx?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
+ await phase.during('parent-cleanup',async()=>{
+  try{await ctx?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
+ });
 }
 
 // Keep the new hosted paths mandatory under the existing cross-OS CI job.
 const {execFileSync}=await import('node:child_process');
 for(const viewport of ['desktop','android-chromium']){
- execFileSync(process.execPath,['test/public-catalog-smoke.mjs',viewport],{stdio:'inherit',env:{...process.env,TEST_CATALOG_RESUME:viewport==='desktop'?'1':'0'}});
+ await phase.during(viewport==='desktop'?'catalog-desktop-child':'catalog-android-child',()=>
+  execFileSync(process.execPath,['test/public-catalog-smoke.mjs',viewport],{stdio:'inherit',env:{...process.env,TEST_CATALOG_RESUME:viewport==='desktop'?'1':'0'}}));
 }
