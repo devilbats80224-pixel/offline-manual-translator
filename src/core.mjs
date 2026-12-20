@@ -13,7 +13,7 @@ import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDat
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
 import {renderScopedHomeSentence,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
-import {chamberProcessWording,readChamberComponentField} from './chamber-context.mjs';
+import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraft} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
@@ -344,6 +344,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const componentField=readChamberComponentField(source,nativePageLines);
   if(componentField)return {text:componentField,caution:false,review:false};
+  const methodField=resolveChamberMethodDraft(source,nativePageLines);
+  if(methodField)return methodField.draft;
   const chamberTitle=renderScopedChamberTitle(source,fromPage||documentMaintenanceContext);
   if(chamberTitle&&!translationIssues(source,chamberTitle,fromPage).length)
     return {text:chamberTitle,caution:false,review:false,verifiedProcedure:true};

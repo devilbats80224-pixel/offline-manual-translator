@@ -1,3 +1,4 @@
+import {compactChamberMethodField} from './chamber-context.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {rotatedNativeFrame,splitNativeFromWhitePage} from './rotated-native-frame.mjs';
@@ -1167,11 +1168,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           let compact=Boolean(concise&&(fieldHeading||diamondRow));
           if(compact)glyphs=styledAtoms(concise);
           fit();
-          let compactScopedControl=false;
+          let compactScopedControl=false,compactMethod=false;
           if(!found){
             if(!concise&&t.boxes.length===1){
               concise=compactVerifiedEquipmentLabel(t.orig,t.tr,nativePageLines);
               compactScopedControl=concise!==null;
+            }
+            if(!concise&&t.boxes.length===1){
+              concise=compactChamberMethodField(t.orig,t.tr,nativePageLines);
+              compactMethod=concise!==null;
             }
             if(!concise&&t.boxes.length===1&&digest)
               concise=verifiedCompactPdfField(t.orig,t.tr,await digest,s.p);
@@ -1235,7 +1240,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }
           const usedLines=draw.filter(x=>x.s).length;
           if(expanded)layout.push({page:s.p,state:'adjusted',reason:'沿原位延伸到已確認的白色留白，避開原圖及線條',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
-          else if(compact)layout.push({page:s.p,state:'adjusted',reason:'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          else if(compact)layout.push({page:s.p,state:'adjusted',reason:compactMethod?'窄欄簡寫保留所有耗材、商標與液體縮寫；閱讀版保留完整譯名':'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           const nativeTiles=[],finalUnderlines=[];
           const repeatedSet=new Set(repeatedMarks??[]);
