@@ -72,8 +72,27 @@ function canonicalListLabel(source,existing){
  const dimensions=source.match(/\s+(\d+(?:\.\d+)?\s*["”″]\s*[x×]\s*\d+(?:\.\d+)?\s*["”″])$/iu)?.[1];
  return brand+' '+zh+(dimensions?' '+dimensions:'');
 }
+// A self-contained counted maintenance supply row, not an inference from
+// a vendor's default catalog spec or a reference to a tooling procedure.
+function diamondScrubTipSupply(source){
+ const m=source.trim().match(/^([•●]?\s*\(\d{1,4}\)\s+)([A-Z]{1,8}\d[A-Z0-9]*(?:-[A-Z0-9]+)*)\s+(\d{2,4})\s+grit\s+(Diamond)\s+(ScrubTIP[®™]?)$/iu);
+ if(!m)return null;
+ const [,prefix,sku,grade,material,brand]=m;
+ const lead=prefix+sku+' '+grade+' 號鑽石研磨頭';
+ return {full:lead+'（'+material+' '+brand+'）',compact:lead+'（'+brand+'）'};
+}
+export function resolveDiamondScrubTipSupply(source,reviewedCorrection=null){
+ const names=diamondScrubTipSupply(source);
+ if(!names)return null;
+ // An explicit scoped correction still must carry every source literal and
+ // the verified product type. Accept the bracketed short name as equivalent.
+ const manual=reviewedCorrection===names.full||reviewedCorrection===names.compact;
+ return {draft:{text:manual?reviewedCorrection:names.full,review:false,caution:false},manual};
+}
 export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
+ const tip=diamondScrubTipSupply(t);
+ if(tip)return tip.full;
  const grit=t.match(/^(\d{2,4})\s+Diamond\s+Grit$/iu);
  if(grit)return grit[1]+' 號鑽石';
  const residue=residueLabel(t);
@@ -316,6 +335,8 @@ export function readCleaningCaption(raw){
 // English gloss can crowd out the Chinese. Keep source count, SKU, grit,
 // shape and any explicitly printed trademark; the reading pane stays full.
 export function preferredVerifiedDiamondRow(source,translated){
+ const tip=diamondScrubTipSupply(source);
+ if(tip)return translated===tip.full||translated===tip.compact?tip.compact:null;
  const m=source.trim().match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(\d+)\s+grit\s+diamond\s+(scrubpad|scrubbelt)([®™]?)$/iu);
  if(!m)return null;
  const [,prefix,sku,grit,role,mark]=m;

@@ -17,3 +17,39 @@ test('never compact a mixed line, change pad into belt, or permit a wrong identi
  const disk=pad.replace('ScrubPAD','ScrubDISK');
  assert.equal(preferredVerifiedDiamondRow(disk,approved),null);
 });
+
+test('numbered diamond tip name is distinct from pad, belt and disk and keeps printed literals',async()=>{
+ const {renderText}=await import('../src/core.mjs');
+ const {readSupplyLabel,preferredVerifiedDiamondRow}=await import('../src/supply-labels.mjs');
+ const source='• (12) ZX7201-3 600 Grit Diamond ScrubTIP™';
+ const canonical='• (12) ZX7201-3 600 號鑽石研磨頭（Diamond ScrubTIP™）';
+ assert.equal(readSupplyLabel(source),canonical);
+ const translated=await renderText(source,new Map(),async()=>{throw Error('recognized maintenance consumable needs no model');});
+ assert.equal(translated.text,canonical);
+ assert.equal(preferredVerifiedDiamondRow(source,canonical),'• (12) ZX7201-3 600 號鑽石研磨頭（ScrubTIP™）');
+ for(const invalid of [
+  source.replace('Diamond','Silicon'),
+  source.replace(' 600 Grit',''),
+  source.replace('600','600–800'),
+  source+' for dry stripping',
+  source.replace('ScrubTIP™','ScrubTIP™ or ScrubPAD®'),
+ ])assert.equal(readSupplyLabel(invalid),null,invalid);
+ for(const wrong of [canonical.replace('600','800'),canonical.replace('ZX7201-3','ZX7201-33'),canonical.replace('研磨頭','研磨墊'),canonical.replace('™','®'),canonical.replace('(12)','(1)')])
+  assert.equal(preferredVerifiedDiamondRow(source,wrong),null,wrong);
+});
+
+test('counted tip selection is self-contained, never creates automatic provenance, and ignores unsafe remembered substitutions',async()=>{
+ const {resolveDiamondScrubTipSupply}=await import('../src/supply-labels.mjs');
+ const {verifySavedProcedure}=await import('../src/core.mjs');
+ const source='• (2) ABC4302-1 150 Grit Diamond ScrubTIP®';
+ const full='• (2) ABC4302-1 150 號鑽石研磨頭（Diamond ScrubTIP®）';
+ const compact='• (2) ABC4302-1 150 號鑽石研磨頭（ScrubTIP®）';
+ const selected=resolveDiamondScrubTipSupply(source,compact);
+ assert.equal(selected.draft.text,compact);
+ assert.equal(selected.manual,true);
+ assert.equal(selected.draft.verifiedProcedure,undefined);
+ for(const invalid of [compact.replace('研磨頭','研磨帶'),compact.replace('ABC4302-1','ABC4302-10'),compact.replace('®',''),compact.replace('150','180'),'鑽石研磨頭'])
+  assert.deepEqual(resolveDiamondScrubTipSupply(source,invalid),{draft:{text:full,review:false,caution:false},manual:false});
+ assert.equal(resolveDiamondScrubTipSupply('Compare: '+source,compact),null);
+ assert.equal(await verifySavedProcedure(source,full,new Map()),false);
+});
