@@ -5,9 +5,19 @@ export function verifiedNativeHeading(source,lines){
  if(!Array.isArray(lines)||lines.length<2||lines.length>260||typeof source!=='string')return null;
  const clean=s=>typeof s==='string'?s.trim().replace(/\s+/gu,' '):'';
  const row=clean(source);
+ const all=lines.map(clean);
+ // A running procedure title is separate from the verbatim source filename.
+ // Admit only an independently corroborating same-model/process native row.
+ const procedure=row.match(/^(LAM \d{4} EXELAN FLEX) OXIDE ETCH PM PROCEDURE( \(CONT[’']?D\))?\s*:$/iu);
+ if(procedure){
+  const i=all.indexOf(row);
+  if(i<1||i!==all.lastIndexOf(row)||!/^This Document For Reference Only[.!]?$/iu.test(all[i-1]))return null;
+  const printedFile=(all[i+1]??'').match(/^(LAM \d{4} EXELAN FLEX) OXIDE ETCH PM PROCEDURE \d{6,8}\.docx?$/iu);
+  if(!printedFile||printedFile[1].toLowerCase()!==procedure[1].toLowerCase())return null;
+  return procedure[1]+' 氧化物蝕刻設備預防保養流程'+(procedure[2]?'（續）':'')+'：';
+ }
  const m=row.match(/^(SCOPE|IMPORTANT|Parameters|Speed|Startup)(\s*:)?$/u);
  if(!m)return null;
- const all=lines.map(clean);
  const key=s=>s.replace(/\s*:$/u,'').toLowerCase();
  if(all.filter(s=>key(s)===key(row)).length!==1)return null;
  const i=all.indexOf(row);
