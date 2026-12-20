@@ -89,8 +89,39 @@ export function resolveDiamondScrubTipSupply(source,reviewedCorrection=null){
  const manual=reviewedCorrection===names.full||reviewedCorrection===names.compact;
  return {draft:{text:manual?reviewedCorrection:names.full,review:false,caution:false},manual};
 }
+// Closed native supply syntax: printed brand and product role; no SKU
+// lookup can add a quantity, substitute a vendor, or conflate alternatives.
+function nativeUltraSolvBom(source){
+ const m=source.trim().match(/^(?<bullet>[•●]\s*)(?:(?<quantity>\([0-9]{1,4}(?:\s*[-–]\s*[0-9]{1,4})?\)|[0-9]{1,4}[x×])(?<gap>\s+))?(?<sku>[A-Z]{1,8}\d[A-Z0-9]*(?:-[A-Z0-9]+)*)(?:\s+or\s+(?<other>[A-Z]{1,8}\d[A-Z0-9]*(?:-[A-Z0-9]+)*))?(?<separator>\s*:\s*|\s+)(?<brand>UltraSOLV[®™]?)\s+(?<name>Sponge|Swabs?|(?:Foam )?Wipers?)$/iu);
+ if(!m)return null;
+ const {bullet,quantity,gap,sku,other,separator,brand,name}=m.groups;
+ const range=quantity?.match(/^\((\d+)\s*[-–]\s*(\d+)\)$/u);
+ const multiplied=Boolean(quantity&&/[x×]$/iu.test(quantity));
+ const colon=separator.includes(':');
+ if(range&&Number(range[1])>=Number(range[2])||other&&other.toLowerCase()===sku.toLowerCase()||
+    !quantity&&!colon||!colon&&!range&&!multiplied&&!other&&!/^Foam Wipers?$/iu.test(name))return null;
+ const names=description(brand+' '+name);
+ if(!names)return null;
+ const lead=bullet+(quantity?quantity+gap:'')+sku+(other?' 或 '+other:'')+separator;
+ // Swabs prints no cleanliness qualifier. A tight visual row may use
+ // the short foam tool name while full reading retains the approved gloss.
+ const shortName=/^Swabs?$/iu.test(name)?'泡棉清潔棒':names.replace(/（[^）]+）$/u,'');
+ return {full:lead+names,compact:lead+shortName+'（'+brand+'）'};
+}
+export function resolveNativeUltraSolvBom(source,reviewedCorrection=null){
+ const names=nativeUltraSolvBom(source);
+ if(!names)return null;
+ const manual=reviewedCorrection===names.full||reviewedCorrection===names.compact;
+ return {draft:{text:manual?reviewedCorrection:names.full,review:false,caution:false},manual};
+}
+export function preferredVerifiedUltraSolvRow(source,translation){
+ const names=nativeUltraSolvBom(source);
+ return names&&(translation===names.full||translation===names.compact)?names.compact:null;
+}
 export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
+ const native=resolveNativeUltraSolvBom(t);
+ if(native)return native.draft.text;
  const tip=diamondScrubTipSupply(t);
  if(tip)return tip.full;
  const grit=t.match(/^(\d{2,4})\s+Diamond\s+Grit$/iu);
@@ -349,6 +380,8 @@ export function preferredVerifiedDiamondRow(source,translated){
  return prefix+sku+' '+zh+(mark?'（'+brand+mark+'）':'');
 }
 export function compactPdfHeading(source,translated){
+ const ultra=preferredVerifiedUltraSolvRow(source,translated);
+ if(ultra!==null)return ultra;
  const diamond=preferredVerifiedDiamondRow(source,translated);
  if(diamond!==null)return diamond;
  const lexical=compactVerifiedEquipmentLabel(source,translated);
