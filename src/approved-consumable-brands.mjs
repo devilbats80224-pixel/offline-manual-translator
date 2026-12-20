@@ -52,8 +52,13 @@ export function readApprovedBrandText(source) {
 // The name here is a printed literal, not a catalog spelling to normalize.
 export function verifiedConsumableMaterialList(source){
  const match=source?.trim().match(/^(Scotch[-‑– ]?Brite[®™]?),\s*DI water,\s*wipers(?:,)?\s+and\s+IPA$/iu);
- if(!match)return null;
- const brand=match[1];
- return {full:brand+' 清潔用品、去離子水、擦拭布、異丙醇（IPA）',
-         compact:brand+'、去離子水、擦拭布、IPA'};
+ if(match){
+  const brand=match[1];
+  return {full:brand+' 清潔用品、去離子水、擦拭布、異丙醇（IPA）',
+          compact:brand+'、去離子水、擦拭布、IPA'};
+ }
+ const branded=source?.trim().match(/^(Foamtec) products,\s*DI water,\s*(MiraWIPES?[®™]?)\s*,?\s+and\s+IPA$/iu);
+ if(!branded)return null;
+ const material=branded[1]+' 產品、去離子水、'+branded[2]+' 高纖無塵布、';
+ return {full:material+'異丙醇（IPA）',compact:material+'IPA'};
 }

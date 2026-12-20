@@ -17,3 +17,16 @@ test('wrong liquids, reordered classes, meaningful extra copy or IDs do not borr
   'Do not use ScotchBrite®, DI water, wipers and IPA','ScotchBrite®, DI water, wipers and IPA 5%'])
   assert.equal(verifiedConsumableMaterialList?.(edited),null);
 });
+test('the distinct Foamtec materials list keeps the manufacturer, four roles, exact trademark and order in both forms',async()=>{
+ const source='Foamtec products, DI water, MiraWIPES® and IPA';
+ const row=verifiedConsumableMaterialList(source);
+ assert.deepEqual(row,{
+  full:'Foamtec 產品、去離子水、MiraWIPES® 高纖無塵布、異丙醇（IPA）',
+  compact:'Foamtec 產品、去離子水、MiraWIPES® 高纖無塵布、IPA',
+ });
+ const draft=await renderText(source,new Map(),()=>assert.fail('the printed materials list does not need a model'));
+ assert.equal(draft.text,row.full);
+ for(const edit of [source.replace('DI water','water'),source.replace('MiraWIPES®','MiraSWABS®'),
+  source.replace('MiraWIPES® and IPA','IPA and MiraWIPES®'),source+' 5%','Do not use '+source])
+  assert.equal(verifiedConsumableMaterialList(edit),null);
+});
