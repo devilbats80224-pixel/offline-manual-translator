@@ -23,7 +23,7 @@ import {all,pdfjs} from './read.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow} from './pdf-grouping.mjs';
 import {rasterBounds,namedUprightRasterPlacements,sameUprightRasterPlacement,hitsRaster,verifiedBlankAdvance,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
-import {compactPdfHeading,preferredVerifiedDiamondRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
+import {compactPdfHeading,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
@@ -1302,8 +1302,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }
           let concise=compactPdfHeading(t.orig,t.tr);
           const fieldHeading=/^Vacuum Chamber(?: Process Residue| Components)?:$/iu.test(t.orig.trim());
-          const diamondRow=t.boxes.length===1?preferredVerifiedDiamondRow(t.orig,t.tr):null;
-          let compact=Boolean(concise&&(fieldHeading||diamondRow));
+          const verifiedSupplyRow=t.boxes.length===1?(preferredVerifiedDiamondRow(t.orig,t.tr)??preferredVerifiedUltraSolvRow(t.orig,t.tr)):null;
+          let compact=Boolean(concise&&(fieldHeading||verifiedSupplyRow));
           if(compact)glyphs=styledAtoms(concise);
           fit();
           let compactScopedControl=false,compactMethod=false;
@@ -1324,8 +1324,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           if(!found&&!compactScopedControl){
             boxes=await extendIntoWhite(t,scale);
             if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
-              glyphs=styledAtoms(diamondRow??t.tr);
-              fit();compact=Boolean(diamondRow)&&found;
+              glyphs=styledAtoms(verifiedSupplyRow??t.tr);
+              fit();compact=Boolean(verifiedSupplyRow)&&found;
               if(!found&&concise){
                 glyphs=styledAtoms(concise);fit();compact=found;
               }
