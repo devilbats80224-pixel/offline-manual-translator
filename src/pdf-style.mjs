@@ -1,3 +1,4 @@
+import {nativeMiraWipeBom} from './supply-labels.mjs';
 // Derive the foreground from pixels actually erased by suppressing glyph
 // painting, not from a white-background assumption. Vector highlights,
 // rules, fills and images remain in the text-free render.
@@ -451,11 +452,8 @@ export function pdfProvedNativeMarkInTile(rect,left,bottom,scale,pixelHeight){
 // exact native following glyph sequence give the description's real gutter.
 // This plan never moves either SKU fragment, its decoration or the raised mark.
 export function pdfNativeNamedSupplyTail(operators,ops,marks,items,box,source,translation,font){
- const row=source.match(/^([•●]\s*\(\d{1,4}\)\s+)([A-Z]{2,8}\d[A-Z0-9]*(-[A-Z0-9]+))\s+(MiraWIPE)([®™])$/u);
- // The resolved document catalogue prints the same approved identity
- // brand-first; both reading forms own only the native name tile.
- if(!row||![row[1]+row[2]+' 高纖無塵布（'+row[4]+row[5]+'）',
-            row[1]+row[2]+' '+row[4]+row[5]+' 高纖無塵布'].includes(translation)||
+ const row=source.match(/^([•●]\s*\(\d{1,4}\)\s+)([A-Z]{2,8}\d[A-Z0-9]*(-[A-Z0-9]+))\s+(MiraWIPE)(®)$/u);
+ if(!row||translation!==nativeMiraWipeBom(source)||
     font?.vertical!==false||font?.isType3Font!==false||
     ![.001,0,0,.001,0,0].every((x,i)=>font?.fontMatrix?.[i]===x))return null;
  const [,lead,code,suffix,brand,raised]=row;
@@ -490,69 +488,30 @@ export function pdfNativeNamedSupplyTail(operators,ops,marks,items,box,source,tr
  const right=edge+.55;
  if(!near(tail[4]+advance(glyphs),sup[4],.6)||!near(main.transform[4]+main.width,sup[4],.4)||
     right-left<35||right-left>85||right>box.x+box.w+.7||left<mark.box[2]+2)return null;
- const rect=[left,baseline-tail[0]*.21,right,baseline+tail[0]*.91];
- const protect=[sup[4]-.45,sup[5]-sup[0]*.30,edge+.3,sup[5]+sup[0]*1.03];
+ const bodyTop=baseline+tail[0]*.91;
+ const rect=[left,baseline-tail[0]*.21,right,Math.max(bodyTop,sup[5]+sup[0]*1.03+.25)];
  if(items.some(r=>{
    if(r===main||r===raisedItems[0]||!r.str?.trim())return false;
    const [x,y]=r.transform.slice(4),h=r.height;
    return Math.min(rect[2],x+r.width+.15)>Math.max(rect[0],x-.15)&&
-     Math.min(rect[3],y+h)>Math.max(rect[1],y-h*.22);
+     Math.min(bodyTop,y+h)>Math.max(rect[1],y-h*.22);
  }))return null;
- return {rect,protect,markerX:sup[4],paint:'高纖無塵布',code,baseline,operator:i+6};
+ return {rect,bodyRight:sup[4]-.45,paint:'高纖無塵布',code,baseline,operators:[i+6,i+10]};
 }
 
-
-// Preserve only pixels independently present without the owned body glyph
-// operator. They should be unchanged registration-mark ink inside its native
-// box; any missing/extra/conflicting ink holds the entire row.
-export function pdfRetainedNativeSupplyMask(normal,paper,retained,w,h,[l,t,r,b]){
+// Both identified brand operators must leave exact blank paper in the crop.
+// No surrounding/native glyph, colored object or clipped stroke can be erased.
+export function pdfNativeSupplyPaperProof(normal,paper,knockout,w,h){
  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<2||h<2||w*h>10000||
-    normal?.length!==w*h*4||paper?.length!==normal.length||retained?.length!==normal.length)return null;
- const mask=new Uint8ClampedArray(normal.length).fill(255);
- let replaced=0,preserved=0;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const i=(y*w+x)*4;
-   if(normal[i+3]!==255||retained[i+3]!==255||![0,1,2,3].every(j=>paper[i+j]===255))return null;
-   const keep=x>=l&&x<r&&y>=t&&y<b;
-   const retainedInk=[0,1,2].some(j=>retained[i+j]!==255);
-   if(keep){
-    if(![0,1,2].every(j=>retained[i+j]===normal[i+j]))return null;
-    // Transparent paper around the mark prevents PDF raster interpolation
-    // from lightening its original anti-aliased glyph edge.
-    mask[i+3]=0;
-    if(retainedInk)preserved++;
-    continue;
-   }
-   if(retainedInk)return null;
-   if([0,1,2].some(j=>normal[i+j]!==255)){
-    const [red,green,blue]=normal.subarray(i,i+3);
-    if(!x||x===w-1||!y||y===h-1||Math.max(red,green,blue)-Math.min(red,green,blue)>26)return null;
-    replaced++;
-   }
+    normal?.length!==w*h*4||paper?.length!==normal.length||knockout?.length!==normal.length)return false;
+ let replaced=0;
+ for(let i=0;i<normal.length;i+=4){
+  if(normal[i+3]!==255||![0,1,2,3].every(j=>paper[i+j]===255&&knockout[i+j]===255))return false;
+  const [r,g,b]=normal.subarray(i,i+3);
+  if(r===255&&g===255&&b===255)continue;
+  const x=i/4%w,y=Math.floor(i/4/w);
+  if(!x||x===w-1||!y||y===h-1||Math.max(r,g,b)-Math.min(r,g,b)>26)return false;
+  replaced++;
  }
- return replaced>=12&&replaced<w*h*.55&&preserved>0?mask:null;
-}
-
-// If antialiasing moved the owned operator into the projected transparent
-// band, recover only when the independent knockout proves a clear gutter.
-// Never relax the existing exact paper, ink, or kept-pixel predicates.
-export function pdfNativeSupplyMaskWithFence(normal,paper,retained,w,h,[l,t,r,b]){
- const exact=pdfRetainedNativeSupplyMask(normal,paper,retained,w,h,[l,t,r,b]);
- if(exact)return {mask:exact,left:l};
- if(!Number.isSafeInteger(l)||!Number.isSafeInteger(r)||l<1||r>w||r-l<4||
-    normal?.length!==w*h*4||paper?.length!==normal.length||retained?.length!==normal.length)return null;
- const white=(data,i)=>[0,1,2,3].every(j=>data[i+j]===255);
- const blank=x=>{
-  for(let y=0;y<h;y++){
-   const i=(y*w+x)*4;
-   if(!white(normal,i)||!white(paper,i)||!white(retained,i))return false;
-  }
-  return true;
- };
- for(let left=l+1;left<=Math.min(l+4,r-2);left++){
-  if(!blank(left-1)||!blank(left))continue;
-  const mask=pdfRetainedNativeSupplyMask(normal,paper,retained,w,h,[left,t,r,b]);
-  if(mask)return {mask,left};
- }
- return null;
+ return replaced>=12&&replaced<w*h*.55;
 }
