@@ -73,3 +73,27 @@ test('IEK cross-check covers twenty semiconductor concepts without forcing ambig
   for(const ambiguous of ['mask','discrete','memory','optoelectronic','cd'])assert.equal(g.has(ambiguous),false,ambiguous);
  }
 });
+
+test('explicit abrasive-bath fragments preserve quantities and require a complete ordered description',async()=>{
+ const core=await import('../src/core.mjs');
+ const m=core.parseGlossary(defaultTerms('fab'));
+ const head='Place HT9827 UltraSOLV® Sponge, UltraSOLV 220 Grit Diamond ScrubPAD® in';
+ const tail='container with approximately 2 liter of DI Water (see fig 4)';
+ const cap=['Fig 4: 220 Grit Diamond','ScrubPAD, Sponge & 2 Liter','DI Water'];
+ const page=[head,tail,'unrelated text',...cap];
+ const noModel=()=>{throw Error('must not call a model');};
+ const opts={nativePageLines:page,maintenanceContext:true};
+ const get=s=>core.renderText(s,m,noModel,opts);
+ const title=await get('CLEAN CHAMBER BACK TO BARE METAL');
+ assert.equal(title.text,'把 Chamber 清潔到露出金屬本色。');
+ const headText=(await get(head)).text;
+ assert.match(headText,/HT9827 UltraSOLV® 無塵清潔海綿/u);
+ assert.match(headText,/UltraSOLV 220 Grit 鑽石研磨墊（ScrubPAD®）/u);
+ assert.match((await get(tail)).text,/約 2 liter 去離子水（DI Water）。*.*圖 4/u);
+ const caption=[];for(const f of cap)caption.push((await get(f)).text);
+ assert.equal(caption.join(''),'圖 4：220 Grit 鑽石研磨墊（ScrubPAD）、海綿及 2 Liter 去離子水（DI Water）');
+ assert.match((await get(head+' '+tail)).text,/容器（見圖 4）/u);
+ assert.equal(core.resolveVerifiedAbrasiveBathDraft(head,{nativePageLines:[head,'unrelated',tail]}),null);
+ assert.equal(core.resolveVerifiedAbrasiveBathDraft(cap[0],{nativePageLines:cap.slice(0,2)}),null);
+ assert.equal(core.resolveVerifiedAbrasiveBathDraft(head+' '+tail.replace('DI Water','IPA'),opts),null);
+});

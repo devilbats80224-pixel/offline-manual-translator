@@ -240,3 +240,50 @@ export function renderCleaningProcedure(input){
  }
  return null;
 }
+
+// Cleaning setup and its figure are different roles. A model-free reading
+// requires a complete clause or a contiguous, fully recognized row sequence;
+// never borrow the quantity, liquid or tools from another panel or procedure.
+const abrasiveBathHead=String.raw`(?:(Step\s+\d+)\s*:\s*)?place\s+([A-Z]{2,6}\d[A-Z0-9-]{0,16})\s+(UltraSOLV[®™]?)\s+Sponge(?:\s*,\s*|\s+and\s+)(?:(UltraSOLV[®™]?)\s+)?(\d{2,4}\s+Grit)\s+Diamond\s+(ScrubPAD[®™]?)\s+in`;
+const abrasiveBathTail=String.raw`(?:a\s+|the\s+)?container\s+with\s+(?:(approximately|about)\s+)?(\d+(?:\.\d+)?\s+(?:liters?|litres?|mL|L))\s+of\s+(DI Water)\s*\(\s*see\s+fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)\s*\)\.?`;
+const abrasiveBathCaptionLead=String.raw`fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)\s*:\s*(\d{2,4}\s+Grit)\s+Diamond`;
+const abrasiveBathCaptionMid=String.raw`(ScrubPAD[®™]?)\s*,\s*Sponge\s*(?:&|and)\s*(\d+(?:\.\d+)?\s+(?:liters?|litres?|mL|L))`;
+const abrasiveBathCaptionTail=String.raw`(DI Water)\.?`;
+const anchored=x=>new RegExp('^'+x+'$','iu');
+const bathHead=anchored(abrasiveBathHead),bathTail=anchored(abrasiveBathTail),bath=anchored(abrasiveBathHead+String.raw`\s+`+abrasiveBathTail);
+const captionLead=anchored(abrasiveBathCaptionLead),captionMid=anchored(abrasiveBathCaptionMid),captionTail=anchored(abrasiveBathCaptionTail);
+const bathCaption=anchored([abrasiveBathCaptionLead,abrasiveBathCaptionMid,abrasiveBathCaptionTail].join(String.raw`\s+`));
+const bathLine=x=>typeof x==='string'?x.trim().replace(/\s+/gu,' '):'';
+function bathActionStart([step,sku,sponge,printedQualifier,grit,pad]){
+ return (step?'步驟 '+step.match(/\d+/u)[0]+'：':'')+'把 '+sku+' '+sponge+' 無塵清潔海綿與 '+
+  (printedQualifier?printedQualifier+' ':'')+grit+' 鑽石研磨墊（'+pad+'）放入';
+}
+function bathActionEnd([approx,amount,water,figure]){
+ return '裝有'+(approx?'約 ':' ')+amount+' 去離子水（'+water+'）的容器（見圖 '+figure+'）。';
+}
+const captionStart=([figure,grit])=>'圖 '+figure+'：'+grit+' 鑽石';
+const captionMiddle=([pad,amount])=>'研磨墊（'+pad+'）、海綿及 '+amount+' ';
+const captionEnd=([water])=>'去離子水（'+water+'）';
+
+export function readVerifiedAbrasivePreparation(source,pageLines){
+ const t=bathLine(source);
+ if(/^clean\s+(?:the\s+)?chamber\s+back\s+to\s+bare\s+metal[.]?$/iu.test(t))
+  return {text:'把 Chamber 清潔到露出金屬本色。',caution:true};
+ const whole=t.match(bath);
+ if(whole)return {text:bathActionStart(whole.slice(1,7))+bathActionEnd(whole.slice(7)),caution:true};
+ const fullCaption=t.match(bathCaption);
+ if(fullCaption)return {text:captionStart(fullCaption.slice(1,3))+captionMiddle(fullCaption.slice(3,5))+captionEnd(fullCaption.slice(5)),caution:false};
+ if(!Array.isArray(pageLines)||pageLines.length>180||
+    !(bathHead.test(t)||bathTail.test(t)||captionLead.test(t)||captionMid.test(t)||captionTail.test(t)))return null;
+ const rows=pageLines.map(bathLine);
+ const matches=[];
+ for(let i=0;i<rows.length;i++){
+  const [a,b,c]=rows.slice(i,i+3);
+  if(t!==a&&t!==b&&t!==c)continue;
+  let x=a?.match(bathHead),y=b?.match(bathTail);
+  if(x&&y&&(t===a||t===b))matches.push({text:t===a?bathActionStart(x.slice(1)):bathActionEnd(y.slice(1)),caution:true});
+  x=a?.match(captionLead);y=b?.match(captionMid);const z=c?.match(captionTail);
+  if(x&&y&&z)matches.push({text:t===a?captionStart(x.slice(1)):t===b?captionMiddle(y.slice(1)):captionEnd(z.slice(1)),caution:false});
+ }
+ return matches.length===1?matches[0]:null;
+}
