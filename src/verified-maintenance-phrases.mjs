@@ -3,6 +3,16 @@
 // a similar clause cannot change the confirmed part, material or restriction.
 export function readVerifiedCleaningClause(value){
  const input=value.normalize('NFC').trim().replace(/\s+/gu,' ').replace(/[.]$/u,'');
+ // Only when this complete sequence names the same Chamber twice (case may vary).
+ // The readiness threshold is not proof of total removal and the final wipe
+ // is a later procedure, not an extra instruction in this step.
+ const refresh=input.match(/^when deposition has been sufficiently removed throughout (?:the )?entire (?<first>[\w®™–-]+(?: [\w®™–-]+){1,9} Chamber), rinse(?: out)? (?:the )?(?<sponge>UltraSOLV[®™]?) sponge with fresh (?<liquid>DI water|water) and re-?wipe (?:the )?entire (?<second>[\w®™–-]+(?: [\w®™–-]+){1,9} Chamber) in preparation for (?:the )?final wipe procedure\s*\(see fig(?:ure)?s?\.?\s+(?<one>\d{1,4}[a-z]?)\s*(?:&|and)\s*(?<two>\d{1,4}[a-z]?)\)$/iu);
+ if(refresh){
+  const {first,second,sponge,liquid,one,two}=refresh.groups;
+  if(first.toLowerCase()!==second.toLowerCase()||!/[®™]/u.test(first)||one.toLowerCase()===two.toLowerCase())return null;
+  const fluid=/^DI\b/iu.test(liquid)?'去離子水':'水';
+  return '等整個 '+first+' 的沉積物都已充分去除後，用新的'+fluid+'沖洗無塵清潔海綿（'+sponge+'），再把整個 '+second+' 擦拭一遍，為後續最後擦拭作業做準備（見圖 '+one+' 和 '+two+'）。';
+ }
  const waste=input.match(/^(?:stage a hazardous waste bag next to chamber allowing easy access for rinsing out|place a hazardous waste bag beside the chamber so the) (HT4754) UltraSOLV®? sponge and diamond ScrubPAD (?:with DI water|can be rinsed with DI water)$/iu);
  if(waste)return '先把危害廢棄物袋放在腔室旁、容易拿取的地方，方便用去離子水沖洗 '+waste[1]+' UltraSOLV® 海綿和鑽石研磨墊。';
  const seal=input.match(/^(?:take (HT1732) UltraSOLV®? swab and place into center hole of Degas Heater Assembly to help prevent any moisture from entering into the Degas Heater|insert the (HT1732) UltraSOLV®? swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater)\s*\(see fig(?:ure)?\.? (\d{1,2}[a-z]?)\)$/iu);
