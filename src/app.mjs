@@ -29,7 +29,7 @@ import {reviewedFigurePlan} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {semiconductorNames} from './semiconductor-names.mjs';
-import {chamberContexts,detectDocumentChamber} from './chamber-context.mjs';
+import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
@@ -1845,6 +1845,10 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const abrasiveBath=conflict?null:resolveVerifiedAbrasiveBathDraft(u.text,renderContext);
           const remembered=acceptsApprovedEtchText(u.text,learned)&&acceptsApprovedBrandText(u.text,learned)?learned:null;
           const nativeObjective=conflict?null:verifiedNativeMaintenanceObjective(u.text,renderContext.nativePageLines,remembered);
+          const component=conflict||abrasiveBath||nativeObjective?null:resolveChamberComponentDraft(u.text,renderContext.nativePageLines,remembered);
+          // Neither an unrelated page's cached draft nor this page's own typed
+          // draft may cross the source-only text cache or automatic memory.
+          if(component)return {u,a:component.draft,remembered:component.manual?remembered:null,builtinText:null,autoHit:null};
           const lexicalLabel=conflict?null:exactVerifiedEquipmentLabel(u.text,terms,renderContext.nativePageLines);
           const builtInDraft=conflict||lexicalLabel?null:builtIn.get(u)??null;
           const builtinText=acceptsApprovedEtchText(u.text,builtInDraft)&&acceptsApprovedBrandText(u.text,builtInDraft)?builtInDraft:null;
