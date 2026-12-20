@@ -36,3 +36,5 @@ The CLI independently opens the source PDF, checks the source rectangle and orig
 The renderer uses local PDF.js font, CMap, and codec data from the locked package. At the same export render scale, an exact source-identical crop cannot pass for a row marked for translation.
 
 零項目的空白頁，同樣要以原檔實際頁碼與幾何重新開啟：72 DPI 原頁與空白證明均須為相同尺寸的全白像素，且原頁不含 PDF 原生文字。照片、圖面或水印等非空白內容不能用空白畫面代替盤點。
+
+原檔有 PDF 原生字時，驗收另以鎖定的 PDF.js 擷取字區幾何，確認每個非空白字串的完整可見範圍都由已核對來源裁切的清冊矩形涵蓋。可用合併段落矩形，或用相鄰的表格欄位共同覆蓋；只碰到一角、中心點或有缺口不能通過。每頁用原稿座標判定，頁面轉向不能規避此檢查。若幾何無法可靠取得（例如擷取器未能定位直書）或超出單頁運算上限，保留待驗，不以猜測補齊。摘要只報文件代號、頁碼和錯誤類型，不輸出原文。這項檢查不能發現只有像素、沒有原生字的內容；掃描、照片、圖表仍須獨立盤點圖文與辨識證據，不因無原生字而視為完整。審核人仍須核對清冊內容確實對應矩形，不能用幾何通過代替逐項語意核准。

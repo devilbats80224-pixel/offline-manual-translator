@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {assertSamePageBox,manualCropSha,openManualPdf,pageGeometry,pngPageCanvas,renderReopenedPage} from './manual-corpus-pixels.mjs';
+import {nativeCorpusCoverage} from './manual-corpus-native-coverage.mjs';
 const sha=/^[0-9a-f]{64}$/u, rev=/^[0-9a-f]{40}$/u;
 const regionKinds=['body','table','image'];
 const surfaces=['translator','sop','export'];
@@ -52,7 +53,7 @@ export async function isDecodableManualArtifact(bytes,surface,pages){
   return png.width*png.height===pixels;
  }catch{return false;}
 }
-export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyArtifact,verifyPlacement,verifyBlank}) {
+export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyArtifact,verifyPlacement,verifyBlank,verifyNativeCoverage}) {
  const failures=[]; let pages=0,rows=0;
  const fail=(code,doc='-',page=0,slot='-',surface='-')=>failures.push({code,doc,page,slot,surface});
  const index=(items,get,duplicate,doc='-')=>{
@@ -90,6 +91,10 @@ export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyAr
     if(q.regions?.[region]!==(count?'checked':'none'))fail('region-unchecked',id,n,region);
    }
    if(!slots.size&&(!nonzeroSha(q.blankProof)||verifyBlank?.(id,n)!==true))fail('unverified-blank-page',id,n);
+   if(slots.size&&verifyNativeCoverage){
+    const issue=verifyNativeCoverage(id,n);
+    if(issue!==null)fail(issue==='source-native-text-unowned'?issue:'source-native-geometry-unverified',id,n);
+   }
    for(const [sid,slot] of slots){
     rows++;
     const row=rowMap.get(key(n,sid));rowMap.delete(key(n,sid));
@@ -175,7 +180,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     for(const row of asArray(doc.rows))
      for(const item of asArray(row.visible))await probe(item.artifact,item.surface,doc.id);
    const verifyArtifact=(digest,surface,doc)=>cache.get(fileKey(digest,surface,doc))===true;
-   const placement=new Set(),blankPages=new Set();
+   const placement=new Set(),blankPages=new Set(),nativeCoverage=new Map();
    const bindKey=(...args)=>JSON.stringify(args);
    // The source PDF provides the coordinate space. Independently approved
    // source and translated crop digests are not inferred from proof text.
@@ -204,14 +209,14 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
        const nativePage=await native.getPage(page.page);
        assertSamePageBox(page.geometry,pageGeometry(nativePage));
        const sourceRaster=await renderReopenedPage(nativePage,nativePage);
-       const raster=new Map();
+       const raster=new Map(),sourceOwners=[];
+       const nativeText=await nativePage.getTextContent();
        if(!asArray(page.slots).length&&verifyArtifact(page.blankProof,'source',source.id)){
         // A blank screenshot from elsewhere cannot exempt a marked source page.
         // Require actual white source pixels, no native glyphs, and the matching
         // full-page proof at the same 72-DPI dimensions.
         const proofRaster=await pngPageCanvas(readAsset(page.blankProof,'.png'));
         const {width,height}=sourceRaster;
-        const nativeText=await nativePage.getTextContent();
         if(proofRaster.width===width&&proofRaster.height===height&&
            !nativeText.items.some(item=>norm(item.str))&&
            sourceRaster.getContext('2d').getImageData(0,0,width,height).data.every(value=>value===255)&&
@@ -222,6 +227,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
        for(const slot of asArray(page.slots)){
         try{
          if(!nonzeroSha(slot.sourceCropSha)||manualCropSha(sourceRaster,nativePage,slot.rect)!==slot.sourceCropSha)continue;
+         sourceOwners.push(slot.rect);
          const row=asArray(found.rows).find(x=>x.id===slot.id&&x.page===page.page);
          for(const item of asArray(row?.visible)){
           if(!surfaces.includes(item.surface)||!verifyArtifact(item.artifact,item.surface,source.id))continue;
@@ -238,13 +244,16 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
          }
         }catch{}
        }
+       if(asArray(page.slots).length)
+        nativeCoverage.set(bindKey(source.id,page.page),nativeCorpusCoverage(nativeText,nativePage.view,sourceOwners));
       }catch{}
      }
     }catch{}finally{await Promise.allSettled([...jobs.values()].map(job=>job.destroy()));}
    }
    const verifyPlacement=(...args)=>placement.has(bindKey(...args));
    const verifyBlank=(...args)=>blankPages.has(bindKey(...args));
-   const result=verifyManualCorpus({cases,inventory:independentInventory,proof:outputProof,expectedBuild:approval.build,verifyArtifact,verifyPlacement,verifyBlank});
+   const verifyNativeCoverage=(...args)=>nativeCoverage.get(bindKey(...args));
+   const result=verifyManualCorpus({cases,inventory:independentInventory,proof:outputProof,expectedBuild:approval.build,verifyArtifact,verifyPlacement,verifyBlank,verifyNativeCoverage});
    // Never print source lines, proof paths or private translations in CI.
    console.log(JSON.stringify({...result,failures:result.failures.slice(0,120),failureCount:result.failures.length}));
    if(!result.ok)process.exitCode=1;
