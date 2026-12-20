@@ -1,3 +1,5 @@
+import {verifiedTwoCaptionTiles} from './pdf-wrapped-caption-tiles.mjs';
+import {maybeWrappedNativeCaption,proveWrappedNativeCaption,wrappedNativeCaptionPaintProof} from './pdf-wrapped-native-caption.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {compactChamberMethodField} from './chamber-context.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
@@ -251,7 +253,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
           const firstpos=Math.min(...line.map(k=>k.transform[4]));
-          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}});
+          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,eol:!!end.hasEOL,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}});
         }
         line=[];
       }
@@ -304,7 +306,23 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         if(recognizePublic&&raster.some(([l,b,r,t])=>r>l&&t>b))publicFigurePages.push(p);
       }
       const paragraph=[];
-      for(const line of units){
+      for(const [idx,line] of units.entries()){
+        const next=units[idx+1];
+        if(units[idx-1]?.captionTail===line)continue;
+        if(!rotatedPage&&maybeWrappedNativeCaption(line,next)){
+          let proof;
+          try{
+            operatorList??=await pg.getOperatorList();
+            proof=proveWrappedNativeCaption(line,next,operatorList,pdfjs.OPS);
+          }catch{/* No native proof: keep existing grouping behavior. */}
+          if(proof){
+            line.captionTail=next;
+            const text=line.text+' '+next.text;
+            const boxes=[line,next].map(({captionTail,eol,...box})=>({...box,noOverlay:true}));
+            paragraph.push({text,orig:text,boxes,verifiedWrappedCaption:proof,tr:null,put(v){this.tr=v;}});
+            continue;
+          }
+        }
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
         const downtimeTail=recognizesPdfDowntimeContinuation(last,line);
@@ -1159,9 +1177,108 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             return true;
           }finally{for(const {canvas} of tiles)canvas.width=canvas.height=0;}
         }
+        let wrappedCaptionBudget=1;
+        async function paintWrappedNativeCaption(unit,rowId){
+          if(wrappedCaptionBudget<=0||(originalPage.rotate??0)!==0)return false;
+          await loadRenderedFontNames();
+          const boundUnit={...unit,boxes:unit.boxes.map(b=>({...b,styleRuns:b.styleRuns.map(r=>({...r,fontName:renderedFontNames(r)}))}))};
+          if(boundUnit.boxes.some(b=>b.styleRuns.some(r=>!r.fontName)))return false;
+          const plan=wrappedNativeCaptionPaintProof(boundUnit,opList,pdfjs.OPS,vectorMarks);
+          if(!plan)return false;
+          wrappedCaptionBudget--;
+          const pv=originalPage.getViewport({scale:4}),width=Math.ceil(pv.width),height=Math.ceil(pv.height);
+          if(width*height>12_000_000)return false;
+          const [a,b]=unit.boxes;
+          const toRect=(left,bottom,right,top)=>{
+            const [l,t]=pv.convertToViewportPoint(left,top),[r,b0]=pv.convertToViewportPoint(right,bottom);
+            return {l:Math.floor(l),t:Math.floor(t),r:Math.ceil(r),b:Math.ceil(b0)};
+          };
+          const upper=toRect(a.x-.75,a.y-a.h*.32,a.x+a.w+.9,a.y+a.h*1.10);
+          const lower=toRect(b.x-.75,b.y-b.h*.25,b.x+b.w+.9,b.y+b.h*.855);
+          lower.t=Math.max(lower.t,upper.b);
+          const [ul,ub,ur,ut]=plan.underline,vector=toRect(ul-.4,ub-.4,ur+.4,ut+.4);
+          const slots=[upper,lower];
+          if(slots.some(({l,t,r,b})=>l<0||t<0||r>width||b>height||r-l>800||b-t>110||r-l<12||b-t<12))return false;
+          const pdfRect=({l,t,r,b})=>{
+            const [x,top]=pv.convertToPdfPoint(l,t),[right,y]=pv.convertToPdfPoint(r,b);
+            return {x,y,width:right-x,height:top-y};
+          };
+          annotationBoxes??=(await originalPage.getAnnotations()).map(x=>x.rect).filter(x=>Array.isArray(x)&&x.length===4);
+          const protectedBoxes=[...annotationBoxes,...photoRegions,...stampedRegions,...committedCaptions,
+           ...s.units.filter(t=>t!==unit).flatMap(t=>t.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]))];
+          const rects=slots.map(pdfRect);
+          if(rects.some(q=>protectedBoxes.some(([l,b,r,t])=>l<q.x+q.width&&r>q.x&&b<q.y+q.height&&t>q.y)))return false;
+          const canvases=[];
+          const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;canvases.push(c);return c;};
+          try{
+            async function render(skip){
+              const c=canvas(width,height),omitted=new Set();
+              let displayPlan;
+              await originalPage.render({canvas:c,viewport:pv,background:'white',...(skip.size?{operationsFilter:(i,op)=>{
+                if(!skip.has(i))return true;
+                displayPlan??=wrappedNativeCaptionPaintProof(boundUnit,op,pdfjs.OPS,pdfVectorMarks(op,pdfjs.OPS));
+                if(!displayPlan||JSON.stringify(displayPlan.proof)!==JSON.stringify(plan.proof)||
+                   displayPlan.underline.some((x,j)=>x!==plan.underline[j]))return true;
+                omitted.add(i);return false;
+              }}:{})}).promise;
+              if(omitted.size!==skip.size)return null;
+              const ctx=c.getContext('2d',{willReadFrequently:true}),pixels=ctx.getImageData(0,0,width,height).data;
+              c.width=c.height=0;return pixels;
+            }
+            const original=await render(new Set()),textOps=new Set(plan.proof.textOps);
+            const withoutText=await render(textOps);
+            if(!withoutText)return false;
+            const withoutTextOrUnderline=await render(new Set([...textOps,plan.proof.underlineOp]));
+            if(!withoutTextOrUnderline)return false;
+            await loadRenderedFontNames();
+            const style=plan.style.map(r=>{
+              const name=renderedFontNames(r);
+              if(!name)return null;
+              try{const f=originalPage.commonObjs.get(name);return f?pdfFontTraits(f):null;}catch{return null;}
+            });
+            if(style.some(x=>!x||x.italic))return false;
+            const family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            const points=Math.round(Math.min(a.h,b.h)*.95*10)/10;
+            let result;
+            for(const raise of [.75,1.25,1.75]){
+              const tiles=slots.map((q,i)=>{
+                const c=canvas(q.r-q.l,q.b-q.t),g=c.getContext('2d',{willReadFrequently:true});
+                const [x,base]=pv.convertToViewportPoint(unit.boxes[i].x,unit.boxes[i].y+(i?0:raise));
+                let cursor=x-q.l;
+                const y=base-q.t;
+                g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle='#151515';
+                for(const span of plan.rows[i]){
+                  g.font=(style[span.style].bold?'bold ':'')+(points*pv.scale)+'px '+family;
+                  const m=g.measureText(span.value);
+                  if(![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||
+                     cursor-m.actualBoundingBoxLeft<1||cursor+m.actualBoundingBoxRight>c.width-1||
+                     y-m.actualBoundingBoxAscent<1||y+m.actualBoundingBoxDescent>c.height-1)return null;
+                  g.fillText(span.value,cursor,y);cursor+=m.width;
+                }
+                return {...q,ink:g.getImageData(0,0,c.width,c.height).data};
+              });
+              if(tiles.every(Boolean))result=verifiedTwoCaptionTiles({original,withoutText,withoutTextOrUnderline,width,height,tiles,underline:vector});
+              if(result)break;
+            }
+            if(!result)return false;
+            const c=canvas(result.w,result.h),g=c.getContext('2d'),layer=g.createImageData(result.w,result.h);
+            layer.data.set(result.rgba);g.putImageData(layer,0,0);
+            const rect=pdfRect({l:result.l,t:result.t,r:result.l+result.w,b:result.t+result.h});
+            if(!await stamp(c,rect,[]))return false;
+            if(direct)nativeRegion.placements.push({rowId,source:unit.orig,translation:unit.tr,boxes:rects.map(pixelBox)});
+            committedCaptions.push(...rects.map(q=>[q.x,q.y,q.x+q.width,q.y+q.height]));
+            layout.push({page:s.p,state:'verified-wrapped-native-figure-caption',source:unit.orig,translation:unit.tr,boxes:rects,fontPoints:points});
+            return true;
+          }finally{for(const c of canvases)c.width=c.height=0;}
+        }
         const nativePageLines=s.units.map(unit=>unit.orig);
         for(const [rowId,t] of s.units.entries()) {
           if(!t.tr||t.tr===t.orig)continue;
+          if(t.verifiedWrappedCaption){
+            if(await paintWrappedNativeCaption(t,rowId).catch(()=>false))continue;
+            const record={page:s.p,state:'unsupported-layout',reason:'跨行圖說已核對；未能確認兩行可同時原位覆蓋，保留原始底線與圖形',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
           if(t.boxes.some(b=>b.noOverlay)){
             const recovered=t.boxes.some(b=>b.recoveredBom);
             if(recovered&&await paintRecoveredBom(t,rowId))continue;
