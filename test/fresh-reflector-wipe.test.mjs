@@ -8,8 +8,10 @@ const fresh='7) Use a fresh IPA-saturated MiraWIPE™ to wipe the upper reflecto
 const freshly=fresh.replace('fresh IPA','freshly IPA');
 test('the fresh cloth and the freshly IPA-saturated cloth preserve their different qualifiers',async()=>{
  for(const [source,expected] of [
-  [fresh,'7) 用以 IPA 浸透的全新 MiraWIPE™ 高纖無塵布擦拭上方反射板。'],
-  [freshly,'7) 用剛以 IPA 浸透的 MiraWIPE™ 高纖無塵布擦拭上方反射板。'],
+  [fresh,'7) 用沾透 IPA 的全新 MiraWIPE™ 高纖無塵布擦拭上方反射板。'],
+  [freshly,'7) 用剛沾透 IPA 的 MiraWIPE™ 高纖無塵布擦拭上方反射板。'],
+  ['12. Wipe the top reflector plate with a fresh IPA-saturated MiraWIPE®.',
+   '12. 用沾透 IPA 的全新 MiraWIPE® 高纖無塵布擦拭上方反射板。'],
  ]){
   const d=await renderText(source,new Map(),async()=>assert.fail('scoped verified role must not call the model'),{maintenanceContext:true,nativePageLines:[...context,source]});
   assert.equal(d.text,expected);

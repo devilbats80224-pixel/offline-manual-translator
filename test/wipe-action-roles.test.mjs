@@ -6,7 +6,7 @@ const page=['The process chamber needs a final wipe using an IPA-saturated MiraW
 test('source-grounded final wipe preserves all targets, literal brand and liquid, freshness, and numbering',async()=>{
  const a='3) Ensure you wipe all pump ports, slit valves, and O-ring surfaces.';
  const b='4. Wipe the upper reflector plate with a freshly IPA-saturated MiraWIPE®.';
- const expected='3) 務必擦拭所有泵浦孔、狹縫閥和 O 型環表面。 4. 用剛以 IPA 浸透的 MiraWIPE® 高纖無塵布擦拭上方反射板。';
+ const expected='3) 務必擦拭所有泵浦孔、狹縫閥和 O 型環表面。 4. 用剛沾透 IPA 的 MiraWIPE® 高纖無塵布擦拭上方反射板。';
  const no=()=>assert.fail('closed verified maintenance action must not invoke model');
  const r=await renderText(a+' '+b,new Map(),no,{nativePageLines:page,maintenanceContext:true});
  assert.equal(r.text,expected);assert.equal(r.verifiedProcedure,true);
