@@ -12,7 +12,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfSkuMarkOverlapsAnnotation,isOpaqueWhiteMarkKnockout} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
@@ -534,8 +534,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }
           return {l,b,r,t,ink,pad};
         }
-        async function verifiedSkuKnockout(mark,p){
-          const operation=mark.boundSku?.pathIndex;
+        async function verifiedSkuKnockout(mark,p,operation=mark.boundSku?.pathIndex){
           if(!p||!Number.isInteger(operation))return null;
           const pad=.7,[l,b,r,t]=mark.box;
           const e=[l-pad,b-pad,r+pad,t+pad];
@@ -546,10 +545,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           const canvas=document.createElement('canvas');
           canvas.width=p.proof.width;canvas.height=p.proof.height;
           try{
-            await originalPage.render({canvas,viewport:p.pv,background:'white',operationsFilter:i=>i!==operation}).promise;
-            const before=p.context.getImageData(X,Y,W,H).data;
-            const after=canvas.getContext('2d',{willReadFrequently:true}).getImageData(X,Y,W,H).data;
-            return isOpaqueWhiteMarkKnockout(before,after)?pad:null;
+            const plan=pdfNativePathKnockoutFilter(opList,operation,pdfjs.OPS.constructPath);
+            if(!plan)return null;
+            await originalPage.render({canvas,viewport:p.pv,background:'white',operationsFilter:plan.filter}).promise;
+            if(!plan.unique())return null;
+            const after=canvas.getContext('2d',{willReadFrequently:true});
+            const sample=ctx=>(...box)=>ctx.getImageData(...box).data;
+            return pdfNativePathKnockoutProof(sample(p.context),sample(after),p.proof.width,p.proof.height,X,Y,W,H)?pad:null;
           }finally{canvas.width=canvas.height=0;}
         }
         async function hiddenUnderImage(t){
@@ -1124,16 +1126,56 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'無法確認原行的字色或字型變化，保留原樣並列出譯文',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
+          const repeatedMarks=pdfRepeatedSkuDecoration(vectorMarks,t.boxes.flatMap(b=>styledRuns(b).filter(Boolean).map(r=>({...r,y:b.y,h:b.h}))),t.tr,emphasis?.spans);
+          if(repeatedMarks===null||repeatedMarks.length){
+            const cleanProof=await getTextFreeProof();
+            annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            const h=Math.max(...t.boxes.map(b=>b.h));
+            if(repeatedMarks?.length)for(const m of repeatedMarks){
+              if(!annotationBoxes.some(q=>pdfSkuMarkOverlapsAnnotation(m,q,h))&&confirmedMarkBackdrop([m.mark],cleanProof))
+                m.knockoutPad=await verifiedSkuKnockout(m.mark,cleanProof,m.mark.pathIndex);
+            }
+            if(!repeatedMarks||repeatedMarks.some(m=>!m.knockoutPad)){
+              const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',
+                reason:'無法逐一驗證重複料號的底線及無連結背景，保留原行供核對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
+              overflow.push(record);layout.push(record);continue;
+            }
+            const replace=new Set(repeatedMarks.map(m=>m.mark));
+            inlineMarks=inlineMarks.filter(m=>!replace.has(m.mark)).concat(repeatedMarks);
+          }
           const usedLines=draw.filter(x=>x.s).length;
           if(expanded)layout.push({page:s.p,state:'adjusted',reason:'沿原位延伸到已確認的白色留白，避開原圖及線條',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(compact)layout.push({page:s.p,state:'adjusted',reason:'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
-          const nativeTiles=[];
+          const nativeTiles=[],finalUnderlines=[];
+          const repeatedSet=new Set(repeatedMarks??[]);
+          const removedUnderlines=Array.from(repeatedSet,({mark,knockoutPad:pad})=>{
+            const [l,b,r,t]=mark.box;
+            return {x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad};
+          });
+          function paintProvedMark(rect,ink){
+            if(direct){
+              target.fillStyle=ink;target.fillRect(...targetBox(rect));
+              nativeTiles.push(pixelBox(rect));
+            }else{
+              const [r,g,b]=ink.slice(1).match(/../gu).map(x=>parseInt(x,16)/255);
+              page.drawRectangle({...rect,color:pdfRgb(r,g,b)});
+            }
+          }
+          for(const rect of removedUnderlines)paintProvedMark(rect,'#ffffff');
           for(const [i,{box,s:line,size}] of draw.entries()){
             const style=styles[i];
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
             const g=c.getContext('2d');
             g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,c.width,c.height);
+            // Adjacent rasterized line tiles can overlap the same native rule.
+            // Remove proven old paths from every borrowed backdrop before
+            // drawing any new glyphs, not just from the rule's own source row.
+            for(const rect of removedUnderlines){
+              const sourceBottom=box.y-box.h*.22;
+              g.fillStyle='#fff';
+              g.fillRect(...pdfProvedNativeMarkInTile(rect,box.x,sourceBottom,scale,c.height));
+            }
             const inkRuns=[];
             let at=.2;
             for(const v of line?highlightTokens(line):[]){
@@ -1142,8 +1184,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               const runWidth=g.measureText(v).width;
               inkRuns.push({v,type,at,width:runWidth,ink:styleRun.ink??style.ink});at+=runWidth;
             }
-            const {underlines,highlights}=attachedVectorMarks(vectorMarks,box,Boolean(allowHighlight));
-            const oldInline=inlineMarks.filter(m=>m.baseY===box.y);
+            const {underlines,highlights}=attachedVectorMarks(repeatedMarks?.length?vectorMarks.filter(m=>!repeatedMarks.some(x=>x.mark===m)):vectorMarks,box,Boolean(allowHighlight));
+            const oldInline=inlineMarks.filter(m=>m.baseY===box.y&&!repeatedSet.has(m));
             const cleanProof=underlines.length||highlights.length||oldInline.length?await getTextFreeProof():null;
             let shift=0;
             const baseline=box.y-box.h*.22;
@@ -1203,12 +1245,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               if(m){
                 const [,bottom,,top]=m.mark.box;
                 const y=c.height*.79+(m.baseY-top)*scale;
-                g.fillRect(run.at+shift,y,run.width,(top-bottom)*scale);
+                if(repeatedSet.has(m)){
+                  finalUnderlines.push({ink:m.mark.ink,rect:{
+                    x:box.x+(run.at+shift)/scale,
+                    y:baseline+(c.height-y)/scale-(top-bottom),
+                    width:run.width/scale,height:top-bottom}});
+                }else g.fillRect(run.at+shift,y,run.width,(top-bottom)*scale);
               }
             }
             if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale},nativeTiles))
               throw Error('無法排版第 '+s.p+' 頁。');
           }
+          // Ensure no later line tile can cover a relocated native rule.
+          for(const {ink,rect} of finalUnderlines)paintProvedMark(rect,ink);
           if(direct&&nativeTiles.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:nativeTiles});
 
         }

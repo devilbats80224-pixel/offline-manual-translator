@@ -34,6 +34,7 @@ test('heading, grit wording and PDF grouping wire edits invalidate automatic reu
   ['src/supply-labels.mjs',"grit[1]+' 號鑽石'","grit[1]+' 舊鑽石標籤'"],
   ['src/pdf-grouping.mjs','dy>=a.h*.8&&dy<=a.h*1.5','dy>=a.h*.9&&dy<=a.h*1.5'],
   ['src/layout.mjs','(last.boxes.length===1&&isPdfStackedDiamondGritLabel(old,line))','false'],
+  ['src/pdf-style.mjs','unique:()=>matches.size===1','unique:()=>matches.size<=1'],
  ];
  // The original audited exception stays pinned and applies to neither build.
  const packageSource=await files('build.mjs');
