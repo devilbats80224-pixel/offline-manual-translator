@@ -21,7 +21,7 @@ const proof=(a,b,f)=>proveWrappedNativeCaption(a,b,list(f),ops);
 test('joins a wrap only when anchored by independent figure glyph and one marked native text block',()=>{
  const f=fixture(),before=JSON.stringify(f);
  const p=proof(head,tail,f);
- assert.deepEqual(p,{figure:'12b',headerOp:3,bodyOp:13,tailOp:15});
+ assert.deepEqual(p,{figure:'12b',headerOp:3,bodyOp:13,tailOp:15,textOps:[3,10,13,15,18],underlineOp:6});
  assert.equal(JSON.stringify(f),before,'Extractor must not touch source vector/style ops');
  assert.deepEqual(wrappedNativeCaptionDraft({text:head.text+' piston',verifiedWrappedCaption:p,boxes:[{...head,noOverlay:true},{...tail,noOverlay:true}]}),
    {text:'圖 12b：清潔後的致動器活塞',review:false,caution:false});

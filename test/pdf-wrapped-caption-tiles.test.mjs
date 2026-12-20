@@ -65,6 +65,10 @@ test('actual synthetic PDF: only atomic pair, keep vector underline and adjacent
   overlaps.ink[idx+3]=255;
   assert.notEqual(withoutText[(323*width+490)*4],withoutTextOrUnderline[(323*width+490)*4]);
   assert.equal(verifiedTwoCaptionTiles({...args,tiles:[overlaps,two]}),null);
+  const colored=new Uint8ClampedArray(original);
+  const fakeRed=((one.t+2)*width+one.l+2)*4;
+  colored.set([250,20,20,255],fakeRed);
+  assert.equal(verifiedTwoCaptionTiles({...args,original:colored}),null);
   const badSource=new Uint8ClampedArray(original);badSource[(294*width+80)*4]^=1;
   assert.equal(verifiedTwoCaptionTiles({...args,original:badSource}),null);
  }finally{await doc.destroy();}

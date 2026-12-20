@@ -30,11 +30,13 @@ export function proveWrappedNativeCaption(a,b,list,ops){
   // text closure may separate it from the immediately following caption P.
   let start=i+1;
   while(start<Math.min(i+6,f.length)&&[ops.endMarkedContent,ops.endText,ops.constructPath].includes(f[start]))start++;
+  const marks=f.slice(i+1,start).flatMap((op,k)=>op===ops.constructPath?[i+1+k]:[]);
   if(f[start]!==ops.beginText||f[start+1]!==ops.beginMarkedContentProps||d[start+1]?.[0]!=='P'||d[start+1]?.[1]==null)continue;
   let j=start+2;
   while(j<start+6&&[ops.setCharSpacing,ops.setWordSpacing,ops.setFont].includes(f[j]))j++;
   const m=d[j]?.[0];
   if(f[j]!==ops.setTextMatrix||!matrix(m,a.y)||!near(m[4],a.x+prefix.w,.25))continue;
+  const textOps=[i];
   let x=m[4],y=m[5],font='',upper='',lower='',wrapped=false,tailOp=-1,lastBody=-1;
   for(j++;j<Math.min(start+27,f.length)&&permitted.has(f[j]);j++){
    const kind=f[j];
@@ -49,12 +51,13 @@ export function proveWrappedNativeCaption(a,b,list,ops){
     }
    }
    if(kind!==ops.showText)continue;
+   textOps.push(j);
    const text=glyphs(d[j]);
    if(wrapped){lower+=text;if(text.trim()){if(font!==b.styleRuns[0].fontName)break;tailOp=j;}}
    else {upper+=text;if(norm(text).endsWith('actuator')&&font===a.styleRuns.at(-1).fontName)lastBody=j;}
   }
   if(f[j]!==ops.endMarkedContent||f[j+1]!==ops.endText||!wrapped||norm(lower)!=='piston'||tailOp<0)continue;
-  matches.push({figure:id,headerOp:i,bodyOp:lastBody,tailOp});
+  matches.push({figure:id,headerOp:i,bodyOp:lastBody,tailOp,textOps,underlineOp:marks.length===1?marks[0]:null});
  }
  return matches.length===1?matches[0]:null;
 }
@@ -66,4 +69,26 @@ export function wrappedNativeCaptionDraft(unit){
  if(!match||!unit?.verifiedWrappedCaption||unit.verifiedWrappedCaption.figure!==match[1]||
     unit.boxes?.length!==2||!unit.boxes.every(b=>b.noOverlay))return null;
  return {text:'圖 '+match[1]+'：'+(match[2].toLowerCase()==='cleaned'?'清潔後的':'髒污的')+'致動器活塞',review:false,caution:false};
+}
+
+export function wrappedNativeCaptionPaintProof(unit,opList,ops,marks){
+ const draft=wrappedNativeCaptionDraft(unit);
+ if(!draft||unit.tr!==draft.text)return null;
+ const [a,b]=unit.boxes;
+ // Read parser boxes carry the deliberate paint lock; native binding still
+ // has to be repeated against the actual display stream before any paint.
+ const proof=proveWrappedNativeCaption({...a,noOverlay:false,eol:true},{...b,noOverlay:false},opList,ops);
+ if(!proof||JSON.stringify(proof)!==JSON.stringify(unit.verifiedWrappedCaption)||proof.underlineOp===null)return null;
+ const actual=marks.filter(mark=>{
+  const [left,bottom,right,top]=mark.box,prefix=a.styleRuns[0];
+  return near(left,a.x,.3)&&near(right,prefix.x+prefix.w,.75)&&
+   top<=a.y+.1&&top>=a.y-a.h*.22&&bottom>=a.y-a.h*.3&&top-bottom<=a.h*.2;
+ });
+ if(actual.length!==1||actual[0].pathIndex!==proof.underlineOp)return null;
+ const status=a.styleRuns.find(r=>/^(?:cleaned|dirty)$/iu.test(r.text.trim()));
+ const body=a.styleRuns.at(-1);
+ if(!status||!body||!/^actuator$/iu.test(body.text.trim()))return null;
+ const state=/^cleaned$/iu.test(status.text.trim())?'清潔後的':'髒污的';
+ return {proof,underline:actual[0].box,style:[a.styleRuns[0],status,body,b.styleRuns[0]],
+  rows:[[{value:'圖 '+proof.figure,style:0},{value:'：',style:2},{value:state,style:1},{value:'致動器',style:2}],[{value:'活塞',style:3}]]};
 }

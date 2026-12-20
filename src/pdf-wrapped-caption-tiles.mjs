@@ -1,4 +1,4 @@
-// Prototype, intentionally not wired to an exporter. Caller must bind actual
+// Caller must bind actual
 // PDF text ops and the independent vector path on the display render first.
 export function verifiedTwoCaptionTiles({original,withoutText,withoutTextOrUnderline,width,height,tiles,underline}){
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
@@ -22,11 +22,17 @@ export function verifiedTwoCaptionTiles({original,withoutText,withoutTextOrUnder
   const tile=tiles[k], j=((y-tile.t)*(tile.r-tile.l)+x-tile.l)*4, alpha=tile.ink[j+3]/255;
   if(withoutTextOrUnderline[i]!==255||withoutTextOrUnderline[i+1]!==255||withoutTextOrUnderline[i+2]!==255||withoutTextOrUnderline[i+3]!==255)return null;
   if(vector)underlineInk++;
-  if(sourceChange)sourceInk[k]++;
+  if(sourceChange){
+   const lo=Math.min(original[i],original[i+1],original[i+2]),hi=Math.max(original[i],original[i+1],original[i+2]);
+   // Retain unsupported colored text rather than recasting it as black.
+   if(lo<160&&hi-lo>96&&!vector)return null;
+   sourceInk[k]++;
+  }
   if(alpha){
    if(vector||x<=tile.l||x>=tile.r-1||y<=tile.t||y>=tile.b-1)return null;
    targetInk[k]++;
   }
+  if(!sourceChange&&!alpha)continue; // Keep untouched pixels and the native vector visible.
   const z=((y-t)*w+x-l)*4;
   for(let c=0;c<3;c++)out[z+c]=Math.round(withoutText[i+c]*(1-alpha)+tile.ink[j+c]*alpha);
   out[z+3]=255;
