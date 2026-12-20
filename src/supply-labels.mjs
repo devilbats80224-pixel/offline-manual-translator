@@ -5,6 +5,7 @@ import {foamtecName,wilshireName} from './semiconductor-names.mjs';
 const variants=[
  [/^(?:(\d+)\s+grit\s+)?diamond\s+scrubpad(?:s)?[®™]?$/iu,'鑽石研磨墊'],
  [/^(?:(\d+)\s+grit\s+)?diamond\s+scrubbelt(?:s)?[®™]?$/iu,'鑽石研磨帶'],
+ [/^(\d{2,4})\s+grit\s+diamond\s+scrubdisk[®™]?$/iu,'鑽石研磨盤'],
  [/^scrubwright[®™]?\s+pen$/iu,'腔室細部清潔研磨筆'],
  [/^ultrasolv[®™]?\s+sponge$/iu,'無塵清潔海綿'],
  [/^ultrasolv[®™]?\s+swabs?$/iu,'無塵泡棉清潔棉棒'],
