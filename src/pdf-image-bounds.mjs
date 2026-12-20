@@ -1,7 +1,7 @@
 // Track painted raster locations in PDF coordinates, independently of raster bytes.
 const identity=[1,0,0,1,0,0];
 const compose=([a,b,c,d,e,f],[g,h,i,j,k,l])=>[a*g+c*h,b*g+d*h,a*i+c*j,b*i+d*j,a*k+c*l+e,b*k+d*l+f];
-export function rasterBounds({fnArray,argsArray},ops){
+export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed}={}){
   const stack=[],bounds=[];
   let matrix=identity;
   function add([a,b,c,d,e,f]){
@@ -16,7 +16,14 @@ export function rasterBounds({fnArray,argsArray},ops){
       if(op===ops.paintFormXObjectBegin&&args?.[0])matrix=compose(matrix,args[0]);
     }else if(op===ops.restore||op===ops.paintFormXObjectEnd)matrix=stack.pop()??identity;
     else if(op===ops.transform)matrix=compose(matrix,args);
-    else if(op===ops.paintImageXObject||op===ops.paintInlineImageXObject||op===ops.paintImageMaskXObject)add(matrix);
+    else if(op===ops.paintImageXObject||op===ops.paintInlineImageXObject||op===ops.paintImageMaskXObject){
+      add(matrix);
+      if(onUprightNamed&&op===ops.paintImageXObject&&Array.isArray(args)&&typeof args[0]==='string'){
+        const [a,b,c,d,e,f]=matrix;
+        if(matrix.every(Number.isFinite)&&a>0&&d>0&&Math.abs(b)<1e-7&&Math.abs(c)<1e-7)
+          onUprightNamed({anchor:[e,f,e+a,f+d],name:args[0],width:args[1],height:args[2],operatorIndex:i});
+      }
+    }
     else if(op===ops.paintImageXObjectRepeat){
       const [,sx,sy,positions]=args;
       for(let p=0;p+1<positions.length;p+=2)add(compose(matrix,[sx,0,0,sy,positions[p],positions[p+1]]));
@@ -29,6 +36,18 @@ export function rasterBounds({fnArray,argsArray},ops){
     }
   }
   return bounds;
+}
+export function namedUprightRasterPlacements(operatorList,ops){
+  const placements=[];
+  rasterBounds(operatorList,ops,{onUprightNamed:row=>placements.push(row)});
+  return placements;
+}
+// PDF.js image names are private to a rendering intent. Authenticate pixel
+// bytes separately; this checks only two claimed positions on the same page.
+export function sameUprightRasterPlacement(a,b){
+ return !!a&&!!b&&Number.isSafeInteger(a.operatorIndex)&&a.operatorIndex===b.operatorIndex&&
+  a.width===b.width&&a.height===b.height&&Array.isArray(a.anchor)&&a.anchor.length===4&&
+  b.anchor?.length===4&&a.anchor.every((x,i)=>Math.abs(x-b.anchor[i])<1e-6);
 }
 export function hitsRaster(boxes,bounds,scale){
   return boxes.some(({x,y,w,h})=>{
