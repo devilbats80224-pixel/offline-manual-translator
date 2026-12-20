@@ -33,6 +33,7 @@ test('heading, grit wording and PDF grouping wire edits invalidate automatic reu
   ['src/maintenance-headings.mjs','清潔保養流程','清潔保養流程（舊版）'],
   ['src/supply-labels.mjs',"grit[1]+' 號鑽石'","grit[1]+' 舊鑽石標籤'"],
   ['src/pdf-grouping.mjs','dy>=a.h*.8&&dy<=a.h*1.5','dy>=a.h*.9&&dy<=a.h*1.5'],
+  ['src/pdf-interleaved-bom.mjs','same(g.width,-gap,.18)','same(g.width,-gap,.17)'],
   ['src/layout.mjs','(last.boxes.length===1&&isPdfStackedDiamondGritLabel(old,line))','false'],
   ['src/pdf-style.mjs','unique:()=>matches.size===1','unique:()=>matches.size<=1'],
  ];

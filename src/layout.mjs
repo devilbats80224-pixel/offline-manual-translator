@@ -1,3 +1,4 @@
+import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {rotatedNativeFrame,splitNativeFromWhitePage} from './rotated-native-frame.mjs';
 import {maxOcrPlacementCandidates,maxOcrPaintedLabels} from './image-review.mjs';
@@ -212,8 +213,34 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         }
         line=[];
       }
-      const runs=raw.items.filter(k=>typeof k.str==='string'&&(k.str.trim()||k.hasEOL));
+      let operatorList;
+      let provedRows=[];
+      if(!rotatedPage&&mayHaveNativeInterleavedBomRows(raw.items)){
+        try{
+          operatorList=await pg.getOperatorList();
+          provedRows=recoverNativeInterleavedBomRows(raw.items,nativeRepeatedBomGlyphs(operatorList,pdfjs.OPS));
+        }catch{/* Original native stream remains the fallback when operator proof cannot be read. */}
+      }
+      const provedStarts=new Map(provedRows.map(r=>[r.indices[0],r]));
+      const provedIndices=new Set(provedRows.flatMap(r=>r.indices));
+      const runs=raw.items.flatMap((k,i)=>{
+        const proved=provedStarts.get(i);
+        if(proved)return [{proved}];
+        return !provedIndices.has(i)&&typeof k.str==='string'&&(k.str.trim()||k.hasEOL)?[k]:[];
+      });
       for(const [runIndex,k] of runs.entries()){
+        if(k.proved){
+          flush();
+          const r=k.proved, sourceRuns=r.indices.map(i=>raw.items[i]);
+          const right=Math.max(...sourceRuns.map(a=>a.transform[4]+a.width));
+          const height=Math.max(...sourceRuns.map(a=>a.height+Math.max(0,a.transform[5]-r.y)));
+          // Proven source text is safe for reading. Original paint remains
+          // untouched until each overlap and its nearby graphics can be
+          // independently cleared at the actual output coordinates.
+          units.push({text:r.text,orig:r.text,x:r.x,y:r.y,w:right-r.x,h:height,
+           noOverlay:true,recoveredBom:true,proof:{sourceItemIndices:r.indices,duplicateOperators:r.duplicates.map(x=>x.operatorIndices),duplicateGlyphs:r.duplicates.map(({char,x,y,width})=>({char,x,y,width}))},styleRuns:[],tr:null,put(s){this.tr=s;}});
+          continue;
+        }
         if(typeof k.str!=='string')continue;
         if(!k.str.trim()){if(k.hasEOL)flush();continue;}
         const prior=line.at(-1);
@@ -226,7 +253,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
       flush();
       if(!raw.items.some(x=>x.str?.trim()))missing.push(p);
       if(allowOcr||recognizePublic){
-        const raster=rasterBounds(await pg.getOperatorList(),pdfjs.OPS);
+        const raster=rasterBounds(operatorList??await pg.getOperatorList(),pdfjs.OPS);
         if(allowOcr&&raster.some(([l,b,r,t])=>r-l>=12&&t-b>=12)){
           illustratedPages.push(p);
           imageGeometry.set(p,{raster,text:captureSourceTextGeometry(raw.items)});
@@ -881,12 +908,64 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             return true;
           }finally{clean.width=clean.height=stampCanvas.width=stampCanvas.height=0;}
         }
+        let recoveredRaw,recoveredAtPaint;
+        async function paintRecoveredBom(t,rowId){
+          if(t.boxes.length!==1||!t.boxes[0].recoveredBom)return false;
+          recoveredRaw??=(await originalPage.getTextContent()).items;
+          recoveredAtPaint??=recoverNativeInterleavedBomRows(recoveredRaw,nativeRepeatedBomGlyphs(opList,pdfjs.OPS));
+          const box=t.boxes[0], rechecked=recoveredAtPaint.find(r=>r.text===t.orig&&r.y===box.y&&r.x===box.x);
+          if(!rechecked||JSON.stringify(rechecked.indices)!==JSON.stringify(box.proof.sourceItemIndices)||
+             JSON.stringify(rechecked.duplicates.map(d=>d.operatorIndices))!==JSON.stringify(box.proof.duplicateOperators))return false;
+          const plan=planRecoveredBomPaint(box,t.orig,t.tr,recoveredRaw);
+          if(!plan)return false;
+          const parts=plan.cap?[plan.body,plan.cap]:[plan.body];
+          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          const blocked=[...photoRegions,...annotationBoxes,...vectorMarks.map(m=>m.box),...stampedRegions];
+          if(parts.some(a=>blocked.some(b=>Math.min(a[2]+.4,b[2])>Math.max(a[0]-.4,b[0])&&Math.min(a[3]+.4,b[3])>Math.max(a[1]-.4,b[1]))))return false;
+          const p=await getTextFreeProof();if(!p)return false;
+          const pix=parts.map(([l,b,r,t])=>{
+            const [x,y]=p.pv.convertToViewportPoint(l,t),[rr,bb]=p.pv.convertToViewportPoint(r,b);
+            return [Math.floor(x),Math.floor(y),Math.ceil(rr),Math.ceil(bb)];
+          });
+          if(pix.length===2)pix[1][3]=pix[0][1];
+          const [x,y,r,b]=pix.reduce((a,q)=>[Math.min(a[0],q[0]),Math.min(a[1],q[1]),Math.max(a[2],q[2]),Math.max(a[3],q[3])]);
+          const w=r-x,h=b-y;
+          if(x<0||y<0||r>p.proof.width||b>p.proof.height||w<12||h<12||w*h>50000)return false;
+          const before=p.context.getImageData(x,y,w,h).data,clean=p.clean.context.getImageData(x,y,w,h).data;
+          if(!verifyBomPaintPixels(before,clean,w,h,pix.map(q=>q.map((v,i)=>v-(i%2?y:x)))))return false;
+          const tiles=pix.map(([l,t,r,b])=>{
+            const canvas=document.createElement('canvas');canvas.width=r-l;canvas.height=b-t;
+            const g=canvas.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,canvas.width,canvas.height);
+            const [x,y]=p.pv.convertToPdfPoint(l,b),[right,top]=p.pv.convertToPdfPoint(r,t);
+            return {canvas,rect:{x,y,width:right-x,height:top-y},top:t};
+          });
+          try{
+            const c=tiles[0].canvas,g=c.getContext('2d'),sy=p.pv.scale;
+            const [,base]=p.pv.convertToViewportPoint(box.x,box.y);
+            const baseline=base-tiles[0].top;
+            const text=plan.tail,family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            const size=[11,10.5,10,9.5,9,8.5,8,7.5].find(n=>{
+              g.font=(n*sy)+'px '+family;
+              return g.measureText(text).width<=c.width-4;
+            });
+            if(!size||baseline<2||baseline>c.height-2)return false;
+            g.fillStyle='#151515';g.textBaseline='alphabetic';g.fillText(text,2.25,baseline);
+            const painted=[];
+            for(const {canvas,rect} of tiles)if(!await stamp(canvas,rect,painted))throw Error('無法套印已驗證的零件列。');
+            if(direct&&painted.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:painted});
+            layout.push({page:s.p,state:'adjusted',kind:'native-bom-description',source:t.orig,translation:t.tr,
+              reason:'原數量、料號及號數留在 PDF 原位；只套印已驗證的品名與單位字樣。',boxes:tiles.map(t=>t.rect)});
+            return true;
+          }finally{for(const {canvas} of tiles)canvas.width=canvas.height=0;}
+        }
         const nativePageLines=s.units.map(unit=>unit.orig);
         for(const [rowId,t] of s.units.entries()) {
           if(!t.tr||t.tr===t.orig)continue;
           if(t.boxes.some(b=>b.noOverlay)){
-            if(await placeRotatedNativePaper(t).catch(()=>false))continue;
-            const record={page:s.p,state:'unsupported-layout',reason:'旋轉頁或非水平文字',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+            const recovered=t.boxes.some(b=>b.recoveredBom);
+            if(recovered&&await paintRecoveredBom(t,rowId))continue;
+            if(!recovered&&await placeRotatedNativePaper(t).catch(()=>false))continue;
+            const record={page:s.p,state:'unsupported-layout',reason:recovered?'原始文字重疊，已按字形重建譯文；原位覆蓋仍待驗證':'旋轉頁或非水平文字',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
           // Use individual original line rectangles, preserving nearby diagram regions.
