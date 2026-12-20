@@ -48,10 +48,10 @@ const semanticFiles=[
 ];
 const portions=await Promise.all(semanticFiles.map(n=>readFile('src/'+n+'.mjs','utf8')));
 const layout=await readFile('src/layout.mjs','utf8');
-const a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('  async function regionCanvas(');
-if(a<0||b<=a)throw Error('PDF 圖字比對指紋範圍不符');
+const nativeStart=layout.indexOf('async function pdf(buffer,'),a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('  async function regionCanvas(');
+if(nativeStart<0||a<=nativeStart||b<=a)throw Error('PDF 文字擷取或圖字比對指紋範圍不符');
 const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,
- lock,ocrAssets,semanticFiles,portions,layout.slice(a,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
+ lock,ocrAssets,semanticFiles,portions,layout.slice(nativeStart,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
 const auditedLegacyRecipe='65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
 await mkdir('dist',{recursive:true});

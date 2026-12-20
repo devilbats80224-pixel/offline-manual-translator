@@ -27,3 +27,31 @@ test('a maintenance heading wording-only edit changes the full and lite packaged
   assert.notDeepEqual(await repeatKeyCandidates({...input,recipe:before}),await repeatKeyCandidates({...input,recipe:after}));
  }
 });
+
+test('heading, grit wording and PDF grouping wire edits invalidate automatic reuse independently',async()=>{
+ const variants=[
+  ['src/maintenance-headings.mjs','清潔保養流程','清潔保養流程（舊版）'],
+  ['src/supply-labels.mjs',"grit[1]+' 號鑽石'","grit[1]+' 舊鑽石標籤'"],
+  ['src/pdf-grouping.mjs','dy>=a.h*.8&&dy<=a.h*1.5','dy>=a.h*.9&&dy<=a.h*1.5'],
+  ['src/layout.mjs','(last.boxes.length===1&&isPdfStackedDiamondGritLabel(old,line))','false'],
+ ];
+ // The original audited exception stays pinned and applies to neither build.
+ const packageSource=await files('build.mjs');
+ const legacy=packageSource.match(/const auditedLegacyRecipe='([a-f0-9]{64})';/u)?.[1];
+ assert.equal(legacy,'65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5');
+ const input={fileDigest:'1'.repeat(64),scope:'fab',glossary:'same',catalog:'same',corrections:'same',reviewed:'same',sourceLayout:'pages',liteAgent:''};
+ for(const lite of [false,true]){
+  const after=await buildIdentity(lite);
+  const afterKeys=await repeatKeyCandidates({...input,recipe:after},{legacyRecipe:legacy});
+  assert.equal(afterKeys.length,1);
+  for(const [path,changed,fallback] of variants){
+   const current=await files(path),prior=current.replace(changed,fallback);
+   assert.notEqual(prior,current,'test must actually alter '+path);
+   const before=await buildIdentity(lite,{[path]:prior});
+   assert.notEqual(before,after,path+' must influence the real packager recipe');
+   const beforeKeys=await repeatKeyCandidates({...input,recipe:before},{legacyRecipe:legacy});
+   assert.equal(beforeKeys.length,1);
+   assert.notDeepEqual(beforeKeys,afterKeys);
+  }
+ }
+});
