@@ -4,7 +4,7 @@ import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInt
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {rotatedNativeFrame,splitNativeFromWhitePage} from './rotated-native-frame.mjs';
 import {maxOcrPlacementCandidates,maxOcrPaintedLabels} from './image-review.mjs';
-import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval} from './native-white-island.mjs';
+import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval,nativeFigureCaptionPlan,nativeCaptionCropProof,nativeFigureCaptionFit} from './native-white-island.mjs';
 import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
 import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
@@ -943,6 +943,68 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             });
           }catch{return boxes;}
         }
+        let nativeCaptionBudget=3,captionOriginal;
+        async function replaceNativeFigureCaption(t,rowId){
+          if(nativeCaptionBudget<=0||t.boxes.length!==1||!/^fig(?:ure)?\.?\s+\d/iu.test(t.orig)||
+             !/^圖\s*\d/u.test(t.tr)||(originalPage.rotate??0)!==0)return false;
+          const box=t.boxes[0];
+          nativeLabelItems??=(await originalPage.getTextContent()).items;
+          const args={source:t.orig,target:t.tr,box,items:nativeLabelItems,ops:pdfjs.OPS};
+          const planned=nativeFigureCaptionPlan({...args,opList});
+          if(!planned)return false;
+          nativeCaptionBudget--;
+          const pageProof=await getPageProof();if(!pageProof)return false;
+          const {pv,proof,context}=pageProof;
+          const [l,t0]=pv.convertToViewportPoint(box.x-1,box.y+box.h+1);
+          const [r,b0]=pv.convertToViewportPoint(box.x+box.w+1,box.y-box.h*.34);
+          const x=Math.floor(l),y=Math.floor(t0),w=Math.ceil(r)-x,h=Math.ceil(b0)-y;
+          if(x<0||y<0||w<12||h<12||x+w>proof.width||y+h>proof.height||w*h>18000)return false;
+          const [left,top]=pv.convertToPdfPoint(x,y),[right,bottom]=pv.convertToPdfPoint(x+w,y+h);
+          const region=[left,bottom,right,top];
+          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          if([...annotationBoxes,...committedCaptions,...stampedRegions].some(([l,b,r,t])=>l<right&&r>left&&b<top&&t>bottom))return false;
+          const c=document.createElement('canvas');c.width=w;c.height=h;
+          const after=document.createElement('canvas');after.width=proof.width;after.height=proof.height;
+          try{
+            const ctx=c.getContext('2d',{willReadFrequently:true});
+            ctx.textAlign='left';ctx.textBaseline='alphabetic';
+            const family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            const [nativeX,nativeY]=pv.convertToViewportPoint(box.x,box.y);
+            const baseline=nativeY-y,fromLeft=nativeX-x;
+            const font=px=>{ctx.font=px+'px '+family;};
+            const size=nativeFigureCaptionFit({width:w,height:h,left:fromLeft,baseline,pointSize:box.h,scale:pv.scale},px=>{
+              font(px);const m=ctx.measureText(t.tr);
+              return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,
+                ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};
+            });
+            if(size===null)return false;
+            // The analysis and rendered streams can differ. Rebind all four
+            // kinds of source evidence (text, geometry, number and paint set)
+            // against the actual render intent before removing any operator.
+            const removed=new Set(),skip=new Set(planned.indices);
+            let displayPlan;
+            await originalPage.render({canvas:after,viewport:pv,background:'white',operationsFilter:(i,op)=>{
+              if(!skip.has(i))return true;
+              if(!displayPlan)displayPlan=nativeFigureCaptionPlan({...args,opList:op});
+              if(displayPlan?.indices.length!==planned.indices.length||!displayPlan.indices.every((v,j)=>v===planned.indices[j]))return true;
+              removed.add(i);return false;
+            }}).promise;
+            if(removed.size!==skip.size)return false;
+            captionOriginal??=context.getImageData(0,0,proof.width,proof.height).data;
+            const cleaned=after.getContext('2d',{willReadFrequently:true}).getImageData(0,0,proof.width,proof.height).data;
+            if(!nativeCaptionCropProof(captionOriginal,cleaned,proof.width,proof.height,{x,y,w,h}))return false;
+            ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+            font(size);ctx.fillStyle='#000';ctx.fillText(t.tr,fromLeft,baseline);
+            const pixels=ctx.getImageData(0,0,w,h).data,paper=new Uint8ClampedArray(pixels.length).fill(255);
+            if(!opaquePaperAfterGlyphRemoval(pixels,paper,w,h))return false;
+            const tiles=[];
+            if(!await stamp(c,{x:left,y:bottom,width:right-left,height:top-bottom},tiles))return false;
+            if(direct&&tiles.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:tiles});
+            committedCaptions.push(region);
+            layout.push({page:s.p,state:'verified-native-figure-caption',source:t.orig,translation:t.tr,anchor:region,fontPoints:size/pv.scale});
+            return true;
+          }finally{c.width=c.height=after.width=after.height=0;}
+        }
         let whiteLabelBudget=5, nativeLabelItems;
         async function replaceNativeWhiteIsland(t,rowId){
           if(whiteLabelBudget<=0||t.boxes.length!==1||t.tr.length<2||t.tr.length>8||
@@ -1135,6 +1197,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             }
           }
           if(hitsRaster(t.boxes,photoRegions,scale)){
+            if(await replaceNativeFigureCaption(t,rowId).catch(()=>false))continue;
             if(await replaceNativeWhiteIsland(t,rowId).catch(()=>false))continue;
             if(await hiddenUnderImage(t).catch(()=>false)){
               layout.push({page:s.p,state:'not-visible',source:t.orig,translation:t.tr,reason:'拿掉原字後像素無變化；原頁沒顯示這行，不蓋圖補字'});
