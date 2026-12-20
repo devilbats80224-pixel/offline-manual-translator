@@ -29,7 +29,7 @@ import {reviewedFigurePlan} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {semiconductorNames} from './semiconductor-names.mjs';
-import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft,resolveChamberMethodDraft} from './chamber-context.mjs';
+import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
@@ -1848,6 +1848,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const typedField=conflict||abrasiveBath||nativeObjective?null:
            resolveChamberComponentDraft(u.text,renderContext.nativePageLines,remembered)??
            resolveChamberMethodDraft(u.text,renderContext.nativePageLines,remembered)??
+           resolveChamberEvaluationDraft(u.text,renderContext.nativePageLines,remembered)??
            resolveDiamondScrubTipSupply(u.text,remembered);
           // Neither an unrelated page's cached draft nor this page's own typed
           // draft may cross the source-only text cache or automatic memory.

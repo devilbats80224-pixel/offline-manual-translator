@@ -1,6 +1,7 @@
 import {detectCorrectionScope} from './translation-memory.mjs';
 import {approvedBrandTerm} from './approved-consumable-brands.mjs';
 import {cleaningLiquid} from './supply-labels.mjs';
+import {semiconductorNames} from './semiconductor-names.mjs';
 
 const degas='fab:amat-endura-degas',preclean='fab:amat-endura-preclean';
 export const chamberContexts=Object.freeze([
@@ -169,4 +170,28 @@ export function compactChamberMethodField(source,translation,nativePageLines){
  const concise=canonical.replace(/(Scotch-Brite[®™]?) 清潔用品(?=、|$)/gu,'$1')
   .replace(/去離子水（DI Water）/gu,'去離子水（DI）');
  return concise===canonical?null:concise;
+}
+
+
+// This is a proposed evaluation procedure, not a verified test result. It
+// must describe one machine, a printed PM range, and the same complete method.
+export function resolveChamberEvaluationDraft(source,nativePageLines,reviewedCorrection=null){
+ if(typeof source!=='string'||!Array.isArray(nativePageLines)||nativePageLines.length>260)return null;
+ const norm=x=>typeof x==='string'?x.trim().replace(/\s+/gu,' '):'';
+ const lines=nativePageLines.map(norm),row=norm(source);
+ const role=/^(?:evaluation|assessment)\s*:/iu;
+ const i=lines.indexOf(row);
+ if(i<1||lines.lastIndexOf(row)!==i||lines.filter(s=>role.test(s)).length!==1||
+    !/^before$/iu.test(lines[i+1]??'')||!/^after$/iu.test(lines[i+2]??'')||
+    !lines.slice(0,i).some(x=>/\bchamber\b/iu.test(x)&&/\b(?:PM|cleaning|maintenance)\b/iu.test(x)))return null;
+ const m=row.match(/^(?:evaluation|assessment)\s*:\s*(?:it is )?important to use (?:the )?(?:entire|full) (?:([A-Za-z][A-Za-z0-9-]{1,24}[®™]?) )?cleaning (?:technique|method) (?:on a round of|across|over) ([1-9]\d?)( ?[-–] ?)([1-9]\d?) (?:PM[’']?s|preventive maintenance (?:cycles|rounds)) on (?:the )?same (?:tool|machine) to effectively meet (?:the following objectives|the objectives below)\.?$/iu);
+ if(!m||Number(m[2])>=Number(m[4]))return null;
+ const [,brand,a,separator,b]=m;
+ if(brand&&!/[®™]$/u.test(brand)&&!semiconductorNames.some(x=>x.shortEnglish?.split(' ')[0].toLowerCase()===brand.toLowerCase()))return null;
+ const canonical='評估：重點是在同一台機台的 '+a+separator+b+' 次預防保養中都採用完整的'+(brand?' '+brand+' ':'')+'清潔法，以有效達到下列目標。';
+ // The shared scoped correction may change punctuation, but it must not
+ // edit the printed range, brand, scope, or intended (not observed) action.
+ const key=x=>x.trim().replace(/[，。；：]/gu,'');
+ const manual=typeof reviewedCorrection==='string'&&key(reviewedCorrection)===key(canonical);
+ return {draft:{text:manual?reviewedCorrection:canonical,review:false,caution:false},manual};
 }
