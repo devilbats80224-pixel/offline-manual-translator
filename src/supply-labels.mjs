@@ -129,19 +129,24 @@ export function readSupplyLabel(input,exactTerms){
  const and=t.match(/^and\s+(MiraSWABS?|MiraWIPES?)[®™]?$/iu);
  if(and)return '及'+description(and[1]);
  const entries=t.split(/\s+(?=[•●]\s*\()/u);
- if(entries.every(x=>/^[•●]\s*\(/u.test(x))){
+ if(entries.every(x=>/^[•●]\s*\(/u.test(x))||entries.length===1&&/^\(\d+\)\s/u.test(t)){
   const translated=entries.map(entry=>{
-   const m=entry.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/iu);
+   const m=entry.match(/^((?:[•●]\s*)?\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/iu);
    if(!m)return null;
    const pack=m[3].match(/^(.+?)\s+\((\d+)\s+([A-Za-z®™ ]+)\)$/u);
-   let name=description(pack?.[1]??m[3],m[2].toUpperCase());
+   const raw=pack?.[1]??m[3];
+   // The printed suffix can also state the grade; accept one grade only and
+   // never use a catalogue's default grade for an unbulleted printed row.
+   const trailing=!pack&&raw.match(/^(Diamond Scrub(?:PAD|BELT)[®™]?),\s+(\d{1,4}) Grit$/iu);
+   let name=description(trailing?trailing[2]+' Grit '+trailing[1]:raw,m[2].toUpperCase());
+   if(!name&&!pack&&/^Documentation Application Note$/iu.test(raw))name='應用說明文件';
    if(!name)return null;
    const key=m[2].toLowerCase();
    const fixed=exactTerms?.get(key);
-   if(exactTerms?.canonicalConsumableKeys?.has(key)){
+   if(/^[•●]/u.test(m[1])&&exactTerms?.canonicalConsumableKeys?.has(key)){
      const canonical=canonicalListLabel(pack?.[1]??m[3],name);
      if(canonical)name=canonical;
-   }else if(fixed?.endsWith('（'+m[2].toUpperCase()+'）')&&fixed.includes('（'))
+   }else if(!trailing&&/^[•●]/u.test(m[1])&&fixed?.endsWith('（'+m[2].toUpperCase()+'）')&&fixed.includes('（'))
      name=name.replace(/^[^（]+(?=（)/u,fixed.slice(0,fixed.indexOf('（')));
    if(!pack)return m[1]+m[2]+' '+name;
    const kind=pack[3].toLowerCase().replace(/[®™]/gu,'').trim();
@@ -329,6 +334,13 @@ export function compactPdfHeading(source,translated){
  if(/^after ScotchBrite®?$/iu.test(source.trim())&&/^用 Scotch-Brite 清潔後/u.test(translated))return 'Scotch-Brite 清潔後';
  if(/^after Diamond ScrubPAD®?$/iu.test(source.trim())&&/^用鑽石研磨墊/u.test(translated))return '鑽石研磨墊刷洗後';
  if(/^oxide etch graphite electrode$/iu.test(source.trim())&&/^氧化物蝕刻用石墨電極/u.test(translated))return '氧化層蝕刻用石墨電極';
+
+ // For a narrow unbulleted BOM row keep the entire count, identifier and
+ // brand from this source; only the redundant English generic noun is
+ // omitted from the painted form. The bilingual reading remains unchanged.
+ const bom=source.trim().match(/^(\(\d+\)\s+[A-Z][A-Z0-9-]*\d[A-Z0-9-]*\s+)(?:(ScrubWRIGHT[®™]?) Pen|(UltraSOLV[®™]?) Sponge)$/iu);
+ if(bom&&translated===readSupplyLabel(source))
+  return bom[1]+(bom[2]?bom[2]+' 研磨筆':bom[3]+' 無塵清潔海綿');
 
  const field={'Position':'位置','Stylus Force':'探針力','Contact Speed':'接觸速度'};
  const title=source.trim();

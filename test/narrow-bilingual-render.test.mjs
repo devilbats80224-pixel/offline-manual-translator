@@ -18,3 +18,16 @@ test('narrow markup cannot shorten an uncertain product, different machine, quan
   ['DI water at 40 °C','去離子水（DI water）'],
  ])assert.equal(compactPdfHeading(source,candidate),null,source);
 });
+
+test('compact BOM paint keeps localized function, printed count, exact SKU and trademark without an English generic noun',()=>{
+ for(const [source,paint] of [
+  ['(1) PEN-27 ScrubWRIGHT™ pen','(1) PEN-27 ScrubWRIGHT™ 研磨筆'],
+  ['(2) US203-L UltraSOLV® Sponge','(2) US203-L UltraSOLV® 無塵清潔海綿'],
+ ]){
+  const resolved=readSupplyLabel(source);
+  assert.equal(compactPdfHeading(source,resolved),paint);
+  assert.equal(compactPdfHeading(source,resolved+' 3 支'),null);
+  assert.equal(compactPdfHeading(source,resolved.replace(/^[^(]*\([12]\)/u,'(9)')),null);
+ }
+ assert.equal(compactPdfHeading('(1) PEN-27 ScrubWRIGHT™ pen and insert','(1) PEN-27 ScrubWRIGHT™ 研磨筆'),null);
+});

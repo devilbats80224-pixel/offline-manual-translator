@@ -90,10 +90,16 @@ export function isPdfJustifiedWordGap(runs,i,body){
  return similar>=3;
 }
 
-// A printed BOM bullet starts a new physical row, even when the text uses
-// the same font, indentation and line spacing as the previous bullet.
+// A printed quantity + part identifier starts a new physical BOM row even
+// when the bullet glyph is absent, or the previous description wrapped.
+// Quantity markers alone are not enough to split a normal numbered step.
+const startsParentheticalSkuRow = /^(?:[•●]\s*)?\(\d+\)\s+[A-Z][A-Z\d-]*\d[A-Z\d-]*(?:\s+\p{L}|$)/iu;
 export function canJoinPdfSupplyRows(prior,next){
- return !/^[•●]\s*\(\d+\)\s+[A-Z][A-Z\d-]*\d[A-Z\d-]*(?:\s|$)/iu.test(next?.text?.trim()??'')
+ const text=next?.text?.trim()??'';
+ if(startsParentheticalSkuRow.test(text))return false;
+ // Preserve old explicit bullet boundaries when the part name starts with
+ // a dimension or other non-letter glyph.
+ return !/^[•●]\s*\(\d+\)\s+[A-Z][A-Z\d-]*\d[A-Z\d-]*(?:\s|$)/iu.test(text)
    || !/^(?:[•●]\s*\(\d+\)|PM Kit P\/N:)/iu.test(prior?.text?.trim()??'');
 }
 

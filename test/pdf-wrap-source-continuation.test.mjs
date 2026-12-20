@@ -104,3 +104,24 @@ test('the generic paragraph fallback also leaves a cross-column reagent line sep
  const model=await openLayout(new File([await pdf.save()],'synthetic-column-boundary.pdf'));
  assert.deepEqual(model.sections[0].units.map(u=>u.text),[first,tail]);
 });
+
+test('a parts table without bullet glyphs keeps each printed quantity and identifier in its own source row',async()=>{
+ const entries=[
+  '(1) PK310-R Diamond ScrubPAD, 420 Grit',
+  '(2) BL415-3 Diamond ScrubBELT, 560 Grit',
+  '(1) PEN-27 ScrubWRIGHT pen',
+  '(1) US203-L UltraSOLV Sponge',
+  '(3) WP171-A MiraWIPES (12 MiraWIPES)',
+  '(1) AN-ZX22 Documentation Application Note',
+ ];
+ const units=await extract(entries);
+ assert.deepEqual(units.map(({text,boxes})=>[text,boxes.length]),entries.map(text=>[text,1]));
+});
+
+test('a wrapped description stays with its own part row while the next numbered SKU remains separate',async()=>{
+ const entries=['(1) PK310-R Fresh protective polishing pads with','a protective envelope for individual storage','(2) BL415-3 Replacement abrasive consumable'];
+ const units=await extract(entries);
+ assert.deepEqual(units.map(({text,boxes})=>[text,boxes.length]),[[entries[0]+' '+entries[1],2],[entries[2],1]]);
+ const plain=await extract(['Open the maintenance panel and inspect the','approved indications before continuing to the next step']);
+ assert.equal(plain.length,1);
+});
