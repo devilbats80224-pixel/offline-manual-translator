@@ -53,3 +53,20 @@ test('tail mask preserves independently retained registered-mark pixels and reje
  draw(kept,6,3);
  assert.equal(styles.pdfRetainedNativeSupplyMask?.(full,background,kept,w,h,protects),null);
 });
+
+test('cold catalogue reading and unscoped supply reading produce the same safe native name tile',async()=>{
+ const [{deriveConsumableTerms},{resolveScopedLexicalTerms},{renderText}]=await Promise.all([
+  import('../src/document-consumables.mjs'),import('../src/scoped-lexical-resolution.mjs'),import('../src/core.mjs'),
+ ]);
+ const catalogue=deriveConsumableTerms([{units:[{text:source}]}]);
+ const reviewed=new Map([['zx4180-8','MiraWIPES® 無塵擦拭布']]);
+ const resolved=resolveScopedLexicalTerms({defaults:new Map(),current:new Map(),catalogue,reviewed});
+ assert.deepEqual([...resolved.conflicts],[]);
+ const out=await renderText(source,resolved.terms,()=>assert.fail('approved label must not call model'));
+ assert.equal(out.text,'• (2) ZX4180-8 MiraWIPE® 高纖無塵布');
+ assert.ok(plan(),'control shape must configure a real bounded tile');
+ assert.deepEqual(plan(undefined,undefined,undefined,out.text),plan());
+ for(const altered of [out.text.replace('(2)','(3)'),out.text.replace('-8','-9'),out.text.replace('®','™'),
+  out.text.replace('高纖無塵布','泡棉擦拭片'),out.text+' 或棉花棒'])
+  assert.equal(plan(undefined,undefined,undefined,altered),null);
+});

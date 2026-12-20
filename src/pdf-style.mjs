@@ -452,7 +452,10 @@ export function pdfProvedNativeMarkInTile(rect,left,bottom,scale,pixelHeight){
 // This plan never moves either SKU fragment, its decoration or the raised mark.
 export function pdfNativeNamedSupplyTail(operators,ops,marks,items,box,source,translation,font){
  const row=source.match(/^([•●]\s*\(\d{1,4}\)\s+)([A-Z]{2,8}\d[A-Z0-9]*(-[A-Z0-9]+))\s+(MiraWIPE)([®™])$/u);
- if(!row||translation!==row[1]+row[2]+' 高纖無塵布（'+row[4]+row[5]+'）'||
+ // The resolved document catalogue prints the same approved identity
+ // brand-first; both reading forms own only the native name tile.
+ if(!row||![row[1]+row[2]+' 高纖無塵布（'+row[4]+row[5]+'）',
+            row[1]+row[2]+' '+row[4]+row[5]+' 高纖無塵布'].includes(translation)||
     font?.vertical!==false||font?.isType3Font!==false||
     ![.001,0,0,.001,0,0].every((x,i)=>font?.fontMatrix?.[i]===x))return null;
  const [,lead,code,suffix,brand,raised]=row;
