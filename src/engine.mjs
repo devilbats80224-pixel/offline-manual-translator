@@ -1,3 +1,4 @@
+import {decodePackedResource,packedResources} from './packed-resource.mjs';
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function createEngineOwner({auxiliary=false}={}){
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
@@ -40,7 +41,7 @@ function call(type,rest={}){
  });
 }
 function startAttempt(progress){
- const assets=new Map(Array.from(document.querySelectorAll('script[data-resource]'),e=>[e.dataset.resource,e]));
+ const assets=packedResources(document.querySelectorAll('script[data-resource]'));
  const script=document.querySelector('script[data-translation-worker]');
  if(!script||!assets.size)throw Error('找不到單檔內嵌的翻譯引擎。');
  progressReporter=progress;
@@ -68,7 +69,7 @@ function startAttempt(progress){
   if(data.type==='asset'){
    if(assets.has(data.name))lastPhase='asset-'+data.name.replace(/[^a-z0-9.-]/giu,'-');
    let raw;
-   try{const n=assets.get(data.name);if(n)raw=decoded(n.textContent.trim());}catch{}
+   try{const n=assets.get(data.name);if(n)raw=decodePackedResource(n,decoded);}catch{}
    if(raw)current.postMessage({type:'asset-result',id:data.id,asset:raw.buffer},[raw.buffer]);
    else current.postMessage({type:'asset-result',id:data.id,failure:true});
   }else if(data.type==='progress'){
@@ -103,7 +104,7 @@ function serializeAssetReads(read){
  };
 }
 async function startLocalFallback(progress,epoch){
- const elements=new Map(Array.from(document.querySelectorAll('script[data-resource]'),e=>[e.dataset.resource,e]));
+ const elements=packedResources(document.querySelectorAll('script[data-resource]'));
  let idleTimer=null,hardTimer=null,expired=false,lastPhase='module-import',invalidate;
  const expiry=new Promise((_,reject)=>{invalidate=reject;});
  const expire=kind=>{
@@ -123,7 +124,7 @@ async function startLocalFallback(progress,epoch){
   if(!e)throw Error('內嵌翻譯資源無法載入。');
   const marker=name.replace(/[^a-z0-9.-]/giu,'-');
   advance('asset-'+marker);
-  const compressed=decoded(e.textContent.trim());
+  const compressed=decodePackedResource(e,decoded);
   const result=new Uint8Array(await new Response(new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   advance('unpacked-'+marker);
   return result;

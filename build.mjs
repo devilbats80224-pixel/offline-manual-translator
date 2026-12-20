@@ -3,13 +3,14 @@ import {gzipSync} from 'node:zlib';
 import {build} from 'esbuild';
 import {readFile,mkdir,open} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {splitPackedBytes} from './src/packed-resource.mjs';
 const lite=process.argv.includes('--lite');
 const plugins=lite?[{name:'approved-browser-engine',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));b.onResolve({filter:/^\.\/(?:public|native)-sentence-fallback\.mjs$/},()=>({path:path.resolve('src/sentence-backup-lite.mjs')}));}}]:[];
 const pdfDecoderPath='node_modules/pdfjs-dist/wasm/';
 const codec=await readFile(pdfDecoderPath+'jbig2.wasm');
 if(createHash('sha256').update(codec).digest('hex')!=='466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0')throw Error('PDF JBIG2 資源指紋不符');
 const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].map(f=>readFile(pdfDecoderPath+f,'utf8')))).join('\n');
-const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs'];
+const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs'];
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
 const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__LITE__:JSON.stringify(lite),__ANCHOR_ENGINE__:JSON.stringify(anchorStamp),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
@@ -63,9 +64,14 @@ try{
    const body=await readFile(file);
    const dig=createHash('sha256').update(body).digest('hex');
    if(lock[name]!==dig)throw Error('資源指紋不符：'+name);
-   await t.writeFile('<script type="application/octet-stream" data-resource="'+name+'">');
-   await t.writeFile(gzipSync(body,{level:9}).toString('base64'));
-   await t.writeFile('</script>\n');
+   const packed=gzipSync(body,{level:9});
+   const chunks=splitPackedBytes(packed);
+   for(const [i,chunk] of chunks.entries()){
+     const meta=chunks.length===1?'':' data-resource-index="'+i+'" data-resource-bytes="'+packed.length+'"';
+     await t.writeFile('<script type="application/octet-stream" data-resource="'+name+'"'+meta+'>');
+     await t.writeFile(chunk.toString('base64'));
+     await t.writeFile('</script>\n');
+   }
  }
  if(!lite)await t.writeFile('<template data-translation-assets-ready></template>\n');
  for(const [name,sha] of Object.entries(lite?{}:ocrAssets)){
