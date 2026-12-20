@@ -371,13 +371,33 @@ try{
  const rect=[urlX,97,urlX+lb.widthOfTextAtSize(linkUrl,13),113];
  const annot=linkPdf.context.register(linkPdf.context.obj({Type:'Annot',Subtype:'Link',Rect:rect,Border:[0,0,0],A:{S:'URI',URI:PDFString.of(linkUrl)}}));
  lp.node.set(PDFName.of('Annots'),linkPdf.context.obj([annot]));
+ const linkSource=linkLead+' '+linkUrl,linkTranslation='觀看操作示範影片：'+linkUrl;
+ const readManualCount=async()=>Number((await learning.locator('#memory-count').textContent()).match(/本機 (\d+) 筆可套用/u)?.[1]);
+ const beforeLinkCount=await readManualCount();
+ assert.ok(Number.isSafeInteger(beforeLinkCount),'Expected the manual correction count before importing the URL fixture');
+ assert.match(await learning.locator('#memory-status').textContent(),/已新增 1 筆/u,'The previous import already shows the same status');
+ // Hold this file in reading until the test has observed the previous state.
+ // A stale identical status must not be used to start the PDF job.
+ await learning.evaluate(()=>{
+   const real=File.prototype.text;
+   File.prototype.text=async function(...args){
+     if(this.name==='verified-link.json'){
+       await new Promise(resolve=>{window.releaseVerifiedLinkImport=resolve;});
+     }
+     return real.apply(this,args);
+   };
+ });
  await learning.locator('#memory-import').setInputFiles({name:'verified-link.json',mimeType:'application/json',
    buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{
-     scope:'fab:amat-endura-degas',source:linkLead+' '+linkUrl,translation:'觀看操作示範影片：'+linkUrl
+     scope:'fab:amat-endura-degas',source:linkSource,translation:linkTranslation
    }]}))});
- await learning.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'));
+ await learning.waitForFunction(()=>typeof window.releaseVerifiedLinkImport==='function');
+ assert.equal(await readManualCount(),beforeLinkCount,'Manual URL correction is not yet available while reading');
+ await learning.evaluate(()=>{window.releaseVerifiedLinkImport();delete window.releaseVerifiedLinkImport;});
+ await learning.waitForFunction(expected=>document.getElementById('memory-count').textContent.startsWith('本機 '+expected+' 筆可套用'),beforeLinkCount+1);
  await learning.locator('#file').setInputFiles({name:'pdf-link-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await linkPdf.save())});
  await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('pdf-link-example.pdf')),null,{timeout:12000});
+ assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),linkSource),false,'The newly imported URL translation must not go to the model');
  const linkFile=learning.waitForEvent('download');
  await learning.locator('#save').click();
  const renderedLink=await PDFDocument.load(await fs.readFile(await (await linkFile).path()));
@@ -387,7 +407,7 @@ try{
  const linkReport=learning.waitForEvent('download');
  await (await openAdvanced(learning,'layout-report')).click();
  const linkNotes=JSON.parse(await fs.readFile(await (await linkReport).path(),'utf8'));
- assert.ok(linkNotes.some(x=>x.reason==='僅套印網址前的譯文，網址與連結位置不動'),JSON.stringify(linkNotes));
+ assert.ok(linkNotes.some(x=>x.source===linkSource&&x.translation===linkTranslation&&x.reason==='僅套印網址前的譯文，網址與連結位置不動'),JSON.stringify(linkNotes));
 
  await learning.getByRole("button",{name:"移除 pdf-link-example.pdf",exact:true}).click();
  const stagedWipe='After scrubbing the Hot Plate, soak one MiraWIPE® in DI water and do a final wipe.';
