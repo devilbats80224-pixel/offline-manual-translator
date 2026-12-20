@@ -4,7 +4,7 @@ import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInt
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {rotatedNativeFrame,splitNativeFromWhitePage} from './rotated-native-frame.mjs';
 import {maxOcrPlacementCandidates,maxOcrPaintedLabels} from './image-review.mjs';
-import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval,isNativePaperSafetyLabel,nativePaperSafetyLabel,nativeFigureCaptionPlan,nativeCaptionCropProof,nativeFigureCaptionFit} from './native-white-island.mjs';
+import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval,nativeWhiteIslandBudget,isNativePaperSafetyLabel,nativePaperSafetyLabel,nativeFigureCaptionPlan,nativeCaptionCropProof,nativeFigureCaptionFit} from './native-white-island.mjs';
 import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
 import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
@@ -1018,17 +1018,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             return true;
           }finally{c.width=c.height=after.width=after.height=0;}
         }
-        let whiteLabelBudget=5, nativeLabelItems;
+        const whiteLabelBudget=nativeWhiteIslandBudget();
+        let nativeLabelItems;
         async function replaceNativeWhiteIsland(t,rowId){
           const safetyInput={source:t.orig,reading:t.tr};
           const safetyOnly=isNativePaperSafetyLabel(t.orig,t.tr);
-          if(whiteLabelBudget<=0||t.boxes.length!==1||(!safetyOnly&&(t.tr.length<2||t.tr.length>8||
+          if(!whiteLabelBudget.canTry(safetyOnly)||t.boxes.length!==1||(!safetyOnly&&(t.tr.length<2||t.tr.length>8||
               !/^\p{Script=Han}+$/u.test(t.tr)))||!/^[A-Za-z]{3,24}$/u.test(t.orig)||(originalPage.rotate??0)!==0)return false;
           const b=t.boxes[0];
           nativeLabelItems??=(await originalPage.getTextContent()).items;
           const only=nativeBlackLabelOp(t.orig,b,nativeLabelItems,opList,pdfjs.OPS);
           if(only===null)return false;
-          whiteLabelBudget--;
+          if(!whiteLabelBudget.take(safetyOnly))return false;
           const pageProof=await getPageProof();if(!pageProof)return false;
           const {pv,proof,context}=pageProof;
           const [l,t0]=pv.convertToViewportPoint(b.x-.7,b.y+b.h);

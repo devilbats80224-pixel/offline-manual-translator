@@ -162,3 +162,15 @@ export function proposeNativePaperSafetyLabel(unit,reading,{nativePdf=false,reje
  unit.put(reading);
  return true;
 }
+
+// Per page: keep the existing generic probe cap and one separate slot for
+// the exact safety title. Neither lane can borrow the other's proof budget.
+export function nativeWhiteIslandBudget(){
+ let generic=5,safety=1;
+ const canTry=isSafety=>isSafety===true?safety>0:generic>0;
+ return {canTry,take(isSafety){
+  if(!canTry(isSafety))return false;
+  if(isSafety===true)safety--;else generic--;
+  return true;
+ }};
+}

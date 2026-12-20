@@ -49,3 +49,19 @@ test('only an exact usable native caution row proposes paper-only placement',()=
  assert.equal(place(unit,reading,{nativePdf:true}),true);
  assert.deepEqual(seen,[reading]);
 });
+test('a single safety-only paper proof remains available after five generic label probes',()=>{
+ const budget=island.nativeWhiteIslandBudget?.();
+ assert.ok(budget);
+ for(let i=0;i<5;i++){assert.equal(budget.canTry(false),true);assert.equal(budget.take(false),true);}
+ assert.equal(budget.canTry(false),false);
+ assert.equal(budget.take(false),false);
+ assert.equal(budget.canTry(true),true);
+ assert.equal(budget.take(true),true);
+ // A spent proof is not restored by failure; a second proposal is held.
+ assert.equal(budget.canTry(true),false);
+ assert.equal(budget.take(true),false);
+ const second=island.nativeWhiteIslandBudget();
+ assert.equal(second.take(true),true);
+ for(let i=0;i<5;i++)assert.equal(second.take(false),true);
+ assert.equal(second.take(false),false);
+});
