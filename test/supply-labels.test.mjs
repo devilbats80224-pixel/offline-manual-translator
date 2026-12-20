@@ -3,7 +3,7 @@ import {bundledConsumableGuide} from '../src/document-consumables.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {renderText,parseGlossary,glossarySeed} from '../src/core.mjs';
-import {compactPdfHeading,detectVendorWordmark} from '../src/supply-labels.mjs';
+import {compactPdfHeading,detectVendorWordmark,readSupplyLabel} from '../src/supply-labels.mjs';
 const terms=parseGlossary(glossarySeed), noModel=()=>{throw Error('Do not guess a catalog name');};
 test('translates multiple material descriptions and preserves part numbers, grit and count',async()=>{
  const a=await renderText('• (1) AB-420 360 Grit Diamond ScrubPAD • (2) XY-12 360 Grit Diamond ScrubBELT®',terms,noModel);
@@ -342,4 +342,30 @@ test('maintenance timing rows translate independently while preserving the label
  assert.equal(isPdfMaintenanceTimeRow('Interval: ABLE TO EXTEND CHAMBER PM OUT 1.5X to'),true);
  assert.equal(isPdfMaintenanceTimeRow('2X CURRENT INTERVAL'),false);
  assert.equal(isPdfMaintenanceTimeRow('Recovery time depends on the recipe.'),false);
+});
+
+test('unbulleted BOM count and exact SKU keep only the printed trailing grit and product type',async()=>{
+ const examples=[
+  ['(1) QP840-B Diamond ScrubPAD, 420 Grit','(1) QP840-B 420 號鑽石研磨墊（Diamond ScrubPAD）'],
+  ['(2) ZK620-A Diamond ScrubBELT™, 560 Grit','(2) ZK620-A 560 號鑽石研磨帶（Diamond ScrubBELT™）'],
+  ['(1) PEN-27 ScrubWRIGHT™ pen','(1) PEN-27 腔室細部清潔研磨筆（ScrubWRIGHT™ pen）'],
+  ['(3) WP171-A MiraWIPES® (12 MiraWIPES®)','(3) WP171-A 高纖無塵布（MiraWIPES®）（12 片）'],
+  ['(1) AN-ZX22 Documentation Application Note','(1) AN-ZX22 應用說明文件'],
+ ];
+ const conflicting=new Map([['qp840-b','181 號鑽石研磨帶（QP840-B）']]);
+ for(const [en,zh] of examples){
+  assert.equal(readSupplyLabel(en,conflicting),zh);
+  const resolved=await renderText(en,terms,noModel,{maintenanceContext:true});
+  assert.equal(resolved.text,zh);
+  assert.ok(!resolved.untranslated&&!resolved.review);
+ }
+ for(const en of [
+   '(1) QP840-B Diamond ScrubDISK, 420 Grit',
+   '(1) QP840-B 560 Grit Diamond ScrubPAD, 420 Grit',
+   '(1) QP840-B Diamond ScrubPAD, 420 Grit; do not use',
+   '(1) QP840-B Diamond ScrubPAD, 420 Grit (2) PEN-27 ScrubWRIGHT pen',
+   '(1) Clean before installing QP840-B Diamond ScrubPAD, 420 Grit',
+   '(3) WP171-A MiraWIPES (12 MiraSWABS)',
+ ])assert.equal(readSupplyLabel(en),null,en);
+ assert.equal(readSupplyLabel('(1) QP840-B Diamond ScrubPAD',conflicting),'(1) QP840-B 鑽石研磨墊（Diamond ScrubPAD）');
 });
