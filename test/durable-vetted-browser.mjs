@@ -144,7 +144,7 @@ try{
  const choose=p.waitForEvent('filechooser');
  await reading.getByRole('button',{name:'重新選取原檔'}).click();
  await (await choose).setFiles(input);
- await expect(p.locator('#results pre[data-side="translation"]').first()).toContainText('不再使用過氧化氫（H2O2）',{timeout:25000});
+ await expect(p.locator('#results pre[data-side="translation"]').first()).toContainText('不再使用雙氧水（H2O2）',{timeout:25000});
  await expect(p.locator('.doc-tab[data-history-restored=true]')).toHaveCount(0);
  await expect(p.locator('#save')).toBeEnabled();
  const download=p.waitForEvent('download');
@@ -154,7 +154,7 @@ try{
  await expect(p.locator('#history-list [data-history-key]')).toHaveCount(8);
  const fresh=p.locator('#history-list [data-history-key]').filter({hasText:input.name}).filter({hasNotText:'需重新翻譯'});
  await fresh.click();
- await expect(reading).toContainText('不再使用過氧化氫（H2O2）');
+ await expect(reading).toContainText('不再使用雙氧水（H2O2）');
  await p.locator('#history-list').getByRole('button',{name:/^routine-two\.pdf/u}).click();
  await expect(reading).toContainText('真空腔室製程殘留物');
  assert.deepEqual(await p.evaluate(syntheticHistory,[heldKey,null]),old);

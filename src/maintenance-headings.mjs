@@ -143,7 +143,7 @@ function readEliminationPurpose(raw){
  const effects=[];
  if(improvement.includes('tool recovery'))effects.push('改善機台復機狀況');
  if(improvement.includes('particle performance'))effects.push('改善微粒表現');
- effects.push('不再使用過氧化氫（'+outcomes[2]+'）');
+ effects.push('不再使用雙氧水（'+outcomes[2]+'）');
  if(/reducing hazardous waste$/iu.test(purpose[3]))effects.push('減少有害廢棄物');
  return '及時完成 '+purpose[1]+' '+purpose[2]+' 上蓋的預防保養，同時'+effects.join('、')+'。';
 }
