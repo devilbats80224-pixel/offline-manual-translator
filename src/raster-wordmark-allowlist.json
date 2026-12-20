@@ -1,0 +1,15 @@
+[
+  {
+    "width": 353,
+    "height": 173,
+    "digest": "2b19003ff9dfe50b12d2968c5751405816c29a8f94e807f15944e15768c2fcf6",
+    "source": "Foamtec International · Wilshire Contamination Control Division · cleaning critical surfaces",
+    "reference": "https://www.foamtecintlwcc.com/contact/",
+    "protected": [[0, 0, 103, 107]],
+    "strips": [
+      {"role": "brand", "region": [104, 0, 353, 107], "text": "豐美泰克國際", "ink": "#005e94", "fraction": 0.38},
+      {"role": "division", "region": [0, 110, 353, 135], "text": "Wilshire 污染控制部門", "ink": "#141414", "fraction": 0.8},
+      {"role": "tagline", "region": [0, 137, 353, 173], "text": "關鍵表面清潔", "ink": "#005e94", "fraction": 0.65}
+    ]
+  }
+]

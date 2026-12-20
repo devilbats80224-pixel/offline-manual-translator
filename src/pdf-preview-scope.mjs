@@ -34,7 +34,7 @@ export function getPdfPreviewOutput(job,page){
 // A document owns one paint queue. Keep only the two most recent pairs; the
 // full document and the current translated PDF never enter this preview cache.
 const directFrames=new WeakMap();
-export function getPdfDirectPreview(job,page,allocate){
+export function getPdfDirectPreview(job,page,allocate,{shouldStop}={}){
  pdfPreviewSections(job.doc.sections??job.sections,page);
  let state=directFrames.get(job);
  if(!state){state={cache:new Map(),tail:Promise.resolve(),last:null};directFrames.set(job,state);}
@@ -51,7 +51,8 @@ export function getPdfDirectPreview(job,page,allocate){
  value.promise=state.tail.then(async()=>{
   if(directFrames.get(job)!==state||state.last!==value)return null;
   const canvases=allocate();
-  const pdf=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases);
+  const pdf=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,
+   {shouldStop:()=>directFrames.get(job)!==state||shouldStop?.()});
   return pdf?.direct?{pdf,canvases}:null;
  });
  state.tail=value.promise.then(frame=>{

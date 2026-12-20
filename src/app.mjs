@@ -1213,7 +1213,7 @@ function exportResult(j){
   if(!j.doc.renderComparison)return j.doc.export(j.imageSections);
   const key=j.sections.length+':'+(j.imageSections?.length??0);
   if(j.compareExport?.key!==key||j.compareExport?.repairs!==j.repairs){
-    const result={key,repairs:j.repairs,promise:j.doc.export(j.imageSections,j.repairs)};
+    const result={key,repairs:j.repairs,promise:j.doc.export(j.imageSections,j.repairs,null,null,{signal:running===j?halt?.signal:undefined})};
     j.compareExport=result;
     result.promise.catch(()=>{if(j.compareExport===result)j.compareExport=null;});
   }
@@ -1565,7 +1565,7 @@ async function runBatch(eligible){
     const last=j.doc.sections.length;
     const lanes=chooseImageLanes({pages:last-first+1,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
     $('progress').dataset.ocrLanes=String(lanes);
-    await scanImageGroups((from,to,deliver,stopped)=>scanImageRange(j,from,to,deliver,stopped),{
+    await scanImageGroups((from,to,deliver,stopped)=>scanImageRange(j,from,to,deliver,stopped,signal),{
       first,last,lanes,shouldStop:()=>signal.aborted,
       emit(index,data){
         $('progress').dataset.prefetchedImage=String(index);j.imageScanned=index;
@@ -1638,7 +1638,7 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
     paintJob.sections[page-1]=entry;
     if(figures)paintJob.imageSections[page-1]=figures;
     send('render');
-    const frame=await getPdfDirectPreview(paintJob,page,()=>[document.createElement('canvas'),document.createElement('canvas')]);
+    const frame=await getPdfDirectPreview(paintJob,page,()=>[document.createElement('canvas'),document.createElement('canvas')],{shouldStop:()=>ended});
     if(ended)return;
     performance.mark('sop-page-focus:paint-settled');
     if(!frame?.pdf?.nativeRegion?.placements?.length){send('unavailable');return;}
@@ -1990,14 +1990,14 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
 }
 $('go').onclick=()=>runBatch(jobs);
 $('stop').onclick=()=>{cancelled=true;publicCatalog.stopPending();halt?.abort();pendingImagePrefetch?.cancel();};
-async function scanImageRange(job,first,last,consume,stopped){
+async function scanImageRange(job,first,last,consume,stopped,signal){
  let worker;
  try{
   const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
   const run=(lo,hi)=>job.doc.scanIllustrations(async(c,mode)=>{
     worker??=await openOCR();
     return worker.recognize(c,mode);
-  },lo,hi,consume,stopped);
+  },lo,hi,consume,stopped,{signal});
   const reviewed=job.reviewedPhotoOnly;
   const wordmarks=job.reviewedWordmarks;
   if(!reusable&&!reviewed?.size&&!wordmarks?.size)return await run(first,last);
@@ -2100,7 +2100,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
     }
     for(let page=next;page<=last&&!cancelled;page+=4){
       status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
-      await scanImageRange(j,page,Math.min(page+3,last),consume,()=>cancelled);
+      await scanImageRange(j,page,Math.min(page+3,last),consume,()=>cancelled,halt?.signal);
     }
     if(focus)return focused;
     status('已辨識 '+j.imageSections.length+' / '+total+' 頁。已核對位置的圖字可原位顯示；辨識不清的部分保留原圖，仍待核對。');
