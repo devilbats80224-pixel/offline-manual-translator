@@ -40,3 +40,68 @@ test('this fast path does not reject legitimate Chinese repetition or convert an
  });
  assert.equal(r.verifiedContextualHeading,undefined,'adjacent known heading cannot change an entire instruction');
 });
+
+test('native maintenance objective renders the entire coordinated statement ahead of the model',async()=>{
+ const source='To PM the NX 7200 METAL ETCH promptly and effectively, while improving particle performance, tool recovery, and maximizing equipment uptime.';
+ const draft=await renderText(source,new Map(),async()=>source,{nativePageLines:['Objective:',source,'Inspection:']});
+ assert.deepEqual(draft,{text:'及時且有效地對 NX 7200 METAL ETCH 做預防保養，同時改善微粒控制與機台復機表現，並盡可能延長機台正常運轉時間。',caution:false,review:false,verifiedContextualHeading:true});
+ for(const [head,row,tail] of [
+  ['Instruction:',source,'Inspection:'],
+  ['Objective:',source.replace('maximizing','reducing'),'Inspection:'],
+  ['Objective:',source.replace('particle performance','pressure stability'),'Inspection:'],
+  ['Objective:',source.replace('NX 7200','NX 7200-2 / NX 7201'),'Inspection:'],
+  ['Objective:',source.replace('To PM','Do not PM'),'Inspection:'],
+  ['Objective:',source,'Objective:'],
+  ['Objective:',source,'Additional constraint: see step 8.'],
+ ]){
+   const result=await renderText(row,new Map(),async()=>row,{nativePageLines:[head,row,tail]});
+   assert.equal(result.verifiedContextualHeading,undefined,row);
+ }
+});
+
+test('explicit current same-scope manual objective correction wins over the built-in but not vice versa for auto cache',async()=>{
+ const {verifiedNativeMaintenanceObjective}=await import('../src/native-contextual-heading.mjs');
+ const {rememberCorrection,findScopedCorrection,fileCorrectionScope}=await import('../src/translation-memory.mjs');
+ const source='To PM the NX 7200 METAL ETCH promptly and effectively, while improving particle performance, tool recovery, and maximizing equipment uptime.';
+ const lines=['Objective:',source,'Inspection:'];
+ const scope=fileCorrectionScope('fab','a'.repeat(64));
+ const corrected='及時有效地完成 NX 7200 METAL ETCH 的預防保養，減少微粒、改善復機表現，並延長正常運轉時間。';
+ const entries=rememberCorrection([],{scope,source,translation:corrected});
+ const resolve=({scope,cached,entries})=>verifiedNativeMaintenanceObjective(source,lines,findScopedCorrection(entries,scope,source))?.text??cached;
+ const expected=(await renderText(source,new Map(),()=>{throw Error('model called');},{nativePageLines:lines})).text;
+ assert.equal(resolve({scope,cached:source,entries}),corrected);
+ assert.equal(resolve({scope,cached:source,entries:[]}),expected);
+ assert.equal(resolve({scope:fileCorrectionScope('fab','b'.repeat(64)),cached:'自動記憶裡不相干的舊稿。',entries}),expected);
+ const invalid=rememberCorrection([],{scope,source,translation:corrected.replace(' METAL ETCH','')});
+ assert.equal(resolve({scope,cached:source,entries:invalid}),expected);
+ const altered=corrected.replace('METAL ETCH','METAL ETCH-2');
+ assert.throws(()=>rememberCorrection([],{scope,source,translation:altered}));
+ assert.equal(verifiedNativeMaintenanceObjective(source,lines,altered).text,expected);
+});
+
+test('an imported objective correction must preserve every positive objective, not just the model and digits',async()=>{
+ const {verifiedNativeMaintenanceObjective}=await import('../src/native-contextual-heading.mjs');
+ const {rememberCorrection,findScopedCorrection,fileCorrectionScope,serializeCorrections,readCorrections}=await import('../src/translation-memory.mjs');
+ const model='NX 7200 METAL ETCH';
+ const source=`To PM the ${model} promptly and effectively, while improving particle performance, tool recovery, and maximizing equipment uptime.`;
+ const lines=['Objective:',source,'Inspection:'],scope=fileCorrectionScope('fab','a'.repeat(64));
+ const expected=verifiedNativeMaintenanceObjective(source,lines).text;
+ const complete=`有效且不延誤地完成 ${model} 的預防性維護，改善顆粒控制、加快設備恢復運轉，並提高機台可用率。`;
+ const byImport=text=>{
+  const entry={scope,source,translation:text};
+  const items=readCorrections(serializeCorrections(rememberCorrection([],entry)));
+  return verifiedNativeMaintenanceObjective(source,lines,findScopedCorrection(items,scope,source)).text;
+ };
+ assert.equal(byImport(complete),complete);
+ for(const bad of [
+  `${model} 的目的。`,
+  `及時有效地做 ${model} 預防保養。`,
+  complete.replace('有效且',''),complete.replace('不延誤地',''),
+  complete.replace('預防性',''),complete.replace('改善顆粒控制、',''),
+  complete.replace('加快設備恢復運轉，',''),complete.replace('，並提高機台可用率',''),
+  complete.replace('提高機台可用率','降低機台可用率'),
+  complete.replace('改善顆粒控制','不需改善顆粒控制'),
+  complete.replace('有效且','無效但'),
+  complete.replace('改善顆粒控制','改善 particle 顆粒控制'),
+ ])assert.equal(byImport(bad),expected,bad);
+});
