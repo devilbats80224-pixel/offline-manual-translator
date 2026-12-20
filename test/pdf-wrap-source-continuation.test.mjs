@@ -83,3 +83,24 @@ test('a centered chemical-use continuation is not inferred across columns or int
  const units=await extract([before,[tail,300],'The setup reduces processing delay while eliminating','CAUTION: Verify available materials.']);
  assert.equal(units.length,4);
 });
+
+test('the narrow exception cannot join a reagent line that extends into a right-hand column',async()=>{
+ const {isPdfEliminationContinuation}=await import('../src/pdf-grouping.mjs');
+ const box=(text,x,y,w)=>({text,x,y,w,h:12,styleRuns:[{fontName:'body'}]});
+ const initial=box('While improving particle performance and eliminating',84,415,426);
+ const tail='The use of H2O2, and reducing the amount of waste generated during operation.';
+ assert.equal(isPdfEliminationContinuation(initial,box(tail,84,402,540)),false);
+ assert.equal(isPdfEliminationContinuation(initial,box(tail,82,402,429)),true);
+ assert.equal(isPdfEliminationContinuation(initial,box(tail,148,402,298)),true);
+});
+
+test('the generic paragraph fallback also leaves a cross-column reagent line separate',async()=>{
+ const pdf=await PDFDocument.create(), page=pdf.addPage([900,760]);
+ const font=await pdf.embedFont(StandardFonts.Helvetica);
+ const first='While improving particle performance and eliminating';
+ const tail='The use of H2O2, and reducing the amount of waste generated during operation.';
+ page.drawText(first,{x:80,y:680,size:12,font});
+ page.drawText(tail,{x:80,y:666,size:12,font});
+ const model=await openLayout(new File([await pdf.save()],'synthetic-column-boundary.pdf'));
+ assert.deepEqual(model.sections[0].units.map(u=>u.text),[first,tail]);
+});

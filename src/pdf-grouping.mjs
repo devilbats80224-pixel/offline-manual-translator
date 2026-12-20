@@ -144,17 +144,26 @@ export const startsPdfIndependentRow=text=>/^(?:\d{1,3}(?:\.\d{1,3})*\.(?:\s|$)|
 // A centered paragraph's last line can be much narrower than adjacent lines.
 // Do not detach a reagent object from its elimination verb: translating the
 // object as an independent unit can reverse the intended operating meaning.
-export function isPdfEliminationContinuation(prior,next){
+function hasPdfEliminationContinuationWords(prior,next){
  const a=prior.text.trim(),b=next.text.trim();
+ return !startsPdfIndependentRow(a)&&/\b(?:eliminat(?:e|es|ing)|discontinu(?:e|es|ing)|avoid(?:s|ing)?)$/iu.test(a)
+  &&/^(?:the )?use of (?:H[2₂]O[2₂]|hydrogen peroxide|IPA|isopropyl alcohol|acetone)(?:[.!]?|,?\s+and\s+(?:reduc(?:e|es|ing)|improv(?:e|es|ing)|minimiz(?:e|es|ing))\b[^!?]{4,120}[.!]?)$/iu.test(b);
+}
+function staysWithinPdfEliminationColumn(prior,next){
+ const edgeSlop=Math.min(4,prior.h*.30);
+ return next.x>=prior.x-edgeSlop&&next.x+next.w<=prior.x+prior.w+edgeSlop;
+}
+// Do not let the permissive generic left-alignment fallback bypass the
+// horizontal column constraint for a recognized elimination pair.
+export function blocksPdfCrossColumnElimination(prior,next){
+ return hasPdfEliminationContinuationWords(prior,next)&&!staysWithinPdfEliminationColumn(prior,next);
+}
+export function isPdfEliminationContinuation(prior,next){
  const font=prior.styleRuns?.at(-1)?.fontName;
- if(!font||font!==next.styleRuns?.[0]?.fontName||startsPdfIndependentRow(a)||
-    !/\b(?:eliminat(?:e|es|ing)|discontinu(?:e|es|ing)|avoid(?:s|ing)?)$/iu.test(a)||
-    !/^(?:the )?use of (?:H[2₂]O[2₂]|hydrogen peroxide|IPA|isopropyl alcohol|acetone)(?:[.!]?|,?\s+and\s+(?:reduc(?:e|es|ing)|improv(?:e|es|ing)|minimiz(?:e|es|ing))\b[^!?]{4,120}[.!]?)$/iu.test(b))return false;
-// Keep the continuation within its existing line's horizontal extent,
-// or allow the same left alignment. Never cross another column.
+ if(!font||font!==next.styleRuns?.[0]?.fontName||
+    !hasPdfEliminationContinuationWords(prior,next)||!staysWithinPdfEliminationColumn(prior,next))return false;
  const dy=prior.y-next.y,left=Math.abs(prior.x-next.x)<=5;
- const centered=Math.abs((prior.x+prior.w/2)-(next.x+next.w/2))<=5
-  &&next.x>=prior.x&&next.x+next.w<=prior.x+prior.w;
+ const centered=Math.abs((prior.x+prior.w/2)-(next.x+next.w/2))<=5;
  return (left||centered)&&prior.w>=125&&next.w>=42&&Math.abs(prior.h-next.h)<=1.5
   &&dy>=prior.h*.82&&dy<=prior.h*1.44;
 }
