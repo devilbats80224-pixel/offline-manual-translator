@@ -3,8 +3,8 @@ import {createReadStream,statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {chromium} from '@playwright/test';
-import {PDFDocument,PDFDict,PDFName,StandardFonts,rgb,beginText,endText,setFontAndSize,
- setTextMatrix,setFillingColor,setStrokingColor,showText} from 'pdf-lib';
+import {PDFDocument,PDFDict,PDFName,PDFOperator,StandardFonts,rgb,beginText,endText,setFontAndSize,
+ setTextMatrix,setFillingColor,setStrokingColor,setCharacterSpacing,showText} from 'pdf-lib';
 import {materialListReading,siblingMaterialReading,syntheticMaterialList} from './controlled-material-list-fixture.mjs';
 
 const html=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html', size=statSync(html).size;
@@ -28,7 +28,7 @@ async function fixture(second,tag){
 // Native single-op labels sit on a raster-backed white field. Synthetic gray
 // control occupies only the caution rectangle and must never be overpainted.
 const paperRows=[334,292,250,208,166,124],cautionY=64,paperW=440,paperH=370;
-async function safetyFixture(gray){
+async function safetyFixture(gray,marked=false){
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
  const paper=await pdf.embedPng(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGP4DwYMEAoAU7oL9ZisIGcAAAAASUVORK5CYII=','base64'));
  const page=pdf.addPage([paperW,paperH]);
@@ -36,7 +36,19 @@ async function safetyFixture(gray){
  if(gray)page.drawRectangle({x:40,y:54,width:155,height:33,color:rgb(.79,.79,.79)});
  page.drawRectangle({x:310,y:62,width:40,height:32,color:rgb(.16,.5,.77)});
  const key=page.node.newFontDictionary(font.name,font.ref);
+ const cautionFont=marked?await pdf.embedFont(StandardFonts.HelveticaBold):null;
+ const cautionKey=cautionFont&&page.node.newFontDictionary(cautionFont.name,cautionFont.ref);
  for(const [s,y] of [...paperRows.map(y=>['Instructions',y]),['CAUTION',cautionY]]){
+  if(marked&&s==='CAUTION'){
+   // A distinct native font forces a separate dependency. This BDC/EMC
+   // group is a normal native PDF warning, not a directly injected draft.
+   page.pushOperators(beginText(),
+    PDFOperator.of('BDC',[PDFName.of('Artifact'),pdf.context.obj({})]),
+    setFillingColor(rgb(0,0,0)),setFontAndSize(cautionKey,1),setCharacterSpacing(-.0002),
+    setTextMatrix(14,0,0,14,54,y),showText(cautionFont.encodeText(s)),
+    PDFOperator.of('EMC',[]),endText());
+   continue;
+  }
   page.pushOperators(beginText(),setFontAndSize(key,14),setTextMatrix(1,0,0,1,54,y),
    setFillingColor(rgb(0,0,0)),setStrokingColor(rgb(0,0,0)),showText(font.encodeText(s)),endText());
  }
@@ -113,12 +125,12 @@ try{
   }
   await page.close();
  }
- async function inspectSafety(isGray){
-  const label=isGray?'native caution nonwhite negative':'native caution after five generic labels';
+ async function inspectSafety(isGray,marked=false){
+  const label=(marked?'Artifact BDC caution':'native caution')+(isGray?' nonwhite negative':' after five generic labels');
   phase=label+' read and propose';
   const page=await context.newPage();
   await page.goto(url,{timeout:90000});
-  await page.locator('#file').setInputFiles({name:'synthetic-paper-labels.pdf',mimeType:'application/pdf',buffer:await safetyFixture(isGray)});
+  await page.locator('#file').setInputFiles({name:'synthetic-paper-labels.pdf',mimeType:'application/pdf',buffer:await safetyFixture(isGray,marked)});
   await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
   const output=await page.locator('#results pre[data-side=translation]').first().textContent();
   assert.ok(output.includes('注意（CAUTION）'),'the reading draft must exist before testing placement');
@@ -203,6 +215,8 @@ try{
  await inspectMaterial('plainWater');
  await inspectSafety(false);
  await inspectSafety(true);
+ await inspectSafety(false,true);
+ await inspectSafety(true,true);
  await inspect(pair[0],'fresh packaged tab',true);
  await inspect(pair[1],'scope negative in distinct tab',false);
  await inspect(pair[2],'reopened packaged tab on distinct bytes',true);
