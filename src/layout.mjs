@@ -1,3 +1,4 @@
+import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {compactChamberMethodField} from './chamber-context.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
@@ -176,11 +177,13 @@ function presentation(buffer){
  };
 }
 export const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
-async function rasterWordmarkPixels(page,entry){
+const artworkLookupUnavailable=Symbol('artwork-unavailable');
+async function rasterWordmarkPixels(page,entry,artwork){
  const {name,width,height}=entry;
  const store=name.startsWith('g_')?page.commonObjs:page.objs;
- const image=await new Promise(resolve=>store.get(name,resolve));
- if(!image||image.width!==width||image.height!==height)return null;
+ const image=await artwork.read(store,name);
+ if(!image||artwork.stopped())return artworkLookupUnavailable;
+ if(image.width!==width||image.height!==height)return null;
  const count=width*height,c=document.createElement('canvas');
  c.width=width;c.height=height;
  try{
@@ -196,16 +199,18 @@ async function rasterWordmarkPixels(page,entry){
    } else return null;
    for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255)return null;
    const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',pixels));
+   if(artwork.stopped())return artworkLookupUnavailable;
    return {width,height,digest:Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('')};
  }finally{c.width=c.height=0;}
 }
-async function pageRasterWordmark(page,op,raster,native=[]){
+async function pageRasterWordmark(page,op,raster,native,artwork){
  if((page.rotate??0)!==0)return null;
  const candidates=namedUprightRasterPlacements(op,pdfjs.OPS).filter(x=>isRasterWordmarkSize(x.width,x.height));
  if(candidates.length!==1)return null;
  const entry=candidates[0],matches=raster.filter(box=>box.every((x,i)=>Math.abs(x-entry.anchor[i])<.01));
  if(matches.length!==1)return null;
- const asset=await rasterWordmarkPixels(page,entry);
+ const asset=await rasterWordmarkPixels(page,entry,artwork);
+ if(asset===artworkLookupUnavailable)return {...entry,unavailable:true};
  const approved=reviewedRasterWordmarkAsset(asset);
  if(!approved)return null;
  const tiles=verifiedRasterWordmark({asset,anchor:entry.anchor,occupied:[...native,...raster.filter(x=>x!==matches[0])]});
@@ -315,7 +320,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
   if(!allowOcr&&missing.length)throw Error('第 '+missing.join('、')+' 頁沒有可選文字。掃描頁先用公司核准的 OCR 轉成文字版再匯入；不會少翻頁面。');
   const hasEnglish=sections.some(x=>x.units.length);
   if(!hasEnglish&&(!allowOcr||!missing.length))throw Error('沒有可翻譯的英文文字。');
-  async function scanIllustrations(recognize,from,to,consume,shouldStop){
+  async function scanIllustrations(recognize,from,to,consume,shouldStop,{signal}={}){
+    const artwork=createOptionalPdfArtworkWait({signal,shouldStop});
     const scan=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
     try{
       const d=await scan.promise;
@@ -364,7 +370,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             }
           }finally{crop.width=crop.height=0;}
           if(!shouldStop()){
-            const nativeLogo=geometry.potentialWordmark?await pageRasterWordmark(page,await page.getOperatorList(),originals,geometry.text.map(previewTextBox)).catch(()=>null):null;
+            const artworkCandidate=geometry.potentialWordmark?await pageRasterWordmark(page,await page.getOperatorList(),originals,geometry.text.map(previewTextBox),artwork).catch(()=>null):null;
+            if(artwork.stopped())break;
+            const nativeLogo=artworkCandidate?.approved?artworkCandidate:null;
             const wordmark=nativeLogo?{source:nativeLogo.approved.source,translation:nativeLogo.approved.strips.map(x=>x.text).join('｜'),anchor:nativeLogo.anchor}:detectVendorWordmark(rows.map(r=>r.text??''));
             if(wordmark&&!nativeLogo){
               const phrases=[/wilshire/iu,/cleaning\s+critical\s+surfaces/iu];
@@ -456,7 +464,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
   const directSource=pdfDirectSourceSession({open:()=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))})});
   const closeComparison=()=>Promise.all([preview.close(),directSource.close()]);
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
-  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；旋轉頁、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null){
+  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；旋轉頁、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
+    const artwork=createOptionalPdfArtworkWait(artworkControl);
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const out=direct?null:await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     const overflow=[],layout=[];
@@ -508,18 +517,21 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         const photoRegions=geometry?.raster??rasterBounds(opList,pdfjs.OPS),vectorMarks=pdfVectorMarks(opList,pdfjs.OPS);
         const committedCaptions=[];
         let whiteProof,textFreeProof,renderedFontNames,annotationBoxes;
-        const nativeRaster=geometry?.potentialWordmark?await pageRasterWordmark(originalPage,opList,photoRegions,geometry.text.map(previewTextBox)).catch(()=>null):null;
+        const artworkCandidate=geometry?.potentialWordmark?await pageRasterWordmark(originalPage,opList,photoRegions,geometry.text.map(previewTextBox),artwork).catch(()=>null):null;
+        const nativeRaster=artworkCandidate?.approved?artworkCandidate:null;
+        const artworkDeferred=artworkCandidate?.unavailable===true;
+        const sameMissingMark=artworkDeferred&&mark?.every((n,i)=>Math.abs(n-artworkCandidate.anchor[i])<.5);
         const ownRaster=await verifiedRasterOnPage(nativeRaster).catch(()=>null);
         let wordmarkReplaced=false;
         if(nativeRaster){
-          if(ownRaster)wordmarkReplaced=await stampRasterWordmark(ownRaster);
+          if(ownRaster&&!artwork.stopped())wordmarkReplaced=await stampRasterWordmark(ownRaster);
           if(!wordmarkReplaced){
             const reviewed={page:s.p,state:'image-caption-unplaced',source:nativeRaster.approved.source,
               translation:nativeRaster.approved.strips.map(x=>x.text).join('｜'),anchor:nativeRaster.anchor,
               reason:'原位蓋底或完整字形未驗證；保留原圖，繁中見圖片中英對照。'};
             overflow.push(reviewed);layout.push(reviewed);
           }
-        } else {
+        } else if(!sameMissingMark&&!artwork.stopped()) {
           const replacement=mark&&(originalPage.rotate??0)===0&&
             photoRegions.filter(q=>q.every((n,i)=>Math.abs(n-mark[i])<.05)).length===1
             ?reviewedWordmarkPlacement(mark,notes?.verifiedWordmark):null;
@@ -584,7 +596,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             return true;
           }finally{c.width=c.height=0;}
         }
-        if(mark&&!nativeRaster&&!wordmarkReplaced){
+        if(artworkDeferred&&!artwork.stopped()){
+          const unresolved={page:s.p,state:'image-caption-unplaced',source:'原圖中的圖字',
+            anchor:artworkCandidate.anchor,reason:'無法在時間內驗證原圖；原圖保留，未計作原位翻譯。'};
+          overflow.push(unresolved);layout.push(unresolved);
+        }
+        if(mark&&!nativeRaster&&!sameMissingMark&&!wordmarkReplaced&&!artwork.stopped()){
           const textRegions=(geometry?.text??captureSourceTextGeometry((await originalPage.getTextContent()).items)).map(previewTextBox);
           const free=(originalPage.rotate??0)===0&&findCaptionSpace(mark,[...photoRegions,...textRegions],v,30);
           const {translation,lines,minPointSize}=vendorWordmarkCaption;
@@ -607,7 +624,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }else layout.push({page:s.p,state:'image-caption-unplaced',source:'Foamtec International wordmark',translation,reason:'原圖旁無安全留白，見圖片中英對照'});
         }
         async function verifiedRasterOnPage(placement){
-          if(!placement?.tiles)return null;
+          if(!placement?.tiles||artwork.stopped())return null;
           const snap=await getPageProof();if(!snap)return null;
           const canvas=document.createElement('canvas');
           canvas.width=snap.proof.width;canvas.height=snap.proof.height;
@@ -625,7 +642,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             if(!displayed)return null;
             // PDF.js renumbers image IDs between analysis and display. The
             // exact same source pixel identity must hold in the display list.
-            const displayedAsset=await rasterWordmarkPixels(originalPage,displayed);
+            const displayedAsset=await rasterWordmarkPixels(originalPage,displayed,artwork);
             if(displayedAsset?.digest!==placement.approved.digest)return null;
             const own=canvas.getContext('2d',{willReadFrequently:true});
             const clean=verifyRasterWordmarkBacking(placement.tiles,([l,b,r,t])=>{
