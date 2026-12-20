@@ -7,7 +7,7 @@ const options={maintenanceContext:true,nativePageLines:page};
 const a='7. Be sure to wipe every pump port, slit valve, and O-ring surface.';
 const b='8) Use a freshly IPA-saturated MiraWIPE® to wipe the upper reflector plate.';
 const source=a+' '+b;
-const target='7. 務必擦拭所有泵浦孔、狹縫閥和 O 型環表面。 8) 用剛以 IPA 浸透的 MiraWIPE® 高纖無塵布擦拭上方反射板。';
+const target='7. 務必擦拭所有泵浦孔、狹縫閥和 O 型環表面。 8) 用剛沾透 IPA 的 MiraWIPE® 高纖無塵布擦拭上方反射板。';
 
 test('the runtime resolves an alternate source form by approved roles before model and rechecks restored text',async()=>{
  const direct=resolveVerifiedWipeDraft(source,options);

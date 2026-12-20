@@ -7,7 +7,7 @@ import {verifiedAlignmentMarkLocation} from './alignment-mark-location-role.mjs'
 import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {visualInspectionWipeOrder,verifiedVisualInspectionWipeOrder} from './visual-inspection-wipe-order.mjs';
 import {verifiedWaferCassetteDescription} from './wafer-cassette-transfer-role.mjs';
-import {verifiedNativeHeading,verifiedNativeMaintenanceObjective} from './native-contextual-heading.mjs';
+import {verifiedNativeHeading,verifiedNativeMaintenanceObjective,verifiedNativeWetCleanPurpose,verifiedNativeManufacturerRecovery} from './native-contextual-heading.mjs';
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
@@ -308,6 +308,10 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(cassetteDescription!==null)return {text:cassetteDescription,caution:false,review:false};
   const objective=verifiedNativeMaintenanceObjective(source,nativePageLines);
   if(objective)return objective;
+  const wetCleanPurpose=verifiedNativeWetCleanPurpose(source,nativePageLines);
+  if(wetCleanPurpose)return wetCleanPurpose;
+  const nativeManufacturerRecovery=verifiedNativeManufacturerRecovery(source,nativePageLines);
+  if(nativeManufacturerRecovery)return nativeManufacturerRecovery;
   const scopedHeading=verifiedNativeHeading(source,nativePageLines);
   if(scopedHeading!==null)return {text:scopedHeading,caution:false,review:false,verifiedContextualHeading:true};
   if(/^[*•]\s*[A-Za-z]/u.test(fragment)
