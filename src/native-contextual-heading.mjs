@@ -53,6 +53,29 @@ export function readNativeDowntimeObjectiveModel(source){
  return source.match(/^to effectively PM the (APPLIED MATERIALS[®™]?\*? QUANTUM[®™]?(?: [–—-])? X[®™]? PROCESS CHAMBER) in a timely manner,? while improving particle performance, tool recovery,? and minimizing (?:tool|equipment) downtime\.?$/iu)?.[1]??null;
 }
 
+// A complete AMAT PM objective can describe particle control and recovery
+// without mentioning uptime, or describe a distinct etch/waste outcome.
+// Keep the approved equipment name and do not promote heading-only qualifiers.
+function verifiedNativeAmatPmObjective(row,all,i){
+ if(i<3||!/^VACUUM CHAMBER PM TECHNIQUE$/iu.test(all[i-3]))return null;
+ const title=all[i-2], flags='iu';
+ const match=(shape)=>new RegExp(shape,flags).exec(row);
+ const recovery=' while improving tool recovery and particle performance[.]?$';
+ const txz=match('^to effectively PM the (AMAT \\d{4} TxZ[®™]?) in a timely manner,'+recovery)?.[1];
+ const wxp=match('^to PM the (AMAT WXP BUFFER) in an effective and timely manner,'+recovery)?.[1];
+ const etch=match('^to effectively PM the (AMAT) ETCH in a timely manner, while helping to minimize particle issues, improve tool performance and reduce hazardous waste[.]?$')?.[1];
+ let text;
+ if(txz&&/^AMAT \d{4} TxZ[®™]?\*? CHAMBER$/iu.test(title)&&
+    title.replace(/\*? CHAMBER$/iu,'').toLowerCase()===txz.toLowerCase()){
+  text='及時且有效地對 '+txz+' 做預防保養，同時改善設備復機與微粒控制。';
+ }else if(wxp&&title.toLowerCase()===wxp.toLowerCase()){
+  text='及時且有效地對 '+wxp+' 做預防保養，同時改善設備復機與微粒控制。';
+ }else if(etch&&/^AMAT ETCHERS$/iu.test(title)){
+  text='及時且有效地對 '+etch+' 蝕刻設備做預防保養，幫助減少微粒問題、改善設備效能，並減少有害廢棄物。';
+ }
+ return text?{text,caution:false,review:false,verifiedContextualHeading:true,verifiedPmObjective:true}:null;
+}
+
 // Purpose prose, not a new maintenance step. Classify the complete native
 // block and its section boundaries; no model guess or adjacent-row merge.
 export function verifiedNativeMaintenanceObjective(source,lines,reviewedCorrection=null){
@@ -69,7 +92,7 @@ export function verifiedNativeMaintenanceObjective(source,lines,reviewedCorrecti
  const shape=/^to PM the ([A-Z]{2,8} [0-9]{2,5}(?:[A-Z])? METAL ETCH(?: CHAMBER)?|AMAT [0-9]{2,5}[A-Z]? TXZ[®™]? CHAMBER) (?:in an effective and timely manner|promptly and effectively),? while improving particle performance, tool recovery,? and maximi[sz](?:e|ing) (?:tool|equipment) uptime\.?$/iu;
  const uptimeModel=row.match(shape)?.[1],downtimeModel=readNativeDowntimeObjectiveModel(row);
  const sourceModel=uptimeModel??downtimeModel;
- if(!sourceModel)return null;
+ if(!sourceModel)return verifiedNativeAmatPmObjective(row,all,i);
  // Only the caller's checked exact, scoped correction enters this lane;
  // generated suggestions/cache values are never eligible for this override.
  const model=sourceModel.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&');
