@@ -1,8 +1,13 @@
 // Verify pixels locally using the versions pinned by the existing lockfile.
 // Receipts index full page captures, not a separate image for every row.
 import {createHash} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {dirname,join,sep} from 'node:path';
 import {createCanvas,loadImage} from '@napi-rs/canvas';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
+const require=createRequire(import.meta.url);
+const pdfjsRoot=dirname(require.resolve('pdfjs-dist/package.json'));
+const packaged=name=>join(pdfjsRoot,name)+sep;
 const pixelLimit=25_000_000;
 const finiteQuad=a=>Array.isArray(a)&&a.length===4&&a.every(Number.isFinite);
 const axisBox=b=>finiteQuad(b)&&b[2]>b[0]&&b[3]>b[1];
@@ -45,7 +50,8 @@ export async function pngPageCanvas(bytes){
  const canvas=createCanvas(image.width,image.height);canvas.getContext('2d').drawImage(image,0,0);return canvas;
 }
 export function openManualPdf(bytes){
- return getDocument({data:Uint8Array.from(bytes),useSystemFonts:false,disableFontFace:true,isEvalSupported:false,stopAtErrors:true});
+ return getDocument({data:Uint8Array.from(bytes),useSystemFonts:false,disableFontFace:true,isEvalSupported:false,stopAtErrors:true,useWorkerFetch:false,
+  standardFontDataUrl:packaged('standard_fonts'),cMapUrl:packaged('cmaps'),cMapPacked:true,wasmUrl:packaged('wasm')});
 }
 export async function renderReopenedPage(exportPage,sourcePage){
  assertSamePageBox(pageGeometry(sourcePage),pageGeometry(exportPage));

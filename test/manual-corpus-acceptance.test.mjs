@@ -77,27 +77,29 @@ test('CLI verifies independent approval, the exact receipt bytes, and local arti
   const {PDFDocument,rgb}=await import('pdf-lib');
   const {openManualPdf,manualCropSha,pageGeometry,renderReopenedPage}=await import('../scripts/manual-corpus-pixels.mjs');
   const copy=structuredClone(sample),inv=structuredClone(original);
-  const fixture=async y=>{
+  const fixture=async (y,width=70)=>{
    const f=await PDFDocument.create();
-   f.addPage([612,792]).drawRectangle({x:40,y,width:70,height:12,color:rgb(0,0,0)});
+   f.addPage([612,792]).drawRectangle({x:40,y,width,height:12,color:rgb(0,0,0)});
    return Buffer.from(await f.save());
   };
-  const ext=await fixture(652),wrong=await fixture(250),srcDigest=digest(ext);
-  writeFileSync(join(d,srcDigest+'.pdf'),ext);
+  const src=await fixture(650,55),ext=await fixture(652),wrong=await fixture(250),srcDigest=digest(src);
+  writeFileSync(join(d,srcDigest+'.pdf'),src);
   const row=copy.documents[0].rows[0],doc=inv.documents[0];
   doc.sourceSha=copy.documents[0].sourceSha=srcDigest;
   const pin=[{...cases[0],sourceSha:srcDigest}];
   const page=doc.inventory[0],sourceSlot=page.slots[0];
-  const originalJob=openManualPdf(ext),wrongJob=openManualPdf(wrong);
+  const originalJob=openManualPdf(src),exportJob=openManualPdf(ext),wrongJob=openManualPdf(wrong);
   const source=await (await originalJob.promise).getPage(1);
   const compare=await (await wrongJob.promise).getPage(1);
   page.geometry=pageGeometry(source);sourceSlot.rect=[20,645,120,680];
-  const goodRaster=await renderReopenedPage(source,source);
+  const sourceRaster=await renderReopenedPage(source,source);
+  const goodRaster=await renderReopenedPage(await (await exportJob.promise).getPage(1),source);
   const badRaster=await renderReopenedPage(compare,source);
   const asset=goodRaster.toBuffer('image/png'),badAsset=badRaster.toBuffer('image/png');
-  sourceSlot.sourceCropSha=manualCropSha(goodRaster,source,sourceSlot.rect);
-  sourceSlot.visibleCropSha=Object.fromEntries(row.visible.map(x=>[x.surface,sourceSlot.sourceCropSha]));
-  await Promise.all([originalJob.destroy(),wrongJob.destroy()]);
+  sourceSlot.sourceCropSha=manualCropSha(sourceRaster,source,sourceSlot.rect);
+  sourceSlot.visibleCropSha=Object.fromEntries(row.visible.map(x=>[x.surface,manualCropSha(goodRaster,source,sourceSlot.rect)]));
+  assert.notEqual(sourceSlot.sourceCropSha,sourceSlot.visibleCropSha.export);
+  await Promise.all([originalJob.destroy(),exportJob.destroy(),wrongJob.destroy()]);
   for(const x of row.visible){
    const pdf=x.surface==='export',bytes=pdf?ext:asset;
    x.artifact=digest(bytes);
@@ -122,6 +124,22 @@ test('CLI verifies independent approval, the exact receipt bytes, and local arti
   [proofSHA,p]=keep('proof.json',copy);
   [approvalSHA,a]=keep('approval.json',{catalogSHA,inventorySHA,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
   assert.equal(cli().status,0);
+  // Even if an approval mistakenly points the export to exactly the original
+  // crop, no translated row can pass with its original pixels untouched.
+  const exportRow=row.visible.find(x=>x.surface==='export');
+  const savedSource=sourceSlot.visibleCropSha.export;
+  const savedExport=exportRow.artifact;
+  exportRow.artifact=srcDigest;
+  sourceSlot.visibleCropSha.export=sourceSlot.sourceCropSha;
+  const [unchangedInvSha]=keep('inventory.json',inv);
+  [proofSHA,p]=keep('proof.json',copy);
+  [approvalSHA,a]=keep('approval.json',{catalogSHA,inventorySHA:unchangedInvSha,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
+  assert.ok(JSON.parse(cli().stdout).failures.some(x=>x.code==='artifact-placement-mismatch'&&x.surface==='export'));
+  exportRow.artifact=savedExport;
+  sourceSlot.visibleCropSha.export=savedSource;
+  keep('inventory.json',inv);
+  [proofSHA,p]=keep('proof.json',copy);
+  [approvalSHA,a]=keep('approval.json',{catalogSHA,inventorySHA,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
   writeFileSync(join(d,digest(ext)+'.pdf'),'%PDF-stale');
   const stale=cli();assert.equal(stale.status,1);
   assert.match(stale.stdout,/artifact-unverified/u);

@@ -212,7 +212,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
          for(const item of asArray(row?.visible)){
           if(!surfaces.includes(item.surface)||!verifyArtifact(item.artifact,item.surface,source.id))continue;
           const approved=slot.visibleCropSha?.[item.surface];
-          if(!nonzeroSha(approved))continue;
+          if(!nonzeroSha(approved)||(item.surface==='export'&&slot.type==='translate'&&approved===slot.sourceCropSha))continue;
           try{
            const ext=item.surface==='export'?'.pdf':'.png';
            const k=item.artifact+ext;
