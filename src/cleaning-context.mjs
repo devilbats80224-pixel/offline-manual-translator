@@ -161,6 +161,9 @@ export function renderCleaningProcedure(input){
  const loose=input.match(/^after vacuuming the chamber, wipe it with (?:a |the )?lightly dampened (UltraSOLV[®™]?) sponge to remove loose (particles|residue)$/iu);
  if(loose)return '先把腔室吸塵，再用微濕的 '+loose[1]+' 海綿墊擦拭，清掉鬆脫的'+(/^particles$/iu.test(loose[2])?'微粒':'殘留物')+'。';
 
+ // The two printed 360-grit belt SKUs are distinct; never normalize the W.
+ const attachBelt=input.match(/^put (HT4536DW?-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen),? and (?:proceed to )?scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
+ if(attachBelt)return '把 '+attachBelt[1]+' 360 號鑽石研磨帶（'+attachBelt[2]+'）套在 '+attachBelt[3]+' 清潔筆（'+attachBelt[4]+'）上，再刷洗除氣腔室（'+attachBelt[5]+'）各處的邊緣和狹窄角落。';
  const pen=input.match(/^put (HT4536DW-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen) and,? using the same technique as (Diamond ScrubPAD[®™]?),? scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
  if(pen)return '把 '+pen[1]+' 360 號鑽石研磨帶（'+pen[2]+'）套在 '+pen[3]+' 筆身（'+pen[4]+'）上。照前面用鑽石研磨墊（'+pen[5]+'）的方式，握住筆身，用研磨帶那一端刷洗除氣腔室（'+pen[6]+'）各處的邊緣和狹窄角落。';
  const pads=input.match(/^carefully place \(?(\d{1,2})\)? to \(?(\d{1,2})\)? standard fab wipers underneath (?:the )?(Degas Heater Assembly) to capture any excess moisture$/iu);
