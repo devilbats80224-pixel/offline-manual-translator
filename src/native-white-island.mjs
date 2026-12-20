@@ -1,25 +1,47 @@
 // Only a single native black label, emitted by one directly bound PDF text
 // operation. The raster's bounding rectangle is never sufficient evidence.
-export function nativeBlackLabelOp(source,box,items,list,ops){
+export function nativeBlackLabelOp(source,box,items,list,ops,{reading}={}){
  if(!/^[A-Za-z]{3,24}$/u.test(source)||![box.x,box.y,box.w,box.h].every(Number.isFinite))return null;
  const eq=(a,b)=>Number.isFinite(a)&&Math.abs(a-b)<.05;
  const same=items.filter(i=>i.str===source&&i.dir==='ltr'&&i.transform?.length===6&&
    eq(i.width,box.w)&&eq(i.height,box.h)&&eq(i.transform[4],box.x)&&eq(i.transform[5],box.y));
  if(same.length!==1)return null;
  const found=[],{fnArray:f,argsArray:a}=list;
+ const safety=isNativePaperSafetyLabel(source,reading);
+ let topLevel=true,fillMode=true;const saved=[];
+ const matches=(matrix,size)=>{
+  const t=same[0].transform;
+  return matrix?.length===6&&size>0&&eq(matrix[1],0)&&eq(matrix[2],0)&&matrix[0]>0&&matrix[3]>0&&
+   eq(matrix[0]*size,t[0])&&eq(t[1],0)&&eq(t[2],0)&&eq(matrix[3]*size,t[3])&&
+   eq(matrix[4],t[4])&&eq(matrix[5],t[5]);
+ };
  for(let i=0;i<f.length;i++){
-  if(f[i]!==ops.showText||f[i+1]!==ops.endText||!Array.isArray(a[i]?.[0])||
-    a[i][0].map(g=>g?.unicode??'').join('')!==source)continue;
+  if(safety){
+   if(f[i]===ops.save||f[i]===ops.paintFormXObjectBegin){saved.push([topLevel,fillMode]);if(f[i]===ops.paintFormXObjectBegin)topLevel=false;}
+   else if(f[i]===ops.restore||f[i]===ops.paintFormXObjectEnd){[topLevel,fillMode]=saved.pop()??[false,false];}
+   else if(f[i]===ops.transform)topLevel=false;
+   else if(f[i]===ops.setTextRenderingMode)fillMode=a[i]?.[0]===0;
+  }
+  if(f[i]!==ops.showText||!Array.isArray(a[i]?.[0])||a[i][0].map(g=>g?.unicode??'').join('')!==source)continue;
+  // Some generators wrap a single visible safety heading in an Artifact.
+  // Bind this exact black-fill form only. The writer still requires a
+  // full-page no-collateral delta and a fully blank opaque backing.
+  if(safety&&topLevel&&fillMode&&f[i-7]===ops.beginText&&f[i-6]===ops.beginMarkedContentProps&&
+     a[i-6]?.[0]==='Artifact'&&a[i-6]?.[1]==null&&f[i-5]===ops.setFillRGBColor&&a[i-5]?.[0]==='#000000'&&
+     f[i-4]===ops.dependency&&a[i-4]?.length===1&&a[i-4][0]===a[i-3]?.[0]&&typeof a[i-3]?.[0]==='string'&&
+     f[i-3]===ops.setFont&&a[i-3]?.[1]===1&&f[i-2]===ops.setCharSpacing&&
+     Number.isFinite(a[i-2]?.[0])&&Math.abs(a[i-2][0])<=.001&&f[i-1]===ops.setTextMatrix&&
+     f[i+1]===ops.endMarkedContent&&f[i+2]===ops.endText&&matches(a[i-1]?.[0],1)){
+   found.push(i);continue;
+  }
+  if(f[i+1]!==ops.endText)continue;
   let j=i-1,black=false,valid=true;
   for(;j>=i-5&&[ops.setFillRGBColor,ops.setStrokeRGBColor].includes(f[j]);j--){
    if(a[j]?.[0]!=='#000000'){valid=false;break;}
    if(f[j]===ops.setFillRGBColor)black=true;
   }
   if(!valid||!black||f[j]!==ops.setTextMatrix||f[j-1]!==ops.setFont||f[j-2]!==ops.beginText)continue;
-  const m=a[j]?.[0],size=a[j-1]?.[1],t=same[0].transform;
-  if(m?.length!==6||!(size>0)||!eq(m[1],0)||!eq(m[2],0)||!(m[0]>0)||!(m[3]>0)||
-    !eq(m[0]*size,t[0])||!eq(t[1],0)||!eq(t[2],0)||!eq(m[3]*size,t[3])||
-    !eq(m[4],t[4])||!eq(m[5],t[5]))continue;
+  if(!matches(a[j]?.[0],a[j-1]?.[1]))continue;
   found.push(i);
  }
  return found.length===1?found[0]:null;
