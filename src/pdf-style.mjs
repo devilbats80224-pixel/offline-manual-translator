@@ -1,3 +1,4 @@
+import {nativeMiraWipeBom} from './supply-labels.mjs';
 // Derive the foreground from pixels actually erased by suppressing glyph
 // painting, not from a white-background assumption. Vector highlights,
 // rules, fills and images remain in the text-free render.
@@ -444,4 +445,73 @@ export function pdfNativePathKnockoutProof(readBefore,readAfter,width,height,x,y
 // Keep verification and the tile projection in the same native page space.
 export function pdfProvedNativeMarkInTile(rect,left,bottom,scale,pixelHeight){
  return [(rect.x-left)*scale,pixelHeight-(rect.y+rect.height-bottom)*scale,rect.width*scale,rect.height*scale];
+}
+
+// A producer may merge the mixed-color quantity/identifier into the same
+// PDF.js text item as a black product name. A thin prefix underline and its
+// exact native following glyph sequence give the description's real gutter.
+// This plan never moves either SKU fragment, its decoration or the raised mark.
+export function pdfNativeNamedSupplyTail(operators,ops,marks,items,box,source,translation,font){
+ const row=source.match(/^([•●]\s*\(\d{1,4}\)\s+)([A-Z]{2,8}\d[A-Z0-9]*(-[A-Z0-9]+))\s+(MiraWIPE)(®)$/u);
+ if(!row||translation!==nativeMiraWipeBom(source)||
+    font?.vertical!==false||font?.isType3Font!==false||
+    ![.001,0,0,.001,0,0].every((x,i)=>font?.fontMatrix?.[i]===x))return null;
+ const [,lead,code,suffix,brand,raised]=row;
+ const core=lead.replace(/^[•●]\s*/u,'')+code+' '+brand;
+ const [baseline,match]=[box.y,items.filter(v=>v.str===core&&Math.abs((v.transform?.[5]??-1000)-box.y)<.15)];
+ if(match.length!==1)return null;
+ const main=match[0],near=(a,b,d=.15)=>Math.abs(a-b)<=d;
+ const candidates=marks.filter(m=>m.boundSku?.code===code.slice(0,-suffix.length)&&near(m.boundSku.baseY,baseline)&&Number.isInteger(m.pathIndex));
+ if(candidates.length!==1)return null;
+ const mark=candidates[0],i=mark.pathIndex,{fnArray,argsArray}=operators;
+ const sequence=['constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText',
+  'setTextMatrix','setCharSpacing','setWordSpacing','showText'];
+ if(!sequence.every((op,j)=>fnArray[i+j]===ops[op])||argsArray[i+3]?.[0]!=='#000000'||
+    argsArray[i+8]?.[0]!==0||argsArray[i+9]?.[0]!==0)return null;
+ const tail=argsArray[i+2]?.[0],sup=argsArray[i+7]?.[0],glyphs=argsArray[i+6]?.[0],brandMark=argsArray[i+10]?.[0];
+ const charGap=argsArray[i+4]?.[0],wordGap=argsArray[i+5]?.[0];
+ const flat=m=>m?.length===6&&m[0]===m[3]&&m[0]>0&&m[1]===0&&m[2]===0&&[...m].every(Number.isFinite);
+ const chars=g=>g?.map?.(x=>typeof x==='number'?'':x.unicode).join('');
+ if(!flat(tail)||!flat(sup)||!near(tail[0],main.transform[0],.02)||!near(tail[5],baseline)||
+    !near(tail[4],mark.box[2],.25)||sup[0]>=tail[0]*.85||
+    !(sup[5]-tail[5]>2&&sup[5]-tail[5]<tail[0]*.7)||
+    !Number.isFinite(charGap)||!Number.isFinite(wordGap)||Math.abs(charGap)>.002||Math.abs(wordGap)>.004||
+    chars(glyphs)!==suffix+' '+brand||chars(brandMark)!==raised||brandMark.length!==1||
+    glyphs.some(g=>typeof g==='number'?!Number.isFinite(g)||Math.abs(g)>45:!Number.isFinite(g.width)||g.width<=0))return null;
+ const raisedItems=items.filter(v=>v.str===raised&&v.fontName===main.fontName&&near(v.transform?.[4],sup[4])&&near(v.transform?.[5],sup[5]));
+ if(raisedItems.length!==1||!near(raisedItems[0].transform[0],sup[0],.02))return null;
+ const advance=chunk=>chunk.reduce((n,g)=>n+(typeof g==='number'?-g/1000:g.width/1000+charGap+(g.isSpace?wordGap:0)),0)*tail[0];
+ const count=suffix.length;
+ if(glyphs.slice(0,count+1).some(g=>typeof g==='number')||!glyphs[count].isSpace)return null;
+ const left=tail[4]+advance(glyphs.slice(0,count))+advance([glyphs[count]])*.5;
+ const markRun=raisedItems[0],edge=markRun.transform[4]+markRun.width;
+ const right=edge+.55;
+ if(!near(tail[4]+advance(glyphs),sup[4],.6)||!near(main.transform[4]+main.width,sup[4],.4)||
+    right-left<35||right-left>85||right>box.x+box.w+.7||left<mark.box[2]+2)return null;
+ const bodyTop=baseline+tail[0]*.91;
+ const rect=[left,baseline-tail[0]*.21,right,Math.max(bodyTop,sup[5]+sup[0]*1.03+.25)];
+ if(items.some(r=>{
+   if(r===main||r===raisedItems[0]||!r.str?.trim())return false;
+   const [x,y]=r.transform.slice(4),h=r.height;
+   return Math.min(rect[2],x+r.width+.15)>Math.max(rect[0],x-.15)&&
+     Math.min(bodyTop,y+h)>Math.max(rect[1],y-h*.22);
+ }))return null;
+ return {rect,bodyRight:sup[4]-.45,paint:'高纖無塵布',code,baseline,operators:[i+6,i+10]};
+}
+
+// Both identified brand operators must leave exact blank paper in the crop.
+// No surrounding/native glyph, colored object or clipped stroke can be erased.
+export function pdfNativeSupplyPaperProof(normal,paper,knockout,w,h){
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<2||h<2||w*h>10000||
+    normal?.length!==w*h*4||paper?.length!==normal.length||knockout?.length!==normal.length)return false;
+ let replaced=0;
+ for(let i=0;i<normal.length;i+=4){
+  if(normal[i+3]!==255||![0,1,2,3].every(j=>paper[i+j]===255&&knockout[i+j]===255))return false;
+  const [r,g,b]=normal.subarray(i,i+3);
+  if(r===255&&g===255&&b===255)continue;
+  const x=i/4%w,y=Math.floor(i/4/w);
+  if(!x||x===w-1||!y||y===h-1||Math.max(r,g,b)-Math.min(r,g,b)>26)return false;
+  replaced++;
+ }
+ return replaced>=12&&replaced<w*h*.55;
 }

@@ -118,8 +118,15 @@ export function preferredVerifiedUltraSolvRow(source,translation){
  const names=nativeUltraSolvBom(source);
  return names&&(translation===names.full||translation===names.compact)?names.compact:null;
 }
+// This closed counted BOM label is displayed by function, not by brand.
+export function nativeMiraWipeBom(source){
+ const row=source.match(/^([•●]\s*\(\d{1,4}\)\s+)([A-Z]{2,8}\d[A-Z0-9]*-[A-Z0-9]+)\s+MiraWIPE®$/u);
+ return row?row[1]+row[2]+' 高纖無塵布':null;
+}
 export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
+ const wipe=nativeMiraWipeBom(t);
+ if(wipe)return wipe;
  const native=resolveNativeUltraSolvBom(t);
  if(native)return native.draft.text;
  const tip=diamondScrubTipSupply(t);
