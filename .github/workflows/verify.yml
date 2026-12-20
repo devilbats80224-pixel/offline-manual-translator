@@ -114,7 +114,7 @@ jobs:
       - name: Run cold Office files, lite and paired PDF previews
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
-        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
+        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
       - name: Run cold canonical PDF reuse and bounded recovery
         id: browser
         if: matrix.lane == 'all' || matrix.lane == 'render'

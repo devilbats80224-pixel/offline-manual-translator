@@ -89,3 +89,33 @@ function degasMaintenanceWording(source){
  for(const [pattern,translation] of degasMaintenance)if(pattern.test(source))return translation;
  return null;
 }
+
+// Closed equipment list under the native component-field key. Do not supply
+// a part description from another field or infer a pump type from "Turbo".
+const componentLabels=new Map([
+ ['chamber','Chamber'],['pump port','抽氣口'],['turbo tunnel','Turbo 通道'],['slit valve','狹縫閥'],
+]);
+export function readChamberComponentField(source,nativePageLines){
+ if(!Array.isArray(nativePageLines))return null;
+ const norm=value=>typeof value==='string'?value.trim().replace(/\s+/gu,' ').toLowerCase():'';
+ const lines=nativePageLines.map(norm),row=norm(source);
+ const key=/^(?:vacuum|process) chamber components\s*:$/u;
+ const keys=lines.flatMap((s,i)=>key.test(s)?[i]:[]);
+ if(keys.length!==1||lines[keys[0]+1]!==row||lines.filter(s=>s===row).length!==1)return null;
+ const tail=row.match(/(?:\s*\.){3,6}$/u);
+ const names=(tail?row.slice(0,tail.index):row).split(/\s*,\s*/u);
+ if(names.length<2||names.length>componentLabels.size||new Set(names).size!==names.length||
+    names.some(x=>!componentLabels.has(x)))return null;
+ return names.map(x=>componentLabels.get(x)).join('、')+(tail?'……':'');
+}
+
+// A typed field is page-local, not a reusable source-only text-cache entry.
+export function resolveChamberComponentDraft(source,nativePageLines,reviewedCorrection=null){
+ const canonical=readChamberComponentField(source,nativePageLines);
+ if(!canonical)return null;
+ const listKey=x=>x.replace(/\s+/gu,'').replace(/[,，；;]/gu,'、').replace(/(?:\.{3,6}|…{1,2})$/u,'……');
+ // Match the entire list, not a substring: every approved physical name,
+ // printed ordering and the source's continuation marker must survive.
+ const manual=typeof reviewedCorrection==='string'&&listKey(reviewedCorrection)===listKey(canonical);
+ return {draft:{text:manual?reviewedCorrection:canonical,review:false,caution:false},manual};
+}
