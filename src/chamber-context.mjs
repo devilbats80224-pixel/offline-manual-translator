@@ -62,6 +62,8 @@ const degasMaintenance=[
  [/^during final wipe procedure of pm, use ht1511fc miraswabs®? saturated with ipa and wipe deposition out of all the hard to reach areas, concentrating on the grooves on the top of the heater assembly$/iu,'保養的最後一道擦拭：用浸透異丙醇（IPA）的 HT1511FC MiraSWABS® 清潔棒，擦掉難以觸及處的沉積物，重點是加熱器總成上方的溝槽。'],
  [/^place an ipa saturated mirawipe®? underneath the heater, then remove the ht4536dw-1 scrubbelt®? from the ftpen-1 scrubwright™? pen and using the pen as a tool on top of the mirawipe®?, wipe underneath the degas heater the best you can$/iu,'把浸透異丙醇（IPA）的 MiraWIPE® 放到加熱器下方。從 FTPEN-1 ScrubWRIGHT™ 清潔筆拆下 HT4536DW-1 研磨帶，再用筆身帶動擦拭布，盡量擦拭除氣加熱器下方。'],
 
+ [/^replace (?:the )?degas chamber cool ring by following amat[’']s recommended cool ring replacement procedure$/iu,'依照 AMAT 建議的冷卻環更換程序，更換除氣腔室的冷卻環。'],
+
  [/^ensure to concentrate on removing the heavy build[ -]?up along the edges of the degas heater$/iu,'重點刷除除氣加熱器邊緣厚積的沉積物。'],
  [/^ensure to target all areas within (?:the )?chamber above (?:the )?heater assembly$/iu,'務必清潔加熱器總成上方的所有腔室區域。'],
  [/^ensure to reach into the slit valve and scrub the top and bottom areas of this region$/iu,'要伸進狹縫閥（Slit Valve），刷洗這個區域的上、下兩側。'],
@@ -80,6 +82,10 @@ const degasMaintenance=[
  [/^particles removed by using ht4790 ultrasolv®? foam wiper on surface of (?:the )?heater assembly$/iu,'用 HT4790 UltraSOLV® 泡棉擦拭片從加熱器總成表面擦下的微粒。'],
 ];
 function degasMaintenanceWording(source){
+ // Match the repeated holder and cloth explicitly; no brand, liquid or
+ // alternate belt may be imported from a nearby instruction.
+ const underHeater=source.match(/^place an IPA[ -]saturated (MiraWIPE[®™]?) underneath (?:the )?heater, then remove (?:the )?(HT4536DW-1) (ScrubBELT[®™]?) from (?:the )?(FTPEN-1) and using (?:the )?\4 as a tool on top of (?:the )?\1, wipe underneath (?:the )?(Degas Heater) the best you can$/iu);
+ if(underHeater)return '將浸透異丙醇（IPA）的 '+underHeater[1]+' 高纖無塵布放在加熱器下方，從 '+underHeater[4]+' 拆下 '+underHeater[2]+' 研磨帶（'+underHeater[3]+'），再用 '+underHeater[4]+' 壓在布上帶動擦拭，盡量擦拭除氣加熱器下方。';
  for(const [pattern,translation] of degasMaintenance)if(pattern.test(source))return translation;
  return null;
 }
