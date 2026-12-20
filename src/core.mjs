@@ -1,3 +1,4 @@
+import {readVerifiedAbrasivePreparation} from './cleaning-context.mjs';
 import {approvedBrandTerm,readApprovedBrandText,withApprovedBrandTerms} from './approved-consumable-brands.mjs';
 import {approvedEtchEquipmentTerm, readApprovedEtchCaption, withEtchEquipmentTerms} from './etch-equipment-terms.mjs';
 import {resolveWipeActionRelationship} from './wipe-action-roles.mjs';
@@ -262,6 +263,10 @@ function retrySentenceCase(input,spans){
  });
  return changed>=3&&candidate!==input?candidate:null;
 }
+export function resolveVerifiedAbrasiveBathDraft(source,{nativePageLines=null}={}){
+ const result=readVerifiedAbrasivePreparation(source,nativePageLines);
+ return result?{...result,review:false,verifiedProcedure:true}:null;
+}
 export function resolveVerifiedWipeDraft(source,{nativePageLines=null,maintenanceContext=false}={}){
  const result=resolveWipeActionRelationship(source,nativePageLines);
  return result&&!translationIssues(source,result.text,maintenanceContext).length?
@@ -278,6 +283,8 @@ function sourceBoundPtxCaption(source,digest,page,nativePageLines){
   return {text:'圖 1：沾有濕沉積物的研磨墊。',caution:false,review:false,verifiedProcedure:true};
 }
 export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null}={}) {
+  const abrasiveBath=resolveVerifiedAbrasiveBathDraft(source,{nativePageLines});
+  if(abrasiveBath)return abrasiveBath;
   const reviewedCaption=sourceBoundPtxCaption(source,documentDigest,sourcePage,nativePageLines);
   if(reviewedCaption)return reviewedCaption;
   const etchCaption=readApprovedEtchCaption(source);
