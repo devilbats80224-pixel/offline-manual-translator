@@ -63,3 +63,23 @@ test('do not regroup a section boundary, new list item or other column',async()=
  assert.equal(units.length,6);
  assert.ok(units.every(u=>u.boxes.length===1));
 });
+
+test('a centered purpose paragraph carries the governing elimination verb to its narrower reagent continuation',async()=>{
+ const pdf=await PDFDocument.create(), page=pdf.addPage([640,760]);
+ const font=await pdf.embedFont(StandardFonts.Helvetica);
+ const lines=[
+   'To effectively PM the AMAT ENDURA® CVD / PVD Lid in a timely manner,',
+   'while improving particle performance and eliminating',
+   'the use of H2O2.',
+ ];
+ for(const [i,text] of lines.entries())page.drawText(text,{x:320-font.widthOfTextAtSize(text,12)/2,y:680-14*i,size:12,font});
+ const model=await openLayout(new File([await pdf.save()],'synthetic-purpose.pdf'));
+ assert.ok(model.sections[0].units.some(u=>/eliminating the use of H2O2\./u.test(u.text)&&u.boxes.length>=2));
+});
+
+test('a centered chemical-use continuation is not inferred across columns or intervening headings',async()=>{
+ const before='The change improves cleaning throughput while eliminating';
+ const tail='The use of H2O2 will be recorded.';
+ const units=await extract([before,[tail,300],'The setup reduces processing delay while eliminating','CAUTION: Verify available materials.']);
+ assert.equal(units.length,4);
+});

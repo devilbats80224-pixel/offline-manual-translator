@@ -141,6 +141,24 @@ export function isPdfTechnicalPhraseContinuation(prior,next){
 export const startsPdfIndependentRow=text=>/^(?:\d{1,3}(?:\.\d{1,3})*\.(?:\s|$)|[A-Z][.)]\s|[•●])/u.test(text.trim())
   ||/^(?:step|note|fig(?:ure)?|warning|caution|danger)\b/iu.test(text.trim());
 
+// A centered paragraph's last line can be much narrower than adjacent lines.
+// Do not detach a reagent object from its elimination verb: translating the
+// object as an independent unit can reverse the intended operating meaning.
+export function isPdfEliminationContinuation(prior,next){
+ const a=prior.text.trim(),b=next.text.trim();
+ const font=prior.styleRuns?.at(-1)?.fontName;
+ if(!font||font!==next.styleRuns?.[0]?.fontName||startsPdfIndependentRow(a)||
+    !/\b(?:eliminat(?:e|es|ing)|discontinu(?:e|es|ing)|avoid(?:s|ing)?)$/iu.test(a)||
+    !/^(?:the )?use of (?:H[2₂]O[2₂]|hydrogen peroxide|IPA|isopropyl alcohol|acetone)(?:[.!]?|,?\s+and\s+(?:reduc(?:e|es|ing)|improv(?:e|es|ing)|minimiz(?:e|es|ing))\b[^!?]{4,120}[.!]?)$/iu.test(b))return false;
+// Keep the continuation within its existing line's horizontal extent,
+// or allow the same left alignment. Never cross another column.
+ const dy=prior.y-next.y,left=Math.abs(prior.x-next.x)<=5;
+ const centered=Math.abs((prior.x+prior.w/2)-(next.x+next.w/2))<=5
+  &&next.x>=prior.x&&next.x+next.w<=prior.x+prior.w;
+ return (left||centered)&&prior.w>=125&&next.w>=42&&Math.abs(prior.h-next.h)<=1.5
+  &&dy>=prior.h*.82&&dy<=prior.h*1.44;
+}
+
 export function isPdfUnfinishedClauseContinuation(prior,next,count){
  const before=prior.text.trim(),after=next.text.trim();
  const dy=prior.y-next.y,dx=next.x-prior.x;
