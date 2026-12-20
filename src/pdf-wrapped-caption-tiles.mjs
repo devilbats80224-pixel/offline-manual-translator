@@ -32,7 +32,11 @@ export function verifiedTwoCaptionTiles({original,withoutText,withoutTextOrUnder
    if(vector||x<=tile.l||x>=tile.r-1||y<=tile.t||y>=tile.b-1)return null;
    targetInk[k]++;
   }
-  if(!sourceChange&&!alpha)continue; // Keep untouched pixels and the native vector visible.
+  // Once BOTH bounded slots and every backing pixel are proved, cover both
+  // whole slots. PDFKit and PDF.js do not antialias the same native glyph
+  // footprint, so an ink-only mask exposes old edge pixels on export.
+  // A source-only render retains the independently proved underline;
+  // the gap and all pixels beyond both slots remain strictly transparent.
   const z=((y-t)*w+x-l)*4;
   for(let c=0;c<3;c++)out[z+c]=Math.round(withoutText[i+c]*(1-alpha)+tile.ink[j+c]*alpha);
   out[z+3]=255;

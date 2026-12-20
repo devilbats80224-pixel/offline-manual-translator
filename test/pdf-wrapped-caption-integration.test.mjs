@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {PDFDocument,PDFName,PDFOperator,StandardFonts,beginText,endText,showText,
+import {PDFDocument,PDFName,PDFOperator,PDFArray,PDFRawStream,decodePDFRawStream,StandardFonts,beginText,endText,showText,
  setTextMatrix,setFontAndSize,moveText,rectangle,fill,setFillingRgbColor} from 'pdf-lib';
 import {createCanvas} from '@napi-rs/canvas';
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
 import {registerHooks} from 'node:module';
 
 const hooks=registerHooks({load(url,c,next){
@@ -39,6 +42,58 @@ function browserCanvas(w,h){
  c.toBlob=(callback)=>callback(new Blob([c.toBuffer('image/png')],{type:'image/png'}));
  return c;
 }
+
+// Independent acceptance oracle for the generated fixture only: remove the
+// five known literal caption draws from a copy, leaving all geometry, styling,
+// rules and the app export stamp unchanged. Both files must look identical in
+// PDFKit; a sparse PDF.js footprint can leave mismatched native glyph edges.
+async function pdfKitCaptionKnockout(actual){
+ const d=await PDFDocument.load(actual),node=d.getPage(0).node;
+ const contents=node.Contents();
+ assert.ok(contents instanceof PDFArray);
+ let removed=0;
+ const glyphs=new Set(['Fig 12b',': ','CLEANED',' actuator','piston'].map(t=>Buffer.from(t,'ascii').toString('hex').toUpperCase()));
+ for(let i=0;i<contents.size();i++){
+  const stream=d.context.lookup(contents.get(i));
+  if(!(stream instanceof PDFRawStream))continue;
+  const before=Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1');
+  const after=before.replace(/<([0-9a-f]+)> Tj/giu,(op,hex)=>{
+   if(!glyphs.has(hex.toUpperCase()))return op;
+   removed++;return '<> Tj';
+  });
+  if(before!==after)contents.set(i,d.context.register(d.context.flateStream(Buffer.from(after,'latin1'))));
+ }
+ assert.equal(removed,5,'oracle only removes this fixture’s five literal caption glyph runs');
+ const control=await d.save(),tmp=mkdtempSync(join(tmpdir(),'caption-pdfkit-'));
+ try{
+  const write=(name,data)=>{const file=join(tmp,name);writeFileSync(file,data);return file;};
+  const a=write('app-export.pdf',Buffer.from(actual)),b=write('fixture-without-old-caption.pdf',control);
+  const swift=write('compare.swift',`
+import Foundation
+import AppKit
+import PDFKit
+func pixels(_ path: String, _ scale: CGFloat) -> Data {
+ let doc = PDFDocument(url: URL(fileURLWithPath:path))!
+ let page = doc.page(at:0)!
+ let bounds = page.bounds(for:.mediaBox)
+ let w = Int(ceil(bounds.width*scale)), h = Int(ceil(bounds.height*scale))
+ let c = CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+ c.setFillColor(NSColor.white.cgColor)
+ c.fill(CGRect(x:0,y:0,width:w,height:h))
+ c.scaleBy(x:scale,y:scale)
+ page.draw(with:.mediaBox,to:c)
+ return Data(bytes:c.data!,count:c.bytesPerRow*h)
+}
+for scale: CGFloat in [1.25,2.75,3.0] {
+ let a = pixels(CommandLine.arguments[1],scale), b = pixels(CommandLine.arguments[2],scale)
+ let changed = zip(a,b).filter{$0 != $1}.count
+ print(changed)
+}
+`);
+  const changed=execFileSync('swift',[swift,a,b],{encoding:'utf8',timeout:30000}).trim().split('\n').map(Number);
+  assert.deepEqual(changed,[0,0,0],'PDFKit must not show any of the five old native glyph runs at independent zooms');
+ }finally{rmSync(tmp,{recursive:true,force:true});}
+}
 test('shared layout: only a proved wrapped source publishes two slots atomically in direct and export',async()=>{
  const bytes=await fixture();
  const saved={document:globalThis.document,window:globalThis.window};
@@ -73,7 +128,9 @@ test('shared layout: only a proved wrapped source publishes two slots atomically
   const output=await d.export();
   assert.ok(output.layout.some(x=>x.state==='verified-wrapped-native-figure-caption'&&x.translation===target));
   assert.ok(!output.overflow.some(x=>x.source===c.orig));
-  const reopened=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(await output.blob.arrayBuffer())});
+  const exportedBytes=await output.blob.arrayBuffer();
+  if(process.platform==='darwin')await pdfKitCaptionKnockout(exportedBytes);
+  const reopened=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(exportedBytes)});
   try{
     const page=await (await reopened.promise).getPage(1),vp=page.getViewport({scale:1});
     const c=browserCanvas(vp.width,vp.height);
