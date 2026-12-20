@@ -4,7 +4,7 @@ import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInt
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {rotatedNativeFrame,splitNativeFromWhitePage} from './rotated-native-frame.mjs';
 import {maxOcrPlacementCandidates,maxOcrPaintedLabels} from './image-review.mjs';
-import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval,nativePaperSafetyLabel,nativeFigureCaptionPlan,nativeCaptionCropProof,nativeFigureCaptionFit} from './native-white-island.mjs';
+import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval,isNativePaperSafetyLabel,nativePaperSafetyLabel,nativeFigureCaptionPlan,nativeCaptionCropProof,nativeFigureCaptionFit} from './native-white-island.mjs';
 import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
 import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
@@ -1021,8 +1021,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         let whiteLabelBudget=5, nativeLabelItems;
         async function replaceNativeWhiteIsland(t,rowId){
           const safetyInput={source:t.orig,reading:t.tr};
-          const compactSafety=nativePaperSafetyLabel({...safetyInput,boundOpaquePaper:true});
-          if(whiteLabelBudget<=0||t.boxes.length!==1||(!compactSafety&&(t.tr.length<2||t.tr.length>8||
+          const safetyOnly=isNativePaperSafetyLabel(t.orig,t.tr);
+          if(whiteLabelBudget<=0||t.boxes.length!==1||(!safetyOnly&&(t.tr.length<2||t.tr.length>8||
               !/^\p{Script=Han}+$/u.test(t.tr)))||!/^[A-Za-z]{3,24}$/u.test(t.orig)||(originalPage.rotate??0)!==0)return false;
           const b=t.boxes[0];
           nativeLabelItems??=(await originalPage.getTextContent()).items;
@@ -1058,12 +1058,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
                 operationsFilter:i=>i!==only}).promise;
               const filteredContext=filtered.getContext('2d',{willReadFrequently:true});
               paper=filteredContext.getImageData(x,y,w,h);
-              if(compactSafety&&!nativeCaptionCropProof(
+              if(safetyOnly&&!nativeCaptionCropProof(
                 context.getImageData(0,0,proof.width,proof.height).data,
                 filteredContext.getImageData(0,0,proof.width,proof.height).data,
                 proof.width,proof.height,{x,y,w,h}))return false;
             }finally{filtered.width=filtered.height=0;}
             if(!opaquePaperAfterGlyphRemoval(original,paper.data,w,h,{boundBlackPdfOp:true}))return false;
+            const compactSafety=safetyOnly?nativePaperSafetyLabel({...safetyInput,boundOpaquePaper:true}):null;
+            if(safetyOnly&&!compactSafety)return false;
             const visible=compactSafety??t.tr;
             ctx.putImageData(paper,0,0);
             const px=Math.min(b.h*pv.scale,h-6);
@@ -1249,6 +1251,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         const nativePageLines=s.units.map(unit=>unit.orig);
         for(const [rowId,t] of s.units.entries()) {
           if(!t.tr||t.tr===t.orig)continue;
+          if(isNativePaperSafetyLabel(t.orig,t.tr)){
+            if(!t.boxes.some(b=>b.noOverlay)&&await replaceNativeWhiteIsland(t,rowId).catch(()=>false))continue;
+            const record={page:s.p,state:'native-paper-safety-unplaced',reason:'未證實原位能安全顯示警示標題；保留原圖，繁中見中英閱讀版。',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);
+            continue; // A failed paper proof may never reach the generic painter.
+          }
           if(t.boxes.some(b=>b.noOverlay)){
             const recovered=t.boxes.some(b=>b.recoveredBom);
             if(recovered&&await paintRecoveredBom(t,rowId))continue;

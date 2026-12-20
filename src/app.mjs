@@ -1,3 +1,4 @@
+import {proposeNativePaperSafetyLabel} from './native-white-island.mjs';
 import {verifiedNativeMaintenanceObjective} from './native-contextual-heading.mjs';
 import {acceptsApprovedBrandText, approvedBrandTerm} from './approved-consumable-brands.mjs';
 import {acceptsApprovedEtchText, approvedEtchEquipmentTerm} from './etch-equipment-terms.mjs';
@@ -1470,6 +1471,9 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
         receipt[i].review=true;j.incomplete=(j.incomplete??0)+1;keepOriginal();
       }
       else if(receipt[i].unresolved?.[k]){j.incomplete=(j.incomplete??0)+1;keepOriginal();}
+      else if(proposeNativePaperSafetyLabel(u,receipt[i].result[k],{nativePdf:Boolean(j.doc.renderComparison)})){
+        receipt[i].caution=true;j.paperSafetyProvisional=true;
+      }
       else if(preserveInstruction(u.text)){
         receipt[i].caution=true;
         if(j.doc.renderComparison&&(builtin.get(u)===receipt[i].result[k]||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,receipt[i].result[k])||await verifySavedProcedure(u.text,receipt[i].result[k],restoreTerms,restoredContext)))u.put(receipt[i].result[k]);
@@ -1480,7 +1484,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     }
     // An approved reading translation can be reused even when the original
     // warning must stay visible. An atlas cannot bypass that per-unit decision.
-    if(!fullSopOffline&&provePublicResult&&!j.protected&&!j.incomplete){
+    if(!fullSopOffline&&provePublicResult&&!j.protected&&!j.incomplete&&!j.paperSafetyProvisional){
      const revision=j.publicResultRevision;
      const atlas=await prepareReviewedPreviewAtlas({id:j.doc.publicManual?.id,edition:j.doc.publicManual?.key,pages:j.doc.sections.length,expectedRevision:revision,prove:provePublicResult,read:readSiteAtlas});
      if(atlas?.revision===revision&&await validateAtlasImages(atlas)){
@@ -1814,7 +1818,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
   try{
     for(const j of pending){
       const stamp=activeGlossary(j);
-      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.autoMemoryHits=0;j.autoProposals=newAutomaticProposals();j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.compareExport=null;closeComparison();}
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.autoMemoryHits=0;j.autoProposals=newAutomaticProposals();j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.paperSafetyProvisional=false;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;
       $('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries??0);
       $('progress').dataset.autoMemoryHits=String(j.autoMemoryHits??0);
@@ -1913,6 +1917,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const result=cached.result[k];
           if(typeof result!=='string'||cached.unresolved?.[k]||catalogConflict(u.text,j.docConsumables)){
            j.incomplete=(j.incomplete??0)+1;keptOriginal++;
+          }else if(proposeNativePaperSafetyLabel(u,result,{nativePdf:Boolean(j.doc.renderComparison)})){
+           j.paperSafetyProvisional=true;
           }else if(!preserveInstruction(u.text)||await verifySavedProcedure(u.text,result,terms,maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope))||
                isReviewedCorrection(corrections,memoryScopeFor(j),u.text,result)){
            u.put(result);
@@ -1960,6 +1966,9 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             if(a.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:a.issue??'whole-sentence-unverified',source:u.text});
           }
           if(a.untranslated){j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
+          else if(proposeNativePaperSafetyLabel(u,a.text,{nativePdf:Boolean(j.doc.renderComparison)})){
+           j.paperSafetyProvisional=true; // Physical proof is separate; no automatic proposal.
+          }
           else if(a.caution&&!(j.doc.renderComparison&&(a.verifiedProcedure||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,a.text)))){j.protected=(j.protected??0)+1;keptOriginal++;}
           else {
            u.put(a.text);

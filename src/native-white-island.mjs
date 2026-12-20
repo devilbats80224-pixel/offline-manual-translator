@@ -148,5 +148,17 @@ export function nativeFigureCaptionFit({width,height,left,baseline,pointSize,sca
 // Remove only the duplicate gloss of the exact CAUTION label; never
 // strengthen it to WARNING or strip meaningful English/IDs from prose.
 export function nativePaperSafetyLabel({source,reading,boundOpaquePaper=false}={}){
- return boundOpaquePaper===true&&source==='CAUTION'&&reading==='注意（CAUTION）'?'注意':null;
+ return boundOpaquePaper===true&&isNativePaperSafetyLabel(source,reading)?'注意':null;
+}
+
+export function isNativePaperSafetyLabel(source,reading){
+ return source==='CAUTION'&&reading==='注意（CAUTION）';
+}
+
+// Provisional handoff only; the writer still verifies white paper and glyph ownership.
+export function proposeNativePaperSafetyLabel(unit,reading,{nativePdf=false,rejected=false}={}){
+ if(nativePdf!==true||rejected||unit?.orig!==unit?.text||!isNativePaperSafetyLabel(unit?.orig,reading)||
+    unit.boxes?.length!==1||unit.boxes[0]?.noOverlay||typeof unit.put!=='function')return false;
+ unit.put(reading);
+ return true;
 }

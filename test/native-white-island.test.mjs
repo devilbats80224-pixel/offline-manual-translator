@@ -34,3 +34,18 @@ test('a proved paper island can display the approved native caution label withou
  for(const [source,reading] of [['WARNING','警告（WARNING）'],['CAUTION:','注意（CAUTION）'],['CAUTION','注意（CAUTION） 高壓'],['CAUTION','警告（CAUTION）'],['CAUTION 15 nm','注意（CAUTION） 15 nm']])
   assert.equal(island.nativePaperSafetyLabel?.({source,reading,boundOpaquePaper:true}),null);
 });
+test('only an exact usable native caution row proposes paper-only placement',()=>{
+ const seen=[],unit={orig:'CAUTION',text:'CAUTION',boxes:[{x:1,y:2,w:53,h:14}],put:t=>seen.push(t)};
+ const reading='注意（CAUTION）', place=island.proposeNativePaperSafetyLabel;
+ assert.equal(typeof place,'function');
+ for(const [u,text,options] of [
+  [unit,reading,{nativePdf:false}],[unit,reading,{nativePdf:true,rejected:true}],
+  [{...unit,orig:'WARNING',text:'WARNING'},'警告（WARNING）',{nativePdf:true}],
+  [{...unit,boxes:[{...unit.boxes[0],noOverlay:true}]},reading,{nativePdf:true}],
+  [{...unit,boxes:[...unit.boxes,...unit.boxes]},reading,{nativePdf:true}],
+  [unit,reading+' 有高壓',{nativePdf:true}],
+ ])assert.equal(place(u,text,options),false);
+ assert.deepEqual(seen,[]);
+ assert.equal(place(unit,reading,{nativePdf:true}),true);
+ assert.deepEqual(seen,[reading]);
+});
