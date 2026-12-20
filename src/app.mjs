@@ -1,3 +1,4 @@
+import {wrappedNativeCaptionDraft} from './pdf-wrapped-native-caption.mjs';
 import {verifiedNativeMaintenanceObjective} from './native-contextual-heading.mjs';
 import {acceptsApprovedBrandText, approvedBrandTerm} from './approved-consumable-brands.mjs';
 import {acceptsApprovedEtchText, approvedEtchEquipmentTerm} from './etch-equipment-terms.mjs';
@@ -1846,6 +1847,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const remembered=acceptsApprovedEtchText(u.text,learned)&&acceptsApprovedBrandText(u.text,learned)?learned:null;
           const nativeObjective=conflict?null:verifiedNativeMaintenanceObjective(u.text,renderContext.nativePageLines,remembered);
           const typedField=conflict||abrasiveBath||nativeObjective?null:
+           wrappedNativeCaptionDraft(u)??
            resolveChamberComponentDraft(u.text,renderContext.nativePageLines,remembered)??
            resolveChamberMethodDraft(u.text,renderContext.nativePageLines,remembered)??
            resolveChamberEvaluationDraft(u.text,renderContext.nativePageLines,remembered)??

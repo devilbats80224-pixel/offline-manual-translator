@@ -1,3 +1,4 @@
+import {maybeWrappedNativeCaption,proveWrappedNativeCaption} from './pdf-wrapped-native-caption.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {compactChamberMethodField} from './chamber-context.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
@@ -251,7 +252,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           const noOverlay=line.some(unsupportedRun);
           const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
           const firstpos=Math.min(...line.map(k=>k.transform[4]));
-          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}});
+          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,eol:!!end.hasEOL,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}});
         }
         line=[];
       }
@@ -304,7 +305,23 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         if(recognizePublic&&raster.some(([l,b,r,t])=>r>l&&t>b))publicFigurePages.push(p);
       }
       const paragraph=[];
-      for(const line of units){
+      for(const [idx,line] of units.entries()){
+        const next=units[idx+1];
+        if(units[idx-1]?.captionTail===line)continue;
+        if(!rotatedPage&&maybeWrappedNativeCaption(line,next)){
+          let proof;
+          try{
+            operatorList??=await pg.getOperatorList();
+            proof=proveWrappedNativeCaption(line,next,operatorList,pdfjs.OPS);
+          }catch{/* No native proof: keep existing grouping behavior. */}
+          if(proof){
+            line.captionTail=next;
+            const text=line.text+' '+next.text;
+            const boxes=[line,next].map(({captionTail,eol,...box})=>({...box,noOverlay:true}));
+            paragraph.push({text,orig:text,boxes,verifiedWrappedCaption:proof,tr:null,put(v){this.tr=v;}});
+            continue;
+          }
+        }
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
         const downtimeTail=recognizesPdfDowntimeContinuation(last,line);
@@ -1162,6 +1179,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         const nativePageLines=s.units.map(unit=>unit.orig);
         for(const [rowId,t] of s.units.entries()) {
           if(!t.tr||t.tr===t.orig)continue;
+          if(t.verifiedWrappedCaption){
+            const record={page:s.p,state:'unsupported-layout',reason:'跨行圖說已核對；保留原始底線與圖形，原位覆蓋待驗證',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
           if(t.boxes.some(b=>b.noOverlay)){
             const recovered=t.boxes.some(b=>b.recoveredBom);
             if(recovered&&await paintRecoveredBom(t,rowId))continue;
