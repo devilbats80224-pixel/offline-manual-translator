@@ -5,6 +5,7 @@ import {createServer} from 'node:http';
 import {chromium} from '@playwright/test';
 import {PDFDocument,PDFDict,PDFName,StandardFonts,rgb,beginText,endText,setFontAndSize,
  setTextMatrix,setFillingColor,setStrokingColor,showText} from 'pdf-lib';
+import {materialListReading,siblingMaterialReading,syntheticMaterialList} from './controlled-material-list-fixture.mjs';
 
 const html=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html', size=statSync(html).size;
 const control='7. Be sure to wipe every pump port, slit valve, and O-ring surface.';
@@ -150,6 +151,51 @@ try{
   assert.equal(images,1+paintedGenerics+(isGray?0:1),'saved file must retain background plus exactly the verified overlays');
   await page.close();
  }
+ async function inspectMaterial(which){
+  phase='native material list '+which+' read and layout';
+  const fixture=await syntheticMaterialList(which);
+  const page=await context.newPage();
+  await page.goto(url,{timeout:90000});
+  await page.locator('#file').setInputFiles({name:'synthetic-materials.pdf',mimeType:'application/pdf',buffer:fixture.data});
+  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
+  const reading=await page.locator('#results pre[data-side=translation]').first().textContent();
+  if(which!=='positive'){
+   assert.ok(!reading.includes(materialListReading),'unsupported material contents/order borrowed controlled reading');
+   await page.close();return;
+  }
+  await page.locator('#pdf-compare-stage[data-ready=true]').waitFor({timeout:20000});
+  const diff=await page.evaluate(({W,H,x,y,w,h,siblingY,siblingW})=>{
+   const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');
+   const A=a.getContext('2d').getImageData(0,0,a.width,a.height).data;
+   const B=b.getContext('2d').getImageData(0,0,b.width,b.height).data;
+   let inside=0,sibling=0,outside=0,neighborInk=0;
+   for(let p=0;p<A.length;p+=4){
+    const X=(p/4%a.width)*W/a.width,Y=H-Math.floor(p/4/a.width)*H/a.height;
+    if(X>=345&&X<=372&&Y>=133&&Y<=158&&A[p+2]>A[p]+40)neighborInk++;
+    if(A[p]===B[p]&&A[p+1]===B[p+1]&&A[p+2]===B[p+2]&&A[p+3]===B[p+3])continue;
+    if(X>=x-4&&X<=x+w+4&&Y>=y-h*.42&&Y<=y+h*1.35)inside++;
+    else if(X>=x-4&&X<=x+siblingW+4&&Y>=siblingY-h*.42&&Y<=siblingY+h*1.35)sibling++;
+    else outside++;
+   }
+   return {inside,sibling,outside,neighborInk};
+  },fixture.frame);
+  assert.ok(diff.neighborInk>40,'fixture needs existing protected neighbor artwork');
+  assert.deepEqual({sourceBrandAndFourRoles:reading.includes(materialListReading),painted:diff.inside>30,
+   siblingBrandAndFourRoles:reading.includes(siblingMaterialReading),siblingPainted:diff.sibling>30,outside:diff.outside},
+   {sourceBrandAndFourRoles:true,painted:true,siblingBrandAndFourRoles:true,siblingPainted:true,outside:0},
+   'preserve both printed spellings, all material roles, and every pixel outside the two native rows');
+  phase='native material list normal Save and independent reopen';
+  const event=page.waitForEvent('download',{timeout:25000});await page.locator('#save').click();
+  const download=await event;
+  const doc=await PDFDocument.load(await readFile(await download.path()));
+  assert.equal(doc.getPageCount(),1);
+  const paint=doc.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
+  assert.equal(paint,2,'saved PDF must contain exactly the two source-row overlays');
+  await page.close();
+ }
+ await inspectMaterial('positive');
+ await inspectMaterial('reorder');
+ await inspectMaterial('plainWater');
  await inspectSafety(false);
  await inspectSafety(true);
  await inspect(pair[0],'fresh packaged tab',true);
