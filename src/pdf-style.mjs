@@ -532,3 +532,27 @@ export function pdfRetainedNativeSupplyMask(normal,paper,retained,w,h,[l,t,r,b])
  }
  return replaced>=12&&replaced<w*h*.55&&preserved>0?mask:null;
 }
+
+// If antialiasing moved the owned operator into the projected transparent
+// band, recover only when the independent knockout proves a clear gutter.
+// Never relax the existing exact paper, ink, or kept-pixel predicates.
+export function pdfNativeSupplyMaskWithFence(normal,paper,retained,w,h,[l,t,r,b]){
+ const exact=pdfRetainedNativeSupplyMask(normal,paper,retained,w,h,[l,t,r,b]);
+ if(exact)return {mask:exact,left:l};
+ if(!Number.isSafeInteger(l)||!Number.isSafeInteger(r)||l<1||r>w||r-l<4||
+    normal?.length!==w*h*4||paper?.length!==normal.length||retained?.length!==normal.length)return null;
+ const white=(data,i)=>[0,1,2,3].every(j=>data[i+j]===255);
+ const blank=x=>{
+  for(let y=0;y<h;y++){
+   const i=(y*w+x)*4;
+   if(!white(normal,i)||!white(paper,i)||!white(retained,i))return false;
+  }
+  return true;
+ };
+ for(let left=l+1;left<=Math.min(l+4,r-2);left++){
+  if(!blank(left-1)||!blank(left))continue;
+  const mask=pdfRetainedNativeSupplyMask(normal,paper,retained,w,h,[left,t,r,b]);
+  if(mask)return {mask,left};
+ }
+ return null;
+}

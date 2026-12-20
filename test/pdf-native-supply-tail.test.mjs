@@ -70,3 +70,26 @@ test('cold catalogue reading and unscoped supply reading produce the same safe n
   out.text.replace('高纖無塵布','泡棉擦拭片'),out.text+' 或棉花棒'])
   assert.equal(plan(undefined,undefined,undefined,altered),null);
 });
+
+test('fractional raster edge may move the fence only through an observed blank column with native mark untouched',()=>{
+ const w=18,h=9,all=()=>new Uint8ClampedArray(w*h*4).fill(255);
+ const normal=all(),paper=all(),retained=all();
+ const draw=(a,x,y,gray)=>a.fill(gray,(y*w+x)*4,(y*w+x)*4+3);
+ for(let y=2;y<7;y++)for(let x=3;x<=9;x++)draw(normal,x,y,x===9?221:0);
+ draw(normal,13,3,110);draw(retained,13,3,110);
+ // The projected nominal fence enters the antialiased body, but a blank
+ // gutter remains before the separate native registration glyph.
+ const nominal=[9,1,16,8];
+ assert.equal(styles.pdfRetainedNativeSupplyMask(normal,paper,retained,w,h,nominal),null);
+ const anchored=styles.pdfNativeSupplyMaskWithFence?.(normal,paper,retained,w,h,nominal);
+ assert.equal(anchored?.left,11);
+ assert.equal(anchored.mask[(3*w+9)*4+3],255);
+ assert.equal(anchored.mask[(3*w+12)*4+3],0);
+ assert.equal(anchored.mask[(3*w+13)*4+3],0);
+ // An intervening pixel, crossed support or changed retained ink prevents
+ // exact ownership; there must be no fallback to guessed neighboring ink.
+ draw(normal,12,4,240);
+ assert.equal(styles.pdfNativeSupplyMaskWithFence(normal,paper,retained,w,h,nominal),null);
+ draw(normal,12,4,255);draw(retained,13,3,100);
+ assert.equal(styles.pdfNativeSupplyMaskWithFence(normal,paper,retained,w,h,nominal),null);
+});

@@ -15,7 +15,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfRetainedNativeSupplyMask,pdfSupplyAnchor,pdfInlineSkuMarks,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeSupplyMaskWithFence,pdfSupplyAnchor,pdfInlineSkuMarks,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
@@ -1198,21 +1198,22 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             const [a,z]=proof.pv.convertToViewportPoint(plan.protect[0],plan.protect[3]);
             const [d,f]=proof.pv.convertToViewportPoint(plan.protect[2],plan.protect[1]);
             const maskBox=[Math.ceil(a)-x,Math.floor(z)-y,Math.ceil(d)-x,Math.ceil(f)-y];
-            kept=pdfRetainedNativeSupplyMask(normal,clean,isolated.getContext('2d').getImageData(x,y,w,h).data,w,h,maskBox);
+            kept=pdfNativeSupplyMaskWithFence(normal,clean,isolated.getContext('2d').getImageData(x,y,w,h).data,w,h,maskBox);
             if(!kept)return false;
           }finally{isolated.width=isolated.height=0;}
           const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
           try{
             const c=canvas.getContext('2d'),scale=proof.pv.scale,style=pdfFontTraits(font);
             const [,nativeBaseline]=proof.pv.convertToViewportPoint(rect[0],baseline),base=nativeBaseline-y;
-            const [ownedMarker]=proof.pv.convertToViewportPoint(plan.protect[0],baseline);
+            const nominalMarker=proof.pv.convertToViewportPoint(plan.protect[0],baseline)[0];
+            const ownedMarker=kept.left===Math.ceil(nominalMarker)-x?nominalMarker:kept.left+x;
             const sized=[10,9.5,9,8.5,8,7.5].find(n=>{
               c.font=(style.italic?'italic ':'')+(style.bold?'bold ':'')+(n*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
               const m=c.measureText(paint);
               return m.width<=ownedMarker-x-5&&m.actualBoundingBoxAscent<=base-1&&m.actualBoundingBoxDescent<=h-base-1;
             });
             if(!sized)return false;
-            const background=c.createImageData(w,h);background.data.set(kept);c.putImageData(background,0,0);
+            const background=c.createImageData(w,h);background.data.set(kept.mask);c.putImageData(background,0,0);
             c.fillStyle=ink;c.textBaseline='alphabetic';c.fillText(paint,2,base);
             const [l,b]=proof.pv.convertToPdfPoint(x,y+h),[r,top]=proof.pv.convertToPdfPoint(x+w,y);
             const patch={x:l,y:b,width:r-l,height:top-b},tiles=[];
