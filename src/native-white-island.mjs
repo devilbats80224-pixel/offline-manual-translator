@@ -144,3 +144,9 @@ export function nativeFigureCaptionFit({width,height,left,baseline,pointSize,sca
  }
  return null;
 }
+
+// Remove only the duplicate gloss of the exact CAUTION label; never
+// strengthen it to WARNING or strip meaningful English/IDs from prose.
+export function nativePaperSafetyLabel({source,reading,boundOpaquePaper=false}={}){
+ return boundOpaquePaper===true&&source==='CAUTION'&&reading==='注意（CAUTION）'?'注意':null;
+}

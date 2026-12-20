@@ -27,3 +27,10 @@ test('a removed native glyph must reveal all-white RGBA with existing art and ed
  assert.equal(island.opaquePaperAfterGlyphRemoval(edge,bg,w,h),false);
  assert.equal(island.opaquePaperAfterGlyphRemoval(bg,bg,w,h),false);
 });
+test('a proved paper island can display the approved native caution label without its duplicate English gloss',()=>{
+ const whole={source:'CAUTION',reading:'注意（CAUTION）'};
+ assert.equal(island.nativePaperSafetyLabel?.(whole),null);
+ assert.equal(island.nativePaperSafetyLabel?.({...whole,boundOpaquePaper:true}),'注意');
+ for(const [source,reading] of [['WARNING','警告（WARNING）'],['CAUTION:','注意（CAUTION）'],['CAUTION','注意（CAUTION） 高壓'],['CAUTION','警告（CAUTION）'],['CAUTION 15 nm','注意（CAUTION） 15 nm']])
+  assert.equal(island.nativePaperSafetyLabel?.({source,reading,boundOpaquePaper:true}),null);
+});
