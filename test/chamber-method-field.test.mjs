@@ -71,3 +71,27 @@ test('narrow comparison rows omit only repeated wording, not materials, trademar
  assert.equal(narrow(a,dualA,['Other:',a]),null);
  assert.equal(narrow(a,dualA.replace('、','，'),lines),null,'an explicit manual punctuation choice is not automatically replaced');
 });
+
+test('paired native method fields and source-only material vocabulary share the exact printed forms',async()=>{
+ const {resolveChamberMethodDraft}=await import('../src/chamber-context.mjs');
+ const {verifiedConsumableMaterialList}=await import('../src/approved-consumable-brands.mjs');
+ const {materialListSource,materialListReading,siblingMaterialSource,siblingMaterialReading}=
+  await import('./controlled-material-list-fixture.mjs');
+ const exact=[title,'Old Procedure:',materialListSource,'New Procedure:',siblingMaterialSource];
+ for(const [row,expected] of [[materialListSource,materialListReading],[siblingMaterialSource,siblingMaterialReading]]){
+  assert.equal(resolveChamberMethodDraft(row,exact)?.draft.text,expected);
+  assert.equal(await translate(row,exact).then(v=>v.text),expected);
+  assert.ok(verifiedConsumableMaterialList(row)?.compact.endsWith('、IPA'));
+  assert.equal(resolveChamberMethodDraft(row,exact.slice(1)),null);
+  assert.equal(resolveChamberMethodDraft(row,[...exact,row]),null);
+  assert.equal(resolveChamberMethodDraft(row,[...exact.slice(0,3),'Continuation:',...exact.slice(3)]),null);
+ }
+ assert.equal(resolveChamberMethodDraft(materialListSource,[
+  ...exact.slice(0,4),siblingMaterialSource+' after rinsing',
+ ]),null,'a recognized list does not authorize an invalid paired field');
+ // A different legitimate printed order still uses the preexisting method
+ // vocabulary and semantics, not the compact role for either exact list.
+ const reordered='Wipers, ScotchBrite®, DI water and IPA';
+ const resolved=resolveChamberMethodDraft(reordered,[title,'Old Method:',reordered,'New Method:',siblingMaterialSource]);
+ assert.equal(resolved?.draft.text,'擦拭布、Scotch-Brite® 清潔用品、去離子水（DI Water）、異丙醇（IPA）');
+});
