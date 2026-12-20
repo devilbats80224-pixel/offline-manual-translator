@@ -72,7 +72,7 @@ export function renderCleaningProcedure(input){
   if(tool&&part&&/\bscrubpad[®™]?$/iu.test(area[1])&&+area[2]>0&&+area[3]>0)
    return '用稍微沾濕的'+(/^[A-Z0-9]/u.test(tool)?' ':'')+tool+'刷洗'+part+'上約 '+area[2]+' × '+area[3]+' 英吋的範圍。';
  }
- const inspect=input.match(/^after wiping (?:the )?entire (.+?) with (.+?) and (DI water|IPA|UPW),\s*do a thorough inspection of (?:the )?entire (.+?) looking for areas containing process buildup that may have been missed during (?:the )?initial scrub$/iu);
+ const inspect=input.match(/^after wiping (?:the )?entire (.+?) with (.+?) and (DI water|IPA|UPW),\s*do a thorough inspection of (?:the )?entire (.+?),?\s+looking for areas containing process build[ -]?up that may have been missed during (?:the )?initial scrub$/iu);
  if(inspect){
   const chamber=inspect[1].toLowerCase()==='chamber'?inspect[4]:inspect[1];
   const part=cleaningPart(chamber),tool=cleaningTool(inspect[2]),liquid=cleaningLiquid(inspect[3]);
@@ -104,11 +104,11 @@ export function renderCleaningProcedure(input){
  }
  // The named liquid wets the abrasive, not the workpiece. Leave the
  // material, grit/part number and previous-pass condition bound to the source.
- const second=input.match(/^moisten (?:the |a )?second (.+?) with (DI water|IPA|UPW) and scrub off (?:the )?process buildup missed during (?:the )?initial scrub of (?:the )?(.+)$/iu);
+ const second=input.match(/^moisten (?:the |a )?second (.+?) with (DI water|IPA|UPW) and (?:proceed to )?scrub off (?:the )?process (build[ -]?up|residue) (?:that was )?missed during (?:the )?initial scrub of (?:the )?(.+)$/iu);
  if(second){
-  const tool=cleaningTool(second[1]),fluid=cleaningLiquid(second[2]),part=cleaningPart(second[3]);
+  const tool=cleaningTool(second[1]),fluid=cleaningLiquid(second[2]),part=cleaningPart(second[4]);
   if(tool&&fluid&&part&&/\bscrubpad[®™]?$/iu.test(second[1]))
-   return '用'+fluid+'沾濕第二片 '+tool+'，刷掉第一次刷洗'+part+'時漏掉的製程沉積物。';
+   return '用'+fluid+'沾濕第二片 '+tool+'，刷掉第一次刷洗'+part+'時漏掉的製程'+(/^residue$/iu.test(second[3])?'殘留物':'沉積物')+'。';
  }
  const rotate=input.match(/^ensure to rotate (?:the )?(.+?) around (?:the )?(.+?) as you scrub to prevent straining a single area on (?:the )?(ScrubBELT[®™]?) causing it to break$/iu);
  if(rotate){
