@@ -44,7 +44,7 @@ import {openLayout,openSopVerifiedRegion} from './layout.mjs';
 import {createRegionReceiver} from './sop-region-receiver-20261217.mjs';
 import {translationIssues as regionIssues} from './translation-quality.mjs';
 import {initFinishedPair} from './pdf-pair.mjs';
-import {vendorWordmarkCaption,readSupplyLabel} from './supply-labels.mjs';
+import {vendorWordmarkCaption,readSupplyLabel,resolveDiamondScrubTipSupply} from './supply-labels.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './document-consumables.mjs';
 import {cleaningPhraseGuide} from './cleaning-context.mjs';
@@ -1847,7 +1847,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const nativeObjective=conflict?null:verifiedNativeMaintenanceObjective(u.text,renderContext.nativePageLines,remembered);
           const typedField=conflict||abrasiveBath||nativeObjective?null:
            resolveChamberComponentDraft(u.text,renderContext.nativePageLines,remembered)??
-           resolveChamberMethodDraft(u.text,renderContext.nativePageLines,remembered);
+           resolveChamberMethodDraft(u.text,renderContext.nativePageLines,remembered)??
+           resolveDiamondScrubTipSupply(u.text,remembered);
           // Neither an unrelated page's cached draft nor this page's own typed
           // draft may cross the source-only text cache or automatic memory.
           if(typedField)return {u,a:typedField.draft,remembered:typedField.manual?remembered:null,builtinText:null,autoHit:null};
