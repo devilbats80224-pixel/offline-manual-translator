@@ -445,3 +445,87 @@ export function pdfNativePathKnockoutProof(readBefore,readAfter,width,height,x,y
 export function pdfProvedNativeMarkInTile(rect,left,bottom,scale,pixelHeight){
  return [(rect.x-left)*scale,pixelHeight-(rect.y+rect.height-bottom)*scale,rect.width*scale,rect.height*scale];
 }
+
+// A producer may merge the mixed-color quantity/identifier into the same
+// PDF.js text item as a black product name. A thin prefix underline and its
+// exact native following glyph sequence give the description's real gutter.
+// This plan never moves either SKU fragment, its decoration or the raised mark.
+export function pdfNativeNamedSupplyTail(operators,ops,marks,items,box,source,translation,font){
+ const row=source.match(/^([•●]\s*\(\d{1,4}\)\s+)([A-Z]{2,8}\d[A-Z0-9]*(-[A-Z0-9]+))\s+(MiraWIPE)([®™])$/u);
+ if(!row||translation!==row[1]+row[2]+' 高纖無塵布（'+row[4]+row[5]+'）'||
+    font?.vertical!==false||font?.isType3Font!==false||
+    ![.001,0,0,.001,0,0].every((x,i)=>font?.fontMatrix?.[i]===x))return null;
+ const [,lead,code,suffix,brand,raised]=row;
+ const core=lead.replace(/^[•●]\s*/u,'')+code+' '+brand;
+ const [baseline,match]=[box.y,items.filter(v=>v.str===core&&Math.abs((v.transform?.[5]??-1000)-box.y)<.15)];
+ if(match.length!==1)return null;
+ const main=match[0],near=(a,b,d=.15)=>Math.abs(a-b)<=d;
+ const candidates=marks.filter(m=>m.boundSku?.code===code.slice(0,-suffix.length)&&near(m.boundSku.baseY,baseline)&&Number.isInteger(m.pathIndex));
+ if(candidates.length!==1)return null;
+ const mark=candidates[0],i=mark.pathIndex,{fnArray,argsArray}=operators;
+ const sequence=['constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText',
+  'setTextMatrix','setCharSpacing','setWordSpacing','showText'];
+ if(!sequence.every((op,j)=>fnArray[i+j]===ops[op])||argsArray[i+3]?.[0]!=='#000000'||
+    argsArray[i+8]?.[0]!==0||argsArray[i+9]?.[0]!==0)return null;
+ const tail=argsArray[i+2]?.[0],sup=argsArray[i+7]?.[0],glyphs=argsArray[i+6]?.[0],brandMark=argsArray[i+10]?.[0];
+ const charGap=argsArray[i+4]?.[0],wordGap=argsArray[i+5]?.[0];
+ const flat=m=>m?.length===6&&m[0]===m[3]&&m[0]>0&&m[1]===0&&m[2]===0&&[...m].every(Number.isFinite);
+ const chars=g=>g?.map?.(x=>typeof x==='number'?'':x.unicode).join('');
+ if(!flat(tail)||!flat(sup)||!near(tail[0],main.transform[0],.02)||!near(tail[5],baseline)||
+    !near(tail[4],mark.box[2],.25)||sup[0]>=tail[0]*.85||
+    !(sup[5]-tail[5]>2&&sup[5]-tail[5]<tail[0]*.7)||
+    !Number.isFinite(charGap)||!Number.isFinite(wordGap)||Math.abs(charGap)>.002||Math.abs(wordGap)>.004||
+    chars(glyphs)!==suffix+' '+brand||chars(brandMark)!==raised||brandMark.length!==1||
+    glyphs.some(g=>typeof g==='number'?!Number.isFinite(g)||Math.abs(g)>45:!Number.isFinite(g.width)||g.width<=0))return null;
+ const raisedItems=items.filter(v=>v.str===raised&&v.fontName===main.fontName&&near(v.transform?.[4],sup[4])&&near(v.transform?.[5],sup[5]));
+ if(raisedItems.length!==1||!near(raisedItems[0].transform[0],sup[0],.02))return null;
+ const advance=chunk=>chunk.reduce((n,g)=>n+(typeof g==='number'?-g/1000:g.width/1000+charGap+(g.isSpace?wordGap:0)),0)*tail[0];
+ const count=suffix.length;
+ if(glyphs.slice(0,count+1).some(g=>typeof g==='number')||!glyphs[count].isSpace)return null;
+ const left=tail[4]+advance(glyphs.slice(0,count))+advance([glyphs[count]])*.5;
+ const markRun=raisedItems[0],edge=markRun.transform[4]+markRun.width;
+ const right=edge+.55;
+ if(!near(tail[4]+advance(glyphs),sup[4],.6)||!near(main.transform[4]+main.width,sup[4],.4)||
+    right-left<35||right-left>85||right>box.x+box.w+.7||left<mark.box[2]+2)return null;
+ const rect=[left,baseline-tail[0]*.21,right,baseline+tail[0]*.91];
+ const protect=[sup[4]-.45,sup[5]-sup[0]*.30,edge+.3,sup[5]+sup[0]*1.03];
+ if(items.some(r=>{
+   if(r===main||r===raisedItems[0]||!r.str?.trim())return false;
+   const [x,y]=r.transform.slice(4),h=r.height;
+   return Math.min(rect[2],x+r.width+.15)>Math.max(rect[0],x-.15)&&
+     Math.min(rect[3],y+h)>Math.max(rect[1],y-h*.22);
+ }))return null;
+ return {rect,protect,markerX:sup[4],paint:'高纖無塵布',code,baseline,operator:i+6};
+}
+
+
+// Preserve only pixels independently present without the owned body glyph
+// operator. They should be unchanged registration-mark ink inside its native
+// box; any missing/extra/conflicting ink holds the entire row.
+export function pdfRetainedNativeSupplyMask(normal,paper,retained,w,h,[l,t,r,b]){
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<2||h<2||w*h>10000||
+    normal?.length!==w*h*4||paper?.length!==normal.length||retained?.length!==normal.length)return null;
+ const mask=new Uint8ClampedArray(normal.length).fill(255);
+ let replaced=0,preserved=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=(y*w+x)*4;
+   if(normal[i+3]!==255||retained[i+3]!==255||![0,1,2,3].every(j=>paper[i+j]===255))return null;
+   const keep=x>=l&&x<r&&y>=t&&y<b;
+   const retainedInk=[0,1,2].some(j=>retained[i+j]!==255);
+   if(keep){
+    if(![0,1,2].every(j=>retained[i+j]===normal[i+j]))return null;
+    // Transparent paper around the mark prevents PDF raster interpolation
+    // from lightening its original anti-aliased glyph edge.
+    mask[i+3]=0;
+    if(retainedInk)preserved++;
+    continue;
+   }
+   if(retainedInk)return null;
+   if([0,1,2].some(j=>normal[i+j]!==255)){
+    const [red,green,blue]=normal.subarray(i,i+3);
+    if(!x||x===w-1||!y||y===h-1||Math.max(red,green,blue)-Math.min(red,green,blue)>26)return null;
+    replaced++;
+   }
+ }
+ return replaced>=12&&replaced<w*h*.55&&preserved>0?mask:null;
+}
