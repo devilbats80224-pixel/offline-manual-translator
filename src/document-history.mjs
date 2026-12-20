@@ -47,15 +47,36 @@ function savedRecord(input,at){
 }
 const intDate=n=>Number.isSafeInteger(n)&&n>=0;
 const validRecord=r=>r?.state==='saved'&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.repairs)&&Array.isArray(r.layout)&&r.exportMeta&&[...r.body,...r.images].every(x=>x&&typeof x.label==='string'&&Array.isArray(x.result)&&x.result.every(y=>typeof y==='string'));
-const summary=r=>({key:r.key,name:r.name,type:r.type,fileDigest:r.fileDigest,recipe:r.recipe,status:r.status,
- updatedAt:r.updatedAt,sectionCount:r.body.length,ocrSectionCount:r.images.length,exportMeta:r.exportMeta});
+// Legacy history keeps body translations, not original file bytes or source
+// lines. Detect this verified split reversal only when the two retained
+// fragments are adjacent on the same PDF page; do not guess the original or
+// turn a legitimate operating use of peroxide into a prohibition.
+function historyReviewRequired(record){
+ if(record?.type!=='pdf'&&record?.state!=='legacy'||!Array.isArray(record?.body))return null;
+ const lead=/(?:\bwhile|\band|,)\s+eliminating\s*$/iu;
+ const affirmative=/^使用\s*(?:H[2₂]O[2₂]|過氧化氫(?:\s*[(（]H[2₂]O[2₂][)）])?)\s*(?:[、，,]|和|及|與|並且?)\s*(?:減少|降低)\s*(?:有害|危害|危險)\s*(?:廢棄物|廢物)[。.]*$/iu;
+ for(const page of record.body){
+  if(!/^PDF 第 \d+ 頁$/u.test(page?.label??'')||!Array.isArray(page.result))continue;
+  for(let i=1;i<page.result.length;i++){
+   if(typeof page.result[i-1]==='string'&&typeof page.result[i]==='string'&&lead.test(page.result[i-1])&&affirmative.test(page.result[i].trim()))return 'split-peroxide-elimination';
+  }
+ }
+ return null;
+}
+const summary=r=>{
+ const reviewRequired=historyReviewRequired(r);
+ return {key:r.key,name:r.name,type:r.type,fileDigest:r.fileDigest,recipe:r.recipe,status:r.status,
+  updatedAt:r.updatedAt,sectionCount:r.body.length,ocrSectionCount:r.images.length,exportMeta:r.exportMeta,...(reviewRequired?{reviewRequired}:{})};
+};
 export function historyReadingDTO(r){
  if(!validRecord(r))return null;
+ const meta=summary(r);
+ if(meta.reviewRequired)return {...meta,sections:[],imageSections:[],layout:[]};
  const view=q=>({label:q.label,result:[...q.result],...(q.unresolved?{unresolved:[...q.unresolved]}:{})});
- return {...summary(r),sections:r.body.map(view),imageSections:r.images.map(view),layout:layoutDTO(r.layout)};
+ return {...meta,sections:r.body.map(view),imageSections:r.images.map(view),layout:layoutDTO(r.layout)};
 }
 export function inflateHistory(r,identity,sections){
- if((r?.state!=='saved'&&r?.state!=='legacy')||r.key!==identity?.key||!id(identity.fileDigest)||!id(identity.recipe)||
+ if(historyReviewRequired(r)||(r?.state!=='saved'&&r?.state!=='legacy')||r.key!==identity?.key||!id(identity.fileDigest)||!id(identity.recipe)||
     r.state==='saved'&&(r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe))return null;
  return inflateRepeat(r,sections);
 }

@@ -1,3 +1,4 @@
+import {readAbrasiveResidueProcedure} from './abrasive-residue-procedure.mjs';
 import {publicReviewedPdf} from './public-reviewed-identification.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 import {renderCleaningProcedure} from './cleaning-context.mjs';
@@ -48,7 +49,7 @@ export function readCassetteFeedLimit(source,context){
     caution:true,review:printed,verifiedProcedure:true,...(printed?{issue:'corroborated-printed-form-for-from'}:{})};
 }
 export function readProcedureZh(text) {
- const verified=readVerifiedCleaningClause(text);
+ const verified=readVerifiedCleaningClause(text)??readAbrasiveResidueProcedure(text);
  if(verified)return verified;
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
  // "Recipe" in exact controller/menu clauses is a machine program, not a food recipe.

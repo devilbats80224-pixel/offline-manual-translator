@@ -130,7 +130,27 @@ export function readSemiconductorRecipeNavigation(raw){
   '進入配方畫面（Recipe），依接下來要沉積的材料選擇適用的清潔程序，例如 '+recipe[2]+'。';
  return null;
 }
+// This explanatory grammar only handles proven clauses. Keep the exact
+// printed formula (including subscript glyphs when present), not the case
+// folded or compatibility-normalized representation used for vocabulary.
+function readEliminationPurpose(raw){
+ const text=raw.trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
+ const purpose=text.match(/^to effectively (?:PM|perform preventive maintenance on) the (AMAT\s+ENDURA[®™]?)\s+(CVD\s*\/\s*PVD)\s+LID in a timely manner,? while (.+)$/iu);
+ if(!purpose)return null;
+ const outcomes=purpose[3].match(/^(?:(improving (?:tool recovery(?:,? (?:and )?particle performance)?|particle performance))(?:,? and |, )?)?eliminating the use of (H[2₂]O[2₂])(?:,? and reducing hazardous waste)?$/iu);
+ if(!outcomes)return null;
+ const improvement=outcomes[1]?.toLowerCase()??'';
+ const effects=[];
+ if(improvement.includes('tool recovery'))effects.push('改善機台復機狀況');
+ if(improvement.includes('particle performance'))effects.push('改善微粒表現');
+ effects.push('不再使用雙氧水（'+outcomes[2]+'）');
+ if(/reducing hazardous waste$/iu.test(purpose[3]))effects.push('減少有害廢棄物');
+ return '及時完成 '+purpose[1]+' '+purpose[2]+' 上蓋的預防保養，同時'+effects.join('、')+'。';
+}
+
 export function readMaintenanceRationale(raw){
+ const elimination=readEliminationPurpose(raw);
+ if(elimination)return elimination;
  const text=raw.normalize('NFKC').trim().replace(/\s+/gu,' ').replace(/\.$/u,'');
  const timely=text.match(/^to effectively (?:PM|perform preventive maintenance on) the (.+?) in a timely manner,? while (.+)$/iu);
  if(timely){

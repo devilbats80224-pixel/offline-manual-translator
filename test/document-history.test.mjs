@@ -183,3 +183,28 @@ test('A+B backup, B removed offline, then site wipe: dated inventory requires ex
  await replacement.restoreFromBackup(picked.documents,{generation:0});
  assert.ok(await replacement.read(doc(1).key));assert.equal(await replacement.read(doc(2).key),null);
 });
+
+test('quarantine only an adjacent split peroxide reversal without mutating the stored history or source availability',async()=>{
+ const storage=store(),h=storage.open(),{generation}=await h.snapshot();
+ const head='The improved procedure speeds recovery while eliminating';
+ const affirmative='使用H2O2和減少危險廢物';
+ const resultDoc=(i,result,type='pdf')=>doc(i,{type,body:[{label:'PDF 第 1 頁',lines:result.map(()=>''),result}],images:[]});
+ const bad=resultDoc(21,[head,affirmative]), safe=resultDoc(22,['使用過氧化氫（H₂O₂）','並減少有害廢棄物']),
+       fixed=resultDoc(23,['改善復機、不再使用過氧化氫（H2O2）、減少有害廢棄物。']),
+       unrelated=resultDoc(24,[head,'小節標題',affirmative]), notPdf=resultDoc(25,[head,affirmative],'docx');
+ for(const x of [bad,safe,fixed,unrelated,notPdf])assert.equal((await h.save(x,{generation})).saved,true);
+ const persisted=storage.dump();
+ const limited=await h.read(bad.key);
+ assert.equal(limited.reviewRequired,'split-peroxide-elimination');
+ assert.deepEqual([limited.sections,limited.imageSections,limited.layout],[[],[],[]]);
+ assert.equal(limited.fileDigest,bad.fileDigest);
+ assert.equal(limited.exportMeta.requiresOriginal,true);
+ const summaries=(await h.snapshot()).documents;
+ assert.equal(summaries.length,5);
+ assert.equal(summaries.filter(row=>row.reviewRequired).length,1);
+ for(const x of [safe,fixed,unrelated,notPdf])assert.deepEqual((await h.read(x.key)).sections[0].result,x.body[0].result);
+ const saved=(await h.get(bad)).record;
+ assert.equal(inflateHistory(saved,bad,[{label:'PDF 第 1 頁',units:[{text:head},{text:'the use of H2O2 and reducing hazardous waste.'}]}]),null);
+ assert.deepEqual(storage.dump(),persisted);
+ assert.ok(JSON.stringify((await h.exportForBackup({includeDrafts:true}))).includes(affirmative),'the original backup record remains available, but not displayable');
+});
