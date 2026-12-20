@@ -598,7 +598,7 @@ async function refreshHistory(){
  $('history-count').textContent='本機有 '+documents.length+' 份翻譯紀錄。'+(corruptCount?' '+corruptCount+' 筆損壞，已排除，不會套用。':'');
  $('history-list').replaceChildren(...documents.map(doc=>{
   const li=document.createElement('li'),b=document.createElement('button'),remove=document.createElement('button');
-  b.type=remove.type='button';b.textContent=doc.name+' · '+(doc.status==='approved'?'已通過':'待校對草稿');
+  b.type=remove.type='button';b.textContent=doc.name+' · '+(doc.reviewRequired?'需重新翻譯':doc.status==='approved'?'已通過':'待校對草稿');
   b.dataset.historyKey=doc.key;
   b.onclick=async()=>{
    try{
@@ -606,6 +606,11 @@ async function refreshHistory(){
     if(!reading){historyStatus('找不到有效的紀錄，沒有顯示或套用損壞資料。');return;}
     const wrap=$('history-reading');wrap.replaceChildren();
     const title=document.createElement('h3');title.textContent=reading.name;wrap.append(title);
+    if(reading.reviewRequired){
+     const explanation=document.createElement('p');explanation.textContent='這份舊譯文可能把「不再使用」翻成「使用」。原紀錄保留，請重新選取同一份原檔，讓新版翻譯後再閱讀或匯出。';
+     const reselect=document.createElement('button');reselect.type='button';reselect.textContent='重新選取原檔';reselect.onclick=()=>$('file').click();
+     wrap.append(explanation,reselect);return;
+    }
     const meta=document.createElement('p');meta.textContent=(reading.status==='approved'?'已通過的譯文。':'這份紀錄含待校對或保留原文。')+
      (reading.exportMeta.lastPage?' 上次看到第 '+reading.exportMeta.lastPage+' 頁。':'')+
      ' 這裡可直接讀譯文；原圖、原位預覽和 PDF 匯出要重新選同一份原檔。';wrap.append(meta);
