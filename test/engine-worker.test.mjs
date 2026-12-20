@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
+import {decodePackedResource,packedResources} from '../src/packed-resource.mjs';
 
 function context(webKit=false,{holdFallback=false,reopened=false}={}){
  const events={},workers=[],revoked=[],timers=new Map();let nextTimer=0;
@@ -15,10 +16,10 @@ function context(webKit=false,{holdFallback=false,reopened=false}={}){
  const el={dataset:{resource:'runtime.wasm'},textContent:'YQ=='};
  const doc={querySelectorAll:()=>[el],querySelector:()=>({textContent:'worker fixture'})};
  const src=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8');
- const srcForTest=src.replace(/^export (?:async )?(?=(?:const|function) )/gmu,m=>m.replace('export ','')).replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\n({openEngine,createAuxiliaryEngine});';
+ const srcForTest=src.replace("import {decodePackedResource,packedResources} from './packed-resource.mjs';",'').replace(/^export (?:async )?(?=(?:const|function) )/gmu,m=>m.replace('export ','')).replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\n({openEngine,createAuxiliaryEngine});';
  let fallbackStarts=0,fallbackDisposals=0,fallbackProgress,finishFallback;
  const loadCore=async()=>({loadWasmEngine:async(_read,_keys,progress)=>{fallbackStarts++;fallbackProgress=progress;if(holdFallback)await new Promise(r=>{finishFallback=r;});return {translate:async t=>'本機：'+t,dispose(){fallbackDisposals++;}};}});
- const {openEngine:load,createAuxiliaryEngine:auxiliary}=runInNewContext(srcForTest,{document:doc,loadCore,sessionStorage:{getItem:()=>reopened?"ready":null,setItem:()=>{}},navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,removeEventListener:(k,v)=>{if(events[k]===v)delete events[k];},Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
+ const {openEngine:load,createAuxiliaryEngine:auxiliary}=runInNewContext(srcForTest,{document:doc,loadCore,decodePackedResource,packedResources,sessionStorage:{getItem:()=>reopened?"ready":null,setItem:()=>{}},navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,removeEventListener:(k,v)=>{if(events[k]===v)delete events[k];},Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
  return {load,auxiliary,events,workers,revoked,fallbackStarts:()=>fallbackStarts,fallbackDisposals:()=>fallbackDisposals,progress:p=>fallbackProgress(p),finish:()=>finishFallback(),inspect:()=>[...timers].map(([id,{ms}])=>({id,ms})),fire:()=>{const [i,{f}]=timers.entries().next().value;timers.delete(i);f();}};
 }
 test('offline WASM worker serves only embedded assets and coalesces starts',async()=>{

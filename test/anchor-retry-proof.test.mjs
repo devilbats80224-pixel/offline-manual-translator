@@ -30,3 +30,23 @@ test('a different edition, engine, or masked request takes the normal inference 
  assert.equal(await knownFailedAnchorRetry({documentDigest:edition,engine:'0'.repeat(64),query}),false);
  assert.equal(await knownFailedAnchorRetry({documentDigest:edition,engine:reviewedAnchorProofEngine,query}),false);
 });
+
+test('only the two independently reviewed engines may omit an exact known masked retry',async()=>{
+ const {knownFailedAnchorRetry,reviewedAnchorProofEngine}=await import('../src/anchor-retry-proof.mjs');
+ const originalCrypto=Object.getOwnPropertyDescriptor(globalThis,'crypto');
+ const literal=s=>Uint8Array.from(s.match(/../g),h=>parseInt(h,16)).buffer;
+ const edition='bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67';
+ const known='12c496a584148bdf19dafd6dd48f4edb89ecd211bb06f85ba5546cc0e6a7f639';
+ const engine='fd375803eb9b0ebe89ecb9abf9d894f1054a4d951ea0ffb76d9da93ea907a81a';
+ const query='Synthetic fixture QZXMNAB0000CDXZQ';
+ let calls=0;
+ Object.defineProperty(globalThis,'crypto',{configurable:true,value:{subtle:{digest:async()=>{calls++;return literal(known);}}}});
+ try{
+  for(const candidate of [reviewedAnchorProofEngine,engine]){
+   assert.equal(await knownFailedAnchorRetry({documentDigest:edition,engine:candidate,query}),true);
+  }
+  assert.equal(await knownFailedAnchorRetry({documentDigest:edition,engine:engine.slice(0,-1)+'b',query}),false);
+  assert.equal(await knownFailedAnchorRetry({documentDigest:'0'.repeat(64),engine,query}),false);
+  assert.equal(calls,2,'unverified identity or source must not reach the digest check');
+ }finally{if(originalCrypto)Object.defineProperty(globalThis,'crypto',originalCrypto);else delete globalThis.crypto;}
+});
