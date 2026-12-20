@@ -313,6 +313,21 @@ export function pdfSupplyAnchor(runs,source,translation){
  return null;
 }
 
+// PDF.js can combine an exact native underlined identifier and its black
+// description into one item. Only a proven, unlinked and cleared native path
+// may own the leading ink strip; proportional text/width guesses are unsafe.
+export function pdfNativeBoundSkuInkSplit(run,baseline,marks){
+ const parts=run?.text?.trim()?.match(/^([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})\s+([Ss]ponge)$/u);
+ if(!parts||!Number.isFinite(run.x)||!Number.isFinite(run.w)||run.w<=0||!Number.isFinite(baseline))return null;
+ const [,code,tail]=parts;
+ const exact=marks.filter(m=>m.provenCombined&&m.knockoutPad&&m.code===code&&m.mark?.boundSku?.code===code&&
+  Number.isInteger(m.mark.pathIndex)&&Math.abs(m.baseY-baseline)<=.16&&Math.abs(m.mark.boundSku.baseY-baseline)<=.16);
+ if(exact.length!==1||!/^#[a-f0-9]{6}$/iu.test(exact[0].mark.ink??''))return null;
+ const [left,,split]=exact[0].mark.box??[];
+ if(!Number.isFinite(left)||!Number.isFinite(split)||Math.abs(left-run.x)>.65||split-run.x<4||run.x+run.w-split<5)return null;
+ return {code,tail,split,ink:exact[0].mark.ink};
+}
+
 export function pdfInlineSkuMarks(marks,runs,line,translation){
  const found=[];
  for(const r of runs){

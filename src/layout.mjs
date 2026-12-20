@@ -15,7 +15,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
@@ -753,7 +753,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           if(x<0||y<0||rw<1||rh<1||x+rw>p.proof.width||y+rh>p.proof.height)return null;
           return pdfInk(p.context.getImageData(x,y,rw,rh).data,p.clean.context.getImageData(x,y,rw,rh).data);
         }
-        async function colorPlan(boxes,tr,scale,{perRun=false,source}={}){
+        async function colorPlan(boxes,tr,scale,{perRun=false,source,verifiedSkuMarks=[]}={}){
           const p=await getTextFreeProof();if(!p)return null;
           const colors=[];
           const nearInk=(ink)=>{
@@ -780,6 +780,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               // PDF.js can return the colored identifier and its label as one
               // text item. Compare their interior ink on both sides; never
               // assign the mixed item's dominant color to the whole phrase.
+              const provedPrefix=pdfNativeBoundSkuInkSplit(run,b.y,verifiedSkuMarks);
+              if(provedPrefix){
+                const [boundary]=p.pv.convertToViewportPoint(provedPrefix.split,high);
+                const gap=.3*scale;
+                const codeInk=sourceInk(p,x,t,boundary-gap,bot), labelInk=sourceInk(p,boundary+gap,t,right,bot);
+                const component=rgb=>rgb?.match(/\d+/gu)?.map(Number);
+                const marked=provedPrefix.ink.match(/^#([a-f0-9]{6})$/iu)?.[1]?.match(/../gu)?.map(v=>parseInt(v,16));
+                const foreground=component(codeInk), bodyInk=component(labelInk);
+                if(!marked||foreground?.length!==3||bodyInk?.length!==3||!foreground.every((v,i)=>Math.abs(v-marked[i])<=18)||
+                    Math.max(...bodyInk)-Math.min(...bodyInk)>26||!foreground.some((v,i)=>Math.abs(v-bodyInk[i])>=48))return null;
+                result.push({...run,text:provedPrefix.code,ink:nearInk(codeInk)},{...run,text:provedPrefix.tail,ink:nearInk(labelInk)});
+                continue;
+              }
               const paired=run.text.trim().match(/^(.{5,32}?:)\s+([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})$/u);
               if(!paired)return null;
               const ctx=document.createElement('canvas').getContext('2d');
@@ -1477,7 +1490,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }
           let styles=await checkStyles();
           if(styles.some(x=>!x)){
-            const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(segmentedInk),source:t.orig});
+            const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(segmentedInk),source:t.orig,verifiedSkuMarks:inlineMarks.filter(m=>m.provenCombined&&m.knockoutPad)});
             if(exactColor){
               emphasis=exactColor;glyphs=styledAtoms(compact?concise:t.tr);found=false;fit();
               if(found)styles=await checkStyles();
