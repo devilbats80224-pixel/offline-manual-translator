@@ -159,25 +159,29 @@ try{
   await page.locator('#file').setInputFiles({name:'synthetic-materials.pdf',mimeType:'application/pdf',buffer:fixture.data});
   await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
   const reading=await page.locator('#results pre[data-side=translation]').first().textContent();
-  if(which!=='positive'){
+  if(which!=='positive'&&which!=='headed'){
    assert.ok(!reading.includes(materialListReading),'unsupported material contents/order borrowed controlled reading');
    await page.close();return;
   }
   await page.locator('#pdf-compare-stage[data-ready=true]').waitFor({timeout:20000});
-  const diff=await page.evaluate(({W,H,x,y,w,h,siblingY,siblingW})=>{
+  const diff=await page.evaluate(({W,H,x,y,w,h,siblingY,siblingW,headings})=>{
    const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');
    const A=a.getContext('2d').getImageData(0,0,a.width,a.height).data;
    const B=b.getContext('2d').getImageData(0,0,b.width,b.height).data;
    let inside=0,sibling=0,outside=0,neighborInk=0;
+   const headingsPainted=new Set();
    for(let p=0;p<A.length;p+=4){
     const X=(p/4%a.width)*W/a.width,Y=H-Math.floor(p/4/a.width)*H/a.height;
     if(X>=345&&X<=372&&Y>=133&&Y<=158&&A[p+2]>A[p]+40)neighborInk++;
     if(A[p]===B[p]&&A[p+1]===B[p+1]&&A[p+2]===B[p+2]&&A[p+3]===B[p+3])continue;
     if(X>=x-4&&X<=x+w+4&&Y>=y-h*.42&&Y<=y+h*1.35)inside++;
     else if(X>=x-4&&X<=x+siblingW+4&&Y>=siblingY-h*.42&&Y<=siblingY+h*1.35)sibling++;
-    else outside++;
+    else {
+     const heading=headings.findIndex(([yy,ww])=>X>=x-4&&X<=x+ww+4&&Y>=yy-h*.42&&Y<=yy+h*1.35);
+     if(heading<0)outside++;else headingsPainted.add(heading);
+    }
    }
-   return {inside,sibling,outside,neighborInk};
+   return {inside,sibling,outside,neighborInk,headingsPainted:headingsPainted.size};
   },fixture.frame);
   assert.ok(diff.neighborInk>40,'fixture needs existing protected neighbor artwork');
   assert.deepEqual({sourceBrandAndFourRoles:reading.includes(materialListReading),painted:diff.inside>30,
@@ -190,10 +194,11 @@ try{
   const doc=await PDFDocument.load(await readFile(await download.path()));
   assert.equal(doc.getPageCount(),1);
   const paint=doc.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
-  assert.equal(paint,2,'saved PDF must contain exactly the two source-row overlays');
+  assert.equal(paint,2+diff.headingsPainted,'saved PDF must contain the two material overlays and only the observed heading overlays');
   await page.close();
  }
  await inspectMaterial('positive');
+ await inspectMaterial('headed');
  await inspectMaterial('reorder');
  await inspectMaterial('plainWater');
  await inspectSafety(false);

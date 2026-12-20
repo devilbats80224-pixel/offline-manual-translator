@@ -1,5 +1,5 @@
 import {detectCorrectionScope} from './translation-memory.mjs';
-import {approvedBrandTerm} from './approved-consumable-brands.mjs';
+import {approvedBrandTerm,verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {cleaningLiquid} from './supply-labels.mjs';
 import {semiconductorNames} from './semiconductor-names.mjs';
 
@@ -154,7 +154,10 @@ export function resolveChamberMethodDraft(source,nativePageLines,reviewedCorrect
  if(typeof newRow!=='string'||(row!==oldRow&&row!==newRow)||lines.filter(s=>s.toLowerCase()===row.toLowerCase()).length!==1)return null;
  const oldText=cleaningMethodMaterials(oldRow),newText=cleaningMethodMaterials(newRow);
  if(!oldText||!newText)return null;
- const canonical=row===oldRow?oldText:newText;
+ // Only a fully recognized paired method reaches here. For exact printed
+ // material lists, use the same canonical reading and trademark spelling as
+ // the ordinary translator and the bounded native compositor.
+ const canonical=verifiedConsumableMaterialList(source)?.full??(row===oldRow?oldText:newText);
  const listKey=x=>x.trim().replace(/\s+/gu,'').replace(/[,，；;]/gu,'、');
  const manual=typeof reviewedCorrection==='string'&&listKey(reviewedCorrection)===listKey(canonical);
  return {draft:{text:manual?reviewedCorrection:canonical,review:false,caution:false},manual};
