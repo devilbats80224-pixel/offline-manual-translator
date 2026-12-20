@@ -1,3 +1,4 @@
+import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {compactChamberMethodField} from './chamber-context.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
@@ -1460,10 +1461,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             if(at===glyphs.length&&draw.length===boxes.length){found=true;fittedAt=ratio;break;}
           }
           }
-          let concise=compactPdfHeading(t.orig,t.tr);
+          const material=t.boxes.length===1?verifiedConsumableMaterialList(t.orig):null;
+          const nativeMaterial=material?.full===t.tr?material.compact:null;
+          let concise=nativeMaterial??compactPdfHeading(t.orig,t.tr);
           const fieldHeading=/^Vacuum Chamber(?: Process Residue| Components)?:$/iu.test(t.orig.trim());
           const verifiedSupplyRow=t.boxes.length===1?(preferredVerifiedDiamondRow(t.orig,t.tr)??preferredVerifiedUltraSolvRow(t.orig,t.tr)):null;
-          let compact=Boolean(concise&&(fieldHeading||verifiedSupplyRow));
+          let compact=Boolean(concise&&(fieldHeading||verifiedSupplyRow||nativeMaterial));
           if(compact)glyphs=styledAtoms(concise);
           fit();
           let compactScopedControl=false,compactMethod=false;
@@ -1481,7 +1484,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             if(concise){glyphs=styledAtoms(concise);fit();compact=found;}
           }
           let expanded=false;
-          if(!found&&!compactScopedControl){
+          if(!found&&!compactScopedControl&&!nativeMaterial){
             boxes=await extendIntoWhite(t,scale);
             if(boxes.some((b,i)=>b.w!==t.boxes[i].w)){
               glyphs=styledAtoms(verifiedSupplyRow??t.tr);
@@ -1538,7 +1541,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           }
           const usedLines=draw.filter(x=>x.s).length;
           if(expanded)layout.push({page:s.p,state:'adjusted',reason:'沿原位延伸到已確認的白色留白，避開原圖及線條',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
-          else if(compact)layout.push({page:s.p,state:'adjusted',reason:compactMethod?'窄欄簡寫保留所有耗材、商標與液體縮寫；閱讀版保留完整譯名':'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          else if(compact)layout.push({page:s.p,state:'adjusted',reason:nativeMaterial?'耗材清單原位簡寫保留原印商標及材料次序；閱讀版保留完整名稱':compactMethod?'窄欄簡寫保留所有耗材、商標與液體縮寫；閱讀版保留完整譯名':'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           const nativeTiles=[],finalUnderlines=[];
           const repeatedSet=new Set(repeatedMarks??[]);

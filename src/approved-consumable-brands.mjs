@@ -24,6 +24,8 @@ export function withApprovedBrandTerms(source, terms) {
 }
 
 export function acceptsApprovedBrandText(source,candidate) {
+ const list=verifiedConsumableMaterialList(source);
+ if(list)return candidate===list.full;
  const expected=scan(source);
  if(!expected.length)return true;
  if(typeof candidate!=='string')return false;
@@ -37,8 +39,21 @@ export function acceptsApprovedBrandText(source,candidate) {
 }
 
 export function readApprovedBrandText(source) {
+ const list=verifiedConsumableMaterialList(source);
+ if(list)return list.full;
  const t=source.trim(), standalone=approvedBrandTerm(t);
  if(standalone!==null)return standalone;
  const footer=t.match(/^(\*\s*)?(Scotch[-‑– ]?Brite[®™]?)\s+is a trademark of 3M[.]?$/iu);
  return footer?(footer[1]?'* ':'')+approvedBrandTerm(footer[2])+' 是 3M 的商標。':null;
+}
+
+
+// This specific list carries four independently recognized material roles.
+// The name here is a printed literal, not a catalog spelling to normalize.
+export function verifiedConsumableMaterialList(source){
+ const match=source?.trim().match(/^(Scotch[-‑– ]?Brite[®™]?),\s*DI water,\s*wipers(?:,)?\s+and\s+IPA$/iu);
+ if(!match)return null;
+ const brand=match[1];
+ return {full:brand+' 清潔用品、去離子水、擦拭布、異丙醇（IPA）',
+         compact:brand+'、去離子水、擦拭布、IPA'};
 }
