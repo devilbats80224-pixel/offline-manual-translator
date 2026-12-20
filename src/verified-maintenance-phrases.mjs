@@ -21,6 +21,14 @@ export function readVerifiedCleaningClause(value){
   const [,liquid,brand,part]=affectedWipe;
   return '用'+(/^DI/iu.test(liquid)?'去離子水':'水')+'沾濕的無塵清潔海綿（'+brand+' '+part+'）擦拭 Chamber 受影響的區域。';
  }
+ // Keep the interior (not only an affected patch), the dampened sponge,
+ // and the reason for the wipe. Abrasive pads loading up is not machine
+ // loading, an additional rinse, or a direction to saturate the sponge.
+ const inside=input.match(/^thoroughly wipe(?:\s*-\s*|\s+)down (?:the )?inside of the chamber using (?:a|the) (DI(?:\s+|-)water|water)(?:\s+|-)dampened (UltraSOLV[®™]?) (HT ?\d{3,6}(?:-[A-Z0-9]{1,6})?) sponge[.]\s+this (?:will be|is) necessary to remove (?:any )?flaking or large deposits that would unnecessarily load up (?:the )?ScrubPADs$/iu);
+ if(inside){
+  const [,liquid,brand,part]=inside;
+  return '用'+(/^DI/iu.test(liquid)?'去離子水':'水')+'沾濕的無塵清潔海綿（'+brand+' '+part+'）把 Chamber 內部擦拭乾淨。這一步有必要，可去除剝落或大塊的沉積物，免得研磨墊沾上過多沉積物。';
+ }
  const waste=input.match(/^(?:stage a hazardous waste bag next to chamber allowing easy access for rinsing out|place a hazardous waste bag beside the chamber so the) (HT4754) UltraSOLV®? sponge and diamond ScrubPAD (?:with DI water|can be rinsed with DI water)$/iu);
  if(waste)return '先把危害廢棄物袋放在腔室旁、容易拿取的地方，方便用去離子水沖洗 '+waste[1]+' UltraSOLV® 海綿和鑽石研磨墊。';
  const seal=input.match(/^(?:take (HT1732) UltraSOLV®? swab and place into center hole of Degas Heater Assembly to help prevent any moisture from entering into the Degas Heater|insert the (HT1732) UltraSOLV®? swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater)\s*\(see fig(?:ure)?\.? (\d{1,2}[a-z]?)\)$/iu);
