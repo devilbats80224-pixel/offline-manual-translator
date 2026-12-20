@@ -11,7 +11,7 @@ const typed='Vacuum Chamber Components:',other='Other Field:';
 const expected='狹縫閥、Chamber、抽氣口……';
 const launch=process.env.PAPERFLOW_TEST_CHROMIUM?{executablePath:process.env.PAPERFLOW_TEST_CHROMIUM}:{};
 const browser=await chromium.launch({...launch,args:['--disable-background-networking']});
-async function run(tags,label){
+async function run(tags,label,{source=raw,prelude=()=>[]}={}){
  const c=await browser.newContext({offline:true,serviceWorkers:'block'});
  try{
   await c.route(/^https?:/u,r=>r.abort());
@@ -22,7 +22,7 @@ async function run(tags,label){
   const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
   for(const t of tags){
    const page=pdf.addPage([612,792]);
-   for(const [content,y] of [['Vacuum Chamber Preventive Maintenance',680],[t,610],[raw,575]])
+   for(const [content,y] of [['Vacuum Chamber Preventive Maintenance',680],...prelude(t),[t,source===raw?610:535],[source,source===raw?575:500]])
     page.drawText(content,{x:100,y,font,size:14});
   }
   await p.goto(pathToFileURL(paper).href);
@@ -33,7 +33,7 @@ async function run(tags,label){
   const all=await p.locator('#results pre').allTextContents();
   assert.equal(all.length,tags.length*2,`${label}: expected one reading and original per page`);
   const last=(text)=>text.trim().split('\n').at(-1);
-  tags.forEach((tag,i)=>assert.equal(last(all[i*2+1]),raw,`${label}: synthetic target not present as native original on page ${i+1} (${tag})`));
+  tags.forEach((tag,i)=>assert.equal(last(all[i*2+1]),source,`${label}: synthetic target not present as native original on page ${i+1} (${tag})`));
   return tags.map((_,i)=>last(all[i*2]));
  }finally{await c.close();}
 }
@@ -44,5 +44,15 @@ try{
   'typed first: generic page must equal independent fallback, not reuse scoped translation');
  assert.deepEqual(await run([other,typed],'generic first then typed'),[generic,expected],
   'generic first: typed page must use approved names, not reuse generic page draft');
- console.log('Packaged Lite: scoped typed component and ordinary fallback remain distinct in both page orders (3 synthetic documents).');
+ const method='New Procedure:';
+ const methodFixture={source:'Wipers, UPW, and IPA',prelude:t=>t===method?
+  [['Old Procedure:',625],['Scotch-Brite™, wipers, and DI water',590]]:[]};
+ const expectedMethod='擦拭布、超純水（UPW）、異丙醇（IPA）';
+ const [genericMethod]=await run([other],'method control (no paired comparison)',methodFixture);
+ assert.notEqual(genericMethod,expectedMethod,'method control must exercise the ordinary fallback');
+ assert.deepEqual(await run([method,other],'method first then generic',methodFixture),[expectedMethod,genericMethod],
+  'method first: unrelated usage should not receive the verified list');
+ assert.deepEqual(await run([other,method],'generic first then method',methodFixture),[genericMethod,expectedMethod],
+  'generic first: an approved comparison still uses all typed names');
+ console.log('Packaged Lite: scoped component lists and method comparisons remain distinct from ordinary fallback in both page orders (6 synthetic documents).');
 }finally{await browser.close();}

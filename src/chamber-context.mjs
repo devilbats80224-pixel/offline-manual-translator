@@ -1,4 +1,6 @@
 import {detectCorrectionScope} from './translation-memory.mjs';
+import {approvedBrandTerm} from './approved-consumable-brands.mjs';
+import {cleaningLiquid} from './supply-labels.mjs';
 
 const degas='fab:amat-endura-degas',preclean='fab:amat-endura-preclean';
 export const chamberContexts=Object.freeze([
@@ -118,4 +120,53 @@ export function resolveChamberComponentDraft(source,nativePageLines,reviewedCorr
  // printed ordering and the source's continuation marker must survive.
  const manual=typeof reviewedCorrection==='string'&&listKey(reviewedCorrection)===listKey(canonical);
  return {draft:{text:manual?reviewedCorrection:canonical,review:false,caution:false},manual};
+}
+
+
+// A method comparison lists materials, not commands for their use. An
+// unknown item or qualifier makes the entire row fall through normally.
+function cleaningMethodMaterials(row){
+ const parts=row.trim().replace(/\s+/gu,' ').replace(/,?\s+and\s+([^,]+)$/iu,',$1').split(/\s*,\s*/u);
+ if(parts.length<2||parts.length>8||new Set(parts.map(x=>x.toLowerCase())).size!==parts.length)return null;
+ const translated=parts.map(part=>{
+  const brand=approvedBrandTerm(part);
+  if(brand)return brand+' 清潔用品';
+  const liquid=cleaningLiquid(part);
+  if(liquid)return liquid;
+  if(/^wipers?$/iu.test(part))return '擦拭布';
+  if(/^MiraWIPEs?[®™]?$/iu.test(part))return part+' 高纖無塵布';
+  const products=part.match(/^(Foamtec) products?$/iu);
+  return products?products[1]+' 產品':null;
+ });
+ return translated.every(Boolean)?translated.join('、'):null;
+}
+export function resolveChamberMethodDraft(source,nativePageLines,reviewedCorrection=null){
+ if(typeof source!=='string'||!Array.isArray(nativePageLines)||nativePageLines.length>260)return null;
+ const norm=x=>typeof x==='string'?x.trim().replace(/\s+/gu,' '):'';
+ const lines=nativePageLines.map(norm),row=norm(source);
+ const markers=kind=>new RegExp('^'+kind+' (?:procedure|method)\\s*:$','iu');
+ const indices=kind=>lines.flatMap((s,i)=>markers(kind).test(s)?[i]:[]);
+ const old=indices('old'),fresh=indices('new');
+ if(old.length!==1||fresh.length!==1||fresh[0]!==old[0]+2||
+   !lines.slice(0,old[0]).some(x=>/\bchamber\b/iu.test(x)&&/\b(?:PM|cleaning|maintenance)\b/iu.test(x)))return null;
+ const oldRow=lines[old[0]+1],newRow=lines[fresh[0]+1];
+ if(typeof newRow!=='string'||(row!==oldRow&&row!==newRow)||lines.filter(s=>s.toLowerCase()===row.toLowerCase()).length!==1)return null;
+ const oldText=cleaningMethodMaterials(oldRow),newText=cleaningMethodMaterials(newRow);
+ if(!oldText||!newText)return null;
+ const canonical=row===oldRow?oldText:newText;
+ const listKey=x=>x.trim().replace(/\s+/gu,'').replace(/[,，；;]/gu,'、');
+ const manual=typeof reviewedCorrection==='string'&&listKey(reviewedCorrection)===listKey(canonical);
+ return {draft:{text:manual?reviewedCorrection:canonical,review:false,caution:false},manual};
+}
+
+
+// Reading keeps the complete labels. If an original one-line box is narrow,
+// omit only Chinese scaffolding added to a brand and the duplicate English
+// word "Water"; retain DI and IPA abbreviations and every named material.
+export function compactChamberMethodField(source,translation,nativePageLines){
+ const canonical=resolveChamberMethodDraft(source,nativePageLines)?.draft.text;
+ if(!canonical||canonical!==translation)return null;
+ const concise=canonical.replace(/(Scotch-Brite[®™]?) 清潔用品(?=、|$)/gu,'$1')
+  .replace(/去離子水（DI Water）/gu,'去離子水（DI）');
+ return concise===canonical?null:concise;
 }
