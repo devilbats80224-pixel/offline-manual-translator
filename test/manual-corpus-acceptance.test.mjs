@@ -74,22 +74,53 @@ test('CLI verifies independent approval, the exact receipt bytes, and local arti
  const d=mkdtempSync(join(tmpdir(),'manual-acceptance-test-'));
  const digest=b=>createHash('sha256').update(b).digest('hex');
  try{
-  const {PDFDocument}=await import('pdf-lib');
-  const copy=structuredClone(sample);
-  const asset=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0ioAAAAASUVORK5CYII=','base64');
-  const file=await PDFDocument.create();file.addPage([612,792]);
-  const ext=Buffer.from(await file.save());
-  for(const x of copy.documents[0].rows[0].visible){
+  const {PDFDocument,rgb}=await import('pdf-lib');
+  const {openManualPdf,manualCropSha,pageGeometry,renderReopenedPage}=await import('../scripts/manual-corpus-pixels.mjs');
+  const copy=structuredClone(sample),inv=structuredClone(original);
+  const fixture=async y=>{
+   const f=await PDFDocument.create();
+   f.addPage([612,792]).drawRectangle({x:40,y,width:70,height:12,color:rgb(0,0,0)});
+   return Buffer.from(await f.save());
+  };
+  const ext=await fixture(652),wrong=await fixture(250),srcDigest=digest(ext);
+  writeFileSync(join(d,srcDigest+'.pdf'),ext);
+  const row=copy.documents[0].rows[0],doc=inv.documents[0];
+  doc.sourceSha=copy.documents[0].sourceSha=srcDigest;
+  const pin=[{...cases[0],sourceSha:srcDigest}];
+  const page=doc.inventory[0],sourceSlot=page.slots[0];
+  const originalJob=openManualPdf(ext),wrongJob=openManualPdf(wrong);
+  const source=await (await originalJob.promise).getPage(1);
+  const compare=await (await wrongJob.promise).getPage(1);
+  page.geometry=pageGeometry(source);sourceSlot.rect=[20,645,120,680];
+  const goodRaster=await renderReopenedPage(source,source);
+  const badRaster=await renderReopenedPage(compare,source);
+  const asset=goodRaster.toBuffer('image/png'),badAsset=badRaster.toBuffer('image/png');
+  sourceSlot.sourceCropSha=manualCropSha(goodRaster,source,sourceSlot.rect);
+  sourceSlot.visibleCropSha=Object.fromEntries(row.visible.map(x=>[x.surface,sourceSlot.sourceCropSha]));
+  await Promise.all([originalJob.destroy(),wrongJob.destroy()]);
+  for(const x of row.visible){
    const pdf=x.surface==='export',bytes=pdf?ext:asset;
    x.artifact=digest(bytes);
    writeFileSync(join(d,x.artifact+(pdf?'.pdf':'.png')),bytes);
   }
   const keep=(name,x)=>{const b=Buffer.from(JSON.stringify(x)),path=join(d,name);writeFileSync(path,b);return [digest(b),path];};
-  const [catalogSHA,c]=keep('catalog.json',{cases});
-  const [inventorySHA,i]=keep('inventory.json',original);
-  const [proofSHA,p]=keep('proof.json',copy);
-  const [approvalSHA,a]=keep('approval.json',{catalogSHA,inventorySHA,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
+  const [catalogSHA,c]=keep('catalog.json',{cases:pin});
+  const [inventorySHA,i]=keep('inventory.json',inv);
+  let [proofSHA,p]=keep('proof.json',copy);
+  let [approvalSHA,a]=keep('approval.json',{catalogSHA,inventorySHA,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
   const cli=()=>spawnSync(process.execPath,['scripts/verify-manual-corpus.mjs',c,i,p,a,approvalSHA,d],{encoding:'utf8'});
+  for(const [which,bytes,extension] of [['translator',badAsset,'.png'],['export',wrong,'.pdf']]){
+   const surface=row.visible.find(x=>x.surface===which);
+   const before=surface.artifact;surface.artifact=digest(bytes);
+   writeFileSync(join(d,surface.artifact+extension),bytes);
+   [proofSHA,p]=keep('proof.json',copy);
+   [approvalSHA,a]=keep('approval.json',{catalogSHA,inventorySHA,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
+   const bad=cli();assert.equal(bad.status,1,bad.stdout+bad.stderr);
+   assert.ok(JSON.parse(bad.stdout).failures.some(x=>x.code==='artifact-placement-mismatch'&&x.surface===which));
+   surface.artifact=before;
+  }
+  [proofSHA,p]=keep('proof.json',copy);
+  [approvalSHA,a]=keep('approval.json',{catalogSHA,inventorySHA,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
   assert.equal(cli().status,0);
   writeFileSync(join(d,digest(ext)+'.pdf'),'%PDF-stale');
   const stale=cli();assert.equal(stale.status,1);

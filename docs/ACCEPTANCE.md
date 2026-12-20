@@ -26,3 +26,9 @@ node scripts/verify-manual-corpus.mjs pinned-manifest.json independent-inventory
 清冊用 `cases` 固定原檔 SHA 和頁數；獨立盤點每頁標記正文、表格及圖字（確定沒有才能標記無）。每項譯文、原位、裁切及重開證據的欄位格式見合成驗收測試。原始證據檔按 SHA-256 命名：預覽 `.png`，重開的匯出原檔 `.pdf`。資料不齊、版本不符、自我核對、漏字或版位異常時回傳非零，摘要只列代號／頁數／欄位與失敗原因。沒通過這關，不得把程式 CI 全綠說成全冊合格。
 
 獨立核對人提供核准檔及其指紋，綁定 `catalogSHA`、`inventorySHA`、`proofSHA`、候選提交 `build`、實作者 `translator`、盤點者 `inventoryReviewer` 和輸出核對者 `outputReviewers`。指紋必須從核對人取得，不得由實作者自行重算重送來認可修改。沒有這份外部核對，就只能檢查資料一致性，不能簽發整庫通過。
+
+### Evidence at the original row position
+
+Keep the existing local evidence index. Each reviewed PDF source is read back from the private artifact folder by its exact source SHA (`<sha>.pdf`). For each page add `geometry: {view, rotation, userUnit}` from the actual source PDF. Each row supplies its source-PDF rectangle `rect: [xMin,yMin,xMax,yMax]`, independently reviewed `sourceCropSha` and independently reviewed `visibleCropSha: {translator,sop,export}`. These are deterministic cropped RGBA digests from `scripts/manual-corpus-pixels.mjs`, not full-image file hashes or OCR. Use full-page PNG captures without viewer chrome; reuse one capture file for multiple rows. Keep the proof's per-surface file digest as well.
+
+The CLI independently opens the source PDF, checks the source rectangle and original crop pixels, and recrops both preview PNGs to that rectangle. For export it reopens the actual PDF bytes with pinned PDF.js, checks geometry against the source, and renders the matching page at 72 DPI before checking the row crop. Valid image/PDF headers or identical page counts cannot replace matching crop evidence. An old capture without sufficient page/coordinate provenance is not automatically approved; recapture only that missing evidence. A reviewer must still verify translation meaning, critical values, actions, order, negation, placement, and clipping. The code cannot prove which visual content a human approved merely from a typed flag or replace that review.

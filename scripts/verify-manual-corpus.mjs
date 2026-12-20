@@ -5,6 +5,7 @@ import {PDFDocument} from 'pdf-lib';
 import {createHash} from 'node:crypto';
 import {resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {assertSamePageBox,manualCropSha,openManualPdf,pageGeometry,pngPageCanvas,renderReopenedPage} from './manual-corpus-pixels.mjs';
 const sha=/^[0-9a-f]{64}$/u, rev=/^[0-9a-f]{40}$/u;
 const regionKinds=['body','table','image'];
 const surfaces=['translator','sop','export'];
@@ -51,7 +52,7 @@ export async function isDecodableManualArtifact(bytes,surface,pages){
   return png.width*png.height===pixels;
  }catch{return false;}
 }
-export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyArtifact}) {
+export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyArtifact,verifyPlacement}) {
  const failures=[]; let pages=0,rows=0;
  const fail=(code,doc='-',page=0,slot='-',surface='-')=>failures.push({code,doc,page,slot,surface});
  const index=(items,get,duplicate,doc='-')=>{
@@ -122,6 +123,7 @@ export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyAr
      guard(norm(item.text),s);
      if(item.inPlace!==true||item.clipped!==false||!nonzeroSha(item.artifact))fail('visible-geometry',id,n,sid,s);
      if(verifyArtifact&&!verifyArtifact(item.artifact,s,id))fail('artifact-unverified',id,n,sid,s);
+     if(verifyPlacement&&!verifyPlacement(id,n,sid,s))fail('artifact-placement-mismatch',id,n,sid,s);
      if(s==='export'&&item.reopened!==true)fail('export-not-reopened',id,n,sid,s);
     }
    }
@@ -173,7 +175,61 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     for(const row of asArray(doc.rows))
      for(const item of asArray(row.visible))await probe(item.artifact,item.surface,doc.id);
    const verifyArtifact=(digest,surface,doc)=>cache.get(fileKey(digest,surface,doc))===true;
-   const result=verifyManualCorpus({cases,inventory:independentInventory,proof:outputProof,expectedBuild:approval.build,verifyArtifact});
+   const placement=new Set();
+   const bindKey=(...args)=>JSON.stringify(args);
+   // The source PDF provides the coordinate space. Independently approved
+   // source and translated crop digests are not inferred from proof text.
+   const readAsset=(sha256,ext)=>{
+    if(!nonzeroSha(sha256))throw Error('wrong-asset-id');
+    const file=resolve(folder,sha256+ext);
+    if(!file.startsWith(folder+sep)||realpathSync(file)!==file||statSync(file).size>250*1024*1024)throw Error('invalid-asset');
+    const bytes=readFileSync(file);
+    if(digest(bytes)!==sha256)throw Error('wrong-asset-bytes');
+    return bytes;
+   };
+   for(const source of cases){
+    const inv=asArray(independentInventory.documents).find(d=>d.id===source.id);
+    const found=asArray(outputProof.documents).find(d=>d.id===source.id);
+    if(!inv||!found)continue;
+    const jobs=new Map();
+    const doc=async sha256=>{
+     if(!jobs.has(sha256))jobs.set(sha256,openManualPdf(readAsset(sha256,'.pdf')));
+     return jobs.get(sha256).promise;
+    };
+    try{
+     const native=await doc(source.sourceSha);
+     if(native.numPages!==source.pages)continue;
+     for(const page of asArray(inv.inventory)){
+      try{
+       const nativePage=await native.getPage(page.page);
+       assertSamePageBox(page.geometry,pageGeometry(nativePage));
+       const sourceRaster=await renderReopenedPage(nativePage,nativePage);
+       const raster=new Map();
+       for(const slot of asArray(page.slots)){
+        try{
+         if(!nonzeroSha(slot.sourceCropSha)||manualCropSha(sourceRaster,nativePage,slot.rect)!==slot.sourceCropSha)continue;
+         const row=asArray(found.rows).find(x=>x.id===slot.id&&x.page===page.page);
+         for(const item of asArray(row?.visible)){
+          if(!surfaces.includes(item.surface)||!verifyArtifact(item.artifact,item.surface,source.id))continue;
+          const approved=slot.visibleCropSha?.[item.surface];
+          if(!nonzeroSha(approved))continue;
+          try{
+           const ext=item.surface==='export'?'.pdf':'.png';
+           const k=item.artifact+ext;
+           if(!raster.has(k))raster.set(k,ext==='.pdf'
+            ?renderReopenedPage(await (await doc(item.artifact)).getPage(page.page),nativePage)
+            :pngPageCanvas(readAsset(item.artifact,ext)));
+           if(manualCropSha(await raster.get(k),nativePage,slot.rect)===approved)placement.add(bindKey(source.id,page.page,slot.id,item.surface));
+          }catch{}
+         }
+        }catch{}
+       }
+      }catch{}
+     }
+    }catch{}finally{await Promise.allSettled([...jobs.values()].map(job=>job.destroy()));}
+   }
+   const verifyPlacement=(...args)=>placement.has(bindKey(...args));
+   const result=verifyManualCorpus({cases,inventory:independentInventory,proof:outputProof,expectedBuild:approval.build,verifyArtifact,verifyPlacement});
    // Never print source lines, proof paths or private translations in CI.
    console.log(JSON.stringify({...result,failures:result.failures.slice(0,120),failureCount:result.failures.length}));
    if(!result.ok)process.exitCode=1;
