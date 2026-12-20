@@ -64,3 +64,26 @@ test('cross-manual pad and sponge cleaning keep the two roles, conditions and so
   assert.notEqual(r.verifiedProcedure,true);
  }
 });
+
+test('a punctuation/connector change does not discard the prep limit or the figure reference',async()=>{
+ const start='Using DI water, lightly dampen UltraSOLV Sponge and HT4536D 360 grit diamond ScrubPAD';
+ const limit='items are only lightly dampened and not dripping with DI water';
+ const baseline=start+'. Ensure '+limit+' (see figure 12b).';
+ const variant=start+', ensuring '+limit+'. (see Fig.\n12b).';
+ const expected=readVerifiedCleaningClause(baseline);
+ assert.match(expected,/用去離子水稍微沾濕.*海綿.*HT4536D 360 號.*只要微濕，不可滴水.*見圖 12b/u);
+ const row=await renderText(variant,new Map(),async()=>assert.fail('no inference is needed for verified wording'),{documentMaintenanceContext:true});
+ assert.equal(row.verifiedProcedure,true);
+ assert.equal(row.text,expected);
+});
+
+test('similar words do not override independent actions, exact consumables, liquids or the wetness condition',()=>{
+ const sample='Using DI water, lightly dampen UltraSOLV Sponge and HT4536D 360 grit diamond ScrubPAD, ensuring items are only lightly dampened and not dripping with DI water (see Fig. 12b).';
+ for(const [from,to] of [
+  [', ensuring','; only if'],['not dripping','dripping'],['only lightly dampened','fully soaked'],
+  ['Using DI water','Using IPA'],['with DI water','with IPA'],['HT4536D','HT4536DW'],
+  ['360','800'],['and HT4536D','or HT4536D'],['Fig. 12b','Fig. 12b and replace the heater'],
+ ]){
+  assert.equal(readVerifiedCleaningClause(sample.replace(from,to)),null,from);
+ }
+});
