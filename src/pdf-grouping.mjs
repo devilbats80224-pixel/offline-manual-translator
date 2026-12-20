@@ -54,6 +54,16 @@ export function isPdfStackedMaintenanceLabel(a,b){
   &&dy>=a.h*.7&&dy<=a.h*1.6;
 }
 
+// A printed diamond rating can use two title-case label rows. Restrict this
+// to the immediate narrow continuation in the same left-aligned label column.
+export function isPdfStackedDiamondGritLabel(a,b){
+ if(!/^\d{2,4} Diamond$/iu.test(a?.text?.trim())||!/^Grit$/iu.test(b?.text?.trim()))return false;
+ const dy=a.y-b.y;
+ return a.h>=6&&a.h<=30&&Math.abs(a.h-b.h)<=1.5&&Math.abs(a.x-b.x)<=2
+  &&a.w>=a.h*3&&a.w<=a.h*10&&b.w>=a.h*1.25&&b.w<=a.h*3&&b.w<=a.w*.5
+  &&dy>=a.h*.8&&dy<=a.h*1.5;
+}
+
 // Letter-spaced/justified instructions may store every word as a separate run.
 // Only bridge a wider gap when neighboring words demonstrate the same spacing.
 // Do not change the table label, reverse-flow, or explicit line break rules.

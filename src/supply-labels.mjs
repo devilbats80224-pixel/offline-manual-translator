@@ -73,6 +73,8 @@ function canonicalListLabel(source,existing){
 }
 export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
+ const grit=t.match(/^(\d{2,4})\s+Diamond\s+Grit$/iu);
+ if(grit)return grit[1]+' 號鑽石';
  const residue=residueLabel(t);
  if(residue)return residue;
  const wet=t.match(/^lightly\s+dampen(?:\s+the)?\s+(.+?)\s+with\s+(DI water|IPA|UPW)(?:\s*\(see fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,5})\))?[.]?$/iu);
