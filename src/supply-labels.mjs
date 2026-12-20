@@ -212,7 +212,7 @@ export function readCleaningCaption(raw){
  // The abrasiveness comparison is a grit rating, not plant/agricultural
  // grade or grain diameter. Preserve the relative choice without adding a grade.
  if(/^for a (?:more polished|smoother) finish,? use (?:a|the) higher grit (?:size|number)$/iu.test(t))
-   return '要讓表面更平滑，可選用號數較高的研磨材。';
+   return '若要讓表面更平滑，請使用號數較高的研磨材。';
  if(/^scrubbing the remaining areas of (?:the )?Degas Heater$/iu.test(t))
    return '刷洗除氣加熱器（Degas Heater）剩下的部位';
  // A photo caption names an observed action, not a new maintenance instruction.

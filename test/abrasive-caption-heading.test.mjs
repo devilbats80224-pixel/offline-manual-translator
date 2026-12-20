@@ -19,6 +19,6 @@ test('CVD/PVD lid and cover maintenance headings retain named process and contin
 
 test('abrasive caption keeps the relative grit number and goal without supplying an unprinted grade or process',async()=>{
  const r=await renderText('Fig. 12: For a smoother finish, use a higher grit number.',terms,forbidden,{maintenanceContext:true});
- assert.equal(r.text,'圖 12：要讓表面更平滑，可選用號數較高的研磨材。');
+ assert.equal(r.text,'圖 12：若要讓表面更平滑，請使用號數較高的研磨材。');
  for(const other of ['For a smoother finish, use a lower grit number','For a stronger bond, use a higher grit number','For a smoother finish, use a higher grit number unless the lid is coated'])assert.equal(readCleaningCaption(other),null);
 });
