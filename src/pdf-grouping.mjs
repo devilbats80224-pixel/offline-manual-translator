@@ -1,3 +1,4 @@
+import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 // Distinguish table label/value rows from word spacing, and read wide centered text as a paragraph.
 // A printed timing heading owns a physical row; do not let the preceding
 // tools list or sentence absorb it. It may still wrap onto the next line.
@@ -202,4 +203,26 @@ export function isPdfUnfinishedClauseContinuation(prior,next,count){
  return /^\d{1,3}\.\s/u.test(before)
     && /\b(?:check|confirm|ensure|verify)\b[^.!?;:]{0,100}\bthat\s+the\s+[a-z-]+$/iu.test(before)
     && /^[a-z][a-z-]*\s+(?:won['’]t|can(?:not|['’]t)|should|must|will|would|may|might|is|are|was|were|does|do|has|have)\b/u.test(after);
+}
+
+
+export function recognizesPdfDowntimeContinuation(paragraph,next){
+ return typeof paragraph?.text==='string'&&typeof next?.text==='string'&&
+  /\band\s*$/iu.test(paragraph.text)&&/^minimizing (?:tool|equipment) downtime\.?$/iu.test(next.text.trim())&&
+  Boolean(readNativeDowntimeObjectiveModel((paragraph.text+' '+next.text).trim().replace(/\s+/gu,' ')));
+}
+export function isPdfCenteredDowntimeObjectiveContinuation(heading,paragraph,next){
+ if(!recognizesPdfDowntimeContinuation(paragraph,next)||!/^objective\s*:$/iu.test(heading?.text?.trim()??'')||
+    heading.boxes?.length!==1||paragraph.boxes?.length!==2)return false;
+ const [head]=heading.boxes,[first,last]=paragraph.boxes;
+ if([head,first,last,next].some(b=>b.noOverlay||![b.x,b.y,b.w,b.h].every(Number.isFinite)||b.w<=0||b.h<=0))return false;
+ const font=last.styleRuns?.at(-1)?.fontName;
+ if(!font||font!==next.styleRuns?.[0]?.fontName||font!==first.styleRuns?.[0]?.fontName)return false;
+ const center=b=>b.x+b.w/2, within=b=>next.x>=b.x&&next.x+next.w<=b.x+b.w;
+ const step=last.y-next.y, priorGap=first.y-last.y, headingGap=head.y-first.y;
+ return last.w>=125&&first.w>=125&&next.w>=42&&next.w<=last.w*.70&&
+  [head,first,next].every(b=>Math.abs(center(last)-center(b))<=5)&&within(last)&&within(first)&&
+  Math.abs(last.h-next.h)<=1.5&&Math.abs(last.h-first.h)<=1.5&&
+  step>=last.h*.82&&step<=last.h*1.44&&Math.abs(step-priorGap)<=1.75&&
+  headingGap>=last.h*.82&&headingGap<=last.h*1.65;
 }

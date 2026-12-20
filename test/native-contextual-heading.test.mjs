@@ -105,3 +105,65 @@ test('an imported objective correction must preserve every positive objective, n
   complete.replace('改善顆粒控制','改善 particle 顆粒控制'),
  ])assert.equal(byImport(bad),expected,bad);
 });
+
+test('complete native purpose tolerates equivalent punctuation and image-pair boundary while preserving printed model qualifiers',async()=>{
+ const suffix='improving particle performance, tool recovery, and maximizing tool uptime';
+ const fixtures=[
+  ['NX 7200 METAL ETCH','in an effective and timely manner while', ['Chamber:', 'Description:']],
+  ['NX 7200 METAL ETCH CHAMBER','in an effective and timely manner while',['Chamber:', 'Description:']],
+  ['AMAT 5100 TXZ™ CHAMBER','promptly and effectively, while',['BEFORE','AFTER']],
+ ];
+ for(const [model,action,boundary] of fixtures){
+   const row=`To PM the ${model} ${action} ${suffix}`;
+   const nativePageLines=['Purpose of maintenance','OBJECTIVE:',row,...boundary];
+   const r=await renderText(row,new Map(),async()=>row,{nativePageLines});
+   assert.equal(r.text,`及時且有效地對 ${model} 做預防保養，同時改善微粒控制與機台復機表現，並盡可能延長機台正常運轉時間。`,model);
+   assert.equal(r.verifiedContextualHeading,true);
+   for(const lines of [['OBJECTIVE:',row,'Before'],['OBJECTIVE:',row,'AFTER','BEFORE'],
+    ['OBJECTIVE:',row,'BEFORE','Mix solution.','AFTER'],['OBJECTIVE:',row,'Before working: turn off power.']]){
+    const negative=await renderText(row,new Map(),async()=>row,{nativePageLines:lines});
+    assert.equal(negative.verifiedContextualHeading,undefined);
+   }
+ }
+});
+
+test('verified downtime purpose differs from uptime and only joins near centered same-column native continuation',async()=>{
+ const grouped=await import('../src/pdf-grouping.mjs');
+ const joins=grouped.isPdfCenteredDowntimeObjectiveContinuation??(()=>false);
+ const model='APPLIED MATERIALS®* QUANTUM – X™ PROCESS CHAMBER';
+ const start=`To effectively PM the ${model} in a timely manner while improving particle performance, tool recovery, and`;
+ const tail='minimizing equipment downtime';
+ const old={x:66,y:415,w:476,h:12,text:'improving particle performance, tool recovery, and',styleRuns:[{fontName:'Text'}]};
+ const first={...old,y:430,text:'To effectively PM the equipment'};
+ const next={x:225,y:400,w:158,h:12,text:tail,styleRuns:[{fontName:'Text'}]};
+ const heading={text:'OBJECTIVE:',boxes:[{x:275,y:444,w:58,h:14}]};
+ assert.equal(joins(heading,{text:start,boxes:[first,old]},next),true);
+ for(const [h,earlier,after] of [
+  [{...heading,text:'Note:'},first,next],
+  [{...heading,boxes:[{...heading.boxes[0],y:490}]},first,next],
+  [heading,first,{...next,x:460}],
+  [heading,first,{...next,x:70}],
+  [heading,first,{...next,y:386}],
+  [heading,first,{...next,text:'DOWNTIME TABLE:'}],
+  [heading,first,{...next,styleRuns:[{fontName:'Other'}]}],
+  [heading,{...first,y:481},next],
+ ])assert.equal(joins(h,{text:start,boxes:[earlier,old]},after),false);
+ const row=start+' '+tail;
+ const draft=await renderText(row,new Map(),async()=>row,{nativePageLines:['Chamber PM','OBJECTIVE:',row,'Chamber:']});
+ assert.equal(draft.text,`及時且有效地對 ${model} 做預防保養，同時改善微粒控制與機台復機表現，並盡可能縮短機台停機時間。`);
+ assert.equal(draft.verifiedContextualHeading,true);
+ const {rememberCorrection,findScopedCorrection,fileCorrectionScope}=await import('../src/translation-memory.mjs');
+ const {verifiedNativeMaintenanceObjective}=await import('../src/native-contextual-heading.mjs');
+ const scope=fileCorrectionScope('fab','a'.repeat(64));
+ const context=['Chamber PM','OBJECTIVE:',row,'Chamber:'];
+ for(const [proposed,use] of [
+  [draft.text.replace('縮短機台停機時間','減少停機時間'),true],
+  [draft.text.replace('縮短機台停機時間','延長正常運轉時間'),false],
+  [draft.text.replace('縮短機台停機時間','延長停機時間'),false],
+ ]) {
+  const stored=rememberCorrection([],{scope,source:row,translation:proposed});
+  assert.equal(verifiedNativeMaintenanceObjective(row,context,findScopedCorrection(stored,scope,row)).text,use?proposed:draft.text);
+ }
+ const noMerge=await renderText(start,new Map(),async()=>start,{nativePageLines:['Chamber PM','OBJECTIVE:',start,tail,'Chamber:']});
+ assert.equal(noMerge.verifiedContextualHeading,undefined);
+});
