@@ -7,6 +7,7 @@ import {resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {assertSamePageBox,manualCropSha,openManualPdf,pageGeometry,pngPageCanvas,renderReopenedPage} from './manual-corpus-pixels.mjs';
 import {nativeCorpusCoverage} from './manual-corpus-native-coverage.mjs';
+import {indexRasterWitness,rasterWitnessForPage,visualWitnessIssue} from './manual-corpus-raster-witness.mjs';
 const sha=/^[0-9a-f]{64}$/u, rev=/^[0-9a-f]{40}$/u;
 const regionKinds=['body','table','image'];
 const surfaces=['translator','sop','export'];
@@ -53,7 +54,7 @@ export async function isDecodableManualArtifact(bytes,surface,pages){
   return png.width*png.height===pixels;
  }catch{return false;}
 }
-export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyArtifact,verifyPlacement,verifyBlank,verifyNativeCoverage}) {
+export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyArtifact,verifyPlacement,verifyBlank,verifyNativeCoverage,verifySourceRaster,verifyReadback}) {
  const failures=[]; let pages=0,rows=0;
  const fail=(code,doc='-',page=0,slot='-',surface='-')=>failures.push({code,doc,page,slot,surface});
  const index=(items,get,duplicate,doc='-')=>{
@@ -95,6 +96,10 @@ export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyAr
     const issue=verifyNativeCoverage(id,n);
     if(issue!==null)fail(issue==='source-native-text-unowned'?issue:'source-native-geometry-unverified',id,n);
    }
+   if(slots.size){
+    const issue=verifySourceRaster?.(id,n);
+    if(issue!==null)fail(issue==='source-raster-unowned'?issue:'source-raster-unverified',id,n);
+   }
    for(const [sid,slot] of slots){
     rows++;
     const row=rowMap.get(key(n,sid));rowMap.delete(key(n,sid));
@@ -129,6 +134,8 @@ export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyAr
      if(item.inPlace!==true||item.clipped!==false||!nonzeroSha(item.artifact))fail('visible-geometry',id,n,sid,s);
      if(verifyArtifact&&!verifyArtifact(item.artifact,s,id))fail('artifact-unverified',id,n,sid,s);
      if(verifyPlacement&&!verifyPlacement(id,n,sid,s))fail('artifact-placement-mismatch',id,n,sid,s);
+     const readback=verifyReadback?.(id,n,sid,s);
+     if(readback!==null)fail(['visible-source-residual','visible-target-unverified'].includes(readback)?readback:'visible-readback-unverified',id,n,sid,s);
      if(s==='export'&&item.reopened!==true)fail('export-not-reopened',id,n,sid,s);
     }
    }
@@ -139,13 +146,15 @@ export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyAr
  return {ok:failures.length===0,documents:source.size,pages,rows,failures};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const [catalog,inventory,proof,approvalFile,approvalSHA,artifacts]=process.argv.slice(2);
- if(!catalog||!inventory||!proof||!approvalFile||!approvalSHA||!artifacts){
-  console.error('Usage: node scripts/verify-manual-corpus.mjs <pinned-manifest.json> <independent-inventory.json> <private-output-proof.json> <independent-approval.json> <approval-sha-from-reviewer> <private-artifact-folder>');
+ const [catalog,inventory,proof,approvalFile,approvalSHA,artifacts,rasterWitnessFile]=process.argv.slice(2);
+ if(process.argv.length>9||!catalog||!inventory||!proof||!approvalFile||!approvalSHA||!artifacts){
+  console.error('Usage: node scripts/verify-manual-corpus.mjs <pinned-manifest.json> <independent-inventory.json> <private-output-proof.json> <independent-approval.json> <approval-sha-from-reviewer> <private-artifact-folder> <private-raster-witness.json>');
   process.exitCode=2;
  }else{
   const digest=b=>createHash('sha256').update(b).digest('hex');
   const bound=(path,expected)=>{
+   const stat=statSync(path);
+   if(!stat.isFile()||stat.size>64*1024*1024)throw Error('invalid-private-receipt-size');
    const b=readFileSync(path);
    if(!nonzeroSha(expected)||digest(b)!==expected)throw Error('unapproved-receipt');
    return JSON.parse(b.toString('utf8'));
@@ -155,6 +164,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    const cases=asArray(bound(catalog,approval.catalogSHA).cases).map(d=>({id:d.id,sourceSha:d.sourceSha??d.sha256,pages:d.pages}));
    const independentInventory=bound(inventory,approval.inventorySHA);
    const outputProof=bound(proof,approval.proofSHA);
+   const rasterIndex=rasterWitnessFile&&approval.rasterWitnessSHA
+     ?indexRasterWitness(bound(rasterWitnessFile,approval.rasterWitnessSHA),approval):null;
    if(actor(independentInventory.translator)!==actor(approval.translator)
       ||actor(independentInventory.inventoryReviewer)!==actor(approval.inventoryReviewer)
       ||asArray(outputProof.documents).some(doc=>asArray(doc.rows).some(row=>!asArray(approval.outputReviewers).map(actor).includes(actor(row.reviewer)))))throw Error('unapproved-roles');
@@ -180,7 +191,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     for(const row of asArray(doc.rows))
      for(const item of asArray(row.visible))await probe(item.artifact,item.surface,doc.id);
    const verifyArtifact=(digest,surface,doc)=>cache.get(fileKey(digest,surface,doc))===true;
-   const placement=new Set(),blankPages=new Set(),nativeCoverage=new Map();
+   const placement=new Set(),blankPages=new Set(),nativeCoverage=new Map(),sourceRasterCoverage=new Map(),readbackCoverage=new Map();
    const bindKey=(...args)=>JSON.stringify(args);
    // The source PDF provides the coordinate space. Independently approved
    // source and translated crop digests are not inferred from proof text.
@@ -210,6 +221,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
        assertSamePageBox(page.geometry,pageGeometry(nativePage));
        const sourceRaster=await renderReopenedPage(nativePage,nativePage);
        const raster=new Map(),sourceOwners=[];
+       const rasterWitness=asArray(page.slots).length?rasterWitnessForPage(rasterIndex,source,page,box=>manualCropSha(sourceRaster,nativePage,box)):null;
+       if(rasterWitness)sourceRasterCoverage.set(bindKey(source.id,page.page),rasterWitness.issue);
        const nativeText=await nativePage.getTextContent();
        if(!asArray(page.slots).length&&verifyArtifact(page.blankProof,'source',source.id)){
         // A blank screenshot from elsewhere cannot exempt a marked source page.
@@ -239,7 +252,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
            if(!raster.has(k))raster.set(k,ext==='.pdf'
             ?renderReopenedPage(await (await doc(item.artifact)).getPage(page.page),nativePage)
             :pngPageCanvas(readAsset(item.artifact,ext)));
-           if(manualCropSha(await raster.get(k),nativePage,slot.rect)===approved)placement.add(bindKey(source.id,page.page,slot.id,item.surface));
+           const outputRaster=await raster.get(k),key=bindKey(source.id,page.page,slot.id,item.surface);
+           if(manualCropSha(outputRaster,nativePage,slot.rect)===approved){
+            placement.add(key);
+            readbackCoverage.set(key,visualWitnessIssue(rasterWitness,slot,item,box=>manualCropSha(outputRaster,nativePage,box),box=>manualCropSha(sourceRaster,nativePage,box)));
+           }
           }catch{}
          }
         }catch{}
@@ -253,9 +270,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    const verifyPlacement=(...args)=>placement.has(bindKey(...args));
    const verifyBlank=(...args)=>blankPages.has(bindKey(...args));
    const verifyNativeCoverage=(...args)=>nativeCoverage.get(bindKey(...args));
-   const result=verifyManualCorpus({cases,inventory:independentInventory,proof:outputProof,expectedBuild:approval.build,verifyArtifact,verifyPlacement,verifyBlank,verifyNativeCoverage});
+   const verifySourceRaster=(...args)=>sourceRasterCoverage.get(bindKey(...args));
+   const verifyReadback=(...args)=>readbackCoverage.get(bindKey(...args));
+   const result=verifyManualCorpus({cases,inventory:independentInventory,proof:outputProof,expectedBuild:approval.build,verifyArtifact,verifyPlacement,verifyBlank,verifyNativeCoverage,verifySourceRaster,verifyReadback});
    // Never print source lines, proof paths or private translations in CI.
-   console.log(JSON.stringify({...result,failures:result.failures.slice(0,120),failureCount:result.failures.length}));
+   const publicID=x=>typeof x==='string'&&/^[\p{L}\p{N}_.:-]{1,96}$/u.test(x)?x:'-';
+   const safeFailures=result.failures.slice(0,120).map(f=>({...f,doc:publicID(f.doc),slot:publicID(f.slot),surface:publicID(f.surface),page:Number.isSafeInteger(f.page)?f.page:0}));
+   console.log(JSON.stringify({...result,failures:safeFailures,failureCount:result.failures.length}));
    if(!result.ok)process.exitCode=1;
   }catch{
    console.error(JSON.stringify({code:'invalid-or-unreadable-private-receipt'}));process.exitCode=2;

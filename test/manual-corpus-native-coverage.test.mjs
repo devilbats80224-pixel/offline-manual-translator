@@ -58,21 +58,27 @@ test('a matching crop cannot excuse an unlisted second native line',async()=>{
  assert.ok(JSON.parse(hidden.stdout).failures.some(f=>f.code==='source-native-text-unowned'&&f.page===1));
  assert.doesNotMatch(hidden.stdout,/Inspect the frame/u);
 });
-test('two covered lines, one covered line, and a rotated source still pass',async()=>{
+function assertNativeAcceptedButUnwitnessed(result){
+ assert.equal(result.status,1,result.stdout+result.stderr);
+ const issues=JSON.parse(result.stdout).failures;
+ assert.ok(issues.some(f=>f.code==='source-raster-unverified'));
+ assert.ok(!issues.some(f=>f.code.startsWith('source-native-')||f.code==='artifact-placement-mismatch'));
+}
+test('two covered lines, one covered line and a rotated source satisfy native ownership, but still need readback',async()=>{
  for(const scenario of [{},{lines:[rows[0]],slots:[rows[0]]},{rotation:90}]){
   const yes=await run(scenario);
-  assert.equal(yes.status,0,yes.stdout+yes.stderr);
+  assertNativeAcceptedButUnwitnessed(yes);
  }
 });
 
 test('native ownership accepts grouped boxes and adjacent rectangles but rejects a gap in a run',async()=>{
  const grouped={...rows[0],source:'Check the display then inspect the frame',rect:[35,120,181,196]};
  const g=await run({slots:[grouped]});
- assert.equal(g.status,0,g.stdout+g.stderr);
+ assertNativeAcceptedButUnwitnessed(g);
  const left={...rows[0],source:'Check the',rect:[35,175,85,196]};
  const right={...rows[0],id:'right',source:'display',approvedReading:'顯示畫面',rect:[85.2,175,181,196]};
  const a=await run({lines:[rows[0]],slots:[left,right]});
- assert.equal(a.status,0,a.stdout+a.stderr);
+ assertNativeAcceptedButUnwitnessed(a);
  const gap=await run({lines:[rows[0]],slots:[left,{...right,rect:[88,175,181,196]}]});
  assert.equal(gap.status,1,gap.stdout+gap.stderr);
  assert.ok(JSON.parse(gap.stdout).failures.some(f=>f.code==='source-native-text-unowned'&&f.page===1));

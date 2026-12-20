@@ -20,12 +20,12 @@
 - 本機驗收程式以預定版本及固定來源清冊核對每頁、每項，以及翻譯站、SOP 兩個預覽與重開 PDF 三份畫面證據。它驗證證據齊備、內容與核准記錄一致和檔案指紋，不會自行證明人工判斷正確。驗收記錄與截圖、匯出檔都留本機，不進公開 repo 或 CI 日誌。
 
 ```sh
-node scripts/verify-manual-corpus.mjs pinned-manifest.json independent-inventory.json private-output-proof.json independent-approval.json <approval-sha-from-reviewer> private-artifacts/
+node scripts/verify-manual-corpus.mjs pinned-manifest.json independent-inventory.json private-output-proof.json independent-approval.json <approval-sha-from-reviewer> private-artifacts/ private-raster-witness.json
 ```
 
 清冊用 `cases` 固定原檔 SHA 和頁數；獨立盤點每頁標記正文、表格及圖字（確定沒有才能標記無）。每項譯文、原位、裁切及重開證據的欄位格式見合成驗收測試。原始證據檔按 SHA-256 命名：預覽 `.png`，重開的匯出原檔 `.pdf`。資料不齊、版本不符、自我核對、漏字或版位異常時回傳非零，摘要只列代號／頁數／欄位與失敗原因。沒通過這關，不得把程式 CI 全綠說成全冊合格。
 
-獨立核對人提供核准檔及其指紋，綁定 `catalogSHA`、`inventorySHA`、`proofSHA`、候選提交 `build`、實作者 `translator`、盤點者 `inventoryReviewer` 和輸出核對者 `outputReviewers`。指紋必須從核對人取得，不得由實作者自行重算重送來認可修改。沒有這份外部核對，就只能檢查資料一致性，不能簽發整庫通過。
+獨立核對人提供核准檔及其指紋，綁定 `catalogSHA`、`inventorySHA`、`proofSHA`、候選提交 `build`、實作者 `translator`、盤點者 `inventoryReviewer` 、輸出核對者 `outputReviewers`、私有來源／成品讀回指紋 `rasterWitnessSHA` 和獨立讀回者 `readbackReviewers`。指紋必須從核對人取得，不得由實作者自行重算重送來認可修改。沒有這份外部核對，就只能檢查資料一致性，不能簽發整庫通過。
 
 ### Evidence at the original row position
 
@@ -38,6 +38,68 @@ The renderer uses local PDF.js font, CMap, and codec data from the locked packag
 零項目的空白頁，同樣要以原檔實際頁碼與幾何重新開啟：72 DPI 原頁與空白證明均須為相同尺寸的全白像素，且原頁不含 PDF 原生文字。照片、圖面或水印等非空白內容不能用空白畫面代替盤點。
 
 原檔有 PDF 原生字時，驗收另以鎖定的 PDF.js 擷取字區幾何，確認每個非空白字串的完整可見範圍都由已核對來源裁切的清冊矩形涵蓋。可用合併段落矩形，或用相鄰的表格欄位共同覆蓋；只碰到一角、中心點或有缺口不能通過。每頁用原稿座標判定，頁面轉向不能規避此檢查。若幾何無法可靠取得（例如擷取器未能定位直書）或超出單頁運算上限，保留待驗，不以猜測補齊。摘要只報文件代號、頁碼和錯誤類型，不輸出原文。這項檢查不能發現只有像素、沒有原生字的內容；掃描、照片、圖表仍須獨立盤點圖文與辨識證據，不因無原生字而視為完整。審核人仍須核對清冊內容確實對應矩形，不能用幾何通過代替逐項語意核准。
+
+### Raster and rendered-language hold (mandatory for each nonblank page)
+
+The final command also takes a seventh argument, the **private raster witness**.
+Include its SHA-256 as approval.rasterWitnessSHA and nominate readbackReviewers
+(independent of the translator). The independent release reviewer supplies the
+approval-file SHA through the existing trusted, out-of-band mechanism. SHA-256
+binds bytes; it does not authenticate the identity or honesty of the reviewer
+by itself. A missing witness, unavailable reader, incomplete region, uncertain
+glyph or unverified target must leave the release **on hold**.
+
+The witness has schema:1, the exact candidate build, a reader descriptor
+engine/configSHA/languages, and documents of id/sourceSha/pages. For each
+nonblank page supply page, geometry (view, rotation, userUnit) and state reviewed
+only once independently checked. The source record has artifact (original PDF
+SHA), rasterSha (manualCropSha of the freshly rendered full PDF page using
+the full page view), scanBox (that view), source reviewer, areas, and lines.
+Areas form an explicit complete non-overlapping tiling of the page, each
+reviewed-text with one or more OCR candidate lines, or reviewed-no-text when
+an independent visual review actually found no translatable text. Blank or
+unreadable OCR does not by itself authorize reviewed-no-text. Include mixed
+PDFs: check the full raster, not just native text. Candidate lines use id/area/
+owner/box/text/confidence/state (text, uncertain, or non-text-reviewed). An
+uncertain candidate blocks acceptance. Geometry gives literal page-point
+bounds [xMin,yMin,xMax,yMax]. An owner is an independently inventoried source
+slot. Wrapped rows can map multiple source lines to one box only with matching
+ordered prose and protected tokens; duplicated printed rows remain distinct.
+
+For every slot the outputs array needs one independently observed record per
+translator, sop and export surface: slot, surface, artifact (original full
+PNG/PDF SHA), reviewer, state, scanBox, scanSha (manualCropSha in that physical
+window) and visible lines (box/text/confidence). Crop around the actual slot
+with at least 8 points horizontally and 10 vertically, capped at the page
+edge; scan the bounded neighboring area too so a displaced English copy isn't
+missed. For export, reopen actual PDF bytes before rendering/reading, not a
+cached preview. Use a local reader selected by the reviewer (including
+Traditional Chinese and English) with config/model/version captured by
+configSHA. Hold uncertain OCR results for an independent visual reading
+instead of deleting low-confidence lines. Current v1 accepts only aligned
+complete expected positive text from the witnessed crop and all residual
+checks; ambiguous matches and unrecognized areas remain pending. Exact
+unchanged original glyph pixels also reject a changed larger crop. No raw
+manual text or screenshots go in hosted logs.
+
+Declare already-approved preserved terms in each translated slot with
+typedLiterals [{kind,text}], exactly corresponding to protected and
+englishLiterals. This recognizes constrained stock/model IDs, numbers,
+quantities, units, URLs and curated fixed terms, not prose chosen after the
+fact. Positive protected anchors retain full spelling and occurrence counts.
+Non-target words in neighboring lines do not prove positive text at the
+original position. The signed independent producer must check semantic meaning
+and fluency; matching recorded text does not make OCR reliable and cannot
+prove an approver found every image region.
+
+Linux CI exercises the gate with synthetic independently witnessed raster and
+PDF fixtures. It does not require a Mac OCR service, fabricate real-manual
+receipts, or promote a partial historical capture. Keep all real receipts and
+actual image/PDF artifacts local; their digests are not permission to share.
+
+## 本機驗收工具的分工
+
+階段排程、來源候選和例外檢視可縮小重跑範圍。它們不會產生獨立核准，也不能填補上面的私有光柵與成品證據。只有實際已驗的階段收據才可重用；歷史 OCR、旋轉頁補抽、例外網頁及核對代號仍是材料，不是逐段、整頁或整冊通過。
 
 ### 改動範圍驗收（同一手冊不因無關修正重驗）
 

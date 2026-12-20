@@ -13,7 +13,7 @@ const sample={build,documents:[{id:doc.id,sourceSha:doc.sourceSha,rows:[{page:1,
  {surface:'sop',text:value,artifact:sha('d'),inPlace:true,clipped:false},
  {surface:'export',text:value,artifact:sha('e'),inPlace:true,clipped:false,reopened:true},
 ]}]}]};
-const check=(mut,o=original)=>{const proof=structuredClone(sample); mut(proof);return verifyManualCorpus({cases,inventory:o,proof,expectedBuild:build});};
+const check=(mut,o=original)=>{const proof=structuredClone(sample); mut(proof);return verifyManualCorpus({cases,inventory:o,proof,expectedBuild:build,verifySourceRaster:()=>null,verifyReadback:()=>null});};
 test('independent text, both previews and a reopened export are required',()=>{
  assert.deepEqual(check(()=>{}),{ok:true,documents:1,pages:1,rows:1,failures:[]});
  for(const [mutation,reason] of [
@@ -131,7 +131,13 @@ test('CLI verifies independent approval, the exact receipt bytes, and local arti
   }
   [proofSHA,p]=keep('proof.json',copy);
   [approvalSHA,a]=keep('approval.json',{catalogSHA,inventorySHA,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
-  assert.equal(cli().status,0);
+  const held=cli();
+  assert.equal(held.status,1);
+  const heldIssues=JSON.parse(held.stdout).failures;
+  assert.ok(heldIssues.some(x=>x.code==='source-raster-unverified'));
+  assert.ok(!heldIssues.some(x=>x.code==='artifact-placement-mismatch'||x.code==='unverified-blank-page'));
+  // Genuine geometry passes, but the rectangle-only fixture does not prove
+  // text/visual replacement and now fails closed without a raster witness.
   // A genuine blank PNG cannot establish that a different source page is empty.
   for(const mark of ['text','vector']){
    const present=await fixture(650,55,mark),presentSha=digest(present);
