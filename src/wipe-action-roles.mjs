@@ -12,9 +12,11 @@ const relations=[
          /^(?:Make sure to|Ensure you|Be sure to) wipe every pump port, slit valve(?:,)? and o[- ]ring surface[.]?$/iu],
   render:()=> '務必擦拭所有泵浦孔、狹縫閥和 O 型環表面。'},
  {id:'final-wipe.fresh-ipa-reflector',context:finalContext,ordered:2,
-  forms:[/^Wipe the (?:top|upper) reflector plate with a freshly IPA[- ]saturated (MiraWIPE[®™]?)[.]?$/iu,
-         /^Use a freshly IPA[- ]saturated (MiraWIPE[®™]?) to wipe the (?:top|upper) reflector plate[.]?$/iu],
-  render:([brand])=>'用剛以 IPA 浸透的 '+brand+' 高纖無塵布擦拭上方反射板。'},
+  forms:[/^Wipe the (?:top|upper) reflector plate with a (fresh|freshly) IPA[- ]saturated (MiraWIPE[®™]?)[.]?$/iu,
+         /^Use a (fresh|freshly) IPA[- ]saturated (MiraWIPE[®™]?) to wipe the (?:top|upper) reflector plate[.]?$/iu],
+  // The adjective qualifies a fresh cloth; the adverb qualifies when
+  // it was saturated. Neither means a fresh batch of the liquid itself.
+  render:([freshness,brand])=>(freshness.toLowerCase()==='fresh'?'用以 IPA 浸透的全新 ':'用剛以 IPA 浸透的 ')+brand+' 高纖無塵布擦拭上方反射板。'},
  {id:'wet-clean.post-scrub-recommended-wipe',context:wetContext,prior:wetPrefix,
   forms:[/^then it is (?:best|recommended) to immediately wipe the (?:recently|just) scrubbed areas with the back of (?:the )?(ScrubPAD[®™]?) or an (UltraSOLV[®™]? HT4790) Wiper, (?:as to|so as to|to) prevent re-adhesion to the chamber\.$/iu,
          /^then it is (?:best|recommended) to wipe the (?:recently|just) scrubbed areas immediately with the back of (?:the )?(ScrubPAD[®™]?) or an (UltraSOLV[®™]? HT4790) Wiper, (?:as to|so as to|to) prevent re-adhesion to the chamber\.$/iu],

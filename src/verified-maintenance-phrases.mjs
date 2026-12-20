@@ -37,6 +37,14 @@ export function readVerifiedCleaningClause(value){
   const type=kind.toLowerCase()==='metal'?'金屬蝕刻':'氧化物蝕刻';
   return '用已沾濕的無塵清潔海綿（'+(brand1??brand2)+'）擦拭'+type+' Chamber、狹縫閥和 Turbo 法蘭的所有區域，清除剝落物及大量堆積的沉積物（見圖 '+fig+'）。';
  }
+ // Preserve the stated safety guidance and the same whole etch chamber.
+ // Venting this vacuum chamber is not a purge or a specified gas/method.
+ const shutdown=input.match(/^(?:using (?:the )?(?<using>proper|approved) procedures and safety guidelines,? (?:properly )?shut\s*down|follow (?:the )?(?<follow>proper|approved) procedures and safety guidelines to shut\s*down) and vent (?:the )?entire (?<process>metal|oxide) ETCH Chamber$/iu);
+ if(shutdown){
+  const {using,follow,process}=shutdown.groups;
+  const kind=process.toLowerCase()==='metal'?'金屬蝕刻':'氧化物蝕刻';
+  return '依照'+((using??follow).toLowerCase()==='approved'?'核准的':'正確的')+'操作程序及安全規範，將整個'+kind+' Chamber 停機並解除真空。';
+ }
  const waste=input.match(/^(?:stage a hazardous waste bag next to chamber allowing easy access for rinsing out|place a hazardous waste bag beside the chamber so the) (HT4754) UltraSOLV®? sponge and diamond ScrubPAD (?:with DI water|can be rinsed with DI water)$/iu);
  if(waste)return '先把危害廢棄物袋放在腔室旁、容易拿取的地方，方便用去離子水沖洗 '+waste[1]+' UltraSOLV® 海綿和鑽石研磨墊。';
  const seal=input.match(/^(?:take (HT1732) UltraSOLV®? swab and place into center hole of Degas Heater Assembly to help prevent any moisture from entering into the Degas Heater|insert the (HT1732) UltraSOLV®? swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater)\s*\(see fig(?:ure)?\.? (\d{1,2}[a-z]?)\)$/iu);

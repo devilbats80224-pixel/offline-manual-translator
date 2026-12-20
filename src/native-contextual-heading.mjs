@@ -77,3 +77,36 @@ export function verifiedNativeMaintenanceObjective(source,lines,reviewedCorrecti
    return {text:reviewedCorrection,caution:false,review:false,verifiedContextualHeading:true};
  return {text:`及時且有效地對 ${sourceModel} 做預防保養，同時改善微粒控制與機台復機表現，並盡可能${downtimeModel?'縮短機台停機時間':'延長機台正常運轉時間'}。`,caution:false,review:false,verifiedContextualHeading:true};
 }
+
+// A native running subtitle under a procedure heading is a purpose, not a
+// command to initiate wet cleaning. Preserve the complete printed identity.
+// A body line, alternative liquid, mixed region or added qualifier is not it.
+export function verifiedNativeWetCleanPurpose(source,lines){
+ if(typeof source!=='string'||!Array.isArray(lines)||lines.length<2||lines.length>260)return null;
+ const normalized=v=>typeof v==='string'?v.trim().replace(/\s+/gu,' '):'';
+ const actual=source.trim(), row=normalized(actual);
+ const found=actual.match(/^to[ \t]+wet[ \t]+clean[ \t]+(AMAT[ \t]+PVD[ \t]+TxZ[ \t]+Chamber)$/iu);
+ if(!found)return null;
+ const map=lines.map(normalized),index=map.indexOf(row);
+ if(index<1||index!==map.lastIndexOf(row))return null;
+ const heading=map[index-1];
+ if(!/^.{3,46}\bChamber\b.{0,40}\bMaintenance\b.{0,15}\bPM\b.{0,8}\bProcedure[.:]?$/iu.test(heading)||
+  /\b(?:without|never|must|not|unless)\b/iu.test(heading))return null;
+ return {text:'用於濕式清潔 '+found[1],caution:false,review:false,verifiedContextualHeading:true};
+}
+
+// A complete native recovery handoff names the manufacturer but does not
+// repeat or invent its procedure. The preceding numbered step and section
+// or explicit final-wipe row distinguish instructions from a quotation.
+export function verifiedNativeManufacturerRecovery(source,lines){
+ const normalize=s=>typeof s==='string'?s.trim().replace(/[ \t\u00a0]+/gu,' '):'';
+ const text=normalize(source);
+ const name=text.match(/^Follow proper tool recovery guidelines as outlined by (LAM Research Corporation)\.?$/iu)?.[1];
+ if(!name||!Array.isArray(lines)||lines.length>260)return null;
+ const rows=lines.map(normalize),i=rows.indexOf(text);
+ if(i<2||rows.lastIndexOf(text)!==i||!/^Step \d{1,3}[A-Z]?:$/iu.test(rows[i-1]))return null;
+ const contextual=/^Tool Recovery:$/iu.test(rows[i-2])||
+  /^(?:(?:Use the [A-Z0-9®™ -]+ to )?perform) the final wipe of the chamber before installing new shields\.?$/iu.test(rows[i-2]);
+ if(!contextual)return null;
+ return {text:'請依照 '+name+' 所列的正確設備復機指引操作。',caution:true,review:false,verifiedProcedure:true,verifiedNativeManufacturerRecovery:true};
+}
