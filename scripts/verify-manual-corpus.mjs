@@ -52,7 +52,7 @@ export async function isDecodableManualArtifact(bytes,surface,pages){
   return png.width*png.height===pixels;
  }catch{return false;}
 }
-export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyArtifact,verifyPlacement}) {
+export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyArtifact,verifyPlacement,verifyBlank}) {
  const failures=[]; let pages=0,rows=0;
  const fail=(code,doc='-',page=0,slot='-',surface='-')=>failures.push({code,doc,page,slot,surface});
  const index=(items,get,duplicate,doc='-')=>{
@@ -89,7 +89,7 @@ export function verifyManualCorpus({cases,inventory,proof,expectedBuild,verifyAr
     const count=[...slots.values()].filter(s=>s.region===region).length;
     if(q.regions?.[region]!==(count?'checked':'none'))fail('region-unchecked',id,n,region);
    }
-   if(!slots.size&&(!nonzeroSha(q.blankProof)||verifyArtifact&&!verifyArtifact(q.blankProof,'source',id)))fail('unverified-blank-page',id,n);
+   if(!slots.size&&(!nonzeroSha(q.blankProof)||verifyBlank?.(id,n)!==true))fail('unverified-blank-page',id,n);
    for(const [sid,slot] of slots){
     rows++;
     const row=rowMap.get(key(n,sid));rowMap.delete(key(n,sid));
@@ -175,7 +175,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     for(const row of asArray(doc.rows))
      for(const item of asArray(row.visible))await probe(item.artifact,item.surface,doc.id);
    const verifyArtifact=(digest,surface,doc)=>cache.get(fileKey(digest,surface,doc))===true;
-   const placement=new Set();
+   const placement=new Set(),blankPages=new Set();
    const bindKey=(...args)=>JSON.stringify(args);
    // The source PDF provides the coordinate space. Independently approved
    // source and translated crop digests are not inferred from proof text.
@@ -205,6 +205,20 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
        assertSamePageBox(page.geometry,pageGeometry(nativePage));
        const sourceRaster=await renderReopenedPage(nativePage,nativePage);
        const raster=new Map();
+       if(!asArray(page.slots).length&&verifyArtifact(page.blankProof,'source',source.id)){
+        // A blank screenshot from elsewhere cannot exempt a marked source page.
+        // Require actual white source pixels, no native glyphs, and the matching
+        // full-page proof at the same 72-DPI dimensions.
+        const proofRaster=await pngPageCanvas(readAsset(page.blankProof,'.png'));
+        const {width,height}=sourceRaster;
+        const nativeText=await nativePage.getTextContent();
+        if(proofRaster.width===width&&proofRaster.height===height&&
+           !nativeText.items.some(item=>norm(item.str))&&
+           sourceRaster.getContext('2d').getImageData(0,0,width,height).data.every(value=>value===255)&&
+           proofRaster.getContext('2d').getImageData(0,0,width,height).data.every(value=>value===255)){
+         blankPages.add(bindKey(source.id,page.page));
+        }
+       }
        for(const slot of asArray(page.slots)){
         try{
          if(!nonzeroSha(slot.sourceCropSha)||manualCropSha(sourceRaster,nativePage,slot.rect)!==slot.sourceCropSha)continue;
@@ -229,7 +243,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     }catch{}finally{await Promise.allSettled([...jobs.values()].map(job=>job.destroy()));}
    }
    const verifyPlacement=(...args)=>placement.has(bindKey(...args));
-   const result=verifyManualCorpus({cases,inventory:independentInventory,proof:outputProof,expectedBuild:approval.build,verifyArtifact,verifyPlacement});
+   const verifyBlank=(...args)=>blankPages.has(bindKey(...args));
+   const result=verifyManualCorpus({cases,inventory:independentInventory,proof:outputProof,expectedBuild:approval.build,verifyArtifact,verifyPlacement,verifyBlank});
    // Never print source lines, proof paths or private translations in CI.
    console.log(JSON.stringify({...result,failures:result.failures.slice(0,120),failureCount:result.failures.length}));
    if(!result.ok)process.exitCode=1;

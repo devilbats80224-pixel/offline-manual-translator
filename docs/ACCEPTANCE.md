@@ -34,3 +34,5 @@ Keep the existing local evidence index. Each reviewed PDF source is read back fr
 The CLI independently opens the source PDF, checks the source rectangle and original crop pixels, and recrops both preview PNGs to that rectangle. For export it reopens the actual PDF bytes with pinned PDF.js, checks geometry against the source, and renders the matching page at 72 DPI before checking the row crop. Valid image/PDF headers or identical page counts cannot replace matching crop evidence. An old capture without sufficient page/coordinate provenance is not automatically approved; recapture only that missing evidence. A reviewer must still verify translation meaning, critical values, actions, order, negation, placement, and clipping. The code cannot prove which visual content a human approved merely from a typed flag or replace that review.
 
 The renderer uses local PDF.js font, CMap, and codec data from the locked package. At the same export render scale, an exact source-identical crop cannot pass for a row marked for translation.
+
+零項目的空白頁，同樣要以原檔實際頁碼與幾何重新開啟：72 DPI 原頁與空白證明均須為相同尺寸的全白像素，且原頁不含 PDF 原生文字。照片、圖面或水印等非空白內容不能用空白畫面代替盤點。

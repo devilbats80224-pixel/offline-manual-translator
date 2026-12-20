@@ -77,16 +77,19 @@ test('CLI verifies independent approval, the exact receipt bytes, and local arti
   const {PDFDocument,rgb}=await import('pdf-lib');
   const {openManualPdf,manualCropSha,pageGeometry,renderReopenedPage}=await import('../scripts/manual-corpus-pixels.mjs');
   const copy=structuredClone(sample),inv=structuredClone(original);
-  const fixture=async (y,width=70)=>{
+  const fixture=async (y,width=70,secondPageMark=null)=>{
    const f=await PDFDocument.create();
    f.addPage([612,792]).drawRectangle({x:40,y,width,height:12,color:rgb(0,0,0)});
+   const second=f.addPage([612,792]);
+   if(secondPageMark==='text')second.drawText('Untouched synthetic figure caption',{x:50,y:500,size:19});
+   if(secondPageMark==='vector')second.drawRectangle({x:50,y:500,width:120,height:4,color:rgb(0,0,0)});
    return Buffer.from(await f.save());
   };
   const src=await fixture(650,55),ext=await fixture(652),wrong=await fixture(250),srcDigest=digest(src);
   writeFileSync(join(d,srcDigest+'.pdf'),src);
   const row=copy.documents[0].rows[0],doc=inv.documents[0];
   doc.sourceSha=copy.documents[0].sourceSha=srcDigest;
-  const pin=[{...cases[0],sourceSha:srcDigest}];
+  const pin=[{...cases[0],sourceSha:srcDigest,pages:2}];
   const page=doc.inventory[0],sourceSlot=page.slots[0];
   const originalJob=openManualPdf(src),exportJob=openManualPdf(ext),wrongJob=openManualPdf(wrong);
   const source=await (await originalJob.promise).getPage(1);
@@ -96,6 +99,11 @@ test('CLI verifies independent approval, the exact receipt bytes, and local arti
   const goodRaster=await renderReopenedPage(await (await exportJob.promise).getPage(1),source);
   const badRaster=await renderReopenedPage(compare,source);
   const asset=goodRaster.toBuffer('image/png'),badAsset=badRaster.toBuffer('image/png');
+  const blankPage=await (await originalJob.promise).getPage(2);
+  const blank=await renderReopenedPage(blankPage,blankPage);
+  const blankBytes=blank.toBuffer('image/png');
+  doc.inventory.push({page:2,geometry:pageGeometry(blankPage),slots:[],regions:{body:'none',table:'none',image:'none'},blankProof:digest(blankBytes)});
+  writeFileSync(join(d,digest(blankBytes)+'.png'),blankBytes);
   sourceSlot.sourceCropSha=manualCropSha(sourceRaster,source,sourceSlot.rect);
   sourceSlot.visibleCropSha=Object.fromEntries(row.visible.map(x=>[x.surface,manualCropSha(goodRaster,source,sourceSlot.rect)]));
   assert.notEqual(sourceSlot.sourceCropSha,sourceSlot.visibleCropSha.export);
@@ -124,6 +132,21 @@ test('CLI verifies independent approval, the exact receipt bytes, and local arti
   [proofSHA,p]=keep('proof.json',copy);
   [approvalSHA,a]=keep('approval.json',{catalogSHA,inventorySHA,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
   assert.equal(cli().status,0);
+  // A genuine blank PNG cannot establish that a different source page is empty.
+  for(const mark of ['text','vector']){
+   const present=await fixture(650,55,mark),presentSha=digest(present);
+   writeFileSync(join(d,presentSha+'.pdf'),present);
+   pin[0].sourceSha=doc.sourceSha=copy.documents[0].sourceSha=presentSha;
+   const [presentCatalogSHA]=keep('catalog.json',{cases:pin});
+   const [presentInventorySHA]=keep('inventory.json',inv);
+   [proofSHA,p]=keep('proof.json',copy);
+   [approvalSHA,a]=keep('approval.json',{catalogSHA:presentCatalogSHA,inventorySHA:presentInventorySHA,proofSHA,build,translator:'implementation',inventoryReviewer:'source-auditor',outputReviewers:['pixel-reviewer']});
+   const falseBlank=cli();
+   assert.equal(falseBlank.status,1,falseBlank.stdout+falseBlank.stderr);
+   assert.ok(JSON.parse(falseBlank.stdout).failures.some(x=>x.code==='unverified-blank-page'&&x.page===2));
+  }
+  pin[0].sourceSha=doc.sourceSha=copy.documents[0].sourceSha=srcDigest;
+  keep('catalog.json',{cases:pin});
   // Even if an approval mistakenly points the export to exactly the original
   // crop, no translated row can pass with its original pixels untouched.
   const exportRow=row.visible.find(x=>x.surface==='export');
