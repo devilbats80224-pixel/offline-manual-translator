@@ -27,3 +27,41 @@ test('a removed native glyph must reveal all-white RGBA with existing art and ed
  assert.equal(island.opaquePaperAfterGlyphRemoval(edge,bg,w,h),false);
  assert.equal(island.opaquePaperAfterGlyphRemoval(bg,bg,w,h),false);
 });
+test('a proved paper island can display the approved native caution label without its duplicate English gloss',()=>{
+ const whole={source:'CAUTION',reading:'注意（CAUTION）'};
+ assert.equal(island.nativePaperSafetyLabel?.(whole),null);
+ assert.equal(island.nativePaperSafetyLabel?.({...whole,boundOpaquePaper:true}),'注意');
+ for(const [source,reading] of [['WARNING','警告（WARNING）'],['CAUTION:','注意（CAUTION）'],['CAUTION','注意（CAUTION） 高壓'],['CAUTION','警告（CAUTION）'],['CAUTION 15 nm','注意（CAUTION） 15 nm']])
+  assert.equal(island.nativePaperSafetyLabel?.({source,reading,boundOpaquePaper:true}),null);
+});
+test('only an exact usable native caution row proposes paper-only placement',()=>{
+ const seen=[],unit={orig:'CAUTION',text:'CAUTION',boxes:[{x:1,y:2,w:53,h:14}],put:t=>seen.push(t)};
+ const reading='注意（CAUTION）', place=island.proposeNativePaperSafetyLabel;
+ assert.equal(typeof place,'function');
+ for(const [u,text,options] of [
+  [unit,reading,{nativePdf:false}],[unit,reading,{nativePdf:true,rejected:true}],
+  [{...unit,orig:'WARNING',text:'WARNING'},'警告（WARNING）',{nativePdf:true}],
+  [{...unit,boxes:[{...unit.boxes[0],noOverlay:true}]},reading,{nativePdf:true}],
+  [{...unit,boxes:[...unit.boxes,...unit.boxes]},reading,{nativePdf:true}],
+  [unit,reading+' 有高壓',{nativePdf:true}],
+ ])assert.equal(place(u,text,options),false);
+ assert.deepEqual(seen,[]);
+ assert.equal(place(unit,reading,{nativePdf:true}),true);
+ assert.deepEqual(seen,[reading]);
+});
+test('a single safety-only paper proof remains available after five generic label probes',()=>{
+ const budget=island.nativeWhiteIslandBudget?.();
+ assert.ok(budget);
+ for(let i=0;i<5;i++){assert.equal(budget.canTry(false),true);assert.equal(budget.take(false),true);}
+ assert.equal(budget.canTry(false),false);
+ assert.equal(budget.take(false),false);
+ assert.equal(budget.canTry(true),true);
+ assert.equal(budget.take(true),true);
+ // A spent proof is not restored by failure; a second proposal is held.
+ assert.equal(budget.canTry(true),false);
+ assert.equal(budget.take(true),false);
+ const second=island.nativeWhiteIslandBudget();
+ assert.equal(second.take(true),true);
+ for(let i=0;i<5;i++)assert.equal(second.take(false),true);
+ assert.equal(second.take(false),false);
+});

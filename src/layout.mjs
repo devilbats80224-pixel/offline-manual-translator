@@ -4,7 +4,7 @@ import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInt
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {rotatedNativeFrame,splitNativeFromWhitePage} from './rotated-native-frame.mjs';
 import {maxOcrPlacementCandidates,maxOcrPaintedLabels} from './image-review.mjs';
-import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval,nativeFigureCaptionPlan,nativeCaptionCropProof,nativeFigureCaptionFit} from './native-white-island.mjs';
+import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval,nativeWhiteIslandBudget,isNativePaperSafetyLabel,nativePaperSafetyLabel,nativeFigureCaptionPlan,nativeCaptionCropProof,nativeFigureCaptionFit} from './native-white-island.mjs';
 import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
 import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
@@ -1018,15 +1018,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             return true;
           }finally{c.width=c.height=after.width=after.height=0;}
         }
-        let whiteLabelBudget=5, nativeLabelItems;
+        const whiteLabelBudget=nativeWhiteIslandBudget();
+        let nativeLabelItems;
         async function replaceNativeWhiteIsland(t,rowId){
-          if(whiteLabelBudget<=0||t.boxes.length!==1||t.tr.length<2||t.tr.length>8||
-             !/^[A-Za-z]{3,24}$/u.test(t.orig)||!/^\p{Script=Han}+$/u.test(t.tr)||(originalPage.rotate??0)!==0)return false;
+          const safetyInput={source:t.orig,reading:t.tr};
+          const safetyOnly=isNativePaperSafetyLabel(t.orig,t.tr);
+          if(!whiteLabelBudget.canTry(safetyOnly)||t.boxes.length!==1||(!safetyOnly&&(t.tr.length<2||t.tr.length>8||
+              !/^\p{Script=Han}+$/u.test(t.tr)))||!/^[A-Za-z]{3,24}$/u.test(t.orig)||(originalPage.rotate??0)!==0)return false;
           const b=t.boxes[0];
           nativeLabelItems??=(await originalPage.getTextContent()).items;
           const only=nativeBlackLabelOp(t.orig,b,nativeLabelItems,opList,pdfjs.OPS);
           if(only===null)return false;
-          whiteLabelBudget--;
+          if(!whiteLabelBudget.take(safetyOnly))return false;
           const pageProof=await getPageProof();if(!pageProof)return false;
           const {pv,proof,context}=pageProof;
           const [l,t0]=pv.convertToViewportPoint(b.x-.7,b.y+b.h);
@@ -1054,26 +1057,34 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             try{
               await originalPage.render({canvas:filtered,viewport:pv,background:'white',
                 operationsFilter:i=>i!==only}).promise;
-              paper=filtered.getContext('2d',{willReadFrequently:true}).getImageData(x,y,w,h);
+              const filteredContext=filtered.getContext('2d',{willReadFrequently:true});
+              paper=filteredContext.getImageData(x,y,w,h);
+              if(safetyOnly&&!nativeCaptionCropProof(
+                context.getImageData(0,0,proof.width,proof.height).data,
+                filteredContext.getImageData(0,0,proof.width,proof.height).data,
+                proof.width,proof.height,{x,y,w,h}))return false;
             }finally{filtered.width=filtered.height=0;}
             if(!opaquePaperAfterGlyphRemoval(original,paper.data,w,h,{boundBlackPdfOp:true}))return false;
+            const compactSafety=safetyOnly?nativePaperSafetyLabel({...safetyInput,boundOpaquePaper:true}):null;
+            if(safetyOnly&&!compactSafety)return false;
+            const visible=compactSafety??t.tr;
             ctx.putImageData(paper,0,0);
             const px=Math.min(b.h*pv.scale,h-6);
             if(px<8*pv.scale)return false;
             ctx.font=px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
             ctx.textBaseline='alphabetic';
-            const m=ctx.measureText(t.tr);
+            const m=ctx.measureText(visible);
             const baseline=pv.convertToViewportPoint(left,b.y)[1]-y;
             if(![m.width,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent,baseline].every(Number.isFinite)||
               m.width>w-5||baseline-m.actualBoundingBoxAscent<2||baseline+m.actualBoundingBoxDescent>h-2)return false;
             ctx.fillStyle='#000000';
-            ctx.fillText(t.tr,2.5,baseline);
+            ctx.fillText(visible,2.5,baseline);
             if(!opaquePaperAfterGlyphRemoval(ctx.getImageData(0,0,w,h).data,paper.data,w,h))return false;
             const tiles=[];
             if(!await stamp(c,{x:left,y:bottom,width:right-left,height:top-bottom},tiles))return false;
             if(direct&&tiles.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:tiles});
             committedCaptions.push(region);
-            layout.push({page:s.p,state:'verified-native-paper-island',source:t.orig,translation:t.tr,anchor:region});
+            layout.push({page:s.p,state:'verified-native-paper-island',source:t.orig,translation:t.tr,...(compactSafety?{paintedText:visible}:{}),anchor:region});
             return true;
           }finally{c.width=c.height=0;}
         }
@@ -1241,6 +1252,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         const nativePageLines=s.units.map(unit=>unit.orig);
         for(const [rowId,t] of s.units.entries()) {
           if(!t.tr||t.tr===t.orig)continue;
+          if(isNativePaperSafetyLabel(t.orig,t.tr)){
+            if(!t.boxes.some(b=>b.noOverlay)&&await replaceNativeWhiteIsland(t,rowId).catch(()=>false))continue;
+            const record={page:s.p,state:'native-paper-safety-unplaced',reason:'未證實原位能安全顯示警示標題；保留原圖，繁中見中英閱讀版。',source:t.orig,translation:t.tr,originalLines:t.boxes.length,linesAtOriginalSize:null,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);
+            continue; // A failed paper proof may never reach the generic painter.
+          }
           if(t.boxes.some(b=>b.noOverlay)){
             const recovered=t.boxes.some(b=>b.recoveredBom);
             if(recovered&&await paintRecoveredBom(t,rowId))continue;

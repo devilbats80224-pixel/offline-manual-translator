@@ -144,3 +144,33 @@ export function nativeFigureCaptionFit({width,height,left,baseline,pointSize,sca
  }
  return null;
 }
+
+// Remove only the duplicate gloss of the exact CAUTION label; never
+// strengthen it to WARNING or strip meaningful English/IDs from prose.
+export function nativePaperSafetyLabel({source,reading,boundOpaquePaper=false}={}){
+ return boundOpaquePaper===true&&isNativePaperSafetyLabel(source,reading)?'注意':null;
+}
+
+export function isNativePaperSafetyLabel(source,reading){
+ return source==='CAUTION'&&reading==='注意（CAUTION）';
+}
+
+// Provisional handoff only; the writer still verifies white paper and glyph ownership.
+export function proposeNativePaperSafetyLabel(unit,reading,{nativePdf=false,rejected=false}={}){
+ if(nativePdf!==true||rejected||unit?.orig!==unit?.text||!isNativePaperSafetyLabel(unit?.orig,reading)||
+    unit.boxes?.length!==1||unit.boxes[0]?.noOverlay||typeof unit.put!=='function')return false;
+ unit.put(reading);
+ return true;
+}
+
+// Per page: keep the existing generic probe cap and one separate slot for
+// the exact safety title. Neither lane can borrow the other's proof budget.
+export function nativeWhiteIslandBudget(){
+ let generic=5,safety=1;
+ const canTry=isSafety=>isSafety===true?safety>0:generic>0;
+ return {canTry,take(isSafety){
+  if(!canTry(isSafety))return false;
+  if(isSafety===true)safety--;else generic--;
+  return true;
+ }};
+}
