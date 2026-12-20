@@ -288,3 +288,37 @@ test('old SKU knockout only permits a changed mark over proven opaque white',asy
  const transparent=white.slice();transparent[3]=0;
  assert.equal(isOpaqueWhiteMarkKnockout(before,transparent),false);
 });
+
+test('repeated exact part marks retain source ink only when every occurrence is independently matched',()=>{
+ const normal={ink:'rgb(0, 0, 0)'},blue={ink:'rgb(0, 98, 145)'};
+ const runs=[
+  {text:'Remove ',...normal},{text:'BK410Z',...blue},{text:'-1 polishing belt from ',...normal},
+  {text:'PEN-29',...blue},{text:' and use ',...normal},{text:'PEN-29',...blue},
+  {text:' to guide the pad.',...normal},
+ ];
+ const tr='把 BK410Z-1 研磨帶從 PEN-29 拆下，再用 PEN-29 帶動研磨墊。';
+ const plan=pdfEmphasisPlan(runs,tr);
+ assert.equal(plan?.base.ink,normal.ink);
+ assert.deepEqual(plan?.spans.map(x=>[x.target,x.ink]),[['BK410Z',blue.ink],['PEN-29',blue.ink]]);
+ assert.equal(pdfEmphasisPlan(runs,tr.replace('再用 PEN-29','再用替代工具')),null);
+ assert.equal(pdfEmphasisPlan(runs,tr+' PEN-29'),null);
+ assert.equal(pdfEmphasisPlan(runs,tr+' PEN-29-2'),null);
+ assert.equal(pdfEmphasisPlan(runs.map((r,i)=>i===5?{...r,...normal}:r),tr),null);
+ assert.equal(pdfEmphasisPlan(runs.map((r,i)=>i===3?{...r,ink:'rgb(100, 0, 0)'}:r),tr),null);
+ assert.equal(pdfEmphasisPlan(runs.map((r,i)=>i===6?{...r,text:' to guide the pad on PEN-29.'}:r),tr),null);
+});
+
+test('an exact repeated styled code moves all bounded underline instances or none',async()=>{
+ const {pdfRepeatedSkuDecoration}=await import('../src/pdf-style.mjs');
+ const ink='rgb(0, 102, 192)', y=95,h=12, b=y-1.70,t=y-.92;
+ const runs=[{text:'BK410Z',x:42,w:47,y,h},{text:'PEN-29',x:140,w:45,y,h},{text:'PEN-29',x:250,w:45,y,h}];
+ const marks=runs.map(r=>({ink:'#0066c0',box:[r.x,b,r.x+r.w,t]}));
+ const spans=[{target:'BK410Z',ink},{target:'PEN-29',ink}];
+ const tr='拆下 BK410Z-1 時握穩 PEN-29，再用 PEN-29 擦拭。';
+ const plan=pdfRepeatedSkuDecoration(marks,runs,tr,spans);
+ assert.deepEqual(plan?.map(m=>m.code),['BK410Z','PEN-29','PEN-29']);
+ assert.equal(pdfRepeatedSkuDecoration(marks.slice(0,2),runs,tr,spans),null);
+ assert.equal(pdfRepeatedSkuDecoration([...marks,{...marks[0]}],runs,tr,spans),null);
+ assert.equal(pdfRepeatedSkuDecoration(marks.map((m,i)=>i===2?{...m,box:[251,b,280,t]}:m),runs,tr,spans),null);
+ assert.deepEqual(pdfRepeatedSkuDecoration([],runs,tr,spans),[]);
+});

@@ -104,6 +104,19 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
    const part=/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(text)?text:null;
    return part?[part]:emphasisPhrases.get(text.toLowerCase().replace(/[:：]$/u,''))??[];
  }
+
+ // Repeated literal IDs may share one translated ink span only if every
+ // source occurrence is an isolated run with identical styling. A mixed
+ // occurrence, extra suffix or count mismatch must not inherit a color.
+ const repeatedIds=new Map();
+ for(const r of clean){
+   const code=r.text.trim();
+   if(!/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code))continue;
+   const group=repeatedIds.get(code)??[];
+   group.push(r);repeatedIds.set(code,group);
+ }
+ const idCount=(text,code)=>[...text.matchAll(new RegExp('(?<![A-Za-z0-9_-])'+code+'(?![A-Za-z0-9_-])','gu'))].length;
+ const sourceRuns=clean.map(r=>r.text.trim()).join(' ');
  for(const base of choices){
    const spans=[];
    let known=true;
@@ -111,12 +124,21 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
      const run=clean[i],traits=style(run);
      if(same(traits,base))continue;
      const a=run.text.trim(), b=clean[i+1]?.text.trim();
+
+     const repeated=repeatedIds.get(a);
+     if(repeated?.length>1){
+       if(!repeated.every(r=>same(style(r),traits))||idCount(sourceRuns,a)!==repeated.length||
+          idCount(translation,a)!==repeated.length||translation.split(a).length!==repeated.length+1){
+         known=false;break;
+       }
+       if(!spans.some(s=>s.target===a))spans.push({target:a,...traits});
+       continue;
+     }
      const splitSuffix=b?.match(/^(-[A-Z0-9-]+)(?:\s|$)/u)?.[1];
      const shared=clean[i+1]&&same(style(clean[i+1]),traits);
      const exact=(t)=>{
        if(!/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(t))return translation.split(t).length===2;
-       const occurrences=[...translation.matchAll(new RegExp('(?<![A-Za-z0-9_-])'+t+'(?![A-Za-z0-9_-])','gu'))];
-       return occurrences.length===1&&translation.split(t).length===2;
+       return idCount(translation,t)===1&&translation.split(t).length===2&&idCount(sourceRuns,t)<=1;
      };
      const splitId=/^[A-Z]{2,8}(?:[-_]?\d[A-Z0-9]*)?$/u.test(a)&&splitSuffix&&options(a+splitSuffix)[0]===a+splitSuffix;
      const full=a+splitSuffix;
@@ -211,6 +233,7 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
   }else continue;
   if(!/^#[\da-f]{6}$/iu.test(ink??'')||r-l<8||t-b<=0)continue;
   const mark={box:[l*m[0]+m[4],b*m[3]+m[5],r*m[0]+m[4],t*m[3]+m[5]],ink};
+  Object.defineProperty(mark,'pathIndex',{value:i});
   // PDF.js may coalesce differently colored glyphs in getTextContent. A
   // separate exact SKU showText immediately followed by its same-color thin
   // rule and a restart at the rule's right edge supplies a geometric anchor.
@@ -296,6 +319,36 @@ export function pdfInlineSkuMarks(marks,runs,line,translation){
  return found;
 }
 
+// A repeated verified ink span has one color but may have several vector
+// underlines. Each mark must bind one-to-one to its original glyph run.
+export function pdfRepeatedSkuDecoration(marks,runs,translation,spans){
+ if(!spans?.some(s=>/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(s.target)&&translation.split(s.target).length>2))return [];
+ const targets=spans.filter(s=>s.ink&&/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(s.target));
+ const found=[];
+ for(const {target:code,ink} of targets){
+  const group=runs.filter(r=>r?.text?.trim()===code);
+  const recolor=ink.match(/\d+/gu)?.map(Number);
+  if(!recolor||group.length!==translation.split(code).length-1)return null;
+  const rows=group.map(r=>({r,possible:marks.filter(m=>{
+   const [l,b,z,t]=m.box;
+   return t-b>0&&t-b<=r.h*.22&&b>=r.y-r.h*.29&&t<=r.y-.22&&Math.min(z,r.x+r.w)>Math.max(l,r.x);
+  })}));
+  if(rows.every(x=>!x.possible.length))continue;
+  if(rows.some(({possible})=>possible.length!==1))return null;
+  const first=rows[0], exemplar=first.possible[0];
+  for(const {r,possible:[mark]} of rows){
+   const [l,b,z,t]=mark.box,baseY=r.y;
+   const colors=mark.ink?.slice(1).match(/../gu)?.map(v=>parseInt(v,16));
+   if(!colors||!colors.every((v,k)=>Math.abs(v-recolor[k])<=28)||mark.ink!==exemplar.ink||
+      Math.abs(l-r.x)>.5||Math.abs(z-r.x-r.w)>.5||found.some(x=>x.mark===mark)||
+      Math.abs((t-b)-(exemplar.box[3]-exemplar.box[1]))>.2||
+      Math.abs((baseY-t)-(first.r.y-exemplar.box[3]))>.2)return null;
+   found.push({code,mark,baseY,provenCombined:true});
+  }
+ }
+ return found;
+}
+
 // A clickable annotation can sit above the underline, covering only glyphs.
 // Never detach that underline from the original link rectangle.
 export function pdfSkuMarkOverlapsAnnotation({mark,provenCombined,baseY},rect,height){
@@ -312,4 +365,41 @@ export function isOpaqueWhiteMarkKnockout(painted,clean){
   changed ||= painted[i]!==clean[i];
  }
  return changed;
+}
+
+
+// PDF.js can keep different operator indexes for getOperatorList versus
+// its active render list. Full constructPath arguments bind by shape, not
+// color or an index; duplicate geometry is ambiguous even if the ink is equal.
+export function pdfNativePathKnockoutFilter(operators,index,constructPath){
+ if(!Number.isInteger(index)||operators?.fnArray?.[index]!==constructPath)return null;
+ const signature=JSON.stringify(operators.argsArray[index]);
+ if(!signature||signature.length>1000)return null;
+ const matches=new Set();
+ return {filter(i,active){
+  if(active.fnArray[i]!==constructPath||JSON.stringify(active.argsArray[i])!==signature)return true;
+  matches.add(i);return false;
+ },unique:()=>matches.size===1};
+}
+export function pdfNativePathKnockoutProof(readBefore,readAfter,width,height,x,y,w,h){
+ if(![width,height,x,y,w,h].every(Number.isSafeInteger)||width<1||height<1||x<0||y<0||w<1||h<1||x+w>width||y+h>height)return false;
+ if(!isOpaqueWhiteMarkKnockout(readBefore(x,y,w,h),readAfter(x,y,w,h)))return false;
+ // Every non-target pixel is exactly the original, not just a color class.
+ // Check bounded strips to avoid holding two full-page RGBA copies.
+ const same=(x,y,w,h)=>{
+  const before=readBefore(x,y,w,h),after=readAfter(x,y,w,h);
+  return before.length===after.length&&before.every((v,i)=>v===after[i]);
+ };
+ for(const [X,Y,W,H] of [[0,0,width,y],[0,y,x,h],[x+w,y,width-x-w,h],[0,y+h,width,height-y-h]]){
+  if(!W)continue;
+  for(let row=0;row<H;row+=64)if(!same(X,Y+row,W,Math.min(64,H-row)))return false;
+ }
+ return true;
+}
+
+
+// Image tiles can overlap in the PDF while still representing different rows.
+// Keep verification and the tile projection in the same native page space.
+export function pdfProvedNativeMarkInTile(rect,left,bottom,scale,pixelHeight){
+ return [(rect.x-left)*scale,pixelHeight-(rect.y+rect.height-bottom)*scale,rect.width*scale,rect.height*scale];
 }
