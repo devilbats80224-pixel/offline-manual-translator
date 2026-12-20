@@ -225,7 +225,7 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
   const [draw,paths,raw]=a,path=paths?.[0];
   if(!path||!raw||paths.length!==1)continue;
   let [l,b,r,t]=raw,ink;
-  if(draw===ops.fill&&path.length===13&&path[0]===0&&path[3]===1&&path[6]===1&&path[9]===1&&path[12]===4&&
+  if((draw===ops.fill||draw===ops.eoFill)&&path.length===13&&path[0]===0&&path[3]===1&&path[6]===1&&path[9]===1&&path[12]===4&&
      ((path[2]===path[5]&&path[4]===path[7]&&path[8]===path[11]&&path[1]===path[10])||
       (path[1]===path[4]&&path[5]===path[8]&&path[7]===path[10]&&path[11]===path[2])))ink=fill;
   else if(draw===ops.stroke&&path[0]===0&&((path.length===6&&path[3]===1)||(path.length===9&&path[3]===0&&path[6]===1&&path[1]===path[4]&&path[2]===path[5]))&&b===t&&width>0&&width<3){
@@ -253,6 +253,26 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
     const code=glyphs.map(g=>g?.unicode??'').join('');
     if(/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code))
       mark.boundSku={code,...(neutralRestart?{pathIndex:i}:{}),baseY:matrix[5]*m[3]+m[5]};
+  }
+  // Some producers isolate the colored prefix and its even-odd fill
+  // within marked-content spans. Only recognize the exact native binding:
+  // no paths, transform, or unrelated paint between the paired glyphs.
+  if(draw===ops.eoFill){
+    const prev=fnArray.slice(i-10,i),next=fnArray.slice(i+1,i+11);
+    const order=(actual,names)=>actual.length===names.length&&names.every((name,j)=>actual[j]===ops[name]);
+    const owned=fnArray[i-12]===ops.save&&fnArray[i-11]===ops.clip&&order(prev,['constructPath','beginText','setFillRGBColor','setFont','setCharSpacing','setTextMatrix','showText','endText','restore','setFillRGBColor'])
+      &&order(next,['endMarkedContent','beginMarkedContentProps','save','clip','constructPath','beginText','setFillRGBColor','setFont','setTextMatrix','showText'])
+      &&argsArray[i-8]?.[0]===ink&&argsArray[i+7]?.[0]==='#000000';
+    const start=argsArray[i-5]?.[0],end=argsArray[i+9]?.[0],text=argsArray[i-4]?.[0];
+    const prefix=text?.map?.(g=>g?.unicode??'').join('');
+    const suffix=argsArray[i+10]?.[0]?.map?.(g=>g?.unicode??'').join('');
+    if(!owned||m.some((v,j)=>v!==identity[j])||blue<=red+48||blue<=green+20||t-b>2||
+       !/^[A-Z]{2,8}\d[A-Z0-9]{0,15}$/u.test(prefix??'')||!/^-/u.test(suffix??'')||
+       start?.length!==6||end?.length!==6||start[0]!==end[0]||start[3]!==end[3]||
+       start[1]!==0||start[2]!==0||end[1]!==0||end[2]!==0||start[3]<=0||
+       Math.abs(start[4]-l)>.25||Math.abs(end[4]-r)>.25||Math.abs(end[5]-start[5])>.1||
+       start[5]-t<.15||start[5]-b>start[3]*.29)continue;
+    mark.partialSku={prefix,baseY:start[5]};
   }
   marks.push(mark);
  }
@@ -317,6 +337,28 @@ export function pdfInlineSkuMarks(marks,runs,line,translation){
   found.push({code,mark,baseY:line.y,provenCombined:true});
  }
  return found;
+}
+
+// Same native row with an adjacent black numeric suffix; preserve both
+// parts, but only the previously colored prefix owns the rectangle.
+export function pdfPartialSkuDecoration(marks,runs,translation){
+ const results=[];
+ for(const mark of marks){
+  if(!mark.partialSku)continue;
+  const {prefix,baseY}=mark.partialSku;
+  const [l,,r]=mark.box;
+  const matching=runs.flatMap((run,i)=>run?.text===prefix&&Math.abs(run.x-l)<.3&&
+   Math.abs(run.x+run.w-r)<.3&&Math.abs(run.y-baseY)<.1?[i]:[]);
+  if(!matching.length)continue;
+  if(matching.length!==1||results.some(x=>x.code===prefix))return null;
+  const tail=runs[matching[0]+1],suffix=tail?.text?.match(/^(-\d+(?:-\d+)*)(?=\s|$)/u)?.[1];
+  if(!suffix||Math.abs(tail.x-r)>.3||Math.abs(tail.y-baseY)>.1)return null;
+  const fullCode=prefix+suffix;
+  const token=new RegExp('(?<![A-Za-z0-9_-])'+fullCode+'(?![A-Za-z0-9_-])','gu');
+  if([...translation.matchAll(token)].length!==1||translation.split(prefix).length!==2)return null;
+  results.push({code:prefix,fullCode,mark,baseY,provenCombined:true});
+ }
+ return results;
 }
 
 // A repeated verified ink span has one color but may have several vector

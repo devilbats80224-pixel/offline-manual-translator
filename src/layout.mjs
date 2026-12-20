@@ -12,7 +12,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfSupplyAnchor,pdfInlineSkuMarks,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
@@ -536,7 +536,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         }
         async function verifiedSkuKnockout(mark,p,operation=mark.boundSku?.pathIndex){
           if(!p||!Number.isInteger(operation))return null;
-          const pad=.7,[l,b,r,t]=mark.box;
+          // A split prefix has adjacent glyphs closer to its rule. The narrower
+          // bound is still subject to the exact same whole-page pixel proof.
+          const pad=mark.partialSku?.prefix?.length ? .25 : .7,[l,b,r,t]=mark.box;
           const e=[l-pad,b-pad,r+pad,t+pad];
           if(photoRegions.some(q=>Math.min(e[2],q[2])>Math.max(e[0],q[0])&&Math.min(e[3],q[3])>Math.max(e[1],q[1])))return null;
           const [xx,yy]=p.pv.convertToViewportPoint(e[0],e[3]),[rr,bb]=p.pv.convertToViewportPoint(e[2],e[1]);
@@ -1026,6 +1028,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               reason:'無法分辨控制標籤原色與敘述文字，保留原行供校對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
+          const motionRuns=t.boxes.flatMap(b=>styledRuns(b).filter(Boolean).map(r=>({...r,y:b.y,h:b.h})));
+          const partialMarks=pdfPartialSkuDecoration(vectorMarks,motionRuns,t.tr);
+          if(!partialMarks){
+            const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',
+              reason:'無法確認原有底線標示的料號，保留原行供核對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
           const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
           let inlineMarks=[];
           if(inlineCandidates.length){
@@ -1047,7 +1056,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             inlineMarks=inlineCandidates.filter(m=>!overlaps(m));
           }
           const highlightTokens=(text)=>{
-            const targets=[...new Set([...(emphasis?.spans??[]).map(x=>x.target),...inlineMarks.map(x=>x.code)])];
+            const targets=[...new Set([...(emphasis?.spans??[]).map(x=>x.target),...inlineMarks.map(x=>x.code),...partialMarks.map(x=>x.code)])];
             return targets.reduce((pieces,target)=>pieces.flatMap(k=>k.includes(target)?
              k.split(target).flatMap((v,i)=>i===0?[v]:[target,v]):[k]),[text]).filter(Boolean);
           };
@@ -1126,7 +1135,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'無法確認原行的字色或字型變化，保留原樣並列出譯文',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
-          const repeatedMarks=pdfRepeatedSkuDecoration(vectorMarks,t.boxes.flatMap(b=>styledRuns(b).filter(Boolean).map(r=>({...r,y:b.y,h:b.h}))),t.tr,emphasis?.spans);
+          const repeating=pdfRepeatedSkuDecoration(vectorMarks,motionRuns,t.tr,emphasis?.spans);
+          const repeatedMarks=repeating&&partialMarks.every(mark=>draw.filter(d=>d.s.includes(mark.fullCode)).length===1)
+            ?repeating.concat(partialMarks):null;
           if(repeatedMarks===null||repeatedMarks.length){
             const cleanProof=await getTextFreeProof();
             annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
@@ -1137,7 +1148,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             }
             if(!repeatedMarks||repeatedMarks.some(m=>!m.knockoutPad)){
               const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',
-                reason:'無法逐一驗證重複料號的底線及無連結背景，保留原行供核對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
+                reason:'無法逐一驗證料號的底線及無連結背景，保留原行供核對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
               overflow.push(record);layout.push(record);continue;
             }
             const replace=new Set(repeatedMarks.map(m=>m.mark));

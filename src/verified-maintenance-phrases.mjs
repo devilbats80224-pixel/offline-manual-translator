@@ -25,6 +25,10 @@ export function readVerifiedCleaningClause(value){
  if(groove)return '做定期保養的最後擦拭時，用浸透異丙醇（IPA）的 '+groove[1]+' '+groove[2]+' 拭子擦掉難以碰到的部位裡的沉積物，特別是加熱器總成上方的凹槽。';
  const rinse = input.match(/^rinse(?: out)? (?:the )?(HT4754) (UltraSOLV®?) sponge with DI water and wipe (?:the )?(?:entire|whole) chamber (?:in preparation for inspection step|before inspection)\. one (HT4536D) (360) grit diamond (ScrubPAD®?) (?:should be able to complete|should be enough for) the initial degas heater and chamber scrub$/iu);
  if(rinse)return '先用去離子水沖洗 '+rinse[1]+' '+rinse[2]+' 海綿墊，再把整個腔室擦過，準備檢查。初次刷洗除氣加熱器和腔室時，一片 '+rinse[3]+' '+rinse[4]+' 號鑽石研磨墊（'+rinse[5]+'）應該就夠了。';
+ // Both options use DI water. Preserve the alternative, full immersion,
+ // light contact, printed abrasive grade, ID and product mark.
+ const quartz = input.match(/^(?:submerge (?:the )?quartz piece entirely|fully submerge (?:the )?quartz piece) in DI water or place (?:it )?under (?:a )?(?:constant|steady) flow of DI water\. (?:using (HT4513PD-10-1) (1350) grit (Diamond ScrubPAD[®™]?), proceed to lightly remove deposition from (?:the )?quartz piece|use (HT4513PD-10-1) (1350) grit (Diamond ScrubPAD[®™]?) to gently remove deposits from (?:the )?quartz piece)$/iu);
+ if(quartz)return '將石英零件完全浸在去離子水中，或置於持續流動的去離子水下。用 '+(quartz[1]??quartz[4])+' '+(quartz[2]??quartz[5])+' 號鑽石研磨墊（'+(quartz[3]??quartz[6])+'）輕輕刷掉石英零件上的沉積物。';
  const paired = input.match(/^important to use (MiraWIPES®?) along with the (MiraSWABS®?) as the swabs will pull loose deposition out on top of the heater assembly$/iu);
  if(paired)return '請把 '+paired[1]+' 擦拭布和 '+paired[2]+' 拭子搭配使用。拭子會把鬆動的沉積物帶到加熱器總成上方。';
  return null;
