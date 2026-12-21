@@ -1,0 +1,61 @@
+name: Disposable ARM WebKit first-guard diagnostics
+on:
+  push:
+    branches: [diag/arm-first-guard-typed]
+permissions:
+  contents: read
+jobs:
+  arm-webkit-first-guard:
+    runs-on: macos-26
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 50c3dbe7c1b5dc5425006dc58addb4f8cee80413
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify actual native ARM and exact observer sources
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 && "$(sw_vers -productVersion)" == 26.* ]]
+          node -e "if(process.platform!=='darwin'||process.arch!=='arm64')process.exit(1)"
+          test "$(git rev-parse HEAD)" = 50c3dbe7c1b5dc5425006dc58addb4f8cee80413
+          ! git grep -q -e SOP_LOCAL_FORCE_DEADLINE -e __localSopSyntheticDelay -- src test
+      - name: Install pinned dependencies and mobile engine
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npx playwright install webkit
+          node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const p=webkit.executablePath(); if(!p.includes("/webkit-2248/"))process.exit(1); accessSync(p);'
+      - name: Build distinct instrumented package from pinned public assets
+        env:
+          GITHUB_SHA: 50c3dbe7c1b5dc5425006dc58addb4f8cee80413
+        run: |
+          set -euo pipefail
+          bash scripts/fetch-model.sh
+          npm run build
+          node scripts/stage-pages.mjs .instrumented
+          hash="$(shasum -a 256 .instrumented/sop-full.html | cut -d' ' -f1)"
+          jq -e --arg hash "$hash" --arg commit "$GITHUB_SHA" '.commit==$commit and .sop_full_sha256==$hash' .instrumented/build.json >/dev/null
+          printf 'INSTRUMENTED (not released): %s %s\n' "$GITHUB_SHA" "$hash"
+      - name: Report existing staged fixture outcome and bounded first-guard clocks
+        timeout-minutes: 2
+        env:
+          GITHUB_SHA: 50c3dbe7c1b5dc5425006dc58addb4f8cee80413
+          SOP_TEST_BOUNDARY_PROBE: '1'
+          PAPERFLOW_TEST_HTML: .instrumented/sop-full.html
+        run: |
+          set -euo pipefail
+          result=0
+          node test/sop-page-focus-browser.mjs ios-webkit --native-worker > "$RUNNER_TEMP/typed-first-guard.log" 2>&1 || result=$?
+          jq -Rc 'fromjson? | select(.stage=="cold native fractional custody") | {stage,accepted,proof:{count:.proof.count,image:.proof.image,reason:.proof.reason,scoped:.proof.scoped},localReproof,nativeTiming,stagedMatch}' "$RUNNER_TEMP/typed-first-guard.log"
+          if [[ "$result" != 0 ]]; then
+            grep -m1 -F 'Stage→accepted Blob→clipped image missing:' "$RUNNER_TEMP/typed-first-guard.log" || printf 'Fixture refused before staged custody summary (exit %s).\n' "$result"
+            exit "$result"
+          fi
