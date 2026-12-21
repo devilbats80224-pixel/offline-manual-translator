@@ -135,11 +135,21 @@ try{
     const timing=boundary.nativeTiming={workerSent:null,workerReviewed:null,workerClosed:null,
      hostReadback:null,stageFirstWrite:null,stageEncodeStart:null,stageEncodeEnd:null,previewSent:null};
     const now=()=>Math.round(performance.timeOrigin+performance.now()), workers=new WeakSet();
+    const narrow=boundary.nativeGuard={firstRead:null,postReviewReads:0,viewRegionReads:0,lastRead:null,
+     afterWorkerAbortCalls:0,firstPostReviewAbort:null,detachedCtxAttempts:0};
+    const acAbort=AbortController.prototype.abort;
+    AbortController.prototype.abort=function(...args){
+     if(boundary.renderArmed&&boundary.nativeWorker.reviewed){
+      narrow.afterWorkerAbortCalls++;narrow.firstPostReviewAbort??=now();
+     }
+     return acAbort.apply(this,args);
+    };
     window.nativeFixture=native;
     if(candidateNative&&typeof OffscreenCanvas==='function'){
      const canvasGet=OffscreenCanvas.prototype.getContext,convert=OffscreenCanvas.prototype.convertToBlob,wrapped=new WeakSet();
      OffscreenCanvas.prototype.getContext=function(...args){
       const result=canvasGet.apply(this,args);
+      if(boundary.renderArmed&&boundary.nativeWorker.reviewed&&this.width===928&&this.height===1200)narrow.detachedCtxAttempts++;
       if(result&&!wrapped.has(result)){
        wrapped.add(result);const write=result.putImageData;
        result.putImageData=function(...args){
@@ -171,7 +181,8 @@ try{
     const read=CanvasRenderingContext2D.prototype.getImageData;
     CanvasRenderingContext2D.prototype.getImageData=function(x,y,w,h,...opts){
      if(boundary.renderArmed&&boundary.nativeWorker.reviewed&&this.canvas.width===928&&this.canvas.height===1200)
-      timing.hostReadback??=now();
+      {timing.hostReadback??=now(); narrow.firstRead??=now();narrow.lastRead=now();narrow.postReviewReads++;
+       if(x>=0&&y>=0&&w>0&&h>0&&w*h<=200000&&(w<928||h<32))narrow.viewRegionReads++;}
      if(boundary.renderArmed&&boundary.nativeWorker.reviewed&&!window.originalScopeRaster&&
         this.canvas.width===928&&this.canvas.height===1200&&x===0&&y===0&&w===928&&h===32)
        {window.originalScopeRaster=this.canvas.toDataURL('image/png');native.canvas=this.canvas;}
@@ -468,7 +479,7 @@ try{
    if(!accepted||process.env.SOP_TEST_BOUNDARY_PROBE==='1'){
     const parent=await page.evaluate(()=>({postFileAt:window.coldDiagnostic.dispatchedAtMs,
      stageMessageAt:window.coldDiagnostic.stageMessageAtMs??null,previewFromFileMs:window.coldDiagnostic.previewMs}));
-    console.log(JSON.stringify({stage:'cold native fractional custody',accepted,proof,parent,nativeTiming:boundary.nativeTiming}));
+    console.log(JSON.stringify({stage:'cold native fractional custody',accepted,proof,parent,nativeTiming:boundary.nativeTiming,nativeGuard:boundary.nativeGuard,sourceRoute:route,stagedMatch:!!staged}));
    }
    assert.ok(accepted,'Stage→accepted Blob→clipped image missing: '+JSON.stringify(proof));
   }else assert.equal(dirtyWrites,0,'Legacy fixed fault must not commit incompatible Worker paint');

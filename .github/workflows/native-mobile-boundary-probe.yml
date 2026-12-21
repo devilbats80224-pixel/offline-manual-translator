@@ -1,0 +1,48 @@
+name: Narrow native mobile host boundary diagnostics
+on:
+  push:
+    branches: [diagnose/native-mobile-host-boundary]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  boundary:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Download the unmodified exact candidate package
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17459920579
+          run-id: 50850043713
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify exact #208 package and pinned platform
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/50850043713 --jq .head_sha)" == 9e7f25ae0a0fbab43d7d8eb48ea63bc4a9613e53 ]]
+          [[ "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17459920579 --jq '.workflow_run.id|tostring')" == 50850043713 ]]
+          node scripts/verify-dist.mjs
+          [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 ]]
+          [[ "$(sw_vers -productVersion)" == 26.* ]]
+          npx playwright install webkit
+          node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const p=webkit.executablePath(); if(!p.includes("/webkit-2248/"))process.exit(1); accessSync(p);'
+      - name: Original non-staged reference and opt-in candidate
+        shell: bash
+        env:
+          GITHUB_SHA: 9e7f25ae0a0fbab43d7d8eb48ea63bc4a9613e53
+          SOP_TEST_BOUNDARY_PROBE: '1'
+        run: |
+          set -euxo pipefail
+          node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative
+          node scripts/stage-pages.mjs native-pdf-verified-pages
+          PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
