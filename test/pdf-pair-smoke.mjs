@@ -52,8 +52,15 @@ try{
  await page.locator('#pair-range').focus();
  await page.keyboard.press('Home');
  await expect(stage).toHaveCSS('--pair-split','0%');
+ // A real user scrolls to the rendered stage before dragging or clicking.
+ // Focusing the range can leave the click point offscreen on taller mobile layouts.
+ await stage.evaluate(el=>el.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'}));
  const bounds=await stage.boundingBox();
- await page.mouse.click(bounds.x+Math.round(bounds.width*0.75),bounds.y+30);
+ assert.ok(bounds,'the rendered PDF pair stage must have geometry');
+ const click={x:bounds.x+Math.round(bounds.width*0.75),y:bounds.y+30};
+ assert.equal(await stage.evaluate((el,{x,y})=>el.contains(document.elementFromPoint(x,y)),click),true,
+  'the native pointer must hit the visible PDF pair stage');
+ await page.mouse.click(click.x,click.y);
  await expect(stage).toHaveCSS('--pair-split','75%');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.equal(await page.locator('#queue li').count(),0,'pair must not enter translation queue');

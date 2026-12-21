@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+ readRepeatCache, writeRepeatCache, repeatKey, repeatClearEpochKey,
+ readRepeatStorage, clearRepeatStorage, commitRepeatStorage, isRepeatStorageCurrent,
+} from '../src/repeat-cache.mjs';
+
+const id=n=>String(n).repeat(64);
+const receipt={body:[],images:[]};
+const deferred=()=>{let release;const promise=new Promise(r=>{release=r;});return {promise,release};};
+function fixture(values={}){
+ const cells=new Map(Object.entries(values));
+ return {
+  get length(){return cells.size;},
+  key:i=>[...cells.keys()][i]??null,
+  getItem:key=>cells.get(key)??null,
+  setItem:(key,value)=>cells.set(key,value),
+  removeItem:key=>cells.delete(key),
+ };
+}
+
+test('in-flight save cannot resurrect an existing row or populate a cache cleared while empty',async()=>{
+ for(const before of [writeRepeatCache('',id(1),receipt),null]){
+  const a=fixture(before?{[repeatKey]:before}:{});
+  const old=readRepeatStorage(a);
+  const proof=deferred();
+  const saving=(async()=>{
+   await proof.promise;
+   return commitRepeatStorage(a,old,id(2),receipt);
+  })();
+  await clearRepeatStorage(a,{locks:null,token:()=> 'new-generation'});
+  assert.equal(a.getItem(repeatKey),null);
+  assert.equal(a.getItem(repeatClearEpochKey),'isolated:new-generation');
+  proof.release();
+  assert.equal(await saving,false);
+  assert.equal(readRepeatCache(readRepeatStorage(a).raw,id(1)),null);
+  assert.equal(await commitRepeatStorage(a,readRepeatStorage(a),id(3),receipt),true);
+  assert.ok(readRepeatCache(readRepeatStorage(a).raw,id(3)));
+ }
+});
+
+test('stale alias cannot publish, resurrect or replace a genuinely new result saved in the other tab',async()=>{
+ const a=fixture({[repeatKey]:writeRepeatCache('',id(1),receipt,{aliases:[id(4)]}),'sop.recent':'unchanged','paperflow.private-corrections.v1':'unchanged'});
+ const old=readRepeatStorage(a);
+ const proof=deferred();
+ const promoting=(async()=>{
+  const entry=readRepeatCache(old.raw,id(4));
+  await proof.promise;
+  if(!isRepeatStorageCurrent(a,old))return false;
+  return commitRepeatStorage(a,old,id(2),entry,{aliases:[id(4)],requireSameRaw:true});
+ })();
+ await clearRepeatStorage(a,{locks:null,token:()=> 'after-clear'});
+ assert.equal(await commitRepeatStorage(a,readRepeatStorage(a),id(3),receipt),true);
+ proof.release();
+ assert.equal(await promoting,false);
+ const {raw}=readRepeatStorage(a);
+ assert.equal(readRepeatCache(raw,id(1)),null);
+ assert.equal(readRepeatCache(raw,id(2)),null);
+ assert.ok(readRepeatCache(raw,id(3)));
+ assert.equal(a.getItem('sop.recent'),'unchanged');
+ assert.equal(a.getItem('paperflow.private-corrections.v1'),'unchanged');
+});
+
+test('fresh saves preserve same-epoch updates, and stale aliases do not replace newer same-epoch data',async()=>{
+ const a=fixture();
+ const before=readRepeatStorage(a);
+ assert.equal(await commitRepeatStorage(a,before,id(1),receipt),true);
+ assert.equal(await commitRepeatStorage(a,before,id(2),receipt,{requireSameRaw:true}),false);
+ assert.equal(await commitRepeatStorage(a,before,id(3),receipt),true);
+ assert.ok(readRepeatCache(readRepeatStorage(a).raw,id(1)));
+ assert.ok(readRepeatCache(readRepeatStorage(a).raw,id(3)));
+});
+
+test('the fence rejects old-client payload after clear and preserves pre-clear legacy data',async()=>{
+ const original=writeRepeatCache('',id(1),receipt);
+ const a=fixture({[repeatKey]:original});
+ assert.equal(readRepeatStorage(a).raw,original);
+ await clearRepeatStorage(a,{locks:null,token:()=> 'after-clear'});
+ a.setItem(repeatKey,original);
+ assert.equal(readRepeatStorage(a).raw,null);
+ for(const n of [2,3,4,5]){
+  assert.equal(await commitRepeatStorage(a,readRepeatStorage(a),id(n),receipt),true);
+ }
+ const {raw}=readRepeatStorage(a);
+ assert.equal(JSON.parse(raw).rows.length,3);
+ assert.equal(readRepeatCache(raw,id(2)),null);
+ const huge={body:['x'.repeat(1_500_000)],images:[]};
+ assert.equal(await commitRepeatStorage(a,readRepeatStorage(a),id(1),huge),false);
+ assert.equal(readRepeatStorage(a).raw,raw);
+});
+
+test('blocked storage never reports a clear or turns an inaccessible epoch into legacy data',async()=>{
+ const a={getItem(){throw Error('denied');},setItem(){throw Error('denied');},removeItem(){throw Error('denied');}};
+ assert.equal(readRepeatStorage(a),null);
+ await assert.rejects(clearRepeatStorage(a,{token:()=> 'new'}),/denied/u);
+ assert.equal(await commitRepeatStorage(a,null,id(1),receipt),false);
+});
+
+test('clear and final writes share an opt-in exclusive browser lock; external proof never holds it',async()=>{
+ const calls=[];
+ const locks={request(name,fn){calls.push(name);return Promise.resolve().then(fn);}};
+ const a=fixture();
+ const snapshot=readRepeatStorage(a);
+ await clearRepeatStorage(a,{locks,token:()=> 'new'});
+ assert.equal(await commitRepeatStorage(a,snapshot,id(1),receipt,{locks}),false);
+ assert.equal(await commitRepeatStorage(a,readRepeatStorage(a),id(2),receipt,{locks}),true);
+ assert.equal(new Set(calls).size,1);
+ assert.equal(calls.length,3);
+});
+
+test('an unlocked late low-level write cannot mask the newer epoch or leave its old payload behind',async()=>{
+ const a=fixture();
+ await clearRepeatStorage(a,{locks:null,token:()=> 'first'});
+ const started=readRepeatStorage(a),firstKey=repeatKey+':isolated:first';
+ const set=a.setItem;
+ a.setItem=(key,value)=>{
+  if(key===firstKey){
+   set(repeatClearEpochKey,'isolated:second');
+   set(repeatKey+':isolated:second',writeRepeatCache('',id(3),receipt,{epoch:'isolated:second'}));
+  }
+  set(key,value);
+ };
+ assert.equal(await commitRepeatStorage(a,started,id(1),receipt,{locks:null}),false);
+ assert.equal(a.getItem(firstKey),null);
+ assert.ok(readRepeatCache(readRepeatStorage(a).raw,id(3)));
+});
+
+test('a context without locks does not overwrite the exact locked payload',async()=>{
+ const a=fixture();
+ const locks={request:(_name,work)=>Promise.resolve().then(work)};
+ await clearRepeatStorage(a,{locks,token:()=> 'locked'});
+ assert.equal(await commitRepeatStorage(a,readRepeatStorage(a),id(2),receipt,{locks}),true);
+ const original=readRepeatStorage(a).raw;
+ assert.ok(readRepeatCache(original,id(2)));
+ assert.equal(await commitRepeatStorage(a,readRepeatStorage(a),id(3),receipt,{locks:null}),false);
+ assert.equal(readRepeatStorage(a).raw,original);
+});
+
+test('the app’s normal save and alias-promotion call sites both honor an interleaved clear',{timeout:3000},async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const saveStart=source.indexOf('async function saveRepeat(j,');
+ const saveEnd=source.indexOf('\nfunction setButtons()',saveStart);
+ const aliasStart=source.indexOf('      const started=readRepeatStorage(localStorage),raw=started?.raw;');
+ const aliasEnd=source.indexOf('     }catch{}\n    }\n    for(let i=0;i<receipt.length;i++)',aliasStart);
+ assert.ok(saveStart>=0&&saveEnd>saveStart&&aliasStart>=0&&aliasEnd>aliasStart);
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ for(const mode of ['save','alias']){
+  const localStorage=fixture({[repeatKey]:writeRepeatCache('',id(1),receipt)});
+  const arrived=deferred(),proof=deferred();
+  const sameContextPageProofs=()=>{arrived.release();return proof.promise;};
+  const repeatOption={checkbox:{checked:true}};
+  const j={doc:{hasEnglish:false,sections:[]},sections:[]};
+  const testEnv={
+   fullSopOffline:false,$:()=>repeatOption.checkbox,readyDocument:()=>true,automaticImageReview:()=>false,
+   ocrReady:()=>false,activeGlossary:()=>'',repeatLookupKeys:async(_j,options)=>options?.visual?[]:[id(2)],
+   repeatOption,localStorage,repeatKey,packRepeat:()=>receipt,sameContextPageProofs,readRepeatCache,
+   readRepeatStorage,commitRepeatStorage:(storage,snapshot,key,value,options)=>commitRepeatStorage(storage,snapshot,key,value,{...options,locks:null}),isRepeatStorageCurrent,
+   keys:[id(2),id(1)],j,inflateRepeat:item=>item,
+  };
+  const actual=mode==='save'
+   ?source.slice(saveStart,saveEnd)+'\nreturn await saveRepeat(j);'
+   :'let receipt=[],imageSections=[],repairs=[],glossary,imageGlossary;\n'+source.slice(aliasStart,aliasEnd)+'\nreturn j.resumed===true;';
+  const running=new AsyncFunction(...Object.keys(testEnv),actual)(...Object.values(testEnv));
+  await Promise.race([arrived.promise,running.then(()=>{throw Error(mode+" exited before its proof boundary");})]);
+  await clearRepeatStorage(localStorage,{locks:null,token:()=> 'app-clear'});
+  assert.equal(await commitRepeatStorage(localStorage,readRepeatStorage(localStorage),id(3),receipt,{locks:null}),true);
+  proof.release(null);
+  assert.equal(await running,false,mode);
+  const {raw}=readRepeatStorage(localStorage);
+  assert.equal(readRepeatCache(raw,id(1)),null,mode);
+  assert.equal(readRepeatCache(raw,id(2)),null,mode);
+  assert.ok(readRepeatCache(raw,id(3)),mode);
+ }
+});
+
+
+test('repeated clears retire only owned payloads including interrupted old generations',async()=>{
+ const a=fixture({
+  [repeatKey]:'old',
+  [repeatKey+':locked:crash-orphan']:'stale',
+  [repeatKey+':isolated:another-orphan']:'stale',
+  [repeatKey+':foreign-name']:'do not remove',
+  'sop.recent':'do not remove',
+ });
+ for(let i=0;i<12;i++){
+  await clearRepeatStorage(a,{locks:null,token:()=> 'cycle-'+i});
+  assert.equal(a.length,3,'two neighboring keys and the small generation fence remain');
+  assert.equal(a.getItem(repeatKey),null);
+  assert.equal(a.getItem(repeatKey+':locked:crash-orphan'),null);
+  assert.equal(a.getItem(repeatKey+':isolated:another-orphan'),null);
+  assert.equal(a.getItem(repeatKey+':foreign-name'),'do not remove');
+  assert.equal(a.getItem('sop.recent'),'do not remove');
+  await commitRepeatStorage(a,readRepeatStorage(a),id(2),receipt,{locks:null});
+  assert.equal(a.length,4,'only one owned cache payload survives a save');
+ }
+});
+
+test('a rejected browser lock does not fall back to an unsynchronized mutation',async()=>{
+ const original=writeRepeatCache('',id(1),receipt);
+ const a=fixture({[repeatKey]:original});
+ const locks={request(){return Promise.reject(Error('lock unavailable'));}};
+ await assert.rejects(clearRepeatStorage(a,{locks,token:()=> 'new'}),/lock unavailable/u);
+ await assert.rejects(commitRepeatStorage(a,readRepeatStorage(a),id(2),receipt,{locks}),/lock unavailable/u);
+ assert.equal(a.getItem(repeatClearEpochKey),null);
+ assert.equal(a.getItem(repeatKey),original);
+});

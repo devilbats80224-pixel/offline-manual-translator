@@ -1,6 +1,88 @@
 import {readReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
 export const repeatKey='paperflow.private-repeat.v1';
+export const repeatClearEpochKey='paperflow.private-repeat-cleared.v1';
+const repeatStorageLock='paperflow-private-repeat-cache-v1';
+const epochPattern=/^(?:locked|isolated):[A-Za-z0-9-]{1,80}$/u;
+const tokenPattern=/^[A-Za-z0-9-]{1,80}$/u;
+function epochOf(storage){
+ const value=storage.getItem(repeatClearEpochKey);
+ if(value!==null&&!epochPattern.test(value))throw Error('Invalid repeat clear epoch');
+ return value;
+}
+function payloadKey(epoch){
+ return epoch?repeatKey+':'+epoch:repeatKey;
+}
+export function repeatStoragePayloadKey(storage){
+ try{return payloadKey(epochOf(storage));}catch{return null;}
+}
+function availableLocks(){
+ try{return globalThis.navigator?.locks;}catch{return null;}
+}
+function withRepeatLock(locks,work){
+ return typeof locks?.request==='function'?locks.request(repeatStorageLock,work):Promise.resolve().then(work);
+}
+function repeatToken(){
+ return Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+}
+export function readRepeatStorage(storage){
+ try{
+  const epoch=epochOf(storage), candidate=storage.getItem(payloadKey(epoch));
+  if(epoch!==epochOf(storage))return null;
+  if(!candidate||candidate.length>maxChars)return {epoch,raw:null};
+  try{
+   const envelope=JSON.parse(candidate);
+   return {epoch,raw:envelope?.schema===schema&&(envelope?.epoch??null)===epoch?candidate:null};
+  }catch{return {epoch,raw:null};}
+ }catch{return null;}
+}
+export function isRepeatStorageCurrent(storage,snapshot){
+ try{return snapshot!==null&&snapshot!==undefined&&snapshot.epoch===epochOf(storage);}
+ catch{return false;}
+}
+export function clearRepeatStorage(storage,{locks=availableLocks(),token=repeatToken}={}){
+ return withRepeatLock(locks,()=>{
+  const previous=epochOf(storage), value=token();
+  if(!tokenPattern.test(value))throw Error('Invalid repeat clear token');
+  const next=(typeof locks?.request==='function'?'locked:':'isolated:')+value;
+  if(next===previous)throw Error('Repeat clear token must change');
+  const prefix=repeatKey+':',retired=new Set([repeatKey,payloadKey(previous)]);
+  // Get names only; never read or clear another site's keys. Snapshot before
+  // rotating so an interrupted older generation can be reclaimed without ever
+  // selecting a payload belonging to a genuinely later clear.
+  const keyCount=storage.length;
+  for(let i=0;i<keyCount;i++){
+   const key=storage.key(i);
+   if(key?.startsWith(prefix)&&epochPattern.test(key.slice(prefix.length)))retired.add(key);
+  }
+  // Mark first: a writer left over from an earlier tab cannot make that epoch readable.
+  storage.setItem(repeatClearEpochKey,next);
+  for(const oldKey of retired){
+   if(oldKey!==payloadKey(epochOf(storage)))storage.removeItem(oldKey);
+  }
+ });
+}
+export function commitRepeatStorage(storage,started,key,value,{aliases=[],pageProof=null,requireSameRaw=false,locks=availableLocks()}={}){
+ if(!started)return Promise.resolve(false);
+ return withRepeatLock(locks,()=>{
+  const current=readRepeatStorage(storage);
+  if(!current||current.epoch!==started.epoch||current.epoch?.startsWith('locked:')&&typeof locks?.request!=='function'||requireSameRaw&&current.raw!==started.raw)return false;
+  const old=current.raw??'',next=writeRepeatCache(old,key,value,{aliases,pageProof,epoch:current.epoch});
+  if(!isRepeatStorageCurrent(storage,current))return false;
+  const target=payloadKey(current.epoch);
+  if(next!==old)storage.setItem(target,next);
+  if(!isRepeatStorageCurrent(storage,current)){
+   // A no-lock storage process may have finished after a different clear. Never
+   // address its new generation; retire only the exact orphan whose bytes we wrote.
+   try{
+    if(next!==old&&target!==payloadKey(epochOf(storage))&&storage.getItem(target)===next)storage.removeItem(target);
+   }catch{}
+   return false;
+  }
+  return readRepeatCache(next,key)!==null;
+ });
+}
+
 const auditedEndura='bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67';
 export const legacyRepeatRevisions=Object.freeze([
  '396ff389ac766d8cd5e512bfec642d76adf22c230fc33254ef8bba7104cc6ce8',
@@ -69,7 +151,7 @@ export function findRepeatPages(raw,proof){
  }
  return best;
 }
-export function writeRepeatCache(raw,key,value,{aliases=[],pageProof=null}={}){
+export function writeRepeatCache(raw,key,value,{aliases=[],pageProof=null,epoch=null}={}){
  if(!validKey(key))throw Error('Invalid receipt key');
  const compatible=[...new Set(aliases.filter(x=>validKey(x)&&x!==key))].slice(0,2);
  const proof=checkedProof(pageProof);
@@ -77,7 +159,7 @@ export function writeRepeatCache(raw,key,value,{aliases=[],pageProof=null}={}){
   x.key!==key&&!compatible.some(a=>a===x.key||aliasesOf(x).includes(a))
  )].slice(0,maxRows);
  while(entries.length){
-   const out=JSON.stringify({schema,rows:entries});
+   const out=JSON.stringify({schema,...(epoch?{epoch}:{}),rows:entries});
    if(out.length<=maxChars)return out;
    entries.pop();
  }

@@ -45,7 +45,19 @@ const reopen=async()=>{
  assert.ok((await phase.during('hosted-navigation',()=>page.goto(url,{timeout:90000}))).ok());
  return page;
 };
-const privateKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled')));
+const privateKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled')&&k!=='paperflow.private-repeat-cleared.v1'));
+const readRepeatPayload=()=>{
+ const epoch=localStorage.getItem('paperflow.private-repeat-cleared.v1');
+ return localStorage.getItem(epoch?'paperflow.private-repeat.v1:'+epoch:'paperflow.private-repeat.v1');
+};
+const clearRepeat=async page=>{
+ const previous=await page.evaluate(()=>localStorage.getItem('paperflow.private-repeat-cleared.v1'));
+ await page.locator('#repeat-clear').dispatchEvent('click');
+ await page.waitForFunction(prior=>{
+  const current=localStorage.getItem('paperflow.private-repeat-cleared.v1');
+  return current&&current!==prior&&localStorage.getItem('paperflow.private-repeat.v1:'+current)===null;
+ },previous);
+};
 const select=async(page,name,input)=>{
  await ctx.setOffline(true);
  await page.locator('#file').setInputFiles({name,mimeType:'application/pdf',buffer:Buffer.from(input)});
@@ -55,6 +67,42 @@ const select=async(page,name,input)=>{
 try{
  let page=await reopen();
  assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
+ await phase.during('storage-panel-exact-cache-isolation',async()=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(async()=>{
+   localStorage.setItem('paperflow.private-repeat.v1','fixture-cache');
+   localStorage.setItem('sop-recent','fixture-other-site');
+   const open=indexedDB.open('sop-storage-panel-proof',1);
+   await new Promise((resolve,reject)=>{
+    open.onupgradeneeded=()=>open.result.createObjectStore('check').put('protected','value');
+    open.onsuccess=()=>{open.result.close();resolve();};open.onerror=()=>reject(open.error);
+   });
+  });
+  await page.locator('#storage-management > summary').click();
+  await page.waitForFunction(()=>/13 B/u.test(document.getElementById('storage-repeat-size').textContent));
+  await page.locator('[data-storage-action="cache"]').click();
+  await page.waitForFunction(()=>/已清除/u.test(document.getElementById('storage-result').textContent));
+  assert.equal(await page.evaluate(async()=>{
+   const epoch=localStorage.getItem('paperflow.private-repeat-cleared.v1');
+   if(!/^(?:locked|isolated):[a-f0-9]{32}$/u.test(epoch??'')||localStorage.getItem('paperflow.private-repeat.v1')!==null||
+      localStorage.getItem('paperflow.private-repeat.v1:'+epoch)!==null||localStorage.getItem('sop-recent')!=='fixture-other-site')return false;
+   const open=indexedDB.open('sop-storage-panel-proof',1);
+   return new Promise((resolve,reject)=>{
+    open.onsuccess=()=>{
+     const db=open.result;try{
+      const tx=db.transaction('check','readonly');const get=tx.objectStore('check').get('value');
+      tx.oncomplete=()=>{db.close();resolve(get.result==='protected');};
+      tx.onerror=()=>{db.close();reject(tx.error);};
+     }catch(e){db.close();reject(e);}
+    };open.onerror=()=>reject(open.error);
+   });
+  }),true,'clearing translator cache must not touch same-origin SOP records');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await page.locator('[data-storage-action="memory"]').click();
+  await page.locator('#storage-management > summary').click();
+  await page.evaluate(()=>localStorage.removeItem('sop-recent'));
+  await page.setViewportSize({width:1280,height:720});
+ });
  // This fixture owns the legacy three-file optional cache. The exact packed
  // durable-history fixture independently tests the default-on history path.
  await page.locator('#history-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
@@ -165,11 +213,11 @@ try{
  await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
  await select(page,'explicit-repeat-opt-in.pdf',input);
  try{
-  await page.waitForFunction(()=>Boolean(localStorage.getItem('paperflow.private-repeat.v1')),null,{timeout:8000});
+  await page.waitForFunction(readRepeatPayload,null,{timeout:8000});
  }catch(e){
   throw Error('同檔快取：預期已完成的 PDF 能寫入選用的本機快取；實際無快取。最後成功：PDF 文字與圖片處理完畢；最早失敗：保存翻譯結果。',{cause:e});
  }
- const storedBody=await page.evaluate(()=>JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')).rows[0].value.body);
+ const storedBody=JSON.parse(await page.evaluate(readRepeatPayload)).rows[0].value.body;
  assert.equal(storedBody.length,1,'保存的頁面應與完成的翻譯一致');
  assert.ok(storedBody.every(row=>!('keptOriginal' in row)),'頁面預覽的執行期計數不得破壞已存在的快取欄位');
  const snapshotEvent=page.waitForEvent('download');
@@ -187,7 +235,7 @@ try{
  await again.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.page==='1',null,{timeout:12000});
  assert.ok(await again.locator('#save').isEnabled());
  assert.match(await again.locator('#ocr-results').textContent(),/DEGAS HEATER/iu);
- await again.locator('#repeat-clear').dispatchEvent('click');
+ await clearRepeat(again);
  await again.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  page=await reopen();
  assert.deepEqual(await privateKeys(page),[],'Cleared samples must not return when the browser restarts');
@@ -216,7 +264,7 @@ try{
  assert.deepEqual(await privateKeys(page),[],'缺少圖片結果的快照不可登記為完整同檔重用');
  page=await reopen();
  await restoreComplete(page);
- const imported=await page.evaluate(()=>JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')??'null'));
+ const imported=JSON.parse(await page.evaluate(readRepeatPayload)??'null');
  assert.ok(imported?.rows.length===1,'完整快照：已開啟同檔暫存且正文、圖字都已匯入，預期保存一筆；實際未保存');
  assert.equal(imported.rows[0].value.body.length,1);
  assert.equal(imported.rows[0].value.images.length,1);
@@ -226,7 +274,7 @@ try{
  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('已沿用這份原檔'),null,{timeout:9000});
  assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu);
  assert.ok(await page.locator('#prep').isEnabled());
- await page.locator('#repeat-clear').dispatchEvent('click');
+ await clearRepeat(page);
  await page.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  page=await reopen();
 
