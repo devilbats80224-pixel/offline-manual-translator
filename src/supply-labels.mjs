@@ -296,6 +296,11 @@ export function readCleaningCaption(raw){
    /^oxide /iu.test(part)?'氧化物蝕刻 Chamber':'Chamber 內襯';
   return '圖示為用'+(lightly?'稍微':'')+'沾濕的無塵清潔海綿（'+brand+'）'+(initial?'第一次':'')+'擦拭'+(target.startsWith('Chamber')?' ':'')+target+'。';
  }
+ // Use the verified lexical role 晶圓夾盤 (wafer chuck), not a wafer
+ // carrier or an assumed vacuum mechanism. DI water and gentle/light
+ // qualifiers must each be explicit; no other cleaning action is inferred.
+ const chuckWipe=t.match(/^gently wipe (?:the )?wafer chuck surface using (?:a |the )?(MiraWIPE[®™]?) (?:lightly|slightly) dampened with DI water$/iu);
+ if(chuckWipe)return '用去離子水稍微沾濕的高纖無塵布（'+chuckWipe[1]+'），輕輕擦拭晶圓夾盤表面。';
  const loose=t.match(/^UltraSOLV®? Sponge wiping loose residue on (?:the )?surface of (?:the )?(.+)$/iu);
  if(loose){const part=cleaningPart(loose[1]);if(part)return '用 UltraSOLV® 清潔海綿擦去'+part+'表面鬆動的殘留物。';}
  // Closed descriptive photo grammar. The role/qualifier boundaries come
