@@ -317,6 +317,13 @@ export function readCleaningCaption(raw){
  }
  const beforeAfter=t.match(/^(.+?) before\s*(?:&|and)\s*after$/iu);
  if(beforeAfter){const part=cleaningPart(beforeAfter[1]);if(part)return part+'處理前後。';}
+ // Only a descriptive caption for wetting a recognized tool in an explicitly
+ // named liquid. Do not infer fluid, amount, saturation, or a follow-up step.
+ const dampening=t.match(/^dampening (.+?) with (DI water|UPW|IPA)$/iu);
+ if(dampening){
+  const tool=cleaningTool(dampening[1]),fluid=cleaningLiquid(dampening[2]);
+  if(tool&&fluid)return '圖示為用'+fluid+'沾濕'+tool+'。';
+ }
  const saturated=t.match(/^(DI water|IPA|UPW) saturated (.+?) wiping (?:out|down|throughout) (?:the )?(?:entire )?(.+)$/iu);
  if(saturated){
   const fluid=cleaningLiquid(saturated[1]),tool=cleaningTool(saturated[2]),part=cleaningPart(saturated[3]);
