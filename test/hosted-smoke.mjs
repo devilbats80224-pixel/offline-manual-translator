@@ -14,11 +14,13 @@ import {PDFDocument,PDFName,PDFRawStream,StandardFonts} from 'pdf-lib';
 
 const phase=makeHostedPhases();
 const tmp=await phase.during('package-temp',()=>mkdtemp(resolve('dist/.hosted-')));
+let server, ctx;
+try{
 const output=join(tmp,'pages');
 await phase.during('package-stage',()=>stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40)));
 const full=join(output,'index.html'), bytes=(await stat(full)).size;
 const paths=[];
-const server=createServer((req,res)=>{
+server=createServer((req,res)=>{
   paths.push({method:req.method,path:req.url});
   if(req.method!=='GET'||req.url!=='/offline-manual-translator/'){
     res.writeHead(404).end();return;
@@ -26,10 +28,12 @@ const server=createServer((req,res)=>{
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':bytes,'Cache-Control':'no-store'});
   const stream=createReadStream(full);stream.on('error',()=>res.destroy());stream.pipe(res);
 });
-server.listen(0,'127.0.0.1');
-await phase.during('loopback-listen',()=>once(server,'listening'));
+await phase.during('loopback-listen',()=>{
+ const listening=once(server,'listening');
+ server.listen(0,'127.0.0.1');
+ return listening;
+});
 const url='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
-let ctx;
 const unexpected=[],errors=[],profile=join(tmp,'isolated-profile');
 const reopen=async()=>{
  if(ctx)await phase.during('chrome-close-for-restart',()=>ctx.close());
@@ -64,7 +68,6 @@ const select=async(page,name,input)=>{
  await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status').dataset.bad==='true',null,{timeout:90000});
  assert.equal(await page.locator('.doc-tab').getAttribute('data-stage'),'ready',await page.locator('#status').textContent());
 };
-try{
  let page=await reopen();
  assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
  await phase.during('storage-panel-exact-cache-isolation',async()=>{
@@ -351,7 +354,15 @@ try{
    ['test/sop-full-roi-browser.mjs',output],{stdio:'inherit',env:process.env}));
 }finally{
  await phase.during('parent-cleanup',async()=>{
-  try{await ctx?.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(tmp,{recursive:true,force:true});}
+  try{await ctx?.close();}finally{
+   try{
+    if(server?.listening){
+     const closed=new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+     server.closeAllConnections();
+     await closed;
+    }
+   }finally{await rm(tmp,{recursive:true,force:true});}
+  }
  });
 }
 
