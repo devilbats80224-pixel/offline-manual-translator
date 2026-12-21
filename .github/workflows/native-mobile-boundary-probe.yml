@@ -39,10 +39,10 @@ jobs:
       - name: Original non-staged reference and opt-in candidate
         shell: bash
         env:
-          GITHUB_SHA: 9e7f25ae0a0fbab43d7d8eb48ea63bc4a9613e53
           SOP_TEST_BOUNDARY_PROBE: '1'
         run: |
           set -euxo pipefail
+          export GITHUB_SHA=9e7f25ae0a0fbab43d7d8eb48ea63bc4a9613e53
           node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative
           node scripts/stage-pages.mjs native-pdf-verified-pages
           PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
