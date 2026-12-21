@@ -59,7 +59,7 @@ import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
-import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,hasRepeatAliases,readRepeatCache,writeRepeatCache,packRepeat,inflateRepeat} from './repeat-cache.mjs';
+import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,hasRepeatAliases,readRepeatCache,readRepeatStorage,clearRepeatStorage,commitRepeatStorage,isRepeatStorageCurrent,repeatStoragePayloadKey,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
 import {choosePublicResearchExcerpts,preflightPublicMaintenanceQueries} from './public-excerpt-research.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
@@ -615,7 +615,7 @@ const historyBootstrap=fullSopOffline?Promise.resolve():openDocumentHistory()
   historyStore=h;
   if(historyOption.checkbox.checked){
    const snap=await h.snapshot();
-   let legacy='';try{legacy=localStorage.getItem(repeatKey)??'';}catch{}
+   let legacy='';try{legacy=readRepeatStorage(localStorage)?.raw??'';}catch{}
    if(legacy&&!snap.legacyBlocked)await h.migrateLegacy(legacy,{generation:snap.generation});
   }
   await refreshHistory();
@@ -672,7 +672,7 @@ $('history-clear').onclick=async()=>{
   const snap=await historyStore.snapshot();
   await protectFolderDeletion({clearDocuments:true},()=>historyStore.clear({generation:snap.generation}));
   if(!(await historyStore.snapshot()).legacyBlocked)throw Error('clear readback');
-  try{localStorage.removeItem(repeatKey);}catch{}
+  await clearRepeatStorage(localStorage);
   $('history-reading').replaceChildren();await refreshHistory();historyStatus('已清除文件紀錄；既有工作不會自動恢復已清除的檔案。');
  }catch{historyStatus('無法確認清除文件紀錄。');}
 };
@@ -873,8 +873,9 @@ repeatOption.checkbox.onchange=async()=>{
  for(const j of jobs)if(await saveRepeat(j,{fromSnapshot:true}))added++;
  if(added&&repeatOption.checkbox.checked)$('repeat-note').textContent='已把目前完成的 '+added+' 份結果存到這個瀏覽器。';
 };
-$('repeat-clear').onclick=()=>{
- try{localStorage.removeItem(repeatKey);$('repeat-note').textContent='已清除這個瀏覽器的同檔暫存。';}
+$('repeat-clear').onclick=async()=>{
+ if(fullSopOffline)return;
+ try{await clearRepeatStorage(localStorage);$('repeat-note').textContent='已清除這個瀏覽器的同檔暫存。';}
  catch{$('repeat-note').textContent='瀏覽器沒有開放清除暫存。';}
 };
 async function repeatLookupKeys(j,{legacy=false,visual=false,history=false}={}){
@@ -912,17 +913,16 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
  if(fromSnapshot&&automaticImageReview(j)&&!ocrReady(j))return false;
  const stamp=activeGlossary(j);
  if(j.doc.hasEnglish!==false&&j.glossary!==stamp||(j.autoOcr||fromSnapshot&&ocrReady(j))&&j.imageGlossary!==stamp)return;
- const [key]=await repeatLookupKeys(j);
- if(!key||!repeatOption.checkbox.checked)return;
  try{
-  const old=localStorage.getItem(repeatKey)??'';
+  const started=readRepeatStorage(localStorage);
+  if(!started)return false;
+  const [key]=await repeatLookupKeys(j);
+  if(!key||!repeatOption.checkbox.checked)return false;
   const packed=packRepeat(j.sections,j.imageSections??[],j.repairs??[]);
   const aliases=await repeatLookupKeys(j,{visual:true});
   const pageProof=await sameContextPageProofs(j);
   if(!repeatOption.checkbox.checked)return false;
-  const value=writeRepeatCache(old,key,packed,{aliases,pageProof});
-  if(value!==old)localStorage.setItem(repeatKey,value);
-  return readRepeatCache(value,key)!==null;
+  return await commitRepeatStorage(localStorage,started,key,packed,{aliases,pageProof});
  }catch{return false;}
 }
 function setButtons(){
@@ -1456,36 +1456,37 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      }catch{}
      const keys=approved||partial||j.historyRestored||j.historyLegacyBlocked?[]:await repeatLookupKeys(j,{legacy:true});
      if(keys.length)try{
-      const raw=localStorage.getItem(repeatKey);
+      const started=readRepeatStorage(localStorage),raw=started?.raw;
       const get=k=>{
        const entry=readRepeatCache(raw,k),hit=inflateRepeat(entry,j.doc.sections);
        return hit&&(j.doc.hasEnglish===false||hit.body.length===j.doc.sections.length)&&
          (!j.autoOcr||hit.images.length===j.doc.sections.length)&&
          hit.images.every((x,i)=>j.doc.scanIllustrations&&x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))?{hit,entry,k}:null;
       };
-      let found=keys.map(get).find(Boolean);
+      let found=keys.map(get).find(Boolean),near=null;
       if(!found&&hasRepeatAliases(raw)&&j.doc.snapshotPageContent){
        $('repeat-note').textContent='沒有同一檔案的紀錄，正在比對頁面內容。';
        const [visual]=await repeatLookupKeys(j,{visual:true});
        if(visual)found=get(visual);
-       if(!found){
-        const near=findRepeatPages(raw,await sameContextPageProofs(j));
-        if(near){
+       if(!found)near=findRepeatPages(raw,await sameContextPageProofs(j));
+      }
+      if(found&&found.k!==keys[0]&&repeatOption.checkbox.checked&&isRepeatStorageCurrent(localStorage,started))try{
+       const {entry,k}=found,pageProof=await sameContextPageProofs(j);
+       await commitRepeatStorage(localStorage,started,keys[0],entry,{aliases:keys.includes(k)?[]:[k],pageProof,requireSameRaw:true});
+      }catch{}
+      if(repeatOption.checkbox.checked&&isRepeatStorageCurrent(localStorage,started)){
+       if(near){
          const matched=new Set(near.match);
          const body=near.value.body.map((r,i)=>matched.has(i)?readReceipt([{...r,lines:j.doc.sections[i].units.map(u=>u.text)}])[0]:null);
          const images=near.value.images.map((r,i)=>matched.has(i)?readReceipt([r])[0]:null);
          const repairs=repairNotes(near.value.repairs??[],j.doc.sections.length).filter(r=>matched.has(r.page-1));
          j.pageReuse={body,images,repairs,count:matched.size,stamp:activeGlossary(j),catalog:catalogStamp(j.docConsumables)};
-        }
        }
-      }
-      if(found){
-       const {hit,k,entry}=found;
-       receipt=hit.body;imageSections=hit.images;repairs=hit.repairs??[];
-       glossary=imageGlossary=activeGlossary(j);j.glossary=glossary;j.resumed=true;
-       if(k!==keys[0]&&repeatOption.checkbox.checked)try{
-        localStorage.setItem(repeatKey,writeRepeatCache(raw,keys[0],entry,{aliases:keys.includes(k)?[]:[k],pageProof:await sameContextPageProofs(j)}));
-       }catch{}
+       if(found){
+        const {hit}=found;
+        receipt=hit.body;imageSections=hit.images;repairs=hit.repairs??[];
+        glossary=imageGlossary=activeGlossary(j);j.glossary=glossary;j.resumed=true;
+       }
       }
      }catch{}
     }
@@ -2222,7 +2223,7 @@ if(!fullSopOffline){
   estimate:()=>navigator.storage?.estimate?.(),
   folderName:async()=>{await folderBootstrap;return (await folderPref?.remembered())?.name??'';},
   confirmAction:message=>confirm(message),busy:()=>loading||!!running,
-  groups:{'storage-repeat-size':[repeatKey],'storage-learning-size':[learningKey],'storage-catalog-size':[publicCatalogKey,publicManualHistoryKey,publicChemicalKey,publicEvidenceKey,publicAcceptedEvidenceKey]},
+  groups:{'storage-repeat-size':()=>[repeatStoragePayloadKey(localStorage)],'storage-learning-size':[learningKey],'storage-catalog-size':[publicCatalogKey,publicManualHistoryKey,publicChemicalKey,publicEvidenceKey,publicAcceptedEvidenceKey]},
   actions:{
    cache:{target:'repeat-clear',status:'repeat-note'},
    learning:{target:'learning-clear',status:'learning-storage',warning:'清除這個瀏覽器的待確認片段？已核准詞庫及翻譯歷史不受影響。'},

@@ -5,7 +5,8 @@ export function describeLocalStorage(getStorage,keys){
  try{
   const storage=getStorage();
   let bytes=0,items=0;
-  for(const key of keys){
+  for(const key of typeof keys==='function'?keys():keys){
+   if(typeof key!=='string')return null;
    const value=storage.getItem(key);
    if(value===null)continue;
    items++;bytes+=bytesOf(value);
