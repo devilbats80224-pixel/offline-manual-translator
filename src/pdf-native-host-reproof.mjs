@@ -5,7 +5,12 @@ import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
 import {matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
 import {boundedNativeWorkerRequest} from './pdf-native-worker-boundary.mjs';
 
+// Local disposable diagnostics only. No payload, instrumented build never pushed.
 const attemptedJobs=new WeakSet();
+function localBoundary(role,remaining){
+ try{if(globalThis.__localSopSyntheticBoundary===true)
+  performance.mark('local-sop-reproof:'+role,{detail:Math.round(remaining())});}catch{}
+}
 const maxSource=8*1024*1024,maxArchive=8*1024*1024,minRemaining=300;
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -26,6 +31,7 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
  if(typeof open!=='function'||typeof createCanvas!=='function'||!OPS||typeof DetachedCanvas!=='function')return null;
  let busy=false;
  return async function review({source,workerReview,plan,allPageUnits,renderer,signal,remaining}={}){
+  localBoundary('entry',remaining);
   const lock=workerNativeHostProofLock(workerReview);
   if(busy||renderer!==open||!lock||lock.renderer!==renderer||lock.signal!==signal||lock.remaining!==remaining||
      !matchesNativeReviewDeadline(signal,remaining)||attemptedJobs.has(signal)||
@@ -44,22 +50,35 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
    if(!normalized||JSON.stringify([normalized.plan,normalized.allPageUnits])!==lock.recipeKey||
       await hash(normalized.source)!==lock.sourceSha||!alive()||attemptedJobs.has(signal))return null;
    attemptedJobs.add(signal);
+   localBoundary('digest-and-recipe-pass',remaining);
    const {source:sourceSnapshot,plan:use,allPageUnits:units}=normalized;
    let original=await reopenVerifiedFractionalOriginal({source:sourceSnapshot,sourceSha:lock.sourceSha,scope:lock.scope,
     pageNumber:lock.pageNumber,pageCount:lock.pageCount,open,createCanvas,signal,fullOnMismatch:true});
-   if(!original||!alive())return null;
+   if(!original||!alive()){
+    localBoundary(!alive()?'original-deadline':'original-missing',remaining);return null;
+   }
+   localBoundary('original-read',remaining);
    let edge;
    const view={sourceSha:lock.sourceSha,finalSha:lock.finalSha,page:lock.pageNumber,width:original.width,height:original.height,
     transform:original.transform,scope:original.crop};
-   if(fractionalRegionOriginalMatches(lock.token,view,original.rgba)!==false||remaining()<minRemaining)return null;
+   const agrees=fractionalRegionOriginalMatches(lock.token,view,original.rgba);
+   localBoundary(agrees===false?'original-mismatch':agrees===true?'original-equal':'original-incomparable',remaining);
+   if(agrees!==false||remaining()<minRemaining)return null;
    // Drop the first exact reference before starting the sequential recipe;
    // the normal staging painter checks the actual live authority again.
    original=null;
    let peakArchive=0;
+   const phases=new Set();
+   localBoundary('local-proof-start',remaining);
    const candidate=await produceLocalNativeReplacement({source:sourceSnapshot,sourceSha:lock.sourceSha,plan:use,allPageUnits:units,
     open,createCanvas,OPS,signal,opaquePaperReview:true,fractionalPreview:true,
-    onMemory:r=>{peakArchive=Math.max(peakArchive,r.peak);},
+    onMemory:r=>{peakArchive=Math.max(peakArchive,r.peak);
+     if((r.phase==='ownership'||r.phase==='final')&&!phases.has(r.phase)){
+      phases.add(r.phase);localBoundary('local-first-'+r.phase,remaining);
+     }},
     onFractional:r=>{edge=r;}});
+   localBoundary(!alive()?'local-proof-deadline':!edge||!candidate?'local-proof-no-candidate':
+     candidate.binding.finalSha!==lock.finalSha?'local-proof-final-mismatch':'local-proof-final-match',remaining);
    if(!alive()||!edge||!candidate||candidate.binding.finalSha!==lock.finalSha||
       peakArchive>maxArchive||edge.view.width!==view.width||edge.view.height!==view.height||
       !same(edge.view.transform,view.transform)||!same(edge.view.scope,view.scope))return null;
@@ -67,6 +86,7 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
    // independently reviewed Worker Save or allow unrelated renderer use.
    const exactView=Object.freeze({...view,
     transform:Object.freeze(view.transform.slice()),scope:Object.freeze(view.scope.slice())});
+   localBoundary('local-view-match',remaining);
    let available=true;
    return Object.freeze({peakArchive,commit(request={}){
     // Never accept a target from the caller. Production must not route a
@@ -75,7 +95,7 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
     const {source,renderer,shouldStop}=request;
     if(!available||renderer!==open||typeof shouldStop!=='function'||!alive()||
        globalThis.OffscreenCanvas!==DetachedCanvas)return null;
-    available=false;
+    available=false;localBoundary('commit-entry',remaining);
     let canvas,context,timer;
     let staged=false;
     const dispose=()=>{

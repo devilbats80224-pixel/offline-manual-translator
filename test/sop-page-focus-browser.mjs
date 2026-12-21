@@ -130,6 +130,8 @@ try{
    window.addEventListener('load',()=>mark('load'),{once:true});
    const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],binaryHeaderReads:[],stalledHeaderTimers:0,out:[],postErrors:[],paintMarkCalls:[]};
    if(nativeScope){
+    window.__localSopSyntheticBoundary=true;
+    boundary.localReproof=[];
     boundary.nativeWorker={requests:0,matchedInput:0,reviewed:0,dirtyWrites:0};
     const native={stageBlobs:new WeakSet(),dirty:0,opened:null};
     const timing=boundary.nativeTiming={workerSent:null,workerReviewed:null,workerClosed:null,
@@ -224,6 +226,10 @@ try{
     const marked=nativeMark.call(this,name,...args);
     if(typeof name==='string'&&/^sop-page-focus:(?:paint-settled|encoder-invoked|encoder-settled)$/u.test(name)&&
        boundary.paintMarkCalls.length<8)boundary.paintMarkCalls.push(name);
+    if(typeof name==='string'&&/^local-sop-reproof:[a-z-]+$/u.test(name)&&
+       (boundary.localReproof?.length??32)<24&&Number.isSafeInteger(args[0]?.detail)){
+      boundary.localReproof.push([name.slice(18),Math.round(marked.startTime),args[0].detail]);
+    }
     return marked;
    };
    if(holdHeader){
@@ -479,7 +485,7 @@ try{
    if(!accepted||process.env.SOP_TEST_BOUNDARY_PROBE==='1'){
     const parent=await page.evaluate(()=>({postFileAt:window.coldDiagnostic.dispatchedAtMs,
      stageMessageAt:window.coldDiagnostic.stageMessageAtMs??null,previewFromFileMs:window.coldDiagnostic.previewMs}));
-    console.log(JSON.stringify({stage:'cold native fractional custody',accepted,proof,parent,nativeTiming:boundary.nativeTiming,nativeGuard:boundary.nativeGuard,sourceRoute:route,stagedMatch:!!staged}));
+    console.log(JSON.stringify({stage:'cold native fractional custody',accepted,proof,parent,nativeTiming:boundary.nativeTiming,nativeGuard:boundary.nativeGuard,localReproof:boundary.localReproof,sourceRoute:route,stagedMatch:!!staged}));
    }
    assert.ok(accepted,'Stage→accepted Blob→clipped image missing: '+JSON.stringify(proof));
   }else assert.equal(dirtyWrites,0,'Legacy fixed fault must not commit incompatible Worker paint');

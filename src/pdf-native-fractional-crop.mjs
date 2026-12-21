@@ -6,6 +6,7 @@ import {buildNativeOwnershipPlanes} from './pdf-native-reopen-bridge.mjs';
 import {rereadNativeOmission} from './pdf-native-browser-readback.mjs';
 import {proveIndependentNativeInkGroup} from './pdf-native-owned-group.mjs';
 
+const localRole=role=>{if(globalThis.__localSopSyntheticBoundary===true)try{performance.mark('local-sop-reproof:'+role,{detail:0});}catch{}};
 const hash=x=>typeof x==='string'&&/^[\da-f]{64}$/u.test(x);
 const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const pdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&[37,80,68,70,45].every((v,i)=>b[i]===v);
@@ -161,19 +162,23 @@ export async function reopenFractionalNativeOwnership({source,profile,omission,p
  input.scope=intent.receipt.sourceRect;
  if(!hash(key?.sourceSha)||key.sourceSha!==intent.sourceSha||key.pageNumber!==input.pageNumber||
     await digest(originalBytes)!==key.sourceSha||await digest(omittedBytes)!==key.draftSha||input.signal?.aborted)return null;
+ localRole('fractional-original-start');
  const original=await openPlane({bytes:originalBytes,input,compareFull:true,fullOnMismatch:true});
+ localRole(original?'fractional-original-pass':'fractional-original-refuse');
  if(!original||input.signal?.aborted)return null;
  const fromNative=await rereadNativeOmission({sourcePdf:originalBytes,draftPdf:omittedBytes,plan:frozenPlan,open:input.open,signal:input.signal});
  if(fromNative?.oldOwnedTextAbsent!==true||fromNative.foreignGeometryExact!==true||input.signal?.aborted)return null;
  const variants=await buildNativeOwnershipPlanes({source:originalBytes,profile:intent,binding:key});
  if(!variants||input.signal?.aborted)return null;
  const layers=[];
- for(const bytes of [variants.owned,omittedBytes,variants.retained]){
+ for(const [role,bytes] of [['owned',variants.owned],['omitted',omittedBytes],['retained',variants.retained]]){
   // Once short sampling is not equivalent, every independent ownership
   // layer uses the actual whole viewport. Unlike the source crop, those
   // layers have not been rendered yet, so no short work is repeated.
+  localRole('fractional-'+role+'-start');
   const layer=await openPlane({bytes,input,expected:original.frame,
    compareFull:compareAllFull===true,fullAuthority:original.usedFullAuthority===true});
+  localRole('fractional-'+role+(layer?'-pass':'-refuse'));
   if(!layer||input.signal?.aborted)return null;
   layers.push(layer.rgba);
  }
@@ -198,14 +203,18 @@ export async function stageFractionalNativePreview({source,profile,omission,plan
  if(!final||await digest(final.bytes)!==final.finalSha||input.signal?.aborted)return null;
  const ownership=await reopenFractionalNativeOwnership({source,profile:intent,omission,plan,...opts});
  if(!ownership||input.signal?.aborted)return null;
+ localRole('fractional-final-start');
  const reopened=await openPlane({bytes:final.bytes,input,fullAuthority:true});
+ localRole(reopened?'fractional-final-pass':'fractional-final-refuse');
  if(!reopened||input.signal?.aborted||!equal(reopened.frame.crop,ownership.crop)||
     !equal(reopened.frame.viewport.transform,ownership.transform))return null;
  const {viewport,width,height,crop}=reopened.frame;
  const ink=await makeFractionalOpaqueInkReference({receipt:paper,sourceSha:intent.sourceSha,omissionSha:omission.binding.draftSha,
   pageNumber:input.pageNumber,viewBox:viewport.viewBox,signal:input.signal});
  if(!ink||input.signal?.aborted)return null;
+ localRole('fractional-fresh-start');
  const fresh=await openPlane({bytes:ink.bytes,input:{...input,pageNumber:1,pageCount:1},expected:reopened.frame,fullAuthority:true});
+ localRole(fresh?'fractional-fresh-pass':'fractional-fresh-refuse');
  if(!fresh||input.signal?.aborted)return null;
  const patchRect=projectNativePdfRect(viewport,ink.rect,width,height);
  const identity=Object.freeze({sourceSha:intent.sourceSha,finalSha:final.finalSha,page:input.pageNumber,width,height,transform:ownership.transform});
