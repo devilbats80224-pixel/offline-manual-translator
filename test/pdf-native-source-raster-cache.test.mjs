@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createNativeSourceRasterCache} from '../src/pdf-native-source-raster-cache.mjs';
 
 const sourceSha='a'.repeat(64),pageNumber=3,open=()=>{},createCanvas=()=>{};
-const fixture=(scale,mode='ownership')=>({sourceSha,pageNumber,scale,mode,width:30,height:40,transform:[scale,0,0,-scale,0,1200]});
+const fixture=(scale,mode='ownership')=>({sourceSha,pageNumber,scale,mode,width:30,height:40,group:[3,2,25,38],transform:[scale,0,0,-scale,0,1200]});
 function backing(cache,size){
  const release=cache.budget.reserve(size);assert.ok(release);let closed=0;
  return {close(){if(!closed++)release();},get closed(){return closed;}};
@@ -16,6 +16,7 @@ test('only exact same source/page/renderer/transform can consume a small bounded
  assert.equal(c.take({...fixture(5,'final'),sourceSha:'b'.repeat(64)}),null);
  assert.equal(c.take({...fixture(5,'final'),pageNumber:2}),null);
  assert.equal(c.take({...fixture(5,'final'),transform:[5,0,0,-5,1,1200]}),null);
+ assert.equal(c.take({...fixture(5,'final'),group:[3,1,25,38]}),null);
  assert.equal(c.take(fixture(5)),null);
  assert.equal(c.take(fixture(4,'final')),null);
  assert.equal(c.take(fixture(5,'final')),old);

@@ -20,7 +20,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
     planes.some(p=>typeof p?.page?.render!=='function'||Math.ceil(p.viewport?.width)!==width||Math.ceil(p.viewport?.height)!==height))return null;
  const [left,top,right,bottom]=group,cropWidth=right-left,cropHeight=bottom-top;
  const cache=isNativeSourceRasterCache(sourceCache)&&sourceCache.compatible({open,createCanvas})?sourceCache:null;
- const meta={sourceSha:binding.sourceSha,pageNumber:binding.pageNumber,width,height,mode,scale,transform:planes[0].viewport.transform};
+ const meta={sourceSha:binding.sourceSha,pageNumber:binding.pageNumber,width,height,mode,scale,group,transform:planes[0].viewport.transform};
  const budget=cache?.budget??createNativeStripeBudget(),borrowed=cache?.take(meta);
  const archive=borrowed??createNativeStripeArchive({width,height,stripeRows:rows,budget});
  if(!archive)return null;

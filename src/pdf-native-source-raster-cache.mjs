@@ -3,6 +3,7 @@ import {createNativeStripeBudget} from './pdf-native-raster-stripes.mjs';
 const instances=new WeakSet();
 export const isNativeSourceRasterCache=value=>instances.has(value);
 const validHash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
+const provenScales=[1,1.8,2.7,4,5];
 const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);
 
 // Scope: exactly one independently identified source PDF/page and its local
@@ -15,9 +16,11 @@ export function createNativeSourceRasterCache({sourceSha,pageNumber,open,createC
  if(!backing)return null;
  const held=new Map();let closed=false,hits=0,evictions=0;
  const alive=()=>!closed&&!signal?.aborted;
- const valid=m=>alive()&&m?.sourceSha===sourceSha&&m.pageNumber===pageNumber&&(m.scale===4||m.scale===5)&&
+ const valid=m=>alive()&&m?.sourceSha===sourceSha&&m.pageNumber===pageNumber&&provenScales.includes(m.scale)&&
   [m.width,m.height].every(v=>Number.isSafeInteger(v)&&v>0)&&Array.isArray(m.transform)&&
-  m.transform.length===6&&m.transform.every(Number.isFinite);
+  m.transform.length===6&&m.transform.every(Number.isFinite)&&Array.isArray(m.group)&&m.group.length===4&&
+  m.group.every(Number.isSafeInteger)&&m.group[0]>=0&&m.group[1]>=0&&m.group[2]<=m.width&&m.group[3]<=m.height&&
+  m.group[0]<m.group[2]&&m.group[1]<m.group[3];
  const release=()=>{
   if(closed)return;
   closed=true;
@@ -29,7 +32,7 @@ export function createNativeSourceRasterCache({sourceSha,pageNumber,open,createC
   reserve(n){
    if(!alive())return null;
    let free=backing.reserve(n);
-   if(!free)for(const key of [4,5]){
+   if(!free)for(const key of provenScales){
     const idle=held.get(key);
     if(!idle)continue;
     held.delete(key);idle.archive.close();evictions++;
@@ -45,13 +48,14 @@ export function createNativeSourceRasterCache({sourceSha,pageNumber,open,createC
   compatible:api=>alive()&&api?.open===open&&api?.createCanvas===createCanvas,
   keep(meta,archive){
    if(!valid(meta)||meta.mode!=='ownership'||held.has(meta.scale)||typeof archive?.close!=='function')return false;
-   held.set(meta.scale,{meta:{...meta,transform:meta.transform.slice()},archive});
+   held.set(meta.scale,{meta:{...meta,transform:meta.transform.slice(),group:meta.group.slice()},archive});
    return true;
   },
   take(meta){
    if(!valid(meta)||meta.mode!=='final')return null;
    const old=held.get(meta.scale);
-   if(!old||old.meta.width!==meta.width||old.meta.height!==meta.height||!same(old.meta.transform,meta.transform))return null;
+   if(!old||old.meta.width!==meta.width||old.meta.height!==meta.height||!same(old.meta.transform,meta.transform)||
+      !same(old.meta.group,meta.group))return null;
    // This cache entry is no longer evictable while another proof reads it.
    held.delete(meta.scale);hits++;return old.archive;
   },
