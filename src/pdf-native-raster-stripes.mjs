@@ -1,0 +1,215 @@
+// Lossless in-process stripe backing for sequential renderer comparisons.
+// Never treat source PDFs, external encodings, or digest equality as pixel
+// evidence. Inflate only bytes produced here with known exact output lengths.
+import {zlibSync,unzlibSync} from 'fflate';
+
+const size=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+const maxArchiveBytes=8*1024*1024;
+export function createNativeStripeBudget(limit=maxArchiveBytes){
+ if(!size(limit,1,maxArchiveBytes))return null;
+ let bytes=0,peak=0;
+ return Object.freeze({
+  reserve(n){
+   if(!size(n,1,limit)||bytes+n>limit)return null;
+   bytes+=n;peak=Math.max(peak,bytes);
+   let held=true;
+   return ()=>{if(held){held=false;bytes-=n;}};
+  },
+  stats(){return {bytes,peak,limit};}
+ });
+}
+export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}){
+ if(![width,height].every(n=>size(n,1,4096))||width*height>13_000_000||
+    !size(stripeRows,1,32)||typeof budget?.reserve!=='function')return null;
+ const total=Math.ceil(height/stripeRows),rows=new Map();
+ let closed=false;
+ function geometry(index){
+  if(!size(index,0,total-1))return null;
+  const row=index*stripeRows,h=Math.min(stripeRows,height-row);
+  return {row,height:h,bytes:width*h*4};
+ }
+ function add(index,rgba){return store(index,rgba);}
+ function store(index,rgba,packed){
+  if(closed||rows.has(index)||!(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray))return false;
+  const g=geometry(index);
+  if(!g||rgba.byteLength!==g.bytes)return false;
+  if(rgba.byteOffset%4===0){
+   const words=new Uint32Array(rgba.buffer,rgba.byteOffset,g.bytes/4),word=words[0];
+   let i=1;
+   while(i<words.length&&words[i]===word)i++;
+   if(i===words.length){
+    const release=budget.reserve(4);
+    if(typeof release!=='function')return false;
+    rows.set(index,{uniform:word,release,length:g.bytes});return true;
+   }
+  }
+  const raw=new Uint8Array(rgba);
+  // undefined requests the previous synchronous codec; null is exact raw fallback.
+  if(packed===undefined)packed=zlibSync(raw,{level:1});
+  const compressed=packed!==null&&packed.byteLength<raw.byteLength;
+  const bytes=compressed?packed:raw,release=budget.reserve(bytes.byteLength);
+  if(typeof release!=='function')return false;
+  rows.set(index,{bytes,release,compressed,length:g.bytes});return true;
+ }
+ function read(index,{consume=false}={}){
+  const stripe=closed?null:rows.get(index);
+  if(!stripe)return null;
+  try{
+   if(stripe.uniform!==undefined){
+    const words=new Uint32Array(stripe.length/4).fill(stripe.uniform);
+    return new Uint8Array(words.buffer);
+   }
+   if(!stripe.compressed)return stripe.bytes.slice();
+   const out=unzlibSync(stripe.bytes,{out:new Uint8Array(stripe.length)});
+   return out.byteLength===stripe.length?out:null;
+  }catch{return null;}
+  finally{if(consume){rows.delete(index);stripe.release();}}
+ }
+ function close(){closed=true;for(const s of rows.values())s.release();rows.clear();}
+ async function addPlatform(index,rgba,signal){
+  if(closed||rows.has(index)||signal?.aborted)return false;
+  const g=geometry(index);
+  if(!g||rgba?.byteLength!==g.bytes)return false;
+  if(rgba.byteOffset%4===0){
+   const words=new Uint32Array(rgba.buffer,rgba.byteOffset,g.bytes/4),word=words[0];
+   if(words.every(v=>v===word))return add(index,rgba);
+  }
+  const bytes=await compressNativeStripe(rgba,budget,signal);
+  return !signal?.aborted&&store(index,rgba,bytes===undefined?null:bytes??undefined);
+ }
+ return Object.freeze({total,geometry,add,addPlatform,read,close});
+}
+
+// The stream consumes app-produced RGBA only. No source PDF or external
+// compression goes through this codec. Reserve bounded codec scratch against
+// the same shared cap; native stream internals remain a platform allocation.
+export async function compressNativeStripe(raw,budget,signal){
+ if(!(raw instanceof Uint8Array||raw instanceof Uint8ClampedArray)||!size(raw.byteLength,4,4096*32*4)||
+    typeof CompressionStream!=='function'||signal?.aborted)return null;
+ const release=budget?.reserve(raw.byteLength*3);
+ if(!release)return null;
+ let reader,writer,writing;
+ const abort=()=>{
+  if(reader)void reader.cancel().catch(()=>{});
+  if(writer)void writer.abort().catch(()=>{});
+ };
+ signal?.addEventListener('abort',abort,{once:true});
+ try{
+  const codec=new CompressionStream('deflate');
+  reader=codec.readable.getReader();writer=codec.writable.getWriter();
+  writing=(async()=>{await writer.write(new Uint8Array(raw.buffer,raw.byteOffset,raw.byteLength));await writer.close();})();
+  void writing.catch(()=>{});
+  const bounded=new Uint8Array(raw.byteLength);let length=0;
+  for(;;){
+   if(signal?.aborted)return null;
+   const {value,done}=await reader.read();
+   if(done)break;
+   if(!(value instanceof Uint8Array)||length+value.byteLength>=raw.byteLength)return undefined;
+   bounded.set(value,length);length+=value.byteLength;
+  }
+  await writing;
+  if(signal?.aborted||length<6)return null;
+  // Shrink returned storage; no oversized backing survives into the archive.
+  return bounded.slice(0,length);
+ }catch{return null;}
+ finally{abort();signal?.removeEventListener('abort',abort);release();}
+}
+
+const safeViewport=(width,height,view)=>Number.isFinite(view?.width)&&Number.isFinite(view?.height)&&
+ Math.ceil(view.width)===width&&Math.ceil(view.height)===height;
+export function stripeReader({archive,width,height,stripeRows}){
+ return (x,y,w,h)=>{
+  if(!size(x,0,width)||!size(y,0,height)||!size(w,1,width-x)||!size(h,1,Math.min(stripeRows,height-y)))return null;
+  const first=Math.floor(y/stripeRows),last=Math.floor((y+h-1)/stripeRows);
+  // Full-width proof callers read exactly one aligned stripe; no second copy.
+  if(x===0&&w===width&&first===last){
+   const g=archive.geometry(first);
+   if(g.row===y&&g.height===h)return archive.read(first);
+  }
+  const out=new Uint8Array(w*h*4);
+  for(let i=first;i<=last;i++){
+   const g=archive.geometry(i),bytes=archive.read(i);if(!bytes)return null;
+   for(let row=Math.max(y,g.row);row<Math.min(y+h,g.row+g.height);row++){
+    const before=((row-g.row)*width+x)*4;
+    out.set(bytes.subarray(before,before+w*4),(row-y)*w*4);
+   }
+  }
+  return out;
+ };
+}
+
+// Each proof plane is captured on the normal viewport, never tiled/scaled
+// differently. Only one app-owned destination canvas is alive at any time.
+// The proof readers decompress private lossless backing at their original
+// geometry; no digest or tolerance substitutes for comparing RGBA pixels.
+export async function captureNativeRasterScale({planes,width,height,createCanvas,signal,archiveLimit=maxArchiveBytes,usePlatformCodec=false,keepLastCanvas=false}={}){
+ if(!Array.isArray(planes)||planes.length<2||planes.length>4||typeof createCanvas!=='function'||
+    ![width,height].every(n=>size(n,1,4096))||width*height>13_000_000||
+    !planes.every(p=>typeof p?.page?.render==='function'&&safeViewport(width,height,p.viewport))||signal?.aborted)return null;
+ const budget=createNativeStripeBudget(archiveLimit),stripeRows=32;
+ if(!budget)return null;
+ const archives=[];
+ let live=0,peakCanvases=0,survived=false,closed=false,activeTask,lastCanvas,lastCtx;
+ const releaseCanvas=canvas=>{try{canvas.width=1;canvas.height=1;}finally{live--;}};
+ const close=()=>{
+  if(closed)return;
+  closed=true;
+  for(const a of archives)a.close();
+  if(lastCanvas){
+   const c=lastCanvas;lastCanvas=lastCtx=null;releaseCanvas(c);
+  }
+ };
+ const direct=(x,y,w,h)=>{
+  if(closed||signal?.aborted||!lastCtx||
+     !size(x,0,width)||!size(y,0,height)||!size(w,1,width-x)||!size(h,1,Math.min(stripeRows,height-y)))return null;
+  try{
+   const bytes=lastCtx.getImageData(x,y,w,h).data;
+   return bytes instanceof Uint8ClampedArray&&bytes.byteLength===w*h*4?bytes:null;
+  }catch{return null;}
+ };
+ const abort=()=>{try{activeTask?.cancel();}catch{}close();};
+ signal?.addEventListener('abort',abort,{once:true});
+ try{
+  for(const [i,{page,viewport}] of planes.entries()){
+   if(signal?.aborted||closed)return null;
+   const liveTail=keepLastCanvas===true&&i===planes.length-1;
+   const archive=liveTail?null:createNativeStripeArchive({width,height,stripeRows,budget});
+   if(archive)archives.push(archive);
+   let canvas;
+   try{
+    canvas=createCanvas(width,height);
+    live++;peakCanvases=Math.max(live,peakCanvases);
+    if(canvas.width!==width||canvas.height!==height)return null;
+    activeTask=page.render({canvas,viewport,background:'white'});
+    await activeTask.promise;
+    if(signal?.aborted||closed)return null;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(!ctx)return null;
+    if(liveTail){
+     // All earlier canvases are already released. The caller compares this
+     // immutable last raster synchronously using the same bounded pixel API.
+     lastCanvas=canvas;lastCtx=ctx;canvas=null;
+     continue;
+    }
+    for(let stripe=0;stripe<archive.total;stripe++){
+     if(signal?.aborted||closed)return null;
+     const g=archive.geometry(stripe);
+     const pixels=ctx.getImageData(0,g.row,width,g.height).data;
+     if(!(usePlatformCodec?await archive.addPlatform(stripe,pixels,signal):archive.add(stripe,pixels)))return null;
+    }
+   }finally{
+    activeTask=undefined;
+    if(canvas)releaseCanvas(canvas);
+    page.cleanup?.();
+   }
+  }
+  if(signal?.aborted||closed)return null;
+  survived=true;
+  const readers=archives.map(archive=>stripeReader({archive,width,height,stripeRows}));
+  if(lastCanvas)readers.push(direct);
+  return {readers,
+   stats:()=>({...budget.stats(),peakAppCanvases:peakCanvases,liveAppCanvases:live}),
+   close(){close();signal?.removeEventListener('abort',abort);}};
+ }catch{return null;}
+ finally{if(!survived){close();signal?.removeEventListener('abort',abort);}}
+}

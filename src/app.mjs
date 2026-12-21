@@ -41,7 +41,10 @@ import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} fro
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
-import {openLayout,openSopVerifiedRegion} from './layout.mjs';
+import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
+import {pdfjs} from './read.mjs';
+import {embeddedNativePdfWorker} from './pdf-native-browser-worker-client.mjs';
+import {readWorkerNativeReplacement} from './pdf-native-final-review.mjs';
 import {createRegionReceiver} from './sop-region-receiver-20261217.mjs';
 import {translationIssues as regionIssues} from './translation-quality.mjs';
 import {initFinishedPair} from './pdf-pair.mjs';
@@ -58,6 +61,8 @@ import {choosePublicResearchExcerpts,preflightPublicMaintenanceQueries} from './
 import {verifiedPublicSource} from './verified-public-query.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 
+import {createSameHostNativeReproof} from './pdf-native-host-reproof.mjs';
+
 function documentMaintenanceFor(doc){
   return Boolean(doc.renderComparison)&&maintenanceContext(doc.sections.slice(0,2).flatMap(section=>section.units.map(unit=>unit.text)));
 }
@@ -67,6 +72,24 @@ function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceC
 }
 
 globalThis.pdfjsWorker={WorkerMessageHandler};
+// Source-compiled fixture/embedded consumers may omit this optional Worker.
+const nativePdfWorkerVersion=typeof __NATIVE_PDF_WORKER_VERSION__==='string'?__NATIVE_PDF_WORKER_VERSION__:'';
+const nativePdfWorker=nativePdfWorkerVersion?embeddedNativePdfWorker(nativePdfWorkerVersion,{
+ opaqueMobileReview:typeof __NATIVE_PDF_OPAQUE_REVIEW__==='boolean'&&__NATIVE_PDF_OPAQUE_REVIEW__,
+}):null;
+const openNativeHostPdf=(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data});
+function authenticatedPageFocusHost(){
+ if(__LITE__||document.documentElement.dataset.sopNativeHostPreview!=='verified-v1')return null;
+ const review=createSameHostNativeReproof({open:openNativeHostPdf,
+  createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},OPS:pdfjs.OPS});
+ return review?{open:openNativeHostPdf,review}:null;
+}
+async function nativePdfWorkerReplacement(input){
+ const receipt=await nativePdfWorker({...input,fractionalPreview:fullSopOffline&&input.directPreview===true});
+ if(!receipt||input.signal?.aborted)return null;
+ return readWorkerNativeReplacement({...input,receipt,version:nativePdfWorkerVersion,open:openNativeHostPdf});
+}
+
 const $=id=>document.getElementById(id);
 initFinishedPair();
 const fullSopOffline=document.documentElement.dataset.sopFullBridge==='v1';
@@ -1306,7 +1329,14 @@ $('pdf-compare-page').onchange=()=>{
   if(j.historyIdentity&&historyOption.checkbox.checked)void historyStore?.updateView(j.historyIdentity,j.historyPage,{generation:j.historyGeneration}).catch(()=>{});
  }
 };
-function redraw(){publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();showCurrent();setButtons();}
+let nativePreviousSelection=null;
+function redraw(){
+  if(nativePreviousSelection!==current){
+    nativePreviousSelection?.doc?.cancelNativeWorkerReview?.();
+    nativePreviousSelection=current;
+  }
+  publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();showCurrent();setButtons();
+}
 function save(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
@@ -1351,7 +1381,7 @@ async function prepareEngine(){
   return Boolean(session);
 }
 $('prep').onclick=prepareEngine;
-async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary='',repairs=[],automatic=false,fullSopPage=0){
+async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary='',repairs=[],automatic=false,fullSopPage=0,nativeHostPreview=null){
   if(!fullSopOffline)await historyBootstrap;
   const j={id:String(++seq),file,sections:[],glossary,fullSopPage:fullSopPage||null};jobs.push(j);
   let provePublicResult;
@@ -1359,7 +1389,11 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   status('讀取 '+file.name+'…');
   try{
     if(historyStore)try{const h=await historyStore.snapshot();j.historyLegacyBlocked=h.legacyBlocked;if(historyOption.checkbox.checked)j.historyGeneration=h.generation;}catch{}
-    j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{allowOcr:!__LITE__,identify:true});
+    j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{
+      allowOcr:!__LITE__,identify:true,
+      nativeReplacementProducer:nativePdfWorker?nativePdfWorkerReplacement:null,
+      nativeHostPreview,
+    });
     j.profile=detectDocumentProfile(j.doc.sections);
     j.reviewedTerms=reviewedCorpusTerms(j.doc.sections,j.doc.fileDigest);
     j.sourceConsumables=deriveConsumableTerms(j.doc.sections);
@@ -1499,7 +1533,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   }catch(e){j.error=e.message;j.doc=null;}
   return j;
 }
-async function addFiles(files,{fullSopPage=0}={}){
+async function addFiles(files,{fullSopPage=0,nativeHostPreview=null}={}){
   if(!fullSopOffline)await memoryBootstrap;
   if(loading||running||!files?.length)return;
   const available=LIMIT-jobs.length;
@@ -1508,7 +1542,7 @@ async function addFiles(files,{fullSopPage=0}={}){
   loading=true;setButtons();
   const added=[];
   const automatic=!fullSopOffline&&$('auto-start').checked&&!$('page-step').checked;
-  try{for(const f of files)added.push(await addOne(f,[], '',[], '',[],automatic,fullSopPage));}
+  try{for(const f of files)added.push(await addOne(f,[], '',[], '',[],automatic,fullSopPage,nativeHostPreview));}
   finally{loading=false;redraw();}
   if(added.some(j=>j.doc)&&(!current?.doc||$('auto-start').checked&&!$('page-step').checked)){current=added.find(j=>j.doc);redraw();}
   if(added.some(j=>j.error)){
@@ -1627,7 +1661,8 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
     const send=openSopPageFocusReply(port,{id,page,ended:()=>ended});
     if(!send)return;
     send('reading');
-    job=await addFiles([file]);
+    const hostNativeReproof=authenticatedPageFocusHost();
+    job=await addFiles([file],{nativeHostPreview:hostNativeReproof});
     if(ended)return;
     if(!job?.doc?.renderComparison||!sopFocusPageSpan(page,job.doc.sections.length)){send('unavailable');return;}
     send('text');
@@ -1642,12 +1677,16 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
     paintJob.sections[page-1]=entry;
     if(figures)paintJob.imageSections[page-1]=figures;
     send('render');
-    const frame=await getPdfDirectPreview(paintJob,page,()=>[document.createElement('canvas'),document.createElement('canvas')],{shouldStop:()=>ended});
+    const allocateTarget=()=>document.createElement('canvas');
+    const frame=await getPdfDirectPreview(paintJob,page,()=>[allocateTarget(),hostNativeReproof?null:allocateTarget()],
+     {shouldStop:()=>ended,allocateTarget:hostNativeReproof?allocateTarget:null});
     if(ended)return;
     performance.mark('sop-page-focus:paint-settled');
     if(!frame?.pdf?.nativeRegion?.placements?.length){send('unavailable');return;}
     performance.mark('sop-page-focus:encoder-invoked');
-    const blob=await new Promise(resolve=>frame.canvases[1].toBlob(resolve,'image/png'));
+    const surface=frame.canvases[1];
+    const blob=hostNativeReproof&&typeof surface.convertToBlob==='function'?await surface.convertToBlob({type:'image/png'}):
+     await new Promise(resolve=>surface.toBlob(resolve,'image/png'));
     performance.mark('sop-page-focus:encoder-settled');
     if(!blob?.size){send('unavailable');return;}
     const incomplete=Boolean(entry.review||entry.unresolved?.some(Boolean)||job.keptOriginalByPage?.[page-1]||frame.pdf.overflow?.length||
@@ -1690,7 +1729,7 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
   }catch{if(port&&!ended)port.postMessage(event.data?.mode==='page-focus'?{type:'sop:page-focus:v1',id:event.data.id,page:event.data.page,phase:'unavailable'}:{type:'sop:full-error:v1',id:event.data?.id});}
   finally{opening.end();}
  });
- window.addEventListener('pagehide',()=>{ended=true;if(pageFocus){cancelled=true;halt?.abort();}port?.close();void regionDoc?.close();},{once:true});
+ window.addEventListener('pagehide',()=>{ended=true;if(pageFocus){cancelled=true;halt?.abort();}job?.doc?.cancelNativeWorkerReview?.();port?.close();void regionDoc?.close();},{once:true});
  const announce=()=>{
   if(!ended)window.parent.postMessage({type:'sop:full-ready:v1',nonce,...(pageFocus?{pageFocus:sopPageFocus}:{}),...(regionOnly?{regions:'verified-region-render:v1'}:{})},location.origin);
  };

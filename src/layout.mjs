@@ -1,4 +1,8 @@
+import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
+import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
+import {pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
+import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {compactChamberMethodField} from './chamber-context.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
@@ -218,7 +222,7 @@ async function pageRasterWordmark(page,op,raster,native,artwork){
  return {...entry,tiles,approved};
 }
 
-async function pdf(buffer,progress,allowOcr,identify,digest){
+async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,nativeReplacementProducer,nativeHostPreview){
   const documentBuffer=buffer.slice(0);
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
   const pd=await task.promise;
@@ -462,17 +466,84 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
     if(canvases[0].width!==canvases[1].width||canvases[0].height!==canvases[1].height)throw Error('原文與譯文頁面尺寸不同，無法精準重疊。');
     return true;
   }
-  const directSource=pdfDirectSourceSession({open:()=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))})});
-  const closeComparison=()=>Promise.all([preview.close(),directSource.close()]);
+  const hostRenderer=nativeHostPreview?.open;
+  const directSource=pdfDirectSourceSession({open:()=>typeof hostRenderer==='function'?hostRenderer(new Uint8Array(documentBuffer.slice(0))):
+   pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))})});
+  let nativeOnce;
+  const closeComparison=()=>{
+    if(nativeHostPreview?.review)nativeOnce?.cancel();
+    return Promise.all([preview.close(),directSource.close()]);
+  };
+  const cancelNativeWorkerReview=()=>nativeOnce?.cancel();
+  async function checkedNativeReview(previewPage,directPreview,allowHost){
+    const sourceSha=await digest;
+    const explicit=nativePageReviewFor(reviewedReplacement,{sourceSha,sections,previewPage});
+    if(explicit||typeof nativeReplacementProducer!=='function'||!sourceSha||documentBuffer.byteLength>8*1024*1024)return explicit;
+    const candidate=pickNormalNativeCandidate(sections,previewPage);
+    if(!candidate)return null;
+    async function produce(signal){
+      let task,plan;
+      const stopSource=()=>{if(task)void task.destroy().catch(()=>{});};
+      try{
+        if(signal.aborted)return null;
+        task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+        signal.addEventListener('abort',stopSource,{once:true});
+        if(signal.aborted){stopSource();return null;}
+        const page=await(await task.promise).getPage(candidate.pageNumber);
+        try{plan=bindNormalNativeCandidate(candidate,pdfVectorMarks(await page.getOperatorList(),pdfjs.OPS));}
+        finally{page.cleanup();}
+      }catch{return null;}
+      finally{
+        signal.removeEventListener('abort',stopSource);
+        if(task&&!signal.aborted)await task.destroy().catch(()=>{});
+      }
+      if(!plan||signal.aborted)return null;
+      try{
+        const allPageUnits=sections.find(s=>s.p===plan.pageNumber).units.map(u=>({text:u.text,
+         boxes:u.boxes.map(v=>({text:v.text,x:v.x,y:v.y,w:v.w,h:v.h}))}));
+        const result=await nativeReplacementProducer({source:new Uint8Array(documentBuffer.slice(0)),sourceSha,plan,allPageUnits,signal,directPreview,
+         ...(allowHost?{hostRenderer}:{})});
+        if(allowHost&&result&&!signal.aborted)nativeOnce.recipe={sourceSha,plan,allPageUnits};
+        return result;
+      }
+      catch{return null;}
+    }
+    // One bounded attempt per opened file. Reusing a result still requires
+    // the original/translations and exact target to agree on this invocation.
+    const admission=JSON.stringify(candidate);
+    nativeOnce??={admission,...startNativeReviewJob({work:produce,keepSignalForHost:allowHost})};
+    if(nativeOnce.admission!==admission)return null;
+    const result=await nativeOnce.pending;
+    return nativeOnce.signal.aborted?null:nativePageReviewFor(result,{sourceSha,sections,previewPage});
+  }
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
-  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,scanIllustrations,renderComparison,closeComparison,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；旋轉頁、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
+  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,scanIllustrations,renderComparison,closeComparison,cancelNativeWorkerReview,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；旋轉頁、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
     const artwork=createOptionalPdfArtworkWait(artworkControl);
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
-    const out=direct?null:await PDFDocument.load(documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
+    const allowHost=direct&&typeof hostRenderer==='function'&&typeof nativeHostPreview?.review==='function'&&
+      typeof artworkControl.allocateTarget==='function'&&typeof artworkControl.shouldStop==='function'&&directCanvases[1]===null;
+    const pending=await checkedNativeReview(previewPage,direct,allowHost);
+    const rejected=Symbol('native review fallback');
+    let adoptedHostCanvas;
+    function discardAdopted(){
+      if(!adoptedHostCanvas)return;
+      if(directCanvases[1]===adoptedHostCanvas)directCanvases[1]=null;
+      adoptedHostCanvas.width=adoptedHostCanvas.height=1;adoptedHostCanvas=null;
+    }
+    async function attempt(review){
+    const fractional=direct&&nativeFractionalReviewToken(review?.review);
+    const payload=fractional?null:review?.review.read(direct?'preview':'export');
+    const out=direct?null:await PDFDocument.load(payload??documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
+    if(out&&out.getPageCount()!==sections.length)return rejected;
+    const alternate=direct&&review&&!fractional?pdfjs.getDocument({...pipePDF(),data:payload}):null;
     const overflow=[],layout=[];
     let nativeRegion=null;
     async function compose(sourceDoc){
+      const reviewedDoc=alternate&&await alternate.promise;
+      if(reviewedDoc&&reviewedDoc.numPages!==sections.length)return rejected;
       for(const s of pdfPreviewSections(sections,previewPage)) {
+        let seedPlacement=null;
+        const accepted=review?.page===s.p?review:null;
         const page=out?.getPage(s.p-1),v=s.view.viewBox;
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,labelBoxes=notes?.labelBoxes??[];
         const manual=repairs.filter(r=>r.page===s.p);
@@ -486,10 +557,76 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
           if((originalPage.rotate??0)!==0)return null;
           const base=originalPage.getViewport({scale:1});
           canvasViewport=originalPage.getViewport({scale:Math.min(1.8,1200/Math.max(base.width,base.height))});
-          const [before,after]=directCanvases;
-          before.width=after.width=Math.ceil(canvasViewport.width);before.height=after.height=Math.ceil(canvasViewport.height);
-          await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
-          target=after.getContext('2d');target.drawImage(before,0,0);
+          const [before]=directCanvases;
+          let after=directCanvases[1];
+          before.width=Math.ceil(canvasViewport.width);before.height=Math.ceil(canvasViewport.height);
+          function backdrop(){
+            if(!after&&allowHost)after=directCanvases[1]=artworkControl.allocateTarget();
+            if(!after||after===before)return null;
+            after.width=before.width;after.height=before.height;return after;
+          }
+          if(after&&!backdrop())return rejected;
+          if(accepted&&fractional){
+            const {width,height}=before;
+            const [x0,y0]=canvasViewport.convertToViewportPoint(accepted.box[0],accepted.box[3]);
+            const [x1,y1]=canvasViewport.convertToViewportPoint(accepted.box[2],accepted.box[1]);
+            const scope=[Math.floor(x0),Math.floor(y0),Math.ceil(x1),Math.ceil(y1)];
+            const settings={alpha:false,willReadFrequently:true};
+            const originalContext=before.getContext('2d',settings);
+            if(!originalContext)return rejected;
+            // Use the displayed original's verified opaque pixels as the
+            // authority, regardless of the browser's canvas option report.
+            await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
+            const view={sourceSha:review.review.binding.sourceSha,finalSha:review.review.binding.finalSha,page:s.p,width,height,
+              transform:canvasViewport.transform,scope};
+            const regionWidth=scope[2]-scope[0],regionHeight=scope[3]-scope[1];
+            const canTryHost=allowHost&&nativeOnce?.recipe?.sourceSha===view.sourceSha&&
+             regionWidth>0&&regionHeight>0&&regionWidth*regionHeight<=200_000&&scope[0]>=0&&scope[1]>=0&&scope[2]<=width&&scope[3]<=height;
+            const observed=canTryHost?fractionalRegionOriginalMatches(fractional,view,
+             originalContext.getImageData(scope[0],scope[1],regionWidth,regionHeight).data):null;
+            const shouldStop=()=>artwork.stopped()||directCanvases[0]!==before;
+            if(canTryHost&&observed===false&&!shouldStop()){
+              // Rebuild exactly the already approved native row with the
+              // visible original's opener. Never paint a foreign Worker ROI.
+              const {plan,allPageUnits}=nativeOnce.recipe;
+              const second=await nativeHostPreview.review({source:new Uint8Array(documentBuffer.slice(0)),workerReview:review.review,
+               plan,allPageUnits,renderer:hostRenderer,signal:nativeOnce.signal,remaining:nativeOnce.remaining});
+              if(!second||shouldStop())return rejected;
+              const staged=second.commit({source:originalContext,renderer:hostRenderer,shouldStop});
+              const taken=staged?.take({source:originalContext,renderer:hostRenderer,shouldStop});
+              if(!taken)return rejected;
+              // Synchronous ownership swap before any await or callout.
+              directCanvases[1]=adoptedHostCanvas=after=taken.canvas;
+              target=after.getContext('2d',settings);
+              if(!target)return rejected;
+            }else{
+              target=(after??backdrop())?.getContext('2d',settings);
+              if(!target||!copyAndPaintFractionalNativeRegion({receipt:fractional,view,source:originalContext,target,shouldStop}))return rejected;
+            }
+            seedPlacement=placeNativeReviewRaster({width,height,box:scope,
+              original:(...r)=>originalContext.getImageData(...r).data,replacement:(...r)=>target.getImageData(...r).data});
+            if(!seedPlacement)return rejected;
+          }else if(accepted){
+            if(!after&&!backdrop())return rejected;
+            const next=await reviewedDoc.getPage(s.p);
+            try{
+              if(next.rotate!==originalPage.rotate||next.view.length!==originalPage.view.length||
+                 next.view.some((v,i)=>v!==originalPage.view[i]))return rejected;
+              const nextViewport=next.getViewport({scale:canvasViewport.scale});
+              if(nextViewport.transform.some((v,i)=>v!==canvasViewport.transform[i]))return rejected;
+              const [x0,y0]=canvasViewport.convertToViewportPoint(accepted.box[0],accepted.box[3]);
+              const [x1,y1]=canvasViewport.convertToViewportPoint(accepted.box[2],accepted.box[1]);
+              const scope=[Math.floor(x0),Math.floor(y0),Math.ceil(x1),Math.ceil(y1)];
+              const exact=await renderVerifiedNativeViewport({originalPage,replacementPage:next,
+                viewport:canvasViewport,nextViewport,before,after,scope});
+              if(!exact)return rejected;
+              ({placement:seedPlacement,target}=exact);
+            }finally{next.cleanup();}
+          }else{
+            if(!after&&!backdrop())return rejected;
+            await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
+            target=after.getContext('2d');target.drawImage(before,0,0);
+          }
           nativeRegion={page:s.p,width:before.width,height:before.height,rows:s.units.map((u,rowId)=>({
             rowId,source:u.orig,boxes:u.boxes.map(b=>pixelBox({x:b.x,y:b.y-b.h*.22,width:b.w,height:b.h*1.22}))})),placements:[],protectedPaint:[]};
           if(!hasWork)continue;
@@ -1252,6 +1389,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         }
         const nativePageLines=s.units.map(unit=>unit.orig);
         for(const [rowId,t] of s.units.entries()) {
+          if(accepted?.unit===t)continue;
           if(!t.tr||t.tr===t.orig)continue;
           if(isNativePaperSafetyLabel(t.orig,t.tr)){
             if(!t.boxes.some(b=>b.noOverlay)&&await replaceNativeWhiteIsland(t,rowId).catch(()=>false))continue;
@@ -1550,6 +1688,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
             return {x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad};
           });
           function paintProvedMark(rect,ink){
+            stampedRegions.push([rect.x,rect.y,rect.x+rect.width,rect.y+rect.height]);
             if(direct){
               target.fillStyle=ink;target.fillRect(...targetBox(rect));
               nativeTiles.push(pixelBox(rect));
@@ -1592,6 +1731,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               // Keep the original paint outside these proven text-bound marks.
               // Subpixel padding is limited to avoid remnants at the old edges.
               const blank={x:l-pad,y:b-pad,width:r-l+2*pad,height:t-b+2*pad};
+              stampedRegions.push([blank.x,blank.y,blank.x+blank.width,blank.y+blank.height]);
               if(direct){
                 target.fillStyle='#fff';target.fillRect(...targetBox(blank));
                 // This backdrop passed the same independent page/mark check
@@ -1659,24 +1799,41 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
         }
         if(whiteProof){whiteProof.proof.width=whiteProof.proof.height=0;}
         if(textFreeProof){textFreeProof.canvas.width=textFreeProof.canvas.height=0;}
+        if(accepted){
+          if(originalPage.rotate!==0||stampedRegions.some(box=>overlapsNativeReview(box,accepted.box)))return rejected;
+          if(seedPlacement)nativeRegion.placements.push({rowId:s.units.indexOf(accepted.unit),source:accepted.unit.orig,translation:accepted.unit.tr,boxes:[seedPlacement]});
+          layout.push({page:s.p,state:'adjusted',kind:'native-searchable-review',source:accepted.unit.orig,
+            translation:accepted.unit.tr,anchor:{x:accepted.box[0],y:accepted.box[1]}});
+        }
         }finally{originalPage.cleanup();}
       }
       return {blob:direct?null:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
     }
-    if(direct)return directSource.withDocument(compose);
+    if(direct){
+      try{return await directSource.withDocument(compose);}finally{await alternate?.destroy();}
+    }
     const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
     try{return await compose(await renderTask.promise);}finally{await renderTask.destroy();}
+    }
+    if(pending){
+      try{
+       const result=await attempt(pending);
+       if(result&&result!==rejected&&(!adoptedHostCanvas||!artwork.stopped()&&!nativeOnce?.signal.aborted))return result;
+      }catch{}
+      discardAdopted();
+    }
+    return attempt(null);
   }};
 }
-export async function openLayout(file,progress,{allowOcr=false,identify=false}={}){
+export async function openLayout(file,progress,{allowOcr=false,identify=false,reviewedNativeReplacement=null,nativeReplacementProducer=null,nativeHostPreview=null}={}){
   const type=file.name.split('.').at(-1).toLowerCase();
   if(!['pdf','docx','pptx','xlsx'].includes(type))throw Error('只支援 PDF、DOCX、PPTX、XLSX；舊 Office 檔請先另存。');
   if(file.size>60*1024*1024)throw Error('檔案超過 60 MB，請先分冊。');
   const bytes=await file.arrayBuffer();
-  const digest=identify&&globalThis.crypto?.subtle?crypto.subtle.digest('SHA-256',bytes)
+  const digest=(identify||reviewedNativeReplacement||nativeReplacementProducer)&&globalThis.crypto?.subtle?crypto.subtle.digest('SHA-256',bytes)
     .then(v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('')).catch(()=>null):null;
   if(type==='pdf'&&(!strFromU8(new Uint8Array(bytes).slice(0,8)).startsWith('%PDF-')))throw Error('不是可辨識的 PDF。');
-  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest):type==='pptx'?presentation(bytes):office(bytes,type);
+  const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview):type==='pptx'?presentation(bytes):office(bytes,type);
   if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&d.scannedPages?.length)))throw Error('沒有可翻譯的文字。');
   if(digest)d.fileDigest=await digest;
   return d;

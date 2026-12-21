@@ -119,6 +119,11 @@ jobs:
         id: browser
         if: matrix.lane == 'all' || matrix.lane == 'render'
         run: set -o pipefail; (node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs && node test/pdf-sku-white-knockout-browser.mjs && node test/controlled-wipe-packaged-browser.mjs) 2>&1 | tee browser-summary.log
+      - name: Verify scoped native PDF normal Save and stale-worker guard on desktop
+        id: native_pdf_worker
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render'
+        timeout-minutes: 2
+        run: set -o pipefail; (node test/native-worker-normal-package-browser.mjs && node test/native-worker-delayed-switch-browser.mjs) 2>&1 | tee native-pdf-desktop.log
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
         if: matrix.lane == 'all' || matrix.lane == 'render'
@@ -143,6 +148,7 @@ jobs:
           BROWSER: ${{ steps.browser.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
           HISTORY_RESTART: ${{ steps.history-restart.outcome }}
+          NATIVE_PDF_WORKER: ${{ steps.native_pdf_worker.outcome }}
         run: |
           set -euo pipefail
           case "$LANE" in
@@ -164,6 +170,7 @@ jobs:
           }
           require_outcomes "$hosted" HOSTED CATALOG FORMATS
           require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART
+          if [[ "$RUNNER_OS" == macOS && "$LANE" == render ]]; then require_outcomes success NATIVE_PDF_WORKER; else require_outcomes skipped NATIVE_PDF_WORKER; fi
       - name: Browser failure details
         if: failure()
         env:
@@ -176,11 +183,15 @@ jobs:
           CATALOG: ${{ steps.catalog.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
           HISTORY_RESTART: ${{ steps.history-restart.outcome }}
+          NATIVE_PDF_WORKER: ${{ steps.native_pdf_worker.outcome }}
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、網站子路徑 %s、離線文件 %s。\n' "$INTEGRITY" "$CHROMIUM" "$HOSTED" "$BROWSER"
-            if [[ "$HISTORY_RESTART" == failure && -f history-restart.log ]]; then
+            if [[ "$NATIVE_PDF_WORKER" == failure && -f native-pdf-desktop.log ]]; then
+              echo '預期：正式封裝的原位中文可搜尋、來源不符或不支援時保留原文，切檔取消不能覆蓋新檔；實際失敗階段如下。'
+              tail -35 native-pdf-desktop.log
+            elif [[ "$HISTORY_RESTART" == failure && -f history-restart.log ]]; then
               echo '預期：五份可從紀錄閱讀、重開精確原文不重翻、修改鍵不得沿用、清除不可復活；實際的第一個失敗與前一階段見下。'
               echo '~~~text'
               tail -35 history-restart.log
@@ -332,6 +343,18 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/standalone-native-region-browser.mjs "$PROFILE" 2>&1 | tee standalone-native-region-mobile.log
+      - name: Verify scoped native PDF normal Save and cold SOP focused page on WebKit
+        id: mobile_native_pdf_worker
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && matrix.engine == 'webkit' }}
+        timeout-minutes: 2
+        run: |
+          set -o pipefail
+          {
+            node test/native-worker-normal-package-browser.mjs ios-webkit &&
+            node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative &&
+            node scripts/stage-pages.mjs native-pdf-verified-pages &&
+            PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
+          } 2>&1 | tee native-pdf-mobile.log
       - name: Require every check assigned to this mobile lane
         if: always()
         id: mobile_required
@@ -348,6 +371,7 @@ jobs:
           SOP: ${{ steps.sop_bridge_mobile.outcome }}
           CONSENT: ${{ steps.mobile_excerpt_status.outcome }}
           RECTANGLE: ${{ steps.standalone_native_region.outcome }}
+          NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
         run: |
           set -euo pipefail
           case "$LANE" in
@@ -367,7 +391,7 @@ jobs:
             done
             return "$bad"
           }
-          if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST; else require_outcomes skipped WEBKIT_HOST; fi
+          if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST NATIVE_PDF_WORKER; else require_outcomes skipped WEBKIT_HOST NATIVE_PDF_WORKER; fi
           require_outcomes "$retrieval" CATALOG KNOWN
           require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
       - name: Record independently passed native WebKit retrieval
@@ -395,6 +419,7 @@ jobs:
           MODEL_STREAMING: ${{ steps.model_streaming_mobile.outcome }}
           CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
           STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
+          NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
@@ -402,6 +427,8 @@ jobs:
             printf '短句補譯預期：四句同意後送出，3 句僅列草稿、1 句單位誤變拒絕；不合格及保密內容不傳。實際步驟：%s。\n' "$CONSENTED_EXCERPTS"
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
+            printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際步驟：%s。\n' "$NATIVE_PDF_WORKER"
+            if [[ -f native-pdf-mobile.log ]]; then tail -35 native-pdf-mobile.log; fi
             if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
             if [[ -f model-streaming-mobile.log ]]; then tail -35 model-streaming-mobile.log; fi

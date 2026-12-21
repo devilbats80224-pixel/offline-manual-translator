@@ -16,9 +16,10 @@ export function readVerifiedCleaningClause(value){
  // A complete, present-tense wipe instruction has one surface, one typed
  // liquid and one explicitly dampened cleaning sponge. Do not borrow a
  // liquid, grade or action from nearby instructions or another line.
- const affectedWipe=input.match(/^wipe(?:\s*-\s*|\s+)down the affected chamber area using (?:a|the) (DI(?:\s+|-)water|water)(?:\s+|-)dampened (UltraSOLV[®™]?) (HT ?\d{3,6}(?:-[A-Z0-9]{1,6})?) sponge$/iu);
+ const affectedWipe=input.match(/^wipe(?:\s*-\s*|\s+)down the affected chamber area using (?:a|the) (DI(?:\s+|-)water|water)(?:\s+|-)dampened (?:(UltraSOLV[®™]?) (HT ?\d{3,6}(?:-[A-Z0-9]{1,6})?)|(HT ?\d{3,6}(?:-[A-Z0-9]{1,6})?) (UltraSOLV[®™]?)) sponge$/iu);
  if(affectedWipe){
-  const [,liquid,brand,part]=affectedWipe;
+  const [,liquid,brandFirst,partSecond,partFirst,brandSecond]=affectedWipe;
+  const brand=brandFirst??brandSecond,part=partSecond??partFirst;
   return '用'+(/^DI/iu.test(liquid)?'去離子水':'水')+'沾濕的無塵清潔海綿（'+brand+' '+part+'）擦拭 Chamber 受影響的區域。';
  }
  // Keep the interior (not only an affected patch), the dampened sponge,
