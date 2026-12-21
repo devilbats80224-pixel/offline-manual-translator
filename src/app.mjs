@@ -48,6 +48,7 @@ import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
 import {pdfjs} from './read.mjs';
 import {embeddedNativePdfWorker} from './pdf-native-browser-worker-client.mjs';
+import {nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
 import {readWorkerNativeReplacement} from './pdf-native-final-review.mjs';
 import {createRegionReceiver} from './sop-region-receiver-20261217.mjs';
 import {translationIssues as regionIssues} from './translation-quality.mjs';
@@ -91,6 +92,7 @@ function authenticatedPageFocusHost(){
 async function nativePdfWorkerReplacement(input){
  const receipt=await nativePdfWorker({...input,fractionalPreview:fullSopOffline&&input.directPreview===true});
  if(!receipt||input.signal?.aborted)return null;
+ if(receipt===nativePreviewWorkerStartFailed)return receipt;
  return readWorkerNativeReplacement({...input,receipt,version:nativePdfWorkerVersion,open:openNativeHostPdf});
 }
 
@@ -1241,7 +1243,7 @@ function exportResult(j){
   if(!j.doc.renderComparison)return j.doc.export(j.imageSections);
   const key=j.sections.length+':'+(j.imageSections?.length??0);
   if(j.compareExport?.key!==key||j.compareExport?.repairs!==j.repairs){
-    const result={key,repairs:j.repairs,promise:j.doc.export(j.imageSections,j.repairs,null,null,{signal:running===j?halt?.signal:undefined})};
+    const result={key,repairs:j.repairs,promise:j.doc.export(j.imageSections,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true})};
     j.compareExport=result;
     result.promise.catch(()=>{if(j.compareExport===result)j.compareExport=null;});
   }
