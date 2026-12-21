@@ -5,6 +5,8 @@ import {readFile,mkdir,open} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {splitPackedBytes} from './src/packed-resource.mjs';
 const lite=process.argv.includes('--lite');
+const nativeWorkerBuild=!lite;
+const nativeOpaqueReview=nativeWorkerBuild;
 const plugins=lite?[{name:'approved-browser-engine',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));b.onResolve({filter:/^\.\/(?:public|native)-sentence-fallback\.mjs$/},()=>({path:path.resolve('src/sentence-backup-lite.mjs')}));}}]:[];
 const pdfDecoderPath='node_modules/pdfjs-dist/wasm/';
 const codec=await readFile(pdfDecoderPath+'jbig2.wasm');
@@ -13,7 +15,16 @@ const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].m
 const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs'];
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
-const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__LITE__:JSON.stringify(lite),__ANCHOR_ENGINE__:JSON.stringify(anchorStamp),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
+const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/read.mjs','src/pdf-style.mjs',
+ 'src/verified-maintenance-phrases.mjs','src/pdf-local-codecs.mjs',
+ ...['row-provenance','row-span-pilot','reopen-bridge','browser-readback','browser-transcript','browser-worker-client','worker-boundary','worker','worker-canvas','review-budget','raster-stripes','local-provider','layout-plan',
+ 'final-review','fractional-crop','fractional-region','transitive-scale','source-raster-cache','group-stage','owned-group','resource-witness','chinese-carrier','paint-oracle','opaque-paper'].map(x=>'src/pdf-native-'+x+'.mjs')];
+const nativeWorkerVersion=nativeWorkerBuild?createHash('sha256').update(nativeOpaqueReview?'opaque-review':'standard-review').update(JSON.stringify(await Promise.all(nativeWorkerFiles.map(async f=>
+ [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex'):'';
+const nativePdfWorker=nativeWorkerBuild?await build({entryPoints:['src/pdf-native-worker.mjs'],bundle:true,write:false,minify:true,
+ format:'iife',platform:'browser',loader:{'.wasm':'binary'},define:{__NATIVE_PDF_WORKER_VERSION__:JSON.stringify(nativeWorkerVersion),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(nativeOpaqueReview),
+ 'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'}):null;
+const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__LITE__:JSON.stringify(lite),__NATIVE_PDF_WORKER_VERSION__:JSON.stringify(nativeWorkerVersion),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(nativeOpaqueReview),__ANCHOR_ENGINE__:JSON.stringify(anchorStamp),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 const translationWorker=lite?null:await build({entryPoints:['src/engine-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 let shell=await readFile('src/shell.html','utf8');
@@ -59,6 +70,7 @@ const t=await open(lite?'dist/維修手冊_輕量翻譯.html':'dist/維修手冊
 try{
  const [prefix,suffix]=shell.replace('@@APP@@',()=>guard(out.outputFiles[0].text)).split('@@ASSETS@@');
  await t.writeFile(prefix);
+ if(nativePdfWorker)await t.writeFile('<script type="application/octet-stream" data-native-pdf-worker="'+nativeWorkerVersion+'">'+guard(nativePdfWorker.outputFiles[0].text)+'</script>\n');
  if(translationWorker)await t.writeFile('<script type="application/octet-stream" data-translation-worker>'+guard(translationWorker.outputFiles[0].text)+'</script>\n');
  for(const [name,file] of Object.entries(lite?{}:entries)){
    const body=await readFile(file);

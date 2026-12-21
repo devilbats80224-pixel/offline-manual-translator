@@ -1,0 +1,64 @@
+import {captureNativeTransitiveScale,bindExactTransitiveLayer} from './pdf-native-transitive-scale.mjs';
+// Independent local renderer oracle. It reopens four distinct PDFs using the
+// normal PDF renderer, not byte claims or producer-provided pixel buffers.
+const scales=[1,1.8,2.7,4,5];
+const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&[37,80,68,70,45].every((v,i)=>b[i]===v);
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const box=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3];
+const encloses=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
+export function projectNativePdfRect(viewport,rect,width,height){
+ if(!box(rect)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0||
+    typeof viewport?.convertToViewportPoint!=='function')return null;
+ const [a,b]=viewport.convertToViewportPoint(rect[0],rect[3]),[c,d]=viewport.convertToViewportPoint(rect[2],rect[1]);
+ const projected=[Math.floor(a),Math.floor(b),Math.ceil(c),Math.ceil(d)];
+ return box(projected)&&projected.every(Number.isSafeInteger)&&encloses([0,0,width,height],projected)?projected:null;
+}
+
+export async function* reopenPdfInkPlanes({source,owned,omitted,retained,binding,sourceRect,paperRect,requiredScales,open,createCanvas,signal,onMemory,sourceCache}={}){
+ const files=[source,owned,omitted,retained], pageNumber=binding?.pageNumber;
+ if(!files.every(isPdf)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||
+    !box(sourceRect)||paperRect!==undefined&&(!box(paperRect)||!encloses(sourceRect,paperRect))||!same(scales,requiredScales)||
+    typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return;
+ const payload=files.map(b=>b.slice()),target=sourceRect.slice(),paper=paperRect?.slice(),key=Object.freeze({...binding});
+ const held=[];
+ try{
+  const ids=await Promise.all(payload.map(hash));
+  if(new Set(ids).size!==4||ids[0]!==key.sourceSha||ids[2]!==key.draftSha)return;
+  for(const bytes of payload){
+   if(signal?.aborted)return;
+   const task=open(bytes);held.push({task});
+   const doc=await task.promise;
+   if(doc.numPages<pageNumber||doc.numPages>2048)return;
+   if(held.length>1&&doc.numPages!==held[0].count)return;
+   Object.assign(held.at(-1),{page:await doc.getPage(pageNumber),count:doc.numPages});
+  }
+  const first=held[0].page;
+  if(held.some(({page:p})=>p.rotate!==first.rotate||!same(p.view,first.view))||first.rotate!==0)return;
+  for(const scale of scales){
+   const vp=first.getViewport({scale}),width=Math.ceil(vp.width),height=Math.ceil(vp.height);
+   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
+      width>4096||height>4096||width*height>13_000_000)return;
+   const group=projectNativePdfRect(vp,target,width,height),paperPixels=paper&&projectNativePdfRect(vp,paper,width,height);
+   if(!group||paper&&!paperPixels)return;
+   const planes=held.map(({page})=>({page,viewport:page.getViewport({scale})}));
+   if(planes.some(({viewport:v})=>!same(v.transform,vp.transform)))return;
+   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'ownership',scale,binding:key});
+   if(!capture)return;
+   let consumed=false;
+   try{
+    const [original,owned,omitted,retained]=capture.readers;
+    onMemory?.({scale,...capture.stats()});
+    const layer=bindExactTransitiveLayer(capture,{width,height,group,original,owned,omitted,retained,binding:key,scale,
+     ...(paperPixels?{paperPixels:Object.freeze(paperPixels.slice())}:{})});
+    if(!layer)return;
+    yield layer;
+    consumed=true;
+   }finally{capture.close(consumed);}
+
+  }
+ }finally{
+  for(const {page} of held)page?.cleanup?.();
+  await Promise.allSettled(held.map(({task})=>task?.destroy()));
+ }
+}

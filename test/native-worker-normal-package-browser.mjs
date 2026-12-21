@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createReadStream} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {resolve} from 'node:path';
+import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {chromium,webkit,devices,expect} from '@playwright/test';
+import {makeNativeWorkerBrowserFixture,localizedA} from './native-worker-browser-fixture.mjs';
+
+const ios=process.argv[2]==='ios-webkit';
+const name='維修手冊_離線翻譯.html',html=resolve('dist',name);
+const manifest=(await readFile('dist/SHA256SUMS','utf8')).split(/\r?\n/u).find(line=>line.endsWith('  '+name));
+assert.match(manifest??'',/^[a-f0-9]{64}  /u,'exact candidate build manifest required');
+const fixture=await makeNativeWorkerBrowserFixture();
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+const fixtureSha=sha(fixture),compact=s=>s.trim().replace(/\s+/gu,'');
+const served=[];
+const server=createServer((q,s)=>{
+ if(q.method!=='GET'||q.url!=='/')return s.writeHead(404).end();
+ s.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+ const body=createReadStream(html),seal=createHash('sha256');
+ body.on('data',b=>seal.update(b));
+ s.on('finish',()=>served.push(seal.digest('hex')));
+ body.on('error',e=>s.destroy(e));body.pipe(s);
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');
+const url='http://127.0.0.1:'+server.address().port+'/';
+let browser,phase='launch';
+try{
+ browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
+ const network=[],sockets=[];
+ async function testCase(accept){
+  const context=await browser.newContext({...(ios?devices['iPhone 13']:{viewport:{width:1120,height:780}}),
+   serviceWorkers:'block',acceptDownloads:true});
+  try{
+   await context.route(/^https?:/u,r=>r.request().url()===url&&r.request().method()==='GET'&&r.request().isNavigationRequest()?
+    r.continue():(network.push(r.request().method()),r.abort()));
+   await context.routeWebSocket('**/*',async s=>{sockets.push(true);await s.close();});
+   const page=await context.newPage();
+   // Count and attest real job and receipt without supplying either. The
+   // fallback case emulates a device that lacks the required canvas capability.
+   await page.addInitScript(({accept,fixtureSha})=>{
+    const stats={requests:0,matchedSource:0,reviewed:0,opaque:0};
+    Object.defineProperty(window,'__fixtureNativeReceipt',{value:stats});
+    if(!accept)Object.defineProperty(navigator,'hardwareConcurrency',{value:2});
+    const post=Worker.prototype.postMessage;
+    Worker.prototype.postMessage=function(m,...rest){
+     if(m?.kind==='review'){
+      stats.requests++;
+      if(m.sourceSha===fixtureSha)stats.matchedSource++;
+      if(m.renderMode==='opaque')stats.opaque++;
+     }
+     return post.call(this,m,...rest);
+    };
+    const receive=Object.getOwnPropertyDescriptor(MessagePort.prototype,'onmessage');
+    Object.defineProperty(MessagePort.prototype,'onmessage',{...receive,set(listener){
+     if(typeof listener!=='function')return receive.set.call(this,listener);
+     return receive.set.call(this,event=>{
+      if(event.data?.kind==='reviewed'&&event.data.sourceSha===fixtureSha)stats.reviewed++;
+      return listener.call(this,event);
+     });
+    }});
+   },{accept,fixtureSha});
+   phase=accept?'supported packaged UI':'unsupported packaged UI';
+   const r=await page.goto(url,{timeout:35000,waitUntil:'domcontentloaded'});
+   assert.equal(r.status(),200); assert.equal(served.at(-1),manifest.slice(0,64));
+   assert.equal(await page.locator('script[data-native-pdf-worker]').count(),1,'required on delivered full package, no test flag');
+   await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
+   await page.locator('#file').setInputFiles({name:'Native-PDF-Synthetic.pdf',mimeType:'application/pdf',buffer:fixture});
+   await expect(page.locator('#results')).toContainText(localizedA,{timeout:35000});
+   await expect(page.locator('#save')).toBeEnabled({timeout:20000});
+   phase=accept?'supported ordinary Save and native reopen':'unsupported ordinary Save and native reopen';
+   const [download]=await Promise.all([page.waitForEvent('download',{timeout:25000}),page.locator('#save').click()]);
+   const bytes=await readFile(await download.path());
+   const d=getDocument({data:Uint8Array.from(bytes),isEvalSupported:false});
+   try{
+    const pdf=await d.promise;
+    assert.equal(pdf.numPages,1);
+    const text=compact((await (await pdf.getPage(1)).getTextContent()).items.map(x=>x.str).join(''));
+    assert.equal(text.includes(compact(localizedA)),accept);
+    assert.equal(text.includes('Wipedowntheaffectedchamberarea'),!accept);
+    assert.ok(text.includes('Nearbytextremainsuntouched'));
+    assert.ok(text.includes('HT2345'));
+   }finally{await d.destroy();}
+   const stats=await page.evaluate(()=>window.__fixtureNativeReceipt);
+   assert.deepEqual(stats,{requests:accept?1:0,matchedSource:accept?1:0,reviewed:accept?1:0,opaque:accept&&ios?1:0});
+  }finally{await context.close();}
+ }
+ await testCase(true);
+ await testCase(false);
+ assert.deepEqual(network,[]);assert.deepEqual(sockets,[]);
+ console.log(JSON.stringify({profile:ios?'iPhone WebKit (emulated)':'desktop Chromium',ordinarySaveAndNativeReopen:true,unsupportedNoWorkerAndNativeSourcePreserved:true,network:0,sockets:0}));
+}catch(error){
+ console.error(JSON.stringify({phase,expected:'exact artifact, actual source-bound worker and native Save; unsupported profile must retain source without starting a worker',actual:error.name}));
+ throw error;
+}finally{await browser?.close();server.closeAllConnections();server.close();}

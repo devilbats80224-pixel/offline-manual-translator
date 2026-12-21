@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {captureNativeTransitiveScale,bindExactTransitiveLayer,exactTransitiveProof} from '../src/pdf-native-transitive-scale.mjs';
+import {proveIndependentNativeInkGroup} from '../src/pdf-native-owned-group.mjs';
+
+const binding=Object.freeze({sourceSha:"a".repeat(64),finalSha:"b".repeat(64),pageNumber:3}),scale=1.8;
+const width=9,height=40,group=[1,21,8,39],old=[41,13,66,255],foreign=[109,116,121,255],chinese=[0,112,192,255];
+const canvasSource=(...paint)=>(x,y,w,h)=>{
+ const data=new Uint8ClampedArray(w*h*4).fill(255);
+ for(const [a,b,c] of paint)if(a>=x&&a<x+w&&b>=y&&b<y+h)data.set(c,4*((b-y)*w+a-x));
+ return data;
+};
+function setup({mode='ownership',bad}={}){
+ let live=0,peak=0,cleared=0;
+ function createCanvas(w,h){
+  live++;peak=Math.max(live,peak);
+  return {width:w,get height(){return h;},set height(v){if(h!==1&&v===1){live--;cleared++;}h=v;},
+   getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}};
+ }
+ const o=canvasSource([3,35,old],[0,0,foreign],[7,37,foreign]);
+ const own=canvasSource([3,35,old],...(bad==='owned-outside'?[[0,1,old]]:[]));
+ const retained=canvasSource([0,0,foreign],[7,37,foreign],...(bad==='retained-outside'?[[0,1,old]]:[]));
+ const omitted=canvasSource([0,0,foreign],[7,37,foreign],...(bad==='omitted-inside'?[[4,32,old]]:[]));
+ const visual=canvasSource([4,33,chinese],[0,0,foreign],[7,37,foreign],...(bad==='visual-outside'?[[0,1,old]]:[]));
+ const final=canvasSource([4,33,chinese],[0,0,foreign],[7,37,foreign],...(bad==='final-inside'?[[6,31,old]]:[]));
+ const set=mode==='ownership'?[o,own,omitted,retained]:[o,visual,final];
+ const planes=set.map(paint=>({viewport:{width,height},page:{render({canvas}){canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+ return {planes,set,mode,binding,scale,createCanvas,metrics:()=>({live,peak,cleared})};
+}
+test('one compressed authoritative frame retains exact full ownership and optical planes including cross-stripe and patch reads',async()=>{
+ for(const mode of ['ownership','final']){
+  const s=setup({mode}),cap=await captureNativeTransitiveScale({...s,width,height,group});
+  assert.ok(cap);
+  assert.deepEqual(s.metrics(),{live:0,peak:1,cleared:s.set.length});
+  for(const [i,read] of cap.readers.entries()){
+   for(const xy of [[0,0,9,32],[0,32,9,8],[2,30,5,5],[0,37,9,1],[0,0,9,1]]){
+    assert.deepEqual(new Uint8ClampedArray(read(...xy)),s.set[i](...xy));
+   }
+  }
+  if(mode==='ownership'){
+   const [original,owned,omitted,retained]=cap.readers;
+   assert.deepEqual(proveIndependentNativeInkGroup({width,height,group,original,owned,omitted,retained}),{changed:1,retained:2});
+   const layer=bindExactTransitiveLayer(cap,{original,owned,omitted,retained,width,height,group,binding,scale});
+   assert.ok(layer);assert.deepEqual(exactTransitiveProof(layer,{mode,scale,binding}),{changed:1,retained:2});
+  }
+  cap.close();assert.equal(cap.stats().bytes,0);assert.equal(cap.readers[0](0,0,9,1),null);
+ }
+});
+test('all independent image invariants still reject and release resources',async()=>{
+ for(const [mode,bads] of [['ownership',['owned-outside','omitted-inside','retained-outside']],['final',['visual-outside','final-inside']]]){
+  for(const bad of bads){
+   const s=setup({mode,bad});
+   assert.equal(await captureNativeTransitiveScale({...s,width,height,group}),null,bad);
+   assert.equal(s.metrics().peak,1);assert.equal(s.metrics().live,0);
+  }
+ }
+ const s=setup(),abort=new AbortController();let entered,stop,cancelled=0;
+ const step=new Promise(r=>{entered=r;});
+ const hanging=new Promise(r=>{stop=r;});
+ s.planes[3].page.render=()=>{entered();return {promise:hanging,cancel(){cancelled++;stop();}};};
+ const pending=captureNativeTransitiveScale({...s,width,height,group,signal:abort.signal});
+ await step;abort.abort();assert.equal(await pending,null);assert.equal(cancelled,1);assert.equal(s.metrics().live,0);
+});
+
+test('not possible to reuse a copied, rebound, altered, expired, or wrong-role transitive proof',async()=>{
+ const cap=await captureNativeTransitiveScale({...setup({mode:'final'}),width,height,group});
+ const [original,visual,final]=cap.readers;
+ const fields={original,visual,final,width,height,group,binding,scale};
+ const layer=bindExactTransitiveLayer(cap,fields);
+ const expected={mode:'final',scale,binding},newSource=Object.freeze({...binding,sourceSha:'c'.repeat(64)});
+ assert.ok(layer);assert.deepEqual(exactTransitiveProof(layer,expected),{changed:2});
+ assert.equal(exactTransitiveProof({...layer},expected),null);
+ assert.equal(exactTransitiveProof(layer,{...expected,binding:newSource}),null);
+ assert.equal(exactTransitiveProof(layer,{...expected,scale:5}),null);
+ assert.equal(exactTransitiveProof(layer,{...expected,mode:'ownership'}),null);
+ for(const wrong of [{scale:5},{binding:newSource},{group:[2,21,8,39]},{final:()=>new Uint8Array()}]){
+  assert.equal(bindExactTransitiveLayer(cap,{...fields,...wrong}),null);
+ }
+ cap.close();
+ assert.equal(exactTransitiveProof(layer,expected),null);
+});
+
+test('approved high-scale baseline lease skips exactly one original paint, not independent final or changed-source paints',async()=>{
+ const {createNativeSourceRasterCache}=await import('../src/pdf-native-source-raster-cache.mjs');
+ for(const fork of [undefined,'source','transform','independent-final','unaccepted']){
+  const pre=setup(),post=setup({mode:'final',bad:fork==='independent-final'?'final-inside':undefined});
+  const open=()=>{},scale=5,transform=[5,0,0,-5,0,200],signal=new AbortController().signal;
+  for(const s of [pre,post]) {
+   s.scale=scale;
+   for(const {viewport} of s.planes) viewport.transform=transform.slice();
+  }
+  if(fork==='transform')for(const {viewport} of post.planes)viewport.transform[4]=.25;
+  if(fork==='source')post.binding=Object.freeze({...binding,sourceSha:'c'.repeat(64)});
+  const sourceCache=createNativeSourceRasterCache({...binding,open,createCanvas:pre.createCanvas,signal});
+  const options={width,height,group,open,sourceCache,signal,createCanvas:pre.createCanvas};
+  const first=await captureNativeTransitiveScale({...pre,...options});assert.ok(first);
+  first.close(fork!=='unaccepted');
+  assert.equal(first.readers[0](0,0,9,1),null,'ownership readers expire even if buffer is still retained');
+  const end=await captureNativeTransitiveScale({...post,...options});
+  assert.equal(!!end,fork!=='independent-final');
+  const reused=!fork||fork==='independent-final';
+  assert.equal(sourceCache.budget.stats().hits,Number(reused));
+  assert.equal(pre.metrics().cleared,4+(reused?2:3));
+  if(end) assert.deepEqual(new Uint8ClampedArray(end.readers[2](0,32,9,8)),post.set[2](0,32,9,8));
+  end?.close();sourceCache.close();
+  assert.equal(sourceCache.budget.stats().bytes,0);
+ }
+});
