@@ -85,3 +85,17 @@ test('exact reviewed catalog conflict stays in its original row while the unaffe
  const changed=sections();changed[0].units[0].text='Use sample B at 120 mm.';
  assert.equal(await apply(()=>code,{},changed),null);
 });
+
+test('duplicate or materially overlapping overlay boxes cannot claim a fully reviewed page',async()=>{
+ const pack=await fixture();pack.schema=2;
+ pack.pages[0].figureCoverage='none';
+ pack.pages[1].figureCoverage='reviewed';
+ const caption={box:{x:.2,y:.3,w:.15,h:.1},translation:'圖中的量測標記'};
+ let proved=0;
+ const apply=()=>applyReviewedResult({source:id,sections:sections(),packs:[pack],illustratedPages:[2],prove:async()=>{proved++;return visual().map(x=>x[0]);}});
+ pack.pages[1].captions=[caption,{box:{...caption.box,x:.21},translation:'第二個量測標記'}];
+ assert.equal(await apply(),null);
+ assert.equal(proved,0,'invalid overlays cannot start visual proof');
+ pack.pages[1].captions[1].box={...caption.box,x:.36};
+ assert.equal((await apply())?.repairs.length,2,'adjacent separate labels remain available');
+});
