@@ -80,11 +80,11 @@ test('not possible to reuse a copied, rebound, altered, expired, or wrong-role t
  assert.equal(exactTransitiveProof(layer,expected),null);
 });
 
-test('approved high-scale baseline lease skips exactly one original paint, not independent final or changed-source paints',async()=>{
+test('approved baseline leases at every required scale skip only the original paint',async()=>{
  const {createNativeSourceRasterCache}=await import('../src/pdf-native-source-raster-cache.mjs');
- for(const fork of [undefined,'source','transform','independent-final','unaccepted']){
+ for(const scale of [1,1.8,2.7,4,5])for(const fork of [undefined,'source','transform','group','independent-final','unaccepted']){
   const pre=setup(),post=setup({mode:'final',bad:fork==='independent-final'?'final-inside':undefined});
-  const open=()=>{},scale=5,transform=[5,0,0,-5,0,200],signal=new AbortController().signal;
+  const open=()=>{},transform=[scale,0,0,-scale,0,200],signal=new AbortController().signal;
   for(const s of [pre,post]) {
    s.scale=scale;
    for(const {viewport} of s.planes) viewport.transform=transform.slice();
@@ -96,7 +96,7 @@ test('approved high-scale baseline lease skips exactly one original paint, not i
   const first=await captureNativeTransitiveScale({...pre,...options});assert.ok(first);
   first.close(fork!=='unaccepted');
   assert.equal(first.readers[0](0,0,9,1),null,'ownership readers expire even if buffer is still retained');
-  const end=await captureNativeTransitiveScale({...post,...options});
+  const end=await captureNativeTransitiveScale({...post,...options,group:fork==='group'?[1,20,8,39]:group});
   assert.equal(!!end,fork!=='independent-final');
   const reused=!fork||fork==='independent-final';
   assert.equal(sourceCache.budget.stats().hits,Number(reused));
@@ -105,4 +105,21 @@ test('approved high-scale baseline lease skips exactly one original paint, not i
   end?.close();sourceCache.close();
   assert.equal(sourceCache.budget.stats().bytes,0);
  }
+});
+
+test('low-scale leases never evict a higher-scale idle when a lower one can satisfy the same shared budget',async()=>{
+ const {createNativeSourceRasterCache}=await import('../src/pdf-native-source-raster-cache.mjs');
+ const open=()=>{},createCanvas=()=>{},limit=16;
+ const cache=createNativeSourceRasterCache({...binding,open,createCanvas,limit});assert.ok(cache);
+ const meta=(scale,mode='ownership')=>({...binding,scale,mode,width:9,height:40,group,transform:[scale,0,0,-scale,0,200]});
+ const released=[];
+ for(const scale of [1,5]){
+  const free=cache.budget.reserve(8);assert.ok(free);
+  assert.ok(cache.keep(meta(scale),{close(){released.push(scale);free();}}));
+ }
+ const scratch=cache.budget.reserve(8);assert.ok(scratch);
+ assert.deepEqual(released,[1]);assert.equal(cache.budget.stats().peak,16);
+ assert.equal(cache.take(meta(1,'final')),null);
+ const kept=cache.take(meta(5,'final'));assert.ok(kept);
+ kept.close();scratch();cache.close();assert.equal(cache.budget.stats().bytes,0);
 });
