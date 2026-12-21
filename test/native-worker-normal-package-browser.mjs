@@ -41,15 +41,75 @@ try{
    const page=await context.newPage();
    // Count and attest real job and receipt without supplying either. The
    // fallback case emulates a device that lacks the required canvas capability.
-   await page.addInitScript(({accept,fixtureSha})=>{
+   await page.addInitScript(({accept,fixtureSha,fixtureSize})=>{
     const stats={requests:0,matchedSource:0,reviewed:0,opaque:0};
+    const timeline={save:null,requestsAt:null,reviewAt:null,portClosedAt:null,replyKind:null,
+     constructor:[],digest:[],downloadCreatedAt:null,capabilities:null};
+    const stamp=()=>Math.round(performance.now());
     Object.defineProperty(window,'__fixtureNativeReceipt',{value:stats});
+    Object.defineProperty(window,'__fixtureNativeTimeline',{value:timeline});
+    document.addEventListener('click',event=>{
+     if(timeline.save===null&&event.target?.closest?.('#save')){
+      timeline.save={tMs:Math.round(performance.now()),counts:{...stats}};
+     }
+    },true);
     if(!accept)Object.defineProperty(navigator,'hardwareConcurrency',{value:2});
+    const RealBlob=Blob, RealWorker=Worker, nativeBlobs=new WeakSet(), nativeUrls=new Set();
+    const create=URL.createObjectURL;
+    const nativePorts=new WeakSet(), peers=new WeakMap();
+    let finalSize=null;
+    window.Blob=class extends RealBlob{
+     constructor(parts,options){
+      super(parts,options);
+      if(options?.type==='text/javascript'&&parts?.length===1&&typeof parts[0]==='string'&&
+         parts[0]===document.querySelector('script[data-native-pdf-worker]')?.textContent)nativeBlobs.add(this);
+     }
+    };
+    URL.createObjectURL=function(blob){
+     const url=create.call(this,blob);
+     if(nativeBlobs.has(blob))nativeUrls.add(url);
+     if(blob?.type==='application/pdf'&&timeline.save)timeline.downloadCreatedAt??=stamp();
+     return url;
+    };
+    window.Worker=class extends RealWorker{
+     constructor(url,...args){
+      const native=nativeUrls.has(url);
+      if(native&&timeline.constructor.length<4)timeline.constructor.push(['start',stamp()]);
+      try{super(url,...args);}
+      catch(e){if(native&&timeline.constructor.length<4)timeline.constructor.push(['throw',stamp()]);throw e;}
+      if(native&&timeline.constructor.length<4)timeline.constructor.push(['ready',stamp()]);
+     }
+    };
+    const RealChannel=MessageChannel;
+    window.MessageChannel=class extends RealChannel{
+     constructor(...args){super(...args);peers.set(this.port2,this.port1);}
+    };
+    const close=MessagePort.prototype.close;
+    MessagePort.prototype.close=function(...args){
+     if(nativePorts.has(this))timeline.portClosedAt??=stamp();
+     return close.call(this,...args);
+    };
+    const digest=SubtleCrypto.prototype.digest;
+    SubtleCrypto.prototype.digest=function(algorithm,data){
+     if(timeline.reviewAt!==null&&timeline.digest.length<8&&typeof algorithm==='string'&&algorithm==='SHA-256'&&
+        (data?.byteLength===fixtureSize||data?.byteLength===finalSize)){
+      const b=data instanceof ArrayBuffer?new Uint8Array(data,0,Math.min(data.byteLength,4)):
+       new Uint8Array(data.buffer,data.byteOffset,Math.min(data.byteLength,4));
+      if(b[0]===37&&b[1]===80&&b[2]===68&&b[3]===70)
+       timeline.digest.push({role:data.byteLength===fixtureSize?'source-sized PDF':'reply-sized PDF',tMs:stamp()});
+     }
+     return digest.call(this,algorithm,data);
+    };
     const post=Worker.prototype.postMessage;
     Worker.prototype.postMessage=function(m,...rest){
      if(m?.kind==='review'){
       stats.requests++;
-      if(m.sourceSha===fixtureSha)stats.matchedSource++;
+      timeline.requestsAt??=Math.round(performance.now());
+      if(m.sourceSha===fixtureSha){
+       stats.matchedSource++;
+       const receiver=peers.get(m.replyPort);
+       if(receiver)nativePorts.add(receiver);
+      }
       if(m.renderMode==='opaque')stats.opaque++;
      }
      return post.call(this,m,...rest);
@@ -58,31 +118,60 @@ try{
     Object.defineProperty(MessagePort.prototype,'onmessage',{...receive,set(listener){
      if(typeof listener!=='function')return receive.set.call(this,listener);
      return receive.set.call(this,event=>{
-      if(event.data?.kind==='reviewed'&&event.data.sourceSha===fixtureSha)stats.reviewed++;
+      if(nativePorts.has(this))timeline.replyKind=event.data?.kind==='reviewed'?'reviewed':'refused-or-unrecognized';
+      if(event.data?.kind==='reviewed'&&event.data.sourceSha===fixtureSha){
+       stats.reviewed++;
+       timeline.reviewAt??=stamp();finalSize=event.data.bytes?.byteLength??null;
+      }
       return listener.call(this,event);
      });
     }});
-   },{accept,fixtureSha});
+   },{accept,fixtureSha,fixtureSize:fixture.byteLength});
    phase=accept?'supported packaged UI':'unsupported packaged UI';
    const r=await page.goto(url,{timeout:35000,waitUntil:'domcontentloaded'});
    assert.equal(r.status(),200); assert.equal(served.at(-1),manifest.slice(0,64));
    assert.equal(await page.locator('script[data-native-pdf-worker]').count(),1,'required on delivered full package, no test flag');
+   await page.evaluate(()=>{
+    window.__fixtureNativeTimeline.capabilities={secure:isSecureContext,worker:typeof Worker==='function',
+     offscreen:typeof OffscreenCanvas==='function',concurrency:navigator.hardwareConcurrency,memory:navigator.deviceMemory??null};
+   });
    await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
    await page.locator('#file').setInputFiles({name:'Native-PDF-Synthetic.pdf',mimeType:'application/pdf',buffer:fixture});
    await expect(page.locator('#results')).toContainText(localizedA,{timeout:35000});
    await expect(page.locator('#save')).toBeEnabled({timeout:20000});
    phase=accept?'supported ordinary Save and native reopen':'unsupported ordinary Save and native reopen';
+   const saveStarted=performance.now();
    const [download]=await Promise.all([page.waitForEvent('download',{timeout:25000}),page.locator('#save').click()]);
    const bytes=await readFile(await download.path());
    const d=getDocument({data:Uint8Array.from(bytes),isEvalSupported:false});
    try{
     const pdf=await d.promise;
-    assert.equal(pdf.numPages,1);
     const text=compact((await (await pdf.getPage(1)).getTextContent()).items.map(x=>x.str).join(''));
-    assert.equal(text.includes(compact(localizedA)),accept);
-    assert.equal(text.includes('Wipedowntheaffectedchamberarea'),!accept);
-    assert.ok(text.includes('Nearbytextremainsuntouched'));
-    assert.ok(text.includes('HT2345'));
+    const predicates={
+     translated:text.includes(compact(localizedA)),
+     sourceRetained:text.includes('Wipedowntheaffectedchamberarea'),
+     neighborRetained:text.includes('Nearbytextremainsuntouched'),
+     partRetained:text.includes('HT2345'),
+    };
+    const {stats,timeline}=await page.evaluate(()=>({
+     stats:window.__fixtureNativeReceipt,timeline:window.__fixtureNativeTimeline,
+    }));
+    const firstObservedGap=!accept||predicates.translated?null:
+     !stats.requests?(timeline.constructor.some(([stage])=>stage==='throw')?'worker-constructor-threw-before-dispatch':
+      timeline.constructor.length?'constructor-observed-but-no-request':'no-native-worker-constructor-observed'):
+     !stats.matchedSource?'request-did-not-match-synthetic-source':
+     !stats.reviewed?(timeline.replyKind==='refused-or-unrecognized'?'private-reply-not-reviewed':'no-reviewed-private-reply'):
+     timeline.digest.length===0?'reviewed-reply-but-no-receiver-PDF-digest':
+     timeline.digest.length<3?'receiver-digest-observed-but-host-reproof-not-observed':
+     'host-reproof-digests-observed-but-ordinary-export-missing-localized-native-text';
+    console.log(JSON.stringify({phase,firstObservedGap,expectTranslated:accept,servedSha256:served.at(-1),
+     downloadSha256:sha(bytes),numPages:pdf.numPages,saveThroughReopenMs:Math.round(performance.now()-saveStarted),
+     predicates,afterSaveCounts:stats,timeline}));
+    assert.equal(pdf.numPages,1);
+    assert.equal(predicates.translated,accept);
+    assert.equal(predicates.sourceRetained,!accept);
+    assert.ok(predicates.neighborRetained);
+    assert.ok(predicates.partRetained);
    }finally{await d.destroy();}
    const stats=await page.evaluate(()=>window.__fixtureNativeReceipt);
    assert.deepEqual(stats,{requests:accept?1:0,matchedSource:accept?1:0,reviewed:accept?1:0,opaque:accept&&ios?1:0});
