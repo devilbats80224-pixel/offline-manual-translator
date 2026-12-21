@@ -60,3 +60,18 @@ test('opt-in host reproof retains only the original absolute abort after the Wor
  assert.ok(life.signal.aborted);
  assert.equal(matchesNativeReviewDeadline(life.signal,life.remaining),false);
 });
+
+test('a capped retry cannot restart or extend its original absolute deadline',async()=>{
+ let now=0;
+ const initial=startNativeReviewJob({clock:()=>now,work:()=>null});await initial.pending;
+ now=8900;
+ let dispatched=false;
+ const retry=startNativeReviewJob({clock:()=>now,remainingCap:initial.remaining,work:()=>{
+  dispatched=true;now=9001;return {mustNotEscape:true};
+ }});
+ assert.equal(await retry.pending,null);assert.equal(dispatched,true);assert.equal(retry.signal.aborted,true);
+ initial.cancel();
+ let canceledDispatch=false;
+ const canceled=startNativeReviewJob({clock:()=>now,remainingCap:initial.remaining,work:()=>{canceledDispatch=true;}});
+ assert.equal(await canceled.pending,null);assert.equal(canceledDispatch,false);
+});

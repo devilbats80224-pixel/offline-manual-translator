@@ -74,6 +74,8 @@ function matchReply(data,request,nonce){
 
 // Only a dedicated, caller-owned Worker object can reply. No Window events,
 // BroadcastChannel, queued retry, network fallback, or arbitrary RPC methods.
+export const nativePreviewWorkerStartFailed=Symbol("native preview worker start failed");
+
 export function createNativePdfWorkerClient({version,start,newChannel=()=>new MessageChannel(),deadline=9000}={}){
  let busy=false;
  return async input=>{
@@ -108,6 +110,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
     if(signal?.aborted){done(null);return;}
     try{
      worker=start();
+     if(worker===nativePreviewWorkerStartFailed){worker=null;done(nativePreviewWorkerStartFailed);return;}
      if(!worker){done(null);return;}
      const channel=newChannel();receive=channel.port1;transfer=channel.port2;
      if(!receive||!transfer||receive===transfer){done(null);return;}

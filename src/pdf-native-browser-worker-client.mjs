@@ -1,4 +1,4 @@
-import {createNativePdfWorkerClient} from './pdf-native-worker-boundary.mjs';
+import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
 
 export function useNativePdfWorker({version,readBundle,spawn,available,deadline}={}){
  return createNativePdfWorkerClient({version,deadline,start(){
@@ -26,7 +26,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
   },
   spawn(script){
    const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
-   let worker;try{worker=new Worker(url);}catch{URL.revokeObjectURL(url);return null;}
+   let worker;try{worker=new Worker(url);}catch{URL.revokeObjectURL(url);return nativePreviewWorkerStartFailed;}
    return {postMessage:(...v)=>worker.postMessage(...v),terminate(){worker.terminate();URL.revokeObjectURL(url);},
     set onmessage(fn){worker.onmessage=fn;},set onerror(fn){worker.onerror=fn;},set onmessageerror(fn){worker.onmessageerror=fn;}};
   }

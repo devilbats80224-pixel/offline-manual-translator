@@ -1,6 +1,7 @@
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
+import {nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
 import {pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
@@ -475,7 +476,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     return Promise.all([preview.close(),directSource.close()]);
   };
   const cancelNativeWorkerReview=()=>nativeOnce?.cancel();
-  async function checkedNativeReview(previewPage,directPreview,allowHost){
+  async function checkedNativeReview(previewPage,directPreview,allowHost,explicitSave){
     const sourceSha=await digest;
     const explicit=nativePageReviewFor(reviewedReplacement,{sourceSha,sections,previewPage});
     if(explicit||typeof nativeReplacementProducer!=='function'||!sourceSha||documentBuffer.byteLength>8*1024*1024)return explicit;
@@ -511,10 +512,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     // One bounded attempt per opened file. Reusing a result still requires
     // the original/translations and exact target to agree on this invocation.
     const admission=JSON.stringify(candidate);
-    nativeOnce??={admission,...startNativeReviewJob({work:produce,keepSignalForHost:allowHost})};
-    if(nativeOnce.admission!==admission)return null;
-    const result=await nativeOnce.pending;
-    return nativeOnce.signal.aborted?null:nativePageReviewFor(result,{sourceSha,sections,previewPage});
+    nativeOnce??={admission,borrowedPreview:directPreview&&!allowHost,...startNativeReviewJob({work:produce,keepSignalForHost:allowHost})};
+    let attempt=nativeOnce;
+    if(attempt.admission!==admission)return null;
+    let result=await attempt.pending;
+    // Only an actual constructor failure before dispatch can be transient.
+    // No retry on disallowed profiles, malformed proof, cancellation or timeout.
+    if(result===nativePreviewWorkerStartFailed&&explicitSave&&attempt.borrowedPreview&&!attempt.signal.aborted&&attempt.remaining()>=1){
+     if(nativeOnce===attempt)nativeOnce={admission,borrowedPreview:false,
+      ...startNativeReviewJob({work:produce,remainingCap:attempt.remaining})};
+     attempt=nativeOnce;
+     result=await attempt.pending;
+    }
+    if(result===nativePreviewWorkerStartFailed)return null;
+    return attempt.signal.aborted?null:nativePageReviewFor(result,{sourceSha,sections,previewPage});
   }
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
   return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,scanIllustrations,renderComparison,closeComparison,cancelNativeWorkerReview,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；旋轉頁、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
@@ -522,7 +533,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const allowHost=direct&&typeof hostRenderer==='function'&&typeof nativeHostPreview?.review==='function'&&
       typeof artworkControl.allocateTarget==='function'&&typeof artworkControl.shouldStop==='function'&&directCanvases[1]===null;
-    const pending=await checkedNativeReview(previewPage,direct,allowHost);
+    const pending=await checkedNativeReview(previewPage,direct,allowHost,!direct&&previewPage===null&&artworkControl.nativeExplicitSave===true);
     const rejected=Symbol('native review fallback');
     let adoptedHostCanvas;
     function discardAdopted(){

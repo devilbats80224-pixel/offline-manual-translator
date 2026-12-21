@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import {pdfjs} from '../src/read.mjs';
 import {produceLocalNativeReplacement} from '../src/pdf-native-local-provider.mjs';
 import {wireFractionalNativeRegion} from '../src/pdf-native-fractional-region.mjs';
-import {createNativePdfWorkerClient} from '../src/pdf-native-worker-boundary.mjs';
+import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed} from '../src/pdf-native-worker-boundary.mjs';
 import {readWorkerNativeReplacement} from '../src/pdf-native-final-review.mjs';
 import {createSameHostNativeReproof} from '../src/pdf-native-host-reproof.mjs';
 import {getPdfDirectPreview} from '../src/pdf-preview-scope.mjs';
@@ -53,13 +53,13 @@ async function setup(run){
  try{return await run(stats);}
  finally{for(const [k,v] of saved)if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 }
-async function fixture({equivalent=false}={}){
- const source=await makeNativeWorkerBrowserFixture('A',{pageNumber:3,scopeOnly:true}),sourceSha=hash(source);
+async function fixture({equivalent=false,pageNumber=3,dropFirst=false,unsupported=false}={}){
+ const source=await makeNativeWorkerBrowserFixture('A',{pageNumber,scopeOnly:true}),sourceSha=hash(source);
  const standard=(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data,disableFontFace:equivalent,ownerDocument:document});
  const outline=(data,extra)=>pdfjs.getDocument({...pipePDF(),data,disableFontFace:true,...extra});
  const version='f'.repeat(64),stats={worker:0,staged:0,host:0,mode:null,outSha:null};
  const client=createNativePdfWorkerClient({version,start(){
-  stats.worker++;const stop=new AbortController();
+  stats.worker++;if(dropFirst&&stats.worker===1)return nativePreviewWorkerStartFailed;const stop=new AbortController();
   return {terminate(){stop.abort();},postMessage(job){
    void (async()=>{
     let edge;
@@ -68,7 +68,7 @@ async function fixture({equivalent=false}={}){
     if(stop.signal.aborted||!proof)return;
     stats.staged++;stats.mode=job.fractionalPreview;stats.outSha=proof.binding.finalSha;
     const bytes=proof.read('export'),fractional=edge?wireFractionalNativeRegion(edge.receipt,edge.view):null;
-    job.replyPort.postMessage({kind:'reviewed',version,nonce:job.nonce,sourceSha,pageNumber:3,renderMode:'opaque',finalSha:proof.binding.finalSha,
+    job.replyPort.postMessage({kind:'reviewed',version,nonce:job.nonce,sourceSha,pageNumber,renderMode:'opaque',finalSha:proof.binding.finalSha,
      bytes,proofs:proof.proofs,...(fractional?{fractional}:{})},[bytes.buffer,...(fractional?[fractional.host.buffer,fractional.rgba.buffer]:[])]);
    })();
   }};
@@ -77,16 +77,17 @@ async function fixture({equivalent=false}={}){
   const review=createSameHostNativeReproof({open:standard,createCanvas:canvas,OPS:pdfjs.OPS});
   return openLayout(new File([source],'generated-local.pdf'),undefined,{identify:true,allowOcr:true,
    nativeReplacementProducer:async input=>{
+    if(unsupported)return null;
     const receipt=await client({...input,renderMode:'opaque',fractionalPreview:input.directPreview});
-    return readWorkerNativeReplacement({...input,receipt,version,open:standard});
+    return receipt===nativePreviewWorkerStartFailed?receipt:readWorkerNativeReplacement({...input,receipt,version,open:standard});
    },
    nativeHostPreview:{open:standard,review:allow?async input=>{stats.host++;onHost?.();return review(input);}:null},
   });
  }
  return {source,stats,makeDoc};
 }
-function setRow(doc){
- const unit=doc.sections[2].units.find(u=>readVerifiedCleaningClause(u.orig));
+function setRow(doc,pageNumber=3){
+ const unit=doc.sections[pageNumber-1].units.find(u=>readVerifiedCleaningClause(u.orig));
  assert.ok(unit,'use a supported invented native maintenance row');unit.put(readVerifiedCleaningClause(unit.orig));
 }
 function scan(original,after,scope){
@@ -159,4 +160,40 @@ test('stopped cold view never takes a staged surface; ordinary standalone Save i
   }finally{await task.destroy();}
  }finally{await ordinary.closeComparison();}
  }
+}));
+
+test('explicit native Save recovers a constructor-failed preview without redoing successful Save',()=>setup(async()=>{
+ const f=await fixture({pageNumber:1,dropFirst:true}),first=await f.makeDoc(false);setRow(first,1);
+ try{
+  const view=await first.export([],[],1,[canvas(),canvas()]);
+  assert.equal(f.stats.worker,1);assert.ok(view.direct);
+  let firstHash;
+  for(let i=0;i<2;i++){
+   const save=await first.export([],[],null,null,{nativeExplicitSave:true});assert.ok(save.blob);
+   assert.equal(save.layout.some(x=>x.kind==='native-searchable-review'),true);
+   const savedHash=hash(Buffer.from(await save.blob.arrayBuffer()));if(i===0)firstHash=savedHash;else assert.equal(savedHash,firstHash);
+  }
+  assert.equal(f.stats.worker,2);
+ }finally{await first.closeComparison();}
+ const fresh=await f.makeDoc(false);setRow(fresh,1);
+ try{
+  const save=await fresh.export();assert.equal(f.stats.worker,3);assert.equal(f.stats.staged,2);
+  assert.ok(save.layout.some(x=>x.kind==='native-searchable-review'));
+  const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(await save.blob.arrayBuffer())});
+  try{
+   const text=(await (await (await task.promise).getPage(1)).getTextContent()).items.map(x=>x.str).join('').replace(/\s/gu,'');
+   assert.ok(text.includes('無塵清潔海綿')&&text.includes('HT2345'));
+   assert.ok(!text.toLowerCase().includes('wipedowntheaffectedchamberarea'));
+  }finally{await task.destroy();}
+ }finally{await fresh.closeComparison();}
+}));
+
+test('stable unsupported remains no worker even after explicit Save',()=>setup(async()=>{
+ const f=await fixture({pageNumber:1,unsupported:true}),doc=await f.makeDoc(false);setRow(doc,1);
+ try{
+  assert.ok((await doc.export([],[],1,[canvas(),canvas()])).direct);
+  const result=await doc.export([],[],null,null,{nativeExplicitSave:true});
+  assert.ok(result.blob);assert.equal(f.stats.worker,0);
+  assert.equal(result.layout.some(x=>x.kind==='native-searchable-review'),false);
+ }finally{await doc.closeComparison();}
 }));
