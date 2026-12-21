@@ -52,7 +52,21 @@ export const cleaningPhraseGuide=Object.freeze([
  ['先吸塵再用海綿擦拭','明確是移除鬆脫微粒時，把 vacuuming 譯為吸塵，不與抽真空混用。'],
  ['裝回前準備','若原文指定先擰乾海綿或先用合規設備清理腔室，譯文不得顛倒前後。'],
 ]);
+// The vessel contains the measured liquid; neither tool is an applicator in
+// this clause. Admit only a complete, source-explicit relation and named tools.
+export function renderDiWaterPlacement(source){
+ const input=source.trim().replace(/\s+/gu,' ').replace(/[.]$/u,'');
+ const m=input.match(/^(?:(?<step>Step \d{1,3}[:.]|\d{1,3}[.)])\s+)?(?:place|put) (?:the |an? )?(?<sponge>(?:[A-Z]{2,6}\d[A-Z0-9-]* )?UltraSOLV[®™]? Sponge)\s+(?:and|&)\s+(?:the |an? )?(?<grade>\d{1,4} Grit) (?<pad>Diamond ScrubPAD[®™]?) (?:in|into) (?:the |an? )?container (?:containing|(?:filled )?with) (?:(?<approx>approximately|about|approx\.?) )?(?<quantity>\d{1,4}(?:\.\d{1,4})? (?:liters?|litres?|mL|L)) of DI water(?:\s*\(\s*(?:see|refer to) fig(?:ure)?\.?\s+(?<figure>\d{1,3}[a-z]?)\s*\))?$/iu);
+ if(!m)return null;
+ const {step,sponge,grade,pad,approx,quantity,figure}=m.groups;
+ const spongeName=cleaningTool(sponge),padName=cleaningTool(pad);
+ if(!spongeName||!padName||Number(quantity.split(' ')[0])<=0||Number(grade.split(' ')[0])<=0)return null;
+ return (step?step+' ':'')+'將 '+spongeName+'和 '+grade+' '+padName+'放進裝有'+(approx?'約':'')+' '+quantity+' 去離子水的容器。'+(figure?'見圖 '+figure+'。':'');
+}
+
 export function renderCleaningProcedure(input){
+ const diWaterPlacement=renderDiWaterPlacement(input);
+ if(diWaterPlacement)return diWaterPlacement;
  // Final wiping with a count and a named cleaning medium explicitly keeps
  // the two consumables separate. No wetting, concentration or material may
  // be inferred, and a warning/exception is not dropped by a partial match.
