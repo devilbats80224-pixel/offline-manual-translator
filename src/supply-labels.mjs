@@ -125,6 +125,20 @@ export function nativeMiraWipeBom(source){
 }
 export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
+ // Distinct counted attachment roles: hook-faced rounded head goes on
+ // the handle; loop-backed foam goes on the head, not on the handle.
+ const counted=t.match(/^([•●]\s*\(\d{1,4}\)\s+)(.+)$/u);
+ if(counted){
+  const [,prefix,body]=counted;
+  if(/^rounded heads? for handle (?:w\/|with\s+)hook$/iu.test(body))
+   return prefix+'握柄用圓頭（帶鉤面）';
+  const foam=body.match(/^(UltraSOLV[®™]?) Foam sets? (?:w\/|with\s+)loop to attach to head$/iu);
+  if(foam)return prefix+foam[1]+' 泡棉組（帶環面，裝於頭部）';
+  const tip=body.match(/^(\d{2,4}D) Grit (ScrubTIP[®™]?) (?:w\/|with\s+)lollipop head to attach to handle$/iu);
+  if(tip)return prefix+tip[1]+' 粒度 '+tip[2]+' 研磨頭（棒棒糖型，裝於握柄）';
+  const grip=body.match(/^([A-Z]{2,5}\d{2,5}) (ErgoSCRUB[®™]?) Soft Handle (?:w\/|with\s+)Loop$/iu);
+  if(grip)return prefix+grip[1]+' '+grip[2]+' 軟握柄（帶環面）';
+ }
  const wipe=nativeMiraWipeBom(t);
  if(wipe)return wipe;
  const native=resolveNativeUltraSolvBom(t);
