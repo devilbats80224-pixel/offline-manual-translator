@@ -1,3 +1,4 @@
+import {renderDiWaterPlacement} from './cleaning-context.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 // Distinguish table label/value rows from word spacing, and read wide centered text as a paragraph.
 // A printed timing heading owns a physical row; do not let the preceding
@@ -225,4 +226,26 @@ export function isPdfCenteredDowntimeObjectiveContinuation(heading,paragraph,nex
   Math.abs(last.h-next.h)<=1.5&&Math.abs(last.h-first.h)<=1.5&&
   step>=last.h*.82&&step<=last.h*1.44&&Math.abs(step-priorGap)<=1.75&&
   headingGap>=last.h*.82&&headingGap<=last.h*1.65;
+}
+
+
+// A complete measured bath operation can be split by PDF text runs rather
+// than physical lines. Join only a contiguous horizontal body span and its
+// directly aligned continuation, not the preceding label or next operation.
+export function joinPdfDiWaterPlacement(first,next,tail){
+ const parts=[first,next,tail];
+ if(parts.some(b=>!b||typeof b.text!=='string'||b.noOverlay||[b.x,b.y,b.w,b.h].some(v=>!Number.isFinite(v))||
+   b.w<24||b.h<5||b.h>24))return null;
+ if(!/^(?:place|put)\s/iu.test(first.text.trim())||!/^with |^containing |^filled with /iu.test(tail.text.trim()))return null;
+ const font=first.styleRuns?.[0]?.fontName;
+ if(!font||parts.some(b=>!b.styleRuns?.length||b.styleRuns.some(r=>r.fontName!==font)))return null;
+ const spanEnd=next.x+next.w,gap=next.x-first.x-first.w,dy=first.y-tail.y,dx=tail.x-first.x;
+ if(Math.abs(first.y-next.y)>.45||gap<-.5||gap>first.h*1.20||Math.abs(dx)>Math.min(5,first.h*.45)||
+    parts.some(b=>Math.abs(b.h-first.h)>1)||dy<first.h*.85||dy>first.h*1.46||
+    tail.x+tail.w>spanEnd+Math.min(4,first.h*.33))return null;
+ const line=first.text.trim()+' '+next.text.trim(),text=line+' '+tail.text.trim();
+ if(text.length>320||!renderDiWaterPlacement(text))return null;
+ const joined={...first,text:line,orig:line,w:spanEnd-first.x,h:Math.max(first.h,next.h),
+  styleRuns:[...first.styleRuns,...next.styleRuns]};
+ return {text,boxes:[joined,tail]};
 }
