@@ -287,6 +287,20 @@ export function readCleaningCaption(raw){
   const kind=process.toLowerCase()==='metal'?'金屬蝕刻':'氧化物蝕刻';
   return '圖示為用無塵清潔海綿（'+brand+'）擦拭'+kind+' Chamber。';
  }
+ // A dampened sponge names its condition in the photo, not the liquid
+ // or a separate instruction to dampen the chamber liner.
+ const dampWipe=t.match(/^(lightly )?dampened (UltraSOLV[®™]?) Sponge (?:wiping(?: down)? (?:the |a )?(Chamber liners?|(?:metal|oxide) etch Chamber)|(initial wipe of) (?:the )?Chamber)$/iu);
+ if(dampWipe){
+  const [,lightly,brand,part,initial]=dampWipe;
+  const target=initial?'Chamber':/^metal /iu.test(part)?'金屬蝕刻 Chamber':
+   /^oxide /iu.test(part)?'氧化物蝕刻 Chamber':'Chamber 內襯';
+  return '圖示為用'+(lightly?'稍微':'')+'沾濕的無塵清潔海綿（'+brand+'）'+(initial?'第一次':'')+'擦拭'+(target.startsWith('Chamber')?' ':'')+target+'。';
+ }
+ // Use the verified lexical role 晶圓夾盤 (wafer chuck), not a wafer
+ // carrier or an assumed vacuum mechanism. DI water and gentle/light
+ // qualifiers must each be explicit; no other cleaning action is inferred.
+ const chuckWipe=t.match(/^gently wipe (?:the )?wafer chuck surface using (?:a |the )?(MiraWIPE[®™]?) (?:lightly|slightly) dampened with DI water$/iu);
+ if(chuckWipe)return '用去離子水稍微沾濕的高纖無塵布（'+chuckWipe[1]+'），輕輕擦拭晶圓夾盤表面。';
  const loose=t.match(/^UltraSOLV®? Sponge wiping loose residue on (?:the )?surface of (?:the )?(.+)$/iu);
  if(loose){const part=cleaningPart(loose[1]);if(part)return '用 UltraSOLV® 清潔海綿擦去'+part+'表面鬆動的殘留物。';}
  // Closed descriptive photo grammar. The role/qualifier boundaries come
@@ -317,6 +331,13 @@ export function readCleaningCaption(raw){
  }
  const beforeAfter=t.match(/^(.+?) before\s*(?:&|and)\s*after$/iu);
  if(beforeAfter){const part=cleaningPart(beforeAfter[1]);if(part)return part+'處理前後。';}
+ // Only a descriptive caption for wetting a recognized tool in an explicitly
+ // named liquid. Do not infer fluid, amount, saturation, or a follow-up step.
+ const dampening=t.match(/^dampening (.+?) with (DI water|UPW|IPA)$/iu);
+ if(dampening){
+  const tool=cleaningTool(dampening[1]),fluid=cleaningLiquid(dampening[2]);
+  if(tool&&fluid)return '圖示為用'+fluid+'沾濕'+tool+'。';
+ }
  const saturated=t.match(/^(DI water|IPA|UPW) saturated (.+?) wiping (?:out|down|throughout) (?:the )?(?:entire )?(.+)$/iu);
  if(saturated){
   const fluid=cleaningLiquid(saturated[1]),tool=cleaningTool(saturated[2]),part=cleaningPart(saturated[3]);
