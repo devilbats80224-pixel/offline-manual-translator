@@ -667,7 +667,7 @@ historyOption.checkbox.onchange=()=>{
  historyStatus(historyOption.checkbox.checked?'已開啟同一瀏覽器的自動翻譯紀錄。':'停止自動保存與自動套用；既有紀錄仍可查看或清除。');
 };
 $('history-clear').onclick=async()=>{
- if(!historyStore||!confirm('清除這個瀏覽器的所有翻譯歷史及同檔快取？若已連接備份，也會同步刪除狀態，避免舊備份把紀錄還原。原檔、詞句及網站內建譯文不會被刪除。'))return;
+ if(!historyStore||!confirm('清掉所有翻譯紀錄和同檔快取？有連上備份時，已刪紀錄不會從備份還原。原檔和詞庫還在。'))return;
  try{
   const snap=await historyStore.snapshot();
   await protectFolderDeletion({clearDocuments:true},()=>historyStore.clear({generation:snap.generation}));
@@ -2228,7 +2228,7 @@ if(!fullSopOffline){
    learning:{target:'learning-clear',status:'learning-storage',warning:'清除這個瀏覽器的待確認片段？已核准詞庫及翻譯歷史不受影響。'},
    catalog:{target:'public-catalog-clear',status:'public-lookup-status',warning:'清除現有查證型錄及來源紀錄？網站內建的詞庫、你的核准詞句及翻譯歷史不受影響。'},
    history:{target:'history-clear',status:'history-status'},
-   memory:{target:'memory-clear',status:'memory-status',warning:'清除你的詞句、自動補庫和自訂詞？會同時同步本機備份的刪除狀態，網站內建詞庫不受影響。'},
+   memory:{target:'memory-clear',status:'memory-status',warning:'清掉自訂詞、自動補庫和已存修正？有連上備份時也會同步。已存譯文和內建詞庫還在。'},
    historySettings:{target:'history-enabled',navigate:true},
    memorySettings:{target:'memory-enabled',navigate:true},
    folder:{target:'folder-backup-pick',navigate:true}

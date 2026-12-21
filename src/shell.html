@@ -61,25 +61,25 @@ body:has(#title-surprise[open]){overflow:hidden}
 
 <div class="panels"><article><h2>01　放入文件</h2><label id="drop">點選或拖入 PDF、Word、PowerPoint、Excel，選好就開始翻譯<input id="file" type="file" accept=".pdf,.docx,.pptx,.xlsx" multiple></label><details id="storage-management" class="secondary-tools" hidden>
 <summary>儲存管理</summary>
-<p><strong id="storage-origin" style="overflow-wrap:anywhere"></strong><br><small>網站只能顯示瀏覽器內的資料類別和網域，不能讀出瀏覽器的實際磁碟路徑。下列操作只處理翻譯網頁列出的項目，不會刪掉你的原始文件或 SOP 設定。</small></p>
+<p><strong id="storage-origin" style="overflow-wrap:anywhere"></strong><br><small>瀏覽器不讓網站查看實際檔案路徑。這裡只管理翻譯資料，不會動原始文件或 SOP 設定。</small></p>
 <p id="storage-shared-estimate">同網域容量包含其他同網域頁面。</p>
 <button id="storage-refresh" type="button">重新整理容量</button>
 <h3>LocalStorage</h3>
 <ul>
-<li>同檔快速再開快取：<span id="storage-repeat-size">尚未讀取</span><br><small id="storage-impact-cache">影響最近最多三份的「同檔快速再開」。下次沒命中會重新處理；翻譯歷史、詞庫、備份和 SOP 不變。</small><br><button type="button" data-storage-action="cache">清除同檔快取</button></li>
-<li>待確認片段：<span id="storage-learning-size">尚未讀取</span><br><small id="storage-impact-learning">移除待確認的短片段與出處，不影響已核准詞句、譯文或原始檔。</small><br><button type="button" data-storage-action="learning">清除待確認片段</button></li>
-<li>查證型錄與來源紀錄：<span id="storage-catalog-size">尚未讀取</span><br><small id="storage-impact-catalog">下次翻譯可能需要重新查料號、化學品或公開來源；已存譯文、核准詞庫和網站內建資料不變。</small><br><button type="button" data-storage-action="catalog">清除查證紀錄</button></li>
+<li>同檔快速再開快取：<span id="storage-repeat-size">尚未讀取</span><br><small id="storage-impact-cache">只清最多三份的快取，下次可能慢一點。翻譯歷史、詞庫和備份都還在。</small><br><button type="button" data-storage-action="cache" aria-describedby="storage-impact-cache">清除同檔快取</button></li>
+<li>待確認片段：<span id="storage-learning-size">尚未讀取</span><br><small id="storage-impact-learning">只刪待確認的片段和出處。詞庫、譯文和原始檔還在。</small><br><button type="button" data-storage-action="learning" aria-describedby="storage-impact-learning">清除待確認片段</button></li>
+<li>查證型錄與來源紀錄：<span id="storage-catalog-size">尚未讀取</span><br><small id="storage-impact-catalog">下次可能要重查料號或來源。已存譯文和內建詞庫還在。</small><br><button type="button" data-storage-action="catalog" aria-describedby="storage-impact-catalog">清除查證紀錄</button></li>
 </ul>
 <h3>IndexedDB</h3>
 <ul>
-<li>翻譯歷史：<span id="storage-history-state">尚未讀取</span><br><small id="storage-impact-history">整批清除影響下方清單的所有已存譯文，也會清同檔快取；備份連線時會同步刪除狀態，避免還原已刪譯文。原始檔及詞庫不變。</small><br><button type="button" data-storage-action="history">清除翻譯歷史</button> <button type="button" data-storage-action="historySettings">查看及逐份移除翻譯紀錄</button></li>
-<li>核准詞句、自動補庫與自訂詞：<span id="storage-memory-state">尚未讀取</span><br><small id="storage-impact-memory">之後讀到相關機型或相同句子時，不再沿用你的已存修正。也會同步備份側的刪除狀態；已存譯文不會重寫，網站內建詞庫不變。</small><br><button type="button" data-storage-action="memory">清除本機詞句</button> <button type="button" data-storage-action="memorySettings">前往詞庫設定</button></li>
+<li>翻譯歷史：<span id="storage-history-state">尚未讀取</span><br><small id="storage-impact-history">會清掉所有已存譯文和同檔快取。有連上備份時，已刪譯文不會從備份還原。原檔和詞庫還在。</small><br><button type="button" data-storage-action="history" aria-describedby="storage-impact-history">清除翻譯歷史</button> <button type="button" data-storage-action="historySettings">查看及逐份移除翻譯紀錄</button></li>
+<li>核准詞句、自動補庫與自訂詞：<span id="storage-memory-state">尚未讀取</span><br><small id="storage-impact-memory">下次翻譯不再用你的自訂詞和已存修正。有連上備份時也會同步。已存譯文和內建詞庫不變。</small><br><button type="button" data-storage-action="memory" aria-describedby="storage-impact-memory">清除本機詞句</button> <button type="button" data-storage-action="memorySettings">前往詞庫設定</button></li>
 </ul>
 <details><summary>瀏覽器中的儲存位置</summary>
 <ul><li>同檔快取：LocalStorage <code>paperflow.private-repeat.v1</code></li><li>翻譯歷史：IndexedDB <code>paperflow-document-history-v1</code></li><li>核准詞句：IndexedDB <code>paperflow-vetted-memory-v1</code>（舊版相容紀錄可能也在 LocalStorage）</li></ul></details>
 <h3>自己選擇的備份資料夾</h3>
 <p id="storage-folder-state"></p>
-<small>由瀏覽器保存資料夾使用權，只能顯示資料夾名稱，不能取得完整絕對路徑。這裡不會直接刪除資料夾或原始文件。</small><br>
+<small>只能看到你選的資料夾名稱。這裡不會刪資料夾或原始檔。</small><br>
 <button type="button" data-storage-action="folder">前往備份設定</button>
 <p id="storage-result" role="status"></p>
 </details><details id="history-options" class="secondary-tools"><summary>以前翻譯的文件（本機紀錄）</summary><label><input id="history-enabled" type="checkbox"> 自動保留這個瀏覽器的譯文</label><small>不用手動存 JSON。已完成的正文與圖字結果保留在裝置，不會同步到其他裝置或保存原始 PDF、Word、圖片；需要原位預覽或重新匯出時要選回同一份原檔。清除網站資料會移除紀錄。</small><p id="history-count"></p><div id="folder-backup" hidden><h4>本機資料夾自動備份</h4><p>選擇只在本機的專用資料夾一次。備份譯文和詞句，不保存原始文件或圖片，不上傳。清除網站資料後，可重選同一資料夾還原。</p><button id="folder-backup-pick" type="button">選擇本機備份資料夾</button> <button id="folder-backup-restore" type="button" disabled>從備份還原</button><label><input id="folder-backup-drafts" type="checkbox"> 也備份待校對草稿（仍標示待校對）</label><p id="folder-backup-status" role="status"></p><div id="folder-backup-inventory" hidden></div></div><p id="history-status" role="status"></p><button id="history-clear" type="button">清除本機文件紀錄</button><ul id="history-list"></ul><div id="history-reading"></div></details><details id="repeat-options" class="secondary-tools"><summary>同檔快速再開（選用）</summary><label><input type="checkbox" id="repeat-enabled"> 在此瀏覽器暫存最近 3 份翻譯結果</label><small>開啟後，完成的翻譯或已包含全部頁面的本機工作快照都可加入暫存。重新選同一原檔且譯文設定相同，不重跑翻譯或辨識。只改畫面不影響已存譯文。暫存譯文、OCR 與框選補譯，不保存原始檔或原圖。草稿仍是草稿。</small><button id="repeat-clear" type="button">清除同檔暫存</button><p id="repeat-note" role="status"></p></details><ul id="queue" aria-label="已匯入文件"></ul><p id="filename"></p><p id="notes" class="lede"></p><p id="chamber-context" hidden></p><ul id="oem-context-sources" aria-label="本機比對到的原廠公開設備資料" hidden></ul><details id="translation-settings" class="secondary-tools"><summary>翻譯設定與疑難排解</summary><small>可改成手動開始、檢查翻譯引擎，或只重新辨識圖片內的文字。</small><label><input id="auto-start" type="checkbox" checked> 選檔後自動翻譯</label> <button id="prep">檢查翻譯引擎</button><button id="ocr" disabled>單獨重查 PDF 圖片</button></details></article>
