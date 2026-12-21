@@ -132,6 +132,9 @@ try{
    if(nativeScope){
     boundary.nativeWorker={requests:0,matchedInput:0,reviewed:0,dirtyWrites:0};
     const native={stageBlobs:new WeakSet(),dirty:0,opened:null};
+    const timing=boundary.nativeTiming={workerSent:null,workerReviewed:null,workerClosed:null,
+     hostReadback:null,stageFirstWrite:null,stageEncodeStart:null,stageEncodeEnd:null,previewSent:null};
+    const now=()=>Math.round(performance.timeOrigin+performance.now()), workers=new WeakSet();
     window.nativeFixture=native;
     if(candidateNative&&typeof OffscreenCanvas==='function'){
      const canvasGet=OffscreenCanvas.prototype.getContext,convert=OffscreenCanvas.prototype.convertToBlob,wrapped=new WeakSet();
@@ -141,7 +144,10 @@ try{
        wrapped.add(result);const write=result.putImageData;
        result.putImageData=function(...args){
         if(boundary.renderArmed&&boundary.nativeWorker.reviewed&&this.canvas.width===928&&this.canvas.height===1200&&
-           args.length===7&&args[6]===1&&args[5]>0)native.dirty++;
+           args.length===7&&args[6]===1&&args[5]>0){
+         native.dirty++;
+         timing.stageFirstWrite??=now();
+        }
         return write.apply(this,args);
        };
       }
@@ -149,7 +155,10 @@ try{
      };
      OffscreenCanvas.prototype.convertToBlob=function(...args){
       const result=convert.apply(this,args);
-      if(native.dirty&&this.width===928&&this.height===1200)void result.then(blob=>native.stageBlobs.add(blob));
+      if(native.dirty&&this.width===928&&this.height===1200){
+       timing.stageEncodeStart??=now();
+       void result.then(blob=>{timing.stageEncodeEnd??=now();native.stageBlobs.add(blob);},()=>{});
+      }
       return result;
      };
     }
@@ -161,6 +170,8 @@ try{
     };
     const read=CanvasRenderingContext2D.prototype.getImageData;
     CanvasRenderingContext2D.prototype.getImageData=function(x,y,w,h,...opts){
+     if(boundary.renderArmed&&boundary.nativeWorker.reviewed&&this.canvas.width===928&&this.canvas.height===1200)
+      timing.hostReadback??=now();
      if(boundary.renderArmed&&boundary.nativeWorker.reviewed&&!window.originalScopeRaster&&
         this.canvas.width===928&&this.canvas.height===1200&&x===0&&y===0&&w===928&&h===32)
        {window.originalScopeRaster=this.canvas.toDataURL('image/png');native.canvas=this.canvas;}
@@ -171,11 +182,18 @@ try{
     const nativePost=Worker.prototype.postMessage;
     Worker.prototype.postMessage=function(packet,...rest){
      if(packet?.kind==='review'){
+      workers.add(this);
+      timing.workerSent??=now();
       boundary.nativeWorker.requests++;
       if(packet.sourceSha===sourceSha&&packet.plan?.pageNumber===targetPage&&packet.renderMode==='opaque'&&packet.fractionalPreview===true)
        boundary.nativeWorker.matchedInput++;
      }
      return nativePost.call(this,packet,...rest);
+    };
+    const terminate=Worker.prototype.terminate;
+    Worker.prototype.terminate=function(...args){
+     if(workers.has(this))timing.workerClosed??=now();
+     return terminate.apply(this,args);
     };
     const onmessage=Object.getOwnPropertyDescriptor(MessagePort.prototype,'onmessage');
     Object.defineProperty(MessagePort.prototype,'onmessage',{...onmessage,set(listener){
@@ -183,7 +201,7 @@ try{
      return onmessage.set.call(this,e=>{
       if(e.data?.kind==='reviewed'&&e.data.sourceSha===sourceSha&&e.data.pageNumber===targetPage&&
          e.data.proofs?.length===5&&e.data.fractional?.view?.sourceSha===sourceSha&&e.data.fractional.view.page===targetPage)
-       boundary.nativeWorker.reviewed++;
+       {timing.workerReviewed??=now();boundary.nativeWorker.reviewed++;}
       return listener.call(this,e);
      });
     }});
@@ -251,6 +269,7 @@ try{
     try{
      const result=post.call(this,packet,...rest);
      const native=window.nativeFixture,opening=native?.opened;
+     if(nativeScope&&packet.phase==='preview')boundary.nativeTiming.previewSent??=Math.round(performance.timeOrigin+performance.now());
      if(candidateNative&&packet.phase==='preview'&&native?.stageBlobs.has(packet.blob)&&opening?.port===this&&
         opening.id===packet.id&&opening.page===packet.page)
       parent.postMessage({kind:'test-stage-custody',enrolled:true,id:packet.id,nonce:opening.nonce,page:packet.page,
@@ -279,7 +298,10 @@ try{
   addEventListener('message',e=>{
    const frame=document.querySelector('iframe');
    if(e.data?.kind==='test-stage-custody'){
-    if(generation?.frame===e.source&&e.origin===location.origin)void generation.custody.stage(e);
+    if(generation?.frame===e.source&&e.origin===location.origin){
+     window.coldDiagnostic.stageMessageAtMs??=Math.round(performance.timeOrigin+performance.now());
+     void generation.custody.stage(e);
+    }
     return;
    }
    if(window.coldDiagnostic.events.length<8)window.coldDiagnostic.events.push({
@@ -441,8 +463,14 @@ try{
    await page.waitForFunction(()=>window.coldCustody||window.coldCustodyFailure,null,{timeout:4000}).catch(()=>{});
    const proof=await page.evaluate(()=>({count:window.coldCustody?.dirty??0,
     image:window.coldCustody?.url===document.querySelector('#native-focal-crop')?.src,
-    reason:window.coldCustodyFailure??'missing',scoped:document.querySelector('#native-focal-crop')?.style.clipPath?.startsWith('inset(')}));
-   assert.ok(proof.image&&proof.scoped&&proof.count>0&&proof.count<=8192,'Stage→accepted Blob→clipped image missing: '+JSON.stringify(proof));
+    reason:window.coldCustodyFailure??(window.coldCustody?null:'missing'),scoped:document.querySelector('#native-focal-crop')?.style.clipPath?.startsWith('inset(')}));
+   const accepted=proof.image&&proof.scoped&&proof.count>0&&proof.count<=8192;
+   if(!accepted||process.env.SOP_TEST_BOUNDARY_PROBE==='1'){
+    const parent=await page.evaluate(()=>({postFileAt:window.coldDiagnostic.dispatchedAtMs,
+     stageMessageAt:window.coldDiagnostic.stageMessageAtMs??null,previewFromFileMs:window.coldDiagnostic.previewMs}));
+    console.log(JSON.stringify({stage:'cold native fractional custody',accepted,proof,parent,nativeTiming:boundary.nativeTiming}));
+   }
+   assert.ok(accepted,'Stage→accepted Blob→clipped image missing: '+JSON.stringify(proof));
   }else assert.equal(dirtyWrites,0,'Legacy fixed fault must not commit incompatible Worker paint');
   const original=await frame.evaluate(()=>window.originalScopeRaster??null);
   assert.match(original??'',/^data:image\/png;base64,/u,'Capture actual pre-translation PDF page canvas, not a fixture-generated reference.');
