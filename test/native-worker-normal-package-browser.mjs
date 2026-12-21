@@ -36,7 +36,23 @@ try{
  async function testCase(accept){
   const context=await browser.newContext({...(ios?devices['iPhone 13']:{viewport:{width:1120,height:780}}),
    serviceWorkers:'block',acceptDownloads:true});
-  let page, output=null;
+  let page, output=null, reported=false;
+  const report=async passed=>{
+   if(!trace||reported)return;
+   reported=true;
+   const observed=await page?.evaluate(()=>({stats:window.__fixtureNativeReceipt??null,
+    custody:window.__fixtureNativeCustody??null,reopenObservedAt:Math.round(performance.now())})).catch(()=>null);
+   const c=observed?.custody;
+   const elapsed=(end,start)=>Number.isFinite(end)&&Number.isFinite(start)?end-start:null;
+   const durations=c?{
+    requestToCloseMs:elapsed(c.closedAt,c.matchedSentAt),
+    requestToReplyMs:elapsed(c.replyAt,c.matchedSentAt),
+    saveToReplyMs:elapsed(c.replyAt,c.saveAt),
+    saveToReopenObservationMs:output?elapsed(observed.reopenObservedAt,c.saveAt):null,
+   }:null;
+   console[passed?'log':'error'](JSON.stringify({stage:'synthetic native Save custody',
+    passed,accept,observed:observed??null,output,durations}));
+  };
   try{
    await context.route(/^https?:/u,r=>r.request().url()===url&&r.request().method()==='GET'&&r.request().isNavigationRequest()?
     r.continue():(network.push(r.request().method()),r.abort()));
@@ -123,12 +139,9 @@ try{
    }finally{await d.destroy();}
    const stats=await page.evaluate(()=>window.__fixtureNativeReceipt);
    assert.deepEqual(stats,{requests:accept?1:0,matchedSource:accept?1:0,reviewed:accept?1:0,opaque:accept&&ios?1:0});
+   await report(true);
   }catch(error){
-   if(trace){
-    const observed=await page?.evaluate(()=>({stats:window.__fixtureNativeReceipt??null,
-     custody:window.__fixtureNativeCustody??null})).catch(()=>null);
-    console.error(JSON.stringify({stage:'synthetic native Save custody',accept,observed:observed??null,output}));
-   }
+   await report(false);
    throw error;
   }finally{await context.close();}
  }
