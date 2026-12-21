@@ -287,6 +287,11 @@ export function readCleaningCaption(raw){
   const kind=process.toLowerCase()==='metal'?'金屬蝕刻':'氧化物蝕刻';
   return '圖示為用無塵清潔海綿（'+brand+'）擦拭'+kind+' Chamber。';
  }
+ // A dampened sponge names its condition in the photo, not the liquid
+ // or a separate instruction to dampen the chamber liner.
+ const linerWipe=t.match(/^(lightly )?dampened (UltraSOLV[®™]?) Sponge wiping(?: down)? (?:the |a )?Chamber liners?$/iu);
+ if(linerWipe)
+  return '圖示為用'+(linerWipe[1]?'稍微':'')+'沾濕的無塵清潔海綿（'+linerWipe[2]+'）擦拭 Chamber 內襯。';
  const loose=t.match(/^UltraSOLV®? Sponge wiping loose residue on (?:the )?surface of (?:the )?(.+)$/iu);
  if(loose){const part=cleaningPart(loose[1]);if(part)return '用 UltraSOLV® 清潔海綿擦去'+part+'表面鬆動的殘留物。';}
  // Closed descriptive photo grammar. The role/qualifier boundaries come
