@@ -20,6 +20,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           artifact-ids: 17459920579
+          merge-multiple: true
           run-id: 50850043713
           github-token: ${{ github.token }}
           path: dist
@@ -31,6 +32,8 @@ jobs:
           set -euo pipefail
           [[ "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/50850043713 --jq .head_sha)" == 9e7f25ae0a0fbab43d7d8eb48ea63bc4a9613e53 ]]
           [[ "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17459920579 --jq '.workflow_run.id|tostring')" == 50850043713 ]]
+          [[ "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17459920579 --jq .digest)" == sha256:e9870a85cc34fcbf2ab10b87f61ef1e71f752913ae00dd827d89a00b42b49d56 ]]
+          node --input-type=module -e 'import assert from "node:assert/strict"; import {readdirSync} from "node:fs"; const files=readdirSync("dist",{withFileTypes:true}); assert.ok(files.every(f=>f.isFile())); assert.deepEqual(files.map(f=>f.name).sort(), ["SHA256SUMS","維修手冊_離線翻譯.html","維修手冊_輕量翻譯.html"].sort());'
           node scripts/verify-dist.mjs
           [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 ]]
           [[ "$(sw_vers -productVersion)" == 26.* ]]
