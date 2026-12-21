@@ -43,12 +43,20 @@ try{
    // fallback case emulates a device that lacks the required canvas capability.
    await page.addInitScript(({accept,fixtureSha})=>{
     const stats={requests:0,matchedSource:0,reviewed:0,opaque:0};
+    const timeline={save:null,requestsAt:null,reviewAt:null};
     Object.defineProperty(window,'__fixtureNativeReceipt',{value:stats});
+    Object.defineProperty(window,'__fixtureNativeTimeline',{value:timeline});
+    document.addEventListener('click',event=>{
+     if(timeline.save===null&&event.target?.closest?.('#save')){
+      timeline.save={tMs:Math.round(performance.now()),counts:{...stats}};
+     }
+    },true);
     if(!accept)Object.defineProperty(navigator,'hardwareConcurrency',{value:2});
     const post=Worker.prototype.postMessage;
     Worker.prototype.postMessage=function(m,...rest){
      if(m?.kind==='review'){
       stats.requests++;
+      timeline.requestsAt??=Math.round(performance.now());
       if(m.sourceSha===fixtureSha)stats.matchedSource++;
       if(m.renderMode==='opaque')stats.opaque++;
      }
@@ -58,7 +66,10 @@ try{
     Object.defineProperty(MessagePort.prototype,'onmessage',{...receive,set(listener){
      if(typeof listener!=='function')return receive.set.call(this,listener);
      return receive.set.call(this,event=>{
-      if(event.data?.kind==='reviewed'&&event.data.sourceSha===fixtureSha)stats.reviewed++;
+      if(event.data?.kind==='reviewed'&&event.data.sourceSha===fixtureSha){
+       stats.reviewed++;
+       timeline.reviewAt??=Math.round(performance.now());
+      }
       return listener.call(this,event);
      });
     }});
@@ -72,17 +83,30 @@ try{
    await expect(page.locator('#results')).toContainText(localizedA,{timeout:35000});
    await expect(page.locator('#save')).toBeEnabled({timeout:20000});
    phase=accept?'supported ordinary Save and native reopen':'unsupported ordinary Save and native reopen';
+   const saveStarted=performance.now();
    const [download]=await Promise.all([page.waitForEvent('download',{timeout:25000}),page.locator('#save').click()]);
    const bytes=await readFile(await download.path());
    const d=getDocument({data:Uint8Array.from(bytes),isEvalSupported:false});
    try{
     const pdf=await d.promise;
-    assert.equal(pdf.numPages,1);
     const text=compact((await (await pdf.getPage(1)).getTextContent()).items.map(x=>x.str).join(''));
-    assert.equal(text.includes(compact(localizedA)),accept);
-    assert.equal(text.includes('Wipedowntheaffectedchamberarea'),!accept);
-    assert.ok(text.includes('Nearbytextremainsuntouched'));
-    assert.ok(text.includes('HT2345'));
+    const predicates={
+     translated:text.includes(compact(localizedA)),
+     sourceRetained:text.includes('Wipedowntheaffectedchamberarea'),
+     neighborRetained:text.includes('Nearbytextremainsuntouched'),
+     partRetained:text.includes('HT2345'),
+    };
+    const {stats,timeline}=await page.evaluate(()=>({
+     stats:window.__fixtureNativeReceipt,timeline:window.__fixtureNativeTimeline,
+    }));
+    console.log(JSON.stringify({phase,expectTranslated:accept,servedSha256:served.at(-1),
+     downloadSha256:sha(bytes),numPages:pdf.numPages,saveThroughReopenMs:Math.round(performance.now()-saveStarted),
+     predicates,afterSaveCounts:stats,timeline}));
+    assert.equal(pdf.numPages,1);
+    assert.equal(predicates.translated,accept);
+    assert.equal(predicates.sourceRetained,!accept);
+    assert.ok(predicates.neighborRetained);
+    assert.ok(predicates.partRetained);
    }finally{await d.destroy();}
    const stats=await page.evaluate(()=>window.__fixtureNativeReceipt);
    assert.deepEqual(stats,{requests:accept?1:0,matchedSource:accept?1:0,reviewed:accept?1:0,opaque:accept&&ios?1:0});
