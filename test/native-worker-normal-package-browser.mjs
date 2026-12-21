@@ -9,7 +9,51 @@ import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {makeNativeWorkerBrowserFixture,localizedA} from './native-worker-browser-fixture.mjs';
 
+// Disposable diagnostic only: observe public synthetic Worker lifecycle and
+// actual renderer calls, without importing private files or emitting bytes.
+function installWorkerPhaseObserver(){
+ const start=performance.now(),trace='native-worker-subphase';
+ let count=0,admitted=false,serial=0;
+ const note=(stage,fields={})=>{
+  if(count++<96||stage==='worker-posting-private-reply')console.info(trace,JSON.stringify({stage,ms:Math.round(performance.now()-start),...fields}));
+ };
+ const ports=new WeakSet(), canvases=new WeakMap();
+ self.addEventListener('message',event=>{
+  if(!admitted&&event.data?.kind==='review'&&event.ports?.length===1){
+   admitted=true;ports.add(event.ports[0]);note('review-dispatched-to-worker');
+  }
+ });
+ const reply=MessagePort.prototype.postMessage;
+ MessagePort.prototype.postMessage=function(message,...rest){
+  if(ports.has(this))note('worker-posting-private-reply',{reviewed:message?.kind==='reviewed'});
+  return reply.call(this,message,...rest);
+ };
+ const context=OffscreenCanvas.prototype.getContext;
+ OffscreenCanvas.prototype.getContext=function(kind,...options){
+  const output=context.call(this,kind,...options);
+  if(admitted&&kind==='2d'&&this.width>=100&&this.height>=100&&!canvases.has(this)){
+   const id=++serial;
+   canvases.set(this,id);note('raster-context',{id,w:this.width,h:this.height});
+  }
+  return output;
+ };
+ const read=OffscreenCanvasRenderingContext2D.prototype.getImageData;
+ const readPlanes=new WeakSet();
+ OffscreenCanvasRenderingContext2D.prototype.getImageData=function(...args){
+  const id=canvases.get(this.canvas);
+  if(id&&!readPlanes.has(this.canvas)){
+   readPlanes.add(this.canvas);note('raster-first-readback',{id});
+  }
+  return read.apply(this,args);
+ };
+ note('worker-observer-installed');
+}
 const ios=process.argv[2]==='ios-webkit';
+// Enable automatically only on the named disposable PR's x64 desktop leg.
+const traceWorker=process.env.PDF_NATIVE_WORKER_TRACE==='1'||!ios&&
+ process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_EVENT_NAME==='pull_request'&&
+ process.env.GITHUB_HEAD_REF==='test/native-export-first-boundary'&&
+ process.env.RUNNER_OS==='macOS'&&process.env.RUNNER_ARCH==='X64';
 const name='維修手冊_離線翻譯.html',html=resolve('dist',name);
 const manifest=(await readFile('dist/SHA256SUMS','utf8')).split(/\r?\n/u).find(line=>line.endsWith('  '+name));
 assert.match(manifest??'',/^[a-f0-9]{64}  /u,'exact candidate build manifest required');
@@ -39,9 +83,18 @@ try{
     r.continue():(network.push(r.request().method()),r.abort()));
    await context.routeWebSocket('**/*',async s=>{sockets.push(true);await s.close();});
    const page=await context.newPage();
+   const traceStages=new Set();
+   if(traceWorker)page.on('console',message=>{
+    const [kind,text]=message.text().split(/ (?=\{)/u,2);
+    if(kind==='native-worker-subphase'&&text){
+     try{
+      const entry=JSON.parse(text);traceStages.add(entry.stage);console.log(JSON.stringify({syntheticWorkerTrace:entry}));
+     }catch{traceStages.add('observer-output-invalid');}
+    }
+   });
    // Count and attest real job and receipt without supplying either. The
    // fallback case emulates a device that lacks the required canvas capability.
-   await page.addInitScript(({accept,fixtureSha,fixtureSize})=>{
+   await page.addInitScript(({accept,fixtureSha,fixtureSize,workerObserver})=>{
     const stats={requests:0,matchedSource:0,reviewed:0,opaque:0};
     const timeline={save:null,requestsAt:null,reviewAt:null,portClosedAt:null,replyKind:null,
      constructor:[],digest:[],downloadCreatedAt:null,capabilities:null};
@@ -62,7 +115,12 @@ try{
      constructor(parts,options){
       super(parts,options);
       if(options?.type==='text/javascript'&&parts?.length===1&&typeof parts[0]==='string'&&
-         parts[0]===document.querySelector('script[data-native-pdf-worker]')?.textContent)nativeBlobs.add(this);
+         parts[0]===document.querySelector('script[data-native-pdf-worker]')?.textContent){
+       if(workerObserver){
+        const traced=new RealBlob([workerObserver,parts[0]],options);nativeBlobs.add(traced);return traced;
+       }
+       nativeBlobs.add(this);
+      }
      }
     };
     URL.createObjectURL=function(blob){
@@ -126,7 +184,8 @@ try{
       return listener.call(this,event);
      });
     }});
-   },{accept,fixtureSha,fixtureSize:fixture.byteLength});
+   },{accept,fixtureSha,fixtureSize:fixture.byteLength,
+    workerObserver:traceWorker?`try{(${installWorkerPhaseObserver.toString()})()}catch{console.info('native-worker-subphase','{"stage":"observer-install-failed"}')}\n`:null});
    phase=accept?'supported packaged UI':'unsupported packaged UI';
    const r=await page.goto(url,{timeout:35000,waitUntil:'domcontentloaded'});
    assert.equal(r.status(),200); assert.equal(served.at(-1),manifest.slice(0,64));
@@ -164,7 +223,10 @@ try{
      timeline.digest.length===0?'reviewed-reply-but-no-receiver-PDF-digest':
      timeline.digest.length<3?'receiver-digest-observed-but-host-reproof-not-observed':
      'host-reproof-digests-observed-but-ordinary-export-missing-localized-native-text';
-    console.log(JSON.stringify({phase,firstObservedGap,expectTranslated:accept,servedSha256:served.at(-1),
+    const diagnosticState=!traceWorker?'disabled':!accept?'unsupported-control':
+     traceStages.has('observer-install-failed')||traceStages.has('observer-output-invalid')?'observer-error':
+     traceStages.has('worker-observer-installed')?'boot-observed':'worker-boot-not-observed-or-probe-missing';
+    console.log(JSON.stringify({phase,firstObservedGap,diagnosticState,expectTranslated:accept,servedSha256:served.at(-1),
      downloadSha256:sha(bytes),numPages:pdf.numPages,saveThroughReopenMs:Math.round(performance.now()-saveStarted),
      predicates,afterSaveCounts:stats,timeline}));
     assert.equal(pdf.numPages,1);
