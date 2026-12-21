@@ -1,0 +1,73 @@
+name: Read-only exact-artifact native Save diagnostic
+on:
+  push:
+    branches: [diag/x64-native-save-artifact]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  exact-native-save:
+    runs-on: macos-26-intel
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: df24c0e7cdea4c64ae2286045bc09f878dbbec14
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Attest same native desktop architecture and test revision
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 && "$(sw_vers -productVersion)" == 26.* ]]
+          node -e "if(process.platform!=='darwin'||process.arch!=='x64')process.exit(1)"
+          test "$(git rev-parse HEAD)" = df24c0e7cdea4c64ae2286045bc09f878dbbec14
+      - name: Verify original producer and ingest only allowlisted ZIP members
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pin=df24c0e7cdea4c64ae2286045bc09f878dbbec14
+          digest=c3f56c39c19d8dfdeb0475cf448c1e3f916b86d99e23b6b647e841b245378129
+          repo="repos/$GITHUB_REPOSITORY"
+          archive="$(mktemp "$RUNNER_TEMP/native-artifact.XXXXXX")"
+          trap 'rm -f "$archive"' EXIT
+          gh api "$repo/actions/runs/50851082814" | jq -e --arg sha "$pin" '.id==50851082814 and .head_sha==$sha and .event=="pull_request"' >/dev/null
+          gh api "$repo/actions/jobs/156947987950" | jq -e --arg sha "$pin" '.id==156947987950 and .run_id==50851082814 and .head_sha==$sha and .name=="Build pinned HTML once" and .conclusion=="success"' >/dev/null
+          gh api "$repo/actions/artifacts/17459747776" | jq -e --arg sha "$pin" --arg digest "sha256:$digest" '.id==17459747776 and .name=="offline-html" and .digest==$digest and .expired==false and .workflow_run.id==50851082814 and .workflow_run.head_sha==$sha' >/dev/null
+          gh api "$repo/actions/artifacts/17459747776/zip" > "$archive"
+          printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c -
+          python3 - "$archive" <<'PY'
+          import hashlib, pathlib, re, shutil, sys, zipfile
+          target = '維修手冊_離線翻譯.html'
+          root = pathlib.Path('dist')
+          root.mkdir()
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for name, cap in [('SHA256SUMS', 8192), (target, 256*1024*1024)]:
+                  choices = [x for x in z.infolist() if x.filename == name]
+                  if len(choices) != 1 or not 0 < choices[0].file_size <= cap:
+                      raise SystemExit('missing, duplicate or out-of-bounds allowlisted member')
+                  with z.open(choices[0]) as source, (root/name).open('xb') as output:
+                      shutil.copyfileobj(source, output)
+          manifest_path = root/'SHA256SUMS'
+          candidates = [line for line in manifest_path.read_text().splitlines() if line.endswith('  '+target)]
+          if len(candidates) != 1 or not re.fullmatch(r'[0-9a-f]{64}  '+re.escape(target), candidates[0]):
+              raise SystemExit('invalid producer manifest entry')
+          with (root/target).open('rb') as stream:
+              actual = hashlib.file_digest(stream, 'sha256').hexdigest()
+          if actual != candidates[0][:64]:
+              raise SystemExit('native Save HTML hash differs from producer manifest')
+          print(f'Pinned manifest sha256={hashlib.sha256(manifest_path.read_bytes()).hexdigest()}, exact HTML sha256={actual}')
+          PY
+      - name: Install pinned test deps and Chromium
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install chromium
+      - name: Run unchanged ordinary native Save and unsupported fallback fixture
+        timeout-minutes: 2
+        run: node test/native-worker-normal-package-browser.mjs
