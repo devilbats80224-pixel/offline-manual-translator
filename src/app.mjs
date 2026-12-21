@@ -1,3 +1,7 @@
+import {mountStorageManagement} from './storage-management.mjs';
+import {publicCatalogKey,publicManualHistoryKey} from './public-catalog.mjs';
+import {publicChemicalKey} from './public-chemical-identity.mjs';
+import {publicEvidenceKey,publicAcceptedEvidenceKey} from './public-excerpt-research.mjs';
 import {proposeNativePaperSafetyLabel} from './native-white-island.mjs';
 import {verifiedNativeMaintenanceObjective} from './native-contextual-heading.mjs';
 import {acceptsApprovedBrandText, approvedBrandTerm} from './approved-consumable-brands.mjs';
@@ -663,7 +667,7 @@ historyOption.checkbox.onchange=()=>{
  historyStatus(historyOption.checkbox.checked?'已開啟同一瀏覽器的自動翻譯紀錄。':'停止自動保存與自動套用；既有紀錄仍可查看或清除。');
 };
 $('history-clear').onclick=async()=>{
- if(!historyStore||!confirm('清除此瀏覽器的翻譯紀錄？不會刪除原檔、你自己的詞句，或網站內建的公開手冊譯文。'))return;
+ if(!historyStore||!confirm('清除這個瀏覽器的所有翻譯歷史及同檔快取？若已連接備份，也會同步刪除狀態，避免舊備份把紀錄還原。原檔、詞句及網站內建譯文不會被刪除。'))return;
  try{
   const snap=await historyStore.snapshot();
   await protectFolderDeletion({clearDocuments:true},()=>historyStore.clear({generation:snap.generation}));
@@ -2211,7 +2215,26 @@ $('workspace-open').onchange=async e=>{
   finally{loading=false;redraw();if($('status').dataset.bad!=='true')openPdfPreview(current,{automatic:true});}
 };
 if(memoryPending)memoryBootstrap=loadVettedMemory({retryOpening:true});
-if(!fullSopOffline)void memoryProtection();
+if(!fullSopOffline){
+ void memoryProtection();
+ $('storage-management').hidden=false;
+ mountStorageManagement({lookup:$,getStorage:()=>localStorage,origin:location.origin,
+  estimate:()=>navigator.storage?.estimate?.(),
+  folderName:async()=>{await folderBootstrap;return (await folderPref?.remembered())?.name??'';},
+  confirmAction:message=>confirm(message),busy:()=>loading||!!running,
+  groups:{'storage-repeat-size':[repeatKey],'storage-learning-size':[learningKey],'storage-catalog-size':[publicCatalogKey,publicManualHistoryKey,publicChemicalKey,publicEvidenceKey,publicAcceptedEvidenceKey]},
+  actions:{
+   cache:{target:'repeat-clear',status:'repeat-note'},
+   learning:{target:'learning-clear',status:'learning-storage',warning:'清除這個瀏覽器的待確認片段？已核准詞庫及翻譯歷史不受影響。'},
+   catalog:{target:'public-catalog-clear',status:'public-lookup-status',warning:'清除現有查證型錄及來源紀錄？網站內建的詞庫、你的核准詞句及翻譯歷史不受影響。'},
+   history:{target:'history-clear',status:'history-status'},
+   memory:{target:'memory-clear',status:'memory-status',warning:'清除你的詞句、自動補庫和自訂詞？會同時同步本機備份的刪除狀態，網站內建詞庫不受影響。'},
+   historySettings:{target:'history-enabled',navigate:true},
+   memorySettings:{target:'memory-enabled',navigate:true},
+   folder:{target:'folder-backup-pick',navigate:true}
+  }
+ });
+}
 status(__LITE__?'只用公司 Chrome 已備妥的英翻繁中。按「啟動翻譯」檢查。':'本檔已內嵌語言模型；不用連網下載。按「啟動翻譯」。');redraw();
 
 const surprise=$('title-surprise'),surpriseTrigger=$('title-surprise-trigger'),surpriseImage=$('title-surprise-image');

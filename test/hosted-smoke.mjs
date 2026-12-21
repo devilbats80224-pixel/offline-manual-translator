@@ -55,6 +55,40 @@ const select=async(page,name,input)=>{
 try{
  let page=await reopen();
  assert.equal(await page.evaluate(()=>isSecureContext),true,'Loopback test must run in a trustworthy web origin');
+ await phase.during('storage-panel-exact-cache-isolation',async()=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(async()=>{
+   localStorage.setItem('paperflow.private-repeat.v1','fixture-cache');
+   localStorage.setItem('sop-recent','fixture-other-site');
+   const open=indexedDB.open('sop-storage-panel-proof',1);
+   await new Promise((resolve,reject)=>{
+    open.onupgradeneeded=()=>open.result.createObjectStore('check').put('protected','value');
+    open.onsuccess=()=>{open.result.close();resolve();};open.onerror=()=>reject(open.error);
+   });
+  });
+  await page.locator('#storage-management > summary').click();
+  assert.match(await page.locator('#storage-repeat-size').textContent(),/13 B/u);
+  await page.locator('[data-storage-action="cache"]').click();
+  assert.match(await page.locator('#storage-result').textContent(),/已清除/u);
+  assert.equal(await page.evaluate(async()=>{
+   if(localStorage.getItem('paperflow.private-repeat.v1')!==null||localStorage.getItem('sop-recent')!=='fixture-other-site')return false;
+   const open=indexedDB.open('sop-storage-panel-proof',1);
+   return new Promise((resolve,reject)=>{
+    open.onsuccess=()=>{
+     const db=open.result;try{
+      const tx=db.transaction('check','readonly');const get=tx.objectStore('check').get('value');
+      tx.oncomplete=()=>{db.close();resolve(get.result==='protected');};
+      tx.onerror=()=>{db.close();reject(tx.error);};
+     }catch(e){db.close();reject(e);}
+    };open.onerror=()=>reject(open.error);
+   });
+  }),true,'clearing translator cache must not touch same-origin SOP records');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await page.locator('[data-storage-action="memory"]').click();
+  await page.locator('#storage-management > summary').click();
+  await page.evaluate(()=>localStorage.removeItem('sop-recent'));
+  await page.setViewportSize({width:1280,height:720});
+ });
  // This fixture owns the legacy three-file optional cache. The exact packed
  // durable-history fixture independently tests the default-on history path.
  await page.locator('#history-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
