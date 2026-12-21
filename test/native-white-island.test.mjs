@@ -65,3 +65,26 @@ test('a single safety-only paper proof remains available after five generic labe
  for(let i=0;i<5;i++)assert.equal(second.take(false),true);
  assert.equal(second.take(false),false);
 });
+test('only a safety heading can bind a proved single black Artifact show with a unit font matrix',()=>{
+ const ops={...OPS,beginMarkedContentProps:21,endMarkedContent:22,dependency:23,setCharSpacing:24,save:25,restore:26,transform:27,paintFormXObjectBegin:28,paintFormXObjectEnd:29};
+ const reading='注意（CAUTION）';
+ const caution={...item,str:'CAUTION'};
+ const seq=['beginText','beginMarkedContentProps','setFillRGBColor','dependency','setFont','setCharSpacing','setTextMatrix','showText','endMarkedContent','endText'];
+ const a=[null,['Artifact',null],['#000000'],['f1'],['f1',1],[-.0002],[Float32Array.of(11,0,0,11,109,327)],[[...caution.str].map(unicode=>({unicode}))],null,null];
+ const source={fnArray:seq.map(v=>ops[v]),argsArray:a};
+ const accepts=(v=source,options={reading},i=[caution])=>island.nativeBlackLabelOp(caution.str,b,i,v,ops,options);
+ const changeArg=(index,arg)=>({...source,argsArray:a.map((v,i)=>i===index?arg:v)});
+ assert.equal(accepts(),7);
+ assert.equal(accepts(changeArg(1,['Artifact',undefined])),7);
+ assert.equal(accepts(source,{}),null);
+ assert.equal(accepts(changeArg(1,['Span',null])),null);
+ assert.equal(accepts(changeArg(2,['#222222'])),null);
+ assert.equal(accepts(changeArg(3,['wrong'])),null);
+ assert.equal(accepts(changeArg(4,['f1',2])),null);
+ assert.equal(accepts(changeArg(5,[.1])),null);
+ assert.equal(accepts(changeArg(6,[Float32Array.of(11,0,0,11,109,328)])),null);
+ assert.equal(accepts({...source,fnArray:[ops.setTextRenderingMode,...source.fnArray],argsArray:[[1],...a]}),null);
+ assert.equal(accepts({...source,fnArray:[ops.transform,...source.fnArray],argsArray:[[1,0,0,1,4,0],...a]}),null);
+ assert.equal(accepts({...source,fnArray:[...source.fnArray,...source.fnArray],argsArray:[...a,...a]}),null);
+ assert.equal(accepts(source,{reading},[caution,caution]),null);
+});

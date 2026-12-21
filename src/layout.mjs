@@ -1028,7 +1028,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest){
               !/^\p{Script=Han}+$/u.test(t.tr)))||!/^[A-Za-z]{3,24}$/u.test(t.orig)||(originalPage.rotate??0)!==0)return false;
           const b=t.boxes[0];
           nativeLabelItems??=(await originalPage.getTextContent()).items;
-          const only=nativeBlackLabelOp(t.orig,b,nativeLabelItems,opList,pdfjs.OPS);
+          const only=nativeBlackLabelOp(t.orig,b,nativeLabelItems,opList,pdfjs.OPS,safetyInput);
           if(only===null)return false;
           if(!whiteLabelBudget.take(safetyOnly))return false;
           const pageProof=await getPageProof();if(!pageProof)return false;
