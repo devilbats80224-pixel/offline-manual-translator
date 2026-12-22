@@ -6,7 +6,8 @@ import {readFile,stat} from 'node:fs/promises';
 import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {publisherDocumentsForShard} from './publisher-save-shards.mjs';\nimport {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
+import {publisherDocumentsForShard} from './publisher-save-shards.mjs';
+import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
 import {publisherDomWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
 
 // Official public catalog URLs and independent source-digest pins. The
@@ -279,6 +280,7 @@ try{
 function report(id,stage,error){
  // Never serialize Playwright assertions, contents, screenshots or PDF bytes.
  const code=knownFailures.test(error.message)?error.message:error.name==='TimeoutError'?'bounded-timeout':'bounded-step-rejection';
- const source=publicAcquisitionFailure(error);\n console.error(JSON.stringify({id,stage,expected:'verified',actual:source?'publisher source acquisition rejected':code,...source}));
+ const source=publicAcquisitionFailure(error);
+ console.error(JSON.stringify({id,stage,expected:'verified',actual:source?'publisher source acquisition rejected':code,...source}));
 }
 function known(){return /^(?:source page count differs|source region literal missing|page count or dimensions changed|no unchanged independent numeric sibling|native searchable Chinese, removed original or preserved literal missing at region \d+|preview plate missing or wrong dimensions|original-position preview pixels unchanged|original plate dimensions changed|independent renderer lacks replacement ink at region \d+|displayed numeric sibling changed|candidate attempted unexpected document egress|output not a distinct PDF|publisher fetch status\/type|publisher source digest differs|served candidate SHA differs|independent Poppler reopen or render failed)$/u;}

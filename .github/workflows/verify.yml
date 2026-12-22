@@ -532,6 +532,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - run: node --check test/public-publisher-save-browser.mjs
       - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v4
         with:

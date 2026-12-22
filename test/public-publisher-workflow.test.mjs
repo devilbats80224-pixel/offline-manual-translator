@@ -4,6 +4,7 @@ import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 const original=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
 function gate(workflow){
  const [,job]=workflow.split(/^  offline-regression:\s*$/mu);
@@ -103,4 +104,13 @@ test('publisher shards run the exact seven sources and 12 targets without extra 
  const probe=readFileSync(new URL('./public-publisher-save-browser.mjs',import.meta.url),'utf8');
  assert.match(probe,/publisherDocumentsForShard\(documents,process\.argv\[2\]\)/u);
  assert.match(probe,/waitForFunction\(\(\)=>document\.getElementById\('save'\)\?\.disabled===false,null,\{timeout:125000\}\)/u);
+});
+
+test('the actual ordinary publisher harness and its imports compile before provisioning a browser',()=>{
+ for(const file of ['public-publisher-save-browser.mjs','publisher-source.mjs','publisher-save-shards.mjs','publisher-stage-witness.mjs']){
+  const script=new URL('./'+file,import.meta.url);
+  const result=spawnSync(process.execPath,['--check',fileURLToPath(script)],{encoding:'utf8',timeout:3000});
+  assert.equal(result.status,0,result.stderr);
+ }
+ assert.match(original,/^      - run: node --check test\/public-publisher-save-browser\.mjs$/mu);
 });
