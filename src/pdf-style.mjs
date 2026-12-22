@@ -89,7 +89,14 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
    v.weight+=(part.text.match(/[\p{L}\d]/gu)??[]).length;weight.set(key,v);
  }
  const choices=[...weight.values()].sort((a,b)=>b.weight-a.weight).map(x=>x.style);
+ const sourceRuns=clean.map(r=>r.text.trim()).join(' ');
+ const maker=singleLine?sourceRuns.match(/^Follow (?:proper|appropriate) tool recovery guidelines as (?:outlined|specified) by (LAM Research Corporation)\.?$/iu)?.[1]:null;
+ const exactRecovery=Boolean(maker&&translation==='請依照 '+maker+' 所列的正確設備復機指引操作。');
  function options(text){
+   // Only a single known source phrase inside the exact OEM reference may
+   // carry its original emphasis. The painter still independently checks ink,
+   // backdrop, fill/fit and source geometry.
+   if(exactRecovery&&/^tool recovery$/iu.test(text))return ['設備復機'];
    if(feedControl&&text===feedControl)return [feedControl];
    const limit=text.match(/^do not use more than\s+([1-9]\d{0,2})\s+UltraSOLV®?\s+Foam Wipers?$/iu);
    const keptLimit=translation.match(/^(無塵泡棉擦拭片（UltraSOLV®?\s+Foam Wipers?）不得超過\s+(\d{1,3})\s+片)(?=（見圖|\s*。?$)/iu);
@@ -117,7 +124,7 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
    group.push(r);repeatedIds.set(code,group);
  }
  const idCount=(text,code)=>[...text.matchAll(new RegExp('(?<![A-Za-z0-9_-])'+code+'(?![A-Za-z0-9_-])','gu'))].length;
- const sourceRuns=clean.map(r=>r.text.trim()).join(' ');
+
  for(const base of choices){
    const spans=[];
    let known=true;

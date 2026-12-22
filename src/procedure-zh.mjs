@@ -48,10 +48,27 @@ export function readCassetteFeedLimit(source,context){
  return {text:m[1].toUpperCase()+' 指令只會阻止'+part+'晶圓從進料晶圓匣送入'+target+'處理。',
     caution:true,review:printed,verifiedProcedure:true,...(printed?{issue:'corroborated-printed-form-for-from'}:{})};
 }
+// These operation roles are not interchangeable: blanket wiping, rewetting
+// the sponge, wiping a measured area, and scrubbing existing residue.
+function dampBufferLidProcedure(input){
+ const sponge=brand=>brand+' 無塵清潔海綿',lid='緩衝區上蓋';
+ let m=input.match(/^using (?:the|a) dampened (UltraSOLV[®™]?) sponge,? wipe down all areas throughout (?:the )?buffer lid$/iu);
+ if(m)return '用沾濕的 '+sponge(m[1])+'擦拭'+lid+'的所有區域。';
+ m=input.match(/^continue to re-soak and dampen the (UltraSOLV[®™]?) sponge as (?:necessary|needed)$/iu);
+ if(m)return '視需要再次浸泡並沾濕 '+sponge(m[1])+'。';
+ m=input.match(/^with a dampened (UltraSOLV[®™]?) sponge,? wipe a ([1-9][0-9]?(?:”|″|")) to ([1-9][0-9]?(?:”|″|")) scrubbing area on the buffer lid$/iu);
+ if(m&&m[2].slice(-1)===m[3].slice(-1)&&parseInt(m[2],10)<=parseInt(m[3],10))
+   return '用沾濕的 '+m[1].replace(/®$/u,'')+' 無塵海綿擦拭'+lid+' '+m[2]+' 到 '+m[3]+' 刷洗區。';
+ m=input.match(/^using (?:the|a) dampened ([1-9][0-9]{1,3} Grit) (Diamond ScrubPAD[®™]?), scrub deposition from (?:the )?moistened area on (?:the )?buffer lid [(]See Fig[.]? ([1-9][0-9]{0,2}[a-z]?)[)]$/iu);
+ if(m)return '用沾濕的 '+m[1]+' 鑽石研磨墊（'+m[2]+'）刷除'+lid+'已沾濕區域的沉積物（見圖 '+m[3]+'）。';
+ return null;
+}
 export function readProcedureZh(text) {
  const verified=readVerifiedCleaningClause(text)??readAbrasiveResidueProcedure(text);
  if(verified)return verified;
  const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const dampened=dampBufferLidProcedure(input);
+ if(dampened)return dampened;
  // "Recipe" in exact controller/menu clauses is a machine program, not a food recipe.
  const [,step,clause]=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?(.+)$/u)??[];
  if(clause){
