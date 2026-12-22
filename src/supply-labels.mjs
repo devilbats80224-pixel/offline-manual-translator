@@ -308,6 +308,32 @@ function captionTarget(raw){
 // may be inferred. Keep any printed brand and mark exactly as captured.
 export function readComparisonFigureCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ // Source-addressed photo descriptions. Keep observation vs. motion and
+ // water vs. IPA separate, and never infer a wet tool from a static label.
+ const sponge=t.match(/^(UltraSOLV[®™]?) sponge (wiped away loosened deposition|removing scrubbed deposition from e-chuck|pre-wiping the hot plate|wiping deposition from chamber)$/iu);
+ if(sponge){
+  const tool=sponge[1]+' 無塵清潔海綿';
+  const role=sponge[2].toLowerCase();
+  if(role==='wiped away loosened deposition')return '已用 '+tool+'擦掉鬆脫的沉積物。';
+  if(role==='removing scrubbed deposition from e-chuck')return '用 '+tool+'擦除靜電吸盤（e-chuck）上已刷鬆的沉積物。';
+  if(role==='pre-wiping the hot plate')return '用 '+tool+'先擦拭熱板。';
+  return '用 '+tool+'擦除 Chamber 內的沉積物。';
+ }
+ const swab=t.match(/^(UltraSOLV[®™]?) swabs? (cleaning stepper motor seals|wiping guide pins)$/iu);
+ if(swab)return '用 '+swab[1]+' 無塵清潔棉棒'+(swab[2].toLowerCase()==='wiping guide pins'?'擦拭導銷。':'清潔步進馬達的密封件。');
+ const immersed=t.match(/^((?:HT\d{4,8}(?:-\d+)? )?UltraSOLV[®™]?) sponge and ((?:Diamond )?ScrubPAD[®™]?) (in DI water|in container of DI water|into container of DI(?: water)?)$/iu);
+ if(immersed){
+  const pair=immersed[1]+' 無塵清潔海綿和 '+immersed[2]+(/^Diamond /iu.test(immersed[2])?' 鑽石研磨墊':' 研磨墊');
+  const role=immersed[3].toLowerCase();
+  if(role.startsWith('into '))return '將 '+pair+'放入盛有去離子水的容器。';
+  return (role==='in di water'?'放在去離子水中的 ':'放在盛有去離子水的容器中的 ')+pair+'。';
+ }
+ const aperture=t.match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraSWAB[®™]?) clearing out openings on heater plate$/iu);
+ if(aperture)return '用 '+aperture[1]+' 清潔棉棒清除加熱板開口內的殘留物。';
+ const final=t.match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraWIPE[®™]?) performing final wipe on all chamber parts$/iu);
+ if(final)return '用 '+final[1]+' 高纖無塵布最後擦拭一遍 Chamber 的所有零件。';
+ const alcohol=t.match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? (?:Foamtec International )?MiraWIPE[®™]?) with (IPA)$/iu);
+ if(alcohol)return '搭配 '+alcohol[2]+' 使用的 '+alcohol[1]+' 高纖無塵布。';
  const along=t.match(/^pull (?:the )?(ScrubPAD[®™]?) across (?:(?:an?|the) )?(damp )?(UltraSOLV[®™]?) sponge$/iu);
  if(along)return '把清潔研磨墊（'+along[1]+'）沿著'+(along[2]?'沾濕的 ':' ')+along[3]+' 無塵清潔海綿'+(along[2]?'表面':'的表面')+'拉過。';
  const wiping=t.match(/^dampened (UltraSOLV[®™]?) sponge wiping off deposition$/iu);

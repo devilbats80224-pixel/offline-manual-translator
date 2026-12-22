@@ -108,3 +108,38 @@ test('exact procedure variants do not infer waste handling, change the liquid or
   assert.doesNotMatch(out.text,/收進有害廢棄物容器|在刷洗區域變乾前|沿單一方向擦過無塵清潔海綿/u);
  }
 });
+
+test('supply photo captions keep tool, surface, completed state, liquid and SKU without inference',async()=>{
+ const rows=[
+  ['UltraSOLV™ Sponge wiped away loosened deposition','已用 UltraSOLV™ 無塵清潔海綿擦掉鬆脫的沉積物'],
+  ['UltraSOLV™ Sponge removing scrubbed deposition from e-chuck','用 UltraSOLV™ 無塵清潔海綿擦除靜電吸盤（e-chuck）上已刷鬆的沉積物'],
+  ['UltraSOLV™ Sponge pre-wiping the hot plate','用 UltraSOLV™ 無塵清潔海綿先擦拭熱板'],
+  ['UltraSOLV™ Sponge wiping deposition from chamber','用 UltraSOLV™ 無塵清潔海綿擦除 Chamber 內的沉積物'],
+  ['UltraSOLV™ Swab cleaning stepper motor seals','用 UltraSOLV™ 無塵清潔棉棒清潔步進馬達的密封件'],
+  ['UltraSOLV™ Swabs wiping guide pins','用 UltraSOLV™ 無塵清潔棉棒擦拭導銷'],
+  ['UltraSOLV™ Sponge and ScrubPAD™ in DI water','放在去離子水中的 UltraSOLV™ 無塵清潔海綿和 ScrubPAD™ 研磨墊'],
+  ['UltraSOLV™ Sponge and ScrubPAD™ into container of DI','將 UltraSOLV™ 無塵清潔海綿和 ScrubPAD™ 研磨墊放入盛有去離子水的容器'],
+  ['HT9871 UltraSOLV™ Sponge and Diamond ScrubPAD™ in container of DI water','放在盛有去離子水的容器中的 HT9871 UltraSOLV™ 無塵清潔海綿和 Diamond ScrubPAD™ 鑽石研磨墊'],
+  ['HT9872FC MiraSWAB™ clearing out openings on heater plate','用 HT9872FC MiraSWAB™ 清潔棉棒清除加熱板開口內的殘留物'],
+  ['HT9873S MiraWIPE™ performing final wipe on all chamber parts','用 HT9873S MiraWIPE™ 高纖無塵布最後擦拭一遍 Chamber 的所有零件'],
+  ['HT9874S Foamtec International MiraWIPE™ with IPA','搭配 IPA 使用的 HT9874S Foamtec International MiraWIPE™ 高纖無塵布'],
+ ];
+ for(const [caption,want] of rows){
+  const result=await renderText('Fig 77b: '+caption,terms,()=>{throw Error('source role must not invoke model');},{maintenanceContext:true});
+  assert.equal(result.text,'圖 77b：'+want+'。',caption);
+  assert.equal(result.review,false);
+ }
+});
+
+test('source role only: no inferred wetness, liquid, speed, new surface or negated action',async()=>{
+ const {readComparisonFigureCaption}=await import('../src/supply-labels.mjs');
+ for(const s of [
+  'UltraSOLV Sponge did not wipe away loosened deposition',
+  'UltraSOLV Sponge removing scrubbed deposition from witness coupon',
+  'UltraSOLV Swab cleaning guide pins at 400 rpm',
+  'UltraSOLV Sponge and ScrubPAD in tap water',
+  'UltraSOLV Sponge and ScrubPAD removed from container of DI',
+  'HT9874S MiraWIPE with acetone',
+  'HT9873S MiraWIPE performing final wipe on some chamber parts',
+ ])assert.equal(readComparisonFigureCaption(s),null,s);
+});
