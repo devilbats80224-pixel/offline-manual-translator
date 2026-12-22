@@ -164,3 +164,34 @@ test('wafer transfer illustrations distinguish equipment, guard, observation, in
   'HT1716 UltraSOLV 12” Swab inspecting wafer contact points on PRA Robot',
  ])assert.equal(read(wrong),null);
 });
+
+test('maintenance photo captions preserve cover, sequence, placement side, and target distinctions',async()=>{
+ const {readComparisonFigureCaption:read}=await import('../src/supply-labels.mjs');
+ const cases=[
+  ['Clean room plastic covering HDP Process Chamber',/無塵室用塑膠膜覆蓋.*HDP 製程 Chamber/u],
+  ['Replacing cool ring in Degas Chamber',/更換 Degas Chamber 內的冷卻環/u],
+  ['Foamtec International products used for FINAL WIPE PROCEDURE',/最後一道擦拭.*Foamtec International/u],
+  ['Show the overview of the chamber before remove the RPS unit.',/拆下 RPS 單元前.*Chamber 全貌/u],
+  ['Noted areas of deposition build-up',/標示出沉積物堆積的區域/u],
+  ['Continuing SCRUB – WIPE – RINSE procedure on remaining Oxide ETCH Chamber parts',/其餘零件依序刷洗、擦拭、沖洗/u],
+  ['Performing final wipe of LAM Oxide Chamber',/LAM 氧化物 Chamber.*最後一道擦拭/u],
+  ['Hot plate placed on top of Foam CushionPAD',/熱板已放在 Foam CushionPAD.*上/u],
+  ['Tip of FTPEN-1 scrubbing off buildup from hard to reach areas',/FTPEN-1.*刷除不易碰到處.*堆積物/u],
+  ['LAM POLY ETCH Chamber with PM parts',/LAM POLY ETCH Chamber.*定期保養.*零件/u],
+  ['Removing hardware to open top portion of process chamber',/拆下相關零件.*打開製程 Chamber 的上半部/u],
+  ['ScrubPAD attached to second rounded head',/ScrubPAD.*裝在第二個圓頭/u],
+  ['ScrubPAD scrubbing inside of VAT valve',/ScrubPAD.*刷洗 VAT 閥內部/u],
+  ['Scrub off deposition using Diamond ScrubPAD',/Diamond ScrubPAD.*刷除沉積物/u],
+ ];
+ for(const [s,v]of cases)assert.match(read(s)??'',v,s);
+ for(const s of [
+  'Clean room plastic removed from HDP Process Chamber',
+  'Show the overview of the chamber after remove the RPS unit.',
+  'Continuing WIPE – SCRUB – RINSE procedure on remaining Oxide ETCH Chamber parts',
+  'Performing initial wipe of LAM Oxide Chamber',
+  'Hot plate placed underneath Foam CushionPAD',
+  'Removing hardware to open bottom portion of process chamber',
+  'ScrubPAD attached to second flat head',
+  'ScrubPAD scrubbing outside of VAT valve',
+ ])assert.equal(read(s),null,s);
+});

@@ -449,6 +449,34 @@ export function readComparisonFigureCaption(raw){
  if(observedParticles)return '廠內原有的擦拭布擦完後，再用 '+observedParticles[1]+' '+observedParticles[2]+' 高纖無塵布擦下的微粒。';
  const process=readProcessFigureRoles(t);
  if(process)return process;
+ // Maintenance photo roles: keep the pictured order, part, and position.
+ const covering=t.match(/^clean room plastic covering (HDP) process chamber$/iu);
+ if(covering)return '以無塵室用塑膠膜覆蓋 '+covering[1]+' 製程 Chamber。';
+ const coolRing=t.match(/^replacing cool ring in (Degas) chamber$/iu);
+ if(coolRing)return '更換 '+coolRing[1]+' Chamber 內的冷卻環。';
+ const finalSupplies=t.match(/^(Foamtec International) products used for final wipe procedure$/iu);
+ if(finalSupplies)return '最後一道擦拭所用的 '+finalSupplies[1]+' 產品。';
+ const beforeRemoval=t.match(/^show the overview of the chamber before remov(?:e|ing) the (RPS) unit$/iu);
+ if(beforeRemoval)return '拆下 '+beforeRemoval[1]+' 單元前的 Chamber 全貌。';
+ if(/^noted areas of deposition build-up$/iu.test(t))return '圖中標示出沉積物堆積的區域。';
+ if(/^continuing scrub\s*[–—-]\s*wipe\s*[–—-]\s*rinse procedure on remaining oxide etch chamber parts$/iu.test(t))
+  return '繼續對氧化物蝕刻 Chamber 的其餘零件依序刷洗、擦拭、沖洗。';
+ const finalWipe=t.match(/^performing final wipe of (LAM) oxide chamber$/iu);
+ if(finalWipe)return '對 '+finalWipe[1]+' 氧化物 Chamber 做最後一道擦拭。';
+ const onPad=t.match(/^hot plate placed on top of (Foam CushionPAD[®™]?)$/iu);
+ if(onPad)return '熱板已放在 '+onPad[1]+' 緩衝墊上。';
+ const buildupPen=t.match(/^tip of (FTPEN-\d{1,3}) scrubbing off buildup from hard to reach areas$/iu);
+ if(buildupPen)return '用 '+buildupPen[1]+' 的尖端刷除不易碰到處的堆積物。';
+ const pmParts=t.match(/^(LAM (?:POLY|OXIDE) ETCH) chamber with PM parts$/iu);
+ if(pmParts)return pmParts[1]+' Chamber 與定期保養用零件。';
+ if(/^removing hardware to open top portion of process chamber$/iu.test(t))
+  return '拆下相關零件，以便打開製程 Chamber 的上半部。';
+ const secondHead=t.match(/^(ScrubPAD[®™]?) attached to second rounded head$/iu);
+ if(secondHead)return secondHead[1]+' 研磨墊裝在第二個圓頭上。';
+ const scrubInsideValve=t.match(/^(ScrubPAD[®™]?) scrubbing inside of (VAT) valve$/iu);
+ if(scrubInsideValve)return '用 '+scrubInsideValve[1]+' 研磨墊刷洗 '+scrubInsideValve[2]+' 閥內部。';
+ const scrubDeposition=t.match(/^scrub off deposition using (Diamond ScrubPAD[®™]?)$/iu);
+ if(scrubDeposition)return '用鑽石研磨墊（'+scrubDeposition[1]+'）刷除沉積物。';
  // Wafer-handling photo labels: retain device and measurement literals;
  // a protection/location label is not a maintenance instruction.
  const photoResist=t.match(/^dry photo resist flakes that need to be cleaned using (MiraWIPE[®™]?)$/iu);
