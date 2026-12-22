@@ -220,9 +220,14 @@ function readFirstUserFullCycle(source,nativePageLines){
   if(page.filter(s=>first.test(s)).length!==1||[reason,menu,commands].some(role=>page.filter(s=>s===role).length!==1))return null;
   const start=page.findIndex(s=>first.test(s));
   if(page[start+1]!==reason||page[start+2]!==menu||page[start+3]!==commands)return null;
-  // Do not auto-apply an approved positive rendition where an adjacent
-  // command-level condition contradicts use of the printed controls.
-  if([page[start-1],page[start+4]].some(s=>/\b(?:do not|never|must not|should not)\b[^.]*\b(?:select Start|Full Shutdown|Full Startup|Shut-Down|Start-Up)\b/iu.test(s??'')))return null;
+  // The four adjoining roles are necessary, not sufficient. A second
+  // control or a permission/ordering condition in the immediately adjacent
+  // two units on either side must remain in ordinary contextual translation.
+  // Do not infer safety from the absence of a particular verb such as "select".
+  const adjacent=[...page.slice(Math.max(0,start-2),start),...page.slice(start+4,start+6)];
+  const extraControl=/\b(?:start(?:[- ]?up)?|re[- ]?start|reboot|shut[- ]?down)\b/iu;
+  const extraCondition=/\b(?:approv(?:al|ed)|permissions?|authori[sz](?:ation|ed)|sign[- ]?off|unless|only if|only after|(?:wait|not) until|before proceeding|(?:do|must|should) not proceed)\b/iu;
+  if(adjacent.some(s=>extraControl.test(s)||extraCondition.test(s)))return null;
   return [
     first.exec(page[start])[1]+' 第一位使用機台的人應先完整關機，再完整啟動，',
     '以清除系統中的錯誤。',

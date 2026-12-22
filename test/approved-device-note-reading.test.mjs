@@ -83,10 +83,38 @@ test('full reset labels require the complete adjacent first-user instruction bef
   [...lines.slice(0,3),'2-Start-Up (Full) and select Start 3-Shut-Down (Full) and select Start'],
   [lines[0],lines[1],lines[2],'Do not select Start.',lines[3]],
   ['Do not select Start.',...lines],
+  ['Do not press Start.',...lines],
+  ['Avoid selecting Start.',...lines],
+  ['Only press Start after approval.',...lines],
   [...lines,...lines],
  ]){
   const raw=context.at(-1);let calls=0;
   const r=await renderText(raw,terms,async s=>{calls++;return s;},{nativePageLines:context});
   assert.ok(calls>0,raw);assert.ok(r.review||r.untranslated,raw);
+ }
+});
+
+
+test('exact first-user reset retains ordinary Chinese when the physical page adds a nearby control alternative',async()=>{
+ const actualBefore=['6.1.2 In the service chase, make sure the vacuum is on.',
+  '6.1.3 Make sure that the computer is on the Main Menu, if not select 0 Exit. Do not exit from the Main Menu.'];
+ const group=['6.1.4 The first person to use the tool should do a Full Shutdown and then a Full Startup',
+  'to clear out any errors in the system.','1-Start-Up/ Shut-Down',
+  '3-Shut-Down (Full) and select Start 2-Start-Up (Full) and select Start'];
+ const actualAfter=['Unload','Load','Reticle'];
+ const source=group.at(-1);
+ const plain=await renderText(source,terms,()=>{throw Error('exact condition should be admitted');},{nativePageLines:[...actualBefore,...group,...actualAfter]});
+ assert.equal(plain.verifiedProcedure,true);
+ for(const neighbor of ['Do not press Start.','Avoid selecting Start.','Only press Start after approval.',
+  'Start may be pressed only after checking interlocks.','Approval is required.','Carry out a full shut down only with permission.',
+  'Permission from the supervisor is required before proceeding.','Press Start twice after the startup screen.']){
+  for(const nearby of [[...actualBefore,neighbor,...group,...actualAfter],
+    [...actualBefore,...group,neighbor,...actualAfter],[...actualBefore,...group,actualAfter[0],neighbor,...actualAfter.slice(1)]]){
+    let ordinary=0;
+    const chinese='選擇「3-Shut-Down (Full)」並按「Start」，再選擇「2-Start-Up (Full)」並按「Start」。';
+    const r=await renderText(source,terms,async()=>{ordinary++;return chinese;},{nativePageLines:nearby});
+    assert.ok(ordinary>0,neighbor);assert.notEqual(r.verifiedProcedure,true,neighbor);
+    assert.equal(r.text,chinese,neighbor);assert.notEqual(r.untranslated,true,neighbor);
+  }
  }
 });
