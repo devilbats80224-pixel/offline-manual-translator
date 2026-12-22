@@ -17,7 +17,7 @@ test('publisher stage report keeps only target page states, never text or reason
 
 test('reading witness distinguishes unchanged native line, translated match and image waiting without returning raw prose',async()=>{
  const contents=['• (2) AA300-8 sample part (5pc)','• (2) AA300-8 sample part (5pc)'];
- const ids={progress:{value:8,max:8,dataset:{prefetchedImage:'3',ocrLanes:'1'}},'ocr-progress':{value:3,max:8},'ocr-progress-row':{hidden:false},
+ const ids={progress:{value:8,max:8,dataset:{prefetchedImage:'3',ocrLanes:'1',ocrPhase0:'["image-crop",10,3,4,2,0]',ocrPhase1:'["private-unknown",0,0,0,0]'}},'ocr-progress':{value:3,max:8},'ocr-progress-row':{hidden:false},
   go:{disabled:true},stop:{disabled:false},save:{disabled:true},status:{dataset:{}},
   'pdf-compare-stage':{dataset:{ready:'true',imagesReady:'false'}}};
  const previous=globalThis.document;
@@ -30,6 +30,10 @@ test('reading witness distinguishes unchanged native line, translated match and 
   assert.equal(before.rows[0].sourceMatches,1);assert.equal(before.rows[0].inReading,false);
   assert.equal(before.rows[0].readingOriginalUnchanged,true);assert.equal(before.imageEmitted,3);
   assert.deepEqual([before.imageScanned,before.imageTranslated,before.imagePrefetched,before.ocrLanes],[3,1,3,1]);
+  assert.deepEqual(before.imageProducer?.map(({stage,page,crop,total,pixelCount})=>[stage,page,crop,total,pixelCount]),[['image-crop',10,3,4,2]]);
+  assert.equal(before.imageProducer[0].lane,0);
+  assert.ok(Number.isSafeInteger(before.imageProducer[0].ageMs));
+  assert.doesNotMatch(JSON.stringify(before),/private-unknown/);
   assert.equal(before.canSave,false);assert.equal(before.previewImagesReady,false);
   contents[1]='• (2) AA300-8 公用耗材 (5pc)';
   ids.progress.dataset.prefetchedImage='private raw string';

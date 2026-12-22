@@ -1343,6 +1343,7 @@ function redraw(){
     nativePreviousSelection?.doc?.cancelNativeWorkerReview?.();
     stopDocumentOCR(nativePreviousSelection);
     nativePreviousSelection=current;
+    delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;
   }
   publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();showCurrent();setButtons();
 }
@@ -1614,6 +1615,7 @@ async function runBatch(eligible){
     const last=j.doc.sections.length;
     const lanes=chooseImageLanes({pages:last-first+1,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
     $('progress').dataset.ocrLanes=String(lanes);
+    delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;
     await scanImageGroups((from,to,deliver,stopped,lane)=>scanImageRange(j,from,to,deliver,stopped,ocr,lane),{
       first,last,lanes,shouldStop:()=>ocr.signal.aborted,
       emit(index,data){
@@ -2073,9 +2075,14 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
  const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
  const recognize=(c,mode)=>ocr.recognize(lane,c,mode);
  const deliver=(page,record)=>{if(!stopped())return consume(page,record);};
- const run=(lo,hi)=>ocr.illustrations
-  ?ocr.illustrations.scan(lane,lo,hi,deliver,stopped,recognize)
-  :job.doc.scanIllustrations(recognize,lo,hi,deliver,stopped,{signal:ocr.signal});
+ const observe=(stage,page,crop=0,total=0,pixels=0)=>{
+  if(!stopped()&&current===job)$('progress').dataset['ocrPhase'+lane]=JSON.stringify([stage,page,crop,total,pixels,Math.floor(performance.now())]);
+ };
+ const run=(lo,hi)=>{
+  observe('source-open',lo);
+  return ocr.illustrations?ocr.illustrations.scan(lane,lo,hi,deliver,stopped,recognize,observe)
+   :job.doc.scanIllustrations(recognize,lo,hi,deliver,stopped,{signal:ocr.signal,observe});
+ };
  const reviewed=job.reviewedPhotoOnly;
  const wordmarks=job.reviewedWordmarks;
  if(!reusable&&!reviewed?.size&&!wordmarks?.size)return await run(first,last);

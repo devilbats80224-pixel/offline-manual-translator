@@ -342,28 +342,31 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       ()=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))}),
       scanIllustrationRange,signal,isCurrent);
   }
-  async function scanIllustrations(recognize,from,to,consume,shouldStop,{signal}={}){
+  async function scanIllustrations(recognize,from,to,consume,shouldStop,{signal,observe}={}){
     const session=openIllustrationSession(signal);
-    try{return await session.scan(0,from,to,consume,shouldStop,recognize);}
+    try{return await session.scan(0,from,to,consume,shouldStop,recognize,observe);}
     finally{await session.close();}
   }
-  async function scanIllustrationRange(d,from,to,consume,shouldStop,recognize,signal){
+  async function scanIllustrationRange(d,from,to,consume,shouldStop,recognize,signal,observe){
     const artwork=createOptionalPdfArtworkWait({signal,shouldStop});
     for(let index=from;index<=to;index++){
       if(shouldStop())break;
-      if(!illustratedPages.includes(index)){await consume(index,{labels:[],rejected:{},imageCount:0});continue;}
+      if(!illustratedPages.includes(index)){observe?.('ready',index);await consume(index,{labels:[],rejected:{},imageCount:0});continue;}
+      observe?.('page-open',index);
       const page=await d.getPage(index), base=page.getViewport({scale:1});
       const view=page.getViewport({scale:Math.min(2.5,2200/Math.max(base.width,base.height))});
       const rect=([l,bottom,r,t])=>{const [a,b]=view.convertToViewportPoint(l,bottom),[c,e]=view.convertToViewportPoint(r,t);return {x:Math.min(a,c),y:Math.min(b,e),w:Math.abs(c-a),h:Math.abs(e-b)};};
       const geometry=imageGeometry.get(index);
       const originals=geometry.raster;
       const imageRegions=originals.map(rect).filter(r=>r.w>=12&&r.h>=12);
-      if(!imageRegions.length){await consume(index,{labels:[],rejected:{},imageCount:0});page.cleanup();continue;}
+      if(!imageRegions.length){observe?.('ready',index);await consume(index,{labels:[],rejected:{},imageCount:0});page.cleanup();continue;}
       const textRegions=geometry.text.map(box=>rect(ocrTextBox(box)));
       const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
       try{
+        observe?.('render',index,0,0,canvas.width*canvas.height);
         await page.render({canvas,viewport:view,background:'white'}).promise;
         const settings={imageRegions,textRegions};
+        observe?.('whole-image',index,0,0,canvas.width*canvas.height);
         const rows=await recognize(canvas);
         const first=imageTextCandidates(rows,settings);
         const crops=[
@@ -372,7 +375,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         ];
         const crop=document.createElement('canvas');
         try{
-          for(const plan of crops){
+          for(const [i,plan] of crops.entries()){
             if(shouldStop())break;
             crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
             const ctx=crop.getContext('2d');
@@ -390,10 +393,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }
               ctx.putImageData(frame,0,0);
             }
+            observe?.(plan.mode===7?'suspect-crop':'image-crop',index,i+1,crops.length,crop.width*crop.height);
             rows.push(...projectOcrRows(await recognize(crop,plan.mode),plan));
           }
         }finally{crop.width=crop.height=0;}
         if(!shouldStop()){
+          observe?.('wordmark',index);
           const artworkCandidate=geometry.potentialWordmark?await pageRasterWordmark(page,await page.getOperatorList(),originals,geometry.text.map(previewTextBox),artwork).catch(()=>null):null;
           if(artwork.stopped())break;
           const nativeLogo=artworkCandidate?.approved?artworkCandidate:null;
@@ -423,13 +428,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const box=position(x.rect), eligible=originals.filter(([l,b,r,t])=>l<=box[0]+1&&b<=box[1]+1&&r>=box[2]-1&&t>=box[3]-1);
             return eligible.length===1?{...x,box,figure:eligible[0]}:x;
           });
+          observe?.('ready',index);
           await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length});
         }
       }finally{canvas.width=canvas.height=0;page.cleanup();}
     }
     // Release global page/image resources between bounded bands without
     // reopening the immutable PDF source or the OCR worker.
-    if(!shouldStop())await d.cleanup();
+    if(!shouldStop()){observe?.('band-cleanup',to);await d.cleanup();}
   }
   async function regionCanvas(pageNumber,box){
     const work=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});

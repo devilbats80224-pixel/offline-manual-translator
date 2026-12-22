@@ -108,3 +108,22 @@ test('a changed document identity cannot use a previous PDF source or open anoth
  await owner.close();
  assert.deepEqual([opens,scans,closes],[1,1,1]);
 });
+
+
+test('phase observation is sourced from the active scan and cannot reject an OCR page',async()=>{
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ const ctl=new AbortController(),phases=[],rows=[];
+ const owner=createDocumentIllustrationSession(()=>({promise:Promise.resolve({}),destroy(){}}),
+  async(_page,_lo,_hi,emit,_stop,_recognize,_signal,observe)=>{
+   observe('whole-image',3,0,0,1500);
+   emit(3,{labels:['kept']});
+   ctl.abort();
+   observe('image-crop',3,1,1,400);
+  },ctl.signal);
+ await assert.rejects(owner.scan(0,3,3,(_p,r)=>rows.push(r),()=>false,()=>[],(...args)=>{
+  phases.push(args);throw Error('Observer failure must not alter outputs');
+ }),{name:'AbortError'});
+ await owner.close();
+ assert.deepEqual(phases,[['whole-image',3,0,0,1500]]);
+ assert.deepEqual(rows,[{labels:['kept']}]);
+});
