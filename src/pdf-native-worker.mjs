@@ -37,23 +37,28 @@ self.onmessage=async({data,ports})=>{
  const reply=(value,transfer=[])=>{
   try{channel.postMessage(value,transfer);}finally{channel.close();}
  };
- const miss=()=>reply({kind:'no-op',version:build,nonce});
+ let scopedStage='worker-request',scopedIdentity;
+ const miss=()=>reply(scopedIdentity?{kind:'scoped-no-op',version:build,nonce,stage:scopedStage,...scopedIdentity}:
+  {kind:'no-op',version:build,nonce});
  try{
   if(!nonce||data.version!==build||typeof OffscreenCanvas!=='function')return miss();
   if(data.kind==='scoped-review'){
    const safe=boundedScopedSaveWorkerRequest(data,build);
    if(!safe||await hash(safe.source)!==safe.sourceSha)return miss();
+   scopedIdentity={sourceSha:safe.sourceSha,pageNumber:safe.scopedPage.pageNumber};
+   scopedStage='source-page';
    const open=(bytes,extra={})=>pdfjs.getDocument({...opts,...extra,data:bytes});
    const intent=safe.scopedPage,task=open(safe.source.slice());
    let targets;
    try{
     const page=await (await task.promise).getPage(intent.pageNumber);
     if(page.rotate||JSON.stringify(page.view)!==JSON.stringify(intent.view))return miss();
+    scopedStage='source-layout-bind';
     targets=bindScopedSavePage(intent,(await page.getTextContent()).items);
    }finally{await task.destroy();}
    if(!targets)return miss();
    const result=await prepareScopedNativePageReplacement({source:safe.source,sourceSha:safe.sourceSha,
-    pageNumber:intent.pageNumber,targets,open,OPS:pdfjs.OPS,createCanvas:makeCanvas});
+    pageNumber:intent.pageNumber,targets,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}});
    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,
     finalSha:result.binding.sha,pageNumber:intent.pageNumber,scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);

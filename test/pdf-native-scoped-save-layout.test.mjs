@@ -28,7 +28,7 @@ async function fixture(){
  return await doc.save({useObjectStreams:false});
 }
 
-test('normal Save activates one two-target source-owned page result over the branded worker boundary',async()=>{
+test('direct preview and normal Save reuse one verified two-target worker result',async()=>{
  const witnessed=[];
  const client=createNativePdfWorkerClient({version,start(){
   return {terminate(){},async postMessage(message){
@@ -50,9 +50,20 @@ test('normal Save activates one two-target source-owned page result over the bra
   document:{createElement(tag){assert.equal(tag,'canvas');return createCanvas(1,1);}}};
  globalThis.document=globalThis.window.document;
  const input=await fixture();
- const d=await openLayout(new File([input],'generated-two-captions.pdf'),undefined,{nativeReplacementProducer:client});
+ const d=await openLayout(new File([input],'generated-two-captions.pdf'),undefined,{nativeReplacementProducer:client,
+  nativeHostPreview:{open,review:()=>{throw Error('legacy fractional review should not run for the scoped caption');}}});
  try{
   for(const u of d.sections[0].units)u.tr=scopedNativeApprovedReading(u.orig)?.target??null;
+  const frame=await d.export([],[],1,[createCanvas(1,1),createCanvas(1,1)],{nativeScopedPreview:true});
+  assert.equal(frame.direct,true);
+  assert.equal(frame.layout.filter(r=>r.kind==='native-searchable-scoped-review').length,2);
+  assert.equal(frame.nativeRegion.placements.length,2);
+  assert.ok(frame.nativeRegion.placements.every(r=>r.boxes.length===1));
+  const sopCanvases=[createCanvas(1,1),null];
+  const sop=await d.export([],[],1,sopCanvases,{nativeScopedPreview:true,shouldStop:()=>false,allocateTarget:()=>createCanvas(1,1)});
+  assert.equal(sop.direct,true);
+  assert.equal(sop.layout.filter(r=>r.kind==='native-searchable-scoped-review').length,2);
+  assert.ok(sopCanvases[1]);
   const output=await d.export([],[],null,null,{nativeExplicitSave:true});
   assert.deepEqual(witnessed,['scoped-review']);
   const layout=output.layout.filter(r=>r.kind==='native-searchable-scoped-review');

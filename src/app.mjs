@@ -1283,7 +1283,7 @@ async function renderComparisonPage({preserveVisible=false}={}){
       setRegionMode(true);return;
     }
     const allocate=()=>[document.createElement('canvas'),document.createElement('canvas')];
-    const frame=j.reviewedAtlas?null:await getPdfDirectPreview(j,p,allocate).catch(()=>null);
+    const frame=j.reviewedAtlas?null:await getPdfDirectPreview(j,p,allocate,{nativeScopedPreview:!__LITE__}).catch(()=>null);
     if(ticket!==compareTicket||compareJob!==j)return;
     const cs=frame?.canvases??allocate();
     const pdf=j.reviewedAtlas?{laidOutPages:0}:frame?.pdf??await getPdfPreviewOutput(j,p);
@@ -1691,7 +1691,7 @@ if(fullSopOffline&&window.parent!==window&&fullSopParent(window.parent,location.
     send('render');
     const allocateTarget=()=>document.createElement('canvas');
     const frame=await getPdfDirectPreview(paintJob,page,()=>[allocateTarget(),hostNativeReproof?null:allocateTarget()],
-     {shouldStop:()=>ended,allocateTarget:hostNativeReproof?allocateTarget:null});
+     {shouldStop:()=>ended,allocateTarget:hostNativeReproof?allocateTarget:null,nativeScopedPreview:!__LITE__});
     if(ended)return;
     performance.mark('sop-page-focus:paint-settled');
     if(!frame?.pdf?.nativeRegion?.placements?.length){send('unavailable');return;}

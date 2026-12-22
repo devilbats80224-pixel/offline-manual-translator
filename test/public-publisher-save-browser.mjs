@@ -189,8 +189,14 @@ try{
       const [reportFile]=await Promise.all([page.waitForEvent('download',{timeout:4000}),page.locator('#layout-report').click({timeout:4000})]);
       try{
        const path=await reportFile.path();
-       const reported=(await stat(path)).size<=2*1024*1024?publisherLayoutWitness(JSON.parse(await readFile(path,'utf8')),p,witnesses):null;
-       console.log(JSON.stringify({id,stage:'ordinary layout report',available:reported!==null,placedState:reported}));
+       const report=(await stat(path)).size<=2*1024*1024?JSON.parse(await readFile(path,'utf8')):null;
+       const reported=report?publisherLayoutWitness(report,p,witnesses):null;
+       const stages=new Set(['layout-admission','worker-dispatch','request-admission','worker-request','worker-timeout',
+        'worker-reply-admission','source-page','source-layout-bind','typed-reading','source-omission','omission-raster',
+        'visible-paint','search-layer','independent-reopen','native-readback','pixel-proof','worker-verified','host-neighbor-pixels','verified']);
+       const native=(Array.isArray(report)?report:[]).filter(r=>r?.kind==='native-scoped-boundary'&&stages.has(r.stage)&&
+        [r.approved,r.matched].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=250)).map(r=>({stage:r.stage,approved:r.approved,matched:r.matched}));
+       console.log(JSON.stringify({id,stage:'ordinary layout report',available:reported!==null,placedState:reported,native}));
       }finally{await reportFile.delete();}
      }else console.log(JSON.stringify({id,stage:'ordinary layout report',available:false}));
     }catch{console.log(JSON.stringify({id,stage:'ordinary layout report',available:false}));}

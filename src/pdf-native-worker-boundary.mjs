@@ -2,6 +2,7 @@ import {liveNativeReviewDeadline,matchesNativeReviewDeadline} from './pdf-native
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 
+const scopedNoOpStages=new Set(['worker-request','source-page','source-layout-bind','typed-reading','source-omission','omission-raster','visible-paint','search-layer','independent-reopen','native-readback','pixel-proof']);
 const verifiedWorkerReplies=new WeakSet(),verifiedFractionalWires=new WeakMap(),workerProofOrigins=new WeakMap();
 export const nativeWorkerProofOrigin=receipt=>workerProofOrigins.get(receipt)??null;
 export const isNativeWorkerReceipt=value=>verifiedWorkerReplies.has(value);
@@ -107,10 +108,11 @@ export const nativePreviewWorkerStartFailed=Symbol("native preview worker start 
 export function createNativePdfWorkerClient({version,start,newChannel=()=>new MessageChannel(),deadline=9000}={}){
  let busy=false;
  return async input=>{
+  const reportScoped=code=>{if(input?.scopedPage&&typeof input.onStage==='function')try{input.onStage(code);}catch{}};
   const signal=input?.signal,originRemaining=liveNativeReviewDeadline(signal);
   if(signal?.aborted||busy||typeof start!=='function'||!integer(deadline,1,12_000)||!globalThis.crypto?.subtle)return null;
   let safe;try{safe=input?.scopedPage?boundedScopedSaveWorkerRequest(input,version):boundedNativeWorkerRequest(input,version);}catch{return null;}
-  if(!safe)return null;
+  if(!safe){reportScoped('request-admission');return null;}
   // Keep the same-origin host renderer identity solely in the private client
   // closure; functions and deadlines are never posted to the Worker.
   const renderer=input.hostRenderer;
@@ -133,7 +135,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      }
      resolve(value);
     };
-    timer=setTimeout(()=>done(null),deadline);
+    timer=setTimeout(()=>{reportScoped('worker-timeout');done(null);},deadline);
     signal?.addEventListener('abort',abort,{once:true});
     if(signal?.aborted){done(null);return;}
     try{
@@ -149,7 +151,11 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      receive.onmessage=async({data})=>{
       if(finished||seen)return;
       seen=true;
-      if(!matchReply(data,safe,nonce)){done(null);return;}
+      if(!matchReply(data,safe,nonce)){
+       const boundNoOp=safe.scopedPage&&data?.kind==='scoped-no-op'&&data.version===version&&data.nonce===nonce&&
+        data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&scopedNoOpStages.has(data.stage);
+       reportScoped(boundNoOp?data.stage:'worker-reply-admission');done(null);return;
+      }
       const snapshot=data.bytes.slice(),finalSha=data.finalSha;
       const fractional=safe.fractionalPreview?readFractionalReply(data.fractional,safe,finalSha):null;
       if(safe.fractionalPreview?!fractional:data.fractional!==undefined){done(null);return;}

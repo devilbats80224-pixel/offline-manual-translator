@@ -4,7 +4,7 @@ const point=x=>Number.isFinite(x)&&Math.abs(x)<16384;
 const refBox=b=>b&&[b.x,b.y,b.w,b.h].every(point)&&b.w>0&&b.h>0;
 const validView=v=>Array.isArray(v)&&v.length===4&&v.every(point)&&v[0]<v[2]&&v[1]<v[3];
 
-export function planScopedSavePages(sections){
+export function planScopedSavePages(sections,diagnostic){
  if(!Array.isArray(sections)||!sections.length||sections.length>24)return [];
  const plan=[];
  for(const s of sections){
@@ -14,7 +14,10 @@ export function planScopedSavePages(sections){
   for(const [rowIndex,u] of s.units.entries()){
    if(!Array.isArray(u.boxes)||!u.boxes.length||u.boxes.length>6||u.boxes.some(b=>!refBox(b)))continue;
    const approved=scopedNativeApprovedReading(u.orig,{compact:true});
-   if(!approved||!readScopedNativePlan({kind:approved.kind,source:u.orig,localized:u.tr}))continue;
+   if(!approved)continue;
+   if(diagnostic)diagnostic.approved++;
+   if(!readScopedNativePlan({kind:approved.kind,source:u.orig,localized:u.tr}))continue;
+   if(diagnostic)diagnostic.matched++;
    rows.push({rowIndex,kind:approved.kind,original:approved.original,localized:approved.target,
     current:u.tr,boxes:u.boxes.map(({x,y,w,h})=>({x,y,w,h}))});
   }
@@ -51,7 +54,7 @@ export function bindScopedSavePage(intent,items){
   const [parts]=matches,caption=kind==='caption',margin=caption?.26:.4;
   const scope=[Math.min(...parts.map(k=>k.transform[4]))-margin,
    Math.min(...parts.map(k=>k.transform[5]-k.height*(caption?.24:.22)))-margin,
-   Math.max(...parts.map(k=>k.transform[4]+k.width))+(caption?4.26:12.3),
+   Math.max(...parts.map(k=>k.transform[4]+k.width))+(caption?4.26:18.3),
    Math.max(...parts.map(k=>k.transform[5]+k.height*(caption?(boxes.length===1?1.05:.9):.88)))+(caption?.26:1.3)];
   const [l,b,r,h]=intent.view;
   if(scope[0]<l||scope[1]<b||scope[2]>r||scope[3]>h||scope[2]-scope[0]>650||scope[3]-scope[1]>100)return null;
@@ -114,4 +117,45 @@ export async function verifyScopedSaveAfterPaint({original,candidate,output,page
   return !signal?.aborted;
  }catch{return false;}
  finally{await Promise.allSettled([taskOriginal.destroy(),taskA.destroy(),taskB.destroy()]);}
+}
+
+
+// Independently validate the visible direct compare surfaces, then keep an
+// immutable scoped witness for any subsequent generic paint on that frame.
+export function scopedDirectCanvasWitness(before,after,scopes,viewport){
+ if(!before||!after||before.width!==after.width||before.height!==after.height||!Array.isArray(scopes)||!scopes.length)return null;
+ const w=before.width,h=before.height;
+ if(!w||!h||w*h>2_000_000)return null;
+ try{
+  const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  const source=read(before),candidate=read(after);
+  const ranges=scopes.map(scope=>{
+   const [x,y]=viewport.convertToViewportPoint(scope[0],scope[3]),[X,Y]=viewport.convertToViewportPoint(scope[2],scope[1]);
+   return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];
+  });
+  if(ranges.some(([a,b,c,d])=>a<0||b<0||c>w||d>h||a>=c||b>=d))return null;
+  const counts=ranges.map(()=>0),owned=new Uint8Array(w*h);
+  const different=(a,b,i)=>a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3];
+  for(let offset=0;offset<owned.length;offset++){
+   if(!different(source,candidate,offset*4))continue;
+   const x=offset%w,y=Math.floor(offset/w);
+   const owners=ranges.flatMap(([l,t,r,b],i)=>x>=l&&x<r&&y>=t&&y<b?[i]:[]);
+   if(!owners.length)return null;
+   for(const owner of owners)counts[owner]++;
+   owned[offset]=1;
+  }
+  if(counts.some(n=>n<20))return null;
+  return {ranges,check(){
+   const final=read(after);
+   for(const [l,t,r,b] of ranges)for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+    const at=y*w+x;
+    if(!different(candidate,final,at*4))continue;
+    if(y>=t+Math.ceil(3*viewport.scale))return false;
+    for(let v=Math.max(0,y-1);v<=Math.min(h-1,y+1);v++)
+     for(let u=Math.max(0,x-1);u<=Math.min(w-1,x+1);u++)
+      if(owned[v*w+u])return false;
+   }
+   return true;
+  }};
+ }catch{return null;}
 }

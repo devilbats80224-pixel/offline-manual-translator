@@ -64,34 +64,80 @@ function blankCaptionStart(frame,{x,y,size,scope}={}){
  return x+(occupied+2-left)/scale;
 }
 
+// Choose a small baseline adjustment before embedding a row if real
+// rasterized foreground would touch unrelated retained ink. The final PDF
+// must still independently satisfy the original strict blank-underlay proof.
+function quietMaterialTile(frames,createCanvas,tile,scope,width,height){
+ for(const frame of frames){
+  const [x,y]=frame.point(scope[0],scope[3]),[right,bottom]=frame.point(scope[0]+width,scope[3]-height);
+  const left=Math.floor(x),top=Math.floor(y),w=Math.ceil(right)-left,h=Math.ceil(bottom)-top;
+  if(w<1||h<1||left<0||top<0||left+w>frame.w||top+h>frame.h||w*h>300000)return false;
+  const mask=createCanvas(w,h);
+  try{
+   const g=mask.getContext('2d',{willReadFrequently:true});
+   g.drawImage(tile,x-left,y-top,right-x,bottom-y);
+   const data=g.getImageData(0,0,w,h).data;
+   for(let v=0;v<h;v++)for(let u=0;u<w;u++){
+    if(data[(v*w+u)*4+3]<2)continue;
+    // A one-pixel raster halo protects against the slightly different
+    // sample footprints of Canvas and independent PDF.js image decoding.
+    for(let yy=Math.max(0,v+top-1);yy<=Math.min(frame.h-1,v+top+1);yy++)
+     for(let xx=Math.max(0,u+left-1);xx<=Math.min(frame.w-1,u+left+1);xx++){
+      const source=(yy*frame.w+xx)*4;
+      if(Math.min(frame.pixels[source],frame.pixels[source+1],frame.pixels[source+2])<244)return false;
+     }
+   }
+  }finally{mask.width=mask.height=1;}
+ }
+ return true;
+}
+
 export async function prepareScopedNativeReplacement({kind,original,localized,scope,placement,...args}={}){
  const result=await prepareScopedNativePageReplacement({...args,targets:[{kind,original,localized,scope,placement}]});
  return result?{bytes:result.bytes,binding:{...result.binding,literals:result.binding.literals[0],
   changes:result.binding.changes.map(r=>({scale:r.scale,removed:r.removed[0],written:r.written[0],finalDelta:r.finalDelta[0]}))}}:null;
 }
 
-export async function prepareScopedNativePageReplacement({source,sourceSha,targets,pageNumber,open,OPS,createCanvas,signal}={}){
+export async function prepareScopedNativePageReplacement({source,sourceSha,targets,pageNumber,open,OPS,createCanvas,signal,onStage}={}){
  if(!Array.isArray(targets)||!targets.length||targets.length>4||typeof createCanvas!=='function'||signal?.aborted)return null;
  try{
+  onStage?.('typed-reading');
   const typed=targets.map(t=>readScopedNativePlan({kind:t?.kind,source:t?.original,localized:t?.localized}));
   if(typed.some(t=>!t))return null;
   const sealed=new Uint8Array(source),scopes=targets.map(t=>t.scope?.slice());
+  onStage?.('source-omission');
   const omission=await prepareSourceBoundPageOmission({source:sealed,sourceSha,open,OPS,pageNumber,
    targets:typed.map((t,i)=>({scope:scopes[i],original:t.original}))});
   if(!omission||signal?.aborted)return null;
   const scales=[1,1.5],readPage=b=>read(open,b,pageNumber,createCanvas,scales,signal);
+  onStage?.('omission-raster');
   const o=await readPage(omission.bytes);if(!o||signal?.aborted)return null;
-  const rows=typed.map((t,i)=>({box:scopes[i],localized:t.target,placement:targets[i].placement,createCanvas,
-   ...(t.kind==='caption'?{openPaper:geometry=>{const starts=o.renders.map(frame=>blankCaptionStart(frame,geometry));return starts.every(Number.isFinite)?Math.max(...starts):null;}}:{})}));
+  const a=await readPage(sealed);if(!a||a.pages!==o.pages||!same(a.view,o.view)||signal?.aborted)return null;
+  const removedAtScale=scales.map((_,i)=>scopedDelta(a.renders[i],o.renders[i],scopes));
+  if(removedAtScale.some(r=>!r))return null;
+  const variants=typed.some(t=>t.kind==='material')?[[0,0],[1.05,-1.05],[1.05,1.05],[2.1,-.55]]:[[0,0]];
+  materialFit:for(const [dx,dy] of variants){
+  if(signal?.aborted)return null;
+  const rows=typed.map((t,i)=>{
+   const placement=targets[i].placement,caption=t.kind==='caption';
+   return {box:scopes[i],localized:t.target,placement:caption?placement:{...placement,x:placement.x+dx,y:placement.y+dy},createCanvas,
+    ...(caption?{openPaper:geometry=>{const starts=o.renders.map(frame=>blankCaptionStart(frame,geometry));return starts.every(Number.isFinite)?Math.max(...starts):null;}}:
+     {quietPaper:(...args)=>quietMaterialTile(o.renders,createCanvas,...args)})};
+  });
+  onStage?.('visible-paint');
   const visible=await paintScopedPageCjkCandidate({rows,pageNumber,omissionPdf:omission.bytes,omissionSha:omission.binding.sha});
-  if(!visible||signal?.aborted)return null;
+  if(!visible)continue materialFit;
+  if(signal?.aborted)return null;
+  onStage?.('search-layer');
   const final=await appendScopedPageCarriers({rows:visible.rows,pageNumber,visiblePdf:visible.visiblePdf,visibleSha:await hash(visible.visiblePdf)});
   if(!final||signal?.aborted)return null;
   // Compare the four independent opens once per page, never patched rows
   // validated against a previous row's synthetic output.
-  const a=await readPage(sealed),v=await readPage(visible.visiblePdf),f=await readPage(final);
+  onStage?.('independent-reopen');
+  const v=await readPage(visible.visiblePdf),f=await readPage(final);
   if(!a||!o||!v||!f||signal?.aborted||
     [o,v,f].some(r=>r.pages!==a.pages||!same(r.view,a.view))||!same(o.items,v.items))return null;
+  onStage?.('native-readback');
   const rest=[],added=scopes.map(()=>[]);
   let next=0;
   for(const item of f.items){
@@ -109,13 +155,17 @@ export async function prepareScopedNativePageReplacement({source,sourceSha,targe
    entries.sort((a,b)=>Math.abs(a.y-b.y)<.1?a.x-b.x:b.y-a.y);
    if(flat(entries.map(row=>row.text).join(''))!==flat(typed[i].target))return null;
   }
+  onStage?.('pixel-proof');
   const changes=[];
   for(let i=0;i<scales.length;i++){
-   const removed=scopedDelta(a.renders[i],o.renders[i],scopes),written=scopedDelta(o.renders[i],v.renders[i],scopes,{blankOnly:true}),
+   const removed=removedAtScale[i],written=scopedDelta(o.renders[i],v.renders[i],scopes,{blankOnly:true}),
     finalDelta=scopedDelta(a.renders[i],f.renders[i],scopes);
-   if(!removed||!written||!finalDelta||!sameFrames(v.renders[i],f.renders[i]))return null;
+   if(!finalDelta||!sameFrames(v.renders[i],f.renders[i]))return null;
+   if(!written)continue materialFit;
    changes.push({scale:scales[i],removed,written,finalDelta});
   }
   return {bytes:final,binding:{...omission.binding,sha:await hash(final),changes,literals:typed.map(t=>t.literals)}};
+  }
+  return null;
  }catch{return null;}
 }

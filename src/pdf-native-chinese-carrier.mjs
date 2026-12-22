@@ -286,7 +286,7 @@ export function scopedCjkGlyphCoverage(createCanvas){
 
 // Use the same glyph geometry for ink and searchable advances. Line breaking
 // keeps the actual lexical tokens (IDs, decimals, Latin names) indivisible.
-async function prepareScopedNativePaint({box,localized,placement,createCanvas,openPaper}={}){
+async function prepareScopedNativePaint({box,localized,placement,createCanvas,openPaper,quietPaper}={}){
  if(!rect(box)||typeof createCanvas!=='function'||typeof localized!=='string'||localized.length>96||
     !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)))||!/\p{Script=Han}/u.test(localized))return null;
  const scope=box.slice(),{x,y,size}=placement??{};
@@ -307,12 +307,16 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
    const metrics=new Map([...new Set(localized)].map(ch=>[ch,c.measureText(ch).width/px]));
    if([...metrics.values()].some(n=>!Number.isFinite(n)||n<.11||n>1.8))return null;
    for(const leading of typeof openPaper==='function'?[1.07,1.15,1.23]:[1.07]){
-   const baseline=Math.min(y,scope[3]-point*.9-.2);
+   const offsets=typeof quietPaper==='function'?[[0,0],[0,-.5],[0,.5],[0,-1],[0,1],
+     [0,-1.5],[0,1.5],[.7,-.7],[.7,.7],[1.15,-1.15],[1.15,1.15]]:[[0,0]];
+   for(const [dx,shift] of offsets){
+   const origin=x+dx;
+   const baseline=Math.min(y+shift,scope[3]-point*.9-.2);
    const rows=[''],starts=[];
    const startFor=index=>{
     const base=baseline-index*point*leading;
     if(starts[index]===undefined)starts[index]=typeof openPaper==='function'?
-      openPaper({x,y:base,size:point,scope}):x;
+      openPaper({x:origin,y:base,size:point,scope}):origin;
     return starts[index];
    };
    const fits=(text,index)=>{
@@ -336,11 +340,18 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
     return base-m.actualBoundingBoxAscent<1||base+m.actualBoundingBoxDescent>height-1||
        line.y-point*.2<scope[1]||line.y+point*.9>scope[3];
    }))continue;
+   if(typeof quietPaper==='function'){
+    c.clearRect(0,0,width,height);
+    for(const line of lines)c.fillText(line.text,(line.x-scope[0])*opticalScale,(scope[3]-line.y)*opticalScale);
+    if(!quietPaper(canvas,scope,width/opticalScale,height/opticalScale))continue;
+   }
    layout={lines,size:point,measure:ch=>metrics.get(ch)};
    break attempts;
    }
+   }
   }
   if(!layout)return null;
+  c.clearRect(0,0,width,height);
   for(const line of layout.lines)c.fillText(line.text,(line.x-scope[0])*opticalScale,(scope[3]-line.y)*opticalScale);
   const pixels=c.getImageData(0,0,width,height).data;
   let l=width,r=-1,t=height,b=-1;

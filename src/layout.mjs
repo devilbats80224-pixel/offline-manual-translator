@@ -2,7 +2,7 @@ import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
-import {planScopedSavePages,verifyScopedSaveAfterPaint} from './pdf-native-scoped-layout.mjs';
+import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness} from './pdf-native-scoped-layout.mjs';
 import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
 import {pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
@@ -537,20 +537,36 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     if(result===nativePreviewWorkerStartFailed)return null;
     return attempt.signal.aborted?null:nativePageReviewFor(result,{sourceSha,sections,previewPage});
   }
-  async function checkedScopedSave(signal){
+  let lastScopedReview;
+  async function checkedScopedSave(signal,previewPage=null,diagnostic){
     if(signal?.aborted||typeof nativeReplacementProducer!=='function'||documentBuffer.byteLength>8*1024*1024)return null;
-    const pages=planScopedSavePages(sections);
+    const pages=planScopedSavePages(sections,diagnostic);
+    if(diagnostic)diagnostic.stage='layout-admission';
     // Each candidate is composed from the original page. Never assemble
     // multiple whole-document worker outputs by replacing prior evidence.
-    if(pages.length!==1)return null;
-    const scopedPage=pages[0],sourceSha=await digest;
+    if(previewPage===null&&pages.length!==1)return null;
+    const scopedPage=previewPage===null?pages[0]:pages.find(p=>p.pageNumber===previewPage);
+    if(!scopedPage)return null;
+    const sourceSha=await digest;
     if(!sourceSha||signal?.aborted)return null;
     try{
-      const receipt=await nativeReplacementProducer({source:new Uint8Array(documentBuffer.slice(0)),sourceSha,
-       scopedPage,signal,directPreview:false});
+      const key=JSON.stringify(pages);
+      if(lastScopedReview?.key!==key){
+       const task={key,stage:'worker-dispatch'};
+       task.pending=nativeReplacementProducer({source:new Uint8Array(documentBuffer.slice(0)),sourceSha,
+        scopedPage,signal,directPreview:false,onStage:stage=>{task.stage=stage;}});
+       lastScopedReview=task;
+       task.pending=Promise.resolve(task.pending).then(receipt=>{
+        if((!receipt||!isNativeWorkerReceipt(receipt))&&lastScopedReview===task)lastScopedReview=null;
+        return receipt;
+       },()=>{if(lastScopedReview===task)lastScopedReview=null;return null;});
+      }
+      const task=lastScopedReview,receipt=await task.pending;
+      if(diagnostic)diagnostic.stage=task.stage;
       if(!receipt||!isNativeWorkerReceipt(receipt)||receipt.sourceSha!==sourceSha||
         receipt.pageNumber!==scopedPage.pageNumber||receipt.scopes?.length!==scopedPage.rows.length||signal?.aborted||
         JSON.stringify(planScopedSavePages(sections))!==JSON.stringify(pages))return null;
+      if(diagnostic)diagnostic.stage='worker-verified';
       const section=sections.find(s=>s.p===scopedPage.pageNumber);
       const rows=scopedPage.rows.map((r,i)=>({unit:section.units[r.rowIndex],scope:receipt.scopes[i],translation:r.localized}));
       return {scoped:true,page:scopedPage.pageNumber,rows,read:receipt.read};
@@ -564,7 +580,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       typeof artworkControl.allocateTarget==='function'&&typeof artworkControl.shouldStop==='function'&&directCanvases[1]===null;
     const explicitSave=!direct&&previewPage===null&&artworkControl.nativeExplicitSave===true;
     const legacy=await checkedNativeReview(previewPage,direct,allowHost,explicitSave);
-    const pending=legacy??(explicitSave?await checkedScopedSave(artworkControl.signal):null);
+    const scopedPreview=direct&&artworkControl.nativeScopedPreview===true&&!artwork.stopped();
+    const scopedDiagnostic=explicitSave&&!legacy?{stage:'layout-admission',approved:0,matched:0}:null;
+    const pending=legacy??(explicitSave||scopedPreview?await checkedScopedSave(artworkControl.signal,previewPage,scopedDiagnostic):null);
     const rejected=Symbol('native review fallback');
     let adoptedHostCanvas;
     function discardAdopted(){
@@ -594,7 +612,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(!direct&&!hasWork)continue;
         const originalPage=await sourceDoc.getPage(s.p);
         try {
-        let canvasViewport, target;
+        let canvasViewport,target,scopedDirect;
         const stampedRegions=[];
         if(direct){
           if((originalPage.rotate??0)!==0)return null;
@@ -649,6 +667,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             seedPlacement=placeNativeReviewRaster({width,height,box:scope,
               original:(...r)=>originalContext.getImageData(...r).data,replacement:(...r)=>target.getImageData(...r).data});
             if(!seedPlacement)return rejected;
+          }else if(scoped.length){
+            if(artwork.stopped()||!after&&!backdrop())return rejected;
+            const next=await reviewedDoc.getPage(s.p);
+            try{
+              const nextView=next.getViewport({scale:canvasViewport.scale});
+              if(next.rotate!==originalPage.rotate||nextView.transform.some((v,i)=>v!==canvasViewport.transform[i]))return rejected;
+              await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
+              await next.render({canvas:after,viewport:nextView,background:'white'}).promise;
+              scopedDirect=scopedDirectCanvasWitness(before,after,scoped.map(r=>r.scope),canvasViewport);
+              if(!scopedDirect)return rejected;
+              target=after.getContext('2d');
+            }finally{next.cleanup();}
           }else if(accepted){
             if(!after&&!backdrop())return rejected;
             const next=await reviewedDoc.getPage(s.p);
@@ -1876,8 +1906,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(whiteProof){whiteProof.proof.width=whiteProof.proof.height=0;}
         if(textFreeProof){textFreeProof.canvas.width=textFreeProof.canvas.height=0;}
         if(scoped.length){
-          if(originalPage.rotate!==0)return rejected;
-          scopedNeedsReproof=scoped.some(r=>stampedRegions.some(box=>overlapsNativeReview(box,r.scope)));
+          if(originalPage.rotate!==0||direct&&!scopedDirect?.check())return rejected;
+          if(direct)for(const [i,row] of scoped.entries())nativeRegion.placements.push({
+            rowId:s.units.indexOf(row.unit),source:row.unit.orig,translation:row.translation,boxes:[scopedDirect.ranges[i]]});
+          scopedNeedsReproof=!direct&&scoped.some(r=>stampedRegions.some(box=>overlapsNativeReview(box,r.scope)));
           for(const r of scoped)layout.push({page:s.p,state:'adjusted',kind:'native-searchable-scoped-review',
             source:r.unit.orig,translation:r.translation,anchor:{x:r.scope[0],y:r.scope[1]}});
         }
@@ -1892,7 +1924,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const output=direct?null:await out.save();
       if(scopedNeedsReproof&&!await verifyScopedSaveAfterPaint({original:documentBuffer,candidate:payload,output,pageNumber:review.page,
         scopes:review.rows.map(r=>r.scope),open:data=>pdfjs.getDocument({...pipePDF(),data}),signal:artworkControl.signal,
-        createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;}}))return rejected;
+        createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;}})){
+       if(scopedDiagnostic)scopedDiagnostic.stage='host-neighbor-pixels';
+       return rejected;
+      }
+      if(scopedDiagnostic?.approved>0)layout.push({kind:'native-scoped-boundary',state:'diagnostic',
+        stage:review?.scoped?'verified':scopedDiagnostic.stage,approved:scopedDiagnostic.approved,matched:scopedDiagnostic.matched});
       return {blob:direct?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
     }
     if(direct){
