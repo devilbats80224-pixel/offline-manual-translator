@@ -130,6 +130,24 @@ export function readSupplyLabel(input,exactTerms){
  const counted=t.match(/^([•●]\s*\(\d{1,4}\)\s+)(.+)$/u);
  if(counted){
   const [,prefix,body]=counted;
+  // Keep the printed inch marker and measured length byte-for-byte.
+  // Only a known foam swab and the explicitly printed angle option qualify.
+  const sizedSwab=body.match(/^([A-Z]{2,8}\d[A-Z0-9]*(?:-[A-Z0-9]+){1,3})\s+(\d{1,3}(?:\.\d{1,3})?\s*["”″])\s+(UltraSOLV[®™]?[ \t]+Swabs?)( with angle)?$/iu);
+  if(sizedSwab){
+   const [,sku,length,identity,angled]=sizedSwab;
+   return prefix+sku+' '+length+' 無塵泡棉清潔棉棒（'+identity+(angled?'，斜角型':'')+'）';
+  }
+  // Outer count and printed inner package size are distinct: do not
+  // multiply, convert, or infer units; only named wipes and swabs qualify.
+  const pack=body.match(/^([A-Z]{2,8}\d[A-Z0-9]*(?:-[A-Z0-9]+){1,3})\s+(?:(\d{1,3}(?:\.\d{1,3})?\s*["”″])\s+)?(MiraWIPEs?|MiraSWABs?)([®™]?)(?:\s+(Wipers?|Swabs?))?(\s+\(\d{1,4}pc\))$/iu);
+  if(pack){
+   const [,sku,length,brand,mark,role,packageSize]=pack;
+   const isWipe=/^mirawipe/iu.test(brand);
+   if((!role||isWipe===/^wiper/iu.test(role))&&(!isWipe||!length)){
+    const name=description(brand+mark);
+    if(name)return prefix+sku+(length?' '+length:'')+' '+name+packageSize;
+   }
+  }
   if(/^rounded heads? for handle (?:w\/|with\s+)hook$/iu.test(body))
    return prefix+'握柄用圓頭（帶鉤面）';
   const foam=body.match(/^(UltraSOLV[®™]?) Foam sets? (?:w\/|with\s+)loop to attach to head$/iu);

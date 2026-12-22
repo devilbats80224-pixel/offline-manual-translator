@@ -1,0 +1,206 @@
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {createServer} from 'node:http';
+import {createReadStream} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {once} from 'node:events';
+import {chromium} from '@playwright/test';
+import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+// Official public catalog URLs and independent source-digest pins. The
+// declarative scopes contain geometry and approved output keys, not excerpts.
+const host='https://www.foamtecintlwcc.com';
+const wipe='高纖無塵布', swab='超細纖維無塵清潔棉棒', soft='無塵泡棉清潔棉棒';
+const bom=(y1,y2,term,tokens)=>({box:[.11,y1,.67,y2],terms:[term],tokens});
+const cap=(box,terms,tokens)=>({box,terms,tokens});
+const documents=[
+ ['dps','2022/10/amat-dps-200mm-chamber.pdf','4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61',8,1,[
+  bom(.884,.901,wipe,['(2)','HT5790S-5','(10pc)']),bom(.901,.918,swab,['(2)','HT1501FC-5','(10pc)'])]],
+ ['xgen','2022/10/amat-xgen-300-chamber-wet-scrub-pm.pdf','009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73',8,1,[
+  bom(.865,.885,wipe,['(3)','HT5790S-5','(15pc)'])]],
+ ['exelan','2023/09/lam-2300-flex-oxide-etch.pdf','e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3',9,1,[
+  bom(.855,.875,swab,['(4)','HT1511FC-5','(20pc)']),bom(.875,.894,wipe,['(1)','HT5790S-25','(25pc)'])]],
+ ['lam9400','2023/09/lam-9400-poly-etch-wet-scrub-pm.pdf','91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4',10,1,[
+  bom(.879,.897,swab,['(2)','HT1511FC-5','4”','(10pc)']),bom(.897,.916,wipe,['(1)','HT5790S-25','(25pc)'])]],
+ ['lam9600vat','2023/09/lam-9600-vat-valve.pdf','59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a',13,1,[
+  bom(.795,.814,soft,['(1)','HT1712-10','12"']),{...bom(.814,.831,soft,['(1)','HT1790-5','5.5”']),terms:[soft,'斜角型']}]],
+ ['wxp-buffer','2022/10/amat-wxp-buffer.pdf','8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869',7,2,[
+  cap([.215,.774,.51,.836],['沾濕','鑽石研磨墊'],['800']),
+  cap([.54,.337,.82,.414],['1 公升去離子水','鑽石研磨墊','海綿'],['1'])]],
+ ['wxp-wxz','2023/02/amat-wxp-wxz-chamber-pm.pdf','c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3',7,2,[
+  cap([.575,.281,.875,.367],['1 公升去離子水','鑽石研磨墊','無塵清潔海綿'],['360','1'])]],
+];
+const layout='維修手冊_離線翻譯.html', maxSource=24*1024*1024, maxOutput=96*1024*1024;
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const norm=s=>s.replace(/\s/gu,'').normalize('NFC');
+const boundary=(v,code)=>{if(!v)throw new Error(code);};
+const [,assetSha]=(await readFile('dist/SHA256SUMS','utf8')).split(/\r?\n/u)
+ .find(x=>x.endsWith('  '+layout))?.match(/^([a-f0-9]{64})  /u)??[];
+boundary(assetSha,'manifest pin absent');
+boundary(spawnSync('pdftoppm',['-v'],{stdio:'ignore',timeout:5000}).status===0,'Poppler renderer unavailable');
+const scopedText=(page,box)=>norm(page.items.filter(r=>r.x>=box[0]&&r.x<box[2]&&r.y>=box[1]&&r.y<box[3]).map(r=>r.text).join(''));
+
+async function sourcePdf(path,sha){
+ boundary(/^[\d]{4}\/[\d]{2}\/[a-z0-9-]+\.pdf$/u.test(path),'publisher path not allowed');
+ const url=new URL('/wp-content/uploads/'+path,host);
+ boundary(url.origin===host&&!url.search&&!url.hash,'publisher origin not allowed');
+ const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(20000)});
+ boundary(response.ok&&response.url===url.href&&response.headers.get('content-type')?.includes('application/pdf'),'publisher fetch status/type');
+ const length=Number(response.headers.get('content-length'));
+ boundary(!length||length<=maxSource,'publisher document oversize');
+ const parts=[];let size=0;
+ for await(const bytes of response.body){
+  size+=bytes.length;if(size>maxSource)throw new Error('publisher streamed oversize');parts.push(bytes);
+ }
+ const pdf=Buffer.concat(parts,size);
+ boundary(pdf.subarray(0,5).toString()==='%PDF-'&&hash(pdf)===sha,'publisher source digest differs');
+ return pdf;
+}
+async function reopen(bytes,p){
+ const task=getDocument({data:Uint8Array.from(bytes),verbosity:0,isEvalSupported:false,disableFontFace:true,
+  useSystemFonts:false,useWasm:false});
+ try{
+  const doc=await task.promise,page=await doc.getPage(p),box=page.getViewport({scale:1}),items=[];
+  for(const it of (await page.getTextContent()).items){
+   if(!it.str?.trim())continue;
+   const [x,y]=box.convertToViewportPoint(it.transform[4],it.transform[5]);
+   items.push({x:x/box.width,y:y/box.height,text:it.str});
+  }
+  return {count:doc.numPages,w:box.width,h:box.height,items};
+ }finally{await task.destroy();}
+}
+function raster(bytes,page){
+ const index=String(page);
+ const result=spawnSync('pdftoppm',['-f',index,'-l',index,'-r','72','-singlefile','-'],{
+  input:bytes,maxBuffer:16*1024*1024,timeout:20000,windowsHide:true,
+ });
+ boundary(result.status===0&&result.stdout?.length,'independent Poppler reopen or render failed');
+ const {stdout:b}=result;
+ const header=b.subarray(0,96).toString('ascii').match(/^P6\s+(\d+)\s+(\d+)\s+255\n/u);
+ boundary(header,'independent renderer returned invalid raster');
+ const w=Number(header[1]),h=Number(header[2]),pix=b.subarray(header[0].length);
+ boundary(pix.length===w*h*3,'independent raster length mismatch');
+ return {w,h,pix};
+}
+function metrics(a,b,box){
+ const x0=Math.max(0,Math.floor(box[0]*a.w)),x1=Math.min(a.w,Math.ceil(box[2]*a.w));
+ const y0=Math.max(0,Math.floor(box[1]*a.h)),y1=Math.min(a.h,Math.ceil(box[3]*a.h));
+ let changed=0,addedInk=0,removedInk=0;
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  const k=(y*a.w+x)*3;const c=Math.max(a.pix[k],a.pix[k+1],a.pix[k+2]),d=Math.max(b.pix[k],b.pix[k+1],b.pix[k+2]);
+  if(Math.max(...[0,1,2].map(j=>Math.abs(a.pix[k+j]-b.pix[k+j])))>=32)changed++;
+  if(c>210&&d<150)addedInk++;
+  if(c<150&&d>210)removedInk++;
+ }
+ return {changed,addedInk,removedInk};
+}
+function stableSiblings(source,target,boxes){
+ // Existing plain page number/footer, or other unmodified numeric literal
+ // from outside every target. Geometry is independently read back.
+ const siblings=source.items.filter(i=>/^\d{1,3}$/u.test(i.text.trim())&&i.y>.88&&i.y<.99&&
+  !boxes.some(r=>i.x>=r[0]-.03&&i.x<=r[2]+.03&&i.y>=r[1]-.012&&i.y<=r[3]+.012));
+ return siblings.filter(i=>target.items.some(o=>norm(o.text)===norm(i.text)&&Math.abs(i.x-o.x)<.02&&Math.abs(i.y-o.y)<.015));
+}
+let lastServedSha;
+const knownFailures=known();
+const server=createServer((q,s)=>{
+ if(q.method!=='GET'||q.url!=='/')return s.writeHead(404).end();
+ s.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+ const stream=createReadStream('dist/'+layout),digest=createHash('sha256');
+ stream.on('data',part=>digest.update(part));stream.on('error',()=>s.destroy());
+ s.on('finish',()=>{lastServedSha=digest.digest('hex');});
+ stream.pipe(s);
+});
+let browser;
+try{
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const url='http://127.0.0.1:'+server.address().port+'/';
+ browser=await chromium.launch();
+ let failed=0;
+ for(const [id,path,digest,count,p,targets] of documents){
+  const context=await browser.newContext({acceptDownloads:true,serviceWorkers:'block',viewport:{width:1120,height:780}});
+  let stage='publisher';
+  try{
+   const input=await sourcePdf(path,digest);
+   stage='source geometry';
+   const baseline=await reopen(input,p);
+   boundary(baseline.count===count,'source page count differs');
+   for(const t of targets){
+    const raw=scopedText(baseline,t.box);
+    boundary(raw.length>=8&&t.tokens.every(q=>raw.includes(norm(q))),'source region literal missing');
+   }
+   const inputRaster=raster(input,p);
+   stage='isolated package';
+   let outward=0;let documentRequests=0;
+   await context.route(/^https?:/u,r=>{
+    const req=r.request();
+    if(req.method()==='GET'&&req.url()===url&&req.isNavigationRequest()){documentRequests++;return r.continue();}
+    outward++;return r.abort();
+   });
+   await context.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
+   const page=await context.newPage();
+   const r=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+   boundary(r?.ok()&&documentRequests===1&&page.url()===url&&
+    await page.locator('script[data-native-pdf-worker]').count()===1,'candidate exact HTML or worker absent');
+   boundary(assetSha===lastServedSha,'served candidate SHA differs');
+   stage='normal upload and translation';
+   await page.locator('#public-auto').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
+   await page.locator('#file').setInputFiles({name:'Public-publisher-fixture.pdf',mimeType:'application/pdf',buffer:input});
+   await page.waitForFunction(()=>!document.querySelector('#save')?.disabled,{},{timeout:125000});
+   stage='original-position preview';
+   await page.locator('#pdf-compare-open').click({timeout:15000});
+   await page.locator('#pdf-compare-page').selectOption(String(p),{timeout:15000});
+   await page.waitForFunction((expected)=>document.getElementById('pdf-compare-page')?.value===expected&&
+    document.getElementById('pdf-compare-stage')?.dataset.page===expected&&
+    document.getElementById('pdf-compare-stage')?.dataset.ready==='true',String(p),{timeout:30000});
+   const preview=await page.evaluate(boxes=>{
+    const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');
+    if(!a?.width||!a?.height||a.width!==b?.width||a.height!==b.height)return [];
+    return boxes.map(([x,y,r,t])=>{
+     const x0=Math.floor(x*a.width),y0=Math.floor(y*a.height);
+     const w=Math.ceil(r*a.width)-x0,h=Math.ceil(t*a.height)-y0;
+     const before=a.getContext('2d').getImageData(x0,y0,w,h).data,after=b.getContext('2d').getImageData(x0,y0,w,h).data;
+     let changed=0;for(let i=0;i<before.length;i+=4){
+      if(Math.max(Math.abs(before[i]-after[i]),Math.abs(before[i+1]-after[i+1]),Math.abs(before[i+2]-after[i+2]))>=32)changed++;
+     }return changed;
+    });
+   },targets.map(t=>t.box));
+   boundary(preview.length===targets.length&&preview.every(n=>n>=20),'original-position preview pixels unchanged');
+   await page.locator('#pdf-compare-close').click({timeout:10000});
+   stage='ordinary Save';
+   const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);
+   const output=await readFile(await download.path());
+   await download.delete();
+   boundary(output.length<=maxOutput&&output.subarray(0,5).toString()==='%PDF-'&&hash(output)!==digest,'output not a distinct PDF');
+   stage='independent PDF text and geometry';
+   const after=await reopen(output,p);
+   boundary(after.count===count&&after.w===baseline.w&&after.h===baseline.h,'page count or dimensions changed');
+   const siblings=stableSiblings(baseline,after,targets.map(x=>x.box));
+   boundary(siblings.length>0,'no unchanged independent numeric sibling');
+   for(const [i,t] of targets.entries()){
+    const before=scopedText(baseline,t.box),actual=scopedText(after,t.box);
+    boundary(!actual.includes(before)&&t.terms.every(q=>actual.includes(norm(q)))&&t.tokens.every(q=>actual.includes(norm(q))),
+     'native searchable Chinese, removed original or preserved literal missing at region '+(i+1));
+   }
+   stage='independent PDF pixels';
+   const result=raster(output,p);
+   boundary(result.w===inputRaster.w&&result.h===inputRaster.h,'original plate dimensions changed');
+   for(const [i,t] of targets.entries()){
+    const px=metrics(inputRaster,result,t.box);
+    boundary(px.changed>=20&&px.addedInk>=4&&px.removedInk>=4,'independent renderer lacks replacement ink at region '+(i+1));
+   }
+   boundary(siblings.some(i=>metrics(inputRaster,result,[i.x-.002,i.y-.009,i.x+.013,i.y+.003]).changed<=3),
+    'displayed numeric sibling changed');
+   boundary(outward===0,'candidate attempted unexpected document egress');
+   console.log(JSON.stringify({id,inputSha:digest,assetSha,exportSha:hash(output),page:p,regions:targets.length,
+    preview:true,nativeText:true,independentRaster:true,sibling:true}));
+  }catch(error){
+   // Never serialize Playwright assertions, contents, screenshots or PDF bytes.
+   const code=knownFailures.test(error.message)?error.message:'bounded-step-rejection';
+   failed++;console.error(JSON.stringify({id,stage,expected:'verified',actual:code}));
+  }finally{await context.close();}
+ }
+ boundary(failed===0,failed+' publisher documents failed required acceptance');
+}finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}
+
+function known(){return /^(?:source page count differs|source region literal missing|page count or dimensions changed|no unchanged independent numeric sibling|native searchable Chinese, removed original or preserved literal missing at region \d+|original-position preview pixels unchanged|original plate dimensions changed|independent renderer lacks replacement ink at region \d+|displayed numeric sibling changed|candidate attempted unexpected document egress|output not a distinct PDF|publisher fetch status\/type|publisher source digest differs|served candidate SHA differs|independent Poppler reopen or render failed)$/u;}

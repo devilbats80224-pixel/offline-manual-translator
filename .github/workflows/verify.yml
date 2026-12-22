@@ -509,9 +509,51 @@ jobs:
           echo 'Expected: local backup write, explicit correct-folder restore after an origin clear, and no silent recovery. See first failed step.' >> "$GITHUB_STEP_SUMMARY"
           if [[ -f folder-backup.log ]]; then tail -35 folder-backup.log >> "$GITHUB_STEP_SUMMARY"; fi
 
+  public-publisher-save:
+    name: Authenticated public-source normal Save and independent reopen
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          path: dist
+      - name: Verify the same candidate bundle
+        run: node scripts/verify-dist.mjs
+      - name: Prepare pinned Chromium and independent Poppler renderer
+        run: |
+          npx playwright install --with-deps chromium
+          command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+          pdftoppm -v
+      - name: Verify seven pinned publisher inputs using ordinary Save
+        id: capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/public-publisher-save.XXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          TMPDIR="$scratch" node test/public-publisher-save-browser.mjs 2>&1 | tee public-publisher-summary.log
+      - name: Public-source failure details
+        if: failure()
+        run: |
+          {
+            echo 'Expected: seven SHA-pinned official public PDFs through ordinary packaged Save; all 12 original-position preview/native text/Poppler checks green.'
+            echo 'Actual job: ${{ job.status }}; Save step: ${{ steps.capture.outcome }}.'
+            if [[ -f public-publisher-summary.log ]]; then tail -20 public-publisher-summary.log; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   offline-regression:
     name: Offline regression
-    needs: [bundle, browser, mobile, mobile-retrieval, folder-backup]
+    needs: [bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -522,9 +564,10 @@ jobs:
           BACKUP_RESULT: ${{ needs.folder-backup.result }}
           RETRIEVAL_RESULT: ${{ needs.mobile-retrieval.result }}
           MOBILE_RESULT: ${{ needs.mobile.result }}
+          PUBLIC_SAVE_RESULT: ${{ needs.public-publisher-save.result }}
         run: |
-          printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success
+          printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s, public publisher Save=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" "$PUBLIC_SAVE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success && test "$PUBLIC_SAVE_RESULT" = success
 
   pages-deploy:
     name: Deploy verified GitHub Pages
