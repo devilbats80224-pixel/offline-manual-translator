@@ -43,18 +43,26 @@ export function useNativePdfWorker({version,readBundle,spawn,available,deadline,
   return spawn(script,warming);
  }});
 }
+// Keep a three-core desktop limited to the serial scoped-native path.
+export function allowsNativePdfWorkerCores({cores,memory,fine,mobile,scoped}){
+ return cores>=4||(cores===3&&memory>=8&&fine===true&&mobile===false&&scoped===true);
+}
+
 export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
  const mobile=()=>navigator.userAgentData?.mobile===true||/Android|iPad|iPhone|Mobile/iu.test(navigator.userAgent??'')||
   navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
  const ios=()=>/iPad|iPhone/iu.test(navigator.userAgent??'')||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
- const eligible=()=>{
+ const eligible=({scopedPage}={})=>{
   return globalThis.isSecureContext===true&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&
    typeof MessageChannel==='function'&&typeof Blob==='function'&&typeof URL.createObjectURL==='function'&&
-   !!globalThis.crypto?.subtle&&navigator.hardwareConcurrency>=4&&
+   !!globalThis.crypto?.subtle&&allowsNativePdfWorkerCores({
+    cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,
+    fine:globalThis.matchMedia?.('(pointer: fine)').matches,mobile:mobile(),scoped:!!scopedPage,
+   })&&
    (navigator.deviceMemory===undefined||navigator.deviceMemory>=8)&&(!mobile()||opaqueMobileReview===true&&ios());
  };
- if(!eligible())return null;
- const worker=useNativePdfWorker({version,deadline:9000,prepareFor:mobile()?0:15_000,available:eligible,
+ if(!eligible({scopedPage:true}))return null;
+ const worker=useNativePdfWorker({version,deadline:9000,prepareFor:mobile()?0:15_000,available:()=>eligible({scopedPage:true}),
   readBundle(build){
    const item=document.querySelector('script[data-native-pdf-worker]');
    return item?.dataset.nativePdfWorker===build?item.textContent:null;
@@ -102,7 +110,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
   }
  });
  const review=input=>{
-  if(!eligible()){worker.discardPrepared();return null;}
+  if(!eligible(input)){worker.discardPrepared();return null;}
   const opaque=!input.scopedPage&&opaqueMobileReview===true&&ios();
   return worker({...input,renderMode:opaque?'opaque':'standard',fractionalPreview:opaque&&input.fractionalPreview===true});
  };

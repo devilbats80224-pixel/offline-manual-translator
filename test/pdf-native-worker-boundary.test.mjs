@@ -314,3 +314,12 @@ test('first selected body slice renews an idle native Worker before a delayed pr
   }finally{worker.discardPrepared();}
  }
 });
+
+test('three-core desktop policy admits only an adequately resourced scoped-native review',async()=>{
+ const {allowsNativePdfWorkerCores}=await import('../src/pdf-native-browser-worker-client.mjs');
+ const desktop={cores:3,memory:8,fine:true,mobile:false,scoped:true};
+ assert.equal(allowsNativePdfWorkerCores(desktop),true);
+ for(const change of [{cores:2},{memory:4},{memory:undefined},{fine:false},{mobile:true},{scoped:false}])
+  assert.equal(allowsNativePdfWorkerCores({...desktop,...change}),false);
+ assert.equal(allowsNativePdfWorkerCores({...desktop,cores:4,scoped:false}),true);
+});
