@@ -276,3 +276,37 @@ test('supplemental IPA swab, light-DI preparation and optional one-direction unl
   let n=0;await renderText(source,terms,async x=>{n++;return x;},{maintenanceContext:true});assert.ok(n>0,source);
  }
 });
+
+test('attached disk, WxP wall and pad unloading preserve physical tool, direction and scope',async()=>{
+ const cases=[
+  ['Take dampened 280 Grit Diamond ScrubDISK® attached to ErgoSCRUB® and scrub decel column within high current implanter. (See Fig 3)',/沾濕的 280 Grit.*裝在 ErgoSCRUB®.*刷洗高電流離子佈植機內的減速柱/u],
+  ['Take dampened 280 Grit Diamond ScrubDISK® attached to ErgoSCRUB® and proceed to scrub areas throughout the Quantum® X Process Chamber (See Fig 3)',/刷洗 Quantum® X 製程 Chamber 各處/u],
+  ['Take dampened 280 Grit Diamond ScrubDISK® attached to ErgoSCRUB® and proceed to scrub areas throughout the Quantum–X™ Process Chamber (See Fig 3)',/刷洗 Quantum–X™ 製程 Chamber 各處/u],
+  ['Using the dampened 360 Grit Diamond ScrubPAD, scrub deposition from moistened area on WxP chamber wall (See Fig 3)',/沾濕的 360 Grit.*刷除 WxP Chamber 內壁已沾濕區域的沉積物/u],
+  ['Remove deposition buildup from ScrubPAD by pulling ScrubPAD across dampened UltraSOLV® Sponge, as necessary (See Fig 14 & 15)',/視需要.*ScrubPAD.*拉過沾濕的 UltraSOLV®.*清除.*沉積物/u],
+  ['As Diamond ScrubPAD appears to load up with deposition, pull ScrubPAD across damp UltraSOLV® Sponge. This will help keep ScrubPAD effectively removing oxide deposition from chamber liner (See Fig 9, 10 & 11)',/看起來.*沉積物.*拉過沾濕的 UltraSOLV®.*維持清除 Chamber 內襯.*氧化物沉積/u],
+  ['As ScrubDISK® loads up with deposition, pull & twist ScrubDISK® across dampened UltraSOLV® Sponge to unload ScrubDISK®. (See Fig 6, 7 & 8)',/ScrubDISK®.*沉積物.*UltraSOLV®.*拉動並轉動.*清除.*沉積物/u],
+  ['As 360 Grit Diamond ScrubPAD becomes loaded with deposition, pull in one motion across UltraSOLV® Sponge to unload (See Fig 5, 6 & 7)',/360 Grit.*沉積物.*一次拉過 UltraSOLV®.*清除.*沉積物/u],
+ ];
+ for(const [source,pattern]of cases){const r=await renderText(source,terms,()=>assert.fail('exact source tried inference'),{maintenanceContext:true});assert.match(r.text,pattern,source);}
+ for(const source of [
+  cases[0][0].replace('attached','unattached'),cases[1][0].replace('Process','Load'),cases[3][0].replace('moistened','dry'),
+  cases[4][0].replace('as necessary','every minute'),cases[5][0].replace('damp','dry'),cases[6][0].replace('pull & twist','pull without twisting'),cases[7][0].replace('in one motion','back and forth'),
+ ]){
+  let n=0;await renderText(source,terms,async x=>{n++;return x;},{maintenanceContext:true});assert.ok(n>0,source);
+ }
+});
+
+test('one-pass without an explicit goal and coded sponge on a chamber keep their source roles',async()=>{
+ const one='As 640 Grit Diamond ScrubPAD becomes loaded with deposition, pull in one motion across UltraSOLV® Sponge (See Fig 12, 13 & 14)';
+ const coded='As Diamond ScrubPAD appears to load up with deposition, pull ScrubPAD across damp HT9176 UltraSOLV® Sponge. This will help keep ScrubPAD effectively removing oxide deposition from chamber (See Fig 12, 13, & 14)';
+ const a=await renderText(one,terms,()=>assert.fail('one-pass source tried inference'),{maintenanceContext:true});
+ assert.match(a.text,/640 Grit.*研磨墊.*沉積物.*一次拉過.*UltraSOLV®.*見圖 12、13、14/u);
+ assert.doesNotMatch(a.text,/清除墊上|來回|轉動|沾濕/u);
+ const b=await renderText(coded,terms,()=>assert.fail('coded sponge source tried inference'),{maintenanceContext:true});
+ assert.match(b.text,/沾濕的 HT9176 UltraSOLV® 無塵清潔海綿.*維持清除 Chamber.*氧化物沉積.*見圖 12、13、14/u);
+ assert.doesNotMatch(b.text,/內襯/u);
+ for(const mutation of [one.replace('in one motion','back and forth'),coded.replace('damp','dry'),coded.replace('from chamber','from chamber liner'),coded.replace('HT9176','HW9176')]){
+   let n=0;await renderText(mutation,terms,async x=>{n++;return x;},{maintenanceContext:true});assert.ok(n>0,mutation);
+ }
+});

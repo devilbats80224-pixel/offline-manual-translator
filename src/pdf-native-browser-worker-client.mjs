@@ -1,6 +1,14 @@
 import {allowParallelNativeOwnership} from './pdf-native-ownership-parallel.mjs';
 import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
 
+// Scope only the opportunistic byte-free preparation, not the existing
+// authenticated review path. Recheck selection at the delayed invocation.
+export function bindNativeWorkerPreparation(producer,isSelected){
+ const review=input=>producer(input);
+ if(typeof producer.prepare==='function')review.prepare=renew=>isSelected()===true&&producer.prepare(renew);
+ return review;
+}
+
 export function useNativePdfWorker({version,readBundle,spawn,available,deadline,prepareFor}={}){
  return createNativePdfWorkerClient({version,deadline,prepareFor,start(warming){
   if(!available?.())return null;
@@ -76,7 +84,8 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
   const discard=()=>worker.discardPrepared();
   globalThis.addEventListener('pagehide',discard);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')discard();});
-  review.prepare=()=>document.visibilityState==='visible'&&eligible()&&worker.prepare();
+  review.prepare=renew=>document.visibilityState==='visible'&&eligible()&&worker.prepare(renew);
+  review.discardPrepared=discard;
  }
  return review;
 }

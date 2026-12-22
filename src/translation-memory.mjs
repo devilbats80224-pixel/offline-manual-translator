@@ -1,4 +1,5 @@
 import {sourceSlotBinding} from './private-reviewed-source-association.mjs';
+import {reviewedRasterAssociation,validReviewedRasterWords} from './private-reviewed-raster-association.mjs';
 import {translationIssues} from './translation-quality.mjs';
 const schema='paperflow-corrections-v1', limit=500;
 const normalize=s=>s.trim().replace(/\s+/gu,' ');
@@ -36,6 +37,12 @@ function check(item){
  const {scope,source,translation}=item??{};
  if(!scopes.has(scope)&&!docScope.test(scope)||typeof source!=='string'||source.length>1400||typeof translation!=='string'||translation.length>2200)
    throw Error('修正檔的文句或適用情境不符。');
+ if(item?.association?.role==='rotated-raster'){
+   const raster=reviewedRasterAssociation(item.association,scope);
+   if(!raster||!validReviewedRasterWords(source,translation)||translationIssues(source,translation).length)
+    throw Error('原圖位置、核對文句或保留資料不符。');
+   return {scope,source,translation,association:raster};
+ }
  const association=item?.association===undefined?null:sourceSlotBinding(item.association,scope);
  if(item?.association!==undefined&&!association)throw Error('原文件欄位核對資料不符。');
  const original=association?source:normalize(source),zh=normalize(translation);
@@ -43,8 +50,11 @@ function check(item){
  if(!/[\p{Script=Han}]/u.test(zh)||translationIssues(original,zh).length)throw Error('修正未通過數字、條件或動作核對，請先對照原文。');
  return {scope,source:original,translation:zh,...(association?{association}:{})};
 }
+const reviewedKey=x=>JSON.stringify(x.association?.role==='rotated-raster'
+ ?[x.scope,x.association.page,x.source,'rotated-raster',x.association.box]
+ :[x.scope,x.association?.page,x.source]);
 export function rememberCorrection(items,entry){
- const next=check(entry),at=items.findIndex(x=>x.scope===next.scope&&x.source===next.source&&Boolean(x.association)===Boolean(next.association)&&x.association?.page===next.association?.page);
+ const next=check(entry),at=items.findIndex(x=>Boolean(x.association)===Boolean(next.association)&&reviewedKey(x)===reviewedKey(next));
  if(at<0&&items.length>=limit)throw Error('修正已達 500 筆，請先管理或另存修正檔。');
  if(at<0)return [...items,next];
  return items.map((x,i)=>i===at?next:x);
@@ -67,7 +77,7 @@ export function mergeCorrections(local,incoming){
  let list=[...local];
  for(const entry of incoming){
    const item=check(entry);
-   const existing=item.association?list.some(x=>x.association?.page===item.association.page&&x.scope===item.scope&&x.source===item.source):
+   const existing=item.association?list.some(x=>x.association&&reviewedKey(x)===reviewedKey(item)):
    findCorrection(list,item.scope,item.source)!==null;
   if(!existing)list=rememberCorrection(list,item);
  }
@@ -84,7 +94,7 @@ export function readCorrections(json){
  if(m.schema!==schema||!Array.isArray(m.items)||!Array.isArray(slots)||m.items.length+slots.length>limit||
    m.items.some(x=>x?.association!==undefined)||slots.some(x=>!x?.association))
   throw Error('無法讀取修正檔。');
- const keys=slots.map(x=>JSON.stringify([x.scope,x.association.page,x.source]));
+ const keys=slots.map(reviewedKey);
  if(new Set(keys).size!==keys.length)throw Error('修正檔包含重複原文件欄位。');
  return mergeCorrections([],m.items.concat(slots));
 }

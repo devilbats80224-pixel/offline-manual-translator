@@ -50,6 +50,27 @@ export function readVerifiedMaintenanceLiteral(input,{maintenanceContext=false}=
  const optionalMethods=s.match(/^to help unload (ScrubPAD[®™]?) and (UltraSOLV[®™]?) Sponge of deposition,? continually return them back into container of DI water as necessary\. It will also be effective to un-?load the (ScrubPAD[®™]?) of deposition by pulling across the (UltraSOLV[®™]?) Sponge in one direction$/iu);
  if(optionalMethods&&optionalMethods[1]===optionalMethods[3]&&optionalMethods[2]===optionalMethods[4])
   return '為了清除 '+optionalMethods[1]+' 研磨墊和 '+optionalMethods[2]+' 無塵清潔海綿上的沉積物，視需要反覆把兩者放回盛有去離子水的容器。也可以把研磨墊沿同一方向拉過 '+optionalMethods[2]+' 海綿表面，清除研磨墊上的沉積物。';
+ const attachedDisk=s.match(/^take dampened ([1-9]\d{1,3} Grit) (Diamond ScrubDISK[®™]?) attached to (ErgoSCRUB[®™]?) and (scrub decel column within high current implanter|proceed to scrub areas throughout the (Quantum[®™]? X|Quantum[–-]X[®™]?) Process Chamber)$/iu);
+ if(attachedDisk){
+  const [,grade,disk,handle,,machine]=attachedDisk;
+  return '使用沾濕的 '+grade+' 鑽石研磨盤（'+disk+'，已裝在 '+handle+' 握柄上），'+
+    (machine?'接著刷洗 '+machine+' 製程 Chamber 各處。':'刷洗高電流離子佈植機內的減速柱。');
+ }
+ const wxpWall=s.match(/^using the dampened ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?), scrub deposition from moistened area on (WxP) chamber wall$/iu);
+ if(wxpWall)return '用沾濕的 '+wxpWall[1]+' 鑽石研磨墊（'+wxpWall[2]+'）刷除 '+wxpWall[3]+' Chamber 內壁已沾濕區域的沉積物。';
+ const needPull=s.match(/^remove deposition buildup from (ScrubPAD[®™]?) by pulling (ScrubPAD[®™]?) across dampened (UltraSOLV[®™]?) Sponge, as necessary$/iu);
+ if(needPull&&needPull[1]===needPull[2])return '視需要把 '+needPull[1]+' 研磨墊拉過沾濕的 '+needPull[3]+' 無塵清潔海綿表面，清除研磨墊上堆積的沉積物。';
+ const loadedLiner=s.match(/^as (Diamond ScrubPAD[®™]?) appears to load up with deposition, pull (ScrubPAD[®™]?) across damp (UltraSOLV[®™]?) Sponge\. This will help keep (ScrubPAD[®™]?) effectively removing oxide deposition from chamber liner$/iu);
+ if(loadedLiner&&loadedLiner[1]==='Diamond '+loadedLiner[2]&&loadedLiner[2]===loadedLiner[4])
+  return '當鑽石研磨墊（'+loadedLiner[1]+'）看起來開始堆積沉積物時，把 '+loadedLiner[2]+' 研磨墊拉過沾濕的 '+loadedLiner[3]+' 無塵清潔海綿表面。這樣可讓研磨墊維持清除 Chamber 內襯氧化物沉積的效果。';
+ const codedChamber=s.match(/^as (Diamond ScrubPAD[®™]?) appears to load up with deposition, pull (ScrubPAD[®™]?) across damp (HT[0-9]{4,8}[A-Z]{0,3}(?:-[0-9]{1,3})?) (UltraSOLV[®™]?) Sponge\. This will help keep (ScrubPAD[®™]?) effectively removing oxide deposition from chamber$/iu);
+ if(codedChamber&&codedChamber[1]==='Diamond '+codedChamber[2]&&codedChamber[2]===codedChamber[5])
+  return '當鑽石研磨墊（'+codedChamber[1]+'）看起來開始堆積沉積物時，把 '+codedChamber[2]+' 研磨墊拉過沾濕的 '+codedChamber[3]+' '+codedChamber[4]+' 無塵清潔海綿表面。這樣可讓研磨墊維持清除 Chamber 內氧化物沉積的效果。';
+ const twistDisk=s.match(/^as (ScrubDISK[®™]?) loads up with deposition, pull (?:&|and) twist (ScrubDISK[®™]?) across dampened (UltraSOLV[®™]?) Sponge to unload (ScrubDISK[®™]?)$/iu);
+ if(twistDisk&&twistDisk[1]===twistDisk[2]&&twistDisk[2]===twistDisk[4])
+  return twistDisk[1]+' 研磨盤積上沉積物時，在沾濕的 '+twistDisk[3]+' 無塵清潔海綿表面拉動並轉動研磨盤，清除盤上的沉積物。';
+ const onePass=s.match(/^as ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) becomes loaded with deposition, pull in one motion across (UltraSOLV[®™]?) Sponge( to unload)?$/iu);
+ if(onePass)return '當 '+onePass[1]+' 鑽石研磨墊（'+onePass[2]+'）上堆積沉積物時，把研磨墊一次拉過 '+onePass[3]+' 無塵清潔海綿表面'+(onePass[4]?'，清除墊上的沉積物。':'。');
  const fold=s.match(/^as (\d{2,4} Grit) (Diamond ScrubPAD[®™]?) becomes softer throughout PM fold in half and gently clean slotted areas on (buffer) lid$/iu);
  if(fold)return '保養過程中，'+fold[1]+' 鑽石研磨墊（'+fold[2]+'）變軟時，把研磨墊對折，再輕輕清潔 Buffer 上蓋有槽的區域。';
  const protect=s.match(/^using a wiper and plastic bag, cap the pump tube and openings to avoid particle and moisture drop contamination issues \(Fig\.? (\d{1,3}[-–]\d{1,3})\)$/iu);

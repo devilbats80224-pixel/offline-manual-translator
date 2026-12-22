@@ -286,7 +286,7 @@ export function scopedCjkGlyphCoverage(createCanvas){
 
 // Use the same glyph geometry for ink and searchable advances. Line breaking
 // keeps the actual lexical tokens (IDs, decimals, Latin names) indivisible.
-async function prepareScopedNativePaint({box,localized,placement,createCanvas,openPaper,quietPaper}={}){
+async function prepareScopedNativePaint({box,localized,placement,createCanvas,openPaper,quietPaper,allowCondensedCaption=false}={}){
  if(!rect(box)||typeof createCanvas!=='function'||typeof localized!=='string'||localized.length>96||
     !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)))||!/\p{Script=Han}/u.test(localized))return null;
  const scope=box.slice(),{x,y,size}=placement??{};
@@ -300,11 +300,19 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
   if(canvas.width!==width||canvas.height!==height||typeof canvas.toBlob!=='function')return null;
   const c=canvas.getContext('2d',{willReadFrequently:true});
   c.fillStyle='#171717';c.textBaseline='alphabetic';
+  // Try proportional text at the original width first. A proven damp-pad
+  // caption may retain its vertical glyph size and fit exact printed literals
+  // with modest width-only typesetting, never a smaller ownership box or font floor.
+  const canCondense=allowCondensedCaption===true&&typeof quietPaper==='function'&&typeof openPaper==='function';
+  let widthFactor=1;
+  const paint=line=>{c.save();c.translate((line.x-scope[0])*opticalScale,(scope[3]-line.y)*opticalScale);c.scale(widthFactor,1);c.fillText(line.text,0,0);c.restore();};
   let layout;
-  attempts:for(let point=size;point>=Math.max(8,size*.86)-.01;point-=.25){
+  attempts:for(const factor of canCondense?[1,.95,.9,.85]:[1]){
+  widthFactor=factor;
+  for(let point=size;point>=Math.max(8,size*.86)-.01;point-=.25){
    const px=point*opticalScale;
    c.font=px+'px '+cjkFont;
-   const metrics=new Map([...new Set(localized)].map(ch=>[ch,c.measureText(ch).width/px]));
+   const metrics=new Map([...new Set(localized)].map(ch=>[ch,c.measureText(ch).width/px*widthFactor]));
    if([...metrics.values()].some(n=>!Number.isFinite(n)||n<.11||n>1.8))return null;
    for(const leading of typeof openPaper==='function'?[1.07,1.15,1.23]:[1.07]){
    const offsets=typeof quietPaper==='function'?[[0,0],[0,-.5],[0,.5],[0,-1],[0,1],
@@ -324,7 +332,7 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
     if(!boundedNumber(start)||start<x||start-x>36)return false;
     const pos=(start-scope[0])*opticalScale,m=c.measureText(text);
     const advance=Array.from(text).reduce((w,ch)=>w+Math.round(metrics.get(ch)*1000)*px/1000,0);
-    return pos>=m.actualBoundingBoxLeft+1&&pos+Math.max(advance,m.actualBoundingBoxRight)<=width-1;
+    return pos>=m.actualBoundingBoxLeft*widthFactor+1&&pos+Math.max(advance,m.actualBoundingBoxRight*widthFactor)<=width-1;
    };
    let failed=false;
    for(const token of tokens){
@@ -340,9 +348,9 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
     return base-m.actualBoundingBoxAscent<1||base+m.actualBoundingBoxDescent>height-1||
        line.y-point*.2<scope[1]||line.y+point*.9>scope[3];
    }))continue;
-   if(typeof quietPaper==='function'){
+   if(typeof quietPaper==='function'&&(!canCondense||factor!==1)){
     c.clearRect(0,0,width,height);
-    for(const line of lines)c.fillText(line.text,(line.x-scope[0])*opticalScale,(scope[3]-line.y)*opticalScale);
+    for(const line of lines)paint(line);
     if(!quietPaper(canvas,scope,width/opticalScale,height/opticalScale))continue;
    }
    layout={lines,size:point,measure:ch=>metrics.get(ch)};
@@ -350,9 +358,10 @@ async function prepareScopedNativePaint({box,localized,placement,createCanvas,op
    }
    }
   }
+  }
   if(!layout)return null;
   c.clearRect(0,0,width,height);
-  for(const line of layout.lines)c.fillText(line.text,(line.x-scope[0])*opticalScale,(scope[3]-line.y)*opticalScale);
+  for(const line of layout.lines)paint(line);
   const pixels=c.getImageData(0,0,width,height).data;
   let l=width,r=-1,t=height,b=-1;
   for(let i=3;i<pixels.length;i+=4)if(pixels[i]){

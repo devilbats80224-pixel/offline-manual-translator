@@ -441,6 +441,12 @@ export function readBoundDepositionRemovalFigure(source,figure,body,lines){
  return conflict?{conflict:true,draft}:draft;
 }
 
+// Exact closed damp-pad caption shared by reading and native Save.
+function readDampGradedPadCaption(t){
+ const match=t.match(/^(lightly )?dampened (\d{1,4} grit) (diamond ScrubPAD[®™]?)$/iu);
+ return match?(match[1]?'稍微':'已')+'沾濕的 '+match[2]+' 鑽石研磨墊（'+match[3]+'）。':null;
+}
+
 export function readComparisonFigureCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
  // Report what the follow-up wipe picked up; do not turn this image
@@ -499,6 +505,8 @@ export function readComparisonFigureCaption(raw){
  if(cleanContact)return '用 '+cleanContact[1]+' 無塵清潔棉棒清潔 '+cleanContact[2]+' 上的晶圓接觸點。';
  // Bare abrasive captions are separate from steps. Copy the complete
  // printed grade and tool; qualify only the motion/target present in source.
+ const dampCaption=readDampGradedPadCaption(t);
+ if(dampCaption)return dampCaption;
  const abrasive=t.match(/^(Dampened )?([1-9]\d{1,3}D? Grit) (Diamond ScrubPAD[®™]?)(?: (scrubbing chamber wall|scrubbing decel column|removing build-up on heater coils|gently scrubbing edge of e-chuck|scrubbing bottom of e-chuck|scrubbing area next to stepper motor|removing deposition on outer sealing surface))?$/iu);
  if(abrasive&&(abrasive[4]||abrasive[1])){
   const [,damp,grade,model,description]=abrasive;
@@ -672,8 +680,8 @@ export function readCleaningCaption(raw){
   const [,grit,pad,brand,volume]=bathCaption;
   return volume+' 公升去離子水中的'+(grit?' '+grit+' 號':'')+'鑽石研磨墊（'+pad+'）和'+(brand?'無塵清潔海綿（'+brand+'）':'海綿')+'。';
  }
- const dampPad=t.match(/^(lightly )?dampened (\d{1,4}) grit diamond (ScrubPAD[®™]?)$/iu);
- if(dampPad)return (dampPad[1]?'稍微':'')+'沾濕的 '+dampPad[2]+' 號鑽石研磨墊（'+dampPad[3]+'）。';
+ const dampPad=readDampGradedPadCaption(t);
+ if(dampPad)return dampPad;
  // Use the verified lexical role 晶圓夾盤 (wafer chuck), not a wafer
  // carrier or an assumed vacuum mechanism. DI water and gentle/light
  // qualifiers must each be explicit; no other cleaning action is inferred.

@@ -113,14 +113,21 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
   slot.worker.onerror=slot.worker.onmessageerror=null;
   try{slot.worker.terminate();}catch{}
  };
- const prepare=()=>{
+ const prepare=(renew=false)=>{
   if(busy||!integer(prepareFor,1,30_000)||!hash(version)||!globalThis.crypto?.subtle||typeof start!=='function')return false;
-  if(prepared&&performance.now()<prepared.expires)return true;
+  if(prepared&&performance.now()<prepared.expires){
+   if(renew===true&&!prepared.renewed){
+    prepared.renewed=true;clearTimeout(prepared.timer);
+    const slot=prepared;slot.expires=performance.now()+prepareFor;
+    slot.timer=setTimeout(()=>{if(prepared===slot)discardPrepared();},prepareFor);
+   }
+   return true;
+  }
   discardPrepared();
   let worker;
   try{worker=start(true);}catch{return false;}
   if(!worker||worker===nativePreviewWorkerStartFailed)return false;
-  const slot={worker,expires:performance.now()+prepareFor};
+  const slot={worker,expires:performance.now()+prepareFor,renewed:renew===true};
   prepared=slot;
   const drop=()=>{if(prepared===slot)discardPrepared();};
   worker.onerror=worker.onmessageerror=drop;

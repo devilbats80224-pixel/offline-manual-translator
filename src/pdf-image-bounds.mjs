@@ -1,7 +1,7 @@
 // Track painted raster locations in PDF coordinates, independently of raster bytes.
 const identity=[1,0,0,1,0,0];
 const compose=([a,b,c,d,e,f],[g,h,i,j,k,l])=>[a*g+c*h,b*g+d*h,a*i+c*j,b*i+d*j,a*k+c*l+e,b*k+d*l+f];
-export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed}={}){
+export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed,onOrthogonalNamed}={}){
   const stack=[],bounds=[];
   let matrix=identity;
   function add([a,b,c,d,e,f]){
@@ -18,10 +18,13 @@ export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed}={}){
     else if(op===ops.transform)matrix=compose(matrix,args);
     else if(op===ops.paintImageXObject||op===ops.paintInlineImageXObject||op===ops.paintImageMaskXObject){
       add(matrix);
-      if(onUprightNamed&&op===ops.paintImageXObject&&Array.isArray(args)&&typeof args[0]==='string'){
+      if((onUprightNamed||onOrthogonalNamed)&&op===ops.paintImageXObject&&Array.isArray(args)&&typeof args[0]==='string'){
         const [a,b,c,d,e,f]=matrix;
         if(matrix.every(Number.isFinite)&&a>0&&d>0&&Math.abs(b)<1e-7&&Math.abs(c)<1e-7)
-          onUprightNamed({anchor:[e,f,e+a,f+d],name:args[0],width:args[1],height:args[2],operatorIndex:i});
+          onUprightNamed?.({anchor:[e,f,e+a,f+d],name:args[0],width:args[1],height:args[2],operatorIndex:i});
+        const axis=(x,y)=>(Math.abs(x)<1e-7)!==(Math.abs(y)<1e-7),det=a*d-b*c;
+        if(matrix.every(Number.isFinite)&&axis(a,b)&&axis(c,d)&&det>1e-7&&Number.isSafeInteger(args[1])&&Number.isSafeInteger(args[2])&&args[1]>0&&args[2]>0)
+          onOrthogonalNamed?.({matrix:matrix.slice(),name:args[0],width:args[1],height:args[2],operatorIndex:i});
       }
     }
     else if(op===ops.paintImageXObjectRepeat){
@@ -97,3 +100,84 @@ export function captureSourceTextGeometry(items){
 }
 export const ocrTextBox=([x,y,w,h])=>[x,y-h*.23,x+w,y+h];
 export const previewTextBox=([x,y,w,h])=>[x-1,y-h*.24,x+w+1,y+h];
+
+// Embedded coordinates use top-left image rows, while a PDF image's local
+// unit square is y-up. No operator index or private PDF.js name is identity.
+export function namedOrthogonalRasterPlacements(operatorList,ops){
+ const out=[];rasterBounds(operatorList,ops,{onOrthogonalNamed:row=>out.push(row)});return out;
+}
+export function normalizedEmbeddedRasterTile(placement,pageBox){
+ const m=placement?.matrix;
+ if(m?.length!==6||!m.every(Number.isFinite)||!Array.isArray(pageBox)||pageBox.length!==4||
+    !pageBox.every(Number.isFinite)||pageBox[0]>=pageBox[2]||pageBox[1]>=pageBox[3])return null;
+ const [a,b,c,d,e,f]=m,det=a*d-b*c;
+ if(det<=1e-7||Math.abs(a*c+b*d)>1e-6)return null;
+ const xs=[],ys=[];
+ for(const X of [pageBox[0],pageBox[2]])for(const Y of [pageBox[1],pageBox[3]]){
+  const x=(d*(X-e)-c*(Y-f))/det,y=1-(-b*(X-e)+a*(Y-f))/det;
+  if(x< -1e-7||x>1+1e-7||y< -1e-7||y>1+1e-7)return null;
+  xs.push(Math.min(1,Math.max(0,x)));ys.push(Math.min(1,Math.max(0,y)));
+ }
+ return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+}
+export function sameEmbeddedImagePlacement(a,b){
+ return a?.matrix?.length===6&&b?.matrix?.length===6&&a.width===b.width&&a.height===b.height&&
+   a.matrix.every((v,i)=>Number.isFinite(v)&&Math.abs(v-b.matrix[i])<1e-6);
+}
+
+// The callback's render stream can renumber image indices and object IDs.
+// Only the unique current affine placement may be removed, exactly once;
+// callers must still authenticate the returned decoded image bytes and
+// independently prove the revealed backing and protected region.
+export function embeddedRasterOmission(claim,ops){
+ let stream,hit,count=0,invalid=false;
+ return {
+  filter(i,active){
+   if(invalid)return true;
+   if(!stream){
+    if(!active||typeof active!=='object'){invalid=true;return true;}
+    stream=active;
+    const found=namedOrthogonalRasterPlacements(stream,ops).filter(x=>sameEmbeddedImagePlacement(claim,x));
+    if(found.length!==1){invalid=true;return true;}
+    hit=found[0];
+   }else if(stream!==active){invalid=true;return true;}
+   if(i!==hit.operatorIndex)return true;
+   if(++count!==1){invalid=true;return true;}
+   return false;
+  },
+  selected(){return !invalid&&count===1?hit:null;},
+ };
+}
+
+
+// At most two PDF points of separately proven blank paper are permitted
+// outside the underlying embedded image. Its decoded ink owner stays fixed.
+export function embeddedOwnerPaintWindow(owner,pageBox){
+ if(!owner?.matrix||!Array.isArray(pageBox)||pageBox.length!==4||!pageBox.every(Number.isFinite)||
+    pageBox[2]<=pageBox[0]||pageBox[3]<=pageBox[1])return null;
+ const [a,b,c,d,e,f]=owner.matrix;
+ const xs=[e,e+a,e+c,e+a+c],ys=[f,f+b,f+d,f+b+d];
+ const bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+ const inner=pageBox.map((v,i)=>i<2?Math.max(bounds[i],v):Math.min(bounds[i],v));
+ if(inner.some((x,i)=>Math.abs(x-pageBox[i])>2))return null;
+ const tile=normalizedEmbeddedRasterTile(owner,inner);
+ return tile&&(inner[2]-inner[0])*(inner[3]-inner[1])/(pageBox[2]-pageBox[0])/(pageBox[3]-pageBox[1])>=.85?tile:null;
+}
+
+// Transfer an already reviewed label subwindow across placements of the same
+// independently decoded asset. The geometry itself grants no authority:
+// both source and destination must still be revalidated on their own page.
+export function carryEmbeddedPaintWindow(from,to,box){
+ if(!from?.digest||from.digest!==to?.digest||from.width!==to.width||from.height!==to.height||
+    !embeddedOwnerPaintWindow(from,box)||to.matrix?.length!==6||!to.matrix.every(Number.isFinite))return null;
+ const [a,b,c,d,e,f]=from.matrix,[g,h,i,j,k,l]=to.matrix,det=a*d-b*c,detTo=g*j-h*i;
+ if(det<=1e-7||detTo<=1e-7)return null;
+ const dst=[];
+ for(const X of [box[0],box[2]])for(const Y of [box[1],box[3]]){
+  const u=(d*(X-e)-c*(Y-f))/det,v=(-b*(X-e)+a*(Y-f))/det;
+  dst.push([g*u+i*v+k,h*u+j*v+l]);
+ }
+ const xs=dst.map(q=>q[0]),ys=dst.map(q=>q[1]);
+ const next=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+ return embeddedOwnerPaintWindow(to,next)?next:null;
+}

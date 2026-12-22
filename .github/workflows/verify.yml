@@ -120,7 +120,7 @@ jobs:
       - name: Run cold Office files, lite and paired PDF previews
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
-        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
+        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/rotated-reviewed-packaged-browser.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
       - name: Run cold canonical PDF reuse and bounded recovery
         id: browser
         if: matrix.lane == 'all' || matrix.lane == 'render'
@@ -296,7 +296,12 @@ jobs:
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
-        run: set -o pipefail; node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
+        run: |
+          set -euo pipefail
+          node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
+          if [[ "${{ matrix.engine }}" == webkit ]]; then
+            node test/rotated-reviewed-packaged-browser.mjs webkit 2>&1 | tee -a known-mobile.log
+          fi
       - name: Verify automatic phrase memory on a clean mobile browser
         id: mobile_automatic_memory
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}

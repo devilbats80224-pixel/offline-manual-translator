@@ -135,15 +135,21 @@ try{
     if(ownershipProbe==='serial')Object.defineProperty(navigator,'deviceMemory',{value:undefined});
     const custody=trace?{loadAt:null,saveAt:null,matchedSentAt:null,origin:performance.timeOrigin,replyAt:null,reply:null,matchingPortSeen:false,closedAt:null,
      postReturnedAt:null,postThrewAt:null,workerErrorAt:null,workerMessageErrorAt:null,
-     portMessageErrorAt:null,terminatedAt:null,ownershipChildStarts:0}:null;
+     portMessageErrorAt:null,terminatedAt:null,ownershipChildStarts:0,matchedWorkerBirthAt:null,fileOfferedAt:null,readingReadyAt:null,childLifetimes:[]}:null;
     const peers=new WeakMap(),nativePorts=new WeakSet(),matchedWorkers=new WeakSet();
     const now=()=>Math.round(performance.now());
+    const workerBirth=new WeakMap(),childRecord=new WeakMap();
     if(custody){
      Object.defineProperty(window,'__fixtureNativeCustody',{value:custody});
      document.addEventListener('DOMContentLoaded',()=>{custody.loadAt??=now();},{once:true});
      document.addEventListener('click',e=>{
       if(e.target?.closest?.('#save'))custody.saveAt??=now();
      },{capture:true});
+     document.addEventListener('change',e=>{if(e.target?.id==='file')custody.fileOfferedAt??=now();},{capture:true});
+     const NativeWorker=window.Worker;
+     window.Worker=class extends NativeWorker{
+      constructor(...args){super(...args);workerBirth.set(this,now());}
+     };
      const NativeChannel=window.MessageChannel;
      window.MessageChannel=class extends NativeChannel{
       constructor(...args){super(...args);peers.set(this.port2,this.port1);}
@@ -156,19 +162,26 @@ try{
      const terminate=Worker.prototype.terminate;
      Worker.prototype.terminate=function(...args){
       if(matchedWorkers.has(this))custody.terminatedAt??=now();
+      const entry=childRecord.get(this);if(entry)entry.closedAt??=now();
       return terminate.apply(this,args);
      };
     }
     const post=Worker.prototype.postMessage;
     Worker.prototype.postMessage=function(m,...rest){
-     if(custody&&m?.kind==='native-omission-child-channel')custody.ownershipChildStarts++;
+     if(custody&&m?.kind==='native-omission-child-channel'){
+      custody.ownershipChildStarts++;
+      if(custody.childLifetimes.length<8){
+       const entry={birthAt:workerBirth.get(this)??null,attachedAt:now(),closedAt:null};
+       childRecord.set(this,entry);custody.childLifetimes.push(entry);
+      }
+     }
      const matched=Boolean(custody&&m?.kind==='review'&&m.sourceSha===fixtureSha&&custody.matchedSentAt===null);
      if(m?.kind==='review'){
       stats.requests++;
       if(m.sourceSha===fixtureSha){
        stats.matchedSource++;
        if(matched){
-        custody.matchedSentAt=now();
+        custody.matchedSentAt=now();custody.matchedWorkerBirthAt=workerBirth.get(this)??null;
         matchedWorkers.add(this);
         this.addEventListener('error',()=>{custody.workerErrorAt??=now();},{once:true});
         this.addEventListener('messageerror',()=>{custody.workerMessageErrorAt??=now();},{once:true});
@@ -220,6 +233,7 @@ try{
    await expect(page.locator('#save')).toBeEnabled({timeout:20000});
    phase=accept?'supported ordinary Save and native reopen':'unsupported ordinary Save and native reopen';
    gate='download';
+   if(trace)await page.evaluate(()=>{const c=window.__fixtureNativeCustody;if(c)c.readingReadyAt=Math.round(performance.now());});
    const started=performance.now();
    const [download]=await Promise.all([page.waitForEvent('download',{timeout:25000}),page.locator('#save').click()]);
    gate='download-read';
@@ -275,6 +289,7 @@ try{
     if(downloaded)output.sameAsFixture=sha(downloaded)===fixtureSha;
     const receipt=summarizeNativeSaveFailure({gate,accept,observed,output});
     console.error(JSON.stringify(trace&&!workerClock&&accept?{...receipt,
+     cacheTimeline:{fileOfferedAt:observed?.custody?.fileOfferedAt??null,readingReadyAt:observed?.custody?.readingReadyAt??null,matchedWorkerBirthAt:observed?.custody?.matchedWorkerBirthAt??null,childLifetimes:observed?.custody?.childLifetimes??[]},
      sameWorkerPhases:normalSaveDispatchPhases(normalPhases.values(),observed?.custody??{})}:receipt));
     shouldProbe=shouldProbeNativeSave({...receipt,platform:process.platform,arch:process.arch,
      hosted:process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_OS==='macOS'&&process.env.RUNNER_ARCH==='X64',

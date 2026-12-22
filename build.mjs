@@ -16,6 +16,7 @@ const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wa
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
 const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/read.mjs','src/pdf-style.mjs','src/pdf-legacy-counted-bom.mjs','src/pdf-particle-caption.mjs',
+ 'src/pdf-image-bounds.mjs','src/rotated-raster-ocr-frame.mjs','src/rotated-raster-glyph-mask.mjs','src/private-reviewed-raster-association.mjs',
  'src/verified-maintenance-phrases.mjs','src/supply-labels.mjs','src/pdf-local-codecs.mjs',
  ...['row-provenance','row-span-pilot','reopen-bridge','browser-readback','browser-transcript','browser-worker-client','worker-boundary','worker','normal-witness','worker-canvas','review-budget','raster-stripes','local-provider','layout-plan',
  'final-review','fractional-crop','fractional-region','transitive-scale','source-raster-cache','group-stage','owned-group','resource-witness','chinese-carrier','paint-oracle','ownership-parallel','opaque-paper','scoped-layout','scoped-literals','scoped-omission','scoped-replacement'].map(x=>'src/pdf-native-'+x+'.mjs')];
@@ -50,6 +51,7 @@ const ocrAssets={
 // compiled application, CSS, launch/recovery or PDF preview/paint code.
 const semanticFiles=[
  'read','core','glossary','etch-equipment-terms','approved-consumable-brands','translation-quality','translation-memory','private-reviewed-source-association','chamber-context',
+ 'private-reviewed-raster-association','pdf-image-bounds','rotated-raster-ocr-frame','rotated-raster-glyph-mask',
  'scan-step-height-recovery','contextual-data-retry','wafer-cassette-transfer-role','visual-inspection-wipe-order','wipe-action-roles','verified-equipment-lexical-labels','alignment-mark-location-role','scoped-lexical-resolution','consumable-role-equivalence',
  'cleaning-context','contextual-terms','document-consumables','document-profile',
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-headings','maintenance-patterns',

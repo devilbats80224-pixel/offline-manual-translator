@@ -11,7 +11,7 @@ const createCanvas=(w,h)=>{
  const c=nodeCanvas(w,h);c.toBlob=fn=>c.encode('png').then(x=>fn(new Blob([x],{type:'image/png'})),()=>fn(null));return c;
 };
 const original='Fig 6: Dampened 280 grit diamond ScrubPAD';
-const localized='圖 6：沾濕的 280 號鑽石研磨墊（ScrubPAD）。';
+const localized='圖 6：已沾濕的 280 grit 鑽石研磨墊（diamond ScrubPAD）。';
 async function fixture(){
  const doc=await PDFDocument.create(),p=doc.addPage([350,180]),s=doc.addPage([350,180]),f=await doc.embedFont(StandardFonts.Courier);
  p.node.setFontDictionary(N('Courier'),f.ref);s.node.setFontDictionary(N('Courier'),f.ref);
@@ -137,4 +137,19 @@ test('an attributable adjacent raster halo can be reflowed without relaxing inde
  assert.equal(selectScopedNeighborRetry([owned,{bounds}],failed.point,failed.witness.scale),null);
  assert.equal(await verifyScopedSaveAfterPaint({...input,output:await at(edge+4.5)}),true,
   'same complete foreground paint, bounded away from the native ink, passes the real two-scale independent reopen');
+});
+
+test('a constrained damp caption retains complete grade and brand in the same owned box',async()=>{
+ const {paintScopedNativeCjkCandidate}=await import('../src/pdf-native-chinese-carrier.mjs');
+ const doc=await PDFDocument.create();doc.addPage([240,180]);const src=await doc.save({useObjectStreams:false});
+ const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',src)),x=>x.toString(16).padStart(2,'0')).join('');
+ const row={omissionPdf:src,omissionSha:sha,pageNumber:1,box:[20,80,135,106],placement:{x:21,y:97,size:10.02},
+  localized,createCanvas,openPaper:({x})=>x};
+ assert.equal(await paintScopedNativeCjkCandidate(row),null,'default width cannot fit without clipping');
+ const tiled=await paintScopedNativeCjkCandidate({...row,allowCondensedCaption:true,quietPaper:()=>true});
+ assert.ok(tiled);
+ assert.equal(tiled.lines.map(x=>x.text).join(''),localized);
+ assert.equal(tiled.lines.length,2);
+ assert.ok(tiled.placement.size>=8.62);
+ assert.equal(await paintScopedNativeCjkCandidate({...row,allowCondensedCaption:true,quietPaper:()=>false}),null,'ink veto still applies');
 });

@@ -76,3 +76,18 @@ test('a pending header admits no duplicate; unsuccessful authorization does not 
  opening.end();
  assert.equal(opening.begin(),false,'once accepted, even after async finalization no second port can open this iframe');
 });
+test('owner local review file needs explicit focus negotiation and the same origin/challenge',async()=>{
+ const setting={parent,origin,nonce,localOnly:true,pageFocus:true,ownerReviewedRaster:true};
+ const pack=new File(['{"schema":"paperflow-corrections-v1","items":[]}'],'review.json',{type:'application/json'});
+ const request={...e,data:{...data,mode:'page-focus',ownerReviewedFile:pack}};
+ assert.equal(await acceptedFullSopOpen(request,setting),true);
+ for(const [changed,flags] of [
+   [request,{...setting,ownerReviewedRaster:false}],
+   [{...request,origin:'https://example.org'},setting],
+   [{...request,source:{}},setting],
+   [{...request,data:{...request.data,nonce:'e'.repeat(32)}},setting],
+   [{...request,data:{...request.data,mode:'region-only'}},setting],
+   [{...request,data:{...request.data,ownerReviewedFile:new File(['{}'],'bad.txt',{type:'text/plain'})}},setting],
+   [{...request,data:{...request.data,ownerReviewedFile:new File(['x'.repeat(131073)],'large.json',{type:'application/json'})}},setting],
+ ])assert.equal(await acceptedFullSopOpen(changed,flags),false);
+});

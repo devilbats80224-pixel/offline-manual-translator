@@ -234,3 +234,34 @@ test('an expired or errored prepared worker never receives source and ordinary w
   assert.deepEqual(workers.map(w=>[w.ended,w.posted]),[[true,false],[true,false],[true,true]]);
  }finally{c.discardPrepared();}
 });
+
+test('verified-ready refresh retains exactly one byte-free worker through the extended idle window',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ let starts=0,kills=0,posts=0;const c=createNativePdfWorkerClient({version,prepareFor:15_000,
+  start(){starts++;return {terminate(){kills++;},postMessage(){posts++;}};}});
+ assert.equal(c.prepare(),true);
+ t.mock.timers.tick(12_000);
+ assert.equal(c.prepare(true),true);
+ t.mock.timers.tick(4_000);
+ assert.deepEqual([starts,kills,posts],[1,0,0]);
+ c.discardPrepared();
+ t.mock.timers.tick(15_000);
+ assert.deepEqual([starts,kills,posts],[1,1,0]);
+});
+
+test('only the selected non-canceled document can prepare, including while another source finishes opening',async()=>{
+ const {bindNativeWorkerPreparation}=await import('../src/pdf-native-browser-worker-client.mjs');
+ const first={},second={};let selected=first,canceled=false,posts=0;const offers=[];
+ const producer=()=>{posts++;};producer.prepare=renew=>{offers.push(renew);return true;};
+ const forJob=j=>bindNativeWorkerPreparation(producer,()=>selected===j&&!canceled);
+ const a=forJob(first),b=forJob(second);
+ assert.equal(b.prepare(false),false);
+ assert.equal(a.prepare(false),true); // selected source loading
+ selected=second;
+ assert.equal(a.prepare(false),false); // old source completes opening
+ assert.equal(a.prepare(true),false); // old async ready/restore callback
+ assert.equal(b.prepare(true),true); // common auto/manual ready callback
+ canceled=true;
+ assert.equal(b.prepare(true),false);
+ assert.deepEqual(offers,[false,true]);assert.equal(posts,0);
+});

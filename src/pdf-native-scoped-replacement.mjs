@@ -119,9 +119,9 @@ export async function prepareScopedNativePageReplacement({source,sourceSha,targe
   materialFit:for(const [dx,dy] of variants){
   if(signal?.aborted)return null;
   const rows=typed.map((t,i)=>{
-   const placement=targets[i].placement,caption=t.kind==='caption';
+   const placement=targets[i].placement,caption=t.kind==='caption',damp=caption&&t.literals.grit&&!t.literals.volume;
    return {box:scopes[i],localized:t.target,placement:caption?placement:{...placement,x:placement.x+dx,y:placement.y+dy},createCanvas,
-    ...(caption?{openPaper:geometry=>{const starts=o.renders.map(frame=>blankCaptionStart(frame,geometry));return starts.every(Number.isFinite)?Math.max(...starts):null;}}:
+    ...(caption?{openPaper:geometry=>{const starts=o.renders.map(frame=>blankCaptionStart(frame,geometry));return starts.every(Number.isFinite)?Math.max(...starts):null;},...(damp?{allowCondensedCaption:true,quietPaper:(...args)=>quietMaterialTile(o.renders,createCanvas,...args)}:{})}:
      {quietPaper:(...args)=>quietMaterialTile(o.renders,createCanvas,...args)})};
   });
   onStage?.('visible-paint');
