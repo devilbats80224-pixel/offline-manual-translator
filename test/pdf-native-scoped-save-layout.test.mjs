@@ -85,9 +85,9 @@ test('direct preview and normal Save reuse one verified two-target worker result
 
 test('neighbor font fitting protects native halo using descent, never clipping a translated foreground',async()=>{
  const {fitScopedNeighborInk}=await import('../src/pdf-native-scoped-layout.mjs');
- const input={scale:2.5,height:34,tileBottom:163.260176,protectedTop:165.0376,inkBaseline:26.86,
+ const input={scale:2.5,width:774,height:34,tileBottom:163.260176,protectedTop:165.0376,inkBaseline:26.86,
   runs:[{type:'30px sans-serif',v:'Synthetic gyp label',ink:'#222'}]};
- const measure=(text,font)=>({width:200,actualBoundingBoxAscent:16,actualBoundingBoxDescent:7});
+ const measure=(text,font)=>({width:200,actualBoundingBoxAscent:16,actualBoundingBoxDescent:7,actualBoundingBoxLeft:0,actualBoundingBoxRight:200});
  const result=fitScopedNeighborInk({...input,measure});
  assert.ok(result);
  // Current one-size shift would allow descenders into the sensitive band.
@@ -97,7 +97,7 @@ test('neighbor font fitting protects native halo using descent, never clipping a
  assert.ok(result.baseline>=17);
  assert.equal(result.runs[0].v,input.runs[0].v);
  assert.equal(result.runs[0].ink,input.runs[0].ink);
- const unfittable=fitScopedNeighborInk({...input,measure:()=>({width:250,actualBoundingBoxAscent:24,actualBoundingBoxDescent:11})});
+ const unfittable=fitScopedNeighborInk({...input,measure:()=>({width:250,actualBoundingBoxAscent:24,actualBoundingBoxDescent:11,actualBoundingBoxLeft:0,actualBoundingBoxRight:250})});
  assert.equal(unfittable,null);
 });
 
@@ -114,4 +114,24 @@ test('only one measured foreground-or-backdrop stamp can own a failed host halo 
  const second=scopedNeighborStampWitness(c,bounds,{rowId:24,tile:0});
  assert.equal(selectScopedNeighborRetry([stamp,second],[247.5,164],1),null,'two actual co-owners prevent retry');
  assert.deepEqual(selectScopedNeighborRetry([{bounds:[100,120,150,140]},stamp],[247.5,164],1),owner);
+});
+
+test('an exact-shaped tall 12pt neighboring run can fit above the halo below the old 91% floor',async()=>{
+ const {fitScopedNeighborInk}=await import('../src/pdf-native-scoped-layout.mjs');
+ const fixture={scale:2.5,width:774,height:34,tileBottom:163.260176,protectedTop:165.0376,inkBaseline:26.86,
+  runs:[{type:'bold 30px sans-serif',v:'完整的鄰列文字包含降部字形 gyp',ink:'#222'}]};
+ const measure=(text,font)=>{
+  const px=Number(font.match(/(\d+(?:\.\d+)?)px/u)[1]);
+  return {width:px*24,actualBoundingBoxAscent:px*.77,actualBoundingBoxDescent:px*.24,
+   actualBoundingBoxLeft:.5,actualBoundingBoxRight:px*24+.5};
+ };
+ const fit=fitScopedNeighborInk({...fixture,measure});
+ assert.ok(fit&&fit.ratio<.91,'the actual row geometry requires going below the previous candidate floor');
+ assert.ok(fit.ratio*12>=8,'readable complete line retained');
+ assert.ok(fixture.inkBaseline-fit.baseline<=3.6*fixture.scale);
+ assert.ok(fit.baseline+fit.runs[0].descent<=fit.fence);
+ assert.ok(fit.baseline-fit.runs[0].ascent>=Math.ceil(fixture.scale));
+ assert.equal(fit.runs[0].v,fixture.runs[0].v);
+ const noFit=fitScopedNeighborInk({...fixture,width:400,measure});
+ assert.equal(noFit,null,'do not clip or hide any word to fit a narrow tile');
 });

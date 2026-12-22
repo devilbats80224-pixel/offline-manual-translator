@@ -67,23 +67,35 @@ export function bindScopedSavePage(intent,items){
 // Keep the complete neighboring foreground within its existing source tile.
 // The guard reserves one PDF point for the scale-1 halo and one source
 // canvas pixel for resampling. Final reopened pixel proof still adjudicates.
-export function fitScopedNeighborInk({scale,height,tileBottom,protectedTop,inkBaseline,runs,measure}={}){
- if(![scale,height,tileBottom,protectedTop,inkBaseline].every(Number.isFinite)||scale<=0||height<=0||
-    !Array.isArray(runs)||!runs.length||typeof measure!=='function'||protectedTop<=tileBottom)return null;
+export function fitScopedNeighborInk({scale,width,height,tileBottom,protectedTop,inkBaseline,runs,measure}={}){
+ if(![scale,width,height,tileBottom,protectedTop,inkBaseline].every(Number.isFinite)||scale<=0||width<=0||height<=0||
+    !Array.isArray(runs)||!runs.length||runs.length>32||typeof measure!=='function'||protectedTop<=tileBottom)return null;
+ const sizes=runs.map(r=>Number(r.type?.match(/(\d+(?:\.\d+)?)px/u)?.[1]));
+ const smallest=Math.min(...sizes)/scale,maxShift=3.6*scale,edge=Math.ceil(scale);
+ if(!Number.isFinite(smallest)||smallest<8||smallest>24)return null;
  const fence=Math.floor(height-(protectedTop+1-tileBottom)*scale)-1;
- for(const ratio of [1,.97,.94,.91]){
-  const adjusted=runs.map(run=>{
-   const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,(_,px)=>(Number(px)*ratio)+'px');
+ // Descend in quarter-point increments of the smallest print run, stopping
+ // at the first geometry-valid result. The absolute 8pt floor applies to
+ // every styled run, while the complete translation keeps its line and roles.
+ const steps=Math.ceil((smallest-8)/.25);
+ for(let n=0;n<=steps;n++){
+  const ratio=Math.max(8,smallest-n*.25)/smallest;
+  const adjusted=runs.map((run,i)=>{
+   const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,(sizes[i]*ratio)+'px');
    const metric=measure(run.v,type);
-   return {...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent,descent:metric.actualBoundingBoxDescent};
+   return {...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent,descent:metric.actualBoundingBoxDescent,
+    left:metric.actualBoundingBoxLeft,right:metric.actualBoundingBoxRight};
   });
-  if(adjusted.some(r=>![r.width,r.ascent,r.descent].every(Number.isFinite)||r.width<0))continue;
-  const top=Math.max(0,...adjusted.map(r=>r.ascent));
-  const bottom=Math.max(0,...adjusted.map(r=>r.descent));
+  if(adjusted.some(r=>![r.width,r.ascent,r.descent,r.left,r.right].every(Number.isFinite)||r.width<0))continue;
+  const top=Math.max(0,...adjusted.map(r=>r.ascent)),bottom=Math.max(0,...adjusted.map(r=>r.descent));
   const baseline=Math.min(inkBaseline-scale*1.2,fence-bottom);
-  if(baseline<top+1||inkBaseline-baseline>scale*3.2)continue;
-  let x=.2;
-  return {baseline,fence,ratio,runs:adjusted.map(r=>{const out={...r,at:x};x+=r.width;return out;})};
+  if(baseline<top+edge||inkBaseline-baseline>maxShift)continue;
+  let at=0,left=0,right=0;
+  for(const run of adjusted){left=Math.min(left,at-run.left);right=Math.max(right,at+run.right);run.at=at;at+=run.width;}
+  const start=Math.max(.2,.8-left);
+  if(Math.max(right,at)+start>width-.8)continue;
+  for(const run of adjusted)run.at+=start;
+  return {baseline,fence,ratio,advance:at+start,runs:adjusted};
  }
  return null;
 }

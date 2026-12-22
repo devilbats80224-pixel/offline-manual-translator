@@ -193,10 +193,18 @@ try{
         }
         return {hostNeighbor};
        };
+       const retryWitness=r=>{
+        if(!['proved','rejected'].includes(r.neighborRetry))return {};
+        const out={neighborRetry:r.neighborRetry};
+        if(['before-fit','fit-unavailable','fit-selected','reproof'].includes(r.neighborRetryPhase))out.neighborRetryPhase=r.neighborRetryPhase;
+        if([r.retryTile?.width,r.retryTile?.height].every(n=>Number.isSafeInteger(n)&&n>0&&n<=6500))
+         out.retryTile={width:r.retryTile.width,height:r.retryTile.height};
+        return out;
+       };
        const native=(Array.isArray(report)?report:[]).filter(r=>r?.kind==='native-scoped-boundary'&&stages.has(r.stage)&&
         [r.approved,r.matched].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=250)).map(r=>({stage:r.stage,approved:r.approved,matched:r.matched,
          ...(r.stage==='host-neighbor-pixels'?hostWitness(r.hostNeighbor):{}),
-         ...(['proved','rejected'].includes(r.neighborRetry)?{neighborRetry:r.neighborRetry}:{})}));
+         ...retryWitness(r)}));
        console.log(JSON.stringify({id,stage:'ordinary layout report',available:reported!==null,placedState:reported,native}));
       }finally{await reportFile.delete();}
      }else console.log(JSON.stringify({id,stage:'ordinary layout report',available:false}));

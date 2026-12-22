@@ -607,6 +607,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       adoptedHostCanvas.width=adoptedHostCanvas.height=1;adoptedHostCanvas=null;
     }
     async function attempt(review,reflowTarget=null){
+    if(reflowTarget)scopedDiagnostic.retryPhase='before-fit';
     const fractional=direct&&nativeFractionalReviewToken(review?.review);
     const payload=review?.scoped?review.read():fractional?null:review?.review.read(direct?'preview':'export');
     const out=direct?null:await PDFDocument.load(payload??documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
@@ -1835,14 +1836,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const owner=touchesScopedMargin&&inkRuns.length?{rowId,tile:i}:null;
             if(touchesScopedMargin&&inkRuns.length){
               const retryThis=owner&&reflowTarget?.rowId===owner.rowId&&reflowTarget.tile===owner.tile;
-              const fit=retryThis?fitScopedNeighborInk({scale,height:c.height,tileBottom:box.y-box.h*.22,protectedTop,inkBaseline,
+              const fit=retryThis?fitScopedNeighborInk({scale,width:c.width,height:c.height,tileBottom:box.y-box.h*.22,protectedTop,inkBaseline,
                 runs:inkRuns,measure:(text,type)=>{g.font=type;return g.measureText(text);}}):null;
-              if(retryThis&&!fit)return rejected;
+              if(retryThis){
+                scopedDiagnostic.retryTile={width:c.width,height:c.height};
+                scopedDiagnostic.retryPhase=fit?'fit-selected':'fit-unavailable';
+                if(!fit)return rejected;
+              }
               if(fit){
                 const shiftPoints=(inkBaseline-fit.baseline)/scale;
                 inkBaseline=fit.baseline;
-                at=.2;
-                for(const [index,run] of fit.runs.entries()){inkRuns[index]=run;at+=run.width;}
+                at=fit.advance;
+                for(const [index,run] of fit.runs.entries())inkRuns[index]=run;
                 layout.push({page:s.p,state:'adjusted',kind:'native-neighbor-reflow',source:t.orig,
                   translation:t.tr,anchor:{x:box.x,y:box.y},shiftPoints,fontPercent:Math.round(fit.ratio*100)});
               }else{
@@ -1960,8 +1965,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         }finally{originalPage.cleanup();}
       }
+      if(reflowTarget&&scopedDiagnostic.retryPhase!=='fit-selected')return rejected;
       const output=direct?null:await out.save();
-      if(scopedNeedsReproof&&!await verifyScopedSaveAfterPaint({original:documentBuffer,candidate:payload,output,pageNumber:review.page,
+      if(reflowTarget)scopedDiagnostic.retryPhase='reproof';
+      if((scopedNeedsReproof||reflowTarget)&&!await verifyScopedSaveAfterPaint({original:documentBuffer,candidate:payload,output,pageNumber:review.page,
         scopes:review.rows.map(r=>r.scope),open:data=>pdfjs.getDocument({...pipePDF(),data}),signal:artworkControl.signal,
         onFailure:(witness,point)=>{
           if(scopedDiagnostic){
@@ -1979,7 +1986,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       if(scopedDiagnostic?.approved>0)layout.push({kind:'native-scoped-boundary',state:'diagnostic',
         stage:review?.scoped?'verified':scopedDiagnostic.stage,approved:scopedDiagnostic.approved,matched:scopedDiagnostic.matched,
         ...(scopedDiagnostic.hostNeighbor&&scopedDiagnostic.stage==='host-neighbor-pixels'?{hostNeighbor:scopedDiagnostic.hostNeighbor}:{}),
-        ...(reflowTarget&&review?.scoped?{neighborRetry:'proved'}:scopedDiagnostic.neighborRetried?{neighborRetry:'rejected'}:{})});
+        ...(reflowTarget&&review?.scoped?{neighborRetry:'proved'}:scopedDiagnostic.neighborRetried?{neighborRetry:'rejected'}:{}),
+        ...(scopedDiagnostic.retryPhase?{neighborRetryPhase:scopedDiagnostic.retryPhase,retryTile:scopedDiagnostic.retryTile}:{})});
       return {blob:direct?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
     }
     if(direct){
