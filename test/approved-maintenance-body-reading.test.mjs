@@ -124,3 +124,16 @@ test('fresh DI final-wipe prep, OEM recovery reference and loosening deposits re
  for(const src of ['Follow proper Tool Recovery guidelines as outlined by another contractor','As loose deposition begins to build up within the gas column, take UltraSOLV® Sponge and wipe the area free of deposition',
   'As loosened deposition begins to build up on Degas Heater, take dry HT4754 UltraSOLV® Sponge and wipe the Degas Heater free of residue'])assert.equal(renderCleaningGrammar(src),null);
 });
+
+test('comparisons preserve the shown surface, wipe identity and optional IPA without inventing a measured result',async()=>{
+ const ordinary='Figure below shows how much more deposition the Foamtec International MiraWIPE® can remove from a critical surface compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE the most CRITICAL STEP of the PM procedure';
+ const named='Fig 12 shows how much more deposition the Foamtec International HT5790S MiraWIPE® can remove from the Quantum–X™ process chamber as compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE the most CRITICAL STEP of the PM procedure';
+ for(const [raw,want] of [
+  [ordinary+' (See Fig 6a & 6b)','下圖顯示，和廠內標準擦拭布相比，Foamtec International MiraWIPE® 高纖無塵布能從關鍵表面多去除多少沉積物。因此，用 MiraWIPE® 做最後一道擦拭，是保養中最關鍵的一步（見圖 6a、6b）。'],
+  [named+' (See Fig 14a & 14b)','圖 12 顯示，和廠內標準擦拭布相比，Foamtec International HT5790S MiraWIPE® 高纖無塵布能從 Quantum–X™ 製程 Chamber 多去除多少沉積物。因此，用 MiraWIPE® 做最後一道擦拭，是保養中最關鍵的一步（見圖 14a、14b）。'],
+  [ordinary.replace('FINAL WIPE PROCEDURE','Final IPA Wipe')+' (See Fig 22a & 22b)','下圖顯示，和廠內標準擦拭布相比，Foamtec International MiraWIPE® 高纖無塵布能從關鍵表面多去除多少沉積物。因此，用 MiraWIPE® 搭配 IPA 做最後一道擦拭，是保養中最關鍵的一步（見圖 22a、22b）。'],
+ ]){
+   const r=await renderText(raw,terms,()=>{throw new Error('unexpected inference');},{maintenanceContext:true});assert.equal(r.text,want);assert.equal(r.review,false);
+ }
+ for(const raw of [ordinary.replace('more deposition','less deposition'),ordinary.replace('standard fab wiper','only approved wiper'),ordinary.replace('FINAL WIPE PROCEDURE','Final DI Wipe'),named.replace('HT5790S MiraWIPE®','HT5790S MiraSWAB®'),ordinary.replace('the most CRITICAL STEP','an optional step')])assert.equal(renderCleaningGrammar(raw),null);
+});
