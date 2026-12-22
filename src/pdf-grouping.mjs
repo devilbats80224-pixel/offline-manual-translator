@@ -1,3 +1,4 @@
+import {isNativeLegacyCountedBomBox} from './pdf-legacy-counted-bom.mjs';
 import {renderDiWaterPlacement} from './cleaning-context.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 // Distinguish table label/value rows from word spacing, and read wide centered text as a paragraph.
@@ -104,6 +105,7 @@ export function isPdfJustifiedWordGap(runs,i,body){
 // Quantity markers alone are not enough to split a normal numbered step.
 const startsParentheticalSkuRow = /^(?:[•●]\s*)?\(\d+\)\s+[A-Z][A-Z\d-]*\d[A-Z\d-]*(?:\s+\p{L}|$)/iu;
 export function canJoinPdfSupplyRows(prior,next){
+ if(isNativeLegacyCountedBomBox(prior)||isNativeLegacyCountedBomBox(next))return false;
  const text=next?.text?.trim()??'';
  if(startsParentheticalSkuRow.test(text))return false;
  // Preserve old explicit bullet boundaries when the part name starts with

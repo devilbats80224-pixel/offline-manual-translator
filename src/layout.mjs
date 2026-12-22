@@ -24,7 +24,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
@@ -1456,34 +1456,46 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         let nativeNamedSupplyItems;
         async function paintNativeNamedSupplyTail(t,rowId){
-          if(t.boxes.length!==1||!/ MiraWIPE[®™]$/u.test(t.orig)||originalPage.rotate)return false;
+          const legacyTip=/^\u0083.* ScrubTIP®$/u.test(t.orig);
+          const legacyAlternate=/^\u0083.* or .* ScrubPAD$/u.test(t.orig);
+          if(t.boxes.length!==1||(!legacyTip&&!legacyAlternate&&!/ MiraWIPE[®™]$/u.test(t.orig))||originalPage.rotate)return false;
           const box=t.boxes[0];
           nativeNamedSupplyItems??=(await originalPage.getTextContent()).items;
-          const combined=box.styleRuns?.length===1&&box.styleRuns[0];
+          const combined=legacyAlternate?box.styleRuns?.[0]:box.styleRuns?.length===1&&box.styleRuns[0];
           if(!combined)return false;
           const name=renderedFontNames(combined);
           if(!name)return false;
           const font=originalPage.commonObjs.get(name);
-          const plan=pdfNativeNamedSupplyTail(opList,pdfjs.OPS,vectorMarks,nativeNamedSupplyItems,box,t.orig,t.tr,font);
+          const plan=legacyTip?pdfNativeLegacyTipTail(opList,pdfjs.OPS,vectorMarks,nativeNamedSupplyItems,box,t.orig,t.tr,font):
+            legacyAlternate?pdfNativeLegacyAlternatePad(opList,pdfjs.OPS,vectorMarks,box,t.orig,t.tr,font):
+            pdfNativeNamedSupplyTail(opList,pdfjs.OPS,vectorMarks,nativeNamedSupplyItems,box,t.orig,t.tr,font);
           if(!plan)return false;
-          const {rect,baseline,paint,code}=plan;
+          const parts=plan.tiles??[plan],{baseline,code}=plan;
           annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>a?.length===4);
-          if([...photoRegions,...annotationBoxes,...vectorMarks.map(x=>x.box),...stampedRegions].some(b=>
-             Math.min(rect[2]+.2,b[2])>Math.max(rect[0]-.2,b[0])&&Math.min(rect[3]+.2,b[3])>Math.max(rect[1]-.2,b[1])))return false;
+          const blocked=[...photoRegions,...annotationBoxes,...vectorMarks.map(x=>x.box),...stampedRegions];
+          if(parts.some(({rect})=>blocked.some(b=>
+             Math.min(rect[2]+.2,b[2])>Math.max(rect[0]-.2,b[0])&&Math.min(rect[3]+.2,b[3])>Math.max(rect[1]-.2,b[1]))))return false;
           const proof=await getTextFreeProof();if(!proof)return false;
-          const [left,top]=proof.pv.convertToViewportPoint(rect[0],rect[3]);
-          const [right,bottom]=proof.pv.convertToViewportPoint(rect[2],rect[1]);
-          const x=Math.ceil(left),y=Math.floor(top),w=Math.floor(right)-x,h=Math.ceil(bottom)-y;
-          if(x<0||y<0||w<20||h<12||w*h>10000||x+w>proof.proof.width||y+h>proof.proof.height)return false;
-          const normal=proof.context.getImageData(x,y,w,h).data,clean=proof.clean.context.getImageData(x,y,w,h).data;
-          const ink=pdfInk(normal,clean);
-          if(ink!=='rgb(0, 0, 0)')return false;
+          const tiles=[];
+          for(const part of parts){
+            const {rect}=part;
+            const [left,top]=proof.pv.convertToViewportPoint(rect[0],rect[3]);
+            const [right,bottom]=proof.pv.convertToViewportPoint(rect[2],rect[1]);
+            const x=Math.ceil(left),y=Math.floor(top),w=Math.floor(right)-x,h=Math.ceil(bottom)-y;
+            if(x<0||y<0||w<20||h<12||w*h>10000||x+w>proof.proof.width||y+h>proof.proof.height)return false;
+            const normal=proof.context.getImageData(x,y,w,h).data,clean=proof.clean.context.getImageData(x,y,w,h).data;
+            const ink=pdfInk(normal,clean);
+            if(ink!=='rgb(0, 0, 0)')return false;
+            tiles.push({...part,x,y,w,h,normal,clean,ink});
+          }
+          const preceding=legacyTip||legacyAlternate?5:3;
           const showIdentity=(list,i)=>JSON.stringify([
-            list.fnArray.slice(i-3,i+1),list.argsArray.slice(i-3,i+1)
+            list.fnArray.slice(i-preceding,i+1),list.argsArray.slice(i-preceding,i+1)
           ]);
-          const signatures=new Set(plan.operators.map(i=>showIdentity(opList,i))),hits=new Map();
+          const show=parts.flatMap(part=>part.operators);
+          const signatures=new Set(show.map(i=>showIdentity(opList,i))),hits=new Map();
           if(signatures.size!==2||[...signatures].some(signature=>!signature||signature.length>12000)||
-             plan.operators.some(i=>opList.fnArray[i]!==pdfjs.OPS.showText))return false;
+             show.some(i=>opList.fnArray[i]!==pdfjs.OPS.showText))return false;
           const isolated=document.createElement('canvas');
           isolated.width=proof.proof.width;isolated.height=proof.proof.height;
           try{
@@ -1496,29 +1508,48 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 seen.add(i);hits.set(signature,seen);return false;
               }}).promise;
             if(hits.size!==2||[...hits.values()].some(seen=>seen.size!==1)||
-               !pdfNativeSupplyPaperProof(normal,clean,isolated.getContext('2d').getImageData(x,y,w,h).data,w,h))return false;
+               tiles.some(({normal,clean,x,y,w,h})=>!pdfNativeSupplyPaperProof(normal,clean,isolated.getContext('2d').getImageData(x,y,w,h).data,w,h)))return false;
           }finally{isolated.width=isolated.height=0;}
-          const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+          const prepared=[];
           try{
-            const c=canvas.getContext('2d'),scale=proof.pv.scale,style=pdfFontTraits(font);
-            const [,nativeBaseline]=proof.pv.convertToViewportPoint(rect[0],baseline),base=nativeBaseline-y;
-            const bodyRight=proof.pv.convertToViewportPoint(plan.bodyRight,baseline)[0];
-            const sized=[10,9.5,9,8.5,8,7.5].find(n=>{
-              c.font=(style.italic?'italic ':'')+(style.bold?'bold ':'')+(n*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-              const m=c.measureText(paint);
-              return Math.max(m.width,m.actualBoundingBoxRight)<=bodyRight-x-5&&m.actualBoundingBoxAscent<=base-1&&m.actualBoundingBoxDescent<=h-base-1;
-            });
-            if(!sized)return false;
-            c.fillStyle='white';c.fillRect(0,0,w,h);
-            c.fillStyle=ink;c.textBaseline='alphabetic';c.fillText(paint,2,base);
-            const [l,b]=proof.pv.convertToPdfPoint(x,y+h),[r,top]=proof.pv.convertToPdfPoint(x+w,y);
-            const patch={x:l,y:b,width:r-l,height:top-b},tiles=[];
-            if(!await stamp(canvas,patch,tiles))return false;
-            if(direct&&tiles.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:tiles});
-            layout.push({page:s.p,state:'decoration-aligned',kind:'native-named-supply-tail',source:t.orig,translation:t.tr,
-              identifier:code,anchor:{x:l,y:baseline},boxes:[patch]});
+            for(const {rect,x,y,w,h,ink,paint,bodyRight} of tiles){
+              const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+              const [l,b]=proof.pv.convertToPdfPoint(x,y+h),[r,top]=proof.pv.convertToPdfPoint(x+w,y),patch={x:l,y:b,width:r-l,height:top-b};
+              prepared.push({canvas,patch});
+              const c=canvas.getContext('2d'),scale=proof.pv.scale,style=pdfFontTraits(font);
+              const [,nativeBaseline]=proof.pv.convertToViewportPoint(rect[0],baseline),base=nativeBaseline-y;
+              const edge=proof.pv.convertToViewportPoint(bodyRight,baseline)[0];
+              const sized=[10,9.5,9,8.5,8,7.5].find(n=>{
+                c.font=(style.italic?'italic ':'')+(style.bold?'bold ':'')+(n*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+                const m=c.measureText(paint);
+                return Math.max(m.width,m.actualBoundingBoxRight)<=edge-x-5&&m.actualBoundingBoxAscent<=base-1&&m.actualBoundingBoxDescent<=h-base-1;
+              });
+              if(!sized)return false;
+              c.fillStyle='white';c.fillRect(0,0,w,h);
+              c.fillStyle=ink;c.textBaseline='alphabetic';c.fillText(paint,2,base);
+            }
+            if(legacyAlternate&&!direct){
+              // Prepare both PNG images before touching the output page so a
+              // missing/invalid second tile cannot leave a half-written row.
+              const embedded=[];
+              for(const {canvas,patch} of prepared){
+                const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+                if(!png)return false;
+                embedded.push({image:await out.embedPng(new Uint8Array(await png.arrayBuffer())),patch});
+              }
+              for(const {image,patch} of embedded){
+                page.drawImage(image,patch);
+                stampedRegions.push([patch.x,patch.y,patch.x+patch.width,patch.y+patch.height]);
+              }
+            }else{
+              const painted=[];
+              for(const {canvas,patch} of prepared)if(!await stamp(canvas,patch,painted))return false;
+              if(direct&&painted.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:painted});
+            }
+            layout.push({page:s.p,state:'decoration-aligned',kind:legacyAlternate?'native-legacy-alternative':legacyTip?'native-legacy-tip-tail':'native-named-supply-tail',
+              source:t.orig,translation:t.tr,identifier:code,anchor:{x:prepared[0].patch.x,y:baseline},boxes:prepared.map(({patch})=>patch)});
             return true;
-          }finally{canvas.width=canvas.height=0;}
+          }finally{for(const {canvas} of prepared)canvas.width=canvas.height=0;}
         }
         const nativePageLines=s.units.map(unit=>unit.orig);
         for(const [rowId,t] of s.units.entries()) {

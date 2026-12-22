@@ -1,3 +1,4 @@
+import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {nativeMiraWipeBom,readComparisonFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
 // Derive the foreground from pixels actually erased by suppressing glyph
 // painting, not from a white-background assumption. Vector highlights,
@@ -616,4 +617,106 @@ export function pdfNativeSupplyPaperProof(normal,paper,knockout,w,h){
   replaced++;
  }
  return replaced>=12&&replaced<w*h*.55;
+}
+
+// Older native supply tables can combine a blue underlined ID and a black
+// name in one PDF.js run. Here the original ID, count and rule stay native;
+// only the independently identified black tip name and raised mark may move.
+export function pdfNativeLegacyTipTail(operators,ops,marks,items,box,source,translation,font){
+ const row=source.match(/^\u0083\s*(\([1-9]\d{0,3}\)) ([A-Z]{1,8}\d[A-Z\d]{0,15}) (ScrubTIP)(®)$/u);
+ if(!row||translation!==readLegacyCountedBomRow(source)||font?.vertical!==false||font?.isType3Font!==false||
+    ![.001,0,0,.001,0,0].every((v,i)=>font?.fontMatrix?.[i]===v))return null;
+ const [,count,code,name,raised]=row;
+ const near=(a,b,t=.15)=>Math.abs(a-b)<=t;
+ const baseline=box.y;
+ const mainItems=items.filter(m=>m.str?.trim()===count+' '+code+' '+name&&near(m.transform?.[5],baseline));
+ const candidates=marks.filter(m=>m.boundSku?.code===code&&near(m.boundSku.baseY,baseline)&&Number.isInteger(m.pathIndex));
+ if(mainItems.length!==1||candidates.length!==1)return null;
+ const main=mainItems[0],mark=candidates[0],i=mark.pathIndex,{fnArray,argsArray}=operators;
+ const order=['showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText','setTextMatrix','setCharSpacing','setWordSpacing','showText'];
+ if(!order.every((n,j)=>fnArray[i-2+j]===ops[n])||argsArray[i+3]?.[0]!=='#000000'||
+    argsArray[i+8]?.[0]!==0||argsArray[i+9]?.[0]!==0)return null;
+ const tail=argsArray[i+2]?.[0],sup=argsArray[i+7]?.[0],glyphs=argsArray[i+6]?.[0],sign=argsArray[i+10]?.[0];
+ const chars=g=>g?.map?.(k=>typeof k==='number'?'':k.unicode).join('');
+ const flat=m=>m?.length===6&&m[0]===m[3]&&m[0]>0&&m[1]===0&&m[2]===0&&[...m].every(Number.isFinite);
+ const p=argsArray[i+4]?.[0],w=argsArray[i+5]?.[0];
+ if(chars(argsArray[i-2]?.[0])!==code||chars(glyphs)!==' '+name||chars(sign)!==raised||sign.length!==1||!glyphs[0].isSpace||
+    !flat(tail)||!flat(sup)||!near(tail[0],main.transform[0],.02)||!near(tail[4],mark.box[2],.25)||
+    !near(tail[5],baseline)||sup[0]>=tail[0]*.85||!(sup[5]-baseline>2&&sup[5]-baseline<tail[0]*.7)||
+    !Number.isFinite(p)||Math.abs(p)>.003||!Number.isFinite(w)||Math.abs(w)>.004||
+    glyphs.some(g=>typeof g==='number'?!Number.isFinite(g)||Math.abs(g)>45:!Number.isFinite(g.width)||g.width<=0))return null;
+ const signs=items.filter(k=>k.str?.trim()===raised&&k.fontName===main.fontName&&near(k.transform?.[4],sup[4])&&near(k.transform?.[5],sup[5])&&near(k.transform?.[0],sup[0],.02));
+ if(signs.length!==1)return null;
+ const advance=chunk=>chunk.reduce((n,g)=>n+(typeof g==='number'?-g/1000:g.width/1000+p+(g.isSpace?w:0)),0)*tail[0];
+ const left=tail[4]+advance([glyphs[0]])*.56;
+ const right=signs[0].transform[4]+signs[0].width+.55;
+ if(!near(tail[4]+advance(glyphs),sup[4],.6)||!near(main.transform[4]+main.width,sup[4],.55)||
+    left<mark.box[2]+1.1||right-left<34||right-left>80||right>box.x+box.w+.85)return null;
+ const bodyTop=baseline+tail[0]*.91;
+ const rect=[left,baseline-tail[0]*.21,right,Math.max(bodyTop,sup[5]+sup[0]*.91+.2)];
+ if(items.some(r=>{
+   if(r===main||r===signs[0]||!r.str?.trim())return false;
+   const [x,y]=r.transform.slice(4),h=r.height;
+   return Math.min(rect[2],x+r.width+.15)>Math.max(rect[0],x-.15)&&
+    Math.min(rect[3],y+h)>Math.max(rect[1],y-h*.22);
+ }))return null;
+ return {rect,bodyRight:right-.65,paint:'研磨頭',code,baseline,operators:[i+6,i+10],legacyTip:true};
+}
+
+// The two blue prefix rules are independently owned. The black suffixes,
+// count, grade and vendor stay native. Exactly two disjoint black text
+// crops may be considered: the connective after the first suffix and the
+// product name after the second suffix/grade/vendor. Whole-row recolor
+// would change the original evidence, including the alternatives.
+export function pdfNativeLegacyAlternatePad(operators,ops,marks,box,source,translation,font){
+ const row=source.match(/^\u0083\s*(\([1-9]\d{0,3}\)) ([A-Z]{1,8}\d[A-Z\d]{0,15})(-\d{1,3}) or ([A-Z]{1,8}\d[A-Z\d]{0,15})(-\d{1,3}) (\d{2,4} Grit) (UltraSOLV)(®) (ScrubPAD)$/u);
+ if(!row||translation!==readLegacyCountedBomRow(source)||font?.vertical!==false||font?.isType3Font!==false||
+    ![.001,0,0,.001,0,0].every((v,i)=>font?.fontMatrix?.[i]===v)||row[2]===row[4])return null;
+ const [,count,first,firstSuffix,second,secondSuffix,grit,brand,registered,role]=row;
+ const near=(a,b,t=.15)=>Math.abs(a-b)<=t;
+ const {fnArray,argsArray}=operators,base=box.y;
+ function rowPrefix(code){
+  const present=marks.filter(m=>m.boundSku?.code===code&&near(m.boundSku.baseY,base)&&Number.isInteger(m.pathIndex));
+  if(present.length!==1)return null;
+  const mark=present[0],i=mark.pathIndex;
+  const run=['showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+  if(!run.every((v,k)=>fnArray[i-2+k]===ops[v])||argsArray[i+3]?.[0]!=='#000000'||chars(argsArray[i-2]?.[0])!==code)return null;
+  const transform=argsArray[i+2]?.[0],seq=argsArray[i+6]?.[0],gaps=[argsArray[i+4]?.[0],argsArray[i+5]?.[0]];
+  if(!flat(transform)||!near(transform[5],base)||!near(transform[4],mark.box[2],.25)||!valid(seq,gaps))return null;
+  return {mark,i,transform,seq,gaps};
+ }
+ const chars=g=>g?.map?.(x=>typeof x==='number'?'':x.unicode).join('');
+ const flat=m=>m?.length===6&&m[0]===m[3]&&m[0]>0&&m[1]===0&&m[2]===0&&[...m].every(Number.isFinite);
+ const valid=(g,[c,w])=>Array.isArray(g)&&g.length>0&&g.length<90&&[c,w].every(x=>Number.isFinite(x)&&Math.abs(x)<.005)&&
+   g.every(k=>typeof k==='number'?Number.isFinite(k)&&Math.abs(k)<=45:Number.isFinite(k.width)&&k.width>0);
+ const advance=(a,m,[c,w])=>a.reduce((s,g)=>s+(typeof g==='number'?-g/1000:g.width/1000+c+(g.isSpace?w:0)),0)*m[0];
+ const a=rowPrefix(first),b=rowPrefix(second);
+ if(!a||!b||a.i>=b.i||a.mark.ink!==b.mark.ink||!near(a.transform[0],b.transform[0],.02)||
+    chars(b.seq).replace(/\s+/gu,' ')!==secondSuffix+' '+grit+' '+brand)return null;
+ const printA=chars(a.seq),space=printA.slice(firstSuffix.length).match(/^( {1,3})or( {1,3})$/u);
+ if(!printA.startsWith(firstSuffix)||!space||a.seq.some(g=>typeof g==='number')||
+    !near(a.transform[4]+advance(a.seq,a.transform,a.gaps),b.mark.box[0],.5))return null;
+ const sep=firstSuffix.length+space[1].length,end=sep+2;
+ const orStart=a.transform[4]+advance(a.seq.slice(0,sep),a.transform,a.gaps);
+ const orEnd=a.transform[4]+advance(a.seq.slice(0,end),a.transform,a.gaps);
+ const gapBefore=advance(a.seq.slice(sep-1,sep),a.transform,a.gaps);
+ const gapAfter=advance(a.seq.slice(end,end+1),a.transform,a.gaps);
+ const left=orStart-gapBefore*.55,right=orEnd+gapAfter*.6;
+ if(left<=a.mark.box[2]+a.transform[0]*.95||right>b.mark.box[0]-.8||right-left<11||right-left>24)return null;
+ const tailOrder=['setTextMatrix','setCharSpacing','setWordSpacing','showText','setTextMatrix','setCharSpacing','setWordSpacing','showText'];
+ if(!tailOrder.every((v,k)=>fnArray[b.i+7+k]===ops[v]))return null;
+ const sup=argsArray[b.i+7]?.[0],sign=argsArray[b.i+10]?.[0],text=argsArray[b.i+11]?.[0],body=argsArray[b.i+14]?.[0];
+ const bodyGaps=[argsArray[b.i+12]?.[0],argsArray[b.i+13]?.[0]];
+ if(!flat(sup)||!flat(text)||sup[0]>=text[0]*.85||!near(text[0],b.transform[0],.02)||!near(text[5],base)||
+    chars(sign)?.trim()!==registered||chars(body)?.trim()!==role||!valid(body,bodyGaps)||
+    !near(b.transform[4]+advance(b.seq,b.transform,b.gaps),sup[4],.6)||text[4]-sup[4]<7||text[4]-sup[4]>14)return null;
+ const visibleBody=body.slice(0,role.length);
+ if(chars(visibleBody)!==role||visibleBody.some(g=>typeof g==='number'))return null;
+ const tailRight=text[4]+advance(visibleBody,text,bodyGaps)+.55;
+ if(!near(tailRight,box.x+box.w,1.25)||text[4]<=b.mark.box[2]+90||tailRight-text[4]<38||tailRight-text[4]>75)return null;
+ const low=base-text[0]*.22,high=base+text[0]*.92;
+ return {code:first+firstSuffix+' 或 '+second+secondSuffix,baseline:base,tiles:[
+  {rect:[left,low,right,high],bodyRight:right-.65,paint:'或',operators:[a.i+6]},
+  {rect:[text[4]-.35,low,tailRight,high],bodyRight:tailRight-.65,paint:'研磨墊',operators:[b.i+14]},
+ ],nativeAlternative:true};
 }

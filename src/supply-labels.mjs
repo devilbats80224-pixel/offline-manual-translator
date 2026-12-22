@@ -1,3 +1,4 @@
+import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {foamtecName,wilshireName} from './semiconductor-names.mjs';
 // Descriptions use product function in Taiwan Chinese; part numbers stay unchanged.
@@ -125,6 +126,8 @@ export function nativeMiraWipeBom(source){
 }
 export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
+ const legacyBom=readLegacyCountedBomRow(t);
+ if(legacyBom)return legacyBom;
  // Distinct counted attachment roles: hook-faced rounded head goes on
  // the handle; loop-backed foam goes on the head, not on the handle.
  const counted=t.match(/^([•●]\s*\(\d{1,4}\)\s+)(.+)$/u);
