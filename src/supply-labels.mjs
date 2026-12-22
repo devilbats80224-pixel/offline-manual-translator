@@ -472,13 +472,13 @@ export function readComparisonFigureCaption(raw){
  const removable=t.match(/^use (ScrubPAD[®™]?) to clean removable parts$/iu);
  if(removable)return '用 '+removable[1]+' 研磨墊清潔可拆卸的零件。';
  const fold=t.match(/^fold (Diamond ScrubPAD[®™]?) over and scrub a small area$/iu);
- if(fold)return '把鑽石研磨墊（'+fold[1]+'）對折，再刷洗一小塊區域。';
+ if(fold)return '把鑽石研磨墊（'+fold[1]+'）折起，再刷洗一小塊區域。';
  const liner=t.match(/^lightly dampened ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) scrubbing chamber liner; keep slightly moist with DI water$/iu);
  if(liner)return '用稍微沾濕的 '+liner[1]+' 鑽石研磨墊（'+liner[2]+'）刷洗 Chamber 內襯；用去離子水保持微濕。';
  const pen=t.match(/^(FTPEN-\d{1,2}) scrubbing hard to reach areas and tight corners$/iu);
  if(pen)return '用 '+pen[1]+' 刷洗不易碰到的區域和狹窄角落。';
  const valve=t.match(/^scrub down into the VAT valve using the (Diamond ScrubPAD[®™]?)$/iu);
- if(valve)return '用鑽石研磨墊（'+valve[1]+'）往 VAT 閥內部刷洗。';
+ if(valve)return '用鑽石研磨墊（'+valve[1]+'）往下刷洗 VAT 閥內部。';
  const polish=t.match(/^use ([1-9]\d{1,3} Grit) (Diamond ScrubTIPS?[®™]?) to polish o-ring grooves$/iu);
  if(polish)return '用 '+polish[1]+' 鑽石研磨頭（'+polish[2]+'）拋磨 O 形環溝槽。';
  const groove=t.match(/^use (UltraSOLV[®™]?) swabs? for o-ring grooves$/iu);
