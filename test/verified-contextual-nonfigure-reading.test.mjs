@@ -142,3 +142,25 @@ test('rated abrasive captions preserve tool grade, target, dampness and motion w
   'Wiping the entire area within XGEN Chamber',
  ])assert.equal(read(rejected),null);
 });
+
+test('wafer transfer illustrations distinguish equipment, guard, observation, inspection and cleaning',async()=>{
+ const {readComparisonFigureCaption:read}=await import('../src/supply-labels.mjs');
+ for(const [source,words] of [
+  ['Dry photo resist flakes that need to be cleaned using MiraWIPE',/需用 MiraWIPE 高纖無塵布.*乾燥光阻碎片/u],
+  ['MiraWIPE gently cleaning top of wafer chuck',/MiraWIPE.*輕輕清潔晶圓吸盤上表面/u],
+  ['PRA Robot, wafer transfer system in BakeOven Stack',/BakeOven Stack 內的晶圓傳送系統.*PRA Robot/u],
+  ['Protective barrier over PRA Robot, wafer transfer system in BakeOven Stack',/BakeOven Stack.*PRA Robot）上方的防護隔板/u],
+  ['MiniMOP w/out MiraWIPE cleaning areas visible particles can be seen',/只用 MiniMOP、未搭配 MiraWIPE.*仍可見微粒/u],
+  ['LED Magnifier inspecting critical wafer contact points on PRA Robot',/LED 放大鏡檢查 PRA Robot 上的關鍵晶圓接觸點/u],
+  ['HT1716 UltraSOLV 12” Swab cleaning wafer contact points on PRA Robot',/HT1716 UltraSOLV 12”.*清潔 PRA Robot 上的晶圓接觸點/u],
+ ])assert.match(read(source)??'',words,source);
+ for(const wrong of [
+  'Wet photo resist flakes that need to be cleaned using MiraWIPE',
+  'MiraWIPE cleaning bottom of wafer chuck',
+  'Protective barrier under PRA Robot, wafer transfer system in BakeOven Stack',
+  'MiniMOP w/MiraWIPE cleaning areas visible particles can be seen',
+  'MiniMOP w/out MiraWIPE cleaning areas no visible particles can be seen',
+  'LED Magnifier cleaning critical wafer contact points on PRA Robot',
+  'HT1716 UltraSOLV 12” Swab inspecting wafer contact points on PRA Robot',
+ ])assert.equal(read(wrong),null);
+});

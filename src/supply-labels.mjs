@@ -449,6 +449,20 @@ export function readComparisonFigureCaption(raw){
  if(observedParticles)return '廠內原有的擦拭布擦完後，再用 '+observedParticles[1]+' '+observedParticles[2]+' 高纖無塵布擦下的微粒。';
  const process=readProcessFigureRoles(t);
  if(process)return process;
+ // Wafer-handling photo labels: retain device and measurement literals;
+ // a protection/location label is not a maintenance instruction.
+ const photoResist=t.match(/^dry photo resist flakes that need to be cleaned using (MiraWIPE[®™]?)$/iu);
+ if(photoResist)return '需用 '+photoResist[1]+' 高纖無塵布清除的乾燥光阻碎片。';
+ const gentleChuck=t.match(/^(MiraWIPE[®™]?) gently cleaning top of wafer chuck$/iu);
+ if(gentleChuck)return '用 '+gentleChuck[1]+' 高纖無塵布輕輕清潔晶圓吸盤上表面。';
+ const transferRobot=t.match(/^(Protective barrier over )?(PRA Robot), wafer transfer system in (BakeOven Stack)$/iu);
+ if(transferRobot)return transferRobot[3]+' 內的晶圓傳送系統（'+transferRobot[2]+'）'+(transferRobot[1]?'上方的防護隔板。':'。');
+ const absentWIPE=t.match(/^(MiniMOP) (?:w\/out|without) (MiraWIPE[®™]?) cleaning areas visible particles can be seen$/iu);
+ if(absentWIPE)return '只用 '+absentWIPE[1]+'、未搭配 '+absentWIPE[2]+' 高纖無塵布清潔的區域，仍可見微粒。';
+ const inspectContact=t.match(/^LED magnifier inspecting critical wafer contact points on (PRA Robot)$/iu);
+ if(inspectContact)return '用 LED 放大鏡檢查 '+inspectContact[1]+' 上的關鍵晶圓接觸點。';
+ const cleanContact=t.match(/^(HT\d{4,8}(?:-\d+)? UltraSOLV[®™]? \d{1,2}[”″"]) Swab cleaning wafer contact points on (PRA Robot)$/iu);
+ if(cleanContact)return '用 '+cleanContact[1]+' 無塵清潔棉棒清潔 '+cleanContact[2]+' 上的晶圓接觸點。';
  // Bare abrasive captions are separate from steps. Copy the complete
  // printed grade and tool; qualify only the motion/target present in source.
  const abrasive=t.match(/^(Dampened )?([1-9]\d{1,3}D? Grit) (Diamond ScrubPAD[®™]?)(?: (scrubbing chamber wall|scrubbing decel column|removing build-up on heater coils|gently scrubbing edge of e-chuck|scrubbing bottom of e-chuck|scrubbing area next to stepper motor|removing deposition on outer sealing surface))?$/iu);
