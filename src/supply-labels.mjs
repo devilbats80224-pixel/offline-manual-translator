@@ -449,6 +449,30 @@ export function readComparisonFigureCaption(raw){
  if(observedParticles)return '廠內原有的擦拭布擦完後，再用 '+observedParticles[1]+' '+observedParticles[2]+' 高纖無塵布擦下的微粒。';
  const process=readProcessFigureRoles(t);
  if(process)return process;
+ // Bare abrasive captions are separate from steps. Copy the complete
+ // printed grade and tool; qualify only the motion/target present in source.
+ const abrasive=t.match(/^(Dampened )?([1-9]\d{1,3}D? Grit) (Diamond ScrubPAD[®™]?)(?: (scrubbing chamber wall|scrubbing decel column|removing build-up on heater coils|gently scrubbing edge of e-chuck|scrubbing bottom of e-chuck|scrubbing area next to stepper motor|removing deposition on outer sealing surface))?$/iu);
+ if(abrasive&&(abrasive[4]||abrasive[1])){
+  const [,damp,grade,model,description]=abrasive;
+  const pad=grade+' 鑽石研磨墊（'+model+'）';
+  if(!description)return '已沾濕的 '+pad+'。';
+  const label={
+   'scrubbing chamber wall':'刷洗 Chamber 內壁',
+   'scrubbing decel column':'刷洗減速柱',
+   'removing build-up on heater coils':'清除加熱線圈上堆積的沉積物',
+   'gently scrubbing edge of e-chuck':'輕輕刷洗靜電吸盤邊緣',
+   'scrubbing bottom of e-chuck':'刷洗靜電吸盤底部',
+   'scrubbing area next to stepper motor':'刷洗步進馬達旁的區域',
+   'removing deposition on outer sealing surface':'清除外側密封面上的沉積物',
+  }[description.toLowerCase()];
+  return '用'+(damp?'沾濕的':'')+' '+pad+label+'。';
+ }
+ const heavy=t.match(/^heavy deposition easily removed with ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?)$/iu);
+ if(heavy)return '用 '+heavy[1]+' 鑽石研磨墊（'+heavy[2]+'）即可輕鬆去除厚重沉積物。';
+ const back=t.match(/^reaching the back of (VAT) valve by reaching through transition manifold and scrubbing with ([1-9]\d{1,3}D Grit) (ScrubPAD[®™]?)$/iu);
+ if(back)return '經轉接歧管伸到 '+back[1]+' 閥後方，用 '+back[2]+' 研磨墊（'+back[3]+'）刷洗。';
+ const small=t.match(/^(wiping|scrubbing) a small area within (XGEN|LAM ETCH) Chamber$/iu);
+ if(small)return (small[1].toLowerCase()==='wiping'?'擦拭':'刷洗')+' '+small[2]+' Chamber 內一小塊區域。';
  // Distinct figure roles: an observation is not a fresh command; keep the
  // explicitly listed motion, sequence, material, grit, and optionality.
  const pullDisk=t.match(/^pull (?:&|and) twist (ScrubDISK[®™]?) across (UltraSOLV[®™]?) sponge$/iu);

@@ -116,3 +116,29 @@ test('an inference callback cannot add fictitious permission to a source-bound c
   assert.equal(r.review,true);assert.equal(r.untranslated,false);assert.equal(r.issue,'source-context-conflict');
  }
 });
+
+test('rated abrasive captions preserve tool grade, target, dampness and motion without turning observations into commands',async()=>{
+ const {readComparisonFigureCaption:read}=await import('../src/supply-labels.mjs');
+ for(const [source,words] of [
+  ['Dampened 360 Grit Diamond ScrubPAD scrubbing chamber wall',/沾濕.*360 Grit.*刷洗.*Chamber 內壁/u],
+  ['360 Grit Diamond ScrubPAD scrubbing decel column',/360 Grit.*減速柱/u],
+  ['Heavy deposition easily removed with 360 Grit Diamond ScrubPAD',/360 Grit.*輕鬆去除厚重沉積物/u],
+  ['Dampened 800 Grit Diamond ScrubPAD',/已沾濕.*800 Grit/u],
+  ['800 Grit Diamond ScrubPAD removing build-up on heater coils',/800 Grit.*加熱線圈/u],
+  ['800 Grit Diamond ScrubPAD gently scrubbing edge of e-chuck',/800 Grit.*輕輕刷洗.*靜電吸盤邊緣/u],
+  ['360 Grit Diamond ScrubPAD scrubbing bottom of e-chuck',/360 Grit.*靜電吸盤底部/u],
+  ['280 Grit Diamond ScrubPAD scrubbing area next to stepper motor',/280 Grit.*步進馬達旁/u],
+  ['360D Grit Diamond ScrubPAD removing deposition on outer sealing surface',/360D Grit.*外側密封面/u],
+  ['Reaching the back of VAT valve by reaching through transition manifold and scrubbing with 280D Grit ScrubPAD',/轉接歧管.*VAT 閥後方.*280D Grit/u],
+  ['Wiping a small area within XGEN Chamber',/擦拭 XGEN Chamber 內一小塊區域/u],
+  ['Scrubbing a small area within LAM ETCH Chamber',/刷洗 LAM ETCH Chamber 內一小塊區域/u],
+ ])assert.match(read(source)??'',words);
+ for(const rejected of [
+  'Dampened 360 Grit Diamond ScrubPAD scrubbing chamber wall with IPA',
+  'Heavy deposition must be removed with 360 Grit Diamond ScrubPAD',
+  '800 Grit Diamond ScrubPAD scrubbing all of e-chuck',
+  '360D Grit Diamond ScrubPAD removing deposition on inner sealing surface',
+  'Reaching the back of VAT valve by reaching through transition manifold and scrubbing without 280D Grit ScrubPAD',
+  'Wiping the entire area within XGEN Chamber',
+ ])assert.equal(read(rejected),null);
+});
