@@ -199,6 +199,8 @@ export function readSupplyLabel(input,exactTerms){
  if(scheduledInterval)return '保養週期：除氣腔室每 '+scheduledInterval[1]+'～'+scheduledInterval[2]+' 週保養一次。';
  const interval=t.match(/^Interval:\s+able to extend chamber PM out\s+(\d+(?:\.\d+)?)x\s+to\s+(\d+(?:\.\d+)?)x\s+current interval$/iu);
  if(interval)return '保養週期：可延長至目前的 '+interval[1]+'～'+interval[2]+' 倍。';
+ const scotch=t.match(/^(\*?)(Scotch-Brite[®™]?) is (a registered trademark|a trademark|trademark) of (3M(?: Corporation)?)[.]?$/iu);
+ if(scotch)return scotch[1]+scotch[2]+' 是 '+scotch[4]+' 的'+(/^a registered/iu.test(scotch[3])?'註冊':'')+'商標。';
  if(/^\*?Applied Materials® and Endura® are registered trademarks of Applied Materials,? Inc\.?$/iu.test(t))return (t.startsWith('*')?'＊':'')+'Applied Materials® 與 Endura® 均為應用材料公司的註冊商標。';
  const kit=t.match(/^(AMAT\s+ENDURA[®™*]?)\s+Degas Chamber PM Kit\s+PM Kit P\/N:\s+([A-Z0-9-]+)$/iu);
  if(kit)return kit[1]+' 除氣腔室保養套件，料號：'+kit[2];
@@ -749,6 +751,34 @@ export function renderCleaningGrammar(input){
  const restart=t.match(/^ensure to use additional (MiraWIPES?[®™]?) with (IPA) and wipe down all parts being placed back into (LAM (?:POLY|OXIDE) ETCH Chamber)\. using (LAM)[’']s safety guidelines and procedures bring (LAM (?:POLY|OXIDE) ETCH Chamber) back up to production$/iu);
  if(restart&&restart[3].toLowerCase()===restart[5].toLowerCase())
   return '要裝回 '+restart[3]+' 的零件，務必加用 '+restart[1]+' 高纖無塵布搭配 '+restart[2]+'，全部擦拭一遍。再依照 '+restart[4]+' 的安全規範和程序復機，使 '+restart[5]+' 恢復生產。';
+ // Body operations, only under the caller's maintenance context. The exact
+ // closed patterns preserve tool roles, the stated state change and order.
+ const fresh=t.match(/^(•\s*)?use fresh (MiraSAT[®™]?) wipes to confirm cleanliness$/iu);
+ if(fresh)return (fresh[1]??'')+'用新的 '+fresh[2]+' 擦拭布確認是否乾淨。';
+ const attach=t.match(/^attach (HT\d{4,8}(?:[A-Z]{1,3}\d{0,2})?(?:-[A-Z0-9]+){1,3}), ([1-9]\d{1,3} Grit) (Diamond ScrubDISK[®™]?) onto (FT\d{3,8} Soft ErgoSCRUB[®™]?)( handle)?$/iu);
+ if(attach)return '把 '+attach[1]+'、'+attach[2]+' 的鑽石研磨圓片（'+attach[3]+'）裝到 '+attach[4]+(attach[5]?' 握柄上。':' 上。');
+ const processResidue=t.match(/^as loose deposition begins to build up within the process chamber, take (UltraSOLV[®™]?) sponge and wipe the area free of deposition$/iu);
+ if(processResidue)return '當鬆脫的沉積物開始堆積在製程 Chamber 內時，用 '+processResidue[1]+' 無塵清潔海綿把該區的沉積物擦掉。';
+ const released=t.match(/^as deposition begins to release from chamber areas, remove by taking the dampened (UltraSOLV[®™]?) sponge and wiping the affected area$/iu);
+ if(released)return '沉積物開始從 Chamber 表面鬆脫時，用已沾濕的 '+released[1]+' 無塵清潔海綿擦拭受影響區域，去除沉積物。';
+ const keepClear=t.match(/^it will be important to keep the (UltraSOLV[®™]?) sponge moist and clear of excess deposition by replacing the sponge (?:into|in) the container of DI water and rinsing clear$/iu);
+ if(keepClear)return '將 '+keepClear[1]+' 無塵清潔海綿放回盛有去離子水的容器中沖洗乾淨，讓海綿保持濕潤，避免累積過多沉積物。';
+ const direction=t.match(/^pull (ScrubPAD[®™]?) across the (UltraSOLV[®™]?) sponge in one direction to (also )?free (ScrubPAD[®™]?) of deposition$/iu);
+ if(direction&&direction[1]===direction[4])
+  return '把 '+direction[1]+' 研磨墊沿同一方向拉過 '+direction[2]+' 無塵清潔海綿，'+(direction[3]?'也能':'')+'去除研磨墊上的沉積物。';
+ const load=t.match(/^as (Diamond ScrubPAD[®™]?) begins to load up with deposition, pull (?:ScrubPAD[®™]? )?across (UltraSOLV[®™]?) sponge to unload(?: ScrubPAD[®™]?)?$/iu);
+ if(load)return '鑽石研磨墊（'+load[1]+'）開始累積沉積物時，把研磨墊拉過 '+load[2]+' 無塵清潔海綿，清除研磨墊上的沉積物。';
+ const canUnload=t.match(/^as (UltraSOLV[®™]? ScrubPAD[®™]?) begins to load-up with deposition; it can be cleaned off by dragging across (UltraSOLV[®™]?) sponge in one direction$/iu);
+ if(canUnload)return canUnload[1]+' 研磨墊開始累積沉積物時，可沿同一方向把研磨墊拉過 '+canUnload[2]+' 無塵清潔海綿，去除沉積物。';
+ const wring=t.match(/^as (UltraSOLV[®™]?) sponge begins to load-up with deposition; it can be rinsed off and rung-out in container of DI water$/iu);
+ if(wring)return wring[1]+' 無塵清潔海綿開始累積沉積物時，可放進盛有去離子水的容器中沖洗，再擰掉水分。';
+ const optionalRinse=t.match(/^continue to rinse (UltraSOLV[®™]?) sponge as necessary to keep (UltraSOLV[®™]?) sponge slightly moist and free of deposition$/iu);
+ if(optionalRinse&&optionalRinse[1]===optionalRinse[2])
+  return '視需要繼續沖洗 '+optionalRinse[1]+' 無塵清潔海綿，讓 '+optionalRinse[2]+' 無塵清潔海綿保持微濕且沒有沉積物。';
+ const ipaArea=t.match(/^lightly moisten the (HT\d{4,8}[A-Z]{0,3}(?:-[A-Z0-9]+){0,3} UltraSOLV[®™]?) sponge with (IPA) and proceed to wipe the chamber area where the deposition had been removed by ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?)$/iu);
+ if(ipaArea)return '用 '+ipaArea[2]+' 稍微沾濕 '+ipaArea[1]+' 無塵清潔海綿，再擦拭 Chamber 內已用 '+ipaArea[3]+' 鑽石研磨墊（'+ipaArea[4]+'）去除沉積物的區域。';
+ const nonVacuumSurface=t.match(/^(\d{1,3}[.)]\s+)?use (HT\d{4,8}[A-Z]{0,3}(?:-[A-Z0-9]+){1,3}) (Diamond ScrubPAD[®™]?) on non-vacuum sealing vertical surfaces$/iu);
+ if(nonVacuumSurface)return (nonVacuumSurface[1]??'')+'在不屬於真空密封面的垂直表面使用 '+nonVacuumSurface[2]+' 鑽石研磨墊（'+nonVacuumSurface[3]+'）。';
  const partNames={'electrode':'電極','outer electrode':'外電極','inner electrode':'內電極','graphite electrode':'石墨電極',shield:'遮罩','lift ring':'升降環'};
  const fluidNames={'di water':'去離子水',upw:'超純水',ipa:'異丙醇（IPA）'};
  // This clause can be a complete PDF list item without a final period.

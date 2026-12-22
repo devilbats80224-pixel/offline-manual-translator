@@ -49,6 +49,8 @@ const headingText=raw=>raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
 const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
  const text=headingText(raw);
+ const producerRps=raw.trim().match(/^(AMAT Producer[®™]? SE RPS) Unit$/iu);
+ if(producerRps)return producerRps[1]+' 模組';
  const filmLid=text.match(filmLidHeading);
  if(filmLid)return filmLid[1]+' '+(filmLid[2].toLowerCase()==='lid'?'上蓋':'外蓋')+'清潔保養流程'+(filmLid[3]?'（續）':'')+(filmLid[4]?'：':'');
  if(modelOnly.test(text))return text;
