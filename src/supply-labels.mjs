@@ -411,6 +411,10 @@ function readProcessFigureRoles(t){
 
 export function readComparisonFigureCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ // Report what the follow-up wipe picked up; do not turn this image
+ // description into a recommendation or a claim about quantity.
+ const observedParticles=t.match(/^particles picked up using (HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (MiraWIPEs?[®™]?) after completely wiping with current fab wiper$/iu);
+ if(observedParticles)return '廠內原有的擦拭布擦完後，再用 '+observedParticles[1]+' '+observedParticles[2]+' 高纖無塵布擦下的微粒。';
  const process=readProcessFigureRoles(t);
  if(process)return process;
  const wipe=readFigureWipeFamilies(t);
