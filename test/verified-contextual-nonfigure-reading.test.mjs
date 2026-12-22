@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderText,parseGlossary,glossarySeed} from '../src/core.mjs';
+const terms=parseGlossary(glossarySeed);
+const dots='.'.repeat(107);
+const placement='Placement of DFAS marks is very flexible. Any location within or around the die is acceptable as long as there is an exclusion area of at least a few hundred microns around the mark. One recommended strategy is to place one of each of the four mark variations in every die, each at the same XY vectors but with varying signs; i.e. (+5.7,+5.7), (+5.7,-5.7), (-5.7,+5.7), (-5.7,-5.7).';
+const fixtures=[
+ ['As 800 Grit Diamond ScrubPAD becomes softer throughout PM fold in half and gently clean slotted areas on buffer lid (See Fig 7a & 7b)','保養過程中，800 Grit 鑽石研磨墊（Diamond ScrubPAD）變軟時，把研磨墊對折，再輕輕清潔 Buffer 上蓋有槽的區域（見圖 7a、7b）。'],
+ ['Using a wiper and plastic bag, cap the pump tube and openings to avoid particle and moisture drop contamination issues (Fig 5-7)','用擦拭布和塑膠袋封住泵浦管及開口，避免微粒和水滴落入造成污染（圖 5-7）。'],
+ ['BELOW IS AN EXAMPLE OF THE PARTICLES LEFT BEHIND IN A CHAMBER AFTER THE FINAL WIPE PORTION OF THE PM WAS PERFORMED USING THE CURRENT FAB WIPER (SEE FIG 14a & 14b)','以下示例是用廠內原有的擦拭布完成保養最後一道擦拭後，Chamber 內仍殘留的微粒（見圖 14a、14b）。'],
+ ['THE FOLLOWING SHOWS HOW MUCH MORE DEPOSITION THE MIRAWIPE® WAS ABLE TO REMOVE FROM A SMALL SECTION OF THE SILICONE RING AFTER A COMPLETE WIPED DOWN WITH THE STANDARD FAB WIPER (See Fig 24 & 25)','以下比較顯示：先用廠內標準擦拭布完整擦過後，MIRAWIPE® 高纖無塵布仍能從矽膠環的一小段多擦掉多少沉積物（見圖 24、25）。'],
+ ['Wafer chuck is covered with standard clean room wipers (See Fig 1)','晶圓吸盤已用標準無塵室擦拭布覆蓋（見圖 1）。'],
+ ['7. Scan and Data Analysis Procedures'+dots+'4','7. 掃描與資料分析步驟'+dots+'4'],
+ ['The same sponge can also be used to “unload” the ScrubPAD for maximum effectiveness (See Fig 1, 2 & 3)','也可以用同一塊海綿清除 ScrubPAD 研磨墊上的沉積物，讓研磨墊維持最佳清潔效果（見圖 1、2、3）。'],
+ [placement,'DFAS 標記的位置很有彈性。只要標記周圍至少留出幾百微米的排除區，晶粒內或周圍的位置都可以。建議在每顆晶粒放齊四種標記，每種各一個；XY 位移量相同，正負號不同，例如 (+5.7,+5.7), (+5.7,-5.7), (-5.7,+5.7), (-5.7,-5.7)。'],
+];
+test('native maintenance context keeps material, sequence, listed identifiers and the four DFAS marks in each die',async()=>{
+ for(const [s,expected] of fixtures){
+  const r=await renderText(s,terms,()=>assert.fail('exact maintenance role tried inference'),{maintenanceContext:true});
+  assert.equal(r.text,expected,s);assert.notEqual(r.untranslated,true,s);
+ }
+});
+test('changed geometry, scope, polarity, units and analytical meaning do not reuse the wrong exact role',async()=>{
+ const bad=[
+  fixtures[0][0].replace('in half','over'),fixtures[0][0].replace('buffer','degas'),
+  fixtures[1][0].replace('cap the pump tube','open the pump tube'),
+  fixtures[2][0].replace('LEFT BEHIND','ALL REMOVED'),
+  fixtures[3][0].replace('SILICONE RING','SILICON RING'),
+  fixtures[4][0].replace('covered with','uncovered after'),
+  fixtures[6][0].replace('“unload”','“load”'),
+  placement.replace('one of each of the four','one of the four'),
+  placement.replace('at least a few hundred microns','no more than a few hundred microns'),
+  placement.replace('(+5.7,-5.7)','(+5.7,+5.7)'),
+  placement.replace('(-5.7,-5.7)','(-5.8,-5.7)'),
+ ];
+ for(const s of bad){let calls=0;const r=await renderText(s,terms,async x=>{calls++;return x;},{maintenanceContext:true});assert.ok(calls>0,s);assert.notEqual(r.verifiedProcedure,true,s);}
+});

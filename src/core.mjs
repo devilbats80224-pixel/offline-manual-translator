@@ -1,4 +1,5 @@
 import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
+import {readVerifiedMaintenanceLiteral} from './verified-maintenance-literals.mjs';
 import {readVerifiedAbrasivePreparation} from './cleaning-context.mjs';
 import {approvedBrandTerm,readApprovedBrandText,withApprovedBrandTerms} from './approved-consumable-brands.mjs';
 import {approvedEtchEquipmentTerm, readApprovedEtchCaption, withEtchEquipmentTerms} from './etch-equipment-terms.mjs';
@@ -447,6 +448,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(rpsBody)return rpsBody.conflict?
     {text:rpsBody.text,caution:true,review:true,untranslated:false,issue:'source-context-conflict'}:
     {text:rpsBody.text,caution:true,review:false,verifiedProcedure:true};
+  const exactMaintenanceLiteral=readVerifiedMaintenanceLiteral(source,{maintenanceContext:fromPage||documentMaintenanceContext});
+  if(exactMaintenanceLiteral)return {text:exactMaintenanceLiteral,caution:true,review:false,verifiedProcedure:true};
   const native=renderControlSettings(source)??readMaintenanceHeading(source)??readSemiconductorRecipeNavigation(source)??readWaferTransferAfter(source)??renderExplicitWaferTransfer(source)??renderExplicitWaferMoveMenu(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??readMaintenanceRationale(source)??renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const componentField=readChamberComponentField(source,nativePageLines);

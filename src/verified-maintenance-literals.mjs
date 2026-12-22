@@ -1,0 +1,35 @@
+// Source-specific wording, not document-specific identities. Keep title
+// leaders, part roles, material, optionality and coordinate literals intact.
+const dotLeader=/^(\d{1,3}\.\s+)Scan and Data Analysis Procedures(\.{3,180})(\d{1,3})$/iu;
+const dfas=/^Placement of (DFAS) marks is very flexible\. Any location within or around the die is acceptable as long as there is an exclusion area of at least a few hundred microns around the mark\. One recommended strategy is to place one of each of the four mark variations in every die, each at the same (XY) vectors but with varying signs; i\.e\. (\([+-]\d+(?:\.\d+)?,[+-]\d+(?:\.\d+)?\)(?:, \([+-]\d+(?:\.\d+)?,[+-]\d+(?:\.\d+)?\)){3})\.$/iu;
+export function readVerifiedMaintenanceLiteral(input,{maintenanceContext=false}={}){
+ const original=input.trim();
+ const toc=original.match(dotLeader);
+ if(toc)return toc[1]+'掃描與資料分析步驟'+toc[2]+toc[3];
+ const recommend=original.replace(/\s+/gu,' ').match(dfas);
+ if(recommend){
+  const [,mark,axis,list]=recommend;
+  const pairs=[...list.matchAll(/\(([+-])(\d+(?:\.\d+)?),([+-])(\d+(?:\.\d+)?)\)/gu)];
+  if(pairs.length!==4||new Set(pairs.map(x=>x[1]+x[3])).size!==4||
+     pairs.some(x=>x[2]!==pairs[0][2]||x[4]!==pairs[0][4]||Number(x[2])<=0||Number(x[4])<=0))return null;
+  return mark+' 標記的位置很有彈性。只要標記周圍至少留出幾百微米的排除區，晶粒內或周圍的位置都可以。建議在每顆晶粒放齊四種標記，每種各一個；'+axis+' 位移量相同，正負號不同，例如 '+list+'。';
+ }
+ if(!maintenanceContext)return null;
+ const s=original.replace(/\s+/gu,' ').replace(/[.]$/u,'');
+ const fold=s.match(/^as (\d{2,4} Grit) (Diamond ScrubPAD[®™]?) becomes softer throughout PM fold in half and gently clean slotted areas on (buffer) lid$/iu);
+ if(fold)return '保養過程中，'+fold[1]+' 鑽石研磨墊（'+fold[2]+'）變軟時，把研磨墊對折，再輕輕清潔 Buffer 上蓋有槽的區域。';
+ const protect=s.match(/^using a wiper and plastic bag, cap the pump tube and openings to avoid particle and moisture drop contamination issues \(Fig\.? (\d{1,3}[-–]\d{1,3})\)$/iu);
+ if(protect){
+  const [a,b]=protect[1].split(/[-–]/u).map(Number);
+  if(!a||a>=b)return null;
+  return '用擦拭布和塑膠袋封住泵浦管及開口，避免微粒和水滴落入造成污染（圖 '+protect[1]+'）。';
+ }
+ if(/^below is an example of the particles left behind in a chamber after the final wipe portion of the PM was performed using the current fab wiper$/iu.test(s))
+   return '以下示例是用廠內原有的擦拭布完成保養最後一道擦拭後，Chamber 內仍殘留的微粒。';
+ const ring=s.match(/^the following shows how much more deposition the (MiraWIPE[®™]?) was able to remove from a small section of the silicone ring after a complete wiped down with the standard fab wiper$/iu);
+ if(ring)return '以下比較顯示：先用廠內標準擦拭布完整擦過後，'+ring[1]+' 高纖無塵布仍能從矽膠環的一小段多擦掉多少沉積物。';
+ if(/^wafer chuck is covered with standard clean room wipers$/iu.test(s))return '晶圓吸盤已用標準無塵室擦拭布覆蓋。';
+ const unload=s.match(/^the same sponge can also be used to [“"]unload[”"] the (ScrubPAD[®™]?) for maximum effectiveness$/iu);
+ if(unload)return '也可以用同一塊海綿清除 '+unload[1]+' 研磨墊上的沉積物，讓研磨墊維持最佳清潔效果。';
+ return null;
+}
