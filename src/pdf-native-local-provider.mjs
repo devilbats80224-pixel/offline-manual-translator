@@ -12,13 +12,15 @@ const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256
 
 // Build one immutable reviewed result or no-op. No cached canonical PDFs,
 // externally supplied content, caller-provided proofs or protected writes.
-export async function produceLocalNativeReplacement({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,opaquePaperReview=false,signal,onMemory,fractionalPreview=false,onFractional,fractionalOriginalWitness}={}){
+export async function produceLocalNativeReplacement({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,opaquePaperReview=false,signal,onMemory,fractionalPreview=false,onFractional,fractionalOriginalWitness,onPhase}={}){
  if(signal?.aborted||!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024)return null;
  const sealed=source.slice();
  let intent,units,sourceCache;try{intent=structuredClone(plan);units=structuredClone(allPageUnits);}catch{return null;}
+ const note=phase=>{try{onPhase?.(phase);}catch{/* Phase observation cannot affect acceptance. */}};
  try{
   const native=await deriveBrowserNativeRow({source:sealed,sourceSha,plan:intent,allPageUnits:units,open,createCanvas,OPS});
   if(!native||signal?.aborted)return null;
+  note('source-bound');
   const {proof,underline}=native;
   const profile={sourceSha,pageNumber:intent.pageNumber,streamRef:proof.streamRef,
    receipt:{...proof.receipt,underline:underline.underline},native:proof.native,graphics:proof.graphics,
@@ -42,6 +44,7 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
    }
   }});
   if(!omission||signal?.aborted)return null;
+  note('omission-proved');
   let prepainted,paper;
   if(paperWitness){
    paper=await paperWitness.finish(omission);
@@ -53,13 +56,16 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
    pageNumber,pageCount,localized,originalText,box:scope},underline:underline.underline.bounds,
    placement,segments,createCanvas,prepainted,readers:{
     async inspect({sourcePdf,pdfBytes,binding}){
+     note('candidate-composed');
      if(await sha(pdfBytes)!==binding.finalSha||await sha(sourcePdf)!==binding.sourceSha)return null;
      const seen=await rereadNativeFinal({sourcePdf,draftPdf:pdfBytes,plan:intent,open,createCanvas,signal});
+     if(seen)note('final-readback-proved');
      return seen?{...binding,...seen}:null;
     },
     planes:args=>reopenFinalPagePlanes({...args,open,createCanvas,signal,sourceCache,onMemory:r=>onMemory?.({phase:'final',...r})}),
    }});
   if(!review||signal?.aborted)return null;
+  note('scales-proved');
   if(fractionalPreview){
    if(!paper||typeof onFractional!=='function')return null;
    const edge=await stageFractionalNativePreview({source:sealed,profile,omission,plan:intent,paper,review,open,createCanvas,signal,fractionalOriginalWitness});

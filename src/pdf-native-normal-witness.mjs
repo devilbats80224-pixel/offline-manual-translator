@@ -1,0 +1,37 @@
+// Opt-in timing evidence for the synthetic normal-Save CI request only.
+// This data cannot approve a reply or participate in the worker deadline.
+export const normalSavePhaseTag='native-normal-save-phase';
+const stages=Object.freeze(['request-delivered','request-admitted','source-bound','omission-proved','candidate-composed',
+ 'final-readback-proved','scales-proved','reply-attempt','reply-enqueued','no-op']);
+
+export function recordNormalSavePhases({clock,emit}={}){
+ if(typeof clock!=='function'||typeof emit!=='function')return ()=>{};
+ const seen=new Set();
+ return phase=>{
+  if(!stages.includes(phase)||seen.has(phase))return;
+  seen.add(phase);
+  try{
+   const at=Math.round(clock());
+   if(Number.isSafeInteger(at)&&at>=1e12&&at<1e13)emit(normalSavePhaseTag,JSON.stringify({phase,at}));
+  }catch{/* Exactly the same review if observation is unavailable. */}
+ };
+}
+export function readNormalSavePhase(raw){
+ if(!raw||Object.keys(raw).sort().join(',')!=='at,phase'||!stages.includes(raw.phase)||
+    !Number.isSafeInteger(raw.at)||raw.at<1e12||raw.at>=1e13)return null;
+ return {phase:raw.phase,at:raw.at};
+}
+
+export function normalSaveDispatchPhases(records,{origin,matchedSentAt}={}){
+ if(!Number.isFinite(origin)||!Number.isSafeInteger(matchedSentAt)||matchedSentAt<0)return [];
+ const out=[],seen=new Set();
+ for(const record of records){
+  const row=readNormalSavePhase(record);
+  if(!row||seen.has(row.phase))continue;
+  const dispatchRelativeMs=Math.round(row.at-origin-matchedSentAt);
+  if(dispatchRelativeMs< -2||dispatchRelativeMs>120000)continue;
+  seen.add(row.phase);
+  out.push({phase:row.phase,dispatchRelativeMs});
+ }
+ return out;
+}

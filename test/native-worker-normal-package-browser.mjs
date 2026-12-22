@@ -12,6 +12,7 @@ import {chromium,webkit,devices,expect} from '@playwright/test';
 import {makeNativeWorkerBrowserFixture,localizedA} from './native-worker-browser-fixture.mjs';
 
 import {workerClockSource,workerClockTag,sanitizeWorkerClock} from './native-save-worker-clock.mjs';
+import {normalSavePhaseTag,readNormalSavePhase,normalSaveDispatchPhases} from '../src/pdf-native-normal-witness.mjs';
 import {summarizeNativeSaveFailure} from './native-save-custody.mjs';
 
 import {shouldProbeNativeSave,preserveNativeSaveFailure} from './native-save-red-probe.mjs';
@@ -80,7 +81,7 @@ try{
   const context=await browser.newContext({...(ios?devices['iPhone 13']:{viewport:{width:1120,height:780}}),
    serviceWorkers:'block',acceptDownloads:true});
   let page, output=null, downloaded=null, gate='navigation';
-  const workerClocks=new Map();
+  const workerClocks=new Map(),normalPhases=new Map();
    const reportWorkerClock=observed=>{
     if(workerClock&&accept){
      const {origin,matchedSentAt}=observed?.custody??{};
@@ -96,6 +97,14 @@ try{
     r.continue():(network.push(r.request().method()),r.abort()));
    await context.routeWebSocket('**/*',async s=>{sockets.push(true);await s.close();});
    page=await context.newPage();
+   if(trace&&!workerClock&&accept)page.on('console',message=>{
+    const raw=message.text(),prefix=normalSavePhaseTag+' ';
+    if(!raw.startsWith(prefix)||raw.length>120)return;
+    try{
+     const row=readNormalSavePhase(JSON.parse(raw.slice(prefix.length)));
+     if(row&&!normalPhases.has(row.phase))normalPhases.set(row.phase,row);
+    }catch{/* Do not include console content in the summary. */}
+   });
    if(workerClock&&accept)page.on('console',message=>{
     const raw=message.text(),prefix=workerClockTag+' ';
     if(!raw.startsWith(prefix)||raw.length>200)return;
@@ -106,7 +115,7 @@ try{
    });
    // Count and attest real job and receipt without supplying either. The
    // fallback case emulates a device that lacks the required canvas capability.
-   await page.addInitScript(({accept,fixtureSha,trace,clockSource})=>{
+   await page.addInitScript(({accept,fixtureSha,trace,clockSource,phaseTrace})=>{
     if(clockSource){
      const NativeBlob=Blob;
      window.Blob=class extends NativeBlob{
@@ -169,7 +178,8 @@ try{
       if(m.renderMode==='opaque')stats.opaque++;
      }
      try{
-      const result=post.call(this,m,...rest);
+      const message=matched&&phaseTrace?{...m,normalSaveSyntheticPhaseTrace:true}:m;
+      const result=post.call(this,message,...rest);
       if(matched)custody.postReturnedAt=now();
       return result;
      }catch(error){
@@ -189,7 +199,7 @@ try{
       return listener.call(this,event);
      });
     }});
-   },{accept,fixtureSha,trace:trace||workerClock,clockSource:workerClock&&accept?workerClockSource():null});
+   },{accept,fixtureSha,trace:trace||workerClock,phaseTrace:trace&&!workerClock&&accept,clockSource:workerClock&&accept?workerClockSource():null});
    phase=accept?'supported packaged UI':'unsupported packaged UI';
    const r=await page.goto(url,{timeout:35000,waitUntil:'domcontentloaded'});
    assert.equal(r.status(),200);
@@ -235,6 +245,10 @@ try{
    gate='worker-receipt';
    const stats=await page.evaluate(()=>window.__fixtureNativeReceipt);
    assert.deepEqual(stats,{requests:accept?1:0,matchedSource:accept?1:0,reviewed:accept?1:0,opaque:accept&&ios?1:0});
+   if(trace&&!workerClock&&accept){
+    const custody=await page.locator('html').evaluate(()=>window.__fixtureNativeCustody??null,null,{timeout:1000}).catch(()=>null);
+    console.error(JSON.stringify({stage:'same normal packaged worker phases',events:normalSaveDispatchPhases(normalPhases.values(),custody??{})}));
+   }
    if(workerClock&&accept){
     const custody=await page.locator('html').evaluate(()=>window.__fixtureNativeCustody??null,null,{timeout:1000}).catch(()=>null);
     reportWorkerClock({custody});
@@ -251,7 +265,8 @@ try{
     reportWorkerClock(observed);
     if(downloaded)output.sameAsFixture=sha(downloaded)===fixtureSha;
     const receipt=summarizeNativeSaveFailure({gate,accept,observed,output});
-    console.error(JSON.stringify(receipt));
+    console.error(JSON.stringify(trace&&!workerClock&&accept?{...receipt,
+     sameWorkerPhases:normalSaveDispatchPhases(normalPhases.values(),observed?.custody??{})}:receipt));
     shouldProbe=shouldProbeNativeSave({...receipt,platform:process.platform,arch:process.arch,
      hosted:process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_OS==='macOS'&&process.env.RUNNER_ARCH==='X64',
      isProbe:workerClock});
