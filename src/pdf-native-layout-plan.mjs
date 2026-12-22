@@ -6,6 +6,11 @@ const overlaps=(a,b)=>Math.max(a[0],b[0])<Math.min(a[2],b[2])&&Math.max(a[1],b[1
 const bounded=(r,v)=>r[0]>=v[0]&&r[1]>=v[1]&&r[2]<=v[2]&&r[3]<=v[3];
 
 export function pickNormalNativeCandidate(sections,previewPage=null){
+ return pickCandidate(sections,previewPage,false);
+}
+// Loading can only speculate on bundle evaluation, never mint a Save plan.
+export const canPrepareNormalNativeWorker=sections=>Boolean(pickCandidate(sections,null,true));
+function pickCandidate(sections,previewPage,sourceOnly){
  if(!Array.isArray(sections)||sections.length<1||sections.length>24)return null;
  const exact=[];
  for(const section of sections){
@@ -15,9 +20,11 @@ export function pickNormalNativeCandidate(sections,previewPage=null){
      section.view?.rotation!==0||!Array.isArray(section.units)||section.units.length>1024)continue;
   const all=section.units;
   for(const u of all){
-   const source=norm(u.orig),localized=norm(u.tr);
+   const source=norm(u.orig);
    if(!/^wipe(?:\s*-\s*|\s+)down the affected chamber area using /iu.test(source)||
-      !localized||localized!==readVerifiedCleaningClause(source)||!Array.isArray(u.boxes)||u.boxes.length!==2)continue;
+      !Array.isArray(u.boxes)||u.boxes.length!==2)continue;
+   const canonical=readVerifiedCleaningClause(source),localized=sourceOnly?canonical:norm(u.tr);
+   if(!localized||localized!==canonical)continue;
    const codes=source.match(/\bHT\d{3,6}\b/gu)??[];
    if(codes.length!==1||localized.split(codes[0]).length!==2)continue;
    const [a,b]=u.boxes;

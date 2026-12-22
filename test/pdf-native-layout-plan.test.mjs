@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pickNormalNativeCandidate,bindNormalNativeCandidate} from '../src/pdf-native-layout-plan.mjs';
+import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate} from '../src/pdf-native-layout-plan.mjs';
 import {readVerifiedCleaningClause} from '../src/verified-maintenance-phrases.mjs';
 const chunks=['Wipe down the affected chamber area using a water-dampened HT2345','UltraSOLV sponge'];
 function input(){
@@ -23,4 +23,14 @@ test('different Chinese, adjacent source boxes inside scope, and competing candi
  const b=input();b.near.boxes[0].y=203;assert.equal(pickNormalNativeCandidate(b.s),null);
  const c=input();c.s.push({...c.s[0],p:2});assert.equal(pickNormalNativeCandidate(c.s),null);
  assert.equal(pickNormalNativeCandidate(c.s,2).pageNumber,2);
+});
+
+test('same geometry and exact source phrase may only prepare the bundle before a translation exists',()=>{
+ const a=input();a.u.tr=null;
+ assert.equal(canPrepareNormalNativeWorker(a.s),true);
+ assert.equal(pickNormalNativeCandidate(a.s),null);
+ a.near.boxes[0].y=203;
+ assert.equal(canPrepareNormalNativeWorker(a.s),false);
+ const b=input();b.u.orig='unrelated original line';
+ assert.equal(canPrepareNormalNativeWorker(b.s),false);
 });

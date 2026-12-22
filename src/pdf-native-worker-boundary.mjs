@@ -105,9 +105,34 @@ function matchReply(data,request,nonce){
 // BroadcastChannel, queued retry, network fallback, or arbitrary RPC methods.
 export const nativePreviewWorkerStartFailed=Symbol("native preview worker start failed");
 
-export function createNativePdfWorkerClient({version,start,newChannel=()=>new MessageChannel(),deadline=9000}={}){
- let busy=false;
- return async input=>{
+export function createNativePdfWorkerClient({version,start,newChannel=()=>new MessageChannel(),deadline=9000,prepareFor=0}={}){
+ let busy=false,prepared=null;
+ const discardPrepared=()=>{
+  const slot=prepared;if(!slot)return;
+  prepared=null;clearTimeout(slot.timer);
+  slot.worker.onerror=slot.worker.onmessageerror=null;
+  try{slot.worker.terminate();}catch{}
+ };
+ const prepare=()=>{
+  if(busy||!integer(prepareFor,1,30_000)||!hash(version)||!globalThis.crypto?.subtle||typeof start!=='function')return false;
+  if(prepared&&performance.now()<prepared.expires)return true;
+  discardPrepared();
+  let worker;
+  try{worker=start();}catch{return false;}
+  if(!worker||worker===nativePreviewWorkerStartFailed)return false;
+  const slot={worker,expires:performance.now()+prepareFor};
+  prepared=slot;
+  const drop=()=>{if(prepared===slot)discardPrepared();};
+  worker.onerror=worker.onmessageerror=drop;
+  slot.timer=setTimeout(drop,prepareFor);
+  return true;
+ };
+ const take=()=>{
+  if(!prepared)return start();
+  if(performance.now()>=prepared.expires){discardPrepared();return start();}
+  const slot=prepared;prepared=null;clearTimeout(slot.timer);return slot.worker;
+ };
+ const review=async input=>{
   const reportScoped=code=>{if(input?.scopedPage&&typeof input.onStage==='function')try{input.onStage(code);}catch{}};
   const signal=input?.signal,originRemaining=liveNativeReviewDeadline(signal);
   if(signal?.aborted||busy||typeof start!=='function'||!integer(deadline,1,12_000)||!globalThis.crypto?.subtle)return null;
@@ -139,7 +164,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
     signal?.addEventListener('abort',abort,{once:true});
     if(signal?.aborted){done(null);return;}
     try{
-     worker=start();
+     worker=take();
      if(worker===nativePreviewWorkerStartFailed){worker=null;done(nativePreviewWorkerStartFailed);return;}
      if(!worker){done(null);return;}
      const channel=newChannel();receive=channel.port1;transfer=channel.port2;
@@ -182,4 +207,5 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
    });
   }finally{busy=false;}
  };
+ return Object.assign(review,{prepare,discardPrepared});
 }

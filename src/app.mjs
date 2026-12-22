@@ -97,6 +97,8 @@ async function nativePdfWorkerReplacement(input){
  return readWorkerNativeReplacement({...input,receipt,version:nativePdfWorkerVersion,open:openNativeHostPdf});
 }
 
+if(nativePdfWorker?.prepare)nativePdfWorkerReplacement.prepare=nativePdfWorker.prepare;
+
 const $=id=>document.getElementById(id);
 initFinishedPair();
 const fullSopOffline=document.documentElement.dataset.sopFullBridge==='v1';

@@ -164,3 +164,73 @@ test('only a requested, nonce-bound opaque Worker can supply a fractional region
  assert.deepEqual(writes[0].slice(1),[111,211,0,0,1,1]);
  assert.deepEqual(Array.from(writes[0][0].data.slice(0,4)),[0,104,170,255]);
 });
+
+test('prepared worker starts with no input, accepts one private job and then terminates',async()=>{
+ let starts=0,posts=0,kills=0,channel,request;const handles=[];
+ const c=createNativePdfWorkerClient({version,prepareFor:1000,newChannel:()=>channel=fakeChannel(),start(){
+  starts++;
+  const w={terminate(){kills++;},postMessage(r){request=r;posts++;}};
+  handles.push(w);return w;
+ }});
+ assert.equal(c.prepare(),true);assert.equal(c.prepare(),true);
+ assert.equal(starts,1);assert.equal(posts,0);
+ assert.equal(handles[0].onmessage,undefined);
+ const pending=c(input);assert.equal(c.prepare(),false);
+ assert.equal(starts,1);assert.equal(posts,1);
+ channel.port1.onmessage({data:{kind:'reviewed',nonce:'stale',version,sourceSha:input.sourceSha}});
+ assert.equal(await pending,null);assert.equal(kills,1);
+ assert.equal(c.prepare(),true);assert.equal(starts,2);
+ c.discardPrepared();c.discardPrepared();assert.equal(kills,2);
+ assert.equal(request.sourceSha,input.sourceSha);
+});
+
+test('isolated delayed worker boot can run before dispatch without changing job deadline',async()=>{
+ const {Worker}=await import('node:worker_threads');
+ const code=`
+   const {parentPort,workerData}=require('node:worker_threads');
+   setTimeout(()=>{
+    parentPort.postMessage('booted');
+    parentPort.on('message', req=>{
+     const bytes=new TextEncoder().encode('%PDF-1.7\\nordinary staged fixture');
+     req.replyPort.postMessage({kind:'reviewed',nonce:req.nonce,sourceSha:req.sourceSha,version:req.version,
+      renderMode:'standard',pageNumber:1,bytes,finalSha:workerData,proofs:[1,1.8,2.7,4,5].map(scale=>({scale,changed:1}))});
+    });
+   },260);
+ `;
+ let worker,booted,terminated=[];
+ const create=()=>createNativePdfWorkerClient({version,deadline:180,prepareFor:2000,start(){
+  worker=new Worker(code,{eval:true,workerData:sha(out)});
+  booted=new Promise(resolve=>worker.once('message',resolve));
+  return {postMessage:(...args)=>worker.postMessage(...args),terminate:()=>{
+   terminated.push(worker.terminate());
+  },set onerror(fn){if(fn)worker.on('error',fn);}};
+ }});
+ const cold=create(),warm=create();
+ try{
+  assert.equal(await cold(input),null,'the same job deadline cannot include a 260ms cold startup');
+  assert.equal(warm.prepare(),true);
+  assert.equal(await booted,'booted');
+  assert.equal((await warm(input))?.finalSha,sha(out),'warmup transfers no request before the unchanged 180ms proof deadline');
+ }finally{
+  cold.discardPrepared();warm.discardPrepared();await Promise.all(terminated);
+ }
+});
+
+test('an expired or errored prepared worker never receives source and ordinary work starts fresh',async()=>{
+ let workers=[],channel;
+ const c=createNativePdfWorkerClient({version,prepareFor:8,newChannel:()=>channel=fakeChannel(),start(){
+  const w={ended:false,posted:false,terminate(){this.ended=true;},postMessage(){this.posted=true;}};
+  workers.push(w);return w;
+ }});
+ try{
+  assert.equal(c.prepare(),true);
+  workers[0].onerror();
+  assert.equal(c.prepare(),true);
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(workers[1].ended,true);
+  const pending=c(input);
+  channel.port1.onmessage({data:{kind:'no-op'}});
+  assert.equal(await pending,null);
+  assert.deepEqual(workers.map(w=>[w.ended,w.posted]),[[true,false],[true,false],[true,true]]);
+ }finally{c.discardPrepared();}
+});

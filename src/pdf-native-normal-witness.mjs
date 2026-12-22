@@ -1,7 +1,7 @@
 // Opt-in timing evidence for the synthetic normal-Save CI request only.
 // This data cannot approve a reply or participate in the worker deadline.
 export const normalSavePhaseTag='native-normal-save-phase';
-const stages=Object.freeze(['request-delivered','request-admitted','source-bound','omission-proved','candidate-composed',
+const stages=Object.freeze(['bundle-ready','request-delivered','request-admitted','source-bound','omission-proved','candidate-composed',
  'final-readback-proved','scales-proved','reply-attempt','reply-enqueued','no-op']);
 
 export function recordNormalSavePhases({clock,emit}={}){
@@ -29,7 +29,7 @@ export function normalSaveDispatchPhases(records,{origin,matchedSentAt}={}){
   const row=readNormalSavePhase(record);
   if(!row||seen.has(row.phase))continue;
   const dispatchRelativeMs=Math.round(row.at-origin-matchedSentAt);
-  if(dispatchRelativeMs< -2||dispatchRelativeMs>120000)continue;
+  if(dispatchRelativeMs<(row.phase==='bundle-ready'?-30_000:-2)||dispatchRelativeMs>120000)continue;
   seen.add(row.phase);
   out.push({phase:row.phase,dispatchRelativeMs});
  }

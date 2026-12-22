@@ -33,3 +33,14 @@ test('normal same-worker CI witness is fixture-scoped and not an alternative to 
  assert.match(worker,/data\.kind==='review'&&data\.normalSaveSyntheticPhaseTrace===true/u);
  assert.match(worker,/note\?\.\('reply-attempt'\);\s+reply\(\{kind:'reviewed'[\s\S]+?note\?\.\('reply-enqueued'\)/u);
 });
+
+test('only byte-free bootstrap witness can precede the same job dispatch',()=>{
+ const origin=1_700_000_000_000,matchedSentAt=2000;
+ assert.deepEqual(normalSaveDispatchPhases([
+  {phase:'bundle-ready',at:origin+500},
+  {phase:'request-delivered',at:origin+500},
+  {phase:'request-delivered',at:origin+2005},
+ ],{origin,matchedSentAt}),[
+  {phase:'bundle-ready',dispatchRelativeMs:-1500},{phase:'request-delivered',dispatchRelativeMs:5},
+ ]);
+});

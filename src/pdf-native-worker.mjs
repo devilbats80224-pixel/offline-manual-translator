@@ -27,6 +27,7 @@ function makeCanvas(width,height){
 const CanvasFactory=boundedNativeCanvasFactory(makeCanvas);
 const opts={isEvalSupported:false,useWasm:true,useWorkerFetch:false,disableFontFace:true,useSystemFonts:true,
  isOffscreenCanvasSupported:true,stopAtErrors:true,maxImageSize:16_000_000,BinaryDataFactory:EmbeddedPdfBinaryData,CanvasFactory};
+const bundleReady=performance.timeOrigin+performance.now();
 let accepted=false;
 self.onmessage=async({data,ports})=>{
  if(!['review','scoped-review'].includes(data?.kind)||!Array.isArray(ports)||ports.length!==1||
@@ -34,8 +35,11 @@ self.onmessage=async({data,ports})=>{
  const channel=ports[0];
  if(accepted){channel.close();return;}
  accepted=true;
- const note=data.kind==='review'&&data.normalSaveSyntheticPhaseTrace===true?
-  recordNormalSavePhases({clock:()=>performance.timeOrigin+performance.now(),emit:(...parts)=>console.info(...parts)}):undefined;
+ let phaseTime=bundleReady;
+ const record=data.kind==='review'&&data.normalSaveSyntheticPhaseTrace===true?
+  recordNormalSavePhases({clock:()=>phaseTime,emit:(...parts)=>console.info(...parts)}):undefined;
+ record?.('bundle-ready');
+ const note=record?phase=>{phaseTime=performance.timeOrigin+performance.now();record(phase);}:undefined;
  note?.('request-delivered');
  const nonce=typeof data?.nonce==='string'&&/^[0-9a-f]{32}$/u.test(data.nonce)?data.nonce:null;
  const reply=(value,transfer=[])=>{
