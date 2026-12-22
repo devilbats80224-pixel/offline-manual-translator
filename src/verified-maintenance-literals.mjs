@@ -32,6 +32,24 @@ export function readVerifiedMaintenanceLiteral(input,{maintenanceContext=false}=
  }
  const rinsePair=s.match(/^continue to return (UltraSOLV[®™]?) Sponge and ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) (?:to|into) the container of DI water to rinse free of deposition$/iu);
  if(rinsePair)return '持續將 '+rinsePair[1]+' 無塵清潔海綿和 '+rinsePair[2]+' 鑽石研磨墊（'+rinsePair[3]+'）放回去離子水容器，沖掉沉積物。';
+ const extraSwab=s.match(/^in addition to using the (MiraWIPES[®™]?),? apply (IPA) to the (HT[0-9]{4,8}[A-Z]{0,3}-[0-9]{1,3}) (UltraSOLV[®™]? Foam Swab|MiraSWABS[®™]?) and wipe all of the hard to reach areas(, o-ring grooves and pressure gauge channel| and o-ring grooves)$/iu);
+ if(extraSwab){
+  const [,wipe,fluid,sku,tool,locations]=extraSwab;
+  if(/^UltraSOLV/iu.test(tool)!==locations.startsWith(','))return null;
+  return '除了使用 '+wipe+' 高纖無塵布，也將 '+fluid+' 加到 '+sku+' '+tool+
+    (/^UltraSOLV/iu.test(tool)?' 泡棉拭棒':' 無塵清潔棉棒')+'，擦拭所有不易碰到的區域'+
+    (locations.startsWith(',')?'、O-ring 溝槽及壓力計通道。':'及 O-ring 溝槽。');
+ }
+ const wetZone=s.match(/^(Use|With) (HT[0-9]{4,8}[A-Z]{0,3}) (ScrubPAD[®™]?) lightly dampened with DI water (to|begin to) SCRUB the moistened area within (XGEN|LAM ETCH) Chamber to remove deposition buildup$/iu);
+ if(wetZone){
+  const [,lead,sku,tool,action,model]=wetZone;
+  if((lead.toLowerCase()==='with')!==(action.toLowerCase()==='begin to'))return null;
+  return '用稍微沾過去離子水的 '+sku+' '+tool+' 研磨墊，'+(action.toLowerCase()==='begin to'?'開始':'')+
+   '刷洗 '+model+' Chamber 內已沾濕的區域，去除堆積的沉積物。';
+ }
+ const optionalMethods=s.match(/^to help unload (ScrubPAD[®™]?) and (UltraSOLV[®™]?) Sponge of deposition,? continually return them back into container of DI water as necessary\. It will also be effective to un-?load the (ScrubPAD[®™]?) of deposition by pulling across the (UltraSOLV[®™]?) Sponge in one direction$/iu);
+ if(optionalMethods&&optionalMethods[1]===optionalMethods[3]&&optionalMethods[2]===optionalMethods[4])
+  return '為了清除 '+optionalMethods[1]+' 研磨墊和 '+optionalMethods[2]+' 無塵清潔海綿上的沉積物，視需要反覆把兩者放回盛有去離子水的容器。也可以把研磨墊沿同一方向拉過 '+optionalMethods[2]+' 海綿表面，清除研磨墊上的沉積物。';
  const fold=s.match(/^as (\d{2,4} Grit) (Diamond ScrubPAD[®™]?) becomes softer throughout PM fold in half and gently clean slotted areas on (buffer) lid$/iu);
  if(fold)return '保養過程中，'+fold[1]+' 鑽石研磨墊（'+fold[2]+'）變軟時，把研磨墊對折，再輕輕清潔 Buffer 上蓋有槽的區域。';
  const protect=s.match(/^using a wiper and plastic bag, cap the pump tube and openings to avoid particle and moisture drop contamination issues \(Fig\.? (\d{1,3}[-–]\d{1,3})\)$/iu);

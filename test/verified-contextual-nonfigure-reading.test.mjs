@@ -254,3 +254,25 @@ test('paired rinse, wet-zone scrub and immediate wipe retain DI, tool grade, ord
   assert.ok(n>0,source);
  }
 });
+
+test('supplemental IPA swab, light-DI preparation and optional one-direction unloading preserve separate roles',async()=>{
+ const cases=[
+  ['In addition to using the MiraWIPES® apply IPA to the HT1713-5 UltraSOLV® Foam Swab and wipe all of the hard to reach areas, o-ring grooves and pressure gauge channel (See Fig 17)',/除了使用 MiraWIPES®.*將 IPA 加到 HT1713-5 UltraSOLV®.*所有不易碰到的區域、O-ring 溝槽及壓力計通道.*圖 17/u],
+  ['In addition to using the MiraWIPES®, apply IPA to the HT1511FC-5 MiraSWABS® and wipe all of the hard to reach areas and o-ring grooves (See Fig 16)',/除了使用 MiraWIPES®.*將 IPA 加到 HT1511FC-5 MiraSWABS®.*所有不易碰到的區域及 O-ring 溝槽.*圖 16/u],
+  ['Use HT4580D ScrubPAD lightly dampened with DI water to SCRUB the moistened area within XGEN Chamber to remove deposition buildup (See Fig 8)',/用稍微沾過去離子水的 HT4580D.*刷洗 XGEN Chamber 內已沾濕的區域.*去除堆積的沉積物/u],
+  ['With HT4580D ScrubPAD lightly dampened with DI water begin to SCRUB the moistened area within LAM ETCH Chamber to remove deposition buildup (See Fig 4)',/稍微沾過去離子水的 HT4580D.*開始刷洗 LAM ETCH Chamber.*圖 4/u],
+  ['To help unload ScrubPAD and UltraSOLV® Sponge of deposition continually return them back into container of DI water as necessary. It will also be effective to unload the ScrubPAD of deposition by pulling across the UltraSOLV® Sponge in one direction (See Fig 4, 5 & 6)',/視需要.*放回盛有去離子水.*也可以.*沿同一方向拉過.*UltraSOLV®.*圖 4、5、6/u],
+  ['To help unload ScrubPAD and UltraSOLV® Sponge of deposition, continually return them back into container of DI water as necessary. It will also be effective to un-load the ScrubPAD of deposition by pulling across the UltraSOLV® Sponge in one direction (See Fig 4, 5 & 6)',/視需要.*放回盛有去離子水.*也可以.*沿同一方向拉過.*UltraSOLV®.*圖 4、5、6/u],
+ ];
+ for(const [source,re]of cases){const r=await renderText(source,terms,()=>assert.fail('exact source tried inference'),{maintenanceContext:true});assert.match(r.text,re,source);}
+ for(const source of [
+  cases[0][0].replace('apply IPA','apply DI water'),
+  cases[1][0].replace('o-ring grooves','heated sealing face'),
+  cases[2][0].replace('lightly dampened','saturated'),
+  cases[3][0].replace('moistened area','dry area'),
+  cases[4][0].replace('in one direction','back and forth'),
+  cases[5][0].replace('as necessary','every minute'),
+ ]){
+  let n=0;await renderText(source,terms,async x=>{n++;return x;},{maintenanceContext:true});assert.ok(n>0,source);
+ }
+});
