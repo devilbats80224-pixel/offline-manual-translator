@@ -529,7 +529,7 @@ jobs:
         include:
           - {shard: core, runner: ubuntu-24.04}
           - {shard: lam9400, runner: ubuntu-24.04}
-          - {shard: vat, runner: macos-26-intel}
+          - {shard: vat, runner: macos-26}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 28
     steps:
@@ -560,17 +560,88 @@ jobs:
           pdftoppm -v
       - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS
         if: runner.os == 'macOS'
+        shell: bash
+        timeout-minutes: 8
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
+          HOMEBREW_NO_COLOR: '1'
         run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          test "$(brew --prefix)" = /opt/homebrew
           npx playwright install chromium
-          command -v pdftoppm >/dev/null || brew install poppler
-          command -v fc-list >/dev/null || brew install fontconfig
+          node --input-type=module <<'BOTTLES'
+          import {execFileSync,spawn} from 'node:child_process';
+          const brew='/opt/homebrew/bin/brew', roots=['poppler','fontconfig'];
+          const deps=execFileSync(brew,['deps','--union',...roots],{encoding:'utf8'}).trim().split(/\s+/u).filter(Boolean);
+          const closure=[...new Set([...roots,...deps])];
+          if(closure.length>100||!closure.every(x=>/^[a-z0-9][a-z0-9@+_.-]*$/u.test(x)))throw Error('invalid Homebrew dependency closure');
+          const files=()=>{
+           const m=JSON.parse(execFileSync(brew,['info','--json=v2',...closure],{encoding:'utf8',maxBuffer:4*1024*1024})).formulae;
+           if(m.length!==closure.length)throw Error('incomplete Homebrew dependency metadata');
+           const record=new Map(m.map(({name,bottle})=>[name,bottle?.stable?.files?.arm64_tahoe]));
+           return closure.map(name=>{
+            const bottle=record.get(name);
+            if(!/^[0-9a-f]{64}$/u.test(bottle?.sha256??'')||!bottle?.url?.startsWith('https://ghcr.io/v2/homebrew/core/'))throw Error('missing native Tahoe bottle: '+name);
+            return [name,bottle.sha256];
+           });
+          };
+          const metadata=JSON.stringify(files());
+          execFileSync(brew,['fetch','--bottle-tag=arm64_tahoe',...closure],{stdio:'inherit'});
+          if(JSON.stringify(files())!==metadata)throw Error('Homebrew bottle metadata changed during fetch');
+          const child=spawn(brew,['install',...roots],{detached:true,stdio:['ignore','pipe','pipe']});
+          const deadline=process.hrtime.bigint()+360_000_000_000n;
+          let reason=null,closed=false;
+          const stop=message=>{
+           if(closed||reason)return;
+           reason=message;
+           if(Number.isSafeInteger(child.pid)&&child.pid>1){
+            try{process.kill(-child.pid,'SIGKILL');}
+            catch(error){if(error.code!=='ESRCH')reason+='; process group termination failed';}
+           }
+          };
+          const timedOut=()=>process.hrtime.bigint()>=deadline;
+          const timer=setTimeout(()=>stop('Homebrew install exceeded six minutes'),360_000);
+          const interrupted=()=>stop('Homebrew install interrupted');
+          process.once('SIGINT',interrupted);
+          process.once('SIGTERM',interrupted);
+          const sourceBuild=/^(?:==>\s*)?(?:Building .* from source|Installing .* from source|\.\/(?:bootstrap|configure|autogen\.sh)\b|(?:\S*\/)?(?:cmake|meson|make|ninja|xcodebuild)\s)/iu;
+          for(const [stream,out] of [[child.stdout,process.stdout],[child.stderr,process.stderr]]){
+           let pending='';
+           const inspect=line=>{if(sourceBuild.test(line.trim()))stop('Unexpected source build; stopping package setup');};
+           stream.setEncoding('utf8');
+           stream.on('data',chunk=>{
+            out.write(chunk);
+            const lines=(pending+chunk).split(/\r?\n/u);
+            pending=lines.pop();
+            for(const line of lines)inspect(line);
+            inspect(pending); // Marker split across chunks, or no final newline.
+            pending=pending.slice(-1024);
+            if(timedOut())stop('Homebrew install exceeded six minutes');
+           });
+           stream.on('end',()=>inspect(pending));
+           stream.on('error',()=>stop('Homebrew install pipe failed'));
+          }
+          const code=await new Promise(ok=>{
+           child.once('error',()=>stop('Homebrew install failed to start or communicate'));
+           child.once('close',value=>{closed=true;ok(value);}); // Wait for process and both pipes.
+          }).finally(()=>{
+           clearTimeout(timer);
+           process.removeListener('SIGINT',interrupted);
+           process.removeListener('SIGTERM',interrupted);
+          });
+          if(reason||timedOut()||code!==0)throw Error(reason??'Homebrew binary setup did not complete');
+          if(JSON.stringify(files())!==metadata)throw Error('Homebrew bottle metadata changed during install');
+          BOTTLES
           if [[ -z "$(fc-list ':lang=zh-tw' family)" ]]; then
             brew install --cask font-noto-sans-cjk-tc
             fc-cache -f "$HOME/Library/Fonts"
           fi
           test -n "$(fc-list ':lang=zh-tw' family)"
+          test "$(command -v pdftoppm)" = '/opt/homebrew/bin/pdftoppm'
           pdftoppm -v
       - name: Verify this required shard using ordinary Save
         id: capture
