@@ -2057,17 +2057,25 @@ function stopDocumentOCR(job){
  if(job)for(const scope of activeDocumentOCR.get(job)??[])scope.close();
 }
 async function withDocumentOCR(job,signal,fn){
- const scope=createDocumentOCRSession(()=>openOCR(),signal);
+ const doc=job.doc;
+ const worker=createDocumentOCRSession(()=>openOCR(),signal);
+ const illustrations=doc.openIllustrationSession?.(worker.signal,()=>job.doc===doc);
+ const scope={...worker,illustrations,close(){
+  worker.close();return illustrations?.close();
+ }};
  const owned=activeDocumentOCR.get(job)??new Set();
  activeDocumentOCR.set(job,owned);owned.add(scope);
  try{return await fn(scope);}
- finally{scope.close();owned.delete(scope);if(!owned.size)activeDocumentOCR.delete(job);}
+ finally{await scope.close();owned.delete(scope);if(!owned.size)activeDocumentOCR.delete(job);}
 }
 async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
  const stopped=()=>ocr.signal.aborted||shouldStop();
  const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
- const run=(lo,hi)=>job.doc.scanIllustrations((c,mode)=>ocr.recognize(lane,c,mode),lo,hi,
-  (page,record)=>{if(!stopped())return consume(page,record);},stopped,{signal:ocr.signal});
+ const recognize=(c,mode)=>ocr.recognize(lane,c,mode);
+ const deliver=(page,record)=>{if(!stopped())return consume(page,record);};
+ const run=(lo,hi)=>ocr.illustrations
+  ?ocr.illustrations.scan(lane,lo,hi,deliver,stopped,recognize)
+  :job.doc.scanIllustrations(recognize,lo,hi,deliver,stopped,{signal:ocr.signal});
  const reviewed=job.reviewedPhotoOnly;
  const wordmarks=job.reviewedWordmarks;
  if(!reusable&&!reviewed?.size&&!wordmarks?.size)return await run(first,last);

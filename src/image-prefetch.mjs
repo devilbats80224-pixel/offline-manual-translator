@@ -116,3 +116,50 @@ export function createDocumentOCRSession(open,upstream){
   finally{slot.busy=false;}
  }};
 }
+
+// A document-wide illustration pass may scan multiple bounded bands on each
+// lane. Reuse its immutable PDF source task within each lane only; the caller
+// must never reuse a session across selected files or OCR operations.
+export function createDocumentIllustrationSession(open, readRange, upstream, isCurrent=()=>true){
+ const controller=new AbortController(),signal=controller.signal,slots=new Map();
+ const stopped=()=>signal.aborted||!isCurrent();
+ const interrupted=()=>new DOMException('已停止本次 PDF 圖片讀取','AbortError');
+ let closing;
+ function close(){
+  if(closing)return closing;
+  controller.abort();
+  upstream?.removeEventListener('abort',close);
+  const owned=[...slots.values()];
+  slots.clear();
+  closing=Promise.allSettled(owned.map(({task})=>Promise.resolve().then(()=>task.destroy())));
+  return closing;
+ }
+ if(upstream?.aborted)close();
+ else upstream?.addEventListener('abort',close,{once:true});
+ function active(task){
+  return new Promise((resolve,reject)=>{
+   const abort=()=>reject(interrupted());
+   const finish=(fn,value)=>{signal.removeEventListener('abort',abort);fn(value);};
+   signal.addEventListener('abort',abort,{once:true});
+   Promise.resolve(task).then(v=>finish(resolve,v),e=>finish(reject,e));
+   if(stopped())abort();
+  });
+ }
+ return {close,async scan(lane,first,last,consume,shouldStop,recognize){
+  if(stopped()){await close();throw interrupted();}
+  if(lane!==0&&lane!==1)throw new Error('不支援的 PDF 圖片讀取工作編號');
+  let slot=slots.get(lane);
+  if(!slot){slot={task:open(lane),busy:false};slots.set(lane,slot);}
+  if(slot.busy)throw new Error('同一 PDF 圖片讀取工作不能同時處理兩段');
+  slot.busy=true;
+  try{
+   const source=await active(slot.task.promise);
+   if(stopped())throw interrupted();
+   const isStopped=()=>stopped()||shouldStop();
+   return await active(readRange(source,first,last,(p,data)=>{
+    if(!isStopped())return consume(p,data);
+   },isStopped,recognize,signal));
+  }catch(error){await close();throw error;}
+  finally{slot.busy=false;}
+ }};
+}

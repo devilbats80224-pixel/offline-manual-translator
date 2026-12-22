@@ -63,3 +63,48 @@ test('an incomplete range cannot silently allow later OCR pages through',async()
  },{first:1,last:8,lanes:2,shouldStop:()=>false,emit:i=>emitted.push(i)}),/worker incomplete/u);
  assert.deepEqual(emitted,[1]);
 });
+
+test('PDF artwork source loads once per lane across groups and closes each task once',async()=>{
+ const {scanImageGroups,createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ assert.equal(typeof createDocumentIllustrationSession,'function','share a PDF source task per illustration lane');
+ const opens=[],closes=[],seen=[];
+ const owner=createDocumentIllustrationSession(lane=>{
+  opens.push(lane);
+  return {promise:Promise.resolve({document:'immutable-fixture',lane}),destroy(){closes.push(lane);}};
+ },async(source,first,last,emit,stop)=>{
+  assert.equal(source.document,'immutable-fixture');
+  for(let p=first;p<=last&&!stop();p++)emit(p,{labels:[]});
+ });
+ try{
+  await scanImageGroups((first,last,accept,stop,lane)=>owner.scan(lane,first,last,accept,stop),{
+   first:1,last:13,lanes:2,shouldStop:()=>false,emit:p=>seen.push(p),
+  });
+ }finally{await owner.close();await owner.close();}
+ assert.deepEqual(seen,Array.from({length:13},(_,i)=>i+1));
+ assert.deepEqual(opens.sort(),[0,1]);assert.deepEqual(closes.sort(),[0,1]);
+});
+
+test('cancellation during PDF source loading releases the caller and destroys once',async()=>{
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ const ctl=new AbortController(),stalled=new Promise(()=>{});
+ let loads=0,closed=0,scans=0;
+ const owner=createDocumentIllustrationSession(()=>{loads++;return {promise:stalled,destroy(){closed++;}};},
+  ()=>{scans++;},ctl.signal);
+ const pending=owner.scan(0,1,4,()=>{},()=>false);
+ await Promise.resolve();ctl.abort();
+ await assert.rejects(pending,{name:'AbortError'});
+ await owner.close();assert.deepEqual([loads,closed,scans],[1,1,0]);
+});
+
+test('a changed document identity cannot use a previous PDF source or open another lane',async()=>{
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ const original={},other={};
+ let current=original,opens=0,closes=0,scans=0;
+ const owner=createDocumentIllustrationSession(()=>{opens++;return {promise:Promise.resolve(original),destroy(){closes++;}};},
+  ()=>{scans++;},null,()=>current===original);
+ await owner.scan(0,1,4,()=>{},()=>false);
+ current=other;
+ await assert.rejects(owner.scan(1,5,8,()=>{},()=>false),{name:'AbortError'});
+ await owner.close();
+ assert.deepEqual([opens,scans,closes],[1,1,1]);
+});

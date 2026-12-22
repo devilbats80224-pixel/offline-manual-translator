@@ -19,9 +19,18 @@ export async function publisherDomWitness({pageNumber, targets}){
    inReading:unique&&translatedTokens.every(token=>translation[matches[0]]?.includes(norm(token))),
    readingOriginalUnchanged:unique&&translation[matches[0]]===source[matches[0]]});
  }
- const count=(name,property)=>{const n=el(name)?.[property];return Number.isSafeInteger(n)&&n>=0&&n<=10000?n:null;};
+ const bounded=n=>Number.isSafeInteger(n)&&n>=0&&n<=10000?n:null;
+ const count=(name,property)=>bounded(el(name)?.[property]);
+ const numericDataset=(key)=>{
+  const value=el('progress')?.dataset?.[key];
+  return typeof value==='string'&&/^(?:0|[1-9]\d{0,4})$/u.test(value)?bounded(Number(value)):null;
+ };
+ const lanes=numericDataset('ocrLanes');
+ const imageScanned=count('ocr-progress','value');
  return {
-  textEmitted:count('progress','value'),textPages:count('progress','max'),imageEmitted:count('ocr-progress','value'),imagePages:count('ocr-progress','max'),
+  textEmitted:count('progress','value'),textPages:count('progress','max'),imageEmitted:imageScanned,imagePages:count('ocr-progress','max'),
+  imageScanned,imageTranslated:bounded(document.querySelectorAll('#ocr-results > section').length),
+  imagePrefetched:numericDataset('prefetchedImage'),ocrLanes:lanes===1||lanes===2?lanes:null,
   imageProgressVisible:el('ocr-progress-row')?.hidden===false,canSave:el('save')?.disabled===false,canStart:el('go')?.disabled===false,
   running:el('stop')?.disabled===false,error:el('status')?.dataset.bad==='true',
   job:['ready','pending'].includes(jobs?.stage)?jobs.stage:'unknown',

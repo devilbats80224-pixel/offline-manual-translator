@@ -7,6 +7,7 @@ import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native
 import {pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
+import {createDocumentIllustrationSession} from './image-prefetch.mjs';
 import {compactChamberMethodField} from './chamber-context.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
@@ -336,90 +337,99 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   if(!allowOcr&&missing.length)throw Error('第 '+missing.join('、')+' 頁沒有可選文字。掃描頁先用公司核准的 OCR 轉成文字版再匯入；不會少翻頁面。');
   const hasEnglish=sections.some(x=>x.units.length);
   if(!hasEnglish&&(!allowOcr||!missing.length))throw Error('沒有可翻譯的英文文字。');
+  function openIllustrationSession(signal,isCurrent){
+    return createDocumentIllustrationSession(
+      ()=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))}),
+      scanIllustrationRange,signal,isCurrent);
+  }
   async function scanIllustrations(recognize,from,to,consume,shouldStop,{signal}={}){
+    const session=openIllustrationSession(signal);
+    try{return await session.scan(0,from,to,consume,shouldStop,recognize);}
+    finally{await session.close();}
+  }
+  async function scanIllustrationRange(d,from,to,consume,shouldStop,recognize,signal){
     const artwork=createOptionalPdfArtworkWait({signal,shouldStop});
-    const scan=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
-    try{
-      const d=await scan.promise;
-      for(let index=from;index<=to;index++){
-        if(shouldStop())break;
-        if(!illustratedPages.includes(index)){await consume(index,{labels:[],rejected:{},imageCount:0});continue;}
-        const page=await d.getPage(index), base=page.getViewport({scale:1});
-        const view=page.getViewport({scale:Math.min(2.5,2200/Math.max(base.width,base.height))});
-        const rect=([l,bottom,r,t])=>{const [a,b]=view.convertToViewportPoint(l,bottom),[c,e]=view.convertToViewportPoint(r,t);return {x:Math.min(a,c),y:Math.min(b,e),w:Math.abs(c-a),h:Math.abs(e-b)};};
-        const geometry=imageGeometry.get(index);
-        const originals=geometry.raster;
-        const imageRegions=originals.map(rect).filter(r=>r.w>=12&&r.h>=12);
-        if(!imageRegions.length){await consume(index,{labels:[],rejected:{},imageCount:0});page.cleanup();continue;}
-        const textRegions=geometry.text.map(box=>rect(ocrTextBox(box)));
-        const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
+    for(let index=from;index<=to;index++){
+      if(shouldStop())break;
+      if(!illustratedPages.includes(index)){await consume(index,{labels:[],rejected:{},imageCount:0});continue;}
+      const page=await d.getPage(index), base=page.getViewport({scale:1});
+      const view=page.getViewport({scale:Math.min(2.5,2200/Math.max(base.width,base.height))});
+      const rect=([l,bottom,r,t])=>{const [a,b]=view.convertToViewportPoint(l,bottom),[c,e]=view.convertToViewportPoint(r,t);return {x:Math.min(a,c),y:Math.min(b,e),w:Math.abs(c-a),h:Math.abs(e-b)};};
+      const geometry=imageGeometry.get(index);
+      const originals=geometry.raster;
+      const imageRegions=originals.map(rect).filter(r=>r.w>=12&&r.h>=12);
+      if(!imageRegions.length){await consume(index,{labels:[],rejected:{},imageCount:0});page.cleanup();continue;}
+      const textRegions=geometry.text.map(box=>rect(ocrTextBox(box)));
+      const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
+      try{
+        await page.render({canvas,viewport:view,background:'white'}).promise;
+        const settings={imageRegions,textRegions};
+        const rows=await recognize(canvas);
+        const first=imageTextCandidates(rows,settings);
+        const crops=[
+          ...planSuspectCrops(first.suspects,first.labels,canvas.width,canvas.height),
+          ...planImageCrops(imageRegions,first.labels,canvas.width,canvas.height),
+        ];
+        const crop=document.createElement('canvas');
         try{
-          await page.render({canvas,viewport:view,background:'white'}).promise;
-          const settings={imageRegions,textRegions};
-          const rows=await recognize(canvas);
-          const first=imageTextCandidates(rows,settings);
-          const crops=[
-            ...planSuspectCrops(first.suspects,first.labels,canvas.width,canvas.height),
-            ...planImageCrops(imageRegions,first.labels,canvas.width,canvas.height),
-          ];
-          const crop=document.createElement('canvas');
-          try{
-            for(const plan of crops){
-              if(shouldStop())break;
-              crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
-              const ctx=crop.getContext('2d');
-              ctx.drawImage(canvas,plan.x,plan.y,plan.w,plan.h,0,0,plan.w*plan.zoom,plan.h*plan.zoom);
-              if(plan.contrast){
-                const frame=ctx.getImageData(0,0,crop.width,crop.height), pixels=frame.data;
-                let min=255,max=0;
-                for(let i=0;i<pixels.length;i+=4){
-                  const g=(54*pixels[i]+183*pixels[i+1]+19*pixels[i+2])>>>8;
-                  pixels[i]=g;min=Math.min(min,g);max=Math.max(max,g);
-                }
-                for(let i=0;i<pixels.length;i+=4){
-                  const g=max-min>=18?Math.round((pixels[i]-min)*255/(max-min)):pixels[i];
-                  pixels[i]=pixels[i+1]=pixels[i+2]=g;
-                }
-                ctx.putImageData(frame,0,0);
+          for(const plan of crops){
+            if(shouldStop())break;
+            crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
+            const ctx=crop.getContext('2d');
+            ctx.drawImage(canvas,plan.x,plan.y,plan.w,plan.h,0,0,plan.w*plan.zoom,plan.h*plan.zoom);
+            if(plan.contrast){
+              const frame=ctx.getImageData(0,0,crop.width,crop.height), pixels=frame.data;
+              let min=255,max=0;
+              for(let i=0;i<pixels.length;i+=4){
+                const g=(54*pixels[i]+183*pixels[i+1]+19*pixels[i+2])>>>8;
+                pixels[i]=g;min=Math.min(min,g);max=Math.max(max,g);
               }
-              rows.push(...projectOcrRows(await recognize(crop,plan.mode),plan));
+              for(let i=0;i<pixels.length;i+=4){
+                const g=max-min>=18?Math.round((pixels[i]-min)*255/(max-min)):pixels[i];
+                pixels[i]=pixels[i+1]=pixels[i+2]=g;
+              }
+              ctx.putImageData(frame,0,0);
             }
-          }finally{crop.width=crop.height=0;}
-          if(!shouldStop()){
-            const artworkCandidate=geometry.potentialWordmark?await pageRasterWordmark(page,await page.getOperatorList(),originals,geometry.text.map(previewTextBox),artwork).catch(()=>null):null;
-            if(artwork.stopped())break;
-            const nativeLogo=artworkCandidate?.approved?artworkCandidate:null;
-            const wordmark=nativeLogo?{source:nativeLogo.approved.source,translation:nativeLogo.approved.strips.map(x=>x.text).join('｜'),anchor:nativeLogo.anchor}:detectVendorWordmark(rows.map(r=>r.text??''));
-            if(wordmark&&!nativeLogo){
-              const phrases=[/wilshire/iu,/cleaning\s+critical\s+surfaces/iu];
-              const anchors=originals.filter(q=>{
-                const k=rect(q);
-                return phrases.every(phrase=>rows.some(({text,bbox:b})=>b&&phrase.test(text??'')
-                  &&b.x0>=k.x-18&&b.x0<k.x+k.w-8&&(b.y0+b.y1)/2>=k.y&&(b.y0+b.y1)/2<=k.y+k.h));
-              });
-              if(anchors.length===1)wordmark.anchor=anchors[0];
-            }
-            const found=imageTextCandidates(rows,settings);
-            // Bind the recognized line to one actual source image. Ambiguous
-            // overlaps stay in the bilingual reading panel only.
-            const position=r=>{
-              const a=view.convertToPdfPoint(r.x,r.y+r.h),b=view.convertToPdfPoint(r.x+r.w,r.y);
-              return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
-            };
-            const labels=found.labels.filter(x=>{
-              if(!nativeLogo||!x.rect||!/(?:foamtec|international|wilshire|cleaning\s+critical\s+surfaces)/iu.test(x.text))return true;
-              const a=rect(nativeLogo.anchor),cx=x.rect.x+x.rect.w/2,cy=x.rect.y+x.rect.h/2;
-              return cx<a.x||cx>a.x+a.w||cy<a.y||cy>a.y+a.h;
-            }).map(x=>{
-              if(x.readingOnly||(page.rotate??0)!==0)return x;
-              const box=position(x.rect), eligible=originals.filter(([l,b,r,t])=>l<=box[0]+1&&b<=box[1]+1&&r>=box[2]-1&&t>=box[3]-1);
-              return eligible.length===1?{...x,box,figure:eligible[0]}:x;
-            });
-            await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length});
+            rows.push(...projectOcrRows(await recognize(crop,plan.mode),plan));
           }
-        }finally{canvas.width=canvas.height=0;page.cleanup();}
-      }
-    }finally{await scan.destroy();}
+        }finally{crop.width=crop.height=0;}
+        if(!shouldStop()){
+          const artworkCandidate=geometry.potentialWordmark?await pageRasterWordmark(page,await page.getOperatorList(),originals,geometry.text.map(previewTextBox),artwork).catch(()=>null):null;
+          if(artwork.stopped())break;
+          const nativeLogo=artworkCandidate?.approved?artworkCandidate:null;
+          const wordmark=nativeLogo?{source:nativeLogo.approved.source,translation:nativeLogo.approved.strips.map(x=>x.text).join('｜'),anchor:nativeLogo.anchor}:detectVendorWordmark(rows.map(r=>r.text??''));
+          if(wordmark&&!nativeLogo){
+            const phrases=[/wilshire/iu,/cleaning\s+critical\s+surfaces/iu];
+            const anchors=originals.filter(q=>{
+              const k=rect(q);
+              return phrases.every(phrase=>rows.some(({text,bbox:b})=>b&&phrase.test(text??'')
+                &&b.x0>=k.x-18&&b.x0<k.x+k.w-8&&(b.y0+b.y1)/2>=k.y&&(b.y0+b.y1)/2<=k.y+k.h));
+            });
+            if(anchors.length===1)wordmark.anchor=anchors[0];
+          }
+          const found=imageTextCandidates(rows,settings);
+          // Bind the recognized line to one actual source image. Ambiguous
+          // overlaps stay in the bilingual reading panel only.
+          const position=r=>{
+            const a=view.convertToPdfPoint(r.x,r.y+r.h),b=view.convertToPdfPoint(r.x+r.w,r.y);
+            return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
+          };
+          const labels=found.labels.filter(x=>{
+            if(!nativeLogo||!x.rect||!/(?:foamtec|international|wilshire|cleaning\s+critical\s+surfaces)/iu.test(x.text))return true;
+            const a=rect(nativeLogo.anchor),cx=x.rect.x+x.rect.w/2,cy=x.rect.y+x.rect.h/2;
+            return cx<a.x||cx>a.x+a.w||cy<a.y||cy>a.y+a.h;
+          }).map(x=>{
+            if(x.readingOnly||(page.rotate??0)!==0)return x;
+            const box=position(x.rect), eligible=originals.filter(([l,b,r,t])=>l<=box[0]+1&&b<=box[1]+1&&r>=box[2]-1&&t>=box[3]-1);
+            return eligible.length===1?{...x,box,figure:eligible[0]}:x;
+          });
+          await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length});
+        }
+      }finally{canvas.width=canvas.height=0;page.cleanup();}
+    }
+    // Release global page/image resources between bounded bands without
+    // reopening the immutable PDF source or the OCR worker.
+    if(!shouldStop())await d.cleanup();
   }
   async function regionCanvas(pageNumber,box){
     const work=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
@@ -573,7 +583,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     }catch{return null;}
   }
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
-  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,scanIllustrations,renderComparison,closeComparison,cancelNativeWorkerReview,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；旋轉頁、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
+  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；旋轉頁、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
     const artwork=createOptionalPdfArtworkWait(artworkControl);
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const allowHost=direct&&typeof hostRenderer==='function'&&typeof nativeHostPreview?.review==='function'&&
