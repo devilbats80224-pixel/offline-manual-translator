@@ -36,25 +36,25 @@ try{
  const page=await context.newPage();
  // Browser fixture only: preserve the actual worker and transport. Hold the
  // genuine response at the private receiver after standard evidence production.
- await page.addInitScript(()=>{
+ await page.addInitScript(expectedSourceSha=>{
   const d=Object.getOwnPropertyDescriptor(MessagePort.prototype,'onmessage');
   const w=Worker.prototype.terminate;
-  const state={held:null,requests:0,terminations:0,released:0,receipt:null};
+  const state={armed:false,requests:new Set(),held:null,terminations:0,released:0,receipt:null};
   Object.defineProperty(window,'__paperflowFixtureTransport',{value:state});
   Object.defineProperty(MessagePort.prototype,'onmessage',{...d,set(listener){
    if(typeof listener!=='function')return d.set.call(this,listener);
    return d.set.call(this,event=>{
     const m=event.data;
-    if((m?.kind==='reviewed'||m?.kind==='no-op')&&typeof m.nonce==='string'&&!state.receipt){
+    if((m?.kind==='reviewed'||m?.kind==='no-op')&&state.armed&&state.requests.has(m.nonce)&&(m.kind==='no-op'||m.sourceSha===expectedSourceSha)&&!state.receipt){
      state.receipt=m.kind;
      state.held=()=>{state.released++;listener.call(this,event);};
     } else listener.call(this,event);
    });
   }});
   const post=Worker.prototype.postMessage;
-  Worker.prototype.postMessage=function(m,...other){if(m?.kind==='review')state.requests++;return post.call(this,m,...other);};
+  Worker.prototype.postMessage=function(m,...other){if(state.armed&&m?.kind==='review'&&m.sourceSha===expectedSourceSha&&typeof m.nonce==='string')state.requests.add(m.nonce);return post.call(this,m,...other);};
   Worker.prototype.terminate=function(...a){state.terminations++;return w.apply(this,a);};
- });
+ },sha(files[0]));
  phase='starting page';await page.goto(url,{timeout:40_000,waitUntil:'domcontentloaded'});
  await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
  const count=page.locator('#count'),save=page.locator('#save');
@@ -80,15 +80,20 @@ try{
  const before=await download('before.pdf');
  const beforeCanvas=await showWidget();
  phase='normal document A eligible translation';
+ await page.evaluate(()=>{window.__paperflowFixtureTransport.armed=true;});
  await add('Synthetic-A.pdf',files[0]);
  await expect(page.locator('#results')).toContainText(localizedA);
  // Automatic preview might already have issued the worker request. If it
  // has not, use the ordinary preview widget (not a product callback/test API).
- const asked=await page.evaluate(()=>window.__paperflowFixtureTransport.requests);
+ const asked=await page.evaluate(()=>window.__paperflowFixtureTransport.requests.size);
  if(!asked&&await page.locator('#pdf-compare').isHidden())await page.locator('#pdf-compare-open').click();
  phase='private genuine worker response held';
  await page.waitForFunction(()=>window.__paperflowFixtureTransport.held!==null,null,{timeout:14_000});
- const reply=await page.evaluate(()=>window.__paperflowFixtureTransport.receipt);
+ const reply=await page.evaluate(()=>{
+  const state=window.__paperflowFixtureTransport;
+  state.armed=false;
+  return state.receipt;
+ });
  assert.equal(reply,'reviewed','Synthetic worker must finish the real scoped replacement before stale-reply test.');
  const old=await page.evaluate(()=>window.__paperflowFixtureTransport.terminations);
  phase='switch to B and release stale worker reply';
