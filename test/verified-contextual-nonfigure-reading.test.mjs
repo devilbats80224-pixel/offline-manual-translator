@@ -84,3 +84,22 @@ test('DI water tail is grouped only onto the immediately aligned rinsing caption
  assert.match(read('Container of DI water with ScrubPAD and UltraSOLV® Sponge')??'',/去離子水.*放著.*ScrubPAD.*UltraSOLV®/u);
  assert.equal(read('Soaking UltraSOLV® Sponge in container of IPA'),null);
 });
+
+test('same-role permission or prohibition on either side of a deposition caption remains a Chinese draft',async()=>{
+ const source='Fig 4: UltraSOLV® Sponge wiping area free of deposition';
+ const anchor='As loose deposition begins to build up within the process chamber, take UltraSOLV® Sponge and wipe the area free of deposition (See Fig 4)';
+ for(const restriction of [
+  'Use of the sponge to remove deposition requires supervisor approval.',
+  'The sponge may only be used to wipe deposition after approval.',
+  'Deposition removal with the sponge is not permitted.',
+  'Do not use the sponge for this step.',
+ ])for(const lines of [[anchor,restriction,source],[anchor,source,restriction]]){
+  const r=await renderText(source,terms,async x=>x,{maintenanceContext:true,nativePageLines:lines});
+  assert.equal(r.review,true,restriction);assert.equal(r.untranslated,false);assert.equal(r.issue,'source-context-conflict');
+  assert.match(r.text,/擦除該區域的沉積物/u);
+ }
+ for(const note of ['Approval is required for storage of the spare sponge.','Inspection of another Chamber requires approval.']){
+  const r=await renderText(source,terms,async x=>x,{maintenanceContext:true,nativePageLines:[anchor,source,note]});
+  assert.equal(r.review,false,note);
+ }
+});

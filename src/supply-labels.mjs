@@ -425,8 +425,20 @@ export function readBoundDepositionRemovalFigure(source,figure,body,lines){
    return anchor?.[1]===caption[1]&&anchor[2]===figure?[anchor]:[];
  });
  if(candidates.length!==1)return null;
- if(nearby.some(text=>typeof text==='string'&&/\b(?:do not|never|avoid|not permitted|only if|unless|after approval)\b/iu.test(text)&&/\b(?:sponge|deposition)\b/iu.test(text)))return null;
- return '用 '+caption[1]+' 無塵清潔海綿擦除該區域的沉積物。';
+ // A qualifier can be imperative, passive, or a nominal approval
+ // condition. Bind the affected action and substrate, not an unrelated
+ // sponge maintenance step or supervisor reference.
+ const modality=/\b(?:only|unless|until|do not|should not|must not|may not|not to be|never|avoid|not (?:permitted|allowed|approved)|cannot|forbidden|prohibit(?:ed|ion)?|restrict(?:ed|ion|ions)?|conditional on|subject to|approv(?:al|ed)|permissions?|clearance|sign[- ]?off)\b/iu;
+ const action=/\b(?:wip(?:e[sd]?|ing)|remov(?:e[sd]?|al|ing)|clear(?:s|ed|ing|ance)?)\b/iu;
+ const residue=/\bdeposition\b/iu;
+ const tool=/\b(?:UltraSOLV|sponge)\b/iu;
+ const sameStep=/\b(?:this|same|that) (?:step|wipe|wiping|operation|action)\b/iu;
+ const directUse=/\b(?:do not|must not|never|avoid)\s+(?:using|use|wipe with)\s+(?:the\s+)?(?:UltraSOLV[®™]?\s+)?sponge\b/iu;
+ const conflict=lines.slice(Math.max(0,i-5),i+6).filter((_,offset)=>Math.max(0,i-5)+offset!==i)
+    .some(text=>typeof text==='string'&&text.split(/(?<=[.!?;])\s+/u).some(clause=>
+      modality.test(clause)&&tool.test(clause)&&(action.test(clause)&&residue.test(clause)||sameStep.test(clause)||directUse.test(clause))));
+ const draft='用 '+caption[1]+' 無塵清潔海綿擦除該區域的沉積物。';
+ return conflict?{conflict:true,draft}:draft;
 }
 
 export function readComparisonFigureCaption(raw){
