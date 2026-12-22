@@ -6,7 +6,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {publisherDocumentsForShard} from './publisher-save-shards.mjs';
+import {publisherDocumentsForShard} from './publisher-save-shards.mjs';\nimport {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
 import {publisherDomWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
 
 // Official public catalog URLs and independent source-digest pins. The
@@ -33,7 +33,7 @@ const documents=[
   cap([.575,.281,.875,.367],['1 公升去離子水','鑽石研磨墊','無塵清潔海綿'],['360','1'],['grade','liters'])]],
 ];
 const scheduled=publisherDocumentsForShard(documents,process.argv[2]);
-const layout='維修手冊_離線翻譯.html', maxSource=24*1024*1024, maxOutput=96*1024*1024;
+const layout='維修手冊_離線翻譯.html', maxOutput=96*1024*1024;
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const norm=s=>s.replace(/\s/gu,'').normalize('NFC');
 const boundary=(v,code)=>{if(!v)throw new Error(code);};
@@ -42,22 +42,6 @@ const [,assetSha]=(await readFile('dist/SHA256SUMS','utf8')).split(/\r?\n/u)
 boundary(assetSha,'manifest pin absent');
 boundary(spawnSync('pdftoppm',['-v'],{stdio:'ignore',timeout:5000}).status===0,'Poppler renderer unavailable');
 
-async function sourcePdf(path,sha){
- boundary(/^[\d]{4}\/[\d]{2}\/[a-z0-9-]+\.pdf$/u.test(path),'publisher path not allowed');
- const url=new URL('/wp-content/uploads/'+path,host);
- boundary(url.origin===host&&!url.search&&!url.hash,'publisher origin not allowed');
- const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(20000)});
- boundary(response.ok&&response.url===url.href&&response.headers.get('content-type')?.includes('application/pdf'),'publisher fetch status/type');
- const length=Number(response.headers.get('content-length'));
- boundary(!length||length<=maxSource,'publisher document oversize');
- const parts=[];let size=0;
- for await(const bytes of response.body){
-  size+=bytes.length;if(size>maxSource)throw new Error('publisher streamed oversize');parts.push(bytes);
- }
- const pdf=Buffer.concat(parts,size);
- boundary(pdf.subarray(0,5).toString()==='%PDF-'&&hash(pdf)===sha,'publisher source digest differs');
- return pdf;
-}
 async function reopen(bytes,p){
  const task=getDocument({data:Uint8Array.from(bytes),verbosity:0,isEvalSupported:false,disableFontFace:true,
   useSystemFonts:false,useWasm:false});
@@ -123,7 +107,7 @@ try{
   const context=await browser.newContext({acceptDownloads:true,serviceWorkers:'block',viewport:{width:1120,height:780}});
   let stage='publisher';
   try{
-   const input=await sourcePdf(path,digest);
+   const input=await publisherSourcePdf(path,digest);
    stage='source geometry';
    const baseline=await reopen(input,p);
    boundary(baseline.count===count,'source page count differs');
@@ -295,6 +279,6 @@ try{
 function report(id,stage,error){
  // Never serialize Playwright assertions, contents, screenshots or PDF bytes.
  const code=knownFailures.test(error.message)?error.message:error.name==='TimeoutError'?'bounded-timeout':'bounded-step-rejection';
- console.error(JSON.stringify({id,stage,expected:'verified',actual:code}));
+ const source=publicAcquisitionFailure(error);\n console.error(JSON.stringify({id,stage,expected:'verified',actual:source?'publisher source acquisition rejected':code,...source}));
 }
 function known(){return /^(?:source page count differs|source region literal missing|page count or dimensions changed|no unchanged independent numeric sibling|native searchable Chinese, removed original or preserved literal missing at region \d+|preview plate missing or wrong dimensions|original-position preview pixels unchanged|original plate dimensions changed|independent renderer lacks replacement ink at region \d+|displayed numeric sibling changed|candidate attempted unexpected document egress|output not a distinct PDF|publisher fetch status\/type|publisher source digest differs|served candidate SHA differs|independent Poppler reopen or render failed)$/u;}
