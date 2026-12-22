@@ -280,6 +280,27 @@ try{
  const instruction='Do not open the left cover until the system pressure reaches zero.';
  await learning.locator('#file').setInputFiles(await memoryFixture('approved-operation.pdf','DEGAS',instruction));
  await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('approved-operation.pdf')),null,{timeout:12000});
+ // Hold delivery of one real history completion callback. The transaction
+ // itself commits normally; the download must not satisfy import readiness.
+ await learning.evaluate(()=>{
+  const proto=IDBTransaction.prototype, original=Object.getOwnPropertyDescriptor(proto,'oncomplete');
+  const realText=File.prototype.text;
+  let pending=null,used=false,reads=0;
+  Object.defineProperty(proto,'oncomplete',{...original,set(listener){
+   if(used||this.db.name!=='paperflow-document-history-v1'||this.mode!=='readwrite'||
+      !this.objectStoreNames.contains('docs')||typeof listener!=='function')return original.set.call(this,listener);
+   used=true;
+   return original.set.call(this,event=>{pending=()=>listener.call(this,event);});
+  }});
+  File.prototype.text=function(...args){
+   if(this.name==='exact-mixed-ink.json')reads++;
+   return realText.apply(this,args);
+  };
+  window.__mixedImportBarrier={held:()=>!!pending,reads:()=>reads,release(){
+   Object.defineProperty(proto,'oncomplete',original);File.prototype.text=realText;
+   pending?.();pending=null;
+  }};
+ });
  const fileEvent=learning.waitForEvent('download');
  await learning.locator('#save').click();
  const checked=await PDFDocument.load(await fs.readFile(await (await fileEvent).path()));
@@ -298,19 +319,23 @@ try{
    x+=font.widthOfTextAtSize(word,14);
  }
  const mixedTranslation='檢查 '+id+' 附近的外蓋。';
- // Force slow file reading so a previous import's identical status cannot
- // accidentally satisfy the new fixture's readiness condition.
- await learning.evaluate(()=>{
-  const real=File.prototype.text;
-  File.prototype.text=async function(...args){
-   if(this.name==='exact-mixed-ink.json')await new Promise(done=>setTimeout(done,650));
-   return real.apply(this,args);
-  };
- });
  const priorImportCount=Number((await learning.locator('#memory-count').textContent()).match(/本機 (\d+) 筆可套用/u)?.[1]);
  assert.ok(Number.isSafeInteger(priorImportCount),'Expected the verified manual correction count before importing the mixed-ink case');
- await learning.locator('#memory-import').setInputFiles({name:'exact-mixed-ink.json',mimeType:'application/json',
-   buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{scope:'fab:amat-endura-degas',source:original,translation:mixedTranslation}]}))});
+ const memoryImport=learning.locator('#memory-import');
+ const fixture={name:'exact-mixed-ink.json',mimeType:'application/json',
+   buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{scope:'fab:amat-endura-degas',source:original,translation:mixedTranslation}]}))};
+ try{
+  await learning.waitForFunction(()=>window.__mixedImportBarrier.held());
+  assert.equal(await memoryImport.isEnabled(),false,'Completed download may precede history-save completion');
+  // The old harness's direct setInputFiles bypasses the disabled input.
+  await memoryImport.setInputFiles(fixture);
+  assert.deepEqual(await memoryImport.evaluate(input=>({files:input.files.length,reads:window.__mixedImportBarrier.reads()})),
+    {files:0,reads:0},'An early synthetic selection is ignored before File.text');
+  assert.equal(Number((await learning.locator('#memory-count').textContent()).match(/本機 (\d+) 筆可套用/u)?.[1]),priorImportCount);
+ }finally{await learning.evaluate(()=>window.__mixedImportBarrier.release());}
+ // Wait for the real control, not the download event or stale status text.
+ await learning.locator('#memory-import:not([disabled])').waitFor({state:'attached'});
+ await memoryImport.setInputFiles(fixture);
  // This is a fresh observable update to the actual applied correction table;
  // the last import's repeated status text is not a readiness signal.
  await learning.waitForFunction(expected=>document.getElementById('memory-count').textContent.startsWith('本機 '+expected+' 筆可套用'),priorImportCount+1);

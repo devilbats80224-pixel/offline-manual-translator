@@ -1,3 +1,4 @@
+import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
 import {publicCatalogKey,publicManualHistoryKey} from './public-catalog.mjs';
 import {publicChemicalKey} from './public-chemical-identity.mjs';
@@ -1894,6 +1895,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const learned=conflict?null:findScopedCorrection(correctionSnapshot,scope,u.text);
           const abrasiveBath=conflict?null:resolveVerifiedAbrasiveBathDraft(u.text,renderContext);
           const remembered=acceptsApprovedEtchText(u.text,learned)&&acceptsApprovedBrandText(u.text,learned)?learned:null;
+          const pageBoundRecovery=conflict||remembered!==null?null:verifiedRecoveryForPdfUnit(s,u,j.doc.fileDigest);
+          if(pageBoundRecovery)return {u,a:pageBoundRecovery,remembered:null,builtinText:null,autoHit:null};
           const nativeObjective=conflict?null:verifiedNativeMaintenanceObjective(u.text,renderContext.nativePageLines,remembered);
           const typedField=conflict||abrasiveBath||nativeObjective?null:
            resolveChamberComponentDraft(u.text,renderContext.nativePageLines,remembered)??
@@ -2018,7 +2021,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           else if(a.caution&&!(j.doc.renderComparison&&(a.verifiedProcedure||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,a.text)))){j.protected=(j.protected??0)+1;keptOriginal++;}
           else {
            u.put(a.text);
-           if(a.verifiedProcedure===true&&!a.review&&!a.issue&&remembered===null&&builtinText===null&&autoHit===null&&
+           if(a.verifiedProcedure===true&&!a.pageBoundRecovery&&!a.review&&!a.issue&&remembered===null&&builtinText===null&&autoHit===null&&
              j.automaticScope&&memoryOption.checkbox.checked)
             offerAutomaticProposal(j.autoProposals??=newAutomaticProposals(),{scope:j.automaticScope,page:i,unit:lines.length,source:u.text,translation:a.text});
           }

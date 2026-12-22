@@ -1,3 +1,4 @@
+import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
@@ -302,7 +303,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       if(!raw.items.some(x=>x.str?.trim()))missing.push(p);
       if(allowOcr||recognizePublic){
         let potentialWordmark=false;
-        const raster=rasterBounds(operatorList??await pg.getOperatorList(),pdfjs.OPS,{onUprightNamed:({width,height})=>{potentialWordmark||=isRasterWordmarkSize(width,height);}});
+        const raster=rasterBounds(operatorList??=await pg.getOperatorList(),pdfjs.OPS,{onUprightNamed:({width,height})=>{potentialWordmark||=isRasterWordmarkSize(width,height);}});
         if(allowOcr&&raster.some(([l,b,r,t])=>r-l>=12&&t-b>=12)){
           illustratedPages.push(p);
           imageGeometry.set(p,{raster,text:captureSourceTextGeometry(raw.items),potentialWordmark});
@@ -325,7 +326,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(can){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
       }
-      sections.push({label:'PDF 第 '+p+' 頁',p,view,units:paragraph});
+      const section={label:'PDF 第 '+p+' 頁',p,view,units:paragraph};
+      await recordNativeUnnumberedRecovery({p:pg,raw,section,digest,OPS:pdfjs.OPS,operatorList});
+      sections.push(section);
       progress?.(p,pd.numPages);pg.cleanup();
     }
   }finally{await task.destroy();}
