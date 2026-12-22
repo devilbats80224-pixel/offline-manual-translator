@@ -771,6 +771,14 @@ export function renderCleaningGrammar(input){
  const stage=t.match(/^properly stage a container of DI water next to the chamber and place a (Foamtec International )?(HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (?:(\d{2,4} Grit) )?(Diamond ScrubPAD[®™]?|ScrubPAD[®™]?) and (HT\d{4,8}(?:-\d+)? UltraSOLV[®™]?) Sponge into the container$/iu);
  if(stage&&Boolean(stage[3])===/^diamond /iu.test(stage[4]))
    return '在 Chamber 旁妥善放好盛有去離子水的容器，再把 '+(stage[1]??'')+explicitAbrasive(stage[2],stage[3],stage[4])+'與 '+stage[5]+' 無塵清潔海綿放入容器。';
+ const finalDecelPrep=t.match(/^when deposition has been removed sufficiently throughout entire decel column, rinse out (UltraSOLV[®™]?) Sponge with fresh DI water and re-wipe the entire decel column in preparation for FINAL WIPE PROCEDURE$/iu);
+ if(finalDecelPrep)return '整支減速柱的沉積物已充分去除後，用新的去離子水沖洗 '+finalDecelPrep[1]+' 無塵清潔海綿，再把整支減速柱擦一遍，為最後一道擦拭做準備。';
+ const lamRecovery=t.match(/^follow (?:proper|appropriate) tool recovery guidelines as (?:outlined|specified) by (LAM Research Corporation)$/iu);
+ if(lamRecovery)return '請依照 '+lamRecovery[1]+' 所列的正確設備復機指引操作。';
+ const heaterDeposit=t.match(/^as loosened deposition begins to build up on Degas Heater, take lightly dampened (HT\d{4,8}(?:-\d+)? UltraSOLV[®™]?) Sponge and wipe the Degas Heater free of residue$/iu);
+ if(heaterDeposit)return '鬆動的沉積物開始堆積在除氣加熱器上時，用稍微沾濕的 '+heaterDeposit[1]+' 無塵清潔海綿擦掉加熱器上的殘留物。';
+ const columnDeposit=t.match(/^as loose deposition begins to build up within the decel column, take (UltraSOLV[®™]?) Sponge and wipe the area free of deposition$/iu);
+ if(columnDeposit)return '鬆脫的沉積物開始堆積在減速柱內時，用 '+columnDeposit[1]+' 無塵清潔海綿擦掉該區的沉積物。';
  // Three explicit late-maintenance roles. The maker names and printed
  // supply codes are literals; do not infer other liquids, scopes or order.
  const grooves=t.match(/^dampen the remaining (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraSWABS?[®™]?) with (IPA) and proceed to wipe out all remaining o-rings? grooves$/iu);

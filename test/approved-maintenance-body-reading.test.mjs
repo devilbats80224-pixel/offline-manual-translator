@@ -113,3 +113,14 @@ test('DI sponge rinse, tool dampening and staging remain separate in all printed
  for(const [src,want] of cases)assert.equal(renderCleaningGrammar(src),want);
  for(const src of [cases[0][0].replace('DI water','IPA'),cases[1][0].replace('Continue','Do not continue'),cases[4][0].replace('w/ScrubDISK®','w/ScrubPAD®'),cases[5][0].replace('and HT4536D','then HT4536D'),cases[8][0].replace('next to the chamber','inside the chamber'),cases[8][0].replace('DI water','0.5 L of DI water')])assert.equal(renderCleaningGrammar(src),null);
 });
+
+test('fresh DI final-wipe prep, OEM recovery reference and loosening deposits remain distinct',()=>{
+ for(const [src,want] of [
+  ['When deposition has been removed sufficiently throughout entire decel column, rinse out UltraSOLV® Sponge with fresh DI water and re-wipe the entire decel column in preparation for FINAL WIPE PROCEDURE','整支減速柱的沉積物已充分去除後，用新的去離子水沖洗 UltraSOLV® 無塵清潔海綿，再把整支減速柱擦一遍，為最後一道擦拭做準備。'],
+  ['Follow proper Tool Recovery guidelines as outlined by LAM Research Corporation','請依照 LAM Research Corporation 所列的正確設備復機指引操作。'],
+  ['As loosened deposition begins to build up on Degas Heater, take lightly dampened HT4754 UltraSOLV® Sponge and wipe the Degas Heater free of residue','鬆動的沉積物開始堆積在除氣加熱器上時，用稍微沾濕的 HT4754 UltraSOLV® 無塵清潔海綿擦掉加熱器上的殘留物。'],
+  ['As loose deposition begins to build up within the decel column, take UltraSOLV® Sponge and wipe the area free of deposition','鬆脫的沉積物開始堆積在減速柱內時，用 UltraSOLV® 無塵清潔海綿擦掉該區的沉積物。'],
+ ])assert.equal(renderCleaningGrammar(src),want);
+ for(const src of ['Follow proper Tool Recovery guidelines as outlined by another contractor','As loose deposition begins to build up within the gas column, take UltraSOLV® Sponge and wipe the area free of deposition',
+  'As loosened deposition begins to build up on Degas Heater, take dry HT4754 UltraSOLV® Sponge and wipe the Degas Heater free of residue'])assert.equal(renderCleaningGrammar(src),null);
+});
