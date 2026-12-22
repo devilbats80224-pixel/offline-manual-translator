@@ -347,26 +347,39 @@ export function pdfNativeBoundSkuInkSplit(run,baseline,marks){
 // then an explicitly black same-baseline vendor restart. This attests geometry
 // only; a separate full-page path knockout, link and three-ink proof are required.
 export function pdfCaptionSkuDialect({fnArray,argsArray},ops,run,candidate,source,translation){
- const caption=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?):\s+((HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (Foamtec) International MiraWIPE[®™]? with IPA)$/iu);
- if(!caption||translation!=='圖 '+caption[1]+'：'+readComparisonFigureCaption(caption[2]))return null;
- const [, , ,code,vendor]=caption, mark=candidate?.mark, index=mark?.pathIndex;
+ const label=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?):\s+(.+)$/iu);
+ if(!label)return null;
+ const ipa=label[2].match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (Foamtec) International MiraWIPE[®™]? with IPA$/iu);
+ const heater=label[2].match(/^wiping heater plate with (HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (MiraWIPE)[®™]? and alcohol$/iu);
+ const match=ipa??heater;
+ if(!match||translation!=='圖 '+label[1]+'：'+readComparisonFigureCaption(label[2]))return null;
+ const [,code,tail]=match,prefix=ipa?':':'with',mark=candidate?.mark,index=mark?.pathIndex;
  if(!Number.isInteger(index)||!candidate.provenCombined||candidate.code!==code||mark.boundSku?.code!==code||
-    run?.text?.trim()!==': '+code+' '+vendor||!Number.isFinite(run.x)||!Number.isFinite(run.w))return null;
- const shape=['beginText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
- const at=j=>index-11+j;
+    run?.text?.trim()!==prefix+' '+code+' '+tail||!Number.isFinite(run.x)||!Number.isFinite(run.w))return null;
+ const suffix=['setFillRGBColor','setLeadingMoveText','setCharSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+ const front=ipa?['beginText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','showText']:
+   ['setLeadingMoveText','setCharSpacing','setWordSpacing','showText'];
+ const shape=front.concat(suffix),color=front.length,at=j=>index-color-5+j;
  if(!shape.every((name,j)=>fnArray[at(j)]===ops[name]))return null;
- const arg=j=>argsArray[at(j)]?.[0];
+ const arg=j=>argsArray[at(j)]?.[0],argPair=j=>argsArray[at(j)];
  const glyphs=j=>arg(j)?.map?.(g=>g?.unicode??'').join('');
  const matrix=x=>x?.length===6&&Array.from(x).every(Number.isFinite)&&x[0]===x[3]&&x[0]>0&&x[1]===0&&x[2]===0;
  const near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=.16;
- const first=arg(2),last=arg(13),move=argsArray[at(7)], [l,b,r,t]=mark.box??[];
- if(!matrix(first)||!matrix(last)||!move||move.length!==2||move[1]!==0||
-    !near(first[0],last[0])||!near(first[4],run.x)||!near(first[5],last[5])||!near(first[5],candidate.baseY)||
-    !near(first[5],mark.boundSku.baseY)||!near(first[4]+first[0]*move[0],l)||!near(last[4],r)||
-    !(t-b>0&&t-b<1.5&&first[5]-t>.15&&first[5]-b<=first[3]*.28&&l-run.x>=3&&r-l>4&&run.x+run.w-r>5)||
-    ![3,4,8,15,16].every(j=>Number.isFinite(arg(j))&&Math.abs(arg(j))<=.02)||
-    glyphs(5)!==': '||glyphs(9)!==code||glyphs(17)?.trim()!==vendor||arg(6)!==mark.ink||arg(14)!=='#000000')return null;
- return {start:l,end:r,code,tail:vendor};
+ const last=arg(color+7),move=argPair(color+1),[l,b,r,t]=mark.box??[],height=last?.[3];
+ if(!matrix(last)||!move||move.length!==2||move[1]!==0||!(move[0]>0)||
+    !near(last[5],candidate.baseY)||!near(last[5],mark.boundSku.baseY)||!near(run.x+height*move[0],l)||!near(last[4],r)||
+    !(t-b>0&&t-b<1.5&&last[5]-t>.15&&last[5]-b<=height*.28&&l-run.x>=3&&r-l>4&&run.x+run.w-r>5))return null;
+ if(ipa){
+  const first=arg(2);
+  if(!matrix(first)||!near(first[0],height)||!near(first[4],run.x)||!near(first[5],last[5]))return null;
+ }else{
+  const prev=argPair(0);
+  if(prev?.length!==2||!Number.isFinite(prev[0])||!Number.isFinite(prev[1])||prev[1]>-1.05||prev[1]<-1.38)return null;
+ }
+ if(![color-3,color-2,color+2,color+9,color+10].every(j=>Number.isFinite(arg(j))&&Math.abs(arg(j))<=.02)||
+    glyphs(color-1)!==prefix+' '||glyphs(color+3)!==code||glyphs(color+11)?.trim()!==tail||
+    arg(color)!==mark.ink||arg(color+8)!=='#000000')return null;
+ return {start:l,end:r,code,tail,...(heater?{prefix}:{})};
 }
 
 export function pdfInlineSkuMarks(marks,runs,line,translation){

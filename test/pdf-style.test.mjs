@@ -364,3 +364,20 @@ test('verified compound wipe preserves entire-part and OEM safety typography wit
  assert.equal(pdfEmphasisPlan(runs,translation.replace('全部','部分'),{source}),null);
  assert.equal(pdfEmphasisPlan(runs,translation,{source:source.replace('ALL PARTS','SOME PARTS')}),null);
 });
+
+test('wrapped heater caption independently owns with/colored SKU/Wipe ink, without altering its alcohol',async()=>{
+ const {pdfCaptionSkuDialect}=await import('../src/pdf-style.mjs');
+ const seq=['setLeadingMoveText','setCharSpacing','setWordSpacing','showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+ const ops=Object.fromEntries([...new Set(seq)].map((s,i)=>[s,i+1]));
+ const glyph=s=>[...s].map(unicode=>({unicode,width:500}));
+ const list={fnArray:seq.map(k=>ops[k]),argsArray:[[-4.2,-1.2],[0],[0],[glyph('with ')],['#0070c0'],[2.4,0],[-.0019],[glyph('HT9873S')],[],[],[],[[10,0,0,10,206,200]],['#000000'],[0],[0],[glyph(' MiraWIPE')]]};
+ const mark={box:[164,198.5,206,199.1],pathIndex:9,ink:'#0070c0',boundSku:{code:'HT9873S',baseY:200}};
+ const choice={code:'HT9873S',baseY:200,provenCombined:true,mark};
+ const run={text:'with HT9873S MiraWIPE',x:140,w:110};
+ const source='Fig 76b: Wiping heater plate with HT9873S MiraWIPE™ and alcohol';
+ const translation='圖 76b：用 HT9873S MiraWIPE™ 高纖無塵布搭配酒精擦拭加熱板。';
+ assert.deepEqual(pdfCaptionSkuDialect(list,ops,run,choice,source,translation),{start:164,end:206,code:'HT9873S',tail:'MiraWIPE',prefix:'with'});
+ for(const s of [source.replace('alcohol','IPA'),source.replace('heater plate','VAT valve')])assert.equal(pdfCaptionSkuDialect(list,ops,run,choice,s,translation),null);
+ const altered={...list,argsArray:list.argsArray.slice()};altered.argsArray[0]=[-4.2,0];
+ assert.equal(pdfCaptionSkuDialect(altered,ops,run,choice,source,translation),null);
+});

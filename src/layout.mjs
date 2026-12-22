@@ -1034,7 +1034,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const neutral=v=>v?.length===3&&Math.max(...v)-Math.min(...v)<=20&&Math.max(...v)<80;
                 if(!neutral(prefix)||!neutral(tail)||code?.length!==3||!code.every((v,i)=>Math.abs(v-expected[i])<=18))return null;
                 const [colon,sku,word]=sampled.map(nearInk);
-                result.push({...run,text:':',ink:colon},{...run,text:dialect.code,ink:sku},{...run,text:dialect.tail,ink:word});
+                result.push({...run,text:dialect.prefix??':',ink:colon},{...run,text:dialect.code,ink:sku},{...run,text:dialect.tail,ink:word});
                 continue;
               }
               const provedPrefix=pdfNativeBoundSkuInkSplit(run,b.y,verifiedSkuMarks);
