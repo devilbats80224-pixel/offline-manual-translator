@@ -323,3 +323,34 @@ test('RPS inlet and outlet captions keep both directions but only the printed in
  await noMatch(inlet.replace('Back-to-Front','Front-to-Back'),top);
  await noMatch(inlet.replace('rotating motion','do not rotate'),top);
 });
+
+test('cleaning figures distinguish the tool, equipment target, downwards motion, grit and residual moisture',async()=>{
+ const rules=[
+  ['Use the MiraSWABS™ to clean residue from holes in pump plate','用 MiraSWABS™ 超細纖維無塵清潔棉棒清除泵浦板孔內的殘留物。'],
+  ['Saturated MiraSWABS™ removing film from hard to reach areas throughout hot plate','用浸透的 MiraSWABS™ 超細纖維無塵清潔棉棒清除熱板各處不易碰到的薄膜。'],
+  ['ScrubPAD™ and UltraSOLV™ Sponge cleaning HDP dome','用 ScrubPAD™ 研磨墊和 UltraSOLV™ 無塵清潔海綿清潔 HDP 圓頂。'],
+  ['Clean tight corners and edges using the Diamond ScrubTIP™','用鑽石研磨頭（Diamond ScrubTIP™）清潔狹窄的角落和邊緣。'],
+  ['Use ScrubPAD™ to clean removable parts','用 ScrubPAD™ 研磨墊清潔可拆卸的零件。'],
+  ['Fold Diamond ScrubPAD™ over and scrub a small area','把鑽石研磨墊（Diamond ScrubPAD™）對折，再刷洗一小塊區域。'],
+  ['Lightly dampened 600 Grit Diamond ScrubPAD™ scrubbing chamber liner; keep slightly moist with DI water','用稍微沾濕的 600 Grit 鑽石研磨墊（Diamond ScrubPAD™）刷洗 Chamber 內襯；用去離子水保持微濕。'],
+  ['FTPEN-6 scrubbing hard to reach areas and tight corners','用 FTPEN-6 刷洗不易碰到的區域和狹窄角落。'],
+  ['Scrub down into the VAT valve using the Diamond ScrubPAD™','用鑽石研磨墊（Diamond ScrubPAD™）往 VAT 閥內部刷洗。'],
+  ['Use 1200 Grit Diamond ScrubTIPS™ to polish O-ring grooves','用 1200 Grit 鑽石研磨頭（Diamond ScrubTIPS™）拋磨 O 形環溝槽。'],
+  ['Use UltraSOLV™ Swabs for O-ring grooves','用 UltraSOLV™ 無塵清潔棉棒清潔 O 形環溝槽。'],
+ ];
+ for(const [s,want] of rules){
+  const r=await renderText('Fig 77b: '+s,terms,()=>{throw Error('caption called inference');},{maintenanceContext:true});
+  assert.equal(r.text,'圖 77b：'+want,s);assert.equal(r.review,false);
+ }
+ const {readComparisonFigureCaption}=await import('../src/supply-labels.mjs');
+ for(const s of [
+  'Use the MiraSWABS to clean residue from holes in showerhead',
+  'Saturated MiraSWABS removing oxide from hard to reach areas throughout hot plate',
+  'Use ScrubPAD to clean nonremovable parts',
+  'Do not fold Diamond ScrubPAD over and scrub a small area',
+  'Lightly dampened 600 Grit Diamond ScrubPAD scrubbing chamber liner; keep slightly moist with IPA',
+  'Scrub out of the VAT valve using the Diamond ScrubPAD',
+  'Use 1200 rpm Diamond ScrubTIPS to polish O-ring grooves',
+  'Use UltraSOLV Sponge for O-ring grooves',
+ ])assert.equal(readComparisonFigureCaption(s),null,s);
+});

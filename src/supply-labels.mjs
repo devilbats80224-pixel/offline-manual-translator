@@ -417,6 +417,30 @@ export function readComparisonFigureCaption(raw){
  if(makerBath)return '放在盛有去離子水的小容器中的 '+makerBath[1]+' 產品。';
  const fixtureWipe=t.match(/^(PT\d{4,8} FirmWIPE[®™]?) being (put into|pulled out of) place$/iu);
  if(fixtureWipe)return '把 '+fixtureWipe[1]+(/^put/iu.test(fixtureWipe[2])?' 放到位置上。':' 從放置處抽出。');
+ // A fixed consumable/tool is only interchangeable within its own pictured
+ // operation. Never weaken decontamination targets or infer more liquid.
+ const pump=t.match(/^use the (MiraSWABS?[®™]?) to clean residue from holes in pump plate$/iu);
+ if(pump)return '用 '+pump[1]+' 超細纖維無塵清潔棉棒清除泵浦板孔內的殘留物。';
+ const film=t.match(/^saturated (MiraSWABS?[®™]?) removing film from hard to reach areas throughout hot plate$/iu);
+ if(film)return '用浸透的 '+film[1]+' 超細纖維無塵清潔棉棒清除熱板各處不易碰到的薄膜。';
+ const dome=t.match(/^(ScrubPAD[®™]?) and (UltraSOLV[®™]?) sponge cleaning HDP dome$/iu);
+ if(dome)return '用 '+dome[1]+' 研磨墊和 '+dome[2]+' 無塵清潔海綿清潔 HDP 圓頂。';
+ const corners=t.match(/^clean tight corners and edges using the (Diamond ScrubTIP[®™]?)$/iu);
+ if(corners)return '用鑽石研磨頭（'+corners[1]+'）清潔狹窄的角落和邊緣。';
+ const removable=t.match(/^use (ScrubPAD[®™]?) to clean removable parts$/iu);
+ if(removable)return '用 '+removable[1]+' 研磨墊清潔可拆卸的零件。';
+ const fold=t.match(/^fold (Diamond ScrubPAD[®™]?) over and scrub a small area$/iu);
+ if(fold)return '把鑽石研磨墊（'+fold[1]+'）對折，再刷洗一小塊區域。';
+ const liner=t.match(/^lightly dampened ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) scrubbing chamber liner; keep slightly moist with DI water$/iu);
+ if(liner)return '用稍微沾濕的 '+liner[1]+' 鑽石研磨墊（'+liner[2]+'）刷洗 Chamber 內襯；用去離子水保持微濕。';
+ const pen=t.match(/^(FTPEN-\d{1,2}) scrubbing hard to reach areas and tight corners$/iu);
+ if(pen)return '用 '+pen[1]+' 刷洗不易碰到的區域和狹窄角落。';
+ const valve=t.match(/^scrub down into the VAT valve using the (Diamond ScrubPAD[®™]?)$/iu);
+ if(valve)return '用鑽石研磨墊（'+valve[1]+'）往 VAT 閥內部刷洗。';
+ const polish=t.match(/^use ([1-9]\d{1,3} Grit) (Diamond ScrubTIPS?[®™]?) to polish o-ring grooves$/iu);
+ if(polish)return '用 '+polish[1]+' 鑽石研磨頭（'+polish[2]+'）拋磨 O 形環溝槽。';
+ const groove=t.match(/^use (UltraSOLV[®™]?) swabs? for o-ring grooves$/iu);
+ if(groove)return '用 '+groove[1]+' 無塵清潔棉棒清潔 O 形環溝槽。';
  const clean=t.match(/^clean (?:&|and) unloaded (Diamond ScrubPAD[®™]?)$/iu);
  if(clean)return '乾淨且已去除沉積物的鑽石研磨墊（'+clean[1]+'）。';
  const observation=t.match(/^what the (MiraWIPE[®™]?) was able to remove,? after the standard fab wiper$/iu);
