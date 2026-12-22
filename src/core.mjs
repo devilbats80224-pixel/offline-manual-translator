@@ -208,6 +208,36 @@ const navigationTerms=new Map(Object.entries({
 }));
 function readNavigation(source){
  const t=source.trim();
+ // Translate the documented UI labels without authorizing a new action,
+ // substituting a menu ID, or combining separate shutdown/startup commands.
+ const testManager=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) from the main menu,? select (6\s*-\s*Test Manager)[.]?$/iu);
+ if(testManager)return testManager[1]+' 從主選單選擇「'+testManager[2]+'」。';
+ const temperature=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) from this screen select (8\s*-\s*Contamination and Temperature Control)[.]?$/iu);
+ if(temperature)return temperature[1]+' 在這個畫面選擇「'+temperature[2]+'」。';
+ const monitor=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) select (4\s*-\s*Monitor All Sensor Values)[.]?$/iu);
+ if(monitor)return monitor[1]+' 選擇「'+monitor[2]+'」。';
+ const batch=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) from the main menu,? select (2\s*[-–]\s*Batch Control) and (1\s*[-–]\s*Define Batch)[.]?$/iu);
+ if(batch)return batch[1]+' 從主選單先選「'+batch[2]+'」，再選「'+batch[3]+'」。';
+ const leave=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) select (Exit) ([1-9]\d?) times to return to the (Test Manager) menu[.]?$/iu);
+ if(leave)return leave[1]+' 選擇「'+leave[2]+'」'+leave[3]+' 次，回到「'+leave[4]+'」選單。';
+ const configuration=t.match(/^machine configuration\s*[-–]\s*(Machine Type) should be:\s*(\/[1-9]\d{2}\s*[-–]\s*\d{2}-Lens)[.]?$/iu);
+ if(configuration)return '機台設定：機型欄位（'+configuration[1]+'）應為「'+configuration[2]+'」。';
+ const shifted=t.match(/^(Shifted Measurement Scans)\s*[-–]\s*for all (Layers) other than (Zero), click the (Shifted Measurement Scans) box, then click (Apply)[.]?$/iu);
+ if(shifted&&shifted[1]===shifted[4])return '偏移量測掃描（'+shifted[1]+'）：除了 '+shifted[3]+' 以外，所有 '+shifted[2].replace(/s$/u,'')+' 都勾選「'+shifted[4]+'」，再按「'+shifted[5]+'」。';
+ const citedAsml=t.match(/^section (\d+(?:\.\d+){1,4}) of the (ASML PASS 5500 Job Creation Manual)[.]?$/iu);
+ if(citedAsml)return '請參閱《'+citedAsml[2]+'》第 '+citedAsml[1]+' 節。';
+ const profilerUse=t.match(/^this SOP is intended for general purpose use of the (KLA P-7) Contact Profiler[.]?$/iu);
+ if(profilerUse)return '本 SOP 適用於 '+profilerUse[1]+' 接觸式輪廓儀的一般操作。';
+ const xScan=t.match(/^([a-z][.]\s+)?(X Scan Size): Total length of the scan, up to (\d{1,3}(?:\.\d{1,3})?\s+mm)[.]?$/iu);
+ if(xScan)return (xScan[1]??'')+xScan[2]+'（X 軸掃描長度）：整段掃描的長度，最長 '+xScan[3]+'。';
+ // All members of an explicitly printed resolution list must parse, so
+ // the source units and the three pairings survive together.
+ const readSpec=/\bo\s+(\d{1,4}(?:\.\d{1,4})?\s+[μµ]m) above\/below contact point (\d{1,4}(?:\.\d{1,6})?\s+Å) resolution/gu;
+ const specifications=[...t.matchAll(readSpec)];
+ if(specifications.length>=2&&specifications.length<=4&&specifications.map(m=>m[0]).join(' ')===t)
+  return specifications.map(x=>'o 接觸點上方／下方 '+x[1]+'，解析度 '+x[2]).join('；')+'。';
+ const loadlock=t.match(/^general description\s*[-–]\s*the (P5000) is a load locked system with ([1-9]\d?) process chambers[.]?$/iu);
+ if(loadlock)return '設備概述：'+loadlock[1]+' 採用 Load Lock，配有 '+loadlock[2]+' 個製程 Chamber。';
  const item=t.match(/^(\d{1,2}(?:\.\d{1,2}){1,4})\s+(None|Wafer\s*\/\s*Sample|(?:KLA[- ]?)?Tencor Profilometer)$/iu);
  if(item){
   const name=item[2];

@@ -202,6 +202,16 @@ export function readSupplyLabel(input,exactTerms){
  const scotch=t.match(/^(\*?)(Scotch-Brite[®™]?) is (a registered trademark|a trademark|trademark) of (3M(?: Corporation)?)[.]?$/iu);
  if(scotch)return scotch[1]+scotch[2]+' 是 '+scotch[4]+' 的'+(/^a registered/iu.test(scotch[3])?'註冊':'')+'商標。';
  if(/^\*?Applied Materials® and Endura® are registered trademarks of Applied Materials,? Inc\.?$/iu.test(t))return (t.startsWith('*')?'＊':'')+'Applied Materials® 與 Endura® 均為應用材料公司的註冊商標。';
+ const diskPlate=t.match(/^(•\s*\(\d{1,3}\)\s+HT\d{4,8}[A-Z]{0,3}(?:-\d+)? FirmWIPE[®™]?) Disk Foam Plate$/iu);
+ if(diskPlate)return diskPlate[1]+' 圓形泡棉板';
+ const appNote=t.match(/^(•\s*\(\d{1,3}\)\s+AN-[A-Z0-9]{3,20}) Document Application Note$/iu);
+ if(appNote)return appNote[1]+' 應用說明文件';
+ const lamKit=t.match(/^(LAM (?:POLY|OXIDE) ETCH PM) Kit$/iu);
+ if(lamKit)return lamKit[1]+' 套件';
+ const producerKit=t.match(/^(AMAT Producer[®™]?) Heater (PM) Kit$/iu);
+ if(producerKit)return producerKit[1]+' 加熱器 '+producerKit[2]+' 套件';
+ const enduraTiN=t.match(/^(AMAT ENDURA[®™]? CVD\s*\/\s*PVD TiN) DEPOSITION$/iu);
+ if(enduraTiN)return enduraTiN[1]+' 沉積';
  const kit=t.match(/^(AMAT\s+ENDURA[®™*]?)\s+Degas Chamber PM Kit\s+PM Kit P\/N:\s+([A-Z0-9-]+)$/iu);
  if(kit)return kit[1]+' 除氣腔室保養套件，料號：'+kit[2];
  const kitName=t.match(/^(AMAT\s+ENDURA[®™*]?)\s+Degas Chamber PM Kit$/iu);
