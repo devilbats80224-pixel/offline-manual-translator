@@ -30,7 +30,7 @@ test('single same-document lane reuses one worker across bands; every region and
  }
 });
 
-test('two old-computer lanes remain separate workers, same ordered groups and no additional worker',async()=>{
+test('two bounded lanes stay separate, balance the final band and close only the acquired workers',async()=>{
  const owner=need()(async lane=>({recognize:async x=>[lane,x],close:()=>stops.push(lane)}));
  const stops=[],visited=[],emitted=[];
  try{
@@ -39,7 +39,7 @@ test('two old-computer lanes remain separate workers, same ordered groups and no
   },{first:1,last:13,lanes:2,shouldStop:()=>false,emit:i=>emitted.push(i)});
  }finally{owner.close();}
  assert.deepEqual(emitted,Array.from({length:13},(_,i)=>i+1));
- assert.deepEqual(visited.filter(x=>x[0]===1).map(x=>x[1]),[5,6,7,8,13]);
+ assert.deepEqual(visited.filter(x=>x[0]===1).map(x=>x[1]),[5,6,7,8,12,13]);
  assert.deepEqual(stops.sort(),[0,1]);
 });
 

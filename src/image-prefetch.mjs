@@ -30,7 +30,11 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
 // Small or constrained devices keep the original single worker; omit costly
 // parallel setup on short files. Never change page count, crops or OCR engine.
 export function chooseImageLanes({pages,memory,cores,pointer}){
- return pages>=12&&memory>=8&&cores>=8&&pointer==='fine'?2:1;
+ // Each lane has an independent OCR worker and one rendered page. Only
+ // desktops with a reported memory floor and spare logical cores use two;
+ // absent device reports and mobile continue on precisely one lane.
+ return Number.isSafeInteger(pages)&&pages>=10&&Number.isFinite(memory)&&memory>=8&&
+  Number.isSafeInteger(cores)&&cores>=4&&pointer==='fine'?2:1;
 }
 export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
  const width=lanes===2?8:4,maxBuffered=1_500_000;
@@ -49,8 +53,11 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
    }
   };
   const stopped=()=>error!==null||shouldStop();
-  const work=[Promise.resolve().then(()=>scan(start,Math.min(start+3,end),accept,stopped,0))];
-  if(start+4<=end)work.push(Promise.resolve().then(()=>scan(start+4,end,accept,stopped,1)));
+  // The full 8-page band is unchanged. Split a short last band as well,
+  // retaining the same bound and cursor-drained original page order.
+  const split=lanes===2?start+Math.ceil((end-start+1)/2):end+1;
+  const work=[Promise.resolve().then(()=>scan(start,split-1,accept,stopped,0))];
+  if(split<=end)work.push(Promise.resolve().then(()=>scan(split,end,accept,stopped,1)));
   const result=await Promise.allSettled(work);
   if(shouldStop())return;
   if(error)throw error;

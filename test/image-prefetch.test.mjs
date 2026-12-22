@@ -31,7 +31,7 @@ test('a byte cap, error or cancellation leaves unrecognised pages to the origina
  await q.close();
 });
 
-test('two OCR lanes preserve original ranges and deliver pages in order',async()=>{
+test('two OCR lanes split the short tail and deliver every page in original order',async()=>{
  const {scanImageGroups,chooseImageLanes}=await import('../src/image-prefetch.mjs');
  const active=[],emitted=[];
  let release;
@@ -46,9 +46,14 @@ test('two OCR lanes preserve original ranges and deliver pages in order',async()
      release();
    }
  },options);
- assert.deepEqual(active,[[1,4],[5,8],[9,10]]);
+ assert.deepEqual(active,[[1,4],[5,8],[9,9],[10,10]]);
  assert.deepEqual(emitted,[1,2,3,4,5,6,7,8,9,10]);
  assert.equal(chooseImageLanes({pages:18,memory:8,cores:8,pointer:'fine'}),2);
+ assert.equal(chooseImageLanes({pages:10,memory:8,cores:4,pointer:'fine'}),2);
+ assert.equal(chooseImageLanes({pages:13,memory:8,cores:3,pointer:'fine'}),1);
+ assert.equal(chooseImageLanes({pages:13,memory:undefined,cores:10,pointer:'fine'}),1);
+ assert.equal(chooseImageLanes({pages:9,memory:16,cores:10,pointer:'fine'}),1);
+ assert.equal(chooseImageLanes({pages:13,memory:16,cores:10,pointer:'none'}),1);
  assert.equal(chooseImageLanes({pages:4,memory:8,cores:8,pointer:'fine'}),1);
  assert.equal(chooseImageLanes({pages:18,memory:4,cores:8,pointer:'fine'}),1);
  assert.equal(chooseImageLanes({pages:18,memory:8,cores:8,pointer:'coarse'}),1);

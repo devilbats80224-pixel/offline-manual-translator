@@ -41,11 +41,15 @@ export async function publisherDomWitness({pageNumber, targets}){
   }catch{return [];}
  });
  const lanes=numericDataset('ocrLanes');
+ const nav=globalThis.navigator;
+ const memory=Number.isFinite(nav?.deviceMemory)&&nav.deviceMemory>0&&nav.deviceMemory<=128?nav.deviceMemory:null;
+ const cores=Number.isSafeInteger(nav?.hardwareConcurrency)&&nav.hardwareConcurrency>0&&nav.hardwareConcurrency<=256?nav.hardwareConcurrency:null;
+ const pointer=typeof globalThis.matchMedia==='function'?(matchMedia('(pointer: fine)').matches?'fine':'other'):null;
  const imageScanned=count('ocr-progress','value');
  return {
   textEmitted:count('progress','value'),textPages:count('progress','max'),imageEmitted:imageScanned,imagePages:count('ocr-progress','max'),
   imageScanned,imageProducer,imageTranslated:bounded(document.querySelectorAll('#ocr-results > section').length),
-  imagePrefetched:numericDataset('prefetchedImage'),ocrLanes:lanes===1||lanes===2?lanes:null,
+  imagePrefetched:numericDataset('prefetchedImage'),ocrLanes:lanes===1||lanes===2?lanes:null,ocrCaps:{memory,cores,pointer},
   imageProgressVisible:el('ocr-progress-row')?.hidden===false,canSave:el('save')?.disabled===false,canStart:el('go')?.disabled===false,
   running:el('stop')?.disabled===false,error:el('status')?.dataset.bad==='true',
   job:['ready','pending'].includes(jobs?.stage)?jobs.stage:'unknown',
