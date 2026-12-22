@@ -118,3 +118,29 @@ test('exact first-user reset retains ordinary Chinese when the physical page add
   }
  }
 });
+
+test('distant same-page permission applies only when it explicitly names this full startup and shutdown cycle',async()=>{
+ const block=['6.1.4 The first person to use the tool should do a Full Shutdown and then a Full Startup',
+  'to clear out any errors in the system.','1-Start-Up/ Shut-Down',
+  '3-Shut-Down (Full) and select Start 2-Start-Up (Full) and select Start'];
+ const lead=['Starting the System','6.1.1 Swipe the tool in on the Card Swipe System.',
+  '6.1.2 Make sure that the vacuum pump is on.','6.1.3 Make sure the computer is on the Main Menu. Do not exit from the Main Menu.'];
+ const tail=['Unload','Load','Reticle'];
+ const source=block.at(-1), zh='選擇「3-Shut-Down (Full)」並按「Start」，再選擇「2-Start-Up (Full)」並按「Start」。';
+ const arrange=(row,before)=>before?[...lead.slice(0,2),row,...lead.slice(2),...block,...tail]:[...lead,...block,...tail.slice(0,2),row,tail.at(-1)];
+ for(const before of [true,false]){
+  for(const row of ['For the first-user Full Shutdown and Full Startup, only press Start after supervisor approval.',
+   'In this same full cycle, do not press Start before supervisor approval.',
+   'For this Full Shutdown and Full Startup, avoid pressing Start.',
+   'For the Full Startup and Full Shutdown of the first user, obtain approval before proceeding.']){
+   let calls=0;
+   const r=await renderText(source,terms,async()=>{calls++;return zh;},{nativePageLines:arrange(row,before)});
+   assert.ok(calls,row);assert.notEqual(r.verifiedProcedure,true,row);assert.equal(r.text,zh,row);assert.notEqual(r.untranslated,true,row);
+  }
+  for(const row of ['Only press Start after supervisor approval in 8-Contamination and Temperature Control.',
+   'Start logging only after the wafer is loaded.','For this cleaning cycle, obtain approval before proceeding.']){
+   const r=await renderText(source,terms,()=>{throw Error('unrelated distant control should not suppress exact rendition');},{nativePageLines:arrange(row,before)});
+   assert.equal(r.verifiedProcedure,true,row);assert.equal(r.text,zh,row);
+  }
+ }
+});

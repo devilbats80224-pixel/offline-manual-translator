@@ -228,6 +228,10 @@ function readFirstUserFullCycle(source,nativePageLines){
   const extraControl=/\b(?:start(?:[- ]?up)?|re[- ]?start|reboot|shut[- ]?down)\b/iu;
   const extraCondition=/\b(?:approv(?:al|ed)|permissions?|authori[sz](?:ation|ed)|sign[- ]?off|unless|only if|only after|(?:wait|not) until|before proceeding|(?:do|must|should) not proceed)\b/iu;
   if(adjacent.some(s=>extraControl.test(s)||extraCondition.test(s)))return null;
+  const sameFullCycle=/\b(?:first[- ]user|first person to use the tool|(?:same|this) (?:same )?full (?:start[- ]?up and shut[- ]?down |shut[- ]?down and start[- ]?up )?cycle|full shut[- ]?down(?:,? and(?: then)?) full start[- ]?up|full start[- ]?up(?:,? and(?: then)?) full shut[- ]?down)\b/iu;
+  const restriction=/\b(?:do not|must not|should not|never|avoid|only|prohibit(?:ed)?|forbidden)\b/iu;
+  if(page.some((s,i)=>(i<start-2||i>start+5)&&sameFullCycle.test(s)&&extraControl.test(s)
+     &&(extraCondition.test(s)||restriction.test(s))))return null;
   return [
     first.exec(page[start])[1]+' 第一位使用機台的人應先完整關機，再完整啟動，',
     '以清除系統中的錯誤。',
