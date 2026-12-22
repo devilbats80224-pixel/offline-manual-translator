@@ -322,3 +322,14 @@ test('an exact repeated styled code moves all bounded underline instances or non
  assert.equal(pdfRepeatedSkuDecoration(marks.map((m,i)=>i===2?{...m,box:[251,b,280,t]}:m),runs,tr,spans),null);
  assert.deepEqual(pdfRepeatedSkuDecoration([],runs,tr,spans),[]);
 });
+
+test('supply caption keeps isolated ALL emphasis on its exact verified translated scope',()=>{
+ const normal={bold:false,italic:false},strong={bold:true,italic:false};
+ const source='Fig 76b: HT9873S MiraWIPE™ performing final wipe on all chamber parts';
+ const translation='圖 76b：用 HT9873S MiraWIPE™ 高纖無塵布最後擦拭一遍 Chamber 的所有零件。';
+ const runs=[{text:'Fig 76b:',...strong},{text:'HT9873S MiraWIPE',...normal},
+  {text:'performing final wipe on',...normal},{text:'all',...strong},{text:'chamber parts',...normal}];
+ assert.deepEqual(pdfEmphasisPlan(runs,translation,{source})?.spans.map(s=>s.target),['圖 76b：','所有']);
+ assert.equal(pdfEmphasisPlan(runs,translation.replace('所有','部分'),{source}),null);
+ assert.equal(pdfEmphasisPlan(runs,translation,{source:source.replace('all','most')}),null);
+});

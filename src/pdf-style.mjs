@@ -1,4 +1,4 @@
-import {nativeMiraWipeBom} from './supply-labels.mjs';
+import {nativeMiraWipeBom,readComparisonFigureCaption} from './supply-labels.mjs';
 // Derive the foreground from pixels actually erased by suppressing glyph
 // painting, not from a white-background assumption. Vector highlights,
 // rules, fills and images remain in the text-free render.
@@ -92,7 +92,10 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
  const sourceRuns=clean.map(r=>r.text.trim()).join(' ');
  const maker=singleLine?sourceRuns.match(/^Follow (?:proper|appropriate) tool recovery guidelines as (?:outlined|specified) by (LAM Research Corporation)\.?$/iu)?.[1]:null;
  const exactRecovery=Boolean(maker&&translation==='請依照 '+maker+' 所列的正確設備復機指引操作。');
+ const supplyFinal=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?):\s+(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraWIPE[®™]? performing final wipe on all chamber parts)$/iu);
+ const verifiedSupplyTotal=supplyFinal&&translation==='圖 '+supplyFinal[1]+'：'+readComparisonFigureCaption(supplyFinal[2]);
  function options(text){
+   if(verifiedSupplyTotal&&/^all$/iu.test(text))return ['所有'];
    // Only a single known source phrase inside the exact OEM reference may
    // carry its original emphasis. The painter still independently checks ink,
    // backdrop, fill/fit and source geometry.

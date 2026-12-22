@@ -1640,7 +1640,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const controlInk=pdfFeedControlInkPair(t.orig,t.tr);
           const segmentedInk=tabInk||controlInk;
           let emphasis=segmentedInk?await colorPlan(t.boxes,t.tr,scale,{perRun:true,source:t.orig}):
-            t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr,{singleLine:t.boxes.length===1}):null;
+            t.boxes.some(b=>!traitsAt(b))?pdfEmphasisPlan(t.boxes.flatMap(styledRuns),t.tr,{singleLine:t.boxes.length===1,source:t.orig}):null;
           if(segmentedInk&&(!emphasis?.base.ink||emphasis.spans.some(x=>!x.ink))){
             const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',
               reason:'無法分辨控制標籤原色與敘述文字，保留原行供校對',originalLines:t.boxes.length,usedLines:null,fontPercent:null};
