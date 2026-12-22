@@ -47,6 +47,12 @@ export function isPdfCaptionContinuation(prior,run){
     /^bench$/iu.test(run.text.trim())&&[prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite)&&
     prior.h>=7&&prior.h<=22&&Math.abs(prior.x-run.x)<=1.2&&Math.abs(prior.h-run.h)<=.8&&
     dy>=prior.h*1.12&&dy<=prior.h*1.34&&run.w>=prior.h*1.7&&run.w<=Math.min(prior.h*4.2,prior.w*.63))return true;
+ // A native short water tail can fall below the general paragraph width
+ // threshold. Bind only the immediately aligned, explicit DI caption.
+ if(/^fig(?:ure)?\.?\s+\d{1,3}[a-z]?\s*:\s*Rinsing UltraSOLV[®™]? Sponge in container of DI$/iu.test(prior.text.trim())&&
+    /^water$/iu.test(run.text.trim())&&[prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite)&&
+    prior.h>=8&&prior.h<=14&&Math.abs(prior.x-run.x)<=.65&&Math.abs(prior.h-run.h)<=.6&&
+    dy>=prior.h*1.12&&dy<=prior.h*1.33&&run.w>=prior.h*2&&run.w<=prior.h*3.6&&run.w<=prior.w*.35)return true;
  return /^fig(?:ure)?s?\.?\s+\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*[:：]$/iu.test(prior.text.trim())
    &&Math.abs(prior.x-run.x)<=8&&Math.abs(prior.h-run.h)<=2.5&&dy>=prior.h*.7&&dy<=prior.h*1.65
    &&/^[A-Za-z][^\n]{4,170}$/u.test(run.text.trim())

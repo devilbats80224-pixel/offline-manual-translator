@@ -70,3 +70,17 @@ test('wipe an area free of deposition means remove it, not wipe an already clear
   assert.ok(n>0);
  }
 });
+
+test('DI water tail is grouped only onto the immediately aligned rinsing caption',async()=>{
+ const {isPdfCaptionContinuation:join}=await import('../src/pdf-grouping.mjs');
+ const {readCleaningCaption:read}=await import('../src/supply-labels.mjs');
+ const prior={text:'Fig 3: Rinsing UltraSOLV® Sponge in container of DI',x:138,y:467.52,h:10.02,w:129.24};
+ const tail={text:'water',x:138,y:455.34,h:10.02,w:28.39};
+ assert.equal(join(prior,tail),true);
+ for(const wrong of [{...tail,x:145},{...tail,y:452},{...tail,text:'IPA'},{...tail,w:68}])assert.equal(join(prior,wrong),false);
+ assert.equal(join({...prior,text:prior.text.replace('Rinsing','Soaking')},tail),false);
+ assert.equal(join({...prior,text:prior.text.replace('in container of DI','in a container of alcohol')},tail),false);
+ assert.match(read('Rinsing UltraSOLV® Sponge in container of DI water')??'',/去離子水.*沖洗.*UltraSOLV®/u);
+ assert.match(read('Container of DI water with ScrubPAD and UltraSOLV® Sponge')??'',/去離子水.*放著.*ScrubPAD.*UltraSOLV®/u);
+ assert.equal(read('Soaking UltraSOLV® Sponge in container of IPA'),null);
+});

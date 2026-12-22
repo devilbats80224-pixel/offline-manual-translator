@@ -577,6 +577,10 @@ export function readCleaningCaption(raw){
    /^oxide /iu.test(part)?'氧化物蝕刻 Chamber':'Chamber 內襯';
   return '圖示為用'+(lightly?'稍微':'')+'沾濕的無塵清潔海綿（'+brand+'）'+(initial?'第一次':'')+'擦拭'+(target.startsWith('Chamber')?' ':'')+target+'。';
  }
+ const bathContents=t.match(/^container of DI water with (ScrubPAD[®™]?) and (UltraSOLV[®™]?) sponge$/iu);
+ if(bathContents)return '裝有去離子水的容器，裡面放著清潔研磨墊（'+bathContents[1]+'）和無塵清潔海綿（'+bathContents[2]+'）。';
+ const rinseInBath=t.match(/^rinsing (UltraSOLV[®™]?) sponge in container of DI water$/iu);
+ if(rinseInBath)return '在裝有去離子水的容器裡沖洗無塵清潔海綿（'+rinseInBath[1]+'）。';
  // A measured-bath photo caption describes the pictured state; it does
  // not instruct the reader to immerse, rinse, or scrub anything.
  const bathCaption=t.match(/^(?:(\d{1,4}) grit )?diamond (ScrubPAD[®™]?) (?:&|and) (?:(UltraSOLV[®™]?) )?sponge in (\d{1,4}(?:\.\d{1,3})?)\s*(?:-\s*)?liters? DI water$/iu);
