@@ -19,7 +19,7 @@ import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraf
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
-import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
+import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,readBoundDepositionRemovalFigure,renderCleaningGrammar} from './supply-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {readNarrativeZh,readSharedConsumableOutcome,verifiedConsumablePhaseDescription} from './narrative-zh.mjs';
 import {readProcedureZh,readCassetteFeedLimit,isCassetteFeedLimitStatement,readWaferTransferAfter} from './procedure-zh.mjs';
@@ -523,7 +523,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
   if(caption){
     const rps=rpsWipeFigure(source,caption[2],nativePageLines);
-    const known=typeof rps==='string'?rps:rps?.conflict?null:readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
+    const known=typeof rps==='string'?rps:rps?.conflict?null:readBoundDepositionRemovalFigure(source,caption[1],caption[2],nativePageLines)??readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
     let body;
     try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});}

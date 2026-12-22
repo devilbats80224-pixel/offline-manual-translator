@@ -409,6 +409,26 @@ function readProcessFigureRoles(t){
  return null;
 }
 
+// This phrase is a resultative (wipe the area free of deposition), not
+// an observation that the area was already clear. Require the same figure
+// and tool in a uniquely identified nearby instruction.
+export function readBoundDepositionRemovalFigure(source,figure,body,lines){
+ const norm=x=>x.trim().replace(/\s+/gu,' ');
+ const caption=norm(body).match(/^(UltraSOLV[®™]?) sponge wiping area free of deposition[.]?$/iu);
+ if(!caption||!Array.isArray(lines))return null;
+ const anchored=lines.flatMap((x,i)=>typeof x==='string'&&norm(x)===norm(source)?[i]:[]);
+ if(anchored.length!==1)return null;
+ const i=anchored[0],nearby=lines.slice(Math.max(0,i-5),i);
+ const candidates=nearby.flatMap(text=>{
+   if(typeof text!=='string')return [];
+   const anchor=norm(text).match(/^As loose deposition begins to build up within the process chamber, take (UltraSOLV[®™]?) Sponge and wipe the area free of deposition \(See Fig\.? (\d{1,3}[a-z]?)\)[.]?$/iu);
+   return anchor?.[1]===caption[1]&&anchor[2]===figure?[anchor]:[];
+ });
+ if(candidates.length!==1)return null;
+ if(nearby.some(text=>typeof text==='string'&&/\b(?:do not|never|avoid|not permitted|only if|unless|after approval)\b/iu.test(text)&&/\b(?:sponge|deposition)\b/iu.test(text)))return null;
+ return '用 '+caption[1]+' 無塵清潔海綿擦除該區域的沉積物。';
+}
+
 export function readComparisonFigureCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
  // Report what the follow-up wipe picked up; do not turn this image
@@ -417,6 +437,25 @@ export function readComparisonFigureCaption(raw){
  if(observedParticles)return '廠內原有的擦拭布擦完後，再用 '+observedParticles[1]+' '+observedParticles[2]+' 高纖無塵布擦下的微粒。';
  const process=readProcessFigureRoles(t);
  if(process)return process;
+ // Distinct figure roles: an observation is not a fresh command; keep the
+ // explicitly listed motion, sequence, material, grit, and optionality.
+ const pullDisk=t.match(/^pull (?:&|and) twist (ScrubDISK[®™]?) across (UltraSOLV[®™]?) sponge$/iu);
+ if(pullDisk)return '在 '+pullDisk[2]+' 無塵清潔海綿表面拉動並轉動 '+pullDisk[1]+' 研磨盤。';
+ const installedDisk=t.match(/^(ScrubDISK[®™]?) attached to (ErgoSCRUB[®™]?), scrubbing process chamber$/iu);
+ if(installedDisk)return installedDisk[1]+' 研磨盤裝在 '+installedDisk[2]+' 握柄上，正在刷洗製程 Chamber。';
+ const optionalUnload=t.match(/^unloading ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) as necessary$/iu);
+ if(optionalUnload)return '視需要清除 '+optionalUnload[1]+' 鑽石研磨墊（'+optionalUnload[2]+'）上的沉積物。';
+ const lastStandard=t.match(/^the last standard fab wiper used to (?:wipe the process chamber|wipe out a chamber)$/iu);
+ if(lastStandard)return (t.toLowerCase().endsWith('process chamber')?'擦拭製程 Chamber':'擦拭 Chamber 內部')+'時，最後使用的廠內標準擦拭布。';
+ if(/^heavy deposition build-up within pump port$/iu.test(t))return '抽氣口內累積了大量沉積物。';
+ const scrubStage=t.match(/^(UltraSOLV[®™]?) sponge wiping metal etch chamber during scrub portion of PM$/iu);
+ if(scrubStage)return '保養的刷洗階段，用 '+scrubStage[1]+' 無塵清潔海綿擦拭金屬蝕刻 Chamber。';
+ const reaction=t.match(/^DI water from (UltraSOLV[®™]?) sponge reacting with deposition$/iu);
+ if(reaction)return reaction[1]+' 無塵清潔海綿中的去離子水正在與沉積物反應。';
+ const unloaded=t.match(/^clean, unloaded (Diamond ScrubPAD[®™]?)$/iu);
+ if(unloaded)return '已清除沉積物、乾淨的鑽石研磨墊（'+unloaded[1]+'）。';
+ const afterInitial=t.match(/^etch chamber following initial wipe with (UltraSOLV[®™]?) sponge$/iu);
+ if(afterInitial)return '用 '+afterInitial[1]+' 無塵清潔海綿初次擦拭後的蝕刻 Chamber。';
  const wipe=readFigureWipeFamilies(t);
  if(wipe)return wipe;
  // Source-addressed photo descriptions. Keep observation vs. motion and

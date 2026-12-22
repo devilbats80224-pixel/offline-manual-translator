@@ -35,3 +35,38 @@ test('changed geometry, scope, polarity, units and analytical meaning do not reu
  ];
  for(const s of bad){let calls=0;const r=await renderText(s,terms,async x=>{calls++;return x;},{maintenanceContext:true});assert.ok(calls>0,s);assert.notEqual(r.verifiedProcedure,true,s);}
 });
+
+test('caption summary preserves simultaneous motion, residue, optionality, process stage and printed grit',async()=>{
+ const {readComparisonFigureCaption:read}=await import('../src/supply-labels.mjs');
+ for(const [source,meaning] of [
+  ['Pull & twist ScrubDISK® across UltraSOLV® Sponge',/拉動並轉動.*ScrubDISK®/u],
+  ['ScrubDISK® attached to ErgoSCRUB®, scrubbing process chamber',/裝在 ErgoSCRUB® 握柄.*刷洗製程 Chamber/u],
+  ['Unloading 360 Grit Diamond ScrubPAD as necessary',/視需要.*360 Grit.*沉積物/u],
+  ['The last standard fab wiper used to wipe out a chamber',/最後使用的廠內標準擦拭布/u],
+  ['Heavy deposition build-up within pump port',/抽氣口內.*大量沉積物/u],
+  ['UltraSOLV® Sponge wiping Metal ETCH Chamber during scrub portion of PM',/保養的刷洗階段.*金屬蝕刻 Chamber/u],
+  ['DI water from UltraSOLV® Sponge reacting with deposition',/去離子水.*正在與沉積物反應/u],
+  ['Clean, unloaded Diamond ScrubPAD',/已清除沉積物.*鑽石研磨墊/u],
+  ['ETCH Chamber following initial wipe with UltraSOLV® Sponge',/初次擦拭後.*蝕刻 Chamber/u],
+ ]) assert.match(read(source)??'',meaning);
+ for(const invalid of [
+  'Pull but do not twist ScrubDISK® across UltraSOLV® Sponge',
+  'ScrubDISK® detached from ErgoSCRUB®, scrubbing process chamber',
+  'Unloading 360 Grit Diamond ScrubPAD before every step',
+  'The first standard fab wiper used to wipe out a chamber',
+  'IPA from UltraSOLV® Sponge reacting with deposition',
+  'Dirty, unloaded Diamond ScrubPAD',
+  'ETCH Chamber before initial wipe with UltraSOLV® Sponge',
+ ]) assert.equal(read(invalid),null);
+});
+
+test('wipe an area free of deposition means remove it, not wipe an already clear area',async()=>{
+ const source='Fig 4: UltraSOLV® Sponge wiping area free of deposition';
+ const anchor='As loose deposition begins to build up within the process chamber, take UltraSOLV® Sponge and wipe the area free of deposition (See Fig 4)';
+ const yes=await renderText(source,terms,()=>assert.fail('exact caption tried inference'),{maintenanceContext:true,nativePageLines:[anchor,source]});
+ assert.equal(yes.text,'圖 4：用 UltraSOLV® 無塵清潔海綿擦除該區域的沉積物。');
+ for(const lines of [[source],[anchor.replace('Fig 4','Fig 5'),source],[anchor.replace('take','do not take'),source],[anchor,anchor,source]]){
+  let n=0;await renderText(source,terms,async x=>{n++;return x;},{maintenanceContext:true,nativePageLines:lines});
+  assert.ok(n>0);
+ }
+});
