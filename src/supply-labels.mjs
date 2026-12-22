@@ -470,7 +470,7 @@ export function readComparisonFigureCaption(raw){
  const pmParts=t.match(/^(LAM (?:POLY|OXIDE) ETCH) chamber with PM parts$/iu);
  if(pmParts)return pmParts[1]+' Chamber 與定期保養用零件。';
  if(/^removing hardware to open top portion of process chamber$/iu.test(t))
-  return '拆下相關零件，以便打開製程 Chamber 的上半部。';
+  return '拆下相關零件，以便打開製程 Chamber 的上部。';
  const secondHead=t.match(/^(ScrubPAD[®™]?) attached to second rounded head$/iu);
  if(secondHead)return secondHead[1]+' 研磨墊裝在第二個圓頭上。';
  const scrubInsideValve=t.match(/^(ScrubPAD[®™]?) scrubbing inside of (VAT) valve$/iu);

@@ -178,7 +178,7 @@ test('maintenance photo captions preserve cover, sequence, placement side, and t
   ['Hot plate placed on top of Foam CushionPAD',/熱板已放在 Foam CushionPAD.*上/u],
   ['Tip of FTPEN-1 scrubbing off buildup from hard to reach areas',/FTPEN-1.*刷除不易碰到處.*堆積物/u],
   ['LAM POLY ETCH Chamber with PM parts',/LAM POLY ETCH Chamber.*定期保養.*零件/u],
-  ['Removing hardware to open top portion of process chamber',/拆下相關零件.*打開製程 Chamber 的上半部/u],
+  ['Removing hardware to open top portion of process chamber',/拆下相關零件.*打開製程 Chamber 的上部/u],
   ['ScrubPAD attached to second rounded head',/ScrubPAD.*裝在第二個圓頭/u],
   ['ScrubPAD scrubbing inside of VAT valve',/ScrubPAD.*刷洗 VAT 閥內部/u],
   ['Scrub off deposition using Diamond ScrubPAD',/Diamond ScrubPAD.*刷除沉積物/u],
