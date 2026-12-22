@@ -112,6 +112,7 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  const hotPlate=t.match(/^Lam\s+2300\s+Exelan\s+Flex\s+(Oxide\s+Etch\s+)?Hot\s+Plate(?:\s+(PM\s+Procedure)(\s*\(Cont[’']?d\))?)?\s*(:)?$/iu);
  if(hotPlate)return 'Lam 2300 Exelan Flex '+(hotPlate[1]?'氧化物蝕刻':'')+'加熱盤（Hot Plate）'+(hotPlate[2]?'預防保養流程':'')+(hotPlate[3]?'（續）':'')+(hotPlate[4]?'：':'');
  if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+\d{6,8}\.docx$/iu.test(t))return t;
+ if(maintenanceContext&&/^LAM [1-9]\d{2,3} (?:POLY|OXIDE) ETCH Wet Scrub PM \d{6,8}\.docx$/iu.test(t))return text;
  if(/^Hot\s+Plate$/iu.test(t))return '加熱盤（Hot Plate）';
  if(/^Completed Hot Plate PM$/iu.test(t))return '加熱盤（Hot Plate）保養完成';
  if(/^Completed Process Chamber PM$/iu.test(t))return '製程腔室（Process Chamber）保養完成';

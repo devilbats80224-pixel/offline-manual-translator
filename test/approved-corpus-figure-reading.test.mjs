@@ -143,3 +143,64 @@ test('source role only: no inferred wetness, liquid, speed, new surface or negat
   'HT9873S MiraWIPE performing final wipe on some chamber parts',
  ])assert.equal(readComparisonFigureCaption(s),null,s);
 });
+
+test('wet-bench caption tail requires a complete known fragment in the same physical column',async()=>{
+ const {isPdfCaptionContinuation}=await import('../src/pdf-grouping.mjs');
+ const prior={text:'Fig 4 & 5: LAM POLY ETCH window assembly being cleaned on wet',x:258,y:410,w:75,h:10};
+ const tail={text:'bench',x:258.2,y:398,w:30,h:10};
+ assert.equal(isPdfCaptionContinuation(prior,tail),true);
+ for(const b of [{...tail,x:270},{...tail,y:390},{...tail,text:'bench.'},{...tail,text:'bench inspection'}])
+  assert.equal(isPdfCaptionContinuation(prior,b),false);
+ assert.equal(isPdfCaptionContinuation({...prior,text:prior.text.replace('wet','dry')},tail),false);
+});
+
+test('pinned maintenance roles keep filename, remaining swabs, optional O-rings, all return parts and figure references',async()=>{
+ const rows=[
+  ['LAM 9287 POLY ETCH Wet Scrub PM 040626.docx','LAM 9287 POLY ETCH Wet Scrub PM 040626.docx'],
+  ['Dampen the remaining HT9872FC MiraSWABS™ with IPA and proceed to wipe out all remaining o-ring grooves',
+   '用 IPA 沾濕剩下的 HT9872FC MiraSWABS™ 超細纖維無塵清潔棉棒，再擦拭所有剩餘的 O 形環溝槽。'],
+  ['Recommend removing and replacing all O-rings throughout LAM POLY ETCH Chamber',
+   '建議拆下並更換 LAM POLY ETCH Chamber 內的所有 O 形環。'],
+  ['When finished with complete chamber wipe down, use the remaining HT9873S MiraWIPES™ and wipe down ALL parts being placed back into chamber',
+   '擦拭完整個 Chamber 後，用剩下的 HT9873S MiraWIPES™ 高纖無塵布擦拭所有要裝回 Chamber 的零件。'],
+  ['Fig 4 & 5: LAM POLY ETCH window assembly being cleaned on wet bench',
+   '圖 4、5：在濕式清洗工作台上清洗 LAM POLY ETCH 的視窗組件。'],
+  ['Fig 6: LAM POLY ETCH clean window assembly','圖 6：已清潔的 LAM POLY ETCH 視窗組件。'],
+ ];
+ for(const [source,target] of rows){
+  const r=await renderText(source,terms,()=>{throw Error('closed source role called model');},{maintenanceContext:true});
+  assert.equal(r.text,target);assert.equal(r.review,false);
+ }
+});
+
+test('do not learn unsupported variants of fixed Lam cleanup semantics',async()=>{
+ const {renderCleaningGrammar}=await import('../src/supply-labels.mjs');
+ for(const s of [
+  'Dampen the remaining HT9872FC MiraSWABS™ with DI water and proceed to wipe out all remaining o-ring grooves',
+  'Do not remove and replace all O-rings throughout LAM POLY ETCH Chamber',
+  'Recommend removing and replacing some O-rings throughout LAM POLY ETCH Chamber',
+  'Before complete chamber wipe down, use the remaining HT9873S MiraWIPES™ and wipe down ALL parts being placed back into chamber',
+ ])assert.equal(renderCleaningGrammar(s),null);
+});
+
+test('complete wet scrub and OEM safety return keep all obligations in order without inference',async()=>{
+ const wet='Take all the LAM OXIDE ETCH parts that are to be cleaned into Parts Clean Shop and, using the same technique as described above, proceed to take second HT9876D 600 Grit Diamond ScrubPAD™ and perform a wet scrub on all parts to be placed back into chamber (See Fig 4, 5 & 6)';
+ const restart='Ensure to use additional MiraWIPES™ with IPA and WIPE DOWN ALL PARTS being placed back into LAM OXIDE ETCH Chamber. Using LAM’s safety guidelines and procedures bring LAM Oxide Etch Chamber back up to production';
+ for(const [source,target] of [
+  [wet,'將所有需要清洗的 LAM OXIDE ETCH 零件送到零件清洗區（Parts Clean Shop）。沿用上述方法，取第二片 HT9876D 600 Grit 鑽石研磨墊（Diamond ScrubPAD™），濕刷所有要裝回 Chamber 的零件（見圖 4、5、6）。'],
+  [restart,'要裝回 LAM OXIDE ETCH Chamber 的零件，務必加用 MiraWIPES™ 高纖無塵布搭配 IPA，全部擦拭一遍。再依照 LAM 的安全規範和程序復機，使 LAM Oxide Etch Chamber 恢復生產。'],
+ ]){
+  const r=await renderText(source,terms,()=>{throw Error('verified compound role used inference');},{maintenanceContext:true});
+  assert.equal(r.text,target);assert.equal(r.review,false);
+ }
+ const {renderCleaningGrammar}=await import('../src/supply-labels.mjs');
+ for(const s of [
+  wet.replace('all parts to be placed','some parts to be placed'),
+  wet.replace('600 Grit','600 rpm'),
+  wet.replace('second','optional'),
+  wet.replace('4, 5 & 6','4, 5 &'),
+  restart.replace('with IPA','without IPA'),
+  restart.replace('Using LAM’s safety guidelines','Using no safety guidelines'),
+  restart.replace('LAM Oxide Etch Chamber back','LAM Poly Etch Chamber back'),
+ ])assert.equal(renderCleaningGrammar(s),null);
+});

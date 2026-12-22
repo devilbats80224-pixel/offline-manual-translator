@@ -353,3 +353,14 @@ test('native caption proves mixed colon, SKU and vendor with exact operator geom
  assert.equal(pdfCaptionSkuDialect(list,ops,run,candidate,source,translation.replace('HT9874S','HT9875S')),null);
  assert.equal(pdfCaptionSkuDialect(list,ops,run,candidate,source.replace('with IPA','with DI'),translation),null);
 });
+
+test('verified compound wipe preserves entire-part and OEM safety typography without emphasis leakage',()=>{
+ const source='Ensure to use additional MiraWIPES™ with IPA and WIPE DOWN ALL PARTS being placed back into LAM OXIDE ETCH Chamber. Using LAM’s safety guidelines and procedures bring LAM Oxide Etch Chamber back up to production';
+ const translation='要裝回 LAM OXIDE ETCH Chamber 的零件，務必加用 MiraWIPES™ 高纖無塵布搭配 IPA，全部擦拭一遍。再依照 LAM 的安全規範和程序復機，使 LAM Oxide Etch Chamber 恢復生產。';
+ const runs=[{text:'Ensure to use additional MiraWIPES with IPA and'}, {text:'WIPE DOWN ALL PARTS',bold:true},
+  {text:'being placed back into LAM OXIDE ETCH Chamber. Using LAM’s'}, {text:'safety',bold:true},
+  {text:'guidelines',bold:true},{text:'and procedures bring LAM Oxide Etch Chamber back up to production'}];
+ assert.deepEqual(pdfEmphasisPlan(runs,translation,{source})?.spans.map(s=>s.target),['全部擦拭一遍','安全規範']);
+ assert.equal(pdfEmphasisPlan(runs,translation.replace('全部','部分'),{source}),null);
+ assert.equal(pdfEmphasisPlan(runs,translation,{source:source.replace('ALL PARTS','SOME PARTS')}),null);
+});

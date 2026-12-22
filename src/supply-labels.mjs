@@ -334,6 +334,8 @@ export function readComparisonFigureCaption(raw){
  if(final)return '用 '+final[1]+' 高纖無塵布最後擦拭一遍 Chamber 的所有零件。';
  const alcohol=t.match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? (?:Foamtec International )?MiraWIPE[®™]?) with (IPA)$/iu);
  if(alcohol)return '搭配 '+alcohol[2]+' 使用的 '+alcohol[1]+' 高纖無塵布。';
+ const window=t.match(/^(LAM (?:POLY|OXIDE) ETCH) (clean window assembly|window assembly being cleaned on wet bench)$/iu);
+ if(window)return /^clean window/iu.test(window[2])?'已清潔的 '+window[1]+' 視窗組件。':'在濕式清洗工作台上清洗 '+window[1]+' 的視窗組件。';
  const along=t.match(/^pull (?:the )?(ScrubPAD[®™]?) across (?:(?:an?|the) )?(damp )?(UltraSOLV[®™]?) sponge$/iu);
  if(along)return '把清潔研磨墊（'+along[1]+'）沿著'+(along[2]?'沾濕的 ':' ')+along[3]+' 無塵清潔海綿'+(along[2]?'表面':'的表面')+'拉過。';
  const wiping=t.match(/^dampened (UltraSOLV[®™]?) sponge wiping off deposition$/iu);
@@ -592,6 +594,22 @@ export function findCaptionSpace(anchor,occupied,page,height=20){
 // translation terms only. Never substitute a different chemical or tool.
 export function renderCleaningGrammar(input){
  const t=input.trim().replace(/\.$/u,'');
+ // Three explicit late-maintenance roles. The maker names and printed
+ // supply codes are literals; do not infer other liquids, scopes or order.
+ const grooves=t.match(/^dampen the remaining (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraSWABS?[®™]?) with (IPA) and proceed to wipe out all remaining o-rings? grooves$/iu);
+ if(grooves)return '用 '+grooves[2]+' 沾濕剩下的 '+grooves[1]+' 超細纖維無塵清潔棉棒，再擦拭所有剩餘的 O 形環溝槽。';
+ const recommend=t.match(/^recommend removing and replacing all o-rings throughout (LAM (?:POLY|OXIDE) ETCH Chamber)$/iu);
+ if(recommend)return '建議拆下並更換 '+recommend[1]+' 內的所有 O 形環。';
+ const reassembly=t.match(/^when finished with complete chamber wipe down, use the remaining (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraWIPES?[®™]?) and wipe down all parts being placed back into chamber$/iu);
+ if(reassembly)return '擦拭完整個 Chamber 後，用剩下的 '+reassembly[1]+' 高纖無塵布擦拭所有要裝回 Chamber 的零件。';
+ const wet=t.match(/^take all the (LAM (?:POLY|OXIDE) ETCH) parts that are to be cleaned into (Parts Clean Shop) and, using the same technique as described above, proceed to take second (HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) and perform a wet scrub on all parts to be placed back into chamber \(See Fig(?:ure)?s?\.? (\d{1,3}[a-z]?(?:\s*(?:,|&|and)\s*\d{1,3}[a-z]?){1,4})\)$/iu);
+ if(wet){
+  const [,process,shop,code,grit,pad,figures]=wet;
+  return '將所有需要清洗的 '+process+' 零件送到零件清洗區（'+shop+'）。沿用上述方法，取第二片 '+code+' '+grit+' 鑽石研磨墊（'+pad+'），濕刷所有要裝回 Chamber 的零件（見圖 '+figures.split(/\s*(?:,|&|and)\s*/iu).join('、')+'）。';
+ }
+ const restart=t.match(/^ensure to use additional (MiraWIPES?[®™]?) with (IPA) and wipe down all parts being placed back into (LAM (?:POLY|OXIDE) ETCH Chamber)\. using (LAM)[’']s safety guidelines and procedures bring (LAM (?:POLY|OXIDE) ETCH Chamber) back up to production$/iu);
+ if(restart&&restart[3].toLowerCase()===restart[5].toLowerCase())
+  return '要裝回 '+restart[3]+' 的零件，務必加用 '+restart[1]+' 高纖無塵布搭配 '+restart[2]+'，全部擦拭一遍。再依照 '+restart[4]+' 的安全規範和程序復機，使 '+restart[5]+' 恢復生產。';
  const partNames={'electrode':'電極','outer electrode':'外電極','inner electrode':'內電極','graphite electrode':'石墨電極',shield:'遮罩','lift ring':'升降環'};
  const fluidNames={'di water':'去離子水',upw:'超純水',ipa:'異丙醇（IPA）'};
  // This clause can be a complete PDF list item without a final period.
