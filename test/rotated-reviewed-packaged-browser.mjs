@@ -64,8 +64,34 @@ async function openLocal(p,slot,probe=false){
  await p.goto(url+'/translator/');
  await p.evaluate(()=>{document.getElementById('auto-start').checked=false;});
  await p.waitForFunction(()=>!document.getElementById('memory-import').disabled);
- await p.locator('#memory-import').setInputFiles({name:'synthetic-local-owner.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(slot))});
- await p.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'));
+ // The combined product deliberately keeps its explicit owner approval.
+ // Arm before upload: Playwright otherwise auto-dismisses this browser dialog,
+ // leaving the approved file unimported and the preview untested.
+ async function importSyntheticOwner(approve){
+  const confirmation=p.waitForEvent('dialog',{timeout:10000}).then(async request=>{
+   const expected=request.type()==='confirm'&&
+    request.message().includes('含 1 筆原文件位置修正')&&request.message().includes('不會上傳');
+   if(expected&&approve)await request.accept();else await request.dismiss();
+   assert.equal(expected,true,'reviewed slot upload must ask exact local-only owner consent');
+  });
+  await Promise.all([confirmation,p.locator('#memory-import').setInputFiles({
+   name:'synthetic-local-owner.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(slot)),
+  })]);
+ }
+ try{
+  if(probe){
+   const before=await p.locator('#memory-count').textContent();
+   assert.ok(await p.locator('#memory-export').isDisabled(),'fresh fixture has no prior corrections');
+   await importSyntheticOwner(false);
+   assert.equal(await p.locator('#memory-count').textContent(),before,'denied reviewed import must not create a slot');
+   assert.ok(await p.locator('#memory-export').isDisabled(),'denied reviewed import must not be exportable');
+  }
+  await importSyntheticOwner(true);
+  await p.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'));
+ }catch(error){
+  const status=await p.locator('#memory-status').textContent();
+  throw new Error('Synthetic owner import: expected exact local-only confirmation, refusal leaves no slot, and acceptance adds one slot; actual status='+JSON.stringify(status),{cause:error});
+ }
  await p.locator('#file').setInputFiles(fixture);
  await p.waitForFunction(()=>!document.getElementById('pdf-compare-open').disabled);
  assert.ok(await p.locator('#save').isDisabled(),'first-open is not a completed document');

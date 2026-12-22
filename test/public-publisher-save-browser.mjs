@@ -7,7 +7,7 @@ import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherDocumentsForShard} from './publisher-save-shards.mjs';
-import {installPublisherInferenceWitness} from './publisher-inference-witness.mjs';
+import {installPublisherInferenceWitness,installPublisherSelectedBodyWitness,publisherNeedsInferenceWitness} from './publisher-inference-witness.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
 import {publisherDomWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
 
@@ -126,7 +126,8 @@ try{
     outward++;return r.abort();
    });
    await context.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
-   if(id==='lam9400')await context.addInitScript(installPublisherInferenceWitness);
+   if(publisherNeedsInferenceWitness(id))await context.addInitScript(installPublisherInferenceWitness);
+   if(publisherNeedsInferenceWitness(id))await context.addInitScript(installPublisherSelectedBodyWitness,p);
    const page=await context.newPage();
    const r=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
    boundary(r?.ok()&&documentRequests===1&&page.url()===url&&
@@ -155,8 +156,9 @@ try{
     strongKeys:t.tokens.some(x=>/^[A-Z]{2,}\d/u.test(x))?t.tokens:[],translatedTokens:[...t.terms,...t.tokens]}));
    try{
     const app=await page.evaluate(publisherDomWitness,{pageNumber:p,targets:witnesses});
-    const inference=id==='lam9400'?await page.evaluate(()=>window.__publisherInferenceWitness?.()??[]):undefined;
-    console.log(JSON.stringify({id,stage:'application reading and readiness',...app,inference}));
+    const inference=publisherNeedsInferenceWitness(id)?await page.evaluate(()=>window.__publisherInferenceWitness?.()??[]):undefined;
+    const selectedBody=publisherNeedsInferenceWitness(id)?await page.evaluate(()=>window.__publisherSelectedBodyWitness?.()??null):undefined;
+    console.log(JSON.stringify({id,stage:'application reading and readiness',...app,inference,selectedBody}));
    }catch{console.log(JSON.stringify({id,stage:'application reading and readiness',available:false}));}
    let output=null;
    if(saveReady){
