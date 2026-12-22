@@ -444,7 +444,9 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const cassetteLimit=readCassetteFeedLimit(source,cassetteFeedContext);
   if(cassetteLimit)return cassetteLimit;
   const rpsBody=readRpsMaintenanceBody(source,nativePageLines);
-  if(rpsBody)return {text:rpsBody,caution:true,review:false,verifiedProcedure:true};
+  if(rpsBody)return rpsBody.conflict?
+    {text:rpsBody.text,caution:true,review:true,untranslated:false,issue:'source-context-conflict'}:
+    {text:rpsBody.text,caution:true,review:false,verifiedProcedure:true};
   const native=renderControlSettings(source)??readMaintenanceHeading(source)??readSemiconductorRecipeNavigation(source)??readWaferTransferAfter(source)??renderExplicitWaferTransfer(source)??renderExplicitWaferMoveMenu(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??readMaintenanceRationale(source)??renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const componentField=readChamberComponentField(source,nativePageLines);

@@ -6,8 +6,10 @@ const outlet=new RegExp(String.raw`^From the bottom of the RPS unit\. Utilize li
 const thread=new RegExp(String.raw`^Gently place a string of the lightly dampened `+tool+String.raw` (Linear MiraWIPE[®™]?) sponge w\/DI Water on the inlet of the RPS unit\. Employ an air gun to direct the string from one end to the other, preparing it for the cleaning process\.$`,'iu');
 const final=new RegExp(String.raw`^Execute the final cleaning step using the `+tool+String.raw` (MiraWIPE[®™]?) w\/string\.$`,'iu');
 const norm=s=>typeof s==='string'?s.trim().replace(/\s+/gu,' '):'';
-const limits=/\b(?:do not|should not|must not|never|avoid|unless|only (?:if|after)|prohibited|permission required)\b/iu;
-const instructionTarget=/\b(?:RPS|swab(?:\s+head)?|air gun|string|wip(?:e|ing)|rotat(?:e|ing|ion)|de-ionized water|DI water)\b/iu;
+const limits=/\b(?:do not|should not|must not|may not|never|avoid|unless|(?:may )?only (?:if|after|proceed)|is not (?:permitted|allowed)|cannot|prohibit(?:ed|ion)?|(?:requires?|needs?) [^.]{0,42}\b(?:approv(?:al|ed)|permission|sign[- ]?off)|(?:approval|permission) (?:is )?required|signs? off)\b/iu;
+const swabTarget=/\b(?:RPS (?:unit )?(?:top )?(?:inlet|outlet)|swab(?:\s+head)?|wip(?:e|ing)|rotat(?:e|ing|ion)|de-ionized water|DI water)\b/iu;
+const threadTarget=/\b(?:air[- ]gun|thread(?:ing)?|(?:guide|lead|the) string|inlet pull-through)\b/iu;
+const finalTarget=/\b(?:final clean(?:ing)?|MiraWIPE[®™]?[^.]{0,25}\bstring|string|air[- ]gun)\b/iu;
 export function readRpsMaintenanceBody(source,page){
  const s=norm(source);
  const lead=s.match(inlet),exit=s.match(outlet),strand=s.match(thread),last=s.match(final);
@@ -17,9 +19,11 @@ export function readRpsMaintenanceBody(source,page){
  // Hold this automatic reading if the nearby prose explicitly qualifies the
  // action. Leave unrelated warnings, figures and the regular translator intact.
  const nearby=[lines[at-2],lines[at+1],lines[at+2]];
- if(nearby.some(t=>t&&limits.test(t)&&instructionTarget.test(t)))return null;
- if(lead)return '從 RPS 模組上方操作。用去離子水稍微沾濕 '+lead[1]+' 可彎式清潔棉棒，從上往下擦拭頂部入口內部，重點清潔管底的電漿點火頭。擦拭時旋轉棉棒頭。';
- if(exit)return '從 RPS 模組下方操作。用去離子水稍微沾濕 '+exit[1]+' 可彎式清潔棉棒，從上往下擦拭出口內部。擦拭時旋轉棉棒頭。';
- if(strand)return '用去離子水稍微沾濕 '+strand[1]+' '+strand[2]+' 條形清潔海綿，再把引繩輕放到 RPS 模組入口。用空氣槍把引繩從一端送到另一端，為後續清潔做準備。';
- return '使用 '+last[1]+' '+last[2]+' 帶繩高纖無塵布進行最後一道清潔。';
+ const affected=lead||exit?swabTarget:strand?threadTarget:finalTarget;
+ const conflict=nearby.some(t=>t&&limits.test(t)&&affected.test(t));
+ const text=lead?'從 RPS 模組上方操作。用去離子水稍微沾濕 '+lead[1]+' 可彎式清潔棉棒，從上往下擦拭頂部入口內部，重點清潔管底的電漿點火頭。擦拭時旋轉棉棒頭。':
+   exit?'從 RPS 模組下方操作。用去離子水稍微沾濕 '+exit[1]+' 可彎式清潔棉棒，從上往下擦拭出口內部。擦拭時旋轉棉棒頭。':
+   strand?'用去離子水稍微沾濕 '+strand[1]+' '+strand[2]+' 條形清潔海綿，再把引繩輕放到 RPS 模組入口。用吹氣槍把引繩從一端送到另一端，為後續清潔做準備。':
+   '使用 '+last[1]+' '+last[2]+' 帶繩高纖無塵布進行最後一道清潔。';
+ return {text,conflict};
 }
