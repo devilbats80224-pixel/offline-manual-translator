@@ -268,3 +268,34 @@ test('DI photo captions distinguish placement from inventories and retain printe
   'Ensure chamber port areas are not cleaned',
  ])assert.equal(readComparisonFigureCaption(s),null,s);
 });
+
+test('paired consumable preparation, unloading and placement follow the literal object and direction',async()=>{
+ const rows=[
+  ['Unload Diamond ScrubPAD™ onto UltraSOLV™ Sponge','把鑽石研磨墊（Diamond ScrubPAD™）上的沉積物轉到無塵清潔海綿（UltraSOLV™）上。'],
+  ['Unloading the UltraSOLV™ Sponge with DI','用去離子水清除 UltraSOLV™ 無塵清潔海綿上的沉積物。'],
+  ['Unloading the ScrubWRIGHT™ Pen','清除 ScrubWRIGHT™ 研磨筆上的沉積物。'],
+  ['Lightly dampen 600 Grit ScrubPAD™ w/IPA','用 IPA 稍微沾濕 600 Grit ScrubPAD™ 研磨墊。'],
+  ['Dampen HT9874 UltraSOLV™ Sponge in DI','用去離子水沾濕 HT9874 UltraSOLV™ 無塵清潔海綿。'],
+  ['Applying alcohol to HT9873S MiraWIPE™','將酒精加到 HT9873S MiraWIPE™ 高纖無塵布上。'],
+  ['MiraWIPES™ attached to FT984 handle, soaked w/IPA','裝在 FT984 握柄上、已浸透 IPA 的 MiraWIPES™ 高纖無塵布。'],
+  ['Foamtec International products in small container of DI','放在盛有去離子水的小容器中的 Foamtec International 產品。'],
+  ['PT9874 FirmWIPE™ being put into place','把 PT9874 FirmWIPE™ 放到位置上。'],
+  ['PT9874 FirmWIPE™ being pulled out of place','把 PT9874 FirmWIPE™ 從放置處抽出。'],
+ ];
+ for(const [s,t] of rows){
+  const result=await renderText('Fig 77b: '+s,terms,()=>{throw Error('caption called inference');},{maintenanceContext:true});
+  assert.equal(result.text,'圖 77b：'+t,s);
+  assert.equal(result.review,false,s);
+ }
+ const {readComparisonFigureCaption}=await import('../src/supply-labels.mjs');
+ for(const s of [
+  'Unload UltraSOLV Sponge onto Diamond ScrubPAD',
+  'Unloading the UltraSOLV Sponge with IPA',
+  'Lightly dampen 600 Grit ScrubPAD w/DI water',
+  'Dampen HT9874 UltraSOLV Sponge in tap water',
+  'Applying IPA to HT9873S MiraWIPE',
+  'MiraWIPES detached from FT984 handle, soaked w/IPA',
+  'Foamtec International products in small container of alcohol',
+  'PT9874 FirmWIPE being pried out of place',
+ ])assert.equal(readComparisonFigureCaption(s),null,s);
+});

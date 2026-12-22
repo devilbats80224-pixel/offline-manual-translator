@@ -399,8 +399,24 @@ export function readComparisonFigureCaption(raw){
  if(wiping)return '用沾濕的無塵清潔海綿（'+wiping[1]+'）擦除沉積物。';
  // Unloading an abrasive is removal of loaded residue, not detaching a
  // part. The explicit receiving tool and the finished state are exclusive.
- const transfer=t.match(/^unloading (Diamond ScrubPAD[®™]?) onto (UltraSOLV[®™]?) sponge$/iu);
+ const transfer=t.match(/^unload(?:ing)? (Diamond ScrubPAD[®™]?) onto (UltraSOLV[®™]?) sponge$/iu);
  if(transfer)return '把鑽石研磨墊（'+transfer[1]+'）上的沉積物轉到無塵清潔海綿（'+transfer[2]+'）上。';
+ const unloadSponge=t.match(/^unloading the (UltraSOLV[®™]?) sponge with DI(?: water)?$/iu);
+ if(unloadSponge)return '用去離子水清除 '+unloadSponge[1]+' 無塵清潔海綿上的沉積物。';
+ const unloadPen=t.match(/^unloading the (ScrubWRIGHT[®™]?) pen$/iu);
+ if(unloadPen)return '清除 '+unloadPen[1]+' 研磨筆上的沉積物。';
+ const dampPad=t.match(/^lightly dampen ([1-9]\d{1,3} Grit) (ScrubPAD[®™]?) (?:w\/\s*|with\s+)(IPA)$/iu);
+ if(dampPad)return '用 '+dampPad[3]+' 稍微沾濕 '+dampPad[1]+' '+dampPad[2]+' 研磨墊。';
+ const dampSponge=t.match(/^dampen (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? UltraSOLV[®™]?) sponge in DI(?: water)?$/iu);
+ if(dampSponge)return '用去離子水沾濕 '+dampSponge[1]+' 無塵清潔海綿。';
+ const addAlcohol=t.match(/^applying alcohol to (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraWIPE[®™]?)$/iu);
+ if(addAlcohol)return '將酒精加到 '+addAlcohol[1]+' 高纖無塵布上。';
+ const attached=t.match(/^(MiraWIPES?[®™]?) attached to (FT\d{3,8}) handle, soaked (?:w\/\s*|with\s+)(IPA)$/iu);
+ if(attached)return '裝在 '+attached[2]+' 握柄上、已浸透 '+attached[3]+' 的 '+attached[1]+' 高纖無塵布。';
+ const makerBath=t.match(/^(Foamtec International) products in small container of DI(?: water)?$/iu);
+ if(makerBath)return '放在盛有去離子水的小容器中的 '+makerBath[1]+' 產品。';
+ const fixtureWipe=t.match(/^(PT\d{4,8} FirmWIPE[®™]?) being (put into|pulled out of) place$/iu);
+ if(fixtureWipe)return '把 '+fixtureWipe[1]+(/^put/iu.test(fixtureWipe[2])?' 放到位置上。':' 從放置處抽出。');
  const clean=t.match(/^clean (?:&|and) unloaded (Diamond ScrubPAD[®™]?)$/iu);
  if(clean)return '乾淨且已去除沉積物的鑽石研磨墊（'+clean[1]+'）。';
  const observation=t.match(/^what the (MiraWIPE[®™]?) was able to remove,? after the standard fab wiper$/iu);

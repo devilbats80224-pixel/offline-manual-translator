@@ -390,3 +390,20 @@ test('timed DI figure preserves the paired figure and time-heading emphasis only
  assert.equal(pdfEmphasisPlan(runs,translation.replace('2.5 liters','3 liters'),{source}),null);
  assert.equal(pdfEmphasisPlan(runs,translation,{source:source.replace('DI water','IPA')}),null);
 });
+
+test('line-leading caption SKU binds to its same-caption prior line, not another note',async()=>{
+ const {pdfCaptionSkuDialect}=await import('../src/pdf-style.mjs');
+ const seq=['showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','setWordSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+ const ops=Object.fromEntries([...new Set(seq)].map((s,i)=>[s,i+1]));
+ const glyph=s=>[...s].map(unicode=>({unicode,width:500}));
+ const list={fnArray:seq.map(k=>ops[k]),argsArray:[[glyph('Applying alcohol to ')],['#0070c0'],[-4.2,-1.2],[0],[0],[glyph('HT9873S')],[],[],[],[[10,0,0,10,182,200]],['#000000'],[0],[0],[glyph(' MiraWIPE')]]};
+ const mark={box:[140,198.5,182,199.1],pathIndex:7,ink:'#0070c0',boundSku:{code:'HT9873S',baseY:200}};
+ const choice={code:'HT9873S',baseY:200,provenCombined:true,mark};
+ const run={text:'HT9873S MiraWIPE',x:140,w:110};
+ const prev={text:'Applying alcohol to',x:182,y:212,w:88,h:10};
+ const source='Fig 76b: Applying alcohol to HT9873S MiraWIPE™';
+ const translation='圖 76b：將酒精加到 HT9873S MiraWIPE™ 高纖無塵布上。';
+ assert.deepEqual(pdfCaptionSkuDialect(list,ops,run,choice,source,translation,prev),{start:140,end:182,code:'HT9873S',tail:'MiraWIPE',leading:true});
+ for(const p of [undefined,{...prev,y:210},{...prev,x:175},{...prev,text:'Applying IPA to'}])
+  assert.equal(pdfCaptionSkuDialect(list,ops,run,choice,source,translation,p),null);
+});

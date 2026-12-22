@@ -349,16 +349,35 @@ export function pdfNativeBoundSkuInkSplit(run,baseline,marks){
 // Closed caption producer dialect: black colon, blue exact SKU/rule,
 // then an explicitly black same-baseline vendor restart. This attests geometry
 // only; a separate full-page path knockout, link and three-ink proof are required.
-export function pdfCaptionSkuDialect({fnArray,argsArray},ops,run,candidate,source,translation){
+export function pdfCaptionSkuDialect({fnArray,argsArray},ops,run,candidate,source,translation,previous){
  const label=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?):\s+(.+)$/iu);
  if(!label)return null;
  const ipa=label[2].match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (Foamtec) International MiraWIPE[®™]? with IPA$/iu);
  const heater=label[2].match(/^wiping heater plate with (HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (MiraWIPE)[®™]? and alcohol$/iu);
- const match=ipa??heater;
+ const alcohol=label[2].match(/^applying alcohol to (HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (MiraWIPE)[®™]?$/iu);
+ const match=ipa??heater??alcohol;
  if(!match||translation!=='圖 '+label[1]+'：'+readComparisonFigureCaption(label[2]))return null;
- const [,code,tail]=match,prefix=ipa?':':'with',mark=candidate?.mark,index=mark?.pathIndex;
+ const [,code,tail]=match,prefix=ipa?':':heater?'with':'Applying alcohol to',mark=candidate?.mark,index=mark?.pathIndex;
+ const text=alcohol?code+' '+tail:prefix+' '+code+' '+tail;
  if(!Number.isInteger(index)||!candidate.provenCombined||candidate.code!==code||mark.boundSku?.code!==code||
-    run?.text?.trim()!==prefix+' '+code+' '+tail||!Number.isFinite(run.x)||!Number.isFinite(run.w))return null;
+    run?.text?.trim()!==text||!Number.isFinite(run.x)||!Number.isFinite(run.w))return null;
+ if(alcohol){
+  const seq=['showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','setWordSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+  const at=k=>index-7+k, args=k=>argsArray[at(k)], one=k=>args(k)?.[0],
+   glyph=k=>one(k)?.map?.(g=>g?.unicode??'').join('');
+  const near=(x,y,delta=.16)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<=delta;
+  if(previous?.text?.trim()!==prefix||!seq.every((op,k)=>fnArray[at(k)]===ops[op]))return null;
+  const last=one(9),move=args(2),[l,b,r,t]=mark.box??[];
+  if(last?.length!==6||!Array.from(last).every(Number.isFinite)||last[0]!==last[3]||last[1]!==0||last[2]!==0||last[3]<7||last[3]>22||
+     move?.length!==2||!move.every(Number.isFinite)||move[0]>=0||move[1]<-1.38||move[1]>-1.05||
+     ![previous.x,previous.y,previous.w,previous.h].every(Number.isFinite)||!near(previous.h,last[3],.8)||previous.w<18||
+     !near(previous.x+last[0]*move[0],l)||!near(previous.y+last[3]*move[1],candidate.baseY)||
+     !near(run.x,l)||!near(last[4],r)||!near(last[5],candidate.baseY)||!near(mark.boundSku.baseY,candidate.baseY)||
+     !(t-b>0&&t-b<1.5&&last[5]-t>.15&&last[5]-b<=last[3]*.28&&r-l>4&&run.x+run.w-r>5)||
+     ![3,4,11,12].every(k=>Number.isFinite(one(k))&&Math.abs(one(k))<=.02)||
+     glyph(0)!==prefix+' '||glyph(5)!==code||glyph(13)?.trim()!==tail||one(1)!==mark.ink||one(10)!=='#000000')return null;
+  return {start:l,end:r,code,tail,leading:true};
+ }
  const suffix=['setFillRGBColor','setLeadingMoveText','setCharSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
  const front=ipa?['beginText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','showText']:
    ['setLeadingMoveText','setCharSpacing','setWordSpacing','showText'];

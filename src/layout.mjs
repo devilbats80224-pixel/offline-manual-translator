@@ -992,6 +992,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(x<0||y<0||rw<1||rh<1||x+rw>p.proof.width||y+rh>p.proof.height)return null;
           return pdfInk(p.context.getImageData(x,y,rw,rh).data,p.clean.context.getImageData(x,y,rw,rh).data);
         }
+        function captionSkuPrevious(boxes,box){
+          const prior=boxes[boxes.indexOf(box)-1];
+          if(!prior||prior.noOverlay)return null;
+          const runs=styledRuns(prior).filter(r=>r?.text.trim()==='Applying alcohol to');
+          return runs.length===1?{...runs[0],y:prior.y,h:prior.h}:null;
+        }
         async function colorPlan(boxes,tr,scale,{perRun=false,source,verifiedSkuMarks=[]}={}){
           const p=await getTextFreeProof();if(!p)return null;
           const colors=[];
@@ -1021,20 +1027,28 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // assign the mixed item's dominant color to the whole phrase.
               const captionDialects=verifiedSkuMarks.flatMap(m=>{
                 if(!m.captionDialect||!m.knockoutPad||m.baseY!==b.y)return [];
-                const dialect=pdfCaptionSkuDialect(opList,pdfjs.OPS,run,m,source,tr);
-                return dialect?[{m,dialect}]:[];
+                const previous=captionSkuPrevious(boxes,b);
+                const dialect=pdfCaptionSkuDialect(opList,pdfjs.OPS,run,m,source,tr,previous);
+                return dialect?[{m,dialect,previous}]:[];
               });
               if(captionDialects.length===1){
-                const {m,dialect}=captionDialects[0];
+                const {m,dialect,previous}=captionDialects[0];
                 const [a]=p.pv.convertToViewportPoint(dialect.start,high),[z]=p.pv.convertToViewportPoint(dialect.end,high);
                 const gutter=.21*p.pv.scale;
-                const sampled=[sourceInk(p,x,t,a-gutter,bot),sourceInk(p,a+gutter,t,z-gutter,bot),sourceInk(p,z+gutter,t,right,bot)];
+                let neutralPrefix;
+                if(dialect.leading){
+                  const [px,py]=p.pv.convertToViewportPoint(previous.x+.2,previous.y+previous.h*.86);
+                  const [pr,pb]=p.pv.convertToViewportPoint(previous.x+previous.w-.2,previous.y-previous.h*.18);
+                  neutralPrefix=sourceInk(p,px,py,pr,pb);
+                }else neutralPrefix=sourceInk(p,x,t,a-gutter,bot);
+                const sampled=[neutralPrefix,sourceInk(p,a+gutter,t,z-gutter,bot),sourceInk(p,z+gutter,t,right,bot)];
                 const rgb=ink=>ink?.match(/\d+/gu)?.map(Number);
                 const [prefix,code,tail]=sampled.map(rgb),expected=m.mark.ink.slice(1).match(/../gu).map(v=>parseInt(v,16));
                 const neutral=v=>v?.length===3&&Math.max(...v)-Math.min(...v)<=20&&Math.max(...v)<80;
                 if(!neutral(prefix)||!neutral(tail)||code?.length!==3||!code.every((v,i)=>Math.abs(v-expected[i])<=18))return null;
                 const [colon,sku,word]=sampled.map(nearInk);
-                result.push({...run,text:dialect.prefix??':',ink:colon},{...run,text:dialect.code,ink:sku},{...run,text:dialect.tail,ink:word});
+                if(!dialect.leading)result.push({...run,text:dialect.prefix??':',ink:colon});
+                result.push({...run,text:dialect.code,ink:sku},{...run,text:dialect.tail,ink:word});
                 continue;
               }
               const provedPrefix=pdfNativeBoundSkuInkSplit(run,b.y,verifiedSkuMarks);
@@ -1682,10 +1696,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               const cleanProof=await getTextFreeProof();
               for(const m of verified){
                 const box=t.boxes.find(b=>b.y===m.baseY);
-                const caption=box&&styledRuns(box).filter(r=>pdfCaptionSkuDialect(opList,pdfjs.OPS,r,m,t.orig,t.tr)).length===1;
+                const previous=box&&captionSkuPrevious(t.boxes,box);
+                const matches=box?styledRuns(box).map(r=>pdfCaptionSkuDialect(opList,pdfjs.OPS,r,m,t.orig,t.tr,previous)).filter(Boolean):[];
+                const caption=matches.length===1;
                 if(!overlaps(m)&&confirmedMarkBackdrop([m.mark],cleanProof)){
                   if(caption){
-                    const intersects=annotationBoxes.some(a=>a[0]<box.x+box.w&&a[2]>box.x&&a[1]<box.y+box.h&&a[3]>box.y-box.h*.25);
+                    const adjacent=matches[0].leading?[box,previous]:[box];
+                    const intersects=annotationBoxes.some(a=>adjacent.some(b=>a[0]<b.x+b.w&&a[2]>b.x&&a[1]<b.y+b.h&&a[3]>b.y-b.h*.25));
                     if(!intersects){
                       m.knockoutPad=await verifiedSkuKnockout(m.mark,cleanProof,m.mark.pathIndex);
                       if(m.knockoutPad)m.captionDialect=true;
