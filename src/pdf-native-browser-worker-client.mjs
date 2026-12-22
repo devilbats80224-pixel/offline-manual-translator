@@ -18,6 +18,23 @@ export function createNativeWorkerSelectionTracker(changed){
  };
 }
 
+// One opportunity while the first eligible body page is actually in flight.
+export function scheduleNativeWorkerBodyWarm({renew,isActive,signal,schedule=setTimeout,cancel=clearTimeout}={}){
+ if(typeof renew!=='function'||typeof isActive!=='function'||signal?.aborted||!isActive())return ()=>{};
+ let stopped=false,timer;
+ const stop=()=>{
+  if(stopped)return;
+  stopped=true;cancel(timer);signal?.removeEventListener('abort',stop);
+ };
+ timer=schedule(()=>{
+  if(stopped)return;
+  stop();
+  if(!signal?.aborted&&isActive())renew();
+ },8000);
+ signal?.addEventListener('abort',stop,{once:true});
+ return stop;
+}
+
 export function useNativePdfWorker({version,readBundle,spawn,available,deadline,prepareFor}={}){
  return createNativePdfWorkerClient({version,deadline,prepareFor,start(warming){
   if(!available?.())return null;

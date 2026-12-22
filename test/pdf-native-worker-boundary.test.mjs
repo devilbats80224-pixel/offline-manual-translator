@@ -290,3 +290,27 @@ test('initial selection is synchronized before parsing and does not discard its 
  assert.deepEqual([births,kills],[2,2]);
  assert.deepEqual(transitions,[[null,first],[first,second],[second,null]]);
 });
+
+test('first selected body slice renews an idle native Worker before a delayed preview without restarting it',async t=>{
+ const {scheduleNativeWorkerBodyWarm}=await import('../src/pdf-native-browser-worker-client.mjs');
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const mode of ['active','switch','aborted','fast']){
+  let births=0,kills=0,posts=0,epoch=0;const abort=new AbortController();
+  const worker=createNativePdfWorkerClient({version,prepareFor:15_000,start(){
+   births++;return {terminate(){kills++;},postMessage(){posts++;}};
+  }});
+  try{
+   assert.equal(worker.prepare(),true);
+   const stop=scheduleNativeWorkerBodyWarm({renew:()=>worker.prepare(true),isActive:()=>epoch===0,signal:abort.signal});
+   t.mock.timers.tick(5000);
+   if(mode==='switch'){epoch++;worker.discardPrepared();}
+   if(mode==='aborted')abort.abort();
+   if(mode==='fast')stop();
+   t.mock.timers.tick(3000);
+   t.mock.timers.tick(13_000);
+   assert.equal(births,1);
+   assert.equal(kills,mode==='active'?0:1,mode);
+   assert.equal(posts,0,'idle warm sends no source request');
+  }finally{worker.discardPrepared();}
+ }
+});

@@ -50,7 +50,7 @@ import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
 import {pdfjs} from './read.mjs';
-import {bindNativeWorkerPreparation,createNativeWorkerSelectionTracker,embeddedNativePdfWorker} from './pdf-native-browser-worker-client.mjs';
+import {bindNativeWorkerPreparation,createNativeWorkerSelectionTracker,embeddedNativePdfWorker,scheduleNativeWorkerBodyWarm} from './pdf-native-browser-worker-client.mjs';
 import {nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
 import {readWorkerNativeReplacement} from './pdf-native-final-review.mjs';
 import {createRegionReceiver} from './sop-region-receiver-20261217.mjs';
@@ -1386,7 +1386,9 @@ $('pdf-compare-page').onchange=()=>{
   if(j.historyIdentity&&historyOption.checkbox.checked)void historyStore?.updateView(j.historyIdentity,j.historyPage,{generation:j.historyGeneration}).catch(()=>{});
  }
 };
+let nativeSelectionEpoch=0;
 const syncNativeSelection=createNativeWorkerSelectionTracker(previous=>{
+  nativeSelectionEpoch++;
   previous?.doc?.cancelNativeWorkerReview?.();
   nativePdfWorker?.discardPrepared?.();
   stopDocumentOCR(previous);
@@ -2051,6 +2053,14 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
       }
       for(let i=focus?.start??j.sections.length;i<stopAt;i++){
         if(cancelled)throw new DOMException('已暫停','AbortError');
+        const warmDoc=j.doc,warmEpoch=nativeSelectionEpoch;
+        const stopNativeBodyWarm=!focus&&!one&&i===0?scheduleNativeWorkerBodyWarm({
+         renew:warmDoc.prepareReadyNativeSave,
+         isActive:()=>running===j&&current===j&&j.doc===warmDoc&&nativeSelectionEpoch===warmEpoch&&
+          document.visibilityState==='visible'&&!cancelled&&!j.previewWasOpened,
+         signal,
+        }):()=>{};
+        try{
         refreshDocumentCatalog(j);
         const terms=termsFor(j,stamp);
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];let keptOriginal=0;
@@ -2142,6 +2152,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         }
         showQueue();setButtons();offerProgressivePreview(j);
         await new Promise(r=>setTimeout(r,0));
+        }finally{stopNativeBodyWarm();}
       }
     }
     if(one&&pending.some(j=>!finished(j))){status('已完成一頁／區塊。可以存工作快照，或按開始繼續翻下一頁。');return;}
