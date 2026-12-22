@@ -82,3 +82,36 @@ test('direct preview and normal Save reuse one verified two-target worker result
   globalThis.document=oldDocument;globalThis.window=oldWindow;
  }
 });
+
+test('neighbor font fitting protects native halo using descent, never clipping a translated foreground',async()=>{
+ const {fitScopedNeighborInk}=await import('../src/pdf-native-scoped-layout.mjs');
+ const input={scale:2.5,height:34,tileBottom:163.260176,protectedTop:165.0376,inkBaseline:26.86,
+  runs:[{type:'30px sans-serif',v:'Synthetic gyp label',ink:'#222'}]};
+ const measure=(text,font)=>({width:200,actualBoundingBoxAscent:16,actualBoundingBoxDescent:7});
+ const result=fitScopedNeighborInk({...input,measure});
+ assert.ok(result);
+ // Current one-size shift would allow descenders into the sensitive band.
+ const legacyBottom=input.inkBaseline-input.scale*1.2+7;
+ assert.ok(legacyBottom>result.fence);
+ assert.ok(result.baseline+7<=result.fence);
+ assert.ok(result.baseline>=17);
+ assert.equal(result.runs[0].v,input.runs[0].v);
+ assert.equal(result.runs[0].ink,input.runs[0].ink);
+ const unfittable=fitScopedNeighborInk({...input,measure:()=>({width:250,actualBoundingBoxAscent:24,actualBoundingBoxDescent:11})});
+ assert.equal(unfittable,null);
+});
+
+test('only one measured foreground-or-backdrop stamp can own a failed host halo pixel',async()=>{
+ const {scopedNeighborStampWitness,selectScopedNeighborRetry}=await import('../src/pdf-native-scoped-layout.mjs');
+ const c=createCanvas(30,20),g=c.getContext('2d'),bounds=[240,160,255,170];
+ g.fillStyle='#222';g.fillRect(13,11,3,3);
+ const owner={rowId:25,tile:0};
+ const stamp=scopedNeighborStampWitness(c,bounds,owner);
+ assert.deepEqual(selectScopedNeighborRetry([stamp],[247.5,164],1),owner);
+ assert.equal(selectScopedNeighborRetry([stamp],[243,163],1),null,'empty borrowed crop is not an owner');
+ assert.equal(selectScopedNeighborRetry([{bounds}],[247.5,164],1),null,'vector or unknown paint is never attributed');
+ assert.equal(selectScopedNeighborRetry([stamp,{bounds}],[247.5,164],1),null,'an unknown co-owner prevents retry');
+ const second=scopedNeighborStampWitness(c,bounds,{rowId:24,tile:0});
+ assert.equal(selectScopedNeighborRetry([stamp,second],[247.5,164],1),null,'two actual co-owners prevent retry');
+ assert.deepEqual(selectScopedNeighborRetry([{bounds:[100,120,150,140]},stamp],[247.5,164],1),owner);
+});

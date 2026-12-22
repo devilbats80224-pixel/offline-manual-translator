@@ -92,3 +92,49 @@ test('scoped native paint rejects an empty or shared missing-glyph mask before e
   assert.equal(scopedCjkGlyphCoverage(substitute),false);
  }
 });
+
+test('an attributable adjacent raster halo can be reflowed without relaxing independent PDF reopen proof',async()=>{
+ const {verifyScopedSaveAfterPaint,scopedNeighborStampWitness,selectScopedNeighborRetry}=await import('../src/pdf-native-scoped-layout.mjs');
+ const source=await fixture(),scope=[19,76,297,93],placement={x:20,y:80,size:10};
+ const result=await prepareScopedNativeReplacement({source,pageNumber:1,scope,placement,open,OPS,createCanvas,
+  kind:'caption',original,localized});
+ assert.ok(result);
+ async function firstInkDifference(){
+  const tasks=[open(source.slice()),open(result.bytes.slice())];
+  try{
+   const [a,b]=await Promise.all(tasks.map(async q=>(await q.promise).getPage(1)));
+   const view=a.getViewport({scale:1}),w=Math.ceil(view.width),h=Math.ceil(view.height);
+   const aa=createCanvas(w,h),bb=createCanvas(w,h);
+   await a.render({canvas:aa,viewport:view,background:'white'}).promise;
+   await b.render({canvas:bb,viewport:view,background:'white'}).promise;
+   const x=aa.getContext('2d').getImageData(0,0,w,h).data,y=bb.getContext('2d').getImageData(0,0,w,h).data;
+   for(let line=0;line<h-2;line++)for(let col=1;col<w-1;col++){
+    const at=(line*w+col)*4, above=at-w*4;
+    if(x[at]>232&&y[at]<190&&x[above]>232&&y[above]>232){
+     const pdf=view.convertToPdfPoint(col,line);
+     if(pdf[0]>scope[0]+1&&pdf[0]<scope[2]-1&&pdf[1]<scope[3]-1)return pdf;
+    }
+   }
+   throw Error('no source-owned upper ink edge');
+  }finally{await Promise.all(tasks.map(t=>t.destroy()));}
+ }
+ const [x,edge]=await firstInkDifference();
+ const tighter=[scope[0],scope[1],scope[2],edge+2];
+ const bitmap=createCanvas(4,4),g=bitmap.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,4,4);
+ async function at(y){
+  const pdf=await PDFDocument.load(result.bytes),p=pdf.getPage(0);
+  p.drawImage(await pdf.embedPng(await bitmap.encode('png')),{x,y,width:1,height:1});
+  return pdf.save();
+ }
+ const oldY=edge+.12, bounds=[x,oldY,x+1,oldY+1];
+ const owned=scopedNeighborStampWitness(bitmap,bounds,{rowId:8,tile:0});
+ let failed;
+ const input={original:source,candidate:result.bytes,pageNumber:1,scopes:[tighter],open,createCanvas,
+  onFailure:(witness,point)=>{failed={witness,point};}};
+ assert.equal(await verifyScopedSaveAfterPaint({...input,output:await at(oldY)}),false);
+ assert.equal(failed.witness.reason,'native-halo-pixel');
+ assert.deepEqual(selectScopedNeighborRetry([owned],failed.point,failed.witness.scale),{rowId:8,tile:0});
+ assert.equal(selectScopedNeighborRetry([owned,{bounds}],failed.point,failed.witness.scale),null);
+ assert.equal(await verifyScopedSaveAfterPaint({...input,output:await at(edge+4.5)}),true,
+  'same complete foreground paint, bounded away from the native ink, passes the real two-scale independent reopen');
+});

@@ -64,12 +64,77 @@ export function bindScopedSavePage(intent,items){
  return targets;
 }
 
+// Keep the complete neighboring foreground within its existing source tile.
+// The guard reserves one PDF point for the scale-1 halo and one source
+// canvas pixel for resampling. Final reopened pixel proof still adjudicates.
+export function fitScopedNeighborInk({scale,height,tileBottom,protectedTop,inkBaseline,runs,measure}={}){
+ if(![scale,height,tileBottom,protectedTop,inkBaseline].every(Number.isFinite)||scale<=0||height<=0||
+    !Array.isArray(runs)||!runs.length||typeof measure!=='function'||protectedTop<=tileBottom)return null;
+ const fence=Math.floor(height-(protectedTop+1-tileBottom)*scale)-1;
+ for(const ratio of [1,.97,.94,.91]){
+  const adjusted=runs.map(run=>{
+   const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,(_,px)=>(Number(px)*ratio)+'px');
+   const metric=measure(run.v,type);
+   return {...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent,descent:metric.actualBoundingBoxDescent};
+  });
+  if(adjusted.some(r=>![r.width,r.ascent,r.descent].every(Number.isFinite)||r.width<0))continue;
+  const top=Math.max(0,...adjusted.map(r=>r.ascent));
+  const bottom=Math.max(0,...adjusted.map(r=>r.descent));
+  const baseline=Math.min(inkBaseline-scale*1.2,fence-bottom);
+  if(baseline<top+1||inkBaseline-baseline>scale*3.2)continue;
+  let x=.2;
+  return {baseline,fence,ratio,runs:adjusted.map(r=>{const out={...r,at:x};x+=r.width;return out;})};
+ }
+ return null;
+}
+
+// Record an opaque/transparent occupancy mask before embedding this particular
+// translated neighbor; bytes are local to the current export, never logged.
+export function scopedNeighborStampWitness(canvas,bounds,owner){
+ const w=canvas?.width,h=canvas?.height;
+ if(!validView(bounds)||![w,h].every(Number.isSafeInteger)||w<1||h<1||w*h>65_536||
+    ![owner?.rowId,owner?.tile].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
+ try{
+  const data=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  if(data.length!==w*h*4)return null;
+  const mask=new Uint8Array(w*h);
+  for(let i=0;i<mask.length;i++)mask[i]=Number(data[i*4+3]!==0);
+  return {bounds,owner,w,h,mask};
+ }catch{return null;}
+}
+
+// A subpixel PDF image may leak by its filter support. Consider every
+// candidate intersecting that footprint. Unknown or multiple paint is never
+// attributed to a neighbor, regardless of how successful a reflow might be.
+export function selectScopedNeighborRetry(stamps,point,scale){
+ if(!Array.isArray(stamps)||!stamps.length||stamps.length>128||!Array.isArray(point)||point.length!==2||
+    !point.every(p=>Number.isFinite(p))||![1,1.5].includes(scale))return null;
+ const [px,py]=point,pad=.5/scale;
+ let match=null;
+ for(const stamp of stamps){
+  if(!validView(stamp?.bounds))return null;
+  const [l,b,r,t]=stamp.bounds,known=Boolean(stamp.owner&&stamp.w&&stamp.h&&stamp.mask?.length===stamp.w*stamp.h);
+  const fx=known?(r-l)/stamp.w:0,fy=known?(t-b)/stamp.h:0;
+  const radiusX=pad+fx,radiusY=pad+fy;
+  if(px+radiusX<l||px-radiusX>r||py+radiusY<b||py-radiusY>t)continue;
+  if(!known)return null;
+  const x0=Math.max(0,Math.floor((px-radiusX-l)/fx)),x1=Math.min(stamp.w,Math.ceil((px+radiusX-l)/fx));
+  const y0=Math.max(0,Math.floor((t-(py+radiusY))/fy)),y1=Math.min(stamp.h,Math.ceil((t-(py-radiusY))/fy));
+  let occupied=false;
+  for(let y=y0;y<y1&&!occupied;y++)for(let x=x0;x<x1;x++)if(stamp.mask[y*stamp.w+x]){occupied=true;break;}
+  if(!occupied)continue;
+  if(match)return null;
+  match=stamp.owner;
+ }
+ return match;
+}
+
 // Only a predicted later overlap invokes this check. Do not trust a stamp's
 // padding rectangle or ignore true paint: independently compare both fully
 // composited buffers on the verified page at both proof scales.
 export async function verifyScopedSaveAfterPaint({original,candidate,output,pageNumber,scopes,open,createCanvas,signal,onFailure}={}){
- const fail=(reason,detail={})=>{
-  try{onFailure?.({reason,...detail});}catch{/* Observation must never change acceptance. */}
+ const fail=(reason,detail={},point)=>{
+  try{onFailure?.({reason,...detail},point);}catch{/* Observation must never change acceptance. */}
   return false;
  };
  if(!Array.isArray(scopes)||!scopes.length||scopes.length>4||typeof open!=='function'||typeof createCanvas!=='function')return fail('proof-input');
@@ -113,7 +178,8 @@ export async function verifyScopedSaveAfterPaint({original,candidate,output,page
       if(row>=Math.ceil(3*scale))return fail('scope-body-pixel',{scale,scope,row,col});
       for(let v=Math.max(0,row-1);v<=Math.min(height-1,row+1);v++)
        for(let u=Math.max(0,col-1);u<=Math.min(width-1,col+1);u++)
-        if(changed(src,x0,at(v,u)))return fail('native-halo-pixel',{scale,scope,row,col});
+        if(changed(src,x0,at(v,u)))return fail('native-halo-pixel',{scale,scope,row,col},
+          vp.convertToPdfPoint(x+col+.5,y+row+.5));
      }
      if(nativePixels<20)return fail('insufficient-native-pixels',{scale,scope,count:nativePixels});
     }

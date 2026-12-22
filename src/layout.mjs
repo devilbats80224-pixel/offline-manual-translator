@@ -2,7 +2,7 @@ import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
-import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness} from './pdf-native-scoped-layout.mjs';
+import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
 import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
 import {pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
@@ -600,20 +600,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const scopedDiagnostic=explicitSave&&!legacy?{stage:'layout-admission',approved:0,matched:0}:null;
     const pending=legacy??(explicitSave||scopedPreview?await checkedScopedSave(artworkControl.signal,previewPage,scopedDiagnostic):null);
     const rejected=Symbol('native review fallback');
-    let adoptedHostCanvas;
+    let adoptedHostCanvas,retryTarget;
     function discardAdopted(){
       if(!adoptedHostCanvas)return;
       if(directCanvases[1]===adoptedHostCanvas)directCanvases[1]=null;
       adoptedHostCanvas.width=adoptedHostCanvas.height=1;adoptedHostCanvas=null;
     }
-    async function attempt(review){
+    async function attempt(review,reflowTarget=null){
     const fractional=direct&&nativeFractionalReviewToken(review?.review);
     const payload=review?.scoped?review.read():fractional?null:review?.review.read(direct?'preview':'export');
     const out=direct?null:await PDFDocument.load(payload??documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     if(out&&out.getPageCount()!==sections.length)return rejected;
     const alternate=direct&&review&&!fractional?pdfjs.getDocument({...pipePDF(),data:payload}):null;
     const overflow=[],layout=[];
-    let nativeRegion=null,scopedNeedsReproof=false;
+    let nativeRegion=null,scopedNeedsReproof=false,scopedStamps=null;
     async function compose(sourceDoc){
       const reviewedDoc=alternate&&await alternate.promise;
       if(reviewedDoc&&reviewedDoc.numPages!==sections.length)return rejected;
@@ -629,7 +629,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const originalPage=await sourceDoc.getPage(s.p);
         try {
         let canvasViewport,target,scopedDirect;
-        const stampedRegions=[];
+        const stampedRegions=[],stampOwners=new Map();
         if(direct){
           if((originalPage.rotate??0)!==0)return null;
           const base=originalPage.getViewport({scale:1});
@@ -728,7 +728,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const [x,y,w,h]=targetBox(rect);
           return [Math.floor(x),Math.floor(y),Math.ceil(x+w),Math.ceil(y+h)];
         }
-        async function stamp(canvas,rect,painted){
+        async function stamp(canvas,rect,painted,owner){
           if(direct){
             target.drawImage(canvas,...targetBox(rect));
             (painted??nativeRegion.protectedPaint).push(pixelBox(rect));
@@ -736,8 +736,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
           const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
           if(!png)return false;
+          if(scoped.length&&!reflowTarget&&stampedRegions.length<128){
+            const bounds=[rect.x,rect.y,rect.x+rect.width,rect.y+rect.height];
+            if(owner&&scoped.some(r=>overlapsNativeReview(bounds,r.scope))){
+              const record=scopedNeighborStampWitness(canvas,bounds,owner);
+              if(record)stampOwners.set(bounds,record);
+            }
+            stampedRegions.push(bounds);
+          }else stampedRegions.push([rect.x,rect.y,rect.x+rect.width,rect.y+rect.height]);
           page.drawImage(await out.embedPng(new Uint8Array(await png.arrayBuffer())),rect);
-          stampedRegions.push([rect.x,rect.y,rect.x+rect.width,rect.y+rect.height]);return true;
+          return true;
         }
         const opList=await originalPage.getOperatorList();
         const geometry=imageGeometry.get(s.p);
@@ -1792,7 +1800,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
             const g=c.getContext('2d');
             g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,c.width,c.height);
-            let touchesScopedMargin=false;
+            let touchesScopedMargin=false,protectedTop=-Infinity;
             if(scoped.length){
               // A neighboring row can borrow original background into the
               // protected top margin. Clear only that borrowed layer before
@@ -1804,7 +1812,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const left=Math.max(0,Math.floor((l-x)*scale)),right=Math.min(c.width,Math.ceil((r-x)*scale));
                 const top=Math.max(0,Math.floor(c.height-(t-y+.8)*scale));
                 const bottom=Math.min(c.height,Math.ceil(c.height-(Math.max(y,b)-y)*scale));
-                if(right>left&&bottom>top){g.clearRect(left,top,right-left,bottom-top);touchesScopedMargin=true;}
+                if(right>left&&bottom>top){g.clearRect(left,top,right-left,bottom-top);touchesScopedMargin=true;protectedTop=Math.max(protectedTop,t);}
               }
             }
             // Adjacent rasterized line tiles can overlap the same native rule.
@@ -1824,21 +1832,35 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               inkRuns.push({v,type,at,width:runWidth,ink:styleRun.ink??style.ink});at+=runWidth;
             }
             let inkBaseline=c.height*.79;
+            const owner=touchesScopedMargin&&inkRuns.length?{rowId,tile:i}:null;
             if(touchesScopedMargin&&inkRuns.length){
-              const ceiling=inkBaseline-scale*1.2-1;
-              for(const ratio of [1,.97,.94,.91]){
-                const adjusted=inkRuns.map(run=>{
-                  const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,(_,px)=>(Number(px)*ratio)+'px');
-                  g.font=type;const metric=g.measureText(run.v);
-                  return {...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent};
-                });
-                if(adjusted.some(run=>!Number.isFinite(run.ascent)||run.ascent>ceiling))continue;
+              const retryThis=owner&&reflowTarget?.rowId===owner.rowId&&reflowTarget.tile===owner.tile;
+              const fit=retryThis?fitScopedNeighborInk({scale,height:c.height,tileBottom:box.y-box.h*.22,protectedTop,inkBaseline,
+                runs:inkRuns,measure:(text,type)=>{g.font=type;return g.measureText(text);}}):null;
+              if(retryThis&&!fit)return rejected;
+              if(fit){
+                const shiftPoints=(inkBaseline-fit.baseline)/scale;
+                inkBaseline=fit.baseline;
                 at=.2;
-                for(const [index,run] of adjusted.entries()){inkRuns[index]={...run,at};at+=run.width;}
-                inkBaseline-=scale*1.2;
+                for(const [index,run] of fit.runs.entries()){inkRuns[index]=run;at+=run.width;}
                 layout.push({page:s.p,state:'adjusted',kind:'native-neighbor-reflow',source:t.orig,
-                  translation:t.tr,anchor:{x:box.x,y:box.y},shiftPoints:1.2,fontPercent:Math.round(ratio*100)});
-                break;
+                  translation:t.tr,anchor:{x:box.x,y:box.y},shiftPoints,fontPercent:Math.round(fit.ratio*100)});
+              }else{
+                const ceiling=inkBaseline-scale*1.2-1;
+                for(const ratio of [1,.97,.94,.91]){
+                  const adjusted=inkRuns.map(run=>{
+                    const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,(_,px)=>(Number(px)*ratio)+'px');
+                    g.font=type;const metric=g.measureText(run.v);
+                    return {...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent};
+                  });
+                  if(adjusted.some(run=>!Number.isFinite(run.ascent)||run.ascent>ceiling))continue;
+                  at=.2;
+                  for(const [index,run] of adjusted.entries()){inkRuns[index]={...run,at};at+=run.width;}
+                  inkBaseline-=scale*1.2;
+                  layout.push({page:s.p,state:'adjusted',kind:'native-neighbor-reflow',source:t.orig,
+                    translation:t.tr,anchor:{x:box.x,y:box.y},shiftPoints:1.2,fontPercent:Math.round(ratio*100)});
+                  break;
+                }
               }
             }
             const {underlines,highlights}=attachedVectorMarks(repeatedMarks?.length?vectorMarks.filter(m=>!repeatedMarks.some(x=>x.mark===m)):vectorMarks,box,Boolean(allowHighlight));
@@ -1911,7 +1933,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 }else g.fillRect(run.at+shift,y,run.width,(top-bottom)*scale);
               }
             }
-            if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale},nativeTiles))
+            if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale},nativeTiles,owner))
               throw Error('無法排版第 '+s.p+' 頁。');
           }
           // Ensure no later line tile can cover a relocated native rule.
@@ -1926,6 +1948,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(direct)for(const [i,row] of scoped.entries())nativeRegion.placements.push({
             rowId:s.units.indexOf(row.unit),source:row.unit.orig,translation:row.translation,boxes:[scopedDirect.ranges[i]]});
           scopedNeedsReproof=!direct&&scoped.some(r=>stampedRegions.some(box=>overlapsNativeReview(box,r.scope)));
+          if(scopedNeedsReproof&&!reflowTarget&&stampedRegions.length<=128)scopedStamps=stampedRegions.map(bounds=>stampOwners.get(bounds)??{bounds});
           for(const r of scoped)layout.push({page:s.p,state:'adjusted',kind:'native-searchable-scoped-review',
             source:r.unit.orig,translation:r.translation,anchor:{x:r.scope[0],y:r.scope[1]}});
         }
@@ -1940,14 +1963,23 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const output=direct?null:await out.save();
       if(scopedNeedsReproof&&!await verifyScopedSaveAfterPaint({original:documentBuffer,candidate:payload,output,pageNumber:review.page,
         scopes:review.rows.map(r=>r.scope),open:data=>pdfjs.getDocument({...pipePDF(),data}),signal:artworkControl.signal,
-        onFailure:witness=>{if(scopedDiagnostic)scopedDiagnostic.hostNeighbor=witness;},
+        onFailure:(witness,point)=>{
+          if(scopedDiagnostic){
+            const eligible=witness.reason==='native-halo-pixel'&&scopedStamps?
+              selectScopedNeighborRetry(scopedStamps,point,witness.scale):null;
+            scopedDiagnostic.hostNeighbor={...witness,...(scopedStamps&&witness.reason==='native-halo-pixel'?
+              {owner:eligible?'one-neighbor-glyph-or-backdrop':'none-or-shared'}:{})};
+            if(eligible&&!reflowTarget)retryTarget=eligible;
+          }
+        },
         createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;}})){
        if(scopedDiagnostic)scopedDiagnostic.stage='host-neighbor-pixels';
        return rejected;
       }
       if(scopedDiagnostic?.approved>0)layout.push({kind:'native-scoped-boundary',state:'diagnostic',
         stage:review?.scoped?'verified':scopedDiagnostic.stage,approved:scopedDiagnostic.approved,matched:scopedDiagnostic.matched,
-        ...(scopedDiagnostic.hostNeighbor&&scopedDiagnostic.stage==='host-neighbor-pixels'?{hostNeighbor:scopedDiagnostic.hostNeighbor}:{})});
+        ...(scopedDiagnostic.hostNeighbor&&scopedDiagnostic.stage==='host-neighbor-pixels'?{hostNeighbor:scopedDiagnostic.hostNeighbor}:{}),
+        ...(reflowTarget&&review?.scoped?{neighborRetry:'proved'}:scopedDiagnostic.neighborRetried?{neighborRetry:'rejected'}:{})});
       return {blob:direct?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
     }
     if(direct){
@@ -1960,6 +1992,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       try{
        const result=await attempt(pending);
        if(result&&result!==rejected&&(!adoptedHostCanvas||!artwork.stopped()&&!nativeOnce?.signal.aborted))return result;
+       if(result===rejected&&explicitSave&&pending.scoped&&retryTarget&&!artwork.stopped()){
+         const owned=retryTarget;retryTarget=null;scopedDiagnostic.neighborRetried=true;
+         const again=await attempt(pending,owned);
+         if(again&&again!==rejected)return again;
+       }
       }catch{}
       discardAdopted();
     }

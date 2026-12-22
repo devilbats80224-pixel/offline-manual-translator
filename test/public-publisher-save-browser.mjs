@@ -187,6 +187,7 @@ try{
         if(!neighborReasons.has(w?.reason))return {};
         const hostNeighbor={reason:w.reason};
         if(w.scale===1||w.scale===1.5)hostNeighbor.scale=w.scale;
+        if(['one-neighbor-glyph-or-backdrop','none-or-shared'].includes(w.owner))hostNeighbor.owner=w.owner;
         for(const [key,max] of [['scope',3],['row',2000],['col',2000],['count',19]]){
          if(Number.isSafeInteger(w[key])&&w[key]>=0&&w[key]<=max)hostNeighbor[key]=w[key];
         }
@@ -194,7 +195,8 @@ try{
        };
        const native=(Array.isArray(report)?report:[]).filter(r=>r?.kind==='native-scoped-boundary'&&stages.has(r.stage)&&
         [r.approved,r.matched].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=250)).map(r=>({stage:r.stage,approved:r.approved,matched:r.matched,
-         ...(r.stage==='host-neighbor-pixels'?hostWitness(r.hostNeighbor):{})}));
+         ...(r.stage==='host-neighbor-pixels'?hostWitness(r.hostNeighbor):{}),
+         ...(['proved','rejected'].includes(r.neighborRetry)?{neighborRetry:r.neighborRetry}:{})}));
        console.log(JSON.stringify({id,stage:'ordinary layout report',available:reported!==null,placedState:reported,native}));
       }finally{await reportFile.delete();}
      }else console.log(JSON.stringify({id,stage:'ordinary layout report',available:false}));
