@@ -183,7 +183,8 @@ try{
        const path=await reportFile.path();
        const report=(await stat(path)).size<=2*1024*1024?JSON.parse(await readFile(path,'utf8')):null;
        const reported=report?publisherLayoutWitness(report,p,witnesses):null;
-       const stages=new Set(['layout-admission','worker-dispatch','request-admission','worker-request','worker-timeout',
+       const stages=new Set(['layout-admission','legacy-selected','scope-aborted','no-producer','source-size','no-source-digest',
+        'section-count','section-domain','row-cap','page-cap','worker-dispatch','request-admission','worker-request','worker-timeout',
         'worker-reply-admission','source-page','source-layout-bind','typed-reading','source-omission','omission-raster',
         'visible-paint','search-layer','independent-reopen','native-readback','pixel-proof','worker-verified','host-neighbor-pixels','verified']);
        const neighborReasons=new Set(['proof-input','aborted','page-count','page-geometry','native-text-drift',
@@ -208,6 +209,9 @@ try{
        };
        const native=(Array.isArray(report)?report:[]).filter(r=>r?.kind==='native-scoped-boundary'&&stages.has(r.stage)&&
         [r.approved,r.matched].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=250)).map(r=>({stage:r.stage,approved:r.approved,matched:r.matched,
+         ...(Number.isSafeInteger(r.planPages)&&r.planPages>=0&&r.planPages<=4?{planPages:r.planPages}:{}),
+         ...(Number.isSafeInteger(r.geometryRejected)&&r.geometryRejected>=0&&r.geometryRejected<=6000?{geometryRejected:r.geometryRejected}:{}),
+         ...(Number.isSafeInteger(r.approvedGeometryRejected)&&r.approvedGeometryRejected>=0&&r.approvedGeometryRejected<=6000?{approvedGeometryRejected:r.approvedGeometryRejected}:{}),
          ...(r.stage==='host-neighbor-pixels'?hostWitness(r.hostNeighbor):{}),
          ...retryWitness(r)}));
        console.log(JSON.stringify({id,stage:'ordinary layout report',available:reported!==null,placedState:reported,native}));

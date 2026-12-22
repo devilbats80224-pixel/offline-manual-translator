@@ -135,3 +135,32 @@ test('an exact-shaped tall 12pt neighboring run can fit above the halo below the
  const noFit=fitScopedNeighborInk({...fixture,width:400,measure});
  assert.equal(noFit,null,'do not clip or hide any word to fit a narrow tile');
 });
+
+test('explicit Save reports the first bounded native admission reason even at zero approved rows',async()=>{
+ const {planScopedSavePages}=await import('../src/pdf-native-scoped-layout.mjs');
+ const d={approved:0,matched:0};
+ assert.deepEqual(planScopedSavePages([],d),[]);
+ assert.deepEqual(d,{approved:0,matched:0,planFailure:'section-count'});
+ const rejected={approved:0,matched:0};
+ assert.deepEqual(planScopedSavePages([{p:1,view:{rotation:90,viewBox:[0,0,200,200]},units:[]}],rejected),[]);
+ assert.deepEqual(rejected,{approved:0,matched:0,planFailure:'section-domain'});
+ const layoutSource=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ assert.match(layoutSource,/legacy\?'legacy-selected':'layout-admission'/u);
+ assert.match(layoutSource,/typeof nativeReplacementProducer!=='function'\?'no-producer':documentBuffer\.byteLength>8\*1024\*1024\?'source-size'/u);
+ const oldWindow=globalThis.window,oldDocument=globalThis.document;
+ globalThis.window={requestAnimationFrame:f=>setTimeout(f,0),cancelAnimationFrame:id=>clearTimeout(id),
+  document:{createElement(tag){assert.equal(tag,'canvas');return createCanvas(1,1);}}};
+ globalThis.document=globalThis.window.document;
+ let documentLayout;
+ try{
+  documentLayout=await openLayout(new File([await fixture()],'synthetic-no-producer.pdf'));
+  const ordinary=await documentLayout.export([],[],null,null,{nativeExplicitSave:true});
+  assert.ok(ordinary.blob instanceof Blob);
+  assert.deepEqual(ordinary.layout.filter(r=>r.kind==='native-scoped-boundary').map(({stage,approved,matched})=>({stage,approved,matched})),[
+   {stage:'no-producer',approved:0,matched:0},
+  ]);
+ }finally{
+  await documentLayout?.closeComparison();
+  globalThis.document=oldDocument;globalThis.window=oldWindow;
+ }
+});

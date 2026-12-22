@@ -5,14 +5,19 @@ const refBox=b=>b&&[b.x,b.y,b.w,b.h].every(point)&&b.w>0&&b.h>0;
 const validView=v=>Array.isArray(v)&&v.length===4&&v.every(point)&&v[0]<v[2]&&v[1]<v[3];
 
 export function planScopedSavePages(sections,diagnostic){
- if(!Array.isArray(sections)||!sections.length||sections.length>24)return [];
+ const reject=stage=>{if(diagnostic)diagnostic.planFailure=stage;return [];};
+ if(!Array.isArray(sections)||!sections.length||sections.length>24)return reject('section-count');
  const plan=[];
  for(const s of sections){
   if(s.view?.rotation!==0||!validView(s.view.viewBox)||!Number.isSafeInteger(s.p)||s.p<1||s.p>sections.length||
-     !Array.isArray(s.units)||s.units.length>250)return [];
+     !Array.isArray(s.units)||s.units.length>250)return reject('section-domain');
   const rows=[];
   for(const [rowIndex,u] of s.units.entries()){
-   if(!Array.isArray(u.boxes)||!u.boxes.length||u.boxes.length>6||u.boxes.some(b=>!refBox(b)))continue;
+   if(!Array.isArray(u.boxes)||!u.boxes.length||u.boxes.length>6||u.boxes.some(b=>!refBox(b))){if(diagnostic){
+    diagnostic.geometryRejected=(diagnostic.geometryRejected??0)+1;
+    if(scopedNativeApprovedReading(u.orig,{compact:true}))diagnostic.approvedGeometryRejected=(diagnostic.approvedGeometryRejected??0)+1;
+   }
+   continue;}
    const approved=scopedNativeApprovedReading(u.orig,{compact:true});
    if(!approved)continue;
    if(diagnostic)diagnostic.approved++;
@@ -21,10 +26,10 @@ export function planScopedSavePages(sections,diagnostic){
    rows.push({rowIndex,kind:approved.kind,original:approved.original,localized:approved.target,
     current:u.tr,boxes:u.boxes.map(({x,y,w,h})=>({x,y,w,h}))});
   }
-  if(rows.length>4)return []; // no arbitrary subset and no per-document overrides
+  if(rows.length>4)return reject('row-cap'); // no arbitrary subset and no per-document overrides
   if(rows.length)plan.push({pageNumber:s.p,rows,view:s.view.viewBox.slice()});
  }
- return plan.length<=4?plan:[];
+ return plan.length<=4?plan:reject('page-cap');
 }
 
 export function bindScopedSavePage(intent,items){
