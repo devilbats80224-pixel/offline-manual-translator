@@ -322,3 +322,88 @@ test('an exact repeated styled code moves all bounded underline instances or non
  assert.equal(pdfRepeatedSkuDecoration(marks.map((m,i)=>i===2?{...m,box:[251,b,280,t]}:m),runs,tr,spans),null);
  assert.deepEqual(pdfRepeatedSkuDecoration([],runs,tr,spans),[]);
 });
+
+test('supply caption keeps isolated ALL emphasis on its exact verified translated scope',()=>{
+ const normal={bold:false,italic:false},strong={bold:true,italic:false};
+ const source='Fig 76b: HT9873S MiraWIPE™ performing final wipe on all chamber parts';
+ const translation='圖 76b：用 HT9873S MiraWIPE™ 高纖無塵布最後擦拭一遍 Chamber 的所有零件。';
+ const runs=[{text:'Fig 76b:',...strong},{text:'HT9873S MiraWIPE',...normal},
+  {text:'performing final wipe on',...normal},{text:'all',...strong},{text:'chamber parts',...normal}];
+ assert.deepEqual(pdfEmphasisPlan(runs,translation,{source})?.spans.map(s=>s.target),['圖 76b：','所有']);
+ assert.equal(pdfEmphasisPlan(runs,translation.replace('所有','部分'),{source}),null);
+ assert.equal(pdfEmphasisPlan(runs,translation,{source:source.replace('all','most')}),null);
+});
+
+test('native caption proves mixed colon, SKU and vendor with exact operator geometry',async()=>{
+ const {pdfCaptionSkuDialect}=await import('../src/pdf-style.mjs');
+ const sequence=['beginText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+ const ops=Object.fromEntries([...new Set(sequence)].map((s,i)=>[s,i+1]));
+ const glyph=s=>[...s].map(unicode=>({unicode,width:500}));
+ const list={fnArray:sequence.map(k=>ops[k]),argsArray:[[],['font',1],[[10,0,0,10,140,200]],[0],[0],[glyph(': ')],['#0070c0'],[.8,0],[-.0019],[glyph('HT9874S')],[],[],[],[[10,0,0,10,190,200]],['#000000'],[0],[0],[glyph(' Foamtec ')]]};
+ const mark={box:[148,198.5,190,199.1],pathIndex:11,ink:'#0070c0',boundSku:{code:'HT9874S',baseY:200}};
+ const candidate={code:'HT9874S',baseY:200,provenCombined:true,mark};
+ const run={text:': HT9874S Foamtec',x:140,w:76};
+ const source='Fig 77b: HT9874S Foamtec International MiraWIPE™ with IPA';
+ const translation='圖 77b：搭配 IPA 使用的 HT9874S Foamtec International MiraWIPE™ 高纖無塵布。';
+ assert.deepEqual(pdfCaptionSkuDialect(list,ops,run,candidate,source,translation),{start:148,end:190,code:'HT9874S',tail:'Foamtec'});
+ for(const [index,value] of [[5,[glyph('X ')]],[6,['#ff00ff']],[7,[1,0]],[9,[glyph('HT9875S')]],[13,[[10,0,0,10,191,200]]],[14,['#112233']],[17,[glyph(' Other ')]]]){
+  const mutated={...list,argsArray:list.argsArray.slice()};mutated.argsArray[index]=value;
+  assert.equal(pdfCaptionSkuDialect(mutated,ops,run,candidate,source,translation),null);
+ }
+ assert.equal(pdfCaptionSkuDialect(list,ops,run,candidate,source,translation.replace('HT9874S','HT9875S')),null);
+ assert.equal(pdfCaptionSkuDialect(list,ops,run,candidate,source.replace('with IPA','with DI'),translation),null);
+});
+
+test('verified compound wipe preserves entire-part and OEM safety typography without emphasis leakage',()=>{
+ const source='Ensure to use additional MiraWIPES™ with IPA and WIPE DOWN ALL PARTS being placed back into LAM OXIDE ETCH Chamber. Using LAM’s safety guidelines and procedures bring LAM Oxide Etch Chamber back up to production';
+ const translation='要裝回 LAM OXIDE ETCH Chamber 的零件，務必加用 MiraWIPES™ 高纖無塵布搭配 IPA，全部擦拭一遍。再依照 LAM 的安全規範和程序復機，使 LAM Oxide Etch Chamber 恢復生產。';
+ const runs=[{text:'Ensure to use additional MiraWIPES with IPA and'}, {text:'WIPE DOWN ALL PARTS',bold:true},
+  {text:'being placed back into LAM OXIDE ETCH Chamber. Using LAM’s'}, {text:'safety',bold:true},
+  {text:'guidelines',bold:true},{text:'and procedures bring LAM Oxide Etch Chamber back up to production'}];
+ assert.deepEqual(pdfEmphasisPlan(runs,translation,{source})?.spans.map(s=>s.target),['全部擦拭一遍','安全規範']);
+ assert.equal(pdfEmphasisPlan(runs,translation.replace('全部','部分'),{source}),null);
+ assert.equal(pdfEmphasisPlan(runs,translation,{source:source.replace('ALL PARTS','SOME PARTS')}),null);
+});
+
+test('wrapped heater caption independently owns with/colored SKU/Wipe ink, without altering its alcohol',async()=>{
+ const {pdfCaptionSkuDialect}=await import('../src/pdf-style.mjs');
+ const seq=['setLeadingMoveText','setCharSpacing','setWordSpacing','showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+ const ops=Object.fromEntries([...new Set(seq)].map((s,i)=>[s,i+1]));
+ const glyph=s=>[...s].map(unicode=>({unicode,width:500}));
+ const list={fnArray:seq.map(k=>ops[k]),argsArray:[[-4.2,-1.2],[0],[0],[glyph('with ')],['#0070c0'],[2.4,0],[-.0019],[glyph('HT9873S')],[],[],[],[[10,0,0,10,206,200]],['#000000'],[0],[0],[glyph(' MiraWIPE')]]};
+ const mark={box:[164,198.5,206,199.1],pathIndex:9,ink:'#0070c0',boundSku:{code:'HT9873S',baseY:200}};
+ const choice={code:'HT9873S',baseY:200,provenCombined:true,mark};
+ const run={text:'with HT9873S MiraWIPE',x:140,w:110};
+ const source='Fig 76b: Wiping heater plate with HT9873S MiraWIPE™ and alcohol';
+ const translation='圖 76b：用 HT9873S MiraWIPE™ 高纖無塵布搭配酒精擦拭加熱板。';
+ assert.deepEqual(pdfCaptionSkuDialect(list,ops,run,choice,source,translation),{start:164,end:206,code:'HT9873S',tail:'MiraWIPE',prefix:'with'});
+ for(const s of [source.replace('alcohol','IPA'),source.replace('heater plate','VAT valve')])assert.equal(pdfCaptionSkuDialect(list,ops,run,choice,s,translation),null);
+ const altered={...list,argsArray:list.argsArray.slice()};altered.argsArray[0]=[-4.2,0];
+ assert.equal(pdfCaptionSkuDialect(altered,ops,run,choice,source,translation),null);
+});
+
+test('timed DI figure preserves the paired figure and time-heading emphasis only for canonical reading',()=>{
+ const source='Fig 76b: 400 Grit Diamond ScrubPAD™, sponge & 2.5 liters DI water Note Time:';
+ const translation='圖 76b：400 Grit 鑽石研磨墊（Diamond ScrubPAD™）、海綿和去離子水（2.5 liters）。記下時間：';
+ const runs=[{text:'Fig 76b:',bold:true},{text:'400 Grit Diamond'}, {text:'ScrubPAD, sponge & 2.5 liters'}, {text:'DI water'}, {text:'Note Time:',bold:true}];
+ assert.deepEqual(pdfEmphasisPlan(runs,translation,{source})?.spans.map(x=>x.target),['圖 76b：','記下時間：']);
+ assert.equal(pdfEmphasisPlan(runs,translation.replace('2.5 liters','3 liters'),{source}),null);
+ assert.equal(pdfEmphasisPlan(runs,translation,{source:source.replace('DI water','IPA')}),null);
+});
+
+test('line-leading caption SKU binds to its same-caption prior line, not another note',async()=>{
+ const {pdfCaptionSkuDialect}=await import('../src/pdf-style.mjs');
+ const seq=['showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','setWordSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+ const ops=Object.fromEntries([...new Set(seq)].map((s,i)=>[s,i+1]));
+ const glyph=s=>[...s].map(unicode=>({unicode,width:500}));
+ const list={fnArray:seq.map(k=>ops[k]),argsArray:[[glyph('Applying alcohol to ')],['#0070c0'],[-4.2,-1.2],[0],[0],[glyph('HT9873S')],[],[],[],[[10,0,0,10,182,200]],['#000000'],[0],[0],[glyph(' MiraWIPE')]]};
+ const mark={box:[140,198.5,182,199.1],pathIndex:7,ink:'#0070c0',boundSku:{code:'HT9873S',baseY:200}};
+ const choice={code:'HT9873S',baseY:200,provenCombined:true,mark};
+ const run={text:'HT9873S MiraWIPE',x:140,w:110};
+ const prev={text:'Applying alcohol to',x:182,y:212,w:88,h:10};
+ const source='Fig 76b: Applying alcohol to HT9873S MiraWIPE™';
+ const translation='圖 76b：將酒精加到 HT9873S MiraWIPE™ 高纖無塵布上。';
+ assert.deepEqual(pdfCaptionSkuDialect(list,ops,run,choice,source,translation,prev),{start:140,end:182,code:'HT9873S',tail:'MiraWIPE',leading:true});
+ for(const p of [undefined,{...prev,y:210},{...prev,x:175},{...prev,text:'Applying IPA to'}])
+  assert.equal(pdfCaptionSkuDialect(list,ops,run,choice,source,translation,p),null);
+});

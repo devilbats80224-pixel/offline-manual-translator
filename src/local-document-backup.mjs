@@ -1,5 +1,6 @@
 import {readReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
+import {readCorrections} from './translation-memory.mjs';
 
 export const localBackupFiles=Object.freeze({marker:'paperflow-local-backup-v1.json',slots:['paperflow-data-a.v1.json','paperflow-data-b.v1.json']});
 const schema='paperflow-local-backup-v1', cap=48*1024*1024;
@@ -41,11 +42,17 @@ function termsDTO(t){
   const raw=t.data?.[n];check(string(raw,size),'術語備份格式不符。');return raw?JSON.parse(raw):empty;
  };
  const c=parse('corrections',2_000_000,{schema:'paperflow-corrections-v1',items:[]}),a=parse('automatic',2_000_000,{version:1,rows:[]}),g=parse('glossary',110_000,null);
- check(c.schema==='paperflow-corrections-v1'&&Array.isArray(c.items)&&c.items.length<=500&&c.items.every(x=>string(x?.scope,256)&&string(x.source,4000)&&string(x.translation,5000)&&x.source&&x.translation),'人工已驗證術語格式不符。');
+ const reviewed=c?.reviewedSlots===undefined?[]:c.reviewedSlots;
+ check(c?.schema==='paperflow-corrections-v1'&&Array.isArray(c.items)&&Array.isArray(reviewed)&&c.items.length+reviewed.length<=500&&
+  c.items.every(x=>x?.association===undefined&&string(x?.scope,256)&&string(x.source,4000)&&string(x.translation,5000)&&x.source&&x.translation),
+  '人工已驗證術語格式不符。');
+ let reviewedSlots=[];
+ try{if(reviewed.length)reviewedSlots=readCorrections(JSON.stringify({schema:c.schema,items:[],reviewedSlots:reviewed}));}
+ catch{check(false,'原文件位置修正格式不符。');}
  check(a.version===1&&Array.isArray(a.rows)&&a.rows.length<=5000&&unique(a.rows.map(x=>x?.key))&&a.rows.every(x=>x.blocked===true||string(x.translation,5000)&&x.translation),'已驗證自動詞句格式不符。');
  check(g===null||['auto','fab','litho'].includes(g.preset)&&string(g.terms,100000)&&g.terms.split('\n').length<=2000,'本機詞庫格式不符。');
  return {version:1,revision:t.revision,cleared:false,data:{
-  corrections:JSON.stringify({schema:c.schema,items:c.items.map(({scope,source,translation})=>({scope,source,translation}))}),
+  corrections:JSON.stringify({schema:c.schema,items:c.items.map(({scope,source,translation})=>({scope,source,translation})),...(reviewedSlots.length?{reviewedSlots}:{})}),
   automatic:JSON.stringify({version:1,rows:a.rows.map(({key,translation,blocked})=>blocked===true?{key,blocked:true}:{key,translation})}),
   glossary:g?JSON.stringify({preset:g.preset,terms:g.terms}):'',
  }};

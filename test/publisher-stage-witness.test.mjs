@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {publisherDomWitness,publisherLayoutWitness} from './publisher-stage-witness.mjs';
+
+test('publisher stage report keeps only target page states, never text or reason',()=>{
+ const target={sourceKey:'• (2) AA300-8 sample part (5pc)',strongKeys:['AA300-8','(5pc)']};
+ const records=[
+  {page:1,source:target.sourceKey,state:'style-unresolved',reason:'private diagnostic'},
+  {page:1,source:target.sourceKey,state:'internal-only',reason:'private diagnostic'},
+  {page:2,source:target.sourceKey,state:'adjusted'},
+  {page:1,source:'Different part',state:'overflow'},
+ ];
+ assert.deepEqual(publisherLayoutWitness(records,1,[target]),[['style-unresolved']]);
+ assert.deepEqual(publisherLayoutWitness([{...records[0],source:' (2)AA300-8 not exact (5pc)'}],1,[target]),[['style-unresolved']]);
+ assert.equal(publisherLayoutWitness({records},1,[target]),null);
+});
+
+test('reading witness distinguishes unchanged native line, translated match and image waiting without returning raw prose',async()=>{
+ const contents=['• (2) AA300-8 sample part (5pc)','• (2) AA300-8 sample part (5pc)'];
+ const ids={progress:{value:8,max:8,dataset:{prefetchedImage:'3',ocrLanes:'1',ocrPhase0:'["image-crop",10,3,4,2,0]',ocrPhase1:'["private-unknown",0,0,0,0]'}},'ocr-progress':{value:3,max:8},'ocr-progress-row':{hidden:false},
+  go:{disabled:true},stop:{disabled:false},save:{disabled:true},status:{dataset:{}},
+  'pdf-compare-stage':{dataset:{ready:'true',imagesReady:'false'}}};
+ const previous=globalThis.document;
+ globalThis.document={getElementById:k=>ids[k],querySelector:()=>({dataset:{stage:'pending',reviewedPackCheck:'miss'}}),
+  querySelectorAll:()=>[{querySelector:selector=>({textContent:contents[selector.includes('source')?0:1]})}]};
+ try{
+  const opts={pageNumber:1,targets:[{sourceKey:contents[0],strongKeys:['AA300-8','(5pc)'],
+   translatedTokens:['公用耗材','AA300-8','(5pc)']}]};
+  const before=await publisherDomWitness(opts);
+  assert.equal(before.rows[0].sourceMatches,1);assert.equal(before.rows[0].inReading,false);
+  assert.equal(before.rows[0].readingOriginalUnchanged,true);assert.equal(before.imageEmitted,3);
+  assert.deepEqual([before.imageScanned,before.imageTranslated,before.imagePrefetched,before.ocrLanes],[3,1,3,1]);
+  assert.deepEqual(before.imageProducer?.map(({stage,page,crop,total,pixelCount})=>[stage,page,crop,total,pixelCount]),[['image-crop',10,3,4,2]]);
+  assert.equal(before.imageProducer[0].lane,0);
+  assert.ok(Number.isSafeInteger(before.imageProducer[0].ageMs));
+  assert.doesNotMatch(JSON.stringify(before),/private-unknown/);
+  assert.equal(before.canSave,false);assert.equal(before.previewImagesReady,false);
+  contents[1]='• (2) AA300-8 公用耗材 (5pc)';
+  ids.progress.dataset.prefetchedImage='private raw string';
+  const after=await publisherDomWitness(opts);
+  assert.equal(after.imagePrefetched,null);
+  assert.doesNotMatch(JSON.stringify(after),/private raw string/);
+  assert.equal(after.rows[0].inReading,true);
+  assert.equal(after.rows[0].sourceHash,before.rows[0].sourceHash);
+  assert.doesNotMatch(JSON.stringify(after),/AA300-8|sample part|公用耗材/u);
+ }finally{globalThis.document=previous;}
+});
+
+test('native evidence rejects numeric and material-ID prefixes and wrong units',async()=>{
+ const {matchPublisherLiteral,publisherBoxTextEvidence}=await import('./publisher-stage-witness.mjs');
+ assert.equal(matchPublisherLiteral('1280 GRIT HT4513-1','280','source-grade'),false);
+ assert.equal(matchPublisherLiteral('1280 GRIT HT4513-1','HT4513'),false);
+ assert.equal(matchPublisherLiteral('280 GRIT HT4513-1','280','source-grade'),true);
+ assert.equal(matchPublisherLiteral('280 GRIT HT4513','HT4513'),true);
+ assert.equal(matchPublisherLiteral('280 mm','280','source-grade'),false);
+ assert.equal(matchPublisherLiteral('1280 號','280','target-grade'),false);
+ assert.equal(matchPublisherLiteral('11 公升','1','target-liters'),false);
+ assert.equal(matchPublisherLiteral('24”','4”'),false);
+ assert.equal(matchPublisherLiteral('(10pcs)','(10pc)'),false);
+ assert.equal(matchPublisherLiteral('(2) (10pc)','(10pc)'),true);
+ const expected={terms:['清潔棒'],tokens:['HT4513','280','1','(2)'],roles:[null,'grade','liters',null],english:['Dampened','DI water']};
+ const source='(2) Dampened HT4513 280 Grit 1-liter DI water';
+ const pass='(2) 清潔棒 HT4513 280 號 1 公升';
+ assert.deepEqual(publisherBoxTextEvidence(source,pass,expected),{withoutEnglish:true,approved:true,literals:true});
+ assert.equal(publisherBoxTextEvidence(source,pass+' DI water',expected).withoutEnglish,false);
+ assert.equal(publisherBoxTextEvidence(source,pass.replace('HT4513','HT4513-1'),expected).literals,false);
+ const {publisherScopedPDFText}=await import('./publisher-stage-witness.mjs');
+ const requested=[.1,.2,.5,.4], neighbor=[.5,.2,.9,.4];
+ const page={items:[{x:.2,y:.3,text:pass},{x:.6,y:.3,text:source}]};
+ assert.equal(publisherBoxTextEvidence(source,publisherScopedPDFText(page,requested),expected).withoutEnglish,true);
+ assert.equal(publisherScopedPDFText(page,neighbor),source,'identical original phrase remains searchable in its separate neighboring box');
+ assert.equal(publisherBoxTextEvidence(source,publisherScopedPDFText(page,[.1,.2,.9,.4]),expected).withoutEnglish,false);
+ assert.equal(publisherBoxTextEvidence('MiraWIPE® Wipers','高纖無塵布 MiraWIPE® Wipers',
+  {terms:['高纖無塵布'],tokens:[],english:['MiraWIPE Wipers']}).withoutEnglish,false);
+});

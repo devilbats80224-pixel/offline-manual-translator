@@ -140,14 +140,40 @@ async function openPlane({bytes,input,expected,compareFull=false,fullAuthority=f
  finally{signal?.removeEventListener('abort',cancel);try{page?.cleanup?.();}finally{await dispose();}}
 }
 
-// Source-only prototype. Application does not import, select or enable it.
+// Same-host preview may have already reopened and compared this exact
+// original page. Reuse those immutable original pixels once, never any
+// omission/final/neighbor/worker pixels or a prior signal's archive.
+const hostFractionalOriginals=new WeakMap();
+export function releaseFractionalHostOriginal(witness){
+ const lease=hostFractionalOriginals.get(witness);
+ if(!lease)return;
+ hostFractionalOriginals.delete(witness);
+ lease.signal.removeEventListener('abort',lease.release);
+}
+export function takeFractionalHostOriginal(witness,{sourceSha,pageNumber,pageCount,scope,open,createCanvas,signal}={}){
+ const lease=hostFractionalOriginals.get(witness);
+ if(!lease||lease.signal!==signal||signal?.aborted||lease.sourceSha!==sourceSha||lease.pageNumber!==pageNumber||
+    lease.pageCount!==pageCount||lease.open!==open||lease.createCanvas!==createCanvas||!Array.isArray(scope)||
+    !equal(lease.scope,scope))return null;
+ releaseFractionalHostOriginal(witness);
+ return lease.original;
+}
 export async function reopenVerifiedFractionalOriginal(input={}){
  if(!owns(input)||!pdf(input.source)||!hash(input.sourceSha))return null;
  const source=input.source.slice(),scope=input.scope.slice();
- if(await digest(source)!==input.sourceSha||input.signal?.aborted)return null;
+ const {sourceSha,pageNumber,pageCount,open,createCanvas,signal}=input;
+ if(await digest(source)!==sourceSha||signal?.aborted)return null;
  const a=await openPlane({bytes:source,input:{...input,scope},compareFull:true,fullOnMismatch:input.fullOnMismatch===true});
- return a?{width:a.frame.width,height:a.frame.height,scale:a.frame.scale,transform:a.frame.viewport.transform.slice(),
-  crop:a.frame.crop.slice(),rgba:a.rgba,...(a.usedFullAuthority?{usedFullAuthority:true}:{})}:null;
+ if(!a||signal?.aborted)return null;
+ const result={width:a.frame.width,height:a.frame.height,scale:a.frame.scale,transform:a.frame.viewport.transform.slice(),
+  crop:a.frame.crop.slice(),rgba:a.rgba,...(a.usedFullAuthority?{usedFullAuthority:true}:{})};
+ if(input.captureHostWitness!==true)return result;
+ if(!signal||input.fullOnMismatch!==true||!a.authoritative)return null;
+ const witness=Object.freeze({});
+ const release=()=>releaseFractionalHostOriginal(witness);
+ hostFractionalOriginals.set(witness,{sourceSha,pageNumber,pageCount,scope,open,createCanvas,signal,release,original:a});
+ signal.addEventListener('abort',release,{once:true});
+ return {...result,rgba:a.rgba.slice(),hostWitness:witness};
 }
 
 export async function reopenFractionalNativeOwnership({source,profile,omission,plan,compareAllFull=false,...opts}={}){
@@ -161,7 +187,9 @@ export async function reopenFractionalNativeOwnership({source,profile,omission,p
  input.scope=intent.receipt.sourceRect;
  if(!hash(key?.sourceSha)||key.sourceSha!==intent.sourceSha||key.pageNumber!==input.pageNumber||
     await digest(originalBytes)!==key.sourceSha||await digest(omittedBytes)!==key.draftSha||input.signal?.aborted)return null;
- const original=await openPlane({bytes:originalBytes,input,compareFull:true,fullOnMismatch:true});
+ const witness=opts.fractionalOriginalWitness;
+ const original=witness?takeFractionalHostOriginal(witness,{...input,sourceSha:key.sourceSha}):
+  await openPlane({bytes:originalBytes,input,compareFull:true,fullOnMismatch:true});
  if(!original||input.signal?.aborted)return null;
  const fromNative=await rereadNativeOmission({sourcePdf:originalBytes,draftPdf:omittedBytes,plan:frozenPlan,open:input.open,signal:input.signal});
  if(fromNative?.oldOwnedTextAbsent!==true||fromNative.foreignGeometryExact!==true||input.signal?.aborted)return null;

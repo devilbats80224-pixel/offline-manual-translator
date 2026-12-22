@@ -31,7 +31,7 @@ test('a byte cap, error or cancellation leaves unrecognised pages to the origina
  await q.close();
 });
 
-test('two OCR lanes preserve original ranges and deliver pages in order',async()=>{
+test('two OCR lanes split the short tail and deliver every page in original order',async()=>{
  const {scanImageGroups,chooseImageLanes}=await import('../src/image-prefetch.mjs');
  const active=[],emitted=[];
  let release;
@@ -46,9 +46,14 @@ test('two OCR lanes preserve original ranges and deliver pages in order',async()
      release();
    }
  },options);
- assert.deepEqual(active,[[1,4],[5,8],[9,10]]);
+ assert.deepEqual(active,[[1,4],[5,8],[9,9],[10,10]]);
  assert.deepEqual(emitted,[1,2,3,4,5,6,7,8,9,10]);
  assert.equal(chooseImageLanes({pages:18,memory:8,cores:8,pointer:'fine'}),2);
+ assert.equal(chooseImageLanes({pages:10,memory:8,cores:4,pointer:'fine'}),2);
+ assert.equal(chooseImageLanes({pages:13,memory:8,cores:3,pointer:'fine'}),1);
+ assert.equal(chooseImageLanes({pages:13,memory:undefined,cores:10,pointer:'fine'}),1);
+ assert.equal(chooseImageLanes({pages:9,memory:16,cores:10,pointer:'fine'}),1);
+ assert.equal(chooseImageLanes({pages:13,memory:16,cores:10,pointer:'none'}),1);
  assert.equal(chooseImageLanes({pages:4,memory:8,cores:8,pointer:'fine'}),1);
  assert.equal(chooseImageLanes({pages:18,memory:4,cores:8,pointer:'fine'}),1);
  assert.equal(chooseImageLanes({pages:18,memory:8,cores:8,pointer:'coarse'}),1);
@@ -62,4 +67,68 @@ test('an incomplete range cannot silently allow later OCR pages through',async()
   for(let i=first;i<=last;i++)emit(i,{});
  },{first:1,last:8,lanes:2,shouldStop:()=>false,emit:i=>emitted.push(i)}),/worker incomplete/u);
  assert.deepEqual(emitted,[1]);
+});
+
+test('PDF artwork source loads once per lane across groups and closes each task once',async()=>{
+ const {scanImageGroups,createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ assert.equal(typeof createDocumentIllustrationSession,'function','share a PDF source task per illustration lane');
+ const opens=[],closes=[],seen=[];
+ const owner=createDocumentIllustrationSession(lane=>{
+  opens.push(lane);
+  return {promise:Promise.resolve({document:'immutable-fixture',lane}),destroy(){closes.push(lane);}};
+ },async(source,first,last,emit,stop)=>{
+  assert.equal(source.document,'immutable-fixture');
+  for(let p=first;p<=last&&!stop();p++)emit(p,{labels:[]});
+ });
+ try{
+  await scanImageGroups((first,last,accept,stop,lane)=>owner.scan(lane,first,last,accept,stop),{
+   first:1,last:13,lanes:2,shouldStop:()=>false,emit:p=>seen.push(p),
+  });
+ }finally{await owner.close();await owner.close();}
+ assert.deepEqual(seen,Array.from({length:13},(_,i)=>i+1));
+ assert.deepEqual(opens.sort(),[0,1]);assert.deepEqual(closes.sort(),[0,1]);
+});
+
+test('cancellation during PDF source loading releases the caller and destroys once',async()=>{
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ const ctl=new AbortController(),stalled=new Promise(()=>{});
+ let loads=0,closed=0,scans=0;
+ const owner=createDocumentIllustrationSession(()=>{loads++;return {promise:stalled,destroy(){closed++;}};},
+  ()=>{scans++;},ctl.signal);
+ const pending=owner.scan(0,1,4,()=>{},()=>false);
+ await Promise.resolve();ctl.abort();
+ await assert.rejects(pending,{name:'AbortError'});
+ await owner.close();assert.deepEqual([loads,closed,scans],[1,1,0]);
+});
+
+test('a changed document identity cannot use a previous PDF source or open another lane',async()=>{
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ const original={},other={};
+ let current=original,opens=0,closes=0,scans=0;
+ const owner=createDocumentIllustrationSession(()=>{opens++;return {promise:Promise.resolve(original),destroy(){closes++;}};},
+  ()=>{scans++;},null,()=>current===original);
+ await owner.scan(0,1,4,()=>{},()=>false);
+ current=other;
+ await assert.rejects(owner.scan(1,5,8,()=>{},()=>false),{name:'AbortError'});
+ await owner.close();
+ assert.deepEqual([opens,scans,closes],[1,1,1]);
+});
+
+
+test('phase observation is sourced from the active scan and cannot reject an OCR page',async()=>{
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ const ctl=new AbortController(),phases=[],rows=[];
+ const owner=createDocumentIllustrationSession(()=>({promise:Promise.resolve({}),destroy(){}}),
+  async(_page,_lo,_hi,emit,_stop,_recognize,_signal,observe)=>{
+   observe('whole-image',3,0,0,1500);
+   emit(3,{labels:['kept']});
+   ctl.abort();
+   observe('image-crop',3,1,1,400);
+  },ctl.signal);
+ await assert.rejects(owner.scan(0,3,3,(_p,r)=>rows.push(r),()=>false,()=>[],(...args)=>{
+  phases.push(args);throw Error('Observer failure must not alter outputs');
+ }),{name:'AbortError'});
+ await owner.close();
+ assert.deepEqual(phases,[['whole-image',3,0,0,1500]]);
+ assert.deepEqual(rows,[{labels:['kept']}]);
 });

@@ -39,6 +39,13 @@ export const isPdfContentsRow=text=>/\p{L}.*(?:[.·‧]\s*){5,}\d{1,4}\s*$/u.tes
 
 export function isPdfCaptionContinuation(prior,run){
  const dy=prior.y-run.y;
+ // A short final word is part of a closed photo-caption phrase, not a
+ // standalone instruction or a neighboring table cell. The main grouping
+ // loop also requires immediate adjacency and compatible native line boxes.
+ if(/^fig(?:ure)?s?\.?\s+\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*:\s*LAM (?:POLY|OXIDE) ETCH window assembly being cleaned on wet$/iu.test(prior.text.trim())&&
+    /^bench$/iu.test(run.text.trim())&&[prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite)&&
+    prior.h>=7&&prior.h<=22&&Math.abs(prior.x-run.x)<=1.2&&Math.abs(prior.h-run.h)<=.8&&
+    dy>=prior.h*1.12&&dy<=prior.h*1.34&&run.w>=prior.h*1.7&&run.w<=Math.min(prior.h*4.2,prior.w*.63))return true;
  return /^fig(?:ure)?s?\.?\s+\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*[:：]$/iu.test(prior.text.trim())
    &&Math.abs(prior.x-run.x)<=8&&Math.abs(prior.h-run.h)<=2.5&&dy>=prior.h*.7&&dy<=prior.h*1.65
    &&/^[A-Za-z][^\n]{4,170}$/u.test(run.text.trim())

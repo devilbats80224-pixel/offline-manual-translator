@@ -1,9 +1,14 @@
+import {createNativeOwnershipChild,serveNativeOwnershipChild} from './pdf-native-ownership-parallel.mjs';
+import {provePdfInkScalePartition} from './pdf-native-paint-oracle.mjs';
+import {recordNormalSavePhases} from './pdf-native-normal-witness.mjs';
 import {wireFractionalNativeRegion} from './pdf-native-fractional-region.mjs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
-import {boundedNativeWorkerRequest} from './pdf-native-worker-boundary.mjs';
+import {prepareScopedNativePageReplacement} from './pdf-native-scoped-replacement.mjs';
+import {bindScopedSavePage} from './pdf-native-scoped-layout.mjs';
+import {boundedNativeWorkerRequest,boundedScopedSaveWorkerRequest} from './pdf-native-worker-boundary.mjs';
 import {boundedNativeCanvasFactory,nativeCanvasFits} from './pdf-native-worker-canvas.mjs';
 
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -24,32 +29,78 @@ function makeCanvas(width,height){
 const CanvasFactory=boundedNativeCanvasFactory(makeCanvas);
 const opts={isEvalSupported:false,useWasm:true,useWorkerFetch:false,disableFontFace:true,useSystemFonts:true,
  isOffscreenCanvasSupported:true,stopAtErrors:true,maxImageSize:16_000_000,BinaryDataFactory:EmbeddedPdfBinaryData,CanvasFactory};
+const bundleReady=performance.timeOrigin+performance.now();
+const open=(data,extra={})=>pdfjs.getDocument({...opts,...extra,data});
 let accepted=false;
 self.onmessage=async({data,ports})=>{
- if(data?.kind!=='review'||!Array.isArray(ports)||ports.length!==1||
+ if(!Array.isArray(ports))return;
+ if(data?.kind==='native-omission-child-channel'&&data.version===build&&ports.length===1&&
+    data.port instanceof MessagePort&&data.port===ports[0]){
+  if(accepted){ports[0].close();return;}
+  accepted=true;
+  serveNativeOwnershipChild(ports[0],build,args=>provePdfInkScalePartition({...args,open,createCanvas:makeCanvas},'child'));
+  return;
+ }
+ const hasChild=data?.kind==='review'&&data.renderMode==='standard'&&ports.length===2&&
+  data.ownershipPort instanceof MessagePort&&data.ownershipPort===ports[1]&&ports[0]!==ports[1];
+ if(!['review','scoped-review'].includes(data?.kind)||!(hasChild||ports.length===1&&data.ownershipPort===undefined)||
     !(data.replyPort instanceof MessagePort)||data.replyPort!==ports[0])return;
  const channel=ports[0];
- if(accepted){channel.close();return;}
+ if(accepted){for(const p of ports)p.close();return;}
  accepted=true;
+ let phaseTime=bundleReady;
+ const record=data.kind==='review'&&data.normalSaveSyntheticPhaseTrace===true?
+  recordNormalSavePhases({clock:()=>phaseTime,emit:(...parts)=>console.info(...parts)}):undefined;
+ record?.('bundle-ready');
+ const note=record?phase=>{phaseTime=performance.timeOrigin+performance.now();record(phase);}:undefined;
+ note?.('request-delivered');
  const nonce=typeof data?.nonce==='string'&&/^[0-9a-f]{32}$/u.test(data.nonce)?data.nonce:null;
  const reply=(value,transfer=[])=>{
   try{channel.postMessage(value,transfer);}finally{channel.close();}
  };
- const miss=()=>reply({kind:'no-op',version:build,nonce});
+ let scopedStage='worker-request',scopedIdentity,ownershipChild;
+ const miss=()=>{note?.('no-op');return reply(scopedIdentity?{kind:'scoped-no-op',version:build,nonce,stage:scopedStage,...scopedIdentity}:
+  {kind:'no-op',version:build,nonce});};
  try{
-  if(!nonce||data.kind!=='review'||data.version!==build||typeof OffscreenCanvas!=='function')return miss();
+  if(!nonce||data.version!==build||typeof OffscreenCanvas!=='function')return miss();
+  if(data.kind==='scoped-review'){
+   const safe=boundedScopedSaveWorkerRequest(data,build);
+   if(!safe||await hash(safe.source)!==safe.sourceSha)return miss();
+   scopedIdentity={sourceSha:safe.sourceSha,pageNumber:safe.scopedPage.pageNumber};
+   scopedStage='source-page';
+   const open=(bytes,extra={})=>pdfjs.getDocument({...opts,...extra,data:bytes});
+   const intent=safe.scopedPage,task=open(safe.source.slice());
+   let targets;
+   try{
+    const page=await (await task.promise).getPage(intent.pageNumber);
+    if(page.rotate||JSON.stringify(page.view)!==JSON.stringify(intent.view))return miss();
+    scopedStage='source-layout-bind';
+    targets=bindScopedSavePage(intent,(await page.getTextContent()).items);
+   }finally{await task.destroy();}
+   if(!targets)return miss();
+   const result=await prepareScopedNativePageReplacement({source:safe.source,sourceSha:safe.sourceSha,
+    pageNumber:intent.pageNumber,targets,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}});
+   if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
+   return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,
+    finalSha:result.binding.sha,pageNumber:intent.pageNumber,scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
+  }
   const safe=boundedNativeWorkerRequest(data,build);
   if(!safe||safe.renderMode==='opaque'&&!__NATIVE_PDF_OPAQUE_REVIEW__||await hash(safe.source)!==safe.sourceSha)return miss();
+  note?.('request-admitted');
   let fractional;
+  if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build);
   const review=await produceLocalNativeReplacement({...safe,onFractional:r=>{fractional=wireFractionalNativeRegion(r.receipt,r.view);},open:(data,extra={})=>pdfjs.getDocument({...opts,...extra,data}),
-   OPS:pdfjs.OPS,createCanvas:makeCanvas,opaquePaperReview:safe.renderMode==='opaque'});
+   OPS:pdfjs.OPS,createCanvas:makeCanvas,onPhase:note,ownershipChild,opaquePaperReview:safe.renderMode==='opaque'});
   if(!review||review.status!=='isolated-replacement-review-only'||review.binding.sourceSha!==safe.sourceSha||
      review.binding.pageNumber!==safe.plan.pageNumber)return miss();
   const bytes=review.read('export');
   if(await hash(bytes)!==review.binding.finalSha)return miss();
   if(safe.fractionalPreview&&!fractional)return miss();
+  note?.('reply-attempt');
   reply({kind:'reviewed',version:build,nonce,bytes,sourceSha:safe.sourceSha,finalSha:review.binding.finalSha,
    pageNumber:safe.plan.pageNumber,renderMode:safe.renderMode,proofs:review.proofs,...(fractional?{fractional}:{})},
    [bytes.buffer,...(fractional?[fractional.host.buffer,fractional.rgba.buffer]:[])]);
+  note?.('reply-enqueued');
  }catch{return miss();}
+ finally{if(hasChild){ownershipChild?.close();ports[1].close();}}
 };

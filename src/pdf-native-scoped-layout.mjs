@@ -1,0 +1,244 @@
+import {readScopedNativePlan,scopedNativeApprovedReading} from './pdf-native-scoped-literals.mjs';
+const norm=x=>typeof x==='string'?x.normalize('NFC').replace(/\s/gu,''):'';
+const point=x=>Number.isFinite(x)&&Math.abs(x)<16384;
+const refBox=b=>b&&[b.x,b.y,b.w,b.h].every(point)&&b.w>0&&b.h>0;
+const validView=v=>Array.isArray(v)&&v.length===4&&v.every(point)&&v[0]<v[2]&&v[1]<v[3];
+
+export function planScopedSavePages(sections,diagnostic){
+ if(!Array.isArray(sections)||!sections.length||sections.length>24)return [];
+ const plan=[];
+ for(const s of sections){
+  if(s.view?.rotation!==0||!validView(s.view.viewBox)||!Number.isSafeInteger(s.p)||s.p<1||s.p>sections.length||
+     !Array.isArray(s.units)||s.units.length>250)return [];
+  const rows=[];
+  for(const [rowIndex,u] of s.units.entries()){
+   if(!Array.isArray(u.boxes)||!u.boxes.length||u.boxes.length>6||u.boxes.some(b=>!refBox(b)))continue;
+   const approved=scopedNativeApprovedReading(u.orig,{compact:true});
+   if(!approved)continue;
+   if(diagnostic)diagnostic.approved++;
+   if(!readScopedNativePlan({kind:approved.kind,source:u.orig,localized:u.tr}))continue;
+   if(diagnostic)diagnostic.matched++;
+   rows.push({rowIndex,kind:approved.kind,original:approved.original,localized:approved.target,
+    current:u.tr,boxes:u.boxes.map(({x,y,w,h})=>({x,y,w,h}))});
+  }
+  if(rows.length>4)return []; // no arbitrary subset and no per-document overrides
+  if(rows.length)plan.push({pageNumber:s.p,rows,view:s.view.viewBox.slice()});
+ }
+ return plan.length<=4?plan:[];
+}
+
+export function bindScopedSavePage(intent,items){
+ if(!intent||!Array.isArray(items)||items.length>1500||!validView(intent.view))return null;
+ const raw=items.filter(r=>norm(r?.str)&&Array.isArray(r.transform)&&r.transform.length===6&&r.transform.every(point)&&
+   [r.width,r.height].every(point)&&r.width>0&&r.height>0);
+ const targets=[];
+ for(const t of intent.rows){
+  const {boxes,kind,original,localized}=t??{};
+  if(!Array.isArray(boxes)||!boxes.length||!boxes.every(refBox)||!readScopedNativePlan({kind,source:original,localized}))return null;
+  const x0=Math.min(...boxes.map(b=>b.x)),x1=Math.max(...boxes.map(b=>b.x+b.w)),
+   y0=Math.min(...boxes.map(b=>b.y-b.h*.3)),y1=Math.max(...boxes.map(b=>b.y+b.h));
+  const matches=[];
+  for(let start=0;start<raw.length;start++){
+   let s='',part=[];
+   for(let j=start;j<Math.min(raw.length,start+16);j++){
+    const r=raw[j],x=r.transform[4],y=r.transform[5];
+    // Native extraction must match the translated layout's original line
+    // geometry as well as exact literal text, including a raised mark.
+    if(r.dir==='rtl'||r.transform[1]!==0||r.transform[2]!==0||x<x0-1.5||x>=x1+.3||y<y0||y>y1+.3)break;
+    s+=norm(r.str);part.push(r);
+    if(s===norm(original)){matches.push(part);break;}
+    if(!norm(original).startsWith(s))break;
+   }
+  }
+  if(matches.length!==1)return null;
+  const [parts]=matches,caption=kind==='caption',margin=caption?.26:.4;
+  const scope=[Math.min(...parts.map(k=>k.transform[4]))-margin,
+   Math.min(...parts.map(k=>k.transform[5]-k.height*(caption?.24:.22)))-margin,
+   Math.max(...parts.map(k=>k.transform[4]+k.width))+(caption?4.26:18.3),
+   Math.max(...parts.map(k=>k.transform[5]+k.height*(caption?(boxes.length===1?1.05:.9):.88)))+(caption?.26:1.3)];
+  const [l,b,r,h]=intent.view;
+  if(scope[0]<l||scope[1]<b||scope[2]>r||scope[3]>h||scope[2]-scope[0]>650||scope[3]-scope[1]>100)return null;
+  targets.push({kind,original,localized,scope,placement:{x:scope[0]+(caption?.3:1.1),y:parts[0].transform[5]+(caption?0:1),
+   size:Math.min(parts[0].height,12)}});
+ }
+ return targets;
+}
+
+// Keep the complete neighboring foreground within its existing source tile.
+// The guard reserves one PDF point for the scale-1 halo and one source
+// canvas pixel for resampling. Final reopened pixel proof still adjudicates.
+export function fitScopedNeighborInk({scale,width,height,tileBottom,protectedTop,inkBaseline,runs,measure}={}){
+ if(![scale,width,height,tileBottom,protectedTop,inkBaseline].every(Number.isFinite)||scale<=0||width<=0||height<=0||
+    !Array.isArray(runs)||!runs.length||runs.length>32||typeof measure!=='function'||protectedTop<=tileBottom)return null;
+ const sizes=runs.map(r=>Number(r.type?.match(/(\d+(?:\.\d+)?)px/u)?.[1]));
+ const smallest=Math.min(...sizes)/scale,maxShift=3.6*scale,edge=Math.ceil(scale);
+ if(!Number.isFinite(smallest)||smallest<8||smallest>24)return null;
+ const fence=Math.floor(height-(protectedTop+1-tileBottom)*scale)-1;
+ // Descend in quarter-point increments of the smallest print run, stopping
+ // at the first geometry-valid result. The absolute 8pt floor applies to
+ // every styled run, while the complete translation keeps its line and roles.
+ const steps=Math.ceil((smallest-8)/.25);
+ for(let n=0;n<=steps;n++){
+  const ratio=Math.max(8,smallest-n*.25)/smallest;
+  const adjusted=runs.map((run,i)=>{
+   const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,(sizes[i]*ratio)+'px');
+   const metric=measure(run.v,type);
+   return {...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent,descent:metric.actualBoundingBoxDescent,
+    left:metric.actualBoundingBoxLeft,right:metric.actualBoundingBoxRight};
+  });
+  if(adjusted.some(r=>![r.width,r.ascent,r.descent,r.left,r.right].every(Number.isFinite)||r.width<0))continue;
+  const top=Math.max(0,...adjusted.map(r=>r.ascent)),bottom=Math.max(0,...adjusted.map(r=>r.descent));
+  const baseline=Math.min(inkBaseline-scale*1.2,fence-bottom);
+  if(baseline<top+edge||inkBaseline-baseline>maxShift)continue;
+  let at=0,left=0,right=0;
+  for(const run of adjusted){left=Math.min(left,at-run.left);right=Math.max(right,at+run.right);run.at=at;at+=run.width;}
+  const start=Math.max(.2,.8-left);
+  if(Math.max(right,at)+start>width-.8)continue;
+  for(const run of adjusted)run.at+=start;
+  return {baseline,fence,ratio,advance:at+start,runs:adjusted};
+ }
+ return null;
+}
+
+// Record an opaque/transparent occupancy mask before embedding this particular
+// translated neighbor; bytes are local to the current export, never logged.
+export function scopedNeighborStampWitness(canvas,bounds,owner){
+ const w=canvas?.width,h=canvas?.height;
+ if(!validView(bounds)||![w,h].every(Number.isSafeInteger)||w<1||h<1||w*h>65_536||
+    ![owner?.rowId,owner?.tile].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
+ try{
+  const data=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  if(data.length!==w*h*4)return null;
+  const mask=new Uint8Array(w*h);
+  for(let i=0;i<mask.length;i++)mask[i]=Number(data[i*4+3]!==0);
+  return {bounds,owner,w,h,mask};
+ }catch{return null;}
+}
+
+// A subpixel PDF image may leak by its filter support. Consider every
+// candidate intersecting that footprint. Unknown or multiple paint is never
+// attributed to a neighbor, regardless of how successful a reflow might be.
+export function selectScopedNeighborRetry(stamps,point,scale){
+ if(!Array.isArray(stamps)||!stamps.length||stamps.length>128||!Array.isArray(point)||point.length!==2||
+    !point.every(p=>Number.isFinite(p))||![1,1.5].includes(scale))return null;
+ const [px,py]=point,pad=.5/scale;
+ let match=null;
+ for(const stamp of stamps){
+  if(!validView(stamp?.bounds))return null;
+  const [l,b,r,t]=stamp.bounds,known=Boolean(stamp.owner&&stamp.w&&stamp.h&&stamp.mask?.length===stamp.w*stamp.h);
+  const fx=known?(r-l)/stamp.w:0,fy=known?(t-b)/stamp.h:0;
+  const radiusX=pad+fx,radiusY=pad+fy;
+  if(px+radiusX<l||px-radiusX>r||py+radiusY<b||py-radiusY>t)continue;
+  if(!known)return null;
+  const x0=Math.max(0,Math.floor((px-radiusX-l)/fx)),x1=Math.min(stamp.w,Math.ceil((px+radiusX-l)/fx));
+  const y0=Math.max(0,Math.floor((t-(py+radiusY))/fy)),y1=Math.min(stamp.h,Math.ceil((t-(py-radiusY))/fy));
+  let occupied=false;
+  for(let y=y0;y<y1&&!occupied;y++)for(let x=x0;x<x1;x++)if(stamp.mask[y*stamp.w+x]){occupied=true;break;}
+  if(!occupied)continue;
+  if(match)return null;
+  match=stamp.owner;
+ }
+ return match;
+}
+
+// Only a predicted later overlap invokes this check. Do not trust a stamp's
+// padding rectangle or ignore true paint: independently compare both fully
+// composited buffers on the verified page at both proof scales.
+export async function verifyScopedSaveAfterPaint({original,candidate,output,pageNumber,scopes,open,createCanvas,signal,onFailure}={}){
+ const fail=(reason,detail={},point)=>{
+  try{onFailure?.({reason,...detail},point);}catch{/* Observation must never change acceptance. */}
+  return false;
+ };
+ if(!Array.isArray(scopes)||!scopes.length||scopes.length>4||typeof open!=='function'||typeof createCanvas!=='function')return fail('proof-input');
+ const taskOriginal=open(new Uint8Array(original).slice()),taskA=open(new Uint8Array(candidate)),taskB=open(new Uint8Array(output));
+ try{
+  const [o,a,b]=await Promise.all([taskOriginal.promise,taskA.promise,taskB.promise]);
+  if(signal?.aborted)return fail('aborted');
+  if(o.numPages!==a.numPages||a.numPages!==b.numPages)return fail('page-count');
+  const [source,p,q]=await Promise.all([o.getPage(pageNumber),a.getPage(pageNumber),b.getPage(pageNumber)]);
+  if(source.rotate!==0||p.rotate!==0||q.rotate!==0||JSON.stringify(source.view)!==JSON.stringify(p.view)||JSON.stringify(p.view)!==JSON.stringify(q.view))return fail('page-geometry');
+  const text=async page=>(await page.getTextContent()).items.map(({str,transform,width,height})=>[str,transform,width,height]);
+  if(JSON.stringify(await text(p))!==JSON.stringify(await text(q)))return fail('native-text-drift');
+  for(const scale of [1,1.5]){
+   if(signal?.aborted)return fail('aborted');
+   const vp=p.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
+   if(!(w>0&&h>0&&w*h<=2_000_000))return fail('viewport-bounds',{scale});
+   const co=createCanvas(w,h),ca=createCanvas(w,h),cb=createCanvas(w,h);
+   try{
+    await source.render({canvas:co,viewport:vp,background:'white'}).promise;
+    await p.render({canvas:ca,viewport:vp,background:'white'}).promise;
+    await q.render({canvas:cb,viewport:vp,background:'white'}).promise;
+    for(const [scope,s] of scopes.entries()){
+     const [left,top]=vp.convertToViewportPoint(s[0],s[3]);
+     const [right,bottom]=vp.convertToViewportPoint(s[2],s[1]);
+     const x=Math.floor(left),y=Math.floor(top),width=Math.ceil(right)-x,height=Math.ceil(bottom)-y;
+     if(![x,y,width,height].every(Number.isSafeInteger)||width<1||height<1||x<0||y<0||x+width>w||y+height>h)return fail('scope-bounds',{scale,scope});
+     const x0=ca.getContext('2d',{willReadFrequently:true}).getImageData(x,y,width,height).data;
+     const x1=cb.getContext('2d',{willReadFrequently:true}).getImageData(x,y,width,height).data;
+     const src=co.getContext('2d',{willReadFrequently:true}).getImageData(x,y,width,height).data;
+     if(x0.length!==x1.length||src.length!==x0.length)return fail('raster-size',{scale,scope});
+     const at=(row,col)=>(row*width+col)*4;
+     const changed=(u,v,i)=>u[i]!==v[i]||u[i+1]!==v[i+1]||u[i+2]!==v[i+2]||u[i+3]!==v[i+3];
+     let nativePixels=0;
+     for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+      const i=at(row,col);
+      if(changed(src,x0,i))nativePixels++;
+      if(!changed(x0,x1,i))continue;
+      // Existing adjacent-row painting may enter the outer TOP margin
+      // by up to three PDF points. No such change may touch any native
+      // alteration, its one-pixel halo, or the body of this row's scope.
+      if(row>=Math.ceil(3*scale))return fail('scope-body-pixel',{scale,scope,row,col});
+      for(let v=Math.max(0,row-1);v<=Math.min(height-1,row+1);v++)
+       for(let u=Math.max(0,col-1);u<=Math.min(width-1,col+1);u++)
+        if(changed(src,x0,at(v,u)))return fail('native-halo-pixel',{scale,scope,row,col},
+          vp.convertToPdfPoint(x+col+.5,y+row+.5));
+     }
+     if(nativePixels<20)return fail('insufficient-native-pixels',{scale,scope,count:nativePixels});
+    }
+   }finally{co.width=co.height=ca.width=ca.height=cb.width=cb.height=1;}
+  }
+  return signal?.aborted?fail('aborted'):true;
+ }catch{return fail('render-or-reopen');}
+ finally{await Promise.allSettled([taskOriginal.destroy(),taskA.destroy(),taskB.destroy()]);}
+}
+
+
+// Independently validate the visible direct compare surfaces, then keep an
+// immutable scoped witness for any subsequent generic paint on that frame.
+export function scopedDirectCanvasWitness(before,after,scopes,viewport){
+ if(!before||!after||before.width!==after.width||before.height!==after.height||!Array.isArray(scopes)||!scopes.length)return null;
+ const w=before.width,h=before.height;
+ if(!w||!h||w*h>2_000_000)return null;
+ try{
+  const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  const source=read(before),candidate=read(after);
+  const ranges=scopes.map(scope=>{
+   const [x,y]=viewport.convertToViewportPoint(scope[0],scope[3]),[X,Y]=viewport.convertToViewportPoint(scope[2],scope[1]);
+   return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];
+  });
+  if(ranges.some(([a,b,c,d])=>a<0||b<0||c>w||d>h||a>=c||b>=d))return null;
+  const counts=ranges.map(()=>0),owned=new Uint8Array(w*h);
+  const different=(a,b,i)=>a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3];
+  for(let offset=0;offset<owned.length;offset++){
+   if(!different(source,candidate,offset*4))continue;
+   const x=offset%w,y=Math.floor(offset/w);
+   const owners=ranges.flatMap(([l,t,r,b],i)=>x>=l&&x<r&&y>=t&&y<b?[i]:[]);
+   if(!owners.length)return null;
+   for(const owner of owners)counts[owner]++;
+   owned[offset]=1;
+  }
+  if(counts.some(n=>n<20))return null;
+  return {ranges,check(){
+   const final=read(after);
+   for(const [l,t,r,b] of ranges)for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+    const at=y*w+x;
+    if(!different(candidate,final,at*4))continue;
+    if(y>=t+Math.ceil(3*viewport.scale))return false;
+    for(let v=Math.max(0,y-1);v<=Math.min(h-1,y+1);v++)
+     for(let u=Math.max(0,x-1);u<=Math.min(w-1,x+1);u++)
+      if(owned[v*w+u])return false;
+   }
+   return true;
+  }};
+ }catch{return null;}
+}

@@ -41,7 +41,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   d.pixels=new Uint8Array(cropWidth*cropHeight*4);
   return d;
  }
- let retainedInk=0,changed=0;
+ let retainedInk=0,changed=0,uniformExteriorComparisons=0,elidedBaselineBytes=0;
  const getRoi=({pixels},y)=>view(pixels.subarray((y-top)*cropWidth*4,(y-top+1)*cropWidth*4));
  async function render(i,visit){
   const {page,viewport}=planes[i];
@@ -84,7 +84,21 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  }
  function compareStripe(r,blank,verifyInterior,measure){
   return (rgba,y,h)=>{
-   const a=view(rgba),before=blank?null:root(0,y,width,h);
+   const a=view(rgba);
+   // Root uniformity was witnessed by a complete scan of its independent
+   // frame. Outside the target, checking every new word for exactly that
+   // constant is equivalent to allocating a fresh, uniform RGBA stripe.
+   const exterior=y+h<=top||y>=bottom;
+   const uniform=exterior?(blank?0xffffffff:archive.uniformWord(y/rows)):undefined;
+   if(uniform!==undefined){
+    if(measure&&!opaque(uniform))return false;
+    for(let i=0;i<a.length;i++)if(a[i]!==uniform)return false;
+    if(measure==='owned-retained'&&uniform!==0xffffffff)retainedInk+=a.length;
+    uniformExteriorComparisons++;
+    if(!blank)elidedBaselineBytes+=rgba.byteLength;
+    return true;
+   }
+   const before=blank?null:root(0,y,width,h);
    if(!blank&&!before)return false;
    const expected=before&&view(before);
    if(measure){
@@ -146,7 +160,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   }
   if(signal?.aborted||closed)return null;
   done=true;
-  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live}),
+  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes}),
    close(keepSource=false){close(keepSource===true&&ownership&&!signal?.aborted);signal?.removeEventListener('abort',cancel);}});
   proofs.set(capture,{mode,width,height,scale,binding,group:group.slice(),proof,active:()=>!closed&&!signal?.aborted});
   return capture;

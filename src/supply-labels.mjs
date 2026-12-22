@@ -130,6 +130,24 @@ export function readSupplyLabel(input,exactTerms){
  const counted=t.match(/^([•●]\s*\(\d{1,4}\)\s+)(.+)$/u);
  if(counted){
   const [,prefix,body]=counted;
+  // Keep the printed inch marker and measured length byte-for-byte.
+  // Only a known foam swab and the explicitly printed angle option qualify.
+  const sizedSwab=body.match(/^([A-Z]{2,8}\d[A-Z0-9]*(?:-[A-Z0-9]+){1,3})\s+(\d{1,3}(?:\.\d{1,3})?\s*["”″])\s+(UltraSOLV[®™]?[ \t]+Swabs?)( with angle)?$/iu);
+  if(sizedSwab){
+   const [,sku,length,identity,angled]=sizedSwab;
+   return prefix+sku+' '+length+' 無塵泡棉清潔棉棒（'+identity+(angled?'，斜角型':'')+'）';
+  }
+  // Outer count and printed inner package size are distinct: do not
+  // multiply, convert, or infer units; only named wipes and swabs qualify.
+  const pack=body.match(/^([A-Z]{2,8}\d[A-Z0-9]*(?:-[A-Z0-9]+){1,3})\s+(?:(\d{1,3}(?:\.\d{1,3})?\s*["”″])\s+)?(MiraWIPEs?|MiraSWABs?)([®™]?)(?:\s+(Wipers?|Swabs?))?(\s+\(\d{1,4}pc\))$/iu);
+  if(pack){
+   const [,sku,length,brand,mark,role,packageSize]=pack;
+   const isWipe=/^mirawipe/iu.test(brand);
+   if((!role||isWipe===/^wiper/iu.test(role))&&(!isWipe||!length)){
+    const name=description(brand+mark);
+    if(name)return prefix+sku+(length?' '+length:'')+' '+name+packageSize;
+   }
+  }
   if(/^rounded heads? for handle (?:w\/|with\s+)hook$/iu.test(body))
    return prefix+'握柄用圓頭（帶鉤面）';
   const foam=body.match(/^(UltraSOLV[®™]?) Foam sets? (?:w\/|with\s+)loop to attach to head$/iu);
@@ -284,6 +302,193 @@ function captionTarget(raw){
  if(inserted){const node=fixedPart(inserted[1]);if(node)return node+'邊緣的升降環嵌件（lift ring inserts）';}
  return null;
 }
+// Use only from a recognized figure-address path. A direction-caption and
+// an observed residue comparison are different source roles, not general
+// maintenance instructions. None of amount, liquid, speed or extra steps
+// may be inferred. Keep any printed brand and mark exactly as captured.
+// Illustrations only: pair a known tool with an exact pictured action and
+// object. Liquid preparation is not interchangeable with actual wiping.
+function readFigureWipeFamilies(t){
+ const sponge = String.raw`(UltraSOLV[®™]?) Sponge`, wiper=String.raw`(MiraWIPES?[®™]?)`;
+ const caption=re=>t.match(new RegExp('^'+re+'$','iu'));
+ const S=brand=>brand+' 無塵清潔海綿', W=brand=>brand+' 高纖無塵布';
+ const F=brand=>brand+' 泡棉擦拭片';
+ if(/^protect the wafer chuck with clean room wipes$/iu.test(t))return '用無塵室擦拭布保護晶圓吸盤。';
+ const chamber=caption(String.raw`(wipe|pre-wipe) chamber with `+sponge);
+ if(chamber)return (/^pre-/iu.test(chamber[1])?'先':'')+'用 '+S(chamber[2])+'擦拭 Chamber。';
+ const residue=caption(String.raw`wipe deposition with `+sponge);
+ if(residue)return '用 '+S(residue[1])+'擦除沉積物。';
+ const loosened=caption(String.raw`wiping the scrubbed area with a damp `+sponge+String.raw` to remove loosened residue`);
+ if(loosened)return '用沾濕的 '+S(loosened[1])+'擦拭刷洗過的區域，清除已鬆脫的殘留物。';
+ const preparing=caption(String.raw`lightly dampened `+sponge+String.raw` preparing to wipe chamber`);
+ if(preparing)return '準備用稍微沾濕的 '+S(preparing[1])+'擦拭 Chamber。';
+ const wiped=caption(String.raw`wiping the scrub areas using the `+sponge);
+ if(wiped)return '用 '+S(wiped[1])+'擦拭刷洗過的區域。';
+ const vat=caption(String.raw`wipe-down VAT valve using `+sponge);
+ if(vat)return '用 '+S(vat[1])+'擦拭 VAT 閥。';
+ const vatWiper=caption(wiper+String.raw` wiping VAT valve`);
+ if(vatWiper)return '用 '+W(vatWiper[1])+'擦拭 VAT 閥。';
+ const process=caption(String.raw`use the `+wiper+String.raw` Wiper to wipe out the process chamber`);
+ if(process)return '用 '+W(process[1])+'把製程 Chamber 擦拭乾淨。';
+ const first=caption(String.raw`saturate `+wiper+String.raw` with (IPA) for initial wipe down`);
+ if(first)return '讓 '+W(first[1])+'吸飽 '+first[2]+'，供第一輪擦拭使用。';
+ const last=caption(String.raw`taking remaining `+wiper+String.raw` and performing a final wipe procedure`);
+ if(last)return '取用剩下的 '+W(last[1])+'，進行最後一道擦拭。';
+ const wet=t.match(/^(applying fresh DI water to|dampen) (UltraSOLV[®™]?) foam wipe( in DI water)?$/iu);
+ if(wet&&/^applying/iu.test(wet[1])&&!wet[3])return '將新的去離子水加到 '+F(wet[2])+'上。';
+ if(wet&&/^dampen$/iu.test(wet[1])&&wet[3])return '用去離子水沾濕 '+F(wet[2])+'。';
+ const heater=caption(String.raw`wiping heater plate with (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? `+wiper+String.raw`) and alcohol`);
+ if(heater)return '用 '+W(heater[1])+'搭配酒精擦拭加熱板。';
+ const ports=t.match(/^use (UltraSOLV[®™]?) foam swabs? to wipe out deposition from manometer ports$/iu);
+ if(ports)return '用 '+ports[1]+' 泡棉清潔棉棒擦除壓力計接孔內的沉積物。';
+ const seals=caption(wiper+String.raw` with (IPA) wiping out seals`);
+ if(seals)return '用 '+W(seals[1])+'搭配 '+seals[2]+' 擦拭密封件。';
+ const tool=caption(String.raw`use `+wiper+String.raw` with (IPA) for final tool wipe down`);
+ if(tool)return '用 '+W(tool[1])+'搭配 '+tool[2]+'，對機台做最後一道擦拭。';
+ const lid=caption(String.raw`wipe entire chamber with (IPA) (?:&|and) `+wiper+String.raw` just prior to closing chamber lid`);
+ if(lid)return '即將關上 Chamber 上蓋前，用 '+lid[1]+' 搭配 '+W(lid[2])+'擦拭整個 Chamber。';
+ return null;
+}
+
+// Equipment-specific photo roles with closed, source-stated tools, liquids,
+// geometry and sequence. The repeated wear captions are content rules, not
+// replay of any previous page or document position.
+function readProcessFigureRoles(t){
+ const wipe=String.raw`(MiraWIPE[®™]?)`, withSource=String.raw`(?:w/\s*|with\s+)`;
+ const R=pattern=>t.match(new RegExp('^'+pattern+'$','iu'));
+ const W=brand=>brand+' 高纖無塵布', S=brand=>brand+' 無塵清潔海綿', C=brand=>brand+' 無塵清潔棉棒';
+ const coater=R(String.raw`wiping areas throughout (Cleantrack) Coater using `+wipe+' '+withSource+'Acetone');
+ if(coater)return '用 '+W(coater[2])+'搭配丙酮擦拭 '+coater[1]+' 塗佈機各處。';
+ const develop=R('clean off developer residue using '+wipe+' '+withSource+'DI water');
+ if(develop)return '用 '+W(develop[1])+'搭配去離子水，清除顯影劑殘留物。';
+ const bowl=R('developer residue on bowl assembly easily removed using '+wipe+' '+withSource+'DI water');
+ if(bowl)return '用 '+W(bowl[1])+'搭配去離子水，即可輕鬆清除杯槽組件上的顯影劑殘留物。';
+ const leftover=R('use '+wipe+' to wipe out remaining areas of developer module');
+ if(leftover)return '用 '+W(leftover[1])+'把顯影模組其餘區域擦乾淨。';
+ const panel=R(String.raw`use `+wipe+String.raw` to wipe top (?:&|and) back of developer module panel`);
+ if(panel)return '用 '+W(panel[1])+'擦拭顯影模組面板的上方與背面。';
+ const wear=t.match(/^(MiraWIPE[®™]?|Fab wiper) abrasion analysis after wiping surface with (\d{1,3}(?:\.\d{1,3})?) (?:&|and) (\d{1,3}(?:\.\d{1,3})?) Roughness Avg$/iu);
+ if(wear)return '用'+(/^fab wiper$/iu.test(wear[1])?'廠內擦拭布':' '+W(wear[1]))+'擦拭平均粗糙度為 '+wear[2]+' 與 '+wear[3]+' 的表面後，分析擦拭布的磨耗情形。';
+ const fold=R('fold '+wipe+' under (MiniMOP) head and rotate head to hold '+wipe+' in place');
+ if(fold&&fold[1]===fold[3])return '把 '+W(fold[1])+'折到 '+fold[2]+' 工具頭下方，再轉動工具頭固定布料。';
+ const fixed=R(wipe+' lightly dampened with (IPA) firmly in place on (MiniMOP) head');
+ if(fixed)return '用 '+fixed[2]+' 稍微沾濕的 '+W(fixed[1])+'已牢牢固定在 '+fixed[3]+' 工具頭上。';
+ const oven=R('(MiniMOP) '+withSource+wipe+' cleaning (TEL Cleantrack) (BakeOven)');
+ if(oven)return '用裝有 '+W(oven[2])+'的 '+oven[1]+' 清潔 '+oven[3]+' 烘烤爐（'+oven[4]+'）。';
+ const swab=t.match(/^lightly dampen (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? UltraSOLV[®™]?) swab with DI water$/iu);
+ if(swab)return '用去離子水稍微沾濕 '+C(swab[1])+'。';
+ const squeeze=R(String.raw`squeeze (UltraSOLV[®™]?) swab head with `+wipe+' to remove excess solvent');
+ if(squeeze)return '用 '+W(squeeze[2])+'擠壓 '+C(squeeze[1])+'頭，去除多餘溶劑。';
+ const stack=R('wipe (BakeOven) stack area in a top-down, back-front manner using '+wipe);
+ if(stack)return '用 '+W(stack[2])+'，由上往下、由後往前擦拭 '+stack[1]+' 烘烤爐的堆疊區域。';
+ const pair=t.match(/^dampen (UltraSOLV[®™]?) sponge and (Diamond ScrubPAD[®™]?) with DI(?: water)?$/iu);
+ if(pair)return '用去離子水沾濕 '+S(pair[1])+'與鑽石研磨墊（'+pair[2]+'）。';
+ const plate=t.match(/^(UltraSOLV[®™]?) sponge wiping chamber plate (?:&|and) wall$/iu);
+ if(plate)return '用 '+S(plate[1])+'擦拭 Chamber 的板件和內壁。';
+ const chuck=t.match(/^dampened (UltraSOLV[®™]?) sponge wiping e-chuck$/iu);
+ if(chuck)return '用沾濕的 '+S(chuck[1])+'擦拭靜電吸盤（e-chuck）。';
+ return null;
+}
+
+export function readComparisonFigureCaption(raw){
+ const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ const process=readProcessFigureRoles(t);
+ if(process)return process;
+ const wipe=readFigureWipeFamilies(t);
+ if(wipe)return wipe;
+ // Source-addressed photo descriptions. Keep observation vs. motion and
+ // water vs. IPA separate, and never infer a wet tool from a static label.
+ const sponge=t.match(/^(UltraSOLV[®™]?) sponge (wiped away loosened deposition|removing scrubbed deposition from e-chuck|pre-wiping the hot plate|wiping deposition from chamber)$/iu);
+ if(sponge){
+  const tool=sponge[1]+' 無塵清潔海綿';
+  const role=sponge[2].toLowerCase();
+  if(role==='wiped away loosened deposition')return '已用 '+tool+'擦掉鬆脫的沉積物。';
+  if(role==='removing scrubbed deposition from e-chuck')return '用 '+tool+'擦除靜電吸盤（e-chuck）上已刷鬆的沉積物。';
+  if(role==='pre-wiping the hot plate')return '用 '+tool+'先擦拭熱板。';
+  return '用 '+tool+'擦除 Chamber 內的沉積物。';
+ }
+ const swab=t.match(/^(UltraSOLV[®™]?) swabs? (cleaning stepper motor seals|wiping guide pins)$/iu);
+ if(swab)return '用 '+swab[1]+' 無塵清潔棉棒'+(swab[2].toLowerCase()==='wiping guide pins'?'擦拭導銷。':'清潔步進馬達的密封件。');
+ const immersed=t.match(/^((?:HT\d{4,8}(?:-\d+)? )?UltraSOLV[®™]?) sponge and ((?:Diamond )?ScrubPAD[®™]?) (in DI water|in container of DI water|into container of DI(?: water)?)$/iu);
+ if(immersed){
+  const pair=immersed[1]+' 無塵清潔海綿和 '+immersed[2]+(/^Diamond /iu.test(immersed[2])?' 鑽石研磨墊':' 研磨墊');
+  const role=immersed[3].toLowerCase();
+  if(role.startsWith('into '))return '將 '+pair+'放入盛有去離子水的容器。';
+  return (role==='in di water'?'放在去離子水中的 ':'放在盛有去離子水的容器中的 ')+pair+'。';
+ }
+ const aperture=t.match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraSWAB[®™]?) clearing out openings on heater plate$/iu);
+ if(aperture)return '用 '+aperture[1]+' 清潔棉棒清除加熱板開口內的殘留物。';
+ const final=t.match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraWIPE[®™]?) performing final wipe on all chamber parts$/iu);
+ if(final)return '用 '+final[1]+' 高纖無塵布最後擦拭一遍 Chamber 的所有零件。';
+ const alcohol=t.match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? (?:Foamtec International )?MiraWIPE[®™]?) with (IPA)$/iu);
+ if(alcohol)return '搭配 '+alcohol[2]+' 使用的 '+alcohol[1]+' 高纖無塵布。';
+ // Position, placing and a materials list are distinct caption roles.
+ // Preserve printed grit and volume exactly; the DI name is standardized.
+ const placeBath=t.match(/^placing (UltraSOLV[®™]?) sponge and ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) into DI water$/iu);
+ if(placeBath)return '把 '+placeBath[1]+' 無塵清潔海綿與 '+placeBath[2]+' 鑽石研磨墊（'+placeBath[3]+'）放入去離子水。';
+ const bathState=t.match(/^(ScrubPAD[®™]?) and (UltraSOLV[®™]?) sponge in container of DI(?: water)?$/iu);
+ if(bathState)return '放在盛有去離子水的容器中的 '+bathState[1]+' 研磨墊與 '+bathState[2]+' 無塵清潔海綿。';
+ const tools=t.match(/^(Foamtec) products (Diamond ScrubPADS?[®™]?), sponge (?:&|and) DI water$/iu);
+ if(tools)return tools[1]+' 產品：鑽石研磨墊（'+tools[2]+'）、海綿及去離子水。';
+ const timed=t.match(/^([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?), sponge (?:&|and) ((?:0\.\d{1,3}|[1-9]\d{0,3}(?:\.\d{1,3})?)\s+liters?) DI water Note Time:$/iu);
+ if(timed)return timed[1]+' 鑽石研磨墊（'+timed[2]+'）、海綿和去離子水（'+timed[3]+'）。記下時間：';
+ if(/^ensure chamber port areas are cleaned$/iu.test(t))return '確認 Chamber 各開口周圍已清潔。';
+ const window=t.match(/^(LAM (?:POLY|OXIDE) ETCH) (clean window assembly|window assembly being cleaned on wet bench)$/iu);
+ if(window)return /^clean window/iu.test(window[2])?'已清潔的 '+window[1]+' 視窗組件。':'在濕式清洗工作台上清洗 '+window[1]+' 的視窗組件。';
+ const along=t.match(/^pull (?:the )?(ScrubPAD[®™]?) across (?:(?:an?|the) )?(damp )?(UltraSOLV[®™]?) sponge$/iu);
+ if(along)return '把清潔研磨墊（'+along[1]+'）沿著'+(along[2]?'沾濕的 ':' ')+along[3]+' 無塵清潔海綿'+(along[2]?'表面':'的表面')+'拉過。';
+ const wiping=t.match(/^dampened (UltraSOLV[®™]?) sponge wiping off deposition$/iu);
+ if(wiping)return '用沾濕的無塵清潔海綿（'+wiping[1]+'）擦除沉積物。';
+ // Unloading an abrasive is removal of loaded residue, not detaching a
+ // part. The explicit receiving tool and the finished state are exclusive.
+ const transfer=t.match(/^unload(?:ing)? (Diamond ScrubPAD[®™]?) onto (UltraSOLV[®™]?) sponge$/iu);
+ if(transfer)return '把鑽石研磨墊（'+transfer[1]+'）上的沉積物轉到無塵清潔海綿（'+transfer[2]+'）上。';
+ const unloadSponge=t.match(/^unloading the (UltraSOLV[®™]?) sponge with DI(?: water)?$/iu);
+ if(unloadSponge)return '用去離子水清除 '+unloadSponge[1]+' 無塵清潔海綿上的沉積物。';
+ const unloadPen=t.match(/^unloading the (ScrubWRIGHT[®™]?) pen$/iu);
+ if(unloadPen)return '清除 '+unloadPen[1]+' 研磨筆上的沉積物。';
+ const dampPad=t.match(/^lightly dampen ([1-9]\d{1,3} Grit) (ScrubPAD[®™]?) (?:w\/\s*|with\s+)(IPA)$/iu);
+ if(dampPad)return '用 '+dampPad[3]+' 稍微沾濕 '+dampPad[1]+' '+dampPad[2]+' 研磨墊。';
+ const dampSponge=t.match(/^dampen (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? UltraSOLV[®™]?) sponge in DI(?: water)?$/iu);
+ if(dampSponge)return '用去離子水沾濕 '+dampSponge[1]+' 無塵清潔海綿。';
+ const addAlcohol=t.match(/^applying alcohol to (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraWIPE[®™]?)$/iu);
+ if(addAlcohol)return '將酒精加到 '+addAlcohol[1]+' 高纖無塵布上。';
+ const attached=t.match(/^(MiraWIPES?[®™]?) attached to (FT\d{3,8}) handle, soaked (?:w\/\s*|with\s+)(IPA)$/iu);
+ if(attached)return '裝在 '+attached[2]+' 握柄上、已浸透 '+attached[3]+' 的 '+attached[1]+' 高纖無塵布。';
+ const makerBath=t.match(/^(Foamtec International) products in small container of DI(?: water)?$/iu);
+ if(makerBath)return '放在盛有去離子水的小容器中的 '+makerBath[1]+' 產品。';
+ const fixtureWipe=t.match(/^(PT\d{4,8} FirmWIPE[®™]?) being (put into|pulled out of) place$/iu);
+ if(fixtureWipe)return '把 '+fixtureWipe[1]+(/^put/iu.test(fixtureWipe[2])?' 放到位置上。':' 從放置處抽出。');
+ // A fixed consumable/tool is only interchangeable within its own pictured
+ // operation. Never weaken decontamination targets or infer more liquid.
+ const pump=t.match(/^use the (MiraSWABS?[®™]?) to clean residue from holes in pump plate$/iu);
+ if(pump)return '用 '+pump[1]+' 超細纖維無塵清潔棉棒清除泵浦板孔內的殘留物。';
+ const film=t.match(/^saturated (MiraSWABS?[®™]?) removing film from hard to reach areas throughout hot plate$/iu);
+ if(film)return '用浸透的 '+film[1]+' 超細纖維無塵清潔棉棒清除熱板各處不易碰到的薄膜。';
+ const dome=t.match(/^(ScrubPAD[®™]?) and (UltraSOLV[®™]?) sponge cleaning HDP dome$/iu);
+ if(dome)return '用 '+dome[1]+' 研磨墊和 '+dome[2]+' 無塵清潔海綿清潔 HDP 圓頂。';
+ const corners=t.match(/^clean tight corners and edges using the (Diamond ScrubTIP[®™]?)$/iu);
+ if(corners)return '用鑽石研磨頭（'+corners[1]+'）清潔狹窄的角落和邊緣。';
+ const removable=t.match(/^use (ScrubPAD[®™]?) to clean removable parts$/iu);
+ if(removable)return '用 '+removable[1]+' 研磨墊清潔可拆卸的零件。';
+ const fold=t.match(/^fold (Diamond ScrubPAD[®™]?) over and scrub a small area$/iu);
+ if(fold)return '把鑽石研磨墊（'+fold[1]+'）折起，再刷洗一小塊區域。';
+ const liner=t.match(/^lightly dampened ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) scrubbing chamber liner; keep slightly moist with DI water$/iu);
+ if(liner)return '用稍微沾濕的 '+liner[1]+' 鑽石研磨墊（'+liner[2]+'）刷洗 Chamber 內襯；用去離子水保持微濕。';
+ const pen=t.match(/^(FTPEN-\d{1,2}) scrubbing hard to reach areas and tight corners$/iu);
+ if(pen)return '用 '+pen[1]+' 刷洗不易碰到的區域和狹窄角落。';
+ const valve=t.match(/^scrub down into the VAT valve using the (Diamond ScrubPAD[®™]?)$/iu);
+ if(valve)return '用鑽石研磨墊（'+valve[1]+'）往下刷洗 VAT 閥內部。';
+ const polish=t.match(/^use ([1-9]\d{1,3} Grit) (Diamond ScrubTIPS?[®™]?) to polish o-ring grooves$/iu);
+ if(polish)return '用 '+polish[1]+' 鑽石研磨頭（'+polish[2]+'）拋磨 O 形環溝槽。';
+ const groove=t.match(/^use (UltraSOLV[®™]?) swabs? for o-ring grooves$/iu);
+ if(groove)return '用 '+groove[1]+' 無塵清潔棉棒清潔 O 形環溝槽。';
+ const clean=t.match(/^clean (?:&|and) unloaded (Diamond ScrubPAD[®™]?)$/iu);
+ if(clean)return '乾淨且已去除沉積物的鑽石研磨墊（'+clean[1]+'）。';
+ const observation=t.match(/^what the (MiraWIPE[®™]?) was able to remove,? after the standard fab wiper$/iu);
+ if(observation)return '先用現場標準擦拭布擦過後，再用高纖無塵布（'+observation[1]+'）去除的殘留物。';
+ return null;
+}
 export function readCleaningCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
  // The abrasiveness comparison is a grit rating, not plant/agricultural
@@ -310,6 +515,15 @@ export function readCleaningCaption(raw){
    /^oxide /iu.test(part)?'氧化物蝕刻 Chamber':'Chamber 內襯';
   return '圖示為用'+(lightly?'稍微':'')+'沾濕的無塵清潔海綿（'+brand+'）'+(initial?'第一次':'')+'擦拭'+(target.startsWith('Chamber')?' ':'')+target+'。';
  }
+ // A measured-bath photo caption describes the pictured state; it does
+ // not instruct the reader to immerse, rinse, or scrub anything.
+ const bathCaption=t.match(/^(?:(\d{1,4}) grit )?diamond (ScrubPAD[®™]?) (?:&|and) (?:(UltraSOLV[®™]?) )?sponge in (\d{1,4}(?:\.\d{1,3})?)\s*(?:-\s*)?liters? DI water$/iu);
+ if(bathCaption){
+  const [,grit,pad,brand,volume]=bathCaption;
+  return volume+' 公升去離子水中的'+(grit?' '+grit+' 號':'')+'鑽石研磨墊（'+pad+'）和'+(brand?'無塵清潔海綿（'+brand+'）':'海綿')+'。';
+ }
+ const dampPad=t.match(/^(lightly )?dampened (\d{1,4}) grit diamond (ScrubPAD[®™]?)$/iu);
+ if(dampPad)return (dampPad[1]?'稍微':'')+'沾濕的 '+dampPad[2]+' 號鑽石研磨墊（'+dampPad[3]+'）。';
  // Use the verified lexical role 晶圓夾盤 (wafer chuck), not a wafer
  // carrier or an assumed vacuum mechanism. DI water and gentle/light
  // qualifiers must each be explicit; no other cleaning action is inferred.
@@ -519,6 +733,22 @@ export function findCaptionSpace(anchor,occupied,page,height=20){
 // translation terms only. Never substitute a different chemical or tool.
 export function renderCleaningGrammar(input){
  const t=input.trim().replace(/\.$/u,'');
+ // Three explicit late-maintenance roles. The maker names and printed
+ // supply codes are literals; do not infer other liquids, scopes or order.
+ const grooves=t.match(/^dampen the remaining (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraSWABS?[®™]?) with (IPA) and proceed to wipe out all remaining o-rings? grooves$/iu);
+ if(grooves)return '用 '+grooves[2]+' 沾濕剩下的 '+grooves[1]+' 超細纖維無塵清潔棉棒，再擦拭所有剩餘的 O 形環溝槽。';
+ const recommend=t.match(/^recommend removing and replacing all o-rings throughout (LAM (?:POLY|OXIDE) ETCH Chamber)$/iu);
+ if(recommend)return '建議拆下並更換 '+recommend[1]+' 內的所有 O 形環。';
+ const reassembly=t.match(/^when finished with complete chamber wipe down, use the remaining (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraWIPES?[®™]?) and wipe down all parts being placed back into chamber$/iu);
+ if(reassembly)return '擦拭完整個 Chamber 後，用剩下的 '+reassembly[1]+' 高纖無塵布擦拭所有要裝回 Chamber 的零件。';
+ const wet=t.match(/^take all the (LAM (?:POLY|OXIDE) ETCH) parts that are to be cleaned into (Parts Clean Shop) and, using the same technique as described above, proceed to take second (HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) and perform a wet scrub on all parts to be placed back into chamber \(See Fig(?:ure)?s?\.? (\d{1,3}[a-z]?(?:\s*(?:,|&|and)\s*\d{1,3}[a-z]?){1,4})\)$/iu);
+ if(wet){
+  const [,process,shop,code,grit,pad,figures]=wet;
+  return '將所有需要清洗的 '+process+' 零件送到零件清洗區（'+shop+'）。沿用上述方法，取第二片 '+code+' '+grit+' 鑽石研磨墊（'+pad+'），濕刷所有要裝回 Chamber 的零件（見圖 '+figures.split(/\s*(?:,|&|and)\s*/iu).join('、')+'）。';
+ }
+ const restart=t.match(/^ensure to use additional (MiraWIPES?[®™]?) with (IPA) and wipe down all parts being placed back into (LAM (?:POLY|OXIDE) ETCH Chamber)\. using (LAM)[’']s safety guidelines and procedures bring (LAM (?:POLY|OXIDE) ETCH Chamber) back up to production$/iu);
+ if(restart&&restart[3].toLowerCase()===restart[5].toLowerCase())
+  return '要裝回 '+restart[3]+' 的零件，務必加用 '+restart[1]+' 高纖無塵布搭配 '+restart[2]+'，全部擦拭一遍。再依照 '+restart[4]+' 的安全規範和程序復機，使 '+restart[5]+' 恢復生產。';
  const partNames={'electrode':'電極','outer electrode':'外電極','inner electrode':'內電極','graphite electrode':'石墨電極',shield:'遮罩','lift ring':'升降環'};
  const fluidNames={'di water':'去離子水',upw:'超純水',ipa:'異丙醇（IPA）'};
  // This clause can be a complete PDF list item without a final period.

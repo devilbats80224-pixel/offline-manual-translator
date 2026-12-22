@@ -30,6 +30,27 @@ test('font resources and excluded effects remain fail closed',async()=>{
  assert.equal(await readNativePageResourceWitness({...y,expectedDecodedSha:sha(withState)}),null);
  assert.ok(z);
 });
+test('dictionary role supports omitted ExtGState Type but still rejects any untyped effects',async()=>{
+ const x=await inputs();
+ const text=x.text.replace('BT ','/Neutral gs BT ');
+ x.document.context.assign(x.ref,x.document.context.flateStream(text));
+ const p=x.document.getPage(0);
+ const props={OPM:1,OP:false,op:false,SA:false,SM:1};
+ const state=x.document.context.obj(props);
+ p.node.Resources().set(N('ExtGState'),x.document.context.obj({Neutral:x.document.context.register(state)}));
+ const request={...x,expectedDecodedSha:sha(text)};
+ assert.deepEqual((await readNativePageResourceWitness(request))?.graphics.extStates['/Neutral'],
+  {...props,Type:'ExtGState'});
+ for(const [key,value] of [['Type',N('Font')],['ca',x.document.context.obj(.5)],['OP',x.document.context.obj(true)],['OPM',x.document.context.obj(0)]]){
+  state.set(N(key),value);
+  assert.equal(await readNativePageResourceWitness(request),null,key);
+  if(Object.hasOwn(props,key))state.set(N(key),x.document.context.obj(props[key]));
+  else state.delete(N(key));
+ }
+ state.delete(N('op'));
+ assert.equal(await readNativePageResourceWitness(request),null,'all rendering fields remain mandatory');
+});
+
 function group(text=raw){return {streamRef:'8 0 R',receipt:{sha256:sha(text),spans:[{offset:text.indexOf('(ZX4180) Tj'),length:'(ZX4180) Tj'.length}],sourceRect:[19,77,140,96]},native:[{operatorOrdinal:0,glyphText:'ZX4180'}]};}
 function vector(extra=[]){return {
  marks:[{box:[20,78,50,78.5],ink:'#0070c0',pathIndex:15,boundSku:{pathIndex:15,baseY:80,code:'ZX4180'}},...extra],
@@ -47,6 +68,24 @@ test('duplicate raw vectors, renderer paths, or another owner cannot be guessed'
  assert.equal(await deriveNativeUnderlineWitness({decodedBytes:Buffer.from(raw),provenance:group(),...vector(vector().marks)}),null);
  const other=group();other.native[0].glyphText='WRONG';
  assert.equal(await deriveNativeUnderlineWitness({decodedBytes:Buffer.from(raw),provenance:other,...vector()}),null);
+});
+
+test('one declared trailing PDF line ending may be removed but not repeated or binary junk, or bad checksums',async()=>{
+ const x=await inputs();
+ const encoded=x.document.context.lookup(x.ref).getContents();
+ for(const [label,tail,valid] of [['LF',[10],true],['CRLF',[13,10],true],['CR',[13],true],
+  ['two line endings',[10,10],false],['embedded non-EOL',[0,10],false],['binary',[255],false]]){
+  const stream=x.document.context.stream(Uint8Array.from([...encoded,...tail]),{Filter:'FlateDecode',Length:encoded.length+tail.length});
+  x.document.context.assign(x.ref,stream);
+  assert.equal(Boolean(await readNativePageResourceWitness(x)),valid,label);
+ }
+ const damaged=encoded.slice();damaged[damaged.length-1]^=1;
+ x.document.context.assign(x.ref,x.document.context.stream(Uint8Array.from([...damaged,10]),{Filter:'FlateDecode',Length:damaged.length+1}));
+ assert.equal(await readNativePageResourceWitness(x),null,'the bounded retrial must validate the zlib checksum');
+ const badLength=x.document.context.stream(Uint8Array.from([...encoded,10]),{Filter:'FlateDecode'});
+ badLength.dict.set(N('Length'),x.document.context.obj(encoded.length));
+ x.document.context.assign(x.ref,badLength);
+ assert.equal(await readNativePageResourceWitness(x),null,'declared length must cover the actual original bytes');
 });
 
 test('ordinary over-budget decoded content is rejected without accepting a partial read',async()=>{
@@ -79,4 +118,27 @@ test('real synthetic renderer only binds the exact blue underline to the precedi
    x+' 78 '+(r-x)+' .5 re f');
   assert.equal(await deriveNativeUnderlineWitness({decodedBytes:rsrc.decodedBytes,provenance,marks,nativeShows:nativeShows.slice(1)}),null);
  }finally{await q.destroy();}
+});
+
+test('opt-in ordered witness pins exact bytes and owners, and rejects cross-stream or shared operations',async()=>{
+ const d=await PDFDocument.create(),p=d.addPage([200,140]),f=await d.embedFont(StandardFonts.Courier);
+ d.addPage([200,140]);
+ p.node.setFontDictionary(N('Courier'),f.ref);
+ const chunks=['BT /Courier 12 Tf 1 0 0 1 20 80 Tm ','(TEST) Tj ET\n'];
+ const refs=chunks.map(text=>d.context.register(d.context.flateStream(text)));
+ p.node.set(N('Contents'),d.context.obj(refs));
+ const loaded=await PDFDocument.load(await d.save({useObjectStreams:false})),[reopened,another]=loaded.getPages();
+ const args={document:loaded,pageNumber:1,expectedDecodedSha:sha(chunks.join('')),ordered:true};
+ const result=await readNativePageResourceWitness(args);
+ assert.deepEqual(result?.streams,refs.map((ref,i)=>({ref:String(ref),offset:i?chunks[0].length:0,length:chunks[i].length,decodedSha:sha(chunks[i])})));
+ assert.deepEqual(result?.ownerOf(chunks[0].length,'(TEST) Tj'.length),{ref:String(refs[1]),offset:0,length:'(TEST) Tj'.length,decodedSha:sha(chunks[1])});
+ assert.equal(result?.ownerOf(chunks[0].length-1,2),null);
+ assert.equal(await readNativePageResourceWitness({...args,ordered:false}),null,'legacy single-stream pipeline must not receive a multi-stream result');
+ reopened.node.set(N('Contents'),loaded.context.obj(refs.toReversed()));
+ assert.equal(await readNativePageResourceWitness(args),null,'changing order invalidates the aggregate digest');
+ reopened.node.set(N('Contents'),loaded.context.obj([refs[0],refs[0],refs[1]]));
+ assert.equal(await readNativePageResourceWitness({...args,expectedDecodedSha:undefined}),null,'duplicate references are not unique ownership');
+ reopened.node.set(N('Contents'),loaded.context.obj(refs));
+ another.node.set(N('Contents'),refs[1]);
+ assert.equal(await readNativePageResourceWitness(args),null,'operator content shared with a neighbor page is not owned');
 });

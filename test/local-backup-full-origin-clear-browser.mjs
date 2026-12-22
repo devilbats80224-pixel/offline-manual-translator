@@ -39,6 +39,10 @@ async function launch(){
 async function phase(mode,op){return page.evaluate(async ({token,mode,op})=>{
  const {openDocumentHistory}=await import('/src/document-history.mjs');
  const {makeLocalBackup,selectBackupRestore,flushFolderRemovals}=await import('/src/local-document-backup.mjs');
+ const {createDurableMemory,indexedMemoryIO}=await import('/src/local-durable-memory.mjs');
+ const {readCorrections,serializeCorrections}=await import('/src/translation-memory.mjs');
+ const makeMemory=()=>createDurableMemory({move:indexedMemoryIO(indexedDB),seed:()=>({}),validate:x=>({
+  automatic:'',glossary:'',corrections:x?.corrections?serializeCorrections(readCorrections(x.corrections)):''})});
  const h=await openDocumentHistory({dbName:'paperflow-proof-'+mode}),key=n=>n.toString(16).padStart(64,'0');
  const endpoint=n=>'/'+token+'/'+mode+'/fixture/'+n;
  const disk={kind:'directory',name:'fixture-only',getFileHandle:async (n,{create}={})=>{
@@ -52,7 +56,19 @@ async function phase(mode,op){return page.evaluate(async ({token,mode,op})=>{
   if(op==='seed'){
    const {generation}=await h.snapshot();await backup.initialize();
    for(let n=1;n<=2;n++)await h.save({key:key(n),fileDigest:key(n+100),recipe:key(n+200),name:'Synthetic '+n+'.pdf',type:'pdf',completed:true,status:'approved',body:[{label:'Page 1',lines:['PRIVATE ORIGINAL SENTINEL'],result:['合成譯文 '+n]}],images:[],layout:[]},{generation});
-   const initial=await backup.save({epoch:0,documents:await h.exportForBackup()});
+   let terms=null;
+   if(mode==='before'){
+    const memory=makeMemory(),edition=key(10);
+    await memory.start();
+    const slot={scope:'fab:document-'+edition,source:'Fig 81b: Unloading Diamond ScrubPAD™ onto UltraSOLV® Sponge',
+     translation:'圖 81b：合成驗證句，保留 Diamond ScrubPAD™ 和 UltraSOLV®。',
+     association:{version:1,state:'owner-approved',edition,page:1,rotation:0,role:'figure',unitSha:key(11),approvalSha:key(12),
+      boxes:[[20,151,190,10]],neighbors:[key(13),null]}};
+    terms=await memory.save({corrections:JSON.stringify({schema:'paperflow-corrections-v1',items:[],reviewedSlots:[slot]})});
+    // The actual save result is reread from IndexedDB, not a synthetic durable adapter.
+    terms=await makeMemory().start();
+   }
+   const initial=await backup.save({epoch:0,documents:await h.exportForBackup(),terms});
    const remote=await backup.load();await h.remove(key(2),{generation,backupFolderId:remote.folderId});
    localStorage.setItem('full-clear-proof','present');
    const root=await navigator.storage.getDirectory();await root.getFileHandle('opfs-clear-proof',{create:true});
@@ -72,10 +88,20 @@ async function phase(mode,op){return page.evaluate(async ({token,mode,op})=>{
    const inventory=await backup.load();
    const beforeChoice=(await h.snapshot()).documents.length;
    let blocked=false;try{selectBackupRestore(inventory,inventory,{keys:[key(1)],acknowledged:false});}catch(e){blocked=e.name==='DataError';}
-   const selected=selectBackupRestore(inventory,await backup.load(),{keys:[key(1)],acknowledged:true});
+   const selected=selectBackupRestore(inventory,await backup.load(),{keys:[key(1)],acknowledged:true,includeTerms:mode==='before'});
+   let reviewedRestored=0;
+   if(mode==='before'){
+    const memory=makeMemory();
+    if((await memory.start()).data.corrections||!selected.terms||!await memory.restoreIfEmpty(selected.terms))
+     throw Error('Fresh browser did not accept explicitly selected folder terms');
+    const restored=JSON.parse((await makeMemory().start()).data.corrections);
+    if(restored.items.length!==0||restored.reviewedSlots?.[0]?.association?.boxes[0][1]!==151)
+     throw Error('Physical folder restore lost source-bound reviewedSlots or downgraded them to ordinary corrections');
+    reviewedRestored=restored.reviewedSlots.length;
+   }
    applied=await h.restoreFromBackup(selected.documents,{generation});
    const after=await h.snapshot();
-   return {beforeRestore,beforeChoice,opfsGone,localGone,inventory:inventory.documents.length,blocked,applied:applied.restored,count:after.documents.length,first:(await h.read(key(1))).sections[0].result[0],second:await h.read(key(2))};
+   return {reviewedRestored,beforeRestore,beforeChoice,opfsGone,localGone,inventory:inventory.documents.length,blocked,applied:applied.restored,count:after.documents.length,first:(await h.read(key(1))).sections[0].result[0],second:await h.read(key(2))};
   }
  }finally{h.close();}
 },{token,mode,op});}
@@ -92,9 +118,9 @@ try{
  const c=await ctx.newCDPSession(page);
  await c.send('Storage.clearDataForOrigin',{origin,storageTypes:'all'});await page.reload();
  // Both sites share the isolated origin. Initial reading of the OPFS sentinel must fail in both tests.
- const expected={beforeRestore:0,beforeChoice:0,opfsGone:true,localGone:true,inventory:1,blocked:true,applied:1,count:1,first:'合成譯文 1',second:null};
+ const expected={reviewedRestored:1,beforeRestore:0,beforeChoice:0,opfsGone:true,localGone:true,inventory:1,blocked:true,applied:1,count:1,first:'合成譯文 1',second:null};
  const before=await phase('before','after'),after=await phase('after','after');
- assert.deepEqual(before,expected);assert.deepEqual(after,{...expected,inventory:2});
+ assert.deepEqual(before,expected);assert.deepEqual(after,{...expected,inventory:2,reviewedRestored:0});
  assert.deepEqual(await manifest(),hashes);assert.deepEqual(outside,[]);
  console.log(JSON.stringify({version,originReset:'Storage.clearDataForOrigin(all)',actualPhysicalBackupFiles:4,hashesUnchanged:hashes,userChooser:false,adapter:'test-only loopback physical file I/O',flushBeforeReset:before,resetBeforeFlush:after,externalRequests:0},null,2));
 }finally{await ctx?.close();server.close();await rm(profile,{recursive:true,force:true});await rm(dir,{recursive:true,force:true});}

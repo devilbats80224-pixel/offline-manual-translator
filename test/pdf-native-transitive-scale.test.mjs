@@ -10,19 +10,20 @@ const canvasSource=(...paint)=>(x,y,w,h)=>{
  for(const [a,b,c] of paint)if(a>=x&&a<x+w&&b>=y&&b<y+h)data.set(c,4*((b-y)*w+a-x));
  return data;
 };
-function setup({mode='ownership',bad}={}){
+function setup({mode='ownership',bad,uniform=false}={}){
  let live=0,peak=0,cleared=0;
  function createCanvas(w,h){
   live++;peak=Math.max(live,peak);
   return {width:w,get height(){return h;},set height(v){if(h!==1&&v===1){live--;cleared++;}h=v;},
    getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}};
  }
- const o=canvasSource([3,35,old],[0,0,foreign],[7,37,foreign]);
+ const siblings=uniform?[[7,37,foreign]]:[[0,0,foreign],[7,37,foreign]];
+ const o=canvasSource([3,35,old],...siblings);
  const own=canvasSource([3,35,old],...(bad==='owned-outside'?[[0,1,old]]:[]));
- const retained=canvasSource([0,0,foreign],[7,37,foreign],...(bad==='retained-outside'?[[0,1,old]]:[]));
- const omitted=canvasSource([0,0,foreign],[7,37,foreign],...(bad==='omitted-inside'?[[4,32,old]]:[]));
- const visual=canvasSource([4,33,chinese],[0,0,foreign],[7,37,foreign],...(bad==='visual-outside'?[[0,1,old]]:[]));
- const final=canvasSource([4,33,chinese],[0,0,foreign],[7,37,foreign],...(bad==='final-inside'?[[6,31,old]]:[]));
+ const retained=canvasSource(...siblings,...(bad==='retained-outside'?[[0,1,old]]:[]));
+ const omitted=canvasSource(...siblings,...(bad==='omitted-inside'?[[4,32,old]]:[]),...(bad==='omitted-outside'?[[0,1,old]]:[]));
+ const visual=canvasSource([4,33,chinese],...siblings,...(bad==='visual-outside'?[[0,1,old]]:[]));
+ const final=canvasSource([4,33,chinese],...siblings,...(bad==='final-inside'?[[6,31,old]]:[]));
  const set=mode==='ownership'?[o,own,omitted,retained]:[o,visual,final];
  const planes=set.map(paint=>({viewport:{width,height},page:{render({canvas}){canvas.paint=paint;return {promise:Promise.resolve()};}}}));
  return {planes,set,mode,binding,scale,createCanvas,metrics:()=>({live,peak,cleared})};
@@ -122,4 +123,21 @@ test('low-scale leases never evict a higher-scale idle when a lower one can sati
  assert.equal(cache.take(meta(1,'final')),null);
  const kept=cache.take(meta(5,'final'));assert.ok(kept);
  kept.close();scratch();cache.close();assert.equal(cache.budget.stats().bytes,0);
+});
+
+test('uniform stripes compare every captured external pixel without materializing redundant source RGBA',async()=>{
+ const s=setup({mode:'ownership',uniform:true});
+ const proofGroup=[1,33,8,39];
+ const cap=await captureNativeTransitiveScale({...s,width,height,group:proofGroup});
+ assert.ok(cap);
+ const stats=cap.stats();
+ assert.ok(stats.uniformExteriorComparisons>=1);
+ assert.ok(stats.elidedBaselineBytes>=width*4);
+ const [root,owned,omitted,retained]=cap.readers;
+ assert.equal(root(0,0,width,1).length,width*4);
+ assert.deepEqual(omitted(0,0,width,1),retained(0,0,width,1));
+ assert.equal(owned(0,0,width,1).length,width*4);
+ cap.close();
+ const wrong=setup({mode:'ownership',bad:'omitted-outside',uniform:true});
+ assert.equal(await captureNativeTransitiveScale({...wrong,width,height,group:proofGroup}),null,'outside ink still fails on a uniform source stripe');
 });

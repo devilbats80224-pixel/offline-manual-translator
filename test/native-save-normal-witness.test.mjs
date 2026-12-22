@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {normalSavePhaseTag,recordNormalSavePhases,readNormalSavePhase,normalSaveDispatchPhases} from '../src/pdf-native-normal-witness.mjs';
+
+test('normal native worker phase witness emits only unique allowlisted phase and clock fields',()=>{
+ let at=1_700_000_000_000;
+ const emitted=[],observe=recordNormalSavePhases({clock:()=>at++,emit:(tag,raw)=>emitted.push([tag,JSON.parse(raw)])});
+ observe('request-delivered');
+ observe('unrecognized-source-detail');
+ observe('request-delivered');
+ observe('source-bound');
+ observe('reply-attempt');
+ assert.deepEqual(emitted.map(([tag])=>tag),Array(3).fill(normalSavePhaseTag));
+ assert.deepEqual(normalSaveDispatchPhases(emitted.map(([,v])=>v),{origin:1_699_999_999_988,matchedSentAt:10}),[
+  {phase:'request-delivered',dispatchRelativeMs:2},{phase:'source-bound',dispatchRelativeMs:3},{phase:'reply-attempt',dispatchRelativeMs:4},
+ ]);
+ assert.equal(readNormalSavePhase({phase:'source-bound',at,privateContent:'leave out'}),null);
+ assert.equal(readNormalSavePhase({phase:'source-bound',at:123}),null);
+ assert.deepEqual(normalSaveDispatchPhases(emitted.map(([,v])=>v),{origin:at,matchedSentAt:9999}),[]);
+ assert.doesNotThrow(()=>recordNormalSavePhases({clock:()=>at,emit:()=>{throw Error('no logger');}})('reply-attempt'));
+ assert.doesNotThrow(()=>recordNormalSavePhases()('reply-enqueued'));
+});
+
+test('normal same-worker CI witness is fixture-scoped and not an alternative to the exact private-port result',()=>{
+ const harness=readFileSync(new URL('./native-worker-normal-package-browser.mjs',import.meta.url),'utf8');
+ assert.match(harness,/m\?\.kind==='review'&&m\.sourceSha===fixtureSha/u);
+ assert.match(harness,/matched&&phaseTrace\?\{\.\.\.m,normalSaveSyntheticPhaseTrace:true\}:m/u);
+ assert.match(harness,/phaseTrace:trace&&!workerClock&&accept/u);
+ assert.match(harness,/assert\.equal\(text\.includes\(compact\(localizedA\)\),accept\)/u);
+ assert.match(harness,/sameWorkerPhases:normalSaveDispatchPhases/u);
+ const worker=readFileSync(new URL('../src/pdf-native-worker.mjs',import.meta.url),'utf8');
+ assert.match(worker,/data\.kind==='review'&&data\.normalSaveSyntheticPhaseTrace===true/u);
+ assert.match(worker,/note\?\.\('reply-attempt'\);\s+reply\(\{kind:'reviewed'[\s\S]+?note\?\.\('reply-enqueued'\)/u);
+});
+
+test('only byte-free bootstrap witness can precede the same job dispatch',()=>{
+ const origin=1_700_000_000_000,matchedSentAt=2000;
+ assert.deepEqual(normalSaveDispatchPhases([
+  {phase:'bundle-ready',at:origin+500},
+  {phase:'request-delivered',at:origin+500},
+  {phase:'request-delivered',at:origin+2005},
+ ],{origin,matchedSentAt}),[
+  {phase:'bundle-ready',dispatchRelativeMs:-1500},{phase:'request-delivered',dispatchRelativeMs:5},
+ ]);
+});

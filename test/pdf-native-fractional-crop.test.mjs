@@ -120,3 +120,39 @@ test('missing canvas attributes require real opaque same-canvas controls and nev
  for(const mode of ['composition','foreign','readback-alpha','nonwhite-paper','partial-invalid','partial-bad-paper','partial-bad-readback'])
   assert.equal(await reopenVerifiedFractionalOriginal({...input,createCanvas:withoutAttributes(mode)}),null,mode);
 });
+
+test('an independently reopened host original is owned by one source/page/scope/renderer/deadline only',async()=>{
+ const api=await import('../src/pdf-native-fractional-crop.mjs');
+ const pdf=await PDFDocument.create();pdf.addPage([612,792]).drawRectangle({x:60,y:583,width:33,height:13});
+ const source=await pdf.save(),sourceSha=await sha(source);
+ const deadline=new AbortController();let opens=0,rasters=0;
+ const open=data=>{opens++;return getDocument({data,isEvalSupported:false});};
+ const input={source,sourceSha,pageNumber:1,pageCount:1,scope:[50,570,130,612],open,createCanvas,signal:deadline.signal,fullOnMismatch:true,
+  onCanvas:n=>{if(n===1)rasters++;}};
+ // Both historic call sites independently invoked this same proof with
+ // the same source, full/short settings, local opener and renderer. Put
+ // that exact duplicate operation on the counter, not just a mock absent API.
+ const oldA=await api.reopenVerifiedFractionalOriginal(input);
+ const oldB=await api.reopenVerifiedFractionalOriginal(input);
+ assert.deepEqual(oldA.rgba,oldB.rgba);
+ assert.deepEqual([opens,rasters],[2,4],'old host gate and fractional ownership each reopen and render');
+ opens=rasters=0;
+ const first=await api.reopenVerifiedFractionalOriginal({...input,captureHostWitness:true});
+ assert.ok(first?.hostWitness,'exact independent original must issue an opaque reusable host witness');
+ assert.deepEqual([opens,rasters],[1,2],'full and short pixels must both still be checked');
+ assert.equal(api.takeFractionalHostOriginal({...first.hostWitness},input),null);
+ for(const other of [
+  {...input,sourceSha:'0'.repeat(64)},{...input,pageNumber:2},{...input,pageCount:2},{...input,scope:[50,570,131,612]},
+  {...input,open:data=>open(data)},{...input,createCanvas:(w,h)=>createCanvas(w,h)},{...input,signal:new AbortController().signal},
+ ])assert.equal(api.takeFractionalHostOriginal(first.hostWitness,other),null);
+ const intact=first.rgba.slice();
+ first.rgba.fill(23);
+ const once=api.takeFractionalHostOriginal(first.hostWitness,input);
+ assert.ok(once);assert.deepEqual(once.rgba,intact);assert.deepEqual(once.authoritative,intact);
+ assert.deepEqual([opens,rasters],[1,2],'release no duplicate original rendering for the same job');
+ assert.equal(api.takeFractionalHostOriginal(first.hostWitness,input),null);
+ const later=await api.reopenVerifiedFractionalOriginal({...input,captureHostWitness:true});
+ deadline.abort();
+ assert.equal(api.takeFractionalHostOriginal(later.hostWitness,input),null);
+ assert.equal(await api.reopenVerifiedFractionalOriginal({...input,captureHostWitness:true}),null);
+});

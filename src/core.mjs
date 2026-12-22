@@ -17,7 +17,7 @@ import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraf
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
-import {readSupplyLabel,readCleaningCaption,renderCleaningGrammar} from './supply-labels.mjs';
+import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {readNarrativeZh,readSharedConsumableOutcome,verifiedConsumablePhaseDescription} from './narrative-zh.mjs';
 import {readProcedureZh,readCassetteFeedLimit,isCassetteFeedLimitStatement,readWaferTransferAfter} from './procedure-zh.mjs';
@@ -112,6 +112,7 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  const hotPlate=t.match(/^Lam\s+2300\s+Exelan\s+Flex\s+(Oxide\s+Etch\s+)?Hot\s+Plate(?:\s+(PM\s+Procedure)(\s*\(Cont[’']?d\))?)?\s*(:)?$/iu);
  if(hotPlate)return 'Lam 2300 Exelan Flex '+(hotPlate[1]?'氧化物蝕刻':'')+'加熱盤（Hot Plate）'+(hotPlate[2]?'預防保養流程':'')+(hotPlate[3]?'（續）':'')+(hotPlate[4]?'：':'');
  if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+\d{6,8}\.docx$/iu.test(t))return t;
+ if(maintenanceContext&&/^LAM [1-9]\d{2,3} (?:POLY|OXIDE) ETCH Wet Scrub PM \d{6,8}\.docx$/iu.test(t))return text;
  if(/^Hot\s+Plate$/iu.test(t))return '加熱盤（Hot Plate）';
  if(/^Completed Hot Plate PM$/iu.test(t))return '加熱盤（Hot Plate）保養完成';
  if(/^Completed Process Chamber PM$/iu.test(t))return '製程腔室（Process Chamber）保養完成';
@@ -282,6 +283,34 @@ function sourceBoundPtxCaption(source,digest,page,nativePageLines){
      !nativePageLines.some(x=>/^Fig\s+3:\s*Unloaded ScrubPAD$/iu.test(x.trim())))return null;
   return {text:'圖 1：沾有濕沉積物的研磨墊。',caution:false,review:false,verifiedProcedure:true};
 }
+// Only a source-named RPS inlet/outlet caption and the same physical page's
+// matching upstream wipe paragraph can use this figure wording. The added
+// focus/rotation clauses belong to the inlet's printed caption alone.
+function rpsWipeFigure(source,body,lines){
+ if(!Array.isArray(lines))return null;
+ const place=lines.indexOf(source);
+ if(place<0||lines.lastIndexOf(source)!==place)return null;
+ const inlet=/^Inlet wiping areas throughout Top-to-Down & Back-to-Front manner, with focus on cleaning the plasma ignition head\. Employ a rotating motion of the swab\.?$/iu.test(body);
+ const outlet=/^Outlet wiping areas throughout Top-to-Down & Back-to-Front manner\.?$/iu.test(body);
+ if(!inlet&&!outlet)return null;
+ const draft=inlet?'由上往下、由後往前擦拭進氣口各處，重點是清潔電漿點火頭；擦拭時轉動棉棒頭。':'由上往下、由後往前擦拭出氣口各處。';
+ const anchors=lines.slice(0,place).filter(x=>/^From the (?:top|bottom) of the RPS unit\.\s+/iu.test(x));
+ if(!anchors.length)return null;
+ const side=inlet?/^From the top of the RPS unit\./iu:/^From the bottom of the RPS unit\./iu;
+ const own=anchors.filter(x=>side.test(x));
+ if(!own.length)return null;
+ if(anchors.length!==1)return {conflict:true,draft};
+ const earlier=own[0];
+ const prohibited=/\b(?:(?:do|does|did|should|must|may|can|will|shall|could|would)\s+not|cannot|don[’']t|never|without|avoid|prohibited|unless|except)\b/iu;
+ const opposite=inlet?/\bRPS unit outlet\b/iu:/\bRPS unit top inlet\b/iu;
+ if(prohibited.test(earlier)||opposite.test(earlier))return {conflict:true,draft};
+ const wipe=inlet?/(?:^|[.;,]\s+|\band begin to\s+|\bswab to\s+)wipe throughout RPS unit top inlet\b/iu:
+    /(?:^|[.;,]\s+|\band begin to\s+|\bswab to\s+)wipe throughout RPS unit outlet\b/iu;
+ const directedSpin=/(?:^|[.;,]\s+)employ a rotating motion of the swab head\b/iu;
+ if(!wipe.test(earlier)||inlet&&(!/\bplasma ignition head\b/iu.test(earlier)||!directedSpin.test(earlier)))return null;
+ return draft;
+}
+
 export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null}={}) {
   const abrasiveBath=resolveVerifiedAbrasiveBathDraft(source,{nativePageLines});
   if(abrasiveBath)return abrasiveBath;
@@ -416,9 +445,19 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
   if(caption){
-    const known=readCleaningCaption(caption[2]);
+    const rps=rpsWipeFigure(source,caption[2],nativePageLines);
+    const known=typeof rps==='string'?rps:rps?.conflict?null:readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
-    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
+    let body;
+    try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});}
+    catch(error){if(!rps?.conflict||error?.name==='AbortError')throw error;}
+    if(rps?.conflict){
+      // Keep ordinary translation available, but the conflicting page cannot
+      // approve an automatic maintenance role. If the draft is rejected,
+      // show the literal Chinese caption clearly marked as requiring review.
+      const draft=body&&!body.untranslated&&!body.review&&/[\p{Script=Han}]/u.test(body.text)?body.text:rps.draft;
+      return {text:'圖 '+formatFigures(caption[1])+'：'+draft,caution:true,review:true,untranslated:false,issue:'source-context-conflict'};
+    }
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }

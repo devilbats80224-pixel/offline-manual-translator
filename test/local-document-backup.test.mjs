@@ -98,3 +98,25 @@ test('known rejected automatic wording stays blocked after folder recovery',asyn
  await b.save(snap([],v));
  assert.deepEqual(JSON.parse((await b.load()).terms.data.automatic).rows,[{key:k,blocked:true}]);
 });
+
+test('folder snapshot restores exact reviewed slots without downgrading them to ordinary terms',async()=>{
+ const folderFixture=folder(), backup=folderFixture.open(); await backup.initialize();
+ const v=verifiedTerms(9), edition=id('original PDF edition');
+ const source='Fig 81b: Unloading Diamond ScrubPAD™ onto UltraSOLV® Sponge';
+ const slot={scope:'fab:document-'+edition,source,translation:'圖 81b：把鑽石研磨墊（Diamond ScrubPAD™）上的沉積物轉到無塵清潔海綿（UltraSOLV®）上。',
+  association:{version:1,state:'owner-approved',edition,page:2,rotation:0,role:'figure',
+   unitSha:id(source),approvalSha:id('source approval'),boxes:[[20,151,190,10]],
+   neighbors:[id('Previous nearby text.'),id('Next nearby text.')]}};
+ const ordinary=JSON.parse(v.data.corrections);
+ v.data.corrections=JSON.stringify({...ordinary,reviewedSlots:[slot]});
+ await backup.save(snap([],v));
+ const second=folderFixture.open();
+ assert.deepEqual(JSON.parse((await second.load()).terms.data.corrections),{...ordinary,reviewedSlots:[slot]});
+ for(const bad of [{...ordinary,reviewedSlots:[slot,slot]},
+   {...ordinary,reviewedSlots:[{...slot,association:{...slot.association,state:'held'}}]},
+   {...ordinary,items:[slot]}]){
+  await assert.rejects(backup.save(snap([],{...v,revision:10,data:{...v.data,corrections:JSON.stringify(bad)}})),{name:'DataError'});
+ }
+ await second.applyDeletion({epoch:0,termRevision:9});
+ assert.equal((await folderFixture.open().load()).terms,null);
+});

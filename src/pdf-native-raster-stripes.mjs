@@ -77,7 +77,11 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   const bytes=await compressNativeStripe(rgba,budget,signal);
   return !signal?.aborted&&store(index,rgba,bytes===undefined?null:bytes??undefined);
  }
- return Object.freeze({total,geometry,add,addPlatform,read,close});
+ function uniformWord(index){
+  const stripe=closed?null:rows.get(index);
+  return stripe?.uniform;
+ }
+ return Object.freeze({total,geometry,add,addPlatform,read,uniformWord,close});
 }
 
 // The stream consumes app-produced RGBA only. No source PDF or external

@@ -30,7 +30,11 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
 // Small or constrained devices keep the original single worker; omit costly
 // parallel setup on short files. Never change page count, crops or OCR engine.
 export function chooseImageLanes({pages,memory,cores,pointer}){
- return pages>=12&&memory>=8&&cores>=8&&pointer==='fine'?2:1;
+ // Each lane has an independent OCR worker and one rendered page. Only
+ // desktops with a reported memory floor and spare logical cores use two;
+ // absent device reports and mobile continue on precisely one lane.
+ return Number.isSafeInteger(pages)&&pages>=10&&Number.isFinite(memory)&&memory>=8&&
+  Number.isSafeInteger(cores)&&cores>=4&&pointer==='fine'?2:1;
 }
 export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
  const width=lanes===2?8:4,maxBuffered=1_500_000;
@@ -49,8 +53,11 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
    }
   };
   const stopped=()=>error!==null||shouldStop();
-  const work=[Promise.resolve().then(()=>scan(start,Math.min(start+3,end),accept,stopped))];
-  if(start+4<=end)work.push(Promise.resolve().then(()=>scan(start+4,end,accept,stopped)));
+  // The full 8-page band is unchanged. Split a short last band as well,
+  // retaining the same bound and cursor-drained original page order.
+  const split=lanes===2?start+Math.ceil((end-start+1)/2):end+1;
+  const work=[Promise.resolve().then(()=>scan(start,split-1,accept,stopped,0))];
+  if(split<=end)work.push(Promise.resolve().then(()=>scan(split,end,accept,stopped,1)));
   const result=await Promise.allSettled(work);
   if(shouldStop())return;
   if(error)throw error;
@@ -58,4 +65,108 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
   if(failed)throw failed.reason;
   if(cursor!==end+1)throw Error('OCR worker did not deliver a complete range');
  }
+}
+
+// Own only initialized workers. Tesseract does not expose its raw handle
+// before startup resolves; cancellation can release the caller immediately,
+// and terminate that worker only if its handle later arrives.
+export function createDocumentOCRSession(open,upstream){
+ const controller=new AbortController(),signal=controller.signal;
+ const lanes=new Map();
+ const stopped=()=>new DOMException('已停止本次圖片辨識','AbortError');
+ function dispose(slot){
+  if(!slot.worker||slot.closed)return;
+  slot.closed=true;
+  const worker=slot.worker;slot.worker=null;
+  try{Promise.resolve(worker.close()).catch(()=>{});}catch{/*Already stopped.*/}
+ }
+ function close(){
+  if(!signal.aborted)controller.abort();
+  upstream?.removeEventListener('abort',close);
+  for(const slot of lanes.values())dispose(slot);
+  lanes.clear();
+ }
+ if(upstream?.aborted)close();
+ else upstream?.addEventListener('abort',close,{once:true});
+ const awaitActive=task=>{
+  if(signal.aborted)return Promise.reject(stopped());
+  return new Promise((resolve,reject)=>{
+   const abort=()=>reject(stopped());
+   signal.addEventListener('abort',abort,{once:true});
+   const finish=(f,v)=>{signal.removeEventListener('abort',abort);f(v);};
+   Promise.resolve(task).then(v=>finish(resolve,v),e=>finish(reject,e));
+  });
+ };
+ return {signal,close,async recognize(lane,canvas,mode){
+  if(signal.aborted)throw stopped();
+  if(lane!==0&&lane!==1)throw new Error('不支援的圖片辨識工作編號');
+  let slot=lanes.get(lane);
+  if(!slot){
+   slot={worker:null,boot:null,busy:false,closed:false};
+   lanes.set(lane,slot);
+   slot.boot=Promise.resolve().then(()=>{
+    if(signal.aborted)throw stopped();
+    return open(lane);
+   }).then(worker=>{
+    slot.worker=worker;
+    if(signal.aborted){dispose(slot);throw stopped();}
+    return worker;
+   });
+  }
+  if(slot.busy)throw new Error('同一圖片辨識工作不能同時處理兩個區域');
+  slot.busy=true;
+  try{
+   const worker=await awaitActive(slot.boot);
+   if(signal.aborted)throw stopped();
+   return await awaitActive(worker.recognize(canvas,mode));
+  }catch(error){close();throw error;}
+  finally{slot.busy=false;}
+ }};
+}
+
+// A document-wide illustration pass may scan multiple bounded bands on each
+// lane. Reuse its immutable PDF source task within each lane only; the caller
+// must never reuse a session across selected files or OCR operations.
+export function createDocumentIllustrationSession(open, readRange, upstream, isCurrent=()=>true){
+ const controller=new AbortController(),signal=controller.signal,slots=new Map();
+ const stopped=()=>signal.aborted||!isCurrent();
+ const interrupted=()=>new DOMException('已停止本次 PDF 圖片讀取','AbortError');
+ let closing;
+ function close(){
+  if(closing)return closing;
+  controller.abort();
+  upstream?.removeEventListener('abort',close);
+  const owned=[...slots.values()];
+  slots.clear();
+  closing=Promise.allSettled(owned.map(({task})=>Promise.resolve().then(()=>task.destroy())));
+  return closing;
+ }
+ if(upstream?.aborted)close();
+ else upstream?.addEventListener('abort',close,{once:true});
+ function active(task){
+  return new Promise((resolve,reject)=>{
+   const abort=()=>reject(interrupted());
+   const finish=(fn,value)=>{signal.removeEventListener('abort',abort);fn(value);};
+   signal.addEventListener('abort',abort,{once:true});
+   Promise.resolve(task).then(v=>finish(resolve,v),e=>finish(reject,e));
+   if(stopped())abort();
+  });
+ }
+ return {close,async scan(lane,first,last,consume,shouldStop,recognize,observe){
+  if(stopped()){await close();throw interrupted();}
+  if(lane!==0&&lane!==1)throw new Error('不支援的 PDF 圖片讀取工作編號');
+  let slot=slots.get(lane);
+  if(!slot){slot={task:open(lane),busy:false};slots.set(lane,slot);}
+  if(slot.busy)throw new Error('同一 PDF 圖片讀取工作不能同時處理兩段');
+  slot.busy=true;
+  try{
+   const source=await active(slot.task.promise);
+   if(stopped())throw interrupted();
+   const isStopped=()=>stopped()||shouldStop();
+   return await active(readRange(source,first,last,(p,data)=>{
+    if(!isStopped())return consume(p,data);
+   },isStopped,recognize,signal,(...fields)=>{if(!isStopped())try{observe?.(...fields);}catch{/* Diagnostic only. */}}));
+  }catch(error){await close();throw error;}
+  finally{slot.busy=false;}
+ }};
 }

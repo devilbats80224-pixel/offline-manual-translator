@@ -32,3 +32,28 @@ test('UIC P7 force specification retains all source values and never becomes a g
   assert.equal((await lookupReviewedPdfPage(hash,page,make(text))).size,0);
  }
 });
+
+test('publishes current controlled material labels from verified legacy receipts with the same source and roles',async()=>{
+ const rows=[
+  ['• (2) ZZ5790S-5 MiraWIPE Wipers (10pc)','• (2) ZZ5790S-5 MiraWIPE® 擦拭布 (10pc)','高纖無塵布'],
+  ['• (4) ZZ1501FC-7 MiraSWAB Swabs (20pc)','• (4) ZZ1501FC-7 MiraSWAB® 擦拭棒 (20pc)','超細纖維無塵清潔棉棒'],
+ ];
+ const units=rows.map(([text])=>({text,orig:text,tr:text,boxes:[{x:50,y:40,w:180,h:8}],put(value){this.tr=value;}}));
+ const entries=await Promise.all(rows.map(async ([source,old],i)=>[i,await reviewedUnitDigest(source),old]));
+ const proof=await matchReviewedGroups(units,[entries]);
+ for(const [i,unit] of units.entries()){
+   const reading=proof.get(unit);
+   assert.ok(reading.includes(rows[i][2]));
+   unit.put(reading);
+ }
+ const {planScopedSavePages}=await import('../src/pdf-native-scoped-layout.mjs');
+ assert.equal(planScopedSavePages([{p:1,view:{rotation:0,viewBox:[0,0,612,792]},units}])[0]?.rows.length,2);
+ for(const mutate of [
+   x=>x.replace('(2)','(12)'),x=>x.replace('ZZ5790S-5','ZZ5790S-55'),x=>x.replace('(10pc)','(100pc)'),
+   x=>x.replace('MiraWIPE','MiraSWAB'),x=>x.replace('擦拭布','擦拭棒'),x=>x+' 另一部位',
+ ]){
+  const corrupted=mutate(entries[0][2]);
+  const incompatible=await matchReviewedGroups(units,[[[0,entries[0][1],corrupted]]]);
+  assert.equal(incompatible.get(units[0]),undefined,'known incompatible legacy receipt may not bypass fresh translation');
+ }
+});
