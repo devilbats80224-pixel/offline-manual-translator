@@ -49,6 +49,17 @@ const headingText=raw=>raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
 const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
  const text=headingText(raw);
+ // Full native titles only. Keep source model spelling/trademark and
+ // continuation distinct from a new action or an arbitrary equipment name.
+ const intact=raw.trim().replace(/\s+/gu,' ');
+ const decel=intact.match(/^(AMAT) HIGH CURRENT IMPLANT DECEL COLUMN PM PROCEDURE(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu);
+ if(decel)return decel[1]+' 高電流離子植入機減速柱定期保養流程'+trailer(decel);
+ const scheduled=intact.match(/^(\*?(?:AMAT PRODUCER[®™]? SE)) SCHEDULED PM \((RPS) CLEAN PORTION\)\s*(:)?$/iu);
+ if(scheduled)return scheduled[1]+' 定期保養（'+scheduled[2]+' 清潔部分）'+(scheduled[3]?'：':'');
+ const hotPlate=intact.match(/^(LAM 2300) OXIDE ETCH HOT PLATE PM KIT$/iu);
+ if(hotPlate)return hotPlate[1]+' 氧化層蝕刻熱板定期保養套件';
+ const vat=intact.match(/^(LAM 9600) METAL ETCH (VAT) VALVE PM PROCEDURE(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu);
+ if(vat)return vat[1]+' 金屬蝕刻機 '+vat[2]+' 閥定期保養流程'+(vat[3]?'（續）':'')+(vat[4]?'：':'');
  const producerRps=raw.trim().match(/^(AMAT Producer[®™]? SE RPS) Unit$/iu);
  if(producerRps)return producerRps[1]+' 模組';
  const filmLid=text.match(filmLidHeading);
