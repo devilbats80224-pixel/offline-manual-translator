@@ -46,3 +46,65 @@ test('closed AMAT etch PM continuation preserves vendor and heading punctuation,
   assert.notEqual(actual.text,'AMAT 蝕刻機定期保養流程（續）：');
  }
 });
+
+
+test('photo captions keep the explicit dampness, transfer direction and completed state',async()=>{
+ for(const [source,want] of [
+  ['Figure 8c: Pull the ScrubPAD™ across a damp UltraSOLV® Sponge','圖 8c：把清潔研磨墊（ScrubPAD™）沿著沾濕的 UltraSOLV® 無塵清潔海綿表面拉過。'],
+  ['Fig 25: Dampened UltraSOLV™ Sponge wiping off deposition','圖 25：用沾濕的無塵清潔海綿（UltraSOLV™）擦除沉積物。'],
+  ['Fig. 32: Unloading Diamond ScrubPAD™ onto UltraSOLV® Sponge','圖 32：把鑽石研磨墊（Diamond ScrubPAD™）上的沉積物轉到無塵清潔海綿（UltraSOLV®）上。'],
+  ['Fig. 31A: Clean and unloaded Diamond ScrubPAD®','圖 31A：乾淨且已去除沉積物的鑽石研磨墊（Diamond ScrubPAD®）。'],
+ ]){
+  const out=await renderText(source,terms,()=>{throw new Error('verified photo caption went to inference');},{maintenanceContext:true});
+  assert.equal(out.text,want);
+  assert.equal(out.review,false);
+ }
+});
+
+
+test('loaded, dry, reversed and assumed-liquid captions are not promoted to the new exact roles',async()=>{
+ for(const source of [
+  'Fig 25: DI water dampened UltraSOLV™ Sponge wiping off deposition',
+  'Fig 25: Dry UltraSOLV™ Sponge wiping off deposition',
+  'Fig 25: Dampened UltraSOLV™ Sponge wiping off deposition from a new tool',
+  'Fig. 32: Unloading UltraSOLV® Sponge onto Diamond ScrubPAD™',
+  'Fig. 32: Unloading Diamond ScrubPAD™ from UltraSOLV® Sponge',
+  'Unloading Diamond ScrubPAD™ onto UltraSOLV® Sponge',
+  'Fig. 31A: Clean and loaded Diamond ScrubPAD®',
+ ]){
+  const out=await resolve(source);
+  assert.doesNotMatch(out.text,/擦除沉積物。|上的沉積物轉到|乾淨且已去除沉積物/u);
+ }
+});
+
+test('identified waste collection, before-drying wipe and one-direction pad unloading stay separate',async()=>{
+ const rows=[
+  ['Unload the UltraSOLV™ HT7362 Sponge by rinsing out with DI water and wringing out into the HazMat container (See Fig 61 & 68)',
+   /用去離子水（DI Water）沖洗無塵清潔海綿（UltraSOLV™ HT7362）。再把海綿擰出的液體收進有害廢棄物容器，清掉海綿上沾附的沉積物（見圖 61、68）。/u],
+  ['Unload the UltraSOLV® HT7982 Sponge by moistening with DI water and ringing out into a HazMat container (See Fig 72)',
+   /用去離子水（DI Water）沾濕無塵清潔海綿（UltraSOLV® HT7982）。再把海綿擰出的液體收進有害廢棄物容器，清掉海綿上沾附的沉積物（見圖 72）。/u],
+  ['Before the area being scrubbed dries out, take the dampened UltraSOLV™ Sponge and wipe off deposition from the buffer lid (See Fig 51a)',
+   /在刷洗區域變乾前，用沾濕的 UltraSOLV™ 無塵清潔海綿擦掉緩衝區上蓋的沉積物（見圖 51a）。/u],
+  ['Unload the ScrubPAD™ of deposition by wiping the UltraSOLV® HT9287 Sponge with the ScrubPAD™ in one direction (See Fig 31, 32 & 33)',
+   /用清潔研磨墊（ScrubPAD™）沿單一方向擦過無塵清潔海綿（UltraSOLV® HT9287），清掉墊上沾附的沉積物（見圖 31、32、33）。/u],
+ ];
+ for(const [source,expected] of rows){
+  const out=await renderText(source,terms,()=>{throw new Error('closed operation went to inference');},{maintenanceContext:true});
+  assert.match(out.text,expected);
+  assert.equal(out.verifiedProcedure,true);
+ }
+});
+
+test('exact procedure variants do not infer waste handling, change the liquid or reverse tools',async()=>{
+ for(const source of [
+  'Unload the UltraSOLV™ HT7362 Sponge by rinsing out with IPA and wringing out into the HazMat container',
+  'Unload the UltraSOLV™ HT7362 Sponge by rinsing out with DI water and wringing out into the sink',
+  'After the area being scrubbed dries out, take the dampened UltraSOLV™ Sponge and wipe off deposition from the buffer lid',
+  'Before the area being scrubbed dries out, do not take the dampened UltraSOLV™ Sponge and wipe off deposition from the buffer lid',
+  'Unload the ScrubPAD™ of deposition by wiping the ScrubPAD™ with the UltraSOLV® HT9287 Sponge in one direction',
+  'Unload the ScrubPAD™ of deposition by wiping the UltraSOLV® HT9287 Sponge with the ScrubPAD™ in both directions',
+ ]){
+  const out=await resolve(source);
+  assert.doesNotMatch(out.text,/收進有害廢棄物容器|在刷洗區域變乾前|沿單一方向擦過無塵清潔海綿/u);
+ }
+});

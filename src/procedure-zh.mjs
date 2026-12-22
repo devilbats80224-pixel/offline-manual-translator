@@ -52,6 +52,8 @@ export function readCassetteFeedLimit(source,context){
 // the sponge, wiping a measured area, and scrubbing existing residue.
 function dampBufferLidProcedure(input){
  const sponge=brand=>brand+' 無塵清潔海綿',lid='緩衝區上蓋';
+ const beforeDry=input.match(/^before (?:the )?area being scrubbed dries out, take (?:the )?dampened (UltraSOLV[®™]?) sponge and wipe off deposition from (?:the )?buffer lid$/iu);
+ if(beforeDry)return '在刷洗區域變乾前，用沾濕的 '+sponge(beforeDry[1])+'擦掉'+lid+'的沉積物。';
  let m=input.match(/^using (?:the|a) dampened (UltraSOLV[®™]?) sponge,? wipe down all areas throughout (?:the )?buffer lid$/iu);
  if(m)return '用沾濕的 '+sponge(m[1])+'擦拭'+lid+'的所有區域。';
  m=input.match(/^continue to re-soak and dampen the (UltraSOLV[®™]?) sponge as (?:necessary|needed)$/iu);

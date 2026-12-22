@@ -147,6 +147,19 @@ export function renderCleaningProcedure(input){
    const sponge=marks(sludge[2])?'無塵清潔海綿（'+sludge[2]+'）':'無塵清潔海綿';
    return '把'+pad+'在'+sponge+'上往同一方向輕輕擦，清掉墊上沾到的泥狀殘渣。';
  }
+ // An explicitly printed sponge part number remains attached to the
+ // sponge. Keep rinse and wetting distinct, and do not add drying,
+ // disposal chemistry, or a destination other than the specified vessel.
+ const identifiedWaste=input.match(/^unload (?:the )?(UltraSOLV[®™]?) ([A-Z]{2,6}\d[A-Z0-9-]{1,23}) sponge by (rinsing out|moistening) with (DI water) and (?:wringing|ringing) out into (?:an? |the )?HazMat container$/iu);
+ if(identifiedWaste){
+   const [,brand,sku,action,fluid]=identifiedWaste;
+   const verb=/^rinsing out$/iu.test(action)?'沖洗':'沾濕';
+   return '用'+cleaningLiquid(fluid)+verb+'無塵清潔海綿（'+brand+' '+sku+'）。再把海綿擰出的液體收進有害廢棄物容器，清掉海綿上沾附的沉積物。';
+ }
+ const unidirectionalResidue=input.match(/^unload (?:the )?(ScrubPAD[®™]?) of deposition by wiping (?:the )?(UltraSOLV[®™]?) ([A-Z]{2,6}\d[A-Z0-9-]{1,23}) sponge with (?:the )?(ScrubPAD[®™]?) in one direction$/iu);
+ if(unidirectionalResidue&&same(unidirectionalResidue[1],unidirectionalResidue[4])){
+   return '用清潔研磨墊（'+unidirectionalResidue[4]+'）沿單一方向擦過無塵清潔海綿（'+unidirectionalResidue[2]+' '+unidirectionalResidue[3]+'），清掉墊上沾附的沉積物。';
+ }
  const spongeWaste=input.match(/^unload (?:the )?(ultrasolv[®™]? sponge) by rinsing out with (DI water) and (?:wringing|ringing) out into (?:an? |the )?hazmat container$/iu);
  if(spongeWaste){
    const sponge=/[®™]/u.test(spongeWaste[1])?'無塵清潔海綿（'+spongeWaste[1]+'）':'無塵清潔海綿';

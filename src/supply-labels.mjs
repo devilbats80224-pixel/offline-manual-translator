@@ -308,8 +308,16 @@ function captionTarget(raw){
 // may be inferred. Keep any printed brand and mark exactly as captured.
 export function readComparisonFigureCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
- const along=t.match(/^pull (?:the )?(ScrubPAD[®™]?) across (?:the )?(UltraSOLV[®™]?) sponge$/iu);
- if(along)return '把清潔研磨墊（'+along[1]+'）沿著 '+along[2]+' 無塵清潔海綿的表面拉過。';
+ const along=t.match(/^pull (?:the )?(ScrubPAD[®™]?) across (?:(?:an?|the) )?(damp )?(UltraSOLV[®™]?) sponge$/iu);
+ if(along)return '把清潔研磨墊（'+along[1]+'）沿著'+(along[2]?'沾濕的 ':' ')+along[3]+' 無塵清潔海綿'+(along[2]?'表面':'的表面')+'拉過。';
+ const wiping=t.match(/^dampened (UltraSOLV[®™]?) sponge wiping off deposition$/iu);
+ if(wiping)return '用沾濕的無塵清潔海綿（'+wiping[1]+'）擦除沉積物。';
+ // Unloading an abrasive is removal of loaded residue, not detaching a
+ // part. The explicit receiving tool and the finished state are exclusive.
+ const transfer=t.match(/^unloading (Diamond ScrubPAD[®™]?) onto (UltraSOLV[®™]?) sponge$/iu);
+ if(transfer)return '把鑽石研磨墊（'+transfer[1]+'）上的沉積物轉到無塵清潔海綿（'+transfer[2]+'）上。';
+ const clean=t.match(/^clean (?:&|and) unloaded (Diamond ScrubPAD[®™]?)$/iu);
+ if(clean)return '乾淨且已去除沉積物的鑽石研磨墊（'+clean[1]+'）。';
  const observation=t.match(/^what the (MiraWIPE[®™]?) was able to remove,? after the standard fab wiper$/iu);
  if(observation)return '先用現場標準擦拭布擦過後，再用高纖無塵布（'+observation[1]+'）去除的殘留物。';
  return null;
