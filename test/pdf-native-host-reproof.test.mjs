@@ -68,6 +68,19 @@ async function exercise(mode){
    assert.ok(workerReview);
    const sameHost=createSameHostNativeReproof({open:normal,createCanvas:(...args)=>{hostCanvases++;return make(...args);},OPS:pdfjs.OPS});
    const input={source,workerReview,plan,allPageUnits,signal,remaining:budget.remaining,renderer:normal};
+   if(mode==='foreignRenderer'){
+    // This is an independent admission scenario, not a phase of original paint.
+    // Both verdicts below still use this job's identical, unextended deadline.
+    const otherRenderer=(...args)=>normal(...args);
+    const otherHost=createSameHostNativeReproof({open:otherRenderer,createCanvas:make,OPS:pdfjs.OPS});
+    assert.equal(await otherHost({...input,renderer:otherRenderer}),null);
+    const rereviewed=await readWorkerNativeReplacement({...job,receipt,version,open:otherRenderer});
+    assert.ok(rereviewed,'ordinary export verification remains separately compatible');
+    assert.ok(!signal.aborted&&budget.remaining()>=300,'foreign-renderer assertion must reach the live witness guard');
+    assert.equal(await otherHost({...input,workerReview:rereviewed,renderer:otherRenderer}),null);
+    assert.ok(await sameHost(input),'foreign renderer must not consume the original job witness');
+    return true;
+   }
    assert.equal(await sameHost({...input,renderer:outline}),null);
    assert.equal(await sameHost({...input,remaining:()=>1}),null);
    const expired=startNativeReviewJob({work:()=>null});expired.cancel();
@@ -87,16 +100,11 @@ async function exercise(mode){
    const substituted=allPageUnits.map((u,i)=>i===1?{...u,boxes:u.boxes.map(b=>({...b,y:b.y+1}))}:u);
    assert.equal(await sameHost({...input,allPageUnits:substituted}),null);
    assert.deepEqual({getterReads,hostCanvases},{getterReads:0,hostCanvases:0});
-   let replay,replayRenderer;
+   let replay;
    if(mode==='normal'){
     let fresh;fresh=startNativeReviewJob({work:signal=>sameHost({...input,signal,remaining:fresh.remaining})});
     replay=await fresh.pending;
-    const otherRenderer=(...args)=>normal(...args);
-    replayRenderer=await createSameHostNativeReproof({open:otherRenderer,createCanvas:make,OPS:pdfjs.OPS})({...input,renderer:otherRenderer});
-    const rereviewed=await readWorkerNativeReplacement({...job,receipt,version,open:otherRenderer});
-    assert.ok(rereviewed,'ordinary export verification remains separately compatible');
-    assert.equal(await createSameHostNativeReproof({open:otherRenderer,createCanvas:make,OPS:pdfjs.OPS})
-     ({...input,workerReview:rereviewed,renderer:otherRenderer}),null);
+
    }
    const local=await sameHost(input);assert.ok(local,'Host-normal font raster must pass its own exact proof');
    assert.ok(local.peakArchive>0&&local.peakArchive<=8*1024*1024);
@@ -125,8 +133,9 @@ async function exercise(mode){
      assert.equal(sha(a.getImageData(0,0,928,1200).data),before);
      return true;
     }
+    const remainingAtCommit=Math.ceil(budget.remaining());
     const actual=use(local);
-    assert.ok(actual,'produce an opaque hold, not the mutable canvas');
+    assert.ok(actual,`produce an opaque hold, not the mutable canvas (remaining before/after commit: ${remainingAtCommit}/${Math.ceil(budget.remaining())} ms; cancelled: ${signal.aborted})`);
     assert.equal('canvas' in actual,false);
     assert.equal(stagedAllocated,1);
     if(mode==='takeExpiry'){
@@ -173,8 +182,8 @@ async function exercise(mode){
     assert.equal(workerStops,1);
     const secondWrite=use(local);
     last.canvas.width=last.canvas.height=1;
-    assert.deepEqual({newJob:!!replay,otherRenderer:!!replayRenderer,secondWrite:!!secondWrite},
-     {newJob:false,otherRenderer:false,secondWrite:false},'No fresh job, alternative renderer or replay may succeed');
+    assert.deepEqual({newJob:!!replay,secondWrite:!!secondWrite},
+     {newJob:false,secondWrite:false},'No fresh job or replay may succeed');
 
     return true;
    }finally{if(old)old.width=old.height=1;if(target)target.width=target.height=1;await task.destroy();}
@@ -206,7 +215,8 @@ async function exercise(mode){
   if(savedCanvas===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=savedCanvas;
  }
 }
-test('source-locked host proof rejects old mixed faces, replay, alternative renderer and oversized input',()=>exercise('normal'));
+test('source-locked host proof rejects old mixed faces, replay and oversized input',()=>exercise('normal'));
+test('foreign-renderer proof cannot consume the original live job witness',()=>exercise('foreignRenderer'));
 test('a settled proof with an expired originating clock cannot make its FIRST paint',()=>exercise('expiry'));
 test('view cancellation after settlement revokes its unconsumed first paint',()=>exercise('cancel'));
 test('view guard stops the first paint before touching the source or staging destination',()=>exercise('view'));
