@@ -131,6 +131,8 @@ test('distant same-page permission applies only when it explicitly names this fu
  for(const before of [true,false]){
   for(const row of ['For the first-user Full Shutdown and Full Startup, only press Start after supervisor approval.',
    'In this same full cycle, do not press Start before supervisor approval.',
+   'This same full cycle requires supervisor approval.',
+   'This full shutdown and startup cycle must not proceed.',
    'For this Full Shutdown and Full Startup, avoid pressing Start.',
    'For the Full Startup and Full Shutdown of the first user, obtain approval before proceeding.']){
    let calls=0;
@@ -138,7 +140,8 @@ test('distant same-page permission applies only when it explicitly names this fu
    assert.ok(calls,row);assert.notEqual(r.verifiedProcedure,true,row);assert.equal(r.text,zh,row);assert.notEqual(r.untranslated,true,row);
   }
   for(const row of ['Only press Start after supervisor approval in 8-Contamination and Temperature Control.',
-   'Start logging only after the wafer is loaded.','For this cleaning cycle, obtain approval before proceeding.']){
+   'Start logging only after the wafer is loaded.','For this cleaning cycle, obtain approval before proceeding.',
+   'This same inspection cycle requires approval.','Other full cycles require approval before proceeding.']){
    const r=await renderText(source,terms,()=>{throw Error('unrelated distant control should not suppress exact rendition');},{nativePageLines:arrange(row,before)});
    assert.equal(r.verifiedProcedure,true,row);assert.equal(r.text,zh,row);
   }

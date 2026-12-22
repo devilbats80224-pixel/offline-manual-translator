@@ -230,7 +230,11 @@ function readFirstUserFullCycle(source,nativePageLines){
   if(adjacent.some(s=>extraControl.test(s)||extraCondition.test(s)))return null;
   const sameFullCycle=/\b(?:first[- ]user|first person to use the tool|(?:same|this) (?:same )?full (?:start[- ]?up and shut[- ]?down |shut[- ]?down and start[- ]?up )?cycle|full shut[- ]?down(?:,? and(?: then)?) full start[- ]?up|full start[- ]?up(?:,? and(?: then)?) full shut[- ]?down)\b/iu;
   const restriction=/\b(?:do not|must not|should not|never|avoid|only|prohibit(?:ed)?|forbidden)\b/iu;
-  if(page.some((s,i)=>(i<start-2||i>start+5)&&sameFullCycle.test(s)&&extraControl.test(s)
+  // A definite reference to this full cycle already names the anchored
+  // operation; a standalone first-user mention still needs its own control.
+  const definiteFullCycle=/\b(?:this(?: same)?|the same) full (?:(?:start[- ]?up and shut[- ]?down|shut[- ]?down and start[- ]?up) )?cycle\b/iu;
+  if(page.some((s,i)=>(i<start-2||i>start+5)
+     &&(definiteFullCycle.test(s)||sameFullCycle.test(s)&&extraControl.test(s))
      &&(extraCondition.test(s)||restriction.test(s))))return null;
   return [
     first.exec(page[start])[1]+' 第一位使用機台的人應先完整關機，再完整啟動，',
