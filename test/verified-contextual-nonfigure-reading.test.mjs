@@ -195,3 +195,37 @@ test('maintenance photo captions preserve cover, sequence, placement side, and t
   'ScrubPAD scrubbing outside of VAT valve',
  ])assert.equal(read(s),null,s);
 });
+
+test('archived comparison captions preserve completed wipe versus explicit no scrub and cost heading claims',async()=>{
+ const {readComparisonFigureCaption:read}=await import('../src/supply-labels.mjs');
+ for(const [source,words] of [
+  ['Current fab wiper after completely wiping the AMAT HDP Chamber',/擦遍 AMAT HDP Chamber 後.*廠內原有的擦拭布/u],
+  ['Current fab wiper after completely wiping AMAT Endura',/擦遍 AMAT Endura 後.*廠內原有的擦拭布/u],
+  ['Current fab wiper after completely wiping XGEN Chamber',/擦遍 XGEN Chamber 後.*廠內原有的擦拭布/u],
+  ['Slot cleaned with 800 Grit ScrubPAD',/^用 800 Grit.*清潔過的槽/u],
+  ['Slot NOT cleaned with 800 Grit ScrubPAD',/^未用 800 Grit.*清潔的槽/u],
+ ])assert.match(read(source)??'',words,source);
+ for(const wrong of [
+  'Current fab wiper before completely wiping AMAT Endura',
+  'Current fab wiper after partially wiping XGEN Chamber',
+  'Slot ONLY cleaned with 800 Grit ScrubPAD',
+  'Slot cleaned without 800 Grit ScrubPAD',
+ ])assert.equal(read(wrong),null);
+ for(const [source,expected] of [
+  ['MiraSAT™ Combined w/ Foamtec’s HPM Technique Reduces the Cost of Wet Cleans','MiraSAT™ 搭配 Foamtec 的 HPM 技術，可降低濕式清潔成本。'],
+  ['MiraSAT™ enables reduced cost of ownership:','MiraSAT™ 有助於降低持有成本：'],
+ ]){
+  const r=await renderText(source,terms,()=>assert.fail('exact title tried inference'),{maintenanceContext:true});assert.equal(r.text,expected);
+ }
+});
+
+test('printed bold NOT is carried to the single verified Chinese negation, never to a positive variant',async()=>{
+ const {pdfEmphasisPlan:plan}=await import('../src/pdf-style.mjs');
+ const source='Fig 7b: Slot NOT cleaned with 800 Grit ScrubPAD';
+ const target='圖 7b：未用 800 Grit 研磨墊（ScrubPAD）清潔的槽。';
+ const runs=[{text:'Fig 7b',bold:true},{text:'Slot'},{text:'NOT',bold:true},{text:'cleaned with 800 Grit'},{text:'ScrubPAD'}];
+ assert.ok(plan(runs,target,{source})?.spans.some(x=>x.target==='未'&&x.bold));
+ for(const wrong of [target.replace('未用','用'),target.replace('800 Grit','600 Grit'),target.replace('圖 7b','圖 8b')])
+  assert.ok(!plan(runs,wrong,{source})?.spans.some(x=>x.target==='未'));
+ assert.ok(!plan(runs,target,{source:source.replace('with','without')})?.spans.some(x=>x.target==='未'));
+});

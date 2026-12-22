@@ -109,7 +109,14 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
  const rinseFigures=rinseParts?.[2]?.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
  const exactRinse=rinseWording&&translation===(rinseFigures?rinseWording.replace(/。$/u,'')+'（見圖 '+rinseFigures+'）。':rinseWording)
    &&clean.filter(r=>r.text.trim()==='RINSE-OUT').length===1;
+ // Only the exact paired slot photograph may transfer a standalone bold
+ // NOT into its unique verified Chinese negation. Do not reuse on other
+ // uses of the word or when grade, polarity, or figure changed.
+ const slot=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)\s*:\s*(slot NOT cleaned with [1-9]\d{1,3} Grit ScrubPAD[®™]?)$/iu);
+ const exactSlotNegation=slot&&clean.filter(r=>r.text.trim()==='NOT').length===1&&
+   translation==='圖 '+slot[1]+'：'+readComparisonFigureCaption(slot[2]);
  function options(text){
+   if(exactSlotNegation&&text==='NOT')return ['未'];
    if(exactRinse&&text==='RINSE-OUT')return [/^unload/iu.test(rinseBody)?'沖洗':'沖掉'];
    if(verifiedBathTime&&/^Note Time:$/iu.test(text))return ['記下時間：'];
    if(verifiedSafetyReturn&&/^wipe down all parts$/iu.test(text))return ['全部擦拭一遍'];

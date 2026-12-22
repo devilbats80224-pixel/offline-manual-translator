@@ -4,6 +4,10 @@ const dotLeader=/^(\d{1,3}\.\s+)Scan and Data Analysis Procedures(\.{3,180})(\d{
 const dfas=/^Placement of (DFAS) marks is very flexible\. Any location within or around the die is acceptable as long as there is an exclusion area of at least a few hundred microns around the mark\. One recommended strategy is to place one of each of the four mark variations in every die, each at the same (XY) vectors but with varying signs; i\.e\. (\([+-]\d+(?:\.\d+)?,[+-]\d+(?:\.\d+)?\)(?:, \([+-]\d+(?:\.\d+)?,[+-]\d+(?:\.\d+)?\)){3})\.$/iu;
 export function readVerifiedMaintenanceLiteral(input,{maintenanceContext=false}={}){
  const original=input.trim();
+ const wetCleanCost=original.match(/^(MiraSAT[®™]?) Combined w\/ (Foamtec)[’']s (HPM) Technique Reduces the Cost of Wet Cleans$/iu);
+ if(wetCleanCost)return wetCleanCost[1]+' 搭配 '+wetCleanCost[2]+' 的 '+wetCleanCost[3]+' 技術，可降低濕式清潔成本。';
+ const ownershipCost=original.match(/^(MiraSAT[®™]?) enables reduced cost of ownership:$/iu);
+ if(ownershipCost)return ownershipCost[1]+' 有助於降低持有成本：';
  const toc=original.match(dotLeader);
  if(toc)return toc[1]+'掃描與資料分析步驟'+toc[2]+toc[3];
  const recommend=original.replace(/\s+/gu,' ').match(dfas);

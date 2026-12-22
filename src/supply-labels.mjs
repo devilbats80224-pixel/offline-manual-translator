@@ -449,6 +449,12 @@ export function readComparisonFigureCaption(raw){
  if(observedParticles)return '廠內原有的擦拭布擦完後，再用 '+observedParticles[1]+' '+observedParticles[2]+' 高纖無塵布擦下的微粒。';
  const process=readProcessFigureRoles(t);
  if(process)return process;
+ // Paired before/after photographs identify a state, not a new
+ // instruction. Keep complete-vs-partial and reported negation explicit.
+ const usedStandard=t.match(/^current fab wiper after completely wiping (?:the )?(AMAT HDP Chamber|AMAT Endura|XGEN Chamber)$/iu);
+ if(usedStandard)return '擦遍 '+usedStandard[1]+' 後，廠內原有的擦拭布。';
+ const slotComparison=t.match(/^slot (NOT )?cleaned with ([1-9]\d{1,3} Grit) (ScrubPAD[®™]?)$/iu);
+ if(slotComparison)return (slotComparison[1]?'未用 ':'用 ')+slotComparison[2]+' 研磨墊（'+slotComparison[3]+'）'+(slotComparison[1]?'清潔的槽。':'清潔過的槽。');
  // Maintenance photo roles: keep the pictured order, part, and position.
  const covering=t.match(/^clean room plastic covering (HDP) process chamber$/iu);
  if(covering)return '以無塵室用塑膠膜覆蓋 '+covering[1]+' 製程 Chamber。';
