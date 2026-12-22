@@ -789,6 +789,18 @@ export function renderCleaningGrammar(input){
  if(ipaArea)return '用 '+ipaArea[2]+' 稍微沾濕 '+ipaArea[1]+' 無塵清潔海綿，再擦拭 Chamber 內已用 '+ipaArea[3]+' 鑽石研磨墊（'+ipaArea[4]+'）去除沉積物的區域。';
  const nonVacuumSurface=t.match(/^(\d{1,3}[.)]\s+)?use (HT\d{4,8}[A-Z]{0,3}(?:-[A-Z0-9]+){1,3}) (Diamond ScrubPAD[®™]?) on non-vacuum sealing vertical surfaces$/iu);
  if(nonVacuumSurface)return (nonVacuumSurface[1]??'')+'在不屬於真空密封面的垂直表面使用 '+nonVacuumSurface[2]+' 鑽石研磨墊（'+nonVacuumSurface[3]+'）。';
+ const walls=t.match(/^(\d{1,3}[.)]\s+)?scrub chamber walls using (HT\d{4,8}(?:[A-Z]{1,3}\d{0,2})?(?:-[A-Z0-9]+){1,3}) (Diamond ScrubPAD[®™]?)$/iu);
+ if(walls)return (walls[1]??'')+'使用 '+walls[2]+' 鑽石研磨墊（'+walls[3]+'）刷洗 Chamber 內壁。';
+ const until=t.match(/^(\d{1,3}[.)]\s+)?continue wiping until (MiraSAT[®™]?) shows no visible residue$/iu);
+ if(until)return (until[1]??'')+'持續擦拭，直到 '+until[2]+' 上看不到殘留物。';
+ const beforeDry=t.match(/^before area being scrubbed dries out, take the dampened (UltraSOLV[®™]?) sponge and wipe off deposition from (WxP|WxZ) chamber$/iu);
+ if(beforeDry)return '趁刷洗區域還沒乾，用已沾濕的 '+beforeDry[1]+' 無塵清潔海綿擦掉 '+beforeDry[2]+' Chamber 內的沉積物。';
+ const cathode=t.match(/^use a dampened ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) and gently scrub off deposition from cathode area\. use (UltraSOLV[®™]?) sponge to wipe area after scrubbing$/iu);
+ if(cathode)return '用已沾濕的 '+cathode[1]+' 鑽石研磨墊（'+cathode[2]+'）輕輕刷掉陰極區的沉積物，刷洗後再用 '+cathode[3]+' 無塵清潔海綿擦拭該區。';
+ const tactile=t.match(/^when the area feels smooth as compared to when the scrubbing started, stop scrubbing that area and wipe with the dampened (UltraSOLV[®™]?) sponge$/iu);
+ if(tactile)return '當該區摸起來比剛開始刷洗時平滑，就停止刷洗該區，再用已沾濕的 '+tactile[1]+' 無塵清潔海綿擦拭。';
+ const exception=t.match(/^using the same technique as described above, scrub entire cool ring with the exception of the (wafer picks)$/iu);
+ if(exception)return '依前述相同方式刷洗整個冷卻環，但不要刷洗 Wafer Picks。';
  const partNames={'electrode':'電極','outer electrode':'外電極','inner electrode':'內電極','graphite electrode':'石墨電極',shield:'遮罩','lift ring':'升降環'};
  const fluidNames={'di water':'去離子水',upw:'超純水',ipa:'異丙醇（IPA）'};
  // This clause can be a complete PDF list item without a final period.

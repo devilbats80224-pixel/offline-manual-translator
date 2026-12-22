@@ -47,3 +47,25 @@ test('machine label and 3M credit keep exact printed model and registered status
   assert.equal(r.text,want);assert.equal(r.review,false);
  }
 });
+
+test('remaining reviewed procedure roles preserve visual stop conditions, exact pad and safety exclusion',async()=>{
+ for(const [s,want] of [
+  ['2. Scrub chamber walls using HT9874D-10-1 Diamond ScrubPAD™.','2. 使用 HT9874D-10-1 鑽石研磨墊（Diamond ScrubPAD™）刷洗 Chamber 內壁。'],
+  ['5. Continue wiping until MiraSAT™ shows no visible residue.','5. 持續擦拭，直到 MiraSAT™ 上看不到殘留物。'],
+  ['Before area being scrubbed dries out, take the dampened UltraSOLV™ Sponge and wipe off deposition from WxP chamber (See Fig 9)','趁刷洗區域還沒乾，用已沾濕的 UltraSOLV™ 無塵清潔海綿擦掉 WxP Chamber 內的沉積物（見圖 9）。'],
+  ['Use a dampened 600 Grit Diamond ScrubPAD™ and gently scrub off deposition from cathode area. Use UltraSOLV™ Sponge to wipe area after scrubbing (See Fig 9)','用已沾濕的 600 Grit 鑽石研磨墊（Diamond ScrubPAD™）輕輕刷掉陰極區的沉積物，刷洗後再用 UltraSOLV™ 無塵清潔海綿擦拭該區（見圖 9）。'],
+  ['When the area feels smooth as compared to when the scrubbing started, stop scrubbing that area and wipe with the dampened UltraSOLV™ Sponge. (See Fig. 9)','當該區摸起來比剛開始刷洗時平滑，就停止刷洗該區，再用已沾濕的 UltraSOLV™ 無塵清潔海綿擦拭（見圖 9）。'],
+  ['Using the same technique as described above, scrub entire cool ring with the exception of the wafer picks (See Fig 9, 10 & 11)','依前述相同方式刷洗整個冷卻環，但不要刷洗 Wafer Picks（見圖 9、10、11）。'],
+ ]){
+  const a=await renderText(s,terms,()=>{throw new Error('known procedure role used inference');},{maintenanceContext:true});
+  assert.equal(a.text,want,s);assert.equal(a.review,false);
+ }
+ const nearMisses=[
+  '5. Continue wiping until MiraSAT™ shows visible residue.',
+  'After area being scrubbed dries out, take the dampened UltraSOLV Sponge and wipe off deposition from WxP chamber',
+  'Use a dampened 600 Grit Diamond ScrubPAD and gently scrub off deposition from cathode area. Use UltraSOLV Sponge to wipe area before scrubbing',
+  'When the area feels rough as compared to when the scrubbing started, stop scrubbing that area and wipe with the dampened UltraSOLV Sponge',
+  'Using the same technique as described above, scrub entire cool ring, including the wafer picks',
+ ];
+ for(const s of nearMisses)assert.equal(renderCleaningGrammar(s),null,s);
+});
