@@ -143,64 +143,119 @@ try{
    boundary(r?.ok()&&documentRequests===1&&page.url()===url&&
     await page.locator('script[data-native-pdf-worker]').count()===1,'candidate exact HTML or worker absent');
    boundary(assetSha===lastServedSha,'served candidate SHA differs');
-   stage='normal upload and translation';
+   stage='configure local-only source';
    await page.locator('#public-auto').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
+   stage='normal file chooser';
    await page.locator('#file').setInputFiles({name:'Public-publisher-fixture.pdf',mimeType:'application/pdf',buffer:input});
-   await page.waitForFunction(()=>!document.querySelector('#save')?.disabled,{},{timeout:125000});
-   stage='original-position preview';
-   await page.locator('#pdf-compare-open').click({timeout:15000});
-   await page.locator('#pdf-compare-page').selectOption(String(p),{timeout:15000});
-   await page.waitForFunction((expected)=>document.getElementById('pdf-compare-page')?.value===expected&&
-    document.getElementById('pdf-compare-stage')?.dataset.page===expected&&
-    document.getElementById('pdf-compare-stage')?.dataset.ready==='true',String(p),{timeout:30000});
-   const preview=await page.evaluate(boxes=>{
-    const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');
-    if(!a?.width||!a?.height||a.width!==b?.width||a.height!==b.height)return [];
-    return boxes.map(([x,y,r,t])=>{
-     const x0=Math.floor(x*a.width),y0=Math.floor(y*a.height);
-     const w=Math.ceil(r*a.width)-x0,h=Math.ceil(t*a.height)-y0;
-     const before=a.getContext('2d').getImageData(x0,y0,w,h).data,after=b.getContext('2d').getImageData(x0,y0,w,h).data;
-     let changed=0;for(let i=0;i<before.length;i+=4){
-      if(Math.max(Math.abs(before[i]-after[i]),Math.abs(before[i+1]-after[i+1]),Math.abs(before[i+2]-after[i+2]))>=32)changed++;
-     }return changed;
+   // Compare and Save are independent acceptance gates. Run Save first so a
+   // broken preview control cannot suppress independent export evidence.
+   const failures=[];
+   const check=async (name,fn)=>{
+    try{return await fn();}
+    catch(error){
+     failures.push(name);
+     report(id,name,error);
+     return null;
+    }
+   };
+   const saveReady=await check('translation and Save enabled',async()=>{
+    await page.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:125000});
+    return true;
+   });
+   let output=null;
+   if(saveReady){
+    output=await check('ordinary Save download',async()=>{
+     const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);
+     try{
+      const data=await readFile(await download.path());
+      boundary(data.length<=maxOutput&&data.subarray(0,5).toString()==='%PDF-'&&hash(data)!==digest,'output not a distinct PDF');
+      return data;
+     }finally{await download.delete();}
     });
-   },targets.map(t=>t.box));
-   boundary(preview.length===targets.length&&preview.every(n=>n>=20),'original-position preview pixels unchanged');
-   await page.locator('#pdf-compare-close').click({timeout:10000});
-   stage='ordinary Save';
-   const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);
-   const output=await readFile(await download.path());
-   await download.delete();
-   boundary(output.length<=maxOutput&&output.subarray(0,5).toString()==='%PDF-'&&hash(output)!==digest,'output not a distinct PDF');
-   stage='independent PDF text and geometry';
-   const after=await reopen(output,p);
-   boundary(after.count===count&&after.w===baseline.w&&after.h===baseline.h,'page count or dimensions changed');
-   const siblings=stableSiblings(baseline,after,targets.map(x=>x.box));
-   boundary(siblings.length>0,'no unchanged independent numeric sibling');
-   for(const [i,t] of targets.entries()){
-    const before=scopedText(baseline,t.box),actual=scopedText(after,t.box);
-    boundary(!actual.includes(before)&&t.terms.every(q=>actual.includes(norm(q)))&&t.tokens.every(q=>actual.includes(norm(q))),
-     'native searchable Chinese, removed original or preserved literal missing at region '+(i+1));
    }
-   stage='independent PDF pixels';
-   const result=raster(output,p);
-   boundary(result.w===inputRaster.w&&result.h===inputRaster.h,'original plate dimensions changed');
-   for(const [i,t] of targets.entries()){
-    const px=metrics(inputRaster,result,t.box);
-    boundary(px.changed>=20&&px.addedInk>=4&&px.removedInk>=4,'independent renderer lacks replacement ink at region '+(i+1));
+   if(output){
+    const after=await check('independent PDF geometry',async()=>{
+     const after=await reopen(output,p);
+     boundary(after.count===count&&after.w===baseline.w&&after.h===baseline.h,'page count or dimensions changed');
+     return after;
+    });
+    if(after)await check('independent native/search text',async()=>{
+     boundary(stableSiblings(baseline,after,targets.map(x=>x.box)).length>0,'no unchanged independent numeric sibling');
+     const checks=targets.map((t,i)=>{
+      const before=scopedText(baseline,t.box),actual=scopedText(after,t.box);
+      const noOriginal=!actual.includes(before),translated=t.terms.every(q=>actual.includes(norm(q))),
+       literals=t.tokens.every(q=>actual.includes(norm(q)));
+      console.log(JSON.stringify({id,stage:'native region',region:i+1,noOriginal,translated,literals}));
+      return noOriginal&&translated&&literals;
+     });
+     const firstMiss=checks.indexOf(false);
+     boundary(firstMiss===-1,'native searchable Chinese, removed original or preserved literal missing at region '+(firstMiss+1));
+    });
+    await check('independent Poppler original-position pixels',async()=>{
+     const result=raster(output,p);
+     boundary(result.w===inputRaster.w&&result.h===inputRaster.h,'original plate dimensions changed');
+     const rows=targets.map(t=>metrics(inputRaster,result,t.box));
+     console.log(JSON.stringify({id,stage:'independent raster',rows}));
+     for(const [i,px] of rows.entries()){
+      boundary(px.changed>=20&&px.addedInk>=4&&px.removedInk>=4,'independent renderer lacks replacement ink at region '+(i+1));
+     }
+     const siblings=stableSiblings(baseline,after??baseline,targets.map(x=>x.box));
+     boundary(siblings.some(i=>metrics(inputRaster,result,[i.x-.002,i.y-.009,i.x+.013,i.y+.003]).changed<=3),
+      'displayed numeric sibling changed');
+    });
    }
-   boundary(siblings.some(i=>metrics(inputRaster,result,[i.x-.002,i.y-.009,i.x+.013,i.y+.003]).changed<=3),
-    'displayed numeric sibling changed');
+   if(await check('open preview',async()=>{
+    if(!await page.locator('#pdf-compare').isVisible())await page.locator('#pdf-compare-open').click({timeout:15000});
+    return true;
+   })&&await check('choose exact preview page',async()=>{
+    const select=page.locator('#pdf-compare-page');
+    if(await select.inputValue()!==String(p))await select.selectOption(String(p),{timeout:15000});
+    return true;
+   })&&await check('stable preview including graphic text',async()=>{
+    await page.waitForFunction((expected)=>{
+     const state=document.getElementById('pdf-compare-stage')?.dataset;
+     return document.getElementById('pdf-compare-page')?.value===expected&&state?.page===expected&&state.ready==='true'&&
+      state.imagesReady==='true'&&state.updating!=='true';
+    },String(p),{timeout:30000});
+    return true;
+   })){
+    await check('original-position preview pixels',async()=>{
+     const preview=await page.evaluate(boxes=>{
+      const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');
+      const ds=document.getElementById('pdf-compare-stage').dataset;
+      const frame={w:a?.width??0,h:a?.height??0,afterW:b?.width??0,afterH:b?.height??0,
+       mode:['direct','pdf','reviewed-atlas'].includes(ds.renderPath)?ds.renderPath:'other',rects:[]};
+      if(!frame.w||!frame.h||frame.w!==frame.afterW||frame.h!==frame.afterH)return frame;
+      frame.rects=boxes.map(([x,y,r,t])=>{
+       const x0=Math.floor(x*a.width),y0=Math.floor(y*a.height);
+       const w=Math.ceil(r*a.width)-x0,h=Math.ceil(t*a.height)-y0;
+       const before=a.getContext('2d').getImageData(x0,y0,w,h).data,after=b.getContext('2d').getImageData(x0,y0,w,h).data;
+       let changed=0;for(let i=0;i<before.length;i+=4){
+        if(Math.max(Math.abs(before[i]-after[i]),Math.abs(before[i+1]-after[i+1]),Math.abs(before[i+2]-after[i+2]))>=32)changed++;
+       }return changed;
+      });
+      return frame;
+     },targets.map(t=>t.box));
+     console.log(JSON.stringify({id,stage:'preview frame',...preview}));
+     boundary(preview.rects.length===targets.length,'preview plate missing or wrong dimensions');
+     boundary(preview.rects.every(n=>n>=20),'original-position preview pixels unchanged');
+    });
+   }
    boundary(outward===0,'candidate attempted unexpected document egress');
+   if(failures.length){failed++;continue;}
+   boundary(output,'ordinary Save did not produce an independently verified PDF');
    console.log(JSON.stringify({id,inputSha:digest,assetSha,exportSha:hash(output),page:p,regions:targets.length,
     preview:true,nativeText:true,independentRaster:true,sibling:true}));
   }catch(error){
-   // Never serialize Playwright assertions, contents, screenshots or PDF bytes.
-   const code=knownFailures.test(error.message)?error.message:'bounded-step-rejection';
-   failed++;console.error(JSON.stringify({id,stage,expected:'verified',actual:code}));
+   failed++;report(id,stage,error);
   }finally{await context.close();}
  }
  boundary(failed===0,failed+' publisher documents failed required acceptance');
 }finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}
 
-function known(){return /^(?:source page count differs|source region literal missing|page count or dimensions changed|no unchanged independent numeric sibling|native searchable Chinese, removed original or preserved literal missing at region \d+|original-position preview pixels unchanged|original plate dimensions changed|independent renderer lacks replacement ink at region \d+|displayed numeric sibling changed|candidate attempted unexpected document egress|output not a distinct PDF|publisher fetch status\/type|publisher source digest differs|served candidate SHA differs|independent Poppler reopen or render failed)$/u;}
+function report(id,stage,error){
+ // Never serialize Playwright assertions, contents, screenshots or PDF bytes.
+ const code=knownFailures.test(error.message)?error.message:error.name==='TimeoutError'?'bounded-timeout':'bounded-step-rejection';
+ console.error(JSON.stringify({id,stage,expected:'verified',actual:code}));
+}
+function known(){return /^(?:source page count differs|source region literal missing|page count or dimensions changed|no unchanged independent numeric sibling|native searchable Chinese, removed original or preserved literal missing at region \d+|preview plate missing or wrong dimensions|original-position preview pixels unchanged|original plate dimensions changed|independent renderer lacks replacement ink at region \d+|displayed numeric sibling changed|candidate attempted unexpected document egress|output not a distinct PDF|publisher fetch status\/type|publisher source digest differs|served candidate SHA differs|independent Poppler reopen or render failed)$/u;}

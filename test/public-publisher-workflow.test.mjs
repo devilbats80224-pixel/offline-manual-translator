@@ -37,3 +37,16 @@ test('release gate rejects missing dependency, omitted result, and unsucceeded l
   assert.equal(spawnSync('/bin/bash',['-c',command],{env:{...env,PUBLIC_SAVE_RESULT:state},timeout:1000}).status,1);
  }
 });
+
+test('ordinary Save cannot be suppressed by a closed or unresolved preview',()=>{
+ const probe=readFileSync(new URL('./public-publisher-save-browser.mjs',import.meta.url),'utf8');
+ const shell=readFileSync(new URL('../src/shell.html',import.meta.url),'utf8');
+ assert.match(shell,/<details id="preview-more"[^>]*>[\s\S]*?id="pdf-compare-close"[\s\S]*?<\/details>/u);
+ assert.doesNotMatch(probe,/locator\('#pdf-compare-close'\)/u);
+ assert.match(probe,/await check\('ordinary Save download',[\s\S]*?'#save'\)\.click[\s\S]*?await check\('open preview'/u);
+ assert.match(probe,/state\.imagesReady==='true'&&state\.updating!=='true'/u);
+ assert.match(probe,/noOriginal&&translated&&literals/u);
+ assert.match(probe,/px\.changed>=20&&px\.addedInk>=4&&px\.removedInk>=4/u);
+ assert.match(probe,/preview\.rects\.length===targets\.length[\s\S]*preview\.rects\.every\(n=>n>=20\)/u);
+ assert.match(probe,/if\(failures\.length\)\{failed\+\+;continue;\}[\s\S]*boundary\(failed===0,/u);
+});
