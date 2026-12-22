@@ -73,3 +73,15 @@ test('late neighboring paint can touch only a proven top-margin sliver, never th
  assert.equal(await verifyScopedSaveAfterPaint({...input,output:await draw(92)}),true);
  assert.equal(await verifyScopedSaveAfterPaint({...input,output:await draw(82)}),false);
 });
+
+test('scoped native paint rejects an empty or shared missing-glyph mask before emitting PDF',async()=>{
+ const {scopedCjkGlyphCoverage}=await import('../src/pdf-native-chinese-carrier.mjs');
+ assert.equal(scopedCjkGlyphCoverage(createCanvas),true);
+ for(const draw of [()=>{},g=>g.fillRect(5,8,12,22)]){
+  const substitute=(w,h)=>{
+   const c=createCanvas(w,h),g=c.getContext('2d');g.fillText=()=>draw(g);
+   return c;
+  };
+  assert.equal(scopedCjkGlyphCoverage(substitute),false);
+ }
+});

@@ -264,6 +264,26 @@ export async function appendScopedPageCarriers({visiblePdf,visibleSha,pageNumber
  }catch{return null;}
 }
 
+// A selectable ToUnicode carrier alone does not prove that this host can
+// visibly render Han glyphs. Reject both empty masks and one missing-glyph
+// box repeated for distinct semiconductor-reading characters.
+export function scopedCjkGlyphCoverage(createCanvas){
+ let canvas;
+ try{
+  canvas=createCanvas(56,56);const g=canvas.getContext('2d',{willReadFrequently:true});
+  g.font='34px '+cjkFont;g.textBaseline='alphabetic';g.fillStyle='#000';
+  const samples=['中','晶','濕','\u0378'].map(text=>{
+   g.clearRect(0,0,56,56);g.fillText(text,5,42);
+   return g.getImageData(0,0,56,56).data;
+  });
+  const distance=(a,b)=>a.reduce((n,v,i)=>n+(i%4===3&&Math.abs(v-b[i])>48?1:0),0);
+  const glyphs=samples.slice(0,3),missing=samples.at(-1);
+  return glyphs.every((a,i)=>a.reduce((n,v,j)=>n+(j%4===3&&v>=128?1:0),0)>=32&&
+   distance(a,missing)>=24&&glyphs.slice(0,i).every(b=>distance(a,b)>=24));
+ }catch{return false;}
+ finally{if(canvas)canvas.width=canvas.height=1;}
+}
+
 // Use the same glyph geometry for ink and searchable advances. Line breaking
 // keeps the actual lexical tokens (IDs, decimals, Latin names) indivisible.
 async function prepareScopedNativePaint({box,localized,placement,createCanvas,openPaper}={}){
@@ -350,6 +370,7 @@ export async function paintScopedPageCjkCandidate({omissionPdf,omissionSha,pageN
   const bytes=new Uint8Array(omissionPdf);
   if(await sha(bytes)!==omissionSha)return null;
   const outputs=[];
+  if(!scopedCjkGlyphCoverage(rows[0].createCanvas))return null;
   for(const row of rows){
    const item=await prepareScopedNativePaint(row);
    if(!item||outputs.some(o=>Math.max(o.ink[0],item.ink[0])<Math.min(o.ink[2],item.ink[2])&&
