@@ -24,7 +24,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeLegacyDescriptiveTail,hasNativeLegacySkuInk,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
@@ -1458,16 +1458,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         async function paintNativeNamedSupplyTail(t,rowId){
           const legacyTip=/^\u0083.* ScrubTIP®$/u.test(t.orig);
           const legacyAlternate=/^\u0083.* or .* ScrubPAD$/u.test(t.orig);
-          if(t.boxes.length!==1||(!legacyTip&&!legacyAlternate&&!/ MiraWIPE[®™]$/u.test(t.orig))||originalPage.rotate)return false;
+          const legacyTail=/^\u0083.* UltraSOLV® (?:ScrubPAD|Sponge|Wipers)(?: \(\d+ Wipers\))?$/u.test(t.orig)&&!legacyAlternate;
+          if(t.boxes.length!==1||(!legacyTip&&!legacyAlternate&&!legacyTail&&!/ MiraWIPE[®™]$/u.test(t.orig))||originalPage.rotate)return false;
           const box=t.boxes[0];
           nativeNamedSupplyItems??=(await originalPage.getTextContent()).items;
-          const combined=legacyAlternate?box.styleRuns?.[0]:box.styleRuns?.length===1&&box.styleRuns[0];
+          const combined=legacyAlternate||legacyTail?box.styleRuns?.[0]:box.styleRuns?.length===1&&box.styleRuns[0];
           if(!combined)return false;
           const name=renderedFontNames(combined);
           if(!name)return false;
           const font=originalPage.commonObjs.get(name);
           const plan=legacyTip?pdfNativeLegacyTipTail(opList,pdfjs.OPS,vectorMarks,nativeNamedSupplyItems,box,t.orig,t.tr,font):
             legacyAlternate?pdfNativeLegacyAlternatePad(opList,pdfjs.OPS,vectorMarks,box,t.orig,t.tr,font):
+            legacyTail?pdfNativeLegacyDescriptiveTail(opList,pdfjs.OPS,vectorMarks,box,t.orig,t.tr,font):
             pdfNativeNamedSupplyTail(opList,pdfjs.OPS,vectorMarks,nativeNamedSupplyItems,box,t.orig,t.tr,font);
           if(!plan)return false;
           const parts=plan.tiles??[plan],{baseline,code}=plan;
@@ -1488,13 +1490,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(ink!=='rgb(0, 0, 0)')return false;
             tiles.push({...part,x,y,w,h,normal,clean,ink});
           }
-          const preceding=legacyTip||legacyAlternate?5:3;
+          const preceding=legacyTip||legacyAlternate||legacyTail?5:3;
           const showIdentity=(list,i)=>JSON.stringify([
             list.fnArray.slice(i-preceding,i+1),list.argsArray.slice(i-preceding,i+1)
           ]);
-          const show=parts.flatMap(part=>part.operators);
+          const show=[...new Set(parts.flatMap(part=>part.operators))];
           const signatures=new Set(show.map(i=>showIdentity(opList,i))),hits=new Map();
-          if(signatures.size!==2||[...signatures].some(signature=>!signature||signature.length>12000)||
+          if(show.length!==(legacyTail?1:2)||signatures.size!==show.length||[...signatures].some(signature=>!signature||signature.length>12000)||
              show.some(i=>opList.fnArray[i]!==pdfjs.OPS.showText))return false;
           const isolated=document.createElement('canvas');
           isolated.width=proof.proof.width;isolated.height=proof.proof.height;
@@ -1507,7 +1509,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const seen=hits.get(signature)??new Set();
                 seen.add(i);hits.set(signature,seen);return false;
               }}).promise;
-            if(hits.size!==2||[...hits.values()].some(seen=>seen.size!==1)||
+            if(hits.size!==show.length||[...hits.values()].some(seen=>seen.size!==1)||
                tiles.some(({normal,clean,x,y,w,h})=>!pdfNativeSupplyPaperProof(normal,clean,isolated.getContext('2d').getImageData(x,y,w,h).data,w,h)))return false;
           }finally{isolated.width=isolated.height=0;}
           const prepared=[];
@@ -1528,7 +1530,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               c.fillStyle='white';c.fillRect(0,0,w,h);
               c.fillStyle=ink;c.textBaseline='alphabetic';c.fillText(paint,2,base);
             }
-            if(legacyAlternate&&!direct){
+            if(parts.length>1&&!direct){
               // Prepare both PNG images before touching the output page so a
               // missing/invalid second tile cannot leave a half-written row.
               const embedded=[];
@@ -1546,7 +1548,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               for(const {canvas,patch} of prepared)if(!await stamp(canvas,patch,painted))return false;
               if(direct&&painted.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:painted});
             }
-            layout.push({page:s.p,state:'decoration-aligned',kind:legacyAlternate?'native-legacy-alternative':legacyTip?'native-legacy-tip-tail':'native-named-supply-tail',
+            layout.push({page:s.p,state:'decoration-aligned',kind:legacyAlternate?'native-legacy-alternative':legacyTip?'native-legacy-tip-tail':legacyTail?'native-legacy-descriptive-tail':'native-named-supply-tail',
               source:t.orig,translation:t.tr,identifier:code,anchor:{x:prepared[0].patch.x,y:baseline},boxes:prepared.map(({patch})=>patch)});
             return true;
           }finally{for(const {canvas} of prepared)canvas.width=canvas.height=0;}
@@ -1595,7 +1597,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }
             }
           }
-          if(hitsRaster(t.boxes,photoRegions,scale)){
+          const protectedLegacySku=t.boxes.length===1&&hasNativeLegacySkuInk(vectorMarks,t.boxes[0],t.orig);
+          if(!protectedLegacySku&&hitsRaster(t.boxes,photoRegions,scale)){
             if(await replaceNativeFigureCaption(t,rowId).catch(()=>false))continue;
             if(await replaceNativeWhiteIsland(t,rowId).catch(()=>false))continue;
             if(await hiddenUnderImage(t).catch(()=>false)){
@@ -1609,6 +1612,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           await getPageProof();
           await loadRenderedFontNames();
           if(await paintNativeNamedSupplyTail(t,rowId).catch(()=>false))continue;
+          if(protectedLegacySku){
+            const record={page:s.p,state:'style-unresolved',reason:'未能安全分開料號與品名；保留料號原位，中文見閱讀版。',source:t.orig,translation:t.tr,originalLines:1,usedLines:null,fontPercent:null};
+            overflow.push(record);layout.push(record);continue;
+          }
           const styleFont=(size,style)=>(style?.italic?'italic ':'')+(style?.bold?'bold ':'')+font(size);
           if(t.boxes.length===1){
             const box=t.boxes[0],runs=styledRuns(box),sku=pdfKitSkuPlan(vectorMarks,box,t.orig,t.tr),link=sku??pdfTrailingLinkPlan(runs,t.tr);

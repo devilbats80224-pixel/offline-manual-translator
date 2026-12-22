@@ -127,3 +127,43 @@ test('native alternative must prove both prefix rules and only change the black 
  assert.equal(probe(undefined,[marks[0],{...marks[1],box:[otherStart-3,248,otherEnd,249]}]),null);
  assert.equal(probe(undefined,marks,src,zh.replace('或','與')),null);
 });
+
+test('legacy blue count, SKU, underline and Grit stay as native glyphs when only descriptors can be isolated',async()=>{
+ const {pdfNativeLegacyDescriptiveTail,hasNativeLegacySkuInk}=await import('../src/pdf-style.mjs');
+ const OPS=Object.fromEntries(['showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing'].map((k,i)=>[k,i+1]));
+ const put=(n,...a)=>{fnArray.push(OPS[n]);argsArray.push(a);};
+ const S=s=>Array.from(s,unicode=>({unicode,width:unicode===' '?310:500,isSpace:unicode===' '}));
+ const span=s=>S(s).reduce((z,g)=>z+g.width*12/1000,0);
+ const font={vertical:false,isType3Font:false,fontMatrix:[.001,0,0,.001,0,0]};
+ let fnArray,argsArray;
+ for(const old of [true,false]){
+  fnArray=[];argsArray=[];
+  const tail=' Wipers (40 Wipers)',start=190,mid=start+span('-5 UltraSOLV'),end=mid+9.9;
+  put('showText',S('ZZ4790'));put('endText');const i=fnArray.length;put('constructPath');put('beginText');
+  if(!old)put('setTextMatrix',[12,0,0,12,start,220]);
+  put('setFillRGBColor','#000000');put('setCharSpacing',0);put('setWordSpacing',0);
+  if(old)put('setTextMatrix',[12,0,0,12,start,220]);
+  put('showText',S('-5 UltraSOLV'));
+  if(!old)put('setTextMatrix',[7.98,0,0,7.98,mid,225.5]);
+  put('setCharSpacing',0);put('setWordSpacing',0);
+  if(old)put('setTextMatrix',[7.98,0,0,7.98,mid,225.5]);
+  put('showText',S('®'));
+  if(!old)put('setTextMatrix',[12,0,0,12,end,220]);
+  put('setCharSpacing',0);put('setWordSpacing',0);
+  if(old)put('setTextMatrix',[12,0,0,12,end,220]);
+  put('showText',S(tail));
+  const marks=[{box:[146,218,190,219],ink:'#0070c0',pathIndex:i}],box={x:108,y:220,w:end+span(tail)-108,h:13.5};
+  const source='\u0083 (8) ZZ4790-5 UltraSOLV® Wipers (40 Wipers)',zh='• (8) ZZ4790-5 UltraSOLV® 無塵泡棉擦拭片 (40 片)';
+  assert.equal(hasNativeLegacySkuInk(marks,box,source),true);
+  const plan=(values=argsArray,m=marks,txt=zh)=>pdfNativeLegacyDescriptiveTail({fnArray,argsArray:values},OPS,m,box,source,txt,font);
+  const result=plan();
+  assert.deepEqual(result?.tiles.map(t=>t.paint),['擦拭片','片']);
+  assert.ok(result.tiles[0].rect[0]>mid+5);
+  const packageNumberAt=end+span(' Wipers (40');
+  assert.ok(result.tiles[1].rect[0]>packageNumberAt);
+  assert.equal(plan(argsArray,marks,zh.replace('40','320')),null);
+  assert.equal(plan(argsArray,marks,zh.replace('(8)','(4)')),null);
+  assert.equal(plan(argsArray,[{...marks[0],box:[146,240,190,241]}]),null);
+  assert.equal(plan(argsArray.map((x,k)=>k===i+6?[S('-9 UltraSOLV')]:x)),null);
+ }
+});

@@ -720,3 +720,71 @@ export function pdfNativeLegacyAlternatePad(operators,ops,marks,box,source,trans
   {rect:[text[4]-.35,low,tailRight,high],bodyRight:tailRight-.65,paint:'研磨墊',operators:[b.i+14]},
  ],nativeAlternative:true};
 }
+
+function legacyInkMark(mark,box){
+ const [l,b,r,t]=mark?.box??[];
+ const ink=mark?.ink?.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/iu);
+ const [red,green,blue]=ink?.slice(1).map(x=>parseInt(x,16))??[];
+ return Number.isInteger(mark?.pathIndex)&&blue>red+48&&blue>green+20&&
+   box.h>=9&&l>box.x+box.h&&r<box.x+box.w-6&&r-l>12&&t-b>0&&t-b<1.4&&
+   b<=box.y-.7&&b>=box.y-box.h*.25&&t<box.y-.2;
+}
+
+export function hasNativeLegacySkuInk(marks,box,source){
+ return !!readLegacyCountedBomRow(source)&&marks.some(m=>legacyInkMark(m,box));
+}
+
+// A complete old-font horizontal row has one measured blue print anchor,
+// then black native SKU suffix/optional Grit/brand, then the product word.
+// Leave the original count, SKU glyphs, underline, grade, brand and numeric
+// package count in place; zero pixels in those bands may be recolored.
+export function pdfNativeLegacyDescriptiveTail(operators,ops,marks,box,source,translation,font){
+ const row=source.match(/^\u0083\s*(\([1-9]\d{0,3}\)) ([A-Z]{1,8}\d[A-Z\d]{0,15})(-\d{1,3})?(?: (\d{2,4} Grit))? (UltraSOLV)(®) (ScrubPAD|Sponge|Wipers)(?: \(([1-9]\d{0,3}) Wipers\))?$/u);
+ if(!row||translation!==readLegacyCountedBomRow(source)||font?.vertical!==false||font?.isType3Font!==false||
+    ![.001,0,0,.001,0,0].every((v,i)=>font?.fontMatrix?.[i]===v))return null;
+ const [,,prefix,suffix='',grade='',brand,raised,label,count]=row;
+ if((label==='ScrubPAD')!==Boolean(grade)||count&&label!=='Wipers')return null;
+ const {fnArray,argsArray}=operators;
+ const chars=g=>g?.map?.(x=>typeof x==='number'?'':x.unicode).join('');
+ const flat=m=>m?.length===6&&m[0]===m[3]&&m[0]>0&&m[1]===0&&m[2]===0&&[...m].every(Number.isFinite);
+ const near=(a,b,t=.15)=>Math.abs(a-b)<=t;
+ const marksOnRow=marks.filter(m=>legacyInkMark(m,box));
+ if(marksOnRow.length!==1)return null;
+ const mark=marksOnRow[0],i=mark.pathIndex;
+ if(chars(argsArray[i-2]?.[0])?.trim()!==prefix||fnArray[i-2]!==ops.showText||fnArray[i-1]!==ops.endText||fnArray[i+1]!==ops.beginText)return null;
+ const short=['setFillRGBColor','setCharSpacing','setWordSpacing','setTextMatrix','showText',
+   'setCharSpacing','setWordSpacing','setTextMatrix','showText','setCharSpacing','setWordSpacing','setTextMatrix','showText'];
+ const newOrder=['setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText',
+   'setTextMatrix','setCharSpacing','setWordSpacing','showText','setTextMatrix','setCharSpacing','setWordSpacing','showText'];
+ const a=short.every((n,j)=>fnArray[i+2+j]===ops[n]),b=newOrder.every((n,j)=>fnArray[i+2+j]===ops[n]);
+ if(a===b||argsArray[i+(a?2:3)]?.[0]!=='#000000')return null;
+ const restart=argsArray[i+(a?5:2)]?.[0],sup=argsArray[i+(a?9:7)]?.[0],body=argsArray[i+(a?13:11)]?.[0];
+ const before=argsArray[i+6]?.[0],reg=argsArray[i+10]?.[0],tail=argsArray[i+14]?.[0];
+ const p=argsArray[i+(a?3:4)]?.[0],w=argsArray[i+(a?4:5)]?.[0],q=argsArray[i+(a?11:12)]?.[0],s=argsArray[i+(a?12:13)]?.[0];
+ const valid=(g)=>Array.isArray(g)&&g.length>0&&g.length<80&&g.every(x=>typeof x==='number'?Number.isFinite(x)&&Math.abs(x)<45:Number.isFinite(x.width)&&x.width>0);
+ const adv=(g,m,c,w)=>g.reduce((n,k)=>n+(typeof k==='number'?-k/1000:k.width/1000+c+(k.isSpace?w:0)),0)*m[0];
+ if(!flat(restart)||!flat(sup)||!flat(body)||!near(restart[0],body[0],.02)||!near(restart[5],box.y)||!near(body[5],box.y)||
+    !near(restart[4],mark.box[2],.25)||sup[0]>=body[0]*.85||sup[5]-body[5]<2||sup[5]-body[5]>body[0]*.7||
+    ![p,w,q,s].every(k=>Number.isFinite(k)&&Math.abs(k)<.004)||!valid(before)||!valid(tail)||
+    chars(before).trim().replace(/\s+/gu,' ')!==[suffix,grade,brand].filter(Boolean).join(' ')||
+    chars(reg)?.trim()!==raised||!near(restart[4]+adv(before,restart,p,w),sup[4],.6)||body[4]-sup[4]<6.5||body[4]-sup[4]>12.5)return null;
+ const expected=label+(count?' ('+count+' Wipers)':'');
+ if(chars(tail).trim()!==expected||tail.some(k=>typeof k==='number'))return null;
+ const tokens=tail.map(k=>k.unicode),lead=tokens.findIndex(t=>t!==' ');
+ const wordEnd=lead+label.length;
+ if(lead<0||tokens.slice(lead,wordEnd).join('')!==label)return null;
+ const x=j=>body[4]+adv(tail.slice(0,j),body,q,s);
+ const lo=box.y-body[0]*.22,hi=box.y+body[0]*.92;
+ const start=x(lead)-(label==='Wipers' ? .92 : lead ? .50 : .40),stop=x(wordEnd)+(label==='Wipers' ? .80 : .55);
+ if(start<sup[4]+5.5||stop-start<27||stop-start>58)return null;
+ const tiles=[{rect:[start,lo,stop,hi],bodyRight:stop-.65,
+   paint:label==='ScrubPAD'?'研磨墊':label==='Sponge'?'清潔海綿':'擦拭片',operators:[i+14]}];
+ if(count){
+  const last=tokens.join('').lastIndexOf(' Wipers)');
+  if(last<wordEnd||tokens.slice(last+1,last+7).join('')!=='Wipers')return null;
+  const from=x(last)+.75,end=x(last+7)+.38;
+  if(from<=stop+12||end-from<26||end-from>45||x(last+8)>box.x+box.w+.75)return null;
+  tiles.push({rect:[from,lo,end,hi],bodyRight:end-.65,paint:'片',operators:[i+14]});
+ }else if(stop>box.x+box.w+.85)return null;
+ return {tiles,code:prefix+suffix,baseline:box.y};
+}
