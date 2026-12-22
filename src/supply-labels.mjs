@@ -302,6 +302,18 @@ function captionTarget(raw){
  if(inserted){const node=fixedPart(inserted[1]);if(node)return node+'邊緣的升降環嵌件（lift ring inserts）';}
  return null;
 }
+// Use only from a recognized figure-address path. A direction-caption and
+// an observed residue comparison are different source roles, not general
+// maintenance instructions. None of amount, liquid, speed or extra steps
+// may be inferred. Keep any printed brand and mark exactly as captured.
+export function readComparisonFigureCaption(raw){
+ const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ const along=t.match(/^pull (?:the )?(ScrubPAD[®™]?) across (?:the )?(UltraSOLV[®™]?) sponge$/iu);
+ if(along)return '把清潔研磨墊（'+along[1]+'）沿著 '+along[2]+' 無塵清潔海綿的表面拉過。';
+ const observation=t.match(/^what the (MiraWIPE[®™]?) was able to remove,? after the standard fab wiper$/iu);
+ if(observation)return '先用現場標準擦拭布擦過後，再用高纖無塵布（'+observation[1]+'）去除的殘留物。';
+ return null;
+}
 export function readCleaningCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
  // The abrasiveness comparison is a grit rating, not plant/agricultural

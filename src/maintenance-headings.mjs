@@ -42,6 +42,9 @@ const fullTelHeading=new RegExp('^('+telRie+') chamber plate (?:&|and) wall clea
 // The process abbreviations may be printed as their own heading block,
 // below a separately extracted model name. Keep the named process and part.
 const filmLidHeading=/^(CVD\s*\/\s*PVD|PVD\s*\/\s*CVD|CVD|PVD) (lid|cover) clean(?:ing)? PM procedure(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu;
+// A vendor without a printed model/process subtype stays generic. Only the
+// complete heading may contribute the printed continuation.
+const amatEtchHeading=/^(AMAT) ETCH PM PROCEDURE(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu;
 const headingText=raw=>raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
 const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
@@ -51,6 +54,8 @@ export function readMaintenanceHeading(raw){
  if(modelOnly.test(text))return text;
  const namedChamber=text.match(modelChamber);
  if(namedChamber)return namedChamber[1]+' 腔室';
+ const continuation=text.match(amatEtchHeading);
+ if(continuation)return continuation[1]+' 蝕刻機定期保養流程'+trailer(continuation);
  const amat=text.match(fullAmatHeading);
  if(amat)return amat[1]+' 腔室預防保養流程'+trailer(amat);
  const tel=text.match(fullTelHeading);
@@ -72,6 +77,8 @@ export function readMaintenanceHeading(raw){
 }
 export function hasUntranslatedMaintenanceHeading(source,candidate){
  const text=headingText(source);
+ const continuation=text.match(amatEtchHeading);
+ if(continuation)return !/蝕刻機定期保養流程/u.test(candidate)||Boolean(continuation[2])!==/（續）/u.test(candidate);
  if(fullAmatHeading.test(text)||fullTelHeading.test(text)||filmLidHeading.test(text)){
   return !/預防保養流程|清潔保養流程/u.test(candidate);
  }

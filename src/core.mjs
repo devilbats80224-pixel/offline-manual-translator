@@ -17,7 +17,7 @@ import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraf
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
-import {readSupplyLabel,readCleaningCaption,renderCleaningGrammar} from './supply-labels.mjs';
+import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {readNarrativeZh,readSharedConsumableOutcome,verifiedConsumablePhaseDescription} from './narrative-zh.mjs';
 import {readProcedureZh,readCassetteFeedLimit,isCassetteFeedLimitStatement,readWaferTransferAfter} from './procedure-zh.mjs';
@@ -416,7 +416,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
   if(caption){
-    const known=readCleaningCaption(caption[2]);
+    const known=readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
     const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
