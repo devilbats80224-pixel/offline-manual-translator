@@ -150,7 +150,7 @@ test('wafer transfer illustrations distinguish equipment, guard, observation, in
   ['MiraWIPE gently cleaning top of wafer chuck',/MiraWIPE.*輕輕清潔晶圓吸盤上表面/u],
   ['PRA Robot, wafer transfer system in BakeOven Stack',/BakeOven Stack 內的晶圓傳送系統.*PRA Robot/u],
   ['Protective barrier over PRA Robot, wafer transfer system in BakeOven Stack',/BakeOven Stack.*PRA Robot）上方的防護隔板/u],
-  ['MiniMOP w/out MiraWIPE cleaning areas visible particles can be seen',/只用 MiniMOP、未搭配 MiraWIPE.*仍可見微粒/u],
+  ['MiniMOP w/out MiraWIPE cleaning areas visible particles can be seen',/用 MiniMOP、未搭配 MiraWIPE.*仍可見微粒/u],
   ['LED Magnifier inspecting critical wafer contact points on PRA Robot',/LED 放大鏡檢查 PRA Robot 上的關鍵晶圓接觸點/u],
   ['HT1716 UltraSOLV 12” Swab cleaning wafer contact points on PRA Robot',/HT1716 UltraSOLV 12”.*清潔 PRA Robot 上的晶圓接觸點/u],
  ])assert.match(read(source)??'',words,source);

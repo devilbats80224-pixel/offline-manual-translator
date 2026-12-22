@@ -486,7 +486,7 @@ export function readComparisonFigureCaption(raw){
  const transferRobot=t.match(/^(Protective barrier over )?(PRA Robot), wafer transfer system in (BakeOven Stack)$/iu);
  if(transferRobot)return transferRobot[3]+' 內的晶圓傳送系統（'+transferRobot[2]+'）'+(transferRobot[1]?'上方的防護隔板。':'。');
  const absentWIPE=t.match(/^(MiniMOP) (?:w\/out|without) (MiraWIPE[®™]?) cleaning areas visible particles can be seen$/iu);
- if(absentWIPE)return '只用 '+absentWIPE[1]+'、未搭配 '+absentWIPE[2]+' 高纖無塵布清潔的區域，仍可見微粒。';
+ if(absentWIPE)return '用 '+absentWIPE[1]+'、未搭配 '+absentWIPE[2]+' 高纖無塵布清潔的區域，仍可見微粒。';
  const inspectContact=t.match(/^LED magnifier inspecting critical wafer contact points on (PRA Robot)$/iu);
  if(inspectContact)return '用 LED 放大鏡檢查 '+inspectContact[1]+' 上的關鍵晶圓接觸點。';
  const cleanContact=t.match(/^(HT\d{4,8}(?:-\d+)? UltraSOLV[®™]? \d{1,2}[”″"]) Swab cleaning wafer contact points on (PRA Robot)$/iu);
