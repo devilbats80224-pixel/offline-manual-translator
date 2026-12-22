@@ -299,3 +299,27 @@ test('paired consumable preparation, unloading and placement follow the literal 
   'PT9874 FirmWIPE being pried out of place',
  ])assert.equal(readComparisonFigureCaption(s),null,s);
 });
+
+test('RPS inlet and outlet captions keep both directions but only the printed inlet has swab rotation and ignition-head focus',async()=>{
+ const directions='wiping areas throughout Top-to-Down & Back-to-Front manner';
+ const inlet='Fig 84: Inlet '+directions+', with focus on cleaning the plasma ignition head. Employ a rotating motion of the swab';
+ const outlet='Fig 85: Outlet '+directions+'.';
+ const top='From the top of the RPS unit. Use the swab to wipe throughout RPS unit top inlet and clean the plasma ignition head. Employ a rotating motion of the swab head while doing so.';
+ const bottom='From the bottom of the RPS unit. Use the swab to wipe throughout RPS unit Outlet, employ a rotating motion of the swab head.';
+ for(const [source,anchor,want] of [
+  [inlet,top,'圖 84：由上往下、由後往前擦拭進氣口各處，重點是清潔電漿點火頭；擦拭時轉動棉棒頭。'],
+  [outlet,bottom,'圖 85：由上往下、由後往前擦拭出氣口各處。'],
+ ]){
+  const r=await renderText(source,terms,()=>{throw new Error('verified RPS caption used inference');},
+    {maintenanceContext:true,nativePageLines:[anchor,source]});
+  assert.equal(r.text,want);
+  assert.equal(r.review,false);
+ }
+ const noMatch=async(s,anchor)=>{
+  const t=await renderText(s,terms,async x=>x,{nativePageLines:[anchor,s]});
+  assert.doesNotMatch(t.text,/由上往下、由後往前擦拭[進出]氣口/u);
+ };
+ await noMatch(inlet,bottom); await noMatch(outlet,top);
+ await noMatch(inlet.replace('Back-to-Front','Front-to-Back'),top);
+ await noMatch(inlet.replace('rotating motion','do not rotate'),top);
+});
