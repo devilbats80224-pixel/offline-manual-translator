@@ -118,7 +118,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
   if(prepared&&performance.now()<prepared.expires)return true;
   discardPrepared();
   let worker;
-  try{worker=start();}catch{return false;}
+  try{worker=start(true);}catch{return false;}
   if(!worker||worker===nativePreviewWorkerStartFailed)return false;
   const slot={worker,expires:performance.now()+prepareFor};
   prepared=slot;

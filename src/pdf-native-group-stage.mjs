@@ -2,9 +2,9 @@ import {exactTransitiveProof} from './pdf-native-transitive-scale.mjs';
 import {prepareNativeInkGroupForReview} from './pdf-native-row-span-pilot.mjs';
 import {proveIndependentNativeInkGroup} from './pdf-native-owned-group.mjs';
 import {buildNativeOwnershipPlanes} from './pdf-native-reopen-bridge.mjs';
-import {reopenPdfInkPlanes} from './pdf-native-paint-oracle.mjs';
+import {reopenPdfInkPlanes,provePdfInkScalePartition} from './pdf-native-paint-oracle.mjs';
 
-const scales=[1,1.8,2.7,4,5];
+import {ownershipScales as scales,isNativeOwnershipChild,canPartitionOwnership,mergeNativeOwnershipProofs} from './pdf-native-ownership-parallel.mjs';
 const sig=x=>/^[a-f0-9]{64}$/u.test(x??'');
 const bytes=x=>x instanceof Uint8Array&&x.length>=14&&x.length<=32*1024*1024;
 const pdf=x=>bytes(x)&&[37,80,68,70,45].every((v,i)=>x[i]===v);
@@ -19,7 +19,8 @@ function matches(binding,out){
 // original/draft themselves, read real stream/glyph state (not trust a manifest
 // echo), and independently build trusted raster sources with the same grid.
 // Returns reviewed bytes, not approval to export or UI activation.
-export async function stageVerifiedNativeInkGroup({source,profile,adapters}={}){
+export function stageVerifiedNativeInkGroup(input){return stageInkGroup(input);}
+async function stageInkGroup({source,profile,adapters}={},parallel){
  if(!pdf(source)||!profile||!adapters||!globalThis.crypto?.subtle||
     ['inspectOriginal','writeIsolated','inspectDraft','readPlanes'].some(k=>typeof adapters[k]!=='function'))return null;
  const sealed=new Uint8Array(source);
@@ -44,9 +45,14 @@ export async function stageVerifiedNativeInkGroup({source,profile,adapters}={}){
   const binding=Object.freeze({...identity,draftSha,decodedSha,groupSha,spans:intent.receipt.spans.length});
   const reopened=await adapters.inspectDraft({pdfBytes:draft.slice(),...identity});
   if(!matches({...identity,draftSha,decodedSha},reopened)||reopened.oldOwnedTextAbsent!==true||reopened.foreignGeometryExact!==true)return null;
+  const args={sourcePdf:sealed.slice(),draftPdf:draft.slice(),binding,
+   sourceRect:Object.freeze(intent.receipt.sourceRect.slice()),requiredScales:Object.freeze(scales.slice())};
+  const joined=parallel?await parallel(args):undefined;
+  if(joined!==undefined){
+   return joined?{status:'isolated-review-only',binding,proofs:joined,bytes:draft}:null;
+  }
   const proofs=[];
-  for await(const layer of adapters.readPlanes({sourcePdf:sealed.slice(),draftPdf:draft.slice(),binding,
-   sourceRect:Object.freeze(intent.receipt.sourceRect.slice()),requiredScales:Object.freeze(scales.slice())})){
+  for await(const layer of adapters.readPlanes(args)){
    if(proofs.length>=scales.length||!matches(binding,layer?.binding)||layer.scale!==scales[proofs.length])return null;
    const valid=exactTransitiveProof(layer,{mode:'ownership',scale:scales[proofs.length],binding:layer.binding})
     ??proveIndependentNativeInkGroup(layer);if(!valid||adapters.inspectProvenPlane&&!adapters.inspectProvenPlane(layer))return null;
@@ -59,10 +65,31 @@ export async function stageVerifiedNativeInkGroup({source,profile,adapters}={}){
 // The portable renderer link does not accept caller-provided planes. An
 // actual admitted PDF-edit writer and separate original/draft readers are
 // still needed. No UI activation or arbitrary PDF parser sandbox is implied.
-export async function stageNativeInkGroupWithPdfJs({source,profile,readers,open,createCanvas,signal,onMemory,paperWitness,sourceCache}={}){
+export async function stageNativeInkGroupWithPdfJs({source,profile,readers,open,createCanvas,signal,onMemory,paperWitness,sourceCache,ownershipChild,onPhase}={}){
  if(typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return null;
  let intent;try{intent=structuredClone(profile);}catch{return null;}
- return stageVerifiedNativeInkGroup({source,profile:intent,adapters:{
+ const observe=phase=>{try{onPhase?.(phase);}catch{}};
+ const split=!paperWitness&&isNativeOwnershipChild(ownershipChild)?async({sourcePdf,draftPdf,binding,sourceRect})=>{
+  if(signal?.aborted)return null;
+  const independent=await buildNativeOwnershipPlanes({source:sourcePdf,profile:intent,binding});
+  if(!independent)return null;
+  const input={source:sourcePdf,omitted:draftPdf,...independent,binding,sourceRect};
+  if(!canPartitionOwnership(input))return undefined; // no child dispatch, old route still available
+  const controller=new AbortController(),stop=()=>{controller.abort();ownershipChild.close();};
+  const lane=async promise=>{try{const result=await promise;if(result)return result;}catch{}stop();return null;};
+  signal?.addEventListener('abort',stop,{once:true});
+  try{
+   if(signal?.aborted){stop();return null;}
+   observe('omission-two-lanes');
+   const [a,b]=await Promise.all([
+    lane(provePdfInkScalePartition({...input,open,createCanvas,signal:controller.signal,sourceCache,
+     onMemory:r=>onMemory?.({phase:'omission',...r})},'owner')),
+    lane(ownershipChild.run(input)),
+   ]);
+   return signal?.aborted?null:mergeNativeOwnershipProofs(a,b);
+  }finally{signal?.removeEventListener('abort',stop);}
+ }:undefined;
+ return stageInkGroup({source,profile:intent,adapters:{
   inspectOriginal:readers?.inspectOriginal,
   writeIsolated:readers?.writeIsolated,
   inspectDraft:readers?.inspectDraft,
@@ -73,5 +100,5 @@ export async function stageNativeInkGroupWithPdfJs({source,profile,readers,open,
    if(independent)yield* reopenPdfInkPlanes({source:sourcePdf,omitted:draftPdf,...independent,binding,
     sourceRect,paperRect:paperWitness?.rect,requiredScales,open,createCanvas,signal,sourceCache,onMemory:r=>onMemory?.({phase:'omission',...r})});
   }
- }});
+ }},split);
 }

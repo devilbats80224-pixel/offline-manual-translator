@@ -1,3 +1,5 @@
+import {createNativeOwnershipChild,serveNativeOwnershipChild} from './pdf-native-ownership-parallel.mjs';
+import {provePdfInkScalePartition} from './pdf-native-paint-oracle.mjs';
 import {recordNormalSavePhases} from './pdf-native-normal-witness.mjs';
 import {wireFractionalNativeRegion} from './pdf-native-fractional-region.mjs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -28,12 +30,23 @@ const CanvasFactory=boundedNativeCanvasFactory(makeCanvas);
 const opts={isEvalSupported:false,useWasm:true,useWorkerFetch:false,disableFontFace:true,useSystemFonts:true,
  isOffscreenCanvasSupported:true,stopAtErrors:true,maxImageSize:16_000_000,BinaryDataFactory:EmbeddedPdfBinaryData,CanvasFactory};
 const bundleReady=performance.timeOrigin+performance.now();
+const open=(data,extra={})=>pdfjs.getDocument({...opts,...extra,data});
 let accepted=false;
 self.onmessage=async({data,ports})=>{
- if(!['review','scoped-review'].includes(data?.kind)||!Array.isArray(ports)||ports.length!==1||
+ if(!Array.isArray(ports))return;
+ if(data?.kind==='native-omission-child-channel'&&data.version===build&&ports.length===1&&
+    data.port instanceof MessagePort&&data.port===ports[0]){
+  if(accepted){ports[0].close();return;}
+  accepted=true;
+  serveNativeOwnershipChild(ports[0],build,args=>provePdfInkScalePartition({...args,open,createCanvas:makeCanvas},'child'));
+  return;
+ }
+ const hasChild=data?.kind==='review'&&data.renderMode==='standard'&&ports.length===2&&
+  data.ownershipPort instanceof MessagePort&&data.ownershipPort===ports[1]&&ports[0]!==ports[1];
+ if(!['review','scoped-review'].includes(data?.kind)||!(hasChild||ports.length===1&&data.ownershipPort===undefined)||
     !(data.replyPort instanceof MessagePort)||data.replyPort!==ports[0])return;
  const channel=ports[0];
- if(accepted){channel.close();return;}
+ if(accepted){for(const p of ports)p.close();return;}
  accepted=true;
  let phaseTime=bundleReady;
  const record=data.kind==='review'&&data.normalSaveSyntheticPhaseTrace===true?
@@ -45,7 +58,7 @@ self.onmessage=async({data,ports})=>{
  const reply=(value,transfer=[])=>{
   try{channel.postMessage(value,transfer);}finally{channel.close();}
  };
- let scopedStage='worker-request',scopedIdentity;
+ let scopedStage='worker-request',scopedIdentity,ownershipChild;
  const miss=()=>{note?.('no-op');return reply(scopedIdentity?{kind:'scoped-no-op',version:build,nonce,stage:scopedStage,...scopedIdentity}:
   {kind:'no-op',version:build,nonce});};
  try{
@@ -75,8 +88,9 @@ self.onmessage=async({data,ports})=>{
   if(!safe||safe.renderMode==='opaque'&&!__NATIVE_PDF_OPAQUE_REVIEW__||await hash(safe.source)!==safe.sourceSha)return miss();
   note?.('request-admitted');
   let fractional;
+  if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build);
   const review=await produceLocalNativeReplacement({...safe,onFractional:r=>{fractional=wireFractionalNativeRegion(r.receipt,r.view);},open:(data,extra={})=>pdfjs.getDocument({...opts,...extra,data}),
-   OPS:pdfjs.OPS,createCanvas:makeCanvas,onPhase:note,opaquePaperReview:safe.renderMode==='opaque'});
+   OPS:pdfjs.OPS,createCanvas:makeCanvas,onPhase:note,ownershipChild,opaquePaperReview:safe.renderMode==='opaque'});
   if(!review||review.status!=='isolated-replacement-review-only'||review.binding.sourceSha!==safe.sourceSha||
      review.binding.pageNumber!==safe.plan.pageNumber)return miss();
   const bytes=review.read('export');
@@ -88,4 +102,5 @@ self.onmessage=async({data,ports})=>{
    [bytes.buffer,...(fractional?[fractional.host.buffer,fractional.rgba.buffer]:[])]);
   note?.('reply-enqueued');
  }catch{return miss();}
+ finally{if(hasChild){ownershipChild?.close();ports[1].close();}}
 };

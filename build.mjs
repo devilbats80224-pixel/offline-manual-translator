@@ -18,7 +18,7 @@ const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promi
 const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/read.mjs','src/pdf-style.mjs',
  'src/verified-maintenance-phrases.mjs','src/supply-labels.mjs','src/pdf-local-codecs.mjs',
  ...['row-provenance','row-span-pilot','reopen-bridge','browser-readback','browser-transcript','browser-worker-client','worker-boundary','worker','normal-witness','worker-canvas','review-budget','raster-stripes','local-provider','layout-plan',
- 'final-review','fractional-crop','fractional-region','transitive-scale','source-raster-cache','group-stage','owned-group','resource-witness','chinese-carrier','paint-oracle','opaque-paper','scoped-layout','scoped-literals','scoped-omission','scoped-replacement'].map(x=>'src/pdf-native-'+x+'.mjs')];
+ 'final-review','fractional-crop','fractional-region','transitive-scale','source-raster-cache','group-stage','owned-group','resource-witness','chinese-carrier','paint-oracle','ownership-parallel','opaque-paper','scoped-layout','scoped-literals','scoped-omission','scoped-replacement'].map(x=>'src/pdf-native-'+x+'.mjs')];
 const nativeWorkerVersion=nativeWorkerBuild?createHash('sha256').update(nativeOpaqueReview?'opaque-review':'standard-review').update(JSON.stringify(await Promise.all(nativeWorkerFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex'):'';
 const nativePdfWorker=nativeWorkerBuild?await build({entryPoints:['src/pdf-native-worker.mjs'],bundle:true,write:false,minify:true,

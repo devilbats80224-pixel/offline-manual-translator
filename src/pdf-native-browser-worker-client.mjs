@@ -1,11 +1,12 @@
+import {allowParallelNativeOwnership} from './pdf-native-ownership-parallel.mjs';
 import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
 
 export function useNativePdfWorker({version,readBundle,spawn,available,deadline,prepareFor}={}){
- return createNativePdfWorkerClient({version,deadline,prepareFor,start(){
+ return createNativePdfWorkerClient({version,deadline,prepareFor,start(warming){
   if(!available?.())return null;
   const script=readBundle?.(version);
   if(typeof script!=='string'||script.length<100||script.length>8*1024*1024)return null;
-  return spawn(script);
+  return spawn(script,warming);
  }});
 }
 export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
@@ -24,11 +25,46 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
    const item=document.querySelector('script[data-native-pdf-worker]');
    return item?.dataset.nativePdfWorker===build?item.textContent:null;
   },
-  spawn(script){
+  spawn(script,warming){
+   const canParallel=()=>allowParallelNativeOwnership({memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,
+    pointer:globalThis.matchMedia?.('(pointer: fine)').matches?'fine':'other',mobile:mobile()});
    const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
    let worker;try{worker=new Worker(url);}catch{URL.revokeObjectURL(url);return nativePreviewWorkerStartFailed;}
-   return {postMessage:(...v)=>worker.postMessage(...v),terminate(){worker.terminate();URL.revokeObjectURL(url);},
-    set onmessage(fn){worker.onmessage=fn;},set onerror(fn){worker.onerror=fn;},set onmessageerror(fn){worker.onmessageerror=fn;}};
+   let child,childPort,childAttempt=false,childDispatched=false,forwardError=null;
+   const stopChild=()=>{
+    if(child){child.onerror=child.onmessageerror=null;child.terminate();child=null;}
+    if(childPort){try{childPort.close();}catch{}childPort=null;}
+   };
+   const bootChild=()=>{
+    if(childAttempt||!canParallel())return;
+    childAttempt=true;
+    let other;
+    try{
+     const pair=new MessageChannel();childPort=pair.port1;other=pair.port2;
+     child=new Worker(url);
+     child.onerror=child.onmessageerror=()=>{
+      stopChild();
+      if(childDispatched)forwardError?.();
+     };
+     child.postMessage({kind:'native-omission-child-channel',version,port:other},[other]);
+    }catch{try{other?.close();}catch{}stopChild();}
+   };
+   if(warming)bootChild();
+   return {postMessage(message,transfer){
+     if(message?.kind==='review'&&message.renderMode==='standard'&&canParallel()){
+      bootChild();
+      if(childPort){
+       const port=childPort;
+       worker.postMessage({...message,ownershipPort:port},[...transfer,port]);
+       childDispatched=true;childPort=null;return;
+      }
+     }
+     stopChild();
+     worker.postMessage(message,transfer);
+    },terminate(){
+     try{stopChild();}finally{try{worker.terminate();}finally{URL.revokeObjectURL(url);}}
+    },
+    set onmessage(fn){worker.onmessage=fn;},set onerror(fn){forwardError=fn;worker.onerror=fn;},set onmessageerror(fn){worker.onmessageerror=fn;}};
   }
  });
  const review=input=>{

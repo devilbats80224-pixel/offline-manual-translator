@@ -12,7 +12,7 @@ const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256
 
 // Build one immutable reviewed result or no-op. No cached canonical PDFs,
 // externally supplied content, caller-provided proofs or protected writes.
-export async function produceLocalNativeReplacement({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,opaquePaperReview=false,signal,onMemory,fractionalPreview=false,onFractional,fractionalOriginalWitness,onPhase}={}){
+export async function produceLocalNativeReplacement({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,opaquePaperReview=false,signal,onMemory,fractionalPreview=false,onFractional,fractionalOriginalWitness,onPhase,ownershipChild}={}){
  if(signal?.aborted||!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024)return null;
  const sealed=source.slice();
  let intent,units,sourceCache;try{intent=structuredClone(plan);units=structuredClone(allPageUnits);}catch{return null;}
@@ -30,7 +30,7 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
   const paperWitness=prepared?beginOpaqueNativePaperWitness({foreground:prepared.foreground,profile}):null;
   if(opaquePaperReview===true&&!paperWitness)return null;
   sourceCache=createNativeSourceRasterCache({sourceSha,pageNumber,open,createCanvas,signal});
-  const omission=await stageNativeInkGroupWithPdfJs({source:sealed,profile,open,createCanvas,signal,onMemory,paperWitness,sourceCache,readers:{
+  const omission=await stageNativeInkGroupWithPdfJs({source:sealed,profile,open,createCanvas,signal,onMemory,paperWitness,sourceCache,ownershipChild,onPhase:note,readers:{
    async inspectOriginal({pdfBytes,pageNumber}){
     const original=await openNativePageSource(pdfBytes,pageNumber);
     return original?{sourceSha:original.sourceSha,pageNumber,streamRef:original.streamRef,decodedBytes:original.decodedBytes}:null;

@@ -1,7 +1,7 @@
-import {captureNativeTransitiveScale,bindExactTransitiveLayer} from './pdf-native-transitive-scale.mjs';
+import {captureNativeTransitiveScale,bindExactTransitiveLayer,exactTransitiveProof} from './pdf-native-transitive-scale.mjs';
 // Independent local renderer oracle. It reopens four distinct PDFs using the
 // normal PDF renderer, not byte claims or producer-provided pixel buffers.
-const scales=[1,1.8,2.7,4,5];
+import {ownershipScales as scales,ownerOwnershipScales,childOwnershipScales} from './pdf-native-ownership-parallel.mjs';
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&[37,80,68,70,45].every((v,i)=>b[i]===v);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -15,7 +15,9 @@ export function projectNativePdfRect(viewport,rect,width,height){
  return box(projected)&&projected.every(Number.isSafeInteger)&&encloses([0,0,width,height],projected)?projected:null;
 }
 
-export async function* reopenPdfInkPlanes({source,owned,omitted,retained,binding,sourceRect,paperRect,requiredScales,open,createCanvas,signal,onMemory,sourceCache}={}){
+export function reopenPdfInkPlanes(input){return reopenPartition(input,scales);}
+
+async function* reopenPartition({source,owned,omitted,retained,binding,sourceRect,paperRect,requiredScales,open,createCanvas,signal,onMemory,sourceCache}={},selected){
  const files=[source,owned,omitted,retained], pageNumber=binding?.pageNumber;
  if(!files.every(isPdf)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||
     !box(sourceRect)||paperRect!==undefined&&(!box(paperRect)||!encloses(sourceRect,paperRect))||!same(scales,requiredScales)||
@@ -35,7 +37,7 @@ export async function* reopenPdfInkPlanes({source,owned,omitted,retained,binding
   }
   const first=held[0].page;
   if(held.some(({page:p})=>p.rotate!==first.rotate||!same(p.view,first.view))||first.rotate!==0)return;
-  for(const scale of scales){
+  for(const scale of selected){
    const vp=first.getViewport({scale}),width=Math.ceil(vp.width),height=Math.ceil(vp.height);
    if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
       width>4096||height>4096||width*height>13_000_000)return;
@@ -61,4 +63,19 @@ export async function* reopenPdfInkPlanes({source,owned,omitted,retained,binding
   for(const {page} of held)page?.cleanup?.();
   await Promise.allSettled(held.map(({task})=>task?.destroy()));
  }
+}
+
+// This entry is only for the pinned owner and child. A full render is still
+// independently opened for each of its four planes at each assigned scale.
+export async function provePdfInkScalePartition(input,who){
+ const selected=who==='owner'?ownerOwnershipScales:who==='child'?childOwnershipScales:null;
+ if(!selected)return null;
+ const proof=[];
+ for await(const layer of reopenPartition({...input,requiredScales:scales},selected)){
+  if(layer.scale!==selected[proof.length])return null;
+  const row=exactTransitiveProof(layer,{mode:'ownership',scale:layer.scale,binding:layer.binding});
+  if(!row)return null;
+  proof.push({scale:layer.scale,...row});
+ }
+ return proof.length===selected.length?proof:null;
 }

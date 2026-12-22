@@ -18,9 +18,11 @@ import {summarizeNativeSaveFailure} from './native-save-custody.mjs';
 import {shouldProbeNativeSave,preserveNativeSaveFailure} from './native-save-red-probe.mjs';
 
 const ios=process.argv[2]==='ios-webkit';
+const ownershipProbe=!ios&&['parallel','serial'].includes(process.env.NATIVE_SAVE_OWNERSHIP_PROBE)?
+ process.env.NATIVE_SAVE_OWNERSHIP_PROBE:null;
 const workerClock=!ios&&process.env.NATIVE_SAVE_DISPOSABLE_CLOCK==='1';
 if(workerClock)console.error('Diagnostic only: worker bytes instrumented; no release acceptance credit.');
-const trace=!ios&&(process.env.NATIVE_SAVE_CUSTODY==='1'||
+const trace=!ios&&(ownershipProbe||process.env.NATIVE_SAVE_CUSTODY==='1'||
  (process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_OS==='macOS'&&process.env.RUNNER_ARCH==='X64'));
 const name='維修手冊_離線翻譯.html',html=resolve('dist',name);
 const manifest=(await readFile('dist/SHA256SUMS','utf8')).split(/\r?\n/u).find(line=>line.endsWith('  '+name));
@@ -115,7 +117,7 @@ try{
    });
    // Count and attest real job and receipt without supplying either. The
    // fallback case emulates a device that lacks the required canvas capability.
-   await page.addInitScript(({accept,fixtureSha,trace,clockSource,phaseTrace})=>{
+   await page.addInitScript(({accept,fixtureSha,trace,clockSource,phaseTrace,ownershipProbe})=>{
     if(clockSource){
      const NativeBlob=Blob;
      window.Blob=class extends NativeBlob{
@@ -130,9 +132,10 @@ try{
     const stats={requests:0,matchedSource:0,reviewed:0,opaque:0};
     Object.defineProperty(window,'__fixtureNativeReceipt',{value:stats});
     if(!accept)Object.defineProperty(navigator,'hardwareConcurrency',{value:2});
+    if(ownershipProbe==='serial')Object.defineProperty(navigator,'deviceMemory',{value:undefined});
     const custody=trace?{loadAt:null,saveAt:null,matchedSentAt:null,origin:performance.timeOrigin,replyAt:null,reply:null,matchingPortSeen:false,closedAt:null,
      postReturnedAt:null,postThrewAt:null,workerErrorAt:null,workerMessageErrorAt:null,
-     portMessageErrorAt:null,terminatedAt:null}:null;
+     portMessageErrorAt:null,terminatedAt:null,ownershipChildStarts:0}:null;
     const peers=new WeakMap(),nativePorts=new WeakSet(),matchedWorkers=new WeakSet();
     const now=()=>Math.round(performance.now());
     if(custody){
@@ -158,6 +161,7 @@ try{
     }
     const post=Worker.prototype.postMessage;
     Worker.prototype.postMessage=function(m,...rest){
+     if(custody&&m?.kind==='native-omission-child-channel')custody.ownershipChildStarts++;
      const matched=Boolean(custody&&m?.kind==='review'&&m.sourceSha===fixtureSha&&custody.matchedSentAt===null);
      if(m?.kind==='review'){
       stats.requests++;
@@ -199,7 +203,7 @@ try{
       return listener.call(this,event);
      });
     }});
-   },{accept,fixtureSha,trace:trace||workerClock,phaseTrace:trace&&!workerClock&&accept,clockSource:workerClock&&accept?workerClockSource():null});
+   },{accept,fixtureSha,trace:trace||workerClock,phaseTrace:trace&&!workerClock&&accept,clockSource:workerClock&&accept?workerClockSource():null,ownershipProbe});
    phase=accept?'supported packaged UI':'unsupported packaged UI';
    const r=await page.goto(url,{timeout:35000,waitUntil:'domcontentloaded'});
    assert.equal(r.status(),200);
@@ -247,7 +251,12 @@ try{
    assert.deepEqual(stats,{requests:accept?1:0,matchedSource:accept?1:0,reviewed:accept?1:0,opaque:accept&&ios?1:0});
    if(trace&&!workerClock&&accept){
     const custody=await page.locator('html').evaluate(()=>window.__fixtureNativeCustody??null,null,{timeout:1000}).catch(()=>null);
-    console.error(JSON.stringify({stage:'same normal packaged worker phases',events:normalSaveDispatchPhases(normalPhases.values(),custody??{})}));
+    const events=normalSaveDispatchPhases(normalPhases.values(),custody??{});
+    console.error(JSON.stringify({stage:'same normal packaged worker phases',events,ownershipChildStarts:custody?.ownershipChildStarts??null}));
+    if(ownershipProbe){
+     assert.equal(events.some(e=>e.phase==='omission-two-lanes'),ownershipProbe==='parallel');
+     assert.equal(custody?.ownershipChildStarts,ownershipProbe==='parallel'?1:0);
+    }
    }
    if(workerClock&&accept){
     const custody=await page.locator('html').evaluate(()=>window.__fixtureNativeCustody??null,null,{timeout:1000}).catch(()=>null);
