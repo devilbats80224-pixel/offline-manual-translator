@@ -6,7 +6,9 @@ const outlet=new RegExp(String.raw`^From the bottom of the RPS unit\. Utilize li
 const thread=new RegExp(String.raw`^Gently place a string of the lightly dampened `+tool+String.raw` (Linear MiraWIPE[®™]?) sponge w\/DI Water on the inlet of the RPS unit\. Employ an air gun to direct the string from one end to the other, preparing it for the cleaning process\.$`,'iu');
 const final=new RegExp(String.raw`^Execute the final cleaning step using the `+tool+String.raw` (MiraWIPE[®™]?) w\/string\.$`,'iu');
 const norm=s=>typeof s==='string'?s.trim().replace(/\s+/gu,' '):'';
-const limits=/\b(?:do not|should not|must not|may not|never|avoid|unless|(?:may )?only (?:if|after|proceed)|is not (?:permitted|allowed)|cannot|prohibit(?:ed|ion)?|(?:requires?|needs?) [^.]{0,42}\b(?:approv(?:al|ed)|permission|sign[- ]?off)|(?:approval|permission) (?:is )?required|signs? off)\b/iu;
+// Modal restrictions belong to the referenced work, regardless of whether
+// the writer uses an imperative, a passive, or a nominal approval condition.
+const limits=/\b(?:only|unless|until|do not|should not|must not|may not|not to be|never|avoid|not (?:permitted|allowed|approved)|cannot|forbidden|prohibit(?:ed|ion)?|restrict(?:ed|ion|ions)?|conditional on|subject to|approv(?:al|ed)|permissions?|clearance|sign[- ]?off|signs? off)\b/iu;
 const swabTarget=/\b(?:RPS (?:unit )?(?:top )?(?:inlet|outlet)|swab(?:\s+head)?|wip(?:e|ing)|rotat(?:e|ing|ion)|de-ionized water|DI water)\b/iu;
 const threadTarget=/\b(?:air[- ]gun|thread(?:ing)?|(?:guide|lead|the) string|inlet pull-through)\b/iu;
 const finalTarget=/\b(?:final clean(?:ing)?|MiraWIPE[®™]?[^.]{0,25}\bstring|string|air[- ]gun)\b/iu;

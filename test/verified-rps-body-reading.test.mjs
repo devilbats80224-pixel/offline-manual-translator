@@ -48,6 +48,11 @@ test('precisely understood RPS wording remains correct Chinese but explicitly un
    [inlet,'Do not wipe throughout the RPS inlet.'],
    [thread,'Use of the air gun requires supervisor approval.'],
    [thread,'The air gun is not permitted for threading.'],
+   [thread,'The air gun may only be used after approval.'],
+   [thread,'The air gun is to be used only with permission.'],
+   [thread,'An air gun is not to be used for this thread.'],
+   [thread,'Use of an air gun is conditional on supervisor clearance.'],
+   [thread,'Threading with the air gun is restricted until the guard is inspected.'],
    [thread,'RPS threading may only proceed after that supervisor signs off.'],
    [outlet,'Rotation of the swab head is not allowed for this procedure.'],
  ];
