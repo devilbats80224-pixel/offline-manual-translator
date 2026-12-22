@@ -523,17 +523,21 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
   if(caption){
     const rps=rpsWipeFigure(source,caption[2],nativePageLines);
-    const contextualCaption=rps??readBoundDepositionRemovalFigure(source,caption[1],caption[2],nativePageLines);
-    const known=typeof contextualCaption==='string'?contextualCaption:contextualCaption?.conflict?null:readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
+    const deposition=rps?null:readBoundDepositionRemovalFigure(source,caption[1],caption[2],nativePageLines);
+    // A known source-bound caption can be translated conservatively without
+    // inference. Never allow generated text to replace a qualified draft or
+    // add permission. The neighboring restriction is translated separately.
+    if(deposition?.conflict)return {text:'圖 '+formatFigures(caption[1])+'：'+deposition.draft,caution:true,review:true,untranslated:false,issue:'source-context-conflict'};
+    const known=typeof rps==='string'?rps:rps?.conflict?null:deposition??readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
     let body;
     try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});}
-    catch(error){if(!contextualCaption?.conflict||error?.name==='AbortError')throw error;}
-    if(contextualCaption?.conflict){
+    catch(error){if(!rps?.conflict||error?.name==='AbortError')throw error;}
+    if(rps?.conflict){
       // Keep ordinary translation available, but the conflicting page cannot
       // approve an automatic maintenance role. If the draft is rejected,
       // show the literal Chinese caption clearly marked as requiring review.
-      const draft=body&&!body.untranslated&&!body.review&&/[\p{Script=Han}]/u.test(body.text)?body.text:contextualCaption.draft;
+      const draft=body&&!body.untranslated&&!body.review&&/[\p{Script=Han}]/u.test(body.text)?body.text:rps.draft;
       return {text:'圖 '+formatFigures(caption[1])+'：'+draft,caution:true,review:true,untranslated:false,issue:'source-context-conflict'};
     }
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){

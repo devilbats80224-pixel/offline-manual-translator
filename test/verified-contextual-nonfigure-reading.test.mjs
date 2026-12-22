@@ -103,3 +103,16 @@ test('same-role permission or prohibition on either side of a deposition caption
   assert.equal(r.review,false,note);
  }
 });
+
+test('an inference callback cannot add fictitious permission to a source-bound conflict draft',async()=>{
+ const source='Fig 4: UltraSOLV® Sponge wiping area free of deposition';
+ const anchor='As loose deposition begins to build up within the process chamber, take UltraSOLV® Sponge and wipe the area free of deposition (See Fig 4)';
+ const restriction='Use of the sponge to remove deposition requires supervisor approval.';
+ for(const lines of [[anchor,restriction,source],[anchor,source,restriction]]){
+  let called=0;
+  const r=await renderText(source,terms,async()=>{called++;return '用海綿擦除沉積物。此步驟已獲主管核准。';},{maintenanceContext:true,nativePageLines:lines});
+  assert.equal(called,0);
+  assert.equal(r.text,'圖 4：用 UltraSOLV® 無塵清潔海綿擦除該區域的沉積物。');
+  assert.equal(r.review,true);assert.equal(r.untranslated,false);assert.equal(r.issue,'source-context-conflict');
+ }
+});
