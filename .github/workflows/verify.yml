@@ -582,15 +582,21 @@ jobs:
           const files=()=>{
            const m=JSON.parse(execFileSync(brew,['info','--json=v2',...closure],{encoding:'utf8',maxBuffer:4*1024*1024})).formulae;
            if(m.length!==closure.length)throw Error('incomplete Homebrew dependency metadata');
-           const record=new Map(m.map(({name,bottle})=>[name,bottle?.stable?.files?.arm64_tahoe]));
+           const record=new Map(m.map(({name,bottle})=>[name,bottle?.stable?.files]));
            return closure.map(name=>{
-            const bottle=record.get(name);
-            if(!/^[0-9a-f]{64}$/u.test(bottle?.sha256??'')||!bottle?.url?.startsWith('https://ghcr.io/v2/homebrew/core/'))throw Error('missing native Tahoe bottle: '+name);
-            return [name,bottle.sha256];
+            const candidates=record.get(name);
+            const tag=candidates?.arm64_tahoe?'arm64_tahoe':'all';
+            const bottle=candidates?.[tag];
+            if(!/^[0-9a-f]{64}$/u.test(bottle?.sha256??'')||!bottle?.url?.startsWith('https://ghcr.io/v2/homebrew/core/')||!bottle.url.endsWith('/blobs/sha256:'+bottle.sha256))throw Error('missing verified native Tahoe or universal bottle: '+name);
+            return [name,tag,bottle.sha256,bottle.url];
            });
           };
-          const metadata=JSON.stringify(files());
-          execFileSync(brew,['fetch','--bottle-tag=arm64_tahoe',...closure],{stdio:'inherit'});
+          const selected=files();
+          const metadata=JSON.stringify(selected);
+          for(const tag of ['arm64_tahoe','all']){
+           const group=selected.filter(entry=>entry[1]===tag).map(entry=>entry[0]);
+           if(group.length)execFileSync(brew,['fetch','--bottle-tag='+tag,...group],{stdio:'inherit'});
+          }
           if(JSON.stringify(files())!==metadata)throw Error('Homebrew bottle metadata changed during fetch');
           const child=spawn(brew,['install',...roots],{detached:true,stdio:['ignore','pipe','pipe']});
           const deadline=process.hrtime.bigint()+360_000_000_000n;
