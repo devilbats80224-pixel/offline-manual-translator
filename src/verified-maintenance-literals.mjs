@@ -20,6 +20,18 @@ export function readVerifiedMaintenanceLiteral(input,{maintenanceContext=false}=
  }
  if(!maintenanceContext)return null;
  const s=original.replace(/\s+/gu,' ').replace(/[.]$/u,'');
+ // Preserve the named substrate, fluid and order. Moistened tool/work
+ // areas do not establish a solvent unless the source explicitly names it.
+ const wetAbrasive=s.match(/^with dampen(?:ed)? (UltraSOLV[®™]?) ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?), (?:proceed to )?scrub off deposition from moistened area$/iu);
+ if(wetAbrasive)return '用沾濕的 '+wetAbrasive[1]+' '+wetAbrasive[2]+' 鑽石研磨墊（'+wetAbrasive[3]+'）刷除已沾濕區域的沉積物。';
+ const immediateWipe=s.match(/^be prepared to wipe the scrubbed portion of the (chamber|e-chuck) with the dampened (UltraSOLV[®™]?) Sponge immediately after scrubbing with the ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?), ensuring not to let the wet deposition dry onto the chamber wall$/iu);
+ if(immediateWipe){
+  const [,surface,brand,grade,pad]=immediateWipe;
+  const target=surface.toLowerCase()==='chamber'?' Chamber ':'靜電吸盤';
+  return '準備在用 '+grade+' 鑽石研磨墊（'+pad+'）刷洗完後，立刻用沾濕的 '+brand+' 無塵清潔海綿擦拭'+target+'已刷洗的區域。不要讓還濕的沉積物乾在 Chamber 內壁。';
+ }
+ const rinsePair=s.match(/^continue to return (UltraSOLV[®™]?) Sponge and ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) (?:to|into) the container of DI water to rinse free of deposition$/iu);
+ if(rinsePair)return '持續將 '+rinsePair[1]+' 無塵清潔海綿和 '+rinsePair[2]+' 鑽石研磨墊（'+rinsePair[3]+'）放回去離子水容器，沖掉沉積物。';
  const fold=s.match(/^as (\d{2,4} Grit) (Diamond ScrubPAD[®™]?) becomes softer throughout PM fold in half and gently clean slotted areas on (buffer) lid$/iu);
  if(fold)return '保養過程中，'+fold[1]+' 鑽石研磨墊（'+fold[2]+'）變軟時，把研磨墊對折，再輕輕清潔 Buffer 上蓋有槽的區域。';
  const protect=s.match(/^using a wiper and plastic bag, cap the pump tube and openings to avoid particle and moisture drop contamination issues \(Fig\.? (\d{1,3}[-–]\d{1,3})\)$/iu);

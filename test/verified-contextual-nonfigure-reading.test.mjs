@@ -229,3 +229,28 @@ test('printed bold NOT is carried to the single verified Chinese negation, never
   assert.ok(!plan(runs,wrong,{source})?.spans.some(x=>x.target==='未'));
  assert.ok(!plan(runs,target,{source:source.replace('with','without')})?.spans.some(x=>x.target==='未'));
 });
+
+test('paired rinse, wet-zone scrub and immediate wipe retain DI, tool grade, order and no-drying clause',async()=>{
+ const cases=[
+  ['With dampen UltraSOLV® 360 Grit Diamond ScrubPAD, proceed to scrub off deposition from moistened area (See Fig 3)',/沾濕的 UltraSOLV® 360 Grit.*刷除已沾濕區域的沉積物.*圖 3/u],
+  ['With dampened UltraSOLV® 280 Grit Diamond ScrubPAD, scrub off deposition from moistened area (See Fig 3)',/沾濕的 UltraSOLV® 280 Grit.*刷除已沾濕區域的沉積物/u],
+  ['Be prepared to wipe the scrubbed portion of the chamber with the dampened UltraSOLV® Sponge immediately after scrubbing with the 360 Grit Diamond ScrubPAD, ensuring not to let the wet deposition dry onto the chamber wall (See Fig 5)',/360 Grit.*刷洗完後.*立刻用沾濕的 UltraSOLV®.*Chamber 已刷洗的區域.*不要讓.*乾在 Chamber 內壁.*圖 5/u],
+  ['Be prepared to wipe the scrubbed portion of the e-chuck with the dampened UltraSOLV® Sponge immediately after scrubbing with the 360 Grit Diamond ScrubPAD, ensuring not to let the wet deposition dry onto the chamber wall (See Fig 6)',/360 Grit.*刷洗完後.*立刻用沾濕的 UltraSOLV®.*靜電吸盤已刷洗的區域.*不要讓.*乾在 Chamber 內壁.*圖 6/u],
+  ['Continue to return UltraSOLV® Sponge and 360 Grit Diamond ScrubPAD to the container of DI water to rinse free of deposition (See Fig 9 & 10)',/UltraSOLV®.*360 Grit.*放回去離子水容器.*沖掉沉積物.*圖 9、10/u],
+  ['Continue to return UltraSOLV® Sponge and 360 Grit Diamond ScrubPAD into the container of DI water to rinse free of deposition (See Fig 10 & 11)',/UltraSOLV®.*360 Grit.*放回去離子水容器.*沖掉沉積物.*圖 10、11/u],
+ ];
+ for(const [source,expected] of cases){
+  const r=await renderText(source,terms,()=>assert.fail('complete exact role called inference'),{maintenanceContext:true});
+  assert.match(r.text,expected,source);assert.notEqual(r.untranslated,true);
+ }
+ for(const source of [
+  cases[0][0].replace('moistened','dry'),
+  cases[2][0].replace('immediately after','before'),
+  cases[3][0].replace('ensuring not to let','allowing'),
+  cases[4][0].replace('DI water','IPA'),
+  cases[5][0].replace('Diamond ScrubPAD','Diamond ScrubDISK'),
+ ]){
+  let n=0;await renderText(source,terms,async x=>{n++;return x;},{maintenanceContext:true});
+  assert.ok(n>0,source);
+ }
+});
