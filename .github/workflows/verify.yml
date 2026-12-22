@@ -526,8 +526,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [core, lam9400, vat]
-    runs-on: ubuntu-24.04
+        include:
+          - {shard: core, runner: ubuntu-24.04}
+          - {shard: lam9400, runner: ubuntu-24.04}
+          - {shard: vat, runner: macos-26-intel}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 28
     steps:
       - uses: actions/checkout@v5
@@ -546,11 +549,26 @@ jobs:
       - name: Verify the same candidate bundle
         run: node scripts/verify-dist.mjs
       - name: Prepare pinned Chromium and independent Poppler renderer
+        if: runner.os == 'Linux'
         run: |
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
           if [[ -z "$(fc-list ':lang=zh-tw' family)" ]]; then
             sudo apt-get install -y fonts-noto-cjk
+          fi
+          test -n "$(fc-list ':lang=zh-tw' family)"
+          pdftoppm -v
+      - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          npx playwright install chromium
+          command -v pdftoppm >/dev/null || brew install poppler
+          command -v fc-list >/dev/null || brew install fontconfig
+          if [[ -z "$(fc-list ':lang=zh-tw' family)" ]]; then
+            brew install --cask font-noto-sans-cjk-tc
+            fc-cache -f "$HOME/Library/Fonts"
           fi
           test -n "$(fc-list ':lang=zh-tw' family)"
           pdftoppm -v

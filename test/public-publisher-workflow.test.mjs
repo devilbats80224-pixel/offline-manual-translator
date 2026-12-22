@@ -23,7 +23,12 @@ function publisherGate(workflow){
  const gate=workflow.split(/^  public-publisher-save:\s*$/mu)[1]?.split(/^  offline-regression:\s*$/mu)[0];
  assert.match(shards,/^    needs: bundle$/mu);
  assert.match(shards,/^      fail-fast: false$/mu);
- assert.match(shards,/^        shard: \[core, lam9400, vat\]$/mu);
+ const assignments=[...shards.matchAll(/^          - \{shard: (core|lam9400|vat), runner: ([a-z0-9.-]+)\}$/gmu)].map(match=>match.slice(1));
+ assert.deepEqual(assignments,[['core','ubuntu-24.04'],['lam9400','ubuntu-24.04'],['vat','macos-26-intel']]);
+ assert.match(shards,/^    runs-on: \$\{\{ matrix\.runner \}\}$/mu);
+ assert.match(shards,/^    timeout-minutes: 28$/mu);
+ assert.match(shards,/^      - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS$/mu);
+ assert.match(shards,/if: runner\.os == 'macOS'[\s\S]*?npx playwright install chromium[\s\S]*?command -v pdftoppm[\s\S]*?test -n "\$\(fc-list ':lang=zh-tw' family\)"[\s\S]*?pdftoppm -v/u);
  assert.match(shards,/name: offline-html\s+path: dist\s+[-] name: Verify the same candidate bundle\s+run: node scripts\/verify-dist\.mjs/u);
  assert.match(shards,/TMPDIR="\$scratch" node test\/public-publisher-save-browser\.mjs "\$PUBLIC_PUBLISHER_SHARD"/u);
  assert.doesNotMatch(shards,/continue-on-error/u);
@@ -55,7 +60,8 @@ test('public publisher shards stay bound to the exact candidate and the original
   for(const state of ['failure','skipped','cancelled',''])assert.equal(check({SHARDS_RESULT:state}),1);
  }finally{rmSync(dir,{recursive:true,force:true});}
  for(const reduced of [
-  original.replace('[core, lam9400, vat]','[core, lam9400]'),
+  original.replace('          - {shard: vat, runner: macos-26-intel}\n',''),
+  original.replace('{shard: vat, runner: macos-26-intel}','{shard: vat, runner: ubuntu-24.04}'),
   original.replace('needs: public-publisher-shard','needs: bundle'),
   original.replace('SHARDS_RESULT: \${{ needs.public-publisher-shard.result }}','SHARDS_RESULT: success'),
  ])assert.throws(()=>publisherGate(reduced));
