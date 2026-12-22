@@ -55,3 +55,23 @@ test('one genuine timeout may retry; unrelated exception and TLS/redirect errors
  assert.equal(no.attempts.length,1);
  assert.equal(publicAcquisitionFailure(Error('secret')),null);
 });
+
+test('status 202 or a publisher challenge never reaches PDF parsing or retries, with a redacted boundary', async()=>{
+ for(const [res,expected] of [
+  [response(202,'text/html',bytes,{'x-amzn-waf-action':'challenge','retry-after':'2'}),
+   {sourceFailure:'publisher-access-check',httpStatus:202,accessCheck:'challenge',retryAfter:'bounded'}],
+  [response(202,'application/pdf',bytes,{'retry-after':'2'}),
+   {sourceFailure:'publisher-incomplete',httpStatus:202,retryAfter:'bounded'}],
+  [response(503,'text/html',bytes,{'x-amzn-waf-action':'captcha','retry-after':'300'}),
+   {sourceFailure:'publisher-access-check',httpStatus:503,accessCheck:'captcha',retryAfter:'out-of-budget'}],
+  [response(202,'text/html',bytes,{'x-amzn-waf-action':'private-token','retry-after':'unknown'}),
+   {sourceFailure:'publisher-incomplete',httpStatus:202,retryAfter:'unusable'}],
+ ]){
+  const x=setup([res,response(200)]);
+  await assert.rejects(x.run(),e=>{
+   assert.deepEqual(publicAcquisitionFailure(e),expected);return true;
+  });
+  assert.equal(x.attempts.length,1);
+  assert.deepEqual(x.pauses,[]);
+ }
+});
