@@ -1,6 +1,6 @@
 import {workerNativeHostProofLock} from './pdf-native-final-review.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches,verifyFractionalNativePresentation} from './pdf-native-fractional-region.mjs';
-import {reopenVerifiedFractionalOriginal} from './pdf-native-fractional-crop.mjs';
+import {reopenVerifiedFractionalOriginal,releaseFractionalHostOriginal} from './pdf-native-fractional-crop.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
 import {matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
 import {boundedNativeWorkerRequest} from './pdf-native-worker-boundary.mjs';
@@ -37,6 +37,7 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
    return matchesNativeReviewDeadline(signal,remaining)&&Number.isFinite(left)&&left>0&&left<=9000;
   };
   busy=true;
+  let fractionalOriginalWitness;
   try{
    if(!alive()||remaining()<minRemaining||!boundedRecipeKeys(plan,allPageUnits))return null;
    const normalized=boundedNativeWorkerRequest({source,sourceSha:lock.sourceSha,plan,allPageUnits,
@@ -46,18 +47,20 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
    attemptedJobs.add(signal);
    const {source:sourceSnapshot,plan:use,allPageUnits:units}=normalized;
    let original=await reopenVerifiedFractionalOriginal({source:sourceSnapshot,sourceSha:lock.sourceSha,scope:lock.scope,
-    pageNumber:lock.pageNumber,pageCount:lock.pageCount,open,createCanvas,signal,fullOnMismatch:true});
-   if(!original||!alive())return null;
+    pageNumber:lock.pageNumber,pageCount:lock.pageCount,open,createCanvas,signal,fullOnMismatch:true,captureHostWitness:true});
+   fractionalOriginalWitness=original?.hostWitness;
+   if(!fractionalOriginalWitness||!alive())return null;
    let edge;
    const view={sourceSha:lock.sourceSha,finalSha:lock.finalSha,page:lock.pageNumber,width:original.width,height:original.height,
     transform:original.transform,scope:original.crop};
    if(fractionalRegionOriginalMatches(lock.token,view,original.rgba)!==false||remaining()<minRemaining)return null;
-   // Drop the first exact reference before starting the sequential recipe;
-   // the normal staging painter checks the actual live authority again.
+   // Drop the displayed copy. The opaque single-use lease allows reuse
+   // only of the independently reopened same-host original. The handoff
+   // still checks the actual live view and all candidate/neighbor pixels.
    original=null;
    let peakArchive=0;
    const candidate=await produceLocalNativeReplacement({source:sourceSnapshot,sourceSha:lock.sourceSha,plan:use,allPageUnits:units,
-    open,createCanvas,OPS,signal,opaquePaperReview:true,fractionalPreview:true,
+    open,createCanvas,OPS,signal,opaquePaperReview:true,fractionalPreview:true,fractionalOriginalWitness,
     onMemory:r=>{peakArchive=Math.max(peakArchive,r.peak);},
     onFractional:r=>{edge=r;}});
    if(!alive()||!edge||!candidate||candidate.binding.finalSha!==lock.finalSha||
@@ -130,6 +133,6 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
     finally{if(!staged)dispose();}
    }});
   }catch{return null;}
-  finally{busy=false;}
+  finally{if(fractionalOriginalWitness)releaseFractionalHostOriginal(fractionalOriginalWitness);busy=false;}
  };
 }

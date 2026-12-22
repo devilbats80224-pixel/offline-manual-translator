@@ -12,7 +12,7 @@ const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256
 
 // Build one immutable reviewed result or no-op. No cached canonical PDFs,
 // externally supplied content, caller-provided proofs or protected writes.
-export async function produceLocalNativeReplacement({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,opaquePaperReview=false,signal,onMemory,fractionalPreview=false,onFractional}={}){
+export async function produceLocalNativeReplacement({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,opaquePaperReview=false,signal,onMemory,fractionalPreview=false,onFractional,fractionalOriginalWitness}={}){
  if(signal?.aborted||!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024)return null;
  const sealed=source.slice();
  let intent,units,sourceCache;try{intent=structuredClone(plan);units=structuredClone(allPageUnits);}catch{return null;}
@@ -62,7 +62,7 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
   if(!review||signal?.aborted)return null;
   if(fractionalPreview){
    if(!paper||typeof onFractional!=='function')return null;
-   const edge=await stageFractionalNativePreview({source:sealed,profile,omission,plan:intent,paper,review,open,createCanvas,signal});
+   const edge=await stageFractionalNativePreview({source:sealed,profile,omission,plan:intent,paper,review,open,createCanvas,signal,fractionalOriginalWitness});
    if(!edge||signal?.aborted)return null;
    onFractional(edge);
   }
