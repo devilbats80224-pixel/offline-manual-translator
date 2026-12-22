@@ -204,3 +204,45 @@ test('complete wet scrub and OEM safety return keep all obligations in order wit
   restart.replace('LAM Oxide Etch Chamber back','LAM Poly Etch Chamber back'),
  ])assert.equal(renderCleaningGrammar(s),null);
 });
+
+test('bounded figure wipe roles keep the tool, wetness, liquid, object and stage distinct',async()=>{
+ const rules=[
+  ['Wipe deposition with UltraSOLV™ Sponge','用 UltraSOLV™ 無塵清潔海綿擦除沉積物'],
+  ['Protect the wafer chuck with clean room wipes','用無塵室擦拭布保護晶圓吸盤'],
+  ['Wiping the scrubbed area with a damp UltraSOLV™ sponge to remove loosened residue','用沾濕的 UltraSOLV™ 無塵清潔海綿擦拭刷洗過的區域，清除已鬆脫的殘留物'],
+  ['Wipe chamber with UltraSOLV™ Sponge','用 UltraSOLV™ 無塵清潔海綿擦拭 Chamber'],
+  ['Use the MiraWIPE™ Wiper to wipe out the process chamber','用 MiraWIPE™ 高纖無塵布把製程 Chamber 擦拭乾淨'],
+  ['Lightly dampened UltraSOLV™ Sponge preparing to wipe chamber','準備用稍微沾濕的 UltraSOLV™ 無塵清潔海綿擦拭 Chamber'],
+  ['Pre-wipe chamber with UltraSOLV™ Sponge','先用 UltraSOLV™ 無塵清潔海綿擦拭 Chamber'],
+  ['Wiping the scrub areas using the UltraSOLV™ Sponge','用 UltraSOLV™ 無塵清潔海綿擦拭刷洗過的區域'],
+  ['Wipe-down VAT valve using UltraSOLV™ Sponge','用 UltraSOLV™ 無塵清潔海綿擦拭 VAT 閥'],
+  ['MiraWIPES™ wiping VAT valve','用 MiraWIPES™ 高纖無塵布擦拭 VAT 閥'],
+  ['Saturate MiraWIPES™ with IPA for initial wipe down','讓 MiraWIPES™ 高纖無塵布吸飽 IPA，供第一輪擦拭使用'],
+  ['Taking remaining MiraWIPES™ and performing a FINAL WIPE PROCEDURE','取用剩下的 MiraWIPES™ 高纖無塵布，進行最後一道擦拭'],
+  ['Applying fresh DI water to UltraSOLV™ Foam Wipe','將新的去離子水加到 UltraSOLV™ 泡棉擦拭片上'],
+  ['Wiping heater plate with HT9873S MiraWIPE™ and alcohol','用 HT9873S MiraWIPE™ 高纖無塵布搭配酒精擦拭加熱板'],
+  ['Use UltraSOLV™ Foam Swabs to wipe out deposition from manometer ports','用 UltraSOLV™ 泡棉清潔棉棒擦除壓力計接孔內的沉積物'],
+  ['Dampen UltraSOLV™ Foam Wipe in DI water','用去離子水沾濕 UltraSOLV™ 泡棉擦拭片'],
+  ['MiraWIPE™ with IPA wiping out seals','用 MiraWIPE™ 高纖無塵布搭配 IPA 擦拭密封件'],
+  ['Use MiraWIPE™ with IPA for final tool wipe down','用 MiraWIPE™ 高纖無塵布搭配 IPA，對機台做最後一道擦拭'],
+  ['Wipe entire chamber with IPA & MiraWIPES™ just prior to closing chamber lid','即將關上 Chamber 上蓋前，用 IPA 搭配 MiraWIPES™ 高纖無塵布擦拭整個 Chamber'],
+ ];
+ for(const [s,want] of rules){
+  const actual=await renderText('Fig 72b: '+s,terms,()=>{throw Error('verified wipe caption called model');},{maintenanceContext:true});
+  assert.equal(actual.text,'圖 72b：'+want+'。',s);
+  assert.equal(actual.review,false,s);
+ }
+});
+test('wipe-family grammar rejects unproved polarity, liquids, timing, targets and motion',async()=>{
+ const {readComparisonFigureCaption}=await import('../src/supply-labels.mjs');
+ for(const s of [
+  'Do not wipe chamber with UltraSOLV Sponge',
+  'Pre-wipe chamber with MiraWIPE Wiper',
+  'Saturate MiraWIPES with DI water for initial wipe down',
+  'Applying used DI water to UltraSOLV Foam Wipe',
+  'Wiping heater plate with HT9873S MiraWIPE and IPA',
+  'Use UltraSOLV Foam Swabs to wipe out deposition from process ports',
+  'Wipe entire chamber with IPA & MiraWIPES just after closing chamber lid',
+  'Inlet wiping areas throughout Top-to-Down & Back-to-Front manner, with focus on cleaning the plasma ignition head. Employ a rotating motion of the swab',
+ ])assert.equal(readComparisonFigureCaption(s),null,s);
+});

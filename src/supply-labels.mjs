@@ -306,8 +306,54 @@ function captionTarget(raw){
 // an observed residue comparison are different source roles, not general
 // maintenance instructions. None of amount, liquid, speed or extra steps
 // may be inferred. Keep any printed brand and mark exactly as captured.
+// Illustrations only: pair a known tool with an exact pictured action and
+// object. Liquid preparation is not interchangeable with actual wiping.
+function readFigureWipeFamilies(t){
+ const sponge = String.raw`(UltraSOLV[®™]?) Sponge`, wiper=String.raw`(MiraWIPES?[®™]?)`;
+ const caption=re=>t.match(new RegExp('^'+re+'$','iu'));
+ const S=brand=>brand+' 無塵清潔海綿', W=brand=>brand+' 高纖無塵布';
+ const F=brand=>brand+' 泡棉擦拭片';
+ if(/^protect the wafer chuck with clean room wipes$/iu.test(t))return '用無塵室擦拭布保護晶圓吸盤。';
+ const chamber=caption(String.raw`(wipe|pre-wipe) chamber with `+sponge);
+ if(chamber)return (/^pre-/iu.test(chamber[1])?'先':'')+'用 '+S(chamber[2])+'擦拭 Chamber。';
+ const residue=caption(String.raw`wipe deposition with `+sponge);
+ if(residue)return '用 '+S(residue[1])+'擦除沉積物。';
+ const loosened=caption(String.raw`wiping the scrubbed area with a damp `+sponge+String.raw` to remove loosened residue`);
+ if(loosened)return '用沾濕的 '+S(loosened[1])+'擦拭刷洗過的區域，清除已鬆脫的殘留物。';
+ const preparing=caption(String.raw`lightly dampened `+sponge+String.raw` preparing to wipe chamber`);
+ if(preparing)return '準備用稍微沾濕的 '+S(preparing[1])+'擦拭 Chamber。';
+ const wiped=caption(String.raw`wiping the scrub areas using the `+sponge);
+ if(wiped)return '用 '+S(wiped[1])+'擦拭刷洗過的區域。';
+ const vat=caption(String.raw`wipe-down VAT valve using `+sponge);
+ if(vat)return '用 '+S(vat[1])+'擦拭 VAT 閥。';
+ const vatWiper=caption(wiper+String.raw` wiping VAT valve`);
+ if(vatWiper)return '用 '+W(vatWiper[1])+'擦拭 VAT 閥。';
+ const process=caption(String.raw`use the `+wiper+String.raw` Wiper to wipe out the process chamber`);
+ if(process)return '用 '+W(process[1])+'把製程 Chamber 擦拭乾淨。';
+ const first=caption(String.raw`saturate `+wiper+String.raw` with (IPA) for initial wipe down`);
+ if(first)return '讓 '+W(first[1])+'吸飽 '+first[2]+'，供第一輪擦拭使用。';
+ const last=caption(String.raw`taking remaining `+wiper+String.raw` and performing a final wipe procedure`);
+ if(last)return '取用剩下的 '+W(last[1])+'，進行最後一道擦拭。';
+ const wet=t.match(/^(applying fresh DI water to|dampen) (UltraSOLV[®™]?) foam wipe( in DI water)?$/iu);
+ if(wet&&/^applying/iu.test(wet[1])&&!wet[3])return '將新的去離子水加到 '+F(wet[2])+'上。';
+ if(wet&&/^dampen$/iu.test(wet[1])&&wet[3])return '用去離子水沾濕 '+F(wet[2])+'。';
+ const heater=caption(String.raw`wiping heater plate with (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? `+wiper+String.raw`) and alcohol`);
+ if(heater)return '用 '+W(heater[1])+'搭配酒精擦拭加熱板。';
+ const ports=t.match(/^use (UltraSOLV[®™]?) foam swabs? to wipe out deposition from manometer ports$/iu);
+ if(ports)return '用 '+ports[1]+' 泡棉清潔棉棒擦除壓力計接孔內的沉積物。';
+ const seals=caption(wiper+String.raw` with (IPA) wiping out seals`);
+ if(seals)return '用 '+W(seals[1])+'搭配 '+seals[2]+' 擦拭密封件。';
+ const tool=caption(String.raw`use `+wiper+String.raw` with (IPA) for final tool wipe down`);
+ if(tool)return '用 '+W(tool[1])+'搭配 '+tool[2]+'，對機台做最後一道擦拭。';
+ const lid=caption(String.raw`wipe entire chamber with (IPA) (?:&|and) `+wiper+String.raw` just prior to closing chamber lid`);
+ if(lid)return '即將關上 Chamber 上蓋前，用 '+lid[1]+' 搭配 '+W(lid[2])+'擦拭整個 Chamber。';
+ return null;
+}
+
 export function readComparisonFigureCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ const wipe=readFigureWipeFamilies(t);
+ if(wipe)return wipe;
  // Source-addressed photo descriptions. Keep observation vs. motion and
  // water vs. IPA separate, and never infer a wet tool from a static label.
  const sponge=t.match(/^(UltraSOLV[®™]?) sponge (wiped away loosened deposition|removing scrubbed deposition from e-chuck|pre-wiping the hot plate|wiping deposition from chamber)$/iu);
