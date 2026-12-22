@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {PDFDocument,PDFName,StandardFonts} from 'pdf-lib';
+import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {createCanvas as nodeCanvas} from '@napi-rs/canvas';
+import {createNativePdfWorkerClient} from '../src/pdf-native-worker-boundary.mjs';
+import {bindScopedSavePage} from '../src/pdf-native-scoped-layout.mjs';
+import {prepareScopedNativePageReplacement} from '../src/pdf-native-scoped-replacement.mjs';
+import {scopedNativeApprovedReading} from '../src/pdf-native-scoped-literals.mjs';
+
+const hooks=registerHooks({load(url,context,next){
+ if(!url.endsWith('.wasm'))return next(url,context);
+ return {format:'module',source:'export default Uint8Array.from(atob('+JSON.stringify(readFileSync(new URL(url)).toString('base64'))+'),c=>c.charCodeAt(0))',shortCircuit:true};
+}});
+const {openLayout}=await import('../src/layout.mjs');
+hooks.deregister();
+const N=PDFName.of,version='a'.repeat(64),open=data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),verbosity:0,isEvalSupported:false,disableFontFace:true,useSystemFonts:false});
+const createCanvas=(w,h)=>{const c=nodeCanvas(w,h);c.toBlob=fn=>c.encode('png').then(x=>fn(new Blob([x],{type:'image/png'})),()=>fn(null));return c;};
+const fixtureRows=['Fig 6: Dampened 280 grit diamond ScrubPAD','Fig 8: Dampened 360 grit diamond ScrubPAD'];
+async function fixture(){
+ const doc=await PDFDocument.create(),page=doc.addPage([420,240]),font=await doc.embedFont(StandardFonts.Courier);
+ page.node.setFontDictionary(N('Courier'),font.ref);
+ const bytes=fixtureRows.map((text,i)=>'BT /Courier 10 Tf 1 0 0 1 20 '+(160-i*70)+' Tm ('+text+') Tj ET\n');
+ page.node.set(N('Contents'),doc.context.obj(bytes.map(text=>doc.context.register(doc.context.flateStream(text)))));
+ return await doc.save({useObjectStreams:false});
+}
+
+test('normal Save activates one two-target source-owned page result over the branded worker boundary',async()=>{
+ const witnessed=[];
+ const client=createNativePdfWorkerClient({version,start(){
+  return {terminate(){},async postMessage(message){
+   witnessed.push(message.kind);
+   const q=open(message.source.slice());
+   try{
+    const page=await (await q.promise).getPage(message.scopedPage.pageNumber);
+    const targets=bindScopedSavePage(message.scopedPage,(await page.getTextContent()).items);
+    const result=targets&&await prepareScopedNativePageReplacement({source:message.source,sourceSha:message.sourceSha,
+     pageNumber:message.scopedPage.pageNumber,targets,open,OPS,createCanvas});
+    if(!result){message.replyPort.postMessage({kind:'no-op'});return;}
+    const {sourceSha,pageNumber,scopes,changes:proofs,sha:finalSha}=result.binding;
+    message.replyPort.postMessage({kind:'scoped-reviewed',nonce:message.nonce,version,sourceSha,pageNumber,scopes,proofs,finalSha,bytes:result.bytes});
+   }finally{await q.destroy();}
+  }};
+ }});
+ const oldWindow=globalThis.window,oldDocument=globalThis.document;
+ globalThis.window={requestAnimationFrame:f=>setTimeout(f,0),cancelAnimationFrame:id=>clearTimeout(id),
+  document:{createElement(tag){assert.equal(tag,'canvas');return createCanvas(1,1);}}};
+ globalThis.document=globalThis.window.document;
+ const input=await fixture();
+ const d=await openLayout(new File([input],'generated-two-captions.pdf'),undefined,{nativeReplacementProducer:client});
+ try{
+  for(const u of d.sections[0].units)u.tr=scopedNativeApprovedReading(u.orig)?.target??null;
+  const output=await d.export([],[],null,null,{nativeExplicitSave:true});
+  assert.deepEqual(witnessed,['scoped-review']);
+  const layout=output.layout.filter(r=>r.kind==='native-searchable-scoped-review');
+  assert.equal(layout.length,2);
+  const q=open(new Uint8Array(await output.blob.arrayBuffer()));
+  try{
+   const items=(await(await(await q.promise).getPage(1)).getTextContent()).items;
+   const text=items.map(i=>i.str).join('').replace(/\s/gu,'');
+   for(const row of layout){
+    assert.ok(text.includes(row.translation.replace(/\s/gu,'')));
+    assert.equal(text.includes(row.source.replace(/\s/gu,'')),false);
+   }
+  }finally{await q.destroy();}
+ }finally{
+  await d.closeComparison();
+  globalThis.document=oldDocument;globalThis.window=oldWindow;
+ }
+});

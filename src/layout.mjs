@@ -2,7 +2,8 @@ import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
-import {nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
+import {planScopedSavePages,verifyScopedSaveAfterPaint} from './pdf-native-scoped-layout.mjs';
+import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
 import {pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
@@ -536,13 +537,34 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     if(result===nativePreviewWorkerStartFailed)return null;
     return attempt.signal.aborted?null:nativePageReviewFor(result,{sourceSha,sections,previewPage});
   }
+  async function checkedScopedSave(signal){
+    if(signal?.aborted||typeof nativeReplacementProducer!=='function'||documentBuffer.byteLength>8*1024*1024)return null;
+    const pages=planScopedSavePages(sections);
+    // Each candidate is composed from the original page. Never assemble
+    // multiple whole-document worker outputs by replacing prior evidence.
+    if(pages.length!==1)return null;
+    const scopedPage=pages[0],sourceSha=await digest;
+    if(!sourceSha||signal?.aborted)return null;
+    try{
+      const receipt=await nativeReplacementProducer({source:new Uint8Array(documentBuffer.slice(0)),sourceSha,
+       scopedPage,signal,directPreview:false});
+      if(!receipt||!isNativeWorkerReceipt(receipt)||receipt.sourceSha!==sourceSha||
+        receipt.pageNumber!==scopedPage.pageNumber||receipt.scopes?.length!==scopedPage.rows.length||signal?.aborted||
+        JSON.stringify(planScopedSavePages(sections))!==JSON.stringify(pages))return null;
+      const section=sections.find(s=>s.p===scopedPage.pageNumber);
+      const rows=scopedPage.rows.map((r,i)=>({unit:section.units[r.rowIndex],scope:receipt.scopes[i],translation:r.localized}));
+      return {scoped:true,page:scopedPage.pageNumber,rows,read:receipt.read};
+    }catch{return null;}
+  }
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
   return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,scanIllustrations,renderComparison,closeComparison,cancelNativeWorkerReview,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；旋轉頁、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
     const artwork=createOptionalPdfArtworkWait(artworkControl);
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const allowHost=direct&&typeof hostRenderer==='function'&&typeof nativeHostPreview?.review==='function'&&
       typeof artworkControl.allocateTarget==='function'&&typeof artworkControl.shouldStop==='function'&&directCanvases[1]===null;
-    const pending=await checkedNativeReview(previewPage,direct,allowHost,!direct&&previewPage===null&&artworkControl.nativeExplicitSave===true);
+    const explicitSave=!direct&&previewPage===null&&artworkControl.nativeExplicitSave===true;
+    const legacy=await checkedNativeReview(previewPage,direct,allowHost,explicitSave);
+    const pending=legacy??(explicitSave?await checkedScopedSave(artworkControl.signal):null);
     const rejected=Symbol('native review fallback');
     let adoptedHostCanvas;
     function discardAdopted(){
@@ -552,18 +574,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     }
     async function attempt(review){
     const fractional=direct&&nativeFractionalReviewToken(review?.review);
-    const payload=fractional?null:review?.review.read(direct?'preview':'export');
+    const payload=review?.scoped?review.read():fractional?null:review?.review.read(direct?'preview':'export');
     const out=direct?null:await PDFDocument.load(payload??documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     if(out&&out.getPageCount()!==sections.length)return rejected;
     const alternate=direct&&review&&!fractional?pdfjs.getDocument({...pipePDF(),data:payload}):null;
     const overflow=[],layout=[];
-    let nativeRegion=null;
+    let nativeRegion=null,scopedNeedsReproof=false;
     async function compose(sourceDoc){
       const reviewedDoc=alternate&&await alternate.promise;
       if(reviewedDoc&&reviewedDoc.numPages!==sections.length)return rejected;
       for(const s of pdfPreviewSections(sections,previewPage)) {
         let seedPlacement=null;
-        const accepted=review?.page===s.p?review:null;
+        const accepted=review?.page===s.p&&!review.scoped?review:null;
+        const scoped=review?.page===s.p&&review.scoped?review.rows:[];
         const page=out?.getPage(s.p-1),v=s.view.viewBox;
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,labelBoxes=notes?.labelBoxes??[];
         const manual=repairs.filter(r=>r.page===s.p);
@@ -1409,7 +1432,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         const nativePageLines=s.units.map(unit=>unit.orig);
         for(const [rowId,t] of s.units.entries()) {
-          if(accepted?.unit===t)continue;
+          if(accepted?.unit===t||scoped.some(r=>r.unit===t))continue;
           if(!t.tr||t.tr===t.orig)continue;
           if(isNativePaperSafetyLabel(t.orig,t.tr)){
             if(!t.boxes.some(b=>b.noOverlay)&&await replaceNativeWhiteIsland(t,rowId).catch(()=>false))continue;
@@ -1723,6 +1746,21 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             c.width=Math.ceil((box.w+.4)*scale);c.height=Math.ceil(box.h*1.12*scale);
             const g=c.getContext('2d');
             g.drawImage(style.background,style.left,style.top,style.width,style.height,0,0,c.width,c.height);
+            let touchesScopedMargin=false;
+            if(scoped.length){
+              // A neighboring row can borrow original background into the
+              // protected top margin. Clear only that borrowed layer before
+              // any new neighboring glyph or decoration is drawn; the latter
+              // still has to prove it leaves the native ownership mask intact.
+              const x=box.x,y=box.y-box.h*.22;
+              for(const {scope:[l,b,r,t]} of scoped){
+                if(!(y>=t-3&&y<t&&y+c.height/scale>t&&x<r&&x+c.width/scale>l))continue;
+                const left=Math.max(0,Math.floor((l-x)*scale)),right=Math.min(c.width,Math.ceil((r-x)*scale));
+                const top=Math.max(0,Math.floor(c.height-(t-y+.8)*scale));
+                const bottom=Math.min(c.height,Math.ceil(c.height-(Math.max(y,b)-y)*scale));
+                if(right>left&&bottom>top){g.clearRect(left,top,right-left,bottom-top);touchesScopedMargin=true;}
+              }
+            }
             // Adjacent rasterized line tiles can overlap the same native rule.
             // Remove proven old paths from every borrowed backdrop before
             // drawing any new glyphs, not just from the rule's own source row.
@@ -1738,6 +1776,24 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               const type=styleFont(size,styleRun);g.font=type;
               const runWidth=g.measureText(v).width;
               inkRuns.push({v,type,at,width:runWidth,ink:styleRun.ink??style.ink});at+=runWidth;
+            }
+            let inkBaseline=c.height*.79;
+            if(touchesScopedMargin&&inkRuns.length){
+              const ceiling=inkBaseline-scale*1.2-1;
+              for(const ratio of [1,.97,.94,.91]){
+                const adjusted=inkRuns.map(run=>{
+                  const type=ratio===1?run.type:run.type.replace(/(\d+(?:\.\d+)?)px/u,(_,px)=>(Number(px)*ratio)+'px');
+                  g.font=type;const metric=g.measureText(run.v);
+                  return {...run,type,width:metric.width,ascent:metric.actualBoundingBoxAscent};
+                });
+                if(adjusted.some(run=>!Number.isFinite(run.ascent)||run.ascent>ceiling))continue;
+                at=.2;
+                for(const [index,run] of adjusted.entries()){inkRuns[index]={...run,at};at+=run.width;}
+                inkBaseline-=scale*1.2;
+                layout.push({page:s.p,state:'adjusted',kind:'native-neighbor-reflow',source:t.orig,
+                  translation:t.tr,anchor:{x:box.x,y:box.y},shiftPoints:1.2,fontPercent:Math.round(ratio*100)});
+                break;
+              }
             }
             const {underlines,highlights}=attachedVectorMarks(repeatedMarks?.length?vectorMarks.filter(m=>!repeatedMarks.some(x=>x.mark===m)):vectorMarks,box,Boolean(allowHighlight));
             const oldInline=inlineMarks.filter(m=>m.baseY===box.y&&!repeatedSet.has(m));
@@ -1797,10 +1853,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             g.textBaseline='alphabetic';
             for(const run of inkRuns){
               const m=inlineMarks.find(m=>m.code===run.v);
-              g.fillStyle=m?.mark.ink??run.ink;g.font=run.type;g.fillText(run.v,run.at+shift,c.height*.79);
+              g.fillStyle=m?.mark.ink??run.ink;g.font=run.type;g.fillText(run.v,run.at+shift,inkBaseline);
               if(m){
                 const [,bottom,,top]=m.mark.box;
-                const y=c.height*.79+(m.baseY-top)*scale;
+                const y=inkBaseline+(m.baseY-top)*scale;
                 if(repeatedSet.has(m)){
                   finalUnderlines.push({ink:m.mark.ink,rect:{
                     x:box.x+(run.at+shift)/scale,
@@ -1819,6 +1875,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         if(whiteProof){whiteProof.proof.width=whiteProof.proof.height=0;}
         if(textFreeProof){textFreeProof.canvas.width=textFreeProof.canvas.height=0;}
+        if(scoped.length){
+          if(originalPage.rotate!==0)return rejected;
+          scopedNeedsReproof=scoped.some(r=>stampedRegions.some(box=>overlapsNativeReview(box,r.scope)));
+          for(const r of scoped)layout.push({page:s.p,state:'adjusted',kind:'native-searchable-scoped-review',
+            source:r.unit.orig,translation:r.translation,anchor:{x:r.scope[0],y:r.scope[1]}});
+        }
         if(accepted){
           if(originalPage.rotate!==0||stampedRegions.some(box=>overlapsNativeReview(box,accepted.box)))return rejected;
           if(seedPlacement)nativeRegion.placements.push({rowId:s.units.indexOf(accepted.unit),source:accepted.unit.orig,translation:accepted.unit.tr,boxes:[seedPlacement]});
@@ -1827,7 +1889,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         }finally{originalPage.cleanup();}
       }
-      return {blob:direct?null:new Blob([await out.save()],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
+      const output=direct?null:await out.save();
+      if(scopedNeedsReproof&&!await verifyScopedSaveAfterPaint({original:documentBuffer,candidate:payload,output,pageNumber:review.page,
+        scopes:review.rows.map(r=>r.scope),open:data=>pdfjs.getDocument({...pipePDF(),data}),signal:artworkControl.signal,
+        createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;}}))return rejected;
+      return {blob:direct?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
     }
     if(direct){
       try{return await directSource.withDocument(compose);}finally{await alternate?.destroy();}

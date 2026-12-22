@@ -1,0 +1,117 @@
+import {readScopedNativePlan,scopedNativeApprovedReading} from './pdf-native-scoped-literals.mjs';
+const norm=x=>typeof x==='string'?x.normalize('NFC').replace(/\s/gu,''):'';
+const point=x=>Number.isFinite(x)&&Math.abs(x)<16384;
+const refBox=b=>b&&[b.x,b.y,b.w,b.h].every(point)&&b.w>0&&b.h>0;
+const validView=v=>Array.isArray(v)&&v.length===4&&v.every(point)&&v[0]<v[2]&&v[1]<v[3];
+
+export function planScopedSavePages(sections){
+ if(!Array.isArray(sections)||!sections.length||sections.length>24)return [];
+ const plan=[];
+ for(const s of sections){
+  if(s.view?.rotation!==0||!validView(s.view.viewBox)||!Number.isSafeInteger(s.p)||s.p<1||s.p>sections.length||
+     !Array.isArray(s.units)||s.units.length>250)return [];
+  const rows=[];
+  for(const [rowIndex,u] of s.units.entries()){
+   if(!Array.isArray(u.boxes)||!u.boxes.length||u.boxes.length>6||u.boxes.some(b=>!refBox(b)))continue;
+   const approved=scopedNativeApprovedReading(u.orig,{compact:true});
+   if(!approved||!readScopedNativePlan({kind:approved.kind,source:u.orig,localized:u.tr}))continue;
+   rows.push({rowIndex,kind:approved.kind,original:approved.original,localized:approved.target,
+    current:u.tr,boxes:u.boxes.map(({x,y,w,h})=>({x,y,w,h}))});
+  }
+  if(rows.length>4)return []; // no arbitrary subset and no per-document overrides
+  if(rows.length)plan.push({pageNumber:s.p,rows,view:s.view.viewBox.slice()});
+ }
+ return plan.length<=4?plan:[];
+}
+
+export function bindScopedSavePage(intent,items){
+ if(!intent||!Array.isArray(items)||items.length>1500||!validView(intent.view))return null;
+ const raw=items.filter(r=>norm(r?.str)&&Array.isArray(r.transform)&&r.transform.length===6&&r.transform.every(point)&&
+   [r.width,r.height].every(point)&&r.width>0&&r.height>0);
+ const targets=[];
+ for(const t of intent.rows){
+  const {boxes,kind,original,localized}=t??{};
+  if(!Array.isArray(boxes)||!boxes.length||!boxes.every(refBox)||!readScopedNativePlan({kind,source:original,localized}))return null;
+  const x0=Math.min(...boxes.map(b=>b.x)),x1=Math.max(...boxes.map(b=>b.x+b.w)),
+   y0=Math.min(...boxes.map(b=>b.y-b.h*.3)),y1=Math.max(...boxes.map(b=>b.y+b.h));
+  const matches=[];
+  for(let start=0;start<raw.length;start++){
+   let s='',part=[];
+   for(let j=start;j<Math.min(raw.length,start+16);j++){
+    const r=raw[j],x=r.transform[4],y=r.transform[5];
+    // Native extraction must match the translated layout's original line
+    // geometry as well as exact literal text, including a raised mark.
+    if(r.dir==='rtl'||r.transform[1]!==0||r.transform[2]!==0||x<x0-1.5||x>=x1+.3||y<y0||y>y1+.3)break;
+    s+=norm(r.str);part.push(r);
+    if(s===norm(original)){matches.push(part);break;}
+    if(!norm(original).startsWith(s))break;
+   }
+  }
+  if(matches.length!==1)return null;
+  const [parts]=matches,caption=kind==='caption',margin=caption?.26:.4;
+  const scope=[Math.min(...parts.map(k=>k.transform[4]))-margin,
+   Math.min(...parts.map(k=>k.transform[5]-k.height*(caption?.24:.22)))-margin,
+   Math.max(...parts.map(k=>k.transform[4]+k.width))+(caption?4.26:12.3),
+   Math.max(...parts.map(k=>k.transform[5]+k.height*(caption?(boxes.length===1?1.05:.9):.88)))+(caption?.26:1.3)];
+  const [l,b,r,h]=intent.view;
+  if(scope[0]<l||scope[1]<b||scope[2]>r||scope[3]>h||scope[2]-scope[0]>650||scope[3]-scope[1]>100)return null;
+  targets.push({kind,original,localized,scope,placement:{x:scope[0]+(caption?.3:1.1),y:parts[0].transform[5]+(caption?0:1),
+   size:Math.min(parts[0].height,12)}});
+ }
+ return targets;
+}
+
+// Only a predicted later overlap invokes this check. Do not trust a stamp's
+// padding rectangle or ignore true paint: independently compare both fully
+// composited buffers on the verified page at both proof scales.
+export async function verifyScopedSaveAfterPaint({original,candidate,output,pageNumber,scopes,open,createCanvas,signal}={}){
+ if(!Array.isArray(scopes)||!scopes.length||scopes.length>4||typeof open!=='function'||typeof createCanvas!=='function')return false;
+ const taskOriginal=open(new Uint8Array(original).slice()),taskA=open(new Uint8Array(candidate)),taskB=open(new Uint8Array(output));
+ try{
+  const [o,a,b]=await Promise.all([taskOriginal.promise,taskA.promise,taskB.promise]);
+  if(signal?.aborted||o.numPages!==a.numPages||a.numPages!==b.numPages)return false;
+  const [source,p,q]=await Promise.all([o.getPage(pageNumber),a.getPage(pageNumber),b.getPage(pageNumber)]);
+  if(source.rotate!==0||p.rotate!==0||q.rotate!==0||JSON.stringify(source.view)!==JSON.stringify(p.view)||JSON.stringify(p.view)!==JSON.stringify(q.view))return false;
+  const text=async page=>(await page.getTextContent()).items.map(({str,transform,width,height})=>[str,transform,width,height]);
+  if(JSON.stringify(await text(p))!==JSON.stringify(await text(q)))return false;
+  for(const scale of [1,1.5]){
+   if(signal?.aborted)return false;
+   const vp=p.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
+   if(!(w>0&&h>0&&w*h<=2_000_000))return false;
+   const co=createCanvas(w,h),ca=createCanvas(w,h),cb=createCanvas(w,h);
+   try{
+    await source.render({canvas:co,viewport:vp,background:'white'}).promise;
+    await p.render({canvas:ca,viewport:vp,background:'white'}).promise;
+    await q.render({canvas:cb,viewport:vp,background:'white'}).promise;
+    for(const s of scopes){
+     const [left,top]=vp.convertToViewportPoint(s[0],s[3]);
+     const [right,bottom]=vp.convertToViewportPoint(s[2],s[1]);
+     const x=Math.floor(left),y=Math.floor(top),width=Math.ceil(right)-x,height=Math.ceil(bottom)-y;
+     if(![x,y,width,height].every(Number.isSafeInteger)||width<1||height<1||x<0||y<0||x+width>w||y+height>h)return false;
+     const x0=ca.getContext('2d',{willReadFrequently:true}).getImageData(x,y,width,height).data;
+     const x1=cb.getContext('2d',{willReadFrequently:true}).getImageData(x,y,width,height).data;
+     const src=co.getContext('2d',{willReadFrequently:true}).getImageData(x,y,width,height).data;
+     if(x0.length!==x1.length||src.length!==x0.length)return false;
+     const at=(row,col)=>(row*width+col)*4;
+     const changed=(u,v,i)=>u[i]!==v[i]||u[i+1]!==v[i+1]||u[i+2]!==v[i+2]||u[i+3]!==v[i+3];
+     let nativePixels=0;
+     for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+      const i=at(row,col);
+      if(changed(src,x0,i))nativePixels++;
+      if(!changed(x0,x1,i))continue;
+      // Existing adjacent-row painting may enter the outer TOP margin
+      // by up to three PDF points. No such change may touch any native
+      // alteration, its one-pixel halo, or the body of this row's scope.
+      if(row>=Math.ceil(3*scale))return false;
+      for(let v=Math.max(0,row-1);v<=Math.min(height-1,row+1);v++)
+       for(let u=Math.max(0,col-1);u<=Math.min(width-1,col+1);u++)
+        if(changed(src,x0,at(v,u)))return false;
+     }
+     if(nativePixels<20)return false;
+    }
+   }finally{co.width=co.height=ca.width=ca.height=cb.width=cb.height=1;}
+  }
+  return !signal?.aborted;
+ }catch{return false;}
+ finally{await Promise.allSettled([taskOriginal.destroy(),taskA.destroy(),taskB.destroy()]);}
+}

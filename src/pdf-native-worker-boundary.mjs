@@ -1,4 +1,5 @@
 import {liveNativeReviewDeadline,matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
+import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 
 const verifiedWorkerReplies=new WeakSet(),verifiedFractionalWires=new WeakMap(),workerProofOrigins=new WeakMap();
@@ -23,6 +24,24 @@ function boundUnit(u){
  }
  return {text:u.text,boxes};
 }
+export function boundedScopedSaveWorkerRequest({source,sourceSha,scopedPage,renderMode='standard',fractionalPreview=false}={},version){
+ if(renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!hash(sourceSha)||!pdf(source,maxSource)||
+    !integer(scopedPage?.pageNumber,1,24)||!box(scopedPage?.view)||!Array.isArray(scopedPage?.rows)||
+    !scopedPage.rows.length||scopedPage.rows.length>4)return null;
+ const rows=[];
+ for(const t of scopedPage.rows){
+  if(!integer(t?.rowIndex,0,249)||rows.some(r=>r.rowIndex===t.rowIndex)||
+    !readScopedNativePlan({kind:t.kind,source:t.original,localized:t.localized})||
+    !readScopedNativePlan({kind:t.kind,source:t.original,localized:t.current})||
+    !Array.isArray(t.boxes)||!t.boxes.length||t.boxes.length>6||
+    t.boxes.some(b=>![b?.x,b?.y,b?.w,b?.h].every(finite)||b.w<=0||b.h<=0))return null;
+  rows.push({rowIndex:t.rowIndex,kind:t.kind,original:t.original,localized:t.localized,current:t.current,
+   boxes:t.boxes.map(({x,y,w,h})=>({x,y,w,h}))});
+ }
+ return {source:source.slice(),sourceSha,version,renderMode,fractionalPreview,
+  scopedPage:{pageNumber:scopedPage.pageNumber,view:scopedPage.view.slice(),rows}};
+}
+
 export function boundedNativeWorkerRequest({source,sourceSha,plan,allPageUnits,renderMode='standard',fractionalPreview=false}={},version){
  if(typeof fractionalPreview!=='boolean'||fractionalPreview&&renderMode!=='opaque'||!['standard','opaque'].includes(renderMode)||!hash(version)||!hash(sourceSha)||!pdf(source,maxSource)||!plan||!txt(plan.source,240)||!txt(plan.localized,96)||
     !integer(plan.pageNumber,1,24)||!integer(plan.pageCount,plan.pageNumber,24)||!integer(plan.markedPath,0,3599)||
@@ -66,6 +85,15 @@ export function nativeWorkerFractionalWire(receipt){
 }
 
 function matchReply(data,request,nonce){
+ if(request.scopedPage){
+  const p=request.scopedPage,[x,y,X,Y]=p.view;
+  return data?.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&
+   data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&hash(data.finalSha)&&
+   data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&Array.isArray(data.scopes)&&data.scopes.length===p.rows.length&&
+   data.scopes.every(s=>box(s)&&s[0]>=x&&s[1]>=y&&s[2]<=X&&s[3]<=Y)&&Array.isArray(data.proofs)&&
+   data.proofs.length===2&&data.proofs.every((q,i)=>q?.scale===[1,1.5][i]&&
+     ['removed','written','finalDelta'].every(key=>Array.isArray(q[key])&&q[key].length===p.rows.length&&q[key].every(n=>integer(n,20,2_000_000))));
+ }
  return data?.kind==='reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&
   data.pageNumber===request.plan.pageNumber&&data.renderMode===request.renderMode&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&
   Array.isArray(data.proofs)&&data.proofs.length===scales.length&&
@@ -81,7 +109,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
  return async input=>{
   const signal=input?.signal,originRemaining=liveNativeReviewDeadline(signal);
   if(signal?.aborted||busy||typeof start!=='function'||!integer(deadline,1,12_000)||!globalThis.crypto?.subtle)return null;
-  let safe;try{safe=boundedNativeWorkerRequest(input,version);}catch{return null;}
+  let safe;try{safe=input?.scopedPage?boundedScopedSaveWorkerRequest(input,version):boundedNativeWorkerRequest(input,version);}catch{return null;}
   if(!safe)return null;
   // Keep the same-origin host renderer identity solely in the private client
   // closure; functions and deadlines are never posted to the Worker.
@@ -125,10 +153,13 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       const snapshot=data.bytes.slice(),finalSha=data.finalSha;
       const fractional=safe.fractionalPreview?readFractionalReply(data.fractional,safe,finalSha):null;
       if(safe.fractionalPreview?!fractional:data.fractional!==undefined){done(null);return;}
-      const proofs=data.proofs.map(p=>Object.freeze({scale:p.scale,changed:p.changed}));
+      const proofs=safe.scopedPage?data.proofs.map(p=>Object.freeze({scale:p.scale,removed:Object.freeze(p.removed.slice()),
+       written:Object.freeze(p.written.slice()),finalDelta:Object.freeze(p.finalDelta.slice())})):
+       data.proofs.map(p=>Object.freeze({scale:p.scale,changed:p.changed}));
+      const scopes=safe.scopedPage?Object.freeze(data.scopes.map(s=>Object.freeze(s.slice()))):null;
       try{
        if(await sha(snapshot)!==finalSha){done(null);return;}
-       const receipt=Object.freeze({sourceSha:safe.sourceSha,finalSha,pageNumber:safe.plan.pageNumber,version,
+       const receipt=Object.freeze({sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),
         proofs:Object.freeze(proofs),fractionalRequired:safe.fractionalPreview,read:()=>snapshot.slice()});
        verifiedWorkerReplies.add(receipt);
        if(fractional){
@@ -140,7 +171,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       }catch{done(null);}
      };
      receive.start();
-     worker.postMessage({...safe,kind:'review',nonce,replyPort:transfer},[transfer,safe.source.buffer]);
+     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer},[transfer,safe.source.buffer]);
     }catch{done(null);}
    });
   }finally{busy=false;}

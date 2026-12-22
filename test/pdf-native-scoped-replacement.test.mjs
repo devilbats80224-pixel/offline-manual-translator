@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PDFDocument,PDFName,StandardFonts} from 'pdf-lib';
+import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {createCanvas as nodeCanvas} from '@napi-rs/canvas';
+import {fileURLToPath} from 'node:url';
+import {prepareScopedNativeReplacement} from '../src/pdf-native-scoped-replacement.mjs';
+const N=PDFName.of;
+const open=data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),isEvalSupported:false,disableFontFace:true,useSystemFonts:false});
+const createCanvas=(w,h)=>{
+ const c=nodeCanvas(w,h);c.toBlob=fn=>c.encode('png').then(x=>fn(new Blob([x],{type:'image/png'})),()=>fn(null));return c;
+};
+const original='Fig 6: Dampened 280 grit diamond ScrubPAD';
+const localized='圖 6：沾濕的 280 號鑽石研磨墊（ScrubPAD）。';
+async function fixture(){
+ const doc=await PDFDocument.create(),p=doc.addPage([350,180]),s=doc.addPage([350,180]),f=await doc.embedFont(StandardFonts.Courier);
+ p.node.setFontDictionary(N('Courier'),f.ref);s.node.setFontDictionary(N('Courier'),f.ref);
+ const first='BT /Courier 10 Tf 1 0 0 1 20 140 Tm (UNCHANGED) Tj ET\nBT /Courier 10 Tf 1 0 0 1 20 120 Tm ('+original+') Tj ET\nBT /Courier 10 Tf 1 0 0 1 20 80 Tm ';
+ const second='('+original+') Tj ET\n';
+ p.node.set(N('Contents'),doc.context.obj([first,second].map(v=>doc.context.register(doc.context.flateStream(v)))));
+ s.node.set(N('Contents'),doc.context.register(doc.context.flateStream('BT /Courier 10 Tf 1 0 0 1 20 80 Tm ('+original+') Tj ET')));
+ return await doc.save({useObjectStreams:false});
+}
+test('approved translated captions must visibly paint and reopen as Chinese without removing the sibling duplicate',async()=>{
+ const source=await fixture(),scope=[19,76,297,93],placement={x:20,y:80,size:10};
+ const input={source,pageNumber:1,scope,placement,open,OPS,createCanvas,kind:'caption',original,localized};
+ assert.equal(await prepareScopedNativeReplacement({...input,localized:localized.replace('280','1280')}),null);
+ const approved=await prepareScopedNativeReplacement(input);
+ assert.ok(approved);
+ assert.deepEqual(approved.binding.changes.map(v=>v.scale),[1,1.5]);
+ const q=open(approved.bytes);try{
+  const d=await q.promise;
+  assert.equal(d.numPages,2);
+  const p=(await (await d.getPage(1)).getTextContent()).items;
+  assert.equal(p.filter(r=>r.str===localized).length,1);
+  assert.deepEqual(p.filter(r=>r.str===original).map(r=>r.transform[5]),[120]);
+  assert.ok(p.some(r=>r.str==='UNCHANGED'));
+  assert.equal((await (await d.getPage(2)).getTextContent()).items[0].str,original);
+ }finally{await q.destroy();}
+});
+
+test('a wide approved Chinese caption wraps inside the same owned two-line box',async()=>{
+ const doc=await PDFDocument.create(),p=doc.addPage([275,180]),f=await doc.embedFont(StandardFonts.Courier);
+ p.node.setFontDictionary(N('Courier'),f.ref);
+ const raw='BT /Courier 10 Tf 1 0 0 1 20 110 Tm (Fig 6: Dampened 280) Tj ET\n'+
+  'BT /Courier 10 Tf 1 0 0 1 20 96 Tm (grit diamond ScrubPAD) Tj ET\n';
+ p.node.set(N('Contents'),doc.context.register(doc.context.flateStream(raw)));
+ const source=await doc.save({useObjectStreams:false}),scope=[19,92,153,121];
+ const result=await prepareScopedNativeReplacement({source,pageNumber:1,scope,placement:{x:20,y:110,size:10},open,OPS,createCanvas,kind:'caption',original,localized});
+ assert.ok(Boolean(result));
+ const check=open(result.bytes);
+ try{
+  const layer=await (await (await check.promise).getPage(1)).getTextContent();
+  const chinese=layer.items.filter(r=>/\p{Script=Han}/u.test(r.str));
+  assert.equal(chinese.length,2);
+  assert.equal(chinese.map(r=>r.str).join('').replace(/\s/gu,''),localized.replace(/\s/gu,''));
+ }finally{await check.destroy();}
+});
+
+test('late neighboring paint can touch only a proven top-margin sliver, never the native pixels or their halo',async()=>{
+ const {verifyScopedSaveAfterPaint}=await import('../src/pdf-native-scoped-layout.mjs');
+ const {rgb}=await import('pdf-lib');
+ const source=await fixture(),scope=[19,76,297,93],placement={x:20,y:80,size:10};
+ const result=await prepareScopedNativeReplacement({source,pageNumber:1,scope,placement,open,OPS,createCanvas,
+  kind:'caption',original,localized});
+ assert.ok(Boolean(result));
+ const draw=async y=>{
+  const pdf=await PDFDocument.load(result.bytes);
+  pdf.getPage(0).drawRectangle({x:42,y,width:19,height:.8,color:rgb(0,0,0)});
+  return await pdf.save();
+ };
+ const input={original:source,candidate:result.bytes,pageNumber:1,scopes:[scope],open,createCanvas};
+ assert.equal(await verifyScopedSaveAfterPaint({...input,output:await draw(92)}),true);
+ assert.equal(await verifyScopedSaveAfterPaint({...input,output:await draw(82)}),false);
+});

@@ -93,7 +93,7 @@ function authenticatedPageFocusHost(){
 async function nativePdfWorkerReplacement(input){
  const receipt=await nativePdfWorker({...input,fractionalPreview:fullSopOffline&&input.directPreview===true});
  if(!receipt||input.signal?.aborted)return null;
- if(receipt===nativePreviewWorkerStartFailed)return receipt;
+ if(receipt===nativePreviewWorkerStartFailed||input.scopedPage)return receipt;
  return readWorkerNativeReplacement({...input,receipt,version:nativePdfWorkerVersion,open:openNativeHostPdf});
 }
 

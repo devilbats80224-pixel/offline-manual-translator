@@ -3,7 +3,9 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
-import {boundedNativeWorkerRequest} from './pdf-native-worker-boundary.mjs';
+import {prepareScopedNativePageReplacement} from './pdf-native-scoped-replacement.mjs';
+import {bindScopedSavePage} from './pdf-native-scoped-layout.mjs';
+import {boundedNativeWorkerRequest,boundedScopedSaveWorkerRequest} from './pdf-native-worker-boundary.mjs';
 import {boundedNativeCanvasFactory,nativeCanvasFits} from './pdf-native-worker-canvas.mjs';
 
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -26,7 +28,7 @@ const opts={isEvalSupported:false,useWasm:true,useWorkerFetch:false,disableFontF
  isOffscreenCanvasSupported:true,stopAtErrors:true,maxImageSize:16_000_000,BinaryDataFactory:EmbeddedPdfBinaryData,CanvasFactory};
 let accepted=false;
 self.onmessage=async({data,ports})=>{
- if(data?.kind!=='review'||!Array.isArray(ports)||ports.length!==1||
+ if(!['review','scoped-review'].includes(data?.kind)||!Array.isArray(ports)||ports.length!==1||
     !(data.replyPort instanceof MessagePort)||data.replyPort!==ports[0])return;
  const channel=ports[0];
  if(accepted){channel.close();return;}
@@ -37,7 +39,25 @@ self.onmessage=async({data,ports})=>{
  };
  const miss=()=>reply({kind:'no-op',version:build,nonce});
  try{
-  if(!nonce||data.kind!=='review'||data.version!==build||typeof OffscreenCanvas!=='function')return miss();
+  if(!nonce||data.version!==build||typeof OffscreenCanvas!=='function')return miss();
+  if(data.kind==='scoped-review'){
+   const safe=boundedScopedSaveWorkerRequest(data,build);
+   if(!safe||await hash(safe.source)!==safe.sourceSha)return miss();
+   const open=(bytes,extra={})=>pdfjs.getDocument({...opts,...extra,data:bytes});
+   const intent=safe.scopedPage,task=open(safe.source.slice());
+   let targets;
+   try{
+    const page=await (await task.promise).getPage(intent.pageNumber);
+    if(page.rotate||JSON.stringify(page.view)!==JSON.stringify(intent.view))return miss();
+    targets=bindScopedSavePage(intent,(await page.getTextContent()).items);
+   }finally{await task.destroy();}
+   if(!targets)return miss();
+   const result=await prepareScopedNativePageReplacement({source:safe.source,sourceSha:safe.sourceSha,
+    pageNumber:intent.pageNumber,targets,open,OPS:pdfjs.OPS,createCanvas:makeCanvas});
+   if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
+   return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,
+    finalSha:result.binding.sha,pageNumber:intent.pageNumber,scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
+  }
   const safe=boundedNativeWorkerRequest(data,build);
   if(!safe||safe.renderMode==='opaque'&&!__NATIVE_PDF_OPAQUE_REVIEW__||await hash(safe.source)!==safe.sourceSha)return miss();
   let fractional;

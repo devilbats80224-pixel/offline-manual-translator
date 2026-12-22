@@ -53,7 +53,8 @@ function anchorFor(text,underline){
  return matches.length===1?matches[0]:null;
 }
 
-function attachProperties(doc,page,text,metrics){
+function attachProperties(doc,page,text,metrics,keys={fontKey,alphaKey}){
+ const {fontKey,alphaKey}=keys;
  const resources=page.node.Resources();
  if(!(resources instanceof PDFDict))return null;
  const currentFonts=resources.lookup(N('Font')),currentStates=resources.lookup(N('ExtGState'));
@@ -217,4 +218,161 @@ export async function paintNativeCjkCandidate({omissionPdf,omissionSha,pageNumbe
   return {visiblePdf:await doc.save({useObjectStreams:false}),measure,placement:provedPlacement};
  }catch{return null;}
  finally{if(rendered)rendered.canvas.width=rendered.canvas.height=1;}
+}
+
+// Add a searchable twin to a separately validated visible drawing. This
+// alternate path has no SKU underline anchor and does not alter source paint
+// streams; a caller must still prove the omission and compare final renders.
+export function appendScopedNativeCjkCarrier({visiblePdf,visibleSha,pageNumber,box,...row}={}){
+ return appendScopedPageCarriers({visiblePdf,visibleSha,pageNumber,rows:[{box,...row}]});
+}
+
+export async function appendScopedPageCarriers({visiblePdf,visibleSha,pageNumber,rows}={}){
+ if(!(visiblePdf instanceof Uint8Array)||visiblePdf.length<14||visiblePdf.length>32*1024*1024||!hash(visibleSha)||
+    !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!Array.isArray(rows)||!rows.length||rows.length>4)return null;
+ const bytes=new Uint8Array(visiblePdf);
+ try{
+  if(await sha(bytes)!==visibleSha)return null;
+  const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
+  if(doc.getPageCount()>24||pageNumber>doc.getPageCount())return null;
+  const page=doc.getPage(pageNumber-1),original=page.node.get(N('Contents'));
+  const refs=original instanceof PDFArray?original.asArray():[original];
+  if(!refs.length||refs.length>16||refs.some(ref=>!(ref instanceof PDFRef))||new Set(refs.map(String)).size!==refs.length)return null;
+  const codes=[];
+  for(const [index,{box,localized,lines,placement,measure}] of rows.entries()){
+   if(!rect(box)||typeof measure!=='function'||typeof localized!=='string'||localized.length>96||localized.trim()!==localized||
+      !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)))||!/\p{Script=Han}/u.test(localized))return null;
+   const scope=box.slice(),{x,y,size}=placement??{},pieces=Array.isArray(lines)?lines:[{text:localized,x,y}];
+   if(![...scope,size].every(boundedNumber)||size<5||size>18||!pieces.length||pieces.length>6||
+      pieces.map(line=>line?.text).join('')!==localized||pieces.some(line=>!line?.text||
+       ![line.x,line.y].every(boundedNumber)||line.x<scope[0]||line.y-size*.2<scope[1]||line.y+size*.9>scope[3]))return null;
+   const metrics=new Map([...new Set(localized)].map(ch=>[ch,Math.round(measure(ch)*1000)]));
+   if([...metrics.values()].some(v=>!Number.isFinite(v)||v<110||v>1800)||
+      pieces.some(line=>line.x+Array.from(line.text).reduce((n,c)=>n+metrics.get(c),0)*size/1000>scope[2]))return null;
+   const fontKey=N('LocalScopedCjkText'+index),alphaKey=N('LocalScopedCjkAlpha'+index);
+   const chars=attachProperties(doc,page,localized,metrics,{fontKey,alphaKey});if(!chars)return null;
+   let at=0;
+   const rows=pieces.map(line=>{
+    const stop=at+line.text.length*2,part=chars.slice(at,stop);at=stop;
+    return '1 0 0 1 '+line.x.toFixed(5)+' '+line.y.toFixed(5)+' Tm <'+part+'> Tj';
+   });
+   codes.push('q '+alphaKey+' gs BT '+fontKey+' '+size.toFixed(5)+' Tf 0 Tc 0 Tw 100 Tz 0 Tr '+rows.join('\n')+' ET Q\n');
+  }
+  const stream=doc.context.register(doc.context.flateStream(encode(codes.join(''))));
+  page.node.set(N('Contents'),doc.context.obj([...refs,stream]));
+  return await doc.save({useObjectStreams:false});
+ }catch{return null;}
+}
+
+// Use the same glyph geometry for ink and searchable advances. Line breaking
+// keeps the actual lexical tokens (IDs, decimals, Latin names) indivisible.
+async function prepareScopedNativePaint({box,localized,placement,createCanvas,openPaper}={}){
+ if(!rect(box)||typeof createCanvas!=='function'||typeof localized!=='string'||localized.length>96||
+    !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)))||!/\p{Script=Han}/u.test(localized))return null;
+ const scope=box.slice(),{x,y,size}=placement??{};
+ if(![...scope,x,y,size].every(boundedNumber)||x<scope[0]||size<8||size>18)return null;
+ const width=Math.floor((scope[2]-scope[0])*opticalScale),height=Math.floor((scope[3]-scope[1])*opticalScale);
+ if(width<1||height<1||width*height>2_000_000)return null;
+ const tokens=localized.match(/[A-Za-z0-9][A-Za-z0-9./%°-]*|./gu);
+ let canvas;
+ try{
+  canvas=createCanvas(width,height);
+  if(canvas.width!==width||canvas.height!==height||typeof canvas.toBlob!=='function')return null;
+  const c=canvas.getContext('2d',{willReadFrequently:true});
+  c.fillStyle='#171717';c.textBaseline='alphabetic';
+  let layout;
+  attempts:for(let point=size;point>=Math.max(8,size*.86)-.01;point-=.25){
+   const px=point*opticalScale;
+   c.font=px+'px '+cjkFont;
+   const metrics=new Map([...new Set(localized)].map(ch=>[ch,c.measureText(ch).width/px]));
+   if([...metrics.values()].some(n=>!Number.isFinite(n)||n<.11||n>1.8))return null;
+   for(const leading of typeof openPaper==='function'?[1.07,1.15,1.23]:[1.07]){
+   const baseline=Math.min(y,scope[3]-point*.9-.2);
+   const rows=[''],starts=[];
+   const startFor=index=>{
+    const base=baseline-index*point*leading;
+    if(starts[index]===undefined)starts[index]=typeof openPaper==='function'?
+      openPaper({x,y:base,size:point,scope}):x;
+    return starts[index];
+   };
+   const fits=(text,index)=>{
+    const start=startFor(index);
+    if(!boundedNumber(start)||start<x||start-x>36)return false;
+    const pos=(start-scope[0])*opticalScale,m=c.measureText(text);
+    const advance=Array.from(text).reduce((w,ch)=>w+Math.round(metrics.get(ch)*1000)*px/1000,0);
+    return pos>=m.actualBoundingBoxLeft+1&&pos+Math.max(advance,m.actualBoundingBoxRight)<=width-1;
+   };
+   let failed=false;
+   for(const token of tokens){
+    const last=rows.length-1;
+    if(fits(rows[last]+token,last))rows[last]+=token;
+    else if(rows[last]&&rows.length<6&&fits(token,last+1))rows.push(token);
+    else{failed=true;break;}
+   }
+   if(failed)continue;
+   const lines=rows.map((text,i)=>({text,x:startFor(i),y:baseline-i*point*leading}));
+   if(lines.some(line=>{
+    const base=(scope[3]-line.y)*opticalScale,m=c.measureText(line.text);
+    return base-m.actualBoundingBoxAscent<1||base+m.actualBoundingBoxDescent>height-1||
+       line.y-point*.2<scope[1]||line.y+point*.9>scope[3];
+   }))continue;
+   layout={lines,size:point,measure:ch=>metrics.get(ch)};
+   break attempts;
+   }
+  }
+  if(!layout)return null;
+  for(const line of layout.lines)c.fillText(line.text,(line.x-scope[0])*opticalScale,(scope[3]-line.y)*opticalScale);
+  const pixels=c.getImageData(0,0,width,height).data;
+  let l=width,r=-1,t=height,b=-1;
+  for(let i=3;i<pixels.length;i+=4)if(pixels[i]){
+   const point=(i-3)/4,u=point%width,v=Math.floor(point/width);
+   l=Math.min(l,u);r=Math.max(r,u);t=Math.min(t,v);b=Math.max(b,v);
+  }
+  if(r<l||b<t)return null;
+  const ink=[scope[0]+l/opticalScale,scope[3]-(b+1)/opticalScale,scope[0]+(r+1)/opticalScale,scope[3]-t/opticalScale];
+  const png=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('no scoped paint')),'image/png'));
+  if(png.size>4*1024*1024)return null;
+  return {png,scope,width,height,ink,lines:layout.lines,measure:layout.measure,localized,
+    placement:{x,y:layout.lines[0].y,size:layout.size}};
+ }catch{return null;}
+ finally{if(canvas)canvas.width=canvas.height=1;}
+}
+
+export async function paintScopedNativeCjkCandidate({omissionPdf,omissionSha,pageNumber,...row}={}){
+ const result=await paintScopedPageCjkCandidate({omissionPdf,omissionSha,pageNumber,rows:[row]});
+ return result?{visiblePdf:result.visiblePdf,...result.rows[0]}:null;
+}
+export async function paintScopedPageCjkCandidate({omissionPdf,omissionSha,pageNumber,rows}={}){
+ if(!(omissionPdf instanceof Uint8Array)||omissionPdf.length<14||omissionPdf.length>32*1024*1024||
+    !hash(omissionSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+    !Array.isArray(rows)||!rows.length||rows.length>4)return null;
+ try{
+  const bytes=new Uint8Array(omissionPdf);
+  if(await sha(bytes)!==omissionSha)return null;
+  const outputs=[];
+  for(const row of rows){
+   const item=await prepareScopedNativePaint(row);
+   if(!item||outputs.some(o=>Math.max(o.ink[0],item.ink[0])<Math.min(o.ink[2],item.ink[2])&&
+     Math.max(o.ink[1],item.ink[1])<Math.min(o.ink[3],item.ink[3])))return null;
+   outputs.push(item);
+  }
+  const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
+  if(doc.getPageCount()>24||pageNumber>doc.getPageCount())return null;
+  const page=doc.getPage(pageNumber-1);
+  if(page.getRotation().angle!==0)return null;
+  // Keep inherited or shared resource references untouched while adding
+  // localized images to this page only.
+  const props=page.node.Resources();
+  if(!(props instanceof PDFDict))return null;
+  const local=props.clone(doc.context),images=props.lookup(N('XObject'));
+  if(images!==undefined&&!(images instanceof PDFDict))return null;
+  local.set(N('XObject'),images?.clone(doc.context)??doc.context.obj({}));
+  page.node.set(N('Resources'),local);
+  for(const {png,scope,width,height} of outputs){
+   const image=await doc.embedPng(await png.arrayBuffer());
+   page.drawImage(image,{x:scope[0],y:scope[3]-height/opticalScale,width:width/opticalScale,height:height/opticalScale});
+  }
+  return {visiblePdf:await doc.save({useObjectStreams:false}),rows:outputs.map(({scope,lines,measure,placement,localized})=>
+    ({box:scope,lines,measure,placement,localized}))};
+ }catch{return null;}
 }

@@ -32,7 +32,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
   }
  });
  return input=>{
-  const opaque=opaqueMobileReview===true&&ios();
+  const opaque=!input.scopedPage&&opaqueMobileReview===true&&ios();
   return worker({...input,renderMode:opaque?'opaque':'standard',fractionalPreview:opaque&&input.fractionalPreview===true});
  };
 }
