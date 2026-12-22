@@ -338,6 +338,32 @@ export function pdfNativeBoundSkuInkSplit(run,baseline,marks){
  return {code,tail,split,ink:exact[0].mark.ink};
 }
 
+// Closed caption producer dialect: black colon, blue exact SKU/rule,
+// then an explicitly black same-baseline vendor restart. This attests geometry
+// only; a separate full-page path knockout, link and three-ink proof are required.
+export function pdfCaptionSkuDialect({fnArray,argsArray},ops,run,candidate,source,translation){
+ const caption=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?):\s+((HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (Foamtec) International MiraWIPE[®™]? with IPA)$/iu);
+ if(!caption||translation!=='圖 '+caption[1]+'：'+readComparisonFigureCaption(caption[2]))return null;
+ const [, , ,code,vendor]=caption, mark=candidate?.mark, index=mark?.pathIndex;
+ if(!Number.isInteger(index)||!candidate.provenCombined||candidate.code!==code||mark.boundSku?.code!==code||
+    run?.text?.trim()!==': '+code+' '+vendor||!Number.isFinite(run.x)||!Number.isFinite(run.w))return null;
+ const shape=['beginText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+ const at=j=>index-11+j;
+ if(!shape.every((name,j)=>fnArray[at(j)]===ops[name]))return null;
+ const arg=j=>argsArray[at(j)]?.[0];
+ const glyphs=j=>arg(j)?.map?.(g=>g?.unicode??'').join('');
+ const matrix=x=>x?.length===6&&Array.from(x).every(Number.isFinite)&&x[0]===x[3]&&x[0]>0&&x[1]===0&&x[2]===0;
+ const near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=.16;
+ const first=arg(2),last=arg(13),move=argsArray[at(7)], [l,b,r,t]=mark.box??[];
+ if(!matrix(first)||!matrix(last)||!move||move.length!==2||move[1]!==0||
+    !near(first[0],last[0])||!near(first[4],run.x)||!near(first[5],last[5])||!near(first[5],candidate.baseY)||
+    !near(first[5],mark.boundSku.baseY)||!near(first[4]+first[0]*move[0],l)||!near(last[4],r)||
+    !(t-b>0&&t-b<1.5&&first[5]-t>.15&&first[5]-b<=first[3]*.28&&l-run.x>=3&&r-l>4&&run.x+run.w-r>5)||
+    ![3,4,8,15,16].every(j=>Number.isFinite(arg(j))&&Math.abs(arg(j))<=.02)||
+    glyphs(5)!==': '||glyphs(9)!==code||glyphs(17)?.trim()!==vendor||arg(6)!==mark.ink||arg(14)!=='#000000')return null;
+ return {start:l,end:r,code,tail:vendor};
+}
+
 export function pdfInlineSkuMarks(marks,runs,line,translation){
  const found=[];
  for(const r of runs){

@@ -24,7 +24,7 @@ import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
-import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
+import {pdfInk,pdfFontTraits,pdfEmphasisPlan,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
@@ -1019,6 +1019,24 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // PDF.js can return the colored identifier and its label as one
               // text item. Compare their interior ink on both sides; never
               // assign the mixed item's dominant color to the whole phrase.
+              const captionDialects=verifiedSkuMarks.flatMap(m=>{
+                if(!m.captionDialect||!m.knockoutPad||m.baseY!==b.y)return [];
+                const dialect=pdfCaptionSkuDialect(opList,pdfjs.OPS,run,m,source,tr);
+                return dialect?[{m,dialect}]:[];
+              });
+              if(captionDialects.length===1){
+                const {m,dialect}=captionDialects[0];
+                const [a]=p.pv.convertToViewportPoint(dialect.start,high),[z]=p.pv.convertToViewportPoint(dialect.end,high);
+                const gutter=.21*p.pv.scale;
+                const sampled=[sourceInk(p,x,t,a-gutter,bot),sourceInk(p,a+gutter,t,z-gutter,bot),sourceInk(p,z+gutter,t,right,bot)];
+                const rgb=ink=>ink?.match(/\d+/gu)?.map(Number);
+                const [prefix,code,tail]=sampled.map(rgb),expected=m.mark.ink.slice(1).match(/../gu).map(v=>parseInt(v,16));
+                const neutral=v=>v?.length===3&&Math.max(...v)-Math.min(...v)<=20&&Math.max(...v)<80;
+                if(!neutral(prefix)||!neutral(tail)||code?.length!==3||!code.every((v,i)=>Math.abs(v-expected[i])<=18))return null;
+                const [colon,sku,word]=sampled.map(nearInk);
+                result.push({...run,text:':',ink:colon},{...run,text:dialect.code,ink:sku},{...run,text:dialect.tail,ink:word});
+                continue;
+              }
               const provedPrefix=pdfNativeBoundSkuInkSplit(run,b.y,verifiedSkuMarks);
               if(provedPrefix){
                 const [boundary]=p.pv.convertToViewportPoint(provedPrefix.split,high);
@@ -1663,7 +1681,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(verified.length){
               const cleanProof=await getTextFreeProof();
               for(const m of verified){
-                if(!overlaps(m)&&confirmedMarkBackdrop([m.mark],cleanProof))m.knockoutPad=Number.isInteger(m.mark.boundSku?.pathIndex)?await verifiedSkuKnockout(m.mark,cleanProof):confirmedMarkBackdrop([m.mark],cleanProof).pad;
+                const box=t.boxes.find(b=>b.y===m.baseY);
+                const caption=box&&styledRuns(box).filter(r=>pdfCaptionSkuDialect(opList,pdfjs.OPS,r,m,t.orig,t.tr)).length===1;
+                if(!overlaps(m)&&confirmedMarkBackdrop([m.mark],cleanProof)){
+                  if(caption){
+                    const intersects=annotationBoxes.some(a=>a[0]<box.x+box.w&&a[2]>box.x&&a[1]<box.y+box.h&&a[3]>box.y-box.h*.25);
+                    if(!intersects){
+                      m.knockoutPad=await verifiedSkuKnockout(m.mark,cleanProof,m.mark.pathIndex);
+                      if(m.knockoutPad)m.captionDialect=true;
+                    }
+                  }else m.knockoutPad=Number.isInteger(m.mark.boundSku?.pathIndex)?await verifiedSkuKnockout(m.mark,cleanProof):confirmedMarkBackdrop([m.mark],cleanProof).pad;
+                }
               }
               if(verified.some(m=>!m.knockoutPad)){
                 const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',

@@ -333,3 +333,23 @@ test('supply caption keeps isolated ALL emphasis on its exact verified translate
  assert.equal(pdfEmphasisPlan(runs,translation.replace('所有','部分'),{source}),null);
  assert.equal(pdfEmphasisPlan(runs,translation,{source:source.replace('all','most')}),null);
 });
+
+test('native caption proves mixed colon, SKU and vendor with exact operator geometry',async()=>{
+ const {pdfCaptionSkuDialect}=await import('../src/pdf-style.mjs');
+ const sequence=['beginText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+ const ops=Object.fromEntries([...new Set(sequence)].map((s,i)=>[s,i+1]));
+ const glyph=s=>[...s].map(unicode=>({unicode,width:500}));
+ const list={fnArray:sequence.map(k=>ops[k]),argsArray:[[],['font',1],[[10,0,0,10,140,200]],[0],[0],[glyph(': ')],['#0070c0'],[.8,0],[-.0019],[glyph('HT9874S')],[],[],[],[[10,0,0,10,190,200]],['#000000'],[0],[0],[glyph(' Foamtec ')]]};
+ const mark={box:[148,198.5,190,199.1],pathIndex:11,ink:'#0070c0',boundSku:{code:'HT9874S',baseY:200}};
+ const candidate={code:'HT9874S',baseY:200,provenCombined:true,mark};
+ const run={text:': HT9874S Foamtec',x:140,w:76};
+ const source='Fig 77b: HT9874S Foamtec International MiraWIPE™ with IPA';
+ const translation='圖 77b：搭配 IPA 使用的 HT9874S Foamtec International MiraWIPE™ 高纖無塵布。';
+ assert.deepEqual(pdfCaptionSkuDialect(list,ops,run,candidate,source,translation),{start:148,end:190,code:'HT9874S',tail:'Foamtec'});
+ for(const [index,value] of [[5,[glyph('X ')]],[6,['#ff00ff']],[7,[1,0]],[9,[glyph('HT9875S')]],[13,[[10,0,0,10,191,200]]],[14,['#112233']],[17,[glyph(' Other ')]]]){
+  const mutated={...list,argsArray:list.argsArray.slice()};mutated.argsArray[index]=value;
+  assert.equal(pdfCaptionSkuDialect(mutated,ops,run,candidate,source,translation),null);
+ }
+ assert.equal(pdfCaptionSkuDialect(list,ops,run,candidate,source,translation.replace('HT9874S','HT9875S')),null);
+ assert.equal(pdfCaptionSkuDialect(list,ops,run,candidate,source.replace('with IPA','with DI'),translation),null);
+});
