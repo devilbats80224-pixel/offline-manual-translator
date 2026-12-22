@@ -310,6 +310,15 @@ export function readCleaningCaption(raw){
    /^oxide /iu.test(part)?'氧化物蝕刻 Chamber':'Chamber 內襯';
   return '圖示為用'+(lightly?'稍微':'')+'沾濕的無塵清潔海綿（'+brand+'）'+(initial?'第一次':'')+'擦拭'+(target.startsWith('Chamber')?' ':'')+target+'。';
  }
+ // A measured-bath photo caption describes the pictured state; it does
+ // not instruct the reader to immerse, rinse, or scrub anything.
+ const bathCaption=t.match(/^(?:(\d{1,4}) grit )?diamond (ScrubPAD[®™]?) (?:&|and) (?:(UltraSOLV[®™]?) )?sponge in (\d{1,4}(?:\.\d{1,3})?)\s*(?:-\s*)?liters? DI water$/iu);
+ if(bathCaption){
+  const [,grit,pad,brand,volume]=bathCaption;
+  return volume+' 公升去離子水中的'+(grit?' '+grit+' 號':'')+'鑽石研磨墊（'+pad+'）和'+(brand?'無塵清潔海綿（'+brand+'）':'海綿')+'。';
+ }
+ const dampPad=t.match(/^(lightly )?dampened (\d{1,4}) grit diamond (ScrubPAD[®™]?)$/iu);
+ if(dampPad)return (dampPad[1]?'稍微':'')+'沾濕的 '+dampPad[2]+' 號鑽石研磨墊（'+dampPad[3]+'）。';
  // Use the verified lexical role 晶圓夾盤 (wafer chuck), not a wafer
  // carrier or an assumed vacuum mechanism. DI water and gentle/light
  // qualifiers must each be explicit; no other cleaning action is inferred.
