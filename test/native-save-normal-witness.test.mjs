@@ -44,3 +44,12 @@ test('only byte-free bootstrap witness can precede the same job dispatch',()=>{
   {phase:'bundle-ready',dispatchRelativeMs:-1500},{phase:'request-delivered',dispatchRelativeMs:5},
  ]);
 });
+
+test('source binding subphase trace keeps only fixed post-dispatch timing metadata',()=>{
+ const origin=1_700_000_000_000,phases=["source-open","source-baseline-operators","source-baseline-rendered","source-baseline-text","source-probe-reopened","source-probe-operators","source-probe-rendered","source-probe-text","source-provenance-verified"];
+ const events=[],observe=recordNormalSavePhases({clock:()=>origin+100+events.length,emit:(_tag,raw)=>events.push(JSON.parse(raw))});
+ for(const phase of phases){observe(phase);observe(phase);}
+ observe('private-source-detail');
+ assert.deepEqual(normalSaveDispatchPhases(events,{origin,matchedSentAt:100}),phases.map((phase,dispatchRelativeMs)=>({phase,dispatchRelativeMs})));
+ assert.equal(readNormalSavePhase({phase:phases[0],at:origin+100,source:'no output'}),null);
+});

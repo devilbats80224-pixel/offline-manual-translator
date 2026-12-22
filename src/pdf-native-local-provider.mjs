@@ -18,7 +18,7 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
  let intent,units,sourceCache;try{intent=structuredClone(plan);units=structuredClone(allPageUnits);}catch{return null;}
  const note=phase=>{try{onPhase?.(phase);}catch{/* Phase observation cannot affect acceptance. */}};
  try{
-  const native=await deriveBrowserNativeRow({source:sealed,sourceSha,plan:intent,allPageUnits:units,open,createCanvas,OPS});
+  const native=await deriveBrowserNativeRow({source:sealed,sourceSha,plan:intent,allPageUnits:units,open,createCanvas,OPS,onPhase:note});
   if(!native||signal?.aborted)return null;
   note('source-bound');
   const {proof,underline}=native;

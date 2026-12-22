@@ -1,7 +1,10 @@
 // Opt-in timing evidence for the synthetic normal-Save CI request only.
 // This data cannot approve a reply or participate in the worker deadline.
 export const normalSavePhaseTag='native-normal-save-phase';
-const stages=Object.freeze(['bundle-ready','request-delivered','request-admitted','source-bound','omission-two-lanes','omission-proved','candidate-composed',
+const stages=Object.freeze(['bundle-ready','request-delivered','request-admitted',
+ 'source-open','source-baseline-operators','source-baseline-rendered','source-baseline-text',
+ 'source-probe-reopened','source-probe-operators','source-probe-rendered','source-probe-text','source-provenance-verified',
+ 'source-bound','omission-two-lanes','omission-proved','candidate-composed',
  'final-readback-proved','scales-proved','reply-attempt','reply-enqueued','no-op']);
 
 export function recordNormalSavePhases({clock,emit}={}){

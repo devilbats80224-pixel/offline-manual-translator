@@ -61,7 +61,7 @@ function transcript(page,list,OPS,raw,fonts,marked){
  return !pending&&!stack.length&&runs.length===raw.length?runs:null;
 }
 
-async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked}){
+async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked,note}){
  let task,canvas,page;
  try{
   task=open(bytes.slice(),{fontExtraProperties:true});
@@ -72,13 +72,16 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked}
   const viewport=page.getViewport({scale:1}),w=Math.ceil(viewport.width),h=Math.ceil(viewport.height);
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>maxPixels)return null;
   const list=await page.getOperatorList();
+  note(marked?'source-probe-operators':'source-baseline-operators');
   if(!Array.isArray(list.fnArray)||list.fnArray.length>3600)return null;
   canvas=createCanvas(w,h);
   await page.render({canvas,viewport,background:'white'}).promise;
+  note(marked?'source-probe-rendered':'source-baseline-rendered');
   const runs=transcript(page,list,OPS,raw,fonts,marked);
   if(!runs)return null;
   const items=(await page.getTextContent()).items;
   if(items.length>1500)return null;
+  note(marked?'source-probe-text':'source-baseline-text');
   const px=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
   return {runs,marks:pdfVectorMarks(list,OPS),items:items.map(v=>[v.str,v.transform,v.width,v.height]),
    dimensions:[w,h,page.view],pageCount:doc.numPages,ink:await sha(px)};
@@ -93,7 +96,7 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked}
 // All native facts originate in fresh opens of the same source (never the
 // user's reading model). The marker rerender independently correlates byte
 // ranges, font glyphs, native coordinates and exact opaque original pixels.
-export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS}={}){
+export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,onPhase}={}){
  if(!(source instanceof Uint8Array)||!plan||typeof createCanvas!=='function'||typeof open!=='function'||!OPS||
     !Array.isArray(allPageUnits)||allPageUnits.length>1024)return null;
  const bytes=source.slice();
@@ -101,9 +104,11 @@ export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits
  try{
   const {pageNumber,unit,scope}=intent,first=await openNativePageSource(bytes,pageNumber);
   if(!first||first.sourceSha!==sourceSha)return null;
+  const note=phase=>{try{onPhase?.(phase);}catch{}};
+  note('source-open');
   const raw=inspectNativeRawShowScope(first.rawText,first.graphics,scope);
   if(!raw?.length||raw.length>96)return null;
-  const readArgs={pageNumber,open,createCanvas,OPS,fonts:first.fonts,raw};
+  const readArgs={pageNumber,open,createCanvas,OPS,fonts:first.fonts,raw,note};
   const baseline=await observe({...readArgs,bytes,marked:false});
   if(!baseline||baseline.pageCount!==intent.pageCount)return null;
   const proof=await produceNativeRowProvenance({source:bytes,pageNumber,unit,region:scope,adapters:{
@@ -114,6 +119,7 @@ export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits
    async probe({pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,probeText}){
     const probe=await reopenNativeProbeBytes({source:pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,replacement:probeText,region:scope});
     if(!probe)return null;
+    note('source-probe-reopened');
     const staged=await observe({...readArgs,bytes:probe.bytes,marked:true});
     if(!staged||staged.ink!==baseline.ink||!equal(staged.dimensions,baseline.dimensions)||
        staged.pageCount!==baseline.pageCount||!equal(staged.items,baseline.items))return null;
@@ -121,6 +127,7 @@ export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits
    }
   }});
   if(!proof)return null;
+  note('source-provenance-verified');
   const underline=await deriveNativeUnderlineWitness({decodedBytes:first.decodedBytes,provenance:proof,marks:baseline.marks,
    nativeShows:baseline.runs.map((v,ordinal)=>({ordinal,text:v.text,operatorIndex:v.operatorIndex}))});
   if(!underline||baseline.marks.filter(m=>m.pathIndex===intent.markedPath&&m.boundSku?.code===intent.code&&
