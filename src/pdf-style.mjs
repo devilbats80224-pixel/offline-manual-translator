@@ -94,9 +94,12 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
  const exactRecovery=Boolean(maker&&translation==='請依照 '+maker+' 所列的正確設備復機指引操作。');
  const supplyFinal=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?):\s+(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraWIPE[®™]? performing final wipe on all chamber parts)$/iu);
  const verifiedSupplyTotal=supplyFinal&&translation==='圖 '+supplyFinal[1]+'：'+readComparisonFigureCaption(supplyFinal[2]);
+ const timedBath=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?):\s+([1-9]\d{1,3} Grit Diamond ScrubPAD[®™]?,.+ DI water Note Time:)$/iu);
+ const verifiedBathTime=timedBath&&translation==='圖 '+timedBath[1]+'：'+readComparisonFigureCaption(timedBath[2]);
  const verifiedSafetyReturn=/^ensure to use additional MiraWIPES?[®™]? with IPA and wipe down all parts being placed back into LAM (?:POLY|OXIDE) ETCH Chamber\. using LAM[’']s safety guidelines and procedures /iu.test(source??'')&&
    translation===renderCleaningGrammar(source);
  function options(text){
+   if(verifiedBathTime&&/^Note Time:$/iu.test(text))return ['記下時間：'];
    if(verifiedSafetyReturn&&/^wipe down all parts$/iu.test(text))return ['全部擦拭一遍'];
    // Keep split adjacent safety/guidelines runs as one emphasized term.
    if(verifiedSafetyReturn&&/^safety$/iu.test(text))return [];

@@ -380,6 +380,17 @@ export function readComparisonFigureCaption(raw){
  if(final)return '用 '+final[1]+' 高纖無塵布最後擦拭一遍 Chamber 的所有零件。';
  const alcohol=t.match(/^(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? (?:Foamtec International )?MiraWIPE[®™]?) with (IPA)$/iu);
  if(alcohol)return '搭配 '+alcohol[2]+' 使用的 '+alcohol[1]+' 高纖無塵布。';
+ // Position, placing and a materials list are distinct caption roles.
+ // Preserve printed grit and volume exactly; the DI name is standardized.
+ const placeBath=t.match(/^placing (UltraSOLV[®™]?) sponge and ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) into DI water$/iu);
+ if(placeBath)return '把 '+placeBath[1]+' 無塵清潔海綿與 '+placeBath[2]+' 鑽石研磨墊（'+placeBath[3]+'）放入去離子水。';
+ const bathState=t.match(/^(ScrubPAD[®™]?) and (UltraSOLV[®™]?) sponge in container of DI(?: water)?$/iu);
+ if(bathState)return '放在盛有去離子水的容器中的 '+bathState[1]+' 研磨墊與 '+bathState[2]+' 無塵清潔海綿。';
+ const tools=t.match(/^(Foamtec) products (Diamond ScrubPADS?[®™]?), sponge (?:&|and) DI water$/iu);
+ if(tools)return tools[1]+' 產品：鑽石研磨墊（'+tools[2]+'）、海綿及去離子水。';
+ const timed=t.match(/^([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?), sponge (?:&|and) ((?:0\.\d{1,3}|[1-9]\d{0,3}(?:\.\d{1,3})?)\s+liters?) DI water Note Time:$/iu);
+ if(timed)return timed[1]+' 鑽石研磨墊（'+timed[2]+'）、海綿和去離子水（'+timed[3]+'）。記下時間：';
+ if(/^ensure chamber port areas are cleaned$/iu.test(t))return '確認 Chamber 各開口周圍已清潔。';
  const window=t.match(/^(LAM (?:POLY|OXIDE) ETCH) (clean window assembly|window assembly being cleaned on wet bench)$/iu);
  if(window)return /^clean window/iu.test(window[2])?'已清潔的 '+window[1]+' 視窗組件。':'在濕式清洗工作台上清洗 '+window[1]+' 的視窗組件。';
  const along=t.match(/^pull (?:the )?(ScrubPAD[®™]?) across (?:(?:an?|the) )?(damp )?(UltraSOLV[®™]?) sponge$/iu);

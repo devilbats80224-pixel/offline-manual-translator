@@ -381,3 +381,12 @@ test('wrapped heater caption independently owns with/colored SKU/Wipe ink, witho
  const altered={...list,argsArray:list.argsArray.slice()};altered.argsArray[0]=[-4.2,0];
  assert.equal(pdfCaptionSkuDialect(altered,ops,run,choice,source,translation),null);
 });
+
+test('timed DI figure preserves the paired figure and time-heading emphasis only for canonical reading',()=>{
+ const source='Fig 76b: 400 Grit Diamond ScrubPAD™, sponge & 2.5 liters DI water Note Time:';
+ const translation='圖 76b：400 Grit 鑽石研磨墊（Diamond ScrubPAD™）、海綿和去離子水（2.5 liters）。記下時間：';
+ const runs=[{text:'Fig 76b:',bold:true},{text:'400 Grit Diamond'}, {text:'ScrubPAD, sponge & 2.5 liters'}, {text:'DI water'}, {text:'Note Time:',bold:true}];
+ assert.deepEqual(pdfEmphasisPlan(runs,translation,{source})?.spans.map(x=>x.target),['圖 76b：','記下時間：']);
+ assert.equal(pdfEmphasisPlan(runs,translation.replace('2.5 liters','3 liters'),{source}),null);
+ assert.equal(pdfEmphasisPlan(runs,translation,{source:source.replace('DI water','IPA')}),null);
+});

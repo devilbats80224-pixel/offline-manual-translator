@@ -246,3 +246,25 @@ test('wipe-family grammar rejects unproved polarity, liquids, timing, targets an
   'Inlet wiping areas throughout Top-to-Down & Back-to-Front manner, with focus on cleaning the plasma ignition head. Employ a rotating motion of the swab',
  ])assert.equal(readComparisonFigureCaption(s),null,s);
 });
+
+test('DI photo captions distinguish placement from inventories and retain printed grit, volume, time headings',async()=>{
+ const rows=[
+  ['Placing UltraSOLV™ Sponge and 400 Grit Diamond ScrubPAD™ into DI water','把 UltraSOLV™ 無塵清潔海綿與 400 Grit 鑽石研磨墊（Diamond ScrubPAD™）放入去離子水。'],
+  ['ScrubPAD™ and UltraSOLV™ Sponge in container of DI','放在盛有去離子水的容器中的 ScrubPAD™ 研磨墊與 UltraSOLV™ 無塵清潔海綿。'],
+  ['Foamtec products Diamond ScrubPADS™, sponge & DI water','Foamtec 產品：鑽石研磨墊（Diamond ScrubPADS™）、海綿及去離子水。'],
+  ['400 Grit Diamond ScrubPAD™, sponge & 2.5 liters DI water Note Time:','400 Grit 鑽石研磨墊（Diamond ScrubPAD™）、海綿和去離子水（2.5 liters）。記下時間：'],
+  ['Ensure chamber port areas are cleaned','確認 Chamber 各開口周圍已清潔。'],
+ ];
+ for(const [s,want] of rows){
+  const a=await renderText('Fig 76b: '+s,terms,()=>{throw Error('caption called inference');},{maintenanceContext:true});
+  assert.equal(a.text,'圖 76b：'+want,s);
+ }
+ const {readComparisonFigureCaption}=await import('../src/supply-labels.mjs');
+ for(const s of [
+  'Removing UltraSOLV Sponge and 400 Grit Diamond ScrubPAD from DI water',
+  'ScrubPAD and UltraSOLV Sponge in container of IPA',
+  'Foamtec products Diamond ScrubPADS, sponge & tap water',
+  '400 Grit Diamond ScrubPAD, sponge & 2.5 gallons DI water Note Time:',
+  'Ensure chamber port areas are not cleaned',
+ ])assert.equal(readComparisonFigureCaption(s),null,s);
+});
