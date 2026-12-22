@@ -265,3 +265,28 @@ test('only the selected non-canceled document can prepare, including while anoth
  assert.equal(b.prepare(true),false);
  assert.deepEqual(offers,[false,true]);assert.equal(posts,0);
 });
+
+test('initial selection is synchronized before parsing and does not discard its own idle Worker',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const addOne=app.slice(app.indexOf('async function addOne('));
+ assert.ok(/if\(!current\)\{current=j;syncNativeSelection\(current\);\}[\s\S]+?j\.doc=await openLayout\(/u.test(addOne),'initial selection must be committed before asynchronous layout admission');
+ const {createNativeWorkerSelectionTracker,bindNativeWorkerPreparation}=await import('../src/pdf-native-browser-worker-client.mjs');
+ let births=0,kills=0;const first={},second={};let selected=first;const transitions=[];
+ const worker=createNativePdfWorkerClient({version,prepareFor:15000,start(){births++;return {terminate(){kills++;}};}});
+ const transition=createNativeWorkerSelectionTracker((previous,next)=>{transitions.push([previous,next]);worker.discardPrepared();});
+ const prepare=id=>bindNativeWorkerPreparation(worker,()=>selected===id);
+ transition(first);
+ assert.equal(prepare(first).prepare(false),true);
+ transition(first); // usual post-open redraw even though first previously had no doc
+ assert.deepEqual([births,kills],[1,0]);
+ selected=second;transition(second);
+ assert.deepEqual([births,kills],[1,1]);
+ assert.equal(prepare(first).prepare(false),false);
+ assert.equal(prepare(second).prepare(false),true);
+ transition(second);
+ assert.deepEqual([births,kills],[2,1]);
+ selected=null;transition(null);
+ assert.deepEqual([births,kills],[2,2]);
+ assert.deepEqual(transitions,[[null,first],[first,second],[second,null]]);
+});

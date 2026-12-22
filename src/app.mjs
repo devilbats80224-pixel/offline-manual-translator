@@ -50,7 +50,7 @@ import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
 import {pdfjs} from './read.mjs';
-import {bindNativeWorkerPreparation,embeddedNativePdfWorker} from './pdf-native-browser-worker-client.mjs';
+import {bindNativeWorkerPreparation,createNativeWorkerSelectionTracker,embeddedNativePdfWorker} from './pdf-native-browser-worker-client.mjs';
 import {nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
 import {readWorkerNativeReplacement} from './pdf-native-final-review.mjs';
 import {createRegionReceiver} from './sop-region-receiver-20261217.mjs';
@@ -1386,15 +1386,14 @@ $('pdf-compare-page').onchange=()=>{
   if(j.historyIdentity&&historyOption.checkbox.checked)void historyStore?.updateView(j.historyIdentity,j.historyPage,{generation:j.historyGeneration}).catch(()=>{});
  }
 };
-let nativePreviousSelection=null;
+const syncNativeSelection=createNativeWorkerSelectionTracker(previous=>{
+  previous?.doc?.cancelNativeWorkerReview?.();
+  nativePdfWorker?.discardPrepared?.();
+  stopDocumentOCR(previous);
+  delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;
+});
 function redraw(){
-  if(nativePreviousSelection!==current){
-    nativePreviousSelection?.doc?.cancelNativeWorkerReview?.();
-    nativePdfWorker?.discardPrepared?.();
-    stopDocumentOCR(nativePreviousSelection);
-    nativePreviousSelection=current;
-    delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;
-  }
+  syncNativeSelection(current);
   publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();showCurrent();setButtons();
 }
 function save(blob,name){
@@ -1445,7 +1444,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   if(!fullSopOffline)await historyBootstrap;
   const j={id:String(++seq),file,sections:[],glossary,fullSopPage:fullSopPage||null};jobs.push(j);
   let provePublicResult;
-  if(!current)current=j;
+  if(!current){current=j;syncNativeSelection(current);}
   status('讀取 '+file.name+'…');
   try{
     if(historyStore)try{const h=await historyStore.snapshot();j.historyLegacyBlocked=h.legacyBlocked;if(historyOption.checkbox.checked)j.historyGeneration=h.generation;}catch{}

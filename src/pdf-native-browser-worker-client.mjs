@@ -9,6 +9,15 @@ export function bindNativeWorkerPreparation(producer,isSelected){
  return review;
 }
 
+// First selection and subsequent UI redraws share the same custody state.
+export function createNativeWorkerSelectionTracker(changed){
+ let previous=null;
+ return next=>{
+  if(previous===next)return;
+  const old=previous;previous=next;changed(old,next);
+ };
+}
+
 export function useNativePdfWorker({version,readBundle,spawn,available,deadline,prepareFor}={}){
  return createNativePdfWorkerClient({version,deadline,prepareFor,start(warming){
   if(!available?.())return null;
