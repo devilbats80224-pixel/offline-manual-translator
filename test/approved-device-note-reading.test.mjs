@@ -56,3 +56,37 @@ test('ambiguous command, changed number-role binding and different procedure do 
  }
  assert.ok(calls>=6);
 });
+
+test('full reset labels require the complete adjacent first-user instruction before rendering either Start action',async()=>{
+ const lines=[
+  '6.1.4 The first person to use the tool should do a Full Shutdown and then a Full Startup',
+  'to clear out any errors in the system.',
+  '1-Start-Up/ Shut-Down',
+  '3-Shut-Down (Full) and select Start 2-Start-Up (Full) and select Start',
+ ];
+ const results=[
+  '6.1.4 第一位使用機台的人應先完整關機，再完整啟動，',
+  '以清除系統中的錯誤。',
+  '1-Start-Up/ Shut-Down（啟停）',
+  '選擇「3-Shut-Down (Full)」並按「Start」，再選擇「2-Start-Up (Full)」並按「Start」。',
+ ];
+ for(const [i,s] of lines.entries()){
+  const r=await renderText(s,terms,()=>{throw Error('exact reset note called inference');},{nativePageLines:lines});
+  assert.equal(r.text,results[i]);assert.equal(r.review,false);
+ }
+ for(const context of [
+  lines.slice(1),
+  [lines[0].replace('first person','last person'),...lines.slice(1)],
+  [lines[0].replace('should do','should not do'),...lines.slice(1)],
+  [lines[0].replace('Full Shutdown and then a Full Startup','Full Startup and then a Full Shutdown'),...lines.slice(1)],
+  [...lines.slice(0,3),lines[3].replace('3-Shut-Down','1-Shut-Down')],
+  [...lines.slice(0,3),'2-Start-Up (Full) and select Start 3-Shut-Down (Full) and select Start'],
+  [lines[0],lines[1],lines[2],'Do not select Start.',lines[3]],
+  ['Do not select Start.',...lines],
+  [...lines,...lines],
+ ]){
+  const raw=context.at(-1);let calls=0;
+  const r=await renderText(raw,terms,async s=>{calls++;return s;},{nativePageLines:context});
+  assert.ok(calls>0,raw);assert.ok(r.review||r.untranslated,raw);
+ }
+});

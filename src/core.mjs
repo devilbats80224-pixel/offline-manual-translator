@@ -206,6 +206,30 @@ const navigationTerms=new Map(Object.entries({
  'xy toolbar':'XY 工具列','analysis window':'分析視窗','recipe editor':'配方編輯器',
  'scan window':'掃描視窗',
 }));
+// Bind the printed menu sequence to its full same-page condition and reason.
+function readFirstUserFullCycle(source,nativePageLines){
+  if(!Array.isArray(nativePageLines)||typeof source!=='string')return null;
+  const first=/^(\d+(?:\.\d+){1,4}) The first person to use the tool should do a Full Shutdown and then a Full Startup$/u;
+  const reason='to clear out any errors in the system.';
+  const menu='1-Start-Up/ Shut-Down';
+  const commands='3-Shut-Down (Full) and select Start 2-Start-Up (Full) and select Start';
+  const clean=s=>typeof s==='string'?s.trim():'';
+  const target=clean(source);
+  if(!first.test(target)&&![reason,menu,commands].includes(target))return null;
+  const page=nativePageLines.map(clean);
+  if(page.filter(s=>first.test(s)).length!==1||[reason,menu,commands].some(role=>page.filter(s=>s===role).length!==1))return null;
+  const start=page.findIndex(s=>first.test(s));
+  if(page[start+1]!==reason||page[start+2]!==menu||page[start+3]!==commands)return null;
+  // Do not auto-apply an approved positive rendition where an adjacent
+  // command-level condition contradicts use of the printed controls.
+  if([page[start-1],page[start+4]].some(s=>/\b(?:do not|never|must not|should not)\b[^.]*\b(?:select Start|Full Shutdown|Full Startup|Shut-Down|Start-Up)\b/iu.test(s??'')))return null;
+  return [
+    first.exec(page[start])[1]+' 第一位使用機台的人應先完整關機，再完整啟動，',
+    '以清除系統中的錯誤。',
+    menu+'（啟停）',
+    '選擇「3-Shut-Down (Full)」並按「Start」，再選擇「2-Start-Up (Full)」並按「Start」。',
+  ][page.indexOf(target)-start]??null;
+}
 function readNavigation(source){
  const t=source.trim();
  // Translate the documented UI labels without authorizing a new action,
@@ -386,6 +410,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(rinse)return {text:rinse[0],caution:false,review:false,verifiedProcedure:true};
   const home=renderScopedHomeSentence(source,documentScope);
   if(home)return home;
+  const firstUserFullCycle=readFirstUserFullCycle(source,nativePageLines);
+  if(firstUserFullCycle)return {text:firstUserFullCycle,caution:false,review:false,verifiedProcedure:true};
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
   // Selecting a recognized tab is navigation, not permission to submit a
