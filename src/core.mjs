@@ -290,18 +290,25 @@ function rpsWipeFigure(source,body,lines){
  if(!Array.isArray(lines))return null;
  const place=lines.indexOf(source);
  if(place<0||lines.lastIndexOf(source)!==place)return null;
- const anchors=lines.slice(0,place).filter(x=>/^From the (?:top|bottom) of the RPS unit\.\s+/iu.test(x));
- if(anchors.length!==1)return null;
- const earlier=anchors[0];
  const inlet=/^Inlet wiping areas throughout Top-to-Down & Back-to-Front manner, with focus on cleaning the plasma ignition head\. Employ a rotating motion of the swab\.?$/iu.test(body);
- if(inlet&&/^From the top of the RPS unit\./iu.test(earlier)&&
-    /\bwipe throughout RPS unit top inlet\b/iu.test(earlier)&&/\bplasma ignition head\b/iu.test(earlier)&&
-    /\brotating motion of the swab head\b/iu.test(earlier))
-  return '由上往下、由後往前擦拭進氣口各處，重點是清潔電漿點火頭；擦拭時轉動棉棒頭。';
  const outlet=/^Outlet wiping areas throughout Top-to-Down & Back-to-Front manner\.?$/iu.test(body);
- if(outlet&&/^From the bottom of the RPS unit\./iu.test(earlier)&&/\bwipe throughout RPS unit outlet\b/iu.test(earlier))
-  return '由上往下、由後往前擦拭出氣口各處。';
- return null;
+ if(!inlet&&!outlet)return null;
+ const draft=inlet?'由上往下、由後往前擦拭進氣口各處，重點是清潔電漿點火頭；擦拭時轉動棉棒頭。':'由上往下、由後往前擦拭出氣口各處。';
+ const anchors=lines.slice(0,place).filter(x=>/^From the (?:top|bottom) of the RPS unit\.\s+/iu.test(x));
+ if(!anchors.length)return null;
+ const side=inlet?/^From the top of the RPS unit\./iu:/^From the bottom of the RPS unit\./iu;
+ const own=anchors.filter(x=>side.test(x));
+ if(!own.length)return null;
+ if(anchors.length!==1)return {conflict:true,draft};
+ const earlier=own[0];
+ const prohibited=/\b(?:(?:do|does|did|should|must|may|can|will|shall|could|would)\s+not|cannot|don[’']t|never|without|avoid|prohibited|unless|except)\b/iu;
+ const opposite=inlet?/\bRPS unit outlet\b/iu:/\bRPS unit top inlet\b/iu;
+ if(prohibited.test(earlier)||opposite.test(earlier))return {conflict:true,draft};
+ const wipe=inlet?/(?:^|[.;,]\s+|\band begin to\s+|\bswab to\s+)wipe throughout RPS unit top inlet\b/iu:
+    /(?:^|[.;,]\s+|\band begin to\s+|\bswab to\s+)wipe throughout RPS unit outlet\b/iu;
+ const directedSpin=/(?:^|[.;,]\s+)employ a rotating motion of the swab head\b/iu;
+ if(!wipe.test(earlier)||inlet&&(!/\bplasma ignition head\b/iu.test(earlier)||!directedSpin.test(earlier)))return null;
+ return draft;
 }
 
 export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null}={}) {
@@ -438,9 +445,19 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
   if(caption){
-    const known=rpsWipeFigure(source,caption[2],nativePageLines)??readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
+    const rps=rpsWipeFigure(source,caption[2],nativePageLines);
+    const known=typeof rps==='string'?rps:rps?.conflict?null:readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
-    const body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
+    let body;
+    try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});}
+    catch(error){if(!rps?.conflict||error?.name==='AbortError')throw error;}
+    if(rps?.conflict){
+      // Keep ordinary translation available, but the conflicting page cannot
+      // approve an automatic maintenance role. If the draft is rejected,
+      // show the literal Chinese caption clearly marked as requiring review.
+      const draft=body&&!body.untranslated&&!body.review&&/[\p{Script=Han}]/u.test(body.text)?body.text:rps.draft;
+      return {text:'圖 '+formatFigures(caption[1])+'：'+draft,caution:true,review:true,untranslated:false,issue:'source-context-conflict'};
+    }
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }
