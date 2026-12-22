@@ -2,17 +2,18 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
-import {readFile} from 'node:fs/promises';
+import {readFile,stat} from 'node:fs/promises';
 import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {publisherDomWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
 
 // Official public catalog URLs and independent source-digest pins. The
 // declarative scopes contain geometry and approved output keys, not excerpts.
 const host='https://www.foamtecintlwcc.com';
 const wipe='高纖無塵布', swab='超細纖維無塵清潔棉棒', soft='無塵泡棉清潔棉棒';
-const bom=(y1,y2,term,tokens)=>({box:[.11,y1,.67,y2],terms:[term],tokens});
-const cap=(box,terms,tokens)=>({box,terms,tokens});
+const bom=(y1,y2,term,tokens)=>({box:[.11,y1,.67,y2],terms:[term],tokens,english:['MiraWIPE Wipers','MiraSWAB Swabs','with angle']});
+const cap=(box,terms,tokens,roles)=>({box,terms,tokens,roles,english:['Dampened','Diamond ScrubPAD','DI water']});
 const documents=[
  ['dps','2022/10/amat-dps-200mm-chamber.pdf','4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61',8,1,[
   bom(.884,.901,wipe,['(2)','HT5790S-5','(10pc)']),bom(.901,.918,swab,['(2)','HT1501FC-5','(10pc)'])]],
@@ -25,10 +26,10 @@ const documents=[
  ['lam9600vat','2023/09/lam-9600-vat-valve.pdf','59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a',13,1,[
   bom(.795,.814,soft,['(1)','HT1712-10','12"']),{...bom(.814,.831,soft,['(1)','HT1790-5','5.5”']),terms:[soft,'斜角型']}]],
  ['wxp-buffer','2022/10/amat-wxp-buffer.pdf','8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869',7,2,[
-  cap([.215,.774,.51,.836],['沾濕','鑽石研磨墊'],['800']),
-  cap([.54,.337,.82,.414],['1 公升去離子水','鑽石研磨墊','海綿'],['1'])]],
+  cap([.215,.774,.51,.836],['沾濕','鑽石研磨墊'],['800'],['grade']),
+  cap([.54,.337,.82,.414],['1 公升去離子水','鑽石研磨墊','海綿'],['1'],['liters'])]],
  ['wxp-wxz','2023/02/amat-wxp-wxz-chamber-pm.pdf','c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3',7,2,[
-  cap([.575,.281,.875,.367],['1 公升去離子水','鑽石研磨墊','無塵清潔海綿'],['360','1'])]],
+  cap([.575,.281,.875,.367],['1 公升去離子水','鑽石研磨墊','無塵清潔海綿'],['360','1'],['grade','liters'])]],
 ];
 const layout='維修手冊_離線翻譯.html', maxSource=24*1024*1024, maxOutput=96*1024*1024;
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -38,7 +39,6 @@ const [,assetSha]=(await readFile('dist/SHA256SUMS','utf8')).split(/\r?\n/u)
  .find(x=>x.endsWith('  '+layout))?.match(/^([a-f0-9]{64})  /u)??[];
 boundary(assetSha,'manifest pin absent');
 boundary(spawnSync('pdftoppm',['-v'],{stdio:'ignore',timeout:5000}).status===0,'Poppler renderer unavailable');
-const scopedText=(page,box)=>norm(page.items.filter(r=>r.x>=box[0]&&r.x<box[2]&&r.y>=box[1]&&r.y<box[3]).map(r=>r.text).join(''));
 
 async function sourcePdf(path,sha){
  boundary(/^[\d]{4}\/[\d]{2}\/[a-z0-9-]+\.pdf$/u.test(path),'publisher path not allowed');
@@ -127,7 +127,7 @@ try{
    boundary(baseline.count===count,'source page count differs');
    for(const t of targets){
     const raw=scopedText(baseline,t.box);
-    boundary(raw.length>=8&&t.tokens.every(q=>raw.includes(norm(q))),'source region literal missing');
+    boundary(raw.length>=8&&t.tokens.every((q,i)=>matchPublisherLiteral(raw,q,t.roles?.[i]&&'source-'+t.roles[i])),'source region literal missing');
    }
    const inputRaster=raster(input,p);
    stage='isolated package';
@@ -162,6 +162,12 @@ try{
     await page.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:125000});
     return true;
    });
+   const witnesses=targets.map(t=>({sourceKey:scopedText(baseline,t.box),
+    strongKeys:t.tokens.some(x=>/^[A-Z]{2,}\d/u.test(x))?t.tokens:[],translatedTokens:[...t.terms,...t.tokens]}));
+   try{
+    const app=await page.evaluate(publisherDomWitness,{pageNumber:p,targets:witnesses});
+    console.log(JSON.stringify({id,stage:'application reading and readiness',...app}));
+   }catch{console.log(JSON.stringify({id,stage:'application reading and readiness',available:false}));}
    let output=null;
    if(saveReady){
     output=await check('ordinary Save download',async()=>{
@@ -174,6 +180,20 @@ try{
     });
    }
    if(output){
+    // Existing ordinary UI exposes the actual already-produced render report.
+    // Only its allowlisted placement states are retained, not row/reason text.
+    try{
+     const resultMore=page.locator('#result-more'),feature=page.locator('#layout-download-option');
+     if(await feature.getAttribute('hidden')===null){
+      if(await resultMore.getAttribute('open')===null)await resultMore.locator('summary').click({timeout:4000});
+      const [reportFile]=await Promise.all([page.waitForEvent('download',{timeout:4000}),page.locator('#layout-report').click({timeout:4000})]);
+      try{
+       const path=await reportFile.path();
+       const reported=(await stat(path)).size<=2*1024*1024?publisherLayoutWitness(JSON.parse(await readFile(path,'utf8')),p,witnesses):null;
+       console.log(JSON.stringify({id,stage:'ordinary layout report',available:reported!==null,placedState:reported}));
+      }finally{await reportFile.delete();}
+     }else console.log(JSON.stringify({id,stage:'ordinary layout report',available:false}));
+    }catch{console.log(JSON.stringify({id,stage:'ordinary layout report',available:false}));}
     const after=await check('independent PDF geometry',async()=>{
      const after=await reopen(output,p);
      boundary(after.count===count&&after.w===baseline.w&&after.h===baseline.h,'page count or dimensions changed');
@@ -183,8 +203,7 @@ try{
      boundary(stableSiblings(baseline,after,targets.map(x=>x.box)).length>0,'no unchanged independent numeric sibling');
      const checks=targets.map((t,i)=>{
       const before=scopedText(baseline,t.box),actual=scopedText(after,t.box);
-      const noOriginal=!actual.includes(before),translated=t.terms.every(q=>actual.includes(norm(q))),
-       literals=t.tokens.every(q=>actual.includes(norm(q)));
+      const {withoutEnglish:noOriginal,approved:translated,literals}=publisherBoxTextEvidence(before,actual,t);
       console.log(JSON.stringify({id,stage:'native region',region:i+1,noOriginal,translated,literals}));
       return noOriginal&&translated&&literals;
      });
