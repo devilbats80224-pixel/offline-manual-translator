@@ -350,8 +350,50 @@ function readFigureWipeFamilies(t){
  return null;
 }
 
+// Equipment-specific photo roles with closed, source-stated tools, liquids,
+// geometry and sequence. The repeated wear captions are content rules, not
+// replay of any previous page or document position.
+function readProcessFigureRoles(t){
+ const wipe=String.raw`(MiraWIPE[®™]?)`, withSource=String.raw`(?:w/\s*|with\s+)`;
+ const R=pattern=>t.match(new RegExp('^'+pattern+'$','iu'));
+ const W=brand=>brand+' 高纖無塵布', S=brand=>brand+' 無塵清潔海綿', C=brand=>brand+' 無塵清潔棉棒';
+ const coater=R(String.raw`wiping areas throughout (Cleantrack) Coater using `+wipe+' '+withSource+'Acetone');
+ if(coater)return '用 '+W(coater[2])+'搭配丙酮擦拭 '+coater[1]+' 塗佈機各處。';
+ const develop=R('clean off developer residue using '+wipe+' '+withSource+'DI water');
+ if(develop)return '用 '+W(develop[1])+'搭配去離子水，清除顯影劑殘留物。';
+ const bowl=R('developer residue on bowl assembly easily removed using '+wipe+' '+withSource+'DI water');
+ if(bowl)return '用 '+W(bowl[1])+'搭配去離子水，即可輕鬆清除杯槽組件上的顯影劑殘留物。';
+ const leftover=R('use '+wipe+' to wipe out remaining areas of developer module');
+ if(leftover)return '用 '+W(leftover[1])+'把顯影模組其餘區域擦乾淨。';
+ const panel=R(String.raw`use `+wipe+String.raw` to wipe top (?:&|and) back of developer module panel`);
+ if(panel)return '用 '+W(panel[1])+'擦拭顯影模組面板的上方與背面。';
+ const wear=t.match(/^(MiraWIPE[®™]?|Fab wiper) abrasion analysis after wiping surface with (\d{1,3}(?:\.\d{1,3})?) (?:&|and) (\d{1,3}(?:\.\d{1,3})?) Roughness Avg$/iu);
+ if(wear)return '用'+(/^fab wiper$/iu.test(wear[1])?'廠內擦拭布':' '+W(wear[1]))+'擦拭平均粗糙度為 '+wear[2]+' 與 '+wear[3]+' 的表面後，分析擦拭布的磨耗情形。';
+ const fold=R('fold '+wipe+' under (MiniMOP) head and rotate head to hold '+wipe+' in place');
+ if(fold&&fold[1]===fold[3])return '把 '+W(fold[1])+'折到 '+fold[2]+' 工具頭下方，再轉動工具頭固定布料。';
+ const fixed=R(wipe+' lightly dampened with (IPA) firmly in place on (MiniMOP) head');
+ if(fixed)return '用 '+fixed[2]+' 稍微沾濕的 '+W(fixed[1])+'已牢牢固定在 '+fixed[3]+' 工具頭上。';
+ const oven=R('(MiniMOP) '+withSource+wipe+' cleaning (TEL Cleantrack) (BakeOven)');
+ if(oven)return '用裝有 '+W(oven[2])+'的 '+oven[1]+' 清潔 '+oven[3]+' 烘烤爐（'+oven[4]+'）。';
+ const swab=t.match(/^lightly dampen (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? UltraSOLV[®™]?) swab with DI water$/iu);
+ if(swab)return '用去離子水稍微沾濕 '+C(swab[1])+'。';
+ const squeeze=R(String.raw`squeeze (UltraSOLV[®™]?) swab head with `+wipe+' to remove excess solvent');
+ if(squeeze)return '用 '+W(squeeze[2])+'擠壓 '+C(squeeze[1])+'頭，去除多餘溶劑。';
+ const stack=R('wipe (BakeOven) stack area in a top-down, back-front manner using '+wipe);
+ if(stack)return '用 '+W(stack[2])+'，由上往下、由後往前擦拭 '+stack[1]+' 烘烤爐的堆疊區域。';
+ const pair=t.match(/^dampen (UltraSOLV[®™]?) sponge and (Diamond ScrubPAD[®™]?) with DI(?: water)?$/iu);
+ if(pair)return '用去離子水沾濕 '+S(pair[1])+'與鑽石研磨墊（'+pair[2]+'）。';
+ const plate=t.match(/^(UltraSOLV[®™]?) sponge wiping chamber plate (?:&|and) wall$/iu);
+ if(plate)return '用 '+S(plate[1])+'擦拭 Chamber 的板件和內壁。';
+ const chuck=t.match(/^dampened (UltraSOLV[®™]?) sponge wiping e-chuck$/iu);
+ if(chuck)return '用沾濕的 '+S(chuck[1])+'擦拭靜電吸盤（e-chuck）。';
+ return null;
+}
+
 export function readComparisonFigureCaption(raw){
  const t=raw.trim().replace(/[.]$/u,'').replace(/\s+/gu,' ');
+ const process=readProcessFigureRoles(t);
+ if(process)return process;
  const wipe=readFigureWipeFamilies(t);
  if(wipe)return wipe;
  // Source-addressed photo descriptions. Keep observation vs. motion and

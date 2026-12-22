@@ -354,3 +354,39 @@ test('cleaning figures distinguish the tool, equipment target, downwards motion,
   'Use UltraSOLV Sponge for O-ring grooves',
  ])assert.equal(readComparisonFigureCaption(s),null,s);
 });
+
+test('recovered lithography figures preserve solvent, equipment, fastener order and printed roughness values',async()=>{
+ const rows=[
+  ['Wiping areas throughout Cleantrack Coater using MiraWIPE™ w/Acetone','用 MiraWIPE™ 高纖無塵布搭配丙酮擦拭 Cleantrack 塗佈機各處。'],
+  ['Clean off developer residue using MiraWIPE™ w/DI water','用 MiraWIPE™ 高纖無塵布搭配去離子水，清除顯影劑殘留物。'],
+  ['Developer residue on bowl assembly easily removed using MiraWIPE™ w/DI water','用 MiraWIPE™ 高纖無塵布搭配去離子水，即可輕鬆清除杯槽組件上的顯影劑殘留物。'],
+  ['Use MiraWIPE™ to wipe out remaining areas of developer module','用 MiraWIPE™ 高纖無塵布把顯影模組其餘區域擦乾淨。'],
+  ['Use MiraWIPE™ to wipe top & back of Developer Module panel','用 MiraWIPE™ 高纖無塵布擦拭顯影模組面板的上方與背面。'],
+  ['MiraWIPE™ abrasion analysis after wiping surface with 8 & 14 Roughness Avg','用 MiraWIPE™ 高纖無塵布擦拭平均粗糙度為 8 與 14 的表面後，分析擦拭布的磨耗情形。'],
+  ['Fab wiper abrasion analysis after wiping surface with 8 & 14 Roughness Avg','用廠內擦拭布擦拭平均粗糙度為 8 與 14 的表面後，分析擦拭布的磨耗情形。'],
+  ['Fold MiraWIPE™ Under MiniMOP Head and Rotate Head to Hold MiraWIPE™ in Place','把 MiraWIPE™ 高纖無塵布折到 MiniMOP 工具頭下方，再轉動工具頭固定布料。'],
+  ['MiraWIPE™ lightly dampened with IPA Firmly in place on MiniMOP head','用 IPA 稍微沾濕的 MiraWIPE™ 高纖無塵布已牢牢固定在 MiniMOP 工具頭上。'],
+  ['MiniMOP w/MiraWIPE™ cleaning TEL Cleantrack BakeOven','用裝有 MiraWIPE™ 高纖無塵布的 MiniMOP 清潔 TEL Cleantrack 烘烤爐（BakeOven）。'],
+  ['Lightly dampen HT9874 UltraSOLV™ Swab with DI Water','用去離子水稍微沾濕 HT9874 UltraSOLV™ 無塵清潔棉棒。'],
+  ['Squeeze UltraSOLV™ Swab head with MiraWIPE™ to remove excess solvent','用 MiraWIPE™ 高纖無塵布擠壓 UltraSOLV™ 無塵清潔棉棒頭，去除多餘溶劑。'],
+  ['Wipe BakeOven Stack area in a Top-Down, Back-Front manner using MiraWIPE™','用 MiraWIPE™ 高纖無塵布，由上往下、由後往前擦拭 BakeOven 烘烤爐的堆疊區域。'],
+  ['Dampen UltraSOLV™ Sponge and Diamond ScrubPAD™ with DI','用去離子水沾濕 UltraSOLV™ 無塵清潔海綿與鑽石研磨墊（Diamond ScrubPAD™）。'],
+  ['UltraSOLV™ Sponge wiping chamber plate & wall','用 UltraSOLV™ 無塵清潔海綿擦拭 Chamber 的板件和內壁。'],
+  ['Dampened UltraSOLV™ Sponge wiping e-chuck','用沾濕的 UltraSOLV™ 無塵清潔海綿擦拭靜電吸盤（e-chuck）。'],
+ ];
+ for(const [s,want] of rows){
+  const r=await renderText('Fig 75b: '+s,terms,()=>{throw Error('caption called inference');},{maintenanceContext:true});
+  assert.equal(r.text,'圖 75b：'+want,s);assert.equal(r.review,false);
+ }
+ const {readComparisonFigureCaption}=await import('../src/supply-labels.mjs');
+ for(const s of [
+  'Wiping areas throughout Cleantrack Coater using MiraWIPE w/IPA',
+  'Clean off developer residue using MiraWIPE w/acetone',
+  'Use MiraWIPE to wipe the back & bottom of Developer Module panel',
+  'MiraWIPE abrasion analysis before wiping surface with 8 & 14 Roughness Avg',
+  'MiraWIPE abrasion analysis after wiping surface with 8 & 14 micrometers Roughness Avg',
+  'MiraWIPE soaked with IPA Firmly in place on MiniMOP head',
+  'Use UltraSOLV Swab head to squeeze MiraWIPE to remove excess solvent',
+  'Wipe BakeOven Stack area in a Top-Down, Front-Back manner using MiraWIPE',
+ ])assert.equal(readComparisonFigureCaption(s),null,s);
+});
