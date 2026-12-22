@@ -44,3 +44,20 @@ export function scopedNativeApprovedReading(source,{compact=false}={}){
  const cap=figure.exec(original)?.groups,body=cap&&readCleaningCaption(cap.body);
  return body?readScopedNativePlan({kind:'caption',source:original,localized:'圖 '+cap.number+'：'+body}):null;
 }
+
+// Old publisher-reviewed readbacks named these two material families with
+// shorter bilingual labels. A receipt already verified against its exact
+// source may migrate only if every non-label token and role still matches.
+export function refreshReviewedScopedMaterial(source,reading){
+ const original=normalize(source),row=material.exec(original)?.groups??foam.exec(original)?.groups;
+ if(!row)return reading;
+ if(readScopedNativePlan({kind:'material',source:original,localized:reading}))return reading;
+ const sameFamily=original.match(/\b(MiraWIPEs?|MiraSWABs?)[®™]?(?=\s)/iu)?.[1];
+ const label=sameFamily&&(/MiraWIPE/iu.test(sameFamily)?'擦拭布':'擦拭棒');
+ const legacy=label&&!row.length&&row.pack&&normalize(reading).match(
+  /^([•●])\s*(\(\d{1,4}\)) ([A-Z]{2,8}\d[A-Z0-9]*(?:-[A-Z0-9]+){1,3}) (MiraWIPEs?|MiraSWABs?)[®™]? (擦拭布|擦拭棒) (\(\d{1,4}pc\))$/iu);
+ if(!legacy||legacy[1]!==row.bullet||legacy[2]!==row.count||legacy[3]!==row.sku||
+    legacy[4].toLowerCase().replace(/s$/u,'')!==sameFamily.toLowerCase().replace(/s$/u,'')||
+    legacy[5]!==label||legacy[6]!==row.pack)return null;
+ return scopedNativeApprovedReading(original)?.target??null;
+}

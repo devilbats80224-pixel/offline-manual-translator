@@ -1,3 +1,5 @@
+import {refreshReviewedScopedMaterial} from './pdf-native-scoped-literals.mjs';
+
 // Read-only built-ins for individually reviewed passages in exact source PDFs.
 // Case, punctuation, brands, quantities and clauses are never discarded. The
 // PDF digest and every unit in a group must still match before any unit is used.
@@ -15,7 +17,9 @@ export async function matchReviewedGroups(units,groups) {
     const candidates=group.map(([index,digest,text])=>({unit:units[index],digest,text}));
     if(candidates.some(x=>!x.unit||typeof x.unit.text!=='string'))continue;
     const pass=await Promise.all(candidates.map(async x=>(await reviewedUnitDigest(x.unit.text))===x.digest));
-    if(pass.every(Boolean))for(const x of candidates)out.set(x.unit,x.text);
+    if(!pass.every(Boolean))continue;
+    const current=candidates.map(x=>refreshReviewedScopedMaterial(x.unit.text,x.text));
+    if(current.every(text=>text!==null))for(const [index,x] of candidates.entries())out.set(x.unit,current[index]);
   }
   return out;
 }
