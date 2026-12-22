@@ -49,8 +49,8 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
    }
   };
   const stopped=()=>error!==null||shouldStop();
-  const work=[Promise.resolve().then(()=>scan(start,Math.min(start+3,end),accept,stopped))];
-  if(start+4<=end)work.push(Promise.resolve().then(()=>scan(start+4,end,accept,stopped)));
+  const work=[Promise.resolve().then(()=>scan(start,Math.min(start+3,end),accept,stopped,0))];
+  if(start+4<=end)work.push(Promise.resolve().then(()=>scan(start+4,end,accept,stopped,1)));
   const result=await Promise.allSettled(work);
   if(shouldStop())return;
   if(error)throw error;
@@ -58,4 +58,61 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
   if(failed)throw failed.reason;
   if(cursor!==end+1)throw Error('OCR worker did not deliver a complete range');
  }
+}
+
+// Own only initialized workers. Tesseract does not expose its raw handle
+// before startup resolves; cancellation can release the caller immediately,
+// and terminate that worker only if its handle later arrives.
+export function createDocumentOCRSession(open,upstream){
+ const controller=new AbortController(),signal=controller.signal;
+ const lanes=new Map();
+ const stopped=()=>new DOMException('已停止本次圖片辨識','AbortError');
+ function dispose(slot){
+  if(!slot.worker||slot.closed)return;
+  slot.closed=true;
+  const worker=slot.worker;slot.worker=null;
+  try{Promise.resolve(worker.close()).catch(()=>{});}catch{/*Already stopped.*/}
+ }
+ function close(){
+  if(!signal.aborted)controller.abort();
+  upstream?.removeEventListener('abort',close);
+  for(const slot of lanes.values())dispose(slot);
+  lanes.clear();
+ }
+ if(upstream?.aborted)close();
+ else upstream?.addEventListener('abort',close,{once:true});
+ const awaitActive=task=>{
+  if(signal.aborted)return Promise.reject(stopped());
+  return new Promise((resolve,reject)=>{
+   const abort=()=>reject(stopped());
+   signal.addEventListener('abort',abort,{once:true});
+   const finish=(f,v)=>{signal.removeEventListener('abort',abort);f(v);};
+   Promise.resolve(task).then(v=>finish(resolve,v),e=>finish(reject,e));
+  });
+ };
+ return {signal,close,async recognize(lane,canvas,mode){
+  if(signal.aborted)throw stopped();
+  if(lane!==0&&lane!==1)throw new Error('不支援的圖片辨識工作編號');
+  let slot=lanes.get(lane);
+  if(!slot){
+   slot={worker:null,boot:null,busy:false,closed:false};
+   lanes.set(lane,slot);
+   slot.boot=Promise.resolve().then(()=>{
+    if(signal.aborted)throw stopped();
+    return open(lane);
+   }).then(worker=>{
+    slot.worker=worker;
+    if(signal.aborted){dispose(slot);throw stopped();}
+    return worker;
+   });
+  }
+  if(slot.busy)throw new Error('同一圖片辨識工作不能同時處理兩個區域');
+  slot.busy=true;
+  try{
+   const worker=await awaitActive(slot.boot);
+   if(signal.aborted)throw stopped();
+   return await awaitActive(worker.recognize(canvas,mode));
+  }catch(error){close();throw error;}
+  finally{slot.busy=false;}
+ }};
 }

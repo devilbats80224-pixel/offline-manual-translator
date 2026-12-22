@@ -38,7 +38,7 @@ import {semiconductorNames} from './semiconductor-names.mjs';
 import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
-import {prefetchImagePages,scanImageGroups,chooseImageLanes} from './image-prefetch.mjs';
+import {prefetchImagePages,scanImageGroups,chooseImageLanes,createDocumentOCRSession} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDisposition} from './image-review.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
@@ -125,6 +125,7 @@ function fillBundledReference(){
 fillBundledReference();
 const LIMIT=6;
 let pendingImagePrefetch=null;
+const activeDocumentOCR=new WeakMap();
 let standaloneRegionSelection=null;
 let viewSide='translation', compareJob=null, compareTicket=0, repairDraft=null, regionBusy=false;
 let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=false, lastPreset='auto', seq=0;
@@ -1340,6 +1341,7 @@ let nativePreviousSelection=null;
 function redraw(){
   if(nativePreviousSelection!==current){
     nativePreviousSelection?.doc?.cancelNativeWorkerReview?.();
+    stopDocumentOCR(nativePreviousSelection);
     nativePreviousSelection=current;
   }
   publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();showCurrent();setButtons();
@@ -1602,28 +1604,30 @@ async function runBatch(eligible){
   for(const job of eligible)if(job.doc&&(!finished(job)||awaitingImages(job)))refreshDocumentCatalog(job);
   if(eligible.includes(current))publicCatalog.startFor(current?.doc?.sections);
   cancelled=false;
+  const selectedAtStart=current;
   const j=eligible.length===1?eligible[0]:null;
   const stamp=j&&activeGlossary(j);
   const usePrefetch=!__LITE__&&j&&j.doc?.hasEnglish!==false&&!$('page-step').checked&&!finished(j)&&awaitingImages(j);
   const first=usePrefetch&&j.imageGlossary===stamp?j.imageSections.length+1:1;
   if(usePrefetch)j.imageScanned=first-1;
-  const prefetch=usePrefetch?prefetchImagePages(async(emit,signal)=>{
+  const prefetch=usePrefetch?prefetchImagePages((emit,signal)=>withDocumentOCR(j,signal,async(ocr)=>{
     const last=j.doc.sections.length;
     const lanes=chooseImageLanes({pages:last-first+1,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
     $('progress').dataset.ocrLanes=String(lanes);
-    await scanImageGroups((from,to,deliver,stopped)=>scanImageRange(j,from,to,deliver,stopped,signal),{
-      first,last,lanes,shouldStop:()=>signal.aborted,
+    await scanImageGroups((from,to,deliver,stopped,lane)=>scanImageRange(j,from,to,deliver,stopped,ocr,lane),{
+      first,last,lanes,shouldStop:()=>ocr.signal.aborted,
       emit(index,data){
         $('progress').dataset.prefetchedImage=String(index);j.imageScanned=index;
         if(current===j)showImageProgress(j);
         emit(index,data);
       }
     });
-  }):null;
+  })):null;
   pendingImagePrefetch=prefetch;
   try{
     await translateJobs(eligible);
     if($('status').dataset.bad!=='true'&&!cancelled&&!$('page-step').checked)for(const job of eligible.filter(awaitingImages)){
+      if(job===selectedAtStart&&current!==job)continue;
       await translateImages(job,job===j?prefetch:null);
       if(cancelled||$('status').dataset.bad==='true')break;
     }
@@ -2049,31 +2053,37 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
 }
 $('go').onclick=()=>runBatch(jobs);
 $('stop').onclick=()=>{cancelled=true;publicCatalog.stopPending();halt?.abort();pendingImagePrefetch?.cancel();};
-async function scanImageRange(job,first,last,consume,stopped,signal){
- let worker;
- try{
-  const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
-  const run=(lo,hi)=>job.doc.scanIllustrations(async(c,mode)=>{
-    worker??=await openOCR();
-    return worker.recognize(c,mode);
-  },lo,hi,consume,stopped,{signal});
-  const reviewed=job.reviewedPhotoOnly;
-  const wordmarks=job.reviewedWordmarks;
-  if(!reusable&&!reviewed?.size&&!wordmarks?.size)return await run(first,last);
-  const savedAt=i=>reusable?.[i-1];
-  const photoOnlyAt=i=>reviewed?.get(i);
-  for(let page=first;page<=last&&!stopped();){
-   const section=savedAt(page);
-   if(section){await consume(page++,{savedSection:section});continue;}
-   const mark=wordmarks?.get(page);
-   if(mark){await consume(page++,{labels:[],rejected:{},imageCount:mark.imageCount,wordmark:{...vendorWordmarkCaption,anchor:mark.anchor,verifiedPlacement:true}});continue;}
-   const count=photoOnlyAt(page);
-   if(count){await consume(page++,{labels:[],rejected:{},imageCount:count,reviewedPhotoOnly:true});continue;}
-   const lo=page++;
-   while(page<=last&&!savedAt(page)&&!photoOnlyAt(page)&&!wordmarks?.has(page))page++;
-   await run(lo,page-1);
-  }
- }finally{await worker?.close();}
+function stopDocumentOCR(job){
+ if(job)for(const scope of activeDocumentOCR.get(job)??[])scope.close();
+}
+async function withDocumentOCR(job,signal,fn){
+ const scope=createDocumentOCRSession(()=>openOCR(),signal);
+ const owned=activeDocumentOCR.get(job)??new Set();
+ activeDocumentOCR.set(job,owned);owned.add(scope);
+ try{return await fn(scope);}
+ finally{scope.close();owned.delete(scope);if(!owned.size)activeDocumentOCR.delete(job);}
+}
+async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
+ const stopped=()=>ocr.signal.aborted||shouldStop();
+ const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
+ const run=(lo,hi)=>job.doc.scanIllustrations((c,mode)=>ocr.recognize(lane,c,mode),lo,hi,
+  (page,record)=>{if(!stopped())return consume(page,record);},stopped,{signal:ocr.signal});
+ const reviewed=job.reviewedPhotoOnly;
+ const wordmarks=job.reviewedWordmarks;
+ if(!reusable&&!reviewed?.size&&!wordmarks?.size)return await run(first,last);
+ const savedAt=i=>reusable?.[i-1];
+ const photoOnlyAt=i=>reviewed?.get(i);
+ for(let page=first;page<=last&&!stopped();){
+  const section=savedAt(page);
+  if(section){await consume(page++,{savedSection:section});continue;}
+  const mark=wordmarks?.get(page);
+  if(mark){await consume(page++,{labels:[],rejected:{},imageCount:mark.imageCount,wordmark:{...vendorWordmarkCaption,anchor:mark.anchor,verifiedPlacement:true}});continue;}
+  const count=photoOnlyAt(page);
+  if(count){await consume(page++,{labels:[],rejected:{},imageCount:count,reviewedPhotoOnly:true});continue;}
+  const lo=page++;
+  while(page<=last&&!savedAt(page)&&!photoOnlyAt(page)&&!wordmarks?.has(page))page++;
+  await run(lo,page-1);
+ }
 }
 function appendImageSection(j,section){
  j.imageSections.push(section);
@@ -2092,15 +2102,17 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
   if(j.imageSections.length===j.doc.sections.length){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
   cancelled=false;halt=new AbortController();running=j;redraw();
   try{
+   return await withDocumentOCR(j,halt.signal,async ocr=>{
+    const stopped=()=>cancelled||ocr.signal.aborted;
     const total=j.doc.sections.length;
     const focus=focusPage?sopFocusPageSpan(focusPage,total):null;
     if(focusPage&&(!focus||!fullSopOffline))throw Error('不適用指定頁辨識');
     const start=focus?focus.start+1:j.imageSections.length+1;
     const last=focus?start:$('page-step').checked?start:total;
     let focused;
-    const store=section=>{if(focus)focused=section;else appendImageSection(j,section);};
+    const store=section=>{if(stopped())return;if(focus)focused=section;else appendImageSection(j,section);};
     const consume=async(index,data)=>{
-        if(cancelled)return;
+        if(stopped())return;
         if(data.savedSection){
          $('progress').dataset.reusedImages=String(Number($('progress').dataset.reusedImages??0)+1);
          store(data.savedSection);
@@ -2110,7 +2122,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);}
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
-          if(cancelled)return;
+          if(stopped())return;
           const learned=findScopedCorrection(corrections,memoryScopeFor(j),x.text);
           const remembered=acceptsApprovedEtchText(x.text,learned)&&acceptsApprovedBrandText(x.text,learned)?learned:null;
           const approvedEquipment=approvedBrandTerm(x.text.trim())??approvedEtchEquipmentTerm(x.text.trim());
@@ -2149,21 +2161,24 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
     let next=start;
     if(prefetch){
       status('離線辨識圖片：第 '+next+' / '+total+' 頁。');
-      while(next<=last&&!cancelled){
+      while(next<=last&&!stopped()){
         const data=await prefetch.take(next);
-        if(!data||cancelled)break;
+        if(!data||stopped())break;
         await consume(next++,data);
       }
       // On failure or cap, wait for all upstream workers before fallback.
       await prefetch.close();
     }
-    for(let page=next;page<=last&&!cancelled;page+=4){
+    for(let page=next;page<=last&&!stopped();page+=4){
       status('離線辨識圖片：第 '+page+' / '+total+' 頁。');
-      await scanImageRange(j,page,Math.min(page+3,last),consume,()=>cancelled,halt?.signal);
+      await scanImageRange(j,page,Math.min(page+3,last),consume,stopped,ocr);
     }
+    if(stopped())throw new DOMException('已停止本次圖片辨識','AbortError');
     if(focus)return focused;
     status('已辨識 '+j.imageSections.length+' / '+total+' 頁。已核對位置的圖字可原位顯示；辨識不清的部分保留原圖，仍待核對。');
-  }catch(e){status(cancelled?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!cancelled);}
+   });
+  }catch(e){const interrupted=cancelled||e.name==='AbortError';
+   if(current===j)status(interrupted?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!interrupted);}
   finally{running=null;halt=null;persistLearning();redraw();}
 }
 $('ocr').onclick=async()=>{const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
