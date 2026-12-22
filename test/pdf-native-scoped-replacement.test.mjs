@@ -69,9 +69,16 @@ test('late neighboring paint can touch only a proven top-margin sliver, never th
   pdf.getPage(0).drawRectangle({x:42,y,width:19,height:.8,color:rgb(0,0,0)});
   return await pdf.save();
  };
- const input={original:source,candidate:result.bytes,pageNumber:1,scopes:[scope],open,createCanvas};
+ const failures=[];
+ const input={original:source,candidate:result.bytes,pageNumber:1,scopes:[scope],open,createCanvas,onFailure:v=>failures.push(v)};
  assert.equal(await verifyScopedSaveAfterPaint({...input,output:await draw(92)}),true);
+ assert.deepEqual(failures,[]);
  assert.equal(await verifyScopedSaveAfterPaint({...input,output:await draw(82)}),false);
+ assert.equal(failures.length,1);
+ assert.equal(failures[0].reason,'scope-body-pixel');
+ assert.deepEqual(Object.keys(failures[0]).sort(),['col','reason','row','scale','scope']);
+ assert.ok(failures[0].row>=Math.ceil(3*failures[0].scale)&&Number.isSafeInteger(failures[0].col));
+ assert.equal(failures[0].scope,0);
 });
 
 test('scoped native paint rejects an empty or shared missing-glyph mask before emitting PDF',async()=>{

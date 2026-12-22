@@ -194,8 +194,20 @@ try{
        const stages=new Set(['layout-admission','worker-dispatch','request-admission','worker-request','worker-timeout',
         'worker-reply-admission','source-page','source-layout-bind','typed-reading','source-omission','omission-raster',
         'visible-paint','search-layer','independent-reopen','native-readback','pixel-proof','worker-verified','host-neighbor-pixels','verified']);
+       const neighborReasons=new Set(['proof-input','aborted','page-count','page-geometry','native-text-drift',
+        'viewport-bounds','scope-bounds','raster-size','scope-body-pixel','native-halo-pixel','insufficient-native-pixels','render-or-reopen']);
+       const hostWitness=w=>{
+        if(!neighborReasons.has(w?.reason))return {};
+        const hostNeighbor={reason:w.reason};
+        if(w.scale===1||w.scale===1.5)hostNeighbor.scale=w.scale;
+        for(const [key,max] of [['scope',3],['row',2000],['col',2000],['count',19]]){
+         if(Number.isSafeInteger(w[key])&&w[key]>=0&&w[key]<=max)hostNeighbor[key]=w[key];
+        }
+        return {hostNeighbor};
+       };
        const native=(Array.isArray(report)?report:[]).filter(r=>r?.kind==='native-scoped-boundary'&&stages.has(r.stage)&&
-        [r.approved,r.matched].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=250)).map(r=>({stage:r.stage,approved:r.approved,matched:r.matched}));
+        [r.approved,r.matched].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=250)).map(r=>({stage:r.stage,approved:r.approved,matched:r.matched,
+         ...(r.stage==='host-neighbor-pixels'?hostWitness(r.hostNeighbor):{})}));
        console.log(JSON.stringify({id,stage:'ordinary layout report',available:reported!==null,placedState:reported,native}));
       }finally{await reportFile.delete();}
      }else console.log(JSON.stringify({id,stage:'ordinary layout report',available:false}));

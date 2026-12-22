@@ -1934,12 +1934,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const output=direct?null:await out.save();
       if(scopedNeedsReproof&&!await verifyScopedSaveAfterPaint({original:documentBuffer,candidate:payload,output,pageNumber:review.page,
         scopes:review.rows.map(r=>r.scope),open:data=>pdfjs.getDocument({...pipePDF(),data}),signal:artworkControl.signal,
+        onFailure:witness=>{if(scopedDiagnostic)scopedDiagnostic.hostNeighbor=witness;},
         createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;}})){
        if(scopedDiagnostic)scopedDiagnostic.stage='host-neighbor-pixels';
        return rejected;
       }
       if(scopedDiagnostic?.approved>0)layout.push({kind:'native-scoped-boundary',state:'diagnostic',
-        stage:review?.scoped?'verified':scopedDiagnostic.stage,approved:scopedDiagnostic.approved,matched:scopedDiagnostic.matched});
+        stage:review?.scoped?'verified':scopedDiagnostic.stage,approved:scopedDiagnostic.approved,matched:scopedDiagnostic.matched,
+        ...(scopedDiagnostic.hostNeighbor&&scopedDiagnostic.stage==='host-neighbor-pixels'?{hostNeighbor:scopedDiagnostic.hostNeighbor}:{})});
       return {blob:direct?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
     }
     if(direct){

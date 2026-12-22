@@ -67,34 +67,39 @@ export function bindScopedSavePage(intent,items){
 // Only a predicted later overlap invokes this check. Do not trust a stamp's
 // padding rectangle or ignore true paint: independently compare both fully
 // composited buffers on the verified page at both proof scales.
-export async function verifyScopedSaveAfterPaint({original,candidate,output,pageNumber,scopes,open,createCanvas,signal}={}){
- if(!Array.isArray(scopes)||!scopes.length||scopes.length>4||typeof open!=='function'||typeof createCanvas!=='function')return false;
+export async function verifyScopedSaveAfterPaint({original,candidate,output,pageNumber,scopes,open,createCanvas,signal,onFailure}={}){
+ const fail=(reason,detail={})=>{
+  try{onFailure?.({reason,...detail});}catch{/* Observation must never change acceptance. */}
+  return false;
+ };
+ if(!Array.isArray(scopes)||!scopes.length||scopes.length>4||typeof open!=='function'||typeof createCanvas!=='function')return fail('proof-input');
  const taskOriginal=open(new Uint8Array(original).slice()),taskA=open(new Uint8Array(candidate)),taskB=open(new Uint8Array(output));
  try{
   const [o,a,b]=await Promise.all([taskOriginal.promise,taskA.promise,taskB.promise]);
-  if(signal?.aborted||o.numPages!==a.numPages||a.numPages!==b.numPages)return false;
+  if(signal?.aborted)return fail('aborted');
+  if(o.numPages!==a.numPages||a.numPages!==b.numPages)return fail('page-count');
   const [source,p,q]=await Promise.all([o.getPage(pageNumber),a.getPage(pageNumber),b.getPage(pageNumber)]);
-  if(source.rotate!==0||p.rotate!==0||q.rotate!==0||JSON.stringify(source.view)!==JSON.stringify(p.view)||JSON.stringify(p.view)!==JSON.stringify(q.view))return false;
+  if(source.rotate!==0||p.rotate!==0||q.rotate!==0||JSON.stringify(source.view)!==JSON.stringify(p.view)||JSON.stringify(p.view)!==JSON.stringify(q.view))return fail('page-geometry');
   const text=async page=>(await page.getTextContent()).items.map(({str,transform,width,height})=>[str,transform,width,height]);
-  if(JSON.stringify(await text(p))!==JSON.stringify(await text(q)))return false;
+  if(JSON.stringify(await text(p))!==JSON.stringify(await text(q)))return fail('native-text-drift');
   for(const scale of [1,1.5]){
-   if(signal?.aborted)return false;
+   if(signal?.aborted)return fail('aborted');
    const vp=p.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
-   if(!(w>0&&h>0&&w*h<=2_000_000))return false;
+   if(!(w>0&&h>0&&w*h<=2_000_000))return fail('viewport-bounds',{scale});
    const co=createCanvas(w,h),ca=createCanvas(w,h),cb=createCanvas(w,h);
    try{
     await source.render({canvas:co,viewport:vp,background:'white'}).promise;
     await p.render({canvas:ca,viewport:vp,background:'white'}).promise;
     await q.render({canvas:cb,viewport:vp,background:'white'}).promise;
-    for(const s of scopes){
+    for(const [scope,s] of scopes.entries()){
      const [left,top]=vp.convertToViewportPoint(s[0],s[3]);
      const [right,bottom]=vp.convertToViewportPoint(s[2],s[1]);
      const x=Math.floor(left),y=Math.floor(top),width=Math.ceil(right)-x,height=Math.ceil(bottom)-y;
-     if(![x,y,width,height].every(Number.isSafeInteger)||width<1||height<1||x<0||y<0||x+width>w||y+height>h)return false;
+     if(![x,y,width,height].every(Number.isSafeInteger)||width<1||height<1||x<0||y<0||x+width>w||y+height>h)return fail('scope-bounds',{scale,scope});
      const x0=ca.getContext('2d',{willReadFrequently:true}).getImageData(x,y,width,height).data;
      const x1=cb.getContext('2d',{willReadFrequently:true}).getImageData(x,y,width,height).data;
      const src=co.getContext('2d',{willReadFrequently:true}).getImageData(x,y,width,height).data;
-     if(x0.length!==x1.length||src.length!==x0.length)return false;
+     if(x0.length!==x1.length||src.length!==x0.length)return fail('raster-size',{scale,scope});
      const at=(row,col)=>(row*width+col)*4;
      const changed=(u,v,i)=>u[i]!==v[i]||u[i+1]!==v[i+1]||u[i+2]!==v[i+2]||u[i+3]!==v[i+3];
      let nativePixels=0;
@@ -105,17 +110,17 @@ export async function verifyScopedSaveAfterPaint({original,candidate,output,page
       // Existing adjacent-row painting may enter the outer TOP margin
       // by up to three PDF points. No such change may touch any native
       // alteration, its one-pixel halo, or the body of this row's scope.
-      if(row>=Math.ceil(3*scale))return false;
+      if(row>=Math.ceil(3*scale))return fail('scope-body-pixel',{scale,scope,row,col});
       for(let v=Math.max(0,row-1);v<=Math.min(height-1,row+1);v++)
        for(let u=Math.max(0,col-1);u<=Math.min(width-1,col+1);u++)
-        if(changed(src,x0,at(v,u)))return false;
+        if(changed(src,x0,at(v,u)))return fail('native-halo-pixel',{scale,scope,row,col});
      }
-     if(nativePixels<20)return false;
+     if(nativePixels<20)return fail('insufficient-native-pixels',{scale,scope,count:nativePixels});
     }
    }finally{co.width=co.height=ca.width=ca.height=cb.width=cb.height=1;}
   }
-  return !signal?.aborted;
- }catch{return false;}
+  return signal?.aborted?fail('aborted'):true;
+ }catch{return fail('render-or-reopen');}
  finally{await Promise.allSettled([taskOriginal.destroy(),taskA.destroy(),taskB.destroy()]);}
 }
 
