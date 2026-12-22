@@ -6,6 +6,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {publisherDocumentsForShard} from './publisher-save-shards.mjs';
 import {publisherDomWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
 
 // Official public catalog URLs and independent source-digest pins. The
@@ -31,6 +32,7 @@ const documents=[
  ['wxp-wxz','2023/02/amat-wxp-wxz-chamber-pm.pdf','c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3',7,2,[
   cap([.575,.281,.875,.367],['1 公升去離子水','鑽石研磨墊','無塵清潔海綿'],['360','1'],['grade','liters'])]],
 ];
+const scheduled=publisherDocumentsForShard(documents,process.argv[2]);
 const layout='維修手冊_離線翻譯.html', maxSource=24*1024*1024, maxOutput=96*1024*1024;
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const norm=s=>s.replace(/\s/gu,'').normalize('NFC');
@@ -117,7 +119,7 @@ try{
  const url='http://127.0.0.1:'+server.address().port+'/';
  browser=await chromium.launch();
  let failed=0;
- for(const [id,path,digest,count,p,targets] of documents){
+ for(const [id,path,digest,count,p,targets] of scheduled){
   const context=await browser.newContext({acceptDownloads:true,serviceWorkers:'block',viewport:{width:1120,height:780}});
   let stage='publisher';
   try{

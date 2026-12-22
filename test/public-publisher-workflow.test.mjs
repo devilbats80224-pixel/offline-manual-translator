@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 const original=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
 function gate(workflow){
@@ -15,15 +17,49 @@ function gate(workflow){
   .map(name=>'test "$'+name+'" = success').join(' && '));
  return command;
 }
-test('public publisher lane stays bound to original artifact and every existing gate',()=>{
- const section=original.split(/^  public-publisher-save:\s*$/mu)[1]?.split(/^  offline-regression:\s*$/mu)[0];
- assert.ok(section);
- assert.match(section,/^    needs: bundle$/mu);
- assert.match(section,/name: offline-html\s+path: dist\s+[-] name: Verify the same candidate bundle\s+run: node scripts\/verify-dist\.mjs/u);
- assert.match(section,/TMPDIR="\$scratch" node test\/public-publisher-save-browser\.mjs/u);
- assert.doesNotMatch(section,/upload-artifact|continue-on-error/u);
+function publisherGate(workflow){
+ const shards=workflow.split(/^  public-publisher-shard:\s*$/mu)[1]?.split(/^  public-publisher-save:\s*$/mu)[0];
+ const gate=workflow.split(/^  public-publisher-save:\s*$/mu)[1]?.split(/^  offline-regression:\s*$/mu)[0];
+ assert.match(shards,/^    needs: bundle$/mu);
+ assert.match(shards,/^      fail-fast: false$/mu);
+ assert.match(shards,/^        shard: \[core, lam9400, vat\]$/mu);
+ assert.match(shards,/name: offline-html\s+path: dist\s+[-] name: Verify the same candidate bundle\s+run: node scripts\/verify-dist\.mjs/u);
+ assert.match(shards,/TMPDIR="\$scratch" node test\/public-publisher-save-browser\.mjs "\$PUBLIC_PUBLISHER_SHARD"/u);
+ assert.doesNotMatch(shards,/continue-on-error/u);
+ assert.match(shards,/tee public-publisher-summary\.log[\s\S]*?printf '%s\\n' "\$GITHUB_SHA" > "\$RUNNER_TEMP\/publisher-receipt\/\$PUBLIC_PUBLISHER_SHARD"[\s\S]*?path: \$\{\{ runner\.temp \}\}\/publisher-receipt\/\$\{\{ matrix\.shard \}\}/u);
+ assert.match(gate,/^    name: Authenticated public-source normal Save and independent reopen$/mu);
+ assert.match(gate,/^    needs: public-publisher-shard$/mu);
+ assert.match(gate,/^    if: always\(\)$/mu);
+ assert.match(gate,/^          SHARDS_RESULT: \$\{\{ needs\.public-publisher-shard\.result \}\}$/mu);
+ assert.match(gate,/pattern: publisher-proof-\*\s+path: publisher-proof\s+merge-multiple: true/u);
+ const command=gate.split('\n').slice(gate.split('\n').findIndex(x=>x.trim()==='test "$SHARDS_RESULT" = success')).join('\n');
+ assert.match(command,/for shard in core lam9400 vat; do[\s\S]*?grep -Fxq "\$GITHUB_SHA" "publisher-proof\/\$shard"[\s\S]+?exit 1/u);
+ return command;
+}
+test('public publisher shards stay bound to the exact candidate and the original required gate',()=>{
+ const command=publisherGate(original);
  gate(original);
+ const dir=mkdtempSync(join(tmpdir(),'publisher-shards-'));
+ try{
+  const sha='d'.repeat(40);
+  const env={SHARDS_RESULT:'success',GITHUB_SHA:sha,GITHUB_STEP_SUMMARY:join(dir,'summary')};
+  const check=(overrides={})=>spawnSync('/bin/bash',['-ec',command],{cwd:dir,env:{...env,...overrides},timeout:1000}).status;
+  const proof=join(dir,'publisher-proof');mkdirSync(proof);
+  for(const shard of ['core','lam9400'])writeFileSync(join(proof,shard),sha+'\n');
+  assert.equal(check(),1,'a missing VAT shard is never implied by successful aggregate');
+  writeFileSync(join(proof,'vat'),'wrong\n');
+  assert.equal(check(),1,'wrong-commit receipt must fail');
+  writeFileSync(join(proof,'vat'),sha+'\n');
+  assert.equal(check(),0);
+  for(const state of ['failure','skipped','cancelled',''])assert.equal(check({SHARDS_RESULT:state}),1);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+ for(const reduced of [
+  original.replace('[core, lam9400, vat]','[core, lam9400]'),
+  original.replace('needs: public-publisher-shard','needs: bundle'),
+  original.replace('SHARDS_RESULT: \${{ needs.public-publisher-shard.result }}','SHARDS_RESULT: success'),
+ ])assert.throws(()=>publisherGate(reduced));
 });
+
 test('release gate rejects missing dependency, omitted result, and unsucceeded lane',()=>{
  for(const mutation of [
   original.replace('folder-backup, public-publisher-save]','folder-backup]'),
@@ -49,4 +85,22 @@ test('ordinary Save cannot be suppressed by a closed or unresolved preview',()=>
  assert.match(probe,/px\.changed>=20&&px\.addedInk>=4&&px\.removedInk>=4/u);
  assert.match(probe,/preview\.rects\.length===targets\.length[\s\S]*preview\.rects\.every\(n=>n>=20\)/u);
  assert.match(probe,/if\(failures\.length\)\{failed\+\+;continue;\}[\s\S]*boundary\(failed===0,/u);
+});
+
+test('publisher shards run the exact seven sources and 12 targets without extra or silent fallback lanes',async()=>{
+ const {publisherDocumentsForShard}=await import('./publisher-save-shards.mjs');
+ const fixtures=[
+  ['dps',2],['xgen',1],['exelan',2],['lam9400',2],['lam9600vat',2],['wxp-buffer',2],['wxp-wxz',1],
+ ].map(([id,count])=>[id,null,null,null,null,Array(count).fill({})]);
+ const all=['core','lam9400','vat'].flatMap(shard=>publisherDocumentsForShard(fixtures,shard));
+ assert.deepEqual([...all].sort(),[...fixtures].sort());
+ assert.deepEqual(publisherDocumentsForShard(fixtures,undefined),fixtures);
+ assert.throws(()=>publisherDocumentsForShard(fixtures,'unknown'),/unknown required publisher shard/u);
+ assert.throws(()=>publisherDocumentsForShard(fixtures.slice(0,-1),'core'),/all seven documents/u);
+ assert.throws(()=>publisherDocumentsForShard([...fixtures.slice(0,-1),fixtures[0]],'vat'),/exactly once/u);
+ const reduced=fixtures.map(d=>[...d]);reduced[0][5]=[{}];
+ assert.throws(()=>publisherDocumentsForShard(reduced,'lam9400'),/all 12 targets/u);
+ const probe=readFileSync(new URL('./public-publisher-save-browser.mjs',import.meta.url),'utf8');
+ assert.match(probe,/publisherDocumentsForShard\(documents,process\.argv\[2\]\)/u);
+ assert.match(probe,/waitForFunction\(\(\)=>document\.getElementById\('save'\)\?\.disabled===false,null,\{timeout:125000\}\)/u);
 });

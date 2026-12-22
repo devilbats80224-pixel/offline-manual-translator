@@ -515,9 +515,13 @@ jobs:
           echo 'Expected: local backup write, explicit correct-folder restore after an origin clear, and no silent recovery. See first failed step.' >> "$GITHUB_STEP_SUMMARY"
           if [[ -f folder-backup.log ]]; then tail -35 folder-backup.log >> "$GITHUB_STEP_SUMMARY"; fi
 
-  public-publisher-save:
-    name: Authenticated public-source normal Save and independent reopen
+  public-publisher-shard:
+    name: Public publisher Save (${{ matrix.shard }})
     needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [core, lam9400, vat]
     runs-on: ubuntu-24.04
     timeout-minutes: 28
     steps:
@@ -544,22 +548,60 @@ jobs:
           fi
           test -n "$(fc-list ':lang=zh-tw' family)"
           pdftoppm -v
-      - name: Verify seven pinned publisher inputs using ordinary Save
+      - name: Verify this required shard using ordinary Save
         id: capture
         shell: bash
+        env:
+          PUBLIC_PUBLISHER_SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
           scratch="$(mktemp -d "$RUNNER_TEMP/public-publisher-save.XXXXXX")"
           trap 'rm -rf -- "$scratch"' EXIT
-          TMPDIR="$scratch" node test/public-publisher-save-browser.mjs 2>&1 | tee public-publisher-summary.log
+          TMPDIR="$scratch" node test/public-publisher-save-browser.mjs "$PUBLIC_PUBLISHER_SHARD" 2>&1 | tee public-publisher-summary.log
+          mkdir -p "$RUNNER_TEMP/publisher-receipt"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/publisher-receipt/$PUBLIC_PUBLISHER_SHARD"
+      - name: Record only the successful shard's exact commit
+        uses: actions/upload-artifact@v4
+        with:
+          name: publisher-proof-${{ matrix.shard }}
+          path: ${{ runner.temp }}/publisher-receipt/${{ matrix.shard }}
+          if-no-files-found: error
+          retention-days: 1
       - name: Public-source failure details
         if: failure()
         run: |
           {
-            echo 'Expected: seven SHA-pinned official public PDFs through ordinary packaged Save; all 12 original-position preview/native text/Poppler checks green.'
+            echo 'Expected: all SHA-pinned public PDFs in this shard pass ordinary Save, original-position preview, native text and independent Poppler.'
             echo 'Actual job: ${{ job.status }}; Save step: ${{ steps.capture.outcome }}.'
             if [[ -f public-publisher-summary.log ]]; then tail -20 public-publisher-summary.log; fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  public-publisher-save:
+    name: Authenticated public-source normal Save and independent reopen
+    needs: public-publisher-shard
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Collect the three exact-run shard receipts
+        if: ${{ needs.public-publisher-shard.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: publisher-proof-*
+          path: publisher-proof
+          merge-multiple: true
+      - name: Require every public fixture shard
+        if: always()
+        env:
+          SHARDS_RESULT: ${{ needs.public-publisher-shard.result }}
+        run: |
+          printf 'Expected: all three publisher shards pass for the same artifact; actual: %s. See the failing shard for first stage.\n' "$SHARDS_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          test "$SHARDS_RESULT" = success
+          for shard in core lam9400 vat; do
+            if ! test -f "publisher-proof/$shard" || ! grep -Fxq "$GITHUB_SHA" "publisher-proof/$shard"; then
+              printf 'Expected: exact-run completion receipt for %s; actual: missing or different commit.\n' "$shard" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          done
 
   offline-regression:
     name: Offline regression
