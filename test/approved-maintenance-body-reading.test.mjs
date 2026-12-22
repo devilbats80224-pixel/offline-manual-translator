@@ -69,3 +69,31 @@ test('remaining reviewed procedure roles preserve visual stop conditions, exact 
  ];
  for(const s of nearMisses)assert.equal(renderCleaningGrammar(s),null,s);
 });
+
+test('verified maintenance purposes retain their different target, downtime and cadence',async()=>{
+ const cases=[
+  ["TO PM THE AMAT CENTURA® 200MM HDP DOME IN A TIMELY AND EFFECTIVE MANNER USING FOAMTEC'S PM KIT, WHILE REDUCING TOOL DOWNTIME, IMPROVING TOOL RECOVERY AND PARTICLE PERFORMANCE",'使用 Foamtec PM 套件，及時且有效地保養 AMAT CENTURA® 200MM HDP 圓頂，同時縮短停機時間、改善復機狀況及微粒控制。'],
+  ['TO EFFECTIVELY PM THE LAM OXIDE ETCH HOT PLATE IN A TIMELY MANNER, WHILE IMPROVING TOOL RECOVERY AND REDUCING PARTICLE PROBLEMS ASSOCIATED WITH TRYING TO CLEAN WITH SCOTCHBRITE','及時且有效地保養 LAM 氧化物蝕刻設備的熱板，同時改善復機狀況，並減少嘗試用 Scotch-Brite 清潔時遇到的微粒問題。'],
+  ['Interval: PM Hot Plate on every LAM OXIDE ETCH PM every two weeks','保養週期：LAM 氧化物蝕刻設備每兩週保養一次，每次都保養熱板。'],
+ ];
+ for(const [source,expected] of cases){
+  const r=await renderText(source,terms,()=>{throw new Error('unexpected inference');},{maintenanceContext:true});
+  assert.equal(r.text,expected);assert.equal(r.review,false);
+ }
+});
+
+test('parts list assigns each hook and loop to the printed physical part and leaves Grit unchanged',async()=>{
+ const cases=[
+  ['• (2) Rounded heads for handle w/hook','• (2) 握柄用圓頭（圓頭帶黏扣鉤面）'],
+  ['• (2) UltraSOLV® Foam sets w/loop to attach to head','• (2) UltraSOLV® 泡棉組（帶黏扣環面，可固定在工具頭）'],
+  ['• (2) 280D Grit ScrubPAD sets w/loop to attach to head','• (2) 280D Grit ScrubPAD 研磨墊組（帶黏扣環面，可固定在工具頭）'],
+  ['• (2) MiraWIPE® sets w/loop to attach to head','• (2) MiraWIPE® 高纖無塵布組（帶黏扣環面，可固定在工具頭）'],
+  ['• (2) 280D Grit ScrubTIP® w/lollipop head to attach to handle','• (2) 280D Grit ScrubTIP® 棒棒糖型研磨頭（裝於握柄）'],
+ ];
+ for(const [source,expected] of cases)
+   assert.equal((await renderText(source,terms,()=>{throw new Error('unexpected inference');},{maintenanceContext:true})).text,expected);
+ for(const source of ['• (2) Rounded heads for handle without hook','• (2) UltraSOLV® Foam sets w/hook to attach to head',
+  '• (2) 280D Grit ScrubTIP® w/lollipop head to attach to electrode']){
+  let calls=0;await renderText(source,terms,async x=>{calls++;return x;},{maintenanceContext:true});assert.ok(calls>0);
+ }
+});

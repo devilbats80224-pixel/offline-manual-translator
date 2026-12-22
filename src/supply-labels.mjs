@@ -149,11 +149,15 @@ export function readSupplyLabel(input,exactTerms){
    }
   }
   if(/^rounded heads? for handle (?:w\/|with\s+)hook$/iu.test(body))
-   return prefix+'握柄用圓頭（帶鉤面）';
+   return prefix+'握柄用圓頭（圓頭帶黏扣鉤面）';
   const foam=body.match(/^(UltraSOLV[®™]?) Foam sets? (?:w\/|with\s+)loop to attach to head$/iu);
-  if(foam)return prefix+foam[1]+' 泡棉組（帶環面，裝於頭部）';
-  const tip=body.match(/^(\d{2,4}D) Grit (ScrubTIP[®™]?) (?:w\/|with\s+)lollipop head to attach to handle$/iu);
-  if(tip)return prefix+tip[1]+' 粒度 '+tip[2]+' 研磨頭（棒棒糖型，裝於握柄）';
+  if(foam)return prefix+foam[1]+' 泡棉組（帶黏扣環面，可固定在工具頭）';
+  const nestedPad=body.match(/^(\d{2,4}D Grit) (ScrubPAD[®™]?) sets? (?:w\/|with\s+)loop to attach to head$/iu);
+  if(nestedPad)return prefix+nestedPad[1]+' '+nestedPad[2]+' 研磨墊組（帶黏扣環面，可固定在工具頭）';
+  const nestedWipe=body.match(/^(MiraWIPE[®™]?) sets? (?:w\/|with\s+)loop to attach to head$/iu);
+  if(nestedWipe)return prefix+nestedWipe[1]+' 高纖無塵布組（帶黏扣環面，可固定在工具頭）';
+  const tip=body.match(/^(\d{2,4}D Grit) (ScrubTIP[®™]?) (?:w\/|with\s+)lollipop head to attach to handle$/iu);
+  if(tip)return prefix+tip[1]+' '+tip[2]+' 棒棒糖型研磨頭（裝於握柄）';
   const grip=body.match(/^([A-Z]{2,5}\d{2,5}) (ErgoSCRUB[®™]?) Soft Handle (?:w\/|with\s+)Loop$/iu);
   if(grip)return prefix+grip[1]+' '+grip[2]+' 軟握柄（帶環面）';
  }
@@ -831,6 +835,12 @@ export function renderCleaningGrammar(input){
  if(/^pm kit p\/n:$/iu.test(t))return '保養套件料號：';
  const printedKit=t.match(/^PM Kit P\/N:\s+((?:[A-Z]{2,8})\d[A-Z0-9-]{2,22}(?:\s+[–-]\s+[A-Z][A-Z0-9-]{2,18})?)$/iu);
  if(printedKit)return '料號：'+printedKit[1];
+ const timedDome=t.match(/^to pm the (AMAT CENTURA[®™]? \d{2,4}MM HDP) dome in a timely and effective manner using (Foamtec)['’]s PM kit, while reducing tool downtime, improving tool recovery and particle performance[.]?$/iu);
+ if(timedDome)return '使用 Foamtec PM 套件，及時且有效地保養 '+timedDome[1]+' 圓頂，同時縮短停機時間、改善復機狀況及微粒控制。';
+ const timedPlate=t.match(/^to effectively pm the (LAM) oxide etch hot plate in a timely manner, while improving tool recovery and reducing particle problems associated with trying to clean with Scotch-?Brite[®™]?[.]?$/iu);
+ if(timedPlate)return '及時且有效地保養 '+timedPlate[1]+' 氧化物蝕刻設備的熱板，同時改善復機狀況，並減少嘗試用 Scotch-Brite 清潔時遇到的微粒問題。';
+ const plateCadence=t.match(/^interval:\s*pm hot plate on every (LAM) oxide etch pm every two weeks[.]?$/iu);
+ if(plateCadence)return '保養週期：'+plateCadence[1]+' 氧化物蝕刻設備每兩週保養一次，每次都保養熱板。';
  if(/^interval:\s*pm graphite electrode on every lam oxide etch pm every two weeks$/iu.test(t))
    return '保養週期：每兩週保養一次 Lam 氧化層蝕刻機，每次都保養石墨電極。';
  if(/^recovery time:\s*improved recovery time with particle reduction$/iu.test(t))return '復機時間：微粒減少，有助縮短復機時間。';
