@@ -98,7 +98,18 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
  const verifiedBathTime=timedBath&&translation==='圖 '+timedBath[1]+'：'+readComparisonFigureCaption(timedBath[2]);
  const verifiedSafetyReturn=/^ensure to use additional MiraWIPES?[®™]? with IPA and wipe down all parts being placed back into LAM (?:POLY|OXIDE) ETCH Chamber\. using LAM[’']s safety guidelines and procedures /iu.test(source??'')&&
    translation===renderCleaningGrammar(source);
+ // Only the two fully known DI rinse sentences can carry the native
+ // RINSE-OUT style here; verify the complete rendition and figure address.
+ const rinseSource=source?.trim();
+ const rinseParts=clean.some(r=>r.text.trim()==='RINSE-OUT')?rinseSource?.match(/^(.*?)(?:\s+\(\s*(?:see|refer to)\s+fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,|[-–])\s*\d+[a-z]?)*)\s*\)[.!]?)?$/iu):null;
+ const rinseBody=rinseParts?.[1];
+ const rinseStart=rinseBody?.match(/^(unload UltraSOLV[®™]? as much as possible by placing it in container of DI water and RINSE-OUT thoroughly|when placing UltraSOLV[®™]? Sponge in DI water, ensure to RINSE-OUT as much deposition as possible from sponge)[.]?$/iu);
+ const rinseWording=rinseStart&&renderCleaningGrammar(rinseBody);
+ const rinseFigures=rinseParts?.[2]?.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
+ const exactRinse=rinseWording&&translation===(rinseFigures?rinseWording.replace(/。$/u,'')+'（見圖 '+rinseFigures+'）。':rinseWording)
+   &&clean.filter(r=>r.text.trim()==='RINSE-OUT').length===1;
  function options(text){
+   if(exactRinse&&text==='RINSE-OUT')return [/^unload/iu.test(rinseBody)?'沖洗':'沖掉'];
    if(verifiedBathTime&&/^Note Time:$/iu.test(text))return ['記下時間：'];
    if(verifiedSafetyReturn&&/^wipe down all parts$/iu.test(text))return ['全部擦拭一遍'];
    // Keep split adjacent safety/guidelines runs as one emphasized term.

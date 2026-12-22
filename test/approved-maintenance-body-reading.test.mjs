@@ -97,3 +97,19 @@ test('parts list assigns each hook and loop to the printed physical part and lea
   let calls=0;await renderText(source,terms,async x=>{calls++;return x;},{maintenanceContext:true});assert.ok(calls>0);
  }
 });
+
+test('DI sponge rinse, tool dampening and staging remain separate in all printed forms',()=>{
+ const cases=[
+ ['Unload UltraSOLV® as much as possible by placing it in container of DI water and RINSE-OUT thoroughly','將 UltraSOLV® 放入盛有去離子水的容器中徹底沖洗，盡量洗掉沉積物。'],
+ ['Continue to rinse out sponge in container of DI water, as necessary, to free UltraSOLV® Sponge of excess deposition','視需要繼續用容器中的去離子水沖洗 UltraSOLV® 無塵清潔海綿，去除多餘沉積物。'],
+ ['When placing UltraSOLV® Sponge in DI water, ensure to RINSE-OUT as much deposition as possible from sponge','將 UltraSOLV® 無塵清潔海綿放入去離子水時，務必盡量沖掉海綿上的沉積物。'],
+ ['As UltraSOLV® Sponge becomes loaded with deposition, return to tub of DI water and rinse out as necessary','UltraSOLV® 無塵清潔海綿累積沉積物時，放回盛有去離子水的桶中，視需要沖洗。'],
+ ['Place HT4754 UltraSOLV® Sponge, ErgoSCRUB® w/ScrubDISK® and ScrubPAD in container of DI water to moisten products','將 HT4754 UltraSOLV® 無塵清潔海綿、裝有 ScrubDISK® 的 ErgoSCRUB® 及 ScrubPAD 研磨墊放入盛有去離子水的容器中沾濕。'],
+ ['Place HT4754 UltraSOLV® Sponge and HT4536D 360 Diamond Grit ScrubPAD in a container of DI water','將 HT4754 UltraSOLV® 無塵清潔海綿與 HT4536D 360 Diamond Grit ScrubPAD 鑽石研磨墊放入盛有去離子水的容器中。'],
+ ['Place HT4754 UltraSOLV® Sponge and HT4580D-1 800 Grit Diamond ScrubPAD in container of DI water to moisten','將 HT4754 UltraSOLV® 無塵清潔海綿與 HT4580D-1 800 Grit 鑽石研磨墊（Diamond ScrubPAD）放入盛有去離子水的容器中沾濕。'],
+ ['Properly stage a container of DI water next to the chamber and place a Foamtec International HT4580D ScrubPAD and HT4754 UltraSOLV® Sponge into the container','在 Chamber 旁妥善放好盛有去離子水的容器，再把 Foamtec International HT4580D ScrubPAD 研磨墊與 HT4754 UltraSOLV® 無塵清潔海綿放入容器。'],
+ ['Properly stage a container of DI water next to the chamber and place a HT4536D 360 Grit Diamond ScrubPAD and HT4754 UltraSOLV® Sponge into the container','在 Chamber 旁妥善放好盛有去離子水的容器，再把 HT4536D 360 Grit 鑽石研磨墊（Diamond ScrubPAD）與 HT4754 UltraSOLV® 無塵清潔海綿放入容器。'],
+ ];
+ for(const [src,want] of cases)assert.equal(renderCleaningGrammar(src),want);
+ for(const src of [cases[0][0].replace('DI water','IPA'),cases[1][0].replace('Continue','Do not continue'),cases[4][0].replace('w/ScrubDISK®','w/ScrubPAD®'),cases[5][0].replace('and HT4536D','then HT4536D'),cases[8][0].replace('next to the chamber','inside the chamber'),cases[8][0].replace('DI water','0.5 L of DI water')])assert.equal(renderCleaningGrammar(src),null);
+});

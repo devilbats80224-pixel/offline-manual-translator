@@ -749,6 +749,28 @@ export function findCaptionSpace(anchor,occupied,page,height=20){
 // translation terms only. Never substitute a different chemical or tool.
 export function renderCleaningGrammar(input){
  const t=input.trim().replace(/\.$/u,'');
+ // DI water preparation, rinsing and dampening are distinct actions.
+ const rinseBrand=t.match(/^unload (UltraSOLV[®™]?) as much as possible by placing it in container of DI water and rinse-out thoroughly$/iu);
+ if(rinseBrand)return '將 '+rinseBrand[1]+' 放入盛有去離子水的容器中徹底沖洗，盡量洗掉沉積物。';
+ const rinseExcess=t.match(/^continue to rinse out sponge in container of DI water, as necessary, to free (UltraSOLV[®™]?) Sponge of excess deposition$/iu);
+ if(rinseExcess)return '視需要繼續用容器中的去離子水沖洗 '+rinseExcess[1]+' 無塵清潔海綿，去除多餘沉積物。';
+ const rinseThoroughly=t.match(/^when placing (UltraSOLV[®™]?) Sponge in DI water, ensure to rinse-out as much deposition as possible from sponge$/iu);
+ if(rinseThoroughly)return '將 '+rinseThoroughly[1]+' 無塵清潔海綿放入去離子水時，務必盡量沖掉海綿上的沉積物。';
+ const rinseAfterLoad=t.match(/^as (UltraSOLV[®™]?) Sponge becomes loaded with deposition, return to tub of DI water and rinse out as necessary$/iu);
+ if(rinseAfterLoad)return rinseAfterLoad[1]+' 無塵清潔海綿累積沉積物時，放回盛有去離子水的桶中，視需要沖洗。';
+ const dipSet=t.match(/^place (HT\d{4,8}(?:-\d+)? UltraSOLV[®™]?) Sponge, (ErgoSCRUB[®™]?) w\/(ScrubDISK[®™]?) and (ScrubPAD[®™]?) in (?:a )?container of DI water to moisten products$/iu);
+ if(dipSet)return '將 '+dipSet[1]+' 無塵清潔海綿、裝有 '+dipSet[3]+' 的 '+dipSet[2]+' 及 '+dipSet[4]+' 研磨墊放入盛有去離子水的容器中沾濕。';
+ const explicitAbrasive=(sku,grade,pad)=>{
+   if(!grade)return sku+' '+pad+' 研磨墊';
+   if(/diamond grit$/iu.test(grade))return sku+' '+grade+' '+pad+' 鑽石研磨墊';
+   return sku+' '+grade+' 鑽石研磨墊（'+pad+'）';
+ };
+ const dipPair=t.match(/^place (HT\d{4,8}(?:-\d+)? UltraSOLV[®™]?) Sponge and (HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (\d{2,4} (?:Diamond Grit|Grit)) (Diamond ScrubPAD[®™]?|ScrubPAD[®™]?) in (?:a )?container of DI water( to moisten)?$/iu);
+ if(dipPair&&(/diamond grit$/iu.test(dipPair[3])!==/^diamond /iu.test(dipPair[4])))
+   return '將 '+dipPair[1]+' 無塵清潔海綿與 '+explicitAbrasive(dipPair[2],dipPair[3],dipPair[4])+'放入盛有去離子水的容器中'+(dipPair[5]?'沾濕':'')+'。';
+ const stage=t.match(/^properly stage a container of DI water next to the chamber and place a (Foamtec International )?(HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) (?:(\d{2,4} Grit) )?(Diamond ScrubPAD[®™]?|ScrubPAD[®™]?) and (HT\d{4,8}(?:-\d+)? UltraSOLV[®™]?) Sponge into the container$/iu);
+ if(stage&&Boolean(stage[3])===/^diamond /iu.test(stage[4]))
+   return '在 Chamber 旁妥善放好盛有去離子水的容器，再把 '+(stage[1]??'')+explicitAbrasive(stage[2],stage[3],stage[4])+'與 '+stage[5]+' 無塵清潔海綿放入容器。';
  // Three explicit late-maintenance roles. The maker names and printed
  // supply codes are literals; do not infer other liquids, scopes or order.
  const grooves=t.match(/^dampen the remaining (HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraSWABS?[®™]?) with (IPA) and proceed to wipe out all remaining o-rings? grooves$/iu);
