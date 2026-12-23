@@ -11,11 +11,31 @@ const exact=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export async function unchangedNativeSourcePages(origin,current,pageNumbers,signal,onDiagnostic){
  try{
   const [a,b]=await Promise.all([PDFDocument.load(origin,{updateMetadata:false}),PDFDocument.load(current,{updateMetadata:false})]);
-  let count=0,bytes=0;const activeA=new Set(),activeB=new Set(),provedPairs=new Set();let failed=false;
-  const safeKey=k=>/^\/(?:Type|Subtype|Resources|MediaBox|CropBox|Rotate|Contents|Parent|Pages|Font|XObject|ExtGState|Annots|Metadata|ProcSet|Length|Filter|DecodeParms|ColorSpace|FontDescriptor|BaseFont|FontFile|FontFile2|FontFile3|StructTreeRoot|StructParents|PieceInfo|Tabs|Group|ViewerPreferences|PageLayout|PageMode|Outlines|AcroForm|Names|Lang|MarkInfo)$/u.test(k)?k:'resource-key';
+  let count=0,bytes=0,widthCells=0;const activeA=new Set(),activeB=new Set(),provedPairs=new Set();let failed=false;
+  const safeKey=k=>/^\/(?:Type|Subtype|Resources|MediaBox|CropBox|Rotate|Contents|Parent|Pages|Font|XObject|ExtGState|Annots|Metadata|ProcSet|Length|Filter|DecodeParms|ColorSpace|FontDescriptor|DescendantFonts|W|BaseFont|FontFile|FontFile2|FontFile3|StructTreeRoot|StructParents|PieceInfo|Tabs|Group|ViewerPreferences|PageLayout|PageMode|Outlines|AcroForm|Names|Lang|MarkInfo)$/u.test(k)?k:'resource-key';
   const reject=(reason,path,details={})=>{if(!failed){failed=true;try{onDiagnostic?.({reason,path:path.map(safeKeyOrIndex),count,bytes,...details});}catch{}}return false;};
   const safeKeyOrIndex=k=>typeof k==='number'?k:k==='catalog'||k==='page'||k==='inherit'?k:safeKey(k);
 
+  // CID fonts encode thousands of directly typed numbers in /W, with
+  // one level of width lists. Count structural objects as before and bound
+  // exact numeric cells separately; every cell remains ordered, typed and
+  // charged to the same aggregate byte budget. No general array exemption.
+  const compareWidths=(x,y,depth,path,nested=false)=>{
+   if(x.size()!==y.size()||x.size()>4096)return reject('array-size',path);
+   for(let i=0;i<x.size();i++){
+    const u=x.get(i),v=y.get(i),at=[...path,i];
+    if(signal?.aborted||depth+1>32)return reject(signal?.aborted?'aborted':'depth-bound',at);
+    if(u instanceof PDFNumber&&v instanceof PDFNumber){
+     const a=u.toString(),b=v.toString();bytes+=16+a.length+b.length;
+     if(++widthCells>65536||bytes>16*1024*1024)return reject('font-width-budget',at);
+     if(a!==b)return reject('font-width-value',at);
+    }else if(!nested&&u instanceof PDFArray&&v instanceof PDFArray){
+     if(++count>4096)return reject('object-bound',at);
+     if(!compareWidths(u,v,depth+1,at,true))return false;
+    }else if(!compare(u,v,depth+1,[],at))return false;
+   }
+   return true;
+  };
   const compare=(x,y,depth=0,exclude=[],path=[])=>{
    if(signal?.aborted||depth>32||++count>4096)return reject(signal?.aborted?'aborted':depth>32?'depth-bound':'object-bound',path);
    if(x instanceof PDFRef||y instanceof PDFRef){
@@ -37,7 +57,7 @@ export async function unchangedNativeSourcePages(origin,current,pageNumbers,sign
     const k=keys(x),l=keys(y),ks=k.map(String),ls=l.map(String);if(k.length>4096)return reject('dictionary-bound',path);if(!exact(ks,ls))return reject('dictionary-keys',path,{removed:ks.filter(v=>!ls.includes(v)).slice(0,8).map(safeKey),added:ls.filter(v=>!ks.includes(v)).slice(0,8).map(safeKey)});return k.every((key,i)=>compare(x.get(key),y.get(l[i]),depth+1,[],[...path,String(key)]));
    }
    if(x instanceof PDFArray||y instanceof PDFArray){
-    if(!(x instanceof PDFArray)||!(y instanceof PDFArray))return reject('array-shape',path);if(x.size()!==y.size()||x.size()>4096)return reject('array-size',path);return Array.from({length:x.size()},(_,i)=>i).every(i=>compare(x.get(i),y.get(i),depth+1,[],[...path,i]));
+    if(!(x instanceof PDFArray)||!(y instanceof PDFArray))return reject('array-shape',path);if(x.size()!==y.size()||x.size()>4096)return reject('array-size',path);if(path.at(-1)==='/W'&&path.includes('/Font')&&path.includes('/DescendantFonts'))return compareWidths(x,y,depth,path);return Array.from({length:x.size()},(_,i)=>i).every(i=>compare(x.get(i),y.get(i),depth+1,[],[...path,i]));
    }
    if(x===PDFNull||y===PDFNull)return x===y||reject('null-shape',path);
    return [PDFName,PDFNumber,PDFBool,PDFString,PDFHexString].some(T=>x instanceof T&&y instanceof T)&&x.toString()===y.toString()||reject('scalar-or-type',path);

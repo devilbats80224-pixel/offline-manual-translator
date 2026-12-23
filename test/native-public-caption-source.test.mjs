@@ -78,3 +78,32 @@ test('raw custody diagnostic identifies first bounded structural difference with
  assert.equal(keys.length,1);assert.equal(keys[0].reason,'dictionary-keys');assert.deepEqual(keys[0].added,['resource-key']);
  assert.ok(!JSON.stringify(keys).includes('SyntheticPrivateKey')&&!JSON.stringify(keys).includes('secret-example'));
 });
+
+test('large direct CID font width tables remain exact under bounded structural comparison',async()=>{
+ const doc=await PDFDocument.create(),p=doc.addPage([612,792]);doc.addPage([612,792]);
+ const widths=Array.from({length:1100},(_,i)=>[i,[600,601,602]]).flat(1);
+ const table=doc.context.obj(widths),desc=doc.context.obj({W:table}),font=doc.context.obj({DescendantFonts:[desc]});
+ p.node.set(PDFName.of('Resources'),doc.context.obj({Font:{TestCID:font}}));
+ const original=await doc.save({useObjectStreams:false});const same=await PDFDocument.load(original,{updateMetadata:false});const sameBytes=await same.save({useObjectStreams:false});
+ const events=[];assert.equal(await unchangedNativeSourcePages(original,sameBytes,[1,2],undefined,x=>events.push(x)),true,'identical CID width table must not exhaust object count from direct numeric leaves');
+ assert.deepEqual(events,[]);
+ const fontOf=pdf=>pdf.getPage(0).node.Resources().lookup(PDFName.of('Font')).lookup(PDFName.of('TestCID')).lookup(PDFName.of('DescendantFonts')).lookup(0).lookup(PDFName.of('W'));
+ const changed=await PDFDocument.load(original,{updateMetadata:false}),late=fontOf(changed).lookup(widths.length-1);late.set(2,changed.context.obj(999));
+ const changedBytes=await changed.save({useObjectStreams:false});assert.equal(await unchangedNativeSourcePages(original,changedBytes,[1,2]),false,'last numeric CID width cannot drift');
+ const foreign=await PDFDocument.load(original,{updateMetadata:false});fontOf(foreign).set(widths.length-1,foreign.context.obj([600,601,602,603]));
+ assert.equal(await unchangedNativeSourcePages(original,await foreign.save({useObjectStreams:false}),[1,2]),false,'nested table shape cannot drift');
+});
+
+test('CID direct numeric budget remains bounded globally and unrelated arrays retain object cap',async()=>{
+ const doc=await PDFDocument.create(),page=doc.addPage([612,792]),fonts={};
+ for(let i=0;i<17;i++)fonts['F'+i]=doc.context.obj({DescendantFonts:[{W:Array.from({length:4096},(_,j)=>j)}]});
+ page.node.set(PDFName.of('Resources'),doc.context.obj({Font:fonts}));
+ const bytes=await doc.save({useObjectStreams:false});const events=[];
+ assert.equal(await unchangedNativeSourcePages(bytes,bytes,[1],undefined,v=>events.push(v)),false);
+ assert.equal(events[0].reason,'font-width-budget');
+ const other=await PDFDocument.create(),otherPage=other.addPage([612,792]);
+ otherPage.node.set(PDFName.of('SyntheticArray'),other.context.obj(Array.from({length:1100},(_,i)=>[i,[600,601,602]]).flat(1)));
+ const otherBytes=await other.save({useObjectStreams:false}),generic=[];
+ assert.equal(await unchangedNativeSourcePages(otherBytes,otherBytes,[1],undefined,v=>generic.push(v)),false);
+ assert.equal(generic[0].reason,'object-bound');
+});
