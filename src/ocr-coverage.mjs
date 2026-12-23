@@ -102,22 +102,34 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
  return {labels,rejected,suspects};
 }
 
-// Bound CPU and memory in the second pass; only images without a usable caption are retried.
-export function planImageCrops(regions,labels,width,height){
- const out=[];
- for(const r of regions.filter(valid).sort((a,b)=>area(b)-area(a))){
-  if(r.w<28||r.h<20||area(r)>width*height*.92||labels.some(x=>overlap(x.rect,r)>=area(x.rect)*.75))continue;
-  const x=Math.max(0,Math.floor(r.x-4)),y=Math.max(0,Math.floor(r.y-4));
-  const w=Math.min(width,Math.ceil(r.x+r.w+4))-x,h=Math.min(height,Math.ceil(r.y+r.h+4))-y;
-  if(w<28||h<20)continue;
-  const zoom=Math.min(3,1440/Math.max(w,h));
-  if(zoom<1.18)continue;
-  const item={x,y,w,h,zoom};
-  if(out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89))continue;
-  out.push(item);
-  if(out.length===12)break;
+// Raster coverage is independent of recognized labels: one recognized line
+// does not prove the remaining source pixels contain no text. Partition the
+// existing bounded page raster into 480px cells, union all image intersections
+// within each cell, then include 16px context on every edge. This queues every
+// covered source cell exactly once (even repeated image instructions), without
+// erasing known words or a silent count cap. The serial caller still projects
+// source coordinates and deduplicates recognized lines against native text.
+export function planImageCrops(regions,_labels,width,height){
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||
+    width>2201||height>2201)throw new RangeError('Unbounded source raster');
+ const step=480,halo=16,cols=Math.ceil(width/step),rows=Math.ceil(height/step);
+ const cells=new Array(cols*rows);
+ for(const r of regions.filter(valid)){
+  const x0=Math.max(0,Math.floor(r.x)),y0=Math.max(0,Math.floor(r.y));
+  const x1=Math.min(width,Math.ceil(r.x+r.w)),y1=Math.min(height,Math.ceil(r.y+r.h));
+  if(x1<=x0||y1<=y0)continue;
+  for(let cy=Math.floor(y0/step);cy<=Math.floor((y1-1)/step);cy++)
+   for(let cx=Math.floor(x0/step);cx<=Math.floor((x1-1)/step);cx++){
+    const i=cy*cols+cx,a=Math.max(x0,cx*step),b=Math.max(y0,cy*step),
+     c=Math.min(x1,(cx+1)*step),d=Math.min(y1,(cy+1)*step),prev=cells[i];
+    cells[i]=prev?[Math.min(a,prev[0]),Math.min(b,prev[1]),Math.max(c,prev[2]),Math.max(d,prev[3])]:[a,b,c,d];
+   }
  }
- return out;
+ return cells.filter(Boolean).map(([a,b,c,d])=>{
+  const x=Math.max(0,a-halo),y=Math.max(0,b-halo);
+  const w=Math.min(width,c+halo)-x,h=Math.min(height,d+halo)-y;
+  return {x,y,w,h,zoom:Math.min(3,1439/Math.max(w,h))};
+ });
 }
 // Even a figure with one recognized line can have more text. Revisit only
 // uncertain lines in that figure, with a small independent, per-page budget.

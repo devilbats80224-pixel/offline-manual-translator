@@ -36,20 +36,40 @@ test('preserves readable reference marks but does not turn photo date stamps or 
  assert.equal(result.rejected.unverified,3);
 });
 
-test('plans zoomed image crops in page coordinates without re-scanning successfully read images',()=>{
+test('plans zoomed image crops through known labels and deduplicates repeated image instructions',()=>{
  const detected=[{rect:{x:18,y:20,w:28,h:15}}];
- const crops=planImageCrops([
-  {x:0,y:10,w:80,h:90},
-  {x:280,y:190,w:130,h:45},
-  {x:280,y:190,w:130,h:45}, // repeated PDF image instruction
-  {x:50,y:40,w:6,h:10}, // decoration
- ],detected,360,230);
- assert.equal(crops.length,1);
- assert.deepEqual([crops[0].x,crops[0].y,crops[0].w,crops[0].h],[276,186,84,44]);
- assert.ok(crops[0].zoom>1);
- assert.deepEqual(projectOcrRows([row('COIL',24,12,72,36)],crops[0])[0].bbox,{
-   x0:276+24/crops[0].zoom,y0:186+12/crops[0].zoom,x1:276+72/crops[0].zoom,y1:186+36/crops[0].zoom
- });
+ const regions=[{x:0,y:10,w:80,h:90},{x:280,y:190,w:130,h:45}, {x:50,y:40,w:6,h:10}];
+ const crops=planImageCrops([...regions,regions[1]],detected,360,230);
+ const covers=(x,y)=>crops.some(c=>x>=c.x&&x<c.x+c.w&&y>=c.y&&y<c.y+c.h);
+ assert.ok(covers(30,70),'known label must not suppress the rest of its image');
+ assert.ok(covers(350,220),'clipped edge image remains covered');
+ assert.deepEqual(crops,planImageCrops(regions,[],360,230),'known labels do not change source region census');
+ assert.deepEqual(crops,planImageCrops(regions,detected,360,230),'repeated PDF image instruction does not duplicate work');
+ for(const crop of crops){
+  assert.ok(crop.zoom>1);
+  assert.deepEqual(projectOcrRows([row('COIL',24,12,72,36)],crop)[0].bbox,{
+    x0:crop.x+24/crop.zoom,y0:crop.y+12/crop.zoom,x1:crop.x+72/crop.zoom,y1:crop.y+36/crop.zoom
+  });
+ }
+});
+test('an oversized/full-page raster and more than twelve images are completely scheduled within bounded crop memory',()=>{
+ const figures=Array.from({length:20},(_,i)=>({x:(i%5)*420+30,y:Math.floor(i/5)*420+30,w:90,h:70}));
+ const regions=[...figures,{x:0,y:0,w:2199,h:2199}];
+ const crops=planImageCrops(regions,[],2200,2200);
+ assert.ok(crops.length>12&&crops.length<=25);
+ for(const c of crops)assert.ok(Math.ceil(c.w*c.zoom)<=1440&&Math.ceil(c.h*c.zoom)<=1440);
+ for(let y=0;y<2199;y+=71)for(let x=0;x<2199;x+=67){
+  assert.ok(crops.some(c=>x>=c.x&&x<c.x+c.w&&y>=c.y&&y<c.y+c.h),'raster sample must be covered');
+ }
+ assert.ok(crops.some(c=>c.x+c.w>=2199&&c.y+c.h>=2199));
+});
+test('disjoint images across the page remain scheduled and invalid canvases fail closed',()=>{
+ const regions=Array.from({length:20},(_,i)=>({x:(i%5)*430+50,y:Math.floor(i/5)*500+40,w:80,h:60}));
+ const plan=planImageCrops(regions,[],2200,2200);
+ assert.ok(plan.length>12&&plan.length<=25);
+ for(const r of regions)for(let y=r.y;y<r.y+r.h;y+=7)for(let x=r.x;x<r.x+r.w;x+=7)assert.ok(plan.some(c=>x>=c.x&&y>=c.y&&x<c.x+c.w&&y<c.y+c.h));
+ assert.throws(()=>planImageCrops(regions,[],2202,2200),RangeError);
+ assert.deepEqual(planImageCrops([],[],2200,2200),[]);
 });
 import {planImageCrops,planSuspectCrops,projectOcrRows} from '../src/ocr-coverage.mjs';
 
