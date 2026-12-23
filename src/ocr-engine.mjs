@@ -8,6 +8,34 @@ async function textAsset(name){
  const stream=new Blob([decode(asset(name))]).stream().pipeThrough(new DecompressionStream('gzip'));
  return new Response(stream).text();
 }
+// Tesseract's PSM is a persistent worker parameter. The document's OCR
+// lane submits one recognition at a time; only a successful mode update in
+// that exact worker may avoid another redundant RPC. Every original page
+// and crop still runs recognize with the identical output settings.
+export function createModeBoundOCRRecognition(worker){
+ let applied=null,busy=false,closed=false;
+ return Object.freeze({
+  async recognize(canvas,mode=11){
+   if(closed)throw Error('OCR worker closed');
+   if(busy)throw Error('OCR worker busy');
+   const psm=mode===7?7:11;
+   busy=true;
+   try{
+    if(applied!==psm){
+     applied=null;
+     await worker.setParameters({tessedit_pageseg_mode:psm});
+     if(closed)throw Error('OCR worker closed');
+     applied=psm;
+    }
+    const {data}=await worker.recognize(canvas,undefined,{blocks:true,text:false});
+    if(closed)throw Error('OCR worker closed');
+    return (data.blocks??[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
+   }catch(e){applied=null;throw e;}
+   finally{busy=false;}
+  },
+  close(){applied=null;closed=true;}
+ });
+}
 export async function openOCR(){
  if(!globalThis.Tesseract?.createWorker)throw Error('這一版未附離線圖片辨識');
  const root='https://paperflow-ocr.invalid/resources', url=root+'/eng.traineddata.gz';
@@ -20,11 +48,9 @@ export async function openOCR(){
  const blob=URL.createObjectURL(new Blob([load,await textAsset('core.js'),'\n',await textAsset('worker.js')],{type:'application/javascript'}));
  try{
   const w=await globalThis.Tesseract.createWorker('eng',1,{workerPath:blob,workerBlobURL:false,langPath:root,cacheMethod:'none'});
-  return {async recognize(canvas,mode=11){
-    await w.setParameters({tessedit_pageseg_mode:mode===7?7:11});
-    const {data}=await w.recognize(canvas,undefined,{blocks:true,text:false});
-    return (data.blocks??[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
-   },async close(){await w.terminate();URL.revokeObjectURL(blob);}
+  const recognition=createModeBoundOCRRecognition(w);
+  return {recognize:recognition.recognize,
+   async close(){recognition.close();try{await w.terminate();}finally{URL.revokeObjectURL(blob);}}
   };
  }catch(e){URL.revokeObjectURL(blob);throw e;}
 }

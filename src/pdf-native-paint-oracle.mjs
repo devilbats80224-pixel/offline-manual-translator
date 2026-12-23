@@ -49,7 +49,7 @@ function retainPreparedNativeReferencePages({entries,ids,binding,scope,open,crea
 
 export function reopenPdfInkPlanes(input){return reopenPartition(input,scales);}
 
-async function* reopenPartition({source,owned,omitted,retained,binding,sourceRect,paperRect,requiredScales,open,createCanvas,signal,onMemory,sourceCache,onPreparedReferences,timing=false}={},selected){
+async function* reopenPartition({source,owned,omitted,retained,binding,sourceRect,paperRect,requiredScales,open,createCanvas,signal,onMemory,sourceCache,onPreparedReferences,timing=false,adaptiveOriginalReadback=false}={},selected){
  const files=[source,owned,omitted,retained], pageNumber=binding?.pageNumber;
  if(!files.every(isPdf)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||
     !box(sourceRect)||paperRect!==undefined&&(!box(paperRect)||!encloses(sourceRect,paperRect))||!same(scales,requiredScales)||
@@ -80,7 +80,7 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
    if(!group||paper&&!paperPixels)return;
    const planes=held.map(({page})=>({page,viewport:page.getViewport({scale})}));
    if(planes.some(({viewport:v})=>!same(v.transform,vp.transform)))return;
-   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'ownership',scale,binding:key,deferPageCleanup,timing});
+   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'ownership',scale,binding:key,deferPageCleanup,timing,adaptiveOriginalReadback});
    if(!capture)return;
    let consumed=false;
    try{

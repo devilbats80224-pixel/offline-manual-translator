@@ -154,7 +154,7 @@ test('fused measured scan rejects matching-but-translucent exterior and actual t
 
 test('all-plane adaptive readback reserves conservative worst-case source archive capacity and checks every tail pixel',async()=>{
  const W=1024,H=385,G=[3,31,7,35],originalInk=[4,32,old],replacementInk=[5,33,chinese];
- for(const mode of ['ownership','final'])for(const bad of [false,true]){
+ for(const mode of ['ownership','final'])for(const adaptiveOriginalReadback of [false,true])for(const bad of [false,true]){
   const source=canvasSource(originalInk),owned=canvasSource(originalInk),retained=canvasSource(),
    visible=canvasSource(replacementInk),last=canvasSource(...(mode==='ownership'?[originalInk]:[replacementInk]),...(bad?[[W-1,H-1,foreign]]:[]));
   const set=mode==='ownership'?[source,last,retained,retained]:[source,visible,last],calls=set.map(()=>[]);
@@ -162,10 +162,10 @@ test('all-plane adaptive readback reserves conservative worst-case source archiv
   const planes=set.map((paint,i)=>({viewport:{width:W,height:H},page:{render({canvas}){canvas.index=i;canvas.paint=paint;return {promise:Promise.resolve()};}}}));
   function createCanvas(w,h){return {width:w,get height(){return h;},set height(v){if(v===1&&h!==1)closed++;h=v;},
    getContext(){return {getImageData:(...r)=>{calls[this.index].push(r);return {data:this.paint(...r)};}};}};}
-  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode,scale,binding,createCanvas});
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode,scale,binding,createCanvas,adaptiveOriginalReadback});
   assert.equal(Boolean(cap),!bad);
   assert.equal(closed,set.length);
-  assert.deepEqual(calls[0].map(r=>r[3]),[H]);
+  assert.deepEqual(calls[0].map(r=>r[3]),adaptiveOriginalReadback?[H]:[128,128,128,1]);
   for(const reads of calls.slice(1))assert.deepEqual(reads,[[0,0,W,H]]);
   if(cap){assert.ok(cap.stats().peak<=cap.stats().limit&&cap.stats().peak>=W*H*4);cap.close();assert.equal(cap.stats().bytes,0);}
  }
@@ -190,7 +190,7 @@ test('adaptive readback never evicts an idle baseline, and releases reserved scr
   let leaseClosed=0;
   assert.ok(sourceCache.keep({...binding,mode:'ownership',scale:1,width:W,height:H,group:G,transform},{close(){leaseClosed++;free();}}));
   const planes=set.map((paint,i)=>({viewport:{width:W,height:H,transform},page:{render({canvas}){canvas.index=i;canvas.paint=paint;return {promise:Promise.resolve()};}}}));
-  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas,open,sourceCache,signal:controller.signal});
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas,open,sourceCache,signal:controller.signal,adaptiveOriginalReadback:true});
   assert.equal(Boolean(cap),action==='fallback');
   assert.equal(closed,action==='fallback'?3:2);
   if(action==='fallback')assert.deepEqual(calls[0].map(r=>r[3]),[128,128,128,1]);
@@ -234,7 +234,7 @@ test('source batches preserve exact high-entropy pixels, worst-case headroom, id
   const cache=createNativeSourceRasterCache({...binding,open,createCanvas,limit:1024*1024});
   const idle=256*1024,free=cache.budget.reserve(idle);
   assert.ok(cache.keep({...binding,mode:'ownership',scale:1,width:W,height:H,group:G,transform},{close(){leaseClosed++;free();}}));
-  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas,open,sourceCache:cache,signal:controller.signal});
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas,open,sourceCache:cache,signal:controller.signal,adaptiveOriginalReadback:true});
   assert.equal(Boolean(cap),action==='normal');
   assert.deepEqual(calls[0].map(r=>r[3]),action==='normal'?[192,1]:[192]);
   assert.equal(closed,action==='normal'?3:1);

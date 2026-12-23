@@ -2331,6 +2331,9 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
  const stopped=()=>ocr.signal.aborted||shouldStop();
  const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
  const recognize=(c,mode)=>ocr.recognize(lane,c,mode);
+ // The exact worker that will recognize this raster may boot concurrently
+ // with the first confirmed image render. No speculative additional lane.
+ recognize.prepare=()=>ocr.prepare(lane);
  const deliver=(page,record)=>{if(!stopped())return consume(page,record);};
  const observe=(stage,page,crop=0,total=0,pixels=0)=>{
   if(!stopped()&&current===job)$('progress').dataset['ocrPhase'+lane]=JSON.stringify([stage,page,crop,total,pixels,Math.floor(performance.now())]);

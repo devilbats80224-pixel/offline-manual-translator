@@ -367,6 +367,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
       try{
         observe?.('render',index,0,0,canvas.width*canvas.height);
+        // Only actual non-empty raster pages reach here. Overlap their first
+        // render with the existing lane's worker boot; recognize awaits the
+        // same owner-bound promise and propagates any real startup failure.
+        if(!shouldStop()&&typeof recognize.prepare==='function')void recognize.prepare().catch(()=>{});
         await page.render({canvas,viewport:view,background:'white'}).promise;
         const settings={imageRegions,textRegions};
         observe?.('whole-image',index,0,0,canvas.width*canvas.height);
