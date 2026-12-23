@@ -1,0 +1,120 @@
+name: Public 51 served package output census
+on:
+  push:
+    branches: [review/public-51-served-output-295bef]
+permissions:
+  contents: read
+  actions: read
+env:
+  SOURCE_COMMIT: 295bef8e93abc17e9498b6206aac7d3edb0d6b1f
+  SOURCE_RUN_ID: '51271625370'
+  SOURCE_ATTEMPT: '2'
+  SOURCE_JOB: '158388152731'
+  SOURCE_ARTIFACT: '17636182804'
+  SOURCE_ARTIFACT_SHA: sha256:2bc1e2d64ea24b6684a4f9c69299da321da9ad4a7be512e166f3733bafbcf7da
+  SOURCE_ARTIFACT_BYTES: '92897272'
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    outputs:
+      package_sha: ${{ steps.verify.outputs.package_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Verify exact successful deployment producer and actually served bytes
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID" | jq -e --arg c "$SOURCE_COMMIT" --argjson a "$SOURCE_ATTEMPT" '.head_sha==$c and .head_branch=="main" and .event=="push" and .status=="completed" and .conclusion=="success" and .run_attempt==$a and .path==".github/workflows/verify.yml"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?filter=latest&per_page=100" | jq -e --argjson j "$SOURCE_JOB" --argjson a "$SOURCE_ATTEMPT" '[.jobs[]|select(.id==$j and .name=="Build pinned HTML once" and .status=="completed" and .conclusion=="success" and .run_attempt==$a)]|length==1' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$SOURCE_ARTIFACT" | jq -e --arg digest "$SOURCE_ARTIFACT_SHA" --argjson size "$SOURCE_ARTIFACT_BYTES" --argjson run "$SOURCE_RUN_ID" '.name=="offline-html" and .expired==false and .digest==$digest and .size_in_bytes==$size and .workflow_run.id==$run and .workflow_run.head_branch=="main" and .workflow_run.head_sha=="295bef8e93abc17e9498b6206aac7d3edb0d6b1f"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$SOURCE_ARTIFACT/zip" > exact.zip
+          test "$(wc -c < exact.zip|tr -d ' ')" = "$SOURCE_ARTIFACT_BYTES"
+          test "$(sha256sum exact.zip|cut -d' ' -f1)" = "${SOURCE_ARTIFACT_SHA#sha256:}"
+          python3 - <<'PY'
+          import pathlib,zipfile,shutil
+          expected={'SHA256SUMS','維修手冊_離線翻譯.html','維修手冊_輕量翻譯.html'}
+          out=pathlib.Path('dist');out.mkdir(exist_ok=False)
+          with zipfile.ZipFile('exact.zip') as z:
+              for name in expected:
+                  info=[x for x in z.infolist() if x.filename==name]
+                  assert len(info)==1 and 0<info[0].file_size<=250*1024*1024
+                  with z.open(info[0]) as src,(out/name).open('xb') as dest: shutil.copyfileobj(src,dest)
+          PY
+          rm exact.zip
+          node scripts/verify-dist.mjs
+          expected="$(sha256sum 'dist/維修手冊_離線翻譯.html'|cut -d' ' -f1)"
+          base=https://devilbats80224-pixel.github.io/offline-manual-translator
+          curl --fail --silent --show-error --max-time 30 "$base/build.json?v=$SOURCE_COMMIT" > served-build.json
+          jq -e --arg c "$SOURCE_COMMIT" --arg h "$expected" '.commit==$c and .index_sha256==$h' served-build.json >/dev/null
+          curl --fail --silent --show-error --max-time 90 "$base/?v=$SOURCE_COMMIT" > served.html
+          test "$(sha256sum served.html|cut -d' ' -f1)" = "$expected"
+          rm served.html
+          echo "package_sha=$expected" >> "$GITHUB_OUTPUT"
+          printf 'Verified actual served full HTML SHA %s; diagnostic, not a release gate.\n' "$expected"
+  output:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test test/public-51-output-gate.test.mjs
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          run-id: ${{ env.SOURCE_RUN_ID }}
+          github-token: ${{ github.token }}
+          path: dist
+      - run: node scripts/verify-dist.mjs
+      - name: Ordinary public file chooser and Save, independent reopen, counts only
+        id: proof
+        env:
+          PUBLIC_BATCH_PACKAGE_SHA: ${{ needs.prepare.outputs.package_sha }}
+          PUBLIC_BATCH_SHARD: ${{ matrix.shard }}
+        run: node test/public-51-output-run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.proof.outputs.receipt_ready == 'true'
+        with:
+          name: served-51-${{ matrix.shard }}
+          path: ${{ steps.proof.outputs.receipt_path }}
+          retention-days: 1
+          if-no-files-found: error
+  aggregate:
+    needs: [prepare,output]
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: served-51-*
+          path: proof-shards
+      - env:
+          PUBLIC_BATCH_PACKAGE_SHA: ${{ needs.prepare.outputs.package_sha }}
+        run: node test/public-51-output-aggregate.mjs
