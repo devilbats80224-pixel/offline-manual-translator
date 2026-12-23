@@ -1,3 +1,4 @@
+import {readPublisherResidueToolRelation} from './publisher-residue-tool-relations.mjs';
 import {readPublisherFigureRelation} from './publisher-figure-caption-relations.mjs';
 import {readPublisherWipeOperationRelation} from './publisher-wipe-operation-relations.mjs';
 import {readPublisherRepeatRelation} from './publisher-repeat-relations.mjs';
@@ -86,6 +87,7 @@ export function readApprovedDomainRelation(source,lines){
  const wipeSummary=readPublisherFinalWipeRelation(t,ctx);if(wipeSummary!==null)return wipeSummary;
  const repeat=readPublisherRepeatRelation(t,ctx);if(repeat!==null)return repeat;
  const wipeOperation=readPublisherWipeOperationRelation(t,ctx);if(wipeOperation!==null)return wipeOperation;
+ const residueTool=readPublisherResidueToolRelation(t,ctx);if(residueTool!==null)return residueTool;
  const figure=readPublisherFigureRelation(t,ctx);if(figure!==null)return figure;
  const role=cassetteRelation(t,lines);
  let m;
