@@ -1,3 +1,4 @@
+import {pendingCustomPairs,confirmSelectedCustomPairs,readCustomApprovals} from './domain-candidate-admission.mjs';
 import {renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextualRows,hasContextualStoredRows,authorizeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading,cassetteRelation} from './approved-domain-relations.mjs';
@@ -49,7 +50,7 @@ import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotic
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
+import {glossarySeed,parseGlossary,parseGlossaryInput,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
@@ -170,6 +171,7 @@ let viewSide='translation', compareJob=null, compareTicket=0, repairDraft=null, 
 let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=false, lastPreset='auto', seq=0;
 const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
 $('terms').value=glossarySeed;
+let approvedCustomTerms=new Map(), customGlossaryReview=null;
 const localCache=new Map();
 const publicFallback=createPublicSentenceFallback({get storage(){if(contextualSopReceiver)return null;try{return globalThis.localStorage;}catch{return null;}}});
 const consentedExcerpts=createConsentedExcerptFallback();
@@ -374,17 +376,17 @@ let corrections=[],automaticMemory=[],memoryPending=!fullSopOffline&&memoryOptio
 let memoryBootstrap=Promise.resolve(),memoryEpoch=0,memoryNeedsRetry=false;
 function legacyVettedPayload(){
  const get=key=>{try{return localStorage.getItem(key)??'';}catch{return '';}};
- const raw=get(memoryKey);let corrections='';try{if(raw)corrections=serializeCorrections(readCorrections(raw));}catch{}
+ const raw=get(memoryKey);let corrections='';try{if(raw)corrections=serializeCorrections(readCorrections(raw,{dropDormantDomain:true}));}catch{}
  return {corrections,automatic:get(automaticMemoryKey)};
 }
 function validateVettedPayload(value){
  const clean=(raw,read,serialize)=>{try{return raw?serialize(read(raw)):'';}catch{return '';}};
  let glossary='';
  try{const parsed=JSON.parse(value?.glossary??'null');
-  if(['auto','fab','litho'].includes(parsed?.preset)&&typeof parsed.terms==='string'&&parsed.terms.length<=100_000&&parseGlossary(parsed.terms).size<=2000)
-   glossary=JSON.stringify({preset:parsed.preset,terms:parsed.terms});
+  if(['auto','fab','litho'].includes(parsed?.preset)&&typeof parsed.terms==='string'&&parsed.terms.length<=100_000&&parseGlossaryInput(parsed.terms).size<=2000)
+   glossary=JSON.stringify({preset:parsed.preset,terms:parsed.terms,approvedCustom:[...readCustomApprovals(parsed.approvedCustom)]});
  }catch{}
- return {corrections:clean(value?.corrections,raw=>readCorrections(raw,{contextual:'trusted-local'}),serializeCorrections),
+ return {corrections:clean(value?.corrections,raw=>readCorrections(raw,{contextual:'trusted-local',dropDormantDomain:true}),serializeCorrections),
   automatic:clean(value?.automatic,readAutomaticMemory,serializeAutomaticMemory),glossary};
 }
 const vettedMemory=fullSopOffline?null:createDurableMemory({move:indexedMemoryIO(globalThis.indexedDB),seed:legacyVettedPayload,validate:validateVettedPayload});
@@ -409,15 +411,16 @@ async function loadVettedMemory({mergeSession=false,recoverTimeout=false,retryOp
   }
   if(epoch!==memoryEpoch||!memoryOption.checkbox.checked)return false;
   memoryNeedsRetry=false;
-  const prior=next.data.corrections?readCorrections(next.data.corrections,{contextual:'trusted-local'}):[];
+  const prior=next.data.corrections?readCorrections(next.data.corrections,{contextual:'trusted-local',dropDormantDomain:true}):[];
   if(!next.cleared&&mergeSession&&corrections.length){
    corrections=mergeCorrections(prior,corrections);
    await vettedMemory.save({corrections:serializeCorrections(corrections)});
   }else corrections=prior;
   automaticMemory=next.data.automatic?readAutomaticMemory(next.data.automatic):[];
   if(next.data.glossary){
-   const {preset,terms}=JSON.parse(next.data.glossary);
-   $('profile').value=lastPreset=preset;$('terms').value=terms;
+   const {preset,terms,approvedCustom}=JSON.parse(next.data.glossary);
+   approvedCustomTerms=readCustomApprovals(approvedCustom);
+   $('profile').value=lastPreset=preset;$('terms').value=terms;refreshCustomGlossaryReview();
   }
   $('memory-status').textContent='已讀回瀏覽器的本機詞句記憶。';
   return !next.cleared;
@@ -505,7 +508,7 @@ $('memory-clear').onclick=async()=>{
  if(fullSopOffline||memoryPending||loading)return;
  // Revoke synchronously before an in-flight paired draft can be published.
  memoryEpoch++;memoryNeedsRetry=false;
- corrections=[];automaticMemory=[];localCache.clear();$('terms').value=defaultTerms($('profile').value);
+ corrections=[];automaticMemory=[];approvedCustomTerms=new Map();localCache.clear();$('terms').value=defaultTerms($('profile').value);refreshCustomGlossaryReview();
  memoryPending=true;setButtons();
  memoryBootstrap=(async()=>{
   try{
@@ -523,16 +526,60 @@ $('memory-protect').onclick=async event=>{
  try{await navigator.storage?.persist?.();}catch{}
  await memoryProtection();
 };
+function invalidateCustomGlossaryReview(){
+ customGlossaryReview=null;
+ $('custom-glossary-approve').disabled=true;
+ $('custom-glossary-pairs').replaceChildren();
+ $('custom-glossary-review').hidden=true;
+}
+function refreshCustomGlossaryReview(){
+ invalidateCustomGlossaryReview();
+ const text=$('terms').value;
+ try{
+  const current=parseGlossaryInput(text);
+  if(text.length>100_000||current.size>2000)return;
+  const pending=pendingCustomPairs(current,parseGlossary(text),approvedCustomTerms);
+  if(!pending.size)return;
+  const shown=new Map([...pending].slice(0,80)),selected=new Map();
+  customGlossaryReview={text,shown,selected};
+  $('custom-glossary-status').textContent='有 '+pending.size+' 個新詞尚未核對。未勾選的詞不會用於翻譯。'+(pending.size>shown.size?'先顯示前 '+shown.size+' 個。':'');
+  const rows=[];
+  for(const [key,value] of shown){
+   const item=document.createElement('li'),label=document.createElement('label'),box=document.createElement('input');
+   box.type='checkbox';box.checked=false;label.append(box,document.createTextNode(' '+key+' = '+value));item.append(label);rows.push(item);
+   box.addEventListener('change',event=>{
+    if(!event.isTrusted||customGlossaryReview?.shown!==shown)return;
+    if(box.checked)selected.set(key,value);else selected.delete(key);
+    $('custom-glossary-approve').disabled=!selected.size;
+   });
+  }
+  $('custom-glossary-pairs').replaceChildren(...rows);
+  $('custom-glossary-review').hidden=false;
+ }catch{}
+}
 async function saveManualGlossary(){
- if(fullSopOffline||memoryPending||!memoryOption.checkbox.checked)return;
  const terms=$('terms').value,preset=$('profile').value;
  try{
-  if(terms.length>100_000||parseGlossary(terms).size>2000)throw Error('bounds');
-  await vettedMemory.save({glossary:JSON.stringify({terms,preset})});queueFolderBackup();
-  $('memory-status').textContent='自訂術語已在本機保存。';
- }catch{$('memory-status').textContent='自訂術語這次仍可用，但無法確認已在本機保存。';}
+  if(terms.length>100_000||parseGlossaryInput(terms).size>2000)throw Error('bounds');
+  localCache.clear();
+  if(fullSopOffline||memoryPending||!memoryOption.checkbox.checked)return;
+  await vettedMemory.save({glossary:JSON.stringify({terms,preset,approvedCustom:[...approvedCustomTerms]})});queueFolderBackup();
+  $('memory-status').textContent='自訂術語已在本機保存。未核對的詞仍是草稿。';
+ }catch{$('memory-status').textContent='自訂術語無法確認已保存；未核對的詞不會用於翻譯。';}
 }
-$('terms').addEventListener('change',saveManualGlossary);
+$('terms').addEventListener('input',invalidateCustomGlossaryReview);
+$('terms').addEventListener('change',()=>{refreshCustomGlossaryReview();void saveManualGlossary();});
+$('custom-glossary-approve').onclick=async event=>{
+ if(!event.isTrusted||loading||running||memoryPending)return;
+ const review=customGlossaryReview;
+ if(!review||review.text!==$('terms').value||![...review.selected].length){refreshCustomGlossaryReview();return;}
+ const next=confirmSelectedCustomPairs(parseGlossaryInput(review.text),review.shown,review.selected,approvedCustomTerms);
+ if(!next){refreshCustomGlossaryReview();return;}
+ const count=review.selected.size;
+ approvedCustomTerms=next;localCache.clear();refreshCustomGlossaryReview();
+ await saveManualGlossary();
+ $('memory-status').textContent='已確認 '+count+' 個自訂術語；其餘未核對的詞不會用於翻譯。';
+};
 $('memory-export').onclick=()=>{if(fullSopOffline)return;if(corrections.length)save(new Blob([serializeCorrections(corrections)],{type:'application/json;charset=utf-8'}),'翻譯翻譯_私有修正記憶.json');};
 $('memory-md').onclick=()=>{if(fullSopOffline)return;if(corrections.length)save(new Blob([correctionsMarkdown(corrections)],{type:'text/markdown;charset=utf-8'}),'翻譯翻譯_私有修正清單.md');};
 $('memory-import').onchange=async e=>{
@@ -618,7 +665,8 @@ function refreshDocumentCatalog(j){
 const lexicalResolutionKey=Symbol('document-scoped-terms');
 const termsFor=(j,stamp=activeGlossary(j))=>{
  const resolution=resolveScopedLexicalTerms({
-  defaults:parseGlossary(defaultTerms(j.profile)),current:parseGlossary(stamp),
+  defaults:parseGlossary(defaultTerms(j.profile)),current:parseGlossaryInput(stamp),
+  approvedCurrent:approvedCustomTerms,catalogueValidated:true,reviewedValidated:true,
   catalogue:j.docConsumables,reviewed:j.reviewedTerms,
   reviewedAuthoritative:!!verifiedPublicSource(j.doc?.fileDigest),
  });
@@ -1470,7 +1518,7 @@ function save(blob,name){
 function translatedName(f,stem){return workspaceName(f.name).replace(/\.[^.]+$/u,'')+stem;}
 $('profile').addEventListener('change',()=>{
   if($('terms').value!==defaultTerms(lastPreset)&&!confirm('切換會用新預設取代目前術語表。確定？')){$('profile').value=lastPreset;return;}
-  lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);void saveManualGlossary();
+  lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);refreshCustomGlossaryReview();void saveManualGlossary();
 });
 let engineBoot=null;
 async function ensureEngine(){
@@ -2499,7 +2547,7 @@ $('workspace-open').onchange=async e=>{
   try{
     const state=await readWorkspace(f);
     jobs=[];current=null;localCache.clear();
-    $('profile').value=lastPreset=state.preset;$('terms').value=state.glossary;
+    $('profile').value=lastPreset=state.preset;$('terms').value=state.glossary;refreshCustomGlossaryReview();
     let primed=0;
     for(const j of state.jobs){
       const restored=await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary,j.repairs);

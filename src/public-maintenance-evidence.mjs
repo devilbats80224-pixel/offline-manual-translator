@@ -3,7 +3,7 @@ export {naerEvidenceSource};
 
 const scope='semiconductor-plasma-etch';
 const table=new Map(naerEvidenceRows.map(([en,zh,row])=>[en,{en,zh,row,scope}]));
-const terms=/^(?:defect (?:reduction|density|analysis|detection|inspection|mapping|review|classification|count)|wafer (?:inspection|mapping|handling)|plasma (?:diagnostics?|instability)|vacuum seal)$/u;
+const terms=/^(?:defect analysis|defect classification|defect inspection|defect reduction|metal etching|optical lithography|plasma etch|plasma source|semiconductor manufacturing|semiconductor wafer|silicon wafer|vacuum seal|wafer manufacturing|wafer processing|wafer surface)$/u;
 const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/[^a-z]+/gu,' ').trim();
 const hasTerm=(s,term)=>(' '+normalize(s)+' ').includes(' '+term+' ');
 const textileOrIndustrial=/\b(?:cast(?:ing)? steel|textile|ship hull|boiler|sew(?:ing)? machine|woodwork|leather)\b/iu;

@@ -4,7 +4,7 @@ import {resolveScopedLexicalTerms,scopedLexicalConflict,scopedLexicalRevision} f
 import {renderText,tokens} from '../src/core.mjs';
 const defaults=new Map([['head','頭'],['transfer head','搬送頭'],['wafer cassette','晶圓盒'],['target','靶材'],['mirawipe','高纖無塵布']]);
 test('independently verified scoped phrase outranks a starter default and keeps longest first',async()=>{
- const r=resolveScopedLexicalTerms({defaults,current:defaults,reviewed:new Map([['transfer head','搬送器頭部']])});
+ const r=resolveScopedLexicalTerms({catalogueValidated:true,reviewedValidated:true,defaults,current:defaults,reviewed:new Map([['transfer head','搬送器頭部']])});
  assert.deepEqual(tokens('transfer head',r.terms).map(x=>[x.old,x.value]),[['transfer head','搬送器頭部（transfer head）']]);
  const rendered=await renderText('transfer head',r.terms,()=>assert.fail('known narrow label uses no model'));
  assert.equal(rendered.text,'搬送器頭部（transfer head）');
@@ -12,14 +12,14 @@ test('independently verified scoped phrase outranks a starter default and keeps 
 test('preserve approved fixed terminology, explicit user overrides, and both same-sense cassette variants',()=>{
  const current=new Map(defaults);
  current.set('target','使用者的標靶');
- const r=resolveScopedLexicalTerms({defaults,current,catalogue:new Map([['wafer cassette','晶圓匣'],['mirawipe','舊詞'],['target','物件']]),reviewed:new Map([['wafer cassette','晶圓盒']])});
+ const r=resolveScopedLexicalTerms({catalogueValidated:true,reviewedValidated:true,defaults,current,approvedCurrent:new Map([['target','使用者的標靶']]),catalogue:new Map([['wafer cassette','晶圓匣'],['mirawipe','舊詞'],['target','物件']]),reviewed:new Map([['wafer cassette','晶圓盒']])});
  assert.equal(r.terms.get('wafer cassette'),'晶圓盒');
  assert.equal(r.terms.get('mirawipe'),'高纖無塵布');
  assert.equal(r.terms.get('target'),'使用者的標靶');
  assert.equal(r.conflicts.size,0);
 });
 test('conflicting independently scoped evidence is held; cache revision changes; similar longer spelling is not hit',()=>{
- const r=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:new Map([['transfer head','搬送器']]),reviewed:new Map([['transfer head','磁頭']])});
+ const r=resolveScopedLexicalTerms({catalogueValidated:true,reviewedValidated:true,defaults,current:defaults,catalogue:new Map([['transfer head','搬送器']]),reviewed:new Map([['transfer head','磁頭']])});
  assert.equal(scopedLexicalConflict('The transfer head is marked.',r),'transfer head');
  assert.equal(scopedLexicalConflict('The transfer headband is marked.',r),null);
  assert.equal(r.terms.has('transfer head'),false);
@@ -41,7 +41,7 @@ test('standalone, native, and OCR paths use scoped resolution before stale cache
 
 test('reviewed terms without authenticated source identity cannot overturn an existing default',()=>{
  const reviewed=new Map([['transfer head','未核實磁頭'],['paper cassette','紙匣']]);
- const r=resolveScopedLexicalTerms({defaults,current:defaults,reviewed,reviewedAuthoritative:false});
+ const r=resolveScopedLexicalTerms({catalogueValidated:true,reviewedValidated:true,defaults,current:defaults,reviewed,reviewedAuthoritative:false});
  assert.equal(r.terms.get('transfer head'),'搬送頭');
  assert.equal(r.conflicts.size,0);
 });
