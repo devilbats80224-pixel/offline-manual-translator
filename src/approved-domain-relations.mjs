@@ -1,3 +1,4 @@
+import {readPublisherPmSummaryRelation} from './publisher-pm-summary-relations.mjs';
 import {readApprovedMaterialCaptionRelation} from './approved-material-caption-relations.mjs';
 import {readApprovedNativeCaptionRelation} from './approved-native-caption-relations.mjs';
 import {readRepeatedMaintenanceRelation} from './repeated-maintenance-relations.mjs';
@@ -75,6 +76,7 @@ export function readApprovedDomainRelation(source,lines){
  if(nativeCaption!==null)return nativeCaption;
  const repeated=readRepeatedMaintenanceRelation(t,ctx);
  if(repeated!==null)return repeated;
+ const publisher=readPublisherPmSummaryRelation(t,ctx);if(publisher!==null)return publisher;
  const role=cassetteRelation(t,lines);
  let m;
  // Linked fragments preserve the original row boundary and acquire scope

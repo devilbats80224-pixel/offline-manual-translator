@@ -64,7 +64,7 @@ try{
  await page.evaluate(()=>bridgePort.postMessage({type:'sop:page:v1',page:1}));
  await expectPage(1);
  const painted=await peer.evaluate(()=>window.diamondSupplyPaint);
- assert.ok(painted.some(s=>s.includes('360 號鑽石研磨墊')&&!s.includes('ScrubPAD')),
+ assert.ok(painted.some(s=>s.includes('360 Grit 鑽石研磨墊')&&(s.match(/360 Grit/gu)??[]).length===1&&!s.includes('ScrubPAD')),
   'expected concise Chinese supply actually painted; saw '+JSON.stringify(painted));
  assert.deepEqual(outside,[]);
  console.log('SOP held the first bitmap during actual image OCR, then returned settled same page; settled native-only p1 still navigates and emits, no HTTP egress.');
