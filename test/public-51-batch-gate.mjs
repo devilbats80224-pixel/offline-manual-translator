@@ -47,14 +47,29 @@ export function makeBatch(registry,packageSha,receipts=[],limits={}){
  // 51 receipts remain independently keyed, scheduler can shard by batch.
  return {documents:rows.length,pages:rows.reduce((n,r)=>n+r.pages,0),exactInventory:states.length-pending.length,visibleAcceptance:0,pending,states};
 }
+class PublicSourceFailure extends Error{
+ constructor(reason,httpStatus){super('exact public source rejected');this.reason=reason;if(Number.isInteger(httpStatus)&&httpStatus>=100&&httpStatus<=599)this.httpStatus=httpStatus;}
+}
+export function publicSourceFailure(e){return e instanceof PublicSourceFailure?{reason:e.reason,...(e.httpStatus?{httpStatus:e.httpStatus}:{})}:{reason:'source-observation-error'};}
 export async function fetchExactPublicPdf(row,{fetcher=fetch,maxBytes=24*1024*1024}={}){
- // Caller must have validated the exact immutable registry, not user URL.
  validateRegistry({schema:1,rows:[row]},{documents:1,pages:row.pages});
- const response=await fetcher(row.sourceUrl,{method:'GET',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});
- need(response.url===row.sourceUrl&&response.status===200&&/^application\/pdf(?:;|$)/iu.test(response.headers.get('content-type')??''));
- const reader=response.body?.getReader();need(reader);const chunks=[];let size=0;
- try{for(;;){const r=await reader.read();if(r.done)break;size+=r.value.byteLength;need(size<=maxBytes);chunks.push(r.value);}}
+ let response;
+ try{response=await fetcher(row.sourceUrl,{method:'GET',redirect:'manual',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});}
+ catch(e){throw new PublicSourceFailure(e?.name==='TimeoutError'||e?.name==='AbortError'?'timeout':'network');}
+ const reject=async reason=>{await response.body?.cancel().catch(()=>{});throw new PublicSourceFailure(reason,response.status);};
+ if(response.url!==row.sourceUrl)return reject('response-origin');
+ if([301,302,303,307,308].includes(response.status))return reject('redirect-not-followed');
+ const action=response.headers.get('x-amzn-waf-action')?.trim().toLowerCase();
+ if(action==='challenge'||action==='captcha'||response.status===202)return reject('publisher-access-check');
+ if(response.status===429)return reject('rate-limit');
+ if(response.status!==200)return reject('http-status');
+ if(!/^application\/pdf(?:;|$)/iu.test(response.headers.get('content-type')??''))return reject('non-pdf-content-type');
+ const reader=response.body?.getReader();if(!reader)throw new PublicSourceFailure('missing-body',response.status);
+ const chunks=[];let size=0;
+ try{for(;;){let r;try{r=await reader.read();}catch(e){throw new PublicSourceFailure(e?.name==='TimeoutError'||e?.name==='AbortError'?'body-timeout':'body-read',response.status);}if(r.done)break;size+=r.value.byteLength;if(size>maxBytes)throw new PublicSourceFailure('source-size-bound',response.status);chunks.push(r.value);}}
  finally{await reader.cancel().catch(()=>{});}
- const bytes=Buffer.concat(chunks);need(bytes.subarray(0,5).toString()==='%PDF-'&&sha(bytes)===row.sha256);
+ const bytes=Buffer.concat(chunks);
+ if(bytes.subarray(0,5).toString()!=='%PDF-')throw new PublicSourceFailure('non-pdf-magic',response.status);
+ if(sha(bytes)!==row.sha256)throw new PublicSourceFailure('source-sha-mismatch',response.status);
  return bytes;
 }

@@ -55,3 +55,19 @@ test('aggregate rejects stale attempts and receipt mismatches without counting v
   await write(3,'2',true);assert.equal(run().status,1);
  }finally{await rm(base,{recursive:true,force:true});}
 });
+test('typed acquisition does not follow, bypass, or retry held public sources',async()=>{
+ const {publicSourceFailure}=await import('./public-51-batch-gate.mjs');
+ const r=rows[0];let calls=0;
+ for(const [status,extra,reason] of [[302,{},'redirect-not-followed'],[202,{},'publisher-access-check'],[429,{},'rate-limit'],[403,{},'http-status'],[200,{'x-amzn-waf-action':'challenge'},'publisher-access-check']]){
+  calls=0;
+  await assert.rejects(fetchExactPublicPdf(r,{fetcher:async(url,opt)=>{calls++;assert.equal(opt.redirect,'manual');return {url,status,headers:new Headers({'content-type':'application/pdf',...extra}),body:new Blob(['%PDF-fixture']).stream()};}}),e=>publicSourceFailure(e).reason===reason&&publicSourceFailure(e).httpStatus===status);
+  assert.equal(calls,1);
+ }
+});
+test('recovery registry is the exact disjoint pending subset, no accepted33 re-fetched',async()=>{
+ const pins=JSON.parse(await readFile(new URL('./public-51-recovery-pins.json',import.meta.url)));
+ assert.equal(pins.pending.length,18);assert.equal(new Set(pins.pending).size,18);
+ const pending=new Set(pins.pending),prior=rows.filter(r=>!pending.has(r.id)),selected=rows.filter(r=>pending.has(r.id));
+ assert.equal(prior.length,33);assert.equal(selected.reduce((n,r)=>n+r.pages,0),140);
+ assert.deepEqual(Array.from({length:6},(_,s)=>selected.filter((_,i)=>i%6===s).length),[3,3,3,3,3,3]);
+});

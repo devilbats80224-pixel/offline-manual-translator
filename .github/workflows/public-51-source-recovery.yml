@@ -1,0 +1,116 @@
+name: Public 51 remaining source acquisition diagnostic
+on:
+  push:
+    branches: [review/public-51-source-recovery-5621]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-prior:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      prior_sha: ${{ steps.prior.outputs.prior_sha }}
+      package_sha: ${{ steps.prior.outputs.package_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Bind eight prior source receipts to same exact current producer and failed-only scope
+        id: prior
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')" = 5621f750203df21189115b9640481a06962d1673
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51400617577" | jq -e '.head_sha=="1df73a0b8de9c680673ab17afbc5668217312cb1" and .head_branch=="review/public-51-batch-proof-5621" and .status=="completed" and .conclusion=="failure" and .run_attempt==1' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51400617577/jobs?per_page=100" | jq -e '[.jobs[]|select(.id==158818705109 and .name=="prepare" and .conclusion=="success")]|length==1' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51316539350" | jq -e '.head_sha=="5621f750203df21189115b9640481a06962d1673" and .head_branch=="main" and .status=="completed" and .conclusion=="failure" and .run_attempt==3' >/dev/null
+          python3 - <<'PY'
+          import hashlib,io,json,os,pathlib,subprocess,zipfile
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          pins=json.load(open('test/public-51-recovery-pins.json'))
+          good=[];failed=[]
+          assert len(pins['artifacts'])==8 and {x['shard'] for x in pins['artifacts']}==set(range(8))
+          for a in pins['artifacts']:
+              data=subprocess.check_output(['gh','api',f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{a['artifact_id']}/zip"],timeout=20)
+              assert len(data)==a['archiveBytes'] and H(data)==a['archive_sha']
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                  assert sorted(z.namelist())==['receipt.json','receipt.sha256']
+                  raw=z.read('receipt.json');marker=z.read('receipt.sha256').decode().strip()
+              assert H(raw)==marker==a['raw_receipt_sha']
+              v=json.loads(raw)
+              assert v['schema']==1 and v['run']==pins['run'] and v['attempt']=='1' and v['shard']==a['shard'] and v['packageSha']==pins['packageSha']
+              good+=v['receipts'];failed+=v['failures']
+          assert len(good)==33 and len(failed)==18 and len({r['id'] for r in good+failed})==51 and sorted(r['id'] for r in failed)==pins['pending']
+          out=pathlib.Path(os.environ['RUNNER_TEMP'])/('public-51-prior-'+os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT'])
+          out.mkdir(mode=0o700)
+          raw=json.dumps({'run':pins['run'],'packageSha':pins['packageSha'],'receipts':good,'failures':failed},sort_keys=True,separators=(',',':')).encode()
+          target=out/'prior-receipts.json'
+          with target.open('xb') as f:f.write(raw)
+          assert H(target.read_bytes())==H(raw)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f"prior_path={target}\nprior_sha={H(raw)}\npackage_sha={pins['packageSha']}\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prior-verified
+          path: ${{ steps.prior.outputs.prior_path }}
+          retention-days: 1
+          if-no-files-found: error
+  remaining:
+    needs: verify-prior
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        shard: [0,1,2,3,4,5]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test test/public-51-batch-gate.test.mjs
+      - name: Only three of the verified eighteen pending public sources; one GET each
+        id: census
+        env:
+          PUBLIC_BATCH_RECOVERY: '1'
+          PUBLIC_BATCH_PACKAGE_SHA: ${{ needs.verify-prior.outputs.package_sha }}
+          PUBLIC_BATCH_SHARD: ${{ matrix.shard }}
+        run: node test/public-51-batch-run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.census.outputs.receipt_ready == 'true'
+        with:
+          name: public-51-recovery-${{ matrix.shard }}
+          path: ${{ steps.census.outputs.receipt_path }}
+          retention-days: 1
+          if-no-files-found: error
+  remaining-gate:
+    needs: [verify-prior,remaining]
+    if: always() && needs.verify-prior.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: prior-verified
+          path: prior-verified
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: public-51-recovery-*
+          path: recovery-shards
+      - name: Preserve previously verified 33 and report exact typed remaining sources
+        env:
+          PRIOR_RECEIPT_SHA: ${{ needs.verify-prior.outputs.prior_sha }}
+        run: node test/public-51-recovery-aggregate.mjs

@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "run": "51400617577",
+  "head": "1df73a0b8de9c680673ab17afbc5668217312cb1",
+  "producerRun": "51316539350",
+  "producerOutcome": "failure",
+  "producerSha": "fa9cdddb74c9fb9410d4c2683367a7adf1ebe7a69b1772fd56283913a564eac9",
+  "packageSha": "69dc724992a88d6b2675bcf08fbe662792519e5c40b99580eb50bf68760e0afc",
+  "pending": [
+    "amat-p5000-rit-teos",
+    "foamtec-02",
+    "foamtec-04",
+    "foamtec-07",
+    "foamtec-10",
+    "foamtec-12",
+    "foamtec-15",
+    "foamtec-18",
+    "foamtec-20",
+    "foamtec-23",
+    "foamtec-26",
+    "foamtec-28",
+    "foamtec-31",
+    "foamtec-34",
+    "kla-arizona-p15",
+    "rit-asml",
+    "tel-oxs-appnote",
+    "tel-rie-pc"
+  ],
+  "artifacts": [
+    {
+      "archive_sha": "d3257dcb2995b44162331999e43302e3fdf5a5f37228392b21684018b2544326",
+      "artifact_id": 17689309786,
+      "raw_receipt_sha": "87065a4f40ad076afba31e5a6df3114c8511c1becbac26dae41d4803199dd942",
+      "shard": 0,
+      "archiveBytes": 3368
+    },
+    {
+      "archive_sha": "f0515f4e8f7c15b21db773484931d42b54e10afe61edcae600204e253fda385f",
+      "artifact_id": 17690757925,
+      "raw_receipt_sha": "aeca8d9f16268c4307c13c1288918561aae0540849ba09a677c33a82218c5dcc",
+      "shard": 1,
+      "archiveBytes": 1088
+    },
+    {
+      "archive_sha": "c947d3cf5c26b245f8e05ffe8bda8a7482e08facd0fa789f9a64986fc709b393",
+      "artifact_id": 17691886569,
+      "raw_receipt_sha": "0a381e1b23cf81dd912e8a65949381bdbfdfe50f0e423650ac2ba63d14590633",
+      "shard": 2,
+      "archiveBytes": 3847
+    },
+    {
+      "archive_sha": "40e40ea306123fb2745e69a663f574046189896e80c95e8fd48d6de07fd259b1",
+      "artifact_id": 17692395302,
+      "raw_receipt_sha": "b04ffab38a6b2790234759c7e00d29c895b77ed8c45829520b7c1245a8048dfd",
+      "shard": 3,
+      "archiveBytes": 857
+    },
+    {
+      "archive_sha": "35138a322ae77272e71d3b454948c6f8964a2b50915b27d5eed79e7514d9810e",
+      "artifact_id": 17691686870,
+      "raw_receipt_sha": "68141da90a7e66a30c0f8087f4d9014e0156788d1e4e29864c3eaf538358b723",
+      "shard": 4,
+      "archiveBytes": 2489
+    },
+    {
+      "archive_sha": "22d994fabe4913a70e96af16d9357f9d9e48c014da549a3008ebd9512f11ff52",
+      "artifact_id": 17691203360,
+      "raw_receipt_sha": "136992c3c21ad763363a7433600a20f4b22707c5ad3ebd3e524191156d55d137",
+      "shard": 5,
+      "archiveBytes": 2842
+    },
+    {
+      "archive_sha": "55e6e66741b094d699bf86be7db1492c7a97299fe19be1aa90e2fa80f7864b39",
+      "artifact_id": 17692050313,
+      "raw_receipt_sha": "27405f1746fb7a0c4db698d8de220ee16b1d7ab4351b90755607a4944852bf05",
+      "shard": 6,
+      "archiveBytes": 1079
+    },
+    {
+      "archive_sha": "8e8529d73e0cc1c3bb3b5310d0b62f48388d4ef6fae5e1c80cf4f6eb1deb3c6a",
+      "artifact_id": 17690328734,
+      "raw_receipt_sha": "169dfe7c5ca163cbc8eace5adffc5aaf10a37844bbd0be22f0b68d40aa60c3b2",
+      "shard": 7,
+      "archiveBytes": 3214
+    }
+  ]
+}
