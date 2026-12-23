@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {sha,findSourceGroup,proveTarget,projectBox,classifyDraft} from './public-source-group-proof.mjs';
+import {sha,findSourceGroup,proveTarget,projectBox,classifyDraft,orientIndependentPage} from './public-source-group-proof.mjs';
 const item=(text,x,w)=>({text,box:[x,20,w,12]});
 const target={sourceSHA:sha('Whole label'),sourceLength:11,kind:'exact-full-native-reading-group'};
 const box=[10,20,58,12], grouped=[[item('Whole',10,25),item('label',38,30)]], combined=[[item('Whole label',10,58)]];
@@ -27,4 +27,26 @@ test('disconnected same-y columns cannot supply whole-line context',()=>{
  const line=[[item('label',10,30),item('foreign-column',100,65)]];
  const proof=proveTarget(line,line,short,[10,20,30,12]);
  assert.equal(proof.candidateText,null);
+});
+
+
+test('asymmetric display anchor: 0/90/180/270 raw headers, never double-rotate',()=>{
+ const raw=[0,0,612,792],examples=[
+  [0,612,792,(x,y)=>[x,792-y],[10,760,58,12]],
+  [90,792,612,(x,y)=>[y,x],[20,10,12,58]],
+  [180,612,792,(x,y)=>[612-x,y],[544,20,58,12]],
+  [270,792,612,(x,y)=>[792-y,612-x],[580,724,12,58]],
+ ];
+ for(const [rotation,width,height,convertToViewportPoint,rawBox] of examples){
+  const view={width,height,rotation,convertToViewportPoint},pin={...target,id:'t',rawBox};
+  assert.deepEqual(projectBox(rawBox,view),box);
+  const proof=orientIndependentPage({width:612,height:792,lines:combined},combined,view,raw,[pin]);
+  assert.equal(proof.orientation,'display-coordinates');assert.equal(proof.header,'unrotated');assert.deepEqual(proof.matched,['t']);
+ }
+ const view={width:792,height:612,convertToViewportPoint:(x,y)=>[y,x]},pin={...target,id:'t',rawBox:[20,10,12,58]};
+ const rawWords=[[{text:'Whole label',box:[20,724,12,58]}]];
+ assert.equal(orientIndependentPage({width:612,height:792,lines:rawWords},combined,view,raw,[pin]).lines,null);
+ assert.equal(orientIndependentPage({width:100,height:100,lines:combined},combined,view,raw,[pin]).orientation,'header-mismatch');
+ const wrong=orientIndependentPage({width:612,height:792,lines:[[item('Foreign label',10,58)]]},combined,view,raw,[pin]);
+ assert.equal(wrong.orientation,'no-exact-anchor');assert.equal(wrong.lines,null);
 });

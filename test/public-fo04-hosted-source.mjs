@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
-import {sha,projectBox,proveTarget,classifyDraft} from './public-source-group-proof.mjs';
+import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage} from './public-source-group-proof.mjs';
 const pins=JSON.parse(await readFile(new URL('./public-fo04-hosted-pins.json',import.meta.url)));
 const expected='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const modelManifest=JSON.parse(await readFile(new URL('../assets.sha256.json',import.meta.url)));
@@ -63,11 +63,13 @@ try{
   stage='poppler-bbox-extraction';const proc=spawnSync('python3',[fileURLToPath(new URL('./public-source-poppler-bbox.py',import.meta.url)),String(pageNumber)],{input:bytes,maxBuffer:2*1024*1024,timeout:25000});
   if(proc.status!==0)throw Error('independent bbox unavailable');
   stage='poppler-bbox-decoding';const independent=JSON.parse(proc.stdout);
-  stage='independent-page-geometry';if(Math.abs(independent.width-viewport.width)>.5||Math.abs(independent.height-viewport.height)>.5){
-   console.error(JSON.stringify({stage,page:pageNumber,expected:{width:viewport.width,height:viewport.height},actual:{width:independent.width,height:independent.height}}));throw Error('independent page geometry mismatch');}
+  stage='independent-page-geometry';
+  const targets=pins.targets.filter(t=>t.page===pageNumber);
+  const oriented=orientIndependentPage(independent,primary,viewport,page.view,targets);
+  console.log(JSON.stringify({stage,page:pageNumber,rotation:page.rotate,expected:{width:viewport.width,height:viewport.height},actual:{width:independent.width,height:independent.height},orientation:oriented.orientation,header:oriented.header,matched:oriented.matched}));
   stage='independent-target-source-group';
-  for(const t of pins.targets.filter(t=>t.page===pageNumber)){
-   const proof=proveTarget(primary,independent.lines,t,projectBox(t.rawBox,viewport));
+  for(const t of targets){
+   const proof=oriented.lines?proveTarget(primary,oriented.lines,t,projectBox(t.rawBox,viewport)):null;
    if(proof){matched++;if(proof.candidateText)candidates.push({id:t.id,...proof});}
    console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA}));
   }

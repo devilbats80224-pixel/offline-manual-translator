@@ -70,3 +70,19 @@ export function classifyDraft(text,source){
  if(JSON.stringify(source.match(/\d+(?:\.\d+)?/gu)??[])!==JSON.stringify(text.match(/\d+(?:\.\d+)?/gu)??[]))return 'numeric-mismatch';
  return 'candidate-only';
 }
+
+// Poppler's printDocBBox writes unrotated media/crop dimensions, then
+// displayPage renders text with the page rotation. Its words use display
+// coordinates; do not rotate them again. Require exact independently bound
+// anchors before selecting this convention, not a per-target transform guess.
+export function orientIndependentPage(independent,primary,viewport,rawView,targets){
+ const [x0,y0,x1,y1]=rawView,rawW=x1-x0,rawH=y1-y0;
+ const same=(w,h)=>Math.abs(independent.width-w)<=.5&&Math.abs(independent.height-h)<=.5;
+ const rawHeader=same(rawW,rawH),displayHeader=same(viewport.width,viewport.height);
+ if(!rawHeader&&!displayHeader)return {orientation:'header-mismatch',lines:null,matched:[]};
+ const within=box=>boxOK(box)&&box[0]>=-.5&&box[1]>=-.5&&box[0]+box[2]<=viewport.width+.5&&box[1]+box[3]<=viewport.height+.5;
+ if(!independent.lines.every(line=>line.every(i=>within(i.box))))return {orientation:'display-bounds-mismatch',lines:null,matched:[]};
+ const matched=targets.filter(t=>proveTarget(primary,independent.lines,t,projectBox(t.rawBox,viewport))).map(t=>t.id);
+ return {orientation:matched.length?'display-coordinates':'no-exact-anchor',lines:matched.length?independent.lines:null,
+  header:rawHeader?'unrotated':'display',matched};
+}
