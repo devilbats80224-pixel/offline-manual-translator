@@ -1,10 +1,12 @@
 import {allowParallelNativeOwnership,nativeOwnershipChildReady} from './pdf-native-ownership-parallel.mjs';
 import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
+import {lowCoreCaptionScope} from './publisher-fo04-caption-context.mjs';
 
 // Scope only the opportunistic byte-free preparation, not the existing
 // authenticated review path. Recheck selection at the delayed invocation.
 export function bindNativeWorkerPreparation(producer,isSelected){
  const review=input=>producer(input);
+ if(producer.lowCoreOnly)review.lowCoreOnly=true;
  if(typeof producer.prepare==='function')review.prepare=renew=>isSelected()===true&&producer.prepare(renew);
  return review;
 }
@@ -67,27 +69,50 @@ export function allowsNativePdfWorkerCores({cores,memory,fine,mobile,scoped}){
  return cores>=4||(cores===3&&memory>=8&&fine===true&&mobile===false&&scoped===true);
 }
 
+// This does not relax the normal worker admission. It is a separate
+// bounded explicit-save route for complete independently reviewed caption
+// scopes on an actual two-core browser with measured heap margin.
+export function lowCoreNativeSaveCapacity({cores,memory,mobile,heapUsed,heapLimit}={}){
+ return cores===2&&Number.isFinite(memory)&&memory>=8&&mobile===false&&Number.isFinite(heapUsed)&&heapUsed>=0&&Number.isFinite(heapLimit)&&
+  heapLimit-heapUsed>=128*1024*1024&&heapUsed<=heapLimit*.75;
+}
+export function createLowCoreSaveSignal(upstream){
+ const controller=new AbortController(),abort=()=>controller.abort();
+ upstream?.addEventListener('abort',abort,{once:true});
+ if(upstream?.aborted)abort();
+ return {controller,dispose(){upstream?.removeEventListener('abort',abort);abort();}};
+}
+export function lowCoreNativeSaveRequest(input){
+ if(input?.lowCoreExplicitSave!==true||input.directPreview===true||input.fractionalPreview===true||
+    !(input.signal instanceof AbortSignal)||input.signal.aborted||typeof input.lowCoreIdle!=='function'||input.lowCoreIdle()!==true||
+    !(input.source instanceof Uint8Array)||input.source.length>2*1024*1024||
+    input.publicCaptionOriginal&&(!(input.publicCaptionOriginal instanceof Uint8Array)||input.publicCaptionOriginal.length>2*1024*1024||
+      input.publicCaptionOriginal.length+input.source.length>4*1024*1024)||input.contextualEdition!==undefined||input.contextualOriginal!==undefined)return false;
+ const page=input.scopedPage,expected=lowCoreCaptionScope(input.publicCaptionEdition,page?.pageNumber);
+ if(!expected||page.displayRotation!==90||!Array.isArray(page.rows)||page.rows.length!==expected.length||page.rows.length>6)return false;
+ return expected.every(({source,target})=>page.rows.filter(r=>r?.kind==='display'&&r.original===source&&r.localized===target&&r.current===target).length===1);
+}
 export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
  const mobile=()=>navigator.userAgentData?.mobile===true||/Android|iPad|iPhone|Mobile/iu.test(navigator.userAgent??'')||
   navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
  const ios=()=>/iPad|iPhone/iu.test(navigator.userAgent??'')||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
- const eligible=({scopedPage}={})=>{
-  return globalThis.isSecureContext===true&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&
-   typeof MessageChannel==='function'&&typeof Blob==='function'&&typeof URL.createObjectURL==='function'&&
-   !!globalThis.crypto?.subtle&&allowsNativePdfWorkerCores({
-    cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,
-    fine:globalThis.matchMedia?.('(pointer: fine)').matches,mobile:mobile(),scoped:!!scopedPage,
-   })&&
-   (navigator.deviceMemory===undefined||navigator.deviceMemory>=8)&&(!mobile()||opaqueMobileReview===true&&ios());
- };
- if(!eligible({scopedPage:true}))return null;
- const worker=useNativePdfWorker({version,deadline:9000,prepareFor:mobile()?0:15_000,available:()=>eligible({scopedPage:true}),
+ const base=()=>globalThis.isSecureContext===true&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&
+   typeof MessageChannel==='function'&&typeof Blob==='function'&&typeof URL.createObjectURL==='function'&&!!globalThis.crypto?.subtle;
+ const eligible=({scopedPage}={})=>base()&&allowsNativePdfWorkerCores({
+   cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,
+   fine:globalThis.matchMedia?.('(pointer: fine)').matches,mobile:mobile(),scoped:!!scopedPage,
+  })&&(navigator.deviceMemory===undefined||navigator.deviceMemory>=8)&&(!mobile()||opaqueMobileReview===true&&ios());
+ const lowCapacity=()=>base()&&lowCoreNativeSaveCapacity({cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,mobile:mobile(),
+   heapUsed:globalThis.performance?.memory?.usedJSHeapSize,heapLimit:globalThis.performance?.memory?.jsHeapSizeLimit});
+ const lowCoreOnly=!eligible({scopedPage:true})&&lowCapacity();
+ if(!eligible({scopedPage:true})&&!lowCoreOnly)return null;
+ const worker=useNativePdfWorker({version,deadline:9000,prepareFor:mobile()||lowCoreOnly?0:15_000,available:()=>eligible({scopedPage:true})||lowCoreOnly&&lowCapacity(),
   readBundle(build){
    const item=document.querySelector('script[data-native-pdf-worker]');
    return item?.dataset.nativePdfWorker===build?item.textContent:null;
   },
   spawn(script,warming){
-   const canParallel=()=>allowParallelNativeOwnership({scope:'ordinary-save',memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,
+   const canParallel=()=>!lowCoreOnly&&allowParallelNativeOwnership({scope:'ordinary-save',memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,
     pointer:globalThis.matchMedia?.('(pointer: fine)').matches?'fine':'other',mobile:mobile()});
    const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
    let worker;try{worker=new Worker(url);}catch{URL.revokeObjectURL(url);return nativePreviewWorkerStartFailed;}
@@ -130,11 +155,12 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
   }
  });
  const review=input=>{
-  if(!eligible(input)){worker.discardPrepared();return null;}
+  if(lowCoreOnly?!(lowCapacity()&&lowCoreNativeSaveRequest(input)):!eligible(input)){worker.discardPrepared();return null;}
   const opaque=!input.scopedPage&&opaqueMobileReview===true&&ios();
   return worker({...input,renderMode:opaque?'opaque':'standard',fractionalPreview:opaque&&input.fractionalPreview===true});
  };
- if(!mobile()){
+ if(lowCoreOnly)review.lowCoreOnly=true;
+ if(!mobile()&&!lowCoreOnly){
   const discard=()=>worker.discardPrepared();
   globalThis.addEventListener('pagehide',discard);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')discard();});

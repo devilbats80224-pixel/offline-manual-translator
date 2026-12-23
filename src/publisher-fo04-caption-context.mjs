@@ -14,6 +14,17 @@ const groups=[
 const normalize=s=>s.trim().replace(/\s+/gu,' ');
 const domainEquipment=/\b(?:AMAT|Applied Materials|LAM|TEL|Centura|etch chamber|vacuum chamber|PVD|CVD)\b/iu;
 const domainMaintenance=/\b(?:PM technique|preventive maintenance|equipment maintenance|wet clean(?:ing)?|ScrubPAD|Foamtec)\b/iu;
+// A low-resource request can use only a complete independently reviewed
+// source-bound visible group, never an arbitrary subset or any unproved
+// edition. Add future exact scoped evidence to this registry, not a CPU exception.
+export function lowCoreCaptionPages(edition){
+ return edition===fo04PublicEdition?[...new Set(groups.map(g=>g.page))]:[];
+}
+export function lowCoreCaptionScope(edition,page){
+ if(!lowCoreCaptionPages(edition).includes(page))return null;
+ const rows=groups.filter(g=>g.page===page).flatMap(g=>g.source.map((source,i)=>({source,target:g.parts[i]}))).filter(r=>/\p{Script=Han}/u.test(r.target));
+ return rows.length?rows:null;
+}
 export function fo04CaptionEditionCandidate(source,page){
  return typeof source==='string'&&groups.some(g=>g.page===page&&(g.source.includes(normalize(source))||normalize(source)===g.source.join(' ')));
 }

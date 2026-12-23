@@ -4,6 +4,7 @@ import {once} from 'node:events';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '@playwright/test';
+import {openAdvanced} from './open-advanced.mjs';
 import {createCanvas as canvas} from '@napi-rs/canvas';
 import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
@@ -69,9 +70,17 @@ try{
  require(await page.locator('script[data-native-pdf-worker]').count()===1,'worker bundle');
  stage='ordinary local file chooser';await page.locator('#public-auto').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});await page.locator('#file').setInputFiles({name:'Public-publisher-fixture.pdf',mimeType:'application/pdf',buffer:input});
  await page.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:125000});
+ const caps=await page.evaluate(()=>({cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory??null,fine:matchMedia('(pointer:fine)').matches,heapUsed:performance.memory?.usedJSHeapSize??null,heapLimit:performance.memory?.jsHeapSizeLimit??null}));
+ console.log(JSON.stringify({stage:'actual ordinary Save capacity',caps}));
  stage='ordinary Save';const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);
  let output;try{output=await readFile(await download.path());}finally{await download.delete();}
  require(hash(output)!==digest&&outward===0,'distinct offline output');
+ stage='ordinary Save native receipt';const button=await openAdvanced(page,'layout-report'),[reportFile]=await Promise.all([page.waitForEvent('download',{timeout:4000}),button.click({timeout:4000})]);
+ try{const raw=await readFile(await reportFile.path());require(raw.length<2*1024*1024,'bounded layout receipt');const report=JSON.parse(raw),rows=Array.isArray(report)?report:report.layout;require(Array.isArray(rows),'layout receipt rows');
+  const trace=rows.find(x=>x.kind==='native-display-boundary'),code=x=>typeof x==='string'&&/^[a-z-]{1,64}$/u.test(x)?x:undefined,small=x=>Number.isSafeInteger(x)&&x>=0&&x<=2000?x:undefined;
+  console.log(JSON.stringify({stage,planner:code(trace?.stage),provedPages:small(trace?.provedPages),unresolved:small(trace?.unresolved),fallback:trace?.fallback===true,host:code(trace?.host?.stage),pages:trace?.pages?.slice(0,12).map(r=>({page:small(r.page),candidates:small(r.candidates),matched:small(r.matched),verified:small(r.verified),stage:code(r.stage),workerStage:code(r.workerStage)}))??[]}));
+  require(trace?.fallback!==true&&trace?.host?.stage==='host-reproof-verified'&&pages.every(g=>trace?.pages?.some(r=>r.page===g.p&&r.stage==='worker-verified'&&r.verified===cases.filter(c=>c.p===g.p&&!c.exempt).length)),'actual all three source worker and host native proofs');
+ }finally{await reportFile.delete();}
  stage='ordinary Save independent reopen';for(const p of pages.map(g=>g.p)){
   pageNumber=p;const old=await read(input,p),next=await read(output,p);for(const c of cases.filter(c=>c.p===p))checkNative(old,next,c);
   require(await verifyDisplayNativeProtectedPixels({candidate:chain,output,pageNumber:p,scopes:directScopes.get(p),open,createCanvas}),'actual downloaded protected source/target/neighbor pixels');

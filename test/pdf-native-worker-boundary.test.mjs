@@ -419,3 +419,33 @@ test('hidden or stale readiness refusal does not consume the exact later visible
  assert.equal(offers.ready(),false);
  assert.deepEqual([births,posts],[1,0]);
 });
+
+test('actual two-core serial Save is a distinct complete exact-source route, not normal worker admission',async()=>{
+ const {allowsNativePdfWorkerCores,lowCoreNativeSaveCapacity,lowCoreNativeSaveRequest}=await import('../src/pdf-native-browser-worker-client.mjs');
+ const {lowCoreCaptionPages,lowCoreCaptionScope,fo04PublicEdition}=await import('../src/publisher-fo04-caption-context.mjs');
+ const cap={cores:2,memory:8,mobile:false,heapUsed:256*1024*1024,heapLimit:1024*1024*1024};
+ assert.equal(allowsNativePdfWorkerCores({...cap,fine:true,scoped:true}),false);
+ assert.equal(lowCoreNativeSaveCapacity(cap),true);
+ for(const x of [{cores:1},{cores:3},{mobile:true},{memory:4},{memory:undefined},{heapLimit:undefined},{heapUsed:900*1024*1024}])
+  assert.equal(lowCoreNativeSaveCapacity({...cap,...x}),false);
+ assert.deepEqual(lowCoreCaptionPages(fo04PublicEdition),[4,7,10]);
+ assert.deepEqual(lowCoreCaptionPages('e'.repeat(64)),[]);
+ assert.deepEqual([4,7,10].map(p=>lowCoreCaptionScope(fo04PublicEdition,p).length),[2,3,5]);
+ const controller=new AbortController(),make=p=>({source:bytes,signal:controller.signal,lowCoreIdle:()=>true,lowCoreExplicitSave:true,
+  publicCaptionEdition:fo04PublicEdition,scopedPage:{pageNumber:p,displayRotation:90,rows:lowCoreCaptionScope(fo04PublicEdition,p).map(({source,target})=>({kind:'display',original:source,localized:target,current:target}))}});
+ for(const p of [4,7,10])assert.equal(lowCoreNativeSaveRequest(make(p)),true);
+ for(const x of [{lowCoreExplicitSave:false},{lowCoreIdle:()=>false},{signal:undefined},{directPreview:true},{fractionalPreview:true},{publicCaptionEdition:'e'.repeat(64)},{contextualEdition:fo04PublicEdition},{source:new Uint8Array(2*1024*1024+1)},{publicCaptionOriginal:new Uint8Array(2*1024*1024+1)}])
+  assert.equal(lowCoreNativeSaveRequest({...make(4),...x}),false);
+ const partial=make(4);partial.scopedPage.rows.pop();assert.equal(lowCoreNativeSaveRequest(partial),false);
+ const duplicate=make(4);duplicate.scopedPage.rows[1]=duplicate.scopedPage.rows[0];assert.equal(lowCoreNativeSaveRequest(duplicate),false);
+ const foreign=make(4);foreign.scopedPage.rows[0].localized='錯誤';assert.equal(lowCoreNativeSaveRequest(foreign),false);
+ const protection=make(4);protection.scopedPage.rows[0].current='錯誤';assert.equal(lowCoreNativeSaveRequest(protection),false);
+ controller.abort();assert.equal(lowCoreNativeSaveRequest(make(4)),false);
+});
+
+test('low-core Save operation preserves an already aborted or racing upstream signal',async()=>{
+ const {createLowCoreSaveSignal}=await import('../src/pdf-native-browser-worker-client.mjs');
+ const before=new AbortController();before.abort();const prior=createLowCoreSaveSignal(before.signal);assert.equal(prior.controller.signal.aborted,true);prior.dispose();
+ const racing=new AbortController(),active=createLowCoreSaveSignal(racing.signal);assert.equal(active.controller.signal.aborted,false);racing.abort();assert.equal(active.controller.signal.aborted,true);active.dispose();
+ const source=new AbortController(),local=createLowCoreSaveSignal(source.signal);local.dispose();assert.equal(local.controller.signal.aborted,true);assert.equal(source.signal.aborted,false);
+});
