@@ -115,7 +115,7 @@ export function planRecoveredBomPaint(box,source,translation,items){
     !proof?.duplicateOperators?.every(x=>x.length>=2))return null;
  const zh={ScrubPAD:'研磨墊',ScrubBELT:'研磨帶',ScrubDISK:'研磨盤'}[m[4]];
  const name=m[4]+m[5],head='• ('+m[1]+') '+m[2]+' '+m[3]+' ';
- if(translation!==head+'號鑽石'+zh+'（Diamond '+name+'）')return null;
+ if(translation!==head+'Grit 鑽石'+zh+'（Diamond '+name+'）')return null;
  const owned=new Set(proof.sourceItemIndices);
  if(owned.size!==proof.sourceItemIndices.length)return null;
  const parts=[...owned].map(i=>items[i]);
@@ -154,7 +154,7 @@ export function planRecoveredBomPaint(box,source,translation,items){
   const w=isolated?.width??r.width;
   return blocks.some(b=>intersects(b,[x-.2,y-h*.22,x+w+.2,y+h*.90]));
  }))return null;
- return {body,cap,tail:'號鑽石'+zh+'（'+name+'）'};
+ return {body,cap,tail:'Grit 鑽石'+zh+'（'+name+'）'};
 }
 
 export function verifyBomPaintPixels(normal,clean,w,h,blocks){

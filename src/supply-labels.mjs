@@ -82,10 +82,10 @@ function canonicalListLabel(source,existing){
 // A self-contained counted maintenance supply row, not an inference from
 // a vendor's default catalog spec or a reference to a tooling procedure.
 function diamondScrubTipSupply(source){
- const m=source.trim().match(/^([•●]?\s*\(\d{1,4}\)\s+)([A-Z]{1,8}\d[A-Z0-9]*(?:-[A-Z0-9]+)*)\s+(\d{2,4})\s+grit\s+(Diamond)\s+(ScrubTIP[®™]?)$/iu);
+ const m=source.trim().match(/^([•●]?\s*\(\d{1,4}\)\s+)([A-Z]{1,8}\d[A-Z0-9]*(?:-[A-Z0-9]+)*)\s+(\d{2,4}\s+grit)\s+(Diamond)\s+(ScrubTIP[®™]?)$/iu);
  if(!m)return null;
  const [,prefix,sku,grade,material,brand]=m;
- const lead=prefix+sku+' '+grade+' 號鑽石研磨頭';
+ const lead=prefix+sku+' '+grade+' 鑽石研磨頭';
  return {full:lead+'（'+material+' '+brand+'）',compact:lead+'（'+brand+'）'};
 }
 export function resolveDiamondScrubTipSupply(source,reviewedCorrection=null){
@@ -787,13 +787,13 @@ export function readCleaningCaption(raw){
 export function preferredVerifiedDiamondRow(source,translated){
  const tip=diamondScrubTipSupply(source);
  if(tip)return translated===tip.full||translated===tip.compact?tip.compact:null;
- const m=source.trim().match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(\d+)\s+grit\s+diamond\s+(scrubpad|scrubbelt)([®™]?)$/iu);
+ const m=source.trim().match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(\d+\s+grit)\s+diamond\s+(scrubpad|scrubbelt)([®™]?)$/iu);
  if(!m)return null;
  const [,prefix,sku,grit,role,mark]=m;
  const name=role.toLowerCase()==='scrubpad'?'研磨墊':'研磨帶';
- const zh=grit+' 號鑽石'+name;
+ const zh=grit+' 鑽石'+name;
  const full=readSupplyLabel(source);
- const canonical=prefix+sku+' Diamond '+role+mark+' '+zh;
+ const canonical=prefix+sku+' Diamond '+role+mark+' '+grit.split(/\s+/u)[0]+' 號鑽石'+name;
  if(translated!==full&&translated!==canonical)return null;
  const brand=role.toLowerCase()==='scrubpad'?'ScrubPAD':'ScrubBELT';
  return prefix+sku+' '+zh+(mark?'（'+brand+mark+'）':'');

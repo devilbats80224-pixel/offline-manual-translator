@@ -86,7 +86,7 @@ test('real PDF intake owns just physically proven SKU fragments, not adjacent qu
  ]);
  assert.ok(d.sections[0].units.some(x=>x.text.includes('Neighbor count (3) XT110')));
  assert.ok(d.sections[0].units.some(x=>x.text.includes('Technical note stays below the consumables.')));
- for(const [u,name] of rows.map((u,i)=>[u,i===0?'840 號鑽石研磨盤':'960 號鑽石研磨墊'])){
+ for(const [u,name] of rows.map((u,i)=>[u,i===0?'840 Grit 鑽石研磨盤':'960 Grit 鑽石研磨墊'])){
   assert.equal(u.boxes.length,1);
   assert.equal(u.boxes[0].noOverlay,true,'reading proof alone never permits paint');
   assert.ok(u.boxes[0].proof.duplicateOperators.every(ops=>ops.length>=2));
@@ -152,12 +152,13 @@ test('native BOM paint admits only the descriptor gutter and an owned superscrip
  ];
  const box={x:30,y:100,w:244,h:13.5,recoveredBom:true,proof:{sourceItemIndices:[0,1,2,3],duplicateOperators:[[31,84],[54,99]]}};
  const source='• (1) XY930-L 840 Grit Diamond ScrubDISK®';
- const tr='• (1) XY930-L 840 號鑽石研磨盤（Diamond ScrubDISK®）';
+ const tr='• (1) XY930-L 840 Grit 鑽石研磨盤（Diamond ScrubDISK®）';
  const plan=planRecoveredBomPaint(box,source,tr,items);
  assert.ok(plan&&plan.body[0]>127.6&&plan.body[0]<131);
- assert.equal(plan.tail,'號鑽石研磨盤（ScrubDISK®）');
+ assert.equal(plan.tail,'Grit 鑽石研磨盤（ScrubDISK®）');
  assert.ok(plan.cap&&plan.cap[0]>266&&plan.cap[1]===plan.body[3]);
  assert.equal(planRecoveredBomPaint(box,source,tr.replace('840','960'),items),null);
+ assert.equal(planRecoveredBomPaint(box,source,tr.replace('840 Grit','840 號'),items),null);
  assert.equal(planRecoveredBomPaint(box,source,tr,[...items,{...items[4],transform:base(200,100)}]),null);
  assert.equal(planRecoveredBomPaint(box,source,tr,[...items,{...items[4],transform:base(269,108)}]),null);
  const w=32,h=20,clean=new Uint8ClampedArray(w*h*4).fill(255),before=clean.slice();
