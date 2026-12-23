@@ -7,7 +7,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
-import {prepareDisplayNativePageReplacement} from './pdf-native-display-replacement.mjs';
+import {prepareWorkerDisplayNativePageReplacement} from './pdf-native-display-replacement.mjs';
 import {prepareScopedNativePageReplacement} from './pdf-native-scoped-replacement.mjs';
 import {bindScopedSavePage} from './pdf-native-scoped-layout.mjs';
 import {boundedNativeWorkerRequest,boundedScopedSaveWorkerRequest} from './pdf-native-worker-boundary.mjs';
@@ -89,9 +89,9 @@ self.onmessage=async({data,ports})=>{
     }
    }finally{await task.destroy();}
    if(!targets)return miss();
-   const prepare=intent.displayRotation===undefined?prepareScopedNativePageReplacement:prepareDisplayNativePageReplacement;
+   const prepare=intent.displayRotation===undefined?prepareScopedNativePageReplacement:prepareWorkerDisplayNativePageReplacement;
    const result=await prepare({source:safe.source,sourceSha:safe.sourceSha,displayRotation:intent.displayRotation,
-    pageNumber:intent.pageNumber,targets,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}});
+    pageNumber:intent.pageNumber,targets,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,...(safe.publicCaptionEdition?{publicCaptionEdition:safe.publicCaptionEdition,publicCaptionOriginal:safe.publicCaptionOriginal,publicCaptionLinks:safe.publicCaptionLinks}:{}),onStage:stage=>{scopedStage=stage;}});
    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,
     finalSha:result.binding.sha,pageNumber:intent.pageNumber,...(intent.displayRotation!==undefined?{displayRotation:intent.displayRotation}:{}),scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);

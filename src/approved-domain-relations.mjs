@@ -21,6 +21,7 @@ import {readPublisherRepeatRelation} from './publisher-repeat-relations.mjs';
 import {readPublisherFinalWipeRelation} from './publisher-final-wipe-relations.mjs';
 import {readPublisherPrepRelation} from './publisher-prep-relations.mjs';
 import {readPublisherPmSummaryRelation} from './publisher-pm-summary-relations.mjs';
+import {readFo04CaptionContext} from './publisher-fo04-caption-context.mjs';
 import {readApprovedMaterialCaptionRelation} from './approved-material-caption-relations.mjs';
 import {readApprovedNativeCaptionRelation} from './approved-native-caption-relations.mjs';
 import {readRepeatedMaintenanceRelation} from './repeated-maintenance-relations.mjs';
@@ -108,6 +109,7 @@ export function withApprovedDomainTerms(source,terms,lines){
 }
 export function readApprovedDomainRelation(source,lines,context={}){
  if(typeof source!=='string')return null;
+ const fo04Caption=readFo04CaptionContext(source,lines,context);if(fo04Caption!==null)return fo04Caption;
  const home=renderRobotAxisHomeClearance(source);
  if(home)return context.documentScope==='fab:amat-p5000-chamber-a-teos'?home:null;
  const crossPage=readPublisherCrossPage(source,lines,context);if(crossPage!==null)return crossPage;

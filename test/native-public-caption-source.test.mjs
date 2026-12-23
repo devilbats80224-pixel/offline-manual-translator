@@ -1,0 +1,64 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
+import {PDFDocument,StandardFonts,degrees,PDFName,PDFString} from 'pdf-lib';
+import {fo04PublicEdition,publicCaptionChain} from '../src/publisher-fo04-caption-context.mjs';
+import {verifyPublicCaptionEdition} from '../src/native-public-caption-source.mjs';
+import {unchangedNativeSourcePage,unchangedNativeSourcePages} from '../src/native-contextual-worker-proof.mjs';
+import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient} from '../src/pdf-native-worker-boundary.mjs';
+const sha=b=>createHash('sha256').update(b).digest('hex');
+async function fixture(count=2){const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
+ for(let i=0;i<count;i++){const p=doc.addPage([612,792]);p.setRotation(degrees(90));p.drawText('Synthetic page '+i,{x:50,y:100,size:18,font,rotate:degrees(90)});}
+ return doc.save({useObjectStreams:false});}
+async function changed(bytes,page){const doc=await PDFDocument.load(bytes,{updateMetadata:false}),font=await doc.embedFont(StandardFonts.Helvetica);doc.getPage(page).drawText('changed',{x:80,y:150,size:18,font});return doc.save({useObjectStreams:false});}
+test('shared exact raw page/resource comparison permits changed prior page but rejects changed current and foreign catalog',async()=>{
+ const original=await fixture(),prior=await changed(original,0),current=await changed(original,1);
+ assert.equal(await unchangedNativeSourcePage(original,prior,2),true);
+ assert.equal(await unchangedNativeSourcePages(original,prior,[1,2]),false);
+ assert.equal(await unchangedNativeSourcePages(original,prior,[2]),true);
+ assert.equal(await unchangedNativeSourcePage(original,current,2),false);
+ const foreign=await PDFDocument.load(original,{updateMetadata:false});foreign.catalog.set(PDFName.of('Lang'),PDFString.of('en'));
+ const foreignBytes=await foreign.save({useObjectStreams:false});assert.equal(await unchangedNativeSourcePage(original,foreignBytes,2),false);
+ let opened=0;
+ assert.equal(await verifyPublicCaptionEdition({source:foreignBytes,sourceSha:sha(foreignBytes),edition:fo04PublicEdition,pageNumber:4,open:()=>{opened++;throw Error('would open');}}),null);
+ assert.equal(await verifyPublicCaptionEdition({source:current,sourceSha:sha(current),original,edition:fo04PublicEdition,pageNumber:4,open:()=>{opened++;throw Error('would open');}}),null);
+ assert.equal(opened,0);
+});
+test('new optional worker public-caption witness is bounded, exact edition and required when chained',()=>{
+ const source=new TextEncoder().encode('%PDF-1.7\nfixture bytes'),version='a'.repeat(64),scopedPage={pageNumber:4,view:[0,0,612,792],displayRotation:90,rows:[{rowIndex:0,kind:'display',original:'cleaning',localized:'清潔',current:'清潔',boxes:[{x:50,y:100,w:50,h:18}]}]};
+ const args={source,sourceSha:sha(source),scopedPage};
+ assert.ok(boundedScopedSaveWorkerRequest(args,version));
+ assert.equal(boundedScopedSaveWorkerRequest({...args,publicCaptionEdition:fo04PublicEdition},version),null);
+ assert.equal(boundedScopedSaveWorkerRequest({...args,publicCaptionEdition:'f'.repeat(64),publicCaptionOriginal:source},version),null);
+ assert.equal(boundedScopedSaveWorkerRequest({...args,publicCaptionOriginal:source},version),null);
+ assert.equal(boundedScopedSaveWorkerRequest({...args,publicCaptionEdition:fo04PublicEdition,publicCaptionOriginal:source},version),null);
+ const links=[{sourceSha:fo04PublicEdition,finalSha:sha(source),pageNumber:1}];
+ assert.ok(boundedScopedSaveWorkerRequest({...args,publicCaptionEdition:fo04PublicEdition,publicCaptionOriginal:source,publicCaptionLinks:links},version));
+ assert.equal(publicCaptionChain([{...links[0],pageNumber:4}],sha(source),4),null);
+ assert.equal(publicCaptionChain([{...links[0],sourceSha:'f'.repeat(64)}],sha(source),4),null);
+ assert.equal(boundedScopedSaveWorkerRequest({...args,publicCaptionEdition:fo04PublicEdition,publicCaptionOriginal:source,scopedPage:{...scopedPage,pageNumber:5}},version),null);
+ assert.equal(boundedScopedSaveWorkerRequest({...args,sourceSha:fo04PublicEdition,publicCaptionEdition:fo04PublicEdition,publicCaptionOriginal:source},version),null);
+});
+
+test('only same-client same-save opaque prior receipt admits a chained protected edition request',async()=>{
+ const version='a'.repeat(64),bytes=new TextEncoder().encode('%PDF-1.7\nsource fixture'),out=new TextEncoder().encode('%PDF-1.7\noutput fixture'),latest=new TextEncoder().encode('%PDF-1.7\nlatest fixture');
+ const page=n=>({pageNumber:n,view:[0,0,612,792],displayRotation:90,rows:[{rowIndex:0,kind:'display',original:'cleaning',localized:'清潔',current:'清潔',boxes:[{x:50,y:100,w:50,h:18}]}]});
+ let posted=0,channel;
+ const make=()=>createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(r){posted++;const result=r.sourceSha===fo04PublicEdition?out:latest;queueMicrotask(()=>channel.port1.onmessage({data:{kind:'scoped-reviewed',nonce:r.nonce,version,sourceSha:r.sourceSha,finalSha:sha(result),pageNumber:r.scopedPage.pageNumber,displayRotation:90,bytes:result,scopes:[[1,1,20,20]],proofs:[1,1.5].map(scale=>({scale,removed:[20],written:[20],finalDelta:[20]}))}}));}})});
+ const client=make(),signal=new AbortController().signal;
+ // Synthetic Worker only: the native Worker independently checks actual source digest.
+ const previous=await client({source:bytes,sourceSha:fo04PublicEdition,scopedPage:page(1),signal});assert.ok(previous);
+ const request={source:out,sourceSha:sha(out),publicCaptionEdition:fo04PublicEdition,publicCaptionOriginal:bytes,scopedPage:page(4),signal};
+ assert.equal(await client({...request,priorNativeReceipt:{...previous}}),null);
+ assert.equal(await make()({...request,priorNativeReceipt:previous}),null);
+ assert.equal(await client({...request,priorNativeReceipt:previous,signal:new AbortController().signal}),null);
+ assert.equal(await client({...request,priorNativeReceipt:previous,signal:undefined}),null);
+ assert.equal(await client({...request,priorNativeReceipt:previous,publicCaptionLinks:[{sourceSha:fo04PublicEdition,finalSha:sha(out),pageNumber:1}]}),null);
+ assert.equal(posted,1);assert.ok(await client({...request,priorNativeReceipt:previous}));assert.equal(posted,2);
+});
+
+test('foreign document with copied target and same eleven-page catalog cannot pass unchanged-other-page proof',async()=>{
+ const original=await fixture(11),prior=await changed(original,0),foreign=await changed(prior,7);
+ const expectedUnchanged=Array.from({length:11},(_,i)=>i+1).filter(n=>n!==1);
+ assert.equal(await unchangedNativeSourcePage(original,foreign,4),true); // old target-only proof false acceptance
+ assert.equal(await unchangedNativeSourcePages(original,prior,expectedUnchanged),true);
+ assert.equal(await unchangedNativeSourcePages(original,foreign,expectedUnchanged),false);
+});

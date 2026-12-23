@@ -1,0 +1,54 @@
+name: Public Fo04 batched caption visual candidate
+on:
+  push:
+    branches: [review/fo04-caption-original-edition-visual-1ae]
+  pull_request:
+    paths:
+      - ".github/workflows/public-fo04-caption-visual-review.yml"
+      - "src/publisher-fo04-caption-context.mjs"
+      - "src/native-public-caption-source.mjs"
+      - "test/public-fo04-caption-save-browser.mjs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual-review:
+    name: All independently reviewed Fo04 captions (original PDF Save)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Exact caption relation and original source custody regressions
+        run: node --test test/publisher-fo04-caption-context.test.mjs test/native-public-caption-source.test.mjs test/native-contextual-worker-proof.test.mjs test/pdf-native-worker-boundary.test.mjs
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Existing pinned candidate build
+        run: |
+          if [[ -z "$(fc-list ':lang=zh-tw' family)" ]]; then sudo apt-get install -y fonts-noto-cjk; fi
+          test -n "$(fc-list ':lang=zh-tw' family)"
+          bash scripts/fetch-model.sh
+          npm run build
+          npm run build -- --lite
+          (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
+          node scripts/verify-dist.mjs
+          npx playwright install --with-deps chromium
+      - name: Actual original public PDF native visible and ordinary Save proof
+        run: set -o pipefail; node test/public-fo04-caption-save-browser.mjs 2>&1 | tee fo04-visual.log
+      - name: Actual first failed stage or completed proof
+        if: always()
+        run: |
+          echo '## Original PDF batched visual candidate (no deployment)' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f fo04-visual.log ]]; then
+            echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
+            grep -E '^\{' fo04-visual.log | tail -20 >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          fi

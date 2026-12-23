@@ -1,9 +1,10 @@
+import {fo04PublicEdition,publicCaptionChain} from './publisher-fo04-caption-context.mjs';
 import {contextualSlotBinding} from './private-contextual-reviewed-batch.mjs';
 import {liveNativeReviewDeadline,matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 
-const scopedNoOpStages=new Set(['worker-request','source-page','source-layout-bind','typed-reading','source-omission','omission-source-seal','omission-source-resource','omission-native-transcript','omission-native-transcript-unavailable','omission-preexisting-render-mode','omission-scope-outside-page','omission-raw-native-slot-count','omission-source-glyph-group','omission-source-neighbor-in-scope','omission-search-source-offset','omission-raw-slot-probe','omission-raw-slot-probe-unbound','omission-numeric-omission','omission-native-readback-drift','omission-native-omission-proved','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof']);
+const scopedNoOpStages=new Set(['worker-request','source-page','source-layout-bind','public-source-edition','typed-reading','source-omission','omission-source-seal','omission-source-resource','omission-native-transcript','omission-native-transcript-unavailable','omission-preexisting-render-mode','omission-scope-outside-page','omission-raw-native-slot-count','omission-source-glyph-group','omission-source-neighbor-in-scope','omission-search-source-offset','omission-raw-slot-probe','omission-raw-slot-probe-unbound','omission-numeric-omission','omission-native-readback-drift','omission-native-omission-proved','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof']);
 const verifiedWorkerReplies=new WeakSet(),verifiedFractionalWires=new WeakMap(),workerProofOrigins=new WeakMap();
 export const nativeWorkerProofOrigin=receipt=>workerProofOrigins.get(receipt)??null;
 export const isNativeWorkerReceipt=value=>verifiedWorkerReplies.has(value);
@@ -26,7 +27,7 @@ function boundUnit(u){
  }
  return {text:u.text,boxes};
 }
-export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOriginal,contextualEdition,scopedPage,renderMode='standard',fractionalPreview=false}={},version){
+export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOriginal,contextualEdition,publicCaptionOriginal,publicCaptionEdition,publicCaptionLinks,scopedPage,renderMode='standard',fractionalPreview=false}={},version){
  if(renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!hash(sourceSha)||!pdf(source,maxSource)||
     !integer(scopedPage?.pageNumber,1,24)||!box(scopedPage?.view)||!Array.isArray(scopedPage?.rows)||
     !scopedPage.rows.length||scopedPage.rows.length>(scopedPage.displayRotation===undefined?4:192))return null;
@@ -35,6 +36,9 @@ export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOrigi
  if(display&&scopedPage.displayRotation!==0&&scopedPage.rows.some(r=>r.kind!=='display'))return null;
  const contextual=scopedPage.rows.some(r=>r.kind==='contextual');
  if(contextual&&(!display||scopedPage.displayRotation!==0||!hash(contextualEdition)||sourceSha!==contextualEdition&&!pdf(contextualOriginal,maxSource)||sourceSha===contextualEdition&&contextualOriginal!==undefined)||!contextual&&(contextualOriginal!==undefined||contextualEdition!==undefined))return null;
+ const publicCaption=publicCaptionEdition!==undefined;
+ if(publicCaption&&(!publicCaptionChain(publicCaptionLinks??[],sourceSha,scopedPage.pageNumber)||!display||scopedPage.displayRotation!==90||contextual||publicCaptionEdition!==fo04PublicEdition||![4,7,9,10].includes(scopedPage.pageNumber)||
+    (sourceSha===publicCaptionEdition?publicCaptionOriginal!==undefined:!pdf(publicCaptionOriginal,maxSource)||source.length+publicCaptionOriginal.length>maxSource))||!publicCaption&&(publicCaptionOriginal!==undefined||publicCaptionLinks!==undefined))return null;
  const rows=[];
  for(const t of scopedPage.rows){
   const contextualRow=t?.kind==='contextual',entry=contextualRow?t.contextualEntry:null,association=contextualRow?contextualSlotBinding(entry?.association,entry?.scope):null;
@@ -49,6 +53,7 @@ export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOrigi
    boxes:t.boxes.map(({x,y,w,h})=>({x,y,w,h})),...(contextualRow?{contextualEntry:{scope:entry.scope,source:entry.source,translation:entry.translation,association}}:{})});
  }
  return {source:source.slice(),sourceSha,version,renderMode,fractionalPreview,...(contextual?{contextualEdition,...(contextualOriginal?{contextualOriginal:contextualOriginal.slice()}:{})}:{}),
+  ...(publicCaption?{publicCaptionEdition,publicCaptionLinks:publicCaptionChain(publicCaptionLinks??[],sourceSha,scopedPage.pageNumber).links,...(publicCaptionOriginal?{publicCaptionOriginal:publicCaptionOriginal.slice()}:{})}:{}),
   scopedPage:{pageNumber:scopedPage.pageNumber,view:scopedPage.view.slice(),rows,...(display?{displayRotation:scopedPage.displayRotation}:{})}};
 }
 
@@ -115,7 +120,7 @@ function matchReply(data,request,nonce){
 export const nativePreviewWorkerStartFailed=Symbol("native preview worker start failed");
 
 export function createNativePdfWorkerClient({version,start,newChannel=()=>new MessageChannel(),deadline=9000,prepareFor=0}={}){
- let busy=false,prepared=null;
+ let busy=false,prepared=null;const captionReceipts=new WeakMap();
  const discardPrepared=()=>{
   const slot=prepared;if(!slot)return;
   prepared=null;clearTimeout(slot.timer);
@@ -152,7 +157,13 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
   const reportScoped=code=>{if(input?.scopedPage&&typeof input.onStage==='function')try{input.onStage(code);}catch{}};
   const signal=input?.signal,originRemaining=liveNativeReviewDeadline(signal);
   if(signal?.aborted||busy||typeof start!=='function'||!integer(deadline,1,12_000)||!globalThis.crypto?.subtle)return null;
-  let safe;try{safe=input?.scopedPage?boundedScopedSaveWorkerRequest(input,version):boundedNativeWorkerRequest(input,version);}catch{return null;}
+  let safe,captionLinks;
+  try{
+   const parent=captionReceipts.get(input?.priorNativeReceipt),root=signal instanceof AbortSignal?(input?.sourceSha===fo04PublicEdition?[]:parent?.signal===signal?parent?.links:undefined):undefined;
+   if(root&&publicCaptionChain(root,input.sourceSha,input.scopedPage?.pageNumber??input.plan?.pageNumber))captionLinks=root;
+   if(input?.publicCaptionLinks!==undefined||input?.publicCaptionEdition&&input.sourceSha!==fo04PublicEdition&&captionLinks===undefined)return null;
+   safe=input?.scopedPage?boundedScopedSaveWorkerRequest({...input,...(input.publicCaptionEdition?{publicCaptionLinks:captionLinks??[]}:{})},version):boundedNativeWorkerRequest(input,version);
+  }catch{return null;}
   if(!safe){reportScoped('request-admission');return null;}
   // Keep the same-origin host renderer identity solely in the private client
   // closure; functions and deadlines are never posted to the Worker.
@@ -209,6 +220,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
        const receipt=Object.freeze({sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
         proofs:Object.freeze(proofs),fractionalRequired:safe.fractionalPreview,read:()=>snapshot.slice()});
        verifiedWorkerReplies.add(receipt);
+       if(captionLinks)captionReceipts.set(receipt,{signal,links:[...captionLinks,{sourceSha:receipt.sourceSha,finalSha:receipt.finalSha,pageNumber:receipt.pageNumber}]});
        if(fractional){
         verifiedFractionalWires.set(receipt,fractional);
         if(recipeKey&&matchesNativeReviewDeadline(signal,originRemaining))workerProofOrigins.set(receipt,
@@ -218,7 +230,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       }catch{done(null);}
      };
      receive.start();
-     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[])]);
+     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[]),...(safe.publicCaptionOriginal?[safe.publicCaptionOriginal.buffer]:[])]);
     }catch{done(null);}
    });
   }finally{busy=false;}
