@@ -1,9 +1,11 @@
+import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {renderText,preserveInstruction} from '../src/core.mjs';
 import {pdfEmphasisPlan} from '../src/pdf-style.mjs';
 const label='Trace Display Options';
-const terms=new Map([[label.toLowerCase(),'曲線顯示選項']]);
+const approved=new Map([[label.toLowerCase(),'曲線顯示選項']]);
+const terms=resolveScopedLexicalTerms({defaults:new Map(),current:approved,approvedCurrent:approved}).terms;
 const source='6. Click on the “'+label+'” tab';
 const target='6. 點選「曲線顯示選項（'+label+'）」頁籤。';
 test('a named, known tab can be translated deterministically without bypassing operation safeguards',async()=>{

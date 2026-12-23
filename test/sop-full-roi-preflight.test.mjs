@@ -20,8 +20,11 @@ test('synthetic File capability follows verified SOP page into existing ROI sour
  const crop={width:200,height:100}, job={file,doc:{regionCanvas:async (got,b)=>{assert.equal(got,page);assert.equal(b,box);assert.equal(job.file,file);return crop;}}};
  const controls={'pdf-compare-page':{value:String(page)},'region-source':{},'region-translation':{},'region-status':{},'region-ocr':{},'region-repair-tools':{hidden:true}};
  let reads=0,closes=0;
- const ctx={__LITE__:false,compareJob:job,compareTicket:1,regionBusy:false,repairDraft:null,fullSopOffline:true,standaloneRegionSelection:null,clearCanonicalRegion(){},showCanonicalRegion(){throw Error('SOP explicit OCR is not the standalone visual mask');},$:k=>controls[k],setButtons(){},prepareEngine:async()=>true,openOCR:async()=>({recognize:async c=>{assert.equal(c,crop);reads++;return [{text:'Clean chamber',confidence:95}];},close:async()=>{closes++;}}),renderPatch:async(s,j)=>{assert.equal(s,'Clean chamber');assert.equal(j,job);return {translation:'清潔腔室'};}};
- await runInNewContext('async '+fn('recognizeRegion',"$('region-ocr').onclick")+'; recognizeRegion(box)',{...ctx,box});
+ const ctx={__LITE__:false,compareJob:job,compareTicket:1,regionBusy:false,lowCoreSaveOwner:null,repairDraft:null,fullSopOffline:true,standaloneRegionSelection:null,clearCanonicalRegion(){},showCanonicalRegion(){throw Error('SOP explicit OCR is not the standalone visual mask');},$:k=>controls[k],setButtons(){},prepareEngine:async()=>true,openOCR:async()=>({recognize:async c=>{assert.equal(c,crop);reads++;return [{text:'Clean chamber',confidence:95}];},close:async()=>{closes++;}}),renderPatch:async(s,j)=>{assert.equal(s,'Clean chamber');assert.equal(j,job);return {translation:'清潔腔室'};}};
+ const invoke='async '+fn('recognizeRegion',"$('region-ocr').onclick")+'; recognizeRegion(box)';
+ await runInNewContext(invoke,{...ctx,box,lowCoreSaveOwner:job});
+ assert.equal(reads,0);assert.equal(closes,0);assert.equal(crop.width,200);
+ await runInNewContext(invoke,{...ctx,box});
  assert.equal(controls['region-translation'].value,'清潔腔室');
  assert.equal(controls['region-repair-tools'].hidden,false);
  assert.equal(reads,1);assert.equal(closes,1);assert.equal(crop.width,0);

@@ -50,7 +50,7 @@ test('actual TEL counted bare-grade roles translate exactly without inventing a 
 });
 test('same-role source-equivalent approved meanings do not trigger false conflict',()=>{
  const catalogue=deriveConsumableTerms([{units:[{text:'HT1234 UltraSOLV Sponge'}]}]);
- const result=resolveScopedLexicalTerms({defaults:new Map(),current:new Map(),catalogue,reviewed:new Map([['ht1234','UltraSOLV 海綿墊']])});
+ const result=resolveScopedLexicalTerms({catalogueValidated:true,reviewedValidated:true,defaults:new Map(),current:new Map(),catalogue,reviewed:new Map([['ht1234','UltraSOLV 海綿墊']])});
  assert.equal(result.conflicts.size,0);assert.equal(scopedLexicalConflict('HT1234 UltraSOLV Sponge',result),null);assert.match(result.terms.get('ht1234'),/海綿/u);
 });
 test('local model sees exact source sentence and not discarded lookup; numeric/code mutation is rejected',async()=>{

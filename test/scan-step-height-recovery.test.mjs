@@ -6,7 +6,7 @@ import {readScanStepHeightContract,acceptsScanStepHeight,renderScanStepHeight} f
 const source="1. Once the scan recipe and position have been set, double-check to ensure that the scan path won't pass over any vertical steps higher than 440 μm (e.g., deep etch features).";
 const recordedPrimary="1. 掃描食譜和位置一旦確定,應進行重複檢查,以確保掃描路徑不會越過任何垂直步驟,高於440微米(例如深延特徵)。";
 const recordedProtected="QZXMNAB000CDXZQ. 掃描食譜和位置一旦確定,將進行重複檢查,以確保掃描路徑不會越過任何垂直步驟,而高於QZXMNAB0001CDXZQ(例如深延特性)。";
-test('marker-free step-height recovery protects exact printed unit, comparator, prohibition and example', async()=>{
+test('source-proven step-height recovery protects exact printed unit, comparator, prohibition and example without model input', async()=>{
  const calls=[];
  const t=await renderText(source,new Map(),s=>{
   calls.push(s);return /QZXMN/u.test(s)?recordedProtected:recordedPrimary;
@@ -16,7 +16,7 @@ test('marker-free step-height recovery protects exact printed unit, comparator, 
  assert.equal(t.review,true);
  assert.equal(t.caution,true);
  assert.equal(t.untranslated,false);
- assert.deepEqual(calls,[source],'one genuine primary call; do not send placeholder retry');
+ assert.deepEqual(calls,[],'exact reviewed source requires no speculative raw or placeholder inference');
 });
 test('new source wording and a different choice of number, symbol and step preserves the bound', async()=>{
  const input="A.4 After the measurement recipe and measurement position are configured, verify that the measurement path must not cross any vertical steps taller than 125.5µm.";

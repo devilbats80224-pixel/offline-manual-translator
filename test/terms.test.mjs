@@ -1,3 +1,4 @@
+import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {protect,restore,parseGlossary,splitLong,renderText,makeExport,draftSuffix,preserveInstruction} from '../src/core.mjs';
@@ -376,7 +377,7 @@ test('normal maintenance language reads the dampened material as the instrument,
  const x=await renderText('Using lightly dampened UltraSOLV® Sponge wipe Degas Heater (See Fig 7)',fab,noModel);
  assert.equal(x.text,'用稍微沾濕的無塵清潔海綿（UltraSOLV® Sponge）擦拭除氣加熱器（Degas Heater）（見圖 7）。');
  assert.equal(x.caution,true);
- const y=await renderText('Using a lightly dampened cleanroom wiper, wipe the chamber lid.',new Map([['cleanroom wiper','無塵擦拭布'],['chamber lid','腔室上蓋']]),noModel);
+ const y=await renderText('Using a lightly dampened cleanroom wiper, wipe the chamber lid.',resolveScopedLexicalTerms({defaults:new Map(),current:new Map([['cleanroom wiper','無塵擦拭布'],['chamber lid','腔室上蓋']]),approvedCurrent:new Map([['cleanroom wiper','無塵擦拭布'],['chamber lid','腔室上蓋']])}).terms,noModel);
  assert.equal(y.text,'用稍微沾濕的無塵擦拭布（cleanroom wiper）擦拭腔室上蓋（chamber lid）。');
 });
 
@@ -698,7 +699,7 @@ test('verified full consumable numbers reuse across pages and never match by pre
  const current=deriveConsumableTerms(sections(
   ['Known pairing: HT4536D 360 Grit Diamond ScrubPAD.','Use HT4536DW-1 360 Grit Diamond ScrubBELT on the tool.'],
   ['HT4536D','HT4536DW-1','HT4536DW-10']));
- const merged=new Map([...fab,...current]);
+ const merged=resolveScopedLexicalTerms({defaults:fab,current:fab,catalogue:current,catalogueValidated:true}).terms;
  const engine=async()=>{throw Error('Known full SKU should never call the model');};
  assert.match((await renderText('HT4536D',merged,engine)).text,/鑽石研磨墊.*HT4536D/u);
  assert.match((await renderText('HT4536DW-1',merged,engine)).text,/鑽石研磨帶.*HT4536DW-1/u);
@@ -744,7 +745,7 @@ test('the same verified SKU has a fixed full specification on all pages, and con
 test('verified consumable types and grit stay fixed on a bill-of-materials line without asking the model',async()=>{
  const {deriveConsumableTerms}=await import('../src/document-consumables.mjs');
  const source='• (1) HT4536D-10-1 Diamond ScrubPAD';
- const map=new Map([...fab,...deriveConsumableTerms([{units:[{text:'Foamtec International'},{text:source}]}])]);
+ const map=resolveScopedLexicalTerms({defaults:fab,current:fab,catalogue:deriveConsumableTerms([{units:[{text:'Foamtec International'},{text:source}]}]),catalogueValidated:true}).terms;
  const r=await renderText(source,map,()=>{throw Error('exact catalog row must not call the model');});
  assert.match(r.text,/HT4536D-10-1 360 號鑽石研磨墊/u);
 });

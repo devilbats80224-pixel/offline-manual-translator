@@ -83,31 +83,34 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
  // beside one standalone showText. No state admissibility can hide it.
  const between=new Set([ops.showText,ops.setCharSpacing,ops.setWordSpacing,ops.moveText].filter(Number.isInteger));
  const glyphText=n=>Array.isArray(args[n]?.[0])?args[n][0].map(v=>v?.unicode??'').join(''):null;
- let rawMatches=0;
+ // A blank-only glyph operation adjacent to a complete substantive slot
+ // is not a second source occurrence. Count unique substantive operation
+ // identities; true separate single/group duplicates still fail closed.
+ const rawMatches=new Set();
  for(let n=1;n<fn.length-1;n++){
   if(fn[n]!==ops.showText)continue;
-  const parts=[];
+  const parts=[],substantive=[];
   for(let j=n;j<Math.min(fn.length-1,n+13);j++){
    if(!between.has(fn[j]))break;
    if(fn[j]!==ops.showText)continue;
    const text=glyphText(j);if(text===null)break;
-   parts.push(text);if(parts.length>3)break;
-   if(parts.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source))rawMatches++;
+   parts.push(text);if(parts.length>3)break;if(text.trim())substantive.push(j);
+   if(substantive.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source))rawMatches.add(substantive.join(','));
   }
  }
- if(selected&&rawMatches!==0)return null;
+ if(selected&&rawMatches.size!==0)return null;
  // The actual paint stage removes every member together and proves the entire
  // source rectangle became blank while all outside pixels stayed unchanged.
  if(!selected&&!indices.length){
-  if(rawMatches!==1)return null;
+  if(rawMatches.size!==1)return null;
   const groups=[];
   const exact=raw=>raw?.length===6&&transform.every((v,i)=>Math.abs(v-raw[i])<.05);
   const exactState=state=>exact(state?.matrix)||Boolean(state?.fontSize&&exact(state.matrix.map((v,i)=>i<4?v*state.fontSize:v)));
   for(let n=1;n<fn.length-1;n++){
-   if(fn[n]!==ops.showText||!upright&&!resets.has(fn[n-1]))continue;
+   if(fn[n]!==ops.showText||!glyphText(n)?.trim()||!upright&&!resets.has(fn[n-1]))continue;
    const state=nativeLineMatrix(fn,args,ops,n,upright);
    if(!exactState(state))continue;
-   const parts=[],glyphOps=[];
+   const parts=[],glyphOps=[],substantive=[];
    for(let j=n;j<Math.min(fn.length-1,n+13);j++){
     if(!between.has(fn[j]))break;
     if(fn[j]===ops.showText){
@@ -118,9 +121,9 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
       const [xx,yy]=viewport.convertToViewportPoint(next.matrix[4],next.matrix[5]);
       if(Math.abs(yy-y)>=.1||xx<x-.1||xx>x+width*viewport.scale+.1)break;
      }
-     parts.push(text);glyphOps.push(j);
+     parts.push(text);glyphOps.push(j);if(text.trim())substantive.push(j);
      if(parts.length>3)break;
-     if(parts.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source)&&nextAllowed.has(fn[j+1]))
+     if(text.trim()&&substantive.length>=2&&rawMatches.has(substantive.join(','))&&(parts.join('').trim()===source||parts.join(' ').trim()===source)&&nextAllowed.has(fn[j+1]))
       groups.push({n,group:glyphOps.slice(),matched:true,legacy:false});
     }
    }

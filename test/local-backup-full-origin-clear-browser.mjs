@@ -9,12 +9,18 @@ import {chromium} from 'playwright';
 const token=randomUUID(),dir=await mkdtemp(join(tmpdir(),'paperflow-physical-fixture-'));
 const profile=await mkdtemp(join(tmpdir(),'paperflow-browser-fixture-'));
 const source=resolve('src');
+// Source-only synthetic disk adapter imports the exact production module
+// graph, including source-bound publisher edition names containing digits.
+// Continue refusing nested paths, traversal and every other extension.
+const sourceModulePath=/^\/src\/([a-z0-9-]+\.mjs)$/;
+for(const name of ['publisher-fo04-caption-context.mjs','publisher-fo10-recovery-context.mjs'])assert.equal(sourceModulePath.exec('/src/'+name)?.[1],name);
+for(const path of ['/src/../secret.mjs','/src/nested/file.mjs','/src/file.js','/src/file.mjs/'])assert.equal(sourceModulePath.test(path),false);
 const names=new Set(['paperflow-local-backup-v1.json','paperflow-data-a.v1.json','paperflow-data-b.v1.json']);
 const server=createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&u.pathname==='/')return res.writeHead(200,{'content-type':'text/html'}).end('<title>Synthetic full origin clear proof</title>');
-  const m=u.pathname.match(/^\/src\/([a-z-]+\.mjs)$/);
+  const m=u.pathname.match(sourceModulePath);
   if(m&&req.method==='GET')return res.writeHead(200,{'content-type':'text/javascript'}).end(await readFile(join(source,m[1])));
   const path=u.pathname.split('/'),name=path[4];
   if(path.length!==5||path[1]!==token||!['before','after'].includes(path[2])||path[3]!=='fixture'||!names.has(name))return res.writeHead(404).end();

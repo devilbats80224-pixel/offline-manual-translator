@@ -10,8 +10,8 @@ export function pickNormalNativeCandidate(sections,previewPage=null){
 }
 // Loading can only speculate on bundle evaluation, never mint a Save plan.
 export const canPrepareNormalNativeWorker=sections=>Boolean(pickCandidate(sections,null,true));
-function pickCandidate(sections,previewPage,sourceOnly){
- if(!Array.isArray(sections)||sections.length<1||sections.length>24)return null;
+function pickCandidate(sections,previewPage,sourceOnly,pageCount=sections?.length){
+ if(!Array.isArray(sections)||sections.length<1||sections.length>24||!Number.isSafeInteger(pageCount)||pageCount<1||pageCount>24)return null;
  const exact=[];
  for(const section of sections){
   if(previewPage!==null&&section.p!==previewPage)continue;
@@ -38,7 +38,7 @@ function pickCandidate(sections,previewPage,sourceOnly){
    if(!bounded(scope,view)||all.some(n=>n!==u&&(!Array.isArray(n.boxes)||
       n.boxes.some(v=>!box(v)||overlaps(scope,extent(v))))))continue;
    const [before,after]=localized.split(codes[0]);
-   exact.push({pageNumber:section.p,pageCount:sections.length,unit:{text:source,boxes:u.boxes.map(v=>({text:v.text,x:v.x,y:v.y,w:v.w,h:v.h}))},
+   exact.push({pageNumber:section.p,pageCount,unit:{text:source,boxes:u.boxes.map(v=>({text:v.text,x:v.x,y:v.y,w:v.w,h:v.h}))},
     source,localized,code:codes[0],scope,placement:{x:a.x,y:a.y,size:a.h*.94},
     segments:[{role:'body',text:before},{role:'markedSku',text:codes[0]},{role:'body',text:after}]});
   }
@@ -58,4 +58,43 @@ export function bindNormalNativeCandidate(candidate,marks){
  if(!Array.isArray(r)||r.length!==4||!r.every(Number.isFinite)||!bounded(r,candidate.scope)||
     r[2]-r[0]<10||r[3]-r[1]<=0||r[3]-r[1]>2||r[3]>candidate.placement.y)return null;
  return {...candidate,markedPath:m.pathIndex};
+}
+
+// Admission-only cache for this immutable source document. It stores no
+// renderer pixels, proof, mutable PDF.js operators or worker authority.
+// The normal Worker and independently reopened same-host proofs are mandatory.
+export function createNativeSourcePlanCache(){
+ const bound=new Map(),seen=new Set();
+ return Object.freeze({
+  capture(section,pageCount,readMarks){
+   const page=section?.p;
+   if(!Number.isSafeInteger(page)||page<1||page>pageCount||page>24||seen.has(page))return false;
+   seen.add(page);
+   try{
+    const candidate=pickCandidate([section],page,true,pageCount);
+    if(!candidate||typeof readMarks!=='function')return false;
+    const plan=bindNormalNativeCandidate(candidate,readMarks());
+    if(!plan)return false;
+    bound.set(page,{key:JSON.stringify(candidate),plan:structuredClone(plan)});
+    return true;
+   }catch{return false;}
+  },
+  read(candidate){
+   const entry=bound.get(candidate?.pageNumber);
+   try{return entry&&entry.key===JSON.stringify(candidate)?structuredClone(entry.plan):null;}catch{return null;}
+  }
+ });
+}
+
+// One shared source admission cache, additionally bound to the immutable
+// opened-document SHA for both the Worker and same-host paths.
+export function createNormalNativePrebinding(documentDigest){
+ const cache=createNativeSourcePlanCache();
+ return Object.freeze({
+  seal(section,pageCount,marks){return cache.capture(section,pageCount,()=>marks);},
+  async read(candidate,sourceSha){
+   if(typeof sourceSha!=='string'||!/^[a-f0-9]{64}$/u.test(sourceSha)||await documentDigest!==sourceSha)return null;
+   return cache.read(candidate);
+  }
+ });
 }

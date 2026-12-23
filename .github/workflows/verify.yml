@@ -379,7 +379,7 @@ jobs:
         id: mobile_contextual_pack
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && matrix.engine == 'webkit' }}
         timeout-minutes: 3
-        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit) 2>&1 | tee contextual-pack-mobile.log
+        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit && node test/private-semantic-contextual-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit semantic-only) 2>&1 | tee contextual-pack-mobile.log
       - name: Require every check assigned to this mobile lane
         if: always()
         id: mobile_required
@@ -538,7 +538,7 @@ jobs:
       - name: Verify exact reviewed context in standalone native Save and both SOP receivers
         run: |
           set -o pipefail
-          (node test/private-contextual-reviewed-packaged-browser.mjs && node test/sop-contextual-session-packaged-browser.mjs) 2>&1 | tee contextual-pack.log
+          (node test/private-contextual-reviewed-packaged-browser.mjs && node test/sop-contextual-session-packaged-browser.mjs && node test/private-semantic-contextual-packaged-browser.mjs && node test/sop-contextual-session-packaged-browser.mjs semantic-only) 2>&1 | tee contextual-pack.log
       - name: Report the first backup failure
         if: failure()
         run: |

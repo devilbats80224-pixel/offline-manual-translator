@@ -1,3 +1,5 @@
+import {verifyPublicCaptionEdition} from './native-public-caption-source.mjs';
+import {fo04PublicEdition,publicCaptionChain} from './publisher-fo04-caption-context.mjs';
 import {isVerifiedNativeContextualTarget} from './native-contextual-worker-proof.mjs';
 import {fenceDisplayScope,fenceJointDisplayScopes} from './display-neighbor-fence.mjs';
 // A display-oriented native replacement is staged locally only after typed
@@ -77,14 +79,27 @@ function carrierOwner(item,rows,rotation){
  }
  return owners.length===1?owners[0]:-1;
 }
-export async function prepareDisplayNativePageReplacement({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,createCanvas,signal,onStage}={}){
+const directCaptionChains=new WeakMap();
+export const prepareDisplayNativePageReplacement=args=>{const prior=directCaptionChains.get(args?.publicCaptionPrior);return prepareDisplayNativePageReplacementInternal(args,args?.signal instanceof AbortSignal&&prior?.signal===args.signal?prior.links:undefined);};
+// Only the dedicated Worker entry receives host-verified chain wire.
+export const prepareWorkerDisplayNativePageReplacement=args=>prepareDisplayNativePageReplacementInternal(args,args?.publicCaptionLinks);
+async function prepareDisplayNativePageReplacementInternal({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,createCanvas,signal,onStage,onDiagnostic,publicCaptionEdition,publicCaptionOriginal}={},captionLinks){
  if(!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024||
     !/^[a-f0-9]{64}$/u.test(sourceSha??'')||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
     ![0,90,180,270].includes(displayRotation)||!Array.isArray(targets)||!targets.length||targets.length>192||
     typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted)return null;
  const note=stage=>{try{onStage?.(stage);}catch{}};
+ const reject=(rowIndex,reason)=>{try{onDiagnostic?.({rowIndex,reason});}catch{}return null;};
  try{
   const sealed=source.slice();if(await hash(sealed)!==sourceSha)return null;
+  const edition=publicCaptionEdition??(sourceSha===fo04PublicEdition&&[4,7,9,10].includes(pageNumber)?sourceSha:null);
+  if(!edition&&publicCaptionOriginal!==undefined)return null;
+  let trustedEdition=null;
+  if(edition){
+   note('public-source-edition');
+   trustedEdition=await verifyPublicCaptionEdition({source:sealed,sourceSha,original:publicCaptionOriginal,edition,pageNumber,open,signal,chain:captionLinks,onDiagnostic:v=>{try{onDiagnostic?.({rowIndex:-1,...v});}catch{}}});
+   if(!trustedEdition)return null;
+  }
   note('typed-reading');
   let task,rows=[];
   try{
@@ -93,7 +108,7 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    const viewport=page.getViewport({scale:2}),list=await page.getOperatorList(),items=(await page.getTextContent()).items;
    if(list.fnArray.length>6000||items.length>1500)return null;
    const lines=items.filter(i=>typeof i.str==='string').map(i=>i.str);
-   for(const t of targets){
+   for(const [rowIndex,t] of targets.entries()){
     if(!t||typeof t.original!=='string'||typeof t.localized!=='string')return null;
     if(t.kind==='material'||t.kind==='caption'){
      const typed=displayRotation===0&&readScopedNativePlan({kind:t.kind,source:t.original,localized:t.localized});
@@ -105,27 +120,27 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
     if(t.kind==='contextual'){if(!isVerifiedNativeContextualTarget(t,{sourceSha,pageNumber})||displayRotation!==0)return null;}else{
     let calls=0;
     const reading=await renderText(t.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
-     {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines});
-    if(calls||reading.issue||reading.untranslated||flat(reading.text)!==flat(t.localized))return null;
+     {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines,documentDigest:trustedEdition,sourcePage:pageNumber});
+    if(calls||reading.issue||reading.untranslated||flat(reading.text)!==flat(t.localized))return reject(rowIndex,calls?'model-invoked':reading.issue?'reading-issue':reading.untranslated?'untranslated':'different-approved-text');
     }
     const frame=t.kind==='contextual'?nativeContextualDisplayFrame:nativeDisplayFrame;
     const bound=frame({source:t.original,target:t.localized,box:t.box,items,list,ops:OPS,viewport,rotation:displayRotation});
-    if(!bound)return null;
+    if(!bound)return reject(rowIndex,'native-frame-or-ink');
     const expanded=scopeFromFrame(bound.frame,viewport);
-    if(!inside(expanded,page.view))return null;
+    if(!inside(expanded,page.view))return reject(rowIndex,'scope-outside-page');
     const item=items.find(i=>i.str?.trim()===t.original&&i.dir==='ltr');
     const neighbors=items.filter(i=>i!==item&&i.str?.trim()).map(nativeItemBounds);
-    if(!item)return null;
+    if(!item)return reject(rowIndex,'native-item-missing');
     const nativeSource=nativeItemBounds(item),scope=fenceDisplayScope(expanded,nativeSource,neighbors);
-    if(!scope)return null;
-    let font;try{font=page.commonObjs.get(bound.font);}catch{return null;}
-    if(!item||!font)return null;
+    if(!scope)return reject(rowIndex,'neighbor-scope-conflict');
+    let font;try{font=page.commonObjs.get(bound.font);}catch{return reject(rowIndex,'font-unavailable');}
+    if(!item||!font)return reject(rowIndex,'font-unavailable');
     rows.push({kind:'display',box:scope,nativeSource,original:t.original,localized:t.localized,placement:{x:item.transform[4],y:item.transform[5],size:item.height},
       ink:bound.ink,traits:pdfFontTraits(font),createCanvas});
    }
   }finally{if(task)await task.destroy().catch(()=>{});}
   const boundRows=rows.filter(r=>r.kind==='display'),joint=fenceJointDisplayScopes(boundRows.map(r=>({scope:r.box,source:r.nativeSource})));
-  if(!joint)return null;boundRows.forEach((r,i)=>{r.box=joint[i];});
+  if(!joint)return reject(-1,'joint-scope-conflict');boundRows.forEach((r,i)=>{r.box=joint[i];});
   const scopes=rows.map(r=>r.box);
   if(scopes.some((a,i)=>scopes.some((b,j)=>j!==i&&overlap(a,b))))return null;
   // The source witness already caps raw Tj/TJ slots at192. Bind all
@@ -210,7 +225,9 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    changes.push({scale,removed:removed[i],written,finalDelta});
   }
   if(signal?.aborted)return null;
-  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation,scopes,sha:await hash(final),changes}};
+  const result={bytes:final,binding:{sourceSha,pageNumber,displayRotation,scopes,sha:await hash(final),changes}};
+  const chain=publicCaptionChain(captionLinks??[],sourceSha,pageNumber);if(chain&&signal instanceof AbortSignal)directCaptionChains.set(result,{signal,links:[...chain.links,{sourceSha,finalSha:result.binding.sha,pageNumber}]});
+  return result;
  }catch{return null;}
 }
 
@@ -238,4 +255,24 @@ export async function verifyDisplayNativeAfterPaint({candidate,output,pageNumber
   }
   if(signal?.aborted)return false;note('host-reproof-verified');return true;
  }catch{note('host-reproof-exception');return false;}
+}
+
+// Independent visual comparison for a known pixel-proven candidate and
+// actual downloaded PDF after other legitimate translations elsewhere.
+// Unlike the existing host reproof, does not require unrelated native rows
+// to remain identical; protected scope+one pixel halo must remain exact.
+export async function verifyDisplayNativeProtectedPixels({candidate,output,pageNumber,scopes,open,createCanvas,signal}={}){
+ try{
+  if(!Array.isArray(scopes)||!scopes.length||signal?.aborted)return false;
+  const a=await readPage(open,candidate,pageNumber,createCanvas,signal),b=await readPage(open,output,pageNumber,createCanvas,signal);
+  if(!a||!b||a.pages!==b.pages||a.rotation!==b.rotation||!same(a.view,b.view))return false;
+  for(const [i,r] of a.renders.entries()){const t=b.renders[i];if(r.w!==t.w||r.h!==t.h)return false;
+   for(const scope of scopes){const [l,bot,right,top]=scope,box=range([[l,bot],[l,top],[right,bot],[right,top]].map(q=>r.point(...q)));
+    const L=Math.max(0,Math.floor(box[0])-1),T=Math.max(0,Math.floor(box[1])-1),R=Math.min(r.w,Math.ceil(box[2])+1),B=Math.min(r.h,Math.ceil(box[3])+1);
+    if(L>=R||T>=B)return false;
+    for(let y=T;y<B;y++)for(let x=L;x<R;x++)for(let j=0;j<4;j++){const k=(y*r.w+x)*4+j;if(r.pixels[k]!==t.pixels[k])return false;}
+   }
+  }
+  return !signal?.aborted;
+ }catch{return false;}
 }

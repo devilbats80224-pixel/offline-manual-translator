@@ -129,9 +129,9 @@ test('comparisons preserve the shown surface, wipe identity and optional IPA wit
  const ordinary='Figure below shows how much more deposition the Foamtec International MiraWIPE® can remove from a critical surface compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE the most CRITICAL STEP of the PM procedure';
  const named='Fig 12 shows how much more deposition the Foamtec International HT5790S MiraWIPE® can remove from the Quantum–X™ process chamber as compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE the most CRITICAL STEP of the PM procedure';
  for(const [raw,want] of [
-  [ordinary+' (See Fig 6a & 6b)','下圖顯示，和廠內標準擦拭布相比，Foamtec International MiraWIPE® 高纖無塵布能從關鍵表面多去除多少沉積物。因此，用 MiraWIPE® 做最後一道擦拭，是保養中最關鍵的一步（見圖 6a、6b）。'],
-  [named+' (See Fig 14a & 14b)','圖 12 顯示，和廠內標準擦拭布相比，Foamtec International HT5790S MiraWIPE® 高纖無塵布能從 Quantum–X™ 製程 Chamber 多去除多少沉積物。因此，用 MiraWIPE® 做最後一道擦拭，是保養中最關鍵的一步（見圖 14a、14b）。'],
-  [ordinary.replace('FINAL WIPE PROCEDURE','Final IPA Wipe')+' (See Fig 22a & 22b)','下圖顯示，和廠內標準擦拭布相比，Foamtec International MiraWIPE® 高纖無塵布能從關鍵表面多去除多少沉積物。因此，用 MiraWIPE® 搭配 IPA 做最後一道擦拭，是保養中最關鍵的一步（見圖 22a、22b）。'],
+  [ordinary+' (See Fig 6a & 6b)','下圖顯示，和廠內標準擦拭布相比，Foamtec International MiraWIPE® 高纖無塵布能從關鍵表面多去除多少沉積物。因此，用 MiraWIPE® 高纖無塵布 做最後一道擦拭，是保養中最關鍵的一步（見圖 6a、6b）。'],
+  [named+' (See Fig 14a & 14b)','圖 12 顯示，和廠內標準擦拭布相比，Foamtec International HT5790S MiraWIPE® 高纖無塵布能從 Quantum–X™ 製程 Chamber 多去除多少沉積物。因此，用 MiraWIPE® 高纖無塵布 做最後一道擦拭，是保養中最關鍵的一步（見圖 14a、14b）。'],
+  [ordinary.replace('FINAL WIPE PROCEDURE','Final IPA Wipe')+' (See Fig 22a & 22b)','下圖顯示，和廠內標準擦拭布相比，Foamtec International MiraWIPE® 高纖無塵布能從關鍵表面多去除多少沉積物。因此，用 MiraWIPE® 高纖無塵布 搭配 IPA 做最後一道擦拭，是保養中最關鍵的一步（見圖 22a、22b）。'],
  ]){
    const r=await renderText(raw,terms,()=>{throw new Error('unexpected inference');},{maintenanceContext:true});assert.equal(r.text,want);assert.equal(r.review,false);
  }

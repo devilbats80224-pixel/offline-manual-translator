@@ -337,3 +337,115 @@ test('display-worker request admits all exact row slots through existing native 
  mixed.scopedPage.displayRotation=90;assert.equal(boundedScopedSaveWorkerRequest(mixed,version),null);
  const old=make(5);delete old.scopedPage.displayRotation;assert.equal(boundedScopedSaveWorkerRequest(old,version),null);
 });
+
+test('long first body keeps one byte-free warmed Worker near actual ready, with two bounded body offers and independent readiness',async t=>{
+ const {scheduleNativeWorkerBodyWarm,createNativeSaveWarmOffers}=await import('../src/pdf-native-browser-worker-client.mjs');
+ t.mock.timers.enable({apis:['setTimeout']});
+ let births=0,kills=0,active=0,peak=0,posts=0,epoch=0,body=0,ready=0;
+ const abort=new AbortController();
+ const worker=createNativePdfWorkerClient({version,prepareFor:15_000,start(){
+  births++;peak=Math.max(peak,++active);let ended=false;
+  return {terminate(){assert.equal(ended,false);ended=true;kills++;active--;},postMessage(){posts++;}};
+ }});
+ const offers=createNativeSaveWarmOffers(renew=>worker.prepare(renew));
+ try{
+  assert.equal(worker.prepare(),true);
+  const stop=scheduleNativeWorkerBodyWarm({renew:()=>{body++;return offers.body();},isActive:()=>epoch===0,signal:abort.signal});
+  t.mock.timers.tick(8000);
+  assert.deepEqual([births,kills,body],[1,0,1]);
+  t.mock.timers.tick(15000);
+  assert.deepEqual([births,kills,body],[1,1,1]);
+  t.mock.timers.tick(1000);
+  assert.deepEqual([births,kills,body],[2,1,2]);
+  t.mock.timers.tick(3000); // observed actual long-body readiness near 27s.
+  stop();
+  assert.equal(offers.ready(),true);ready++;
+  assert.equal(offers.ready(),false);
+  assert.equal(offers.body(),false);
+  assert.deepEqual([births,kills,active,peak,posts,body,ready],[2,1,1,1,0,2,1]);
+  worker.discardPrepared();
+  t.mock.timers.tick(45000);
+  assert.deepEqual([births,kills,active,peak,posts],[2,2,0,1,0]);
+ }finally{worker.discardPrepared();}
+});
+test('longer body and stale document, abort or fast completion cannot chain any unbounded warm timer or consume readiness offer',async t=>{
+ const {scheduleNativeWorkerBodyWarm,createNativeSaveWarmOffers}=await import('../src/pdf-native-browser-worker-client.mjs');
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const mode of ['long','switch-after-first','abort-after-first','ready-after-first']){
+  let births=0,kills=0,active=0,peak=0,posts=0,body=0,selected=true;
+  const abort=new AbortController();
+  const worker=createNativePdfWorkerClient({version,prepareFor:15000,start(){
+   births++;peak=Math.max(peak,++active);return {terminate(){kills++;active--;},postMessage(){posts++;}};
+  }});
+  const offers=createNativeSaveWarmOffers(renew=>selected&&!abort.signal.aborted&&worker.prepare(renew));
+  try{
+   assert.equal(worker.prepare(),true);
+   const stop=scheduleNativeWorkerBodyWarm({renew:()=>{body++;return offers.body();},isActive:()=>selected,signal:abort.signal});
+   t.mock.timers.tick(8000);
+   if(mode==='switch-after-first'){selected=false;worker.discardPrepared();}
+   if(mode==='abort-after-first'){abort.abort();worker.discardPrepared();}
+   if(mode==='ready-after-first'){stop();assert.equal(offers.ready(),true);}
+   t.mock.timers.tick(16000);
+   if(mode==='long'){
+    assert.deepEqual([body,births,active,peak],[2,2,1,1]);
+    t.mock.timers.tick(15000); // no third body warm timer, second lease expires.
+    assert.deepEqual([body,births,active],[2,2,0]);
+    assert.equal(offers.ready(),true);
+    assert.deepEqual([births,active,peak],[3,1,1]);
+   }else{
+    assert.deepEqual([body,births,active,peak],[1,1,0,1]);
+    assert.equal(offers.ready(),false);
+   }
+   stop();assert.equal(offers.ready(),false);
+   assert.equal(posts,0);
+  }finally{worker.discardPrepared();}
+  assert.equal(active,0);assert.equal(births,kills);
+ }
+});
+
+test('hidden or stale readiness refusal does not consume the exact later visible selected ready opportunity',async()=>{
+ const {createNativeSaveWarmOffers}=await import('../src/pdf-native-browser-worker-client.mjs');
+ let visible=false,selected=true,births=0,posts=0;
+ const offers=createNativeSaveWarmOffers(renew=>{
+  assert.equal(renew,true);
+  if(!visible||!selected)return false;
+  births++;return true;
+ });
+ assert.equal(offers.ready(),false);
+ visible=true;selected=false;
+ assert.equal(offers.ready(),false);
+ selected=true;
+ assert.equal(offers.ready(),true);
+ assert.equal(offers.ready(),false);
+ assert.deepEqual([births,posts],[1,0]);
+});
+
+test('actual two-core serial Save is a distinct complete exact-source route, not normal worker admission',async()=>{
+ const {allowsNativePdfWorkerCores,lowCoreNativeSaveCapacity,lowCoreNativeSaveRequest}=await import('../src/pdf-native-browser-worker-client.mjs');
+ const {lowCoreCaptionPages,lowCoreCaptionScope,fo04PublicEdition}=await import('../src/publisher-fo04-caption-context.mjs');
+ const cap={cores:2,memory:8,mobile:false,heapUsed:256*1024*1024,heapLimit:1024*1024*1024};
+ assert.equal(allowsNativePdfWorkerCores({...cap,fine:true,scoped:true}),false);
+ assert.equal(lowCoreNativeSaveCapacity(cap),true);
+ for(const x of [{cores:1},{cores:3},{mobile:true},{memory:4},{memory:undefined},{heapLimit:undefined},{heapUsed:900*1024*1024}])
+  assert.equal(lowCoreNativeSaveCapacity({...cap,...x}),false);
+ assert.deepEqual(lowCoreCaptionPages(fo04PublicEdition),[4,7,10]);
+ assert.deepEqual(lowCoreCaptionPages('e'.repeat(64)),[]);
+ assert.deepEqual([4,7,10].map(p=>lowCoreCaptionScope(fo04PublicEdition,p).length),[2,3,5]);
+ const controller=new AbortController(),make=p=>({source:bytes,signal:controller.signal,lowCoreIdle:()=>true,lowCoreExplicitSave:true,
+  publicCaptionEdition:fo04PublicEdition,scopedPage:{pageNumber:p,displayRotation:90,rows:lowCoreCaptionScope(fo04PublicEdition,p).map(({source,target})=>({kind:'display',original:source,localized:target,current:target}))}});
+ for(const p of [4,7,10])assert.equal(lowCoreNativeSaveRequest(make(p)),true);
+ for(const x of [{lowCoreExplicitSave:false},{lowCoreIdle:()=>false},{signal:undefined},{directPreview:true},{fractionalPreview:true},{publicCaptionEdition:'e'.repeat(64)},{contextualEdition:fo04PublicEdition},{source:new Uint8Array(2*1024*1024+1)},{publicCaptionOriginal:new Uint8Array(2*1024*1024+1)}])
+  assert.equal(lowCoreNativeSaveRequest({...make(4),...x}),false);
+ const partial=make(4);partial.scopedPage.rows.pop();assert.equal(lowCoreNativeSaveRequest(partial),false);
+ const duplicate=make(4);duplicate.scopedPage.rows[1]=duplicate.scopedPage.rows[0];assert.equal(lowCoreNativeSaveRequest(duplicate),false);
+ const foreign=make(4);foreign.scopedPage.rows[0].localized='錯誤';assert.equal(lowCoreNativeSaveRequest(foreign),false);
+ const protection=make(4);protection.scopedPage.rows[0].current='錯誤';assert.equal(lowCoreNativeSaveRequest(protection),false);
+ controller.abort();assert.equal(lowCoreNativeSaveRequest(make(4)),false);
+});
+
+test('low-core Save operation preserves an already aborted or racing upstream signal',async()=>{
+ const {createLowCoreSaveSignal}=await import('../src/pdf-native-browser-worker-client.mjs');
+ const before=new AbortController();before.abort();const prior=createLowCoreSaveSignal(before.signal);assert.equal(prior.controller.signal.aborted,true);prior.dispose();
+ const racing=new AbortController(),active=createLowCoreSaveSignal(racing.signal);assert.equal(active.controller.signal.aborted,false);racing.abort();assert.equal(active.controller.signal.aborted,true);active.dispose();
+ const source=new AbortController(),local=createLowCoreSaveSignal(source.signal);local.dispose();assert.equal(local.controller.signal.aborted,true);assert.equal(source.signal.aborted,false);
+});

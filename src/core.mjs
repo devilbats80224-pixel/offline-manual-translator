@@ -1,4 +1,5 @@
-import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
+import {domainCandidateIndex,isBoundDomainCandidate,markDomainCandidateIndex,approvedDomainIndexPairs,approvedMechanicalTerm,withReviewedMechanicalTerms,hasReviewedMechanicalAtom} from './domain-candidate-admission.mjs';
+import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading,hasMiraWipeSubtypeSource,completeMiraWipeSubtypeDraft} from './approved-domain-relations.mjs';
 import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
 import {readVerifiedMaintenanceLiteral} from './verified-maintenance-literals.mjs';
 import {readVerifiedAbrasivePreparation} from './cleaning-context.mjs';
@@ -24,9 +25,10 @@ import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,readBoun
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {readNarrativeZh,readSharedConsumableOutcome,verifiedConsumablePhaseDescription} from './narrative-zh.mjs';
 import {readProcedureZh,readCassetteFeedLimit,isCassetteFeedLimitStatement,readWaferTransferAfter} from './procedure-zh.mjs';
+import {defaultTerms} from './glossary.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
 export const choices = {sourceLanguage:'en',targetLanguage:'zh-Hant'};
-export function parseGlossary(s) {
+export function parseGlossaryInput(s) {
   const map = new Map();
   for (const line of s.split(/\r?\n/u)) {
     if (!line.trim() || line.trim().startsWith('#')) continue;
@@ -38,10 +40,21 @@ export function parseGlossary(s) {
   }
   return map;
 }
+let bundledDomainPairs;
+function bundledApprovedPairs(raw){
+ if(!bundledDomainPairs)bundledDomainPairs=[parseGlossaryInput(defaultTerms('fab')),parseGlossaryInput(defaultTerms('litho'))];
+ return new Map([...raw].filter(([k,v])=>bundledDomainPairs.some(m=>m.get(k)===v)));
+}
+function rendererDomainIndex(raw){
+ return domainCandidateIndex(raw,{approved:approvedDomainIndexPairs(raw)??bundledApprovedPairs(raw)});
+}
+export function parseGlossary(s){
+ return markDomainCandidateIndex(rendererDomainIndex(parseGlossaryInput(s)));
+}
 const literal = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const unit = '(?:(?:mJ|J|mW|W)/(?:cm|mm|m)[²³]|N\\s*[·⋅-]?\\s*m|lbf[·⋅-]?(?:in|ft)|in[-·]lb|ft[-·]lb|mTorr|Torr|[kM]?Pa|°[CF]|[μµu]m|nm|mm|cm|mL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)';
 function formatTerm(original,terms) {
-  const locked=approvedBrandTerm(original)??approvedEtchEquipmentTerm(original)??approvedDomainTerm(original,terms);
+  const locked=approvedBrandTerm(original)??approvedEtchEquipmentTerm(original)??approvedMechanicalTerm(original)??approvedDomainTerm(original,terms);
   if(locked)return locked;
   const zh=terms.get(original.toLowerCase());
   if(!zh)return original;
@@ -49,7 +62,8 @@ function formatTerm(original,terms) {
   if(zh.toLowerCase().includes('（'+original.toLowerCase()+'）')||zh.toLowerCase().includes('('+original.toLowerCase()+')'))return zh;
   return zh+'（'+original+'）';
 }
-export function tokens(text, terms) {
+export function tokens(text, terms,{validated=false}={}) {
+  terms=withReviewedMechanicalTerms(text,withApprovedBrandTerms(text,withEtchEquipmentTerms(text,validated?domainCandidateIndex(terms):rendererDomainIndex(terms))));
   const needles = [...terms.keys()].sort((a,b)=>b.length-a.length).map(key=>
     /^[a-z]{1,10}\d[a-z0-9]*(?:[-._/][a-z0-9]+)*$/iu.test(key)
       ?'(?<![A-Za-z0-9][-._/])'+literal(key)+'(?![-._/][A-Za-z0-9])':literal(key));
@@ -383,6 +397,22 @@ function rpsWipeFigure(source,body,lines){
 
 export async function renderText(source,terms,call,options={}){
  const result=await renderTextInternal(source,terms,call,options);
+ if(hasMiraWipeSubtypeSource(source)&&(result.untranslated||!completeMiraWipeSubtypeDraft(source,result.text))){
+  // At most one additional whole-source protected retry; the exact printed
+  // role is an anchor, not a fabricated noun based on occurrence order.
+  if(options.allowMiraWipeSubtypeRetry!==false){
+   try{
+    const locked=markDomainCandidateIndex(withReviewedMechanicalTerms(source,withApprovedDomainTerms(source,withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,markDomainCandidateIndex(rendererDomainIndex(terms))))),options.nativePageLines)));
+    const protectedSource=protect(source,locked),raw=await call(protectedSource.text);
+    const fixed=typeof raw==='string'&&/\p{Script=Han}/u.test(raw)&&!badRepeat(raw)?restore(raw,protectedSource.seq):null;
+    if(fixed&&completeMiraWipeSubtypeDraft(source,fixed)&&!translationIssues(source,fixed,options.maintenanceContext).length){
+     const {issue,...retained}=result;
+     return {...retained,text:canonicalMiraWipeReading(source,fixed),review:true,verifiedProcedure:false,untranslated:false,retryKind:'mira-wipe-source-subtype'};
+    }
+   }catch{}
+  }
+  return {...result,review:true,verifiedProcedure:false,untranslated:true,issue:'mira-wipe-subtype-unverified'};
+ }
  if(result.untranslated)return result;
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
@@ -399,7 +429,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(etchCaption)return {text:etchCaption,caution:false,review:false,verifiedProcedure:true};
   const brandText=readApprovedBrandText(source);
   if(brandText!==null)return {text:brandText,caution:false,review:false};
-  terms=withApprovedDomainTerms(source,withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,terms))),nativePageLines);
+  terms=markDomainCandidateIndex(withReviewedMechanicalTerms(source,withApprovedDomainTerms(source,withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,markDomainCandidateIndex(rendererDomainIndex(terms))))),nativePageLines)));
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
@@ -558,14 +588,24 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
   if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
+  // The complete reviewed step-height source shape already supplies every
+  // operand, comparator and example. No speculative initial model call
+  // (raw or placeholder) is needed for this exact closed source relation.
+  const closedScan=readScanStepHeightContract(source);
+  if(closedScan){
+    const fixed=renderScanStepHeight(closedScan);
+    if(verifyCanonicalScanStepHeight(source,fixed)&&!translationIssues(source,fixed,fromPage).length)
+      return {text:fixed,caution:true,review:true,verifiedProcedure:true,untranslated:false,retryKind:'verified-scan-step-height'};
+    return {text:source,caution:true,review:true,untranslated:true,issue:'scan-step-limit-unverified'};
+  }
   const expand=text=>text.replace(/(?<![\d:])(?<!\d\s)\bPM(?:[’']S)?\b/gu,m=>m.length>2?'preventive maintenance cycles':'preventive maintenance');
   const input=maintenancePM(source,fromPage)?expand(source):source;
-  terms=scopedDataRetryTerms(source,terms);
+  terms=markDomainCandidateIndex(scopedDataRetryTerms(source,terms));
   const spans=tokens(source,terms);
   const contextual=contextualDataRetryRequest(source,terms,spans);
   // Bind known equipment vocabulary before inference; never ask the
   // model to choose a generic dictionary sense for the protected phrase.
-  const lockedTerminology=spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms));
+  const lockedTerminology=spans.some(({old})=>isBoundDomainCandidate(old)||hasReviewedMechanicalAtom(old)||approvedDomainTerm(old,terms));
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
   const raw=await call(prompt);
@@ -582,14 +622,6 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   };
   const primaryIssues=whole===null?[failedDraftReason()]:translationIssues(source,whole,fromPage);
   if(contextual&&whole!==null&&!acceptsContextualDataRetry(contextual,whole))primaryIssues.push('data-intent-unverified');
-  const scanLimit=readScanStepHeightContract(source);
-  if(scanLimit){
-    const fixed=renderScanStepHeight(scanLimit);
-    if(verifyCanonicalScanStepHeight(source,fixed)&&!translationIssues(source,fixed,fromPage).length){
-      return {text:fixed,caution:true,review:true,verifiedProcedure:true,untranslated:false,retryKind:'verified-scan-step-height'};
-    }
-    return {text:source,caution:true,review:true,untranslated:true,issue:primaryIssues[0]??'scan-step-limit-unverified'};
-  }
   if(!primaryIssues.length)return {text:whole,caution,review:false};
 
   const hold=renderExplicitTemperatureHold(source);

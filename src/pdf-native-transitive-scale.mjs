@@ -13,7 +13,7 @@ const opaque=word=>((word&alphaWord)>>>0)===alphaWord;
 // Exact transitive notation: where the retained/visual image has been
 // independently compared to the original, storing its exterior again is
 // unnecessary. Every participating PDF still paints its own entire viewport.
-export async function captureNativeTransitiveScale({planes,width,height,group,mode,scale,binding,open,createCanvas,signal,sourceCache,deferPageCleanup=false,timing=false}={}){
+export async function captureNativeTransitiveScale({planes,width,height,group,mode,scale,binding,open,createCanvas,signal,sourceCache,deferPageCleanup=false,timing=false,adaptiveOriginalReadback=false}={}){
  const ownership=mode==='ownership',number=ownership?4:mode==='final'?3:0;
  if(!binding||!Object.isFrozen(binding)||![1,1.8,2.7,4,5].includes(scale)||!Array.isArray(planes)||planes.length!==number||!range(width,1,4096)||!range(height,1,4096)||
     width*height>13_000_000||!hasRoi(group,width,height)||typeof createCanvas!=='function'||signal?.aborted||
@@ -57,21 +57,24 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    if(signal?.aborted||closed)return false;
    const context=canvas.getContext('2d',{willReadFrequently:true});
    if(!context)return false;
-   // Keep original archival and its allocation/eviction behavior exact.
-   // Once the original is complete, comparison planes cannot add archive
-   // stripes. Their required ROI has already been reserved. Use otherwise
-   // idle budget to reduce synchronous GPU/CPU readback calls, never to
-   // replace a fresh pixel or evict a previously accepted source baseline.
+   // Comparison planes may use otherwise-idle scratch. The original's
+   // adaptive readback is opt-in only for the exact same-host reproof;
+   // the ordinary native Worker keeps the prior source readback profile.
+   // For the original, every archiving stripe
+   // can occupy its entire uncompressed byte size. Reserve scratch only
+   // when that same chunk also has its full worst-case archive headroom.
+   // Thus archive.add cannot trigger a baseline eviction due to batching.
    const readRows=Math.min(128,Math.max(rows,Math.floor(4096*rows/width/rows)*rows));
    for(let y=0;y<height;){
     if(signal?.aborted||closed)return false;
     let h=Math.min(readRows,height-y),release;
-    if(i!==0){
+    if(i!==0||adaptiveOriginalReadback===true){
      const {bytes:held,limit}=budget.stats();
-     const available=Math.min(2*1024*1024,limit-held);
+     const available=Math.min(2*1024*1024,Math.floor((limit-held)/(i===0?2:1)));
      const candidate=Math.min(512,Math.floor(available/(width*4*rows))*rows,height-y);
-     // No await/callback between the headroom observation and reserve:
-     // never request eviction in the shared source cache for this scratch.
+     // No await/callback between headroom and reservation. Original archive
+     // store uses min(compressed, raw), at most raw bytes per stripe; ROI
+     // allocations occur only after this scratch is released.
      if(candidate>h){
       release=budget.reserve(width*candidate*4);
       if(release)h=candidate;

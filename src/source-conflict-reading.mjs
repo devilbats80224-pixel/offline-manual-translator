@@ -1,3 +1,4 @@
+import {approvedDomainIndexPairs,markDomainCandidateIndex,domainCandidateIndex} from './domain-candidate-admission.mjs';
 import {renderText,splitLong} from './core.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {cleaningTool,readPrintedAbrasiveRole} from './supply-labels.mjs';
@@ -10,7 +11,8 @@ export function withoutDisputedTerms(terms,conflicts){
  const safe=new Map([...terms].filter(([k])=>!blocked.has(k.toLowerCase())));
  for(const k of ['userKeys','canonicalConsumableKeys'])if(terms[k] instanceof Set)
   Object.defineProperty(safe,k,{value:new Set([...terms[k]].filter(x=>!blocked.has(x.toLowerCase())))});
- return safe;
+ const proof=approvedDomainIndexPairs(terms);
+ return proof?markDomainCandidateIndex(domainCandidateIndex(safe,{approved:proof})):safe;
 }
 const codeOnly=/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}(?:\s+[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})*$/u;
 function printedConsumable(source){

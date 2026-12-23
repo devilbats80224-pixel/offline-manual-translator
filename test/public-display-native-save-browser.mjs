@@ -7,11 +7,12 @@ import {chromium} from '@playwright/test';
 import {createCanvas as canvas} from '@napi-rs/canvas';
 import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
-import {prepareDisplayNativePageReplacement} from '../src/pdf-native-display-replacement.mjs';
+import {prepareDisplayNativePageReplacement,verifyDisplayNativeProtectedPixels} from '../src/pdf-native-display-replacement.mjs';
 const digest='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const hash=b=>createHash('sha256').update(b).digest('hex'),norm=s=>s.normalize('NFC').replace(/\s/gu,'');
 const sourcePath='2022/10/amat-centura-5200-etch-chamber-slides.pdf';
-const cases=[{p:5,source:'diamond grit',target:'鑽石磨料'},{p:5,source:'ScrubPAD®',target:'清潔研磨墊（ScrubPAD®）'},{p:7,source:'Slit valve',target:'狹縫閥（Slit valve）'},
+const cases=[{p:5,source:'diamond grit',target:'鑽石磨料'},{p:5,source:'ScrubPAD®',target:'清潔研磨墊（ScrubPAD®）'},{p:7,source:'Slit valve',target:'狹縫閥'},
+ {p:7,source:'area before',target:'區域（'},{p:7,source:'wet clean.',target:'濕式清潔前）'},
  {p:8,source:'Slit valve',target:'狹縫閥（Slit valve）'},{p:11,source:'MiraWIPE®',target:'高纖無塵布（MiraWIPE®）'}];
 const open=data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts:true,isEvalSupported:false});
 function createCanvas(w,h){const c=canvas(w,h);c.toBlob=f=>void c.encode('png').then(b=>f(new Blob([b],{type:'image/png'})));return c;}
@@ -32,13 +33,13 @@ try{
  // Independent changed-path test using only pinned public bytes and exact
  // source targets, no generated fixture or model used as source evidence.
  stage='native omission, visible, carrier and independent outside pixels';
- let chain=new Uint8Array(input);
+ let chain=new Uint8Array(input),priorProof,p7Scopes;const signal=new AbortController().signal;
  for(const p of [...new Set(cases.map(c=>c.p))]){
   pageNumber=p;const group=cases.filter(c=>c.p===p),baseline=await read(chain,p);
   const targets=group.map(c=>{const item=baseline.items.find(x=>norm(x.str)===norm(c.source));require(item,'source row');return {original:item.str.trim(),localized:c.target,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}};});
-  let phase;const proof=await prepareDisplayNativePageReplacement({source:chain,sourceSha:hash(chain),pageNumber:p,displayRotation:baseline.rotation,targets,open,OPS,createCanvas,onStage:x=>{phase=x;}});
-  require(proof,'first failed stage '+phase);require(proof.binding.changes.every(q=>[q.removed,q.written,q.finalDelta].every(xs=>xs.length===group.length&&xs.every(n=>n>=20))),'independent pixel proof');
-  for(const c of group)checkNative(baseline,await read(proof.bytes,p),c);chain=proof.bytes;
+  let phase,diagnostic;const proof=await prepareDisplayNativePageReplacement({source:chain,sourceSha:hash(chain),pageNumber:p,displayRotation:baseline.rotation,targets,open,OPS,createCanvas,signal,publicCaptionPrior:priorProof,...(p===7?{publicCaptionEdition:digest,publicCaptionOriginal:new Uint8Array(input)}:{}),onStage:x=>{phase=x;},onDiagnostic:v=>{diagnostic=v;}});
+  require(proof,'first failed stage '+phase+(diagnostic?' row '+diagnostic.rowIndex+' '+diagnostic.reason:''));require(proof.binding.changes.every(q=>[q.removed,q.written,q.finalDelta].every(xs=>xs.length===group.length&&xs.every(n=>n>=20))),'independent pixel proof');
+  for(const c of group)checkNative(baseline,await read(proof.bytes,p),c);chain=proof.bytes;priorProof=proof;if(p===7)p7Scopes=proof.binding.scopes;
   console.log(JSON.stringify({stage:'native and visible proof',page:p,rows:group.length,scales:proof.binding.changes.map(q=>q.scale),result:'pass'}));
  }
  stage='exact packaged browser';pageNumber=0;
@@ -75,6 +76,8 @@ try{
  }catch{console.log(JSON.stringify({stage:'ordinary Save native-display trace',available:false}));}
  stage='ordinary Save reopen';for(const c of cases){pageNumber=c.p;checkNative(await read(input,c.p),await read(output,c.p),c);console.log(JSON.stringify({stage,page:c.p,result:'pass'}));}
  stage='ordinary Save native neighbor reproof';pageNumber=5;const p5=liveTrace?.pages?.find(r=>r.page===5);require(liveTrace?.fallback!==true&&liveTrace?.host?.stage==='host-reproof-verified'&&p5?.stage==='worker-verified'&&p5.verified>=2,'actual worker/host pixel reproof for both native neighbors');
+ stage='ordinary Save complete caption native and independent pixels';pageNumber=7;const p7=liveTrace?.pages?.find(r=>r.page===7);require(p7?.stage==='worker-verified'&&p7.verified>=3,'actual all three caption slots earn native worker proof');
+ require(await verifyDisplayNativeProtectedPixels({candidate:chain,output,pageNumber:7,scopes:p7Scopes,open,createCanvas}),'actual downloaded three caption source/target/neighbor pixels');
  await context.close();
 }catch(error){console.error(JSON.stringify({stage,page:pageNumber,expected:'source exact; visible/native target, original removed; ordinary Save reopens',actual:publicAcquisitionFailure(error)??String(error.message).slice(0,120)}));process.exitCode=1;}
 finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));}

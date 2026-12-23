@@ -1,3 +1,4 @@
+import {approvedDomainIndexPairs,markDomainCandidateIndex,domainCandidateIndex} from './domain-candidate-admission.mjs';
 // Treat a document profile as a starting glossary, not proof of a word's meaning.
 // Only add a short ambiguous term when this source span supplies evidence.
 const rules=[
@@ -37,6 +38,8 @@ function sense(rule,source){
  return rule.decide(clauses.find(x=>[...x.matchAll(rule.match)].length===1)??source);
 }
 export function contextualTerms(source,terms){
+ const proof=approvedDomainIndexPairs(terms);
+ if(proof)terms=domainCandidateIndex(terms,{approved:proof});
  let next=terms;
  for(const rule of rules){
    if(![...source.matchAll(rule.match)].length)continue;
@@ -46,7 +49,7 @@ export function contextualTerms(source,terms){
    next.delete(rule.term);
    if(translation)next.set(rule.term,translation);
  }
- return next;
+ return proof?markDomainCandidateIndex(next):next;
 }
 export function contextualIssues(source,candidate){
  const out=[];
