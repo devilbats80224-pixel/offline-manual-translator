@@ -110,7 +110,16 @@ export function renderScopedHomeSentence(source,scope){
  if(/^open the home page from the main menu[.]$/iu.test(input))
   return {text:'從主選單開啟首頁。',caution:false,review:false,verifiedProcedure:true};
  if(scope!=='fab:amat-p5000-chamber-a-teos')return null;
+ const text=renderRobotAxisHomeClearance(input);
+ return text?{text,caution:true,review:false,verifiedProcedure:true}:null;
+}
+
+// One canonical full command, shared by the prior scoped procedure and
+// later page-context relations. Neither a shorter command nor an altered
+// clearance condition can acquire the approved complete translation.
+export function renderRobotAxisHomeClearance(source){
+ const input=source.trim().replace(/\s+/gu,' ');
  const axis=input.match(/^(?:(\d{1,3}(?:\.\d{1,3}){1,5}[.]?) )?Select (Home all Robot Axes) and confirm\. Keep clear of wafer handler as it moves\.$/iu);
  if(!axis)return null;
- return {text:(axis[1]?axis[1]+' ':'')+'選擇「'+axis[2]+'」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。',caution:true,review:false,verifiedProcedure:true};
+ return (axis[1]?axis[1]+' ':'')+'選擇「'+axis[2]+'」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
 }

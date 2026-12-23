@@ -103,3 +103,16 @@ test('four native maintenance title families retain model, component and printed
  for(const [raw,zh] of rows)assert.equal(readMaintenanceHeading(raw),zh);
  for(const raw of [rows[0][0].replace('DECEL','ACCEL'),rows[1][0].replace('CONT’D','DRAFT'),rows[2][0].replace('RPS CLEAN','TRANSFER CLEAN'),rows[3][0].replace('HOT PLATE','OUTER ELECTRODE'),rows[4][0].replace('VAT VALVE','BUFFER VALVE')])assert.equal(readMaintenanceHeading(raw),null);
 });
+
+
+test('complete preventive maintenance heading has no untranslated procedure suffix',async()=>{
+ const {readMaintenanceHeading,hasUntranslatedMaintenanceHeading}=await import('../src/maintenance-headings.mjs');
+ const {renderText}=await import('../src/core.mjs');
+ const source='Preventive maintenance procedure';
+ assert.equal(readMaintenanceHeading(source),'預防保養流程');
+ assert.equal(readMaintenanceHeading(source+':'),'預防保養流程：');
+ assert.equal(readMaintenanceHeading(source+' after venting'),null);
+ assert.equal(hasUntranslatedMaintenanceHeading(source,'預防保養（Preventive maintenance） procedure'),true);
+ const result=await renderText(source,new Map(),()=>assert.fail('unexpected model call'),{nativePageLines:[source],maintenanceContext:true});
+ assert.equal(result.text,'預防保養流程');assert.equal(hasUntranslatedMaintenanceHeading(source,result.text),false);
+});

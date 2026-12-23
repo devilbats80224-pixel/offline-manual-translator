@@ -16,7 +16,7 @@ export function readPublisherCrossPage(source,lines,{documentDigest,sourcePage,n
  if(documentDigest!==digest||typeof source!=='string'||!nativeAdjacentPageLines)return null;
  const current=normalized(lines);if(!current)return null;
  const t=norm(source),prev=nativeAdjacentPageLines.prev,next=nativeAdjacentPageLines.next;
- if(sourcePage===6&&t===first&&page6(current)&&next?.page===7&&page7(normalized(next.lines)))return '務必確實執行這項重要步驟，以達到最佳機台復機效率與效能。持續擦拭所有';
+ if(sourcePage===6&&t===first&&page6(current)&&next?.page===7&&page7(normalized(next.lines)))return '務必確實執行這項重要步驟，以達到最佳機台復機效率與效能。繼續擦拭所有';
  if(sourcePage===7&&t===second&&page7(current)&&prev?.page===6&&page6(normalized(prev.lines)))return 'Buffer 上蓋受 PM 影響的區域，直到所有 MiraWIPES® 高纖無塵布都不再去除任何沉積物。';
  return null;
 }

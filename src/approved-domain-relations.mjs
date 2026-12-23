@@ -1,3 +1,4 @@
+import {readInterleavedSupplyRole} from './pdf-interleaved-supply-rows.mjs';
 import {readPublisherCoaterCleaning} from './publisher-coater-cleaning-relations.mjs';
 import {readPublisherPadCleaning} from './publisher-pad-cleaning-relations.mjs';
 import {readPublisherExtendedCleaning} from './publisher-extended-cleaning-relations.mjs';
@@ -193,6 +194,7 @@ export function readApprovedDomainRelation(source,lines,context={}){
  const extended=readPublisherExtendedCleaning(t,ctx);if(extended!==null)return extended;
  const pads=readPublisherPadCleaning(t,ctx);if(pads!==null)return pads;
  const coater=readPublisherCoaterCleaning(t,ctx);if(coater!==null)return coater;
+ const counted=readInterleavedSupplyRole(t);if(counted!==null)return counted;
  return null;
 }
 

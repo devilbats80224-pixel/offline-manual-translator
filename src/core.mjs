@@ -14,7 +14,7 @@ import {verifiedNativeHeading,verifiedNativeMaintenanceObjective,verifiedNativeW
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
-import {renderScopedHomeSentence,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
+import {renderScopedHomeSentence,renderRobotAxisHomeClearance,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
@@ -162,7 +162,7 @@ export function badRepeat(t) {
 // A local translation is a reading aid. Keep recognized high-risk instructions in the
 // original format unchanged, including when opening a snapshot authored by an older version.
 export function preserveInstruction(source){
-  return !!visualInspectionWipeOrder(source)||!!renderControlSettings(source)||!!readProcedureZh(source)||!!readScanStepHeightContract(source)||isCassetteFeedLimitStatement(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
+  return !!renderRobotAxisHomeClearance(source)||!!visualInspectionWipeOrder(source)||!!renderControlSettings(source)||!!readProcedureZh(source)||!!readScanStepHeightContract(source)||isCassetteFeedLimitStatement(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
     || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|press|click|select|turn\s+off|turn\s+on)\b/iu.test(source.trim());
 }
 // Translate the English operation while the model can still see every term.

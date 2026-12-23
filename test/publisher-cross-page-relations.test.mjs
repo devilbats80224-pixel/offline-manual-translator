@@ -11,7 +11,7 @@ const page7=[...header,second,'Step 13:','Wipe down all shields and spare parts 
 const no=()=>assert.fail('complete cross-page source called model');
 const context=(n)=>({documentDigest:digest,sourcePage:n,nativePageLines:n===6?page6:page7,nativeAdjacentPageLines:n===6?{next:{page:7,lines:page7}}:{prev:{page:6,lines:page6}},maintenanceContext:true});
 test('exact source document adjacent pages translate independently without moving the buffer lid onto wrong page',async()=>{
- for(const [n,s,p]of [[6,first,/務必.*復機.*持續擦拭所有$/u],[7,second,/^Buffer 上蓋.*PM.*MiraWIPES®.*直到|^Buffer 上蓋.*PM.*直到.*MiraWIPES®.*不再去除任何沉積物。$/u]]){
+ for(const [n,s,p]of [[6,first,/務必.*復機.*繼續擦拭所有$/u],[7,second,/^Buffer 上蓋.*PM.*MiraWIPES®.*直到|^Buffer 上蓋.*PM.*直到.*MiraWIPES®.*不再去除任何沉積物。$/u]]){
   const ctx=context(n),r=await renderText(s,new Map(),no,ctx);
   assert.match(r.text,p);assert.deepEqual(translationIssues(s,r.text,true),[]);
   assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);

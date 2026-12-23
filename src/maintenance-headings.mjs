@@ -49,6 +49,7 @@ const headingText=raw=>raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
 const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
  const text=headingText(raw);
+ if(/^preventive maintenance procedure:?$/iu.test(text))return '預防保養流程'+(text.endsWith(':')?'：':'');
  // Full native titles only. Keep source model spelling/trademark and
  // continuation distinct from a new action or an arbitrary equipment name.
  const intact=raw.trim().replace(/\s+/gu,' ');
@@ -90,6 +91,7 @@ export function readMaintenanceHeading(raw){
 }
 export function hasUntranslatedMaintenanceHeading(source,candidate){
  const text=headingText(source);
+ if(/^preventive maintenance procedure:?$/iu.test(text))return !/預防保養流程/u.test(candidate);
  const continuation=text.match(amatEtchHeading);
  if(continuation)return !/蝕刻機定期保養流程/u.test(candidate)||Boolean(continuation[2])!==/（續）/u.test(candidate);
  if(fullAmatHeading.test(text)||fullTelHeading.test(text)||filmLidHeading.test(text)){

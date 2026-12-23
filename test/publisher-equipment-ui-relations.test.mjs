@@ -15,7 +15,7 @@ test('known UI labels preserve exact controls and action order, unknown control 
  for(const[s,pattern] of [
  ['Select Job Definition, then select Modify Job.',/工作定義（Job Definition）.*修改工作（Modify Job）/u],
  ['6.6.1 Go to Wafer and Control Handler',/晶圓（Wafer）.*搬送控制（Control Handler）/u],
- ['6.6.5 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.',/Home all Robot Axes.*並確認.*安全距離/u],
+ ['6.6.5 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.',/Home all Robot Axes.*並確認.*請保持距離/u],
  ['8.1.3 Select 1-Run Test.',/執行測試（1-Run Test）/u],
  ['Click Apply, then Exit, then Exit.',/Apply.*Exit.*Exit/u],
  ['Click Apply, then click Exit when finished.',/^點選 .*Apply.*完成後再點選 .*Exit/u],
@@ -47,4 +47,21 @@ test('38 °C source geometry relation is an exact contextual literal, not generi
 test('focus meander is focus-position variation, not lens focal length',async()=>{
  const a='6.4.7 Under Batch Type select P for production. F will allow you to do a focus',b='meander, E will allow you to do an energy meander and M will allow you to do a matrix.';
  await verified(a,[a,b],/F 可進行焦點$/u);await verified(b,[a,b],/^掃描.*能量掃描.*矩陣測試/u);
+});
+
+
+test('existing exact approved command wins in expanded page-context and scoped routes',async()=>{
+ for(const n of ['4.3.7','6.6.5']){
+  const source=n+' Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.';
+  const target=n+' 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
+  for(const ctx of [{documentScope:'fab:amat-p5000-chamber-a-teos'},{nativePageLines:[source]},{documentScope:'fab:amat-p5000-chamber-a-teos',nativePageLines:[source]}]){
+   const result=await renderText(source,new Map(),no,ctx);
+   assert.equal(result.text,target);assert.equal(result.caution,true);assert.equal(result.verifiedProcedure,true);
+   assert.equal(await verifySavedProcedure(source,target,new Map(),ctx),true);
+   assert.equal(await verifySavedProcedure(source,target.replace('請保持距離','請靠近'),new Map(),ctx),false);
+  }
+  assert.equal(readApprovedDomainRelation(source,[source]),target);
+  const changed=source.replace('Keep clear','Stay close');
+  assert.equal(readApprovedDomainRelation(changed,[changed]),null);
+ }
 });

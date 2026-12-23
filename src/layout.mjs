@@ -15,6 +15,7 @@ import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {createDocumentIllustrationSession} from './image-prefetch.mjs';
 import {compactChamberMethodField} from './chamber-context.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
+import {mayHaveInterleavedSupplyReads,recoverInterleavedSupplyReads} from './pdf-interleaved-supply-rows.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {rotatedNativeFrame,createRotatedNativeBatches,displayProtectedRect,clipRotatedPaperToProtectedNative,displayRectPdfBounds} from './rotated-native-frame.mjs';
 import {rotatedRasterOcrFrame,verifiedExclusiveRasterInk,parsedRasterGroupIdentity} from './rotated-raster-ocr-frame.mjs';
@@ -280,10 +281,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       }
       let operatorList;
       let provedRows=[];
-      if(!rotatedPage&&mayHaveNativeInterleavedBomRows(raw.items)){
+      if(!rotatedPage&&(mayHaveNativeInterleavedBomRows(raw.items)||mayHaveInterleavedSupplyReads(raw.items))){
         try{
           operatorList=await pg.getOperatorList();
-          provedRows=recoverNativeInterleavedBomRows(raw.items,nativeRepeatedBomGlyphs(operatorList,pdfjs.OPS));
+          const witnesses=nativeRepeatedBomGlyphs(operatorList,pdfjs.OPS,{allowHyphen:true});
+          const graded=recoverNativeInterleavedBomRows(raw.items,witnesses.filter(w=>w.char!=='-'));
+          provedRows=graded;
+          const occupied=new Set(graded.flatMap(r=>r.indices));
+          const supplies=recoverInterleavedSupplyReads(raw.items,witnesses).filter(r=>r.indices.every(i=>!occupied.has(i)));
+          provedRows=[...graded,...supplies];
         }catch{/* Original native stream remains the fallback when operator proof cannot be read. */}
       }
       const provedStarts=new Map(provedRows.map(r=>[r.indices[0],r]));
@@ -303,7 +309,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           // untouched until each overlap and its nearby graphics can be
           // independently cleared at the actual output coordinates.
           units.push({text:r.text,orig:r.text,x:r.x,y:r.y,w:right-r.x,h:height,
-           noOverlay:true,recoveredBom:true,proof:{sourceItemIndices:r.indices,duplicateOperators:r.duplicates.map(x=>x.operatorIndices),duplicateGlyphs:r.duplicates.map(({char,x,y,width})=>({char,x,y,width}))},styleRuns:[],tr:null,put(s){this.tr=s;}});
+           noOverlay:true,...(r.kind==='source-only-supply'?{recoveredSupply:true}:{recoveredBom:true}),proof:{sourceItemIndices:r.indices,duplicateOperators:r.duplicates.map(x=>x.operatorIndices),duplicateGlyphs:r.duplicates.map(({char,x,y,width})=>({char,x,y,width}))},styleRuns:[],tr:null,put(s){this.tr=s;}});
           continue;
         }
         if(typeof k.str!=='string')continue;
