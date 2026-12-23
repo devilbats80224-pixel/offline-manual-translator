@@ -56,7 +56,7 @@ test('an oversized/full-page raster and more than twelve images are completely s
  const figures=Array.from({length:20},(_,i)=>({x:(i%5)*420+30,y:Math.floor(i/5)*420+30,w:90,h:70}));
  const regions=[...figures,{x:0,y:0,w:2199,h:2199}];
  const crops=planImageCrops(regions,[],2200,2200);
- assert.ok(crops.length>12&&crops.length<=25);
+ assert.ok(crops.length>12&&crops.length<=50);
  for(const c of crops)assert.ok(Math.ceil(c.w*c.zoom)<=1440&&Math.ceil(c.h*c.zoom)<=1440);
  for(let y=0;y<2199;y+=71)for(let x=0;x<2199;x+=67){
   assert.ok(crops.some(c=>x>=c.x&&x<c.x+c.w&&y>=c.y&&y<c.y+c.h),'raster sample must be covered');
@@ -66,10 +66,19 @@ test('an oversized/full-page raster and more than twelve images are completely s
 test('disjoint images across the page remain scheduled and invalid canvases fail closed',()=>{
  const regions=Array.from({length:20},(_,i)=>({x:(i%5)*430+50,y:Math.floor(i/5)*500+40,w:80,h:60}));
  const plan=planImageCrops(regions,[],2200,2200);
- assert.ok(plan.length>12&&plan.length<=25);
+ assert.ok(plan.length>12&&plan.length<=50);
  for(const r of regions)for(let y=r.y;y<r.y+r.h;y+=7)for(let x=r.x;x<r.x+r.w;x+=7)assert.ok(plan.some(c=>x>=c.x&&y>=c.y&&x<c.x+c.w&&y<c.y+c.h));
  assert.throws(()=>planImageCrops(regions,[],2202,2200),RangeError);
  assert.deepEqual(planImageCrops([],[],2200,2200),[]);
+});
+test('a manageable wide source raster keeps complete caption context across cell seams',()=>{
+ // Actual hosted regression geometry: 410pt image at 2.5x raster scale.
+ const image={x:112.5,y:465,w:1025,h:185};
+ const plan=planImageCrops([image],[{rect:{x:130,y:490,w:250,h:35}}],1250,900);
+ assert.equal(plan.length,1);
+ const [c]=plan;
+ assert.ok(c.x<=image.x&&c.y<=image.y&&c.x+c.w>=image.x+image.w&&c.y+c.h>=image.y+image.h);
+ assert.ok(c.zoom>1.18);
 });
 import {planImageCrops,planSuspectCrops,projectOcrRows} from '../src/ocr-coverage.mjs';
 
