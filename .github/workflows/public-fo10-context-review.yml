@@ -1,0 +1,56 @@
+name: Public Fo10 native context candidate evidence
+on:
+  push:
+    branches: [review/hosted-public-fo10-context-7d0060b]
+  pull_request:
+    paths:
+      - ".github/workflows/public-fo10-context-review.yml"
+      - "test/public-fo10-context-*"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  context-review:
+    name: Independently bound public native context
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test test/public-fo10-context-proof.test.mjs
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - run: bash scripts/fetch-model.sh
+      - run: command -v pdftotext >/dev/null || sudo apt-get install -y poppler-utils
+      - name: Exact public native group and candidate review
+        id: review
+        env:
+          REVIEW_DIR: ${{ runner.temp }}/public-fo10-review-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -o pipefail
+          node test/public-fo10-context-hosted.mjs 2>&1 | grep -E '^[{]"(target|stage)":' | tee fo10-review.log
+      - name: Bounded public Chinese candidate-only review
+        if: always() && steps.review.outputs.candidate_review_ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-fo10-candidate-review-${{ github.sha }}
+          path: ${{ runner.temp }}/public-fo10-review-${{ github.run_id }}-${{ github.run_attempt }}/candidate.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Candidate evidence only
+        if: always()
+        run: |
+          echo '## Public native context evidence, not semantic or visual acceptance' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f fo10-review.log ]]; then
+            echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
+            tail -12 fo10-review.log >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          fi
