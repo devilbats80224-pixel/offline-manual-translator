@@ -1005,10 +1005,6 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
   return await commitRepeatStorage(localStorage,started,key,packed,{aliases,pageProof});
  }catch{return false;}
 }
-function prepareSelectedReadyNativeSave(){
-  if(!$('save').disabled&&!fullSopOffline&&!cancelled&&document.visibilityState==='visible'&&readyDocument(current))current.doc?.prepareReadyNativeSave?.();
-}
-document.addEventListener('visibilitychange',prepareSelectedReadyNativeSave);
 function setButtons(){
   $('go').disabled=loading||!!running||!jobs.some(j=>j.doc&&(awaitingImages(j)||j.doc.hasEnglish!==false&&!finished(j)));$('stop').disabled=!running||!halt;
   $('go').hidden=$('go').disabled; $('stop').hidden=$('stop').disabled;
@@ -1036,6 +1032,10 @@ function setButtons(){
   refreshConsentedExcerpts();
   refreshOrdinaryEquipment();
 }
+function prepareSelectedReadyNativeSave(){
+  if(!$('save').disabled&&!fullSopOffline&&!cancelled&&document.visibilityState==='visible'&&readyDocument(current))current.doc?.prepareReadyNativeSave?.();
+}
+document.addEventListener('visibilitychange',prepareSelectedReadyNativeSave);
 function showQueue(){
   const body=$('queue');const buttons=[];
   for(const j of jobs){
