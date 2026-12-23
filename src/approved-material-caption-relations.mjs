@@ -1,3 +1,4 @@
+import {readPrintedAbrasiveRole} from './printed-abrasive-role.mjs';
 import {readMeasuredConsumablePack} from './measured-consumable-pack.mjs';
 // Source-complete product roles and caption forms; never assign another SKU's
 // material properties. Captured identifiers, quantity and grain stay literal.
@@ -8,6 +9,7 @@ const abrasive='Diamond Scrub(?:PAD|DISK|BELT|TIP)[®™]?';
 const abrasiveName=s=>/ScrubPAD/i.test(s)?'鑽石研磨墊':/ScrubDISK/i.test(s)?'鑽石研磨圓片':/ScrubBELT/i.test(s)?'鑽石研磨帶':'鑽石研磨頭';
 const fig=/^Fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,)\s*\d+[a-z]?)*)\s*:\s*(.+)$/iu;
 export function readApprovedMaterialCaptionRelation(t,ctx){
+ const printed=readPrintedAbrasiveRole(t);if(printed)return printed;
  const measured=readMeasuredConsumablePack(t);if(measured)return measured;
  let m;
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (\\d+ Grit) ('+abrasive+')$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' '+abrasiveName(m[4])+'（'+m[4]+'）';

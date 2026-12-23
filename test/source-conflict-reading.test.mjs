@@ -33,9 +33,9 @@ test('printed Diamond ScrubTIP is a diamond abrasive tip even when the exact SKU
 });
 test('all explicit printed abrasive shapes use one grade-preserving source grammar before any catalogue substitution',async()=>{
  const {readPrintedAbrasiveRole}=await import('../src/supply-labels.mjs');
- for(const [shape,meaning] of [['PAD','研磨墊'],['BELT','研磨帶'],['TIP','研磨頭'],['DISK','研磨盤']])for(const material of ['Diamond','Silicon Carbide','']){
-  const brand=(material?material+' ':'')+'Scrub'+shape+'®',s='HT1234 360 Grit '+brand;
-  const target='HT1234 360 Grit '+(material==='Diamond'?'鑽石':material==='Silicon Carbide'?'碳化矽':'')+meaning+'（'+brand+'）';
+ for(const [shape,meaning] of [['PAD','研磨墊'],['BELT','研磨帶'],['TIP','研磨頭'],['DISK','研磨盤']])for(const material of ['Diamond','Silicon Carbide',''])for(const prefix of ['','(2) ','• (2) ']){
+  const brand=(material?material+' ':'')+'Scrub'+shape+'®',s=prefix+'HT1234 360 Grit '+brand;
+  const target=prefix+'HT1234 360 Grit '+(material==='Diamond'?'鑽石':material==='Silicon Carbide'?'碳化矽':'')+meaning+'（'+brand+'）';
   assert.equal(readPrintedAbrasiveRole(s),target);
   const normal=await renderText(s,new Map([['ht1234','錯誤產品（HT1234）']]),noModel,context);assert.equal(normal.text,target);
   const conflict=await resolveSourceConflictDraft(s,terms,['ht1234'],noModel,context);assert.equal(conflict.text,target);assert.equal(conflict.untranslated,false);
