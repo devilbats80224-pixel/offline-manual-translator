@@ -225,18 +225,41 @@ export function readApprovedDomainRelation(source,lines,context={}){
  return null;
 }
 
-const miraName=String.raw`MiraWIPES?[®™]?`;
 const clothRole=String.raw`(?:超細纖維無塵擦拭布|超細纖維無塵布|高纖維無塵布|無塵擦拭布|無塵布|擦拭布|高纖無塵布)`;
 const canonicalCloth=(size='')=>size+'高纖無塵布';
+// A brand marker attached to a longer literal SKU is not a consumable name.
+const standaloneMiraWipe=/(?<![A-Za-z0-9_/-])(?<![A-Za-z0-9_/-]\.)MiraWIPES?[®™]?(?![A-Za-z0-9_/®™-]|\.[A-Za-z0-9_/-])/giu;
+const canonicalClothAfter=/^[ \t]*(?:(?:大型|小型)?高纖無塵布|（[ \t]*(?:大型|小型)?高纖無塵布[ \t]*）|\([ \t]*(?:大型|小型)?高纖無塵布[ \t]*\))/u;
+const canonicalClothBefore=/(?:大型|小型)?高纖無塵布[ \t]*$/u;
+const pairedClothBefore=(before,after)=>canonicalClothBefore.test(before)||
+ /(?:大型|小型)?高纖無塵布[ \t]*（[ \t]*$/u.test(before)&&/^[ \t]*）/u.test(after)||
+ /(?:大型|小型)?高纖無塵布[ \t]*\([ \t]*$/u.test(before)&&/^[ \t]*\)/u.test(after);
 export function canonicalMiraWipeReading(source,candidate){
  if(typeof source!=='string'||typeof candidate!=='string'||!candidate||![...stripUrls(source).matchAll(mirawipe)].length)return candidate;
  // Positive same-brand role equivalence, not a blacklist. Preserve printed
  // identifiers, quantities, parenthesis style and non-brand ordinary wipes.
+ // Only fill bare names in an existing Chinese draft with an unambiguous
+ // source-to-candidate occurrence count, never fabricate Chinese on English-only fallback.
+ const sourceNames=[...stripUrls(source).matchAll(standaloneMiraWipe)].length;
+ const draftNames=[...stripUrls(candidate).matchAll(standaloneMiraWipe)].length;
+ const fillBare=/\p{Script=Han}/u.test(candidate)&&sourceNames>0&&sourceNames===draftNames;
  return candidate.split(/(https?:\/\/[^\s]+|www\.[^\s]+)/giu).map((part,i)=>{
   if(i%2)return part;
-  return part
-   .replace(new RegExp('('+miraName+')([ \t]*)(大型|小型)?'+clothRole,'giu'),(_,brand,space,size)=>brand+space+canonicalCloth(size))
-   .replace(new RegExp('(大型|小型)?'+clothRole+'([ \t]*[（(]'+miraName+'[）)])','giu'),(_,size,brand)=>canonicalCloth(size)+brand);
+  let paired=part.replace(new RegExp('('+standaloneMiraWipe.source+')([ \t]*)(大型|小型)?'+clothRole,'giu'),
+   (_,brand,space,size)=>brand+space+canonicalCloth(size));
+  // Preserve balanced full/half-width label brackets, and their spacing and size.
+  // Normalize the existing approved synonym inside the association before filling bare names.
+  for(const [left,right,leftPattern,rightPattern] of [['（','）','（','）'],['(',')','\\(','\\)']]){
+   paired=paired.replace(new RegExp('('+standaloneMiraWipe.source+')([ \t]*)'+leftPattern+'([ \t]*)(大型|小型)?'+clothRole+'([ \t]*)'+rightPattern,'giu'),
+    (_,brand,space,inner,size,tail)=>brand+space+left+inner+canonicalCloth(size)+tail+right)
+    .replace(new RegExp('(大型|小型)?'+clothRole+'([ \t]*)'+leftPattern+'([ \t]*)('+standaloneMiraWipe.source+')([ \t]*)'+rightPattern,'giu'),
+     (_,size,space,inner,brand,tail)=>canonicalCloth(size)+space+left+inner+brand+tail+right);
+  }
+  if(!fillBare)return paired;
+  return paired.replace(standaloneMiraWipe,(brand,offset,text)=>{
+   if(pairedClothBefore(text.slice(0,offset),text.slice(offset+brand.length))||canonicalClothAfter.test(text.slice(offset+brand.length)))return brand;
+   return brand+' '+canonicalCloth();
+  });
  }).join('');
 }
 export function refreshApprovedDomainReading(source,candidate,lines,context={}){

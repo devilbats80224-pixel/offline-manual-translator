@@ -39,3 +39,18 @@ test('printed generation role preserves exact ordinal and quality gate catches c
  assert.ok(translationIssues(source,r.text.replace('1ST','3RD'),true).includes('number-mismatch'));
  assert.equal(await verifySavedProcedure(source,r.text,new Map(),ctx),true);
 });
+
+test('both exact Endura heater generation objectives translate the Degas process without translating protected equipment tokens',async()=>{
+ for(const ordinal of ['1ST','3RD']){
+  const row=`TO EFFECTIVELY PM THE APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER ${ordinal} GENERATION HEATER IN A TIMELY AND EFFECTIVE MANNER WHILE IMPROVING TOOL RECOVERY AND EXTENDING THE MEAN TIME BETWEEN CLEANS (MTBC)`;
+  const page=['OBJECTIVE:',row,'Vacuum Chamber:'],ctx={nativePageLines:page,maintenanceContext:true};
+  const exact=readPublisherPmSummaryRelation(row,{prev:page[0],next:page[2]});
+  assert.ok(exact.includes(`APPLIED MATERIALS®* ENDURA® PVD 除氣 Chamber ${ordinal} 代加熱器`));
+  assert.doesNotMatch(exact,/Degas Chamber/iu);
+  const fresh=await renderText(row,new Map(),noModel,ctx);
+  assert.equal(fresh.text,exact);assert.equal(fresh.verifiedProcedure,true);assert.deepEqual(translationIssues(row,exact,true),[]);
+  assert.equal(await verifySavedProcedure(row,exact,new Map(),ctx),true);
+  assert.equal(readPublisherPmSummaryRelation(row.replace('ENDURA®','UNREVIEWED-MODEL'),{prev:page[0],next:page[2]}),null);
+  assert.equal(readPublisherPmSummaryRelation(row,{prev:'Foreign heading',next:page[2]}),null);
+ }
+});
