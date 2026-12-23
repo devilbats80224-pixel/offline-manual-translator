@@ -76,6 +76,7 @@ async function stageInkGroup({source,profile,adapters}={},parallel){
    const valid=exactTransitiveProof(layer,{mode:'ownership',scale:scales[proofs.length],binding:layer.binding})
     ??proveIndependentNativeInkGroup(layer);if(!valid||adapters.inspectProvenPlane&&!adapters.inspectProvenPlane(layer))return null;
    proofs.push({scale:layer.scale,...valid});
+   try{adapters.onVerifiedScale?.(layer.scale);}catch{/* Timing observation is not proof. */}
   }
   return proofs.length===scales.length?{status:'isolated-review-only',binding,proofs,bytes:draft}:null;
  }catch{return null;}
@@ -114,8 +115,10 @@ export async function stageNativeInkGroupWithPdfJs({source,profile,readers,open,
   writeIsolated:readers?.writeIsolated,
   inspectDraft:readers?.inspectDraft,
   inspectProvenPlane:paperWitness?layer=>paperWitness.check(layer):undefined,
+  onVerifiedScale:scale=>observe('omission-serial-scale-'+String(scale).replace('.','-')),
   async *readPlanes({sourcePdf,draftPdf,binding,sourceRect,requiredScales}){
    if(signal?.aborted)return;
+   observe('omission-cache-local-serial');
    const independent=await buildNativeOwnershipPlanes({source:sourcePdf,profile:intent,binding});
    if(independent&&keepFractionalReferences===true&&paperWitness&&signal&&
       independent.owned.byteLength+independent.retained.byteLength<=2*1024*1024)referencePlanes=independent;

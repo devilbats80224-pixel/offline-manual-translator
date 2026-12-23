@@ -17,7 +17,10 @@ export const nativeOwnershipChildReady=(record,version)=>hash(version)&&record?.
 export function readNativeOwnershipChildProgress(record,identity){
  return validIdentity(identity)&&record?.kind==='native-omission-child-progress'&&identityKeys.every(k=>record[k]===identity[k])&&childPhases.includes(record.phase)&&Object.keys(record).length===identityKeys.length+2?record.phase:null;
 }
-export const allowParallelNativeOwnership=({memory,cores,pointer,mobile}={})=>mobile===false&&pointer==='fine'&&
+// The ordinary renderer keeps all five verified original baselines in one
+// cache; dispatching a sibling would lose the cheap exact reuse of its source
+// scales, especially the largest one. Parallel remains an isolated proof path.
+export const allowParallelNativeOwnership=({scope,memory,cores,pointer,mobile}={})=>scope==='isolated-paired-proof'&&mobile===false&&pointer==='fine'&&
  Number.isFinite(memory)&&memory>=8&&range(cores,4,256);
 export function canPartitionOwnership(input){
  const b=input?.binding,r=input?.sourceRect;

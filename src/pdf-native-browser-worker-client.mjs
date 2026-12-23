@@ -68,7 +68,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
    return item?.dataset.nativePdfWorker===build?item.textContent:null;
   },
   spawn(script,warming){
-   const canParallel=()=>allowParallelNativeOwnership({memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,
+   const canParallel=()=>allowParallelNativeOwnership({scope:'ordinary-save',memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,
     pointer:globalThis.matchMedia?.('(pointer: fine)').matches?'fine':'other',mobile:mobile()});
    const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
    let worker;try{worker=new Worker(url);}catch{URL.revokeObjectURL(url);return nativePreviewWorkerStartFailed;}

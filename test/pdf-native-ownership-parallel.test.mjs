@@ -20,9 +20,9 @@ test('private child proof must match the one version, nonce, source, draft, page
  assert.equal(readNativeOwnershipChildReply({...message,kind:'scoped-reviewed'},identity),null);
 });
 test('second ownership renderer needs positive natural capacity, desktop and fine pointer',()=>{
- const good={memory:8,cores:4,pointer:'fine',mobile:false};
+ const good={scope:'isolated-paired-proof',memory:8,cores:4,pointer:'fine',mobile:false};
  assert.equal(allowParallelNativeOwnership(good),true);
- for(const patch of [{memory:undefined},{memory:4},{cores:2},{cores:4.5},{mobile:true},{mobile:undefined},{pointer:'coarse'}])
+ for(const patch of [{scope:'ordinary-save',cores:256,memory:64},{scope:undefined},{scope:'unrecognized'},{memory:undefined},{memory:4},{cores:2},{cores:4.5},{mobile:true},{mobile:undefined},{pointer:'coarse'}])
   assert.equal(allowParallelNativeOwnership({...good,...patch}),false);
 });
 

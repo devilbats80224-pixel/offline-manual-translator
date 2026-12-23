@@ -62,7 +62,7 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
      if(seen)note('final-readback-proved');
      return seen?{...binding,...seen}:null;
     },
-    planes:args=>reopenFinalPagePlanes({...args,open,createCanvas,signal,sourceCache,onMemory:r=>onMemory?.({phase:'final',...r})}),
+    planes:args=>reopenFinalPagePlanes({...args,open,createCanvas,signal,sourceCache,onMemory:r=>{if(r.borrowedSourceBaseline)note('final-source-cache-scale-'+String(r.scale).replace('.','-'));onMemory?.({phase:'final',...r});}}),
    }});
   if(!review||signal?.aborted)return null;
   note('scales-proved');

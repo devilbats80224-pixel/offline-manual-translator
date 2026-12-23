@@ -132,7 +132,8 @@ try{
     const stats={requests:0,matchedSource:0,reviewed:0,opaque:0};
     Object.defineProperty(window,'__fixtureNativeReceipt',{value:stats});
     if(!accept)Object.defineProperty(navigator,'hardwareConcurrency',{value:2});
-    if(ownershipProbe==='serial')Object.defineProperty(navigator,'deviceMemory',{value:undefined});
+    if(ownershipProbe==='serial')Object.defineProperty(navigator,'deviceMemory',{value:undefined}); // capacity variation only; ordinary route remains serial
+    if(ownershipProbe==='parallel')Object.defineProperty(navigator,'deviceMemory',{value:8}); // prove natural high capacity cannot select parallel ordinary route
     const custody=trace?{loadAt:null,saveAt:null,matchedSentAt:null,origin:performance.timeOrigin,replyAt:null,reply:null,matchingPortSeen:false,closedAt:null,
      postReturnedAt:null,postThrewAt:null,workerErrorAt:null,workerMessageErrorAt:null,
      portMessageErrorAt:null,terminatedAt:null,ownershipChildStarts:0,matchedWorkerBirthAt:null,fileOfferedAt:null,readingReadyAt:null,childLifetimes:[]}:null;
@@ -267,10 +268,13 @@ try{
     const custody=await page.locator('html').evaluate(()=>window.__fixtureNativeCustody??null,null,{timeout:1000}).catch(()=>null);
     const events=normalSaveDispatchPhases(normalPhases.values(),custody??{});
     console.error(JSON.stringify({stage:'same normal packaged worker phases',events,ownershipChildStarts:custody?.ownershipChildStarts??null}));
-    if(ownershipProbe){
-     assert.equal(events.some(e=>e.phase==='omission-two-lanes'),ownershipProbe==='parallel');
-     assert.equal(custody?.ownershipChildStarts,ownershipProbe==='parallel'?1:0);
-    }
+    // Ordinary Save always retains the cache-local owner on the actual
+    // package. The existing isolated paired-renderer test still proves the
+    // independent child path. Every authentic stage is a new required check.
+    assert.ok(events.some(e=>e.phase==='omission-cache-local-serial'));
+    assert.equal(custody?.ownershipChildStarts,0);
+    for(const s of ['1','1-8','2-7','4','5'])assert.ok(events.some(e=>e.phase==='omission-serial-scale-'+s));
+    assert.ok(events.some(e=>e.phase==='final-source-cache-scale-5'),'large independent original source baseline should remain in this small pinned fixture cache');
    }
    if(workerClock&&accept){
     const custody=await page.locator('html').evaluate(()=>window.__fixtureNativeCustody??null,null,{timeout:1000}).catch(()=>null);
