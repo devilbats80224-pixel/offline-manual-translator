@@ -73,6 +73,10 @@ export function cassetteRelation(source,lines){
 }
 export function approvedDomainTerm(phrase,terms){
  const p=norm(phrase),k=p.toLowerCase();
+ const subtype=p.match(/^(Linear MiraWIPES?[®™]?) sponge$/iu);
+ if(subtype)return subtype[1]+' 條形清潔海綿';
+ const stringWipe=p.match(/^(MiraWIPES?[®™]?) w[ \t]*\/[ \t]*string$/iu);
+ if(stringWipe)return stringWipe[1]+' 帶繩高纖無塵布';
  if(/^MiraWIPES?[®™]?$/iu.test(p))return p+' 高纖無塵布';
  if(isVatValvePhrase(p))return 'VAT 閥';
  if(/^VAT$/iu.test(p)&&terms.get(k)==='VAT')return 'VAT';
@@ -86,6 +90,10 @@ export function withApprovedDomainTerms(source,terms,lines){
  const copy=()=>{if(next===terms){next=new Map(terms);for(const key of ['userKeys','canonicalConsumableKeys'])if(terms[key])Object.defineProperty(next,key,{value:terms[key]});}};
  const set=(key,value)=>{copy();next.set(key,value);};
  for(const [p] of visible.matchAll(mirawipe))set(p.toLowerCase(),'高纖無塵布');
+ // The full printed subtype is a stronger source atom than its bare brand.
+ for(const [p] of visible.matchAll(/(?<![A-Za-z0-9_/-])(?:Linear[ \t]+MiraWIPES?[®™]?[ \t]+sponge|MiraWIPES?[®™]?[ \t]+w[ \t]*\/[ \t]*string)(?![A-Za-z0-9_/-])/giu)){
+  const meaning=approvedDomainTerm(p,terms);if(meaning)set(p.toLowerCase(),meaning);
+ }
  for(const [p] of visible.matchAll(photoFlakes))set(p.toLowerCase(),approvedDomainTerm(p,terms));
  // Hardware role only. Explicit brand+valve is never a tax sense; a bare
  // VAT token is constrained to the uniquely observed equipment context.
@@ -238,14 +246,47 @@ const canonicalClothBefore=/(?:大型|小型)?高纖無塵布[ \t]*$/u;
 const pairedClothBefore=(before,after)=>canonicalClothBefore.test(before)||
  /(?:大型|小型)?高纖無塵布[ \t]*（[ \t]*$/u.test(before)&&/^[ \t]*）/u.test(after)||
  /(?:大型|小型)?高纖無塵布[ \t]*\([ \t]*$/u.test(before)&&/^[ \t]*\)/u.test(after);
+function miraWipeSourceRoles(source){
+ const visible=stripUrls(source),occurrences=[...visible.matchAll(standaloneMiraWipe)];
+ return occurrences.map(m=>{
+  const before=visible.slice(0,m.index),after=visible.slice(m.index+m[0].length);
+  if(/\bLinear[ \t]+$/iu.test(before)&&/^[ \t]+sponge\b/iu.test(after))return 'linear-sponge';
+  if(/^[ \t]+w[ \t]*\/[ \t]*string\b/iu.test(after))return 'with-string';
+  return 'cloth';
+ });
+}
+function miraWipeTargetRoles(candidate){
+ const visible=stripUrls(candidate);
+ return [...visible.matchAll(standaloneMiraWipe)].map(m=>{
+  const after=visible.slice(m.index+m[0].length);
+  if(/^[ \t]*條形清潔海綿/u.test(after))return 'linear-sponge';
+  if(/^[ \t]*帶繩高纖無塵布/u.test(after))return 'with-string';
+  return 'cloth';
+ });
+}
+export const hasMiraWipeSubtypeSource=source=>typeof source==='string'&&miraWipeSourceRoles(source).some(role=>role!=='cloth');
+export function completeMiraWipeSubtypeDraft(source,candidate){
+ if(!hasMiraWipeSubtypeSource(source))return true;
+ if(typeof candidate!=='string')return false;
+ const a=miraWipeSourceRoles(source),b=miraWipeTargetRoles(candidate);
+ // Anchor restoration can credibly change word order, but cannot lose or
+ // duplicate a printed subtype. Never use this alone to approve a sentence.
+ return a.length===b.length&&['linear-sponge','with-string'].every(role=>a.filter(x=>x===role).length===b.filter(x=>x===role).length);
+}
 export function canonicalMiraWipeReading(source,candidate){
  if(typeof source!=='string'||typeof candidate!=='string'||!candidate||![...stripUrls(source).matchAll(mirawipe)].length)return candidate;
  // Positive same-brand role equivalence, not a blacklist. Preserve printed
  // identifiers, quantities, parenthesis style and non-brand ordinary wipes.
  // Only fill bare names in an existing Chinese draft with an unambiguous
  // source-to-candidate occurrence count, never fabricate Chinese on English-only fallback.
- const sourceNames=[...stripUrls(source).matchAll(standaloneMiraWipe)].length;
- const draftNames=[...stripUrls(candidate).matchAll(standaloneMiraWipe)].length;
+ const sourceRoles=miraWipeSourceRoles(source),sourceNames=sourceRoles.length;
+ let occurrence=0;
+ const targetRoles=miraWipeTargetRoles(candidate),draftNames=targetRoles.length;
+ if(sourceRoles.some(role=>role!=='cloth')){
+  // Do not guess an occurrence from matching counts: the draft may reorder
+  // a sponge and cloth, or may not have translated the subtype at all.
+  if(targetRoles.length!==sourceRoles.length||targetRoles.some((role,i)=>role!==sourceRoles[i]))return candidate;
+ }
  const fillBare=/\p{Script=Han}/u.test(candidate)&&sourceNames>0&&sourceNames===draftNames;
  return candidate.split(/(https?:\/\/[^\s]+|www\.[^\s]+)/giu).map((part,i)=>{
   if(i%2)return part;
@@ -261,7 +302,11 @@ export function canonicalMiraWipeReading(source,candidate){
   }
   if(!fillBare)return paired;
   return paired.replace(standaloneMiraWipe,(brand,offset,text)=>{
-   if(pairedClothBefore(text.slice(0,offset),text.slice(offset+brand.length))||canonicalClothAfter.test(text.slice(offset+brand.length)))return brand;
+   const role=sourceRoles[occurrence++],before=text.slice(0,offset),after=text.slice(offset+brand.length);
+   // Positive exact source subtype plus the adjacent verified Chinese role
+   // prevents a second incompatible generic cloth noun.
+   if(role==='linear-sponge'&&/^[ \t]*條形清潔海綿/u.test(after)||role==='with-string'&&/^[ \t]*帶繩高纖無塵布/u.test(after))return brand;
+   if(pairedClothBefore(before,after)||canonicalClothAfter.test(after))return brand;
    return brand+' '+canonicalCloth();
   });
  }).join('');

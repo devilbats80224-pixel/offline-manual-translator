@@ -1,5 +1,5 @@
 import {domainCandidateIndex,isBoundDomainCandidate,markDomainCandidateIndex,approvedDomainIndexPairs,approvedMechanicalTerm,withReviewedMechanicalTerms,hasReviewedMechanicalAtom} from './domain-candidate-admission.mjs';
-import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
+import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading,hasMiraWipeSubtypeSource,completeMiraWipeSubtypeDraft} from './approved-domain-relations.mjs';
 import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
 import {readVerifiedMaintenanceLiteral} from './verified-maintenance-literals.mjs';
 import {readVerifiedAbrasivePreparation} from './cleaning-context.mjs';
@@ -397,6 +397,22 @@ function rpsWipeFigure(source,body,lines){
 
 export async function renderText(source,terms,call,options={}){
  const result=await renderTextInternal(source,terms,call,options);
+ if(hasMiraWipeSubtypeSource(source)&&(result.untranslated||!completeMiraWipeSubtypeDraft(source,result.text))){
+  // At most one additional whole-source protected retry; the exact printed
+  // role is an anchor, not a fabricated noun based on occurrence order.
+  if(options.allowMiraWipeSubtypeRetry!==false){
+   try{
+    const locked=markDomainCandidateIndex(withReviewedMechanicalTerms(source,withApprovedDomainTerms(source,withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,markDomainCandidateIndex(rendererDomainIndex(terms))))),options.nativePageLines)));
+    const protectedSource=protect(source,locked),raw=await call(protectedSource.text);
+    const fixed=typeof raw==='string'&&/\p{Script=Han}/u.test(raw)&&!badRepeat(raw)?restore(raw,protectedSource.seq):null;
+    if(fixed&&completeMiraWipeSubtypeDraft(source,fixed)&&!translationIssues(source,fixed,options.maintenanceContext).length){
+     const {issue,...retained}=result;
+     return {...retained,text:canonicalMiraWipeReading(source,fixed),review:true,verifiedProcedure:false,untranslated:false,retryKind:'mira-wipe-source-subtype'};
+    }
+   }catch{}
+  }
+  return {...result,review:true,verifiedProcedure:false,untranslated:true,issue:'mira-wipe-subtype-unverified'};
+ }
  if(result.untranslated)return result;
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
