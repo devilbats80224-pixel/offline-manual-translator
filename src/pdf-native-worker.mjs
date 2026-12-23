@@ -1,7 +1,7 @@
 import {verifyNativeContextualWorkerTargets} from './native-contextual-worker-proof.mjs';
 import {createNativeOwnershipChild,serveNativeOwnershipChild} from './pdf-native-ownership-parallel.mjs';
 import {provePdfInkScalePartition} from './pdf-native-paint-oracle.mjs';
-import {recordNormalSavePhases} from './pdf-native-normal-witness.mjs';
+import {normalSaveScaleTag,readNormalSaveScaleTiming,recordNormalSavePhases} from './pdf-native-normal-witness.mjs';
 import {wireFractionalNativeRegion} from './pdf-native-fractional-region.mjs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
@@ -56,6 +56,7 @@ self.onmessage=async({data,ports})=>{
   recordNormalSavePhases({clock:()=>phaseTime,emit:(...parts)=>console.info(...parts)}):undefined;
  record?.('bundle-ready');
  const note=record?phase=>{phaseTime=performance.timeOrigin+performance.now();record(phase);}:undefined;
+ const timing=record?value=>{try{const row=readNormalSaveScaleTiming({phase:value.phase,scale:value.scale,...value.timing});if(row)console.info(normalSaveScaleTag,JSON.stringify(row));}catch{}}:undefined;
  note?.('request-delivered');
  const nonce=typeof data?.nonce==='string'&&/^[0-9a-f]{32}$/u.test(data.nonce)?data.nonce:null;
  const reply=(value,transfer=[])=>{
@@ -101,7 +102,7 @@ self.onmessage=async({data,ports})=>{
   let fractional;
   if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build,{onPhase:note});
   const review=await produceLocalNativeReplacement({...safe,onFractional:r=>{fractional=wireFractionalNativeRegion(r.receipt,r.view);},open:(data,extra={})=>pdfjs.getDocument({...opts,...extra,data}),
-   OPS:pdfjs.OPS,createCanvas:makeCanvas,onPhase:note,ownershipChild,opaquePaperReview:safe.renderMode==='opaque'});
+   OPS:pdfjs.OPS,createCanvas:makeCanvas,onPhase:note,onMemory:timing,ownershipChild,opaquePaperReview:safe.renderMode==='opaque'});
   if(!review||review.status!=='isolated-replacement-review-only'||review.binding.sourceSha!==safe.sourceSha||
      review.binding.pageNumber!==safe.plan.pageNumber)return miss();
   const bytes=review.read('export');

@@ -14,9 +14,18 @@ const bounded=n=>Number.isFinite(n)&&Math.abs(n)<100000;
 const box=r=>Array.isArray(r)&&r.length===4&&r.every(bounded)&&r[2]>r[0]&&r[3]>r[1];
 const inside=(a,b,e=0)=>a[0]>=b[0]-e&&a[1]>=b[1]-e&&a[2]<=b[2]+e&&a[3]<=b[3]+e;
 
-function capture(page,list,OPS,displayRotation){
+// Renderer matrix identity is still mandatory. The false-by-default
+// exceptional input comes exclusively from the exact typed raw page witness
+// and a single actual rendered font ID; it does not authorize omission.
+export function nativeOmissionUsesIdentityMatrix(font,fontId,exactSingleHelvetica=false){
+ return font?.vertical===false&&font.isType3Font===false&&(same(Array.from(font.fontMatrix??[]),[.001,0,0,.001,0,0])||
+  exactSingleHelvetica===true&&font.fontMatrix===undefined&&typeof fontId==='string'&&font.loadedName===fontId);
+}
+function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false){
  const out=[],modes=[],stack=[];
  const display=displayRotation===undefined?null:page.getViewport({scale:1});
+ const fontIds=allowHelveticaDefault&&new Set(list.fnArray.flatMap((op,i)=>op===OPS.setFont?[list.argsArray[i]?.[0]]:[]));
+ const singleRenderedFont=fontIds&&fontIds.size===1&&typeof [...fontIds][0]==='string';
  let s={ctm:[1,0,0,1,0,0],tm:[1,0,0,1,0,0],cx:0,lx:0,ly:0,leading:0,spacing:0,word:0,scale:100,rise:0,mode:0};
  for(const [i,op] of list.fnArray.entries()){
   const a=list.argsArray[i];
@@ -31,7 +40,7 @@ function capture(page,list,OPS,displayRotation){
   if(op===OPS.moveText||op===OPS.setLeadingMoveText){s.lx+=a[0];s.ly+=a[1];s.cx=s.lx;if(op===OPS.setLeadingMoveText)s.leading=-a[1];}
   if(op===OPS.setLeading)s.leading=a[0];
   if(op===OPS.nextLine){s.ly-=s.leading;s.cx=s.lx;}
-  if(op===OPS.setFont){s.font=page.commonObjs.get(a[0]);s.size=a[1];}
+  if(op===OPS.setFont){s.font=page.commonObjs.get(a[0]);s.fontId=a[0];s.size=a[1];}
   if(op===OPS.setCharSpacing)s.spacing=a[0];
   if(op===OPS.setWordSpacing)s.word=a[0];
   if(op===OPS.setHScale)s.scale=a[0];
@@ -77,20 +86,20 @@ function capture(page,list,OPS,displayRotation){
   }
   const eligible=box(bounds)&&orientation&&
     s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&
-    s.font?.vertical===false&&s.font.isType3Font===false&&same(Array.from(s.font.fontMatrix??[]),[.001,0,0,.001,0,0]);
+    nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true);
   out.push({i,text,eligible,units,bounds});
   s.cx+=advance;
  }
  return !stack.length?{out,modes}:null;
 }
-async function read(open,OPS,buffer,pageNumber,displayRotation){
+async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDefault=false){
  let task;
  try{
   task=open(new Uint8Array(buffer));const doc=await task.promise,page=await doc.getPage(pageNumber);
   if((displayRotation===undefined?Boolean(page.rotate):page.rotate!==displayRotation)||doc.numPages>24)return null;
   const list=await page.getOperatorList();
   if(list.fnArray.length>6000)return null;
-  const transcript=capture(page,list,OPS,displayRotation);if(!transcript)return null;
+  const transcript=capture(page,list,OPS,displayRotation,allowHelveticaDefault);if(!transcript)return null;
   const items=(await page.getTextContent()).items.filter(v=>typeof v.str==='string').map(v=>[v.str,v.transform,v.width,v.height]);
   return {...transcript,items,view:page.view,rotation:page.rotate,pages:doc.numPages};
  }finally{if(task)await task.destroy().catch(()=>{});}
@@ -140,11 +149,11 @@ export async function prepareDisplayBoundPageOmission({displayRotation,...args}=
  if(![0,90,180,270].includes(displayRotation))return null;
  return prepareSourceBoundPageOmission({...args,displayRotation});
 }
-export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,onStage}={}){
+export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,onStage}={}){
  if(!(source instanceof Uint8Array)||source.length>8*1024*1024||!Array.isArray(targets)||!targets.length||targets.length>(displayRotation===undefined?4:192)||
    targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||t.original.length>300||normal(t.original).length<2)||
    typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
-   displayRotation!==undefined&&![0,90,180,270].includes(displayRotation))return null;
+   displayRotation!==undefined&&![0,90,180,270].includes(displayRotation)||typeof contextualFontDefaults!=='boolean'||contextualFontDefaults&&displayRotation!==0)return null;
  const note=stage=>{try{onStage?.(stage);}catch{}};
  const fail=stage=>{note(stage);return null;};
  try{
@@ -153,10 +162,16 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   if(sourceSha&&sealedSha!==sourceSha)return null;
   const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});
   const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true});if(!witness)return fail('source-resource');
+  // PDF.js CanvasGraphics.setFont uses the pinned identity matrix only
+  // when a font omits its matrix. For contextual rows only, a single exact
+  // standard Helvetica raw Type1 reference (all aliases same ref) may
+  // independently substantiate that default. No custom/embedded font or
+  // explicit invalid rendered matrix can borrow this proof.
+  const fonts=Object.values(witness.fonts),allowHelveticaDefault=contextualFontDefaults&&fonts.length>0&&fonts.every(f=>f.standardHelveticaDefaultMatrix===true&&f.ref===fonts[0].ref);
   const text=raw(witness.decodedBytes),tokens=tokenize(text),slots=tokens&&quotedShowOps(tokens);
   if(!slots?.length||slots.length>192||tokens.some(x=>["'",'"','Tr'].includes(x.word)))return null;
   note('native-transcript');
-  const before=await read(open,OPS,sealed,pageNumber,displayRotation);
+  const before=await read(open,OPS,sealed,pageNumber,displayRotation,allowHelveticaDefault);
   if(!before)return fail('native-transcript-unavailable');
   if(before.modes.length)return fail('preexisting-render-mode');
   if(targets.some(t=>!inside(t.scope,before.view)))return fail('scope-outside-page');
@@ -198,14 +213,14 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   const edits=selected.map(i=>({...slots[i],offset:slots[i].from,length:slots[i].to-slots[i].from}));
   note('raw-slot-probe');
   const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})));
-  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation);
+  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation,allowHelveticaDefault);
   if(!attested||!same(before.items,attested.items)||!same(before.view,attested.view)||attested.pages!==before.pages||
     !same(attested.out.map(({i,...r})=>r),before.out.map(({i,...r})=>r))||
     !same(attested.modes,selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]])))return fail('raw-slot-probe-unbound');
   note('numeric-omission');
   const omission=await stage(sealed,pageNumber,witness.decodedSha,edits.map((e,j)=>({...e,
    value:'['+(-before.out[selected[j]].units).toFixed(9)+'] TJ'})));
-  const after=omission&&await read(open,OPS,omission.bytes,pageNumber,displayRotation);
+  const after=omission&&await read(open,OPS,omission.bytes,pageNumber,displayRotation,allowHelveticaDefault);
   if(!after||after.pages!==before.pages||!same(after.view,before.view)||after.rotation!==before.rotation||
     normal(after.items.map(v=>v[0]).join(''))!==expectedText||
     !same(after.out.filter(r=>r.text).map(({i,...r})=>r),before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r)))return fail('native-readback-drift');

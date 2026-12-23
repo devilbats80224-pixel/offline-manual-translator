@@ -12,7 +12,7 @@ import {chromium,webkit,devices,expect} from '@playwright/test';
 import {makeNativeWorkerBrowserFixture,localizedA} from './native-worker-browser-fixture.mjs';
 
 import {workerClockSource,workerClockTag,sanitizeWorkerClock} from './native-save-worker-clock.mjs';
-import {normalSavePhaseTag,readNormalSavePhase,normalSaveDispatchPhases} from '../src/pdf-native-normal-witness.mjs';
+import {normalSavePhaseTag,readNormalSavePhase,normalSaveDispatchPhases,normalSaveScaleTag,readNormalSaveScaleTiming} from '../src/pdf-native-normal-witness.mjs';
 import {summarizeNativeSaveFailure} from './native-save-custody.mjs';
 
 import {shouldProbeNativeSave,preserveNativeSaveFailure} from './native-save-red-probe.mjs';
@@ -83,7 +83,7 @@ try{
   const context=await browser.newContext({...(ios?devices['iPhone 13']:{viewport:{width:1120,height:780}}),
    serviceWorkers:'block',acceptDownloads:true});
   let page, output=null, downloaded=null, gate='navigation';
-  const workerClocks=new Map(),normalPhases=new Map();
+  const workerClocks=new Map(),normalPhases=new Map(),normalScaleTimings=new Map();
    const reportWorkerClock=observed=>{
     if(workerClock&&accept){
      const {origin,matchedSentAt}=observed?.custody??{};
@@ -100,7 +100,8 @@ try{
    await context.routeWebSocket('**/*',async s=>{sockets.push(true);await s.close();});
    page=await context.newPage();
    if(trace&&!workerClock&&accept)page.on('console',message=>{
-    const raw=message.text(),prefix=normalSavePhaseTag+' ';
+    const raw=message.text(),prefix=normalSavePhaseTag+' ',scalePrefix=normalSaveScaleTag+' ';
+    if(raw.startsWith(scalePrefix)&&raw.length<=240){try{const metric=readNormalSaveScaleTiming(JSON.parse(raw.slice(scalePrefix.length)));if(metric)normalScaleTimings.set(metric.phase+':'+metric.scale,metric);}catch{}return;}
     if(!raw.startsWith(prefix)||raw.length>120)return;
     try{
      const row=readNormalSavePhase(JSON.parse(raw.slice(prefix.length)));
@@ -267,7 +268,7 @@ try{
    if(trace&&!workerClock&&accept){
     const custody=await page.locator('html').evaluate(()=>window.__fixtureNativeCustody??null,null,{timeout:1000}).catch(()=>null);
     const events=normalSaveDispatchPhases(normalPhases.values(),custody??{});
-    console.error(JSON.stringify({stage:'same normal packaged worker phases',events,ownershipChildStarts:custody?.ownershipChildStarts??null}));
+    console.error(JSON.stringify({stage:'same normal packaged worker phases',events,scaleTiming:[...normalScaleTimings.values()],ownershipChildStarts:custody?.ownershipChildStarts??null}));
     // Ordinary Save always retains the cache-local owner on the actual
     // package. The existing isolated paired-renderer test still proves the
     // independent child path. Every authentic stage is a new required check.
@@ -275,6 +276,7 @@ try{
     assert.equal(custody?.ownershipChildStarts,0);
     for(const s of ['1','1-8','2-7','4','5'])assert.ok(events.some(e=>e.phase==='omission-serial-scale-'+s));
     assert.ok(events.some(e=>e.phase==='final-source-cache-scale-5'),'large independent original source baseline should remain in this small pinned fixture cache');
+    for(const scale of [1,1.8,2.7,4,5]){assert.equal(normalScaleTimings.get('omission:'+scale)?.renderedPlanes,4);assert.ok([2,3].includes(normalScaleTimings.get('final:'+scale)?.renderedPlanes));}
    }
    if(workerClock&&accept){
     const custody=await page.locator('html').evaluate(()=>window.__fixtureNativeCustody??null,null,{timeout:1000}).catch(()=>null);
@@ -294,7 +296,7 @@ try{
     const receipt=summarizeNativeSaveFailure({gate,accept,observed,output});
     console.error(JSON.stringify(trace&&!workerClock&&accept?{...receipt,
      cacheTimeline:{fileOfferedAt:observed?.custody?.fileOfferedAt??null,readingReadyAt:observed?.custody?.readingReadyAt??null,matchedWorkerBirthAt:observed?.custody?.matchedWorkerBirthAt??null,childLifetimes:observed?.custody?.childLifetimes??[]},
-     sameWorkerPhases:normalSaveDispatchPhases(normalPhases.values(),observed?.custody??{})}:receipt));
+     sameWorkerPhases:normalSaveDispatchPhases(normalPhases.values(),observed?.custody??{}),scaleTiming:[...normalScaleTimings.values()]}:receipt));
     shouldProbe=shouldProbeNativeSave({...receipt,platform:process.platform,arch:process.arch,
      hosted:process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_OS==='macOS'&&process.env.RUNNER_ARCH==='X64',
      isProbe:workerClock});

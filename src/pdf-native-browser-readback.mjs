@@ -88,7 +88,7 @@ export const rereadNativeOmission=x=>readPagePairs({...x,final:false});
 export const rereadNativeFinal=x=>readPagePairs({...x,final:true,targetOnly:false});
 export const rereadWorkerNativeTarget=x=>readPagePairs({...x,final:true,targetOnly:true});
 
-export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,binding,target,scales,open,createCanvas,signal,onMemory,sourceCache}={}){
+export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,binding,target,scales,open,createCanvas,signal,onMemory,sourceCache,timing=false}={}){
  const tasks=[],held=[];
  if(!same(scales,clip)||signal?.aborted)return;
  try{
@@ -108,7 +108,7 @@ export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,bindi
    const [a,b]=[v.convertToViewportPoint(target[0],target[3]),v.convertToViewportPoint(target[2],target[1])],
     group=[Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];
    const planes=held.map(page=>({page,viewport:page.getViewport({scale})}));
-   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'final',scale,binding,deferPageCleanup});
+   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'final',scale,binding,deferPageCleanup,timing});
    if(!capture)return;
    try{
     const [original,visual,final]=capture.readers;

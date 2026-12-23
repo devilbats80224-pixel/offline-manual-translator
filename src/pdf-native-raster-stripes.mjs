@@ -5,6 +5,19 @@ import {zlibSync,unzlibSync} from 'fflate';
 
 const size=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const maxArchiveBytes=8*1024*1024;
+// Exact comparison over every RGBA word. Eight-word batches reduce
+// per-pixel branch overhead; OR of XORs is zero exactly when ALL eight
+// words match. Tail words are checked individually. No hash/tolerance.
+export function allNativeWordsEqual(words,word){
+ if(!(words instanceof Uint32Array)||!Number.isInteger(word)||word<0||word>0xffffffff)return false;
+ let i=0;const end=words.length;
+ for(;i+8<=end;i+=8){
+  if(((words[i]^word)|(words[i+1]^word)|(words[i+2]^word)|(words[i+3]^word)|
+      (words[i+4]^word)|(words[i+5]^word)|(words[i+6]^word)|(words[i+7]^word))!==0)return false;
+ }
+ for(;i<end;i++)if(words[i]!==word)return false;
+ return true;
+}
 export function createNativeStripeBudget(limit=maxArchiveBytes){
  if(!size(limit,1,maxArchiveBytes))return null;
  let bytes=0,peak=0;
@@ -35,9 +48,7 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   if(!g||rgba.byteLength!==g.bytes)return false;
   if(rgba.byteOffset%4===0){
    const words=new Uint32Array(rgba.buffer,rgba.byteOffset,g.bytes/4),word=words[0];
-   let i=1;
-   while(i<words.length&&words[i]===word)i++;
-   if(i===words.length){
+   if(allNativeWordsEqual(words,word)){
     const release=budget.reserve(4);
     if(typeof release!=='function')return false;
     rows.set(index,{uniform:word,release,length:g.bytes});return true;
@@ -72,7 +83,7 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   if(!g||rgba?.byteLength!==g.bytes)return false;
   if(rgba.byteOffset%4===0){
    const words=new Uint32Array(rgba.buffer,rgba.byteOffset,g.bytes/4),word=words[0];
-   if(words.every(v=>v===word))return add(index,rgba);
+   if(allNativeWordsEqual(words,word))return add(index,rgba);
   }
   const bytes=await compressNativeStripe(rgba,budget,signal);
   return !signal?.aborted&&store(index,rgba,bytes===undefined?null:bytes??undefined);

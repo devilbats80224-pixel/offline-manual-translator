@@ -17,13 +17,14 @@ function setup({mode='ownership',bad,uniform=false}={}){
   return {width:w,get height(){return h;},set height(v){if(h!==1&&v===1){live--;cleared++;}h=v;},
    getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}};
  }
- const siblings=uniform?[[7,37,foreign]]:[[0,0,foreign],[7,37,foreign]];
+ const siblings=bad==='exterior-alpha'?[[0,0,[109,116,121,254]],[7,37,foreign]]:uniform?[[7,37,foreign]]:[[0,0,foreign],[7,37,foreign]];
  const o=canvasSource([3,35,old],...siblings);
  const own=canvasSource([3,35,old],...(bad==='owned-outside'?[[0,1,old]]:[]));
  const retained=canvasSource(...siblings,...(bad==='retained-outside'?[[0,1,old]]:[]));
  const omitted=canvasSource(...siblings,...(bad==='omitted-inside'?[[4,32,old]]:[]),...(bad==='omitted-outside'?[[0,1,old]]:[]));
- const visual=canvasSource([4,33,chinese],...siblings,...(bad==='visual-outside'?[[0,1,old]]:[]));
- const final=canvasSource([4,33,chinese],...siblings,...(bad==='final-inside'?[[6,31,old]]:[]));
+ const visibleInk=bad==='visible-alpha'?[0,112,192,254]:chinese;
+ const visual=canvasSource([4,33,visibleInk],...siblings,...(bad==='visual-outside'?[[0,1,old]]:[]));
+ const final=canvasSource([4,33,visibleInk],...siblings,...(bad==='final-inside'?[[6,31,old]]:[]));
  const set=mode==='ownership'?[o,own,omitted,retained]:[o,visual,final];
  const planes=set.map(paint=>({viewport:{width,height},page:{render({canvas}){canvas.paint=paint;return {promise:Promise.resolve()};}}}));
  return {planes,set,mode,binding,scale,createCanvas,metrics:()=>({live,peak,cleared})};
@@ -140,4 +141,13 @@ test('uniform stripes compare every captured external pixel without materializin
  cap.close();
  const wrong=setup({mode:'ownership',bad:'omitted-outside',uniform:true});
  assert.equal(await captureNativeTransitiveScale({...wrong,width,height,group:proofGroup}),null,'outside ink still fails on a uniform source stripe');
+});
+
+test('fused measured scan rejects matching-but-translucent exterior and actual translucent new ink',async()=>{
+ for(const [mode,bad] of [['ownership','exterior-alpha'],['final','exterior-alpha'],['final','visible-alpha']]){
+  const s=setup({mode,bad});assert.equal(await captureNativeTransitiveScale({...s,width,height,group}),null);assert.equal(s.metrics().live,0);
+ }
+ const s=setup({mode:'ownership'}),cap=await captureNativeTransitiveScale({...s,width,height,group,timing:true});
+ assert.ok(cap);const m=cap.stats().timing;assert.equal(m.renderedPlanes,4);for(const k of ['renderMs','readbackMs','compareMs'])assert.ok(Number.isSafeInteger(m[k])&&m[k]>=0);
+ cap.close();
 });

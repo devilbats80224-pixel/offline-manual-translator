@@ -1,6 +1,6 @@
 import {readReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
-import {nativeDisplayFrame} from './native-artwork-source.mjs';
+import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame} from './native-artwork-source.mjs';
 import {verifyDisplayNativeAfterPaint} from './pdf-native-display-replacement.mjs';
 import {renderText,parseGlossary} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -610,8 +610,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const typedIndices=new Set(typed.map(r=>r.rowIndex));
         const candidates=s.units.flatMap((u,rowIndex)=>{
           const contextualEntry=rotation===0?readReviewedContextualNative(u,{section:s,edition:contextualEdition}):null;
-          if(typedIndices.has(rowIndex)||u.boxes?.length!==1||u.boxes[0].noOverlay||u.orig?.length>(contextualEntry?240:85)||typeof u.tr!=='string'||u.tr.length>96||!(/\p{Script=Han}/u.test(u.tr))||!contextualEntry&&rotation===0&&!hitsRaster(u.boxes,raster,1))return [];
-          return [{rowIndex,kind:contextualEntry?'contextual':'display',original:u.orig,localized:u.tr,current:u.tr,boxes:u.boxes.map(({x,y,w,h})=>({x,y,w,h})),...(contextualEntry?{contextualEntry}:{})}];
+          const candidate=nativeDisplayCandidate({unit:u,rowIndex,typed:typedIndices.has(rowIndex),rotation,hasArtwork:!contextualEntry&&rotation===0&&u.boxes?.length===1&&hitsRaster(u.boxes,raster,1),contextualEntry});
+          return candidate?[candidate]:[];
         });
         if(!candidates.length&&!typed.length)continue;
         const pageTrace=trace?{page:s.p,rotation,typed:typed.length,candidates:candidates.length,matched:0,stage:'source-frame'}:null;if(pageTrace)trace.pages.push(pageTrace);
@@ -620,7 +620,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         try{
           const items=(await page.getTextContent()).items,list=await page.getOperatorList(),viewport=page.getViewport({scale:2}),lines=items.filter(i=>typeof i.str==='string').map(i=>i.str);
           for(const row of candidates){
-            if(row.kind==='contextual'){if(nativeDisplayFrame({source:row.original,target:row.localized,box:row.boxes[0],items,list,ops:pdfjs.OPS,viewport,rotation}))rows.push(row);continue;}
+            if(row.kind==='contextual'){if(nativeContextualDisplayFrame({source:row.original,target:row.localized,box:row.boxes[0],items,list,ops:pdfjs.OPS,viewport,rotation}))rows.push(row);continue;}
             let calls=0;const reading=await renderText(row.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
              {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines});
             if(calls||reading.issue||reading.untranslated||reading.text.replace(/\s/gu,'')!==row.localized.replace(/\s/gu,''))continue;

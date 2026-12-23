@@ -1,9 +1,9 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
+import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
 import {PDFDocument,StandardFonts,PDFName} from 'pdf-lib';import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {createContextualReviewEntry,contextualReviewPack,admitContextualReviewPack,contextualPageDigest,contextualUnitNeighbors} from '../src/private-contextual-reviewed-batch.mjs';
 import {verifyNativeContextualWorkerTargets,isVerifiedNativeContextualTarget} from '../src/native-contextual-worker-proof.mjs';
-import {nativeDisplayFrame} from '../src/native-artwork-source.mjs';
+import {nativeContextualDisplayFrame,nativeDisplayFrame} from '../src/native-artwork-source.mjs';
 import {boundedScopedSaveWorkerRequest} from '../src/pdf-native-worker-boundary.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex'),source='A synthetic projection system is calibrated at 250um after installation.',target='合成投影系統安裝後在 250um 進行校正。';
 const open=data=>getDocument({data,verbosity:0,isEvalSupported:false,useSystemFonts:false});
@@ -20,3 +20,39 @@ test('independent actual PDF native extraction and exact approved source context
  changed.getPage(1).drawText('Foreign nearby source change.',{x:40,y:180,size:10,font});const drift=await changed.save({useObjectStreams:false});assert.equal(await verifyNativeContextualWorkerTargets({...opts,source:drift,sourceSha:hash(drift),original:bytes}),null);
 });
 test('worker wire admits only typed exact same-edition contextual entry and optional independently sealed original; no old path receives extra payload',async()=>{const {bytes,doc,row}=await fixture(),edition=doc.fileDigest,version='1'.repeat(64),input={source:bytes,sourceSha:edition,contextualEdition:edition,scopedPage:{pageNumber:2,displayRotation:0,view:doc.sections[1].view.viewBox,rows:[row]}};assert.ok(boundedScopedSaveWorkerRequest(input,version));assert.equal(boundedScopedSaveWorkerRequest({...input,contextualEdition:'0'.repeat(64)},version),null);assert.equal(boundedScopedSaveWorkerRequest({...input,contextualOriginal:bytes},version),null);assert.equal(boundedScopedSaveWorkerRequest({...input,scopedPage:{...input.scopedPage,displayRotation:90}},version),null);assert.equal(boundedScopedSaveWorkerRequest({...input,scopedPage:{...input.scopedPage,rows:[{...row,contextualEntry:null}]}},version),null);});
+
+test('the exact two reviewed contextual paragraphs of the actual packaged fixture bind the worker and omit both native original rows before paint',async()=>{
+ const {bytes,edition,pack,examples,literal}=await import('./contextual-pack-synthetic-fixture.mjs');
+ const {prepareDisplayBoundPageOmission,nativeOmissionUsesIdentityMatrix}=await import('../src/pdf-native-scoped-omission.mjs');
+ const {readNativePageResourceWitness}=await import('../src/pdf-native-resource-witness.mjs');
+ const rawOpen=data=>getDocument({data,verbosity:0,isEvalSupported:false,useSystemFonts:false,disableFontFace:true,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url))});
+ const document=await parse(new Uint8Array(bytes)),section=document.sections[0];
+ const entries=await admitContextualReviewPack({raw:JSON.stringify(pack),existing:[],confirm:()=>true});assert.equal(entries?.length,2);
+ const rows=entries.map(entry=>{const rowIndex=section.units.findIndex(u=>u.text===entry.source),unit=section.units[rowIndex];assert.ok(unit);return {kind:'contextual',rowIndex,original:entry.source,localized:entry.translation,current:entry.translation,boxes:unit.boxes.map(({x,y,w,h})=>({x,y,w,h})),contextualEntry:entry};});
+ const request={source:new Uint8Array(bytes),sourceSha:edition,contextualEdition:edition,scopedPage:{pageNumber:1,displayRotation:0,view:section.view.viewBox,rows}};
+ assert.ok(boundedScopedSaveWorkerRequest(request,'1'.repeat(64)),'exact packaged fixture must enter the real typed worker wire');
+ const targets=await verifyNativeContextualWorkerTargets({source:request.source,sourceSha:edition,edition,pageNumber:1,rows,open,OPS});assert.equal(targets?.length,2,'real worker independently verifies both source/neighbor bindings');
+ let task;const scopes=[];
+ try{task=rawOpen(new Uint8Array(bytes));const pg=await (await task.promise).getPage(1),items=(await pg.getTextContent()).items,list=await pg.getOperatorList(),viewport=pg.getViewport({scale:2});
+ for(const target of targets){const args={source:target.original,target:target.localized,box:target.box,items,list,ops:OPS,viewport,rotation:0};assert.ok(target.original.length>85);assert.equal(nativeDisplayFrame(args),null,'generic display source cap unchanged');assert.equal(nativeContextualDisplayFrame({...args,rotation:90}),null,'contextual long-source route upright only');assert.equal(nativeContextualDisplayFrame({...args,target:target.localized.replace(/(125|250)um/u,'999um')}),null,'exact literals remain required');const bound=nativeContextualDisplayFrame(args);assert.ok(bound,'source frame must include the whole exact long contextual paragraph');
+ const [l,t,r,b]=bound.frame.rect,points=[[l-2,t-2],[l-2,b+2],[r+2,t-2],[r+2,b+2]].map(q=>viewport.convertToPdfPoint(...q));scopes.push({original:target.original,scope:[Math.min(...points.map(q=>q[0])),Math.min(...points.map(q=>q[1])),Math.max(...points.map(q=>q[0])),Math.max(...points.map(q=>q[1]))]});
+ }
+ pg.cleanup();}finally{await task?.destroy();}
+ const options={source:request.source,sourceSha:edition,pageNumber:1,displayRotation:0,open:rawOpen,OPS,targets:scopes};assert.equal(await prepareDisplayBoundPageOmission(options),null,'generic raw matrix policy unchanged');
+ const renderer={vertical:false,isType3Font:false,loadedName:'g_exact'};
+ assert.equal(nativeOmissionUsesIdentityMatrix(renderer,'g_exact',false),false);
+ assert.equal(nativeOmissionUsesIdentityMatrix(renderer,'g_exact',true),true);
+ for(const x of [{fontMatrix:[.002,0,0,.001,0,0]},{fontMatrix:null},{loadedName:'g_other'},{vertical:true},{isType3Font:true}])assert.equal(nativeOmissionUsesIdentityMatrix({...renderer,...x},'g_exact',true),false);
+ for(const kind of ['widths','descriptor','matrix','second-ref']){
+  const mutant=await PDFDocument.load(bytes),fonts=mutant.getPage(0).node.Resources().lookup(PDFName.of('Font')),key=fonts.keys()[0],font=fonts.lookup(key);
+  if(kind==='widths')font.set(PDFName.of('Widths'),mutant.context.obj([600]));
+  if(kind==='descriptor')font.set(PDFName.of('FontDescriptor'),mutant.context.register(mutant.context.obj({Type:'FontDescriptor',FontName:'Helvetica'})));
+  if(kind==='matrix')font.set(PDFName.of('FontMatrix'),mutant.context.obj([.002,0,0,.001,0,0]));
+  if(kind==='second-ref')fonts.set(key,mutant.context.register(font.clone(mutant.context)));
+  const w=await readNativePageResourceWitness({document:mutant,pageNumber:1,ordered:true}),ff=Object.values(w?.fonts??{});
+  assert.ok(!ff.length||!ff.every(f=>f.standardHelveticaDefaultMatrix===true&&f.ref===ff[0].ref),'strict raw font negative '+kind);
+  const changed=await mutant.save({useObjectStreams:false}),mutated={...options,source:changed,sourceSha:hash(changed)};const ordinary=await prepareDisplayBoundPageOmission(mutated),contextual=await prepareDisplayBoundPageOmission({...mutated,contextualFontDefaults:true});assert.equal(Boolean(contextual),Boolean(ordinary),'modified raw font cannot gain contextual default authority: '+kind);if(['matrix','second-ref'].includes(kind))assert.equal(Boolean(contextual),false,'invalid or missing matrix with new ref rejected');
+ }
+ const phases=[];const omitted=await prepareDisplayBoundPageOmission({...options,contextualFontDefaults:true,onStage:x=>phases.push(x)});assert.ok(omitted,'actual raw omission must bind both exact long source rows; phases '+phases.join(','));
+ task=rawOpen(omitted.bytes.slice());try{const pg=await (await task.promise).getPage(1),all=(await pg.getTextContent()).items.map(i=>i.str).join(' ');for(const [source] of examples)assert.ok(!all.includes(source));assert.ok(all.includes(literal));pg.cleanup();}finally{await task.destroy();}
+});

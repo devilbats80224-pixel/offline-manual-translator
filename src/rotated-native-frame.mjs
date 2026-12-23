@@ -49,8 +49,14 @@ export function rotatedNativeFrame(source,items,list,ops,viewport,rotation){
 export function uprightNativeFrame(source,items,list,ops,viewport){
  return nativeTextFrame(source,items,list,ops,viewport,0,true);
 }
-function nativeTextFrame(source,items,list,ops,viewport,rotation,upright){
- if(!(upright?rotation===0:[90,180,270].includes(rotation))||!source||source.length>85)return null;
+// Contextual review has a separately authenticated, bounded upright wire.
+// This is still geometry only: caller must prove the original exact context
+// and independent omission, visible and native readback before acceptance.
+export function uprightContextualNativeFrame(source,items,list,ops,viewport){
+ return nativeTextFrame(source,items,list,ops,viewport,0,true,240);
+}
+function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSource=85){
+ if(!(upright?rotation===0:[90,180,270].includes(rotation))||typeof source!=='string'||!source||source.length>maxSource)return null;
  const found=items.filter(x=>x.str?.trim()===source&&x.dir==='ltr');
  if(found.length!==1)return null;
  const {transform,width}=found[0], [a,b,c,d,e,f]=viewport.transform,[g,h,i,j,k,l]=transform;

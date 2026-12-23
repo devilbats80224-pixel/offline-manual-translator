@@ -53,3 +53,10 @@ test('source binding subphase trace keeps only fixed post-dispatch timing metada
  assert.deepEqual(normalSaveDispatchPhases(events,{origin,matchedSentAt:100}),phases.map((phase,dispatchRelativeMs)=>({phase,dispatchRelativeMs})));
  assert.equal(readNormalSavePhase({phase:phases[0],at:origin+100,source:'no output'}),null);
 });
+
+test('per-scale measurements carry only exact bounded synthetic phase metadata',async()=>{
+ const {readNormalSaveScaleTiming}=await import('../src/pdf-native-normal-witness.mjs');
+ const x={phase:'omission',scale:5,renderedPlanes:4,renderMs:100,readbackMs:250,compareMs:45};
+ assert.deepEqual(readNormalSaveScaleTiming(x),x);
+ for(const bad of [{source:'never log'},{scale:1.4},{phase:'private'},{renderedPlanes:5},{renderMs:-1},{compareMs:120000},{readbackMs:1.2}])assert.equal(readNormalSaveScaleTiming({...x,...bad}),null);
+});

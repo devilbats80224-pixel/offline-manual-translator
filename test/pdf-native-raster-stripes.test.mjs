@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeStripeBudget,createNativeStripeArchive} from '../src/pdf-native-raster-stripes.mjs';
+import {allNativeWordsEqual,createNativeStripeBudget,createNativeStripeArchive} from '../src/pdf-native-raster-stripes.mjs';
 
 test('archive is lossless down to the smallest per-channel or alpha difference, and consumes actual backing',()=>{
  const budget=createNativeStripeBudget(),a=createNativeStripeArchive({width:1200,height:48,budget});
@@ -90,4 +90,13 @@ test('platform stripe codec keeps exact bytes and aborts cleanly under the same 
   assert.deepEqual(cap.readers[1](0,0,32,32),raw);
   assert.ok(cap.stats().peakAppCanvases===1);cap.close();assert.equal(cap.stats().bytes,0);
  }
+});
+
+test('unrolled exact RGBA words examine every lane and trailing pixel, including signed/alpha differences',()=>{
+ for(const n of Array.from({length:40},(_,i)=>i))for(const word of [0,0xffffffff,0xff0317a5,0x80345612]){
+  const a=new Uint32Array(n).fill(word);assert.equal(allNativeWordsEqual(a,word),true);
+  for(let j=0;j<n;j++){for(const bit of [0,8,16,24,31]){a[j]=(word^(1<<bit))>>>0;assert.equal(allNativeWordsEqual(a,word),false);a[j]=word;}}
+ }
+ assert.equal(allNativeWordsEqual(new Uint8Array(8),0),false);
+ assert.equal(allNativeWordsEqual(new Uint32Array(8),-1),false);
 });
