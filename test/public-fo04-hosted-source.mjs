@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
-import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage} from './public-source-group-proof.mjs';
+import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes} from './public-source-group-proof.mjs';
 const pins=JSON.parse(await readFile(new URL('./public-fo04-hosted-pins.json',import.meta.url)));
 const expected='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const modelManifest=JSON.parse(await readFile(new URL('../assets.sha256.json',import.meta.url)));
@@ -69,9 +69,11 @@ try{
   console.log(JSON.stringify({stage,page:pageNumber,rotation:page.rotate,expected:{width:viewport.width,height:viewport.height},actual:{width:independent.width,height:independent.height},orientation:oriented.orientation,header:oriented.header,matched:oriented.matched}));
   stage='independent-target-source-group';
   for(const t of targets){
-   const proof=oriented.lines?proveTarget(primary,oriented.lines,t,projectBox(t.rawBox,viewport)):null;
+   const projected=projectBox(t.rawBox,viewport);
+   const proof=oriented.lines?proveTarget(primary,oriented.lines,t,projected):null;
    if(proof){matched++;if(proof.candidateText)candidates.push({id:t.id,...proof});}
-   console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA}));
+   const diagnostic=proof?undefined:{pdfjsRaw:inspectRawTextHashes(items,t),pdfjsDisplay:inspectSourceCandidates(primary,t,projected),poppler:inspectSourceCandidates(independent.lines,t,projected)};
+   console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA,diagnostic}));
   }
  }
  stage='grouped-offline-model';

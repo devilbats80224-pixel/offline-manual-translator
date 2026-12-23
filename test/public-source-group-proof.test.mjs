@@ -50,3 +50,13 @@ test('asymmetric display anchor: 0/90/180/270 raw headers, never double-rotate',
  const wrong=orientIndependentPage({width:612,height:792,lines:[[item('Foreign label',10,58)]]},combined,view,raw,[pin]);
  assert.equal(wrong.orientation,'no-exact-anchor');assert.equal(wrong.lines,null);
 });
+test('diagnostic distinguishes exact text from wrong geometry and missing whole span',async()=>{
+ const {inspectSourceCandidates,inspectRawTextHashes}=await import('./public-source-group-proof.mjs');
+ const shifted=[[item('Whole label',70,58)]],d=inspectSourceCandidates(shifted,target,box);
+ assert.deepEqual({single:d.single,geometry:d.geometry,deltas:d.deltas},{single:1,geometry:0,deltas:[[60,0,60,0]]});
+ assert.equal(findSourceGroup(shifted,target,box),null);
+ const split=inspectSourceCandidates([[item('Whole',10,25),item('label',100,30)]],target,box);
+ assert.equal(split.unconnectedGroup,1);assert.equal(split.geometry,0);
+ assert.deepEqual(inspectRawTextHashes([{str:'prefix Whole label suffix'}, {str:'Whole label'}],target),{exact:1,substring:2});
+ assert.equal(JSON.stringify(d).includes('Whole label'),false);
+});

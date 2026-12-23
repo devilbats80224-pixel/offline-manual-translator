@@ -86,3 +86,36 @@ export function orientIndependentPage(independent,primary,viewport,rawView,targe
  return {orientation:matched.length?'display-coordinates':'no-exact-anchor',lines:matched.length?independent.lines:null,
   header:rawHeader?'unrotated':'display',matched};
 }
+// Diagnostic only: count exact source-hash observations independently from
+// geometry. Nothing here is used by proveTarget or model candidate admission.
+export function inspectSourceCandidates(lines,target,expectedBox){
+ if(!Number.isInteger(target.sourceLength)||target.sourceLength<1||target.sourceLength>200||!boxOK(expectedBox))throw Error('diagnostic target pin');
+ let single=0,connectedGroup=0,unconnectedGroup=0,substring=0,geometry=0;const deltas=[];
+ const same=s=>s.length===target.sourceLength&&sha(s)===target.sourceSHA;
+ const countSub=s=>{let n=0;for(let i=0;i+target.sourceLength<=s.length&&i<1200;i++)if(same(s.slice(i,i+target.sourceLength)))n++;return n;};
+ for(const line of lines){
+  if(!Array.isArray(line)||line.length>500)throw Error('diagnostic source line limit');
+  for(const item of line)if(typeof item.text==='string')substring+=countSub(item.text.trim());
+  for(let i=0;i<line.length;i++){
+   let b=null,variants=[''],joined=true;
+   for(let j=i;j<Math.min(line.length,i+12);j++){
+    const item=line[j];if(!boxOK(item.box)||typeof item.text!=='string'||!item.text.trim())break;
+    if(j>i&&!connected(line[j-1].box,item.box))joined=false;
+    b=b?union(b,item.box):item.box;const s=item.text.trim();
+    variants=j===i?[s]:[...new Set(variants.flatMap(v=>[v+s,v+' '+s]))].filter(v=>v.length<=target.sourceLength);
+    if(!variants.length)break;
+    if(variants.some(same)){
+     if(j===i)single++;else if(joined)connectedGroup++;else unconnectedGroup++;
+     if(geometricMatch(b,expectedBox))geometry++;
+     if(deltas.length<4)deltas.push(edges(b).map((v,k)=>Math.round((v-edges(expectedBox)[k])*100)/100));
+    }
+   }
+  }
+ }
+ return {single,connectedGroup,unconnectedGroup,substring,geometry,deltas};
+}
+export function inspectRawTextHashes(items,target){
+ const same=s=>s.length===target.sourceLength&&sha(s)===target.sourceSHA;let exact=0,substring=0;
+ for(const x of items){if(typeof x.str!=='string')continue;const s=x.str.trim();if(same(s))exact++;for(let i=0;i+target.sourceLength<=s.length&&i<1200;i++)if(same(s.slice(i,i+target.sourceLength)))substring++;}
+ return {exact,substring};
+}
