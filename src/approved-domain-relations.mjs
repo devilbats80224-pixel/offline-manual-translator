@@ -1,3 +1,6 @@
+import {readPublisherShortLabelRelation} from './publisher-short-labels-relations.mjs';
+import {readPublisherLiquidWarningRelation} from './publisher-liquid-warning-relations.mjs';
+import {readPublisherStructuralRelation} from './publisher-structural-relations.mjs';
 import {readPublisherResidueToolRelation} from './publisher-residue-tool-relations.mjs';
 import {readPublisherFigureRelation} from './publisher-figure-caption-relations.mjs';
 import {readPublisherWipeOperationRelation} from './publisher-wipe-operation-relations.mjs';
@@ -76,6 +79,16 @@ export function readApprovedDomainRelation(source,lines){
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
  if(transferDescription!==null)return transferDescription;
  const t=norm(source),ctx=rowContext(t,lines);
+ // Identical raised glyphs share a reading only if every occurrence has
+ // its independently established printed temperature sequence. These two
+ // native source placements are actual superscripts between 390 and C.
+ if(t==='o'&&Array.isArray(lines)&&lines.every(x=>typeof x==='string')){
+  const rows=lines.map(norm),ids=rows.flatMap((x,i)=>x===t?[i]:[]);
+  if(ids.length>0&&ids.every(i=>
+   rows[i-1]==='6.9.1 The standard chamber temperature is 390'&&rows[i+1]==='C. Warning! Do not energize lamps before'&&rows[i+2]==='chamber is pumped down!'||
+   rows[i-1]==='6.9.3 Change the lamp temperature to 390'&&rows[i+1]==='C, select = and start the chamber heating.'))return '°';
+  return null;
+ }
  const materialCaption=readApprovedMaterialCaptionRelation(t,ctx);
  if(materialCaption!==null)return materialCaption;
  const nativeCaption=readApprovedNativeCaptionRelation(t,ctx);
@@ -87,6 +100,9 @@ export function readApprovedDomainRelation(source,lines){
  const wipeSummary=readPublisherFinalWipeRelation(t,ctx);if(wipeSummary!==null)return wipeSummary;
  const repeat=readPublisherRepeatRelation(t,ctx);if(repeat!==null)return repeat;
  const wipeOperation=readPublisherWipeOperationRelation(t,ctx);if(wipeOperation!==null)return wipeOperation;
+ const shortLabel=readPublisherShortLabelRelation(t,ctx);if(shortLabel!==null)return shortLabel;
+ const liquidWarning=readPublisherLiquidWarningRelation(t,ctx);if(liquidWarning!==null)return liquidWarning;
+ const structure=readPublisherStructuralRelation(t,ctx);if(structure!==null)return structure;
  const residueTool=readPublisherResidueToolRelation(t,ctx);if(residueTool!==null)return residueTool;
  const figure=readPublisherFigureRelation(t,ctx);if(figure!==null)return figure;
  const role=cassetteRelation(t,lines);

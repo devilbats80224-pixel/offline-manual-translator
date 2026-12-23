@@ -1,3 +1,4 @@
+import {canRetainNativeVectorPage} from './pdf-native-reopen-bridge.mjs';
 import {captureNativeTransitiveScale,bindExactTransitiveLayer,exactTransitiveProof} from './pdf-native-transitive-scale.mjs';
 // Independent local renderer oracle. It reopens four distinct PDFs using the
 // normal PDF renderer, not byte claims or producer-provided pixel buffers.
@@ -27,6 +28,9 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
  try{
   const ids=await Promise.all(payload.map(hash));
   if(new Set(ids).size!==4||ids[0]!==key.sourceSha||ids[2]!==key.draftSha)return;
+  // Each sealed plane must separately satisfy the tiny vector-only gate.
+  // Any ambiguity keeps the legacy per-render cleanup path.
+  const deferPageCleanup=await Promise.all(payload.map(b=>canRetainNativeVectorPage(b,pageNumber))).then(v=>v.every(Boolean));
   for(const bytes of payload){
    if(signal?.aborted)return;
    const task=open(bytes);held.push({task});
@@ -45,7 +49,7 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
    if(!group||paper&&!paperPixels)return;
    const planes=held.map(({page})=>({page,viewport:page.getViewport({scale})}));
    if(planes.some(({viewport:v})=>!same(v.transform,vp.transform)))return;
-   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'ownership',scale,binding:key});
+   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'ownership',scale,binding:key,deferPageCleanup});
    if(!capture)return;
    let consumed=false;
    try{
@@ -60,7 +64,7 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
 
   }
  }finally{
-  for(const {page} of held)page?.cleanup?.();
+  for(const {page} of held)try{page?.cleanup?.();}catch{/* Still destroy every owned handle. */}
   await Promise.allSettled(held.map(({task})=>task?.destroy()));
  }
 }
