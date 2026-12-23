@@ -1,0 +1,23 @@
+name: Source graphic inventory isolated diagnostic
+on:
+  push:
+    branches: [review/source-graphic-inventory-5621]
+permissions:
+  contents: read
+jobs:
+  controlled-native-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test test/source-graphic-inventory.test.mjs test/pdf-image-bounds.test.mjs test/reviewed-figure-scope.test.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Controlled real PDF native source census, not independent OCR acceptance
+        run: node test/source-graphic-inventory-browser.mjs

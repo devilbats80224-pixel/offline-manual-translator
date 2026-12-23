@@ -2425,8 +2425,11 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         const labels=lines.length;
         if(!lines.length){lines.push(noConfirmedImageText);result.push(data.reviewedPhotoOnly?'此版照片已逐張核對。當頁的操作圖說仍由正文處理；照片上的日期、衣物或其他非操作標記保留原樣。':data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
         const counts=data.rejected;
-        const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
-        if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
+        const uncertainRows=(counts.lowConfidence??0)+(counts.unverified??0);
+        const sourceHeld=data.sourceCoverageHeld??0;
+        const unsure=uncertainRows+sourceHeld;
+        if(uncertainRows){lines.push('另有 '+uncertainRows+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
+        if(sourceHeld){lines.push('圖像或向量來源範圍尚未完整核對。');result.push('仍待核對來源範圍；不能視為全部翻譯完成。');}
         if(untranslated){lines.push('另有 '+untranslated+' 段圖中文字尚未譯出。');result.push('圖中文字尚未確認；已保留原圖。');}
         const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{})};
         store({label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})});
