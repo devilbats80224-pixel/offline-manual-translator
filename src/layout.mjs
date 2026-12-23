@@ -11,7 +11,7 @@ import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
 import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
 import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
-import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
+import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate,createNativeSourcePlanCache} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {createDocumentIllustrationSession} from './image-prefetch.mjs';
@@ -247,6 +247,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const pd=await task.promise;
   const missing=[],sections=[],illustratedPages=[],publicFigurePages=[],sourcePages=[],imageGeometry=new Map();
   const recognizePublic=identify&&canIdentifyReviewedPdf(pd.numPages);
+  const sourcePlans=nativeHostPreview?.review&&pd.numPages<=24?createNativeSourcePlanCache():null;
   try {
     if(pd.numPages>400)throw Error('PDF 超過 400 頁，請先分冊。');
     for(let p=1;p<=pd.numPages;p++){
@@ -268,6 +269,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(recognizePublic&&raster.some(([l,b,r,t])=>r>l&&t>b))publicFigurePages.push(p);
       }
       await recordNativeUnnumberedRecovery({p:pg,raw,section,digest,OPS:pdfjs.OPS,operatorList});
+      if(sourcePlans&&operatorList)sourcePlans.capture(section,pd.numPages,()=>pdfVectorMarks(operatorList,pdfjs.OPS));
       sections.push(section);
       progress?.(p,pd.numPages);pg.cleanup();
     }
@@ -514,12 +516,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const stopSource=()=>{if(task)void task.destroy().catch(()=>{});};
       try{
         if(signal.aborted)return null;
-        task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
-        signal.addEventListener('abort',stopSource,{once:true});
-        if(signal.aborted){stopSource();return null;}
-        const page=await(await task.promise).getPage(candidate.pageNumber);
-        try{plan=bindNormalNativeCandidate(candidate,pdfVectorMarks(await page.getOperatorList(),pdfjs.OPS));}
-        finally{page.cleanup();}
+        plan=allowHost?sourcePlans?.read(candidate):null;
+        if(plan)nativeHostPreview.note?.('host-source-plan-prebound');
+        else{
+         task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+         signal.addEventListener('abort',stopSource,{once:true});
+         if(signal.aborted){stopSource();return null;}
+         const page=await(await task.promise).getPage(candidate.pageNumber);
+         try{plan=bindNormalNativeCandidate(candidate,pdfVectorMarks(await page.getOperatorList(),pdfjs.OPS));}
+         finally{page.cleanup();}
+        }
       }catch{return null;}
       finally{
         signal.removeEventListener('abort',stopSource);
@@ -539,6 +545,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     // One bounded attempt per opened file. Reusing a result still requires
     // the original/translations and exact target to agree on this invocation.
     const admission=JSON.stringify(candidate);
+    if(allowHost&&!nativeOnce)nativeHostPreview.note?.('host-budget-started');
     nativeOnce??={admission,borrowedPreview:directPreview&&!allowHost,...startNativeReviewJob({work:produce,keepSignalForHost:allowHost})};
     let attempt=nativeOnce;
     if(attempt.admission!==admission)return null;

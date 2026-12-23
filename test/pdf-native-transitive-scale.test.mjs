@@ -152,7 +152,7 @@ test('fused measured scan rejects matching-but-translucent exterior and actual t
  cap.close();
 });
 
-test('compare-only readback uses free archive budget, leaves original stripe capture unchanged, and checks every tail pixel',async()=>{
+test('all-plane adaptive readback reserves conservative worst-case source archive capacity and checks every tail pixel',async()=>{
  const W=1024,H=385,G=[3,31,7,35],originalInk=[4,32,old],replacementInk=[5,33,chinese];
  for(const mode of ['ownership','final'])for(const bad of [false,true]){
   const source=canvasSource(originalInk),owned=canvasSource(originalInk),retained=canvasSource(),
@@ -165,7 +165,7 @@ test('compare-only readback uses free archive budget, leaves original stripe cap
   const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode,scale,binding,createCanvas});
   assert.equal(Boolean(cap),!bad);
   assert.equal(closed,set.length);
-  assert.deepEqual(calls[0].map(r=>r[3]),[128,128,128,1]);
+  assert.deepEqual(calls[0].map(r=>r[3]),[H]);
   for(const reads of calls.slice(1))assert.deepEqual(reads,[[0,0,W,H]]);
   if(cap){assert.ok(cap.stats().peak<=cap.stats().limit&&cap.stats().peak>=W*H*4);cap.close();assert.equal(cap.stats().bytes,0);}
  }
@@ -193,12 +193,56 @@ test('adaptive readback never evicts an idle baseline, and releases reserved scr
   const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas,open,sourceCache,signal:controller.signal});
   assert.equal(Boolean(cap),action==='fallback');
   assert.equal(closed,action==='fallback'?3:2);
-  assert.deepEqual(calls[0].map(r=>r[3]),[128,128,128,1]);
+  if(action==='fallback')assert.deepEqual(calls[0].map(r=>r[3]),[128,128,128,1]);
+  else{assert.ok(calls[0].some(r=>r[3]>128));assert.equal(calls[0].reduce((n,r)=>n+r[3],0),H);}
   assert.deepEqual(calls[1].map(r=>r[3]),action==='fallback'?[128,128,128,1]:[H]);
   cap?.close();
   const stats=sourceCache.budget.stats();
   assert.equal(stats.bytes,idleBytes);assert.equal(stats.evictions,0);assert.equal(stats.idle,1);assert.equal(leaseClosed,0);
   assert.ok(stats.peak<=stats.limit);
   sourceCache.close();assert.equal(leaseClosed,1);assert.equal(sourceCache.budget.stats().bytes,0);
+ }
+});
+
+test('source batches preserve exact high-entropy pixels, worst-case headroom, idle leases and release on source cancellation',async()=>{
+ const {createNativeSourceRasterCache}=await import('../src/pdf-native-source-raster-cache.mjs');
+ const W=512,H=193,G=[3,31,7,35],transform=[1,0,0,-1,0,H];
+ function paint(replacement,x,y,w,h){
+  const pix=new Uint8ClampedArray(w*h*4);
+  for(let row=0;row<h;row++)for(let col=0;col<w;col++){
+   const n=(y+row)*W+x+col;
+   let v=Math.imul(n+12345,0x9e3779b1);v=Math.imul(v^(v>>>16),0x85ebca6b);
+   const at=(row*w+col)*4;
+   pix[at]=v&255;pix[at+1]=(v>>>8)&255;pix[at+2]=(v>>>16)&255;pix[at+3]=255;
+   if(replacement&&x+col===5&&y+row===33)pix.set(chinese,at);
+  }
+  return pix;
+ }
+ for(const action of ['normal','throw','abort']){
+  const controller=new AbortController(),open=()=>{},calls=[[],[],[]];
+  let closed=0,leaseClosed=0;
+  function createCanvas(w,h){return {width:w,get height(){return h;},set height(v){if(v===1&&h!==1)closed++;h=v;},
+   getContext(){return {getImageData:(...r)=>{
+    calls[this.index].push(r);
+    if(this.index===0&&action==='throw')throw Error('source capture failed');
+    if(this.index===0&&action==='abort')controller.abort();
+    return {data:paint(this.index!==0,...r)};
+   }};}};}
+  const planes=[0,1,2].map(i=>({viewport:{width:W,height:H,transform},page:{render({canvas}){canvas.index=i;return {promise:Promise.resolve()};}}}));
+  // Available = 768 KiB: exactly enough for 192 source rows twice,
+  // not 193 rows twice. The tail therefore needs a second read.
+  const cache=createNativeSourceRasterCache({...binding,open,createCanvas,limit:1024*1024});
+  const idle=256*1024,free=cache.budget.reserve(idle);
+  assert.ok(cache.keep({...binding,mode:'ownership',scale:1,width:W,height:H,group:G,transform},{close(){leaseClosed++;free();}}));
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas,open,sourceCache:cache,signal:controller.signal});
+  assert.equal(Boolean(cap),action==='normal');
+  assert.deepEqual(calls[0].map(r=>r[3]),action==='normal'?[192,1]:[192]);
+  assert.equal(closed,action==='normal'?3:1);
+  if(cap){for(const [i,read] of cap.readers.entries())for(const coords of [[0,0,W,32],[0,H-1,W,1],[2,31,8,3]])
+   assert.deepEqual(new Uint8ClampedArray(read(...coords)),paint(i!==0,...coords));cap.close();}
+  const stats=cache.budget.stats();
+  assert.equal(stats.bytes,idle);assert.equal(stats.evictions,0);assert.equal(stats.idle,1);assert.equal(leaseClosed,0);
+  assert.ok(stats.peak<=stats.limit);
+  cache.close();assert.equal(cache.budget.stats().bytes,0);assert.equal(leaseClosed,1);
  }
 });
