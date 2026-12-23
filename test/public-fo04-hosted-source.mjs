@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
-import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes,proveFo04PinnedBaseline,proveFo04FullRegion,proveFo04AdjacentGroup,inspectRegionItems,boundedPublicDraftRecord,publishPublicDraftArtifact} from './public-source-group-proof.mjs';
+import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes,proveFo04PinnedBaseline,proveFo04FullRegion,proveFo04AdjacentGroup,inspectRegionItems,inspectRawOrderGroup,boundedPublicDraftRecord,publishPublicDraftArtifact} from './public-source-group-proof.mjs';
 const pins=JSON.parse(await readFile(new URL('./public-fo04-hosted-pins.json',import.meta.url)));
 const expected='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const modelManifest=JSON.parse(await readFile(new URL('../assets.sha256.json',import.meta.url)));
@@ -81,8 +81,10 @@ try{
    const adjacent=oriented.lines?proveFo04AdjacentGroup(primary,oriented.lines,t,viewport,expected):null;
    const proof=oriented.lines?(adjacent||proveTarget(primary,oriented.lines,t,projected)||proveFo04PinnedBaseline(primary,oriented.lines,t,projected,expected)||proveFo04FullRegion(primary,oriented.lines,t,projected,expected)):null;
    if(proof){matched++;if(proof.candidateText)candidates.push({id:t.id,...proof});}
+   const contextDiagnostic=!adjacent&&Array.isArray(t.adjacent)?t.adjacent.map(n=>{const nb=projectBox(n.rawBox,viewport),np={...n,kind:'exact-single-source-span'},bound=!!proveFo04PinnedBaseline(primary,independent.lines,np,nb,expected);return {nativeSpan:n.nativeSpan,sourceSHA:n.sourceSHA,bound,diagnostic:bound?undefined:{pdfjs:inspectSourceCandidates(primary,np,nb),poppler:inspectSourceCandidates(independent.lines,np,nb)}};}):undefined;
+   let rawOrder;if(!proof&&t.id==='p1:whole-title-source'){const raw=spawnSync('pdftotext',['-f','1','-l','1','-raw','-','-'],{input:bytes,maxBuffer:65536,timeout:25000});rawOrder=raw.status===0?inspectRawOrderGroup(raw.stdout.toString('utf8'),t):{candidateCount:0,inputHeld:true};}
    const diagnostic=proof?undefined:{pdfjsRaw:inspectRawTextHashes(items,t),pdfjsDisplay:inspectSourceCandidates(primary,t,projected),poppler:inspectSourceCandidates(independent.lines,t,projected),fullRegion:t.kind==='exact-full-native-reading-group'?{pdfjs:inspectRegionItems(primary,projected),poppler:inspectRegionItems(independent.lines,projected)}:undefined};
-   console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA,binding:proof?.binding,diagnostic}));
+   console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA,binding:proof?.binding,diagnostic,contextDiagnostic,rawOrder}));
   }
  }
  stage='grouped-offline-model';

@@ -135,3 +135,17 @@ test('fresh exclusive candidate artifact marks only after strict readback, never
  dirMade=false;await assert.rejects(publishPublicDraftArtifact(records,dir,ops,mark));assert.equal(marker,null);
  dirMade=false;file=null;await assert.rejects(publishPublicDraftArtifact(records,dir,{...ops,readFile:async()=>'{"stale":true}'},mark));assert.equal(marker,null);
 });
+
+test('exact overlap sequence permits only pinned adjacent partials and unchanged source sequence',async()=>{
+ const {matchPinnedRegionSequence,inspectRawOrderGroup}=await import('./public-source-group-proof.mjs');
+ const box=[10,20,70,24.57],target={sourceSHA:sha('Whole label'),sourceLength:11};
+ const a={text:'Whole',box:[10,20,40,24.57]},b={text:'label',box:[45,20,35,24.57]},n={text:'neighbor',box:[10,41.6,30,24.57]};
+ const pins={inside:[[sha('Whole'),5,[0,0,-30,0]],[sha('label'),5,[35,0,0,0]]],partial:[[sha('neighbor'),8,[0,21.6,-40,21.6]]]};
+ assert.equal(matchPinnedRegionSequence([[a,b],[n]],box,pins,target),'Whole label');
+ assert.equal(matchPinnedRegionSequence([[a,b],[{...n,text:'foreign'}]],box,pins,target),null);
+ assert.equal(matchPinnedRegionSequence([[b,a],[n]],box,pins,target),null);
+ assert.equal(matchPinnedRegionSequence([[a,b],[n],[n]],box,pins,target),null);
+ assert.equal(inspectRawOrderGroup('Other Whole\nlabel text',target).candidateCount,1);
+ assert.equal(inspectRawOrderGroup('Whole label Whole label',target).candidateCount,2);
+ assert.equal(JSON.stringify(inspectRawOrderGroup('Other Whole label text',target)).includes('Whole'),false);
+});

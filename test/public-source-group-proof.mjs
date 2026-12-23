@@ -186,6 +186,7 @@ export function collectFullRegion(lines,box,target){
  return exact.length===1?{text:exact[0],items,box:items.slice(1).reduce((x,i)=>union(x,i.box),items[0].box)}:null;
 }
 export function proveFo04FullRegion(primary,independent,target,displayBox,documentSHA){
+ const sequence=proveFo04PinnedP9(primary,independent,target,displayBox,documentSHA);if(sequence)return sequence;
  const profile=fullFo04[target.id];
  if(documentSHA!==fo04SHA||target.kind!=='exact-full-native-reading-group'||!profile||target.sourceSHA!==profile.sha)return null;
  const b=collectFullRegion(independent,displayBox,target),a=collectFullRegion(primary,displayBox,target);
@@ -256,4 +257,65 @@ export async function publishPublicDraftArtifact(records,dir,ops,mark){
  if(readback!==payload||sha(readback)!==sha(payload)||JSON.stringify(publicDraftArtifact(decoded.records))!==JSON.stringify(decoded))throw Error('candidate artifact readback mismatch');
  await mark(sha(readback));
  return sha(readback);
+}
+
+// Exact public p9 source operators observed in the hosted independent audit.
+// Their font boxes overlap a neighboring baseline; only the exact, known
+// partial neighbor items may be excluded. This is source reconstruction, not
+// proof that separate PDF paint slots can be replaced.
+const p9PDF={
+ inside:[
+ ['f6a214f7a5fcda0c2cee9660b7fc29f5649e3c68aad48e20e950137c98913a68',6,[0,.72,-54.92,-5.85],18],
+ ['089202df429f2f8ace326e2346af10fe56bbd82f4b551a7590beaf99499daf17',9,[35.03,.72,0,-5.85],18]],
+ partial:[['11336bc0d91358ca2d117e81fc24e61304d90b7e86139e0fb2fb7ced2ff9535b',7,[19.94,22.32,-19.95,15.75],18]]
+};
+const p9Poppler={
+ inside:[
+ ['f6a214f7a5fcda0c2cee9660b7fc29f5649e3c68aad48e20e950137c98913a68',6,[0,0,-54.92,0]],
+ ['2315397aa84e34057cef4b466c1a75068ba65931ef2640b829ea783ac768ecf3',3,[35.03,0,-45.9,0]],
+ ['ba78973ddcf98d4e5369f5e722d681d94f5106895e5d6cf6fa3ca8240fabdc14',3,[58,0,-14.95,0]],
+ ['ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb',1,[88.96,0,0,0]]],
+ partial:[
+ ['d1fcd704601a0320969d1f91e23ccb2c8e7c5a183acbf5c5255add93cc664e54',5,[7.16,-21.6,-47.78,-21.6]],
+ ['b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67',3,[60.79,-21.6,-7.16,-21.6]],
+ ['11336bc0d91358ca2d117e81fc24e61304d90b7e86139e0fb2fb7ced2ff9535b',7,[19.94,21.6,-19.95,21.6]]]
+};
+export function matchPinnedRegionSequence(lines,box,pins,target){
+ const e=edges(box),inside=[],partial=[];
+ for(const row of lines)for(const item of row){
+  if(!boxOK(item.box)||typeof item.text!=='string'||!item.text.trim())continue;
+  const i=edges(item.box);if(Math.min(i[2],e[2])-Math.max(i[0],e[0])<=0||Math.min(i[3],e[3])-Math.max(i[1],e[1])<=0)continue;
+  const rel=i.map((v,k)=>v-e[k]),text=item.text.trim();
+  const full=i[0]>=e[0]-.12&&i[1]>=e[1]-.12&&i[2]<=e[2]+.12&&i[3]<=e[3]+.12;
+  (full?inside:partial).push({text,sha:sha(text),rel,fontSize:item.fontSize});
+ }
+ const matches=(got,want)=>got.length===want.length&&got.every((item,i)=>{const [hash,n,rel,font]=want[i];return item.sha===hash&&item.text.length===n&&item.rel.every((v,k)=>Math.abs(v-rel[k])<=.12)&&(font===undefined||Math.abs(item.fontSize-font)<=.01);});
+ if(!matches(inside,pins.inside)||!matches(partial,pins.partial))return null;
+ // Order is the exact hosted independently observed sequence, not a guess
+ // based on overlapping ink rectangles.
+ let variants=[''];
+ for(const item of inside)variants=[...new Set(variants.flatMap(v=>v?[v+item.text,v+' '+item.text]:[item.text]))].filter(v=>v.length<=target.sourceLength);
+ const exact=variants.filter(v=>v.length===target.sourceLength&&sha(v)===target.sourceSHA);
+ return exact.length===1?exact[0]:null;
+}
+function proveFo04PinnedP9(primary,independent,target,displayBox,documentSHA){
+ if(documentSHA!==fo04SHA||target.id!=='p9:whole-label-source'||target.kind!=='exact-full-native-reading-group'||target.sourceSHA!==fullFo04[target.id].sha)return null;
+ const a=matchPinnedRegionSequence(primary,displayBox,p9PDF,target),b=matchPinnedRegionSequence(independent,displayBox,p9Poppler,target);
+ if(!a||a!==b)return null;
+ return {text:a,sourceSHA:target.sourceSHA,contextHash:target.sourceSHA,complete:true,candidateText:a,
+  candidateScope:'pinned-full-group',candidateSourceSHA:target.sourceSHA,binding:'fo04-p9-exact-overlap-source-sequence'};
+}
+export function inspectRawOrderGroup(raw,target){
+ if(typeof raw!=='string'||raw.length>32768)return {candidateCount:0,inputHeld:true};
+ const words=raw.trim().split(/\s+/u).filter(Boolean);if(words.length>512)return {candidateCount:0,inputHeld:true};
+ let candidateCount=0;const uniqueStarts=[];
+ for(let i=0;i<words.length;i++){
+  let variants=[''];
+  for(let j=i;j<Math.min(words.length,i+12);j++){
+   variants=[...new Set(variants.flatMap(v=>v?[v+words[j],v+' '+words[j]]:[words[j]]))].filter(v=>v.length<=target.sourceLength);
+   if(!variants.length)break;
+   if(variants.some(v=>v.length===target.sourceLength&&sha(v)===target.sourceSHA)){candidateCount++;if(uniqueStarts.length<4)uniqueStarts.push([i,j]);}
+  }
+ }
+ return {candidateCount,uniqueStarts,inputHeld:false};
 }
