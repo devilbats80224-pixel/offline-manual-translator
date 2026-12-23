@@ -225,3 +225,35 @@ export function inspectRegionItems(lines,box){
  }
  return {insideCount,partialCount,inside,partial};
 }
+
+// Short candidate artifact for independent human semantic review. The
+// producer independently rechecks candidate source hash, Han and digit order,
+// then emits only a bounded Chinese draft, never source text or a full PDF.
+const reviewScopes=new Set(['pinned-adjacent-source-context','pinned-full-group','independent-whole-line']);
+const validHash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
+const validID=s=>typeof s==='string'&&/^([1-9][0-9]?:[1-9][0-9]?|p[1-9][0-9]?:whole-[a-z]+-source)$/u.test(s);
+const validDraft=s=>typeof s==='string'&&[...s].length>=1&&[...s].length<=200&&!/[\p{Cc}\p{Cf}]/u.test(s.replace(/\n/gu,''))&&/[\p{Script=Han}]/u.test(s);
+export function boundedPublicDraftRecord(candidate,draft){
+ if(!reviewScopes.has(candidate.candidateScope)||!validID(candidate.id)||!validHash(candidate.sourceSHA)||!validHash(candidate.candidateSourceSHA)||
+ typeof candidate.candidateText!=='string'||sha(candidate.candidateText)!==candidate.candidateSourceSHA||!validDraft(draft)||classifyDraft(draft,candidate.candidateText)!=='candidate-only')return null;
+ return {target:candidate.id,targetSourceSHA:candidate.sourceSHA,sourceGroupSHA:candidate.candidateSourceSHA,scope:candidate.candidateScope,draftSHA:sha(draft),draft,
+  semanticAccepted:false,visualAccepted:false};
+}
+export function publicDraftArtifact(records){
+ if(!Array.isArray(records)||records.length<1||records.length>13||new Set(records.map(x=>x.target)).size!==records.length)throw Error('draft review artifact scope');
+ const allowed=['target','targetSourceSHA','sourceGroupSHA','scope','draftSHA','draft','semanticAccepted','visualAccepted'].sort().join(',');
+ if(records.some(x=>Object.keys(x).sort().join(',')!==allowed||x.semanticAccepted!==false||x.visualAccepted!==false||
+  !reviewScopes.has(x.scope)||!validID(x.target)||!validHash(x.targetSourceSHA)||!validHash(x.sourceGroupSHA)||!validDraft(x.draft)||sha(x.draft)!==x.draftSHA))throw Error('draft review record rejected');
+ return {schema:'public-fo04-bounded-candidate-review-v1',sourceDocumentSHA:fo04SHA,records};
+}
+// Fresh private runner directory; no stale file can acquire a success marker.
+// Mark only after exclusive creation, byte digest and strict schema readback.
+export async function publishPublicDraftArtifact(records,dir,ops,mark){
+ const payload=JSON.stringify(publicDraftArtifact(records))+'\n',file=dir+'/candidate.json';
+ await ops.mkdir(dir,{mode:0o700});
+ await ops.writeFile(file,payload,{flag:'wx',mode:0o600});
+ const readback=await ops.readFile(file,'utf8'),decoded=JSON.parse(readback);
+ if(readback!==payload||sha(readback)!==sha(payload)||JSON.stringify(publicDraftArtifact(decoded.records))!==JSON.stringify(decoded))throw Error('candidate artifact readback mismatch');
+ await mark(sha(readback));
+ return sha(readback);
+}

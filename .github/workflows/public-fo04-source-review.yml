@@ -37,7 +37,18 @@ jobs:
           command -v pdftotext >/dev/null || sudo apt-get install -y poppler-utils
           pdftotext -v
       - name: Public exact source and independent grouped offline drafts
+        id: public_review
+        env:
+          REVIEW_DIR: ${{ runner.temp }}/public-fo04-review-${{ github.run_id }}-${{ github.run_attempt }}
         run: set -o pipefail; node test/public-fo04-hosted-source.mjs | tee source-review.log
+      - name: Upload only bounded independently bound public Chinese candidates
+        if: always() && steps.public_review.outputs.candidate_review_ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-fo04-candidate-review-${{ github.sha }}
+          path: ${{ runner.temp }}/public-fo04-review-${{ github.run_id }}-${{ github.run_attempt }}/candidate.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Report candidate evidence only
         if: always()
         run: |

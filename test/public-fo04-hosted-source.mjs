@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,appendFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
-import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes,proveFo04PinnedBaseline,proveFo04FullRegion,proveFo04AdjacentGroup,inspectRegionItems} from './public-source-group-proof.mjs';
+import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes,proveFo04PinnedBaseline,proveFo04FullRegion,proveFo04AdjacentGroup,inspectRegionItems,boundedPublicDraftRecord,publishPublicDraftArtifact} from './public-source-group-proof.mjs';
 const pins=JSON.parse(await readFile(new URL('./public-fo04-hosted-pins.json',import.meta.url)));
 const expected='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const modelManifest=JSON.parse(await readFile(new URL('../assets.sha256.json',import.meta.url)));
@@ -38,14 +38,22 @@ async function translateCandidates(candidates){
   env.allowRemoteModels=false;env.allowLocalModels=true;env.useFSCache=false;env.useBrowserCache=false;
   env.localModelPath=fileURLToPath(new URL('../',import.meta.url));
   engine=await pipeline('translation','model-cache',{device:'cpu',dtype:'q8',local_files_only:true});
-  const cache=new Map();
+  const cache=new Map(),reviewRecords=[];
   for(const c of candidates){
    if(!cache.has(c.candidateSourceSHA)){
     const value=await engine(c.candidateText,{do_sample:false,num_beams:1,max_new_tokens:Math.min(420,Math.max(16,Math.ceil(c.candidateText.length*.60)+12))});
     const draft=tc(value[0].translation_text??'').trim();
-    cache.set(c.candidateSourceSHA,{draftSHA:sha(draft),classification:classifyDraft(draft,c.candidateText)});
+    cache.set(c.candidateSourceSHA,{draft,draftSHA:sha(draft),classification:classifyDraft(draft,c.candidateText)});
    }
-   console.log(JSON.stringify({target:c.id,stage:'grouped-model-candidate',sourceSHA:c.candidateSourceSHA,scope:c.candidateScope,...cache.get(c.candidateSourceSHA),semanticAccepted:false,visualAccepted:false}));
+   const {draft,draftSHA,classification}=cache.get(c.candidateSourceSHA);
+   const record=boundedPublicDraftRecord(c,draft);if(record)reviewRecords.push(record);
+   console.log(JSON.stringify({target:c.id,stage:'grouped-model-candidate',sourceSHA:c.candidateSourceSHA,scope:c.candidateScope,draftSHA,classification,reviewArtifactEligible:!!record,semanticAccepted:false,visualAccepted:false}));
+  }
+  if(reviewRecords.length){
+   assert.ok(process.env.REVIEW_DIR&&process.env.GITHUB_OUTPUT);
+   await publishPublicDraftArtifact(reviewRecords,process.env.REVIEW_DIR,{mkdir,writeFile,readFile},async digest=>{
+    await appendFile(process.env.GITHUB_OUTPUT,'candidate_review_sha='+digest+'\ncandidate_review_ready=true\n');
+   });
   }
  }finally{await engine?.dispose();globalThis.fetch=originalFetch;}
 }

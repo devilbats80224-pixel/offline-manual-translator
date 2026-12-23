@@ -105,3 +105,33 @@ test('exact adjacent span group requires both readers, correct order/geometry/ha
  assert.equal(proveFo04AdjacentGroup(pdf,[[pop[0][0]],[{...pop[1][0],text:'foreign'}]],t,view,source),null);
  assert.equal(JSON.stringify(inspectRegionItems(pop,t.rawBox)).includes('label'),false);
 });
+
+
+test('short public draft review artifact recomputes source/draft classifier and refuses excess',async()=>{
+ const {boundedPublicDraftRecord,publicDraftArtifact}=await import('./public-source-group-proof.mjs');
+ const c={id:'4:9',sourceSHA:sha('target'),candidateSourceSHA:sha('public group 12'),candidateScope:'pinned-adjacent-source-context',candidateText:'public group 12'};
+ const r=boundedPublicDraftRecord(c,'繁體中文候選 12');
+ assert.equal(r.draft,'繁體中文候選 12');assert.equal(r.semanticAccepted,false);assert.equal(JSON.stringify(publicDraftArtifact([r])).includes('public group 12'),false);
+ assert.equal(boundedPublicDraftRecord(c,'字'.repeat(201)),null);
+ assert.equal(boundedPublicDraftRecord(c,'文字\u0000'),null);
+ assert.equal(boundedPublicDraftRecord(c,'文字 13'),null);
+ assert.equal(boundedPublicDraftRecord({...c,candidateText:'wrong 12'},'文字 12'),null);
+ assert.equal(boundedPublicDraftRecord({...c,candidateScope:'context-held'},'文字 12'),null);
+ assert.throws(()=>publicDraftArtifact([r,r]));
+ assert.throws(()=>publicDraftArtifact([{...r,source:'private'}]));
+ assert.throws(()=>publicDraftArtifact([{...r,draftSHA:sha('wrong')}]));
+ assert.throws(()=>publicDraftArtifact([{...r,semanticAccepted:true}]));
+});
+test('fresh exclusive candidate artifact marks only after strict readback, never stale',async()=>{
+ const {boundedPublicDraftRecord,publishPublicDraftArtifact}=await import('./public-source-group-proof.mjs');
+ const c={id:'4:9',sourceSHA:sha('target'),candidateSourceSHA:sha('public group'),candidateScope:'pinned-adjacent-source-context',candidateText:'public group'};
+ const records=[boundedPublicDraftRecord(c,'繁體中文候選')],dir='/runner/private-review';
+ let dirMade=false,file=null,marker=null;
+ const ops={mkdir:async()=>{if(dirMade)throw Error('existing dir');dirMade=true;},writeFile:async(_p,v,o)=>{assert.equal(o.flag,'wx');if(file!==null)throw Error('stale file');file=v;},readFile:async()=>file};
+ const mark=async digest=>{marker=digest;};
+ const result=await publishPublicDraftArtifact(records,dir,ops,mark);
+ assert.equal(marker,result);assert.equal(sha(file),marker);
+ marker=null;await assert.rejects(publishPublicDraftArtifact(records,dir,ops,mark));assert.equal(marker,null);
+ dirMade=false;await assert.rejects(publishPublicDraftArtifact(records,dir,ops,mark));assert.equal(marker,null);
+ dirMade=false;file=null;await assert.rejects(publishPublicDraftArtifact(records,dir,{...ops,readFile:async()=>'{"stale":true}'},mark));assert.equal(marker,null);
+});
