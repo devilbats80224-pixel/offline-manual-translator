@@ -556,7 +556,7 @@ jobs:
           # Existing hosted macOS route already proves public Save on VAT.
           # Keep every core source, artifact and gate; use the same normal GET.
           - {shard: core, runner: macos-26}
-          - {shard: lam9400, runner: ubuntu-24.04}
+          - {shard: lam9400, runner: macos-26}
           - {shard: vat, runner: macos-26}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 28
