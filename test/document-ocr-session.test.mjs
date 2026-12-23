@@ -73,3 +73,35 @@ test('rejecting one worker closes it and cannot submit later bands with a poison
  await assert.rejects(owner.recognize(0,2,7),{name:'AbortError'});
  owner.close();assert.deepEqual([opens,closes,calls],[1,1,1]);
 });
+
+test('the exact same lane starts one worker while its first actual raster renders, not after render or for any other lane',async()=>{
+ const boot=deferred(),ownerOpen=[],events=[];
+ const owner=need()(lane=>{ownerOpen.push(lane);events.push('boot');return boot.promise;});
+ try{
+  const preparing=owner.prepare(0);
+  await flush();
+  assert.deepEqual(ownerOpen,[0]);
+  events.push('rendering');
+  const again=owner.prepare(0);
+  const recognizing=owner.recognize(0,'page and crop',11);
+  await flush();assert.deepEqual(events,['boot','rendering']);
+  boot.resolve({recognize:async(...args)=>{events.push(args);return ['same rows'];},close:()=>{}});
+  await Promise.all([preparing,again]);
+  assert.deepEqual(await recognizing,['same rows']);
+  assert.deepEqual(ownerOpen,[0]);
+  assert.deepEqual(events,['boot','rendering',['page and crop',11]]);
+ }finally{owner.close();}
+});
+test('an early lane preparation never opens another worker after denial or stale cancellation',async()=>{
+ const open=deferred();let boots=0,closed=0,reads=0;
+ const owner=need()(()=>{boots++;return open.promise;});
+ const pending=owner.prepare(0);await flush();
+ owner.close();await assert.rejects(pending,{name:'AbortError'});
+ await assert.rejects(owner.prepare(0),{name:'AbortError'});
+ open.resolve({recognize(){reads++;},close(){closed++;}});
+ await flush();assert.deepEqual([boots,closed,reads],[1,1,0]);
+ const failure=need()(()=>{throw Error('boot rejected');});
+ await assert.rejects(failure.prepare(0),/boot rejected/);
+ await assert.rejects(failure.recognize(0,{},11),/boot rejected/);
+ failure.close();
+});

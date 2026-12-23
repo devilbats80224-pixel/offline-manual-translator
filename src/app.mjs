@@ -1012,7 +1012,9 @@ function setButtons(){
   $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
   $('pdf-compare-open').disabled=loading||!previewReadyCount(current);
   if(compareJob===current)syncPdfPreviewOptions(current);
-  $('save').disabled=loading||!finished(current)||awaitingImages(current);$('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
+  $('save').disabled=loading||!finished(current)||awaitingImages(current);
+  prepareSelectedReadyNativeSave();
+  $('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
   $('file').disabled=memoryPending||loading||!!running||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
   $('ocr').hidden=__LITE__;
@@ -1030,6 +1032,10 @@ function setButtons(){
   refreshConsentedExcerpts();
   refreshOrdinaryEquipment();
 }
+function prepareSelectedReadyNativeSave(){
+  if(!$('save').disabled&&!fullSopOffline&&!cancelled&&document.visibilityState==='visible'&&readyDocument(current))current.doc?.prepareReadyNativeSave?.();
+}
+document.addEventListener('visibilitychange',prepareSelectedReadyNativeSave);
 function showQueue(){
   const body=$('queue');const buttons=[];
   for(const j of jobs){
@@ -2181,7 +2187,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const warmDoc=j.doc,warmEpoch=nativeSelectionEpoch;
         const stopNativeBodyWarm=!focus&&!one&&i===0?scheduleNativeWorkerBodyWarm({
-         renew:warmDoc.prepareReadyNativeSave,
+         renew:warmDoc.prepareBodyNativeSave,
          isActive:()=>running===j&&current===j&&j.doc===warmDoc&&nativeSelectionEpoch===warmEpoch&&
           document.visibilityState==='visible'&&!cancelled&&!j.previewWasOpened,
          signal,
@@ -2331,6 +2337,9 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
  const stopped=()=>ocr.signal.aborted||shouldStop();
  const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
  const recognize=(c,mode)=>ocr.recognize(lane,c,mode);
+ // The exact worker that will recognize this raster may boot concurrently
+ // with the first confirmed image render. No speculative additional lane.
+ recognize.prepare=()=>ocr.prepare(lane);
  const deliver=(page,record)=>{if(!stopped())return consume(page,record);};
  const observe=(stage,page,crop=0,total=0,pixels=0)=>{
   if(!stopped()&&current===job)$('progress').dataset['ocrPhase'+lane]=JSON.stringify([stage,page,crop,total,pixels,Math.floor(performance.now())]);

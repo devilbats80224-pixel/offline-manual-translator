@@ -268,7 +268,8 @@ try{
    if(trace&&!workerClock&&accept){
     const custody=await page.locator('html').evaluate(()=>window.__fixtureNativeCustody??null,null,{timeout:1000}).catch(()=>null);
     const events=normalSaveDispatchPhases(normalPhases.values(),custody??{});
-    console.error(JSON.stringify({stage:'same normal packaged worker phases',events,scaleTiming:[...normalScaleTimings.values()],ownershipChildStarts:custody?.ownershipChildStarts??null}));
+    console.error(JSON.stringify({stage:'same normal packaged worker phases',events,scaleTiming:[...normalScaleTimings.values()],ownershipChildStarts:custody?.ownershipChildStarts??null,
+     cacheTimeline:{fileOfferedAt:custody?.fileOfferedAt??null,readingReadyAt:custody?.readingReadyAt??null,matchedWorkerBirthAt:custody?.matchedWorkerBirthAt??null,matchedSentAt:custody?.matchedSentAt??null}}));
     // Ordinary Save always retains the cache-local owner on the actual
     // package. The existing isolated paired-renderer test still proves the
     // independent child path. Every authentic stage is a new required check.
