@@ -1,6 +1,6 @@
 import {renderText,splitLong} from './core.mjs';
 import {translationIssues} from './translation-quality.mjs';
-import {cleaningTool} from './supply-labels.mjs';
+import {cleaningTool,readPrintedAbrasiveRole} from './supply-labels.mjs';
 import {artworkLiteralsMatch} from './native-artwork-source.mjs';
 // A disputed lookup is not a disputed source sentence. Remove that mapping
 // from inference, retain the original code/number, and translate its printed
@@ -14,6 +14,7 @@ export function withoutDisputedTerms(terms,conflicts){
 }
 const codeOnly=/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}(?:\s+[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})*$/u;
 function printedConsumable(source){
+ const abrasive=readPrintedAbrasiveRole(source);if(abrasive)return abrasive;
  const m=source.match(/^((?:[•●]\s*)?(?:\(\d{1,4}\)\s*)?)([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}(?:\s+[A-Z]{2,8}\d[A-Z0-9-]{0,20})?)\s+(.+)$/u);
  if(!m)return null;
  const grade=m[3].match(/^\d{1,4}\s+[Gg]rit\s+/u)?.[0]??'';

@@ -20,6 +20,34 @@ test('same SKU with separate printed product roles translates each source indepe
  assert.equal(terse.text,'HT1234 RPS23');assert.equal(terse.untranslated,false);assert.equal(terse.issue,'source-conflict-literal');
  assert.equal(terms.get('ht1234'),'錯誤品名（HT1234）','exact source translation does not rewrite disputed dictionary');
 });
+test('printed Diamond ScrubTIP is a diamond abrasive tip even when the exact SKU catalogue disagrees',async()=>{
+ const wrong=new Map([['ht179080','800 號碳化矽研磨頭（HT179080）']]);
+ for(const id of ['HT179080','HT179080D']){
+  const source=id+' 800 Grit Diamond ScrubTIP';
+  const r=await resolveSourceConflictDraft(source,wrong,['ht179080','ht179080d'],noModel,context);
+  assert.equal(r.text,id+' 800 Grit 鑽石研磨頭（Diamond ScrubTIP）');
+  assert.ok(!r.untranslated&&r.sourceConflict&&r.review);
+  assert.doesNotMatch(r.text,/灌木|碳化矽/u);
+ }
+ assert.equal(wrong.get('ht179080'),'800 號碳化矽研磨頭（HT179080）');
+});
+test('all explicit printed abrasive shapes use one grade-preserving source grammar before any catalogue substitution',async()=>{
+ const {readPrintedAbrasiveRole}=await import('../src/supply-labels.mjs');
+ for(const [shape,meaning] of [['PAD','研磨墊'],['BELT','研磨帶'],['TIP','研磨頭'],['DISK','研磨盤']])for(const material of ['Diamond','Silicon Carbide','']){
+  const brand=(material?material+' ':'')+'Scrub'+shape+'®',s='HT1234 360 Grit '+brand;
+  const target='HT1234 360 Grit '+(material==='Diamond'?'鑽石':material==='Silicon Carbide'?'碳化矽':'')+meaning+'（'+brand+'）';
+  assert.equal(readPrintedAbrasiveRole(s),target);
+  const normal=await renderText(s,new Map([['ht1234','錯誤產品（HT1234）']]),noModel,context);assert.equal(normal.text,target);
+  const conflict=await resolveSourceConflictDraft(s,terms,['ht1234'],noModel,context);assert.equal(conflict.text,target);assert.equal(conflict.untranslated,false);
+ }
+ assert.equal(readPrintedAbrasiveRole('HT4580D ScrubPAD'),null,'bare SKU keeps the verified catalogue reuse workflow');
+});
+test('actual TEL counted bare-grade roles translate exactly without inventing a diamond material',async()=>{
+ const fixtures=[['• (14) HT4528D-1 280 Grit ScrubPAD','• (14) HT4528D-1 280 Grit 研磨墊（ScrubPAD）'],['• (4) HT4536D-1 360 Grit ScrubPAD','• (4) HT4536D-1 360 Grit 研磨墊（ScrubPAD）'],['• (1) HT4536DW-5 360 Grit ScrubBELT®','• (1) HT4536DW-5 360 Grit 研磨帶（ScrubBELT®）']];
+ for(const [source,target] of fixtures){const r=await renderText(source,parseGlossary(defaultTerms('fab')),noModel,context);assert.equal(r.text,target);assert.ok(!r.untranslated);assert.doesNotMatch(r.text,/鑽石|碳化矽/u);}
+ const {readPrintedAbrasiveRole}=await import('../src/supply-labels.mjs');
+ for(const unrelated of ['The gardener uses a scrub tip.','HT1234 360 Grit ScrubTIP browser extension','HT1234 ScrubPAD','HT1234 360 Grit ScrubTIP not approved'])assert.equal(readPrintedAbrasiveRole(unrelated),null);
+});
 test('same-role source-equivalent approved meanings do not trigger false conflict',()=>{
  const catalogue=deriveConsumableTerms([{units:[{text:'HT1234 UltraSOLV Sponge'}]}]);
  const result=resolveScopedLexicalTerms({defaults:new Map(),current:new Map(),catalogue,reviewed:new Map([['ht1234','UltraSOLV 海綿墊']])});

@@ -1,3 +1,4 @@
+import {readMeasuredConsumablePack} from './measured-consumable-pack.mjs';
 // Source-complete product roles and caption forms; never assign another SKU's
 // material properties. Captured identifiers, quantity and grain stay literal.
 const match=(s,re)=>typeof s==='string'&&re.test(s);
@@ -7,12 +8,13 @@ const abrasive='Diamond Scrub(?:PAD|DISK|BELT|TIP)[®™]?';
 const abrasiveName=s=>/ScrubPAD/i.test(s)?'鑽石研磨墊':/ScrubDISK/i.test(s)?'鑽石研磨圓片':/ScrubBELT/i.test(s)?'鑽石研磨帶':'鑽石研磨頭';
 const fig=/^Fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,)\s*\d+[a-z]?)*)\s*:\s*(.+)$/iu;
 export function readApprovedMaterialCaptionRelation(t,ctx){
+ const measured=readMeasuredConsumablePack(t);if(measured)return measured;
  let m;
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (\\d+ Grit) ('+abrasive+')$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' '+abrasiveName(m[4])+'（'+m[4]+'）';
  if((m=t.match(new RegExp('^• ('+sku+'): ('+abrasive+') (\\d+ Grit)$','iu'))))return '• '+m[1]+'：'+abrasiveName(m[2])+'（'+m[2]+'）'+ ' '+m[3];
  if((m=t.match(new RegExp('^• ('+count+') (FT901 ErgoSCRUB[®™]?) w/hook$','iu'))))return '• '+m[1]+' '+m[2]+' 研磨握柄，附掛鉤';
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (MiraWIPES?[®™]?) Wipers(?: (\\(\\d+pc\\)))?$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 高纖無塵布'+(m[4]?' '+m[4]:'');
- if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (MiraSWABS?[®™]?) Swabs (\\(\\d+pc\\))$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 無塵清潔棉棒 '+m[4];
+ if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (MiraSWABS?[®™]?) Swabs (\\(\\d+pc\\))$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 超細纖維無塵清潔棉棒 '+m[4];
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (UltraSOLV[®™]?) Dual Tip Swab (\\(\\d+pc\\))$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 雙頭清潔棉棒 '+m[4];
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (UltraSOLV[®™]?) Swab (\\d+[”″"]) Semi Flexible Tip$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 清潔棉棒，'+m[4]+' 半柔性棉棒頭';
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (MiraWIPE[®™]?) (\\d+[”″"]X\\s*\\d+[”″"]) with sealed edge$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 高纖無塵布 '+m[4]+'，封邊';

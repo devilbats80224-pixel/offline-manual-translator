@@ -1,3 +1,4 @@
+import {readMeasuredConsumablePack} from './measured-consumable-pack.mjs';
 import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {foamtecName,wilshireName} from './semiconductor-names.mjs';
@@ -6,7 +7,8 @@ import {foamtecName,wilshireName} from './semiconductor-names.mjs';
 const variants=[
  [/^(?:(\d+)\s+grit\s+)?diamond\s+scrubpad(?:s)?[®™]?$/iu,'鑽石研磨墊'],
  [/^(?:(\d+)\s+grit\s+)?diamond\s+scrubbelt(?:s)?[®™]?$/iu,'鑽石研磨帶'],
- [/^(\d{2,4})\s+grit\s+diamond\s+scrubdisk[®™]?$/iu,'鑽石研磨盤'],
+ [/^(?:(\d+)\s+grit\s+)?diamond\s+scrubtip(?:s)?[®™]?$/iu,'鑽石研磨頭'],
+ [/^(?:(\d+)\s+grit\s+)?diamond\s+scrubdisk(?:s)?[®™]?$/iu,'鑽石研磨盤'],
  [/^scrubwright[®™]?\s+pen$/iu,'腔室細部清潔研磨筆'],
  [/^ultrasolv[®™]?\s+sponge$/iu,'無塵清潔海綿'],
  [/^ultrasolv[®™]?\s+swabs?$/iu,'無塵泡棉清潔棉棒'],
@@ -16,6 +18,8 @@ const variants=[
  [/^cushionpad[®™]?(?:\s+(\d+\s*["”″]\s*[x×]\s*\d+\s*["”″]))?$/iu,'泡棉防護墊'],
  [/^scrubpads?[®™]?$/iu,'清潔研磨墊'],
  [/^scrubbelts?[®™]?$/iu,'清潔研磨帶'],
+ [/^scrubtips?[®™]?$/iu,'研磨頭'],
+ [/^scrubdisks?[®™]?$/iu,'研磨盤'],
 ];
 function description(t,sku){
  for(const [re,zh] of variants){
@@ -124,8 +128,24 @@ export function nativeMiraWipeBom(source){
  const row=source.match(/^([•●]\s*\(\d{1,4}\)\s+)([A-Z]{2,8}\d[A-Z0-9]*-[A-Z0-9]+)\s+MiraWIPE®$/u);
  return row?row[1]+row[2]+' 高纖無塵布':null;
 }
+// Explicit printed abrasive grade and product role precede SKU inference.
+// The four abrasive shapes share one source grammar. Preserve the complete
+// numeric grade text and original brand, never select a catalogue material
+// when the line states one. A bare SKU/brand without a printed grade keeps
+// the existing verified catalogue route.
+export function readPrintedAbrasiveRole(source){
+ const m=source.trim().match(/^((?:[•●]\s*)?\(\d{1,4}\)\s+)?([A-Z]{1,8}[-_]?\d[A-Z0-9-]{0,20})\s+(\d{1,4}\s+Grit)\s+((?:(Diamond|Silicon Carbide)\s+)?Scrub(PAD|BELT|TIP|DISK)s?[®™]?)$/iu);
+ if(!m)return null;
+ const material=m[5]?.toLowerCase(),role={pad:'研磨墊',belt:'研磨帶',tip:'研磨頭',disk:'研磨盤'}[m[6].toLowerCase()];
+ return (m[1]??'')+m[2]+' '+m[3]+' '+(material==='diamond'?'鑽石':material==='silicon carbide'?'碳化矽':'')+role+'（'+m[4]+'）';
+}
 export function readSupplyLabel(input,exactTerms){
  const t=input.trim();
+ const printedAbrasive=readPrintedAbrasiveRole(t);
+ // Keep existing individually verified counted material layouts. Fill the
+ // missing counted grade+bare shape directly, without inventing a material.
+ if(printedAbrasive&&(!/^[•●\s]*\(\d+\)/u.test(t)||/\bGrit\s+Scrub(?:PAD|BELT|TIP|DISK)s?[®™]?$/iu.test(t)))return printedAbrasive;
+ const measured=readMeasuredConsumablePack(t);if(measured)return measured;
  const legacyBom=readLegacyCountedBomRow(t);
  if(legacyBom)return legacyBom;
  // Distinct counted attachment roles: hook-faced rounded head goes on
@@ -139,17 +159,6 @@ export function readSupplyLabel(input,exactTerms){
   if(sizedSwab){
    const [,sku,length,identity,angled]=sizedSwab;
    return prefix+sku+' '+length+' 無塵泡棉清潔棉棒（'+identity+(angled?'，斜角型':'')+'）';
-  }
-  // Outer count and printed inner package size are distinct: do not
-  // multiply, convert, or infer units; only named wipes and swabs qualify.
-  const pack=body.match(/^([A-Z]{2,8}\d[A-Z0-9]*(?:-[A-Z0-9]+){1,3})\s+(?:(\d{1,3}(?:\.\d{1,3})?\s*["”″])\s+)?(MiraWIPEs?|MiraSWABs?)([®™]?)(?:\s+(Wipers?|Swabs?))?(\s+\(\d{1,4}pc\))$/iu);
-  if(pack){
-   const [,sku,length,brand,mark,role,packageSize]=pack;
-   const isWipe=/^mirawipe/iu.test(brand);
-   if((!role||isWipe===/^wiper/iu.test(role))&&(!isWipe||!length)){
-    const name=description(brand+mark);
-    if(name)return prefix+sku+(length?' '+length:'')+' '+name+packageSize;
-   }
   }
   if(/^rounded heads? for handle (?:w\/|with\s+)hook$/iu.test(body))
    return prefix+'握柄用圓頭（圓頭帶黏扣鉤面）';
