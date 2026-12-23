@@ -31,3 +31,15 @@ test('complete source safety warnings and action scope preserve negation, time a
  ];for(const [s,expect] of cases){const ctx={nativePageLines:['Step 1:',s,'Step 2:'],maintenanceContext:true};const r=await renderText(s,new Map(),no,ctx);assert.match(r.text,expect);assert.deepEqual(translationIssues(s,r.text,true),[]);assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);}
  for(const bad of [cases[0][0].replace('or until','regardless of whether'),cases[1][0].replace('properly labeled','unlabeled'),cases[2][0].replace('UNLESS','IF'),cases[4][0].replace('polish','replace')])assert.equal(readPublisherWipeOperationRelation(bad,{}),null);
 });
+test('wet setup/source role cases reject the actual model failure family and retain liquids, counts and order',async()=>{const cases=[
+ ['If needed, use an approved fab vacuum and vacuum out the DPS® Chamber to remove excessive flakes prior to performing wet clean',/核准的無塵室吸塵設備.*DPS® 腔室.*碎屑.*再進行濕式清潔/u],
+ ['Fill a small container with 1/3 full of DI water and stage next to DPS® Chamber (See Fig 1)',/去離子水.*1\/3.*DPS® 腔室.*圖 1/u],
+ ['It is important to keep rinsing off the UltraSOLV® Sponge with DI water in order to help clear the sponge free from deposition (See Fig 4 & 5)',/去離子水.*UltraSOLV® Sponge.*沉積物.*4 & 5/u],
+ ['Poor the contaminated DI water in properly approved drain and refill the container with fresh DI water',/受污染的去離子水.*核准的排水處.*新鮮去離子水/u],
+ ['Place the 2nd UltraSOLV® Sponge and one of the 800 Grit Diamond ScrubPADS into the container of DI water (See Fig 6)',/第二個（2nd）.*UltraSOLV® Sponge.*800 Grit Diamond ScrubPADS.*去離子水.*圖 6/u],
+ ['In order to fully remove the remaining deposition accumulated on the DPS® Chamber, take the dampened 800 Grit Diamond ScrubPAD and begin scrubbing the chamber walls (See Fig 7)',/DPS® 腔室.*沉積物.*沾濕.*800 Grit Diamond ScrubPAD.*刷洗腔室內壁.*圖 7/u],
+ ['As the deposition begins to loosen on the chamber walls, take the dampened UltraSOLV® sponge and wipe of the loose deposition',/沉積物開始鬆動.*沾濕.*UltraSOLV® sponge.*擦除鬆動/u]
+ ];for(const [s,expect] of cases){const ctx={nativePageLines:['Step 9:',s,'Step 10:'],maintenanceContext:true};const r=await renderText(s,new Map(),no,ctx);assert.match(r.text,expect);assert.deepEqual(translationIssues(s,r.text,true),[]);assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);}
+ for(const bad of [cases[0][0].replace('approved','unauthorized'),cases[1][0].replace('1/3','2/3'),cases[2][0].replace('DI water','IPA'),cases[3][0],cases[5][0].replace('800 Grit','360 Grit')])assert.equal(readPublisherWipeOperationRelation(bad,{}),null);
+ const split=['entire HDP dome','c.) Continue to rinse out UltraSOLV® Sponge until entire dome has been','effectively wiped out'];assert.match(readApprovedDomainRelation(split[1],split),/直到整個圓頂$/u);assert.equal(readApprovedDomainRelation(split[2],split),'確實擦拭乾淨。');assert.equal(readApprovedDomainRelation(split[1],split.slice(1)),null);
+});
