@@ -102,22 +102,54 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
  return {labels,rejected,suspects};
 }
 
-// Bound CPU and memory in the second pass; only images without a usable caption are retried.
-export function planImageCrops(regions,labels,width,height){
- const out=[];
- for(const r of regions.filter(valid).sort((a,b)=>area(b)-area(a))){
-  if(r.w<28||r.h<20||area(r)>width*height*.92||labels.some(x=>overlap(x.rect,r)>=area(x.rect)*.75))continue;
-  const x=Math.max(0,Math.floor(r.x-4)),y=Math.max(0,Math.floor(r.y-4));
-  const w=Math.min(width,Math.ceil(r.x+r.w+4))-x,h=Math.min(height,Math.ceil(r.y+r.h+4))-y;
-  if(w<28||h<20)continue;
-  const zoom=Math.min(3,1440/Math.max(w,h));
-  if(zoom<1.18)continue;
-  const item={x,y,w,h,zoom};
-  if(out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89))continue;
-  out.push(item);
-  if(out.length===12)break;
+// Raster coverage is independent of recognized labels. First keep bounded
+// whole-image context where neighboring tiles would split a source caption.
+// Then queue every remaining occupied source cell once with 16px overlap.
+// Both work sets have at most five by five cells on our bounded page raster.
+// Recognized labels never remove a source region from this plan.
+export function planImageCrops(regions,_labels,width,height){
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||
+    width>2201||height>2201)throw new RangeError('Unbounded source raster');
+ const step=480,halo=16,cols=Math.ceil(width/step),rows=Math.ceil(height/step);
+ const contexts=new Array(cols*rows),cells=new Array(cols*rows),source=[];
+ const combine=(p,q)=>p?[Math.min(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[2],q[2]),Math.max(p[3],q[3])]:q;
+ const contains=(p,q)=>p[0]<=q[0]&&p[1]<=q[1]&&p[2]>=q[2]&&p[3]>=q[3];
+ const maxSize=p=>Math.max(p[2]-p[0],p[3]-p[1]);
+ for(const r of regions.filter(valid)){
+  const x0=Math.max(0,Math.floor(r.x)),y0=Math.max(0,Math.floor(r.y));
+  const x1=Math.min(width,Math.ceil(r.x+r.w)),y1=Math.min(height,Math.ceil(r.y+r.h));
+  if(x1<=x0||y1<=y0)continue;
+  source.push([x0,y0,x1,y1]);
  }
- return out;
+ // Larger manageable images reserve first; equally sized regions use fixed
+ // coordinate order. One whole-context bucket per center cell, not a count
+ // cap: regions that cannot fit a bucket go through the tile work set.
+ source.sort((a,b)=>(b[2]-b[0])*(b[3]-b[1])-(a[2]-a[0])*(a[3]-a[1])||a[1]-b[1]||a[0]-b[0]||a[3]-b[3]||a[2]-b[2]);
+ for(const p of source){
+  if(maxSize(p)>1200||Math.floor(p[0]/step)===Math.floor((p[2]-1)/step)&&Math.floor(p[1]/step)===Math.floor((p[3]-1)/step))continue;
+  const cx=Math.floor((p[0]+p[2])/2/step),cy=Math.floor((p[1]+p[3])/2/step),i=cy*cols+cx;
+  const next=combine(contexts[i],p);
+  if(maxSize(next)<=1200)contexts[i]=next;
+ }
+ const whole=contexts.filter(Boolean);
+ for(const p of source){
+  // Any omitted tile region is fully inside a queued whole-source crop,
+  // never inside a mere recognized text box.
+  if(whole.some(q=>contains(q,p)))continue;
+  const [x0,y0,x1,y1]=p;
+  for(let cy=Math.floor(y0/step);cy<=Math.floor((y1-1)/step);cy++)
+   for(let cx=Math.floor(x0/step);cx<=Math.floor((x1-1)/step);cx++){
+    const i=cy*cols+cx,a=Math.max(x0,cx*step),b=Math.max(y0,cy*step),
+     c=Math.min(x1,(cx+1)*step),d=Math.min(y1,(cy+1)*step);
+    cells[i]=combine(cells[i],[a,b,c,d]);
+   }
+ }
+ const padded=([a,b,c,d],pad)=>{
+  const x=Math.max(0,a-pad),y=Math.max(0,b-pad);
+  const w=Math.min(width,c+pad)-x,h=Math.min(height,d+pad)-y;
+  return {x,y,w,h,zoom:Math.min(3,1439/Math.max(w,h))};
+ };
+ return [...whole.map(p=>padded(p,4)),...cells.filter(Boolean).map(p=>padded(p,halo))];
 }
 // Even a figure with one recognized line can have more text. Revisit only
 // uncertain lines in that figure, with a small independent, per-page budget.

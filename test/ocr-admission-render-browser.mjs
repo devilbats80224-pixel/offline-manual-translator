@@ -10,6 +10,37 @@ import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const canvas=()=>document.createElement('canvas');
+// Prove production scan scheduling on an actual PDF raster. The instrumented
+// recognizer deliberately overlooks a visible second label on the first pass,
+// then reads actual colored-label geometry from the crop, not from mock coords.
+window.proveRegionCoverage=async()=>{
+ const doc=await PDFDocument.create(),p=doc.addPage([420,420]),font=await doc.embedFont(StandardFonts.Helvetica);
+ p.drawText('Source file',{x:10,y:400,size:11,font});
+ const c=canvas();c.width=300;c.height=240;const g=c.getContext('2d');
+ g.fillStyle='white';g.fillRect(0,0,300,240);g.font='22px sans-serif';
+ g.fillStyle='#ff0000';g.fillText('PRIMARY LABEL',18,50);
+ g.fillStyle='#0000ff';g.fillText('SECOND LABEL',18,193);
+ p.drawImage(await doc.embedPng(c.toDataURL()),{x:25,y:45,width:180,height:140});
+ const pdf=await doc.save(),layout=await openLayout(new File([pdf],'synthetic-coverage.pdf'),()=>{},{allowOcr:true});
+ const received=[],stages=[];let calls=0;
+ const recognize=async frame=>{
+  const n=++calls,w=frame.width,h=frame.height,data=frame.getContext('2d').getImageData(0,0,w,h).data;
+  const out=[];
+  for(const [i,text] of ['PRIMARY LABEL','SECOND LABEL'].entries()){
+   if(i===1&&n===1)continue;
+   let l=w,t=h,r=-1,b=-1;
+   for(let j=0;j<data.length;j+=4){
+    const red=data[j],green=data[j+1],blue=data[j+2];
+    if(green>45||(i===0?(red<200||blue>45):(blue<200||red>45)))continue;
+    const x=j/4%w,y=Math.floor(j/4/w);l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x);b=Math.max(b,y);
+   }
+   if(r>=l&&b>=t)out.push({text,confidence:99,bbox:{x0:l,y0:t,x1:r+1,y1:b+1}});
+  }
+  return out;
+ };
+ await layout.scanIllustrations(recognize,1,1,(index,result)=>received.push({index,result}),()=>false,{observe:stage=>stages.push(stage)});
+ return {calls,stages,received:received.map(({index,result})=>({index,labels:result.labels.map(x=>({text:x.text,placed:Array.isArray(x.box)&&Array.isArray(x.figure)}))}))};
+};
 window.prove=async(all)=>{
  const d=await PDFDocument.create(),p=d.addPage([400,760]),font=await d.embedFont(StandardFonts.Helvetica);
  p.drawText('Source file',{x:250,y:720,size:11,font});const lines=[],result=[],labelBoxes=[];
@@ -46,6 +77,13 @@ try{
  const ctx=await browser.newContext({serviceWorkers:'block'});
  await ctx.route(/^https?:/u,r=>r.abort());
  const page=await ctx.newPage();await page.addScriptTag({content:bundle.outputFiles[0].text});
+ const coverage=await page.evaluate(()=>window.proveRegionCoverage());
+ console.log(JSON.stringify({coverage}));assert.ok(coverage.calls>1);
+ assert.equal(coverage.received.length,1);
+ assert.equal(coverage.received[0].index,1);
+ assert.deepEqual(coverage.received[0].labels.map(x=>x.text).sort(),['PRIMARY LABEL','SECOND LABEL']);
+ assert.ok(coverage.received[0].labels.every(x=>x.placed));
+ assert.ok(coverage.stages.includes('image-crop')&&coverage.stages.includes('ready'));
  for(const all of [false,true]){
   const result=await page.evaluate(value=>window.prove(value),all);console.log(JSON.stringify({all,...result}));assert.equal(result.admitted,14);
   for(const part of [result.preview,result.reopened]){
