@@ -289,7 +289,6 @@ jobs:
         id: mobile_native_source_trace
         if: ${{ !cancelled() && matrix.engine == 'webkit' && steps.mobile_webkit_host.outcome == 'success' }}
         timeout-minutes: 1
-        continue-on-error: true
         run: set -o pipefail; node test/native-host-webkit-source-browser.mjs 2>&1 | tee native-host-source-mobile.log
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
