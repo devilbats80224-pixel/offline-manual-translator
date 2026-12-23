@@ -57,6 +57,21 @@ try{
  stage='ordinary Save';const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);
  let output;try{output=await readFile(await download.path());}finally{await download.delete();}
  require(hash(output)!==digest&&outward===0,'distinct offline output');
+ // Read the actual ordinary-Save report through the existing advanced UI.
+ // Keep only bounded non-content stage codes and numeric per-page counts.
+ try{
+  const more=page.locator('#result-more'),feature=page.locator('#layout-download-option');
+  if(await feature.getAttribute('hidden')===null){
+   if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:4000});
+   const [file]=await Promise.all([page.waitForEvent('download',{timeout:4000}),page.locator('#layout-report').click({timeout:4000})]);
+   try{const raw=await readFile(await file.path()),report=raw.length<=2*1024*1024?JSON.parse(raw):null;
+    const rows=Array.isArray(report)?report:Array.isArray(report?.layout)?report.layout:[],trace=rows.find(x=>x.kind==='native-display-boundary');
+    if(trace){const stageCode=x=>typeof x==='string'&&/^[a-z-]{1,64}$/u.test(x)?x:undefined,small=x=>Number.isSafeInteger(x)&&x>=0&&x<=2000?x:undefined;
+     console.log(JSON.stringify({stage:'ordinary Save native-display trace',planner:stageCode(trace.stage),provedPages:small(trace.provedPages),unresolved:small(trace.unresolved),fallback:trace.fallback===true,host:trace.host?{page:small(trace.host.page),stage:stageCode(trace.host.stage)}:undefined,pages:Array.isArray(trace.pages)?trace.pages.slice(0,24).map(x=>({page:small(x.page),rotation:small(x.rotation),typed:small(x.typed),candidates:small(x.candidates),matched:small(x.matched),verified:small(x.verified),stage:stageCode(x.stage),workerStage:stageCode(x.workerStage)})):[]}));
+    }else console.log(JSON.stringify({stage:'ordinary Save native-display trace',available:false}));
+   }finally{await file.delete();}
+  }
+ }catch{console.log(JSON.stringify({stage:'ordinary Save native-display trace',available:false}));}
  stage='ordinary Save reopen';for(const c of cases){pageNumber=c.p;checkNative(await read(input,c.p),await read(output,c.p),c);console.log(JSON.stringify({stage,page:c.p,result:'pass'}));}
  await context.close();
 }catch(error){console.error(JSON.stringify({stage,page:pageNumber,expected:'source exact; visible/native target, original removed; ordinary Save reopens',actual:publicAcquisitionFailure(error)??String(error.message).slice(0,120)}));process.exitCode=1;}

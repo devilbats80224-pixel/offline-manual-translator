@@ -210,11 +210,14 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
 // Host paints other rows only after worker-owned source replacement. Reopen
 // candidate and final PDF independently; no downstream stamp may touch the
 // proved region or its one-pixel halo, nor reintroduce source text.
-export async function verifyDisplayNativeAfterPaint({candidate,output,pageNumber,scopes,open,createCanvas,signal}={}){
+export async function verifyDisplayNativeAfterPaint({candidate,output,pageNumber,scopes,open,createCanvas,signal,onStage}={}){
+ const note=stage=>{try{onStage?.(stage);}catch{}};
  try{
+  note('host-reopen');
   if(!Array.isArray(scopes)||!scopes.length||signal?.aborted)return false;
   const a=await readPage(open,candidate,pageNumber,createCanvas,signal),b=await readPage(open,output,pageNumber,createCanvas,signal);
-  if(!a||!b||a.pages!==b.pages||a.rotation!==b.rotation||!same(a.view,b.view)||!same(a.items,b.items))return false;
+  if(!a||!b||a.pages!==b.pages||a.rotation!==b.rotation||!same(a.view,b.view)||!same(a.items,b.items)){note('host-native-transcript-drift');return false;}
+  note('host-protected-pixels');
   for(const [i,r] of a.renders.entries()){
    const t=b.renders[i];if(r.w!==t.w||r.h!==t.h)return false;
    for(const scope of scopes){
@@ -226,6 +229,6 @@ export async function verifyDisplayNativeAfterPaint({candidate,output,pageNumber
     }
    }
   }
-  return !signal?.aborted;
- }catch{return false;}
+  if(signal?.aborted)return false;note('host-reproof-verified');return true;
+ }catch{note('host-reproof-exception');return false;}
 }

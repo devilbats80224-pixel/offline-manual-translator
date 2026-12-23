@@ -15,7 +15,6 @@ const full=new Map([
  ['DO NOT SCRUB raised outer lip','不得刷洗凸起的外唇緣。'],
  ['Linear MiraWIPE® sponge place on the inlet of the RPS, using air gun to blow the MiraWIPE® sponge to another end.','將 Linear MiraWIPE® 條形清潔海綿置於 RPS 入口，使用氣槍將 MiraWIPE® 清潔海綿吹送到另一端。'],
  ['MiraWIPE® w/string cleaning. Same technique using Linear MiraWIPE® sponge.','使用帶繩的 MiraWIPE® 高纖無塵布清潔，技術與使用 Linear MiraWIPE® 條形清潔海綿相同。'],
- ['MiraWIPE® Clean gas inlet cover and install. N2 gun to blow dry the inlet cover','使用 MiraWIPE® 高纖無塵布清潔氣體入口蓋並安裝。用 N2 氣槍吹乾入口蓋。'],
  ['MiraWIPE® clean and blow manifold area','使用 MiraWIPE® 高纖無塵布清潔歧管區域，並吹淨該區域。'],
  ['Products used for TxZ® Super Clean','TxZ® 深度清潔所使用的產品。'],
  ['Quantum–X™ Process Chamber after scrub portion of PM','Quantum–X™ 製程 Chamber 完成 PM 刷洗步驟後。'],
@@ -45,7 +44,7 @@ const comparisonTail='the most CRITICAL STEP of the PM procedure (See Fig 8a & 8
 export function readPublisherFigureRelation(t,ctx){
  if(!ctx)return null;
  const caption=t.match(fig);
- if(caption){const p='圖 '+num(caption[1])+'：',body=caption[2];if(full.has(body))return p+full.get(body);const pair=split.get(body);if(pair&&ctx.next===pair[0])return p+pair[1];}
+ if(caption){const p='圖 '+num(caption[1])+'：',body=caption[2];if(body==='MiraWIPE® Clean gas inlet cover and install. N2 gun to blow dry the inlet cover'&&ctx.prev==='Fig 10: MiraWIPE® w/string cleaning. Same technique using Linear MiraWIPE® sponge.'&&ctx.prev2==='Utilize lightly dampened MiraWIPE® w/DI water to clean the RPS gas inlet cover. Utilize an N2 gun to blow dry the inlet cover before installing.')return p+'使用 MiraWIPE® 高纖無塵布清潔氣體入口蓋，以 N2 氣槍吹乾入口蓋後再安裝。';if(full.has(body))return p+full.get(body);const pair=split.get(body);if(pair&&ctx.next===pair[0])return p+pair[1];}
  const prev=ctx.prev?.match(fig),tail=prev&&split.get(prev[2]);if(tail&&t===tail[0])return tail[2];
  if(t===compare&&ctx.next===comparisonTail)return '下圖顯示，相較於標準無塵室擦拭布，Foamtec International MiraWIPE® 高纖無塵布能從關鍵表面清除更多沉積物，因此 MiraWIPE® 高纖無塵布最終擦拭程序是';
  if(t===comparisonTail&&ctx.prev===compare)return 'PM 程序最關鍵的步驟（見圖 8a、8b）。';
