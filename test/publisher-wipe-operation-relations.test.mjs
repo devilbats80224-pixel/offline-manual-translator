@@ -22,3 +22,12 @@ test('wet preparation and repeated source-bound clean operations retain tools, l
  ];for(const [s,expect] of cases){const ctx={nativePageLines:['Step 1:',s,'Step 2:'],maintenanceContext:true};const r=await renderText(s,new Map(),no,ctx);assert.match(r.text,expect);assert.deepEqual(translationIssues(s,r.text,true),[]);assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);}
  for(const bad of [cases[0][0].replace('DI water','IPA'),cases[1][0].replace('100% IPA','70% IPA'),cases[2][0].replace('no longer','still'),cases[5][0].replace('dampened','dry')])assert.equal(readPublisherWipeOperationRelation(bad,{}),null);
 });
+test('complete source safety warnings and action scope preserve negation, time and precise liquids',async()=>{const cases=[
+ ['Continue wiping the DPS® Chamber for 30 to 45 minutes or until all of the heavier deposition throughout the chamber has been removed',/30 至 45 分鐘，或直到.*所有較厚.*已去除/u],
+ ['Unload the HT4754 UltraSOLV® Sponge by lightly moistening with IPA and ringing out into a properly labeled HazMat container (See Fig 8 & 9)',/IPA.*稍微.*擰乾.*危害物質容器.*8 & 9/u],
+ ['DO NOT SCRUB THE TURBO PUMP SEAL UNLESS PLANNING TO REMOVE AND REPLACE TURBO PUMP. JUST WIPE WITH IPA & MIRAWIPES® DURING FINAL WIPE PORTION OF PROCEDURE (SEE FIG 21)',/除非.*拆下並更換.*否則切勿刷洗.*只使用 IPA.*MIRAWIPES®.*圖 21/u],
+ ['Fold the HT5790S MiraWIPES® into quarters and apply IPA to the MiraWIPES®, then wipe entire XGEN 300 Poly Chamber – Continue wiping using 5 to 7 MiraWIPES®. The final MiraWIPE® should show no more deposition left throughout chamber',/四等分.*IPA.*XGEN 300.*5 至 7.*最後一片.*無殘留沉積物/u],
+ ['Using same technique as described above in step 22, moisten HT4580D 800 Grit Diamond ScrubPAD and polish VAT valve sealing surface',/步驟 22.*HT4580D 800 Grit.*拋光.*VAT.*密封面/u]
+ ];for(const [s,expect] of cases){const ctx={nativePageLines:['Step 1:',s,'Step 2:'],maintenanceContext:true};const r=await renderText(s,new Map(),no,ctx);assert.match(r.text,expect);assert.deepEqual(translationIssues(s,r.text,true),[]);assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);}
+ for(const bad of [cases[0][0].replace('or until','regardless of whether'),cases[1][0].replace('properly labeled','unlabeled'),cases[2][0].replace('UNLESS','IF'),cases[4][0].replace('polish','replace')])assert.equal(readPublisherWipeOperationRelation(bad,{}),null);
+});
