@@ -1,3 +1,4 @@
+import {readPublisherWipeOperationRelation} from './publisher-wipe-operation-relations.mjs';
 import {readPublisherRepeatRelation} from './publisher-repeat-relations.mjs';
 import {readPublisherFinalWipeRelation} from './publisher-final-wipe-relations.mjs';
 import {readPublisherPrepRelation} from './publisher-prep-relations.mjs';
@@ -83,6 +84,7 @@ export function readApprovedDomainRelation(source,lines){
  const prep=readPublisherPrepRelation(t,ctx);if(prep!==null)return prep;
  const wipeSummary=readPublisherFinalWipeRelation(t,ctx);if(wipeSummary!==null)return wipeSummary;
  const repeat=readPublisherRepeatRelation(t,ctx);if(repeat!==null)return repeat;
+ const wipeOperation=readPublisherWipeOperationRelation(t,ctx);if(wipeOperation!==null)return wipeOperation;
  const role=cassetteRelation(t,lines);
  let m;
  // Linked fragments preserve the original row boundary and acquire scope
