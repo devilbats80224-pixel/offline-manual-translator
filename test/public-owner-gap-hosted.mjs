@@ -9,7 +9,7 @@ import path from 'node:path';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
 import {sha} from './public-source-group-proof.mjs';
-import {corroborateOwner,pngDimensions,validateCrop,countPriorOCRLineMatches} from './public-owner-gap-proof.mjs';
+import {corroborateOwner,pngDimensions,validateCrop,countPriorOCRLineMatches,safeRowCrop,nativeOwnerDiagnostic,summarizeOwnerEvidence} from './public-owner-gap-proof.mjs';
 const pins=JSON.parse(await readFile(new URL('./public-owner-gap-pins.json',import.meta.url)));
 const selected=pins.documents.find(d=>d.id===process.argv[2]);
 const valid={
@@ -45,9 +45,13 @@ try{
  const proc=spawnSync('python3',[fileURLToPath(new URL('./public-source-poppler-bbox.py',import.meta.url)),'1'],{input:bytes,maxBuffer:2*1024*1024,timeout:25000});
  assert.equal(proc.status,0);const independent=JSON.parse(proc.stdout);
  assert.ok(Math.abs(independent.width-viewport.width)<.5&&Math.abs(independent.height-viewport.height)<.5);
- stage='independent-crop-raster';const [x,y,w,h]=selected.viewportRegion;
- const image=spawnSync('pdftoppm',['-f','1','-l','1','-r','216','-x',String(x),'-y',String(y),'-W',String(w),'-H',String(h),'-png','-singlefile','-'],{input:bytes,maxBuffer:12*1024*1024,timeout:25000});
- assert.equal(image.status,0);assert.deepEqual(pngDimensions(image.stdout),[w,h]);
+ stage='independent-crop-raster';
+ function raster(region){
+  const [x,y,w,h]=region;
+  const image=spawnSync('pdftoppm',['-f','1','-l','1','-r','216','-x',String(x),'-y',String(y),'-W',String(w),'-H',String(h),'-png','-singlefile','-'],{input:bytes,maxBuffer:12*1024*1024,timeout:25000});
+  assert.equal(image.status,0);assert.deepEqual(pngDimensions(image.stdout),[w,h]);return image.stdout;
+ }
+ const image=raster(selected.viewportRegion);
  stage='pinned-local-ocr-assets';
  const core=await readFile(new URL('../model-cache/ocr/core.js',import.meta.url)),eng=await readFile(new URL('../model-cache/ocr/eng.gz',import.meta.url));
  assert.equal(sha(core),pins.coreSHA);assert.equal(sha(eng),pins.engSHA);
@@ -56,19 +60,41 @@ try{
  const require=createRequire(import.meta.url),load=require(corePath);
  stage='offline-ocr-init';const mod=await load({print:()=>{},printErr:()=>{}});
  mod.FS.writeFile('/eng.traineddata',gunzipSync(eng));api=new mod.TessBaseAPI();assert.equal(api.Init(null,'eng',1,undefined),0);
- stage='offline-ocr-crop';assert.notEqual(api.SetVariable('tessedit_pageseg_mode',String(selected.psm)),false);mod.FS.writeFile('/input',image.stdout);assert.notEqual(api.SetImageFile(1,0),1);assert.equal(api.Recognize(null),0);
- const ocrText=api.GetUTF8Text(),confidence=api.MeanTextConf(),ocrSHA=sha(ocrText);
+ function recognize(png,psm){
+  assert.notEqual(api.SetVariable('tessedit_pageseg_mode',String(psm)),false);
+  mod.FS.writeFile('/input',png);assert.notEqual(api.SetImageFile(1,0),1);assert.equal(api.Recognize(null),0);
+  return {text:api.GetUTF8Text(),confidence:api.MeanTextConf()};
+ }
+ stage='offline-ocr-crop';const whole=recognize(image,selected.psm);
+ const ocrText=whole.text,confidence=whole.confidence,ocrSHA=sha(ocrText);
  const lines=ocrText.split(/\r?\n/u).map(s=>s.trim()).filter(Boolean).map(sha);
  const priorLineMatches=countPriorOCRLineMatches(selected.priorOCRLineSHA,lines);
- console.log(JSON.stringify({document:selected.id,stage:'crop-witness',sourceSHA:selected.sourceSHA,region:selected.viewportRegion,pngSHA:sha(image.stdout),ocrSHA,confidence,priorExactOCR:ocrSHA===selected.priorOCRSHA,priorLineMatches,priorLineTotal:selected.priorOCRLineSHA.length}));
- stage='native-and-ocr-owner-corroboration';let native=0,ocr=0;
+ console.log(JSON.stringify({document:selected.id,stage:'crop-witness',sourceSHA:selected.sourceSHA,region:selected.viewportRegion,pngSHA:sha(image),ocrSHA,confidence,priorExactOCR:ocrSHA===selected.priorOCRSHA,priorLineMatches,priorLineTotal:selected.priorOCRLineSHA.length}));
+ stage='native-and-ocr-owner-corroboration';let native=0,ocr=0,rowOCR=0;
  for(const target of selected.targets){
-  const proof=corroborateOwner(primary,independent.lines,target,viewport,ocrText);
+  stage='native-and-ocr-owner-corroboration';const proof=corroborateOwner(primary,independent.lines,target,viewport,ocrText);
   if(proof.nativeExact)native++;if(proof.ocrExact)ocr++;
-  console.log(JSON.stringify({document:selected.id,target:target.id,sourceSHA:target.sourceSHA,stage,...proof}));
+  const diagnostic=proof.nativeExact?undefined:{pdfjs:nativeOwnerDiagnostic(primary,target,viewport),poppler:nativeOwnerDiagnostic(independent.lines,target,viewport)};
+  console.log(JSON.stringify({document:selected.id,target:target.id,sourceSHA:target.sourceSHA,stage,...proof,diagnostic}));
+  stage='exact-row-crop-plan';
+  const adjacent=selected.adjacentRows.filter(r=>r.id!==target.id).flatMap(r=>r.rawBoxes);
+  const planned=target.rawBoxes.map((box,i)=>safeRowCrop(box,[...adjacent,...target.rawBoxes.filter((_,j)=>j!==i)],scaled,selected.viewportRegion));
+  if(planned.some(p=>!p)){console.log(JSON.stringify({document:selected.id,target:target.id,stage,actual:'adjacent-or-region-held'}));continue;}
+  stage='exact-row-crop-ocr';
+  const pieces=[];
+  for(const [index,crop] of planned.entries()){
+   const png=raster(crop.region),read=recognize(png,7);
+   pieces.push(read.text);
+   console.log(JSON.stringify({document:selected.id,target:target.id,index,stage,region:crop.region,marginPixels:crop.marginPixels,pngSHA:sha(png),ocrSHA:sha(read.text),confidence:read.confidence}));
+  }
+  const rowProof=corroborateOwner(primary,independent.lines,target,viewport,pieces.join('\n'));
+  if(rowProof.ocrExact)rowOCR++;
+  console.log(JSON.stringify({document:selected.id,target:target.id,stage:'exact-row-crop-corroboration',...rowProof}));
+  stage='native-and-ocr-owner-corroboration';
  }
- console.log(JSON.stringify({document:selected.id,stage:'summary',sourceTargets:selected.targets.length,nativeExact:native,ocrExact:ocr,sourceOwnerAccepted:0,semanticAccepted:0,visualAccepted:0}));
- if(native!==selected.targets.length||ocr!==selected.targets.length)process.exitCode=1;
+ const summary=summarizeOwnerEvidence(selected.targets.length,native,ocr,rowOCR);
+ console.log(JSON.stringify({document:selected.id,stage:'summary',sourceTargets:selected.targets.length,nativeExact:native,ocrExact:ocr,rowOCRExact:rowOCR,...summary,sourceOwnerAccepted:0,semanticAccepted:0,visualAccepted:0}));
+ if(!summary.success)process.exitCode=1;
 }catch(e){console.error(JSON.stringify({document:selected?.id??'unknown',stage,expected:'pinned source and exact crop evidence',actual:publicAcquisitionFailure(e)??{category:e?.name??'Error'}}));process.exitCode=1;}
 finally{
  try{api?.End();}catch{console.error(JSON.stringify({stage:'ocr-cleanup',actual:'failure'}));process.exitCode=1;}

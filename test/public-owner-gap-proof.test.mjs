@@ -32,3 +32,23 @@ test('overlapping complete token matches are not unique OCR evidence',()=>{
  assert.equal(corroborateOwner(row,row,short,viewport,'a a a').ocrExact,false);
  assert.equal(corroborateOwner(row,row,short,viewport,'a a').ocrExact,true);
 });
+test('row crop exact 216dpi padding, prior bounds and adjacent rejection',async()=>{
+ const {safeRowCrop,nativeOwnerDiagnostic}=await import('./public-owner-gap-proof.mjs');
+ const scaled={width:300,height:300,convertToViewportPoint:(x,y)=>[x*3,y*3]};
+ const prior=[0,0,300,300],row=[10,20,30,12];
+ assert.deepEqual(safeRowCrop(row,[],scaled,prior),{region:[24,54,102,48],marginPixels:6});
+ assert.deepEqual(safeRowCrop(row,[[10,33,30,12]],scaled,prior),{region:[27,57,96,42],marginPixels:3});
+ assert.equal(safeRowCrop(row,[[10,31,30,12]],scaled,prior),null);
+ assert.equal(safeRowCrop(row,[],scaled,[31,60,89,36]),null);
+ const pin={rawBoxes:[[10,20,35,10]],sourceSHA:sha('Exact'),sourceLength:5};
+ const d=nativeOwnerDiagnostic([[item('Exact',60,20,35)]],pin,viewport);
+ assert.equal(d.exact,false);assert.equal(d.singleExactHashCount,1);assert.deepEqual(d.singleExactDeltas,[[50,0,50,0]]);
+});
+
+test('row crop proof is distinct and cannot erase original whole-crop failure',async()=>{
+ const {summarizeOwnerEvidence}=await import('./public-owner-gap-proof.mjs');
+ assert.deepEqual(summarizeOwnerEvidence(5,5,0,5),{wholeCropStatus:'held',rowCropStatus:'pass',success:false});
+ assert.deepEqual(summarizeOwnerEvidence(5,5,5,0),{wholeCropStatus:'pass',rowCropStatus:'held',success:false});
+ assert.deepEqual(summarizeOwnerEvidence(5,3,5,5),{wholeCropStatus:'held',rowCropStatus:'held',success:false});
+ assert.deepEqual(summarizeOwnerEvidence(5,5,5,5),{wholeCropStatus:'pass',rowCropStatus:'pass',success:true});
+});

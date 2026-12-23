@@ -64,3 +64,38 @@ export function countPriorOCRLineMatches(prior,observed){
  const counts=new Map();for(const h of observed)counts.set(h,(counts.get(h)??0)+1);
  let matches=0;for(const h of prior){const n=counts.get(h)??0;if(n>0){matches++;counts.set(h,n-1);}}return matches;
 }
+// Quantize only after projecting exact raw source and neighboring regions.
+// Each target box is cropped separately. A crop must fit the earlier approved
+// region and must not intersect any other source row/box, even with zero margin.
+export function safeRowCrop(rawBox,otherRawBoxes,viewport,priorPixelRegion){
+ const b=projectBox(rawBox,viewport),prior=edge(priorPixelRegion),other=otherRawBoxes.map(x=>edge(projectBox(x,viewport)));
+ for(const margin of [6,3,0]){ // 216dpi = 3px/pt; maximum 2pt margin.
+  const x0=Math.floor(b[0]-margin),y0=Math.floor(b[1]-margin),x1=Math.ceil(b[0]+b[2]+margin),y1=Math.ceil(b[1]+b[3]+margin);
+  if(x0<prior[0]||y0<prior[1]||x1>prior[2]||y1>prior[3]||x1<=x0||y1<=y0)continue;
+  if(other.some(o=>Math.min(x1,o[2])-Math.max(x0,o[0])>0&&Math.min(y1,o[3])-Math.max(y0,o[1])>0))continue;
+  return {region:[x0,y0,x1-x0,y1-y0],marginPixels:margin};
+ }
+ return null;
+}
+export function nativeOwnerDiagnostic(lines,target,viewport){
+ const boxes=target.rawBoxes.map(b=>projectBox(b,viewport)),counts=boxes.map(b=>boxCandidates(lines,b).length);
+ const diagnostics={boxCounts:counts,exact:!!exactOwnerCandidate(lines,target,viewport),singleExactHashCount:0,singleExactDeltas:[]};
+ if(boxes.length===1){
+  const expected=edge(boxes[0]);
+  for(const line of lines)for(const item of line){
+   const text=item.text.trim();if(text.length!==target.sourceLength||sha(text)!==target.sourceSHA)continue;
+   diagnostics.singleExactHashCount++;
+   if(diagnostics.singleExactDeltas.length<4)diagnostics.singleExactDeltas.push(edge(item.box).map((v,i)=>Math.round((v-expected[i])*100)/100));
+  }
+ }
+ return diagnostics;
+}
+
+// The row crop is a separate proof; it cannot replace the earlier whole-crop
+// criterion. Even an independently successful row stage doesn't clear a red
+// whole-crop job or imply a source owner, semantic or visual acceptance.
+export function summarizeOwnerEvidence(total,native,wholeOCR,rowOCR){
+ const wholeCropStatus=native===total&&wholeOCR===total?'pass':'held';
+ const rowCropStatus=native===total&&rowOCR===total?'pass':'held';
+ return {wholeCropStatus,rowCropStatus,success:wholeCropStatus==='pass'&&rowCropStatus==='pass'};
+}
