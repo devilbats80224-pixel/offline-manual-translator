@@ -2,9 +2,43 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir,appendFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {nativeDisplayFrame,artworkLiteralsMatch} from '../src/native-artwork-source.mjs';
+import {rotatedNativeFrame} from '../src/rotated-native-frame.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
-import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes,proveFo04PinnedBaseline,proveFo04FullRegion,proveFo04AdjacentGroup,inspectRegionItems,inspectRawOrderGroup,boundedPublicDraftRecord,publishPublicDraftArtifact} from './public-source-group-proof.mjs';
+import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes,proveFo04PinnedBaseline,proveFo04FullRegion,proveFo04AdjacentGroup,inspectRegionItems,inspectRawOrderGroup,proveFo04PinnedP1,boundedPublicDraftRecord,publishPublicDraftArtifact} from './public-source-group-proof.mjs';
+// Diagnostic-only current native frame on exact publicly pinned caption rows.
+// Never serialize glyph contents or document bytes; only hashes, op names,
+// state shapes, counts and numeric matrices identify the first actual mismatch.
+const frameRows={4:[['cleaning','清潔'],['half of','半個']],7:[['Slit valve','狹縫閥'],['area before','區域（'],['wet clean.','濕式清潔前）']],10:[['Total','廢棄物'],['amount of','總'],['waste','量'],['entire','整個'],['clean.','的清潔作業']]};
+const opNames=new Map(Object.entries(OPS).map(([k,v])=>[v,k]));
+const vals=a=>Array.from(a??[]).filter(Number.isFinite).slice(0,6).map(v=>Math.round(v*10000)/10000);
+function frameDiagnostic(source,target,items,list,viewport,rotation){
+ const found=items.filter(i=>i.str?.trim()===source),item=found.length===1?found[0]:null;
+ const glyph=i=>Array.isArray(list.argsArray[i]?.[0])?list.argsArray[i][0].map(v=>v?.unicode??'').join(''):null;
+ const ops=[],counts={exact:0,joined:0};
+ const record=(index,includeGlyph=false)=>{const op=list.fnArray[index],a=list.argsArray[index];return {index,op:opNames.get(op)??'unknown',...(op===OPS.setTextMatrix?{matrix:vals(a?.[0])}:op===OPS.moveText||op===OPS.setLeadingMoveText||op===OPS.transform?{matrix:vals(a)}:op===OPS.setFont?{size:Number.isFinite(a?.[1])?a[1]:null}:op===OPS.showText&&includeGlyph?{hash:sha(glyph(index)??''),length:glyph(index)?.length??0}:op===OPS.setFillRGBColor||op===OPS.setFillGray?{colorShape:typeof a?.[0],hex:typeof a?.[0]==='string'&&/^#[a-f0-9]{6}$/iu.test(a[0])}:op===OPS.setTextRenderingMode?{mode:Number.isFinite(a?.[0])?a[0]:null}:{})};};
+ const textState=(index)=>{let start=index-1;while(start>=0&&list.fnArray[start]!==OPS.beginText&&index-start<=256)start--;if(start<0||list.fnArray[start]!==OPS.beginText)return {found:false};const histogram={},states=[];
+  for(let n=start;n<index;n++){const op=list.fnArray[n],name=opNames.get(op)??'unknown';histogram[name]=(histogram[name]??0)+1;if([OPS.setTextMatrix,OPS.moveText,OPS.setLeadingMoveText,OPS.setFont,OPS.setFillRGBColor,OPS.setFillGray,OPS.setTextRenderingMode].includes(op))states.push(record(n));}
+  return {found:true,start,histogram,states:states.slice(-6)};};
+ const globalState=(index)=>{let st={ink:true,font:false,mode:0,flat:true},stack=[];const begins=[OPS.save,OPS.paintFormXObjectBegin],ends=[OPS.restore,OPS.paintFormXObjectEnd],unknown=[OPS.setFillColor,OPS.setFillColorN,OPS.setFillColorSpace,OPS.setFillCMYKColor];
+  for(let n=0;n<index;n++){const op=list.fnArray[n],a=list.argsArray[n];if(begins.includes(op)){stack.push({...st});if(op===OPS.paintFormXObjectBegin)st.flat=false;}else if(ends.includes(op))st=stack.pop()??{ink:false,font:false,mode:null,flat:false};else if(op===OPS.transform)st.flat&&=a?.length===6&&Array.from(a).every((v,i)=>Number.isFinite(v)&&Math.abs(v-[1,0,0,1,0,0][i])<=.00001);else if(op===OPS.setFillRGBColor||op===OPS.setFillGray)st.ink=typeof a?.[0]==='string'&&/^#[a-f0-9]{6}$/iu.test(a[0]);else if(unknown.includes(op))st.ink=false;else if(op===OPS.setTextRenderingMode)st.mode=Number.isFinite(a?.[0])?a[0]:null;else if(op===OPS.setFont)st.font=typeof a?.[0]==='string'&&!!a[0]&&Number.isFinite(a[1])&&a[1]>0;}
+  return st;};
+ for(let n=0;n<list.fnArray.length;n++){
+  if(list.fnArray[n]!==OPS.showText)continue;
+  const text=glyph(n);if(text===null)continue;
+  const add=(i,j)=>{if(ops.length>=4)return;const from=Math.max(0,i-8),to=Math.min(list.fnArray.length,j+9);ops.push({start:i,end:j,textState:textState(i),globalState:globalState(i),window:Array.from({length:to-from},(_,k)=>record(from+k,true))});};
+  if(text.trim()===source){counts.exact++;add(n,n);}
+  const parts=[];
+  for(let j=n;j<Math.min(list.fnArray.length,n+13);j++){
+   const o=list.fnArray[j];if(![OPS.showText,OPS.setCharSpacing,OPS.setWordSpacing,OPS.moveText].includes(o))break;
+   if(o!==OPS.showText)continue;const v=glyph(j);if(v===null)break;parts.push(v);if(parts.length>3)break;
+   if(parts.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source)){counts.joined++;add(n,j);}
+  }
+ }
+ const args=item?{source,target,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height},items,list,ops:OPS,viewport,rotation}:null;
+ return {sourceSHA:sha(source),nativeItemCount:found.length,item:item?{transform:vals(item.transform),width:item.width,height:item.height,dir:item.dir}:undefined,viewport:vals(viewport.transform),literals:artworkLiteralsMatch(source,target),rotatedFrame:!!(item&&rotatedNativeFrame(source,items,list,OPS,viewport,rotation)),fullFrame:!!(args&&nativeDisplayFrame(args)),counts,ops};
+}
 const pins=JSON.parse(await readFile(new URL('./public-fo04-hosted-pins.json',import.meta.url)));
 const expected='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const modelManifest=JSON.parse(await readFile(new URL('../assets.sha256.json',import.meta.url)));
@@ -67,6 +101,7 @@ try{
  for(const pageNo of [...new Set(pins.targets.map(t=>t.page))]){
   pageNumber=pageNo;stage='pdfjs-page-viewport';const page=await doc.getPage(pageNumber),viewport=page.getViewport({scale:1});assert.equal(page.rotate,90);
   stage='pdfjs-native-text';const items=(await page.getTextContent()).items;
+  if(frameRows[pageNumber]){stage='public-native-frame-diagnostic';const list=await page.getOperatorList(),vp=page.getViewport({scale:2});for(const [index,[src,tr]] of frameRows[pageNumber].entries())console.log(JSON.stringify({stage,page:pageNumber,row:index,...frameDiagnostic(src,tr,items,list,vp,page.rotate)}));}
   stage='pdfjs-native-row-grouping';const primary=primaryLines(items,viewport);
   stage='poppler-bbox-extraction';const proc=spawnSync('python3',[fileURLToPath(new URL('./public-source-poppler-bbox.py',import.meta.url)),String(pageNumber)],{input:bytes,maxBuffer:2*1024*1024,timeout:25000});
   if(proc.status!==0)throw Error('independent bbox unavailable');
@@ -79,10 +114,10 @@ try{
   for(const t of targets){
    const projected=projectBox(t.rawBox,viewport);
    const adjacent=oriented.lines?proveFo04AdjacentGroup(primary,oriented.lines,t,viewport,expected):null;
-   const proof=oriented.lines?(adjacent||proveTarget(primary,oriented.lines,t,projected)||proveFo04PinnedBaseline(primary,oriented.lines,t,projected,expected)||proveFo04FullRegion(primary,oriented.lines,t,projected,expected)):null;
+   let proof=oriented.lines?(adjacent||proveTarget(primary,oriented.lines,t,projected)||proveFo04PinnedBaseline(primary,oriented.lines,t,projected,expected)||proveFo04FullRegion(primary,oriented.lines,t,projected,expected)):null;
+   const contextDiagnostic=!adjacent&&oriented.lines&&Array.isArray(t.adjacent)?t.adjacent.map(n=>{const nb=projectBox(n.rawBox,viewport),np={...n,kind:'exact-single-source-span'},bound=!!proveFo04PinnedBaseline(primary,oriented.lines,np,nb,expected);return {nativeSpan:n.nativeSpan,sourceSHA:n.sourceSHA,bound,diagnostic:bound?undefined:{pdfjs:inspectSourceCandidates(primary,np,nb),poppler:inspectSourceCandidates(oriented.lines,np,nb)}};}):undefined;
+   let rawOrder;if(!proof&&t.id==='p1:whole-title-source'){const raw=spawnSync('pdftotext',['-f','1','-l','1','-raw','-','-'],{input:bytes,maxBuffer:65536,timeout:25000});const text=raw.status===0?raw.stdout.toString('utf8'):null;rawOrder=text!==null?inspectRawOrderGroup(text,t):{candidateCount:0,inputHeld:true};if(oriented.lines&&text!==null)proof=proveFo04PinnedP1(primary,oriented.lines,text,t,projected,expected);}
    if(proof){matched++;if(proof.candidateText)candidates.push({id:t.id,...proof});}
-   const contextDiagnostic=!adjacent&&Array.isArray(t.adjacent)?t.adjacent.map(n=>{const nb=projectBox(n.rawBox,viewport),np={...n,kind:'exact-single-source-span'},bound=!!proveFo04PinnedBaseline(primary,independent.lines,np,nb,expected);return {nativeSpan:n.nativeSpan,sourceSHA:n.sourceSHA,bound,diagnostic:bound?undefined:{pdfjs:inspectSourceCandidates(primary,np,nb),poppler:inspectSourceCandidates(independent.lines,np,nb)}};}):undefined;
-   let rawOrder;if(!proof&&t.id==='p1:whole-title-source'){const raw=spawnSync('pdftotext',['-f','1','-l','1','-raw','-','-'],{input:bytes,maxBuffer:65536,timeout:25000});rawOrder=raw.status===0?inspectRawOrderGroup(raw.stdout.toString('utf8'),t):{candidateCount:0,inputHeld:true};}
    const diagnostic=proof?undefined:{pdfjsRaw:inspectRawTextHashes(items,t),pdfjsDisplay:inspectSourceCandidates(primary,t,projected),poppler:inspectSourceCandidates(independent.lines,t,projected),fullRegion:t.kind==='exact-full-native-reading-group'?{pdfjs:inspectRegionItems(primary,projected),poppler:inspectRegionItems(independent.lines,projected)}:undefined};
    console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA,binding:proof?.binding,diagnostic,contextDiagnostic,rawOrder}));
   }

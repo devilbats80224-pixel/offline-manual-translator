@@ -280,7 +280,7 @@ const p9Poppler={
  ['b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67',3,[60.79,-21.6,-7.16,-21.6]],
  ['11336bc0d91358ca2d117e81fc24e61304d90b7e86139e0fb2fb7ced2ff9535b',7,[19.94,21.6,-19.95,21.6]]]
 };
-export function matchPinnedRegionSequence(lines,box,pins,target){
+function pinnedRegionSequence(lines,box,pins){
  const e=edges(box),inside=[],partial=[];
  for(const row of lines)for(const item of row){
   if(!boxOK(item.box)||typeof item.text!=='string'||!item.text.trim())continue;
@@ -291,6 +291,10 @@ export function matchPinnedRegionSequence(lines,box,pins,target){
  }
  const matches=(got,want)=>got.length===want.length&&got.every((item,i)=>{const [hash,n,rel,font]=want[i];return item.sha===hash&&item.text.length===n&&item.rel.every((v,k)=>Math.abs(v-rel[k])<=.12)&&(font===undefined||Math.abs(item.fontSize-font)<=.01);});
  if(!matches(inside,pins.inside)||!matches(partial,pins.partial))return null;
+ return inside;
+}
+export function matchPinnedRegionSequence(lines,box,pins,target){
+ const inside=pinnedRegionSequence(lines,box,pins);if(!inside)return null;
  // Order is the exact hosted independently observed sequence, not a guess
  // based on overlapping ink rectangles.
  let variants=[''];
@@ -318,4 +322,26 @@ export function inspectRawOrderGroup(raw,target){
   }
  }
  return {candidateCount,uniqueStarts,inputHeld:false};
+}
+
+const p1PDF={inside:[
+ ['61c49740560a30d016dd0acaaf50c96ee1be2be1f4da55816c921c1cec4b94f9',4,[0,1.76,-411.48,-14.29],43.98],
+ ['035839fcbd5f27816daaa9924aa934a3869c29e668caa27dd5451e0a06efe031',12,[.01,1.76,-242.73,-14.29],43.98],
+ ['43db4c7b30b4bef444482a25c256fba2b62538d8aacaf4f023f84279192e49a8',11,[134.45,1.76,-149.09,-14.29],43.98],
+ ['95ab32a58fd9587ebdbe86c704dfa47bf34f3c35fe1fc328a6edffc57011804e',7,[352.81,1.76,.08,-14.29],43.98],
+ ['d3dd49454777cd920c12d1b271ca54f108604835b1bdf843d809af8a7f62cc84',6,[384.52,1.76,0,-14.29],43.98]],partial:[]};
+const p1Poppler={inside:[
+ ['61c49740560a30d016dd0acaaf50c96ee1be2be1f4da55816c921c1cec4b94f9',4,[0,0,-411.48,0]],
+ ['6c9dbaf786c83cd6b2691a8fc683943f02aecf5e72c9312628c893b2b1e91544',9,[134.45,0,-193.17,0]],
+ ['afde15c86c16b45acd7867e4acfb4b4eec576df73ed1d5bba9d7ab40728586fc',7,[134.46,0,-242.73,0]],
+ ['6b23c0d5f35d1b11f9b683f0b0a617355deb11277d91ae091d399c655b87940d',1,[352.81,0,-149.11,0]],
+ ['d3dd49454777cd920c12d1b271ca54f108604835b1bdf843d809af8a7f62cc84',6,[384.52,0,0,0]]],partial:[]};
+// Exact original title edition only. Poppler layout extraction has confirmed
+// overlap/truncation; retain its independent exact geometry/raw word sequence
+// and require independently extracted raw-order exact unique complete SHA.
+export function proveFo04PinnedP1(primary,independent,raw,target,displayBox,documentSHA){
+ if(documentSHA!==fo04SHA||target.id!=='p1:whole-title-source'||target.kind!=='exact-full-native-reading-group'||target.sourceSHA!=='bb9c4ae2e065bd1556247b7f375006569c905ddcfe4b9e257c087ebaf300af08')return null;
+ const a=matchPinnedRegionSequence(primary,displayBox,p1PDF,target),b=pinnedRegionSequence(independent,displayBox,p1Poppler),order=inspectRawOrderGroup(raw,target);
+ if(!a||!b||order.inputHeld||order.candidateCount!==1||JSON.stringify(order.uniqueStarts)!=='[[0,6]]')return null;
+ return {text:a,sourceSHA:target.sourceSHA,contextHash:target.sourceSHA,complete:true,candidateText:a,candidateScope:'pinned-full-group',candidateSourceSHA:target.sourceSHA,binding:'fo04-p1-exact-layout-plus-independent-raw-order'};
 }

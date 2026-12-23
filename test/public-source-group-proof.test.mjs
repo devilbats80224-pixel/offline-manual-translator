@@ -149,3 +149,18 @@ test('exact overlap sequence permits only pinned adjacent partials and unchanged
  assert.equal(inspectRawOrderGroup('Whole label Whole label',target).candidateCount,2);
  assert.equal(JSON.stringify(inspectRawOrderGroup('Other Whole label text',target)).includes('Whole'),false);
 });
+
+test('Fo04 overlapping public title requires both exact independent geometry and unique raw-order source',async()=>{
+ const {proveFo04PinnedP1}=await import('./public-source-group-proof.mjs');
+ const documentSHA='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c',text='AMATAMAT CenturaCentura®* CChamberhamber';
+ const target={id:'p1:whole-title-source',sourceSHA:sha(text),sourceLength:text.length,kind:'exact-full-native-reading-group'},box=[0,0,533.68,60.03];
+ const toItem=(s,[x,y,r,b],fontSize)=>({text:s,box:[x,y,box[2]+r-x,box[3]+b-y],fontSize});
+ const a=[[toItem('AMAT',[0,1.76,-411.48,-14.29],43.98),toItem('AMAT Centura',[.01,1.76,-242.73,-14.29],43.98),toItem('Centura®* C',[134.45,1.76,-149.09,-14.29],43.98),toItem('Chamber',[352.81,1.76,.08,-14.29],43.98),toItem('hamber',[384.52,1.76,0,-14.29],43.98)]];
+ const b=[[toItem('AMAT',[0,0,-411.48,0]),toItem('Centura®*',[134.45,0,-193.17,0]),toItem('Centura',[134.46,0,-242.73,0]),toItem('C',[352.81,0,-149.11,0]),toItem('hamber',[384.52,0,0,0])]];
+ const raw='AMAT AMAT Centura Centura®* C Chamber hamber';
+ assert.equal(proveFo04PinnedP1(a,b,raw,target,box,documentSHA)?.candidateText,text);
+ assert.equal(proveFo04PinnedP1(a,b,raw+' '+raw,target,box,documentSHA),null);
+ assert.equal(proveFo04PinnedP1(a,b,'Other '+raw,target,box,documentSHA),null);
+ assert.equal(proveFo04PinnedP1(a,[[...b[0].slice(0,4),{...b[0][4],text:'foreign'}]],raw,target,box,documentSHA),null);
+ assert.equal(proveFo04PinnedP1(a,b,raw,target,box,'f'.repeat(64)),null);
+});
