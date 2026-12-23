@@ -1,3 +1,4 @@
+import {verifyNativeContextualWorkerTargets} from './native-contextual-worker-proof.mjs';
 import {createNativeOwnershipChild,serveNativeOwnershipChild} from './pdf-native-ownership-parallel.mjs';
 import {provePdfInkScalePartition} from './pdf-native-paint-oracle.mjs';
 import {recordNormalSavePhases} from './pdf-native-normal-witness.mjs';
@@ -80,9 +81,10 @@ self.onmessage=async({data,ports})=>{
     const items=(await page.getTextContent()).items;
     if(intent.displayRotation===undefined)targets=bindScopedSavePage(intent,items);
     else{
-     const scoped=intent.rows.filter(r=>r.kind!=='display'),bound=scoped.length?bindScopedSavePage({...intent,rows:scoped},items):[];
-     if(!bound)return miss();let index=0;
-     targets=intent.rows.map(r=>r.kind==='display'?{kind:'display',original:r.original,localized:r.localized,box:r.boxes[0]}:bound[index++]);
+     const scoped=intent.rows.filter(r=>!['display','contextual'].includes(r.kind)),bound=scoped.length?bindScopedSavePage({...intent,rows:scoped},items):[];
+     if(!bound)return miss();let index=0,ci=0;const contextual=intent.rows.filter(r=>r.kind==='contextual');
+     const proved=contextual.length?await verifyNativeContextualWorkerTargets({source:safe.source,sourceSha:safe.sourceSha,original:safe.contextualOriginal,edition:safe.contextualEdition,pageNumber:intent.pageNumber,rows:contextual,open,OPS:pdfjs.OPS}):[];if(!proved)return miss();
+     targets=intent.rows.map(r=>r.kind==='display'?{kind:'display',original:r.original,localized:r.localized,box:r.boxes[0]}:r.kind==='contextual'?proved[ci++]:bound[index++]);
     }
    }finally{await task.destroy();}
    if(!targets)return miss();

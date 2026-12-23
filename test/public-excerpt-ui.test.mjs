@@ -122,3 +122,12 @@ test('three vetted new terms in one paragraph are searched once each and reused 
  assert.equal(restarted.apply(new Map(),sections,'f'.repeat(64)).size,0);
  assert.ok(!mem.get(publicEvidenceKey).includes(text));
 });
+
+test('explicit isolated contextual receiver does not read shared catalog, preferences or evidence; old offline flags remain compatible',async t=>{
+ const calls=[],elements=new Map(),el=()=>({checked:false,textContent:'',children:[],addEventListener(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}}),$=id=>elements.get(id)??(elements.set(id,el()),elements.get(id));
+ const originals=new Map(['document','localStorage','fetch'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));t.after(()=>{for(const [k,d] of originals){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:el,createTextNode:text=>({text})}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem(k){calls.push(['get',k]);return null;},setItem(k){calls.push(['set',k]);},removeItem(k){calls.push(['remove',k]);}}});Object.defineProperty(globalThis,'fetch',{configurable:true,value:()=>{calls.push(['fetch']);throw Error('network denied');}});
+ const isolated=initPublicCatalog($,{allowNetwork:false,allowStorage:false});const sections=[{units:[{text:'Check the HT2345 part and chamber.'}]}];isolated.updateDocument(sections);isolated.startFor(sections);await isolated.searchExcerpt({documentDigest:'a'.repeat(64),sections,page:1,text:sections[0].units[0].text});isolated.apply(new Map(),sections,'a'.repeat(64));$('public-auto').onchange();$('public-lookup').onclick();$('public-catalog-clear').onclick();assert.deepEqual(calls,[]);
+ initPublicCatalog($,{allowNetwork:false});assert.ok(calls.some(([kind])=>kind==='get'));assert.ok(calls.every(([kind])=>kind==='get'));
+});

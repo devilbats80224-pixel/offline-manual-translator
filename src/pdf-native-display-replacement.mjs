@@ -1,3 +1,4 @@
+import {isVerifiedNativeContextualTarget} from './native-contextual-worker-proof.mjs';
 import {fenceDisplayScope,fenceJointDisplayScopes} from './display-neighbor-fence.mjs';
 // A display-oriented native replacement is staged locally only after typed
 // source reading, exact original glyph/ink/font binding, source stream
@@ -101,10 +102,12 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
      rows.push({kind:t.kind,typed,box:t.scope,original:typed.original,localized:typed.target,placement:t.placement,createCanvas});continue;
     }
     if(!t.box)return null;
+    if(t.kind==='contextual'){if(!isVerifiedNativeContextualTarget(t,{sourceSha,pageNumber})||displayRotation!==0)return null;}else{
     let calls=0;
     const reading=await renderText(t.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
      {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines});
     if(calls||reading.issue||reading.untranslated||flat(reading.text)!==flat(t.localized))return null;
+    }
     const bound=nativeDisplayFrame({source:t.original,target:t.localized,box:t.box,items,list,ops:OPS,viewport,rotation:displayRotation});
     if(!bound)return null;
     const expanded=scopeFromFrame(bound.frame,viewport);

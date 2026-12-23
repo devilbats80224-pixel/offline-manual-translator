@@ -1,3 +1,4 @@
+import {contextualSlotBinding} from './private-contextual-reviewed-batch.mjs';
 import {liveNativeReviewDeadline,matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
@@ -25,25 +26,29 @@ function boundUnit(u){
  }
  return {text:u.text,boxes};
 }
-export function boundedScopedSaveWorkerRequest({source,sourceSha,scopedPage,renderMode='standard',fractionalPreview=false}={},version){
+export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOriginal,contextualEdition,scopedPage,renderMode='standard',fractionalPreview=false}={},version){
  if(renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!hash(sourceSha)||!pdf(source,maxSource)||
     !integer(scopedPage?.pageNumber,1,24)||!box(scopedPage?.view)||!Array.isArray(scopedPage?.rows)||
     !scopedPage.rows.length||scopedPage.rows.length>(scopedPage.displayRotation===undefined?4:192))return null;
  const display=scopedPage.displayRotation!==undefined;
  if(display&&![0,90,180,270].includes(scopedPage.displayRotation))return null;
  if(display&&scopedPage.displayRotation!==0&&scopedPage.rows.some(r=>r.kind!=='display'))return null;
+ const contextual=scopedPage.rows.some(r=>r.kind==='contextual');
+ if(contextual&&(!display||scopedPage.displayRotation!==0||!hash(contextualEdition)||sourceSha!==contextualEdition&&!pdf(contextualOriginal,maxSource)||sourceSha===contextualEdition&&contextualOriginal!==undefined)||!contextual&&(contextualOriginal!==undefined||contextualEdition!==undefined))return null;
  const rows=[];
  for(const t of scopedPage.rows){
+  const contextualRow=t?.kind==='contextual',entry=contextualRow?t.contextualEntry:null,association=contextualRow?contextualSlotBinding(entry?.association,entry?.scope):null;
+  if(contextualRow&&(!association||association.edition!==contextualEdition||association.page!==scopedPage.pageNumber||entry.source!==t.original||entry.translation!==t.localized||Object.keys(entry).sort().join()!=='association,scope,source,translation'))return null;
   if(!integer(t?.rowIndex,0,249)||rows.some(r=>r.rowIndex===t.rowIndex)||
-    (display&&t.kind==='display'? !txt(t.original,240)||!txt(t.localized,96)||t.current!==t.localized||!/[\p{Script=Han}]/u.test(t.localized):
+    (display&&['display','contextual'].includes(t.kind)? !txt(t.original,240)||!txt(t.localized,96)||t.current!==t.localized||!/[\p{Script=Han}]/u.test(t.localized):
     !readScopedNativePlan({kind:t.kind,source:t.original,localized:t.localized})||
     !readScopedNativePlan({kind:t.kind,source:t.original,localized:t.current}))||
-    !Array.isArray(t.boxes)||!t.boxes.length||t.boxes.length>(t.kind==='display'?1:6)||
+    !Array.isArray(t.boxes)||!t.boxes.length||t.boxes.length>(['display','contextual'].includes(t.kind)?1:6)||
     t.boxes.some(b=>![b?.x,b?.y,b?.w,b?.h].every(finite)||b.w<=0||b.h<=0))return null;
   rows.push({rowIndex:t.rowIndex,kind:t.kind,original:t.original,localized:t.localized,current:t.current,
-   boxes:t.boxes.map(({x,y,w,h})=>({x,y,w,h}))});
+   boxes:t.boxes.map(({x,y,w,h})=>({x,y,w,h})),...(contextualRow?{contextualEntry:{scope:entry.scope,source:entry.source,translation:entry.translation,association}}:{})});
  }
- return {source:source.slice(),sourceSha,version,renderMode,fractionalPreview,
+ return {source:source.slice(),sourceSha,version,renderMode,fractionalPreview,...(contextual?{contextualEdition,...(contextualOriginal?{contextualOriginal:contextualOriginal.slice()}:{})}:{}),
   scopedPage:{pageNumber:scopedPage.pageNumber,view:scopedPage.view.slice(),rows,...(display?{displayRotation:scopedPage.displayRotation}:{})}};
 }
 
@@ -213,7 +218,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       }catch{done(null);}
      };
      receive.start();
-     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer},[transfer,safe.source.buffer]);
+     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[])]);
     }catch{done(null);}
    });
   }finally{busy=false;}

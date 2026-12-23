@@ -38,7 +38,7 @@ jobs:
           bash scripts/fetch-model.sh
           npm run build
           npm run build -- --lite
-          (cd dist && sha256sum *.html > SHA256SUMS)
+          (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
           wc -c dist/*.html
       - uses: actions/upload-artifact@v4
         with:
@@ -375,6 +375,11 @@ jobs:
             node scripts/stage-pages.mjs native-pdf-verified-pages &&
             PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
           } 2>&1 | tee native-pdf-mobile.log
+      - name: Verify exact reviewed local context in standalone Save and both SOP receivers on WebKit
+        id: mobile_contextual_pack
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && matrix.engine == 'webkit' }}
+        timeout-minutes: 3
+        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit) 2>&1 | tee contextual-pack-mobile.log
       - name: Require every check assigned to this mobile lane
         if: always()
         id: mobile_required
@@ -392,6 +397,7 @@ jobs:
           CONSENT: ${{ steps.mobile_excerpt_status.outcome }}
           RECTANGLE: ${{ steps.standalone_native_region.outcome }}
           NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
         run: |
           set -euo pipefail
           case "$LANE" in
@@ -412,6 +418,7 @@ jobs:
             return "$bad"
           }
           if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST NATIVE_PDF_WORKER; else require_outcomes skipped WEBKIT_HOST NATIVE_PDF_WORKER; fi
+          if [[ "$ENGINE" == webkit ]]; then require_outcomes success CONTEXTUAL_PACK; else require_outcomes skipped CONTEXTUAL_PACK; fi
           require_outcomes "$retrieval" CATALOG KNOWN
           require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
       - name: Record independently passed native WebKit retrieval
@@ -440,6 +447,7 @@ jobs:
           CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
           STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
           NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
           NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
         run: |
           {
@@ -452,6 +460,7 @@ jobs:
             printf '同主機原始程式合成診斷（非正式驗收）：%s。\n' "$NATIVE_SOURCE_TRACE"
             if [[ -f native-host-source-mobile.log ]]; then tail -20 native-host-source-mobile.log; fi
             if [[ -f native-pdf-mobile.log ]]; then tail -35 native-pdf-mobile.log; fi
+            if [[ -f contextual-pack-mobile.log ]]; then tail -35 contextual-pack-mobile.log; fi
             if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
             if [[ -f model-streaming-mobile.log ]]; then tail -35 model-streaming-mobile.log; fi
@@ -526,11 +535,16 @@ jobs:
         run: |
           set -o pipefail
           (node test/local-backup-packaged-browser.mjs && node test/local-backup-full-origin-clear-browser.mjs) 2>&1 | tee folder-backup.log
+      - name: Verify exact reviewed context in standalone native Save and both SOP receivers
+        run: |
+          set -o pipefail
+          (node test/private-contextual-reviewed-packaged-browser.mjs && node test/sop-contextual-session-packaged-browser.mjs) 2>&1 | tee contextual-pack.log
       - name: Report the first backup failure
         if: failure()
         run: |
           echo 'Expected: local backup write, explicit correct-folder restore after an origin clear, and no silent recovery. See first failed step.' >> "$GITHUB_STEP_SUMMARY"
           if [[ -f folder-backup.log ]]; then tail -35 folder-backup.log >> "$GITHUB_STEP_SUMMARY"; fi
+          if [[ -f contextual-pack.log ]]; then tail -35 contextual-pack.log >> "$GITHUB_STEP_SUMMARY"; fi
 
   public-publisher-shard:
     name: Public publisher Save (${{ matrix.shard }})
@@ -803,14 +817,17 @@ jobs:
           test "${PAGE_URL%/}" = "$base"
           expected="$(jq -r .index_sha256 pages-output/build.json)"
           bridge="$(jq -r .sop_pdf_sha256 pages-output/build.json)"
+          contextual="$(jq -r .sop_contextual_session_sha256 pages-output/build.json)"
           for delay in 0 3 8 15; do
             sleep "$delay"
             if curl --fail --silent --show-error --max-time 30 "$base/build.json?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-build.json" &&
-              jq -e --arg sha "$GITHUB_SHA" --arg hash "$expected" --arg bridge "$bridge" '.commit==$sha and .index_sha256==$hash and .sop_pdf_sha256==$bridge' "$RUNNER_TEMP/paperflow-build.json" >/dev/null &&
+              jq -e --arg sha "$GITHUB_SHA" --arg hash "$expected" --arg bridge "$bridge" --arg contextual "$contextual" '.commit==$sha and .index_sha256==$hash and .sop_pdf_sha256==$bridge and .sop_contextual_session_sha256==$contextual' "$RUNNER_TEMP/paperflow-build.json" >/dev/null &&
               curl --fail --silent --show-error --max-time 120 "$base/?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-index.html" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-index.html" | cut -d' ' -f1)" = "$expected" &&
               curl --fail --silent --show-error --max-time 120 "$base/sop-pdf.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop.html" &&
-              test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge"; then
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge" &&
+              curl --fail --silent --show-error --max-time 30 "$base/sop-contextual-session-v1.mjs?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-contextual.mjs" &&
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-contextual.mjs" | cut -d' ' -f1)" = "$contextual"; then
               printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi

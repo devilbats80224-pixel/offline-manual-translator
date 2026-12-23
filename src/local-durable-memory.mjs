@@ -1,3 +1,4 @@
+import {consumeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
 export const durableMemoryName='paperflow-vetted-memory-v1';
 const store='memory', key='vetted', version=1;
 export function indexedMemoryIO(factory){
@@ -61,7 +62,8 @@ export function createDurableMemory({move,seed,validate}){
     return await read(checked(committed));
    }catch(e){try{await recover();}catch{}throw e;}
   }),
-  restoreIfEmpty:record=>enqueue(async()=>{
+  restoreIfEmpty:(record,{contextualApproval}={})=>enqueue(async()=>{
+   if(!consumeContextualFolderRestore(record,contextualApproval))return false;
    const candidate=checked(record);
    if(candidate.cleared)return false;
    let restored=false;

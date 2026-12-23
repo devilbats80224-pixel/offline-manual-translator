@@ -47,7 +47,7 @@ function termsDTO(t){
   c.items.every(x=>x?.association===undefined&&string(x?.scope,256)&&string(x.source,4000)&&string(x.translation,5000)&&x.source&&x.translation),
   '人工已驗證術語格式不符。');
  let reviewedSlots=[];
- try{if(reviewed.length)reviewedSlots=readCorrections(JSON.stringify({schema:c.schema,items:[],reviewedSlots:reviewed}));}
+ try{if(reviewed.length)reviewedSlots=readCorrections(JSON.stringify({schema:c.schema,items:[],reviewedSlots:reviewed}),{contextual:'transport-only'});}
  catch{check(false,'原文件位置修正格式不符。');}
  check(a.version===1&&Array.isArray(a.rows)&&a.rows.length<=5000&&unique(a.rows.map(x=>x?.key))&&a.rows.every(x=>x.blocked===true||string(x.translation,5000)&&x.translation),'已驗證自動詞句格式不符。');
  check(g===null||['auto','fab','litho'].includes(g.preset)&&string(g.terms,100000)&&g.terms.split('\n').length<=2000,'本機詞庫格式不符。');

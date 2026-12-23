@@ -11,11 +11,11 @@ test('Pages publishes only the exact tested full bundle and its release identity
  try{
   const bundle=join(dir,'維修手冊_離線翻譯.html');
   const sha='1'.repeat(40),out=join(dir,'site'),bytes=Buffer.from(`<!doctype html><html lang="zh-Hant"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src blob: https://example.test/; worker-src blob:;"></head></html>`);
-  await writeFile(bundle,bytes);
+  await writeFile(bundle,bytes);const module=Buffer.from('export const sopContextualProtocol="session-document-pack-v1";');await writeFile(join(dir,'sop-contextual-session-v1.mjs'),module);
   await writeFile(join(dir,'unrelated-private-fixture.pdf'),'do not publish');
   await stagePages(bundle,out,sha);
-  assert.deepEqual((await readdir(out)).sort(),['build.json','index.html','sop-full.html','sop-pdf.html']);
-  assert.deepEqual(await readFile(join(out,'index.html')),bytes);
+  assert.deepEqual((await readdir(out)).sort(),['build.json','index.html','sop-contextual-session-v1.mjs','sop-full.html','sop-pdf.html']);
+  assert.deepEqual(await readFile(join(out,'index.html')),bytes);assert.deepEqual(await readFile(join(out,'sop-contextual-session-v1.mjs')),module);
   const bridge=await readFile(join(out,'sop-pdf.html'),'utf8');
   assert.doesNotMatch(bridge,/data-sop-native-host-preview/u);
   assert.match(bridge,/data-sop-pdf-bridge="v1"/u);
@@ -27,7 +27,7 @@ test('Pages publishes only the exact tested full bundle and its release identity
   assert.match(full,/data-sop-full-bridge="v1"/u);
   assert.match(full,/connect-src blob: data:;/u);
   assert.doesNotMatch(full,/https:\/\/example\.test/u);
-  assert.deepEqual(JSON.parse(await readFile(join(out,'build.json'),'utf8')),{commit:sha,index_sha256:createHash('sha256').update(bytes).digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex')});
+  assert.deepEqual(JSON.parse(await readFile(join(out,'build.json'),'utf8')),{commit:sha,index_sha256:createHash('sha256').update(bytes).digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex'),sop_contextual_session_sha256:createHash('sha256').update(module).digest('hex')});
   await assert.rejects(stagePages(bundle,out,'abc'),/commit/u);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
