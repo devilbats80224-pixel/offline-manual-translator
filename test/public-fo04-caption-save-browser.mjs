@@ -46,9 +46,9 @@ try{
    const found=baseline.items.filter(x=>norm(x.str)===norm(c.source));require(found.length===1,'unique source row');const item=found[0];
    return {original:item.str.trim(),localized:c.target,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}};
   });
-  let phase;const chainSHA=hash(chain);
-  const proof=await prepareDisplayNativePageReplacement({source:chain,sourceSha:chainSHA,pageNumber:p,displayRotation:baseline.rotation,targets,open,OPS,createCanvas,signal,publicCaptionEdition:digest,...(chainSHA!==digest?{publicCaptionOriginal:new Uint8Array(input),publicCaptionPrior:previousProof}:{}),onStage:x=>{phase=x;}});
-  require(proof,'first failed native stage '+phase);
+  let phase,diagnostic;const chainSHA=hash(chain);
+  const proof=await prepareDisplayNativePageReplacement({source:chain,sourceSha:chainSHA,pageNumber:p,displayRotation:baseline.rotation,targets,open,OPS,createCanvas,signal,publicCaptionEdition:digest,...(chainSHA!==digest?{publicCaptionOriginal:new Uint8Array(input),publicCaptionPrior:previousProof}:{}),onStage:x=>{phase=x;},onDiagnostic:v=>{diagnostic=v;}});
+  require(proof,'first failed native stage '+phase+(diagnostic?' row '+diagnostic.rowIndex+' '+diagnostic.reason:''));
   require(proof.binding.changes.every(q=>[q.removed,q.written,q.finalDelta].every(xs=>xs.length===targets.length&&xs.every(n=>n>=20))),'independent pixel proof');
   const next=await read(proof.bytes,p);for(const c of group)checkNative(baseline,next,c);
   chain=proof.bytes;previousProof=proof;directScopes.set(p,proof.binding.scopes);console.log(JSON.stringify({stage:'native visible proof',page:p,rows:targets.length,protected:group.length-targets.length,scales:proof.binding.changes.map(q=>q.scale),result:'pass'}));

@@ -83,12 +83,13 @@ const directCaptionChains=new WeakMap();
 export const prepareDisplayNativePageReplacement=args=>{const prior=directCaptionChains.get(args?.publicCaptionPrior);return prepareDisplayNativePageReplacementInternal(args,args?.signal instanceof AbortSignal&&prior?.signal===args.signal?prior.links:undefined);};
 // Only the dedicated Worker entry receives host-verified chain wire.
 export const prepareWorkerDisplayNativePageReplacement=args=>prepareDisplayNativePageReplacementInternal(args,args?.publicCaptionLinks);
-async function prepareDisplayNativePageReplacementInternal({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,createCanvas,signal,onStage,publicCaptionEdition,publicCaptionOriginal}={},captionLinks){
+async function prepareDisplayNativePageReplacementInternal({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,createCanvas,signal,onStage,onDiagnostic,publicCaptionEdition,publicCaptionOriginal}={},captionLinks){
  if(!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024||
     !/^[a-f0-9]{64}$/u.test(sourceSha??'')||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
     ![0,90,180,270].includes(displayRotation)||!Array.isArray(targets)||!targets.length||targets.length>192||
     typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted)return null;
  const note=stage=>{try{onStage?.(stage);}catch{}};
+ const reject=(rowIndex,reason)=>{try{onDiagnostic?.({rowIndex,reason});}catch{}return null;};
  try{
   const sealed=source.slice();if(await hash(sealed)!==sourceSha)return null;
   const edition=publicCaptionEdition??(sourceSha===fo04PublicEdition&&[4,7,9,10].includes(pageNumber)?sourceSha:null);
@@ -107,7 +108,7 @@ async function prepareDisplayNativePageReplacementInternal({source,sourceSha,pag
    const viewport=page.getViewport({scale:2}),list=await page.getOperatorList(),items=(await page.getTextContent()).items;
    if(list.fnArray.length>6000||items.length>1500)return null;
    const lines=items.filter(i=>typeof i.str==='string').map(i=>i.str);
-   for(const t of targets){
+   for(const [rowIndex,t] of targets.entries()){
     if(!t||typeof t.original!=='string'||typeof t.localized!=='string')return null;
     if(t.kind==='material'||t.kind==='caption'){
      const typed=displayRotation===0&&readScopedNativePlan({kind:t.kind,source:t.original,localized:t.localized});
@@ -120,26 +121,26 @@ async function prepareDisplayNativePageReplacementInternal({source,sourceSha,pag
     let calls=0;
     const reading=await renderText(t.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
      {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines,documentDigest:trustedEdition,sourcePage:pageNumber});
-    if(calls||reading.issue||reading.untranslated||flat(reading.text)!==flat(t.localized))return null;
+    if(calls||reading.issue||reading.untranslated||flat(reading.text)!==flat(t.localized))return reject(rowIndex,calls?'model-invoked':reading.issue?'reading-issue':reading.untranslated?'untranslated':'different-approved-text');
     }
     const frame=t.kind==='contextual'?nativeContextualDisplayFrame:nativeDisplayFrame;
     const bound=frame({source:t.original,target:t.localized,box:t.box,items,list,ops:OPS,viewport,rotation:displayRotation});
-    if(!bound)return null;
+    if(!bound)return reject(rowIndex,'native-frame-or-ink');
     const expanded=scopeFromFrame(bound.frame,viewport);
-    if(!inside(expanded,page.view))return null;
+    if(!inside(expanded,page.view))return reject(rowIndex,'scope-outside-page');
     const item=items.find(i=>i.str?.trim()===t.original&&i.dir==='ltr');
     const neighbors=items.filter(i=>i!==item&&i.str?.trim()).map(nativeItemBounds);
-    if(!item)return null;
+    if(!item)return reject(rowIndex,'native-item-missing');
     const nativeSource=nativeItemBounds(item),scope=fenceDisplayScope(expanded,nativeSource,neighbors);
-    if(!scope)return null;
-    let font;try{font=page.commonObjs.get(bound.font);}catch{return null;}
-    if(!item||!font)return null;
+    if(!scope)return reject(rowIndex,'neighbor-scope-conflict');
+    let font;try{font=page.commonObjs.get(bound.font);}catch{return reject(rowIndex,'font-unavailable');}
+    if(!item||!font)return reject(rowIndex,'font-unavailable');
     rows.push({kind:'display',box:scope,nativeSource,original:t.original,localized:t.localized,placement:{x:item.transform[4],y:item.transform[5],size:item.height},
       ink:bound.ink,traits:pdfFontTraits(font),createCanvas});
    }
   }finally{if(task)await task.destroy().catch(()=>{});}
   const boundRows=rows.filter(r=>r.kind==='display'),joint=fenceJointDisplayScopes(boundRows.map(r=>({scope:r.box,source:r.nativeSource})));
-  if(!joint)return null;boundRows.forEach((r,i)=>{r.box=joint[i];});
+  if(!joint)return reject(-1,'joint-scope-conflict');boundRows.forEach((r,i)=>{r.box=joint[i];});
   const scopes=rows.map(r=>r.box);
   if(scopes.some((a,i)=>scopes.some((b,j)=>j!==i&&overlap(a,b))))return null;
   // The source witness already caps raw Tj/TJ slots at192. Bind all
