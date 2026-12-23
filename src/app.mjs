@@ -1005,6 +1005,10 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
   return await commitRepeatStorage(localStorage,started,key,packed,{aliases,pageProof});
  }catch{return false;}
 }
+function prepareSelectedReadyNativeSave(){
+  if(!$('save').disabled&&!fullSopOffline&&!cancelled&&document.visibilityState==='visible'&&readyDocument(current))current.doc?.prepareReadyNativeSave?.();
+}
+document.addEventListener('visibilitychange',prepareSelectedReadyNativeSave);
 function setButtons(){
   $('go').disabled=loading||!!running||!jobs.some(j=>j.doc&&(awaitingImages(j)||j.doc.hasEnglish!==false&&!finished(j)));$('stop').disabled=!running||!halt;
   $('go').hidden=$('go').disabled; $('stop').hidden=$('stop').disabled;
@@ -1012,7 +1016,9 @@ function setButtons(){
   $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
   $('pdf-compare-open').disabled=loading||!previewReadyCount(current);
   if(compareJob===current)syncPdfPreviewOptions(current);
-  $('save').disabled=loading||!finished(current)||awaitingImages(current);$('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
+  $('save').disabled=loading||!finished(current)||awaitingImages(current);
+  prepareSelectedReadyNativeSave();
+  $('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
   $('file').disabled=memoryPending||loading||!!running||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
   $('ocr').hidden=__LITE__;
@@ -2181,7 +2187,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const warmDoc=j.doc,warmEpoch=nativeSelectionEpoch;
         const stopNativeBodyWarm=!focus&&!one&&i===0?scheduleNativeWorkerBodyWarm({
-         renew:warmDoc.prepareReadyNativeSave,
+         renew:warmDoc.prepareBodyNativeSave,
          isActive:()=>running===j&&current===j&&j.doc===warmDoc&&nativeSelectionEpoch===warmEpoch&&
           document.visibilityState==='visible'&&!cancelled&&!j.previewWasOpened,
          signal,
