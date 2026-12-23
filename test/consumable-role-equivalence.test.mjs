@@ -16,7 +16,7 @@ const cases=[
 ];
 const row=([sku,p])=>'• (2) '+sku+' '+p;
 const catalogueFor=(lines)=>{const s=[{units:['Foamtec International',...lines].map(text=>({text}))}];return applyCatalogFacts(deriveConsumableTerms(s),s,[]);};
-const resolve=(catalogue,reviewed)=>resolveScopedLexicalTerms({defaults:new Map(),current:new Map(),catalogue,reviewed:new Map(reviewed)});
+const resolve=(catalogue,reviewed)=>resolveScopedLexicalTerms({catalogueValidated:true,reviewedValidated:true,defaults:new Map(),current:new Map(),catalogue,reviewed:new Map(reviewed)});
 test('same source-derived identity is not a Chinese formatting conflict',()=>{
  const catalogue=catalogueFor(cases.map(row)),r=resolve(catalogue,cases.map(([key,,zh])=>[key.toLowerCase(),zh]));
  for(const x of cases){

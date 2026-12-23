@@ -1,3 +1,4 @@
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 // Only locally verified phrases may persist. This format never stores source
 // sentences, paths, filenames or original PDF content, and has no network API.
 import {equivalentVerifiedRinseOutcome} from './rinse-outcome.mjs';
@@ -60,7 +61,7 @@ const admissible=(scope,source)=>recognized(scope)&&typeof source==='string'&&so
  (source.match(/[A-Za-z]+/gu)??[]).length>=4;
 export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
 export function offerAutomaticProposal(queue,row){
- if(queue.rows.length>=80||!admissible(row?.scope,row?.source)||!acceptable(row?.translation))return;
+ if(queue.rows.length>=80||!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!admitsDomainSentence(row.source,row.translation))return;
  const signature=JSON.stringify([row.scope,norm(row.source),row.translation]);
  if(queue.seen.has(signature))return;
  queue.seen.add(signature);
@@ -98,7 +99,7 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
  const queue=newAutomaticProposals();
  for(const row of proposals){if(queue.rows.length>=80)break;offerAutomaticProposal(queue,row);}
  for(const row of queue.rows){
-  if(!acceptable(row.translation))continue;
+  if(!acceptable(row.translation)||!admitsDomainSentence(row.source,row.translation))continue;
   const key=await keyFor(row.scope,row.source);
   if(key===null)continue;
   const old=memory.find(x=>x.key===key);
@@ -117,6 +118,6 @@ export async function getAutomaticTranslation(memory,scope,source,verify){
  const key=await keyFor(scope,source);
  if(key===null)return null;
  const translation=memory.find(x=>x.key===key&&!x.blocked)?.translation;
- if(!acceptable(translation))return null;
+ if(!acceptable(translation)||!admitsDomainSentence(source,translation))return null;
  try{return await verify(source,translation)===true?translation:null;}catch{return null;}
 }

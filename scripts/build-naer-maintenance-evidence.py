@@ -13,7 +13,7 @@ from urllib.request import urlopen
 TITLE = '國家教育研究院-機械工程學術名詞'
 SHA = 'c5e04a7c9d1d9dd618e89f9184f98def7986814cdbfee5b5edee3a862b90fb00'
 URL = 'https://opendata.naer.edu.tw/' + quote('學術名詞/' + TITLE + '.csv', safe='/')
-DOMAIN = re.compile(r'\b(?:defect|plasma|wafer|semiconductor|reticle|photoresist|lithography|etch(?:ing|ant)?|sputter(?:ing)?|profilometer|electroplat(?:ing|ed)|cathode|anode|metallization|chemical mechanical|deposition|chamber|vacuum)\b')
+DOMAIN = re.compile(r'^(?:defect analysis|defect classification|defect inspection|defect reduction|metal etching|optical lithography|plasma etch|plasma source|semiconductor manufacturing|semiconductor wafer|silicon wafer|vacuum seal|wafer manufacturing|wafer processing|wafer surface)$')
 EN = re.compile(r'[a-z]{2,}(?:[- ][a-z]{2,}){1,3}')
 ZHTW = re.compile(r'[\u3400-\u9fff]{2,16}')
 
@@ -28,7 +28,7 @@ if not {'序號', '英文名稱', '中文名稱'}.issubset(reader.fieldnames or 
 mapping = defaultdict(dict)
 for row in reader:
     en = ' '.join(row['英文名稱'].lower().split())
-    if len(en) > 55 or not EN.fullmatch(en) or not DOMAIN.search(en):
+    if len(en) > 55 or not EN.fullmatch(en) or not DOMAIN.fullmatch(en):
         continue
     zh = row['中文名稱'].strip()
     mapping[en].setdefault(zh, set()).add(int(row['序號']))

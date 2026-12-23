@@ -12,7 +12,7 @@ export function lateVerifiedTermPlan(sections,before,after){
   for(const [unit,unresolved] of (entry.unresolved??[]).entries()){
    const source=entry.lines?.[unit];
    if(unresolved!==true||typeof source!=='string'||!source.trim())continue;
-   if(!tokens(source,changed).some(x=>changed.has(x.old.toLowerCase())))continue;
+   if(!tokens(source,changed,{validated:true}).some(x=>changed.has(x.old.toLowerCase())))continue;
    plan.push({section,unit,source});
   }
  }

@@ -1,3 +1,4 @@
+import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {renderText} from '../src/core.mjs';
@@ -86,7 +87,9 @@ test('fixed UI object is inferred only in its closed grammatical scope, never ov
  const source='3.4 Save the measurement data if you need to print it or review it later.';
  assert.equal((await renderText(source,new Map(),s=>s)).retryKind,'verified-data-retention');
  let contextCount=0;
- const r=await renderText(source,new Map([['measurement data','用戶限定名稱']]),s=>s,{contextualRetry:async()=>{contextCount++;return knownRealOutput;}});
+ const approvedCustom=new Map([['measurement data','用戶限定名稱']]);
+ const scoped=resolveScopedLexicalTerms({defaults:new Map(),current:approvedCustom,approvedCurrent:approvedCustom}).terms;
+ const r=await renderText(source,scoped,s=>s,{contextualRetry:async()=>{contextCount++;return knownRealOutput;}});
  assert.equal(contextCount,0);
  assert.equal(r.untranslated,true);
  assert.match(r.text,/用戶限定名稱/u);
