@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "priorRun": "51401501765",
+  "priorHead": "ac635ce6afaf40f66a9450e428b8afe968cabea2",
+  "packageSha": "69dc724992a88d6b2675bcf08fbe662792519e5c40b99580eb50bf68760e0afc",
+  "producerSha": "fa9cdddb74c9fb9410d4c2683367a7adf1ebe7a69b1772fd56283913a564eac9",
+  "producerOutcome": "failure",
+  "priorBase": {
+    "id": 17691611560,
+    "archiveBytes": 14237,
+    "archiveSha": "d4f0f314137536350de7e90a90d18c81b199493b5f810c910279209cd3523e59",
+    "rawSha": "a261c6fd8aef95a2c2f701eff8834e2ef55bd990b857cb64a631d522fc98d289"
+  },
+  "artifacts": [
+    {
+      "archiveBytes": 1715,
+      "archive_sha": "9ed554e99afa13adcdc2674c3ba0ea8bf91868fca369ad4d8af65f3611472953",
+      "artifact_id": 17691204253,
+      "raw_receipt_sha": "ef03ea17e2541a8579a2f61bafe4715d67bfc40964ea2ef17bc6f21d65147f46",
+      "shard": 0
+    },
+    {
+      "archiveBytes": 1265,
+      "archive_sha": "b5901067259d79f9bff71c13a5418c530ce76976e35bc0eb55205f9c36d4b985",
+      "artifact_id": 17691452401,
+      "raw_receipt_sha": "3e91e9c6c9866062e68ca9987c6adc3df2576dac606ba93d1399e62ca38b3992",
+      "shard": 1
+    },
+    {
+      "archiveBytes": 1989,
+      "archive_sha": "e4ac5e3199ed58837bb0cba92bc9ff849140fc5998fe7043cd63508194aa17bd",
+      "artifact_id": 17690743123,
+      "raw_receipt_sha": "c2304cb0c34ea50370b6997cac9e76d1825458b6a06f3f543676494be1cc532f",
+      "shard": 2
+    },
+    {
+      "archiveBytes": 1795,
+      "archive_sha": "8088f6d61b9bf0d5266cd3cfd3a53884089b064f5b548969627ff6ecfa4ef7d3",
+      "artifact_id": 17691887525,
+      "raw_receipt_sha": "e8e11209282999621272b613b12d1d94c8763622a9c83d1582aa710a9bc3a4aa",
+      "shard": 3
+    },
+    {
+      "archiveBytes": 1801,
+      "archive_sha": "2d244664e9e99fd7165574f9ffebbe7cbd9df3824504433b9ec8b8a82f340d7b",
+      "artifact_id": 17692346462,
+      "raw_receipt_sha": "806785757de8f0ff95bcea9dc2779b4ba2e22f0491b1b2b7a86ddaa7f18b9a7f",
+      "shard": 4
+    },
+    {
+      "archiveBytes": 1227,
+      "archive_sha": "b689da30717111c80ae9ffafeb9acc00d684875769d95afc29e1773f306481aa",
+      "artifact_id": 17692535485,
+      "raw_receipt_sha": "b7198f9f22d6106879a3e8b9dd0d80ff5bd4760670072b1007c42183e7ca6a51",
+      "shard": 5
+    }
+  ],
+  "routes": [
+    {
+      "id": "foamtec-20",
+      "original": "https://foamtecintlwcc.com/wp-content/uploads/2023/02/implant-quantum-x.pdf",
+      "direct": "https://www.foamtecintlwcc.com/wp-content/uploads/2023/02/implant-quantum-x.pdf",
+      "runner": "ubuntu-24.04"
+    },
+    {
+      "id": "rit-asml",
+      "original": "https://nano-fab.git-pages.rit.edu/lab-user-information/Manuals/ASML_PAS_5500_Operations_Manual.pdf",
+      "direct": "https://nano-fab.git-pages.rit.edu/lab-user-information/Manuals/ASML_PAS_5500_Operations_Manual.pdf",
+      "runner": "windows-latest"
+    },
+    {
+      "id": "amat-p5000-rit-teos",
+      "original": "https://nano-fab.git-pages.rit.edu/lab-user-information/Manuals/P5000_Chamber_A_TEOS.pdf",
+      "direct": "https://nano-fab.git-pages.rit.edu/lab-user-information/Manuals/P5000_Chamber_A_TEOS.pdf",
+      "runner": "windows-latest"
+    },
+    {
+      "id": "kla-arizona-p15",
+      "original": "https://mfc.arizona.edu/sites/default/files/2025-09/Tencor-Profilometer-SOP-MFC.pdf",
+      "direct": "https://nfc.arizona.edu/sites/default/files/2025-09/Tencor-Profilometer-SOP-MFC.pdf",
+      "runner": "ubuntu-24.04"
+    }
+  ]
+}

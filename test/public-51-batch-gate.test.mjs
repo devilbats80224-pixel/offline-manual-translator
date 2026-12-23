@@ -71,3 +71,18 @@ test('recovery registry is the exact disjoint pending subset, no accepted33 re-f
  assert.equal(prior.length,33);assert.equal(selected.reduce((n,r)=>n+r.pages,0),140);
  assert.deepEqual(Array.from({length:6},(_,s)=>selected.filter((_,i)=>i%6===s).length),[3,3,3,3,3,3]);
 });
+test('final four only canonical direct same publisher/university; original source SHA unchanged',async()=>{
+ const {finalSourceRoute,publicSourceFailure}=await import('./public-51-batch-gate.mjs');
+ const pins=JSON.parse(await readFile(new URL('./public-51-final-pins.json',import.meta.url)));
+ assert.equal(pins.routes.length,4);
+ assert.equal(rows.filter(r=>pins.routes.some(x=>x.id===r.id)).reduce((n,r)=>n+r.pages,0),34);
+ for(const route of pins.routes){
+  const row=rows.find(r=>r.id===route.id),direct=finalSourceRoute(row,route);
+  assert.equal(direct.sha256,row.sha256);assert.equal(direct.sourceUrl,route.direct);
+  assert.throws(()=>finalSourceRoute(row,{...route,direct:'https://example.com/source.pdf'}));
+  assert.throws(()=>finalSourceRoute(row,{...route,runner:route.runner==='windows-latest'?'ubuntu-24.04':'windows-latest'}));
+ }
+ const route=pins.routes[1],r=rows.find(x=>x.id===route.id);let calls=0;
+ await assert.rejects(fetchExactPublicPdf(r,{fetcher:async()=>{calls++;throw Object.assign(Error('private diagnostic forbidden'),{cause:{code:'ENOTFOUND',message:'raw'}});}}),e=>JSON.stringify(publicSourceFailure(e))===JSON.stringify({reason:'network',networkCode:'ENOTFOUND'}));
+ assert.equal(calls,1);
+});

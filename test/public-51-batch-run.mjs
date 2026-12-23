@@ -1,14 +1,17 @@
 import {readFile,writeFile,mkdir,appendFile} from 'node:fs/promises';
 import path from 'node:path';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {sha,validateRegistry,fetchExactPublicPdf,publicSourceFailure,makeBatch} from './public-51-batch-gate.mjs';
+import {sha,validateRegistry,fetchExactPublicPdf,publicSourceFailure,finalSourceRoute,makeBatch} from './public-51-batch-gate.mjs';
 const registry=JSON.parse(await readFile(new URL('./public-51-source-pins.json',import.meta.url)));
 const rows=validateRegistry(registry),packageSha=process.env.PUBLIC_BATCH_PACKAGE_SHA;
-const recovery=process.env.PUBLIC_BATCH_RECOVERY==='1';
+const finalFour=process.env.PUBLIC_BATCH_FINAL4==='1',recovery=process.env.PUBLIC_BATCH_RECOVERY==='1';
+if(finalFour&&recovery)throw Error('ambiguous diagnostic scope');
+const finalPins=finalFour?JSON.parse(await readFile(new URL('./public-51-final-pins.json',import.meta.url))):null;
+if(finalFour&&(finalPins.packageSha!==packageSha||finalPins.routes.length!==4||new Set(finalPins.routes.map(r=>r.id)).size!==4))throw Error('final four source scope');
 const pins=recovery?JSON.parse(await readFile(new URL('./public-51-recovery-pins.json',import.meta.url))):null;
 if(recovery&&(pins.packageSha!==packageSha||pins.pending.length!==18||new Set(pins.pending).size!==18||!pins.pending.every(id=>rows.some(r=>r.id===id))))throw Error('exact recovery pending set');
-const selected=recovery?rows.filter(r=>pins.pending.includes(r.id)):rows;
-const shard=Number(process.env.PUBLIC_BATCH_SHARD),shards=recovery?6:8;
+const selected=finalFour?finalPins.routes.map(route=>{const row=rows.find(r=>r.id===route.id);finalSourceRoute(row,route);return row;}):recovery?rows.filter(r=>pins.pending.includes(r.id)):rows;
+const shard=Number(process.env.PUBLIC_BATCH_SHARD),shards=finalFour?4:recovery?6:8;
 if(!/^[a-f0-9]{64}$/u.test(packageSha??'')||!Number.isInteger(shard)||shard<0||shard>=shards)throw Error('invalid batch identity');
 const run=process.env.GITHUB_RUN_ID,attempt=process.env.GITHUB_RUN_ATTEMPT,temp=process.env.RUNNER_TEMP;
 if(!/^\d+$/u.test(run??'')||!/^\d+$/u.test(attempt??'')||!path.isAbsolute(temp??'')||!path.isAbsolute(process.env.GITHUB_OUTPUT??''))throw Error('missing exact runner identity');
@@ -18,7 +21,9 @@ const receipts=[],failures=[];
 for(const row of selected.filter((_,i)=>i%shards===shard)){
  let stage='exact-public-source',task;
  try{
-  const bytes=await fetchExactPublicPdf(row);
+  const route=finalFour?finalPins.routes.find(x=>x.id===row.id):null;
+  if(finalFour&&((route.runner==='windows-latest')!==(process.platform==='win32')))throw Error('wrong exact alternate runner');
+  const bytes=await fetchExactPublicPdf(route?finalSourceRoute(row,route):row);
   stage='current-native-source-inventory';
   task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
   const pdf=await task.promise;

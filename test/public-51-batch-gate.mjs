@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 const hex=/^[a-f0-9]{64}$/u, ident=/^[a-z0-9-]{1,80}$/u;
-const hosts=new Set(['www.foamtecintlwcc.com','foamtecintlwcc.com','nano-fab.git-pages.rit.edu','www.cnfusers.cornell.edu','web.mit.edu','research.yale.edu','ncf.uic.edu','wp.optics.arizona.edu','www.nanofab.utah.edu','mfc.arizona.edu']);
+const hosts=new Set(['www.foamtecintlwcc.com','foamtecintlwcc.com','nano-fab.git-pages.rit.edu','www.cnfusers.cornell.edu','web.mit.edu','research.yale.edu','ncf.uic.edu','wp.optics.arizona.edu','www.nanofab.utah.edu','mfc.arizona.edu','nfc.arizona.edu']);
 export const sha=b=>createHash('sha256').update(b).digest('hex');
 const need=(ok)=>{if(!ok)throw Error('public corpus proof guard');};
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -48,14 +48,14 @@ export function makeBatch(registry,packageSha,receipts=[],limits={}){
  return {documents:rows.length,pages:rows.reduce((n,r)=>n+r.pages,0),exactInventory:states.length-pending.length,visibleAcceptance:0,pending,states};
 }
 class PublicSourceFailure extends Error{
- constructor(reason,httpStatus){super('exact public source rejected');this.reason=reason;if(Number.isInteger(httpStatus)&&httpStatus>=100&&httpStatus<=599)this.httpStatus=httpStatus;}
+ constructor(reason,httpStatus,networkCode){super('exact public source rejected');this.reason=reason;if(networkCode)this.networkCode=networkCode;if(Number.isInteger(httpStatus)&&httpStatus>=100&&httpStatus<=599)this.httpStatus=httpStatus;}
 }
-export function publicSourceFailure(e){return e instanceof PublicSourceFailure?{reason:e.reason,...(e.httpStatus?{httpStatus:e.httpStatus}:{})}:{reason:'source-observation-error'};}
+export function publicSourceFailure(e){return e instanceof PublicSourceFailure?{reason:e.reason,...(e.httpStatus?{httpStatus:e.httpStatus}:{}),...(e.networkCode?{networkCode:e.networkCode}:{})}:{reason:'source-observation-error'};}
 export async function fetchExactPublicPdf(row,{fetcher=fetch,maxBytes=24*1024*1024}={}){
  validateRegistry({schema:1,rows:[row]},{documents:1,pages:row.pages});
  let response;
  try{response=await fetcher(row.sourceUrl,{method:'GET',redirect:'manual',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});}
- catch(e){throw new PublicSourceFailure(e?.name==='TimeoutError'||e?.name==='AbortError'?'timeout':'network');}
+ catch(e){const known=new Set(['ENOTFOUND','EAI_AGAIN','ECONNRESET','ECONNREFUSED','ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_SOCKET','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID']);const code=e?.cause?.code;throw new PublicSourceFailure(e?.name==='TimeoutError'||e?.name==='AbortError'?'timeout':'network',undefined,known.has(code)?code:'unclassified');}
  const reject=async reason=>{await response.body?.cancel().catch(()=>{});throw new PublicSourceFailure(reason,response.status);};
  if(response.url!==row.sourceUrl)return reject('response-origin');
  if([301,302,303,307,308].includes(response.status))return reject('redirect-not-followed');
@@ -72,4 +72,18 @@ export async function fetchExactPublicPdf(row,{fetcher=fetch,maxBytes=24*1024*10
  if(bytes.subarray(0,5).toString()!=='%PDF-')throw new PublicSourceFailure('non-pdf-magic',response.status);
  if(sha(bytes)!==row.sha256)throw new PublicSourceFailure('source-sha-mismatch',response.status);
  return bytes;
+}
+
+// Explicit independently observed canonical routes for the final four only;
+// original registry identity and byte SHA never change. No redirect follow.
+export function finalSourceRoute(row,route){
+ need(object(route)&&route.id===row.id&&route.original===row.sourceUrl);
+ const exact={
+  'foamtec-20':['https://foamtecintlwcc.com/wp-content/uploads/2023/02/implant-quantum-x.pdf','https://www.foamtecintlwcc.com/wp-content/uploads/2023/02/implant-quantum-x.pdf','ubuntu-24.04'],
+  'kla-arizona-p15':['https://mfc.arizona.edu/sites/default/files/2025-09/Tencor-Profilometer-SOP-MFC.pdf','https://nfc.arizona.edu/sites/default/files/2025-09/Tencor-Profilometer-SOP-MFC.pdf','ubuntu-24.04'],
+  'rit-asml':['https://nano-fab.git-pages.rit.edu/lab-user-information/Manuals/ASML_PAS_5500_Operations_Manual.pdf','https://nano-fab.git-pages.rit.edu/lab-user-information/Manuals/ASML_PAS_5500_Operations_Manual.pdf','windows-latest'],
+  'amat-p5000-rit-teos':['https://nano-fab.git-pages.rit.edu/lab-user-information/Manuals/P5000_Chamber_A_TEOS.pdf','https://nano-fab.git-pages.rit.edu/lab-user-information/Manuals/P5000_Chamber_A_TEOS.pdf','windows-latest'],
+ }[row.id];
+ need(exact&&exact[0]===route.original&&exact[1]===route.direct&&exact[2]===route.runner);
+ return {...row,sourceUrl:route.direct};
 }
