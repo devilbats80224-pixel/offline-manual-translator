@@ -1,3 +1,4 @@
+import {domainCandidateIndex,markDomainCandidateIndex} from './domain-candidate-admission.mjs';
 // Short, independently reviewed lexical entries. No manual pages or operation recipes.
 const groups=[
 [
@@ -972,7 +973,7 @@ export function reviewedCorpusTerms(sections,documentDigest){
   headings.some(h=>/^LAM 9600 METAL ETCH(?: PM PROCEDURE:?)?$/iu.test(h))&&
   !seen.has('ht174936d-1')&&!conflicts.has('ht174936d-1'))
   seen.set('ht174936d-1','360 號鑽石研磨頭（ScrubTIP®）');
- return seen;
+ return markDomainCandidateIndex(domainCandidateIndex(seen));
 }
 
 

@@ -572,6 +572,16 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
   if(m)return {text:'用'+formatTerm(m[1],terms),caution,review:false};
   if(!source.trim() || !/[A-Za-z]/u.test(source))return {text:source,caution,review:false};
+  // The complete reviewed step-height source shape already supplies every
+  // operand, comparator and example. No speculative initial model call
+  // (raw or placeholder) is needed for this exact closed source relation.
+  const closedScan=readScanStepHeightContract(source);
+  if(closedScan){
+    const fixed=renderScanStepHeight(closedScan);
+    if(verifyCanonicalScanStepHeight(source,fixed)&&!translationIssues(source,fixed,fromPage).length)
+      return {text:fixed,caution:true,review:true,verifiedProcedure:true,untranslated:false,retryKind:'verified-scan-step-height'};
+    return {text:source,caution:true,review:true,untranslated:true,issue:'scan-step-limit-unverified'};
+  }
   const expand=text=>text.replace(/(?<![\d:])(?<!\d\s)\bPM(?:[’']S)?\b/gu,m=>m.length>2?'preventive maintenance cycles':'preventive maintenance');
   const input=maintenancePM(source,fromPage)?expand(source):source;
   terms=markDomainCandidateIndex(scopedDataRetryTerms(source,terms));
@@ -596,14 +606,6 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   };
   const primaryIssues=whole===null?[failedDraftReason()]:translationIssues(source,whole,fromPage);
   if(contextual&&whole!==null&&!acceptsContextualDataRetry(contextual,whole))primaryIssues.push('data-intent-unverified');
-  const scanLimit=readScanStepHeightContract(source);
-  if(scanLimit){
-    const fixed=renderScanStepHeight(scanLimit);
-    if(verifyCanonicalScanStepHeight(source,fixed)&&!translationIssues(source,fixed,fromPage).length){
-      return {text:fixed,caution:true,review:true,verifiedProcedure:true,untranslated:false,retryKind:'verified-scan-step-height'};
-    }
-    return {text:source,caution:true,review:true,untranslated:true,issue:primaryIssues[0]??'scan-step-limit-unverified'};
-  }
   if(!primaryIssues.length)return {text:whole,caution,review:false};
 
   const hold=renderExplicitTemperatureHold(source);

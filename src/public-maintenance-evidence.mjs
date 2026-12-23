@@ -4,6 +4,9 @@ export {naerEvidenceSource};
 const scope='semiconductor-plasma-etch';
 const table=new Map(naerEvidenceRows.map(([en,zh,row])=>[en,{en,zh,row,scope}]));
 const terms=/^(?:defect analysis|defect classification|defect inspection|defect reduction|metal etching|optical lithography|plasma etch|plasma source|semiconductor manufacturing|semiconductor wafer|silicon wafer|vacuum seal|wafer manufacturing|wafer processing|wafer surface)$/u;
+// These ten source-reviewed meanings already ship in the local bank.
+// Keep their exact public evidence available, never spend a remote lookup on them.
+const locallyApproved=new Set(['metal etching','optical lithography','plasma etch','plasma source','semiconductor manufacturing','semiconductor wafer','silicon wafer','wafer manufacturing','wafer processing','wafer surface']);
 const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/[^a-z]+/gu,' ').trim();
 const hasTerm=(s,term)=>(' '+normalize(s)+' ').includes(' '+term+' ');
 const textileOrIndustrial=/\b(?:cast(?:ing)? steel|textile|ship hull|boiler|sew(?:ing)? machine|woodwork|leather)\b/iu;
@@ -27,7 +30,7 @@ export function findMaintenanceEvidenceTerms(text,sections,page){
  const hits=new Map();
  for(let i=0;i<tokens.length;i++)for(let n=2;n<=4&&i+n<=tokens.length;n++){
   const e=naerMaintenanceTerm(tokens.slice(i,i+n).join(' '));
-  if(e)hits.set(e.en,e);
+  if(e&&!locallyApproved.has(e.en))hits.set(e.en,e);
  }
  return hits.size&&contextAt(sections,page)?[...hits.values()]:[];
 }

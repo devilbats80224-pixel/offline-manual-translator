@@ -1,3 +1,4 @@
+import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 // Restrict the *candidate index* for reviewed ambiguous equipment/brand
 // families. These are positive source-to-sense bindings, not a blacklist
 // of Chinese words: a literal university or traction tool is a different
@@ -68,8 +69,12 @@ const mechanicalSynonyms=new Map([
 ]);
 export function admitsDomainSentence(source,translation){
  if(typeof translation!=='string'||!acceptsApprovedEtchText(source,translation)||!acceptsApprovedBrandText(source,translation))return false;
- for(const [part] of source.matchAll(mechanicalMatcher)){
-  const key=normalize(part),canonical=mechanicalPairs.get(key),alternate=mechanicalSynonyms.get(key);
+ const printedModel=readNativeDowntimeObjectiveModel(source);
+ for(const hit of source.matchAll(mechanicalMatcher)){
+  const [part]=hit,key=normalize(part),canonical=mechanicalPairs.get(key),alternate=mechanicalSynonyms.get(key);
+  // The exact independently recognized printed product name remains a
+  // literal, rather than a generic untranslated process-chamber noun.
+  if(key==='process chamber'&&printedModel&&translation.includes(printedModel)&&hit.index>=source.indexOf(printedModel)&&hit.index+part.length<=source.indexOf(printedModel)+printedModel.length)continue;
   if(!translation.includes(canonical)&&!alternate?.test(translation))return false;
  }
  // Source context disambiguation for the observed verb and full process

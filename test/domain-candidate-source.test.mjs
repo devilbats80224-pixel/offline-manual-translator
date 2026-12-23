@@ -159,3 +159,12 @@ test('approval binds exact selected current row, not trusted paste or stale chec
  assert.equal(admitted.terms.get('service insert'),'維修嵌件');
  assert.equal(admitted.terms.has('pump assembly'),false);
 });
+import {findMaintenanceEvidenceTerms} from '../src/public-maintenance-evidence.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+test('source-confirmed local meanings are selectable offline without consuming public research budget',()=>{
+ const source='Plasma etch and wafer processing for semiconductor defect reduction.';
+ const sections=[{units:[{text:source}]}];
+ assert.ok(naerMaintenanceTerm('plasma etch'));
+ assert.deepEqual(findMaintenanceEvidenceTerms(source,sections,1).map(x=>x.en),['defect reduction']);
+ assert.equal((reviewedCorpusTerms([{units:[{text:'AMAT P5000 CVD CHAMBER'}]}])).get('ht4540s-10'),'400 號開槽式碳化矽研磨墊');
+});

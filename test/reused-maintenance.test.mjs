@@ -1,3 +1,4 @@
+import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -89,7 +90,9 @@ test('remaining reviewed records attach exact scoped vocabulary without borrowin
 
 test('embedded part names do not attach to a prefix of another part number',async()=>{
  const {tokens}=await import('../src/core.mjs');
- const found=tokens('Use HT1732-50 with HT1732 and HT4536D-10-1.',new Map([['ht1732','拭子'],['ht4536d-10','360 號研磨墊']]));
+ const approved=new Map([['ht1732','拭子'],['ht4536d-10','360 號研磨墊']]);
+ const terms=resolveScopedLexicalTerms({defaults:new Map(),current:approved,approvedCurrent:approved}).terms;
+ const found=tokens('Use HT1732-50 with HT1732 and HT4536D-10-1.',terms);
  assert.deepEqual(found.map(x=>x.value),['HT1732-50','拭子（HT1732）','HT4536D-10-1']);
 });
 
