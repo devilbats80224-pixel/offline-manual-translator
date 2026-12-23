@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createDurableMemory} from '../src/local-durable-memory.mjs';
+import {serializeCorrections} from '../src/translation-memory.mjs';
 function fixture(){
  let raw,reads=0,seeds=0;const move=async f=>{if(!f)reads++;else{const next=f(structuredClone(raw));if(next!==undefined)raw=structuredClone(next);}return structuredClone(raw);};
  const validate=o=>({corrections:typeof o?.corrections==='string'?o.corrections:'',automatic:'',glossary:''});
@@ -45,8 +46,11 @@ test('backup terms import preserves revision, never overwrites live terms or cle
  const validate=o=>({corrections:o?.corrections??'',automatic:'',glossary:''});
  const m=createDurableMemory({move,seed:()=>({}),validate});
  await m.start();
- const r={version:1,revision:14,cleared:false,data:{corrections:'清潔腔室'}};
+ const r={version:1,revision:14,cleared:false,data:{corrections:serializeCorrections([{scope:'fab',source:'Clean the chamber wall thoroughly.',translation:'徹底清潔腔室壁。'}])}};
+ assert.equal(await m.restoreIfEmpty({...r,data:{corrections:'清潔腔室'}}),false,'unparseable external correction transport cannot convey authority');
+ assert.equal(raw.revision,1);
  assert.equal(await m.restoreIfEmpty(r),true);assert.equal(raw.revision,14);
+ assert.equal(raw.data.corrections,r.data.corrections);
  assert.equal(await m.restoreIfEmpty({...r,revision:19}),false);assert.equal(raw.revision,14);
  await m.clear();
  assert.equal(await m.restoreIfEmpty({...r,revision:50}),false);assert.equal(raw.cleared,true);
