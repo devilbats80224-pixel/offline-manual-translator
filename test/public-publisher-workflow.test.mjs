@@ -24,7 +24,7 @@ function publisherGate(workflow){
  assert.match(shards,/^    needs: bundle$/mu);
  assert.match(shards,/^      fail-fast: false$/mu);
  const assignments=[...shards.matchAll(/^          - \{shard: (core|lam9400|vat), runner: ([a-z0-9.-]+)\}$/gmu)].map(match=>match.slice(1));
- assert.deepEqual(assignments,[['core','ubuntu-24.04'],['lam9400','ubuntu-24.04'],['vat','macos-26']]);
+ assert.deepEqual(assignments,[['core','macos-26'],['lam9400','ubuntu-24.04'],['vat','macos-26']]);
  assert.match(shards,/^    runs-on: \$\{\{ matrix\.runner \}\}$/mu);
  assert.match(shards,/^    timeout-minutes: 28$/mu);
  assert.match(shards,/^      - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS$/mu);
@@ -38,6 +38,7 @@ function publisherGate(workflow){
  assert.match(macSetup,/test -n "\$\(fc-list ':lang=zh-tw' family\)"[\s\S]*?test "\$\(command -v pdftoppm\)" = '\/opt\/homebrew\/bin\/pdftoppm'[\s\S]*?pdftoppm -v/u);
  assert.match(shards,/name: offline-html\s+path: dist\s+[-] name: Verify the same candidate bundle\s+run: node scripts\/verify-dist\.mjs/u);
  assert.match(shards,/TMPDIR="\$scratch" node test\/public-publisher-save-browser\.mjs "\$PUBLIC_PUBLISHER_SHARD"/u);
+ assert.match(shards,/if \[\[ "\$PUBLIC_PUBLISHER_SHARD" == core \]\]; then\s+TMPDIR="\$scratch" node test\/public-display-native-save-browser\.mjs/u);
  assert.doesNotMatch(shards,/continue-on-error/u);
  assert.match(shards,/tee public-publisher-summary\.log[\s\S]*?printf '%s\\n' "\$GITHUB_SHA" > "\$RUNNER_TEMP\/publisher-receipt\/\$PUBLIC_PUBLISHER_SHARD"[\s\S]*?path: \$\{\{ runner\.temp \}\}\/publisher-receipt\/\$\{\{ matrix\.shard \}\}/u);
  assert.match(gate,/^    name: Authenticated public-source normal Save and independent reopen$/mu);
@@ -69,6 +70,8 @@ test('public publisher shards stay bound to the exact candidate and the original
  for(const reduced of [
   original.replace('          - {shard: vat, runner: macos-26}\n',''),
   original.replace('{shard: vat, runner: macos-26}','{shard: vat, runner: ubuntu-24.04}'),
+  original.replace('{shard: core, runner: macos-26}','{shard: core, runner: ubuntu-24.04}'),
+  original.replace('node test/public-display-native-save-browser.mjs','true'),
   original.replace('process.kill(-child.pid,\'SIGKILL\')','console.error(\'ignored\')'),
   original.replace("setTimeout(()=>stop('Homebrew install exceeded six minutes'),360_000)","null"),
   original.replace("child.once('close',value=>{closed=true;ok(value);})","ok(0)"),
