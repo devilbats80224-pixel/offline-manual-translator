@@ -54,3 +54,37 @@ test('recognition and preview reuse source text geometry with their own margins'
  assert.deepEqual(geometry.map(ocrTextBox),[[12,77.7,59,90]]);
  assert.deepEqual(geometry.map(previewTextBox),[[11,77.6,60,90]]);
 });
+
+test('a wider native line can use only a source-bound right fence and stops at any intervening graphic',async()=>{
+ const {verifiedRightBlankFence}=await import('../src/pdf-image-bounds.mjs');
+ const base={right:60,bottom:15,top:25,pageRight:300,scale:2.5,nativeNeighbors:[[125,15,160,25]],protectedBoxes:[]};
+ assert.equal(verifiedRightBlankFence(base),124.6);
+ assert.equal(verifiedRightBlankFence({...base,nativeNeighbors:[]}),null);
+ assert.equal(verifiedRightBlankFence({...base,nativeNeighbors:[[125,30,160,40]]}),null);
+ assert.equal(verifiedRightBlankFence({...base,protectedBoxes:[[91,18,105,22]]}),90.6);
+ assert.equal(verifiedRightBlankFence({...base,protectedBoxes:[[59,18,65,22]]}),null);
+ assert.equal(verifiedRightBlankFence({...base,protectedBoxes:[[80,15,95,25]]}),79.6); // link rectangle
+ assert.equal(verifiedRightBlankFence({...base,nativeNeighbors:[[NaN,15,160,25]]}),null);
+ assert.equal(verifiedRightBlankFence({...base,protectedBoxes:[[80,25,95,15]]}),null);
+});
+
+test('near-white art is never accepted by the widened source-fence route',async()=>{
+ const {verifiedBlankAdvance}=await import('../src/pdf-image-bounds.mjs');
+ const pixels=new Uint8ClampedArray(4*3*4).fill(255); pixels[(1*4+2)*4]=253;
+ assert.equal(verifiedBlankAdvance(pixels,4,3,0,4),4);
+ assert.equal(verifiedBlankAdvance(pixels,4,3,0,4,{strictWhite:true}),2);
+ pixels[(1*4+2)*4]=255;assert.equal(verifiedBlankAdvance(pixels,4,3,0,4,{strictWhite:true}),4);
+});
+
+test('wider proof rejects malformed pixels and every malformed source blocker before filtering',async()=>{
+ const {verifiedBlankAdvance,verifiedSourceFenceBlockers}=await import('../src/pdf-image-bounds.mjs');
+ const malformed=new Float64Array(4*3*4).fill(255);malformed[0]=NaN;malformed[1]=256;
+ assert.equal(verifiedBlankAdvance(malformed,4,3,0,4,{strictWhite:true}),0);
+ assert.equal(verifiedBlankAdvance(Array.from({length:48},()=>255),4,3,0,4,{strictWhite:true}),0);
+ const valid={right:60,photoRegions:[],committedCaptions:[],nativeNeighbors:[[125,15,160,25]],
+   annotations:[{rect:[90,15,100,25]}],stampedRegions:[[10,0,20,10]],vectorMarks:[{box:[200,15,201,25]}]};
+ assert.deepEqual(verifiedSourceFenceBlockers(valid),[[90,15,100,25],[125,15,160,25],[200,15,201,25]]);
+ for(const invalid of [{annotations:[{}]},{annotations:[{rect:[10,20,30]}]},{vectorMarks:[{box:[1,2,NaN,4]}]},
+   {stampedRegions:[[1,2,NaN,4]]},{photoRegions:[[1,2,3]]},{nativeNeighbors:[[1,2,3,1]]}])
+  assert.equal(verifiedSourceFenceBlockers({...valid,...invalid}),null);
+});

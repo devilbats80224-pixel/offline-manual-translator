@@ -37,7 +37,7 @@ const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓
 // numerical group including sign, decimal, range or tolerance. This check
 // compares the literal spelling (case matters) and ignores only white space.
 const measurementNumber=String.raw`(?:±[ \t\u00a0]*|[-+−])?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
-const measurementUnit=String.raw`(?:N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)`;
+const measurementUnit=String.raw`(?:(?:mJ|J|mW|W)\/(?:cm|mm|m)[²³]|N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)`;
 const printedPattern=new RegExp(String.raw`(?<![A-Za-z0-9.,])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
 export function printedEngineeringLiteralRanges(text){
  return [...text.matchAll(printedPattern)].map(m=>[m.index,m.index+m[0].length]);
@@ -110,7 +110,27 @@ export function renderScopedHomeSentence(source,scope){
  if(/^open the home page from the main menu[.]$/iu.test(input))
   return {text:'從主選單開啟首頁。',caution:false,review:false,verifiedProcedure:true};
  if(scope!=='fab:amat-p5000-chamber-a-teos')return null;
+ const text=renderRobotAxisHomeClearance(input);
+ return text?{text,caution:true,review:false,verifiedProcedure:true}:null;
+}
+
+// One canonical full command, shared by the prior scoped procedure and
+// later page-context relations. Neither a shorter command nor an altered
+// clearance condition can acquire the approved complete translation.
+export function renderRobotAxisHomeClearance(source){
+ const input=source.trim().replace(/\s+/gu,' ');
  const axis=input.match(/^(?:(\d{1,3}(?:\.\d{1,3}){1,5}[.]?) )?Select (Home all Robot Axes) and confirm\. Keep clear of wafer handler as it moves\.$/iu);
  if(!axis)return null;
- return {text:(axis[1]?axis[1]+' ':'')+'選擇「'+axis[2]+'」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。',caution:true,review:false,verifiedProcedure:true};
+ return (axis[1]?axis[1]+' ':'')+'選擇「'+axis[2]+'」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
+}
+
+
+// The TEOS procedure approval is a document role, not a generic sentence
+// translation. Foreign or unscoped PDFs may show an independently composed
+// Chinese reading, but cannot borrow the TEOS verified procedure or learn it.
+export function renderUnscopedRobotAxisHomeDraft(source,context={}){
+ if(context.documentScope==='fab:amat-p5000-chamber-a-teos'||!renderRobotAxisHomeClearance(source))return null;
+ const input=source.trim().replace(/\s+/gu,' '),axis=input.match(/^(?:(\d{1,3}(?:\.\d{1,3}){1,5}[.]?) )?Select (Home all Robot Axes) and confirm\. Keep clear of wafer handler as it moves\.$/iu);
+ if(!axis)return null;
+ return {text:(axis[1]?axis[1]+' ':'')+'選取所有機器人軸歸原點（'+axis[2]+'）並確認。晶圓搬送機構移動時，請遠離。',caution:true,review:true};
 }

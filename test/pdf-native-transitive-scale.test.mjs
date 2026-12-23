@@ -102,7 +102,7 @@ test('approved baseline leases at every required scale skip only the original pa
   const reused=!fork||fork==='independent-final';
   assert.equal(sourceCache.budget.stats().hits,Number(reused));
   assert.equal(pre.metrics().cleared,4+(reused?2:3));
-  if(end) assert.deepEqual(new Uint8ClampedArray(end.readers[2](0,32,9,8)),post.set[2](0,32,9,8));
+  if(end){assert.equal(end.stats().borrowedSourceBaseline,reused);assert.deepEqual(new Uint8ClampedArray(end.readers[2](0,32,9,8)),post.set[2](0,32,9,8));}
   end?.close();sourceCache.close();
   assert.equal(sourceCache.budget.stats().bytes,0);
  }

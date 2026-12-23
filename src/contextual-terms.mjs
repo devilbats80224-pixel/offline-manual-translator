@@ -8,13 +8,14 @@ const rules=[
       &&/\b(?:coat(?:ed|ing)?|paint(?:ed|ing)?|spray(?:ed|ing)?|overspray|adhesive|primer|solvent)\b/iu.test(source);
    if(appliedMask)return '遮蔽';
    const protective=/\b(?:wear|don|put on|wearing)\s+(?:(?:your|a|the)\s+)?mask\b|\b(?:surgical mask|protective mask|respiratory protection|face covering)\b/iu.test(source);
-   const optical=/\b(?:lithograph(?:y|ic)|exposure (?:dose|field|tool|system)|reticle|CIC\s+controller|mask holder|mask vacuum|mask clamp|photoresist|mask aligner)\b/iu.test(source)||/\b(?:inspect|check|align)\s+(?:the\s+)?mask\s+before\s+exposure[.!]?\s*$/iu.test(source);
+   const optical=/\b(?:lithograph(?:y|ic)|exposure (?:dose|field|tool|system)|reticle|CIC\s+controller|mask holder|mask vacuum|mask clamp|photoresist|mask aligners?)\b/iu.test(source)||/\b(?:inspect|check|align)\s+(?:the\s+)?mask\s+before\s+exposure[.!]?\s*$/iu.test(source);
+   const opticalManufacture=/\bmask (?:making|writer)\b/iu.test(source)&&(/\b(?:GDS(?:II)?|DFAS|lens reduction|stepper|reticle)\b/iu.test(source)||/\bFrame data at (?:the )?mask writer\b/iu.test(source));
    const other=/\b(?:etch mask|hard mask|bit mask|layer mask|image mask|solder mask|shadow mask)\b/iu.test(source);
    const directOptical=/\b(?:load(?:ing)?|align(?:ing)?|mount(?:ing)?)\s+(?:(?:your|a|the)\s+)?mask\b/iu.test(source);
-   if(other||(protective&&optical&&directOptical))return null;
+   if(other||(protective&&(optical||opticalManufacture)&&directOptical))return null;
    // Direct PPE action can accompany a mere location (“exposure room”).
    if(protective)return '口罩';
-   return optical?'光罩':null;
+   return optical||opticalManufacture?'光罩':null;
   }},
  {term:'stylus',match:/\bstylus\b/giu,
   decide:source=>{

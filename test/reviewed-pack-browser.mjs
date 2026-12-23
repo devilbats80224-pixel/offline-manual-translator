@@ -185,6 +185,8 @@ try {
      assert.equal(await p.locator('#progress').getAttribute('data-reused-body'),'4','edited illustration page alone is processed again');
      assert.equal(await p.locator('#results [data-reviewed-conflict]').count(),1);
      assert.match(await p.locator('#results [data-reviewed-conflict]').innerText(),new RegExp(conflictSku));
+     const translatedConflict=await p.locator('#results section').first().locator('pre[data-side="translation"]').innerText();
+     assert.match(translatedConflict,/360 Grit[^\n]*鑽石研磨墊/u);assert.match(translatedConflict,/800 Grit[^\n]*鑽石研磨墊/u);assert.equal((translatedConflict.match(new RegExp(conflictSku,'gu'))??[]).length,2);
      const changedSection=p.locator('#results section').nth(1).locator('pre[data-side="translation"]');
      assert.doesNotMatch(await changedSection.innerText(),/測試用藍色標籤 135/u,'changed page cannot copy approved overlay');
     }else if(reused){
@@ -196,20 +198,20 @@ try {
       await tab.waitFor({timeout:15000});
       assert.equal(await tab.getAttribute('data-reviewed-pack-check'),'text','protected line cannot veto the entire approved pack');
      }
-     await p.waitForFunction(conflict=>document.querySelector('#status').textContent.includes(conflict?'有衝突的段落保留原文':'網站內建的已校對譯文'),conflictMode);
+     await p.waitForFunction(conflict=>document.querySelector('#status').textContent.includes(conflict?'品名依原文翻譯':'網站內建的已校對譯文'),conflictMode);
      if(conflictMode){
       const warning=p.locator('#results [data-reviewed-conflict]');
       assert.equal(await warning.count(),1);
       assert.match(await warning.innerText(),new RegExp(conflictSku));
       const row=await p.locator('#results section').first().locator('pre[data-side="translation"]').innerText();
-      assert.equal(row,fixed.lines[0].join('\n'));
+      assert.notEqual(row,fixed.lines[0].join('\n'));assert.match(row,/360 Grit[^\n]*鑽石研磨墊/u);assert.match(row,/800 Grit[^\n]*鑽石研磨墊/u);assert.equal((row.match(new RegExp(conflictSku,'gu'))??[]).length,2);
       assert.equal(await p.locator('[data-public-atlas]').count(),0);
       await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:10000});
-      assert.equal(await p.evaluate(()=>document.querySelector('#pdf-compare-before').toDataURL()===document.querySelector('#pdf-compare-after').toDataURL()),true,'exact conflicting lines remain untouched on the rendered page');
+      assert.equal(await p.evaluate(()=>document.querySelector('#pdf-compare-before').toDataURL()!==document.querySelector('#pdf-compare-after').toDataURL()),true,'printed product descriptions visibly replace English while exact disputed SKU and grit survive');
      }
      assert.equal(await p.locator('#results section').count(),nPages);
      assert.match(await p.locator('#results').textContent(),/測試用藍色標籤 135/u);
-     assert.equal(await p.locator('[data-public-result="fixture-v1"]').count(),1);
+     assert.equal(await p.locator('[data-public-result="fixture-v1"]').count(),conflictMode?0:1,'changed conflict reading must not impersonate the immutable original public pack');
      await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:10000});
      previewMs=Math.round(performance.now()-start);
      if(protectedMode){

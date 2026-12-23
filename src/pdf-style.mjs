@@ -1,3 +1,4 @@
+import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {nativeMiraWipeBom,readComparisonFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
 // Derive the foreground from pixels actually erased by suppressing glyph
 // painting, not from a white-background assumption. Vector highlights,
@@ -98,7 +99,25 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
  const verifiedBathTime=timedBath&&translation==='圖 '+timedBath[1]+'：'+readComparisonFigureCaption(timedBath[2]);
  const verifiedSafetyReturn=/^ensure to use additional MiraWIPES?[®™]? with IPA and wipe down all parts being placed back into LAM (?:POLY|OXIDE) ETCH Chamber\. using LAM[’']s safety guidelines and procedures /iu.test(source??'')&&
    translation===renderCleaningGrammar(source);
+ // Only the two fully known DI rinse sentences can carry the native
+ // RINSE-OUT style here; verify the complete rendition and figure address.
+ const rinseSource=source?.trim();
+ const rinseParts=clean.some(r=>r.text.trim()==='RINSE-OUT')?rinseSource?.match(/^(.*?)(?:\s+\(\s*(?:see|refer to)\s+fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,|[-–])\s*\d+[a-z]?)*)\s*\)[.!]?)?$/iu):null;
+ const rinseBody=rinseParts?.[1];
+ const rinseStart=rinseBody?.match(/^(unload UltraSOLV[®™]? as much as possible by placing it in container of DI water and RINSE-OUT thoroughly|when placing UltraSOLV[®™]? Sponge in DI water, ensure to RINSE-OUT as much deposition as possible from sponge)[.]?$/iu);
+ const rinseWording=rinseStart&&renderCleaningGrammar(rinseBody);
+ const rinseFigures=rinseParts?.[2]?.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
+ const exactRinse=rinseWording&&translation===(rinseFigures?rinseWording.replace(/。$/u,'')+'（見圖 '+rinseFigures+'）。':rinseWording)
+   &&clean.filter(r=>r.text.trim()==='RINSE-OUT').length===1;
+ // Only the exact paired slot photograph may transfer a standalone bold
+ // NOT into its unique verified Chinese negation. Do not reuse on other
+ // uses of the word or when grade, polarity, or figure changed.
+ const slot=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)\s*:\s*(slot NOT cleaned with [1-9]\d{1,3} Grit ScrubPAD[®™]?)$/iu);
+ const exactSlotNegation=slot&&clean.filter(r=>r.text.trim()==='NOT').length===1&&
+   translation==='圖 '+slot[1]+'：'+readComparisonFigureCaption(slot[2]);
  function options(text){
+   if(exactSlotNegation&&text==='NOT')return ['未'];
+   if(exactRinse&&text==='RINSE-OUT')return [/^unload/iu.test(rinseBody)?'沖洗':'沖掉'];
    if(verifiedBathTime&&/^Note Time:$/iu.test(text))return ['記下時間：'];
    if(verifiedSafetyReturn&&/^wipe down all parts$/iu.test(text))return ['全部擦拭一遍'];
    // Keep split adjacent safety/guidelines runs as one emphasized term.
@@ -605,4 +624,174 @@ export function pdfNativeSupplyPaperProof(normal,paper,knockout,w,h){
   replaced++;
  }
  return replaced>=12&&replaced<w*h*.55;
+}
+
+// Older native supply tables can combine a blue underlined ID and a black
+// name in one PDF.js run. Here the original ID, count and rule stay native;
+// only the independently identified black tip name and raised mark may move.
+export function pdfNativeLegacyTipTail(operators,ops,marks,items,box,source,translation,font){
+ const row=source.match(/^\u0083\s*(\([1-9]\d{0,3}\)) ([A-Z]{1,8}\d[A-Z\d]{0,15}) (ScrubTIP)(®)$/u);
+ if(!row||translation!==readLegacyCountedBomRow(source)||font?.vertical!==false||font?.isType3Font!==false||
+    ![.001,0,0,.001,0,0].every((v,i)=>font?.fontMatrix?.[i]===v))return null;
+ const [,count,code,name,raised]=row;
+ const near=(a,b,t=.15)=>Math.abs(a-b)<=t;
+ const baseline=box.y;
+ const mainItems=items.filter(m=>m.str?.trim()===count+' '+code+' '+name&&near(m.transform?.[5],baseline));
+ const candidates=marks.filter(m=>m.boundSku?.code===code&&near(m.boundSku.baseY,baseline)&&Number.isInteger(m.pathIndex));
+ if(mainItems.length!==1||candidates.length!==1)return null;
+ const main=mainItems[0],mark=candidates[0],i=mark.pathIndex,{fnArray,argsArray}=operators;
+ const order=['showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText','setTextMatrix','setCharSpacing','setWordSpacing','showText'];
+ if(!order.every((n,j)=>fnArray[i-2+j]===ops[n])||argsArray[i+3]?.[0]!=='#000000'||
+    argsArray[i+8]?.[0]!==0||argsArray[i+9]?.[0]!==0)return null;
+ const tail=argsArray[i+2]?.[0],sup=argsArray[i+7]?.[0],glyphs=argsArray[i+6]?.[0],sign=argsArray[i+10]?.[0];
+ const chars=g=>g?.map?.(k=>typeof k==='number'?'':k.unicode).join('');
+ const flat=m=>m?.length===6&&m[0]===m[3]&&m[0]>0&&m[1]===0&&m[2]===0&&[...m].every(Number.isFinite);
+ const p=argsArray[i+4]?.[0],w=argsArray[i+5]?.[0];
+ if(chars(argsArray[i-2]?.[0])!==code||chars(glyphs)!==' '+name||chars(sign)!==raised||sign.length!==1||!glyphs[0].isSpace||
+    !flat(tail)||!flat(sup)||!near(tail[0],main.transform[0],.02)||!near(tail[4],mark.box[2],.25)||
+    !near(tail[5],baseline)||sup[0]>=tail[0]*.85||!(sup[5]-baseline>2&&sup[5]-baseline<tail[0]*.7)||
+    !Number.isFinite(p)||Math.abs(p)>.003||!Number.isFinite(w)||Math.abs(w)>.004||
+    glyphs.some(g=>typeof g==='number'?!Number.isFinite(g)||Math.abs(g)>45:!Number.isFinite(g.width)||g.width<=0))return null;
+ const signs=items.filter(k=>k.str?.trim()===raised&&k.fontName===main.fontName&&near(k.transform?.[4],sup[4])&&near(k.transform?.[5],sup[5])&&near(k.transform?.[0],sup[0],.02));
+ if(signs.length!==1)return null;
+ const advance=chunk=>chunk.reduce((n,g)=>n+(typeof g==='number'?-g/1000:g.width/1000+p+(g.isSpace?w:0)),0)*tail[0];
+ const left=tail[4]+advance([glyphs[0]])*.56;
+ const right=signs[0].transform[4]+signs[0].width+.55;
+ if(!near(tail[4]+advance(glyphs),sup[4],.6)||!near(main.transform[4]+main.width,sup[4],.55)||
+    left<mark.box[2]+1.1||right-left<34||right-left>80||right>box.x+box.w+.85)return null;
+ const bodyTop=baseline+tail[0]*.91;
+ const rect=[left,baseline-tail[0]*.21,right,Math.max(bodyTop,sup[5]+sup[0]*.91+.2)];
+ if(items.some(r=>{
+   if(r===main||r===signs[0]||!r.str?.trim())return false;
+   const [x,y]=r.transform.slice(4),h=r.height;
+   return Math.min(rect[2],x+r.width+.15)>Math.max(rect[0],x-.15)&&
+    Math.min(rect[3],y+h)>Math.max(rect[1],y-h*.22);
+ }))return null;
+ return {rect,bodyRight:right-.65,paint:'研磨頭',code,baseline,operators:[i+6,i+10],legacyTip:true};
+}
+
+// The two blue prefix rules are independently owned. The black suffixes,
+// count, grade and vendor stay native. Exactly two disjoint black text
+// crops may be considered: the connective after the first suffix and the
+// product name after the second suffix/grade/vendor. Whole-row recolor
+// would change the original evidence, including the alternatives.
+export function pdfNativeLegacyAlternatePad(operators,ops,marks,box,source,translation,font){
+ const row=source.match(/^\u0083\s*(\([1-9]\d{0,3}\)) ([A-Z]{1,8}\d[A-Z\d]{0,15})(-\d{1,3}) or ([A-Z]{1,8}\d[A-Z\d]{0,15})(-\d{1,3}) (\d{2,4} Grit) (UltraSOLV)(®) (ScrubPAD)$/u);
+ if(!row||translation!==readLegacyCountedBomRow(source)||font?.vertical!==false||font?.isType3Font!==false||
+    ![.001,0,0,.001,0,0].every((v,i)=>font?.fontMatrix?.[i]===v)||row[2]===row[4])return null;
+ const [,count,first,firstSuffix,second,secondSuffix,grit,brand,registered,role]=row;
+ const near=(a,b,t=.15)=>Math.abs(a-b)<=t;
+ const {fnArray,argsArray}=operators,base=box.y;
+ function rowPrefix(code){
+  const present=marks.filter(m=>m.boundSku?.code===code&&near(m.boundSku.baseY,base)&&Number.isInteger(m.pathIndex));
+  if(present.length!==1)return null;
+  const mark=present[0],i=mark.pathIndex;
+  const run=['showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText'];
+  if(!run.every((v,k)=>fnArray[i-2+k]===ops[v])||argsArray[i+3]?.[0]!=='#000000'||chars(argsArray[i-2]?.[0])!==code)return null;
+  const transform=argsArray[i+2]?.[0],seq=argsArray[i+6]?.[0],gaps=[argsArray[i+4]?.[0],argsArray[i+5]?.[0]];
+  if(!flat(transform)||!near(transform[5],base)||!near(transform[4],mark.box[2],.25)||!valid(seq,gaps))return null;
+  return {mark,i,transform,seq,gaps};
+ }
+ const chars=g=>g?.map?.(x=>typeof x==='number'?'':x.unicode).join('');
+ const flat=m=>m?.length===6&&m[0]===m[3]&&m[0]>0&&m[1]===0&&m[2]===0&&[...m].every(Number.isFinite);
+ const valid=(g,[c,w])=>Array.isArray(g)&&g.length>0&&g.length<90&&[c,w].every(x=>Number.isFinite(x)&&Math.abs(x)<.005)&&
+   g.every(k=>typeof k==='number'?Number.isFinite(k)&&Math.abs(k)<=45:Number.isFinite(k.width)&&k.width>0);
+ const advance=(a,m,[c,w])=>a.reduce((s,g)=>s+(typeof g==='number'?-g/1000:g.width/1000+c+(g.isSpace?w:0)),0)*m[0];
+ const a=rowPrefix(first),b=rowPrefix(second);
+ if(!a||!b||a.i>=b.i||a.mark.ink!==b.mark.ink||!near(a.transform[0],b.transform[0],.02)||
+    chars(b.seq).replace(/\s+/gu,' ')!==secondSuffix+' '+grit+' '+brand)return null;
+ const printA=chars(a.seq),space=printA.slice(firstSuffix.length).match(/^( {1,3})or( {1,3})$/u);
+ if(!printA.startsWith(firstSuffix)||!space||a.seq.some(g=>typeof g==='number')||
+    !near(a.transform[4]+advance(a.seq,a.transform,a.gaps),b.mark.box[0],.5))return null;
+ const sep=firstSuffix.length+space[1].length,end=sep+2;
+ const orStart=a.transform[4]+advance(a.seq.slice(0,sep),a.transform,a.gaps);
+ const orEnd=a.transform[4]+advance(a.seq.slice(0,end),a.transform,a.gaps);
+ const gapBefore=advance(a.seq.slice(sep-1,sep),a.transform,a.gaps);
+ const gapAfter=advance(a.seq.slice(end,end+1),a.transform,a.gaps);
+ const left=orStart-gapBefore*.55,right=orEnd+gapAfter*.6;
+ if(left<=a.mark.box[2]+a.transform[0]*.95||right>b.mark.box[0]-.8||right-left<11||right-left>24)return null;
+ const tailOrder=['setTextMatrix','setCharSpacing','setWordSpacing','showText','setTextMatrix','setCharSpacing','setWordSpacing','showText'];
+ if(!tailOrder.every((v,k)=>fnArray[b.i+7+k]===ops[v]))return null;
+ const sup=argsArray[b.i+7]?.[0],sign=argsArray[b.i+10]?.[0],text=argsArray[b.i+11]?.[0],body=argsArray[b.i+14]?.[0];
+ const bodyGaps=[argsArray[b.i+12]?.[0],argsArray[b.i+13]?.[0]];
+ if(!flat(sup)||!flat(text)||sup[0]>=text[0]*.85||!near(text[0],b.transform[0],.02)||!near(text[5],base)||
+    chars(sign)?.trim()!==registered||chars(body)?.trim()!==role||!valid(body,bodyGaps)||
+    !near(b.transform[4]+advance(b.seq,b.transform,b.gaps),sup[4],.6)||text[4]-sup[4]<7||text[4]-sup[4]>14)return null;
+ const visibleBody=body.slice(0,role.length);
+ if(chars(visibleBody)!==role||visibleBody.some(g=>typeof g==='number'))return null;
+ const tailRight=text[4]+advance(visibleBody,text,bodyGaps)+.55;
+ if(!near(tailRight,box.x+box.w,1.25)||text[4]<=b.mark.box[2]+90||tailRight-text[4]<38||tailRight-text[4]>75)return null;
+ const low=base-text[0]*.22,high=base+text[0]*.92;
+ return {code:first+firstSuffix+' 或 '+second+secondSuffix,baseline:base,tiles:[
+  {rect:[left,low,right,high],bodyRight:right-.65,paint:'或',operators:[a.i+6]},
+  {rect:[text[4]-.35,low,tailRight,high],bodyRight:tailRight-.65,paint:'研磨墊',operators:[b.i+14]},
+ ],nativeAlternative:true};
+}
+
+function legacyInkMark(mark,box){
+ const [l,b,r,t]=mark?.box??[];
+ const ink=mark?.ink?.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/iu);
+ const [red,green,blue]=ink?.slice(1).map(x=>parseInt(x,16))??[];
+ return Number.isInteger(mark?.pathIndex)&&blue>red+48&&blue>green+20&&
+   box.h>=9&&l>box.x+box.h&&r<box.x+box.w-6&&r-l>12&&t-b>0&&t-b<1.4&&
+   b<=box.y-.7&&b>=box.y-box.h*.25&&t<box.y-.2;
+}
+
+export function hasNativeLegacySkuInk(marks,box,source){
+ return !!readLegacyCountedBomRow(source)&&marks.some(m=>legacyInkMark(m,box));
+}
+
+// A complete old-font horizontal row has one measured blue print anchor,
+// then black native SKU suffix/optional Grit/brand, then the product word.
+// Leave the original count, SKU glyphs, underline, grade, brand and numeric
+// package count in place; zero pixels in those bands may be recolored.
+export function pdfNativeLegacyDescriptiveTail(operators,ops,marks,box,source,translation,font){
+ const row=source.match(/^\u0083\s*(\([1-9]\d{0,3}\)) ([A-Z]{1,8}\d[A-Z\d]{0,15})(-\d{1,3})?(?: (\d{2,4} Grit))? (UltraSOLV)(®) (ScrubPAD|Sponge|Wipers)(?: \(([1-9]\d{0,3}) Wipers\))?$/u);
+ if(!row||translation!==readLegacyCountedBomRow(source)||font?.vertical!==false||font?.isType3Font!==false||
+    ![.001,0,0,.001,0,0].every((v,i)=>font?.fontMatrix?.[i]===v))return null;
+ const [,,prefix,suffix='',grade='',brand,raised,label,count]=row;
+ if((label==='ScrubPAD')!==Boolean(grade)||count&&label!=='Wipers')return null;
+ const {fnArray,argsArray}=operators;
+ const chars=g=>g?.map?.(x=>typeof x==='number'?'':x.unicode).join('');
+ const flat=m=>m?.length===6&&m[0]===m[3]&&m[0]>0&&m[1]===0&&m[2]===0&&[...m].every(Number.isFinite);
+ const near=(a,b,t=.15)=>Math.abs(a-b)<=t;
+ const marksOnRow=marks.filter(m=>legacyInkMark(m,box));
+ if(marksOnRow.length!==1)return null;
+ const mark=marksOnRow[0],i=mark.pathIndex;
+ if(chars(argsArray[i-2]?.[0])?.trim()!==prefix||fnArray[i-2]!==ops.showText||fnArray[i-1]!==ops.endText||fnArray[i+1]!==ops.beginText)return null;
+ const short=['setFillRGBColor','setCharSpacing','setWordSpacing','setTextMatrix','showText',
+   'setCharSpacing','setWordSpacing','setTextMatrix','showText','setCharSpacing','setWordSpacing','setTextMatrix','showText'];
+ const newOrder=['setTextMatrix','setFillRGBColor','setCharSpacing','setWordSpacing','showText',
+   'setTextMatrix','setCharSpacing','setWordSpacing','showText','setTextMatrix','setCharSpacing','setWordSpacing','showText'];
+ const a=short.every((n,j)=>fnArray[i+2+j]===ops[n]),b=newOrder.every((n,j)=>fnArray[i+2+j]===ops[n]);
+ if(a===b||argsArray[i+(a?2:3)]?.[0]!=='#000000')return null;
+ const restart=argsArray[i+(a?5:2)]?.[0],sup=argsArray[i+(a?9:7)]?.[0],body=argsArray[i+(a?13:11)]?.[0];
+ const before=argsArray[i+6]?.[0],reg=argsArray[i+10]?.[0],tail=argsArray[i+14]?.[0];
+ const p=argsArray[i+(a?3:4)]?.[0],w=argsArray[i+(a?4:5)]?.[0],q=argsArray[i+(a?11:12)]?.[0],s=argsArray[i+(a?12:13)]?.[0];
+ const valid=(g)=>Array.isArray(g)&&g.length>0&&g.length<80&&g.every(x=>typeof x==='number'?Number.isFinite(x)&&Math.abs(x)<45:Number.isFinite(x.width)&&x.width>0);
+ const adv=(g,m,c,w)=>g.reduce((n,k)=>n+(typeof k==='number'?-k/1000:k.width/1000+c+(k.isSpace?w:0)),0)*m[0];
+ if(!flat(restart)||!flat(sup)||!flat(body)||!near(restart[0],body[0],.02)||!near(restart[5],box.y)||!near(body[5],box.y)||
+    !near(restart[4],mark.box[2],.25)||sup[0]>=body[0]*.85||sup[5]-body[5]<2||sup[5]-body[5]>body[0]*.7||
+    ![p,w,q,s].every(k=>Number.isFinite(k)&&Math.abs(k)<.004)||!valid(before)||!valid(tail)||
+    chars(before).trim().replace(/\s+/gu,' ')!==[suffix,grade,brand].filter(Boolean).join(' ')||
+    chars(reg)?.trim()!==raised||!near(restart[4]+adv(before,restart,p,w),sup[4],.6)||body[4]-sup[4]<6.5||body[4]-sup[4]>12.5)return null;
+ const expected=label+(count?' ('+count+' Wipers)':'');
+ if(chars(tail).trim()!==expected||tail.some(k=>typeof k==='number'))return null;
+ const tokens=tail.map(k=>k.unicode),lead=tokens.findIndex(t=>t!==' ');
+ const wordEnd=lead+label.length;
+ if(lead<0||tokens.slice(lead,wordEnd).join('')!==label)return null;
+ const x=j=>body[4]+adv(tail.slice(0,j),body,q,s);
+ const lo=box.y-body[0]*.22,hi=box.y+body[0]*.92;
+ const start=x(lead)-(label==='Wipers' ? .92 : lead ? .50 : .40),stop=x(wordEnd)+(label==='Wipers' ? .80 : .55);
+ if(start<sup[4]+5.5||stop-start<27||stop-start>58)return null;
+ const tiles=[{rect:[start,lo,stop,hi],bodyRight:stop-.65,
+   paint:label==='ScrubPAD'?'研磨墊':label==='Sponge'?'清潔海綿':'擦拭片',operators:[i+14]}];
+ if(count){
+  const last=tokens.join('').lastIndexOf(' Wipers)');
+  if(last<wordEnd||tokens.slice(last+1,last+7).join('')!=='Wipers')return null;
+  const from=x(last)+.75,end=x(last+7)+.38;
+  if(from<=stop+12||end-from<26||end-from>45||x(last+8)>box.x+box.w+.75)return null;
+  tiles.push({rect:[from,lo,end,hi],bodyRight:end-.65,paint:'片',operators:[i+14]});
+ }else if(stop>box.x+box.w+.85)return null;
+ return {tiles,code:prefix+suffix,baseline:box.y};
 }

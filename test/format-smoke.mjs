@@ -185,7 +185,7 @@ try {
 
    assert.ok(rows.some(x=>x.includes('HT9423')&&x.includes('泡棉防護墊')&&!x.includes('HT4536D-10-1')),
      'Expected first consumable to keep a separate row; actual: '+rows.filter(x=>x.includes('HT9423')).join(' | '));
-   assert.ok(rows.some(x=>x.includes('HT4536D-10-1')&&x.includes('360 號鑽石研磨墊')&&!x.includes('HT9423')),
+   assert.ok(rows.some(x=>x.includes('HT4536D-10-1')&&x.includes('360 Grit 鑽石研磨墊')&&(x.match(/360 Grit/gu)??[]).length===1&&!x.includes('HT9423')),
      'Expected second consumable to keep a separate row; actual: '+rows.filter(x=>x.includes('HT4536D-10-1')).join(' | '));
 
    const cmp=await PDFDocument.load(bytes);

@@ -6,6 +6,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
+import {prepareDisplayNativePageReplacement} from './pdf-native-display-replacement.mjs';
 import {prepareScopedNativePageReplacement} from './pdf-native-scoped-replacement.mjs';
 import {bindScopedSavePage} from './pdf-native-scoped-layout.mjs';
 import {boundedNativeWorkerRequest,boundedScopedSaveWorkerRequest} from './pdf-native-worker-boundary.mjs';
@@ -38,7 +39,8 @@ self.onmessage=async({data,ports})=>{
     data.port instanceof MessagePort&&data.port===ports[0]){
   if(accepted){ports[0].close();return;}
   accepted=true;
-  serveNativeOwnershipChild(ports[0],build,args=>provePdfInkScalePartition({...args,open,createCanvas:makeCanvas},'child'));
+  if(serveNativeOwnershipChild(ports[0],build,(args,note)=>provePdfInkScalePartition({...args,open,createCanvas:makeCanvas},'child',note)))
+   self.postMessage({kind:'native-omission-child-ready',version:build});
   return;
  }
  const hasChild=data?.kind==='review'&&data.renderMode==='standard'&&ports.length===2&&
@@ -73,22 +75,29 @@ self.onmessage=async({data,ports})=>{
    let targets;
    try{
     const page=await (await task.promise).getPage(intent.pageNumber);
-    if(page.rotate||JSON.stringify(page.view)!==JSON.stringify(intent.view))return miss();
+    if(page.rotate!==(intent.displayRotation??0)||JSON.stringify(page.view)!==JSON.stringify(intent.view))return miss();
     scopedStage='source-layout-bind';
-    targets=bindScopedSavePage(intent,(await page.getTextContent()).items);
+    const items=(await page.getTextContent()).items;
+    if(intent.displayRotation===undefined)targets=bindScopedSavePage(intent,items);
+    else{
+     const scoped=intent.rows.filter(r=>r.kind!=='display'),bound=scoped.length?bindScopedSavePage({...intent,rows:scoped},items):[];
+     if(!bound)return miss();let index=0;
+     targets=intent.rows.map(r=>r.kind==='display'?{kind:'display',original:r.original,localized:r.localized,box:r.boxes[0]}:bound[index++]);
+    }
    }finally{await task.destroy();}
    if(!targets)return miss();
-   const result=await prepareScopedNativePageReplacement({source:safe.source,sourceSha:safe.sourceSha,
+   const prepare=intent.displayRotation===undefined?prepareScopedNativePageReplacement:prepareDisplayNativePageReplacement;
+   const result=await prepare({source:safe.source,sourceSha:safe.sourceSha,displayRotation:intent.displayRotation,
     pageNumber:intent.pageNumber,targets,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}});
    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,
-    finalSha:result.binding.sha,pageNumber:intent.pageNumber,scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
+    finalSha:result.binding.sha,pageNumber:intent.pageNumber,...(intent.displayRotation!==undefined?{displayRotation:intent.displayRotation}:{}),scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
   }
   const safe=boundedNativeWorkerRequest(data,build);
   if(!safe||safe.renderMode==='opaque'&&!__NATIVE_PDF_OPAQUE_REVIEW__||await hash(safe.source)!==safe.sourceSha)return miss();
   note?.('request-admitted');
   let fractional;
-  if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build);
+  if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build,{onPhase:note});
   const review=await produceLocalNativeReplacement({...safe,onFractional:r=>{fractional=wireFractionalNativeRegion(r.receipt,r.view);},open:(data,extra={})=>pdfjs.getDocument({...opts,...extra,data}),
    OPS:pdfjs.OPS,createCanvas:makeCanvas,onPhase:note,ownershipChild,opaquePaperReview:safe.renderMode==='opaque'});
   if(!review||review.status!=='isolated-replacement-review-only'||review.binding.sourceSha!==safe.sourceSha||

@@ -78,3 +78,38 @@ test('opaque patch opt-in refuses when backing proof fails and never opens the o
   async writeOpaque(foreground){assert.ok(foreground.rgba.some(v=>v>0));checked++;return null;}});
  assert.equal(output,null);assert.equal(checked,1);assert.equal(pngCalls,0);
 });
+
+test('display-oriented carrier native text is extracted at the rotated source origin only',async()=>{
+ const {appendDisplayScopedPageCarriers}=await import('../src/pdf-native-chinese-carrier.mjs');
+ const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {degrees}=await import('pdf-lib');
+ const pdf=await PDFDocument.create(),p=pdf.addPage([180,300]),font=await pdf.embedFont(StandardFonts.Courier);
+ p.setRotation(degrees(90));p.node.setFontDictionary(N('Courier'),font.ref);
+ p.node.set(N('Contents'),pdf.context.register(pdf.context.flateStream('BT /Courier 12 Tf 0 1 -1 0 90 110 Tm (KEEP) Tj ET')));
+ const visiblePdf=await pdf.save({useObjectStreams:false}),rows=[{box:[78,19,94,107],localized:'中文確認',placement:{x:90,y:20,size:10},measure:()=>1}];
+ const args={visiblePdf,visibleSha:sha(visiblePdf),pageNumber:1,displayRotation:90,rows};
+ const out=await appendDisplayScopedPageCarriers(args);assert.ok(out);
+ assert.equal(await appendDisplayScopedPageCarriers({...args,displayRotation:180}),null);
+ assert.equal(await appendDisplayScopedPageCarriers({...args,rows:[{...rows[0],placement:{x:97,y:20,size:10}}]}),null);
+ const task=getDocument({data:out});try{
+  const page=await(await task.promise).getPage(1),items=(await page.getTextContent()).items;
+  const c=items.find(v=>v.str==='中文確認');assert.ok(c);assert.deepEqual(c.transform.map(x=>Math.round(x)),[0,10,-10,0,90,20]);
+  const keep=items.find(v=>v.str==='KEEP');assert.ok(keep);assert.equal(keep.transform[4],90);assert.equal(keep.transform[5],110);
+ }finally{await task.destroy();}
+});
+
+test('display-native transparent foreground and carrier share exact content, font metrics, anchor and rotation',async t=>{
+ const {paintDisplayNativeCjkCandidate,appendDisplayScopedPageCarriers}=await import('../src/pdf-native-chinese-carrier.mjs');
+ let canvas;try{canvas=await import('@napi-rs/canvas');}catch{t.skip('PDF.js installed without optional native canvas');return;}
+ const {degrees}=await import('pdf-lib'),pdf=await PDFDocument.create(),p=pdf.addPage([180,300]),font=await pdf.embedFont(StandardFonts.Courier);
+ p.setRotation(degrees(90));p.node.setFontDictionary(N('Courier'),font.ref);
+ p.node.set(N('Contents'),pdf.context.register(pdf.context.flateStream('BT /Courier 12 Tf 0 1 -1 0 90 110 Tm (KEEP) Tj ET')));
+ const omissionPdf=await pdf.save({useObjectStreams:false}),localized='中文確認',placement={x:90,y:20,size:12},box=[76,18,95,107];
+ const createCanvas=(w,h)=>{const c=canvas.createCanvas(w,h);c.toBlob=f=>void c.encode('png').then(x=>f(new Blob([x],{type:'image/png'})));return c;};
+ const args={omissionPdf,omissionSha:sha(omissionPdf),pageNumber:1,displayRotation:90,rows:[{box,localized,placement,ink:'#000000',traits:{bold:false,italic:false},createCanvas}]};
+ const proof=await paintDisplayNativeCjkCandidate(args);assert.ok(proof);assert.notEqual(sha(proof.visiblePdf),sha(omissionPdf));
+ assert.equal(proof.rows[0].localized,localized);assert.equal(proof.rows[0].placement.x,placement.x);assert.equal(proof.rows[0].placement.y,placement.y);
+ assert.ok(proof.rows[0].placement.size>=6&&proof.rows[0].placement.size<=12);
+ const final=await appendDisplayScopedPageCarriers({visiblePdf:proof.visiblePdf,visibleSha:sha(proof.visiblePdf),pageNumber:1,displayRotation:90,rows:proof.rows});
+ assert.ok(final);assert.equal(await paintDisplayNativeCjkCandidate({...args,displayRotation:270}),null);
+});

@@ -23,9 +23,22 @@ function publisherGate(workflow){
  const gate=workflow.split(/^  public-publisher-save:\s*$/mu)[1]?.split(/^  offline-regression:\s*$/mu)[0];
  assert.match(shards,/^    needs: bundle$/mu);
  assert.match(shards,/^      fail-fast: false$/mu);
- assert.match(shards,/^        shard: \[core, lam9400, vat\]$/mu);
+ const assignments=[...shards.matchAll(/^          - \{shard: (core|lam9400|vat), runner: ([a-z0-9.-]+)\}$/gmu)].map(match=>match.slice(1));
+ assert.deepEqual(assignments,[['core','macos-26'],['lam9400','ubuntu-24.04'],['vat','macos-26']]);
+ assert.match(shards,/^    runs-on: \$\{\{ matrix\.runner \}\}$/mu);
+ assert.match(shards,/^    timeout-minutes: 28$/mu);
+ assert.match(shards,/^      - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS$/mu);
+ const macSetup=shards.split('      - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS\n')[1]?.split('      - name: Verify this required shard using ordinary Save')[0];
+ assert.match(macSetup,/timeout-minutes: 8[\s\S]*?HOMEBREW_NO_AUTO_UPDATE: '1'[\s\S]*?HOMEBREW_NO_INSTALL_UPGRADE: '1'[\s\S]*?HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'/u);
+ assert.match(macSetup,/test "\$\(uname -m\)" = arm64[\s\S]*?test "\$\(brew --prefix\)" = \/opt\/homebrew[\s\S]*?npx playwright install chromium/u);
+ assert.match(macSetup,/brew,\['deps','--union',\.\.\.roots\][\s\S]*?bottle\?\.stable\?\.files[\s\S]*?candidates\?\.arm64_tahoe\?'arm64_tahoe':'all'[\s\S]*?bottle\.url\.endsWith\('\/blobs\/sha256:'\+bottle\.sha256\)[\s\S]*?missing verified native Tahoe or universal bottle[\s\S]*?return \[name,tag,bottle\.sha256,bottle\.url\][\s\S]*?for\(const tag of \['arm64_tahoe','all'\]\)[\s\S]*?selected\.filter\(entry=>entry\[1\]===tag\)[\s\S]*?brew,\['fetch','--bottle-tag='\+tag,\.\.\.group\][\s\S]*?metadata changed during fetch/u);
+ assert.match(macSetup,/spawn\(brew,\['install',\.\.\.roots\][\s\S]*?process\.hrtime\.bigint\(\)\+360_000_000_000n[\s\S]*?process\.kill\(-child\.pid,'SIGKILL'\)[\s\S]*?setTimeout\(\(\)=>stop\('Homebrew install exceeded six minutes'\),360_000\)/u);
+ assert.match(macSetup,/process\.once\('SIGINT',interrupted\)[\s\S]*?process\.once\('SIGTERM',interrupted\)[\s\S]*?\(pending\+chunk\)\.split[\s\S]*?inspect\(pending\);[\s\S]*?stream\.on\('end',\(\)=>inspect\(pending\)\)[\s\S]*?child\.once\('close',value=>\{closed=true;ok\(value\);\}\)[\s\S]*?clearTimeout\(timer\)[\s\S]*?metadata changed during install/u);
+ assert.doesNotMatch(macSetup,/--build-from-source|--force-bottle|--ignore-dependencies/u);
+ assert.match(macSetup,/test -n "\$\(fc-list ':lang=zh-tw' family\)"[\s\S]*?test "\$\(command -v pdftoppm\)" = '\/opt\/homebrew\/bin\/pdftoppm'[\s\S]*?pdftoppm -v/u);
  assert.match(shards,/name: offline-html\s+path: dist\s+[-] name: Verify the same candidate bundle\s+run: node scripts\/verify-dist\.mjs/u);
  assert.match(shards,/TMPDIR="\$scratch" node test\/public-publisher-save-browser\.mjs "\$PUBLIC_PUBLISHER_SHARD"/u);
+ assert.match(shards,/if \[\[ "\$PUBLIC_PUBLISHER_SHARD" == core \]\]; then\s+TMPDIR="\$scratch" node test\/public-display-native-save-browser\.mjs/u);
  assert.doesNotMatch(shards,/continue-on-error/u);
  assert.match(shards,/tee public-publisher-summary\.log[\s\S]*?printf '%s\\n' "\$GITHUB_SHA" > "\$RUNNER_TEMP\/publisher-receipt\/\$PUBLIC_PUBLISHER_SHARD"[\s\S]*?path: \$\{\{ runner\.temp \}\}\/publisher-receipt\/\$\{\{ matrix\.shard \}\}/u);
  assert.match(gate,/^    name: Authenticated public-source normal Save and independent reopen$/mu);
@@ -55,7 +68,13 @@ test('public publisher shards stay bound to the exact candidate and the original
   for(const state of ['failure','skipped','cancelled',''])assert.equal(check({SHARDS_RESULT:state}),1);
  }finally{rmSync(dir,{recursive:true,force:true});}
  for(const reduced of [
-  original.replace('[core, lam9400, vat]','[core, lam9400]'),
+  original.replace('          - {shard: vat, runner: macos-26}\n',''),
+  original.replace('{shard: vat, runner: macos-26}','{shard: vat, runner: ubuntu-24.04}'),
+  original.replace('{shard: core, runner: macos-26}','{shard: core, runner: ubuntu-24.04}'),
+  original.replace('node test/public-display-native-save-browser.mjs','true'),
+  original.replace('process.kill(-child.pid,\'SIGKILL\')','console.error(\'ignored\')'),
+  original.replace("setTimeout(()=>stop('Homebrew install exceeded six minutes'),360_000)","null"),
+  original.replace("child.once('close',value=>{closed=true;ok(value);})","ok(0)"),
   original.replace('needs: public-publisher-shard','needs: bundle'),
   original.replace('SHARDS_RESULT: \${{ needs.public-publisher-shard.result }}','SHARDS_RESULT: success'),
  ])assert.throws(()=>publisherGate(reduced));

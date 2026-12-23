@@ -1,3 +1,4 @@
+import {isNativeLegacyCountedBomBox} from './pdf-legacy-counted-bom.mjs';
 import {renderDiWaterPlacement} from './cleaning-context.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 // Distinguish table label/value rows from word spacing, and read wide centered text as a paragraph.
@@ -9,6 +10,18 @@ export function isPdfSuperscriptOrdinal(prior,run){
  return /\d$/u.test(prior.str.trim())&&/^(st|nd|rd|th)$/iu.test(run.str.trim())&&rise>1&&rise<=prior.height*.65
   &&gap>=-1.5&&gap<=Math.max(3,prior.height*.35)&&run.height<=prior.height*.9;
 }
+// A raised area/volume exponent belongs to its immediately adjacent
+// printed energy/power density measurement, not a new numeric row.
+export function isPdfRaisedUnitExponent(prior,run){
+ if(!prior||!run||!Array.isArray(prior.transform)||!Array.isArray(run.transform)||prior.transform.length!==6||run.transform.length!==6||
+  ![...prior.transform,...run.transform,prior.width,prior.height,run.width,run.height].every(Number.isFinite)||prior.dir==='rtl'||run.dir==='rtl'||
+  prior.transform[1]!==0||run.transform[1]!==0||prior.transform[0]<=0||run.transform[0]<=0||prior.height<=0||run.height<=0||run.width<=0)return false;
+ const rise=run.transform[5]-prior.transform[5],gap=run.transform[4]-prior.transform[4]-prior.width;
+ return /(?:^|[^A-Za-z0-9])\d+(?:\.\d+)?\s*(?:mJ|J|mW|W)\/(?:cm|mm|m)$/u.test(prior.str?.trim()??'')&&
+  /^[23]$/u.test(run.str?.trim()??'')&&rise>=prior.height*.2&&rise<=prior.height*.65&&gap>=-.5&&gap<=Math.min(1.5,prior.height*.12)&&
+  run.height>=prior.height*.45&&run.height<=prior.height*.8&&run.width<=prior.height*.7;
+}
+export const pdfRaisedUnitExponentText=(prior,run)=>isPdfRaisedUnitExponent(prior,run)?(run.str.trim()==='2'?'²':'³'):null;
 export function hasPdfColumnBreak(prior,run,lineText=prior.str){
  const gap=run.transform[4]-prior.transform[4]-prior.width;
  if(/^fig(?:ure)?s?\.?\s+\d[^:：]{0,28}[:：]\s*$/iu.test(lineText.trim())&&gap<=Math.max(10,prior.height*1.15))return false;
@@ -46,6 +59,12 @@ export function isPdfCaptionContinuation(prior,run){
     /^bench$/iu.test(run.text.trim())&&[prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite)&&
     prior.h>=7&&prior.h<=22&&Math.abs(prior.x-run.x)<=1.2&&Math.abs(prior.h-run.h)<=.8&&
     dy>=prior.h*1.12&&dy<=prior.h*1.34&&run.w>=prior.h*1.7&&run.w<=Math.min(prior.h*4.2,prior.w*.63))return true;
+ // A native short water tail can fall below the general paragraph width
+ // threshold. Bind only the immediately aligned, explicit DI caption.
+ if(/^fig(?:ure)?\.?\s+\d{1,3}[a-z]?\s*:\s*Rinsing UltraSOLV[®™]? Sponge in container of DI$/iu.test(prior.text.trim())&&
+    /^water$/iu.test(run.text.trim())&&[prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite)&&
+    prior.h>=8&&prior.h<=14&&Math.abs(prior.x-run.x)<=.65&&Math.abs(prior.h-run.h)<=.6&&
+    dy>=prior.h*1.12&&dy<=prior.h*1.33&&run.w>=prior.h*2&&run.w<=prior.h*3.6&&run.w<=prior.w*.35)return true;
  return /^fig(?:ure)?s?\.?\s+\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*[:：]$/iu.test(prior.text.trim())
    &&Math.abs(prior.x-run.x)<=8&&Math.abs(prior.h-run.h)<=2.5&&dy>=prior.h*.7&&dy<=prior.h*1.65
    &&/^[A-Za-z][^\n]{4,170}$/u.test(run.text.trim())
@@ -104,6 +123,7 @@ export function isPdfJustifiedWordGap(runs,i,body){
 // Quantity markers alone are not enough to split a normal numbered step.
 const startsParentheticalSkuRow = /^(?:[•●]\s*)?\(\d+\)\s+[A-Z][A-Z\d-]*\d[A-Z\d-]*(?:\s+\p{L}|$)/iu;
 export function canJoinPdfSupplyRows(prior,next){
+ if(isNativeLegacyCountedBomBox(prior)||isNativeLegacyCountedBomBox(next))return false;
  const text=next?.text?.trim()??'';
  if(startsParentheticalSkuRow.test(text))return false;
  // Preserve old explicit bullet boundaries when the part name starts with

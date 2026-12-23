@@ -1,8 +1,9 @@
 import {makeFractionalOpaqueInkReference} from './pdf-native-opaque-paper.mjs';
 import {readLocalNativeFractionalFinal} from './pdf-native-final-review.mjs';
 import {stageFractionalNativeRegion} from './pdf-native-fractional-region.mjs';
-import {projectNativePdfRect} from './pdf-native-paint-oracle.mjs';
+import {projectNativePdfRect,takePreparedNativeReferencePage,releasePreparedNativeReferencePages} from './pdf-native-paint-oracle.mjs';
 import {buildNativeOwnershipPlanes} from './pdf-native-reopen-bridge.mjs';
+import {takeNativeFractionalReferences} from './pdf-native-group-stage.mjs';
 import {rereadNativeOmission} from './pdf-native-browser-readback.mjs';
 import {proveIndependentNativeInkGroup} from './pdf-native-owned-group.mjs';
 
@@ -89,22 +90,11 @@ async function raster({page,frame,createCanvas,signal,onCanvas,full=false}){
  }
 }
 
-async function openPlane({bytes,input,expected,compareFull=false,fullAuthority=false,fullOnMismatch=false}){
- const {open,pageNumber,pageCount,scope,signal}=input;
- if(!pdf(bytes)||signal?.aborted)return null;
- let task,page,destroyed=false;
- const dispose=async()=>{
-  if(destroyed||!task)return;
-  destroyed=true;try{await task.destroy();}catch{}
- };
- const cancel=()=>{void dispose();};
- signal?.addEventListener('abort',cancel,{once:true});
+// A prepared page is still independently rendered on this exact fractional
+// viewport; the parsed page is reused, never any output pixels or prior proof.
+async function renderFractionalPage({page,input,expected,compareFull=false,fullAuthority=false,fullOnMismatch=false}){
+ const {scope,signal}=input;if(signal?.aborted)return null;
  try{
-  task=open(bytes.slice());
-  if(signal?.aborted){cancel();return null;}
-  const doc=await task.promise;
-  if(doc.numPages!==pageCount||signal?.aborted)return null;
-  page=await doc.getPage(pageNumber);
   const frame=describe(page,scope);
   if(!frame||expected&&(!equal(frame.viewport.transform,expected.viewport.transform)||
      !equal(frame.crop,expected.crop)||frame.width!==expected.width||frame.height!==expected.height))return null;
@@ -136,6 +126,26 @@ async function openPlane({bytes,input,expected,compareFull=false,fullAuthority=f
    }
   }
   return {frame,rgba,authoritative:compareFull?ref:null};
+ }catch{return null;}
+}
+
+async function openPlane({bytes,input,expected,compareFull=false,fullAuthority=false,fullOnMismatch=false}){
+ const {open,pageNumber,pageCount,scope,signal}=input;
+ if(!pdf(bytes)||signal?.aborted)return null;
+ let task,page,destroyed=false;
+ const dispose=async()=>{
+  if(destroyed||!task)return;
+  destroyed=true;try{await task.destroy();}catch{}
+ };
+ const cancel=()=>{void dispose();};
+ signal?.addEventListener('abort',cancel,{once:true});
+ try{
+  task=open(bytes.slice());
+  if(signal?.aborted){cancel();return null;}
+  const doc=await task.promise;
+  if(doc.numPages!==pageCount||signal?.aborted)return null;
+  page=await doc.getPage(pageNumber);
+  return await renderFractionalPage({page,input,expected,compareFull,fullAuthority,fullOnMismatch});
  }catch{return null;}
  finally{signal?.removeEventListener('abort',cancel);try{page?.cleanup?.();}finally{await dispose();}}
 }
@@ -193,25 +203,34 @@ export async function reopenFractionalNativeOwnership({source,profile,omission,p
  if(!original||input.signal?.aborted)return null;
  const fromNative=await rereadNativeOmission({sourcePdf:originalBytes,draftPdf:omittedBytes,plan:frozenPlan,open:input.open,signal:input.signal});
  if(fromNative?.oldOwnedTextAbsent!==true||fromNative.foreignGeometryExact!==true||input.signal?.aborted)return null;
- const variants=await buildNativeOwnershipPlanes({source:originalBytes,profile:intent,binding:key});
+ const references=witness?await takeNativeFractionalReferences(omission,{profile:intent,binding:key,signal:input.signal,open:input.open,createCanvas:input.createCanvas}):null;
+ if(references)try{opts.onPhase?.('fractional-reference-bytes-reused');}catch{}
+ const variants=references??await buildNativeOwnershipPlanes({source:originalBytes,profile:intent,binding:key});
+ const prepared=references?.prepared;
+ const phase=name=>{try{opts.onPhase?.(name);}catch{}};
+ try{
  if(!variants||input.signal?.aborted)return null;
- const layers=[];
- for(const bytes of [variants.owned,omittedBytes,variants.retained]){
+ const layers=[];let preparedCount=0;
+ for(const [role,bytes] of [['owned',variants.owned],['omitted',omittedBytes],['retained',variants.retained]]){
   // Once short sampling is not equivalent, every independent ownership
   // layer uses the actual whole viewport. Unlike the source crop, those
   // layers have not been rendered yet, so no short work is repeated.
-  const layer=await openPlane({bytes,input,expected:original.frame,
-   compareFull:compareAllFull===true,fullAuthority:original.usedFullAuthority===true});
+  const bound=prepared?await takePreparedNativeReferencePage(prepared,{...input,role,bytes,binding:key}):null;
+  const options={input,expected:original.frame,compareFull:compareAllFull===true,fullAuthority:!!bound||original.usedFullAuthority===true};
+  if(input.signal?.aborted)return null;
+  const layer=bound?await renderFractionalPage({page:bound.page,...options}):await openPlane({bytes,...options});
   if(!layer||input.signal?.aborted)return null;
-  layers.push(layer.rgba);
+  if(bound)preparedCount++;phase('fractional-'+role+'-rendered');layers.push(layer.rgba);
  }
  const [x,y,r,b]=original.frame.crop,w=r-x,h=b-y;
  const read=rgba=>(l,t,r,b)=>l===0&&r===w?rgba.subarray(t*w*4,(t+b)*w*4):null;
  const [o,own,removed,retain]=[original.rgba,...layers];
  const verified=proveIndependentNativeInkGroup({width:w,height:h,group:[0,0,w,h],original:read(o),owned:read(own),omitted:read(removed),retained:read(retain)});
  if(!verified||input.signal?.aborted)return null;
+ if(preparedCount===3)phase('fractional-prepared-reference-pages-reused');phase('fractional-ownership-proved');
  return {scale:original.frame.scale,transform:original.frame.viewport.transform.slice(),crop:original.frame.crop.slice(),
   original:o,owned:own,omitted:removed,retained:retain,proof:verified,host:original.authoritative};
+ }finally{if(prepared)await releasePreparedNativeReferencePages(prepared);}
 }
 
 // Deliberately not connected to preview or Save. Every crop is from an
@@ -224,17 +243,21 @@ export async function stageFractionalNativePreview({source,profile,omission,plan
  input.scope=intent.receipt.sourceRect;
  const final=readLocalNativeFractionalFinal(review,{sourceSha:intent.sourceSha,pageNumber:input.pageNumber,pageCount:input.pageCount,scope:input.scope});
  if(!final||await digest(final.bytes)!==final.finalSha||input.signal?.aborted)return null;
+ const phase=name=>{try{opts.onPhase?.(name);}catch{}};
  const ownership=await reopenFractionalNativeOwnership({source,profile:intent,omission,plan,...opts});
  if(!ownership||input.signal?.aborted)return null;
  const reopened=await openPlane({bytes:final.bytes,input,fullAuthority:true});
  if(!reopened||input.signal?.aborted||!equal(reopened.frame.crop,ownership.crop)||
     !equal(reopened.frame.viewport.transform,ownership.transform))return null;
+ phase('fractional-final-reopened');
  const {viewport,width,height,crop}=reopened.frame;
  const ink=await makeFractionalOpaqueInkReference({receipt:paper,sourceSha:intent.sourceSha,omissionSha:omission.binding.draftSha,
   pageNumber:input.pageNumber,viewBox:viewport.viewBox,signal:input.signal});
  if(!ink||input.signal?.aborted)return null;
+ phase('fractional-ink-reference-built');
  const fresh=await openPlane({bytes:ink.bytes,input:{...input,pageNumber:1,pageCount:1},expected:reopened.frame,fullAuthority:true});
  if(!fresh||input.signal?.aborted)return null;
+ phase('fractional-fresh-ink-rendered');
  const patchRect=projectNativePdfRect(viewport,ink.rect,width,height);
  const identity=Object.freeze({sourceSha:intent.sourceSha,finalSha:final.finalSha,page:input.pageNumber,width,height,transform:ownership.transform});
  const receipt=stageFractionalNativeRegion({identity,scope:crop,patchRect,host:ownership.host,original:ownership.original,

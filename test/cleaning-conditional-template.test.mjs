@@ -26,10 +26,10 @@ test('do not drop a changed grit, location, fluid instruction, or unrelated tool
 
 test('paired finishing tools and fully wet microfiber retain their exact roles',()=>{
  const paired='Using HT5790S MiraWIPES and HT1511FC MiraSWABS during the final wipe step is critical for effectively removing particles.';
- assert.match(readVerifiedCleaningClause(paired),/HT5790S.*擦拭布搭配 HT1511FC.*拭子.*微粒/u);
+ assert.match(readVerifiedCleaningClause(paired),/HT5790S.*高纖無塵布搭配 HT1511FC.*拭子.*微粒/u);
  assert.equal(readVerifiedCleaningClause(paired.replace('HT1511FC','HT1732')),null);
  const wet='The microfiber characteristic of MiraWIPE will appear not to absorb DI water. DI water must be worked into the tight microfiber in order to saturate it. This characteristic is what makes MiraWIPE more effective in removing particles.';
- assert.match(readVerifiedCleaningClause(wet),/看起來不太吸去離子水.*直到整塊擦拭布浸透.*去除微粒/u);
+ assert.match(readVerifiedCleaningClause(wet),/看起來不太吸去離子水.*直到整塊布完全浸透.*去除微粒/u);
  assert.equal(readVerifiedCleaningClause(wet.replace('DI water must','IPA must')),null);
  assert.equal(readVerifiedCleaningClause(wet.replace('in order to saturate it','without saturating it')),null);
 });
@@ -47,7 +47,7 @@ test('the final wipe templates keep the saturated tool and surface separate',()=
 
 test('paired wiper and swab explanation identifies the swab without adding a new operation',()=>{
  const x='Important to use MiraWIPES along with the MiraSWABS as the swabs will pull loose deposition out on top of the heater assembly.';
- assert.match(readVerifiedCleaningClause(x),/擦拭布.*拭子搭配使用。拭子會把鬆動的沉積物帶到加熱器總成上方。$/u);
+ assert.match(readVerifiedCleaningClause(x),/高纖無塵布.*拭子搭配使用。拭子會把鬆動的沉積物帶到加熱器總成上方。$/u);
  assert.equal(readVerifiedCleaningClause(x.replace('as the swabs','as the wipes')),null);
 });
 

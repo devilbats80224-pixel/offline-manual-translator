@@ -48,3 +48,36 @@ test('a single exact renderer-owned show can cross two source streams without to
  assert.equal(proof.binding.operators,1);
  assert.equal(proof.binding.changedStreams,2);
 });
+
+test('display-bound rotated native row removal preserves next same-baseline glyph and other page',async()=>{
+ const {prepareDisplayBoundPageOmission}=await import('../src/pdf-native-scoped-omission.mjs');
+ const {degrees}=await import('pdf-lib');
+ const doc=await PDFDocument.create(),p=doc.addPage([180,300]),s=doc.addPage([300,180]),font=await doc.embedFont(StandardFonts.Courier);
+ p.setRotation(degrees(90));p.node.setFontDictionary(N('Courier'),font.ref);s.node.setFontDictionary(N('Courier'),font.ref);
+ p.node.set(N('Contents'),doc.context.register(doc.context.flateStream('BT /Courier 12 Tf 0 1 -1 0 90 20 Tm (REPLACE THIS) Tj ( KEEP) Tj ET')));
+ s.node.set(N('Contents'),doc.context.register(doc.context.flateStream('BT /Courier 12 Tf 1 0 0 1 20 80 Tm (SIBLING) Tj ET')));
+ const source=await doc.save({useObjectStreams:false});
+ assert.equal(await prepareSourceBoundTextOmission({source,open,OPS,pageNumber:1,scope:[78,19,94,107],original:'REPLACE THIS'}),null);
+ const result=await prepareDisplayBoundPageOmission({source,open,OPS,pageNumber:1,displayRotation:90,targets:[{scope:[78,19,94,107],original:'REPLACE THIS'}]});
+ assert.ok(result);assert.equal(result.binding.operators,1);assert.equal(result.binding.displayRotation,90);
+ const job=open(result.bytes);try{
+  const out=await job.promise,page=await out.getPage(1),txt=await page.getTextContent();
+  assert.equal(page.rotate,90);assert.equal(txt.items.some(x=>x.str.includes('REPLACE')),false);
+  assert.ok(txt.items.some(x=>x.str.trim()==='KEEP'&&x.transform[5]>106));
+  assert.equal((await (await out.getPage(2)).getTextContent()).items[0].str,'SIBLING');
+ }finally{await job.destroy();}
+});
+test('display row selection excludes trailing blank width but numeric omission keeps entire original advance',async()=>{
+ const {prepareDisplayBoundPageOmission}=await import('../src/pdf-native-scoped-omission.mjs');
+ const {degrees}=await import('pdf-lib');
+ const doc=await PDFDocument.create(),p=doc.addPage([180,300]),font=await doc.embedFont(StandardFonts.Courier);
+ p.setRotation(degrees(90));p.node.setFontDictionary(N('Courier'),font.ref);
+ p.node.set(N('Contents'),doc.context.register(doc.context.flateStream('BT /Courier 12 Tf 0 1 -1 0 90 20 Tm (REPLACE THIS ) Tj (KEEP) Tj ET')));
+ const source=await doc.save({useObjectStreams:false});
+ const result=await prepareDisplayBoundPageOmission({source,open,OPS,pageNumber:1,displayRotation:90,targets:[{scope:[78,19,94,107],original:'REPLACE THIS'}]});
+ assert.ok(result);const job=open(result.bytes);try{
+  const txt=await (await(await job.promise).getPage(1)).getTextContent();
+  assert.equal(txt.items.some(v=>v.str.includes('REPLACE')),false);
+  assert.ok(txt.items.some(v=>v.str==='KEEP'&&v.transform[5]>113));
+ }finally{await job.destroy();}
+});

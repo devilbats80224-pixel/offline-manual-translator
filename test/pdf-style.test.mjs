@@ -407,3 +407,16 @@ test('line-leading caption SKU binds to its same-caption prior line, not another
  for(const p of [undefined,{...prev,y:210},{...prev,x:175},{...prev,text:'Applying IPA to'}])
   assert.equal(pdfCaptionSkuDialect(list,ops,run,choice,source,translation,p),null);
 });
+
+test('plain DI rinse instructions preserve emphasis on the isolated rinse action only in the exact reading',()=>{
+ const normal={bold:false},bold={bold:true};
+ const source='Unload UltraSOLV® as much as possible by placing it in container of DI water and RINSE-OUT thoroughly (See Fig 8 & 9)';
+ const runs=[{text:'Unload UltraSOLV',...normal},{text:'as much as possible by placing it in container of DI water and',...normal},{text:'RINSE-OUT',...bold},{text:'thoroughly (See Fig 8 & 9)',...normal}];
+ const text='將 UltraSOLV® 放入盛有去離子水的容器中徹底沖洗，盡量洗掉沉積物（見圖 8、9）。';
+ assert.deepEqual(pdfEmphasisPlan(runs,text,{source})?.spans,[{target:'沖洗',bold:true,italic:false}]);
+ for(const [en,zh,actual] of [[source.replace('DI water','IPA'),text,runs],
+  [source,text.replace('8、9','8、10'),runs],
+  [source,text,[...runs,{text:'RINSE-OUT',...bold}]],
+  [source,text,runs.map(r=>r.bold?{...r,text:'RINSE-OUT thoroughly'}:r)]])
+   assert.equal(pdfEmphasisPlan(actual,zh,{source:en}),null);
+});

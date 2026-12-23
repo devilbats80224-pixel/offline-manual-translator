@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readMeasuredConsumablePack} from '../src/measured-consumable-pack.mjs';
+import {readApprovedDomainRelation,refreshApprovedDomainReading} from '../src/approved-domain-relations.mjs';
+import {readSupplyLabel} from '../src/supply-labels.mjs';
+import {scopedNativeApprovedReading,readScopedNativePlan} from '../src/pdf-native-scoped-literals.mjs';
+import {planScopedSavePages} from '../src/pdf-native-scoped-layout.mjs';
+import {renderText,verifySavedProcedure,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+const rows=[['• (2) HT5790S-5 MiraWIPE® Wipers (10pc)','• (2) HT5790S-5 高纖無塵布（MiraWIPE®） (10pc)'],['• (2) HT1501FC-5 MiraSWAB® Swabs (10pc)','• (2) HT1501FC-5 超細纖維無塵清潔棉棒（MiraSWAB®） (10pc)']];
+test('actual DPS material rows agree on one typed body/cache/native canonical role with exact count, SKU and package',async()=>{
+ const terms=parseGlossary(defaultTerms('fab')),options={maintenanceContext:true,nativePageLines:rows.map(r=>r[0])};
+ const units=[];
+ for(const [i,[source,target]] of rows.entries()){
+  assert.equal(readMeasuredConsumablePack(source),target);assert.equal(readSupplyLabel(source),target);assert.equal(readApprovedDomainRelation(source,options.nativePageLines),target);
+  const r=await renderText(source,terms,()=>assert.fail('measured role is verified directly'),options);assert.equal(r.text,target);
+  assert.equal(await verifySavedProcedure(source,target,terms,options),true);
+  assert.equal(refreshApprovedDomainReading(source,'stale old display ordering',options.nativePageLines),target);
+  const plan=readScopedNativePlan({kind:'material',source,localized:r.text});assert.ok(plan);assert.equal(plan.literals.count,'(2)');assert.equal(plan.literals.pack,'(10pc)');assert.match(plan.literals.sku,/^HT/);
+  const compact=scopedNativeApprovedReading(source,{compact:true});assert.ok(compact);assert.match(compact.target,/高纖無塵布|超細纖維無塵清潔棉棒/u);
+  units.push({orig:source,tr:r.text,boxes:[{x:20,y:50+i*20,w:300,h:12}]});
+ }
+ const diagnostics={approved:0,matched:0},plans=planScopedSavePages([{p:1,view:{rotation:0,viewBox:[0,0,440,260]},units}],diagnostics);
+ assert.equal(diagnostics.approved,2);assert.equal(diagnostics.matched,2);assert.equal(plans.length,1);assert.equal(plans[0].rows.length,2);
+});
+test('shared measured pack grammar retains fractional inch and rejects mismatched family, package or extra role',()=>{
+ const source='• (3) HT1511FC-5 4” MiraSWAB® Swabs (10pc)';const r=readMeasuredConsumablePack(source);
+ assert.equal(r,'• (3) HT1511FC-5 4” 超細纖維無塵清潔棉棒（MiraSWAB®） (10pc)');
+ assert.ok(readScopedNativePlan({kind:'material',source,localized:r}));
+ for(const wrong of [source.replace('4”','5”'),source.replace('Swabs','Wipers'),source+' with unrelated tool',source.replace('MiraSWAB','MiraWIPE')]){
+  if(wrong.includes('5”'))assert.equal(readScopedNativePlan({kind:'material',source,localized:readMeasuredConsumablePack(wrong)}),null);
+  else assert.equal(readMeasuredConsumablePack(wrong),null);
+ }
+});

@@ -13,7 +13,7 @@ const opaque=word=>((word&alphaWord)>>>0)===alphaWord;
 // Exact transitive notation: where the retained/visual image has been
 // independently compared to the original, storing its exterior again is
 // unnecessary. Every participating PDF still paints its own entire viewport.
-export async function captureNativeTransitiveScale({planes,width,height,group,mode,scale,binding,open,createCanvas,signal,sourceCache}={}){
+export async function captureNativeTransitiveScale({planes,width,height,group,mode,scale,binding,open,createCanvas,signal,sourceCache,deferPageCleanup=false}={}){
  const ownership=mode==='ownership',number=ownership?4:mode==='final'?3:0;
  if(!binding||!Object.isFrozen(binding)||![1,1.8,2.7,4,5].includes(scale)||!Array.isArray(planes)||planes.length!==number||!range(width,1,4096)||!range(height,1,4096)||
     width*height>13_000_000||!hasRoi(group,width,height)||typeof createCanvas!=='function'||signal?.aborted||
@@ -55,16 +55,24 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    if(signal?.aborted||closed)return false;
    const context=canvas.getContext('2d',{willReadFrequently:true});
    if(!context)return false;
-   for(let y=0;y<height;y+=rows){
+   // Retain the exact 32-row archive/compare geometry. Group readback
+   // calls only within the existing worst-case 4096×32×4 transient cap.
+   const readRows=Math.min(128,Math.max(rows,Math.floor(4096*rows/width/rows)*rows));
+   for(let y=0;y<height;y+=readRows){
     if(signal?.aborted||closed)return false;
-    const h=Math.min(rows,height-y),roi=context.getImageData(0,y,width,h).data;
-    if(!bytes(roi,width*h*4)||!visit(roi,y,h))return false;
+    const h=Math.min(readRows,height-y),rgba=context.getImageData(0,y,width,h).data;
+    if(!bytes(rgba,width*h*4))return false;
+    for(let j=0;j<h;j+=rows){
+     if(signal?.aborted||closed)return false;
+     const n=Math.min(rows,h-j),roi=rgba.subarray(j*width*4,(j+n)*width*4);
+     if(!visit(roi,y+j,n))return false;
+    }
    }
    return true;
   }finally{
    active=undefined;
    if(canvas){canvas.width=canvas.height=1;live--;}
-   page.cleanup?.();
+   if(!deferPageCleanup)page.cleanup?.();
   }
  }
  // Keep for narrow proof consumers as well as full-width comparison. The
@@ -160,7 +168,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   }
   if(signal?.aborted||closed)return null;
   done=true;
-  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes}),
+  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,borrowedSourceBaseline:Boolean(borrowed)}),
    close(keepSource=false){close(keepSource===true&&ownership&&!signal?.aborted);signal?.removeEventListener('abort',cancel);}});
   proofs.set(capture,{mode,width,height,scale,binding,group:group.slice(),proof,active:()=>!closed&&!signal?.aborted});
   return capture;

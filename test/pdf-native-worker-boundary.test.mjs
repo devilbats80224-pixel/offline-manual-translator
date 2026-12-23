@@ -234,3 +234,106 @@ test('an expired or errored prepared worker never receives source and ordinary w
   assert.deepEqual(workers.map(w=>[w.ended,w.posted]),[[true,false],[true,false],[true,true]]);
  }finally{c.discardPrepared();}
 });
+
+test('verified-ready refresh retains exactly one byte-free worker through the extended idle window',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ let starts=0,kills=0,posts=0;const c=createNativePdfWorkerClient({version,prepareFor:15_000,
+  start(){starts++;return {terminate(){kills++;},postMessage(){posts++;}};}});
+ assert.equal(c.prepare(),true);
+ t.mock.timers.tick(12_000);
+ assert.equal(c.prepare(true),true);
+ t.mock.timers.tick(4_000);
+ assert.deepEqual([starts,kills,posts],[1,0,0]);
+ c.discardPrepared();
+ t.mock.timers.tick(15_000);
+ assert.deepEqual([starts,kills,posts],[1,1,0]);
+});
+
+test('only the selected non-canceled document can prepare, including while another source finishes opening',async()=>{
+ const {bindNativeWorkerPreparation}=await import('../src/pdf-native-browser-worker-client.mjs');
+ const first={},second={};let selected=first,canceled=false,posts=0;const offers=[];
+ const producer=()=>{posts++;};producer.prepare=renew=>{offers.push(renew);return true;};
+ const forJob=j=>bindNativeWorkerPreparation(producer,()=>selected===j&&!canceled);
+ const a=forJob(first),b=forJob(second);
+ assert.equal(b.prepare(false),false);
+ assert.equal(a.prepare(false),true); // selected source loading
+ selected=second;
+ assert.equal(a.prepare(false),false); // old source completes opening
+ assert.equal(a.prepare(true),false); // old async ready/restore callback
+ assert.equal(b.prepare(true),true); // common auto/manual ready callback
+ canceled=true;
+ assert.equal(b.prepare(true),false);
+ assert.deepEqual(offers,[false,true]);assert.equal(posts,0);
+});
+
+test('initial selection is synchronized before parsing and does not discard its own idle Worker',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const addOne=app.slice(app.indexOf('async function addOne('));
+ assert.ok(/if\(!current\)\{current=j;syncNativeSelection\(current\);\}[\s\S]+?j\.doc=await openLayout\(/u.test(addOne),'initial selection must be committed before asynchronous layout admission');
+ const {createNativeWorkerSelectionTracker,bindNativeWorkerPreparation}=await import('../src/pdf-native-browser-worker-client.mjs');
+ let births=0,kills=0;const first={},second={};let selected=first;const transitions=[];
+ const worker=createNativePdfWorkerClient({version,prepareFor:15000,start(){births++;return {terminate(){kills++;}};}});
+ const transition=createNativeWorkerSelectionTracker((previous,next)=>{transitions.push([previous,next]);worker.discardPrepared();});
+ const prepare=id=>bindNativeWorkerPreparation(worker,()=>selected===id);
+ transition(first);
+ assert.equal(prepare(first).prepare(false),true);
+ transition(first); // usual post-open redraw even though first previously had no doc
+ assert.deepEqual([births,kills],[1,0]);
+ selected=second;transition(second);
+ assert.deepEqual([births,kills],[1,1]);
+ assert.equal(prepare(first).prepare(false),false);
+ assert.equal(prepare(second).prepare(false),true);
+ transition(second);
+ assert.deepEqual([births,kills],[2,1]);
+ selected=null;transition(null);
+ assert.deepEqual([births,kills],[2,2]);
+ assert.deepEqual(transitions,[[null,first],[first,second],[second,null]]);
+});
+
+test('first selected body slice renews an idle native Worker before a delayed preview without restarting it',async t=>{
+ const {scheduleNativeWorkerBodyWarm}=await import('../src/pdf-native-browser-worker-client.mjs');
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const mode of ['active','switch','aborted','fast']){
+  let births=0,kills=0,posts=0,epoch=0;const abort=new AbortController();
+  const worker=createNativePdfWorkerClient({version,prepareFor:15_000,start(){
+   births++;return {terminate(){kills++;},postMessage(){posts++;}};
+  }});
+  try{
+   assert.equal(worker.prepare(),true);
+   const stop=scheduleNativeWorkerBodyWarm({renew:()=>worker.prepare(true),isActive:()=>epoch===0,signal:abort.signal});
+   t.mock.timers.tick(5000);
+   if(mode==='switch'){epoch++;worker.discardPrepared();}
+   if(mode==='aborted')abort.abort();
+   if(mode==='fast')stop();
+   t.mock.timers.tick(3000);
+   t.mock.timers.tick(13_000);
+   assert.equal(births,1);
+   assert.equal(kills,mode==='active'?0:1,mode);
+   assert.equal(posts,0,'idle warm sends no source request');
+  }finally{worker.discardPrepared();}
+ }
+});
+
+test('three-core desktop policy admits only an adequately resourced scoped-native review',async()=>{
+ const {allowsNativePdfWorkerCores}=await import('../src/pdf-native-browser-worker-client.mjs');
+ const desktop={cores:3,memory:8,fine:true,mobile:false,scoped:true};
+ assert.equal(allowsNativePdfWorkerCores(desktop),true);
+ for(const change of [{cores:2},{memory:4},{memory:undefined},{fine:false},{mobile:true},{scoped:false}])
+  assert.equal(allowsNativePdfWorkerCores({...desktop,...change}),false);
+ assert.equal(allowsNativePdfWorkerCores({...desktop,cores:4,scoped:false}),true);
+});
+
+test('display-worker request admits all exact row slots through existing native source bound, rejects malformed mixed mode',async()=>{
+ const {boundedScopedSaveWorkerRequest}=await import('../src/pdf-native-worker-boundary.mjs');
+ const rows=Array.from({length:193},(_,rowIndex)=>({kind:'display',rowIndex,original:`Fig ${rowIndex+1}: Dampened 280 grit diamond ScrubPAD`,localized:`圖 ${rowIndex+1}：已沾濕的 280 grit 鑽石研磨墊（diamond ScrubPAD）。`,current:`圖 ${rowIndex+1}：已沾濕的 280 grit 鑽石研磨墊（diamond ScrubPAD）。`,boxes:[{x:20,y:50+rowIndex,w:300,h:11}]}));
+ const make=(n,rotation=0)=>({source:bytes,sourceSha:sha(bytes),scopedPage:{pageNumber:1,displayRotation:rotation,view:[0,0,440,720],rows:rows.slice(0,n)}});
+ assert.equal(boundedScopedSaveWorkerRequest(make(33),version).scopedPage.rows.length,33);
+ assert.equal(boundedScopedSaveWorkerRequest(make(192,90),version).scopedPage.rows.length,192);
+ assert.equal(boundedScopedSaveWorkerRequest(make(193),version),null);
+ const typed={kind:'caption',rowIndex:194,original:'Fig 6: Dampened 280 grit diamond ScrubPAD',localized:rows[5].localized,current:rows[5].localized,boxes:[{x:20,y:80,w:250,h:10}]};
+ const mixed=make(1);mixed.scopedPage.rows.push(typed);
+ assert.ok(boundedScopedSaveWorkerRequest(mixed,version));
+ mixed.scopedPage.displayRotation=90;assert.equal(boundedScopedSaveWorkerRequest(mixed,version),null);
+ const old=make(5);delete old.scopedPage.displayRotation;assert.equal(boundedScopedSaveWorkerRequest(old,version),null);
+});

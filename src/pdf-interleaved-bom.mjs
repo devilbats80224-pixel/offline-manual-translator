@@ -3,7 +3,7 @@
 const matrixIsFlat=m=>m?.length===6&&m[0]>0&&m[3]>0&&!m[1]&&!m[2]&&[...m].every(Number.isFinite);
 const same=(a,b,tol=.15)=>Math.abs(a-b)<=tol;
 
-export function nativeRepeatedBomGlyphs({fnArray,argsArray},ops){
+export function nativeRepeatedBomGlyphs({fnArray,argsArray},ops,{allowHyphen=false}={}){
  const seen=new Map(),stack=[];
  let state={flat:true,font:null,fontsize:0,hscale:100,visible:true,opaque:true},position=null;
  for(let i=0;i<fnArray.length;i++){
@@ -28,7 +28,7 @@ export function nativeRepeatedBomGlyphs({fnArray,argsArray},ops){
   if(fn===ops.setTextMatrix){position=matrixIsFlat(m)&&state.flat&&state.visible&&state.opaque&&state.font&&state.fontsize>0&&Number.isFinite(state.hscale)&&state.hscale>0?m:null;continue;}
   if(fn!==ops.showText){position=null;continue;}
   const glyph=position&&m?.[0];
-  if(glyph&&/^[A-Z0-9]$/iu.test(glyph.unicode??'')&&glyph.width>0){
+  if(glyph&&(/^[A-Z0-9]$/iu.test(glyph.unicode??'')||allowHyphen===true&&glyph.unicode==='-')&&glyph.width>0){
    const [sx,,,sy,x,y]=position;
    const scaleX=sx*state.fontsize*state.hscale/100,scaleY=sy*state.fontsize;
    const key=JSON.stringify([state.font,glyph.unicode,glyph.width,scaleX,scaleY]);
@@ -115,7 +115,7 @@ export function planRecoveredBomPaint(box,source,translation,items){
     !proof?.duplicateOperators?.every(x=>x.length>=2))return null;
  const zh={ScrubPAD:'研磨墊',ScrubBELT:'研磨帶',ScrubDISK:'研磨盤'}[m[4]];
  const name=m[4]+m[5],head='• ('+m[1]+') '+m[2]+' '+m[3]+' ';
- if(translation!==head+'號鑽石'+zh+'（Diamond '+name+'）')return null;
+ if(translation!==head+'Grit 鑽石'+zh+'（Diamond '+name+'）')return null;
  const owned=new Set(proof.sourceItemIndices);
  if(owned.size!==proof.sourceItemIndices.length)return null;
  const parts=[...owned].map(i=>items[i]);
@@ -154,7 +154,7 @@ export function planRecoveredBomPaint(box,source,translation,items){
   const w=isolated?.width??r.width;
   return blocks.some(b=>intersects(b,[x-.2,y-h*.22,x+w+.2,y+h*.90]));
  }))return null;
- return {body,cap,tail:'號鑽石'+zh+'（'+name+'）'};
+ return {body,cap,tail:'Grit 鑽石'+zh+'（'+name+'）'};
 }
 
 export function verifyBomPaintPixels(normal,clean,w,h,blocks){

@@ -1,3 +1,4 @@
+import {cassetteRelation} from './approved-domain-relations.mjs';
 // Explicitly verified equipment nouns/phrases, not a promotion of the
 // starter glossary as a whole. Do not change action, modality or quantities.
 export const verifiedLexicalLabels=Object.freeze([
@@ -40,7 +41,11 @@ export function exactVerifiedEquipmentLabel(source,terms,nativePageLines){
  const evidence=(Array.isArray(nativePageLines)?nativePageLines:[]).filter(x=>typeof x==='string').join(' ');
  if(entry[2]==='profiler-control-context'&&!inProfileAnalysisPanel(nativePageLines))return null;
  if(entry[2]==='chamber-context'&&!industrialChamber.test(evidence))return null;
- if(entry[2]==='carrier-context'&&(!carrierPronoun.test(evidence)||/\b(?:video|audio|tape) cassette\b/iu.test(evidence)))return null;
+ if(entry[2]==='carrier-context'){
+  const relation=cassetteRelation(source,nativePageLines);
+  if(!relation||(!carrierPronoun.test(evidence)&&relation!=='光罩匣'))return null;
+  if(relation==='光罩匣')return relation+'（'+raw+'）'+(punct?'：':'');
+ }
  const chosen=terms.get(key);
  const carrier=entry[2].startsWith('carrier');
  const zh=(terms.userKeys?.has(key)&&chosen)||(carrier&&/^(?:晶圓盒|晶圓匣)$/u.test(chosen??'')?chosen:entry[1]);

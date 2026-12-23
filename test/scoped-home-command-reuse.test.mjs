@@ -22,7 +22,8 @@ test('native scoped Home role can be verified and learned offline, across raw do
  }
 });
 test('scope, ambiguity, changed conditions and missing or inverted warnings cannot pass the closed role',async()=>{
- for(const [source,scope] of [[native,pecvd],[native,null],[native.replace('Keep clear','Stay close'),teos],
+ for(const scope of [pecvd,null]){const draft=await candidate(native,scope);assert.notEqual(draft.text,axis);assert.equal(draft.review,true);assert.equal(draft.caution,true);assert.notEqual(draft.verifiedProcedure,true);assert.equal(await verifySavedProcedure(native,draft.text,terms,{documentScope:scope}),false);assert.equal(await verifySavedProcedure(native,axis,terms,{documentScope:scope}),false);}
+ for(const [source,scope] of [[native.replace('Keep clear','Stay close'),teos],
   [native.replace('as it moves','before it stops'),teos],[native.split('. Keep')[0]+'.',teos],
   ['Press the Home button.',teos],[web.replace('main menu','axis control'),teos]]){
   await assert.rejects(candidate(source,scope),/unexpected model call/u);

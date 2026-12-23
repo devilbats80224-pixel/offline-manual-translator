@@ -8,6 +8,9 @@ import {PDFDict,PDFDocument,PDFName,StandardFonts} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {openAdvanced} from './open-advanced.mjs';
 const mode=process.argv[2]??'desktop', isIos=mode==='ios-webkit';
+const axis='4.3.7 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.';
+const staleAxis='4.3.7 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
+const foreignAxis='4.3.7 選取所有機器人軸歸原點（Home all Robot Axes）並確認。晶圓搬送機構移動時，請遠離。';
 const server=createServer((q,r)=>{
  if(q.method!=='GET'||q.url!=='/')return r.writeHead(404).end();
  r.writeHead(200,{'content-type':'text/html;charset=utf-8','cache-control':'no-store'});
@@ -31,6 +34,7 @@ try {
   if(i===0){
    page.drawText('LAM 2300 EXELAN GRAPHITE ELECTRODE PM PROCEDURE:',{x:25,y:255,size:10,font});
    page.drawText('Vacuum chamber door cleaning procedure:',{x:25,y:215,size:10,font});
+   page.drawText(axis,{x:25,y:175,size:8,font});page.drawText(axis,{x:25,y:140,size:8,font});
   }else if(i===2){
    page.drawText('AB-12345',{x:25,y:230,size:14,font});
    if(otherPageEdit)page.drawText('CD-67890',{x:25,y:200,size:14,font});
@@ -57,11 +61,27 @@ try {
  assert.notEqual(cold[0],cold[1],'fresh known context paints Chinese in-place');
  const coldInk=await exportInk(4);
  assert.ok(coldInk.length,'fresh PDF export stamps the verified translation');
+ // Exact old stale page-reuse entry. Only alter the generated test receipt
+ // target, leave the actual current page identity and scope proof unchanged.
+ await expect(p.locator('#results')).not.toContainText(staleAxis);
+ assert.equal(await p.evaluate(([foreign,stale])=>{
+  const key='paperflow.private-repeat.v1',raw=localStorage.getItem(key),cache=JSON.parse(raw);
+  const row=cache.rows.find(x=>x.pageProof?.keys?.length===4&&x.value?.body?.[0]?.result?.filter(v=>v===foreign).length===2);
+  if(!row)return 0;
+  let replaced=0;row.value.body[0].result=row.value.body[0].result.map(v=>{if(v!==foreign)return v;replaced++;return stale;});
+  row.value.body[0].review=false;row.value.body[0].caution=false;localStorage.setItem(key,JSON.stringify(cache));return replaced;
+ },[foreignAxis,staleAxis]),2,'both duplicate source rows must be present in actual stale cache fixture');
+
  await p.locator('.remove').first().click();
  await p.locator('#file').setInputFiles(await fixture({otherPageEdit:true}));
  await expect(p.locator('#count')).toHaveText('正文 4 / 4',{timeout:65000});
  await expect(p.locator('#progress')).toHaveAttribute('data-reused-body','3');
  await expect(p.locator('#results')).toContainText('用去離子水沖洗遮罩。');
+ await expect(p.locator('#results')).not.toContainText(staleAxis);
+ const partialForeign=await p.locator('#results section').first().locator('pre[data-side="translation"]').textContent();
+ assert.equal(partialForeign.split(foreignAxis).length-1,2);
+ await expect(p.locator('#results section').first().locator('small')).toContainText('有待校對');
+
  await p.locator('#pdf-compare-page').selectOption('4');await ready();
  const partial=await paint();
  assert.equal(partial[0],cold[0],'unchanged source page under a true partial hit');

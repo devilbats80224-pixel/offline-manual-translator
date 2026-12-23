@@ -61,9 +61,9 @@ export function readVerifiedCleaningClause(value){
  const extra = input.match(/^if (?:the )?lift ring has not been removed and cleaned before, (?:then )?it will require an (?:additional|extra) (360) grit diamond (ScrubPAD®?) to (?:effectively )?remove (?:the )?process build[- ]?up$/iu);
  if(extra)return '若升降環（Lift Ring）從未拆下清潔，就需額外使用 '+extra[1]+' 號鑽石研磨墊（'+extra[2]+'），才能'+(/effectively/iu.test(input)?'有效':'')+'清除製程堆積物。';
  const final = input.match(/^(?:the use of|using) (HT5790S) (MiraWIPES®?) and (HT1511FC) (MiraSWABS®?) during (?:the )?final wipe (?:procedure|step) is (?:a )?critical (?:step )?(?:to|for) effectively remov(?:e|ing) particles?$/iu);
- if(final)return '最後擦拭時，用 '+final[1]+' '+final[2]+' 擦拭布搭配 '+final[3]+' '+final[4]+' 拭子，是有效去除微粒的關鍵。';
+ if(final)return '最後擦拭時，用 '+final[1]+' '+final[2]+' 高纖無塵布搭配 '+final[3]+' '+final[4]+' 拭子，是有效去除微粒的關鍵。';
  const microfiber = input.match(/^the microfiber characteristic of (?:the )?(MiraWIPE®?) will appear not to absorb DI water\. DI water must be worked into the tight microfiber in order to saturate it\. this characteristic is what makes (?:the )?(MiraWIPE®?) more effective in removing particles$/iu);
- if(microfiber)return microfiber[1]+' 擦拭布的超細纖維很密，一開始看起來不太吸去離子水。要讓去離子水滲進纖維，直到整塊擦拭布浸透。也因為纖維這麼密，'+microfiber[2]+' 去除微粒的效果較好。';
+ if(microfiber)return microfiber[1]+' 高纖無塵布的超細纖維很密，一開始看起來不太吸去離子水。要讓去離子水滲進纖維，直到整塊布完全浸透。也因為纖維這麼密，'+microfiber[2]+' 高纖無塵布去除微粒的效果較好。';
  const groove = input.match(/^during (?:the )?final wipe(?: procedure)? of preventive maintenance, use (HT1511FC) (MiraSWABS®?) saturated with IPA (?:and|to) wipe deposition out of (?:all the )?hard[- ]to[- ]reach areas, (?:concentrating|focusing) on the grooves on (?:the )?top of (?:the )?heater assembly$/iu);
  if(groove)return '做定期保養的最後擦拭時，用浸透異丙醇（IPA）的 '+groove[1]+' '+groove[2]+' 拭子擦掉難以碰到的部位裡的沉積物，特別是加熱器總成上方的凹槽。';
  const rinse = input.match(/^rinse(?: out)? (?:the )?(HT4754) (UltraSOLV®?) sponge with DI water and wipe (?:the )?(?:entire|whole) chamber (?:in preparation for inspection step|before inspection)\. one (HT4536D) (360) grit diamond (ScrubPAD®?) (?:should be able to complete|should be enough for) the initial degas heater and chamber scrub$/iu);
@@ -73,7 +73,7 @@ export function readVerifiedCleaningClause(value){
  const quartz = input.match(/^(?:submerge (?:the )?quartz piece entirely|fully submerge (?:the )?quartz piece) in DI water or place (?:it )?under (?:a )?(?:constant|steady) flow of DI water\. (?:using (HT4513PD-10-1) (1350) grit (Diamond ScrubPAD[®™]?), proceed to lightly remove deposition from (?:the )?quartz piece|use (HT4513PD-10-1) (1350) grit (Diamond ScrubPAD[®™]?) to gently remove deposits from (?:the )?quartz piece)$/iu);
  if(quartz)return '將石英零件完全浸在去離子水中，或置於持續流動的去離子水下。用 '+(quartz[1]??quartz[4])+' '+(quartz[2]??quartz[5])+' 號鑽石研磨墊（'+(quartz[3]??quartz[6])+'）輕輕刷掉石英零件上的沉積物。';
  const paired = input.match(/^important to use (MiraWIPES®?) along with the (MiraSWABS®?) as the swabs will pull loose deposition out on top of the heater assembly$/iu);
- if(paired)return '請把 '+paired[1]+' 擦拭布和 '+paired[2]+' 拭子搭配使用。拭子會把鬆動的沉積物帶到加熱器總成上方。';
+ if(paired)return '請把 '+paired[1]+' 高纖無塵布和 '+paired[2]+' 拭子搭配使用。拭子會把鬆動的沉積物帶到加熱器總成上方。';
  return null;
 }
 

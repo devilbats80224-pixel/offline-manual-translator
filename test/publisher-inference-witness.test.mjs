@@ -32,3 +32,31 @@ test('packaged worker fingerprint includes the actual boot witness source',()=>{
  const build=readFileSync(new URL('../build.mjs',import.meta.url),'utf8');
  assert.match(build,/const nativeWorkerFiles=\[[\s\S]+?['"]normal-witness['"][\s\S]+?\.map\(/u);
 });
+
+test('Lam and VAT exact fixtures enable the same private inference observer',async()=>{
+ const {publisherNeedsInferenceWitness}=await import('./publisher-inference-witness.mjs');
+ assert.equal(publisherNeedsInferenceWitness('lam9400'),true);
+ assert.equal(publisherNeedsInferenceWitness('lam9600vat'),true);
+ assert.equal(publisherNeedsInferenceWitness('wxp-buffer'),false);
+ const harness=readFileSync(new URL('./public-publisher-save-browser.mjs',import.meta.url),'utf8');
+ assert.match(harness,/if\(publisherNeedsInferenceWitness\(id\)\)await context\.addInitScript\(installPublisherInferenceWitness\)/u);
+ assert.match(harness,/const inference=publisherNeedsInferenceWitness\(id\)\?/u);
+});
+
+test('selected body observation reports only the first requested card timestamp, not neighboring rows or text',async()=>{
+ const {installPublisherSelectedBodyWitness}=await import('./publisher-inference-witness.mjs');
+ let t=100,callback,observed=false,stopped=false;
+ const row={tagName:'SECTION',get textContent(){throw Error('do not read source');}},results={children:[]};
+ class Observer{
+  constructor(f){callback=f;}
+  observe(target,opts){assert.equal(target,results);assert.deepEqual(opts,{childList:true});observed=true;}
+  disconnect(){stopped=true;}
+ }
+ const g={MutationObserver:Observer,performance:{now:()=>t},document:{readyState:'complete',getElementById:id=>id==='results'?results:null}};
+ installPublisherSelectedBodyWitness(2,g);
+ assert.ok(observed);assert.deepEqual(g.__publisherSelectedBodyWitness(),{pageNumber:2,selectedBodyCardFirstObservedMs:null});
+ t=220;results.children.push(row);callback();
+ assert.deepEqual(g.__publisherSelectedBodyWitness(),{pageNumber:2,selectedBodyCardFirstObservedMs:null});
+ t=340;results.children.push(row);callback();
+ assert.ok(stopped);assert.deepEqual(g.__publisherSelectedBodyWitness(),{pageNumber:2,selectedBodyCardFirstObservedMs:240});
+});

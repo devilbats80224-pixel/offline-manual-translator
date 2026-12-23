@@ -6,6 +6,11 @@ const foamtec=new Map([
  ['ht4536d','360 Grit Diamond ScrubPAD®'],
  ['ht4536d-10-1','360 Grit Diamond ScrubPAD®'],
  ['ht4536dw-1','360 Grit Diamond ScrubBELT®'],
+ // Full exact SKU, family and grade independently printed across the
+ // pinned Fo14/Fo15/TEL OXS public manuals (not a suffix inference).
+ ['ht4580d-10-1','800 Grit Diamond ScrubPAD®'],
+ ['ht4580dw-1','800 Grit Diamond ScrubBELT®'],
+
  ['ht4754','UltraSOLV® Sponge'],
  ['ftpen-1','ScrubWRIGHT® Pen'],
  ['ht5790s-25','MiraWIPE®'],
@@ -22,25 +27,36 @@ const catalogRoles=new Map([
 export const bundledConsumableGuide=Object.freeze([...foamtec].map(([sku,product])=>[sku.toUpperCase(),cleaningTool(product)+(catalogRoles.has(sku)?'。'+catalogRoles.get(sku):'')]));
 // Find an explicitly printed full SKU immediately followed by a known product
 // family. Never infer from a prefix, vendor mention, or neighbouring sentence.
-const pair=/(?<![A-Za-z0-9-])([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})[\t ]+((?:\d+ Grit )?Diamond Scrub(?:PAD|BELT)[®™]?|ScrubWRIGHT[®™]?\s+Pen|UltraSOLV[®™]?\s+(?:Sponge|Swabs?|Foam Wipers?|Wipers?)|MiraWIPE(?:S)?[®™]?|MiraSWAB(?:S)?[®™]?|CushionPAD[®™]?)(?![A-Za-z0-9-])/giu;
+const pair=/(?<![A-Za-z0-9-])([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})(?:[\t ]*:[\t ]*|[\t ]+)((?:\d+ Grit )?Diamond Scrub(?:PAD|BELT)[®™]?(?:[\t ]+\d+ Grit)?|ScrubWRIGHT[®™]?\s+Pen|UltraSOLV[®™]?\s+(?:Sponge|Swabs?|Foam Wipers?|Wipers?)|MiraWIPE(?:S)?[®™]?|MiraSWAB(?:S)?[®™]?|CushionPAD[®™]?)(?![A-Za-z0-9-])/giu;
 const ids=/(?<![A-Za-z0-9-])[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}(?![A-Za-z0-9-])/giu;
-const canonical=s=>s.toLowerCase().replace(/[®™]/gu,'').replace(/^\d+\s+grit\s+/u,'').replace(/(?:swabs|wipers|wipes)$/u,x=>x.slice(0,-1)).replace(/\s+/gu,' ');
-const gritOf=x=>x.match(/^(\d+)\s+grit\b/iu)?.[1];
+const canonical=s=>s.toLowerCase().replace(/[®™]/gu,'').replace(/^\d+\s+grit\s+/u,'').replace(/\s+\d+\s+grit$/u,'').replace(/(?:swabs|wipers|wipes)$/u,x=>x.slice(0,-1)).replace(/\s+/gu,' ');
+const gradeSpec=x=>{
+ const front=x.match(/^(\d+)\s+grit\b/iu)?.[1],tail=x.match(/\s+(\d+)\s+grit$/iu)?.[1];
+ return front&&tail&&front!==tail?{conflict:true}:{grit:front??tail,body:x.replace(/^\d+\s+grit\s+/iu,'').replace(/\s+\d+\s+grit$/iu,'')};
+};
+const gritOf=x=>gradeSpec(x).grit;
 export function deriveConsumableTerms(sections){
  const known=new Map(),conflicts=new Set(),seen=new Set();
  const publisher=sections.slice(0,3).some(page=>page.units.some(x=>/\b(?:foamtecintlwcc\.com|foamtec international)\b/iu.test(x.text)));
  for(const section of sections){
   for(const item of section.units){
    if(publisher)for(const id of item.text.matchAll(ids))seen.add(id[0].toLowerCase());
-   for(const [,sku0,product] of item.text.matchAll(pair)){
+   for(const hit of item.text.matchAll(pair)){
+    const [,sku0,product]=hit;
     const sku=sku0.toUpperCase(),key=sku.toLowerCase();
-    const family=canonical(product),grit=gritOf(product);
+    const family=canonical(product),spec=gradeSpec(product),grit=spec.grit;
     if(conflicts.has(key))continue;
+    // A trailing grade must terminate the printed product, not become
+    // the prefix of another unlabeled abrasive, and a second grade is
+    // contradictory. An independent next full SKU is an explicit boundary.
+    const following=item.text.slice(hit.index+hit[0].length);
+    const competingTail=/\s+\d+\s+grit$/iu.test(product)&&/^[\t ]+(?:Diamond Scrub(?:PAD|BELT)\b|\d+\s+Grit\b)/iu.test(following);
+    if(spec.conflict||competingTail){known.delete(key);conflicts.add(key);continue;}
     const last=known.get(key);
     if(last&&(last.family!==family||last.grit&&grit&&last.grit!==grit)){
       known.delete(key);conflicts.add(key);continue;
     }
-    const label=cleaningTool(product);
+    const label=cleaningTool(grit?grit+' Grit '+spec.body:product);
     if(label&&(!last||!last.grit&&grit))known.set(key,{family,grit,display:label+'（'+sku+'）'});
    }
   }

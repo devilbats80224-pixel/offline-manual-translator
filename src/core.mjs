@@ -1,3 +1,6 @@
+import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
+import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
+import {readVerifiedMaintenanceLiteral} from './verified-maintenance-literals.mjs';
 import {readVerifiedAbrasivePreparation} from './cleaning-context.mjs';
 import {approvedBrandTerm,readApprovedBrandText,withApprovedBrandTerms} from './approved-consumable-brands.mjs';
 import {approvedEtchEquipmentTerm, readApprovedEtchCaption, withEtchEquipmentTerms} from './etch-equipment-terms.mjs';
@@ -11,13 +14,13 @@ import {verifiedNativeHeading,verifiedNativeMaintenanceObjective,verifiedNativeW
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
-import {renderScopedHomeSentence,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
+import {renderScopedHomeSentence,renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
-import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
+import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,readBoundDepositionRemovalFigure,renderCleaningGrammar} from './supply-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {readNarrativeZh,readSharedConsumableOutcome,verifiedConsumablePhaseDescription} from './narrative-zh.mjs';
 import {readProcedureZh,readCassetteFeedLimit,isCassetteFeedLimitStatement,readWaferTransferAfter} from './procedure-zh.mjs';
@@ -36,9 +39,9 @@ export function parseGlossary(s) {
   return map;
 }
 const literal = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-const unit = '(?:N\\s*[·⋅-]?\\s*m|lbf[·⋅-]?(?:in|ft)|in[-·]lb|ft[-·]lb|mTorr|Torr|[kM]?Pa|°[CF]|[μµu]m|nm|mm|cm|mL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)';
+const unit = '(?:(?:mJ|J|mW|W)/(?:cm|mm|m)[²³]|N\\s*[·⋅-]?\\s*m|lbf[·⋅-]?(?:in|ft)|in[-·]lb|ft[-·]lb|mTorr|Torr|[kM]?Pa|°[CF]|[μµu]m|nm|mm|cm|mL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)';
 function formatTerm(original,terms) {
-  const locked=approvedBrandTerm(original)??approvedEtchEquipmentTerm(original);
+  const locked=approvedBrandTerm(original)??approvedEtchEquipmentTerm(original)??approvedDomainTerm(original,terms);
   if(locked)return locked;
   const zh=terms.get(original.toLowerCase());
   if(!zh)return original;
@@ -159,7 +162,7 @@ export function badRepeat(t) {
 // A local translation is a reading aid. Keep recognized high-risk instructions in the
 // original format unchanged, including when opening a snapshot authored by an older version.
 export function preserveInstruction(source){
-  return !!visualInspectionWipeOrder(source)||!!renderControlSettings(source)||!!readProcedureZh(source)||!!readScanStepHeightContract(source)||isCassetteFeedLimitStatement(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
+  return !!renderRobotAxisHomeClearance(source)||!!visualInspectionWipeOrder(source)||!!renderControlSettings(source)||!!readProcedureZh(source)||!!readScanStepHeightContract(source)||isCassetteFeedLimitStatement(source)||/\b(?:do\s+not|must|shall|never|warning|caution|danger|lockout|interlock|unless|only\s+if|torque|stop\s+work|emergency|disconnect|energize|de-energize|ventilate|power\s+off)\b/iu.test(source)
     || /^(?:(?:step\s+)?\d+[a-z]?[.():\s]+)?(?:remove|install|load|unload|attach|adjust|tighten|loosen|run|clean|scrub|rinse|wipe|release|purge|verify|confirm|apply|press|click|select|turn\s+off|turn\s+on)\b/iu.test(source.trim());
 }
 // Translate the English operation while the model can still see every term.
@@ -206,8 +209,75 @@ const navigationTerms=new Map(Object.entries({
  'xy toolbar':'XY 工具列','analysis window':'分析視窗','recipe editor':'配方編輯器',
  'scan window':'掃描視窗',
 }));
+// Bind the printed menu sequence to its full same-page condition and reason.
+function readFirstUserFullCycle(source,nativePageLines){
+  if(!Array.isArray(nativePageLines)||typeof source!=='string')return null;
+  const first=/^(\d+(?:\.\d+){1,4}) The first person to use the tool should do a Full Shutdown and then a Full Startup$/u;
+  const reason='to clear out any errors in the system.';
+  const menu='1-Start-Up/ Shut-Down';
+  const commands='3-Shut-Down (Full) and select Start 2-Start-Up (Full) and select Start';
+  const clean=s=>typeof s==='string'?s.trim():'';
+  const target=clean(source);
+  if(!first.test(target)&&![reason,menu,commands].includes(target))return null;
+  const page=nativePageLines.map(clean);
+  if(page.filter(s=>first.test(s)).length!==1||[reason,menu,commands].some(role=>page.filter(s=>s===role).length!==1))return null;
+  const start=page.findIndex(s=>first.test(s));
+  if(page[start+1]!==reason||page[start+2]!==menu||page[start+3]!==commands)return null;
+  // The four adjoining roles are necessary, not sufficient. A second
+  // control or a permission/ordering condition in the immediately adjacent
+  // two units on either side must remain in ordinary contextual translation.
+  // Do not infer safety from the absence of a particular verb such as "select".
+  const adjacent=[...page.slice(Math.max(0,start-2),start),...page.slice(start+4,start+6)];
+  const extraControl=/\b(?:start(?:[- ]?up)?|re[- ]?start|reboot|shut[- ]?down)\b/iu;
+  const extraCondition=/\b(?:approv(?:al|ed)|permissions?|authori[sz](?:ation|ed)|sign[- ]?off|unless|only if|only after|(?:wait|not) until|before proceeding|(?:do|must|should) not proceed)\b/iu;
+  if(adjacent.some(s=>extraControl.test(s)||extraCondition.test(s)))return null;
+  const sameFullCycle=/\b(?:first[- ]user|first person to use the tool|(?:same|this) (?:same )?full (?:start[- ]?up and shut[- ]?down |shut[- ]?down and start[- ]?up )?cycle|full shut[- ]?down(?:,? and(?: then)?) full start[- ]?up|full start[- ]?up(?:,? and(?: then)?) full shut[- ]?down)\b/iu;
+  const restriction=/\b(?:do not|must not|should not|never|avoid|only|prohibit(?:ed)?|forbidden)\b/iu;
+  // A definite reference to this full cycle already names the anchored
+  // operation; a standalone first-user mention still needs its own control.
+  const definiteFullCycle=/\b(?:this(?: same)?|the same) full (?:(?:start[- ]?up and shut[- ]?down|shut[- ]?down and start[- ]?up) )?cycle\b/iu;
+  if(page.some((s,i)=>(i<start-2||i>start+5)
+     &&(definiteFullCycle.test(s)||sameFullCycle.test(s)&&extraControl.test(s))
+     &&(extraCondition.test(s)||restriction.test(s))))return null;
+  return [
+    first.exec(page[start])[1]+' 第一位使用機台的人應先完整關機，再完整啟動，',
+    '以清除系統中的錯誤。',
+    menu+'（啟停）',
+    '選擇「3-Shut-Down (Full)」並按「Start」，再選擇「2-Start-Up (Full)」並按「Start」。',
+  ][page.indexOf(target)-start]??null;
+}
 function readNavigation(source){
  const t=source.trim();
+ // Translate the documented UI labels without authorizing a new action,
+ // substituting a menu ID, or combining separate shutdown/startup commands.
+ const testManager=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) from the main menu,? select (6\s*-\s*Test Manager)[.]?$/iu);
+ if(testManager)return testManager[1]+' 從主選單選擇「'+testManager[2]+'」。';
+ const temperature=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) from this screen select (8\s*-\s*Contamination and Temperature Control)[.]?$/iu);
+ if(temperature)return temperature[1]+' 在這個畫面選擇「'+temperature[2]+'」。';
+ const monitor=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) select (4\s*-\s*Monitor All Sensor Values)[.]?$/iu);
+ if(monitor)return monitor[1]+' 選擇「'+monitor[2]+'」。';
+ const batch=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) from the main menu,? select (2\s*[-–]\s*Batch Control) and (1\s*[-–]\s*Define Batch)[.]?$/iu);
+ if(batch)return batch[1]+' 從主選單先選「'+batch[2]+'」，再選「'+batch[3]+'」。';
+ const leave=t.match(/^(\d{1,2}(?:\.\d{1,2}){2,4}) select (Exit) ([1-9]\d?) times to return to the (Test Manager) menu[.]?$/iu);
+ if(leave)return leave[1]+' 選擇「'+leave[2]+'」'+leave[3]+' 次，回到「'+leave[4]+'」選單。';
+ const configuration=t.match(/^machine configuration\s*[-–]\s*(Machine Type) should be:\s*(\/[1-9]\d{2}\s*[-–]\s*\d{2}-Lens)[.]?$/iu);
+ if(configuration)return '機台設定：機型欄位（'+configuration[1]+'）應為「'+configuration[2]+'」。';
+ const shifted=t.match(/^(Shifted Measurement Scans)\s*[-–]\s*for all (Layers) other than (Zero), click the (Shifted Measurement Scans) box, then click (Apply)[.]?$/iu);
+ if(shifted&&shifted[1]===shifted[4])return '偏移量測掃描（'+shifted[1]+'）：除了 '+shifted[3]+' 以外，所有 '+shifted[2].replace(/s$/u,'')+' 都勾選「'+shifted[4]+'」，再按「'+shifted[5]+'」。';
+ const citedAsml=t.match(/^section (\d+(?:\.\d+){1,4}) of the (ASML PASS 5500 Job Creation Manual)[.]?$/iu);
+ if(citedAsml)return '請參閱《'+citedAsml[2]+'》第 '+citedAsml[1]+' 節。';
+ const profilerUse=t.match(/^this SOP is intended for general purpose use of the (KLA P-7) Contact Profiler[.]?$/iu);
+ if(profilerUse)return '本 SOP 適用於 '+profilerUse[1]+' 接觸式輪廓儀的一般操作。';
+ const xScan=t.match(/^([a-z][.]\s+)?(X Scan Size): Total length of the scan, up to (\d{1,3}(?:\.\d{1,3})?\s+mm)[.]?$/iu);
+ if(xScan)return (xScan[1]??'')+xScan[2]+'（X 軸掃描長度）：整段掃描的長度，最長 '+xScan[3]+'。';
+ // All members of an explicitly printed resolution list must parse, so
+ // the source units and the three pairings survive together.
+ const readSpec=/\bo\s+(\d{1,4}(?:\.\d{1,4})?\s+[μµ]m) above\/below contact point (\d{1,4}(?:\.\d{1,6})?\s+Å) resolution/gu;
+ const specifications=[...t.matchAll(readSpec)];
+ if(specifications.length>=2&&specifications.length<=4&&specifications.map(m=>m[0]).join(' ')===t)
+  return specifications.map(x=>'o 接觸點上方／下方 '+x[1]+'，解析度 '+x[2]).join('；')+'。';
+ const loadlock=t.match(/^general description\s*[-–]\s*the (P5000) is a load locked system with ([1-9]\d?) process chambers[.]?$/iu);
+ if(loadlock)return '設備概述：'+loadlock[1]+' 採用 Load Lock，配有 '+loadlock[2]+' 個製程 Chamber。';
  const item=t.match(/^(\d{1,2}(?:\.\d{1,2}){1,4})\s+(None|Wafer\s*\/\s*Sample|(?:KLA[- ]?)?Tencor Profilometer)$/iu);
  if(item){
   const name=item[2];
@@ -311,7 +381,16 @@ function rpsWipeFigure(source,body,lines){
  return draft;
 }
 
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null}={}) {
+export async function renderText(source,terms,call,options={}){
+ const result=await renderTextInternal(source,terms,call,options);
+ if(result.untranslated)return result;
+ const text=canonicalMiraWipeReading(source,result.text);
+ return text===result.text?result:{...result,text};
+}
+async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,nativeAdjacentPageLines=null}={}) {
+  const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
+  if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
+  const foreignHome=renderUnscopedRobotAxisHomeDraft(source,{documentScope,nativePageLines});if(foreignHome)return foreignHome;
   const abrasiveBath=resolveVerifiedAbrasiveBathDraft(source,{nativePageLines});
   if(abrasiveBath)return abrasiveBath;
   const reviewedCaption=sourceBoundPtxCaption(source,documentDigest,sourcePage,nativePageLines);
@@ -320,7 +399,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(etchCaption)return {text:etchCaption,caution:false,review:false,verifiedProcedure:true};
   const brandText=readApprovedBrandText(source);
   if(brandText!==null)return {text:brandText,caution:false,review:false};
-  terms=withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,terms)));
+  terms=withApprovedDomainTerms(source,withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,terms))),nativePageLines);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
@@ -356,6 +435,8 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(rinse)return {text:rinse[0],caution:false,review:false,verifiedProcedure:true};
   const home=renderScopedHomeSentence(source,documentScope);
   if(home)return home;
+  const firstUserFullCycle=readFirstUserFullCycle(source,nativePageLines);
+  if(firstUserFullCycle)return {text:firstUserFullCycle,caution:false,review:false,verifiedProcedure:true};
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
   // Selecting a recognized tab is navigation, not permission to submit a
@@ -373,6 +454,12 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(degasConflict)return {text:'【原文矛盾】正文寫「更換除氣腔室」，引用的是 AMAT 升降環更換程序。圖 '+degasConflict[1]+'、'+degasConflict[2]+' 顯示升降環；操作前請依 AMAT 核准程序確認。',caution:true,review:true,verifiedProcedure:true,issue:'inconsistent-procedure-source'};
   const cassetteLimit=readCassetteFeedLimit(source,cassetteFeedContext);
   if(cassetteLimit)return cassetteLimit;
+  const rpsBody=readRpsMaintenanceBody(source,nativePageLines);
+  if(rpsBody)return rpsBody.conflict?
+    {text:rpsBody.text,caution:true,review:true,untranslated:false,issue:'source-context-conflict'}:
+    {text:rpsBody.text,caution:true,review:false,verifiedProcedure:true};
+  const exactMaintenanceLiteral=readVerifiedMaintenanceLiteral(source,{maintenanceContext:fromPage||documentMaintenanceContext});
+  if(exactMaintenanceLiteral)return {text:exactMaintenanceLiteral,caution:true,review:false,verifiedProcedure:true};
   const native=renderControlSettings(source)??readMaintenanceHeading(source)??readSemiconductorRecipeNavigation(source)??readWaferTransferAfter(source)??renderExplicitWaferTransfer(source)??renderExplicitWaferMoveMenu(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??readMaintenanceRationale(source)??renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const componentField=readChamberComponentField(source,nativePageLines);
@@ -419,15 +506,15 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   }
   // Figure addresses are document metadata, not words for the sentence engine.
   // Translate the attached clause intact, then render its address without inference.
-  const figureIds=String.raw`\d+[a-z]?(?:\s*(?:&|and|,|[-–])\s*\d+[a-z]?)*`;
-  const formatFigures=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
+  const figureIds=String.raw`\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,|[-–])\s*\d+[a-z]?)*`;
+  const formatFigures=ids=>ids.replace(/\s*(?:,\s*(?:&|and)|&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
   // A complete address contains no equipment action. Rebuild the figure
   // identifier from source spans; never ask the model to repeat markers.
   const address=source.trim();
   const figureWord=String.raw`fig(?:ure)?s?\.?\s+`;
   const bareAddress=address.match(new RegExp('^'+figureWord+'('+figureIds+')([:.]?)$', 'iu'));
   const linkAddress=address.match(new RegExp('^(\\()?\\s*(?:see|refer to)\\s+'+figureWord+'('+figureIds+')\\s*(\\))?([.]?)$', 'iu'));
-  const immutableIds=ids=>ids.replace(/\s*(?:&|and|,)\s*/giu,'、');
+  const immutableIds=ids=>ids.replace(/\s*(?:,\s*(?:&|and)|&|and|,)\s*/giu,'、');
   if(bareAddress)return {text:'圖 '+immutableIds(bareAddress[1])+bareAddress[2],caution,review:false,untranslated:false};
   if(linkAddress&&Boolean(linkAddress[1])===Boolean(linkAddress[3])){
     const result='見圖 '+immutableIds(linkAddress[2]);
@@ -446,7 +533,12 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
   if(caption){
     const rps=rpsWipeFigure(source,caption[2],nativePageLines);
-    const known=typeof rps==='string'?rps:rps?.conflict?null:readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
+    const deposition=rps?null:readBoundDepositionRemovalFigure(source,caption[1],caption[2],nativePageLines);
+    // A known source-bound caption can be translated conservatively without
+    // inference. Never allow generated text to replace a qualified draft or
+    // add permission. The neighboring restriction is translated separately.
+    if(deposition?.conflict)return {text:'圖 '+formatFigures(caption[1])+'：'+deposition.draft,caution:true,review:true,untranslated:false,issue:'source-context-conflict'};
+    const known=typeof rps==='string'?rps:rps?.conflict?null:deposition??readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
     let body;
     try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});}
@@ -473,7 +565,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const contextual=contextualDataRetryRequest(source,terms,spans);
   // Bind known equipment vocabulary before inference; never ask the
   // model to choose a generic dictionary sense for the protected phrase.
-  const lockedTerminology=spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old));
+  const lockedTerminology=spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms));
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
   const raw=await call(prompt);
@@ -549,7 +641,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     if(sentences.length){
       const result=[];
       for(const sentence of sentences){
-        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry});
+        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry,nativePageLines,nativeDocumentLines,cassetteFeedContext});
         if(part.untranslated||!/[\p{Script=Han}]/u.test(part.text))break;
         result.push(part);
       }

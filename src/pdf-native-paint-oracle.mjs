@@ -1,3 +1,4 @@
+import {canRetainNativeVectorPage} from './pdf-native-reopen-bridge.mjs';
 import {captureNativeTransitiveScale,bindExactTransitiveLayer,exactTransitiveProof} from './pdf-native-transitive-scale.mjs';
 // Independent local renderer oracle. It reopens four distinct PDFs using the
 // normal PDF renderer, not byte claims or producer-provided pixel buffers.
@@ -15,9 +16,40 @@ export function projectNativePdfRect(viewport,rect,width,height){
  return box(projected)&&projected.every(Number.isSafeInteger)&&encloses([0,0,width,height],projected)?projected:null;
 }
 
+// Only the completed ordinary serial proof can transfer independently opened
+// tiny reference pages. The token contains parsed handles, not proof/pixels.
+const preparedReferencePages=new WeakMap(),preparedReferenceDisposals=new WeakMap();
+const roles=['owned','omitted','retained'];
+async function disposeReferenceEntries(entries){
+ for(const {page} of entries)try{page?.cleanup?.();}catch{};
+ await Promise.allSettled(entries.map(({task})=>Promise.resolve().then(()=>task?.destroy())));
+}
+export async function releasePreparedNativeReferencePages(token){
+ const lease=preparedReferencePages.get(token);if(!lease)return preparedReferenceDisposals.get(token);
+ preparedReferencePages.delete(token);lease.signal.removeEventListener('abort',lease.stop);
+ const disposal=disposeReferenceEntries(lease.entries);preparedReferenceDisposals.set(token,disposal);await disposal;
+}
+export async function takePreparedNativeReferencePage(token,{role,bytes,binding,scope,pageNumber,pageCount,open,createCanvas,signal}={}){
+ const lease=preparedReferencePages.get(token);if(!lease)return null;
+ const index=roles.indexOf(role);
+ try{
+  if(index<0||lease.used.has(role)||!signal||signal.aborted||signal!==lease.signal||open!==lease.open||createCanvas!==lease.createCanvas||
+   !same(binding,lease.binding)||!same(scope,lease.scope)||pageNumber!==lease.binding.pageNumber||pageCount!==lease.entries[index].count||
+   !isPdf(bytes)||await hash(bytes)!==lease.ids[index]||signal.aborted||preparedReferencePages.get(token)!==lease||lease.used.has(role)){
+   await releasePreparedNativeReferencePages(token);return null;
+  }
+  lease.used.add(role);const {page,count}=lease.entries[index];return {page,count};
+ }catch{await releasePreparedNativeReferencePages(token);return null;}
+}
+function retainPreparedNativeReferencePages({entries,ids,binding,scope,open,createCanvas,signal}){
+ const token=Object.freeze({}),stop=()=>{void releasePreparedNativeReferencePages(token);};
+ preparedReferencePages.set(token,{entries,ids,binding,scope,open,createCanvas,signal,used:new Set(),stop});
+ signal.addEventListener('abort',stop,{once:true});return token;
+}
+
 export function reopenPdfInkPlanes(input){return reopenPartition(input,scales);}
 
-async function* reopenPartition({source,owned,omitted,retained,binding,sourceRect,paperRect,requiredScales,open,createCanvas,signal,onMemory,sourceCache}={},selected){
+async function* reopenPartition({source,owned,omitted,retained,binding,sourceRect,paperRect,requiredScales,open,createCanvas,signal,onMemory,sourceCache,onPreparedReferences}={},selected){
  const files=[source,owned,omitted,retained], pageNumber=binding?.pageNumber;
  if(!files.every(isPdf)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||
     !box(sourceRect)||paperRect!==undefined&&(!box(paperRect)||!encloses(sourceRect,paperRect))||!same(scales,requiredScales)||
@@ -27,6 +59,9 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
  try{
   const ids=await Promise.all(payload.map(hash));
   if(new Set(ids).size!==4||ids[0]!==key.sourceSha||ids[2]!==key.draftSha)return;
+  // Each sealed plane must separately satisfy the tiny vector-only gate.
+  // Any ambiguity keeps the legacy per-render cleanup path.
+  const deferPageCleanup=await Promise.all(payload.map(b=>canRetainNativeVectorPage(b,pageNumber))).then(v=>v.every(Boolean));
   for(const bytes of payload){
    if(signal?.aborted)return;
    const task=open(bytes);held.push({task});
@@ -45,7 +80,7 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
    if(!group||paper&&!paperPixels)return;
    const planes=held.map(({page})=>({page,viewport:page.getViewport({scale})}));
    if(planes.some(({viewport:v})=>!same(v.transform,vp.transform)))return;
-   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'ownership',scale,binding:key});
+   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'ownership',scale,binding:key,deferPageCleanup});
    if(!capture)return;
    let consumed=false;
    try{
@@ -59,23 +94,29 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
    }finally{capture.close(consumed);}
 
   }
- }finally{
-  for(const {page} of held)page?.cleanup?.();
-  await Promise.allSettled(held.map(({task})=>task?.destroy()));
- }
+  // A naturally exhausted generator implies its consumer accepted each of
+  // the five independent scales. An early return/cancellation cannot transfer.
+  if(typeof onPreparedReferences==='function'&&signal&&!signal.aborted&&deferPageCleanup&&same(selected,scales)&&
+     held.length===4&&held.every(x=>x.count<=24)&&new Set(held.map(x=>x.page)).size===4){
+   const token=retainPreparedNativeReferencePages({entries:held.splice(1),ids:ids.slice(1),binding:key,scope:target,open,createCanvas,signal});
+   try{if(onPreparedReferences(token)!==true)await releasePreparedNativeReferencePages(token);}catch{await releasePreparedNativeReferencePages(token);}
+  }
+ }finally{await disposeReferenceEntries(held);}
+
 }
 
 // This entry is only for the pinned owner and child. A full render is still
 // independently opened for each of its four planes at each assigned scale.
-export async function provePdfInkScalePartition(input,who){
+export async function provePdfInkScalePartition(input,who,onPhase){
  const selected=who==='owner'?ownerOwnershipScales:who==='child'?childOwnershipScales:null;
  if(!selected)return null;
+ const note=phase=>{try{onPhase?.(phase);}catch{}};note('omission-'+who+'-start');
  const proof=[];
  for await(const layer of reopenPartition({...input,requiredScales:scales},selected)){
   if(layer.scale!==selected[proof.length])return null;
   const row=exactTransitiveProof(layer,{mode:'ownership',scale:layer.scale,binding:layer.binding});
   if(!row)return null;
-  proof.push({scale:layer.scale,...row});
+  proof.push({scale:layer.scale,...row});note('omission-'+who+'-scale-'+String(layer.scale).replace('.','-'));
  }
  return proof.length===selected.length?proof:null;
 }

@@ -7,7 +7,7 @@ import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherDocumentsForShard} from './publisher-save-shards.mjs';
-import {installPublisherInferenceWitness} from './publisher-inference-witness.mjs';
+import {installPublisherInferenceWitness,installPublisherSelectedBodyWitness,publisherNeedsInferenceWitness} from './publisher-inference-witness.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
 import {publisherDomWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
 
@@ -29,7 +29,7 @@ const documents=[
  ['lam9600vat','2023/09/lam-9600-vat-valve.pdf','59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a',13,1,[
   bom(.795,.814,soft,['(1)','HT1712-10','12"']),{...bom(.814,.831,soft,['(1)','HT1790-5','5.5”']),terms:[soft,'斜角型']}]],
  ['wxp-buffer','2022/10/amat-wxp-buffer.pdf','8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869',7,2,[
-  cap([.215,.774,.51,.836],['沾濕','鑽石研磨墊'],['800'],['grade']),
+  {...cap([.215,.774,.51,.836],['沾濕','鑽石研磨墊'],['800','Diamond ScrubPAD'],['grit']),english:['Dampened']},
   cap([.54,.337,.82,.414],['1 公升去離子水','鑽石研磨墊','海綿'],['1'],['liters'])]],
  ['wxp-wxz','2023/02/amat-wxp-wxz-chamber-pm.pdf','c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3',7,2,[
   cap([.575,.281,.875,.367],['1 公升去離子水','鑽石研磨墊','無塵清潔海綿'],['360','1'],['grade','liters'])]],
@@ -126,7 +126,8 @@ try{
     outward++;return r.abort();
    });
    await context.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
-   if(id==='lam9400')await context.addInitScript(installPublisherInferenceWitness);
+   if(publisherNeedsInferenceWitness(id))await context.addInitScript(installPublisherInferenceWitness);
+   if(publisherNeedsInferenceWitness(id))await context.addInitScript(installPublisherSelectedBodyWitness,p);
    const page=await context.newPage();
    const r=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
    boundary(r?.ok()&&documentRequests===1&&page.url()===url&&
@@ -155,8 +156,9 @@ try{
     strongKeys:t.tokens.some(x=>/^[A-Z]{2,}\d/u.test(x))?t.tokens:[],translatedTokens:[...t.terms,...t.tokens]}));
    try{
     const app=await page.evaluate(publisherDomWitness,{pageNumber:p,targets:witnesses});
-    const inference=id==='lam9400'?await page.evaluate(()=>window.__publisherInferenceWitness?.()??[]):undefined;
-    console.log(JSON.stringify({id,stage:'application reading and readiness',...app,inference}));
+    const inference=publisherNeedsInferenceWitness(id)?await page.evaluate(()=>window.__publisherInferenceWitness?.()??[]):undefined;
+    const selectedBody=publisherNeedsInferenceWitness(id)?await page.evaluate(()=>window.__publisherSelectedBodyWitness?.()??null):undefined;
+    console.log(JSON.stringify({id,stage:'application reading and readiness',...app,inference,selectedBody}));
    }catch{console.log(JSON.stringify({id,stage:'application reading and readiness',available:false}));}
    let output=null;
    if(saveReady){
@@ -181,7 +183,8 @@ try{
        const path=await reportFile.path();
        const report=(await stat(path)).size<=2*1024*1024?JSON.parse(await readFile(path,'utf8')):null;
        const reported=report?publisherLayoutWitness(report,p,witnesses):null;
-       const stages=new Set(['layout-admission','worker-dispatch','request-admission','worker-request','worker-timeout',
+       const stages=new Set(['layout-admission','legacy-selected','scope-aborted','no-producer','source-size','no-source-digest',
+        'section-count','section-domain','row-cap','page-cap','worker-dispatch','request-admission','worker-request','worker-timeout',
         'worker-reply-admission','source-page','source-layout-bind','typed-reading','source-omission','omission-raster',
         'visible-paint','search-layer','independent-reopen','native-readback','pixel-proof','worker-verified','host-neighbor-pixels','verified']);
        const neighborReasons=new Set(['proof-input','aborted','page-count','page-geometry','native-text-drift',
@@ -206,6 +209,9 @@ try{
        };
        const native=(Array.isArray(report)?report:[]).filter(r=>r?.kind==='native-scoped-boundary'&&stages.has(r.stage)&&
         [r.approved,r.matched].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=250)).map(r=>({stage:r.stage,approved:r.approved,matched:r.matched,
+         ...(Number.isSafeInteger(r.planPages)&&r.planPages>=0&&r.planPages<=4?{planPages:r.planPages}:{}),
+         ...(Number.isSafeInteger(r.geometryRejected)&&r.geometryRejected>=0&&r.geometryRejected<=6000?{geometryRejected:r.geometryRejected}:{}),
+         ...(Number.isSafeInteger(r.approvedGeometryRejected)&&r.approvedGeometryRejected>=0&&r.approvedGeometryRejected<=6000?{approvedGeometryRejected:r.approvedGeometryRejected}:{}),
          ...(r.stage==='host-neighbor-pixels'?hostWitness(r.hostNeighbor):{}),
          ...retryWitness(r)}));
        console.log(JSON.stringify({id,stage:'ordinary layout report',available:reported!==null,placedState:reported,native}));

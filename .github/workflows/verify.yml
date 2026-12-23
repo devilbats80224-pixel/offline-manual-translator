@@ -120,7 +120,7 @@ jobs:
       - name: Run cold Office files, lite and paired PDF previews
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
-        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
+        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/rotated-reviewed-packaged-browser.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
       - name: Run cold canonical PDF reuse and bounded recovery
         id: browser
         if: matrix.lane == 'all' || matrix.lane == 'render'
@@ -281,6 +281,15 @@ jobs:
           [[ "$version" == 26.* ]]
           node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const path=webkit.executablePath(); if(process.platform!=="darwin"||process.arch!=="arm64"||!path.includes("/webkit-2248/"))process.exit(1); accessSync(path);'
           printf 'Native %s %s %s; WebKit revision 2248 and iPhone CI profile.\n' "$RUNNER_OS" "$version" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
+      # An early bounded source-only trace helps isolate worker vs same-host
+      # custody without repeating the expensive package/translation matrix.
+      # This is diagnostic only; the unchanged actual packaged checks below
+      # remain the authoritative required acceptance criteria.
+      - name: Observe synthetic same-host fractional proof phases
+        id: mobile_native_source_trace
+        if: ${{ !cancelled() && matrix.engine == 'webkit' && steps.mobile_webkit_host.outcome == 'success' }}
+        timeout-minutes: 1
+        run: set -o pipefail; node test/native-host-webkit-source-browser.mjs 2>&1 | tee native-host-source-mobile.log
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
@@ -296,7 +305,12 @@ jobs:
         timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
-        run: set -o pipefail; node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
+        run: |
+          set -euo pipefail
+          node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
+          if [[ "${{ matrix.engine }}" == webkit ]]; then
+            node test/rotated-reviewed-packaged-browser.mjs webkit 2>&1 | tee -a known-mobile.log
+          fi
       - name: Verify automatic phrase memory on a clean mobile browser
         id: mobile_automatic_memory
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
@@ -426,6 +440,7 @@ jobs:
           CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
           STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
           NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
@@ -434,6 +449,8 @@ jobs:
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
             printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際步驟：%s。\n' "$NATIVE_PDF_WORKER"
+            printf '同主機原始程式合成診斷（非正式驗收）：%s。\n' "$NATIVE_SOURCE_TRACE"
+            if [[ -f native-host-source-mobile.log ]]; then tail -20 native-host-source-mobile.log; fi
             if [[ -f native-pdf-mobile.log ]]; then tail -35 native-pdf-mobile.log; fi
             if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
@@ -521,8 +538,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [core, lam9400, vat]
-    runs-on: ubuntu-24.04
+        include:
+          # Existing hosted macOS route already proves public Save on VAT.
+          # Keep every core source, artifact and gate; use the same normal GET.
+          - {shard: core, runner: macos-26}
+          - {shard: lam9400, runner: ubuntu-24.04}
+          - {shard: vat, runner: macos-26}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 28
     steps:
       - uses: actions/checkout@v5
@@ -533,6 +555,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: node --check test/public-publisher-save-browser.mjs
+      - run: node --check test/public-display-native-save-browser.mjs
       - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
@@ -541,6 +564,7 @@ jobs:
       - name: Verify the same candidate bundle
         run: node scripts/verify-dist.mjs
       - name: Prepare pinned Chromium and independent Poppler renderer
+        if: runner.os == 'Linux'
         run: |
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
@@ -548,6 +572,97 @@ jobs:
             sudo apt-get install -y fonts-noto-cjk
           fi
           test -n "$(fc-list ':lang=zh-tw' family)"
+          pdftoppm -v
+      - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        timeout-minutes: 8
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
+          HOMEBREW_NO_COLOR: '1'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          test "$(brew --prefix)" = /opt/homebrew
+          npx playwright install chromium
+          node --input-type=module <<'BOTTLES'
+          import {execFileSync,spawn} from 'node:child_process';
+          const brew='/opt/homebrew/bin/brew', roots=['poppler','fontconfig'];
+          const deps=execFileSync(brew,['deps','--union',...roots],{encoding:'utf8'}).trim().split(/\s+/u).filter(Boolean);
+          const closure=[...new Set([...roots,...deps])];
+          if(closure.length>100||!closure.every(x=>/^[a-z0-9][a-z0-9@+_.-]*$/u.test(x)))throw Error('invalid Homebrew dependency closure');
+          const files=()=>{
+           const m=JSON.parse(execFileSync(brew,['info','--json=v2',...closure],{encoding:'utf8',maxBuffer:4*1024*1024})).formulae;
+           if(m.length!==closure.length)throw Error('incomplete Homebrew dependency metadata');
+           const record=new Map(m.map(({name,bottle})=>[name,bottle?.stable?.files]));
+           return closure.map(name=>{
+            const candidates=record.get(name);
+            const tag=candidates?.arm64_tahoe?'arm64_tahoe':'all';
+            const bottle=candidates?.[tag];
+            if(!/^[0-9a-f]{64}$/u.test(bottle?.sha256??'')||!bottle?.url?.startsWith('https://ghcr.io/v2/homebrew/core/')||!bottle.url.endsWith('/blobs/sha256:'+bottle.sha256))throw Error('missing verified native Tahoe or universal bottle: '+name);
+            return [name,tag,bottle.sha256,bottle.url];
+           });
+          };
+          const selected=files();
+          const metadata=JSON.stringify(selected);
+          for(const tag of ['arm64_tahoe','all']){
+           const group=selected.filter(entry=>entry[1]===tag).map(entry=>entry[0]);
+           if(group.length)execFileSync(brew,['fetch','--bottle-tag='+tag,...group],{stdio:'inherit'});
+          }
+          if(JSON.stringify(files())!==metadata)throw Error('Homebrew bottle metadata changed during fetch');
+          const child=spawn(brew,['install',...roots],{detached:true,stdio:['ignore','pipe','pipe']});
+          const deadline=process.hrtime.bigint()+360_000_000_000n;
+          let reason=null,closed=false;
+          const stop=message=>{
+           if(closed||reason)return;
+           reason=message;
+           if(Number.isSafeInteger(child.pid)&&child.pid>1){
+            try{process.kill(-child.pid,'SIGKILL');}
+            catch(error){if(error.code!=='ESRCH')reason+='; process group termination failed';}
+           }
+          };
+          const timedOut=()=>process.hrtime.bigint()>=deadline;
+          const timer=setTimeout(()=>stop('Homebrew install exceeded six minutes'),360_000);
+          const interrupted=()=>stop('Homebrew install interrupted');
+          process.once('SIGINT',interrupted);
+          process.once('SIGTERM',interrupted);
+          const sourceBuild=/^(?:==>\s*)?(?:Building .* from source|Installing .* from source|\.\/(?:bootstrap|configure|autogen\.sh)\b|(?:\S*\/)?(?:cmake|meson|make|ninja|xcodebuild)\s)/iu;
+          for(const [stream,out] of [[child.stdout,process.stdout],[child.stderr,process.stderr]]){
+           let pending='';
+           const inspect=line=>{if(sourceBuild.test(line.trim()))stop('Unexpected source build; stopping package setup');};
+           stream.setEncoding('utf8');
+           stream.on('data',chunk=>{
+            out.write(chunk);
+            const lines=(pending+chunk).split(/\r?\n/u);
+            pending=lines.pop();
+            for(const line of lines)inspect(line);
+            inspect(pending); // Marker split across chunks, or no final newline.
+            pending=pending.slice(-1024);
+            if(timedOut())stop('Homebrew install exceeded six minutes');
+           });
+           stream.on('end',()=>inspect(pending));
+           stream.on('error',()=>stop('Homebrew install pipe failed'));
+          }
+          const code=await new Promise(ok=>{
+           child.once('error',()=>stop('Homebrew install failed to start or communicate'));
+           child.once('close',value=>{closed=true;ok(value);}); // Wait for process and both pipes.
+          }).finally(()=>{
+           clearTimeout(timer);
+           process.removeListener('SIGINT',interrupted);
+           process.removeListener('SIGTERM',interrupted);
+          });
+          if(reason||timedOut()||code!==0)throw Error(reason??'Homebrew binary setup did not complete');
+          if(JSON.stringify(files())!==metadata)throw Error('Homebrew bottle metadata changed during install');
+          BOTTLES
+          if [[ -z "$(fc-list ':lang=zh-tw' family)" ]]; then
+            brew install --cask font-noto-sans-cjk-tc
+            fc-cache -f "$HOME/Library/Fonts"
+          fi
+          test -n "$(fc-list ':lang=zh-tw' family)"
+          test "$(command -v pdftoppm)" = '/opt/homebrew/bin/pdftoppm'
           pdftoppm -v
       - name: Verify this required shard using ordinary Save
         id: capture
@@ -559,6 +674,9 @@ jobs:
           scratch="$(mktemp -d "$RUNNER_TEMP/public-publisher-save.XXXXXX")"
           trap 'rm -rf -- "$scratch"' EXIT
           TMPDIR="$scratch" node test/public-publisher-save-browser.mjs "$PUBLIC_PUBLISHER_SHARD" 2>&1 | tee public-publisher-summary.log
+          if [[ "$PUBLIC_PUBLISHER_SHARD" == core ]]; then
+            TMPDIR="$scratch" node test/public-display-native-save-browser.mjs 2>&1 | tee -a public-publisher-summary.log
+          fi
           mkdir -p "$RUNNER_TEMP/publisher-receipt"
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/publisher-receipt/$PUBLIC_PUBLISHER_SHARD"
       - name: Record only the successful shard's exact commit

@@ -90,3 +90,29 @@ test('semiconductor Recipe screens use 配方 and distinguish deposition from sa
   assert.notEqual((await renderText(other,new Map(),async()=>null,opts)).verifiedProcedure,true);
  }
 });
+
+test('four native maintenance title families retain model, component and printed continuation',async()=>{
+ const {readMaintenanceHeading}=await import('../src/maintenance-headings.mjs');
+ const rows=[
+  ['AMAT HIGH CURRENT IMPLANT DECEL COLUMN PM PROCEDURE:','AMAT 高電流離子植入機減速柱定期保養流程：'],
+  ['AMAT HIGH CURRENT IMPLANT DECEL COLUMN PM PROCEDURE (CONT’D):','AMAT 高電流離子植入機減速柱定期保養流程（續）：'],
+  ['*AMAT PRODUCER® SE SCHEDULED PM (RPS CLEAN PORTION):','*AMAT PRODUCER® SE 定期保養（RPS 清潔部分）：'],
+  ['LAM 2300 OXIDE ETCH HOT PLATE PM KIT','LAM 2300 氧化層蝕刻熱板定期保養套件'],
+  ['LAM 9600 METAL ETCH VAT VALVE PM PROCEDURE:','LAM 9600 金屬蝕刻機 VAT 閥定期保養流程：'],
+ ];
+ for(const [raw,zh] of rows)assert.equal(readMaintenanceHeading(raw),zh);
+ for(const raw of [rows[0][0].replace('DECEL','ACCEL'),rows[1][0].replace('CONT’D','DRAFT'),rows[2][0].replace('RPS CLEAN','TRANSFER CLEAN'),rows[3][0].replace('HOT PLATE','OUTER ELECTRODE'),rows[4][0].replace('VAT VALVE','BUFFER VALVE')])assert.equal(readMaintenanceHeading(raw),null);
+});
+
+
+test('complete preventive maintenance heading has no untranslated procedure suffix',async()=>{
+ const {readMaintenanceHeading,hasUntranslatedMaintenanceHeading}=await import('../src/maintenance-headings.mjs');
+ const {renderText}=await import('../src/core.mjs');
+ const source='Preventive maintenance procedure';
+ assert.equal(readMaintenanceHeading(source),'預防保養流程');
+ assert.equal(readMaintenanceHeading(source+':'),'預防保養流程：');
+ assert.equal(readMaintenanceHeading(source+' after venting'),null);
+ assert.equal(hasUntranslatedMaintenanceHeading(source,'預防保養（Preventive maintenance） procedure'),true);
+ const result=await renderText(source,new Map(),()=>assert.fail('unexpected model call'),{nativePageLines:[source],maintenanceContext:true});
+ assert.equal(result.text,'預防保養流程');assert.equal(hasUntranslatedMaintenanceHeading(source,result.text),false);
+});

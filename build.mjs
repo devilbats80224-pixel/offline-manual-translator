@@ -15,7 +15,8 @@ const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].m
 const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs'];
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
-const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/read.mjs','src/pdf-style.mjs',
+const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/read.mjs','src/pdf-style.mjs','src/pdf-legacy-counted-bom.mjs','src/pdf-particle-caption.mjs',
+ 'src/pdf-image-bounds.mjs','src/rotated-raster-ocr-frame.mjs','src/rotated-raster-glyph-mask.mjs','src/private-reviewed-raster-association.mjs',
  'src/verified-maintenance-phrases.mjs','src/supply-labels.mjs','src/pdf-local-codecs.mjs',
  ...['row-provenance','row-span-pilot','reopen-bridge','browser-readback','browser-transcript','browser-worker-client','worker-boundary','worker','normal-witness','worker-canvas','review-budget','raster-stripes','local-provider','layout-plan',
  'final-review','fractional-crop','fractional-region','transitive-scale','source-raster-cache','group-stage','owned-group','resource-witness','chinese-carrier','paint-oracle','ownership-parallel','opaque-paper','scoped-layout','scoped-literals','scoped-omission','scoped-replacement'].map(x=>'src/pdf-native-'+x+'.mjs')];
@@ -50,14 +51,45 @@ const ocrAssets={
 // compiled application, CSS, launch/recovery or PDF preview/paint code.
 const semanticFiles=[
  'read','core','glossary','etch-equipment-terms','approved-consumable-brands','translation-quality','translation-memory','private-reviewed-source-association','chamber-context',
+ 'private-reviewed-raster-association','pdf-image-bounds','rotated-raster-ocr-frame','rotated-raster-glyph-mask',
  'scan-step-height-recovery','contextual-data-retry','wafer-cassette-transfer-role','visual-inspection-wipe-order','wipe-action-roles','verified-equipment-lexical-labels','alignment-mark-location-role','scoped-lexical-resolution','consumable-role-equivalence',
  'cleaning-context','contextual-terms','document-consumables','document-profile',
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-headings','maintenance-patterns',
- 'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-local-codecs','pdf-style','procedure-zh','abrasive-residue-procedure',
+ 'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
  'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
  'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
 ];
-const portions=await Promise.all(semanticFiles.map(n=>readFile('src/'+n+'.mjs','utf8')));
+// Approved-domain relations are deliberately split into small source modules.
+// Include every static child in the same semantic identity, not just the
+// dispatcher; a wording correction in a child must invalidate old history.
+// Keep this graph limited to flat, local source modules. An unsupported
+// module import form must fail the build instead of silently reusing old data.
+const domainRecipeSources=new Map();
+// Use the existing app bundler's actual JS parser rather than a textual
+// import scanner. The virtual namespace reads precisely these source bytes,
+// including unused imports/re-exports, and permits only flat local modules.
+// No module is executed; no external dependency or file is emitted.
+const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:true,write:false,
+ format:'esm',platform:'neutral',treeShaking:false,logLevel:'silent',plugins:[{
+ name:'sealed-domain-recipe',setup(api){
+  api.onResolve({filter:new RegExp('.*')},args=>{
+   if(args.kind==='entry-point'&&args.path==='approved-domain-relations')return {path:args.path,namespace:'sealed-domain'};
+   if(args.kind==='dynamic-import')return {errors:[{text:'核准翻譯詞庫不可使用未封存的動態匯入'}]};
+   const child=args.kind==='import-statement'&&args.path.match(/^\.\/([a-z0-9-]+)\.mjs$/u);
+   return child?{path:child[1],namespace:'sealed-domain'}:{errors:[{text:'核准翻譯詞庫匯入格式未封存'}]};
+  });
+  api.onLoad({filter:new RegExp('.*'),namespace:'sealed-domain'},async args=>{
+   const body=await readFile('src/'+args.path+'.mjs','utf8');
+   domainRecipeSources.set(args.path,body);
+   return {contents:body,loader:'js'};
+  });
+ }
+}]});
+// esbuild normalizes unresolved computed imports/requires in its emitted JS;
+// reject these too, since they do not trigger static onResolve callbacks.
+if(domainGraph.outputFiles.length!==1||/\b(?:import|require|__require)\s*\(/u.test(domainGraph.outputFiles[0].text))throw Error('核准翻譯詞庫不可使用未封存的動態匯入');
+for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.includes(name))semanticFiles.push(name);
+const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
 const layout=await readFile('src/layout.mjs','utf8');
 const nativeStart=layout.indexOf('async function pdf(buffer,'),a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('  async function regionCanvas(');
 if(nativeStart<0||a<=nativeStart||b<=a)throw Error('PDF 文字擷取或圖字比對指紋範圍不符');

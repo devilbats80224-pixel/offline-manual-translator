@@ -1121,3 +1121,20 @@ test('unambiguous maintenance figure descriptions preserve the action and target
   assert.ok(tried,source+' must not enter the new caption grammar');
  }
 });
+
+test('plural optical mask aligners are direct lithography evidence without changing PPE',async()=>{
+ const {contextualTerms,contextualIssues}=await import('../src/contextual-terms.mjs');
+ const source='Compared to contact mask aligners, operator error remained a problem.';
+ assert.equal(contextualTerms(source,litho).get('mask'),'光罩');
+ assert.deepEqual(contextualIssues(source,'相較接觸式光罩對準機，人為操作錯誤仍是問題。'),[]);
+ assert.equal(contextualTerms('Wear a mask to limit exposure to spray.',litho).get('mask'),'口罩');
+});
+
+test('CAD optical mask making and GDS mask writer have exact domain evidence, not generic masks',async()=>{
+ const {contextualTerms,contextualIssues}=await import('../src/contextual-terms.mjs');
+ for(const [source,candidate]of [['CAD design should not consider lens reduction, as this is handled during the mask making process.','CAD 設計不需考慮鏡頭縮小倍率，光罩製作時會處理。'],['The DFAS marks are in GDS format. This data is provided in the Frame data at the mask writer.','DFAS 標記為 GDS 格式，位於光罩寫入設備的 Frame 資料內。']]){
+  assert.equal(contextualTerms(source,litho).get('mask'),'光罩');assert.deepEqual(contextualIssues(source,candidate),[]);
+ }
+ assert.equal(contextualTerms('The mask making process uses a fabric liner.',litho).has('mask'),false);
+ assert.equal(contextualTerms('Wear a mask while cutting fabric.',litho).get('mask'),'口罩');
+});

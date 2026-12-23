@@ -4,7 +4,12 @@ import {checkControlSettings} from './control-settings.mjs';
 import {contextualIssues} from './contextual-terms.mjs';
 // These narrow checks catch known errors, not general translation correctness.
 const figures=x=>[...x.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1')
- .replace(/(?<![A-Za-z0-9])(\d+)(?:st|nd|rd|th)(?=\s+generation\b|\s*(?:and|&)\s*\d+(?:st|nd|rd|th)\s+generation\b)/giu,'$1')
+ // This printed SOP omits the separator after a multi-component step.
+ // Restore a boundary for comparison only; the digits themselves stay exact.
+ .replace(/^(\d+(?:\.\d+){2,})(?=On the bottom (?:left|right) of the screen|Remove wafer and repeat for other wafers)/u,'$1 ')
+ .replace(/^Step(?=\d+:$)/u,'Step ')
+
+ .replace(/(?<![A-Za-z0-9])(\d+)(?:st|nd|rd|th)(?=\s+generation\b|\s+代(?:加熱器|產品|機型|設備)|\s*(?:and|&)\s*\d+(?:st|nd|rd|th)\s+generation\b)/giu,'$1')
  .replace(/(?<![A-Za-z0-9])(\d+(?:\.\d+)?)(?=(?:nm|mm|cm|µm|um|bar|kPa|MPa|sccm|W|kV|V|mA|Hz)\b)/gu,'$1 ')
  .matchAll(/(?<![A-Za-z0-9])[-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?(?![A-Za-z0-9])/gu)]
  .map(v=>v[0].toLowerCase().replace('−','-')).sort().join('|');
@@ -15,6 +20,7 @@ export const maintenanceContext=lines=>lines.some(x=>/\b(?:PM|preventive mainten
 export function translationIssues(source,candidate,fromPage=false){
  if(typeof candidate!=='string'||!candidate.trim()||candidate.trim()===source.trim())return [];
  const out=[];
+ if(/\bVAT valves?\b/iu.test(source)&&!/\b(?:value[- ]added|tax(?:es|able|ation)?|invoice|taxpayer)\b/iu.test(source)&&/(?:增值|加值稅|附加價值稅|加值型營業稅)/u.test(candidate))out.push('vat-valve-financial-sense');
  // “It is common/important …” is a dummy subject, even in an all-caps manual.
  if(/\bit\s+is\s+(?:common|important|necessary|recommended|advisable|possible)\b/iu.test(source)
     &&!/\b(?:information technology|IT department|IT system|IT support)\b/iu.test(source)

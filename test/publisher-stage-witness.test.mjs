@@ -73,3 +73,15 @@ test('native evidence rejects numeric and material-ID prefixes and wrong units',
  assert.equal(publisherBoxTextEvidence('MiraWIPE® Wipers','高纖無塵布 MiraWIPE® Wipers',
   {terms:['高纖無塵布'],tokens:[],english:['MiraWIPE Wipers']}).withoutEnglish,false);
 });
+
+test('damp pad requires the printed whole grade and brand, not the untranslated phrase',async()=>{
+ const {publisherBoxTextEvidence}=await import('./publisher-stage-witness.mjs');
+ const rule={terms:['沾濕','鑽石研磨墊'],tokens:['720','Diamond ScrubPAD'],roles:['grit'],english:['Dampened']};
+ const source='Fig 27: Dampened 720 Grit Diamond ScrubPAD';
+ const target='圖 27：已沾濕的 720 Grit 鑽石研磨墊（Diamond ScrubPAD）。';
+ assert.deepEqual(publisherBoxTextEvidence(source,target,rule),{withoutEnglish:true,approved:true,literals:true});
+ for(const s of [target.replace('720 Grit','720 號'),target.replace('720','1720'),target.replace('Grit','GritX'),target.replace('Diamond ',''),target.replace('ScrubPAD','ScrubPAD2')]){
+  assert.equal(publisherBoxTextEvidence(source,s,rule).literals,false);
+ }
+ assert.equal(publisherBoxTextEvidence(source,target+' '+source,rule).withoutEnglish,false);
+});

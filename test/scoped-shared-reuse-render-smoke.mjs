@@ -40,7 +40,7 @@ async function paperFixture(art){
 }
 const first=await fixture('first-synthetic',title,[axis,wiper,tolerance]);
 const second=await fixture('second-synthetic','P5000 Chamber A TEOS SOP',[axis,wiper,tolerance],13);
-const foreign=await fixture('different-equipment','AMAT P5000 PE-CVD SOP',[axis,'Press the Home button.']);
+const foreign=await fixture('different-equipment','AMAT P5000 PE-CVD SOP',[axis,axis,'Press the Home button.']);
 assert.notEqual(Buffer.compare(first.buffer,second.buffer),0);
 const server=createServer((req,res)=>{
  if(req.method!=='GET'||req.url!=='/')return res.writeHead(404).end();
@@ -133,11 +133,30 @@ try{
  await page.close();page=await c.newPage();await page.goto(url,{timeout:55000});await load(foreign);
  await expect(page.locator('#progress')).toHaveAttribute('data-auto-memory-hits','0');
  await expect(page.locator('#results')).not.toContainText(target);
+ await expect(page.locator('#results pre[data-side="translation"]')).toContainText('4.3.7 選取所有機器人軸歸原點（Home all Robot Axes）並確認。晶圓搬送機構移動時，請遠離。');
  await expect(page.locator('#results pre[data-side="translation"]')).toContainText('Press the Home button.');
  await expect(page.locator('#results small')).toContainText('有待校對');
  assert.equal(await page.evaluate(readVetted,'automatic'),stored,'foreign/ambiguous result cannot grow reusable memory');
  assert.deepEqual(await page.evaluate(()=>['paperflow.verified-public-catalog.v1','paperflow.accepted-public-vocabulary.v1'].map(k=>localStorage.getItem(k))),[null,null],
   'a rejected source must not claim or write new glossary evidence');
+ // Import an actual old workspace containing the two incorrectly approved
+ // TEOS canonical strings under the foreign source. addOne must refresh
+ // both duplicates and restore review flags, not only a fresh translation.
+ await page.locator('.remove').first().click();
+ await page.locator('#profile').evaluate(x=>{x.value='fab';x.dispatchEvent(new Event('change'));});
+ const glossary=await page.locator('#terms').inputValue();
+ const body=[{label:'PDF 第 1 頁',lines:['AMAT P5000 PE-CVD SOP','Preventive maintenance procedure',axis,axis,'Press the Home button.'],
+  result:['AMAT P5000 PE-CVD SOP','預防保養流程',target,target,'Press the Home button.'],review:false,caution:false}];
+ const header=Buffer.from(JSON.stringify({schema:'paperflow-workspace-v1',preset:'fab',glossary,jobs:[{name:foreign.name,mime:foreign.mimeType,bytes:foreign.buffer.length,sections:body,imageSections:[],glossary,imageGlossary:glossary,repairs:[]}]}));
+ const prefix=Buffer.alloc(4);prefix.writeUInt32BE(header.length);
+ await page.locator('#workspace-open').setInputFiles({name:'stale-foreign.paperflow',mimeType:'application/octet-stream',buffer:Buffer.concat([prefix,header,foreign.buffer])});
+ await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:25000});
+ await expect(page.locator('#results')).not.toContainText(target);
+ const restored=await page.locator('#results pre[data-side="translation"]').textContent();
+ assert.equal(restored.split('4.3.7 選取所有機器人軸歸原點（Home all Robot Axes）並確認。晶圓搬送機構移動時，請遠離。').length-1,2);
+ await expect(page.locator('#results small')).toContainText('有待校對');
+ assert.equal(await page.evaluate(readVetted,'automatic'),stored,'foreign stale workspace cannot grow trusted automatic memory');
+
  console.log(JSON.stringify({preview,exportPixels,contextHitAcrossDistinctPDFs:true,foreignScopeNoHit:true,verifiedTargetModelCalls:0,outside:attempts.length}));
  await page.close();page=await c.newPage();
  }

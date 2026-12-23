@@ -1,3 +1,4 @@
+import {canRetainNativeFinalComparison} from './pdf-native-final-lifecycle.mjs';
 import {captureNativeTransitiveScale,bindExactTransitiveLayer} from './pdf-native-transitive-scale.mjs';
 import {captureNativeRasterScale} from './pdf-native-raster-stripes.mjs';
 const skim=s=>String(s??'').normalize('NFC').replace(/\s+/gu,'');
@@ -91,6 +92,8 @@ export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,bindi
  const tasks=[],held=[];
  if(!same(scales,clip)||signal?.aborted)return;
  try{
+  const deferPageCleanup=await canRetainNativeFinalComparison({sourcePdf,visualPdf,finalPdf,binding,target});
+  if(signal?.aborted)return;
   for(const bytes of [sourcePdf,visualPdf,finalPdf]){
    if(signal?.aborted)return;
    const t=open(bytes.slice());tasks.push(t);
@@ -105,7 +108,7 @@ export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,bindi
    const [a,b]=[v.convertToViewportPoint(target[0],target[3]),v.convertToViewportPoint(target[2],target[1])],
     group=[Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];
    const planes=held.map(page=>({page,viewport:page.getViewport({scale})}));
-   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'final',scale,binding});
+   const capture=await captureNativeTransitiveScale({planes,width,height,group,open,createCanvas,signal,sourceCache,mode:'final',scale,binding,deferPageCleanup});
    if(!capture)return;
    try{
     const [original,visual,final]=capture.readers;

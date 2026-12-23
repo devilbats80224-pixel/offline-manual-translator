@@ -4,7 +4,7 @@ export function pdfPreviewSections(sections,page){
  return [sections[page-1]];
 }
 function figureFor(job,page){
- return job.verifiedFigurePreview?.get(page)??job.imageSections?.[page-1];
+ return job.reviewedRasterFigurePreview?.get(page)??job.verifiedFigurePreview?.get(page)??job.imageSections?.[page-1];
 }
 function previewImageNotes(job,page,figure){
  if(figure===job.imageSections?.[page-1])return job.imageSections;

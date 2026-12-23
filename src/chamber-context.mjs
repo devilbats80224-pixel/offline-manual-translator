@@ -55,9 +55,9 @@ export function chamberProcessWording(source,scope){
 const degasMaintenance=[
  [/^lightly dampening (?:the )?scrubbelt®?\s+with di water$/iu,'用去離子水稍微沾濕 ScrubBELT® 研磨帶。'],
 
- [/^continue to use ultrasolv®?\s+sponge to unload 360 grit diamond scrubbelt®?\s*, but use mirawipe®?\s+dampened with di water to wipe off the deposition from this detailed work done on degas heater$/iu,'繼續用 UltraSOLV® 海綿清掉 360 號鑽石研磨帶上的沉積物；加熱器上的沉積物，則用去離子水沾濕 MiraWIPE® 無塵布擦掉。'],
+ [/^continue to use ultrasolv®?\s+sponge to unload 360 grit diamond scrubbelt®?\s*, but use mirawipe®?\s+dampened with di water to wipe off the deposition from this detailed work done on degas heater$/iu,'繼續用 UltraSOLV® 海綿清掉 360 號鑽石研磨帶上的沉積物；加熱器上的沉積物，則用去離子水沾濕 MiraWIPE® 高纖無塵布擦掉。'],
  [/^as this step is performed more frequently, the pm will become easier$/iu,'之後每次保養都做這一步，往後清起來會更容易。'],
- [/^mirawipes®?\s+and miraswabs®?\s+are the key steps for defect reduction and improved tool recovery$/iu,'用 MiraWIPES® 擦拭布與 MiraSWABS® 清潔棒擦拭，是減少缺陷、改善復機的關鍵步驟。'],
+ [/^mirawipes®?\s+and miraswabs®?\s+are the key steps for defect reduction and improved tool recovery$/iu,'用 MiraWIPES® 高纖無塵布與 MiraSWABS® 清潔棒擦拭，是減少缺陷、改善復機的關鍵步驟。'],
  [/^(?:note:\s*)?never allow the tip of the vacuum to rub any portion of the chamber$/iu,'切勿讓吸塵器吸嘴摩擦腔室任何部位。'],
  [/^close (?:the )?degas chamber and bring it back to production using amat[’']s recommended recovery procedure$/iu,'關閉除氣腔室，依 AMAT 建議的復機流程恢復生產。'],
 
@@ -71,14 +71,14 @@ const degasMaintenance=[
  [/^ensure to target all areas within (?:the )?chamber above (?:the )?heater assembly$/iu,'務必清潔加熱器總成上方的所有腔室區域。'],
  [/^ensure to reach into the slit valve and scrub the top and bottom areas of this region$/iu,'要伸進狹縫閥（Slit Valve），刷洗這個區域的上、下兩側。'],
  [/^(?:pull scrubpad across|scrubpad pulled across) (?:the )?ultrasolv®? sponge$/iu,'把研磨墊沿著 UltraSOLV® 海綿表面拉過。'],
- [/^complete initial scrub of degas heater and chamber with \(1\) 360 grit diamond scrubpad$/iu,'用一片 360 號鑽石研磨墊完成除氣加熱器及腔室的初次刷洗。'],
+ [/^complete initial scrub of degas heater and chamber with \(1\) 360 grit diamond scrubpad$/iu,'使用 1 片 360 Grit 鑽石研磨墊完成除氣加熱器及腔室的初次刷洗。'],
  [/^process build[ -]?up on the edge of (?:the )?heater missed during initial scrub of degas chamber$/iu,'加熱器邊緣在除氣腔室第一次刷洗時漏掉的製程沉積物。'],
  [/^second 360 grit diamond scrubpad scrubbing build[ -]?up missed on initial scrub of degas chamber$/iu,'用第二片 360 號鑽石研磨墊，刷除第一次刷洗除氣腔室時漏掉的沉積物。'],
  [/^continue using the scrubwright™? pen and clean all of the tight grooves along the top of (?:the )?degas heater assembly$/iu,'繼續用 ScrubWRIGHT™ 清潔筆，清潔除氣加熱器總成上方所有狹窄的溝槽。'],
  [/^particles picked up using ht5790s mirawipes®? after completely wiping with current fab wiper$/iu,'先用現場原有的擦拭布擦完，再用 HT5790S MiraWIPES® 擦下的微粒。'],
  [/^place (?:the )?lift ring on (?:the )?protective workstation in preparation for lift ring scrub$/iu,'把升降環放到防護工作台上，準備刷洗。'],
  [/^degas heater lift ring placed onto (?:the )?protective workstation$/iu,'除氣加熱器的升降環放在防護工作台上。'],
- [/^\(2\+\) years of process build[ -]?up on (?:the )?lift ring$/iu,'升降環上累積逾兩年的製程沉積物。'],
+ [/^\(2\+\) years of process build[ -]?up on (?:the )?lift ring$/iu,'升降環上累積 2+ 年的製程沉積物。'],
  [/^ftpen-1 guiding a saturated mirawipe®? beneath (?:the )?degas heater$/iu,'用 FTPEN-1 筆身帶動浸濕的 MiraWIPE®，擦拭除氣加熱器下方。'],
  [/^replacing (?:the )?lift ring back into (?:the )?degas chamber \(1st & 3rd generation shown\)$/iu,'把升降環裝回除氣腔室（圖示為第 1 代與第 3 代）。'],
  [/^aligning to degas heater lift ring using amat[’']s alignment fixture \(1st & 3rd generation shown\)$/iu,'用 AMAT 對位治具校正除氣加熱器升降環的位置（圖示為第 1 代與第 3 代）。'],

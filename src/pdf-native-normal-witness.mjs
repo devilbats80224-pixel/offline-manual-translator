@@ -1,8 +1,11 @@
 // Opt-in timing evidence for the synthetic normal-Save CI request only.
 // This data cannot approve a reply or participate in the worker deadline.
 export const normalSavePhaseTag='native-normal-save-phase';
-const stages=Object.freeze(['bundle-ready','request-delivered','request-admitted','source-bound','omission-two-lanes','omission-proved','candidate-composed',
- 'final-readback-proved','scales-proved','reply-attempt','reply-enqueued','no-op']);
+const stages=Object.freeze(['bundle-ready','request-delivered','request-admitted',
+ 'source-open','source-baseline-operators','source-baseline-rendered','source-baseline-text',
+ 'source-probe-reopened','source-probe-operators','source-probe-rendered','source-probe-text','source-provenance-verified',
+ 'source-bound','omission-cache-local-serial','omission-serial-scale-1','omission-serial-scale-1-8','omission-serial-scale-2-7','omission-serial-scale-4','omission-serial-scale-5','omission-two-lanes','omission-owner-start','omission-owner-scale-1-8','omission-owner-scale-2-7','omission-owner-scale-4','omission-owner-complete','omission-owner-refused','omission-child-dispatched','omission-child-start','omission-child-scale-1','omission-child-scale-5','omission-child-complete','omission-child-refused','omission-proved','candidate-composed',
+ 'final-readback-proved','final-source-cache-scale-1','final-source-cache-scale-1-8','final-source-cache-scale-2-7','final-source-cache-scale-4','final-source-cache-scale-5','scales-proved','reply-attempt','reply-enqueued','no-op']);
 
 export function recordNormalSavePhases({clock,emit}={}){
  if(typeof clock!=='function'||typeof emit!=='function')return ()=>{};
