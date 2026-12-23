@@ -151,3 +151,54 @@ test('fused measured scan rejects matching-but-translucent exterior and actual t
  assert.ok(cap);const m=cap.stats().timing;assert.equal(m.renderedPlanes,4);for(const k of ['renderMs','readbackMs','compareMs'])assert.ok(Number.isSafeInteger(m[k])&&m[k]>=0);
  cap.close();
 });
+
+test('compare-only readback uses free archive budget, leaves original stripe capture unchanged, and checks every tail pixel',async()=>{
+ const W=1024,H=385,G=[3,31,7,35],originalInk=[4,32,old],replacementInk=[5,33,chinese];
+ for(const mode of ['ownership','final'])for(const bad of [false,true]){
+  const source=canvasSource(originalInk),owned=canvasSource(originalInk),retained=canvasSource(),
+   visible=canvasSource(replacementInk),last=canvasSource(...(mode==='ownership'?[originalInk]:[replacementInk]),...(bad?[[W-1,H-1,foreign]]:[]));
+  const set=mode==='ownership'?[source,last,retained,retained]:[source,visible,last],calls=set.map(()=>[]);
+  let index=0,closed=0;
+  const planes=set.map((paint,i)=>({viewport:{width:W,height:H},page:{render({canvas}){canvas.index=i;canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+  function createCanvas(w,h){return {width:w,get height(){return h;},set height(v){if(v===1&&h!==1)closed++;h=v;},
+   getContext(){return {getImageData:(...r)=>{calls[this.index].push(r);return {data:this.paint(...r)};}};}};}
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode,scale,binding,createCanvas});
+  assert.equal(Boolean(cap),!bad);
+  assert.equal(closed,set.length);
+  assert.deepEqual(calls[0].map(r=>r[3]),[128,128,128,1]);
+  for(const reads of calls.slice(1))assert.deepEqual(reads,[[0,0,W,H]]);
+  if(cap){assert.ok(cap.stats().peak<=cap.stats().limit&&cap.stats().peak>=W*H*4);cap.close();assert.equal(cap.stats().bytes,0);}
+ }
+});
+
+test('adaptive readback never evicts an idle baseline, and releases reserved scratch on readback throw or cancel',async()=>{
+ const {createNativeSourceRasterCache}=await import('../src/pdf-native-source-raster-cache.mjs');
+ const W=1024,H=385,G=[3,31,7,35],transform=[1,0,0,-1,0,H],source=canvasSource([4,32,old]),
+  visible=canvasSource([5,33,chinese]),set=[source,visible,visible];
+ for(const action of ['fallback','throw','abort']){
+  const controller=new AbortController(),open=()=>{};
+  let closed=0;const calls=[[],[],[]];
+  function createCanvas(w,h){return {width:w,get height(){return h;},set height(v){if(v===1&&h!==1)closed++;h=v;},
+   getContext(){return {getImageData:(...r)=>{
+    calls[this.index].push(r);
+    if(this.index===1&&action==='throw')throw Error('readback failed');
+    if(this.index===1&&action==='abort')controller.abort();
+    return {data:this.paint(...r)};
+   }};}};}
+  const sourceCache=createNativeSourceRasterCache({...binding,open,createCanvas,limit:2*1024*1024});
+  const idleBytes=action==='fallback'?1792*1024:16,free=sourceCache.budget.reserve(idleBytes);
+  let leaseClosed=0;
+  assert.ok(sourceCache.keep({...binding,mode:'ownership',scale:1,width:W,height:H,group:G,transform},{close(){leaseClosed++;free();}}));
+  const planes=set.map((paint,i)=>({viewport:{width:W,height:H,transform},page:{render({canvas}){canvas.index=i;canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas,open,sourceCache,signal:controller.signal});
+  assert.equal(Boolean(cap),action==='fallback');
+  assert.equal(closed,action==='fallback'?3:2);
+  assert.deepEqual(calls[0].map(r=>r[3]),[128,128,128,1]);
+  assert.deepEqual(calls[1].map(r=>r[3]),action==='fallback'?[128,128,128,1]:[H]);
+  cap?.close();
+  const stats=sourceCache.budget.stats();
+  assert.equal(stats.bytes,idleBytes);assert.equal(stats.evictions,0);assert.equal(stats.idle,1);assert.equal(leaseClosed,0);
+  assert.ok(stats.peak<=stats.limit);
+  sourceCache.close();assert.equal(leaseClosed,1);assert.equal(sourceCache.budget.stats().bytes,0);
+ }
+});

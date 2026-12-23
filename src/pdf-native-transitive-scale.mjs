@@ -57,21 +57,39 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    if(signal?.aborted||closed)return false;
    const context=canvas.getContext('2d',{willReadFrequently:true});
    if(!context)return false;
-   // Retain the exact 32-row archive/compare geometry. Group readback
-   // calls only within the existing worst-case 4096×32×4 transient cap.
+   // Keep original archival and its allocation/eviction behavior exact.
+   // Once the original is complete, comparison planes cannot add archive
+   // stripes. Their required ROI has already been reserved. Use otherwise
+   // idle budget to reduce synchronous GPU/CPU readback calls, never to
+   // replace a fresh pixel or evict a previously accepted source baseline.
    const readRows=Math.min(128,Math.max(rows,Math.floor(4096*rows/width/rows)*rows));
-   for(let y=0;y<height;y+=readRows){
+   for(let y=0;y<height;){
     if(signal?.aborted||closed)return false;
-    const h=Math.min(readRows,height-y),readStart=clock(),rgba=context.getImageData(0,y,width,h).data;
-    if(timing===true)readbackMs+=clock()-readStart;
-    const compareStart=clock();
-    if(!bytes(rgba,width*h*4))return false;
-    for(let j=0;j<h;j+=rows){
-     if(signal?.aborted||closed)return false;
-     const n=Math.min(rows,h-j),roi=rgba.subarray(j*width*4,(j+n)*width*4);
-     if(!visit(roi,y+j,n))return false;
+    let h=Math.min(readRows,height-y),release;
+    if(i!==0){
+     const {bytes:held,limit}=budget.stats();
+     const available=Math.min(2*1024*1024,limit-held);
+     const candidate=Math.min(512,Math.floor(available/(width*4*rows))*rows,height-y);
+     // No await/callback between the headroom observation and reserve:
+     // never request eviction in the shared source cache for this scratch.
+     if(candidate>h){
+      release=budget.reserve(width*candidate*4);
+      if(release)h=candidate;
+     }
     }
-    if(timing===true)compareMs+=clock()-compareStart;
+    try{
+     const readStart=clock(),rgba=context.getImageData(0,y,width,h).data;
+     if(timing===true)readbackMs+=clock()-readStart;
+     const compareStart=clock();
+     if(!bytes(rgba,width*h*4))return false;
+     for(let j=0;j<h;j+=rows){
+      if(signal?.aborted||closed)return false;
+      const n=Math.min(rows,h-j),roi=rgba.subarray(j*width*4,(j+n)*width*4);
+      if(!visit(roi,y+j,n))return false;
+     }
+     if(timing===true)compareMs+=clock()-compareStart;
+    }finally{release?.();}
+    y+=h;
    }
    return true;
   }finally{
