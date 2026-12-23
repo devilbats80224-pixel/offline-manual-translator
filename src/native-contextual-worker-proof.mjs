@@ -1,0 +1,71 @@
+import {PDFDocument,PDFDict,PDFArray,PDFName,PDFRawStream,PDFRef,PDFNumber,PDFBool,PDFString,PDFHexString,PDFNull} from 'pdf-lib';
+import {contextualPageDigest,contextualSlotBinding,verifyContextualSlot} from './private-contextual-reviewed-batch.mjs';
+import {extractNativePdfPageText} from './native-page-text.mjs';
+const approvedTargets=new WeakMap(),sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+const exact=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// A prior page's save may reserialize the document, but it must not
+// modify the current page's content, inherited geometry, resources or global
+// rendering settings. Compare resolved, typed raw object graphs, not text alone.
+// Ref numbering may change on a save; unknown objects/cycles/budget exhaustion
+// are deliberately not accepted as page custody.
+async function unchangedContextualPage(origin,current,pageNumber,signal){
+ try{
+  const [a,b]=await Promise.all([PDFDocument.load(origin,{updateMetadata:false}),PDFDocument.load(current,{updateMetadata:false})]);
+  let count=0,bytes=0;const activeA=new Set(),activeB=new Set();
+  const compare=(x,y,depth=0,exclude=[])=>{
+   if(signal?.aborted||depth>32||++count>4096)return false;
+   if(x instanceof PDFRef||y instanceof PDFRef){
+    if(!(x instanceof PDFRef)||!(y instanceof PDFRef)||activeA.has(x.tag)||activeB.has(y.tag))return false;
+    activeA.add(x.tag);activeB.add(y.tag);
+    try{const u=a.context.lookup(x),v=b.context.lookup(y);return u!==undefined&&v!==undefined&&compare(u,v,depth+1,exclude);}
+    finally{activeA.delete(x.tag);activeB.delete(y.tag);}
+   }
+   if(x===undefined||y===undefined)return x===y;
+   if(x instanceof PDFRawStream||y instanceof PDFRawStream){
+    if(!(x instanceof PDFRawStream)||!(y instanceof PDFRawStream))return false;
+    const u=x.getContents(),v=y.getContents();bytes+=u.length+v.length;
+    return bytes<=16*1024*1024&&u.length===v.length&&u.every((c,i)=>v[i]===c)&&compare(x.dict,y.dict,depth+1);
+   }
+   if(x instanceof PDFDict||y instanceof PDFDict){
+    if(!(x instanceof PDFDict)||!(y instanceof PDFDict))return false;
+    const keys=d=>d.keys().filter(k=>!exclude.includes(k.toString())).sort((u,v)=>u.toString()<v.toString()?-1:u.toString()>v.toString()?1:0);
+    const k=keys(x),l=keys(y);return k.length<=4096&&exact(k.map(String),l.map(String))&&k.every((key,i)=>compare(x.get(key),y.get(l[i]),depth+1));
+   }
+   if(x instanceof PDFArray||y instanceof PDFArray){
+    return x instanceof PDFArray&&y instanceof PDFArray&&x.size()===y.size()&&x.size()<=4096&&Array.from({length:x.size()},(_,i)=>i).every(i=>compare(x.get(i),y.get(i),depth+1));
+   }
+   if(x===PDFNull||y===PDFNull)return x===y;
+   return [PDFName,PDFNumber,PDFBool,PDFString,PDFHexString].some(T=>x instanceof T&&y instanceof T)&&x.toString()===y.toString();
+  };
+  const inherited=['/Resources','/MediaBox','/CropBox','/Rotate'],p=a.getPage(pageNumber-1).node,q=b.getPage(pageNumber-1).node;
+  return compare(a.catalog,b.catalog,0,['/Pages'])&&compare(p,q,0,['/Parent',...inherited])&&inherited.every(name=>{const key=PDFName.of(name.slice(1));return compare(p.getInheritableAttribute(key),q.getInheritableAttribute(key));});
+ }catch{return false;}
+}
+// Independently reopen the immutable original and reconstruct the very same
+// page/neighbor text and geometry the approved local source slot was bound
+// to. On later pages of a native-save chain, also re-open the actual current
+// page and demand its entire native source digest still agrees with original.
+export async function verifyNativeContextualWorkerTargets({source,sourceSha,original,edition,pageNumber,rows,open,OPS,signal}={}){
+ if(signal?.aborted||!(source instanceof Uint8Array)||source.length>8*1024*1024||typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!Array.isArray(rows)||!rows.length||rows.length>192)return null;
+ const origin=original??source;if(!(origin instanceof Uint8Array)||origin.length>8*1024*1024||await sha(origin)!==edition||await sha(source)!==sourceSha||signal?.aborted)return null;
+ let a,b;
+ const read=async(doc,p)=>{const pg=await doc.getPage(p);try{if(pg.rotate!==0)return null;const raw=await pg.getTextContent();if(raw.items.length>1500)return null;return (await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS}))?.section??null;}finally{pg.cleanup();}};
+ try{
+  a=open(origin.slice());const old=await a.promise;if(old.numPages>24||pageNumber>old.numPages)return null;
+  const page=await read(old,pageNumber);if(!page)return null;const pageSha=await contextualPageDigest(page);if(!pageSha)return null;
+  const sections=Array(old.numPages);sections[pageNumber-1]=page;
+  if(rows.some(r=>r.rowIndex===0)&&pageNumber>1)sections[pageNumber-2]=await read(old,pageNumber-1);
+  if(rows.some(r=>r.rowIndex===page.units.length-1)&&pageNumber<old.numPages)sections[pageNumber]=await read(old,pageNumber+1);
+  if(rows.some(r=>r.rowIndex===0)&&pageNumber>1&&!sections[pageNumber-2]||rows.some(r=>r.rowIndex===page.units.length-1)&&pageNumber<old.numPages&&!sections[pageNumber])return null;
+  if(sourceSha!==edition){if(!await unchangedContextualPage(origin,source,pageNumber,signal))return null;b=open(source.slice());const current=await b.promise;if(current.numPages!==old.numPages)return null;const currentPage=await read(current,pageNumber);if(!currentPage||!exact(currentPage.view.viewBox,page.view.viewBox)||await contextualPageDigest(currentPage)!==pageSha)return null;}
+  const doc={fileDigest:edition,sections},targets=[];
+  for(const r of rows){const unit=page.units[r.rowIndex],entry=r.contextualEntry,bind=contextualSlotBinding(entry?.association,entry?.scope);
+   if(!bind||bind.edition!==edition||bind.page!==pageNumber||unit?.text!==r.original||entry.source!==r.original||entry.translation!==r.localized||unit.boxes?.length!==1||r.boxes?.length!==1||page.units.filter(u=>u.text===r.original).length!==1||!await verifyContextualSlot(entry,{scope:entry.scope,doc,section:page,unit,index:r.rowIndex,pageSha}))return null;
+   const src=unit.boxes[0],box={x:src.x,y:src.y,w:src.w,h:src.h};if(!exact(box,r.boxes[0]))return null;
+   const target=Object.freeze({kind:'contextual',original:r.original,localized:r.localized,box:Object.freeze(box)});
+   approvedTargets.set(target,{sourceSha,pageNumber,edition});targets.push(target);
+  }
+  return signal?.aborted?null:targets;
+ }catch{return null;}finally{await Promise.allSettled([a,b].filter(Boolean).map(t=>t.destroy()));}
+}
+export function isVerifiedNativeContextualTarget(target,{sourceSha,pageNumber}={}){const x=approvedTargets.get(target);return !!x&&x.sourceSha===sourceSha&&x.pageNumber===pageNumber;}

@@ -1,6 +1,6 @@
 import {isNativeSourceRasterCache} from './pdf-native-source-raster-cache.mjs';
 import {proveIndependentNativeInkGroup} from './pdf-native-owned-group.mjs';
-import {createNativeStripeArchive,createNativeStripeBudget,stripeReader} from './pdf-native-raster-stripes.mjs';
+import {allNativeWordsEqual,createNativeStripeArchive,createNativeStripeBudget,stripeReader} from './pdf-native-raster-stripes.mjs';
 
 const range=(n,l,h)=>Number.isSafeInteger(n)&&n>=l&&n<=h;
 const hasRoi=(g,w,h)=>Array.isArray(g)&&g.length===4&&range(g[0],0,w-1)&&range(g[1],0,h-1)&&range(g[2],g[0]+1,w)&&range(g[3],g[1]+1,h);
@@ -13,7 +13,7 @@ const opaque=word=>((word&alphaWord)>>>0)===alphaWord;
 // Exact transitive notation: where the retained/visual image has been
 // independently compared to the original, storing its exterior again is
 // unnecessary. Every participating PDF still paints its own entire viewport.
-export async function captureNativeTransitiveScale({planes,width,height,group,mode,scale,binding,open,createCanvas,signal,sourceCache,deferPageCleanup=false}={}){
+export async function captureNativeTransitiveScale({planes,width,height,group,mode,scale,binding,open,createCanvas,signal,sourceCache,deferPageCleanup=false,timing=false}={}){
  const ownership=mode==='ownership',number=ownership?4:mode==='final'?3:0;
  if(!binding||!Object.isFrozen(binding)||![1,1.8,2.7,4,5].includes(scale)||!Array.isArray(planes)||planes.length!==number||!range(width,1,4096)||!range(height,1,4096)||
     width*height>13_000_000||!hasRoi(group,width,height)||typeof createCanvas!=='function'||signal?.aborted||
@@ -42,6 +42,8 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   return d;
  }
  let retainedInk=0,changed=0,uniformExteriorComparisons=0,elidedBaselineBytes=0;
+ let renderMs=0,readbackMs=0,compareMs=0,renderedPlanes=0;
+ const clock=()=>timing===true?performance.now():0;
  const getRoi=({pixels},y)=>view(pixels.subarray((y-top)*cropWidth*4,(y-top+1)*cropWidth*4));
  async function render(i,visit){
   const {page,viewport}=planes[i];
@@ -50,23 +52,44 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   try{
    canvas=createCanvas(width,height);live++;peak=Math.max(live,peak);
    if(canvas.width!==width||canvas.height!==height)return false;
-   active=page.render({canvas,viewport,background:'white'});
-   await active.promise;
+   const started=clock();active=page.render({canvas,viewport,background:'white'});
+   await active.promise;if(timing===true){renderMs+=clock()-started;renderedPlanes++;}
    if(signal?.aborted||closed)return false;
    const context=canvas.getContext('2d',{willReadFrequently:true});
    if(!context)return false;
-   // Retain the exact 32-row archive/compare geometry. Group readback
-   // calls only within the existing worst-case 4096×32×4 transient cap.
+   // Keep original archival and its allocation/eviction behavior exact.
+   // Once the original is complete, comparison planes cannot add archive
+   // stripes. Their required ROI has already been reserved. Use otherwise
+   // idle budget to reduce synchronous GPU/CPU readback calls, never to
+   // replace a fresh pixel or evict a previously accepted source baseline.
    const readRows=Math.min(128,Math.max(rows,Math.floor(4096*rows/width/rows)*rows));
-   for(let y=0;y<height;y+=readRows){
+   for(let y=0;y<height;){
     if(signal?.aborted||closed)return false;
-    const h=Math.min(readRows,height-y),rgba=context.getImageData(0,y,width,h).data;
-    if(!bytes(rgba,width*h*4))return false;
-    for(let j=0;j<h;j+=rows){
-     if(signal?.aborted||closed)return false;
-     const n=Math.min(rows,h-j),roi=rgba.subarray(j*width*4,(j+n)*width*4);
-     if(!visit(roi,y+j,n))return false;
+    let h=Math.min(readRows,height-y),release;
+    if(i!==0){
+     const {bytes:held,limit}=budget.stats();
+     const available=Math.min(2*1024*1024,limit-held);
+     const candidate=Math.min(512,Math.floor(available/(width*4*rows))*rows,height-y);
+     // No await/callback between the headroom observation and reserve:
+     // never request eviction in the shared source cache for this scratch.
+     if(candidate>h){
+      release=budget.reserve(width*candidate*4);
+      if(release)h=candidate;
+     }
     }
+    try{
+     const readStart=clock(),rgba=context.getImageData(0,y,width,h).data;
+     if(timing===true)readbackMs+=clock()-readStart;
+     const compareStart=clock();
+     if(!bytes(rgba,width*h*4))return false;
+     for(let j=0;j<h;j+=rows){
+      if(signal?.aborted||closed)return false;
+      const n=Math.min(rows,h-j),roi=rgba.subarray(j*width*4,(j+n)*width*4);
+      if(!visit(roi,y+j,n))return false;
+     }
+     if(timing===true)compareMs+=clock()-compareStart;
+    }finally{release?.();}
+    y+=h;
    }
    return true;
   }finally{
@@ -100,7 +123,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    const uniform=exterior?(blank?0xffffffff:archive.uniformWord(y/rows)):undefined;
    if(uniform!==undefined){
     if(measure&&!opaque(uniform))return false;
-    for(let i=0;i<a.length;i++)if(a[i]!==uniform)return false;
+    if(!allNativeWordsEqual(a,uniform))return false;
     if(measure==='owned-retained'&&uniform!==0xffffffff)retainedInk+=a.length;
     uniformExteriorComparisons++;
     if(!blank)elidedBaselineBytes+=rgba.byteLength;
@@ -109,34 +132,31 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    const before=blank?null:root(0,y,width,h);
    if(!blank&&!before)return false;
    const expected=before&&view(before);
-   if(measure){
-    // The original exterior must equal this independently rendered opaque
-    // plane. Inside, direct comparison to the original still applies.
-    let count=0;
-    for(let i=0;i<a.length;i++){
-     if(!opaque(a[i]))return false;
-     if(measure==='owned-retained'&&a[i]!==0xffffffff)count++;
-    }
-    retainedInk+=count;
+   // Fuse the measured-plane opacity/ink scan with the already required
+   // exact exterior comparisons. Each fresh pixel is checked once per
+   // required relation; retained counts still include the entire viewport.
+   function exteriorWords(start,end){
+    if(measure==='owned-retained'){
+     for(let k=start;k<end;k++){const word=a[k];if(word!==(blank?0xffffffff:expected[k])||!opaque(word))return false;if(word!==0xffffffff)retainedInk++;}
+    }else if(measure==='visible'){
+     for(let k=start;k<end;k++){const word=a[k];if(word!==(blank?0xffffffff:expected[k])||!opaque(word))return false;}
+    }else for(let k=start;k<end;k++)if(a[k]!==(blank?0xffffffff:expected[k]))return false;
+    return true;
    }
    for(let row=0;row<h;row++){
     const Y=y+row,inside=Y>=top&&Y<bottom,a0=row*width;
-    const piece=inside&&getRoi(r,Y);
-    if(!inside){
-     for(let k=0;k<width;k++)if(a[a0+k]!==(blank?0xffffffff:expected[a0+k]))return false;
-     continue;
-    }
-    for(let k=0;k<left;k++)if(a[a0+k]!==(blank?0xffffffff:expected[a0+k]))return false;
-    for(let k=right;k<width;k++)if(a[a0+k]!==(blank?0xffffffff:expected[a0+k]))return false;
+    if(!inside){if(!exteriorWords(a0,a0+width))return false;continue;}
+    if(!exteriorWords(a0,a0+left)||!exteriorWords(a0+right,a0+width))return false;
+    const piece=getRoi(r,Y);
     if(verifyInterior){
      for(let k=0;k<cropWidth;k++)if(a[a0+left+k]!==piece[k])return false;
     }else{
      piece.set(a.subarray(a0+left,a0+right));
-     if(measure==='visible')
-      for(let k=left;k<right;k++){
-       if(!opaque(expected[a0+k]))return false;
-       if(a[a0+k]!==expected[a0+k])changed++;
-      }
+     if(measure==='owned-retained'){
+      for(let k=left;k<right;k++){const word=a[a0+k];if(!opaque(word))return false;if(word!==0xffffffff)retainedInk++;}
+     }else if(measure==='visible'){
+      for(let k=left;k<right;k++){const word=a[a0+k],beforeWord=expected[a0+k];if(!opaque(word)||!opaque(beforeWord))return false;if(word!==beforeWord)changed++;}
+     }
     }
    }
    return true;
@@ -168,7 +188,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   }
   if(signal?.aborted||closed)return null;
   done=true;
-  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,borrowedSourceBaseline:Boolean(borrowed)}),
+  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs)}}:{})}),
    close(keepSource=false){close(keepSource===true&&ownership&&!signal?.aborted);signal?.removeEventListener('abort',cancel);}});
   proofs.set(capture,{mode,width,height,scale,binding,group:group.slice(),proof,active:()=>!closed&&!signal?.aborted});
   return capture;

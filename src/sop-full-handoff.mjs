@@ -15,15 +15,20 @@ export function createFullSopOpenGate(){
   end(){active=false;}
  };
 }
-export function acceptedFullSopEnvelope(e,{parent,origin,nonce,localOnly,regionOnly=false,pageFocus=false,ownerReviewedRaster=false}){
+export function acceptedFullSopEnvelope(e,{parent,origin,nonce,localOnly,regionOnly=false,pageFocus=false,ownerReviewedRaster=false,ownerContextual=false}){
  const d=e.data;
  const ownerSlot=ownerReviewedRaster&&pageFocus&&d?.mode==='page-focus'&&
   Object.keys(d).sort().join()==='file,id,mode,nonce,ownerReviewedFile,page,type'&&
   d.ownerReviewedFile instanceof File&&d.ownerReviewedFile.type==='application/json'&&
   d.ownerReviewedFile.size>0&&d.ownerReviewedFile.size<=131072;
+ const contextual=ownerContextual&&d&&((d.mode==='page-focus'&&pageFocus&&Object.keys(d).sort().join()==='contextualConsent,file,id,mode,nonce,ownerContextualFile,page,type')||
+  (!pageFocus&&d.mode===undefined&&Object.keys(d).sort().join()==='contextualConsent,file,id,nonce,ownerContextualFile,page,type'))&&
+  d.ownerContextualFile instanceof File&&d.ownerContextualFile.type==='application/json'&&d.ownerContextualFile.size>0&&d.ownerContextualFile.size<=524288&&
+  d.contextualConsent&&typeof d.contextualConsent==='object';
+ if(ownerContextual&&!contextual)return false;
  return Boolean(localOnly&&e.origin===origin&&e.source===parent&&fullSopParent(parent,origin)&&
   e.ports?.length===1&&typeof e.ports[0]?.postMessage==='function'&&d&&typeof d==='object'&&
-  (Object.keys(d).sort().join()==='file,id,nonce,page,type'||(regionOnly&&Object.keys(d).sort().join()==='file,id,mode,nonce,page,type'&&d.mode==='region-only')||(pageFocus&&Object.keys(d).sort().join()==='file,id,mode,nonce,page,type'&&d.mode==='page-focus')||ownerSlot)&&d.type==='sop:full-open:v1'&&
+  (Object.keys(d).sort().join()==='file,id,nonce,page,type'||(regionOnly&&Object.keys(d).sort().join()==='file,id,mode,nonce,page,type'&&d.mode==='region-only')||(pageFocus&&Object.keys(d).sort().join()==='file,id,mode,nonce,page,type'&&d.mode==='page-focus')||ownerSlot||contextual)&&d.type==='sop:full-open:v1'&&
   identity(nonce)&&d.nonce===nonce&&identity(d.id)&&validPage(d.page)&&
   d.file instanceof File&&d.file.type==='application/pdf'&&d.file.size>=5&&d.file.size<=125*1024*1024);
 }
@@ -58,6 +63,14 @@ export function fullSopNavigation(d,id,max){
 // contents are never sent out, merged into memory, or used for another page.
 export async function readSopOwnerReviewedFile(file,timeout=1700){
  if(!(file instanceof File)||file.type!=='application/json'||file.size<1||file.size>131072)return null;
+ const bytes=await readBounded(()=>file.arrayBuffer(),timeout);
+ if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==file.size)return null;
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{return null;}
+}
+
+// Separate bounded file read, without widening the older raster envelope.
+export async function readSopContextualFile(file,timeout=1700){
+ if(!(file instanceof File)||file.type!=='application/json'||file.size<1||file.size>524288)return null;
  const bytes=await readBounded(()=>file.arrayBuffer(),timeout);
  if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==file.size)return null;
  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{return null;}

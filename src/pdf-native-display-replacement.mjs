@@ -1,8 +1,9 @@
+import {isVerifiedNativeContextualTarget} from './native-contextual-worker-proof.mjs';
 import {fenceDisplayScope,fenceJointDisplayScopes} from './display-neighbor-fence.mjs';
 // A display-oriented native replacement is staged locally only after typed
 // source reading, exact original glyph/ink/font binding, source stream
 // omission, transparent CJK foreground and final independent readback.
-import {nativeDisplayFrame} from './native-artwork-source.mjs';
+import {nativeContextualDisplayFrame,nativeDisplayFrame} from './native-artwork-source.mjs';
 import {prepareDisplayBoundPageOmission} from './pdf-native-scoped-omission.mjs';
 import {paintDisplayNativeCjkCandidate,appendDisplayScopedPageCarriers,paintScopedPageCjkCandidate,appendScopedPageCarriers} from './pdf-native-chinese-carrier.mjs';
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
@@ -101,11 +102,14 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
      rows.push({kind:t.kind,typed,box:t.scope,original:typed.original,localized:typed.target,placement:t.placement,createCanvas});continue;
     }
     if(!t.box)return null;
+    if(t.kind==='contextual'){if(!isVerifiedNativeContextualTarget(t,{sourceSha,pageNumber})||displayRotation!==0)return null;}else{
     let calls=0;
     const reading=await renderText(t.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
      {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines});
     if(calls||reading.issue||reading.untranslated||flat(reading.text)!==flat(t.localized))return null;
-    const bound=nativeDisplayFrame({source:t.original,target:t.localized,box:t.box,items,list,ops:OPS,viewport,rotation:displayRotation});
+    }
+    const frame=t.kind==='contextual'?nativeContextualDisplayFrame:nativeDisplayFrame;
+    const bound=frame({source:t.original,target:t.localized,box:t.box,items,list,ops:OPS,viewport,rotation:displayRotation});
     if(!bound)return null;
     const expanded=scopeFromFrame(bound.frame,viewport);
     if(!inside(expanded,page.view))return null;
@@ -132,7 +136,7 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
 
   note('source-omission');
   const omitted=await prepareDisplayBoundPageOmission({source:sealed,sourceSha,open,OPS,pageNumber,displayRotation,
-   targets:rows.map(r=>({scope:r.box,original:r.original}))});
+   targets:rows.map(r=>({scope:r.box,original:r.original})),onStage:stage=>note('omission-'+stage),contextualFontDefaults:targets.every(t=>t.kind==='contextual'&&isVerifiedNativeContextualTarget(t,{sourceSha,pageNumber}))});
   if(!omitted||signal?.aborted)return null;
   const omissionBytes=omitted.bytes,omissionSha=omitted.binding.sha;
   note('omission-raster');

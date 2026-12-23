@@ -1,8 +1,18 @@
+import {contextualSlotBinding,contextualPageDigest,verifyContextualSlot} from './private-contextual-reviewed-batch.mjs';
 import {renderText} from './core.mjs';
 import {readComparisonFigureCaption} from './supply-labels.mjs';
 import {readMaintenanceHeading} from './maintenance-headings.mjs';
 
 const tag=/^[a-f0-9]{64}$/u;
+const matchedContextual=new WeakMap(),activeNativeContextual=new WeakMap();
+export function markReviewedContextualNative(unit,translation){
+ activeNativeContextual.delete(unit);const match=matchedContextual.get(unit);
+ if(match&&match.entry.translation===translation&&unit.tr===translation)activeNativeContextual.set(unit,match);
+}
+export function clearReviewedContextualNative(unit){activeNativeContextual.delete(unit);}
+export function readReviewedContextualNative(unit,{section,edition}={}){
+ const match=activeNativeContextual.get(unit);return match&&match.section===section&&match.entry.association.edition===edition&&match.entry.source===unit.orig&&match.entry.translation===unit.tr?structuredClone(match.entry):null;
+}
 const roles=new Set(['figure','heading','operation']);
 const coordinate=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=16384;
 const box=a=>Array.isArray(a)&&a.length===4&&a.every(coordinate)&&a[2]>0&&a[3]>0;
@@ -10,6 +20,7 @@ const signature=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('S
 const own=(o,k)=>Object.hasOwn(o,k);
 const keys=['version','state','edition','page','rotation','role','unitSha','approvalSha','boxes','neighbors'];
 export const sourceSlotBinding=(value,scope)=>{
+ if(value?.version===2)return contextualSlotBinding(value,scope);
  if(!value||Object.keys(value).length!==keys.length||!keys.every(k=>own(value,k)))return null;
  const {version,state,edition,page,rotation,role,unitSha,approvalSha,boxes,neighbors}=value;
  if(version!==1||state!=='owner-approved'||![edition,unitSha,approvalSha].every(x=>typeof x==='string'&&tag.test(x))||
@@ -44,6 +55,8 @@ export async function resolveReviewedSourcePage({entries,doc,section,scope,terms
  const eligible=entries.filter(e=>e?.scope===scope&&e.association?.edition===doc.fileDigest&&e.association.page===section.p);
  if(!eligible.length)return out;
  const table=new Map();
+ const contextual=eligible.some(e=>e.association?.version===2);
+ const pageSha=contextual?await contextualPageDigest(section):null;
  for(const entry of eligible){
   const bind=sourceSlotBinding(entry.association,entry.scope);
   if(!bind||bind.rotation!==section.view.rotation||typeof entry.source!=='string'||!entry.source||entry.source.length>1400||typeof entry.translation!=='string'||entry.translation.length>2200)continue;
@@ -54,14 +67,22 @@ export async function resolveReviewedSourcePage({entries,doc,section,scope,terms
   matches.set(unit.text,(matches.get(unit.text)??0)+1);
  for(const [i,u] of section.units.entries()){
   const choices=table.get(u.text);
-  if(choices?.length!==1||matches.get(u.text)!==1||overridden(u)||!Array.isArray(u.boxes)||u.boxes.some(b=>b.noOverlay))continue;
+  if(choices?.length!==1||overridden(u)||!Array.isArray(u.boxes)||u.boxes.some(b=>b.noOverlay))continue;
   const [[entry,bind]]=choices;
+  if(bind.version===2?section.units.filter(v=>v.text===u.text).length!==1:matches.get(u.text)!==1)continue;
   const geometry=u.boxes.map(({x,y,w,h})=>[x,y,w,h]);
   if(geometry.length!==bind.boxes.length||geometry.some((b,j)=>!box(b)||!same(b.map(rounded),bind.boxes[j].map(rounded))))continue;
   const before=section.units[i-1]?.text??null,after=section.units[i+1]?.text??null;
   const digests=await Promise.all([u.text,before,after].map(t=>t===null?null:signature(t)));
-  if(digests[0]!==bind.unitSha||!same(digests.slice(1),bind.neighbors))continue;
-  if(await canonicalReading(bind,u.text,terms,options)===entry.translation)out.set(u,entry.translation);
+  if(digests[0]!==bind.unitSha||bind.version!==2&&!same(digests.slice(1),bind.neighbors))continue;
+  if(bind.version===2){
+   if(!pageSha||!await verifyContextualSlot(entry,{scope,doc,section,unit:u,index:i,pageSha}))continue;
+   // The current verified domain rules remain authoritative over an older
+   // local contextual review. A no-model probe cannot generate a new draft.
+   let current=null;try{current=await renderText(u.text,terms,()=>{throw Error('A contextual slot cannot invoke inference');},options);}catch{}
+   if(current?.verifiedProcedure===true&&!current.review&&!current.untranslated&&current.text!==entry.translation)continue;
+   matchedContextual.set(u,{section,entry:structuredClone(entry)});out.set(u,entry.translation);
+  }else if(await canonicalReading(bind,u.text,terms,options)===entry.translation)out.set(u,entry.translation);
  }
  return out;
 }

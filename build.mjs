@@ -1,7 +1,7 @@
 import path from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {build} from 'esbuild';
-import {readFile,mkdir,open} from 'node:fs/promises';
+import {readFile,mkdir,open,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {splitPackedBytes} from './src/packed-resource.mjs';
 const lite=process.argv.includes('--lite');
@@ -15,7 +15,7 @@ const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].m
 const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs'];
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
-const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/read.mjs','src/pdf-style.mjs','src/pdf-legacy-counted-bom.mjs','src/pdf-particle-caption.mjs',
+const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/native-page-text.mjs','src/pdf-grouping.mjs','src/pdf-interleaved-bom.mjs','src/pdf-interleaved-supply-rows.mjs','src/native-contextual-heading.mjs','src/cleaning-context.mjs','src/native-contextual-worker-proof.mjs','src/native-artwork-source.mjs','src/rotated-native-frame.mjs','src/display-neighbor-fence.mjs','src/pdf-native-display-replacement.mjs','src/private-contextual-reviewed-batch.mjs','src/translation-quality.mjs','src/approved-consumable-brands.mjs','src/etch-equipment-terms.mjs','src/private-reviewed-source-association.mjs','src/read.mjs','src/pdf-style.mjs','src/pdf-legacy-counted-bom.mjs','src/pdf-particle-caption.mjs',
  'src/pdf-image-bounds.mjs','src/rotated-raster-ocr-frame.mjs','src/rotated-raster-glyph-mask.mjs','src/private-reviewed-raster-association.mjs',
  'src/verified-maintenance-phrases.mjs','src/supply-labels.mjs','src/pdf-local-codecs.mjs',
  ...['row-provenance','row-span-pilot','reopen-bridge','browser-readback','browser-transcript','browser-worker-client','worker-boundary','worker','normal-witness','worker-canvas','review-budget','raster-stripes','local-provider','layout-plan',
@@ -50,12 +50,12 @@ const ocrAssets={
 // Identity follows extraction, translation and OCR semantics, not the
 // compiled application, CSS, launch/recovery or PDF preview/paint code.
 const semanticFiles=[
- 'read','core','glossary','etch-equipment-terms','approved-consumable-brands','translation-quality','translation-memory','private-reviewed-source-association','chamber-context',
+ 'read','core','native-page-text','glossary','etch-equipment-terms','approved-consumable-brands','translation-quality','translation-memory','private-reviewed-source-association','private-contextual-reviewed-batch','sop-contextual-session','chamber-context',
  'private-reviewed-raster-association','pdf-image-bounds','rotated-raster-ocr-frame','rotated-raster-glyph-mask',
  'scan-step-height-recovery','contextual-data-retry','wafer-cassette-transfer-role','visual-inspection-wipe-order','wipe-action-roles','verified-equipment-lexical-labels','alignment-mark-location-role','scoped-lexical-resolution','consumable-role-equivalence',
  'cleaning-context','contextual-terms','document-consumables','document-profile',
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-headings','maintenance-patterns',
- 'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
+ 'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-interleaved-supply-rows','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
  'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
  'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
 ];
@@ -98,6 +98,11 @@ const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy
 const auditedLegacyRecipe='65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
 await mkdir('dist',{recursive:true});
+if(!lite){
+ const session=await build({entryPoints:['src/sop-contextual-session.mjs'],bundle:true,write:false,minify:true,format:'esm',platform:'browser',target:'chrome138',legalComments:'inline'});
+ if(session.outputFiles.length!==1)throw Error('SOP contextual pack contract has an unexpected output');
+ await writeFile('dist/sop-contextual-session-v1.mjs',session.outputFiles[0].contents);
+}
 const t=await open(lite?'dist/維修手冊_輕量翻譯.html':'dist/維修手冊_離線翻譯.html','w');
 try{
  const [prefix,suffix]=shell.replace('@@APP@@',()=>guard(out.outputFiles[0].text)).split('@@ASSETS@@');

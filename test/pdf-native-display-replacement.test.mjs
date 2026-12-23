@@ -95,3 +95,28 @@ test('upright scoped plus rotated display pages chain without losing earlier nat
  assert.equal(await pixels(second.bytes),await pixels(first.bytes),'earlier proved page pixels unchanged after next page');
  const secondRead=await readNumber(second.bytes,2);assert.ok(secondRead.items.some(x=>x.str==='清潔研磨墊（ScrubPAD）'));assert.ok(!secondRead.items.some(x=>x.str==='ScrubPAD'));
 });
+
+// Exactly the same two long reviewed paragraphs as the actual packaged
+// standalone/SOP acceptance. This isolates the full source/worker path from
+// the UI without replacing its mandatory actual browser ordinary Save test.
+for(const useSystemFonts of [false,true])test('two long contextual Helvetica paragraphs independently omit, visibly paint and reopen as searchable native Chinese (system fonts '+useSystemFonts+')',async()=>{
+ const open=data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts,isEvalSupported:false});
+ const {bytes,edition,pack,examples,literal}=await import('./contextual-pack-synthetic-fixture.mjs');
+ const {admitContextualReviewPack}=await import('../src/private-contextual-reviewed-batch.mjs');
+ const {extractNativePdfPageText}=await import('../src/native-page-text.mjs');
+ const {verifyNativeContextualWorkerTargets}=await import('../src/native-contextual-worker-proof.mjs');
+ const source=new Uint8Array(bytes),entries=await admitContextualReviewPack({raw:JSON.stringify(pack),existing:[],confirm:()=>true});
+ assert.equal(entries?.length,2);
+ let task=open(source.slice()),section;
+ try{const pdf=await task.promise,page=await pdf.getPage(1);section=(await extractNativePdfPageText({pg:page,raw:await page.getTextContent(),view:page.getViewport({scale:1}),p:1,OPS})).section;page.cleanup();}finally{await task.destroy();}
+ const rows=entries.map(entry=>{const rowIndex=section.units.findIndex(u=>u.text===entry.source),unit=section.units[rowIndex];assert.ok(unit);return {kind:'contextual',rowIndex,original:entry.source,localized:entry.translation,current:entry.translation,boxes:unit.boxes.map(({x,y,w,h})=>({x,y,w,h})),contextualEntry:entry};});
+ const targets=await verifyNativeContextualWorkerTargets({source,sourceSha:edition,edition,pageNumber:1,rows,open,OPS});assert.equal(targets?.length,2);
+ const phases=[],proved=await prepareDisplayNativePageReplacement({source,sourceSha:edition,pageNumber:1,displayRotation:0,targets,open,OPS,createCanvas,onStage:s=>phases.push(s)});
+ assert.ok(proved,'exact contextual native final proof stage: '+phases.at(-1));
+ const decode=async b=>{const t=open(b.slice());try{const d=await t.promise,p=await d.getPage(1);return {items:(await p.getTextContent()).items,view:p.view,rotation:p.rotate,pages:d.numPages};}finally{await t.destroy();}};
+ const before=await decode(source),after=await decode(proved.bytes),text=after.items.map(i=>i.str).join('').replace(/\s+/gu,'');
+ assert.equal(after.pages,before.pages);assert.deepEqual(after.view,before.view);assert.equal(after.rotation,before.rotation);
+ for(const [english,chinese] of examples){assert.ok(text.includes(chinese.replace(/\s+/gu,'')));assert.ok(!text.includes(english.replace(/\s+/gu,'')));}
+ const neighbor=q=>q.items.filter(i=>i.str===literal).map(({transform,width,height})=>({transform,width,height}));assert.equal(neighbor(before).length,1);assert.deepEqual(neighbor(after),neighbor(before));
+ assert.deepEqual(proved.binding.changes.map(x=>x.scale),[1,1.5]);assert.ok(proved.binding.changes.every(x=>['removed','written','finalDelta'].every(k=>x[k].length===2&&x[k].every(n=>n>=20))));
+});

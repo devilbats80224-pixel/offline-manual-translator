@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nativeArtworkFrame,nativeArtworkOmissionProof} from '../src/native-artwork-source.mjs';
+import {nativeArtworkFrame,nativeArtworkOmissionProof,nativeDisplayCandidate} from '../src/native-artwork-source.mjs';
 const ops={beginText:1,setTextMatrix:2,showText:3,endText:4,moveText:5,setCharSpacing:6,setWordSpacing:7,setFont:8,dependency:9,setFillRGBColor:10,setTextRenderingMode:11,save:12,restore:13,paintFormXObjectBegin:14,paintFormXObjectEnd:15,transform:16};
 const source='Sample label',target='範例標示',glyphs=[...source].map(unicode=>({unicode}));
 const transform=[12,0,0,12,20,60],box={x:20,y:60,w:90,h:12};
@@ -60,4 +60,18 @@ test('malformed scope or translucent retained artwork cannot pass an omission pr
  clean[(8*width+12)*4+3]=254;before[(8*width+12)*4+3]=254;
  assert.equal(nativeArtworkOmissionProof(before,clean,width,height,rect),false);
  assert.equal(nativeArtworkOmissionProof(before,clean,width,height,{}),false);
+});
+
+test('legacy rotated source marked noOverlay still routes to independently proved native removal, contextual route remains bounded upright',()=>{
+ const unit={orig:'ScrubPAD®',tr:'研磨墊（ScrubPAD®）',boxes:[{x:20,y:60,w:90,h:12,noOverlay:true}]};
+ const input={unit,rowIndex:0,rotation:90};assert.equal(nativeDisplayCandidate(input)?.kind,'display');
+ assert.equal(nativeDisplayCandidate({...input,rotation:0}),null);
+ assert.equal(nativeDisplayCandidate({...input,rotation:0,hasArtwork:true})?.kind,'display');
+ assert.equal(nativeDisplayCandidate({...input,typed:true}),null);
+ const contextualEntry={source:unit.orig,translation:unit.tr};
+ assert.equal(nativeDisplayCandidate({...input,contextualEntry}),null);
+ assert.equal(nativeDisplayCandidate({...input,rotation:0,contextualEntry}),null);
+ const safe={...unit,boxes:[{...unit.boxes[0],noOverlay:false}]};
+ assert.equal(nativeDisplayCandidate({...input,rotation:0,unit:safe,contextualEntry})?.kind,'contextual');
+ assert.equal(nativeDisplayCandidate({...input,rotation:0,unit:safe}),null);
 });

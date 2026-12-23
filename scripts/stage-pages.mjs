@@ -1,7 +1,7 @@
 import {copyFile,mkdir,writeFile,lstat,readFile} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {resolve,join} from 'node:path';
+import {resolve,join,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 function offlineSopBundle(html,mode,{verifiedHostPreview=false}={}){
@@ -19,6 +19,9 @@ export async function stagePages(bundle,dest,commit){
  if(!/^[a-f0-9]{40}$/u.test(commit??''))throw Error('Expected exact Pages commit SHA');
  const source=await lstat(bundle);
  if(!source.isFile()||source.size<=0||source.size>250*1024*1024)throw Error('Expected a regular, bounded full HTML bundle');
+ const session=join(dirname(bundle),'sop-contextual-session-v1.mjs'),module=await lstat(session);
+ if(!module.isFile()||module.size<1||module.size>2*1024*1024)throw Error('Expected a regular bounded shared contextual protocol module');
+ const sessionBytes=await readFile(session);
  await mkdir(dest);
  const index=join(dest,'index.html');
  await copyFile(bundle,index);
@@ -29,7 +32,8 @@ export async function stagePages(bundle,dest,commit){
  await writeFile(join(dest,'sop-pdf.html'),bridge,{flag:'wx'});
  const full=localFullSopBundle(original,{verifiedHostPreview:true});
  await writeFile(join(dest,'sop-full.html'),full,{flag:'wx'});
- await writeFile(join(dest,'build.json'),JSON.stringify({commit,index_sha256:hash.digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex')})+'\n',{flag:'wx'});
+ await writeFile(join(dest,'sop-contextual-session-v1.mjs'),sessionBytes,{flag:'wx'});
+ await writeFile(join(dest,'build.json'),JSON.stringify({commit,index_sha256:hash.digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex'),sop_contextual_session_sha256:createHash('sha256').update(sessionBytes).digest('hex')})+'\n',{flag:'wx'});
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  await stagePages(resolve('dist/維修手冊_離線翻譯.html'),resolve(process.argv[2]??'pages-output'),process.env.GITHUB_SHA);

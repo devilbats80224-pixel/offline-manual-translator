@@ -54,7 +54,8 @@ function fontWitness(resources,name){
   if(!(descendant instanceof PDFDict)||s(descendant.get(N('Subtype')))!=='/CIDFontType2')return null;
  }else if(!['/TrueType','/Type1'].includes(kind)||encoding!=='/WinAnsiEncoding')return null;
  if(f.has(N('FontMatrix'))||f.has(N('CharProcs'))||f.has(N('WMode')))return null;
- return {name,ref:s(ref),base,kind,encoding};
+ const standardHelveticaDefaultMatrix=kind==='/Type1'&&base==='Helvetica'&&encoding==='/WinAnsiEncoding'&&eq(f.keys().map(s).sort(),['/BaseFont','/Encoding','/Subtype','/Type']);
+ return {name,ref:s(ref),base,kind,encoding,...(standardHelveticaDefaultMatrix?{standardHelveticaDefaultMatrix:true}:{})};
 }
 function typedExt(v){
  if(!(v instanceof PDFDict))return null;

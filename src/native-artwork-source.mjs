@@ -1,5 +1,5 @@
 // This module supplies proof inputs only, never an overlay or an authorization.
-import {uprightNativeFrame,rotatedNativeFrame} from './rotated-native-frame.mjs';
+import {uprightNativeFrame,uprightContextualNativeFrame,rotatedNativeFrame} from './rotated-native-frame.mjs';
 import {numberUnitConflict,printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 const exact=(a,b,tolerance=.12)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tolerance;
 const rgb=x=>typeof x==='string'&&/^#[\da-f]{6}$/iu.test(x);
@@ -38,9 +38,23 @@ export function artworkLiteralsMatch(source,target){
  return same(counts(source,numeric),counts(target,numeric))&&same(codes(source),codes(target))&&
    printedEngineeringLiteralRanges(source).every(([a,b])=>target.includes(source.slice(a,b)));
 }
+// Candidate routing is not permission to paint. Legacy rotated/artwork
+// noOverlay marks forbid generic overlay, but remain eligible for independent
+// native source removal and full pixel proof. Only contextual slots require
+// upright, already overlay-safe source geometry before native review.
+export function nativeDisplayCandidate({unit:u,rowIndex,typed=false,rotation,hasArtwork=false,contextualEntry=null}={}){
+ if(!Number.isSafeInteger(rowIndex)||rowIndex<0||![0,90,180,270].includes(rotation)||typed||u?.boxes?.length!==1||
+    contextualEntry&&(rotation!==0||u.boxes[0].noOverlay)||typeof u.orig!=='string'||u.orig.length>(contextualEntry?240:85)||
+    typeof u.tr!=='string'||u.tr.length>96||!/[\p{Script=Han}]/u.test(u.tr)||!contextualEntry&&rotation===0&&!hasArtwork)return null;
+ return {rowIndex,kind:contextualEntry?'contextual':'display',original:u.orig,localized:u.tr,current:u.tr,boxes:u.boxes.map(({x,y,w,h})=>({x,y,w,h})),...(contextualEntry?{contextualEntry}:{})};
+}
 export function nativeArtworkFrame(args={}){return nativeDisplayFrame({...args,rotation:0});}
-export function nativeDisplayFrame({source,target,box,items,list,ops,viewport,rotation}={}){
- if(![0,90,180,270].includes(rotation)||typeof source!=='string'||typeof target!=='string'||!/[\p{Script=Han}]/u.test(target)||/[\r\n]/u.test(target)||
+export function nativeDisplayFrame(args={}){return displayFrame(args,false);}
+// The long-source frame is only for the separately verified contextual route.
+// It supplies geometry, never authority or reusable paint proof.
+export function nativeContextualDisplayFrame(args={}){return displayFrame(args,true);}
+function displayFrame({source,target,box,items,list,ops,viewport,rotation}={},contextual){
+ if(contextual&&rotation!==0||![0,90,180,270].includes(rotation)||typeof source!=='string'||typeof target!=='string'||!/[\p{Script=Han}]/u.test(target)||/[\r\n]/u.test(target)||
     !box||box.noOverlay||![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<8||box.h<6||
     !Array.isArray(items)||!list?.fnArray||!list?.argsArray||!ops||!viewport||!Array.isArray(viewport.transform)||
     viewport.transform.length!==6||typeof viewport.convertToPdfPoint!=='function'||typeof viewport.convertToViewportPoint!=='function'||
@@ -49,7 +63,7 @@ export function nativeDisplayFrame({source,target,box,items,list,ops,viewport,ro
  if(native.length!==1)return null;
  const item=native[0],t=item.transform;
  if(t?.length!==6||!exact(t[4],box.x,.2)||!exact(t[5],box.y,.2)||!exact(item.width,box.w,.5)||!exact(item.height,box.h,.24))return null;
- const frame=rotation===0?uprightNativeFrame(source,items,list,ops,viewport):rotatedNativeFrame(source,items,list,ops,viewport,rotation);
+ const frame=contextual?uprightContextualNativeFrame(source,items,list,ops,viewport):rotation===0?uprightNativeFrame(source,items,list,ops,viewport):rotatedNativeFrame(source,items,list,ops,viewport,rotation);
  if(!frame)return null;
  const ink=sourceInkFont(list,frame.group??[frame.only],ops);
  return ink?{frame,...ink}:null;
