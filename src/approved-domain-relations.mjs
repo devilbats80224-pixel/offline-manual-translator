@@ -35,6 +35,11 @@ const waferEvidence=/\b(?:wafer(?:s)?|load lock|wafer handling|control handler|w
 const reticleEvidence=/\b(?:reticle box|reticle cassette|photomask cassette)\b/iu;
 const unrelatedCarrier=/\b(?:(?:audio|video|tape|music|VHS)\s+cassettes?|cassette tapes?)\b/iu;
 const photoFlakes=/\b(?:dry\s+)?photo\s*resist\s+flakes\b/giu;
+const explicitVatValve=/(?<![A-Za-z0-9])VAT\s+valves?(?![A-Za-z0-9])/giu;
+const vatTaxContext=/\b(?:value[- ]added|tax(?:es|able|ation)?|invoice|taxpayer|VAT\s+(?:rate|amount|price|exemption|registration|return|number))\b/iu;
+const vatTransactionalField=/\b(?:price|amount|rate|fee|purchase|shipping|payment|refund|billing|invoice|exemption)\b/iu;
+const vacuumMaintenanceContext=/\b(?:vacuum|chamber|etch(?:ing)?|pump|pendulum|PM kit)\b/iu;
+const isVatValvePhrase=p=>/^VAT valves?$/iu.test(p);
 const mirawipe=/(?<![A-Za-z0-9/-])MiraWIPES?[®™]?(?![A-Za-z0-9/-])/giu;
 const url=/https?:\/\/[^\s]+|www\.[^\s]+/giu;
 const stripUrls=source=>source.replace(url,' ');
@@ -67,6 +72,8 @@ export function cassetteRelation(source,lines){
 export function approvedDomainTerm(phrase,terms){
  const p=norm(phrase),k=p.toLowerCase();
  if(/^MiraWIPES?[®™]?$/iu.test(p))return p+' 高纖無塵布';
+ if(isVatValvePhrase(p))return 'VAT 閥';
+ if(/^VAT$/iu.test(p)&&terms.get(k)==='VAT')return 'VAT';
  if(/^(?:dry\s+)?photo\s*resist\s+flakes$/iu.test(p))return (/^dry /iu.test(p)?'乾燥':'')+'光阻碎屑';
  if(/^cassettes?$/iu.test(p)&&/^(?:晶圓盒|晶圓匣|光罩匣)$/u.test(terms.get(k)??''))return terms.get(k);
  return null;
@@ -78,6 +85,18 @@ export function withApprovedDomainTerms(source,terms,lines){
  const set=(key,value)=>{copy();next.set(key,value);};
  for(const [p] of visible.matchAll(mirawipe))set(p.toLowerCase(),'高纖無塵布');
  for(const [p] of visible.matchAll(photoFlakes))set(p.toLowerCase(),approvedDomainTerm(p,terms));
+ // Hardware role only. Explicit brand+valve is never a tax sense; a bare
+ // VAT token is constrained to the uniquely observed equipment context.
+ const vatPhrases=[...visible.matchAll(explicitVatValve)];
+ for(const [p] of vatPhrases)set(p.toLowerCase().replace(/\s+/gu,' '),'VAT 閥');
+ const vatRow=rowContext(visible,lines);
+ // A bare brand is not admitted just because a valve product appears nearby
+ // (e.g. an equipment invoice can have a separate VAT rate field). Require
+ // the source itself to be a complete hardware label or operation object.
+ const standaloneHardware=/^VAT[®™]?$/iu.test(visible)&&/^Vacuum Chamber(?: Components)?:$/iu.test(vatRow?.prev??'');
+ const hardwareObject=/\b(?:inside|within|throughout|into|around|in)\s+(?:the\s+)?VAT[®™]?(?:[.,;!?])?$/iu.test(visible)&&/\b(?:wip(?:e|es|ed|ing)|scrub(?:s|bed|bing)?|clean(?:s|ed|ing)?|polish(?:es|ed|ing)?|reach(?:es|ed|ing)?)\b/iu.test(visible)&&!vatTransactionalField.test(visible);
+ const bareHardware=vatRow&&(standaloneHardware||hardwareObject)&&vatRow.near.some(r=>/\bVAT valves?\b/iu.test(r))&&vatRow.near.some(r=>vacuumMaintenanceContext.test(r))&&!vatRow.near.some(r=>vatTaxContext.test(r));
+ if(/\bVAT\b/iu.test(visible)&&!vatTaxContext.test(visible)&&(vatPhrases.length||bareHardware))set('vat','VAT');
  const role=cassetteRelation(visible,lines);
  for(const [p] of visible.matchAll(carrier)){
   if(role)set(p.toLowerCase(),role);
@@ -96,6 +115,11 @@ export function readApprovedDomainRelation(source,lines,context={}){
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
  if(transferDescription!==null)return transferDescription;
  const t=norm(source),ctx=rowContext(t,lines);
+ // This printed maintenance temperature grammar has an independently
+ // confirmed raised 'o' between the numeric value and C, not an item label.
+ const cleaningDegree=(rows,i)=>rows[i]==='o'&&/^based ScrubPAD with an UltraSOLV® HT[0-9A-Z-]+ SIC-based, slitted ScrubPAD to clean the lid, lip and walls of the chamber[.] Since the chamber is normally cleaned at [0-9]+$/u.test(rows[i-1]??'')&&
+  rows[i+1]==='C,'&&/^then it is best to immediately wipe the recently scrubbed areas with the back of the ScrubPAD or an UltraSOLV® HT[0-9A-Z-]+ Wiper, as to prevent re-adhesion to the chamber[.]$/u.test(rows[i+2]??'');
+ if(t==='C,'&&Array.isArray(lines)&&lines.every(x=>typeof x==='string')){const rows=lines.map(norm),ids=rows.flatMap((x,i)=>x===t?[i]:[]);if(ids.length&&ids.every(i=>cleaningDegree(rows,i-1)))return 'C，';}
  // Identical raised glyphs share a reading only if every occurrence has
  // its independently established printed temperature sequence. These two
  // native source placements are actual superscripts between 390 and C.
@@ -105,7 +129,7 @@ export function readApprovedDomainRelation(source,lines,context={}){
    rows[i-1]==='6.9.1 The standard chamber temperature is 390'&&rows[i+1]==='C. Warning! Do not energize lamps before'&&rows[i+2]==='chamber is pumped down!'||
    rows[i-1]==='6.9.3 Change the lamp temperature to 390'&&rows[i+1]==='C, select = and start the chamber heating.'||
    rows[i-1]==='6.5.4 Make sure that the TEOS temperature is 38'&&rows[i+1]==='C. Go to System, Monitor Remote'&&rows[i+2]==='Panel and Chamber A. The TEOS level should be close to 100%.'||
-   rows[i-1]==='5.1.4 Burn – Wafers are processed at 390'&&rows[i+1]==='C. Interior surfaces of tool may be hot.'))return '°';
+   rows[i-1]==='5.1.4 Burn – Wafers are processed at 390'&&rows[i+1]==='C. Interior surfaces of tool may be hot.'||cleaningDegree(rows,i)))return '°';
   return null;
  }
  const materialCaption=readApprovedMaterialCaptionRelation(t,ctx);

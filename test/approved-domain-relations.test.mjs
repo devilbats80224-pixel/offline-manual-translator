@@ -105,3 +105,11 @@ test('split fragments do not borrow a remote, missing, duplicate or mixed source
  assert.equal(cassetteRelation('Inspect the cassette.',['wafer handling']),null);
  assert.equal(refreshApprovedDomainReading('required.','需要。',[prefix,'Pressure is','required.']),'需要。');
 });
+
+
+test('actual raised cleaning temperature role retains printed number and C only with full local maintenance clause',async()=>{
+ const before='based ScrubPAD with an UltraSOLV® HT4540S-10 SIC-based, slitted ScrubPAD to clean the lid, lip and walls of the chamber. Since the chamber is normally cleaned at 65',after='then it is best to immediately wipe the recently scrubbed areas with the back of the ScrubPAD or an UltraSOLV® HT4790 Wiper, as to prevent re-adhesion to the chamber.',rows=[before,'o','C,',after];
+ for(const [source,expected] of [['o','°'],['C,','C，']]){assert.equal(readApprovedDomainRelation(source,rows),expected);
+  assert.equal(readApprovedDomainRelation(source,[...rows,source]),null);assert.equal(readApprovedDomainRelation(source,rows.slice(0,3)),null);assert.equal(readApprovedDomainRelation(source,[before,'o','C,','unrelated']),null);assert.equal(readApprovedDomainRelation(source,[before.replace('normally cleaned at 65','serial number 65'),'o','C,',after]),null);}
+ assert.equal(readApprovedDomainRelation('o',rows.map(v=>v===before?before.replace('65','75'):v)),'°');
+});

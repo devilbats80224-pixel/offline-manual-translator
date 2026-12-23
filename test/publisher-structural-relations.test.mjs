@@ -12,3 +12,16 @@ test('section headings preserve literal machine model/casing and DI-only cleanin
 test('split objective and KLA instrument limits bind full adjacent source, no lost dimensions',async()=>{const title='TO EFFECTIVELY REMOVE POLYMER ON ESC AND OXIDE RESIDUES ON CHAMBER WALL IN A TIMELY MANNER WHILE MINIMIZING PARTICLE ISSUES AND IMPROVING TOOL',r=['OBJECTIVE:',title,'PERFORMANCE','Vacuum Chamber:'];assert.match(readApprovedDomainRelation(title,r),/提升機台$/u);assert.equal(readApprovedDomainRelation('PERFORMANCE',r),'效能。');assert.equal(readApprovedDomainRelation(title,r.slice(0,3)),null);
  const source='Standard operating procedure for the KLA P-7 Contact Profiler. The KLA P-7 is a stylus contact profiler capable of measuring up to 150 mm scan lengths and sub- 10 nm step heights. The stylus has a 2 μm tip radius and 60° bevel. This system is ideal for measuring thin film step heights, surface roughness, and etch depths. It is not ideal for exceptionally soft substrates (as the stylus may damage the sample), step heights over 440 μm (as this will damage the stylus), and step',tail='heights where the feature width is smaller than 2 μm (as the stylus will not fit into the feature).',lines=['Purpose',source,tail,'Scope'];const ctx={nativePageLines:lines,maintenanceContext:true};for(const s of [source,tail]){const x=await renderText(s,new Map(),no,ctx);assert.deepEqual(translationIssues(s,x.text,true),[]);assert.equal(await verifySavedProcedure(s,x.text,new Map(),ctx),true);}assert.match(readApprovedDomainRelation(source,lines),/150 mm.*低於 10 nm.*2 μm.*60°.*不建議用於極軟基材.*超過 440 μm.*損壞探針/u);assert.match(readApprovedDomainRelation(tail,lines),/小於 2 μm.*無法進入/u);assert.equal(readApprovedDomainRelation(source,lines.slice(0,3)),null);
 });
+
+
+test('maintenance method benefits heading depends on adjacent equipment and operational outcome, never employee welfare',async()=>{
+ const source='BENEFITS:',lines=['Old Procedure:','New Procedure:','Use 280 Grit Diamond ScrubPAD and DI water',source,'Reduce by-products and particles','Improve tool recovery'];
+ const ctx={maintenanceContext:true,nativePageLines:lines},out=await renderText(source,new Map([['benefits','福利']]),no,ctx);assert.equal(out.text,'優點：');assert.equal(await verifySavedProcedure(source,out.text,new Map(),ctx),true);
+ for(const invalid of [[source],['New Procedure:','Payroll enrollment',source,'Improve employee compensation','Reduce tax'],['New Procedure:','ScrubPAD DI water',source,'Employee vacation allowance'],[...lines,source]])assert.equal(readApprovedDomainRelation(source,invalid),null);
+ assert.equal(await verifySavedProcedure(source,'福利：',new Map(),ctx),false);
+ // fromPage alone does not identify a local maintenance role. Mixed HR and
+ // technical content, and generic fallback, may legitimately say welfare.
+ const mixed=['New Procedure:','Payroll enrollment',source,'Improve employee compensation','Reduce tax','Chamber maintenance'];
+ assert.equal(readApprovedDomainRelation(source,mixed),null);
+ assert.deepEqual(translationIssues(source,'福利：',true),[]);assert.deepEqual(translationIssues(source,'福利：',false),[]);
+});

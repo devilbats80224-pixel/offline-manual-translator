@@ -73,5 +73,5 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
    onFractional(edge);
   }
   return review;
- }catch{return null;}finally{if(omission)releaseNativeFractionalReferences(omission);sourceCache?.close();}
+ }catch{return null;}finally{if(omission)await releaseNativeFractionalReferences(omission);sourceCache?.close();}
 }

@@ -81,6 +81,7 @@ test('real source-bound omission installs one fractional reference lease and rej
  const {getDocument,OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs');
  const {deriveBrowserNativeRow}=await import('../src/pdf-native-browser-transcript.mjs');
  const {stageNativeInkGroupWithPdfJs,takeNativeFractionalReferences,releaseNativeFractionalReferences}=await import('../src/pdf-native-group-stage.mjs');
+ const {releasePreparedNativeReferencePages,takePreparedNativeReferencePage}=await import('../src/pdf-native-paint-oracle.mjs');
  const {openNativePageSource,writeNativeStageOmission,buildNativeOwnershipPlanes}=await import('../src/pdf-native-reopen-bridge.mjs');
  const {rereadNativeOmission}=await import('../src/pdf-native-browser-readback.mjs');
  const source=Uint8Array.from(await makeNativeWorkerBrowserFixture()),sourceSha=sha(source),{plan,allPageUnits}=nativeWorkerFixturePlan();
@@ -95,14 +96,15 @@ test('real source-bound omission installs one fractional reference lease and rej
   async inspectDraft({pdfBytes,pageNumber,streamRef}){const draft=await openNativePageSource(pdfBytes,pageNumber),seen=await rereadNativeOmission({sourcePdf:source,draftPdf:pdfBytes,plan,open,signal});return draft&&seen?{...seen,sourceSha,pageNumber,streamRef,draftSha:draft.sourceSha,decodedSha:draft.decodedSha}:null;}
  }});
  const controller=new AbortController(),signal=controller.signal;
- for(const stale of [false,true]){const proof=await make(signal);assert.ok(proof);
-  try{const opts={profile,binding:proof.binding,signal,open,createCanvas},refs=await takeNativeFractionalReferences(proof,{...opts,signal:stale?new AbortController().signal:signal});
-   if(stale)assert.equal(refs,null);else{assert.ok(refs);const fresh=await buildNativeOwnershipPlanes({source,profile,binding:proof.binding});assert.ok(fresh);
+ for(const stale of [false,true]){const proof=await make(signal);assert.ok(proof);let refs;
+  try{const opts={profile,binding:proof.binding,signal,open,createCanvas};refs=await takeNativeFractionalReferences(proof,{...opts,signal:stale?new AbortController().signal:signal});
+   if(stale)assert.equal(refs,null);else{assert.ok(refs?.prepared);const fresh=await buildNativeOwnershipPlanes({source,profile,binding:proof.binding});assert.ok(fresh);
     // pdf-lib metadata may include timestamps; decoded reference content,
     // exact original source scope and fresh native rendering remain required.
     for(const k of ['owned','retained']){const cached=await openNativePageSource(refs[k],plan.pageNumber),rebuilt=await openNativePageSource(fresh[k],plan.pageNumber);assert.ok(cached&&rebuilt);assert.equal(cached.decodedSha,rebuilt.decodedSha);assert.equal(cached.rawText,rebuilt.rawText);}
+    for(const role of ['owned','omitted','retained']){const bytes=role==='omitted'?proof.bytes:refs[role];const item=await takePreparedNativeReferencePage(refs.prepared,{...opts,role,bytes,scope:profile.receipt.sourceRect,pageNumber:profile.pageNumber,pageCount:1});assert.ok(item,role);}
    }
    assert.equal(await takeNativeFractionalReferences(proof,opts),null);
-  }finally{releaseNativeFractionalReferences(proof);}
+  }finally{if(refs?.prepared)await releasePreparedNativeReferencePages(refs.prepared);await releaseNativeFractionalReferences(proof);}
  }
 });

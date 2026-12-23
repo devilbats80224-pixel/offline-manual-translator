@@ -6,6 +6,12 @@ const S=x=>x+' 無塵清潔海綿',W=x=>x+' 高纖無塵布',A=x=>x+' 無塵泡�
 const P=x=>x+' 鑽石研磨墊',T=x=>x+' 鑽石研磨頭';
 export function readPublisherVatMaintenance(t,ctx){
  if(!ctx)return null;let m;
+ // A complete valve-maintenance product heading, not a financial VAT token
+ // or an arbitrary short phrase from a different document.
+ if((m=t.match(/^VAT Valve (PM|Preventive Maintenance) Kit(:)?$/iu))&&
+  (ctx.prev==='Vacuum Chamber Products:'||/^PM Kit P\/N: [A-Za-z0-9-]+$/u.test(ctx.next??''))&&
+  (ctx.near??[]).some(v=>/\b(?:vacuum chamber|etch|pendulum valve|PM Kit P\/N)\b/iu.test(v)))
+  return 'VAT 閥 '+(/^PM$/iu.test(m[1])?'PM':'預防保養')+' 套件'+(m[2]?'：':'');
  if(t==='SPECIAL TASKS (VAT VALVE, TIGHT CORNERS, O-RING GROOVES, MANOMETERS & REMOVABLE PARTS):')return '特殊作業（VAT 閥、狹窄角落、O-ring 溝槽、壓力計及可拆卸零件）：';
  if(t==='REMOVABLE PARTS (SLIT VALVE DOORS, END PORT & END PORT WINDOW):')return '可拆卸零件（狹縫閥門、端口及端口視窗）：';
  if((m=t.match(/^Remove slit valve doors and place in container with DI water to soak \(See Fig (\d+[a-z]?)\s*\)$/u)))return '拆下狹縫閥門，放進盛有去離子水的容器浸泡'+f(m[1])+'。';

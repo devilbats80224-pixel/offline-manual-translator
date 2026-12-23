@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {PDFDocument,PDFName,rgb} from 'pdf-lib';
 import {canRetainNativeVectorPage} from '../src/pdf-native-reopen-bridge.mjs';
 import {makeNativeWorkerBrowserFixture} from './native-worker-browser-fixture.mjs';
-import {reopenPdfInkPlanes} from '../src/pdf-native-paint-oracle.mjs';
+import {reopenPdfInkPlanes,takePreparedNativeReferencePage,releasePreparedNativeReferencePages} from '../src/pdf-native-paint-oracle.mjs';
 import {proveIndependentNativeInkGroup} from '../src/pdf-native-owned-group.mjs';
 
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -54,7 +54,7 @@ test('tiny independently sealed vector planes retain parsed state only until com
  const imageDoc=await PDFDocument.create(),page=imageDoc.addPage([50,38]);
  const image=await imageDoc.embedPng(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aR1sAAAAASUVORK5CYII=','base64'));
  page.drawImage(image,{x:1,y:1,width:1,height:1});const imageBytes=await imageDoc.save({useObjectStreams:false});assert.equal(await canRetainNativeVectorPage(imageBytes,1),false);
- for(const [abort,fallback] of [[false,false],[true,false],[false,true]]){
+ for(const [abort,fallback,mode] of [[false,false,'valid'],[true,false,'abort'],[false,true,'fallback'],...[ 'duplicate','bytes','binding','scope','signal','role','page','count','renderer','open','missing','late','decline','early'].map(m=>[false,false,m])]){
   const packets=fallback?[files[0],files[1],files[2],imageBytes]:files;
   const counters=names.map(()=>({renders:0,cleanup:0,destroy:0}));
   let created=0,disposed=0;
@@ -73,9 +73,23 @@ test('tiny independently sealed vector planes retain parsed state only until com
    }}}};
   };
   const input={source:files[0],owned:files[1],omitted:files[2],retained:packets[3],binding:{sourceSha:sha(files[0]),draftSha:sha(files[2]),pageNumber:1},sourceRect,requiredScales,open,createCanvas,signal:controller.signal};
-  let layers=0;
-  for await(const proof of reopenPdfInkPlanes(input)){assert.ok(proveIndependentNativeInkGroup(proof));layers++;if(abort)controller.abort();}
-  assert.equal(layers,abort?1:5);assert.equal(created,4*layers);assert.equal(disposed,created);
-  assert.deepEqual(counters,names.map(()=>({renders:layers,cleanup:fallback?layers+1:1,destroy:1})));
+  let layers=0,token;
+  for await(const proof of reopenPdfInkPlanes({...input,onPreparedReferences:t=>{token=t;return mode!=='decline';}})){assert.ok(proveIndependentNativeInkGroup(proof));layers++;if(abort)controller.abort();if(mode==='early')break;}
+  assert.equal(layers,abort||mode==='early'?1:5);assert.equal(created,4*layers);assert.equal(disposed,created);
+  if(abort||fallback||mode==='early')assert.equal(token,undefined);
+  else{
+   assert.ok(token);const opts={binding:input.binding,scope:sourceRect,pageNumber:1,pageCount:1,open,createCanvas,signal:controller.signal,role:'owned',bytes:files[1]};
+   const take=o=>takePreparedNativeReferencePage(token,{...opts,...o});
+   if(mode==='valid'){
+    assert.deepEqual(counters.map(c=>c.destroy),[1,0,0,0]);
+    for(const [i,role] of ['owned','omitted','retained'].entries()){const x=await take({role,bytes:files[i+1]});assert.ok(x);const canvas=createCanvas(50,38);await x.page.render({canvas,viewport:x.page.getViewport({scale:1.25})}).promise;canvas.height=1;assert.equal(counters[i+1].renders,6);}
+   }else if(mode==='duplicate'){assert.ok(await take());assert.equal(await take(),null);}
+   else if(mode==='late'){const pending=take();controller.abort();assert.equal(await pending,null);}
+   else if(mode==='decline')assert.equal(await take(),null);
+   else{const changed={bytes:{bytes:files[2]},binding:{binding:{...input.binding,groupSha:'wrong'}},scope:{scope:[8,9,22,17]},signal:{signal:new AbortController().signal},role:{role:'source'},page:{pageNumber:2},count:{pageCount:2},renderer:{createCanvas:()=>null},open:{open:()=>null},missing:{bytes:undefined}}[mode];assert.equal(await take(changed),null,mode);}
+   await releasePreparedNativeReferencePages(token);await releasePreparedNativeReferencePages(token);
+   assert.equal(await take(),null);
+  }
+  assert.deepEqual(counters,names.map((_,i)=>({renders:layers+(mode==='valid'&&i>0?1:0),cleanup:fallback?layers+1:1,destroy:1})));
  }
 });

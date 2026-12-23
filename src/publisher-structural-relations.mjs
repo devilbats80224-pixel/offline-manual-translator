@@ -13,6 +13,17 @@ const headers=new Map([
 const telParts={'COATER':'塗佈機','DEVELOPER':'顯影機','BAKE OVEN STACK':'烘箱堆疊模組','PRA ROBOT HANDLER':'PRA 機械手臂搬送模組'};
 export function readPublisherStructuralRelation(t,ctx){if(!ctx)return null;let m;
  if(headers.has(t))return headers.get(t);
+ // Benefits of a maintenance method, never employee compensation/welfare.
+ if(/^BENEFITS:?$/iu.test(t)&&/^New Procedure:$/iu.test(ctx.prev2??'')&&
+  /\b(?:chamber|ScrubPAD|ScrubBELT|UltraSOLV|MiraWIPES?|DI water|IPA)\b/iu.test(ctx.prev??'')&&
+  /\b(?:remove|reduce|improve|eliminate)\b/iu.test((ctx.next??'')+' '+(ctx.next2??''))&&
+  /\b(?:by[- ]products?|deposition|residue|particles?|tool recovery|chamber|contamination)\b/iu.test((ctx.next??'')+' '+(ctx.next2??'')))
+  return '優點'+(t.endsWith(':')?'：':'');
+ // Preserve the positive/negative distinction in old/new in-place cleaning
+ // capability fields, scoped to an independently neighboring equipment row.
+ if((m=t.match(/^Currently (NOT ABLE to|UNABLE to|CANNOT|ABLE to|CAN) effectively clean in place[.]?$/iu))&&
+  /^(?:Old|New) Procedure:$/iu.test(ctx.prev??'')&&(ctx.near??[]).some(v=>/\b(?:vacuum chamber|pendulum valve|VAT valve|etch(?:ing)? (?:tool|chamber)|PM kit)\b/iu.test(v)))
+  return '目前'+(/^(?:NOT ABLE|UNABLE|CANNOT)/iu.test(m[1])?'無法':'可以')+'有效進行原位清潔。';
  if((m=t.match(/^(www\.foamtecintlwcc\.com )?(AMAT 5500 TXZ®\*) CHAMBER PM PROCEDURE( \(CONT’D\))?:$/u)))return (m[1]??'')+m[2]+' 腔室保養程序'+(m[3]?'（續）':'')+'：';
  if((m=t.match(/^(AMAT 5500 TXZ®\*) CHAMBER SUPER CLEAN PM PROCEDURE(:)?$/u)))return m[1]+' 腔室深度清潔保養程序'+(m[2]?'：':'');
  if(t==='Metal Etch Chamber – Pre-Clean'&&ctx.next==='Metal Etch Chamber – Post-Clean')return '金屬蝕刻腔室－清潔前';

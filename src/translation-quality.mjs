@@ -20,6 +20,7 @@ export const maintenanceContext=lines=>lines.some(x=>/\b(?:PM|preventive mainten
 export function translationIssues(source,candidate,fromPage=false){
  if(typeof candidate!=='string'||!candidate.trim()||candidate.trim()===source.trim())return [];
  const out=[];
+ if(/\bVAT valves?\b/iu.test(source)&&!/\b(?:value[- ]added|tax(?:es|able|ation)?|invoice|taxpayer)\b/iu.test(source)&&/(?:增值|加值稅|附加價值稅|加值型營業稅)/u.test(candidate))out.push('vat-valve-financial-sense');
  // “It is common/important …” is a dummy subject, even in an all-caps manual.
  if(/\bit\s+is\s+(?:common|important|necessary|recommended|advisable|possible)\b/iu.test(source)
     &&!/\b(?:information technology|IT department|IT system|IT support)\b/iu.test(source)

@@ -18,3 +18,12 @@ test('missing column, corrupted unit, changed matrix sign or extra prose never q
  assert.equal(readApprovedDomainRelation('+10 A1 A2 A3 A4 A5',matrix.map(x=>x==='-5 D1 D2 D3 D4 D5'?'+5 D1 D2 D3 D4 D5':x)),null);
  assert.equal(readApprovedDomainRelation('+10 A1 A2 A3 A4 A5',[...matrix,'new unrelated prose']),null);
 });
+
+
+test('only closed required-supplies count cells preserve printed ea unit, including duplicates with independent source neighbors',async()=>{
+ const rows=['Required Supplies:','1 ea.','HT1234','UltraSOLV® ScrubPAD','5-10 ea.','HT4790','UltraSOLV® Wiper','5-10 ea.','HT1700 and HT1701','UltraSOLV® Swab'];
+ const source='5-10 ea.',ctx={nativePageLines:rows},result=await renderText(source,new Map(),no,ctx);assert.equal(result.text,source);assert.equal(await verifySavedProcedure(source,result.text,new Map(),ctx),true);
+ for(const invalid of [[source],rows.slice(1),[...rows,source],rows.map(v=>v==='HT1700 and HT1701'?'Employee benefits':v),rows.map(v=>v==='UltraSOLV® Wiper'?'arbitrary text':v)])assert.equal(readApprovedDomainRelation(source,invalid),null);
+ const footer=['Required Supplies:','5 ea.','HT5790S','www.foamtecintlwcc.com','This Document For Reference Only','MiraWIPE® Wiper'];assert.equal(readApprovedDomainRelation('5 ea.',footer),'5 ea.');assert.equal(readApprovedDomainRelation('5 ea.',footer.map(v=>v==='This Document For Reference Only'?'unrelated note':v)),null);
+ const reversed=rows.map(v=>v===source?'10-5 ea.':v);assert.equal(readApprovedDomainRelation('10-5 ea.',reversed),null);assert.equal(readApprovedDomainRelation('5-10 ea. approximately',rows),null);
+});

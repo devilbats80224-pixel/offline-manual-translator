@@ -15,7 +15,14 @@ const findBlock=(rows,block)=>rows.flatMap((_,i)=>block.every((v,j)=>rows[i+j]==
 export function readPublisherLiteralTable(source,lines){
  if(typeof source!=='string'||!Array.isArray(lines)||lines.some(x=>typeof x!=='string'))return null;
  const rows=lines.map(norm),t=norm(source);
- if(rows.filter(x=>x===t).length!==1)return null;
+ // Count-only supply cells are literals, not untranslated prose. Require
+ // every repeated occurrence to be within the one printed Required Supplies
+ // section, immediately followed by original part ID(s) and consumable label.
+ const productAt=i=>{const at=rows[i+2]==='www.foamtecintlwcc.com'&&rows[i+3]==='This Document For Reference Only'?i+4:i+2;return /^(?:UltraSOLV|MiraWIPES?|MiraSWABS?)[®™]? (?:ScrubPAD|Wipers?|Swabs?|Sponge)$/u.test(rows[at]??'');};
+ const quantity=t.match(/^([1-9]\d{0,3})(?:[-–]([1-9]\d{0,3}))? ea[.]$/u),headers=rows.flatMap((v,i)=>v==='Required Supplies:'?[i]:[]),positions=rows.flatMap((v,i)=>v===t?[i]:[]);
+ if(quantity&&(!quantity[2]||Number(quantity[1])<=Number(quantity[2]))&&headers.length===1&&positions.length&&positions.every(i=>i>headers[0]&&i<=headers[0]+40&&
+  /^HT[0-9][A-Z0-9-]*(?: and HT[0-9][A-Z0-9-]*)?$/u.test(rows[i+1]??'')&&productAt(i)))return source;
+ if(positions.length!==1)return null;
  if(literalEquipment.has(t)&&findBlock(rows,equipmentTable).length===1&&rows.includes('CNF Steppers'))return source;
  const h=findBlock(rows,matrixHeader),m=findBlock(rows,matrixRows);
  if(matrixRows.includes(t)&&h.length===1&&m.length===1&&m[0]===h[0]+7&&m[0]+matrixRows.length===rows.length&&
