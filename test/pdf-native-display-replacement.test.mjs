@@ -9,10 +9,10 @@ import {prepareDisplayNativePageReplacement} from '../src/pdf-native-display-rep
 const N=PDFName.of,sha=b=>createHash('sha256').update(b).digest('hex');
 const open=data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts:false,isEvalSupported:false});
 function createCanvas(w,h){const c=canvas(w,h);c.toBlob=f=>void c.encode('png').then(b=>f(new Blob([b],{type:'image/png'})));return c;}
-async function sourceFixture(duplicate=false){
+async function sourceFixture(duplicate=false,size=18){
  const doc=await PDFDocument.create(),page=doc.addPage([180,300]),f=await doc.embedFont(StandardFonts.Courier);
  page.setCropBox(10,15,160,260);page.setRotation(degrees(90));page.node.setFontDictionary(N('Courier'),f.ref);
- const raw='BT /Courier 12 Tf 0 1 -1 0 90 30 Tm (ScrubPAD) Tj ET\nBT /Courier 12 Tf 0 1 -1 0 65 145 Tm ('+(duplicate?'ScrubPAD':'ScrubPADs')+') Tj ET\n';
+ const raw='BT /Courier '+size+' Tf 0 1 -1 0 90 30 Tm (ScrubPAD) Tj ET\nBT /Courier 12 Tf 0 1 -1 0 65 145 Tm ('+(duplicate?'ScrubPAD':'ScrubPADs')+') Tj ET\n';
  page.node.set(N('Contents'),doc.context.register(doc.context.flateStream(raw)));
  return await doc.save({useObjectStreams:false});
 }
@@ -32,6 +32,11 @@ test('actual display replacement with offset CropBox is searchable, visually gua
  const end=after.viewport.convertToViewportPoint(t[4]+t[0]/translated.height*translated.width,t[5]+t[1]/translated.height*translated.width);
  assert.ok(end[0]>start[0]);assert.ok(Math.abs(end[1]-start[1])<.1);
  assert.ok(proof.binding.changes.every(x=>x.removed[0]>=20&&x.written[0]>=20&&x.finalDelta[0]>=20));
+});
+test('too-short oriented source remains unresolved rather than shrinking below native display floor',async()=>{
+ const source=await sourceFixture(false,12),before=await read(source),item=before.items.find(x=>x.str==='ScrubPAD');assert.ok(item);
+ const phases=[];const result=await prepareDisplayNativePageReplacement({source,sourceSha:sha(source),pageNumber:1,displayRotation:90,targets:[{original:item.str,localized:'清潔研磨墊（ScrubPAD）',box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}}],open,OPS,createCanvas,onStage:x=>phases.push(x)});
+ assert.equal(result,null);assert.ok(phases.includes('visible-paint'),'valid source reaches existing readable fit guard');
 });
 test('ambiguous duplicate source or invented target has no visible/native replacement',async()=>{
  const source=await sourceFixture(true),before=await read(source),item=before.items.find(x=>x.str==='ScrubPAD'),box={x:item.transform[4],y:item.transform[5],w:item.width,h:item.height};
@@ -56,36 +61,20 @@ test('same-page mixed caption and independent display-native label are atomicall
  assert.ok(proof.binding.changes.every(q=>q.removed.length===2&&q.written.every(n=>n>=20)&&q.finalDelta.every(n=>n>=20)));
 });
 
-for(const count of [5,9])test(`all ${count} distinct display rows cross the four-row work-unit boundary without skipping`,async()=>{
- const labels=[['Slit valve','狹縫閥（Slit valve）'],['ScrubPAD','清潔研磨墊（ScrubPAD）'],['MiraWIPE','高纖無塵布（MiraWIPE）'],['MiraSWAB','超細纖維無塵清潔棉棒（MiraSWAB）'],['Wet clean','濕式清潔（Wet clean）'],['O-ring','O 型環（O-ring）'],['DI water','去離子水（DI water）'],['Lift ring','升降環（Lift ring）'],['Gas line','氣體管路（Gas line）']].slice(0,count);
+const fixtureLabels=[["sputtering","濺鍍（sputtering）"],["target","靶材（target）"],["shield","遮罩（shield）"],["preclean","預清洗（preclean）"],["photoresist","光阻（photoresist）"],["plasma","電漿（plasma）"],["wafer","晶圓（wafer）"],["wafers","晶圓（wafers）"],["chamber","腔室（chamber）"],["loadlock","真空裝載室（loadlock）"],["foreline","前級管路（foreline）"],["pumpdown","抽真空（pumpdown）"],["viewport","觀察窗（viewport）"],["chuck","夾盤（chuck）"],["grounding","接地（grounding）"],["coolant","冷卻液（coolant）"],["chiller","冷卻機（chiller）"],["electroplating","電鍍（electroplating）"],["electrolyte","電解液（electrolyte）"],["anode","陽極（anode）"],["cathode","陰極（cathode）"],["anolyte","陽極電解液（anolyte）"],["catholyte","陰極電解液（catholyte）"],["troubleshooting","故障排查（troubleshooting）"],["sandblasting","噴砂（sandblasting）"],["bakeout","烘烤除氣（bakeout）"],["interlock","安全連鎖（interlock）"],["lockout","能源隔離上鎖（lockout）"],["fastener","緊固件（fastener）"],["cleanroom","無塵室（cleanroom）"],["revision","版次（revision）"],["calibration","校正（calibration）"],["verification","驗證（verification）"]];
+for(const count of [5,9,33])test(`all ${count} distinct display rows cross the four-row work-unit boundary without skipping`,async()=>{
+ const labels=fixtureLabels.slice(0,count);
  const doc=await PDFDocument.create(),page=doc.addPage([340,count*42+60]),font=await doc.embedFont(StandardFonts.Courier);
  page.node.setFontDictionary(N('Courier'),font.ref);
  const raw=labels.map(([s],i)=>'BT /Courier 27 Tf 1 0 0 1 15 '+(35+i*42)+' Tm ('+s+') Tj ET\n').join('');
  page.node.set(N('Contents'),doc.context.register(doc.context.flateStream(raw)));
  const source=await doc.save({useObjectStreams:false}),before=await read(source),phases=[];
- const targets=labels.map(([original,localized])=>{const item=before.items.find(x=>x.str===original);return {original,localized,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}};});
+ const targets=labels.map(([original,localized])=>{const matches=before.items.filter(x=>x.str===original);assert.equal(matches.length,1,'exact distinct native source row before writer');const [item]=matches;return {original,localized,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}};});
  const proof=await prepareDisplayNativePageReplacement({source,sourceSha:sha(source),pageNumber:1,displayRotation:0,targets,open,OPS,createCanvas,onStage:x=>phases.push(x)});
  assert.ok(proof,'first failed multibatch phase '+phases.at(-1));const after=await read(proof.bytes);
  assert.ok(labels.every(([original,localized])=>after.items.some(x=>x.str===localized)&&!after.items.some(x=>x.str===original)));
  assert.ok(proof.binding.changes.every(q=>q.removed.length===count&&q.written.every(n=>n>=20)&&q.finalDelta.every(n=>n>=20)));
-});
-
-// More than the old arbitrary 32-row ceiling, but still substantially
-// below the original raw 192-showText ownership limit. Single source probe,
-// one page-owned foreground stream and one carrier stream, no dropped row.
-test('33 distinct native rows all survive the old total-row ceiling in one owned page transaction',async()=>{
- const labels=Array.from({length:33},(_,i)=>[`Fig ${i+1}: Dampened 280 grit diamond ScrubPAD`,`圖 ${i+1}：已沾濕的 280 grit 鑽石研磨墊（diamond ScrubPAD）。`]);
- const doc=await PDFDocument.create(),page=doc.addPage([440,720]),font=await doc.embedFont(StandardFonts.Courier);
- page.node.setFontDictionary(N('Courier'),font.ref);
- page.node.set(N('Contents'),doc.context.register(doc.context.flateStream(labels.map(([s],i)=>`BT /Courier 14 Tf 1 0 0 1 20 ${25+i*20} Tm (${s}) Tj ET\n`).join(''))));
- const source=await doc.save({useObjectStreams:false}),before=await read(source),phases=[];
- const targets=labels.map(([original,localized])=>{const item=before.items.find(x=>x.str===original);assert.ok(item);return {original,localized,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}};});
- const proof=await prepareDisplayNativePageReplacement({source,sourceSha:sha(source),pageNumber:1,displayRotation:0,targets,open,OPS,createCanvas,onStage:x=>phases.push(x)});
- assert.ok(proof,'first failed 33-row phase '+phases.at(-1));const after=await read(proof.bytes);
- assert.ok(labels.every(([original,localized])=>after.items.some(x=>x.str===localized)&&!after.items.some(x=>x.str===original)));
- assert.ok(proof.binding.changes.every(q=>q.removed.length===33&&q.written.length===33&&q.finalDelta.length===33));
- const output=await PDFDocument.load(proof.bytes);const contents=output.getPage(0).node.get(N('Contents'));
- assert.ok(contents.asArray().length<=16,'same-page stream ownership limit is retained');
+ const output=await PDFDocument.load(proof.bytes);assert.ok(output.getPage(0).node.get(N('Contents')).asArray().length<=16);
 });
 
 test('upright scoped plus rotated display pages chain without losing earlier native evidence',async()=>{
@@ -99,6 +88,10 @@ test('upright scoped plus rotated display pages chain without losing earlier nat
  const first=await prepareDisplayNativePageReplacement({source,sourceSha:sha(source),pageNumber:1,displayRotation:0,targets:[{kind:'caption',original,localized,scope:[19,176,297,193],placement:{x:20,y:180,size:10}}],open,OPS,createCanvas});
  assert.ok(first);const saved=await readNumber(first.bytes,1),secondSource=await readNumber(first.bytes,2),item=secondSource.items.find(x=>x.str==='ScrubPAD');assert.ok(item);
  const second=await prepareDisplayNativePageReplacement({source:first.bytes,sourceSha:sha(first.bytes),pageNumber:2,displayRotation:90,targets:[{original:item.str,localized:'清潔研磨墊（ScrubPAD）',box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}}],open,OPS,createCanvas});
- assert.ok(second);assert.deepEqual((await readNumber(second.bytes,1)).items,saved.items);
+ assert.ok(second);
+ const physical=r=>r.items.map(({str,dir,width,height,transform,hasEOL})=>({str,dir,width,height,transform,hasEOL}));
+ assert.deepEqual(physical(await readNumber(second.bytes,1)),physical(saved));
+ const pixels=async bytes=>{const task=open(bytes.slice());let canvas;try{const p=await(await task.promise).getPage(1),v=p.getViewport({scale:1});canvas=createCanvas(Math.ceil(v.width),Math.ceil(v.height));await p.render({canvas,viewport:v,background:'white'}).promise;return sha(canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvas.width,canvas.height).data);}finally{if(canvas)canvas.width=canvas.height=1;await task.destroy();}};
+ assert.equal(await pixels(second.bytes),await pixels(first.bytes),'earlier proved page pixels unchanged after next page');
  const secondRead=await readNumber(second.bytes,2);assert.ok(secondRead.items.some(x=>x.str==='清潔研磨墊（ScrubPAD）'));assert.ok(!secondRead.items.some(x=>x.str==='ScrubPAD'));
 });

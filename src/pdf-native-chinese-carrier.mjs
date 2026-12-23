@@ -487,12 +487,13 @@ async function paintBatchedScopedPageCjkCandidate({omissionPdf,omissionSha,pageN
 // This visible foreground is drawn only on the physically omitted native PDF.
 // No white backing or arbitrary clean pixels are supplied by the caller.
 // The independent adapter must compare original, omitted, visible and final.
-export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal}={}){
+export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal,onStage}={}){
  if(!(omissionPdf instanceof Uint8Array)||omissionPdf.length<14||omissionPdf.length>32*1024*1024||!hash(omissionSha)||
     !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||![0,90,180,270].includes(displayRotation)||
     !Array.isArray(rows)||!rows.length||rows.length>192||signal?.aborted)return null;
+ const note=stage=>{try{onStage?.(stage);}catch{}};
  try{
-  if(await sha(omissionPdf)!==omissionSha||!scopedCjkGlyphCoverage(rows[0].createCanvas))return null;
+  if(await sha(omissionPdf)!==omissionSha||!scopedCjkGlyphCoverage(rows[0].createCanvas)){note('visible-source-font-probe');return null;}
   // One owned PDF page and one live canvas at a time. Embedding each
   // bounded row immediately avoids a PNG heap and repeated document loads.
   const doc=await PDFDocument.load(omissionPdf,{updateMetadata:false,throwOnInvalidObject:true});
@@ -536,17 +537,17 @@ export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pa
         !displayGlyphInside(box,{x,y},total,points,matrix))continue;
      fit={points,metrics};break;
     }
-    if(!fit)return null;
+    if(!fit){note('visible-fit-floor');return null;}
     g.clearRect(0,0,width,height);g.fillStyle=ink;g.textAlign='left';g.textBaseline='alphabetic';g.fillText(localized,start,baseline);
     const pixels=g.getImageData(0,0,width,height).data;
     let count=0;
     for(let i=3;i<pixels.length;i+=4)if(pixels[i]){
      const xx=(i-3)/4%width,yy=Math.floor((i-3)/4/width);
-     if(xx<2||xx>=width-2||yy<2||yy>=height-2)return null;count++;
+     if(xx<2||xx>=width-2||yy<2||yy>=height-2){note('visible-ink-boundary');return null;}count++;
     }
-    if(count<12||count>width*height*.55)return null;
+    if(count<12||count>width*height*.55){note('visible-ink-density');return null;}
     const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if(!png||png.size>4*1024*1024)return null;
+    if(!png||png.size>4*1024*1024){note('visible-encoding');return null;}
     const img=await doc.embedPng(await png.arrayBuffer());
     page.drawImage(img,{x:ax,y:ay,width:width/opticalScale,height:height/opticalScale,rotate:degrees(displayRotation)});
     outputs.push({box,localized,placement:{x,y,size:fit.points},measure:ch=>fit.metrics.get(ch)});

@@ -153,7 +153,7 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    // All display rows are embedded into one page resource/content owner;
    // each painter row has one canvas and immediate disposal. No new stream
    // for every four rows and no accumulation of duplicate whole PDFs.
-   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:visibleBytes,omissionSha:visibleSha,pageNumber,displayRotation,rows:display,signal});
+   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:visibleBytes,omissionSha:visibleSha,pageNumber,displayRotation,rows:display,signal,onStage:note});
    if(!painted)return null;
    visibleBytes=painted.visiblePdf;visibleSha=await hash(visibleBytes);visibleRows.push(...painted.rows);
   }
