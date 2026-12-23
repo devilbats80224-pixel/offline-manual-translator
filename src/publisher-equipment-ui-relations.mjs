@@ -1,4 +1,3 @@
-import {renderRobotAxisHomeClearance} from './operation-bindings.mjs';
 // Operator controls have exact printed labels. Translate their role and keep
 // the label for locating the control, never invent a menu or command.
 const controls=new Map(Object.entries({
@@ -54,8 +53,6 @@ export function readPublisherEquipmentUiRelation(t,ctx){
  if(body==='(wafer will blink) In the top slot of the Elevator area in the center of the screen, select Destination for Move to load the wafer into the loadlock.')return prefix+'（晶圓圖示會閃爍）在畫面中央升降機（Elevator）區域的最上方槽位，選取 '+label('Destination for Move')+'，將晶圓裝入裝載鎖腔室。';
  if(body==='Click on Utilities. Copy your file to the [scratch] directory, then Delete the original file in the [jobs] directory.')return '點選 '+label('Utilities')+'。將你的檔案複製（Copy）到 [scratch] 目錄，然後刪除（Delete）[jobs] 目錄中的原始檔案。';
  if(body==='NOTE: you MUST click Apply to save changes before cycling to the next Image or Layer.')return '注意：切換至下一個影像（Image）或層（Layer）之前，務必點選 '+label('Apply')+' 儲存變更。';
- const approvedHome=renderRobotAxisHomeClearance(t);
- if(approvedHome)return approvedHome;
  if(body==='Go to Wafer and Control Handler')return prefix+'進入 '+path('Wafer and Control Handler')+'。';
  if((m=body.match(/^Go to (Service), (Vacuum Service) and click on (Online for Process) for Chamber ([A-D])\.$/u)))return prefix+'進入 '+label(m[1])+' → '+label(m[2])+'，針對腔室 '+m[4]+' 點選 '+label(m[3])+'。';
  if((m=body.match(/^On the bottom (left|right) of the screen select (Open Door|Close Door)\.$/u)))return prefix+'在畫面'+(m[1]==='left'?'左':'右')+'下方選取 '+label(m[2])+'。';

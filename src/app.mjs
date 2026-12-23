@@ -1,3 +1,4 @@
+import {renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading,cassetteRelation} from './approved-domain-relations.mjs';
 import {resolveReviewedSourcePage} from './private-reviewed-source-association.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
@@ -1593,13 +1594,15 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      for(const [k,u] of sourcePage.units.entries()){
       const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
       const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,restoredContext.nativePageLines,restoredContext);
-      const refreshed=relation??refreshApprovedDomainReading(u.text,receipt[i].result[k],restoredContext.nativePageLines,restoredContext);
+      const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,restoredContext);
+      const refreshed=relation??foreignHome?.text??refreshApprovedDomainReading(u.text,receipt[i].result[k],restoredContext.nativePageLines,restoredContext);
+      if(foreignHome){receipt[i].caution=true;receipt[i].review=true;}
       if(feed?.verifiedProcedure){receipt[i].caution=true;receipt[i].review ||= feed.review;}
       if(typeof refreshed==='string'&&refreshed!==receipt[i].result[k]){
         receipt[i].result[k]=refreshed;provePublicResult=null;
         j.publicResultRevision=undefined;
       }
-      if(relation!==null&&receipt[i].unresolved?.[k]){
+      if((relation!==null||foreignHome)&&receipt[i].unresolved?.[k]){
         receipt[i].unresolved[k]=false;provePublicResult=null;
         j.publicResultRevision=undefined;
       }
@@ -2048,6 +2051,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);
           if(domainReading!==null)return {u,a:{text:domainReading,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit:null};
+          const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,renderContext);
+          if(foreignHome)return {u,a:foreignHome,remembered:null,builtinText:null,autoHit:null};
           const cacheKey=JSON.stringify([scope,chamber,maintenance,j.cassetteFeedContext,scopedLexicalRevision,/\bcassettes?\b/iu.test(u.text)?cassetteRelation(u.text,renderContext.nativePageLines):null,u.text]);
           const learned=conflict?null:canonicalMiraWipeReading(u.text,findScopedCorrection(correctionSnapshot,scope,u.text));
           const abrasiveBath=conflict?null:resolveVerifiedAbrasiveBathDraft(u.text,renderContext);
@@ -2131,11 +2136,13 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(cached&&cached.label===s.label&&cached.result?.length===s.units.length){
          $('progress').dataset.reusedBody=String(Number($('progress').dataset.reusedBody??0)+1);
          const partialLines=s.units.map(u=>u.text),partialContext=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
-         const revisedResults=[...cached.result],revisedUnresolved=[...(cached.unresolved??s.units.map(()=>false))];
+         const revisedResults=[...cached.result],revisedUnresolved=[...(cached.unresolved??s.units.map(()=>false))];let foreignHomeReview=false;
          for(const [k,u] of s.units.entries()){
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
           const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,partialLines,partialContext);
-          let result=relation??refreshApprovedDomainReading(u.text,cached.result[k],partialLines,partialContext);
+          const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,partialContext);
+          if(foreignHome)foreignHomeReview=true;
+          let result=relation??foreignHome?.text??refreshApprovedDomainReading(u.text,cached.result[k],partialLines,partialContext);
           const conflict=sourceConflictFor(u.text,j.docConsumables,terms);
           if(conflict){
            const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
@@ -2148,7 +2155,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            continue;
           }
           revisedResults[k]=result;
-          if(relation!==null)revisedUnresolved[k]=false;
+          if(relation!==null||foreignHome)revisedUnresolved[k]=false;
           if(typeof result!=='string'||revisedUnresolved[k]){
            j.incomplete=(j.incomplete??0)+1;keptOriginal++;
           }else if(proposeNativePaperSafetyLabel(u,result,{nativePdf:Boolean(j.doc.renderComparison)})){
@@ -2160,7 +2167,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          }
          (j.keptOriginalByPage??=[])[i]=keptOriginal;
          const {retainedCatalogConflicts:oldConflictFlags,...retained}=cached;
-         const saved={...retained,lines:partialLines,result:revisedResults,unresolved:revisedUnresolved,review:cached.review||s.units.some(u=>sourceConflictFor(u.text,j.docConsumables,terms))};
+         const saved={...retained,lines:partialLines,result:revisedResults,unresolved:revisedUnresolved,caution:cached.caution||foreignHomeReview,review:cached.review||foreignHomeReview||s.units.some(u=>sourceConflictFor(u.text,j.docConsumables,terms))};
          if(focus)return saved;
          j.sections.push(saved);
          if(current===j){$('results').append(card(saved,j));$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;}

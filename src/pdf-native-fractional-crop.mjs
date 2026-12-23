@@ -3,6 +3,7 @@ import {readLocalNativeFractionalFinal} from './pdf-native-final-review.mjs';
 import {stageFractionalNativeRegion} from './pdf-native-fractional-region.mjs';
 import {projectNativePdfRect} from './pdf-native-paint-oracle.mjs';
 import {buildNativeOwnershipPlanes} from './pdf-native-reopen-bridge.mjs';
+import {takeNativeFractionalReferences} from './pdf-native-group-stage.mjs';
 import {rereadNativeOmission} from './pdf-native-browser-readback.mjs';
 import {proveIndependentNativeInkGroup} from './pdf-native-owned-group.mjs';
 
@@ -193,7 +194,9 @@ export async function reopenFractionalNativeOwnership({source,profile,omission,p
  if(!original||input.signal?.aborted)return null;
  const fromNative=await rereadNativeOmission({sourcePdf:originalBytes,draftPdf:omittedBytes,plan:frozenPlan,open:input.open,signal:input.signal});
  if(fromNative?.oldOwnedTextAbsent!==true||fromNative.foreignGeometryExact!==true||input.signal?.aborted)return null;
- const variants=await buildNativeOwnershipPlanes({source:originalBytes,profile:intent,binding:key});
+ const references=witness?await takeNativeFractionalReferences(omission,{profile:intent,binding:key,signal:input.signal,open:input.open,createCanvas:input.createCanvas}):null;
+ if(references)try{opts.onPhase?.('fractional-reference-bytes-reused');}catch{}
+ const variants=references??await buildNativeOwnershipPlanes({source:originalBytes,profile:intent,binding:key});
  if(!variants||input.signal?.aborted)return null;
  const layers=[];
  for(const bytes of [variants.owned,omittedBytes,variants.retained]){

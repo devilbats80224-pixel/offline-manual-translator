@@ -1,3 +1,4 @@
+import {renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {readInterleavedSupplyRole} from './pdf-interleaved-supply-rows.mjs';
 import {readPublisherCoaterCleaning} from './publisher-coater-cleaning-relations.mjs';
 import {readPublisherPadCleaning} from './publisher-pad-cleaning-relations.mjs';
@@ -88,6 +89,8 @@ export function withApprovedDomainTerms(source,terms,lines){
 }
 export function readApprovedDomainRelation(source,lines,context={}){
  if(typeof source!=='string')return null;
+ const home=renderRobotAxisHomeClearance(source);
+ if(home)return context.documentScope==='fab:amat-p5000-chamber-a-teos'?home:null;
  const crossPage=readPublisherCrossPage(source,lines,context);if(crossPage!==null)return crossPage;
  const literalTable=readPublisherLiteralTable(source,lines);if(literalTable!==null)return literalTable;
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
@@ -214,5 +217,5 @@ export function canonicalMiraWipeReading(source,candidate){
 }
 export function refreshApprovedDomainReading(source,candidate,lines,context={}){
  const fixed=readApprovedDomainRelation(source,lines,context);
- return fixed===null?canonicalMiraWipeReading(source,candidate):fixed;
+ return fixed===null?(renderUnscopedRobotAxisHomeDraft(source,{...context,nativePageLines:lines})?.text??canonicalMiraWipeReading(source,candidate)):fixed;
 }

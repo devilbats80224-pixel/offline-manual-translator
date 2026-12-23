@@ -53,5 +53,5 @@ try{
  const ctx=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'}),traffic=[];
  await ctx.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():(traffic.push(true),r.abort()));
  const page=await ctx.newPage();await page.goto(url);const result=await page.evaluate(bytes=>window.runSourceHostFixture(bytes),[...source]);
- console.log(JSON.stringify({scope:'source-level synthetic WebKit, not packaged acceptance',...result,network:traffic.length}));assert.deepEqual(traffic,[]);assert.equal(result.available,true);assert.equal(result.verified,true);assert.equal(result.detached,true);assert.ok(result.pngBytes>1000);
+ console.log(JSON.stringify({scope:'source-level synthetic WebKit, not packaged acceptance',...result,network:traffic.length}));assert.deepEqual(traffic,[]);assert.equal(result.available,true);assert.equal(result.verified,true);assert.equal(result.detached,true);assert.ok(result.pngBytes>1000);assert.ok(result.phases.some(p=>p.phase==='host-fractional-reference-bytes-reused'),'exact same-host synthetic source should consume verified reference bytes before fractional proof');
 }finally{await close();process.removeListener('SIGINT',onSignal);process.removeListener('SIGTERM',onSignal);}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {stageVerifiedNativeInkGroup,stageNativeInkGroupWithPdfJs} from '../src/pdf-native-group-stage.mjs';
+import {stageVerifiedNativeInkGroup,stageNativeInkGroupWithPdfJs,takeNativeFractionalReferences,releaseNativeFractionalReferences} from '../src/pdf-native-group-stage.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const raw='BT /Courier 12 Tf 0 Tc 0 Tw 100 Tz 1 0 0 1 30 85 Tm (ABC) Tj (DE) Tj (FO) Tj ET\n31 83 10 .5 re f\nBT /Courier 12 Tf 1 0 0 1 30 70 Tm (GH) Tj (IJ) Tj (KL) Tj (KEEP) Tj ET\n';
 const ref='8 0 R',rect=[25,65,100,100],hash0=hash(raw);
@@ -79,4 +79,12 @@ test('portable stage cannot be approved by caller-supplied pixel callbacks or fa
  const out=await stageNativeInkGroupWithPdfJs({source:x.source,profile:x.profile,readers:x.adapters,
   open(){opened++;throw Error('unadmitted PDF reached renderer');},createCanvas(){throw Error('unadmitted PDF allocated canvas');}});
  assert.equal(out,null);assert.equal(opened,0);assert.equal(supplied,0);
+});
+
+test('generic staged proof and forged cloned claims cannot install a fractional reference lease',async()=>{
+ const x=setup(),proof=await stageVerifiedNativeInkGroup(x),signal=new AbortController().signal;
+ assert.ok(proof);const opts={profile:x.profile,binding:proof.binding,signal,open(){},createCanvas(){}};
+ for(const claim of [proof,structuredClone(proof),{...proof,references:{owned:x.source,retained:x.source}}]){
+  assert.equal(await takeNativeFractionalReferences(claim,opts),null);releaseNativeFractionalReferences(claim);
+ }
 });

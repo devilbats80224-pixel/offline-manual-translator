@@ -14,7 +14,7 @@ import {verifiedNativeHeading,verifiedNativeMaintenanceObjective,verifiedNativeW
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
-import {renderScopedHomeSentence,renderRobotAxisHomeClearance,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
+import {renderScopedHomeSentence,renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
@@ -388,8 +388,9 @@ export async function renderText(source,terms,call,options={}){
  return text===result.text?result:{...result,text};
 }
 async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,nativeAdjacentPageLines=null}={}) {
-  const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines});
+  const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
+  const foreignHome=renderUnscopedRobotAxisHomeDraft(source,{documentScope,nativePageLines});if(foreignHome)return foreignHome;
   const abrasiveBath=resolveVerifiedAbrasiveBathDraft(source,{nativePageLines});
   if(abrasiveBath)return abrasiveBath;
   const reviewedCaption=sourceBoundPtxCaption(source,documentDigest,sourcePage,nativePageLines);

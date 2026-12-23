@@ -71,15 +71,16 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
 
 // This entry is only for the pinned owner and child. A full render is still
 // independently opened for each of its four planes at each assigned scale.
-export async function provePdfInkScalePartition(input,who){
+export async function provePdfInkScalePartition(input,who,onPhase){
  const selected=who==='owner'?ownerOwnershipScales:who==='child'?childOwnershipScales:null;
  if(!selected)return null;
+ const note=phase=>{try{onPhase?.(phase);}catch{}};note('omission-'+who+'-start');
  const proof=[];
  for await(const layer of reopenPartition({...input,requiredScales:scales},selected)){
   if(layer.scale!==selected[proof.length])return null;
   const row=exactTransitiveProof(layer,{mode:'ownership',scale:layer.scale,binding:layer.binding});
   if(!row)return null;
-  proof.push({scale:layer.scale,...row});
+  proof.push({scale:layer.scale,...row});note('omission-'+who+'-scale-'+String(layer.scale).replace('.','-'));
  }
  return proof.length===selected.length?proof:null;
 }

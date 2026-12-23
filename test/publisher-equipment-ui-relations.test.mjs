@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {renderText,verifySavedProcedure} from '../src/core.mjs';
-import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
+import {readApprovedDomainRelation,refreshApprovedDomainReading} from '../src/approved-domain-relations.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';
 const no=()=>assert.fail('source-bound control tried a model');
 async function verified(s,lines,pattern){
@@ -15,7 +15,6 @@ test('known UI labels preserve exact controls and action order, unknown control 
  for(const[s,pattern] of [
  ['Select Job Definition, then select Modify Job.',/工作定義（Job Definition）.*修改工作（Modify Job）/u],
  ['6.6.1 Go to Wafer and Control Handler',/晶圓（Wafer）.*搬送控制（Control Handler）/u],
- ['6.6.5 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.',/Home all Robot Axes.*並確認.*請保持距離/u],
  ['8.1.3 Select 1-Run Test.',/執行測試（1-Run Test）/u],
  ['Click Apply, then Exit, then Exit.',/Apply.*Exit.*Exit/u],
  ['Click Apply, then click Exit when finished.',/^點選 .*Apply.*完成後再點選 .*Exit/u],
@@ -54,13 +53,23 @@ test('existing exact approved command wins in expanded page-context and scoped r
  for(const n of ['4.3.7','6.6.5']){
   const source=n+' Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.';
   const target=n+' 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
-  for(const ctx of [{documentScope:'fab:amat-p5000-chamber-a-teos'},{nativePageLines:[source]},{documentScope:'fab:amat-p5000-chamber-a-teos',nativePageLines:[source]}]){
+  for(const ctx of [{documentScope:'fab:amat-p5000-chamber-a-teos'},{documentScope:'fab:amat-p5000-chamber-a-teos',nativePageLines:[source]}]){
    const result=await renderText(source,new Map(),no,ctx);
    assert.equal(result.text,target);assert.equal(result.caution,true);assert.equal(result.verifiedProcedure,true);
    assert.equal(await verifySavedProcedure(source,target,new Map(),ctx),true);
    assert.equal(await verifySavedProcedure(source,target.replace('請保持距離','請靠近'),new Map(),ctx),false);
   }
-  assert.equal(readApprovedDomainRelation(source,[source]),target);
+  assert.equal(readApprovedDomainRelation(source,[source],{documentScope:'fab:amat-p5000-chamber-a-teos'}),target);
+  for(const scope of ['fab:amat-p5000-pecvd',null])for(const lines of [[source],[source,source],null]){
+   const ctx={documentScope:scope,nativePageLines:lines};
+   assert.equal(readApprovedDomainRelation(source,lines,ctx),null);
+   const draft=await renderText(source,new Map(),no,ctx);
+   assert.notEqual(draft.text,target);assert.match(draft.text,/Home all Robot Axes.*並確認.*請遠離/u);
+   assert.equal(draft.caution,true);assert.equal(draft.review,true);assert.notEqual(draft.verifiedProcedure,true);
+   assert.equal(await verifySavedProcedure(source,target,new Map(),ctx),false);
+   assert.equal(await verifySavedProcedure(source,draft.text,new Map(),ctx),false);
+   assert.equal(refreshApprovedDomainReading(source,target,lines,ctx),draft.text,'stale saved canonical cannot survive scope mismatch');
+  }
   const changed=source.replace('Keep clear','Stay close');
   assert.equal(readApprovedDomainRelation(changed,[changed]),null);
  }

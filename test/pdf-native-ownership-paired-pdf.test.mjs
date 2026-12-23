@@ -73,3 +73,36 @@ test('fresh independent foreign ink fails both partitions before any five-scale 
   assert.equal(await valid.client.run(good),null,'the same child/port is never reused');
  }finally{await Promise.all([child.close(),valid.close()]);}
 });
+
+// The actual producer must retain only its independently built reference PDF
+// bytes; generic claims, stale signal and repeated use cannot obtain a lease.
+test('real source-bound omission installs one fractional reference lease and rejects a different signal',async t=>{
+ let canvas;try{canvas=await import('@napi-rs/canvas');}catch{t.skip('PDF.js installed without the optional native test canvas');return;}
+ const {getDocument,OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {deriveBrowserNativeRow}=await import('../src/pdf-native-browser-transcript.mjs');
+ const {stageNativeInkGroupWithPdfJs,takeNativeFractionalReferences,releaseNativeFractionalReferences}=await import('../src/pdf-native-group-stage.mjs');
+ const {openNativePageSource,writeNativeStageOmission,buildNativeOwnershipPlanes}=await import('../src/pdf-native-reopen-bridge.mjs');
+ const {rereadNativeOmission}=await import('../src/pdf-native-browser-readback.mjs');
+ const source=Uint8Array.from(await makeNativeWorkerBrowserFixture()),sourceSha=sha(source),{plan,allPageUnits}=nativeWorkerFixturePlan();
+ const open=(data,options={})=>getDocument({data,...options}),createCanvas=canvas.createCanvas;
+ const native=await deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS});assert.ok(native);
+ const {proof,underline}=native,profile={sourceSha,pageNumber:plan.pageNumber,streamRef:proof.streamRef,receipt:{...proof.receipt,underline:underline.underline},native:proof.native,graphics:proof.graphics,nearby:proof.nearby,nativeUnderline:underline.nativeUnderline};
+ // A real production native original/draft readback plus actual five-scale
+ // paint proof is required; this fixture needs no opaque foreground itself.
+ const make=async signal=>stageNativeInkGroupWithPdfJs({source,profile,open,createCanvas,signal,keepFractionalReferences:true,paperWitness:{check:()=>true},readers:{
+  async inspectOriginal({pdfBytes,pageNumber}){const original=await openNativePageSource(pdfBytes,pageNumber);return original?{sourceSha:original.sourceSha,pageNumber,streamRef:original.streamRef,decodedBytes:original.decodedBytes}:null;},
+  writeIsolated:({pdfBytes,replacement,decodedSha})=>writeNativeStageOmission({source:pdfBytes,profile,replacement,decodedSha}),
+  async inspectDraft({pdfBytes,pageNumber,streamRef}){const draft=await openNativePageSource(pdfBytes,pageNumber),seen=await rereadNativeOmission({sourcePdf:source,draftPdf:pdfBytes,plan,open,signal});return draft&&seen?{...seen,sourceSha,pageNumber,streamRef,draftSha:draft.sourceSha,decodedSha:draft.decodedSha}:null;}
+ }});
+ const controller=new AbortController(),signal=controller.signal;
+ for(const stale of [false,true]){const proof=await make(signal);assert.ok(proof);
+  try{const opts={profile,binding:proof.binding,signal,open,createCanvas},refs=await takeNativeFractionalReferences(proof,{...opts,signal:stale?new AbortController().signal:signal});
+   if(stale)assert.equal(refs,null);else{assert.ok(refs);const fresh=await buildNativeOwnershipPlanes({source,profile,binding:proof.binding});assert.ok(fresh);
+    // pdf-lib metadata may include timestamps; decoded reference content,
+    // exact original source scope and fresh native rendering remain required.
+    for(const k of ['owned','retained']){const cached=await openNativePageSource(refs[k],plan.pageNumber),rebuilt=await openNativePageSource(fresh[k],plan.pageNumber);assert.ok(cached&&rebuilt);assert.equal(cached.decodedSha,rebuilt.decodedSha);assert.equal(cached.rawText,rebuilt.rawText);}
+   }
+   assert.equal(await takeNativeFractionalReferences(proof,opts),null);
+  }finally{releaseNativeFractionalReferences(proof);}
+ }
+});

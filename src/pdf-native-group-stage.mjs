@@ -9,6 +9,25 @@ const sig=x=>/^[a-f0-9]{64}$/u.test(x??'');
 const bytes=x=>x instanceof Uint8Array&&x.length>=14&&x.length<=32*1024*1024;
 const pdf=x=>bytes(x)&&[37,80,68,70,45].every((v,i)=>x[i]===v);
 const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
+const retainedReferences=new WeakMap();
+const shapeKey=x=>JSON.stringify(x);
+// Only this producer may install a lease, after its five independent scales
+// and native readback succeeded. It contains PDF reference bytes, never pixels.
+export function releaseNativeFractionalReferences(omission){
+ const lease=retainedReferences.get(omission);if(!lease)return;
+ retainedReferences.delete(omission);lease.signal.removeEventListener('abort',lease.release);
+}
+export async function takeNativeFractionalReferences(omission,{profile,binding,signal,open,createCanvas}={}){
+ const lease=retainedReferences.get(omission);if(!lease)return null;
+ releaseNativeFractionalReferences(omission); // single use even on mismatch
+ try{if(!signal||signal.aborted||signal!==lease.signal||open!==lease.open||createCanvas!==lease.createCanvas||
+   shapeKey(profile)!==lease.profile||shapeKey(binding)!==lease.binding||shapeKey(omission.binding)!==lease.binding||
+   await digest(omission.bytes)!==binding.draftSha||signal.aborted)return null;
+  const {owned,retained}=lease.planes;
+  if(await digest(owned)!==lease.ownedSha||await digest(retained)!==lease.retainedSha||signal.aborted)return null;
+  return {owned,retained};
+ }catch{return null;}
+}
 const latin1=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 
 function matches(binding,out){
@@ -65,9 +84,10 @@ async function stageInkGroup({source,profile,adapters}={},parallel){
 // The portable renderer link does not accept caller-provided planes. An
 // actual admitted PDF-edit writer and separate original/draft readers are
 // still needed. No UI activation or arbitrary PDF parser sandbox is implied.
-export async function stageNativeInkGroupWithPdfJs({source,profile,readers,open,createCanvas,signal,onMemory,paperWitness,sourceCache,ownershipChild,onPhase}={}){
+export async function stageNativeInkGroupWithPdfJs({source,profile,readers,open,createCanvas,signal,onMemory,paperWitness,sourceCache,ownershipChild,onPhase,keepFractionalReferences=false}={}){
  if(typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return null;
  let intent;try{intent=structuredClone(profile);}catch{return null;}
+ let referencePlanes;
  const observe=phase=>{try{onPhase?.(phase);}catch{}};
  const split=!paperWitness&&isNativeOwnershipChild(ownershipChild)?async({sourcePdf,draftPdf,binding,sourceRect})=>{
   if(signal?.aborted)return null;
@@ -76,20 +96,20 @@ export async function stageNativeInkGroupWithPdfJs({source,profile,readers,open,
   const input={source:sourcePdf,omitted:draftPdf,...independent,binding,sourceRect};
   if(!canPartitionOwnership(input))return undefined; // no child dispatch, old route still available
   const controller=new AbortController(),stop=()=>{controller.abort();ownershipChild.close();};
-  const lane=async promise=>{try{const result=await promise;if(result)return result;}catch{}stop();return null;};
+  const lane=async(promise,who)=>{try{const result=await promise;if(result){observe('omission-'+who+'-complete');return result;}}catch{}observe('omission-'+who+'-refused');stop();return null;};
   signal?.addEventListener('abort',stop,{once:true});
   try{
    if(signal?.aborted){stop();return null;}
    observe('omission-two-lanes');
    const [a,b]=await Promise.all([
     lane(provePdfInkScalePartition({...input,open,createCanvas,signal:controller.signal,sourceCache,
-     onMemory:r=>onMemory?.({phase:'omission',...r})},'owner')),
-    lane(ownershipChild.run(input)),
+     onMemory:r=>onMemory?.({phase:'omission',...r})},'owner',observe),'owner'),
+    lane(ownershipChild.run(input),'child'),
    ]);
    return signal?.aborted?null:mergeNativeOwnershipProofs(a,b);
   }finally{signal?.removeEventListener('abort',stop);}
  }:undefined;
- return stageInkGroup({source,profile:intent,adapters:{
+ const result=await stageInkGroup({source,profile:intent,adapters:{
   inspectOriginal:readers?.inspectOriginal,
   writeIsolated:readers?.writeIsolated,
   inspectDraft:readers?.inspectDraft,
@@ -97,8 +117,17 @@ export async function stageNativeInkGroupWithPdfJs({source,profile,readers,open,
   async *readPlanes({sourcePdf,draftPdf,binding,sourceRect,requiredScales}){
    if(signal?.aborted)return;
    const independent=await buildNativeOwnershipPlanes({source:sourcePdf,profile:intent,binding});
+   if(independent&&keepFractionalReferences===true&&paperWitness&&signal&&
+      independent.owned.byteLength+independent.retained.byteLength<=2*1024*1024)referencePlanes=independent;
    if(independent)yield* reopenPdfInkPlanes({source:sourcePdf,omitted:draftPdf,...independent,binding,
     sourceRect,paperRect:paperWitness?.rect,requiredScales,open,createCanvas,signal,sourceCache,onMemory:r=>onMemory?.({phase:'omission',...r})});
   }
  }},split);
+ if(result&&referencePlanes&&!signal?.aborted){
+  try{const {owned,retained}=referencePlanes,lease={signal,open,createCanvas,profile:shapeKey(intent),binding:shapeKey(result.binding),
+   planes:referencePlanes,ownedSha:await digest(owned),retainedSha:await digest(retained),release:()=>releaseNativeFractionalReferences(result)};
+   if(!signal.aborted){retainedReferences.set(result,lease);signal.addEventListener('abort',lease.release,{once:true});}
+  }catch{/* Reference optimization is optional; the original proof is intact. */}
+ }
+ return result;
 }

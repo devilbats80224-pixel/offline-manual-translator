@@ -123,3 +123,14 @@ export function renderRobotAxisHomeClearance(source){
  if(!axis)return null;
  return (axis[1]?axis[1]+' ':'')+'選擇「'+axis[2]+'」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
 }
+
+
+// The TEOS procedure approval is a document role, not a generic sentence
+// translation. Foreign or unscoped PDFs may show an independently composed
+// Chinese reading, but cannot borrow the TEOS verified procedure or learn it.
+export function renderUnscopedRobotAxisHomeDraft(source,context={}){
+ if(context.documentScope==='fab:amat-p5000-chamber-a-teos'||!renderRobotAxisHomeClearance(source))return null;
+ const input=source.trim().replace(/\s+/gu,' '),axis=input.match(/^(?:(\d{1,3}(?:\.\d{1,3}){1,5}[.]?) )?Select (Home all Robot Axes) and confirm\. Keep clear of wafer handler as it moves\.$/iu);
+ if(!axis)return null;
+ return {text:(axis[1]?axis[1]+' ':'')+'選取所有機器人軸歸原點（'+axis[2]+'）並確認。晶圓搬送機構移動時，請遠離。',caution:true,review:true};
+}

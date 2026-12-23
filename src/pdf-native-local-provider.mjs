@@ -4,7 +4,7 @@ import {prepareNativeCjkOpaqueForeground} from './pdf-native-chinese-carrier.mjs
 import {beginOpaqueNativePaperWitness,stageGuardedOpaqueVisible} from './pdf-native-opaque-paper.mjs';
 import {deriveBrowserNativeRow} from './pdf-native-browser-transcript.mjs';
 import {openNativePageSource,writeNativeStageOmission} from './pdf-native-reopen-bridge.mjs';
-import {stageNativeInkGroupWithPdfJs} from './pdf-native-group-stage.mjs';
+import {stageNativeInkGroupWithPdfJs,releaseNativeFractionalReferences} from './pdf-native-group-stage.mjs';
 import {reviewNativeCjkCandidate} from './pdf-native-final-review.mjs';
 import {rereadNativeOmission,rereadNativeFinal,reopenFinalPagePlanes} from './pdf-native-browser-readback.mjs';
 
@@ -15,7 +15,7 @@ const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256
 export async function produceLocalNativeReplacement({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,opaquePaperReview=false,signal,onMemory,fractionalPreview=false,onFractional,fractionalOriginalWitness,onPhase,ownershipChild}={}){
  if(signal?.aborted||!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024)return null;
  const sealed=source.slice();
- let intent,units,sourceCache;try{intent=structuredClone(plan);units=structuredClone(allPageUnits);}catch{return null;}
+ let intent,units,sourceCache,omission;try{intent=structuredClone(plan);units=structuredClone(allPageUnits);}catch{return null;}
  const note=phase=>{try{onPhase?.(phase);}catch{/* Phase observation cannot affect acceptance. */}};
  try{
   const native=await deriveBrowserNativeRow({source:sealed,sourceSha,plan:intent,allPageUnits:units,open,createCanvas,OPS,onPhase:note});
@@ -30,7 +30,7 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
   const paperWitness=prepared?beginOpaqueNativePaperWitness({foreground:prepared.foreground,profile}):null;
   if(opaquePaperReview===true&&!paperWitness)return null;
   sourceCache=createNativeSourceRasterCache({sourceSha,pageNumber,open,createCanvas,signal});
-  const omission=await stageNativeInkGroupWithPdfJs({source:sealed,profile,open,createCanvas,signal,onMemory,paperWitness,sourceCache,ownershipChild,onPhase:note,readers:{
+  omission=await stageNativeInkGroupWithPdfJs({source:sealed,profile,open,createCanvas,signal,onMemory,paperWitness,sourceCache,ownershipChild,onPhase:note,keepFractionalReferences:Boolean(fractionalOriginalWitness&&signal),readers:{
    async inspectOriginal({pdfBytes,pageNumber}){
     const original=await openNativePageSource(pdfBytes,pageNumber);
     return original?{sourceSha:original.sourceSha,pageNumber,streamRef:original.streamRef,decodedBytes:original.decodedBytes}:null;
@@ -68,10 +68,10 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
   note('scales-proved');
   if(fractionalPreview){
    if(!paper||typeof onFractional!=='function')return null;
-   const edge=await stageFractionalNativePreview({source:sealed,profile,omission,plan:intent,paper,review,open,createCanvas,signal,fractionalOriginalWitness});
+   const edge=await stageFractionalNativePreview({source:sealed,profile,omission,plan:intent,paper,review,open,createCanvas,signal,fractionalOriginalWitness,onPhase:note});
    if(!edge||signal?.aborted)return null;
    onFractional(edge);
   }
   return review;
- }catch{return null;}finally{sourceCache?.close();}
+ }catch{return null;}finally{if(omission)releaseNativeFractionalReferences(omission);sourceCache?.close();}
 }

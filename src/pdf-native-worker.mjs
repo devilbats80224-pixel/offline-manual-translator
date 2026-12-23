@@ -39,7 +39,8 @@ self.onmessage=async({data,ports})=>{
     data.port instanceof MessagePort&&data.port===ports[0]){
   if(accepted){ports[0].close();return;}
   accepted=true;
-  serveNativeOwnershipChild(ports[0],build,args=>provePdfInkScalePartition({...args,open,createCanvas:makeCanvas},'child'));
+  if(serveNativeOwnershipChild(ports[0],build,(args,note)=>provePdfInkScalePartition({...args,open,createCanvas:makeCanvas},'child',note)))
+   self.postMessage({kind:'native-omission-child-ready',version:build});
   return;
  }
  const hasChild=data?.kind==='review'&&data.renderMode==='standard'&&ports.length===2&&
@@ -96,7 +97,7 @@ self.onmessage=async({data,ports})=>{
   if(!safe||safe.renderMode==='opaque'&&!__NATIVE_PDF_OPAQUE_REVIEW__||await hash(safe.source)!==safe.sourceSha)return miss();
   note?.('request-admitted');
   let fractional;
-  if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build);
+  if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build,{onPhase:note});
   const review=await produceLocalNativeReplacement({...safe,onFractional:r=>{fractional=wireFractionalNativeRegion(r.receipt,r.view);},open:(data,extra={})=>pdfjs.getDocument({...opts,...extra,data}),
    OPS:pdfjs.OPS,createCanvas:makeCanvas,onPhase:note,ownershipChild,opaquePaperReview:safe.renderMode==='opaque'});
   if(!review||review.status!=='isolated-replacement-review-only'||review.binding.sourceSha!==safe.sourceSha||

@@ -12,6 +12,11 @@ const identityKeys=['version','nonce','sourceSha','draftSha','groupSha','pageNum
 const validIdentity=x=>hash(x?.version)&&/^[a-f0-9]{32}$/u.test(x?.nonce??'')&&
  hash(x.sourceSha)&&hash(x.draftSha)&&hash(x.groupSha)&&x.sourceSha!==x.draftSha&&range(x.pageNumber,1,24);
 const clients=new WeakSet();
+const childPhases=Object.freeze(['omission-child-start','omission-child-scale-1','omission-child-scale-5']);
+export const nativeOwnershipChildReady=(record,version)=>hash(version)&&record?.kind==='native-omission-child-ready'&&record.version===version&&Object.keys(record).sort().join(',')==='kind,version';
+export function readNativeOwnershipChildProgress(record,identity){
+ return validIdentity(identity)&&record?.kind==='native-omission-child-progress'&&identityKeys.every(k=>record[k]===identity[k])&&childPhases.includes(record.phase)&&Object.keys(record).length===identityKeys.length+2?record.phase:null;
+}
 export const allowParallelNativeOwnership=({memory,cores,pointer,mobile}={})=>mobile===false&&pointer==='fine'&&
  Number.isFinite(memory)&&memory>=8&&range(cores,4,256);
 export function canPartitionOwnership(input){
@@ -34,7 +39,7 @@ export function readNativeOwnershipChildReply(record,identity){
   identityKeys.every(k=>record[k]===identity[k])&&validProofs(record.proofs,childOwnershipScales)?copyRows(record.proofs):null;
 }
 export const isNativeOwnershipChild=client=>clients.has(client);
-export function createNativeOwnershipChild(port,version){
+export function createNativeOwnershipChild(port,version,{onPhase}={}){
  if(typeof MessagePort!=='function'||!(port instanceof MessagePort)||!hash(version))return null;
  let used=false,settle=null,closed=false;
  const close=()=>{
@@ -55,11 +60,15 @@ export function createNativeOwnershipChild(port,version){
    return await new Promise(resolve=>{
     settle=resolve;
     const finish=value=>{const done=settle;settle=null;close();done?.(value);};
-    port.onmessage=({data})=>finish(readNativeOwnershipChildReply(data,identity));
+    port.onmessage=({data})=>{
+     if(data?.kind==='native-omission-child-progress'){const phase=readNativeOwnershipChildProgress(data,identity);if(!phase){finish(null);return;}try{onPhase?.(phase);}catch{}return;}
+     finish(readNativeOwnershipChildReply(data,identity));
+    };
     port.onmessageerror=()=>finish(null);
     try{
-     port.postMessage({kind:'native-omission-child-proof',...identity,...payload,digests,sourceRect:input.sourceRect.slice()},
+     port.postMessage({kind:'native-omission-child-proof',...identity,...payload,digests,sourceRect:input.sourceRect.slice(),trace:typeof onPhase==='function'},
       bytesKeys.map(k=>payload[k].buffer));
+     try{onPhase?.('omission-child-dispatched');}catch{}
     }catch{finish(null);}
    });
   }catch{return null;}
@@ -85,7 +94,8 @@ export function serveNativeOwnershipChild(port,version,render){
       Array.isArray(data.digests)&&data.digests.length===4&&data.digests.every(hash)){
     const ids=await Promise.all(bytesKeys.map(k=>sha(input[k])));
     if(ids[0]===binding.sourceSha&&ids[2]===binding.draftSha&&new Set(ids).size===4&&ids.every((v,i)=>v===data.digests[i])){
-     const proofs=await render(input);
+     const phase=stage=>{if(data.trace===true&&childPhases.includes(stage))try{port.postMessage({kind:'native-omission-child-progress',...Object.fromEntries(identityKeys.map(k=>[k,data[k]])),phase:stage});}catch{}};
+     const proofs=await render(input,phase);
      if(validProofs(proofs,childOwnershipScales))output={kind:'native-omission-child-reviewed',
       ...Object.fromEntries(identityKeys.map(k=>[k,data[k]])),proofs:copyRows(proofs)};
     }

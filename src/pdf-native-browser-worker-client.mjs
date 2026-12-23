@@ -1,4 +1,4 @@
-import {allowParallelNativeOwnership} from './pdf-native-ownership-parallel.mjs';
+import {allowParallelNativeOwnership,nativeOwnershipChildReady} from './pdf-native-ownership-parallel.mjs';
 import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
 
 // Scope only the opportunistic byte-free preparation, not the existing
@@ -72,9 +72,9 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
     pointer:globalThis.matchMedia?.('(pointer: fine)').matches?'fine':'other',mobile:mobile()});
    const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
    let worker;try{worker=new Worker(url);}catch{URL.revokeObjectURL(url);return nativePreviewWorkerStartFailed;}
-   let child,childPort,childAttempt=false,childDispatched=false,forwardError=null;
+   let child,childPort,childAttempt=false,childDispatched=false,childReady=false,forwardError=null;
    const stopChild=()=>{
-    if(child){child.onerror=child.onmessageerror=null;child.terminate();child=null;}
+    childReady=false;if(child){child.onerror=child.onmessageerror=child.onmessage=null;child.terminate();child=null;}
     if(childPort){try{childPort.close();}catch{}childPort=null;}
    };
    const bootChild=()=>{
@@ -84,6 +84,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
     try{
      const pair=new MessageChannel();childPort=pair.port1;other=pair.port2;
      child=new Worker(url);
+     child.onmessage=({data})=>{if(nativeOwnershipChildReady(data,version))childReady=true;};
      child.onerror=child.onmessageerror=()=>{
       stopChild();
       if(childDispatched)forwardError?.();
@@ -95,7 +96,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
    return {postMessage(message,transfer){
      if(message?.kind==='review'&&message.renderMode==='standard'&&canParallel()){
       bootChild();
-      if(childPort){
+      if(childPort&&childReady){
        const port=childPort;
        worker.postMessage({...message,ownershipPort:port},[...transfer,port]);
        childDispatched=true;childPort=null;return;
