@@ -36,7 +36,13 @@ const split=new Map([
  ['WHILE MINIMIZING PARTICLE ISSUES, REDUCING HAZARDOUS WASTE',['AND IMPROVING TOOL PERFORMANCE','並減少粒子問題及有害廢棄物，','並提升機台效能。']],
 ]);
 const up=s=>typeof s==='string'?s.toUpperCase():'';
-function objective(t){const m=t?.match(/^TO EFFECTIVELY PM THE (.+?) IN A TIMELY(?: AND EFFECTIVE)? MANNER,? (.+)$/u);if(!m)return null;const name=equipment.get(m[1].toUpperCase());return name?{name,tail:m[2].toUpperCase()}:null;}
+function objective(t){const m=t?.match(/^TO EFFECTIVELY PM THE (.+?) IN A TIMELY(?: AND EFFECTIVE)? MANNER,? (.+)$/u);if(!m)return null;const template=equipment.get(m[1].toUpperCase());if(!template)return null;
+ // The equipment map selects meaning only. Original identifiers and marks
+ // carry their actual case; Chamber is the chosen domain display word.
+ const token=/[A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*[®™*]*/gu,sourceTokens=m[1].match(token)??[];let ambiguous=false;
+ const name=template.replace(token,v=>{if(v==='Chamber')return v;const matches=[...new Set(sourceTokens.filter(x=>up(x)===up(v)))];if(matches.length!==1){ambiguous=true;return v;}return matches[0];});
+ return ambiguous?null:{name,tail:m[2].toUpperCase()};
+}
 export function readPublisherPmSummaryRelation(t,ctx){
  if(!ctx)return null;
  let m;
@@ -45,7 +51,7 @@ export function readPublisherPmSummaryRelation(t,ctx){
  if(o&&up(ctx.prev)==='OBJECTIVE:'){
   const tail=complete.get(o.tail),parts=split.get(o.tail),prefix='及時且有效地保養 '+o.name+'，';
   if(tail&&up(ctx.next)==='VACUUM CHAMBER:')return prefix+tail;
-  if(parts&&up(ctx.next)===parts[0])return prefix+parts[1];
+  if(parts&&up(ctx.next)===parts[0]&&up(ctx.next2)==='VACUUM CHAMBER:')return prefix+parts[1];
  }
  const prior=objective(ctx.prev);
  if(prior&&up(ctx.prev2)==='OBJECTIVE:'){
