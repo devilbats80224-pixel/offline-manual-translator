@@ -1,3 +1,4 @@
+import {fenceDisplayScope} from './display-neighbor-fence.mjs';
 // A display-oriented native replacement is staged locally only after typed
 // source reading, exact original glyph/ink/font binding, source stream
 // omission, transparent CJK foreground and final independent readback.
@@ -106,11 +107,13 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
     if(calls||reading.issue||reading.untranslated||flat(reading.text)!==flat(t.localized))return null;
     const bound=nativeDisplayFrame({source:t.original,target:t.localized,box:t.box,items,list,ops:OPS,viewport,rotation:displayRotation});
     if(!bound)return null;
-    const scope=scopeFromFrame(bound.frame,viewport);
-    if(!inside(scope,page.view)||rows.some(r=>overlap(r.box,scope)))return null;
+    const expanded=scopeFromFrame(bound.frame,viewport);
+    if(!inside(expanded,page.view))return null;
     const item=items.find(i=>i.str?.trim()===t.original);
     const neighbors=items.filter(i=>i!==item&&i.str?.trim()).map(nativeItemBounds);
-    if(!item||neighbors.some(b=>!b||overlap(b,scope)))return null;
+    if(!item)return null;
+    const scope=fenceDisplayScope(expanded,nativeItemBounds(item),neighbors);
+    if(!scope||rows.some(r=>overlap(r.box,scope)))return null;
     let font;try{font=page.commonObjs.get(bound.font);}catch{return null;}
     if(!item||!font)return null;
     rows.push({kind:'display',box:scope,original:t.original,localized:t.localized,placement:{x:item.transform[4],y:item.transform[5],size:item.height},
