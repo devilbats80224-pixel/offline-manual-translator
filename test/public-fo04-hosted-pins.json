@@ -14,7 +14,33 @@
         54.62429999999999,
         24.569999999999993,
         81.06499999999998
-      ]
+      ],
+      "nativeSpan": 7,
+      "adjacent": [
+        {
+          "nativeSpan": 5,
+          "sourceSHA": "456e4ad5e47ec25a9dbe27bd5d1c27db71d995e3ddcd3f5550141d66a90de4c0",
+          "sourceLength": 5,
+          "rawBox": [
+            259.3654000000001,
+            69.12429999999998,
+            24.569999999999993,
+            61.06300000000002
+          ]
+        },
+        {
+          "nativeSpan": 6,
+          "sourceSHA": "6db7d803e74f1ffa7d8f5adc0bf95b3e15bf4c8373fffadf546227cc6c6742cb",
+          "sourceLength": 6,
+          "rawBox": [
+            280.9654000000001,
+            69.63629999999999,
+            24.569999999999993,
+            51.03999999999999
+          ]
+        }
+      ],
+      "sourceGroupSHA": "f5b483f457af270e42936677883aac124eb03b0079fe6c963ea7898e58ec6b20"
     },
     {
       "id": "2:8",
@@ -27,7 +53,33 @@
         68.29119999999999,
         24.569999999999993,
         48.069
-      ]
+      ],
+      "nativeSpan": 6,
+      "adjacent": [
+        {
+          "nativeSpan": 4,
+          "sourceSHA": "0e1637f032b1ffc7b9a4fd33fcbb1d5134c1fd4eaef74fe896a1ed9217c48a8f",
+          "sourceLength": 7,
+          "rawBox": [
+            237.76530000000002,
+            57.2932,
+            24.569999999999993,
+            70.06200000000001
+          ]
+        },
+        {
+          "nativeSpan": 5,
+          "sourceSHA": "74e4adcdf11cdbfcaa2485b05f6b8aafbad61f152d6de5eea5c3f8577c1dc972",
+          "sourceLength": 12,
+          "rawBox": [
+            259.36530000000005,
+            57.8532,
+            24.569999999999993,
+            68.954
+          ]
+        }
+      ],
+      "sourceGroupSHA": "277e3282a5bf15ada23751e9904e027f124ffe9517566f2be247fa10ce785571"
     },
     {
       "id": "3:2",
@@ -40,7 +92,44 @@
         49.01400000000001,
         24.569999999999993,
         87.93720000000002
-      ]
+      ],
+      "nativeSpan": 3,
+      "adjacent": [
+        {
+          "nativeSpan": 2,
+          "sourceSHA": "fa4f6dc00b1021da4754d39f3654ef0726cfed1f4a87376f48e62b4b718d968e",
+          "sourceLength": 14,
+          "rawBox": [
+            179.28,
+            67.02,
+            24.569999999999993,
+            51.980999999999995
+          ]
+        },
+        {
+          "nativeSpan": 4,
+          "sourceSHA": "c80f02a38f0a5550ec2280935ff852a15154d5f6b546b2565cda9c1fed997228",
+          "sourceLength": 7,
+          "rawBox": [
+            222.48,
+            61.43400000000001,
+            24.569999999999993,
+            63.09
+          ]
+        },
+        {
+          "nativeSpan": 5,
+          "sourceSHA": "a24e10fde71a121ae709d6d866e36dfce91ce464e196f718721d848cbd56d24d",
+          "sourceLength": 5,
+          "rawBox": [
+            244.08000000000004,
+            71.46000000000001,
+            24.569999999999993,
+            43.056
+          ]
+        }
+      ],
+      "sourceGroupSHA": "4bc03591b49919ba98152ac1af2ae1f7d8a1d021c286ea5b89b179d1912dd9dd"
     },
     {
       "id": "3:10",
@@ -53,7 +142,44 @@
         73.97399999999999,
         24.569999999999993,
         38.03219999999999
-      ]
+      ],
+      "nativeSpan": 11,
+      "adjacent": [
+        {
+          "nativeSpan": 9,
+          "sourceSHA": "97e43b48416e747087fb238aa704741123d4c3674aac86166f433527daf31575",
+          "sourceLength": 18,
+          "rawBox": [
+            330.4800000000001,
+            57,
+            24.569999999999993,
+            71.982
+          ]
+        },
+        {
+          "nativeSpan": 10,
+          "sourceSHA": "07e13c07e11187a614f65cbb7366b24ef1610e0c21ea73c78112f0cc2bcf2c02",
+          "sourceLength": 7,
+          "rawBox": [
+            352.0800000000001,
+            62.94,
+            24.569999999999993,
+            60.05160000000001
+          ]
+        },
+        {
+          "nativeSpan": 12,
+          "sourceSHA": "db64fc5b02c84983f1ab7a82360d54384f5b54943916eb5edd9f7cbcea0c4bb5",
+          "sourceLength": 7,
+          "rawBox": [
+            395.28000000000014,
+            64.43399999999998,
+            24.569999999999993,
+            57.05999999999999
+          ]
+        }
+      ],
+      "sourceGroupSHA": "fe3e510b80ff4e99bfd0b46f74483ac5e780b79ce143921109c64850887a353a"
     },
     {
       "id": "4:9",
@@ -66,7 +192,33 @@
         55.98,
         24.569999999999993,
         74.05380000000002
-      ]
+      ],
+      "nativeSpan": 8,
+      "adjacent": [
+        {
+          "nativeSpan": 6,
+          "sourceSHA": "db709dbd299db08f60a8a5dfb06e4be2f01903776d391b25e97b26ec933b0ebd",
+          "sourceLength": 8,
+          "rawBox": [
+            280.80000000000007,
+            59.39999999999999,
+            24.569999999999993,
+            67.10760000000002
+          ]
+        },
+        {
+          "nativeSpan": 7,
+          "sourceSHA": "29beb54f5cba9e88f4ed073953810df83f2201ae1df032bde1e0cdf48a70ca65",
+          "sourceLength": 7,
+          "rawBox": [
+            302.4000000000001,
+            68.526,
+            24.569999999999993,
+            48.94200000000001
+          ]
+        }
+      ],
+      "sourceGroupSHA": "9391e63c1abddf948e6c461a439c59fa4530de8f881f236d810a17cfc4f5bc14"
     },
     {
       "id": "5:12",
@@ -79,7 +231,44 @@
         44.81399999999999,
         24.569999999999993,
         102.29220000000001
-      ]
+      ],
+      "nativeSpan": 10,
+      "adjacent": [
+        {
+          "nativeSpan": 8,
+          "sourceSHA": "71d6b186269dcce737833331eb9305734b75a015123b2a2a68687bbeb231c165",
+          "sourceLength": 9,
+          "rawBox": [
+            312.00000000000006,
+            47.994,
+            24.569999999999993,
+            95.98859999999999
+          ]
+        },
+        {
+          "nativeSpan": 9,
+          "sourceSHA": "fba30a60e5e4e0edd9faf21c2f6f9e234bcee1ea92ba4065dbcab539b8b623be",
+          "sourceLength": 6,
+          "rawBox": [
+            333.6,
+            80.94,
+            24.569999999999993,
+            30.042000000000016
+          ]
+        },
+        {
+          "nativeSpan": 11,
+          "sourceSHA": "cc399ca37e74d893ef79a6ca10cc0e1704e49eee52a7e2b8a7b21a1877266753",
+          "sourceLength": 7,
+          "rawBox": [
+            376.80000000000007,
+            63.94799999999999,
+            24.569999999999993,
+            64.08719999999998
+          ]
+        }
+      ],
+      "sourceGroupSHA": "ff3b632289cf6d1c84336a40a615eae0a4cb03de4ea595694d48dcef88103ee0"
     },
     {
       "id": "7:3",
@@ -92,7 +281,33 @@
         52.5,
         24.569999999999993,
         81.0144
-      ]
+      ],
+      "nativeSpan": 4,
+      "adjacent": [
+        {
+          "nativeSpan": 2,
+          "sourceSHA": "158ec0828ef7ff800bc6ec324c9efc505112f76c9ff976acbe3626178bfc7fac",
+          "sourceLength": 10,
+          "rawBox": [
+            203.28,
+            57,
+            24.569999999999993,
+            71.99460000000002
+          ]
+        },
+        {
+          "nativeSpan": 3,
+          "sourceSHA": "3fd1264a854c04593f48e94cf77436c47a244d62772522409f6e3fd588039d2d",
+          "sourceLength": 11,
+          "rawBox": [
+            224.88,
+            46.974,
+            24.569999999999993,
+            91.97820000000002
+          ]
+        }
+      ],
+      "sourceGroupSHA": "d627fdb5e741241c1b9d8efdf2e0fda8d95bc6336a185cc10da255cfb410ba9f"
     },
     {
       "id": "10:1",
@@ -105,7 +320,33 @@
         73.98,
         24.569999999999993,
         38.01600000000002
-      ]
+      ],
+      "nativeSpan": 2,
+      "adjacent": [
+        {
+          "nativeSpan": 3,
+          "sourceSHA": "758c1454f77bdba279aeccd448938f185d5bc20284ef1f0536db451f7752bb16",
+          "sourceLength": 9,
+          "rawBox": [
+            210,
+            53.04600000000001,
+            24.569999999999993,
+            79.91820000000006
+          ]
+        },
+        {
+          "nativeSpan": 4,
+          "sourceSHA": "0bb5e9329f190a4fa67fbd493b61a9257f35585e460a8be13a50a9cdf1823636",
+          "sourceLength": 5,
+          "rawBox": [
+            231.60000000000002,
+            69.48,
+            24.569999999999993,
+            47.0376
+          ]
+        }
+      ],
+      "sourceGroupSHA": "54fc1559edd835c9111dfb3d76027d561fedf987ef260c465f813b14c4650a26"
     },
     {
       "id": "10:10",
@@ -118,7 +359,33 @@
         68.946,
         24.569999999999993,
         48.069
-      ]
+      ],
+      "nativeSpan": 11,
+      "adjacent": [
+        {
+          "nativeSpan": 9,
+          "sourceSHA": "260b27ca3018bc10add7b5d45f85d3204f80753f7640bcc4966e62cab9193fba",
+          "sourceLength": 6,
+          "rawBox": [
+            339.6,
+            70.44,
+            24.569999999999993,
+            45.045000000000016
+          ]
+        },
+        {
+          "nativeSpan": 10,
+          "sourceSHA": "0e1637f032b1ffc7b9a4fd33fcbb1d5134c1fd4eaef74fe896a1ed9217c48a8f",
+          "sourceLength": 7,
+          "rawBox": [
+            361.20000000000005,
+            57.965999999999994,
+            24.569999999999993,
+            70.05240000000002
+          ]
+        }
+      ],
+      "sourceGroupSHA": "07578eb2eaa090e49994746e0d3d4344d6544ebf75b821c6d13aa53a0b2794b3"
     },
     {
       "id": "11:6",
@@ -131,7 +398,55 @@
         57.95400000000001,
         24.569999999999993,
         70.0632
-      ]
+      ],
+      "nativeSpan": 7,
+      "adjacent": [
+        {
+          "nativeSpan": 5,
+          "sourceSHA": "cbc1a963122253200f0dc3b61ef5a3f6875a9e080f47d5166dff140455e8f894",
+          "sourceLength": 9,
+          "rawBox": [
+            235.2,
+            50.946,
+            24.569999999999993,
+            84.01859999999999
+          ]
+        },
+        {
+          "nativeSpan": 6,
+          "sourceSHA": "8cba1699c0f3fa762ac30dc85747e52e1facdaf58ee556b7079ea78bf02b066d",
+          "sourceLength": 18,
+          "rawBox": [
+            256.8,
+            48.00795000000001,
+            24.569999999999993,
+            84.93764999999998
+          ]
+        },
+        {
+          "nativeSpan": 8,
+          "sourceSHA": "37c906fd395ead03cf949de41398ba444d6951f284bef053d325e24cd332c070",
+          "sourceLength": 10,
+          "rawBox": [
+            300.00000000000006,
+            48.468,
+            24.569999999999993,
+            88.95959999999998
+          ]
+        },
+        {
+          "nativeSpan": 9,
+          "sourceSHA": "78cbce623ec351c3dcffd76e09b983c4cd731ba3d686270c90b8a3974bed88e7",
+          "sourceLength": 11,
+          "rawBox": [
+            321.6000000000001,
+            45.462,
+            24.569999999999993,
+            94.93019999999997
+          ]
+        }
+      ],
+      "sourceGroupSHA": "ce18ba054cbd73f49adb4ee177e7f2b33a72602c051ce0a8538ed5c285cde804"
     },
     {
       "id": "11:7",
@@ -144,7 +459,55 @@
         48.468,
         24.569999999999993,
         88.95959999999998
-      ]
+      ],
+      "nativeSpan": 8,
+      "adjacent": [
+        {
+          "nativeSpan": 6,
+          "sourceSHA": "8cba1699c0f3fa762ac30dc85747e52e1facdaf58ee556b7079ea78bf02b066d",
+          "sourceLength": 18,
+          "rawBox": [
+            256.8,
+            48.00795000000001,
+            24.569999999999993,
+            84.93764999999998
+          ]
+        },
+        {
+          "nativeSpan": 7,
+          "sourceSHA": "fe6d3468cf5c74d8ec2a95b40f2e05338c37a4202f8fad692d2b64a9cf9b468a",
+          "sourceLength": 8,
+          "rawBox": [
+            278.40000000000003,
+            57.95400000000001,
+            24.569999999999993,
+            70.0632
+          ]
+        },
+        {
+          "nativeSpan": 9,
+          "sourceSHA": "78cbce623ec351c3dcffd76e09b983c4cd731ba3d686270c90b8a3974bed88e7",
+          "sourceLength": 11,
+          "rawBox": [
+            321.6000000000001,
+            45.462,
+            24.569999999999993,
+            94.93019999999997
+          ]
+        },
+        {
+          "nativeSpan": 10,
+          "sourceSHA": "4e558a1cfff74e775fdf5d573d868823854cc74579fe68d1e88f006e74a43035",
+          "sourceLength": 13,
+          "rawBox": [
+            343.20000000000005,
+            44.46,
+            24.569999999999993,
+            97.01639999999998
+          ]
+        }
+      ],
+      "sourceGroupSHA": "8051d2af4875f70de4c6e3e4911731df7a9e790a732f82fb962b24da574cd912"
     },
     {
       "id": "p1:whole-title-source",

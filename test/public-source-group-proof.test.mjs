@@ -90,3 +90,18 @@ test('full source-region reconstruction crosses parser layout lines only inside 
  assert.equal(collectFullRegion([...disconnected,[item('label',50,30)]],region,pin),null);
  assert.equal(proveFo04FullRegion(disconnected,disconnected,pin,region,'d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c'),null);
 });
+
+test('exact adjacent span group requires both readers, correct order/geometry/hash and source identity',async()=>{
+ const {proveFo04AdjacentGroup,inspectRegionItems}=await import('./public-source-group-proof.mjs');
+ const source='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c',view={convertToViewportPoint:(x,y)=>[x,y]};
+ const t={kind:'exact-single-source-span',sourceSHA:sha('label'),sourceLength:5,nativeSpan:5,rawBox:[10,20,30,24.57],sourceGroupSHA:sha('label\nnext'),adjacent:[{sourceSHA:sha('next'),sourceLength:4,nativeSpan:6,rawBox:[10,41.6,30,24.57]}]};
+ const pop=[[{text:'label',box:t.rawBox}],[{text:'next',box:t.adjacent[0].rawBox}]];
+ const pdf=[[{text:'label',box:[10,20.72,30,18],fontSize:18}],[{text:'next',box:[10,42.32,30,18],fontSize:18}]];
+ assert.equal(proveFo04AdjacentGroup(pdf,pop,t,view,source).candidateText,'label\nnext');
+ assert.equal(proveFo04AdjacentGroup(pdf,pop,t,view,'f'.repeat(64)),null);
+ assert.equal(proveFo04AdjacentGroup(pdf,pop.slice(0,1),t,view,source),null);
+ assert.equal(proveFo04AdjacentGroup(pdf,pop,{...t,sourceGroupSHA:sha('next\nlabel')},view,source),null);
+ assert.equal(proveFo04AdjacentGroup(pdf,pop,{...t,adjacent:[{...t.adjacent[0],nativeSpan:8}]},view,source),null);
+ assert.equal(proveFo04AdjacentGroup(pdf,[[pop[0][0]],[{...pop[1][0],text:'foreign'}]],t,view,source),null);
+ assert.equal(JSON.stringify(inspectRegionItems(pop,t.rawBox)).includes('label'),false);
+});

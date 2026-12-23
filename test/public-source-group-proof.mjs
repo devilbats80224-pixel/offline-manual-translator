@@ -195,3 +195,33 @@ export function proveFo04FullRegion(primary,independent,target,displayBox,docume
  return {text:a.text,sourceSHA:target.sourceSHA,contextHash:target.sourceSHA,complete:true,candidateText:a.text,
   candidateScope:'pinned-full-group',candidateSourceSHA:target.sourceSHA,binding:'fo04-full-region-cross-reader'};
 }
+
+// Independently bind every adjacent source label to its exact source hash,
+// geometry, and contiguous native-span order. The observed 18pt label pitch
+// is 21.6pt; distant footer/title labels are not contextual alternatives.
+export function proveFo04AdjacentGroup(primary,independent,target,viewport,documentSHA){
+ if(documentSHA!==fo04SHA||target.kind!=='exact-single-source-span'||!Array.isArray(target.adjacent)||target.adjacent.length<1||target.adjacent.length>4||!/^[a-f0-9]{64}$/u.test(target.sourceGroupSHA))return null;
+ const targets=[target,...target.adjacent.map(t=>({...t,kind:'exact-single-source-span'}))].sort((a,b)=>a.nativeSpan-b.nativeSpan);
+ if(targets.some(t=>!Number.isInteger(t.nativeSpan))||new Set(targets.map(t=>t.nativeSpan)).size!==targets.length)return null;
+ const boxes=targets.map(t=>projectBox(t.rawBox,viewport));
+ for(let i=1;i<targets.length;i++)if(targets[i].nativeSpan!==targets[i-1].nativeSpan+1||Math.abs(boxes[i][1]-boxes[i-1][1]-21.6)>.2)return null;
+ const matches=targets.map((t,i)=>proveFo04PinnedBaseline(primary,independent,t,boxes[i],documentSHA));
+ if(matches.some(p=>!p))return null;
+ const text=matches.map(p=>p.text).join('\n');
+ if(sha(text)!==target.sourceGroupSHA||text.length>400)return null;
+ const exact=matches[targets.indexOf(target)];
+ return {...exact,contextHash:target.sourceGroupSHA,candidateText:text,candidateScope:'pinned-adjacent-source-context',candidateSourceSHA:target.sourceGroupSHA,binding:'fo04-18pt-cross-reader-baseline-with-adjacent'};
+}
+// Diagnostic only: fully contained / partial words, their hashes, lengths and
+// numeric coordinates. A missing exact group never acquires a model candidate.
+export function inspectRegionItems(lines,box){
+ const e=edges(box),inside=[],partial=[];let insideCount=0,partialCount=0;
+ for(const row of lines)for(const item of row){
+  if(!boxOK(item.box)||typeof item.text!=='string'||!item.text.trim())continue;
+  const i=edges(item.box);if(Math.min(i[2],e[2])-Math.max(i[0],e[0])<=0||Math.min(i[3],e[3])-Math.max(i[1],e[1])<=0)continue;
+  const full=i[0]>=e[0]-.12&&i[1]>=e[1]-.12&&i[2]<=e[2]+.12&&i[3]<=e[3]+.12;
+  const target=full?inside:partial;if(full)insideCount++;else partialCount++;
+  if(target.length<24)target.push({sha:sha(item.text.trim()),length:item.text.trim().length,relativeEdges:i.map((v,k)=>Math.round((v-e[k])*100)/100),fontSize:Number.isFinite(item.fontSize)?item.fontSize:undefined});
+ }
+ return {insideCount,partialCount,inside,partial};
+}

@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
-import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes,proveFo04PinnedBaseline,proveFo04FullRegion} from './public-source-group-proof.mjs';
+import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes,proveFo04PinnedBaseline,proveFo04FullRegion,proveFo04AdjacentGroup,inspectRegionItems} from './public-source-group-proof.mjs';
 const pins=JSON.parse(await readFile(new URL('./public-fo04-hosted-pins.json',import.meta.url)));
 const expected='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const modelManifest=JSON.parse(await readFile(new URL('../assets.sha256.json',import.meta.url)));
@@ -70,9 +70,10 @@ try{
   stage='independent-target-source-group';
   for(const t of targets){
    const projected=projectBox(t.rawBox,viewport);
-   const proof=oriented.lines?(proveTarget(primary,oriented.lines,t,projected)||proveFo04PinnedBaseline(primary,oriented.lines,t,projected,expected)||proveFo04FullRegion(primary,oriented.lines,t,projected,expected)):null;
+   const adjacent=oriented.lines?proveFo04AdjacentGroup(primary,oriented.lines,t,viewport,expected):null;
+   const proof=oriented.lines?(adjacent||proveTarget(primary,oriented.lines,t,projected)||proveFo04PinnedBaseline(primary,oriented.lines,t,projected,expected)||proveFo04FullRegion(primary,oriented.lines,t,projected,expected)):null;
    if(proof){matched++;if(proof.candidateText)candidates.push({id:t.id,...proof});}
-   const diagnostic=proof?undefined:{pdfjsRaw:inspectRawTextHashes(items,t),pdfjsDisplay:inspectSourceCandidates(primary,t,projected),poppler:inspectSourceCandidates(independent.lines,t,projected)};
+   const diagnostic=proof?undefined:{pdfjsRaw:inspectRawTextHashes(items,t),pdfjsDisplay:inspectSourceCandidates(primary,t,projected),poppler:inspectSourceCandidates(independent.lines,t,projected),fullRegion:t.kind==='exact-full-native-reading-group'?{pdfjs:inspectRegionItems(primary,projected),poppler:inspectRegionItems(independent.lines,projected)}:undefined};
    console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA,binding:proof?.binding,diagnostic}));
   }
  }
