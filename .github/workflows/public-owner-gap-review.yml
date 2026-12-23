@@ -1,0 +1,51 @@
+name: Public Fo09/Fo10 independent owner-gap crop evidence
+on:
+  push:
+    branches: [review/hosted-public-owner-gaps-e5dd]
+  pull_request:
+    paths:
+      - ".github/workflows/public-owner-gap-review.yml"
+      - "test/public-owner-gap-*"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  owner-evidence:
+    name: Exact public source crop (${{ matrix.source }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [foamtec-09, foamtec-10]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test test/public-owner-gap-proof.test.mjs
+      - name: Existing pinned OCR assets
+        run: bash scripts/fetch-ocr.sh
+      - name: Existing independent PDF renderer
+        run: |
+          command -v pdftotext >/dev/null && command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+          pdftotext -v
+      - name: Exact official public source cropped evidence
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          set -o pipefail
+          node test/public-owner-gap-hosted.mjs "$SOURCE" 2>&1 | grep -E '^[{]"(document|stage)":' | tee source-gap-review.log
+      - name: Summarize hash and status evidence only
+        if: always()
+        run: |
+          echo '## Independent public owner-gap crop evidence (not semantic or placement acceptance)' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f source-gap-review.log ]]; then
+            echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
+            grep -E '^\{' source-gap-review.log | tail -15 >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          fi

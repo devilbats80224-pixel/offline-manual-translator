@@ -1,0 +1,168 @@
+{
+  "schema": "public-owner-gap-pins-v1",
+  "coreSHA": "eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680",
+  "engSHA": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91",
+  "documents": [
+    {
+      "id": "foamtec-09",
+      "sourcePath": "2022/10/amat-etch.pdf",
+      "sourceSHA": "2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8",
+      "page": 1,
+      "pdfRegion": [
+        290,
+        428,
+        255,
+        75
+      ],
+      "viewportRegion": [
+        870,
+        867,
+        765,
+        225
+      ],
+      "scale": 3,
+      "psm": 6,
+      "priorOCRSHA": "6394dd3af666d66857acc7867c2e08033955146152ae6f95ac0d5969d434d127",
+      "priorOCRLineSHA": [
+        "cc1a2a276c29aab25124ef725269fb6cb28849f99f9b52cd6ef4467d2abd38fa",
+        "06ed22678978ee337f014d1eb428a200f879830a01e894adbcc3b691a6d20e88",
+        "d615ca22bee3024a4f77dbea5bf22ee2657808be12fd637184f6ad0464eaa817",
+        "6680a5dfe1946734af3daaaec37a93127f7b3a3e3d4a9c083ff9cf53099a1604"
+      ],
+      "targets": [
+        {
+          "id": "1:10",
+          "sourceSHA": "f3cea3f90d595d5b134ab579a5944bae58cd9f7a8735c62ed701c1a547486270",
+          "sourceLength": 44,
+          "rawBoxes": [
+            [
+              315,
+              463.32,
+              203.3952000000005,
+              12
+            ],
+            [
+              315,
+              448.8,
+              86.77200000000022,
+              12
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foamtec-10",
+      "sourcePath": "2022/10/amat-high-current-implant-decel-column.pdf",
+      "sourceSHA": "e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
+      "page": 1,
+      "pdfRegion": [
+        90,
+        300,
+        405,
+        190
+      ],
+      "viewportRegion": [
+        270,
+        906,
+        1215,
+        570
+      ],
+      "scale": 3,
+      "psm": 11,
+      "priorOCRSHA": "19bf47528ba11179a47486c5a4da5b3cf6fd68009a8bc92f7df767d1586ccadd",
+      "priorOCRLineSHA": [
+        "12987a595a5f8770fdee7f8f0cec1c1b335e8c58cb3781a18bd6d2852864ed50",
+        "1fb8731748a9326c3c6f7ba01b320bda5d61b6099b76c1101a0c64980738681c",
+        "026f278d9b6f7a0af4601ce69374b399e486393f90698e40a33928e9738ea07c",
+        "7e45da1c8f2ff12e54759ff5606bbceb2faff1f2bd1769e0f02f1488eaef08a1",
+        "fee2bc351cda8c3b7bb47c19d40caa6bdc18719a23f85fff392a63abfcac4925",
+        "3fd0189afde08303bcdb24e3c8a9b6208955821ffab58b18021b33fc0809baf2",
+        "696269fe218ab44b0edd5ba62e592c0e42cc27bfbc4e1124f5314344d0423932",
+        "e7d3ad87630ed2cf19058960ee9bb1fbd07adac3e65ec8b81721c11dd024cb43",
+        "dafc296bee01e0bdbb99f23fcfa1c1f8056512490053d22d78e329f8210bf8ab",
+        "df7ef6dc65f39f04b17e1f9403cc6627c09b19ed46f14ac09096995a635f1eaf",
+        "4babc10cbe19ee87f23d44ec2a524affa2243ec6ea60b86e10d7d062550e8ca4",
+        "2e025093d2015592424b91d56b78565fb4d8d0c2d6fcc6dc3e12e9a0a541f83c",
+        "9547eed081e428ce86a19de888f3a3a53bd5b49ee6a15754b3b75f924e32b297",
+        "eab277c23559b456f7fe5f697b84b8d37314f1639a873bf27877c8cd81fd45f2",
+        "a8c23cc814179578e3a774418ac5fc4702a66eb3b78c876df81b290465e6e334",
+        "a8c23cc814179578e3a774418ac5fc4702a66eb3b78c876df81b290465e6e334",
+        "a8c23cc814179578e3a774418ac5fc4702a66eb3b78c876df81b290465e6e334"
+      ],
+      "targets": [
+        {
+          "id": "1:3",
+          "sourceSHA": "fc8842c641d9150647f928e6c294ce26dd51ecae5ba30b114a78ddedcd398815",
+          "sourceLength": 2,
+          "rawBoxes": [
+            [
+              104.88,
+              451.2,
+              15.679928400000009,
+              12
+            ]
+          ]
+        },
+        {
+          "id": "1:38",
+          "sourceSHA": "08c53bea23fd4a8653786ee6be14fe86df67d2776b1ff18c7524fc6e3a124830",
+          "sourceLength": 17,
+          "rawBoxes": [
+            [
+              233.9992531,
+              335.28,
+              48.66257217000006,
+              12
+            ],
+            [
+              233.9992531,
+              320.82,
+              55.739671699999946,
+              12
+            ]
+          ]
+        },
+        {
+          "id": "1:48",
+          "sourceSHA": "82c87adb7ae7f7af972ef508a850fbca787f2d208e397a9ad290302c3a299ca6",
+          "sourceLength": 29,
+          "rawBoxes": [
+            [
+              173.9,
+              465.66,
+              195.12261399999986,
+              12
+            ]
+          ]
+        },
+        {
+          "id": "1:67",
+          "sourceSHA": "93047ba1416dc0fb8d5d4e60cd2b11e5309dc6bdfb5656508a1042a288298f2d",
+          "sourceLength": 9,
+          "rawBoxes": [
+            [
+              341.627,
+              335.316,
+              47.896677422539994,
+              13.499999999999982
+            ]
+          ]
+        },
+        {
+          "id": "1:80",
+          "sourceSHA": "19bf3c0d87e604fab353633a60485eec86a38fdc886096a76085ebd87d9bc0c2",
+          "sourceLength": 11,
+          "rawBoxes": [
+            [
+              410.4521,
+              335.28,
+              58.497133200000064,
+              12
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
