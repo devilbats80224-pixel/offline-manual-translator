@@ -49,20 +49,23 @@ async function translateCandidates(candidates){
   }
  }finally{await engine?.dispose();globalThis.fetch=originalFetch;}
 }
-let doc,stage='pin-validation';
+let task,doc,stage='pin-validation',pageNumber=0;
 try{
  assert.equal(pins.sourceSHA,expected);assert.equal(pins.sourcePath,'2022/10/amat-centura-5200-etch-chamber-slides.pdf');
  assert.equal(pins.pages,11);assert.equal(pins.targets.length,13);assert.equal(new Set(pins.targets.map(t=>t.id)).size,13);
  stage='official-public-acquisition';const bytes=await publisherSourcePdf(pins.sourcePath,expected);
- stage='independent-native-source';doc=await getDocument({data:new Uint8Array(bytes),standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts:true,isEvalSupported:false}).promise;
- assert.equal(doc.numPages,pins.pages);const candidates=[];let matched=0;
- for(const pageNumber of [...new Set(pins.targets.map(t=>t.page))]){
-  const page=await doc.getPage(pageNumber),viewport=page.getViewport({scale:1});assert.equal(page.rotate,90);
-  const primary=primaryLines((await page.getTextContent()).items,viewport);
-  const proc=spawnSync('python3',[fileURLToPath(new URL('./public-source-poppler-bbox.py',import.meta.url)),String(pageNumber)],{input:bytes,maxBuffer:2*1024*1024,timeout:25000});
+ stage='pdfjs-load';task=getDocument({data:new Uint8Array(bytes),standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts:true,isEvalSupported:false});doc=await task.promise;
+ stage='pdfjs-page-count';assert.equal(doc.numPages,pins.pages);const candidates=[];let matched=0;
+ for(const pageNo of [...new Set(pins.targets.map(t=>t.page))]){
+  pageNumber=pageNo;stage='pdfjs-page-viewport';const page=await doc.getPage(pageNumber),viewport=page.getViewport({scale:1});assert.equal(page.rotate,90);
+  stage='pdfjs-native-text';const items=(await page.getTextContent()).items;
+  stage='pdfjs-native-row-grouping';const primary=primaryLines(items,viewport);
+  stage='poppler-bbox-extraction';const proc=spawnSync('python3',[fileURLToPath(new URL('./public-source-poppler-bbox.py',import.meta.url)),String(pageNumber)],{input:bytes,maxBuffer:2*1024*1024,timeout:25000});
   if(proc.status!==0)throw Error('independent bbox unavailable');
-  const independent=JSON.parse(proc.stdout);
-  if(Math.abs(independent.width-viewport.width)>.5||Math.abs(independent.height-viewport.height)>.5)throw Error('independent page geometry mismatch');
+  stage='poppler-bbox-decoding';const independent=JSON.parse(proc.stdout);
+  stage='independent-page-geometry';if(Math.abs(independent.width-viewport.width)>.5||Math.abs(independent.height-viewport.height)>.5){
+   console.error(JSON.stringify({stage,page:pageNumber,expected:{width:viewport.width,height:viewport.height},actual:{width:independent.width,height:independent.height}}));throw Error('independent page geometry mismatch');}
+  stage='independent-target-source-group';
   for(const t of pins.targets.filter(t=>t.page===pageNumber)){
    const proof=proveTarget(primary,independent.lines,t,projectBox(t.rawBox,viewport));
    if(proof){matched++;if(proof.candidateText)candidates.push({id:t.id,...proof});}
@@ -73,5 +76,5 @@ try{
  if(candidates.length>0)await translateCandidates(candidates);
  console.log(JSON.stringify({stage:'summary',matched,total:13,candidateGroups:candidates.length,semanticAccepted:0,visualAccepted:0}));
  if(matched!==13||candidates.length!==13)process.exitCode=1;
-}catch(e){console.error(JSON.stringify({stage,expected:'pinned public source and independently bound grouped candidates',actual:publicAcquisitionFailure(e)??{category:e?.name??'Error'}}));process.exitCode=1;}
-finally{await doc?.destroy();}
+}catch(e){console.error(JSON.stringify({stage,page:pageNumber,expected:'pinned public source and independently bound grouped candidates',actual:publicAcquisitionFailure(e)??{category:e?.name??'Error'}}));process.exitCode=1;}
+finally{try{await task?.destroy();}catch{console.error(JSON.stringify({stage:'pdfjs-loading-task-cleanup',expected:'loading task closed',actual:'cleanup failure'}));process.exitCode=1;}}
