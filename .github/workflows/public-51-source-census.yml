@@ -1,0 +1,147 @@
+name: Public 51 batched current source census
+on:
+  push:
+    branches: [review/public-51-batch-proof-5621]
+# Diagnostic only: exact existing artifact from protected main, not deployment.
+env:
+  SOURCE_COMMIT: 5621f750203df21189115b9640481a06962d1673
+  SOURCE_RUN_ID: '51316539350'
+  SOURCE_ATTEMPT: '3'
+  SOURCE_BUILD_JOB: '158558976663'
+  SOURCE_ARTIFACT_ID: '17656016863'
+  SOURCE_ARTIFACT_SHA: sha256:5d2dd9fcd52bc71248cfac62ac65686d251c7e2267b4bd47c90d5bc01fde8a6a
+  SOURCE_ARTIFACT_BYTES: '92933397'
+  SOURCE_OUTCOME: failure
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      package_sha: ${{ steps.identity.outputs.package_sha }}
+      producer_outcome: ${{ steps.producer.outputs.producer_outcome }}
+      producer_sha: ${{ steps.producer.outputs.producer_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify exact existing protected build producer before any diagnostic reuse
+        id: producer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SOURCE="$SOURCE_COMMIT"; RUN_ID="$SOURCE_RUN_ID"
+          [[ "$SOURCE" =~ ^[0-9a-f]{40}$ && "$RUN_ID" =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')" = "$SOURCE"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > producer-run.json
+          jq -e --arg source "$SOURCE" '.head_sha==$source and .head_branch=="main" and .event=="push" and .status=="completed" and (.conclusion=="success" or .conclusion=="failure") and .path==".github/workflows/verify.yml"' producer-run.json >/dev/null
+          ATTEMPT="$(jq -er '.run_attempt' producer-run.json)"
+          test "$ATTEMPT" = "$SOURCE_ATTEMPT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" > producer-jobs.json
+          JOB="$(jq -er --argjson attempt "$ATTEMPT" '[.jobs[]|select(.name=="Build pinned HTML once" and .status=="completed" and .conclusion=="success" and .run_attempt==$attempt)]|if length==1 then .[0].id else error("build job absent or ambiguous") end' producer-jobs.json)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" > producer-artifacts.json
+          jq -ec '[.artifacts[]|select(.name=="offline-html" and .expired==false)]|if length==1 then .[0]|{id,digest,size_in_bytes} else error("artifact absent or ambiguous") end' producer-artifacts.json > producer-artifact.json
+          ART="$(jq -er '.id' producer-artifact.json)"
+          DIGEST="$(jq -er '.digest' producer-artifact.json)"
+          SIZE="$(jq -er '.size_in_bytes' producer-artifact.json)"
+          [[ "$ART" =~ ^[0-9]+$ && "$JOB" =~ ^[0-9]+$ && "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ && "$SIZE" =~ ^[0-9]+$ && "$SIZE" -le 500000000 ]]
+          test "$JOB" = "$SOURCE_BUILD_JOB" && test "$ART" = "$SOURCE_ARTIFACT_ID" && test "$DIGEST" = "$SOURCE_ARTIFACT_SHA" && test "$SIZE" = "$SOURCE_ARTIFACT_BYTES"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ART/zip" > exact-build.zip
+          test "$(wc -c < exact-build.zip | tr -d ' ')" = "$SIZE"
+          test "$(sha256sum exact-build.zip | cut -d ' ' -f1)" = "${DIGEST#sha256:}"
+          python3 - <<'PYZIP'
+          import pathlib,zipfile
+          expected={'SHA256SUMS','維修手冊_離線翻譯.html','維修手冊_輕量翻譯.html','sop-contextual-session-v1.mjs'}
+          out=pathlib.Path('dist');out.mkdir(exist_ok=False)
+          with zipfile.ZipFile('exact-build.zip') as z:
+              for name in expected:
+                  info=[x for x in z.infolist() if x.filename==name]
+                  assert len(info)==1 and 0<info[0].file_size<=250*1024*1024
+                  with z.open(info[0]) as src,(out/name).open('xb') as dest:
+                      import shutil
+                      shutil.copyfileobj(src,dest)
+          PYZIP
+          rm exact-build.zip
+          OUTCOME="$(jq -er '.conclusion' producer-run.json)"
+          test "$OUTCOME" = "$SOURCE_OUTCOME"
+          jq -nc --arg commit "$SOURCE" --arg run "$RUN_ID" --arg attempt "$ATTEMPT" --arg job "$JOB" --arg artifact "$ART" --arg digest "$DIGEST" --arg outcome "$OUTCOME" '{commit:$commit,run:$run,attempt:$attempt,job:$job,artifact:$artifact,digest:$digest,producerOutcome:$outcome,scope:"diagnostic only; release acceptance not certified"}' > producer-proof.json
+          echo "producer_outcome=$OUTCOME" >> "$GITHUB_OUTPUT"
+          echo "producer_sha=$(sha256sum producer-proof.json | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          cat producer-proof.json
+          gh api "repos/$GITHUB_REPOSITORY/contents/assets.sha256.json?ref=$SOURCE" --jq .content | base64 -d | cmp - assets.sha256.json
+          gh api "repos/$GITHUB_REPOSITORY/contents/package-lock.json?ref=$SOURCE" --jq .content | base64 -d | cmp - package-lock.json
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/verify-dist.mjs?ref=$SOURCE" --jq .content | base64 -d | cmp - scripts/verify-dist.mjs
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Verify the one original packaged artifact
+        id: identity
+        env:
+          SOURCE: ${{ env.SOURCE_COMMIT }}
+          PRODUCER_SHA: ${{ steps.producer.outputs.producer_sha }}
+        run: |
+          node scripts/verify-dist.mjs
+          node --input-type=module <<'JS'
+          import {readFileSync,appendFileSync} from 'node:fs';
+          import {sha,packageIdentity} from './test/public-51-batch-gate.mjs';
+          const rows=new Map(readFileSync('dist/SHA256SUMS','utf8').trim().split(/\r?\n/).map(x=>[x.slice(66),x.slice(0,64)]));
+          const package_sha=packageIdentity({commit:process.env.SOURCE,full:rows.get('維修手冊_離線翻譯.html'),lite:rows.get('維修手冊_輕量翻譯.html'),nativeSession:rows.get('sop-contextual-session-v1.mjs'),modelPins:sha(readFileSync('assets.sha256.json')),producerSha:process.env.PRODUCER_SHA});
+          appendFileSync(process.env.GITHUB_OUTPUT,'package_sha='+package_sha+'\n');
+          JS
+  census:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test test/public-51-batch-gate.test.mjs
+      - name: Exact public source byte and current native inventory
+        id: census
+        env:
+          PUBLIC_BATCH_PACKAGE_SHA: ${{ needs.prepare.outputs.package_sha }}
+          PUBLIC_BATCH_SHARD: ${{ matrix.shard }}
+        run: node test/public-51-batch-run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.census.outputs.receipt_ready == 'true'
+        with:
+          name: public-51-${{ matrix.shard }}
+          path: ${{ steps.census.outputs.receipt_path }}
+          retention-days: 1
+          if-no-files-found: error
+  census-gate:
+    needs: [prepare,census]
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: public-51-*
+          path: proof-shards
+      - name: Require exact identity and all 51 independent current inventory receipts
+        env:
+          PUBLIC_BATCH_PACKAGE_SHA: ${{ needs.prepare.outputs.package_sha }}
+          PRODUCER_OUTCOME: ${{ needs.prepare.outputs.producer_outcome }}
+          PRODUCER_SHA: ${{ needs.prepare.outputs.producer_sha }}
+        run: node test/public-51-batch-aggregate.mjs
