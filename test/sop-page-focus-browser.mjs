@@ -212,7 +212,7 @@ try{
    const nativeMark=Performance.prototype.mark;
    Performance.prototype.mark=function(name,...args){
     const marked=nativeMark.call(this,name,...args);
-    if(nativeScope&&typeof name==='string'&&/^sop-native-host:host-[a-z-]+$/u.test(name)&&boundary.hostNativePhases.length<20)
+    if(nativeScope&&typeof name==='string'&&/^sop-native-host:host-[a-z-]+$/u.test(name)&&boundary.hostNativePhases.length<32)
      boundary.hostNativePhases.push({phase:name.slice(16),at:Math.round(performance.timeOrigin+performance.now())});
     if(typeof name==='string'&&/^sop-page-focus:(?:paint-settled|encoder-invoked|encoder-settled)$/u.test(name)&&
        boundary.paintMarkCalls.length<8)boundary.paintMarkCalls.push(name);
@@ -468,12 +468,14 @@ try{
     image:window.coldCustody?.url===document.querySelector('#native-focal-crop')?.src,
     reason:window.coldCustodyFailure??(window.coldCustody?null:'missing'),scoped:document.querySelector('#native-focal-crop')?.style.clipPath?.startsWith('inset(')}));
    const accepted=proof.image&&proof.scoped&&proof.count>0&&proof.count<=8192;
-   if(!accepted||process.env.SOP_TEST_BOUNDARY_PROBE==='1'){
+   { // Record actual successful stage timing, too; no confidential source text.
     const parent=await page.evaluate(()=>({postFileAt:window.coldDiagnostic.dispatchedAtMs,
      stageMessageAt:window.coldDiagnostic.stageMessageAtMs??null,previewFromFileMs:window.coldDiagnostic.previewMs}));
     console.log(JSON.stringify({stage:'cold native fractional custody',accepted,proof,parent,nativeTiming:boundary.nativeTiming,hostNativePhases:boundary.hostNativePhases}));
    }
    assert.ok(accepted,'Stage→accepted Blob→clipped image missing: '+JSON.stringify(proof));
+   assert.ok(boundary.hostNativePhases.some(x=>x.phase==='host-source-plan-prebound'),'Actual cold package must reuse exact original source admission without reopening before the worker.');
+   assert.ok(boundary.hostNativePhases.some(x=>x.phase==='host-stage-adopted'),'Actual native stage must be adopted.');
   }else assert.equal(dirtyWrites,0,'Legacy fixed fault must not commit incompatible Worker paint');
   const original=await frame.evaluate(()=>window.originalScopeRaster??null);
   assert.match(original??'',/^data:image\/png;base64,/u,'Capture actual pre-translation PDF page canvas, not a fixture-generated reference.');

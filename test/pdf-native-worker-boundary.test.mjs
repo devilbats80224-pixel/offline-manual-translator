@@ -337,3 +337,85 @@ test('display-worker request admits all exact row slots through existing native 
  mixed.scopedPage.displayRotation=90;assert.equal(boundedScopedSaveWorkerRequest(mixed,version),null);
  const old=make(5);delete old.scopedPage.displayRotation;assert.equal(boundedScopedSaveWorkerRequest(old,version),null);
 });
+
+test('long first body keeps one byte-free warmed Worker near actual ready, with two bounded body offers and independent readiness',async t=>{
+ const {scheduleNativeWorkerBodyWarm,createNativeSaveWarmOffers}=await import('../src/pdf-native-browser-worker-client.mjs');
+ t.mock.timers.enable({apis:['setTimeout']});
+ let births=0,kills=0,active=0,peak=0,posts=0,epoch=0,body=0,ready=0;
+ const abort=new AbortController();
+ const worker=createNativePdfWorkerClient({version,prepareFor:15_000,start(){
+  births++;peak=Math.max(peak,++active);let ended=false;
+  return {terminate(){assert.equal(ended,false);ended=true;kills++;active--;},postMessage(){posts++;}};
+ }});
+ const offers=createNativeSaveWarmOffers(renew=>worker.prepare(renew));
+ try{
+  assert.equal(worker.prepare(),true);
+  const stop=scheduleNativeWorkerBodyWarm({renew:()=>{body++;return offers.body();},isActive:()=>epoch===0,signal:abort.signal});
+  t.mock.timers.tick(8000);
+  assert.deepEqual([births,kills,body],[1,0,1]);
+  t.mock.timers.tick(15000);
+  assert.deepEqual([births,kills,body],[1,1,1]);
+  t.mock.timers.tick(1000);
+  assert.deepEqual([births,kills,body],[2,1,2]);
+  t.mock.timers.tick(3000); // observed actual long-body readiness near 27s.
+  stop();
+  assert.equal(offers.ready(),true);ready++;
+  assert.equal(offers.ready(),false);
+  assert.equal(offers.body(),false);
+  assert.deepEqual([births,kills,active,peak,posts,body,ready],[2,1,1,1,0,2,1]);
+  worker.discardPrepared();
+  t.mock.timers.tick(45000);
+  assert.deepEqual([births,kills,active,peak,posts],[2,2,0,1,0]);
+ }finally{worker.discardPrepared();}
+});
+test('longer body and stale document, abort or fast completion cannot chain any unbounded warm timer or consume readiness offer',async t=>{
+ const {scheduleNativeWorkerBodyWarm,createNativeSaveWarmOffers}=await import('../src/pdf-native-browser-worker-client.mjs');
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const mode of ['long','switch-after-first','abort-after-first','ready-after-first']){
+  let births=0,kills=0,active=0,peak=0,posts=0,body=0,selected=true;
+  const abort=new AbortController();
+  const worker=createNativePdfWorkerClient({version,prepareFor:15000,start(){
+   births++;peak=Math.max(peak,++active);return {terminate(){kills++;active--;},postMessage(){posts++;}};
+  }});
+  const offers=createNativeSaveWarmOffers(renew=>selected&&!abort.signal.aborted&&worker.prepare(renew));
+  try{
+   assert.equal(worker.prepare(),true);
+   const stop=scheduleNativeWorkerBodyWarm({renew:()=>{body++;return offers.body();},isActive:()=>selected,signal:abort.signal});
+   t.mock.timers.tick(8000);
+   if(mode==='switch-after-first'){selected=false;worker.discardPrepared();}
+   if(mode==='abort-after-first'){abort.abort();worker.discardPrepared();}
+   if(mode==='ready-after-first'){stop();assert.equal(offers.ready(),true);}
+   t.mock.timers.tick(16000);
+   if(mode==='long'){
+    assert.deepEqual([body,births,active,peak],[2,2,1,1]);
+    t.mock.timers.tick(15000); // no third body warm timer, second lease expires.
+    assert.deepEqual([body,births,active],[2,2,0]);
+    assert.equal(offers.ready(),true);
+    assert.deepEqual([births,active,peak],[3,1,1]);
+   }else{
+    assert.deepEqual([body,births,active,peak],[1,1,0,1]);
+    assert.equal(offers.ready(),false);
+   }
+   stop();assert.equal(offers.ready(),false);
+   assert.equal(posts,0);
+  }finally{worker.discardPrepared();}
+  assert.equal(active,0);assert.equal(births,kills);
+ }
+});
+
+test('hidden or stale readiness refusal does not consume the exact later visible selected ready opportunity',async()=>{
+ const {createNativeSaveWarmOffers}=await import('../src/pdf-native-browser-worker-client.mjs');
+ let visible=false,selected=true,births=0,posts=0;
+ const offers=createNativeSaveWarmOffers(renew=>{
+  assert.equal(renew,true);
+  if(!visible||!selected)return false;
+  births++;return true;
+ });
+ assert.equal(offers.ready(),false);
+ visible=true;selected=false;
+ assert.equal(offers.ready(),false);
+ selected=true;
+ assert.equal(offers.ready(),true);
+ assert.equal(offers.ready(),false);
+ assert.deepEqual([births,posts],[1,0]);
+});

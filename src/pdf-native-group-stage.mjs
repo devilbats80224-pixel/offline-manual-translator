@@ -128,6 +128,7 @@ export async function stageNativeInkGroupWithPdfJs({source,profile,readers,open,
       independent.owned.byteLength+independent.retained.byteLength<=2*1024*1024)referencePlanes=independent;
    if(independent)yield* reopenPdfInkPlanes({source:sourcePdf,omitted:draftPdf,...independent,binding,
     sourceRect,paperRect:paperWitness?.rect,requiredScales,open,createCanvas,signal,sourceCache,timing:typeof onMemory==='function',
+    adaptiveOriginalReadback:keepFractionalReferences===true&&Boolean(referencePlanes),
     onPreparedReferences:referencePlanes?token=>{if(prepared||signal.aborted)return false;prepared=token;return true;}:undefined,onMemory:r=>onMemory?.({phase:'omission',...r})});
   }
  }},split);

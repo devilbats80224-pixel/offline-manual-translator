@@ -1,3 +1,4 @@
+import {fo04PublicEdition,fo04CaptionEditionCandidate} from './publisher-fo04-caption-context.mjs';
 import {readReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame} from './native-artwork-source.mjs';
@@ -9,9 +10,10 @@ import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
+import {createNativeSaveWarmOffers} from './pdf-native-browser-worker-client.mjs';
 import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
 import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
-import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
+import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate,createNormalNativePrebinding} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {createDocumentIllustrationSession} from './image-prefetch.mjs';
@@ -246,6 +248,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
   const pd=await task.promise;
   const missing=[],sections=[],illustratedPages=[],publicFigurePages=[],sourcePages=[],imageGeometry=new Map();
+  const nativePrebinding=createNormalNativePrebinding(digest);
   const recognizePublic=identify&&canIdentifyReviewedPdf(pd.numPages);
   try {
     if(pd.numPages>400)throw Error('PDF 超過 400 頁，請先分冊。');
@@ -268,6 +271,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(recognizePublic&&raster.some(([l,b,r,t])=>r>l&&t>b))publicFigurePages.push(p);
       }
       await recordNativeUnnumberedRecovery({p:pg,raw,section,digest,OPS:pdfjs.OPS,operatorList});
+      if(typeof nativeReplacementProducer==='function'&&documentBuffer.byteLength<=8*1024*1024&&pd.numPages<=24&&canPrepareNormalNativeWorker([section])){
+        try{nativePrebinding.seal(section,pd.numPages,pdfVectorMarks(operatorList??await pg.getOperatorList(),pdfjs.OPS));}catch{/* Save retains independent original reopen fallback. */}
+      }
       sections.push(section);
       progress?.(p,pd.numPages);pg.cleanup();
     }
@@ -365,6 +371,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
       try{
         observe?.('render',index,0,0,canvas.width*canvas.height);
+        // Only actual non-empty raster pages reach here. Overlap their first
+        // render with the existing lane's worker boot; recognize awaits the
+        // same owner-bound promise and propagates any real startup failure.
+        if(!shouldStop()&&typeof recognize.prepare==='function')void recognize.prepare().catch(()=>{});
         await page.render({canvas,viewport:view,background:'white'}).promise;
         const settings={imageRegions,textRegions};
         observe?.('whole-image',index,0,0,canvas.width*canvas.height);
@@ -514,12 +524,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const stopSource=()=>{if(task)void task.destroy().catch(()=>{});};
       try{
         if(signal.aborted)return null;
-        task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
-        signal.addEventListener('abort',stopSource,{once:true});
-        if(signal.aborted){stopSource();return null;}
-        const page=await(await task.promise).getPage(candidate.pageNumber);
-        try{plan=bindNormalNativeCandidate(candidate,pdfVectorMarks(await page.getOperatorList(),pdfjs.OPS));}
-        finally{page.cleanup();}
+        plan=await nativePrebinding.read(candidate,sourceSha);
+        if(plan&&allowHost)nativeHostPreview.note?.('host-source-plan-prebound');
+        if(!plan){
+          task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+          signal.addEventListener('abort',stopSource,{once:true});
+          if(signal.aborted){stopSource();return null;}
+          const page=await(await task.promise).getPage(candidate.pageNumber);
+          try{plan=bindNormalNativeCandidate(candidate,pdfVectorMarks(await page.getOperatorList(),pdfjs.OPS));}
+          finally{page.cleanup();}
+        }
       }catch{return null;}
       finally{
         signal.removeEventListener('abort',stopSource);
@@ -539,6 +553,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     // One bounded attempt per opened file. Reusing a result still requires
     // the original/translations and exact target to agree on this invocation.
     const admission=JSON.stringify(candidate);
+    if(allowHost&&!nativeOnce)nativeHostPreview.note?.('host-budget-started');
     nativeOnce??={admission,borrowedPreview:directPreview&&!allowHost,...startNativeReviewJob({work:produce,keepSignalForHost:allowHost})};
     let attempt=nativeOnce;
     if(attempt.admission!==admission)return null;
@@ -587,7 +602,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       if(diagnostic)diagnostic.stage='worker-verified';
       const section=sections.find(s=>s.p===scopedPage.pageNumber);
       const rows=scopedPage.rows.map((r,i)=>({unit:section.units[r.rowIndex],scope:receipt.scopes[i],translation:r.localized}));
-      return {scoped:true,page:scopedPage.pageNumber,rows,read:receipt.read};
+      return {scoped:true,page:scopedPage.pageNumber,rows,read:receipt.read,nativeReceipt:receipt};
     }catch{return null;}
   }
   // Save using a chain of verified worker outputs, never independently
@@ -596,7 +611,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   async function checkedDisplaySave(signal,diagnostic,prior,previewPage=null){
     const trace=diagnostic?diagnostic.displayTrace={stage:'layout-admission',pages:[]}:null;
     if(signal?.aborted||typeof nativeReplacementProducer!=='function'||documentBuffer.byteLength>8*1024*1024){if(trace)trace.stage=signal?.aborted?'scope-aborted':typeof nativeReplacementProducer!=='function'?'no-producer':'source-size';return null;}
-    let current=new Uint8Array(documentBuffer.slice(0)),sourceSha=await digest;
+    let current=new Uint8Array(documentBuffer.slice(0)),sourceSha=await digest,priorNativeReceipt=prior?.nativeReceipt;
     const contextualEdition=sourceSha;if(!sourceSha)return null;
     if(prior?.scoped||prior?.review){current=prior.scoped?prior.read():prior.review.read('export');sourceSha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',current)),v=>v.toString(16).padStart(2,'0')).join('');}
     const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});const proved=[],unresolved=[];
@@ -622,7 +637,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           for(const row of candidates){
             if(row.kind==='contextual'){if(nativeContextualDisplayFrame({source:row.original,target:row.localized,box:row.boxes[0],items,list,ops:pdfjs.OPS,viewport,rotation}))rows.push(row);continue;}
             let calls=0;const reading=await renderText(row.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
-             {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines});
+             {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines,documentDigest:contextualEdition,sourcePage:s.p});
             if(calls||reading.issue||reading.untranslated||reading.text.replace(/\s/gu,'')!==row.localized.replace(/\s/gu,''))continue;
             if(nativeDisplayFrame({source:row.original,target:row.localized,box:row.boxes[0],items,list,ops:pdfjs.OPS,viewport,rotation}))rows.push(row);
           }
@@ -645,11 +660,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const input=mixed?new Uint8Array(documentBuffer.slice(0)):current,sha=mixed?await digest:sourceSha;
         if(input.length>8*1024*1024){defer('display-worker-source-size');continue;}
         const hasContextual=requested.some(r=>r.kind==='contextual');
-        const receipt=await nativeReplacementProducer({source:input,sourceSha:sha,...(hasContextual?{contextualEdition,...(sha!==contextualEdition?{contextualOriginal:new Uint8Array(documentBuffer.slice(0))}:{})}:{}),scopedPage:{pageNumber:s.p,view:s.view.viewBox.slice(),displayRotation:rotation,rows:requested},signal,directPreview:false,
+        const hasPublicCaption=contextualEdition===fo04PublicEdition&&rotation===90&&requested.some(r=>r.kind==='display'&&fo04CaptionEditionCandidate(r.original,s.p));
+        if(hasPublicCaption&&sha!==contextualEdition&&input.length+documentBuffer.byteLength>8*1024*1024){defer('public-caption-source-budget');continue;}
+        const receipt=await nativeReplacementProducer({source:input,sourceSha:sha,priorNativeReceipt:mixed?undefined:priorNativeReceipt,...(hasContextual?{contextualEdition,...(sha!==contextualEdition?{contextualOriginal:new Uint8Array(documentBuffer.slice(0))}:{})}:{}),...(hasPublicCaption?{publicCaptionEdition:contextualEdition,...(sha!==contextualEdition?{publicCaptionOriginal:new Uint8Array(documentBuffer.slice(0))}:{})}:{}),scopedPage:{pageNumber:s.p,view:s.view.viewBox.slice(),displayRotation:rotation,rows:requested},signal,directPreview:false,
           onStage:stage=>{if(diagnostic)diagnostic.displayStage=stage;if(pageTrace)pageTrace.workerStage=stage;}});
         if(!receipt||!isNativeWorkerReceipt(receipt)||receipt.sourceSha!==sha||receipt.displayRotation!==rotation||receipt.pageNumber!==s.p||receipt.scopes?.length!==requested.length||
           mixed&&previousRows.some((_,i)=>JSON.stringify(receipt.scopes[i])!==JSON.stringify(prior.rows[i].scope))){defer('display-worker-proof-unavailable');continue;}
-        current=receipt.read();sourceSha=receipt.finalSha;if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=rows.length;}
+        current=receipt.read();sourceSha=receipt.finalSha;priorNativeReceipt=receipt;if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=rows.length;}
         proved.push({page:s.p,rows:rows.map((r,i)=>({unit:s.units[r.rowIndex],scope:receipt.scopes[i+previousRows.length],translation:r.localized,kind:r.kind})),...(mixed?{mixedScopes:receipt.scopes.slice(0,previousRows.length)}:{})});
       }
       if(signal?.aborted||proved.some(p=>p.rows.some(r=>r.unit.tr!==r.translation))){if(trace)trace.stage='source-drift-or-aborted';return null;}
@@ -660,15 +677,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   }
   const canWarm=typeof nativeReplacementProducer?.prepare==='function'&&documentBuffer.byteLength<=8*1024*1024&&canPrepareNormalNativeWorker(sections);
   if(canWarm)nativeReplacementProducer.prepare();
-  let readyWarmOffered=false;
-  const prepareReadyNativeSave=()=>{
-    if(!canWarm||readyWarmOffered)return false;
-    readyWarmOffered=nativeReplacementProducer.prepare(true)===true;
-    return readyWarmOffered;
-  };
+  const warmOffers=createNativeSaveWarmOffers(renew=>canWarm&&!nativeOnce&&nativeReplacementProducer.prepare(renew));
+  const prepareBodyNativeSave=()=>warmOffers.body();
+  const prepareReadyNativeSave=()=>warmOffers.ready();
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
-  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,prepareReviewedRotatedRasterSlot,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,prepareReadyNativeSave,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；未能驗證的位置、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
+  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,prepareReviewedRotatedRasterSlot,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,prepareBodyNativeSave,prepareReadyNativeSave,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；未能驗證的位置、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
     const artwork=createOptionalPdfArtworkWait(artworkControl);
+    // Ordinary completed Save may not have a running translation signal.
+    // Give that export an independent live operation identity for native custody.
+    const nativeSignal=artworkControl.signal??new AbortController().signal;
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const allowHost=direct&&typeof hostRenderer==='function'&&typeof nativeHostPreview?.review==='function'&&
       typeof artworkControl.allocateTarget==='function'&&typeof artworkControl.shouldStop==='function'&&directCanvases[1]===null;
@@ -676,9 +693,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const legacy=await checkedNativeReview(previewPage,direct,allowHost,explicitSave);
     const scopedPreview=direct&&artworkControl.nativeScopedPreview===true&&!artwork.stopped();
     const scopedDiagnostic=explicitSave?{stage:legacy?'legacy-selected':'layout-admission',approved:0,matched:0}:null;
-    const scopedPending=legacy??(explicitSave||scopedPreview?await checkedScopedSave(artworkControl.signal,previewPage,scopedDiagnostic):null);
+    const scopedPending=legacy??(explicitSave||scopedPreview?await checkedScopedSave(nativeSignal,previewPage,scopedDiagnostic):null);
     const activeEdition=await digest,contextualPreview=direct&&scopedPreview&&pdfPreviewSections(sections,previewPage).some(s=>s.units.some(u=>readReviewedContextualNative(u,{section:s,edition:activeEdition})));
-    const pending=(!direct&&(explicitSave||previewPage!==null)||contextualPreview)?await checkedDisplaySave(artworkControl.signal,scopedDiagnostic,scopedPending,previewPage)??scopedPending:scopedPending;
+    const pending=(!direct&&(explicitSave||previewPage!==null)||contextualPreview)?await checkedDisplaySave(nativeSignal,scopedDiagnostic,scopedPending,previewPage)??scopedPending:scopedPending;
     const rejected=Symbol('native review fallback');
     let adoptedHostCanvas,retryTarget;
     function discardAdopted(){

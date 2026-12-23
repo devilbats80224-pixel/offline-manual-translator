@@ -1,7 +1,9 @@
+import {pendingCustomPairs,confirmSelectedCustomPairs,readCustomApprovals} from './domain-candidate-admission.mjs';
 import {renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextualRows,hasContextualStoredRows,authorizeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading,cassetteRelation} from './approved-domain-relations.mjs';
-import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
+import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative,reviewedSemanticOnlyBinding} from './private-reviewed-source-association.mjs';
+import {enforceSemanticDraftAtomicity,keepSemanticReadingOnly} from './private-semantic-reading.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
 import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
@@ -49,7 +51,7 @@ import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotic
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
+import {glossarySeed,parseGlossary,parseGlossaryInput,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
@@ -170,6 +172,7 @@ let viewSide='translation', compareJob=null, compareTicket=0, repairDraft=null, 
 let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=false, lastPreset='auto', seq=0;
 const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
 $('terms').value=glossarySeed;
+let approvedCustomTerms=new Map(), customGlossaryReview=null;
 const localCache=new Map();
 const publicFallback=createPublicSentenceFallback({get storage(){if(contextualSopReceiver)return null;try{return globalThis.localStorage;}catch{return null;}}});
 const consentedExcerpts=createConsentedExcerptFallback();
@@ -374,17 +377,17 @@ let corrections=[],automaticMemory=[],memoryPending=!fullSopOffline&&memoryOptio
 let memoryBootstrap=Promise.resolve(),memoryEpoch=0,memoryNeedsRetry=false;
 function legacyVettedPayload(){
  const get=key=>{try{return localStorage.getItem(key)??'';}catch{return '';}};
- const raw=get(memoryKey);let corrections='';try{if(raw)corrections=serializeCorrections(readCorrections(raw));}catch{}
+ const raw=get(memoryKey);let corrections='';try{if(raw)corrections=serializeCorrections(readCorrections(raw,{dropDormantDomain:true}));}catch{}
  return {corrections,automatic:get(automaticMemoryKey)};
 }
 function validateVettedPayload(value){
  const clean=(raw,read,serialize)=>{try{return raw?serialize(read(raw)):'';}catch{return '';}};
  let glossary='';
  try{const parsed=JSON.parse(value?.glossary??'null');
-  if(['auto','fab','litho'].includes(parsed?.preset)&&typeof parsed.terms==='string'&&parsed.terms.length<=100_000&&parseGlossary(parsed.terms).size<=2000)
-   glossary=JSON.stringify({preset:parsed.preset,terms:parsed.terms});
+  if(['auto','fab','litho'].includes(parsed?.preset)&&typeof parsed.terms==='string'&&parsed.terms.length<=100_000&&parseGlossaryInput(parsed.terms).size<=2000)
+   glossary=JSON.stringify({preset:parsed.preset,terms:parsed.terms,approvedCustom:[...readCustomApprovals(parsed.approvedCustom)]});
  }catch{}
- return {corrections:clean(value?.corrections,raw=>readCorrections(raw,{contextual:'trusted-local'}),serializeCorrections),
+ return {corrections:clean(value?.corrections,raw=>readCorrections(raw,{contextual:'trusted-local',dropDormantDomain:true}),serializeCorrections),
   automatic:clean(value?.automatic,readAutomaticMemory,serializeAutomaticMemory),glossary};
 }
 const vettedMemory=fullSopOffline?null:createDurableMemory({move:indexedMemoryIO(globalThis.indexedDB),seed:legacyVettedPayload,validate:validateVettedPayload});
@@ -409,15 +412,16 @@ async function loadVettedMemory({mergeSession=false,recoverTimeout=false,retryOp
   }
   if(epoch!==memoryEpoch||!memoryOption.checkbox.checked)return false;
   memoryNeedsRetry=false;
-  const prior=next.data.corrections?readCorrections(next.data.corrections,{contextual:'trusted-local'}):[];
+  const prior=next.data.corrections?readCorrections(next.data.corrections,{contextual:'trusted-local',dropDormantDomain:true}):[];
   if(!next.cleared&&mergeSession&&corrections.length){
    corrections=mergeCorrections(prior,corrections);
    await vettedMemory.save({corrections:serializeCorrections(corrections)});
   }else corrections=prior;
   automaticMemory=next.data.automatic?readAutomaticMemory(next.data.automatic):[];
   if(next.data.glossary){
-   const {preset,terms}=JSON.parse(next.data.glossary);
-   $('profile').value=lastPreset=preset;$('terms').value=terms;
+   const {preset,terms,approvedCustom}=JSON.parse(next.data.glossary);
+   approvedCustomTerms=readCustomApprovals(approvedCustom);
+   $('profile').value=lastPreset=preset;$('terms').value=terms;refreshCustomGlossaryReview();
   }
   $('memory-status').textContent='已讀回瀏覽器的本機詞句記憶。';
   return !next.cleared;
@@ -505,7 +509,7 @@ $('memory-clear').onclick=async()=>{
  if(fullSopOffline||memoryPending||loading)return;
  // Revoke synchronously before an in-flight paired draft can be published.
  memoryEpoch++;memoryNeedsRetry=false;
- corrections=[];automaticMemory=[];localCache.clear();$('terms').value=defaultTerms($('profile').value);
+ corrections=[];automaticMemory=[];approvedCustomTerms=new Map();localCache.clear();$('terms').value=defaultTerms($('profile').value);refreshCustomGlossaryReview();
  memoryPending=true;setButtons();
  memoryBootstrap=(async()=>{
   try{
@@ -523,16 +527,60 @@ $('memory-protect').onclick=async event=>{
  try{await navigator.storage?.persist?.();}catch{}
  await memoryProtection();
 };
+function invalidateCustomGlossaryReview(){
+ customGlossaryReview=null;
+ $('custom-glossary-approve').disabled=true;
+ $('custom-glossary-pairs').replaceChildren();
+ $('custom-glossary-review').hidden=true;
+}
+function refreshCustomGlossaryReview(){
+ invalidateCustomGlossaryReview();
+ const text=$('terms').value;
+ try{
+  const current=parseGlossaryInput(text);
+  if(text.length>100_000||current.size>2000)return;
+  const pending=pendingCustomPairs(current,parseGlossary(text),approvedCustomTerms);
+  if(!pending.size)return;
+  const shown=new Map([...pending].slice(0,80)),selected=new Map();
+  customGlossaryReview={text,shown,selected};
+  $('custom-glossary-status').textContent='有 '+pending.size+' 個新詞尚未核對。未勾選的詞不會用於翻譯。'+(pending.size>shown.size?'先顯示前 '+shown.size+' 個。':'');
+  const rows=[];
+  for(const [key,value] of shown){
+   const item=document.createElement('li'),label=document.createElement('label'),box=document.createElement('input');
+   box.type='checkbox';box.checked=false;label.append(box,document.createTextNode(' '+key+' = '+value));item.append(label);rows.push(item);
+   box.addEventListener('change',event=>{
+    if(!event.isTrusted||customGlossaryReview?.shown!==shown)return;
+    if(box.checked)selected.set(key,value);else selected.delete(key);
+    $('custom-glossary-approve').disabled=!selected.size;
+   });
+  }
+  $('custom-glossary-pairs').replaceChildren(...rows);
+  $('custom-glossary-review').hidden=false;
+ }catch{}
+}
 async function saveManualGlossary(){
- if(fullSopOffline||memoryPending||!memoryOption.checkbox.checked)return;
  const terms=$('terms').value,preset=$('profile').value;
  try{
-  if(terms.length>100_000||parseGlossary(terms).size>2000)throw Error('bounds');
-  await vettedMemory.save({glossary:JSON.stringify({terms,preset})});queueFolderBackup();
-  $('memory-status').textContent='自訂術語已在本機保存。';
- }catch{$('memory-status').textContent='自訂術語這次仍可用，但無法確認已在本機保存。';}
+  if(terms.length>100_000||parseGlossaryInput(terms).size>2000)throw Error('bounds');
+  localCache.clear();
+  if(fullSopOffline||memoryPending||!memoryOption.checkbox.checked)return;
+  await vettedMemory.save({glossary:JSON.stringify({terms,preset,approvedCustom:[...approvedCustomTerms]})});queueFolderBackup();
+  $('memory-status').textContent='自訂術語已在本機保存。未核對的詞仍是草稿。';
+ }catch{$('memory-status').textContent='自訂術語無法確認已保存；未核對的詞不會用於翻譯。';}
 }
-$('terms').addEventListener('change',saveManualGlossary);
+$('terms').addEventListener('input',invalidateCustomGlossaryReview);
+$('terms').addEventListener('change',()=>{refreshCustomGlossaryReview();void saveManualGlossary();});
+$('custom-glossary-approve').onclick=async event=>{
+ if(!event.isTrusted||loading||running||memoryPending)return;
+ const review=customGlossaryReview;
+ if(!review||review.text!==$('terms').value||![...review.selected].length){refreshCustomGlossaryReview();return;}
+ const next=confirmSelectedCustomPairs(parseGlossaryInput(review.text),review.shown,review.selected,approvedCustomTerms);
+ if(!next){refreshCustomGlossaryReview();return;}
+ const count=review.selected.size;
+ approvedCustomTerms=next;localCache.clear();refreshCustomGlossaryReview();
+ await saveManualGlossary();
+ $('memory-status').textContent='已確認 '+count+' 個自訂術語；其餘未核對的詞不會用於翻譯。';
+};
 $('memory-export').onclick=()=>{if(fullSopOffline)return;if(corrections.length)save(new Blob([serializeCorrections(corrections)],{type:'application/json;charset=utf-8'}),'翻譯翻譯_私有修正記憶.json');};
 $('memory-md').onclick=()=>{if(fullSopOffline)return;if(corrections.length)save(new Blob([correctionsMarkdown(corrections)],{type:'text/markdown;charset=utf-8'}),'翻譯翻譯_私有修正清單.md');};
 $('memory-import').onchange=async e=>{
@@ -543,22 +591,24 @@ $('memory-import').onchange=async e=>{
   if(f.size>2_000_000)throw Error('修正檔太大。');
   const raw=await f.text(),before=corrections.length;
   if(JSON.parse(raw)?.schema===contextualPackSchema){
+   const semanticPack=JSON.parse(raw).entries?.some(x=>x.association?.version===3)===true;
    const snapshot=corrections;
    const additions=await admitContextualReviewPack({raw,existing:snapshot,confirm:info=>window.confirm('這份本機審核批次包含 '+info.documents+' 份原檔、'+info.count+' 筆譯文（新增 '+info.newCount+' 筆）。批次指紋 '+info.batchSha.slice(0,12)+'。只在信任並確認整批來源與譯文時匯入；不會上傳，僅能在相同原檔及原位置使用。是否匯入？')});
    if(!additions||corrections!==snapshot){$('memory-status').textContent='批次未匯入：手冊、核對指紋、重複欄位或現有資料有差異，或已取消。';return;}
    const saved=await saveCorrections(mergeCorrections(snapshot,additions));
-   $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆本機已審核原位譯文。請重開相同原檔核對。'+(saved?'':' 未保存到瀏覽器；需要可匯出。');return;
+   $('memory-status').textContent='已新增 '+(corrections.length-before)+(semanticPack?' 筆已審核本機譯文。請重開相同原檔核對；原位須另驗。':' 筆本機已審核原位譯文。請重開相同原檔核對。')+(saved?'':' 未保存到瀏覽器；需要可匯出。');return;
   }
   // An exported/legacy correction JSON may contain contextual stored rows.
   // Treat it as a transport file, never as prior approval on this origin.
   const list=readCorrections(raw,{contextual:'transport-only'});
-  const contextual=list.filter(x=>x.association?.version===2);
+  const contextual=list.filter(x=>[2,3].includes(x.association?.version));
   if(contextual.length){
-   const snapshot=corrections,ordinary=list.filter(x=>x.association?.version!==2),merged=mergeCorrections(snapshot,ordinary);
-   const additions=await reconfirmStoredContextualRows({entries:contextual,existing:merged,confirm:info=>window.confirm('此備份含 '+info.documents+' 份原檔、'+info.count+' 筆原位譯文（含其他修正 '+ordinary.length+' 筆）。批次指紋 '+info.batchSha.slice(0,12)+'。只在信任並已核對整份本機資料時匯入；不會上傳。是否匯入？')});
+   const semanticPack=contextual.some(x=>x.association?.version===3);
+   const snapshot=corrections,ordinary=list.filter(x=>![2,3].includes(x.association?.version)),merged=mergeCorrections(snapshot,ordinary);
+   const additions=await reconfirmStoredContextualRows({entries:contextual,existing:merged,confirm:info=>window.confirm('此備份含 '+info.documents+' 份原檔、'+info.count+(semanticPack?' 筆已審核譯文（含其他修正 ':' 筆原位譯文（含其他修正 ')+ordinary.length+' 筆）。批次指紋 '+info.batchSha.slice(0,12)+'。只在信任並已核對整份本機資料時匯入；不會上傳。是否匯入？')});
    if(!additions||corrections!==snapshot){$('memory-status').textContent='批次未匯入：核對指紋、重複欄位或現有資料有差異，或已取消。';return;}
    const saved=await saveCorrections(mergeCorrections(merged,additions));
-   $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆本機修正；已確認原位批次。'+(saved?'':' 未保存到瀏覽器。');return;
+   $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆本機修正；'+(semanticPack?'已確認審核批次；原位須另驗。':'已確認原位批次。')+(saved?'':' 未保存到瀏覽器。');return;
   }
   const slots=list.filter(x=>x.association).length;
   if(slots&&!window.confirm('這個本機檔案含 '+slots+' 筆原文件位置修正。只有在你信任並已核對這份修正檔時才匯入；不會上傳。是否匯入？'))return;
@@ -618,7 +668,8 @@ function refreshDocumentCatalog(j){
 const lexicalResolutionKey=Symbol('document-scoped-terms');
 const termsFor=(j,stamp=activeGlossary(j))=>{
  const resolution=resolveScopedLexicalTerms({
-  defaults:parseGlossary(defaultTerms(j.profile)),current:parseGlossary(stamp),
+  defaults:parseGlossary(defaultTerms(j.profile)),current:parseGlossaryInput(stamp),
+  approvedCurrent:approvedCustomTerms,catalogueValidated:true,reviewedValidated:true,
   catalogue:j.docConsumables,reviewed:j.reviewedTerms,
   reviewedAuthoritative:!!verifiedPublicSource(j.doc?.fileDigest),
  });
@@ -922,7 +973,7 @@ $('folder-backup-restore').onclick=async()=>{
      const selected=selectBackupRestore(inventory,current,{acknowledged:acknowledge.checked,keys:picks.filter(x=>x.box.checked).map(x=>x.key),includeTerms:termsBox?.checked});
      let contextualRestore=null;
      if(selected.terms&&memoryOption.checkbox.checked&&hasContextualStoredRows(selected.terms.data?.corrections)){
-      const entries=readCorrections(selected.terms.data.corrections,{contextual:'transport-only'}),contextual=entries.filter(x=>x.association?.version===2),ordinary=entries.filter(x=>x.association?.version!==2);
+      const entries=readCorrections(selected.terms.data.corrections,{contextual:'transport-only'}),contextual=entries.filter(x=>[2,3].includes(x.association?.version)),ordinary=entries.filter(x=>![2,3].includes(x.association?.version));
       contextualRestore=await authorizeContextualFolderRestore(selected.terms,{entries:contextual,ordinary,serialize:serializeCorrections,
        confirm:info=>window.confirm('資料夾備份含 '+info.documents+' 份原檔、'+info.count+' 筆原位譯文。批次指紋 '+info.batchSha.slice(0,12)+'。請確認信任這整批原位譯文；不會上傳。是否還原？')});
       if(!contextualRestore){folderStatus('原位譯文批次未核准，這次沒有還原任何項目。');return;}
@@ -1012,7 +1063,9 @@ function setButtons(){
   $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
   $('pdf-compare-open').disabled=loading||!previewReadyCount(current);
   if(compareJob===current)syncPdfPreviewOptions(current);
-  $('save').disabled=loading||!finished(current)||awaitingImages(current);$('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
+  $('save').disabled=loading||!finished(current)||awaitingImages(current);
+  prepareSelectedReadyNativeSave();
+  $('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
   $('file').disabled=memoryPending||loading||!!running||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
   $('ocr').hidden=__LITE__;
@@ -1030,6 +1083,10 @@ function setButtons(){
   refreshConsentedExcerpts();
   refreshOrdinaryEquipment();
 }
+function prepareSelectedReadyNativeSave(){
+  if(!$('save').disabled&&!fullSopOffline&&!cancelled&&document.visibilityState==='visible'&&readyDocument(current))current.doc?.prepareReadyNativeSave?.();
+}
+document.addEventListener('visibilitychange',prepareSelectedReadyNativeSave);
 function showQueue(){
   const body=$('queue');const buttons=[];
   for(const j of jobs){
@@ -1056,7 +1113,7 @@ function showQueue(){
 }
 function card(s,j=null){
   const el=document.createElement('section');
-  el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
+  el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.semanticOnly?.some(Boolean)?'<small>已有中文 '+s.semanticOnly.filter(Boolean).length+' 段，原位待核對。</small>':'')+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
   const liveTerms=j?.doc?termsFor(j):null;
   const conflictRows=s.lines.map((line,i)=>s.retainedCatalogConflicts?.[i]??(liveTerms?sourceConflictFor(line,j.docConsumables,liveTerms):null));
   const conflicts=[...new Set(conflictRows.filter(Boolean))];
@@ -1411,7 +1468,8 @@ async function renderComparisonPage({preserveVisible=false}={}){
     const kept=j.keptOriginalByPage?.[p-1]??0;
     const overflow=(pdf.overflow??[]).filter(x=>x.page===p).length;
     const pending=Math.max(kept,overflow);
-    const caveat='自動翻譯預覽。'+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
+    const semanticPending=j.sections[p-1]?.semanticOnly?.filter(Boolean).length??0;
+    const caveat='自動翻譯預覽。'+(semanticPending?'第 '+p+' 頁 '+semanticPending+' 段已有中文，原位待核對。':'')+(pending>semanticPending?'另有至少 '+(pending-semanticPending)+' 段保留英文，尚未校對。':'');
     stage.dataset.imagesReady=String(imagesReady);
     const hasInPlaceImageText=(pdf.layout??[]).some(x=>x.page===p&&(x.state==='image-text-replaced'||x.kind==='verified-rotated-raster'));
     if(hasReviewedRaster){
@@ -1470,7 +1528,7 @@ function save(blob,name){
 function translatedName(f,stem){return workspaceName(f.name).replace(/\.[^.]+$/u,'')+stem;}
 $('profile').addEventListener('change',()=>{
   if($('terms').value!==defaultTerms(lastPreset)&&!confirm('切換會用新預設取代目前術語表。確定？')){$('profile').value=lastPreset;return;}
-  lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);void saveManualGlossary();
+  lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);refreshCustomGlossaryReview();void saveManualGlossary();
 });
 let engineBoot=null;
 async function ensureEngine(){
@@ -1644,11 +1702,13 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
         const draft=await readPrintedConflict(u.text,j.docConsumables,restoreTerms,x=>translateOnDemand(x),restoredContext);
         receipt[i].result[k]=draft.text;(receipt[i].unresolved??=receipt[i].lines.map(()=>false))[k]=Boolean(draft.untranslated);
         receipt[i].review=true;receipt[i].caution ||= draft.caution;delete receipt[i].retainedCatalogConflicts;provePublicResult=null;j.publicResultRevision=undefined;j.sourceConflictReconciled ||= !draft.untranslated;
-        if(draft.untranslated){j.incomplete=(j.incomplete??0)+1;keepOriginal();}
+        if(receipt[i].semanticOnly?.[k]){keepSemanticReadingOnly(u);keepOriginal();}
+        else if(draft.untranslated){j.incomplete=(j.incomplete??0)+1;keepOriginal();}
         else if(draft.caution&&!draft.verifiedProcedure){j.protected=(j.protected??0)+1;keepOriginal();}
         else if(proposeNativePaperSafetyLabel(u,draft.text,{nativePdf:Boolean(j.doc.renderComparison)}))j.paperSafetyProvisional=true;
         else u.put(draft.text);
       }
+      else if(receipt[i].semanticOnly?.[k]){keepSemanticReadingOnly(u);receipt[i].review=true;keepOriginal();}
       else if(receipt[i].unresolved?.[k]){j.incomplete=(j.incomplete??0)+1;keepOriginal();}
       else if(proposeNativePaperSafetyLabel(u,receipt[i].result[k],{nativePdf:Boolean(j.doc.renderComparison)})){
         receipt[i].caution=true;j.paperSafetyProvisional=true;
@@ -1880,7 +1940,21 @@ if(fullSopReceiver&&window.parent!==window&&fullSopParent(window.parent,location
      {shouldStop:()=>ended,allocateTarget:hostNativeReproof?allocateTarget:null,nativeScopedPreview:!__LITE__});
     if(ended)return;
     performance.mark('sop-page-focus:paint-settled');
-    if(!frame?.pdf?.nativeRegion?.placements?.length){send('unavailable');return;}
+    if(!frame?.pdf?.nativeRegion?.placements?.length){
+     const semanticPending=entry.semanticOnly?.filter(Boolean).length??0;
+     if(!semanticPending){send('unavailable');return;}
+     // Semantic-only reading has no native or generic paint authority. If
+     // no independent native placement is available, return the actual
+     // original page with an explicit pending-visual result, not a false
+     // completed translation or an unavailable page.
+     const cs=[allocateTarget(),allocateTarget()];try{
+      if(!await job.doc.renderComparison(page,cs,file)||ended){send('unavailable');return;}
+      const blob=await new Promise(resolve=>cs[1].toBlob(resolve,'image/png'));
+      if(!blob?.size||ended){send('unavailable');return;}
+      const contextualProof=contextualNativeSummary(job,page,null);
+      send('preview',{blob,incomplete:true,semanticOnlyCount:semanticPending,note:'已有中文 '+semanticPending+' 段，原位待核對。',...(contextualProof?{contextualProof}:{})});return;
+     }finally{for(const canvas of cs)canvas.width=canvas.height=0;}
+    }
     performance.mark('sop-page-focus:encoder-invoked');
     const surface=frame.canvases[1];
     const blob=hostNativeReproof&&typeof surface.convertToBlob==='function'?await surface.convertToBlob({type:'image/png'}):
@@ -2095,7 +2169,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           await resolveReviewedSourcePage({entries:privateEntriesFor(j),doc:j.doc,section:s,scope:exactScope,terms,options:renderContext,
            overridden:u=>Boolean(catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]))||
             findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null}):null;
-        async function resolveDraft(u,lane){
+        async function resolveDraft(u,lane,skipPrivate=false){
           const conflict=sourceConflictFor(u.text,catalog,terms);
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
           if(!conflict&&feed?.verifiedProcedure)return {u,a:feed,remembered:null,builtinText:null,autoHit:null};
@@ -2129,9 +2203,10 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           // draft may cross the source-only text cache or automatic memory.
           if(typedField)return {u,a:typedField.draft,remembered:typedField.manual?remembered:null,builtinText:null,autoHit:null};
           const lexicalLabel=conflict?null:exactVerifiedEquipmentLabel(u.text,terms,renderContext.nativePageLines);
-          const privateReading=conflict||abrasiveBath||nativeObjective||remembered!==null?null:privateRows?.get(u);
-          if(privateReading!==null&&privateReading!==undefined)return {u,a:{text:privateReading,caution:preserveInstruction(u.text),
-           review:false,verifiedProcedure:true,privateReviewedSlot:true,pageBoundRecovery:true},remembered:null,builtinText:null,autoHit:null};
+          const privateReading=skipPrivate||conflict||abrasiveBath||nativeObjective||remembered!==null?null:privateRows?.get(u);
+          const semanticBinding=privateReading!==null&&privateReading!==undefined?reviewedSemanticOnlyBinding(u):null;
+          if(privateReading!==null&&privateReading!==undefined&&(!semanticBinding||canonicalMiraWipeReading(u.text,privateReading)===privateReading))return {u,a:{text:privateReading,caution:preserveInstruction(u.text),
+           review:!!semanticBinding,verifiedProcedure:true,privateReviewedSlot:true,pageBoundRecovery:true,...(semanticBinding?{semanticOnly:true,semanticBinding}:{})},remembered:null,builtinText:null,autoHit:null};
           const builtInDraft=conflict||lexicalLabel?null:canonicalMiraWipeReading(u.text,builtIn.get(u)??null);
           const builtinText=acceptsApprovedEtchText(u.text,builtInDraft)&&acceptsApprovedBrandText(u.text,builtInDraft)?builtInDraft:null;
           const autoHit=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null||!memoryOption.checkbox.checked?null:
@@ -2173,7 +2248,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const result=await runOrderedInference(input,({index,u},lane)=>plans[index].resolveDraft(u,lane),{parallel:canPair(first),signal});
         let offset=0;
         for(const [i,plan] of plans.entries()){
-          reusesAhead.set(first+i,{drafts:result.slice(offset,offset+plan.units.length),revision:plan.revision,guarded:count>1});
+          const drafts=await enforceSemanticDraftAtomicity(result.slice(offset,offset+plan.units.length),d=>plan.resolveDraft(d.u,0,true));
+          reusesAhead.set(first+i,{drafts,revision:plan.revision,guarded:count>1});
           offset+=plan.units.length;
         }
       }
@@ -2181,7 +2257,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const warmDoc=j.doc,warmEpoch=nativeSelectionEpoch;
         const stopNativeBodyWarm=!focus&&!one&&i===0?scheduleNativeWorkerBodyWarm({
-         renew:warmDoc.prepareReadyNativeSave,
+         renew:warmDoc.prepareBodyNativeSave,
          isActive:()=>running===j&&current===j&&j.doc===warmDoc&&nativeSelectionEpoch===warmEpoch&&
           document.visibilityState==='visible'&&!cancelled&&!j.previewWasOpened,
          signal,
@@ -2189,7 +2265,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         try{
         refreshDocumentCatalog(j);
         const terms=termsFor(j,stamp);
-        const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];let keptOriginal=0;
+        const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],semanticOnly=[],hints=[];let keptOriginal=0;
         const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)?j.pageReuse:null;
         const cached=partial?.body[i];
         if(cached&&cached.label===s.label&&cached.result?.length===s.units.length){
@@ -2207,7 +2283,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
            const draft=await readPrintedConflict(u.text,j.docConsumables,terms,x=>translateOnDemand(x,signal),context);
            revisedResults[k]=draft.text;revisedUnresolved[k]=Boolean(draft.untranslated);
-           if(draft.untranslated){j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
+           if(cached.semanticOnly?.[k]){keepSemanticReadingOnly(u);keptOriginal++;}
+           else if(draft.untranslated){j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
            else if(draft.caution&&!draft.verifiedProcedure){j.protected=(j.protected??0)+1;keptOriginal++;}
            else if(proposeNativePaperSafetyLabel(u,draft.text,{nativePdf:Boolean(j.doc.renderComparison)}))j.paperSafetyProvisional=true;
            else u.put(draft.text);
@@ -2215,7 +2292,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           revisedResults[k]=result;
           if(relation!==null||foreignHome)revisedUnresolved[k]=false;
-          if(typeof result!=='string'||revisedUnresolved[k]){
+          if(cached.semanticOnly?.[k]){keepSemanticReadingOnly(u);keptOriginal++;}
+          else if(typeof result!=='string'||revisedUnresolved[k]){
            j.incomplete=(j.incomplete??0)+1;keptOriginal++;
           }else if(proposeNativePaperSafetyLabel(u,result,{nativePdf:Boolean(j.doc.renderComparison)})){
            j.paperSafetyProvisional=true;
@@ -2269,7 +2347,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             hints.push(...pendingTermHints(memoryScopeFor(j),u.text,terms));
             if(a.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:a.issue??'whole-sentence-unverified',source:u.text});
           }
-          if(a.untranslated){j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
+          if(a.semanticOnly){keepSemanticReadingOnly(u);keptOriginal++;}
+          else if(a.untranslated){j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
           else if(proposeNativePaperSafetyLabel(u,a.text,{nativePdf:Boolean(j.doc.renderComparison)})){
            j.paperSafetyProvisional=true; // Physical proof is separate; no automatic proposal.
           }
@@ -2282,7 +2361,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             offerAutomaticProposal(j.autoProposals??=newAutomaticProposals(),{scope:j.automaticScope,page:i,unit:lines.length,source:u.text,translation:a.text});
           }
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
-          unresolved.push(Boolean(a.untranslated));
+          unresolved.push(Boolean(a.untranslated));semanticOnly.push(Boolean(a.semanticOnly));
           if(!speculative&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         if(!focus&&exactPrivateSlotsFor(j)){
@@ -2294,7 +2373,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         recordLearning(j,i+1,hints);
         const isScan=j.doc.scannedPages?.includes(s.p);
         (j.keptOriginalByPage??=[])[i]=keptOriginal;
-        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};
+        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{}),...(semanticOnly.some(Boolean)?{semanticOnly}:{})};
         if(focus)return entry;
         j.sections.push(entry);
         if(current===j){
@@ -2331,6 +2410,9 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
  const stopped=()=>ocr.signal.aborted||shouldStop();
  const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
  const recognize=(c,mode)=>ocr.recognize(lane,c,mode);
+ // The exact worker that will recognize this raster may boot concurrently
+ // with the first confirmed image render. No speculative additional lane.
+ recognize.prepare=()=>ocr.prepare(lane);
  const deliver=(page,record)=>{if(!stopped())return consume(page,record);};
  const observe=(stage,page,crop=0,total=0,pixels=0)=>{
   if(!stopped()&&current===job)$('progress').dataset['ocrPhase'+lane]=JSON.stringify([stage,page,crop,total,pixels,Math.floor(performance.now())]);
@@ -2499,7 +2581,7 @@ $('workspace-open').onchange=async e=>{
   try{
     const state=await readWorkspace(f);
     jobs=[];current=null;localCache.clear();
-    $('profile').value=lastPreset=state.preset;$('terms').value=state.glossary;
+    $('profile').value=lastPreset=state.preset;$('terms').value=state.glossary;refreshCustomGlossaryReview();
     let primed=0;
     for(const j of state.jobs){
       const restored=await addOne(j.file,j.sections,j.glossary,j.imageSections,j.imageGlossary,j.repairs);

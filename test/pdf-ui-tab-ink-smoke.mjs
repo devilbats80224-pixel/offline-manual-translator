@@ -21,7 +21,27 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
 try{
  const ctx=await browser.newContext({offline:true}),p=await ctx.newPage();
  await p.goto(pathToFileURL(resolve(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
- await p.locator('#terms').evaluate((e,value)=>{e.value+='\n'+value;e.dispatchEvent(new Event('input',{bubbles:true}));},source+' = '+zh);
+ // Use the actual reviewed glossary UI, not programmatic injection of
+ // an unapproved pair. The visual/translation acceptance below is unchanged.
+ await p.locator('#reference-tools > summary').click();
+ await p.getByText('進階：指定現場術語',{exact:true}).click();
+ await p.waitForFunction(()=>!document.querySelector('#memory-enabled').disabled,null,{timeout:10000});
+ const field=p.locator('#terms'),baseGlossary=await field.inputValue();
+ await field.fill(baseGlossary+'\n'+source+' = '+zh+'\npump assembly = 舞蹈社');
+ await field.press('Tab');
+ const review=p.locator('#custom-glossary-review');
+ const box=review.getByRole('checkbox',{name:new RegExp(source+' = '+zh,'iu')});
+ const unrelated=review.getByRole('checkbox',{name:'pump assembly = 舞蹈社'});
+ assert.equal(await box.isChecked(),false,'new UI glossary candidate must be dormant by default');
+ assert.equal(await unrelated.isChecked(),false,'unreviewed unrelated meaning remains dormant');
+ assert.equal(await p.locator('#custom-glossary-approve').isDisabled(),true);
+ await unrelated.evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change',{bubbles:true}));el.checked=false;});
+ assert.equal(await p.locator('#custom-glossary-approve').isDisabled(),true,'untrusted synthetic selection must not confer approval');
+ await box.check();
+ await p.locator('#custom-glossary-approve').click();
+ await p.waitForFunction(()=>document.querySelector('#memory-status').textContent.includes('已確認 1 個自訂術語'),null,{timeout:10000});
+ assert.equal(await unrelated.isChecked(),false,'the unrelated pasted candidate was not selected or approved');
+ assert.equal(await p.locator('#custom-glossary-approve').isDisabled(),true);
  await p.locator('#file').setInputFiles({name:'synthetic-tab.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())});
  await p.waitForFunction(()=>{const s=document.querySelector('#pdf-compare-stage');return s.dataset.ready==='true'&&s.dataset.imagesReady==='true';},null,{timeout:90000});
  const output=await p.locator('#results [data-side=translation]').textContent();

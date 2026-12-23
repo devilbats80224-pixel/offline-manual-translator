@@ -39,6 +39,7 @@ export function readPublisherPrepRelation(t,ctx){
   // their original named location; preserve extra wipes and IPA dampening.
   const material=m[6]?'使用'+(m[4]?'額外的':'')+(m[5]?' IPA 沾濕的 ':' ') +m[6]+' 高纖無塵布，':'';
   const group=m[1].toLowerCase();
+  if(group==='spare parts'&&/^LAM 9600 Metal ETCH chamber$/iu.test(loc)&&/^into$/iu.test(m[2])&&m[4]&&m[5]&&m[6])return '所有要放回 '+loc.match(/^LAM 9600/iu)[0]+' 金屬蝕刻腔室的備用零件，務必另外使用以 IPA 沾濕的 '+m[6]+' 高纖無塵布擦拭'+fig+'。';
   if(group==='o-ring grooves, pump ports, slit valves and spare parts')return '務必'+material+'擦拭 '+name+' 內所有 O-ring 溝槽、抽氣口及狹縫閥，以及所有放回 Chamber 的備用零件'+fig+'。';
   if(group==='parts, o-rings and o-ring grooves')return '務必'+material+'擦拭放回 '+name+' 內的所有零件及 O-ring，並擦拭所有 O-ring 溝槽'+fig+'。';
   return '務必'+material+'擦拭所有放回 '+name+(/^on$/iu.test(m[2])?' 的':' 內的')+parts+fig+'。';

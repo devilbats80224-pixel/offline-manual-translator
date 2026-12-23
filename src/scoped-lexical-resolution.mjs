@@ -1,11 +1,17 @@
+import {domainCandidateIndex,markDomainCandidateIndex} from './domain-candidate-admission.mjs';
 import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {equivalentVerifiedConsumableRole} from './consumable-role-equivalence.mjs';
 import {verifiedLexicalLabels} from './verified-equipment-lexical-labels.mjs';
 const fixed=new Set(verifiedLexicalLabels.filter(row=>!row[2].endsWith('-context')).map(row=>row[0]));
 const carrier=new Set(['wafer cassette','wafer cassettes','cassette','cassettes']);
 const equivalent=(key,a,b)=>a===b||carrier.has(key)&&[a,b].every(x=>/^(?:晶圓匣|晶圓盒)$/u.test(x));
-export const scopedLexicalRevision='scoped-lexical-precedence-v3';
-export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,reviewedAuthoritative=true}){
+export const scopedLexicalRevision='scoped-lexical-precedence-v5';
+export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,reviewedAuthoritative=true,approvedCurrent=new Map(),catalogueValidated=false,reviewedValidated=false}){
+ defaults=domainCandidateIndex(defaults);
+ const approved=new Map([...current].filter(([k,v])=>defaults.get(k)===v||approvedCurrent.get(k)===v));
+ current=domainCandidateIndex(current,{approved});
+ catalogue=domainCandidateIndex(catalogue,{approved:catalogueValidated?undefined:new Map()});
+ reviewed=domainCandidateIndex(reviewed,{approved:reviewedValidated?undefined:new Map()});
  const terms=new Map(current);
  const conflicts=new Set(),canonicalConsumableKeys=new Set();
  const contextKeys=[...new Set([...(catalogue?.keys()??[]),...(reviewed?.keys()??[])])];
@@ -24,7 +30,7 @@ export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,r
  }
  Object.defineProperty(terms,'userKeys',{value:userKeys});
  Object.defineProperty(terms,'canonicalConsumableKeys',{value:canonicalConsumableKeys});
- return {terms,conflicts,userKeys};
+ return {terms:markDomainCandidateIndex(terms),conflicts,userKeys};
 }
 const escaped=s=>s.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&');
 export function scopedLexicalConflict(source,resolution){

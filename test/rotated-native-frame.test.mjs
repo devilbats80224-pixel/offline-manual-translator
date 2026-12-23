@@ -120,3 +120,17 @@ test('rotated generic stamp crops only proven white edge away from exact native 
  assert.deepEqual(displayProtectedRect([313.98,46.5,336,145],pv),[120,842,398,913]);
  assert.deepEqual(displayRectPdfBounds([125,786,393,842],pv),[786/2.7,125/2.7,842/2.7,393/2.7]);
 });
+
+test('a prior whitespace-only op on another baseline is not a duplicate substantive source',()=>{
+ const o={...ops,moveText:5,setCharSpacing:6,setWordSpacing:7,setFont:8};
+ const s='cleaning',transform=[0,18,-18,0,299.52,59.4],items=[{str:s,dir:'ltr',transform,width:67.1076}],viewport={width:1584,height:1224,scale:2,transform:[0,2,2,0,0,0],convertToPdfPoint:(x,y)=>[y/2,x/2],convertToViewportPoint:(x,y)=>[y*2,x*2]};
+ const chars=x=>Array.from(x,unicode=>({unicode}));
+ // Exact public diagnostic: previous blank at old line, then Td(-3.78,-1.2)
+ // brings one real source glyph operation onto the uniquely attested line.
+ const list={fnArray:[1,6,7,2,3,6,5,3,6,7,5,3,4],argsArray:[[],[0],[0],[[0,18,-18,0,277.92,127.44]],[chars(' ')],[0],[-3.78,-1.2],[chars(' cleaning')],[0],[0],[.507,-1.2],[chars('half of ')],[]]};
+ const frame=rotatedNativeFrame(s,items,list,o,viewport,90);assert.equal(frame?.only,7);assert.equal(frame?.group,undefined);assert.equal(frame?.stateBound,true);
+ // A true extra exact glyph op remains an independent duplicate, even if on a different baseline.
+ const duplicate={fnArray:[...list.fnArray,1,2,3,4],argsArray:[...list.argsArray,[],[[0,18,-18,0,340,80]],[chars(s)],[]]};assert.equal(rotatedNativeFrame(s,items,duplicate,o,viewport,90),null);
+ // A real two-substantive-op competing sequence cannot disappear with whitespace trimming.
+ const realGroup={fnArray:[...list.fnArray,1,2,3,6,3,4],argsArray:[...list.argsArray,[],[[0,18,-18,0,340,80]],[chars('clean')],[0],[chars('ing')],[]]};assert.equal(rotatedNativeFrame(s,items,realGroup,o,viewport,90),null);
+});

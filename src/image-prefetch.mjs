@@ -97,7 +97,7 @@ export function createDocumentOCRSession(open,upstream){
    Promise.resolve(task).then(v=>finish(resolve,v),e=>finish(reject,e));
   });
  };
- return {signal,close,async recognize(lane,canvas,mode){
+ function slotFor(lane){
   if(signal.aborted)throw stopped();
   if(lane!==0&&lane!==1)throw new Error('不支援的圖片辨識工作編號');
   let slot=lanes.get(lane);
@@ -113,6 +113,12 @@ export function createDocumentOCRSession(open,upstream){
     return worker;
    });
   }
+  return slot;
+ }
+ return {signal,close,
+  async prepare(lane){await awaitActive(slotFor(lane).boot);},
+  async recognize(lane,canvas,mode){
+  const slot=slotFor(lane);
   if(slot.busy)throw new Error('同一圖片辨識工作不能同時處理兩個區域');
   slot.busy=true;
   try{

@@ -18,7 +18,20 @@ export function createNativeWorkerSelectionTracker(changed){
  };
 }
 
-// One opportunity while the first eligible body page is actually in flight.
+// Per opened document only. The actual ready event has its own opportunity
+// even if the first body page previously used both bounded offers.
+export function createNativeSaveWarmOffers(prepare){
+ let bodyOffered=0,readyOffered=false;
+ const offer=()=>typeof prepare==='function'&&prepare(true)===true;
+ return Object.freeze({
+  body(){if(bodyOffered>=2)return false;bodyOffered++;return offer();},
+  ready(){if(readyOffered)return false;readyOffered=offer();return readyOffered;}
+ });
+}
+
+// Two bounded opportunities, only while the first eligible body is actually
+// in flight. The 16-second gap is longer than the existing 15-second idle
+// lease; no duplicate active Worker or indefinitely renewed process.
 export function scheduleNativeWorkerBodyWarm({renew,isActive,signal,schedule=setTimeout,cancel=clearTimeout}={}){
  if(typeof renew!=='function'||typeof isActive!=='function'||signal?.aborted||!isActive())return ()=>{};
  let stopped=false,timer;
@@ -26,10 +39,16 @@ export function scheduleNativeWorkerBodyWarm({renew,isActive,signal,schedule=set
   if(stopped)return;
   stopped=true;cancel(timer);signal?.removeEventListener('abort',stop);
  };
+ const active=()=>!stopped&&!signal?.aborted&&isActive();
  timer=schedule(()=>{
-  if(stopped)return;
-  stop();
-  if(!signal?.aborted&&isActive())renew();
+  if(!active()){stop();return;}
+  renew();
+  if(!active()){stop();return;}
+  timer=schedule(()=>{
+   const run=active();
+   stop();
+   if(run)renew();
+  },16000);
  },8000);
  signal?.addEventListener('abort',stop,{once:true});
  return stop;

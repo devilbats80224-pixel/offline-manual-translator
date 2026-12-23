@@ -1,10 +1,11 @@
-import {contextualSlotBinding,contextualPageDigest,verifyContextualSlot} from './private-contextual-reviewed-batch.mjs';
+import {contextualSlotBinding,contextualPageDigest,verifyContextualSlot,isContextualAssociation} from './private-contextual-reviewed-batch.mjs';
 import {renderText} from './core.mjs';
 import {readComparisonFigureCaption} from './supply-labels.mjs';
 import {readMaintenanceHeading} from './maintenance-headings.mjs';
 
 const tag=/^[a-f0-9]{64}$/u;
-const matchedContextual=new WeakMap(),activeNativeContextual=new WeakMap();
+const matchedContextual=new WeakMap(),activeNativeContextual=new WeakMap(),reviewedSemanticOnly=new WeakMap();
+export function reviewedSemanticOnlyBinding(unit){const b=reviewedSemanticOnly.get(unit);return b?structuredClone(b):null;}
 export function markReviewedContextualNative(unit,translation){
  activeNativeContextual.delete(unit);const match=matchedContextual.get(unit);
  if(match&&match.entry.translation===translation&&unit.tr===translation)activeNativeContextual.set(unit,match);
@@ -20,7 +21,7 @@ const signature=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('S
 const own=(o,k)=>Object.hasOwn(o,k);
 const keys=['version','state','edition','page','rotation','role','unitSha','approvalSha','boxes','neighbors'];
 export const sourceSlotBinding=(value,scope)=>{
- if(value?.version===2)return contextualSlotBinding(value,scope);
+ if(isContextualAssociation(value))return contextualSlotBinding(value,scope);
  if(!value||Object.keys(value).length!==keys.length||!keys.every(k=>own(value,k)))return null;
  const {version,state,edition,page,rotation,role,unitSha,approvalSha,boxes,neighbors}=value;
  if(version!==1||state!=='owner-approved'||![edition,unitSha,approvalSha].every(x=>typeof x==='string'&&tag.test(x))||
@@ -49,14 +50,16 @@ async function canonicalReading(row,source,terms,options){
 // No model, source download, implicit admission or weaker text-only route.
 export async function resolveReviewedSourcePage({entries,doc,section,scope,terms,options,overridden=()=>false}={}){
  const out=new Map();
+ for(const u of section?.units??[])reviewedSemanticOnly.delete(u);
  if(!Array.isArray(entries)||entries.length>500||!tag.test(doc?.fileDigest??'')||!Array.isArray(doc.sections)||
-  section?.view?.rotation!==0||!Number.isSafeInteger(section?.p)||doc.sections[section.p-1]!==section||
+  ![0,90,180,270].includes(section?.view?.rotation)||!Number.isSafeInteger(section?.p)||doc.sections[section.p-1]!==section||
   !section.units?.length||!globalThis.crypto?.subtle)return out;
  const eligible=entries.filter(e=>e?.scope===scope&&e.association?.edition===doc.fileDigest&&e.association.page===section.p);
  if(!eligible.length)return out;
  const table=new Map();
- const contextual=eligible.some(e=>e.association?.version===2);
- const pageSha=contextual?await contextualPageDigest(section):null;
+ const versions=[...new Set(eligible.filter(e=>isContextualAssociation(e.association)).map(e=>e.association.version))];
+ const pageShas=new Map(await Promise.all(versions.map(async v=>[v,await contextualPageDigest(section,v)])));
+ const semanticGroups=new Map(),groupCandidates=[];
  for(const entry of eligible){
   const bind=sourceSlotBinding(entry.association,entry.scope);
   if(!bind||bind.rotation!==section.view.rotation||typeof entry.source!=='string'||!entry.source||entry.source.length>1400||typeof entry.translation!=='string'||entry.translation.length>2200)continue;
@@ -67,22 +70,26 @@ export async function resolveReviewedSourcePage({entries,doc,section,scope,terms
   matches.set(unit.text,(matches.get(unit.text)??0)+1);
  for(const [i,u] of section.units.entries()){
   const choices=table.get(u.text);
-  if(choices?.length!==1||overridden(u)||!Array.isArray(u.boxes)||u.boxes.some(b=>b.noOverlay))continue;
+  if(choices?.length!==1||overridden(u)||!Array.isArray(u.boxes))continue;
   const [[entry,bind]]=choices;
-  if(bind.version===2?section.units.filter(v=>v.text===u.text).length!==1:matches.get(u.text)!==1)continue;
+  if(bind.version!==3&&u.boxes.some(b=>b.noOverlay))continue;
+  if(isContextualAssociation(bind)?section.units.filter(v=>v.text===u.text).length!==1:matches.get(u.text)!==1)continue;
   const geometry=u.boxes.map(({x,y,w,h})=>[x,y,w,h]);
   if(geometry.length!==bind.boxes.length||geometry.some((b,j)=>!box(b)||!same(b.map(rounded),bind.boxes[j].map(rounded))))continue;
   const before=section.units[i-1]?.text??null,after=section.units[i+1]?.text??null;
   const digests=await Promise.all([u.text,before,after].map(t=>t===null?null:signature(t)));
-  if(digests[0]!==bind.unitSha||bind.version!==2&&!same(digests.slice(1),bind.neighbors))continue;
-  if(bind.version===2){
-   if(!pageSha||!await verifyContextualSlot(entry,{scope,doc,section,unit:u,index:i,pageSha}))continue;
+  if(digests[0]!==bind.unitSha||!isContextualAssociation(bind)&&!same(digests.slice(1),bind.neighbors))continue;
+  if(isContextualAssociation(bind)){
+   const pageSha=pageShas.get(bind.version);if(!pageSha||!await verifyContextualSlot(entry,{scope,doc,section,unit:u,index:i,pageSha}))continue;
    // The current verified domain rules remain authoritative over an older
    // local contextual review. A no-model probe cannot generate a new draft.
    let current=null;try{current=await renderText(u.text,terms,()=>{throw Error('A contextual slot cannot invoke inference');},options);}catch{}
    if(current?.verifiedProcedure===true&&!current.review&&!current.untranslated&&current.text!==entry.translation)continue;
-   matchedContextual.set(u,{section,entry:structuredClone(entry)});out.set(u,entry.translation);
+   if(bind.version===2){matchedContextual.set(u,{section,entry:structuredClone(entry)});out.set(u,entry.translation);}
+   else if(bind.group){const key=JSON.stringify([bind.sourceReviewSha,bind.group]);const members=semanticGroups.get(key)??[];members.push({u,i,entry,bind});semanticGroups.set(key,members);groupCandidates.push(key);}
+   else {reviewedSemanticOnly.set(u,{sourceReviewSha:bind.sourceReviewSha,unitSha:bind.unitSha,targetSha:bind.targetSha,group:null});out.set(u,entry.translation);}
   }else if(await canonicalReading(bind,u.text,terms,options)===entry.translation)out.set(u,entry.translation);
  }
+ for(const key of new Set(groupCandidates)){const candidates=semanticGroups.get(key).sort((a,b)=>a.i-b.i),needed=candidates[0].bind.group;if(candidates.length===needed.length&&candidates.every((x,j)=>x.bind.unitSha===needed[j][0]&&x.bind.targetSha===needed[j][1]&&(j===0||x.i===candidates[j-1].i+1)))for(const x of candidates){reviewedSemanticOnly.set(x.u,{sourceReviewSha:x.bind.sourceReviewSha,unitSha:x.bind.unitSha,targetSha:x.bind.targetSha,group:x.bind.group});out.set(x.u,x.entry.translation);}}
  return out;
 }

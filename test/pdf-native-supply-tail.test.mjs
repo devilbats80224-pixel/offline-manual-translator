@@ -59,7 +59,7 @@ test('cold catalogue reading and unscoped supply reading produce the same safe n
  ]);
  const catalogue=deriveConsumableTerms([{units:[{text:source}]}]);
  const reviewed=new Map([['zx4180-8','MiraWIPES® 無塵擦拭布']]);
- const resolved=resolveScopedLexicalTerms({defaults:new Map(),current:new Map(),catalogue,reviewed});
+ const resolved=resolveScopedLexicalTerms({catalogueValidated:true,reviewedValidated:true,defaults:new Map(),current:new Map(),catalogue,reviewed});
  assert.deepEqual([...resolved.conflicts],[]);
  const out=await renderText(source,resolved.terms,()=>assert.fail('approved label must not call model'));
  assert.equal(out.text,'• (2) ZX4180-8 高纖無塵布');

@@ -68,6 +68,24 @@ try{
  await field.fill('vacuum chamber = 真空腔室');
  await field.press('Tab');
  await expect(p.locator('#memory-status')).toContainText('自訂術語已在本機保存');
+ // Real packaged GUI: trusted bulk input must remain dormant until
+ // the user explicitly selects the individual exact pair and approves it.
+ const bulk='vacuum chamber = 真空腔室\npump assembly = 舞蹈社\nservice insert = 維修嵌件';
+ await field.evaluate(el=>el.addEventListener('input',event=>{window.testTrustedBulkInput=event.isTrusted;}));
+ await field.fill(bulk);await field.press('Tab');
+ assert.equal(await p.evaluate(()=>window.testTrustedBulkInput),true,'bulk editor input really is a trusted browser event');
+ const review=p.locator('#custom-glossary-review');
+ await expect(review).toBeVisible();
+ await expect(review.locator('input[type="checkbox"]')).toHaveCount(2);
+ await expect(review.locator('input:checked')).toHaveCount(0);
+ await expect(p.locator('#custom-glossary-approve')).toBeDisabled();
+ await expect.poll(async()=>JSON.parse(await p.evaluate(readVetted,'glossary')).terms).toBe(bulk);
+ assert.deepEqual(JSON.parse(await p.evaluate(readVetted,'glossary')).approvedCustom,[]);
+ await review.getByRole('checkbox',{name:'service insert = 維修嵌件'}).check();
+ await p.locator('#custom-glossary-approve').click();
+ await expect.poll(async()=>JSON.parse(await p.evaluate(readVetted,'glossary')).approvedCustom).toEqual([['service insert','維修嵌件']]);
+ await expect(review.getByRole('checkbox',{name:'pump assembly = 舞蹈社'})).not.toBeChecked();
+ await expect(p.locator('#custom-glossary-approve')).toBeDisabled();
  const g=await p.evaluate(readVetted,'glossary');
  const history=p.locator('#history-options');
  await history.locator(':scope > summary').click();
@@ -80,8 +98,9 @@ try{
  await p.locator('#history-list').getByRole('button',{name:/^routine-five\.pdf/u}).click();
  await expect(p.locator('#history-reading')).toContainText('上次看到第 2 頁');
  await ctx.close();ctx=null;p=await open(false);
- assert.equal(await p.locator('#terms').inputValue(),'vacuum chamber = 真空腔室');
+ assert.equal(await p.locator('#terms').inputValue(),bulk);
  assert.equal(await p.evaluate(readVetted,'glossary'),g);
+ assert.deepEqual(JSON.parse(await p.evaluate(readVetted,'glossary')).approvedCustom,[['service insert','維修嵌件']]);
  assert.equal(JSON.parse(await p.evaluate(readVetted,'corrections')).items[0].translation,zh);
  await p.locator('#history-options > summary').click();
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(5);
