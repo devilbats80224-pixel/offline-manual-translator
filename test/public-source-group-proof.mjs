@@ -49,7 +49,7 @@ function connectedContext(hit){
  while(left>0&&connected(hit.line[left-1].box,hit.line[left].box))left--;
  while(right+1<hit.line.length&&connected(hit.line[right].box,hit.line[right+1].box))right++;
  const items=hit.line.slice(left,right+1);
- return {text:items.map(x=>x.text.trim()).join(' '),box:items.slice(1).reduce((b,x)=>union(b,x.box),items[0].box)};
+ return {text:items.map(x=>x.text.trim()).join(' '),box:items.slice(1).reduce((b,x)=>union(b,x.box),items[0].box),items};
 }
 export function proveTarget(primary,independent,target,displayBox){
  const a=findSourceGroup(primary,target,displayBox),b=findSourceGroup(independent,target,displayBox);
@@ -75,14 +75,14 @@ export function classifyDraft(text,source){
 // displayPage renders text with the page rotation. Its words use display
 // coordinates; do not rotate them again. Require exact independently bound
 // anchors before selecting this convention, not a per-target transform guess.
-export function orientIndependentPage(independent,primary,viewport,rawView,targets){
+export function orientIndependentPage(independent,primary,viewport,rawView,targets,documentSHA){
  const [x0,y0,x1,y1]=rawView,rawW=x1-x0,rawH=y1-y0;
  const same=(w,h)=>Math.abs(independent.width-w)<=.5&&Math.abs(independent.height-h)<=.5;
  const rawHeader=same(rawW,rawH),displayHeader=same(viewport.width,viewport.height);
  if(!rawHeader&&!displayHeader)return {orientation:'header-mismatch',lines:null,matched:[]};
  const within=box=>boxOK(box)&&box[0]>=-.5&&box[1]>=-.5&&box[0]+box[2]<=viewport.width+.5&&box[1]+box[3]<=viewport.height+.5;
  if(!independent.lines.every(line=>line.every(i=>within(i.box))))return {orientation:'display-bounds-mismatch',lines:null,matched:[]};
- const matched=targets.filter(t=>proveTarget(primary,independent.lines,t,projectBox(t.rawBox,viewport))).map(t=>t.id);
+ const matched=targets.filter(t=>{const b=projectBox(t.rawBox,viewport);return proveTarget(primary,independent.lines,t,b)||proveFo04PinnedBaseline(primary,independent.lines,t,b,documentSHA)||proveFo04FullRegion(primary,independent.lines,t,b,documentSHA);}).map(t=>t.id);
  return {orientation:matched.length?'display-coordinates':'no-exact-anchor',lines:matched.length?independent.lines:null,
   header:rawHeader?'unrotated':'display',matched};
 }
@@ -118,4 +118,80 @@ export function inspectRawTextHashes(items,target){
  const same=s=>s.length===target.sourceLength&&sha(s)===target.sourceSHA;let exact=0,substring=0;
  for(const x of items){if(typeof x.str!=='string')continue;const s=x.str.trim();if(same(s))exact++;for(let i=0;i+target.sourceLength<=s.length&&i<1200;i++)if(same(s.slice(i,i+target.sourceLength)))substring++;}
  return {exact,substring};
+}
+
+// Source-specific cross-reader witness: the exact public rotated slides use
+// PDF.js 18pt baseline-height spans, while Poppler's pinned font-height box
+// is 24.57pt. Hosted nine-page differential measured these edge offsets on
+// all eleven exact short source pins. This is not general geometry tolerance.
+const fo04SHA='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
+const exactEdges=(a,b,t=.12)=>boxOK(a)&&boxOK(b)&&edges(a).every((x,i)=>Math.abs(x-edges(b)[i])<=t);
+const baselineBox=b=>[b[0],b[1]+.72,b[2],b[3]-.72-5.85];
+export function proveFo04PinnedBaseline(primary,independent,target,displayBox,documentSHA){
+ if(documentSHA!==fo04SHA||target.kind!=='exact-single-source-span'||Math.abs(displayBox[3]-24.57)>.12)return null;
+ const b=findSourceGroup(independent,target,displayBox);
+ if(!b||!exactEdges(b.box,displayBox))return null;
+ const hits=[];
+ for(const line of primary)for(const [i,item] of line.entries()){
+  if(Math.abs(item.fontSize-18)>.01||!Number.isFinite(item.fontSize)||!exactEdges(item.box,baselineBox(b.box)))continue;
+  const text=item.text.trim();if(text.length===target.sourceLength&&sha(text)===target.sourceSHA)hits.push({i,j:i,box:item.box,text,line});
+ }
+ if(hits.length!==1||hits[0].text!==b.text)return null;
+ const a=hits[0],ca=connectedContext(a),cb=connectedContext(b);
+ const contextual=ca.text===cb.text&&ca.text.length>a.text.length&&ca.text.length<=400&&
+  ca.items.every(item=>Number.isFinite(item.fontSize)&&Math.abs(item.fontSize-18)<=.01)&&exactEdges(ca.box,baselineBox(cb.box));
+ const candidateText=contextual?ca.text:null;
+ return {text:a.text,sourceSHA:target.sourceSHA,contextHash:sha(ca.text),complete:false,candidateText,
+  candidateScope:contextual?'independent-whole-line':'context-held',
+  candidateSourceSHA:candidateText?sha(candidateText):null,binding:'fo04-18pt-cross-reader-baseline'};
+}
+
+// The two authority-pinned full source regions are disjoint from token-span
+// claims. Recover every word/line inside the exact region, then compare the
+// complete known hash in both readers. Do not bridge arbitrary columns.
+const fullFo04=Object.freeze({
+ 'p1:whole-title-source':{sha:'bb9c4ae2e065bd1556247b7f375006569c905ddcfe4b9e257c087ebaf300af08',font:44,delta:[0,1.76,.08,-14.29]},
+ 'p9:whole-label-source':{sha:'4545352989c0b8fe0824759398920e7271eb3407303d33eac2b8d8998c1c103b',font:18,delta:[0,.72,0,-5.85]},
+});
+export function collectFullRegion(lines,box,target){
+ const e=edges(box),items=[];
+ for(const line of lines)for(const item of line){
+  if(!boxOK(item.box)||typeof item.text!=='string'||!item.text.trim())continue;
+  const i=edges(item.box),intersects=Math.min(i[2],e[2])-Math.max(i[0],e[0])>0&&Math.min(i[3],e[3])-Math.max(i[1],e[1])>0;
+  if(!intersects)continue;
+  if(i[0]<e[0]-.12||i[1]<e[1]-.12||i[2]>e[2]+.12||i[3]>e[3]+.12)return null;
+  items.push(item);
+ }
+ if(!items.length||items.length>24)return null;
+ const rows=[];
+ for(const item of items.sort((a,b)=>a.box[1]-b.box[1]||a.box[0]-b.box[0])){
+  const i=edges(item.box);
+  const candidates=rows.filter(row=>{const j=edges(row.box);return Math.min(i[3],j[3])-Math.max(i[1],j[1])>=.75*Math.min(item.box[3],row.box[3]);});
+  if(candidates.length>1)return null;
+  if(candidates.length){candidates[0].items.push(item);candidates[0].box=union(candidates[0].box,item.box);}
+  else rows.push({box:item.box,items:[item]});
+ }
+ rows.sort((a,b)=>a.box[1]-b.box[1]);
+ let variants=[''];
+ for(const [ri,row] of rows.entries()){
+  row.items.sort((a,b)=>a.box[0]-b.box[0]);
+  for(const [ii,item] of row.items.entries()){
+   if(ii>0&&row.items[ii-1].box[0]+row.items[ii-1].box[2]>item.box[0]+.12)return null;
+   const delimiters=ii===0&&ri>0?[' ','\n']:['',' '],text=item.text.trim();
+   variants=[...new Set(variants.flatMap(v=>v?delimiters.map(d=>v+d+text):[text]))].filter(v=>v.length<=target.sourceLength);
+   if(!variants.length||variants.length>2048)return null;
+  }
+ }
+ const exact=variants.filter(s=>s.length===target.sourceLength&&sha(s)===target.sourceSHA);
+ return exact.length===1?{text:exact[0],items,box:items.slice(1).reduce((x,i)=>union(x,i.box),items[0].box)}:null;
+}
+export function proveFo04FullRegion(primary,independent,target,displayBox,documentSHA){
+ const profile=fullFo04[target.id];
+ if(documentSHA!==fo04SHA||target.kind!=='exact-full-native-reading-group'||!profile||target.sourceSHA!==profile.sha)return null;
+ const b=collectFullRegion(independent,displayBox,target),a=collectFullRegion(primary,displayBox,target);
+ if(!a||!b||a.text!==b.text||!exactEdges(b.box,displayBox)||a.items.some(i=>!Number.isFinite(i.fontSize)||Math.abs(i.fontSize-profile.font)>.01))return null;
+ const q=edges(b.box).map((x,i)=>x+profile.delta[i]),expected=[q[0],q[1],q[2]-q[0],q[3]-q[1]];
+ if(!exactEdges(a.box,expected))return null;
+ return {text:a.text,sourceSHA:target.sourceSHA,contextHash:target.sourceSHA,complete:true,candidateText:a.text,
+  candidateScope:'pinned-full-group',candidateSourceSHA:target.sourceSHA,binding:'fo04-full-region-cross-reader'};
 }

@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
-import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes} from './public-source-group-proof.mjs';
+import {sha,projectBox,proveTarget,classifyDraft,orientIndependentPage,inspectSourceCandidates,inspectRawTextHashes,proveFo04PinnedBaseline,proveFo04FullRegion} from './public-source-group-proof.mjs';
 const pins=JSON.parse(await readFile(new URL('./public-fo04-hosted-pins.json',import.meta.url)));
 const expected='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const modelManifest=JSON.parse(await readFile(new URL('../assets.sha256.json',import.meta.url)));
@@ -19,7 +19,7 @@ function primaryLines(items,viewport){
   const points=[[x,y],[x+u[0],y+u[1]],[x+v[0],y+v[1]],[x+u[0]+v[0],y+u[1]+v[1]]].map(p=>viewport.convertToViewportPoint(...p));
   const b0=box(points),s=viewport.convertToViewportPoint(x,y),e=viewport.convertToViewportPoint(x+u[0],y+u[1]);
   if(e[0]<=s[0]||Math.abs(e[1]-s[1])>.1)continue; // Unsupported writing angle stays held.
-  const row={text:it.str,box:b0},center=b0[1]+b0[3]/2;
+  const row={text:it.str,box:b0,fontSize:cross},center=b0[1]+b0[3]/2;
   const near=rows.filter(r=>Math.abs(r.center-center)<=1);
   if(near.length===1)near[0].items.push(row);else if(near.length===0)rows.push({center,items:[row]});else throw Error('ambiguous native row');
  }
@@ -65,15 +65,15 @@ try{
   stage='poppler-bbox-decoding';const independent=JSON.parse(proc.stdout);
   stage='independent-page-geometry';
   const targets=pins.targets.filter(t=>t.page===pageNumber);
-  const oriented=orientIndependentPage(independent,primary,viewport,page.view,targets);
+  const oriented=orientIndependentPage(independent,primary,viewport,page.view,targets,expected);
   console.log(JSON.stringify({stage,page:pageNumber,rotation:page.rotate,expected:{width:viewport.width,height:viewport.height},actual:{width:independent.width,height:independent.height},orientation:oriented.orientation,header:oriented.header,matched:oriented.matched}));
   stage='independent-target-source-group';
   for(const t of targets){
    const projected=projectBox(t.rawBox,viewport);
-   const proof=oriented.lines?proveTarget(primary,oriented.lines,t,projected):null;
+   const proof=oriented.lines?(proveTarget(primary,oriented.lines,t,projected)||proveFo04PinnedBaseline(primary,oriented.lines,t,projected,expected)||proveFo04FullRegion(primary,oriented.lines,t,projected,expected)):null;
    if(proof){matched++;if(proof.candidateText)candidates.push({id:t.id,...proof});}
    const diagnostic=proof?undefined:{pdfjsRaw:inspectRawTextHashes(items,t),pdfjsDisplay:inspectSourceCandidates(primary,t,projected),poppler:inspectSourceCandidates(independent.lines,t,projected)};
-   console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA,diagnostic}));
+   console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA,binding:proof?.binding,diagnostic}));
   }
  }
  stage='grouped-offline-model';

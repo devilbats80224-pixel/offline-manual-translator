@@ -60,3 +60,33 @@ test('diagnostic distinguishes exact text from wrong geometry and missing whole 
  assert.deepEqual(inspectRawTextHashes([{str:'prefix Whole label suffix'}, {str:'Whole label'}],target),{exact:1,substring:2});
  assert.equal(JSON.stringify(d).includes('Whole label'),false);
 });
+
+test('Fo04 pinned 18pt cross-reader baseline proves exact target and rejects foreign font/duplicates',async()=>{
+ const {proveFo04PinnedBaseline}=await import('./public-source-group-proof.mjs');
+ const source='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
+ const pin={sourceSHA:sha('label'),sourceLength:5,kind:'exact-single-source-span'};
+ const pop=[[{text:'Whole',box:[10,20,25,24.57]},{text:'label',box:[38,20,30,24.57]}]];
+ const exact=[[{text:'Whole',box:[10,20.72,25,18],fontSize:18},{text:'label',box:[38,20.72,30,18],fontSize:18}]];
+ const targetBox=[38,20,30,24.57];
+ assert.equal(proveTarget(exact,pop,pin,targetBox),null);
+ assert.equal(proveFo04PinnedBaseline(exact,pop,pin,targetBox,source).candidateText,'Whole label');
+ assert.equal(proveFo04PinnedBaseline(exact,pop,pin,targetBox,'f'.repeat(64)),null);
+ assert.equal(proveFo04PinnedBaseline([[{...exact[0][1],fontSize:17}]],pop,pin,targetBox,source),null);
+ assert.equal(proveFo04PinnedBaseline([...exact,[exact[0][1]]],pop,pin,targetBox,source),null);
+ assert.equal(proveFo04PinnedBaseline(exact,[...pop,[pop[0][1]]],pin,targetBox,source),null);
+ assert.equal(proveFo04PinnedBaseline(exact,[[{...pop[0][1],box:[38,20,30,24]}]],pin,targetBox,source),null);
+ const distant=[[...exact[0]], [{text:'label',box:[38,150.32,30,18],fontSize:18}]];
+ assert.equal(proveFo04PinnedBaseline(distant,pop,pin,targetBox,source).binding,'fo04-18pt-cross-reader-baseline');
+});
+
+test('full source-region reconstruction crosses parser layout lines only inside exact region',async()=>{
+ const {collectFullRegion,proveFo04FullRegion}=await import('./public-source-group-proof.mjs');
+ const pin={sourceSHA:sha('Whole label'),sourceLength:11,id:'p9:whole-label-source',kind:'exact-full-native-reading-group'};
+ const disconnected=[[item('Whole',10,25)],[item('label',50,30)]],region=[10,20,70,12];
+ assert.equal(collectFullRegion(disconnected,region,pin).text,'Whole label');
+ assert.equal(collectFullRegion([[item('Whole',10,25)]],region,pin),null);
+ assert.equal(collectFullRegion([...disconnected,[item('extra',39,8)]],region,pin),null);
+ assert.equal(collectFullRegion([...disconnected,[item('foreign',77,8)]],region,pin),null);
+ assert.equal(collectFullRegion([...disconnected,[item('label',50,30)]],region,pin),null);
+ assert.equal(proveFo04FullRegion(disconnected,disconnected,pin,region,'d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c'),null);
+});
