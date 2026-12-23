@@ -1,3 +1,4 @@
+import {hostNativePhaseObserver} from './pdf-native-host-observation.mjs';
 import {workerNativeHostProofLock} from './pdf-native-final-review.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches,verifyFractionalNativePresentation} from './pdf-native-fractional-region.mjs';
 import {reopenVerifiedFractionalOriginal,releaseFractionalHostOriginal} from './pdf-native-fractional-crop.mjs';
@@ -21,9 +22,10 @@ function boundedRecipeKeys(plan,units){
 
 // Default-off proof primitive. Bind exactly the same renderer function used
 // by the host's original view. Production is not wired to this factory.
-export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
+export function createSameHostNativeReproof({open,createCanvas,OPS,onPhase}={}){
  const DetachedCanvas=globalThis.OffscreenCanvas;
  if(typeof open!=='function'||typeof createCanvas!=='function'||!OPS||typeof DetachedCanvas!=='function')return null;
+ const note=hostNativePhaseObserver(onPhase);
  let busy=false;
  return async function review({source,workerReview,plan,allPageUnits,renderer,signal,remaining}={}){
   const lock=workerNativeHostProofLock(workerReview);
@@ -44,16 +46,18 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
     renderMode:'opaque',fractionalPreview:true},lock.version);
    if(!normalized||JSON.stringify([normalized.plan,normalized.allPageUnits])!==lock.recipeKey||
       await hash(normalized.source)!==lock.sourceSha||!alive()||attemptedJobs.has(signal))return null;
-   attemptedJobs.add(signal);
+   attemptedJobs.add(signal);note('host-admitted');
    const {source:sourceSnapshot,plan:use,allPageUnits:units}=normalized;
    let original=await reopenVerifiedFractionalOriginal({source:sourceSnapshot,sourceSha:lock.sourceSha,scope:lock.scope,
     pageNumber:lock.pageNumber,pageCount:lock.pageCount,open,createCanvas,signal,fullOnMismatch:true,captureHostWitness:true});
    fractionalOriginalWitness=original?.hostWitness;
    if(!fractionalOriginalWitness||!alive())return null;
+   note('host-original-reopened');
    let edge;
    const view={sourceSha:lock.sourceSha,finalSha:lock.finalSha,page:lock.pageNumber,width:original.width,height:original.height,
     transform:original.transform,scope:original.crop};
    if(fractionalRegionOriginalMatches(lock.token,view,original.rgba)!==false||remaining()<minRemaining)return null;
+   note('host-original-mismatch');
    // Drop the displayed copy. The opaque single-use lease allows reuse
    // only of the independently reopened same-host original. The handoff
    // still checks the actual live view and all candidate/neighbor pixels.
@@ -62,10 +66,12 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
    const candidate=await produceLocalNativeReplacement({source:sourceSnapshot,sourceSha:lock.sourceSha,plan:use,allPageUnits:units,
     open,createCanvas,OPS,signal,opaquePaperReview:true,fractionalPreview:true,fractionalOriginalWitness,
     onMemory:r=>{peakArchive=Math.max(peakArchive,r.peak);},
-    onFractional:r=>{edge=r;}});
+    onPhase:phase=>note('host-'+phase),
+    onFractional:r=>{edge=r;note('host-fractional-proved');}});
    if(!alive()||!edge||!candidate||candidate.binding.finalSha!==lock.finalSha||
       peakArchive>maxArchive||edge.view.width!==view.width||edge.view.height!==view.height||
       !same(edge.view.transform,view.transform)||!same(edge.view.scope,view.scope))return null;
+   note('host-candidate-matched');
    // Constrain the output to private preview placement. Do not rebrand the
    // independently reviewed Worker Save or allow unrelated renderer use.
    const exactView=Object.freeze({...view,
@@ -103,7 +109,7 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
      if(!pixels||stop())return null;
      signal.addEventListener('abort',dispose,{once:true});
      timer=setTimeout(dispose,remaining());
-     staged=true;
+     staged=true;note('host-stage-painted');
      // No canvas access until an explicit same-view synchronous handoff.
      // Revalidate the whole frame: even exterior changes in the live source
      // after paint must invalidate this specific staged image.
@@ -124,7 +130,7 @@ export function createSameHostNativeReproof({open,createCanvas,OPS}={}){
        // The captured source/stage are trusted native rendering contexts;
        // their readback, the private lease and stage ownership stay checked.
        if(!verifyFractionalNativePresentation({...args,shouldStop:privateStop})||privateStop())return null;
-       canvas=null;context=null;
+       canvas=null;context=null;note('host-stage-adopted');
        return Object.freeze({canvas:stagedCanvas,pixels:pixels.pixels,runs:pixels.runs});
       }catch{return null;}
       finally{dispose();}

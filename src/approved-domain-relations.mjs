@@ -1,3 +1,14 @@
+import {readPublisherCoaterCleaning} from './publisher-coater-cleaning-relations.mjs';
+import {readPublisherPadCleaning} from './publisher-pad-cleaning-relations.mjs';
+import {readPublisherExtendedCleaning} from './publisher-extended-cleaning-relations.mjs';
+import {readPublisherVatMaintenance} from './publisher-vat-maintenance-relations.mjs';
+import {readPublisherLithographySafety} from './publisher-lithography-safety-relations.mjs';
+import {readPublisherCrossPage} from './publisher-cross-page-relations.mjs';
+import {readPublisherAbrasiveOperations} from './publisher-abrasive-operation-relations.mjs';
+import {readPublisherLiteralTable} from './publisher-literal-table.mjs';
+import {readPublisherProfilometerUi} from './publisher-profilometer-ui-relations.mjs';
+import {readPublisherCleanroomPractice} from './publisher-cleanroom-practice-relations.mjs';
+import {readPublisherEquipmentUiRelation} from './publisher-equipment-ui-relations.mjs';
 import {readPublisherShortLabelRelation} from './publisher-short-labels-relations.mjs';
 import {readPublisherLiquidWarningRelation} from './publisher-liquid-warning-relations.mjs';
 import {readPublisherStructuralRelation} from './publisher-structural-relations.mjs';
@@ -74,8 +85,10 @@ export function withApprovedDomainTerms(source,terms,lines){
  }
  return next;
 }
-export function readApprovedDomainRelation(source,lines){
+export function readApprovedDomainRelation(source,lines,context={}){
  if(typeof source!=='string')return null;
+ const crossPage=readPublisherCrossPage(source,lines,context);if(crossPage!==null)return crossPage;
+ const literalTable=readPublisherLiteralTable(source,lines);if(literalTable!==null)return literalTable;
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
  if(transferDescription!==null)return transferDescription;
  const t=norm(source),ctx=rowContext(t,lines);
@@ -86,7 +99,9 @@ export function readApprovedDomainRelation(source,lines){
   const rows=lines.map(norm),ids=rows.flatMap((x,i)=>x===t?[i]:[]);
   if(ids.length>0&&ids.every(i=>
    rows[i-1]==='6.9.1 The standard chamber temperature is 390'&&rows[i+1]==='C. Warning! Do not energize lamps before'&&rows[i+2]==='chamber is pumped down!'||
-   rows[i-1]==='6.9.3 Change the lamp temperature to 390'&&rows[i+1]==='C, select = and start the chamber heating.'))return '°';
+   rows[i-1]==='6.9.3 Change the lamp temperature to 390'&&rows[i+1]==='C, select = and start the chamber heating.'||
+   rows[i-1]==='6.5.4 Make sure that the TEOS temperature is 38'&&rows[i+1]==='C. Go to System, Monitor Remote'&&rows[i+2]==='Panel and Chamber A. The TEOS level should be close to 100%.'||
+   rows[i-1]==='5.1.4 Burn – Wafers are processed at 390'&&rows[i+1]==='C. Interior surfaces of tool may be hot.'))return '°';
   return null;
  }
  const materialCaption=readApprovedMaterialCaptionRelation(t,ctx);
@@ -169,6 +184,15 @@ export function readApprovedDomainRelation(source,lines){
   return (m[1]?'圖 '+m[1]+'：':'')+'升降環上累積 '+m[2]+' 年的製程沉積物。';
  if((m=t.match(/^the microfiber characteristic of (?:the )?(MiraWIPE[®™]?) will appear not to absorb DI water\. DI water must be worked into the tight microfiber in order to saturate it\. this characteristic is what makes (?:the )?(MiraWIPE[®™]?) more effective in removing particles$/iu)))
   return m[1]+' 高纖無塵布的超細纖維很密，一開始看起來不太吸去離子水。要讓去離子水滲進纖維，直到整塊布完全浸透。也因為纖維這麼密，'+m[2]+' 高纖無塵布去除微粒的效果較好。';
+ const equipmentUI=readPublisherEquipmentUiRelation(t,ctx);if(equipmentUI!==null)return equipmentUI;
+ const practice=readPublisherCleanroomPractice(t,ctx);if(practice!==null)return practice;
+ const profiler=readPublisherProfilometerUi(t,ctx);if(profiler!==null)return profiler;
+ const abrasiveOps=readPublisherAbrasiveOperations(t,ctx);if(abrasiveOps!==null)return abrasiveOps;
+ const lithoSafety=readPublisherLithographySafety(t,ctx);if(lithoSafety!==null)return lithoSafety;
+ const vatRoles=readPublisherVatMaintenance(t,ctx);if(vatRoles!==null)return vatRoles;
+ const extended=readPublisherExtendedCleaning(t,ctx);if(extended!==null)return extended;
+ const pads=readPublisherPadCleaning(t,ctx);if(pads!==null)return pads;
+ const coater=readPublisherCoaterCleaning(t,ctx);if(coater!==null)return coater;
  return null;
 }
 
@@ -186,7 +210,7 @@ export function canonicalMiraWipeReading(source,candidate){
    .replace(new RegExp('(大型|小型)?'+clothRole+'([ \t]*[（(]'+miraName+'[）)])','giu'),(_,size,brand)=>canonicalCloth(size)+brand);
  }).join('');
 }
-export function refreshApprovedDomainReading(source,candidate,lines){
- const fixed=readApprovedDomainRelation(source,lines);
+export function refreshApprovedDomainReading(source,candidate,lines,context={}){
+ const fixed=readApprovedDomainRelation(source,lines,context);
  return fixed===null?canonicalMiraWipeReading(source,candidate):fixed;
 }

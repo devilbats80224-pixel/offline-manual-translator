@@ -1,3 +1,4 @@
+import {translationIssues} from '../src/translation-quality.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readPublisherPmSummaryRelation} from '../src/publisher-pm-summary-relations.mjs';
 import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
@@ -27,4 +28,14 @@ test('compatible PM objective roles require exact heading, equipment and complet
  assert.equal(readApprovedDomainRelation(next,['OBJECTIVE:',first.replace('ELIMINATING','USING'),next,'Vacuum Chamber:']),null);
  for(const [machine,mark] of [['AMAT WXZ/WXP CHAMBER','AMAT WXZ/WXP Chamber'],['AMAT 5500 TXZ®','AMAT 5500 TXZ®'],['AMAT 5500 TxZ®','AMAT 5500 TxZ®']]){const row='TO EFFECTIVELY PM THE '+machine+' IN A TIMELY MANNER, WHILE IMPROVING TOOL RECOVERY AND PARTICLE PERFORMANCE';assert.ok(readPublisherPmSummaryRelation(row,{prev:'OBJECTIVE:',next:'Vacuum Chamber:'}).includes(mark));}
  const ordinal='TO EFFECTIVELY PM THE APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 3RD GENERATION HEATER IN A TIMELY MANNER WHILE IMPROVING TOOL RECOVERY AND EXTENDING THE MEAN TIME BETWEEN CLEANS (MTBC)';assert.match(readPublisherPmSummaryRelation(ordinal,{prev:'OBJECTIVE:',next:'Vacuum Chamber:'}),/3RD 代加熱器/u);
+});
+
+
+test('printed generation role preserves exact ordinal and quality gate catches changed generation',async()=>{
+ const source='TO EFFECTIVELY PM THE APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 1ST GENERATION HEATER IN A TIMELY AND EFFECTIVE MANNER WHILE IMPROVING TOOL RECOVERY AND EXTENDING THE MEAN TIME BETWEEN CLEANS (MTBC)';
+ const ctx={nativePageLines:['OBJECTIVE:',source,'VACUUM CHAMBER:'],maintenanceContext:true};
+ const r=await renderText(source,new Map(),noModel,ctx);
+ assert.match(r.text,/1ST 代加熱器/u);assert.deepEqual(translationIssues(source,r.text,true),[]);
+ assert.ok(translationIssues(source,r.text.replace('1ST','3RD'),true).includes('number-mismatch'));
+ assert.equal(await verifySavedProcedure(source,r.text,new Map(),ctx),true);
 });

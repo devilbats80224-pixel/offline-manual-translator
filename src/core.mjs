@@ -39,7 +39,7 @@ export function parseGlossary(s) {
   return map;
 }
 const literal = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-const unit = '(?:N\\s*[·⋅-]?\\s*m|lbf[·⋅-]?(?:in|ft)|in[-·]lb|ft[-·]lb|mTorr|Torr|[kM]?Pa|°[CF]|[μµu]m|nm|mm|cm|mL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)';
+const unit = '(?:(?:mJ|J|mW|W)/(?:cm|mm|m)[²³]|N\\s*[·⋅-]?\\s*m|lbf[·⋅-]?(?:in|ft)|in[-·]lb|ft[-·]lb|mTorr|Torr|[kM]?Pa|°[CF]|[μµu]m|nm|mm|cm|mL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)';
 function formatTerm(original,terms) {
   const locked=approvedBrandTerm(original)??approvedEtchEquipmentTerm(original)??approvedDomainTerm(original,terms);
   if(locked)return locked;
@@ -387,8 +387,8 @@ export async function renderText(source,terms,call,options={}){
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
 }
-async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null}={}) {
-  const reviewedDomain=readApprovedDomainRelation(source,nativePageLines);
+async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,nativeAdjacentPageLines=null}={}) {
+  const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const abrasiveBath=resolveVerifiedAbrasiveBathDraft(source,{nativePageLines});
   if(abrasiveBath)return abrasiveBath;

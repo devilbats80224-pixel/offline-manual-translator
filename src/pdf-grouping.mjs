@@ -10,6 +10,18 @@ export function isPdfSuperscriptOrdinal(prior,run){
  return /\d$/u.test(prior.str.trim())&&/^(st|nd|rd|th)$/iu.test(run.str.trim())&&rise>1&&rise<=prior.height*.65
   &&gap>=-1.5&&gap<=Math.max(3,prior.height*.35)&&run.height<=prior.height*.9;
 }
+// A raised area/volume exponent belongs to its immediately adjacent
+// printed energy/power density measurement, not a new numeric row.
+export function isPdfRaisedUnitExponent(prior,run){
+ if(!prior||!run||!Array.isArray(prior.transform)||!Array.isArray(run.transform)||prior.transform.length!==6||run.transform.length!==6||
+  ![...prior.transform,...run.transform,prior.width,prior.height,run.width,run.height].every(Number.isFinite)||prior.dir==='rtl'||run.dir==='rtl'||
+  prior.transform[1]!==0||run.transform[1]!==0||prior.transform[0]<=0||run.transform[0]<=0||prior.height<=0||run.height<=0||run.width<=0)return false;
+ const rise=run.transform[5]-prior.transform[5],gap=run.transform[4]-prior.transform[4]-prior.width;
+ return /(?:^|[^A-Za-z0-9])\d+(?:\.\d+)?\s*(?:mJ|J|mW|W)\/(?:cm|mm|m)$/u.test(prior.str?.trim()??'')&&
+  /^[23]$/u.test(run.str?.trim()??'')&&rise>=prior.height*.2&&rise<=prior.height*.65&&gap>=-.5&&gap<=Math.min(1.5,prior.height*.12)&&
+  run.height>=prior.height*.45&&run.height<=prior.height*.8&&run.width<=prior.height*.7;
+}
+export const pdfRaisedUnitExponentText=(prior,run)=>isPdfRaisedUnitExponent(prior,run)?(run.str.trim()==='2'?'²':'³'):null;
 export function hasPdfColumnBreak(prior,run,lineText=prior.str){
  const gap=run.transform[4]-prior.transform[4]-prior.width;
  if(/^fig(?:ure)?s?\.?\s+\d[^:：]{0,28}[:：]\s*$/iu.test(lineText.trim())&&gap<=Math.max(10,prior.height*1.15))return false;

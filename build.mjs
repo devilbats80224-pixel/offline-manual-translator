@@ -59,7 +59,37 @@ const semanticFiles=[
  'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
  'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
 ];
-const portions=await Promise.all(semanticFiles.map(n=>readFile('src/'+n+'.mjs','utf8')));
+// Approved-domain relations are deliberately split into small source modules.
+// Include every static child in the same semantic identity, not just the
+// dispatcher; a wording correction in a child must invalidate old history.
+// Keep this graph limited to flat, local source modules. An unsupported
+// module import form must fail the build instead of silently reusing old data.
+const domainRecipeSources=new Map();
+// Use the existing app bundler's actual JS parser rather than a textual
+// import scanner. The virtual namespace reads precisely these source bytes,
+// including unused imports/re-exports, and permits only flat local modules.
+// No module is executed; no external dependency or file is emitted.
+const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:true,write:false,
+ format:'esm',platform:'neutral',treeShaking:false,logLevel:'silent',plugins:[{
+ name:'sealed-domain-recipe',setup(api){
+  api.onResolve({filter:new RegExp('.*')},args=>{
+   if(args.kind==='entry-point'&&args.path==='approved-domain-relations')return {path:args.path,namespace:'sealed-domain'};
+   if(args.kind==='dynamic-import')return {errors:[{text:'核准翻譯詞庫不可使用未封存的動態匯入'}]};
+   const child=args.kind==='import-statement'&&args.path.match(/^\.\/([a-z0-9-]+)\.mjs$/u);
+   return child?{path:child[1],namespace:'sealed-domain'}:{errors:[{text:'核准翻譯詞庫匯入格式未封存'}]};
+  });
+  api.onLoad({filter:new RegExp('.*'),namespace:'sealed-domain'},async args=>{
+   const body=await readFile('src/'+args.path+'.mjs','utf8');
+   domainRecipeSources.set(args.path,body);
+   return {contents:body,loader:'js'};
+  });
+ }
+}]});
+// esbuild normalizes unresolved computed imports/requires in its emitted JS;
+// reject these too, since they do not trigger static onResolve callbacks.
+if(domainGraph.outputFiles.length!==1||/\b(?:import|require|__require)\s*\(/u.test(domainGraph.outputFiles[0].text))throw Error('核准翻譯詞庫不可使用未封存的動態匯入');
+for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.includes(name))semanticFiles.push(name);
+const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
 const layout=await readFile('src/layout.mjs','utf8');
 const nativeStart=layout.indexOf('async function pdf(buffer,'),a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('  async function regionCanvas(');
 if(nativeStart<0||a<=nativeStart||b<=a)throw Error('PDF 文字擷取或圖字比對指紋範圍不符');

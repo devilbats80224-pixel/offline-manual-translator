@@ -18,9 +18,7 @@ function importantRole(b,ctx){
 export function readPublisherWipeOperationRelation(t,ctx){
  if(!ctx)return null;let m;
  if((m=t.match(wipePrefix))){const r=importantRole(m[1],ctx);if(r)return r;
-  // Actual source ends at all of the, followed by two figure captions. Do
-  // not invent the missing object or completion; translate visible words only.
-  if(m[1]==='Continue to wipe-down all of the'&&ctx.prev==='IMPORTANT:'&&/^Fig 11a: Current fab wiper after completely wiping chamber$/u.test(ctx.next??'')&&/^Fig 11b: Particles picked up using HT5790S MiraWIPES® after completely wiping with current fab wiper$/u.test(ctx.next2??''))return important+'繼續擦拭所有';
+  // A cross-page continuation now requires a separately bound complete native page pair.
  }
  // Full source-bound wet preparation and wipe groups. Capture only printed
  // approved tool and equipment forms; never infer liquid, task or residue.

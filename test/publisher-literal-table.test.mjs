@@ -1,0 +1,20 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {renderText,verifySavedProcedure} from '../src/core.mjs';
+import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
+const no=()=>assert.fail('literal native table tried model');
+const equipment=['CNF Steppers','description','GCA 5X','GCA AS200','ASML /300C','Field Size','15 mm','15 mm','22 mm','Wavelength','436 nm','365 nm','248 nm','N.A.','Resolution','k1 = 0.8 k1 = 0.6','1.16 μm 0.87 μm','0.65 μm 0.49 μm','0.25 μm* 0.15 μm*','Depth of Focus ± 2.420 μm','± 0.870 μm','± 0.250 μm','Alignment','± 0.250 μm','± 0.120 μm','± 0.045 μm','*k1 values different for DUV photoresists'];
+const matrix=['description','Below is an example Focus/Dose Matrix layout of 5 rows and 5 columns:','Dose','Focus','Example: for B2 the values are Focus = +5, Dose = 0.9','The numbers shown and the size of the matrix are not realistic, only an example of the procedure.','enough values selected by the operator to achieve.','A second test of exposure dose only using small steps in dose and fixed at the selected focus','+10 A1 A2 A3 A4 A5','+5 B1 B2 B3 B4 B5','0 C1 C2 C3 C4 C5','-5 D1 D2 D3 D4 D5','-10 E1 E2 E3 E4 E5'];
+test('only exact whole source table model cells and numerical matrix coordinates remain literal',async()=>{
+ for(const [rows,values] of [[equipment,equipment.filter((_,i)=>[2,3,4,15,16,17,18].includes(i))],[matrix,matrix.slice(-5)]]){
+  const ctx={nativePageLines:rows};
+  for(const source of values){const r=await renderText(source,new Map(),no,ctx);assert.equal(r.text,source);assert.equal(r.verifiedProcedure,true);assert.equal(await verifySavedProcedure(source,r.text,new Map(),ctx),true);}
+  for(const source of [rows===equipment?'Field Size':'Focus',rows===equipment?'Wavelength':'Dose'])assert.notEqual(readApprovedDomainRelation(source,rows),source);
+ }
+});
+test('missing column, corrupted unit, changed matrix sign or extra prose never qualifies for table preservation',()=>{
+ assert.equal(readApprovedDomainRelation('GCA 5X',equipment.filter(x=>x!=='Resolution')),null);
+ assert.equal(readApprovedDomainRelation('GCA 5X',equipment.map(x=>x==='0.65 μm 0.49 μm'?'0.65 mm 0.49 μm':x)),null);
+ assert.equal(readApprovedDomainRelation('GCA 5X',[...equipment,'GCA 5X']),null);
+ assert.equal(readApprovedDomainRelation('+10 A1 A2 A3 A4 A5',matrix.map(x=>x==='-5 D1 D2 D3 D4 D5'?'+5 D1 D2 D3 D4 D5':x)),null);
+ assert.equal(readApprovedDomainRelation('+10 A1 A2 A3 A4 A5',[...matrix,'new unrelated prose']),null);
+});

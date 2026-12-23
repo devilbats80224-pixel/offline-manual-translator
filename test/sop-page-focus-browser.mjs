@@ -130,6 +130,7 @@ try{
    window.addEventListener('load',()=>mark('load'),{once:true});
    const boundary=window.pageFocusBoundary={arrivals:[],headerReads:[],binaryHeaderReads:[],stalledHeaderTimers:0,out:[],postErrors:[],paintMarkCalls:[]};
    if(nativeScope){
+    boundary.hostNativePhases=[];
     boundary.nativeWorker={requests:0,matchedInput:0,reviewed:0,dirtyWrites:0};
     const native={stageBlobs:new WeakSet(),dirty:0,opened:null};
     const timing=boundary.nativeTiming={workerSent:null,workerReviewed:null,workerClosed:null,
@@ -211,6 +212,8 @@ try{
    const nativeMark=Performance.prototype.mark;
    Performance.prototype.mark=function(name,...args){
     const marked=nativeMark.call(this,name,...args);
+    if(nativeScope&&typeof name==='string'&&/^sop-native-host:host-[a-z-]+$/u.test(name)&&boundary.hostNativePhases.length<20)
+     boundary.hostNativePhases.push({phase:name.slice(16),at:Math.round(performance.timeOrigin+performance.now())});
     if(typeof name==='string'&&/^sop-page-focus:(?:paint-settled|encoder-invoked|encoder-settled)$/u.test(name)&&
        boundary.paintMarkCalls.length<8)boundary.paintMarkCalls.push(name);
     return marked;
@@ -468,7 +471,7 @@ try{
    if(!accepted||process.env.SOP_TEST_BOUNDARY_PROBE==='1'){
     const parent=await page.evaluate(()=>({postFileAt:window.coldDiagnostic.dispatchedAtMs,
      stageMessageAt:window.coldDiagnostic.stageMessageAtMs??null,previewFromFileMs:window.coldDiagnostic.previewMs}));
-    console.log(JSON.stringify({stage:'cold native fractional custody',accepted,proof,parent,nativeTiming:boundary.nativeTiming}));
+    console.log(JSON.stringify({stage:'cold native fractional custody',accepted,proof,parent,nativeTiming:boundary.nativeTiming,hostNativePhases:boundary.hostNativePhases}));
    }
    assert.ok(accepted,'Stage→accepted Blob→clipped image missing: '+JSON.stringify(proof));
   }else assert.equal(dirtyWrites,0,'Legacy fixed fault must not commit incompatible Worker paint');

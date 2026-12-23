@@ -1,0 +1,88 @@
+// Operator controls have exact printed labels. Translate their role and keep
+// the label for locating the control, never invent a menu or command.
+const controls=new Map(Object.entries({
+ 'Wafer':'晶圓','Control Handler':'搬送控制','Monitor Handler':'搬送監視','Monitor Wafers':'晶圓監視',
+ 'Service':'維修服務','Vacuum Service':'真空服務','Loadlock Chamber':'裝載鎖腔室','Load Chamber Idle':'裝載腔室閒置',
+ 'Start Load Chamber Pump Down':'開始裝載腔室抽真空','Abort Load Chamber operation':'中止裝載腔室操作',
+ 'Abort current loader operation':'中止目前裝載器操作','Abort automatic sequencing':'中止自動順序控制',
+ 'Home all Robot Axes':'所有機械手臂軸回原點','Offline for Maintenance':'離線維護',
+ 'Start Chamber pump down':'開始腔室抽真空','Put Online for Process':'切換為製程上線',
+ 'Online for Process':'製程上線','Put Offline for Maintenance':'切換為離線維護',
+ 'System':'系統','Control System':'系統控制','Monitor Facilities':'設施監視','Chamber Service':'腔室服務',
+ 'Job Definition':'工作定義','Modify Job':'修改工作','Accept':'接受','Apply':'套用','Exit':'離開',
+ 'Add':'新增','Next':'下一個','New':'新增','Copy':'複製','Read 1':'讀取',
+ 'Specify':'指定','1-Run Test':'執行測試','6-Test Manager':'測試管理員','2-Sensor Module Commands':'感測器模組指令',
+ 'FEM Developer/Customer':'開發者／客戶','Mat Hdl':'物料搬送','Batch Control':'批次控制',
+ 'Close Door':'關門','Open Door':'開門','Clamp A':'夾持器','Release':'釋放','Source for Move':'移動來源',
+ 'Destination for Move':'移動目的地','Cleaning Process':'清潔製程','Wafer Process':'晶圓製程',
+ 'Process Data':'製程資料','Main Menu':'主選單','Unlock':'解鎖','Utilities':'工具程式',
+}));
+const label=x=>controls.has(x)?controls.get(x)+'（'+x+'）':null;
+const path=x=>{
+ const parts=x.split(/,\s+and |,\s+| and /u),labels=parts.map(label);
+ return labels.every(Boolean)?labels.join(' → '):null;
+};
+const printed=(prefix,text)=>prefix+text;
+const match=(v,s)=>v===s;
+export function readPublisherEquipmentUiRelation(t,ctx){
+ if(!ctx)return null;
+ let m;
+ const lead=t.match(/^(\d+(?:\.\d+)+)(?:\s+|(?=On the ))/u);
+ const prefix=lead?lead[1]+' ':'',body=lead?t.slice(lead[0].length):t;
+ // Finite menus, controls and action words. Unknown names or qualifiers never
+ // become a literal-accepting catch-all.
+ if((m=body.match(/^Go to (.+?)\.?$/u))&&path(m[1]))return printed(prefix,'進入 '+path(m[1])+'。');
+ if((m=body.match(/^Select (.+?) and confirm\.$/u))&&label(m[1]))return printed(prefix,'選取 '+label(m[1])+' 並確認。');
+ if((m=body.match(/^Select (.+?)\.$/u))&&label(m[1]))return printed(prefix,'選取 '+label(m[1])+'。');
+ if((m=body.match(/^For Chamber ([A-D]),? select (Offline for Maintenance|Online for Process)$/u)))return printed(prefix,'針對腔室 '+m[1]+'，選取 '+label(m[2])+'。');
+ if((m=body.match(/^Select (.+?), then select (.+?)\.$/u))&&label(m[1])&&label(m[2]))return printed(prefix,'選取 '+label(m[1])+'，再選取 '+label(m[2])+'。');
+ if((m=body.match(/^Click (.+?), then (.+?), then (.+?)\.$/u))&&m.slice(1).every(label))return printed(prefix,'點選 '+m.slice(1).map(label).join('，再點選 ')+'。');
+ if((m=body.match(/^Click (.+?), then click (.+?)( when finished)?\.$/u))&&label(m[1])&&label(m[2]))return printed(prefix,'點選 '+label(m[1])+'，'+(m[3]?'完成後':'')+'再點選 '+label(m[2])+'。');
+ if((m=body.match(/^Click (?:on )?the (Accept) button (?:on the upper|at the top) (Left) when finished\.$/u)))return printed(prefix,'完成後，點選左上角的 '+label(m[1])+' 按鈕。');
+ if((m=body.match(/^Click (Apply), then (New) or (Copy) to define the next Image\.$/u)))return printed(prefix,'點選 '+label(m[1])+'，再點選 '+label(m[2])+' 或 '+label(m[3])+' 以定義下一個影像。');
+ if((m=body.match(/^Click (Add) to use the selected marks, then click (Exit)\.$/u)))return printed(prefix,'點選 '+label(m[1])+' 以使用所選標記，再點選 '+label(m[2])+'。');
+ if((m=body.match(/^Click (Next) for the next Layer or (Exit) when finished\.$/u)))return printed(prefix,'點選 '+label(m[1])+' 進入下一層，完成後點選 '+label(m[2])+'。');
+ if((m=body.match(/^Click (Next) at Layer to change to Layer (\d+)\.$/u)))return printed(prefix,'在 Layer（層）點選 '+label(m[1])+' 切換至第 '+m[2]+' 層。');
+ if((m=body.match(/^Select (Read 1) button to read the barcodes and display the reticle IDs\.$/u)))return printed(prefix,'選取 '+label(m[1])+' 按鈕以讀取條碼並顯示光罩 ID。');
+ if((m=body.match(/^Select the (Read 1) button to read the barcodes and display the reticle IDs\.$/u)))return printed(prefix,'選取 '+label(m[1])+' 按鈕以讀取條碼並顯示光罩 ID。');
+ if((m=body.match(/^Go to (.+?) and check if (Pump On)\.$/u))&&path(m[1]))return printed(prefix,'進入 '+path(m[1])+'，確認是否顯示幫浦開啟（'+m[2]+'）。');
+ if(body==='Go to Chamber A (on top of the screen), Chamber Service and view the lamps temperature. The left number is the set point and the fight number is readout.')return prefix+'進入腔室 A（畫面上方）與 '+label('Chamber Service')+'，查看燈管溫度。左側數字為設定值，右側數字為讀值。';
+ if(body==='The load lock chamber pump is normally left on.')return prefix+'裝載鎖腔室的幫浦一般保持開啟。';
+ if(body==='The Chamber A pump is normally left off when not in use to conserve nitrogen.')return prefix+'腔室 A 的幫浦在不使用時一般維持關閉，以節省氮氣。';
+ if(body==='For wafer handling errors try to Home the Robot again.')return prefix+'若發生晶圓搬送錯誤，嘗試再次使機械手臂回原點（Home the Robot）。';
+ if(body==='(wafer will blink) In the top slot of the Elevator area in the center of the screen, select Destination for Move to load the wafer into the loadlock.')return prefix+'（晶圓圖示會閃爍）在畫面中央升降機（Elevator）區域的最上方槽位，選取 '+label('Destination for Move')+'，將晶圓裝入裝載鎖腔室。';
+ if(body==='Click on Utilities. Copy your file to the [scratch] directory, then Delete the original file in the [jobs] directory.')return '點選 '+label('Utilities')+'。將你的檔案複製（Copy）到 [scratch] 目錄，然後刪除（Delete）[jobs] 目錄中的原始檔案。';
+ if(body==='NOTE: you MUST click Apply to save changes before cycling to the next Image or Layer.')return '注意：切換至下一個影像（Image）或層（Layer）之前，務必點選 '+label('Apply')+' 儲存變更。';
+ if(body==='Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.')return prefix+'選取 '+label('Home all Robot Axes')+' 並確認。晶圓搬送機構移動時務必保持安全距離。';
+ if(body==='Go to Wafer and Control Handler')return prefix+'進入 '+path('Wafer and Control Handler')+'。';
+ if((m=body.match(/^Go to (Service), (Vacuum Service) and click on (Online for Process) for Chamber ([A-D])\.$/u)))return prefix+'進入 '+label(m[1])+' → '+label(m[2])+'，針對腔室 '+m[4]+' 點選 '+label(m[3])+'。';
+ if((m=body.match(/^On the bottom (left|right) of the screen select (Open Door|Close Door)\.$/u)))return prefix+'在畫面'+(m[1]==='left'?'左':'右')+'下方選取 '+label(m[2])+'。';
+ if((m=body.match(/^Put Chamber ([A-D]) Online for Process$/u)))return prefix+'將腔室 '+m[1]+' 切換至製程上線（Online for Process）。';
+ if((m=body.match(/^Deposit (TEOS) on a wafer$/u)))return prefix+'在晶圓上沉積 '+m[1]+'。';
+ // A split control sentence may borrow only its exact adjacent continuation.
+ // Original 38/O/C is typeset with the same verified raised glyph geometry
+ // as the two 390/O/C printed settings; the split next line is one menu label.
+ const teos=['6.5.4 Make sure that the TEOS temperature is 38','o','C. Go to System, Monitor Remote','Panel and Chamber A. The TEOS level should be close to 100%.'];
+ if(t===teos[0]&&ctx.next===teos[1]&&ctx.next2===teos[2]&&ctx.next3===teos[3])return '6.5.4 確認 TEOS 溫度為 38';
+ if(t===teos[2]&&ctx.prev===teos[1]&&ctx.prev2===teos[0]&&ctx.next===teos[3])return 'C。進入系統（System）→ 遠端監視';
+ if(t===teos[3]&&ctx.prev===teos[2]&&ctx.prev2===teos[1]&&ctx.prev3===teos[0])return '面板（Monitor Remote Panel）與腔室 A。TEOS 液位應接近 100%。';
+ const halves=[
+ ['6.6.6 You can check if this step is working by going to Wafer and Monitor Handler. If','this step is working, numbers on each axis should be changing. When done, Completed Manual Home all Loader Axes will be displayed. Click on top banner to confirm.','6.6.6 可以進入 '+path('Wafer and Monitor Handler')+' 確認此步驟是否正常。如果','此步驟正常，各軸的數字應持續變動。完成時顯示 Completed Manual Home all Loader Axes（所有裝載器軸手動回原點已完成）。點選上方橫幅確認。'],
+ ['6.11.2 Select System, Control System. Under Chamber Process Program Selection and','Wafer Process, click on the line next to A: ____ and choose recipe to be run from the list.','6.11.2 選取 '+path('System, Control System')+'。在腔室製程程式選擇（Chamber Process Program Selection）與','晶圓製程（Wafer Process）中，點選 A: ____ 旁的欄位，從清單選取要執行的配方。'],
+ ['6.12.2 If no one else will be using the chamber that day, turn off the chamber lamps. At the','top, go to Chamber A and Chamber Service, click on the temperature next to Lamps and select Set to Standby.','6.12.2 若當天沒有其他人要使用此腔室，關閉腔室燈管。在','上方進入腔室 A 與 '+label('Chamber Service')+'，點選燈管（Lamps）旁的溫度，再選取設為待機（Set to Standby）。'],
+ ['6.12.3 Go to System, Monitor Facilities and turn off Lamp/ Mag Contactor for Chamber','A.','6.12.3 進入 '+path('System, Monitor Facilities')+'，關閉下列腔室的燈管／Mag 接觸器（Lamp/ Mag Contactor）：','A。'],
+ ['6.12.4 Go to Service, Vacuum Service and Chamber A. Close the valve above the throttle','and then turn off the pump. (will see PRG Fail Overtemp)','6.12.4 進入 '+path('Service, Vacuum Service')+' 與腔室 A。關閉節流閥上方的閥門，','再關閉幫浦。（將顯示 PRG Fail Overtemp。）'],
+ ['6.11.5 Select Wafer, Monitor Wafers. On the lower left of the screen select your wafer,','(#1 is at the bottom of the cassette near the H-Bar) and then Source for Move.','6.11.5 選取 '+path('Wafer, Monitor Wafers')+'。在畫面左下方選取你的晶圓，','（#1 位於晶圓盒底部靠近 H-Bar 的位置），接著選取 '+label('Source for Move')+'。'],
+ ['6.2.6 If your reticles do not have bar codes, use the Specify button to enter reticle IDs','and then the Apply button to confirm. This will have to be done each time the reticles are loaded into the machine.','6.2.6 若你的光罩不具備條碼，使用 '+label('Specify')+' 按鈕輸入光罩 ID，','再按 '+label('Apply')+' 按鈕確認。每次將光罩裝入機台時都必須執行此步驟。'],
+ ['6.4.7 Under Batch Type select P for production. F will allow you to do a focus','meander, E will allow you to do an energy meander and M will allow you to do a matrix.','6.4.7 在批次類型（Batch Type）選取 P 以進行正式生產。F 可進行焦點','掃描，E 可進行能量掃描，M 可進行矩陣測試。'],
+ ['6.7.3 If Off, select Off and change to On. Then go back to Service, Vacuum Service,','Load Chamber Idle and select Start Load Chamber Pump Down.','6.7.3 若顯示關閉（Off），選取 Off 並改為開啟（On）。再回到 '+path('Service, Vacuum Service')+'，','進入 '+label('Load Chamber Idle')+' 並選取 '+label('Start Load Chamber Pump Down')+'。'],
+ ['6.8.4 Select Start Chamber pump down. Chamber will pump down. When complete it','will indicate Ch A has completed pumpdown service program. Click on border at top to confirm.','6.8.4 選取 '+label('Start Chamber pump down')+'。腔室開始抽真空。完成後，','畫面顯示 Ch A has completed pumpdown service program（A 腔室已完成抽真空服務程序）。點選上方邊框確認。'],
+ ['6.11.6 Select System, Control System. Under Cleaning Process in the bottom center of','screen, select RUN next to A6-1M TEOS CLEAN to start chamber clean. Wait for clean to finish.','6.11.6 選取 '+path('System, Control System')+'。在畫面中央下方的 '+label('Cleaning Process')+' 中，','選取 A6-1M TEOS CLEAN 旁的執行（RUN）以開始腔室清潔。等待清潔完成。'],
+ ['6.11.7 Select Wafer, Monitor Wafers. Select the wafer at the top of the elevator and','choose Source for Move. Select the blue line under Chamber A and choose Destination for Move to load the wafer into the process chamber. Wait for the wafer to load.','6.11.7 選取 '+path('Wafer, Monitor Wafers')+'。選取升降機最上方的晶圓，然後','選取 '+label('Source for Move')+'。選取腔室 A 下方的藍線並選取 '+label('Destination for Move')+'，將晶圓裝載至製程腔室。等待晶圓完成裝載。'],
+ ['6.11.9 Select Wafer and Monitor Wafers. Under Chamber A select your wafer and','choose Source for Move. On the lower left of the screen select the empty slot where the wafer started and choose Destination for Move. Wait for the wafer to move out to the cassette.','6.11.9 選取 '+path('Wafer and Monitor Wafers')+'。在腔室 A 下方選取你的晶圓，然後','選取 '+label('Source for Move')+'。在畫面左下方選取晶圓原先的空槽，再選取 '+label('Destination for Move')+'。等待晶圓移回晶圓盒。'],
+ ['6.11.10On the bottom right of the screen select Clamp A, choose Release and confirm on','the darker blue box.','6.11.10 在畫面右下方選取 '+label('Clamp A')+'、選取 '+label('Release')+'，並在','深藍色方框確認。'],
+ ['6.11.12Remove wafer and repeat for other wafers. Remember to run the chamber clean','between wafers or after every 1 micron of deposition. Finish with a clean before shutting down.','6.11.12 取出晶圓，對其他晶圓重複操作。務必執行腔室清潔，','在兩片晶圓之間或每沉積 1 micron 後進行一次。關機前以清潔收尾。'],
+ ];
+ for(const [first,second,a,b] of halves){if(t===first&&match(ctx.next,second))return a;if(t===second&&match(ctx.prev,first))return b;}
+ return null;
+}

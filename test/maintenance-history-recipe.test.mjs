@@ -3,17 +3,18 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
+import {build} from 'esbuild';
 import {repeatKeyCandidates} from '../src/repeat-cache.mjs';
 
 const pinnedFile='src/maintenance-headings.mjs';
 const files=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 async function buildIdentity(lite,overrides={}){
- const build=await files('build.mjs');
- const first=build.indexOf('const semanticFiles='),last=build.indexOf('const auditedLegacyRecipe=');
+ const packager=await files('build.mjs');
+ const first=packager.indexOf('const semanticFiles='),last=packager.indexOf('const auditedLegacyRecipe=');
  assert.ok(first>=0&&last>first,'exercise the exact semantic identity code in the real packager');
- const recipe=runInNewContext('(async()=>{'+build.slice(first,last)+'return recipe;})()',{
+ const recipe=runInNewContext('(async()=>{'+packager.slice(first,last)+'return recipe;})()',{
   readFile:path=>Object.hasOwn(overrides,path)?Promise.resolve(overrides[path]):files(path),
-  createHash,lite,codec:{length:7},lock:{},ocrAssets:{}
+  createHash,build,RegExp,lite,codec:{length:7},lock:{},ocrAssets:{}
  });
  return await recipe;
 }
@@ -56,4 +57,38 @@ test('heading, grit wording and PDF grouping wire edits invalidate automatic reu
    assert.notDeepEqual(beforeKeys,afterKeys);
   }
  }
+});
+
+test('approved-domain source rules and transitive material and publisher modules invalidate old history, preview observation does not',async()=>{
+ const variants=['approved-domain-relations','publisher-vat-maintenance-relations','publisher-extended-cleaning-relations','printed-abrasive-role','repeated-maintenance-relations'];
+ for(const lite of [false,true]){
+  const current=await buildIdentity(lite);
+  for(const path of variants.map(n=>'src/'+n+'.mjs')){
+   const source=await files(path);
+   assert.notEqual(await buildIdentity(lite,{[path]:source+'\n// source semantic regression\n'}),current,path);
+  }
+  const diagnostics='src/pdf-native-host-observation.mjs';
+  assert.equal(await buildIdentity(lite,{[diagnostics]:(await files(diagnostics))+'\n// only preview diagnostic\n'}),current);
+ }
+});
+
+test('new approved-domain child is discovered without updating a manual list and unknown imports fail closed',async()=>{
+ const entry='src/approved-domain-relations.mjs',child='src/test-recipe-child.mjs',src=await files(entry);
+ const importChild="import {relation} from './test-recipe-child.mjs';\n"+src;
+ const original=await buildIdentity(false,{[entry]:importChild,[child]:'export const relation="old";'});
+ const corrected=await buildIdentity(false,{[entry]:importChild,[child]:'export const relation="new";'});
+ assert.notEqual(original,corrected);
+ await assert.rejects(buildIdentity(false,{[entry]:"import {relation} from '../unsealed.mjs';\n"+src}),/匯入格式未封存/u);
+ await assert.rejects(buildIdentity(false,{[entry]:"const x=import('./unsealed.mjs');\n"+src}),/動態匯入/u);
+ await assert.rejects(buildIdentity(false,{[entry]:"export const x=(path)=>import /* computed */ (path);\n"+src}),/動態匯入/u);
+ await assert.rejects(buildIdentity(false,{[entry]:"export const x=(path)=>require(path);\n"+src}),/動態匯入/u);
+});
+
+test('every same-line import and indented re-export participates in recipe identity',async()=>{
+ const entry='src/approved-domain-relations.mjs',original=await files(entry);
+ const first='src/recipe-first.mjs',second='src/recipe-second.mjs',third='src/recipe-third.mjs';
+ const imported="import {a} from './recipe-first.mjs'; import {b} from './recipe-second.mjs';\n  export {c} from './recipe-third.mjs';\n"+original;
+ const override={[entry]:imported,[first]:'export const a=1;',[second]:'export const b=2;',[third]:'export const c=3;'};
+ const before=await buildIdentity(false,override);
+ for(const [path,body]of [[second,'export const b=20;'],[third,'export const c=30;']])assert.notEqual(await buildIdentity(false,{...override,[path]:body}),before,path);
 });

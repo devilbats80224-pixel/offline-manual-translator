@@ -37,7 +37,7 @@ import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {unzipSync,zipSync,strToU8,strFromU8} from 'fflate';
 import {PDFDocument,degrees,rgb as pdfRgb} from 'pdf-lib';
 import {all,pdfjs} from './read.mjs';
-import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow} from './pdf-grouping.mjs';
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow} from './pdf-grouping.mjs';
 import {rasterBounds,namedUprightRasterPlacements,sameUprightRasterPlacement,namedOrthogonalRasterPlacements,sameEmbeddedImagePlacement,embeddedOwnerPaintWindow,embeddedRasterOmission,hitsRaster,verifiedBlankAdvance,verifiedRightBlankFence,verifiedSourceFenceBlockers,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
@@ -264,6 +264,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const prev=line[i-1];
           // Adjacent PDF runs can split a word into a large initial and small caps.
           const gap=a.transform[4]-prev.transform[4]-prev.width;
+          const exponent=pdfRaisedUnitExponentText(prev,a);
+          if(exponent){str+=exponent;continue;}
           if(str&&!/^[®™℠]/u.test(a.str.trim())&&!/\s$/u.test(str)&&!/^\s/u.test(a.str)&&gap>Math.min(.72,Math.max(.20,prev.height*.075)))str+=' ';
           str+=a.str;
         }
@@ -308,7 +310,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(!k.str.trim()){if(k.hasEOL)flush();continue;}
         const prior=line.at(-1);
         const lastBody=line[0];
-        const superscript=prior&&(isPdfSuperscriptOrdinal(prior,k)||isPdfRaisedTrademark(prior,k));
+        const superscript=prior&&(isPdfSuperscriptOrdinal(prior,k)||isPdfRaisedTrademark(prior,k)||isPdfRaisedUnitExponent(prior,k));
         if(prior&&!superscript&&(unsupportedRun(prior)!==unsupportedRun(k)||Math.abs(lastBody.transform[5]-k.transform[5])>2 || k.transform[4]<prior.transform[4]-2 || (k.transform[4]>prior.transform[4]+prior.width+Math.max(11,prior.height*1.5)&&!isPdfJustifiedWordGap(runs,runIndex,lastBody))||hasPdfColumnBreak(prior,k,line.map(x=>x.str).join(' '))))flush();
         if(k.str.trim())line.push(k);
         if(k.hasEOL)flush();
@@ -814,16 +816,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const observed=canTryHost?fractionalRegionOriginalMatches(fractional,view,
              originalContext.getImageData(scope[0],scope[1],regionWidth,regionHeight).data):null;
             const shouldStop=()=>artwork.stopped()||directCanvases[0]!==before;
+            if(canTryHost)nativeHostPreview.note?.(observed===false?'host-observed-mismatch':observed===true?'host-observed-match':'host-observed-invalid');
             if(canTryHost&&observed===false&&!shouldStop()){
               // Rebuild exactly the already approved native row with the
               // visible original's opener. Never paint a foreign Worker ROI.
               const {plan,allPageUnits}=nativeOnce.recipe;
               const second=await nativeHostPreview.review({source:new Uint8Array(documentBuffer.slice(0)),workerReview:review.review,
                plan,allPageUnits,renderer:hostRenderer,signal:nativeOnce.signal,remaining:nativeOnce.remaining});
-              if(!second||shouldStop())return rejected;
+              if(!second||shouldStop()){nativeHostPreview.note?.('host-no-op');return rejected;}
               const staged=second.commit({source:originalContext,renderer:hostRenderer,shouldStop});
               const taken=staged?.take({source:originalContext,renderer:hostRenderer,shouldStop});
-              if(!taken)return rejected;
+              if(!taken){nativeHostPreview.note?.('host-no-op');return rejected;}
               // Synchronous ownership swap before any await or callout.
               directCanvases[1]=adoptedHostCanvas=after=taken.canvas;
               target=after.getContext('2d',settings);

@@ -45,3 +45,32 @@ test('one verified canonical writing in reading and visual path, source mark and
   assert.equal(compactPdfHeading(lines[i],text),null);
  }
 });
+
+
+test('printed suffix grade and colon material lists corroborate exact PAD/BELT roles without assigning a conflicting product',()=>{
+ const skuPad='HT4580D-10-1',skuBelt='HT4580DW-1';
+ const catalog=catalogueFor([
+  skuPad+' Diamond ScrubPAD® 800 Grit',
+  skuBelt+': Diamond ScrubBELT® 800 Grit',
+  '1. Wrap '+skuBelt+' Diamond ScrubBELT® around FTPEN.',
+ ]);
+ const r=resolve(catalog,[[skuPad.toLowerCase(),'800 號鑽石研磨墊'],[skuBelt.toLowerCase(),'800 號鑽石研磨帶']]);
+ assert.equal(r.conflicts.size,0);assert.equal(catalog.identityBySku.get(skuPad.toLowerCase())?.grit,'800');
+ assert.equal(catalog.identityBySku.get(skuBelt.toLowerCase())?.grit,'800');
+ // The SOP without a publisher footer still explicitly prints its own
+ // material list and exact role, not a borrowed manufacturer's procedure.
+ const nonPublisher=deriveConsumableTerms([{units:[{text:skuBelt+': Diamond ScrubBELT® 800 Grit'},{text:'1. Wrap '+skuBelt+' Diamond ScrubBELT® around FTPEN.'}]}]);
+ assert.equal(resolve(nonPublisher,[[skuBelt.toLowerCase(),'800 號鑽石研磨帶']]).conflicts.size,0);
+ for(const rows of [[skuPad+' 360 Grit Diamond ScrubPAD®'],[skuPad+' 800 Grit Diamond ScrubBELT®'],[skuPad+' 800 Grit Diamond ScrubPAD® 360 Grit']]){
+  const wrong=catalogueFor(rows);assert.equal(catalogConflict(skuPad,wrong),skuPad);
+ }
+ assert.ok(resolve(catalog,[[skuBelt.toLowerCase(),'360 號鑽石研磨帶']]).conflicts.has(skuBelt.toLowerCase()));
+});
+
+test('ambiguous trailing grade cannot belong to two products or conflict with another grade',()=>{
+ for(const src of ['HT9999 Diamond ScrubPAD 800 Grit Diamond ScrubBELT','HT9999 Diamond ScrubPAD 360 Grit 800 Grit']){
+  const c=catalogueFor([src]);assert.equal(catalogConflict(src,c),'HT9999');assert.ok(!c.has('ht9999'));
+ }
+ const c=catalogueFor(['HT9999 Diamond ScrubPAD® 800 Grit HT8888 Diamond ScrubBELT® 360 Grit']);
+ assert.equal(c.identityBySku.get('ht9999').grit,'800');assert.equal(c.identityBySku.get('ht8888').grit,'360');
+});

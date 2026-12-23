@@ -281,6 +281,16 @@ jobs:
           [[ "$version" == 26.* ]]
           node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const path=webkit.executablePath(); if(process.platform!=="darwin"||process.arch!=="arm64"||!path.includes("/webkit-2248/"))process.exit(1); accessSync(path);'
           printf 'Native %s %s %s; WebKit revision 2248 and iPhone CI profile.\n' "$RUNNER_OS" "$version" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
+      # An early bounded source-only trace helps isolate worker vs same-host
+      # custody without repeating the expensive package/translation matrix.
+      # This is diagnostic only; the unchanged actual packaged checks below
+      # remain the authoritative required acceptance criteria.
+      - name: Observe synthetic same-host fractional proof phases
+        id: mobile_native_source_trace
+        if: ${{ !cancelled() && matrix.engine == 'webkit' && steps.mobile_webkit_host.outcome == 'success' }}
+        timeout-minutes: 1
+        continue-on-error: true
+        run: set -o pipefail; node test/native-host-webkit-source-browser.mjs 2>&1 | tee native-host-source-mobile.log
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
@@ -431,6 +441,7 @@ jobs:
           CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
           STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
           NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
@@ -439,6 +450,8 @@ jobs:
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
             printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際步驟：%s。\n' "$NATIVE_PDF_WORKER"
+            printf '同主機原始程式合成診斷（非正式驗收）：%s。\n' "$NATIVE_SOURCE_TRACE"
+            if [[ -f native-host-source-mobile.log ]]; then tail -20 native-host-source-mobile.log; fi
             if [[ -f native-pdf-mobile.log ]]; then tail -35 native-pdf-mobile.log; fi
             if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi

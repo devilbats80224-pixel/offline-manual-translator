@@ -71,6 +71,7 @@ import {verifiedPublicSource} from './verified-public-query.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 
 import {createSameHostNativeReproof} from './pdf-native-host-reproof.mjs';
+import {hostNativePhaseObserver} from './pdf-native-host-observation.mjs';
 
 import {resolveSourceConflictDraft,admitSourceConflictCandidate} from './source-conflict-reading.mjs';
 function sourceConflictFor(source,catalog,terms){return catalogConflict(source,catalog)??scopedLexicalConflict(source,terms?.[lexicalResolutionKey]);}
@@ -101,7 +102,9 @@ function documentMaintenanceFor(doc){
 }
 function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceContext=documentMaintenanceFor(doc),cassetteFeedContext=null,documentScope=null){
   const lines=doc.sections[index]?.units.map(unit=>unit.text)??[];
-  return {maintenanceContext:maintenanceContext(lines),documentMaintenanceContext,chamberScope,cassetteFeedContext,documentScope,documentDigest:doc.fileDigest,sourcePage:doc.sections[index]?.p,nativePageLines:doc.renderComparison?lines:null,nativeDocumentLines:doc.renderComparison?doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)):null};
+  const adjacent=offset=>{const part=doc.sections[index+offset];return part?{page:part.p,lines:part.units.map(unit=>unit.text)}:null;};
+  const nativeAdjacentPageLines=doc.renderComparison?{prev:adjacent(-1),next:adjacent(1)}:null;
+  return {nativeAdjacentPageLines,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext,chamberScope,cassetteFeedContext,documentScope,documentDigest:doc.fileDigest,sourcePage:doc.sections[index]?.p,nativePageLines:doc.renderComparison?lines:null,nativeDocumentLines:doc.renderComparison?doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)):null};
 }
 
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -113,9 +116,10 @@ const nativePdfWorker=nativePdfWorkerVersion?embeddedNativePdfWorker(nativePdfWo
 const openNativeHostPdf=(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data});
 function authenticatedPageFocusHost(){
  if(__LITE__||document.documentElement.dataset.sopNativeHostPreview!=='verified-v1')return null;
- const review=createSameHostNativeReproof({open:openNativeHostPdf,
+ const note=hostNativePhaseObserver(phase=>performance.mark('sop-native-host:'+phase));
+ const review=createSameHostNativeReproof({open:openNativeHostPdf,onPhase:note,
   createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},OPS:pdfjs.OPS});
- return review?{open:openNativeHostPdf,review}:null;
+ return review?{open:openNativeHostPdf,review,note}:null;
 }
 async function nativePdfWorkerReplacement(input){
  const receipt=await nativePdfWorker({...input,fractionalPreview:fullSopOffline&&input.directPreview===true});
@@ -1588,8 +1592,8 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const builtin=await lookupReviewedPdfPage(j.doc.fileDigest,sourcePage.p,sourcePage.units);
      for(const [k,u] of sourcePage.units.entries()){
       const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
-      const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,restoredContext.nativePageLines);
-      const refreshed=relation??refreshApprovedDomainReading(u.text,receipt[i].result[k],restoredContext.nativePageLines);
+      const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,restoredContext.nativePageLines,restoredContext);
+      const refreshed=relation??refreshApprovedDomainReading(u.text,receipt[i].result[k],restoredContext.nativePageLines,restoredContext);
       if(feed?.verifiedProcedure){receipt[i].caution=true;receipt[i].review ||= feed.review;}
       if(typeof refreshed==='string'&&refreshed!==receipt[i].result[k]){
         receipt[i].result[k]=refreshed;provePublicResult=null;
@@ -2042,7 +2046,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             }
             return {u,a,remembered:null,builtinText:null,autoHit:null};
           }
-          const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines);
+          const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);
           if(domainReading!==null)return {u,a:{text:domainReading,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit:null};
           const cacheKey=JSON.stringify([scope,chamber,maintenance,j.cassetteFeedContext,scopedLexicalRevision,/\bcassettes?\b/iu.test(u.text)?cassetteRelation(u.text,renderContext.nativePageLines):null,u.text]);
           const learned=conflict?null:canonicalMiraWipeReading(u.text,findScopedCorrection(correctionSnapshot,scope,u.text));
@@ -2126,12 +2130,12 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const cached=partial?.body[i];
         if(cached&&cached.label===s.label&&cached.result?.length===s.units.length){
          $('progress').dataset.reusedBody=String(Number($('progress').dataset.reusedBody??0)+1);
-         const partialLines=s.units.map(u=>u.text);
+         const partialLines=s.units.map(u=>u.text),partialContext=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
          const revisedResults=[...cached.result],revisedUnresolved=[...(cached.unresolved??s.units.map(()=>false))];
          for(const [k,u] of s.units.entries()){
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
-          const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,partialLines);
-          let result=relation??refreshApprovedDomainReading(u.text,cached.result[k],partialLines);
+          const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,partialLines,partialContext);
+          let result=relation??refreshApprovedDomainReading(u.text,cached.result[k],partialLines,partialContext);
           const conflict=sourceConflictFor(u.text,j.docConsumables,terms);
           if(conflict){
            const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
