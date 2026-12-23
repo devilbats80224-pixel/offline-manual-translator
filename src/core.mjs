@@ -1,3 +1,4 @@
+import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
 import {readVerifiedMaintenanceLiteral} from './verified-maintenance-literals.mjs';
 import {readVerifiedAbrasivePreparation} from './cleaning-context.mjs';
@@ -40,7 +41,7 @@ export function parseGlossary(s) {
 const literal = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const unit = '(?:N\\s*[·⋅-]?\\s*m|lbf[·⋅-]?(?:in|ft)|in[-·]lb|ft[-·]lb|mTorr|Torr|[kM]?Pa|°[CF]|[μµu]m|nm|mm|cm|mL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)';
 function formatTerm(original,terms) {
-  const locked=approvedBrandTerm(original)??approvedEtchEquipmentTerm(original);
+  const locked=approvedBrandTerm(original)??approvedEtchEquipmentTerm(original)??approvedDomainTerm(original,terms);
   if(locked)return locked;
   const zh=terms.get(original.toLowerCase());
   if(!zh)return original;
@@ -380,7 +381,15 @@ function rpsWipeFigure(source,body,lines){
  return draft;
 }
 
-export async function renderText(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null}={}) {
+export async function renderText(source,terms,call,options={}){
+ const result=await renderTextInternal(source,terms,call,options);
+ if(result.untranslated)return result;
+ const text=canonicalMiraWipeReading(source,result.text);
+ return text===result.text?result:{...result,text};
+}
+async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null}={}) {
+  const reviewedDomain=readApprovedDomainRelation(source,nativePageLines);
+  if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const abrasiveBath=resolveVerifiedAbrasiveBathDraft(source,{nativePageLines});
   if(abrasiveBath)return abrasiveBath;
   const reviewedCaption=sourceBoundPtxCaption(source,documentDigest,sourcePage,nativePageLines);
@@ -389,7 +398,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   if(etchCaption)return {text:etchCaption,caution:false,review:false,verifiedProcedure:true};
   const brandText=readApprovedBrandText(source);
   if(brandText!==null)return {text:brandText,caution:false,review:false};
-  terms=withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,terms)));
+  terms=withApprovedDomainTerms(source,withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,terms))),nativePageLines);
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
@@ -555,7 +564,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
   const contextual=contextualDataRetryRequest(source,terms,spans);
   // Bind known equipment vocabulary before inference; never ask the
   // model to choose a generic dictionary sense for the protected phrase.
-  const lockedTerminology=spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old));
+  const lockedTerminology=spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms));
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
   const raw=await call(prompt);
@@ -631,7 +640,7 @@ export async function renderText(source,terms,call,{maintenanceContext:fromPage=
     if(sentences.length){
       const result=[];
       for(const sentence of sentences){
-        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry});
+        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry,nativePageLines,nativeDocumentLines,cassetteFeedContext});
         if(part.untranslated||!/[\p{Script=Han}]/u.test(part.text))break;
         result.push(part);
       }

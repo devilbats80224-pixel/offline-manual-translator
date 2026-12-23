@@ -1037,7 +1037,7 @@ export function renderCleaningGrammar(input){
  if(/^to ensure best recovery results, recommend using foamtec international wcc cleaning technique for remainder of lam 2300 oxide etch chamber pm$/iu.test(t))
    return '為了改善復機結果，Foamtec International WCC 建議用該公司的清潔方法，完成 Lam 2300 氧化層蝕刻腔室其餘保養項目。';
  if(/^•\s*use IPA with MiraWIPES®?\s+and MiraSWABS®?\s+and wipe down remaining chamber parts and chamber body$/iu.test(t))
-   return '• 用異丙醇（IPA）搭配 MiraWIPES® 擦拭布和 MiraSWABS® 清潔棒，擦拭其餘腔室零件和腔體。';
+   return '• 用異丙醇（IPA）搭配 MiraWIPES® 高纖無塵布和 MiraSWABS® 清潔棒，擦拭其餘腔室零件和腔體。';
  if(/^•\s*follow application note for cleaning hot plate assembly$/iu.test(t))
    return '• 加熱盤總成依另一份應用說明清潔。';
  if(/^outer electrode in ultrasonic sink$/iu.test(t))return '外電極放在超音波清洗槽。';

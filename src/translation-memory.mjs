@@ -1,3 +1,4 @@
+import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {sourceSlotBinding} from './private-reviewed-source-association.mjs';
 import {reviewedRasterAssociation,validReviewedRasterWords} from './private-reviewed-raster-association.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -71,7 +72,7 @@ export function findScopedCorrection(items,scope,source){
 }
 export function isReviewedCorrection(items,scope,source,candidate){
  const exact=findScopedCorrection(items,scope,source);
- return typeof candidate==='string'&&exact!==null&&exact===normalize(candidate);
+ return typeof candidate==='string'&&exact!==null&&canonicalMiraWipeReading(source,exact)===canonicalMiraWipeReading(source,normalize(candidate));
 }
 export function mergeCorrections(local,incoming){
  let list=[...local];

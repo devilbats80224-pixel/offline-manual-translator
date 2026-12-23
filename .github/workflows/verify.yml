@@ -540,7 +540,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: node --check test/public-publisher-save-browser.mjs
+      - run: node --check test/public-publisher-save-browser.mjs && node --check test/public-display-native-save-browser.mjs
       - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
@@ -659,6 +659,9 @@ jobs:
           scratch="$(mktemp -d "$RUNNER_TEMP/public-publisher-save.XXXXXX")"
           trap 'rm -rf -- "$scratch"' EXIT
           TMPDIR="$scratch" node test/public-publisher-save-browser.mjs "$PUBLIC_PUBLISHER_SHARD" 2>&1 | tee public-publisher-summary.log
+          if [[ "$PUBLIC_PUBLISHER_SHARD" == core ]]; then
+            TMPDIR="$scratch" node test/public-display-native-save-browser.mjs 2>&1 | tee -a public-publisher-summary.log
+          fi
           mkdir -p "$RUNNER_TEMP/publisher-receipt"
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/publisher-receipt/$PUBLIC_PUBLISHER_SHARD"
       - name: Record only the successful shard's exact commit

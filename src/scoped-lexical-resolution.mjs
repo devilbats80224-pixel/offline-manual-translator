@@ -1,9 +1,10 @@
+import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {equivalentVerifiedConsumableRole} from './consumable-role-equivalence.mjs';
 import {verifiedLexicalLabels} from './verified-equipment-lexical-labels.mjs';
 const fixed=new Set(verifiedLexicalLabels.filter(row=>!row[2].endsWith('-context')).map(row=>row[0]));
 const carrier=new Set(['wafer cassette','wafer cassettes','cassette','cassettes']);
 const equivalent=(key,a,b)=>a===b||carrier.has(key)&&[a,b].every(x=>/^(?:晶圓匣|晶圓盒)$/u.test(x));
-export const scopedLexicalRevision='scoped-lexical-precedence-v2';
+export const scopedLexicalRevision='scoped-lexical-precedence-v3';
 export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,reviewedAuthoritative=true}){
  const terms=new Map(current);
  const conflicts=new Set(),canonicalConsumableKeys=new Set();
@@ -17,7 +18,8 @@ export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,r
   const sameConsumable=a&&b&&equivalentVerifiedConsumableRole(key,catalogue,a,b);
   if(a&&b&&!equivalent(key,a,b)&&!sameConsumable){terms.delete(key);conflicts.add(key);continue;}
   if(sameConsumable)canonicalConsumableKeys.add(key);
-  const value=a??b;
+  const chosen=a??b;
+  const value=chosen&&canonicalMiraWipeReading(chosen,chosen);
   if(value&&(!terms.has(key)||defaults.get(key)===terms.get(key)))terms.set(key,value);
  }
  Object.defineProperty(terms,'userKeys',{value:userKeys});

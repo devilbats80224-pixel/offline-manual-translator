@@ -25,6 +25,24 @@ export function pdfWrapAtoms(text,styleTargets=[]){
  }
  return atoms.concat(plainPdfAtoms(text.slice(start)));
 }
+// The actual layout path uses this fitter for both original rectangles and
+// verified wider rectangles. Preserve the existing readable ratio/floor and
+// never split a protected atom or move the supplied source anchor.
+export function fitPdfRows({boxes,glyphs,scale,measureFor}){
+ for(const ratio of [1,.93,.86,.79,.72,.65]){
+  const draw=[];let at=0;
+  for(const box of boxes){
+   const size=box.h*ratio,max=box.w*scale-.6;
+   if(size<4.8||max>6400||box.h*scale>1200)break;
+   const measure=measureFor(box,size);let line='';
+   while(at<glyphs.length&&measure(line+glyphs[at])<=max)line+=glyphs[at++];
+   draw.push({box,s:line.trim(),size});
+  }
+  if(at===glyphs.length&&draw.length===boxes.length)return {draw,ratio};
+ }
+ return null;
+}
+
 // The PDF exporter passes the actual glyph-width measurement from its canvas.
 export function estimatedLines(glyphs, width, measure){
   if(!glyphs.length)return 0;

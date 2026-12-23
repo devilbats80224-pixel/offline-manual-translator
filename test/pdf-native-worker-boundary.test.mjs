@@ -323,3 +323,17 @@ test('three-core desktop policy admits only an adequately resourced scoped-nativ
   assert.equal(allowsNativePdfWorkerCores({...desktop,...change}),false);
  assert.equal(allowsNativePdfWorkerCores({...desktop,cores:4,scoped:false}),true);
 });
+
+test('display-worker request admits all exact row slots through existing native source bound, rejects malformed mixed mode',async()=>{
+ const {boundedScopedSaveWorkerRequest}=await import('../src/pdf-native-worker-boundary.mjs');
+ const rows=Array.from({length:193},(_,rowIndex)=>({kind:'display',rowIndex,original:`Fig ${rowIndex+1}: Dampened 280 grit diamond ScrubPAD`,localized:`圖 ${rowIndex+1}：已沾濕的 280 grit 鑽石研磨墊（diamond ScrubPAD）。`,current:`圖 ${rowIndex+1}：已沾濕的 280 grit 鑽石研磨墊（diamond ScrubPAD）。`,boxes:[{x:20,y:50+rowIndex,w:300,h:11}]}));
+ const make=(n,rotation=0)=>({source:bytes,sourceSha:sha(bytes),scopedPage:{pageNumber:1,displayRotation:rotation,view:[0,0,440,720],rows:rows.slice(0,n)}});
+ assert.equal(boundedScopedSaveWorkerRequest(make(33),version).scopedPage.rows.length,33);
+ assert.equal(boundedScopedSaveWorkerRequest(make(192,90),version).scopedPage.rows.length,192);
+ assert.equal(boundedScopedSaveWorkerRequest(make(193),version),null);
+ const typed={kind:'caption',rowIndex:194,original:'Fig 6: Dampened 280 grit diamond ScrubPAD',localized:rows[5].localized,current:rows[5].localized,boxes:[{x:20,y:80,w:250,h:10}]};
+ const mixed=make(1);mixed.scopedPage.rows.push(typed);
+ assert.ok(boundedScopedSaveWorkerRequest(mixed,version));
+ mixed.scopedPage.displayRotation=90;assert.equal(boundedScopedSaveWorkerRequest(mixed,version),null);
+ const old=make(5);delete old.scopedPage.displayRotation;assert.equal(boundedScopedSaveWorkerRequest(old,version),null);
+});

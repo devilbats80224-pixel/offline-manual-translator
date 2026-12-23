@@ -8,7 +8,7 @@ const badModel=async()=>null;
 test('scoped known clean actions and photo captions preserve the source tool, object, order and figure',async()=>{
  const samples=[
   ['Ensure to target all areas within chamber above heater assembly (See Fig 24 & 25)',/清潔加熱器總成上方的所有腔室區域.*24、25/u],
-  ['Fig 28: Complete initial scrub of Degas Heater and chamber with (1) 360 Grit Diamond ScrubPAD',/圖 28.*一片 360 號.*初次刷洗/u],
+  ['Fig 28: Complete initial scrub of Degas Heater and chamber with (1) 360 Grit Diamond ScrubPAD',/圖 28.*1 片 360 Grit.*初次刷洗/u],
   ['Fig 89: ScrubPAD pulled across UltraSOLV® Sponge',/圖 89.*沿著.*海綿.*拉過/u],
   ['Place lift ring on protective workstation in preparation for lift ring scrub (See Fig 61)',/升降環放到防護工作台.*61/u],
   ['Fig 91: Particles removed by using HT4790 UltraSOLV® Foam Wiper on surface of heater assembly',/圖 91.*HT4790.*擦下的微粒/u],
@@ -18,9 +18,10 @@ test('scoped known clean actions and photo captions preserve the source tool, ob
   assert.equal(result.untranslated??false,false,s);
   assert.match(result.text,target);
  }
+ const changedGrade=await renderText(samples[1][0].replace('360','800'),new Map(),badModel,context);
+ assert.equal(changedGrade.untranslated??false,false);assert.match(changedGrade.text,/圖 28.*1 片 800 Grit.*初次刷洗/u);
  for(const [s,chamberScope] of [
   [samples[0][0],'fab:amat-endura-preclean'],
-  [samples[1][0].replace('360','800'),scope],
   [samples[0][0].replace('above','below'),scope],
   [samples[0][0].replace('all areas','selected areas'),scope],
  ]){

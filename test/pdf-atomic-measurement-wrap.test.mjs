@@ -25,3 +25,15 @@ test('literal moves intact to the next line; it is rejected if no line can hold 
  assert.ok(!wrap.pdfWrapAtoms('零件 HT_440 μm').includes('440 μm'));
  assert.ok(!wrap.pdfWrapAtoms('440\nμm 不合寫法').includes('440\nμm'));
 });
+
+test('shared layout fitter preserves original left anchor and existing minimum font ratio',()=>{
+ const source={x:12,y:25,w:25,h:10};
+ const wide={...source,w:54};
+ const glyphs=wrap.pdfWrapAtoms('ABCD EFGH 440 μm');
+ const measureFor=(_box,size)=>text=>text.length*size*.5*2.5;
+ assert.equal(wrap.fitPdfRows({boxes:[source],glyphs,scale:2.5,measureFor}),null);
+ const fit=wrap.fitPdfRows({boxes:[wide],glyphs,scale:2.5,measureFor});
+ assert.ok(fit);assert.ok(fit.ratio>=.65);assert.ok(fit.draw[0].size>=4.8);
+ assert.equal(fit.draw[0].box.x,source.x);assert.equal(fit.draw[0].s,'ABCD EFGH 440 μm');
+ assert.equal(wrap.fitPdfRows({boxes:[{...wide,w:20}],glyphs,scale:2.5,measureFor}),null);
+});

@@ -60,13 +60,45 @@ export function hitsRaster(boxes,bounds,scale){
 }
 
 // All pixels in every added column must be white; a single line/stroke ends the safe run.
-export function verifiedBlankAdvance(rgba,width,height,start,end){
+export function verifiedBlankAdvance(rgba,width,height,start,end,{strictWhite=false}={}){
   if(![width,height,start,end].every(Number.isSafeInteger)||width<1||height<1||rgba?.length!==width*height*4||start<0||end>width||end<=start)return 0;
+  if(strictWhite&&!(rgba instanceof Uint8ClampedArray))return 0;
   for(let x=start;x<end;x++)for(let y=0;y<height;y++){
     const idx=(y*width+x)*4;
-    if(rgba[idx]<253||rgba[idx+1]<253||rgba[idx+2]<253||rgba[idx+3]!==255)return x-start;
+    if(rgba[idx+3]!==255||(strictWhite?
+      rgba[idx]!==255||rgba[idx+1]!==255||rgba[idx+2]!==255:
+      rgba[idx]<253||rgba[idx+1]<253||rgba[idx+2]<253))return x-start;
   }
   return end-start;
+}
+
+// Wider proof may not silently ignore invalid annotation/vector/paint values,
+// even those that would otherwise be filtered to the left of the source.
+export function verifiedSourceFenceBlockers({right,photoRegions,committedCaptions,nativeNeighbors,annotations,stampedRegions,vectorMarks}={}){
+ const lists=[photoRegions,committedCaptions,nativeNeighbors,annotations,stampedRegions,vectorMarks];
+ if(!Number.isFinite(right)||!lists.every(Array.isArray))return null;
+ const annotationBoxes=annotations.map(a=>a?.rect),vectorBoxes=vectorMarks.map(m=>m?.box);
+ const valid=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<=b[2]&&b[1]<=b[3];
+ if(![...photoRegions,...committedCaptions,...nativeNeighbors,...annotationBoxes,...stampedRegions,...vectorBoxes].every(valid))return null;
+ return [...photoRegions,...committedCaptions,...annotationBoxes,...nativeNeighbors,
+  ...stampedRegions.filter(q=>q[2]>right),...vectorBoxes.filter(q=>q[2]>right)];
+}
+
+// A wide source-bound line may use a larger verified blank prefix only up
+// to a concrete native right neighbor in the same vertical band. The page
+// edge alone is not a cell boundary. Any graphic, link, vector mark or
+// already used region in that band is an earlier hard boundary.
+export function verifiedRightBlankFence({right,bottom,top,pageRight,scale,nativeNeighbors,protectedBoxes}={}){
+ if(![right,bottom,top,pageRight,scale].every(Number.isFinite)||top<=bottom||scale<=0||
+    !Array.isArray(nativeNeighbors)||!Array.isArray(protectedBoxes))return null;
+ const valid=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<=b[2]&&b[1]<=b[3];
+ if(!nativeNeighbors.every(valid)||!protectedBoxes.every(valid))return null;
+ const overlapY=b=>Math.min(top,b[3])-Math.max(bottom,b[1]);
+ const fences=nativeNeighbors.filter(b=>b[0]>right&&overlapY(b)>=(top-bottom)*.6);
+ if(!fences.length)return null;
+ let end=Math.min(pageRight-10,...fences.map(b=>b[0]-1/scale));
+ for(const b of protectedBoxes)if(b[2]>right&&overlapY(b)>0)end=Math.min(end,b[0]-1/scale);
+ return end>right?end:null;
 }
 
 // An annotation may occupy only verified adjacent white space, never its

@@ -14,8 +14,9 @@ const bounded=n=>Number.isFinite(n)&&Math.abs(n)<100000;
 const box=r=>Array.isArray(r)&&r.length===4&&r.every(bounded)&&r[2]>r[0]&&r[3]>r[1];
 const inside=(a,b,e=0)=>a[0]>=b[0]-e&&a[1]>=b[1]-e&&a[2]<=b[2]+e&&a[3]<=b[3]+e;
 
-function capture(page,list,OPS){
+function capture(page,list,OPS,displayRotation){
  const out=[],modes=[],stack=[];
+ const display=displayRotation===undefined?null:page.getViewport({scale:1});
  let s={ctm:[1,0,0,1,0,0],tm:[1,0,0,1,0,0],cx:0,lx:0,ly:0,leading:0,spacing:0,word:0,scale:100,rise:0,mode:0};
  for(const [i,op] of list.fnArray.entries()){
   const a=list.argsArray[i];
@@ -44,9 +45,37 @@ function capture(page,list,OPS){
   const advance=units*s.size*s.scale/100000;
   const [a0,b0,c0,d0,tx,ty]=s.tm,[a1,b1,c1,d1,x1,y1]=s.ctm;
   const x=tx+s.cx*a0+s.ly*c0,y=ty+s.cx*b0+s.ly*d0+s.rise;
-  const bounds=[x*a1+y*c1+x1,y*d1+x*b1+y1-s.size*d0*d1*.22,
+  let bounds=[x*a1+y*c1+x1,y*d1+x*b1+y1-s.size*d0*d1*.22,
     (x+advance*a0)*a1+y*c1+x1,y*d1+x*b1+y1+s.size*d0*d1*.88];
-  const eligible=box(bounds)&&b0===0&&c0===0&&b1===0&&c1===0&&a0>0&&d0>0&&a1>0&&d1>0&&
+  let orientation=b0===0&&c0===0&&b1===0&&c1===0&&a0>0&&d0>0&&a1>0&&d1>0;
+  if(display){
+   // Use the original native text-space line and actual page viewport.
+   // The normal PDF axis-aligned branch remains unchanged.
+   const point=(u,v)=>{
+    const X=tx+(s.cx+u)*a0+(s.ly+v)*c0,Y=ty+(s.cx+u)*b0+(s.ly+v)*d0;
+    return [X*a1+Y*c1+x1,Y*d1+X*b1+y1];
+   };
+   // Searchable native items trim trailing blank glyphs, but the raw
+   // numeric omission must preserve their full advance for the next row.
+   // Select using the nonblank glyph extent only. Any actually visible ink
+   // outside this scope still vetoes the subsequent independent pixel proof.
+   let cursor=0,paintStart=null,paintEnd=null;
+   for(const g of glyph){
+    if(typeof g==='number'){cursor-=g;continue;}
+    if(/\S/u.test(g.unicode??'')){
+     if(paintStart===null)paintStart=cursor;
+     paintEnd=cursor+g.width;
+    }
+    cursor+=g.width+(s.spacing+(g.isSpace?s.word:0))*1000/s.size;
+   }
+   const factor=s.size*s.scale/100000;
+   const start=paintStart===null?0:paintStart*factor,end=paintEnd===null?advance:paintEnd*factor;
+   const corners=[point(start,-s.size*.22),point(end,-s.size*.22),point(start,s.size*.88),point(end,s.size*.88)];
+   const xs=corners.map(r=>r[0]),ys=corners.map(r=>r[1]);bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+   const [p,u,v]=[point(0,0),point(1,0),point(0,1)].map(q=>display.convertToViewportPoint(...q));
+   orientation=s.rise===0&&advance>0&&u[0]>p[0]&&v[1]<p[1]&&Math.abs(u[1]-p[1])<.0001&&Math.abs(v[0]-p[0])<.0001;
+  }
+  const eligible=box(bounds)&&orientation&&
     s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&
     s.font?.vertical===false&&s.font.isType3Font===false&&same(Array.from(s.font.fontMatrix??[]),[.001,0,0,.001,0,0]);
   out.push({i,text,eligible,units,bounds});
@@ -54,14 +83,14 @@ function capture(page,list,OPS){
  }
  return !stack.length?{out,modes}:null;
 }
-async function read(open,OPS,buffer,pageNumber){
+async function read(open,OPS,buffer,pageNumber,displayRotation){
  let task;
  try{
   task=open(new Uint8Array(buffer));const doc=await task.promise,page=await doc.getPage(pageNumber);
-  if(page.rotate||doc.numPages>24)return null;
+  if((displayRotation===undefined?Boolean(page.rotate):page.rotate!==displayRotation)||doc.numPages>24)return null;
   const list=await page.getOperatorList();
   if(list.fnArray.length>6000)return null;
-  const transcript=capture(page,list,OPS);if(!transcript)return null;
+  const transcript=capture(page,list,OPS,displayRotation);if(!transcript)return null;
   const items=(await page.getTextContent()).items.filter(v=>typeof v.str==='string').map(v=>[v.str,v.transform,v.width,v.height]);
   return {...transcript,items,view:page.view,rotation:page.rotate,pages:doc.numPages};
  }finally{if(task)await task.destroy().catch(()=>{});}
@@ -107,19 +136,31 @@ async function stage(source,p,expected,edits){
 export function prepareSourceBoundTextOmission({scope,original,...args}={}){
  return prepareSourceBoundPageOmission({...args,targets:[{scope,original}]});
 }
-export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets}={}){
- if(!(source instanceof Uint8Array)||source.length>8*1024*1024||!Array.isArray(targets)||!targets.length||targets.length>4||
+export async function prepareDisplayBoundPageOmission({displayRotation,...args}={}){
+ if(![0,90,180,270].includes(displayRotation))return null;
+ return prepareSourceBoundPageOmission({...args,displayRotation});
+}
+export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,onStage}={}){
+ if(!(source instanceof Uint8Array)||source.length>8*1024*1024||!Array.isArray(targets)||!targets.length||targets.length>(displayRotation===undefined?4:192)||
    targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||t.original.length>300||normal(t.original).length<2)||
-   typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24)return null;
+   typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+   displayRotation!==undefined&&![0,90,180,270].includes(displayRotation))return null;
+ const note=stage=>{try{onStage?.(stage);}catch{}};
+ const fail=stage=>{note(stage);return null;};
  try{
+  note('source-seal');
   const sealed=new Uint8Array(source),sealedSha=await hash(sealed);
   if(sourceSha&&sealedSha!==sourceSha)return null;
   const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});
-  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true});if(!witness)return null;
+  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true});if(!witness)return fail('source-resource');
   const text=raw(witness.decodedBytes),tokens=tokenize(text),slots=tokens&&quotedShowOps(tokens);
   if(!slots?.length||slots.length>192||tokens.some(x=>["'",'"','Tr'].includes(x.word)))return null;
-  const before=await read(open,OPS,sealed,pageNumber);
-  if(!before||before.modes.length||targets.some(t=>!inside(t.scope,before.view))||before.out.length!==slots.length)return null;
+  note('native-transcript');
+  const before=await read(open,OPS,sealed,pageNumber,displayRotation);
+  if(!before)return fail('native-transcript-unavailable');
+  if(before.modes.length)return fail('preexisting-render-mode');
+  if(targets.some(t=>!inside(t.scope,before.view)))return fail('scope-outside-page');
+  if(before.out.length!==slots.length)return fail('raw-native-slot-count');
   const string=normal(before.items.map(v=>v[0]).join('')),runText=normal(before.out.map(r=>r.text).join(''));
   const selected=[],ranges=[];
   for(const {scope,original} of targets){
@@ -136,16 +177,16 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
      if(!needle.startsWith(reading))break;
     }
    }
-   if(matches.length!==1)return null;
+   if(matches.length!==1)return fail('source-glyph-group');
    const [group]=matches;
    if(group.some(i=>selected.includes(i))||
-      before.out.some((r,i)=>!group.includes(i)&&normal(r.text)&&box(r.bounds)&&inside(r.bounds,scope,.25)))return null;
+      before.out.some((r,i)=>!group.includes(i)&&normal(r.text)&&box(r.bounds)&&inside(r.bounds,scope,.25)))return fail('source-neighbor-in-scope');
    const scopedOffset=normal(before.out.slice(0,group[0]).map(r=>r.text).join('')).length;
    // A repeated line may be edited only when actual searchable and paint
    // order agree, so the exact original occurrence is bound.
    const offset=runText===string&&string.slice(scopedOffset,scopedOffset+needle.length)===needle
     ?scopedOffset:string.split(needle).length===2?string.indexOf(needle):-1;
-   if(offset<0)return null;
+   if(offset<0)return fail('search-source-offset');
    ranges.push([offset,offset+needle.length]);
    selected.push(...group);
   }
@@ -155,18 +196,21 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   let expectedText=string;
   for(const [a,b] of ranges.toReversed())expectedText=expectedText.slice(0,a)+expectedText.slice(b);
   const edits=selected.map(i=>({...slots[i],offset:slots[i].from,length:slots[i].to-slots[i].from}));
+  note('raw-slot-probe');
   const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})));
-  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber);
+  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation);
   if(!attested||!same(before.items,attested.items)||!same(before.view,attested.view)||attested.pages!==before.pages||
     !same(attested.out.map(({i,...r})=>r),before.out.map(({i,...r})=>r))||
-    !same(attested.modes,selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]])))return null;
+    !same(attested.modes,selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]])))return fail('raw-slot-probe-unbound');
+  note('numeric-omission');
   const omission=await stage(sealed,pageNumber,witness.decodedSha,edits.map((e,j)=>({...e,
    value:'['+(-before.out[selected[j]].units).toFixed(9)+'] TJ'})));
-  const after=omission&&await read(open,OPS,omission.bytes,pageNumber);
+  const after=omission&&await read(open,OPS,omission.bytes,pageNumber,displayRotation);
   if(!after||after.pages!==before.pages||!same(after.view,before.view)||after.rotation!==before.rotation||
     normal(after.items.map(v=>v[0]).join(''))!==expectedText||
-    !same(after.out.filter(r=>r.text).map(({i,...r})=>r),before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r)))return null;
+    !same(after.out.filter(r=>r.text).map(({i,...r})=>r),before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r)))return fail('native-readback-drift');
+  note('native-omission-proved');
   return {bytes:omission.bytes,binding:{sourceSha:sealedSha,pageNumber,sha:await hash(omission.bytes),scopes:targets.map(t=>t.scope.slice()),...(targets.length===1?{scope:targets[0].scope.slice()}:{}),
-   operators:edits.length,changedStreams:omission.changedStreams}};
+   ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams}};
  }catch{return null;}
 }

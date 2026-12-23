@@ -19,7 +19,7 @@ test('exact approved terms from different families resolve locally in both profi
 test('bare ambiguous terms need applicable local evidence; actions/settings cannot use label shortcut',()=>{
  const noTerms=new Map();
  assert.equal(exactVerifiedEquipmentLabel('Chambers',noTerms,['vacuum chamber inlet']), '腔室（Chambers）');
- assert.equal(exactVerifiedEquipmentLabel('Cassette',noTerms,['The wafer cassette is next to the transfer arm.']), '晶圓匣（Cassette）');
+ assert.equal(exactVerifiedEquipmentLabel('Cassette',noTerms,['The wafer cassette is next to the transfer arm.','Cassette']), '晶圓匣（Cassette）');
  for(const s of ['Chamber','Cassette','Target','photoresist 5 nm','Wipe with a cleaning cotton swab','Clean the chamber','medical cotton swab']){
   assert.equal(exactVerifiedEquipmentLabel(s,noTerms,['The tape cassette plays audio.']),null);
  }

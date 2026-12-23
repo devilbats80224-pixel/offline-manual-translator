@@ -49,7 +49,7 @@ function scopedDelta(a,b,scopes,{blankOnly=false}={}){
 // On white-paper captions, preserve any source graphic that survived the
 // proven native omission. Choose the first blank strip aligned to that
 // original baseline; the independent final pixel guard still has veto.
-function blankCaptionStart(frame,{x,y,size,scope}={}){
+export function blankCaptionStart(frame,{x,y,size,scope}={}){
  const [left,top]=frame.point(x,y+size*.97+.33),[right,bottom]=frame.point(Math.min(scope[2],x+34),y-size*.27-.33);
  let occupied=-1;
  for(let col=Math.floor(left);col<Math.ceil(right);col++){
@@ -67,7 +67,7 @@ function blankCaptionStart(frame,{x,y,size,scope}={}){
 // Choose a small baseline adjustment before embedding a row if real
 // rasterized foreground would touch unrelated retained ink. The final PDF
 // must still independently satisfy the original strict blank-underlay proof.
-function quietMaterialTile(frames,createCanvas,tile,scope,width,height){
+export function quietMaterialTile(frames,createCanvas,tile,scope,width,height){
  for(const frame of frames){
   const [x,y]=frame.point(scope[0],scope[3]),[right,bottom]=frame.point(scope[0]+width,scope[3]-height);
   const left=Math.floor(x),top=Math.floor(y),w=Math.ceil(right)-left,h=Math.ceil(bottom)-top;
