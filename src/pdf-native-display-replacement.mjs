@@ -97,7 +97,7 @@ async function prepareDisplayNativePageReplacementInternal({source,sourceSha,pag
   let trustedEdition=null;
   if(edition){
    note('public-source-edition');
-   trustedEdition=await verifyPublicCaptionEdition({source:sealed,sourceSha,original:publicCaptionOriginal,edition,pageNumber,open,signal,chain:captionLinks});
+   trustedEdition=await verifyPublicCaptionEdition({source:sealed,sourceSha,original:publicCaptionOriginal,edition,pageNumber,open,signal,chain:captionLinks,onDiagnostic:v=>{try{onDiagnostic?.({rowIndex:-1,...v});}catch{}}});
    if(!trustedEdition)return null;
   }
   note('typed-reading');

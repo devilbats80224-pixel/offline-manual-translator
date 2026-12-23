@@ -62,3 +62,19 @@ test('foreign document with copied target and same eleven-page catalog cannot pa
  assert.equal(await unchangedNativeSourcePages(original,prior,expectedUnchanged),true);
  assert.equal(await unchangedNativeSourcePages(original,foreign,expectedUnchanged),false);
 });
+
+test('raw custody diagnostic identifies first bounded structural difference without changing result or disclosing keys',async()=>{
+ const original=await fixture(3),valid=await changed(original,0),drift=await changed(valid,2);
+ const events=[];
+ assert.equal(await unchangedNativeSourcePages(original,valid,[2,3],undefined,x=>events.push(x)),true);
+ assert.deepEqual(events,[]);
+ assert.equal(await unchangedNativeSourcePages(original,drift,[2,3],undefined,x=>events.push(x)),false);
+ assert.equal(events.length,1);
+ assert.deepEqual(events[0].path.slice(0,2),['page',3]);
+ assert.equal(typeof events[0].reason,'string');
+ const doc=await PDFDocument.load(original,{updateMetadata:false});doc.catalog.set(PDFName.of('SyntheticPrivateKey'),PDFString.of('secret-example'));
+ const foreign=await doc.save({useObjectStreams:false}),keys=[];
+ assert.equal(await unchangedNativeSourcePages(original,foreign,[2,3],undefined,x=>keys.push(x)),false);
+ assert.equal(keys.length,1);assert.equal(keys[0].reason,'dictionary-keys');assert.deepEqual(keys[0].added,['resource-key']);
+ assert.ok(!JSON.stringify(keys).includes('SyntheticPrivateKey')&&!JSON.stringify(keys).includes('secret-example'));
+});
