@@ -17,9 +17,19 @@ const inside=(a,b,e=0)=>a[0]>=b[0]-e&&a[1]>=b[1]-e&&a[2]<=b[2]+e&&a[3]<=b[3]+e;
 // Renderer matrix identity is still mandatory. The false-by-default
 // exceptional input comes exclusively from the exact typed raw page witness
 // and a single actual rendered font ID; it does not authorize omission.
+// The packaged renderer enables system fonts. Pinned PDF.js gives its
+// exact standard Helvetica substitution a separate same-document sf ID,
+// rather than naming the font object after the setFont operator ID.
+// This is not authority for another raw font or an explicit matrix.
+function pinnedSystemHelvetica(font,fontId){
+ const id=/^(g_d\d+)_f\d+$/u.exec(fontId),sub=font.systemFontInfo,generated=/^(g_d\d+)_sf\d+$/u.exec(sub?.loadedName??'');
+ return !!id&&!!generated&&id[1]===generated[1]&&font.loadedName==='Helvetica'&&font.missingFile===true&&
+  font.disableFontFace===true&&font.mimetype===null&&font.fallbackName==='sans-serif'&&sub.baseFontName==='Helvetica'&&
+  sub.css==='"Helvetica",'+sub.loadedName+',sans-serif'&&sub.style?.style==='normal'&&sub.style?.weight==='normal';
+}
 export function nativeOmissionUsesIdentityMatrix(font,fontId,exactSingleHelvetica=false){
  return font?.vertical===false&&font.isType3Font===false&&(same(Array.from(font.fontMatrix??[]),[.001,0,0,.001,0,0])||
-  exactSingleHelvetica===true&&font.fontMatrix===undefined&&typeof fontId==='string'&&font.loadedName===fontId);
+  exactSingleHelvetica===true&&font.fontMatrix===undefined&&typeof fontId==='string'&&(font.loadedName===fontId&&font.systemFontInfo==null||pinnedSystemHelvetica(font,fontId)));
 }
 function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false){
  const out=[],modes=[],stack=[];

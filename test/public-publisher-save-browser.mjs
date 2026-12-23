@@ -185,7 +185,7 @@ try{
        const reported=report?publisherLayoutWitness(report,p,witnesses):null;
        const stages=new Set(['layout-admission','legacy-selected','scope-aborted','no-producer','source-size','no-source-digest',
         'section-count','section-domain','row-cap','page-cap','worker-dispatch','request-admission','worker-request','worker-timeout',
-        'worker-reply-admission','source-page','source-layout-bind','typed-reading','source-omission','omission-raster',
+        'worker-reply-admission','source-page','source-layout-bind','typed-reading','source-omission','omission-source-seal','omission-source-resource','omission-native-transcript','omission-native-transcript-unavailable','omission-preexisting-render-mode','omission-scope-outside-page','omission-raw-native-slot-count','omission-source-glyph-group','omission-source-neighbor-in-scope','omission-search-source-offset','omission-raw-slot-probe','omission-raw-slot-probe-unbound','omission-numeric-omission','omission-native-readback-drift','omission-native-omission-proved','omission-raster',
         'visible-paint','search-layer','independent-reopen','native-readback','pixel-proof','worker-verified','host-neighbor-pixels','verified']);
        const neighborReasons=new Set(['proof-input','aborted','page-count','page-geometry','native-text-drift',
         'viewport-bounds','scope-bounds','raster-size','scope-body-pixel','native-halo-pixel','insufficient-native-pixels','render-or-reopen']);

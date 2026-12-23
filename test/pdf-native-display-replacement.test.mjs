@@ -99,7 +99,8 @@ test('upright scoped plus rotated display pages chain without losing earlier nat
 // Exactly the same two long reviewed paragraphs as the actual packaged
 // standalone/SOP acceptance. This isolates the full source/worker path from
 // the UI without replacing its mandatory actual browser ordinary Save test.
-test('two long contextual Helvetica paragraphs independently omit, visibly paint and reopen as searchable native Chinese',async()=>{
+for(const useSystemFonts of [false,true])test('two long contextual Helvetica paragraphs independently omit, visibly paint and reopen as searchable native Chinese (system fonts '+useSystemFonts+')',async()=>{
+ const open=data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts,isEvalSupported:false});
  const {bytes,edition,pack,examples,literal}=await import('./contextual-pack-synthetic-fixture.mjs');
  const {admitContextualReviewPack}=await import('../src/private-contextual-reviewed-batch.mjs');
  const {extractNativePdfPageText}=await import('../src/native-page-text.mjs');

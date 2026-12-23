@@ -25,7 +25,8 @@ test('the exact two reviewed contextual paragraphs of the actual packaged fixtur
  const {bytes,edition,pack,examples,literal}=await import('./contextual-pack-synthetic-fixture.mjs');
  const {prepareDisplayBoundPageOmission,nativeOmissionUsesIdentityMatrix}=await import('../src/pdf-native-scoped-omission.mjs');
  const {readNativePageResourceWitness}=await import('../src/pdf-native-resource-witness.mjs');
- const rawOpen=data=>getDocument({data,verbosity:0,isEvalSupported:false,useSystemFonts:false,disableFontFace:true,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url))});
+ const openMode=useSystemFonts=>data=>getDocument({data,verbosity:0,isEvalSupported:false,useSystemFonts,disableFontFace:true,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url))});
+ const rawOpen=openMode(false);
  const document=await parse(new Uint8Array(bytes)),section=document.sections[0];
  const entries=await admitContextualReviewPack({raw:JSON.stringify(pack),existing:[],confirm:()=>true});assert.equal(entries?.length,2);
  const rows=entries.map(entry=>{const rowIndex=section.units.findIndex(u=>u.text===entry.source),unit=section.units[rowIndex];assert.ok(unit);return {kind:'contextual',rowIndex,original:entry.source,localized:entry.translation,current:entry.translation,boxes:unit.boxes.map(({x,y,w,h})=>({x,y,w,h})),contextualEntry:entry};});
@@ -43,6 +44,10 @@ test('the exact two reviewed contextual paragraphs of the actual packaged fixtur
  assert.equal(nativeOmissionUsesIdentityMatrix(renderer,'g_exact',false),false);
  assert.equal(nativeOmissionUsesIdentityMatrix(renderer,'g_exact',true),true);
  for(const x of [{fontMatrix:[.002,0,0,.001,0,0]},{fontMatrix:null},{loadedName:'g_other'},{vertical:true},{isType3Font:true}])assert.equal(nativeOmissionUsesIdentityMatrix({...renderer,...x},'g_exact',true),false);
+ const systemFont={vertical:false,isType3Font:false,loadedName:'Helvetica',missingFile:true,disableFontFace:true,mimetype:null,fallbackName:'sans-serif',systemFontInfo:{loadedName:'g_d2_sf3',baseFontName:'Helvetica',css:'"Helvetica",g_d2_sf3,sans-serif',style:{style:'normal',weight:'normal'}}};
+ assert.equal(nativeOmissionUsesIdentityMatrix(systemFont,'g_d2_f1',true),true);
+ assert.equal(nativeOmissionUsesIdentityMatrix(systemFont,'g_d2_f1',false),false);
+ for(const x of [{loadedName:'Arial'},{loadedName:'g_d2_f1'},{missingFile:false},{disableFontFace:false},{mimetype:'font/otf'},{fallbackName:'serif'},{systemFontInfo:null},{systemFontInfo:{...systemFont.systemFontInfo,loadedName:'g_d3_sf3',css:'"Helvetica",g_d3_sf3,sans-serif'}},{systemFontInfo:{...systemFont.systemFontInfo,baseFontName:'Arial'}},{systemFontInfo:{...systemFont.systemFontInfo,css:'"Arial",g_d2_sf3,sans-serif'}},{systemFontInfo:{...systemFont.systemFontInfo,style:{style:'italic',weight:'normal'}}},{fontMatrix:[.002,0,0,.001,0,0]},{fontMatrix:null},{vertical:true},{isType3Font:true}])assert.equal(nativeOmissionUsesIdentityMatrix({...systemFont,...x},'g_d2_f1',true),false);
  for(const kind of ['widths','descriptor','matrix','second-ref']){
   const mutant=await PDFDocument.load(bytes),fonts=mutant.getPage(0).node.Resources().lookup(PDFName.of('Font')),key=fonts.keys()[0],font=fonts.lookup(key);
   if(kind==='widths')font.set(PDFName.of('Widths'),mutant.context.obj([600]));
@@ -51,8 +56,8 @@ test('the exact two reviewed contextual paragraphs of the actual packaged fixtur
   if(kind==='second-ref')fonts.set(key,mutant.context.register(font.clone(mutant.context)));
   const w=await readNativePageResourceWitness({document:mutant,pageNumber:1,ordered:true}),ff=Object.values(w?.fonts??{});
   assert.ok(!ff.length||!ff.every(f=>f.standardHelveticaDefaultMatrix===true&&f.ref===ff[0].ref),'strict raw font negative '+kind);
-  const changed=await mutant.save({useObjectStreams:false}),mutated={...options,source:changed,sourceSha:hash(changed)};const ordinary=await prepareDisplayBoundPageOmission(mutated),contextual=await prepareDisplayBoundPageOmission({...mutated,contextualFontDefaults:true});assert.equal(Boolean(contextual),Boolean(ordinary),'modified raw font cannot gain contextual default authority: '+kind);if(['matrix','second-ref'].includes(kind))assert.equal(Boolean(contextual),false,'invalid or missing matrix with new ref rejected');
+  const changed=await mutant.save({useObjectStreams:false});for(const useSystemFonts of [false,true]){const mutated={...options,open:openMode(useSystemFonts),source:changed,sourceSha:hash(changed)};const ordinary=await prepareDisplayBoundPageOmission(mutated),contextual=await prepareDisplayBoundPageOmission({...mutated,contextualFontDefaults:true});assert.equal(Boolean(contextual),Boolean(ordinary),'modified raw font cannot gain contextual default authority: '+kind+' mode '+useSystemFonts);if(['matrix','second-ref'].includes(kind))assert.equal(Boolean(contextual),false,'invalid or missing matrix with new ref rejected');}
  }
- const phases=[];const omitted=await prepareDisplayBoundPageOmission({...options,contextualFontDefaults:true,onStage:x=>phases.push(x)});assert.ok(omitted,'actual raw omission must bind both exact long source rows; phases '+phases.join(','));
- task=rawOpen(omitted.bytes.slice());try{const pg=await (await task.promise).getPage(1),all=(await pg.getTextContent()).items.map(i=>i.str).join(' ');for(const [source] of examples)assert.ok(!all.includes(source));assert.ok(all.includes(literal));pg.cleanup();}finally{await task.destroy();}
+ for(const useSystemFonts of [false,true]){assert.equal(await prepareDisplayBoundPageOmission({...options,open:openMode(useSystemFonts)}),null,'generic policy unchanged in system mode '+useSystemFonts);const phases=[];const omitted=await prepareDisplayBoundPageOmission({...options,open:openMode(useSystemFonts),contextualFontDefaults:true,onStage:x=>phases.push(x)});assert.ok(omitted,'actual raw omission must bind both exact long source rows; mode '+useSystemFonts+' phases '+phases.join(','));
+ task=openMode(useSystemFonts)(omitted.bytes.slice());try{const pg=await (await task.promise).getPage(1),all=(await pg.getTextContent()).items.map(i=>i.str).join(' ');for(const [source] of examples)assert.ok(!all.includes(source));assert.ok(all.includes(literal));pg.cleanup();}finally{await task.destroy();}}
 });

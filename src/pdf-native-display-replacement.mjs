@@ -136,7 +136,7 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
 
   note('source-omission');
   const omitted=await prepareDisplayBoundPageOmission({source:sealed,sourceSha,open,OPS,pageNumber,displayRotation,
-   targets:rows.map(r=>({scope:r.box,original:r.original})),contextualFontDefaults:targets.every(t=>t.kind==='contextual'&&isVerifiedNativeContextualTarget(t,{sourceSha,pageNumber}))});
+   targets:rows.map(r=>({scope:r.box,original:r.original})),onStage:stage=>note('omission-'+stage),contextualFontDefaults:targets.every(t=>t.kind==='contextual'&&isVerifiedNativeContextualTarget(t,{sourceSha,pageNumber}))});
   if(!omitted||signal?.aborted)return null;
   const omissionBytes=omitted.bytes,omissionSha=omitted.binding.sha;
   note('omission-raster');
