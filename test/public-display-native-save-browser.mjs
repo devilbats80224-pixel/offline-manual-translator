@@ -11,7 +11,7 @@ import {prepareDisplayNativePageReplacement} from '../src/pdf-native-display-rep
 const digest='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const hash=b=>createHash('sha256').update(b).digest('hex'),norm=s=>s.normalize('NFC').replace(/\s/gu,'');
 const sourcePath='2022/10/amat-centura-5200-etch-chamber-slides.pdf';
-const cases=[{p:5,source:'ScrubPAD®',target:'清潔研磨墊（ScrubPAD®）'},{p:7,source:'Slit valve',target:'狹縫閥（Slit valve）'},
+const cases=[{p:5,source:'diamond grit',target:'鑽石磨料'},{p:5,source:'ScrubPAD®',target:'清潔研磨墊（ScrubPAD®）'},{p:7,source:'Slit valve',target:'狹縫閥（Slit valve）'},
  {p:8,source:'Slit valve',target:'狹縫閥（Slit valve）'},{p:11,source:'MiraWIPE®',target:'高纖無塵布（MiraWIPE®）'}];
 const open=data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts:true,isEvalSupported:false});
 function createCanvas(w,h){const c=canvas(w,h);c.toBlob=f=>void c.encode('png').then(b=>f(new Blob([b],{type:'image/png'})));return c;}
@@ -33,13 +33,13 @@ try{
  // source targets, no generated fixture or model used as source evidence.
  stage='native omission, visible, carrier and independent outside pixels';
  let chain=new Uint8Array(input);
- for(const c of cases){
-  pageNumber=c.p;const baseline=await read(chain,c.p),item=baseline.items.find(x=>norm(x.str)===norm(c.source));require(item,'source row');
-  let phase;const proof=await prepareDisplayNativePageReplacement({source:chain,sourceSha:hash(chain),pageNumber:c.p,displayRotation:baseline.rotation,
-   targets:[{original:item.str.trim(),localized:c.target,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}}],open,OPS,createCanvas,onStage:x=>{phase=x;}});
-  require(proof,'first failed stage '+phase);require(proof.binding.changes.every(q=>q.removed[0]>=20&&q.written[0]>=20&&q.finalDelta[0]>=20),'independent pixel proof');
-  checkNative(baseline,await read(proof.bytes,c.p),c);chain=proof.bytes;
-  console.log(JSON.stringify({stage:'native and visible proof',page:c.p,scales:proof.binding.changes.map(q=>q.scale),result:'pass'}));
+ for(const p of [...new Set(cases.map(c=>c.p))]){
+  pageNumber=p;const group=cases.filter(c=>c.p===p),baseline=await read(chain,p);
+  const targets=group.map(c=>{const item=baseline.items.find(x=>norm(x.str)===norm(c.source));require(item,'source row');return {original:item.str.trim(),localized:c.target,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}};});
+  let phase;const proof=await prepareDisplayNativePageReplacement({source:chain,sourceSha:hash(chain),pageNumber:p,displayRotation:baseline.rotation,targets,open,OPS,createCanvas,onStage:x=>{phase=x;}});
+  require(proof,'first failed stage '+phase);require(proof.binding.changes.every(q=>[q.removed,q.written,q.finalDelta].every(xs=>xs.length===group.length&&xs.every(n=>n>=20))),'independent pixel proof');
+  for(const c of group)checkNative(baseline,await read(proof.bytes,p),c);chain=proof.bytes;
+  console.log(JSON.stringify({stage:'native and visible proof',page:p,rows:group.length,scales:proof.binding.changes.map(q=>q.scale),result:'pass'}));
  }
  stage='exact packaged browser';pageNumber=0;
  const file='維修手冊_離線翻譯.html',data=await readFile('dist/'+file),manifest=await readFile('dist/SHA256SUMS','utf8');
@@ -57,6 +57,7 @@ try{
  stage='ordinary Save';const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);
  let output;try{output=await readFile(await download.path());}finally{await download.delete();}
  require(hash(output)!==digest&&outward===0,'distinct offline output');
+ let liveTrace=null;
  // Read the actual ordinary-Save report through the existing advanced UI.
  // Keep only bounded non-content stage codes and numeric per-page counts.
  try{
@@ -66,13 +67,14 @@ try{
    const [file]=await Promise.all([page.waitForEvent('download',{timeout:4000}),page.locator('#layout-report').click({timeout:4000})]);
    try{const raw=await readFile(await file.path()),report=raw.length<=2*1024*1024?JSON.parse(raw):null;
     const rows=Array.isArray(report)?report:Array.isArray(report?.layout)?report.layout:[],trace=rows.find(x=>x.kind==='native-display-boundary');
-    if(trace){const stageCode=x=>typeof x==='string'&&/^[a-z-]{1,64}$/u.test(x)?x:undefined,small=x=>Number.isSafeInteger(x)&&x>=0&&x<=2000?x:undefined;
+    if(trace){liveTrace=trace;const stageCode=x=>typeof x==='string'&&/^[a-z-]{1,64}$/u.test(x)?x:undefined,small=x=>Number.isSafeInteger(x)&&x>=0&&x<=2000?x:undefined;
      console.log(JSON.stringify({stage:'ordinary Save native-display trace',planner:stageCode(trace.stage),provedPages:small(trace.provedPages),unresolved:small(trace.unresolved),fallback:trace.fallback===true,host:trace.host?{page:small(trace.host.page),stage:stageCode(trace.host.stage)}:undefined,pages:Array.isArray(trace.pages)?trace.pages.slice(0,24).map(x=>({page:small(x.page),rotation:small(x.rotation),typed:small(x.typed),candidates:small(x.candidates),matched:small(x.matched),verified:small(x.verified),stage:stageCode(x.stage),workerStage:stageCode(x.workerStage)})):[]}));
     }else console.log(JSON.stringify({stage:'ordinary Save native-display trace',available:false}));
    }finally{await file.delete();}
   }
  }catch{console.log(JSON.stringify({stage:'ordinary Save native-display trace',available:false}));}
  stage='ordinary Save reopen';for(const c of cases){pageNumber=c.p;checkNative(await read(input,c.p),await read(output,c.p),c);console.log(JSON.stringify({stage,page:c.p,result:'pass'}));}
+ stage='ordinary Save native neighbor reproof';pageNumber=5;const p5=liveTrace?.pages?.find(r=>r.page===5);require(liveTrace?.fallback!==true&&liveTrace?.host?.stage==='host-reproof-verified'&&p5?.stage==='worker-verified'&&p5.verified>=2,'actual worker/host pixel reproof for both native neighbors');
  await context.close();
 }catch(error){console.error(JSON.stringify({stage,page:pageNumber,expected:'source exact; visible/native target, original removed; ordinary Save reopens',actual:publicAcquisitionFailure(error)??String(error.message).slice(0,120)}));process.exitCode=1;}
 finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));}

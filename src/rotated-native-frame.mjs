@@ -146,6 +146,44 @@ export function splitNativeFromWhitePage(before,clean,width,rect,{blackInk=false
  return removed>=12&&(!blackInk||strong>0);
 }
 
+// Host generic rotated stamps must not repaint a worker-owned native box or
+// its protected verification halo. At 1x, floor/ceil plus one pixel extends
+// by strictly less than 2 PDF points. At 1.5x it is smaller. Outward round
+// the common guard in the actual rotated display coordinates.
+export function displayProtectedRect(scope,viewport){
+ if(!Array.isArray(scope)||scope.length!==4||scope.some(v=>!Number.isFinite(v))||scope[0]>=scope[2]||scope[1]>=scope[3]||typeof viewport?.convertToViewportPoint!=='function'||!Number.isFinite(viewport.scale)||viewport.scale<=0)return null;
+ const [l,b,r,t]=scope,pad=2.05,points=[[l-pad,b-pad],[l-pad,t+pad],[r+pad,b-pad],[r+pad,t+pad]].map(p=>viewport.convertToViewportPoint(...p));
+ if(points.some(p=>!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isFinite(v))))return null;
+ return [Math.floor(Math.min(...points.map(p=>p[0]))),Math.floor(Math.min(...points.map(p=>p[1]))),Math.ceil(Math.max(...points.map(p=>p[0]))),Math.ceil(Math.max(...points.map(p=>p[1])))];
+}
+const validPixelRect=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]<r[2]&&r[1]<r[3];
+const intersects=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+const encloses=(r,x)=>r[0]<=x[0]&&r[1]<=x[1]&&r[2]>=x[2]&&r[3]>=x[3];
+export function clipRotatedPaperToProtectedNative(before,clean,width,rect,blockers,{blackInk=false}={}){
+ if(!(before instanceof Uint8Array||before instanceof Uint8ClampedArray)||!(clean instanceof Uint8Array||clean instanceof Uint8ClampedArray)||!Number.isSafeInteger(width)||width<1||before.length!==clean.length||before.length%(width*4)!==0||!validPixelRect(rect)||rect[0]<0||rect[1]<0||rect[2]>width||rect[3]>before.length/(width*4)||!Array.isArray(blockers)||blockers.some(r=>!validPixelRect(r))||!splitNativeFromWhitePage(before,clean,width,rect,{blackInk}))return null;
+ if(!blockers.some(b=>intersects(rect,b)))return rect.slice();
+ // All independently removed glyph pixels belong to this exact source op.
+ // A crop may cut only proven white margins, never source glyphs or art.
+ let ink=[Infinity,Infinity,-Infinity,-Infinity];
+ for(let y=rect[1];y<rect[3];y++)for(let x=rect[0];x<rect[2];x++){
+  const k=(y*width+x)*4;if([0,1,2,3].every(j=>before[k+j]===clean[k+j]))continue;
+  ink=[Math.min(ink[0],x),Math.min(ink[1],y),Math.max(ink[2],x+1),Math.max(ink[3],y+1)];
+ }
+ if(!validPixelRect(ink)||blockers.some(b=>intersects(ink,b)))return null;
+ let kept=rect.slice();for(const b of blockers){if(!intersects(kept,b))continue;const [l,t,r,bot]=kept;
+  const candidates=[[l,t,Math.min(r,b[0]),bot],[Math.max(l,b[2]),t,r,bot],[l,t,r,Math.min(bot,b[1])],[l,Math.max(t,b[3]),r,bot]].filter(q=>validPixelRect(q)&&encloses(q,ink)&&!intersects(q,b));
+  candidates.sort((a,b)=>(b[2]-b[0])*(b[3]-b[1])-(a[2]-a[0])*(a[3]-a[1]));if(!candidates.length)return null;kept=candidates[0];
+ }
+ if(blockers.some(b=>intersects(kept,b))||!splitNativeFromWhitePage(before,clean,width,kept,{blackInk}))return null;
+ return kept;
+}
+export function displayRectPdfBounds(rect,viewport){
+ if(!validPixelRect(rect)||typeof viewport?.convertToPdfPoint!=='function')return null;
+ const [l,t,r,b]=rect,pts=[[l,t],[l,b],[r,t],[r,b]].map(p=>viewport.convertToPdfPoint(...p));
+ if(pts.some(p=>!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isFinite(v))))return null;
+ return [Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1])),Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))];
+}
+
 // Per-page work is divided into bounded, sequential batches. Yield before the
 // fifth attempt, including failed proofs. Never omit an eligible row merely
 // because four previous rows were visited. Ownership remains one task only.

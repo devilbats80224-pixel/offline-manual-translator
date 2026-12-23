@@ -16,7 +16,7 @@ import {createDocumentIllustrationSession} from './image-prefetch.mjs';
 import {compactChamberMethodField} from './chamber-context.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows,planRecoveredBomPaint,verifyBomPaintPixels} from './pdf-interleaved-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
-import {rotatedNativeFrame,splitNativeFromWhitePage,createRotatedNativeBatches} from './rotated-native-frame.mjs';
+import {rotatedNativeFrame,createRotatedNativeBatches,displayProtectedRect,clipRotatedPaperToProtectedNative,displayRectPdfBounds} from './rotated-native-frame.mjs';
 import {rotatedRasterOcrFrame,verifiedExclusiveRasterInk,parsedRasterGroupIdentity} from './rotated-raster-ocr-frame.mjs';
 import {verifiedRasterGlyphMask,verifiedRasterGroupInkMask,verifiedRasterWordmarkWindow,composeRasterGlyphOverlay} from './rotated-raster-glyph-mask.mjs';
 import {reviewedRasterWitnesses,validCurrentRasterWitness,reviewedWordmarkLines,reviewedEmbeddedOwner} from './private-reviewed-raster-association.mjs';
@@ -1640,7 +1640,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           nativeLabelItems??=(await originalPage.getTextContent()).items;
           const frame=rotatedNativeFrame(t.orig,nativeLabelItems,opList,pdfjs.OPS,pv,originalPage.rotate);
           if(!frame||artwork.stopped())return false;
-          const [L,T,R,B]=frame.rect,w=R-L,h=B-T;
+          const [L,T,R,B]=frame.rect;
           if(rotatedRegions.some(([l,t,r,b])=>r>L&&l<R&&b>T&&t<B))return false;
           annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
           if([...photoRegions,...annotationBoxes].some(([x,y,r,b])=>{
@@ -1662,8 +1662,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }
               omitted.add(i);return false;
             }}).promise;
-            if(artwork.stopped()||omitted.size!==expected.size||!splitNativeFromWhitePage(context.getImageData(0,0,canvas.width,canvas.height).data,
-              clean.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data,canvas.width,frame.rect,{blackInk:frame.stateBound===true}))return false;
+            if(artwork.stopped()||omitted.size!==expected.size)return false;
+            const protectedScopes=[...displayRows.map(r=>r.scope),...(review?.displayPages?.find(p=>p.page===s.p)?.mixedScopes??[])];
+            const blockers=protectedScopes.map(q=>displayProtectedRect(q,pv));if(blockers.some(q=>!q))return false;
+            const before=context.getImageData(0,0,canvas.width,canvas.height).data,after=clean.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+            const kept=clipRotatedPaperToProtectedNative(before,after,canvas.width,frame.rect,blockers,{blackInk:frame.stateBound===true});
+            if(!kept)return false;
+            const [left,top,right,bottom]=kept,w=right-left,h=bottom-top,pdfBounds=displayRectPdfBounds(kept,pv);
+            if(w<8||h<10||!pdfBounds)return false;
             stampCanvas.width=w;stampCanvas.height=h;
             const g=stampCanvas.getContext('2d');
             g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#000';g.textBaseline='middle';
@@ -1677,12 +1683,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             g.fillText(t.tr,3,h/2);
             const blob=await new Promise(resolve=>stampCanvas.toBlob(resolve,'image/png'));
             if(!blob||artwork.stopped())return false;
-            const [x,y]=frame.stampOrigin;
+            const [x,y]=pv.convertToPdfPoint(left,bottom);
             const embedded=await out.embedPng(new Uint8Array(await blob.arrayBuffer()));
             if(artwork.stopped())return false;
             page.drawImage(embedded,{x,y,width:w/pv.scale,height:h/pv.scale,rotate:degrees(originalPage.rotate)});
-            rotatedRegions.push(frame.rect);
-            layout.push({page:s.p,state:'verified-rotated-native-paper',source:t.orig,translation:t.tr,displayRect:frame.rect.map(v=>v/pv.scale)});
+            rotatedRegions.push(kept);stampedRegions.push(pdfBounds);
+            layout.push({page:s.p,state:'verified-rotated-native-paper',source:t.orig,translation:t.tr,displayRect:kept.map(v=>v/pv.scale),...(kept.some((v,i)=>v!==frame.rect[i])?{nativeNeighborWhiteMarginClipped:true}:{})});
             return true;
           }finally{clean.width=clean.height=stampCanvas.width=stampCanvas.height=0;}
           });

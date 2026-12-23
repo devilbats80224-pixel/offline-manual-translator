@@ -1,4 +1,4 @@
-import {fenceDisplayScope} from './display-neighbor-fence.mjs';
+import {fenceDisplayScope,fenceJointDisplayScopes} from './display-neighbor-fence.mjs';
 // A display-oriented native replacement is staged locally only after typed
 // source reading, exact original glyph/ink/font binding, source stream
 // omission, transparent CJK foreground and final independent readback.
@@ -109,18 +109,21 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
     if(!bound)return null;
     const expanded=scopeFromFrame(bound.frame,viewport);
     if(!inside(expanded,page.view))return null;
-    const item=items.find(i=>i.str?.trim()===t.original);
+    const item=items.find(i=>i.str?.trim()===t.original&&i.dir==='ltr');
     const neighbors=items.filter(i=>i!==item&&i.str?.trim()).map(nativeItemBounds);
     if(!item)return null;
-    const scope=fenceDisplayScope(expanded,nativeItemBounds(item),neighbors);
-    if(!scope||rows.some(r=>overlap(r.box,scope)))return null;
+    const nativeSource=nativeItemBounds(item),scope=fenceDisplayScope(expanded,nativeSource,neighbors);
+    if(!scope)return null;
     let font;try{font=page.commonObjs.get(bound.font);}catch{return null;}
     if(!item||!font)return null;
-    rows.push({kind:'display',box:scope,original:t.original,localized:t.localized,placement:{x:item.transform[4],y:item.transform[5],size:item.height},
+    rows.push({kind:'display',box:scope,nativeSource,original:t.original,localized:t.localized,placement:{x:item.transform[4],y:item.transform[5],size:item.height},
       ink:bound.ink,traits:pdfFontTraits(font),createCanvas});
    }
   }finally{if(task)await task.destroy().catch(()=>{});}
+  const boundRows=rows.filter(r=>r.kind==='display'),joint=fenceJointDisplayScopes(boundRows.map(r=>({scope:r.box,source:r.nativeSource})));
+  if(!joint)return null;boundRows.forEach((r,i)=>{r.box=joint[i];});
   const scopes=rows.map(r=>r.box);
+  if(scopes.some((a,i)=>scopes.some((b,j)=>j!==i&&overlap(a,b))))return null;
   // The source witness already caps raw Tj/TJ slots at192. Bind all
   // disjoint rows to that single immutable transcript; one raw probe and
   // one omission preserve every nonselected native operation. Canvas work

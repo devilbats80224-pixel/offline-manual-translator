@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rotatedNativeFrame,splitNativeFromWhitePage,createRotatedNativeBatches} from '../src/rotated-native-frame.mjs';
+import {rotatedNativeFrame,splitNativeFromWhitePage,createRotatedNativeBatches,displayProtectedRect,clipRotatedPaperToProtectedNative,displayRectPdfBounds} from '../src/rotated-native-frame.mjs';
 const ops={beginText:1,setTextMatrix:2,showText:3,endText:4};
 const source='Sample label',glyphs=[...source].map(unicode=>({unicode}));
 test('alternate rotated viewport normalizes a unique horizontal glyph operation only',()=>{
@@ -107,4 +107,16 @@ test('cancel while a rotated proof owns canvases never publishes its result',asy
  const pending=queue.run(async()=>{try{await new Promise(resolve=>{release=resolve;});return true;}finally{disposed++;}});
  assert.equal(await queue.run(async()=>{throw Error('concurrent proof');}),false);
  canceled=true;release();assert.equal(await pending,false);assert.equal(disposed,1);
+});
+
+test('rotated generic stamp crops only proven white edge away from exact native halo',()=>{
+ const width=32,clean=new Uint8ClampedArray(width*32*4).fill(255),before=clean.slice(),rect=[3,3,28,22],protectedRect=[1,20,30,30];
+ for(let y=6;y<15;y++)for(let x=6;x<24;x++){const i=(y*width+x)*4;before[i]=before[i+1]=before[i+2]=0;}
+ assert.deepEqual(clipRotatedPaperToProtectedNative(before,clean,width,rect,[protectedRect],{blackInk:true}),[3,3,28,20]);
+ assert.deepEqual(clipRotatedPaperToProtectedNative(before,clean,width,rect,[],{blackInk:true}),rect);
+ assert.equal(clipRotatedPaperToProtectedNative(before,clean,width,rect,[[1,14,30,30]],{blackInk:true}),null);
+ const art=clean.slice();art[(20*width+6)*4]=245;const glyph=before.slice();glyph[(20*width+6)*4]=0;assert.equal(clipRotatedPaperToProtectedNative(glyph,clean,width,rect,[protectedRect],{blackInk:true}),null);assert.equal(clipRotatedPaperToProtectedNative(before,art,width,rect,[protectedRect]),null);
+ const pv={scale:2.7,convertToViewportPoint:(x,y)=>[y*2.7,x*2.7],convertToPdfPoint:(x,y)=>[y/2.7,x/2.7]};
+ assert.deepEqual(displayProtectedRect([313.98,46.5,336,145],pv),[120,842,398,913]);
+ assert.deepEqual(displayRectPdfBounds([125,786,393,842],pv),[786/2.7,125/2.7,842/2.7,393/2.7]);
 });

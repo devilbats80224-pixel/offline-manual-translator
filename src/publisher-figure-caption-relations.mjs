@@ -43,6 +43,10 @@ const compare='Figure below shows how much more deposition the Foamtec Internati
 const comparisonTail='the most CRITICAL STEP of the PM procedure (See Fig 8a & 8b)';
 export function readPublisherFigureRelation(t,ctx){
  if(!ctx)return null;
+ // In a real rotated figure, diamond grit describes the immediately
+ // following ScrubPAD® material (not a grade number or separate tool).
+ if(t==='diamond grit'&&ctx.prev==='Foamtec’s'&&ctx.next==='ScrubPAD®'&&
+   (ctx.next2==='andand'&&ctx.next3==='UltraSORB®'||ctx.next2==='and'&&ctx.next3==='and'&&ctx.near?.[ctx.near.indexOf(t)+4]==='UltraSORB®'))return '鑽石磨料';
  const caption=t.match(fig);
  if(caption){const p='圖 '+num(caption[1])+'：',body=caption[2];if(body==='MiraWIPE® Clean gas inlet cover and install. N2 gun to blow dry the inlet cover'&&ctx.prev==='Fig 10: MiraWIPE® w/string cleaning. Same technique using Linear MiraWIPE® sponge.'&&ctx.prev2==='Utilize lightly dampened MiraWIPE® w/DI water to clean the RPS gas inlet cover. Utilize an N2 gun to blow dry the inlet cover before installing.')return p+'使用 MiraWIPE® 高纖無塵布清潔氣體入口蓋，以 N2 氣槍吹乾入口蓋後再安裝。';if(full.has(body))return p+full.get(body);const pair=split.get(body);if(pair&&ctx.next===pair[0])return p+pair[1];}
  const prev=ctx.prev?.match(fig),tail=prev&&split.get(prev[2]);if(tail&&t===tail[0])return tail[2];

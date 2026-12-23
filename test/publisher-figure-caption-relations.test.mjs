@@ -15,3 +15,8 @@ test('actual split caption sizes, warning, and exact e-chuck source pieces retai
 });
 
 test('gas inlet cover caption must follow actual adjacent instruction: N2 drying before installation',()=>{const s='Fig 11: MiraWIPE® Clean gas inlet cover and install. N2 gun to blow dry the inlet cover',step='Utilize lightly dampened MiraWIPE® w/DI water to clean the RPS gas inlet cover. Utilize an N2 gun to blow dry the inlet cover before installing.',fig='Fig 10: MiraWIPE® w/string cleaning. Same technique using Linear MiraWIPE® sponge.';assert.match(readApprovedDomainRelation(s,[step,fig,s]),/N2 氣槍吹乾入口蓋後再安裝/u);assert.equal(readPublisherFigureRelation(s,{prev:fig,prev2:step.replace('before installing','after installing')}),null);assert.equal(readPublisherFigureRelation(s,{}),null);});
+
+test('printed split material fragment is diamond abrasive only within explicit Foamtec ScrubPAD caption',async()=>{
+ for(const tail of [['and','and','UltraSORB®','sponge.'],['andand','UltraSORB®','sponge.']]){const lines=['Foamtec’s','diamond grit','ScrubPAD®',...tail],ctx={nativePageLines:lines,maintenanceContext:true};const result=await renderText('diamond grit',new Map(),no,ctx);assert.equal(result.text,'鑽石磨料');assert.deepEqual(translationIssues('diamond grit',result.text,true),[]);assert.equal(await verifySavedProcedure('diamond grit',result.text,new Map(),ctx),true);}
+ assert.equal(readApprovedDomainRelation('diamond grit',['diameter','diamond grit','number']),null);assert.equal(readApprovedDomainRelation('diamond grit',['Foamtec’s','diamond grit','ScrubPAD®','and','wafer']),null);
+});
