@@ -12,3 +12,13 @@ test('split stopping condition and temperature keep exact source fragments and s
  const temp='Reduce ETCH chamber heater settings to 35',split=['Step 2:',temp,'o','C to 40','o','C','Step 3:'];assert.match(readApprovedDomainRelation(temp,split),/設定降至 35$/u);assert.equal(readApprovedDomainRelation('C to 40',split),'C 至 40');assert.equal(readApprovedDomainRelation('C to 40',split.map(x=>x==='Step 3:'?'unrelated':x)),null);
  const truncated='This important step must be effectively followed in order to achieve the maximum efficiency of tool recovery and performance. Continue to wipe-down all of the',fig=['IMPORTANT:',truncated,'Fig 11a: Current fab wiper after completely wiping chamber','Fig 11b: Particles picked up using HT5790S MiraWIPES® after completely wiping with current fab wiper'];assert.match(readApprovedDomainRelation(truncated,fig),/繼續擦拭所有$/u);assert.equal(readApprovedDomainRelation(truncated,fig.slice(0,3)),null);
 });
+test('wet preparation and repeated source-bound clean operations retain tools, liquid and stopping condition',async()=>{const cases=[
+ ['Place HT4754 UltraSOLV® Sponge and UltraSOLV® 280 Grit Diamond ScrubPAD in container with approximately 1 liter of DI water',/HT4754 UltraSOLV® Sponge.*280 Grit Diamond ScrubPAD.*1 liter.*去離子水/u],
+ ['Using 100% IPA (DI water optional), dampen the HT5790S MiraWIPES® and perform a THOROUGH AND EFFECTIVELY WIPEDOWN of the HDP Chamber',/100% IPA（也可選用去離子水）.*HT5790S MiraWIPES®.*HDP Chamber/u],
+ ['Replace MiraWIPE® with a fresh MiraWIPE® as necessary, and continue wiping hot plate until MiraWIPE® is no longer able to remove visible film',/視需要.*加熱板.*無法再去除可見薄膜/u],
+ ['Dampen the HT5790S MiraWIPES® with IPA and perform a THOROUGH AND EFFECTIVE FINAL WIPE-DOWN of the entire Quantum–X Process Chamber, including o-ring grooves and all vacuum sealing surfaces',/IPA.*Quantum–X.*O-ring.*所有真空密封面/u],
+ ['Take damp UltraSOLV® Sponge and wipe a small area within the LAM POLY ETCH Chamber that is to be scrubbed. Ensure to keep area moist with DI water during scrub',/LAM 多晶矽蝕刻 Chamber.*一小塊.*務必.*去離子水.*保持.*濕潤/u],
+ ['Use dampened 280 Grit Diamond ScrubPAD to scrub around the slit valve door.',/280 Grit Diamond ScrubPAD.*狹縫閥門周圍/u]
+ ];for(const [s,expect] of cases){const ctx={nativePageLines:['Step 1:',s,'Step 2:'],maintenanceContext:true};const r=await renderText(s,new Map(),no,ctx);assert.match(r.text,expect);assert.deepEqual(translationIssues(s,r.text,true),[]);assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);}
+ for(const bad of [cases[0][0].replace('DI water','IPA'),cases[1][0].replace('100% IPA','70% IPA'),cases[2][0].replace('no longer','still'),cases[5][0].replace('dampened','dry')])assert.equal(readPublisherWipeOperationRelation(bad,{}),null);
+});
