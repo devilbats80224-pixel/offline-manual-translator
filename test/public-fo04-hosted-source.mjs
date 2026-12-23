@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
+import {sha,projectBox,proveTarget,classifyDraft} from './public-source-group-proof.mjs';
+const pins=JSON.parse(await readFile(new URL('./public-fo04-hosted-pins.json',import.meta.url)));
+const expected='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
+const modelManifest=JSON.parse(await readFile(new URL('../assets.sha256.json',import.meta.url)));
+const sourceDir=fileURLToPath(new URL('../model-cache/',import.meta.url));
+const box=(points)=>{const x=points.map(p=>p[0]),y=points.map(p=>p[1]);return [Math.min(...x),Math.min(...y),Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y)]};
+function primaryLines(items,viewport){
+ const rows=[];
+ for(const it of items){
+  if(!it.str?.trim()||!it.width||!it.height)continue;
+  const [a,b,c,d,x,y]=it.transform,along=Math.hypot(a,b),cross=Math.hypot(c,d);if(!along||!cross)continue;
+  const u=[a/along*it.width,b/along*it.width],v=[c/cross*it.height,d/cross*it.height];
+  const points=[[x,y],[x+u[0],y+u[1]],[x+v[0],y+v[1]],[x+u[0]+v[0],y+u[1]+v[1]]].map(p=>viewport.convertToViewportPoint(...p));
+  const b0=box(points),s=viewport.convertToViewportPoint(x,y),e=viewport.convertToViewportPoint(x+u[0],y+u[1]);
+  if(e[0]<=s[0]||Math.abs(e[1]-s[1])>.1)continue; // Unsupported writing angle stays held.
+  const row={text:it.str,box:b0},center=b0[1]+b0[3]/2;
+  const near=rows.filter(r=>Math.abs(r.center-center)<=1);
+  if(near.length===1)near[0].items.push(row);else if(near.length===0)rows.push({center,items:[row]});else throw Error('ambiguous native row');
+ }
+ return rows.map(r=>r.items.sort((a,b)=>a.box[0]-b.box[0]));
+}
+async function translateCandidates(candidates){
+ // Download is complete and every asset rehashed before disabling all fetch.
+ for(const [name,digest] of Object.entries(modelManifest))if(!name.startsWith('runtime.')){
+  if(sha(await readFile(sourceDir+name))!==digest)throw Error('model pin mismatch');
+ }
+ const originalFetch=globalThis.fetch;globalThis.fetch=async()=>{throw Error('network disabled after source acquisition')};
+ let engine;
+ try{
+  const {env,pipeline}=await import('@huggingface/transformers');
+  const {Converter}=await import('opencc-js/cn2t');const tc=Converter({from:'cn',to:'tw'});
+  env.allowRemoteModels=false;env.allowLocalModels=true;env.useFSCache=false;env.useBrowserCache=false;
+  env.localModelPath=fileURLToPath(new URL('../',import.meta.url));
+  engine=await pipeline('translation','model-cache',{device:'cpu',dtype:'q8',local_files_only:true});
+  const cache=new Map();
+  for(const c of candidates){
+   if(!cache.has(c.candidateSourceSHA)){
+    const value=await engine(c.candidateText,{do_sample:false,num_beams:1,max_new_tokens:Math.min(420,Math.max(16,Math.ceil(c.candidateText.length*.60)+12))});
+    const draft=tc(value[0].translation_text??'').trim();
+    cache.set(c.candidateSourceSHA,{draftSHA:sha(draft),classification:classifyDraft(draft,c.candidateText)});
+   }
+   console.log(JSON.stringify({target:c.id,stage:'grouped-model-candidate',sourceSHA:c.candidateSourceSHA,scope:c.candidateScope,...cache.get(c.candidateSourceSHA),semanticAccepted:false,visualAccepted:false}));
+  }
+ }finally{await engine?.dispose();globalThis.fetch=originalFetch;}
+}
+let doc,stage='pin-validation';
+try{
+ assert.equal(pins.sourceSHA,expected);assert.equal(pins.sourcePath,'2022/10/amat-centura-5200-etch-chamber-slides.pdf');
+ assert.equal(pins.pages,11);assert.equal(pins.targets.length,13);assert.equal(new Set(pins.targets.map(t=>t.id)).size,13);
+ stage='official-public-acquisition';const bytes=await publisherSourcePdf(pins.sourcePath,expected);
+ stage='independent-native-source';doc=await getDocument({data:new Uint8Array(bytes),standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts:true,isEvalSupported:false}).promise;
+ assert.equal(doc.numPages,pins.pages);const candidates=[];let matched=0;
+ for(const pageNumber of [...new Set(pins.targets.map(t=>t.page))]){
+  const page=await doc.getPage(pageNumber),viewport=page.getViewport({scale:1});assert.equal(page.rotate,90);
+  const primary=primaryLines((await page.getTextContent()).items,viewport);
+  const proc=spawnSync('python3',[fileURLToPath(new URL('./public-source-poppler-bbox.py',import.meta.url)),String(pageNumber)],{input:bytes,maxBuffer:2*1024*1024,timeout:25000});
+  if(proc.status!==0)throw Error('independent bbox unavailable');
+  const independent=JSON.parse(proc.stdout);
+  if(Math.abs(independent.width-viewport.width)>.5||Math.abs(independent.height-viewport.height)>.5)throw Error('independent page geometry mismatch');
+  for(const t of pins.targets.filter(t=>t.page===pageNumber)){
+   const proof=proveTarget(primary,independent.lines,t,projectBox(t.rawBox,viewport));
+   if(proof){matched++;if(proof.candidateText)candidates.push({id:t.id,...proof});}
+   console.log(JSON.stringify({target:t.id,stage:'independent-source-group',matched:!!proof,scope:proof?.candidateScope??'source-held',sourceSHA:t.sourceSHA}));
+  }
+ }
+ stage='grouped-offline-model';
+ if(candidates.length>0)await translateCandidates(candidates);
+ console.log(JSON.stringify({stage:'summary',matched,total:13,candidateGroups:candidates.length,semanticAccepted:0,visualAccepted:0}));
+ if(matched!==13||candidates.length!==13)process.exitCode=1;
+}catch(e){console.error(JSON.stringify({stage,expected:'pinned public source and independently bound grouped candidates',actual:publicAcquisitionFailure(e)??{category:e?.name??'Error'}}));process.exitCode=1;}
+finally{await doc?.destroy();}

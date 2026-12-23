@@ -1,0 +1,176 @@
+{
+  "sourcePath": "2022/10/amat-centura-5200-etch-chamber-slides.pdf",
+  "sourceSHA": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+  "pages": 11,
+  "targets": [
+    {
+      "id": "1:11",
+      "page": 1,
+      "sourceSHA": "c20cf32058d01a6d28239bb705bc9e989a8d571f13dc1681843b9698f63c1a68",
+      "sourceLength": 10,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        302.5654000000001,
+        54.62429999999999,
+        24.569999999999993,
+        81.06499999999998
+      ]
+    },
+    {
+      "id": "2:8",
+      "page": 2,
+      "sourceSHA": "acaa1f6209492436160e8c89a31cba5d6d0177c3ed45801f41f9959f23cd0349",
+      "sourceLength": 6,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        280.96530000000007,
+        68.29119999999999,
+        24.569999999999993,
+        48.069
+      ]
+    },
+    {
+      "id": "3:2",
+      "page": 3,
+      "sourceSHA": "3562be6ce7db2027c1ca36fcea3d51f52d208d4e8cea97b07665df729f78efd4",
+      "sourceLength": 10,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        200.88,
+        49.01400000000001,
+        24.569999999999993,
+        87.93720000000002
+      ]
+    },
+    {
+      "id": "3:10",
+      "page": 3,
+      "sourceSHA": "6249df4367d0a2e088c8eb1117ef59430f0d7dad4bf0fcf8a01d7f0415f4d511",
+      "sourceLength": 4,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        373.6800000000001,
+        73.97399999999999,
+        24.569999999999993,
+        38.03219999999999
+      ]
+    },
+    {
+      "id": "4:9",
+      "page": 4,
+      "sourceSHA": "00c3006a561d4b9a33dac7bbcf78ad04d719bc80b5a7951d07c70e43dc576280",
+      "sourceLength": 8,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        324.0000000000001,
+        55.98,
+        24.569999999999993,
+        74.05380000000002
+      ]
+    },
+    {
+      "id": "5:12",
+      "page": 5,
+      "sourceSHA": "7c8c39650f97052df59a8d110a47a9638321ad19718968703edd3f4e0c4a6947",
+      "sourceLength": 10,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        355.20000000000005,
+        44.81399999999999,
+        24.569999999999993,
+        102.29220000000001
+      ]
+    },
+    {
+      "id": "7:3",
+      "page": 7,
+      "sourceSHA": "c20cf32058d01a6d28239bb705bc9e989a8d571f13dc1681843b9698f63c1a68",
+      "sourceLength": 10,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        246.48000000000002,
+        52.5,
+        24.569999999999993,
+        81.0144
+      ]
+    },
+    {
+      "id": "10:1",
+      "page": 10,
+      "sourceSHA": "c9b3c38247f744e17dd26fda097d6a9ba9332586b6bdaa038bf8f313a863f2b8",
+      "sourceLength": 5,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        188.4,
+        73.98,
+        24.569999999999993,
+        38.01600000000002
+      ]
+    },
+    {
+      "id": "10:10",
+      "page": 10,
+      "sourceSHA": "acaa1f6209492436160e8c89a31cba5d6d0177c3ed45801f41f9959f23cd0349",
+      "sourceLength": 6,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        382.80000000000007,
+        68.946,
+        24.569999999999993,
+        48.069
+      ]
+    },
+    {
+      "id": "11:6",
+      "page": 11,
+      "sourceSHA": "fe6d3468cf5c74d8ec2a95b40f2e05338c37a4202f8fad692d2b64a9cf9b468a",
+      "sourceLength": 8,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        278.40000000000003,
+        57.95400000000001,
+        24.569999999999993,
+        70.0632
+      ]
+    },
+    {
+      "id": "11:7",
+      "page": 11,
+      "sourceSHA": "37c906fd395ead03cf949de41398ba444d6951f284bef053d325e24cd332c070",
+      "sourceLength": 10,
+      "kind": "exact-single-source-span",
+      "rawBox": [
+        300.00000000000006,
+        48.468,
+        24.569999999999993,
+        88.95959999999998
+      ]
+    },
+    {
+      "id": "p1:whole-title-source",
+      "page": 1,
+      "sourceSHA": "bb9c4ae2e065bd1556247b7f375006569c905ddcfe4b9e257c087ebaf300af08",
+      "sourceLength": 40,
+      "kind": "exact-full-native-reading-group",
+      "rawBox": [
+        66.16569999999997,
+        135.4447,
+        60.03270000000006,
+        533.67952
+      ]
+    },
+    {
+      "id": "p9:whole-label-source",
+      "page": 9,
+      "sourceSHA": "4545352989c0b8fe0824759398920e7271eb3407303d33eac2b8d8998c1c103b",
+      "sourceLength": 15,
+      "kind": "exact-full-native-reading-group",
+      "rawBox": [
+        337.27520000000015,
+        39.3075,
+        24.569999999999993,
+        98.96700000000001
+      ]
+    }
+  ]
+}

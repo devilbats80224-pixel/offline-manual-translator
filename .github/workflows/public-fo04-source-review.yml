@@ -1,0 +1,49 @@
+name: Public Fo04 source review (candidate evidence)
+on:
+  workflow_dispatch:
+  push:
+    branches: [review/hosted-public-fo04-source-evidence-5621]
+  pull_request:
+    paths:
+      - ".github/workflows/public-fo04-source-review.yml"
+      - "test/public-fo04-hosted-*"
+      - "test/public-source-group-proof*"
+      - "test/public-source-poppler-bbox.py"
+permissions:
+  contents: read
+jobs:
+  source-review:
+    name: Independently bound public source candidates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test test/public-source-group-proof.test.mjs
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Existing pinned model provisioning
+        run: bash scripts/fetch-model.sh
+      - name: Existing independent PDF renderer
+        run: |
+          command -v pdftotext >/dev/null || sudo apt-get install -y poppler-utils
+          pdftotext -v
+      - name: Public exact source and independent grouped offline drafts
+        run: set -o pipefail; node test/public-fo04-hosted-source.mjs | tee source-review.log
+      - name: Report candidate evidence only
+        if: always()
+        run: |
+          echo '## Public source grouped candidate evidence (not semantic or visual acceptance)' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f source-review.log ]]; then
+            echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
+            tail -30 source-review.log >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          fi
