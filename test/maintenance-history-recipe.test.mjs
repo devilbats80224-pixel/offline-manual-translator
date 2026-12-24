@@ -93,3 +93,9 @@ test('every same-line import and indented re-export participates in recipe ident
  const before=await buildIdentity(false,override);
  for(const [path,body]of [[second,'export const b=20;'],[third,'export const c=30;']])assert.notEqual(await buildIdentity(false,{...override,[path]:body}),before,path);
 });
+
+test('only a public technical target wording change invalidates actual full and lite cache/history recipe',async()=>{
+ const file='src/public-technical-phrase-pack.json',current=await files(file),old=current.replace('MiraWIPE 高纖無塵布','MiraWIPE 舊擦拭布');
+ assert.notEqual(current,old);
+ for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[file]:old}),await buildIdentity(lite));
+});

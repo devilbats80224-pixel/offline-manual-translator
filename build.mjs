@@ -16,6 +16,7 @@ const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wa
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
 const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/native-page-text.mjs','src/pdf-grouping.mjs','src/pdf-interleaved-bom.mjs','src/pdf-interleaved-supply-rows.mjs','src/native-contextual-heading.mjs','src/cleaning-context.mjs','src/native-contextual-worker-proof.mjs','src/native-artwork-source.mjs','src/rotated-native-frame.mjs','src/display-neighbor-fence.mjs','src/pdf-native-display-replacement.mjs','src/private-contextual-reviewed-batch.mjs','src/translation-quality.mjs','src/approved-consumable-brands.mjs','src/etch-equipment-terms.mjs','src/private-reviewed-source-association.mjs','src/read.mjs','src/pdf-style.mjs','src/pdf-legacy-counted-bom.mjs','src/pdf-particle-caption.mjs',
+ 'src/public-technical-image-claim.mjs','src/public-technical-image.mjs','src/reviewed-image-owner-canonical.mjs','src/reviewed-image-owner-worker-client.mjs',
  'src/pdf-image-bounds.mjs','src/rotated-raster-ocr-frame.mjs','src/rotated-raster-glyph-mask.mjs','src/private-reviewed-raster-association.mjs',
  'src/verified-maintenance-phrases.mjs','src/supply-labels.mjs','src/pdf-local-codecs.mjs',
  ...['row-provenance','row-span-pilot','reopen-bridge','browser-readback','browser-transcript','browser-worker-client','worker-boundary','worker','normal-witness','worker-canvas','review-budget','raster-stripes','local-provider','layout-plan',
@@ -58,6 +59,7 @@ const semanticFiles=[
  'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-interleaved-supply-rows','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
  'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
  'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
+ 'public-technical-phrases','public-technical-image-claim','public-technical-image','reviewed-image-owner-canonical','reviewed-image-owner-worker-client',
 ];
 // Approved-domain relations are deliberately split into small source modules.
 // Include every static child in the same semantic identity, not just the
@@ -90,11 +92,12 @@ const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:
 if(domainGraph.outputFiles.length!==1||/\b(?:import|require|__require)\s*\(/u.test(domainGraph.outputFiles[0].text))throw Error('核准翻譯詞庫不可使用未封存的動態匯入');
 for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.includes(name))semanticFiles.push(name);
 const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
+const publicTechnicalPack=await readFile('src/public-technical-phrase-pack.json','utf8');
 const layout=await readFile('src/layout.mjs','utf8');
 const nativeStart=layout.indexOf('async function pdf(buffer,'),a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('  async function regionCanvas(');
 if(nativeStart<0||a<=nativeStart||b<=a)throw Error('PDF 文字擷取或圖字比對指紋範圍不符');
 const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,
- lock,ocrAssets,semanticFiles,portions,layout.slice(nativeStart,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
+ lock,ocrAssets,semanticFiles,portions,publicTechnicalPack,layout.slice(nativeStart,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
 const auditedLegacyRecipe='65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
 await mkdir('dist',{recursive:true});

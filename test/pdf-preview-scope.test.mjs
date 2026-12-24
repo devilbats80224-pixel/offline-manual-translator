@@ -70,3 +70,45 @@ test('a geometry-verified wordmark paints on the first frame and does not repain
  await getPdfPreviewOutput(job,1);
  assert.deepEqual(calls,[mark,mark]);
 });
+
+test('committed SOP page invalidates an original-only preview even when image readiness has not changed',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {staleOriginalPdfPreview}=await import('../src/pdf-preview-scope.mjs');
+ const raw=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const actual=raw.slice(raw.indexOf('function refreshPdfPreviewProgress('),raw.indexOf('function offerProgressivePreview('));
+ const prior=actual.replace('staleOriginalPdfPreview(j,page,stage.dataset)||','');
+ assert.notEqual(prior,actual);
+ const job={doc:{sections:[{p:1},{p:2},{p:3}]},sections:[]};
+ const stage={dataset:{ready:'true',page:'3',imagesReady:'true',renderPath:'local-region-original'}};
+ const select={value:'3'},note={textContent:''};
+ function invoke(source){
+  const paints=[];
+  const refresh=new Function('compareJob','syncPdfPreviewOptions','$','previewPageWaitingForImages','renderComparisonPage','previewPartial','staleOriginalPdfPreview',source+'\nreturn refreshPdfPreviewProgress;')
+   (job,()=>{},id=>({'pdf-compare-page':select,'pdf-compare-stage':stage,'pdf-compare-note':note}[id]),()=>false,x=>paints.push(x),()=>'',staleOriginalPdfPreview);
+  refresh(job);return paints;
+ }
+ assert.deepEqual(invoke(actual),[]);
+ job.sections[0]={lines:['other completed page']};assert.deepEqual(invoke(actual),[]);
+ job.sections[2]={lines:['Notes'],result:['注意事項']};
+ assert.deepEqual(invoke(prior),[],'RED: old refresh misses committed source while imagesReady remains true');
+ assert.deepEqual(invoke(actual),[{preserveVisible:true}]);
+ stage.dataset.updating='true';assert.deepEqual(invoke(actual),[],'do not duplicate an in-flight paint');
+ delete stage.dataset.updating;stage.dataset.renderPath='direct';assert.deepEqual(invoke(actual),[]);
+});
+test('deferred original-only view rechecks committed page, current navigation and document generation',async()=>{
+ const {originalPdfPreviewDisposition,hasCommittedPdfPreviewPage}=await import('../src/pdf-preview-scope.mjs');
+ const doc={sections:[{p:1},{p:2},{p:3}]},job={doc,sections:[]};
+ let resolve,currentTicket=1,currentJob=job;
+ const source=()=>({job,sourceDoc:doc,page:3,ticket:1,currentTicket,currentJob});
+ assert.equal(originalPdfPreviewDisposition(source()),'original');
+ const pending=new Promise(r=>{resolve=r;}).then(()=>originalPdfPreviewDisposition(source()));
+ job.sections[2]={lines:['Notes'],result:['注意事項']};resolve();
+ assert.equal(await pending,'rerender');
+ assert.equal(hasCommittedPdfPreviewPage(job,3),true);assert.equal(hasCommittedPdfPreviewPage(job,2),false);
+ currentTicket=2;assert.equal(originalPdfPreviewDisposition(source()),'discard');
+ currentTicket=1;currentJob={...job};assert.equal(originalPdfPreviewDisposition(source()),'discard');
+ currentJob=job;job.doc={sections:doc.sections};assert.equal(originalPdfPreviewDisposition(source()),'discard');
+ const raw=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(raw,/!hasCommittedPdfPreviewPage\(j,p\)&&j\.doc\.regionCanvas/);
+ assert.match(raw,/const disposition=originalPdfPreviewDisposition\([^\n]+\);\s*if\(disposition!==['"]original['"]\)\{\s*original\.width=original\.height=0;\s*if\(disposition===['"]rerender['"]\)void renderComparisonPage/);
+});
