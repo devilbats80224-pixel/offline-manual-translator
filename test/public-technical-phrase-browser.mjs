@@ -48,6 +48,35 @@ async function pagePairs(view,selector){
   return [p,{source:(x.querySelector('[data-side=source]')?.textContent??'').split('\n'),target:(x.querySelector('[data-side=translation]')?.textContent??'').split('\n')}];
  })));
 }
+async function readingProgress(view){
+ return view.evaluate(()=>{
+  const progress=document.getElementById('progress')?.dataset??{};
+  const n=v=>Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v):null;
+  const parsePhase=(v,source)=>{
+   try{const a=JSON.parse(v??'null');if(!Array.isArray(a))return null;
+    if(source)return a.length===2&&Number.isSafeInteger(a[0])&&/^(scope-overridden|original-owner-start|original-owner-verified|original-owner-held|label-source-recovered|label-source-held|saved-source-revalidated|source-reading-committed)$/.test(a[1])?a:null;
+    return a.length===6&&/^[a-z-]{2,35}$/.test(a[0])&&a.slice(1).every(v=>Number.isSafeInteger(v)&&v>=0)?a:null;
+   }catch{return null;}
+  };
+  return {bodyPages:document.querySelectorAll('#results > section').length,imagePages:document.querySelectorAll('#ocr-results > section').length,
+   prefetchedImage:n(progress.prefetchedImage),ocrLane0:parsePhase(progress.ocrPhase0,false),ocrLane1:parsePhase(progress.ocrPhase1,false),
+   publicImagePhase:parsePhase(progress.publicImagePhase,true),saveReady:document.getElementById('save')?.disabled===false,error:document.getElementById('status')?.dataset.bad==='true'};
+ });
+}
+async function waitForExactReading(view){
+ const began=Date.now(),deadline=began+480000;
+ for(;;){
+  const left=deadline-Date.now();
+  if(left<=0){const e=Error('exact reading stage timeout');e.name='TimeoutError';throw e;}
+  let ready=false;
+  try{await view.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:Math.min(15000,left)});ready=true;}
+  catch(e){if(e.name!=='TimeoutError')throw e;}
+  const q=await readingProgress(view);
+  console.log(JSON.stringify({stage:'reading-progress',lane,document:docId,elapsedMs:Date.now()-began,...q}));
+  if(ready)return;
+  need(!q.error,'actual application reported reading-stage error');
+ }
+}
 async function verifyBody(view){
  const body=await pagePairs(view,'#results');need(Object.keys(body).length===row.pages,'ordinary body page count');
  let matched=0;for(const group of groups){const p=body[group.page];need(p&&p.source.length===p.target.length,'body pair missing');
@@ -168,7 +197,7 @@ try{
    await disableLookup(view);
    await view.locator('#go').click({timeout:15000});
   }
-  stage='actual-current-body-and-image-reading';await view.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:480000});
+  stage='actual-current-body-and-image-reading';await waitForExactReading(view);
   bodyRows=await verifyBody(view);imageReadings=await verifyImage(view);
   stage='actual-original-position-preview';await verifyPreview(view);
   stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');ordinaryOutputSHA=H(output);await verifyOutput(output);

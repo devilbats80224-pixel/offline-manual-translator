@@ -247,7 +247,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const documentBuffer=buffer.slice(0);
   let publicTechnicalImageProof;
   async function preparePublicTechnicalImageSource(page,{signal,shouldStop}={}){
-    const edition=Array.from(new Uint8Array(await digest??[]),v=>v.toString(16).padStart(2,'0')).join('');
+    const edition=await digest; // openLayout resolves the exact lowercase SHA-256 hex string.
+    if(typeof edition!=='string'||!/^[a-f0-9]{64}$/.test(edition))return null;
     const rotation=sections[page-1]?.view?.rotation??0;
     if(!hasPublicTechnicalImagePage(edition,page,rotation)||signal?.aborted||shouldStop?.())return null;
     publicTechnicalImageProof??=readPublicTechnicalImageOwnerInFreshWorker(new Uint8Array(documentBuffer),edition,page,rotation,{signal,shouldStop});

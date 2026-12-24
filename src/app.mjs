@@ -31,7 +31,7 @@ import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFin
 import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
-import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput} from './pdf-preview-scope.mjs';
+import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput,hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition} from './pdf-preview-scope.mjs';
 import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-plan.mjs';
@@ -605,7 +605,7 @@ function refreshPdfPreviewProgress(j){
   const page=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
   if(stage.dataset.ready!=='true'||stage.dataset.page!==String(page))return;
   const hasImages=String(!previewPageWaitingForImages(j,page));
-  if(stage.dataset.imagesReady!==hasImages){
+  if(staleOriginalPdfPreview(j,page,stage.dataset)||stage.dataset.imagesReady!==hasImages){
     if(stage.dataset.updating!=='true')void renderComparisonPage({preserveVisible:true});
     return;
   }
@@ -1384,9 +1384,15 @@ async function renderComparisonPage({preserveVisible=false}={}){
     const hasReviewedRaster=reviewedFigure!==originalFigure;
     if(hasReviewedRaster)(j.reviewedRasterFigurePreview??=new Map()).set(p,reviewedFigure);
     else j.reviewedRasterFigurePreview?.delete(p);
-    if((fullSopOffline||hasSourceReviewedRaster(j))&&!finished(j)&&j.doc.regionCanvas&&!hasReviewedRaster){
-      const original=await j.doc.regionCanvas(p,{x:0,y:0,w:1,h:1});
-      if(ticket!==compareTicket||compareJob!==j){original.width=original.height=0;return;}
+    if((fullSopOffline||hasSourceReviewedRaster(j))&&!hasCommittedPdfPreviewPage(j,p)&&j.doc.regionCanvas&&!hasReviewedRaster){
+      const sourceDoc=j.doc;
+      const original=await sourceDoc.regionCanvas(p,{x:0,y:0,w:1,h:1});
+      const disposition=originalPdfPreviewDisposition({job:j,sourceDoc,page:p,ticket,currentTicket:compareTicket,currentJob:compareJob});
+      if(disposition!=='original'){
+        original.width=original.height=0;
+        if(disposition==='rerender')void renderComparisonPage({preserveVisible:retain});
+        return;
+      }
       const second=document.createElement('canvas');second.width=original.width;second.height=original.height;
       second.getContext('2d').drawImage(original,0,0);
       for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
@@ -2464,18 +2470,22 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
          return;
         }
         let publicImageToken=null,publicImageRecovery=null,publicImageLive=()=>false;
+        const publicImagePhase=phase=>{if(current===j)$('progress').dataset.publicImagePhase=JSON.stringify([index,phase]);};
         if(isPublicTechnicalImagePage(j,index)){
          j.publicTechnicalImagePending??=new Set();
-         if(publicTechnicalImageOverridden(j,terms))j.publicTechnicalImagePending.delete(index);
+         if(publicTechnicalImageOverridden(j,terms)){j.publicTechnicalImagePending.delete(index);publicImagePhase('scope-overridden');}
          else{
           const document=j.doc,correctionSet=corrections,catalog=j.docConsumables;
+          publicImagePhase('original-owner-start');
           publicImageToken=await document.preparePublicTechnicalImageSource?.(index,{signal:ocr.signal,shouldStop:stopped});
+          publicImagePhase(publicImageToken?'original-owner-verified':'original-owner-held');
           if(stopped())return;
           publicImageLive=()=>j.doc===document&&corrections===correctionSet&&j.docConsumables===catalog&&activeGlossary(j)===stamp&&!publicTechnicalImageOverridden(j,terms)&&!stopped();
           if(publicImageLive())publicImageRecovery=recoverPublicTechnicalImageLabel(publicImageToken,data.labels);
+          if(publicImageToken)publicImagePhase(publicImageRecovery?'label-source-recovered':'label-source-held');
           if(publicImageRecovery&&j.imageSections[index-1]&&!focus){
            const old=j.imageSections[index-1],updated=revalidatePublicTechnicalImageSection(publicImageToken,old)??reconcilePublicTechnicalImageAfterFresh(publicImageToken,publicImageRecovery,old);
-           if(updated){j.imageSections[index-1]=updated;j.publicTechnicalImagePending.delete(index);if(current===j)redraw();}
+           if(updated){j.imageSections[index-1]=updated;j.publicTechnicalImagePending.delete(index);publicImagePhase('saved-source-revalidated');if(current===j)redraw();}
            else j.publicTechnicalImagePending.add(index);
            return;
           }
@@ -2527,7 +2537,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
         if(untranslated){lines.push('另有 '+untranslated+' 段圖中文字尚未譯出。');result.push('圖中文字尚未確認；已保留原圖。');}
-        if(publicImageSourceReadings.length&&publicImageLive())j.publicTechnicalImagePending.delete(index);
+        if(publicImageSourceReadings.length&&publicImageLive()){j.publicTechnicalImagePending.delete(index);publicImagePhase('source-reading-committed');}
         const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{})};
         store({label,lines,result,imageReview,review:true,caution:false,...(publicImageSourceReadings.length?{publicImageSourceReadings}:{}),...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})});
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
