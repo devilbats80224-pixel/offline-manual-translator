@@ -57,25 +57,25 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    if(signal?.aborted||closed)return false;
    const context=canvas.getContext('2d',{willReadFrequently:true});
    if(!context)return false;
-   // Keep original archival and its allocation/eviction behavior exact.
-   // Once the original is complete, comparison planes cannot add archive
-   // stripes. Their required ROI has already been reserved. Use otherwise
-   // idle budget to reduce synchronous GPU/CPU readback calls, never to
-   // replace a fresh pixel or evict a previously accepted source baseline.
+   // The source archive stores fixed 32-row stripes regardless of how many
+   // fresh rows were read in one call. Reserve only otherwise idle budget
+   // for larger readback. While archiving an original plane, keep a second
+   // full raw-batch allowance for the worst-case uncompressed archive rows.
+   // Thus the scratch itself cannot force source-cache eviction or displace
+   // any previously accepted source baseline.
    const readRows=Math.min(128,Math.max(rows,Math.floor(4096*rows/width/rows)*rows));
    for(let y=0;y<height;){
     if(signal?.aborted||closed)return false;
     let h=Math.min(readRows,height-y),release;
-    if(i!==0){
-     const {bytes:held,limit}=budget.stats();
-     const available=Math.min(2*1024*1024,limit-held);
-     const candidate=Math.min(512,Math.floor(available/(width*4*rows))*rows,height-y);
-     // No await/callback between the headroom observation and reserve:
-     // never request eviction in the shared source cache for this scratch.
-     if(candidate>h){
-      release=budget.reserve(width*candidate*4);
-      if(release)h=candidate;
-     }
+    const {bytes:held,limit}=budget.stats();
+    const available=Math.min(2*1024*1024,Math.floor((limit-held)/(i===0?2:1)));
+    const candidate=Math.min(512,Math.floor(available/(width*4*rows))*rows,height-y);
+    // No await/callback between the headroom observation and reserve.
+    // Original archive.add can reserve at most one raw stripe per stripe,
+    // totaling no more than the already reserved equal-sized allowance.
+    if(candidate>h){
+     release=budget.reserve(width*candidate*4);
+     if(release)h=candidate;
     }
     try{
      const readStart=clock(),rgba=context.getImageData(0,y,width,h).data;
