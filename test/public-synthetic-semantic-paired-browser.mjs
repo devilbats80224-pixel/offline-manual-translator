@@ -60,7 +60,19 @@ try{
  stage='actual-child-compare';const preview=child.locator('#pdf-compare-open');await p.waitForFunction(()=>document.getElementById('public-synthetic-frame')?.contentDocument?.getElementById('pdf-compare-open')?.disabled===false,null,{timeout:10000});assert.equal(await child.locator('#pdf-compare').isVisible(),false,'authenticated child must not have opened a stale pre-ACK preview');await preview.click();assert.equal(await inspectCompare(child),true);await closeCompareIfOpen(child);
  stage='actual-child-save';const save=child.locator('#save');assert.ok(await save.isEnabled());const [download]=await Promise.all([p.waitForEvent('download',{timeout:30000}),save.click()]);try{await proveOriginal(await readFile(await download.path()));}finally{await download.delete();}
  assert.deepEqual(await child.locator('html').evaluate(()=>window.__fixtureStorage),[]);assert.deepEqual(await p.evaluate(()=>window.__fixtureStorage),[]);models.push(...await child.locator('html').evaluate(()=>window.__fixtureModels),...await p.evaluate(()=>window.__fixtureModels));assert.equal(models.length,0);assert.equal(outside.length,0);assert.ok(await child.locator('#workspace-save').isDisabled());assert.ok(await child.locator('#reading').isDisabled());
- stage='actual-parent-revocation';await p.locator('#profile').selectOption(config.scope.startsWith('fab:')?'litho':'fab');await p.locator('#public-synthetic-frame').waitFor({state:'detached',timeout:5000});assert.equal(await p.locator('#public-synthetic-bitmap').count(),0);
+ stage='actual-parent-revocation-disclosure';
+ const profile=p.locator('#profile'),reference=p.locator('#reference-tools');
+ // The real profile selector is inside two closed disclosure elements.
+ // Use the actual user controls, never dispatch a synthetic change event.
+ assert.equal(await profile.isVisible(),false);await reference.locator(':scope > summary').click();
+ await reference.locator('summary').filter({hasText:'進階：指定現場術語'}).click();
+ await profile.waitFor({state:'visible',timeout:5000});assert.ok(await profile.isEnabled());
+ stage='actual-parent-revocation-select';await profile.selectOption(config.scope.startsWith('fab:')?'litho':'fab');
+ stage='actual-parent-revocation-removal';await p.locator('#public-synthetic-frame').waitFor({state:'detached',timeout:5000});assert.equal(await p.locator('#public-synthetic-bitmap').count(),0);
+ stage='actual-parent-revocation-denial';assert.equal(await p.locator('#public-synthetic-status').textContent(),'held');
+ assert.ok(await p.locator('#save').isDisabled());assert.ok(await p.locator('#pdf-compare-open').isDisabled());
+ await p.locator('#public-synthetic-full').click();assert.equal(await p.locator('#public-synthetic-frame').count(),0);assert.equal(await p.locator('#public-synthetic-bitmap').count(),0);assert.equal(prompts,5);
+ assert.deepEqual(await p.evaluate(()=>window.__fixtureStorage),[]);assert.deepEqual(await p.evaluate(()=>window.__fixtureModels),[]);assert.equal(outside.length,0);
  console.log(JSON.stringify({stage:'actual-public-invented-semantic-pair',parentBody:2,parentNativeSave:2,focusBitmap:2,fullBitmap:2,childBody:2,childNativeSave:2,scopePrompts:5,storage:0,network:0,modelRequests:0,production:false,foreignRefused:true,childDropRefused:true,oldReadyIgnored:true,trace}));
 }catch(e){console.error(JSON.stringify({stage,expected:'actual current public source/body, original protected preview and actual Save, authenticated focus/full bitmap; no owner storage/model/network',actual:'failed',trace}));throw e;}
 finally{await ctx?.close();server.closeAllConnections();server.close();await rm(scratch,{recursive:true,force:true});}
