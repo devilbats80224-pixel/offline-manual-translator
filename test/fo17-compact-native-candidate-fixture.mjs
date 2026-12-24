@@ -7,6 +7,9 @@ import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {createCanvas} from '@napi-rs/canvas';
 import {prepareFo17CompactNativeCandidate} from '../src/pdf-native-fo17-compact-candidate.mjs';
+import {prepareFo17ProtectedAdjacentReading} from '../src/public-fo17-compact-descriptor.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const sourceSha='da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680';
 const rows=()=>[{index:22,sourceSHA:'d92edc3df8c7038809fd922bcfc4a0cab2dc99a1494e1df8b8224048471d8305',targetSHA:'ba690112ba16d40b1255415fe2ce8f5f7e3845f38e6c3724484a2c9cd75b26a4'},{index:23,sourceSHA:'5698f4c336af4e3817bc7f133c3befdcfef3b5209997fcc0ee03cea4ac7bbf0a',targetSHA:'a7caa1855a99a2bd084e9fcc93ce35c43c9f8c6034af4f605460bc5c0fef25ae'}];
@@ -18,6 +21,28 @@ const original=JSON.parse(manifest).rows.find(r=>r.id==='foamtec-17');
 assert.equal(original.sha256,sourceSha);
 const file=path.join(root,'fixtures','foamtec-17.pdf');assert.equal(await realpath(file),file);const st=await lstat(file);assert.ok(st.isFile()&&!st.isSymbolicLink());
 const source=new Uint8Array(await readFile(file));assert.equal(source.length,original.bytes);assert.equal(sha(source),sourceSha);
+// Exact adjacent owner is not white margin: independently omit only its
+// eight native shows and require changed original ink in the intersection.
+const adjacentTask=open(source.slice());
+try{
+ const p=await (await adjacentTask.promise).getPage(1),section=(await extractNativePdfPageText({pg:p,p:1,view:p.getViewport({scale:1}),raw:await p.getTextContent(),OPS})).section;
+ const row=section.units[24],pins=catalog.find(g=>g.edition===sourceSha&&g.page===1).primaryGroups[0].rows;
+ const markers=new Map(pins.map(r=>[section.units[r.index],Object.freeze({group:'public-primary-'+sourceSha+':1:0',sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,text:r.target,literal:false,primaryOnly:true,sourceOnly:true,paintAuthority:false,ownerApproved:false})]));
+ row.tr='本機測試：保持完整閱讀譯文';const args={edition:sourceSha,section,unit:row,read:u=>markers.get(u)};
+ const held=await prepareFo17ProtectedAdjacentReading(args);assert.ok(held?.current());assert.equal(held.target,row.tr);
+ assert.equal(await prepareFo17ProtectedAdjacentReading({...args,edition:'0'.repeat(64)}),null);
+ assert.equal(await prepareFo17ProtectedAdjacentReading({...args,unit:section.units[25]}),null);
+ const old=row.tr,pending=prepareFo17ProtectedAdjacentReading(args);row.tr='不同譯文';assert.equal(await pending,null);assert.equal(held.current(),false);row.tr=old;
+ const originalBox=row.boxes[0];row.boxes[0]={...originalBox};assert.equal(held.current(),false);row.boxes[0]=originalBox;
+ originalBox.x+=1;assert.equal(await prepareFo17ProtectedAdjacentReading(args),null);originalBox.x-=1;
+ const text=row.text;row.text='foreign';assert.equal(await prepareFo17ProtectedAdjacentReading(args),null);row.text=text;
+ const vp=p.getViewport({scale:1200/792}),r=[90,243.8,357.6,245.0901],a=vp.convertToViewportPoint(r[0],r[3]),z=vp.convertToViewportPoint(r[2],r[1]),x=Math.floor(a[0]),y=Math.floor(a[1]),w=Math.ceil(z[0])-x,h=Math.ceil(z[1])-y,shows=new Set([614,618,624,634,641,651,655,659]),omitted=[];
+ const frame=async remove=>{const canvas=createCanvas(Math.ceil(vp.width),Math.ceil(vp.height)),context=canvas.getContext('2d');try{await p.render({canvas,canvasContext:context,viewport:vp,background:'white',...(remove?{operationsFilter:(i,list)=>{if(shows.has(i)&&list.fnArray[i]===OPS.showText){omitted.push(i);return false;}return true;}}:{})}).promise;return context.getImageData(x,y,w,h).data;}finally{canvas.width=canvas.height=1;}};
+ const before=await frame(false),after=await frame(true);assert.deepEqual(omitted,[...shows]);let changed=0;
+ for(let i=0;i<before.length;i+=4)if([0,1,2,3].some(j=>before[i+j]!==after[i+j]))changed++;
+ assert.ok(changed>0,'exact adjacent source ink overlaps protected band');
+ console.log(JSON.stringify({case:'Fo17 adjacent protected source ink',sourceSha,row:24,showCount:omitted.length,overlapChanged:changed,readingOnly:true}));
+}finally{await adjacentTask.destroy();}
 const run=(extra={})=>prepareFo17CompactNativeCandidate({source,sourceSha,pageNumber:1,targets:rows(),open,OPS,createCanvas,...extra});
 const result=await run();assert.ok(result,'exact Fo17 compact visible worker candidate');
 const b=result.binding;

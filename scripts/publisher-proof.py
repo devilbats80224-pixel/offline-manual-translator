@@ -12,6 +12,8 @@ import platform
 import re
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -230,6 +232,17 @@ def context():
     return ctx
 
 
+class IncompleteMetadata(ValueError):
+    """A bounded API page is shorter than its otherwise valid total count."""
+    def __init__(self, rows):
+        super().__init__("short metadata page")
+        self.rows=rows
+
+
+class MetadataPlanError(ValueError):
+    """Typed metadata failure with no raw response or credential details."""
+
+
 def get_json(path, field):
     req = urllib.request.Request("https://api.github.com/repos/" + REPO + path,
                                  headers={"Accept":"application/vnd.github+json","User-Agent":"publisher-proof"})
@@ -241,9 +254,20 @@ def get_json(path, field):
     if len(data)>4*1024*1024:
         raise ValueError("metadata response too large")
     row=strict_json(data)
+    if type(row) is not dict:
+        raise ValueError("invalid metadata object")
     values=row.get(field)
-    if type(values) is not list or row.get("total_count")!=len(values) or len(values)>100:
-        raise ValueError("ambiguous or incomplete metadata")
+    total=row.get("total_count")
+    if type(values) is not list or type(total) is not int or not 0<=len(values)<=total<=100:
+        raise ValueError("ambiguous metadata count")
+    if len(values)<total:
+        # Only an otherwise well-formed short page is retryable. Duplicated
+        # identities/names or malformed rows are conflicting evidence.
+        if (any(type(v) is not dict or not valid_id(v.get("id")) or type(v.get("name")) is not str for v in values)
+                or len({v["id"] for v in values})!=len(values)
+                or len({v["name"] for v in values})!=len(values)):
+            raise ValueError("conflicting incomplete metadata")
+        raise IncompleteMetadata(values)
     return values
 
 
@@ -254,6 +278,57 @@ def check_bundle(ctx, artifacts):
                 and row.get("expired") is False and run.get("id")==ctx["run"]
                 and run.get("head_sha")==ctx["head"] and run.get("repository_id")==ctx["repo_id"]
                 and run.get("head_repository_id")==ctx["repo_id"])
+
+
+def partial_known_rows(ctx, current, shard, field, rows, job_attempt=None, reuse=False):
+    """Inspect known evidence before a short-page retry can erase a conflict."""
+    known={}
+    for row in rows:
+        name=row["name"]
+        if field=="artifacts":
+            if name=="offline-html" or row["id"]==ctx["bundle"]["id"]:
+                if not check_bundle(ctx,[row]):
+                    raise MetadataPlanError("metadata-partial-bundle-conflict")
+            elif re.fullmatch(r"publisher-(native|verified)-proof-"+str(ctx["run"])+r"-[1-9][0-9]*-"+shard,name):
+                run=row.get("workflow_run")
+                sha=row.get("digest")
+                size=row.get("size_in_bytes")
+                if (type(run) is not dict or run.get("id")!=ctx["run"] or run.get("head_sha")!=ctx["head"]
+                        or run.get("repository_id")!=ctx["repo_id"] or run.get("head_repository_id")!=ctx["repo_id"]
+                        or row.get("expired") is not False or type(sha) is not str or not sha.startswith("sha256:")
+                        or not HEX64.fullmatch(sha[7:]) or type(size) is not int or not 0<size<=MAX_RECEIPT
+                        or row.get("created_at")!=row.get("updated_at")):
+                    raise MetadataPlanError("metadata-partial-artifact-conflict")
+            else:
+                continue
+        elif field=="jobs":
+            if name==NATIVE:
+                if (row.get("run_id")!=ctx["run"] or row.get("run_attempt")!=job_attempt
+                        or row.get("head_sha")!=ctx["head"]):
+                    raise MetadataPlanError("metadata-partial-native-identity")
+                actual=one_step(row,test_step(shard))
+                # Preserve the existing nonexecuted prior attempt rule, but
+                # never let an observed failed actual step disappear.
+                nonexecuted=(not actual and row.get("runner_id")==0 and row.get("conclusion")=="cancelled" and row.get("steps")==[]) or (
+                    actual and actual.get("conclusion")=="skipped" and actual.get("status")=="completed")
+                if not nonexecuted and (not valid_job(ctx,job_attempt,row,"macos-26",{"success","failure"})
+                        or not success_step(row,SETUP) or not success_step(row,test_step(shard))
+                        or not success_step(row,upload_step(shard))):
+                    raise MetadataPlanError("metadata-partial-native-result")
+            elif name==verifier_job(shard) and (job_attempt<current or reuse):
+                # A prior independent verifier must remain successful if its
+                # native result is being selected; never replace its observed
+                # metadata on retry, regardless of the later selection.
+                if not valid_job(ctx,job_attempt,row,"ubuntu-24.04",{"success"}):
+                    raise MetadataPlanError("metadata-partial-verifier-identity")
+                if not success_step(row,VERIFY) or not success_step(row,PIN):
+                    raise MetadataPlanError("metadata-partial-verifier-result")
+            else:
+                continue
+        else:
+            raise MetadataPlanError("metadata-partial-field")
+        known[name]=row
+    return known
 
 
 def write_json(path, value):
@@ -274,15 +349,55 @@ def plan(ctx, attempt, shard, reuse, file):
     # Attempt budget bounds public metadata reads. Missing/ambiguous evidence
     # declines carry-forward; current verification must still fail closed.
     if (not reuse) or (1<attempt<=20):
+        # At most two additional GETs across the whole plan, including all
+        # attempt metadata. Re-read only the same endpoint on a transient
+        # transport failure or a valid-but-short page; do not retry selection,
+        # mismatched identities, complete stale listings, or conflicting data.
+        retry_budget=2
+        def metadata(path,field,job_attempt=None):
+            nonlocal retry_budget
+            observed={}
+            while True:
+                try:
+                    rows=get_json(path,field)
+                    # A complete response after any partial response must
+                    # retain every known immutable row exactly; disappearance
+                    # or replacement is not evidence of eventual consistency.
+                    if any(exactly_one(rows,"name",name)!=row for name,row in observed.items()):
+                        raise MetadataPlanError("metadata-partial-known-row-drift")
+                    return rows
+                except urllib.error.HTTPError as error:
+                    if error.code not in (408,429,500,502,503,504):
+                        raise MetadataPlanError("metadata-http-terminal") from None
+                    reason="metadata-transient-http"
+                except IncompleteMetadata as error:
+                    known=partial_known_rows(ctx,attempt,shard,field,error.rows,job_attempt,reuse)
+                    if any(name in observed and observed[name]!=row for name,row in known.items()):
+                        raise MetadataPlanError("metadata-partial-known-row-drift")
+                    observed.update(known)
+                    reason="metadata-short-page"
+                except OSError:
+                    reason="metadata-transport"
+                except MetadataPlanError:
+                    raise
+                except (ValueError,TypeError,KeyError):
+                    raise MetadataPlanError("metadata-malformed-or-conflicting") from None
+                if not retry_budget:
+                    raise MetadataPlanError(reason+"-exhausted")
+                retry_budget-=1
+                print(f"Publisher proof {shard}: {reason}; retrying exact metadata endpoint.")
+                time.sleep(2-retry_budget)
         try:
-            artifacts=get_json(f"/actions/runs/{ctx['run']}/artifacts?per_page=100","artifacts")
+            artifacts=metadata(f"/actions/runs/{ctx['run']}/artifacts?per_page=100","artifacts")
             if check_bundle(ctx,artifacts):
                 end=attempt-int(reuse)
                 start=1 if attempt<=20 else attempt
-                jobs={n:get_json(f"/actions/runs/{ctx['run']}/attempts/{n}/jobs?per_page=100","jobs")
+                jobs={n:metadata(f"/actions/runs/{ctx['run']}/attempts/{n}/jobs?per_page=100","jobs",n)
                       for n in range(start,end+1)}
                 selected=choose(ctx,attempt,shard,jobs,artifacts,reuse=reuse,diagnostics=diagnostics)
             else:diagnostics.append("bundle-artifact-identity-mismatch")
+        except MetadataPlanError as error:
+            diagnostics.append(str(error))
         except (OSError,ValueError,TypeError,KeyError):
             diagnostics.append("metadata-unavailable-or-ambiguous")
     else:diagnostics.append("no-prior-attempt-or-budget")

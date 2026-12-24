@@ -120,6 +120,7 @@ async function verifyBomBody(view){
   readingNeed(H(p.source[r.index]??'')===r.sourceSHA&&H(p.target[r.index]??'')===r.targetSHA,
    {case:'exact-bom-canonical-reading',page:1,index:r.index,expectedSourceSHA:r.sourceSHA,actualSourceSHA:H(p.source[r.index]??''),expectedTargetSHA:r.targetSHA,actualTargetSHA:H(p.target[r.index]??'')});count++;
  }
+ if(isFo17)readingNeed(H(p.source[24]??'')==='4c80265cde9f094f314ae63d6e4055a2dc495e1ad805c3cb6fc02afeead371fe'&&typeof p.target[24]==='string'&&p.target[24].trim()&&p.target[24]!==p.source[24],{case:'Fo17-adjacent-complete-reading-retained',page:1,index:24,expectedSourceSHA:'4c80265cde9f094f314ae63d6e4055a2dc495e1ad805c3cb6fc02afeead371fe',actualSourceSHA:H(p.source[24]??'')});
  return count;
 }
 async function verifyImage(view){
@@ -327,6 +328,12 @@ async function verifyFo17Output(output){
    else need(u.str===v.str&&near(u.width,v.width),'Fo17 retained qty/SKU/grit/OR text or width changed');
   }
   need(prefix===2,'Fo17 both exact retained prefixes');
+  // Following row24 is intentionally unplaced: all seven original native
+  // item geometries/text and widths remain intact in the independent PDF.
+  const adjacent=items=>items.filter(i=>i.str?.trim()&&Math.abs(i.transform?.[5]-232.8601)<.01&&i.transform?.[4]>=90&&i.transform?.[4]<=357.6);
+  const left=adjacent(original.items),right=adjacent(saved.items);
+  need(left.length===7&&right.length===7&&left.every((u,i)=>u.str===right[i].str&&u.transform.every((n,j)=>near(n,right[i].transform[j]))&&near(u.height,right[i].height)&&near(u.width,right[i].width)),'Fo17 adjacent row original retained');
+
   const joined=protectedAfter.map(i=>i.str).join('').replace(/\s+/g,'');
   need((joined.match(/\(1\)/g)??[]).length===2&&['HT4513PDS-10','HT4512PS','1350Grit','1200Grit','OR'].every(v=>joined.split(v).length===2),'Fo17 protected original quantities, identifiers and numeric/OR text not searchable');
   for(const dpi of [144,216]){

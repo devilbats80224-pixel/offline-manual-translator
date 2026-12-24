@@ -5,6 +5,7 @@ import os
 import pathlib
 import tempfile
 import unittest
+import urllib.error
 from unittest.mock import patch
 import zipfile
 
@@ -94,11 +95,84 @@ class PublisherProofTests(unittest.TestCase):
             root=pathlib.Path(d)
             out=root/"output"
             plan=root/"plan.json"
-            with patch.dict(os.environ,{"GITHUB_OUTPUT":str(out)}),patch.object(proof,"get_json",side_effect=OSError("unavailable")):
+            with patch.dict(os.environ,{"GITHUB_OUTPUT":str(out)}),patch("time.sleep"),patch.object(proof,"get_json",side_effect=OSError("unavailable")):
                 proof.plan(CTX,2,"core",True,plan)
                 self.assertIsNone(json.loads(plan.read_bytes())["selected"])
                 self.assertEqual(out.read_text(),"ids=\n")
                 self.assertFalse(proof.validate(CTX,2,"core",plan,root/"missing",True))
+
+    def test_current_plan_recovers_single_transient_metadata_failure(self):
+        jobs,arts=fixtures("vat")
+        bundle=artifact("offline-html",CTX["bundle"]["id"])
+        bundle["digest"]="sha256:"+CTX["bundle"]["digest"]
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);out=root/"output";plan=root/"plan.json"
+            with patch.dict(os.environ,{"GITHUB_OUTPUT":str(out)}),patch("time.sleep"),patch.object(proof,"get_json",side_effect=[OSError("temporary transport"),[bundle,*arts],jobs[1]]) as fetch:
+                proof.plan(CTX,1,"vat",False,plan)
+                selected=json.loads(plan.read_bytes())["selected"]
+                self.assertIsNotNone(selected)
+                self.assertEqual(selected["producer"]["id"],301)
+                self.assertEqual(out.read_text(),"ids=301\n")
+                self.assertEqual(fetch.call_count,3)
+
+    def test_metadata_plan_retries_only_valid_short_pages_and_transient_http(self):
+        jobs,arts=fixtures("vat")
+        bundle=artifact("offline-html",CTX["bundle"]["id"])
+        bundle["digest"]="sha256:"+CTX["bundle"]["digest"]
+        full={"total_count":3,"artifacts":[bundle,*arts]}
+        job_page={"total_count":2,"jobs":jobs[1]}
+        short={"total_count":3,"artifacts":[bundle]}
+        duplicate={"total_count":3,"artifacts":[bundle,dict(bundle)]}
+        bad_count={"total_count":1,"artifacts":[bundle,*arts]}
+        bad_bundle={"total_count":3,"artifacts":[dict(bundle,digest="sha256:"+"0"*64),*arts]}
+        duplicate_complete={"total_count":4,"artifacts":[bundle,*arts,dict(arts[0],id=999)]}
+        stale={"total_count":1,"artifacts":[bundle]}
+        class Response:
+            def __init__(self,url,row):
+                self.url=url;self.raw=json.dumps(row).encode()
+            def __enter__(self):return self
+            def __exit__(self,*args):return False
+            def read(self,n):return self.raw[:n]
+        artifact_url="/actions/runs/90/artifacts?per_page=100"
+        job_url="/actions/runs/90/attempts/1/jobs?per_page=100"
+        cases=[
+            ([short,full,job_page],True,[artifact_url,artifact_url,job_url]),
+            ([503,full,job_page],True,[artifact_url,artifact_url,job_url]),
+            ([short,full,503,job_page],True,[artifact_url,artifact_url,job_url,job_url]),
+            ([short,short,full,503,job_page],False,[artifact_url,artifact_url,artifact_url,job_url]),
+            ([{"total_count":3,"artifacts":[dict(bundle,digest="sha256:"+"0"*64)]},full,job_page],False,[artifact_url]),
+            ([{"total_count":3,"artifacts":[dict(bundle,id=999)]},full,job_page],False,[artifact_url]),
+            ([full,{"total_count":2,"jobs":[dict(jobs[1][0],head_sha="z"*40)]},job_page],False,[artifact_url,job_url]),
+            ([full,{"total_count":2,"jobs":[dict(jobs[1][0],run_attempt=2)]},job_page],False,[artifact_url,job_url]),
+            ([full,{"total_count":2,"jobs":[dict(jobs[1][0],steps=[step(proof.SETUP),step(proof.test_step("vat"),"failure"),step(proof.upload_step("vat"))])]},job_page],False,[artifact_url,job_url]),
+            ([full,{"total_count":2,"jobs":[jobs[1][0]]},job_page],True,[artifact_url,job_url,job_url]),
+            ([{"total_count":3,"artifacts":[bundle,dict(arts[0],digest="sha256:"+"2"*64)]},full,job_page],False,[artifact_url,artifact_url]),
+            ([{"total_count":3,"artifacts":[bundle,arts[0]]},{"total_count":2,"artifacts":[bundle,arts[1]]},job_page],False,[artifact_url,artifact_url]),
+            ([full,{"total_count":2,"jobs":[dict(jobs[1][0],run_id=91)]},job_page],False,[artifact_url,job_url]),
+            ([full,{"total_count":2,"jobs":[dict(jobs[1][0],id=999)]},job_page],False,[artifact_url,job_url,job_url]),
+            ([duplicate,full,job_page],False,[artifact_url]),
+            ([bad_count,full,job_page],False,[artifact_url]),
+            ([403,full,job_page],False,[artifact_url]),
+            ([bad_bundle,full,job_page],False,[artifact_url]),
+            ([duplicate_complete,job_page,full,job_page],False,[artifact_url,job_url]),
+            ([stale,job_page,full,job_page],False,[artifact_url,job_url]),
+        ]
+        for responses,admitted,expected_paths in cases:
+            with self.subTest(responses=responses),tempfile.TemporaryDirectory() as d:
+                root=pathlib.Path(d);plan=root/"plan.json";out=root/"output";calls=[];remaining=iter(responses)
+                def fetch(request,timeout):
+                    self.assertEqual(timeout,10)
+                    self.assertTrue(request.full_url.startswith("https://api.github.com/repos/"+proof.REPO))
+                    calls.append(request.full_url.split(proof.REPO,1)[1])
+                    row=next(remaining)
+                    if type(row) is int:raise urllib.error.HTTPError(request.full_url,row,"temporary",{},None)
+                    return Response(request.full_url,row)
+                with patch.dict(os.environ,{"GITHUB_OUTPUT":str(out)}),patch("time.sleep"),patch.object(proof.urllib.request,"urlopen",side_effect=fetch):
+                    proof.plan(CTX,1,"vat",False,plan)
+                selected=json.loads(plan.read_bytes())["selected"]
+                self.assertEqual(bool(selected),admitted)
+                self.assertEqual(out.read_text(),"ids=301\n" if admitted else "ids=\n")
+                self.assertEqual(calls,expected_paths)
 
     def test_artifact_server_finalization_inside_exact_job_without_padding(self):
         jobs,arts=fixtures()

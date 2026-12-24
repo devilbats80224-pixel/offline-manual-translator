@@ -14,6 +14,7 @@ import {makeNativeWorkerBrowserFixture,localizedA} from './native-worker-browser
 import {workerClockSource,workerClockTag,sanitizeWorkerClock} from './native-save-worker-clock.mjs';
 import {normalSavePhaseTag,readNormalSavePhase,normalSaveDispatchPhases,normalSaveScaleTag,readNormalSaveScaleTiming} from '../src/pdf-native-normal-witness.mjs';
 import {summarizeNativeSaveFailure} from './native-save-custody.mjs';
+import {offerNativeReadingWithinBudget,installNativePreReadingWitness} from './native-pre-reading-witness.mjs';
 
 import {shouldProbeNativeSave,preserveNativeSaveFailure} from './native-save-red-probe.mjs';
 
@@ -82,7 +83,7 @@ try{
  async function testCase(accept){
   const context=await browser.newContext({...(ios?devices['iPhone 13']:{viewport:{width:1120,height:780}}),
    serviceWorkers:'block',acceptDownloads:true});
-  let page, output=null, downloaded=null, gate='navigation';
+  let page, output=null, downloaded=null, gate='navigation',preReadingPageErrors=0,preReadingComplete=false;
   const workerClocks=new Map(),normalPhases=new Map(),normalScaleTimings=new Map();
    const reportWorkerClock=observed=>{
     if(workerClock&&accept){
@@ -99,6 +100,10 @@ try{
     r.continue():(network.push(r.request().method()),r.abort()));
    await context.routeWebSocket('**/*',async s=>{sockets.push(true);await s.close();});
    page=await context.newPage();
+   if(trace&&!workerClock&&accept){
+    page.on('pageerror',()=>{if(!preReadingComplete)preReadingPageErrors=Math.min(10000,preReadingPageErrors+1);});
+    await page.addInitScript(installNativePreReadingWitness);
+   }
    if(trace&&!workerClock&&accept)page.on('console',message=>{
     const raw=message.text(),prefix=normalSavePhaseTag+' ',scalePrefix=normalSaveScaleTag+' ';
     if(raw.startsWith(scalePrefix)&&raw.length<=240){try{const metric=readNormalSaveScaleTiming(JSON.parse(raw.slice(scalePrefix.length)));if(metric)normalScaleTimings.set(metric.phase+':'+metric.scale,metric);}catch{}return;}
@@ -228,14 +233,13 @@ try{
    assert.equal(await page.locator('script[data-native-pdf-worker]').count(),1,'required on delivered full package, no test flag');
    gate='file-input';
    await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
-   await page.locator('#file').setInputFiles({name:'Native-PDF-Synthetic.pdf',mimeType:'application/pdf',buffer:fixture});
-   gate='translated-ui';
-   await expect(page.locator('#results')).toContainText(localizedA,{timeout:35000});
+   await offerNativeReadingWithinBudget({file:page.locator('#file'),results:page.locator('#results'),expect,fixture,localized:localizedA,setGate:value=>{gate=value;}});
+   preReadingComplete=true;
    gate='save-ready';
    await expect(page.locator('#save')).toBeEnabled({timeout:20000});
    phase=accept?'supported ordinary Save and native reopen':'unsupported ordinary Save and native reopen';
    gate='download';
-   if(trace)await page.evaluate(()=>{const c=window.__fixtureNativeCustody;if(c)c.readingReadyAt=Math.round(performance.now());});
+   if(trace)await page.evaluate(()=>{const c=window.__fixtureNativeCustody;if(c)c.readingReadyAt=Math.round(performance.now());try{window.__nativePreReadingWitness?.();}catch{}});
    const started=performance.now();
    const [download]=await Promise.all([page.waitForEvent('download',{timeout:25000}),page.locator('#save').click()]);
    gate='download-read';
@@ -288,6 +292,7 @@ try{
     try {
      observed=await page?.locator('html').evaluate(()=>({
       stats:window.__fixtureNativeReceipt??null,custody:window.__fixtureNativeCustody??null,
+      preReading:(()=>{try{return window.__nativePreReadingWitness?.()??null;}catch{return null;}})(),
       reopenObservedAt:Math.round(performance.now())
      }),null,{timeout:1000});
     } catch { /* Missing observation cannot replace the original failure. */ }
@@ -296,7 +301,8 @@ try{
     const receipt=summarizeNativeSaveFailure({gate,accept,observed,output});
     console.error(JSON.stringify(trace&&!workerClock&&accept?{...receipt,
      cacheTimeline:{fileOfferedAt:observed?.custody?.fileOfferedAt??null,readingReadyAt:observed?.custody?.readingReadyAt??null,matchedWorkerBirthAt:observed?.custody?.matchedWorkerBirthAt??null,childLifetimes:observed?.custody?.childLifetimes??[]},
-     sameWorkerPhases:normalSaveDispatchPhases(normalPhases.values(),observed?.custody??{}),scaleTiming:[...normalScaleTimings.values()]}:receipt));
+     sameWorkerPhases:normalSaveDispatchPhases(normalPhases.values(),observed?.custody??{}),scaleTiming:[...normalScaleTimings.values()],
+     preReading:{complete:preReadingComplete,pageErrors:preReadingPageErrors,witness:observed?.preReading??null}}:receipt));
     shouldProbe=shouldProbeNativeSave({...receipt,platform:process.platform,arch:process.arch,
      hosted:process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_OS==='macOS'&&process.env.RUNNER_ARCH==='X64',
      isProbe:workerClock});

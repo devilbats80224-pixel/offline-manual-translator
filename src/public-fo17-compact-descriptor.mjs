@@ -34,6 +34,23 @@ export function prepareFo17CompactMarkerPlan({edition,section,read}={}){
   return current()?Object.freeze({rows:freeze(fo17CompactRequestRows()),current,entries:Object.freeze(entries.map(e=>Object.freeze({unit:e.unit,target:e.r.target})))}):null;
  }catch{return null;}
 }
+// The following original row has actual native ink inside the protected
+// band. Its generic full-row tile cannot erase that ink and preserve the
+// exact paired Fo17 witness. Only retain its current reading as unplaced;
+// this is not permission to alter the band, the neighbor, or any other row.
+export async function prepareFo17ProtectedAdjacentReading({edition,section,unit,read}={}){
+ try{
+  const pair=prepareFo17CompactMarkerPlan({edition,section,read});
+  if(!pair||section.units[24]!==unit||!unit||unit.orig!==unit.text||!Array.isArray(unit.boxes)||unit.boxes.length!==1)return null;
+  const units=section.units,boxes=unit.boxes,b=boxes[0],source=unit.text,target=unit.tr,coords=[90,232.8601,267.1740000000001,13.50000000000001,false];
+  const geometry=()=>[b.x,b.y,b.w,b.h,b.noOverlay===true];
+  const current=()=>{try{return pair.current()&&section.units===units&&units[24]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&unit.boxes===boxes&&boxes.length===1&&boxes[0]===b&&geometry().every((n,i)=>Object.is(n,coords[i]));}catch{return false;}};
+  const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('');
+  if(!current()||await digest(source)!=='4c80265cde9f094f314ae63d6e4055a2dc495e1ad805c3cb6fc02afeead371fe'||!current()||
+     await digest(JSON.stringify([coords]))!=='8a1277352d2054ba86b665e6fac9ed73a12ff522076905c3e29b488b34d10911'||!current())return null;
+  return Object.freeze({source,target,current});
+ }catch{return null;}
+}
 export function fo17CompactProtectedPreview(before,after,viewport){
  try{
   if(!before||!after||before.width!==after.width||before.height!==after.height||typeof viewport?.convertToViewportPoint!=='function')return false;

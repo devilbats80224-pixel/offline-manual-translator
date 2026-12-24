@@ -1,4 +1,4 @@
-import {prepareFo17CompactMarkerPlan,exactFo17CompactReply,fo17CompactText,fo17CompactProtectedBand,fo17CompactProtectedPreview} from './public-fo17-compact-descriptor.mjs';
+import {prepareFo17CompactMarkerPlan,prepareFo17ProtectedAdjacentReading,exactFo17CompactReply,fo17CompactText,fo17CompactProtectedBand,fo17CompactProtectedPreview} from './public-fo17-compact-descriptor.mjs';
 import {prepareDualBomMarkerPlan,exactDualBomScopes,dualBomProtectedBand,dualBomProtectedPreview} from './public-dual-bom-descriptor.mjs';
 import {prepareTelCompositeHostPlan,telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,protectTelCompositeCanvas,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {readPublicPrimaryBodyReading,clearPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
@@ -2132,6 +2132,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             // Keep any current reading visible and explicitly unplaced.
             const reading=readPublicPrimaryBodyReading(t)?.text??t.tr;
             if(reading&&reading!==t.orig){const record={page:s.p,state:'unsupported-layout',kind:'tel-composite-adjacent-source-protected',reason:'相鄰原始文字需獨立驗證後才能原位覆蓋。',source:t.orig,translation:reading};overflow.push(record);layout.push(record);}
+            continue;
+          }
+          if(rowId===24&&displayRows.some(r=>r.kind==='fo17-compact')){
+            const adjacent=await prepareFo17ProtectedAdjacentReading({edition:activeEdition,section:s,unit:t,read:readPublicPrimaryBodyReading});
+            if(!adjacent||!adjacent.current())return staleProcedure;
+            procedureGuards.push(adjacent.current);
+            if(adjacent.target&&adjacent.target!==adjacent.source){
+              const record={page:s.p,state:'unsupported-layout',kind:'fo17-compact-adjacent-source-protected',reason:'相鄰原始文字的字形與保護區相交；保留原圖，完整繁中見中英閱讀版。',source:adjacent.source,translation:adjacent.target};
+              overflow.push(record);layout.push(record);
+            }
             continue;
           }
           const primaryReading=readPublicPrimaryBodyReading(t);
