@@ -44,3 +44,22 @@ test('exact reviewed consumable targets retain the approved technical material n
   for(const term of terms)assert.ok(target.includes(term),id+' requires approved material term');
  }
 });
+
+test('restored page whose exact group becomes stale reverts only its old native placement and displayed target',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const restoreStart=app.indexOf('const publicCurrent=publicPending.every('),restoreEnd=app.indexOf('    }\n    // An approved reading',restoreStart);
+ const start=app.indexOf('const publicCurrent=publicPending.every(',restoreEnd),end=app.indexOf('if(addedIncomplete)j.incomplete=',start);
+ assert.ok(start>0&&end>start);
+ const actual=app.slice(start,end);
+ const source={text:'Settings',tr:'設定',put(v){this.tr=v;}},disjoint={text:'Clean area',tr:'清潔區域',put(v){this.tr=v;}};
+ const reading={text:'設定'},revisedResults=['設定','清潔區域'],revisedUnresolved=[false,false],publicPending=[{u:source,k:0,reading}];
+ const bindings={publicPending,publicTechnical:{},publicTechnicalPhraseReading:()=>null,guardDomainSenseDraft:(_,d)=>d,revisedResults,revisedUnresolved,stagedPuts:[],signal:{aborted:false},partial:{current:()=>true},stageSafety:()=>false};
+ const receipt=[{lines:[source.text,disjoint.text],result:['設定','清潔區域'],review:false}],j={publicResultRevision:'old'};
+ const restored=new Function('receipt','i','j','publicPending','publicTechnical','publicTechnicalPhraseReading','guardDomainSenseDraft','preserveInstruction','keepOriginal','let provePublicResult=true;'+app.slice(restoreStart,restoreEnd)+'return provePublicResult;');
+ let kept=0;assert.equal(restored(receipt,0,j,publicPending,{},()=>null,(_,d)=>d,()=>false,()=>kept++),null);
+ assert.deepEqual(receipt[0].result,['Settings','清潔區域']);assert.deepEqual(receipt[0].unresolved,[true,false]);assert.equal(source.tr,null);assert.equal(disjoint.tr,'清潔區域');assert.equal(j.incomplete,1);assert.equal(kept,1);assert.equal(j.publicResultRevision,undefined);
+ source.tr='設定';
+ const run=new Function(...Object.keys(bindings),'let foreignHomeReview=false,addedIncomplete=0,keptOriginal=0;'+actual+'return {foreignHomeReview,addedIncomplete,keptOriginal};');
+ assert.deepEqual(run(...Object.values(bindings)),{foreignHomeReview:true,addedIncomplete:1,keptOriginal:1});
+ assert.deepEqual(revisedResults,['Settings','清潔區域']);assert.deepEqual(revisedUnresolved,[true,false]);assert.equal(source.tr,null);assert.equal(disjoint.tr,'清潔區域');
+});

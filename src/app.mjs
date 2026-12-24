@@ -1762,7 +1762,10 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const publicCurrent=publicPending.every(({u,reading})=>publicTechnicalPhraseReading(publicTechnical,u)===reading&&!guardDomainSenseDraft(u.text,{text:reading.text}).issue);
      for(const {u,k,reading} of publicPending){
        receipt[i].review=true;receipt[i].caution ||= preserveInstruction(u.text);provePublicResult=null;j.publicResultRevision=undefined;
-       if(!publicCurrent){(receipt[i].unresolved??=receipt[i].lines.map(()=>false))[k]=true;j.incomplete=(j.incomplete??0)+1;keepOriginal();continue;}
+       if(!publicCurrent){
+        if(receipt[i].lines[k]!==u.text)throw Error('快照與重新匯入的原文無法逐段對上。');
+        receipt[i].result[k]=u.text;(receipt[i].unresolved??=receipt[i].lines.map(()=>false))[k]=true;u.put(null);j.incomplete=(j.incomplete??0)+1;keepOriginal();continue;
+       }
        receipt[i].result[k]=reading.text;(receipt[i].unresolved??=receipt[i].lines.map(()=>false))[k]=false;
        if(proposeNativePaperSafetyLabel(u,reading.text,{nativePdf:true}))j.paperSafetyProvisional=true;
        else u.put(reading.text);
@@ -2240,7 +2243,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
       const reusesAhead=new Map();
       const documentMaintenance=documentMaintenanceFor(j.doc),alternateDocumentContext=captureDocumentSourceContext(j.doc);
       async function preparePageDraft(index){
-        const s=j.doc.sections[index],revision=pageRevision(),coverageDoc=j.doc;
+        const s=j.doc.sections[index],revision=pageRevision(),coverageDoc=j.doc,automaticRevision=coverageRevision(j);
         const alternatePageContext=captureImageCoverageContext(coverageDoc,s.p,coverageRevision(j),alternateDocumentContext);
         const [glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber]=revision;
         const catalog=j.docConsumables,terms=termsFor(j,glossary);
@@ -2266,13 +2269,21 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(!currentSource||document.sections[index]!==s||unitIndex<0||renderContext.documentScope!==namedScope||
              document.renderComparison&&(renderContext.nativePageLines?.length!==s.units.length||s.units.some((unit,i)=>unit.text!==renderContext.nativePageLines[i])))
             throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
+          const ledger=serializeAutomaticMemory(stored),termBytes=JSON.stringify([...terms]);
+          const authorityCurrent=()=>{
+            const now=pageRevision(),currentCoverage=coverageRevision(j);
+            return j.doc===document&&currentSource()&&document.sections[index]===s&&s.units[unitIndex]===u&&u.text===source&&
+              j.automaticScope===namedScope&&revision.every((value,k)=>value===now[k])&&
+              Array.isArray(automaticRevision)&&Array.isArray(currentCoverage)&&automaticRevision.length===currentCoverage.length&&
+              automaticRevision.every((value,k)=>value===currentCoverage[k])&&
+              JSON.stringify([...terms])===termBytes&&
+              findScopedCorrection(correctionSnapshot,scope,source)===null&&findScopedCorrection(correctionSnapshot,exactScope,source)===null;
+          };
+          const current=()=>authorityCurrent()&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
           const candidate=await getAutomaticTranslation(stored,namedScope,source,(original,translation)=>
             (canonical===null||translation===canonical)&&verifyAutomaticRelation(original,translation,terms,renderContext));
-          const now=pageRevision();
-          if(j.doc!==document||!currentSource()||document.sections[index]!==s||s.units[unitIndex]!==u||u.text!==source||
-             j.automaticScope!==namedScope||revision.some((value,k)=>value!==now[k]))
-            throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
-          return memoryOption.checkbox.checked&&automaticMemory===stored?candidate:null;
+          if(!authorityCurrent())throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
+          return candidate!==null&&current()?{text:candidate,current}:null;
         }
         async function resolveDraft(u,lane){
           const conflict=sourceConflictFor(u.text,catalog,terms);
@@ -2307,8 +2318,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             // exact canonical reading in the same verified equipment scope.
             // No foreign, page-only, manually overridden or draft relation
             // can turn an existing row into a reusable hit.
-            const autoHit=await currentAutomaticHit(u,domainReading);
-            return {u,a:{text:autoHit??domainReading,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit};
+            const automaticReading=await currentAutomaticHit(u,domainReading),autoHit=automaticReading?.text??null;
+            return {u,a:{text:autoHit??domainReading,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit,automaticCurrent:automaticReading?.current};
           }
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,renderContext);
           if(foreignHome)return {u,a:foreignHome,remembered:null,builtinText:null,autoHit:null};
@@ -2334,8 +2345,9 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            review:false,verifiedProcedure:true,privateReviewedSlot:true,pageBoundRecovery:true},remembered:null,builtinText:null,autoHit:null};
           const builtInDraft=conflict||lexicalLabel?null:canonicalMiraWipeReading(u.text,builtIn.get(u)??null);
           const builtinText=acceptsApprovedEtchText(u.text,builtInDraft)&&acceptsApprovedBrandText(u.text,builtInDraft)?builtInDraft:null;
-          const autoHit=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null||!memoryOption.checkbox.checked?null:
+          const automaticReading=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null||!memoryOption.checkbox.checked?null:
            await currentAutomaticHit(u);
+          const autoHit=automaticReading?.text??null;
 
           // Context-sensitive verified rules bypass the text cache in both
           // directions: another page may contain identical text but lack these roles.
@@ -2371,7 +2383,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
              },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
             if(a!==prior)fallbackCurrent=same;
           }
-          return {u,a,remembered,builtinText,autoHit,fallbackCurrent};
+          return {u,a,remembered,builtinText,autoHit,fallbackCurrent,automaticCurrent:automaticReading?.current};
         }
         return {units:s.units,revision,resolveDraft};
       }
@@ -2450,7 +2462,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          const publicCurrent=publicPending.every(({u,reading})=>publicTechnicalPhraseReading(publicTechnical,u)===reading&&!guardDomainSenseDraft(u.text,{text:reading.text}).issue);
          for(const {u,k,reading} of publicPending){
           foreignHomeReview=true;
-          if(!publicCurrent){revisedResults[k]=u.text;revisedUnresolved[k]=true;addedIncomplete++;keptOriginal++;continue;}
+          if(!publicCurrent){revisedResults[k]=u.text;revisedUnresolved[k]=true;addedIncomplete++;keptOriginal++;stagedPuts.push(()=>u.put(null));continue;}
           revisedResults[k]=reading.text;revisedUnresolved[k]=false;
           if(!stageSafety(u,reading.text))stagedPuts.push(()=>u.put(reading.text));
          }
@@ -2489,6 +2501,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(signal.aborted)throw new DOMException('已暫停','AbortError');
         }
         const drafts=evidence.drafts;
+        const automaticPage=drafts.some(({autoHit})=>autoHit!==null);
         if(syntheticPublic){const selected=publicSyntheticRows(j.syntheticBinding,s);if(!selected||selected.length!==2||drafts.filter(d=>d.a?.syntheticSemantic).length!==2||selected.some(r=>!drafts.some(d=>d.u===s.units[r.index]&&d.a.syntheticSemantic&&d.a.text===r.target)))throw Error('Synthetic complete source held');}
         const semanticOnly=[];
         if(!fullSopOffline&&Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
@@ -2498,7 +2511,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
 
         const publicPageDrafts=drafts.filter(({a})=>a.publicTechnicalToken);
         const publicPageCurrent=publicPageDrafts.every(({u,a})=>publicTechnicalPhraseReading(a.publicTechnicalToken,u)?.text===a.text&&!guardDomainSenseDraft(u.text,a).issue);
-        if(publicPageDrafts.length&&drafts.some(({fallbackCurrent})=>fallbackCurrent&&!fallbackCurrent()))throw Error('備援譯文來源或詞庫已變動，請重新處理此頁。');
+        if((publicPageDrafts.length||automaticPage)&&drafts.some(({fallbackCurrent})=>fallbackCurrent&&!fallbackCurrent()))throw Error('備援譯文來源或詞庫已變動，請重新處理此頁。');
+        if(automaticPage&&drafts.some(({autoHit,automaticCurrent})=>autoHit!==null&&(!automaticCurrent||!automaticCurrent())))throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
         // No asynchronous yields until an affected phrase page's complete
         // set of source-bound groups has been applied. Ordinary pages retain
         // the existing per-three-row progressive pacing.
@@ -2531,7 +2545,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));if(syntheticPublic)semanticOnly.push(Boolean(a.syntheticSemantic));
-          if(!syntheticPublic&&!speculative&&!publicPageDrafts.length&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
+          if(!syntheticPublic&&!speculative&&!publicPageDrafts.length&&!automaticPage&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         if(!focus&&exactPrivateSlotsFor(j)){
           const stamp=j.privateSlotMatches;

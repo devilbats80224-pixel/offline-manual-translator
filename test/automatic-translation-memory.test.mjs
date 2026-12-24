@@ -175,6 +175,7 @@ test('actual approved-domain renderer reuses an independently verified durable a
  const {readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs');
  const {renderText,verifyAutomaticRelation,verifySavedProcedure,parseGlossary,preserveInstruction}=await import('../src/core.mjs');
  const {defaultTerms}=await import('../src/glossary.mjs'),m=await import('../src/automatic-translation-memory.mjs');
+ const {guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs'),{canonicalMiraWipeReading}=await import('../src/approved-domain-relations.mjs');
  const axis='4.3.7 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.',axisTarget='4.3.7 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
  const wiper='MiraWIPES® are the key step for defect reduction and improved tool recovery',wiperTarget='使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。';
  const terms=parseGlossary(defaultTerms('fab')),lines=['P5000 Chamber A TEOS SOP','Preventive maintenance procedure',axis,wiper];
@@ -183,16 +184,53 @@ test('actual approved-domain renderer reuses an independently verified durable a
  assert.equal(await proof(axis,axisTarget),true);assert.equal(await verifySavedProcedure(wiper,wiperTarget,terms,context),true);assert.equal(await proof(wiper,wiperTarget),false);
  const memory=await m.learnFinishedTranslations([], [{scope,source:axis,translation:axisTarget},{scope,source:wiper,translation:wiperTarget}],{completed:true,verify:proof});
  assert.equal(memory.length,1);
- const run=async({row=axis,renderContext=context,automaticMemory=memory,correction=null,enabled=true,mutate=null,generic=false}={})=>{
+ const run=async({row=axis,renderContext=context,automaticMemory=memory,correction=null,enabled=true,mutate=null,generic=false,postMutate=null}={})=>{
   const heading={text:renderContext.nativePageLines[0],orig:renderContext.nativePageLines[0]},u={text:row,orig:row},s={p:1,units:[heading,{text:lines[1],orig:lines[1]},u,{text:wiper,orig:wiper}]},distant={text:'Reference information',orig:'Reference information'},second={p:2,units:[distant]},revision=['current'],j={automaticScope:renderContext.documentScope,doc:{fileDigest:'a'.repeat(64),sections:[s,second],renderComparison:()=>{}}},correctionSnapshot=[],exactScope='fab:document-'+'a'.repeat(64);
   if(mutate==='prior-distant-orig')distant.orig='foreign original';
-  let currentRevision=revision;
+  let currentRevision=revision,currentCoverage=['current'],automaticRevision=currentCoverage.slice();
+  const memoryOption={checkbox:{checked:enabled}};
   const lookup=async(...args)=>{const hit=await m.getAutomaticTranslation(...args);if(mutate==='source')u.orig='foreign';if(mutate==='scope')j.automaticScope=j.automaticScope===same?other:same;if(mutate==='revision')currentRevision=['changed'];if(mutate==='digest')j.doc.fileDigest='b'.repeat(64);if(mutate==='distant-title')distant.orig=distant.text=j.automaticScope===same?lines[0]:'AMAT P5000 PE-CVD SOP';if(mutate==='distant-orig')distant.orig='foreign original';if(mutate==='reorder')s.units.reverse();return hit;};
-  const genericStart=app.indexOf('const autoHit=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null',end),genericEnd=app.indexOf('// Context-sensitive verified rules',genericStart);
+  const genericStart=app.indexOf('const automaticReading=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null',end),genericEnd=app.indexOf('// Context-sensitive verified rules',genericStart);
   assert.ok(genericStart>0&&genericEnd>genericStart);
-  const body=generic?helper+'const conflict=false,abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null;'+app.slice(genericStart,genericEnd)+'return {autoHit};':actual;
-  const fn=new Function('u','j','renderContext','terms','readApprovedDomainRelation','getAutomaticTranslation','verifyAutomaticRelation','automaticMemory','memoryOption','findScopedCorrection','correctionSnapshot','scope','exactScope','preserveInstruction','index','s','revision','pageRevision','captureAutomaticSourceGraph','automaticReuseSourceEligible','return (async()=>{'+body+'})()');
-  return fn(u,j,renderContext,terms,readApprovedDomainRelation,lookup,verifyAutomaticRelation,automaticMemory,{checkbox:{checked:enabled}},()=>correction,correctionSnapshot,scope,exactScope,preserveInstruction,0,s,revision,()=>currentRevision,m.captureAutomaticSourceGraph,m.automaticReuseSourceEligible);
+  const body=generic?helper+'const conflict=false,abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null;'+app.slice(genericStart,genericEnd)+'return {autoHit,automaticCurrent:automaticReading?.current};':actual;
+  const fn=new Function('u','j','renderContext','terms','readApprovedDomainRelation','getAutomaticTranslation','verifyAutomaticRelation','automaticMemory','memoryOption','findScopedCorrection','correctionSnapshot','scope','exactScope','preserveInstruction','index','s','revision','pageRevision','captureAutomaticSourceGraph','automaticReuseSourceEligible','coverageRevision','automaticRevision','serializeAutomaticMemory','return (async()=>{'+body+'})()');
+  const draft=await fn(u,j,renderContext,terms,readApprovedDomainRelation,lookup,verifyAutomaticRelation,automaticMemory,memoryOption,()=>correction,correctionSnapshot,scope,exactScope,preserveInstruction,0,s,revision,()=>currentRevision,m.captureAutomaticSourceGraph,m.automaticReuseSourceEligible,()=>currentCoverage,automaticRevision,m.serializeAutomaticMemory);
+  if(postMutate!==null){
+   // Another actual row finishes after this verified lookup but before page commit.
+   await Promise.resolve();
+   switch(postMutate){
+    case 'source':u.text=u.orig='Prepare the sample.';break;
+    case 'digest':j.doc.fileDigest='b'.repeat(64);break;
+    case 'title':distant.text=distant.orig=lines[0];break;
+    case 'orig':distant.orig='foreign';break;
+    case 'reorder':s.units.reverse();break;
+    case 'scope':j.automaticScope=j.automaticScope===same?other:same;break;
+    case 'terms':currentCoverage=['changed glossary'];break;
+    case 'correction':correction='人工修正';break;
+    case 'checkbox':memoryOption.checkbox.checked=false;break;
+    case 'ledger':automaticMemory[0].translation='其他譯文';break;
+   }
+   const gateStart=app.indexOf('const automaticPage=drafts.some('),gateEnd=app.indexOf(';',gateStart)+1;
+   const checkStart=app.indexOf('if(automaticPage&&drafts.some(',gateEnd),checkEnd=app.indexOf(';',checkStart)+1;
+   const gate=gateStart<0||checkStart<0?'':app.slice(gateStart,gateEnd)+app.slice(checkStart,checkEnd);
+   const writes=[];u.put=text=>writes.push(text);
+   const earlier={text:'Unrelated earlier row',put:text=>writes.push(text)};
+   const actualDraft={u,a:draft.a??{text:draft.autoHit,verifiedProcedure:true,review:false,caution:true},remembered:null,builtinText:null,...draft};
+   const earlierDraft={u:earlier,a:{text:'其他文字',review:false,caution:false},remembered:null,builtinText:null,autoHit:null};
+   const loopStart=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent} of drafts)',checkEnd),
+    loopEnd=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',loopStart);
+   assert.ok(loopStart>0&&loopEnd>loopStart);
+   const bindings={drafts:[earlierDraft,actualDraft],j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,
+    clearReviewedContextualNative:()=>{},canonicalMiraWipeReading,guardDomainSenseDraft,publicTechnicalPhraseReading:()=>null,proposeNativePaperSafetyLabel:()=>false,
+    isReviewedCorrection:()=>false,memoryOption,lines:[],texts:[],unresolved:[],semanticOnly:[],hints:[],corrections:[],memoryScopeFor:()=>same};
+   const commit=new Function(...Object.keys(bindings),'return (async()=>{let review=false,caution=false,keptOriginal=0;'+gate+app.slice(loopStart,loopEnd)+'})()');
+   try{await commit(...Object.values(bindings));}catch(e){assert.deepEqual(writes,[]);assert.equal(j.autoMemoryHits,undefined);throw e;}
+   assert.equal(j.autoMemoryHits,1);
+   return writes;
+
+  }
+  return draft;
+
  };
  const positive=await run();assert.equal(positive.autoHit,axisTarget);assert.equal(positive.a.text,axisTarget);
  const first=await run({automaticMemory:[]});assert.equal(first.autoHit,null);assert.equal(first.a.text,axisTarget);
@@ -211,5 +249,10 @@ test('actual approved-domain renderer reuses an independently verified durable a
  assert.equal((await generic({enabled:false})).autoHit,null);
  assert.equal((await generic({correction:'人工修正'})).autoHit,null);
  for(const mutate of ['source','scope','revision','digest','distant-title','distant-orig','reorder','prior-distant-orig'])await assert.rejects(()=>generic({mutate}),/查證資料在翻譯中更新/u,mutate);
+ for(const postMutate of ['source','digest','title','orig','reorder','scope','terms','correction','checkbox','ledger']){
+  const options={postMutate,automaticMemory:genericMemory.map(r=>({...r}))};
+  await assert.rejects(()=>generic(options),/查證資料在翻譯中更新/u,postMutate);
+ }
+ assert.deepEqual(await generic({postMutate:'none'}),['其他文字',translation]);
  const correct=await renderText(wiper,terms,()=>{throw Error('no inference');},context);assert.equal(correct.text,wiperTarget);
 });
