@@ -134,7 +134,10 @@ test('compact export uses the existing lowercase hex edition, never reinterpreti
  const start=raw.indexOf('    const editionHex=await digest;'),end=raw.indexOf('\n    const direct=',start);
  assert.ok(start>=0&&end>start);
  const actual=raw.slice(start,end)+'\nreturn exactEdition;';
- const run=new Function('digest','return (async()=>{'+actual+'})()');
+ // This ordinary compact image has no reviewed BOM or TEL marker.
+ // Exercise the actual updated export preamble, with the unrelated exact
+ // source-role collaborators present and no fabricated admission.
+ const run=new Function('digest',"const sections=[],previewPage=null,documentBuffer={byteLength:0},telCompositeEdition='foreign',telCompositeBytes=14783623,artworkControl={signal:null},pdfPreviewSections=s=>s,prepareDualBomMarkerPlan=()=>null,prepareFo17CompactMarkerPlan=()=>null,prepareTelCompositeHostPlan=()=>null,readPublicPrimaryBodyReading=()=>null;return (async()=>{"+actual+'})()');
  const c=publicTechnicalImageClaims.find(x=>x.compactPaint);
  // Same old conversion defect as the ordinary image owner gate: a hex
  // identity is not the original SHA buffer and may never be converted again.

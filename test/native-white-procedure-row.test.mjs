@@ -62,17 +62,17 @@ test('all-intent annotation rectangles are retained even when hidden or print-on
 
 test('actual export attempt dispatch never falls back or exposes a stale procedure result',async()=>{
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const start=layout.indexOf('    if(pending){\n      try{\n       const result=await attempt(pending);');
+ const start=layout.lastIndexOf('    if(pending){');
  const end=layout.indexOf('\n  }};',start);
  assert.ok(start>=0&&end>start,'actual dispatch boundary');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const dispatch=new AsyncFunction('pending','attempt','staleProcedure','rejected','discardAdopted','adoptedHostCanvas',
-   'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic',layout.slice(start,end));
+   'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic','pendingCurrent',layout.slice(start,end));
  const stale=Symbol('stale'),rejected=Symbol('review rejection'),good={blob:'fixture'};
  const run=async(pending,responses,retry=false)=>{
   let calls=0,discarded=0;
   const result=await dispatch(pending,async()=>responses[calls++],stale,rejected,()=>discarded++,null,
-    {stopped:()=>false},null,retry,retry?{}:null,{});
+    {stopped:()=>false},null,retry,retry?{}:null,{},()=>true);
   return {result,calls,discarded};
  };
  assert.deepEqual(await run({scoped:true},[stale,good]),{result:null,calls:1,discarded:1});
