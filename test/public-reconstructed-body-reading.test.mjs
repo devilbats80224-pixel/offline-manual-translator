@@ -27,7 +27,7 @@ test('actual app reading-only adapter keeps canonical rows, vetoes stale compani
  const job={doc:{fileDigest:'a'.repeat(64),sections:[native],publicReconstructedBodyReadingAt:()=>proof},sections:[body]};
  let revision=0,overridden=false;
  const bindings={coverageRevision:()=>[revision],termsFor:()=>new Map(),memoryScopeFor:()=> 'litho',fileCorrectionScope:()=> 'litho:document-'+'a'.repeat(64),scopeFor:()=> 'litho',
-  sourceConflictFor:()=>false,findScopedCorrection:()=>overridden?'other':null,corrections:[],guardDomainSenseDraft};
+  sourceConflictFor:()=>false,findScopedCorrection:()=>overridden?'other':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups:()=>null,readPublicPrimaryBodyReading:()=>null};
  const run=new Function(...Object.keys(bindings),app.slice(a,b)+'return reconstructedBodySection;')(...Object.values(bindings));
  const before=JSON.stringify(body),result=await run(job,body);assert.ok(result);assert.equal(result.current(),true);assert.deepEqual(result.section.result,['設定','清單']);assert.equal(JSON.stringify(body),before);
  revision++;assert.equal(result.current(),false);
@@ -89,4 +89,16 @@ test('four exact complete BOM readings retain quantities, SKU order, original un
   }
  }
  assert.equal(catalog.some(g=>g.edition==='d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb'&&g.members.some(m=>m.sourceSHA==='11cbd63957afd6af053a163fb4ac65381ec966b492d3b78f03ccb8522fc3f6c3')),false,'APPNOTE BOM may not become SOP authority');
+});
+
+test('canonical primary rows keep original pixels and report explicit unplaced only for translated rows',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const src=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const a=src.indexOf('          const primaryReading=readPublicPrimaryBodyReading(t);'),b=src.indexOf('          if(!t.tr||t.tr===t.orig)continue;',a);
+ assert.ok(a>0&&b>a);
+ const rows=[{orig:'part',boxes:[{}]},{orig:'HT4536DS-10',boxes:[{}]},{orig:'other',boxes:[{}]}],overflow=[],layout=[],paint=[];
+ const marks=new Map([[rows[0],{text:'料件',literal:false}],[rows[1],{text:'HT4536DS-10',literal:true}]]);
+ const run=new Function('rows','overflow','layout','readPublicPrimaryBodyReading','paint','displayRows','const s={p:1};for(const t of rows){'+src.slice(a,b)+'paint.push(t.orig);}');
+ run(rows,overflow,layout,t=>marks.get(t),paint,[]);
+ assert.deepEqual(paint,['other']);assert.equal(layout.length,1);assert.equal(overflow[0],layout[0]);assert.equal(layout[0].state,'unsupported-layout');assert.equal(layout[0].translation,'料件');
 });

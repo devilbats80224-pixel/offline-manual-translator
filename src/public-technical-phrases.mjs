@@ -3,6 +3,7 @@
 // fingerprints and Chinese technical readings; no private correction record,
 // native placement grant, or user data. Keep geometry and group proof intact.
 import pack from './public-technical-phrase-pack.json' with {type:'json'};
+import {readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-reading.mjs';
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
@@ -56,13 +57,15 @@ const tokens=new WeakMap();
 // any member, including the retained companions of atomic groups.
 export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=()=>false}={}){
  try{
-  const groups=byEdition.get(doc?.fileDigest)?.get(section?.p);
-  if(!groups?.length||!globalThis.crypto?.subtle||typeof overridden!=='function')return null;
+  const groups=byEdition.get(doc?.fileDigest)?.get(section?.p)??[];
+  const readPrimary=()=>readPublicReconstructedPrimaryGroups(doc?.publicReconstructedBodyReadingAt?.(section?.p),{edition:doc?.fileDigest,section,sections:doc?.sections});
+  const primary=readPrimary(),primaryCurrent=()=>readPrimary()===primary;
+  if((!groups.length&&!primary?.length)||!globalThis.crypto?.subtle||typeof overridden!=='function')return null;
   const state=pageSnapshot(doc,section);
   if(!state||groups.some(g=>g.pageCount!==state.pageCount))return null;
   const pageSHA=await contextualPageDigest({p:state.p,view:{rotation:state.rotation},units:state.snapshot});
   if(!pageSHA||groups.some(g=>g.pageSHA!==pageSHA)||!live(state))return null;
-  const readings=new Map(),groupsByUnit=new Map();
+  const readings=new Map(),groupsByUnit=new Map(),primaryUnits=new Set();
   for(const g of groups){
    const members=g.rows.map(r=>state.rows[r.index]);if(members.some(u=>!u||overridden(u)))continue;
    const collected=[];
@@ -73,12 +76,23 @@ export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=(
    }
    if(collected.length===g.rows.length&&!members.some(overridden)&&live(state))for(const [u,r] of collected){readings.set(u,r);groupsByUnit.set(u,members);}
   }
+  for(const g of primary??[]){
+   const members=g.rows.map(r=>state.rows[r.index]);
+   if(members.some(u=>!u||readings.has(u)||overridden(u)))continue;
+   const collected=[];
+   for(const r of g.rows){
+    const u=state.snapshot[r.index];
+    if(!u||u.boxes.some(b=>b.noOverlay)||await digest(u.text)!==r.sourceSHA||!live(state)||await digest(r.target)!==r.targetSHA||!live(state)||translationIssues(u.text,r.target,true).length||!acceptsApprovedEtchText(u.text,r.target)||!acceptsApprovedBrandText(u.text,r.target))break;
+    collected.push([state.rows[r.index],Object.freeze({text:r.target,group:g.group,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,primaryOnly:true,literal:r.literal})]);
+   }
+   if(collected.length===g.rows.length&&primaryCurrent()&&!members.some(overridden)&&live(state))for(const [u,r] of collected){readings.set(u,r);groupsByUnit.set(u,members);primaryUnits.add(u);}
+  }
   if(!readings.size||!live(state))return null;
-  const token=Object.freeze({});tokens.set(token,{state,readings,groupsByUnit,overridden});return token;
+  const token=Object.freeze({});tokens.set(token,{state,readings,groupsByUnit,overridden,primaryUnits,primaryCurrent});return token;
  }catch{return null;}
 }
 export function publicTechnicalPhraseReading(token,unit){
- try{const t=tokens.get(token);return t&&live(t.state)&&t.groupsByUnit.has(unit)&&!t.groupsByUnit.get(unit).some(t.overridden)&&live(t.state)?t.readings.get(unit)??null:null;}catch{return null;}
+ try{const t=tokens.get(token);return t&&live(t.state)&&t.groupsByUnit.has(unit)&&(!t.primaryUnits.has(unit)||t.primaryCurrent())&&!t.groupsByUnit.get(unit).some(t.overridden)&&live(t.state)?t.readings.get(unit)??null:null;}catch{return null;}
 }
 export function publicTechnicalPhraseForSource(token,source,context={}){
  try{
@@ -86,4 +100,31 @@ export function publicTechnicalPhraseForSource(token,source,context={}){
   const units=t.state.rows.filter(u=>u.text===source);if(units.length!==1)return null;
   return publicTechnicalPhraseReading(token,units[0]);
  }catch{return null;}
+}
+
+// This marker certifies canonical reading only, never native paint or learning.
+const primaryMarks=new WeakMap();
+export function clearPublicPrimaryBodyReading(unit){
+ const group=primaryMarks.get(unit);
+ if(group)for(const member of group.members)if(primaryMarks.get(member)===group)primaryMarks.delete(member);
+}
+export function readPublicPrimaryBodyReading(unit){
+ try{const m=primaryMarks.get(unit);return m&&m.members.every((u,i)=>primaryMarks.get(u)===m&&!u.tr&&publicTechnicalPhraseReading(m.token,u)===m.readings[i])?m.readings[m.members.indexOf(unit)]??null:null;}catch{return null;}
+}
+export function commitPublicPrimaryBodyReadings(token,entries){
+ try{
+  const t=tokens.get(token);if(!t||!dense(entries,1500)||entries.length!==t.primaryUnits.size||!entries.length||new Set(entries.map(e=>e.u)).size!==entries.length||entries.some(({u,reading})=>!t.primaryUnits.has(u)||publicTechnicalPhraseReading(token,u)!==reading||typeof u.put!=='function'))return false;
+  for(const {u} of entries){clearPublicPrimaryBodyReading(u);u.put(null);}
+  if(entries.some(({u,reading})=>!!u.tr||publicTechnicalPhraseReading(token,u)!==reading))return false;
+  const marked=new Set(),staged=[];
+  for(const {u} of entries){
+   if(marked.has(u))continue;
+   const members=Object.freeze(t.groupsByUnit.get(u).slice()),readings=Object.freeze(members.map(v=>publicTechnicalPhraseReading(token,v)));
+   if(readings.some(r=>!r?.primaryOnly)||members.some(v=>!t.primaryUnits.has(v)))return false;
+   const group=Object.freeze({token,members,readings});
+   staged.push(group);for(const member of members)marked.add(member);
+  }
+  for(const group of staged)for(const member of group.members)primaryMarks.set(member,group);
+  return true;
+ }catch{return false;}
 }

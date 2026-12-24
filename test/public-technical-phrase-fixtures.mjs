@@ -1,3 +1,5 @@
+import {verifyPublicPrimaryBodyFixture} from './public-primary-body-fixture.mjs';
+import {verifyFo17PartialNativeFixture} from './fo17-partial-native-structure.mjs';
 // Run only against the separately pinned public fixture repository, not an
 // arbitrary user folder. It emits counts/digests, never the original text.
 import assert from 'node:assert/strict';
@@ -26,12 +28,18 @@ import {createCanvas} from '@napi-rs/canvas';
 import {publicCompositedSourceClaims} from '../src/public-composited-source-claims.mjs';
 import {readCanonicalReviewedCompositedBatch,verifiedCompositedWitness} from '../src/public-composited-source-reader.mjs';
 import {exactReviewedImageOwnerClaim,readCanonicalReviewedImageOwnerBatch} from '../src/reviewed-image-owner-canonical.mjs';
+import {proveTelAppnoteResources} from './tel-appnote-resource-proof.mjs';
+import {proveTelCompositeBinding} from './tel-composite-binding-proof.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const root=await realpath(process.argv[2]??'');
 const manifest=await readFile(path.join(root,'manifest.json'));
 assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed public originals required');
 const registry=JSON.parse(manifest).rows;
 const fixtures=await realpath(path.join(root,'fixtures'));
+const telPath=path.join(fixtures,'tel-oxs-appnote.pdf');
+assert.equal(await realpath(telPath),telPath);
+const telInput=await readFile(telPath),telResourceProof=await proveTelAppnoteResources(telInput),telCompositeBinding=await proveTelCompositeBinding(telInput);
+console.log(JSON.stringify({telResourceProof,telCompositeBinding}));
 let positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0;
 const provider=()=>{model++;throw Error('unexpected provider');};
 for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstructedBodyPages.map(g=>g.edition)])]){
@@ -80,7 +88,7 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
     const s=loaded.get(page)??(await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS})).section;
     doc.sections[page-1]=s;
     if(sourceProofPages.includes(page)){
-     const args={source:new Uint8Array(bytes),edition,pageCount:pdf.numPages,raw,section:s};
+     const args={source:new Uint8Array(bytes),edition,pageCount:pdf.numPages,raw,section:s,sections:doc.sections};
      const token=await preparePublicReconstructedBodyReading(args),proof=readPublicReconstructedBodyReading(token);
      assert.ok(proof,'exact source-only reconstruction');
      assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
@@ -94,6 +102,8 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
      }
      const numericBOM=['055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39','da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'].includes(edition)&&page===1;
      if(numericBOM){
+      const primary=reconstructedCatalog.find(x=>x.edition===edition&&x.page===page);assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary),primary.affected.length);
+      if(edition==='da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680'){const structural=await verifyFo17PartialNativeFixture(new Uint8Array(bytes));assert.equal(structural.positive,1);negatives+=structural.negative;}
       const numbers=x=>x.normalize('NFKC').match(/[-+−]?\d+(?:[.,]\d+)*/gu)?.map(v=>v.replace('−','-'))??[];
       for(const r of proof.readings){assert.deepEqual(numbers(r.source),numbers(r.target));assert.deepEqual(translationIssues(r.source,r.target,true),[]);assert.equal(guardDomainSenseDraft(r.source,{text:r.target}).issue??null,null);}
       // Every affected physical row, including left quantity and right

@@ -34,8 +34,8 @@ const equalRefs=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 function live(s){
  try{const n=snapshot(s.raw,s.section);return !!n&&n.items===s.items&&n.units===s.units&&n.view===s.view&&n.p===s.p&&n.rotation===s.rotation&&n.rawShape===s.rawShape&&n.nativeShape===s.nativeShape&&equalRefs(n.itemRefs,s.itemRefs)&&equalRefs(n.unitRefs,s.unitRefs)&&equalRefs(n.transforms,s.transforms)&&equalRefs(n.boxes,s.boxes)&&n.boxRefs.every((b,i)=>equalRefs(b,s.boxRefs[i]));}catch{return false;}
 }
-const tokens=new WeakMap();
-export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section}={}){
+const tokens=new WeakMap(),proofs=new WeakMap();
+export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section,sections=null}={}){
  try{
   if(typeof edition!=='string'||!section||!own(section,'p')||!Number.isSafeInteger(section.p)||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||source.length>24*1024*1024||!source.length)return null;
   const g=byPage.get(edition+':'+section.p);if(!g||pageCount!==g.pageCount)return null;
@@ -69,10 +69,41 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
    if(typeof text!=='string'||await shaText(text)!==m.sourceSHA||!current()||m.targetSHA!==null&&(typeof m.target!=='string'||await shaText(m.target)!==m.targetSHA||!current()))return null;
    readings.push(Object.freeze({source:text,sourceSHA:m.sourceSHA,target:m.target??null,targetSHA:m.targetSHA,retainTargetSHA:m.retainTargetSHA??null,index:m.index??null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false}));
   }
+  const primaryGroups=[];
+  if(Object.hasOwn(g,'primaryGroups')){
+   if(!dense(g.primaryGroups,20)||g.primaryGroups.length!==readings.length)return null;
+   const seen=new Set();
+   for(const [i,group] of g.primaryGroups.entries()){
+    if(group.member!==i||!dense(group.rows,20)||!group.rows.length||!dense(group.joiners,20)||group.joiners.length!==group.rows.length-1||group.joiners.some(j=>j!==' '&&j!=='：'))return null;
+    const pieces=[],sources=[];
+    for(const [k,r] of group.rows.entries()){
+     const row=s.nativeRows[r.index];
+     if(!row||seen.has(r.index)||k&&r.index!==group.rows[k-1].index+1||!g.affected.some(a=>a.index===r.index&&a.sourceSHA===r.sourceSHA)||row[2].some(b=>b[4])||typeof r.target!=='string'||typeof r.literal!=='boolean'||r.literal!==(r.target===row[0])||r.literal&&!/^[A-Z][A-Z0-9-]+$/.test(r.target)||!r.literal&&!/\p{Script=Han}/u.test(r.target)||await shaText(r.target)!==r.targetSHA||!current())return null;
+     seen.add(r.index);pieces.push(r.target);sources.push(row[0]);
+    }
+    if(sources.join(' ').replace(/\s+/g,' ').trim()!==readings[i].source.replace(/\s+/g,' ').trim()||pieces.reduce((v,t,k)=>v+(k?group.joiners[k-1]:'')+t,'')!==readings[i].target)return null;
+    primaryGroups.push(Object.freeze({member:i,group:'public-primary-'+g.edition+':'+g.page+':'+i,rows:group.rows}));
+   }
+   if(seen.size!==g.affected.length)return null;
+  }
   if(!current())return null;
-  const token=Object.freeze({});tokens.set(token,{current,readings:Object.freeze(readings),affected:g.affected.length,affectedRows:Object.freeze(g.affected.map(r=>Object.freeze({...r})))});return token;
+  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),readings:Object.freeze(readings),affected:g.affected.length,affectedRows:Object.freeze(g.affected.map(r=>Object.freeze({...r})))});return token;
  }catch{return null;}
 }
 export function readPublicReconstructedBodyReading(token){
- try{const proof=tokens.get(token);return proof?.current()?Object.freeze({readings:proof.readings,affected:proof.affected,affectedRows:proof.affectedRows,sourceOnly:true,paintAuthority:false,ownerApproved:false,automaticStore:false}):null;}catch{return null;}
+ try{const proof=tokens.get(token);if(!proof?.current())return null;const result=Object.freeze({readings:proof.readings,affected:proof.affected,affectedRows:proof.affectedRows,sourceOnly:true,paintAuthority:false,ownerApproved:false,automaticStore:false});proofs.set(result,proof);return result;}catch{return null;}
+}
+
+function primaryDocumentCurrent(p,sections){
+ return !!p&&p.sections===sections&&dense(sections,400)&&sections.length===p.pageCount&&sections[p.section.p-1]===p.section&&sections.every((s,i)=>s&&own(s,'p')&&s.p===i+1)&&(!p.graph||equalRefs(sections,p.graph));
+}
+// Native layout supplies the same originally allocated document array before
+// it is exposed, then seals its complete page references once extraction ends.
+export function sealPublicReconstructedBodyDocument(token,sections){
+ try{const p=tokens.get(token);if(!p?.primaryGroups.length||!p.current()||!primaryDocumentCurrent(p,sections))return false;
+  p.graph??=Object.freeze(sections.slice());return true;
+ }catch{return false;}
+}
+export function readPublicReconstructedPrimaryGroups(proof,{edition,section,sections}={}){
+ try{const p=proofs.get(proof);return p?.edition===edition&&p.section===section&&p.graph&&primaryDocumentCurrent(p,sections)&&p.current()?p.primaryGroups:null;}catch{return null;}
 }

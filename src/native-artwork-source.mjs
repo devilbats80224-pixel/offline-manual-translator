@@ -4,7 +4,7 @@ import {numberUnitConflict,printedEngineeringLiteralRanges} from './operation-bi
 const exact=(a,b,tolerance=.12)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tolerance;
 const rgb=x=>typeof x==='string'&&/^#[\da-f]{6}$/iu.test(x);
 const identity=x=>x?.length===6&&Array.from(x).every((v,i)=>exact(v,[1,0,0,1,0,0][i],.00001));
-function sourceInkFont(list,indices,ops){
+export function sourceInkFont(list,indices,ops){
  const fn=list?.fnArray,args=list?.argsArray;
  if(!fn||!args||fn.length!==args.length||fn.length>60000)return null;
  let state={ink:'#000000',font:null,mode:0,flat:true},stack=[],found=[];

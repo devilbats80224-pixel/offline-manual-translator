@@ -10,6 +10,10 @@ jobs:
     name: Build pinned HTML once
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    outputs:
+      publisher-bundle-id: ${{ steps.bundle-upload.outputs.artifact-id }}
+      publisher-bundle-digest: ${{ steps.bundle-upload.outputs.artifact-digest }}
+      publisher-manifest-sha: ${{ steps.bundle.outputs.publisher-manifest-sha }}
     defaults:
       run:
         shell: bash
@@ -32,6 +36,8 @@ jobs:
         with:
           path: model-cache
           key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Publisher immutable same-run proof regressions
+        run: python3 -B -m unittest discover -s test -p test_publisher_proof.py -v
       - name: Rebuild artifact from pinned public inputs
         id: bundle
         run: |
@@ -40,7 +46,9 @@ jobs:
           npm run build -- --lite
           (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
           wc -c dist/*.html
+          printf 'publisher-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
+        id: bundle-upload
         with:
           name: offline-html
           path: dist/
@@ -550,20 +558,16 @@ jobs:
           if [[ -f folder-backup.log ]]; then tail -35 folder-backup.log >> "$GITHUB_STEP_SUMMARY"; fi
           if [[ -f contextual-pack.log ]]; then tail -35 contextual-pack.log >> "$GITHUB_STEP_SUMMARY"; fi
 
-  public-publisher-shard:
-    name: Public publisher Save (${{ matrix.shard }})
+  public-publisher-native:
+    name: Public publisher Save native ARM
     needs: bundle
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Existing hosted macOS route already proves public Save on VAT.
-          # Keep every core source, artifact and gate; use the same normal GET.
-          - {shard: core, runner: macos-26}
-          - {shard: lam9400, runner: macos-26}
-          - {shard: vat, runner: macos-26}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 28
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      PUBLISHER_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
+      PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
+      PUBLISHER_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -575,23 +579,18 @@ jobs:
       - run: node --check test/public-publisher-save-browser.mjs
       - run: node --check test/public-display-native-save-browser.mjs
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
+      - name: Download exact immutable publisher bundle
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
         with:
-          name: offline-html
+          artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}
+          digest-mismatch: error
           path: dist
       - name: Verify the same candidate bundle
-        run: node scripts/verify-dist.mjs
-      - name: Prepare pinned Chromium and independent Poppler renderer
-        if: runner.os == 'Linux'
         run: |
-          npx playwright install --with-deps chromium
-          command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
-          if [[ -z "$(fc-list ':lang=zh-tw' family)" ]]; then
-            sudo apt-get install -y fonts-noto-cjk
-          fi
-          test -n "$(fc-list ':lang=zh-tw' family)"
-          pdftoppm -v
+          node scripts/verify-dist.mjs
+          test "$(shasum -a 256 dist/SHA256SUMS | awk '{print $1}')" = "$PUBLISHER_MANIFEST_SHA"
       - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS
+        id: publisher-setup
         if: runner.os == 'macOS'
         shell: bash
         timeout-minutes: 8
@@ -682,63 +681,196 @@ jobs:
           test -n "$(fc-list ':lang=zh-tw' family)"
           test "$(command -v pdftoppm)" = '/opt/homebrew/bin/pdftoppm'
           pdftoppm -v
-      - name: Verify this required shard using ordinary Save
-        id: capture
+      - name: Discover verified earlier shard core
+        if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' }}
+        id: plan-core
+        run: python3 -B scripts/publisher-proof.py plan-reuse core "$RUNNER_TEMP/publisher-core/plan.json"
+      - name: Download independently pinned earlier shard core
+        id: download-core
+        if: ${{ !cancelled() && steps.plan-core.outcome == 'success' && steps.plan-core.outputs.ids != '' }}
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ steps.plan-core.outputs.ids }}
+          skip-decompress: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/publisher-core/downloads
+      - name: Validate exact earlier shard core
+        if: ${{ !cancelled() && steps.plan-core.outcome == 'success' && (steps.plan-core.outputs.ids == '' || steps.download-core.outcome == 'success') }}
+        id: reuse-core
+        run: python3 -B scripts/publisher-proof.py validate-reuse core "$RUNNER_TEMP/publisher-core/plan.json" "$RUNNER_TEMP/publisher-core/downloads"
+      - name: Actual native publisher Save core
+        if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' && steps.reuse-core.outputs.reuse != 'true' }}
+        id: actual-core
         shell: bash
         env:
-          PUBLIC_PUBLISHER_SHARD: ${{ matrix.shard }}
+          PUBLIC_PUBLISHER_SHARD: core
         run: |
           set -euo pipefail
+          node scripts/verify-dist.mjs
           scratch="$(mktemp -d "$RUNNER_TEMP/public-publisher-save.XXXXXX")"
           trap 'rm -rf -- "$scratch"' EXIT
-          TMPDIR="$scratch" node test/public-publisher-save-browser.mjs "$PUBLIC_PUBLISHER_SHARD" 2>&1 | tee public-publisher-summary.log
-          if [[ "$PUBLIC_PUBLISHER_SHARD" == core ]]; then
-            TMPDIR="$scratch" node test/public-display-native-save-browser.mjs 2>&1 | tee -a public-publisher-summary.log
-          fi
-          mkdir -p "$RUNNER_TEMP/publisher-receipt"
-          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/publisher-receipt/$PUBLIC_PUBLISHER_SHARD"
-      - name: Record only the successful shard's exact commit
-        uses: actions/upload-artifact@v4
+          TMPDIR="$scratch" node test/public-publisher-save-browser.mjs "$PUBLIC_PUBLISHER_SHARD" 2>&1 | tee public-publisher-core.log
+          TMPDIR="$scratch" node test/public-display-native-save-browser.mjs 2>&1 | tee -a public-publisher-core.log
+          python3 -B scripts/publisher-proof.py native core "$RUNNER_TEMP/publisher-core/native/receipt.json"
+      - name: Upload native publisher proof core
+        if: ${{ !cancelled() && steps.actual-core.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: publisher-proof-${{ matrix.shard }}
-          path: ${{ runner.temp }}/publisher-receipt/${{ matrix.shard }}
+          name: publisher-native-proof-${{ github.run_id }}-${{ github.run_attempt }}-core
+          path: ${{ runner.temp }}/publisher-core/native/receipt.json
           if-no-files-found: error
+          overwrite: false
+          retention-days: 1
+      - name: Discover verified earlier shard lam9400
+        if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' }}
+        id: plan-lam9400
+        run: python3 -B scripts/publisher-proof.py plan-reuse lam9400 "$RUNNER_TEMP/publisher-lam9400/plan.json"
+      - name: Download independently pinned earlier shard lam9400
+        id: download-lam9400
+        if: ${{ !cancelled() && steps.plan-lam9400.outcome == 'success' && steps.plan-lam9400.outputs.ids != '' }}
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ steps.plan-lam9400.outputs.ids }}
+          skip-decompress: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/publisher-lam9400/downloads
+      - name: Validate exact earlier shard lam9400
+        if: ${{ !cancelled() && steps.plan-lam9400.outcome == 'success' && (steps.plan-lam9400.outputs.ids == '' || steps.download-lam9400.outcome == 'success') }}
+        id: reuse-lam9400
+        run: python3 -B scripts/publisher-proof.py validate-reuse lam9400 "$RUNNER_TEMP/publisher-lam9400/plan.json" "$RUNNER_TEMP/publisher-lam9400/downloads"
+      - name: Actual native publisher Save lam9400
+        if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' && steps.reuse-lam9400.outputs.reuse != 'true' }}
+        id: actual-lam9400
+        shell: bash
+        env:
+          PUBLIC_PUBLISHER_SHARD: lam9400
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs
+          scratch="$(mktemp -d "$RUNNER_TEMP/public-publisher-save.XXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          TMPDIR="$scratch" node test/public-publisher-save-browser.mjs "$PUBLIC_PUBLISHER_SHARD" 2>&1 | tee public-publisher-lam9400.log
+          python3 -B scripts/publisher-proof.py native lam9400 "$RUNNER_TEMP/publisher-lam9400/native/receipt.json"
+      - name: Upload native publisher proof lam9400
+        if: ${{ !cancelled() && steps.actual-lam9400.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: publisher-native-proof-${{ github.run_id }}-${{ github.run_attempt }}-lam9400
+          path: ${{ runner.temp }}/publisher-lam9400/native/receipt.json
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 1
+      - name: Discover verified earlier shard vat
+        if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' }}
+        id: plan-vat
+        run: python3 -B scripts/publisher-proof.py plan-reuse vat "$RUNNER_TEMP/publisher-vat/plan.json"
+      - name: Download independently pinned earlier shard vat
+        id: download-vat
+        if: ${{ !cancelled() && steps.plan-vat.outcome == 'success' && steps.plan-vat.outputs.ids != '' }}
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ steps.plan-vat.outputs.ids }}
+          skip-decompress: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/publisher-vat/downloads
+      - name: Validate exact earlier shard vat
+        if: ${{ !cancelled() && steps.plan-vat.outcome == 'success' && (steps.plan-vat.outputs.ids == '' || steps.download-vat.outcome == 'success') }}
+        id: reuse-vat
+        run: python3 -B scripts/publisher-proof.py validate-reuse vat "$RUNNER_TEMP/publisher-vat/plan.json" "$RUNNER_TEMP/publisher-vat/downloads"
+      - name: Actual native publisher Save vat
+        if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' && steps.reuse-vat.outputs.reuse != 'true' }}
+        id: actual-vat
+        shell: bash
+        env:
+          PUBLIC_PUBLISHER_SHARD: vat
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs
+          scratch="$(mktemp -d "$RUNNER_TEMP/public-publisher-save.XXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          TMPDIR="$scratch" node test/public-publisher-save-browser.mjs "$PUBLIC_PUBLISHER_SHARD" 2>&1 | tee public-publisher-vat.log
+          python3 -B scripts/publisher-proof.py native vat "$RUNNER_TEMP/publisher-vat/native/receipt.json"
+      - name: Upload native publisher proof vat
+        if: ${{ !cancelled() && steps.actual-vat.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: publisher-native-proof-${{ github.run_id }}-${{ github.run_attempt }}-vat
+          path: ${{ runner.temp }}/publisher-vat/native/receipt.json
+          if-no-files-found: error
+          overwrite: false
           retention-days: 1
       - name: Public-source failure details
         if: failure()
         run: |
           {
-            echo 'Expected: all SHA-pinned public PDFs in this shard pass ordinary Save, original-position preview, native text and independent Poppler.'
-            echo 'Actual job: ${{ job.status }}; Save step: ${{ steps.capture.outcome }}.'
-            if [[ -f public-publisher-summary.log ]]; then tail -20 public-publisher-summary.log; fi
+            echo 'Expected: all three SHA-pinned publisher shards pass ordinary Save, original-position preview, native text and independent Poppler.'
+            echo 'Actual job: ${{ job.status }}; core: ${{ steps.actual-core.outcome }}; lam9400: ${{ steps.actual-lam9400.outcome }}; vat: ${{ steps.actual-vat.outcome }}.'
+            for shard in core lam9400 vat; do
+              if [[ -f public-publisher-$shard.log ]]; then tail -20 "public-publisher-$shard.log"; fi
+            done
           } >> "$GITHUB_STEP_SUMMARY"
+
+  public-publisher-shard:
+    name: Public publisher Save (${{ matrix.shard }})
+    needs: [bundle, public-publisher-native]
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [core, lam9400, vat]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PUBLISHER_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
+      PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
+      PUBLISHER_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Require exact producer and artifact metadata
+        id: plan
+        run: |
+          python3 -B scripts/publisher-proof.py plan-verify "${{ matrix.shard }}" "$RUNNER_TEMP/publisher-verify/plan.json"
+      - name: Download only exact same-run immutable receipts
+        if: steps.plan.outputs.ids != ''
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ steps.plan.outputs.ids }}
+          skip-decompress: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/publisher-verify/downloads
+      - name: Verify exact shard proof
+        run: |
+          python3 -B scripts/publisher-proof.py validate-verify "${{ matrix.shard }}" "$RUNNER_TEMP/publisher-verify/plan.json" "$RUNNER_TEMP/publisher-verify/downloads"
+          python3 -B scripts/publisher-proof.py pin "${{ matrix.shard }}" "$RUNNER_TEMP/publisher-verify/plan.json" "$RUNNER_TEMP/publisher-verify/downloads"
+      - name: Upload independent shard pin
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: publisher-verified-proof-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/publisher-verify/receipt.json
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 1
+      - name: Name exact shard failure
+        if: failure()
+        run: |
+          printf 'Expected: exact native successful publisher shard proof %s. Actual: missing, failed or mismatched attempt/bundle/artifact; see first failed step.\n' "${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
 
   public-publisher-save:
     name: Authenticated public-source normal Save and independent reopen
-    needs: public-publisher-shard
+    needs: [public-publisher-native, public-publisher-shard]
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Collect the three exact-run shard receipts
-        if: ${{ needs.public-publisher-shard.result == 'success' }}
-        uses: actions/download-artifact@v4
-        with:
-          pattern: publisher-proof-*
-          path: publisher-proof
-          merge-multiple: true
-      - name: Require every public fixture shard
-        if: always()
+      - name: Require native host and each independent publisher shard
         env:
+          NATIVE_RESULT: ${{ needs.public-publisher-native.result }}
           SHARDS_RESULT: ${{ needs.public-publisher-shard.result }}
         run: |
-          printf 'Expected: all three publisher shards pass for the same artifact; actual: %s. See the failing shard for first stage.\n' "$SHARDS_RESULT" >> "$GITHUB_STEP_SUMMARY"
-          test "$SHARDS_RESULT" = success
-          for shard in core lam9400 vat; do
-            if ! test -f "publisher-proof/$shard" || ! grep -Fxq "$GITHUB_SHA" "publisher-proof/$shard"; then
-              printf 'Expected: exact-run completion receipt for %s; actual: missing or different commit.\n' "$shard" >> "$GITHUB_STEP_SUMMARY"
-              exit 1
-            fi
-          done
+          printf 'Expected: native ARM job and all three exact named shard verifiers pass; actual: native=%s verifiers=%s.\n' "$NATIVE_RESULT" "$SHARDS_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          test "$NATIVE_RESULT" = success && test "$SHARDS_RESULT" = success
 
   public-synthetic-semantic-pair:
     name: Public invented semantic reading and SOP pair
@@ -788,7 +920,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop]
+        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop]
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -819,6 +951,9 @@ jobs:
       - name: All selected exact native source groups and canonical image-owner proof
         if: matrix.lane == 'ordinary'
         run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures
+      - name: Exact paired BOM native omission proof
+        if: startsWith(matrix.lane, 'native-bom-foam11-')
+        run: node test/reconstructed-bom-omission-fixture.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
       - name: Prepare pinned Chromium, independent Poppler and Traditional Chinese font
         run: |
           npx playwright install --with-deps chromium
@@ -827,6 +962,9 @@ jobs:
             sudo apt-get install -y fonts-noto-cjk
           fi
           test -n "$(fc-list ':lang=zh-tw' family)"
+      - name: Exact Fo17 native compact worker candidate with verified CJK font
+        if: matrix.lane == 'native-bom-foam17-ordinary'
+        run: node test/fo17-compact-native-candidate-fixture.mjs fixed-public-fixtures
       - name: Actual authenticated full SOP includes local image reading before Save
         if: matrix.lane == 'sop'
         run: node test/sop-full-image-scheduling-browser.mjs

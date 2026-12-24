@@ -138,3 +138,8 @@ test('source-only group target or recovery rule changes invalidate actual full a
   assert.notEqual(await buildIdentity(lite,{[rule]:(await files(rule))+'\n// old source-only rule'}),current);
  }
 });
+
+test('compact descriptor rule invalidates actual full and lite semantic recipe',async()=>{
+ const rule='src/public-dual-bom-descriptor.mjs',previous=(await files(rule))+'\n// compact visual rule revision';
+ for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[rule]:previous}),await buildIdentity(lite));
+});
