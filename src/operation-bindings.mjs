@@ -13,7 +13,9 @@ function unit(raw){
  return raw;
 }
 function unitPairs(value){
- const plain=value.normalize('NFKC').replace(/(?<=\d),(?=\d{3}(?:\D|$))/gu,'');
+ const plain=value.normalize('NFKC').replace(/(?<=\d),(?=\d{3}(?:\D|$))/gu,'')
+  // Written-out duration aliases are case-insensitive; printed SI symbols remain case-sensitive.
+  .replace(/(?<![A-Za-z])(?:milliseconds?|seconds?|minutes?|hours?)(?![A-Za-z])/giu,m=>m.toLowerCase());
  const pairs=[...plain.matchAll(new RegExp(dimensional,'gu'))].map(m=>[normNum(m[1]),unit(m[2])]);
  pairs.push(...[...plain.matchAll(/([攝華])氏\s*([-+−]?(?:\d+(?:\.\d+)?|\.\d+))\s*度/gu)].map(m=>[normNum(m[2]),m[1]==='攝'?'°c':'°f']));
  return pairs;

@@ -54,3 +54,30 @@ test('unitless values cannot acquire an invented unit; unknown single glyph stay
 test('strict shared URL refuses normalized malformed authority and control code',()=>{
  for(const s of ['https:///example.test','https:////example.test','https://example.test/a\0b','https://example.test/a\x7fb','www.example.test/a\0b']){assert.equal(printedLiteralPolicy(s).approved,false);assert.equal(safeLabels(s),null);assert.equal(screenReading(s,s).state,'unchanged-needs-role-review');}
 });
+
+test('whole structured identifiers retain exact identity while only numerical quantities are ordered',async()=>{
+ const s='DO NOT REMOVE THE GUARD PX-82 BEFORE 125 SECONDS.',t='在 125 秒前不可拆下 PX-82 護罩。',w=printedNumericInvariant(s,t);
+ assert.deepEqual(w.expected.identifiers,['PX-82']);assert.deepEqual(w.expected.values,['125']);assert.equal(w.exact,true);assert.equal(screenReading(s,t).state,'reading-screen-clear');
+ for(const bad of ['在 125 秒前不可拆下 PX-83 護罩。','在 125 秒前不可拆下 px-82 護罩。','在 125 秒前不可拆下護罩。','在 125 秒前不可拆下 PX-82 PX-82 護罩。','在 125 分鐘前不可拆下 PX-82 護罩。']){assert.equal(printedNumericInvariant(s,bad).exact,false);assert.equal(screenReading(s,bad).state,'quality-screen');}
+ assert.equal(printedNumericInvariant('Use PX-82 at 5 V and 2 V','使用 PX-82，2 V 與 5 V').exact,false);
+ assert.equal(printedNumericInvariant('Use PX-82 and PX-83 at 5 V','使用 PX-83 與 PX-82，5 V').identifiersMatch,false);
+ assert.equal(printedLiteralPolicy('PX-82').approved,false);
+});
+
+test('structured-looking values cannot be masked when unit evidence is explicit; prior thickness role remains a review warning',()=>{
+ for(const s of ['RF-2V and 5 V','RF-2 seconds and 5 s','Use 2V and 5V','Use 2 V and 5 V']){const r=printedNumericInvariant(s,s);assert.deepEqual(r.expected.identifiers,[],s);assert.equal(r.expected.values.length,2,s);}
+ assert.equal(printedNumericInvariant('RF-2V and 5 V','使用 5 V 與 RF-2V').exact,false);
+ const s='The layer is 30 nm thick on part AB-995.',t='零件 AB-995 上的薄膜厚度為 30 nm。';const r=printedNumericInvariant(s,t);assert.equal(r.identifiersMatch,true);assert.equal(r.valuesMatch,true);assert.equal(r.roleOrderReview,true);assert.equal(r.exact,false);assert.ok(screenReading(s,t).issues.includes('printed-numeric-order-screen'));
+});
+
+test('attached uppercase spelled duration is a quantity, never an identifier that can move past other quantities',async()=>{
+ const options={allowSentenceRetry:false,allowInstructionRetry:false};
+ for(const unit of ['SECONDS','MINUTES','HOURS','MILLISECONDS',' SECONDS',' MINUTES',' HOURS',' MILLISECONDS']){
+  const source=`Use RF-2${unit} and 5 s.`,good=`使用 RF-2${unit} 與 5 s。`,bad=`使用 5 s 與 RF-2${unit}。`;
+  const proof=printedNumericInvariant(source,good);assert.deepEqual(proof.expected.identifiers,[],source);assert.equal(proof.expected.values.length,2,source);assert.equal(proof.exact,true,source);
+  assert.equal(screenReading(source,good).state,'reading-screen-clear',source);assert.ok(screenReading(source,bad).issues.includes('printed-numeric-order-screen'),source);
+  const accepted=await renderText(source,new Map(),()=>good,options),rejected=await renderText(source,new Map(),()=>bad,options);assert.equal(!!accepted.untranslated,false,source);assert.equal(rejected.untranslated,true,source);
+ }
+ const unknown=printedNumericInvariant('Use RF-2SECONDSX and 5 s.','使用 RF-2SECONDSX 與 5 s。');assert.deepEqual(unknown.expected.identifiers,['RF-2SECONDSX']);assert.equal(unknown.exact,true);assert.equal(printedNumericInvariant('Use RF-2SECONDSX and 5 s.','使用 RF-2SECONDSY 與 5 s。').exact,false);
+ assert.equal(printedNumericInvariant('Use 2 MPa','使用 2 mPa').exact,false);
+});

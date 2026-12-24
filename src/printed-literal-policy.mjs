@@ -40,11 +40,35 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
 export const printedNumericTokens=s=>s.normalize('NFKC').match(/(?:[-+−±][ \t]*)?(?:\d+(?:[.,]\d+)*|\.\d+)(?:[Ee][-+−]?\d+)?/gu)?.map(x=>x.replace(/\s+/gu,'').replace('−','-'))??[];
 const operators=s=>Array.from(s.matchAll(/(?:<=|>=|≤|≥|<|>|=|±)\s*[-+−]?(?:\d+(?:\.\d+)?|\.\d+)/gu),m=>m[0].replace(/\s+/gu,'').replace('−','-'));
 const measurements=s=>printedEngineeringLiteralRanges(s).map(([a,b])=>s.slice(a,b).replace(/\s+/gu,''));
+// A structured printed identifier is only lexically protected, not an
+// approved identity or a full literal row. Its original spelling, number of
+// occurrences and order among identifiers must match exactly. The digits
+// inside it are not independently ordered numerical quantities.
+const identifier=/(?<![A-Za-z0-9._/-])[A-Z]{2,10}(?:[-_/][A-Z]{1,10}){0,2}[-_/][A-Z0-9]*\d[A-Z0-9]*(?:[-_/][A-Z0-9]+){0,4}(?![A-Za-z0-9]|[._/-][A-Za-z0-9])/gu;
+function protectedNumbers(text){
+ const identifiers=[],engineering=printedEngineeringLiteralRanges(text);
+ const quantities=text.replace(identifier,(m,at)=>{
+  const end=at+m.length,firstDigit=m.search(/\d/u);
+  // Do not turn a physical quantity into a code just because an uppercase
+  // prefix happens to abut it. Written-out unit aliases are inspected only
+  // in the immediate next word, never across another intervening clause.
+  const nextUnit=text.slice(end).match(/^[ \t]*[\p{L}°]+/u)?.[0]??'';
+  if(engineering.some(([a,b])=>a<end&&at<b)||explicitNumberUnitPairs(m.slice(firstDigit)+nextUnit).length)return m;
+  identifiers.push(m);return ' '.repeat(m.length);
+ });
+ return {identifiers:Object.freeze(identifiers),quantities};
+}
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function printedNumericInvariant(source,target){
- const expected=Object.freeze({values:Object.freeze(printedNumericTokens(source)),operators:Object.freeze(operators(source)),measurements:Object.freeze(measurements(source)),unitPairs:Object.freeze(explicitNumberUnitPairs(source))});
- const actual=Object.freeze({values:Object.freeze(printedNumericTokens(target)),operators:Object.freeze(operators(target)),measurements:Object.freeze(measurements(target)),unitPairs:Object.freeze(explicitNumberUnitPairs(target))});
- const valuesMatch=same(expected.values,actual.values),operatorsMatch=same(expected.operators,actual.operators),unitPairsMatch=same(expected.unitPairs,actual.unitPairs);
+ const left=protectedNumbers(source),right=protectedNumbers(target);
+ const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(quantities)),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
+ const expected=witness(left),actual=witness(right);
+ const rawOrderMatch=same(printedNumericTokens(source),printedNumericTokens(target));
+ // Keep the established independently checked thickness/part draft gate
+ // and its raw-order warning. A similar but incomplete role must not gain
+ // ordinary clear-reading admission via the new identifier separation.
+ const roleOrderReview=!rawOrderMatch&&/\bthick on part\b/iu.test(source);
+ const identifiersMatch=same(expected.identifiers,actual.identifiers),valuesMatch=same(expected.values,actual.values),operatorsMatch=same(expected.operators,actual.operators),unitPairsMatch=same(expected.unitPairs,actual.unitPairs);
  // Every source-printed engineering literal must survive in original order.
  // A target may additionally use an explicit canonical symbol only for an
  // already witnessed spelled-out unit pair (e.g. 15 seconds -> 15 s).
@@ -55,5 +79,5 @@ export function printedNumericInvariant(source,target){
   else if(!explicitNumberUnitPairs(literal).length)additionalAliases=false;
  }
  const measurementsMatch=unitPairsMatch&&additionalAliases&&next===expected.measurements.length;
- return Object.freeze({expected,actual,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,exact:valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch});
+ return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,rawOrderMatch,roleOrderReview,exact:identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview});
 }
