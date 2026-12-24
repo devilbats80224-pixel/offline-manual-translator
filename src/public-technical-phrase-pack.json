@@ -430,8 +430,8 @@
       {
         "index": 16,
         "sourceSHA": "db7b53a90420805a94780dbd990d4a3e1ba8a88de64051cbba95db9f0a7a846a",
-        "target": "作業時間 2 hours（小時），使用 280 Grit 鑽石研磨墊（Diamond ScrubPAD）、UltraSOLV® 無塵清潔海綿、MiraSWABS® 無塵棉棒與 MiraWIPES® 高纖無塵布。",
-        "targetSHA": "10b5b51c1a4a36cf7a7aff2f4f427764cee7f21470bff49d78eae45d221f2c86"
+        "target": "作業時間 2 hours（小時），使用 280 Grit 鑽石研磨墊（Diamond ScrubPAD）、UltraSOLV® 無塵清潔海綿、MiraSWABS® 超細纖維無塵清潔棉棒與 MiraWIPES® 高纖無塵布。",
+        "targetSHA": "2800890eb4fe52f8783a4c7413be249bbb1aa3109de2af161a7595b082787587"
       }
     ]
   },
@@ -446,8 +446,8 @@
       {
         "index": 17,
         "sourceSHA": "c74952e1d7074d63f28543fc3f9fd7aebde05a11f6f9e1106fee662593ce45d7",
-        "target": "清潔 1 hour，使用 800D 研磨墊（ScrubPAD）、去離子水（DI water）及乙醇（或同等最終擦拭溶劑）。機台復機：以晶圓進行調理，需 <4 Hours。",
-        "targetSHA": "a8c984eb888da7271865c749f7b1464b7a2c543d04a13d0f16e3f01339e9c915"
+        "target": "清潔 1 hour，使用 800D 清潔研磨墊（ScrubPAD）、去離子水（DI water）及乙醇（或同等最終擦拭溶劑）。機台復機：以晶圓進行調理，需 <4 Hours。",
+        "targetSHA": "14624b1f62749b9a645a0bbe2ec9f901df57551e64dfdb9c27f817bce64ea885"
       }
     ]
   },
@@ -634,8 +634,8 @@
       {
         "index": 7,
         "sourceSHA": "8f71e104aff06ef4159e9a3d5b54258f05e09a866d6953e4cd3e788a13cda6df",
-        "target": "有效清潔金屬蝕刻腔室後，以先前使用 ScrubPADS 研磨墊的相同方式，使用 HT4580D ScrubPAD 研磨墊及 HT4754 UltraSOLV® 無塵清潔海綿輕刷使用 280 Grit 鑽石研磨墊後可能殘留的細微刮痕。所有真空密封表面都必須執行此重要步驟，以確保能有效抽真空。",
-        "targetSHA": "3767d029c01fcb776b21b9025de32523705456da828abda608a366a4171df5a6"
+        "target": "有效清潔金屬蝕刻腔室後，以先前使用 ScrubPADS 清潔研磨墊的相同方式，使用 HT4580D ScrubPAD 清潔研磨墊及 HT4754 UltraSOLV® 無塵清潔海綿輕刷使用 280 Grit 鑽石研磨墊後可能殘留的細微刮痕。所有真空密封表面都必須執行此重要步驟，以確保能有效抽真空。",
+        "targetSHA": "696fd9cd5af4ad0fc08ced3caa27e5226312ccd1eee21a5d4253c8c25cb4cf46"
       }
     ]
   },
@@ -714,8 +714,8 @@
       {
         "index": 12,
         "sourceSHA": "574cbe07c187eab0a99d8181b8291e7769472e1bf188ae8ba39e7e3e061278d1",
-        "target": "將 HT4536DW-1 360 Diamond Grit ScrubBELT™ 研磨帶裝上 FTPEN-1 ScrubWRIGHT™ 研磨筆，並以與 Diamond ScrubPAD 鑽石研磨墊相同的方式刷洗加熱器邊緣。（見圖 12）",
-        "targetSHA": "a2dca6133a9d8a8aa0cafef08e46903b93ca58eb44b27a4045fa8b4f6c640828"
+        "target": "將 HT4536DW-1 360 Diamond Grit ScrubBELT™ 鑽石研磨帶裝上 FTPEN-1 腔室細部清潔工具（ScrubWRIGHT™ 研磨筆），並以與 Diamond ScrubPAD 鑽石研磨墊相同的方式刷洗加熱器邊緣。（見圖 12）",
+        "targetSHA": "f4382bf42cfd390bf19727ce0c37a85ccb2d8bf798f83022b37eababfdb42994"
       }
     ]
   },
@@ -730,8 +730,8 @@
       {
         "index": 14,
         "sourceSHA": "e2b2cb43e816a0a8d2dcc43859a4d85b22a2294cccd4a4c665c4d624bea4d607",
-        "target": "務必保持該區域濕潤。水會迅速蒸發，導致 ScrubBELT™ 研磨帶磨耗。",
-        "targetSHA": "dc3b02a674df562374f78368b98a60c9da3d61d1cc66f131ec3e0b958f4d9e63"
+        "target": "務必保持該區域濕潤。水會迅速蒸發，導致 ScrubBELT™ 清潔研磨帶磨耗。",
+        "targetSHA": "aa5f84ce9aaf82063f97710262227093dd5a975e150b445f7ed4e6dc0312a130"
       }
     ]
   },
@@ -746,8 +746,8 @@
       {
         "index": 10,
         "sourceSHA": "c3686a36eefef0d776aecfbc24080b2d2fbf679001feed9f7aa8c8c6516c534b",
-        "target": "繼續刷洗加熱器邊緣。務必依循與 ScrubPAD 研磨墊相同的程序：沾濕、刷洗、擦拭。",
-        "targetSHA": "635c3278a11fa9c758020b5102e15afd420c0bd3d2659a7bf9b7219babef058a"
+        "target": "繼續刷洗加熱器邊緣。務必依循與 ScrubPAD 清潔研磨墊相同的程序：沾濕、刷洗、擦拭。",
+        "targetSHA": "54b0ea404bf41da4ae729745893237c84c8bebe278e78cb9728644b344e26307"
       }
     ]
   },
@@ -816,8 +816,8 @@
       {
         "index": 8,
         "sourceSHA": "5fc9f037ed8adef4f6370e6dab7bf9ce225d295bb7ef13c7d6d3f3a161839b61",
-        "target": "若基座壁面有非常堅硬的殘留物，建議使用 HT4580D-10、800 Grit 鑽石研磨墊（Diamond UltraSOLV® ScrubPAD）。難以觸及的區域及小型垂直表面，使用 HT174813PD 研磨頭（ScrubTIP®）。垂直表面應使用 HT179060 研磨頭（ScrubTIP®）清潔。這些區域的最終清潔使用足量的 HT1748 與 HT1790 UltraSOLV® 無塵棉棒，直至表面不再有肉眼可見的污染物轉移至棉棒。",
-        "targetSHA": "a8a8b0a8d3a2a9ea352624f54135ad1586d78b84fe2c35891ffdf03c8a79ce12"
+        "target": "若基座壁面有非常堅硬的殘留物，建議使用 HT4580D-10、800 Grit 鑽石研磨墊（Diamond UltraSOLV® ScrubPAD）。難以觸及的區域及小型垂直表面，使用 HT174813PD 研磨頭（ScrubTIP®）。垂直表面應使用 HT179060 研磨頭（ScrubTIP®）清潔。這些區域的最終清潔使用足量的 HT1748 與 HT1790 UltraSOLV® 無塵泡棉清潔棉棒，直至表面不再有肉眼可見的污染物轉移至棉棒。",
+        "targetSHA": "b61c3fae5ce27458fa33f0d5ef04ea41021ae99693921329ad23c2d19f028404"
       }
     ]
   },

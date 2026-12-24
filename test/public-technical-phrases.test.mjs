@@ -28,3 +28,19 @@ test('unknown edition, fabricated native source, wrong page, sparse and copied t
  assert.equal(publicTechnicalPhraseReading(Object.freeze({}),{}),null);
  assert.equal(publicTechnicalPhraseForSource(Object.freeze({}),'invented label'),null);
 });
+test('exact reviewed consumable targets retain the approved technical material names',()=>{
+ const expected=[
+  ['foamtec-22-source-order-1-17',16,['MiraSWABS® 超細纖維無塵清潔棉棒']],
+  ['foamtec-23-source-order-1-18',17,['800D 清潔研磨墊（ScrubPAD）']],
+  ['foamtec-12-current-qa-5-13',12,['360 Diamond Grit ScrubBELT™ 鑽石研磨帶','FTPEN-1 腔室細部清潔工具（ScrubWRIGHT™ 研磨筆）']],
+  ['foamtec-12-current-qa-5-15',14,['ScrubBELT™ 清潔研磨帶']],
+  ['foamtec-12-current-qa-6-11',10,['ScrubPAD 清潔研磨墊']],
+  ['foamtec-09-current-qa-3-9',8,['UltraSOLV® 無塵泡棉清潔棉棒']],
+  ['foamtec-35-current-qa-3-8',7,['ScrubPADS 清潔研磨墊','HT4580D ScrubPAD 清潔研磨墊','280 Grit 鑽石研磨墊']],
+ ];
+ for(const [id,index,terms] of expected){
+  const group=pack.find(g=>g.group===id),target=group?.rows.find(r=>r.index===index)?.target;
+  assert.ok(target);
+  for(const term of terms)assert.ok(target.includes(term),id+' requires approved material term');
+ }
+});
