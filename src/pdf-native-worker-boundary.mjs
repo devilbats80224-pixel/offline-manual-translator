@@ -1,12 +1,12 @@
 import {exactFo17CompactRequest,exactFo17CompactReply,fo17CompactRequestRows} from './public-fo17-compact-descriptor.mjs';
 import {exactDualBomScopedRequest,exactDualBomScopes} from './public-dual-bom-descriptor.mjs';
-import {exactTelCompositeRequest,telCompositeBytes,telCompositeProtectedNeighbor,telCompositeScopes,telCompositeWireCandidate} from './public-tel-composite.mjs';
+import {exactTelCompositeRequest,telCompositeBytes,telCompositeProtectedNeighbor,telCompositeScopes,telCompositeWireCandidate,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {contextualSlotBinding} from './private-contextual-reviewed-batch.mjs';
 import {liveNativeReviewDeadline,matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 
-const scopedNoOpStages=new Set(['fo17-compact-worker','worker-request','source-page','source-layout-bind','typed-reading','source-omission','omission-source-seal','omission-source-resource','omission-source-resource-scope','omission-raw-slot-budget','omission-bounded-bom-atom-selection','omission-native-transcript','omission-native-transcript-unavailable','omission-preexisting-render-mode','omission-scope-outside-page','omission-raw-native-slot-count','omission-source-glyph-group','omission-source-neighbor-in-scope','omission-search-source-offset','omission-raw-slot-probe','omission-raw-slot-probe-unbound','omission-numeric-omission','omission-native-readback-drift','omission-native-omission-proved','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof']);
+const scopedNoOpStages=new Set(['fo17-compact-worker','worker-request','source-page','source-layout-bind','typed-reading','source-omission','omission-source-seal','omission-source-resource','omission-source-resource-scope','omission-raw-slot-budget','omission-bounded-bom-atom-selection','omission-native-transcript','omission-native-transcript-unavailable','omission-preexisting-render-mode','omission-scope-outside-page','omission-raw-native-slot-count','omission-source-glyph-group','omission-source-neighbor-in-scope','omission-search-source-offset','omission-raw-slot-probe','omission-raw-slot-probe-unbound','omission-numeric-omission','omission-native-readback-drift','omission-native-omission-proved','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-tel-fit-scope','visible-tel-resource-closure','search-tel-resource-closure','visible-tel-member-admission','visible-tel-output-size','visible-tel-painter-exception','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof']);
 const verifiedWorkerReplies=new WeakSet(),verifiedFractionalWires=new WeakMap(),workerProofOrigins=new WeakMap();
 export const nativeWorkerProofOrigin=receipt=>workerProofOrigins.get(receipt)??null;
 export const isNativeWorkerReceipt=value=>verifiedWorkerReplies.has(value);
@@ -121,6 +121,7 @@ function matchReply(data,request,nonce){
   const p=request.scopedPage,[x,y,X,Y]=p.view,composite=p.rows.length===1&&p.rows[0].kind==='tel-composite',scopeCount=composite?6:p.rows.length,fo17=p.rows.some(r=>r.kind==='fo17-compact');
   if(fo17?!exactFo17CompactReply(data):data?.fo17Compact!==undefined||data?.canonicalRows!==undefined||data?.measuredPoints!==undefined||data?.sourceOmissionSHA!==undefined)return false;
   const dense=(a,n)=>Array.isArray(a)&&a.length===n&&Array.from({length:n},(_,i)=>i).every(i=>Object.hasOwn(a,i));
+  if(composite&&!exactTelCompositeFit(data?.telFit)||!composite&&data?.telFit!==undefined)return false;
   if(composite&&(!dense(data?.scopes,6)||!dense(data?.protectedScope,4)||!dense(data?.proofs,2)||data.proofs.some(q=>!['removed','written','finalDelta'].every(k=>dense(q?.[k],6)))))return false;
   return data?.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&
    data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===p.displayRotation&&hash(data.finalSha)&&
@@ -233,10 +234,11 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       const fo17=safe.scopedPage?.rows.some(r=>r.kind==='fo17-compact');
       const fo17Meta=fo17?Object.freeze({fo17Compact:true,canonicalRows:Object.freeze(data.canonicalRows.map(r=>Object.freeze({...r}))),measuredPoints:Object.freeze(data.measuredPoints.slice()),sourceOmissionSHA:data.sourceOmissionSHA}):null;
       const protectedScope=safe.scopedPage?.rows[0]?.kind==='tel-composite'?Object.freeze(data.protectedScope.slice()):null;
+      const telFit=protectedScope?Object.freeze(data.telFit.map(r=>Object.freeze({...r}))):null;
       try{
        if(await sha(snapshot)!==finalSha){done(null);return;}
        if(fo17&&(!exactFo17CompactReply(data)||JSON.stringify(data.canonicalRows)!==JSON.stringify(fo17Meta.canonicalRows)||JSON.stringify(data.measuredPoints)!==JSON.stringify(fo17Meta.measuredPoints)||data.sourceOmissionSHA!==fo17Meta.sourceOmissionSHA||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
-       const receipt=Object.freeze({...(fo17Meta??{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
+       const receipt=Object.freeze({...(fo17Meta??{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
         proofs:Object.freeze(proofs),fractionalRequired:safe.fractionalPreview,read:()=>snapshot.slice()});
        verifiedWorkerReplies.add(receipt);
        if(fractional){

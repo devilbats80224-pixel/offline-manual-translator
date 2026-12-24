@@ -4,6 +4,7 @@
 import {readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {artworkLiteralsMatch,nativeDisplayFrame} from './native-artwork-source.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
+import {pdfFontTraits} from './pdf-style.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from './public-reconstructed-body-reading.mjs';
 export const telCompositeEdition='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03';
 export const telCompositeBytes=14783623;
@@ -117,7 +118,9 @@ export async function verifyTelCompositeWorker({source,sourceSha:edition,scopedP
   for(const [i,b] of row.boxes.entries()){
    const bound=nativeDisplayFrame({source:b.text,target:targets[i],box:b,items:raw.items,list,ops:OPS,viewport,rotation:0});
    if(!bound||!same(bound.frame.group??[bound.frame.only],operators[i]))return null;
-   boxes.push(Object.freeze({kind:'tel-composite-member',original:b.text,localized:targets[i],box:b}));
+   const traits=Object.freeze(pdfFontTraits(page.commonObjs.get(bound.font)));
+   if(typeof traits.bold!=='boolean'||typeof traits.italic!=='boolean')return null;
+   boxes.push(Object.freeze({kind:'tel-composite-member',original:b.text,localized:targets[i],box:b,ink:bound.ink,traits}));
   }
   const norm=s=>s.normalize('NFC').replace(/\s/gu,'');
   if(list.fnArray[409]!==OPS.showText)return null;
@@ -133,6 +136,64 @@ export function isVerifiedTelComposite(value,{sourceSha,pageNumber}={}){
  const b=verified.get(value);return b?.sourceSha===sourceSha&&b.pageNumber===pageNumber;
 }
 
+// The upright exact six-box source permits only modest measured width-only
+// typesetting after ordinary proportional fitting fails. Vertical point size,
+// mask, source and target identity remain unchanged. No other painter can
+// acquire this permission from a caller flag.
+export const telCompositeWidthFactors=Object.freeze([1,.98,.95,.92,.9]);
+// No array iteration or serialization of caller objects can authorize
+// optical geometry. Every expected key must have its own data descriptor.
+const dataKeys=(object,keys)=>!!object&&typeof object==='object'&&Reflect.ownKeys(object).length===keys.length&&keys.every(k=>{
+ const d=Object.getOwnPropertyDescriptor(object,k);return !!d&&Object.hasOwn(d,'value');
+});
+const denseDataArray=(array,n)=>Array.isArray(array)&&array.length===n&&dataKeys(array,['length',...Array.from({length:n},(_,i)=>String(i))]);
+const exactCoords=(a,b)=>denseDataArray(a,b.length)&&b.every((v,i)=>Object.is(own(a,String(i)),v));
+function opticalRow(token,row,i){
+ const keys=['kind','original','localized','box','placement','ink','traits','createCanvas'],native=Object.hasOwn(row??{},'nativeSource');
+ if(!dataKeys(row,native?[...keys,'nativeSource']:keys))return null;
+ const member=token.boxes[i],b=member.box,box=own(row,'box'),placement=own(row,'placement'),traits=own(row,'traits'),canvas=own(row,'createCanvas');
+ if(own(row,'kind')!=='display'||own(row,'original')!==member.original||own(row,'localized')!==member.localized||
+    !exactCoords(box,telCompositeScopes[i])||!dataKeys(placement,['x','y','size'])||!dataKeys(traits,['bold','italic'])||
+    own(placement,'x')!==b.x||own(placement,'y')!==b.y||own(placement,'size')!==b.h||
+    own(row,'ink')!==member.ink||own(traits,'bold')!==member.traits.bold||own(traits,'italic')!==member.traits.italic||typeof canvas!=='function')return null;
+ const nativeSource=native?own(row,'nativeSource'):null;
+ if(native&&(!denseDataArray(nativeSource,4)||!Array.from({length:4},(_,j)=>own(nativeSource,String(j))).every(Number.isFinite)))return null;
+ const snapshot=Object.freeze({kind:'display',original:member.original,localized:member.localized,
+  box:Object.freeze(Array.from({length:4},(_,j)=>own(box,String(j)))),
+  placement:Object.freeze({x:own(placement,'x'),y:own(placement,'y'),size:own(placement,'size')}),
+  ink:member.ink,traits:Object.freeze({bold:own(traits,'bold'),italic:own(traits,'italic')}),createCanvas:canvas,
+  ...(native?{nativeSource:Object.freeze(Array.from({length:4},(_,j)=>own(nativeSource,String(j))))}:{})});
+ return {row,box,placement,traits,nativeSource,snapshot};
+}
+export function prepareTelCompositeOpticalFit(token,input,pageNumber){
+ try{
+  if(pageNumber!==1||!isVerifiedTelComposite(token,{sourceSha:telCompositeEdition,pageNumber})||!denseDataArray(input,6))return null;
+  const originals=Array.from({length:6},(_,i)=>opticalRow(token,own(input,String(i)),i));
+  if(originals.some(r=>!r)||new Set(originals.map(r=>r.row)).size!==6)return null;
+  const rows=Object.freeze(originals.map(r=>r.snapshot));
+  // Re-admit the independently detached exact-data rows themselves; never
+  // paint a cloned object whose effective coordinates were not verified.
+  if(!denseDataArray(rows,6)||rows.some((row,i)=>!opticalRow(token,row,i)))return null;
+  const current=()=>{
+   try{return denseDataArray(input,6)&&originals.every((before,i)=>{
+    const now=opticalRow(token,own(input,String(i)),i);
+    return !!now&&now.row===before.row&&now.box===before.box&&now.placement===before.placement&&now.traits===before.traits&&
+     now.nativeSource===before.nativeSource&&now.snapshot.createCanvas===before.snapshot.createCanvas&&
+     (!before.nativeSource||exactCoords(now.nativeSource,before.snapshot.nativeSource));
+   });}catch{return false;}
+  };
+  return current()?Object.freeze({rows,current}):null;
+ }catch{return null;}
+}
+export function admitsTelCompositeOpticalFit(token,rows,pageNumber){
+ return !!prepareTelCompositeOpticalFit(token,rows,pageNumber);
+}
+export function exactTelCompositeFit(fit){
+ try{return denseDataArray(fit,6)&&Array.from({length:6},(_,i)=>i).every(i=>{
+  const r=own(fit,i),points=own(r,'points'),widthFactor=own(r,'widthFactor');
+  return dataKeys(r,['points','widthFactor'])&&Number.isFinite(points)&&points>=8&&points<=12&&Number.isInteger(points*4)&&telCompositeWidthFactors.includes(widthFactor);
+ });}catch{return false;}
+}
 // Exact candidate pixels must remain unchanged through all later host paints.
 // This is stricter than the legacy scoped direct top-seam accommodation.
 export function protectTelCompositeCanvas(canvas,viewport){

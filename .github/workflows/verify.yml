@@ -249,13 +249,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Both iPhone suites start fresh browser profiles on one ARM runner.
-          - {platform: iPhone WebKit, runner: macos-26, engine: webkit, profile: ios-webkit, lane: all}
           - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: all}
     runs-on: ${{ matrix.runner }}
-    # Combined cold iPhone retrieval + preview reached the former 12-minute
-    # job cap after a successful rectangle receipt; keep every step gate intact.
-    timeout-minutes: ${{ matrix.engine == 'webkit' && 17 || 12 }}
+    timeout-minutes: 12
     defaults:
       run:
         shell: bash
@@ -505,25 +501,54 @@ jobs:
 
   mobile-retrieval:
     name: Cold mobile on iPhone WebKit retrieval
-    needs: mobile
+    needs: [bundle, public-publisher-native]
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3
+    env:
+      PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
+      PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
+      PUBLISHER_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
     steps:
+      - name: Require completed actual native iPhone phase
+        env:
+          IPHONE_RESULT: ${{ needs.public-publisher-native.outputs.iphone_result }}
+          NATIVE_RESULT: ${{ needs.public-publisher-native.result }}
+        run: |
+          test "$IPHONE_RESULT" = success && { test "$NATIVE_RESULT" = success || test "$NATIVE_RESULT" = failure; }
       - uses: actions/download-artifact@v4
         with:
-          name: webkit-retrieval-receipt
-      - uses: actions/download-artifact@v4
+          name: webkit-retrieval-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
         with:
-          name: offline-html
+          artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}
+          digest-mismatch: error
           path: dist
       - name: Require native WebKit retrieval receipt for this exact commit and bundle
         run: |
           set -euo pipefail
-          printf '%s\n' "$GITHUB_SHA" "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" > expected
+          [[ "$PUBLISHER_BUNDLE_ID" =~ ^[1-9][0-9]*$ && "$PUBLISHER_BUNDLE_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ && "$PUBLISHER_MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$PUBLISHER_MANIFEST_SHA"
+          (cd dist && sha256sum -c SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" "$PUBLISHER_MANIFEST_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$PUBLISHER_BUNDLE_ID" "$PUBLISHER_BUNDLE_DIGEST" > expected
           if ! cmp -s expected webkit-retrieval-receipt; then
-            echo 'Expected native WebKit retrieval receipt for this exact commit and bundle; missing or mismatched.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Expected native WebKit retrieval receipt for this exact commit, bundle and attempt; missing or mismatched.' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+
+  mobile-iphone:
+    name: Cold mobile on iPhone WebKit
+    needs: [public-publisher-native, mobile-retrieval]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Require independently verified cold native iPhone receipt
+        env:
+          IPHONE_RESULT: ${{ needs.public-publisher-native.outputs.iphone_result }}
+          RETRIEVAL_RESULT: ${{ needs.mobile-retrieval.result }}
+        run: |
+          test "$IPHONE_RESULT" = success && test "$RETRIEVAL_RESULT" = success
 
   folder-backup:
     name: Packaged private folder backup and site-clear recovery
@@ -562,7 +587,12 @@ jobs:
     name: Public publisher Save native ARM
     needs: bundle
     runs-on: macos-26
-    timeout-minutes: 35
+    # One hosted allocation, two cold phases. The original 35 +17 minute
+    # execution budgets plus bounded independent setup are kept separate.
+    timeout-minutes: 55
+    outputs:
+      publisher_result: ${{ steps.publisher_phase.outputs.result }}
+      iphone_result: ${{ steps.iphone_phase.outputs.result }}
     env:
       PUBLISHER_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
@@ -810,6 +840,391 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Record independent publisher phase result
+        id: publisher_phase
+        if: ${{ !cancelled() }}
+        env:
+          PUBLISHER_PHASE: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          case "$PUBLISHER_PHASE" in
+            success|failure) printf 'result=%s\n' "$PUBLISHER_PHASE" >> "$GITHUB_OUTPUT" ;;
+            *) exit 1 ;;
+          esac
+      - name: Isolate cold iPhone workspace and browser state
+        if: ${{ !cancelled() }}
+        id: iphone_isolate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e "$GITHUB_WORKSPACE/iphone-cold"
+          mkdir "$RUNNER_TEMP/iphone-cold-tmp" "$RUNNER_TEMP/iphone-cold-webkit"
+      - uses: actions/checkout@v5
+        id: iphone_checkout
+        if: ${{ !cancelled() && steps.iphone_isolate.outcome == 'success' }}
+        with:
+          path: iphone-cold
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        id: iphone_node
+        if: ${{ !cancelled() && steps.iphone_checkout.outcome == 'success' }}
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: iphone-cold/package-lock.json
+      - name: Install exact cold iPhone dependencies
+        id: iphone_dependencies
+        if: ${{ !cancelled() && steps.iphone_node.outcome == 'success' }}
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        id: iphone_download
+        if: ${{ !cancelled() && steps.iphone_dependencies.outcome == 'success' }}
+        with:
+          artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}
+          digest-mismatch: error
+          path: iphone-cold/dist
+      - name: Verify the same candidate bundle
+        id: mobile_integrity
+        if: ${{ !cancelled() && steps.iphone_download.outcome == 'success' }}
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: |
+          set -euo pipefail
+          [[ "$PUBLISHER_BUNDLE_ID" =~ ^[1-9][0-9]*$ && "$PUBLISHER_BUNDLE_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ && "$PUBLISHER_MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+          node scripts/verify-dist.mjs
+          test "$(shasum -a 256 dist/SHA256SUMS | awk '{print $1}')" = "$PUBLISHER_MANIFEST_SHA"
+      - name: Prepare the pinned mobile browser
+        id: mobile_browser
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          ENGINE: webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npx playwright install --with-deps "$ENGINE"
+          else
+            npx playwright install "$ENGINE"
+          fi
+      - name: Attest native Apple Silicon and the pinned iPhone WebKit engine
+        id: mobile_webkit_host
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: |
+          set -euo pipefail
+          version="$(sw_vers -productVersion)"
+          [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 ]]
+          [[ "$version" == 26.* ]]
+          node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const path=webkit.executablePath(); if(process.platform!=="darwin"||process.arch!=="arm64"||!path.includes("/webkit-2248/"))process.exit(1); accessSync(path);'
+          printf 'Native %s %s %s; WebKit revision 2248 and iPhone CI profile.\n' "$RUNNER_OS" "$version" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
+      # An early bounded source-only trace helps isolate worker vs same-host
+      # custody without repeating the expensive package/translation matrix.
+      # This is diagnostic only; the unchanged actual packaged checks below
+      # remain the authoritative required acceptance criteria.
+      - name: Observe synthetic same-host fractional proof phases
+        id: mobile_native_source_trace
+        if: ${{ !cancelled() && steps.mobile_webkit_host.outcome == 'success' }}
+        timeout-minutes: 1
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/native-host-webkit-source-browser.mjs 2>&1 | tee native-host-source-mobile.log
+      - name: Verify catalog reuse with a fresh mobile profile
+        id: mobile_catalog
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: |
+          set -euo pipefail
+          TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture 2>&1 | tee catalog-mobile.log
+      - name: Verify known text bypasses the mobile translation model
+        id: mobile_known
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: |
+          set -euo pipefail
+          node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
+          if [[ "webkit" == webkit ]]; then
+            node test/rotated-reviewed-packaged-browser.mjs webkit 2>&1 | tee -a known-mobile.log
+          fi
+      - name: Verify automatic phrase memory on a clean mobile browser
+        id: mobile_automatic_memory
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
+      - name: Verify complete and partial mobile PDF context reuse
+        id: mobile_context
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: |
+          set -o pipefail
+          node --test test/pdf-maintenance-context-partition.test.mjs
+          PDF_CONTEXT_GROUP=core node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-mobile.log
+      - name: Verify bounded public fallback in mobile PDF preview and export
+        id: mobile_context_public_fallback
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; PDF_CONTEXT_GROUP=network node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-public-mobile.log
+      - name: Verify the embedded offline model when a PDF is selected during a streamed load
+        id: model_streaming_mobile
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/embedded-model-streaming-browser.mjs "$PROFILE" 2>&1 | tee model-streaming-mobile.log
+      - name: Verify on-device PDF handoff from the SOP workspace
+        id: sop_bridge_mobile
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; (node test/sop-pdf-bridge-browser.mjs "$PROFILE" && node test/sop-warm-packaged-browser.mjs "$PROFILE" && node test/sop-cold-ocr-streaming-browser.mjs "$PROFILE" && node test/sop-page-focus-browser.mjs "$PROFILE" && SOP_TEST_STALL_HEADER=1 node test/sop-page-focus-browser.mjs "$PROFILE" && node test/sop-settled-figure-browser.mjs "$PROFILE") 2>&1 | tee sop-bridge-mobile.log
+      - name: Verify consented technical excerpts and disclose rejected drafts
+        id: mobile_excerpt_status
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/consented-excerpts-browser.mjs "$PROFILE" 2>&1 | tee consented-excerpts-mobile.log
+      - name: Verify native selectable heading stays original until same-page inline paint
+        id: standalone_native_region
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/standalone-native-region-browser.mjs "$PROFILE" 2>&1 | tee standalone-native-region-mobile.log
+      - name: Verify scoped native PDF normal Save and cold SOP focused page on WebKit
+        id: mobile_native_pdf_worker
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 2
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: |
+          set -o pipefail
+          {
+            node test/native-worker-normal-package-browser.mjs ios-webkit &&
+            node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative &&
+            node scripts/stage-pages.mjs native-pdf-verified-pages &&
+            PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
+          } 2>&1 | tee native-pdf-mobile.log
+      - name: Verify exact reviewed local context in standalone Save and both SOP receivers on WebKit
+        id: mobile_contextual_pack
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit) 2>&1 | tee contextual-pack-mobile.log
+      - name: Require every check assigned to this mobile lane
+        if: always()
+        id: mobile_required
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          LANE: all
+          ENGINE: webkit
+          MOBILE_INTEGRITY: ${{ steps.mobile_integrity.outcome }}
+          MOBILE_BROWSER: ${{ steps.mobile_browser.outcome }}
+          NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
+          WEBKIT_HOST: ${{ steps.mobile_webkit_host.outcome }}
+          CATALOG: ${{ steps.mobile_catalog.outcome }}
+          KNOWN: ${{ steps.mobile_known.outcome }}
+          AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
+          CONTEXT: ${{ steps.mobile_context.outcome }}
+          PUBLIC_FALLBACK: ${{ steps.mobile_context_public_fallback.outcome }}
+          STREAMING: ${{ steps.model_streaming_mobile.outcome }}
+          SOP: ${{ steps.sop_bridge_mobile.outcome }}
+          CONSENT: ${{ steps.mobile_excerpt_status.outcome }}
+          RECTANGLE: ${{ steps.standalone_native_region.outcome }}
+          NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
+        shell: bash
+        working-directory: iphone-cold
+        run: |
+          set -euo pipefail
+          case "$LANE" in
+            all) retrieval=success; preview=success ;;
+            retrieval) retrieval=success; preview=skipped ;;
+            preview) retrieval=skipped; preview=success ;;
+            *) echo "Unknown mobile CI lane" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+          esac
+          require_outcomes() {
+            local expected="$1"; shift
+            local bad=0
+            for step in "$@"; do
+              if [[ "${!step}" != "$expected" ]]; then
+                printf 'Mobile %s: %s expected=%s actual=%s.\n' "$LANE" "$step" "$expected" "${!step}" | tee -a "$GITHUB_STEP_SUMMARY"
+                bad=1
+              fi
+            done
+            return "$bad"
+          }
+          require_outcomes success MOBILE_INTEGRITY MOBILE_BROWSER NATIVE_SOURCE_TRACE
+          if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST NATIVE_PDF_WORKER; else require_outcomes skipped WEBKIT_HOST NATIVE_PDF_WORKER; fi
+          if [[ "$ENGINE" == webkit ]]; then require_outcomes success CONTEXTUAL_PACK; else require_outcomes skipped CONTEXTUAL_PACK; fi
+          require_outcomes "$retrieval" CATALOG KNOWN
+          require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
+      - name: Record independently passed native WebKit retrieval
+        id: iphone_record
+        if: ${{ !cancelled() && steps.mobile_required.outcome == 'success' }}
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: |
+          set -euo pipefail
+          test "$(shasum -a 256 dist/SHA256SUMS | awk '{print $1}')" = "$PUBLISHER_MANIFEST_SHA"
+          printf '%s\n' "$GITHUB_SHA" "$PUBLISHER_MANIFEST_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$PUBLISHER_BUNDLE_ID" "$PUBLISHER_BUNDLE_DIGEST" > webkit-retrieval-receipt
+      - uses: actions/upload-artifact@v4
+        id: iphone_upload
+        if: ${{ !cancelled() && steps.iphone_record.outcome == 'success' }}
+        with:
+          name: webkit-retrieval-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: iphone-cold/webkit-retrieval-receipt
+          if-no-files-found: error
+      - name: Mobile failure details
+        if: ${{ !cancelled() && steps.mobile_required.outcome != 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PLATFORM: iPhone WebKit
+          CHECKSUM: ${{ steps.mobile_integrity.outcome }}
+          BROWSER: ${{ steps.mobile_browser.outcome }}
+          CATALOG: ${{ steps.mobile_catalog.outcome }}
+          KNOWN: ${{ steps.mobile_known.outcome }}
+          AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
+          CONTEXT: ${{ steps.mobile_context.outcome }}
+          CONTEXT_PUBLIC: ${{ steps.mobile_context_public_fallback.outcome }}
+          SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
+          MODEL_STREAMING: ${{ steps.model_streaming_mobile.outcome }}
+          CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
+          STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
+          NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
+          NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
+        shell: bash
+        working-directory: iphone-cold
+        run: |
+          {
+            printf '## %s 驗證失敗\n' "$PLATFORM"
+            printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、公開句驗證 %s、SOP 交接 %s、內嵌模型載入 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$CONTEXT_PUBLIC" "$SOP_BRIDGE" "$MODEL_STREAMING"
+            printf '短句補譯預期：四句同意後送出，3 句僅列草稿、1 句單位誤變拒絕；不合格及保密內容不傳。實際步驟：%s。\n' "$CONSENTED_EXCERPTS"
+            if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
+            printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
+            printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際步驟：%s。\n' "$NATIVE_PDF_WORKER"
+            printf '同主機原始程式合成診斷（非正式驗收）：%s。\n' "$NATIVE_SOURCE_TRACE"
+            if [[ -f native-host-source-mobile.log ]]; then tail -20 native-host-source-mobile.log; fi
+            if [[ -f native-pdf-mobile.log ]]; then tail -35 native-pdf-mobile.log; fi
+            if [[ -f contextual-pack-mobile.log ]]; then tail -35 contextual-pack-mobile.log; fi
+            if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
+            if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
+            if [[ -f model-streaming-mobile.log ]]; then tail -35 model-streaming-mobile.log; fi
+            if [[ -f catalog-mobile.log ]]; then
+              echo '~~~text'
+              tail -35 catalog-mobile.log
+              echo '~~~'
+            else
+              echo '查詞案例未進入；查看第一個失敗步驟。'
+            fi
+            if [[ -f known-mobile.log ]]; then
+              echo '~~~text'
+              tail -35 known-mobile.log
+              echo '~~~'
+            fi
+            if [[ -f memory-mobile.log ]]; then
+              echo '~~~text'
+              tail -35 memory-mobile.log
+              echo '~~~'
+            fi
+            if [[ -f context-public-mobile.log ]]; then tail -35 context-public-mobile.log; fi
+            if [[ -f context-mobile.log ]]; then
+              echo '~~~text'
+              tail -35 context-mobile.log
+              echo '~~~'
+            else
+              echo 'PDF 來源情境案例未進入；查看最後成功與第一個失敗步驟。'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record independent iPhone phase result
+        id: iphone_phase
+        if: ${{ !cancelled() }}
+        env:
+          MOBILE_REQUIRED: ${{ steps.mobile_required.outcome }}
+          MOBILE_RECEIPT: ${{ steps.iphone_record.outcome }}
+          MOBILE_UPLOAD: ${{ steps.iphone_upload.outcome }}
+        run: |
+          set -euo pipefail
+          test "$MOBILE_REQUIRED" = success && test "$MOBILE_RECEIPT" = success && test "$MOBILE_UPLOAD" = success
+          printf 'result=success\n' >> "$GITHUB_OUTPUT"
+
   public-publisher-shard:
     name: Public publisher Save (${{ matrix.shard }})
     needs: [bundle, public-publisher-native]
@@ -867,10 +1282,11 @@ jobs:
       - name: Require native host and each independent publisher shard
         env:
           NATIVE_RESULT: ${{ needs.public-publisher-native.result }}
+          PUBLISHER_RESULT: ${{ needs.public-publisher-native.outputs.publisher_result }}
           SHARDS_RESULT: ${{ needs.public-publisher-shard.result }}
         run: |
           printf 'Expected: native ARM job and all three exact named shard verifiers pass; actual: native=%s verifiers=%s.\n' "$NATIVE_RESULT" "$SHARDS_RESULT" >> "$GITHUB_STEP_SUMMARY"
-          test "$NATIVE_RESULT" = success && test "$SHARDS_RESULT" = success
+          test "$PUBLISHER_RESULT" = success && { test "$NATIVE_RESULT" = success || test "$NATIVE_RESULT" = failure; } && test "$SHARDS_RESULT" = success
 
   public-synthetic-semantic-pair:
     name: Public invented semantic reading and SOP pair
@@ -965,6 +1381,9 @@ jobs:
       - name: Exact Fo17 native compact worker candidate with verified CJK font
         if: matrix.lane == 'native-bom-foam17-ordinary'
         run: node test/fo17-compact-native-candidate-fixture.mjs fixed-public-fixtures
+      - name: Exact TEL six-owner worker candidate with measured CJK fit
+        if: matrix.lane == 'raster-oxs-ordinary'
+        run: node test/tel-composite-native-fit-fixture.mjs fixed-public-fixtures
       - name: Actual authenticated full SOP includes local image reading before Save
         if: matrix.lane == 'sop'
         run: node test/sop-full-image-scheduling-browser.mjs
@@ -979,7 +1398,7 @@ jobs:
 
   offline-regression:
     name: Offline regression
-    needs: [bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading]
+    needs: [bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -990,12 +1409,14 @@ jobs:
           BACKUP_RESULT: ${{ needs.folder-backup.result }}
           RETRIEVAL_RESULT: ${{ needs.mobile-retrieval.result }}
           MOBILE_RESULT: ${{ needs.mobile.result }}
+          IPHONE_RESULT: ${{ needs.mobile-iphone.result }}
+          NATIVE_RESULT: ${{ needs.public-publisher-native.result }}
           PUBLIC_SAVE_RESULT: ${{ needs.public-publisher-save.result }}
           SYNTHETIC_PAIR_RESULT: ${{ needs.public-synthetic-semantic-pair.result }}
           PUBLIC_TECHNICAL_RESULT: ${{ needs.public-technical-reading.result }}
         run: |
           printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s, public publisher Save=%s, invented semantic pair=%s, public technical reading=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" "$PUBLIC_SAVE_RESULT" "$SYNTHETIC_PAIR_RESULT" "$PUBLIC_TECHNICAL_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success && test "$PUBLIC_SAVE_RESULT" = success && test "$SYNTHETIC_PAIR_RESULT" = success && test "$PUBLIC_TECHNICAL_RESULT" = success
+          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$IPHONE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success && test "$NATIVE_RESULT" = success && test "$PUBLIC_SAVE_RESULT" = success && test "$SYNTHETIC_PAIR_RESULT" = success && test "$PUBLIC_TECHNICAL_RESULT" = success
 
   pages-deploy:
     name: Deploy verified GitHub Pages

@@ -1,3 +1,4 @@
+import {prepareTelCompositeOpticalFit,telCompositeWidthFactors} from './public-tel-composite.mjs';
 import {PDFArray,PDFDict,PDFDocument,PDFName,PDFRawStream,PDFRef,degrees} from 'pdf-lib';
 import {tokenize} from './pdf-native-row-span-pilot.mjs';
 
@@ -487,17 +488,24 @@ async function paintBatchedScopedPageCjkCandidate({omissionPdf,omissionSha,pageN
 // This visible foreground is drawn only on the physically omitted native PDF.
 // No white backing or arbitrary clean pixels are supplied by the caller.
 // The independent adapter must compare original, omitted, visible and final.
-export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal,onStage}={}){
+export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal,onStage,telCompositeTarget}={}){
  if(!(omissionPdf instanceof Uint8Array)||omissionPdf.length<14||omissionPdf.length>32*1024*1024||!hash(omissionSha)||
     !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||![0,90,180,270].includes(displayRotation)||
     !Array.isArray(rows)||!rows.length||rows.length>192||signal?.aborted)return null;
+ const optical=telCompositeTarget!==undefined&&displayRotation===0?prepareTelCompositeOpticalFit(telCompositeTarget,rows,pageNumber):null;
+ const canCondenseTel=!!optical;
  const note=stage=>{try{onStage?.(stage);}catch{}};
+ if(telCompositeTarget!==undefined&&!optical){note('visible-tel-fit-scope');return null;}
+ if(optical)rows=optical.rows;
+ const current=()=>!optical||optical.current();
  try{
-  if(await sha(omissionPdf)!==omissionSha||!scopedCjkGlyphCoverage(rows[0].createCanvas)){note('visible-source-font-probe');return null;}
+  if(!current())return null;
+  const actualSha=await sha(omissionPdf);if(!current())return null;
+  if(actualSha!==omissionSha||!scopedCjkGlyphCoverage(rows[0].createCanvas)){note('visible-source-font-probe');return null;}
   // One owned PDF page and one live canvas at a time. Embedding each
   // bounded row immediately avoids a PNG heap and repeated document loads.
   const doc=await PDFDocument.load(omissionPdf,{updateMetadata:false,throwOnInvalidObject:true});
-  if(doc.getPageCount()>24||pageNumber>doc.getPageCount())return null;
+  if(!current()||doc.getPageCount()>24||pageNumber>doc.getPageCount())return null;
   const page=doc.getPage(pageNumber-1);
   if(page.getRotation().angle!==displayRotation)return null;
   const props=page.node.Resources();if(!(props instanceof PDFDict))return null;
@@ -506,18 +514,18 @@ export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pa
   local.set(N('XObject'),images?.clone(doc.context)??doc.context.obj({}));page.node.set(N('Resources'),local);
   const outputs=[],matrix=displayMatrix(displayRotation),[a,b,c,d]=matrix;
   for(const [index,row] of rows.entries()){
-   if(signal?.aborted)return null;
-   if(index>0&&index%4===0){await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted)return null;}
+   if(signal?.aborted||!current())return null;
+   if(index>0&&index%4===0){await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted||!current())return null;}
    const {box,localized,placement,ink,traits,createCanvas}=row??{};
    if(!rect(box)||typeof localized!=='string'||localized.length>96||localized.trim()!==localized||
       !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)))||!/\p{Script=Han}/u.test(localized)||
-      !/^#[\da-f]{6}$/iu.test(ink??'')||typeof traits?.bold!=='boolean'||typeof traits?.italic!=='boolean'||typeof createCanvas!=='function')return null;
+      !/^#[\da-f]{6}$/iu.test(ink??'')||typeof traits?.bold!=='boolean'||typeof traits?.italic!=='boolean'||typeof createCanvas!=='function'){if(canCondenseTel)note('visible-tel-member-admission');return null;}
    const [L,B,R,T]=box,{x,y,size}=placement??{};
-   if(![...box,x,y,size].every(boundedNumber)||size<6||size>40)return null;
+   if(![...box,x,y,size].every(boundedNumber)||size<6||size>40){if(canCondenseTel)note('visible-tel-member-admission');return null;}
    const anchors={0:[L,B],90:[R,B],180:[R,T],270:[L,T]},[ax,ay]=anchors[displayRotation];
    const width=Math.floor((displayRotation===90||displayRotation===270?T-B:R-L)*opticalScale);
    const height=Math.floor((displayRotation===90||displayRotation===270?R-L:T-B)*opticalScale);
-   if(width<12||height<12||width*height>300000)return null;
+   if(width<12||height<12||width*height>300000){if(canCondenseTel)note('visible-tel-member-admission');return null;}
    const start=((x-ax)*a+(y-ay)*b)*opticalScale,baseline=height-((x-ax)*c+(y-ay)*d)*opticalScale;
    let canvas;
    try{
@@ -525,20 +533,24 @@ export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pa
     const g=canvas.getContext('2d',{willReadFrequently:true});
     let fit;
     const floor=displayRotation===0?8:6;
-    for(let points=Math.min(size,18);points>=floor;points-=.25){
-     const px=points*opticalScale;
-     g.font=(traits.italic?'italic ':'')+(traits.bold?'bold ':'')+px+'px '+cjkFont;
-     const actual=g.measureText(localized),metrics=new Map([...new Set(localized)].map(ch=>[ch,g.measureText(ch).width/px]));
-     if(![actual.width,actual.actualBoundingBoxLeft,actual.actualBoundingBoxRight,actual.actualBoundingBoxAscent,actual.actualBoundingBoxDescent].every(Number.isFinite)||
-        [...metrics.values()].some(v=>!Number.isFinite(v)||v<.110||v>1.8))continue;
-     const total=Array.from(localized).reduce((n,ch)=>n+Math.round(metrics.get(ch)*1000),0)*points/1000;
-     if(start-actual.actualBoundingBoxLeft<2||start+Math.max(actual.width,actual.actualBoundingBoxRight)>width-2||
-        baseline-actual.actualBoundingBoxAscent<2||baseline+actual.actualBoundingBoxDescent>height-2||
-        !displayGlyphInside(box,{x,y},total,points,matrix))continue;
-     fit={points,metrics};break;
+    attempts:for(const widthFactor of canCondenseTel?telCompositeWidthFactors:[1]){
+     for(let points=Math.min(size,18);points>=floor;points-=.25){
+      const px=points*opticalScale;
+      g.font=(traits.italic?'italic ':'')+(traits.bold?'bold ':'')+px+'px '+cjkFont;
+      const actual=g.measureText(localized),metrics=new Map([...new Set(localized)].map(ch=>[ch,g.measureText(ch).width/px*widthFactor]));
+      if(![actual.width,actual.actualBoundingBoxLeft,actual.actualBoundingBoxRight,actual.actualBoundingBoxAscent,actual.actualBoundingBoxDescent].every(Number.isFinite)||
+         [...metrics.values()].some(v=>!Number.isFinite(v)||v<.110||v>1.8))continue;
+      const total=Array.from(localized).reduce((n,ch)=>n+Math.round(metrics.get(ch)*1000),0)*points/1000;
+      if(start-actual.actualBoundingBoxLeft*widthFactor<2||start+Math.max(actual.width,actual.actualBoundingBoxRight)*widthFactor>width-2||
+         baseline-actual.actualBoundingBoxAscent<2||baseline+actual.actualBoundingBoxDescent>height-2||
+         !displayGlyphInside(box,{x,y},total,points,matrix))continue;
+      fit={points,metrics,widthFactor};break attempts;
+     }
     }
     if(!fit){note('visible-fit-floor');return null;}
-    g.clearRect(0,0,width,height);g.fillStyle=ink;g.textAlign='left';g.textBaseline='alphabetic';g.fillText(localized,start,baseline);
+    g.clearRect(0,0,width,height);g.fillStyle=ink;g.textAlign='left';g.textBaseline='alphabetic';
+    if(fit.widthFactor===1)g.fillText(localized,start,baseline);
+    else {g.save();g.translate(start,baseline);g.scale(fit.widthFactor,1);g.fillText(localized,0,0);g.restore();}
     const pixels=g.getImageData(0,0,width,height).data;
     let count=0;
     for(let i=3;i<pixels.length;i+=4)if(pixels[i]){
@@ -547,14 +559,16 @@ export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pa
     }
     if(count<12||count>width*height*.55){note('visible-ink-density');return null;}
     const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(!current())return null;
     if(!png||png.size>4*1024*1024){note('visible-encoding');return null;}
-    const img=await doc.embedPng(await png.arrayBuffer());
+    const img=await doc.embedPng(await png.arrayBuffer());if(!current())return null;
     page.drawImage(img,{x:ax,y:ay,width:width/opticalScale,height:height/opticalScale,rotate:degrees(displayRotation)});
-    outputs.push({box,localized,placement:{x,y,size:fit.points},measure:ch=>fit.metrics.get(ch)});
+    outputs.push({box,localized,placement:{x,y,size:fit.points},measure:ch=>fit.metrics.get(ch),...(canCondenseTel?{telFit:{points:fit.points,widthFactor:fit.widthFactor}}:{})});
    }finally{if(canvas)canvas.width=canvas.height=1;}
   }
   const visiblePdf=await doc.save({useObjectStreams:false});
-  if(signal?.aborted||visiblePdf.length>32*1024*1024)return null;
+  if(!current()||signal?.aborted)return null;
+  if(visiblePdf.length>32*1024*1024){if(canCondenseTel)note('visible-tel-output-size');return null;}
   return {visiblePdf,rows:outputs};
- }catch{return null;}
+ }catch{if(canCondenseTel)note('visible-tel-painter-exception');return null;}
 }

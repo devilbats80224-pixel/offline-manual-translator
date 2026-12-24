@@ -1,6 +1,6 @@
 import {prepareFo17CompactMarkerPlan,exactFo17CompactReply,fo17CompactText,fo17CompactProtectedBand,fo17CompactProtectedPreview} from './public-fo17-compact-descriptor.mjs';
 import {prepareDualBomMarkerPlan,exactDualBomScopes,dualBomProtectedBand,dualBomProtectedPreview} from './public-dual-bom-descriptor.mjs';
-import {prepareTelCompositeHostPlan,telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,protectTelCompositeCanvas} from './public-tel-composite.mjs';
+import {prepareTelCompositeHostPlan,telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,protectTelCompositeCanvas,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {readPublicPrimaryBodyReading,clearPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 import {bulkImageClaimsAt,verifiedBulkSavedReadings} from './public-technical-image-bulk.mjs';
@@ -647,11 +647,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
        scopedPage:{pageNumber:1,view:section.view.viewBox.slice(),displayRotation:0,rows:[bound.row]},signal,directPreview:false,
        onStage:stage=>{if(diagnostic)diagnostic.displayTrace.stage=stage;}});
       if(!current()||!receipt||!isNativeWorkerReceipt(receipt)||receipt.composite!==true||
-       receipt.sourceSha!==edition||receipt.displayRotation!==0||receipt.pageNumber!==1||
+       receipt.sourceSha!==edition||receipt.displayRotation!==0||receipt.pageNumber!==1||!exactTelCompositeFit(receipt.telFit)||
        JSON.stringify(receipt.scopes)!==JSON.stringify(telCompositeScopes)||JSON.stringify(receipt.protectedScope)!==JSON.stringify(telCompositeProtectedNeighbor))return null;
-      if(diagnostic){diagnostic.displayTrace.stage='worker-verified';diagnostic.displayTrace.provedPages=1;}
+      if(diagnostic){diagnostic.displayTrace.stage='worker-verified';diagnostic.displayTrace.provedPages=1;diagnostic.displayTrace.telFit=receipt.telFit;}
       const rows=receipt.scopes.map(scope=>({unit,scope,translation:bound.row.localized,kind:'tel-composite'}));
-      return {display:true,compositeGuard:current,displayPages:[{page:1,rows,composite:true,protectedScope:receipt.protectedScope}],read:receipt.read};
+      return {display:true,compositeGuard:current,displayPages:[{page:1,rows,composite:true,protectedScope:receipt.protectedScope,telFit:receipt.telFit}],read:receipt.read};
     }catch{return null;}
   }
   // Save using a chain of verified worker outputs, never independently
@@ -2646,7 +2646,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         for(const [i,r] of displayRows.entries()){
           if(stampedRegions.some(box=>overlapsNativeReview(box,r.scope))){if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'generic-stamp-overlap'};return rejected;}
           if(compositePage&&i!==0)continue;
-          layout.push({page:s.p,state:'adjusted',kind:r.kind==='fo17-compact'?'native-searchable-fo17-compact':r.kind==='public-bom'?'native-searchable-public-bom-descriptor':['display','contextual','tel-composite'].includes(r.kind)?'native-searchable-display-review':'native-searchable-scoped-review',source:r.unit.orig,translation:r.kind==='fo17-compact'?r.canonicalTranslation:r.translation,...(r.kind==='fo17-compact'?{paintedText:r.translation}:{}),anchor:{x:r.scope[0],y:r.scope[1]},...(compositePage?{physicalMasks:6}:{})});
+          layout.push({page:s.p,state:'adjusted',kind:r.kind==='fo17-compact'?'native-searchable-fo17-compact':r.kind==='public-bom'?'native-searchable-public-bom-descriptor':['display','contextual','tel-composite'].includes(r.kind)?'native-searchable-display-review':'native-searchable-scoped-review',source:r.unit.orig,translation:r.kind==='fo17-compact'?r.canonicalTranslation:r.translation,...(r.kind==='fo17-compact'?{paintedText:r.translation}:{}),anchor:{x:r.scope[0],y:r.scope[1]},...(compositePage?{physicalMasks:6,telFit:displayPage.telFit}:{})});
         }
         for(const u of s.units)if(readReviewedContextualNative(u,{section:s,edition:activeEdition})&&!displayRows.some(r=>r.unit===u)){const pending={page:s.p,state:'unresolved',kind:'native-contextual-proof-pending',source:u.orig,translation:u.tr,reason:'原位可搜尋中文的原生文字驗證未完成，未確認已移除原英文。'};layout.push(pending);overflow.push(pending);}
         if(scoped.length){

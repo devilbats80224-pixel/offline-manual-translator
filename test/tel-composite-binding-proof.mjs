@@ -9,7 +9,7 @@ import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument} from '../src/public-reconstructed-body-reading.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,clearPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
-import {prepareTelCompositeHostRow,prepareTelCompositeHostPlan,verifyTelCompositeWorker,isVerifiedTelComposite,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,protectTelCompositeCanvas} from '../src/public-tel-composite.mjs';
+import {prepareTelCompositeHostRow,prepareTelCompositeHostPlan,verifyTelCompositeWorker,isVerifiedTelComposite,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,protectTelCompositeCanvas,exactTelCompositeFit} from '../src/public-tel-composite.mjs';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient} from '../src/pdf-native-worker-boundary.mjs';
 import {prepareDisplayNativePageReplacement} from '../src/pdf-native-display-replacement.mjs';
 // Execute the exact host review selection with the actual canonical marker
@@ -22,7 +22,7 @@ async function hostSelectionCustody({source,sections,section,unit,host}){
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  let ordinary=0,workers=0,scopedCalls=0,negatives=0;const originalX=unit.boxes[0].x,stale=()=>{unit.boxes[0].x+=.01;};
  const execute=new AsyncFunction('ctx',`const {source,sections,nativeReplacementProducer,prepareTelCompositeHostRow,prepareTelCompositeHostPlan,
-  telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,checkedNativeReview,checkedScopedSave,checkedDisplaySave,
+  telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,exactTelCompositeFit,checkedNativeReview,checkedScopedSave,checkedDisplaySave,
   isNativeWorkerReceipt}=ctx;const documentBuffer=source.buffer,previewPage=null,directCanvases=null,digest=Promise.resolve(telCompositeEdition),
   artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},hostRenderer=null,nativeHostPreview=null,
   artwork={stopped:()=>false},pdfPreviewSections=s=>s,readReviewedContextualNative=()=>null,
@@ -31,9 +31,9 @@ async function hostSelectionCustody({source,sections,section,unit,host}){
   ${layout.slice(a,b)}
 ${layout.slice(c,d)}
 return {pending,pendingCurrent};`);
- const base={source,sections,prepareTelCompositeHostRow,prepareTelCompositeHostPlan,telCompositeBytes:source.length,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,
+ const base={source,sections,prepareTelCompositeHostRow,prepareTelCompositeHostPlan,telCompositeBytes:source.length,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,exactTelCompositeFit,
   checkedNativeReview:async()=>null,checkedScopedSave:async()=>{scopedCalls++;return null;},checkedDisplaySave:async()=>{ordinary++;return null;},isNativeWorkerReceipt:()=>true};
- const receipt={composite:true,sourceSha:telCompositeEdition,displayRotation:0,pageNumber:1,scopes:telCompositeScopes,protectedScope:telCompositeProtectedNeighbor,read:()=>source};
+ const receipt={composite:true,sourceSha:telCompositeEdition,displayRotation:0,pageNumber:1,scopes:telCompositeScopes,protectedScope:telCompositeProtectedNeighbor,telFit:Array.from({length:6},()=>({points:8,widthFactor:1})),read:()=>source};
  const produce=outcome=>{workers++;if(outcome==='exception')throw Error('fixture refusal');return outcome==='receipt'?receipt:outcome==='refused'?{composite:false}:null;};
  // Stale before request or during null, refusal, exception and accepted-shaped
  // reply must not call ordinary fallback. Unchanged refusals still may.
@@ -135,7 +135,7 @@ export async function proveTelCompositeBinding(input,oldAdmission){
   const c=createNativePdfWorkerClient({version,newChannel:()=>channel=create(),start:()=>({terminate(){},postMessage(r){requestWire=r;}})});
   const pending=c(request),stage=new TextEncoder().encode('%PDF-1.7\nsynthetic rejected receipt');
   channel.port1.onmessage({data:{kind:'scoped-reviewed',version,nonce:requestWire.nonce,bytes:stage,sourceSha:telCompositeEdition,finalSha:H(stage),pageNumber:1,displayRotation:0,
-    composite:true,protectedScope:telCompositeProtectedNeighbor,scopes,proofs:[1,1.5].map(scale=>({scale,removed:Array(6).fill(20),written:Array(6).fill(20),finalDelta:Array(6).fill(20)}))}});
+    composite:true,protectedScope:telCompositeProtectedNeighbor,telFit:Array.from({length:6},()=>({points:8,widthFactor:1})),scopes,proofs:[1,1.5].map(scale=>({scale,removed:Array(6).fill(20),written:Array(6).fill(20),finalDelta:Array(6).fill(20)}))}});
   assert.equal(await pending,null);negatives++;
  }
  // The actual branded target must reach the original raw-slot omission.

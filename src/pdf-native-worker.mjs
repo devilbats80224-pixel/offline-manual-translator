@@ -115,7 +115,7 @@ self.onmessage=async({data,ports})=>{
     pageNumber:intent.pageNumber,targets,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}});
    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,
-    finalSha:result.binding.sha,pageNumber:intent.pageNumber,...(fo17?{fo17Compact:true,canonicalRows:result.binding.canonicalRows,measuredPoints:result.binding.measuredPoints,sourceOmissionSHA:result.binding.sourceOmissionSHA}:{}),...(intent.rows[0]?.kind==='tel-composite'?{composite:true,protectedScope:targets[0].protectedScope}:{}),...(intent.displayRotation!==undefined?{displayRotation:intent.displayRotation}:{}),scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
+    finalSha:result.binding.sha,pageNumber:intent.pageNumber,...(fo17?{fo17Compact:true,canonicalRows:result.binding.canonicalRows,measuredPoints:result.binding.measuredPoints,sourceOmissionSHA:result.binding.sourceOmissionSHA}:{}),...(intent.rows[0]?.kind==='tel-composite'?{composite:true,protectedScope:targets[0].protectedScope,telFit:result.binding.telFit}:{}),...(intent.displayRotation!==undefined?{displayRotation:intent.displayRotation}:{}),scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
   }
   const safe=boundedNativeWorkerRequest(data,build);
   if(!safe||safe.renderMode==='opaque'&&!__NATIVE_PDF_OPAQUE_REVIEW__||await hash(safe.source)!==safe.sourceSha)return miss();

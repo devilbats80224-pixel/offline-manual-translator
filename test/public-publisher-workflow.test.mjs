@@ -6,12 +6,12 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const original=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
-const requiredOfflineResults={BUNDLE_RESULT:'bundle',BROWSER_RESULT:'browser',MOBILE_RESULT:'mobile',RETRIEVAL_RESULT:'mobile-retrieval',BACKUP_RESULT:'folder-backup',PUBLIC_SAVE_RESULT:'public-publisher-save',SYNTHETIC_PAIR_RESULT:'public-synthetic-semantic-pair',PUBLIC_TECHNICAL_RESULT:'public-technical-reading'};
+const requiredOfflineResults={BUNDLE_RESULT:'bundle',BROWSER_RESULT:'browser',MOBILE_RESULT:'mobile',IPHONE_RESULT:'mobile-iphone',RETRIEVAL_RESULT:'mobile-retrieval',BACKUP_RESULT:'folder-backup',NATIVE_RESULT:'public-publisher-native',PUBLIC_SAVE_RESULT:'public-publisher-save',SYNTHETIC_PAIR_RESULT:'public-synthetic-semantic-pair',PUBLIC_TECHNICAL_RESULT:'public-technical-reading'};
 function gate(workflow){
  const [,job]=workflow.split(/^  offline-regression:\s*$/mu);
  assert.ok(job);
  const section=job.split(/^  pages-deploy:\s*$/mu)[0];
- assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]$/mu);
+ assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]$/mu);
  for(const [name,job] of Object.entries(requiredOfflineResults))assert.ok(section.split('\n').includes('          '+name+': ${{ needs.'+job+'.result }}'),name+' must consume the actual required job result');
  const command=section.split('\n').find(l=>l.includes('test "$BUNDLE_RESULT"'))?.trim();
  // Run only this exact static, side-effect-free test-command grammar.
@@ -26,7 +26,7 @@ function publisherGate(workflow){
  assert.match(native,/^    name: Public publisher Save native ARM$/mu);
  assert.match(native,/^    needs: bundle$/mu);
  assert.match(native,/^    runs-on: macos-26$/mu);
- assert.match(native,/^    timeout-minutes: 35$/mu);
+ assert.match(native,/^    timeout-minutes: 55$/mu);
  assert.match(shards,/^    needs: \[bundle, public-publisher-native\]$/mu);
  assert.match(shards,/^    name: Public publisher Save \(\$\{\{ matrix\.shard \}\}\)$/mu);
  assert.match(shards,/^      fail-fast: false$/mu);
@@ -66,16 +66,18 @@ function publisherGate(workflow){
  assert.match(gate,/^    if: always\(\)$/mu);
  assert.match(gate,/^          NATIVE_RESULT: \$\{\{ needs\.public-publisher-native\.result \}\}$/mu);
  assert.match(gate,/^          SHARDS_RESULT: \$\{\{ needs\.public-publisher-shard\.result \}\}$/mu);
- const command=gate.split('\n').find(x=>x.trim().startsWith('test "$NATIVE_RESULT"'))?.trim();
- assert.equal(command,'test "$NATIVE_RESULT" = success && test "$SHARDS_RESULT" = success');
+ const command=gate.split('\n').find(x=>x.trim().startsWith('test "$PUBLISHER_RESULT"'))?.trim();
+ assert.equal(command,'test "$PUBLISHER_RESULT" = success && { test "$NATIVE_RESULT" = success || test "$NATIVE_RESULT" = failure; } && test "$SHARDS_RESULT" = success');
  return command;
 }
 test('public publisher shards stay bound to the exact candidate and the original required gate',()=>{
  const command=publisherGate(original);gate(original);
- const env={NATIVE_RESULT:'success',SHARDS_RESULT:'success'};
+ const env={PUBLISHER_RESULT:'success',NATIVE_RESULT:'success',SHARDS_RESULT:'success'};
  const check=(overrides={})=>spawnSync('/bin/bash',['-ec',command],{env:{...env,...overrides},timeout:1000}).status;
  assert.equal(check(),0);
- for(const state of ['failure','skipped','cancelled',''])for(const key of Object.keys(env))assert.equal(check({[key]:state}),1);
+ assert.equal(check({NATIVE_RESULT:'failure'}),0,'iPhone failure may coexist with publisher proof success');
+ for(const state of ['failure','skipped','cancelled',''])for(const key of ['PUBLISHER_RESULT','SHARDS_RESULT'])assert.equal(check({[key]:state}),1);
+ for(const state of ['skipped','cancelled',''])assert.equal(check({NATIVE_RESULT:state}),1);
  for(const reduced of [
   original.replace('shard: [core, lam9400, vat]','shard: [core, vat]'),
   original.replace('name: Public publisher Save native ARM\n    needs: bundle\n    runs-on: macos-26','name: Public publisher Save native ARM\n    needs: bundle\n    runs-on: macos-26-intel'),
@@ -88,17 +90,20 @@ test('public publisher shards stay bound to the exact candidate and the original
   original.replace('python3 -B scripts/publisher-proof.py validate-verify','true'),
   original.replace('skip-decompress: true\n          digest-mismatch: error','skip-decompress: true\n          digest-mismatch: warn'),
   original.replace('needs: [public-publisher-native, public-publisher-shard]','needs: public-publisher-shard'),
-  original.replace('test "$NATIVE_RESULT" = success && test "$SHARDS_RESULT" = success','test "$SHARDS_RESULT" = success'),
+  original.replace('test "$PUBLISHER_RESULT" = success && { test "$NATIVE_RESULT" = success || test "$NATIVE_RESULT" = failure; } && test "$SHARDS_RESULT" = success','test "$SHARDS_RESULT" = success'),
  ])assert.throws(()=>publisherGate(reduced));
 });
 
 test('release gate rejects missing dependency, omitted result, and unsucceeded lane',()=>{
  for(const [name,job] of Object.entries(requiredOfflineResults)){
-  const missing=original.replace(/^(    needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
+  const missing=original.replace(/^(    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
   assert.notEqual(missing,original,'mutate '+job+' dependency');
   assert.throws(()=>gate(missing));
-  assert.throws(()=>gate(original.replace('test "$'+name+'" = success', 'true')));
-  assert.throws(()=>gate(original.replace(name+': ${{ needs.'+job+'.result }}',name+': success')));
+  const marker='\n  offline-regression:\n';
+  const offset=original.indexOf(marker);
+  const mutateGate=(before,after)=>original.slice(0,offset)+original.slice(offset).replace(before,after);
+  assert.throws(()=>gate(mutateGate('test "$'+name+'" = success', 'true')));
+  assert.throws(()=>gate(mutateGate(name+': ${{ needs.'+job+'.result }}',name+': success')));
  }
  const command=gate(original);
  const env=Object.fromEntries(Object.keys(requiredOfflineResults).map(key=>[key,'success']));

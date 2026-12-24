@@ -1,7 +1,8 @@
+import {PDFDocument} from 'pdf-lib';
 import {verifyDualBomWorkerRows} from './public-dual-bom-worker-proof.mjs';
 import {exactDualBomScopes} from './public-dual-bom-descriptor.mjs';
 import {sameTelOriginalResourceSubset} from './pdf-native-resource-witness.mjs';
-import {isVerifiedTelComposite,telCompositeBytes,telCompositeEdition,telCompositeScopes} from './public-tel-composite.mjs';
+import {isVerifiedTelComposite,telCompositeBytes,telCompositeEdition,telCompositeScopes,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {isVerifiedNativeContextualTarget} from './native-contextual-worker-proof.mjs';
 import {fenceDisplayScope,fenceJointDisplayScopes} from './display-neighbor-fence.mjs';
 // A display-oriented native replacement is staged locally only after typed
@@ -179,10 +180,10 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    // All display rows are embedded into one page resource/content owner;
    // each painter row has one canvas and immediate disposal. No new stream
    // for every four rows and no accumulation of duplicate whole PDFs.
-   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:visibleBytes,omissionSha:visibleSha,pageNumber,displayRotation,rows:display,signal,onStage:note});
+   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:visibleBytes,omissionSha:visibleSha,pageNumber,displayRotation,rows:display,signal,onStage:note,...(composite?{telCompositeTarget:compositeTarget}:{})});
    check();if(!painted)return null;
    visibleBytes=painted.visiblePdf;visibleSha=await hash(visibleBytes);check();
-   if(composite&&!await sameTelOriginalResourceSubset(await PDFDocument.load(visibleBytes,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'visible'))return null;check();visibleRows.push(...painted.rows);
+   if(composite&&!await sameTelOriginalResourceSubset(await PDFDocument.load(visibleBytes,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'visible')){note('visible-tel-resource-closure');return null;}check();visibleRows.push(...painted.rows);
   }
   note('search-layer');
   let final=visibleBytes,finalSha=visibleSha;
@@ -192,7 +193,7 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    final=await appendDisplayScopedPageCarriers({visiblePdf:final,visibleSha:finalSha,pageNumber,displayRotation,rows:visibleRows,signal});check();
    if(!final||final.length>32*1024*1024)return null;
    finalSha=await hash(final);check();
-   if(composite&&!await sameTelOriginalResourceSubset(await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'carrier'))return null;check();
+   if(composite&&!await sameTelOriginalResourceSubset(await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'carrier')){note('search-tel-resource-closure');return null;}check();
   }
   note('independent-reopen');
   const v=await readPage(open,visibleBytes,pageNumber,createCanvas,signal);check();const f=await readPage(open,final,pageNumber,createCanvas,signal);check();
@@ -228,9 +229,10 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    changes.push({scale,removed:removed[i],written,finalDelta});
   }
   if(signal?.aborted)return null;
+  const telFit=composite?visibleRows.map(r=>r.telFit):null;if(composite&&!exactTelCompositeFit(telFit))return null;
   const outputSha=await hash(final);check();
   if(composite&&(source.length!==sealed.length||!sealed.every((b,i)=>b===source[i])))return null;
-  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation,scopes,sha:outputSha,changes}};
+  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation,scopes,sha:outputSha,changes,...(telFit?{telFit}:{})}};
  }catch{return null;}
 }
 

@@ -1,3 +1,5 @@
+import {hasExactNativeBomLane} from './public-native-bom-lane-admission.mjs';
+import {dualBomEdition} from '../src/public-dual-bom-descriptor.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -38,4 +40,31 @@ test('Fo17 transitive worker and actual Ordinary/SOP test routes stay separately
  for(const f of ['public-fo17-compact-descriptor','pdf-native-fo17-partial-omission','pdf-native-fo17-compact-candidate'])assert.ok(build.includes('src/'+f+'.mjs'));
  assert.ok(workflow.includes('native-bom-foam17-ordinary, native-bom-foam17-sop'));
  assert.ok(workflow.indexOf('test/fo17-compact-native-candidate-fixture.mjs')>workflow.lastIndexOf('Prepare pinned Chromium, independent Poppler and Traditional Chinese font'));
+});
+
+
+test('actual browser startup admits one complete Fo17 canonical group and retains exact Fo11 pair',async()=>{
+ const source=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');
+ assert.ok(source.includes('need(isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17})'));
+ // The hosted old guard required two groups in both lanes; the exact
+ // public Fo17 edition has one complete group and two distinct rows.
+ assert.equal(catalog.some(g=>g.edition===fo17CompactEdition&&g.primaryGroups?.length===2),false);
+ assert.equal(hasExactNativeBomLane(catalog,fo17CompactEdition,{fo17:true}),true);
+ assert.equal(hasExactNativeBomLane(catalog,dualBomEdition),true);
+ assert.equal(hasExactNativeBomLane(catalog,fo17CompactEdition),false);
+ assert.equal(hasExactNativeBomLane(catalog,dualBomEdition,{fo17:true}),false);
+ assert.equal(hasExactNativeBomLane(catalog,'0'.repeat(64),{fo17:true}),false);
+ const mutations=[
+  g=>g.primaryGroups[0].rows.pop(),
+  g=>g.primaryGroups[0].rows.reverse(),
+  g=>g.primaryGroups[0].rows[0].targetSHA='0'.repeat(64),
+  g=>g.primaryGroups[0].rows[1].sourceSHA='0'.repeat(64),
+  g=>g.primaryGroups.push(g.primaryGroups[0])
+ ];
+ for(const mutate of mutations){
+  const copy=structuredClone(catalog),g=copy.find(x=>x.edition===fo17CompactEdition&&x.page===1);mutate(g);
+  assert.equal(hasExactNativeBomLane(copy,fo17CompactEdition,{fo17:true}),false);
+ }
+ const duplicate=structuredClone(catalog);duplicate.push(duplicate.find(x=>x.edition===fo17CompactEdition&&x.page===1));
+ assert.equal(hasExactNativeBomLane(duplicate,fo17CompactEdition,{fo17:true}),false);
 });
