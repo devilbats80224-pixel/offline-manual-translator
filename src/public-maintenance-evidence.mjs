@@ -3,7 +3,6 @@ export {naerEvidenceSource};
 
 const scope='semiconductor-plasma-etch';
 const table=new Map(naerEvidenceRows.map(([en,zh,row])=>[en,{en,zh,row,scope}]));
-const terms=/^(?:defect (?:reduction|density|analysis|detection|inspection|mapping|review|classification|count)|wafer (?:inspection|mapping|handling)|plasma (?:diagnostics?|instability)|vacuum seal)$/u;
 const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/[^a-z]+/gu,' ').trim();
 const hasTerm=(s,term)=>(' '+normalize(s)+' ').includes(' '+term+' ');
 const textileOrIndustrial=/\b(?:cast(?:ing)? steel|textile|ship hull|boiler|sew(?:ing)? machine|woodwork|leather)\b/iu;
@@ -19,7 +18,7 @@ const contextAt=(sections,page)=>{
 };
 export function naerMaintenanceTerm(en){
  const e=typeof en==='string'?table.get(en):null;
- return e&&terms.test(e.en)?e:null;
+ return e??null;
 }
 export function findMaintenanceEvidenceTerms(text,sections,page){
  if(typeof text!=='string'||text.length>720||!Array.isArray(sections)||!Number.isInteger(page)||page<1||page>sections.length||textileOrIndustrial.test(text))return [];
@@ -36,7 +35,24 @@ export function finishMaintenanceEvidence(row,links){
  if(!e||row.scope!==e.scope||row.row!==e.row||!links.some(l=>publicMaintenanceTitleProof(l.title,e.en)))return null;
  return e;
 }
+// Global glossary insertion is safe only when every occurrence has the
+// independently reviewed semiconductor role. A different local role makes
+// the document-wide lookup ineligible; citation history cannot override it.
+export function allCurrentTermOccurrences(sections,en,role){
+ if(!Array.isArray(sections)||typeof role!=='function')return false;
+ let matched=false;
+ for(const section of sections){
+  if(!Array.isArray(section?.units))return false;
+  const rows=section.units.map(u=>u?.text);
+  if(rows.some(t=>typeof t!=='string'))return false;
+  for(const t of rows){
+   if(!hasTerm(t,en))continue;
+   matched=true;
+   if(textileOrIndustrial.test(t)||!role(t))return false;
+  }
+ }
+ return matched;
+}
 export function scanMaintenanceApplies(sections,en){
- if(!Array.isArray(sections)||!naerMaintenanceTerm(en))return false;
- return sections.slice(0,100).some((s,i)=>(s?.units??[]).slice(0,120).some(u=>typeof u?.text==='string'&&hasTerm(u.text,en)&&!textileOrIndustrial.test(u.text)&&contextAt(sections,i+1)));
+ return Boolean(naerMaintenanceTerm(en))&&allCurrentTermOccurrences(sections,en,support);
 }

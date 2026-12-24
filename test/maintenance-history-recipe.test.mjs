@@ -101,8 +101,13 @@ test('invented semantic pair recipe is isolated and invalidated by each syntheti
  assert.notEqual(normal,synthetic);
  for(const path of ['src/semantic-contextual-review-contract.mjs','src/domain-candidate-admission.mjs','src/private-semantic-reading.mjs','src/public-synthetic-semantic-session.mjs','src/public-synthetic-semantic-config.mjs']){
   const changed={[path]:(await files(path))+'\n// synthetic test-only rewrite\n'};
-  assert.equal(await buildIdentity(false,changed),normal,path+' ordinary full');
-  assert.equal(await buildIdentity(true,changed),lite,path+' ordinary lite');
+  if(path==='src/domain-candidate-admission.mjs'){
+   assert.notEqual(await buildIdentity(false,changed),normal,path+' ordinary full');
+   assert.notEqual(await buildIdentity(true,changed),lite,path+' ordinary lite');
+  }else{
+   assert.equal(await buildIdentity(false,changed),normal,path+' ordinary full');
+   assert.equal(await buildIdentity(true,changed),lite,path+' ordinary lite');
+  }
   assert.notEqual(await buildIdentity(false,changed,true),synthetic,path+' synthetic full');
  }
 });
@@ -111,4 +116,15 @@ test('only a public technical target wording change invalidates actual full and 
  const file='src/public-technical-phrase-pack.json',current=await files(file),old=current.replace('MiraWIPE 高纖無塵布','MiraWIPE 舊擦拭布');
  assert.notEqual(current,old);
  for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[file]:old}),await buildIdentity(lite));
+});
+
+test('active source-sense policy and exact NAER allowlist invalidate both full and lite old reuse',async()=>{
+ const data='src/naer-approved-maintenance-evidence.json',rule='src/domain-source-sense.mjs';
+ for(const lite of [false,true]){
+  const current=await buildIdentity(lite);
+  const rows=await files(data),previous=rows.replace('缺陷分析','舊義');
+  assert.notEqual(previous,rows);
+  assert.notEqual(await buildIdentity(lite,{[data]:previous}),current);
+  assert.notEqual(await buildIdentity(lite,{[rule]:(await files(rule))+'\n// old domain policy'}),current);
+ }
 });

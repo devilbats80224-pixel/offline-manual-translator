@@ -334,7 +334,7 @@ try{
  try{await reviewedPool.close();}finally{setReviewedBrowserPool(null);}
 }
 
-// The same checked bundle must relay newly learned evidence to the visible preview.
+// The same checked bundle must keep late unapproved citations from changing the visible preview; approved role positives remain separately required.
 await import('./late-verified-term-browser.mjs');
 await import('./procedure-dimension-browser.mjs');
 

@@ -165,3 +165,12 @@ test('actual approved fallback inter-role Chinese order retains printed measurem
  assert.equal(await tryTargetRepair({...args,accept:()=>false,alternate:async()=>({text,issue:'public-sentence-draft'})}),draft);
  let live=true;assert.equal(await tryTargetRepair({...args,current:()=>live,alternate:async()=>{live=false;return {text,issue:'public-sentence-draft'};}}),draft);
 });
+
+test('fresh exact source-only image marker remains part of occurrence custody and cannot inherit old proof after owner drift',()=>{
+ const x=fresh();x.section.publicImageSourceReadings=[{i:0,owner:'a'.repeat(64),box:[1,2,3,4]}];
+ x.observations[0].placement='reading-only';
+ assert.equal(recordImageCoverage(x.doc,1,x.section,x.observations,x.options),true);
+ assert.equal(imageCoverage(x.doc,1,x.section,x.revision)[0].placement,'reading-only');
+ x.section.publicImageSourceReadings[0].owner='b'.repeat(64);
+ assert.equal(imageCoverage(x.doc,1,x.section,x.revision),null);
+});

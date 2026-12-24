@@ -1,3 +1,4 @@
+import {unrelatedDomainSenseIssues,isUnrelatedDomainSenseIssue} from './domain-source-sense.mjs';
 import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {sourceSlotBinding} from './private-reviewed-source-association.mjs';
 import {reviewedRasterAssociation,validReviewedRasterWords} from './private-reviewed-raster-association.mjs';
@@ -34,13 +35,14 @@ export function detectCorrectionScope(sections,profile){
  return modules.size===1?[...modules][0]:profile;
 }
 export const memoryKey='paperflow.private-corrections.v1';
-function check(item){
+function check(item,{retainInactiveSense=false}={}){
+ const quality=(source,target)=>translationIssues(source,target).filter(x=>!retainInactiveSense||!isUnrelatedDomainSenseIssue(x));
  const {scope,source,translation}=item??{};
  if(!scopes.has(scope)&&!docScope.test(scope)||typeof source!=='string'||source.length>1400||typeof translation!=='string'||translation.length>2200)
    throw Error('修正檔的文句或適用情境不符。');
  if(item?.association?.role==='rotated-raster'){
    const raster=reviewedRasterAssociation(item.association,scope);
-   if(!raster||!validReviewedRasterWords(source,translation)||translationIssues(source,translation).length)
+   if(!raster||!validReviewedRasterWords(source,translation)||quality(source,translation).length)
     throw Error('原圖位置、核對文句或保留資料不符。');
    return {scope,source,translation,association:raster};
  }
@@ -48,7 +50,7 @@ function check(item){
  if(item?.association!==undefined&&!association)throw Error('原文件欄位核對資料不符。');
  const original=association?source:normalize(source),zh=normalize(translation);
  if(association?.version!==2&&(original.match(/[A-Za-z]+/gu)??[]).length<4)throw Error('短詞請存術語詞庫；確切句子才收入修正記憶。');
- if(!/[\p{Script=Han}]/u.test(zh)||translationIssues(original,zh).length)throw Error('修正未通過數字、條件或動作核對，請先對照原文。');
+ if(!/[\p{Script=Han}]/u.test(zh)||quality(original,zh).length)throw Error('修正未通過數字、條件或動作核對，請先對照原文。');
  return {scope,source:original,translation:zh,...(association?{association}:{})};
 }
 const reviewedKey=x=>JSON.stringify(x.association?.role==='rotated-raster'
@@ -62,10 +64,10 @@ export function rememberCorrection(items,entry){
 }
 export function findCorrection(items,scope,source){
  const original=normalize(source);
- return items.find(x=>!x.association&&x.scope===scope&&x.source===original)?.translation??null;
+ return items.find(x=>!x.association&&x.scope===scope&&x.source===original&&!unrelatedDomainSenseIssues(x.source,x.translation).length)?.translation??null;
 }
 export function hasScopedCorrections(items,scope){
- return verifiedScope(scope)&&items.some(item=>item.scope===scope);
+ return verifiedScope(scope)&&items.some(item=>item.scope===scope&&!unrelatedDomainSenseIssues(item.source,item.translation).length);
 }
 export function findScopedCorrection(items,scope,source){
  return verifiedScope(scope)?findCorrection(items,scope,source):null;
@@ -74,21 +76,26 @@ export function isReviewedCorrection(items,scope,source,candidate){
  const exact=findScopedCorrection(items,scope,source);
  return typeof candidate==='string'&&exact!==null&&canonicalMiraWipeReading(source,exact)===canonicalMiraWipeReading(source,normalize(candidate));
 }
-export function mergeCorrections(local,incoming){
+function mergeCorrectionRows(local,incoming,{retainInactiveSense=false}={}){
  let list=[...local];
  for(const entry of incoming){
-   const item=check(entry);
-   const existing=item.association?list.some(x=>x.association&&reviewedKey(x)===reviewedKey(item)):
-   findCorrection(list,item.scope,item.source)!==null;
-  if(!existing)list=rememberCorrection(list,item);
+   const item=check(entry,{retainInactiveSense});
+   const existing=list.some(x=>Boolean(x.association)===Boolean(item.association)&&reviewedKey(x)===reviewedKey(item));
+   if(!existing){
+    if(list.length>=limit)throw Error('修正已達 500 筆，請先管理或另存修正檔。');
+    list=[...list,item];
+   }
  }
  return list;
 }
+export function mergeCorrections(local,incoming){return mergeCorrectionRows(local,incoming);}
 export function serializeCorrections(values){
- const all=values.map(check),items=all.filter(x=>!x.association),reviewedSlots=all.filter(x=>x.association);
+ // Existing inactive readings remain in exported historical bytes; they
+ // cannot be returned from an active lookup or admitted as a new correction.
+ const all=values.map(x=>check(x,{retainInactiveSense:true})),items=all.filter(x=>!x.association),reviewedSlots=all.filter(x=>x.association);
  return JSON.stringify({schema,items,...(reviewedSlots.length?{reviewedSlots}:{})},null,2);
 }
-export function readCorrections(json,{contextual='deny'}={}){
+export function readCorrections(json,{contextual='deny',retainInactiveSense=false}={}){
  if(typeof json!=='string'||json.length>2_000_000)throw Error('修正檔太大。');
  const m=JSON.parse(json);
  const slots=m.reviewedSlots===undefined?[]:m.reviewedSlots;
@@ -98,13 +105,12 @@ export function readCorrections(json,{contextual='deny'}={}){
  if(slots.some(x=>x.association?.version===2)&&!['trusted-local','transport-only'].includes(contextual))throw Error('整批原位譯文必須核對批次指紋後明確匯入。');
  const keys=slots.map(reviewedKey);
  if(new Set(keys).size!==keys.length)throw Error('修正檔包含重複原文件欄位。');
- return mergeCorrections([],m.items.concat(slots));
+ return mergeCorrectionRows([],m.items.concat(slots),{retainInactiveSense:contextual==='trusted-local'||retainInactiveSense===true&&contextual==='deny'});
 }
-
 export function correctionsMarkdown(items){
  const safe=t=>t.replace(/[&<>]/gu,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
  return '# 私有修正清單\n\n已確認 '+items.length+' 筆。此檔供查看；要讓另一台電腦套用，請匯入 JSON 修正檔。\n\n'+items.map((entry,i)=>{
-  const q=check(entry);
-  return '## '+(i+1)+' · '+scopeLabel(q.scope)+'\n\n原文：'+safe(q.source)+'\n\n繁中：'+safe(q.translation);
+  const q=check(entry,{retainInactiveSense:true});
+  return '## '+(i+1)+' · '+scopeLabel(q.scope)+(unrelatedDomainSenseIssues(q.source,q.translation).length?'（歷史詞義待覆核，未套用）':'')+'\n\n原文：'+safe(q.source)+'\n\n繁中：'+safe(q.translation);
  }).join('\n\n');
 }

@@ -1,4 +1,6 @@
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
+import {defaultTerms} from './glossary.mjs';
+import {domainCandidateIndex,guardDomainSenseDraft,approvedMechanicalTerm,withReviewedMechanicalTerms,admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
 import {readVerifiedMaintenanceLiteral} from './verified-maintenance-literals.mjs';
@@ -51,6 +53,7 @@ function formatTerm(original,terms) {
   return zh+'（'+original+'）';
 }
 export function tokens(text, terms) {
+  terms=domainCandidateIndex(terms);
   const needles = [...terms.keys()].sort((a,b)=>b.length-a.length).map(key=>
     /^[a-z]{1,10}\d[a-z0-9]*(?:[-._/][a-z0-9]+)*$/iu.test(key)
       ?'(?<![A-Za-z0-9][-._/])'+literal(key)+'(?![-._/][A-Za-z0-9])':literal(key));
@@ -384,8 +387,8 @@ function rpsWipeFigure(source,body,lines){
 
 export async function renderText(source,terms,call,options={}){
  const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options);
- if(reviewed)return {text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true};
- const result=await renderTextInternal(source,terms,call,options);
+ if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
+ const result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));
  if(result.untranslated)return result;
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
@@ -402,7 +405,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(etchCaption)return {text:etchCaption,caution:false,review:false,verifiedProcedure:true};
   const brandText=readApprovedBrandText(source);
   if(brandText!==null)return {text:brandText,caution:false,review:false};
-  terms=withApprovedDomainTerms(source,withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,terms))),nativePageLines);
+  terms=withReviewedMechanicalTerms(source,withApprovedDomainTerms(source,withApprovedBrandTerms(source,withEtchEquipmentTerms(source,contextualTerms(source,terms))),nativePageLines));
   // Isolated fragments on multi-column photographs must not fabricate a
   // coating identity, action, or dwell time from a neighboring caption.
   const fragment=source.trim();
@@ -568,7 +571,10 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const contextual=contextualDataRetryRequest(source,terms,spans);
   // Bind known equipment vocabulary before inference; never ask the
   // model to choose a generic dictionary sense for the protected phrase.
-  const lockedTerminology=spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms));
+  const scanLimit=readScanStepHeightContract(source);
+  // The already verified closed scan-step source has a deliberately marker-free
+  // first inference witness and independent exact deterministic recovery.
+  const lockedTerminology=spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
   const raw=await call(prompt);
@@ -585,7 +591,6 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   };
   const primaryIssues=whole===null?[failedDraftReason()]:translationIssues(source,whole,fromPage);
   if(contextual&&whole!==null&&!acceptsContextualDataRetry(contextual,whole))primaryIssues.push('data-intent-unverified');
-  const scanLimit=readScanStepHeightContract(source);
   if(scanLimit){
     const fixed=renderScanStepHeight(scanLimit);
     if(verifyCanonicalScanStepHeight(source,fixed)&&!translationIssues(source,fixed,fromPage).length){
@@ -682,6 +687,22 @@ export async function verifySavedProcedure(source,candidate,terms,options={}){
    const result=await renderText(source,terms,()=>{throw Error('Not a verified procedure');},options);
    return result.verifiedProcedure===true&&result.text===candidate;
  }catch{return false;}
+}
+// Reusable automatic memory has a stricter contract than document-local
+// rendering. Reprove with the bundled glossary, no source-neighbor evidence,
+// and no inference; arbitrary current/custom terms cannot certify themselves.
+export async function verifyAutomaticRelation(source,candidate,terms,options={}){
+ if(typeof source!=='string'||typeof candidate!=='string'||!options.documentScope||
+    !admitsDomainSentence(source,candidate)||translationIssues(source,candidate,true).length)return false;
+ const scope=options.documentScope,profile=scope.startsWith('litho:')?'litho':'fab';
+ const prove=async(map,ctx)=>{
+  let invoked=false;
+  try{
+   const r=await renderText(source,map,()=>{invoked=true;throw Error('Automatic relations cannot use inference');},ctx);
+   return !invoked&&r.verifiedProcedure===true&&!r.review&&!r.issue&&!r.untranslated&&!r.pageBoundRecovery&&r.text===candidate;
+  }catch{return false;}
+ };
+ return await prove(terms,options)&&await prove(parseGlossary(defaultTerms(profile)),{documentScope:scope});
 }
 // Fields often have one or two mixed-case words, so a prose length
 // threshold cannot identify them. Recognize reviewed field names and short

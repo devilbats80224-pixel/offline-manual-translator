@@ -65,7 +65,7 @@ try{
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(m){
-    const value=m.type==='prepare'?true:m.text==='Safety check'?'安全檢查':m.text;
+    const value=m.type==='prepare'?true:m.text==='Safety check'?'安全檢查':m.text==='Prepare the sample for inspection.'?'準備大學進行檢查。':m.text;
     queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value}}));
    }};
   };
@@ -94,6 +94,16 @@ try{
   .catch(cause=>{throw Error('the first finished PDF never wrote a verified reusable sentence',{cause});});
  const initial=await page.evaluate(readVetted,key);
  const original=JSON.parse(initial);assert.equal(original.rows[0].translation,target);
+ // The real app must not add automatic authority for model-only or ambiguous
+ // readings, even after the document finishes and durable storage is enabled.
+ if(!firstOnly){
+  await translate(await make('AMAT P5000 PE-CVD SOP','ambiguous UI operation',{phrase:'Press the Home button.'}),'AMAT');
+  assert.equal(await page.evaluate(readVetted,key),initial,'ambiguous source must not promote');
+  await translate(await make('AMAT P5000 PE-CVD SOP','wrong model-only sense',{phrase:'Prepare the sample for inspection.'}),'AMAT');
+  assert.equal(await page.evaluate(readVetted,key),initial,'model-only or unrelated meaning must not promote');
+  assert.doesNotMatch(await page.locator('#results').innerText(),/準備大學/u);
+ }
+
  assert.equal(initial.includes(source),false,'raw source sentence must not be stored');
  assert.equal(initial.includes('fixture.pdf'),false);
  await page.close();page=await c.newPage();

@@ -1,3 +1,4 @@
+import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 // Restrict the *candidate index* for reviewed ambiguous equipment/brand
 // families. These are positive source-to-sense bindings, not a blacklist
@@ -68,7 +69,7 @@ const mechanicalSynonyms=new Map([
  ['vacuum pump',/(?:真空幫浦|真空泵)/u],
 ]);
 export function admitsDomainSentence(source,translation){
- if(typeof translation!=='string'||!acceptsApprovedEtchText(source,translation)||!acceptsApprovedBrandText(source,translation))return false;
+ if(typeof translation!=='string'||unrelatedDomainSenseIssues(source,translation).length||!acceptsApprovedEtchText(source,translation)||!acceptsApprovedBrandText(source,translation))return false;
  const printedModel=readNativeDowntimeObjectiveModel(source);
  for(const hit of source.matchAll(mechanicalMatcher)){
   const [part]=hit,key=normalize(part),canonical=mechanicalPairs.get(key),alternate=mechanicalSynonyms.get(key);
@@ -84,6 +85,7 @@ export function admitsDomainSentence(source,translation){
  if(/\bchamber\s+process[- ]+gases\b/iu.test(source)&&!/(?:製程|製程用)[^。；]{0,8}氣體/u.test(translation))return false;
  return true;
 }
+export const excludedDomainCandidateKey=key=>typeof key==='string'&&/^(?:traction tools?|towing tools?|pulling tools?|university|universities|chamber process|lock chamber|seal chamber|deep etch|wafer die)$/u.test(normalize(key));
 export function admittedDomainCandidate(key,value){
  const term=normalize(key);
  const atom=approvedEtchEquipmentTerm(term)??approvedBrandTerm(term)??approvedMechanicalTerm(term);
@@ -92,7 +94,8 @@ export function admittedDomainCandidate(key,value){
  // Unrelated generic dictionary senses are not part of this equipment
  // domain index, even if an imported glossary includes them. A literal
  // source phrase remains readable by the ordinary draft path.
- if(/^(?:traction tools?|university|universities|chamber process|lock chamber|seal chamber|deep etch|wafer die)$/u.test(term))return null;
+ if(excludedDomainCandidateKey(term))return null;
+ if(unrelatedDomainSenseIssues(term,value).length)return null;
  if(!equipment.test(term)&&!brand.test(term))return value;
  // For a combined alias, the approved pair must match exactly; do not
  // silently assign a longer phrase a translation which loses its modifier.
@@ -111,7 +114,7 @@ export function domainCandidateIndex(input,{approved}={}){
  if(!changed)return input;
  if(input.identityBySku instanceof Map)Object.defineProperty(out,'identityBySku',{value:new Map([...input.identityBySku].filter(([k])=>out.has(k)))});
  for(const name of ['userKeys','canonicalConsumableKeys','conflicts']){
-  if(input[name] instanceof Set)Object.defineProperty(out,name,{value:new Set([...input[name]].filter(k=>out.has(k)||name==='conflicts'&&!equipment.test(k)&&!brand.test(k)))});
+  if(input[name] instanceof Set)Object.defineProperty(out,name,{value:new Set([...input[name]].filter(k=>out.has(k)||name==='conflicts'&&!excludedDomainCandidateKey(k)&&!equipment.test(k)&&!brand.test(k)))});
  }
  return out;
 }
@@ -142,4 +145,16 @@ export function readCustomApprovals(rows){
   if(customPairValid(key,value))out.set(key,value);
  }
  return out;
+}
+
+// An exact approved equipment/brand/compound can replace a rejected draft;
+// otherwise preserve the source for review, never retain the wrong sense.
+// Standalone approved shared glossary atoms only, not guessed sentence repairs.
+const sharedExactSense=new Map([['wafer','晶圓'],['wafers','晶圓'],['mirawipe','高纖無塵布'],['mirawipes','高纖無塵布']]);
+export function guardDomainSenseDraft(source,draft){
+ const issue=unrelatedDomainSenseIssues(source,draft?.text)[0];
+ if(!issue)return draft;
+ const fixed=approvedEtchEquipmentTerm(source.trim())??approvedBrandTerm(source.trim())??approvedMechanicalTerm(source.trim())??sharedExactSense.get(normalize(source));
+ const {privateReviewedSlot,publicTechnicalToken,pageBoundRecovery,...ordinary}=draft;
+ return {...ordinary,text:fixed??source,review:true,verifiedProcedure:false,untranslated:fixed===undefined||fixed===null,issue};
 }

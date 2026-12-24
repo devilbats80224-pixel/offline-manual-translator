@@ -26,14 +26,14 @@ test('the website searches and learns a public term without a click, then reopen
  assert.equal(sent.length,1);
  assert.deepEqual(learned,[[digest,sections]],'confirmed public terms must wake the unfinished translation, not only update the glossary');
  assert.equal(new URL(sent[0].url).searchParams.get('query.bibliographic'),text);
- assert.equal($( 'public-excerpt-status').textContent,'找到來源，已補進本機詞庫。');
+ assert.equal($( 'public-excerpt-status').textContent,'找到來源，已保存文獻線索；不自動核准譯法。');
  assert.ok(!mem.get(publicEvidenceKey).includes(text),'must not retain the raw public query in the glossary');
  const restarted=initPublicCatalog($);
  assert.equal(restarted.apply(new Map(),sections,digest).get('graphite electrode'),'石墨電極');
  await restarted.searchExcerpt({documentDigest:digest,sections,page:1,text});
  assert.equal(sent.length,1,'same confirmed research does not query again');
  $('public-catalog-clear').onclick();
- assert.equal(restarted.apply(new Map(),sections,digest).has('graphite electrode'),false);
+ assert.equal(restarted.apply(new Map(),sections,digest).get('graphite electrode'),'石墨電極','clearing references does not erase built-in reviewed technical terms');
  assert.equal(mem.has(publicEvidenceKey),false);
 });
 

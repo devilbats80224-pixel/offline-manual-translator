@@ -116,11 +116,15 @@ try{
  await expect.poll(async()=>JSON.parse(await page.evaluate(readVetted,'automatic')??'{}').rows
   ?.some(q=>q.translation.includes('所有機器人軸歸原點'))??false,{timeout:12000}).toBe(true);
  const stored=await page.evaluate(readVetted,'automatic');
+ const storedRows=JSON.parse(stored).rows;
+ assert.equal(storedRows.filter(r=>r.translation===target).length,1,'exact current reusable axis relation stored');
+ assert.equal(storedRows.some(r=>r.translation===outcome),false,'context-only Wiper reading does not gain cross-document authority');
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),legacyKey),null,'vetted rows must not be duplicated into legacy storage');
  assert.ok(stored&&!stored.includes(axis)&&!stored.includes('first-synthetic'));
  await page.close();page=await c.newPage();await page.goto(url,{timeout:55000});
  await load(second);await assertions();
- await expect(page.locator('#progress')).toHaveAttribute('data-auto-memory-hits',/^[1-9][0-9]*$/u);
+ await expect(page.locator('#progress')).toHaveAttribute('data-auto-memory-hits','1');
+ assert.equal(await page.evaluate(readVetted,'automatic'),stored,'exact same stored axis is reused without growing/replacing automatic memory');
  await imageReady('pdf-compare-stage',true);
  const preview=await verifyPixels('pdf-compare-before','pdf-compare-after');
  const [download]=await Promise.all([page.waitForEvent('download',{timeout:35000}),page.locator('#save').click()]);
@@ -137,7 +141,7 @@ try{
  await expect(page.locator('#results pre[data-side="translation"]')).toContainText('Press the Home button.');
  await expect(page.locator('#results small')).toContainText('有待校對');
  assert.equal(await page.evaluate(readVetted,'automatic'),stored,'foreign/ambiguous result cannot grow reusable memory');
- assert.deepEqual(await page.evaluate(()=>['paperflow.verified-public-catalog.v1','paperflow.accepted-public-vocabulary.v1'].map(k=>localStorage.getItem(k))),[null,null],
+ assert.deepEqual(await page.evaluate(()=>['paperflow.verified-public-catalog.v1','paperflow.accepted-public-vocabulary.v1','paperflow.public-reference-candidates.v1'].map(k=>localStorage.getItem(k))),[null,null,null],
   'a rejected source must not claim or write new glossary evidence');
  // Import an actual old workspace containing the two incorrectly approved
  // TEOS canonical strings under the foreign source. addOne must refresh

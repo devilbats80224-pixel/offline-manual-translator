@@ -161,7 +161,7 @@ function diagnosticsFor({empty,uncertainRows,sourceHeld,untranslated}){
 }
 function imageSectionBytes(section){
  if(!denseOwnDataArray(section?.lines)||!denseOwnDataArray(section?.result))return null;
- try{return JSON.stringify([section.label,section.lines,section.result,checkedImageReview(section.imageReview),section.labelBoxes??null,section.imageAnchor??null,section.verifiedWordmark??null,section.unresolved??null]);}
+ try{return JSON.stringify([section.label,section.lines,section.result,checkedImageReview(section.imageReview),section.labelBoxes??null,section.imageAnchor??null,section.verifiedWordmark??null,section.unresolved??null,section.publicImageSourceReadings??null]);}
  catch{return null;}
 }
 export function recordImageCoverage(doc,page,section,observations,{context,revision,diagnostics}={}){
