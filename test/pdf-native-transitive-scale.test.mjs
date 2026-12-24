@@ -214,8 +214,9 @@ test('high-width original readback batches use idle shared budget and retain exa
   const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode,scale:4,binding,createCanvas});
   assert.equal(Boolean(cap),!mismatch);
   assert.equal(peak,1);assert.equal(live,0);
-  const oldReadCalls=Math.ceil(H/32);assert.equal(oldReadCalls,13);assert.deepEqual(calls[0].map(r=>r[3]),[192,192,1]);assert.ok(calls[0].length<oldReadCalls,'original must use fewer than old 32-row capture calls');assert.equal(calls[0].reduce((n,r)=>n+r[3],0),H);
-  assert.ok(calls[0].every(r=>r[0]===0&&r[2]===W&&r[3]*W*4<=2*1024*1024));
+  const oldReadCalls=Math.ceil(H/32);assert.equal(oldReadCalls,13);assert.deepEqual(calls[0].map(r=>r[3]),[385]);assert.ok(calls[0].length<oldReadCalls,'original must use fewer than old 32-row capture calls');assert.equal(calls[0].reduce((n,r)=>n+r[3],0),H);
+  assert.ok(calls[0].every(r=>r[0]===0&&r[2]===W&&r[3]*W*4<=4*1024*1024));
+  for(const reads of calls.slice(1).filter(r=>r.length))assert.deepEqual(reads,[[0,0,W,H]],'every independent comparison reads the exact full height in one budgeted transfer');
   if(cap){
    for(const [i,reader] of cap.readers.entries())for(let y=0;y<H;y+=32){const rows=Math.min(32,H-y);assert.deepEqual(new Uint8ClampedArray(reader(0,y,W,rows)),set[i](0,y,W,rows));}
    const stats=cap.stats();assert.ok(stats.peak<=8*1024*1024&&stats.peakAppCanvases===1);cap.close();assert.equal(cap.stats().bytes,0);

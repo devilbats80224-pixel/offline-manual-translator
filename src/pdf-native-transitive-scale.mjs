@@ -68,8 +68,12 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
     if(signal?.aborted||closed)return false;
     let h=Math.min(readRows,height-y),release;
     const {bytes:held,limit}=budget.stats();
-    const available=Math.min(2*1024*1024,Math.floor((limit-held)/(i===0?2:1)));
-    const candidate=Math.min(512,Math.floor(available/(width*4*rows))*rows,height-y);
+    // At high scales each platform readback incurs a synchronous canvas
+    // transfer. Use up to half the unchanged 8 MiB archive budget in one
+    // exact read, retaining the original double-headroom rule for source
+    // archive writes. No extra canvas, eviction, or skipped pixels.
+    const available=Math.min(4*1024*1024,Math.floor((limit-held)/(i===0?2:1)));
+    const candidate=Math.min(1024,Math.floor(available/(width*4*rows))*rows,height-y);
     // No await/callback between the headroom observation and reserve.
     // Original archive.add can reserve at most one raw stripe per stripe,
     // totaling no more than the already reserved equal-sized allowance.
