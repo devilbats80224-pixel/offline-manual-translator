@@ -13,6 +13,12 @@ const sig=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const id=x=>typeof x==='string'&&/^[a-f0-9]{32}$/u.test(x);
 const png=b=>b instanceof Blob&&b.type==='image/png'&&b.size>0&&b.size<=32*1024*1024;
 const validRequest=r=>exact(r,['edition','nonce','id','mode','page'])&&r.edition===edition&&id(r.nonce)&&id(r.id)&&['full','page-focus'].includes(r.mode)&&r.page===1;
+// Both peers sign the same fixed field order only after the exact own-data
+// request shape is verified. Structured clone preserves insertion order but
+// field order is not part of the protocol's identity.
+const requestOf=(nonce,id,mode,page)=>({edition,nonce,id,mode,page});
+const canonicalRequest=r=>validRequest(r)?requestOf(r.nonce,r.id,r.mode,r.page):null;
+export function samePublicSyntheticRequest(a,b){const x=canonicalRequest(a),y=canonicalRequest(b);return !!x&&!!y&&equal(x,y);}
 export function publicSyntheticEnabled(){return config?.kind===protocol&&config.edition===edition&&['fab:document-','litho:document-'].some(p=>config.scope===p+edition)&&config.rawSHA==='324948017cf451f3c08ad8490f4647be590bfd470fba947199988bb08dd1c58c'&&config.batchSHA==='7fd65cc974fcd78325784d3557e5b020d7407aa7a051fd4b015fdde2c4842b1a'&&typeof config.raw==='string'&&config.raw.length<524288&&location.protocol==='http:'&&location.hostname==='127.0.0.1'&&!!location.port;}
 const termsShape=map=>{
  if(!(map instanceof Map)||!data(map,'userKeys')||!data(map,'canonicalConsumableKeys')||!(map.userKeys instanceof Set)||!(map.canonicalConsumableKeys instanceof Set))return null;
@@ -52,7 +58,7 @@ export const publicSyntheticCurrent=token=>{const s=snapshots.get(token);return 
 export const publicSyntheticProof=token=>publicSyntheticCurrent(token)?snapshots.get(token).proof:null;
 export const publicSyntheticRows=(token,section)=>{const s=snapshots.get(token);return s&&section===s.section&&bindingCurrent(s)?s.readings:null;};
 export const retirePublicSynthetic=token=>snapshots.delete(token);
-const intentDigest=(r,p)=>hash(JSON.stringify([protocol,r,p]));
+export const publicSyntheticIntentDigest=(r,p)=>{const request=canonicalRequest(r);return request?hash(JSON.stringify([protocol,request,p])):null;};
 const scopeDigest=(intent,p)=>hash(JSON.stringify([protocol,intent,p.rawSHA,p.batchSHA,p.sourceSHA,p.termsSHA,p.manualSHA]));
 const childPath=frame=>{try{return frame.location.origin===location.origin&&frame.location.pathname==='/offline-manual-translator/sop-full.html'&&new URLSearchParams(frame.location.search).get('syntheticSemantic')==='1';}catch{return false;}};
 export function openPublicSyntheticParent({token,job,frame,mode,selectedCurrent,confirm,emit,failed}){
@@ -65,9 +71,9 @@ export function openPublicSyntheticParent({token,job,frame,mode,selectedCurrent,
   if(stage!=='ready'||!live()||event.origin!==location.origin||event.source!==view||!exact(event.data,['type','nonce','mode'])||event.data.type!=='sop:public-synthetic-ready:v1'||event.data.mode!==mode||!id(event.data.nonce))return;
   stage='opening';window.removeEventListener('message',ready);
   try{
-   const request={edition,nonce:event.data.nonce,id:random(),mode,page:1},proof=publicSyntheticProof(token);
+   const request=requestOf(event.data.nonce,random(),mode,1),proof=publicSyntheticProof(token);
    if(!proof||confirm({mode,edition,batchSHA:proof.batchSHA,stage:'native-intent'})!==true||!live()){fail();return;}
-   const intent=await intentDigest(request,proof);if(!live()){fail();return;}
+   const intent=await publicSyntheticIntentDigest(request,proof);if(!live()){fail();return;}
    const channel=new MessageChannel();port=channel.port1;
    port.onmessage=async e=>{
     try{
@@ -97,16 +103,16 @@ export function openPublicSyntheticChild({mode,load,bind,render,activate,retire}
  function close(){ended=true;clearTimeout(timer);if(pending){clearTimeout(pending.timer);pending.resolve(false);pending=null;}window.removeEventListener('message',start);if(token)retirePublicSynthetic(token);port?.close();if(job)retire(job);}
  function start(event){
   if(accepted||!live()||!acceptedFullSopEnvelope(event,{parent:window.parent,origin:location.origin,nonce,localOnly:true,pageFocus:focus}))return;
-  accepted=true;window.removeEventListener('message',start);const d=event.data;port=event.ports[0];const request={edition,nonce,id:d.id,page:d.page,mode};
+  accepted=true;window.removeEventListener('message',start);const d=event.data;port=event.ports[0];const request=requestOf(nonce,d.id,mode,d.page);
   if(!validRequest(request)){close();return;}
   let intent,proof;
   port.onmessage=async e=>{
    try{
     const m=e.data;if(!live()){close();return;}
-    if(stage==='open'&&exact(m,['type','request','intent'])&&m.type==='sop:public-synthetic-intent:v1'&&equal(m.request,request)&&sig(m.intent)){
+    if(stage==='open'&&exact(m,['type','request','intent'])&&m.type==='sop:public-synthetic-intent:v1'&&samePublicSyntheticRequest(m.request,request)&&sig(m.intent)){
      stage='native';intent=m.intent;if(!await acceptedFullSopFile(d.file,{recoverHeader:focus})||!live()){close();return;}
      job=await load(d.file);token=job&&await bind(job);proof=publicSyntheticProof(token);
-     if(!proof||await intentDigest(request,proof)!==intent||!publicSyntheticCurrent(token)||!live()){close();return;}
+     if(!proof||await publicSyntheticIntentDigest(request,proof)!==intent||!publicSyntheticCurrent(token)||!live()){close();return;}
      stage='scope';port.postMessage({type:'sop:public-synthetic-proof:v1',intent,proof});return;
     }
     if(stage==='scope'&&exact(m,['type','intent','binding','raw'])&&m.type==='sop:public-synthetic-scope:v1'&&m.intent===intent&&m.raw===config.raw&&sig(m.binding)){

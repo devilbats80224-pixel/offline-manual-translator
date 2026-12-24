@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {test} from 'node:test';import {build} from 'esbuild';import {readFileSync} from 'node:fs';import {registerHooks} from 'node:module';
+import assert from 'node:assert/strict';import {test} from 'node:test';import {MessageChannel} from 'node:worker_threads';import {once} from 'node:events';import {build} from 'esbuild';import {readFileSync} from 'node:fs';import {registerHooks} from 'node:module';
 import {bytes,edition,examples,config} from './public-synthetic-semantic-fixture.mjs';
 import {publicSyntheticEnabled,createPublicSyntheticBinding} from '../src/public-synthetic-semantic-session.mjs';
 import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';import {parseGlossary} from '../src/core.mjs';import {defaultTerms} from '../src/glossary.mjs';
@@ -34,4 +34,35 @@ test('actual app child drag/drop handlers cannot introduce a second File; normal
   new Function('$','syntheticPublicChild','loading','addFiles',body)(()=>drop,child,false,()=>{intake++;});
   const e={preventDefault:()=>{prevent++;},dataTransfer:{files:[{}]}};handlers.dragover(e);assert.equal(drop.dataset.over==='true',!child);handlers.drop(e);assert.equal(intake,child?0:1);assert.equal(prevent,2);
  }
+});
+
+// Actual MessageChannel structured clone retains different property insertion
+// orders across the two peers. The old raw JSON equality rejected a valid
+// focus request before the child native proof; semantic identity must not.
+test('paired request order is canonical after exact own-data identity checks',async()=>{
+ const nonce='1'.repeat(32),id='2'.repeat(32),proof={sourceSHA:'3'.repeat(64)};
+ for(const mode of ['page-focus','full']){
+  const parent={edition,nonce,id,mode,page:1},child={edition,nonce,id,page:1,mode};
+  const {port1,port2}=new MessageChannel();
+  try{
+   const delivery=once(port1,'message');port2.postMessage(parent);const [received]=await delivery;
+   assert.notEqual(JSON.stringify(received),JSON.stringify(child),'pre-fix equality rejected this actual valid transferred message');
+   assert.equal(synthetic.samePublicSyntheticRequest(received,child),true);
+   assert.equal(await synthetic.publicSyntheticIntentDigest(received,proof),await synthetic.publicSyntheticIntentDigest(child,proof));
+   for(const changed of [{...received,id:'4'.repeat(32)},{...received,nonce:'5'.repeat(32)},{...received,mode:mode==='full'?'page-focus':'full'}]){
+    assert.equal(synthetic.samePublicSyntheticRequest(changed,child),false);
+    assert.notEqual(await synthetic.publicSyntheticIntentDigest(changed,proof),await synthetic.publicSyntheticIntentDigest(child,proof));
+   }
+   for(const malformed of [{...received,page:2},{...received,edition:'0'.repeat(64)},{...received,id:'bad'},{...received,extra:true}]){
+    assert.equal(synthetic.samePublicSyntheticRequest(malformed,child),false);assert.equal(synthetic.publicSyntheticIntentDigest(malformed,proof),null);
+   }
+   let reads=0;const accessor={...received};Object.defineProperty(accessor,'page',{enumerable:true,get(){reads++;return 1;}});
+   assert.equal(synthetic.samePublicSyntheticRequest(accessor,child),false);assert.equal(synthetic.publicSyntheticIntentDigest(accessor,proof),null);assert.equal(reads,0);
+  }finally{port1.close();port2.close();}
+ }
+ const source=readFileSync(new URL('../src/public-synthetic-semantic-session.mjs',import.meta.url),'utf8');
+ assert.match(source,/const request=requestOf\(event\.data\.nonce,random\(\),mode,1\)/u);
+ assert.match(source,/const request=requestOf\(nonce,d\.id,mode,d\.page\)/u);
+ assert.match(source,/samePublicSyntheticRequest\(m\.request,request\)&&sig\(m\.intent\)/u);
+ assert.equal([...source.matchAll(/await publicSyntheticIntentDigest\(request,proof\)/gu)].length,2);
 });
