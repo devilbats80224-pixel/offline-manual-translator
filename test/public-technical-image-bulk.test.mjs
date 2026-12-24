@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readPublicImageOcrObservations} from '../src/public-image-ocr-observations.mjs';
 import {publicImageReadingCatalog,publicImageReadingGroups,publicGraphicHeldRegions,publicImageProtectedContexts,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {bulkImageClaimsAt,graphicSourceUnknownAt,recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings,protectUnverifiedBulkImageLabels} from '../src/public-technical-image-bulk.mjs';
 import {reviewedImageOwnerClaims,publicTechnicalControlPaintBlocked,publicTechnicalImageClaim,publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
@@ -128,9 +129,9 @@ test('actual fresh single FOCUS can append after independent disjoint ELEV sourc
  // predetermined successful native proof witnesses; no application token mint.
  const readProof=(t,c)=>t===token&&(c===claim||c===other);
  const bulk=(await fs.readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
- const revalidated=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner',bulk+';return verifiedBulkSavedMarkers;')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,readProof);
+ const revalidated=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',bulk+';return verifiedBulkSavedMarkers;')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,readProof,readPublicImageOcrObservations);
  const single=(await fs.readFile(new URL('../src/public-technical-image.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/^export \{.*\} from .*;$/gmu,'').replace(/export /gu,'');
- const api=new Function('publicTechnicalImageClaim','publicTechnicalImageClaims','readVerifiedPublicImageOwner','verifiedBulkSavedMarkers',single+';return {recoverPublicTechnicalImageLabel,reconcilePublicTechnicalImageAfterFresh};')(publicTechnicalImageClaim,publicTechnicalImageClaims,readProof,revalidated);
+ const api=new Function('publicTechnicalImageClaim','publicTechnicalImageClaims','readVerifiedPublicImageOwner','verifiedBulkSavedMarkers','readPublicImageOcrObservations',single+';return {recoverPublicTechnicalImageLabel,reconcilePublicTechnicalImageAfterFresh};')(publicTechnicalImageClaim,publicTechnicalImageClaims,readProof,revalidated,readPublicImageOcrObservations);
  const recovery=api.recoverPublicTechnicalImageLabel(token,[{text:claim.source,box:claim.sourceReadingBox,figure:claim.anchor}],claim);
  assert.ok(recovery.matchedOriginal);
  const old={label:'PDF 第 5 頁 · 圖片辨識待校（1 段）',lines:[other.source],result:[other.target],unresolved:[false],review:true,caution:false,publicImageSourceReadings:[{i:0,owner:other.rgbaSHA,box:other.sourceReadingBox.slice()}],imageReview:{images:1,labels:1,uncertain:0,untranslated:0,unplaced:1}};
@@ -148,7 +149,7 @@ test('actual fresh single FOCUS can append after independent disjoint ELEV sourc
 test('actual overlapping reviewed PECVD groups remain all-or-none across fresh OCR and saved markers',async()=>{
  const fs=await import('node:fs/promises'),token={};let active=[];
  const code=(await fs.readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
- const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&active.includes(c));
+ const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&active.includes(c),readPublicImageOcrObservations);
  for(const [name,count] of [['p1-monitor',14],['p3-status-and-selector',9]]){
   const group=publicImageReadingCatalog.filter(c=>c.group===name),{edition,page,rotation}=group[0];
   assert.equal(group.length,count);active=group;
@@ -197,7 +198,7 @@ test('actual overlapping reviewed PECVD groups remain all-or-none across fresh O
 test('all exact PECVD 40 source readings including full status alias, menu and protected table context are atomic and reading-only',async()=>{
  const fs=await import('node:fs/promises'),token={};let excluded=null;
  const code=(await fs.readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
- const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c)&&c!==excluded);
+ const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c)&&c!==excluded,readPublicImageOcrObservations);
  const edition='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc';
  assert.equal(reviewedImageOwnerClaims(edition).length,40);
  for(const page of [1,2,3]){
@@ -233,7 +234,7 @@ test('every alpha claim must bind its own region and complete owner identity to 
 test('actual independently proven PECVD header source survives uniquely contained OCR spelling noise without learning or masking that observation',async()=>{
  const fs=await import('node:fs/promises'),token={};
  const code=(await fs.readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
- const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c));
+ const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c),readPublicImageOcrObservations);
  const edition='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc',page=3,group=publicImageReadingCatalog.filter(c=>c.edition===edition&&c.page===page&&c.group==='p3-status-and-selector'),claims=publicImageReadingCatalog.filter(c=>c.edition===edition&&c.page===page);
  // Exact actual original unchanged #226 OCR observation (ordinary, page3).
  const noise={text:'Susten Control Screen',box:[124.8,724,199.2,731.6],figure:[56.7,555.35,376.4,735.35],kind:'label',confidence:91};

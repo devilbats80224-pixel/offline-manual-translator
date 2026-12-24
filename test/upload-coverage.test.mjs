@@ -174,3 +174,19 @@ test('fresh exact source-only image marker remains part of occurrence custody an
  x.section.publicImageSourceReadings[0].owner='b'.repeat(64);
  assert.equal(imageCoverage(x.doc,1,x.section,x.revision),null);
 });
+
+test('typed OCR observation is unresolved reading-only and bound into fresh occurrence custody',()=>{
+ const x=fresh(),s=x.section;
+ s.result[1]=s.lines[1];s.unresolved=[false,true,false,false];
+ s.lines.push('另有 1 段圖中文字尚未譯出。');s.result.push('圖中文字尚未確認；已保留原圖。');
+ s.imageReview.untranslated=1;s.publicImageOcrObservations=[1];
+ x.observations[1]={ordinal:1,source:s.lines[1],target:s.lines[1],unresolved:true,ownerBound:false,placement:'reading-only'};
+ x.options.diagnostics.untranslated=1;
+ for(const bad of [{...x.observations[1],ownerBound:true},{...x.observations[1],placement:'candidate'},{...x.observations[1],unresolved:false}]){
+  assert.equal(recordImageCoverage(x.doc,1,s,[x.observations[0],bad],x.options),false);
+ }
+ assert.equal(recordImageCoverage(x.doc,1,s,x.observations,x.options),true);
+ assert.equal(imageCoverage(x.doc,1,s,x.revision)[1].state,'unresolved-target');
+ assert.equal(imageCoverage(x.doc,1,s,x.revision)[1].placement,'reading-only');
+ s.publicImageOcrObservations=[];assert.equal(imageCoverage(x.doc,1,s,x.revision),null);
+});

@@ -86,6 +86,7 @@ import {createSameHostNativeReproof} from './pdf-native-host-reproof.mjs';
 import {hostNativePhaseObserver} from './pdf-native-host-observation.mjs';
 
 import {resolveSourceConflictDraft,admitSourceConflictCandidate} from './source-conflict-reading.mjs';
+import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 function sourceConflictFor(source,catalog,terms){return catalogConflict(source,catalog)??scopedLexicalConflict(source,terms?.[lexicalResolutionKey]);}
 function conflictLookupKeys(catalog,terms){return new Set([...(catalog?.conflicts??[]),...(terms?.[lexicalResolutionKey]?.conflicts??[])]);}
 async function readPrintedConflict(source,catalog,terms,translate,context){
@@ -93,9 +94,11 @@ async function readPrintedConflict(source,catalog,terms,translate,context){
 }
 
 async function refreshConflictImageSection(section,localLines,catalog,terms,translate){
- const changed=new Set(),result=[],unresolved=new Set();
+ const changed=new Set(),result=[],unresolved=new Set(),observations=readPublicImageOcrObservations(section);
+ if(observations===null)throw Error('未確認圖字辨識觀察不符。');
  for(const [i,value] of section.result.entries()){
   const source=section.lines[i];
+  if(observations.includes(i)){result.push(source);continue;}
   if(typeof source==='string'&&sourceConflictFor(source,catalog,terms)){
    const draft=await readPrintedConflict(source,catalog,terms,translate,{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines??[])});
    result.push(draft.text);if(draft.text!==value||draft.untranslated)changed.add(i);if(draft.untranslated)unresolved.add(i);

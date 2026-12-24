@@ -1,3 +1,4 @@
+import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 // Per-upload local reading/output screen. Never a semantic or visual approval.
 // Source occurrence IDs are scoped to the exact live document and row ordinal.
 import {translationIssues} from './translation-quality.mjs';
@@ -161,7 +162,8 @@ function diagnosticsFor({empty,uncertainRows,sourceHeld,untranslated}){
 }
 function imageSectionBytes(section){
  if(!denseOwnDataArray(section?.lines)||!denseOwnDataArray(section?.result))return null;
- try{return JSON.stringify([section.label,section.lines,section.result,checkedImageReview(section.imageReview),section.labelBoxes??null,section.imageAnchor??null,section.verifiedWordmark??null,section.unresolved??null,section.publicImageSourceReadings??null]);}
+ const sourceObservations=readPublicImageOcrObservations(section);if(sourceObservations===null)return null;
+ try{return JSON.stringify([section.label,section.lines,section.result,checkedImageReview(section.imageReview),section.labelBoxes??null,section.imageAnchor??null,section.verifiedWordmark??null,section.unresolved??null,section.publicImageSourceReadings??null,sourceObservations]);}
  catch{return null;}
 }
 export function recordImageCoverage(doc,page,section,observations,{context,revision,diagnostics}={}){
@@ -175,6 +177,8 @@ export function recordImageCoverage(doc,page,section,observations,{context,revis
     section.lines.length!==observations.length+suffix.length||section.result.length!==section.lines.length||
     observations.some((r,i)=>!r||r.ordinal!==i||section.lines[i]!==r.source||section.result[i]!==r.target)||
     suffix.some(([source,target],i)=>section.lines[observations.length+i]!==source||section.result[observations.length+i]!==target))return false;
+ const sourceObservations=readPublicImageOcrObservations(section);
+ if(sourceObservations===null||sourceObservations.some(i=>observations[i]?.unresolved!==true||observations[i].ownerBound!==false||observations[i].placement!=='reading-only'))return false;
  const bytes=imageSectionBytes(section);if(bytes===null)return false;
  imageObservations.set(section,{context,bytes,observations:observations.map(r=>({...r}))});return true;
 }

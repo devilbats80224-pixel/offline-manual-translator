@@ -2,6 +2,7 @@
 // actual packaged native worker client; callers cannot authorize a candidate.
 import {publicImageReadingCatalog as catalog,publicImageReadingGroups as groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts} from './public-technical-image-reading-catalog.mjs';
 import {readVerifiedPublicImageOwner} from './reviewed-image-owner-worker-client.mjs';
+import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 const entryProofs=new WeakMap();
 const rectangle=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[2]>b[0]&&b[3]>b[1];
 const same=(a,b)=>rectangle(a)&&rectangle(b)&&a.every((v,i)=>Math.abs(v-b[i])<=1e-6);
@@ -92,7 +93,7 @@ function disjointSavedPlacement(group,i,markers,boxes){
   const {box,figure}=placements[0];
   return rectangle(box)&&rectangle(figure)&&box[0]>=figure[0]&&box[1]>=figure[1]&&box[2]<=figure[2]&&box[3]<=figure[3]&&!group.some(c=>overlap(box,c.sourceReadingBox));
 }
-function savedGroupStage(group,lines,result,flags,markers,boxes){
+function savedGroupStage(group,lines,result,flags,markers,boxes,observations){
  const validIndex=i=>Number.isSafeInteger(i)&&i>=0&&i<lines.length;
  const touches=b=>group.some(c=>overlap(b,c.sourceReadingBox));
  const insideMarkers=markers.filter(m=>touches(m.box)),insideBoxes=boxes.filter(b=>touches(b.box));
@@ -113,7 +114,7 @@ function savedGroupStage(group,lines,result,flags,markers,boxes){
   // The same source can occur elsewhere on a control panel; do not delete
   // that independently placed occurrence. An unplaced duplicate cannot be
   // silently accepted by either the restored or renderer-only path.
-  if(lines.some((source,n)=>sourceMatches(c,source)&&n!==i&&!disjointSavedPlacement(group,n,markers,boxes)))return null;
+  if(lines.some((source,n)=>sourceMatches(c,source)&&n!==i&&!observations.includes(n)&&!disjointSavedPlacement(group,n,markers,boxes)))return null;
   if(m&&!physical&&!boxes.some(b=>b.i===m.i))stage.push({c,i:m.i,retained:true,marker:m});
   else if(!m&&physical&&!markers.some(q=>q.i===physical.i))stage.push({c,i:physical.i,physical});
   else if(!m&&!physical)stage.push({c,i:null});
@@ -131,6 +132,7 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
  if(!claims.length&&!graphicSourceUnknownAt(edition,page))return section;
  if(!section||!Array.isArray(section.lines)||!Array.isArray(section.result)||section.lines.length!==section.result.length)return null;
  const lines=section.lines.slice(),result=section.result.slice(),flags=section.unresolved?.slice()??section.lines.map(()=>false);
+ const observations=readPublicImageOcrObservations(section);if(observations===null)return null;
  const oldMarkers=section.publicImageSourceReadings??[],oldBoxes=section.labelBoxes??[],markers=[],boxes=oldBoxes.slice();
  let held=0,added=0;
  const touched=new Set();
@@ -145,13 +147,13 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
   else markers.push(m);
  }
  for(const group of partition(claims)){
-  const stage=completeGroup(token,group,overridden)?savedGroupStage(group,lines,result,flags,oldMarkers,oldBoxes)??[]:[];
+  const stage=completeGroup(token,group,overridden)?savedGroupStage(group,lines,result,flags,oldMarkers,oldBoxes,observations)??[]:[];
   if(stage.length!==group.length||new Set(stage.filter(x=>x.i!==null).map(x=>x.i)).size!==stage.filter(x=>x.i!==null).length){
    held+=group.length;
    // An incomplete group or changed authority cannot keep a prior verified
    // marker live. Preserve source and prior snapshot outside this derived
    // section, but remove affected paint authority and show original text.
-   for(let i=0;i<lines.length;i++)if(group.some(c=>sourceMatches(c,lines[i]))&&!disjointSavedPlacement(group,i,oldMarkers,oldBoxes)){
+   for(let i=0;i<lines.length;i++)if(group.some(c=>sourceMatches(c,lines[i]))&&!observations.includes(i)&&!disjointSavedPlacement(group,i,oldMarkers,oldBoxes)){
     holdRow(i);
     for(let j=markers.length-1;j>=0;j--)if(markers[j].i===i)markers.splice(j,1);
    }
@@ -199,10 +201,11 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
 function verifiedBulkSavedMembers(token,section,edition,page,rotation,overridden){
  const markers=section?.publicImageSourceReadings??[],boxes=section?.labelBoxes??[];
  if(!Array.isArray(markers)||!Array.isArray(boxes)||!Array.isArray(section?.lines)||!Array.isArray(section?.result))return [];
+ const observations=readPublicImageOcrObservations(section);if(observations===null)return [];
  const approved=[];
  for(const group of partition(pageClaims(edition,page,rotation))){
   if(!completeGroup(token,group,overridden))continue;
-  const staged=savedGroupStage(group,section.lines,section.result,section.unresolved??section.lines.map(()=>false),markers,boxes);
+  const staged=savedGroupStage(group,section.lines,section.result,section.unresolved??section.lines.map(()=>false),markers,boxes,observations);
   if(staged?.every(x=>x.retained))approved.push(...staged);
  }
  return approved;

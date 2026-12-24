@@ -3,6 +3,7 @@
 // permission to paint a new image or to create a memory entry.
 import {publicTechnicalImageClaim,publicTechnicalImageClaims,hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim} from './public-technical-image-claim.mjs';
 import {readVerifiedPublicImageOwner} from './reviewed-image-owner-worker-client.mjs';
+import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 import {verifiedBulkSavedMarkers} from './public-technical-image-bulk.mjs';
 export {hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim} from './public-technical-image-claim.mjs';
 const entryProofs=new WeakMap();
@@ -35,7 +36,8 @@ export function publicTechnicalImageTarget(token,entry){
 export function revalidatePublicTechnicalImageSection(token,section,claim=publicTechnicalImageClaim){
  if(!trustedClaim(claim)||!readVerifiedPublicImageOwner(token,claim)||!section||!Array.isArray(section.lines)||!Array.isArray(section.result)||section.lines.length!==section.result.length)return null;
  const {source,target,sourceReadingBox:box}=claim;
- const hits=section.lines.flatMap((s,i)=>s===source?[i]:[]);
+ const observations=readPublicImageOcrObservations(section);if(observations===null)return null;
+ const hits=section.lines.flatMap((s,i)=>s===source&&!observations.includes(i)?[i]:[]);
  if(hits.length!==1)return null;
  const i=hits[0],markers=section.publicImageSourceReadings?.filter(m=>m.i===i)??[];
  if(markers.length===1&&markers[0].owner===claim.rgbaSHA&&same(markers[0].box,box)&&section.result[i]===target&&!section.unresolved?.[i]&&!section.labelBoxes?.some(b=>b.i===i))return section;
@@ -55,7 +57,8 @@ export function revalidatePublicTechnicalImageSection(token,section,claim=public
 export function reconcilePublicTechnicalImageAfterFresh(token,recovery,oldSection,claim=publicTechnicalImageClaim,overridden=()=>true){
  const {source,target,sourceReadingBox:box}=claim??{};
  if(!trustedClaim(claim)||!readVerifiedPublicImageOwner(token,claim)||!recovery?.matchedOriginal||entryProofs.get(recovery.entry)?.claim!==claim||publicTechnicalImageTarget(token,recovery.entry)!==target||!oldSection||!Array.isArray(oldSection.lines)||!Array.isArray(oldSection.result)||oldSection.lines.length!==oldSection.result.length)return null;
- const hits=oldSection.lines.flatMap((s,i)=>s===source?[i]:[]);
+ const observations=readPublicImageOcrObservations(oldSection);if(observations===null)return null;
+ const hits=oldSection.lines.flatMap((s,i)=>s===source&&!observations.includes(i)?[i]:[]);
  if(hits.length===0){
   const i=oldSection.lines.length;
   const previous=oldSection.publicImageSourceReadings??[];

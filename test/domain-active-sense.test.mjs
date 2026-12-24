@@ -84,8 +84,9 @@ test('actual saved OCR refresh holds only unsupported historical reading, repair
  const first=app.indexOf('async function refreshConflictImageSection('),last=app.indexOf('function documentMaintenanceFor(',first);
  const actual=app.slice(first,last);
  const {refreshApprovedDomainReading}=await import('../src/approved-domain-relations.mjs');
- const refresh=new Function('sourceConflictFor','readPrintedConflict','maintenanceContext','refreshApprovedDomainReading','guardDomainSenseDraft',actual+'\nreturn refreshConflictImageSection;')
-  (()=>false,()=>{throw Error('unexpected conflict route')},()=>false,refreshApprovedDomainReading,guardDomainSenseDraft);
+ const {readPublicImageOcrObservations}=await import('../src/public-image-ocr-observations.mjs');
+ const refresh=new Function('sourceConflictFor','readPrintedConflict','maintenanceContext','refreshApprovedDomainReading','guardDomainSenseDraft','readPublicImageOcrObservations',actual+'\nreturn refreshConflictImageSection;')
+  (()=>false,()=>{throw Error('unexpected conflict route')},()=>false,refreshApprovedDomainReading,guardDomainSenseDraft,readPublicImageOcrObservations);
  const box={i:2,box:[10,10,20,20],figure:[0,0,40,40]};
  const yale={lines:['Yale University Cleanroom','Wafer'],result:['牽引工具','晶圓'],labelBoxes:[{...box,i:0},{...box,i:1}],imageReview:{images:1,labels:2,uncertain:0,untranslated:0}};
  const refreshedYale=await refresh(yale,[],new Map(),new Map(),()=>{throw Error('no model for known correction')});

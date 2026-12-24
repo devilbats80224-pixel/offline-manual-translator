@@ -1,3 +1,4 @@
+import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 import {bulkImageClaimsAt,verifiedBulkSavedReadings} from './public-technical-image-bulk.mjs';
 import {hasPublicTechnicalImagePage,hasAnyPublicImageReadingPage,exactPublicTechnicalImageClaim,publicTechnicalControlPaintBlocked,compactControlAnnotationBoxes} from './public-technical-image-claim.mjs';
 import {readPublicTechnicalImageOwnerInFreshWorker,readVerifiedPublicImageOwner,readVerifiedCompactBackdrop} from './reviewed-image-owner-worker-client.mjs';
@@ -1401,9 +1402,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // Exact reviewed control reading: separate from ordinary OCR paint
         // admission and never a new memory or native procedure authority.
         if(exactControl?.regionPixels&&notes?.publicImageSourceReadings?.length){
-          const c=exactControl,markers=notes.publicImageSourceReadings;
+          const c=exactControl,markers=notes.publicImageSourceReadings,sourceObservations=notes.publicImageOcrObservations;
+          const observationBytes=JSON.stringify(readPublicImageOcrObservations(notes));
           const marker=markers.find(m=>m.owner===c.rgbaSHA&&Array.isArray(m.box)&&m.box.length===4&&m.box.every((v,i)=>v===c.sourceReadingBox[i])&&notes.lines[m.i]===c.source&&notes.result[m.i]===c.target);
-          const currentMarker=()=>!!marker&&notes.publicImageSourceReadings===markers&&markers.filter(m=>m.owner===c.rgbaSHA).length===1&&markers.includes(marker)&&notes.lines[marker.i]===c.source&&notes.result[marker.i]===c.target&&!notes.unresolved?.[marker.i]&&marker.owner===c.rgbaSHA&&marker.box?.length===4&&marker.box.every((v,i)=>v===c.sourceReadingBox[i])&&!(notes.labelBoxes??[]).some(b=>b.i===marker.i)&&!artwork.stopped();
+          const currentMarker=()=>!!marker&&observationBytes!=='null'&&notes.publicImageOcrObservations===sourceObservations&&JSON.stringify(readPublicImageOcrObservations(notes))===observationBytes&&notes.publicImageSourceReadings===markers&&markers.filter(m=>m.owner===c.rgbaSHA).length===1&&markers.includes(marker)&&notes.lines[marker.i]===c.source&&notes.result[marker.i]===c.target&&!notes.unresolved?.[marker.i]&&marker.owner===c.rgbaSHA&&marker.box?.length===4&&marker.box.every((v,i)=>v===c.sourceReadingBox[i])&&!(notes.labelBoxes??[]).some(b=>b.i===marker.i)&&!artwork.stopped();
           let compactPainted=false;
           if(currentMarker()&&c.compactPaint){
             const cp=c.compactPaint,token=await preparePublicTechnicalImageSource(s.p,{signal:artworkControl.signal,shouldStop:()=>!currentMarker()});
@@ -1453,8 +1455,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
         }
         if(notes?.publicImageSourceReadings?.length&&bulkImageClaimsAt(exactEdition,s.p,originalPage.rotate??0).length){
-          const markers=notes.publicImageSourceReadings,receipt=JSON.stringify([notes.lines,notes.result,notes.unresolved,notes.labelBoxes,markers]);
-          const live=()=>notes.publicImageSourceReadings===markers&&JSON.stringify([notes.lines,notes.result,notes.unresolved,notes.labelBoxes,markers])===receipt&&!artwork.stopped();
+          const markers=notes.publicImageSourceReadings,sourceObservations=notes.publicImageOcrObservations,receipt=JSON.stringify([notes.lines,notes.result,notes.unresolved,notes.labelBoxes,markers,readPublicImageOcrObservations(notes)]);
+          const live=()=>notes.publicImageSourceReadings===markers&&notes.publicImageOcrObservations===sourceObservations&&readPublicImageOcrObservations(notes)!==null&&JSON.stringify([notes.lines,notes.result,notes.unresolved,notes.labelBoxes,markers,readPublicImageOcrObservations(notes)])===receipt&&!artwork.stopped();
           const token=await preparePublicTechnicalImageSource(s.p,{signal:artworkControl.signal,shouldStop:()=>!live()});
           if(live())for(const record of verifiedBulkSavedReadings(token,notes,exactEdition,s.p,originalPage.rotate??0)){
             overflow.push(record);layout.push(record);
