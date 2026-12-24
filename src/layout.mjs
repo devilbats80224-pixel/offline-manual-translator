@@ -4,6 +4,7 @@ import {hasPublicTechnicalImagePage,hasAnyPublicImageReadingPage,exactPublicTech
 import {readPublicTechnicalImageOwnerInFreshWorker,readVerifiedPublicImageOwner,readVerifiedCompactBackdrop} from './reviewed-image-owner-worker-client.mjs';
 import {readReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
+import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from './public-reconstructed-body-reading.mjs';
 import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame} from './native-artwork-source.mjs';
 import {verifyDisplayNativeAfterPaint} from './pdf-native-display-replacement.mjs';
 import {renderText,parseGlossary} from './core.mjs';
@@ -267,6 +268,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
   const pd=await task.promise;
   const missing=[],sections=[],illustratedPages=[],publicFigurePages=[],sourcePages=[],imageGeometry=new Map(),graphicInventory=new Map();
+  const reconstructedBodyProofs=new Map();
   const recognizePublic=identify&&canIdentifyReviewedPdf(pd.numPages);
   try {
     if(pd.numPages>400)throw Error('PDF 超過 400 頁，請先分冊。');
@@ -276,6 +278,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const raw=await pg.getTextContent();
       if(recognizePublic)sourcePages.push(normalizeSourcePage({view:pg.view,rotate:pg.rotate,items:raw.items}));
       const extracted=await extractNativePdfPageText({pg,raw,view,p,OPS:pdfjs.OPS}),section=extracted.section;
+      if(digest&&publicReconstructedBodyPages.some(q=>q.page===p&&q.pageCount===pd.numPages&&q.rotation===view.rotation&&q.rawCount===raw.items.length)){
+        const edition=await digest;
+        if(publicReconstructedBodyPages.some(q=>q.edition===edition&&q.page===p)){
+          const token=await preparePublicReconstructedBodyReading({source:new Uint8Array(documentBuffer),edition,pageCount:pd.numPages,raw,section});
+          if(token)reconstructedBodyProofs.set(p,{edition,section,token});
+        }
+      }
       for(const unit of section.units){const put=unit.put.bind(unit);unit.put=v=>{clearReviewedContextualNative(unit);put(v);};}
       let operatorList=extracted.operatorList;
       if(!raw.items.some(x=>x.str?.trim()))missing.push(p);
@@ -697,7 +706,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   };
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
   const inventoryEdition=digest?await digest:null;
-  return {sections,publicManual,publicFigurePages,graphicInventoryAt(p){return (this.fileDigest??null)===inventoryEdition&&this.sections===sections?currentGraphicInventory(graphicInventory.get(p),sections[p-1]):undefined;},rasterAt:p=>imageGeometry.get(p)?.raster,prepareReviewedRotatedRasterSlot,preparePublicTechnicalImageSource,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,prepareReadyNativeSave,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；未能驗證的位置、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
+  return {sections,publicManual,publicFigurePages,publicReconstructedBodyReadingAt(p){const x=reconstructedBodyProofs.get(p);return x&&this.fileDigest===x.edition&&this.sections===sections&&sections[p-1]===x.section?readPublicReconstructedBodyReading(x.token):null;},graphicInventoryAt(p){return (this.fileDigest??null)===inventoryEdition&&this.sections===sections?currentGraphicInventory(graphicInventory.get(p),sections[p-1]):undefined;},rasterAt:p=>imageGeometry.get(p)?.raster,prepareReviewedRotatedRasterSlot,preparePublicTechnicalImageSource,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,prepareReadyNativeSave,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；未能驗證的位置、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
     const artwork=createOptionalPdfArtworkWait(artworkControl);
     const editionHex=await digest;
     const exactEdition=typeof editionHex==='string'&&/^[a-f0-9]{64}$/.test(editionHex)?editionHex:null;

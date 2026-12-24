@@ -16,6 +16,10 @@ import {verifiedPublicSource} from '../src/verified-public-query.mjs';
 import {resolveScopedLexicalTerms,scopedLexicalConflict} from '../src/scoped-lexical-resolution.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,publicTechnicalPhraseForSource,publicTechnicalPhraseStats} from '../src/public-technical-phrases.mjs';
 import pack from '../src/public-technical-phrase-pack.json' with {type:'json'};
+import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
+import reconstructedCatalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
+import {translationIssues} from '../src/translation-quality.mjs';
+import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 import {publicTechnicalImageClaim,publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
 import {publicImageReadingCatalog} from '../src/public-technical-image-reading-catalog.mjs';
 import {createCanvas} from '@napi-rs/canvas';
@@ -28,9 +32,9 @@ const manifest=await readFile(path.join(root,'manifest.json'));
 assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed public originals required');
 const registry=JSON.parse(manifest).rows;
 const fixtures=await realpath(path.join(root,'fixtures'));
-let positions=0,groups=0,negatives=0,model=0;
+let positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0;
 const provider=()=>{model++;throw Error('unexpected provider');};
-for(const edition of [...new Set(pack.map(g=>g.edition))]){
+for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstructedBodyPages.map(g=>g.edition)])]){
  const m=registry.find(r=>r.sha256===edition),g=pack.filter(p=>p.edition===edition);
  assert.ok(m&&/^[a-z0-9-]+$/.test(m.id));
  const p=path.join(fixtures,m.id+'.pdf');assert.equal(await realpath(p),p);
@@ -68,12 +72,66 @@ for(const edition of [...new Set(pack.map(g=>g.edition))]){
    for(const r of bom.rows)assert.equal(publicTechnicalPhraseReading(overridden,s.units[r.index]),null);
    negatives+=bom.rows.length*2;
   }
-  for(const page of [...new Set(g.map(x=>x.page))]){
+  const sourceProofPages=publicReconstructedBodyPages.filter(x=>x.edition===edition).map(x=>x.page);
+  for(const page of [...new Set([...g.map(x=>x.page),...sourceProofPages])]){
    const pg=await pdf.getPage(page);
    try{
-    const s=loaded.get(page)??(await extractNativePdfPageText({pg,raw:await pg.getTextContent(),view:pg.getViewport({scale:1}),p:page,OPS})).section;
+    const raw=loaded.has(page)&&!sourceProofPages.includes(page)?null:await pg.getTextContent();
+    const s=loaded.get(page)??(await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS})).section;
     doc.sections[page-1]=s;
-    const groupsHere=g.filter(q=>q.page===page),token=await preparePublicTechnicalPhrasePage(doc,s);
+    if(sourceProofPages.includes(page)){
+     const args={source:new Uint8Array(bytes),edition,pageCount:pdf.numPages,raw,section:s};
+     const token=await preparePublicReconstructedBodyReading(args),proof=readPublicReconstructedBodyReading(token);
+     assert.ok(proof,'exact source-only reconstruction');
+     assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
+     for(const row of proof.readings){assert.equal(H(row.source),row.sourceSHA);if(row.target!==null)assert.equal(H(row.target),row.targetSHA);else assert.match(row.retainTargetSHA,/^[a-f0-9]{64}$/);}
+     reconstructedAffected+=proof.affected;reconstructedMembers+=proof.readings.length;
+     const atomic=proof.readings.find(r=>r.sourceSHA==='61bb1bffde83ddbc7f4fb47f9454fa002b26f827a5c458801153514469447bb2');
+     if(atomic){
+      assert.equal(proof.readings.length,1);assert.equal(proof.affectedRows.length,3);
+      assert.equal(atomic.targetSHA,'7f36a6dcaacc8a291669d5c65ee0e416f38e673fea0909a6e13a355d3f2ccec9');assert.doesNotMatch(atomic.target,/金屬拉鏈/u);
+      for(const {index} of proof.affectedRows){const u=s.units[index],old=u.orig;u.orig='foreign';assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);u.orig=old;negatives+=2;}
+     }
+     const numericBOM=['055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39','da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'].includes(edition)&&page===1;
+     if(numericBOM){
+      const numbers=x=>x.normalize('NFKC').match(/[-+−]?\d+(?:[.,]\d+)*/gu)?.map(v=>v.replace('−','-'))??[];
+      for(const r of proof.readings){assert.deepEqual(numbers(r.source),numbers(r.target));assert.deepEqual(translationIssues(r.source,r.target,true),[]);assert.equal(guardDomainSenseDraft(r.source,{text:r.target}).issue??null,null);}
+      // Every affected physical row, including left quantity and right
+      // description/continuation, is independently integral to the group.
+      for(const {index} of proof.affectedRows){
+       const u=s.units[index],text=u.text,orig=u.orig;u.text=u.orig='999 '+orig;
+       assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);u.text=text;u.orig=orig;negatives+=2;
+      }
+      const a=proof.affectedRows[0].index,b=proof.affectedRows[1]?.index??Math.max(0,a-1);
+      [s.units[a],s.units[b]]=[s.units[b],s.units[a]];assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);[s.units[a],s.units[b]]=[s.units[b],s.units[a]];negatives+=2;
+      const changed=new Uint8Array(bytes);changed[0]^=1;assert.equal(await preparePublicReconstructedBodyReading({...args,source:changed}),null);negatives++;
+      // Test exact existing digest verifier with a deliberately changed
+      // target under the original pinned hash. This is not an admission API.
+      const altered=JSON.parse(JSON.stringify(reconstructedCatalog)),alteredGroup=altered.find(q=>q.edition===edition&&q.page===page);alteredGroup.members[0].target+=' 999';
+      const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import catalog .*;$/mu,'').replace(/export /gu,'');
+      const bad=new Function('catalog',exactCode+';return preparePublicReconstructedBodyReading;')(altered);
+      assert.equal(await bad(args),null);negatives++;
+     }
+     const x=raw.items[0].transform,old=x[4];x[4]+=.0001;
+     assert.equal(readPublicReconstructedBodyReading(token),null);x[4]=old;negatives++;
+     const pending=preparePublicReconstructedBodyReading(args);x[4]+=.001;assert.equal(await pending,null);x[4]=old;negatives++;
+     assert.equal(await preparePublicReconstructedBodyReading({...args,edition:'0'.repeat(64)}),null);negatives++;
+     // New exact source-context cases: correction of extracted ligature/
+     // raised glyph, adjacent action context, and an explicitly incomplete
+     // safety sentence may not admit a fabricated live source or edition.
+     const newContext=['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7','c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe','9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac','fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899'].includes(edition);
+     if(newContext){
+      const item=raw.items.find(q=>q.str.includes('�'))??raw.items.find(q=>q.str==='o')??raw.items.find(q=>q.str.trim());
+      const original=item.str;item.str=original.includes('�')?original.replace('�','x'):original+'x';
+      assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);item.str=original;negatives+=2;
+      const adjacent=s.units.find((_,i)=>!proof.affectedRows.some(r=>r.index===i)),beforeText=adjacent.text,beforeOrig=adjacent.orig;
+      adjacent.text=adjacent.orig='Foreign adjacent source';assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);adjacent.text=beforeText;adjacent.orig=beforeOrig;negatives+=2;
+      const changed=new Uint8Array(bytes);changed[0]^=1;assert.equal(await preparePublicReconstructedBodyReading({...args,source:changed}),null);negatives++;
+      assert.ok(readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args)),'exact context restored');
+     }
+    }
+    const groupsHere=g.filter(q=>q.page===page);if(!groupsHere.length)continue;
+    const token=await preparePublicTechnicalPhrasePage(doc,s);
     assert.ok(token,'actual exact native source group proof');
     const context={documentDigest:edition,sourcePage:page,nativePageLines:s.units.map(u=>u.text),publicTechnicalToken:token};
     for(const group of groupsHere){
@@ -120,7 +178,7 @@ for(const edition of [...new Set(allImageClaims.map(c=>c.edition))]){
  const corrupted=new Uint8Array(imageBytes);corrupted[100]^=1;
  assert.deepEqual(await readCanonicalReviewedImageOwnerBatch({source:corrupted,edition,open,OPS}),[]);negatives++;
 }
-assert.equal(canonicalImageOwners,68);
+assert.equal(canonicalImageOwners,69);
 let compositedImageOwners=0;
 for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))]){
  const file=registry.find(r=>r.sha256===edition),imageBytes=new Uint8Array(await readFile(path.join(fixtures,file.id+'.pdf'))),expected=publicCompositedSourceClaims.filter(c=>c.edition===edition);
@@ -133,5 +191,5 @@ for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))
  assert.deepEqual(await readCanonicalReviewedCompositedBatch({source:imageBytes,edition,open,OPS,createCanvas:driftCanvas}),[]);assert.ok(canvasCalls>0);negatives++;
  compositedImageOwners+=p.length;
 }
-assert.equal(compositedImageOwners,6);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
-console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));
+assert.equal(compositedImageOwners,6);assert.equal(reconstructedAffected,44);assert.equal(reconstructedMembers,39);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
+console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));

@@ -10,8 +10,8 @@ import {publicCompositedSourceGroups} from '../src/public-composited-source-clai
 import {holdPublicTechnicalImageSection} from '../src/public-technical-image.mjs';
 import {readReceipt,makeWorkspace,readWorkspace} from '../src/workspace.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-test('exact independent 70 selected readings, thirteen complete groups, two unknown only and no bulk paint admission',()=>{
- assert.equal(publicImageReadingCatalog.length,70);assert.equal(new Set(publicImageReadingCatalog.map(c=>c.document)).size,10);
+test('exact independent 71 selected readings, thirteen complete groups, two unknown only and no bulk paint admission',()=>{
+ assert.equal(publicImageReadingCatalog.length,71);assert.equal(new Set(publicImageReadingCatalog.map(c=>c.document)).size,10);
  assert.deepEqual(publicImageReadingGroups,{'uic-form-fields':4,'yale-stylus-safety-diagram':5,'fo22-package':1,'p3-status-and-selector':9,'p1-monitor':14,'fo33-concentration':1,'pecvd-control-status':6,'pecvd-atomic-table':5,'pecvd-full-menu':6,'yale-scan-composited':2,'oxs-lockout-composited':1,'oxs-package-composited':2,'teos-hotbox-strips':1});
  assert.equal(publicGraphicSourceUnknown.reduce((n,x)=>n+x[2],0),2);assert.equal(publicGraphicHeldRegions.length,2);
  for(const c of publicImageReadingCatalog){
@@ -196,12 +196,12 @@ test('actual overlapping reviewed PECVD groups remain all-or-none across fresh O
  }
 });
 
-test('all exact PECVD 40 source readings including full status alias, menu and protected table context are atomic and reading-only',async()=>{
+test('all exact PECVD 41 source readings including full status alias, menu and protected table context are atomic and reading-only',async()=>{
  const fs=await import('node:fs/promises'),token={};let excluded=null;
  const code=(await fs.readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
  const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c)&&c!==excluded,readPublicImageOcrObservations);
  const edition='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc';
- assert.equal(reviewedImageOwnerClaims(edition).length,40);
+ assert.equal(reviewedImageOwnerClaims(edition).length,41);
  for(const page of [1,2,3]){
   const group=publicImageReadingCatalog.filter(c=>c.edition===edition&&c.page===page),labels=group.map(c=>({text:c.sourceAliases?.[0]?.source??c.source,box:(c.sourceAliases?.[0]?.box??c.sourceReadingBox).slice(),figure:c.anchor.slice(),kind:'label',confidence:99}));
   const recovery=api.recoverBulkPublicImageReadings(token,labels,edition,page,0);assert.equal(recovery.held,0);assert.equal(recovery.entries.length,group.length);
@@ -305,4 +305,37 @@ test('actual bounded Yale diagram and PECVD monitor OCR inputs retain every non-
   for(const x of retained){const original=input.find(y=>y.text===x.text);assert.ok(original);assert.deepEqual(x.box,original.box);assert.deepEqual(x.figure,original.figure);assert.ok(x.bulkImageSourceHeld&&x.readingOnly);assert.equal(api.bulkPublicImageReading(token,x),null);}
   if(document==='yale-kla-p7'){assert.ok(retained.some(x=>x.text==='440 pm (17 mil for |'));assert.ok(r.entries.some(x=>x.text.includes('440 µm (17 mil)')));}
  }
+});
+
+test('exact PECVD p2 Lot is one owner-bound reading with existing menu context, never generic paint or learned text',async()=>{
+ const {exactReviewedImageOwnerClaim}=await import('../src/reviewed-image-owner-canonical.mjs');
+ const {reviewedImageOwnerClaimLimit}=await import('../src/public-technical-image-claim.mjs');
+ const edition='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc',page=2,rotation=0;
+ const claims=bulkImageClaimsAt(edition,page,rotation),lot=claims.find(c=>c.source==='Lot'),menu=claims.filter(c=>c.group==='pecvd-full-menu');
+ assert.ok(lot,'exact visible Lot source claim');assert.equal(menu.length,6);assert.equal(claims.length,7);
+ assert.equal(lot.target,'批次（Lot）');assert.equal(lot.sourceSHA,'23ea1b1beb5529f4f4cbe47df67ef01587f29229a112e020eff530d5033fbcff');
+ assert.equal(lot.targetSHA,'8159b9a46aa45f7671256af36b11e32223ebfb8e6222261b06c1691fbd7ec836');
+ assert.equal(lot.operatorIndex,11);assert.equal(lot.rgbaSHA,'b4cf24b10937c5ef6e297ff5b91fa9862cd83c40599e71e8cda407b06865c4a5');
+ assert.deepEqual(lot.regionPixels,[25,1012,104,1049]);assert.equal(lot.regionRGBAsha,'9ef490a233edf3a5b6293220e2f044b24be77e144ce6156df4c41c659024c4da');
+ assert.deepEqual(lot.contextProof,menu[0].contextProof);assert.ok(menu.every(c=>c.rgbaSHA===lot.rgbaSHA&&c.operatorIndex===lot.operatorIndex&&(Math.min(c.sourceReadingBox[2],lot.sourceReadingBox[2])<=Math.max(c.sourceReadingBox[0],lot.sourceReadingBox[0])||Math.min(c.sourceReadingBox[3],lot.sourceReadingBox[3])<=Math.max(c.sourceReadingBox[1],lot.sourceReadingBox[1]))));
+ assert.equal(lot.group,null);assert.equal(lot.compactPaint,undefined);assert.equal(reviewedImageOwnerClaimLimit(edition),41);assert.equal(reviewedImageOwnerClaimLimit('0'.repeat(64)),16);
+ assert.ok(publicTechnicalControlPaintBlocked(edition,page,rotation,lot.sourceReadingBox));
+ const exact=reviewedImageOwnerClaims(edition).find(c=>c.sourceSHA===lot.sourceSHA);assert.ok(exactReviewedImageOwnerClaim(exact,lot));
+ for(const wrong of [{...lot,operatorIndex:12},{...lot,regionRGBAsha:'0'.repeat(64)},{...lot,rgbaSHA:'0'.repeat(64)},{...lot,sourceSHA:'0'.repeat(64)},{...lot,targetSHA:'0'.repeat(64)},{...lot,sourceReadingBox:lot.sourceReadingBox.map(v=>v+.1)},{...lot,contextProof:{...lot.contextProof,rgbaSHA:'0'.repeat(64)}}])assert.equal(exactReviewedImageOwnerClaim(exact,wrong),false);
+ const fs=await import('node:fs/promises'),token={};let deny=false;
+ const code=(await fs.readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c)&&!(deny&&c===lot));
+ const input={text:'Lot',box:lot.sourceReadingBox.slice(),figure:lot.anchor.slice(),kind:'label',confidence:99};
+ const good=api.recoverBulkPublicImageReadings(token,[input],edition,page,rotation);
+ const entry=good.entries.find(e=>e.text==='Lot');assert.equal(good.entries.length,7);assert.equal(good.held,0);assert.equal(api.bulkPublicImageReading(token,entry)?.target,lot.target);assert.equal(entry.box,undefined);assert.equal(entry.figure,undefined);assert.equal(entry.readingOnly,true);assert.equal(input.confidence,99);
+ for(const rows of [[input,input],[{...input,figure:[0,0,5,5]}],[{text:'Lot',kind:'label'}]]){
+  const result=api.recoverBulkPublicImageReadings(token,rows,edition,page,rotation);assert.equal(result.entries.filter(e=>e.text==='Lot').length,1);
+  const retained=result.labels.filter(e=>e.bulkImageObservationHeld);assert.equal(retained.length,rows.length);
+  for(const noisy of retained){assert.equal(noisy.text,'Lot');assert.equal(noisy.readingOnly,true);assert.equal(noisy.confidence,0);assert.equal(api.bulkPublicImageReading(token,noisy),null);}
+ }
+ const overridden=api.recoverBulkPublicImageReadings(token,[input],edition,page,rotation,c=>c===lot);assert.equal(overridden.held,1);assert.equal(overridden.entries.length,6);assert.ok(overridden.labels.some(x=>x.text==='Lot'&&x.bulkImageSourceHeld&&!x.bulkImageObservationHeld));
+ deny=true;const held=api.recoverBulkPublicImageReadings(token,[input],edition,page,rotation);assert.equal(held.held,1);assert.equal(held.entries.length,6);assert.equal(held.entries.find(e=>e.text==='Lot'),undefined);
+ assert.equal(api.recoverBulkPublicImageReadings({},[input],edition,page,rotation).entries.length,0);
+ assert.equal(api.recoverBulkPublicImageReadings(token,[input],edition,page,90).entries.length,0);
+ assert.equal(api.recoverBulkPublicImageReadings(token,[input],'0'.repeat(64),page,rotation).entries.length,0);
 });

@@ -13,20 +13,22 @@ import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 import pack from '../src/public-technical-phrase-pack.json' with {type:'json'};
+import reconstructedPack from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
+import {escapeHTML} from '../src/core.mjs';
 import {publicImageReadingCatalog,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {readWorkspace} from '../src/workspace.mjs';
 import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
 import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
 import {compactSeamWitness} from './public-technical-save-protection.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),need=(v,s)=>{if(!v)throw Error(s);};
-const root=await realpath(process.argv[2]??''),lane=process.argv[3];need(['ordinary','sop','raster-yale-ordinary','raster-yale-sop','raster-utah-ordinary','raster-utah-sop','raster-arizona-ordinary','raster-arizona-sop','raster-uic-ordinary','raster-uic-sop','raster-foam25-ordinary','raster-foam25-sop','raster-pecvd-ordinary','raster-pecvd-sop','raster-foam22-ordinary','raster-foam22-sop','raster-foam33-ordinary','raster-foam33-sop','raster-oxs-ordinary','raster-oxs-sop','raster-teos-ordinary','raster-teos-sop'].includes(lane),'invalid lane');
-const isRaster=lane.startsWith('raster-'),isSop=lane.endsWith('sop');
+const root=await realpath(process.argv[2]??''),lane=process.argv[3];need(['ordinary','sop','raster-yale-ordinary','raster-yale-sop','raster-utah-ordinary','raster-utah-sop','raster-arizona-ordinary','raster-arizona-sop','raster-uic-ordinary','raster-uic-sop','raster-foam25-ordinary','raster-foam25-sop','raster-pecvd-ordinary','raster-pecvd-sop','raster-foam22-ordinary','raster-foam22-sop','raster-foam33-ordinary','raster-foam33-sop','raster-oxs-ordinary','raster-oxs-sop','raster-teos-ordinary','raster-teos-sop','reconstructed-foam10-ordinary','reconstructed-foam10-sop'].includes(lane),'invalid lane');
+const isRaster=lane.startsWith('raster-'),isSop=lane.endsWith('sop'),isReconstructed=lane.startsWith('reconstructed-');
 const raw=await readFile(path.join(root,'manifest.json'));need(H(raw)==='18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed original manifest');
-const registry=JSON.parse(raw).rows,docId=isRaster?(lane.includes('-yale-')?'yale-kla-p7':lane.includes('-utah-')?'kla-tencor-utah':lane.includes('-arizona-')?'kla-arizona-p15':lane.includes('-uic-')?'uic-kla-p7':lane.includes('-pecvd-')?'amat-p5000-arizona-pecvd':lane.includes('-foam22-')?'foamtec-22':lane.includes('-foam33-')?'foamtec-33':lane.includes('-oxs-')?'tel-oxs-appnote':lane.includes('-teos-')?'amat-p5000-rit-teos':'foamtec-25'):isSop?'tel-oxs-sop':'asml-cornell-job-programming';
+const registry=JSON.parse(raw).rows,docId=isReconstructed?'foamtec-10':isRaster?(lane.includes('-yale-')?'yale-kla-p7':lane.includes('-utah-')?'kla-tencor-utah':lane.includes('-arizona-')?'kla-arizona-p15':lane.includes('-uic-')?'uic-kla-p7':lane.includes('-pecvd-')?'amat-p5000-arizona-pecvd':lane.includes('-foam22-')?'foamtec-22':lane.includes('-foam33-')?'foamtec-33':lane.includes('-oxs-')?'tel-oxs-appnote':lane.includes('-teos-')?'amat-p5000-rit-teos':'foamtec-25'):isSop?'tel-oxs-sop':'asml-cornell-job-programming';
 const row=registry.find(r=>r.id===docId);need(row,'fixed document');
 const fixtureRoot=await realpath(path.join(root,'fixtures')),fixture=path.join(fixtureRoot,docId+'.pdf'),st=await lstat(fixture),input=await readFile(fixture);
 need(st.isFile()&&!st.isSymbolicLink()&&await realpath(fixture)===fixture&&input.length===row.bytes&&H(input)===row.sha256,'exact original fixture');
-const groups=isRaster?[]:pack.filter(g=>g.edition===row.sha256);const imageClaims=[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===row.sha256);need(isRaster?imageClaims.length>0:groups.length,'expected public technical groups');
+const groups=isRaster||isReconstructed?[]:pack.filter(g=>g.edition===row.sha256);const imageClaims=isReconstructed?[]:[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===row.sha256),reconstructed=isReconstructed?reconstructedPack.filter(g=>g.edition===row.sha256):[];need(isReconstructed?reconstructed.length===2:isRaster?imageClaims.length>0:groups.length,'expected public technical groups');
 const htmlPath=path.resolve('dist/維修手冊_離線翻譯.html'),html=await readFile(htmlPath),manifest=await readFile('dist/SHA256SUMS','utf8'),assetSha=manifest.split('\n').find(x=>x.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0];
 need(assetSha===H(html),'actual package digest');
 const sop=isSop?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
@@ -38,7 +40,7 @@ const server=createServer((q,r)=>{
  r.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
-let browser,firstReadingFailure=null,firstVisualFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0;
+let browser,firstReadingFailure=null,firstVisualFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0;
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
  await c.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname))return r.continue();outward++;return r.abort();});
@@ -110,6 +112,46 @@ async function verifyImage(view){
  }
  imageReadings=count;if(first){const q=await readingProgress(view);first.groupProof=q.bulkSourceGroups.find(x=>x.page===first.page&&x.group===first.group)??null;}readingNeed(!first,first);
  return count;
+}
+async function verifyReconstructed(view){
+ if(!isReconstructed)return 0;
+ const area=view.locator('#results > section aside[data-reconstructed-body-reading=true]');
+ await area.nth(reconstructed.length-1).waitFor({timeout:30000});
+ need(await area.count()===reconstructed.length,'exact source-only card count');
+ let count=0;
+ for(const g of reconstructed){
+  const card=area.filter({hasText:'PDF 第 '+g.page+' 頁 · 核對來源閱讀（原圖未覆蓋）'});
+  need(await card.count()===1,'exact source-only page card');
+  const source=(await card.locator('[data-reconstructed-source=true]').textContent()).split('\n'),target=(await card.locator('[data-reconstructed-translation=true]').textContent()).split('\n');
+  need(source.length===g.members.length&&target.length===g.members.length,'source-only reconstructed group incomplete');
+  for(const [i,r] of g.members.entries()){
+   need(H(source[i])===r.sourceSHA&&H(target[i])===r.targetSHA,'exact source-only reading mismatch');count++;
+  }
+  need(await card.locator('.memory-review').count()===0,'source-only card must not offer learning');
+ }
+ // Both supplemental panes obey the existing single-side reading controls,
+ // while ordinary body-pair hashes above still address the native pre rows.
+ for(const side of ['translation','source','translation']){
+  await view.locator('#view-'+side).click({timeout:15000});
+  for(const card of await area.all()){
+   need(await card.locator('[data-reconstructed-'+side+'=true]').isVisible(),'selected reconstructed reading side not visible');
+   const other=side==='translation'?'source':'translation';
+   need(!await card.locator('[data-reconstructed-'+other+'=true]').isVisible(),'unselected reconstructed reading side still visible');
+  }
+ }
+ return count;
+}
+async function verifyReconstructedDownload(page,view){
+ if(!isReconstructed)return;
+ const more=view.locator('#result-more');
+ if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:15000});
+ const reading=view.locator('#reading');
+ need(await reading.isVisible()&&await reading.isEnabled(),'reading download control not visible/enabled after actual disclosure');
+ const html=(await downloaded(page,view,'#reading')).toString('utf8');
+ for(const g of reconstructed){
+  need(html.includes('PDF 第 '+g.page+' 頁 · 核對來源閱讀（原圖未覆蓋）'),'reading download label missing');
+  for(const r of g.members)need(html.includes(escapeHTML(r.target)),'reading download target missing');
+ }
 }
 async function openWorkspaceTools(view){
  const more=view.locator('#result-more');
@@ -288,7 +330,8 @@ try{
   }
   stage='actual-current-body-and-image-reading';await waitForExactReading(view);
   bodyRows=await verifyBody(view);imageReadings=await verifyImage(view);
-  stage='actual-original-position-preview';await verifyPreview(view);
+  const reconstructedRows=await verifyReconstructed(view);reconstructedReadings=reconstructedRows;if(isReconstructed){stage='actual-source-only-reading-download';await verifyReconstructedDownload(p,view);}
+  if(!isReconstructed){stage='actual-original-position-preview';await verifyPreview(view);}
   stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');ordinaryOutputSHA=H(output);await verifyOutput(output);
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.
@@ -309,11 +352,11 @@ try{
     const q=await reopen.newPage();await q.goto(base+'/',{waitUntil:'load',timeout:120000});await disableLookup(q);
     stage='actual-workspace-reopen';await openWorkspaceTools(q);await q.locator('#workspace-open').setInputFiles({name:'current-public-fixture.paperflow',mimeType:'application/octet-stream',buffer:snapshot});
     await q.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:120000});
-    need(await verifyBody(q)===bodyRows&&await verifyImage(q)===imageReadings,'saved exact public source reading drift');snapshotMatched=true;
+    need(await verifyBody(q)===bodyRows&&await verifyImage(q)===imageReadings&&await verifyReconstructed(q)===reconstructedRows,'saved exact public source reading drift');if(isReconstructed)await verifyReconstructedDownload(q,q);snapshotMatched=true;
    }finally{await reopen.close();}
   }
   need(outward===0,'unexpected outward request');
  }finally{await c.close();}
- console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+ console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:'unknown',ownerAuthority:false}));
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

@@ -7,9 +7,9 @@ export const publicTechnicalImageClaim=cornell;
 export const publicTechnicalImageClaims=Object.freeze([cornell,...extra]);
 export function exactPublicTechnicalImageClaim(edition,page,rotation){return publicTechnicalImageClaims.find(x=>x.edition===edition&&x.page===page&&x.rotation===rotation)??null;}
 export function publicBulkImageClaims(edition,page,rotation){return publicImageReadingCatalog.filter(x=>x.edition===edition&&x.page===page&&x.rotation===rotation);}
-// Only this exact previously peer-reviewed edition carries two complete
-// 40 source-only owner readings across exact groups. No other edition gets a larger budget.
-export const reviewedImageOwnerClaimLimit=edition=>edition==='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc'?40:16;
+// Only this exact previously peer-reviewed edition carries 41 source-only
+// owner readings (including the exact Lot occurrence). Other budgets are unchanged.
+export const reviewedImageOwnerClaimLimit=edition=>edition==='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc'?41:16;
 export function reviewedImageOwnerClaims(edition){
  const legacy=publicTechnicalImageClaims.filter(x=>x.edition===edition).map(({page,rotation,operatorIndex,anchor,width,height,rgbaSHA,regionPixels,regionRGBAsha,compactPaint})=>({page,rotation,operatorIndex,anchor:anchor.slice(),width,height,rgbaSHA,...(regionPixels?{regionPixels:regionPixels.slice(),regionRGBAsha}:{}) ,...(compactPaint?{compactPaint:{...compactPaint,pixels:compactPaint.pixels.slice()}}:{})}));
  const bulk=publicImageReadingCatalog.filter(x=>x.edition===edition&&!x.proofKind).map(({page,rotation,operatorIndex,anchor,width,height,rgbaSHA,regionPixels,regionRGBAsha,sourceGeometrySHA,sourceReadingBox,sourceSHA,targetSHA,group,contextProof,sourceAliases})=>({page,rotation,operatorIndex,anchor:anchor.slice(),width,height,rgbaSHA,regionPixels:regionPixels.slice(),regionRGBAsha,sourceGeometrySHA,sourceReadingBox:sourceReadingBox.slice(),sourceSHA,targetSHA,group,...(contextProof?{contextProof}:{}),...(sourceAliases?{sourceAliases}:{})}));

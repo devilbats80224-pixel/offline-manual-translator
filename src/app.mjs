@@ -1122,9 +1122,51 @@ function showQueue(){
   }
   body.replaceChildren(...buttons);
 }
+// Independent source-only reconstruction lives inside the existing reading
+// area, never replaces ordinary native rows, and is re-proved on reopen.
+async function reconstructedBodySection(j,body){
+ try{
+  const doc=j?.doc;if(!doc?.publicReconstructedBodyReadingAt||!j.sections.includes(body))return null;
+  const page=doc.sections.findIndex(x=>x.label===body.label)+1,sourcePage=doc.sections[page-1];
+  if(!sourcePage||body.lines.length!==sourcePage.units.length||body.result.length!==body.lines.length||sourcePage.units.some((u,i)=>u.text!==body.lines[i]))return null;
+  const proof=doc.publicReconstructedBodyReadingAt(page);if(!proof)return null;
+  const revision=coverageRevision(j),termMap=termsFor(j),scope=memoryScopeFor(j),exactScope=fileCorrectionScope(scopeFor(j),doc.fileDigest);
+  if(!revision)return null;
+  const bodyLines=body.lines,bodyTargets=body.result,pairs=JSON.stringify([bodyLines,bodyTargets]);
+  const current=()=>{
+   const now=coverageRevision(j),live=doc.publicReconstructedBodyReadingAt(page);
+   return j.doc===doc&&j.sections.includes(body)&&doc.sections[page-1]===sourcePage&&body.lines===bodyLines&&body.result===bodyTargets&&
+    JSON.stringify([bodyLines,bodyTargets])===pairs&&Array.isArray(now)&&revision.length===now.length&&revision.every((v,i)=>v===now[i])&&live?.readings===proof.readings;
+  };
+  const blocked=source=>Boolean(sourceConflictFor(source,j.docConsumables,termMap))||findScopedCorrection(corrections,scope,source)!==null||findScopedCorrection(corrections,exactScope,source)!==null;
+  if(proof.affectedRows.some(r=>!sourcePage.units[r.index]||blocked(sourcePage.units[r.index].text))||proof.readings.some(r=>blocked(r.source)))return null;
+  const lines=[],result=[];
+  for(const r of proof.readings){
+   let target=r.target;
+   if(target===null){
+    if(!Number.isSafeInteger(r.index)||bodyLines[r.index]!==r.source||typeof bodyTargets[r.index]!=='string')return null;
+    target=bodyTargets[r.index];
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(target))),v=>v.toString(16).padStart(2,'0')).join('');
+    if(hash!==r.retainTargetSHA||!current())return null;
+   }
+   if(guardDomainSenseDraft(r.source,{text:target}).issue)return null;
+   lines.push(r.source);result.push(target);
+  }
+  if(!current())return null;
+  return {current,section:{label:'PDF 第 '+page+' 頁 · 核對來源閱讀（原圖未覆蓋）',lines,result,review:true,caution:true}};
+ }catch{return null;}
+}
 function card(s,j=null){
   const el=document.createElement('section');
   el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
+  if(j)void reconstructedBodySection(j,s).then(reading=>{
+   if(!reading?.current()||current!==j||!el.isConnected)return;
+   const extra=document.createElement('aside');extra.dataset.reconstructedBodyReading='true';
+   const title=document.createElement('h4');title.textContent=reading.section.label;
+   const target=document.createElement('pre');target.dataset.reconstructedTranslation='true';target.dataset.side='translation';target.textContent=reading.section.result.join('\n');
+   const source=document.createElement('pre');source.dataset.reconstructedSource='true';source.dataset.side='source';source.textContent=reading.section.lines.join('\n');
+   extra.append(title,target,source);el.append(extra);
+  });
   const liveTerms=j?.doc?termsFor(j):null;
   const conflictRows=s.lines.map((line,i)=>s.retainedCatalogConflicts?.[i]??(liveTerms?sourceConflictFor(line,j.docConsumables,liveTerms):null));
   const conflicts=[...new Set(conflictRows.filter(Boolean))];
@@ -2901,7 +2943,12 @@ $('save').onclick=async()=>{
   }catch(e){status('匯出失敗：'+e.message,true);}
   finally{loading=false;redraw();}
 };
-$('reading').onclick=()=>{const j=current;if(!awaitingImages(j)&&(finished(j)||ocrReady(j)))save(new Blob([makeExport(j.file.name,[...j.sections,...(j.imageSections??[]).filter(keepImageReading),...(j.repairs??[]).map(repairCard)])],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));};
+$('reading').onclick=async()=>{const j=current;if(awaitingImages(j)||!(finished(j)||ocrReady(j)))return;
+ const body=j.sections.slice(),doc=j.doc,readings=await Promise.all(body.map(s=>reconstructedBodySection(j,s)));
+ if(current!==j||j.doc!==doc||body.length!==j.sections.length||body.some((s,i)=>s!==j.sections[i])||awaitingImages(j)||!(finished(j)||ocrReady(j)))return;
+ const extra=readings.filter(x=>x?.current()).map(x=>x.section);
+ save(new Blob([makeExport(j.file.name,[...body,...extra,...(j.imageSections??[]).filter(keepImageReading),...(j.repairs??[]).map(repairCard)])],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));
+};
 $('overflow').onclick=()=>{const j=current;if(j?.overflow?.length)save(new Blob([JSON.stringify(j.overflow,null,2)],{type:'application/json'}),translatedName(j.file,'_待排版清單.json'));};
 $('layout-report').onclick=()=>{const j=current,report=reportFor(j);if(report.length)save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),translatedName(j.file,'_排版檢查.json'));};
 $('workspace-save').onclick=async()=>{if(syntheticPublic)return;

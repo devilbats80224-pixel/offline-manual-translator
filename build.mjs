@@ -68,7 +68,7 @@ const semanticFiles=[
  'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','source-graphic-inventory','upload-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-interleaved-supply-rows','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
  'process-coverage','public-catalog','public-maintenance-evidence','naer-public-evidence-data','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
  'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
- 'public-technical-phrases','public-technical-image-claim','public-technical-image','public-technical-image-reading-catalog','public-technical-image-bulk','public-image-ocr-observations','reviewed-image-owner-canonical','reviewed-image-owner-worker-client',
+ 'public-technical-phrases','public-reconstructed-body-reading','public-technical-image-claim','public-technical-image','public-technical-image-reading-catalog','public-technical-image-bulk','public-image-ocr-observations','reviewed-image-owner-canonical','reviewed-image-owner-worker-client',
 ];
 // Approved-domain relations are deliberately split into small source modules.
 // Include every static child in the same semantic identity, not just the
@@ -103,12 +103,13 @@ for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.inclu
 if(syntheticPublic)semanticFiles.push('semantic-contextual-review-contract','domain-candidate-admission','private-semantic-reading','public-synthetic-semantic-session','public-synthetic-semantic-config');
 const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
 const publicTechnicalPack=await readFile('src/public-technical-phrase-pack.json','utf8');
+const publicReconstructedBodyPack=await readFile('src/public-reconstructed-body-catalog.json','utf8');
 const layout=await readFile('src/layout.mjs','utf8');
 const nativeStart=layout.indexOf('async function pdf(buffer,'),a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('  async function regionCanvas(');
 if(nativeStart<0||a<=nativeStart||b<=a)throw Error('PDF 文字擷取或圖字比對指紋範圍不符');
 const exactNaerApproved=await readFile('src/naer-approved-maintenance-evidence.json','utf8');
 const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,
- lock,ocrAssets,semanticFiles,portions,publicTechnicalPack,exactNaerApproved,layout.slice(nativeStart,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
+ lock,ocrAssets,semanticFiles,portions,publicTechnicalPack,publicReconstructedBodyPack,exactNaerApproved,layout.slice(nativeStart,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
 const auditedLegacyRecipe='65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
 await mkdir(outDir,{recursive:true});

@@ -128,3 +128,13 @@ test('active source-sense policy and exact NAER allowlist invalidate both full a
   assert.notEqual(await buildIdentity(lite,{[rule]:(await files(rule))+'\n// old domain policy'}),current);
  }
 });
+
+test('source-only group target or recovery rule changes invalidate actual full and lite cache/history recipe',async()=>{
+ const catalog='src/public-reconstructed-body-catalog.json',rule='src/public-reconstructed-body-reading.mjs';
+ const text=await files(catalog),changed=text.replace('真空腔室','真空腔體');assert.notEqual(text,changed);
+ for(const lite of [false,true]){
+  const current=await buildIdentity(lite);
+  assert.notEqual(await buildIdentity(lite,{[catalog]:changed}),current);
+  assert.notEqual(await buildIdentity(lite,{[rule]:(await files(rule))+'\n// old source-only rule'}),current);
+ }
+});
