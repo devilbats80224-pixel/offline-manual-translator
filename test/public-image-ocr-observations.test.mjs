@@ -79,3 +79,18 @@ test('mixed true untranslated and independent OCR observation counts survive wor
  assert.equal(held.imageReview.untranslated,5);assert.equal(held.imageReview.uncertain,2);
  assert.deepEqual(held.publicImageOcrObservations,[4]);assert.equal(readPublicImageOcrObservations(held).length,1);
 });
+test('actual fresh source-only producer roundtrips its separately counted OCR observations and exact native proof',async()=>{
+ const producer=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',body('../src/public-technical-image-bulk.mjs')+';return {recoverBulkPublicImageReadings,bulkPublicImageReading,graphicSourceUnknownAt};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c),readPublicImageOcrObservations);
+ const raw=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=raw.indexOf('const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[];',raw.indexOf('async function translateImages(')),end=raw.indexOf('          const learned=canonicalMiraWipeReading',start),sectionStart=raw.indexOf("const label='PDF 第 '+index",end),sectionEnd=raw.indexOf('if(alternateSourceCurrent())recordImageCoverage',sectionStart);
+ assert.ok(start>0&&end>start&&sectionStart>end&&sectionEnd>sectionStart);
+ const run=new Function('data','stopped','bulkPublicImageReading','bulkToken','bulkLive','publicTechnicalImageTarget','publicImageToken','publicImageLive','index','j','bulkRecovery','publicImageRecovery','graphicSourceUnknownAt','noConfirmedImageText',raw.slice(start,end)+'throw Error("unexpected generic route"); }'+raw.slice(sectionStart,sectionEnd)+'return section;');
+ const recovery=producer.recoverBulkPublicImageReadings(token,[{text:claims[0].source,kind:'label',confidence:99}],edition,page,rotation),fail=()=>{throw Error('ordinary provider not expected');};
+ const section=run({labels:recovery.labels,rejected:{lowConfidence:1},sourceCoverageHeld:1,imageCount:1},()=>false,producer.bulkPublicImageReading,token,()=>true,fail,null,fail,page,{doc:{fileDigest:edition}},recovery,null,producer.graphicSourceUnknownAt,'no confirmed');
+ assert.equal(section.imageReview.untranslated,0);assert.equal(section.imageReview.uncertain,3);assert.equal(section.publicImageOcrObservations.length,1);
+ const file=new File(['invented document bytes'],'fixture.pdf',{type:'application/pdf'});
+ const opened=(await readWorkspace(await makeWorkspace([{file,sections:[],glossary:'',imageSections:[section],imageGlossary:'',repairs:[]}],'','auto'))).jobs[0].imageSections[0];
+ const r=bulk.revalidateBulkImageSection(token,opened,edition,page,rotation);
+ assert.deepEqual(r.result,section.result);assert.deepEqual(r.publicImageOcrObservations,section.publicImageOcrObservations);assert.equal(r.imageReview.untranslated,0);assert.equal(r.imageReview.uncertain,3);
+ assert.equal(bulk.verifiedBulkSavedReadings(token,r,edition,page,rotation).length,claims.length);
+});
