@@ -62,7 +62,8 @@ async function readingProgress(view){
     return a.length===6&&/^[a-z-]{2,35}$/.test(a[0])&&a.slice(1).every(v=>Number.isSafeInteger(v)&&v>=0)?a:null;
    }catch{return null;}
   };
-  return {bodyPages:document.querySelectorAll('#results > section').length,imagePages:document.querySelectorAll('#ocr-results > section').length,
+  const bulkSourceGroups=(()=>{try{const a=JSON.parse(progress.publicBulkImageDiagnostics??'[]');if(!Array.isArray(a)||a.length>100)return [];return a.filter(q=>q&&Number.isSafeInteger(q.page)&&q.page>0&&typeof q.group==='string'&&/^[a-z0-9-]{1,64}$/u.test(q.group)&&['held-group','held-native','held-override','source-proof'].includes(q.state)&&['expected','native','overrides','canonical','ocrObservations'].every(k=>Number.isSafeInteger(q[k])&&q[k]>=0));}catch{return [];}})();
+  return {bodyPages:document.querySelectorAll('#results > section').length,imagePages:document.querySelectorAll('#ocr-results > section').length,bulkSourceGroups,
    prefetchedImage:n(progress.prefetchedImage),ocrLane0:parsePhase(progress.ocrPhase0,false),ocrLane1:parsePhase(progress.ocrPhase1,false),
    publicImagePhase:parsePhase(progress.publicImagePhase,true),saveReady:document.getElementById('save')?.disabled===false,error:document.getElementById('status')?.dataset.bad==='true'};
  });
@@ -102,10 +103,10 @@ async function verifyImage(view){
  for(const c of imageClaims){
   const p=img[c.page];if(!p||p.source.length!==p.target.length){first??={case:'image-pair-count',page:c.page,expected:p?.source.length??null,actual:p?.target.length??null};continue;}
   const matches=p.source.flatMap((x,i)=>x===c.source&&p.target[i]===c.target?[i]:[]);
-  if(matches.length!==1){first??={case:'image-exact-reading-count',page:c.page,sourceSHA:H(c.source),targetSHA:H(c.target),expected:1,actual:matches.length,sourceOccurrences:p.source.filter(x=>x===c.source).length};continue;}
+  if(matches.length!==1){first??={case:'image-exact-reading-count',page:c.page,group:c.group??H(c.source),sourceSHA:H(c.source),targetSHA:H(c.target),expected:1,actual:matches.length,sourceOccurrences:p.source.filter(x=>x===c.source).length};continue;}
   count++;
  }
- imageReadings=count;readingNeed(!first,first);
+ imageReadings=count;if(first){const q=await readingProgress(view);first.groupProof=q.bulkSourceGroups.find(x=>x.page===first.page&&x.group===first.group)??null;}readingNeed(!first,first);
  return count;
 }
 async function openWorkspaceTools(view){

@@ -2692,7 +2692,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
   const stamp=activeGlossary(j);
   let terms;try{terms=termsFor(j,stamp);}catch(e){status(e.message,true);return;}
   j.compareExport=null;
-  if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;if(!prefetch)j.imageScanned=0;refreshPdfPreviewProgress(j);}
+  if(j.imageGlossary!==stamp){j.imageSections=[];j.publicBulkImageDiagnostics=[];if(current===j)delete $('progress').dataset.publicBulkImageDiagnostics;j.imageGlossary=stamp;if(!prefetch)j.imageScanned=0;refreshPdfPreviewProgress(j);}
   if(j.imageSections.length===j.doc.sections.length&&!j.publicTechnicalImagePending?.size){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
   const imageJobRevision=coverageRevision(j),imageJobDocument=j.doc,imageDocumentContext=captureDocumentSourceContext(imageJobDocument);
   cancelled=false;halt=new AbortController();running=j;redraw();
@@ -2756,12 +2756,17 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
          if(stopped())return;
          bulkLive=live.current;
          bulkRecovery=recoverBulkPublicImageReadings(bulkLive()?bulkToken:null,data.labels,live.edition,index,live.rotation,live.overridden);
-         if(bulkRecovery)data={...data,labels:bulkRecovery.labels};
+         if(bulkRecovery){
+          data={...data,labels:bulkRecovery.labels};
+          // Public exact-source diagnostics only: static group identity and
+          // counts, never original OCR text or a new source authority.
+          if(!focus){const prior=(j.publicBulkImageDiagnostics??[]).filter(q=>q.page!==index);j.publicBulkImageDiagnostics=[...prior,...bulkRecovery.diagnostics];if(current===j)$('progress').dataset.publicBulkImageDiagnostics=JSON.stringify(j.publicBulkImageDiagnostics);}
+         }
         }else if(graphicSourceUnknownAt(j.doc.fileDigest,index)){data={...data,labels:protectUnverifiedBulkImageLabels(data.labels,j.doc.fileDigest,index,j.doc.sections[index-1]?.view?.rotation??0)};}
         const coverageDoc=imageJobDocument,coverageContext=captureImageCoverageContext(coverageDoc,index,imageJobRevision,imageDocumentContext),ocrContext=captureOcrSourceContext(data.labels);
         const alternateSourceCurrent=()=>!stopped()&&j.doc===coverageDoc&&pageSourceContextCurrent(coverageContext,coverageDoc,index,coverageRevision(j))&&ocrSourceContextCurrent(ocrContext,data.labels);
         let alternateAccepted=false;
-        const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],publicImageSourceReadings=[],observations=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0;
+        const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);unresolved.push(false);observations.push({ordinal:0,source:data.wordmark.source,target:data.wordmark.translation,ownerBound:!!data.wordmark.anchor,placement:'existing-wordmark-reading',unresolved:false});}
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
@@ -2772,7 +2777,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
            publicImageSourceReadings.push({i:lines.length,owner:bulkReading.marker.owner,box:[...bulkReading.marker.box]});
            observations.push({ordinal:lines.length,source:x.text,target:bulkReading.target,ownerBound:true,placement:"reading-only",unresolved:false});lines.push(x.text);result.push(bulkReading.target);unresolved.push(false);unplaced++;continue;
           }
-          if(x.bulkImageSourceHeld===true){observations.push({ordinal:lines.length,source:x.text,target:x.text,ownerBound:false,placement:"reading-only",unresolved:true});lines.push(x.text);result.push(x.text);unresolved.push(true);if(x.bulkImageObservationHeld===true)sourceObservationUncertain++;else untranslated++;continue;}
+          if(x.bulkImageSourceHeld===true){const ordinal=lines.length;observations.push({ordinal,source:x.text,target:x.text,ownerBound:false,placement:"reading-only",unresolved:true});if(x.bulkImageObservationHeld===true){publicImageOcrObservations.push(ordinal);sourceObservationUncertain++;}else untranslated++;lines.push(x.text);result.push(x.text);unresolved.push(true);continue;}
           const publicImageTarget=publicTechnicalImageTarget(publicImageToken,x);
           if(publicImageTarget!==null&&!publicImageLive()){observations.push({ordinal:lines.length,source:x.text,target:x.text,ownerBound:false,placement:"reading-only",unresolved:true});lines.push(x.text);result.push(x.text);unresolved.push(true);untranslated++;continue;}
           if(publicImageTarget!==null){
@@ -2833,7 +2838,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         if(publicImageRecovery&&publicImageSourceReadings.length&&publicImageLive()){j.publicTechnicalImagePending.delete(index);publicImagePhase('source-reading-committed');}
         const graphicSourceUnknown=graphicSourceUnknownAt(j.doc.fileDigest,index)+(bulkRecovery?.held??0);
         const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{}),...(graphicSourceUnknown?{graphicSourceUnknown}:{})};
-        const section={label,lines,result,unresolved,imageReview,review:true,caution:false,...(publicImageSourceReadings.length?{publicImageSourceReadings}:{}),...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})};
+        const section={label,lines,result,unresolved,imageReview,review:true,caution:false,...(publicImageSourceReadings.length?{publicImageSourceReadings}:{}),...(publicImageOcrObservations.length?{publicImageOcrObservations}:{}),...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})};
         if(alternateSourceCurrent())recordImageCoverage(j.doc,index,section,observations,{context:coverageContext,revision:coverageRevision(j),diagnostics:{empty,uncertainRows,sourceHeld,untranslated}});store(section);
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };

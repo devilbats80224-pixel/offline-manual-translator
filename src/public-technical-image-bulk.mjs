@@ -25,58 +25,50 @@ export function protectUnverifiedBulkImageLabels(labels,edition,page,rotation){
  return labels.map(x=>protectedBoxes.some(b=>overlap(own(x,'box'),b))||(!rectangle(own(x,'box'))&&claims.some(c=>sourceMatches(c,own(x,'text'))))?{...x,readingOnly:true,confidence:0,bulkImageSourceHeld:true}:x);
 }
 const sourceMarker=c=>Object.freeze({owner:c.rgbaSHA,box:Object.freeze(c.sourceReadingBox.slice())});
-// A recognized OCR string is an observation, not source authority. Only
-// after all exact original members have independently passed may one
-// nonmatching observation be kept unresolved alongside the source reading:
-// exact physical owner, wholly inside one unique reviewed source region,
-// not an exact source/alias elsewhere. Never infer or remove that OCR row.
-function containedSourceObservation(x,group,claims){
- const text=own(x,'text'),box=own(x,'box'),figure=own(x,'figure');
- if(own(x,'kind')!=='label'||typeof text!=='string'||!text.trim()||!rectangle(box)||!rectangle(figure)||claims.some(c=>sourceMatches(c,text)))return null;
- const covering=claims.filter(c=>overlap(box,c.sourceReadingBox));if(covering.length!==1)return null;
- const c=covering[0],b=c.sourceReadingBox;
- if(!group.includes(c)||!same(figure,c.anchor)||box[0]<b[0]||box[1]<b[1]||box[2]>b[2]||box[3]>b[3])return null;
- return c;
-}
-// No source/target mutation, no generic paint. Any foreign owner, mixed
-// geometry, duplicate observation or unplaced exact source holds the
-// complete group. A uniquely contained noisy OCR row remains unresolved
-// and is never a source, target, placement or automatic-learning claim.
+// Original source groups and OCR observations have different authority.
+// A complete immutable native original proof emits one canonical reading
+// per claim, independent of OCR segmentation or spelling. An ambiguous
+// OCR row is retained as unresolved and never becomes source/target,
+// placement or automatic-learning authority. Missing native proof still
+// holds the entire exact group. Only a unique exact physical OCR match
+// may be consumed as a duplicate of the independently verified reading.
 export function recoverBulkPublicImageReadings(token,labels,edition,page,rotation,overridden=()=>false){
  if(!Array.isArray(labels))return null;
- const claims=pageClaims(edition,page,rotation),removed=new Set(),observationOnly=new Set(),entries=[],held=[];
+ const claims=pageClaims(edition,page,rotation),approved=new Set(),held=[],removed=new Set(),observations=new Set(),entries=[],decisions=[];
  for(const group of partition(claims)){
-  const stage=[],sourceObservations=[];
-  if(completeGroup(token,group,overridden)){
-   // Intersecting printed boxes can belong to distinct adjacent glyphs
-   // within the same atomic source group. Resolve a recognized OCR row
-   // only by its exact text and unique original owner; any foreign,
-   // duplicate, or unplaced same-text row still holds the entire group.
-   const spatial=labels.filter(x=>group.some(c=>overlap(own(x,'box'),c.sourceReadingBox)));
-   const mapped=new Map(),unresolvedObservations=new Set();let valid=!labels.some(x=>!rectangle(own(x,'box'))&&group.some(c=>sourceMatches(c,own(x,'text'))));
-   for(const x of spatial){
-    const match=group.filter(c=>sourceMatches(c,own(x,'text'),own(x,'box'))&&same(own(x,'figure'),c.anchor));
-    if(removed.has(x)||match.length>1){valid=false;break;}
-    if(match.length===1){const c=match[0];if(mapped.has(c)||unresolvedObservations.has(c)){valid=false;break;}mapped.set(c,x);continue;}
-    const c=containedSourceObservation(x,group,claims);
-    if(!c||mapped.has(c)||unresolvedObservations.has(c)){valid=false;break;}
-    unresolvedObservations.add(c);sourceObservations.push(x);
-   }
-   if(valid)for(const c of group)stage.push({c,exact:mapped.get(c)});
-  }
-  if(stage.length!==group.length){held.push(...group);continue;}
-  for(const x of sourceObservations)observationOnly.add(x);
-  for(const {c,exact} of stage){
-   if(exact)removed.add(exact);
-   const e=Object.freeze({text:c.source,kind:'label',readingOnly:true,confidence:0,publicBulkImageSource:true});
-   entryProofs.set(e,{token,c});entries.push(e);
-  }
+  const expected=group[0]?.group?groupSizes[group[0].group]:1,native=group.filter(c=>catalog.includes(c)&&readVerifiedPublicImageOwner(token,c)).length;
+  const overrides=native===group.length?group.filter(c=>overridden(c)).length:0;
+  const complete=group.length===expected&&native===group.length&&overrides===0;
+  if(complete)for(const c of group)approved.add(c);else held.push(...group);
+  decisions.push({group,expected,native,overrides,state:group.length!==expected?'held-group':native!==group.length?'held-native':overrides?'held-override':'source-proof'});
  }
- // Held known regions stay reading-only, whether a generic OCR label
- // overlaps or not. An unverified or overlapping row cannot get placement.
+ const exactByClaim=new Map(),conflicted=new Set(),associated=new Map();
+ for(const x of labels){
+  const text=own(x,'text'),box=own(x,'box'),figure=own(x,'figure'),physical=rectangle(box);
+  const nearby=physical?claims.filter(c=>overlap(box,c.sourceReadingBox)):claims.filter(c=>sourceMatches(c,text));
+  if(!nearby.length)continue;
+  associated.set(x,nearby);
+  const exact=physical&&own(x,'kind')==='label'?nearby.filter(c=>sourceMatches(c,text,box)&&same(figure,c.anchor)):[];
+  if(exact.length===1){const c=exact[0];if(!exactByClaim.has(c))exactByClaim.set(c,[]);exactByClaim.get(c).push(x);}
+  else for(const c of nearby)conflicted.add(c);
+ }
+ const strictlyBound=(c,x)=>{
+  const text=own(x,'text'),box=own(x,'box'),regions=text===c.source?[c.sourceReadingBox]:(c.sourceAliases??[]).filter(a=>a.source===text).map(a=>a.box);
+  return regions.filter(b=>rectangle(b)&&box[0]>=b[0]-1e-6&&box[1]>=b[1]-1e-6&&box[2]<=b[2]+1e-6&&box[3]<=b[3]+1e-6).length===1;
+ };
+ for(const [c,rows] of exactByClaim)if(approved.has(c)&&rows.length===1&&!conflicted.has(c)&&associated.get(rows[0]).every(x=>approved.has(x))&&strictlyBound(c,rows[0]))removed.add(rows[0]);
+ // All unresolved OCR touching a proved region remains visible. If it also
+ // touches any unproved claim, keep the conservative untranslated-source
+ // state rather than relabeling a genuinely unknown source as OCR noise.
+ for(const [x,nearby] of associated)if(!removed.has(x)&&nearby.every(c=>approved.has(c)))observations.add(x);
+ for(const c of claims)if(approved.has(c)){
+  const e=Object.freeze({text:c.source,kind:'label',readingOnly:true,confidence:0,publicBulkImageSource:true});
+  entryProofs.set(e,{token,c});entries.push(e);
+ }
  const originalRemaining=labels.filter(x=>!removed.has(x));
- const remaining=protectUnverifiedBulkImageLabels(originalRemaining,edition,page,rotation).map((x,i)=>observationOnly.has(originalRemaining[i])?{...x,bulkImageObservationHeld:true}:x);
- return Object.freeze({labels:[...remaining,...entries],entries:Object.freeze(entries),held:held.length});
+ const remaining=protectUnverifiedBulkImageLabels(originalRemaining,edition,page,rotation).map((x,i)=>observations.has(originalRemaining[i])?{...x,readingOnly:true,confidence:0,bulkImageSourceHeld:true,bulkImageObservationHeld:true}:x);
+ const diagnostics=decisions.map(d=>Object.freeze({page,group:d.group[0].group??d.group[0].sourceSHA,state:d.state,expected:d.expected,native:d.native,overrides:d.overrides,canonical:d.state==='source-proof'?d.group.length:0,ocrObservations:[...associated].filter(([x,nearby])=>!removed.has(x)&&nearby.some(c=>d.group.includes(c))).length}));
+ return Object.freeze({labels:[...remaining,...entries],entries:Object.freeze(entries),held:held.length,diagnostics:Object.freeze(diagnostics)});
 }
 export function bulkPublicImageReading(token,entry){
  const p=entryProofs.get(entry),c=p?.c;
