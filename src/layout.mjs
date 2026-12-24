@@ -1,3 +1,5 @@
+import {hasPublicTechnicalImagePage} from './public-technical-image-claim.mjs';
+import {readPublicTechnicalImageOwnerInFreshWorker} from './reviewed-image-owner-worker-client.mjs';
 import {readReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame} from './native-artwork-source.mjs';
@@ -243,6 +245,18 @@ async function pageRasterWordmark(page,op,raster,native,artwork){
 
 async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,nativeReplacementProducer,nativeHostPreview){
   const documentBuffer=buffer.slice(0);
+  let publicTechnicalImageProof;
+  async function preparePublicTechnicalImageSource(page,{signal,shouldStop}={}){
+    const edition=await digest; // openLayout resolves the exact lowercase SHA-256 hex string.
+    if(typeof edition!=='string'||!/^[a-f0-9]{64}$/.test(edition))return null;
+    const rotation=sections[page-1]?.view?.rotation??0;
+    if(!hasPublicTechnicalImagePage(edition,page,rotation)||signal?.aborted||shouldStop?.())return null;
+    publicTechnicalImageProof??=readPublicTechnicalImageOwnerInFreshWorker(new Uint8Array(documentBuffer),edition,page,rotation,{signal,shouldStop});
+    const token=await publicTechnicalImageProof;
+    if(!token||signal?.aborted||shouldStop?.()){publicTechnicalImageProof=undefined;return null;}
+    return token;
+  }
+
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
   const pd=await task.promise;
   const missing=[],sections=[],illustratedPages=[],publicFigurePages=[],sourcePages=[],imageGeometry=new Map();
@@ -667,7 +681,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     return readyWarmOffered;
   };
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
-  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,prepareReviewedRotatedRasterSlot,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,prepareReadyNativeSave,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；未能驗證的位置、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
+  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,prepareReviewedRotatedRasterSlot,preparePublicTechnicalImageSource,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,prepareReadyNativeSave,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；未能驗證的位置、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
     const artwork=createOptionalPdfArtworkWait(artworkControl);
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const allowHost=direct&&typeof hostRenderer==='function'&&typeof nativeHostPreview?.review==='function'&&

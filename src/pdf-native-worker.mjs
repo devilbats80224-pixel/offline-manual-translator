@@ -1,3 +1,4 @@
+import {readCanonicalReviewedImageOwnerBatch} from './reviewed-image-owner-canonical.mjs';
 import {verifyNativeContextualWorkerTargets} from './native-contextual-worker-proof.mjs';
 import {createNativeOwnershipChild,serveNativeOwnershipChild} from './pdf-native-ownership-parallel.mjs';
 import {provePdfInkScalePartition} from './pdf-native-paint-oracle.mjs';
@@ -36,6 +37,15 @@ const open=(data,extra={})=>pdfjs.getDocument({...opts,...extra,data});
 let accepted=false;
 self.onmessage=async({data,ports})=>{
  if(!Array.isArray(ports))return;
+ if(data?.kind==='reviewed-source-owner'&&data.version===build&&ports.length===1&&
+    data.replyPort instanceof MessagePort&&data.replyPort===ports[0]){
+  const channel=ports[0];if(accepted){channel.close();return;}accepted=true;
+  const nonce=typeof data.nonce==='string'&&/^[0-9a-f]{32}$/u.test(data.nonce)?data.nonce:null;
+  let proved=[];
+  try{if(nonce)proved=await readCanonicalReviewedImageOwnerBatch({source:data.source,edition:data.edition,open,OPS:pdfjs.OPS});}catch{/* no source authority on failure */}
+  try{channel.postMessage({kind:'reviewed-source-owner-proof',version:build,nonce,edition:data.edition,proved});}finally{channel.close();}
+  return;
+ }
  if(data?.kind==='native-omission-child-channel'&&data.version===build&&ports.length===1&&
     data.port instanceof MessagePort&&data.port===ports[0]){
   if(accepted){ports[0].close();return;}

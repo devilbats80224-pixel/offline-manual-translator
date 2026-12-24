@@ -106,3 +106,9 @@ test('invented semantic pair recipe is isolated and invalidated by each syntheti
   assert.notEqual(await buildIdentity(false,changed,true),synthetic,path+' synthetic full');
  }
 });
+
+test('only a public technical target wording change invalidates actual full and lite cache/history recipe',async()=>{
+ const file='src/public-technical-phrase-pack.json',current=await files(file),old=current.replace('MiraWIPE 高纖無塵布','MiraWIPE 舊擦拭布');
+ assert.notEqual(current,old);
+ for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[file]:old}),await buildIdentity(lite));
+});

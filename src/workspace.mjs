@@ -10,7 +10,7 @@ function clean(z,max=500_000){
   return z;
 }
 export function workspaceName(s){return clean(s,255).replace(/[<>:"/\\|?*\x00-\x1f]/gu,'_');}
-const sectionPattern=['label','lines','result','review','caution','imageAnchor','unresolved','labelBoxes','imageReview'];
+const sectionPattern=['label','lines','result','review','caution','imageAnchor','unresolved','labelBoxes','imageReview','publicImageSourceReadings'];
 export function readReceipt(sections){
   if(!Array.isArray(sections)||sections.length>6000)throw Error('工作快照的段落格式不符。');
   return sections.map(q=>{
@@ -21,7 +21,8 @@ export function readReceipt(sections){
       a&&Object.keys(a).length===3&&Number.isSafeInteger(a.i)&&a.i>=0&&a.i<q.lines.length&&coord(a.box)&&coord(a.figure))||
       new Set(q.labelBoxes.map(a=>a.i)).size!==q.labelBoxes.length))throw Error('快照的圖片文字位置不符。');
     if(q.unresolved!==undefined&&(!Array.isArray(q.unresolved)||q.unresolved.length!==q.lines.length||!q.unresolved.every(x=>typeof x==='boolean')))throw Error('快照的未翻段落標記不符。');
-    return {label:clean(q.label,512),lines:q.lines.map(x=>clean(x)),result:q.result.map(x=>clean(x)),review:!!q.review,caution:!!q.caution,...(q.imageAnchor?{imageAnchor:q.imageAnchor}:{}),...(q.unresolved?{unresolved:q.unresolved}:{}),...(q.labelBoxes?{labelBoxes:q.labelBoxes}:{}),...(q.imageReview===undefined?{}:{imageReview:checkedImageReview(q.imageReview)})};
+    if(q.publicImageSourceReadings!==undefined&&(!Array.isArray(q.publicImageSourceReadings)||q.publicImageSourceReadings.length>q.lines.length||!q.publicImageSourceReadings.every(a=>a&&Object.keys(a).length===3&&Number.isSafeInteger(a.i)&&a.i>=0&&a.i<q.lines.length&&/^[a-f0-9]{64}$/.test(a.owner??'')&&coord(a.box)&&!q.labelBoxes?.some(b=>b.i===a.i))||new Set(q.publicImageSourceReadings.map(a=>a.i)).size!==q.publicImageSourceReadings.length))throw Error('快照的公開圖字閱讀來源不符。');
+    return {label:clean(q.label,512),lines:q.lines.map(x=>clean(x)),result:q.result.map(x=>clean(x)),review:!!q.review,caution:!!q.caution,...(q.imageAnchor?{imageAnchor:q.imageAnchor}:{}),...(q.unresolved?{unresolved:q.unresolved}:{}),...(q.labelBoxes?{labelBoxes:q.labelBoxes}:{}),...(q.publicImageSourceReadings?{publicImageSourceReadings:q.publicImageSourceReadings.map(x=>({i:x.i,owner:x.owner,box:x.box.slice()}))}:{}),...(q.imageReview===undefined?{}:{imageReview:checkedImageReview(q.imageReview)})};
   });
 }
 // Live image recognition may carry transient paint permission. Export only

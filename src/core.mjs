@@ -1,3 +1,4 @@
+import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
 import {readVerifiedMaintenanceLiteral} from './verified-maintenance-literals.mjs';
@@ -382,6 +383,8 @@ function rpsWipeFigure(source,body,lines){
 }
 
 export async function renderText(source,terms,call,options={}){
+ const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options);
+ if(reviewed)return {text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true};
  const result=await renderTextInternal(source,terms,call,options);
  if(result.untranslated)return result;
  const text=canonicalMiraWipeReading(source,result.text);

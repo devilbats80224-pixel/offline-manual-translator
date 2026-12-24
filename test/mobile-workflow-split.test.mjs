@@ -48,7 +48,7 @@ test('one native iPhone runner executes both independent browser suites within a
  assert.ok(audit?.includes('require_outcomes success WEBKIT_HOST'));
  assert.ok(audit?.includes('require_outcomes "$retrieval" CATALOG KNOWN'));
  assert.ok(audit.includes('require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE'));
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair\][\s\S]*test "\$MOBILE_RESULT" = success/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$MOBILE_RESULT" = success/u);
  assert.match(workflow,/mobile-retrieval:[\s\S]*name: Cold mobile on iPhone WebKit retrieval[\s\S]*needs: mobile[\s\S]*cmp -s expected webkit-retrieval-receipt/u);
  assert.match(workflow,/test "\$RETRIEVAL_RESULT" = success/u);
  assert.match(workflow,/pages-deploy:\s*\n\s+name: Deploy verified GitHub Pages\s*\n\s+needs: \[bundle, browser, offline-regression\]/u);
@@ -92,5 +92,5 @@ test('the two native Intel desktop lanes gate the same full assertion set within
  assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED CATALOG FORMATS'));
  assert.ok(audit.includes('require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART'));
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair\][\s\S]*test "\$BROWSER_RESULT" = success/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$BROWSER_RESULT" = success/u);
 });

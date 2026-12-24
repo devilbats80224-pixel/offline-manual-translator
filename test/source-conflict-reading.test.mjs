@@ -90,7 +90,7 @@ test('full, restored, partial, OCR, saved OCR and manual region call the source-
   const first=app.indexOf(a),last=app.indexOf(b,first);assert.ok(first>=0&&last>first);assert.match(app.slice(first,last),/readPrintedConflict\(/u);
  }
  assert.doesNotMatch(app,/conflict\?\{text:(?:u|x)\.text,.*untranslated:true/u);
- assert.match(app,/!a\.privateReviewedSlot&&!a\.sourceConflict/u);
+ assert.match(app,/!a\.privateReviewedSlot&&!a\.publicTechnicalToken&&!a\.sourceConflict&&\$\('learning-collect'\)\.checked/u);
  assert.match(app,/!tr\.sourceConflict&&/u);
  assert.match(app,/!sourceConflictFor\(x\.source,job\.docConsumables,terms\)/u);
 });
