@@ -1,12 +1,14 @@
 // Build-time, source-authorized translations only. Never load a pack from an
 // uploaded document, query parameter, remote search result or browser storage.
 import {repairNotes} from './region-repair.mjs';
+import {denseOwnDataArray} from './source-graphic-inventory.mjs';
 import {selectReviewedPageCandidate} from './reviewed-selective-proof.mjs';
 import {reviewedUnitDigest as reviewedResultUnitKey} from './reviewed-pdf-reuse.mjs';
 export {reviewedResultUnitKey};
 export const publishedReviewedResults=Object.freeze([]);
 const digest=/^[a-f0-9]{64}$/u;
 function inspectCoverage(sections,illustratedPages){
+ if(!denseOwnDataArray(illustratedPages))return null;
  const figures=new Set(illustratedPages);
  return figures.size===illustratedPages.length&&illustratedPages.every(p=>Number.isInteger(p)&&p>=1&&p<=sections.length)?figures:null;
 }
@@ -46,12 +48,12 @@ async function reuseOnePage(pack,index,section,figures,catalogConflictFor){
 function reviewedEdition(p,n){
  return (p?.schema===1||p?.schema===2)&&p.distribution==='approved'&&digest.test(p.edition)&&p.revision&&p.pages?.length===n;
 }
-export async function applyReviewedResult({source,sections,packs=publishedReviewedResults,illustratedPages=[],prove,catalogConflictFor=noCatalogConflict}){
+export async function applyReviewedResult({source,sections,packs=publishedReviewedResults,illustratedPages=[],sourceUnknownPages=[],prove,catalogConflictFor=noCatalogConflict}){
  if(!source||!Array.isArray(sections)||!sections.length||typeof prove!=='function')return null;
  const candidates=packs.filter(p=>(p?.schema===1||p?.schema===2)&&p.distribution==='approved'&&p.id===source.id&&p.edition===source.key);
  if(candidates.length!==1)return null;
- const pack=candidates[0],figures=inspectCoverage(sections,illustratedPages);
- if(!reviewedEdition(pack,sections.length)||!figures||(figures.size&&pack.schema===1))return null;
+ const pack=candidates[0],figures=inspectCoverage(sections,illustratedPages),unknown=inspectCoverage(sections,sourceUnknownPages);
+ if(!reviewedEdition(pack,sections.length)||!figures||!unknown||unknown.size||(figures.size&&pack.schema===1))return null;
  try{
   const pages=[];
   for(const [i,section] of sections.entries()){
@@ -70,16 +72,17 @@ export async function applyReviewedResult({source,sections,packs=publishedReview
 // only exact, position-matched pages can contribute an approved result.
 export const hasPartialReviewedEdition=(count,packs=publishedReviewedResults)=>packs.some(p=>
   reviewedEdition(p,count)&&p.schema===2&&Array.isArray(p.isolatedPages)&&p.isolatedPages.some(i=>Number.isInteger(i)&&i>1&&i<=count));
-export async function applyPartialReviewedResult({sections,packs=publishedReviewedResults,illustratedPages=[],prove,isIndependent,catalogConflictFor=noCatalogConflict}){
+export async function applyPartialReviewedResult({sections,packs=publishedReviewedResults,illustratedPages=[],sourceUnknownPages=[],prove,isIndependent,catalogConflictFor=noCatalogConflict}){
  if(!sections?.length||typeof prove!=='function'||typeof isIndependent!=='function'||!hasPartialReviewedEdition(sections.length,packs))return null;
- const figures=inspectCoverage(sections,illustratedPages);
- if(!figures)return null;
+ const figures=inspectCoverage(sections,illustratedPages),unknown=inspectCoverage(sections,sourceUnknownPages);
+ if(!figures||!unknown)return null;
  try{
   const eligible=packs.filter(p=>reviewedEdition(p,sections.length)&&p.schema===2);
   const match=selectReviewedPageCandidate(await prove(),eligible);
   if(!match||!isIndependent(sections[match.changed-1]))return null;
   const body=sections.map(()=>null),captions=[];
   for(const p of match.reused){
+   if(unknown.has(p))return null;
    const value=await reuseOnePage(match.pack,p-1,sections[p-1],figures,catalogConflictFor);
    if(!value)return null;
    body[p-1]=value.body;captions.push(...value.captions);

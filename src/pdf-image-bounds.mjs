@@ -1,13 +1,14 @@
 // Track painted raster locations in PDF coordinates, independently of raster bytes.
 const identity=[1,0,0,1,0,0];
 const compose=([a,b,c,d,e,f],[g,h,i,j,k,l])=>[a*g+c*h,b*g+d*h,a*i+c*j,b*i+d*j,a*k+c*l+e,b*k+d*l+f];
-export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed,onOrthogonalNamed}={}){
+export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed,onOrthogonalNamed,onRasterPaint}={}){
   const stack=[],bounds=[];
   let matrix=identity;
   function add([a,b,c,d,e,f]){
     const x=[e,a+e,c+e,a+c+e],y=[f,b+f,d+f,b+d+f];
     const rect=[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];
-    if(rect.every(Number.isFinite)&&rect[2]>rect[0]&&rect[3]>rect[1])bounds.push(rect);
+    if(!rect.every(Number.isFinite)||rect[2]<=rect[0]||rect[3]<=rect[1])return false;
+    bounds.push(rect);return true;
   }
   for(let i=0;i<fnArray.length;i++){
     const op=fnArray[i],args=argsArray[i];
@@ -17,7 +18,7 @@ export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed,onOrthogona
     }else if(op===ops.restore||op===ops.paintFormXObjectEnd)matrix=stack.pop()??identity;
     else if(op===ops.transform)matrix=compose(matrix,args);
     else if(op===ops.paintImageXObject||op===ops.paintInlineImageXObject||op===ops.paintImageMaskXObject){
-      add(matrix);
+      const bound=add(matrix);onRasterPaint?.({operatorIndex:i,expected:1,bound:Number(bound),malformed:false});
       if((onUprightNamed||onOrthogonalNamed)&&op===ops.paintImageXObject&&Array.isArray(args)&&typeof args[0]==='string'){
         const [a,b,c,d,e,f]=matrix;
         if(matrix.every(Number.isFinite)&&a>0&&d>0&&Math.abs(b)<1e-7&&Math.abs(c)<1e-7)
@@ -29,13 +30,19 @@ export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed,onOrthogona
     }
     else if(op===ops.paintImageXObjectRepeat){
       const [,sx,sy,positions]=args;
-      for(let p=0;p+1<positions.length;p+=2)add(compose(matrix,[sx,0,0,sy,positions[p],positions[p+1]]));
+      let bound=0;const expected=Math.floor((positions?.length??0)/2),malformed=!expected||positions.length%2!==0;
+      for(let p=0;p+1<(positions?.length??0);p+=2)bound+=Number(add(compose(matrix,[sx,0,0,sy,positions[p],positions[p+1]])));
+      onRasterPaint?.({operatorIndex:i,expected,bound,malformed});
     }else if(op===ops.paintInlineImageXObjectGroup||op===ops.paintImageMaskXObjectGroup){
       const entries=op===ops.paintInlineImageXObjectGroup?args[1]:args[0];
-      for(const item of entries??[])if(item.transform)add(compose(matrix,item.transform));
+      let bound=0;const expected=entries?.length??0,malformed=!Array.isArray(entries)||!expected;
+      for(const item of Array.isArray(entries)?entries:[])if(item?.transform)bound+=Number(add(compose(matrix,item.transform)));
+      onRasterPaint?.({operatorIndex:i,expected,bound,malformed});
     }else if(op===ops.paintImageMaskXObjectRepeat){
       const [,sx,skewX,skewY,sy,positions]=args;
-      for(let p=0;p+1<positions.length;p+=2)add(compose(matrix,[sx,skewX,skewY,sy,positions[p],positions[p+1]]));
+      let bound=0;const expected=Math.floor((positions?.length??0)/2),malformed=!expected||positions.length%2!==0;
+      for(let p=0;p+1<(positions?.length??0);p+=2)bound+=Number(add(compose(matrix,[sx,skewX,skewY,sy,positions[p],positions[p+1]])));
+      onRasterPaint?.({operatorIndex:i,expected,bound,malformed});
     }
   }
   return bounds;

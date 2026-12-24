@@ -1,0 +1,229 @@
+// Per-upload local reading/output screen. Never a semantic or visual approval.
+// Source occurrence IDs are scoped to the exact live document and row ordinal.
+import {translationIssues} from './translation-quality.mjs';
+import {isStandalonePrintedNotation,printedEngineeringLiteralRanges} from './operation-bindings.mjs';
+import {checkedImageReview,noConfirmedImageText} from './image-review.mjs';
+import {nativeSourceGraph,denseOwnDataArray,validNativeSource} from './source-graphic-inventory.mjs';
+const han=/\p{Script=Han}/u, latin=/[A-Za-z]/u;
+const numeric=s=>s.normalize('NFKC').match(/[-+−]?\d+(?:[.,]\d+)*/gu)?.map(x=>x.replace('−','-'))??[];
+const sourceOrderFlags=(source,target)=>{
+ const out=[];
+ if(JSON.stringify(numeric(source))!==JSON.stringify(numeric(target)))out.push('printed-numeric-order-screen');
+ if(/\b(?:1st|first)[ -]+pass[ -]+recovery[ -]+rates?\b/iu.test(source)&&/一次\s*復機成功率/u.test(target)&&!/(?:首次|第一次|首輪)\s*復機/u.test(target))out.push('first-pass-recovery-ordinal-review');
+ if(/牽引工具/u.test(target)&&!/\b(?:tow|towing|traction)\b/iu.test(source))out.push('unrelated-traction-tool-sense');
+ if(/大學/u.test(target)&&!/\b(?:university|college|institute)\b/iu.test(source))out.push('unrelated-university-sense');
+ return out;
+};
+const shortEnglishResidual=(source,target)=>{
+ const action=/\b(?:remove|clean|wipe|scrub|rinse|install|place|apply|ensure|inspect|check|do not|never|use|load|unload|close|open|allow|repeat|turn|press|click|select|move)\b/iu;
+ const plain=target.replace(/（[^）]*）|\([^)]*\)/gu,' ');
+ // The meaningful exact English action phrase still appears outside glossary
+ // parentheses. This is a warning only, not a language/semantic verdict.
+ return han.test(target)&&action.test(source)&&source.trim().match(/[A-Za-z]+/gu)?.length>=3&&plain.toLowerCase().includes(source.trim().toLowerCase());
+};
+function printedURL(s){
+ if(!/^(?:https?:\/\/|www\.)[^\s<>]+$/iu.test(s))return false;
+ try{const u=new URL(s.startsWith('www.')?'https://'+s:s);return /^https?:$/u.test(u.protocol)&&Boolean(u.hostname)&&!u.username&&!u.password;}catch{return false;}
+}
+export function screenReading(source,target,{unresolved=false,maintenance=false}={}){
+ if(typeof source!=='string'||!source.trim())return {state:'source-unknown',issues:[]};
+ if(typeof target!=='string'||!target.trim())return {state:'missing-target',issues:[]};
+ if(unresolved)return {state:'unresolved-target',issues:[]};
+ if(source===target){
+  if(!latin.test(source)||isStandalonePrintedNotation(source)||printedURL(source))return {state:'exact-printed-literal',issues:[]};
+  return {state:'unchanged-needs-role-review',issues:[]};
+ }
+ const issues=[...new Set([...translationIssues(source,target,maintenance),...sourceOrderFlags(source,target),...(shortEnglishResidual(source,target)?['exact-procedure-english-left']:[])])];
+ if(issues.length)return {state:'quality-screen',issues};
+ if(latin.test(source)&&!han.test(target))return {state:'target-needs-role-review',issues:[]};
+ return {state:'reading-screen-clear',issues:[]};
+}
+// A descriptive layer/film/coating thickness on an explicitly identified
+// part is not a numbered operation. English places the measured property
+// before the part ID; ordinary Traditional Chinese may put that part first.
+// The raw order warning remains in the coverage ledger. Only this complete,
+// independently typed two-role reading can pass the existing fallback
+// *draft* boundary; never infer roles from a bag of matching numbers.
+function sameThicknessPartRoles(source,target){
+ const a=source.match(/^The (layer|film|coating) is (.+?) thick on part ([A-Z]{2,8}-[0-9]{3,})[.]$/u);
+ const b=target.match(/^零件[ \t]*([A-Z]{2,8}-[0-9]{3,})[ \t]*上的(薄膜|膜層|塗層)厚度(?:為|是)[ \t]*(.+?)[。.]$/u);
+ if(!a||!b||a[3]!==b[1]||numeric(source).length!==2||numeric(target).length!==2)return false;
+ const names={layer:['薄膜','膜層'],film:['薄膜'],coating:['塗層']};
+ if(!names[a[1]].includes(b[2]))return false;
+ const singleMeasure=value=>{
+  const ranges=printedEngineeringLiteralRanges(value);
+  return /^[0-9]+(?:[.][0-9]+)?[ \t]*(?:nm|µm|μm|um|mm|cm)$/u.test(value)&&numeric(value).length===1&&
+   ranges.length===1&&ranges[0][0]===0&&ranges[0][1]===value.length;
+ };
+ return singleMeasure(a[2])&&singleMeasure(b[3])&&a[2].replace(/[ \t]+/gu,'')===b[3].replace(/[ \t]+/gu,'');
+}
+// Retry only a source-grounded draft, never an approved/remembered/protected
+// relation or an ambiguous short unchanged string. Existing transport policy
+// determines if the real alternate route is supplied by the caller.
+export async function tryTargetRepair({source,draft,maintenance,eligible,current,alternate,accept}){
+ if(!eligible||!draft?.untranslated||draft.verifiedProcedure||draft.privateReviewedSlot||draft.sourceConflict||!current())return draft;
+ // The existing native/public sentence fallback only admits a real failed
+ // draft (untranslated=true). Quality-only observations remain review flags.
+ if(isStandalonePrintedNotation(source)||printedURL(source)||!/[A-Za-z]{2,}/u.test(source))return draft;
+ const result=await alternate(draft);
+ if(!current()||!result||!accept(result.text))return draft;
+ const reading=screenReading(source,result.text,{maintenance});
+ const exactRoleDraft=(result.issue==='public-sentence-draft'||result.issue==='native-sentence-draft')&&
+  reading.state==='quality-screen'&&reading.issues.length===1&&reading.issues[0]==='printed-numeric-order-screen'&&sameThicknessPartRoles(source,result.text);
+ if(reading.state!=='reading-screen-clear'&&!exactRoleDraft)return draft;
+ return {...draft,text:result.text,untranslated:false,review:true,issue:result.issue,verifiedProcedure:false};
+}
+// Live source and result must match ordinal AND exact source before a reading
+// can be counted. Native output placement is independent from reading text.
+export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
+ const native=doc?.sections?.[pageIndex],units=native?.units;
+ if(!Array.isArray(units))return null;
+ const exactShape=validNativeSource(native,!!doc.renderComparison)&&(!section||(denseOwnDataArray(section.lines)&&denseOwnDataArray(section.result)&&
+  section.lines.length===units.length&&section.result.length===units.length&&section.lines.every(v=>typeof v==='string')&&section.result.every(v=>typeof v==='string')&&
+  (section.unresolved===undefined||denseOwnDataArray(section.unresolved)&&section.unresolved.length===units.length&&section.unresolved.every(x=>typeof x==='boolean'))));
+ const rows=Array.from({length:units.length},(_,ordinal)=>{
+  const u=exactShape?units[ordinal]:null;
+  const bound=exactShape&&u&&section?.lines?.[ordinal]===u.text;
+  const target=bound?section.result?.[ordinal]:null;
+  const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
+  return {edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal,state:r.state,issues:r.issues,
+   placement:!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
+ });
+ // Extra result rows must be explicit unknown, not invisible.
+ const foreignRows=Math.max(0,(Array.isArray(section?.lines)?section.lines.length:0)-units.length,(Array.isArray(section?.result)?section.result.length:0)-units.length);
+ for(let n=0;n<foreignRows;n++)rows.push({edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal:units.length+n,state:'foreign-output-row',issues:[],placement:'not-assessed'});
+ const counts={};for(const r of rows)counts[r.state]=(counts[r.state]??0)+1;
+ return {rows,counts,placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
+}
+// Fresh OCR observation is in-memory only; a deserialized section cannot
+// assert source ownership, and changing any source/target row invalidates it.
+const imageObservations=new WeakMap(),sourceContexts=new WeakMap(),documentContexts=new WeakMap();
+const exactly=(a,b)=>denseOwnDataArray(a)&&denseOwnDataArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+const graphBytes=native=>{try{return JSON.stringify(nativeSourceGraph(native));}catch{return null;}};
+// One immutable source snapshot per translation job, reused by every page.
+// The actual alternate consumes first/adjacent/all document context, not only
+// its selected row. No translator output (tr) is part of this source graph.
+export function captureDocumentSourceContext(doc){
+ if(typeof doc?.fileDigest!=='string'||!denseOwnDataArray(doc.sections)||
+  !doc.sections.every((page,i)=>page.p===i+1&&validNativeSource(page,true)))return null;
+ const pages=doc.sections.map(page=>({page,units:page.units.slice(),graph:graphBytes(page)}));
+ if(pages.some(p=>p.graph===null))return null;
+ const token=Object.freeze({});documentContexts.set(token,{doc,edition:doc.fileDigest,pages});return token;
+}
+function documentSourceCurrent(token,doc,memo){
+ if(memo?.has(token))return memo.get(token);
+ const r=documentContexts.get(token);
+ const current=!!r&&r.doc===doc&&r.edition===doc.fileDigest&&denseOwnDataArray(doc.sections)&&r.pages.length===doc.sections.length&&
+  r.pages.every((p,i)=>p.page===doc.sections[i]&&p.page.p===i+1&&validNativeSource(p.page,true)&&exactly(p.units,p.page.units)&&p.graph===graphBytes(p.page));
+ memo?.set(token,current);return current;
+}
+// Captured before the first translation await. Per-page ref and exact
+// vocabulary/options revision are retained alongside the shared source.
+export function captureImageCoverageContext(doc,page,revision,whole=captureDocumentSourceContext(doc)){
+ const all=documentContexts.get(whole),native=doc?.sections?.[page-1];
+ if(!all||all.doc!==doc||all.edition!==doc.fileDigest||!native||native!==all.pages[page-1]?.page||
+  native.p!==page||!validNativeSource(native,true)||!denseOwnDataArray(revision))return null;
+ const graph=graphBytes(native);if(graph===null||graph!==all.pages[page-1].graph||!exactly(all.pages[page-1].units,native.units))return null;
+ const token=Object.freeze({});sourceContexts.set(token,{whole,page,native,revision:revision.slice()});return token;
+}
+function pageContextCurrent(token,doc,page,revision,memo){
+ const r=sourceContexts.get(token),native=doc?.sections?.[page-1];
+ return !!r&&r.page===page&&r.native===native&&native?.p===page&&exactly(r.revision,revision)&&documentSourceCurrent(r.whole,doc,memo);
+}
+export function pageSourceContextCurrent(token,doc,page,revision){
+ return pageContextCurrent(token,doc,page,revision);
+}
+// The suffix consists exclusively of current typed UI diagnostics, never OCR
+// source rows. Recompute exact suffix including its count; fail closed on any
+// extra/missing/mutated or untyped row.
+const observedLabels=new WeakMap();
+const labelGraph=labels=>JSON.stringify(labels.map(x=>[x.text,x.kind,x.rect,x.box,x.figure,x.confidence,x.readingOnly]));
+export function captureOcrSourceContext(labels){
+ if(!denseOwnDataArray(labels))return null;
+ try{const token=Object.freeze({});observedLabels.set(token,{labels,refs:labels.slice(),graph:labelGraph(labels)});return token;}catch{return null;}
+}
+export function ocrSourceContextCurrent(token,labels){
+ const r=observedLabels.get(token);
+ try{return !!r&&r.labels===labels&&exactly(r.refs,labels)&&r.graph===labelGraph(labels);}catch{return false;}
+}
+function diagnosticsFor({empty,uncertainRows,sourceHeld,untranslated}){
+ const out=[];
+ if(!Number.isSafeInteger(uncertainRows)||uncertainRows<0||!Number.isSafeInteger(sourceHeld)||sourceHeld<0||!Number.isSafeInteger(untranslated)||untranslated<0)return null;
+ const emptyText={
+  'reviewed-photo':'此版照片已逐張核對。當頁的操作圖說仍由正文處理；照片上的日期、衣物或其他非操作標記保留原樣。',
+  'unknown-image':'可能無英文，或辨識不清。請查看原圖。',
+  'no-raster':'本頁無可辨識的點陣圖片。'};
+ if(empty!==null){if(!Object.hasOwn(emptyText,empty))return null;out.push([noConfirmedImageText,emptyText[empty]]);}
+ if(uncertainRows)out.push(['另有 '+uncertainRows+' 段辨識不確定。','辨識未確認；已保留原圖。']);
+ if(sourceHeld)out.push(['圖像或向量來源範圍尚未完整核對。','仍待核對來源範圍；不能視為全部翻譯完成。']);
+ if(untranslated)out.push(['另有 '+untranslated+' 段圖中文字尚未譯出。','圖中文字尚未確認；已保留原圖。']);
+ return out;
+}
+function imageSectionBytes(section){
+ if(!denseOwnDataArray(section?.lines)||!denseOwnDataArray(section?.result))return null;
+ try{return JSON.stringify([section.label,section.lines,section.result,checkedImageReview(section.imageReview),section.labelBoxes??null,section.imageAnchor??null,section.verifiedWordmark??null,section.unresolved??null]);}
+ catch{return null;}
+}
+export function recordImageCoverage(doc,page,section,observations,{context,revision,diagnostics}={}){
+ if(!pageSourceContextCurrent(context,doc,page,revision)||!denseOwnDataArray(observations)||!section||
+    !denseOwnDataArray(section.lines)||!denseOwnDataArray(section.result)||!diagnostics)return false;
+ const suffix=diagnosticsFor(diagnostics);
+ if(!suffix||section.imageReview?.labels!==observations.length||
+    section.imageReview?.uncertain!==diagnostics.uncertainRows+diagnostics.sourceHeld||
+    section.imageReview?.untranslated!==diagnostics.untranslated||
+    (diagnostics.empty!==null)!==(observations.length===0)||
+    section.lines.length!==observations.length+suffix.length||section.result.length!==section.lines.length||
+    observations.some((r,i)=>!r||r.ordinal!==i||section.lines[i]!==r.source||section.result[i]!==r.target)||
+    suffix.some(([source,target],i)=>section.lines[observations.length+i]!==source||section.result[observations.length+i]!==target))return false;
+ const bytes=imageSectionBytes(section);if(bytes===null)return false;
+ imageObservations.set(section,{context,bytes,observations:observations.map(r=>({...r}))});return true;
+}
+function readImageCoverage(doc,page,section,revision,memo){
+ const receipt=section&&imageObservations.get(section);
+ if(!receipt||!pageContextCurrent(receipt.context,doc,page,revision,memo)||receipt.bytes!==imageSectionBytes(section))return null;
+ return receipt.observations.map(r=>({edition:doc.fileDigest,page,ordinal:r.ordinal,
+  ...screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance}),
+  placement:r.placement,ownerBound:r.ownerBound}));
+}
+export function imageCoverage(doc,page,section,revision){return readImageCoverage(doc,page,section,revision);}
+// Save output metadata is for one actual exact source/reading generation.
+// Keep the previous app export path intact, but never attribute its stale
+// result/overflow counts to a later source or corrected target.
+const outputContexts=new WeakMap();
+function outputGraph(doc,body,images){
+ return JSON.stringify([doc.sections.map(nativeSourceGraph),body,images]);
+}
+export function captureOutputCoverageContext(doc,body,images,revision){
+ if(!doc||!denseOwnDataArray(doc.sections)||!doc.sections.every(p=>validNativeSource(p,!!doc.renderComparison))||!denseOwnDataArray(body)||!denseOwnDataArray(images)||!denseOwnDataArray(revision))return null;
+ const token=Object.freeze({});
+ try{outputContexts.set(token,{doc,edition:doc.fileDigest,revision:revision.slice(),native:doc.sections.slice(),
+   units:doc.sections.map(p=>p.units.slice()),body:body.slice(),images:images.slice(),graph:outputGraph(doc,body,images)});return token;}catch{return null;}
+}
+export function outputCoverageCurrent(token,doc,body,images,revision){
+ const r=outputContexts.get(token);
+ if(!r||r.doc!==doc||r.edition!==doc.fileDigest||!exactly(r.revision,revision)||!exactly(r.native,doc.sections)||
+  !r.units.every((u,i)=>exactly(u,doc.sections[i].units))||!exactly(r.body,body)||!exactly(r.images,images))return false;
+ try{return r.graph===outputGraph(doc,body,images);}catch{return false;}
+}
+export function uploadCoverage(doc,sections,imageSections,{maintenance=false,revision=[]}={}){
+ const counts={};let body=0,placementHeld=0,graphicSourceUnknown=0,imageUncertain=0,imageUntranslated=0,imageUnplaced=0,imageObserved=0,imageSourceUnknown=0;const imageCounts={},sourceMemo=new Map();
+ for(const [i,s] of (doc?.sections??[]).entries()){
+  const p=pageCoverage(doc,i,sections?.[i],{maintenance});if(p){body+=p.rows.length;placementHeld+=p.placementHeld;for(const [k,n] of Object.entries(p.counts))counts[k]=(counts[k]??0)+n;}
+  if(doc?.scanIllustrations){
+   // No receipt for cached/legacy image rows means unknown, not zero source.
+   const r=imageSections?.[i]?.imageReview;
+   const observations=readImageCoverage(doc,i+1,imageSections?.[i],revision,sourceMemo);
+   if(observations){imageObserved+=observations.length;for(const x of observations)imageCounts[x.state]=(imageCounts[x.state]??0)+1;}else imageSourceUnknown++;
+   const actual=doc.graphicInventoryAt?.(s.p??i+1);
+   // Only a current native source inventory with zero graphic operations is
+   // exempt. A generic positive/negative OCR scan is still not owner closure.
+   if(!actual||actual.needsQuickScan!==false)graphicSourceUnknown++;
+   if(r&&observations){imageUncertain+=r.uncertain;imageUntranslated+=r.untranslated;imageUnplaced+=(r.unplaced??0)+(r.deferred??0);}
+  }
+ }
+ // Extra body/figure sections are not current native page evidence.
+ const pageCount=doc?.sections?.length??0;
+ for(const extra of (sections??[]).slice(pageCount)){const n=Math.max(extra.lines?.length??0,extra.result?.length??0);body+=n;counts['foreign-output-row']=(counts['foreign-output-row']??0)+n;}
+ imageSourceUnknown+=Math.max(0,(imageSections?.length??0)-pageCount);
+ return {body,counts,placementHeld,graphicSourceUnknown,imageObserved,imageSourceUnknown,imageCounts,imageUncertain,imageUntranslated,imageUnplaced,semanticAccepted:false,visualAccepted:false};
+}

@@ -6,6 +6,7 @@ import {stat} from 'node:fs/promises';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {PDFDocument,StandardFonts,rgb,degrees} from 'pdf-lib';
 import {verifyTitleSurprise} from './title-surprise-check.mjs';
+import {installKnownReuseWorkerWitness} from './reused-maintenance-worker-witness.mjs';
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
 assert.ok(['desktop','ios-webkit','android-chromium'].includes(selected),'Expected an explicit supported profile, received '+JSON.stringify(selected));
@@ -23,13 +24,14 @@ try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const profile=ios?devices['iPhone 13']:selected==='android-chromium'?devices['Pixel 7']:{};
  const c=await browser.newContext({...profile,serviceWorkers:'block'});
- const requests=[],errors=[],modelStarts=[];
+ const requests=[],errors=[];let workerStarts=0;
+ await c.addInitScript(installKnownReuseWorkerWitness);
  await c.route(/^https?:/u,r=>{
   if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();
   requests.push(r.request().method());return r.abort();
  });
  const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));
- p.on('worker',w=>modelStarts.push(w.url()));
+ p.on('worker',()=>workerStarts++);
  await p.goto(url,{timeout:90000});
  await verifyTitleSurprise(p);
  await expect(p.locator('#file')).toBeVisible();
@@ -115,7 +117,18 @@ try{
    await expect(p.locator('#results pre[data-side=translation]').filter({hasText:text})).toHaveCount(1);
  await expect(p.locator('#progress')).toHaveAttribute('data-procedure-hits','4');
  await expect(p.locator('#progress')).toHaveAttribute('data-memory-hits','0');
- assert.deepEqual(modelStarts,[],'known reusable text should bypass model startup for an unseen exact input');
+ const witness=await p.evaluate(()=>globalThis.__knownReuseWorkerWitness());
+ console.log(JSON.stringify({stage:'known-reuse-worker-protocol',...witness,observedWorkerEvents:workerStarts}));
+ assert.equal(witness.starts,workerStarts,'account for every actual worker, not only one protocol');
+ assert.equal(witness.translationStarts,0,'known reusable text must still bypass translation model startup');
+ assert.equal(witness.translationMessages,0,'known reusable text must not dispatch model inference');
+ assert.equal(witness.unknownStarts,0,'every other worker must complete exact local OCR protocol');
+ assert.ok(witness.ocrStarts>0&&witness.ocrRecognize>0,'native vector underline now requires bounded source-image OCR');
+ const coverage=await p.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage));
+ assert.equal(coverage.graphicSourceUnknown,1,'underline graphic observation remains unknown, not accepted');
+ assert.equal(coverage.visualAccepted,false);
+ console.log(JSON.stringify({stage:'known-reuse-source-coverage',graphicSourceUnknown:coverage.graphicSourceUnknown}));
+
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  const region=await p.evaluate(()=>{
   const canvases=['pdf-compare-before','pdf-compare-after'].map(id=>document.getElementById(id));
@@ -271,6 +284,13 @@ try{
    throw new Error('expected 3 of 4 unchanged pages to reuse; '+pageReuse+'; phase='+phase,{cause:error});
  });
  assert.match(await p.locator('#repeat-note').textContent(),/3 頁可沿用/u);
+ // The edited vector page is not admitted by the unchanged native body.
+ // Current source inventory keeps its generic OCR observation unknown.
+ await p.waitForFunction(()=>document.querySelector('#ocr-count').textContent==='圖片頁面 4 / 4',null,{timeout:25000});
+ const editedCoverage=await p.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage));
+ assert.equal(editedCoverage.graphicSourceUnknown,1);
+ assert.equal(editedCoverage.visualAccepted,false);
+
  const rotated=await PDFDocument.create(),rotatedFont=await rotated.embedFont(StandardFonts.Helvetica);
  const rp=rotated.addPage([1100,420]);rp.setRotation(degrees(90));
  rp.drawText('Using DI water, lightly dampen UltraSOLV® sponge and HT4536D 360 grit diamond ScrubPAD. Ensure items are only lightly dampened and not dripping with DI water (See Fig 6).',{x:40,y:340,size:10,font:rotatedFont});

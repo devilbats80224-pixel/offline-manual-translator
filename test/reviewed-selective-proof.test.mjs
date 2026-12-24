@@ -62,3 +62,38 @@ test('an edition can opt in to reuse four proved pages of a five-page manual, ne
  assert.equal(await applyPartialReviewedResult({...args,catalogConflictFor:()=>code}),null);
  assert.equal(await applyPartialReviewedResult({...args,isIndependent:()=>false}),null);
 });
+
+test('exact reviewed figure scope refuses an old raster-only declaration on current vector pages and holds unknown source',async()=>{
+ const {applyPartialReviewedResult,applyReviewedResult,reviewedResultUnitKey}=await import('../src/reviewed-results-pack.mjs');
+ const {reviewedGraphicScope}=await import('../src/source-graphic-inventory.mjs');
+ const sections=visual.map((_,i)=>({p:i+1,label:'PDF 第 '+(i+1)+' 頁',units:[{text:'Illustration '+(i+1)}]}));
+ const empty={vector:false,annotation:false,annotationCount:0,annotationUnknown:false,rasterCount:0,tiny:0,unboundRaster:false,needsQuickScan:false};
+ const graphic={...empty,vector:true,needsQuickScan:true};
+ const native=sections.map((_,i)=>({...graphic,...(i===7||i===8?{rasterCount:1}:{})}));
+ const doc={sections,publicFigurePages:[8,9],graphicInventoryAt:p=>native[p-1]};
+ const pages=await Promise.all(visual.map(async (v,i)=>({visual:v,figureCoverage:i===7||i===8?'reviewed':'none',units:[[await reviewedResultUnitKey(sections[i].units[0].text),'圖解 '+(i+1)]],
+  ...(i===7||i===8?{captions:[{box:{x:.1,y:.1,w:.1,h:.1},translation:'圖示標籤 '+(i+1)}]}:{})
+ })));
+ const old={...pack,schema:2,revision:'isolated',pages,isolatedPages:[8]};
+ const approved={...old,pages:pages.map(p=>({...p,figureCoverage:'reviewed',captions:p.captions??[]}))};
+ const scope=reviewedGraphicScope(doc,true);assert.deepEqual(scope.illustratedPages,sections.map(s=>s.p));assert.deepEqual(scope.sourceUnknownPages,[]);
+ assert.deepEqual(reviewedGraphicScope(doc,false),{illustratedPages:[8,9],sourceUnknownPages:[]},'lite path remains raster-only');
+ const applyWhole=(p,scope)=>applyReviewedResult({source:{id:p.id,key:p.edition},sections,packs:[p],...scope,prove:async()=>visual});
+ assert.equal(await applyWhole(old,scope),null,'raster-only approved declaration cannot hide known vector source');
+ assert.equal((await applyWhole(approved,scope))?.body.length,18);
+ const args={sections,packs:[approved],prove:async()=>edited(8),isIndependent:()=>true};
+ assert.equal(await applyPartialReviewedResult({...args,...scope,sourceUnknownPages:Array(1)}),null);
+ assert.equal((await applyPartialReviewedResult({...args,...scope}))?.reused.length,17);
+ assert.equal(await applyPartialReviewedResult({...args,...scope,packs:[old]}),null);
+ for(const unknown of [undefined,{...graphic,annotationUnknown:true,annotationCount:null},{...graphic,unboundRaster:true}]){
+  native[2]=unknown;const held=reviewedGraphicScope(doc,true);
+  assert.deepEqual(held.sourceUnknownPages,[3]);
+  assert.equal(await applyWhole(approved,held),null);
+  assert.equal(await applyPartialReviewedResult({...args,...held}),null,'unknown reused page is never admitted');
+  native[2]=graphic;native[7]=unknown;
+  const changedHeld=reviewedGraphicScope(doc,true);
+  assert.deepEqual(changedHeld.sourceUnknownPages,[8]);
+  assert.equal((await applyPartialReviewedResult({...args,...changedHeld}))?.reused.length,17,'the changed page remains ordinary/fresh, unknown is not used as approval');
+  native[7]=graphic;
+ }
+});
