@@ -736,9 +736,51 @@ jobs:
             fi
           done
 
+  public-synthetic-semantic-pair:
+    name: Public invented semantic reading and SOP pair
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Build separate fixed invented fixture package
+        id: synthetic_build
+        run: |
+          bash scripts/fetch-model.sh
+          npm run build -- --synthetic-public-semantic-pair
+          test -s dist/public-synthetic-semantic-pair/維修手冊_離線翻譯.html
+      - name: Set up existing isolated Chromium runner
+        id: synthetic_browser
+        run: npx playwright install --with-deps chromium
+      - name: Actual paired source, preview, Save and original bitmap
+        id: synthetic_pair
+        timeout-minutes: 4
+        run: set -o pipefail; node test/run-public-synthetic-semantic-paired.mjs 2>&1 | tee synthetic-pair.log
+      - name: Synthetic first failing stage
+        if: failure()
+        env:
+          BUILD_RESULT: ${{ steps.synthetic_build.outcome }}
+          BROWSER_RESULT: ${{ steps.synthetic_browser.outcome }}
+          PAIR_RESULT: ${{ steps.synthetic_pair.outcome }}
+        run: |
+          printf 'Expected: fixed invented package and real paired native/body/preview/Save succeed; actual: build=%s browser=%s pair=%s. No production/owner claim.\n' "$BUILD_RESULT" "$BROWSER_RESULT" "$PAIR_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f synthetic-pair.log ]]; then grep '^{"stage":"public-synthetic-owned-browser-receipt"' synthetic-pair.log >> "$GITHUB_STEP_SUMMARY" || true; fi
+
   offline-regression:
     name: Offline regression
-    needs: [bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save]
+    needs: [bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -750,9 +792,10 @@ jobs:
           RETRIEVAL_RESULT: ${{ needs.mobile-retrieval.result }}
           MOBILE_RESULT: ${{ needs.mobile.result }}
           PUBLIC_SAVE_RESULT: ${{ needs.public-publisher-save.result }}
+          SYNTHETIC_PAIR_RESULT: ${{ needs.public-synthetic-semantic-pair.result }}
         run: |
-          printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s, public publisher Save=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" "$PUBLIC_SAVE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success && test "$PUBLIC_SAVE_RESULT" = success
+          printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s, public publisher Save=%s, invented semantic pair=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" "$PUBLIC_SAVE_RESULT" "$SYNTHETIC_PAIR_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success && test "$PUBLIC_SAVE_RESULT" = success && test "$SYNTHETIC_PAIR_RESULT" = success
 
   pages-deploy:
     name: Deploy verified GitHub Pages
