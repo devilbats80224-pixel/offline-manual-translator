@@ -67,6 +67,8 @@ export function commitRepeatStorage(storage,started,key,value,{aliases=[],pagePr
  return withRepeatLock(locks,()=>{
   const current=readRepeatStorage(storage);
   if(!current||current.epoch!==started.epoch||current.epoch?.startsWith('locked:')&&typeof locks?.request!=='function'||requireSameRaw&&current.raw!==started.raw)return false;
+  const requested=JSON.stringify(value);
+  if(typeof requested!=='string')return false;
   const old=current.raw??'',next=writeRepeatCache(old,key,value,{aliases,pageProof,epoch:current.epoch});
   if(!isRepeatStorageCurrent(storage,current))return false;
   const target=payloadKey(current.epoch);
@@ -79,7 +81,13 @@ export function commitRepeatStorage(storage,started,key,value,{aliases=[],pagePr
    }catch{}
    return false;
   }
-  return readRepeatCache(next,key,{exact:true})!==null;
+  // A bounded write may return the old envelope unchanged; neither a
+  // previous exact-key value nor a compatible alias proves this receipt was
+  // written. Confirm the actual storage readback in the same epoch.
+  const confirmed=readRepeatStorage(storage);
+  if(!confirmed||confirmed.epoch!==current.epoch)return false;
+  const valueRead=readRepeatCache(confirmed.raw,key,{exact:true});
+  return valueRead!==null&&JSON.stringify(valueRead)===requested;
  });
 }
 

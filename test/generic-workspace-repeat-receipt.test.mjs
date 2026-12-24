@@ -48,3 +48,16 @@ test('a bounded write that did not create an exact key cannot report success via
  assert.equal(await commitRepeatStorage(s,readRepeatStorage(s),alias,{body:[],images:[]},{locks:null}),true);
  assert.deepEqual(readRepeatCache(s.getItem(repeatKey),alias,{exact:true}),{body:[],images:[]});
 });
+
+test('a refused same-key replacement preserves the prior receipt and reports failure; identical requested content remains idempotent',async()=>{
+ const prior={body:[],images:[]},strict=key('d');
+ const raw=writeRepeatCache('',strict,prior),s=memory({[repeatKey]:raw});
+ assert.equal(await commitRepeatStorage(s,readRepeatStorage(s),strict,{oversized:'q'.repeat(1500001)},{locks:null}),false);
+ assert.equal(s.getItem(repeatKey),raw);
+ assert.deepEqual(readRepeatCache(s.getItem(repeatKey),strict,{exact:true}),prior);
+ assert.equal(await commitRepeatStorage(s,readRepeatStorage(s),strict,structuredClone(prior),{locks:null}),true);
+ assert.equal(s.getItem(repeatKey),raw);
+ const replacement={body:[{label:'Imaginary page',result:['虛構項目']}],images:[]};
+ assert.equal(await commitRepeatStorage(s,readRepeatStorage(s),strict,replacement,{locks:null}),true);
+ assert.deepEqual(readRepeatCache(s.getItem(repeatKey),strict,{exact:true}),replacement);
+});
