@@ -51,6 +51,7 @@ import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
+import {tryTargetRepair,uploadCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
 import {pdfjs} from './read.mjs';
@@ -1119,7 +1120,22 @@ function showCurrent(){
   $('progress').dataset.memoryHits=String(j?.memoryHits??0);$('progress').dataset.procedureHits=String(j?.procedureHits??0);
   $('count').textContent='正文 '+(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
   showImageProgress(j);
+  updateUploadCoverage(j);
   showLayoutResult(j);
+}
+function coverageRevision(j){
+  try{return [activeGlossary(j),scopeFor(j),memoryScopeFor(j),chamberScopeFor(j),scopedLexicalRevision,catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,serializeCorrections(corrections),JSON.stringify(j.cassetteFeedContext??null),j.automaticScope,memoryEpoch,memoryOption.checkbox.checked,$('public-auto').checked,$('public-sentence-enable').checked,$('native-fallback-disable').hidden,fullSopOffline];}catch{return null;}
+}
+const uploadOutputReceipts=new WeakMap();
+function updateUploadCoverage(j){
+  if(!j?.doc){delete $('count').dataset.sourceCoverage;return;}
+  const audit=uploadCoverage(j.doc,j.sections,j.imageSections,{maintenance:documentMaintenanceFor(j.doc),revision:coverageRevision(j)});
+  const output=uploadOutputReceipts.get(j),valid=output&&outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,coverageRevision(j));
+  audit.actualOutputOverflow=valid?output.overflow:null;
+  audit.actualOutputLayoutRows=valid?output.layoutRows:null;
+  $('count').dataset.sourceCoverage=JSON.stringify(audit);
+  const pending=audit.body-(audit.counts['reading-screen-clear']??0)-(audit.counts['exact-printed-literal']??0);
+  $('notes').textContent+='｜來源／譯文檢查：'+pending+' 段待核對；'+audit.placementHeld+' 段尚未確認原位回填；'+audit.graphicSourceUnknown+' 頁圖像來源待核對。此為檢查結果，非語意或視覺驗收。';
 }
 function showLayoutResult(j){
   const layout=j?.layout??[], imageReport=imageReviewReport(j?.imageSections);
@@ -2080,9 +2096,10 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
        allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});
       const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
       const reusesAhead=new Map();
-      const documentMaintenance=documentMaintenanceFor(j.doc);
+      const documentMaintenance=documentMaintenanceFor(j.doc),alternateDocumentContext=captureDocumentSourceContext(j.doc);
       async function preparePageDraft(index){
-        const s=j.doc.sections[index],revision=pageRevision();
+        const s=j.doc.sections[index],revision=pageRevision(),coverageDoc=j.doc;
+        const alternatePageContext=captureImageCoverageContext(coverageDoc,s.p,coverageRevision(j),alternateDocumentContext);
         const [glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber]=revision;
         const catalog=j.docConsumables,terms=termsFor(j,glossary);
         const cacheStamp=JSON.stringify([scopedLexicalRevision,glossary,catalogKey,reviewedKey]);
@@ -2101,12 +2118,17 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(!conflict&&feed?.verifiedProcedure)return {u,a:feed,remembered:null,builtinText:null,autoHit:null};
           if(conflict){
             let a=await readPrintedConflict(u.text,catalog,terms,x=>translateDraft(x,lane),renderContext);
+            let fallbackCurrent=null;
             if(a.untranslated&&!fullSopOffline){
-              const alternate=await nativeFallback.translate(u.text,a,signal);
-              const safe=alternate&&admitSourceConflictCandidate(u.text,{text:canonicalMiraWipeReading(u.text,alternate),caution:preserveInstruction(u.text)},renderContext);
-              if(safe)a=safe;
+              const source=u.text,ordinal=s.units.indexOf(u);
+              const same=()=>!signal.aborted&&j.doc===coverageDoc&&s.units[ordinal]===u&&u.text===source&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j));
+              if(same()){
+                const alternate=await nativeFallback.translate(source,a,signal);
+                const safe=same()&&alternate&&admitSourceConflictCandidate(source,{text:canonicalMiraWipeReading(source,alternate),caution:preserveInstruction(source)},renderContext);
+                if(safe){a=safe;fallbackCurrent=same;}
+              }
             }
-            return {u,a,remembered:null,builtinText:null,autoHit:null};
+            return {u,a,remembered:null,builtinText:null,autoHit:null,fallbackCurrent};
           }
           const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);
           if(domainReading!==null)return {u,a:{text:domainReading,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit:null};
@@ -2158,12 +2180,20 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             if(rejected){a.untranslated=true;a.issue=rejected.issue;}
             if(cache.size<15000&&!pieces.some(x=>x.relations?.length))cache.set(cacheKey,a);
           }
-          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&a.untranslated){
-            const onDevice=fullSopOffline?null:await nativeFallback.translate(u.text,a,signal);
-            const alternate=onDevice??(!fullSopOffline&&$('public-auto').checked&&$('public-sentence-enable').checked?await publicFallback({documentDigest:j.doc.fileDigest,sections:j.doc.sections,page:s.p,text:u.text,failed:a,signal}):null);
-            if(alternate&&acceptsApprovedEtchText(u.text,alternate)&&acceptsApprovedBrandText(u.text,alternate))a={text:canonicalMiraWipeReading(u.text,alternate),review:true,caution:false,issue:onDevice?'native-sentence-draft':'public-sentence-draft'};
+          let fallbackCurrent=null;
+          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated){
+            const source=u.text,document=coverageDoc,ordinal=s.units.indexOf(u),prior=a;
+            const same=()=>!signal.aborted&&j.doc===document&&s.units[ordinal]===u&&u.text===source&&pageSourceContextCurrent(alternatePageContext,document,s.p,coverageRevision(j));
+            a=await tryTargetRepair({source,draft:a,maintenance,eligible:remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel,current:same,
+             alternate:async failed=>{
+              const native=await nativeFallback.translate(source,failed,signal);
+              if(!same())return null;
+              const candidate=native??($('public-auto').checked&&$('public-sentence-enable').checked?await publicFallback({documentDigest:document.fileDigest,sections:document.sections,page:s.p,text:source,failed,signal}):null);
+              return candidate?{text:canonicalMiraWipeReading(source,candidate),issue:native?'native-sentence-draft':'public-sentence-draft'}:null;
+             },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
+            if(a!==prior)fallbackCurrent=same;
           }
-          return {u,a,remembered,builtinText,autoHit};
+          return {u,a,remembered,builtinText,autoHit,fallbackCurrent};
         }
         return {units:s.units,revision,resolveDraft};
       }
@@ -2258,7 +2288,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             void publicCatalog.searchExcerpt(candidate);
         }
 
-        for(const {u,a:draft,remembered,builtinText,autoHit} of drafts){
+        for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent} of drafts){
+          if(fallbackCurrent&&!fallbackCurrent())throw Error('備援譯文來源或詞庫已變動，請重新處理此頁。');
           clearReviewedContextualNative(u);
           const text=draft.untranslated?draft.text:canonicalMiraWipeReading(u.text,draft.text);
           const a=text===draft.text?draft:{...draft,text};
@@ -2372,6 +2403,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
   j.compareExport=null;
   if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;if(!prefetch)j.imageScanned=0;refreshPdfPreviewProgress(j);}
   if(j.imageSections.length===j.doc.sections.length){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
+  const imageJobRevision=coverageRevision(j),imageJobDocument=j.doc,imageDocumentContext=captureDocumentSourceContext(imageJobDocument);
   cancelled=false;halt=new AbortController();running=j;redraw();
   try{
    return await withDocumentOCR(j,halt.signal,async ocr=>{
@@ -2391,8 +2423,11 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
          store(await refreshConflictImageSection(saved,localLines,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal)));
          return;
         }
-        const lines=[],result=[],hints=[],labelBoxes=[];let untranslated=0,unplaced=0,deferred=0;
-        if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);}
+        const coverageDoc=imageJobDocument,coverageContext=captureImageCoverageContext(coverageDoc,index,imageJobRevision,imageDocumentContext),ocrContext=captureOcrSourceContext(data.labels);
+        const alternateSourceCurrent=()=>!stopped()&&j.doc===coverageDoc&&pageSourceContextCurrent(coverageContext,coverageDoc,index,coverageRevision(j))&&ocrSourceContextCurrent(ocrContext,data.labels);
+        let alternateAccepted=false;
+        const lines=[],result=[],hints=[],labelBoxes=[],observations=[];let untranslated=0,unplaced=0,deferred=0;
+        if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);observations.push({ordinal:0,source:data.wordmark.source,target:data.wordmark.translation,ownerBound:!!data.wordmark.anchor,placement:'existing-wordmark-reading',unresolved:false});}
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
           if(stopped())return;
@@ -2404,8 +2439,19 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           const conflict=catalogConflict(x.text,j.docConsumables)??scopedLexicalConflict(x.text,terms[lexicalResolutionKey]);
           const lexicalLabel=exactVerifiedEquipmentLabel(x.text,terms,localLines);
           const domainReading=readApprovedDomainRelation(x.text,localLines);
-          const tr=x.kind==='reference'?{text:x.text}:conflict?await readPrintedConflict(x.text,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines)}):domainReading!==null?{text:domainReading,verifiedProcedure:true}:approvedEquipment?{text:approvedEquipment}:
+          let tr=x.kind==='reference'?{text:x.text}:conflict?await readPrintedConflict(x.text,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines)}):domainReading!==null?{text:domainReading,verifiedProcedure:true}:approvedEquipment?{text:approvedEquipment}:
             remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines});
+          const ownerBound=Array.isArray(x.box)&&Array.isArray(x.figure)&&x.box.length===4&&x.figure.length===4;
+          if(tr.untranslated&&!fullSopOffline&&ownerBound&&x.kind==='label'&&!x.readingOnly&&!conflict&&domainReading===null&&!approvedEquipment&&!remembered&&!cursorReading&&!lexicalLabel){
+            const source=x.text,ordinal=data.labels.indexOf(x),prior=tr;
+            const same=()=>alternateSourceCurrent()&&data.labels[ordinal]===x&&x.text===source;
+            tr=await tryTargetRepair({source,draft:tr,maintenance:maintenanceContext(localLines),eligible:true,current:same,
+             alternate:async failed=>{
+              const text=await nativeFallback.translate(source,failed,ocr.signal);
+              return text?{text:canonicalMiraWipeReading(source,text),issue:'native-image-reading-draft'}:null;
+             },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
+            if(tr!==prior)alternateAccepted=true;
+          }
           if(!tr.sourceConflict&&$('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),x.text,terms));
             if(tr.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:tr.issue??'whole-sentence-unverified',source:x.text});
@@ -2417,19 +2463,25 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           if(placement==='candidate')labelBoxes.push({i:lines.length,box:x.box,figure:x.figure});
           else if(placement==='budget-deferred')deferred++;
           else if(x.kind==='label'&&!tr.untranslated&&tr.text!==x.text&&/\p{Script=Han}/u.test(tr.text))unplaced++;
+          observations.push({ordinal:lines.length,source:x.text,target:tr.text,ownerBound,placement,unresolved:!!tr.untranslated,maintenance:maintenanceContext(localLines)});
           lines.push(x.text);result.push(tr.text);
           if(tr.untranslated)untranslated++;
         }
+        if(alternateAccepted&&!alternateSourceCurrent())throw Error('圖中文字備援譯文來源或詞庫已變動，請重新處理此頁。');
         recordLearning(j,index,hints);
         const label='PDF 第 '+index+' 頁 · 圖片辨識待校（'+(data.labels.length+Number(!!data.wordmark))+' 段）';
-        const labels=lines.length;
+        const labels=lines.length,empty=labels?null:data.reviewedPhotoOnly?'reviewed-photo':data.imageCount?'unknown-image':'no-raster';
         if(!lines.length){lines.push(noConfirmedImageText);result.push(data.reviewedPhotoOnly?'此版照片已逐張核對。當頁的操作圖說仍由正文處理；照片上的日期、衣物或其他非操作標記保留原樣。':data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');}
         const counts=data.rejected;
-        const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
-        if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
+        const uncertainRows=(counts.lowConfidence??0)+(counts.unverified??0);
+        const sourceHeld=data.sourceCoverageHeld??0;
+        const unsure=uncertainRows+sourceHeld;
+        if(uncertainRows){lines.push('另有 '+uncertainRows+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
+        if(sourceHeld){lines.push('圖像或向量來源範圍尚未完整核對。');result.push('仍待核對來源範圍；不能視為全部翻譯完成。');}
         if(untranslated){lines.push('另有 '+untranslated+' 段圖中文字尚未譯出。');result.push('圖中文字尚未確認；已保留原圖。');}
         const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{})};
-        store({label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})});
+        const section={label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})};
+        if(alternateSourceCurrent())recordImageCoverage(j.doc,index,section,observations,{context:coverageContext,revision:coverageRevision(j),diagnostics:{empty,uncertainRows,sourceHeld,untranslated}});store(section);
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };
     let next=start;
@@ -2460,11 +2512,17 @@ $('ocr-save').onclick=()=>{const j=current;if(j?.imageSections?.length)save(new 
 $('save').onclick=async()=>{
   const j=current;if(!finished(j)||awaitingImages(j)||loading)return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
   try{
+    const coverageContext=captureOutputCoverageContext(j.doc,j.sections,j.imageSections,coverageRevision(j));
     const out=await exportResult(j);j.overflow=out.overflow??[];j.layout=out.layout??[];
+    if(outputCoverageCurrent(coverageContext,j.doc,j.sections,j.imageSections,coverageRevision(j)))
+     uploadOutputReceipts.set(j,{context:coverageContext,overflow:j.overflow.length,layoutRows:j.layout.length});
+    else uploadOutputReceipts.delete(j);
     const ext=j.file.name.split('.').at(-1).toLowerCase();
     const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
     const gaps=untranslatedParagraphs(j.sections);
-    const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':gaps.length?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
+    const coverage=uploadCoverage(j.doc,j.sections,j.imageSections,{maintenance:documentMaintenanceFor(j.doc),revision:coverageRevision(j)});
+    const sourceScreenPending=coverage.body-(coverage.counts['reading-screen-clear']??0)-(coverage.counts['exact-printed-literal']??0);
+    const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):(imageNotice||coverage.graphicSourceUnknown)?'_繁中_圖中文字待校對':(gaps.length||sourceScreenPending)?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
     // The visible layout report belongs to this download, not to the later IndexedDB commit.
     if(current===j)showLayoutResult(j);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
@@ -2473,6 +2531,7 @@ $('save').onclick=async()=>{
     else if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
     if(j.protected)status($('status').textContent+' '+j.protected+' 處操作指令保留英文；中英閱讀版可對照。');
     if(imageNotice)status($('status').textContent+' '+imageNotice);
+    if(coverage.graphicSourceUnknown||sourceScreenPending)status($('status').textContent+' 來源／譯文檢查尚有 '+sourceScreenPending+' 段及 '+coverage.graphicSourceUnknown+' 頁圖像範圍待核對。');
     await saveHistory(j);
   }catch(e){status('匯出失敗：'+e.message,true);}
   finally{loading=false;redraw();}

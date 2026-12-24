@@ -45,6 +45,7 @@ import {rasterBounds,namedUprightRasterPlacements,sameUprightRasterPlacement,nam
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows} from './ocr-coverage.mjs';
+import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
 const limit=160*1024*1024;
@@ -245,7 +246,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const documentBuffer=buffer.slice(0);
   const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(buffer)});
   const pd=await task.promise;
-  const missing=[],sections=[],illustratedPages=[],publicFigurePages=[],sourcePages=[],imageGeometry=new Map();
+  const missing=[],sections=[],illustratedPages=[],publicFigurePages=[],sourcePages=[],imageGeometry=new Map(),graphicInventory=new Map();
   const recognizePublic=identify&&canIdentifyReviewedPdf(pd.numPages);
   try {
     if(pd.numPages>400)throw Error('PDF 超過 400 頁，請先分冊。');
@@ -259,11 +260,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       let operatorList=extracted.operatorList;
       if(!raw.items.some(x=>x.str?.trim()))missing.push(p);
       if(allowOcr||recognizePublic){
-        let potentialWordmark=false;
-        const raster=rasterBounds(operatorList??=await pg.getOperatorList(),pdfjs.OPS,{onUprightNamed:({width,height})=>{potentialWordmark||=isRasterWordmarkSize(width,height);}});
-        if(allowOcr&&raster.some(([l,b,r,t])=>r-l>=12&&t-b>=12)){
+        let potentialWordmark=false;const paintReceipts=[];
+        const raster=rasterBounds(operatorList??=await pg.getOperatorList(),pdfjs.OPS,{onUprightNamed:({width,height})=>{potentialWordmark||=isRasterWordmarkSize(width,height);},onRasterPaint:row=>paintReceipts.push(row)});
+        let annotationCount=null;
+        try{const annotations=await pg.getAnnotations({intent:'any'});if(Array.isArray(annotations))annotationCount=annotations.length;}catch{/* Unavailable is unknown. */}
+        const inventory=sourceGraphicInventory(operatorList,pdfjs.OPS,raster,paintReceipts,annotationCount);
+        graphicInventory.set(p,graphicSourceBinding(section,inventory));
+        if(allowOcr&&inventory.needsQuickScan){
           illustratedPages.push(p);
-          imageGeometry.set(p,{raster,text:captureSourceTextGeometry(raw.items),potentialWordmark});
+          imageGeometry.set(p,{raster,text:captureSourceTextGeometry(raw.items),potentialWordmark,inventory});
         }
         if(recognizePublic&&raster.some(([l,b,r,t])=>r>l&&t>b))publicFigurePages.push(p);
       }
@@ -359,8 +364,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const rect=([l,bottom,r,t])=>{const [a,b]=view.convertToViewportPoint(l,bottom),[c,e]=view.convertToViewportPoint(r,t);return {x:Math.min(a,c),y:Math.min(b,e),w:Math.abs(c-a),h:Math.abs(e-b)};};
       const geometry=imageGeometry.get(index);
       const originals=geometry.raster;
-      const imageRegions=originals.map(rect).filter(r=>r.w>=12&&r.h>=12);
-      if(!imageRegions.length){observe?.('ready',index);await consume(index,{labels:[],rejected:{},imageCount:0});page.cleanup();continue;}
+      const imageRegions=originals.map(box=>({...rect(box),ownerFigure:box})).filter(r=>r.w>0&&r.h>0);
       const textRegions=geometry.text.map(box=>rect(ocrTextBox(box)));
       const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
       try{
@@ -374,7 +378,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...planSuspectCrops(first.suspects,first.labels,canvas.width,canvas.height),
           ...planImageCrops(imageRegions,first.labels,canvas.width,canvas.height),
         ];
-        const crop=document.createElement('canvas');
+        const crop=document.createElement('canvas');let completedCrops=0;
         try{
           for(const [i,plan] of crops.entries()){
             if(shouldStop())break;
@@ -395,7 +399,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               ctx.putImageData(frame,0,0);
             }
             observe?.(plan.mode===7?'suspect-crop':'image-crop',index,i+1,crops.length,crop.width*crop.height);
-            rows.push(...projectOcrRows(await recognize(crop,plan.mode),plan));
+            rows.push(...projectOcrRows(await recognize(crop,plan.mode),plan));completedCrops++;
           }
         }finally{crop.width=crop.height=0;}
         if(!shouldStop()){
@@ -420,6 +424,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const a=view.convertToPdfPoint(r.x,r.y+r.h),b=view.convertToPdfPoint(r.x+r.w,r.y);
             return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
           };
+          const vector=geometry.inventory.vector||geometry.inventory.unboundRaster?imageTextCandidates(rows,{imageRegions:[{x:0,y:0,w:canvas.width,h:canvas.height}],textRegions:[...textRegions,...imageRegions]}):null;
           const labels=found.labels.filter(x=>{
             if(!nativeLogo||!x.rect||!/(?:foamtec|international|wilshire|cleaning\s+critical\s+surfaces)/iu.test(x.text))return true;
             const a=rect(nativeLogo.anchor),cx=x.rect.x+x.rect.w/2,cy=x.rect.y+x.rect.h/2;
@@ -429,8 +434,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const box=position(x.rect), eligible=originals.filter(([l,b,r,t])=>l<=box[0]+1&&b<=box[1]+1&&r>=box[2]-1&&t>=box[3]-1);
             return eligible.length===1?{...x,box,figure:eligible[0]}:x;
           });
+          // Unowned vector/source paint may contain words, but has no image
+          // owner for an in-place replacement. Keep those readings unplaced.
+          if(vector)labels.push(...vector.labels.map(x=>({...x,readingOnly:true})));
           observe?.('ready',index);
-          await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length});
+          const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,quickDone:true,labels,uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)});
+          await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length,sourceCoverage,sourceCoverageHeld:sourceCoverage.held});
         }
       }finally{canvas.width=canvas.height=0;page.cleanup();}
     }
@@ -667,7 +676,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     return readyWarmOffered;
   };
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
-  return {sections,publicManual,publicFigurePages,rasterAt:p=>imageGeometry.get(p)?.raster,prepareReviewedRotatedRasterSlot,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,prepareReadyNativeSave,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；未能驗證的位置、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
+  const inventoryEdition=digest?await digest:null;
+  return {sections,publicManual,publicFigurePages,graphicInventoryAt(p){return (this.fileDigest??null)===inventoryEdition&&this.sections===sections?currentGraphicInventory(graphicInventory.get(p),sections[p-1]):undefined;},rasterAt:p=>imageGeometry.get(p)?.raster,prepareReviewedRotatedRasterSlot,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,prepareReadyNativeSave,regionCanvas,snapshotPageContent,hasEnglish,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；未能驗證的位置、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
     const artwork=createOptionalPdfArtworkWait(artworkControl);
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const allowHost=direct&&typeof hostRenderer==='function'&&typeof nativeHostPreview?.review==='function'&&
