@@ -90,6 +90,11 @@ async function verifyImage(view){
  const matches=p.source.flatMap((x,i)=>x==='List'&&H(p.target[i])==='6df568231870c36c72937b8ff1a840a71e35d6a43ea382ab09a2b9c305fbe465'?[i]:[]);
  need(matches.length===1,'exact source-only List reading missing or duplicate');return matches.length;
 }
+async function openWorkspaceTools(view){
+ const more=view.locator('#result-more');
+ if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:15000});
+ need(await view.locator('#workspace-save').isVisible()&&await view.locator('#workspace-open').isVisible(),'workspace controls not visible after actual disclosure');
+}
 async function downloaded(page,view,id){
  const [d]=await Promise.all([page.waitForEvent('download',{timeout:120000}),view.locator(id).click({timeout:15000})]);
  try{const bytes=await readFile(await d.path());need(bytes.length>0&&bytes.length<=150*1024*1024,'download bytes out of scope');return bytes;}finally{await d.delete();}
@@ -204,10 +209,10 @@ try{
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.
   if(lane==='ordinary'){
-   stage='actual-workspace-save';const snapshot=await downloaded(p,view,'#workspace-save');
+   stage='actual-workspace-save';await openWorkspaceTools(view);const snapshot=await downloaded(p,view,'#workspace-save');
    const reopen=await context();try{
     const q=await reopen.newPage();await q.goto(base+'/',{waitUntil:'load',timeout:120000});await disableLookup(q);
-    stage='actual-workspace-reopen';await q.locator('#workspace-open').setInputFiles({name:'current-public-fixture.paperflow',mimeType:'application/octet-stream',buffer:snapshot});
+    stage='actual-workspace-reopen';await openWorkspaceTools(q);await q.locator('#workspace-open').setInputFiles({name:'current-public-fixture.paperflow',mimeType:'application/octet-stream',buffer:snapshot});
     await q.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:120000});
     need(await verifyBody(q)===bodyRows&&await verifyImage(q)===imageReadings,'saved exact public source reading drift');snapshotMatched=true;
    }finally{await reopen.close();}

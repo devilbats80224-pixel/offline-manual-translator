@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {publicTechnicalImageClaim,reviewedImageOwnerClaims,hasPublicTechnicalImagePage} from '../src/public-technical-image-claim.mjs';
 import {recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh} from '../src/public-technical-image.mjs';
-import {readReceipt} from '../src/workspace.mjs';
+import {readReceipt,makeWorkspace,readWorkspace} from '../src/workspace.mjs';
 test('exact public image source scope: copied claim/forged token cannot authorize a reading or placement',()=>{
  const c=publicTechnicalImageClaim;
  assert.equal(hasPublicTechnicalImagePage(c.edition,15,0),true);
@@ -41,4 +41,15 @@ test('the actual native layout forwards the existing SHA-256 hex edition to its 
  assert.equal(await prepare(actual,c.edition)(15,{signal:AbortSignal.abort()}),null);
  sections[14].view.rotation=90;assert.equal(await prepare(actual,c.edition)(15),null);
  assert.equal(calls.length,1,'no foreign/malformed/canceled source invokes the owner worker');
+});
+
+test('working snapshot codec preserves an exact source-only image reading marker and unchanged original bytes',async()=>{
+ const c=publicTechnicalImageClaim,marker={i:0,owner:c.rgbaSHA,box:[318,139.2,332.4,144.4]};
+ const file=new File(['synthetic original bytes'],'synthetic-original.pdf',{type:'application/pdf'});
+ const image={label:'PDF 第 15 頁 · 圖片辨識待校（2 段）',lines:['List','Other'],result:['清單（List）','其他'],review:true,caution:false,
+   publicImageSourceReadings:[marker],labelBoxes:[{i:1,box:[10,10,20,20],figure:[0,0,30,30]}],imageReview:{images:1,labels:2,uncertain:0,untranslated:0,unplaced:1}};
+ const packed=await makeWorkspace([{file,sections:[],glossary:'',imageSections:[image],imageGlossary:'',repairs:[]}],'','auto');
+ const reopened=await readWorkspace(packed),job=reopened.jobs[0];
+ assert.equal(await job.file.text(),await file.text());assert.equal(job.file.name,file.name);assert.deepEqual(job.imageSections[0],image);
+ assert.equal(job.imageSections[0].labelBoxes.some(x=>x.i===marker.i),false);
 });
