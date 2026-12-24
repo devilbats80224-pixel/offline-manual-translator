@@ -12,7 +12,7 @@ import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {bytes,edition,examples,draft,config} from './public-synthetic-semantic-fixture.mjs';
 import {make} from './contextual-pack-synthetic-fixture.mjs';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
-import {verifyDisplayNativeProtectedPixels} from '../src/pdf-native-display-replacement.mjs';
+import {verifyDisplayNativeAfterPaint} from '../src/pdf-native-display-replacement.mjs';
 const html=await readFile('dist/public-synthetic-semantic-pair/維修手冊_離線翻譯.html','utf8');
 assert(html.includes(edition)&&html.includes(config.batchSHA)&&html.includes('data-native-pdf-worker'));assert.equal(html.split("frame-src 'self';").length,2);
 const childHTML=localFullSopBundle(html.replace("frame-src 'self';","frame-src 'none';"));assert(childHTML.includes('connect-src blob: data:;'));
@@ -22,7 +22,7 @@ const scratch=await mkdtemp(path.join(process.cwd(),'public-semantic-browser-'))
 const scopes=draft.entries.flatMap(e=>e.association.boxes.map(([x,y,w,h])=>[x-1,y-h*.24-1,x+w+1,y+h+1]));
 const open=data=>getDocument({data:new Uint8Array(data),standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,isEvalSupported:false,useSystemFonts:true});
 async function native(data){const task=open(data);try{const pdf=await task.promise,p=await pdf.getPage(1);return {view:p.view,count:pdf.numPages,items:(await p.getTextContent()).items.map(x=>x.str).filter(x=>typeof x==='string')};}finally{await task.destroy();}}
-async function proveOriginal(output){const a=await native(bytes),b=await native(output);assert.deepEqual(a.view,b.view);assert.equal(a.count,b.count);const text=b.items.join('').replace(/\s+/gu,'');for(const [s,t] of examples){assert(text.includes(s.replace(/\s+/gu,'')));assert(!text.includes(t.replace(/\s+/gu,'')));}assert.equal(await verifyDisplayNativeProtectedPixels({candidate:bytes,output,pageNumber:1,scopes,open,createCanvas}),true);}
+async function proveOriginal(output){const a=await native(bytes),b=await native(output);assert.deepEqual(a.view,b.view);assert.equal(a.count,b.count);const text=b.items.join('').replace(/\s+/gu,'');for(const [s,t] of examples){assert(text.includes(s.replace(/\s+/gu,'')));assert(!text.includes(t.replace(/\s+/gu,'')));}assert.equal(await verifyDisplayNativeAfterPaint({candidate:bytes,output,pageNumber:1,scopes,open,createCanvas}),true);}
 async function inspectCompare(locator){const before=locator.locator('#pdf-compare-before'),after=locator.locator('#pdf-compare-after');await after.waitFor({state:'visible',timeout:30000});await locator.locator('#pdf-compare-note').filter({hasText:'原位待核對'}).waitFor({timeout:30000});return before.evaluate((a,{scopes,w,h})=>{const b=document.getElementById('pdf-compare-after');if(a.width!==b.width||a.height!==b.height)return false;for(const [l,bot,r,top] of scopes){const x=Math.floor(l*a.width/w),y=Math.floor((h-top)*a.height/h),R=Math.ceil(r*a.width/w),B=Math.ceil((h-bot)*a.height/h);const aa=a.getContext('2d').getImageData(x,y,R-x,B-y).data,bb=b.getContext('2d').getImageData(x,y,R-x,B-y).data;if(aa.some((v,i)=>v!==bb[i]))return false;}return true;},{scopes,w:900,h:540});}
 try{
  ctx=await chromium.launchPersistentContext(scratch,{headless:true,acceptDownloads:true,downloadsPath:scratch,serviceWorkers:'block',args:['--disable-background-networking','--disable-component-update','--disable-sync']});

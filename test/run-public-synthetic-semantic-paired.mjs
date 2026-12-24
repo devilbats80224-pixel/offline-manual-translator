@@ -3,10 +3,12 @@
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import assert from 'node:assert/strict';
+import {classifySyntheticStartupLine} from './public-synthetic-process-diagnostic.mjs';
 const child=spawn(process.execPath,['test/public-synthetic-semantic-paired-browser.mjs'],{env:{...process.env,DEBUG:'pw:browser',FORCE_COLOR:'0'},stdio:['ignore','pipe','pipe']});
-const launched=[],exits=[],typed=[];
+const launched=[],exits=[],typed=[];let startupError=null;
 for(const stream of [child.stdout,child.stderr])createInterface({input:stream}).on('line',line=>{
  const a=line.match(/<launched> pid=(\d+)\s*$/u),b=line.match(/\[pid=(\d+)\] <process did exit: exitCode=(\d+|null), signal=([A-Z0-9]+|null)>/u);
+ if(!launched.length&&startupError===null)startupError=classifySyntheticStartupLine(line);
  if(a&&launched.length<4)launched.push(Number(a[1]));
  if(b&&exits.length<4)exits.push({pid:Number(b[1]),exitCode:b[2]==='null'?null:Number(b[2]),signal:b[3]==='null'?null:b[3]});
  if(!line.startsWith('{"stage":')||line.length>12000)return;
@@ -19,7 +21,7 @@ for(const stream of [child.stdout,child.stderr])createInterface({input:stream}).
 });
 const timer=setTimeout(()=>child.kill('SIGTERM'),135000);
 const result=await new Promise(resolve=>{child.once('error',()=>resolve({code:null,signal:'spawn-error'}));child.once('close',(code,signal)=>resolve({code,signal}));});clearTimeout(timer);
-const processProof={launched,exits,childCode:result.code,childSignal:result.signal};
+const processProof={launched,exits,childCode:result.code,childSignal:result.signal,startupError:!launched.length&&result.code!==0?(startupError??'unclassified-prelaunch'):null};
 const receipt=typed.at(-1);console.log(JSON.stringify({stage:'public-synthetic-owned-browser-receipt',processProof,receipt:receipt??null}));
 assert.equal(result.code,0);assert.equal(result.signal,null);assert.equal(launched.length,1);assert.deepEqual(exits,[{pid:launched[0],exitCode:0,signal:null}]);
 assert.equal(receipt?.stage,'actual-public-invented-semantic-pair');
