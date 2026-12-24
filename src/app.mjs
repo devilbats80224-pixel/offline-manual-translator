@@ -1,3 +1,5 @@
+import {publicSyntheticEnabled,createPublicSyntheticBinding,publicSyntheticCurrent,publicSyntheticRows,retirePublicSynthetic,openPublicSyntheticParent,openPublicSyntheticChild} from './public-synthetic-semantic-session.mjs';
+import {keepSemanticReadingOnly} from './private-semantic-reading.mjs';
 import {renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextualRows,hasContextualStoredRows,authorizeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading,cassetteRelation} from './approved-domain-relations.mjs';
@@ -137,8 +139,11 @@ const $=id=>document.getElementById(id);
 initFinishedPair();
 const fullSopReceiver=document.documentElement.dataset.sopFullBridge==='v1';
 const inlineContextualReceiver=document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window&&fullSopParent(window.parent,location.origin)&&new URLSearchParams(location.search).get('sopOwnerContextual')==='1';
-const fullSopOffline=fullSopReceiver||inlineContextualReceiver;
-const contextualSopReceiver=inlineContextualReceiver||fullSopReceiver&&window.parent!==window&&fullSopParent(window.parent,location.origin)&&new URLSearchParams(location.search).get('sopOwnerContextual')==='1';
+const syntheticPublicParent=publicSyntheticEnabled()&&window.parent===window&&location.pathname==='/sop-browser/';
+const syntheticPublicChild=publicSyntheticEnabled()&&fullSopReceiver&&window.parent!==window&&fullSopParent(window.parent,location.origin)&&location.pathname==='/offline-manual-translator/sop-full.html'&&new URLSearchParams(location.search).get('syntheticSemantic')==='1';
+const syntheticPublic=syntheticPublicParent||syntheticPublicChild;
+const fullSopOffline=fullSopReceiver||inlineContextualReceiver||syntheticPublic;
+const contextualSopReceiver=syntheticPublic||inlineContextualReceiver||fullSopReceiver&&window.parent!==window&&fullSopParent(window.parent,location.origin)&&new URLSearchParams(location.search).get('sopOwnerContextual')==='1';
 const publicCatalog=initPublicCatalog($,{onLearned:queueVerifiedTermRetry,allowNetwork:!fullSopOffline,allowStorage:!contextualSopReceiver});
 const lateEvidenceJobs=new Map();
 function fillBundledReference(){
@@ -350,6 +355,12 @@ const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').valu
 const chamberScopeFor=j=>scopeFor(j)==='fab'?j?.contextChamber?.scope??null:null;
 const privateEntriesFor=j=>fullSopOffline?(j?.sessionContextualEntries??[]):memoryOption.checkbox.checked?corrections:[];
 const exactPrivateSlotsFor=j=>Boolean(j?.doc?.fileDigest)&&privateEntriesFor(j).some(x=>x.association?.edition===j.doc.fileDigest&&x.scope===fileCorrectionScope(scopeFor(j),j.doc.fileDigest));
+async function publicFixtureBinding(j){
+ return createPublicSyntheticBinding({job:j,docCurrent:()=>jobs.length===1&&jobs[0]===j&&current===j?j.doc:null,scopeCurrent:()=>fileCorrectionScope(scopeFor(j),j.doc.fileDigest),
+  glossaryCurrent:()=>activeGlossary(j),termsCurrent:()=>termsFor(j),manualCurrent:()=>fullSopOffline&&corrections.length===0});
+}
+const syntheticFixtureCurrent=j=>!syntheticPublic||!!j?.syntheticBinding&&publicSyntheticCurrent(j.syntheticBinding)&&(!syntheticPublicChild||j.syntheticOutputLive?.()===true);
+async function syntheticOutputCurrent(j,purpose){return syntheticFixtureCurrent(j)&&(!syntheticPublicChild||await j.syntheticAuthorize?.(purpose)&&syntheticFixtureCurrent(j));}
 const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?.includes(':')?j.correctionScope:fileCorrectionScope(scopeFor(j),j?.doc?.fileDigest);
 // The local memory control covers manual corrections and independently
 // verified automatic sentences. Draft/OCR learning remains separate.
@@ -1006,25 +1017,25 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
  }catch{return false;}
 }
 function setButtons(){
-  $('go').disabled=loading||!!running||!jobs.some(j=>j.doc&&(awaitingImages(j)||j.doc.hasEnglish!==false&&!finished(j)));$('stop').disabled=!running||!halt;
+  $('go').disabled=syntheticPublic&&!publicSyntheticCurrent(current?.syntheticBinding)||loading||!!running||!jobs.some(j=>j.doc&&(awaitingImages(j)||j.doc.hasEnglish!==false&&!finished(j)));$('stop').disabled=!running||!halt;
   $('go').hidden=$('go').disabled; $('stop').hidden=$('stop').disabled;
   $('view-source').disabled=$('view-translation').disabled=!current?.sections?.length&&!current?.imageSections?.length;
   $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
-  $('pdf-compare-open').disabled=loading||!previewReadyCount(current);
+  $('pdf-compare-open').disabled=syntheticPublic&&(!finished(current)||!syntheticFixtureCurrent(current))||loading||!previewReadyCount(current);
   if(compareJob===current)syncPdfPreviewOptions(current);
-  $('save').disabled=loading||!finished(current)||awaitingImages(current);$('reading').disabled=loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
-  $('file').disabled=memoryPending||loading||!!running||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running;$('profile').disabled=$('terms').disabled;
+  $('save').disabled=syntheticPublic&&!syntheticFixtureCurrent(current)||loading||!finished(current)||awaitingImages(current);$('reading').disabled=syntheticPublic||loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
+  $('file').disabled=syntheticPublicChild||memoryPending||loading||!!running||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
   $('ocr').hidden=__LITE__;
-  $('ocr').disabled=loading||!!running||!current?.doc?.scanIllustrations;
+  $('ocr').disabled=syntheticPublic||loading||!!running||!current?.doc?.scanIllustrations;
   $('region-mode').hidden=__LITE__;
-  $('region-mode').disabled=loading||!!running||regionBusy||!compareJob||fullSopOffline&&!!compareJob.reviewedAtlas||$('pdf-compare-stage').dataset.ready!=='true';
+  $('region-mode').disabled=syntheticPublic||loading||!!running||regionBusy||!compareJob||fullSopOffline&&!!compareJob.reviewedAtlas||$('pdf-compare-stage').dataset.ready!=='true';
   $('region-translate').disabled=$('region-save').disabled=regionBusy||!repairDraft;
   $('region-remember').hidden=fullSopOffline;$('region-remember').disabled=fullSopOffline||regionBusy||!repairDraft;
   $('ocr-save').hidden=!current?.imageSections?.length;
   $('ocr-download-option').hidden=$('ocr-save').hidden;
   $('ocr-save').disabled=loading||!!running;
-  $('workspace-save').disabled=loading||!!running||!jobs.length;$('workspace-open').disabled=loading||!!running;
+  $('workspace-save').disabled=syntheticPublic||loading||!!running||!jobs.length;$('workspace-open').disabled=syntheticPublic||loading||!!running;
   refreshMemory();
   refreshLearning();
   refreshConsentedExcerpts();
@@ -1352,7 +1363,7 @@ async function exportResult(j){
 let sopWarmComparison=null;
 async function renderComparisonPage({preserveVisible=false}={}){
   const j=compareJob,ticket=++compareTicket,p=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
-  if(!j||p<1||p>previewReadyCount(j))return;
+  if(!j||p<1||p>previewReadyCount(j)||syntheticPublic&&(!finished(j)||!syntheticFixtureCurrent(j)))return;
   clearCanonicalRegion();
   const imagesReady=!previewPageWaitingForImages(j,p);
   const retain=preserveVisible&&stage.dataset.ready==='true'&&stage.dataset.page===String(p);
@@ -1396,6 +1407,7 @@ async function renderComparisonPage({preserveVisible=false}={}){
     if(ticket!==compareTicket||compareJob!==j)return;
     if(!(j.reviewedAtlas?await paintAtlasImages(j.reviewedAtlas,p,cs):pdf.direct||await j.doc.renderComparison(p,cs,pdf.blob)))return;
     if(ticket!==compareTicket||compareJob!==j)return;
+    if(syntheticPublic&&(!await syntheticOutputCurrent(j,'preview')||ticket!==compareTicket||compareJob!==j)){for(const c of cs)c.width=c.height=0;return;}
     for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
       cs[i].id=id;$(id).replaceWith(cs[i]);
     }
@@ -1411,7 +1423,7 @@ async function renderComparisonPage({preserveVisible=false}={}){
     const kept=j.keptOriginalByPage?.[p-1]??0;
     const overflow=(pdf.overflow??[]).filter(x=>x.page===p).length;
     const pending=Math.max(kept,overflow);
-    const caveat='自動翻譯預覽。'+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
+    const caveat=(syntheticPublic?'本機合成審核閱讀；原位待核對。':'自動翻譯預覽。')+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
     stage.dataset.imagesReady=String(imagesReady);
     const hasInPlaceImageText=(pdf.layout??[]).some(x=>x.page===p&&(x.state==='image-text-replaced'||x.kind==='verified-rotated-raster'));
     if(hasReviewedRaster){
@@ -1528,6 +1540,11 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.automaticScope=j.doc.scannedPages?.length?null:detectAutomaticMemoryScope(j.doc.sections);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     j.cassetteFeedContext=cassetteFeedProcedureContext(j.doc.sections,j.doc.publicManual);
+    if(syntheticPublicParent){
+     if(jobs.length!==1){j.error='Synthetic fixture only';return j;}
+     j.syntheticBinding=await publicFixtureBinding(j);
+     if(!j.syntheticBinding||!window.confirm('Invented public reviewer fixture: '+j.doc.fileDigest+' 2 rows; no owner approval or storage')){retirePublicSynthetic(j.syntheticBinding);j.syntheticBinding=null;j.error='Synthetic fixture held';return j;}
+    }
     if(automatic){
      j.autoOcr=automaticImageReview(j);
      // A saved correction for a different tool/file cannot affect this preview.
@@ -1784,7 +1801,7 @@ async function runBatch(eligible){
     void retrySettledEvidence();
   }
 }
-$('file').addEventListener('change',e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';addFiles(files);});
+$('file').addEventListener('change',e=>{if(syntheticPublicChild)return;const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';addFiles(files);});
 function contextualNativeSummary(j,page,pdf){
  if(!j?.sessionContextualEntries)return null;
  const rows=j.sessionContextualEntries.filter(e=>e.association.page===page);
@@ -1798,7 +1815,44 @@ function showFullSopPage(j){
  if(Number(select.value)===p)return false;
  select.value=String(p);void renderComparisonPage();return true;
 }
-if(fullSopReceiver&&window.parent!==window&&fullSopParent(window.parent,location.origin)){
+// Test-only invented source parent and actual child. The neutral public
+// production config is null, so none of these controls or routes exist there.
+if(syntheticPublicParent){
+ const panel=document.createElement('section');panel.id='public-synthetic-sop';const state=document.createElement('output');state.id='public-synthetic-status';panel.append(state);document.body.append(panel);
+ let epoch=0,frame,close,blobURL;
+ const reset=()=>{epoch++;close?.();close=null;frame?.remove();frame=null;if(blobURL)URL.revokeObjectURL(blobURL);blobURL=null;panel.querySelector('img')?.remove();state.textContent='held';};
+ for(const mode of ['page-focus','full']){
+  const button=document.createElement('button');button.id='public-synthetic-'+mode;button.type='button';button.textContent=mode;panel.append(button);
+  button.onclick=()=>{
+   reset();const j=current,generation=epoch;if(!finished(j)||jobs.length!==1||!syntheticFixtureCurrent(j))return;
+   const ownFrame=document.createElement('iframe');frame=ownFrame;ownFrame.id='public-synthetic-frame';ownFrame.hidden=true;ownFrame.style.cssText='width:100%;height:800px';panel.append(ownFrame);
+   const live=()=>epoch===generation&&frame===ownFrame&&current===j;
+   close=openPublicSyntheticParent({token:j.syntheticBinding,job:j,frame:ownFrame,mode,selectedCurrent:()=>live()?j:null,
+    confirm:q=>window.confirm('Invented SOP '+q.stage+' '+q.mode+' '+q.batchSHA),
+    emit:(blob,proof)=>{if(!live())throw Error('stale');blobURL=URL.createObjectURL(blob);const image=document.createElement('img');image.id='public-synthetic-bitmap';image.src=blobURL;panel.append(image);state.textContent=JSON.stringify(proof);ownFrame.hidden=false;},
+    failed:()=>{if(live())reset();}});
+   if(!close){reset();return;}ownFrame.src='/offline-manual-translator/sop-full.html?syntheticSemantic=1&mode='+mode;
+  };
+ }
+ for(const element of [$('profile'),$('terms')])element.addEventListener('change',()=>{reset();if(current?.syntheticBinding){retirePublicSynthetic(current.syntheticBinding);current.syntheticBinding=null;closeComparison();$('results').replaceChildren();redraw();}});
+ window.addEventListener('pagehide',reset,{once:true});
+}
+if(syntheticPublicChild){
+ const mode=new URLSearchParams(location.search).get('mode');
+ openPublicSyntheticChild({mode,load:file=>addFiles([file]),bind:publicFixtureBinding,
+  render:async(j,token,mode,live)=>{
+   if(!live())return null;j.syntheticBinding=token;
+   const focused=mode==='page-focus',entry=focused?await translateJobs([j],{focusPage:1}):(await translateJobs([j]),j.sections[0]);
+   if(!entry||!live()||entry.semanticOnly?.filter(Boolean).length!==2)return null;
+   const cs=[document.createElement('canvas'),document.createElement('canvas')];try{
+    if(!await j.doc.renderComparison(1,cs,j.file)||!live()||cs[0].width!==cs[1].width||cs[0].height!==cs[1].height)return null;
+    const before=cs[0].getContext('2d').getImageData(0,0,cs[0].width,cs[0].height).data,after=cs[1].getContext('2d').getImageData(0,0,cs[1].width,cs[1].height).data;if(before.some((v,i)=>v!==after[i]))return null;
+    const blob=await new Promise(resolve=>cs[1].toBlob(resolve,'image/png'));return live()&&blob?.size?{blob,incomplete:true}:null;
+   }finally{for(const c of cs)c.width=c.height=0;}
+  },activate:(j,live,authorize)=>{j.syntheticOutputLive=live;j.syntheticAuthorize=authorize;redraw();},
+  retire:j=>{j.syntheticBinding=null;cancelled=true;halt?.abort();j.doc?.cancelNativeWorkerReview?.();closeComparison();$('results').replaceChildren();redraw();}});
+}
+if(fullSopReceiver&&!syntheticPublicChild&&window.parent!==window&&fullSopParent(window.parent,location.origin)){
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
  const regionOnly=!__LITE__&&document.documentElement.dataset.sopRegionBridge==='verified-v1'&&new URLSearchParams(location.search).get('sopRegion')==='1';
  const pageFocus=document.documentElement.dataset.sopRegionBridge==='verified-v1'&&new URLSearchParams(location.search).get('sopPageFocus')==='1';
@@ -1941,7 +1995,7 @@ if(fullSopReceiver&&window.parent!==window&&fullSopParent(window.parent,location
  }else announce();
 }
 // This receiver is enabled only in the separately staged, no-network bundle.
-if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window){
+if(document.documentElement.dataset.sopPdfBridge==='v1'&&!syntheticPublicChild&&window.parent!==window){
  let port, pendingOpen=false, wanted=1, lastSent=null, polling,batchSettled=false;
  const contextualNonce=inlineContextualReceiver?Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''):null;
  const warmOffered=new URLSearchParams(location.search).get('sopWarm')==='1';
@@ -2032,9 +2086,9 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&window.parent!==window)
  window.addEventListener('pagehide',()=>{if(contextualNonce){for(const j of jobs)j.sessionContextualEntries=null;cancelled=true;halt?.abort();}clearInterval(polling);port?.close();},{once:true});
 }
 
-$('drop').addEventListener('dragover',e=>{e.preventDefault();if(!loading)$('drop').dataset.over='true';});
+$('drop').addEventListener('dragover',e=>{e.preventDefault();if(!syntheticPublicChild&&!loading)$('drop').dataset.over='true';});
 $('drop').addEventListener('dragleave',()=>{$('drop').dataset.over='false';});
-$('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').dataset.over='false';addFiles(e.dataTransfer.files);});
+$('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').dataset.over='false';if(!syntheticPublicChild)addFiles(e.dataTransfer.files);});
 async function translateJobs(selection=jobs,{focusPage=0}={}){
   if(loading||running)return;
 
@@ -2065,6 +2119,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
   }
   try{
     for(const j of pending){
+      if(syntheticPublic&&!publicSyntheticCurrent(j.syntheticBinding))throw Error('Synthetic reviewer fixture held');
       const stamp=activeGlossary(j);
       if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.autoMemoryHits=0;j.autoProposals=newAutomaticProposals();j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.paperSafetyProvisional=false;j.compareExport=null;closeComparison();}
       j.glossary=stamp;running=j;
@@ -2091,12 +2146,21 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const maintenance=renderContext.maintenanceContext;
         const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
         const exactScope=fileCorrectionScope(scopeFor(j),j.doc.fileDigest);
+        const syntheticRows=syntheticPublic?publicSyntheticRows(j.syntheticBinding,s):null;
+        if(syntheticPublic&&!syntheticRows)throw Error('Synthetic reviewer source held');
+        const syntheticTargets=new Map((syntheticRows??[]).map(r=>[s.units[r.index],r.target]));
         const privateRows=exactPrivateSlotsFor(j)&&j.doc.renderComparison?
           await resolveReviewedSourcePage({entries:privateEntriesFor(j),doc:j.doc,section:s,scope:exactScope,terms,options:renderContext,
            overridden:u=>Boolean(catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]))||
             findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null}):null;
         async function resolveDraft(u,lane){
           const conflict=sourceConflictFor(u.text,catalog,terms);
+          if(syntheticTargets.has(u)){
+           const target=syntheticTargets.get(u);if(conflict||findScopedCorrection(correctionSnapshot,scope,u.text)!==null)throw Error('Synthetic reviewer conflict');
+           let canonical=null;try{canonical=await renderText(u.text,terms,()=>{throw Error('Synthetic source check cannot invoke model');},renderContext);}catch{}
+           if(canonical?.verifiedProcedure===true&&!canonical.review&&!canonical.untranslated&&canonical.text!==target||!publicSyntheticCurrent(j.syntheticBinding))throw Error('Synthetic reviewer target held');
+           return {u,a:{text:target,caution:preserveInstruction(u.text),review:false,syntheticSemantic:true},remembered:null,builtinText:null,autoHit:null};
+          }
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
           if(!conflict&&feed?.verifiedProcedure)return {u,a:feed,remembered:null,builtinText:null,autoHit:null};
           if(conflict){
@@ -2253,6 +2317,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(signal.aborted)throw new DOMException('已暫停','AbortError');
         }
         const drafts=evidence.drafts;
+        if(syntheticPublic){const selected=publicSyntheticRows(j.syntheticBinding,s);if(!selected||selected.length!==2||drafts.filter(d=>d.a?.syntheticSemantic).length!==2||selected.some(r=>!drafts.some(d=>d.u===s.units[r.index]&&d.a.syntheticSemantic&&d.a.text===r.target)))throw Error('Synthetic complete source held');}
+        const semanticOnly=[];
         if(!fullSopOffline&&Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
           for(const candidate of choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.privateReviewedSlot)))
             void publicCatalog.searchExcerpt(candidate);
@@ -2269,7 +2335,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             hints.push(...pendingTermHints(memoryScopeFor(j),u.text,terms));
             if(a.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:a.issue??'whole-sentence-unverified',source:u.text});
           }
-          if(a.untranslated){j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
+          if(syntheticPublic&&a.syntheticSemantic){keepSemanticReadingOnly(u);keptOriginal++;}
+          else if(a.untranslated){j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
           else if(proposeNativePaperSafetyLabel(u,a.text,{nativePdf:Boolean(j.doc.renderComparison)})){
            j.paperSafetyProvisional=true; // Physical proof is separate; no automatic proposal.
           }
@@ -2282,8 +2349,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             offerAutomaticProposal(j.autoProposals??=newAutomaticProposals(),{scope:j.automaticScope,page:i,unit:lines.length,source:u.text,translation:a.text});
           }
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
-          unresolved.push(Boolean(a.untranslated));
-          if(!speculative&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
+          unresolved.push(Boolean(a.untranslated));if(syntheticPublic)semanticOnly.push(Boolean(a.syntheticSemantic));
+          if(!syntheticPublic&&!speculative&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         if(!focus&&exactPrivateSlotsFor(j)){
           const stamp=j.privateSlotMatches;
@@ -2294,7 +2361,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         recordLearning(j,i+1,hints);
         const isScan=j.doc.scannedPages?.includes(s.p);
         (j.keptOriginalByPage??=[])[i]=keptOriginal;
-        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{})};
+        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{}),...(syntheticPublic?{semanticOnly}:{})};
+        if(syntheticPublic&&!publicSyntheticCurrent(j.syntheticBinding))throw Error('Synthetic current source changed');
         if(focus)return entry;
         j.sections.push(entry);
         if(current===j){
@@ -2455,10 +2523,10 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
    if(current===j)status(interrupted?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!interrupted);}
   finally{running=null;halt=null;persistLearning();redraw();}
 }
-$('ocr').onclick=async()=>{const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
-$('ocr-save').onclick=()=>{const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
+$('ocr').onclick=async()=>{if(syntheticPublic)return;const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
+$('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
-  const j=current;if(!finished(j)||awaitingImages(j)||loading)return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
+  const j=current;if(!finished(j)||awaitingImages(j)||loading||syntheticPublic&&!syntheticFixtureCurrent(j))return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
   try{
     const out=await exportResult(j);j.overflow=out.overflow??[];j.layout=out.layout??[];
     const ext=j.file.name.split('.').at(-1).toLowerCase();
@@ -2466,6 +2534,7 @@ $('save').onclick=async()=>{
     const gaps=untranslatedParagraphs(j.sections);
     const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):imageNotice?'_繁中_圖中文字待校對':gaps.length?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
     // The visible layout report belongs to this download, not to the later IndexedDB commit.
+    if(syntheticPublic&&(!await syntheticOutputCurrent(j,'save')||current!==j))throw Error('Synthetic source held');
     if(current===j)showLayoutResult(j);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
@@ -2480,7 +2549,7 @@ $('save').onclick=async()=>{
 $('reading').onclick=()=>{const j=current;if(!awaitingImages(j)&&(finished(j)||ocrReady(j)))save(new Blob([makeExport(j.file.name,[...j.sections,...(j.imageSections??[]).filter(keepImageReading),...(j.repairs??[]).map(repairCard)])],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));};
 $('overflow').onclick=()=>{const j=current;if(j?.overflow?.length)save(new Blob([JSON.stringify(j.overflow,null,2)],{type:'application/json'}),translatedName(j.file,'_待排版清單.json'));};
 $('layout-report').onclick=()=>{const j=current,report=reportFor(j);if(report.length)save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),translatedName(j.file,'_排版檢查.json'));};
-$('workspace-save').onclick=async()=>{
+$('workspace-save').onclick=async()=>{if(syntheticPublic)return;
   if(loading||running||!jobs.length)return;
   loading=true;setButtons();
   try{
@@ -2490,7 +2559,7 @@ $('workspace-save').onclick=async()=>{
   }catch(e){status(e.message,true);}
   finally{loading=false;setButtons();}
 };
-$('workspace-open').onchange=async e=>{
+$('workspace-open').onchange=async e=>{if(syntheticPublic)return;
   const f=e.currentTarget.files?.[0];e.currentTarget.value='';
   await memoryBootstrap;
   if(!f||loading||running)return;
