@@ -1,7 +1,7 @@
 // Per-upload local reading/output screen. Never a semantic or visual approval.
 // Source occurrence IDs are scoped to the exact live document and row ordinal.
 import {translationIssues} from './translation-quality.mjs';
-import {isStandalonePrintedNotation} from './operation-bindings.mjs';
+import {isStandalonePrintedNotation,printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 import {checkedImageReview,noConfirmedImageText} from './image-review.mjs';
 import {nativeSourceGraph,denseOwnDataArray,validNativeSource} from './source-graphic-inventory.mjs';
 const han=/\p{Script=Han}/u, latin=/[A-Za-z]/u;
@@ -38,6 +38,25 @@ export function screenReading(source,target,{unresolved=false,maintenance=false}
  if(latin.test(source)&&!han.test(target))return {state:'target-needs-role-review',issues:[]};
  return {state:'reading-screen-clear',issues:[]};
 }
+// A descriptive layer/film/coating thickness on an explicitly identified
+// part is not a numbered operation. English places the measured property
+// before the part ID; ordinary Traditional Chinese may put that part first.
+// The raw order warning remains in the coverage ledger. Only this complete,
+// independently typed two-role reading can pass the existing fallback
+// *draft* boundary; never infer roles from a bag of matching numbers.
+function sameThicknessPartRoles(source,target){
+ const a=source.match(/^The (layer|film|coating) is (.+?) thick on part ([A-Z]{2,8}-[0-9]{3,})[.]$/u);
+ const b=target.match(/^零件[ \t]*([A-Z]{2,8}-[0-9]{3,})[ \t]*上的(薄膜|膜層|塗層)厚度(?:為|是)[ \t]*(.+?)[。.]$/u);
+ if(!a||!b||a[3]!==b[1]||numeric(source).length!==2||numeric(target).length!==2)return false;
+ const names={layer:['薄膜','膜層'],film:['薄膜'],coating:['塗層']};
+ if(!names[a[1]].includes(b[2]))return false;
+ const singleMeasure=value=>{
+  const ranges=printedEngineeringLiteralRanges(value);
+  return /^[0-9]+(?:[.][0-9]+)?[ \t]*(?:nm|µm|μm|um|mm|cm)$/u.test(value)&&numeric(value).length===1&&
+   ranges.length===1&&ranges[0][0]===0&&ranges[0][1]===value.length;
+ };
+ return singleMeasure(a[2])&&singleMeasure(b[3])&&a[2].replace(/[ \t]+/gu,'')===b[3].replace(/[ \t]+/gu,'');
+}
 // Retry only a source-grounded draft, never an approved/remembered/protected
 // relation or an ambiguous short unchanged string. Existing transport policy
 // determines if the real alternate route is supplied by the caller.
@@ -48,7 +67,10 @@ export async function tryTargetRepair({source,draft,maintenance,eligible,current
  if(isStandalonePrintedNotation(source)||printedURL(source)||!/[A-Za-z]{2,}/u.test(source))return draft;
  const result=await alternate(draft);
  if(!current()||!result||!accept(result.text))return draft;
- if(screenReading(source,result.text,{maintenance}).state!=='reading-screen-clear')return draft;
+ const reading=screenReading(source,result.text,{maintenance});
+ const exactRoleDraft=(result.issue==='public-sentence-draft'||result.issue==='native-sentence-draft')&&
+  reading.state==='quality-screen'&&reading.issues.length===1&&reading.issues[0]==='printed-numeric-order-screen'&&sameThicknessPartRoles(source,result.text);
+ if(reading.state!=='reading-screen-clear'&&!exactRoleDraft)return draft;
  return {...draft,text:result.text,untranslated:false,review:true,issue:result.issue,verifiedProcedure:false};
 }
 // Live source and result must match ordinal AND exact source before a reading

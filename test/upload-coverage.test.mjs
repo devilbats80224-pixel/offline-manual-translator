@@ -130,3 +130,38 @@ test('lexical and option changes during alternate refuse otherwise valid source 
   assert.equal(current(),false);revision[i]=original;
  }
 });
+
+test('actual approved fallback inter-role Chinese order retains printed measurement and explicit part ID without approving the raw order screen',async()=>{
+ const source='The layer is 30 nm thick on part AB-995.';
+ const text='零件 AB-995 上的薄膜厚度為 30 nm。';
+ const draft={text:source,untranslated:true};
+ const args={source,draft,maintenance:true,eligible:true,current:()=>true,accept:()=>true};
+ assert.deepEqual(screenReading(source,text).issues,['printed-numeric-order-screen']);
+ for(const issue of ['public-sentence-draft','native-sentence-draft']){
+  const result=await tryTargetRepair({...args,alternate:async()=>({text,issue})});
+  assert.equal(result.text,text);assert.equal(result.untranslated,false);assert.equal(result.review,true);assert.equal(result.verifiedProcedure,false);
+  assert.deepEqual(screenReading(source,result.text).issues,['printed-numeric-order-screen'],'source order audit remains visible');
+ }
+ for(const [s,t] of [
+  ['The film is 0.75 µm thick on part ZX-1234.','零件 ZX-1234 上的薄膜厚度為 0.75 µm。'],
+  ['The coating is 2 mm thick on part XY-4567.','零件 XY-4567 上的塗層厚度是 2 mm。']
+ ])assert.equal((await tryTargetRepair({...args,source:s,alternate:async()=>({text:t,issue:'public-sentence-draft'})})).text,t);
+ for(const wrong of ['零件 AB-995 上的薄膜厚度為 30 mm。','零件 ZZ-995 上的薄膜厚度為 30 nm。','零件 AB-995 上的薄膜厚度為 31 nm。','零件 AB-995 上的薄膜厚度並非 30 nm。','零件 AB-995 上的薄膜厚度為 30 nm、30 nm。','零件 AB-995 上的厚度為 30 nm。','零件 AB-995 上的薄膜長度為 30 nm。'])
+  assert.equal(await tryTargetRepair({...args,alternate:async()=>({text:wrong,issue:'public-sentence-draft'})}),draft,wrong);
+ for(const [s,t] of [
+  ['Step 1. The layer is 30 nm thick on part AB-995.','零件 AB-995 上的薄膜厚度為 30 nm，步驟 1。'],
+  ['First the layer is 30 nm thick on part AB-995.','零件 AB-995 上的薄膜厚度為 30 nm。'],
+  ['The layers are 30 nm and 40 nm thick on part AB-995.','零件 AB-995 上的薄膜厚度為 30 nm 和 40 nm。'],
+  ['The layer is 30 nm thick on part AB-995 and part CD-996.','零件 AB-995 和零件 CD-996 上的薄膜厚度為 30 nm。'],
+  ['The layer is 30 nm thick on part AB-995.','零件 AB-995 上的薄膜厚度為 30 nm，請先處理。']
+ ])assert.equal(await tryTargetRepair({...args,source:s,alternate:async()=>({text:t,issue:'public-sentence-draft'})}),draft,s);
+ // Engineering literal alone is not enough: thickness must be length.
+ for(const unit of ['V','h','mTorr','kg','°C','rpm']){
+  const s='The layer is 30 '+unit+' thick on part AB-995.';
+  const t='零件 AB-995 上的薄膜厚度為 30 '+unit+'。';
+  assert.equal(await tryTargetRepair({...args,source:s,alternate:async()=>({text:t,issue:'public-sentence-draft'})}),draft,unit);
+ }
+ assert.equal(await tryTargetRepair({...args,alternate:async()=>({text,issue:'native-image-reading-draft'})}),draft);
+ assert.equal(await tryTargetRepair({...args,accept:()=>false,alternate:async()=>({text,issue:'public-sentence-draft'})}),draft);
+ let live=true;assert.equal(await tryTargetRepair({...args,current:()=>live,alternate:async()=>{live=false;return {text,issue:'public-sentence-draft'};}}),draft);
+});
