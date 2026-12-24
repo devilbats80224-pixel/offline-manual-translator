@@ -6,7 +6,14 @@ import {readFile,lstat,realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {renderText,verifySavedProcedure} from '../src/core.mjs';
+import {renderText,verifySavedProcedure,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {deriveConsumableTerms,catalogConflict} from '../src/document-consumables.mjs';
+import {applyCatalogFacts} from '../src/public-catalog.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+import {resolveScopedLexicalTerms,scopedLexicalConflict} from '../src/scoped-lexical-resolution.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,publicTechnicalPhraseForSource,publicTechnicalPhraseStats} from '../src/public-technical-phrases.mjs';
 import pack from '../src/public-technical-phrase-pack.json' with {type:'json'};
 import {publicTechnicalImageClaim,publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
@@ -32,10 +39,39 @@ for(const edition of [...new Set(pack.map(g=>g.edition))]){
  try{
   const pdf=await task.promise;assert.equal(pdf.numPages,m.pages);
   const doc={fileDigest:edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1}))};
+  const bom=g.find(x=>x.group==='fo09-p1-complete-bom');
+  const loaded=new Map();
+  if(bom){
+   // Actual untouched native source for every page of this one edition:
+   // exercise the same fresh document-scoped lexical resolution that can
+   // veto an otherwise valid complete group in the ordinary/SOP writer.
+   for(let page=1;page<=m.pages;page++){
+    const pg=await pdf.getPage(page);
+    try{const section=(await extractNativePdfPageText({pg,raw:await pg.getTextContent(),view:pg.getViewport({scale:1}),p:page,OPS})).section;loaded.set(page,section);doc.sections[page-1]=section;}
+    finally{pg.cleanup();}
+   }
+   const catalogue=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]);
+   const defaults=parseGlossary(defaultTerms(detectDocumentProfile(doc.sections)));
+   const reviewed=reviewedCorpusTerms(doc.sections,doc.fileDigest);
+   const resolve=reviewed=>resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(doc.fileDigest)});
+   const conflict=(u,resolution)=>Boolean(catalogConflict(u.text,catalogue)??scopedLexicalConflict(u.text,resolution));
+   const s=doc.sections[0],legacy=new Map(reviewed);legacy.set('ht4790-5','UltraSOLV® 無塵布');
+   const old=resolve(legacy),fixed=resolve(reviewed);
+   assert.equal(scopedLexicalConflict(s.units[22].text,old),'ht4790-5');
+   const held=await preparePublicTechnicalPhrasePage(doc,s,{overridden:u=>conflict(u,old)});
+   const current=await preparePublicTechnicalPhrasePage(doc,s,{overridden:u=>conflict(u,fixed)});
+   for(const r of bom.rows){
+    assert.equal(publicTechnicalPhraseReading(held,s.units[r.index]),null);
+    assert.equal(publicTechnicalPhraseReading(current,s.units[r.index])?.targetSHA,r.targetSHA);
+   }
+   const overridden=await preparePublicTechnicalPhrasePage(doc,s,{overridden:u=>u===s.units[22]||conflict(u,fixed)});
+   for(const r of bom.rows)assert.equal(publicTechnicalPhraseReading(overridden,s.units[r.index]),null);
+   negatives+=bom.rows.length*2;
+  }
   for(const page of [...new Set(g.map(x=>x.page))]){
    const pg=await pdf.getPage(page);
    try{
-    const raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),s=(await extractNativePdfPageText({pg,raw,view,p:page,OPS})).section;
+    const s=loaded.get(page)??(await extractNativePdfPageText({pg,raw:await pg.getTextContent(),view:pg.getViewport({scale:1}),p:page,OPS})).section;
     doc.sections[page-1]=s;
     const groupsHere=g.filter(q=>q.page===page),token=await preparePublicTechnicalPhrasePage(doc,s);
     assert.ok(token,'actual exact native source group proof');
