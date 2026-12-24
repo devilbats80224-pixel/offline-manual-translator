@@ -134,3 +134,11 @@ export function renderUnscopedRobotAxisHomeDraft(source,context={}){
  if(!axis)return null;
  return {text:(axis[1]?axis[1]+' ':'')+'選取所有機器人軸歸原點（'+axis[2]+'）並確認。晶圓搬送機構移動時，請遠離。',caution:true,review:true};
 }
+
+// Verified positive form of a single equipment interlock. All three
+// operations must remain in the same source/target relationship.
+export function readExactSampleRemovalInterlock(text){
+ const input=text.trim().replace(/\s+/gu,' ').replace(/[.!]$/u,'');
+ const m=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?do not remove the sample without first moving the chuck out by selecting (MAN LOAD)$/iu);
+ return m?(m[1]?m[1]+' ':'')+'必須先選擇 '+m[2]+'（手動裝載），等夾盤（Chuck）移出後，才能取下樣品。':null;
+}

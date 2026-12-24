@@ -5,14 +5,14 @@ import {hasPublicTechnicalPhrasePage,preparePublicTechnicalPhrasePage,publicTech
 test('public exact technical pack has no raw source, owner, or private memory fields and no duplicate positions',()=>{
  const seen=new Set(),editions=new Set();
  for(const g of pack){
-  assert.deepEqual(Object.keys(g).sort(),['edition','group','page','pageCount','pageSHA','rotation','rows'].sort());
+  assert.deepEqual(Object.keys(g).sort(),['edition','group','page','pageCount','pageSHA','rotation','rows',...(g.raisedDegree===true?['raisedDegree']:[])].sort());
   editions.add(g.edition);
   assert.match(g.edition,/^[a-f0-9]{64}$/);assert.match(g.pageSHA,/^[a-f0-9]{64}$/);
   assert.ok(Object.isFrozen(g)&&Object.isFrozen(g.rows));
   assert.equal(hasPublicTechnicalPhrasePage(g.edition,g.page),true);
   for(const r of g.rows){
    assert.deepEqual(Object.keys(r).sort(),['index','sourceSHA','target','targetSHA'].sort());
-   assert.ok(Object.isFrozen(r)&&/\p{Script=Han}/u.test(r.target));
+   assert.ok(Object.isFrozen(r)&&(/\p{Script=Han}/u.test(r.target)||g.raisedDegree===true&&['°','C。'].includes(r.target)));
    const k=[g.edition,g.page,r.index].join(':');assert.equal(seen.has(k),false);seen.add(k);
   }
  }
@@ -62,4 +62,28 @@ test('restored page whose exact group becomes stale reverts only its old native 
  const run=new Function(...Object.keys(bindings),'let foreignHomeReview=false,addedIncomplete=0,keptOriginal=0;'+actual+'return {foreignHomeReview,addedIncomplete,keptOriginal};');
  assert.deepEqual(run(...Object.values(bindings)),{foreignHomeReview:true,addedIncomplete:1,keptOriginal:1});
  assert.deepEqual(revisedResults,['Settings','清潔區域']);assert.deepEqual(revisedUnresolved,[true,false]);assert.equal(source.tr,null);assert.equal(disjoint.tr,'清潔區域');
+});
+
+test('role-v8 contextual technical groups preserve reviewed temperature glyphs, prose and excluded edition hold',()=>{
+ const groups=pack.filter(g=>g.group.includes('-role-v8-'));
+ assert.equal(groups.length,33);
+ assert.equal(groups.reduce((n,g)=>n+g.rows.length,0),54);
+ const degree=groups.filter(g=>g.raisedDegree===true);
+ assert.equal(degree.length,4);
+ for(const id of ['foamtec-31','foamtec-32','foamtec-34']){
+  const g=degree.find(g=>g.group===id+'-role-v8-2-9');
+  assert.deepEqual(g.rows.map(r=>r.index),[8,9,10,11,12]);
+  assert.equal(g.rows.map(r=>r.target).join(''),'將蝕刻腔室加熱器設定降至 35°C 至 40°C。');
+  assert.equal(g.rows[1].sourceSHA,g.rows[3].sourceSHA);
+ }
+ const teos=degree.find(g=>g.group==='amat-p5000-rit-teos-role-v8-4-9');
+ assert.deepEqual(teos.rows.map(r=>r.index),[8,9,10]);
+ assert.equal(teos.rows.map(r=>r.target).join(''),'6.4.1 確認熱箱溫度為 55°C。');
+ const foam14=groups.find(g=>g.group==='foamtec-14-role-v8-4-7');
+ assert.deepEqual(foam14.rows.map(r=>r.index),[6,7,8]);
+ assert.ok(foam14.rows[1].target.includes('不會滴入腔室'));
+ assert.equal(groups.some(g=>g.group==='foamtec-16-role-v8-5-6'),false);
+ assert.ok(groups.find(g=>g.group==='foamtec-20-role-v8-5-7').rows.length===2);
+ const held=new Set(['foamtec-30-role-v8-2-8','foamtec-13-role-v8-2-13']);
+ assert.equal(groups.some(g=>held.has(g.group)),false);
 });

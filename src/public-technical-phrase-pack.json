@@ -864,5 +864,663 @@
         "targetSHA": "14616f063b9992dbd867dea3d100d02c1241e52f6ea92c1e2342ccbedad4cdea"
       }
     ]
+  },
+  {
+    "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+    "pageCount": 17,
+    "page": 2,
+    "pageSHA": "6db702ac4ce34d2bd4d1f992c0f72edccba0505aed1854750df24f34707f3e68",
+    "rotation": 0,
+    "group": "foamtec-07-role-v8-2-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "d39f89b82a4e3041032a0a6bd67a9a2c3ceac8f78067ed00a946000162338430",
+        "target": "小心將 (6) 至 (8) 片標準無塵室擦拭布放置於 Degas 腔室底部、Degas 加熱器下方的周圍。（見圖 5）",
+        "targetSHA": "d9a6d842f82c95f24732037bc41f17ac5cc79dbf80e00d0f33b8a793d30a5a64"
+      }
+    ]
+  },
+  {
+    "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+    "pageCount": 17,
+    "page": 14,
+    "pageSHA": "bcfe09cdff01615129a04ee6d1cabe5cf98860bd5a7680949dbe5fa1211f1e72",
+    "rotation": 0,
+    "group": "foamtec-07-role-v8-14-5",
+    "rows": [
+      {
+        "index": 4,
+        "sourceSHA": "a165e36612113a79d934fe41c7498008d28ab97da04b9f0528231ec109ed11e3",
+        "target": "若先前未拆下並清潔冷卻環，則須額外使用 360 GRIT 鑽石研磨墊（DIAMOND ScrubPAD），才能有效清除製程沉積物。（見圖 43）",
+        "targetSHA": "1d2bde07499945bc337d60b756768b778fcd2995a7e1db54d4acaf674bedb794"
+      }
+    ]
+  },
+  {
+    "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+    "pageCount": 6,
+    "page": 1,
+    "pageSHA": "90a42b4bfbff1e4a96f46fac5fa16e57bfec2d887e4240c17c93c0c9d4070fb3",
+    "rotation": 0,
+    "group": "foamtec-13-role-v8-1-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "9ff5abd36d39b00fca0ab0a85a32c80315c695b41c57b7691a15ad29a4043844",
+        "target": "採用 RPS 清潔套件的清潔技術，提高 *AMAT PRODUCER® 的 RPS 模組清潔效率。目標是達到更佳清潔效果、盡量縮短機台停機時間，並迅速改善",
+        "targetSHA": "d4c9d6d26fb5a6fb507a1d4d0dacf8ff83f84d43122e05576f14f841fdfa9859"
+      },
+      {
+        "index": 9,
+        "sourceSHA": "c5a8493ca1508b4e9f51a6404e1d9aa768aae12473e19d558f7cfc05ae78a5ef",
+        "target": "微粒控制表現。",
+        "targetSHA": "601095ecb1252f95666111c45825a6cd3d3d99547df47a94095824102812f4f0"
+      }
+    ]
+  },
+  {
+    "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+    "pageCount": 6,
+    "page": 2,
+    "pageSHA": "f2aa30ba292b13c52a1360f8eb43b86124d92c2e7cc071b7ffec50f4fbf7d76a",
+    "rotation": 0,
+    "group": "foamtec-13-role-v8-2-6",
+    "rows": [
+      {
+        "index": 5,
+        "sourceSHA": "b8d2cfa6a6d2bf2803395d6536d397a03a40d54b6adc9c9cc501963ebace0e31",
+        "target": "大幅降低 *AMAT Producer® 機台的微粒量、改善微粒控制表現，同時縮短正常生產至恢復正常生產的時間（Green-to-green time）。",
+        "targetSHA": "9f5137fc084e8a4c0c350b908693c83d6665fac2e91123f3688795269a30f4d0"
+      }
+    ]
+  },
+  {
+    "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+    "pageCount": 6,
+    "page": 4,
+    "pageSHA": "7cdfc0982491241d4121ccb5463ebeea97d784d309101afd903791f9ce321ea5",
+    "rotation": 0,
+    "group": "foamtec-13-role-v8-4-12",
+    "rows": [
+      {
+        "index": 11,
+        "sourceSHA": "ccb8167ccdf39dc59e4efe21b1adc055c83ed9cb646e0227bd5e85d20e4108b6",
+        "target": "清潔出口時，重複 Step 5 與 Step 6 的相同操作。",
+        "targetSHA": "77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d"
+      }
+    ]
+  },
+  {
+    "edition": "d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3",
+    "pageCount": 4,
+    "page": 2,
+    "pageSHA": "41b0c07395f9f06bd85343aa945cf2d7b4f608ee267cb84b1602df5193ab8cd8",
+    "rotation": 0,
+    "group": "foamtec-31-role-v8-2-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "8efa7153d9ea998aa67a3cf0454f3db23ce9b0b123d6fa0243bbeecb68f4aa83",
+        "target": "將蝕刻腔室加熱器設定降至 35",
+        "targetSHA": "50d32417c8e85716796f3e61bcf00ad62e8b06a650d9d30addd7703bca67d946"
+      },
+      {
+        "index": 9,
+        "sourceSHA": "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "target": "°",
+        "targetSHA": "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905"
+      },
+      {
+        "index": 10,
+        "sourceSHA": "b48b8ab295fc377bdd0a51bfe4e41cd819110b3ee4db46d89b207aaa4756c467",
+        "target": "C 至 40",
+        "targetSHA": "688bf245f15dec40e4fe8fae7d1e175a8a96f26bb5ab190b763fca232e137b59"
+      },
+      {
+        "index": 11,
+        "sourceSHA": "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "target": "°",
+        "targetSHA": "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905"
+      },
+      {
+        "index": 12,
+        "sourceSHA": "6b23c0d5f35d1b11f9b683f0b0a617355deb11277d91ae091d399c655b87940d",
+        "target": "C。",
+        "targetSHA": "d07d861bca0cdb444a991291e370112d4706f5e8ba87776f251e1c09cf15b3cc"
+      }
+    ],
+    "raisedDegree": true
+  },
+  {
+    "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+    "pageCount": 13,
+    "page": 3,
+    "pageSHA": "dc67c02d93aef2926e1d5349d72e55c130c39a1337b98d3b659d60f1c5a81dda",
+    "rotation": 0,
+    "group": "foamtec-33-role-v8-3-10",
+    "rows": [
+      {
+        "index": 9,
+        "sourceSHA": "4a9890239f411301354251028b55b37e761a55ac2f3a4d25ec148380c82d9912",
+        "target": "在裝有去離子水的小桶內，沾濕裝於把手頭部的泡棉擦拭布，擰出多餘水分。（見圖 8）接著預先擦拭 VAT 閥內部。（見圖 9）",
+        "targetSHA": "99a81e4f7324a4c226afa6f90f98f842ea261dd8e670fa35d3ef9999da1e8589"
+      }
+    ]
+  },
+  {
+    "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+    "pageCount": 14,
+    "page": 9,
+    "pageSHA": "345801d431a1105a382edfac3615ee2d3b991120c3ca30f4ab1338af5d61707d",
+    "rotation": 0,
+    "group": "asml-cornell-stepper-training-role-v8-9-2",
+    "rows": [
+      {
+        "index": 1,
+        "sourceSHA": "5fd0cced9682fcfa599eeb89038e36b0ecba5d82ba8c0a04641470ec8bfc26ca",
+        "target": "ASML 步進式曝光機的對位系統與 GCA 設備有所不同。其中一項差異是使用者不必將晶圓標記納入圖案設計。ASML 可在使用者指定的位置印製 PM Marks。優點是設計時需要考慮的事項較少，且可獨立於任何圖案或晶圓版圖參數選擇標記位置。PM 標記的蝕刻深度很重要，應盡可能接近 120nm 深度（或",
+        "targetSHA": "153dd02d9f813778b58abec59f16378a547495620e139cdff8f55dc76bebf10f"
+      },
+      {
+        "index": 2,
+        "sourceSHA": "542e8c353ec21af05f401beae27bcdfd8e98f5415ba7aacc90a5ffd48676e042",
+        "target": "120 的奇數倍），因為系統採用相位對比偵測。注意，部分透明圖層標記可能產生問題，請諮詢微影工作人員。",
+        "targetSHA": "1c84e2b568068d460522921c0539635bcd00ac21bb562de167613b3f7d838423"
+      }
+    ]
+  },
+  {
+    "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+    "pageCount": 6,
+    "page": 2,
+    "pageSHA": "d0e0de4dca95db320d9e0e014833549248fde1ed1549dbe3e6c0b44a3555f66d",
+    "rotation": 0,
+    "group": "foamtec-06-role-v8-2-8",
+    "rows": [
+      {
+        "index": 7,
+        "sourceSHA": "8a19a84165ac3560ff638b81675e3e2b615ea8093baa3c50d96b137b6eacf1dc",
+        "target": "將 HT9423 泡棉防護墊（Cushion Pad）妥善放置於上蓋下方，以吸收多餘的去離子水（見圖 1）。",
+        "targetSHA": "8abbbdf93936a2b6a4ac21901033bd7a463651650c2ec05d689045a134354fa5"
+      }
+    ]
+  },
+  {
+    "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+    "pageCount": 6,
+    "page": 5,
+    "pageSHA": "4925703013d8a673fabddbd0d2ddd9d73f4a3727ef9ba3834d991aaee34d5a25",
+    "rotation": 0,
+    "group": "foamtec-06-role-v8-5-6",
+    "rows": [
+      {
+        "index": 5,
+        "sourceSHA": "c3e22c5f3a00ef345dea263e54077f5021ba22883cad84af0831dca1ed31e1c9",
+        "target": "用異丙醇（IPA） 沾濕 HT1702-5 棉棒，擦拭 O 型環溝槽直到清除所有沉積物。亦使用 HT1702-5 清除塞孔內的任何製程殘留物（見圖 9）。",
+        "targetSHA": "263cf143c7d0b67e217ae7dbea727726ea254f02025e4bdaa21c6d1d29bfbc21"
+      }
+    ]
+  },
+  {
+    "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+    "pageCount": 8,
+    "page": 2,
+    "pageSHA": "99b7f69488e55a1bb2e593834d7d4bcac7ca43d7f8c321872234cde438f6e67b",
+    "rotation": 0,
+    "group": "foamtec-21-role-v8-2-8",
+    "rows": [
+      {
+        "index": 7,
+        "sourceSHA": "224cf93668d39c5ae8643ce0bb3cf0987a35ed86f9bc06c397171c002a7718d1",
+        "target": "將 HT4375B-1 FirmWIPE™ 圓形泡棉墊放在腔室底部，避免多餘的水進入加熱器通道（見圖 2 & 3）。",
+        "targetSHA": "58900f8af2875be8b94fd6aad1d10ab839259822ae6f068e3b778c804bfade78"
+      }
+    ]
+  },
+  {
+    "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+    "pageCount": 8,
+    "page": 3,
+    "pageSHA": "dc208c680e6b1293de7a6db642a6b957d075501bed2534f5d3aa2b290f7b8fb0",
+    "rotation": 0,
+    "group": "foamtec-21-role-v8-3-11",
+    "rows": [
+      {
+        "index": 10,
+        "sourceSHA": "869e2dad4a005e81e65c443ccd867fda475b0c6242f0eb18124981a990d3af77",
+        "target": "可考慮降低腔室本體溫度，以幫助避免去離子水快速蒸發（見圖 7）。",
+        "targetSHA": "62183bbc2a047c2dde9f4388993aced82618b0807e4e1b660bf4a12c713e5ea4"
+      }
+    ]
+  },
+  {
+    "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+    "pageCount": 8,
+    "page": 5,
+    "pageSHA": "31fc56099a885b0f5760945dcc977cfecb9f0349371e79ff9be0abacbde908ba",
+    "rotation": 0,
+    "group": "foamtec-21-role-v8-5-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "804be7a737879a32b79c8ebdf06189001443e39a156f8845b0f39ec3d171f2c6",
+        "target": "集中刷洗有沉積物堆積的區域，可能不需要刷洗腔室內的所有區域，例如抽氣通道（見圖 15）。",
+        "targetSHA": "4603831ac3f51262c01b126c5e2c5a9306bcb795ce9ec044684fac319a087b14"
+      }
+    ]
+  },
+  {
+    "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+    "pageCount": 8,
+    "page": 8,
+    "pageSHA": "30d9836ab3e8a593738208e0adf28585d57b391c4592baf4030b581a8bc4d7cd",
+    "rotation": 0,
+    "group": "foamtec-21-role-v8-8-10",
+    "rows": [
+      {
+        "index": 9,
+        "sourceSHA": "e90a1f9fab6925860cd6a7f2e984bdaf1033c4413bca41e2c0aa1ae936a57b72",
+        "target": "UltraSOLV® 無塵泡棉",
+        "targetSHA": "d5ae8e3b6cc2aff9d23b6d366e37ba9d0fe1715f6638b882cdef5099fbcc023c"
+      }
+    ]
+  },
+  {
+    "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+    "pageCount": 7,
+    "page": 5,
+    "pageSHA": "3b7c8597fc49129b851a92c39b77eedcf1d3c8c7275a61eab38bb63df22f0a43",
+    "rotation": 0,
+    "group": "foamtec-27-role-v8-5-12",
+    "rows": [
+      {
+        "index": 11,
+        "sourceSHA": "ad8ce6782bbf3e347001e63727168de619c72ec1db6a214c82248e289ceeac5c",
+        "target": "可清除靜電吸盤（e-chuck）陶瓷環上的沉積物，或清除現行程序通常也會刷洗的其他零件上的沉積物（見圖 12 & 13）。",
+        "targetSHA": "5004f3384baced3895d8b0baf17218833e3338c71b8e0306769e01a511f0db25"
+      }
+    ]
+  },
+  {
+    "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+    "pageCount": 7,
+    "page": 6,
+    "pageSHA": "42b7934ab0fca648e02cc370fd95f782ea5ec3659130df8257ed0a17d5e6f286",
+    "rotation": 0,
+    "group": "foamtec-27-role-v8-6-13",
+    "rows": [
+      {
+        "index": 12,
+        "sourceSHA": "dfd71ac7687ebfec82faeaf0480842fa9f5f69041834d52f04742af2e8dabb21",
+        "target": "最大化機台復機效益。",
+        "targetSHA": "019ffcb56167b7d8898643a4ee3cb50f7db09f9281809636f3683dd62fe80725"
+      }
+    ]
+  },
+  {
+    "edition": "cdbbb2b056c4b96c6743f881d3f8bfde0c1ede949a8d6f70f1948b507b293178",
+    "pageCount": 10,
+    "page": 2,
+    "pageSHA": "112464352a6fdb8895c4a31a5b0695a836f825386a71d6a885e5b699421c5f6e",
+    "rotation": 0,
+    "group": "foamtec-34-role-v8-2-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "8efa7153d9ea998aa67a3cf0454f3db23ce9b0b123d6fa0243bbeecb68f4aa83",
+        "target": "將蝕刻腔室加熱器設定降至 35",
+        "targetSHA": "50d32417c8e85716796f3e61bcf00ad62e8b06a650d9d30addd7703bca67d946"
+      },
+      {
+        "index": 9,
+        "sourceSHA": "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "target": "°",
+        "targetSHA": "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905"
+      },
+      {
+        "index": 10,
+        "sourceSHA": "b48b8ab295fc377bdd0a51bfe4e41cd819110b3ee4db46d89b207aaa4756c467",
+        "target": "C 至 40",
+        "targetSHA": "688bf245f15dec40e4fe8fae7d1e175a8a96f26bb5ab190b763fca232e137b59"
+      },
+      {
+        "index": 11,
+        "sourceSHA": "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "target": "°",
+        "targetSHA": "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905"
+      },
+      {
+        "index": 12,
+        "sourceSHA": "6b23c0d5f35d1b11f9b683f0b0a617355deb11277d91ae091d399c655b87940d",
+        "target": "C。",
+        "targetSHA": "d07d861bca0cdb444a991291e370112d4706f5e8ba87776f251e1c09cf15b3cc"
+      }
+    ],
+    "raisedDegree": true
+  },
+  {
+    "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+    "pageCount": 8,
+    "page": 4,
+    "pageSHA": "8d22a9a1ce571bf902a01a71f4faaad64d8fbabbfd338a67a97a15d35e46d4d6",
+    "rotation": 0,
+    "group": "foamtec-14-role-v8-4-7",
+    "rows": [
+      {
+        "index": 6,
+        "sourceSHA": "61b6479eefabae7aef86534ddcd1391af0dfd59a7a5af4208cff6229c86a41a9",
+        "target": "4.2 腔室清潔（續）：使用濕潤的 Diamond ScrubPAD® 鑽石研磨墊刷洗腔室",
+        "targetSHA": "eb77106b80730c7eeddbeb950bea67acb0a9c3fc5f2deb1a6a4c306ae00e01ab"
+      },
+      {
+        "index": 7,
+        "sourceSHA": "f4bbe41071fcfd1df12465181ac10c72b3fee451b0019f3a9098fb308863c3ac",
+        "target": "表面時，請注意，鬆動的聚合物沉積物會附著於壁面上，即使是垂直表面也不會滴入腔室。這種旋紋狀聚合物殘留清楚表示 Diamond ScrubPAD® 鑽石研磨墊已正確地以",
+        "targetSHA": "92440198ee861cc63e0875a188199f28253f96974f65d3f27a3fc8a9f9ae3343"
+      },
+      {
+        "index": 8,
+        "sourceSHA": "d2175348659423895c2c0801a7663beab0a9e403f1534129a93628db2eb37381",
+        "target": "去離子水充分浸濕。",
+        "targetSHA": "3e79d855a63a91bc581773ba364c416b91a4fe52748d40d89a7bb6cec158b04f"
+      }
+    ]
+  },
+  {
+    "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+    "pageCount": 7,
+    "page": 2,
+    "pageSHA": "90a571442a08d3e4e7749e3e555db0e120bdbc73edc7e6650f8121aa5ed154ee",
+    "rotation": 0,
+    "group": "foamtec-22-role-v8-2-11",
+    "rows": [
+      {
+        "index": 10,
+        "sourceSHA": "0e3ae028a081272bdf097d29c6740ffaaa8ee090f64e39a8ef43b71fd7c05d72",
+        "target": "將去離子水沾濕的無塵室擦拭布放入腔室內。讓腔室浸潤約 15 minutes（分鐘），期間從腔室上蓋拆下氣體分配盤（shower head）。（見圖 2）",
+        "targetSHA": "7190185be017b5ae042dcc9297f0b26de8e6faf77070651753c57dc887e446d5"
+      }
+    ]
+  },
+  {
+    "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+    "pageCount": 7,
+    "page": 3,
+    "pageSHA": "ef161332a4c930dc26afb0d746353d0efdd030de5eab8afa6e2dbaf368252d96",
+    "rotation": 0,
+    "group": "foamtec-22-role-v8-3-6",
+    "rows": [
+      {
+        "index": 5,
+        "sourceSHA": "4f72c1e6e78e0b495e6da56052d334602c8c316d36a8fbbb2ff3ae37099183e4",
+        "target": "從腔室上蓋拆下氣體分配盤（shower head）及陶瓷環。將陶瓷環浸泡於去離子水中。（見圖 3）",
+        "targetSHA": "e8283d704fedb7a218cddb9a75753becb1c6b4e1604a7f7654c66b357d97cd13"
+      }
+    ]
+  },
+  {
+    "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+    "pageCount": 7,
+    "page": 3,
+    "pageSHA": "ef161332a4c930dc26afb0d746353d0efdd030de5eab8afa6e2dbaf368252d96",
+    "rotation": 0,
+    "group": "foamtec-22-role-v8-3-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "a586945c8e7a38331ae76e2d45a48bb62dac13c34ec2a5841fc1725da42582ba",
+        "target": "擦拭腔室，開始清除製程殘留物。（見圖 4）",
+        "targetSHA": "cc07326e9cf733c9255b510e959d2e158acf49426dc85529b06a974501f836f8"
+      }
+    ]
+  },
+  {
+    "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+    "pageCount": 7,
+    "page": 5,
+    "pageSHA": "5cd57f6404b27107e8fafc13fd19c2a27e525f341aa6368ada130f93b56f03bb",
+    "rotation": 0,
+    "group": "foamtec-22-role-v8-5-8",
+    "rows": [
+      {
+        "index": 7,
+        "sourceSHA": "c9f3771051b7e3c3c0791e5aea3084b2209cd866d95c59a2e5072c4dc248822c",
+        "target": "依照步驟 5 至 9，繼續刷洗腔室所有部位，直到所有製程殘留物去除。務必徹底清潔各通道開口區域。（見圖 12）",
+        "targetSHA": "3114b36d3ae156a1f631a5889cd027a653d0c4057ddc6aa35f3a33c04b7d3881"
+      }
+    ]
+  },
+  {
+    "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+    "pageCount": 10,
+    "page": 3,
+    "pageSHA": "62d1ce9fcac58f1be7276c85573e162feede67489895290fa73a7691d84fba56",
+    "rotation": 0,
+    "group": "foamtec-29-role-v8-3-8",
+    "rows": [
+      {
+        "index": 7,
+        "sourceSHA": "856ea6182498e57d77c370308a5a7eed29e20d3c8449abb431348be5f1eee21c",
+        "target": "可視需要降低腔室本體溫度，以減緩去離子水快速蒸發。（見圖 3）",
+        "targetSHA": "3c37102e937900bdd80298c60cca6caa72da70b5b11716bc7539175abe52b0fc"
+      }
+    ]
+  },
+  {
+    "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+    "pageCount": 10,
+    "page": 6,
+    "pageSHA": "b7f05de46e6b5d8f7fa27e3ce4b3b59624d23bc17e4272c408ada8e34d361e60",
+    "rotation": 0,
+    "group": "foamtec-29-role-v8-6-8",
+    "rows": [
+      {
+        "index": 7,
+        "sourceSHA": "55c69e397bd9d739335f8ee9595644ecaf3fe8f338983c1f4aec44958cec4889",
+        "target": "LAM 多晶矽蝕刻機 PM 的濕式刷洗部分，應於 < 1hr 內完成。",
+        "targetSHA": "4f6d84c7e9366dc7644099f67ff1d8e79ae51ed5f041ccd1771f3d0c33d939f6"
+      }
+    ]
+  },
+  {
+    "edition": "d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286",
+    "pageCount": 7,
+    "page": 5,
+    "pageSHA": "b0fe71347cfe937f4caf8cc71b427b5ecf91cbdbdc00e80336cae47aa91003bb",
+    "rotation": 0,
+    "group": "foamtec-20-role-v8-5-7",
+    "rows": [
+      {
+        "index": 6,
+        "sourceSHA": "376b60294f781310c24f909c74d81eeac038660116ec8ae8de0a92073679db2c",
+        "target": "步驟 12：製程腔室全部清潔完畢後，拆下",
+        "targetSHA": "cc54ff7c4017a83b2575b7f060a1b643a7e84ca19e14243e4d6120effe52e59f"
+      },
+      {
+        "index": 7,
+        "sourceSHA": "fca9a48e1314313d5e55bd3478c11ed76dcb430f6ebd863fd1077e33e600760c",
+        "target": "ESC 的保護罩，再使用 360 Grit 鑽石研磨墊（Diamond ScrubPAD），依上述相同技巧清潔 ESC 背面（見圖 10 & 11）。",
+        "targetSHA": "c74ffc9a77ea69cd878baa2b8e9604b61cc44c6ad624ef6432c6e60675eae4e1"
+      }
+    ]
+  },
+  {
+    "edition": "d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286",
+    "pageCount": 7,
+    "page": 6,
+    "pageSHA": "aa7baf64fb35440c36f08511c195422d4a91ff86f8f2e055f422a95b72186c1d",
+    "rotation": 0,
+    "group": "foamtec-20-role-v8-6-7",
+    "rows": [
+      {
+        "index": 6,
+        "sourceSHA": "2183e28af47b9d1d4741bee4481bf8caee58f852bc472649401f58d048711dda",
+        "target": "由於 QUANTUM–X™ 製程腔室對微粒非常敏感，務必",
+        "targetSHA": "6087deb56ba33a17dc5ee633844e54ba87469cf2ae48532648d8eb7a2133fc34"
+      },
+      {
+        "index": 7,
+        "sourceSHA": "2d3717d19385f1f29e7b5ec8bd0cb7b1720de47deb17a55a57e887d2f0dd65df",
+        "target": "完整遵循 Foamtec International 最終擦拭程序，以最大化機台復機效益。",
+        "targetSHA": "30636205e4d45fe42349b2a6f34db4b16ba7ac6b84e1799b4546807c800bed13"
+      }
+    ]
+  },
+  {
+    "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+    "pageCount": 8,
+    "page": 2,
+    "pageSHA": "db6c92bde1eda1a931227ea1fe61879fa1a4be34a01285fb9306bd1165b5b1b5",
+    "rotation": 0,
+    "group": "foamtec-25-role-v8-2-22",
+    "rows": [
+      {
+        "index": 21,
+        "sourceSHA": "414d5d24ac959186c747e5b5603e196fed7153118570f7bf40077f9d965fb7af",
+        "target": "將加熱板安全地放在泡棉防護墊（CushionPAD）上。（見圖 2）",
+        "targetSHA": "149bec16e50e01fc8863f167ec34534aafa14aa6bf7cc5442e48bc589145be61"
+      }
+    ]
+  },
+  {
+    "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+    "pageCount": 8,
+    "page": 4,
+    "pageSHA": "640eb2e0e8ac09f845d78b7d03ab7470e37d4fe3228f9eefa52844ca9503487d",
+    "rotation": 0,
+    "group": "amat-p5000-rit-teos-role-v8-4-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "896077231ca767b63a2ae4596646e11eec3937b238ac394fff91ad637ff915cf",
+        "target": "6.4.1 確認熱箱溫度為 55",
+        "targetSHA": "aa062a7711ec8ae503daae58fa948fbd8513456d4a75447846d1642a1d13b409"
+      },
+      {
+        "index": 9,
+        "sourceSHA": "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "target": "°",
+        "targetSHA": "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905"
+      },
+      {
+        "index": 10,
+        "sourceSHA": "acbbb708385721a6275edb28b2265071ab2c596d66c45e0f095ca22a55c6fb7d",
+        "target": "C。",
+        "targetSHA": "d07d861bca0cdb444a991291e370112d4706f5e8ba87776f251e1c09cf15b3cc"
+      }
+    ],
+    "raisedDegree": true
+  },
+  {
+    "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+    "pageCount": 7,
+    "page": 6,
+    "pageSHA": "f8a0314ac38d013aa13a985a2f3ab28aed59e9762291389f70f91b03965a7f68",
+    "rotation": 0,
+    "group": "foamtec-16-role-v8-6-6",
+    "rows": [
+      {
+        "index": 5,
+        "sourceSHA": "e5d726e57a548539ff55ea60528afbbec2d842fc59b9e15315fcdbdecf7c6064",
+        "target": "由於 QUANTUM® X 製程腔室對微粒非常敏感，務必",
+        "targetSHA": "9e6232ac8bdab9dc3a31cd8c0608c91a5b89ad93006e007e3bee0817730e5b06"
+      },
+      {
+        "index": 6,
+        "sourceSHA": "2d3717d19385f1f29e7b5ec8bd0cb7b1720de47deb17a55a57e887d2f0dd65df",
+        "target": "完整遵循 Foamtec International 最終擦拭程序，以最大化機台復機效益。",
+        "targetSHA": "30636205e4d45fe42349b2a6f34db4b16ba7ac6b84e1799b4546807c800bed13"
+      }
+    ]
+  },
+  {
+    "edition": "3b4c5d049ec50a503afe9a433796409d278b45cea4843f46334073a5c8fe1db4",
+    "pageCount": 6,
+    "page": 2,
+    "pageSHA": "e157aed72255ceb05d84e7ac9ea0b2c6b49c146b1fb5dca9bb76ca092afc40b9",
+    "rotation": 0,
+    "group": "foamtec-32-role-v8-2-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "8efa7153d9ea998aa67a3cf0454f3db23ce9b0b123d6fa0243bbeecb68f4aa83",
+        "target": "將蝕刻腔室加熱器設定降至 35",
+        "targetSHA": "50d32417c8e85716796f3e61bcf00ad62e8b06a650d9d30addd7703bca67d946"
+      },
+      {
+        "index": 9,
+        "sourceSHA": "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "target": "°",
+        "targetSHA": "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905"
+      },
+      {
+        "index": 10,
+        "sourceSHA": "b48b8ab295fc377bdd0a51bfe4e41cd819110b3ee4db46d89b207aaa4756c467",
+        "target": "C 至 40",
+        "targetSHA": "688bf245f15dec40e4fe8fae7d1e175a8a96f26bb5ab190b763fca232e137b59"
+      },
+      {
+        "index": 11,
+        "sourceSHA": "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "target": "°",
+        "targetSHA": "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905"
+      },
+      {
+        "index": 12,
+        "sourceSHA": "6b23c0d5f35d1b11f9b683f0b0a617355deb11277d91ae091d399c655b87940d",
+        "target": "C。",
+        "targetSHA": "d07d861bca0cdb444a991291e370112d4706f5e8ba87776f251e1c09cf15b3cc"
+      }
+    ],
+    "raisedDegree": true
+  },
+  {
+    "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+    "pageCount": 9,
+    "page": 1,
+    "pageSHA": "bb8326fd0eacc8c758653ddab7cfe02ef586b8ec132d5f77f77d3ecbce425f86",
+    "rotation": 0,
+    "group": "foamtec-03-role-v8-1-14",
+    "rows": [
+      {
+        "index": 13,
+        "sourceSHA": "879408e8d8b30f6ea3cd3d68299d8746f8bfb2487fc881f7f94f03e3d251268e",
+        "target": "拆卸與更換陶瓷圓頂需 12+ hours。",
+        "targetSHA": "be27716d4f6b430811a68d981efc872a92f72e97c0b75828e803f42f1bb5a00e"
+      }
+    ]
+  },
+  {
+    "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+    "pageCount": 9,
+    "page": 7,
+    "pageSHA": "0326decfb97fb0813c833ec6e1b7cd6274c4e0d4ad705ffcdb9fd134e2056846",
+    "rotation": 0,
+    "group": "foamtec-03-role-v8-7-5",
+    "rows": [
+      {
+        "index": 4,
+        "sourceSHA": "9f43ebf7828f4bff35f28e49836ebe0cba9d01be5d9903548eadec897560c3fc",
+        "target": "取 HT4790 UltraSOLV® 無塵泡棉擦拭布，對摺成四分之一大小，並將新的去離子水加到表面（見圖 14）。",
+        "targetSHA": "aa59296375e63e574732e411147807b38ec2e9830d5ba588f70f81e9773719db"
+      }
+    ]
+  },
+  {
+    "edition": "dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
+    "pageCount": 7,
+    "page": 6,
+    "pageSHA": "95b622fdd6b7711a5d9d64444cd65f9d70fc7865c3cbf7464dab77b822c2b553",
+    "rotation": 0,
+    "group": "foamtec-26-role-v8-6-6",
+    "rows": [
+      {
+        "index": 5,
+        "sourceSHA": "77d4fe169092cd27d7968a22a82f8d1d89fb867b402aa3d6c555109e95d8706e",
+        "target": "如有需要，可清除靜電吸盤（e-chuck）陶瓷環上堆積的沉積物（見圖 13）。",
+        "targetSHA": "23a7255286ba432e0ed0d50789721d7978065191f982c24ab0da6b86d1db1f37"
+      }
+    ]
   }
 ]

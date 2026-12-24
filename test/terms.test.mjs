@@ -1138,3 +1138,12 @@ test('CAD optical mask making and GDS mask writer have exact domain evidence, no
  assert.equal(contextualTerms('The mask making process uses a fabric liner.',litho).has('mask'),false);
  assert.equal(contextualTerms('Wear a mask while cutting fabric.',litho).get('mask'),'口罩');
 });
+
+test('exact verified MAN LOAD positive interlock clears the negative-clause screen, never missing order',async()=>{
+ const source='Do not remove the sample without first moving the chuck out by selecting MAN LOAD.';
+ const target='必須先選擇 MAN LOAD（手動裝載），等夾盤（Chuck）移出後，才能取下樣品。';
+ assert.deepEqual(translationIssues(source,target,true),[]);
+ for(const unsafe of ['選擇 MAN LOAD（手動裝載）前即可取下樣品。','可取下樣品。','必須先選擇 MAN LOAD（手動裝載），才能取下樣品。'])
+  assert.ok(translationIssues(source,unsafe,true).includes('missing-prohibition'));
+ assert.ok(translationIssues('Do not remove the sample before the process finishes.',target,true).includes('missing-prohibition'));
+});

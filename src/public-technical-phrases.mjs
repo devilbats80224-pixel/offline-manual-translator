@@ -13,12 +13,21 @@ const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const own=(x,k)=>{const d=Object.getOwnPropertyDescriptor(x,k);return !!d&&Object.hasOwn(d,'value');};
 function dense(a,max){if(!Array.isArray(a)||a.length>max||Reflect.ownKeys(a).length!==a.length+1)return false;for(let i=0;i<a.length;i++)if(!own(a,String(i)))return false;return true;}
+// Only the independently source-bound raised-degree group may contain these
+// literal glyphs. The regular row validator/quality gate still applies.
+function exactRaisedDegree(g){
+ const r=g.rows;
+ if(g.raisedDegree!==true||![3,5].includes(r.length)||!r.every((v,i)=>i===0||v.index===r[i-1].index+1))return false;
+ if(r.length===3)return r[0].target==='6.4.1 確認熱箱溫度為 55'&&r[1].target==='°'&&r[2].target==='C。';
+ return r[0].target==='將蝕刻腔室加熱器設定降至 35'&&r[1].target==='°'&&r[2].target==='C 至 40'&&r[3].target==='°'&&r[4].target==='C。';
+}
 const byEdition=new Map();
 for(const group of pack){
  if(!hex(group.edition)||!hex(group.pageSHA)||group.rotation!==0||!Number.isSafeInteger(group.pageCount)||!Number.isSafeInteger(group.page)||group.page<1||group.page>group.pageCount||typeof group.group!=='string'||!dense(group.rows,30)||!group.rows.length||group.rows.some(r=>!Number.isSafeInteger(r.index)||r.index<0||!hex(r.sourceSHA)||!hex(r.targetSHA)||typeof r.target!=='string'))throw Error('invalid public technical phrase pack');
  const edition=byEdition.get(group.edition)??new Map(),groups=edition.get(group.page)??[];
  if(groups.some(g=>g.pageCount!==group.pageCount||g.pageSHA!==group.pageSHA||g.group===group.group||g.rows.some(r=>group.rows.some(s=>s.index===r.index))))throw Error('ambiguous public technical phrase group');
  if(new Set(group.rows.map(r=>r.index)).size!==group.rows.length)throw Error('duplicate source member');
+ if(Object.hasOwn(group,'raisedDegree')?!exactRaisedDegree(group):group.rows.some(r=>!(/\p{Script=Han}/u.test(r.target))))throw Error('invalid technical reading glyph group');
  groups.push(group);edition.set(group.page,groups);byEdition.set(group.edition,edition);
 }
 export const publicTechnicalPhraseStats=Object.freeze({editions:byEdition.size,groups:pack.length,positions:pack.reduce((n,g)=>n+g.rows.length,0)});
