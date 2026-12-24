@@ -55,7 +55,9 @@ try{
   verifyKnown(await pair(page,2));assert.deepEqual((await pair(page,1)).target,[badSource]);
  });
  await usePackage(lite,async page=>{
-  const text=await openAdvanced(page,'terms');await text.fill(glossary);await page.locator('#prep').dispatchEvent('click');
+  await page.locator('#reference-tools > summary').click();
+  await page.locator('#reference-tools summary').filter({hasText:'進階：指定現場術語'}).click();
+  const text=page.locator('#terms');await text.fill(glossary);await (await openAdvanced(page,'prep')).click();
   await page.waitForFunction(()=>document.getElementById('status')?.textContent.includes('已啟用'),null,{timeout:10000});
   await page.locator('#file').setInputFiles({name:'synthetic-fresh-source.pdf',mimeType:'application/pdf',buffer:fresh});
   await page.waitForFunction(()=>document.getElementById('count')?.textContent==='正文 1 / 1',null,{timeout:30000});
