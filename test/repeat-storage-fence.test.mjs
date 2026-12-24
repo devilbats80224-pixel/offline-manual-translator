@@ -205,3 +205,40 @@ test('a rejected browser lock does not fall back to an unsynchronized mutation',
  assert.equal(a.getItem(repeatClearEpochKey),null);
  assert.equal(a.getItem(repeatKey),original);
 });
+
+test('actual partial-page reuse fence retires cached candidates during awaited revalidation after clear or optout',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {revalidateChangedRepeatBody,isRepeatReuseCurrent}=await import('../src/repeat-cache.mjs');
+ const {parseGlossary}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('function partialRepeatReuseFence('),end=app.indexOf('async function sameContextPageProofs(',start);
+ assert.ok(start>=0&&end>start,'source app must capture the real reuse-specific epoch/toggle fence');
+ const original=writeRepeatCache('',id(1),receipt),store=fixture({[repeatKey]:original});
+ const state={checked:true,revision:0,source:true};
+ const make=Function('partialRepeatFence','repeatOption','repeatRevision','isRepeatReuseCurrent','localStorage',app.slice(start,end)+'return partialRepeatReuseFence')(
+  ()=>()=>state.source,{checkbox:state},()=>state.revision,isRepeatReuseCurrent,store
+ );
+ const source='Rinse the shield with DI water.',target='用去離子水沖洗遮罩。';
+ const section={p:1,label:'PDF 第 1 頁',units:[{text:source,orig:source,boxes:[]}]};
+ const cached={label:section.label,lines:[source],result:[target]};
+ const args={section,cached,terms:parseGlossary(defaultTerms('fab')),context:{nativePageLines:[source],maintenanceContext:true,documentMaintenanceContext:true},hasConflict:()=>false};
+ const initial=make({},readRepeatStorage(store));
+ assert.ok(await revalidateChangedRepeatBody({...args,current:initial}));
+ for(const change of [
+  ()=>{state.checked=false;state.revision++;},
+  ()=>{state.checked=false;state.revision++;state.checked=true;state.revision++;},
+  async()=>{await clearRepeatStorage(store,{locks:null,token:()=> 'delayed-clear'});},
+  ()=>{store.setItem(repeatKey,writeRepeatCache(original,id(2),receipt));}
+ ]){
+  state.checked=true;state.revision++;
+  if(store.getItem(repeatClearEpochKey)!==null)store.removeItem(repeatClearEpochKey);
+  store.setItem(repeatKey,original);
+  const current=make({},readRepeatStorage(store));
+  assert.equal(current(),true);
+  const pending=revalidateChangedRepeatBody({...args,current});
+  await change();
+  assert.equal(await pending,null,'old candidate must not reach native output after awaited verification');
+  assert.equal(current(),false);
+ }
+});

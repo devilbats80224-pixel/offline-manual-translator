@@ -95,9 +95,12 @@ test('page-local vector plan changes only the edited page, not the complete part
  const twoHeld=plans.map((p,i)=>i<2?{...p,inventory:undefined}:p);
  assert.equal(findRepeatPages(raw,await repeatPageProofs(ctx,pageKeys,native,twoHeld)),null,'original 70%/minimum-two threshold remains');
  const changedSource=structuredClone(native);changedSource[0].units[0].text=changedSource[0].units[0].orig='Changed contextual source';
- assert.equal(findRepeatPages(raw,await repeatPageProofs(ctx,edited,changedSource,updated)),null);
+ const changedHit=findRepeatPages(raw,await repeatPageProofs(ctx,pageKeys,changedSource,plans));
+ assert.deepEqual(changedHit?.match,[1,2,3]);
+ assert.equal(changedHit.contextChanged,true);
  const shifted=structuredClone(native);shifted[0].units[0].x+=1;
- assert.equal(findRepeatPages(raw,await repeatPageProofs(ctx,edited,shifted,updated)),null);
+ const shiftedHit=findRepeatPages(raw,await repeatPageProofs(ctx,pageKeys,shifted,plans));
+ assert.deepEqual(shiftedHit?.match,[1,2,3]);assert.equal(shiftedHit.contextChanged,true);
 });
 
 test('real app partial-proof route keeps a vector edit local, but current source/options/corrections changes retire reuse',async()=>{
@@ -135,4 +138,51 @@ test('real app partial-proof route keeps a vector edit local, but current source
  delayed.doc.sections[3].units[0].text='Changed';
  release(await edited.contentProof);
  assert.equal(await pending,null);
+});
+
+test('changed-document partial pages rerender only current deterministic source readings and keep bare IDs held',async()=>{
+ const {repeatPageProofs,findRepeatPages,revalidateChangedRepeatBody}=await import('../src/repeat-cache.mjs');
+ const {parseGlossary,preserveInstruction,verifySavedProcedure}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ const terms=parseGlossary(defaultTerms('fab'));
+ const axis='4.3.7 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.';
+ const foreign='4.3.7 選取所有機器人軸歸原點（Home all Robot Axes）並確認。晶圓搬送機構移動時，請遠離。';
+ const stale='4.3.7 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
+ const page1=['LAM 2300 EXELAN GRAPHITE ELECTRODE PM PROCEDURE:','Vacuum chamber door cleaning procedure:',axis,axis];
+ const make=lines=>lines.map((rows,i)=>({p:i+1,label:'PDF 第 '+(i+1)+' 頁',units:rows.map(text=>({text,orig:text,boxes:[]}))}));
+ const source=make([page1,['Rinse the shield with UPW.'],['AB-12345'],['Rinse the shield with DI water.']]);
+ const original=source.map((s,i)=>({label:s.label,lines:s.units.map(u=>u.text),result:[['Lam 2300 Exelan 石墨電極保養流程：','真空腔室門的清潔步驟：',stale,stale],['用超純水沖洗遮罩。'],['AB-12345'],['用去離子水沖洗遮罩。']][i],unresolved:s.units.map(()=>false)}));
+ const plan=()=>source.map(()=>({inventory:'ocr-disabled',scanned:false}));
+ const pixels=['a','b','c','d'].map(x=>[300,400,0,x.repeat(64)]);
+ const oldProof=await repeatPageProofs(['same global lexical'],pixels,source,plan());
+ const raw=writeRepeatCache('','1'.repeat(64),{body:original,images:[]},{pageProof:oldProof});
+ for(const changedPage of [2,3]){
+  const edited=make(source.map(s=>s.units.map(u=>u.text)));
+  if(changedPage===2)edited[2].units.push({text:'CD-67890',orig:'CD-67890',boxes:[]});
+  else edited[3].units[0].text=edited[3].units[0].orig='Rinse the shield with UPW.';
+  const revisedPixels=pixels.map((v,i)=>i===changedPage?[...v.slice(0,3),'e'.repeat(64)]:v);
+  const currentProof=await repeatPageProofs(['same global lexical'],revisedPixels,edited,plan());
+  const near=findRepeatPages(raw,currentProof);
+  assert.equal(near?.contextChanged,true);
+  assert.deepEqual(near.match,[0,1,2,3].filter(i=>i!==changedPage));
+  for(const i of near.match){
+   const native=edited[i],lines=native.units.map(u=>u.text);
+   const context={nativePageLines:lines,nativeDocumentLines:page1,documentScope:null,documentMaintenanceContext:true,maintenanceContext:true,sourcePage:i+1};
+   const hit=await revalidateChangedRepeatBody({section:native,cached:original[i],terms,context,current:()=>true,hasConflict:()=>false});
+   assert.ok(hit,'each of the three known unchanged pages must independently revalidate');
+   if(i===0){
+    assert.deepEqual(hit.result.slice(2),[foreign,foreign]);assert.equal(hit.review,true);
+    assert.equal(preserveInstruction(axis),true);
+    assert.equal(await verifySavedProcedure(axis,foreign,terms,context),false,'foreign axis is a reading hold, not paint permission');
+   }else if(i===2){assert.deepEqual(hit.result,['AB-12345']);assert.deepEqual(hit.unresolved,[true]);}
+  }
+ }
+ const s=source[3],ctx={nativePageLines:s.units.map(u=>u.text),maintenanceContext:true,documentMaintenanceContext:true};
+ const args={section:s,cached:original[3],terms,context:ctx,current:()=>true,hasConflict:()=>false};
+ assert.equal(await revalidateChangedRepeatBody({...args,cached:{...original[3],result:['用超純水沖洗遮罩。']}}),null,'wrong chemistry is not borrowed');
+ assert.equal(await revalidateChangedRepeatBody({...args,hasConflict:()=>true}),null);
+ let live=true;const deferred=revalidateChangedRepeatBody({...args,current:()=>live});live=false;
+ assert.equal(await deferred,null,'must observe current source after awaited verification');
+ const unknown=make([['Read an unrelated item which has not been reviewed.']])[0];
+ assert.equal(await revalidateChangedRepeatBody({...args,section:unknown,cached:{label:unknown.label,lines:[unknown.units[0].text],result:[unknown.units[0].text]}}),null,'generic unchanged English is not an identifier exception');
 });
