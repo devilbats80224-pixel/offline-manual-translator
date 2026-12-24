@@ -93,3 +93,14 @@ test('every same-line import and indented re-export participates in recipe ident
  const before=await buildIdentity(false,override);
  for(const [path,body]of [[second,'export const b=20;'],[third,'export const c=30;']])assert.notEqual(await buildIdentity(false,{...override,[path]:body}),before,path);
 });
+
+test('active source-sense policy and exact NAER allowlist invalidate both full and lite old reuse',async()=>{
+ const data='src/naer-approved-maintenance-evidence.json',rule='src/domain-source-sense.mjs';
+ for(const lite of [false,true]){
+  const current=await buildIdentity(lite);
+  const rows=await files(data),previous=rows.replace('缺陷分析','舊義');
+  assert.notEqual(previous,rows);
+  assert.notEqual(await buildIdentity(lite,{[data]:previous}),current);
+  assert.notEqual(await buildIdentity(lite,{[rule]:(await files(rule))+'\n// old domain policy'}),current);
+ }
+});

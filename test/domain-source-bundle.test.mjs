@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import path from 'node:path';
+import {readFile} from 'node:fs/promises';
+import {build} from 'esbuild';
+
+// Real source bundling option parity with the app packager. No model asset
+// is loaded, no translation inference is run and no artifact is written.
+test('full and lite application source bundles contain only the exact approved NAER data; native worker has no broad reference index',async()=>{
+ const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
+ const start=recipe.indexOf('const plugins=lite?'),stop=recipe.indexOf('const pdfDecoderPath=',start);
+ assert.ok(start>=0&&stop>start);
+ const pluginsFor=new Function('lite','path',recipe.slice(start,stop)+'\nreturn plugins;');
+ const options={bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},metafile:true,
+  define:{__LITE__:'false',__NATIVE_PDF_WORKER_VERSION__:'"domain-source-bundle-test"',__NATIVE_PDF_OPAQUE_REVIEW__:'true',__ANCHOR_ENGINE__:'""','import.meta.url':'location.href'},target:'chrome138',logLevel:'silent'};
+ const dataPath='src/naer-approved-maintenance-evidence.json',rows=JSON.parse(await readFile(dataPath,'utf8'));
+ assert.equal(rows.length,5);
+ const marker=source=>source.outputFiles[0].text;
+ for(const lite of [false,true]){
+  const out=await build({...options,entryPoints:['src/app.mjs'],plugins:pluginsFor(lite,path),define:{...options.define,__LITE__:JSON.stringify(lite),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(!lite)}});
+  assert.ok(Object.hasOwn(out.metafile.inputs,dataPath));
+  assert.ok(Object.hasOwn(out.metafile.inputs,'src/domain-source-sense.mjs'));
+  assert.ok(Object.hasOwn(out.metafile.inputs,'src/domain-candidate-admission.mjs'));
+  for(const [en] of rows)assert.ok(marker(out).includes(en),'exact active source term missing: '+en);
+  for(const omitted of ['ammunition chamber','annular combustion chamber','whirlpool chamber'])assert.equal(marker(out).includes(omitted),false);
+ }
+ const worker=await build({...options,entryPoints:['src/pdf-native-worker.mjs']});
+ assert.ok(Object.hasOwn(worker.metafile.inputs,'src/domain-source-sense.mjs'));
+ assert.equal(Object.hasOwn(worker.metafile.inputs,dataPath),false,'native proof worker does not carry the lookup reference data');
+ for(const omitted of ['ammunition chamber','annular combustion chamber','whirlpool chamber'])assert.equal(marker(worker).includes(omitted),false);
+});

@@ -121,6 +121,10 @@ jobs:
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
         run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/rotated-reviewed-packaged-browser.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
+      - name: Verify active source senses in packaged full and lite and historical reopen
+        id: active_domain_sense
+        if: matrix.runner == 'ubuntu-24.04'
+        run: node test/domain-active-sense-packaged-browser.mjs
       - name: Run cold canonical PDF reuse and bounded recovery
         id: browser
         if: matrix.lane == 'all' || matrix.lane == 'render'

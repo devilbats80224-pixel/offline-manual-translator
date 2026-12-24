@@ -1,10 +1,13 @@
 // Only locally verified phrases may persist. This format never stores source
 // sentences, paths, filenames or original PDF content, and has no network API.
+import {translationIssues} from './translation-quality.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {equivalentVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {isNamedCorrectionScope,namedCorrectionHeading} from './translation-memory.mjs';
 export const automaticMemoryKey='paperflow.verified-automatic-sentences.v1';
 const limit=240, sha=/^[a-f0-9]{64}$/u;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
+const quality=(source,target)=>admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length;
 const acceptable=t=>typeof t==='string'&&t.length<=760&&/\p{Script=Han}/u.test(t);
 const sensitive=/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|(?:https?:\/\/|www\.)/iu;
 const extraTitles=[
@@ -44,6 +47,20 @@ export function detectAutomaticMemoryScope(sections){
  }
  return front;
 }
+// Shared source custody fence for both durable promotion and reuse of a
+// stored relation. Exact current ordered source graph and the recognized
+// equipment scope are rechecked; a pre-existing discrepancy fails closed.
+export function captureAutomaticSourceGraph(document,scope){
+ try{
+  const sections=document?.sections,renderer=document?.renderComparison,edition=document?.fileDigest,native=typeof renderer==='function';
+  if(!Array.isArray(sections)||!sections.length||(!native&&renderer!==undefined)||(native&&!/^[a-f0-9]{64}$/u.test(edition??'')))return null;
+  const identity=u=>typeof u?.text==='string'&&(native?typeof u.orig==='string'&&u.orig===u.text:u.orig===undefined||u.orig===u.text);
+  if(!sections.every(s=>Array.isArray(s?.units)&&s.units.every(identity))||detectAutomaticMemoryScope(sections)!==scope)return null;
+  const graph=sections.map(s=>({s,p:s.p,units:s.units,rows:s.units.map(u=>({u,text:u.text,orig:u.orig}))}));
+  return ()=>{try{return document.fileDigest===edition&&document.renderComparison===renderer&&document.sections===sections&&sections.length===graph.length&&
+    graph.every(({s,p,units,rows},i)=>sections[i]===s&&s.p===p&&s.units===units&&units.length===rows.length&&rows.every(({u,text,orig},n)=>units[n]===u&&identity(u)&&u.text===text&&u.orig===orig))&&detectAutomaticMemoryScope(sections)===scope;}catch{return false;}};
+ }catch{return null;}
+}
 // Identical button labels can trigger navigation or equipment motion even
 // within one model. Require a complete role in the source, never a bare UI name.
 function disambiguatedHome(source){
@@ -58,13 +75,14 @@ function disambiguatedHome(source){
 }
 const admissible=(scope,source)=>recognized(scope)&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
  (source.match(/[A-Za-z]+/gu)??[]).length>=4;
+export const automaticReuseSourceEligible=(scope,source)=>admissible(scope,source);
 export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
 export function offerAutomaticProposal(queue,row){
- if(queue.rows.length>=80||!admissible(row?.scope,row?.source)||!acceptable(row?.translation))return;
+ if(queue.rows.length>=80||!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!quality(row.source,row.translation))return;
  const signature=JSON.stringify([row.scope,norm(row.source),row.translation]);
  if(queue.seen.has(signature))return;
  queue.seen.add(signature);
- queue.rows.push(row);
+ queue.rows.push(Object.freeze({...row}));
 }
 export function automaticMemoryStatus(memory){
  const blocked=memory.filter(x=>x.blocked).length;
@@ -92,18 +110,20 @@ export function readAutomaticMemory(json){
  }catch{return [];}
 }
 export const serializeAutomaticMemory=rows=>JSON.stringify({version:1,rows});
-export async function learnFinishedTranslations(base,proposals,{completed,verify}){
- if(!completed||typeof verify!=='function'||!proposals?.length)return base;
+export async function learnFinishedTranslations(base,proposals,{completed,verify,allowed=()=>true}){
+ if(!completed||!allowed()||typeof verify!=='function'||!proposals?.length)return base;
  let memory=base;
  const queue=newAutomaticProposals();
  for(const row of proposals){if(queue.rows.length>=80)break;offerAutomaticProposal(queue,row);}
  for(const row of queue.rows){
   if(!acceptable(row.translation))continue;
   const key=await keyFor(row.scope,row.source);
+  if(!allowed())return base;
   if(key===null)continue;
   const old=memory.find(x=>x.key===key);
   if(old?.blocked||old?.translation===row.translation)continue;
   let verified=false;try{verified=await verify(row.source,row.translation,row)===true;}catch{}
+  if(!allowed())return base;
   if(!verified)continue;
   if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation))continue;
   if(old){memory=memory.map(r=>r.key===key?{key,blocked:true}:r);continue;}
@@ -117,6 +137,6 @@ export async function getAutomaticTranslation(memory,scope,source,verify){
  const key=await keyFor(scope,source);
  if(key===null)return null;
  const translation=memory.find(x=>x.key===key&&!x.blocked)?.translation;
- if(!acceptable(translation))return null;
+ if(!acceptable(translation)||!quality(source,translation))return null;
  try{return await verify(source,translation)===true?translation:null;}catch{return null;}
 }

@@ -1,3 +1,4 @@
+import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
 import {acceptsApprovedBrandText,approvedBrandTerm} from './approved-consumable-brands.mjs';
 import {numberUnitConflict,printedMeasurementConflict,transferRoleConflict} from './operation-bindings.mjs';
 import {checkControlSettings} from './control-settings.mjs';
@@ -19,7 +20,7 @@ export const maintenanceContext=lines=>lines.some(x=>/\b(?:PM|preventive mainten
  &&lines.some(x=>/\b(?:chamber|pump|heater|module|equipment|grinder|tool|filter)\b/iu.test(x));
 export function translationIssues(source,candidate,fromPage=false){
  if(typeof candidate!=='string'||!candidate.trim()||candidate.trim()===source.trim())return [];
- const out=[];
+ const out=unrelatedDomainSenseIssues(source,candidate);
  if(/\bVAT valves?\b/iu.test(source)&&!/\b(?:value[- ]added|tax(?:es|able|ation)?|invoice|taxpayer)\b/iu.test(source)&&/(?:增值|加值稅|附加價值稅|加值型營業稅)/u.test(candidate))out.push('vat-valve-financial-sense');
  // “It is common/important …” is a dummy subject, even in an all-caps manual.
  if(/\bit\s+is\s+(?:common|important|necessary|recommended|advisable|possible)\b/iu.test(source)
