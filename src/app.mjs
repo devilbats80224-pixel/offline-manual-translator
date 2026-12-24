@@ -36,6 +36,8 @@ import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-ter
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-plan.mjs';
 import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
+import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading} from './public-technical-phrases.mjs';
+import {hasPublicTechnicalImagePage,recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh} from './public-technical-image.mjs';
 import {applyReviewedResult,applyPartialReviewedResult} from './reviewed-results-pack.mjs';
 import {reviewedFigurePlan} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
@@ -102,6 +104,16 @@ async function refreshConflictImageSection(section,localLines,catalog,terms,tran
 
 function documentMaintenanceFor(doc){
   return Boolean(doc.renderComparison)&&maintenanceContext(doc.sections.slice(0,2).flatMap(section=>section.units.map(unit=>unit.text)));
+}
+// Public phrase readings have their own exact page/geometry proof and
+// respect any user correction or lexical conflict for the entire group.
+// They do not become approved owner or automatic-memory records.
+function publicTechnicalPageFor(job,section,terms,correctionSet=corrections){
+ if(!job?.doc?.renderComparison)return null;
+ const document=job.doc,scope=memoryScopeFor(job),exactScope=fileCorrectionScope(scopeFor(job),document.fileDigest),stamp=activeGlossary(job),catalog=job.docConsumables;
+ return preparePublicTechnicalPhrasePage(document,section,{overridden:u=>job.doc!==document||corrections!==correctionSet||activeGlossary(job)!==stamp||job.docConsumables!==catalog||memoryScopeFor(job)!==scope||fileCorrectionScope(scopeFor(job),document.fileDigest)!==exactScope||
+  Boolean(sourceConflictFor(u.text,catalog,terms))||
+  findScopedCorrection(correctionSet,scope,u.text)!==null||findScopedCorrection(correctionSet,exactScope,u.text)!==null});
 }
 function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceContext=documentMaintenanceFor(doc),cassetteFeedContext=null,documentScope=null){
   const lines=doc.sections[index]?.units.map(unit=>unit.text)??[];
@@ -569,13 +581,13 @@ $('memory-import').onchange=async e=>{
 
 const totalBytes=()=>jobs.reduce((x,j)=>x+j.file.size,0);
 const finished=j=>!!j?.doc && !j.error && j.sections.length===j.doc.sections.length;
-const ocrReady=j=>Boolean(j?.doc?.scanIllustrations && j.imageSections?.length===j.doc.sections.length);
-const awaitingImages=j=>Boolean(j?.autoOcr&&!ocrReady(j));
+const ocrReady=j=>Boolean(j?.doc?.scanIllustrations && j.imageSections?.length===j.doc.sections.length&&!j.publicTechnicalImagePending?.size);
+const awaitingImages=j=>Boolean((j?.autoOcr||j?.publicTechnicalImagePending?.size)&&!ocrReady(j));
 const hasSourceReviewedRaster=j=>Boolean(j?.doc?.fileDigest&&corrections.some(q=>
  q.association?.role==='rotated-raster'&&q.association.edition===j.doc.fileDigest));
 const previewReadyCount=j=>!j?.doc?.renderComparison?0:fullSopOffline||hasSourceReviewedRaster(j)?j.doc.sections.length:
  j.doc.hasEnglish===false?(j.imageSections?.length??0):j.sections.length;
-const previewPageWaitingForImages=(j,p)=>Boolean(j?.autoOcr&&j.doc.illustratedPages.includes(p)&&!j.reviewedPhotoOnly?.has(p)&&!j.verifiedFigurePreview?.has(p)&&((j.imageGlossary!==j.glossary)||(j.imageSections?.length??0)<p));
+const previewPageWaitingForImages=(j,p)=>Boolean((j?.autoOcr||j?.publicTechnicalImagePending?.has(p))&&j.doc.illustratedPages.includes(p)&&(!j.reviewedPhotoOnly?.has(p)||j.publicTechnicalImagePending?.has(p))&&(!j.verifiedFigurePreview?.has(p)||j.publicTechnicalImagePending?.has(p))&&((j.imageGlossary!==j.glossary)||(j.imageSections?.length??0)<p||j.publicTechnicalImagePending?.has(p)));
 function previewPartial(j,p){
  if(!finished(j))return '這是目前頁面；其餘頁面尚未全部處理。'+(previewPageWaitingForImages(j,p)?'本頁圖中文字仍在處理，先保留原圖。':'');
  if(!awaitingImages(j))return '';
@@ -1520,6 +1532,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       nativeReplacementProducer:nativePdfWorker?bindNativeWorkerPreparation(nativePdfWorkerReplacement,()=>current===j&&!cancelled):null,
       nativeHostPreview,
     });
+    for(const s of j.doc.sections)if(isPublicTechnicalImagePage(j,s.p)){j.publicTechnicalImagePending??=new Set();j.publicTechnicalImagePending.add(s.p);}
     j.profile=detectDocumentProfile(j.doc.sections);
     j.reviewedTerms=reviewedCorpusTerms(j.doc.sections,j.doc.fileDigest);
     j.sourceConsumables=deriveConsumableTerms(j.doc.sections);
@@ -1624,7 +1637,11 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const sourcePage=j.doc.sections[i];
      const restoredContext=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),restoredMaintenance,j.cassetteFeedContext,j.automaticScope);
      const builtin=await lookupReviewedPdfPage(j.doc.fileDigest,sourcePage.p,sourcePage.units);
+     const publicTechnical=await publicTechnicalPageFor(j,sourcePage,restoreTerms);
+     const publicPending=sourcePage.units.flatMap((u,k)=>{const reading=publicTechnicalPhraseReading(publicTechnical,u);return reading?[{u,k,reading}]:[];});
+     const publicPendingUnits=new Set(publicPending.map(x=>x.u));
      for(const [k,u] of sourcePage.units.entries()){
+      if(publicPendingUnits.has(u))continue;
       const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
       const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,restoredContext.nativePageLines,restoredContext);
       const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,restoredContext);
@@ -1660,6 +1677,16 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       }
       else u.put(receipt[i].result[k]);
      }
+     // Complete reviewed groups are applied together after all ordinary
+     // async revalidation. A changed source/scope cannot split a group.
+     const publicCurrent=publicPending.every(({u,reading})=>publicTechnicalPhraseReading(publicTechnical,u)===reading);
+     for(const {u,k,reading} of publicPending){
+       receipt[i].review=true;receipt[i].caution ||= preserveInstruction(u.text);provePublicResult=null;j.publicResultRevision=undefined;
+       if(!publicCurrent){(receipt[i].unresolved??=receipt[i].lines.map(()=>false))[k]=true;j.incomplete=(j.incomplete??0)+1;keepOriginal();continue;}
+       receipt[i].result[k]=reading.text;(receipt[i].unresolved??=receipt[i].lines.map(()=>false))[k]=false;
+       if(proposeNativePaperSafetyLabel(u,reading.text,{nativePdf:true}))j.paperSafetyProvisional=true;
+       else u.put(reading.text);
+     }
     }
     // An approved reading translation can be reused even when the original
     // warning must stay visible. An atlas cannot bypass that per-unit decision.
@@ -1673,7 +1700,11 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.sections=receipt;
     if(imageSections.length&&(!j.doc.scanIllustrations||imageSections.length>j.doc.sections.length||imageSections.some((x,i)=>!x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))))throw Error('圖片辨識快照頁碼和原檔不一致。');
     j.imageSections=[];
-    for(const [i,x] of imageSections.entries())j.imageSections.push({...await refreshConflictImageSection(x,j.doc.sections[i]?.units.map(u=>u.text),j.docConsumables,restoreTerms??termsFor(j,imageGlossary||activeGlossary(j)),y=>translateOnDemand(y)),review:true});
+    for(const [i,x] of imageSections.entries()){
+      const terms=restoreTerms??termsFor(j,imageGlossary||activeGlossary(j));
+      const prior={...await refreshConflictImageSection(x,j.doc.sections[i]?.units.map(u=>u.text),j.docConsumables,terms,y=>translateOnDemand(y)),review:true};
+      j.imageSections.push(await revalidatePublicImageSaved(j,i+1,prior,terms));
+    }
     j.imageGlossary=imageGlossary;
     if(repairs.length&&!j.doc.regionCanvas)throw Error('框選補譯只支援 PDF。');
     j.repairs=repairNotes(repairs.length?repairs:j.pageReuse?.repairs??[],j.doc.sections.length);
@@ -1745,7 +1776,7 @@ async function runBatch(eligible){
   const selectedAtStart=current;
   const j=eligible.length===1?eligible[0]:null;
   const stamp=j&&activeGlossary(j);
-  const usePrefetch=!__LITE__&&j&&j.doc?.hasEnglish!==false&&!$('page-step').checked&&!finished(j)&&awaitingImages(j);
+  const usePrefetch=!__LITE__&&j&&j.doc?.hasEnglish!==false&&!$('page-step').checked&&!finished(j)&&awaitingImages(j)&&j.imageSections.length<j.doc.sections.length;
   const first=usePrefetch&&j.imageGlossary===stamp?j.imageSections.length+1:1;
   if(usePrefetch)j.imageScanned=first-1;
   const prefetch=usePrefetch?prefetchImagePages((emit,signal)=>withDocumentOCR(j,signal,async(ocr)=>{
@@ -2090,6 +2121,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const pageSources=s.units.map(u=>u.text),renderContext=maintenanceRenderingContext(j.doc,index,chamber,documentMaintenance,j.cassetteFeedContext,j.automaticScope);
         const maintenance=renderContext.maintenanceContext;
         const builtIn=await lookupReviewedPdfPage(j.doc.fileDigest,s.p,s.units);
+        const publicTechnical=await publicTechnicalPageFor(j,s,terms,correctionSnapshot);
         const exactScope=fileCorrectionScope(scopeFor(j),j.doc.fileDigest);
         const privateRows=exactPrivateSlotsFor(j)&&j.doc.renderComparison?
           await resolveReviewedSourcePage({entries:privateEntriesFor(j),doc:j.doc,section:s,scope:exactScope,terms,options:renderContext,
@@ -2108,6 +2140,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             }
             return {u,a,remembered:null,builtinText:null,autoHit:null};
           }
+          const technical=publicTechnicalPhraseReading(publicTechnical,u);
+          if(technical)return {u,a:{text:technical.text,caution:preserveInstruction(u.text),review:true,verifiedProcedure:false,publicTechnicalToken:publicTechnical,pageBoundRecovery:true},remembered:null,builtinText:null,autoHit:null};
           const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);
           if(domainReading!==null)return {u,a:{text:domainReading,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit:null};
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,renderContext);
@@ -2196,7 +2230,11 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          $('progress').dataset.reusedBody=String(Number($('progress').dataset.reusedBody??0)+1);
          const partialLines=s.units.map(u=>u.text),partialContext=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
          const revisedResults=[...cached.result],revisedUnresolved=[...(cached.unresolved??s.units.map(()=>false))];let foreignHomeReview=false;
+         const publicTechnical=await publicTechnicalPageFor(j,s,terms);
+         const publicPending=s.units.flatMap((u,k)=>{const reading=publicTechnicalPhraseReading(publicTechnical,u);return reading?[{u,k,reading}]:[];});
+         const publicPendingUnits=new Set(publicPending.map(x=>x.u));
          for(const [k,u] of s.units.entries()){
+          if(publicPendingUnits.has(u))continue;
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
           const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,partialLines,partialContext);
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,partialContext);
@@ -2223,6 +2261,14 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
                isReviewedCorrection(corrections,memoryScopeFor(j),u.text,result)){
            u.put(result);
           }else{j.protected=(j.protected??0)+1;keptOriginal++;}
+         }
+         const publicCurrent=publicPending.every(({u,reading})=>publicTechnicalPhraseReading(publicTechnical,u)===reading);
+         for(const {u,k,reading} of publicPending){
+          foreignHomeReview=true;
+          if(!publicCurrent){revisedUnresolved[k]=true;j.incomplete=(j.incomplete??0)+1;keptOriginal++;continue;}
+          revisedResults[k]=reading.text;revisedUnresolved[k]=false;
+          if(proposeNativePaperSafetyLabel(u,reading.text,{nativePdf:true}))j.paperSafetyProvisional=true;
+          else u.put(reading.text);
          }
          (j.keptOriginalByPage??=[])[i]=keptOriginal;
          const {retainedCatalogConflicts:oldConflictFlags,...retained}=cached;
@@ -2254,18 +2300,25 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         }
         const drafts=evidence.drafts;
         if(!fullSopOffline&&Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
-          for(const candidate of choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.privateReviewedSlot)))
+          for(const candidate of choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.privateReviewedSlot&&!a.publicTechnicalToken)))
             void publicCatalog.searchExcerpt(candidate);
         }
 
+        const publicPageDrafts=drafts.filter(({a})=>a.publicTechnicalToken);
+        const publicPageCurrent=publicPageDrafts.every(({u,a})=>publicTechnicalPhraseReading(a.publicTechnicalToken,u)?.text===a.text);
+        // No asynchronous yields until an affected phrase page's complete
+        // set of source-bound groups has been applied. Ordinary pages retain
+        // the existing per-three-row progressive pacing.
         for(const {u,a:draft,remembered,builtinText,autoHit} of drafts){
           clearReviewedContextualNative(u);
           const text=draft.untranslated?draft.text:canonicalMiraWipeReading(u.text,draft.text);
-          const a=text===draft.text?draft:{...draft,text};
+          let a=text===draft.text?draft:{...draft,text};
+          const publicTechnicalValid=Boolean(a.publicTechnicalToken&&publicPageCurrent&&publicTechnicalPhraseReading(a.publicTechnicalToken,u)?.text===a.text);
+          if(a.publicTechnicalToken&&!publicTechnicalValid)a={...a,text:u.text,untranslated:true,issue:'public-source-reading-changed'};
           if(autoHit!==null){j.autoMemoryHits=(j.autoMemoryHits??0)+1;$('progress').dataset.autoMemoryHits=String(j.autoMemoryHits);}
           if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
           if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.procedureHits=(j.procedureHits??0)+1;
-          if(!a.privateReviewedSlot&&!a.sourceConflict&&$('learning-collect').checked){
+          if(!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceConflict&&$('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),u.text,terms));
             if(a.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:a.issue??'whole-sentence-unverified',source:u.text});
           }
@@ -2273,7 +2326,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           else if(proposeNativePaperSafetyLabel(u,a.text,{nativePdf:Boolean(j.doc.renderComparison)})){
            j.paperSafetyProvisional=true; // Physical proof is separate; no automatic proposal.
           }
-          else if(a.caution&&!(j.doc.renderComparison&&(a.verifiedProcedure||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,a.text)))){j.protected=(j.protected??0)+1;keptOriginal++;}
+          else if(a.caution&&!(j.doc.renderComparison&&(a.verifiedProcedure||publicTechnicalValid||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,a.text)))){j.protected=(j.protected??0)+1;keptOriginal++;}
           else {
            u.put(a.text);
            if(a.privateReviewedSlot)markReviewedContextualNative(u,a.text);
@@ -2283,7 +2336,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));
-          if(!speculative&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
+          if(!speculative&&!publicPageDrafts.length&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         if(!focus&&exactPrivateSlotsFor(j)){
           const stamp=j.privateSlotMatches;
@@ -2327,7 +2380,26 @@ async function withDocumentOCR(job,signal,fn){
  try{return await fn(scope);}
  finally{await scope.close();owned.delete(scope);if(!owned.size)activeDocumentOCR.delete(job);}
 }
-async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
+function isPublicTechnicalImagePage(job,page){return hasPublicTechnicalImagePage(job.doc?.fileDigest,page,job.doc?.sections[page-1]?.view?.rotation??0);}
+function publicTechnicalImageOverridden(job,terms){
+ const source='List',scope=memoryScopeFor(job),exact=fileCorrectionScope(scopeFor(job),job.doc.fileDigest);
+ return Boolean(sourceConflictFor(source,job.docConsumables,terms))||findScopedCorrection(corrections,scope,source)!==null||findScopedCorrection(corrections,exact,source)!==null;
+}
+async function revalidatePublicImageSaved(job,page,section,terms){
+ if(!isPublicTechnicalImagePage(job,page))return section;
+ job.publicTechnicalImagePending??=new Set();
+ if(publicTechnicalImageOverridden(job,terms)){job.publicTechnicalImagePending.delete(page);return section;}
+ const stamp=activeGlossary(job),document=job.doc,correctionSet=corrections,catalog=job.docConsumables;
+ try{
+  const token=await document.preparePublicTechnicalImageSource?.(page);
+  if(job.doc===document&&activeGlossary(job)===stamp&&corrections===correctionSet&&job.docConsumables===catalog&&!publicTechnicalImageOverridden(job,terms)){
+   const result=revalidatePublicTechnicalImageSection(token,section);
+   if(result){job.publicTechnicalImagePending.delete(page);return result;}
+  }
+ }catch{/* Old snapshot is preserved; only the exact original page is queued. */}
+ job.publicTechnicalImagePending.add(page);return section;
+}
+async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,forceFresh=false){
  const stopped=()=>ocr.signal.aborted||shouldStop();
  const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
  const recognize=(c,mode)=>ocr.recognize(lane,c,mode);
@@ -2342,18 +2414,18 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
  };
  const reviewed=job.reviewedPhotoOnly;
  const wordmarks=job.reviewedWordmarks;
- if(!reusable&&!reviewed?.size&&!wordmarks?.size)return await run(first,last);
- const savedAt=i=>reusable?.[i-1];
- const photoOnlyAt=i=>reviewed?.get(i);
+ if(forceFresh||!reusable&&!reviewed?.size&&!wordmarks?.size)return await run(first,last);
+ const savedAt=i=>isPublicTechnicalImagePage(job,i)&&job.publicTechnicalImagePending?.has(i)?null:reusable?.[i-1];
+ const photoOnlyAt=i=>isPublicTechnicalImagePage(job,i)?null:reviewed?.get(i);
  for(let page=first;page<=last&&!stopped();){
   const section=savedAt(page);
   if(section){await consume(page++,{savedSection:section});continue;}
-  const mark=wordmarks?.get(page);
+  const mark=isPublicTechnicalImagePage(job,page)?null:wordmarks?.get(page);
   if(mark){await consume(page++,{labels:[],rejected:{},imageCount:mark.imageCount,wordmark:{...vendorWordmarkCaption,anchor:mark.anchor,verifiedPlacement:true}});continue;}
   const count=photoOnlyAt(page);
   if(count){await consume(page++,{labels:[],rejected:{},imageCount:count,reviewedPhotoOnly:true});continue;}
   const lo=page++;
-  while(page<=last&&!savedAt(page)&&!photoOnlyAt(page)&&!wordmarks?.has(page))page++;
+  while(page<=last&&!savedAt(page)&&!photoOnlyAt(page)&&(!wordmarks?.has(page)||isPublicTechnicalImagePage(job,page)))page++;
   await run(lo,page-1);
  }
 }
@@ -2371,7 +2443,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
   let terms;try{terms=termsFor(j,stamp);}catch(e){status(e.message,true);return;}
   j.compareExport=null;
   if(j.imageGlossary!==stamp){j.imageSections=[];j.imageGlossary=stamp;if(!prefetch)j.imageScanned=0;refreshPdfPreviewProgress(j);}
-  if(j.imageSections.length===j.doc.sections.length){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
+  if(j.imageSections.length===j.doc.sections.length&&!j.publicTechnicalImagePending?.size){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
   cancelled=false;halt=new AbortController();running=j;redraw();
   try{
    return await withDocumentOCR(j,halt.signal,async ocr=>{
@@ -2388,14 +2460,41 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         if(data.savedSection){
          $('progress').dataset.reusedImages=String(Number($('progress').dataset.reusedImages??0)+1);
          const saved=data.savedSection,localLines=j.doc.sections[index-1]?.units.map(u=>u.text);
-         store(await refreshConflictImageSection(saved,localLines,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal)));
+         store(await revalidatePublicImageSaved(j,index,await refreshConflictImageSection(saved,localLines,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal)),terms));
          return;
         }
-        const lines=[],result=[],hints=[],labelBoxes=[];let untranslated=0,unplaced=0,deferred=0;
+        let publicImageToken=null,publicImageRecovery=null,publicImageLive=()=>false;
+        if(isPublicTechnicalImagePage(j,index)){
+         j.publicTechnicalImagePending??=new Set();
+         if(publicTechnicalImageOverridden(j,terms))j.publicTechnicalImagePending.delete(index);
+         else{
+          const document=j.doc,correctionSet=corrections,catalog=j.docConsumables;
+          publicImageToken=await document.preparePublicTechnicalImageSource?.(index,{signal:ocr.signal,shouldStop:stopped});
+          if(stopped())return;
+          publicImageLive=()=>j.doc===document&&corrections===correctionSet&&j.docConsumables===catalog&&activeGlossary(j)===stamp&&!publicTechnicalImageOverridden(j,terms)&&!stopped();
+          if(publicImageLive())publicImageRecovery=recoverPublicTechnicalImageLabel(publicImageToken,data.labels);
+          if(publicImageRecovery&&j.imageSections[index-1]&&!focus){
+           const old=j.imageSections[index-1],updated=revalidatePublicTechnicalImageSection(publicImageToken,old)??reconcilePublicTechnicalImageAfterFresh(publicImageToken,publicImageRecovery,old);
+           if(updated){j.imageSections[index-1]=updated;j.publicTechnicalImagePending.delete(index);if(current===j)redraw();}
+           else j.publicTechnicalImagePending.add(index);
+           return;
+          }
+          if(j.imageSections[index-1]&&!focus&&!publicImageRecovery){j.publicTechnicalImagePending.add(index);return;}
+          if(publicImageRecovery){data={...data,labels:publicImageRecovery.labels};j.publicTechnicalImagePending.add(index);}
+          else j.publicTechnicalImagePending.add(index);
+         }
+        }
+        const lines=[],result=[],hints=[],labelBoxes=[],publicImageSourceReadings=[];let untranslated=0,unplaced=0,deferred=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);}
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
           if(stopped())return;
+          const publicImageTarget=publicTechnicalImageTarget(publicImageToken,x);
+          if(publicImageTarget!==null&&!publicImageLive()){lines.push(x.text);result.push(x.text);untranslated++;continue;}
+          if(publicImageTarget!==null){
+           publicImageSourceReadings.push({i:lines.length,owner:publicImageRecovery.marker.owner,box:[...publicImageRecovery.marker.box]});
+           lines.push(x.text);result.push(publicImageTarget);unplaced++;continue;
+          }
           const learned=canonicalMiraWipeReading(x.text,findScopedCorrection(corrections,memoryScopeFor(j),x.text));
           const remembered=acceptsApprovedEtchText(x.text,learned)&&acceptsApprovedBrandText(x.text,learned)?learned:null;
           const approvedEquipment=approvedBrandTerm(x.text.trim())??approvedEtchEquipmentTerm(x.text.trim());
@@ -2428,10 +2527,17 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         const unsure=(counts.lowConfidence??0)+(counts.unverified??0);
         if(unsure){lines.push('另有 '+unsure+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');}
         if(untranslated){lines.push('另有 '+untranslated+' 段圖中文字尚未譯出。');result.push('圖中文字尚未確認；已保留原圖。');}
+        if(publicImageSourceReadings.length&&publicImageLive())j.publicTechnicalImagePending.delete(index);
         const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{})};
-        store({label,lines,result,imageReview,review:true,caution:false,...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})});
+        store({label,lines,result,imageReview,review:true,caution:false,...(publicImageSourceReadings.length?{publicImageSourceReadings}:{}),...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})});
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };
+    // An old snapshot with an unresolved public screenshot is revisited
+    // on its exact page only. No cached image or photo-only shortcut.
+    if(!focus)for(const page of [...(j.publicTechnicalImagePending??[])].filter(p=>p<start&&j.imageSections[p-1])){
+      await scanImageRange(j,page,page,consume,stopped,ocr,0,true);
+      if(stopped())return;
+    }
     let next=start;
     if(prefetch){
       status('離線辨識圖片：第 '+next+' / '+total+' 頁。');
@@ -2449,7 +2555,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
     }
     if(stopped())throw new DOMException('已停止本次圖片辨識','AbortError');
     if(focus)return focused;
-    status('已辨識 '+j.imageSections.length+' / '+total+' 頁。已核對位置的圖字可原位顯示；辨識不清的部分保留原圖，仍待核對。');
+    if(j.publicTechnicalImagePending?.size)status('第 '+[...j.publicTechnicalImagePending].join('、')+' 頁圖字仍待原圖核對，保留既有內容。',true);else status('已辨識 '+j.imageSections.length+' / '+total+' 頁。已核對位置的圖字可原位顯示；辨識不清的部分保留原圖，仍待核對。');
    });
   }catch(e){const interrupted=cancelled||e.name==='AbortError';
    if(current===j)status(interrupted?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!interrupted);}
