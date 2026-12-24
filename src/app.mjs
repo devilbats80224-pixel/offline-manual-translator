@@ -1442,7 +1442,10 @@ async function renderComparisonPage({preserveVisible=false}={}){
   finally{if(ticket===compareTicket)delete stage.dataset.updating;}
 }
 function openPdfPreview(j,{automatic=false}={}){
-  if(j!==current||loading||!previewReadyCount(j))return;
+  // The synthetic child cannot open/claim a preview before the parent has
+  // authenticated its bitmap and activated the output gate. An early open
+  // would leave a non-rendered panel that later clicks treat as already open.
+  if(j!==current||loading||!previewReadyCount(j)||syntheticPublic&&(!finished(j)||!syntheticFixtureCurrent(j)))return;
   const existing=compareJob===j&&!$('pdf-compare').hidden;
   if(automatic&&existing)return;
   compareJob=j;j.previewWasOpened=true;$('pdf-compare').hidden=false;

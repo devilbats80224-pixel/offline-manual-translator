@@ -66,3 +66,23 @@ test('paired request order is canonical after exact own-data identity checks',as
  assert.match(source,/samePublicSyntheticRequest\(m\.request,request\)&&sig\(m\.intent\)/u);
  assert.equal([...source.matchAll(/await publicSyntheticIntentDigest\(request,proof\)/gu)].length,2);
 });
+
+// Exercise the actual app function, not a second imitation of preview state.
+// The old auto-preview bound compareJob before the parent ACK, then the
+// independently guarded render abandoned it, leaving later clicks stranded.
+test('actual synthetic preview handler has no pre-ACK side effects and renders after parent activation',()=>{
+ const src=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),a=src.indexOf('function openPdfPreview(j'),b=src.indexOf("$('pdf-compare-open').onclick",a);assert(a>=0&&b>a);
+ const body=src.slice(a,b),run=new Function('syntheticPublic','Option',`
+ let live=false,complete=true,rendered=0,compareJob=null,loading=false;
+ const current={doc:{sections:[{}]}},nodes={'pdf-compare':{hidden:true},'pdf-compare-range':{},'pdf-compare-page':{replaceChildren(){}}};
+ const $=id=>nodes[id],previewReadyCount=()=>1,applySplit=()=>{},syncPdfPreviewOptions=()=>{},renderComparisonPage=()=>rendered++;
+ const finished=()=>complete,syntheticFixtureCurrent=()=>live,document={querySelectorAll:()=>[]};
+ ${body}
+ const snapshot=()=>({opened:!nodes['pdf-compare'].hidden,bound:compareJob===current,rendered,everOpened:!!current.previewWasOpened});
+ openPdfPreview(current,{automatic:true});const before=snapshot();
+ live=true;complete=false;openPdfPreview(current);const incomplete=snapshot();
+ complete=true;openPdfPreview(current);return [before,incomplete,snapshot()];`);
+ const closed={opened:false,bound:false,rendered:0,everOpened:false},opened={opened:true,bound:true,rendered:1,everOpened:true};
+ assert.deepEqual(run(true,class{}),[closed,closed,opened]);
+ assert.deepEqual(run(false,class{}),[opened,opened,opened],'ordinary page retains prior auto-preview behavior');
+});
