@@ -284,6 +284,13 @@ try{
    throw new Error('expected 3 of 4 unchanged pages to reuse; '+pageReuse+'; phase='+phase,{cause:error});
  });
  assert.match(await p.locator('#repeat-note').textContent(),/3 頁可沿用/u);
+ // The edited vector page is not admitted by the unchanged native body.
+ // Current source inventory keeps its generic OCR observation unknown.
+ await p.waitForFunction(()=>document.querySelector('#ocr-count').textContent==='圖片頁面 4 / 4',null,{timeout:25000});
+ const editedCoverage=await p.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage));
+ assert.equal(editedCoverage.graphicSourceUnknown,1);
+ assert.equal(editedCoverage.visualAccepted,false);
+
  const rotated=await PDFDocument.create(),rotatedFont=await rotated.embedFont(StandardFonts.Helvetica);
  const rp=rotated.addPage([1100,420]);rp.setRotation(degrees(90));
  rp.drawText('Using DI water, lightly dampen UltraSOLV® sponge and HT4536D 360 grit diamond ScrubPAD. Ensure items are only lightly dampened and not dripping with DI water (See Fig 6).',{x:40,y:340,size:10,font:rotatedFont});

@@ -1,5 +1,6 @@
 import {readReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
+import {denseOwnDataArray,validNativeSource,nativeSourceGraph} from './source-graphic-inventory.mjs';
 export const repeatKey='paperflow.private-repeat.v1';
 export const repeatClearEpochKey='paperflow.private-repeat-cleared.v1';
 const repeatStorageLock='paperflow-private-repeat-cache-v1';
@@ -128,14 +129,50 @@ export function readRepeatCache(raw,key){
  const entries=rows(raw);
  return (entries.find(x=>x.key===key)??entries.find(x=>aliasesOf(x).includes(key)))?.value??null;
 }
-export async function repeatPageProofs(context,pages,sections){
- if(!Array.isArray(pages)||!pages.length||pages.length!==sections.length)return null;
- const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x)))),b=>b.toString(16).padStart(2,'0')).join('');
- const scope=await digest(['page-content-v1',context]);
- const keys=await Promise.all(pages.map((page,i)=>digest([i+1,page,sections[i].label,sections[i].units.map(u=>u.text)])));
- return {scope,keys};
+// The whole translation context consumes the native document text/geometry.
+// Per-page pixels and graphics vary independently. PDF.js font names contain
+// transient document IDs; the exact visible pixels prove their appearance,
+// while stable source runs retain everything except those transient IDs.
+function repeatNativeGraph(section){
+ const graph=nativeSourceGraph(section);
+ const stableRuns=runs=>Array.isArray(runs)?runs.map(({fontName,...run})=>run):runs;
+ for(const row of graph[3]){
+  row[7]=stableRuns(row[7]);
+  for(const box of row[12]??[])box[7]=stableRuns(box[7]);
+ }
+ return graph;
 }
-const checkedProof=p=>p&&validKey(p.scope)&&Array.isArray(p.keys)&&p.keys.length>0&&p.keys.length<=120&&p.keys.every(validKey)?{scope:p.scope,keys:p.keys}:null;
+function repeatGraphicPlan(plan){
+ if(typeof plan?.scanned!=='boolean')return null;
+ if(plan.inventory==='ocr-disabled')return [plan.scanned,'ocr-disabled'];
+ const x=plan.inventory;
+ if(!x||!['vector','annotation','annotationUnknown','unboundRaster','needsQuickScan'].every(k=>typeof x[k]==='boolean')||
+  !['rasterCount','tiny'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)||x.tiny>x.rasterCount||
+  (x.annotationUnknown?x.annotationCount!==null:!Number.isSafeInteger(x.annotationCount)||x.annotationCount<0)||
+  x.needsQuickScan!==(x.vector||x.annotation||x.annotationUnknown||x.unboundRaster||x.rasterCount>0))return null;
+ if(x.annotationUnknown||x.unboundRaster)return null;
+ return [plan.scanned,x.vector,x.annotation,x.annotationCount,x.annotationUnknown,x.rasterCount,x.tiny,x.unboundRaster,x.needsQuickScan];
+}
+export async function repeatPageProofs(context,pages,sections,plans){
+ if(!denseOwnDataArray(pages)||!denseOwnDataArray(sections)||!denseOwnDataArray(plans)||!pages.length||pages.length>120||
+  pages.length!==sections.length||pages.length!==plans.length||
+  !sections.every((s,i)=>s.p===i+1&&validNativeSource(s,true))||
+  !pages.every(p=>denseOwnDataArray(p)&&p.length===4&&p.slice(0,3).every(Number.isFinite)&&p[0]>0&&p[1]>0&&validKey(p[3])))return null;
+ try{
+  const graphics=plans.map(repeatGraphicPlan);
+  // Snapshot all inputs synchronously before hashing, not after the first await.
+  const graph=sections.map(repeatNativeGraph);
+  const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
+  const shared=JSON.stringify(['page-content-v2',context,graph]);
+  // Missing/unbound/unknown inventory is an explicit non-match slot. It
+  // cannot match itself or a later known page, but other exact pages remain
+  // eligible under the original page-count threshold.
+  const local=pages.map((page,i)=>graphics[i]===null?null:JSON.stringify([i+1,page,graphics[i]]));
+  const scope=await digest(shared),keys=await Promise.all(local.map(x=>x===null?null:digest(x)));
+  return {scope,keys};
+ }catch{return null;}
+}
+const checkedProof=p=>p&&validKey(p.scope)&&denseOwnDataArray(p.keys)&&p.keys.length>0&&p.keys.length<=120&&p.keys.every(k=>k===null||validKey(k))?{scope:p.scope,keys:p.keys}:null;
 export function findRepeatPages(raw,proof){
  const current=checkedProof(proof);
  if(!current)return null;
@@ -144,7 +181,7 @@ export function findRepeatPages(raw,proof){
   const prior=checkedProof(row.pageProof);
   if(!prior||prior.scope!==current.scope||prior.keys.length!==current.keys.length||
      !Array.isArray(row.value?.images)||!Array.isArray(row.value?.body))continue;
-  const match=current.keys.flatMap((key,i)=>prior.keys[i]===key?[i]:[]);
+  const match=current.keys.flatMap((key,i)=>validKey(key)&&prior.keys[i]===key?[i]:[]);
   // Don't infer related editions from a single common cover or blank page.
   if(match.length<Math.max(2,Math.ceil(current.keys.length*.70)))continue;
   if(!best||best.match.length<match.length)best={match,value:row.value};

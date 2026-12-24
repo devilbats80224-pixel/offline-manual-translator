@@ -979,13 +979,32 @@ async function snapshotContentKey(j){
  const pages=await j.contentProof;
  return pages?'whole-visual-pages-v1:'+JSON.stringify(pages):null;
 }
+// Partial repeat is not a whole-file alias. Global source translation
+// dependencies remain exact; only the current page owns its graphic plan.
+function partialRepeatContext(j){
+ const recipe=document.querySelector('meta[name="paperflow-build"]')?.content;
+ const scope=memoryScopeFor(j),revision=coverageRevision(j);
+ if(!recipe||!revision)return null;
+ const correctionScope=scope?.includes(':document-')&&!hasScopedCorrections(corrections,scope)?'per-file-scope':scope;
+ return [recipe,scopeFor(j),chamberScopeFor(j),correctionScope,activeGlossary(j),j.cassetteFeedContext,
+  catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),serializeCorrections(corrections),scopedLexicalRevision,
+  !__LITE__&&!!j.doc.scanIllustrations,__LITE__?navigator.userAgent:'',j.doc.hasEnglish,
+  j.automaticScope,!!verifiedPublicSource(j.doc.fileDigest),memoryOption.checkbox.checked,$('public-auto').checked,$('public-sentence-enable').checked,$('native-fallback-disable').hidden,fullSopOffline];
+}
+function partialRepeatFence(j){
+ const doc=j.doc,context=captureImageCoverageContext(doc,1,coverageRevision(j));
+ return ()=>j.doc===doc&&!exactPrivateSlotsFor(j)&&pageSourceContextCurrent(context,doc,1,coverageRevision(j));
+}
 async function sameContextPageProofs(j){
  if(exactPrivateSlotsFor(j)||!j.contentProof)return null;
+ const doc=j.doc,current=partialRepeatFence(j),context=partialRepeatContext(j);
+ if(!context||!current())return null;
+ const full=!__LITE__&&!!doc.scanIllustrations,plans=doc.sections.map(s=>({scanned:doc.scannedPages?.includes(s.p)??false,
+  inventory:full?doc.graphicInventoryAt?.(s.p):'ocr-disabled'}));
  const pages=await j.contentProof;
- const recipe=document.querySelector('meta[name="paperflow-build"]')?.content;
- if(!pages||!recipe)return null;
- return repeatPageProofs([recipe,scopeFor(j),chamberScopeFor(j),memoryScopeFor(j)?.includes(':document-')?'per-file-scope':(j.correctionScope??''),activeGlossary(j),j.cassetteFeedContext,
-  catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),serializeCorrections(corrections),automaticImageReview(j)],pages,j.doc.sections);
+ if(!pages||!current())return null;
+ const proof=await repeatPageProofs(context,pages,doc.sections,plans);
+ return current()?proof:null;
 }
 const automaticImageReview=j=>!__LITE__&&!!j.doc?.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);
 const readyDocument=j=>Boolean(j?.doc&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
@@ -1601,24 +1620,24 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
          (!j.autoOcr||hit.images.length===j.doc.sections.length)&&
          hit.images.every((x,i)=>j.doc.scanIllustrations&&x.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（'))?{hit,entry,k}:null;
       };
-      let found=keys.map(get).find(Boolean),near=null;
+      let found=keys.map(get).find(Boolean),near=null,nearCurrent=null;
       if(!found&&hasRepeatAliases(raw)&&j.doc.snapshotPageContent){
        $('repeat-note').textContent='沒有同一檔案的紀錄，正在比對頁面內容。';
        const [visual]=await repeatLookupKeys(j,{visual:true});
        if(visual)found=get(visual);
-       if(!found)near=findRepeatPages(raw,await sameContextPageProofs(j));
+       if(!found){nearCurrent=partialRepeatFence(j);near=findRepeatPages(raw,await sameContextPageProofs(j));}
       }
       if(found&&found.k!==keys[0]&&repeatOption.checkbox.checked&&isRepeatStorageCurrent(localStorage,started))try{
        const {entry,k}=found,pageProof=await sameContextPageProofs(j);
        await commitRepeatStorage(localStorage,started,keys[0],entry,{aliases:keys.includes(k)?[]:[k],pageProof,requireSameRaw:true});
       }catch{}
       if(repeatOption.checkbox.checked&&isRepeatStorageCurrent(localStorage,started)){
-       if(near){
+       if(near&&nearCurrent?.()){
          const matched=new Set(near.match);
          const body=near.value.body.map((r,i)=>matched.has(i)?readReceipt([{...r,lines:j.doc.sections[i].units.map(u=>u.text)}])[0]:null);
          const images=near.value.images.map((r,i)=>matched.has(i)?readReceipt([r])[0]:null);
          const repairs=repairNotes(near.value.repairs??[],j.doc.sections.length).filter(r=>matched.has(r.page-1));
-         j.pageReuse={body,images,repairs,count:matched.size,stamp:activeGlossary(j),catalog:catalogStamp(j.docConsumables)};
+         j.pageReuse={body,images,repairs,count:matched.size,stamp:activeGlossary(j),catalog:catalogStamp(j.docConsumables),current:nearCurrent};
        }
        if(found){
         const {hit}=found;
@@ -2220,7 +2239,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         refreshDocumentCatalog(j);
         const terms=termsFor(j,stamp);
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[];let keptOriginal=0;
-        const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)?j.pageReuse:null;
+        const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)&&(!j.pageReuse.current||j.pageReuse.current())?j.pageReuse:null;
         const cached=partial?.body[i];
         if(cached&&cached.label===s.label&&cached.result?.length===s.units.length){
          $('progress').dataset.reusedBody=String(Number($('progress').dataset.reusedBody??0)+1);
@@ -2360,7 +2379,7 @@ async function withDocumentOCR(job,signal,fn){
 }
 async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
  const stopped=()=>ocr.signal.aborted||shouldStop();
- const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)?job.pageReuse.images:null;
+ const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)&&(!job.pageReuse.current||job.pageReuse.current())?job.pageReuse.images:null;
  const recognize=(c,mode)=>ocr.recognize(lane,c,mode);
  const deliver=(page,record)=>{if(!stopped())return consume(page,record);};
  const observe=(stage,page,crop=0,total=0,pixels=0)=>{
@@ -2374,7 +2393,7 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0){
  const reviewed=job.reviewedPhotoOnly;
  const wordmarks=job.reviewedWordmarks;
  if(!reusable&&!reviewed?.size&&!wordmarks?.size)return await run(first,last);
- const savedAt=i=>reusable?.[i-1];
+ const savedAt=i=>(!job.pageReuse?.current||job.pageReuse.current())?reusable?.[i-1]:null;
  const photoOnlyAt=i=>reviewed?.get(i);
  for(let page=first;page<=last&&!stopped();){
   const section=savedAt(page);
@@ -2420,7 +2439,9 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         if(data.savedSection){
          $('progress').dataset.reusedImages=String(Number($('progress').dataset.reusedImages??0)+1);
          const saved=data.savedSection,localLines=j.doc.sections[index-1]?.units.map(u=>u.text);
-         store(await refreshConflictImageSection(saved,localLines,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal)));
+         const refreshed=await refreshConflictImageSection(saved,localLines,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal));
+         if(j.pageReuse?.current&&!j.pageReuse.current())throw Error('原始頁面或用語已變更，請重新辨識。');
+         store(refreshed);
          return;
         }
         const coverageDoc=imageJobDocument,coverageContext=captureImageCoverageContext(coverageDoc,index,imageJobRevision,imageDocumentContext),ocrContext=captureOcrSourceContext(data.labels);
