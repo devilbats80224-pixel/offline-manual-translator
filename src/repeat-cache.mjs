@@ -1,5 +1,9 @@
-import {readReceipt} from './workspace.mjs';
+import {readReceipt,exportImageReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
+import {denseOwnDataArray,validNativeSource,nativeSourceGraph} from './source-graphic-inventory.mjs';
+import {verifySavedProcedure} from './core.mjs';
+import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
+import {renderUnscopedRobotAxisHomeDraft,isStandalonePrintedNotation} from './operation-bindings.mjs';
 export const repeatKey='paperflow.private-repeat.v1';
 export const repeatClearEpochKey='paperflow.private-repeat-cleared.v1';
 const repeatStorageLock='paperflow-private-repeat-cache-v1';
@@ -40,6 +44,15 @@ export function isRepeatStorageCurrent(storage,snapshot){
  try{return snapshot!==null&&snapshot!==undefined&&snapshot.epoch===epochOf(storage);}
  catch{return false;}
 }
+// A detached partial receipt must remain the exact readable generation and
+// payload from which it came. Do not parse/rehash the whole cache on every
+// native row: exact raw bytes and a before/after epoch check are sufficient.
+export function isRepeatReuseCurrent(storage,started){
+ try{
+  return typeof started?.raw==='string'&&isRepeatStorageCurrent(storage,started)&&
+   storage.getItem(payloadKey(started.epoch))===started.raw&&isRepeatStorageCurrent(storage,started);
+ }catch{return false;}
+}
 export function clearRepeatStorage(storage,{locks=availableLocks(),token=repeatToken}={}){
  return withRepeatLock(locks,()=>{
   const previous=epochOf(storage), value=token();
@@ -67,6 +80,8 @@ export function commitRepeatStorage(storage,started,key,value,{aliases=[],pagePr
  return withRepeatLock(locks,()=>{
   const current=readRepeatStorage(storage);
   if(!current||current.epoch!==started.epoch||current.epoch?.startsWith('locked:')&&typeof locks?.request!=='function'||requireSameRaw&&current.raw!==started.raw)return false;
+  const requested=JSON.stringify(value);
+  if(typeof requested!=='string')return false;
   const old=current.raw??'',next=writeRepeatCache(old,key,value,{aliases,pageProof,epoch:current.epoch});
   if(!isRepeatStorageCurrent(storage,current))return false;
   const target=payloadKey(current.epoch);
@@ -79,7 +94,13 @@ export function commitRepeatStorage(storage,started,key,value,{aliases=[],pagePr
    }catch{}
    return false;
   }
-  return readRepeatCache(next,key)!==null;
+  // A bounded write may return the old envelope unchanged; neither a
+  // previous exact-key value nor a compatible alias proves this receipt was
+  // written. Confirm the actual storage readback in the same epoch.
+  const confirmed=readRepeatStorage(storage);
+  if(!confirmed||confirmed.epoch!==current.epoch)return false;
+  const valueRead=readRepeatCache(confirmed.raw,key,{exact:true});
+  return valueRead!==null&&JSON.stringify(valueRead)===requested;
  });
 }
 
@@ -106,7 +127,7 @@ function rows(raw){
  catch{return [];}
 }
 export function packRepeat(body,images,repairs=[]){
- return {body:readReceipt(body).map(({lines,...result})=>result),images:readReceipt(images),...(repairs.length?{repairs:repairNotes(repairs,Math.max(body.length,images.length))}:{})};
+ return {body:readReceipt(body).map(({lines,...result})=>result),images:exportImageReceipt(images),...(repairs.length?{repairs:repairNotes(repairs,Math.max(body.length,images.length))}:{})};
 }
 export function inflateRepeat(entry,sections){
  try{
@@ -123,19 +144,56 @@ export function inflateRepeat(entry,sections){
 }
 const aliasesOf=row=>Array.isArray(row?.aliases)?row.aliases.slice(0,2).filter(validKey):[];
 export const hasRepeatAliases=raw=>rows(raw).some(x=>aliasesOf(x).length);
-export function readRepeatCache(raw,key){
+export function readRepeatCache(raw,key,{exact=false}={}){
  if(!validKey(key))return null;
  const entries=rows(raw);
- return (entries.find(x=>x.key===key)??entries.find(x=>aliasesOf(x).includes(key)))?.value??null;
+ return (entries.find(x=>x.key===key)??(!exact?entries.find(x=>aliasesOf(x).includes(key)):null))?.value??null;
 }
-export async function repeatPageProofs(context,pages,sections){
- if(!Array.isArray(pages)||!pages.length||pages.length!==sections.length)return null;
- const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x)))),b=>b.toString(16).padStart(2,'0')).join('');
- const scope=await digest(['page-content-v1',context]);
- const keys=await Promise.all(pages.map((page,i)=>digest([i+1,page,sections[i].label,sections[i].units.map(u=>u.text)])));
- return {scope,keys};
+// The whole translation context consumes the native document text/geometry.
+// Per-page pixels and graphics vary independently. PDF.js font names contain
+// transient document IDs; the exact visible pixels prove their appearance,
+// while stable source runs retain everything except those transient IDs.
+function repeatNativeGraph(section){
+ const graph=nativeSourceGraph(section);
+ const stableRuns=runs=>Array.isArray(runs)?runs.map(({fontName,...run})=>run):runs;
+ for(const row of graph[3]){
+  row[7]=stableRuns(row[7]);
+  for(const box of row[12]??[])box[7]=stableRuns(box[7]);
+ }
+ return graph;
 }
-const checkedProof=p=>p&&validKey(p.scope)&&Array.isArray(p.keys)&&p.keys.length>0&&p.keys.length<=120&&p.keys.every(validKey)?{scope:p.scope,keys:p.keys}:null;
+function repeatGraphicPlan(plan){
+ if(typeof plan?.scanned!=='boolean')return null;
+ if(plan.inventory==='ocr-disabled')return [plan.scanned,'ocr-disabled'];
+ const x=plan.inventory;
+ if(!x||!['vector','annotation','annotationUnknown','unboundRaster','needsQuickScan'].every(k=>typeof x[k]==='boolean')||
+  !['rasterCount','tiny'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)||x.tiny>x.rasterCount||
+  (x.annotationUnknown?x.annotationCount!==null:!Number.isSafeInteger(x.annotationCount)||x.annotationCount<0)||
+  x.needsQuickScan!==(x.vector||x.annotation||x.annotationUnknown||x.unboundRaster||x.rasterCount>0))return null;
+ if(x.annotationUnknown||x.unboundRaster)return null;
+ return [plan.scanned,x.vector,x.annotation,x.annotationCount,x.annotationUnknown,x.rasterCount,x.tiny,x.unboundRaster,x.needsQuickScan];
+}
+export async function repeatPageProofs(context,pages,sections,plans){
+ if(!denseOwnDataArray(pages)||!denseOwnDataArray(sections)||!denseOwnDataArray(plans)||!pages.length||pages.length>120||
+  pages.length!==sections.length||pages.length!==plans.length||
+  !sections.every((s,i)=>s.p===i+1&&validNativeSource(s,true))||
+  !pages.every(p=>denseOwnDataArray(p)&&p.length===4&&p.slice(0,3).every(Number.isFinite)&&p[0]>0&&p[1]>0&&validKey(p[3])))return null;
+ try{
+  const graphics=plans.map(repeatGraphicPlan);
+  // Snapshot all inputs synchronously before hashing, not after the first await.
+  const graph=sections.map(repeatNativeGraph);
+  const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
+  const shared=JSON.stringify(['page-content-v3',context]);
+  const documentGraph=JSON.stringify(graph);
+  // Missing/unbound/unknown inventory is an explicit non-match slot. It
+  // cannot match itself or a later known page, but other exact pages remain
+  // eligible under the original page-count threshold.
+  const local=pages.map((page,i)=>graphics[i]===null?null:JSON.stringify([i+1,page,graph[i],graphics[i]]));
+  const scope=await digest(shared),keys=await Promise.all(local.map(x=>x===null?null:digest(x)));
+  return {scope,keys,documentGraph:await digest(documentGraph)};
+ }catch{return null;}
+}
+const checkedProof=p=>p&&validKey(p.scope)&&denseOwnDataArray(p.keys)&&p.keys.length>0&&p.keys.length<=120&&p.keys.every(k=>k===null||validKey(k))&&(p.documentGraph===undefined||validKey(p.documentGraph))?{scope:p.scope,keys:p.keys,documentGraph:p.documentGraph}:null;
 export function findRepeatPages(raw,proof){
  const current=checkedProof(proof);
  if(!current)return null;
@@ -144,12 +202,45 @@ export function findRepeatPages(raw,proof){
   const prior=checkedProof(row.pageProof);
   if(!prior||prior.scope!==current.scope||prior.keys.length!==current.keys.length||
      !Array.isArray(row.value?.images)||!Array.isArray(row.value?.body))continue;
-  const match=current.keys.flatMap((key,i)=>prior.keys[i]===key?[i]:[]);
+  const match=current.keys.flatMap((key,i)=>validKey(key)&&prior.keys[i]===key?[i]:[]);
   // Don't infer related editions from a single common cover or blank page.
   if(match.length<Math.max(2,Math.ceil(current.keys.length*.70)))continue;
-  if(!best||best.match.length<match.length)best={match,value:row.value};
+  if(!best||best.match.length<match.length)best={match,value:row.value,contextChanged:prior.documentGraph!==current.documentGraph};
  }
  return best;
+}
+// A source edit elsewhere can change the meaning of a byte-identical page.
+// Its cached body is only a candidate. Revalidate every row against the
+// actual current document context; no model, generic fallback, or learning.
+// If any row lacks current deterministic evidence, use ordinary translation
+// for the complete page. Only a tightly formatted identifier left as its own
+// original source is a reading hold (never an approved translation or paint).
+const bareHeldIdentifier=source=>/^[A-Z]{2,8}-[0-9]{3,}(?:-[A-Z0-9]+){0,2}$/u.test(source);
+export async function revalidateChangedRepeatBody({section,cached,terms,context,current,hasConflict}={}){
+ if(!current?.()||typeof hasConflict!=='function'||!validNativeSource(section,true)||
+  !denseOwnDataArray(cached?.lines)||!denseOwnDataArray(cached?.result)||cached.lines.length!==section.units.length||
+  cached.result.length!==section.units.length||cached.label!==section.label||cached.lines.some((v,i)=>v!==section.units[i].text)||
+  cached.unresolved!==undefined&&(!denseOwnDataArray(cached.unresolved)||cached.unresolved.length!==section.units.length||cached.unresolved.some(v=>typeof v!=='boolean')))return null;
+ try{
+  const result=[],unresolved=[],foreignReview=[];
+  for(const [i,u] of section.units.entries()){
+   if(!current()||hasConflict(u)||typeof cached.result[i]!=='string')return null;
+   const source=u.text,candidate=cached.result[i];
+   const relation=readApprovedDomainRelation(source,context.nativePageLines,context);
+   const foreign=relation===null?renderUnscopedRobotAxisHomeDraft(source,context):null;
+   if(foreign){result.push(foreign.text);unresolved.push(false);foreignReview.push(i);continue;}
+   if(relation!==null&&relation!==candidate)return null;
+   if(source===candidate&&bareHeldIdentifier(source)){
+    result.push(source);unresolved.push(true);continue;
+   }
+   if(source===candidate&&isStandalonePrintedNotation(source)){
+    result.push(source);unresolved.push(false);continue;
+   }
+   if(!await verifySavedProcedure(source,candidate,terms,context)||!current())return null;
+   result.push(candidate);unresolved.push(false);
+  }
+  return current()?{...cached,result,unresolved,caution:cached.caution||foreignReview.length>0,review:cached.review||foreignReview.length>0}:null;
+ }catch{return null;}
 }
 export function writeRepeatCache(raw,key,value,{aliases=[],pageProof=null,epoch=null}={}){
  if(!validKey(key))throw Error('Invalid receipt key');

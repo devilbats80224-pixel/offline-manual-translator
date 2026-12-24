@@ -78,11 +78,11 @@ test('repeat occurrences cannot consume the candidate budget for a new verified 
 test('capacity stays visible and a verified conflict remains blocked even at capacity',async()=>{
  const m=await import('../src/automatic-translation-memory.mjs');
  let storage=[];
- for(let i=0;i<3;i++)storage=await m.learnFinishedTranslations(storage,Array.from({length:80},(_,n)=>({...proposal,source:'Inspect the shield and chamber in sample '+(80*i+n)})),{completed:true,verify:async()=>true});
+ for(let i=0;i<3;i++)storage=await m.learnFinishedTranslations(storage,Array.from({length:80},(_,n)=>({...proposal,source:'Inspect the shield and chamber in sample '+(80*i+n),translation:'檢查樣品 '+(80*i+n)+' 的護罩與腔室。'})),{completed:true,verify:async()=>true});
  assert.deepEqual(m.automaticMemoryStatus(storage),{eligible:240,blocked:0,remaining:0,full:true});
  const extra=await m.learnFinishedTranslations(storage,[proposal],{completed:true,verify:async()=>true});
  assert.equal(extra,storage);
- const conflict={...proposal,source:'Inspect the shield and chamber in sample 3',translation:'清潔腔室。'};
+ const conflict={...proposal,source:'Inspect the shield and chamber in sample 3',translation:'清潔樣品 3 的腔室。'};
  const flagged=await m.learnFinishedTranslations(storage,[conflict],{completed:true,verify:async()=>true});
  assert.deepEqual(m.automaticMemoryStatus(flagged),{eligible:239,blocked:1,remaining:0,full:true});
  assert.equal(await m.getAutomaticTranslation(flagged,same,conflict.source,async()=>true),null);
@@ -104,4 +104,155 @@ test('identical Home labels do not migrate between screen navigation and equipme
   assert.equal(await m.getAutomaticTranslation(library,same,source,async()=>assert.fail('no-hit must not invoke validation or inference')),null);
  }
  assert.equal(await m.getAutomaticTranslation(library,other,navigation.source,verified),null);
+});
+
+test('actual deterministic auto-relation verifier rejects self-consistent custom semantics, drafts and numeric drift',async()=>{
+ const {renderText,verifySavedProcedure,verifyAutomaticRelation,parseGlossary}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ const m=await import('../src/automatic-translation-memory.mjs');
+ const terms=parseGlossary(defaultTerms('fab'));terms.set('settings','關閉機械手臂');
+ const context={documentScope:same},noInference=()=>{throw Error('no inference');};
+ const custom='Select the "Settings" tab.',draft=await renderText(custom,terms,noInference,context);
+ assert.equal(draft.verifiedProcedure,true);assert.equal(await verifySavedProcedure(custom,draft.text,terms,context),true);
+ assert.equal(await verifyAutomaticRelation(custom,draft.text,terms,context),false);
+ assert.equal(await verifyAutomaticRelation(source,translation,terms,context),true);
+ assert.equal(await verifyAutomaticRelation(source,'將晶圓移回大學。',terms,context),false);
+ assert.equal(await verifyAutomaticRelation('Prepare the sample for examination.','準備樣品供檢查。',terms,context),false);
+ assert.equal(await verifyAutomaticRelation('Press the Home button.','按下首頁按鈕。',terms,context),false);
+ const rejected={...proposal,source:'Inspect the shield and chamber in sample 3',translation};
+ assert.deepEqual(await m.learnFinishedTranslations([], [rejected],{completed:true,verify:async()=>true}),[]);
+ const proof=async(a,b)=>verifyAutomaticRelation(a,b,terms,context);
+ const bad={...proposal,source:custom,translation:draft.text};
+ assert.deepEqual(await m.learnFinishedTranslations([], [bad],{completed:true,verify:proof}),[]);
+ const stored=await m.learnFinishedTranslations([], [proposal],{completed:true,verify:proof});
+ assert.equal(stored.length,1);
+ let allowed=true;const delayed=Promise.withResolvers(),started=Promise.withResolvers();
+ const write=m.learnFinishedTranslations([], [proposal],{completed:true,allowed:()=>allowed,verify:async()=>{started.resolve();await delayed.promise;return true;}});
+ await started.promise;allowed=false;delayed.resolve();assert.deepEqual(await write,[]);
+});
+
+test('actual app durable auto-learning fences source/result/terms/corrections and scope through async validation and transaction',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const actual=app.slice(app.indexOf('async function learnFinishedJob('),app.indexOf('async function runBatch(',app.indexOf('async function learnFinishedJob(')));
+ const m=await import('../src/automatic-translation-memory.mjs');
+ const {parseGlossary,verifyAutomaticRelation}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ for(const mutation of ['none','nonnative','source','target','terms','corrections','scope','transaction','preexisting-selected','preexisting-distant','missing-native-original','native-mode-change']){
+  const title='AMAT P5000 PE-CVD SOP',head={text:title,orig:title},unit={text:source,orig:source},doc={fileDigest:'a'.repeat(64),renderComparison:()=>{},sections:[{p:1,units:[head,unit]}]};
+  if(mutation==='preexisting-selected')unit.orig='foreign original source';
+  if(mutation==='preexisting-distant')head.orig='foreign distant original';
+  if(mutation==='missing-native-original')delete unit.orig;
+  if(mutation==='nonnative'){delete doc.renderComparison;delete head.orig;delete unit.orig;}
+  const job={doc,sections:[{lines:['AMAT P5000 PE-CVD SOP',source],result:['AMAT P5000 PE-CVD SOP',translation],unresolved:[false,false]}],
+   autoProposals:{rows:[{...proposal,page:0,unit:1}]},automaticScope:same,profile:'fab',docConsumables:new Map(),glossary:'known'};
+  const terms=parseGlossary(defaultTerms('fab')),corrections=[],automaticMemory=[],saved=[];
+  const mutate=()=>{switch(mutation){
+   case 'source':unit.orig+=' changed';break;
+   case 'target':job.sections[0].result[1]='其他內容';break;
+   case 'terms':terms.set('wafer','錯誤對應');break;
+   case 'corrections':corrections.push({scope:same,source,translation});break;
+   case 'scope':job.automaticScope=other;break;
+   case 'native-mode-change':delete doc.renderComparison;break;
+  }};
+  const bindings={fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>true,cancelled:false,$:()=>({checked:false}),
+   memoryNeedsRetry:false,jobs:[job],memoryScopeFor:()=>same,memoryEpoch:0,automaticMemory,termsFor:()=>terms,activeGlossary:()=>job.glossary,
+   corrections,serializeCorrections:JSON.stringify,sourceConflictFor:()=>false,findScopedCorrection:()=>null,detectAutomaticMemoryScope:m.detectAutomaticMemoryScope,captureAutomaticSourceGraph:m.captureAutomaticSourceGraph,
+   learnFinishedTranslations:m.learnFinishedTranslations,verifyAutomaticRelation:async(...args)=>{const good=await verifyAutomaticRelation(...args);mutate();return good;},
+   maintenanceRenderingContext:()=>({documentScope:same}),chamberScopeFor:()=>null,serializeAutomaticMemory:m.serializeAutomaticMemory,
+   vettedMemory:{save:async(patch,{allowed})=>{if(mutation==='transaction')unit.text+=' changed';if(allowed())saved.push(patch);}},queueFolderBackup:()=>{},refreshMemory:()=>{}};
+  const run=new Function(...Object.keys(bindings),actual+'\nreturn learnFinishedJob;')(...Object.values(bindings));
+  await run(job);
+  assert.equal(saved.length,['none','nonnative'].includes(mutation)?1:0,mutation);
+ }
+});
+
+test('actual approved-domain renderer reuses an independently verified durable axis relation without admitting page-only Wiper meaning',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);',app.indexOf('async function resolveDraft(')),end=app.indexOf('const foreignHome=',start);
+ assert.ok(start>0&&end>start);
+ const helperStart=app.indexOf('async function currentAutomaticHit(');
+ const helper=helperStart<0?'':app.slice(helperStart,app.indexOf('async function resolveDraft(',helperStart));
+ const actual=helper+app.slice(start,end)+'return null;';
+ const {readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs');
+ const {renderText,verifyAutomaticRelation,verifySavedProcedure,parseGlossary,preserveInstruction}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs'),m=await import('../src/automatic-translation-memory.mjs');
+ const {guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs'),{canonicalMiraWipeReading}=await import('../src/approved-domain-relations.mjs');
+ const axis='4.3.7 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.',axisTarget='4.3.7 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
+ const wiper='MiraWIPES® are the key step for defect reduction and improved tool recovery',wiperTarget='使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。';
+ const terms=parseGlossary(defaultTerms('fab')),lines=['P5000 Chamber A TEOS SOP','Preventive maintenance procedure',axis,wiper];
+ const scope=m.detectAutomaticMemoryScope([{units:lines.map(text=>({text}))}]),context={documentScope:scope,nativePageLines:lines,nativeDocumentLines:lines,maintenanceContext:true,documentMaintenanceContext:true};
+ const proof=(a,b)=>verifyAutomaticRelation(a,b,terms,context);
+ assert.equal(await proof(axis,axisTarget),true);assert.equal(await verifySavedProcedure(wiper,wiperTarget,terms,context),true);assert.equal(await proof(wiper,wiperTarget),false);
+ const memory=await m.learnFinishedTranslations([], [{scope,source:axis,translation:axisTarget},{scope,source:wiper,translation:wiperTarget}],{completed:true,verify:proof});
+ assert.equal(memory.length,1);
+ const run=async({row=axis,renderContext=context,automaticMemory=memory,correction=null,enabled=true,mutate=null,generic=false,postMutate=null}={})=>{
+  const heading={text:renderContext.nativePageLines[0],orig:renderContext.nativePageLines[0]},u={text:row,orig:row},s={p:1,units:[heading,{text:lines[1],orig:lines[1]},u,{text:wiper,orig:wiper}]},distant={text:'Reference information',orig:'Reference information'},second={p:2,units:[distant]},revision=['current'],j={automaticScope:renderContext.documentScope,doc:{fileDigest:'a'.repeat(64),sections:[s,second],renderComparison:()=>{}}},correctionSnapshot=[],exactScope='fab:document-'+'a'.repeat(64);
+  if(mutate==='prior-distant-orig')distant.orig='foreign original';
+  let currentRevision=revision,currentCoverage=['current'],automaticRevision=currentCoverage.slice();
+  const memoryOption={checkbox:{checked:enabled}};
+  const lookup=async(...args)=>{const hit=await m.getAutomaticTranslation(...args);if(mutate==='source')u.orig='foreign';if(mutate==='scope')j.automaticScope=j.automaticScope===same?other:same;if(mutate==='revision')currentRevision=['changed'];if(mutate==='digest')j.doc.fileDigest='b'.repeat(64);if(mutate==='distant-title')distant.orig=distant.text=j.automaticScope===same?lines[0]:'AMAT P5000 PE-CVD SOP';if(mutate==='distant-orig')distant.orig='foreign original';if(mutate==='reorder')s.units.reverse();return hit;};
+  const genericStart=app.indexOf('const automaticReading=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null',end),genericEnd=app.indexOf('// Context-sensitive verified rules',genericStart);
+  assert.ok(genericStart>0&&genericEnd>genericStart);
+  const body=generic?helper+'const conflict=false,abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null;'+app.slice(genericStart,genericEnd)+'return {autoHit,automaticCurrent:automaticReading?.current};':actual;
+  const fn=new Function('u','j','renderContext','terms','readApprovedDomainRelation','getAutomaticTranslation','verifyAutomaticRelation','automaticMemory','memoryOption','findScopedCorrection','correctionSnapshot','scope','exactScope','preserveInstruction','index','s','revision','pageRevision','captureAutomaticSourceGraph','automaticReuseSourceEligible','coverageRevision','automaticRevision','serializeAutomaticMemory','return (async()=>{'+body+'})()');
+  const draft=await fn(u,j,renderContext,terms,readApprovedDomainRelation,lookup,verifyAutomaticRelation,automaticMemory,memoryOption,()=>correction,correctionSnapshot,scope,exactScope,preserveInstruction,0,s,revision,()=>currentRevision,m.captureAutomaticSourceGraph,m.automaticReuseSourceEligible,()=>currentCoverage,automaticRevision,m.serializeAutomaticMemory);
+  if(postMutate!==null){
+   // Another actual row finishes after this verified lookup but before page commit.
+   await Promise.resolve();
+   switch(postMutate){
+    case 'source':u.text=u.orig='Prepare the sample.';break;
+    case 'digest':j.doc.fileDigest='b'.repeat(64);break;
+    case 'title':distant.text=distant.orig=lines[0];break;
+    case 'orig':distant.orig='foreign';break;
+    case 'reorder':s.units.reverse();break;
+    case 'scope':j.automaticScope=j.automaticScope===same?other:same;break;
+    case 'terms':currentCoverage=['changed glossary'];break;
+    case 'correction':correction='人工修正';break;
+    case 'checkbox':memoryOption.checkbox.checked=false;break;
+    case 'ledger':automaticMemory[0].translation='其他譯文';break;
+   }
+   const gateStart=app.indexOf('const automaticPage=drafts.some('),gateEnd=app.indexOf(';',gateStart)+1;
+   const checkStart=app.indexOf('if(automaticPage&&drafts.some(',gateEnd),checkEnd=app.indexOf(';',checkStart)+1;
+   const gate=gateStart<0||checkStart<0?'':app.slice(gateStart,gateEnd)+app.slice(checkStart,checkEnd);
+   const writes=[];u.put=text=>writes.push(text);
+   const earlier={text:'Unrelated earlier row',put:text=>writes.push(text)};
+   const actualDraft={u,a:draft.a??{text:draft.autoHit,verifiedProcedure:true,review:false,caution:true},remembered:null,builtinText:null,...draft};
+   const earlierDraft={u:earlier,a:{text:'其他文字',review:false,caution:false},remembered:null,builtinText:null,autoHit:null};
+   const loopStart=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent} of drafts)',checkEnd),
+    loopEnd=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',loopStart);
+   assert.ok(loopStart>0&&loopEnd>loopStart);
+   const bindings={drafts:[earlierDraft,actualDraft],j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,
+    clearReviewedContextualNative:()=>{},canonicalMiraWipeReading,guardDomainSenseDraft,publicTechnicalPhraseReading:()=>null,proposeNativePaperSafetyLabel:()=>false,
+    isReviewedCorrection:()=>false,memoryOption,lines:[],texts:[],unresolved:[],semanticOnly:[],hints:[],corrections:[],memoryScopeFor:()=>same};
+   const commit=new Function(...Object.keys(bindings),'return (async()=>{let review=false,caution=false,keptOriginal=0;'+gate+app.slice(loopStart,loopEnd)+'})()');
+   try{await commit(...Object.values(bindings));}catch(e){assert.deepEqual(writes,[]);assert.equal(j.autoMemoryHits,undefined);throw e;}
+   assert.equal(j.autoMemoryHits,1);
+   return writes;
+
+  }
+  return draft;
+
+ };
+ const positive=await run();assert.equal(positive.autoHit,axisTarget);assert.equal(positive.a.text,axisTarget);
+ const first=await run({automaticMemory:[]});assert.equal(first.autoHit,null);assert.equal(first.a.text,axisTarget);
+ const blocked=await run({correction:'人工修正'});assert.equal(blocked.autoHit,null);
+ assert.equal((await run({enabled:false})).autoHit,null);
+ assert.equal((await run({automaticMemory:memory.map(r=>({...r,translation:'歸原點後接近機器人。'}))})).autoHit,null);
+ assert.equal(await run({renderContext:{...context,documentScope:same}}),null);
+ assert.equal(await run({row:wiper}),null);
+ for(const mutate of ['source','scope','revision','digest','distant-title','distant-orig','reorder','prior-distant-orig'])await assert.rejects(()=>run({mutate}),/查證資料在翻譯中更新/u,mutate);
+ const genericLines=['AMAT P5000 PE-CVD SOP',lines[1],source,wiper],genericContext={...context,documentScope:same,nativePageLines:genericLines,nativeDocumentLines:genericLines};
+ assert.equal(readApprovedDomainRelation(source,genericLines,genericContext),null);
+ const genericMemory=await m.learnFinishedTranslations([], [proposal],{completed:true,verify:(a,b)=>verifyAutomaticRelation(a,b,terms,genericContext)});
+ assert.equal(genericMemory.length,1);
+ const generic=opts=>run({row:source,renderContext:genericContext,automaticMemory:genericMemory,generic:true,...opts});
+ assert.equal((await generic()).autoHit,translation);
+ assert.equal((await generic({enabled:false})).autoHit,null);
+ assert.equal((await generic({correction:'人工修正'})).autoHit,null);
+ for(const mutate of ['source','scope','revision','digest','distant-title','distant-orig','reorder','prior-distant-orig'])await assert.rejects(()=>generic({mutate}),/查證資料在翻譯中更新/u,mutate);
+ for(const postMutate of ['source','digest','title','orig','reorder','scope','terms','correction','checkbox','ledger']){
+  const options={postMutate,automaticMemory:genericMemory.map(r=>({...r}))};
+  await assert.rejects(()=>generic(options),/查證資料在翻譯中更新/u,postMutate);
+ }
+ assert.deepEqual(await generic({postMutate:'none'}),['其他文字',translation]);
+ const correct=await renderText(wiper,terms,()=>{throw Error('no inference');},context);assert.equal(correct.text,wiperTarget);
 });

@@ -1,6 +1,6 @@
 import {naerEvidenceSource,publicMaintenanceTitleProof} from './public-maintenance-evidence.mjs';
 import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
-import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,excerptLookupIdentity,loadPublicResearchState,publicAcceptedEvidenceKey,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt,savePublicResearchState} from './public-excerpt-research.mjs';
+import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,excerptLookupIdentity,loadPublicResearchState,publicAcceptedEvidenceKey,publicCandidateEvidenceKey,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt,savePublicResearchState} from './public-excerpt-research.mjs';
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
 import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
@@ -57,7 +57,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    const newNames=(record.learned??[]).map(x=>x.en);
    const row=record.links.find(x=>newNames.some(en=>publicMaintenanceTitleProof(x.title,en)))??record.links[0];
    const names=[...new Set([...record.matches,...newNames])];
-   li.append(link(row.url,row.title),names.length?'（已核對採用的術語：'+names.join('、')+'）':'（文獻線索，未寫入譯法）');
+   li.append(link(row.url,row.title),names.length?'（文獻術語線索，非譯法核准：'+names.join('、')+'）':'（文獻線索，未寫入譯法）');
    if(record.learned?.length){
     li.append('。用語來源：',link(naerEvidenceSource.dataset,naerEvidenceSource.title+' '+naerEvidenceSource.version),
      '，依',link(naerEvidenceSource.license,'政府資料開放授權條款第 1 版'),'提供；本工具依半導體維修語境篩選。');
@@ -140,7 +140,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
  const startFor=sections=>{if(allowNetwork&&auto.checked&&Array.isArray(sections)){queuedDocuments.add(sections);drain();}};
  const maxFor=candidate=>candidate?16:2;
  const budgetKey=(input,candidate)=>input.documentDigest+'|'+(candidate?'term':'general');
- const learnedAlready=(input,candidate)=>candidate&&applyCorroboratedPublicTerms(input.documentDigest,input.sections,publicState.history,publicState.accepted).has(candidate.en);
+ const learnedAlready=(input,candidate)=>candidate&&[...publicState.history,...publicState.accepted].some(record=>record.learned?.some(x=>x.en===candidate.en&&x.row===candidate.row&&x.scope===candidate.scope));
  const runExcerpt=async (input,probe,candidate)=>{
   const budget=budgetKey(input,candidate);
   if(!auto.checked||(excerptBudget.get(budget)??0)>=maxFor(candidate)||learnedAlready(input,candidate))return;
@@ -160,7 +160,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    if(!record){line.textContent='這段沒找到可直接核對的公開資料。';return;}
    let persistent=false;
    if(allowStorage)try{persistent=savePublicResearchState(localStorage,publicState,record);}catch{}
-   line.textContent=(record.matches.length||record.learned?.length)?(persistent?'找到來源，已補進本機詞庫。':'找到來源，這次開啟可用；瀏覽器未能保存。'):'找到可能相關的公開文獻，未自動採用譯法。';
+   line.textContent=(record.matches.length||record.learned?.length)?(persistent?'找到來源，已保存文獻線索；不自動核准譯法。':'找到來源，僅供核對；瀏覽器未能保存。'):'找到可能相關的公開文獻，未自動採用譯法。';
    paint();
    if(record.matches.length||record.learned?.length)onLearned(input.documentDigest,input.sections);
   }catch{if(auto.checked&&excerptEpoch===startedEpoch)$('public-excerpt-status').textContent='公開文獻查詢暫不可用，翻譯照常。';}
@@ -223,7 +223,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   drainExcerpts();
   return done;
  };
- clear.onclick=()=>{if(!allowNetwork||!allowStorage||busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ clear.onclick=()=>{if(!allowNetwork||!allowStorage||busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);localStorage.removeItem(publicCandidateEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
  return {apply:(documentTerms,sections,digest)=>{
   const out=applyCatalogFacts(documentTerms,sections,rows);

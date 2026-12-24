@@ -88,7 +88,7 @@ test('restored native and OCR readings reuse current relation instead of old Eng
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(app,/async function resolveDraft[\s\S]*?domainReading[\s\S]*?const learned/u);
  assert.match(app,/const restoredContext[\s\S]*?refreshApprovedDomainReading[\s\S]*?u.put/u);
- assert.match(app,/const cached=partial[\s\S]*?refreshApprovedDomainReading[\s\S]*?result:revisedResults/u);
+ assert.match(app,/let cached=partial[\s\S]*?revalidateChangedRepeatBody[\s\S]*?refreshApprovedDomainReading[\s\S]*?for\(const put of stagedPuts\)put\(\)[\s\S]*?result:revisedResults/u);
  assert.match(app,/async function translateImages[\s\S]*?domainReading[\s\S]*?await renderText/u);
 });
 

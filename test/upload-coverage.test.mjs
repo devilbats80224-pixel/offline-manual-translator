@@ -1,0 +1,176 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {screenReading,tryTargetRepair,pageCoverage,uploadCoverage,recordImageCoverage,imageCoverage,captureImageCoverageContext,captureOutputCoverageContext,outputCoverageCurrent,pageSourceContextCurrent,captureDocumentSourceContext,captureOcrSourceContext,ocrSourceContextCurrent} from '../src/upload-coverage.mjs';
+test('unchanged screen distinguishes exact literal, prose, missing, partial and quality',()=>{
+ assert.equal(screenReading('https://example.test','https://example.test').state,'exact-printed-literal');
+ assert.equal(screenReading('40 nm','40 nm').state,'exact-printed-literal');
+ assert.equal(screenReading('LAM 2400','LAM 2400').state,'unchanged-needs-role-review');
+ assert.equal(screenReading('Clean the chamber','Clean the chamber').state,'unchanged-needs-role-review');
+ assert.equal(screenReading('Clean the chamber','').state,'missing-target');
+ assert.equal(screenReading('Clean the chamber','Clean the chamber 清潔').state,'quality-screen');
+ assert.ok(screenReading('Use 12 oz bottle FT1301','使用 FT1301 的 12 oz 瓶子').issues.includes('printed-numeric-order-screen'));
+ assert.ok(screenReading('1st pass recovery rates','一次復機成功率').issues.includes('first-pass-recovery-ordinal-review'));
+ assert.ok(screenReading('Tool','牽引工具').issues.includes('unrelated-traction-tool-sense'));
+ assert.ok(!screenReading('University','大學').issues.includes('unrelated-university-sense'));
+ assert.equal(screenReading('Use DI water','使用水', {maintenance:true}).state,'quality-screen');
+});
+test('native exact source occurrence and placement, no cached or graphic unknown accepted',()=>{
+ const u={text:'Clean chamber',orig:'Clean chamber',tr:null};const doc={fileDigest:'x',sections:[{p:1,units:[u,{text:'Wait 4 minutes',orig:'Wait 4 minutes',tr:'等待 4 分鐘'}]}],renderComparison(){},scanIllustrations(){}};
+ const s={lines:['Clean chamber','Wait 4 minutes'],result:['清潔腔室','等待 4 分鐘']};
+ assert.equal(pageCoverage(doc,0,s).placementHeld,1);
+ assert.equal(pageCoverage(doc,0,{...s,lines:['Foreign','Wait 4 minutes']}).rows[0].state,'source-unknown');
+ assert.equal(uploadCoverage(doc,[s],[{imageReview:{labels:1,uncertain:0}}]).graphicSourceUnknown,1);
+ assert.equal(uploadCoverage(doc,[s],[{imageReview:{sourceCoverage:0,labels:0,uncertain:0}}]).graphicSourceUnknown,1);
+ assert.equal(uploadCoverage({...doc,graphicInventoryAt:()=>({needsQuickScan:false})},[s],[]).graphicSourceUnknown,0);
+ assert.equal(uploadCoverage(doc,[s],[]).visualAccepted,false);
+});
+test('one targeted draft retry on existing route, rejects stale, wrong unit, incomplete, approved and literal',async()=>{
+ const draft={text:'Clean chamber',untranslated:true,caution:true};let calls=0,live=true;
+ const args={source:'Clean chamber',draft,maintenance:true,eligible:true,current:()=>live,alternate:async()=>{calls++;return {text:'清潔腔室',issue:'native'};},accept:()=>true};
+ assert.equal((await tryTargetRepair(args)).text,'清潔腔室');assert.equal((await tryTargetRepair(args)).caution,true);
+ assert.equal(await tryTargetRepair({...args,alternate:async()=>{live=false;return {text:'清潔腔室'};}}),draft);live=true;
+ assert.equal(await tryTargetRepair({...args,source:'Use DI water',alternate:async()=>({text:'使用水'})}),draft);
+ assert.equal(await tryTargetRepair({...args,source:'IPA'}),draft);
+ const qualityOnly={text:'使用水',untranslated:false};assert.equal(await tryTargetRepair({...args,source:'Use DI water',draft:qualityOnly}),qualityOnly);
+ assert.equal(await tryTargetRepair({...args,draft:{...draft,verifiedProcedure:true}}).then(r=>r.verifiedProcedure),true);
+ assert.equal(calls,2);
+});
+
+const fresh=()=>{
+ const native={p:1,units:[{text:'Clean area',orig:'Clean area',x:1,y:2,w:3,h:4,boxes:[{x:1,y:2,w:3,h:4}]}]},doc={fileDigest:'source-id',sections:[native],scanIllustrations(){}};
+ const section={label:'PDF 第 1 頁 · 圖片辨識待校（2 段）',lines:['Clean area','AFTER','另有 1 段辨識不確定。'],result:['清潔區域','之後','辨識未確認；已保留原圖。'],imageReview:{images:1,labels:2,uncertain:1,untranslated:0}};
+ const observations=[{ordinal:0,source:'Clean area',target:'清潔區域',ownerBound:true,placement:'candidate'},{ordinal:1,source:'AFTER',target:'之後',ownerBound:false,placement:'unplaced'}];
+ const revision=['terms','serialized correction bytes'];const context=captureImageCoverageContext(doc,1,revision);
+ const options={context,revision,diagnostics:{empty:null,uncertainRows:1,sourceHeld:0,untranslated:0}};
+ return {doc,native,section,observations,revision,options};
+};
+test('fresh OCR occurrence ledger cannot be asserted by a restored or changed row',()=>{
+ const {doc,section,observations,revision,options}=fresh();
+ assert.equal(recordImageCoverage(doc,1,section,observations,options),true);
+ assert.equal(imageCoverage(doc,1,section,revision).length,2);
+ assert.equal(imageCoverage(doc,1,{...section},revision),null);
+ assert.equal(imageCoverage({...doc},1,section,revision),null);
+ assert.equal(uploadCoverage(doc,[],[section],{revision}).imageObserved,2);
+ section.result[1]='其他';
+ assert.equal(imageCoverage(doc,1,section,revision),null);
+ assert.equal(uploadCoverage(doc,[],[section],{revision}).imageSourceUnknown,1);
+});
+test('appended image source/target count and forged diagnostics cannot hide extra row',()=>{
+ const {doc,section,observations,revision,options}=fresh();
+ assert.equal(recordImageCoverage(doc,1,section,observations,options),true);
+ section.lines.push('Another label');section.result.push('另一個標籤');section.imageReview.labels++;
+ assert.equal(imageCoverage(doc,1,section,revision),null);
+ assert.equal(recordImageCoverage(doc,1,section,observations,options),false);
+ const b=fresh();b.section.lines[2]='Unseen foreign source';b.section.result[2]='未驗證';
+ assert.equal(recordImageCoverage(b.doc,1,b.section,b.observations,b.options),false);
+});
+test('changed edition/native ref/geometry or current glossary/correction revision fails closed',()=>{
+ for(const mutate of [x=>x.doc.fileDigest='other',x=>x.doc.sections[0]={...x.native,p:2},x=>x.native.units[0].x+=1,x=>x.native.units[0].boxes[0].x+=1,x=>x.revision[0]='new terms',x=>x.revision[1]='other corrections']){
+  const x=fresh();assert.equal(recordImageCoverage(x.doc,1,x.section,x.observations,x.options),true);mutate(x);
+  assert.equal(imageCoverage(x.doc,1,x.section,x.revision),null);
+ }
+ const x=fresh();x.native.units[0].text='changed while translating';
+ assert.equal(recordImageCoverage(x.doc,1,x.section,x.observations,x.options),false);
+});
+test('native extra foreign rows and foreign sections explicitly unknown',()=>{
+ const {doc}=fresh();
+ const section={lines:['Clean area','foreign'],result:['清潔區域','外來']};
+ const p=pageCoverage(doc,0,section);assert.equal(p.counts['source-unknown'],1);assert.equal(p.counts['foreign-output-row'],1);
+ assert.equal(uploadCoverage(doc,[section,{lines:['Foreign page'],result:['外來頁']}],[]).counts['foreign-output-row'],2);
+});
+test('Save output context rejects stale current source, target or revision',()=>{
+ for(const mutate of [x=>x.doc.fileDigest='other',x=>x.doc.sections[0]={...x.native},x=>x.native.units[0].w+=1,x=>x.body[0].result.push('foreign'),x=>x.revision[1]='new corrections',x=>x.section.imageReview.labels++]){
+  const x=fresh();x.body=[{lines:['Clean area'],result:['清潔區域']}];
+  const images=[x.section],token=captureOutputCoverageContext(x.doc,x.body,images,x.revision);
+  assert.equal(outputCoverageCurrent(token,x.doc,x.body,images,x.revision),true);mutate(x);
+  assert.equal(outputCoverageCurrent(token,x.doc,x.body,images,x.revision),false);
+ }
+});
+
+test('sparse or accessor native/source/result/unresolved data never clears a row',()=>{
+ const x=fresh(),doc=x.doc,clean={lines:['Clean area'],result:['清潔區域']};
+ doc.renderComparison=()=>{};
+ assert.equal(pageCoverage(doc,0,clean).counts['reading-screen-clear'],1);
+ for(const bad of [{...clean,unresolved:Array(1)},{...clean,lines:Array(1)},{...clean,result:Array(1)},{...clean,unresolved:[undefined]}]){
+  assert.equal(pageCoverage(doc,0,bad).counts['source-unknown'],1);
+ }
+ const accessor=[null];Object.defineProperty(accessor,'0',{get:()=>true,configurable:true});assert.equal(pageCoverage(doc,0,{...clean,unresolved:accessor}).counts['source-unknown'],1);
+ x.native.units[0].orig='wrong source';assert.equal(pageCoverage(doc,0,clean).counts['source-unknown'],1);
+ x.native.units=Array(1);assert.equal(pageCoverage(doc,0,clean).counts['source-unknown'],1);
+});
+test('entire page+OCR source context stays live before after alternate and rejects foreign ordinal/geometry',async()=>{
+ const x=fresh(),labels=[{text:'Clean area',box:[1,2,3,4],figure:[0,0,5,5],kind:'label'},{text:'Next',box:[1,1,2,2],figure:[0,0,5,5]}];
+ const token=captureOcrSourceContext(labels),context=x.options.context,live=()=>pageSourceContextCurrent(context,x.doc,1,x.revision)&&ocrSourceContextCurrent(token,labels);
+ assert.equal(live(),true);let calls=0;const draft={text:'Clean area',untranslated:true};
+ const args={source:'Clean area',draft,eligible:true,current:live,alternate:async()=>{calls++;labels[1].box[0]=9;return {text:'清潔區域'};},accept:()=>true};
+ assert.equal(await tryTargetRepair(args),draft);assert.equal(live(),false);assert.equal(calls,1);
+ labels[1].box[0]=1;assert.equal(live(),true);
+ assert.equal(await tryTargetRepair({...args,alternate:async()=>{x.native.units[0].boxes[0].x+=1;return {text:'清潔區域'};}}),draft);
+ x.native.units[0].boxes[0].x-=1;assert.equal(live(),true);
+ assert.equal(await tryTargetRepair({...args,alternate:async()=>{x.revision[1]='changed';return {text:'清潔區域'};}}),draft);
+});
+
+test('shared document source context rejects first adjacent and distant mutation during actual alternate await',async()=>{
+ for(const index of [0,2,3]){
+  const doc={fileDigest:'synthetic',sections:Array.from({length:4},(_,i)=>({p:i+1,units:[{text:'Source '+i,orig:'Source '+i}]}))};
+  const revision=['lexical1','scope','options'],whole=captureDocumentSourceContext(doc),token=captureImageCoverageContext(doc,2,revision,whole),current=()=>pageSourceContextCurrent(token,doc,2,revision);
+  assert.equal(current(),true);
+  const other=captureImageCoverageContext(doc,4,revision,whole);assert.equal(pageSourceContextCurrent(other,doc,4,revision),true);
+  const draft={text:'Clean area',untranslated:true};
+  const result=await tryTargetRepair({source:'Clean area',draft,eligible:true,current,alternate:async()=>{doc.sections[index].units[0].text='Other';doc.sections[index].units[0].orig='Other';return {text:'清潔區域'};},accept:()=>true});
+  assert.equal(result,draft);assert.equal(current(),false);assert.equal(pageSourceContextCurrent(other,doc,4,revision),false);
+ }
+});
+test('lexical and option changes during alternate refuse otherwise valid source and draft',async()=>{
+ const x=fresh(),revision=['scoped-lexical-v3','scope','public-disabled'],token=captureImageCoverageContext(x.doc,1,revision),current=()=>pageSourceContextCurrent(token,x.doc,1,revision);
+ const draft={text:'Clean area',untranslated:true};
+ for(const i of [0,2]){
+  assert.equal(current(),true);const original=revision[i];
+  assert.equal(await tryTargetRepair({source:'Clean area',draft,eligible:true,current,alternate:async()=>{revision[i]='changed';return {text:'清潔區域'};},accept:()=>true}),draft);
+  assert.equal(current(),false);revision[i]=original;
+ }
+});
+
+test('actual approved fallback inter-role Chinese order retains printed measurement and explicit part ID without approving the raw order screen',async()=>{
+ const source='The layer is 30 nm thick on part AB-995.';
+ const text='零件 AB-995 上的薄膜厚度為 30 nm。';
+ const draft={text:source,untranslated:true};
+ const args={source,draft,maintenance:true,eligible:true,current:()=>true,accept:()=>true};
+ assert.deepEqual(screenReading(source,text).issues,['printed-numeric-order-screen']);
+ for(const issue of ['public-sentence-draft','native-sentence-draft']){
+  const result=await tryTargetRepair({...args,alternate:async()=>({text,issue})});
+  assert.equal(result.text,text);assert.equal(result.untranslated,false);assert.equal(result.review,true);assert.equal(result.verifiedProcedure,false);
+  assert.deepEqual(screenReading(source,result.text).issues,['printed-numeric-order-screen'],'source order audit remains visible');
+ }
+ for(const [s,t] of [
+  ['The film is 0.75 µm thick on part ZX-1234.','零件 ZX-1234 上的薄膜厚度為 0.75 µm。'],
+  ['The coating is 2 mm thick on part XY-4567.','零件 XY-4567 上的塗層厚度是 2 mm。']
+ ])assert.equal((await tryTargetRepair({...args,source:s,alternate:async()=>({text:t,issue:'public-sentence-draft'})})).text,t);
+ for(const wrong of ['零件 AB-995 上的薄膜厚度為 30 mm。','零件 ZZ-995 上的薄膜厚度為 30 nm。','零件 AB-995 上的薄膜厚度為 31 nm。','零件 AB-995 上的薄膜厚度並非 30 nm。','零件 AB-995 上的薄膜厚度為 30 nm、30 nm。','零件 AB-995 上的厚度為 30 nm。','零件 AB-995 上的薄膜長度為 30 nm。'])
+  assert.equal(await tryTargetRepair({...args,alternate:async()=>({text:wrong,issue:'public-sentence-draft'})}),draft,wrong);
+ for(const [s,t] of [
+  ['Step 1. The layer is 30 nm thick on part AB-995.','零件 AB-995 上的薄膜厚度為 30 nm，步驟 1。'],
+  ['First the layer is 30 nm thick on part AB-995.','零件 AB-995 上的薄膜厚度為 30 nm。'],
+  ['The layers are 30 nm and 40 nm thick on part AB-995.','零件 AB-995 上的薄膜厚度為 30 nm 和 40 nm。'],
+  ['The layer is 30 nm thick on part AB-995 and part CD-996.','零件 AB-995 和零件 CD-996 上的薄膜厚度為 30 nm。'],
+  ['The layer is 30 nm thick on part AB-995.','零件 AB-995 上的薄膜厚度為 30 nm，請先處理。']
+ ])assert.equal(await tryTargetRepair({...args,source:s,alternate:async()=>({text:t,issue:'public-sentence-draft'})}),draft,s);
+ // Engineering literal alone is not enough: thickness must be length.
+ for(const unit of ['V','h','mTorr','kg','°C','rpm']){
+  const s='The layer is 30 '+unit+' thick on part AB-995.';
+  const t='零件 AB-995 上的薄膜厚度為 30 '+unit+'。';
+  assert.equal(await tryTargetRepair({...args,source:s,alternate:async()=>({text:t,issue:'public-sentence-draft'})}),draft,unit);
+ }
+ assert.equal(await tryTargetRepair({...args,alternate:async()=>({text,issue:'native-image-reading-draft'})}),draft);
+ assert.equal(await tryTargetRepair({...args,accept:()=>false,alternate:async()=>({text,issue:'public-sentence-draft'})}),draft);
+ let live=true;assert.equal(await tryTargetRepair({...args,current:()=>live,alternate:async()=>{live=false;return {text,issue:'public-sentence-draft'};}}),draft);
+});
+
+test('fresh exact source-only image marker remains part of occurrence custody and cannot inherit old proof after owner drift',()=>{
+ const x=fresh();x.section.publicImageSourceReadings=[{i:0,owner:'a'.repeat(64),box:[1,2,3,4]}];
+ x.observations[0].placement='reading-only';
+ assert.equal(recordImageCoverage(x.doc,1,x.section,x.observations,x.options),true);
+ assert.equal(imageCoverage(x.doc,1,x.section,x.revision)[0].placement,'reading-only');
+ x.section.publicImageSourceReadings[0].owner='b'.repeat(64);
+ assert.equal(imageCoverage(x.doc,1,x.section,x.revision),null);
+});

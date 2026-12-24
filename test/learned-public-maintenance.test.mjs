@@ -22,8 +22,9 @@ test('a genuinely new exact domain term is learned from agency evidence plus lit
  const proof=await research.researchVerifiedPublicExcerpt(draft,fetchEvidence);
  assert.ok(proof?.learned?.some(r=>r.en==='defect reduction' && r.row===31283));
  const restored=research.cleanPublicResearch(JSON.parse(JSON.stringify([proof])));
- assert.equal(research.applyCorroboratedPublicTerms(first,sections,restored).get('defect reduction'),'減少缺陷');
- assert.equal(research.applyCorroboratedPublicTerms(next,otherSections,restored).get('defect reduction'),'減少缺陷');
+ assert.equal(research.applyCorroboratedPublicTerms(first,sections,restored).has('defect reduction'),false,'standalone title is not independently scoped by a remote citation');
+ assert.equal(research.applyCorroboratedPublicTerms(next,otherSections,restored).has('defect reduction'),false);
+ assert.equal(research.applyCorroboratedPublicTerms(next,[{units:[{text:'Defect reduction in the semiconductor plasma etch chamber.'}]}],[]).get('defect reduction'),'減少缺陷','fixed current source proof is independent of citations');
  assert.equal(research.applyCorroboratedPublicTerms(other,offTopic,restored).has('defect reduction'),false);
  assert.equal(research.applyCorroboratedPublicTerms('0'.repeat(64),sections,restored).has('defect reduction'),false);
 });
@@ -96,7 +97,7 @@ test('a learned term survives 32 new citation-only results and an offline reload
 test('a failed vocabulary write never advances and erases the legacy on-disk citation list',()=>{
  const legacy={digest:first,source:'https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf',page:1,queryKey:'c'.repeat(64),links:[{doi:'10.1016/s1350-4789(96)80021-3',title:'Protective collar for a vacuum seal in a plasma etch reactor'}],matches:[],learned:[{en:'vacuum seal',row:134350,scope:'semiconductor-plasma-etch'}]};
  const raw=JSON.stringify([legacy]), ledger=new Map([[research.publicEvidenceKey,raw]]);
- const storage={getItem:k=>ledger.get(k),setItem:(k,v)=>{if(k===research.publicAcceptedEvidenceKey)throw Error('Quota exceeded');ledger.set(k,v);}};
+ const storage={getItem:k=>ledger.get(k),setItem:(k,v)=>{if(k===research.publicCandidateEvidenceKey)throw Error('Quota exceeded');ledger.set(k,v);}};
  const state=research.loadPublicResearchState(storage);
  assert.equal(state.accepted.length,1);
  for(let i=0;i<40;i++){
@@ -105,4 +106,20 @@ test('a failed vocabulary write never advances and erases the legacy on-disk cit
  }
  assert.equal(ledger.get(research.publicEvidenceKey),raw);
  assert.equal(research.loadPublicResearchState(storage).accepted.length,1);
+});
+
+test('stale legacy reference never certifies an unrelated same-term local occurrence or writes approval',()=>{
+ const legacy={digest:first,source:'https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/lam-4520-oxide-etch.pdf',page:1,queryKey:'c'.repeat(64),links:[{doi:'10.1016/s1350-4789(96)80021-3',title:'Protective collar for a vacuum seal in a plasma etch reactor'}],matches:[],learned:[{en:'vacuum seal',row:134350,scope:'semiconductor-plasma-etch'}]};
+ const raw=JSON.stringify([legacy]),ledger=new Map([[research.publicAcceptedEvidenceKey,raw]]);
+ const storage={getItem:k=>ledger.get(k),setItem:(k,v)=>ledger.set(k,v)};
+ const state=research.loadPublicResearchState(storage);
+ assert.equal(ledger.get(research.publicAcceptedEvidenceKey),raw);assert.equal(ledger.has(research.publicCandidateEvidenceKey),false);
+ const good={units:[{text:'Inspect the vacuum seal in the semiconductor plasma etch chamber.'}]};
+ const mixed=[good,{units:[{text:'Check the vacuum seal of the leather dye boiler.'}]}];
+ assert.equal(research.applyCorroboratedPublicTerms(first,mixed,state.history,state.accepted).has('vacuum seal'),false);
+ const ambiguous=[good,{units:[{text:'Check the vacuum seal.'}]}];
+ assert.equal(research.applyCorroboratedPublicTerms(first,ambiguous,state.history,state.accepted).has('vacuum seal'),false);
+ assert.equal(research.applyCorroboratedPublicTerms(first,[good],[],[]).get('vacuum seal'),'真空密封');
+ assert.equal(research.savePublicResearchState(storage,state,legacy),true);assert.equal(ledger.get(research.publicAcceptedEvidenceKey),raw);
+ assert.ok(ledger.has(research.publicCandidateEvidenceKey));
 });

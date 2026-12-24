@@ -89,6 +89,11 @@ try{
   const output=await page.locator('#results pre[data-side=translation]').first().textContent();
   assert.ok(output.includes(zh1),'missing approved all-targets instruction');
   assert.equal(output.includes(zh2),positive,'only the approved upper reflector role may render');
+  const coverage=await page.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage));
+  assert.ok(coverage.body>=2,'actual source occurrence ledger absent');
+  assert.equal(coverage.semanticAccepted,false);assert.equal(coverage.visualAccepted,false);
+  assert.ok(coverage.graphicSourceUnknown>0,'negative/positive figure cannot imply full source coverage');
+  if(!positive)assert.ok((coverage.counts['unresolved-target']??0)+(coverage.counts['quality-screen']??0)+(coverage.counts['unchanged-needs-role-review']??0)+(coverage.counts['target-needs-role-review']??0)>0);
   const calls=await page.evaluate(()=>window.syntheticWipeCalls);
   assert.equal(calls.some(x=>/every pump port|upper reflector plate/i.test(x)),false,'approved relationship reached the mock model');
   if(!positive){
@@ -120,6 +125,10 @@ try{
    const download=await event;
    const pdf=await PDFDocument.load(await readFile(await download.path()));
    assert.equal(pdf.getPageCount(),1);
+   await page.waitForFunction(()=>JSON.parse(document.querySelector('#count').dataset.sourceCoverage??'{}').actualOutputOverflow!==null&&Number.isInteger(JSON.parse(document.querySelector('#count').dataset.sourceCoverage??'{}').actualOutputOverflow));
+   const savedCoverage=await page.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage));
+   assert.equal(savedCoverage.body,coverage.body);assert.equal(savedCoverage.visualAccepted,false);
+
    const paint=pdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
    assert.ok(paint>=2,'independently reopened PDF lacks the two native row overlays');
   }

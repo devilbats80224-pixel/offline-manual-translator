@@ -1,0 +1,868 @@
+[
+  {
+    "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "pageCount": 17,
+    "page": 4,
+    "pageSHA": "1f22a7c71f37767893b5e80f1804ea7a3a136762ff93fe5e0f6f1c38771613b9",
+    "rotation": 0,
+    "group": "tel-lithius-4",
+    "rows": [
+      {
+        "index": 5,
+        "sourceSHA": "3f6ec757b52b5be4c9aebba959516eedd093ba3b85f32f23e55e1b731cd49043",
+        "target": "取以丙酮（Acetone）稍微沾濕的 MiraWIPE 高纖無塵布，開始由上而下、由後往前擦拭 Cleantrack Coater 各區域。",
+        "targetSHA": "97e913c8e2c840d0b3350358d9239eb7168a3f5f8e847556554704f409357572"
+      }
+    ]
+  },
+  {
+    "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "pageCount": 17,
+    "page": 8,
+    "pageSHA": "55c0087faad061a08b4efa9820ccda85d396b630bd0eb742d44a1d7f184c4225",
+    "rotation": 0,
+    "group": "tel-lithius-8",
+    "rows": [
+      {
+        "index": 11,
+        "sourceSHA": "666a029e8ee37685df90ecdc165e226446d088b21503c1d5042d1e49c7fb9157",
+        "target": "將顯影模組恢復至正常運作狀態，並重複",
+        "targetSHA": "c3d566b94300e404bbe6566729a91721cad8cd22adf9b1fa41ce509f3b39bc60"
+      },
+      {
+        "index": 12,
+        "sourceSHA": "b7595e2a863957fc6c225ed540d335dd1e859dd3032451c2e11bceb0329defa6",
+        "target": "步驟",
+        "targetSHA": "10673d39f5dde877d0e2090e3cad4aea155a1c7ba25d8f2ded6f8907094f6dad"
+      },
+      {
+        "index": 13,
+        "sourceSHA": "0a662025fd1641a309e082afebc3932fca6ce6142d296f10c74795359812586c",
+        "target": "1 – 9，以處理其餘顯影模組。",
+        "targetSHA": "5048acdf5c8a20ae3ee2f8ab57739de411cade6d10dcd7aafae6a947c068c97f"
+      }
+    ]
+  },
+  {
+    "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "pageCount": 17,
+    "page": 14,
+    "pageSHA": "c0004ba70d383e35a1bb7263c35f5354b0766beb04ad55ebdb4ea1fd91d7f25b",
+    "rotation": 0,
+    "group": "tel-lithius-14",
+    "rows": [
+      {
+        "index": 12,
+        "sourceSHA": "b90052d08f5368463faf9e0f701955bf124cb51e25aa96fa5f91673dcbad59b1",
+        "target": "圖 45：使用 MiraWIPE 高纖無塵布清潔 PRA Robot 末端執行器。",
+        "targetSHA": "56f1cd2a475f0c9651649a4f0d88ad672f87121b334f203aaa4b63fa1e071f34"
+      }
+    ]
+  },
+  {
+    "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "pageCount": 17,
+    "page": 17,
+    "pageSHA": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
+    "rotation": 0,
+    "group": "tel-lithius-17",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "83365b3b070da1d7ed4681c2fe0a2157ed3f4892109a81fb4934023ebf2c1c37",
+        "target": "從 TEL Lithius Cleantrack 外部最上方開始，取稍微沾濕的 MiraWIPE 高纖無塵布，以單次由左至右（或由右至左）的動作清潔外部面板。必要時重新折疊及更換 MiraWIPE 高纖無塵布。",
+        "targetSHA": "9efe1cb0a9f5c83c778d4808c7deab12b74bf79c4c7da142b55ba489fa4e9d9d"
+      }
+    ]
+  },
+  {
+    "edition": "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+    "pageCount": 3,
+    "page": 3,
+    "pageSHA": "38f1aa2c2b5ef1ffd36dc920d5303d19b493c73686e5ddc2a3c0159bfbee1c23",
+    "rotation": 0,
+    "group": "tel-oxs-notes",
+    "rows": [
+      {
+        "index": 0,
+        "sourceSHA": "8a7525b1492fb84833f5c4a69b30f4bfbb134f9b666b61a2c1872d63d234c085",
+        "target": "注意事項",
+        "targetSHA": "57094d03c6e62f4ebbde46a6aecbc7ab82463f11d20b46a63f157d9e428dd5af"
+      }
+    ]
+  },
+  {
+    "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+    "pageCount": 7,
+    "page": 1,
+    "pageSHA": "08687d39051b6f8f1d30bdf71461559cedae08bb61f39a2c93336bd7c3766daa",
+    "rotation": 0,
+    "group": "tel-oxs-after-glyph",
+    "rows": [
+      {
+        "index": 9,
+        "sourceSHA": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+        "target": "之後",
+        "targetSHA": "ade39a88c14e55685a77f58f958227ed7d105394722293b106e8324979f5107b"
+      }
+    ]
+  },
+  {
+    "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+    "pageCount": 13,
+    "page": 2,
+    "pageSHA": "1be7dfd6a331b6f152e99719546d566255e66bc7580a7a3f3dc117793895e0ff",
+    "rotation": 0,
+    "group": "foamtec33-2-18",
+    "rows": [
+      {
+        "index": 17,
+        "sourceSHA": "9375f461ef7f425e517655af1452c5deb0d6db2873624ece20bafb21340504fb",
+        "target": "驅動擺動閥的步進馬達，收回密封環銷，以留出清潔 VAT 閥後部的空間（見圖 2、3）。",
+        "targetSHA": "3859404840661c6b12258f120f2ba791c63b8285a73fe85430c1b5211d37fac4"
+      }
+    ]
+  },
+  {
+    "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+    "pageCount": 13,
+    "page": 3,
+    "pageSHA": "dc67c02d93aef2926e1d5349d72e55c130c39a1337b98d3b659d60f1c5a81dda",
+    "rotation": 0,
+    "group": "foamtec33-3-17",
+    "rows": [
+      {
+        "index": 16,
+        "sourceSHA": "3978dc792cd3a2c8bf1039f79b8e68c58f3aef960e2b35ad6e430a79fe0cfc4d",
+        "target": "圖 9：預先擦拭 VAT 閥內部區域。",
+        "targetSHA": "c4e49ec0273e6137fa91b8427baad2b671a4c4d85cb74466770ab67782bdfea6"
+      }
+    ]
+  },
+  {
+    "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+    "pageCount": 13,
+    "page": 6,
+    "pageSHA": "e8966f79ec1ffb9bc69ed14e724e8eb8edb2cf7563741c68597bfbc583e4fab0",
+    "rotation": 0,
+    "group": "foamtec33-6-13",
+    "rows": [
+      {
+        "index": 12,
+        "sourceSHA": "c70e0d22d454f230378775b9cb7887f5d742d2b6c36b6b4cda8d2d00942ec73b",
+        "target": "圖 18：刷洗 VAT 閥各處狹窄區域。",
+        "targetSHA": "8289f485206dc34c54405477c189b24af810bd524ff0eaabfba916ecf8bad38d"
+      }
+    ]
+  },
+  {
+    "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+    "pageCount": 13,
+    "page": 12,
+    "pageSHA": "ef4193036bc0f9cfe42126383b05d72a01cd44adf61820f94f0304773ce0135e",
+    "rotation": 0,
+    "group": "foamtec33-12-11",
+    "rows": [
+      {
+        "index": 10,
+        "sourceSHA": "523beb16fbb3d788ff7cb98fcaf706f68cb55d7317aeb2a2765aaeeb3083806f",
+        "target": "著重擦拭 VAT 閥清潔用握柄可能無法有效觸及的狹窄區域。另須確實擦拭渦輪分子幫浦的上緣（見圖 31、32）。",
+        "targetSHA": "27b44c7efb30aa54fd3482cc8dfd8832827697df3dee59ae7fd5e1b910279fb0"
+      }
+    ]
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "pageCount": 15,
+    "page": 4,
+    "pageSHA": "0045ebadd64cc41f9d91a238f48ca636e55f50f7663d3b35859c328b53faef67",
+    "rotation": 0,
+    "group": "cornell-alignment-pair",
+    "rows": [
+      {
+        "index": 3,
+        "sourceSHA": "d606cdeaa79a51ee7dcb088b2771c4c9583d22d9bf380f13f7204225f5f6e962",
+        "target": "若進行背面對位（Back Side Alignment，3D-Align），必須使用預先指定的位置 (±26.8, ±30.6)，並將標記放在圖案的對側（A 或 B）。",
+        "targetSHA": "0d2b7d1e29cda6d93cf9fba27e5da0089d2dbd88acb0c5a8dbcc9e48ea87680c"
+      },
+      {
+        "index": 4,
+        "sourceSHA": "ddc7fcaf8512c524eb5f00fe5fb585aa90f87eecc4095377a7da43f03dc17662",
+        "target": "正面標記應蝕刻至 120nm 深，背面標記應蝕刻至 160nm 深。",
+        "targetSHA": "3ec98f79e2afff5600701f3b28d9a288940dcba442dc2792be7bf21c8820fb9a"
+      }
+    ]
+  },
+  {
+    "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+    "pageCount": 11,
+    "page": 9,
+    "pageSHA": "7cea6b566b468c799a39e5190c05b14b7c2fe721ae8b51a8caaf0578e2095261",
+    "rotation": 0,
+    "group": "rit-asml-9-10",
+    "rows": [
+      {
+        "index": 9,
+        "sourceSHA": "1c356c0b775c7e694624bdd16b215e10717ca4ca1d559bef366f83c0d5a46517",
+        "target": "8.1.13 光阻清除劑量（dose to clear）測試也可在定義批次所用的畫面執行。",
+        "targetSHA": "1bebedb207b15a39781dac4e20d58b4f3aef474fdcbab9dd3f0dc3162ee5bb75"
+      }
+    ]
+  },
+  {
+    "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+    "pageCount": 11,
+    "page": 6,
+    "pageSHA": "3c73f3add8f9bf53b77d6a98d475752b616579c2d1ad222fbcea3ca2772534df",
+    "rotation": 0,
+    "group": "rit-illumination-pair",
+    "rows": [
+      {
+        "index": 24,
+        "sourceSHA": "9cd90bb79d691b7d08295e4e2b1568f7122cf3ccc66e1b4f675acb81b7188bd4",
+        "target": "在照明模式（Illumination Mode）中，選取下列其中一種：",
+        "targetSHA": "33868baae005d978ea5bc9fab5fcb339918e4dacef8140cde16ac9f8cd0dda36"
+      },
+      {
+        "index": 25,
+        "sourceSHA": "866a61f2d28cf4796399be60568e93fc9eb687e452432c7371526c890e57bb9d",
+        "target": "傳統照明或環形照明。可指定數值孔徑及 sigma。變更這些數值後，必須選取套用（Apply）按鈕，變更才會生效。",
+        "targetSHA": "c6f8db3c7d32220809dfd4d1f0762dc99c2096ef220e358dad6bca6d3b223dce"
+      }
+    ]
+  },
+  {
+    "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+    "pageCount": 11,
+    "page": 8,
+    "pageSHA": "ea4edea8e40826ccf7123875043e1aefdcefa4db8e913d842ba7742d69fbbdfa",
+    "rotation": 0,
+    "group": "rit-asml-source-order-8-12",
+    "rows": [
+      {
+        "index": 11,
+        "sourceSHA": "d92ae6744381e2046a5e1d1101a2967c6ba4d1a34cb6da19dea191cc219a3b41",
+        "target": "第 6.8 節（ASML PASS 5500 工作建立手冊）。",
+        "targetSHA": "34562ce197b23962a99ac19495b481d13a36779b8bc7221721ba5766a353a558"
+      }
+    ]
+  },
+  {
+    "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+    "pageCount": 7,
+    "page": 7,
+    "pageSHA": "f63c31800a9fc8c55917a27c785438eb219ddcbf69da2b6598a2945a5d3f65c3",
+    "rotation": 0,
+    "group": "kla-tencor-utah-7-18",
+    "rows": [
+      {
+        "index": 17,
+        "sourceSHA": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e",
+        "target": "日期",
+        "targetSHA": "70d0c1b33626ba4be4e1d36dd7caaff6fda083f227da2728f9afebff0c500659"
+      }
+    ]
+  },
+  {
+    "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+    "pageCount": 8,
+    "page": 3,
+    "pageSHA": "19a50d36fcf0ec8e87c74ca30e36dbb1b877003ff4c0598ced8c8804762e89e7",
+    "rotation": 0,
+    "group": "amat-p5000-rit-teos-3-11",
+    "rows": [
+      {
+        "index": 10,
+        "sourceSHA": "8cf93fe74e8d10b52a0989cda6bb2529847cd6ecc33071ac6518726857a1334d",
+        "target": "設備服務通道（Service Chase）2755 設定。",
+        "targetSHA": "58b36cf337268f08c65c4b17fec83d1c1f7aae0159ab8c49c583a4f0170b056f"
+      }
+    ]
+  },
+  {
+    "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+    "pageCount": 17,
+    "page": 1,
+    "pageSHA": "e67aa246ccb2f88d049469e9601eada77d3d41dc3fe6f66b7178a2f05014b511",
+    "rotation": 0,
+    "group": "fo07-p1-complete-bom",
+    "rows": [
+      {
+        "index": 22,
+        "sourceSHA": "0e7f6a96eaeb62c423b34346479ffce4739bcd2f70286ca5e84a52dea898868b",
+        "target": "(1) HT9423 泡棉防護墊（CushionPAD）24” X 24”（圖中未顯示）；(2) HT4536D-10 360 Grit 鑽石研磨墊（Diamond ScrubPAD）；(1) HT4536DW-1 360 Grit 鑽石研磨帶（Diamond ScrubBELT®）",
+        "targetSHA": "4367280df6ed6cec060af57f5405ea79df8ad2756862270d5fc21a408726b4a0"
+      },
+      {
+        "index": 23,
+        "sourceSHA": "f3f5d06b5630dca414755b9566c415022fc79544e0a5df04cad5a3215d70d559",
+        "target": "(1) FTPEN-1 腔室細部清潔工具（ScrubWRIGHT™ PEN 研磨筆）",
+        "targetSHA": "d761d219fa86fe55321267b2b42c736787c5ef7a264a77cc51fbcae8c1c45937"
+      },
+      {
+        "index": 24,
+        "sourceSHA": "f65e1e0c1fe86dbb857a2c100fd8771f8a9c9c6117b2146b3d7a7df328c41875",
+        "target": "(1) HT4754 無塵清潔海綿（UltraSOLV® Sponge）",
+        "targetSHA": "298aee73acfbdcae7ae35265c2e56cdb3dff44d9bd8da601e1fc75c29ab23e67"
+      },
+      {
+        "index": 25,
+        "sourceSHA": "ef0f4f9df9325c62b46a7c4e47896f111bb84c661ea4e4f11cb14875e6f5e3ce",
+        "target": "(2) HT1511FC-5 超細纖維無塵清潔棉棒（MiraSWABS®）（10 支 MiraSWABS®）",
+        "targetSHA": "3e64a8c48ff425b7698fe5bcdf1e5ee5bf1293ece6b851046dd8e9ac28ad8d2f"
+      },
+      {
+        "index": 26,
+        "sourceSHA": "e9d6fd9f7e9cf23ef17d6767b0a0c1e5d787b2976ed8d3dde2132ba3e483f140",
+        "target": "(1) HT5790S-25 高纖無塵布（MiraWIPES®）（25 片 MiraWIPES®）",
+        "targetSHA": "d112b064f70da8b7b92b246bb41023c5f0ea3ded9d2149f9065f768afb64a74a"
+      }
+    ]
+  },
+  {
+    "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+    "pageCount": 17,
+    "page": 16,
+    "pageSHA": "49f8bdcb53d4aea5eae9f4bdc0539f070e81b0bb520616cbfcecc130255f6fa5",
+    "rotation": 0,
+    "group": "fo07-p16-step27",
+    "rows": [
+      {
+        "index": 4,
+        "sourceSHA": "23fd705674eb206a7fd8c251bf06a1b10ab1df51a5df55affc123ef5f027f62e",
+        "target": "將一片以 IPA 浸透的 MiraWIPE® 高纖無塵布放在加熱器下方，然後將 HT4536DW-1 清潔研磨帶（ScrubBELT®）從 FTPEN-1 拆下，再以 FTPEN-1 作為工具置於 MiraWIPE® 高纖無塵布上，盡可能擦拭 除氣加熱器下方。（見圖 51 & 52）",
+        "targetSHA": "63d95dbbac4022075a1574558d9b6917207276e26443d9d9b22983177de1d002"
+      }
+    ]
+  },
+  {
+    "edition": "2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8",
+    "pageCount": 3,
+    "page": 1,
+    "pageSHA": "4b8958cb1f66fc019b781eb3381a8f6e694a3093ddd6274a2717ce5a12f43d17",
+    "rotation": 0,
+    "group": "fo09-p1-complete-bom",
+    "rows": [
+      {
+        "index": 17,
+        "sourceSHA": "3f9eef5244e151b929ee8f4eb784a153e24367b3a4be2c24f420cf7edac784d0",
+        "target": "• (2) HT4532A-10 320 Grit UltraSOLV® ScrubPAD 清潔研磨墊",
+        "targetSHA": "7d6b94c97663a7d089abd21ad6354ac15021d542f65da3aa127c6cf378bb4f20"
+      },
+      {
+        "index": 18,
+        "sourceSHA": "c403ffc5c7ef0da3a373a1b8e29f6d28247b30f67a24c691a2002b95674b6c41",
+        "target": "• (1) HT4540-10 400 Grit UltraSOLV® ScrubPAD 清潔研磨墊",
+        "targetSHA": "cb295019d1814badd3005087ef853ac761239668ffbf9f56c6d6c39d318cbefc"
+      },
+      {
+        "index": 19,
+        "sourceSHA": "a963baf176d5c55f25b7a2687296913bbd1e41d610fcbb2bd7abceabc5ce040c",
+        "target": "• (1) HT4580A-10 800 Grit UltraSOLV® ScrubPAD 清潔研磨墊",
+        "targetSHA": "c4cada18fbc3b546b86b6a3eaa6cc6aed70b4d69fee25530a5f9240c95707cd2"
+      },
+      {
+        "index": 20,
+        "sourceSHA": "a4e31c103394d23068ec2d795dec4472688a1a742f7068eaaf65995771850ca1",
+        "target": "• (2) HT4520PA-10 2000 Grit UltraSOLV® ScrubPAD 清潔研磨墊",
+        "targetSHA": "f3de7ba45ed63bc00e2d64b2e9647510a0ddf1e1ff7ba425c31daf3405c3307f"
+      },
+      {
+        "index": 21,
+        "sourceSHA": "e576e4a1b4b23616ca3d406767b87e9535a429dc5d52239168b45c6f7d63089f",
+        "target": "• (1) HT4754 UltraSOLV® 無塵清潔海綿",
+        "targetSHA": "5b73da7c7350b57e846fa0844f8ad47312e625d3a71931d8a3db584df2f7af2e"
+      },
+      {
+        "index": 22,
+        "sourceSHA": "4c9b9c8c5a31aa427eb90128d5aa817bb0d6f41bb580edb93d9c3998a1c07f2a",
+        "target": "• (4) HT4790-5 UltraSOLV® 無塵泡棉擦拭片",
+        "targetSHA": "45572a1801751412c8adf6cbd1ca13c5c7ce2a0a16ff0cb466da96da0e46f994"
+      },
+      {
+        "index": 23,
+        "sourceSHA": "0e171d3bcea760d21be68628e21f391c7875f0ffdc8ab01d0e1ebfe43e024f82",
+        "target": "• (1) HT173228D 鑽石研磨頭（Diamond ScrubTIP®）；• (1) HT1732-50 UltraSOLV® 無塵泡棉清潔棉棒（Swabs）",
+        "targetSHA": "ddddb43c4cdffaa2b25c410a555fca73bc5dd7d34aff75cb5848d9b80b4950df"
+      }
+    ]
+  },
+  {
+    "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+    "pageCount": 9,
+    "page": 3,
+    "pageSHA": "e52dbc68bbaecd7cff59c5f2784c90dc06de7b83a4304f8fdb1645cb3f970524",
+    "rotation": 0,
+    "group": "foamtec-03-source-order-3-5",
+    "rows": [
+      {
+        "index": 4,
+        "sourceSHA": "9bca608b3e83bf65f2f7987a818c601a96d202d972e40b483f23cd1e7e4d0cdb",
+        "target": "在 FT1301 塑膠容器中妥善裝入 12oz 去離子水，並將容器與 Foamtec International 產品備在 HDP 圓頂旁（見圖 3）。",
+        "targetSHA": "20d5ffe7b95e53772912e67d306b169c6c126806c5c9378d3009d9e94b38fb22"
+      }
+    ]
+  },
+  {
+    "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+    "pageCount": 8,
+    "page": 1,
+    "pageSHA": "1bfcd44d9beb54804a4daa9d276f421893ab3e1ab281f6cdfc5e3e577350b121",
+    "rotation": 0,
+    "group": "foamtec-14-source-order-1-3",
+    "rows": [
+      {
+        "index": 2,
+        "sourceSHA": "f4d537ca6aa03f3c343b33cd5e3bb10b69d6cae2fb79ee178c4524fccc33c445",
+        "target": "本應用說明旨在詳述 AMAT PVD TxZ Chamber 設備的 PM 程序，著重真空腔室清潔，以提高設備正常運轉時間、首次復機成功率及 PM 後的微粒表現。本程序",
+        "targetSHA": "29a80d3fcb0f7d59fccf22d9d4ad800d42ce3b6786637cfbe733610c5eb9061c"
+      }
+    ]
+  },
+  {
+    "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+    "pageCount": 7,
+    "page": 1,
+    "pageSHA": "71d4c0cd4c36e73a19ebdc5926834860f899ff16b5d21d554fa1571a0eb3dd7c",
+    "rotation": 0,
+    "group": "foamtec-22-source-order-1-17",
+    "rows": [
+      {
+        "index": 16,
+        "sourceSHA": "db7b53a90420805a94780dbd990d4a3e1ba8a88de64051cbba95db9f0a7a846a",
+        "target": "作業時間 2 hours（小時），使用 280 Grit 鑽石研磨墊（Diamond ScrubPAD）、UltraSOLV® 無塵清潔海綿、MiraSWABS® 超細纖維無塵清潔棉棒與 MiraWIPES® 高纖無塵布。",
+        "targetSHA": "2800890eb4fe52f8783a4c7413be249bbb1aa3109de2af161a7595b082787587"
+      }
+    ]
+  },
+  {
+    "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+    "pageCount": 9,
+    "page": 1,
+    "pageSHA": "f7c116134793fbe98cea52c038627871e3fd3379912e60fc6f21d4e47e9596aa",
+    "rotation": 0,
+    "group": "foamtec-23-source-order-1-18",
+    "rows": [
+      {
+        "index": 17,
+        "sourceSHA": "c74952e1d7074d63f28543fc3f9fd7aebde05a11f6f9e1106fee662593ce45d7",
+        "target": "清潔 1 hour，使用 800D 清潔研磨墊（ScrubPAD）、去離子水（DI water）及乙醇（或同等最終擦拭溶劑）。機台復機：以晶圓進行調理，需 <4 Hours。",
+        "targetSHA": "14624b1f62749b9a645a0bbe2ec9f901df57551e64dfdb9c27f817bce64ea885"
+      }
+    ]
+  },
+  {
+    "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+    "pageCount": 5,
+    "page": 1,
+    "pageSHA": "410769f70020553beee36d529aff6c7850d1bebd4369e32d0852d7f6e890c108",
+    "rotation": 0,
+    "group": "foamtec-28-source-order-1-18",
+    "rows": [
+      {
+        "index": 17,
+        "sourceSHA": "b727d13725edfdeab647e38b713f21a87b5d9163f957ea84d802176b174880b7",
+        "target": "作業時間 <1 hour（小時），使用 800 Grit 鑽石研磨墊（Diamond ScrubPAD）、去離子水與 IPA。",
+        "targetSHA": "1942225de40b0f5291e53466db28bd24a6f4c142b64ee53d74828366c21b4845"
+      }
+    ]
+  },
+  {
+    "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+    "pageCount": 14,
+    "page": 3,
+    "pageSHA": "513dfdc1402530aa9a4645fa57d9379f25cc67a7480b6c332808b1860d399804",
+    "rotation": 0,
+    "group": "cornell-stepper-lamp-role-pair",
+    "rows": [
+      {
+        "index": 1,
+        "sourceSHA": "dea3229c22acde705b980e74c32586873a10ed8132f938b07588d8f50a49b5e1",
+        "target": "CNF 有 三台不同製造年代及曝光波長的晶圓步進曝光機。GCA 6300 DSW 5X g-line Wafer Stepper 是 1980’s 年代中期的設備，使用 436nm（g-line）光，光源為 350W 水銀（Hg）弧光燈。它有 5X 縮小投影鏡頭，但不具備自動化功能；因效能不可靠且維修零件難以取得，所有自動化系統早已拆除。設備以手動模式運作，可容納從 150mm 晶圓到小片基板，",
+        "targetSHA": "626a67e2cec3a36a993739ff8101bfefc13286aceb72e7936489b2d01b4561e1"
+      },
+      {
+        "index": 2,
+        "sourceSHA": "b75d1d5cca7eb92c3111f27638e51121a1b15afad191027ad17f37a95bce605a",
+        "target": "最大厚度可達 1.5mm。GCA AutoStep 200 DSW i-line Wafer Stepper 為 1990’s 年代初期的步進曝光機，使用 365nm（i-line）光，光源為 1000W Hg 弧光燈。它也有 5X 縮小投影鏡頭，但幾乎完全自動化；自動光學對準系統已停用，但自動位置映射功能仍可使用。也可採手動模式操作。可容納從 200mm 晶圓到小片基板，最大厚度 1.5mm。自動晶圓搬運只適用於 100mm 矽晶圓。",
+        "targetSHA": "5238e8f2a39ef0fcaedeb3e414c61258c45b606d3e5b969aea6105973db90feb"
+      }
+    ]
+  },
+  {
+    "edition": "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67",
+    "pageCount": 18,
+    "page": 10,
+    "pageSHA": "12182d44b7c17c93ed096292b924c9b239dbebe9bbbde39f07a18eb6f69efc80",
+    "rotation": 0,
+    "group": "foamtec-08-current-qa-10-7",
+    "rows": [
+      {
+        "index": 6,
+        "sourceSHA": "df40d68e481fd3b7069bd19034ac9e7ef9d1572b6321a10e1068d95ac92df22a",
+        "target": "將 HT4536DW-1 360 Grit 鑽石研磨帶（Diamond ScrubBELT®）裝在 FTPEN-1 腔室細部清潔工具（ScrubWRIGHT™ Pen 研磨筆）上，使用與 Diamond ScrubPAD 鑽石研磨墊相同的方法，刷洗除氣腔室（Degas Chamber）各處的邊緣及狹窄角落（見圖 37、38、39）。",
+        "targetSHA": "6713694da16f43519da0329f426f60790c288a112a747c2c29b19ea87af72f88"
+      }
+    ]
+  },
+  {
+    "edition": "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67",
+    "pageCount": 18,
+    "page": 16,
+    "pageSHA": "f7242163b207a1a73d0f83eeba75225ad947e8b4ee43e87503c2d7699cffa1da",
+    "rotation": 0,
+    "group": "foamtec-08-current-qa-16-7",
+    "rows": [
+      {
+        "index": 6,
+        "sourceSHA": "ebd2d0b0a974fc03b7512bc34f1a7c8745fea6b8d05929299610759f0a43a488",
+        "target": "將以 IPA 浸透的 MiraWIPE® 高纖無塵布放在加熱器下方，再將 HT4536DW-1 ScrubBELT® 清潔研磨帶從 FTPEN-1 腔室細部清潔工具（ScrubWRIGHT™ Pen 研磨筆）拆下。使用筆身在 MiraWIPE® 高纖無塵布上方帶動布料，盡可能擦拭除氣加熱器下方（見圖 67、68）。",
+        "targetSHA": "5e1eabc6a418b8d82e9d246fc9d89f72921e9bdd1827411943c64f1bff3b36c7"
+      }
+    ]
+  },
+  {
+    "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+    "pageCount": 7,
+    "page": 7,
+    "pageSHA": "f8e05f6941246877e8e75363986d862c48a9414157044fdf34001197c22294f5",
+    "rotation": 0,
+    "group": "foamtec-19-current-qa-7-8",
+    "rows": [
+      {
+        "index": 7,
+        "sourceSHA": "a2416d59a6f9bbf136f82b0015705d407f82f56b87c731f53264d6e4c9d4ee88",
+        "target": "Buffer 全部 PM 完成後，在關閉 Buffer 上蓋前，使用 HT5790S MiraWIPES® 高纖無塵布對所有關鍵區域及真空密封表面進行最後一次擦拭。",
+        "targetSHA": "f00e5fcdaa3a557bc949030182b2942a785d8c40be240a56401cf29012f965d4"
+      }
+    ]
+  },
+  {
+    "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+    "pageCount": 5,
+    "page": 1,
+    "pageSHA": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
+    "rotation": 0,
+    "group": "foamtec-05-current-qa-1-17",
+    "rows": [
+      {
+        "index": 16,
+        "sourceSHA": "42731bc9f5e9d5198adfaef80b3c422a75effbb03ee3afade91d7450c7c4728a",
+        "target": "• 鑽石研磨墊（Diamond ScrubPAD）：清除 CMP 設備的研磨液沉積物，不再需要使用 Scotch-Brite™ 和／或陶瓷刮刀。",
+        "targetSHA": "1f7959d19ad5b036bdb9e5df6bf795b61c1c6a683ad3f42172ef214f30fcaf02"
+      }
+    ]
+  },
+  {
+    "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+    "pageCount": 4,
+    "page": 1,
+    "pageSHA": "5ffecc53f128f88bad1e0fe4f08c64001508b30613e4fc3a5860b9a452e1f6df",
+    "rotation": 0,
+    "group": "foamtec-35-current-qa-1-16",
+    "rows": [
+      {
+        "index": 15,
+        "sourceSHA": "96d6e54a332f8b0677553a2391fc99a7a0f133ba10630e0523e3f91ff00a5211",
+        "target": "部分廠區因現行方法成效不佳，無法清潔金屬蝕刻腔室。",
+        "targetSHA": "410b921868534e0eb36fce9ae00a307fe9b142f3c8398931abc1738b3ebbed26"
+      }
+    ]
+  },
+  {
+    "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+    "pageCount": 4,
+    "page": 1,
+    "pageSHA": "5ffecc53f128f88bad1e0fe4f08c64001508b30613e4fc3a5860b9a452e1f6df",
+    "rotation": 0,
+    "group": "foamtec-35-current-qa-1-20",
+    "rows": [
+      {
+        "index": 19,
+        "sourceSHA": "c74c1b0783447154f8739fe16cb2c4d5f65c32d6748dfe12e41ea3bcd99c06fc",
+        "target": "首次清潔至露出裸金屬後（見下方圖片），往後每次清潔所需時間不到 20 分鐘。",
+        "targetSHA": "40e47334ff2c687ee51a5f087dfddb1df713d20ece9033d51f6695d8793c6bfd"
+      }
+    ]
+  },
+  {
+    "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+    "pageCount": 4,
+    "page": 1,
+    "pageSHA": "5ffecc53f128f88bad1e0fe4f08c64001508b30613e4fc3a5860b9a452e1f6df",
+    "rotation": 0,
+    "group": "foamtec-35-current-qa-1-25",
+    "rows": [
+      {
+        "index": 24,
+        "sourceSHA": "904b06c2e5290c81a0b623653c68c328b5a53791870d4791f73f6796b38dfb66",
+        "target": "• (5) HT179028D 280 研磨頭（ScrubTIP®）**（用於清除角落",
+        "targetSHA": "96b1434fb67e26d9714abdb626a6b1ca32d25f6a2af27f990815866f2a7ad61e"
+      },
+      {
+        "index": 25,
+        "sourceSHA": "aa33545aebaef33ed18c837c1658a44b6e1d63fe4e1bcbc52664f0a2fd18ff98",
+        "target": "及溝槽中的硬化沉積物）",
+        "targetSHA": "699e301650b2e44827cafed1387d75fe216d4d37c0378825c1807f3142af4efe"
+      }
+    ]
+  },
+  {
+    "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+    "pageCount": 4,
+    "page": 1,
+    "pageSHA": "5ffecc53f128f88bad1e0fe4f08c64001508b30613e4fc3a5860b9a452e1f6df",
+    "rotation": 0,
+    "group": "foamtec-35-current-qa-1-29",
+    "rows": [
+      {
+        "index": 28,
+        "sourceSHA": "1608096bc90aadbd121b1b471bdadab7c301b93912c90b7da5749d2613c0aff6",
+        "target": "**可依金屬蝕刻腔室內沉積物堆積量選用不同粒度的鑽石磨料；可用粒度範圍為 140 至 800 Grit。",
+        "targetSHA": "ccf3fe856c5929e043bf0c06cffa64dccd4a2c18799046e3a8895cc2536e6b52"
+      }
+    ]
+  },
+  {
+    "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+    "pageCount": 4,
+    "page": 3,
+    "pageSHA": "e3123fea3fe59db7837aff995d0be236fdd22e196d37ba26f09300da05e8412a",
+    "rotation": 0,
+    "group": "foamtec-35-current-qa-3-8",
+    "rows": [
+      {
+        "index": 7,
+        "sourceSHA": "8f71e104aff06ef4159e9a3d5b54258f05e09a866d6953e4cd3e788a13cda6df",
+        "target": "有效清潔金屬蝕刻腔室後，以先前使用 ScrubPADS 清潔研磨墊的相同方式，使用 HT4580D ScrubPAD 清潔研磨墊及 HT4754 UltraSOLV® 無塵清潔海綿輕刷使用 280 Grit 鑽石研磨墊後可能殘留的細微刮痕。所有真空密封表面都必須執行此重要步驟，以確保能有效抽真空。",
+        "targetSHA": "696fd9cd5af4ad0fc08ced3caa27e5226312ccd1eee21a5d4253c8c25cb4cf46"
+      }
+    ]
+  },
+  {
+    "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+    "pageCount": 4,
+    "page": 3,
+    "pageSHA": "e3123fea3fe59db7837aff995d0be236fdd22e196d37ba26f09300da05e8412a",
+    "rotation": 0,
+    "group": "foamtec-35-current-qa-3-17",
+    "rows": [
+      {
+        "index": 16,
+        "sourceSHA": "2ca2601a5259e3666d73cfdef207396cd7ee5de4b4937475092aed8098969a3d",
+        "target": "使用以 IPA 沾濕的 HT5790S MiraWIPE® 高纖無塵布反覆擦拭金屬蝕刻腔室內部。沾濕 HT1000 CleanWIPE® 棉棒，有效去除難以觸及區域中殘留的沉積物。務必完整、有效地擦拭整個 Chamber，直到所有區域的沉積物均已清除。",
+        "targetSHA": "e5e446a33c8b6014bee433d57af98cfeb78d386fd008c3073984502109191669"
+      }
+    ]
+  },
+  {
+    "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+    "pageCount": 7,
+    "page": 2,
+    "pageSHA": "ab2e22bf897349992c9dd3a11e2be80a29315ad5dedca7634d8a5de6d029d1a8",
+    "rotation": 0,
+    "group": "foamtec-12-current-qa-2-11",
+    "rows": [
+      {
+        "index": 10,
+        "sourceSHA": "62aceb08f31aa425aaa491bc4416b80c794b686a2063c6dcc0b18c70786acf6b",
+        "target": "依照 AMAT 程序將加熱器移至間距 300 mil 的位置。",
+        "targetSHA": "efa9fd3e1feed909772d433f5d80d5750d2092f728b2b1b24bb4ecee6fd18f8b"
+      }
+    ]
+  },
+  {
+    "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+    "pageCount": 7,
+    "page": 3,
+    "pageSHA": "8ce8759bdd955bfe0d41d9462886213499c3fe2fbd2b7da258a6ec458af81187",
+    "rotation": 0,
+    "group": "foamtec-12-current-qa-3-8",
+    "rows": [
+      {
+        "index": 7,
+        "sourceSHA": "c87e5f31869e93a5cc10b7e43208e24987fe5d046fbc1a6cafcf2e26b031f459",
+        "target": "僅刷洗加熱器外環中晶圓邊緣所在的區域。",
+        "targetSHA": "c1bca8181be91574a35e8fe97981ab3bfc78a1f147e36aa46352e9e4d31a5bea"
+      }
+    ]
+  },
+  {
+    "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+    "pageCount": 7,
+    "page": 4,
+    "pageSHA": "53cabad1f173e67f6b7df8a7398dbdbc9aa4edf772b718ce767067516ef91108",
+    "rotation": 0,
+    "group": "foamtec-12-current-qa-4-7",
+    "rows": [
+      {
+        "index": 6,
+        "sourceSHA": "e84be020652dd36aed8d215bd9142c3803a1d9e700834ee9b7dae118b0f3b0bf",
+        "target": "使用擠壓瓶將少量去離子水施加在加熱器邊緣。開始使用 360 Diamond Grit ScrubPAD 鑽石研磨墊刷洗。",
+        "targetSHA": "010698db00edcfdf5d1873d80691d35196274a019f4a8d8335c4d35452fafad6"
+      }
+    ]
+  },
+  {
+    "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+    "pageCount": 7,
+    "page": 5,
+    "pageSHA": "5a9f96770e499bf0e3816a991a351f8c27921f78e9e931d7be76569fca6b60ac",
+    "rotation": 0,
+    "group": "foamtec-12-current-qa-5-13",
+    "rows": [
+      {
+        "index": 12,
+        "sourceSHA": "574cbe07c187eab0a99d8181b8291e7769472e1bf188ae8ba39e7e3e061278d1",
+        "target": "將 HT4536DW-1 360 Diamond Grit ScrubBELT™ 鑽石研磨帶裝上 FTPEN-1 腔室細部清潔工具（ScrubWRIGHT™ 研磨筆），並以與 Diamond ScrubPAD 鑽石研磨墊相同的方式刷洗加熱器邊緣。（見圖 12）",
+        "targetSHA": "f4382bf42cfd390bf19727ce0c37a85ccb2d8bf798f83022b37eababfdb42994"
+      }
+    ]
+  },
+  {
+    "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+    "pageCount": 7,
+    "page": 5,
+    "pageSHA": "5a9f96770e499bf0e3816a991a351f8c27921f78e9e931d7be76569fca6b60ac",
+    "rotation": 0,
+    "group": "foamtec-12-current-qa-5-15",
+    "rows": [
+      {
+        "index": 14,
+        "sourceSHA": "e2b2cb43e816a0a8d2dcc43859a4d85b22a2294cccd4a4c665c4d624bea4d607",
+        "target": "務必保持該區域濕潤。水會迅速蒸發，導致 ScrubBELT™ 清潔研磨帶磨耗。",
+        "targetSHA": "aa5f84ce9aaf82063f97710262227093dd5a975e150b445f7ed4e6dc0312a130"
+      }
+    ]
+  },
+  {
+    "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+    "pageCount": 7,
+    "page": 6,
+    "pageSHA": "5697053f40d286705e00cdd4cc555c8abad4e4d9bd47db096089aef834c5ce54",
+    "rotation": 0,
+    "group": "foamtec-12-current-qa-6-11",
+    "rows": [
+      {
+        "index": 10,
+        "sourceSHA": "c3686a36eefef0d776aecfbc24080b2d2fbf679001feed9f7aa8c8c6516c534b",
+        "target": "繼續刷洗加熱器邊緣。務必依循與 ScrubPAD 清潔研磨墊相同的程序：沾濕、刷洗、擦拭。",
+        "targetSHA": "54b0ea404bf41da4ae729745893237c84c8bebe278e78cb9728644b344e26307"
+      }
+    ]
+  },
+  {
+    "edition": "c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+    "pageCount": 6,
+    "page": 4,
+    "pageSHA": "d1ae76aac9b5aaf3481e77bb8ba349fe2db4293b6b0b9538ddfc1ec6c69882bf",
+    "rotation": 0,
+    "group": "foamtec-30-current-qa-4-7",
+    "rows": [
+      {
+        "index": 6,
+        "sourceSHA": "ce97060aa47d3a5f1337b5226779945a34027efd1730b759e365db5a14ccacf2",
+        "target": "取用 HT174936D-1 360 Grit 鑽石研磨頭（Diamond ScrubTIP®），以去離子水沾濕，接著清除靜電吸盤（e-chuck）周圍所有狹窄角落內的沉積物。",
+        "targetSHA": "2393e638c76411f4c160a62b139cd22fa8a77315bf8a81f53dd6948606ac1db1"
+      }
+    ]
+  },
+  {
+    "edition": "c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+    "pageCount": 6,
+    "page": 6,
+    "pageSHA": "e2a4861c3ca348f82f9a22c4d2afdf671cfe439cb4d6e0b0d6a9e93fc08d56ef",
+    "rotation": 0,
+    "group": "foamtec-30-current-qa-6-11",
+    "rows": [
+      {
+        "index": 10,
+        "sourceSHA": "1ec9b8d3cb98a2e10494aeb2f932fc266e6e82bf9d2d6052aaca1bc1c7355399",
+        "target": "完成後，使用 MiraWIPE® 高纖無塵布及 IPA 擦拭石英件，若可以則進行烘烤。",
+        "targetSHA": "ec57576d4c19ead06e034109545ad2125e75ccc179f4be2b637475e36a51f293"
+      }
+    ]
+  },
+  {
+    "edition": "2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8",
+    "pageCount": 3,
+    "page": 2,
+    "pageSHA": "048a402f9671592bbcd0121c4ca5aee6f43b758b48e97149b092e8334f4aeb99",
+    "rotation": 0,
+    "group": "foamtec-09-current-qa-2-4",
+    "rows": [
+      {
+        "index": 3,
+        "sourceSHA": "85797c043453e7a3b2af11b804a2fec80a188f84aad206bc3b3242e52c9f665c",
+        "target": "步驟 1：初步清潔。使用 3-4 片四折、充分浸濕 DI/IPA 的擦拭布，徹底沾濕",
+        "targetSHA": "749fa786fc4d68efba0291a93d4fb79e61433cbb6abe8d4ed554e838f28a845d"
+      },
+      {
+        "index": 4,
+        "sourceSHA": "139b814049c0260ce54d5f118949b3d0ffd507b13cd4bbe96b9e65e377faa5b8",
+        "target": "腔室及零組件的表面與其下方區域，並清除沉積物。使用擠壓瓶沾濕四折擦拭布，在摺痕正後方的區域以細線狀分布 ¼ to ½ teaspoon（茶匙用量）的 DI/IPA 溶液。",
+        "targetSHA": "4201ffbd609f6146d311568e5e52f439d453d1f3dfe95c654556b246d995e889"
+      }
+    ]
+  },
+  {
+    "edition": "2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8",
+    "pageCount": 3,
+    "page": 3,
+    "pageSHA": "259761249727e92267f0d1909a8c853e23712f018c7def0ac472d97e16b25c71",
+    "rotation": 0,
+    "group": "foamtec-09-current-qa-3-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "5fc9f037ed8adef4f6370e6dab7bf9ce225d295bb7ef13c7d6d3f3a161839b61",
+        "target": "若基座壁面有非常堅硬的殘留物，建議使用 HT4580D-10、800 Grit 鑽石研磨墊（Diamond UltraSOLV® ScrubPAD）。難以觸及的區域及小型垂直表面，使用 HT174813PD 研磨頭（ScrubTIP®）。垂直表面應使用 HT179060 研磨頭（ScrubTIP®）清潔。這些區域的最終清潔使用足量的 HT1748 與 HT1790 UltraSOLV® 無塵泡棉清潔棉棒，直至表面不再有肉眼可見的污染物轉移至棉棒。",
+        "targetSHA": "b61c3fae5ce27458fa33f0d5ef04ea41021ae99693921329ad23c2d19f028404"
+      }
+    ]
+  },
+  {
+    "edition": "2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8",
+    "pageCount": 3,
+    "page": 3,
+    "pageSHA": "259761249727e92267f0d1909a8c853e23712f018c7def0ac472d97e16b25c71",
+    "rotation": 0,
+    "group": "foamtec-09-current-qa-3-18",
+    "rows": [
+      {
+        "index": 17,
+        "sourceSHA": "f03909c76f3f64201e6fbfe3cf3bac8f09610ccb8e3317ca4704d244df0e89cb",
+        "target": "步驟 10：陶瓷聚焦環可使用 HT4536D-10 UltraSOLV® 360",
+        "targetSHA": "c3eeb69f6661fb606d86b34ebda6dc60c6ff8efea16f828629cba10d08253c9c"
+      },
+      {
+        "index": 18,
+        "sourceSHA": "73f2c3dec439a3a73639406769b201a35fe5f0f04df8d55f973d4a1ca6ca57a6",
+        "target": "Grit 鑽石研磨墊（Diamond ScrubPAD）進行清潔。陶瓷的最終清潔使用 HT4790 UltraSOLV® 無塵泡棉擦拭片擦拭，直到所有殘留物去除。",
+        "targetSHA": "238ed139ea13b27849bec493e2f88250498e2b366b9673f9f408c842bf382f4b"
+      }
+    ]
+  },
+  {
+    "edition": "2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8",
+    "pageCount": 3,
+    "page": 3,
+    "pageSHA": "259761249727e92267f0d1909a8c853e23712f018c7def0ac472d97e16b25c71",
+    "rotation": 0,
+    "group": "foamtec-09-current-qa-3-20",
+    "rows": [
+      {
+        "index": 19,
+        "sourceSHA": "9c21e73f9ccb5721dfa604801ea7dd7d26e2f715e01332efb878567f5c407161",
+        "target": "步驟 11：使用 HT174813PD 研磨頭（ScrubTIPS®）即可輕鬆清潔擋板。研磨頭（ScrubTIPS®）",
+        "targetSHA": "8a2e8cb091232dfc44912d88b23b09f04b926415bf862923d511ec22c4f53023"
+      },
+      {
+        "index": 20,
+        "sourceSHA": "e3b1fb05d1047f20a092aa3c0eb9ce2fca506a525df731834b97cd7bc171e69f",
+        "target": "亦可有效去除「扇形區域（fan sector）」狹小空間內鬆動的殘留物。切記使用新的 UltraSOLV® 清潔研磨墊（ScrubPAD）清潔擋板兩面。",
+        "targetSHA": "14616f063b9992dbd867dea3d100d02c1241e52f6ea92c1e2342ccbedad4cdea"
+      }
+    ]
+  }
+]

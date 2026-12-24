@@ -8,13 +8,13 @@ import {repeatKeyCandidates} from '../src/repeat-cache.mjs';
 
 const pinnedFile='src/maintenance-headings.mjs';
 const files=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
-async function buildIdentity(lite,overrides={}){
+async function buildIdentity(lite,overrides={},syntheticPublic=false){
  const packager=await files('build.mjs');
  const first=packager.indexOf('const semanticFiles='),last=packager.indexOf('const auditedLegacyRecipe=');
  assert.ok(first>=0&&last>first,'exercise the exact semantic identity code in the real packager');
  const recipe=runInNewContext('(async()=>{'+packager.slice(first,last)+'return recipe;})()',{
   readFile:path=>Object.hasOwn(overrides,path)?Promise.resolve(overrides[path]):files(path),
-  createHash,build,RegExp,lite,codec:{length:7},lock:{},ocrAssets:{}
+  createHash,build,RegExp,lite,syntheticPublic,codec:{length:7},lock:{},ocrAssets:{}
  });
  return await recipe;
 }
@@ -92,4 +92,39 @@ test('every same-line import and indented re-export participates in recipe ident
  const override={[entry]:imported,[first]:'export const a=1;',[second]:'export const b=2;',[third]:'export const c=3;'};
  const before=await buildIdentity(false,override);
  for(const [path,body]of [[second,'export const b=20;'],[third,'export const c=30;']])assert.notEqual(await buildIdentity(false,{...override,[path]:body}),before,path);
+});
+
+// The exact candidate-only package has a distinct cache recipe. Normal full
+// and lite builds stay independent of these inert synthetic modules.
+test('invented semantic pair recipe is isolated and invalidated by each synthetic source dependency',async()=>{
+ const normal=await buildIdentity(false),lite=await buildIdentity(true),synthetic=await buildIdentity(false,{},true);
+ assert.notEqual(normal,synthetic);
+ for(const path of ['src/semantic-contextual-review-contract.mjs','src/domain-candidate-admission.mjs','src/private-semantic-reading.mjs','src/public-synthetic-semantic-session.mjs','src/public-synthetic-semantic-config.mjs']){
+  const changed={[path]:(await files(path))+'\n// synthetic test-only rewrite\n'};
+  if(path==='src/domain-candidate-admission.mjs'){
+   assert.notEqual(await buildIdentity(false,changed),normal,path+' ordinary full');
+   assert.notEqual(await buildIdentity(true,changed),lite,path+' ordinary lite');
+  }else{
+   assert.equal(await buildIdentity(false,changed),normal,path+' ordinary full');
+   assert.equal(await buildIdentity(true,changed),lite,path+' ordinary lite');
+  }
+  assert.notEqual(await buildIdentity(false,changed,true),synthetic,path+' synthetic full');
+ }
+});
+
+test('only a public technical target wording change invalidates actual full and lite cache/history recipe',async()=>{
+ const file='src/public-technical-phrase-pack.json',current=await files(file),old=current.replace('MiraWIPE 高纖無塵布','MiraWIPE 舊擦拭布');
+ assert.notEqual(current,old);
+ for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[file]:old}),await buildIdentity(lite));
+});
+
+test('active source-sense policy and exact NAER allowlist invalidate both full and lite old reuse',async()=>{
+ const data='src/naer-approved-maintenance-evidence.json',rule='src/domain-source-sense.mjs';
+ for(const lite of [false,true]){
+  const current=await buildIdentity(lite);
+  const rows=await files(data),previous=rows.replace('缺陷分析','舊義');
+  assert.notEqual(previous,rows);
+  assert.notEqual(await buildIdentity(lite,{[data]:previous}),current);
+  assert.notEqual(await buildIdentity(lite,{[rule]:(await files(rule))+'\n// old domain policy'}),current);
+ }
 });

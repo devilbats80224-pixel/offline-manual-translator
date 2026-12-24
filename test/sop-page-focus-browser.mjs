@@ -169,14 +169,19 @@ try{
         args.length===7&&args[6]===1&&args[5]>0)boundary.nativeWorker.dirtyWrites++;
      return put.apply(this,args);
     };
+    // The actual host read can batch aligned rows within the existing scratch cap.
+    function firstNativeHostStripe(x,y,w,h,width,height){
+     return width===928&&height===1200&&x===0&&y===0&&w===width&&
+      Number.isSafeInteger(h)&&h>=32&&h<=128&&h%32===0&&w*h<=4096*32;
+    }
     const read=CanvasRenderingContext2D.prototype.getImageData;
     CanvasRenderingContext2D.prototype.getImageData=function(x,y,w,h,...opts){
      if(boundary.renderArmed&&boundary.nativeWorker.reviewed&&this.canvas.width===928&&this.canvas.height===1200)
       timing.hostReadback??=now();
      if(boundary.renderArmed&&boundary.nativeWorker.reviewed&&!window.originalScopeRaster&&
-        this.canvas.width===928&&this.canvas.height===1200&&x===0&&y===0&&w===928&&h===32)
+        firstNativeHostStripe(x,y,w,h,this.canvas.width,this.canvas.height))
        {window.originalScopeRaster=this.canvas.toDataURL('image/png');native.canvas=this.canvas;}
-     if((native.dirty||boundary.nativeWorker.dirtyWrites)&&this.canvas===native.canvas&&!native.post&&x===0&&y===0&&w===928&&h===32)
+     if((native.dirty||boundary.nativeWorker.dirtyWrites)&&this.canvas===native.canvas&&!native.post&&firstNativeHostStripe(x,y,w,h,this.canvas.width,this.canvas.height))
        native.post=this.canvas.toDataURL('image/png');
      return read.call(this,x,y,w,h,...opts);
     };

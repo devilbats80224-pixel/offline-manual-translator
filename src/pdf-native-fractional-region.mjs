@@ -7,6 +7,10 @@ const receipts=new WeakMap();
 // Seven input planes, one staged output, one source snapshot plus one
 // bounded writeback image, and 8,192 compact dirty runs stay below 8MiB.
 const maxPixels=200_000,maxRuns=8192;
+// At smaller fractional viewports, group aligned rows into one readback
+// call without increasing the existing two-buffer 4096×32×4 byte cap.
+// Every original and target pixel still participates in all three scans.
+const fractionalReadRows=width=>Math.min(128,Math.max(32,Math.floor(4096/width)*32));
 const hash=s=>typeof s==='string'&&/^[\da-f]{64}$/u.test(s);
 const ints=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isSafeInteger);
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -142,9 +146,9 @@ export function copyAndPaintFractionalNativeRegion({receipt,view,source,target,s
  const valid=()=>!signal?.aborted&&!shouldStop?.()&&source.canvas.width===width&&source.canvas.height===height&&
   target.canvas.width===width&&target.canvas.height===height;
  if(!valid())return null;
- // Two 32-row buffers are the worst-case readback scratch (1MiB at the
- // viewport cap). No full-frame clone or additional Canvas is allocated.
- const rows=32;
+ // At most two 4096×32×4-byte buffers (1MiB total). No full-frame
+ // clone or additional Canvas is allocated.
+ const rows=fractionalReadRows(width);
  try{
   for(let top=0;top<height;top+=rows){
    if(!valid())return null;
@@ -167,7 +171,7 @@ export function copyAndPaintFractionalNativeRegion({receipt,view,source,target,s
 export function verifyFractionalNativePresentation({receipt,view,source,target,signal,shouldStop}={}){
  const proof=boundFractionalRegion(receipt,view);
  if(!proof||!source?.canvas||!target?.canvas||source===target||source.canvas===target.canvas)return false;
- const {width,height,x,y,w,h,host,rgba}=proof,rows=32;
+ const {width,height,x,y,w,h,host,rgba}=proof,rows=fractionalReadRows(width);
  const valid=()=>!signal?.aborted&&!shouldStop?.()&&source.canvas.width===width&&source.canvas.height===height&&
   target.canvas.width===width&&target.canvas.height===height;
  try{

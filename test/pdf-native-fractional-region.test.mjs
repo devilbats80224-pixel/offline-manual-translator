@@ -110,3 +110,33 @@ test('host compositing accepts real opaque data on alpha-enabled contexts, not a
   assert.deepEqual(source.getImageData(0,0,width,height).data,before,fault);
  }
 });
+
+test('fractional host copy, proof and take read bounded wider stripes without missing any tail pixel',async()=>{
+ const {copyAndPaintFractionalNativeRegion,verifyFractionalNativePresentation}=await import('../src/pdf-native-fractional-region.mjs');
+ const a=setup(),receipt=stageFractionalNativeRegion(a),view={...snap,scope:rect},{width,height}=snap;
+ function frame(){
+  const pixels=new Uint8ClampedArray(width*height*4).fill(255),reads=[];
+  const canvas={width,height},ctx={canvas,createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),
+   getImageData(x,y,w,h){reads.push([x,y,w,h]);const image=this.createImageData(w,h);for(let r=0;r<h;r++)image.data.set(pixels.subarray(4*((y+r)*width+x),4*((y+r)*width+x+w)),r*w*4);return image;},
+   putImageData(img,x,y,dx=0,dy=0,w=img.width,h=img.height){for(let r=dy;r<dy+h;r++)pixels.set(img.data.subarray(4*(r*img.width+dx),4*(r*img.width+dx+w)),4*((y+r)*width+x+dx));}};
+  return {pixels,reads,ctx};
+ }
+ const source=frame(),target=frame();
+ for(let r=0;r<4;r++)source.pixels.set(a.host.subarray(r*16,(r+1)*16),4*((rect[1]+r)*width+rect[0]));
+ source.pixels.set(keep,4*(width*height-1)); // final exterior pixel must survive
+ const before=source.pixels.slice(),args={receipt,view,source:source.ctx,target:target.ctx},fullReads=f=>f.reads.filter(r=>r[0]===0&&r[2]===width);
+ assert.deepEqual(copyAndPaintFractionalNativeRegion(args),{pixels:2,runs:2});
+ assert.equal(Math.ceil(height/32),38);
+ assert.equal(fullReads(source).length,20,'two exact full-frame passes use 10 stripes each, not 38');
+ assert.equal(fullReads(target).length,20);
+ assert.ok([...fullReads(source),...fullReads(target)].every(r=>r[3]*width*4<=4096*32*4));
+ const wanted=before.slice();for(let r=0;r<4;r++)wanted.set(a.reopened.subarray(r*16,(r+1)*16),4*((rect[1]+r)*width+rect[0]));
+ assert.deepEqual(target.pixels,wanted);assert.deepEqual(source.pixels,before);
+ assert.equal(verifyFractionalNativePresentation(args),true);assert.equal(fullReads(source).length,30);assert.equal(fullReads(target).length,30);
+ target.pixels[target.pixels.length-4]^=1;assert.equal(verifyFractionalNativePresentation(args),false);target.pixels.set(keep,target.pixels.length-4);
+ source.pixels[source.pixels.length-1]=254;assert.equal(verifyFractionalNativePresentation(args),false);source.pixels[source.pixels.length-1]=255;
+ target.reads.length=source.reads.length=0;const controller=new AbortController(),get=source.ctx.getImageData.bind(source.ctx);
+ source.ctx.getImageData=(...r)=>{const out=get(...r);if(r[1]>=128)controller.abort();return out;};
+ assert.equal(copyAndPaintFractionalNativeRegion({...args,signal:controller.signal}),null);
+ assert.ok(fullReads(source).length<10,'abort prevents remaining source stripes');
+});

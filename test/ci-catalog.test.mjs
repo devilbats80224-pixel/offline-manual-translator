@@ -33,7 +33,7 @@ test('mobile device profiles each start from their own hosted runner and block r
  assert.match(mobile,/iPhone WebKit, runner: macos-26, engine: webkit, profile: ios-webkit/);
  assert.match(mobile,/Android Chromium, runner: ubuntu-24\.04, engine: chromium, profile: android-chromium/);
  assert.match(mobile,/node scripts\/verify-dist\.mjs/);
- assert.match(wf,/needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save\]/);
+ assert.match(wf,/needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]/);
  assert.match(wf,/test "\$MOBILE_RESULT" = success/);
 });
 

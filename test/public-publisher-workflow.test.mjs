@@ -6,21 +6,22 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const original=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
+const requiredOfflineResults={BUNDLE_RESULT:'bundle',BROWSER_RESULT:'browser',MOBILE_RESULT:'mobile',RETRIEVAL_RESULT:'mobile-retrieval',BACKUP_RESULT:'folder-backup',PUBLIC_SAVE_RESULT:'public-publisher-save',SYNTHETIC_PAIR_RESULT:'public-synthetic-semantic-pair',PUBLIC_TECHNICAL_RESULT:'public-technical-reading'};
 function gate(workflow){
  const [,job]=workflow.split(/^  offline-regression:\s*$/mu);
  assert.ok(job);
  const section=job.split(/^  pages-deploy:\s*$/mu)[0];
- assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save\]$/mu);
- assert.match(section,/^          PUBLIC_SAVE_RESULT: \$\{\{ needs\.public-publisher-save\.result \}\}$/mu);
+ assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]$/mu);
+ for(const [name,job] of Object.entries(requiredOfflineResults))assert.ok(section.split('\n').includes('          '+name+': ${{ needs.'+job+'.result }}'),name+' must consume the actual required job result');
  const command=section.split('\n').find(l=>l.includes('test "$BUNDLE_RESULT"'))?.trim();
  // Run only this exact static, side-effect-free test-command grammar.
- assert.equal(command,['BUNDLE_RESULT','BROWSER_RESULT','MOBILE_RESULT','RETRIEVAL_RESULT','BACKUP_RESULT','PUBLIC_SAVE_RESULT']
+ assert.equal(command,Object.keys(requiredOfflineResults)
   .map(name=>'test "$'+name+'" = success').join(' && '));
  return command;
 }
 function publisherGate(workflow){
  const shards=workflow.split(/^  public-publisher-shard:\s*$/mu)[1]?.split(/^  public-publisher-save:\s*$/mu)[0];
- const gate=workflow.split(/^  public-publisher-save:\s*$/mu)[1]?.split(/^  offline-regression:\s*$/mu)[0];
+ const gate=workflow.split(/^  public-publisher-save:\s*$/mu)[1]?.split(/^  [a-z][a-z0-9-]*:\s*$/mu)[0];
  assert.match(shards,/^    needs: bundle$/mu);
  assert.match(shards,/^      fail-fast: false$/mu);
  const assignments=[...shards.matchAll(/^          - \{shard: (core|lam9400|vat), runner: ([a-z0-9.-]+)\}$/gmu)].map(match=>match.slice(1));
@@ -82,17 +83,49 @@ test('public publisher shards stay bound to the exact candidate and the original
 });
 
 test('release gate rejects missing dependency, omitted result, and unsucceeded lane',()=>{
- for(const mutation of [
-  original.replace('folder-backup, public-publisher-save]','folder-backup]'),
-  original.replace('&& test "$PUBLIC_SAVE_RESULT" = success',''),
-  original.replace('PUBLIC_SAVE_RESULT: ${{ needs.public-publisher-save.result }}','PUBLIC_SAVE_RESULT: success'),
- ])assert.throws(()=>gate(mutation));
- const command=gate(original);
- const env=Object.fromEntries(['BUNDLE_RESULT','BROWSER_RESULT','MOBILE_RESULT','RETRIEVAL_RESULT','BACKUP_RESULT','PUBLIC_SAVE_RESULT'].map(key=>[key,'success']));
- assert.equal(spawnSync('/bin/bash',['-c',command],{env,timeout:1000}).status,0);
- for(const state of ['failure','skipped','cancelled','']){
-  assert.equal(spawnSync('/bin/bash',['-c',command],{env:{...env,PUBLIC_SAVE_RESULT:state},timeout:1000}).status,1);
+ for(const [name,job] of Object.entries(requiredOfflineResults)){
+  const missing=original.replace(/^(    needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
+  assert.notEqual(missing,original,'mutate '+job+' dependency');
+  assert.throws(()=>gate(missing));
+  assert.throws(()=>gate(original.replace('test "$'+name+'" = success', 'true')));
+  assert.throws(()=>gate(original.replace(name+': ${{ needs.'+job+'.result }}',name+': success')));
  }
+ const command=gate(original);
+ const env=Object.fromEntries(Object.keys(requiredOfflineResults).map(key=>[key,'success']));
+ assert.equal(spawnSync('/bin/bash',['-c',command],{env,timeout:1000}).status,0);
+ for(const name of Object.keys(requiredOfflineResults)){
+  const omitted={...env};delete omitted[name];
+  assert.equal(spawnSync('/bin/bash',['-c',command],{env:omitted,timeout:1000}).status,1,name+' omitted');
+  for(const state of ['failure','skipped','cancelled',''])assert.equal(spawnSync('/bin/bash',['-c',command],{env:{...env,[name]:state},timeout:1000}).status,1,name+' '+state);
+ }
+});
+
+function technicalReadingGate(workflow){
+ const lane=workflow.split(/^  public-technical-reading:\s*$/mu)[1]?.split(/^  offline-regression:\s*$/mu)[0];
+ assert.ok(lane);
+ assert.match(lane,/^    needs: bundle$/mu);
+ assert.match(lane,/^      fail-fast: false$/mu);
+ assert.match(lane,/^        lane: \[ordinary, sop\]$/mu);
+ assert.match(lane,/^          repository: devilbats80224-pixel\/offline-manual-translator-public-fixtures$/mu);
+ assert.match(lane,/^          ref: 6716439664290cd205ae47d219b0c349fd14972f$/mu);
+ assert.match(lane,/name: offline-html\s+path: dist[\s\S]*?node scripts\/verify-dist\.mjs/u);
+ assert.match(lane,/test "\$\(git -C fixed-public-fixtures rev-parse HEAD\)" = 6716439664290cd205ae47d219b0c349fd14972f[\s\S]*?test "\$\(sha256sum fixed-public-fixtures\/manifest\.json \| cut -d' ' -f1\)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5/u);
+ assert.match(lane,/if: matrix\.lane == 'ordinary'\s+run: node test\/public-technical-phrase-fixtures\.mjs fixed-public-fixtures/u);
+ assert.match(lane,/^      - name: Actual ordinary or authenticated SOP body, Save and reopen\n        env:\n          LANE: \$\{\{ matrix\.lane \}\}\n        run: node test\/public-technical-phrase-browser\.mjs fixed-public-fixtures "\$LANE"$/mu);
+ assert.doesNotMatch(lane,/continue-on-error/u);
+ gate(workflow);
+}
+test('public technical readings require exact candidate ordinary and authenticated SOP gates, without dropping publisher lanes',()=>{
+ technicalReadingGate(original);
+ for(const mutation of [
+  original.replace('lane: [ordinary, sop]','lane: [ordinary]'),
+  original.replace('lane: [ordinary, sop]','lane: [sop]'),
+  original.replace('run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures','run: true'),
+  original.replace('run: node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"','run: true'),
+  original.replace('ref: 6716439664290cd205ae47d219b0c349fd14972f','ref: main'),
+  original.replace('name: Actual ordinary or authenticated SOP body, Save and reopen','name: Actual ordinary or authenticated SOP body, Save and reopen\n        continue-on-error: true'),
+  original.replace('name: Actual ordinary or authenticated SOP body, Save and reopen','name: Actual ordinary or authenticated SOP body, Save and reopen\n        if: false'),
+ ])assert.throws(()=>technicalReadingGate(mutation));
 });
 
 test('ordinary Save cannot be suppressed by a closed or unresolved preview',()=>{

@@ -121,6 +121,10 @@ jobs:
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
         run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/rotated-reviewed-packaged-browser.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
+      - name: Verify active source senses in packaged full and lite and historical reopen
+        id: active_domain_sense
+        if: matrix.runner == 'ubuntu-24.04'
+        run: node test/domain-active-sense-packaged-browser.mjs
       - name: Run cold canonical PDF reuse and bounded recovery
         id: browser
         if: matrix.lane == 'all' || matrix.lane == 'render'
@@ -133,7 +137,7 @@ jobs:
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
         if: matrix.lane == 'all' || matrix.lane == 'render'
-        run: set -o pipefail; (node test/pdf-verified-scan-step-render-smoke.mjs && node test/pdf-chamber-heading-anchor-render-smoke.mjs && node test/scoped-shared-reuse-render-smoke.mjs && node test/ocr-admission-render-browser.mjs) 2>&1 | tee scan-limit-render.log
+        run: set -o pipefail; (node test/pdf-verified-scan-step-render-smoke.mjs && node test/pdf-chamber-heading-anchor-render-smoke.mjs && node test/scoped-shared-reuse-render-smoke.mjs && node test/ocr-admission-render-browser.mjs && node test/source-graphic-inventory-browser.mjs) 2>&1 | tee scan-limit-render.log
       - name: Verify catalog reuse on desktop
         id: catalog
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
@@ -736,9 +740,105 @@ jobs:
             fi
           done
 
+  public-synthetic-semantic-pair:
+    name: Public invented semantic reading and SOP pair
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Build separate fixed invented fixture package
+        id: synthetic_build
+        run: |
+          bash scripts/fetch-model.sh
+          npm run build -- --synthetic-public-semantic-pair
+          test -s dist/public-synthetic-semantic-pair/維修手冊_離線翻譯.html
+      - name: Set up existing isolated Chromium runner
+        id: synthetic_browser
+        run: npx playwright install --with-deps chromium
+      - name: Actual paired source, preview, Save and original bitmap
+        id: synthetic_pair
+        timeout-minutes: 4
+        run: set -o pipefail; node test/run-public-synthetic-semantic-paired.mjs 2>&1 | tee synthetic-pair.log
+      - name: Synthetic first failing stage
+        if: failure()
+        env:
+          BUILD_RESULT: ${{ steps.synthetic_build.outcome }}
+          BROWSER_RESULT: ${{ steps.synthetic_browser.outcome }}
+          PAIR_RESULT: ${{ steps.synthetic_pair.outcome }}
+        run: |
+          printf 'Expected: fixed invented package and real paired native/body/preview/Save succeed; actual: build=%s browser=%s pair=%s. No production/owner claim.\n' "$BUILD_RESULT" "$BROWSER_RESULT" "$PAIR_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f synthetic-pair.log ]]; then grep '^{"stage":"public-synthetic-owned-browser-receipt"' synthetic-pair.log >> "$GITHUB_STEP_SUMMARY" || true; fi
+
+  public-technical-reading:
+    name: Exact public technical reading and Save (${{ matrix.lane }})
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [ordinary, sop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          path: dist
+      - name: Require the same candidate bundle and exact public originals
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
+          node scripts/verify-dist.mjs
+      - name: All selected exact native source groups and canonical image-owner proof
+        if: matrix.lane == 'ordinary'
+        run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures
+      - name: Prepare pinned Chromium, independent Poppler and Traditional Chinese font
+        run: |
+          npx playwright install --with-deps chromium
+          command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+          if [[ -z "$(fc-list ':lang=zh-tw' family)" ]]; then
+            sudo apt-get install -y fonts-noto-cjk
+          fi
+          test -n "$(fc-list ':lang=zh-tw' family)"
+      - name: Actual ordinary or authenticated SOP body, Save and reopen
+        env:
+          LANE: ${{ matrix.lane }}
+        run: node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"
+      - name: Report latest exact reading and Save failure
+        if: failure()
+        run: |
+          echo 'Expected: exact public source groups, actual candidate body and image reading, ordinary Save and independent reopen, and ordinary/SOP real application entry. Actual: first failed step or typed stage above. Placement/complete visual acceptance are separate; no original document artifact or raw text is retained.' >> "$GITHUB_STEP_SUMMARY"
+
   offline-regression:
     name: Offline regression
-    needs: [bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save]
+    needs: [bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -750,9 +850,11 @@ jobs:
           RETRIEVAL_RESULT: ${{ needs.mobile-retrieval.result }}
           MOBILE_RESULT: ${{ needs.mobile.result }}
           PUBLIC_SAVE_RESULT: ${{ needs.public-publisher-save.result }}
+          SYNTHETIC_PAIR_RESULT: ${{ needs.public-synthetic-semantic-pair.result }}
+          PUBLIC_TECHNICAL_RESULT: ${{ needs.public-technical-reading.result }}
         run: |
-          printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s, public publisher Save=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" "$PUBLIC_SAVE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success && test "$PUBLIC_SAVE_RESULT" = success
+          printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s, public publisher Save=%s, invented semantic pair=%s, public technical reading=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" "$PUBLIC_SAVE_RESULT" "$SYNTHETIC_PAIR_RESULT" "$PUBLIC_TECHNICAL_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success && test "$PUBLIC_SAVE_RESULT" = success && test "$SYNTHETIC_PAIR_RESULT" = success && test "$PUBLIC_TECHNICAL_RESULT" = success
 
   pages-deploy:
     name: Deploy verified GitHub Pages

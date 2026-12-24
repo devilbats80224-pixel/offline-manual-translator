@@ -8,6 +8,14 @@ const lite=process.argv.includes('--lite');
 const nativeWorkerBuild=!lite;
 const nativeOpaqueReview=nativeWorkerBuild;
 const plugins=lite?[{name:'approved-browser-engine',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));b.onResolve({filter:/^\.\/(?:public|native)-sentence-fallback\.mjs$/},()=>({path:path.resolve('src/sentence-backup-lite.mjs')}));}}]:[];
+const syntheticPublic=process.argv.includes('--synthetic-public-semantic-pair');
+if(syntheticPublic&&lite)throw Error('Synthetic paired semantic test requires full actual package');
+const outDir=syntheticPublic?'dist/public-synthetic-semantic-pair':'dist';
+if(syntheticPublic){
+ const {config}=await import('./test/public-synthetic-semantic-fixture.mjs');
+ if(config.edition!=='575fc9338333195fce61358d864f7e4444f62b08625ffbefe492e660a3095783'||config.rawSHA!=='324948017cf451f3c08ad8490f4647be590bfd470fba947199988bb08dd1c58c'||config.batchSHA!=='7fd65cc974fcd78325784d3557e5b020d7407aa7a051fd4b015fdde2c4842b1a'||JSON.parse(config.raw).entries.length!==2)throw Error('Invented public synthetic fixture changed');
+ plugins.push({name:'public-synthetic-semantic-config',setup(b){b.onResolve({filter:/^\.\/public-synthetic-semantic-config\.mjs$/},()=>({path:'synthetic-fixed-config',namespace:'public-fixture'}));b.onLoad({filter:/^synthetic-fixed-config$/,namespace:'public-fixture'},()=>({contents:'export const publicSyntheticSemanticConfig=Object.freeze('+JSON.stringify(config)+');',loader:'js'}));}});
+}
 const pdfDecoderPath='node_modules/pdfjs-dist/wasm/';
 const codec=await readFile(pdfDecoderPath+'jbig2.wasm');
 if(createHash('sha256').update(codec).digest('hex')!=='466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0')throw Error('PDF JBIG2 資源指紋不符');
@@ -15,7 +23,8 @@ const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].m
 const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs'];
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
-const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/native-page-text.mjs','src/pdf-grouping.mjs','src/pdf-interleaved-bom.mjs','src/pdf-interleaved-supply-rows.mjs','src/native-contextual-heading.mjs','src/cleaning-context.mjs','src/native-contextual-worker-proof.mjs','src/native-artwork-source.mjs','src/rotated-native-frame.mjs','src/display-neighbor-fence.mjs','src/pdf-native-display-replacement.mjs','src/private-contextual-reviewed-batch.mjs','src/translation-quality.mjs','src/approved-consumable-brands.mjs','src/etch-equipment-terms.mjs','src/private-reviewed-source-association.mjs','src/read.mjs','src/pdf-style.mjs','src/pdf-legacy-counted-bom.mjs','src/pdf-particle-caption.mjs',
+const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/native-page-text.mjs','src/pdf-grouping.mjs','src/pdf-interleaved-bom.mjs','src/pdf-interleaved-supply-rows.mjs','src/native-contextual-heading.mjs','src/cleaning-context.mjs','src/native-contextual-worker-proof.mjs','src/native-artwork-source.mjs','src/rotated-native-frame.mjs','src/display-neighbor-fence.mjs','src/pdf-native-display-replacement.mjs','src/private-contextual-reviewed-batch.mjs','src/translation-quality.mjs','src/domain-source-sense.mjs','src/domain-candidate-admission.mjs','src/approved-consumable-brands.mjs','src/etch-equipment-terms.mjs','src/private-reviewed-source-association.mjs','src/read.mjs','src/pdf-style.mjs','src/pdf-legacy-counted-bom.mjs','src/pdf-particle-caption.mjs',
+ 'src/public-technical-image-claim.mjs','src/public-technical-image.mjs','src/reviewed-image-owner-canonical.mjs','src/reviewed-image-owner-worker-client.mjs',
  'src/pdf-image-bounds.mjs','src/rotated-raster-ocr-frame.mjs','src/rotated-raster-glyph-mask.mjs','src/private-reviewed-raster-association.mjs',
  'src/verified-maintenance-phrases.mjs','src/supply-labels.mjs','src/pdf-local-codecs.mjs',
  ...['row-provenance','row-span-pilot','reopen-bridge','browser-readback','browser-transcript','browser-worker-client','worker-boundary','worker','normal-witness','worker-canvas','review-budget','raster-stripes','local-provider','layout-plan',
@@ -29,6 +38,7 @@ const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minif
 const translationWorker=lite?null:await build({entryPoints:['src/engine-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 let shell=await readFile('src/shell.html','utf8');
+if(syntheticPublic){const anchor="object-src 'none';";if(shell.split(anchor).length!==2)throw Error('Synthetic parent CSP anchor changed');shell=shell.replace(anchor,anchor+" frame-src 'self';");}
 const surprise=await readFile('assets/title-surprise.png');
 if(createHash('sha256').update(surprise).digest('hex')!=='53f4dfe9b007a0a442c843a9a85d85f42a1cf7266113b6b28542318464045ba4')throw Error('標題彩蛋圖檔指紋不符');
 shell=shell.replace('@@TITLE_SURPRISE@@',()=>surprise.toString('base64'));
@@ -50,14 +60,15 @@ const ocrAssets={
 // Identity follows extraction, translation and OCR semantics, not the
 // compiled application, CSS, launch/recovery or PDF preview/paint code.
 const semanticFiles=[
- 'read','core','native-page-text','glossary','etch-equipment-terms','approved-consumable-brands','translation-quality','translation-memory','private-reviewed-source-association','private-contextual-reviewed-batch','sop-contextual-session','chamber-context',
+ 'read','core','domain-candidate-admission','domain-source-sense','native-page-text','glossary','etch-equipment-terms','approved-consumable-brands','translation-quality','translation-memory','automatic-translation-memory','private-reviewed-source-association','private-contextual-reviewed-batch','sop-contextual-session','chamber-context',
  'private-reviewed-raster-association','pdf-image-bounds','rotated-raster-ocr-frame','rotated-raster-glyph-mask',
  'scan-step-height-recovery','contextual-data-retry','wafer-cassette-transfer-role','visual-inspection-wipe-order','wipe-action-roles','verified-equipment-lexical-labels','alignment-mark-location-role','scoped-lexical-resolution','consumable-role-equivalence',
  'cleaning-context','contextual-terms','document-consumables','document-profile',
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-headings','maintenance-patterns',
- 'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-interleaved-supply-rows','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
- 'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
+ 'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','source-graphic-inventory','upload-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-interleaved-supply-rows','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
+ 'process-coverage','public-catalog','public-maintenance-evidence','naer-public-evidence-data','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
  'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
+ 'public-technical-phrases','public-technical-image-claim','public-technical-image','reviewed-image-owner-canonical','reviewed-image-owner-worker-client',
 ];
 // Approved-domain relations are deliberately split into small source modules.
 // Include every static child in the same semantic identity, not just the
@@ -89,21 +100,24 @@ const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:
 // reject these too, since they do not trigger static onResolve callbacks.
 if(domainGraph.outputFiles.length!==1||/\b(?:import|require|__require)\s*\(/u.test(domainGraph.outputFiles[0].text))throw Error('核准翻譯詞庫不可使用未封存的動態匯入');
 for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.includes(name))semanticFiles.push(name);
+if(syntheticPublic)semanticFiles.push('semantic-contextual-review-contract','domain-candidate-admission','private-semantic-reading','public-synthetic-semantic-session','public-synthetic-semantic-config');
 const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
+const publicTechnicalPack=await readFile('src/public-technical-phrase-pack.json','utf8');
 const layout=await readFile('src/layout.mjs','utf8');
 const nativeStart=layout.indexOf('async function pdf(buffer,'),a=layout.indexOf('  async function scanIllustrations('),b=layout.indexOf('  async function regionCanvas(');
 if(nativeStart<0||a<=nativeStart||b<=a)throw Error('PDF 文字擷取或圖字比對指紋範圍不符');
+const exactNaerApproved=await readFile('src/naer-approved-maintenance-evidence.json','utf8');
 const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,
- lock,ocrAssets,semanticFiles,portions,layout.slice(nativeStart,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
+ lock,ocrAssets,semanticFiles,portions,publicTechnicalPack,exactNaerApproved,layout.slice(nativeStart,b),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
 const auditedLegacyRecipe='65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
-await mkdir('dist',{recursive:true});
+await mkdir(outDir,{recursive:true});
 if(!lite){
  const session=await build({entryPoints:['src/sop-contextual-session.mjs'],bundle:true,write:false,minify:true,format:'esm',platform:'browser',target:'chrome138',legalComments:'inline'});
  if(session.outputFiles.length!==1)throw Error('SOP contextual pack contract has an unexpected output');
- await writeFile('dist/sop-contextual-session-v1.mjs',session.outputFiles[0].contents);
+ await writeFile(outDir+'/sop-contextual-session-v1.mjs',session.outputFiles[0].contents);
 }
-const t=await open(lite?'dist/維修手冊_輕量翻譯.html':'dist/維修手冊_離線翻譯.html','w');
+const t=await open(outDir+(lite?'/維修手冊_輕量翻譯.html':'/維修手冊_離線翻譯.html'),'w');
 try{
  const [prefix,suffix]=shell.replace('@@APP@@',()=>guard(out.outputFiles[0].text)).split('@@ASSETS@@');
  await t.writeFile(prefix);

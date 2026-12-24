@@ -1,7 +1,8 @@
-import {findMaintenanceEvidenceTerms,finishMaintenanceEvidence,scanMaintenanceApplies} from './public-maintenance-evidence.mjs';
+import {findMaintenanceEvidenceTerms,finishMaintenanceEvidence,scanMaintenanceApplies,allCurrentTermOccurrences,naerMaintenanceTerm} from './public-maintenance-evidence.mjs';
 import {prepareVerifiedPublicExcerpt,verifiedPublicSource} from './verified-public-query.mjs';
 export const publicEvidenceKey='paperflow.searched-public-references.v1';
-export const publicAcceptedEvidenceKey='paperflow.accepted-public-vocabulary.v1';
+export const publicAcceptedEvidenceKey='paperflow.accepted-public-vocabulary.v1'; // historical; never auto-write
+export const publicCandidateEvidenceKey='paperflow.public-reference-candidates.v1';
 // Independently checked Taiwan terms; a search result title alone cannot
 // justify a new translation, material, setting or substitute component.
 const bilingual=[
@@ -80,23 +81,21 @@ export function cleanAcceptedPublicEvidence(rows){
 function loadEvidence(storage,key){
  try{const rows=JSON.parse(storage.getItem(key)||'[]');return Array.isArray(rows)?rows:[];}catch{return [];}
 }
+// Reference records are never approval records. Preserve historical raw
+// accepted bytes without migration; store future corroboration as citations.
 export function loadPublicResearchState(storage){
  const history=cleanPublicResearch(loadEvidence(storage,publicEvidenceKey));
- const before=loadEvidence(storage,publicAcceptedEvidenceKey);
- const accepted=cleanAcceptedPublicEvidence([...before,...history]);
- if(JSON.stringify(accepted)!==JSON.stringify(before))try{
-  storage.setItem(publicAcceptedEvidenceKey,JSON.stringify(accepted));
- }catch{/* Keep the old history intact if its learned terms cannot be migrated. */}
- return {history,accepted};
+ const candidates=cleanAcceptedPublicEvidence([...loadEvidence(storage,publicCandidateEvidenceKey),...loadEvidence(storage,publicAcceptedEvidenceKey),...history]);
+ return {history,accepted:candidates};
 }
 export function savePublicResearchState(storage,state,record){
- state.accepted=cleanAcceptedPublicEvidence([...state.accepted,...state.history,record]);
- state.history=cleanPublicResearch([...state.history,record]);
+ const candidates=cleanAcceptedPublicEvidence([...state.accepted,...state.history,record]);
+ const history=cleanPublicResearch([...state.history,record]);
  try{
-  const body=JSON.stringify(state.accepted);
-  // Never advance citation history on disk before validated vocabulary is safe.
-  if((storage.getItem(publicAcceptedEvidenceKey)||'[]')!==body)storage.setItem(publicAcceptedEvidenceKey,body);
-  storage.setItem(publicEvidenceKey,JSON.stringify(state.history));
+  const body=JSON.stringify(candidates);
+  if((storage.getItem(publicCandidateEvidenceKey)||'[]')!==body)storage.setItem(publicCandidateEvidenceKey,body);
+  storage.setItem(publicEvidenceKey,JSON.stringify(history));
+  state.accepted=candidates;state.history=history;
   return true;
  }catch{return false;}
 }
@@ -189,16 +188,21 @@ export async function researchVerifiedPublicExcerpt(input,fetcher=globalThis.fet
  return {digest:input.documentDigest,source:probe.publicSource,page:probe.page,queryKey,links,matches,
    ...(learned?{learned:[{en:learned.en,row:learned.row,scope:learned.scope}]}:{})};
 }
+// Only fixed reviewed bilingual terms, with every current occurrence
+// independently proven in its own printed technical role. Citation/title
+// records are neither inputs nor authority for this effective glossary.
 export function applyCorroboratedPublicTerms(digest,sections,rows,accepted=[]){
  const choices=new Map();
  if(!verifiedPublicSource(digest)||!Array.isArray(sections))return choices;
- const validated=cleanAcceptedPublicEvidence([...accepted,...cleanPublicResearch(rows)]),pool=validated.filter(x=>x.digest===digest);
- for(const r of validated)for(const row of r.learned??[]){
-  const e=finishMaintenanceEvidence(row,r.links);
-  if(e&&!choices.has(e.en)&&scanMaintenanceApplies(sections,e.en))choices.set(e.en,e.zh);
+ for(const [en,zh,context] of bilingual){
+  if(allCurrentTermOccurrences(sections,en,t=>context.test(t)))choices.set(en,zh);
  }
- for(const [en,zh] of bilingual){
-  if(pool.some(x=>x.matches.includes(en)&&(sections[x.page-1]?.units??[]).some(u=>typeof u?.text==='string'&&phrase(u.text,en))))choices.set(en,zh);
+ // Preserve source occurrence order; the closed approved list supplies all
+ // targets, never a recovered external title, local citation or model draft.
+ for(const section of sections)for(const u of section?.units??[]){
+  for(const e of findMaintenanceEvidenceTerms(u.text,sections,sections.indexOf(section)+1)){
+   if(!choices.has(e.en)&&naerMaintenanceTerm(e.en)&&scanMaintenanceApplies(sections,e.en))choices.set(e.en,e.zh);
+  }
  }
  return choices;
 }

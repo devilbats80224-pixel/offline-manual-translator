@@ -68,3 +68,18 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  return value.promise;
 }
 export function clearPdfDirectPreview(job){if(job)directFrames.delete(job);}
+
+// A full-SOP source page can be shown before its translation is committed.
+// Completion belongs to the selected page, not to unrelated later pages.
+export function hasCommittedPdfPreviewPage(job,page){
+ return Number.isSafeInteger(page)&&page>=1&&job?.doc?.sections?.[page-1]?.p===page&&Boolean(job.sections?.[page-1]);
+}
+export function staleOriginalPdfPreview(job,page,stage){
+ return stage?.renderPath==='local-region-original'&&hasCommittedPdfPreviewPage(job,page);
+}
+// Recheck after the original region renderer yields. A completed page must
+// enter the translated preview route, and a stale job may not publish pixels.
+export function originalPdfPreviewDisposition({job,sourceDoc,page,ticket,currentTicket,currentJob}){
+ if(ticket!==currentTicket||currentJob!==job||job?.doc!==sourceDoc)return 'discard';
+ return hasCommittedPdfPreviewPage(job,page)?'rerender':'original';
+}
