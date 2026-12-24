@@ -175,7 +175,7 @@ test('adaptive readback never evicts an idle baseline, and releases reserved scr
  const {createNativeSourceRasterCache}=await import('../src/pdf-native-source-raster-cache.mjs');
  const W=1024,H=385,G=[3,31,7,35],transform=[1,0,0,-1,0,H],source=canvasSource([4,32,old]),
   visible=canvasSource([5,33,chinese]),set=[source,visible,visible];
- for(const action of ['fallback','throw','abort']){
+ for(const checkedScale of [scale,5])for(const action of ['fallback','throw','abort']){
   const controller=new AbortController(),open=()=>{};
   let closed=0;const calls=[[],[],[]];
   function createCanvas(w,h){return {width:w,get height(){return h;},set height(v){if(v===1&&h!==1)closed++;h=v;},
@@ -190,7 +190,7 @@ test('adaptive readback never evicts an idle baseline, and releases reserved scr
   let leaseClosed=0;
   assert.ok(sourceCache.keep({...binding,mode:'ownership',scale:1,width:W,height:H,group:G,transform},{close(){leaseClosed++;free();}}));
   const planes=set.map((paint,i)=>({viewport:{width:W,height:H,transform},page:{render({canvas}){canvas.index=i;canvas.paint=paint;return {promise:Promise.resolve()};}}}));
-  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas,open,sourceCache,signal:controller.signal});
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale:checkedScale,binding,createCanvas,open,sourceCache,signal:controller.signal});
   assert.equal(Boolean(cap),action==='fallback');
   assert.equal(closed,action==='fallback'?3:2);
   assert.deepEqual(calls[0].map(r=>r[3]),action==='fallback'?[128,128,128,1]:[224,161]);
@@ -256,5 +256,24 @@ test('original readback batching leaves worst-case archival allowance and releas
   const stats=cache.budget.stats();assert.equal(stats.evictions,0);assert.ok(stats.peak<=stats.limit);
   assert.equal(stats.bytes,action==='abort'?0:256*1024);assert.equal(closedLease,action==='abort'?1:0);
   cache.close();assert.equal(closedLease,1);assert.equal(cache.budget.stats().bytes,0);
+ }
+});
+
+test('high-scale comparison uses a larger exact readback only from idle shared budget, with source archive allowance unchanged',async()=>{
+ const W=3060,H=500,G=[3,31,7,35],sourceInk=[4,32,old],foreignInk=[W-1,H-2,foreign],replacementInk=[5,33,chinese];
+ const source=canvasSource(sourceInk,foreignInk),owned=canvasSource(sourceInk),retained=canvasSource(foreignInk),visible=canvasSource(replacementInk,foreignInk);
+ for(const mode of ['ownership','final'])for(const mismatch of [false,true]){
+  const last=canvasSource(...(mode==='ownership'?[sourceInk]:[replacementInk,foreignInk]),...(mismatch?[[W-1,H-1,foreign]]:[]));
+  const set=mode==='ownership'?[source,last,retained,retained]:[source,visible,last],calls=set.map(()=>[]);let live=0,peak=0;
+  const planes=set.map((paint,i)=>({viewport:{width:W,height:H},page:{render({canvas}){canvas.index=i;canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+  function createCanvas(w,h){live++;peak=Math.max(live,peak);return {width:w,get height(){return h;},set height(v){if(v===1&&h!==1)live--;h=v;},getContext(){return {getImageData:(...r)=>{calls[this.index].push(r);return {data:this.paint(...r)};}};}};}
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode,scale:5,binding,createCanvas});
+  assert.equal(Boolean(cap),!mismatch);assert.equal(peak,1);assert.equal(live,0);
+  assert.deepEqual(calls[0].map(r=>r[3]),[320,180],'original retains 4 MiB and double-headroom bound');
+  for(const reads of calls.slice(1).filter(r=>r.length))assert.deepEqual(reads,[[0,0,W,H]],'comparison independently checks every pixel including the last row in one bounded read');
+  if(cap){
+   for(const [i,reader] of cap.readers.entries())for(let y=0;y<H;y+=32){const rows=Math.min(32,H-y);assert.deepEqual(new Uint8ClampedArray(reader(0,y,W,rows)),set[i](0,y,W,rows));}
+   const stats=cap.stats();assert.ok(stats.peak<=8*1024*1024&&stats.peak>=W*H*4&&stats.peakAppCanvases===1);cap.close();assert.equal(cap.stats().bytes,0);
+  }
  }
 });
