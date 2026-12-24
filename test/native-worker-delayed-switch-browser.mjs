@@ -9,6 +9,7 @@ import {join} from 'node:path';
 import {PDFDocument,PDFName} from 'pdf-lib';
 import {chromium,expect} from '@playwright/test';
 import {makeNativeWorkerBrowserFixture,markerB,localizedA} from './native-worker-browser-fixture.mjs';
+import {normalSavePhaseTag,readNormalSavePhase,normalSaveDispatchPhases} from '../src/pdf-native-normal-witness.mjs';
 
 const html=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -23,7 +24,8 @@ const server=createServer((q,s)=>{
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');
 const url='http://127.0.0.1:'+server.address().port+'/';
-let browser,phase='launch';
+let browser,page,phase='launch';
+const phaseRows=new Map();
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  const context=await browser.newContext({viewport:{width:1180,height:790},serviceWorkers:'block',acceptDownloads:true});
@@ -33,18 +35,37 @@ try{
   network++;return r.abort();
  });
  await context.routeWebSocket('**/*',async s=>{sockets++;await s.close();});
- const page=await context.newPage();
+ page=await context.newPage();
+ page.on('console',message=>{
+  const raw=message.text(),prefix=normalSavePhaseTag+' ';
+  if(!raw.startsWith(prefix)||raw.length>120)return;
+  try{const row=readNormalSavePhase(JSON.parse(raw.slice(prefix.length)));if(row&&!phaseRows.has(row.phase))phaseRows.set(row.phase,row);}catch{}
+ });
  // Browser fixture only: preserve the actual worker and transport. Hold the
  // genuine response at the private receiver after standard evidence production.
  await page.addInitScript(expectedSourceSha=>{
   const d=Object.getOwnPropertyDescriptor(MessagePort.prototype,'onmessage');
   const w=Worker.prototype.terminate;
-  const state={armed:false,requests:new Set(),held:null,terminations:0,released:0,receipt:null};
+  const state={armed:false,requests:new Set(),held:null,terminations:0,released:0,receipt:null,
+   origin:performance.timeOrigin,matchedSentAt:null,postReturnedAt:null,postThrewAt:null,matchedTerminatedAt:null,
+   receiverClosedAt:null,matchedReplyAt:null,matchedReplyKind:null,workerErrorAt:null,workerMessageErrorAt:null,portMessageErrorAt:null,matchingPortSeen:false};
+  const now=()=>Math.round(performance.now());
+  const peers=new WeakMap(),matchedWorkers=new WeakSet(),matchedPorts=new WeakSet();
+  const NativeChannel=window.MessageChannel;
+  window.MessageChannel=class extends NativeChannel{
+   constructor(...args){super(...args);peers.set(this.port2,this.port1);}
+  };
+  const close=MessagePort.prototype.close;
+  MessagePort.prototype.close=function(...args){if(matchedPorts.has(this))state.receiverClosedAt??=now();return close.apply(this,args);};
   Object.defineProperty(window,'__paperflowFixtureTransport',{value:state});
   Object.defineProperty(MessagePort.prototype,'onmessage',{...d,set(listener){
    if(typeof listener!=='function')return d.set.call(this,listener);
    return d.set.call(this,event=>{
     const m=event.data;
+    if(matchedPorts.has(this)&&state.matchedReplyAt===null){
+     state.matchedReplyAt=now();
+     state.matchedReplyKind=m?.kind==='reviewed'?'reviewed':m?.kind==='no-op'?'no-op':'other';
+    }
     if((m?.kind==='reviewed'||m?.kind==='no-op')&&state.armed&&state.requests.has(m.nonce)&&(m.kind==='no-op'||m.sourceSha===expectedSourceSha)&&!state.receipt){
      state.receipt=m.kind;
      state.held=()=>{state.released++;listener.call(this,event);};
@@ -52,8 +73,22 @@ try{
    });
   }});
   const post=Worker.prototype.postMessage;
-  Worker.prototype.postMessage=function(m,...other){if(state.armed&&m?.kind==='review'&&m.sourceSha===expectedSourceSha&&typeof m.nonce==='string')state.requests.add(m.nonce);return post.call(this,m,...other);};
-  Worker.prototype.terminate=function(...a){state.terminations++;return w.apply(this,a);};
+  Worker.prototype.postMessage=function(m,...other){
+   const matched=state.armed&&m?.kind==='review'&&m.sourceSha===expectedSourceSha&&typeof m.nonce==='string';
+   if(!matched)return post.call(this,m,...other);
+   state.requests.add(m.nonce);
+   const first=state.matchedSentAt===null;
+   if(first){
+    state.matchedSentAt=now();matchedWorkers.add(this);
+    this.addEventListener('error',()=>{state.workerErrorAt??=now();},{once:true});
+    this.addEventListener('messageerror',()=>{state.workerMessageErrorAt??=now();},{once:true});
+    const port=peers.get(m.replyPort);
+    if(port){state.matchingPortSeen=true;matchedPorts.add(port);port.addEventListener('messageerror',()=>{state.portMessageErrorAt??=now();},{once:true});}
+   }
+   try{const result=post.call(this,first?{...m,normalSaveSyntheticPhaseTrace:true}:m,...other);if(first)state.postReturnedAt=now();return result;}
+   catch(error){if(first)state.postThrewAt=now();throw error;}
+  };
+  Worker.prototype.terminate=function(...a){state.terminations++;if(matchedWorkers.has(this))state.matchedTerminatedAt??=now();return w.apply(this,a);};
  },sha(files[0]));
  phase='starting page';await page.goto(url,{timeout:40_000,waitUntil:'domcontentloaded'});
  await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
@@ -111,5 +146,22 @@ try{
  assert.equal(await page.evaluate(()=>window.__paperflowFixtureTransport.released),1);
  assert.equal(await page.locator('#results').evaluate((e,text)=>e.textContent.includes(text),markerB),true);
  console.log(JSON.stringify({normalDocumentSwitch:true,delayedPrivateResult:true,widgetAndSaveBExact:true,network,sockets}));
-}catch(error){console.error(JSON.stringify({phase,error:error.name}));throw error;}
+}catch(error){
+ let custody=null;
+ try{custody=await page?.evaluate(()=>{
+  const s=window.__paperflowFixtureTransport;if(!s)return null;
+  const relative=key=>Number.isSafeInteger(s[key])&&Number.isSafeInteger(s.matchedSentAt)?s[key]-s.matchedSentAt:null;
+  return {origin:s.origin,matchedSentAt:s.matchedSentAt,requestCount:s.requests.size,matchingPortSeen:s.matchingPortSeen,
+   receipt:s.receipt,matchedReplyKind:s.matchedReplyKind,held:typeof s.held==='function',
+   postReturnedMs:relative('postReturnedAt'),postThrewMs:relative('postThrewAt'),
+   matchedReplyMs:relative('matchedReplyAt'),receiverClosedMs:relative('receiverClosedAt'),
+   workerTerminatedMs:relative('matchedTerminatedAt'),workerErrorMs:relative('workerErrorAt'),
+   workerMessageErrorMs:relative('workerMessageErrorAt'),portMessageErrorMs:relative('portMessageErrorAt')};
+ });}catch{}
+ const events=normalSaveDispatchPhases([...phaseRows.values()],custody??{});
+ if(custody){delete custody.origin;delete custody.matchedSentAt;}
+ // Observational fields are typed counts, phase names and relative milliseconds;
+ // no source bytes, nonce, arbitrary worker message or translated text.
+ console.error(JSON.stringify({phase,error:error.name,custody,events}));throw error;
+}
 finally{await browser?.close();server.closeAllConnections();server.close();await rm(temp,{recursive:true,force:true});}

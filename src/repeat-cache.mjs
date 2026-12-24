@@ -1,4 +1,4 @@
-import {readReceipt} from './workspace.mjs';
+import {readReceipt,exportImageReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
 export const repeatKey='paperflow.private-repeat.v1';
 export const repeatClearEpochKey='paperflow.private-repeat-cleared.v1';
@@ -67,6 +67,8 @@ export function commitRepeatStorage(storage,started,key,value,{aliases=[],pagePr
  return withRepeatLock(locks,()=>{
   const current=readRepeatStorage(storage);
   if(!current||current.epoch!==started.epoch||current.epoch?.startsWith('locked:')&&typeof locks?.request!=='function'||requireSameRaw&&current.raw!==started.raw)return false;
+  const requested=JSON.stringify(value);
+  if(typeof requested!=='string')return false;
   const old=current.raw??'',next=writeRepeatCache(old,key,value,{aliases,pageProof,epoch:current.epoch});
   if(!isRepeatStorageCurrent(storage,current))return false;
   const target=payloadKey(current.epoch);
@@ -79,7 +81,13 @@ export function commitRepeatStorage(storage,started,key,value,{aliases=[],pagePr
    }catch{}
    return false;
   }
-  return readRepeatCache(next,key)!==null;
+  // A bounded write may return the old envelope unchanged; neither a
+  // previous exact-key value nor a compatible alias proves this receipt was
+  // written. Confirm the actual storage readback in the same epoch.
+  const confirmed=readRepeatStorage(storage);
+  if(!confirmed||confirmed.epoch!==current.epoch)return false;
+  const valueRead=readRepeatCache(confirmed.raw,key,{exact:true});
+  return valueRead!==null&&JSON.stringify(valueRead)===requested;
  });
 }
 
@@ -106,7 +114,7 @@ function rows(raw){
  catch{return [];}
 }
 export function packRepeat(body,images,repairs=[]){
- return {body:readReceipt(body).map(({lines,...result})=>result),images:readReceipt(images),...(repairs.length?{repairs:repairNotes(repairs,Math.max(body.length,images.length))}:{})};
+ return {body:readReceipt(body).map(({lines,...result})=>result),images:exportImageReceipt(images),...(repairs.length?{repairs:repairNotes(repairs,Math.max(body.length,images.length))}:{})};
 }
 export function inflateRepeat(entry,sections){
  try{
@@ -123,10 +131,10 @@ export function inflateRepeat(entry,sections){
 }
 const aliasesOf=row=>Array.isArray(row?.aliases)?row.aliases.slice(0,2).filter(validKey):[];
 export const hasRepeatAliases=raw=>rows(raw).some(x=>aliasesOf(x).length);
-export function readRepeatCache(raw,key){
+export function readRepeatCache(raw,key,{exact=false}={}){
  if(!validKey(key))return null;
  const entries=rows(raw);
- return (entries.find(x=>x.key===key)??entries.find(x=>aliasesOf(x).includes(key)))?.value??null;
+ return (entries.find(x=>x.key===key)??(!exact?entries.find(x=>aliasesOf(x).includes(key)):null))?.value??null;
 }
 export async function repeatPageProofs(context,pages,sections){
  if(!Array.isArray(pages)||!pages.length||pages.length!==sections.length)return null;
