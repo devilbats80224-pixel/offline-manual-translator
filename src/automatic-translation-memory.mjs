@@ -47,6 +47,20 @@ export function detectAutomaticMemoryScope(sections){
  }
  return front;
 }
+// Shared source custody fence for both durable promotion and reuse of a
+// stored relation. Exact current ordered source graph and the recognized
+// equipment scope are rechecked; a pre-existing discrepancy fails closed.
+export function captureAutomaticSourceGraph(document,scope){
+ try{
+  const sections=document?.sections,renderer=document?.renderComparison,edition=document?.fileDigest,native=typeof renderer==='function';
+  if(!Array.isArray(sections)||!sections.length||(!native&&renderer!==undefined)||(native&&!/^[a-f0-9]{64}$/u.test(edition??'')))return null;
+  const identity=u=>typeof u?.text==='string'&&(native?typeof u.orig==='string'&&u.orig===u.text:u.orig===undefined||u.orig===u.text);
+  if(!sections.every(s=>Array.isArray(s?.units)&&s.units.every(identity))||detectAutomaticMemoryScope(sections)!==scope)return null;
+  const graph=sections.map(s=>({s,p:s.p,units:s.units,rows:s.units.map(u=>({u,text:u.text,orig:u.orig}))}));
+  return ()=>{try{return document.fileDigest===edition&&document.renderComparison===renderer&&document.sections===sections&&sections.length===graph.length&&
+    graph.every(({s,p,units,rows},i)=>sections[i]===s&&s.p===p&&s.units===units&&units.length===rows.length&&rows.every(({u,text,orig},n)=>units[n]===u&&identity(u)&&u.text===text&&u.orig===orig))&&detectAutomaticMemoryScope(sections)===scope;}catch{return false;}};
+ }catch{return null;}
+}
 // Identical button labels can trigger navigation or equipment motion even
 // within one model. Require a complete role in the source, never a bare UI name.
 function disambiguatedHome(source){
@@ -61,6 +75,7 @@ function disambiguatedHome(source){
 }
 const admissible=(scope,source)=>recognized(scope)&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
  (source.match(/[A-Za-z]+/gu)??[]).length>=4;
+export const automaticReuseSourceEligible=(scope,source)=>admissible(scope,source);
 export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
 export function offerAutomaticProposal(queue,row){
  if(queue.rows.length>=80||!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!quality(row.source,row.translation))return;

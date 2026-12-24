@@ -29,7 +29,7 @@ import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
-import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScope,newAutomaticProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
+import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
@@ -1738,19 +1738,11 @@ async function learnFinishedJob(job){
  const doc=job.doc,sections=doc.sections,output=job.sections,correctionSnapshot=corrections,correctionBytes=serializeCorrections(corrections);
  const catalog=job.docConsumables,termSnapshot=JSON.stringify([...terms]),profile=job.profile,edition=doc.fileDigest;
  const chamberScope=chamberScopeFor(job),cassetteFeedContext=job.cassetteFeedContext;
- // Native PDF original text is independent source custody, not merely a
- // captured previous value. An already-mismatched row cannot certify any
- // automatic relation in the document, including a distant group member.
- const nativeRenderer=doc.renderComparison,nativePdf=typeof nativeRenderer==='function';
- if(!nativePdf&&nativeRenderer!==undefined)return;
- const sourceIdentity=u=>typeof u?.text==='string'&&(nativePdf?typeof u.orig==='string'&&u.orig===u.text:u.orig===undefined||u.orig===u.text);
- if(detectAutomaticMemoryScope(sections)!==scope||!sections.every(s=>s.units.every(sourceIdentity)))return;
- const native=sections.map(s=>({s,p:s.p,units:s.units,rows:s.units.map(u=>({u,text:u.text,orig:u.orig}))}));
+ const currentSource=captureAutomaticSourceGraph(doc,scope);if(!currentSource)return;
  const allowed=()=>{try{return memoryEpoch===epoch&&automaticMemory===savedState&&jobs.includes(job)&&memoryOption.checkbox.checked&&!cancelled&&
-   readyDocument(job)&&!$('page-step').checked&&!job.resumed&&!job.publicResultRevision&&job.doc===doc&&doc.renderComparison===nativeRenderer&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&
+   readyDocument(job)&&!$('page-step').checked&&!job.resumed&&!job.publicResultRevision&&job.doc===doc&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&currentSource()&&
    job.automaticScope===scope&&chamberScopeFor(job)===chamberScope&&job.cassetteFeedContext===cassetteFeedContext&&memoryScopeFor(job)===manualScope&&job.profile===profile&&activeGlossary(job)===version&&
    corrections===correctionSnapshot&&serializeCorrections(corrections)===correctionBytes&&job.docConsumables===catalog&&JSON.stringify([...termsFor(job)])===termSnapshot&&
-   sections.length===native.length&&native.every(({s,p,units,rows},i)=>sections[i]===s&&s.p===p&&s.units===units&&units.length===rows.length&&rows.every(({u,text,orig},n)=>units[n]===u&&sourceIdentity(u)&&u.text===text&&u.orig===orig))&&
    proposals.every(x=>sections[x.page]?.units[x.unit]?.text===x.source&&output[x.page]?.lines[x.unit]===x.source&&output[x.page]?.result[x.unit]===x.translation&&!output[x.page]?.unresolved?.[x.unit]&&!sourceConflictFor(x.source,catalog,terms)&&!findScopedCorrection(corrections,manualScope,x.source));}catch{return false;}};
  if(!allowed())return;
  const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,verify:(source,translation,row)=>
@@ -2119,6 +2111,22 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           await resolveReviewedSourcePage({entries:privateEntriesFor(j),doc:j.doc,section:s,scope:exactScope,terms,options:renderContext,
            overridden:u=>Boolean(catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]))||
             findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null}):null;
+        async function currentAutomaticHit(u,canonical=null){
+          if(!memoryOption.checkbox.checked||!automaticMemory.length||!automaticReuseSourceEligible(j.automaticScope,u.text)||
+             findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null)return null;
+          const document=j.doc,source=u.text,namedScope=j.automaticScope,stored=automaticMemory;
+          const currentSource=captureAutomaticSourceGraph(document,namedScope),unitIndex=s.units.indexOf(u);
+          if(!currentSource||document.sections[index]!==s||unitIndex<0||renderContext.documentScope!==namedScope||
+             document.renderComparison&&(renderContext.nativePageLines?.length!==s.units.length||s.units.some((unit,i)=>unit.text!==renderContext.nativePageLines[i])))
+            throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
+          const candidate=await getAutomaticTranslation(stored,namedScope,source,(original,translation)=>
+            (canonical===null||translation===canonical)&&verifyAutomaticRelation(original,translation,terms,renderContext));
+          const now=pageRevision();
+          if(j.doc!==document||!currentSource()||document.sections[index]!==s||s.units[unitIndex]!==u||u.text!==source||
+             j.automaticScope!==namedScope||revision.some((value,k)=>value!==now[k]))
+            throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
+          return memoryOption.checkbox.checked&&automaticMemory===stored?candidate:null;
+        }
         async function resolveDraft(u,lane){
           const conflict=sourceConflictFor(u.text,catalog,terms);
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
@@ -2133,7 +2141,15 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             return {u,a,remembered:null,builtinText:null,autoHit:null};
           }
           const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);
-          if(domainReading!==null)return {u,a:{text:domainReading,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit:null};
+          if(domainReading!==null){
+            // A current source-bound rule remains authoritative. Reuse a
+            // durable relation only when it independently reproduces that
+            // exact canonical reading in the same verified equipment scope.
+            // No foreign, page-only, manually overridden or draft relation
+            // can turn an existing row into a reusable hit.
+            const autoHit=await currentAutomaticHit(u,domainReading);
+            return {u,a:{text:autoHit??domainReading,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit};
+          }
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,renderContext);
           if(foreignHome)return {u,a:foreignHome,remembered:null,builtinText:null,autoHit:null};
           const cacheKey=JSON.stringify([scope,chamber,maintenance,j.cassetteFeedContext,scopedLexicalRevision,/\bcassettes?\b/iu.test(u.text)?cassetteRelation(u.text,renderContext.nativePageLines):null,u.text]);
@@ -2159,7 +2175,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const builtInDraft=conflict||lexicalLabel?null:canonicalMiraWipeReading(u.text,builtIn.get(u)??null);
           const builtinText=acceptsApprovedEtchText(u.text,builtInDraft)&&acceptsApprovedBrandText(u.text,builtInDraft)?builtInDraft:null;
           const autoHit=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null||!memoryOption.checkbox.checked?null:
-           await getAutomaticTranslation(automaticMemory,j.automaticScope,u.text,(source,translation)=>verifyAutomaticRelation(source,translation,terms,renderContext));
+           await currentAutomaticHit(u);
 
           // Context-sensitive verified rules bypass the text cache in both
           // directions: another page may contain identical text but lack these roles.
