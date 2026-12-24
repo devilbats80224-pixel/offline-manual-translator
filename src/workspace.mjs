@@ -24,12 +24,24 @@ export function readReceipt(sections){
     return {label:clean(q.label,512),lines:q.lines.map(x=>clean(x)),result:q.result.map(x=>clean(x)),review:!!q.review,caution:!!q.caution,...(q.imageAnchor?{imageAnchor:q.imageAnchor}:{}),...(q.unresolved?{unresolved:q.unresolved}:{}),...(q.labelBoxes?{labelBoxes:q.labelBoxes}:{}),...(q.imageReview===undefined?{}:{imageReview:checkedImageReview(q.imageReview)})};
   });
 }
+// Live image recognition may carry transient paint permission. Export only
+// the reading and anchor, never that permission. Untrusted receipt readers
+// retain the strict allowed-field validation above.
+export function exportImageReceipt(sections){
+ if(!Array.isArray(sections))return readReceipt(sections);
+ return readReceipt(sections.map(q=>{
+  if(!q||!Object.hasOwn(q,'verifiedWordmark'))return q;
+  if(typeof q.verifiedWordmark!=='boolean'||!Array.isArray(q.imageAnchor)||q.imageAnchor.length!==4||!Array.from(q.imageAnchor).every(v=>Number.isFinite(v)&&Math.abs(v)<1e6))throw Error('圖說錨點格式不符。');
+  const {verifiedWordmark,...receipt}=q;
+  return receipt;
+ }));
+}
 // Length-prefixed JSON followed by original-file bytes, no base64 memory overhead.
 export async function makeWorkspace(jobs, glossary, preset){
   if(!jobs.length||jobs.length>entriesLimit)throw Error('工作快照可存 1 至 6 份。');
   const header={schema,preset,glossary:clean(glossary,85000),jobs:jobs.map(j=>{
     if(!j.file||j.file.size>fileLimit)throw Error('文件超過快照的每檔上限。');
-    return {name:workspaceName(j.file.name),bytes:j.file.size,mime:j.file.type,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:readReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
+    return {name:workspaceName(j.file.name),bytes:j.file.size,mime:j.file.type,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:exportImageReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
   })};
   const bytes=new TextEncoder().encode(JSON.stringify(header));
   const totals=jobs.reduce((a,b)=>a+b.file.size,bytes.length+4);

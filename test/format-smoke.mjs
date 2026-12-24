@@ -1,4 +1,5 @@
 import {openAdvanced} from './open-advanced.mjs';
+import {installFormatAutoLifecycleWitness} from './format-auto-lifecycle-witness.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
@@ -101,6 +102,7 @@ try {
  const ctx=await browser.newContext({offline:true,acceptDownloads:true,hasTouch:true,isMobile:true,viewport:{width:390,height:900}});
  const attempted=[];
  await ctx.route(/^https?:/u,r=>{attempted.push(r.request().url());return r.abort();});
+ await ctx.addInitScript(installFormatAutoLifecycleWitness);
  const page=await ctx.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60_000});
@@ -115,8 +117,12 @@ try {
   await page.waitForFunction(()=>document.querySelectorAll('#queue .doc-tab').length===4&&
    [...document.querySelectorAll('#queue .doc-tab')].every(b=>b.dataset.stage==='ready')&&document.querySelector('#stop').disabled,{},{timeout:Number(process.env.AUTO_SMOKE_TIMEOUT??60000)});
  }catch(e){
+  const witness=await page.evaluate(()=>globalThis.__formatAutoLifecycleWitness?.()).catch(()=>null);
+  console.log('FORMAT_AUTO_LIFECYCLE',JSON.stringify(witness));
   throw Error('Automatic file translation did not complete. Expected four ready documents without pressing start. Actual: '+await readState(),{cause:e});
  }
+ const witness=await page.evaluate(()=>globalThis.__formatAutoLifecycleWitness?.()).catch(()=>null);
+ console.log('FORMAT_AUTO_LIFECYCLE',JSON.stringify(witness));
  assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
  assert.ok(await page.locator('#results pre').count()>0);
  for(const [name,b] of inputs){
