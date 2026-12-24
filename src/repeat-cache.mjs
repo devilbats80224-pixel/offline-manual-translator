@@ -3,7 +3,8 @@ import {repairNotes} from './region-repair.mjs';
 import {denseOwnDataArray,validNativeSource,nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {verifySavedProcedure} from './core.mjs';
 import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
-import {renderUnscopedRobotAxisHomeDraft,isStandalonePrintedNotation} from './operation-bindings.mjs';
+import {renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
+import {printedLiteralPolicy} from './printed-literal-policy.mjs';
 export const repeatKey='paperflow.private-repeat.v1';
 export const repeatClearEpochKey='paperflow.private-repeat-cleared.v1';
 const repeatStorageLock='paperflow-private-repeat-cache-v1';
@@ -233,8 +234,9 @@ export async function revalidateChangedRepeatBody({section,cached,terms,context,
    if(source===candidate&&bareHeldIdentifier(source)){
     result.push(source);unresolved.push(true);continue;
    }
-   if(source===candidate&&isStandalonePrintedNotation(source)){
-    result.push(source);unresolved.push(false);continue;
+   const literal=printedLiteralPolicy(source,context);
+   if(source===candidate&&literal.preserve){
+    result.push(source);unresolved.push(!literal.approved);continue;
    }
    if(!await verifySavedProcedure(source,candidate,terms,context)||!current())return null;
    result.push(candidate);unresolved.push(false);

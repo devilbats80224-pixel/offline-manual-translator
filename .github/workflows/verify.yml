@@ -1367,6 +1367,9 @@ jobs:
       - name: All selected exact native source groups and canonical image-owner proof
         if: matrix.lane == 'ordinary'
         run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures
+      - name: Exact rotated native glyph fringe and protected neighbours
+        if: matrix.lane == 'ordinary'
+        run: node test/rotated-native-overhang-fixture.mjs fixed-public-fixtures
       - name: Exact paired BOM native omission proof
         if: startsWith(matrix.lane, 'native-bom-foam11-')
         run: node test/reconstructed-bom-omission-fixture.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf

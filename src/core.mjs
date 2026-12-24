@@ -1,3 +1,4 @@
+import {printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol} from './printed-literal-policy.mjs';
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {domainCandidateIndex,guardDomainSenseDraft,approvedMechanicalTerm,withReviewedMechanicalTerms,admitsDomainSentence} from './domain-candidate-admission.mjs';
@@ -17,7 +18,7 @@ import {verifiedNativeHeading,verifiedNativeMaintenanceObjective,verifiedNativeW
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
-import {renderScopedHomeSentence,renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
+import {renderScopedHomeSentence,renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
@@ -102,7 +103,7 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  const t=text.trim();
  const measurement=renderMeasurementField(t);
  if(measurement)return measurement;
- if(/^RIT SMFL$/u.test(t)||/^R\s*[·•]\s*I\s*[·•]\s*T$/u.test(t))return t;
+ if(printedSafeLabelRole(text,{maintenanceContext}))return text;
  if(/^Title:\s*ASML Stepper$/iu.test(t))return '名稱：ASML 步進式曝光機（Stepper）';
  if(/^Instructions$/iu.test(t))return '操作說明';
  if(/^Date\s*\/\s*Rev\.?$/iu.test(t))return '日期／版次';
@@ -110,7 +111,6 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  const cured=t.match(/^removing cured ([A-Z][A-Z\d-]{1,35}[®™℠](?:\s+[A-Z\d][A-Z\d-]{0,12}))\s*(?:\(continued from page\s+(\d{1,4})\))?\s*:$/iu);
  if(cured)return '去除已固化的 '+cured[1]+(cured[2]?'（接續第 '+cured[2]+' 頁）':'')+'：';
  if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
- if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT|[A-Z])[.]?$/u.test(t))return text;
  if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';
  if(/^NOTE\s*[:.]?$/iu.test(t))return '備註：';
  if(/^applied materials®?\*?\s+endura\b(?:®\*?|\*)?\s+pvd$/iu.test(t))return '應用材料（Applied Materials） Endura'+(/endura®/iu.test(t)?'®':'')+' PVD';
@@ -118,14 +118,11 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  if(header)return '應用材料（AMAT）Endura'+(header[1]??'')+' '+(header[2].toLowerCase().startsWith('degas')?'除氣腔室':'預清洗腔室')+'（'+header[2]+'）預防保養流程'+(/\(CONT/iu.test(t)?'（續）':'')+'：';
  const hotPlate=t.match(/^Lam\s+2300\s+Exelan\s+Flex\s+(Oxide\s+Etch\s+)?Hot\s+Plate(?:\s+(PM\s+Procedure)(\s*\(Cont[’']?d\))?)?\s*(:)?$/iu);
  if(hotPlate)return 'Lam 2300 Exelan Flex '+(hotPlate[1]?'氧化物蝕刻':'')+'加熱盤（Hot Plate）'+(hotPlate[2]?'預防保養流程':'')+(hotPlate[3]?'（續）':'')+(hotPlate[4]?'：':'');
- if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+\d{6,8}\.docx$/iu.test(t))return t;
- if(maintenanceContext&&/^LAM [1-9]\d{2,3} (?:POLY|OXIDE) ETCH Wet Scrub PM \d{6,8}\.docx$/iu.test(t))return text;
  if(/^Hot\s+Plate$/iu.test(t))return '加熱盤（Hot Plate）';
  if(/^Completed Hot Plate PM$/iu.test(t))return '加熱盤（Hot Plate）保養完成';
  if(/^Completed Process Chamber PM$/iu.test(t))return '製程腔室（Process Chamber）保養完成';
  if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch$/iu.test(t))return 'Lam 2300 Exelan Flex 氧化物蝕刻';
  if(/^Lam\s+2300\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+Kit\s+PM\s+Kit\s+P\/N:$/iu.test(t))return 'Lam 2300 氧化物蝕刻加熱盤（Hot Plate）保養套件，料號：';
- if(maintenanceContext&&/^HT4500-LAMHP1$/iu.test(t))return t;
  if(/^Improved tool recovery$/iu.test(t))return '改善機台恢復';
  if(/^Using IPA$/iu.test(t))return '使用異丙醇（IPA）';
  const duration=t.match(/^(?:(Recovery time):\s*)?(\d+(?:\.\d+)?)(?:\s*(?:to|[-–])\s*(\d+(?:\.\d+)?))?\s+(hours?|minutes?|seconds?)\.?$/iu);
@@ -491,11 +488,13 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const prerequisite='未先去除光阻（'+rule[3]+'），不得裝載光罩（'+rule[2]+'）。';
     return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
   }
+  if(unscopedPrintedSymbol(source))return {text:source,caution:false,review:true,untranslated:true,issue:'unscoped-printed-symbol'};
   const safe=readSupplyLabel(source,terms)??safeLabels(source,{maintenanceContext:fromPage});
   if(safe!==null)return {text:safe,caution,review:false};
   const label=catalogIdentity(source,terms);
   if(label!==null)return {text:label,caution,review:false};
-  if(isStandalonePrintedNotation(source))return {text:source,caution:false,review:false};
+  const literalRole=printedLiteralPolicy(source,{maintenanceContext:fromPage,nativePageLines});
+  if(literalRole.preserve)return {text:source,caution:false,review:!literalRole.approved};
   // A preposed “using” clause names the material, not the part to wet.
   const wiping=source.trim().match(/^using\s+(?:an?\s+|the\s+)?lightly dampened\s+([A-Za-z0-9®™ -]+?)\s*,?\s+wipe\s+(?:the\s+)?([A-Za-z0-9®™ -]+)[.]?$/iu);
   if(wiping){
@@ -589,7 +588,8 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(!/\p{Script=Han}/u.test(raw))return 'draft-no-target-script';
     return 'protected-anchor-unmatched';
   };
-  const primaryIssues=whole===null?[failedDraftReason()]:translationIssues(source,whole,fromPage);
+  const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');return issues;};
+  const primaryIssues=whole===null?[failedDraftReason()]:modelIssues(whole);
   if(contextual&&whole!==null&&!acceptsContextualDataRetry(contextual,whole))primaryIssues.push('data-intent-unverified');
   if(scanLimit){
     const fixed=renderScanStepHeight(scanLimit);
@@ -629,7 +629,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const normalized=retrySentenceCase(input,spans);
     if(normalized){
       const restored=alignWholeSentence(await call(normalized),spans);
-      if(restored!==null&&!translationIssues(source,restored,fromPage).length)
+      if(restored!==null&&!modelIssues(restored).length)
         return {text:restored,caution,review:true};
     }
   }
@@ -640,7 +640,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     try{knownFailure=(await verifiedFailedAnchorRetry?.(retryInput))===true;}catch{}
     const retry=knownFailure?null:await call(retryInput);
     const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
-    if(fixed!==null&&!translationIssues(source,fixed,fromPage).length)return {text:fixed,caution,review:true};
+    if(fixed!==null&&!modelIssues(fixed).length)return {text:fixed,caution,review:true};
   }
   // Retry only whole standalone sentences, and only once after the full context
   // failed. A single failed sentence rejects the merged candidate.
@@ -654,7 +654,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
         result.push(part);
       }
       const text=result.map(p=>p.text).join(' ');
-      if(result.length===sentences.length&&!translationIssues(source,text,fromPage).length)
+      if(result.length===sentences.length&&!modelIssues(text).length)
         return {text,caution:caution||result.some(p=>p.caution),review:true,untranslated:false};
     }
   }
@@ -667,7 +667,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const retry=await renderText(body,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry});
     if(!retry.untranslated&&/\p{Script=Han}/u.test(retry.text)){
       const marked=/^(?:務必|必須)/u.test(retry.text)?retry.text:'務必'+retry.text;
-      if(!translationIssues(source,marked,fromPage).length)return {text:marked,caution,review:true};
+      if(!modelIssues(marked).length)return {text:marked,caution,review:true};
     }
   }
   // Never translate isolated gaps: without their object or condition they can invert the operation.

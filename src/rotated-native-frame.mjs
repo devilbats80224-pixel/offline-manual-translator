@@ -35,6 +35,11 @@ function nativeLineMatrix(fn,args,ops,index,upright=false){
    // PDF.js dependency waits for named font/object data; it does not execute
    // a CanvasGraphics positioning command.
    if(!Array.isArray(args[i])||!args[i].length||!args[i].every(x=>typeof x==='string'&&x.length))return null;
+  }else if(!upright&&Number.isInteger(ops.setFlatness)&&fn[i]===ops.setFlatness){
+   // PDF.js CanvasGraphics.setFlatness is a positioning-neutral no-op in
+   // the pinned renderer. Admit only its actual bounded numeric operand;
+   // unknown graphics/text state and positioning mismatches still refuse.
+   if(!Array.isArray(args[i])||args[i].length!==1||!Number.isFinite(args[i][0])||args[i][0]<0||args[i][0]>100)return null;
   }else if(!allowed.has(fn[i]))return null;
   else if(fn[i]===ops.showText)fresh=false;
   else if(upright&&!Number.isFinite(args[i]?.[0]))return null;
@@ -65,14 +70,15 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
  const {fnArray:fn,argsArray:args}=list, indices=[];
  const resets=new Set([ops.setTextMatrix,ops.moveText].filter(Number.isInteger));
  const nextAllowed=new Set([ops.endText,ops.moveText,ops.setFont,ops.setCharSpacing,ops.setWordSpacing,
-  ...(upright?[ops.setLeading,ops.nextLine,ops.setLeadingMoveText,ops.setFillRGBColor,ops.setStrokeRGBColor]:[])].filter(Number.isInteger));
+  ...(upright?[ops.setLeading,ops.nextLine,ops.setLeadingMoveText,ops.setFillRGBColor,ops.setStrokeRGBColor]:[ops.setFlatness])].filter(Number.isInteger));
+ const validNext=n=>nextAllowed.has(fn[n])&&(fn[n]!==ops.setFlatness||Array.isArray(args[n])&&args[n].length===1&&Number.isFinite(args[n][0])&&args[n][0]>=0&&args[n][0]<=100);
  for(let n=1;n<fn.length-1;n++){
   if(fn[n]!==ops.showText||!Array.isArray(args[n]?.[0])||args[n][0].map(v=>v?.unicode??'').join('').trim()!==source)continue;
   // Count all matching glyph groups, not merely the syntactically eligible one.
   const legacy=fn[n-1]===ops.setTextMatrix&&fn[n+1]===ops.endText;
   const exact=raw=>raw?.length===6&&transform.every((v,i)=>Math.abs(v-raw[i])<.05);
   const legacyMatch=legacy&&exact(args[n-1]?.[0]);
-  const state=!legacyMatch&&(upright||resets.has(fn[n-1]))&&nextAllowed.has(fn[n+1])?nativeLineMatrix(fn,args,ops,n,upright):null;
+  const state=!legacyMatch&&(upright||resets.has(fn[n-1]))&&validNext(n+1)?nativeLineMatrix(fn,args,ops,n,upright):null;
   const scaled=state?.fontSize?state.matrix.map((v,i)=>i<4?v*state.fontSize:v):null;
   const matched=legacyMatch||exact(state?.matrix)||exact(scaled);
   indices.push({n,matched,legacy:legacyMatch});
@@ -120,7 +126,7 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
      }
      parts.push(text);glyphOps.push(j);
      if(parts.length>3)break;
-     if(parts.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source)&&nextAllowed.has(fn[j+1]))
+     if(parts.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source)&&validNext(j+1))
       groups.push({n,group:glyphOps.slice(),matched:true,legacy:false});
     }
    }
@@ -182,6 +188,55 @@ export function clipRotatedPaperToProtectedNative(before,clean,width,rect,blocke
  }
  if(blockers.some(b=>intersects(kept,b))||!splitNativeFromWhitePage(before,clean,width,kept,{blackInk}))return null;
  return kept;
+}
+// Capture the live body row before the first asynchronous paint operation.
+// This is not source authority: original worker/PDF.js proof is still required.
+export function captureRotatedPaperRow(section,unit,{stopped=()=>false}={}){
+ try{
+  const units=section.units,order=units.slice(),index=order.indexOf(unit),page=section.p,view=section.view,viewBox=view.viewBox,viewValues=viewBox.slice(),rotation=view.rotation,source=unit.orig,target=unit.tr,boxes=unit.boxes,box=boxes[0];
+  if(index<0||!Number.isSafeInteger(page)||![90,180,270].includes(rotation)||viewValues.length!==4||!viewValues.every(Number.isFinite)||typeof source!=='string'||typeof target!=='string'||boxes.length!==1||unit.text!==source||typeof stopped!=='function')return null;
+  const shape=[box.x,box.y,box.w,box.h,box.noOverlay];
+  if(!shape.slice(0,4).every(Number.isFinite)||shape[2]<=0||shape[3]<=0)return null;
+  const current=()=>{try{return !stopped()&&section.p===page&&section.view===view&&view.rotation===rotation&&view.viewBox===viewBox&&viewBox.length===4&&viewValues.every((v,i)=>v===viewBox[i])&&section.units===units&&units.length===order.length&&order.every((u,i)=>u===units[i])&&unit.orig===source&&unit.text===source&&unit.tr===target&&unit.boxes===boxes&&boxes.length===1&&boxes[0]===box&&shape.every((v,i)=>v===[box.x,box.y,box.w,box.h,box.noOverlay][i]);}catch{return false;}};
+  return current()?Object.freeze({source,target,current}):null;
+ }catch{return null;}
+}
+// Recover only an independently removed rotated glyph group's measured ink
+// overhang. The original proof is not relaxed: the new rectangle must contain
+// every changed pixel, become entirely opaque white, and exclude every known
+// neighbour/protected region. Never round away a difference outside the mask.
+export function recoverRotatedPaperInkOverhang({before,clean,width,frame,source,items,list,ops,viewport,rotation,blockers=[]}={}){
+ try{
+  if(!frame?.stateBound||!Array.isArray(items)||items.length>1500||!Array.isArray(blockers)||!Number.isFinite(viewport?.scale)||viewport.scale<1||!Number.isSafeInteger(width)||width<1||!(before instanceof Uint8Array||before instanceof Uint8ClampedArray)||!(clean instanceof Uint8Array||clean instanceof Uint8ClampedArray)||before.length!==clean.length||before.length%(width*4)!==0)return null;
+  const actual=rotatedNativeFrame(source,items,list,ops,viewport,rotation);
+  if(!actual?.stateBound||actual.only!==frame.only||JSON.stringify(actual.rect)!==JSON.stringify(frame.rect)||JSON.stringify(actual.group??[actual.only])!==JSON.stringify(frame.group??[frame.only]))return null;
+  const rect=actual.rect,halo=Math.min(2,Math.floor(viewport.scale));
+  if(!validPixelRect(rect)||rect[0]<0||rect[1]<0||rect[2]>width||rect[3]>before.length/(width*4)||halo<1)return null;
+  let ink=[Infinity,Infinity,-Infinity,-Infinity];
+  for(let i=0;i<before.length;i+=4){
+   if(before[i]===clean[i]&&before[i+1]===clean[i+1]&&before[i+2]===clean[i+2]&&before[i+3]===clean[i+3])continue;
+   const x=i/4%width,y=Math.floor(i/4/width);
+   // A single changed pixel beyond the bounded physical glyph fringe is a
+   // refusal, never an ignored tolerance or an invitation to enlarge art.
+   if(x<rect[0]-halo||x>=rect[2]+halo||y<rect[1]-halo||y>=rect[3]+halo)return null;
+   ink=[Math.min(ink[0],x),Math.min(ink[1],y),Math.max(ink[2],x+1),Math.max(ink[3],y+1)];
+  }
+  if(!validPixelRect(ink)||encloses(rect,ink))return null;
+  const expanded=[Math.min(rect[0],ink[0]),Math.min(rect[1],ink[1]),Math.max(rect[2],ink[2]),Math.max(rect[3],ink[3])];
+  const owner=items.filter(v=>v.str?.trim()===source&&v.dir==='ltr');if(owner.length!==1)return null;
+  const [a,b,c,d,e,f]=viewport.transform,neighbors=[];
+  for(const it of items){
+   if(it===owner[0]||typeof it.str==='string'&&!it.str.trim())continue;
+   if(typeof it.str!=='string'||it.transform?.length!==6||!Array.from(it.transform).every(Number.isFinite)||!Number.isFinite(it.width)||it.width<0)return null;
+   const [g,h,i,j,k,l]=it.transform,[xv,yv,xw,yw,x,y]=[a*g+c*h,b*g+d*h,a*i+c*j,b*i+d*j,a*k+c*l+e,b*k+d*l+f],length=Math.hypot(xv,yv);
+   if(!length)return null;
+   const dx=xv/length*it.width*viewport.scale,dy=yv/length*it.width*viewport.scale;
+   const xs=[x+xw,x-xw*.22,x+dx+xw,x+dx-xw*.22],ys=[y+yw,y-yw*.22,y+dy+yw,y+dy-yw*.22];
+   const n=[Math.floor(Math.min(...xs)),Math.floor(Math.min(...ys)),Math.ceil(Math.max(...xs)),Math.ceil(Math.max(...ys))];
+   if(!validPixelRect(n))return null;neighbors.push(n);
+  }
+  return clipRotatedPaperToProtectedNative(before,clean,width,expanded,[...blockers,...neighbors],{blackInk:true});
+ }catch{return null;}
 }
 export function displayRectPdfBounds(rect,viewport){
  if(!validPixelRect(rect)||typeof viewport?.convertToPdfPoint!=='function')return null;

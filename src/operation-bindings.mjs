@@ -18,6 +18,9 @@ function unitPairs(value){
  pairs.push(...[...plain.matchAll(/([攝華])氏\s*([-+−]?(?:\d+(?:\.\d+)?|\.\d+))\s*度/gu)].map(m=>[normNum(m[2]),m[1]==='攝'?'°c':'°f']));
  return pairs;
 }
+// Reuse the exact current unit parser in ordered generic-draft QA. Its
+// spelling equivalences are semantic units only, never numeric conversions.
+export function explicitNumberUnitPairs(text){return unitPairs(text).map(pair=>Object.freeze(pair.slice()));}
 export function numberUnitConflict(source,candidate){
  const expected=unitPairs(source);
  // Avoid silently changing conversions or expanding ambiguous single-unit

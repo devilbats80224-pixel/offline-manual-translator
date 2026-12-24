@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rotatedNativeFrame,splitNativeFromWhitePage,createRotatedNativeBatches,displayProtectedRect,clipRotatedPaperToProtectedNative,displayRectPdfBounds} from '../src/rotated-native-frame.mjs';
+import {rotatedNativeFrame,splitNativeFromWhitePage,createRotatedNativeBatches,displayProtectedRect,clipRotatedPaperToProtectedNative,recoverRotatedPaperInkOverhang,captureRotatedPaperRow,displayRectPdfBounds} from '../src/rotated-native-frame.mjs';
 const ops={beginText:1,setTextMatrix:2,showText:3,endText:4};
 const source='Sample label',glyphs=[...source].map(unicode=>({unicode}));
 test('alternate rotated viewport normalizes a unique horizontal glyph operation only',()=>{
@@ -119,4 +119,57 @@ test('rotated generic stamp crops only proven white edge away from exact native 
  const pv={scale:2.7,convertToViewportPoint:(x,y)=>[y*2.7,x*2.7],convertToPdfPoint:(x,y)=>[y/2.7,x/2.7]};
  assert.deepEqual(displayProtectedRect([313.98,46.5,336,145],pv),[120,842,398,913]);
  assert.deepEqual(displayRectPdfBounds([125,786,393,842],pv),[786/2.7,125/2.7,842/2.7,393/2.7]);
+});
+
+
+test('state-bound measured glyph overhang admits only exact contained own ink and disjoint neighbours',()=>{
+ const o={...ops,moveText:5,setCharSpacing:6,setWordSpacing:7,setFont:8};
+ const transform=[0,-18,18,0,80,200],items=[{str:source,dir:'ltr',transform,width:54}];
+ const viewport={width:300,height:200,scale:1,transform:[0,-1,-1,0,300,200],convertToPdfPoint:(x,y)=>[200-y,300-x]};
+ const list={fnArray:[1,2,3,5,3,6,4],argsArray:[[],[new Float32Array([0,-18,18,0,62,200])],[[{unicode:'x'}]],[0,1],[glyphs],[0],[]]};
+ const frame=rotatedNativeFrame(source,items,list,o,viewport,270);assert.ok(frame?.stateBound);
+ const width=300,clean=new Uint8Array(width*200*4).fill(255),before=clean.slice();
+ const black=(a,x,y)=>a.fill(0,(y*width+x)*4,(y*width+x)*4+3);
+ for(let y=108;y<115;y++)for(let x=130;x<155;x++)black(before,x,y);
+ const args={before,clean,width,frame,source,items,list,ops:o,viewport,rotation:270};
+ assert.equal(clipRotatedPaperToProtectedNative(before,clean,width,frame.rect,[],{blackInk:true}),null);
+ assert.deepEqual(recoverRotatedPaperInkOverhang(args),[100,102,155,124]);
+ const outside=before.slice();black(outside,155,111);assert.equal(recoverRotatedPaperInkOverhang({...args,before:outside}),null);
+ const color=before.slice();color[(110*width+154)*4+2]=40;assert.equal(recoverRotatedPaperInkOverhang({...args,before:color}),null);
+ const art=clean.slice();art[(110*width+145)*4]=244;assert.equal(recoverRotatedPaperInkOverhang({...args,clean:art}),null);
+ assert.equal(recoverRotatedPaperInkOverhang({...args,blockers:[[154,109,160,115]]}),null);
+ const neighbor={str:'other',dir:'ltr',transform:[0,-18,18,0,80,146],width:20};
+ assert.equal(recoverRotatedPaperInkOverhang({...args,items:[...items,neighbor]}),null);
+ assert.equal(recoverRotatedPaperInkOverhang({...args,items:[...items,items[0]]}),null);
+ assert.equal(recoverRotatedPaperInkOverhang({...args,items:[...items,{str:'other',transform:[0]}]}),null);
+ assert.equal(recoverRotatedPaperInkOverhang({...args,frame:{...frame,stateBound:false}}),null);
+ assert.equal(recoverRotatedPaperInkOverhang({...args,frame:{...frame,rect:[99,102,154,124]}}),null);
+ assert.equal(recoverRotatedPaperInkOverhang({...args,before:clean}),null);
+});
+
+
+test('rotated native paint captures source target page and ordered native rows across async work',()=>{
+ const fresh=()=>{const first={text:'Sample label',orig:'Sample label',tr:'測試標示',boxes:[{x:1,y:2,w:3,h:4,noOverlay:true}]};return {section:{p:4,view:{rotation:90,viewBox:[0,0,612,792]},units:[first,{text:'other'}]},first};};
+ for(const mutate of [({first})=>{first.tr='其他';},({first})=>{first.orig='foreign';},({first})=>{first.boxes[0].x++;},({first})=>{first.boxes=[{...first.boxes[0]}];},({section})=>{section.units.reverse();},({section})=>{section.units.push({text:'extra'});},({section})=>{section.p++;},({section})=>{section.view.viewBox[0]++;}]){
+  const f=fresh(),plan=captureRotatedPaperRow(f.section,f.first);assert.ok(plan?.current());mutate(f);assert.equal(plan.current(),false);
+ }
+ const f=fresh();let stopped=false;const plan=captureRotatedPaperRow(f.section,f.first,{stopped:()=>stopped});assert.ok(plan?.current());stopped=true;assert.equal(plan.current(),false);
+});
+
+
+test('rotated setFlatness admits only finite PDF.js no-op state without changing font or spacing ownership',()=>{
+ const o={...ops,moveText:5,setCharSpacing:6,setWordSpacing:7,setFont:8,setFlatness:9};
+ const transform=[0,-18,18,0,80,200],items=[{str:source,dir:'ltr',transform,width:54}];
+ const viewport={width:300,height:200,scale:1,transform:[0,-1,-1,0,300,200],convertToPdfPoint:(x,y)=>[200-y,300-x]};
+ const list={fnArray:[1,2,9,5,3,9,4],argsArray:[[],[new Float32Array([0,-18,18,0,62,200])],[1],[0,1],[glyphs],[0],[]]};
+ assert.equal(rotatedNativeFrame(source,items,list,{...o,setFlatness:undefined},viewport,270),null,'prior dialect');
+ assert.deepEqual(rotatedNativeFrame(source,items,list,o,viewport,270),{only:4,rect:[100,102,154,124],displayHeight:18,stampOrigin:[76,200],stateBound:true});
+ for(const at of [2,5])for(const value of [[],[NaN],[-1],[101],[1,0],['1']]){
+  const argsArray=list.argsArray.slice();argsArray[at]=value;assert.equal(rotatedNativeFrame(source,items,{...list,argsArray},o,viewport,270),null);
+ }
+ assert.equal(rotatedNativeFrame(source,items,{...list,fnArray:[1,2,999,5,3,9,4]},o,viewport,270),null);
+ assert.equal(rotatedNativeFrame(source,items,{...list,fnArray:[1,2,9,6,3,9,4]},o,viewport,270),null,'spacing is not a positioning reset');
+ assert.equal(rotatedNativeFrame(source,items,{...list,fnArray:[1,2,9,8,3,9,4]},o,viewport,270),null,'font is not a positioning reset');
+ assert.equal(rotatedNativeFrame(source,[{...items[0],transform:[0,-18,18,0,81,200]}],list,o,viewport,270),null);
+ assert.equal(rotatedNativeFrame(source,[...items,...items],list,o,viewport,270),null);
 });
