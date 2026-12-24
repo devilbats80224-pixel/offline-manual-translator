@@ -50,7 +50,7 @@ import {pdfjs} from './read.mjs';
 import * as worker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 globalThis.pdfjsWorker=worker;
 import {publicPdfIdentity,normalizeSourcePage} from './public-reviewed-identification.mjs';
-window.inspectFixture=async data=>{
+window.inspectFixture=async (data,allowOcr)=>{
  const buf=Uint8Array.from(data),task=pdfjs.getDocument({data:buf.slice()}),d=await task.promise,pages=[];
  try{
   for(let p=1;p<=d.numPages;p++){
@@ -59,9 +59,9 @@ window.inspectFixture=async data=>{
   }
  }finally{await task.destroy();}
  const source=new File([buf],'synthetic.pdf',{type:'application/pdf'});
- const j=await openLayout(source,null,{allowOcr:${fullOcr}});
+ const j=await openLayout(source,null,{allowOcr:allowOcr===true});
  return {key:await publicPdfIdentity(pages),visual:await reviewedPdfPageProof(source),lines:j.sections.map(s=>s.units.map(u=>u.text)),
-  ...(${fullOcr}?{graphics:j.sections.map(s=>j.graphicInventoryAt(s.p))}:{})};
+  ...(allowOcr===true?{graphics:j.sections.map(s=>j.graphicInventoryAt(s.p))}:{})};
 };`,resolveDir:path.resolve('src'),loader:'js'}})).outputFiles[0].text);
 let app='';
 const reference={
@@ -105,7 +105,7 @@ try {
    const producerContext=await b.newContext({serviceWorkers:'block'});
    const producer=await producerContext.newPage();await producer.goto(url+'probe');
    await producer.waitForFunction(()=>Boolean(window.inspectFixture));
-   const proof=await producer.evaluate(bytes=>window.inspectFixture(bytes),[...orig]);await producerContext.close();
+   const proof=await producer.evaluate(({bytes,allowOcr})=>window.inspectFixture(bytes,allowOcr),{bytes:[...orig],allowOcr:fullOcr});await producerContext.close();
    const fixed=protectedMode||partialMode||conflictMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
    assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
    const id={id:'test-build-only',kind:'PDF',count:nPages,key:fixed.key,title:'自製測試'};
