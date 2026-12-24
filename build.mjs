@@ -55,7 +55,7 @@ const semanticFiles=[
  'scan-step-height-recovery','contextual-data-retry','wafer-cassette-transfer-role','visual-inspection-wipe-order','wipe-action-roles','verified-equipment-lexical-labels','alignment-mark-location-role','scoped-lexical-resolution','consumable-role-equivalence',
  'cleaning-context','contextual-terms','document-consumables','document-profile',
  'engine-wasm-core','engine-lite','image-review','itri-baseline-terms','maintenance-headings','maintenance-patterns',
- 'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-interleaved-supply-rows','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
+ 'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','source-graphic-inventory','upload-coverage','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-interleaved-supply-rows','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
  'process-coverage','public-catalog','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','semiconductor-names',
  'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
 ];

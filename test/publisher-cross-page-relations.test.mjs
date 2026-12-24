@@ -24,3 +24,15 @@ test('wrong document or adjacent page, missing actual source row, captions and h
  assert.equal(readApprovedDomainRelation(second,page7,{...n,nativeAdjacentPageLines:{prev:{page:6,lines:page6.filter(v=>!v.startsWith('Fig 11a'))}}}),null);
  assert.equal(readApprovedDomainRelation(second,page7,context(6)),null);
 });
+
+test('changed-document repeat revalidation cannot borrow a cross-page continuation from an old edition or adjacent source',async()=>{
+ const {revalidateChangedRepeatBody}=await import('../src/repeat-cache.mjs');
+ const c=context(6),target=readApprovedDomainRelation(first,page6,c);
+ assert.ok(target);
+ const section={p:6,label:'PDF 第 6 頁',units:[{text:first,orig:first,boxes:[]}]};
+ const args={section,cached:{label:section.label,lines:[first],result:[target]},terms:new Map(),context:c,current:()=>true,hasConflict:()=>false};
+ assert.ok(await revalidateChangedRepeatBody(args));
+ for(const wrong of [{...c,documentDigest:'0'.repeat(64)},{...c,nativeAdjacentPageLines:null},{...c,nativeAdjacentPageLines:{next:{page:7,lines:page7.map(v=>v===second?'another component':v)}}}]){
+  assert.equal(await revalidateChangedRepeatBody({...args,context:wrong}),null);
+ }
+});
