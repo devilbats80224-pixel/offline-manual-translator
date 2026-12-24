@@ -79,7 +79,7 @@ test('the two native Intel desktop lanes gate the same full assertion set within
  const assigned={hosted:['hosted','hosted-smoke.mjs'],catalog:['hosted','public-catalog-smoke.mjs'],
   'cold-formats':['hosted','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs'],
   browser:['render','reused-maintenance-smoke.mjs','pdf-bounded-white-prefix-browser.mjs'],
-  'scan-limit-render':['render','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs','scoped-shared-reuse-render-smoke.mjs'],
+  'scan-limit-render':['render','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs','scoped-shared-reuse-render-smoke.mjs','native-white-procedure-render-browser.mjs'],
   'history-restart':['render','durable-vetted-browser.mjs']};
  const desktopSteps=desktop.split(/^      - name: /mu).slice(1);
  for(const [id,[lane,...scripts]] of Object.entries(assigned)){

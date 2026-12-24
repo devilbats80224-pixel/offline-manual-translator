@@ -1,3 +1,4 @@
+import {readExactSampleRemovalInterlock} from './operation-bindings.mjs';
 import {readAbrasiveResidueProcedure} from './abrasive-residue-procedure.mjs';
 import {publicReviewedPdf} from './public-reviewed-identification.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
@@ -128,8 +129,8 @@ export function readProcedureZh(text) {
    const palette={yellow:'黃',red:'紅',green:'綠',blue:'藍'};
    return (id?id+' ':'')+(qualifier==='at least'?'至少等':'等'+(qualifier==='about'?'約':''))+' '+value+(/^second/iu.test(unit)?' 秒':' 分鐘')+'，直到畫面'+(direction.toLowerCase()==='top'?'上':'下')+'方的'+palette[color.toLowerCase()]+'色進度條消失。';
  }
- const removeSample=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?do not remove the sample without first moving the chuck out by selecting (MAN LOAD)$/iu);
- if(removeSample)return (removeSample[1]?removeSample[1]+' ':'')+'必須先選擇 '+removeSample[2]+'（手動裝載），等夾盤（Chuck）移出後，才能取下樣品。';
+ const removeSample=readExactSampleRemovalInterlock(text);
+ if(removeSample!==null)return removeSample;
  const centerSample=input.match(/^(?:(\d{1,2}(?:\.\d{1,2}){1,5})\s+)?place\s+(?:the\s+)?sample\s+in\s+the\s+(?:middle|center)\s+of\s+the\s+chuck(?:\.\s+see\s+fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)(?:,\s*(sample loading))?)?$/iu);
  if(centerSample)return (centerSample[1]?centerSample[1]+' ':'')+'將樣品放在夾盤（Chuck）中央。'+(centerSample[2]?'見圖 '+centerSample[2]+(centerSample[3]?'（樣品裝載）':'')+'。':'');
  const repeatByNumber=input.match(/^(?:(\d{1,3}[.)])\s+)?repeat steps?\s+(\d{1,3}(?:\s*,\s*\d{1,3}){0,8}\s*,?\s+(?:and|&)\s+\d{1,3})\s+(?:until|till) you are done$/iu);

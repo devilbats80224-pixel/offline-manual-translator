@@ -930,6 +930,16 @@ const amatTxzDeepCleanTerms={
 // https://www.foamtecintlwcc.com/products/vacuum-chamber-cleaning/abrasive-pads-and-accessories/scrubtip/
 // The -1 spelling belongs to the source edition. No substitute SKU is inferred.
 const lam9600MetalEtchEdition='c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe';
+// Exact AMAT Etchers BOM source, public Foamtec source page 1. The printed
+// Wipers SKU is a foam wiping product, not a MiraWIPE/general cloth alias.
+// Replace only the stale reviewed reading for this bound occurrence.
+const amatEtchersWiperEdition='2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8';
+function exactAmatEtchersWiper(sections,digest){
+ const section=sections?.[0],u=section?.units?.[22],box=u?.boxes?.[0];
+ return digest===amatEtchersWiperEdition&&sections.length===3&&section.p===1&&section.view?.rotation===0&&
+  u?.text==='\u0083 (4) HT4790-5 UltraSOLV® Wipers'&&u.orig===u.text&&u.boxes.length===1&&
+  box?.noOverlay!==true&&[box?.x,box?.y,box?.w,box?.h].every((n,i)=>typeof n==='number'&&Number.isFinite(n)&&Math.round(n*1000)===[72000,260520,194376,13500][i]);
+}
 export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length+1;
 export function reviewedCorpusTerms(sections,documentDigest){
  const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());
@@ -966,6 +976,8 @@ export function reviewedCorpusTerms(sections,documentDigest){
   }
  }
  for(const k of conflicts)seen.delete(k);
+ if(id==='amat-etchers'&&seen.get('ht4790-5')==='UltraSOLV® 無塵布'&&exactAmatEtchersWiper(sections,documentDigest))
+  seen.set('ht4790-5','UltraSOLV® 無塵泡棉擦拭片');
  if(id==='amat-5500-txz'&&sections?.length===5&&documentDigest===amatTxzDeepCleanEdition)
   for(const [en,[zh]] of Object.entries(amatTxzDeepCleanTerms))if(!seen.has(en)&&!conflicts.has(en))seen.set(en,zh);
  if(id==='lam-9600'&&sections?.length===6&&documentDigest===lam9600MetalEtchEdition&&

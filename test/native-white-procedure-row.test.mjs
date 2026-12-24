@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {nativeWhiteProcedureRowPlan,sameNativeWhiteProcedureRow,nativeWhiteProcedureCropProof,bindNativeWhiteProcedureRow,nativeWhiteProcedureAnnotationBoxes,settleNativeWhiteProcedureAttempt} from '../src/native-white-procedure-row.mjs';
+const ops=Object.fromEntries(['save','restore','paintFormXObjectBegin','paintFormXObjectEnd','transform','setTextRenderingMode','setTextMatrix','endText','showText','setCharSpacing','setStrokeRGBColor','setFillRGBColor','setFont','beginText','dependency'].map((k,i)=>[k,i+10]));
+const source='Do not remove the sample first.';
+const box={x:100,y:500,w:180,h:11};
+const item={str:source,dir:'ltr',transform:[11,0,0,11,100,500],width:180,height:11};
+const row=(x,text,color='#000000')=>[
+ [ops.beginText,null],[ops.setFont,['one',11]],[ops.setTextMatrix,[[1,0,0,1,x,500]]],
+ [ops.setFillRGBColor,[color]],[ops.setStrokeRGBColor,[color]],[ops.showText,[[...text].map(unicode=>({unicode}))]],[ops.endText,null]
+];
+const rows=[...row(100,'Do not '),...row(135,'remove the sample first.')];
+const list=rs=>({fnArray:rs.map(r=>r[0]),argsArray:rs.map(r=>r[1])});
+const plan=(rs=rows,items=[item])=>nativeWhiteProcedureRowPlan({source,box,items,opList:list(rs),ops});
+test('white procedure proof binds complete native text and display operator geometry',()=>{
+ const a=plan();assert.ok(a);assert.equal(a.length,2);assert.equal(sameNativeWhiteProcedureRow(a,plan()),true);
+ const shifted=plan([...row(100,'Do not '),...row(136,'remove the sample first.')]);assert.ok(shifted);
+ assert.equal(sameNativeWhiteProcedureRow(a,shifted),false);
+ assert.equal(sameNativeWhiteProcedureRow(a,shifted.map(r=>({...r,x:a[shifted.indexOf(r)].x,font:'another'}))),false);
+ const dep=[rows[0],[ops.dependency,['one']],...rows.slice(1)];assert.ok(plan(dep));
+ assert.equal(plan([rows[0],[ops.dependency,['foreign']],...rows.slice(1)]),null);
+});
+test('row proof rejects incomplete, foreign, colored, wrong order, transformed, and nonfill text',()=>{
+ for(const rs of [row(100,'Do not '),[...rows,...row(280,'other')],[...row(100,'Do not '),...row(135,'remove the sample first.','#0000ff')],
+    [...row(135,'remove the sample first.'),...row(100,'Do not ')],[[ops.transform,[2,0,0,2,0,0]],...rows],
+    [[ops.setTextRenderingMode,[1]],...rows], [...row(100,'Do not '),...row(135,'remove the sample next.')]])
+   assert.equal(plan(rs),null);
+ assert.equal(plan(rows,[item,item]),null);
+ assert.equal(plan(rows,[{...item,width:179}]),null);
+});
+test('wide independent crop proves white backing and exact outside, without weakening legacy caps',()=>{
+ const W=1050,H=50,scope={x:5,y:3,w:1040,h:44},blank=new Uint8ClampedArray(W*H*4).fill(255),original=blank.slice();
+ for(let y=10;y<32;y++)for(let x=12;x<120;x++){const j=(y*W+x)*4;original[j]=original[j+1]=original[j+2]=30;}
+ assert.equal(nativeWhiteProcedureCropProof(original,blank,W,H,scope),true);
+ const art=blank.slice();art[(10*W+130)*4]=0;assert.equal(nativeWhiteProcedureCropProof(original,art,W,H,scope),false);
+ const outside=blank.slice();outside[0]=200;assert.equal(nativeWhiteProcedureCropProof(original,outside,W,H,scope),false);
+ const clipped=original.slice();clipped[(3*W+10)*4]=0;assert.equal(nativeWhiteProcedureCropProof(clipped,blank,W,H,scope),false);
+ assert.equal(nativeWhiteProcedureCropProof(blank,blank,W,H,scope),false);
+ assert.equal(nativeWhiteProcedureCropProof(original,blank,W,H,{...scope,w:1041,h:60}),false);
+});
+
+test('asynchronously changed source, target, row owner or geometry never remains current',async()=>{
+ for(const mutate of [u=>u.tr='其他文字',u=>u.orig+='?',u=>u.boxes=[...u.boxes],u=>u.boxes[0]={...u.boxes[0]},u=>u.boxes[0].x++,u=>u.boxes[0].noOverlay=true]){
+  const unit={orig:source,tr:'已確認的譯文',boxes:[{...box}]};
+  const binding=bindNativeWhiteProcedureRow(unit,()=>true);
+  assert.ok(binding.current());await Promise.resolve();mutate(unit);assert.equal(binding.current(),false);
+  assert.equal(binding.target,'已確認的譯文');assert.equal(binding.box.x,box.x);
+ }
+ const unit={orig:source,tr:'已確認的譯文',boxes:[{...box}]};let owner=true;
+ const binding=bindNativeWhiteProcedureRow(unit,()=>owner);await Promise.resolve();owner=false;assert.equal(binding.current(),false);
+});
+test('all-intent annotation rectangles are retained even when hidden or print-only; malformed lists fail closed',()=>{
+ const hidden={rect:[1,2,3,4],hidden:true},print={rect:[5,6,7,8],viewable:false,printable:true};
+ assert.deepEqual(nativeWhiteProcedureAnnotationBoxes([hidden,print]),[[1,2,3,4],[5,6,7,8]]);
+ let getterCalled=false;
+ const accessor={};Object.defineProperty(accessor,'rect',{get(){getterCalled=true;throw Error('untrusted getter');}});
+ const rect=[0,1,2,3];Object.defineProperty(rect,'1',{get(){getterCalled=true;throw Error('untrusted getter');}});
+ for(const value of [null,[{}],[{rect:[0,0,0,1]}],[{rect:[0,0,1,NaN]}],Array(1),[{rect:[0,,2,3]}],[accessor],[{rect}]])assert.equal(nativeWhiteProcedureAnnotationBoxes(value),null);
+ assert.equal(getterCalled,false);
+});
+
+test('actual export attempt dispatch never falls back or exposes a stale procedure result',async()=>{
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=layout.indexOf('    if(pending){\n      try{\n       const result=await attempt(pending);');
+ const end=layout.indexOf('\n  }};',start);
+ assert.ok(start>=0&&end>start,'actual dispatch boundary');
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ const dispatch=new AsyncFunction('pending','attempt','staleProcedure','rejected','discardAdopted','adoptedHostCanvas',
+   'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic',layout.slice(start,end));
+ const stale=Symbol('stale'),rejected=Symbol('review rejection'),good={blob:'fixture'};
+ const run=async(pending,responses,retry=false)=>{
+  let calls=0,discarded=0;
+  const result=await dispatch(pending,async()=>responses[calls++],stale,rejected,()=>discarded++,null,
+    {stopped:()=>false},null,retry,retry?{}:null,{});
+  return {result,calls,discarded};
+ };
+ assert.deepEqual(await run({scoped:true},[stale,good]),{result:null,calls:1,discarded:1});
+ assert.deepEqual(await run({scoped:true},[rejected,stale,good],true),{result:null,calls:2,discarded:1});
+ assert.deepEqual(await run(null,[stale,good]),{result:null,calls:1,discarded:0});
+ assert.deepEqual(await run({scoped:true},[null,good]),{result:good,calls:2,discarded:1});
+ assert.deepEqual(await run({scoped:true},[good]),{result:good,calls:1,discarded:0});
+});
+
+test('mixed stale plus competing native rejection or cleanup failure always keeps stale priority',async()=>{
+ const stale=Symbol('stale'),rejected=Symbol('review rejection'),ok={blob:'good'},failure=Error('cleanup');
+ for(const concurrent of [rejected,null,ok,failure]){
+  let live=true,cleanup=0;
+  const run=async()=>{try{await Promise.resolve();if(concurrent===failure)throw failure;return concurrent;}
+   finally{live=false;cleanup++;}};
+  assert.equal(await settleNativeWhiteProcedureAttempt(run,[()=>live],stale),stale);
+  assert.equal(cleanup,1);
+ }
+ assert.equal(await settleNativeWhiteProcedureAttempt(async()=>rejected,[()=>true],stale),rejected);
+ assert.equal(await settleNativeWhiteProcedureAttempt(async()=>ok,[()=>true],stale),ok);
+ await assert.rejects(settleNativeWhiteProcedureAttempt(async()=>{throw failure;},[()=>true],stale),failure);
+ // Verify this actual boundary encloses both composition AND disposal, and
+ // is routed through the previously exercised actual dispatch.
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=layout.indexOf('    return settleNativeWhiteProcedureAttempt(async()=>{');
+ const end=layout.indexOf('    if(pending){',start);
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ const invoke=new AsyncFunction('settleNativeWhiteProcedureAttempt','direct','directSource','compose','alternate',
+  'pdfjs','pipePDF','documentBuffer','procedureGuards','staleProcedure',layout.slice(start,end).trimEnd().replace(/\n    \}$/u,''));
+ for(const direct of [true,false]){
+  let live=true,cleanup=0;
+  const compose=async()=>{await Promise.resolve();return rejected;},dispose=async()=>{live=false;cleanup++;};
+  const result=await invoke(settleNativeWhiteProcedureAttempt,direct,{withDocument:compose},compose,{destroy:dispose},
+   {getDocument:()=>({promise:Promise.resolve({}),destroy:dispose})},()=>({}),new ArrayBuffer(0),[()=>live],stale);
+  assert.equal(result,stale);assert.equal(cleanup,1);
+ }
+});

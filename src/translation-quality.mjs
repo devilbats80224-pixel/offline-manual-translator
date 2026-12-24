@@ -1,6 +1,6 @@
 import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
 import {acceptsApprovedBrandText,approvedBrandTerm} from './approved-consumable-brands.mjs';
-import {numberUnitConflict,printedMeasurementConflict,transferRoleConflict} from './operation-bindings.mjs';
+import {numberUnitConflict,printedMeasurementConflict,transferRoleConflict,readExactSampleRemovalInterlock} from './operation-bindings.mjs';
 import {checkControlSettings} from './control-settings.mjs';
 import {contextualIssues} from './contextual-terms.mjs';
 // These narrow checks catch known errors, not general translation correctness.
@@ -65,7 +65,7 @@ export function translationIssues(source,candidate,fromPage=false){
    }
  }
 
- if(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/iu.test(source)&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
+ if(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/iu.test(source)&&readExactSampleRemovalInterlock(source)!==candidate&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
  // A source trademark is an identifier even if it was not in the selected glossary.
  const trademarks=new Map();
  const approvedBrandMatch=acceptsApprovedBrandText(source,candidate);
