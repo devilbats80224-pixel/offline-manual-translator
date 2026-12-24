@@ -37,6 +37,7 @@ import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-plan.mjs';
 import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
 import {applyReviewedResult,applyPartialReviewedResult} from './reviewed-results-pack.mjs';
+import {reviewedGraphicScope} from './source-graphic-inventory.mjs';
 import {reviewedFigurePlan} from './reviewed-figure-scope.mjs';
 import {prepareReviewedPreviewAtlas,readSiteAtlas,validateAtlasImages,paintAtlasImages} from './reviewed-preview-atlas.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
@@ -1571,8 +1572,9 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const standardDefaults=$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(j))&&!exactPrivateSlotsFor(j);
      let visualProof;const prove=()=>visualProof??=reviewedPdfPageProof(file);
      const catalogConflictFor=u=>catalogConflict(u.text,j.docConsumables);
+     const graphicScope=reviewedGraphicScope(j.doc,!__LITE__&&!!j.doc.scanIllustrations);
      const approved=standardDefaults&&!j.doc.scannedPages?.length?
-       await applyReviewedResult({source:j.doc.publicManual,sections:j.doc.sections,illustratedPages:j.doc.publicFigurePages??[],prove,catalogConflictFor}):null;
+       await applyReviewedResult({source:j.doc.publicManual,sections:j.doc.sections,...graphicScope,prove,catalogConflictFor}):null;
      if(approved){
       receipt=approved.body;
       repairs=approved.repairs;
@@ -1587,7 +1589,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       j.verifiedFigurePreview=new Map([...reviewed.wordmarks].map(([p,m])=>[p,{imageAnchor:m.anchor,verifiedWordmark:true}]));
      }
      const partial=!approved&&standardDefaults&&j.doc.renderComparison&&!j.doc.scannedPages?.length?
-       await applyPartialReviewedResult({sections:j.doc.sections,illustratedPages:[...new Set([...j.doc.illustratedPages,...(j.doc.publicFigurePages??[])])],prove,catalogConflictFor,
+       await applyPartialReviewedResult({sections:j.doc.sections,...graphicScope,prove,catalogConflictFor,
         isIndependent:s=>s.units.length>0&&s.units.every(u=>!preserveInstruction(u.text))}):null;
      if(partial){
       j.pageReuse={body:partial.body,images:partial.body.map((entry,i)=>entry?{

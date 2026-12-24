@@ -59,8 +59,9 @@ window.inspectFixture=async data=>{
   }
  }finally{await task.destroy();}
  const source=new File([buf],'synthetic.pdf',{type:'application/pdf'});
- const j=await openLayout(source,null,{allowOcr:false});
- return {key:await publicPdfIdentity(pages),visual:await reviewedPdfPageProof(source),lines:j.sections.map(s=>s.units.map(u=>u.text))};
+ const j=await openLayout(source,null,{allowOcr:${fullOcr}});
+ return {key:await publicPdfIdentity(pages),visual:await reviewedPdfPageProof(source),lines:j.sections.map(s=>s.units.map(u=>u.text)),
+  ...(${fullOcr}?{graphics:j.sections.map(s=>j.graphicInventoryAt(s.p))}:{})};
 };`,resolveDir:path.resolve('src'),loader:'js'}})).outputFiles[0].text);
 let app='';
 const reference={
@@ -111,6 +112,17 @@ try {
    const pack={schema:rasterPack||conflictMode?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?(protectedMode?'裝好護蓋前，不得繼續。':'測試用流槽'):'測試用藍色標籤 135']))})))};
    if(rasterPack){
     for(const p of pack.pages)p.figureCoverage='none';
+    if(fullOcr){
+     // make() explicitly paints one solid, invented rectangle on each
+     // page. The actual original probe must see that known graphic owner;
+     // the synthetic pack declares no text caption for that shape only.
+     assert.equal(fixed.graphics.length,nPages);
+     for(const [i,g] of fixed.graphics.entries()){
+      assert.ok(g&&g.vector&&g.needsQuickScan&&!g.annotationUnknown&&!g.annotation&&!g.unboundRaster);
+      assert.equal(g.rasterCount,i===7||i===8?1:0,'only fixture pages 8/9 contain a raster');
+      pack.pages[i].figureCoverage='reviewed';pack.pages[i].captions=[];
+     }
+    }
     const figure=pack.pages[partialMode?7:1];
     figure.figureCoverage='reviewed';
     figure.captions=[{box:{x:.34,y:.63,w:.10,h:.05},translation:'圖中的量測標記'}];

@@ -68,3 +68,17 @@ export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDon
   // generic path only after document-wide proof and geometry match.
   held:inventory.needsQuickScan?1:0};
 }
+
+// Exact reviewed result packs use the same source scope as a normal upload.
+// Lite has no OCR engine and retains its existing native-raster contract.
+// On a full upload an unreadable current inventory is not a "none" claim:
+// a partial reviewed pack may skip only its already-known changed page.
+export function reviewedGraphicScope(doc,full){
+ const figures=new Set(doc?.publicFigurePages??[]),sourceUnknownPages=[];
+ if(full)for(const [i,section] of (doc?.sections??[]).entries()){
+  const p=i+1,inventory=section.p===p?doc.graphicInventoryAt?.(p):null;
+  if(!inventory||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||typeof inventory.needsQuickScan!=='boolean')sourceUnknownPages.push(p);
+  if(inventory?.needsQuickScan===true)figures.add(p);
+ }
+ return {illustratedPages:[...figures].sort((a,b)=>a-b),sourceUnknownPages};
+}
