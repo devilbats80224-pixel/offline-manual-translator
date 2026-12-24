@@ -77,7 +77,13 @@ async function waitForExactReading(view){
   catch(e){if(e.name!=='TimeoutError')throw e;}
   const q=await readingProgress(view);
   console.log(JSON.stringify({stage:'reading-progress',lane,document:docId,elapsedMs:Date.now()-began,...q}));
-  if(ready)return;
+  if(ready){
+   if(isRaster&&q.imagePages!==row.pages){
+    const e=Error('source image reading incomplete at SaveReady');e.qaCode='raster-image-pages-incomplete';
+    e.expectedImagePages=row.pages;e.actualImagePages=q.imagePages;throw e;
+   }
+   return;
+  }
   need(!q.error,'actual application reported reading-stage error');
  }
 }
@@ -269,5 +275,5 @@ try{
   need(outward===0,'unexpected outward request');
  }finally{await c.close();}
  console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

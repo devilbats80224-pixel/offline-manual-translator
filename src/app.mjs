@@ -1046,6 +1046,12 @@ async function sameContextPageProofs(j){
  return current()?proof:null;
 }
 const automaticImageReview=j=>!__LITE__&&!!j.doc?.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);
+// An authenticated full SOP handoff is manual-start but must still include
+// the document's local illustration reading on Go. Focus/region handoffs
+// pass no full page and retain their single selected region/page behavior.
+const fullSopDocumentImageReview=(j,fullPage)=>Boolean(fullSopOffline&&!__LITE__&&Number.isSafeInteger(fullPage)&&fullPage>0&&
+ j.doc?.scanIllustrations&&(automaticImageReview(j)||j.doc.sections.some(s=>bulkClaimAt(j,s.p).length||graphicSourceUnknownAt(j.doc.fileDigest,s.p))));
+
 const readyDocument=j=>Boolean(j?.doc&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
 async function saveRepeat(j,{fromSnapshot=false}={}){
  if(fullSopOffline||!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed||j.publicResultRevision||j.catalogMixed)return false;
@@ -1609,6 +1615,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       nativeHostPreview,
     });
     for(const s of j.doc.sections)if(isPublicTechnicalImagePage(j,s.p)){j.publicTechnicalImagePending??=new Set();j.publicTechnicalImagePending.add(s.p);}
+    if(fullSopDocumentImageReview(j,fullSopPage))j.autoOcr=true;
     j.profile=detectDocumentProfile(j.doc.sections);
     j.reviewedTerms=reviewedCorpusTerms(j.doc.sections,j.doc.fileDigest);
     j.sourceConsumables=deriveConsumableTerms(j.doc.sections);
@@ -2585,7 +2592,13 @@ function stopDocumentOCR(job){
 }
 async function withDocumentOCR(job,signal,fn){
  const doc=job.doc;
- const worker=createDocumentOCRSession(()=>openOCR(),signal);
+ const worker=createDocumentOCRSession(async()=>{
+  // The authenticated full handoff may precede the end of the packed HTML
+  // stream. No new worker may start on an incomplete or cancelled package.
+  if(fullSopOffline)await waitForPackedOCR();
+  if(worker.signal.aborted||job.doc!==doc)throw new DOMException('已停止本次圖片辨識','AbortError');
+  return openOCR();
+ },signal);
  const illustrations=doc.openIllustrationSession?.(worker.signal,()=>job.doc===doc);
  const scope={...worker,illustrations,close(){
   worker.close();return illustrations?.close();

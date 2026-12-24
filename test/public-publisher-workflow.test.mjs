@@ -112,6 +112,7 @@ function technicalReadingGate(workflow){
  assert.match(lane,/test "\$\(git -C fixed-public-fixtures rev-parse HEAD\)" = 6716439664290cd205ae47d219b0c349fd14972f[\s\S]*?test "\$\(sha256sum fixed-public-fixtures\/manifest\.json \| cut -d' ' -f1\)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5/u);
  assert.match(lane,/if: matrix\.lane == 'ordinary'\s+run: node test\/public-technical-phrase-fixtures\.mjs fixed-public-fixtures/u);
  assert.match(lane,/^      - name: Actual ordinary or authenticated SOP body, Save and reopen\n        env:\n          LANE: \$\{\{ matrix\.lane \}\}\n        run: node test\/public-technical-phrase-browser\.mjs fixed-public-fixtures "\$LANE"$/mu);
+ assert.match(lane,/^      - name: Actual authenticated full SOP includes local image reading before Save\n        if: matrix\.lane == 'sop'\n        run: node test\/sop-full-image-scheduling-browser\.mjs$/mu);
  assert.doesNotMatch(lane,/continue-on-error/u);
  gate(workflow);
 }
@@ -123,6 +124,7 @@ test('public technical readings require exact candidate ordinary and authenticat
   ...['raster-yale-ordinary','raster-yale-sop','raster-utah-ordinary','raster-utah-sop','raster-arizona-ordinary','raster-arizona-sop','raster-uic-ordinary','raster-uic-sop','raster-foam25-ordinary','raster-foam25-sop','raster-pecvd-ordinary','raster-pecvd-sop','raster-foam22-ordinary','raster-foam22-sop','raster-foam33-ordinary','raster-foam33-sop','raster-oxs-ordinary','raster-oxs-sop','raster-teos-ordinary','raster-teos-sop'].map(lane=>original.replace(', '+lane,'')),
   original.replace('run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures','run: true'),
   original.replace('run: node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"','run: true'),
+  original.replace('run: node test/sop-full-image-scheduling-browser.mjs','run: true'),
   original.replace('ref: 6716439664290cd205ae47d219b0c349fd14972f','ref: main'),
   original.replace('name: Actual ordinary or authenticated SOP body, Save and reopen','name: Actual ordinary or authenticated SOP body, Save and reopen\n        continue-on-error: true'),
   original.replace('name: Actual ordinary or authenticated SOP body, Save and reopen','name: Actual ordinary or authenticated SOP body, Save and reopen\n        if: false'),
