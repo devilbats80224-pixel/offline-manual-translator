@@ -6,21 +6,22 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const original=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
+const requiredOfflineResults={BUNDLE_RESULT:'bundle',BROWSER_RESULT:'browser',MOBILE_RESULT:'mobile',RETRIEVAL_RESULT:'mobile-retrieval',BACKUP_RESULT:'folder-backup',PUBLIC_SAVE_RESULT:'public-publisher-save',SYNTHETIC_PAIR_RESULT:'public-synthetic-semantic-pair'};
 function gate(workflow){
  const [,job]=workflow.split(/^  offline-regression:\s*$/mu);
  assert.ok(job);
  const section=job.split(/^  pages-deploy:\s*$/mu)[0];
- assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save\]$/mu);
- assert.match(section,/^          PUBLIC_SAVE_RESULT: \$\{\{ needs\.public-publisher-save\.result \}\}$/mu);
+ assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair\]$/mu);
+ for(const [name,job] of Object.entries(requiredOfflineResults))assert.ok(section.split('\n').includes('          '+name+': ${{ needs.'+job+'.result }}'),name+' must consume the actual required job result');
  const command=section.split('\n').find(l=>l.includes('test "$BUNDLE_RESULT"'))?.trim();
  // Run only this exact static, side-effect-free test-command grammar.
- assert.equal(command,['BUNDLE_RESULT','BROWSER_RESULT','MOBILE_RESULT','RETRIEVAL_RESULT','BACKUP_RESULT','PUBLIC_SAVE_RESULT']
+ assert.equal(command,Object.keys(requiredOfflineResults)
   .map(name=>'test "$'+name+'" = success').join(' && '));
  return command;
 }
 function publisherGate(workflow){
  const shards=workflow.split(/^  public-publisher-shard:\s*$/mu)[1]?.split(/^  public-publisher-save:\s*$/mu)[0];
- const gate=workflow.split(/^  public-publisher-save:\s*$/mu)[1]?.split(/^  offline-regression:\s*$/mu)[0];
+ const gate=workflow.split(/^  public-publisher-save:\s*$/mu)[1]?.split(/^  [a-z][a-z0-9-]*:\s*$/mu)[0];
  assert.match(shards,/^    needs: bundle$/mu);
  assert.match(shards,/^      fail-fast: false$/mu);
  const assignments=[...shards.matchAll(/^          - \{shard: (core|lam9400|vat), runner: ([a-z0-9.-]+)\}$/gmu)].map(match=>match.slice(1));
@@ -82,16 +83,20 @@ test('public publisher shards stay bound to the exact candidate and the original
 });
 
 test('release gate rejects missing dependency, omitted result, and unsucceeded lane',()=>{
- for(const mutation of [
-  original.replace('folder-backup, public-publisher-save]','folder-backup]'),
-  original.replace('&& test "$PUBLIC_SAVE_RESULT" = success',''),
-  original.replace('PUBLIC_SAVE_RESULT: ${{ needs.public-publisher-save.result }}','PUBLIC_SAVE_RESULT: success'),
- ])assert.throws(()=>gate(mutation));
+ for(const [name,job] of Object.entries(requiredOfflineResults)){
+  const missing=original.replace(/^(    needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
+  assert.notEqual(missing,original,'mutate '+job+' dependency');
+  assert.throws(()=>gate(missing));
+  assert.throws(()=>gate(original.replace('test "$'+name+'" = success', 'true')));
+  assert.throws(()=>gate(original.replace(name+': ${{ needs.'+job+'.result }}',name+': success')));
+ }
  const command=gate(original);
- const env=Object.fromEntries(['BUNDLE_RESULT','BROWSER_RESULT','MOBILE_RESULT','RETRIEVAL_RESULT','BACKUP_RESULT','PUBLIC_SAVE_RESULT'].map(key=>[key,'success']));
+ const env=Object.fromEntries(Object.keys(requiredOfflineResults).map(key=>[key,'success']));
  assert.equal(spawnSync('/bin/bash',['-c',command],{env,timeout:1000}).status,0);
- for(const state of ['failure','skipped','cancelled','']){
-  assert.equal(spawnSync('/bin/bash',['-c',command],{env:{...env,PUBLIC_SAVE_RESULT:state},timeout:1000}).status,1);
+ for(const name of Object.keys(requiredOfflineResults)){
+  const omitted={...env};delete omitted[name];
+  assert.equal(spawnSync('/bin/bash',['-c',command],{env:omitted,timeout:1000}).status,1,name+' omitted');
+  for(const state of ['failure','skipped','cancelled',''])assert.equal(spawnSync('/bin/bash',['-c',command],{env:{...env,[name]:state},timeout:1000}).status,1,name+' '+state);
  }
 });
 
