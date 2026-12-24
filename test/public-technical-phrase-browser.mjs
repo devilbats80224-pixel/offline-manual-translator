@@ -17,6 +17,7 @@ import {publicImageReadingCatalog,publicGraphicSourceUnknown} from '../src/publi
 import {readWorkspace} from '../src/workspace.mjs';
 import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
 import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
+import {compactSeamWitness} from './public-technical-save-protection.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),need=(v,s)=>{if(!v)throw Error(s);};
 const root=await realpath(process.argv[2]??''),lane=process.argv[3];need(['ordinary','sop','raster-yale-ordinary','raster-yale-sop','raster-utah-ordinary','raster-utah-sop','raster-arizona-ordinary','raster-arizona-sop','raster-uic-ordinary','raster-uic-sop','raster-foam25-ordinary','raster-foam25-sop','raster-pecvd-ordinary','raster-pecvd-sop','raster-foam22-ordinary','raster-foam22-sop','raster-foam33-ordinary','raster-foam33-sop','raster-oxs-ordinary','raster-oxs-sop','raster-teos-ordinary','raster-teos-sop'].includes(lane),'invalid lane');
 const isRaster=lane.startsWith('raster-'),isSop=lane.endsWith('sop');
@@ -120,15 +121,16 @@ const ownerPixelBox=(c,[l,t,r,b])=>{
  const [x0,y0,x1,y1]=c.anchor;
  return [x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)];
 };
-const protectedBoxes=(page,project=normalizedBox)=>!isRaster?[]:imageClaims.filter(c=>c.page===page).flatMap(c=>{
+const protectedRegionSpecs=page=>!isRaster?[]:imageClaims.filter(c=>c.page===page).flatMap(c=>{
  if(c.compactPaint){
   const [l,t,r,b]=c.compactPaint.pixels;
   // Preserve the bevel and immediately adjoining source pixels, leaving
   // a one-native-pixel anti-alias seam next to the exact compact rectangle.
-  return [[l-4,t-5,r+4,t-1],[l-4,b+1,r+4,b+5],[l-5,t-1,l-1,b+1],[r+1,t-1,r+5,b+1]].map(q=>project(ownerPixelBox(c,q)));
+  return [[l-4,t-5,r+4,t-1],[l-4,b+1,r+4,b+5],[l-5,t-1,l-1,b+1],[r+1,t-1,r+5,b+1]].map(q=>({box:ownerPixelBox(c,q),compact:ownerPixelBox(c,c.compactPaint.pixels),claim:c}));
  }
- return [project(c.source==='FOCUS'?c.anchor:c.sourceReadingBox),...(c.contextProof?[project(c.contextProof.box)]:[])];
+ return [c.source==='FOCUS'?c.anchor:c.sourceReadingBox,...(c.contextProof?[c.contextProof.box]:[])].map(box=>({box}));
 });
+const protectedBoxes=(page,project=normalizedBox)=>protectedRegionSpecs(page).map(r=>project(r.box));
 const compactBoxes=(page,project=normalizedBox)=>!isRaster?[]:imageClaims.filter(c=>c.page===page&&c.compactPaint).map(c=>project(ownerPixelBox(c,c.compactPaint.pixels)));
 async function downloaded(page,view,id){
  const [d]=await Promise.all([page.waitForEvent('download',{timeout:120000}),view.locator(id).click({timeout:15000})]);
@@ -182,8 +184,9 @@ async function verifyPreview(view){
 
  }
 }
-function raster(bytes,page){
- const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',isRaster?'144':'72','-singlefile','-'],{input:bytes,maxBuffer:16*1024*1024,timeout:20000});
+function raster(bytes,page,dpi=isRaster?144:72){
+ need(dpi===72||dpi===144||dpi===216,'independent raster dpi out of scope');
+ const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:16*1024*1024,timeout:20000});
  need(r.status===0&&r.stdout?.length,'independent output raster unavailable');
  const m=r.stdout.subarray(0,100).toString('ascii').match(/^P6\s+(\d+)\s+(\d+)\s+255\n/u);need(m,'independent raster header');
  const w=Number(m[1]),h=Number(m[2]),pixels=r.stdout.subarray(m[0].length);need(pixels.length===w*h*3,'independent raster bytes');return {w,h,pixels};
@@ -204,12 +207,45 @@ async function verifyOutput(output){
    const [x,y]=await Promise.all([original.getPage(p),saved.getPage(p)]);
    try{
     need(JSON.stringify([x.view,x.rotate])===JSON.stringify([y.view,y.rotate]),'reopened page geometry changed');nativeGeometryPages++;
-    const selected=groups.filter(g=>g.page===p),protectedRegions=protectedBoxes(p),compact=compactBoxes(p);if(!selected.length&&!protectedRegions.length&&!compact.length)continue;
-    const boxes=await sourceRegions(p),before=raster(input,p),after=raster(output,p),changed=boxes.filter(q=>{const v=rasterChanges(before,after,q);return v.changed>=20&&v.removed>=8&&v.added>=8;}).length;
-    savedRowsChanged+=changed;need(changed===boxes.length,'independent saved source-position pixels unchanged page '+p+' changed '+changed+'/'+boxes.length);
-    const preserved=protectedRegions.filter(q=>rasterChanges(before,after,q).exactChanged===0).length;need(preserved===protectedRegions.length,'protected original control pixels changed in reopened PDF page '+p);protectedSavedRows+=preserved;
-    const painted=compact.filter(q=>{const v=rasterChanges(before,after,q,true);return v.changed>=10&&v.removed>=3&&v.added>=3;}).length;
-    need(painted===compact.length,'compact original control not visibly replaced in reopened PDF page '+p);compactSavedRows+=painted;
+    const selected=groups.filter(g=>g.page===p),protectedSpecs=protectedRegionSpecs(p),protectedRegions=protectedSpecs.map(r=>normalizedBox(r.box)),compact=compactBoxes(p);if(!selected.length&&!protectedRegions.length&&!compact.length)continue;
+    const boxes=await sourceRegions(p);let before,after;
+    try{before=raster(input,p);after=raster(output,p);}catch(e){firstVisualFailure={case:'saved-independent-raster',page:p,dpi:isRaster?144:72};throw e;}
+    if(before.w!==after.w||before.h!==after.h){firstVisualFailure={case:'saved-raster-dimensions',page:p,expected:[before.w,before.h],actual:[after.w,after.h]};throw Error('independent output raster dimensions');}
+    const changed=boxes.filter(q=>{const v=rasterChanges(before,after,q);return v.changed>=20&&v.removed>=8&&v.added>=8;}).length;
+    savedRowsChanged+=changed;if(changed!==boxes.length){firstVisualFailure={case:'saved-native-pixels',page:p,expected:boxes.length,actual:changed};throw Error('independent saved source-position pixels unchanged');}
+    // Utah p6 LEVEL is the one existing compact graphic stamp with a
+    // source-proven seam of one native pixel. At 144 dpi the lower protected
+    // strip and authorized stamp share a covering pixel row, despite disjoint
+    // exact PDF coordinates. Require every nonmixed pixel at 144 and the
+    // complete protected strips at independent, disjoint 216 dpi. No changed
+    // pixel outside that exact shared footprint is tolerated at either scale.
+    const exactCompactPage=row.sha256==='f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793'&&p===6&&x.rotate===0&&JSON.stringify(x.view)==='[0,0,612,792]'&&protectedSpecs.length===4&&protectedSpecs.every(r=>r.compact&&r.claim?.source==='LEVEL'&&r.claim?.rgbaSHA==='15263b6228f23934bc3eab5675ea10b8c8beb76c4705af661e5004767be7133a'&&r.claim?.compactPaint?.pixelSHA==='8781b6273fafc2f83a473b7bd6e49ed2023122d7c336970daef60cb0ad0d1169');
+    let supplementalBefore,supplementalAfter;
+    if(exactCompactPage){
+     if(before.w!==1224||before.h!==1584){firstVisualFailure={case:'saved-compact-raster-dimensions',page:p,dpi:144,expected:[1224,1584],actual:[before.w,before.h]};throw Error('compact independent 144 dpi dimensions');}
+     try{supplementalBefore=raster(input,p,216);supplementalAfter=raster(output,p,216);}catch(e){firstVisualFailure={case:'saved-independent-raster',page:p,dpi:216};throw e;}
+     if([supplementalBefore,supplementalAfter].some(v=>v.w!==1836||v.h!==2376)){firstVisualFailure={case:'saved-compact-raster-dimensions',page:p,dpi:216,expected:[1836,2376],actual:[[supplementalBefore.w,supplementalBefore.h],[supplementalAfter.w,supplementalAfter.h]]};throw Error('compact independent 216 dpi dimensions');}
+    }
+    const seamWitnesses=[];
+    for(const [i,q] of protectedRegions.entries()){
+     let witness;
+     if(exactCompactPage){
+      witness=compactSeamWitness(q,normalizedBox(protectedSpecs[i].compact),before,after,supplementalBefore,supplementalAfter);
+      if(!witness||witness.primaryChanged!==0||witness.supplementalChanged!==0){firstVisualFailure={case:'saved-compact-protected-pixels',page:p,regionIndex:i,sourceBox:protectedSpecs[i].box,expected:0,actual:witness??null};throw Error('protected original control pixels changed in reopened PDF');}
+      seamWitnesses.push(witness);
+     }else{
+      const actual=rasterChanges(before,after,q).exactChanged;
+      if(actual!==0){firstVisualFailure={case:'saved-protected-pixels',page:p,regionIndex:i,sourceBox:protectedSpecs[i].box,expected:0,actual};throw Error('protected original control pixels changed in reopened PDF');}
+     }
+    }
+    if(exactCompactPage){
+     // Report only known fixed source geometry and independently verified
+     // channel-equality counts, never raw page pixels or document content.
+     console.log(JSON.stringify({stage:'saved-compact-protected-seam',page:p,primaryDpi:144,supplementalDpi:216,primaryMixedPixels:seamWitnesses.map(q=>q.mixedPixels),primaryFullChanged:seamWitnesses.map(q=>q.primaryFullChanged),primaryMixedChanged:seamWitnesses.map(q=>q.primaryMixedChanged),primaryOutsideMixedChanged:seamWitnesses.map(q=>q.primaryChanged),supplementalFullBandChanged:seamWitnesses.map(q=>q.supplementalChanged)}));
+    }
+    protectedSavedRows+=protectedRegions.length;
+    const compactResults=compact.map(q=>rasterChanges(before,after,q,true)),painted=compactResults.filter(v=>v.changed>=10&&v.removed>=3&&v.added>=3).length;
+    if(painted!==compact.length){const i=compactResults.findIndex(v=>!(v.changed>=10&&v.removed>=3&&v.added>=3));firstVisualFailure={case:'saved-compact-ink',page:p,regionIndex:i,expected:{changed:10,removed:3,added:3},actual:compactResults[i]};throw Error('compact original control not visibly replaced in reopened PDF');}compactSavedRows+=painted;
 
     const text=await y.getTextContent(),view=y.getViewport({scale:1});
     let j=0;
