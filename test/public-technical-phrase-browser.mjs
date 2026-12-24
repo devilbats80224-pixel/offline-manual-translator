@@ -36,7 +36,7 @@ const server=createServer((q,r)=>{
  r.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
-let browser,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0;
+let browser,firstReadingFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0;
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
  await c.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname))return r.continue();outward++;return r.abort();});
@@ -87,21 +87,25 @@ async function waitForExactReading(view){
   need(!q.error,'actual application reported reading-stage error');
  }
 }
+function readingNeed(ok,detail){if(!ok){firstReadingFailure??=detail;throw Error(detail.case);}}
 async function verifyBody(view){
- const body=await pagePairs(view,'#results');need(Object.keys(body).length===row.pages,'ordinary body page count');
- let matched=0;for(const group of groups){const p=body[group.page];need(p&&p.source.length===p.target.length,'body pair missing');
-  for(const r of group.rows){need(H(p.source[r.index]??'')===r.sourceSHA&&H(p.target[r.index]??'')===r.targetSHA,'exact public technical body row mismatch '+group.page+':'+r.index);matched++;}
+ const body=await pagePairs(view,'#results');readingNeed(Object.keys(body).length===row.pages,{case:'body-page-count',expected:row.pages,actual:Object.keys(body).length});
+ let matched=0;for(const group of groups){const p=body[group.page];readingNeed(p&&p.source.length===p.target.length,{case:'body-pair-count',page:group.page,expected:p?.source.length??null,actual:p?.target.length??null});
+  for(const r of group.rows){readingNeed(H(p.source[r.index]??'')===r.sourceSHA&&H(p.target[r.index]??'')===r.targetSHA,{case:'body-source-target-proof',page:group.page,index:r.index,expectedSourceSHA:r.sourceSHA,actualSourceSHA:H(p.source[r.index]??''),expectedTargetSHA:r.targetSHA,actualTargetSHA:H(p.target[r.index]??'')});matched++;}
  }
  return matched;
 }
 async function verifyImage(view){
- const img=await pagePairs(view,'#ocr-results');let count=0;
+ const img=await pagePairs(view,'#ocr-results');let count=0,first=null;
+ // Evaluate every exact public reading once, report the first exact failed
+ // condition and actual matched count without emitting original OCR text.
  for(const c of imageClaims){
-  const p=img[c.page];need(p&&p.source.length===p.target.length,'source image reading page missing');
+  const p=img[c.page];if(!p||p.source.length!==p.target.length){first??={case:'image-pair-count',page:c.page,expected:p?.source.length??null,actual:p?.target.length??null};continue;}
   const matches=p.source.flatMap((x,i)=>x===c.source&&p.target[i]===c.target?[i]:[]);
-  need(matches.length===1,'exact source-only control reading missing or duplicate page '+c.page);
+  if(matches.length!==1){first??={case:'image-exact-reading-count',page:c.page,sourceSHA:H(c.source),targetSHA:H(c.target),expected:1,actual:matches.length,sourceOccurrences:p.source.filter(x=>x===c.source).length};continue;}
   count++;
  }
+ imageReadings=count;readingNeed(!first,first);
  return count;
 }
 async function openWorkspaceTools(view){
@@ -275,5 +279,5 @@ try{
   need(outward===0,'unexpected outward request');
  }finally{await c.close();}
  console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

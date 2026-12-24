@@ -72,9 +72,12 @@ test('actual fresh held OCR loop exits as source-only unresolved before generic 
  const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],publicImageSourceReadings=[],observations=[];
  const none=()=>null,fail=()=>{throw Error('held source reached ordinary provider or source authority');};
  const run=new Function('data','stopped','bulkPublicImageReading','bulkToken','bulkLive','publicTechnicalImageTarget','publicImageToken','publicImageLive','lines','result','unresolved','publicImageSourceReadings','hints','labelBoxes','observations',
-  'let untranslated=0, unplaced=0;'+actual+';return {untranslated,unplaced};');
- assert.deepEqual(run({labels:[{text:'uncertain printed source',bulkImageSourceHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,hints,labelBoxes,observations),{untranslated:1,unplaced:0});
+  'let untranslated=0, unplaced=0, sourceObservationUncertain=0;'+actual+';return {untranslated,unplaced,sourceObservationUncertain};');
+ assert.deepEqual(run({labels:[{text:'uncertain printed source',bulkImageSourceHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,hints,labelBoxes,observations),{untranslated:1,unplaced:0,sourceObservationUncertain:0});
  assert.deepEqual(lines,['uncertain printed source']);assert.deepEqual(result,lines);assert.deepEqual(unresolved,[true]);assert.deepEqual(hints,[]);assert.deepEqual(labelBoxes,[]);assert.deepEqual(publicImageSourceReadings,[]);assert.deepEqual(observations,[{ordinal:0,source:'uncertain printed source',target:'uncertain printed source',ownerBound:false,placement:'reading-only',unresolved:true}]);
+ assert.deepEqual(run({labels:[{text:'Susten Control Screen',bulkImageSourceHeld:true,bulkImageObservationHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,hints,labelBoxes,observations),{untranslated:0,unplaced:0,sourceObservationUncertain:1});
+ assert.deepEqual(lines,['uncertain printed source','Susten Control Screen']);assert.deepEqual(result,lines);assert.deepEqual(unresolved,[true,true]);assert.deepEqual(hints,[]);assert.deepEqual(labelBoxes,[]);assert.deepEqual(publicImageSourceReadings,[]);
+ assert.match(raw,/const uncertainRows=\(counts\.lowConfidence\?\?0\)\+\(counts\.unverified\?\?0\)\+sourceObservationUncertain/);
 });
 
 test('actual saved mixed Yale page revalidates single FOCUS and bulk ELEV independently with one original worker proof',async()=>{
@@ -225,4 +228,23 @@ test('every alpha claim must bind its own region and complete owner identity to 
   for(const changed of [{...c,regionPixels:c.regionPixels.map((v,n)=>n===0?v+1:v)},{...c,regionRGBAsha:'0'.repeat(64)},{...c,rgbaSHA:'0'.repeat(64)},{...c,anchor:c.anchor.map(v=>v+.1)},{...c,operatorIndex:c.operatorIndex+1},{...c,width:c.width+1},{...c,height:c.height+1},{...c,sourceGeometrySHA:'0'.repeat(64)},{...c,compositeRegion:i+1},{...c,proofKind:'opaque'}])assert.equal(exactAlphaCompositedRegion(changed,g,i,c.sourceReadingBox),false);
   assert.equal(exactAlphaCompositedRegion(c,g,i,c.sourceReadingBox.map(v=>v+.1)),false);
  }
+});
+
+test('actual independently proven PECVD header source survives uniquely contained OCR spelling noise without learning or masking that observation',async()=>{
+ const fs=await import('node:fs/promises'),token={};
+ const code=(await fs.readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c));
+ const edition='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc',page=3,group=publicImageReadingCatalog.filter(c=>c.edition===edition&&c.page===page&&c.group==='p3-status-and-selector'),claims=publicImageReadingCatalog.filter(c=>c.edition===edition&&c.page===page);
+ // Exact actual original unchanged #226 OCR observation (ordinary, page3).
+ const noise={text:'Susten Control Screen',box:[124.8,724,199.2,731.6],figure:[56.7,555.35,376.4,735.35],kind:'label',confidence:91};
+ const serial={text:'Serial Sequence selection :',box:[109.6,651.6,167.6,656.4],figure:[56.7,555.35,376.4,735.35],kind:'label',confidence:93};
+ const r=api.recoverBulkPublicImageReadings(token,[noise,serial],edition,page,0);
+ assert.equal(r.entries.length,claims.length);assert.equal(r.held,0);
+ const entry=r.entries.find(e=>e.text==='System Control Screen');assert.equal(api.bulkPublicImageReading(token,entry)?.target,group.find(c=>c.source===entry.text).target);
+ const original=r.labels.find(e=>e.text===noise.text);assert.ok(original?.bulkImageSourceHeld&&original.bulkImageObservationHeld&&original.readingOnly&&original.confidence===0);assert.deepEqual(original.box,noise.box);assert.deepEqual(original.figure,noise.figure);assert.equal(api.bulkPublicImageReading(token,original),null);assert.equal(noise.confidence,91);
+ const counts=labels=>api.recoverBulkPublicImageReadings(token,labels,edition,page,0).entries.filter(e=>group.some(c=>c.source===e.text)).length;
+ for(const wrong of [{...noise,figure:[0,0,200,800]},{...noise,box:[120,724,199.2,731.6]},{...noise,box:[124.8,695,199.2,731.6]},{...noise,text:'System State :'},{...noise,kind:'reference'}])assert.equal(counts([wrong,serial]),0);
+ assert.equal(counts([noise,noise,serial]),0);assert.equal(counts([noise,serial,{text:'System Control Screen',kind:'label'}]),0);
+ assert.equal(counts([noise,serial,{...noise,text:'System Control Screen'}]),0);
+ const denied=api.recoverBulkPublicImageReadings({},[noise,serial],edition,page,0);assert.equal(denied.entries.length,0);
 });
