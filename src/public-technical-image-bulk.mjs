@@ -188,9 +188,10 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
   if(flags[i])newUntranslated++;
   else if(markers.some(m=>m.i===i)&&!boxes.some(b=>b.i===i))newUnplaced++;
  }
- const untranslated=Math.min(n,Math.max(0,review.untranslated-oldUntranslated)+newUntranslated);
- const deferred=Math.min(review.deferred??0,n-untranslated);
- const unplaced=Math.max(0,Math.min(n-untranslated-deferred,Math.max(0,(review.unplaced??0)-oldUnplaced)+newUnplaced));
+ const countable=n-observations.length;
+ const untranslated=Math.min(countable,Math.max(0,review.untranslated-oldUntranslated)+newUntranslated);
+ const deferred=Math.min(review.deferred??0,countable-untranslated);
+ const unplaced=Math.max(0,Math.min(countable-untranslated-deferred,Math.max(0,(review.unplaced??0)-oldUnplaced)+newUnplaced));
  return {...section,label:section.label.replace(/（\d+ 段）/u,'（'+n+' 段）'),lines,result,review:true,unresolved:flags,labelBoxes:boxes,publicImageSourceReadings:markers,
   imageReview:{...review,labels:n,untranslated,unplaced,...(review.deferred!==undefined?{deferred}:{}),graphicSourceUnknown:unknown}};
 }

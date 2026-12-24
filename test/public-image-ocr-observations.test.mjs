@@ -12,7 +12,7 @@ const fixture=()=>({
  label:'PDF 第 '+page+' 頁 · 圖片辨識待校（5 段）',lines:[...claims.map(c=>c.source),claims[0].source],
  result:[...claims.map(c=>c.target),claims[0].source],unresolved:[false,false,false,false,true],review:true,caution:false,
  publicImageSourceReadings:claims.map(marker),labelBoxes:[],publicImageOcrObservations:[4],
- imageReview:{images:1,labels:5,uncertain:1,untranslated:1,unplaced:4}
+ imageReview:{images:1,labels:5,uncertain:1,untranslated:0,unplaced:4}
 });
 const body=(file)=>readFileSync(new URL(file,import.meta.url),'utf8').replace(/^import .*;$/gmu,'').replace(/^export \{.*\} from .*;$/gmu,'').replace(/export /gu,'');
 const bulk=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',
@@ -25,7 +25,7 @@ test('actual workspace roundtrip preserves typed unresolved observation and inde
  assert.deepEqual(opened.publicImageOcrObservations,[4]);assert.equal(opened.result[4],opened.lines[4]);assert.equal(opened.unresolved[4],true);
  const rechecked=bulk.revalidateBulkImageSection(token,opened,edition,page,rotation);
  assert.deepEqual(rechecked.result,s.result);assert.deepEqual(rechecked.publicImageSourceReadings,s.publicImageSourceReadings);
- assert.deepEqual(rechecked.publicImageOcrObservations,[4]);assert.equal(rechecked.imageReview.untranslated,1);
+ assert.deepEqual(rechecked.publicImageOcrObservations,[4]);assert.equal(rechecked.imageReview.untranslated,0);
  assert.equal(bulk.verifiedBulkSavedReadings(token,rechecked,edition,page,rotation).length,4);
  assert.equal(bulk.verifiedBulkSavedReadings({},rechecked,edition,page,rotation).length,0);
  const old={...opened};delete old.publicImageOcrObservations;
@@ -39,7 +39,7 @@ test('typed observations never accept authority, placement, translation, malform
   s=>s.publicImageOcrObservations=[4,4],s=>s.publicImageOcrObservations=[5],s=>s.publicImageOcrObservations=['4'],
   s=>s.publicImageOcrObservations=Array(1),s=>s.publicImageOcrObservations=null,s=>s.publicImageOcrObservations=[0],
   s=>s.result[4]='不明譯文',s=>s.unresolved[4]=false,s=>delete s.unresolved,
-  s=>s.imageReview.uncertain=0,s=>s.imageReview.untranslated=0,s=>s.imageReview.labels=4,
+  s=>s.imageReview.uncertain=0,s=>s.imageReview.untranslated=2,s=>s.imageReview.labels=4,
   s=>s.labelBoxes=[{i:4,box:[1,2,3,4],figure:[0,0,5,5]}],s=>s.publicImageSourceReadings.push(marker(claims[0],4)),
  ];
  for(const mutate of cases){const s=fixture();mutate(s);assert.equal(readPublicImageOcrObservations(s),null);assert.throws(()=>readReceipt([s]));assert.equal(bulk.verifiedBulkSavedReadings(token,s,edition,page,rotation).length,0);}
@@ -49,7 +49,7 @@ test('typed observations never accept authority, placement, translation, malform
  assert.equal(readPublicImageOcrObservations(t),null);assert.equal(getter,false);
 });
 test('existing single exact source proof allows only an explicit separate unresolved observation, not an untyped duplicate or forgery',()=>{
- const c=publicTechnicalImageClaims.find(c=>c.source==='FOCUS'),s={label:'PDF 第 '+c.page+' 頁 · 圖片辨識待校（2 段）',lines:[c.source,c.source],result:[c.target,c.source],unresolved:[false,true],review:true,caution:false,publicImageSourceReadings:[marker(c,0)],labelBoxes:[],publicImageOcrObservations:[1],imageReview:{images:1,labels:2,uncertain:1,untranslated:1,unplaced:1}};
+ const c=publicTechnicalImageClaims.find(c=>c.source==='FOCUS'),s={label:'PDF 第 '+c.page+' 頁 · 圖片辨識待校（2 段）',lines:[c.source,c.source],result:[c.target,c.source],unresolved:[false,true],review:true,caution:false,publicImageSourceReadings:[marker(c,0)],labelBoxes:[],publicImageOcrObservations:[1],imageReview:{images:1,labels:2,uncertain:1,untranslated:0,unplaced:1}};
  const api=new Function('publicTechnicalImageClaim','publicTechnicalImageClaims','readVerifiedPublicImageOwner','verifiedBulkSavedMarkers','readPublicImageOcrObservations',body('../src/public-technical-image.mjs')+';return {revalidatePublicTechnicalImageSection};')(
  publicTechnicalImageClaim,publicTechnicalImageClaims,(t,q)=>t===token&&q===c,()=>[],readPublicImageOcrObservations);
  assert.equal(api.revalidatePublicTechnicalImageSection(token,s,c),s);assert.equal(api.revalidatePublicTechnicalImageSection({},s,c),null);
@@ -62,6 +62,20 @@ test('actual saved OCR refresh does not translate or relabel typed unresolved ob
  ()=>false,()=>{throw Error('no provider');},()=>false,(source,value)=>{calls++;return value;},(_,q)=>q,readPublicImageOcrObservations);
  const r=await refresh(s,[],new Map(),new Map(),()=>{throw Error('no model');});
  assert.equal(calls,4,'typed unresolved OCR observation did not reach any generic translation path');
- assert.deepEqual(r.result,s.result);assert.equal(r.unresolved[4],true);assert.deepEqual(r.publicImageOcrObservations,[4]);assert.equal(r.imageReview.untranslated,1);
+ assert.deepEqual(r.result,s.result);assert.equal(r.unresolved[4],true);assert.deepEqual(r.publicImageOcrObservations,[4]);assert.equal(r.imageReview.untranslated,0);
  await assert.rejects(refresh({...s,publicImageOcrObservations:[0]},[],new Map(),new Map(),()=>{}));
+});
+
+test('mixed true untranslated and independent OCR observation counts survive workspace and native revalidation',async()=>{
+ const s=fixture();s.lines.push('Foreign OCR text');s.result.push('Foreign OCR text');s.unresolved.push(true);
+ s.imageReview.labels++;s.imageReview.untranslated=1;s.imageReview.uncertain=2;
+ const file=new File(['invented document bytes'],'fixture.pdf',{type:'application/pdf'});
+ const opened=(await readWorkspace(await makeWorkspace([{file,sections:[],glossary:'',imageSections:[s],imageGlossary:'',repairs:[]}],'','auto'))).jobs[0].imageSections[0];
+ const rechecked=bulk.revalidateBulkImageSection(token,opened,edition,page,rotation);
+ assert.deepEqual(rechecked.result,s.result);assert.deepEqual(rechecked.publicImageOcrObservations,[4]);
+ assert.equal(rechecked.unresolved[5],true);assert.equal(rechecked.imageReview.untranslated,1);assert.equal(rechecked.imageReview.uncertain,2);
+ assert.equal(rechecked.imageReview.unplaced,4);
+ const held=bulk.revalidateBulkImageSection({},opened,edition,page,rotation);
+ assert.equal(held.imageReview.untranslated,5);assert.equal(held.imageReview.uncertain,2);
+ assert.deepEqual(held.publicImageOcrObservations,[4]);assert.equal(readPublicImageOcrObservations(held).length,1);
 });

@@ -177,11 +177,10 @@ test('fresh exact source-only image marker remains part of occurrence custody an
 
 test('typed OCR observation is unresolved reading-only and bound into fresh occurrence custody',()=>{
  const x=fresh(),s=x.section;
- s.result[1]=s.lines[1];s.unresolved=[false,true,false,false];
- s.lines.push('另有 1 段圖中文字尚未譯出。');s.result.push('圖中文字尚未確認；已保留原圖。');
- s.imageReview.untranslated=1;s.publicImageOcrObservations=[1];
+ s.result[1]=s.lines[1];s.unresolved=[false,true,false];
+ s.imageReview.untranslated=0;s.publicImageOcrObservations=[1];
  x.observations[1]={ordinal:1,source:s.lines[1],target:s.lines[1],unresolved:true,ownerBound:false,placement:'reading-only'};
- x.options.diagnostics.untranslated=1;
+ x.options.diagnostics.untranslated=0;
  for(const bad of [{...x.observations[1],ownerBound:true},{...x.observations[1],placement:'candidate'},{...x.observations[1],unresolved:false}]){
   assert.equal(recordImageCoverage(x.doc,1,s,[x.observations[0],bad],x.options),false);
  }

@@ -17,9 +17,13 @@ export function readPublicImageOcrObservations(section){
  const indices=field.value,lines=val(section,'lines'),result=val(section,'result'),unresolved=val(section,'unresolved'),review=val(section,'imageReview');
  if(!dense(lines)||!dense(result)||!dense(unresolved)||lines.length!==result.length||lines.length!==unresolved.length||
     !review||typeof review!=='object')return null;
- const labels=val(review,'labels'),uncertain=val(review,'uncertain'),untranslated=val(review,'untranslated');
- if(![labels,uncertain,untranslated].every(n=>Number.isSafeInteger(n)&&n>=0)||labels>lines.length||
-    indices.length>labels||indices.length>uncertain||indices.length>untranslated)return null;
+ // Source-only recoveries leave these observations uncertain, not failed
+ // translations. Reserve a separate label for each so the review cannot
+ // double-count it as untranslated, unplaced or deferred.
+ const labels=val(review,'labels'),uncertain=val(review,'uncertain'),untranslated=val(review,'untranslated'),
+  unplaced=val(review,'unplaced')??0,deferred=val(review,'deferred')??0;
+ if(![labels,uncertain,untranslated,unplaced,deferred].every(n=>Number.isSafeInteger(n)&&n>=0)||labels>lines.length||
+    indices.length>labels||indices.length>uncertain||indices.length+untranslated+unplaced+deferred>labels)return null;
  const occupied=new Set();
  for(const fieldName of ['publicImageSourceReadings','labelBoxes']){
   const property=descriptor(section,fieldName);
