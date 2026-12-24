@@ -1,0 +1,456 @@
+{
+  "schema": "semiconductor-terminology-v1",
+  "language": "zh-TW",
+  "domain": "semiconductor equipment and maintenance translation",
+  "explicitlyApproved": {
+    "terms": [
+      {
+        "term": "Wafer",
+        "target": "晶圓",
+        "scope": "semiconductor manuals"
+      },
+      {
+        "term": "Chamber",
+        "target": "腔室",
+        "scope": "manual translation meaning"
+      },
+      {
+        "term": "Chamber",
+        "target": "Chamber",
+        "scope": "fixed equipment-field label; not a global manual translation replacement"
+      },
+      {
+        "term": "MiraWIPE",
+        "target": "高纖無塵布",
+        "scope": "semiconductor cleaning consumable"
+      },
+      {
+        "term": "wafer cassette",
+        "target": [
+          "晶圓盒",
+          "晶圓匣"
+        ],
+        "scope": "wafer carrier, context-specific"
+      },
+      {
+        "term": "photoresist / photo resist",
+        "target": "光阻",
+        "scope": "semiconductor material"
+      },
+      {
+        "term": "etch tool",
+        "target": "蝕刻設備",
+        "scope": "complete semiconductor equipment phrase"
+      },
+      {
+        "term": "H2O2",
+        "target": "雙氧水",
+        "scope": "if translated; printed formula may be retained"
+      }
+    ],
+    "rules": [
+      {
+        "rule": "Only approved semiconductor/etch-context senses; exclude unrelated 牽引工具 / 大學 senses at model, dictionary, relation and lookup source, not real literal names in actual source."
+      },
+      {
+        "rule": "Preserve exact numeric values/order, units, part numbers and equipment models. Do not convert nm to mm, or change quantities/identifiers."
+      },
+      {
+        "rule": "Where approved consumable synonyms conflict, choose one approved Chinese name or one approved synonym; do not fall back to English solely because of synonym conflict."
+      },
+      {
+        "rule": "Maintain contextual technical relationships and use approved stable meaning beyond the examples; no unrelated sense or blanket same-text inference."
+      }
+    ]
+  },
+  "existingReviewedOperational": {
+    "status": "existing public deterministic product terms; not independently user-approved or vendor-certified",
+    "terms": [
+      {
+        "term": "etch tool",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etch tools",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etch equipment",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etch machine",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etch machines",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etching tool",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etching tools",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etching equipment",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etching machine",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etching machines",
+        "target": "蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etcher",
+        "target": "蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "etchers",
+        "target": "蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etch tool",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etch tools",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etch equipment",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etch machine",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etch machines",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etching tool",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etching tools",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etching equipment",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etching machine",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etching machines",
+        "target": "金屬蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etcher",
+        "target": "金屬蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "metal etchers",
+        "target": "金屬蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etch tool",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etch tools",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etch equipment",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etch machine",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etch machines",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etching tool",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etching tools",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etching equipment",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etching machine",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etching machines",
+        "target": "氧化物蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etcher",
+        "target": "氧化物蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "oxide etchers",
+        "target": "氧化物蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etch tool",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etch tools",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etch equipment",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etch machine",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etch machines",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etching tool",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etching tools",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etching equipment",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etching machine",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etching machines",
+        "target": "電漿蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etcher",
+        "target": "電漿蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "plasma etchers",
+        "target": "電漿蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etch tool",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etch tools",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etch equipment",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etch machine",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etch machines",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etching tool",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etching tools",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etching equipment",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etching machine",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etching machines",
+        "target": "乾式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etcher",
+        "target": "乾式蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "dry etchers",
+        "target": "乾式蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etch tool",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etch tools",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etch equipment",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etch machine",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etch machines",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etching tool",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etching tools",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etching equipment",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etching machine",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etching machines",
+        "target": "濕式蝕刻設備",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etcher",
+        "target": "濕式蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "wet etchers",
+        "target": "濕式蝕刻機",
+        "scope": "complete equipment phrase only"
+      },
+      {
+        "term": "Scotch Brite / ScotchBrite / Scotch-Brite",
+        "target": "Scotch-Brite",
+        "scope": "preserve printed ®/™ if present; canonical brand identity only"
+      },
+      {
+        "term": "VAT valve / VAT valves",
+        "target": "VAT 閥",
+        "scope": "explicit hardware phrase, not tax"
+      },
+      {
+        "term": "photoresist flakes / photo resist flakes",
+        "target": "光阻碎屑",
+        "scope": "explicit phrase only"
+      },
+      {
+        "term": "dry photoresist flakes / dry photo resist flakes",
+        "target": "乾燥光阻碎屑",
+        "scope": "explicit phrase only"
+      },
+      {
+        "term": "reticle cassette / photomask cassette",
+        "target": "光罩匣",
+        "scope": "explicit reticle context only"
+      }
+    ]
+  }
+}
