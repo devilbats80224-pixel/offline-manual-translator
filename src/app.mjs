@@ -1,3 +1,5 @@
+import {guardDomainSenseDraft} from './domain-candidate-admission.mjs';
+import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
 import {renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextualRows,hasContextualStoredRows,authorizeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading,cassetteRelation} from './approved-domain-relations.mjs';
@@ -7,7 +9,7 @@ import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
 import {publicCatalogKey,publicManualHistoryKey} from './public-catalog.mjs';
 import {publicChemicalKey} from './public-chemical-identity.mjs';
-import {publicEvidenceKey,publicAcceptedEvidenceKey} from './public-excerpt-research.mjs';
+import {publicEvidenceKey,publicAcceptedEvidenceKey,publicCandidateEvidenceKey} from './public-excerpt-research.mjs';
 import {proposeNativePaperSafetyLabel} from './native-white-island.mjs';
 import {verifiedNativeMaintenanceObjective} from './native-contextual-heading.mjs';
 import {acceptsApprovedBrandText, approvedBrandTerm} from './approved-consumable-brands.mjs';
@@ -49,7 +51,7 @@ import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotic
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
@@ -90,13 +92,16 @@ async function refreshConflictImageSection(section,localLines,catalog,terms,tran
   if(typeof source==='string'&&sourceConflictFor(source,catalog,terms)){
    const draft=await readPrintedConflict(source,catalog,terms,translate,{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines??[])});
    result.push(draft.text);if(draft.text!==value||draft.untranslated)changed.add(i);if(draft.untranslated)unresolved.add(i);
-  }else result.push(refreshApprovedDomainReading(source,value,localLines));
+  }else {
+   const refreshed=guardDomainSenseDraft(source,{text:refreshApprovedDomainReading(source,value,localLines)});
+   result.push(refreshed.text);if(refreshed.text!==value||refreshed.issue)changed.add(i);if(refreshed.untranslated)unresolved.add(i);
+  }
  }
  if(!changed.size)return {...section,result};
  // A different reading must earn placement again; a stale label proof
  // cannot be inherited just because the source filename is unchanged.
  const labelBoxes=section.labelBoxes?.filter(x=>!changed.has(x.i));
- return {...section,result,review:true,...(labelBoxes?{labelBoxes}:{}),imageReview:{...section.imageReview,
+ return {...section,result,review:true,...(unresolved.size?{unresolved:section.lines.map((_,i)=>unresolved.has(i)||section.unresolved?.[i]===true)}:{}),...(labelBoxes?{labelBoxes}:{}),imageReview:{...section.imageReview,
   untranslated:Math.max(section.imageReview?.untranslated??0,unresolved.size),unplaced:(section.imageReview?.unplaced??0)+changed.size-unresolved.size}};
 }
 
@@ -348,7 +353,7 @@ if(!fullSopOffline&&!__LITE__&&nativeFallback.supported()){
 
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
 const chamberScopeFor=j=>scopeFor(j)==='fab'?j?.contextChamber?.scope??null:null;
-const privateEntriesFor=j=>fullSopOffline?(j?.sessionContextualEntries??[]):memoryOption.checkbox.checked?corrections:[];
+const privateEntriesFor=j=>(fullSopOffline?(j?.sessionContextualEntries??[]):memoryOption.checkbox.checked?corrections:[]).filter(x=>!unrelatedDomainSenseIssues(x.source,x.translation).length);
 const exactPrivateSlotsFor=j=>Boolean(j?.doc?.fileDigest)&&privateEntriesFor(j).some(x=>x.association?.edition===j.doc.fileDigest&&x.scope===fileCorrectionScope(scopeFor(j),j.doc.fileDigest));
 const memoryScopeFor=j=>scopeFor(j)==='fab'&&j?.correctionScope?.includes(':')?j.correctionScope:fileCorrectionScope(scopeFor(j),j?.doc?.fileDigest);
 // The local memory control covers manual corrections and independently
@@ -374,7 +379,7 @@ let corrections=[],automaticMemory=[],memoryPending=!fullSopOffline&&memoryOptio
 let memoryBootstrap=Promise.resolve(),memoryEpoch=0,memoryNeedsRetry=false;
 function legacyVettedPayload(){
  const get=key=>{try{return localStorage.getItem(key)??'';}catch{return '';}};
- const raw=get(memoryKey);let corrections='';try{if(raw)corrections=serializeCorrections(readCorrections(raw));}catch{}
+ const raw=get(memoryKey);let corrections='';try{if(raw)corrections=serializeCorrections(readCorrections(raw,{retainInactiveSense:true}));}catch{}
  return {corrections,automatic:get(automaticMemoryKey)};
 }
 function validateVettedPayload(value){
@@ -1628,14 +1633,16 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
       const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,restoredContext.nativePageLines,restoredContext);
       const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,restoredContext);
-      const refreshed=relation??foreignHome?.text??refreshApprovedDomainReading(u.text,receipt[i].result[k],restoredContext.nativePageLines,restoredContext);
+      const sense=guardDomainSenseDraft(u.text,{text:relation??foreignHome?.text??refreshApprovedDomainReading(u.text,receipt[i].result[k],restoredContext.nativePageLines,restoredContext)});
+      const refreshed=sense.text;
+      if(sense.issue){receipt[i].review=true;(receipt[i].unresolved??=receipt[i].lines.map(()=>false))[k]=Boolean(sense.untranslated);provePublicResult=null;j.publicResultRevision=undefined;}
       if(foreignHome){receipt[i].caution=true;receipt[i].review=true;}
       if(feed?.verifiedProcedure){receipt[i].caution=true;receipt[i].review ||= feed.review;}
       if(typeof refreshed==='string'&&refreshed!==receipt[i].result[k]){
         receipt[i].result[k]=refreshed;provePublicResult=null;
         j.publicResultRevision=undefined;
       }
-      if((relation!==null||foreignHome)&&receipt[i].unresolved?.[k]){
+      if(!sense.issue&&(relation!==null||foreignHome)&&receipt[i].unresolved?.[k]){
         receipt[i].unresolved[k]=false;provePublicResult=null;
         j.publicResultRevision=undefined;
       }
@@ -1728,11 +1735,28 @@ async function learnFinishedJob(job){
  const proposals=job.autoProposals.rows.filter(x=>x.scope===scope&&!job.sections[x.page]?.unresolved?.[x.unit]&&
   job.sections[x.page]?.result[x.unit]===x.translation&&!sourceConflictFor(x.source,job.docConsumables,terms)&&
   !findScopedCorrection(corrections,manualScope,x.source));
- const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,verify:(source,translation,row)=>
-    verifySavedProcedure(source,translation,terms,maintenanceRenderingContext(job.doc,row.page,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope))});
- if(memory===savedState||memoryEpoch!==epoch||automaticMemory!==savedState||!jobs.includes(job)||!memoryOption.checkbox.checked||
-    cancelled||!readyDocument(job)||job.automaticScope!==scope||memoryScopeFor(job)!==manualScope||activeGlossary(job)!==version)return;
- try{const allowed=()=>memoryEpoch===epoch&&memoryOption.checkbox.checked&&!cancelled&&jobs.includes(job);
+ const doc=job.doc,sections=doc.sections,output=job.sections,correctionSnapshot=corrections,correctionBytes=serializeCorrections(corrections);
+ const catalog=job.docConsumables,termSnapshot=JSON.stringify([...terms]),profile=job.profile,edition=doc.fileDigest;
+ const chamberScope=chamberScopeFor(job),cassetteFeedContext=job.cassetteFeedContext;
+ // Native PDF original text is independent source custody, not merely a
+ // captured previous value. An already-mismatched row cannot certify any
+ // automatic relation in the document, including a distant group member.
+ const nativeRenderer=doc.renderComparison,nativePdf=typeof nativeRenderer==='function';
+ if(!nativePdf&&nativeRenderer!==undefined)return;
+ const sourceIdentity=u=>typeof u?.text==='string'&&(nativePdf?typeof u.orig==='string'&&u.orig===u.text:u.orig===undefined||u.orig===u.text);
+ if(detectAutomaticMemoryScope(sections)!==scope||!sections.every(s=>s.units.every(sourceIdentity)))return;
+ const native=sections.map(s=>({s,p:s.p,units:s.units,rows:s.units.map(u=>({u,text:u.text,orig:u.orig}))}));
+ const allowed=()=>{try{return memoryEpoch===epoch&&automaticMemory===savedState&&jobs.includes(job)&&memoryOption.checkbox.checked&&!cancelled&&
+   readyDocument(job)&&!$('page-step').checked&&!job.resumed&&!job.publicResultRevision&&job.doc===doc&&doc.renderComparison===nativeRenderer&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&
+   job.automaticScope===scope&&chamberScopeFor(job)===chamberScope&&job.cassetteFeedContext===cassetteFeedContext&&memoryScopeFor(job)===manualScope&&job.profile===profile&&activeGlossary(job)===version&&
+   corrections===correctionSnapshot&&serializeCorrections(corrections)===correctionBytes&&job.docConsumables===catalog&&JSON.stringify([...termsFor(job)])===termSnapshot&&
+   sections.length===native.length&&native.every(({s,p,units,rows},i)=>sections[i]===s&&s.p===p&&s.units===units&&units.length===rows.length&&rows.every(({u,text,orig},n)=>units[n]===u&&sourceIdentity(u)&&u.text===text&&u.orig===orig))&&
+   proposals.every(x=>sections[x.page]?.units[x.unit]?.text===x.source&&output[x.page]?.lines[x.unit]===x.source&&output[x.page]?.result[x.unit]===x.translation&&!output[x.page]?.unresolved?.[x.unit]&&!sourceConflictFor(x.source,catalog,terms)&&!findScopedCorrection(corrections,manualScope,x.source));}catch{return false;}};
+ if(!allowed())return;
+ const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,verify:(source,translation,row)=>
+    verifyAutomaticRelation(source,translation,terms,maintenanceRenderingContext(doc,row.page,chamberScope,undefined,cassetteFeedContext,scope))});
+ if(memory===savedState||!allowed())return;
+ try{
   await vettedMemory.save({automatic:serializeAutomaticMemory(memory)},{allowed});queueFolderBackup();if(allowed()&&automaticMemory===savedState){automaticMemory=memory;refreshMemory();}}
  catch{/* Manual corrections and the current translation are untouched. */}
 }
@@ -2135,7 +2159,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const builtInDraft=conflict||lexicalLabel?null:canonicalMiraWipeReading(u.text,builtIn.get(u)??null);
           const builtinText=acceptsApprovedEtchText(u.text,builtInDraft)&&acceptsApprovedBrandText(u.text,builtInDraft)?builtInDraft:null;
           const autoHit=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null||!memoryOption.checkbox.checked?null:
-           await getAutomaticTranslation(automaticMemory,j.automaticScope,u.text,(source,translation)=>verifySavedProcedure(source,translation,terms,renderContext));
+           await getAutomaticTranslation(automaticMemory,j.automaticScope,u.text,(source,translation)=>verifyAutomaticRelation(source,translation,terms,renderContext));
 
           // Context-sensitive verified rules bypass the text cache in both
           // directions: another page may contain identical text but lack these roles.
@@ -2201,7 +2225,9 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,partialLines,partialContext);
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,partialContext);
           if(foreignHome)foreignHomeReview=true;
-          let result=relation??foreignHome?.text??refreshApprovedDomainReading(u.text,cached.result[k],partialLines,partialContext);
+          const sense=guardDomainSenseDraft(u.text,{text:relation??foreignHome?.text??refreshApprovedDomainReading(u.text,cached.result[k],partialLines,partialContext)});
+          let result=sense.text;
+          if(sense.issue){foreignHomeReview=true;revisedUnresolved[k]=Boolean(sense.untranslated);}
           const conflict=sourceConflictFor(u.text,j.docConsumables,terms);
           if(conflict){
            const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
@@ -2214,7 +2240,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            continue;
           }
           revisedResults[k]=result;
-          if(relation!==null||foreignHome)revisedUnresolved[k]=false;
+          if(!sense.issue&&(relation!==null||foreignHome))revisedUnresolved[k]=false;
           if(typeof result!=='string'||revisedUnresolved[k]){
            j.incomplete=(j.incomplete??0)+1;keptOriginal++;
           }else if(proposeNativePaperSafetyLabel(u,result,{nativePdf:Boolean(j.doc.renderComparison)})){
@@ -2261,7 +2287,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         for(const {u,a:draft,remembered,builtinText,autoHit} of drafts){
           clearReviewedContextualNative(u);
           const text=draft.untranslated?draft.text:canonicalMiraWipeReading(u.text,draft.text);
-          const a=text===draft.text?draft:{...draft,text};
+          const a=guardDomainSenseDraft(u.text,text===draft.text?draft:{...draft,text});
           if(autoHit!==null){j.autoMemoryHits=(j.autoMemoryHits??0)+1;$('progress').dataset.autoMemoryHits=String(j.autoMemoryHits);}
           if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
           if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.procedureHits=(j.procedureHits??0)+1;
@@ -2404,8 +2430,9 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           const conflict=catalogConflict(x.text,j.docConsumables)??scopedLexicalConflict(x.text,terms[lexicalResolutionKey]);
           const lexicalLabel=exactVerifiedEquipmentLabel(x.text,terms,localLines);
           const domainReading=readApprovedDomainRelation(x.text,localLines);
-          const tr=x.kind==='reference'?{text:x.text}:conflict?await readPrintedConflict(x.text,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines)}):domainReading!==null?{text:domainReading,verifiedProcedure:true}:approvedEquipment?{text:approvedEquipment}:
+          const rawDraft=x.kind==='reference'?{text:x.text}:conflict?await readPrintedConflict(x.text,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines)}):domainReading!==null?{text:domainReading,verifiedProcedure:true}:approvedEquipment?{text:approvedEquipment}:
             remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines});
+          const tr=guardDomainSenseDraft(x.text,rawDraft);
           if(!tr.sourceConflict&&$('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),x.text,terms));
             if(tr.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:tr.issue??'whole-sentence-unverified',source:x.text});
@@ -2517,7 +2544,7 @@ if(!fullSopOffline){
   estimate:()=>navigator.storage?.estimate?.(),
   folderName:async()=>{await folderBootstrap;return (await folderPref?.remembered())?.name??'';},
   confirmAction:message=>confirm(message),busy:()=>loading||!!running,
-  groups:{'storage-repeat-size':()=>[repeatStoragePayloadKey(localStorage)],'storage-learning-size':[learningKey],'storage-catalog-size':[publicCatalogKey,publicManualHistoryKey,publicChemicalKey,publicEvidenceKey,publicAcceptedEvidenceKey]},
+  groups:{'storage-repeat-size':()=>[repeatStoragePayloadKey(localStorage)],'storage-learning-size':[learningKey],'storage-catalog-size':[publicCatalogKey,publicManualHistoryKey,publicChemicalKey,publicEvidenceKey,publicAcceptedEvidenceKey,publicCandidateEvidenceKey]},
   actions:{
    cache:{target:'repeat-clear',status:'repeat-note'},
    learning:{target:'learning-clear',status:'learning-storage',warning:'清除這個瀏覽器的待確認片段？已核准詞庫及翻譯歷史不受影響。'},

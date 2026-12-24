@@ -1,10 +1,13 @@
 // Only locally verified phrases may persist. This format never stores source
 // sentences, paths, filenames or original PDF content, and has no network API.
+import {translationIssues} from './translation-quality.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {equivalentVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {isNamedCorrectionScope,namedCorrectionHeading} from './translation-memory.mjs';
 export const automaticMemoryKey='paperflow.verified-automatic-sentences.v1';
 const limit=240, sha=/^[a-f0-9]{64}$/u;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
+const quality=(source,target)=>admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length;
 const acceptable=t=>typeof t==='string'&&t.length<=760&&/\p{Script=Han}/u.test(t);
 const sensitive=/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|(?:https?:\/\/|www\.)/iu;
 const extraTitles=[
@@ -60,11 +63,11 @@ const admissible=(scope,source)=>recognized(scope)&&typeof source==='string'&&so
  (source.match(/[A-Za-z]+/gu)??[]).length>=4;
 export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
 export function offerAutomaticProposal(queue,row){
- if(queue.rows.length>=80||!admissible(row?.scope,row?.source)||!acceptable(row?.translation))return;
+ if(queue.rows.length>=80||!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!quality(row.source,row.translation))return;
  const signature=JSON.stringify([row.scope,norm(row.source),row.translation]);
  if(queue.seen.has(signature))return;
  queue.seen.add(signature);
- queue.rows.push(row);
+ queue.rows.push(Object.freeze({...row}));
 }
 export function automaticMemoryStatus(memory){
  const blocked=memory.filter(x=>x.blocked).length;
@@ -92,18 +95,20 @@ export function readAutomaticMemory(json){
  }catch{return [];}
 }
 export const serializeAutomaticMemory=rows=>JSON.stringify({version:1,rows});
-export async function learnFinishedTranslations(base,proposals,{completed,verify}){
- if(!completed||typeof verify!=='function'||!proposals?.length)return base;
+export async function learnFinishedTranslations(base,proposals,{completed,verify,allowed=()=>true}){
+ if(!completed||!allowed()||typeof verify!=='function'||!proposals?.length)return base;
  let memory=base;
  const queue=newAutomaticProposals();
  for(const row of proposals){if(queue.rows.length>=80)break;offerAutomaticProposal(queue,row);}
  for(const row of queue.rows){
   if(!acceptable(row.translation))continue;
   const key=await keyFor(row.scope,row.source);
+  if(!allowed())return base;
   if(key===null)continue;
   const old=memory.find(x=>x.key===key);
   if(old?.blocked||old?.translation===row.translation)continue;
   let verified=false;try{verified=await verify(row.source,row.translation,row)===true;}catch{}
+  if(!allowed())return base;
   if(!verified)continue;
   if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation))continue;
   if(old){memory=memory.map(r=>r.key===key?{key,blocked:true}:r);continue;}
@@ -117,6 +122,6 @@ export async function getAutomaticTranslation(memory,scope,source,verify){
  const key=await keyFor(scope,source);
  if(key===null)return null;
  const translation=memory.find(x=>x.key===key&&!x.blocked)?.translation;
- if(!acceptable(translation))return null;
+ if(!acceptable(translation)||!quality(source,translation))return null;
  try{return await verify(source,translation)===true?translation:null;}catch{return null;}
 }

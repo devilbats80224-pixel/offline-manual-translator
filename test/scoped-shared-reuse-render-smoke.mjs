@@ -137,7 +137,7 @@ try{
  await expect(page.locator('#results pre[data-side="translation"]')).toContainText('Press the Home button.');
  await expect(page.locator('#results small')).toContainText('有待校對');
  assert.equal(await page.evaluate(readVetted,'automatic'),stored,'foreign/ambiguous result cannot grow reusable memory');
- assert.deepEqual(await page.evaluate(()=>['paperflow.verified-public-catalog.v1','paperflow.accepted-public-vocabulary.v1'].map(k=>localStorage.getItem(k))),[null,null],
+ assert.deepEqual(await page.evaluate(()=>['paperflow.verified-public-catalog.v1','paperflow.accepted-public-vocabulary.v1','paperflow.public-reference-candidates.v1'].map(k=>localStorage.getItem(k))),[null,null,null],
   'a rejected source must not claim or write new glossary evidence');
  // Import an actual old workspace containing the two incorrectly approved
  // TEOS canonical strings under the foreign source. addOne must refresh

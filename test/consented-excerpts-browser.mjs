@@ -167,6 +167,7 @@ try{
  assert.equal(catalogCalls.length,catalogBefore+1,'File switch must abandon the other terms in the consented batch');
  assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.verified-public-catalog.v1')),null);
  assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.accepted-public-vocabulary.v1')),null);
+ assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.public-reference-candidates.v1')),null);
  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  const dimension=await p.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth}));
  assert.ok(dimension.scroll<=dimension.viewport,JSON.stringify(dimension));

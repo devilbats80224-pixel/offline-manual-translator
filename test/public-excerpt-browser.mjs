@@ -10,7 +10,8 @@ const html='dist/維修手冊_離線翻譯.html',len=statSync(html).size;
 const phrase='Inspect the graphite electrode in the oxide etch chamber.';
 const allowedDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82';
 const key='paperflow.searched-public-references.v1';
-const acceptedKey='paperflow.accepted-public-vocabulary.v1';
+const acceptedKey='paperflow.public-reference-candidates.v1';
+const legacyKey='paperflow.accepted-public-vocabulary.v1';
 const fixture=async(input)=>{
  const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica),p=d.addPage([720,350]);
  p.drawText(input,{x:30,y:280,size:12,font:f});return Buffer.from(await d.save());
@@ -91,7 +92,8 @@ try{
   assert.deepEqual(requests.filter(r=>r.query===q),[{query:q,method:'GET',body:null,referer:undefined}]);
  }
  const afterLearning=requests.length;
- await page.evaluate(({key,acceptedKey})=>{
+ await page.evaluate(({key,acceptedKey,legacyKey})=>{
+  if(localStorage.getItem(legacyKey)!==null)throw Error('Reference lookup minted automatic approval');
   const accepted=JSON.parse(localStorage.getItem(acceptedKey)??'[]');
   if(!accepted.some(r=>r.learned?.some(x=>x.en==='vacuum seal')))throw Error('The separately stored learned vacuum seal is missing before rotation');
   const existing=JSON.parse(localStorage.getItem(key)??'[]');
@@ -99,7 +101,7 @@ try{
   if(!cite)throw Error('new-document citation missing');
   const recent=Array.from({length:32},(_,i)=>({...cite,matches:[],learned:[],queryKey:(i+65536).toString(16).padStart(64,'0')}));
   localStorage.setItem(key,JSON.stringify(recent));
- },{key,acceptedKey});
+ },{key,acceptedKey,legacyKey});
  localOnly=true;
  await page.reload({timeout:90000});
  assert.match(await page.locator('#public-excerpt-results').textContent(),/國家教育研究院/u);
