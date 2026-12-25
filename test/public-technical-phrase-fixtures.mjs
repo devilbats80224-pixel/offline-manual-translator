@@ -66,6 +66,7 @@ import {exactReviewedImageOwnerClaim,readCanonicalReviewedImageOwnerBatch} from 
 import {verifyGraphicFragmentSourceFixture} from './graphic-fragment-source-fixture.mjs';
 import {verifyContinuousGraphicStripSourceFixture} from './continuous-graphic-strip-source-fixture.mjs';
 import {proveTelAppnoteResources} from './tel-appnote-resource-proof.mjs';
+import {proveTelSeventhOwner} from './tel-seventh-owner-proof.mjs';
 import {proveTelCompositeBinding} from './tel-composite-binding-proof.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const root=await realpath(process.argv[2]??'');
@@ -91,6 +92,7 @@ const telPath=path.join(fixtures,'tel-oxs-appnote.pdf');
 assert.equal(await realpath(telPath),telPath);
 const telInput=await readFile(telPath),telResourceProof=await proveTelAppnoteResources(telInput),telCompositeBinding=await proveTelCompositeBinding(telInput);
 console.log(JSON.stringify({telResourceProof,telCompositeBinding}));
+const telSeventhOwner=await proveTelSeventhOwner(new Uint8Array(telInput));assert.equal(telSeventhOwner.groups,7);assert.equal(telSeventhOwner.selected,13);assert.equal(telSeventhOwner.nonselected,26);assert.equal(telSeventhOwner.paintAuthority,false);console.log(JSON.stringify({telSeventhOwner}));
 let recoveryGroups=0,scrubGroups=0,wettingGroups=0,consumableOutcomeGroups=0,additionalWipeGroups=0,fo14FinalWipeGroups=0,nonChineseCompleteGroups=0,klaUtahRecipeReference=0,ritAsmlReferenceRoles=0,fo11DegreeSupplement=0,fo32CompleteCondition=0,positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0,ritReticleUnloadGroups=0,ritAlignmentFiveReadings=0,yaleGroupedReadings=0,fo10WholeReadings=0,cornellHeldReadings=0,lithiusLiteralRows=0,lithiusMixedRows=0,filenameFooters=0;
 const newCompleteSourceGroups=new Map([['foamtec-13-exact-source-review-5-9',1]]);
 const verifiedNewCompleteSourceGroups=new Set();let completeProcedureRows=0;let fo26WholeCaption=0;let sharedPmRecommendations=0;
