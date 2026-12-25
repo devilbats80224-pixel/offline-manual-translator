@@ -1,3 +1,4 @@
+import {requestMeta} from './local-model-request-observation.mjs';
 import {prepareContextBatchPage,contextBatchDraft} from './reviewed-pair-app-bridge.mjs';
 import {bundledReviewedPairIndex} from './reviewed-pair-bundled.mjs';
 import {captureDocumentRenderGeneration,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,effectiveFigureInput,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
@@ -712,7 +713,7 @@ async function retrySettledEvidence(){
     resolve:({section,source})=>{
      if(findScopedCorrection(corrections,memoryScopeFor(job),source)!==null)return null;
      const context=maintenanceRenderingContext(job.doc,section,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope);
-     return sourceConflictFor(source,after,terms)?readPrintedConflict(source,after,terms,text=>translateOnDemand(text,signal),context):renderText(source,terms,text=>translateOnDemand(text,signal),context);
+     return sourceConflictFor(source,after,terms)?readPrintedConflict(source,after,terms,(text,reason)=>translateOnDemand(text,signal,requestMeta('late-retry',context,null,reason)),context):renderText(source,terms,(text,reason)=>translateOnDemand(text,signal,requestMeta('late-retry',context,null,reason)),context);
     },
     shouldStop:()=>signal.aborted||!jobs.includes(job)||correctionSnapshot!==corrections||
      activeGlossary(job)!==stamp||job.docConsumables!==after,
@@ -1371,7 +1372,7 @@ async function renderPatch(source,j){
  const out=[];let review=false;
  for(const line of lines){
    for(const piece of splitLong(line)){
-     const r=sourceConflictFor(piece,j.docConsumables,terms)?await readPrintedConflict(piece,j.docConsumables,terms,x=>session.translate(x),{nativePageLines:lines,maintenanceContext:maintenanceContext(lines)}):await renderText(piece,terms,x=>session.translate(x));
+     const r=sourceConflictFor(piece,j.docConsumables,terms)?await readPrintedConflict(piece,j.docConsumables,terms,(x,reason)=>session.translate(x,{provenance:requestMeta('region',lines,null,reason)}),{nativePageLines:lines,maintenanceContext:maintenanceContext(lines)}):await renderText(piece,terms,(x,reason)=>session.translate(x,{provenance:requestMeta('region',lines,null,reason)}));
      out.push(r.text);review||=Boolean(r.untranslated||r.review);
    }
  }
@@ -1689,7 +1690,7 @@ async function ensureEngine(){
       else if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);
     };
     const candidate=await (__LITE__?openEngine(report):openPackagedEngine(openEngine,report));
-    const test=await candidate.translate('Safety check');
+    const test=await candidate.translate('Safety check',{provenance:requestMeta('health',null,null,'health')});
     if(!/[\u3400-\u9fff]/u.test(test))throw Error('本機引擎試譯未回傳中文。');
     session=candidate;
     status('本機翻譯已啟用。檔案只在這台電腦處理。');
@@ -1698,11 +1699,11 @@ async function ensureEngine(){
   engineBoot=start;
   try{return await start;}finally{if(engineBoot===start)engineBoot=null;}
 }
-async function translateOnDemand(text,signal){
+async function translateOnDemand(text,signal,provenance){
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
   const engine=await ensureEngine();
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
-  return engine.translate(text,{signal});
+  return engine.translate(text,{signal,provenance});
 }
 async function prepareEngine(){
   if(loading||running||session)return Boolean(session);
@@ -1894,7 +1895,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       }
       const contradicted=sourceConflictFor(u.text,j.docConsumables,restoreTerms);
       if(contradicted){
-        const draft=await readPrintedConflict(u.text,j.docConsumables,restoreTerms,x=>translateOnDemand(x),restoredContext);
+        const draft=await readPrintedConflict(u.text,j.docConsumables,restoreTerms,(x,reason)=>translateOnDemand(x,undefined,requestMeta('restore',restoredContext,u,reason)),restoredContext);
         restoredRow.result[k]=draft.text;(restoredRow.unresolved??=restoredRow.lines.map(()=>false))[k]=Boolean(draft.untranslated);
         restoredRow.review=true;restoredRow.caution ||= draft.caution;delete restoredRow.retainedCatalogConflicts;provePublicResult=null;j.publicResultRevision=undefined;j.sourceConflictReconciled ||= !draft.untranslated;
         if(draft.untranslated){j.incomplete=(j.incomplete??0)+1;keepOriginal();}
@@ -1956,7 +1957,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.imageSections=[];
     for(const [i,x] of imageSections.entries()){
       const terms=restoreTerms??termsFor(j,imageGlossary||activeGlossary(j));
-      const prior={...await refreshConflictImageSection(x,j.doc.sections[i]?.units.map(u=>u.text),j.docConsumables,terms,y=>translateOnDemand(y)),review:true};
+      const prior={...await refreshConflictImageSection(x,j.doc.sections[i]?.units.map(u=>u.text),j.docConsumables,terms,(y,reason)=>translateOnDemand(y,undefined,requestMeta('restore',x,null,reason))),review:true};
       j.imageSections.push(await revalidatePublicImageSaved(j,i+1,prior,terms));
     }
     j.imageGlossary=imageGlossary;
@@ -2395,8 +2396,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
   let extra=null,extraSession,extraUnavailable=false;
   const releaseExtra=()=>{extra?.close();extra=null;extraSession=null;};
   signal.addEventListener('abort',releaseExtra,{once:true});
-  async function translateDraft(text,lane){
-   if(lane===0)return translateOnDemand(text,signal);
+  async function translateDraft(text,lane,provenance){
+   if(lane===0)return translateOnDemand(text,signal,provenance);
    if(signal.aborted)throw new DOMException('已暫停','AbortError');
    if(extraUnavailable)throw new SecondaryInferenceError('本機第二引擎不可用。');
    try{
@@ -2404,7 +2405,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
     extraSession??=(__LITE__?extra.open():openPackagedEngine(extra.open,undefined,signal));
     const client=await extraSession;
     if(signal.aborted)throw new DOMException('已暫停','AbortError');
-    return await client.translate(text,{signal});
+    return await client.translate(text,{signal,provenance});
    }catch(error){
     if(signal.aborted)throw error;
     extraUnavailable=true;releaseExtra();
@@ -2503,13 +2504,13 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
           if(!conflict&&feed?.verifiedProcedure)return {u,a:feed,remembered:null,builtinText:null,autoHit:null};
           if(conflict){
-            let a=await readPrintedConflict(u.text,catalog,terms,x=>translateDraft(x,lane),renderContext);
+            let a=await readPrintedConflict(u.text,catalog,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body-conflict',renderContext,u,reason)),renderContext);
             let fallbackCurrent=null;
             if(a.untranslated&&!fullSopOffline){
               const source=u.text,ordinal=s.units.indexOf(u);
               const same=()=>!signal.aborted&&j.doc===coverageDoc&&s.units[ordinal]===u&&u.text===source&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j));
               if(same()){
-                const alternate=await nativeFallback.translate(source,a,signal);
+                const alternate=await nativeFallback.translate(source,a,signal,requestMeta('body-conflict',renderContext,u,'native-alternate'));
                 const safe=same()&&alternate&&admitSourceConflictCandidate(source,{text:canonicalMiraWipeReading(source,alternate),caution:preserveInstruction(source)},renderContext);
                 if(safe){a=safe;fallbackCurrent=same;}
               }
@@ -2575,7 +2576,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{...renderContext,
+              pieces.push(await renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason)),{...renderContext,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
                 const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
                 if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
@@ -2593,7 +2594,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             const same=()=>!signal.aborted&&j.doc===document&&s.units[ordinal]===u&&u.text===source&&pageSourceContextCurrent(alternatePageContext,document,s.p,coverageRevision(j));
             a=await tryTargetRepair({source,draft:a,maintenance,eligible:remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel,current:same,
              alternate:async failed=>{
-              const native=await nativeFallback.translate(source,failed,signal);
+              const native=await nativeFallback.translate(source,failed,signal,requestMeta('body',renderContext,u,'native-alternate'));
               if(!same())return null;
               const candidate=native??($('public-auto').checked&&$('public-sentence-enable').checked?await publicFallback({documentDigest:document.fileDigest,sections:document.sections,page:s.p,text:source,failed,signal}):null);
               return candidate?{text:canonicalMiraWipeReading(source,candidate),issue:native?'native-sentence-draft':'public-sentence-draft'}:null;
@@ -2674,7 +2675,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const conflict=sourceConflictFor(u.text,j.docConsumables,terms);
           if(conflict){
            const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
-           const draft=await readPrintedConflict(u.text,j.docConsumables,terms,x=>translateOnDemand(x,signal),context);
+           const draft=await readPrintedConflict(u.text,j.docConsumables,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason)),context);
            revisedResults[k]=draft.text;revisedUnresolved[k]=Boolean(draft.untranslated);
            if(draft.untranslated){addedIncomplete++;keptOriginal++;}
            else if(draft.caution&&!draft.verifiedProcedure){addedProtected++;keptOriginal++;}
@@ -2969,7 +2970,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
          if(reviewedRevisit)return; // Old page remains held until an original scan proves the exact reading.
          $('progress').dataset.reusedImages=String(Number($('progress').dataset.reusedImages??0)+1);
          const saved=data.savedSection,localLines=j.doc.sections[index-1]?.units.map(u=>u.text);
-         const refreshed=await refreshConflictImageSection(saved,localLines,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal));
+         const refreshed=await refreshConflictImageSection(saved,localLines,j.docConsumables,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta('restore',saved,null,reason)));
          if(j.pageReuse?.current&&!j.pageReuse.current())throw Error('原始頁面或用語已變更，請重新辨識。');
          const revalidated=await revalidatePublicImageSaved(j,index,refreshed,terms);
          if(j.pageReuse?.current&&!j.pageReuse.current())throw Error('原始頁面或用語已變更，請重新辨識。');
@@ -3051,8 +3052,8 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           const conflict=catalogConflict(x.text,j.docConsumables)??scopedLexicalConflict(x.text,terms[lexicalResolutionKey]);
           const lexicalLabel=exactVerifiedEquipmentLabel(x.text,terms,localLines);
           const domainReading=readApprovedDomainRelation(x.text,localLines);
-          const rawDraft=x.kind==='reference'?{text:x.text}:conflict?await readPrintedConflict(x.text,j.docConsumables,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines)}):domainReading!==null?{text:domainReading,verifiedProcedure:true}:approvedEquipment?{text:approvedEquipment}:
-            remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,y=>translateOnDemand(y,halt.signal),{nativePageLines:localLines});
+          const rawDraft=x.kind==='reference'?{text:x.text}:conflict?await readPrintedConflict(x.text,j.docConsumables,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta('figure-conflict',coverageContext,x,reason)),{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines)}):domainReading!==null?{text:domainReading,verifiedProcedure:true}:approvedEquipment?{text:approvedEquipment}:
+            remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta(x.readingOnly||!Array.isArray(x.box)||!Array.isArray(x.figure)?'figure-uncertain':'figure',coverageContext,x,reason)),{nativePageLines:localLines});
           let tr=guardDomainSenseDraft(x.text,rawDraft);
           // Do not turn the native/visual overlap into a paint or automatic
           // learning authority. Preserve a valid ordinary draft; only an
@@ -3075,7 +3076,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
             const same=()=>alternateSourceCurrent()&&data.labels[ordinal]===x&&x.text===source;
             tr=await tryTargetRepair({source,draft:tr,maintenance:maintenanceContext(localLines),eligible:true,current:same,
              alternate:async failed=>{
-              const text=await nativeFallback.translate(source,failed,ocr.signal);
+              const text=await nativeFallback.translate(source,failed,ocr.signal,requestMeta('figure',coverageContext,x,'native-alternate'));
               return text?{text:canonicalMiraWipeReading(source,text),issue:'native-image-reading-draft'}:null;
              },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
             if(tr!==prior){tr=guardDomainSenseDraft(x.text,tr);alternateAccepted=true;}

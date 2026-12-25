@@ -4,7 +4,7 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {decodePackedResource,packedResources} from '../src/packed-resource.mjs';
 
-function context(webKit=false,{holdFallback=false,reopened=false}={}){
+function context(webKit=false,{holdFallback=false,reopened=false,observe=false}={}){
  const events={},workers=[],revoked=[],timers=new Map();let nextTimer=0;
  const url={createObjectURL:()=> 'blob:offline',revokeObjectURL:x=>revoked.push(x)};
  class WorkerStub{
@@ -16,11 +16,12 @@ function context(webKit=false,{holdFallback=false,reopened=false}={}){
  const el={dataset:{resource:'runtime.wasm'},textContent:'YQ=='};
  const doc={querySelectorAll:()=>[el],querySelector:()=>({textContent:'worker fixture'})};
  const src=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8');
- const srcForTest=src.replace("import {decodePackedResource,packedResources} from './packed-resource.mjs';",'').replace(/^export (?:async )?(?=(?:const|function) )/gmu,m=>m.replace('export ','')).replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\n({openEngine,createAuxiliaryEngine});';
+ const observationSource=readFileSync(new URL('../src/local-model-request-observation.mjs',import.meta.url),'utf8').replace(/^export /gmu,'');
+ const srcForTest=observationSource+'\n'+src.replace("import {recordLocalModelRequest} from './local-model-request-observation.mjs';",'').replace("import {decodePackedResource,packedResources} from './packed-resource.mjs';",'').replace(/^export (?:async )?(?=(?:const|function) )/gmu,m=>m.replace('export ','')).replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\n({openEngine,createAuxiliaryEngine,readObservation:()=>globalThis.__readLocalModelRequests?.()});';
  let fallbackStarts=0,fallbackDisposals=0,fallbackProgress,finishFallback;
  const loadCore=async()=>({loadWasmEngine:async(_read,_keys,progress)=>{fallbackStarts++;fallbackProgress=progress;if(holdFallback)await new Promise(r=>{finishFallback=r;});return {translate:async t=>'本機：'+t,dispose(){fallbackDisposals++;}};}});
- const {openEngine:load,createAuxiliaryEngine:auxiliary}=runInNewContext(srcForTest,{document:doc,loadCore,decodePackedResource,packedResources,sessionStorage:{getItem:()=>reopened?"ready":null,setItem:()=>{}},navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,removeEventListener:(k,v)=>{if(events[k]===v)delete events[k];},Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
- return {load,auxiliary,events,workers,revoked,fallbackStarts:()=>fallbackStarts,fallbackDisposals:()=>fallbackDisposals,progress:p=>fallbackProgress(p),finish:()=>finishFallback(),inspect:()=>[...timers].map(([id,{ms}])=>({id,ms})),fire:()=>{const [i,{f}]=timers.entries().next().value;timers.delete(i);f();}};
+ const {openEngine:load,createAuxiliaryEngine:auxiliary,readObservation}=runInNewContext(srcForTest,{__observeLocalModelRequests:observe,document:doc,loadCore,decodePackedResource,packedResources,sessionStorage:{getItem:()=>reopened?"ready":null,setItem:()=>{}},navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,removeEventListener:(k,v)=>{if(events[k]===v)delete events[k];},Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
+ return {load,auxiliary,readObservation,events,workers,revoked,fallbackStarts:()=>fallbackStarts,fallbackDisposals:()=>fallbackDisposals,progress:p=>fallbackProgress(p),finish:()=>finishFallback(),inspect:()=>[...timers].map(([id,{ms}])=>({id,ms})),fire:()=>{const [i,{f}]=timers.entries().next().value;timers.delete(i);f();}};
 }
 test('offline WASM worker serves only embedded assets and coalesces starts',async()=>{
  const {load,workers}=context();
@@ -196,4 +197,15 @@ test('an auxiliary timeout does not start a third worker or kill the primary',as
  const d=primary.sent.shift().m;
  primary.emit({type:'result',id:d.id,value:'原文'});
  assert.equal(await query,'原文');
+});
+
+test('actual owner records exact successful Worker dispatch without adding provenance to its wire message',async()=>{
+ const {load,workers,readObservation}=context(false,{observe:true}),first=load(),w=workers[0],prep=w.sent.shift().m;
+ w.emit({type:'result',id:prep.id,value:true});const session=await first,contextKey={},source={};
+ for(let i=0;i<2;i++){
+  const pending=session.translate('invented input',{provenance:{area:'body',context:contextKey,source,reason:'primary'}});await Promise.resolve();
+  const msg=w.sent.shift().m;assert.deepEqual(Object.keys(msg).sort(),['id','text','type']);assert.equal(msg.text,'invented input');
+  w.emit({type:'result',id:msg.id,value:'測試'});await pending;
+ }
+ const report=readObservation();assert.equal(report.workerRequests,2);assert.equal(report.sameSourceContextDuplicates,1);assert.equal(report.areas.body,2);assert.doesNotMatch(JSON.stringify(report),/invented input/);
 });

@@ -1,3 +1,4 @@
+import {recordLocalModelRequest} from './local-model-request-observation.mjs';
 import {decodePackedResource,packedResources} from './packed-resource.mjs';
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function createEngineOwner({auxiliary=false}={}){
@@ -25,7 +26,7 @@ function shutDown(){
  if(previous)void Promise.resolve(previous.dispose?.()).catch(()=>{});
 }
 addEventListener('pagehide',shutDown);
-function call(type,rest={}){
+function call(type,rest={},provenance){
  const id=++serial;
  return new Promise((resolve,reject)=>{
   const owner=worker;
@@ -37,7 +38,7 @@ function call(type,rest={}){
   },Math.min(26000,12000+rest.text.length*40)):null;
   const settle=fn=>value=>{clearTimeout(giveUp);fn(value);};
   waiting.set(id,{resolve:settle(resolve),reject:settle(reject)});
-  try{owner.postMessage({type,id,...rest});}catch(err){waiting.delete(id);settle(reject)(err);}
+  try{owner.postMessage({type,id,...rest});if(type==='translate')recordLocalModelRequest(rest.text,provenance);}catch(err){waiting.delete(id);settle(reject)(err);}
  });
 }
 function startAttempt(progress){
@@ -167,8 +168,8 @@ const session={async translate(t,opts){
  await prepare(progressReporter);
  const epoch=pageEpoch;
  let result;
- if(localFallback)result=await localFallback.translate(t,opts);
- else try{result=await call('translate',{text:t});}
+ if(localFallback){recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);}
+ else try{result=await call('translate',{text:t},opts?.provenance);}
  catch(e){
   if(auxiliary||e.code!==inferenceSilence||epoch!==pageEpoch||!usesWebKit()||opts?.signal?.aborted)throw e;
   if(!ready){
@@ -177,7 +178,7 @@ const session={async translate(t,opts){
   }
   await ready;
   if(epoch!==pageEpoch||opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
-  result=await localFallback.translate(t,opts);
+  recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);
  }
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  return result;

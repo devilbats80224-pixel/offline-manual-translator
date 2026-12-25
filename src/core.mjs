@@ -663,7 +663,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const lockedTerminology=lockedModel||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
-  const raw=await call(prompt);
+  const raw=await call(prompt,'primary');
   const whole=protectedInput
     ? (typeof raw==='string'&&/\p{Script=Han}/u.test(raw)&&!badRepeat(raw)?restore(raw,protectedInput.seq):null)
     : alignWholeSentence(raw,spans);
@@ -722,7 +722,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const retryInput=input===source?compact.text:expand(compact.text);
     let knownFailure=false;
     try{knownFailure=(await verifiedFailedAnchorRetry?.(retryInput))===true;}catch{}
-    const retry=knownFailure?null:await call(retryInput);
+    const retry=knownFailure?null:await call(retryInput,'compact-retry');
     const fixed=restoreCompactSentence(retry,compact);
     return fixed!==null&&!modelIssues(fixed).length&&admitsDomainSentence(source,fixed)
       ?{text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'compact-protected-whole'}:null;
@@ -746,7 +746,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     // all-uppercase prose retry. Never retry the same unprotected name.
     const normalized=lockedModel?retrySentenceCase(protectedInput.text,[]):retrySentenceCase(input,spans);
     if(normalized){
-      const retry=await call(normalized);
+      const retry=await call(normalized,'case-retry');
       const restored=lockedModel
        ?(typeof retry==='string'&&/\p{Script=Han}/u.test(retry)&&!badRepeat(retry)?restore(retry,protectedInput.seq):null)
        :alignWholeSentence(retry,spans);
@@ -759,7 +759,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const retryInput=input===source?z.text:expand(z.text);
     let knownFailure=false;
     try{knownFailure=(await verifiedFailedAnchorRetry?.(retryInput))===true;}catch{}
-    const retry=knownFailure?null:await call(retryInput);
+    const retry=knownFailure?null:await call(retryInput,'anchor-retry');
     const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
     if(fixed!==null&&!modelIssues(fixed).length)return {text:fixed,caution,review:true};
     if(knownFailure||exactProtectedEcho(retry,retryInput)||
@@ -776,7 +776,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(sentences.length){
       const result=[];
       for(const sentence of sentences){
-        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry,nativePageLines,nativeDocumentLines,cassetteFeedContext,[compactRetryBudgetKey]:compactBudget});
+        const part=await renderText(sentence,terms,(text,reason)=>call(text,reason==='primary'?'sentence-retry':reason),{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry,nativePageLines,nativeDocumentLines,cassetteFeedContext,[compactRetryBudgetKey]:compactBudget});
         if(part.untranslated||!/[\p{Script=Han}]/u.test(part.text))break;
         result.push(part);
       }
@@ -791,7 +791,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const rewritten=allowInstructionRetry&&fromPage&&source.trim().match(/^ensure to\s+((?:clean|scrub|wipe|rinse|inspect|check|remove|place)\b.{9,320})$/iu);
   if(rewritten&&!/\b(?:unless|not|never|no|except|only|before|after|until|without|do not)\b/i.test(rewritten[1])){
     const body=rewritten[1][0].toUpperCase()+rewritten[1].slice(1);
-    const retry=await renderText(body,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry,[compactRetryBudgetKey]:compactBudget});
+    const retry=await renderText(body,terms,(text,reason)=>call(text,reason==='primary'?'instruction-retry':reason),{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry,[compactRetryBudgetKey]:compactBudget});
     if(!retry.untranslated&&/\p{Script=Han}/u.test(retry.text)){
       const marked=/^(?:務必|必須)/u.test(retry.text)?retry.text:'務必'+retry.text;
       if(!modelIssues(marked).length)return {text:marked,caution,review:true};
