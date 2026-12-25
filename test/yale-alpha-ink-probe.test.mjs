@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cropRGBA,selectedOmissionDelta,diagnoseYaleAlphaInk} from './yale-alpha-ink-probe.mjs';
+import {cropRGBA,selectedOmissionDelta,diagnoseYaleAlphaInk,requireYaleSelectedSource} from './yale-alpha-ink-probe.mjs';
 const w=16,h=10,region=[2,2,10,6],paper=()=>new Uint8ClampedArray(w*h*4).fill(255);
 const color=(a,x,y,r,g,b)=>a.set([r,g,b,255],4*(y*w+x));
 const original=paper(),mixed=paper(),clean=paper();
@@ -26,4 +26,12 @@ test('foreign exterior, incomplete omission, mixed alpha, invalid opacity and st
   [{selectedDelta:{inside:w*h+1,outside:0}},'held-source-selection'],
  ])assert.equal(diagnoseYaleAlphaInk({...crops,...over}).outcome,outcome);
  const neutral=diagnoseYaleAlphaInk({...crops,defaultOriginal:crops.alphaOriginal});assert.equal(neutral.outcome,'default-already-neutral-source-diagnostic');assert.equal(neutral.acceptance,false);
+});
+
+test('required selected-source identity rejects missing, repeated and changed omission before physical diagnostic',()=>{
+ assert.equal(requireYaleSelectedSource(1,false),true);
+ for(const [calls,wrong] of [[0,false],[2,false],[1,true],[1,null],['1',false]])assert.throws(()=>requireYaleSelectedSource(calls,wrong),/selected-source-identity/);
+ // Legitimate physical alpha-negative remains a typed diagnostic, not a
+ // selected-source identity failure or a placement acceptance.
+ assert.equal(diagnoseYaleAlphaInk({...crops,sourceSelected:requireYaleSelectedSource(1,false),alphaOriginal:crops.defaultOriginal}).outcome,'held-alpha-ink-unconfirmed');
 });

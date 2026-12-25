@@ -31,6 +31,12 @@ const screen=(a,b,w,h)=>{
  return d?{reason:d.reason,changed:d.changed,leaders:d.leaders,neutralDark:neutralDark(ink)}:null;
 };
 const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);
+// Unlike a legitimate negative physical result, missing, repeated or
+// changed selected-source omission cannot count as a completed diagnostic.
+export function requireYaleSelectedSource(calls,wrong){
+ if(calls!==1||wrong!==false)throw Error('selected-source-identity');
+ return true;
+}
 export function diagnoseYaleAlphaInk({defaultOriginal,defaultFree,alphaOriginal,alphaFree,alphaSelected,selectedDelta,width,height,probeWidth,probeHeight,sourceSelected}={}){
  const forced={sourceOnly:true,currentOCR:false,paintAuthority:false,hostAdmitted:false,acceptance:false};
  if(sourceSelected!==true||!nat(width)||!nat(height)||width<1||height<1||width*height>4_000_000||!nat(probeWidth)||!nat(probeHeight)||probeWidth<1||probeHeight<1||probeWidth>width||probeHeight>height||!selectedDelta||!nat(selectedDelta.inside)||!nat(selectedDelta.outside)||selectedDelta.inside+selectedDelta.outside>width*height)return {...forced,outcome:'held-source-selection'};
