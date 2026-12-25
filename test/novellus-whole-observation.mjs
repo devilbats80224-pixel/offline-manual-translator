@@ -95,3 +95,26 @@ export function assertNovellusNamedPackOutput(page,proof){
  need(page?.page===1&&proof.length===3&&proof.every((p,i)=>p.ordinal===namedPacks[i][0]&&p.sourceSHA===namedPacks[i][1]&&p.oldTargetSHA===namedPacks[i][2]&&p.targetSHA===namedPacks[i][3]&&page.rows[p.ordinal-1]?.sourceSHA===p.sourceSHA&&page.rows[p.ordinal-1]?.targetSHA===p.targetSHA&&page.rows[p.ordinal-1]?.state==='reading-screen-clear'),'actual current novel named-pack output');
  return proof.length;
 }
+
+// Execution diagnostics for this actual, independently source-pinned novel
+// fixture. Observed OCR invocations are not semantic/graphic acceptance.
+export function assertNovellusOCRWorkload(resource,pages){
+ const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+ const closed=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k)&&Object.hasOwn(Object.getOwnPropertyDescriptor(o,k),'value'));
+ const count=n=>Number.isSafeInteger(n)&&n>=0;
+ need(closed(resource,['ocrLanes','ocrWork','cores','memory','finePointer']),'OCR resource observation');
+ const {ocrLanes,ocrWork,cores,memory,finePointer}=resource;
+ need(count(cores)&&cores>0&&(memory===null||typeof memory==='number'&&Number.isFinite(memory)&&memory>0)&&typeof finePointer==='boolean','actual browser resource capability');
+ need(Array.isArray(pages)&&pages.length===9&&pages.every((p,i)=>p.page===i+1&&p.inventory?.needsQuickScan===true&&count(p.inventory.rasterCount)&&p.inventory.rasterCount>0&&Array.isArray(p.inventory.regionSHAs)&&p.inventory.regionSHAs.length===p.inventory.rasterCount&&p.inventory.regionSHAs.every(h=>typeof h==='string'&&/^[0-9a-f]{64}$/u.test(h))),'actual graphic workload identity');
+ const regionSHAs=pages.flatMap(p=>p.inventory.regionSHAs);
+ need(regionSHAs.length===33&&new Set(regionSHAs).size===33,'actual graphic workload count');
+ // Independently calculate the same stable policy from actual capability
+ // and the above measured source inventory, not the app's reported lane.
+ const expectedLanes=memory!==null&&memory>=8&&cores>=4&&finePointer?2:1;
+ need((ocrLanes===1||ocrLanes===2)&&ocrLanes===expectedLanes,'OCR lane selection mismatch');
+ const keys=['wholeImage','suspectCrop','imageCrop','other','completed'];
+ need(closed(ocrWork,keys)&&keys.every(k=>count(own(ocrWork,k))),'OCR workload counters');
+ const attempted=ocrWork.wholeImage+ocrWork.suspectCrop+ocrWork.imageCrop+ocrWork.other;
+ need(count(attempted)&&ocrWork.completed<=attempted&&ocrWork.wholeImage>=pages.length&&ocrWork.completed>=pages.length,'OCR attempt completion mismatch');
+ return {cores,memory,finePointer,ocrLanes,expectedLanes,ocrWork:Object.fromEntries(keys.map(k=>[k,own(ocrWork,k)])),attempted,unfinishedAttempts:attempted-ocrWork.completed,extraWholeImageAttempts:ocrWork.wholeImage-pages.length};
+}

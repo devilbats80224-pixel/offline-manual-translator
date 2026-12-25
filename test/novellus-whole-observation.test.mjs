@@ -31,3 +31,17 @@ test('live actual coverage cannot silently omit body or graphic source or mint s
  assert.equal(assertLiveCoverage(c,133,9,4).unboundObserved,2);
  for(const bad of [{...c,body:132},{...c,graphicSourceUnknown:8},{...c,imageObserved:5},{...c,imageCounts:{}},{...c,semanticAccepted:true},{...c,visualAccepted:true},{...c,counts:{'reading-screen-clear':132,'foreign-output-row':1}}])assert.throws(()=>assertLiveCoverage(bad,133,9,4));
 });
+
+test('actual Novellus graphic workload requires a complete typed execution observation and exact eligible desktop lane',async()=>{
+ const {assertNovellusOCRWorkload}=await import('./novellus-whole-observation.mjs');
+ const {readFileSync}=await import('node:fs');
+ const pins=JSON.parse(readFileSync(new URL('./novellus-whole-source-pins.json',import.meta.url)));
+ const pages=pins.pages.map((p,i)=>({page:i+1,inventory:{needsQuickScan:true,rasterCount:p.rasterRegionSHAs.length,regionSHAs:p.rasterRegionSHAs}}));
+ const good={ocrLanes:2,cores:4,memory:8,finePointer:true,ocrWork:{wholeImage:9,suspectCrop:12,imageCrop:17,other:0,completed:38}};
+ const result=assertNovellusOCRWorkload(good,pages);assert.equal(result.attempted,38);assert.equal(result.extraWholeImageAttempts,0);assert.equal(result.expectedLanes,2);
+ const limited={...good,cores:2,ocrLanes:1};assert.equal(assertNovellusOCRWorkload(limited,pages).expectedLanes,1);
+ const extra={...good,ocrWork:{...good.ocrWork,wholeImage:10,completed:38}};assert.equal(assertNovellusOCRWorkload(extra,pages).extraWholeImageAttempts,1);
+ for(const change of [{ocrLanes:null},{ocrLanes:0},{ocrLanes:3},{ocrLanes:1},{ocrWork:null},{ocrWork:{...good.ocrWork,completed:39}},{ocrWork:{...good.ocrWork,completed:8}},{ocrWork:{...good.ocrWork,wholeImage:8}},{ocrWork:{...good.ocrWork,raw:'private'}},{ocrWork:{...good.ocrWork,imageCrop:-1}},{memory:null},{finePointer:false},{cores:NaN}])assert.throws(()=>assertNovellusOCRWorkload({...good,...change},pages));
+ assert.throws(()=>assertNovellusOCRWorkload(good,pages.slice(1)));
+ assert.throws(()=>assertNovellusOCRWorkload(good,pages.map((p,i)=>i===0?{...p,inventory:{...p.inventory,rasterCount:2}}:p)));
+});
