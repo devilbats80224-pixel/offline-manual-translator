@@ -72,11 +72,11 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
     // transfer. Retain the original double-headroom rule for source
     // archive writes in the unchanged 8 MiB budget. No extra canvas,
     // eviction, or skipped pixels.
-    // The maximum-scale comparison planes do not add archive rows. Use
+    // The scale-4 and scale-5 comparison planes do not add archive rows. Use
     // up to 6 MiB of the same idle 8 MiB budget, reserving room for one
     // decoded aligned stripe used by the exact comparator. The original
     // plane retains the 4 MiB/double-headroom rule; no idle lease is evicted.
-    const compareHigh=i!==0&&scale===5;
+    const compareHigh=i!==0&&(scale===4||scale===5);
     const available=compareHigh
      ?Math.min(6*1024*1024,Math.max(0,limit-held-width*rows*4))
      :Math.min(4*1024*1024,Math.floor((limit-held)/(i===0?2:1)));

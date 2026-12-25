@@ -1,4 +1,4 @@
-const gates=['navigation','artifact','embedded-worker','file-input','translated-ui','save-ready','download','download-read','reopen','page-count','text-layer','translated-text','source-text','neighbor','part','worker-receipt'];
+const gates=['navigation','artifact','embedded-worker','file-ready','file-input','translated-ui','save-ready','download','download-read','reopen','page-count','text-layer','translated-text','source-text','neighbor','part','worker-receipt'];
 const metric=value=>Number.isSafeInteger(value)&&value>=0&&value<=120000?value:null;
 const flag=value=>typeof value==='boolean'?value:null;
 const keys=(obj,names,check)=>Object.fromEntries(names.map(name=>[name,check(obj?.[name])]));

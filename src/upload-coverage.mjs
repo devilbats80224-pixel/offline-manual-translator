@@ -2,14 +2,14 @@ import {readPublicImageOcrObservations} from './public-image-ocr-observations.mj
 // Per-upload local reading/output screen. Never a semantic or visual approval.
 // Source occurrence IDs are scoped to the exact live document and row ordinal.
 import {translationIssues} from './translation-quality.mjs';
-import {isStandalonePrintedNotation,printedEngineeringLiteralRanges} from './operation-bindings.mjs';
+import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
+import {printedLiteralPolicy,printedNumericTokens as numeric,printedNumericInvariant,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {checkedImageReview,noConfirmedImageText} from './image-review.mjs';
 import {nativeSourceGraph,denseOwnDataArray,validNativeSource} from './source-graphic-inventory.mjs';
 const han=/\p{Script=Han}/u, latin=/[A-Za-z]/u;
-const numeric=s=>s.normalize('NFKC').match(/[-+−]?\d+(?:[.,]\d+)*/gu)?.map(x=>x.replace('−','-'))??[];
 const sourceOrderFlags=(source,target)=>{
  const out=[];
- if(JSON.stringify(numeric(source))!==JSON.stringify(numeric(target)))out.push('printed-numeric-order-screen');
+ if(!printedNumericInvariant(source,target).exact)out.push('printed-numeric-order-screen');
  if(/\b(?:1st|first)[ -]+pass[ -]+recovery[ -]+rates?\b/iu.test(source)&&/一次\s*復機成功率/u.test(target)&&!/(?:首次|第一次|首輪)\s*復機/u.test(target))out.push('first-pass-recovery-ordinal-review');
  if(/牽引工具/u.test(target)&&!/\b(?:tow|towing|traction)\b/iu.test(source))out.push('unrelated-traction-tool-sense');
  if(/大學/u.test(target)&&!/\b(?:university|college|institute)\b/iu.test(source))out.push('unrelated-university-sense');
@@ -22,16 +22,13 @@ const shortEnglishResidual=(source,target)=>{
  // parentheses. This is a warning only, not a language/semantic verdict.
  return han.test(target)&&action.test(source)&&source.trim().match(/[A-Za-z]+/gu)?.length>=3&&plain.toLowerCase().includes(source.trim().toLowerCase());
 };
-function printedURL(s){
- if(!/^(?:https?:\/\/|www\.)[^\s<>]+$/iu.test(s))return false;
- try{const u=new URL(s.startsWith('www.')?'https://'+s:s);return /^https?:$/u.test(u.protocol)&&Boolean(u.hostname)&&!u.username&&!u.password;}catch{return false;}
-}
-export function screenReading(source,target,{unresolved=false,maintenance=false}={}){
+export function screenReading(source,target,{unresolved=false,maintenance=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null}={}){
  if(typeof source!=='string'||!source.trim())return {state:'source-unknown',issues:[]};
  if(typeof target!=='string'||!target.trim())return {state:'missing-target',issues:[]};
  if(unresolved)return {state:'unresolved-target',issues:[]};
+ if(source!==target&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))return {state:'quality-screen',issues:['printed-institution-header-changed']};
  if(source===target){
-  if(!latin.test(source)||isStandalonePrintedNotation(source)||printedURL(source))return {state:'exact-printed-literal',issues:[]};
+  if(!latin.test(source)||printedLiteralPolicy(source,{maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal}).approved)return {state:'exact-printed-literal',issues:[]};
   return {state:'unchanged-needs-role-review',issues:[]};
  }
  const issues=[...new Set([...translationIssues(source,target,maintenance),...sourceOrderFlags(source,target),...(shortEnglishResidual(source,target)?['exact-procedure-english-left']:[])])];
@@ -65,7 +62,7 @@ export async function tryTargetRepair({source,draft,maintenance,eligible,current
  if(!eligible||!draft?.untranslated||draft.verifiedProcedure||draft.privateReviewedSlot||draft.sourceConflict||!current())return draft;
  // The existing native/public sentence fallback only admits a real failed
  // draft (untranslated=true). Quality-only observations remain review flags.
- if(isStandalonePrintedNotation(source)||printedURL(source)||!/[A-Za-z]{2,}/u.test(source))return draft;
+ if(printedLiteralPolicy(source,{maintenanceContext:maintenance}).preserve||!/[A-Za-z]{2,}/u.test(source))return draft;
  const result=await alternate(draft);
  if(!current()||!result||!accept(result.text))return draft;
  const reading=screenReading(source,result.text,{maintenance});
@@ -82,11 +79,12 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
  const exactShape=validNativeSource(native,!!doc.renderComparison)&&(!section||(denseOwnDataArray(section.lines)&&denseOwnDataArray(section.result)&&
   section.lines.length===units.length&&section.result.length===units.length&&section.lines.every(v=>typeof v==='string')&&section.result.every(v=>typeof v==='string')&&
   (section.unresolved===undefined||denseOwnDataArray(section.unresolved)&&section.unresolved.length===units.length&&section.unresolved.every(x=>typeof x==='boolean'))));
+ const nativePageLines=exactShape?units.map(u=>u.text):null;
  const rows=Array.from({length:units.length},(_,ordinal)=>{
   const u=exactShape?units[ordinal]:null;
   const bound=exactShape&&u&&section?.lines?.[ordinal]===u.text;
   const target=bound?section.result?.[ordinal]:null;
-  const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
+  const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines,documentDigest:doc.fileDigest,sourcePage:native.p??pageIndex+1,sourceOrdinal:ordinal}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
   return {edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal,state:r.state,issues:r.issues,
    placement:!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
  });

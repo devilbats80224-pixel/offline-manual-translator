@@ -88,10 +88,91 @@ function typedImage(img){
  return {type:'XObject',subtype:'Image',bitsPerComponent:8,colorSpace,imageMask:false,mask:false,smask:false,alternate:false};
 }
 
+// Exact public TEL APPNOTE first-page structural exception. The caller must
+// hash its sealed original bytes independently, and the parsed page's entire
+// resource graph and original raw content references must agree. These facts
+// are NOT neutral graphics; the generic row-span witness still refuses them.
+const telEdition='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03';
+const telResourceDigest='12983decc02d77529f46ef0c4e6d5b020ade4c07d7c2e41e5af0ed5b4c501dfa';
+const telContentsDigest='36c389e0c977a37d6e7005cfb76eedd0b6431c8aca61a6de6690a73c78941eaf';
+const utf=s=>new TextEncoder().encode(s);
+const textHash=s=>hash(utf(s));
+async function exactTelGraph(document,r){
+ const seen=new Map(),active=new Set();let total=0,nodes=0;
+ async function visit(v,depth=0){
+  if(++nodes>20000||depth>32||active.has(v))throw Error('bounded-resource-graph');
+  if(v instanceof PDFRef){
+   const key=s(v);if(seen.has(key))return;
+   if(seen.size>=64)throw Error('bounded-resource-refs');
+   const o=document.context.lookup(v);if(!o)throw Error('missing-resource');
+   seen.set(key,null);
+   if(o instanceof PDFRawStream){
+    const b=o.getContents();total+=b.length;if(total>512*1024)throw Error('bounded-resource-bytes');
+    seen.set(key,[await textHash(s(o.dict)),await hash(b),b.length]);await visit(o.dict,depth+1);
+   }else {seen.set(key,[await textHash(s(o))]);await visit(o,depth+1);}
+   return;
+  }
+  if(v instanceof PDFDict||v instanceof PDFArray){
+   active.add(v);
+   try{if(v instanceof PDFDict){for(const k of v.keys())await visit(v.get(k),depth+1);}
+    else for(let i=0;i<v.size();i++)await visit(v.get(i),depth+1);
+   }finally{active.delete(v);}
+  }
+ }
+ await visit(r);
+ if(seen.size!==29||total!==249884)return false;
+ const graph=await textHash(JSON.stringify([await textHash(s(r)),Array.from(seen.entries()).sort(([a],[b])=>a<b?-1:a>b?1:0)]));
+ return graph===telResourceDigest;
+}
+// Used only after a verified exact-source omission to prove the resources
+// survived serialization; this does not attest edited content or authorize it.
+export async function sameTelResourceClosure(document,pageNumber){
+ try{return pageNumber===1&&document.getPageCount()===7&&await exactTelGraph(document,document.getPage(0).node.Resources());}
+ catch{return false;}
+}
+// Reopened visual/carrier derivatives may append resource aliases. Project
+// only the exact original tables back out of the actual PDF and verify all
+// original referenced object bytes and IDs again. Candidate phases also
+// require the exact number/type of new owned paint/carrier aliases. The
+// final host check is a subset proof only; normal host paint checks remain.
+export async function sameTelOriginalResourceSubset(document,pageNumber,phase){
+ try{
+  if(pageNumber!==1||document.getPageCount()!==7||!['visible','carrier','host-final'].includes(phase))return false;
+  const r=document.getPage(0).node.Resources();
+  if(!(r instanceof PDFDict)||!eq(r.keys().map(s),['/ColorSpace','/ExtGState','/Font','/ProcSet','/Properties','/XObject']))return false;
+  const projected=r.clone(document.context),extraRefs=new Set();
+  for(const [table,original] of [['XObject',['/Im0','/Im1','/Im2']],['Font',['/C2_0','/C2_1','/TT0']],['ExtGState',['/GS0','/GS1']]]){
+   const actual=r.lookup(N(table));if(!(actual instanceof PDFDict)||original.some(k=>!(actual.get(N(k.slice(1))) instanceof PDFRef)))return false;
+   const clone=actual.clone(document.context),extras=actual.keys().filter(k=>!original.includes(s(k)));
+   if(phase!=='host-final'&&extras.length!==(table==='XObject'||phase==='carrier'?6:0))return false;
+   for(const key of extras){
+    const ref=actual.get(key),value=actual.lookup(key),name=s(key);
+    if(phase!=='host-final'){
+     if(!(ref instanceof PDFRef)||extraRefs.has(s(ref)))return false;extraRefs.add(s(ref));
+     if(table==='XObject'&&(!/^\/Image-\d+$/u.test(name)||!(value instanceof PDFRawStream)||s(value.dict.get(N('Subtype')))!=='/Image'||s(value.dict.get(N('Type')))!=='/XObject'))return false;
+     if(table==='Font'&&(!/^\/LocalDisplayCjkText[0-5]$/u.test(name)||!(value instanceof PDFDict)||s(value.get(N('Type')))!=='/Font'||s(value.get(N('Subtype')))!=='/Type3'))return false;
+     if(table==='ExtGState'&&(!/^\/LocalDisplayCjkAlpha[0-5]$/u.test(name)||!(value instanceof PDFDict)||s(value.get(N('Type')))!=='/ExtGState'||s(value.get(N('CA')))!=='0'||s(value.get(N('ca')))!=='0'))return false;
+    }
+    clone.delete(key);
+   }
+   projected.set(N(table),clone);
+  }
+  return await exactTelGraph(document,projected);
+ }catch{return false;}
+}
+
+async function exactTelResources(document,pageNumber,refs,r,sourceSha){
+ if(sourceSha!==telEdition||pageNumber!==1||document.getPageCount()!==7||refs.length!==8||!await exactTelGraph(document,r))return false;
+ const content=[];
+ for(const ref of refs){const st=document.context.lookup(ref);if(!(st instanceof PDFRawStream))return false;
+  content.push([s(ref),await textHash(s(st.dict)),await hash(st.getContents())]);}
+ return await textHash(JSON.stringify(content))===telContentsDigest;
+}
+
 // A trusted parser opens the exact original before supplying this page handle.
 // This only bounds the page-stream read; it is not a PDF document sandbox.
 const contentRefs=node=>{const value=node.get(N('Contents'));return value instanceof PDFArray?value.asArray():[value];};
-export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false}={}){
+export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha}={}){
  if(!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
  try{
   const p=document.getPage(pageNumber-1),refs=contentRefs(p.node);
@@ -118,6 +199,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
   if(!tokens)return null;
   const r=p.node.Resources(),fonts=Object.create(null),images=Object.create(null),extStates=Object.create(null);
   if(!(r instanceof PDFDict))return null;
+  const exactTel=ordered&&scopedOriginalSha===telEdition&&await exactTelResources(document,pageNumber,refs,r,scopedOriginalSha);
   for(const [i,t] of tokens.entries()){
    if(t.word==='Tf'){
     const raw=tokens[i-2];if(raw?.kind!=='name')return null;
@@ -126,12 +208,14 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     const raw=tokens[i-1];if(raw?.kind!=='name')return null;
     const table=r.lookup(N(t.word==='Do'?'XObject':'ExtGState')),key=N(raw.word.slice(1));
     if(!(table instanceof PDFDict)||!(table.get(key) instanceof PDFRef))return null;
-    const facts=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key));
+    const ordinary=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key));
+    const facts=ordinary??(exactTel&&(t.word==='Do'?['/Im0','/Im1','/Im2'].includes(raw.word):['/GS0','/GS1'].includes(raw.word))?
+      Object.freeze({exactTelResourceClosure:telResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'masked-CMYK-image':'nonneutral-ExtGState'}):null);
     if(!facts)return null;
     (t.word==='Do'?images:extStates)[raw.word]=facts;
    }
   }
-  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates}};
+  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{})};
   if(!ordered)return result;
   result.streams=Object.freeze(streams);
   result.ownerOf=(offset,length)=>{

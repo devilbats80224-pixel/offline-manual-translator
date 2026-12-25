@@ -14,7 +14,7 @@ const server=createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&u.pathname==='/')return res.writeHead(200,{'content-type':'text/html'}).end('<title>Synthetic full origin clear proof</title>');
-  if(req.method==='GET'&&u.pathname==='/src/public-technical-phrase-pack.json')return res.writeHead(200,{'content-type':'application/json'}).end(await readFile(join(source,'public-technical-phrase-pack.json')));
+  if(req.method==='GET'&&['/src/public-technical-phrase-pack.json','/src/public-reconstructed-body-catalog.json'].includes(u.pathname))return res.writeHead(200,{'content-type':'application/json'}).end(await readFile(join(source,u.pathname.slice('/src/'.length))));
   const m=u.pathname.match(/^\/src\/([a-z-]+\.mjs)$/);
   if(m&&req.method==='GET')return res.writeHead(200,{'content-type':'text/javascript'}).end(await readFile(join(source,m[1])));
   const path=u.pathname.split('/'),name=path[4];
@@ -107,12 +107,14 @@ async function phase(mode,op){return page.evaluate(async ({token,mode,op})=>{
  }finally{h.close();}
 },{token,mode,op});}
 try{
- // The exact imported public pack is the only additional fixture asset.
- const pack=await fetch(origin+'/src/public-technical-phrase-pack.json');
- assert.equal(pack.status,200);assert.equal(pack.headers.get('content-type'),'application/json');
- assert.deepEqual(Buffer.from(await pack.arrayBuffer()),await readFile(join(source,'public-technical-phrase-pack.json')));
+ // Only the two exact transitive public JSON imports may be served.
+ for(const asset of ['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json']){
+  const pack=await fetch(origin+'/src/'+asset);
+  assert.equal(pack.status,200);assert.equal(pack.headers.get('content-type'),'application/json');
+  assert.deepEqual(Buffer.from(await pack.arrayBuffer()),await readFile(join(source,asset)));
+  assert.equal((await fetch(origin+'/src/'+asset,{method:'POST'})).status,404);
+ }
  assert.equal((await fetch(origin+'/src/unknown.json')).status,404);
- assert.equal((await fetch(origin+'/src/public-technical-phrase-pack.json',{method:'POST'})).status,404);
  await launch();
  const version=(await (await ctx.newCDPSession(page)).send('Browser.getVersion')).product;
  for(const mode of ['before','after'])assert.deepEqual(await phase(mode,'seed'),{initial:2,pending:1,diskStillHas:2});

@@ -105,7 +105,8 @@ try{
     const raw=scopedText(baseline,t.box);
     boundary(raw.length>=8&&t.tokens.every((q,i)=>matchPublisherLiteral(raw,q,t.roles?.[i]&&'source-'+t.roles[i])),'source region literal missing');
    }
-   const inputRaster=raster(input,p);
+   const rasterObserve=proof=>console.log(JSON.stringify({id,stage:'independent raster attempt',...proof}));
+   const inputRaster=raster(input,p,{phase:'source',observe:rasterObserve});
    stage='isolated package';
    let outward=0;let documentRequests=0;
    await context.route(/^https?:/u,r=>{
@@ -223,7 +224,7 @@ try{
      boundary(firstMiss===-1,'native searchable Chinese, removed original or preserved literal missing at region '+(firstMiss+1));
     });
     await check('independent Poppler original-position pixels',async()=>{
-     const result=raster(output,p);
+     const result=raster(output,p,{phase:'saved',observe:rasterObserve});
      boundary(result.w===inputRaster.w&&result.h===inputRaster.h,'original plate dimensions changed');
      const rows=targets.map(t=>metrics(inputRaster,result,t.box));
      console.log(JSON.stringify({id,stage:'independent raster',rows}));

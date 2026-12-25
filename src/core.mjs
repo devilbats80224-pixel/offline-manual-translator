@@ -1,3 +1,5 @@
+import {printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
+import {equipmentModelSpans} from './domain-source-sense.mjs';
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {domainCandidateIndex,guardDomainSenseDraft,approvedMechanicalTerm,withReviewedMechanicalTerms,admitsDomainSentence} from './domain-candidate-admission.mjs';
@@ -17,7 +19,7 @@ import {verifiedNativeHeading,verifiedNativeMaintenanceObjective,verifiedNativeW
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle} from './maintenance-title-roles.mjs';
-import {renderScopedHomeSentence,renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft,isStandalonePrintedNotation,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
+import {renderScopedHomeSentence,renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
@@ -63,10 +65,12 @@ export function tokens(text, terms) {
   const workpiece='(?:wafer|reticle|photo\\s*mask|mask|cassette|FOUP|SMIF\\s+box)(?:s|es)?';
   const action='(?<workpieceAction>load|unload)(?=\\s+(?:(?:the|a|an|this|that|any|all)\\s+)?'+workpiece+'\\b)';
   const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[action,...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
-  return [...text.matchAll(rx)].map(m=>({
+  const models=equipmentModelSpans(text);
+  const ordinary=[...text.matchAll(rx)].filter(m=>!models.some(x=>x.start<m.index+m[0].length&&x.end>m.index)).map(m=>({
     start:m.index,end:m.index+m[0].length,old:m[0],
     value:m.groups.workpieceAction?(m[0].toLowerCase()==='load'?'裝載':'卸載')+'（'+m[0]+'）':formatTerm(m[0],terms)
   }));
+  return [...models,...ordinary].sort((a,b)=>a.start-b.start);
 }
 export function protect(text, terms) {
   const spans = tokens(text,terms); let i=0,v='',seq=[];
@@ -102,7 +106,7 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  const t=text.trim();
  const measurement=renderMeasurementField(t);
  if(measurement)return measurement;
- if(/^RIT SMFL$/u.test(t)||/^R\s*[·•]\s*I\s*[·•]\s*T$/u.test(t))return t;
+ if(printedSafeLabelRole(text,{maintenanceContext}))return text;
  if(/^Title:\s*ASML Stepper$/iu.test(t))return '名稱：ASML 步進式曝光機（Stepper）';
  if(/^Instructions$/iu.test(t))return '操作說明';
  if(/^Date\s*\/\s*Rev\.?$/iu.test(t))return '日期／版次';
@@ -110,7 +114,6 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  const cured=t.match(/^removing cured ([A-Z][A-Z\d-]{1,35}[®™℠](?:\s+[A-Z\d][A-Z\d-]{0,12}))\s*(?:\(continued from page\s+(\d{1,4})\))?\s*:$/iu);
  if(cured)return '去除已固化的 '+cured[1]+(cured[2]?'（接續第 '+cured[2]+' 頁）':'')+'：';
  if(/^Step\s+\d+[a-z]?\s*[:.]?$/iu.test(t))return t.replace(/^step\s*/iu,'步驟 ').replace(/[:.]?$/u,'：');
- if(/^(?:https?:\/\/|www\.)[^\s]+$/iu.test(t)||/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT|[A-Z])[.]?$/u.test(t))return text;
  if(/^This Document For Reference Only[.!]?$/iu.test(t))return '本文件僅供參考';
  if(/^NOTE\s*[:.]?$/iu.test(t))return '備註：';
  if(/^applied materials®?\*?\s+endura\b(?:®\*?|\*)?\s+pvd$/iu.test(t))return '應用材料（Applied Materials） Endura'+(/endura®/iu.test(t)?'®':'')+' PVD';
@@ -118,14 +121,11 @@ export function safeLabels(text,{maintenanceContext=false}={}) {
  if(header)return '應用材料（AMAT）Endura'+(header[1]??'')+' '+(header[2].toLowerCase().startsWith('degas')?'除氣腔室':'預清洗腔室')+'（'+header[2]+'）預防保養流程'+(/\(CONT/iu.test(t)?'（續）':'')+'：';
  const hotPlate=t.match(/^Lam\s+2300\s+Exelan\s+Flex\s+(Oxide\s+Etch\s+)?Hot\s+Plate(?:\s+(PM\s+Procedure)(\s*\(Cont[’']?d\))?)?\s*(:)?$/iu);
  if(hotPlate)return 'Lam 2300 Exelan Flex '+(hotPlate[1]?'氧化物蝕刻':'')+'加熱盤（Hot Plate）'+(hotPlate[2]?'預防保養流程':'')+(hotPlate[3]?'（續）':'')+(hotPlate[4]?'：':'');
- if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+\d{6,8}\.docx$/iu.test(t))return t;
- if(maintenanceContext&&/^LAM [1-9]\d{2,3} (?:POLY|OXIDE) ETCH Wet Scrub PM \d{6,8}\.docx$/iu.test(t))return text;
  if(/^Hot\s+Plate$/iu.test(t))return '加熱盤（Hot Plate）';
  if(/^Completed Hot Plate PM$/iu.test(t))return '加熱盤（Hot Plate）保養完成';
  if(/^Completed Process Chamber PM$/iu.test(t))return '製程腔室（Process Chamber）保養完成';
  if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch$/iu.test(t))return 'Lam 2300 Exelan Flex 氧化物蝕刻';
  if(/^Lam\s+2300\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+Kit\s+PM\s+Kit\s+P\/N:$/iu.test(t))return 'Lam 2300 氧化物蝕刻加熱盤（Hot Plate）保養套件，料號：';
- if(maintenanceContext&&/^HT4500-LAMHP1$/iu.test(t))return t;
  if(/^Improved tool recovery$/iu.test(t))return '改善機台恢復';
  if(/^Using IPA$/iu.test(t))return '使用異丙醇（IPA）';
  const duration=t.match(/^(?:(Recovery time):\s*)?(\d+(?:\.\d+)?)(?:\s*(?:to|[-–])\s*(\d+(?:\.\d+)?))?\s+(hours?|minutes?|seconds?)\.?$/iu);
@@ -328,6 +328,34 @@ function independentSentences(source){
 // Retry an all-caps English sentence with ordinary words in sentence case,
 // while leaving acronyms, marked items, catalog tokens and numbers unchanged.
 const ordinaryUpper=/^(?:AFTER|ADJUSTMENT|ALLOW|AND|ARE|BEFORE|CLEAN|CLEANED|CLEANING|CLOSE|CONDITION|CONTINUE|COVER|CURRENT|DO|DUE|ENSURE|FIRST|FOR|FROM|GUARD|HAS|HAVE|IN|INSPECT|INSTALL|IS|LONGER|MAY|MORE|MUST|NEVER|NOT|OF|ON|ONLY|OPEN|PLACE|PRODUCTS|REMOVE|REPEAT|REQUIRE|RINSE|SECONDS|MINUTES|HOURS|SHOULD|TAKE|THE|THEN|TO|UNLESS|UNTIL|USE|WASH|WATER|WHEN|WHILE|WIPE|WITH|WITHOUT)$/u;
+// Exact equipment names are not evidence that the surrounding prose was
+// translated. Reject an unchanged whole non-model English clause outside
+// ordinary bilingual glossary parentheses (not isolated technical names).
+function modelProseEcho(source,target,models,spans){
+ let plain=target;
+ const consumed=models.slice();
+ const take=value=>{
+  const at=plain.indexOf(value);if(at<0)return false;
+  plain=plain.slice(0,at)+' '+plain.slice(at+value.length);return true;
+ };
+ // The actual restored model descriptor is a source-linked span, not an
+ // arbitrary parenthetical translation. Remove it once, in exact bytes.
+ for(const m of models)if(!take(m.value))take(m.old);
+ for(const t of spans){
+  if(models.some(m=>m.start<t.end&&m.end>t.start))continue;
+  // Only a genuine restored bilingual token with its exact source words
+  // in parentheses can be excluded from ordinary prose comparison.
+  if(/\p{Script=Han}/u.test(t.value)&&
+     (t.value.endsWith('（'+t.old+'）')||t.value.endsWith('('+t.old+')'))&&take(t.value))consumed.push(t);
+ }
+ const remainder=consumed.sort((a,b)=>b.start-a.start).reduce((text,m)=>text.slice(0,m.start)+' '+text.slice(m.end),source).trim();
+ if(printedLiteralPolicy(remainder).approved)return false;
+ const words=text=>text.match(/[A-Za-z]{2,}/gu)?.map(x=>x.toLowerCase())??[];
+ const expected=words(remainder);
+ if(!expected.length)return false;
+ const actual=words(plain);
+ return actual.some((_,i)=>expected.every((word,j)=>actual[i+j]===word));
+}
 function retrySentenceCase(input,spans){
  if(!/^[^a-z]*[A-Z][^a-z]*$/u.test(input)||input.length>420)return null;
  let changed=0;
@@ -386,6 +414,9 @@ function rpsWipeFigure(source,body,lines){
 }
 
 export async function renderText(source,terms,call,options={}){
+ // Exact printed equipment identity is not a translated sentence or an
+ // automatically reusable relation, even if a historical draft says otherwise.
+ if(printedSafeLabelRole(source)==='known-equipment-model'||verifiedInstitutionHeaderLiteral(source,options))return {text:source,caution:false,review:false};
  const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options);
  if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
  const result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));
@@ -393,7 +424,7 @@ export async function renderText(source,terms,call,options={}){
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
 }
-async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,nativeAdjacentPageLines=null}={}) {
+async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null}={}) {
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const foreignHome=renderUnscopedRobotAxisHomeDraft(source,{documentScope,nativePageLines});if(foreignHome)return foreignHome;
@@ -491,11 +522,13 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const prerequisite='未先去除光阻（'+rule[3]+'），不得裝載光罩（'+rule[2]+'）。';
     return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
   }
+  if(unscopedPrintedSymbol(source))return {text:source,caution:false,review:true,untranslated:true,issue:'unscoped-printed-symbol'};
   const safe=readSupplyLabel(source,terms)??safeLabels(source,{maintenanceContext:fromPage});
   if(safe!==null)return {text:safe,caution,review:false};
   const label=catalogIdentity(source,terms);
   if(label!==null)return {text:label,caution,review:false};
-  if(isStandalonePrintedNotation(source))return {text:source,caution:false,review:false};
+  const literalRole=printedLiteralPolicy(source,{maintenanceContext:fromPage,nativePageLines,documentDigest,sourcePage,sourceOrdinal});
+  if(literalRole.preserve)return {text:source,caution:false,review:!literalRole.approved};
   // A preposed “using” clause names the material, not the part to wet.
   const wiping=source.trim().match(/^using\s+(?:an?\s+|the\s+)?lightly dampened\s+([A-Za-z0-9®™ -]+?)\s*,?\s+wipe\s+(?:the\s+)?([A-Za-z0-9®™ -]+)[.]?$/iu);
   if(wiping){
@@ -574,7 +607,15 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const scanLimit=readScanStepHeightContract(source);
   // The already verified closed scan-step source has a deliberately marker-free
   // first inference witness and independent exact deterministic recovery.
-  const lockedTerminology=spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
+  // Model spans are independently protected by the exact printed role,
+  // even when no glossary entry exists for the surrounding sentence.
+  const modelSpans=equipmentModelSpans(source);
+  const lockedModel=modelSpans.length>0;
+  if(lockedModel){
+    const held=guardDomainSenseDraft(source,{text:source,caution,review:true});
+    if(held.untranslated&&held.issue==='printed-equipment-model-identity')return held;
+  }
+  const lockedTerminology=lockedModel||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
   const raw=await call(prompt);
@@ -589,7 +630,8 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(!/\p{Script=Han}/u.test(raw))return 'draft-no-target-script';
     return 'protected-anchor-unmatched';
   };
-  const primaryIssues=whole===null?[failedDraftReason()]:translationIssues(source,whole,fromPage);
+  const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
+  const primaryIssues=whole===null?[failedDraftReason()]:modelIssues(whole);
   if(contextual&&whole!==null&&!acceptsContextualDataRetry(contextual,whole))primaryIssues.push('data-intent-unverified');
   if(scanLimit){
     const fixed=renderScanStepHeight(scanLimit);
@@ -625,11 +667,16 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   }
   // A failed full paragraph gets one case-normalized retry, not another
   // whole page pass. Judge it against the original, not against the rewrite.
-  if(!lockedTerminology&&(fromPage||documentMaintenanceContext)&&input===source){
-    const normalized=retrySentenceCase(input,spans);
+  if((!lockedTerminology||lockedModel)&&(fromPage||documentMaintenanceContext)&&input===source){
+    // Keep original model/glossary markers during the existing bounded
+    // all-uppercase prose retry. Never retry the same unprotected name.
+    const normalized=lockedModel?retrySentenceCase(protectedInput.text,[]):retrySentenceCase(input,spans);
     if(normalized){
-      const restored=alignWholeSentence(await call(normalized),spans);
-      if(restored!==null&&!translationIssues(source,restored,fromPage).length)
+      const retry=await call(normalized);
+      const restored=lockedModel
+       ?(typeof retry==='string'&&/\p{Script=Han}/u.test(retry)&&!badRepeat(retry)?restore(retry,protectedInput.seq):null)
+       :alignWholeSentence(retry,spans);
+      if(restored!==null&&!modelIssues(restored).length)
         return {text:restored,caution,review:true};
     }
   }
@@ -640,7 +687,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     try{knownFailure=(await verifiedFailedAnchorRetry?.(retryInput))===true;}catch{}
     const retry=knownFailure?null:await call(retryInput);
     const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
-    if(fixed!==null&&!translationIssues(source,fixed,fromPage).length)return {text:fixed,caution,review:true};
+    if(fixed!==null&&!modelIssues(fixed).length)return {text:fixed,caution,review:true};
   }
   // Retry only whole standalone sentences, and only once after the full context
   // failed. A single failed sentence rejects the merged candidate.
@@ -654,7 +701,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
         result.push(part);
       }
       const text=result.map(p=>p.text).join(' ');
-      if(result.length===sentences.length&&!translationIssues(source,text,fromPage).length)
+      if(result.length===sentences.length&&!modelIssues(text).length)
         return {text,caution:caution||result.some(p=>p.caution),review:true,untranslated:false};
     }
   }
@@ -667,7 +714,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const retry=await renderText(body,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry});
     if(!retry.untranslated&&/\p{Script=Han}/u.test(retry.text)){
       const marked=/^(?:務必|必須)/u.test(retry.text)?retry.text:'務必'+retry.text;
-      if(!translationIssues(source,marked,fromPage).length)return {text:marked,caution,review:true};
+      if(!modelIssues(marked).length)return {text:marked,caution,review:true};
     }
   }
   // Never translate isolated gaps: without their object or condition they can invert the operation.

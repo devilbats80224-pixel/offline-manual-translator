@@ -3,8 +3,10 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 const workflow=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
-const mobile=workflow.split(/^  mobile:\s*$/mu)[1]?.split(/^  offline-regression:\s*$/mu)[0]??'';
-const steps=mobile.split(/^      - name: /mu).slice(1);
+const mobile=workflow.split(/^  mobile:\s*$/mu)[1]?.split(/^  mobile-retrieval:\s*$/mu)[0]??'';
+const native=workflow.split(/^  public-publisher-native:\s*$/mu)[1]?.split(/^  public-publisher-shard:\s*$/mu)[0]??'';
+const iphone=native.split('      - name: Isolate cold iPhone workspace and browser state\n')[1]??'';
+const steps=iphone.split(/^      - name: /mu).slice(1);
 
 const tests={
  mobile_catalog:['retrieval','test/public-catalog-smoke.mjs'],
@@ -22,17 +24,19 @@ const expr=(...lanes)=>lanes.map(x=>"matrix.lane == '"+x+"'").join(' || ');
 test('one native iPhone runner executes both independent browser suites within a bounded WebKit budget',()=>{
  const rows=[...mobile.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), engine: ([^,]+), profile: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(rows,[
-  ['iPhone WebKit','macos-26','webkit','ios-webkit','all'],
   ['Android Chromium','ubuntu-24.04','chromium','android-chromium','all'],
  ],'actual configured pinned platform lanes, original check names and division');
- assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: \$\{\{ matrix\.engine == 'webkit' && 17 \|\| 12 \}\}/u);
- assert.match(mobile,/name: offline-html\s+path: dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install "\$ENGINE"/u);
+ assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: 12/u);
+ assert.match(native,/runs-on: macos-26[\s\S]*timeout-minutes: 55/u);
+ assert.match(iphone,/artifact-ids: \$\{\{ needs\.bundle\.outputs\.publisher-bundle-id \}\}\s+digest-mismatch: error\s+path: iphone-cold\/dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install "\$ENGINE"/u);
  for(const [id,[lane,script]] of Object.entries(tests)){
   const matches=steps.filter(s=>s.includes('\n        id: '+id+'\n'));
   assert.equal(matches.length,1,id+' must remain one independently scheduled check');
   const [step]=matches;
   assert.ok(step.includes("!cancelled() && steps.mobile_browser.outcome == 'success'"),id+' must run on Android and native WebKit');
   assert.ok(step.includes(script),id+' must invoke its original test');
+  const android=mobile.split(/^      - name: /mu).slice(1).find(s=>s.includes('\n        id: '+id+'\n'));
+  assert.ok(android?.includes(script),id+' must retain actual Android test');
   assert.match(step,lane==='retrieval'&&id==='mobile_catalog'?/timeout-minutes: 5/u:/timeout-minutes: 3/u);
  }
  assert.match(steps.find(s=>s.includes('id: mobile_context\n')),/node --test test\/pdf-maintenance-context-partition\.test\.mjs[\s\S]*PDF_CONTEXT_GROUP=core/u);
@@ -40,7 +44,7 @@ test('one native iPhone runner executes both independent browser suites within a
  assert.match(steps.find(s=>s.includes('id: mobile_catalog\n')),/TEST_CATALOG_REUSE_ONLY=1/u);
  assert.match(steps.find(s=>s.includes('id: mobile_automatic_memory\n')),/--slow-vetted-open/u);
  const attestation=steps.find(s=>s.includes('id: mobile_webkit_host\n'));
- assert.match(attestation,/if: matrix.engine == 'webkit'[\s\S]*ARM64[\s\S]*webkit-2248/u);
+ assert.match(attestation,/if: \$\{\{ !cancelled\(\) && steps\.mobile_browser\.outcome == 'success' \}\}[\s\S]*ARM64[\s\S]*webkit-2248/u);
  assert.ok(attestation.includes('[[ "$version" == 26.* ]]'),'native iPhone job must explicitly attest the pinned macOS major');
  for(const assertion of ['process.platform!=="darwin"','process.arch!=="arm64"','!path.includes("/webkit-2248/")','accessSync(path)'])
   assert.ok(attestation.includes(assertion),'native WebKit launcher must retain '+assertion);
@@ -48,8 +52,8 @@ test('one native iPhone runner executes both independent browser suites within a
  assert.ok(audit?.includes('require_outcomes success WEBKIT_HOST'));
  assert.ok(audit?.includes('require_outcomes "$retrieval" CATALOG KNOWN'));
  assert.ok(audit.includes('require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE'));
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$MOBILE_RESULT" = success/u);
- assert.match(workflow,/mobile-retrieval:[\s\S]*name: Cold mobile on iPhone WebKit retrieval[\s\S]*needs: mobile[\s\S]*cmp -s expected webkit-retrieval-receipt/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$MOBILE_RESULT" = success/u);
+ assert.match(workflow,/mobile-retrieval:[\s\S]*name: Cold mobile on iPhone WebKit retrieval[\s\S]*needs: \[bundle, public-publisher-native\][\s\S]*cmp -s expected webkit-retrieval-receipt/u);
  assert.match(workflow,/test "\$RETRIEVAL_RESULT" = success/u);
  assert.match(workflow,/pages-deploy:\s*\n\s+name: Deploy verified GitHub Pages\s*\n\s+needs: \[bundle, browser, offline-regression\]/u);
 });
@@ -92,5 +96,5 @@ test('the two native Intel desktop lanes gate the same full assertion set within
  assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED CATALOG FORMATS'));
  assert.ok(audit.includes('require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART'));
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$BROWSER_RESULT" = success/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$BROWSER_RESULT" = success/u);
 });

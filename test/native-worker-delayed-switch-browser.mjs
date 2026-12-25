@@ -9,7 +9,7 @@ import {join} from 'node:path';
 import {PDFDocument,PDFName} from 'pdf-lib';
 import {chromium,expect} from '@playwright/test';
 import {makeNativeWorkerBrowserFixture,markerB,localizedA} from './native-worker-browser-fixture.mjs';
-import {normalSavePhaseTag,readNormalSavePhase,normalSaveDispatchPhases} from '../src/pdf-native-normal-witness.mjs';
+import {normalSavePhaseTag,readNormalSavePhase,normalSaveDispatchPhases,normalSaveScaleTag,readNormalSaveScaleTiming} from '../src/pdf-native-normal-witness.mjs';
 
 const html=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -25,7 +25,7 @@ const server=createServer((q,s)=>{
 server.listen(0,'127.0.0.1');await once(server,'listening');
 const url='http://127.0.0.1:'+server.address().port+'/';
 let browser,page,phase='launch';
-const phaseRows=new Map();
+const phaseRows=new Map(),scaleRows=new Map();
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  const context=await browser.newContext({viewport:{width:1180,height:790},serviceWorkers:'block',acceptDownloads:true});
@@ -37,7 +37,8 @@ try{
  await context.routeWebSocket('**/*',async s=>{sockets++;await s.close();});
  page=await context.newPage();
  page.on('console',message=>{
-  const raw=message.text(),prefix=normalSavePhaseTag+' ';
+  const raw=message.text(),prefix=normalSavePhaseTag+' ',scalePrefix=normalSaveScaleTag+' ';
+  if(raw.startsWith(scalePrefix)&&raw.length<=240){try{const metric=readNormalSaveScaleTiming(JSON.parse(raw.slice(scalePrefix.length)));if(metric)scaleRows.set(metric.phase+':'+metric.scale,metric);}catch{}return;}
   if(!raw.startsWith(prefix)||raw.length>120)return;
   try{const row=readNormalSavePhase(JSON.parse(raw.slice(prefix.length)));if(row&&!phaseRows.has(row.phase))phaseRows.set(row.phase,row);}catch{}
  });
@@ -145,7 +146,7 @@ try{
  assert.equal(network,0);assert.equal(sockets,0);
  assert.equal(await page.evaluate(()=>window.__paperflowFixtureTransport.released),1);
  assert.equal(await page.locator('#results').evaluate((e,text)=>e.textContent.includes(text),markerB),true);
- console.log(JSON.stringify({normalDocumentSwitch:true,delayedPrivateResult:true,widgetAndSaveBExact:true,network,sockets}));
+ console.log(JSON.stringify({normalDocumentSwitch:true,delayedPrivateResult:true,widgetAndSaveBExact:true,network,sockets,scaleTiming:[...scaleRows.values()]}));
 }catch(error){
  let custody=null;
  try{custody=await page?.evaluate(()=>{
@@ -162,6 +163,6 @@ try{
  if(custody){delete custody.origin;delete custody.matchedSentAt;}
  // Observational fields are typed counts, phase names and relative milliseconds;
  // no source bytes, nonce, arbitrary worker message or translated text.
- console.error(JSON.stringify({phase,error:error.name,custody,events}));throw error;
+ console.error(JSON.stringify({phase,error:error.name,custody,events,scaleTiming:[...scaleRows.values()]}));throw error;
 }
 finally{await browser?.close();server.closeAllConnections();server.close();await rm(temp,{recursive:true,force:true});}

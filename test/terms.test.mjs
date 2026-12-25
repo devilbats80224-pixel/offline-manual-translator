@@ -573,13 +573,20 @@ test('a failing paragraph gets one automatic retry by complete independent sente
  assert.ok(!seen.includes('Do not move it until the indicator turns off.'));
 });
 
-test('numeric settings stay bound to their exact named control even if clause order changes',async()=>{
+test('numeric settings retain their exact named control AND original quantity order',async()=>{
  const {translationIssues}=await import('../src/translation-quality.mjs');
  const en='For the recipe, set OUT CLEAN to 15 s and IN CLEAN to 30 s.';
  const swapped='將 OUT CLEAN 設為 30 秒，將 IN CLEAN 設為 15 秒。';
- const proper='將 IN CLEAN 設為 30 s，將 OUT CLEAN 設為 15 s。';
+ const reordered='將 IN CLEAN 設為 30 s，將 OUT CLEAN 設為 15 s。';
+ const proper='在配方中，將 OUT CLEAN 設為 15 s，並將 IN CLEAN 設為 30 s。';
  assert.ok(translationIssues(en,swapped).includes('control-value-mismatch'));
  assert.deepEqual(translationIssues(en,proper),[]);
+ assert.deepEqual(translationIssues(en,reordered),[],'control-value binding by itself proves neither order nor complete prose');
+ const {screenReading}=await import('../src/upload-coverage.mjs');
+ assert.ok(screenReading(en,reordered).issues.includes('printed-numeric-order-screen'));
+ assert.equal(screenReading(en,proper).state,'reading-screen-clear');
+ const rejected=await renderText(en,fab,async()=>reordered);
+ assert.equal(rejected.untranslated,true);assert.equal(rejected.issue,'printed-numeric-order-screen');
  assert.ok(translationIssues(en,'將 OUT CLEAN 設為 15 分鐘，將 IN CLEAN 設為 30 秒。').includes('control-value-mismatch'));
  const a=await renderText(en,fab,async()=>swapped);
  assert.equal(a.untranslated,true);

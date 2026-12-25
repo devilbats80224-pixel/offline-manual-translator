@@ -1,3 +1,5 @@
+import {prepareFo17CompactNativeCandidate} from './pdf-native-fo17-compact-candidate.mjs';
+import {verifyTelCompositeWorker} from './public-tel-composite.mjs';
 import {readCanonicalReviewedImageOwnerBatch} from './reviewed-image-owner-canonical.mjs';
 import {readCanonicalReviewedCompositedBatch} from './public-composited-source-reader.mjs';
 import {verifyNativeContextualWorkerTargets} from './native-contextual-worker-proof.mjs';
@@ -92,7 +94,12 @@ self.onmessage=async({data,ports})=>{
     if(page.rotate!==(intent.displayRotation??0)||JSON.stringify(page.view)!==JSON.stringify(intent.view))return miss();
     scopedStage='source-layout-bind';
     const items=(await page.getTextContent()).items;
-    if(intent.displayRotation===undefined)targets=bindScopedSavePage(intent,items);
+    if(intent.rows.some(r=>r.kind==='fo17-compact'))targets=intent.rows.map(r=>({index:r.rowIndex,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA}));
+    else if(intent.rows.some(r=>r.kind==='public-bom'))targets=intent.rows;
+    else if(intent.rows.length===1&&intent.rows[0].kind==='tel-composite'){
+     const composite=await verifyTelCompositeWorker({source:safe.source,sourceSha:safe.sourceSha,scopedPage:intent,page,OPS:pdfjs.OPS});
+     if(!composite)return miss();targets=[composite];
+    }else if(intent.displayRotation===undefined)targets=bindScopedSavePage(intent,items);
     else{
      const scoped=intent.rows.filter(r=>!['display','contextual'].includes(r.kind)),bound=scoped.length?bindScopedSavePage({...intent,rows:scoped},items):[];
      if(!bound)return miss();let index=0,ci=0;const contextual=intent.rows.filter(r=>r.kind==='contextual');
@@ -101,12 +108,14 @@ self.onmessage=async({data,ports})=>{
     }
    }finally{await task.destroy();}
    if(!targets)return miss();
-   const prepare=intent.displayRotation===undefined?prepareScopedNativePageReplacement:prepareDisplayNativePageReplacement;
+   const fo17=intent.rows.some(r=>r.kind==='fo17-compact');
+   if(fo17)scopedStage='fo17-compact-worker';
+   const prepare=fo17?prepareFo17CompactNativeCandidate:intent.displayRotation===undefined?prepareScopedNativePageReplacement:prepareDisplayNativePageReplacement;
    const result=await prepare({source:safe.source,sourceSha:safe.sourceSha,displayRotation:intent.displayRotation,
     pageNumber:intent.pageNumber,targets,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}});
    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,
-    finalSha:result.binding.sha,pageNumber:intent.pageNumber,...(intent.displayRotation!==undefined?{displayRotation:intent.displayRotation}:{}),scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
+    finalSha:result.binding.sha,pageNumber:intent.pageNumber,...(fo17?{fo17Compact:true,canonicalRows:result.binding.canonicalRows,measuredPoints:result.binding.measuredPoints,sourceOmissionSHA:result.binding.sourceOmissionSHA}:{}),...(intent.rows[0]?.kind==='tel-composite'?{composite:true,protectedScope:targets[0].protectedScope,telFit:result.binding.telFit}:{}),...(intent.displayRotation!==undefined?{displayRotation:intent.displayRotation}:{}),scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
   }
   const safe=boundedNativeWorkerRequest(data,build);
   if(!safe||safe.renderMode==='opaque'&&!__NATIVE_PDF_OPAQUE_REVIEW__||await hash(safe.source)!==safe.sourceSha)return miss();

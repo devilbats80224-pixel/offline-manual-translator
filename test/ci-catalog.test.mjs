@@ -26,14 +26,15 @@ test('mobile browser jobs get bounded independent steps and precise failure phas
  }
 });
 
-test('mobile device profiles each start from their own hosted runner and block release',()=>{
+test('mobile profiles use fresh isolated native phase and block release',()=>{
  const wf=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
  const mobile=wf.split('\n  mobile:\n')[1]?.split('\n  offline-regression:\n')[0]??'';
  assert.match(mobile,/strategy:\n\s+fail-fast: false\n\s+matrix:/);
- assert.match(mobile,/iPhone WebKit, runner: macos-26, engine: webkit, profile: ios-webkit/);
+ assert.doesNotMatch(mobile,/iPhone WebKit, runner: macos-26, engine: webkit, profile: ios-webkit/);
+ assert.match(mobile,/runs-on: macos-26[\s\S]*path: iphone-cold[\s\S]*PROFILE: ios-webkit/);
  assert.match(mobile,/Android Chromium, runner: ubuntu-24\.04, engine: chromium, profile: android-chromium/);
  assert.match(mobile,/node scripts\/verify-dist\.mjs/);
- assert.match(wf,/needs: \[bundle, browser, mobile, mobile-retrieval, folder-backup, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]/);
+ assert.match(wf,/needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]/);
  assert.match(wf,/test "\$MOBILE_RESULT" = success/);
 });
 

@@ -2,8 +2,9 @@
 // no bytes may be shown or saved until Chinese paint, native text, and
 // independent original/outside-region visual comparisons are all proved.
 import {PDFArray,PDFDocument,PDFName} from 'pdf-lib';
-import {readNativePageResourceWitness} from './pdf-native-resource-witness.mjs';
+import {readNativePageResourceWitness,sameTelResourceClosure} from './pdf-native-resource-witness.mjs';
 import {quotedShowOps,tokenize} from './pdf-native-row-span-pilot.mjs';
+import {admitsExactDualBomBudget,exactDualBomSelection} from './reconstructed-bom-omission-budget.mjs';
 const N=PDFName.of;
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 const raw=b=>Array.from(b,c=>String.fromCharCode(c)).join('');
@@ -114,9 +115,9 @@ async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDef
   return {...transcript,items,view:page.view,rotation:page.rotate,pages:doc.numPages};
  }finally{if(task)await task.destroy().catch(()=>{});}
 }
-async function stage(source,p,expected,edits){
+async function stage(source,p,expected,edits,scopedOriginalSha){
  const doc=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),page=doc.getPage(p-1);
- const witness=await readNativePageResourceWitness({document:doc,pageNumber:p,expectedDecodedSha:expected,ordered:true});
+ const witness=await readNativePageResourceWitness({document:doc,pageNumber:p,expectedDecodedSha:expected,ordered:true,scopedOriginalSha});
  if(!witness)return null;
  const content=page.node.get(N('Contents')),refs=content instanceof PDFArray?content.asArray():[content],changed=new Map();
  for(const {offset,length,value} of edits){
@@ -150,7 +151,41 @@ async function stage(source,p,expected,edits){
   refs[i]=doc.context.register(doc.context.flateStream(bytes(text)));
  }
  page.node.set(N('Contents'),content instanceof PDFArray?doc.context.obj(refs):refs[0]);
- return {bytes:await doc.save({useObjectStreams:false}),changedStreams:changed.size};
+ const staged=await doc.save({useObjectStreams:false});
+ if(witness.exactTelResourceClosure&&
+   !await sameTelResourceClosure(await PDFDocument.load(staged,{updateMetadata:false,throwOnInvalidObject:true}),p))return null;
+ return {bytes:staged,changedStreams:changed.size};
+}
+// The exceptional source scope is leased to the same six caller-owned
+// target objects and coordinate arrays for the whole asynchronous proof.
+// Own data reads avoid invoking accessors. Selection and the returned
+// binding use only detached immutable values, never live target geometry.
+function exactTelTargetFence(input){
+ const data=(object,key)=>{
+  const d=object&&Object.getOwnPropertyDescriptor(object,key);
+  return d&&Object.hasOwn(d,'value')?d.value:undefined;
+ };
+ try{
+  if(!Array.isArray(input)||input.length!==6)return null;
+  const slots=[],snapshot=[],rows=new Set(),scopes=new Set();
+  for(let i=0;i<6;i++){
+   const row=data(input,i),scope=data(row,'scope'),original=data(row,'original');
+   if(!row||typeof row!=='object'||rows.has(row)||!Array.isArray(scope)||scope.length!==4||scopes.has(scope)||typeof original!=='string')return null;
+   const coords=Array.from({length:4},(_,j)=>data(scope,j));
+   if(!box(coords))return null;
+   const detached=Object.freeze(coords);
+   rows.add(row);scopes.add(scope);slots.push({row,scope,original,coords:detached});snapshot.push(Object.freeze({original,scope:detached}));
+  }
+  const current=()=>{
+   try{return input.length===6&&slots.every(({row,scope,original,coords},i)=>data(input,i)===row&&data(row,'scope')===scope&&
+    data(row,'original')===original&&scope.length===4&&coords.every((n,j)=>Object.is(data(scope,j),n)));}
+   catch{return false;}
+  };
+  return {snapshot:Object.freeze(snapshot),current};
+ }catch{return null;}
+}
+export function exactTelOperatorGroups(groups){
+ return Array.isArray(groups)&&groups.length===6&&same(groups.slice().sort((a,b)=>a?.[0]-b?.[0]),[[391],[393,394,396],[398],[400],[402],[404,405,407]]);
 }
 export function prepareSourceBoundTextOmission({scope,original,...args}={}){
  return prepareSourceBoundPageOmission({...args,targets:[{scope,original}]});
@@ -160,18 +195,24 @@ export async function prepareDisplayBoundPageOmission({displayRotation,...args}=
  return prepareSourceBoundPageOmission({...args,displayRotation});
 }
 export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,onStage}={}){
- if(!(source instanceof Uint8Array)||source.length>8*1024*1024||!Array.isArray(targets)||!targets.length||targets.length>(displayRotation===undefined?4:192)||
+ const exactOversize=source instanceof Uint8Array&&source.length===14783623&&sourceSha==='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'&&pageNumber===1&&displayRotation===0&&Array.isArray(targets)&&targets.length===6;
+ const fence=exactOversize?exactTelTargetFence(targets):null;
+ if(exactOversize&&!fence)return null;
+ if(fence)targets=fence.snapshot;
+ if(!(source instanceof Uint8Array)||source.length>8*1024*1024&&!exactOversize||!Array.isArray(targets)||!targets.length||targets.length>(displayRotation===undefined?4:192)||
    targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||t.original.length>300||normal(t.original).length<2)||
    typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
    displayRotation!==undefined&&![0,90,180,270].includes(displayRotation)||typeof contextualFontDefaults!=='boolean'||contextualFontDefaults&&displayRotation!==0)return null;
- const note=stage=>{try{onStage?.(stage);}catch{}};
+ const check=()=>{if(fence&&!fence.current())throw Error('stale-exact-source-target');};
+ const note=stage=>{check();try{onStage?.(stage);}catch{}check();};
  const fail=stage=>{note(stage);return null;};
  try{
   note('source-seal');
-  const sealed=new Uint8Array(source),sealedSha=await hash(sealed);
+  const sealed=new Uint8Array(source),sealedSha=await hash(sealed);check();
   if(sourceSha&&sealedSha!==sourceSha)return null;
-  const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});
-  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true});if(!witness)return fail('source-resource');
+  const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});check();
+  const scopedOriginalSha=displayRotation===0?sealedSha:undefined;
+  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha});check();if(!witness||exactOversize&&!witness.exactTelResourceClosure)return fail('source-resource');
   // PDF.js CanvasGraphics.setFont uses the pinned identity matrix only
   // when a font omits its matrix. For contextual rows only, a single exact
   // standard Helvetica raw Type1 reference (all aliases same ref) may
@@ -179,15 +220,24 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   // explicit invalid rendered matrix can borrow this proof.
   const fonts=Object.values(witness.fonts),allowHelveticaDefault=contextualFontDefaults&&fonts.length>0&&fonts.every(f=>f.standardHelveticaDefaultMatrix===true&&f.ref===fonts[0].ref);
   const text=raw(witness.decodedBytes),tokens=tokenize(text),slots=tokens&&quotedShowOps(tokens);
-  if(!slots?.length||slots.length>192||tokens.some(x=>["'",'"','Tr'].includes(x.word)))return null;
+  if(!slots?.length||tokens.some(x=>["'",'"','Tr'].includes(x.word)))return null;
+  // Only the separately witnessed dual descriptor page may exceed the
+  // ordinary 192-atom limit. Never slice/truncate the native transcript.
+  const enlarged=slots.length>192;
+  if(enlarged){
+   const pairedTargets=Object.freeze(targets.map(t=>Object.freeze({original:t.original,scope:Object.freeze(t.scope.slice())})));
+   const atomHashes=slots.length===332?await Promise.all([298,304].map(i=>hash(witness.decodedBytes.subarray(slots[i].from,slots[i].to)))):[];
+   if(!admitsExactDualBomBudget({edition:sealedSha,decodedSha:witness.decodedSha,pageNumber,rotation:displayRotation,slotCount:slots.length,targets:pairedTargets,atomHashes}))return fail('raw-slot-budget');
+   targets=pairedTargets;
+  }
   note('native-transcript');
-  const before=await read(open,OPS,sealed,pageNumber,displayRotation,allowHelveticaDefault);
+  const before=await read(open,OPS,sealed,pageNumber,displayRotation,allowHelveticaDefault);check();
   if(!before)return fail('native-transcript-unavailable');
   if(before.modes.length)return fail('preexisting-render-mode');
   if(targets.some(t=>!inside(t.scope,before.view)))return fail('scope-outside-page');
   if(before.out.length!==slots.length)return fail('raw-native-slot-count');
   const string=normal(before.items.map(v=>v[0]).join('')),runText=normal(before.out.map(r=>r.text).join(''));
-  const selected=[],ranges=[];
+  const selected=[],ranges=[],operatorGroups=[];
   for(const {scope,original} of targets){
    const needle=normal(original),matches=[];
    for(let start=0;start<before.out.length;start++){
@@ -213,29 +263,36 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
     ?scopedOffset:string.split(needle).length===2?string.indexOf(needle):-1;
    if(offset<0)return fail('search-source-offset');
    ranges.push([offset,offset+needle.length]);
-   selected.push(...group);
+   selected.push(...group);operatorGroups.push(group.map(i=>before.out[i].i));
   }
+  // Non-neutral resources are admitted only for these six complete, disjoint
+  // original source groups. The neighboring operator 409 is never selected.
+  // All existing source-scope, slot-probe, native readback and independent
+  // downstream pixel proof requirements remain in force.
+  if(witness.exactTelResourceClosure&&!exactTelOperatorGroups(operatorGroups))return fail('source-resource-scope');
   selected.sort((a,b)=>a-b);
+  if(enlarged&&!exactDualBomSelection({selected,operatorIndices:selected.map(i=>before.out[i].i),renderedCount:before.out.length}))return fail('bounded-bom-atom-selection');
   ranges.sort((a,b)=>a[0]-b[0]);
   if(ranges.some((r,i)=>i&&r[0]<ranges[i-1][1]))return null;
   let expectedText=string;
   for(const [a,b] of ranges.toReversed())expectedText=expectedText.slice(0,a)+expectedText.slice(b);
   const edits=selected.map(i=>({...slots[i],offset:slots[i].from,length:slots[i].to-slots[i].from}));
   note('raw-slot-probe');
-  const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})));
-  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation,allowHelveticaDefault);
+  const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})),scopedOriginalSha);check();
+  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation,allowHelveticaDefault);check();
   if(!attested||!same(before.items,attested.items)||!same(before.view,attested.view)||attested.pages!==before.pages||
     !same(attested.out.map(({i,...r})=>r),before.out.map(({i,...r})=>r))||
     !same(attested.modes,selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]])))return fail('raw-slot-probe-unbound');
   note('numeric-omission');
   const omission=await stage(sealed,pageNumber,witness.decodedSha,edits.map((e,j)=>({...e,
-   value:'['+(-before.out[selected[j]].units).toFixed(9)+'] TJ'})));
-  const after=omission&&await read(open,OPS,omission.bytes,pageNumber,displayRotation,allowHelveticaDefault);
+   value:'['+(-before.out[selected[j]].units).toFixed(9)+'] TJ'})),scopedOriginalSha);check();
+  const after=omission&&await read(open,OPS,omission.bytes,pageNumber,displayRotation,allowHelveticaDefault);check();
   if(!after||after.pages!==before.pages||!same(after.view,before.view)||after.rotation!==before.rotation||
     normal(after.items.map(v=>v[0]).join(''))!==expectedText||
     !same(after.out.filter(r=>r.text).map(({i,...r})=>r),before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r)))return fail('native-readback-drift');
   note('native-omission-proved');
-  return {bytes:omission.bytes,binding:{sourceSha:sealedSha,pageNumber,sha:await hash(omission.bytes),scopes:targets.map(t=>t.scope.slice()),...(targets.length===1?{scope:targets[0].scope.slice()}:{}),
+  const finalSha=await hash(omission.bytes);check();
+  return {bytes:omission.bytes,binding:{sourceSha:sealedSha,pageNumber,sha:finalSha,scopes:targets.map(t=>t.scope.slice()),...(targets.length===1?{scope:targets[0].scope.slice()}:{}),
    ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams}};
  }catch{return null;}
 }

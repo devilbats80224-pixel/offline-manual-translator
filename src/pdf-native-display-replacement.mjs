@@ -1,3 +1,8 @@
+import {PDFDocument} from 'pdf-lib';
+import {verifyDualBomWorkerRows} from './public-dual-bom-worker-proof.mjs';
+import {exactDualBomScopes} from './public-dual-bom-descriptor.mjs';
+import {sameTelOriginalResourceSubset} from './pdf-native-resource-witness.mjs';
+import {isVerifiedTelComposite,telCompositeBytes,telCompositeEdition,telCompositeScopes,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {isVerifiedNativeContextualTarget} from './native-contextual-worker-proof.mjs';
 import {fenceDisplayScope,fenceJointDisplayScopes} from './display-neighbor-fence.mjs';
 // A display-oriented native replacement is staged locally only after typed
@@ -78,23 +83,34 @@ function carrierOwner(item,rows,rotation){
  return owners.length===1?owners[0]:-1;
 }
 export async function prepareDisplayNativePageReplacement({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,createCanvas,signal,onStage}={}){
- if(!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024||
+ const claimedComposite=source instanceof Uint8Array&&source.length===telCompositeBytes&&sourceSha===telCompositeEdition&&displayRotation===0&&pageNumber===1&&Array.isArray(targets)&&targets.length===1;
+ const first=claimedComposite?Object.getOwnPropertyDescriptor(targets,'0'):null;
+ const compositeTarget=first&&Object.hasOwn(first,'value')&&isVerifiedTelComposite(first.value,{sourceSha,pageNumber})?first.value:null;
+ const composite=!!compositeTarget;
+ const liveComposite=()=>{try{const d=Object.getOwnPropertyDescriptor(targets,'0');return targets.length===1&&d&&Object.hasOwn(d,'value')&&d.value===compositeTarget;}catch{return false;}};
+ const check=()=>{if(composite&&!liveComposite())throw Error('stale-composite-target');};
+ if(!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024&&!composite||
     !/^[a-f0-9]{64}$/u.test(sourceSha??'')||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
     ![0,90,180,270].includes(displayRotation)||!Array.isArray(targets)||!targets.length||targets.length>192||
     typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted)return null;
- const note=stage=>{try{onStage?.(stage);}catch{}};
+ const note=stage=>{check();try{onStage?.(stage);}catch{}check();};
  try{
-  const sealed=source.slice();if(await hash(sealed)!==sourceSha)return null;
+  const sealed=source.slice();if(await hash(sealed)!==sourceSha)return null;check();
   note('typed-reading');
   let task,rows=[];
   try{
-   task=open(sealed.slice());const doc=await task.promise,page=await doc.getPage(pageNumber);
+   task=open(sealed.slice());const doc=await task.promise;check();const page=await doc.getPage(pageNumber);check();
    if(doc.numPages>24||page.rotate!==displayRotation)return null;
-   const viewport=page.getViewport({scale:2}),list=await page.getOperatorList(),items=(await page.getTextContent()).items;
+   const viewport=page.getViewport({scale:2}),list=await page.getOperatorList();check();const items=(await page.getTextContent()).items;check();
    if(list.fnArray.length>6000||items.length>1500)return null;
    const lines=items.filter(i=>typeof i.str==='string').map(i=>i.str);
-   for(const t of targets){
-    if(!t||typeof t.original!=='string'||typeof t.localized!=='string')return null;
+   if(targets.some(t=>t?.kind==='public-bom')){
+    rows=await verifyDualBomWorkerRows({source:sealed,sourceSha,page,pageCount:doc.numPages,items,list,OPS,targets,signal});
+    if(!rows||!exactDualBomScopes(rows.map(r=>r.box)))return null;
+    rows.forEach(r=>{r.createCanvas=createCanvas;});
+   }else for(const t of composite?compositeTarget.boxes:targets){
+
+    if(!t||typeof t.original!=='string'||typeof t.localized!=='string'||!composite&&['tel-composite','tel-composite-member'].includes(t.kind))return null;
     if(t.kind==='material'||t.kind==='caption'){
      const typed=displayRotation===0&&readScopedNativePlan({kind:t.kind,source:t.original,localized:t.localized});
      if(!typed||!Array.isArray(t.scope)||t.scope.length!==4||!t.scope.every(number)||!inside(t.scope,page.view)||
@@ -102,7 +118,7 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
      rows.push({kind:t.kind,typed,box:t.scope,original:typed.original,localized:typed.target,placement:t.placement,createCanvas});continue;
     }
     if(!t.box)return null;
-    if(t.kind==='contextual'){if(!isVerifiedNativeContextualTarget(t,{sourceSha,pageNumber})||displayRotation!==0)return null;}else{
+    if(composite){if(t.kind!=='tel-composite-member')return null;}else if(t.kind==='contextual'){if(!isVerifiedNativeContextualTarget(t,{sourceSha,pageNumber})||displayRotation!==0)return null;}else{
     let calls=0;
     const reading=await renderText(t.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
      {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines});
@@ -123,10 +139,11 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
     rows.push({kind:'display',box:scope,nativeSource,original:t.original,localized:t.localized,placement:{x:item.transform[4],y:item.transform[5],size:item.height},
       ink:bound.ink,traits:pdfFontTraits(font),createCanvas});
    }
-  }finally{if(task)await task.destroy().catch(()=>{});}
+  }finally{if(task)await task.destroy().catch(()=>{});check();}
   const boundRows=rows.filter(r=>r.kind==='display'),joint=fenceJointDisplayScopes(boundRows.map(r=>({scope:r.box,source:r.nativeSource})));
-  if(!joint)return null;boundRows.forEach((r,i)=>{r.box=joint[i];});
+  if(!joint||boundRows.some(r=>r.publicBom)&&!exactDualBomScopes(joint))return null;boundRows.forEach((r,i)=>{r.box=joint[i];});
   const scopes=rows.map(r=>r.box);
+  if(composite&&!same(scopes,telCompositeScopes))return null;
   if(scopes.some((a,i)=>scopes.some((b,j)=>j!==i&&overlap(a,b))))return null;
   // The source witness already caps raw Tj/TJ slots at192. Bind all
   // disjoint rows to that single immutable transcript; one raw probe and
@@ -137,10 +154,10 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
   note('source-omission');
   const omitted=await prepareDisplayBoundPageOmission({source:sealed,sourceSha,open,OPS,pageNumber,displayRotation,
    targets:rows.map(r=>({scope:r.box,original:r.original})),onStage:stage=>note('omission-'+stage),contextualFontDefaults:targets.every(t=>t.kind==='contextual'&&isVerifiedNativeContextualTarget(t,{sourceSha,pageNumber}))});
-  if(!omitted||signal?.aborted)return null;
+  check();if(!omitted||signal?.aborted)return null;
   const omissionBytes=omitted.bytes,omissionSha=omitted.binding.sha;
   note('omission-raster');
-  const original=await readPage(open,sealed,pageNumber,createCanvas,signal),clean=await readPage(open,omissionBytes,pageNumber,createCanvas,signal);
+  const original=await readPage(open,sealed,pageNumber,createCanvas,signal);check();const clean=await readPage(open,omissionBytes,pageNumber,createCanvas,signal);check();
   if(!original||!clean||original.pages!==clean.pages||!same(original.view,clean.view)||original.rotation!==clean.rotation)return null;
   const removed=original.renders.map((r,i)=>delta(r,clean.renders[i],scopes));if(removed.some(x=>!x))return null;
   note('visible-paint');
@@ -163,21 +180,23 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    // All display rows are embedded into one page resource/content owner;
    // each painter row has one canvas and immediate disposal. No new stream
    // for every four rows and no accumulation of duplicate whole PDFs.
-   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:visibleBytes,omissionSha:visibleSha,pageNumber,displayRotation,rows:display,signal,onStage:note});
-   if(!painted)return null;
-   visibleBytes=painted.visiblePdf;visibleSha=await hash(visibleBytes);visibleRows.push(...painted.rows);
+   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:visibleBytes,omissionSha:visibleSha,pageNumber,displayRotation,rows:display,signal,onStage:note,...(composite?{telCompositeTarget:compositeTarget}:{})});
+   check();if(!painted)return null;
+   visibleBytes=painted.visiblePdf;visibleSha=await hash(visibleBytes);check();
+   if(composite&&!await sameTelOriginalResourceSubset(await PDFDocument.load(visibleBytes,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'visible')){note('visible-tel-resource-closure');return null;}check();visibleRows.push(...painted.rows);
   }
   note('search-layer');
   let final=visibleBytes,finalSha=visibleSha;
   if(typedRows.length){final=await appendScopedPageCarriers({visiblePdf:final,visibleSha:finalSha,pageNumber,rows:typedRows,typedPageBatch:true,signal});if(!final)return null;finalSha=await hash(final);}
   if(visibleRows.length){
    if(signal?.aborted)return null;
-   final=await appendDisplayScopedPageCarriers({visiblePdf:final,visibleSha:finalSha,pageNumber,displayRotation,rows:visibleRows,signal});
+   final=await appendDisplayScopedPageCarriers({visiblePdf:final,visibleSha:finalSha,pageNumber,displayRotation,rows:visibleRows,signal});check();
    if(!final||final.length>32*1024*1024)return null;
-   finalSha=await hash(final);
+   finalSha=await hash(final);check();
+   if(composite&&!await sameTelOriginalResourceSubset(await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'carrier')){note('search-tel-resource-closure');return null;}check();
   }
   note('independent-reopen');
-  const v=await readPage(open,visibleBytes,pageNumber,createCanvas,signal),f=await readPage(open,final,pageNumber,createCanvas,signal);
+  const v=await readPage(open,visibleBytes,pageNumber,createCanvas,signal);check();const f=await readPage(open,final,pageNumber,createCanvas,signal);check();
   if(!v||!f||[v,f].some(r=>r.pages!==original.pages||r.rotation!==displayRotation||!same(r.view,original.view))||!same(clean.items,v.items))return null;
   note('native-readback');
   const additions=[];let next=0;
@@ -202,7 +221,7 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    if(!written||!finalDelta||!sameFrame(v.renders[i],f.renders[i]))return null;
    // Preserve the existing scoped painter's strict blank-underlay proof.
    const frame=clean.renders[i],next=v.renders[i];
-   for(const r of special){const [l,bot,right,top]=r.box,region=range([[l,bot],[l,top],[right,bot],[right,top]].map(q=>frame.point(...q)));
+   for(const r of [...special,...display.filter(r=>r.publicBom)]){const [l,bot,right,top]=r.box,region=range([[l,bot],[l,top],[right,bot],[right,top]].map(q=>frame.point(...q)));
     for(let y=Math.floor(region[1]);y<Math.ceil(region[3]);y++)for(let x=Math.floor(region[0]);x<Math.ceil(region[2]);x++){
      const k=(y*frame.w+x)*4;if([0,1,2,3].some(j=>frame.pixels[k+j]!==next.pixels[k+j])&&Math.min(frame.pixels[k],frame.pixels[k+1],frame.pixels[k+2])<244)return null;
     }
@@ -210,18 +229,22 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
    changes.push({scale,removed:removed[i],written,finalDelta});
   }
   if(signal?.aborted)return null;
-  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation,scopes,sha:await hash(final),changes}};
+  const telFit=composite?visibleRows.map(r=>r.telFit):null;if(composite&&!exactTelCompositeFit(telFit))return null;
+  const outputSha=await hash(final);check();
+  if(composite&&(source.length!==sealed.length||!sealed.every((b,i)=>b===source[i])))return null;
+  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation,scopes,sha:outputSha,changes,...(telFit?{telFit}:{})}};
  }catch{return null;}
 }
 
 // Host paints other rows only after worker-owned source replacement. Reopen
 // candidate and final PDF independently; no downstream stamp may touch the
 // proved region or its one-pixel halo, nor reintroduce source text.
-export async function verifyDisplayNativeAfterPaint({candidate,output,pageNumber,scopes,open,createCanvas,signal,onStage}={}){
+export async function verifyDisplayNativeAfterPaint({candidate,output,pageNumber,scopes,open,createCanvas,signal,onStage,telComposite=false}={}){
  const note=stage=>{try{onStage?.(stage);}catch{}};
  try{
   note('host-reopen');
   if(!Array.isArray(scopes)||!scopes.length||signal?.aborted)return false;
+  if(telComposite&&!await sameTelOriginalResourceSubset(await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'host-final'))return false;
   const a=await readPage(open,candidate,pageNumber,createCanvas,signal),b=await readPage(open,output,pageNumber,createCanvas,signal);
   if(!a||!b||a.pages!==b.pages||a.rotation!==b.rotation||!same(a.view,b.view)||!same(a.items,b.items)){note('host-native-transcript-drift');return false;}
   note('host-protected-pixels');
