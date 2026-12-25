@@ -966,7 +966,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
               await next.render({canvas:after,viewport:nextView,background:'white'}).promise;
               scopedDirect=scopedDirectCanvasWitness(before,after,canvasNativeRows.map(r=>r.scope),canvasViewport);
-              if(!scopedDirect&&s.p===2&&displayRows.length===canvasNativeRows.length&&displayRows[0]?.kind==='trailing-url-prefix'&&displayRows.every((r,i)=>r.kind===(i?'trailing-url-companion':'trailing-url-prefix'))){
+              // The lite package never embeds or authorizes the native worker.
+              // Keep this authenticated full/SOP-only recovery out of that bundle.
+              if((typeof __LITE__==='undefined'||!__LITE__)&&!scopedDirect&&s.p===2&&displayRows.length===canvasNativeRows.length&&displayRows[0]?.kind==='trailing-url-prefix'&&displayRows.every((r,i)=>r.kind===(i?'trailing-url-companion':'trailing-url-prefix'))){
                if(scopedDiagnostic?.url)scopedDiagnostic.url.host='direct-witness-held';
                // Independent original source operator/URL split, not a
                // boundary inferred from the candidate or its combined row.

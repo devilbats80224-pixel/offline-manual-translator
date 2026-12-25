@@ -15,7 +15,7 @@ test('branch-only supplemental host proof cannot run on main/PR or deploy/upload
  assert.match(required,/pull_request:\n  push:\n    branches: \[main\]/);
 });
 test('exact source graph, four ancestors, fixed manifest and locked package',()=>{
- for(const f of ['fetch-depth: 9','HEAD^)" = a75afb1511b14016635b2d20a1104ac8efe26675','HEAD^^)" = 05556e27c26245a83117b5a7a447c1eb2706d31e','HEAD^^^)" = 3c7daad67fdcfcd098ed1c54217fb69c43e2b713','HEAD^^^^)" = 92ed382d95f329908a6e520536dafe04968b92a3','HEAD^^^^^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd','HEAD^^^^^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0','HEAD^^^^^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda','HEAD^^^^^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e','a252395be2311fc6db1b13d94f171f374452a8c9606e3f0255c13a695c61a440','6716439664290cd205ae47d219b0c349fd14972f','18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','npm ci --ignore-scripts','ensure-ubuntu-zh-tw-font.sh','npm run build -- --lite','node scripts/verify-dist.mjs','npx playwright install --with-deps chromium','poppler-utils'])assert.ok(workflow.includes(f),f);
+ for(const f of ['fetch-depth: 10','HEAD^)" = 5e837d1b698b443a5120e1026367790d9cf4ef75','HEAD^^)" = a75afb1511b14016635b2d20a1104ac8efe26675','HEAD^^^)" = 05556e27c26245a83117b5a7a447c1eb2706d31e','HEAD^^^^)" = 3c7daad67fdcfcd098ed1c54217fb69c43e2b713','HEAD^^^^^)" = 92ed382d95f329908a6e520536dafe04968b92a3','HEAD^^^^^^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd','HEAD^^^^^^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0','HEAD^^^^^^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda','HEAD^^^^^^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e','c2b4ba01ee2e1868573fc82f8e9df80866747f46c5e200c3f588ffb08f56f6d7','6716439664290cd205ae47d219b0c349fd14972f','18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','npm ci --ignore-scripts','ensure-ubuntu-zh-tw-font.sh','npm run build -- --lite','node scripts/verify-dist.mjs','npx playwright install --with-deps chromium','poppler-utils'])assert.ok(workflow.includes(f),f);
  assert.match(workflow,/priorSourceAndWorker:\{run:51728765730,job:159912583863/);assert.match(workflow,/unchangedSourceClosure:true/);
  assert.match(workflow,/source intent or worker text proof changed/);assert.match(workflow,/TEL extracted source custody changed/);
  assert.match(required,/node test\/native-trailing-url-worker-fixture.mjs fixed-public-fixtures && node test\/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures/);
@@ -49,4 +49,16 @@ test('diagnostic exact Fo35 only, raw logs stripped, bounded ROI counts and sour
  assert.equal(r.passed,false);assert.equal(r.detail.typed.workerStage,'worker-timeout');assert.equal(r.detail.pixels.length,3);assert.doesNotMatch(JSON.stringify(r),/PRIVATE SENTINEL/);
  const f=safeAuxiliaryReceipt('raw private sentinel\n at file:///private/test/lite-smoke.mjs:441:3\n'+JSON.stringify({linkStage:'pdfjs-rect',raw:'secret'}),'link',1);assert.deepEqual(f,{kind:'link',status:1,frame:{file:'lite-smoke.mjs',line:441,column:3},linkStage:'pdfjs-rect'});
  assert.match(workflow,/shard: \[diagnostic-foam35\]/);assert.match(workflow,/safeAuxiliaryReceipt/);assert.match(workflow,/font setup expected exit0 actual=/);
+});
+
+test('authenticated URL tile recovery remains full/SOP-only; real lite smoke retains its 5MB gate',()=>{
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const build=readFileSync(new URL('../build.mjs',import.meta.url),'utf8');
+ const lite=readFileSync(new URL('./lite-smoke.mjs',import.meta.url),'utf8');
+ assert.ok(layout.includes("if((typeof __LITE__==='undefined'||!__LITE__)&&!scopedDirect&&s.p===2"));
+ assert.equal((app.match(/nativeScopedPreview:!__LITE__/g)||[]).length,2);
+ assert.match(build,/const nativeWorkerBuild=!lite;/);
+ assert.match(lite,/assert\.ok\(\(await stat\(name\)\)\.size<5e6/);
+ assert.match(workflow,/lite-package-bytes=/);
 });

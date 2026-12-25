@@ -23,23 +23,24 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-          # Four exact ancestors: previous physical receipts and reviewed base.
-          fetch-depth: 9
+          # Exact ancestors: previous physical receipts and reviewed base.
+          fetch-depth: 10
       - name: Seal exact reviewed source graph
         id: seal
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = a75afb1511b14016635b2d20a1104ac8efe26675
-          test "$(git rev-parse HEAD^^)" = 05556e27c26245a83117b5a7a447c1eb2706d31e
-          test "$(git rev-parse HEAD^^^)" = 3c7daad67fdcfcd098ed1c54217fb69c43e2b713
-          test "$(git rev-parse HEAD^^^^)" = 92ed382d95f329908a6e520536dafe04968b92a3
-          test "$(git rev-parse HEAD^^^^^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd
-          test "$(git rev-parse HEAD^^^^^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0
-          test "$(git rev-parse HEAD^^^^^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda
-          test "$(git rev-parse HEAD^^^^^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
+          test "$(git rev-parse HEAD^)" = 5e837d1b698b443a5120e1026367790d9cf4ef75
+          test "$(git rev-parse HEAD^^)" = a75afb1511b14016635b2d20a1104ac8efe26675
+          test "$(git rev-parse HEAD^^^)" = 05556e27c26245a83117b5a7a447c1eb2706d31e
+          test "$(git rev-parse HEAD^^^^)" = 3c7daad67fdcfcd098ed1c54217fb69c43e2b713
+          test "$(git rev-parse HEAD^^^^^)" = 92ed382d95f329908a6e520536dafe04968b92a3
+          test "$(git rev-parse HEAD^^^^^^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd
+          test "$(git rev-parse HEAD^^^^^^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0
+          test "$(git rev-parse HEAD^^^^^^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda
+          test "$(git rev-parse HEAD^^^^^^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
           test "$GITHUB_REF" = refs/heads/review/worker-proof-c81b9818
-          git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs|test/worker-proof-host-runner.mjs)$' | sha256sum | grep -q '^a252395be2311fc6db1b13d94f171f374452a8c9606e3f0255c13a695c61a440 '
+          git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs|test/worker-proof-host-runner.mjs)$' | sha256sum | grep -q '^c2b4ba01ee2e1868573fc82f8e9df80866747f46c5e200c3f588ffb08f56f6d7 '
           test "$(sha256sum .github/workflows/verify.yml | cut -d' ' -f1)" = f261f212653b60243039b67b32380739f68400e3669f3b39b0103d10239a42f8
           printf 'head=%s\ntree=%s\nprior-reviewed-source-tree=15ea24eea15c611ce53905996db4e2393f23eb63\n' "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v5
@@ -86,6 +87,7 @@ jobs:
           npm run build -- --lite
           (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
           node scripts/verify-dist.mjs
+          printf 'lite-package-bytes=%s (limit strictly <5000000)\n' "$(wc -c < dist/維修手冊_輕量翻譯.html)" >> "$GITHUB_STEP_SUMMARY"
           printf 'dist-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
           cat dist/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - name: Bind already-passed source and physical worker proof to unchanged exact code
