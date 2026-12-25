@@ -6,6 +6,7 @@ import {readFile,realpath,lstat} from 'node:fs/promises';
 import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {createCanvas} from '@napi-rs/canvas';
+import {verifyRotatedAdjacentGlyphSource} from './rotated-native-adjacent-glyph-fixture.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {rotatedNativeFrame,displayProtectedRect,clipRotatedPaperToProtectedNative,recoverRotatedPaperInkOverhang} from '../src/rotated-native-frame.mjs';
@@ -24,7 +25,8 @@ const bytes=new Uint8Array(await readFile(file));assert.equal(bytes.length,origi
 const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
 const results=[];let negative=0;
 try{
- const d=await task.promise,p=await d.getPage(4);assert.equal(d.numPages,original.pages);assert.equal(p.rotate,90);assert.deepEqual(p.view,[0,0,612,792]);
+ const d=await task.promise;console.log(JSON.stringify({rotatedAdjacentGlyphSource:await verifyRotatedAdjacentGlyphSource(d,OPS)}));
+ const p=await d.getPage(4);assert.equal(d.numPages,original.pages);assert.equal(p.rotate,90);assert.deepEqual(p.view,[0,0,612,792]);
  const items=(await p.getTextContent()).items,viewport=p.getViewport({scale:2.7}),list=await p.getOperatorList(),{section}=await extractNativePdfPageText({pg:p,raw:{items},view:viewport,p:4,OPS});
  const annotations=await p.getAnnotations({intent:'any'}),blockers=[...rasterBounds(list,OPS),...annotations.map(a=>a.rect)].map(q=>displayProtectedRect(q,viewport));assert.ok(blockers.every(Boolean));
  const width=Math.ceil(viewport.width),height=Math.ceil(viewport.height),canvas=createCanvas(width,height);

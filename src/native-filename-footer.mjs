@@ -1,0 +1,68 @@
+// Exact reviewed public filename/footer occurrences; source hashes only.
+// A syntactically similar filename or a bare digest is not literal authority.
+import catalog from './native-filename-footer-catalog.json' with {type:'json'};
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&own(a,'length')===n&&Reflect.ownKeys(a).length===n+1&&Array.from({length:n},(_,i)=>own(a,String(i))!==undefined).every(Boolean);
+const finite=v=>typeof v==='number'&&Number.isFinite(v);
+const byPage=new Map();
+for(const record of catalog){
+ const key=record.edition+':'+record.page+':'+record.index;
+ if(byPage.has(key))throw Error('duplicate native filename footer');
+ byPage.set(key,Object.freeze({...record}));
+}
+// Candidate source identity only, used also by the independent actual QA
+// observer which must additionally reproduce its own native witness.
+export function publicFilenameFooterSource(source,context={}){
+ try{
+  if(typeof source!=='string'||source.length>128||/[^\x20-\x7e]/u.test(source))return null;
+  const documentDigest=own(context,'documentDigest'),sourcePage=own(context,'sourcePage'),sourceOrdinal=own(context,'sourceOrdinal'),nativePageLines=own(context,'nativePageLines');
+  if(!Number.isSafeInteger(sourcePage)||!Number.isSafeInteger(sourceOrdinal)||typeof documentDigest!=='string')return null;
+  const r=byPage.get(documentDigest+':'+sourcePage+':'+sourceOrdinal);
+  if(!r||sha(source)!==r.sourceSHA)return null;
+  // These two exact printed filename+page variants have a separately
+  // witnessed original integer. Ordinary filename shape is unchanged.
+  if(Object.hasOwn(r,'trailingPrintedPage')){
+   const m=source.match(/^.+\.docx ([1-9][0-9]{0,3})$/u);if(!m||m[1]!==r.trailingPrintedPage)return null;
+  }else if(!/^.+\.(?:docx?|pdf|pptx?|xlsx?)$/iu.test(source))return null;
+  if(r.count>1500||!dense(nativePageLines,r.count))return null;
+  const lines=Array.from({length:r.count},(_,i)=>own(nativePageLines,String(i)));
+  if(lines.some(v=>typeof v!=='string'||v.length>20000)||lines.reduce((n,v)=>n+v.length,0)>60000||lines[sourceOrdinal]!==source||lines.filter(v=>v===source).length!==1||
+     sha(lines[sourceOrdinal-1])!==r.prevSHA||sha(lines[sourceOrdinal+1])!==r.nextSHA||sha(JSON.stringify(lines))!==r.pageLinesSHA)return null;
+  return r;
+ }catch{return null;}
+}
+function nativeGraph(context,r){
+ const units=own(context,'nativePageUnits'),lines=own(context,'nativePageLines'),view=own(context,'nativePageView');
+ if(!view||!dense(units,r.count)||own(context,'nativePageRotation')!==0||own(view,'rotation')!==0)return null;
+ const items=(v,n)=>dense(v,n)?Array.from({length:n},(_,i)=>own(v,String(i))):null;
+ const bounds=items(own(view,'viewBox'),4),transform=items(own(view,'transform'),6);
+ const numbers=['userUnit','scale','rotation','offsetX','offsetY','width','height'].map(k=>own(view,k));
+ if(!bounds?.every(finite)||!transform?.every(finite)||!numbers.every(finite)||bounds[2]<=bounds[0]||bounds[3]<=bounds[1]||numbers[0]<=0||numbers[1]!==1||numbers[5]<=0||numbers[6]<=0)return null;
+ const rows=[];
+ for(let i=0;i<r.count;i++){
+  const u=own(units,String(i)),text=own(u,'text'),orig=own(u,'orig'),boxes=own(u,'boxes'),n=own(boxes,'length');
+  if(text!==own(lines,String(i))||orig!==text||!Number.isSafeInteger(n)||n<1||n>20||!dense(boxes,n))return null;
+  const pieces=[];
+  for(let j=0;j<n;j++){
+   const b=own(boxes,String(j)),q=['x','y','w','h'].map(k=>own(b,k)),noOverlay=own(b,'noOverlay');
+   if(!q.every(finite)||q[2]<0||q[3]<=0||Object.hasOwn(b,'noOverlay')&&typeof noOverlay!=='boolean')return null;
+   pieces.push([...q,noOverlay===true]);
+  }
+  rows.push([text,orig,pieces]);
+ }
+ const selected=rows[r.index][2];if(selected.length!==1||selected[0][4])return null;
+ const [x,y,w,h]=selected[0];if(w<=0||y<bounds[1]||y+h>bounds[1]+(bounds[3]-bounds[1])*.10)return null;
+ if(rows.some((u,i)=>i!==r.index&&u[2].some(([a,b,c,d])=>Math.min(a+c,x+w)>Math.max(a,x)&&Math.min(b+d,y+h)>Math.max(b,y))))return null;
+ const projection=[bounds,...numbers.slice(0,5),transform,...numbers.slice(5),rows];
+ return {selected,projection};
+}
+// Live product native group: full viewport/ordered source+geometry, exact
+// selected bottom-band box and no other intersecting source. No paint or
+// learning authority; every caller rechecks before its own commit.
+export function verifiedPublicFilenameFooterLiteral(source,context={}){
+ try{
+  const r=publicFilenameFooterSource(source,context);if(!r)return false;
+  const graph=nativeGraph(context,r);return !!graph&&sha(JSON.stringify(graph.selected))===r.boxSHA&&sha(JSON.stringify(graph.projection))===r.nativeGraphSHA;
+ }catch{return false;}
+}

@@ -1,7 +1,7 @@
 // PDF Td moves the text-line matrix, not the current advanced glyph cursor.
 // Reconstruct only the observed bounded text-state dialect. Unknown state
 // operations fail closed; source matrix tolerance is unchanged.
-function nativeLineMatrix(fn,args,ops,index,upright=false){
+export function nativeLineMatrix(fn,args,ops,index,upright=false){
  let start=index-1;
  while(start>=0&&fn[start]!==ops.beginText&&index-start<=256)start--;
  if(start<0||fn[start]!==ops.beginText)return null;
@@ -53,6 +53,16 @@ function nativeLineMatrix(fn,args,ops,index,upright=false){
 export function rotatedNativeFrame(source,items,list,ops,viewport,rotation){
  return nativeTextFrame(source,items,list,ops,viewport,rotation,false);
 }
+// Separate candidate only: the caller must render and prove the preceding
+// glyph's actual ink is disjoint before the ordinary selected-only omission.
+const adjacentBindings=new WeakMap();
+export function rotatedNativeAdjacentGlyphCandidate(source,items,list,ops,viewport,rotation){
+ const snapshot=adjacentOperatorSnapshot(list);
+ if(!snapshot)return null;
+ const frame=nativeTextFrame(source,items,snapshot.list,ops,viewport,rotation,false,85,true);
+ if(!frame)return null;
+ adjacentBindings.set(frame,snapshot.seal);return frame;
+}
 export function uprightNativeFrame(source,items,list,ops,viewport){
  return nativeTextFrame(source,items,list,ops,viewport,0,true);
 }
@@ -62,7 +72,7 @@ export function uprightNativeFrame(source,items,list,ops,viewport){
 export function uprightContextualNativeFrame(source,items,list,ops,viewport){
  return nativeTextFrame(source,items,list,ops,viewport,0,true,240);
 }
-function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSource=85){
+function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSource=85,allowAdjacent=false){
  if(!(upright?rotation===0:[90,180,270].includes(rotation))||typeof source!=='string'||!source||source.length>maxSource)return null;
  const found=items.filter(x=>x.str?.trim()===source&&x.dir==='ltr');
  if(found.length!==1)return null;
@@ -94,19 +104,42 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
  // beside one standalone showText. No state admissibility can hide it.
  const between=new Set([ops.showText,ops.setCharSpacing,ops.setWordSpacing,ops.moveText].filter(Number.isInteger));
  const glyphText=n=>Array.isArray(args[n]?.[0])?args[n][0].map(v=>v?.unicode??'').join(''):null;
- let rawMatches=0;
+ let rawMatches=0,alias=null;
  for(let n=1;n<fn.length-1;n++){
   if(fn[n]!==ops.showText)continue;
-  const parts=[];
+  const parts=[],members=[];
   for(let j=n;j<Math.min(fn.length-1,n+13);j++){
    if(!between.has(fn[j]))break;
    if(fn[j]!==ops.showText)continue;
    const text=glyphText(j);if(text===null)break;
-   parts.push(text);if(parts.length>3)break;
-   if(parts.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source))rawMatches++;
+   parts.push(text);members.push(j);if(parts.length>3)break;
+   if(parts.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source)){rawMatches++;alias=members.slice();}
+
   }
  }
- if(selected&&rawMatches!==0)return null;
+ let adjacentGlyph;
+ if(selected&&rawMatches!==0){
+  // A Unicode-empty glyph is not whitespace. The only candidate exception
+  // is the same exact direct owner with a preceding individually reset
+  // glyph on a different display line. Never omit that predecessor.
+  if(!allowAdjacent||upright||selected.legacy||source.length<2||rawMatches!==1||
+     alias?.length!==2||alias[1]!==selected.n||fn[selected.n-1]!==ops.moveText||
+     !resets.has(fn[alias[0]-1])||alias[0]>=selected.n-1||
+     !fn.slice(alias[0]+1,selected.n-1).every((v,j)=>
+       (v===ops.setCharSpacing||v===ops.setWordSpacing)&&Array.isArray(args[alias[0]+1+j])&&
+       args[alias[0]+1+j].length===1&&Number.isFinite(args[alias[0]+1+j][0])))return null;
+  const prev=args[alias[0]]?.[0],glyph=Array.isArray(prev)&&prev.length===1?prev[0]:null;
+  if(!glyph||typeof glyph.unicode!=='string'||glyph.unicode.trim()!==''||
+     typeof glyph.fontChar!=='string'||!glyph.fontChar.trim()||glyph.isSpace!==false||glyph.isInFont!==false||glyph.isRotated!==false||glyph.accent||
+     !Number.isFinite(glyph.width)||glyph.width<=0)return null;
+  const prior=nativeLineMatrix(fn,args,ops,alias[0],false),current=nativeLineMatrix(fn,args,ops,selected.n,false);
+  if(!prior||!current||prior.fontSize!==current.fontSize||
+     prior.matrix.slice(0,4).some((v,i)=>Math.abs(v-current.matrix[i])>=.05))return null;
+  const priorPoint=viewport.convertToViewportPoint?.(...prior.matrix.slice(4));
+  if(priorPoint?.length!==2||!priorPoint.every(Number.isFinite)||y-priorPoint[1]<-yw)return null;
+  adjacentGlyph=alias[0];
+ }
+ if(allowAdjacent&&adjacentGlyph===undefined)return null;
  // The actual paint stage removes every member together and proves the entire
  // source rectangle became blank while all outside pixels stayed unchanged.
  if(!selected&&!indices.length){
@@ -142,7 +175,89 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
  const rect=[Math.floor(x),Math.floor(y+yw),Math.ceil(x+width*viewport.scale),Math.ceil(y-yw*.22)];
  const [L,T,R,B]=rect;
  if(L<0||T<0||R>viewport.width||B>viewport.height||R-L<8||B-T<10)return null;
- return {only:selected.n,...(selected.group?{group:selected.group}:{}),rect,displayHeight:-yw,stampOrigin:viewport.convertToPdfPoint(L,B),...(!selected.legacy?{stateBound:true}:{})};
+ return {only:selected.n,...(selected.group?{group:selected.group}:{}),rect,displayHeight:-yw,stampOrigin:viewport.convertToPdfPoint(L,B),...(!selected.legacy?{stateBound:true}:{}),...(adjacentGlyph===undefined?{}:{adjacentGlyph})};
+}
+
+
+// This is a counterfactual witness, not paint authority. Require a real
+// visible predecessor change on opaque paper, wholly beyond even the already
+// bounded glyph fringe. Its pixels never enter the selected stamp.
+// Seal the complete bounded operator graph, including paint/clip/graphics
+// state inherited before BT and any following draw operations. A scoped
+// counterfactual must differ only in its filter, not another graph. Unknown
+// or oversized source state stays held. The seal is never a log payload.
+function adjacentOperatorSnapshot(list){
+ try{
+  // Copy own data descriptors before any source geometry reads. In
+  // particular Array.from/map would invoke an accessor in a nested array.
+  const own=(v,k)=>{const q=Object.getOwnPropertyDescriptor(v,k);if(!q||!Object.hasOwn(q,'value'))throw Error('state-data');return q.value;};
+  if(!list||(Object.getPrototypeOf(list)!==Object.prototype&&Object.getPrototypeOf(list)!==null))return null;
+  const fn=own(list,'fnArray'),args=own(list,'argsArray');
+  if(!Array.isArray(fn)||!Array.isArray(args)||own(fn,'length')>30000||own(fn,'length')!==own(args,'length'))return null;
+  let nodes=0,chars=0;
+  const typed=[Float32Array,Float64Array,Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array];
+  const typedLength=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get;
+  const copy=(v,d=0)=>{
+   if(++nodes>65536||d>8)throw Error('state-cap');
+   if(v===undefined)return [v,['undefined']];
+   if(v===null||typeof v==='boolean')return [v,v];
+   if(typeof v==='string'){chars+=v.length;if(chars>262144)throw Error('state-cap');return [v,v];}
+   if(typeof v==='number'&&Number.isFinite(v))return [v,Object.is(v,-0)?['negative-zero']:v];
+   if(Array.isArray(v)){
+    const n=own(v,'length');
+    if(Object.getPrototypeOf(v)!==Array.prototype||!Number.isSafeInteger(n)||n<0||n>65536||Reflect.ownKeys(v).length!==n+1)throw Error('state-array');
+    const values=[],encoded=[];
+    for(let i=0;i<n;i++){const [x,c]=copy(own(v,String(i)),d+1);values.push(x);encoded.push(c);}
+    return [values,['array',encoded]];
+   }
+   if(ArrayBuffer.isView(v)){
+    const type=typed.find(T=>Object.getPrototypeOf(v)===T.prototype);
+    if(!type)throw Error('state-type');
+    const n=typedLength.call(v);
+    if(n>65536||Reflect.ownKeys(v).length!==n)throw Error('state-cap');
+    const values=[],encoded=[];
+    for(let i=0;i<n;i++){const [x,c]=copy(own(v,String(i)),d+1);values.push(x);encoded.push(c);}
+    return [new type(values),[type.name,encoded]];
+   }
+   if(typeof v==='object'&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null)){
+    const keys=Reflect.ownKeys(v);
+    if(keys.some(k=>typeof k!=='string'))throw Error('state-object');
+    const values=Object.create(null),encoded=[];
+    for(const k of keys.sort()){
+     chars+=k.length;if(chars>262144)throw Error('state-cap');
+     const q=Object.getOwnPropertyDescriptor(v,k);if(!q?.enumerable||!Object.hasOwn(q,'value'))throw Error('state-object');
+     const [x,c]=copy(q.value,d+1);values[k]=x;encoded.push([k,c]);
+    }
+    return [values,['object',encoded]];
+   }
+   throw Error('state-type');
+  };
+  const [f,fc]=copy(fn),[a,ac]=copy(args);
+  if(!Array.isArray(f)||!Array.isArray(a)||f.length!==a.length||f.length>30000||!f.every(Number.isSafeInteger))return null;
+  return {list:{fnArray:f,argsArray:a},seal:JSON.stringify([fc,ac])};
+ }catch{return null;}
+}
+export function sameRotatedAdjacentGlyph(frame,first,second,ops){
+ const sealed=adjacentBindings.get(frame);
+ return !!sealed&&adjacentOperatorSnapshot(first)?.seal===sealed&&adjacentOperatorSnapshot(second)?.seal===sealed;
+}
+export function rotatedPredecessorInkWitness(before,without,width,frame,scale){
+ if(frame?.stateBound!==true||frame.group!==undefined||!Number.isSafeInteger(frame.adjacentGlyph)||frame.adjacentGlyph<0||!Number.isSafeInteger(frame.only)||frame.adjacentGlyph>=frame.only||
+    !Number.isFinite(scale)||scale<1||!Number.isSafeInteger(width)||width<1||
+    !(before instanceof Uint8Array||before instanceof Uint8ClampedArray)||
+    !(without instanceof Uint8Array||without instanceof Uint8ClampedArray)||
+    before.length!==without.length||before.length%(width*4)!==0||!validPixelRect(frame.rect))return 'unproved';
+ const [L,T,R,B]=frame.rect,halo=Math.min(2,Math.floor(scale));
+ if(L<0||T<0||R>width||B>before.length/(width*4))return 'unproved';
+ let visible=false;
+ for(let k=0;k<before.length;k+=4){
+  if(before[k]===without[k]&&before[k+1]===without[k+1]&&before[k+2]===without[k+2]&&before[k+3]===without[k+3])continue;
+  const x=k/4%width,y=Math.floor(k/4/width);
+  if(x>=L-halo&&x<R+halo&&y>=T-halo&&y<B+halo)return 'overlap';
+  if(before[k+3]!==255||without[k]!==255||without[k+1]!==255||without[k+2]!==255||without[k+3]!==255)return 'unproved';
+  visible=true;
+ }
+ return visible?'verified':'unproved';
 }
 
 export function splitNativeFromWhitePage(before,clean,width,rect,{blackInk=false}={}){

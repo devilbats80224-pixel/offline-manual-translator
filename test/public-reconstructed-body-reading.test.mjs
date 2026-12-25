@@ -1,8 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 test('only exact source-only group metadata, no full source text, no authority or inferred painting',async()=>{
- assert.equal(publicReconstructedBodyPages.length,31);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),54);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),47);
+ assert.equal(publicReconstructedBodyPages.length,43);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),109);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),77);
  for(const g of catalog){assert.ok(Object.isFrozen(g));assert.match(g.rawSHA,/^[a-f0-9]{64}$/);assert.match(g.nativeSHA,/^[a-f0-9]{64}$/);
   for(const x of g.members){assert.equal(Object.hasOwn(x,'source'),false);assert.match(x.sourceSHA,/^[a-f0-9]{64}$/);if(x.slices)assert.ok(x.slices.every(([i,k,n])=>x.indices.includes(i)&&k>=0&&n>0));}
  }
@@ -139,4 +140,46 @@ test('nine independently reviewed TEL Lithius mixed-prose singleton members reta
  for(const g of entries){assert.deepEqual(g.affected,g.members.map(m=>({index:m.index,sourceSHA:m.sourceSHA})));assert.deepEqual(g.primaryGroups,g.members.map((m,member)=>({member,rows:[{...m,literal:false}],joiners:[]})));
   for(const m of g.members){assert.equal(hash(m.target),m.targetSHA);assert.equal(Object.hasOwn(m,'source'),false);}
  }
+});
+
+test('explicit grouped source-only partitions bind disjoint complete native clauses, never primary or overlapped rows',async()=>{
+ const H=x=>createHash('sha256').update(x).digest('hex'),source=new Uint8Array([4,5,6]),edition=H(source);
+ const labels=['Source first','Source second','Retained legacy','Next first','Next second','Unrelated'];
+ const raw={items:labels.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,20,100-i*12],width:70,height:10,hasEOL:true}))};
+ const section={p:1,view:{rotation:0},units:labels.map((text,i)=>({text,orig:text,boxes:[{x:20,y:100-i*12,w:70,h:10}]}))};
+ const hashes=section.units.map(u=>H(u.text)),targetA='第一組完整閱讀',targetB='第二組完整閱讀';
+ const g={edition,pageCount:1,page:1,rotation:0,rawCount:raw.items.length,rawSHA:H(JSON.stringify(raw.items.map(x=>[x.str,x.dir,x.transform,x.width,x.height,x.hasEOL]))),
+  nativeSHA:H(JSON.stringify([1,0,section.units.map(x=>[x.text,x.orig,x.boxes.map(b=>[b.x,b.y,b.w,b.h,false])])])),
+  affected:[0,1,3,4].map(index=>({index,sourceSHA:hashes[index]})),nativeGroups:true,
+  members:[{nativeIndices:[0,1],sourceSHA:H(labels.slice(0,2).join(' ')),targetSHA:H(targetA),target:targetA},
+  {index:2,sourceSHA:hashes[2],targetSHA:null,retainTargetSHA:H('既有閱讀')},
+  {nativeIndices:[3,4],sourceSHA:H(labels.slice(3,5).join(' ')),targetSHA:H(targetB),target:targetB}]};
+ const code=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import catalog .*;$/mu,'').replace(/export /gu,'');
+ const api=entry=>new Function('catalog',code+';return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups};')([entry]);
+ const args={source,edition,pageCount:1,raw,section,sections:[section]};
+ const live=api(structuredClone(g)),token=await live.preparePublicReconstructedBodyReading(args),proof=live.readPublicReconstructedBodyReading(token);
+ assert.ok(proof);assert.equal(proof.readings.length,3);assert.equal(proof.affected,4);assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
+ assert.deepEqual(proof.readings.map(r=>r.targetSHA),[H(targetA),null,H(targetB)]);assert.equal(live.readPublicReconstructedPrimaryGroups(proof,{edition,section,sections:args.sections}),null);
+ const bad=[
+  q=>q.members[2].nativeIndices=[1,2],q=>q.members[2].nativeIndices=[3,3],q=>q.members[2].nativeIndices=[4,3],
+  q=>q.members[2].nativeIndices=[3,5],q=>q.members[2].nativeIndices=[3],q=>q.affected.pop(),
+  q=>q.affected.push({index:5,sourceSHA:hashes[5]}),q=>q.affected.splice(2,0,{index:2,sourceSHA:hashes[2]}),
+  q=>q.affected[2]=q.affected[1],q=>q.members.reverse(),q=>q.members[2].sourceSHA=hashes[3],
+  q=>q.members[2].target+='x',q=>q.members[1].index=1,q=>q.members[1].retainTargetSHA=undefined,
+  q=>q.primaryGroups=[],q=>q.nativeGroups=false,q=>q.members[0].index=0,q=>q.members[2].indices=[3,4],
+ ];
+ for(const [i,mutate] of bad.entries()){const altered=structuredClone(g);mutate(altered);assert.equal(await api(altered).preparePublicReconstructedBodyReading(args),null,'partition mutation '+i);}
+ section.units[4].boxes[0].x+=.001;assert.equal(live.readPublicReconstructedBodyReading(token),null);assert.equal(await live.preparePublicReconstructedBodyReading(args),null);
+});
+
+test('Cornell exact previously held groups preserve source-only role and all-or-none atomic membership',async()=>{
+ const locators=(await import('./cornell-held20-source-locators.json',{with:{type:'json'}})).default;
+ const entries=catalog.filter(g=>g.edition===locators.edition);
+ assert.equal(entries.length,8);assert.equal(entries.reduce((n,g)=>n+g.members.length,0),16);assert.equal(entries.reduce((n,g)=>n+g.affected.length,0),20);
+ for(const p of locators.pages){const g=entries.find(g=>g.page===p.page);assert.ok(g.nativeGroups&&!Object.hasOwn(g,'primaryGroups'));
+  assert.equal(g.rawSHA,p.rawSHA);assert.equal(g.nativeSHA,p.nativeSHA);
+  assert.deepEqual(g.members.map(m=>[m.sourceSHA,m.targetSHA,m.nativeIndices??[m.index]]),p.members.map(m=>[m.sourceSHA,m.joinedCandidateTargetSHA,m.rows.map(r=>r.index)]));
+  assert.deepEqual(g.affected,p.members.flatMap(m=>m.rows.map(({index,sourceSHA})=>({index,sourceSHA}))));
+ }
+ assert.equal(entries.some(g=>g.page===2||g.page===3||g.page===8),false);
 });

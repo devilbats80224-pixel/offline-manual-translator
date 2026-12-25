@@ -1,5 +1,5 @@
 // This module supplies proof inputs only, never an overlay or an authorization.
-import {uprightNativeFrame,uprightContextualNativeFrame,rotatedNativeFrame} from './rotated-native-frame.mjs';
+import {uprightNativeFrame,uprightContextualNativeFrame,rotatedNativeFrame,nativeLineMatrix} from './rotated-native-frame.mjs';
 import {numberUnitConflict,printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 const exact=(a,b,tolerance=.12)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tolerance;
 const rgb=x=>typeof x==='string'&&/^#[\da-f]{6}$/iu.test(x);
@@ -26,6 +26,65 @@ export function sourceInkFont(list,indices,ops){
  }
  return found.length===wanted.size&&found.every(v=>v.ink===found[0].ink&&v.font===found[0].font)?found[0]:null;
 }
+// Source geometry only: PDF.js may merge differently colored raw text
+// shows into a single native item. Recover a terminal printed URL split
+// only from the observed, independently positioned two-show dialect.
+// Advance bounds are NOT ink bounds; callers still need selected-show
+// omission, protected pixels, annotation and final output proof.
+export function uprightTrailingUrlSourcePlan({source,target,items,list,ops,rotation,annotations}={}){
+ if(rotation!==0||!Array.isArray(annotations)||annotations.length||typeof source!=='string'||typeof target!=='string'||source.length>240||!Array.isArray(items)||!list||!ops)return null;
+ const url=source.match(/https?:\/\/[a-z0-9.-]+(?:[:/?#][^\s<>"'，。：；!?]*)?$/iu)?.[0];
+ if(!url||!source.endsWith(url)||source.split(url).length!==2||target.split(url).length!==2||!target.endsWith(url))return null;
+ const lead=source.slice(0,-url.length),prefixTarget=target.slice(0,-url.length).trimEnd();
+ if(!/\S $/u.test(lead)||!lead.trim()||/https?:\/\//iu.test(lead)||/https?:\/\//iu.test(prefixTarget)||!/[\p{Script=Han}]/u.test(prefixTarget))return null;
+ const exact=items.filter(x=>x.str===source);
+ if(exact.length!==1||exact[0].dir!=='ltr')return null;
+ const item=exact[0],t=item.transform;
+ if(t?.length!==6||!Array.from(t).every(Number.isFinite)||t[0]<=0||t[3]<=0||Math.abs(t[1])>.01||Math.abs(t[2])>.01||!Number.isFinite(item.width)||item.width<=0||!Number.isFinite(item.height)||item.height<8)return null;
+ const {fnArray:fn,argsArray:args}=list;
+ if(!Array.isArray(fn)||!Array.isArray(args)||fn.length!==args.length)return null;
+ const text=n=>fn[n]===ops.showText&&Array.isArray(args[n]?.[0])?args[n][0].map(v=>v?.unicode??'').join(''):null;
+ const matches=(q)=>fn.flatMap((_,i)=>text(i)===q?[i]:[]);
+ const first=matches(lead),last=matches(url);
+ if(first.length!==1||last.length!==1||matches(source).length)return null;
+ const a=first[0],b=last[0],pattern=[ops.setFillRGBColor,ops.setLeadingMoveText,ops.setCharSpacing,ops.setWordSpacing,ops.showText];
+ if(pattern.some(v=>!Number.isInteger(v))||a<4||b!==a+5||fn[a-2]!==ops.setCharSpacing||fn[a-1]!==ops.setWordSpacing||!pattern.every((v,i)=>fn[b-4+i]===v)||fn[b+1]!==ops.endText)return null;
+ const prefixStyle=sourceInkFont(list,[a],ops),urlStyle=sourceInkFont(list,[b],ops);
+ const prefixInk=prefixStyle?.ink,urlInk=urlStyle?.ink;
+ if(prefixInk!=='#000000'||urlInk!=='#0070c0'||prefixStyle.font!==urlStyle.font)return null;
+ const A=nativeLineMatrix(fn,args,ops,a,true),B=nativeLineMatrix(fn,args,ops,b,true);
+ const m=A?.matrix,n=B?.matrix,size=A?.fontSize;
+ if(!m||!n||!Number.isFinite(size)||size!==B.fontSize||size<=0||m[0]<=0||m[3]<=0||Math.abs(m[1])>.01||Math.abs(m[2])>.01||
+   m.slice(0,4).some((v,i)=>Math.abs(v-n[i])>.001)||Math.abs(m[5]-n[5])>.01||
+   t.some((v,i)=>Math.abs(v-(i<4?m[i]*size:m[i]))>=.05))return null;
+ const td=args[b-3];if(!Array.isArray(td)||td.length!==2||!Number.isFinite(td[0])||td[0]<=0||td[1]!==0)return null;
+ const metric=(index)=>{
+  const char=args[index-2]?.[0],word=args[index-1]?.[0];if(!Number.isFinite(char)||!Number.isFinite(word))return null;
+  let pos=0,end=0;
+  for(const glyph of args[index][0]){
+   if(typeof glyph==='number'){if(!Number.isFinite(glyph))return null;pos-=glyph*size/1000;continue;}
+   if(!glyph||typeof glyph.unicode!=='string'||!glyph.unicode||!Number.isFinite(glyph.width)||glyph.width<0)return null;
+   const width=glyph.width*size/1000;
+   if(/\S/u.test(glyph.unicode))end=Math.max(end,pos+width);
+   pos+=width+char+(glyph.isSpace===true?word:0);
+  }
+  return Number.isFinite(pos)&&end>0?{end,pos}:null;
+ };
+ const p=metric(a),q=metric(b);if(!p||!q)return null;
+ const terminal=args[a][0].filter(v=>typeof v!=='number').at(-1);
+ if(terminal?.unicode!==' '||terminal.isSpace!==true||terminal.width<=0||terminal.width>1000)return null;
+ const urlX=n[4],prefixEnd=m[4]+m[0]*p.end,gap=urlX-prefixEnd,urlEnd=urlX+n[0]*q.end;
+ // Separate a terminal space from the actual nonspace advance; actual
+ // painted ink may overhang and must be checked by a future pixel proof.
+ // The reset must follow the complete prefix advance, not move to a
+ // distant column. One literal terminal space is at most one em, and
+ // the 0.1pt arithmetic tolerance covers the observed PDF.js float/TJ
+ // reconstruction (the original actual 3.49–3.71pt gaps are unchanged).
+ const advanced=m[4]+m[0]*p.pos,em=m[0]*size;
+ if(gap<1.1||gap>em||Math.abs(urlX-advanced)>.1||prefixEnd-m[4]<20||Math.abs(urlEnd-(t[4]+item.width))>.15)return null;
+ return Object.freeze({prefixOperator:a,urlOperator:b,prefixTarget,url,prefixInk,urlInk,prefixX:m[4],prefixEnd,urlX,urlEnd,baseline:m[5],gap,sourceOnly:true,paintAuthority:false});
+}
+
 // Bind printed numeric tokens, alphanumeric part/model codes and engineering
 // measurements exactly (not converted values). Chinese may sit around them.
 export function artworkLiteralsMatch(source,target){

@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {renderText,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {findScopedCorrection,fileCorrectionScope} from '../src/translation-memory.mjs';
+import {translationIssues} from '../src/translation-quality.mjs';
+import {revalidatePrintedIdentityCandidate,revalidateReviewedPdfPage,reviewedMemoryOverridePresent,reviewedMemoryShouldRefresh} from '../src/reviewed-memory-revalidation.mjs';
+
+// Synthetic repeated product role, independent of a private manual or TM.
+const source='Figure below shows how much more deposition the Foamtec International MiraWIPE™ can remove from a critical surface compared to the standard fab wiper, making the MiraWIPE™ FINAL IPA WIPE PROCEDURE the most CRITICAL STEP of the PM procedure.';
+const context={maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false};
+const terms=()=>parseGlossary(defaultTerms('fab'));
+const mark=s=>(s.match(/MiraWIPE™/gu)??[]).length;
+test('stale exact TM reading yields to the current independent complete role without inference or learning authority',async()=>{
+ const canonical=await renderText(source,terms(),()=>assert.fail('no inference'),context);
+ const prior=canonical.text.replace(/MiraWIPE™(?=[^M]*$)/u,'');
+ assert.equal(mark(source),2);assert.equal(mark(prior),1);
+ assert.deepEqual(translationIssues(source,prior,true),['mirawipe-material-role','changed-trademark']);
+ const next=await revalidatePrintedIdentityCandidate({source,prior,terms:terms(),profile:'fab',context,current:()=>true});
+ assert.equal(next.prior,prior);assert.equal(next.draft.text,canonical.text);
+ assert.equal(mark(next.draft.text),2);assert.deepEqual(translationIssues(source,next.draft.text,true),[]);
+ const incomplete=canonical.text.replace(/MiraWIPE™ 高纖無塵布(?=[^M]*$)/u,'MiraWIPE™');
+ assert.deepEqual(translationIssues(source,incomplete,true),['mirawipe-material-role']);
+ assert.equal(reviewedMemoryShouldRefresh(next,source,incomplete),true);assert.equal(reviewedMemoryShouldRefresh(next,source,canonical.text),false);
+ const more=await revalidatePrintedIdentityCandidate({source,prior:incomplete,terms:terms(),profile:'fab',context,current:()=>true});assert.equal(more.draft.text,canonical.text);
+ assert.equal(next.draft.verifiedProcedure,true);assert.equal(next.draft.review,false);assert.equal(next.draft.pageBoundRecovery,true);
+ assert.equal(await revalidatePrintedIdentityCandidate({source,prior:canonical.text,terms:terms(),profile:'fab',context,current:()=>true}),null);
+});
+test('unsupported source or role, absent independent proof, and live drift never promote stale TM',async()=>{
+ const canonical=await renderText(source,terms(),()=>assert.fail('no inference'),context);
+ const prior=canonical.text.replace(/MiraWIPE™(?=[^M]*$)/u,'');
+ const unsupported=source.replace('most CRITICAL STEP','most RELEVANT STEP');
+ for(const [s,profile] of [[unsupported,'fab'],[source,'unknown']]){
+  const next=await revalidatePrintedIdentityCandidate({source:s,prior,terms:terms(),profile,context,current:()=>true});
+  assert.equal(next.draft.text,prior);assert.equal(next.draft.review,true);assert.equal(next.draft.untranslated,true);assert.equal(next.draft.verifiedProcedure,undefined);
+ }
+ let n=0;await assert.rejects(()=>revalidatePrintedIdentityCandidate({source,prior,terms:terms(),profile:'fab',context,current:()=>++n===1}),/source context changed/u);
+ const foreign=await revalidateReviewedPdfPage({edition:'0'.repeat(64),page:1,units:[{text:source,orig:source}],terms:terms(),profile:'fab',
+  context:{...context,documentDigest:'0'.repeat(64),sourcePage:1,nativePageLines:[source]}});
+ assert.equal(foreign.actions.size,0);assert.equal(foreign.readings.size,0);
+});
+test('fresh, restored, partial and warm consumers use the same current source-bound TM guard; no auto proposal',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.equal([...app.matchAll(/await revalidateReviewedPdfPage\(/gu)].length,4);
+ assert.doesNotMatch(app,/await lookupReviewedPdfPage\(/u);
+ assert.match(app,/const refreshedReviewed=.*reviewedMemory\.actions\.get\(u\)[\s\S]*?reviewedMemoryCurrent:reviewedMemory\.current/u);
+ assert.match(app,/reviewedMemoryShouldRefresh\(refreshedMemory,u.text,restoredRow\.result\[k\]\)[\s\S]*?restoredRow\.result\[k\]=refreshedMemory\.draft\.text/u);
+ assert.match(app,/reviewedMemoryShouldRefresh\(refreshedMemory,u.text,cached\.result\[k\]\)[\s\S]*?revisedResults\[k\]=refreshedMemory\.draft\.text/u);
+ assert.match(app,/reviewedMemoryPage&&drafts\.some\(d=>d\.reviewedMemoryCurrent&&!d\.reviewedMemoryCurrent\(\)\)/u);
+ assert.match(app,/!automaticPage&&!reviewedMemoryPage&&!footerPageDrafts\.length&&lines\.length%3===0/u);
+ assert.equal([...app.matchAll(/sourceCurrent:reviewedMemorySource\(/gu)].length,4);
+ assert.match(app,/if\(receipt\[i\]!==originalReceipt\|\|!reviewedMemory.current\(\)\)[\s\S]*?receipt\[i\]=restoredRow;\s*for\(const commit of stagedPuts\)commit\(\)/u);
+ assert.match(app,/saved\.sourceCurrent\(\)\?saved:null/u);
+ assert.equal([...app.matchAll(/overridden:u=>reviewedMemoryOverride\(j,u\)/gu)].length,4);
+ assert.match(app,/if\(!draft\.reviewedMemoryRefresh&&!a\.sourceInstitutionHeader/u);
+ assert.match(app,/verifiedProcedure===true&&!a\.pageBoundRecovery/u);
+});
+
+test('both named and exact file correction presence block stale reuse even when accepted lookup excludes the raw correction',()=>{
+ const scope='fab:amat-endura-buffer',exact=fileCorrectionScope('fab','1'.repeat(64));
+ const ordinary='Open the chamber for inspection.';
+ const correction={scope:exact,source:ordinary,translation:'開啟腔室以檢查。'};
+ assert.equal(findScopedCorrection([correction],scope,ordinary),null);
+ assert.equal(findScopedCorrection([correction],exact,ordinary),correction.translation);
+ assert.equal(reviewedMemoryOverridePresent([correction],scope,exact,ordinary),true);
+ assert.equal(reviewedMemoryOverridePresent([{...correction,scope}],scope,exact,ordinary),true);
+ const rejected={...correction,translation:'使用牽引工具。'};
+ assert.equal(findScopedCorrection([rejected],exact,ordinary),null);
+ assert.equal(reviewedMemoryOverridePresent([rejected],scope,exact,ordinary),true);
+ assert.equal(reviewedMemoryOverridePresent([{...correction,scope:'fab:amat-endura-transfer'}],scope,exact,ordinary),false);
+ assert.equal(reviewedMemoryOverridePresent([{...correction,source:ordinary+' Additional.'}],scope,exact,ordinary),false);
+ assert.equal(reviewedMemoryOverridePresent([],scope,exact,ordinary),false);
+});

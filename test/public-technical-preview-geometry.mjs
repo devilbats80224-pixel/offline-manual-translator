@@ -29,3 +29,22 @@ export function previewRasterChanges({boxes,width,height,page,compactStart},docu
   }return {changed,exactChanged,removed,added};
  });
 }
+
+// Independently compare all retained pixels within the URL source row and
+// its one-pixel halo except the exact original prefix replacement mask.
+export function protectedUrlExterior({source,candidate,width,height,channels,protectedBox,ownedBox,page},documentLike=globalThis.document){
+ if(source===undefined&&candidate===undefined&&channels===4){
+  const a=documentLike?.getElementById('pdf-compare-before'),b=documentLike?.getElementById('pdf-compare-after'),ds=documentLike?.getElementById('pdf-compare-stage')?.dataset;
+  if(a?.width!==width||b?.width!==width||a.height!==height||b.height!==height||ds?.page!==String(page)||ds.ready!=='true'||ds.imagesReady!=='true'||ds.updating==='true'||documentLike.getElementById('pdf-compare-page')?.value!==String(page))return null;
+  source=a.getContext('2d').getImageData(0,0,width,height).data;candidate=b.getContext('2d').getImageData(0,0,width,height).data;
+ }
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||![3,4].includes(channels)||!ArrayBuffer.isView(source)||!ArrayBuffer.isView(candidate)||source.length!==width*height*channels||candidate.length!==source.length)return null;
+ const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
+ if(!valid(protectedBox)||!valid(ownedBox)||ownedBox[0]!==protectedBox[0]||ownedBox[1]!==protectedBox[1]||ownedBox[3]!==protectedBox[3]||ownedBox[2]>=protectedBox[2])return null;
+ const [l,t,r,b]=protectedBox,[L,T,R,B]=ownedBox;let examined=0,changed=0;
+ for(let y=Math.max(0,t-1);y<Math.min(height,b+1);y++)for(let x=Math.max(0,l-1);x<Math.min(width,r+1);x++){
+  if(x>=L&&x<R&&y>=T&&y<B)continue;examined++;const k=(y*width+x)*channels;
+  for(let j=0;j<channels;j++)if(source[k+j]!==candidate[k+j]){changed++;break;}
+ }
+ return examined>0?{examined,changed}:null;
+}

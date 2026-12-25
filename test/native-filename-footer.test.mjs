@@ -1,0 +1,85 @@
+import {liteCataloguePlugin} from '../scripts/lite-catalog-pack.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';import {readFile} from 'node:fs/promises';import {runInNewContext} from 'node:vm';
+import {boundedSourceSHA256} from '../src/bounded-source-sha.mjs';
+import {publicFilenameFooterSource,verifiedPublicFilenameFooterLiteral} from '../src/native-filename-footer.mjs';
+import catalog from '../src/native-filename-footer-catalog.json' with {type:'json'};
+const H=x=>createHash('sha256').update(x).digest('hex');
+test('bounded synchronous shared source digest equals independent SHA256, no over-cap evaluation',()=>{
+ for(const s of ['','a','°測試®','x'.repeat(55),'x'.repeat(56),'x'.repeat(64),'x'.repeat(65),'中'.repeat(65536)])assert.equal(boundedSourceSHA256(s),H(s));
+ assert.equal(boundedSourceSHA256('x'.repeat(65537)),null);
+});
+test('exact footer catalogue only admits source plus complete context and real native geometry, not filename shape',()=>{
+ assert.equal(catalog.length,68);assert.equal(new Set(catalog.map(r=>r.edition+':'+r.page+':'+r.index)).size,68);
+ for(const r of catalog){
+  for(const key of ['edition','sourceSHA','pageLinesSHA','prevSHA','nextSHA','boxSHA','sourceNativeSHA','sourceGeometrySHA','sourceAnchorSHA','nativeGraphSHA'])assert.match(r[key],/^[a-f0-9]{64}$/u);
+  for(const source of ['Unknown.doc','Chamber PM.docx','read file.docx before use','File.pdf\n','https://host.test/file.pdf']){
+   const context={documentDigest:r.edition,sourcePage:r.page,sourceOrdinal:r.index,nativePageLines:Array(r.count).fill(source)};
+   assert.equal(publicFilenameFooterSource(source,context),null);assert.equal(verifiedPublicFilenameFooterLiteral(source,context),false);
+  }
+ }
+});
+test('footer source and digest dependencies are in both actual native worker versions and semantic recipe',async()=>{
+ const path=x=>readFile(new URL('../'+x,import.meta.url),'utf8'),packager=await path('build.mjs'),first=packager.indexOf('const nativeWorkerFiles='),last=packager.indexOf('const nativePdfWorker=',first);
+ const files=['src/native-filename-footer.mjs','src/native-filename-footer-catalog.json','src/bounded-source-sha.mjs'];
+ for(const opaque of [false,true]){
+  const version=modified=>runInNewContext('(async()=>{'+packager.slice(first,last)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,nativeOpaqueReview:opaque,createHash,readFile:async f=>(await path(f))+(modified===f?'\n// changed':'')});
+  const before=await version(null);for(const f of files)assert.notEqual(await version(f),before,f);
+ }
+ assert.match(packager,/'native-filename-footer','bounded-source-sha','native-filename-footer-lite'/);
+ assert.match(packager,/nativeFilenameFooterPack=await readFile\('src\/native-filename-footer-catalog\.json'/);
+ assert.match(packager,/publicTechnicalPack,publicReconstructedBodyPack,nativeFilenameFooterPack,exactNaerApproved/);
+});
+test('fresh, restore and partial actual app branches preserve original footer without paint/hints and recheck live commit',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/restoreFooterDrafts=sourcePage\.units\.flatMap[\s\S]*?currentFilenameFooter\(j,u,restoredContext,k,restoreTerms\)[\s\S]*?stagedMemory=reviewedMemory\.actions\.size>0\|\|restoreFooterDrafts\.length>0[\s\S]*?if\(restoreFooterUnits\.has\(u\)\)continue;/);
+ assert.match(app,/restoreFooterDrafts\.some\(\(\{current\}\)=>!current\(\)\)[\s\S]*?for\(const \{u,k\} of restoreFooterDrafts\)[\s\S]*?put\(u,null\)/);
+ assert.match(app,/if\(currentFilenameFooter\(j,u,renderContext,s\.units\.indexOf\(u\),terms,correctionSnapshot\)\)[\s\S]*?sourceFilenameFooter:true,sourceFooterCurrent\},remembered:null,builtinText:null,autoHit:null/);
+ assert.match(app,/if\(currentFilenameFooter\(j,u,partialContext,k,terms\)\)\{[\s\S]*?footerCurrent\.push[\s\S]*?revisedResults\[k\]=u\.text;revisedUnresolved\[k\]=false;stagedPuts\.push\(\(\)=>u\.put\(null\)\);continue;/);
+ assert.match(app,/footerCurrent\.some\(check=>!check\(\)\)/);
+ assert.match(app,/!a\.sourceFilenameFooter&&\$\('learning-collect'\)/);
+ assert.match(app,/if\(draft\.sourceFilenameFooter\)\{[\s\S]*?draft\.sourceFooterCurrent\?\.\(\)[\s\S]*?u\.put\(null\)/);
+});
+test('actual Lite resolver excludes full footer data and retains previous no-role behavior',async()=>{
+ const fs=await import('node:fs/promises'),path=await import('node:path'),{build}=await import('esbuild');
+ const packager=await fs.readFile(new URL('../build.mjs',import.meta.url),'utf8'),start=packager.indexOf('const plugins=lite?'),end=packager.indexOf('const syntheticPublic=',start);
+ assert.ok(start>=0&&end>start);
+ const pluginsFor=new Function('lite','path','liteCataloguePlugin',packager.slice(start,end)+'return plugins;');
+ const resolveDir=path.default?.resolve('src')??path.resolve('src');
+ const config={stdin:{contents:"import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';globalThis.testFooterRole=verifiedPublicFilenameFooterLiteral;",resolveDir},bundle:true,write:false,minify:true,platform:'browser',format:'iife',metafile:true};
+ const full=await build({...config,plugins:pluginsFor(false,path.default??path,liteCataloguePlugin)});
+ const lite=await build({...config,plugins:pluginsFor(true,path.default??path,liteCataloguePlugin)});
+ const names=x=>Object.keys(x.metafile.inputs);
+ assert.ok(names(full).some(x=>x.endsWith('/native-filename-footer-catalog.json')||x.endsWith('native-filename-footer-catalog.json')));
+ assert.ok(names(lite).some(x=>x.endsWith('native-filename-footer-lite.mjs')));
+ assert.ok(names(lite).every(x=>!x.endsWith('native-filename-footer-catalog.json')&&!x.endsWith('native-filename-footer.mjs')));
+ const ctx={};runInNewContext(lite.outputFiles[0].text,ctx);assert.equal(ctx.testFooterRole('Known.docx',{}),false);
+});
+test('actual fresh page commit never yields between footer proof and result publication',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('const reviewedMemoryPage=drafts.some'),end=app.indexOf('if(focus)return entry;',start);
+ assert.ok(start>=0&&end>start);
+ const run=new Function('state','return (async()=>{'+`
+  const {drafts,j,s,signal}=state,lines=[],texts=[],hints=[],unresolved=[];
+  let keptOriginal=0,review=false,caution=false;
+  const syntheticPublic=false,speculative=false,automaticPage=false,focus=true,i=0,fullSopOffline=false;
+  const verifiedPublicSource=()=>false;
+  const clearReviewedContextualNative=()=>{},canonicalMiraWipeReading=(source,target)=>target,guardDomainSenseDraft=(source,a)=>a;
+  const proposeNativePaperSafetyLabel=()=>false,exactPrivateSlotsFor=()=>false,recordLearning=()=>{};
+  const $=()=>({checked:false}),setTimeout=f=>{state.yields++;state.live=false;f();};
+  `+app.slice(start,end)+'return entry;})()');
+ const setup=(footer,live=true)=>{
+  const puts=[],units=Array.from({length:4},(_,i)=>({text:'source'+i,put:value=>puts.push([i,value])}));
+  const state={live,yields:0,puts,signal:{aborted:false},s:{p:1,label:'page',units}};
+  state.j={doc:{sections:[state.s]}};
+  state.drafts=units.map((u,i)=>({u,a:{text:u.text,caution:false,review:false,...(footer&&i===1?{sourceFilenameFooter:true,sourceFooterCurrent:()=>state.live}:{})},remembered:null,builtinText:null,autoHit:null}));
+  return state;
+ };
+ const current=setup(true);const entry=await run(current);assert.equal(current.yields,0);assert.equal(current.live,true);assert.equal(current.puts.length,4);assert.equal(entry.result.length,4);
+ const stale=setup(true,false);await assert.rejects(run(stale),/頁尾來源已變更/);assert.equal(stale.puts.length,0);
+ const aborted=setup(true);aborted.signal.aborted=true;await assert.rejects(run(aborted),/頁尾來源已變更/);assert.equal(aborted.puts.length,0);
+ const moved=setup(true);[moved.s.units[1],moved.s.units[2]]=[moved.s.units[2],moved.s.units[1]];await assert.rejects(run(moved),/頁尾來源已變更/);assert.equal(moved.puts.length,0);
+ const combined=setup(true);combined.drafts[2].reviewedMemoryCurrent=()=>combined.live;const combinedEntry=await run(combined);assert.equal(combinedEntry.result.length,4);assert.equal(combined.yields,0);assert.equal(combined.puts.length,4);
+ const staleMemory=setup(true);staleMemory.drafts[2].reviewedMemoryCurrent=()=>false;await assert.rejects(run(staleMemory),/已核對譯文來源已變動/);assert.equal(staleMemory.puts.length,0);
+ const normal=setup(false);await run(normal);assert.equal(normal.yields,1);assert.equal(normal.puts.length,4);
+});

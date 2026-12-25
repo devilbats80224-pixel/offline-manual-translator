@@ -1,3 +1,4 @@
+import {liteCataloguePlugin} from '../scripts/lite-catalog-pack.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import path from 'node:path';
@@ -11,14 +12,14 @@ test('full and lite application source bundles contain only the exact approved N
  const start=recipe.indexOf('const plugins=lite?'),stop=recipe.indexOf('const syntheticPublic=',start);
  assert.ok(start>=0&&stop>start);
  assert.match(await readFile('src/public-synthetic-semantic-config.mjs','utf8'),/publicSyntheticSemanticConfig=null/u);
- const pluginsFor=new Function('lite','path',recipe.slice(start,stop)+'\nreturn plugins;');
+ const pluginsFor=new Function('lite','path','liteCataloguePlugin',recipe.slice(start,stop)+'\nreturn plugins;');
  const options={bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},metafile:true,
   define:{__LITE__:'false',__NATIVE_PDF_WORKER_VERSION__:'"domain-source-bundle-test"',__NATIVE_PDF_OPAQUE_REVIEW__:'true',__ANCHOR_ENGINE__:'""','import.meta.url':'location.href'},target:'chrome138',logLevel:'silent'};
  const dataPath='src/naer-approved-maintenance-evidence.json',rows=JSON.parse(await readFile(dataPath,'utf8'));
  assert.equal(rows.length,5);
  const marker=source=>source.outputFiles[0].text;
  for(const lite of [false,true]){
-  const out=await build({...options,entryPoints:['src/app.mjs'],plugins:pluginsFor(lite,path),define:{...options.define,__LITE__:JSON.stringify(lite),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(!lite)}});
+  const out=await build({...options,entryPoints:['src/app.mjs'],plugins:pluginsFor(lite,path,liteCataloguePlugin),define:{...options.define,__LITE__:JSON.stringify(lite),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(!lite)}});
   assert.ok(Object.hasOwn(out.metafile.inputs,dataPath));
   assert.ok(Object.hasOwn(out.metafile.inputs,'src/domain-source-sense.mjs'));
   assert.ok(Object.hasOwn(out.metafile.inputs,'src/domain-candidate-admission.mjs'));

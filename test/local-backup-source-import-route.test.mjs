@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 // Exercise the same request handler used by the physical full-origin-clear
 // fixture without starting a browser or opening any user profile/data.
-test('full-origin-clear fixture serves only the two exact public JSON imports',async()=>{
+test('full-origin-clear fixture serves only the three exact public JSON imports',async()=>{
  const source=fileURLToPath(new URL('../src/',import.meta.url));
  const script=await readFile(new URL('./local-backup-full-origin-clear-browser.mjs',import.meta.url),'utf8');
  const from=script.indexOf('const server=createServer('),to=script.indexOf("server.listen(0,'127.0.0.1')",from);
@@ -17,7 +17,23 @@ test('full-origin-clear fixture serves only the two exact public JSON imports',a
  try{
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const origin='http://127.0.0.1:'+server.address().port;
-  for(const asset of ['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json']){
+  const permitted=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json'];
+  // Read the actual static graph of the four browser entry imports. New
+  // transitive JSON dependencies must be explicitly and narrowly reviewed.
+  const seen=new Set(),jsonImports=new Set();
+  async function walk(name){
+   assert.match(name,/^[a-z-]+\.(?:mjs|json)$/u);
+   if(seen.has(name))return;seen.add(name);
+   if(name.endsWith('.json')){jsonImports.add(name);return;}
+   const code=await readFile(join(source,name),'utf8');
+   for(const match of code.matchAll(/(?:\bfrom\s*|\bimport\s*)['"]\.\/([a-z-]+\.(?:mjs|json))['"]/gu))await walk(match[1]);
+  }
+  for(const entry of ['document-history.mjs','local-document-backup.mjs','local-durable-memory.mjs','translation-memory.mjs']){
+   assert.ok(script.includes("import('/src/"+entry+"')"));
+   await walk(entry);
+  }
+  assert.deepEqual([...jsonImports].sort(),[...permitted].sort());
+  for(const asset of permitted){
    const response=await fetch(origin+'/src/'+asset);
    assert.equal(response.status,200,asset+' must be available to the actual browser module graph');
    assert.equal(response.headers.get('content-type'),'application/json');

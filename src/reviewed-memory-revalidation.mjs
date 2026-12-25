@@ -1,0 +1,117 @@
+// A reviewed document-local TM record remains a reading candidate, not
+// permanent authority over a newer exact independently verified relation.
+// Recheck stale printed-identity readings, never repair with inference.
+import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
+import {renderText,parseGlossary,preserveInstruction} from './core.mjs';
+import {defaultTerms} from './glossary.mjs';
+import {translationIssues} from './translation-quality.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {captureImageCoverageContext,pageSourceContextCurrent} from './upload-coverage.mjs';
+
+const digest=/^[a-f0-9]{64}$/u;
+const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+const sourceOwn=u=>typeof u?.text==='string'&&u.orig===u.text;
+const hold=(source,prior)=>Object.freeze({prior,draft:Object.freeze({text:prior,caution:preserveInstruction(source),
+ review:true,untranslated:true,issue:'stale-reviewed-printed-identity',pageBoundRecovery:true,reviewedMemoryRefresh:true})});
+// A restored/partial cache may contain a deterministic older result rather
+// than the original archived TM bytes. Only the newly typed complete
+// material-role defect admits the same independently re-proved action.
+export function reviewedMemoryShouldRefresh(action,source,saved){
+ return !!action&&typeof saved==='string'&&(saved===action.prior||translationIssues(source,saved,true).includes('mirawipe-material-role'));
+}
+const staleRole=(source,target)=>translationIssues(source,target,true).some(issue=>issue==='changed-trademark'||issue==='mirawipe-material-role');
+const clean=(s,r)=>r?.verifiedProcedure===true&&!r.review&&!r.issue&&!r.untranslated&&!r.pageBoundRecovery&&
+ typeof r.text==='string'&&/\p{Script=Han}/u.test(r.text)&&admitsDomainSentence(s,r.text)&&
+ printedNumericInvariant(s,r.text).exact&&!translationIssues(s,r.text,true).length;
+
+// Presence, not merely currently accepted lookup, prevents a page-local
+// refresh from overriding a deliberate correction in either active scope.
+// Use the same normalized source key as the existing correction store.
+export function reviewedMemoryOverridePresent(items,scope,exactScope,source){
+ const normalized=value=>typeof value==='string'?value.trim().replace(/\s+/gu,' '):null;
+ const key=normalized(source);
+ return !Array.isArray(items)||!key||items.some(item=>(item?.scope===scope||item?.scope===exactScope)&&normalized(item.source)===key);
+}
+
+// The source graph includes every native page, exact edition and page order,
+ // selected row geometry and original text. Re-read effective vocabulary
+ // from the live job, not from the captured Map alone.
+export function captureReviewedMemorySource({doc,section,terms,profile,current,revision,readTerms,readProfile}){
+ const page=section?.p,edition=doc?.fileDigest;
+ const stamp=map=>map instanceof Map?JSON.stringify([...map]):null;
+ let expected,token,revoked=false;
+ try{expected=stamp(terms);token=captureImageCoverageContext(doc,page,revision());}catch{}
+ return ()=>{
+  if(revoked)return false;
+  try{
+   const ok=!!token&&expected!==null&&current()&&doc.fileDigest===edition&&section.p===page&&
+    doc.sections[page-1]===section&&readProfile()===profile&&expected===stamp(terms)&&expected===stamp(readTerms())&&
+    pageSourceContextCurrent(token,doc,page,revision());
+   if(!ok)revoked=true;return ok;
+  }catch{revoked=true;return false;}
+ };
+}
+
+// Pure reproof of a candidate already selected by exact TM source custody.
+// This helper by itself grants no authority to store or apply any reading.
+export async function revalidatePrintedIdentityCandidate({source,prior,terms,profile,context,current}={}){
+ if(typeof source!=='string'||typeof prior!=='string'||!staleRole(source,prior))return null;
+ if(typeof current!=='function'||!current())throw Error('Reviewed source context changed');
+ const prove=async map=>{let invoked=false;try{
+  const r=await renderText(source,map,()=>{invoked=true;throw Error('Reviewed memory cannot invoke inference');},context);
+  return !invoked&&clean(source,r)?r:null;
+ }catch{return null;}};
+ const updated=await prove(terms);
+ if(!current())throw Error('Reviewed source context changed');
+ const independent=updated&&(profile==='fab'||profile==='litho')?await prove(parseGlossary(defaultTerms(profile))):null;
+ if(!current())throw Error('Reviewed source context changed');
+ const accepted=updated!==null&&independent?.text===updated.text;
+ if(!accepted)return hold(source,prior);
+ const draft={text:updated.text,caution:preserveInstruction(source),review:false,verifiedProcedure:true,pageBoundRecovery:true,reviewedMemoryRefresh:true};
+ return Object.freeze({prior,draft:Object.freeze(draft)});
+}
+
+export async function revalidateReviewedPdfPage({edition,page,units,terms,profile,context,current=()=>true,sourceCurrent=()=>false,overridden=()=>false}={}){
+ const rows=Array.isArray(units)?units.slice():[],sources=rows.map(u=>u?.text),termStamp=terms instanceof Map?JSON.stringify([...terms]):null;
+ const contextStamp=context&&[context.nativePageLines,context.maintenanceContext,context.documentMaintenanceContext,context.documentScope];
+ const hasContext=digest.test(edition??'')&&Number.isSafeInteger(page)&&page>0&&rows.every(sourceOwn)&&
+  context?.documentDigest===edition&&context?.sourcePage===page&&Array.isArray(context.nativePageLines)&&same(sources,context.nativePageLines)&&
+  (profile==='fab'||profile==='litho')&&termStamp!==null;
+ let revoked=false;
+ const overrideStamp=rows.map(u=>Boolean(overridden(u)));
+ const live=()=>{if(revoked)return false;try{
+  const sourceBound=current()&&sourceCurrent()&&same(units,rows)&&rows.every((u,i)=>sourceOwn(u)&&u.text===sources[i]&&Boolean(overridden(u))===overrideStamp[i]);
+  const ok=sourceBound&&(!hasContext||(JSON.stringify([...terms])===termStamp&&context.documentDigest===edition&&context.sourcePage===page&&same(sources,context.nativePageLines)&&
+   same(contextStamp,[context.nativePageLines,context.maintenanceContext,context.documentMaintenanceContext,context.documentScope])));
+  if(!ok)revoked=true;return ok;
+ }catch{revoked=true;return false;} };
+ const priors=await lookupReviewedPdfPage(edition,page,units);
+ const actions=new Map(),readings=new Map(priors);
+ // Existing exact grouped readings are unchanged absent a specifically
+ // detected printed-identity discrepancy; do not blanket-reject fragments.
+ for(const [u,prior] of priors){
+  const i=rows.indexOf(u),source=sources[i];
+  if(typeof source!=='string'||!staleRole(source,prior))continue;
+  readings.delete(u);
+  if(!live())throw Error('Reviewed source context changed');
+  if(overridden(u)){actions.set(u,hold(source,prior));continue;}
+  if(!hasContext){actions.set(u,hold(source,prior));continue;}
+  const ctx={documentDigest:edition,sourcePage:page,sourceOrdinal:i,nativePageLines:[...sources],
+   maintenanceContext:context.maintenanceContext===true,documentMaintenanceContext:context.documentMaintenanceContext===true,
+   documentScope:context.documentScope,allowSentenceRetry:false,allowInstructionRetry:false};
+  const action=await revalidatePrintedIdentityCandidate({source,prior,terms,profile,context:ctx,current:live});
+  if(!action||!live())throw Error('Reviewed source context changed');
+  actions.set(u,action);
+  if(!action.draft.untranslated)readings.set(u,action.draft.text);
+ }
+ const actionSnapshot=[...actions],readingSnapshot=[...readings];
+ const currentResult=()=>{
+  if(!actionSnapshot.length)return true;
+  if(!live())return false;
+  const exact=(map,snapshot)=>map.size===snapshot.length&&[...map].every(([k,v],i)=>k===snapshot[i][0]&&v===snapshot[i][1]);
+  if(!exact(actions,actionSnapshot)||!exact(readings,readingSnapshot)){revoked=true;return false;}
+  return true;
+ };
+ return Object.freeze({readings,actions,current:currentResult});
+}

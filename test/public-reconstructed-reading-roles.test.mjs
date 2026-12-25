@@ -8,10 +8,10 @@ test('Foam10 exact catalogue has two reviewed groups but only one supplemental c
  const catalog=JSON.parse(readFileSync(new URL('../src/public-reconstructed-body-catalog.json',import.meta.url),'utf8'));
  const edition='e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf';
  const groups=catalog.filter(g=>g.edition===edition),plan=reconstructedReadingRoles(groups);
- assert.equal(groups.length,2);assert.equal(plan.members,10);
+ assert.equal(groups.length,2);assert.equal(plan.members,14);
  assert.equal(plan.primary.length,1);
  assert.deepEqual(plan.primary.map(r=>[r.page,r.index,r.sourceSHA,r.targetSHA]),[[5,4,'b9ca42d0d48d396d82ea045f3d6eedf300684ecdb3d21c364987b9895b9b3154','76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b']]);
- assert.deepEqual(plan.supplemental.map(g=>[g.page,g.members.length]),[[1,9]]);
+ assert.deepEqual(plan.supplemental.map(g=>[g.page,g.members.length]),[[1,13]]);
  // Old two-card count deterministically rejects the current role-complete
  // catalog projection. This does not claim that a browser was executed.
  assert.throws(()=>assert.equal(plan.supplemental.length,groups.length));

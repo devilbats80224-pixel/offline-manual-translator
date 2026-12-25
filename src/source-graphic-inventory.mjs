@@ -54,11 +54,12 @@ const intersects=(a,b)=>Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x)&&Math.min(a.
 export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDone,labels,uncertainRows=0}){
  if(![regions,plans,labels].every(Array.isArray)||!Number.isInteger(completed)||completed<0||completed>plans.length||typeof quickDone!=='boolean')throw new RangeError('Source scan receipt invalid');
  const made=plans.slice(0,completed);
+ const contains=(p,r)=>p.x<=r.x&&p.y<=r.y&&p.x+p.w>=r.x+r.w&&p.y+p.h>=r.y+r.h;
  const rows=regions.map((r,index)=>{
   const planned=plans.filter(p=>intersects(p,r)).length,done=made.filter(p=>intersects(p,r)).length;
   const observed=labels.filter(x=>x.rect&&intersects(x.rect,r)),mapped=observed.filter(x=>Array.isArray(x.box)&&Array.isArray(x.figure)&&Array.isArray(r.ownerFigure)&&x.figure.length===r.ownerFigure.length&&x.figure.every((v,i)=>v===r.ownerFigure[i])).length;
-  return {index,planned,completed:done,observed:observed.length,mapped,
-   state:!quickDone||done!==planned?'scan-incomplete':!observed.length?'negative-unverified':mapped!==observed.length?'observed-unmapped':'positive-unverified'};
+  return {index,planned,completed:done,fullyCropped:made.some(p=>contains(p,r)),observed:observed.length,mapped,
+   state:!quickDone||done!==planned?'scan-incomplete':!observed.length?(made.some(p=>contains(p,r))?'negative-unverified':'quick-only-unverified'):mapped!==observed.length?'observed-unmapped':'positive-unverified'};
  });
  const unowned=labels.filter(x=>!Array.isArray(x.box)||!Array.isArray(x.figure)).length;
  return {quickDone,planned:plans.length,completed,regions:rows,observed:labels.length,unowned,uncertainRows,
