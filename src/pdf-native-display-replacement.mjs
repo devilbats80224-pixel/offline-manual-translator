@@ -1,6 +1,6 @@
 import {exactMixedCarrierReadback,mixedCarrierLineReceipt} from './pdf-native-mixed-member-fit.mjs';
 import {prepareAtomicPrimaryNativeSource,atomicPrimaryNativeSourceCurrent} from './pdf-native-primary-group-source.mjs';
-import {paintAtomicPrimaryMixedCandidate} from './pdf-native-mixed-primary-carrier.mjs';
+import {paintAtomicPrimaryMixedCandidate,verifyMixedCarrierOccurrenceReadback} from './pdf-native-mixed-primary-carrier.mjs';
 import {sameAtomicPrimaryResourceSubset,sameAtomicPrimaryNonselectedPages} from './pdf-native-resource-witness.mjs';
 import {samePreservedRasterOriginalSubset} from './pdf-preserved-raster-resource-closure.mjs';
 import {fo13NativeEdition,fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13RasterSHA,fo13TargetParts,exactFo13NativeRequest,fo13ProtectedOverlap,fo13RasterBounds,sealFo13Source,sameFo13Source,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4Operators,fo13Page4RasterBounds,fo13Page4RasterSHA,exactFo13Page4Request} from './public-fo13-native-binding.mjs';
@@ -827,6 +827,7 @@ export async function prepareAtomicPrimaryNativeCandidate({source,sourceSha,requ
   const sourceDoc=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true});if(!live())return null;
   const visibleDoc=await PDFDocument.load(painted.visible,{updateMetadata:false,throwOnInvalidObject:true}),finalDoc=await PDFDocument.load(painted.final,{updateMetadata:false,throwOnInvalidObject:true});
   if(!live()||!await sameAtomicPrimaryResourceSubset(sourceDoc,visibleDoc,pageNumber,painted.lines)||!await sameAtomicPrimaryResourceSubset(sourceDoc,finalDoc,pageNumber,painted.lines,true)||!await sameAtomicPrimaryNonselectedPages(sourceDoc,finalDoc,pageNumber)||!live())return null;
+  note('mixed-raw-carrier-occurrences');if(!await verifyMixedCarrierOccurrenceReadback(painted.final,pageNumber,painted.lines)||!live())return null;
   note('mixed-independent-reopen');const visible=await readPage(open,painted.visible,pageNumber,createCanvas,signal);if(!live())return null;
   const final=await readPage(open,painted.final,pageNumber,createCanvas,signal);
   if(!live()||!visible||!final||[visible,final].some(r=>r.pages!==original.pages||r.rotation!==0||!same(r.view,original.view))||!same(clean.items,visible.items))return null;

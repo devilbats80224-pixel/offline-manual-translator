@@ -39,7 +39,8 @@ test('real legacy owner predicate misses internal spacing and contained wrong wi
 
 test('actual generated mixed Type3 searchable bytes reopen exact spaces and distinct same-character advances',async()=>{
  const {PDFDocument,PDFName,PDFDict}=await import('pdf-lib'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
- const source=await readFile(new URL('../src/pdf-native-mixed-primary-carrier.mjs',import.meta.url),'utf8'),start=source.indexOf('function attachMixedOccurrenceCarrier('),end=source.indexOf('// This is candidate construction',start);
+ const {verifyMixedCarrierOccurrenceReadback}=await import('../src/pdf-native-mixed-primary-carrier.mjs');
+ const source=await readFile(new URL('../src/pdf-native-mixed-primary-carrier.mjs',import.meta.url),'utf8'),start=source.indexOf('function attachMixedOccurrenceCarrier('),end=source.indexOf('// Raw independently reopened proof',start);
  assert.ok(start>=0&&end>start);
  const attach=new Function('PDFDict','N','hex',source.slice(start,end)+'return attachMixedOccurrenceCarrier;')(PDFDict,PDFName.of,(v,n)=>v.toString(16).toUpperCase().padStart(n,'0'));
  const make=(localized,wrongWidth=false)=>{let x=20;return {localized,placement:{x:20,y:50,size:10},box:[19,47,100,60],glyphs:[...localized].map((c,i)=>{
@@ -48,11 +49,21 @@ test('actual generated mixed Type3 searchable bytes reopen exact spaces and dist
  const reopen=async line=>{
   const d=await PDFDocument.create(),p=d.addPage([200,100]);p.node.set(PDFName.of('Resources'),d.context.obj({Font:{},ExtGState:{}}));
   const code=attach(d,p,line,0);assert.ok(code);p.node.addContentStream(d.context.register(d.context.flateStream(code)));
-  const bytes=await d.save({useObjectStreams:false}),task=getDocument({data:bytes,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
-  try{const page=await(await task.promise).getPage(1),items=(await page.getTextContent()).items.filter(i=>i.str?.trim());assert.equal(items.length,1);const i=items[0];return [i.str,i.transform,i.width,i.height];}finally{await task.destroy();}
+  const bytes=await d.save({useObjectStreams:false}),task=getDocument({data:bytes.slice(),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
+  try{const page=await(await task.promise).getPage(1),items=(await page.getTextContent()).items.filter(i=>i.str?.trim());assert.equal(items.length,1);const i=items[0];return {bytes,item:[i.str,i.transform,i.width,i.height]};}finally{await task.destroy();}
  };
  const expected=make('A A 中文A'),good=await reopen(expected),spacing=await reopen(make('AA 中文A')),width=await reopen(make(expected.localized,true));
- assert.equal(mixedCarrierLineReceipt(expected).width,39);assert.equal(good[2],39);assert.equal(exactMixedCarrierReadback(good,expected),true);
- assert.notEqual(spacing[0],good[0]);assert.equal(exactMixedCarrierReadback(spacing,expected),false);
- assert.equal(width[0],good[0]);assert.ok(Math.abs(width[2]-37.4)<1e-6);assert.equal(exactMixedCarrierReadback(width,expected),false);
+ assert.equal(mixedCarrierLineReceipt(expected).width,39);assert.equal(good.item[2],39);assert.equal(exactMixedCarrierReadback(good.item,expected),true);
+ assert.notEqual(spacing.item[0],good.item[0]);assert.equal(exactMixedCarrierReadback(spacing.item,expected),false);
+ assert.equal(width.item[0],good.item[0]);assert.ok(Math.abs(width.item[2]-37.4)<1e-6);assert.equal(exactMixedCarrierReadback(width.item,expected),false);
+ assert.equal(await verifyMixedCarrierOccurrenceReadback(good.bytes,1,[expected]),true);
+ assert.equal(await verifyMixedCarrierOccurrenceReadback(spacing.bytes,1,[expected]),false);
+ assert.equal(await verifyMixedCarrierOccurrenceReadback(width.bytes,1,[expected]),false);
+ // Compensating wrong widths are actual carrier codes, not mock readings.
+ // Move 160 units from bold A to the regular A; total remains39pt.
+ const compensated=structuredClone(expected);compensated.glyphs[0].advance=640;compensated.glyphs[2].advance=480;
+ let x=20;for(const g of compensated.glyphs){g.x=x;x+=g.advance*.01;}
+ const altered=await reopen(compensated);assert.equal(altered.item[0],good.item[0]);assert.equal(altered.item[2],good.item[2]);
+ assert.equal(exactMixedCarrierReadback(altered.item,expected),true,'previous aggregate gate accepted compensated widths');
+ assert.equal(await verifyMixedCarrierOccurrenceReadback(altered.bytes,1,[expected]),false,'raw actual code and Widths must match each occurrence');
 });
