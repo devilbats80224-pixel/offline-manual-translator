@@ -61,6 +61,19 @@ class ReceiptTests(unittest.TestCase):
         for step in m.STEPS:
             self.setUp();next(s for s in self.job['steps'] if s['name']==step)['conclusion']='skipped'
             with self.assertRaises(m.Held):self.proof()
+    def test_poppler_setup_is_a_required_actual_step_before_prepare(self):
+        name='Require independent Poppler tools for reviewed candidate only'
+        self.job['steps']=[s for s in self.job['steps'] if s['name']!=name]
+        with self.assertRaises(m.Held):self.proof()
+        for change in ('skipped','duplicate','late'):
+            self.setUp()
+            step=next(s for s in self.job['steps'] if s['name']==name)
+            if change=='skipped':step['conclusion']='skipped'
+            elif change=='duplicate':self.job['steps'].append(copy.deepcopy(step))
+            else:step['number']=100
+            with self.assertRaises(m.Held):self.proof()
+        self.setUp()
+        self.assertTrue(self.proof()['actualOrdinary'])
     def test_foreign_run_and_wrong_attempt(self):
         for k,v in [('head_branch','foreign'),('event','pull_request'),('status','in_progress'),('conclusion','failure'),
                     ('workflow_id',0),('head_repository',{}),('run_attempt',2)]:

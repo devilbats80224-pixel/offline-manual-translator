@@ -1,18 +1,18 @@
 {
   "files": {
-    ".github/workflows/private-drive-source-read.yml": "37a682f69738de355d74290869ef60bfe48add792e1e21e17ed319b7af7da00e",
+    ".github/workflows/private-drive-source-read.yml": "081b24c3d51b8a502621fde0a8526431d3cb1a11282c044513763d0bb2d26174",
     ".github/workflows/verify-fixtures.yml": "63da9f1258badb1dabf7937d586f7b8da95cb37fe12a88211791f7d62f1b5aa4",
     "scripts/private_drive_candidate_lane.py": "590df4c73b519771c5a6beeee55d302a8b98ad89d850d580ef3c7bc7b94b15f9",
     "scripts/private_drive_candidate_pin.py": "71a7053bb1dff270112d8098d4a5c85c314c5159752ee1b4c03dfb870e1d77d2",
     "scripts/private_drive_runner_handoff.py": "16d28652acb248b54deef8b5d271d33ef63dd036cd5ec04969ce181297423403",
     "scripts/private_drive_source_reader.py": "c0af8b9578c47f6ea14fcc1b01073c7a40a64df83ff27979bcf272b3328f98b7",
-    "scripts/test_private_drive_candidate_lane.py": "7600d751e998e7c5dd88ec014c228c6ea2eef2bbe0713e5402994ebc53f87b29",
+    "scripts/test_private_drive_candidate_lane.py": "90cf5ce6de52dc8a0838c9cd820fd412cd4f4529b154f68dca46ffaad7c1d4ce",
     "scripts/test_private_drive_candidate_pin.py": "b481d4058c80ba09658e27869f4291770522e6a110cc8667dbbb1a653bbf9ed4",
     "scripts/test_private_drive_runner_handoff.py": "70a46f5fbe072fd2b161e227d495c677f0aeb290baebfe2d4689535cc73cd41f",
     "scripts/test_private_drive_source_reader.py": "ce1fdd39e99f9efce1833db686de20b1584378d211c457157a7f6c28c48b780f"
   },
   "fixtureManifestSHA": "18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5",
-  "normalizedFixtureGuardSHA": "5baa9c821ff47d2ae24384231103188c838093143e3d6ec063004009ebedd5ef",
-  "reviewedTree": "e9afacff14484148429217423e1be8b463515ca4",
+  "normalizedFixtureGuardSHA": "a108bdb8c89a2cfa63ece39f38cbdb7dade6b8910de1169613ba11f6168da4f2",
+  "reviewedTree": "8661dc2f6cbfc79780878a44e93305103c69f7eb",
   "schema": "trusted-novellus-fixture-code-v1"
 }

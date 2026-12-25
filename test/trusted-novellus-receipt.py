@@ -25,6 +25,7 @@ ROOT=Path(__file__).resolve().parent.parent
 CODE=json.loads((ROOT/'test/trusted-novellus-fixture-code.json').read_text())
 STEPS=(
  'Require the exact reviewed trusted workflow and immutable source manifest',
+ 'Require independent Poppler tools for reviewed candidate only',
  'Require reviewed fixed candidate and independent producer-byte-identical build before Drive auth',
  'Keyless dedicated read-only identity (no credentials file)',
  'Token-only process creates exact private ephemeral source and exits',
