@@ -18,6 +18,7 @@ import {readReviewedContextualNative,clearReviewedContextualNative} from './priv
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument} from './public-reconstructed-body-reading.mjs';
 import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame,uprightTrailingUrlSourcePlan} from './native-artwork-source.mjs';
+import {planNeutralNativeInk,recoverNeutralNativeInk} from './pdf-native-neutral-ink.mjs';
 import {nativeRasterHeadingReproof} from './native-raster-heading-reproof.mjs';
 import {verifyDisplayNativeAfterPaint,prepareTrailingUrlRasterContext,prepareFo13HostCleanSource} from './pdf-native-display-replacement.mjs';
 import {preparePublicTrailingUrlHostIntent,hasPublicTrailingUrlPage,protectPublicTrailingUrlCanvas,publicTrailingUrlRows,composeTrailingUrlDefaultTiles} from './public-trailing-url-host-intent.mjs';
@@ -1670,14 +1671,55 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!sameRole(sampled.base,plan.base)||!sampled.spans.every((v,i)=>v.ink&&v.target===plan.spans[i].target&&sameRole(v,plan.spans[i])))return null;
           return sampled;
         }
-        async function styleAt(box,w,h,scale,emphasis,onRefusal,onInkDiagnostic){
+        // Source ink only: when the existing opaque renderer reports mixed
+        // hue, compare fresh white-backed alpha originals and selected raw
+        // glyph omission. No target/background/geometry/paint gate changes.
+        let alphaInkPlanes=null;
+        const alphaInkAttempts=new WeakMap();
+        async function neutralInkForMixedHue(p,unit,box,left,top,right,bottom,traits,current){
+          if((typeof __LITE__!=='undefined'&&__LITE__)||!current()||artwork.stopped()||originalPage.rotate!==0||unit?.boxes?.length!==1||unit.boxes[0]!==box||
+             box.styleRuns?.length!==1||box.styleRuns[0].text!==unit.orig||traits?.bold!==false||traits?.italic!==false||hitsRaster([box],photoRegions,1))return null;
+          const source=unit.orig,translation=unit.tr,revision=renderUnitRevision(unit),unitList=s.units,index=unitList.indexOf(unit),boxes=unit.boxes,runs=box.styleRuns,run=runs[0],values=[box.x,box.y,box.w,box.h,box.noOverlay,run.text,run.x,run.y,run.w];
+          const live=()=>current()&&!artwork.stopped()&&s.units===unitList&&index>=0&&unitList[index]===unit&&unit.orig===source&&unit.tr===translation&&renderUnitRevision(unit)===revision&&unit.boxes===boxes&&boxes.length===1&&boxes[0]===box&&box.styleRuns===runs&&runs.length===1&&runs[0]===run&&[box.x,box.y,box.w,box.h,box.noOverlay,run.text,run.x,run.y,run.w].every((v,i)=>v===values[i]);
+          if(!live())return null;
+          const existing=alphaInkAttempts.get(unit);if(existing)return existing.live()?existing.work:null;
+          procedureGuards.push(live);
+          const work=(async()=>{try{
+            const W=p.proof.width,H=p.proof.height,x=Math.floor(left),y=Math.floor(top),probe=[x,y,Math.ceil(right)-x,Math.ceil(bottom)-y];
+            if(W*H>4_000_000||!live())return null;
+            nativeLabelItems??=(await originalPage.getTextContent()).items;
+            if(!live())return null;
+            const plan=planNeutralNativeInk({source,box,items:nativeLabelItems,list:opList,ops:pdfjs.OPS,viewport:p.pv,probe,top,bottom,width:W,height:H});
+            if(!plan||renderedFontNames?.(box.styleRuns[0])!==plan.font)return null;
+            const render=async filter=>{
+              if(!live())return null;
+              const c=document.createElement('canvas');c.width=W;c.height=H;
+              try{const ctx=prepareTrailingUrlRasterContext(c);if(!ctx)return null;
+                await originalPage.render({canvas:c,viewport:p.pv,background:'white',...(filter?{operationsFilter:filter}:{})}).promise;
+                const actual=c.getContext('2d',{willReadFrequently:true}),attr=actual?.getContextAttributes?.();
+                return live()&&ctx===actual&&attr?.alpha===true&&attr?.colorSpace==='srgb'?actual.getImageData(0,0,W,H).data:null;
+              }finally{c.width=c.height=0;}
+            };
+            if(!alphaInkPlanes){const normal=await render(null);if(!normal||!live())return null;
+              const textOps=new Set([pdfjs.OPS.showText,pdfjs.OPS.showSpacedText,pdfjs.OPS.nextLineShowText,pdfjs.OPS.nextLineSetSpacingShowText]);
+              const free=await render((i,op)=>!textOps.has(op.fnArray[i]));if(!free||!live())return null;
+              alphaInkPlanes={normal,free};}
+            const selected=await render(plan.filter);if(!selected||!live())return null;
+            const ink=recoverNeutralNativeInk({plan,width:W,height:H,probe,defaultOriginal:p.context.getImageData(...probe).data,defaultFree:p.clean.context.getImageData(...probe).data,alphaOriginal:alphaInkPlanes.normal,alphaFree:alphaInkPlanes.free,alphaSelected:selected});
+            return live()?ink:null;
+          }catch{return null;}})();
+          alphaInkAttempts.set(unit,{work,live});return work;
+        }
+        async function styleAt(box,w,h,scale,emphasis,onRefusal,onInkDiagnostic,unit,current=()=>false){
           const p=await getTextFreeProof();if(!p){onRefusal?.('proof-unavailable');return null;}
           const low=box.y-box.h*.22;
           const [left,top]=p.pv.convertToViewportPoint(box.x,low+h/scale);
           const [right,bottom]=p.pv.convertToViewportPoint(box.x+w/scale,low);
-          const ink=emphasis?.base.ink??sourceInk(p,left,top,right,bottom,onInkDiagnostic);
-          if(!ink){onRefusal?.('ink-unconfirmed');return null;}
+          let defaultReason;
+          let ink=emphasis?.base.ink??sourceInk(p,left,top,right,bottom,detail=>{defaultReason=detail.reason;onInkDiagnostic?.(detail);});
           const traits=emphasis?.base??traitsAt(box);
+          if(!ink&&defaultReason==='mixed-hue'&&!emphasis&&traits)ink=await neutralInkForMixedHue(p,unit,box,left,top,right,bottom,traits,current);
+          if(!ink){onRefusal?.('ink-unconfirmed');return null;}
           if(!traits){onRefusal?.('font-traits-unconfirmed');return null;}
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
@@ -2895,7 +2937,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const recordInk=stage=>inkDiagnostic?detail=>{if(inkDiagnostic.length<16)inkDiagnostic.push({stage,...detail});}:undefined;
           async function checkStyles(){
             const measured=[];styleRefusals.clear();
-            for(const {box} of draw)measured.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale,emphasis,reason=>styleRefusals.add(reason),recordInk('style')));
+            for(const {box} of draw)measured.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale,emphasis,reason=>styleRefusals.add(reason),recordInk('style'),t,styleCurrent));
             return measured;
           }
           if(!styleCurrent())return staleProcedure;
