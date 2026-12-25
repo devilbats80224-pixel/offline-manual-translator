@@ -20,3 +20,10 @@ test('supplemental proof binds original checkout, build and typed-only physical 
  assert.doesNotMatch(workflow,/cat "\$log"|tail .*"\$log"/);
  assert.match(workflow,/timeout-minutes: 18/);
 });
+
+test('branch proof checkout contains both exact ancestors rather than failing at shallow HEAD^',()=>{
+ const firstCheckout=workflow.split('      - name: Seal exact reviewed source graph')[0];
+ assert.match(firstCheckout,/persist-credentials: false[\s\S]*?fetch-depth: 3/);
+ assert.ok(workflow.includes('test "$(git rev-parse HEAD^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda'));
+ assert.ok(workflow.includes('test "$(git rev-parse HEAD^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e'));
+});

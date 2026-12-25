@@ -18,12 +18,15 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          # Two exact ancestors: the reviewed proof attempt and its base.
+          fetch-depth: 3
       - name: Seal exact reviewed source graph
         id: seal
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
+          test "$(git rev-parse HEAD^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda
+          test "$(git rev-parse HEAD^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
           test "$GITHUB_REF" = refs/heads/review/worker-proof-c81b9818
           git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs)$' | sha256sum | grep -q '^3a87bae73596315ff8ea129f6adb99dc424ee03ea702b732e0630ceb0642a109 '
           test "$(sha256sum .github/workflows/verify.yml | cut -d' ' -f1)" = 735a7dc6026c0d94095ec1280a3e1addae5f78084c7e75881d687a288313c219
