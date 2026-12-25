@@ -50,6 +50,9 @@ function projectedStyle(member,styles,raw){
  }
  return {base:{bold:false,italic:false,ink:'#000000'},spans};
 }
+const sourcePlans=new WeakMap();
+const freezeData=x=>{if(x&&typeof x==='object'&&!ArrayBuffer.isView(x)){for(const v of Object.values(x))freezeData(v);Object.freeze(x);}return x;};
+export function atomicPrimaryNativeSourceCurrent(plan){try{const r=sourcePlans.get(plan);if(!r||!r.valid)return false;r.valid=Boolean(r.current()&&plan.omitted.bytes.length===r.bytes.length&&r.bytes.every((v,i)=>plan.omitted.bytes[i]===v));return r.valid;}catch{return false;}}
 export async function prepareAtomicPrimaryNativeSource({source,sourceSha,request,open,OPS,signal}={}){
  let task;
  try{
@@ -88,10 +91,10 @@ export async function prepareAtomicPrimaryNativeSource({source,sourceSha,request
   const mapped=[];
   for(const m of members){
    const style=projectedStyle(m.row,omitted.binding.sourceStyles.slice(m.start,m.end),m.items.indices.map(n=>raw.items[n].str));if(!style)return null;
-   mapped.push({rowIndex:m.row.rowIndex,sourceSHA:m.canonical.sourceSHA,targetSHA:m.canonical.targetSHA,target:m.row.localized,scopes:m.scopes,...style});
+   mapped.push({rowIndex:m.row.rowIndex,sourceSHA:m.canonical.sourceSHA,targetSHA:m.canonical.targetSHA,target:m.row.localized,scopes:m.scopes,placements:m.row.boxes.map(b=>({x:b.x,y:b.y,size:b.h})),...style});
   }
   if(!current())return null;
   await task.destroy();task=null;if(!current())return null;
-  return {omitted,members:mapped,sourceOnly:true,paintAuthority:false,visualAccepted:false};
+  const plan=freezeData({omitted,members:mapped,sourceOnly:true,paintAuthority:false,visualAccepted:false});sourcePlans.set(plan,{current,bytes:omitted.bytes.slice(),valid:true});return plan;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
