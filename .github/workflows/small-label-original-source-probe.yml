@@ -1,0 +1,38 @@
+name: Diagnostic only - exact original source label pixels
+on:
+  push:
+    branches: [test/small-label-source-probe-2bf7d]
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/small-label-source-probe-2bf7d'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact reviewed source and diagnostic-only change
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
+          test "$(git rev-parse HEAD^^{tree})" = d6e14584fd2883474e012f1642dda0855f92bbb2
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+          diff -u <(printf '%s\n' .github/workflows/small-label-original-source-probe.yml src/ocr-flat-label-layout.mjs test/small-label-original-source-probe.mjs | LC_ALL=C sort) <(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install exact pinned source probe dependencies
+        run: npm ci --ignore-scripts
+      - name: Existing backdrop proof regression and authenticated source font
+        run: |
+          set -euo pipefail
+          node --test test/ocr-in-place-backdrop.test.mjs
+          python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/focused-cjk-font"
+          npx playwright install --with-deps chromium
+      - name: Actual exact synthetic original pixel geometry sweep (no OCR or model)
+        run: node test/small-label-original-source-probe.mjs
