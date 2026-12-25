@@ -259,8 +259,8 @@ test('original readback batching leaves worst-case archival allowance and releas
  }
 });
 
-test('high-scale comparison uses a larger exact readback only from idle shared budget, with source archive allowance unchanged',async()=>{
- for(const [proofScale,W,H,sourceReads] of [[5,3060,500,[320,180]],[4,2448,600,[416,184]]]){
+test('all-scale comparison uses a larger exact readback only from idle shared budget, with source archive allowance unchanged',async()=>{
+ for(const [proofScale,W,H,sourceReads] of [[5,3060,500,[320,180]],[4,2448,600,[416,184]],[2.7,1653,800,[608,192]]]){
  const G=[3,31,7,35],sourceInk=[4,32,old],foreignInk=[W-1,H-2,foreign],replacementInk=[5,33,chinese];
  const source=canvasSource(sourceInk,foreignInk),owned=canvasSource(sourceInk),retained=canvasSource(foreignInk),visible=canvasSource(replacementInk,foreignInk);
  for(const mode of ['ownership','final'])for(const mismatch of [false,true]){

@@ -93,13 +93,54 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked,
  }
 }
 
+// Tiny raw marker byte staging may overlap the independent baseline render.
+// This lease is not provenance: the full original/probe renderer and native
+// comparison still must succeed. It never allocates another render canvas.
+const typedLength=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get;
+const ownData=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+const tinyBytes=b=>b instanceof Uint8Array&&ArrayBuffer.isView(b)&&Object.getPrototypeOf(b)===Uint8Array.prototype&&typedLength.call(b)>=14&&typedLength.call(b)<=64*1024;
+const hashString=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
+export function prepareTinyNativeMarkerProbe({source,sourceSha,pageNumber,streamRef,decodedSha,rawText,spans,scope,signal,write=reopenNativeProbeBytes}={}){
+ try{
+  if(signal?.aborted||!tinyBytes(source)||!hashString(sourceSha)||!hashString(decodedSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+     typeof streamRef!=='string'||!/^\d{1,8} \d{1,5} R$/u.test(streamRef)||typeof rawText!=='string'||rawText.length<1||rawText.length>4096||
+     !Array.isArray(spans)||spans.length<1||spans.length>96||!Array.isArray(scope)||scope.length!==4||typeof write!=='function')return null;
+  const box=Array.from({length:4},(_,i)=>ownData(scope,String(i)));
+  if(!box.every(Number.isFinite)||box[0]>=box[2]||box[1]>=box[3])return null;
+  const offsets=Array.from({length:spans.length},(_,i)=>ownData(ownData(spans,String(i)),'from'));
+  if(offsets.some((v,i)=>!Number.isSafeInteger(v)||v<0||v>=rawText.length||i>0&&v<=offsets[i-1]))return null;
+  const sealed=new Uint8Array(source);
+  let probeText=rawText;
+  for(const i of offsets.toReversed())probeText=probeText.slice(0,i)+' 3 Tr 0 Tr '+probeText.slice(i);
+  const identity=Object.freeze({sourceSha,pageNumber,streamRef,decodedSha});
+  const pending=Promise.resolve().then(()=>signal?.aborted?null:write({source:sealed.slice(),...identity,replacement:probeText,region:box.slice()})).catch(()=>null);
+  let consumed=false;
+  return Object.freeze({
+   async take(args){
+    if(consumed)return null;consumed=true;
+    try{
+     const b=ownData(args,'pdfBytes'),region=ownData(args,'scope');
+     const current=()=>!signal?.aborted&&ownData(args,'pdfBytes')===b&&ownData(args,'scope')===region&&
+        Array.isArray(region)&&region.length===4&&box.every((n,i)=>Object.is(n,ownData(region,String(i))))&&
+        tinyBytes(b)&&typedLength.call(b)===sealed.length&&sealed.every((v,i)=>v===b[i])&&
+        Object.entries(identity).every(([k,v])=>ownData(args,k)===v)&&ownData(args,'probeText')===probeText;
+     if(!current())return null;
+     const result=await pending;return current()?result:null;
+    }catch{return null;}
+   },
+   settle:()=>pending.then(()=>undefined)
+  });
+ }catch{return null;}
+}
+
 // All native facts originate in fresh opens of the same source (never the
 // user's reading model). The marker rerender independently correlates byte
 // ranges, font glyphs, native coordinates and exact opaque original pixels.
-export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,onPhase}={}){
- if(!(source instanceof Uint8Array)||!plan||typeof createCanvas!=='function'||typeof open!=='function'||!OPS||
+export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,onPhase,signal}={}){
+ if(signal?.aborted||!(source instanceof Uint8Array)||!plan||typeof createCanvas!=='function'||typeof open!=='function'||!OPS||
     !Array.isArray(allPageUnits)||allPageUnits.length>1024)return null;
  const bytes=source.slice();
+ let markerAhead;
  let intent,units;try{intent=structuredClone(plan);units=structuredClone(allPageUnits);}catch{return null;}
  try{
   const {pageNumber,unit,scope}=intent,first=await openNativePageSource(bytes,pageNumber);
@@ -109,6 +150,7 @@ export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits
   const raw=inspectNativeRawShowScope(first.rawText,first.graphics,scope);
   if(!raw?.length||raw.length>96)return null;
   const readArgs={pageNumber,open,createCanvas,OPS,fonts:first.fonts,raw,note};
+  markerAhead=prepareTinyNativeMarkerProbe({source:bytes,pageNumber,sourceSha:first.sourceSha,streamRef:first.streamRef,decodedSha:first.decodedSha,rawText:first.rawText,spans:raw,scope,signal});
   const baseline=await observe({...readArgs,bytes,marked:false});
   if(!baseline||baseline.pageCount!==intent.pageCount)return null;
   const proof=await produceNativeRowProvenance({source:bytes,pageNumber,unit,region:scope,adapters:{
@@ -117,7 +159,8 @@ export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits
     return {...first,pageNumber,decoded:first.decodedBytes,runs:baseline.runs,units};
    },
    async probe({pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,probeText}){
-    const probe=await reopenNativeProbeBytes({source:pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,replacement:probeText,region:scope});
+    const probe=markerAhead?await markerAhead.take({pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,probeText,scope}):
+     await reopenNativeProbeBytes({source:pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,replacement:probeText,region:scope});
     if(!probe)return null;
     note('source-probe-reopened');
     const staged=await observe({...readArgs,bytes:probe.bytes,marked:true});
@@ -133,5 +176,5 @@ export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits
   if(!underline||baseline.marks.filter(m=>m.pathIndex===intent.markedPath&&m.boundSku?.code===intent.code&&
      equal(m.box,underline.nativeUnderline.rendererBounds)).length!==1)return null;
   return {proof,underline,originalNative:baseline.items,decodedBytes:first.decodedBytes};
- }catch{return null;}
+ }catch{return null;}finally{await markerAhead?.settle();}
 }
