@@ -75,3 +75,29 @@ test('actual contextual ink path must preserve minority red source run instead o
  assert.match(layout,/if\(!klaBoldBinding&&!emphasis\?\.contextual&&styles\.some/u);
  assert.match(layout,/if\(exactColor\.contextual\)\{\s*exactColor=await confirmContextualStyleInk/u);
 });
+
+test('paired reservation controls retain two identical source preconditions and distinct printed command emphasis',()=>{
+ // A synthetic complete source role in the same reviewed grammar. The
+ // source clauses, not an unrestricted occurrence of "before", confer role.
+ const s='Before using the system, you must first RESERVE THE SYSTEM in CORAL. Before using this system, you must use the ENGAGE THE MACHINE in CORAL.';
+ const lines=['Inspect the tool.',s,'Load the wafers.'];
+ const target=readApprovedDomainRelation(s,lines);
+ assert.ok(target);
+ const r=[run('Before',true),run('using the system, you must first'),run('RESERVE THE SYSTEM',true),run('in CORAL.'),run('Before',true),run('using this system, you must use the'),run('ENGAGE THE MACHINE',true),run('in CORAL.')];
+ const opts={source:s,nativePageLines:lines,singleLine:false};
+ const expected={base:{bold:false,italic:false},spans:[{target:'前',bold:true,italic:false},{target:'RESERVE THE SYSTEM',bold:true,italic:false},{target:'ENGAGE THE MACHINE',bold:true,italic:false}],contextual:true};
+ assert.deepEqual(pdfEmphasisPlan(r,target,opts),expected);
+ const ink=r.map((q,i)=>({...q,ink:i===0||i===4?'rgb(255, 0, 0)':i===2?'rgb(0, 0, 255)':i===6?'rgb(0, 120, 0)':'rgb(0, 0, 0)'}));
+ assert.deepEqual(pdfEmphasisPlan(ink,target,opts),{base:{...expected.base,ink:'rgb(0, 0, 0)'},spans:expected.spans.map((q,i)=>({...q,ink:['rgb(255, 0, 0)','rgb(0, 0, 255)','rgb(0, 120, 0)'][i]})),contextual:true});
+ for(const [rr,tt,oo] of [
+  [r,target,{...opts,nativePageLines:[s]}], [r,target,{...opts,nativePageLines:[lines[0],s,s,lines[2]]}],
+  [r,target,{...opts,nativePageLines:['Unrelated.',s,'Unrelated.']}], [r,target,{...opts,source:s.replace('must first','may first')}],
+  [r,target.replace('前','後'),opts], [r,target+'前',opts], [r,target.replace('RESERVE THE SYSTEM','ENGAGE THE MACHINE'),opts],
+  [r,target.replace('CORAL','CORAL2'),opts], [r.slice(0,7),target,opts],
+  [r.map((q,i)=>i===4?{...q,bold:false}:q),target,opts],
+  [r.map((q,i)=>i===1?{...q,bold:true}:q),target,opts],
+  [r.map((q,i)=>i===6?{...q,text:'RESERVE THE SYSTEM'}:q),target,opts],
+  [ink.map((q,i)=>i===4?{...q,ink:'rgb(0, 0, 255)'}:q),target,opts],
+  [ink.map((q,i)=>i===5?{...q,ink:undefined}:q),target,opts],
+ ]) assert.equal(pdfEmphasisPlan(rr,tt,oo),null);
+});

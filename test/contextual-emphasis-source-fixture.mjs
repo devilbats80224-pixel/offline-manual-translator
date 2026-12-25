@@ -58,5 +58,57 @@ export async function verifyContextualEmphasisSourceFixture(root){
    }
   }finally{await task.destroy();}
  }
- assert.equal(positive,9);return {positive,negative,sourceOnly:true,actualPaint:false};
+ assert.equal(positive,9);return {positive,negative,repeatedPrecondition:await verifyRepeatedReservationPreconditionSourceFixture(root),sourceOnly:true,actualPaint:false};
+}
+
+// The actual current 454d MIT row has an already verified semantic target,
+// but two repeated bold preconditions and two distinct bold controls had no
+// emphasis plan. Exact original source/target/geometry only; no pixel proof.
+export async function verifyRepeatedReservationPreconditionSourceFixture(root){
+ const file=path.join(root,'fixtures','mit-lam-rainbow.pdf');
+ assert.equal(await realpath(file),file);
+ const bytes=await readFile(file),edition=H(bytes);
+ assert.equal(edition,'27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b');
+ const task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ try{
+  const pdf=await task.promise,sections=[],loaded=[];assert.equal(pdf.numPages,2);
+  for(let p=1;p<=2;p++){
+   const pg=await pdf.getPage(p),raw=await pg.getTextContent();
+   if(p===1){await pg.getOperatorList();loaded.push({pg,lookup:indexPdfPageFonts(raw.items)});}
+   sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS})).section);
+  }
+  const section=sections[0],ordinal=27,u=section.units[ordinal-1],source=u.orig;
+  assert.equal(H(source),'b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3');
+  assert.equal(await contextualPageDigest(section),'b592a14ac17a18ae9be9cd1c18e35c0f937e0eb0d8e06c63e5582d1ba069c00e');
+  assert.equal(J(u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])),'523e28319708e69429611e862c8354cb04a8bcd90c8463fd935473eb724f0b9c');
+  assert.equal(u.boxes.length,2);assert.ok(u.boxes.every(b=>b.styleRuns.length===4));
+  const target=readApprovedDomainRelation(source,section.units.map(x=>x.orig),{documentDigest:edition,sourcePage:1});assert.equal(H(target),'75768c4f203d143c7c6fcfd9632cb01de1156b9a5a3ce7e3bd5bfcc87b9ec2e1');
+  u.put(target);
+  const {pg,lookup}=loaded[0],runs=u.boxes.flatMap(b=>b.styleRuns.map(r=>{
+   const f=lookup(r);assert.ok(f);return {...r,...pdfFontTraits(pg.commonObjs.get(f))};
+  }));
+  assert.equal(J(runs.map(({text,bold,italic,x,y,w})=>[H(text),bold,italic,x,y,w])),'408d7fd17238a4a2ae2618d42f35c4db9cac17e782786683d85754a55fa26a40');
+  let revision=0;const binding=bindContextualEmphasisRow({sections,section,unit:u,ordinal,revision:()=>revision,current:()=>true});assert.ok(binding?.current());
+  const ctx={singleLine:false,source,edition,page:1,ordinal,nativePageLines:binding.nativePageLines,nativeAdjacentPageLines:binding.nativeAdjacentPageLines};
+  const plan=pdfEmphasisPlan(runs,target,ctx);assert.equal(plan?.contextual,true);
+  assert.deepEqual(plan.base,{bold:false,italic:false});
+  assert.deepEqual(plan.spans.map(s=>[H(s.target),s.bold,s.italic]),[
+   ['6044e9f095e0b5e4d6282d554aa63a8d4954cade4afec314ad035baf8cccbc52',true,false],
+   ['610050fac190185e095347beb0036b92ea0a9c6bf3a42b9be9bea304c29dc05b',true,false],
+   ['4835a3ba0f88263ce4e0392507653887ad9204417d6bf0c6b7ac82403ac5f08c',true,false],
+  ]);
+  assert.equal(target.split(plan.spans[0].target).length,3);
+  const negatives=[
+   [runs,target,{...ctx,nativePageLines:[]}],
+   [runs,target,{...ctx,nativePageLines:[source,source]}],
+   [runs,target.replace('前','後'),ctx],
+   [runs,target.replace('RESERVE THE SYSTEM','ENGAGE THE MACHINE'),ctx],
+   [runs.map((r,i)=>i===4?{...r,bold:false}:r),target,ctx],
+   [runs.map((r,i)=>i===6?{...r,text:runs[2].text}:r),target,ctx],
+  ];
+  for(const [r,t,c] of negatives)assert.equal(pdfEmphasisPlan(r,t,c),null);
+  revision++;assert.equal(binding.current(),false);
+  const old=u.tr;u.tr+='!';u.tr=old;assert.equal(binding.current(),false);
+  return {positive:1,negative:negatives.length+2,sourceOnly:true,actualPaint:false};
+ }finally{await task.destroy();}
 }

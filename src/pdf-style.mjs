@@ -1,4 +1,4 @@
-import {contextualEmphasisMapper} from './pdf-contextual-emphasis.mjs';
+import {contextualEmphasisMapper,pairedReservationPreconditionEmphasis} from './pdf-contextual-emphasis.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {nativeMiraWipeBom,readComparisonFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
@@ -311,7 +311,7 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source,editio
    if(known)return {base,spans,...(contextualUsed?{contextual:true}:{})};
  }
  }
- return null;
+ return reservedScopedBold?null:pairedReservationPreconditionEmphasis(runs,source,translation,{nativePageLines,edition,page,nativeAdjacentPageLines});
 }
 
 // Keep a link and any PDF annotation on its original coordinates. Only the

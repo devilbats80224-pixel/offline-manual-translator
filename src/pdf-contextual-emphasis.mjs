@@ -2,6 +2,7 @@
 // the existing reviewed relation; this module does not translate, approve,
 // store, paint, or change numerical/geometry safeguards.
 import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
+import {readProtectedOperationalRelation} from './protected-operational-relations.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 
@@ -60,6 +61,44 @@ export function contextualEmphasisMapper(source,target,{nativePageLines,edition,
   }
   return null;
  };
+}
+
+// A repeated emphasis word is not generally a unique target span. Only the
+// complete, previously reviewed paired reservation/engagement role can
+// bind the two identical preconditions (Before -> 前). The two distinct
+// printed commands are independently styled; CORAL and the mandatory
+// explanatory text keep the regular base. This remains a contextual plan:
+// the existing live native-row and independent per-run ink gates still run.
+export function pairedReservationPreconditionEmphasis(runs,source,target,{nativePageLines,edition,page,nativeAdjacentPageLines}={}){
+ try{
+  if(typeof source!=='string'||source.length>800||typeof target!=='string'||target.length>1200||
+     !Array.isArray(runs)||Object.getPrototypeOf(runs)!==Array.prototype||runs.length!==8||Reflect.ownKeys(runs).length!==9||
+     !printedNumericInvariant(source,target).exact||translationIssues(source,target,true).length)return null;
+  const data=(o,k)=>Object.getOwnPropertyDescriptor(o,k)?.value;
+  const r=Array.from({length:8},(_,i)=>data(runs,String(i)));
+  if(r.some((v,i)=>!v||Object.getPrototypeOf(v)!==Object.prototype||typeof data(v,'text')!=='string'||
+      data(v,'bold')!==(i%2===0)||data(v,'italic')!==false))return null;
+  const atoms=r.map(v=>normalize(data(v,'text')));
+  if(atoms.join(' ')!==normalize(source)||!/^Before$/iu.test(atoms[0])||atoms[4]!==atoms[0]||
+     !/^using (?:this|the) system, you must first$/iu.test(atoms[1])||
+     !/^using (?:this|the) system, you must use the$/iu.test(atoms[5])||
+     atoms[2]!=='RESERVE THE SYSTEM'||atoms[6]!=='ENGAGE THE MACHINE'||
+     !/^in CORAL[.;]?$/u.test(atoms[3])||!/^in CORAL[.]?$/u.test(atoms[7]))return null;
+  const context={documentDigest:edition,sourcePage:page,nativeAdjacentPageLines};
+  if(readProtectedOperationalRelation(source,nativePageLines,context)!==target||
+     readApprovedDomainRelation(source,nativePageLines,context)!==target)return null;
+  const clauses=target.split('；'),before='使用本系統前，';
+  // Both visible occurrences of the exact target precondition must be the
+  // sole occurrences of 前, one before its own unique printed command.
+  if(clauses.length!==2||!clauses.every(c=>c.startsWith(before))||target.split('前').length!==3||
+     target.split(atoms[2]).length!==2||target.split(atoms[6]).length!==2||
+     !clauses[0].includes(atoms[2])||!clauses[1].includes(atoms[6]))return null;
+  const inks=r.map(v=>data(v,'ink')),hasInk=inks.some(v=>v!==undefined);
+  const validInk=v=>{const m=typeof v==='string'&&v.match(/^rgb\((\d{1,3}), (\d{1,3}), (\d{1,3})\)$/u);return !!m&&m.slice(1).every(c=>Number(c)<=255);};
+  if(hasInk&&(!inks.every(validInk)||inks[0]!==inks[4]||![3,5,7].every(i=>inks[i]===inks[1])))return null;
+  const style=i=>({bold:i%2===0,italic:false,...(hasInk?{ink:inks[i]}:{})});
+  return {base:style(1),spans:[{target:'前',...style(0)},{target:atoms[2],...style(2)},{target:atoms[6],...style(6)}],contextual:true};
+ }catch{return null;}
 }
 
 // Live host custody for a newly mapped style role. Keep the same source row,
