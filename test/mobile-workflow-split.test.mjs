@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {spawnSync} from 'node:child_process';
 
 const workflow=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
 const mobile=workflow.split(/^  mobile:\s*$/mu)[1]?.split(/^  mobile-retrieval:\s*$/mu)[0]??'';
@@ -72,17 +73,19 @@ test('macOS desktop stays native on the same major version and runs every previo
   assert.ok(desktop.includes('node test/'+file),'retains actual desktop test '+file);
 });
 
-test('the two native Intel desktop lanes gate the same full assertion set within the original budget',()=>{
+test('independent native Intel canonical lanes gate the same full assertion set within the original budget',()=>{
  const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
  const matrix=[...desktop.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(matrix,[
   ['Windows','windows-latest','all'],['macOS','macos-26-intel','render'],
-  ['macOS hosted and catalog','macos-26-intel','hosted'],['Linux','ubuntu-24.04','all'],
+  ['macOS hosted and catalog','macos-26-intel','hosted'],
+  ['macOS canonical reuse','macos-26-intel','canonical-reuse'],['macOS canonical white prefix','macos-26-intel','canonical-prefix'],
+  ['macOS canonical SKU knockout','macos-26-intel','canonical-sku'],['macOS canonical controlled wipe','macos-26-intel','canonical-wipe'],
+  ['Linux','ubuntu-24.04','all'],
  ]);
  assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"),'both Intel lanes independently attest the native architecture');
  const assigned={hosted:['hosted','hosted-smoke.mjs'],catalog:['hosted','public-catalog-smoke.mjs'],
   'cold-formats':['hosted','format-smoke.mjs','shared-no-model-fixture-browser.mjs','pdf-pair-smoke.mjs'],
-  browser:['render','reused-maintenance-smoke.mjs','pdf-bounded-white-prefix-browser.mjs'],
   'scan-limit-render':['render','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs','scoped-shared-reuse-render-smoke.mjs','native-white-procedure-render-browser.mjs'],
   'history-restart':['render','durable-vetted-browser.mjs']};
  const desktopSteps=desktop.split(/^      - name: /mu).slice(1);
@@ -94,7 +97,50 @@ test('the two native Intel desktop lanes gate the same full assertion set within
  }
  const audit=desktopSteps.find(s=>s.startsWith('Require every check assigned to this desktop lane'));
  assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED CATALOG FORMATS'));
- assert.ok(audit.includes('require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART'));
+ assert.ok(audit.includes('require_outcomes "$render" SCAN_LIMIT HISTORY_RESTART'));
+ const cases=[['reuse','reused-maintenance-smoke.mjs'],['prefix','pdf-bounded-white-prefix-browser.mjs'],['sku','pdf-sku-white-knockout-browser.mjs'],['wipe','controlled-wipe-packaged-browser.mjs']];
+ const combined=desktopSteps.find(s=>s.includes('id: browser\n'));
+ assert.ok(combined.includes("if: matrix.lane == 'all'\n"));
+ for(const [lane,file] of cases){
+  const step=desktopSteps.filter(s=>s.includes('id: canonical-'+lane+'\n'));
+  assert.equal(step.length,1);assert.ok(step[0].includes("if: matrix.lane == 'canonical-"+lane+"'\n"));
+  assert.ok(step[0].includes('run: set -o pipefail; node test/'+file+' 2>&1 | tee browser-summary.log\n'));
+  assert.ok(combined.includes('node test/'+file));
+  const env='CANONICAL_'+lane.toUpperCase();
+  assert.ok(audit.includes(env+': ${{ steps.canonical-'+lane+'.outcome }}'));
+  assert.ok(audit.includes('require_outcomes "$canonical_'+lane+'" '+env));
+  assert.ok(audit.includes('canonical-'+lane+') canonical_'+lane+'=success ;;'));
+ }
+ assert.ok(audit.includes('require_outcomes "$combined" BROWSER'));
+ assert.ok(audit.includes('*) echo "Unknown desktop CI lane"'));
+ assert.ok(audit.includes('if [[ "$RUNNER_OS" == macOS && "$LANE" == render ]]; then require_outcomes success NATIVE_PDF_WORKER; else require_outcomes skipped NATIVE_PDF_WORKER; fi'));
+ assert.match(desktop,/fail-fast: false/u);
+ assert.doesNotMatch(desktop,/continue-on-error|timeout-minutes: (?!17\b|2\b|4\b)\d+/u);
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
  assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$BROWSER_RESULT" = success/u);
+});
+
+test('actual desktop lane audit rejects any required missing, skipped, failed or cancelled case',()=>{
+ const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
+ const audit=desktop.split('      - name: Require every check assigned to this desktop lane\n')[1].split('      - name: Browser failure details\n')[0];
+ const script=audit.split('        run: |\n')[1].trimEnd().split('\n').map(line=>line.slice(10)).join('\n');
+ const canonical=['CANONICAL_REUSE','CANONICAL_PREFIX','CANONICAL_SKU','CANONICAL_WIPE'];
+ const keys=['HOSTED','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER',...canonical];
+ const lanes=[
+  ['all','Linux',['HOSTED','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART']],
+  ['all','Windows',['HOSTED','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART']],
+  ['hosted','macOS',['HOSTED','CATALOG','FORMATS']],
+  ['render','macOS',['SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER']],
+  ...canonical.map(key=>['canonical-'+key.slice(10).toLowerCase(),'macOS',[key]]),
+ ];
+ const run=(env)=>spawnSync('bash',['-c',script],{env:{PATH:process.env.PATH,GITHUB_STEP_SUMMARY:'/dev/null',...env},encoding:'utf8'});
+ for(const [lane,os,required] of lanes){
+  const env={LANE:lane,RUNNER_OS:os,...Object.fromEntries(keys.map(key=>[key,required.includes(key)?'success':'skipped']))};
+  assert.equal(run(env).status,0,lane);
+  for(const key of required)for(const status of ['failure','cancelled','skipped','']){
+   assert.notEqual(run({...env,[key]:status}).status,0,lane+' '+key+' '+status);
+  }
+  const extra=keys.find(key=>!required.includes(key));assert.notEqual(run({...env,[extra]:'success'}).status,0,lane+' unexpected run');
+  assert.notEqual(run({...env,LANE:'unknown'}).status,0);
+ }
 });
