@@ -2,11 +2,13 @@ import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {fo13HostReading,exactFo13NativeRequest,exactFo13NativeScopes,fo13TargetParts,fo13ProtectedOverlap,fo13Page4HostReading,exactFo13Page4Request,exactFo13Page4Scopes,fo13Page4Source,fo13Page4Target,fo13Page4Scope} from '../src/public-fo13-native-binding.mjs';
-import {readFo13NativeCandidateInputs,prepareFo13TwoLineNativeCandidate,readFo13Page4CandidateInputs,fo13ProtectedForegroundUnchanged} from '../src/pdf-native-display-replacement.mjs';
+import {readFo13NativeCandidateInputs,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,readFo13Page4CandidateInputs,fo13ProtectedForegroundUnchanged} from '../src/pdf-native-display-replacement.mjs';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
 // Actual original native-only omission; never a rendered or exported page.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {createCanvas} from '@napi-rs/canvas';
+import {paintDisplayNativeCjkCandidate} from '../src/pdf-native-chinese-carrier.mjs';
 import {PDFDocument,PDFName,PDFNumber,PDFRawStream} from 'pdf-lib';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading} from '../src/public-technical-phrases.mjs';
@@ -179,11 +181,22 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
  assert.equal(exactFo13OperatorGroups(groups),true);
  assert.equal(exactFo13OperatorGroups([[228,...groups[0]],groups[1]]),false);
  assert.equal(exactFo13OperatorGroups([groups[0],[...groups[1],279]]),false);
- const page4=await verifyFo13Page4Source({source,prior:result,priorRequest:request,open,OPS});
- return {nativeOmission:true,operators:9,page4,negative:13,precedingOwnerRetained:true,physicalPlacement:false,workerSourceAdmission:2,foregroundProtectionSynthetic:true,otherNativeReadingRejected:6,resourceSubsetSynthetic:6,hostGraphNegative:6,sourceCopyAndAnnotationNegative:5,arrayPrototypeNegative:5};
+ const phases=[];
+ const painted=await prepareFo13TwoLineNativeCandidate({source,sourceSha:fo13NativeEdition,request,open,OPS,createCanvas,onStage:p=>phases.push(p)});
+ assert.ok(painted,'exact Fo13 page5 native paint: '+phases.join(' / '));
+ assert.equal(phases.at(-1),'pixel-proof');assert.equal(H(painted.bytes),painted.binding.sha);
+ assert.ok(painted.binding.changes.length===2&&painted.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===2&&v[k].every(n=>n>=20))));
+ // The shifted fit cannot bypass a protected rectangle, or be used by
+ // an ordinary row which has no explicit overlapping protected-ink bound.
+ const row=admitted.rows[1],paintArgs={omissionPdf:result.bytes,omissionSha:result.binding.sha,pageNumber:5,displayRotation:0};
+ for(const bad of [{...row,inkExclusion:[row.box.slice()]},{...row,inkExclusion:[],placement:{...row.placement,y:row.box[1]+.1}}]){
+  assert.equal(await paintDisplayNativeCjkCandidate({...paintArgs,rows:[{...bad,createCanvas}]}),null);
+ }
+ const page4=await verifyFo13Page4Source({source,prior:result,priorRequest:request,painted,open,OPS});
+ return {nativeOmission:true,operators:9,page4,negative:13,precedingOwnerRetained:true,physicalPlacement:false,workerSourceAdmission:2,nativePaintProof:painted.binding.changes,inwardFitNegatives:2,foregroundProtectionSynthetic:true,otherNativeReadingRejected:6,resourceSubsetSynthetic:6,hostGraphNegative:6,sourceCopyAndAnnotationNegative:5,arrayPrototypeNegative:5};
 }
 
-async function verifyFo13Page4Source({source,prior,priorRequest,open,OPS}){
+async function verifyFo13Page4Source({source,prior,priorRequest,painted,open,OPS}){
  const original=new Uint8Array(source),doc=await PDFDocument.load(original,{updateMetadata:false,throwOnInvalidObject:true});
  assert.equal(await readNativePageResourceWitness({document:doc,pageNumber:4,ordered:true}),null);
  const witness=await readNativePageResourceWitness({document:doc,pageNumber:4,ordered:true,scopedOriginalSha:fo13NativeEdition});
@@ -220,5 +233,8 @@ async function verifyFo13Page4Source({source,prior,priorRequest,open,OPS}){
  }
  for(const change of [{targets:[{...targets[0],scope:[fo13Page4Scope[0]-.001,...fo13Page4Scope.slice(1)]}]},{targets:[{...targets[0],original:targets[0].original+'x'}]},{source:prior.bytes,sourceSha:prior.binding.sha},{...derivative,fo13Page4Original:new Uint8Array(14)}])assert.equal(await prepareSourceBoundPageOmission({...args,...change}),null);
  const bad=await PDFDocument.load(original,{updateMetadata:false,throwOnInvalidObject:true}),ext=bad.getPage(3).node.Resources().lookup(PDFName.of('ExtGState'));ext.lookup(ext.keys()[0]).set(PDFName.of('ca'),PDFNumber.of(.12345));assert.equal(await sameFo13ResourceClosure(bad,4),false);
- return {nativeOmission:true,operators:3,unverifiedPriorRejected:true,forgedPageRejected:true,jointWireProof:true,workerSourceAdmission:true,physicalPlacement:false};
+ const phases=[],jointPaint=await prepareFo13Page4NativeCandidate({source:painted.bytes,sourceSha:painted.binding.sha,original,priorPage5:painted,request,open,OPS,createCanvas,onStage:p=>phases.push(p)});
+ assert.ok(jointPaint,'exact Fo13 chained page4 native paint: '+phases.join(' / '));assert.equal(phases.at(-1),'pixel-proof');
+ assert.equal(H(jointPaint.bytes),jointPaint.binding.sha);assert.ok(jointPaint.binding.changes.length===2&&jointPaint.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===1&&v[k].every(n=>n>=20))));
+ return {nativeOmission:true,operators:3,unverifiedPriorRejected:true,forgedPageRejected:true,jointWireProof:true,workerSourceAdmission:true,physicalPlacement:false,nativePaintProof:jointPaint.binding.changes};
 }
