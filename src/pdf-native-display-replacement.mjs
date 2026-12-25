@@ -688,24 +688,24 @@ export async function prepareTrailingUrlNativeReplacement({source,sourceSha,page
 // candidate and final PDF independently; no downstream stamp may touch the
 // proved region or its one-pixel halo, nor reintroduce source text.
 export async function verifyDisplayNativeAfterPaint({candidate,output,pageNumber,scopes,open,createCanvas,signal,onStage,telComposite=false,fo13TwoLine=false,preservedRasterOriginal}={}){
- const note=stage=>{try{onStage?.(stage);}catch{}};
+ const note=(stage,detail)=>{try{onStage?.(stage,detail);}catch{}};
  try{
   note('host-reopen');
   if(!Array.isArray(scopes)||!scopes.length||signal?.aborted)return false;
   if((typeof __LITE__==='undefined'||!__LITE__)&&preservedRasterOriginal&&!await samePreservedRasterOriginalSubset(await PDFDocument.load(preservedRasterOriginal,{updateMetadata:false,throwOnInvalidObject:true}),await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'host-final'))return false;
-  if(fo13TwoLine&&!await sameFo13OriginalResourceSubset(await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'host-final'))return false;
+  if(fo13TwoLine&&!await sameFo13OriginalResourceSubset(await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'host-final')){note('host-resource-held');return false;}
   if(telComposite&&!await sameTelOriginalResourceSubset(await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'host-final'))return false;
   const a=await readPage(open,candidate,pageNumber,createCanvas,signal),b=await readPage(open,output,pageNumber,createCanvas,signal);
   if(!a||!b||a.pages!==b.pages||a.rotation!==b.rotation||!same(a.view,b.view)||!same(a.items,b.items)){note('host-native-transcript-drift');return false;}
   note('host-protected-pixels');
   for(const [i,r] of a.renders.entries()){
-   const t=b.renders[i];if(r.w!==t.w||r.h!==t.h)return false;
-   for(const scope of scopes){
+   const t=b.renders[i];if(r.w!==t.w||r.h!==t.h){if(fo13TwoLine)note('host-protected-shape');return false;}
+   for(const [scopeIndex,scope] of scopes.entries()){
     const [l,bot,right,top]=scope,box=range([[l,bot],[l,top],[right,bot],[right,top]].map(q=>r.point(...q)));
     const L=Math.max(0,Math.floor(box[0])-1),T=Math.max(0,Math.floor(box[1])-1),R=Math.min(r.w,Math.ceil(box[2])+1),B=Math.min(r.h,Math.ceil(box[3])+1);
-    if(L>=R||T>=B)return false;
+    if(L>=R||T>=B){if(fo13TwoLine)note('host-protected-shape');return false;}
     for(let y=T;y<B;y++)for(let x=L;x<R;x++)for(let j=0;j<4;j++){
-     const k=(y*r.w+x)*4+j;if(r.pixels[k]!==t.pixels[k])return false;
+     const k=(y*r.w+x)*4+j;if(r.pixels[k]!==t.pixels[k]){if(fo13TwoLine)note('host-protected-pixels',{scale:[1,1.5][i],scopeIndex});return false;}
     }
    }
   }

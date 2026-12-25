@@ -5,16 +5,16 @@ import {createHash} from 'node:crypto';
 const required=await readFile(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
 const diag=await readFile(new URL('../.github/workflows/unified-root-diagnostics-d223.yml',import.meta.url),'utf8');
 const lanes=['native-fo13-ordinary','native-fo13-sop'];
-const header='name: Focused Fo13 independent owner proof only\non:\n  push:\n    branches: [test/fo13-independent-owner-8974110]\npermissions:\n  contents: read\njobs:\n';
-const guard="    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-independent-owner-8974110'\n";
+const header='name: Focused Fo13 Save failure proof only\non:\n  push:\n    branches: [test/fo13-save-proof-551edb5]\npermissions:\n  contents: read\njobs:\n';
+const guard="    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-save-proof-551edb5'\n";
 const identity=`      - name: Verify exact diagnostic candidate checkout and base
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/fo13-independent-owner-8974110
+          test "$GITHUB_REF" = refs/heads/test/fo13-save-proof-551edb5
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 8974110f81cad91a826715b45d49f0a904d4cf86
+          test "$(git rev-parse HEAD^)" = 551edb5a6e3f8cff89232ce2670cef90455d2749
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
 `;
 const manifest=`      - name: Verify exact same-run diagnostic bundle manifest
@@ -25,7 +25,7 @@ const manifest=`      - name: Verify exact same-run diagnostic bundle manifest
           [[ "$DIAGNOSTIC_MANIFEST_SHA" =~ ^[a-f0-9]{64}$ ]]
           test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$DIAGNOSTIC_MANIFEST_SHA"
 `;
-const ownerUnit='      - name: Focused owner transaction and existing Fo13 regressions\n        run: node --test test/protected-owner-paint-transaction.test.mjs test/public-fo13-preview-diagnostic.test.mjs test/fo13-clean-preview-proof.test.mjs test/unified-root-diagnostics-workflow.test.mjs\n';
+const ownerUnit='      - name: Focused owner transaction and existing Fo13 regressions\n        run: node --test test/protected-owner-paint-transaction.test.mjs test/public-fo13-preview-diagnostic.test.mjs test/fo13-clean-preview-proof.test.mjs test/fo13-saved-failure-diagnostic.test.mjs test/unified-root-diagnostics-workflow.test.mjs\n';
 const ownerFixture="      - name: Exact Fo13 original native resource and owner geometry proof\n        if: matrix.lane == 'native-fo13-ordinary'\n        run: |\n          node --input-type=module <<'FO13'\n          import {readFile} from 'node:fs/promises';\n          import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';\n          import {verifyFo13NativeOmission} from './test/fo13-two-line-native-omission-fixture.mjs';\n          const source=new Uint8Array(await readFile('fixed-public-fixtures/fixtures/foamtec-13.pdf'));\n          const open=(data,options)=>getDocument({data,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS,...options});\n          const proof=await verifyFo13NativeOmission({source,open,OPS});\n          console.log(JSON.stringify({fo13NativeProof:proof}));\n          FO13\n";
 const names=['bundle','ubuntu-font','public-technical-reading'];
 function jobMap(workflow){
@@ -70,11 +70,11 @@ test('exact d223 required workflow untouched; diagnostic branch scope, two fixed
 });
 test('actual mutations of branch, exact base, permission, package linkage, physical lane or inherited gate refuse',()=>{
  for(const mutate of [
-  s=>s.replace('branches: [test/fo13-independent-owner-8974110]','branches: [main]'),
+  s=>s.replace('branches: [test/fo13-save-proof-551edb5]','branches: [main]'),
   s=>s.replace('contents: read','contents: write'),
   s=>s.replace('Diagnostic only - Build pinned HTML once','Build pinned HTML once'),
   s=>s.replace('fetch-depth: 2','fetch-depth: 1'),
-  s=>s.replace('8974110f81cad91a826715b45d49f0a904d4cf86','0'.repeat(40)),
+  s=>s.replace('551edb5a6e3f8cff89232ce2670cef90455d2749','0'.repeat(40)),
   s=>s.replace('native-fo13-ordinary, ',''),
   s=>s.replace(ownerUnit,''),
   s=>s.replace(ownerFixture,''),

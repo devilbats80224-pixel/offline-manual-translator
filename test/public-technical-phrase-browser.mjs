@@ -1,3 +1,4 @@
+import {collectFo13SavedFailure,preserveFo13SavedFirstFailure} from './fo13-saved-failure-diagnostic.mjs';
 import {readFo13PreviewFrames,independentFo13CleanPreviewProof,independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
 import {publicRasterHeadingDiagnostic} from '../src/native-raster-heading-diagnostic.mjs';
 import {nativeRasterHeadingReproof} from '../src/native-raster-heading-reproof.mjs';
@@ -686,8 +687,8 @@ async function verifyOutput(output){
     const boxes=await sourceRegions(p);let before,after;
     try{before=raster(input,p);after=raster(output,p);}catch(e){firstVisualFailure={case:'saved-independent-raster',page:p,dpi:isRaster?144:72};throw e;}
     if(before.w!==after.w||before.h!==after.h){firstVisualFailure={case:'saved-raster-dimensions',page:p,expected:[before.w,before.h],actual:[after.w,after.h]};throw Error('independent output raster dimensions');}
-    const changed=boxes.filter(q=>{const v=rasterChanges(before,after,q);return v.changed>=20&&v.removed>=8&&v.added>=8;}).length;
-    savedRowsChanged+=changed;if(isTelComposite&&p===1)telCompositeSaved=changed;if(changed!==boxes.length){firstVisualFailure={case:'saved-native-pixels',page:p,expected:boxes.length,actual:changed};throw Error('independent saved source-position pixels unchanged');}
+    const nativePixelCounts=boxes.map(q=>rasterChanges(before,after,q)),changed=nativePixelCounts.filter(v=>v.changed>=20&&v.removed>=8&&v.added>=8).length;
+    savedRowsChanged+=changed;if(isTelComposite&&p===1)telCompositeSaved=changed;if(changed!==boxes.length){firstVisualFailure={case:'saved-native-pixels',page:p,expected:boxes.length,actual:changed,...(isFo13&&[4,5].includes(p)?{nativePixelCounts}: {})};throw Error('independent saved source-position pixels unchanged');}
     // Utah p6 LEVEL is the one existing compact graphic stamp with a
     // source-proven seam of one native pixel. At 144 dpi the lower protected
     // strip and authorized stamp share a covering pixel row, despite disjoint
@@ -755,6 +756,51 @@ async function verifyOutput(output){
 // the adjacent marked source item. Compare Poppler against separately
 // reconstructed omission rather than treating covered source ink as a
 // protected image difference. No raw content is written or logged.
+// Same actual output, no saved artifact retained. Inspect both exact native
+// carriers and all three independent raster resolutions even if the first
+// generic assertion failed. Existing layout report is private in-memory
+// observation of the actual Save, never printed or published raw.
+async function fo13SavedFailureEvidence(page,view,output,first){
+ const scopes=p=>p===4?[fo13Page4Scope]:fo13NativeScopes,hashes=p=>p===4?[fo13Page4Source]:fo13LineHashes;
+ const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ const result=await collectFo13SavedFailure({
+  layout:async()=>{
+   const more=view.locator('#result-more');if(await more.getAttribute('open',{timeout:1000})===null)await more.locator('summary').click({timeout:1000});
+   if(!await view.locator('#layout-report').isVisible())return null;
+   let d;try{
+    await Promise.all([page.waitForEvent('download',{timeout:3000}).then(value=>{d=value;}),view.locator('#layout-report').click({timeout:1000})]);
+    const path=await d.path(),st=await lstat(path);if(!st.isFile()||st.size>2*1024*1024)return null;
+    const rows=JSON.parse(await readFile(path,'utf8'));if(!Array.isArray(rows)||rows.length>20000)return null;
+    return [4,5].map(p=>{
+     const matches=rows.filter(r=>r?.kind==='native-fo13-boundary'&&r.page===p);
+     const diagnostic=matches.length===1?publicFo13Diagnostic(matches[0]):null;
+     return diagnostic?.direct===false?diagnostic:null;
+    });
+   }finally{await d?.delete().catch(()=>{});}
+  },
+  native:async p=>{
+   const a=open(input),b=open(output);
+   try{
+    const [orig,saved]=await Promise.all([a.promise,b.promise]),[x,y]=await Promise.all([orig.getPage(p),saved.getPage(p)]);
+    const [old,next]=await Promise.all([x.getTextContent(),y.getTextContent()]);
+    const reading=pack.filter(g=>g.edition===row.sha256&&g.page===p).flatMap(g=>g.rows).find(r=>p===4?r.index===11&&r.sourceSHA===fo13Page4Source&&r.targetSHA===fo13Page4Target:r.index===8&&r.sourceSHA===fo13CanonicalSource&&r.targetSHA===fo13CanonicalTarget);
+    const targets=p===4?(reading?[reading.target]:null):fo13TargetParts(reading?.target);if(!targets)return null;
+    const norm=s=>s.normalize('NFC').replace(/\s/gu,''),count=(items,hash)=>items.filter(r=>typeof r.str==='string'&&H(r.str.trim())===hash).length;
+    const owners=scopes(p).map(([l,bot,right,top],i)=>{
+     const local=next.items.filter(r=>typeof r.str==='string'&&r.transform?.[4]>=l&&r.transform?.[4]<=right&&r.transform?.[5]>=bot&&r.transform?.[5]<=top);
+     return {sourceBefore:count(old.items,hashes(p)[i]),sourceAfter:count(next.items,hashes(p)[i]),targetExact:norm(local.map(r=>r.str).join(''))===norm(targets[i]),localItems:Math.min(local.length,1000)};
+    });
+    return {geometry:orig.numPages===6&&saved.numPages===6&&JSON.stringify([x.view,x.rotate])===JSON.stringify([y.view,y.rotate]),owners};
+   }finally{await a.destroy().catch(()=>{});await b.destroy().catch(()=>{});}
+  },
+  raster:(p,dpi)=>{
+   if(dpi===72&&first?.page===p&&first.case==='saved-native-pixels'&&first.nativePixelCounts?.length===scopes(p).length)return {native:first.nativePixelCounts};
+   const old=raster(input,p,dpi),after=raster(output,p,dpi);if(old.w!==after.w||old.h!==after.h)return {geometryMatch:false};
+   return {geometryMatch:true,native:scopes(p).map(scope=>rasterChanges(old,after,normalizedBox(scope)))};
+  }
+ });
+ return {outputSHA:H(output),...result};
+}
 async function verifyFo13Page4Output(output){
  const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
  const a=open(input),b=open(output);let target;
@@ -852,7 +898,9 @@ try{
   else if(!isReconstructed){stage='actual-original-position-preview';await verifyPreview(view,c);}
   if(isRasterHeading){stage='actual-raster-heading-original-position-preview';await verifyRasterHeadingPreview(view);}
   if(isMit)await view.evaluate(()=>window.qaMitTraceReset());
-  stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else if(isUrl){await verifyOutput(output);await verifyUrlOutput(output);}else await verifyOutput(output);
+  stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else if(isUrl){await verifyOutput(output);await verifyUrlOutput(output);}else if(isFo13){
+   try{await verifyOutput(output);}catch(error){const first=firstVisualFailure;await preserveFo13SavedFirstFailure(error,first,()=>fo13SavedFailureEvidence(p,view,output,first),(original,diagnostic)=>{if(original){firstVisualFailure=original;firstVisualFailure.fo13SavedDiagnostic=diagnostic;}});}
+  }else await verifyOutput(output);
   if(isRasterHeading)await verifyRasterHeadingOutput(output);
   if(isFo13){await verifyFo13Page4Output(output);await verifyFo13Output(output);}
   if(isMit){mitSavedStyle=await mitStyleRead(view,await mitRegions(),'MIT-save-exact-repeated-bold-trace','save');await verifyMitOutput(output);}

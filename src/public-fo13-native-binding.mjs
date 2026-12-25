@@ -155,7 +155,7 @@ const fo13PixelRefusalStages=new Set(['fo13-other-page-graph-held',
  ])]);
 export function isFo13PixelRefusalStage(stage){return typeof stage==='string'&&fo13PixelRefusalStages.has(stage);}
 const fo13DiagnosticWorkerStages=new Set(['not-dispatched','request-admission','worker-request','worker-reply-admission','worker-timeout','typed-reading','source-page','source-layout-bind','source-omission','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof','omission-source-seal','omission-native-transcript','omission-native-transcript-unavailable','omission-source-resource','omission-source-resource-scope','omission-raw-slot-budget','omission-numeric-omission','omission-source-glyph-group','omission-raw-slot-probe','omission-native-omission-proved']);
-const fo13DiagnosticHostStages=new Set(['not-attempted','direct-witness-held','direct-witness-shape','direct-witness-geometry','direct-witness-foreign-exterior','direct-witness-row-ink','direct-witness-readback','direct-witness-proved','protected-crop-held','pre-body-witness-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception','native-readback','pixel-proof','independent-reopen']);
+const fo13DiagnosticHostStages=new Set(['not-attempted','direct-witness-held','direct-witness-shape','direct-witness-geometry','direct-witness-foreign-exterior','direct-witness-row-ink','direct-witness-readback','direct-witness-proved','protected-crop-held','pre-body-witness-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception','native-readback','pixel-proof','independent-reopen','host-reopen','host-resource-held','host-native-transcript-drift','host-protected-shape','host-protected-pixels','host-reproof-verified','host-reproof-exception']);
 // Bounded exact two-scale typed telemetry, no pixels, crop coordinates,
 // source strings or admission authority. Missing/malformed remains unknown.
 const projectedFo13RasterArea=(i,scale)=>{
@@ -187,6 +187,14 @@ export function publicFo13Diagnostic(value){
   if(![4,5].includes(page)||typeof intent!=='boolean'||typeof direct!=='boolean'||typeof enabled!=='boolean'||typeof fallback!=='boolean'||!Number.isSafeInteger(placed)||placed<0||placed>(page===4?1:2))return null;
   const pick=(k,set)=>set.has(own(value,k))?own(value,k):'other-held';
   const out={page,intent,direct,enabled,stage:pick('stage',fo13DiagnosticStages),gate:pick('gate',fo13DiagnosticGates),workerStage:isFo13PixelRefusalStage(own(value,'workerStage'))?own(value,'workerStage'):pick('workerStage',fo13DiagnosticWorkerStages),pageStage:pick('pageStage',fo13DiagnosticPageStages),host:pick('host',fo13DiagnosticHostStages),placed,fallback};
+  if(!direct){
+   const saved=own(value,'saveHost'),stage=own(saved??{},'stage');
+   if(['host-reopen','host-resource-held','host-native-transcript-drift','host-protected-shape','host-protected-pixels','host-reproof-verified','host-reproof-exception'].includes(stage)){
+    out.saveHost={stage};
+    const detail=own(saved,'detail'),scale=own(detail??{},'scale'),index=own(detail??{},'scopeIndex');
+    if(stage==='host-protected-pixels'&&keys(detail,['scale','scopeIndex'])&&[1,1.5].includes(scale)&&Number.isSafeInteger(index)&&index>=0&&index<(page===4?6:9))out.saveHost.detail={scale,scopeIndex:index};
+   }
+  }
   if(page===5&&direct&&out.stage==='worker-verified'){
    const attribution=readFo13RasterAttribution(own(value,'workerRasterAttribution'));if(attribution)out.workerRasterAttribution=attribution;
    const protectedChanged=own(value,'hostMatchedProtected');
