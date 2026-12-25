@@ -337,3 +337,47 @@ test('display-worker request admits all exact row slots through existing native 
  mixed.scopedPage.displayRotation=90;assert.equal(boundedScopedSaveWorkerRequest(mixed,version),null);
  const old=make(5);delete old.scopedPage.displayRotation;assert.equal(boundedScopedSaveWorkerRequest(old,version),null);
 });
+
+test('automatically selected second loaded native PDF starts a byte-free warm after selection and before body work',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createNativeWorkerSelectionTracker,bindNativeWorkerPreparation}=await import('../src/pdf-native-browser-worker-client.mjs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const addFiles=app.slice(app.indexOf('async function addFiles('));
+ const begin=addFiles.indexOf('  finally{loading=false;redraw();}');
+ const end=addFiles.indexOf('  if(added.some(j=>j.error))',begin);
+ assert.ok(begin>=0&&end>begin);
+ const afterLoad=addFiles.slice(begin,end).replace('  finally{loading=false;redraw();}','  loading=false;redraw();');
+ const method=layout.match(/  const prepareSelectedNativeSave=\(\)=>[^;]+;/u)?.[0];
+ for(const scenario of ['auto','manual','failed','changed','canceled','no-source','first']){
+  const previous={},next={},other={};let births=0,kills=0,posts=0,current=scenario==='first'?next:previous,canceled=false;
+  const events=[];
+  const worker=createNativePdfWorkerClient({version,prepareFor:15000,start(){births++;events.push(['start',current]);return {terminate(){kills++;events.push(['kill']);},postMessage(){posts++;}};}});
+  try{
+   const transition=createNativeWorkerSelectionTracker((old,n)=>{events.push(['selection',old,n]);worker.discardPrepared();});
+   transition(current);
+   const make=(owner,canWarm=true)=>{
+    const producer=bindNativeWorkerPreparation(worker,()=>current===owner&&!canceled);
+    const factory=Function('canWarm','nativeReplacementProducer',(method??'const prepareSelectedNativeSave=()=>canWarm&&nativeReplacementProducer.prepare()===true;')+'return prepareSelectedNativeSave;');
+    return {prepareSelectedNativeSave:factory(canWarm,producer)};
+   };
+   previous.doc=make(previous);next.doc=scenario==='failed'?null:make(next,scenario!=='no-source');
+   if(scenario!=='first')assert.equal(previous.doc.prepareSelectedNativeSave(),true);
+   const added=[next],auto=scenario!=='manual';
+   // Real selection callback receives the current exact job after assignment;
+   // the old job's prepared worker must terminate before new preparation.
+   const run=Function('added','current','$','automatic','sync','capture',
+    'let loading=true;const redraw=()=>{capture(current);sync(current);};'+afterLoad+'return current;');
+   const capture=j=>{current=j;if(scenario==='changed'&&j===next)current=other;if(scenario==='canceled'&&j===next)canceled=true;};
+   run(added,current,id=>({checked:id==='auto-start'&&auto}),auto,transition,capture);
+   // Test actual selected job's own wrapper checks stale selection rather than
+   // granting a speculative worker to another source.
+   assert.equal(posts,0);
+   if(scenario==='auto'||scenario==='first')assert.equal(births,scenario==='first'?1:2,scenario);
+   else assert.equal(births,1,scenario);
+   if(scenario==='auto'){assert.equal(kills,1);assert.deepEqual(events,[['selection',null,previous],['start',previous],['selection',previous,next],['kill'],['start',next]]);}
+  }finally{worker.discardPrepared();}
+ }
+ assert.ok(method,'new source offer exists as the actual layout method');
+ assert.ok(layout.includes('cancelNativeWorkerReview,prepareSelectedNativeSave,prepareReadyNativeSave,regionCanvas'));
+});

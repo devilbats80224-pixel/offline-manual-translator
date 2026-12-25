@@ -1,3 +1,4 @@
+import {liteCataloguePlugin} from '../scripts/lite-catalog-pack.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';import {readFile} from 'node:fs/promises';import {runInNewContext} from 'node:vm';
 import {boundedSourceSHA256} from '../src/bounded-source-sha.mjs';
@@ -43,11 +44,11 @@ test('actual Lite resolver excludes full footer data and retains previous no-rol
  const fs=await import('node:fs/promises'),path=await import('node:path'),{build}=await import('esbuild');
  const packager=await fs.readFile(new URL('../build.mjs',import.meta.url),'utf8'),start=packager.indexOf('const plugins=lite?'),end=packager.indexOf('const syntheticPublic=',start);
  assert.ok(start>=0&&end>start);
- const pluginsFor=new Function('lite','path',packager.slice(start,end)+'return plugins;');
+ const pluginsFor=new Function('lite','path','liteCataloguePlugin',packager.slice(start,end)+'return plugins;');
  const resolveDir=path.default?.resolve('src')??path.resolve('src');
  const config={stdin:{contents:"import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';globalThis.testFooterRole=verifiedPublicFilenameFooterLiteral;",resolveDir},bundle:true,write:false,minify:true,platform:'browser',format:'iife',metafile:true};
- const full=await build({...config,plugins:pluginsFor(false,path.default??path)});
- const lite=await build({...config,plugins:pluginsFor(true,path.default??path)});
+ const full=await build({...config,plugins:pluginsFor(false,path.default??path,liteCataloguePlugin)});
+ const lite=await build({...config,plugins:pluginsFor(true,path.default??path,liteCataloguePlugin)});
  const names=x=>Object.keys(x.metafile.inputs);
  assert.ok(names(full).some(x=>x.endsWith('/native-filename-footer-catalog.json')||x.endsWith('native-filename-footer-catalog.json')));
  assert.ok(names(lite).some(x=>x.endsWith('native-filename-footer-lite.mjs')));

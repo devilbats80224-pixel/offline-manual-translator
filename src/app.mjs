@@ -1946,6 +1946,10 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null}={}){
   try{for(const f of files)added.push(await addOne(f,[], '',[], '',[],automatic,fullSopPage,nativeHostPreview));}
   finally{loading=false;redraw();}
   if(added.some(j=>j.doc)&&(!current?.doc||$('auto-start').checked&&!$('page-step').checked)){current=added.find(j=>j.doc);redraw();}
+  // Loading a second automatic PDF may have completed while the old job
+  // still owned preparation. After selection sync invalidates that job,
+  // offer the newly selected source-bound, byte-free worker before body work.
+  if(automatic&&$('auto-start').checked&&!$('page-step').checked&&added.includes(current))current?.doc?.prepareSelectedNativeSave?.();
   if(added.some(j=>j.error)){
     status(added.filter(j=>j.error).map(j=>j.file.name+'：'+j.error).join('；'),true);
   }else{const count=added.reduce((a,j)=>a+j.doc.sections.length,0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'先比對已驗詞句，有新內容才啟動本機翻譯引擎。'));}

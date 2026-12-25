@@ -12,7 +12,7 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
  assert.equal(sealPublicReconstructedBodyDocument(rawToken,doc.sections),true);
  const original=doc.publicReconstructedBodyReadingAt;
  doc.publicReconstructedBodyReadingAt=()=>readPublicReconstructedBodyReading(rawToken);
- const bindings={guardDomainSenseDraft,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,preserveInstruction:()=>false,proposeNativePaperSafetyLabel:()=>{throw Error('primary paint');}};
+ const bindings={guardDomainSenseDraft,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,preserveInstruction:()=>false,proposeNativePaperSafetyLabel:()=>{throw Error('primary paint');},safety:()=>{throw Error('primary paint');},stageSafety:()=>{throw Error('primary paint');},reviewedMemory:{current:()=>true},footerCurrent:[]};
  try{
   let blocked=null;const token=await preparePublicTechnicalPhrasePage(doc,section,{overridden:u=>u===blocked});
   const pending=rows.map(r=>({u:section.units[r.index],k:r.index,reading:publicTechnicalPhraseReading(token,section.units[r.index])}));
@@ -49,8 +49,8 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   const mark=()=>{for(const x of pending){x.u.put('old target');clearPublicPrimaryBodyReading(x.u);}};
   const check=out=>{assert.deepEqual(rows.map(r=>out[r.index]),expected);for(const x of pending){assert.ok(!x.u.tr);assert.equal(readPublicPrimaryBodyReading(x.u),x.reading);}};
   const restoreStart=app.indexOf('const publicCurrent=publicPending.every('),restoreEnd=app.indexOf('    }\n    // An approved reading',restoreStart);
-  const restore=new Function(...Object.keys(bindings),'receipt','i','j','publicPending','publicTechnical','keepOriginal','let provePublicResult=true;'+app.slice(restoreStart,restoreEnd));
-  mark();const restored=body();restore(...Object.values(bindings),[restored],0,{},pending,token,()=>{});check(restored.result);
+  const restore=new Function(...Object.keys(bindings),'receipt','i','j','publicPending','publicTechnical','keepOriginal','let provePublicResult=true;const originalReceipt=receipt[i],restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:[...originalReceipt.unresolved]},stagedMemory=true,stagedPuts=[],put=(u,t)=>stagedPuts.push(()=>u.put(t)),restoreFooterDrafts=[],receiptCurrent=()=>receipt[i]===originalReceipt;'+app.slice(restoreStart,restoreEnd)+'return receipt[i];');
+  mark();const restored=restore(...Object.values(bindings),[body()],0,{},pending,token,()=>{});check(restored.result);
   const partialStart=app.indexOf('const publicCurrent=publicPending.every(',restoreEnd),partialEnd=app.indexOf('if(addedIncomplete)j.incomplete=',partialStart);
   const partial=new Function(...Object.keys(bindings),'publicPending','publicTechnical','revisedResults','revisedUnresolved','stagedPuts','signal','partial','let foreignHomeReview=false,addedIncomplete=0,keptOriginal=0;'+app.slice(partialStart,partialEnd));
   mark();const revised=body();partial(...Object.values(bindings),pending,token,revised.result,revised.unresolved,[],{aborted:false},{current:()=>true});check(revised.result);
@@ -86,7 +86,7 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   // Changed live scope after preparation rejects all pending members before
   // the respective actual application loops; no stale translated native tr.
   blocked=pending[0].u;
-  mark();const staleRestored=body();restore(...Object.values(bindings),[staleRestored],0,{},pending,token,()=>{});
+  mark();const staleRestored=restore(...Object.values(bindings),[body()],0,{},pending,token,()=>{});
   assert.deepEqual(rows.map(r=>staleRestored.result[r.index]),pending.map(x=>x.u.text));
   assert.ok(pending.every(x=>!x.u.tr&&readPublicPrimaryBodyReading(x.u)===null));
   mark();const stalePartial=body();partial(...Object.values(bindings),pending,token,stalePartial.result,stalePartial.unresolved,[],{aborted:false},{current:()=>true});

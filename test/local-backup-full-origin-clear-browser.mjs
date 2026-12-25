@@ -14,7 +14,7 @@ const server=createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&u.pathname==='/')return res.writeHead(200,{'content-type':'text/html'}).end('<title>Synthetic full origin clear proof</title>');
-  if(req.method==='GET'&&['/src/public-technical-phrase-pack.json','/src/public-reconstructed-body-catalog.json'].includes(u.pathname))return res.writeHead(200,{'content-type':'application/json'}).end(await readFile(join(source,u.pathname.slice('/src/'.length))));
+  if(req.method==='GET'&&['/src/public-technical-phrase-pack.json','/src/public-reconstructed-body-catalog.json','/src/native-filename-footer-catalog.json'].includes(u.pathname))return res.writeHead(200,{'content-type':'application/json'}).end(await readFile(join(source,u.pathname.slice('/src/'.length))));
   const m=u.pathname.match(/^\/src\/([a-z-]+\.mjs)$/);
   if(m&&req.method==='GET')return res.writeHead(200,{'content-type':'text/javascript'}).end(await readFile(join(source,m[1])));
   const path=u.pathname.split('/'),name=path[4];
