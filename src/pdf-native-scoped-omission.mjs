@@ -1,4 +1,5 @@
-import {fo13NativeScopes,fo13LineHashes,fo13OperatorGroups} from './public-fo13-native-binding.mjs';
+import {fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13Page4Source,fo13Page4Scope,fo13Page4Operators,sealFo13Source,sameFo13Source} from './public-fo13-native-binding.mjs';
+import {verifiedFo13Page5Bytes} from './pdf-native-display-replacement.mjs';
 export {fo13NativeScopes};
 // Preparatory, default-off adapter. An omission receipt is not a final save:
 // no bytes may be shown or saved until Chinese paint, native text, and
@@ -204,28 +205,33 @@ export async function prepareDisplayBoundPageOmission({displayRotation,...args}=
  if(![0,90,180,270].includes(displayRotation))return null;
  return prepareSourceBoundPageOmission({...args,displayRotation});
 }
-export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,onStage}={}){
+export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,fo13Page4Original,fo13PriorPage5,onStage}={}){
  const exactOversize=source instanceof Uint8Array&&source.length===14783623&&sourceSha==='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'&&pageNumber===1&&displayRotation===0&&Array.isArray(targets)&&targets.length===6;
- const exactFo13=sourceSha===fo13NativeEdition&&pageNumber===5&&displayRotation===0;
- const fence=exactOversize?exactTargetFence(targets,6):exactFo13?exactTargetFence(targets,2):null;
+ const derivativeFo13=pageNumber===4&&displayRotation===0&&sourceSha!==fo13NativeEdition&&fo13Page4Original!==undefined;
+ const originalFo13=derivativeFo13?sealFo13Source(fo13Page4Original):null;
+ if(fo13Page4Original!==undefined&&(!derivativeFo13||!originalFo13||!verifiedFo13Page5Bytes(fo13PriorPage5,source,sourceSha))||fo13PriorPage5!==undefined&&!derivativeFo13)return null;
+ const exactFo13=(sourceSha===fo13NativeEdition&&[4,5].includes(pageNumber)||derivativeFo13)&&displayRotation===0;
+ const fence=exactOversize?exactTargetFence(targets,6):exactFo13?exactTargetFence(targets,pageNumber===4?1:2):null;
  if((exactOversize||exactFo13)&&!fence)return null;
  if(fence)targets=fence.snapshot;
  if(!(source instanceof Uint8Array)||source.length>8*1024*1024&&!exactOversize||!Array.isArray(targets)||!targets.length||targets.length>(displayRotation===undefined?4:192)||
    targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||t.original.length>300||normal(t.original).length<2)||
    typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
    displayRotation!==undefined&&![0,90,180,270].includes(displayRotation)||typeof contextualFontDefaults!=='boolean'||contextualFontDefaults&&displayRotation!==0)return null;
- const check=()=>{if(fence&&!fence.current())throw Error('stale-exact-source-target');};
+ const check=()=>{if(fence&&!fence.current()||derivativeFo13&&(!sameFo13Source(fo13Page4Original,originalFo13)||!verifiedFo13Page5Bytes(fo13PriorPage5,source,sourceSha)))throw Error('stale-exact-source-target');};
  const note=stage=>{check();try{onStage?.(stage);}catch{}check();};
  const fail=stage=>{note(stage);return null;};
  try{
   note('source-seal');
   const sealed=new Uint8Array(source),sealedSha=await hash(sealed);check();
   if(sourceSha&&sealedSha!==sourceSha)return null;
+  if(derivativeFo13&&await hash(originalFo13)!==fo13NativeEdition)return null;check();
   if(exactFo13){
-   for(let i=0;i<2;i++){if(!same(targets[i].scope,fo13NativeScopes[i])||await hash(new TextEncoder().encode(targets[i].original))!==fo13LineHashes[i])return fail('source-resource-scope');check();}
+   const scopes=pageNumber===4?[fo13Page4Scope]:fo13NativeScopes,hashes=pageNumber===4?[fo13Page4Source]:fo13LineHashes;
+   for(let i=0;i<scopes.length;i++){if(!same(targets[i].scope,scopes[i])||await hash(new TextEncoder().encode(targets[i].original))!==hashes[i])return fail('source-resource-scope');check();}
   }
   const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});check();
-  const scopedOriginalSha=displayRotation===0?sealedSha:undefined;
+  const scopedOriginalSha=displayRotation===0?(derivativeFo13?fo13NativeEdition:sealedSha):undefined;
   const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha});check();if(!witness||exactOversize&&!witness.exactTelResourceClosure||exactFo13!==Boolean(witness.exactFo13ResourceClosure))return fail('source-resource');
   // PDF.js CanvasGraphics.setFont uses the pinned identity matrix only
   // when a font omits its matrix. For contextual rows only, a single exact
@@ -284,7 +290,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   // All existing source-scope, slot-probe, native readback and independent
   // downstream pixel proof requirements remain in force.
   if(witness.exactTelResourceClosure&&!exactTelOperatorGroups(operatorGroups))return fail('source-resource-scope');
-  if(witness.exactFo13ResourceClosure&&!exactFo13OperatorGroups(operatorGroups))return fail('source-resource-scope');
+  if(witness.exactFo13ResourceClosure&&!(pageNumber===4?same(operatorGroups,[fo13Page4Operators]):exactFo13OperatorGroups(operatorGroups)))return fail('source-resource-scope');
   selected.sort((a,b)=>a-b);
   if(enlarged&&!exactDualBomSelection({selected,operatorIndices:selected.map(i=>before.out[i].i),renderedCount:before.out.length}))return fail('bounded-bom-atom-selection');
   ranges.sort((a,b)=>a[0]-b[0]);

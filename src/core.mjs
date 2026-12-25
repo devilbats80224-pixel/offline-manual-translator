@@ -90,6 +90,47 @@ export function restore(raw, seq) {
   const out=raw.replace(/QZXMNAB\d{4,}CDXZQ/giu,m=>expected.get(m.toUpperCase()));
   return leakedMarker(out)?null:out;
 }
+// A second protected encoding reduces marker length, without exposing a
+// protected term to inference. It is a distinct bounded retry, not fuzzy
+// repair of a damaged marker. The original full source remains the QA owner.
+function compactProtectedSentence(source,protectedInput){
+  if(source.length>550||!/^[A-Z]/u.test(source.trim())||!/[.!?]$/u.test(source.trim())||
+     !protectedInput?.seq.length||protectedInput.seq.length>24)return null;
+  const seq=protectedInput.seq.map(([mark,value],i)=>['QZXMN'+String(i).padStart(4,'0')+'XZQ',value]);
+  let text=protectedInput.text;
+  protectedInput.seq.forEach(([mark],i)=>{text=text.replace(mark,seq[i][0]);});
+  return {text,seq};
+}
+function restoreCompactSentence(raw,compact){
+  const {text,seq}=compact;
+  if(typeof raw!=='string'||!raw.trim()||raw.length>2200||badRepeat(raw)||!/[\p{Script=Han}]/u.test(raw))return null;
+  const marks=[...raw.matchAll(/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu)];
+  // A retry is accepted only when each exact anchor occurs once, in its
+  // original order. Never recover by guessing a missing or malformed ID.
+  if(marks.length!==seq.length||marks.some((m,i)=>m[0].toUpperCase()!==seq[i][0]))return null;
+  const remainder=raw.replace(/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu,'');
+  if(leakedMarker(remainder)||/XZQ/iu.test(remainder)||!/[\p{Script=Han}]/u.test(remainder))return null;
+  // All residual Latin letters must belong to an exact, still-unprotected
+  // source literal. Use only established printed roles and exact marked
+  // trademarks, never arbitrary glossary/English word presence. In mixed
+  // prose AS/IT and ordinal suffixes are not independently safe literals.
+  const sourceRest=text.replace(/QZXMN\d{4}XZQ/gu,' ');
+  const literalCounts=new Map();
+  for(const [word] of sourceRest.matchAll(/(?<![\p{L}\d])(?:[A-Za-z][A-Za-z\d._/-]*[®™℠]|[A-Za-z][A-Za-z\d_-]*)(?![\p{L}\d])/gu)){
+    const role=printedSafeLabelRole(word);
+    if(/[®™℠]$/u.test(word)||approvedBrandTerm(word)===word||word==='Chamber'||
+       role==='known-abbreviation'&&!/^(?:AS|IT|ST|ND|RD|TH)$/u.test(word))
+      literalCounts.set(word,(literalCounts.get(word)??0)+1);
+  }
+  let residual=remainder;
+  for(const [word,count] of [...literalCounts].sort((a,b)=>b[0].length-a[0].length)){
+    const matches=[...residual.matchAll(new RegExp('(?<![\\p{Script=Latin}\\d])'+literal(word)+'(?![\\p{Script=Latin}\\d])','gu'))];
+    if(matches.length>count)return null;
+    residual=residual.replace(new RegExp('(?<![\\p{Script=Latin}\\d])'+literal(word)+'(?![\\p{Script=Latin}\\d])','gu'),' ');
+  }
+  if(/\p{Script=Latin}/u.test(residual))return null;
+  return raw.replace(/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu,(_,offset)=>seq[marks.findIndex(m=>m.index===offset)][1]).trim();
+}
 export function splitLong(text, limit=550) {
   if (text.length<=limit) return [text];
   let t=text, out=[];
@@ -415,7 +456,9 @@ function rpsWipeFigure(source,body,lines){
  return draft;
 }
 
+const compactRetryBudgetKey=Symbol('compactRetryBudget');
 export async function renderText(source,terms,call,options={}){
+ options={...options,[compactRetryBudgetKey]:options[compactRetryBudgetKey]??{used:false}};
  // Exact printed equipment identity is not a translated sentence or an
  // automatically reusable relation, even if a historical draft says otherwise.
  if(printedSafeLabelRole(source)==='known-equipment-model'||verifiedInstitutionHeaderLiteral(source,options)||verifiedPublicFilenameFooterLiteral(source,options))return {text:source,caution:false,review:false};
@@ -426,7 +469,7 @@ export async function renderText(source,terms,call,options={}){
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
 }
-async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null}={}) {
+async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,[compactRetryBudgetKey]:compactBudget}={}) {
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const foreignHome=renderUnscopedRobotAxisHomeDraft(source,{documentScope,nativePageLines});if(foreignHome)return foreignHome;
@@ -520,7 +563,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // A tightly defined prohibition preserves both the action and the prerequisite.
   const rule=source.trim().match(/^(?:(.+[.!?])\s+)?never\s+load\s+(?:a|the)\s+(mask|reticle)\s+without\s+first\s+(?:stripping\s+off|removing)\s+the\s+(photoresist)[.!]?$/iu);
   if(rule){
-    const lead=rule[1]?await renderText(rule[1],terms,call):null;
+    const lead=rule[1]?await renderText(rule[1],terms,call,{[compactRetryBudgetKey]:compactBudget}):null;
     const prerequisite='未先去除光阻（'+rule[3]+'），不得裝載光罩（'+rule[2]+'）。';
     return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
   }
@@ -565,7 +608,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(slotWipe)return {text:slotWipe,caution:true,review:false,verifiedProcedure:true};
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
-    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry,[compactRetryBudgetKey]:compactBudget});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
@@ -582,7 +625,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const known=typeof rps==='string'?rps:rps?.conflict?null:deposition??readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
     let body;
-    try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry});}
+    try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry,[compactRetryBudgetKey]:compactBudget});}
     catch(error){if(!rps?.conflict||error?.name==='AbortError')throw error;}
     if(rps?.conflict){
       // Keep ordinary translation available, but the conflicting page cannot
@@ -667,6 +710,28 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(fixed!==null)return {text:fixed,caution,review:true,untranslated:false,retryKind:'verified-data-retention'};
     return {text:source,caution,review:true,untranslated:true,issue:primaryIssues[0]};
   }
+  // A lost/duplicated protected anchor is common in local MT. Retry the
+  // complete source with a short distinct encoding, never an isolated
+  // English gap or a bare equipment name. Preserve the same provider and
+  // existing full-source domain, numeric, trademark and condition gates.
+  const retryCompact=async protectedSource=>{
+    if(compactBudget.used)return null;
+    const compact=compactProtectedSentence(source,protectedSource);
+    if(!compact)return null;
+    compactBudget.used=true;
+    const retryInput=input===source?compact.text:expand(compact.text);
+    let knownFailure=false;
+    try{knownFailure=(await verifiedFailedAnchorRetry?.(retryInput))===true;}catch{}
+    const retry=knownFailure?null:await call(retryInput);
+    const fixed=restoreCompactSentence(retry,compact);
+    return fixed!==null&&!modelIssues(fixed).length&&admitsDomainSentence(source,fixed)
+      ?{text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'compact-protected-whole'}:null;
+  };
+  if(lockedTerminology&&(whole===null&&primaryIssues[0]==='protected-anchor-unmatched'||
+     primaryIssues.includes('changed-trademark'))&&typeof raw==='string'&&/[\p{Script=Han}]/u.test(raw)&&!badRepeat(raw)){
+    const repaired=await retryCompact(protectedInput);
+    if(repaired)return repaired;
+  }
   // A failed full paragraph gets one case-normalized retry, not another
   // whole page pass. Judge it against the original, not against the rewrite.
   if((!lockedTerminology||lockedModel)&&(fromPage||documentMaintenanceContext)&&input===source){
@@ -690,6 +755,11 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const retry=knownFailure?null:await call(retryInput);
     const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
     if(fixed!==null&&!modelIssues(fixed).length)return {text:fixed,caution,review:true};
+    if(knownFailure||typeof retry==='string'&&/[\p{Script=Han}]/u.test(retry)&&!badRepeat(retry)&&
+       (fixed===null||modelIssues(fixed).includes('changed-trademark'))){
+      const repaired=await retryCompact(z);
+      if(repaired)return repaired;
+    }
   }
   // Retry only whole standalone sentences, and only once after the full context
   // failed. A single failed sentence rejects the merged candidate.
@@ -698,7 +768,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(sentences.length){
       const result=[];
       for(const sentence of sentences){
-        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry,nativePageLines,nativeDocumentLines,cassetteFeedContext});
+        const part=await renderText(sentence,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry,nativePageLines,nativeDocumentLines,cassetteFeedContext,[compactRetryBudgetKey]:compactBudget});
         if(part.untranslated||!/[\p{Script=Han}]/u.test(part.text))break;
         result.push(part);
       }
@@ -713,7 +783,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const rewritten=allowInstructionRetry&&fromPage&&source.trim().match(/^ensure to\s+((?:clean|scrub|wipe|rinse|inspect|check|remove|place)\b.{9,320})$/iu);
   if(rewritten&&!/\b(?:unless|not|never|no|except|only|before|after|until|without|do not)\b/i.test(rewritten[1])){
     const body=rewritten[1][0].toUpperCase()+rewritten[1].slice(1);
-    const retry=await renderText(body,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry});
+    const retry=await renderText(body,terms,call,{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry,[compactRetryBudgetKey]:compactBudget});
     if(!retry.untranslated&&/\p{Script=Han}/u.test(retry.text)){
       const marked=/^(?:務必|必須)/u.test(retry.text)?retry.text:'務必'+retry.text;
       if(!modelIssues(marked).length)return {text:marked,caution,review:true};

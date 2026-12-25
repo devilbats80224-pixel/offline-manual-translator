@@ -1,11 +1,13 @@
+import {capturePageRenderGeneration,requireCurrentRenderGeneration,currentReviewedFigure,effectiveFigureInput} from './current-render-generation.mjs';
 export function pdfPreviewSections(sections,page){
  if(page==null)return sections;
  if(!Number.isInteger(page)||page<1||sections[page-1]?.p!==page)throw new RangeError('預覽頁碼不在原文件內。');
  return [sections[page-1]];
 }
 function figureFor(job,page){
- return job.reviewedRasterFigurePreview?.get(page)??job.verifiedFigurePreview?.get(page)??job.imageSections?.[page-1];
+ return currentReviewedFigure(job,page)??effectiveFigureInput(job,page);
 }
+export function capturePdfPageRenderGeneration(job,page){return capturePageRenderGeneration(job,page,figureFor);}
 function previewImageNotes(job,page,figure){
  if(figure===job.imageSections?.[page-1])return job.imageSections;
  const out=job.imageSections?.slice()??[];
@@ -18,13 +20,15 @@ export function getPdfPreviewOutput(job,page){
  pdfPreviewSections(job.doc.sections??job.sections,page);
  const figure=figureFor(job,page);
  const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary];
+ const generation=capturePageRenderGeneration(job,page,figureFor);
+ requireCurrentRenderGeneration(generation);
  const cache=job.pagePreview??=new Map();
  const previous=cache.get(page);
- if(previous&&scope.every((item,i)=>item===previous.scope[i])){
+ if(previous&&previous.generation.current()&&scope.every((item,i)=>item===previous.scope[i])){
   cache.delete(page);cache.set(page,previous);return previous.promise;
  }
  cache.delete(page);
- const value={scope,promise:Promise.resolve().then(()=>job.doc.export(previewImageNotes(job,page,figure),job.repairs,page))};
+ const value={scope,generation,promise:Promise.resolve().then(async()=>{requireCurrentRenderGeneration(generation);const result=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page);requireCurrentRenderGeneration(generation);return result;})};
  cache.set(page,value);
  while(cache.size>2)cache.delete(cache.keys().next().value);
  value.promise.catch(()=>{if(cache.get(page)===value)cache.delete(page);});
@@ -40,25 +44,32 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  if(!state){state={cache:new Map(),tail:Promise.resolve(),last:null};directFrames.set(job,state);}
  const figure=figureFor(job,page);
  const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview];
+ const generation=capturePageRenderGeneration(job,page,figureFor);
+ requireCurrentRenderGeneration(generation);
  const old=state.cache.get(page);
- if(old&&scope.every((item,i)=>item===old.scope[i])){
+ if(old&&old.generation.current()&&scope.every((item,i)=>item===old.scope[i])){
   state.cache.delete(page);state.cache.set(page,old);state.last=old;
   return old.promise;
  }
- const value={scope,promise:null};
+ const value={scope,generation,promise:null};
  state.cache.delete(page);state.cache.set(page,value);state.last=value;
  while(state.cache.size>2)state.cache.delete(state.cache.keys().next().value);
  value.promise=state.tail.then(async()=>{
   if(directFrames.get(job)!==state||state.last!==value)return null;
+  requireCurrentRenderGeneration(generation);
   const canvases=allocate();
   const localHost=typeof allocateTarget==='function';
   const stopped=()=>directFrames.get(job)!==state||localHost&&state.last!==value||shouldStop?.();
   const pdf=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{shouldStop:stopped,allocateTarget,nativeScopedPreview});
+  if(!generation.current()){
+   for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
+   requireCurrentRenderGeneration(generation);
+  }
   if(localHost&&stopped()){
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
    return null;
   }
-  return pdf?.direct?{pdf,canvases}:null;
+  return pdf?.direct?{pdf,canvases,generation}:null;
  });
  state.tail=value.promise.then(frame=>{
   if(!frame&&state.cache.get(page)===value)state.cache.delete(page);

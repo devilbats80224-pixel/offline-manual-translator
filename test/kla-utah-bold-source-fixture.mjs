@@ -1,3 +1,4 @@
+import {compileLayoutUnitPutHook} from './source-extraction-closure.mjs';
 import assert from 'node:assert/strict';
 import {readFile,realpath} from 'node:fs/promises';
 import path from 'node:path';
@@ -25,9 +26,7 @@ export async function verifyKlaUtahBoldSourceFixture(root){
  let positive=0,negative=0,stale=0;
  // Exercise the actual existing unit.put revision hook, without a browser.
  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const putHook=layout.match(/for\(const unit of section\.units\)\{const put=unit\.put\.bind\(unit\);unit\.put=v=>\{[^\n]+\};\}/u)?.[0];
- assert.ok(putHook);
- const instrument=new Function('section','klaBoldRevisions','fo13Revisions','clearReviewedContextualNative','clearPublicPrimaryBodyReading',putHook);
+ const instrument=await compileLayoutUnitPutHook(layout);
  try{
   const doc=await task.promise;
   for(const page of [1,2,4]){
@@ -47,6 +46,7 @@ export async function verifyKlaUtahBoldSourceFixture(root){
     positive++;
     const deny=(rr=runs,tr=target,ctx=context)=>{assert.equal(pdfEmphasisPlan(rr,tr,ctx),null);negative++;};
     for(const change of [{edition:'0'.repeat(64)},{page:p+1},{ordinal:ordinal+1},{singleLine:false},{source:u.orig+'!'}])deny(runs,target,{...context,...change});
+    assert.equal(pdfEmphasisPlan(runs,target,{singleLine:true,source:u.orig,nativePageLines:[u.orig]}),null,'contextual role cannot recertify missing exact reviewed scope');
     deny(runs,target+'!');deny(runs.map((r,i)=>i===1?{...r,x:r.x+.1}:r));
     deny(runs.map((r,i)=>i===1?{...r,y:r.y+.1}:r));
     deny(runs.map((r,i)=>i===1?{...r,w:r.w+.1}:r));
@@ -59,7 +59,7 @@ export async function verifyKlaUtahBoldSourceFixture(root){
      const rr={...u,boxes:u.boxes.map(b=>({...b,styleRuns:b.styleRuns.map(r=>({...r}))}))};
      const sec={...section,units:section.units.slice(),view:{rotation:0,viewBox:section.view.viewBox.slice()}};
      sec.units[ordinal-1]=rr;const sections=[];sections[p-1]=sec;
-     const revisions=new WeakMap([[rr,0]]);instrument({units:[rr]},revisions,new WeakMap(),()=>{},()=>{});
+     const revisions=new WeakMap([[rr,0]]);instrument({section:{units:[rr]},klaBoldRevisions:revisions,fo13Revisions:new WeakMap(),contextualStyleRevisions:new WeakMap()});
      rr.put(target);let active=true;
      if(mode==='initial-box')rr.boxes[0].w+=1;
      if(mode==='initial-run')rr.boxes[0].styleRuns[0].w+=1;

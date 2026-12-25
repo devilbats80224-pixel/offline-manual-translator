@@ -1,3 +1,4 @@
+import {compileSourceExtraction,layoutFixtureSource} from './source-extraction-closure.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
@@ -8,12 +9,12 @@ import {fo13HostReading} from '../src/public-fo13-native-binding.mjs';
 import {bindReviewedKlaBoldRow} from '../src/pdf-style.mjs';
 const text=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 
-test('every compact BOM transitive source changes the actual native worker version',async()=>{
+test('compact BOM, contextual emphasis and grouped source transitive sources change the actual native worker version',async()=>{
  const packager=await text('build.mjs');
  const first=packager.indexOf('const nativeWorkerFiles='),last=packager.indexOf('const nativePdfWorker=',first);
  assert.ok(first>=0&&last>first);
  const dependencies=['src/public-dual-bom-descriptor.mjs','src/public-dual-bom-worker-proof.mjs',
-  'src/reconstructed-bom-omission-budget.mjs','src/public-reconstructed-body-reading.mjs','src/public-reconstructed-body-catalog.json','src/vendor-catalog-terms.mjs'];
+  'src/reconstructed-bom-omission-budget.mjs','src/public-reconstructed-body-reading.mjs','src/public-reconstructed-body-catalog.json','src/vendor-catalog-terms.mjs','src/pdf-contextual-emphasis.mjs','src/approved-domain-relations.mjs','src/publisher-wipe-operation-relations.mjs','src/publisher-repeat-relations.mjs','src/native-raised-degree-groups.mjs','src/ocr-coverage.mjs','src/source-graphic-inventory.mjs'];
  async function version(opaque,modified){
   const source='(async()=>{'+packager.slice(first,last)+'return nativeWorkerVersion;})()';
   return runInNewContext(source,{nativeWorkerBuild:true,nativeOpaqueReview:opaque,createHash,
@@ -66,21 +67,17 @@ test('stale compact BOM reviews never fall through to ordinary composition',asyn
 test('initial exact BOM custody survives intervening selection awaits and refusal fallback cleanup',async()=>{
  const src=await text('src/layout.mjs'),a=src.indexOf('    const editionHex=await digest;'),b=src.indexOf('    let adoptedHostCanvas,retryTarget;',a);
  assert.ok(a>=0&&b>a);
- const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const select=new AsyncFunction('ctx',`const {digest,sections,prepareDualBomMarkerPlan,prepareFo17CompactMarkerPlan,checkedTelCompositeSave,checkedDisplaySave,checkedNativeReview,checkedScopedSave,hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,fo13HostReading,bindReviewedKlaBoldRow}=ctx;
- const previewPage=null,directCanvases=null,hostRenderer=null,nativeHostPreview=null,documentBuffer={byteLength:1},
- artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false},
- pdfPreviewSections=s=>s,readPublicPrimaryBodyReading=()=>null,readReviewedContextualNative=()=>null,
- klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap(),
- telCompositeEdition='foreign',telCompositeBytes=2,prepareTelCompositeHostPlan=()=>null;
- ${src.slice(a,b)}return pending;`);
+ const select=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:src.slice(a,b),async:true,
+  mockImports:['prepareDualBomMarkerPlan','prepareFo17CompactMarkerPlan'],prelude:`const {digest,sections,checkedTelCompositeSave,checkedDisplaySave,checkedNativeReview,checkedScopedSave}=ctx;
+  const previewPage=null,directCanvases=null,hostRenderer=null,nativeHostPreview=null,documentBuffer={byteLength:1},
+  artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();`,suffix:'return pending;'});
  // Edition is now captured once before selection. Exercise the remaining actual
  // awaited review boundaries; Fo17 intentionally skips legacy/scoped review.
  for(const lane of ['public-bom','fo17-compact'])for(const phase of lane==='public-bom'?['native-review','scoped-review','tel-refusal']:['tel-refusal']){
   let live=true,reads=0,display=0,tel=0,native=0,scoped=0;
   const plan=()=>({current:()=>live}),none=()=>null;
   const digest={then(ok){reads++;ok('a'.repeat(64));}};
-  assert.equal(await select({digest,sections:[{units:[]}],prepareDualBomMarkerPlan:lane==='public-bom'?plan:none,prepareFo17CompactMarkerPlan:lane==='fo17-compact'?plan:none,
+  assert.equal(await select({digest,sections:[{p:1,units:[]}],prepareDualBomMarkerPlan:lane==='public-bom'?plan:none,prepareFo17CompactMarkerPlan:lane==='fo17-compact'?plan:none,
    hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,fo13HostReading,bindReviewedKlaBoldRow,
    checkedNativeReview:async()=>{native++;if(phase==='native-review')live=false;return null;},
    checkedScopedSave:async()=>{scoped++;if(phase==='scoped-review')live=false;return null;},
@@ -91,25 +88,24 @@ test('initial exact BOM custody survives intervening selection awaits and refusa
   assert.equal(native,lane==='public-bom'?1:0);assert.equal(scoped,lane==='public-bom'&&phase!=='native-review'?1:0);
  }
  const g=src.indexOf('    const procedureGuards='),h=src.indexOf('\n',g);
- const guards=new Function('telStart','telStartCurrent','publicBomStart','fo17Start','publicBomStartCurrent','review','klaBoldStart','fo13Start','fo13Current',src.slice(g,h)+'return procedureGuards;');
+ const guards=new Function('telStart','telStartCurrent','publicBomStart','fo17Start','publicBomStartCurrent','review','klaBoldStart','fo13Start','fo13Page4Start','fo13Current',src.slice(g,h)+'return procedureGuards;');
  for(const lane of ['public-bom','fo17-compact']){
-  let live=true,fn=()=>live;const list=guards(null,()=>true,lane==='public-bom'?[{}]:[],lane==='fo17-compact'?[{}]:[],fn,null,[],null,()=>true);
+  let live=true,fn=()=>live;const list=guards(null,()=>true,lane==='public-bom'?[{}]:[],lane==='fo17-compact'?[{}]:[],fn,null,[],null,null,()=>true);
   assert.ok(list.every(check=>check()));live=false;assert.ok(list.some(check=>!check()),lane+' fallback cleanup has no initial guard');
  }
- for(const lane of ['kla-bold','fo13-two-line']){let live=true,fn=()=>live;const list=guards(null,()=>true,[],[],()=>true,null,lane==='kla-bold'?[{current:fn}]:[],lane==='fo13-two-line'?{}:null,fn);assert.ok(list.every(check=>check()));live=false;assert.ok(list.some(check=>!check()),lane+' fallback cleanup has no initial guard');}
+ for(const lane of ['kla-bold','fo13-two-line','fo13-page4']){let live=true,fn=()=>live;const list=guards(null,()=>true,[],[],()=>true,null,lane==='kla-bold'?[{current:fn}]:[],lane==='fo13-two-line'?{}:null,lane==='fo13-page4'?{}:null,fn);assert.ok(list.every(check=>check()));live=false;assert.ok(list.some(check=>!check()),lane+' fallback cleanup has no initial guard');}
 });
 
 test('actual display selection never queues a new worker after initial compact custody changes',async()=>{
  const src=await text('src/layout.mjs'),a=src.indexOf('  async function checkedDisplaySave('),b=src.indexOf('  const canWarm=',a);
  assert.ok(a>=0&&b>a);
- const run=new Function('ctx',`const {documentBuffer,digest,pdfjs,sections,nativeReplacementProducer,prepareFo17CompactMarkerPlan,prepareDualBomMarkerPlan}=ctx;
- const pipePDF=()=>({}),pdfPreviewSections=s=>s,planScopedSavePages=()=>[],imageGeometry=new Map(),
- readReviewedContextualNative=()=>null,nativeDisplayCandidate=()=>null,readPublicPrimaryBodyReading=()=>null;
- ${src.slice(a,b)}return checkedDisplaySave;`);
+ const run=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:src.slice(a,b),
+  mockImports:['pdfjs','prepareFo17CompactMarkerPlan','prepareDualBomMarkerPlan','planScopedSavePages','nativeDisplayCandidate'],prelude:`const {documentBuffer,digest,sections,nativeReplacementProducer}=ctx;
+  const pipePDF=()=>({}),imageGeometry=new Map();`,suffix:'return checkedDisplaySave;'});
  for(const lane of ['public-bom','fo17-compact'])for(const phase of ['document-open','worker-null','worker-refused']){
   let live=true,calls=0,disposed=0;
   const unit={},section={p:1,units:[unit],view:{rotation:0,viewBox:[0,0,612,792]}},plan=()=>({current:()=>true,rows:[{}],entries:[{unit}]}),none=()=>null;
-  const ctx={documentBuffer:new ArrayBuffer(1),digest:Promise.resolve('a'.repeat(64)),sections:[section],
+  const ctx={planScopedSavePages:()=>[],nativeDisplayCandidate:()=>null,documentBuffer:new ArrayBuffer(1),digest:Promise.resolve('a'.repeat(64)),sections:[section],
    pdfjs:{getDocument:()=>({promise:Promise.resolve().then(()=>{if(phase==='document-open')live=false;return {}; }),destroy:async()=>{disposed++;}})},
    prepareFo17CompactMarkerPlan:lane==='fo17-compact'?plan:none,prepareDualBomMarkerPlan:lane==='public-bom'?plan:none,
    nativeReplacementProducer:async()=>{calls++;live=false;return phase==='worker-refused'?{refused:true}:null;}};

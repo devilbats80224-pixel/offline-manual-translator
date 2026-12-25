@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Exact hash-only locator proof for previously held Cornell source paragraphs.
 // Reviewer candidate only. No target text, runtime admission, learning or paint.
 import assert from 'node:assert/strict';
@@ -91,8 +92,8 @@ export async function verifyCornellReviewedPage({doc,args,token,proof,entry}){
  const wrong=new Uint8Array(args.source);wrong[0]^=1;assert.equal(await preparePublicReconstructedBodyReading({...args,source:wrong}),null);negatives++;
  assert.equal(await preparePublicReconstructedBodyReading({...args,edition:'0'.repeat(64)}),null);negatives++;
  const altered=structuredClone(reconstructedCatalog),changed=altered.find(g=>g.edition===args.edition&&g.page===section.p);changed.members[0].target+=' 999';
- const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
- const bad=new Function('catalog','printedNumericInvariant','printedNumericTokens','translationIssues',exactCode+';return preparePublicReconstructedBodyReading;')(altered,printedNumericInvariant,printedNumericTokens,translationIssues);
+ const compile=await compileReconstructedFixture();
+ const bad=compile(altered).preparePublicReconstructedBodyReading;
  assert.equal(await bad(args),null);negatives++;
  // Fresh and restored reading-only adapter, no replacement of ordinary body,
  // malformed partial body and explicit scoped correction rejected.

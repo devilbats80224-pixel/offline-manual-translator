@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Actual fixed public complete wetting, rinsing and drying clauses, reading only. No original
 // text bundled and no broad maintenance-context or learning exemption.
 import assert from 'node:assert/strict';
@@ -34,7 +35,7 @@ async function verifyOneWettingSource({doc,args,token,proof},q){
  const catalogue=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),defaults=parseGlossary(defaultTerms(detectDocumentProfile(doc.sections))),reviewed=reviewedCorpusTerms(doc.sections,edition),resolution=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(edition)}),lexical=t=>catalogConflict(t,catalogue)??scopedLexicalConflict(t,resolution);
  assert.equal(Boolean(lexical(source)),false);
  let negatives=0;
- const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const compile=await compileReconstructedFixture();
  for(const mutate of [
   (g,m)=>m.target+=' 999',
   (g,m)=>m.index=i-1,
@@ -42,7 +43,7 @@ async function verifyOneWettingSource({doc,args,token,proof},q){
   (g,m)=>m.sourceSHA='0'.repeat(64),
  ]){
   const entries=structuredClone(catalog),g=entries.find(x=>x.edition===edition&&x.page===s.p),m=g.members.find(x=>x.sourceSHA===q.sourceSHA);mutate(g,m);
-  const api=new Function('catalog','printedNumericInvariant','printedNumericTokens','translationIssues',exactCode+';return preparePublicReconstructedBodyReading;')(entries,printedNumericInvariant,printedNumericTokens,translationIssues);
+  const api=compile(entries).preparePublicReconstructedBodyReading;
   assert.equal(await api(args),null);negatives++;
  }
 

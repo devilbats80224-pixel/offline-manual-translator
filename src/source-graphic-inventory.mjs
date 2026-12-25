@@ -56,10 +56,11 @@ export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDon
  const made=plans.slice(0,completed);
  const contains=(p,r)=>p.x<=r.x&&p.y<=r.y&&p.x+p.w>=r.x+r.w&&p.y+p.h>=r.y+r.h;
  const rows=regions.map((r,index)=>{
-  const planned=plans.filter(p=>intersects(p,r)).length,done=made.filter(p=>intersects(p,r)).length;
+  const touches=p=>p.fragmentGeometry===true?p.members?.some(m=>m.index===index):intersects(p,r);
+  const planned=plans.filter(touches).length,done=made.filter(touches).length,fullyCropped=made.some(p=>p.fragmentGeometry!==true&&contains(p,r)),groupContextCropCompleted=made.some(p=>p.fragmentGeometry===true&&touches(p)&&contains(p,r));
   const observed=labels.filter(x=>x.rect&&intersects(x.rect,r)),mapped=observed.filter(x=>Array.isArray(x.box)&&Array.isArray(x.figure)&&Array.isArray(r.ownerFigure)&&x.figure.length===r.ownerFigure.length&&x.figure.every((v,i)=>v===r.ownerFigure[i])).length;
-  return {index,planned,completed:done,fullyCropped:made.some(p=>contains(p,r)),observed:observed.length,mapped,
-   state:!quickDone||done!==planned?'scan-incomplete':!observed.length?(made.some(p=>contains(p,r))?'negative-unverified':'quick-only-unverified'):mapped!==observed.length?'observed-unmapped':'positive-unverified'};
+  return {index,planned,completed:done,fullyCropped,groupContextCropCompleted,observed:observed.length,mapped,
+   state:!quickDone||done!==planned?'scan-incomplete':!observed.length?(fullyCropped?'negative-unverified':groupContextCropCompleted?'group-context-negative-unverified':'quick-only-unverified'):mapped!==observed.length?'observed-unmapped':'positive-unverified'};
  });
  const unowned=labels.filter(x=>!Array.isArray(x.box)||!Array.isArray(x.figure)).length;
  return {quickDone,planned:plans.length,completed,regions:rows,observed:labels.length,unowned,uncertainRows,

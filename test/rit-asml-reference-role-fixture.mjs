@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Actual fixed public RIT source, exact six-title source layout and single
 // printed PAS 5500 model suffix. Reading only, never a layout or owner grant.
 import assert from 'node:assert/strict';
@@ -34,14 +35,14 @@ export async function verifyRitAsmlReferenceRoleFixture({doc,args,token,proof}){
  assert.equal(catalogConflict(source,catalogue),null);assert.equal(scopedLexicalConflict(source,resolution),null);
  assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,g),1);
  let negatives=0;
- const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const compile=await compileReconstructedFixture();
  const bad=[q=>delete q.referenceModelSuffix,q=>q.referenceModelSuffix=false,q=>q.affected[0].index=12,q=>q.members[0].sourceSHA='0'.repeat(64),q=>q.page=2];
  for(const alteredTarget of [target.replace('/300','300'),target.replace('/300','/250'),target.replace('/300','300 nm'),target+' /300',target.replace('/300','/300 mm'),target.replace('PAS 5500','PAS 5000'),target.replace('PAS 5500','PAS 5500 /300').replace('至 /300 型','至該型')]){
   // Rewriting both hashes cannot assign authority to a different translation
   // or suffix, even if a generic parser would consider it numerically clear.
   bad.push(q=>{q.members[0].target=alteredTarget;q.members[0].targetSHA=H(alteredTarget);q.primaryGroups[0].rows[0].target=alteredTarget;q.primaryGroups[0].rows[0].targetSHA=H(alteredTarget);});
  }
- for(const mutate of bad){const altered=structuredClone(catalog),q=altered.find(x=>x.edition===edition&&x.page===1);mutate(q);const api=new Function('catalog','printedNumericInvariant','printedNumericTokens','translationIssues',exactCode+';return preparePublicReconstructedBodyReading;')(altered,printedNumericInvariant,printedNumericTokens,translationIssues);assert.equal(await api(args),null);negatives++;}
+ for(const mutate of bad){const altered=structuredClone(catalog),q=altered.find(x=>x.edition===edition&&x.page===1);mutate(q);const api=compile(altered).preparePublicReconstructedBodyReading;assert.equal(await api(args),null);negatives++;}
  const title=titleRaw[5],baseline=title.transform[5];title.transform[5]+=.01;try{assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);negatives+=2;}finally{title.transform[5]=baseline;}
  const neighbor=s.units[12],orig=neighbor.orig;neighbor.orig='foreign';try{assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);negatives+=2;}finally{neighbor.orig=orig;}
  return {groups:1,negatives};

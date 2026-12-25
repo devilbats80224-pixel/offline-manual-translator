@@ -136,7 +136,7 @@ function stripSourceSeal(context,reviewedGroups){
 }
 function currentStripSource(proof,context){
  const now=proof&&stripSourceSeal(context,proof.reviewedGroups);
- return !!now&&now.graph===proof.seal.graph&&now.refs.length===proof.seal.refs.length&&now.refs.every((v,i)=>v===proof.seal.refs[i]);
+ return !!now&&(!proof.fragment||proof.context===context&&stripData(context,'width')===proof.width&&stripData(context,'height')===proof.height&&stripData(context,'rotation')===proof.rotation&&stripData(context,'reviewedGroups')===proof.reviewedRef)&&now.graph===proof.seal.graph&&now.refs.length===proof.seal.refs.length&&now.refs.every((v,i)=>v===proof.seal.refs[i]);
 }
 export function continuousGraphicStripAreas(context={}){
  const keys=['regions','paintReceipts','uprightNamed','textRegions','width','height','rotation','inventory','reviewedGroups'];
@@ -195,6 +195,56 @@ export function continuousGraphicStripAreas(context={}){
   const d=relation(run.at(-1),q);if(!d||direction&&direction!==d){finish();run=[q];continue;}direction=d;run.push(q);}
  finish();return groups.slice(0,4);
 }
+// General fragmented raster paint (small masks, assembled strips and icons)
+// is a page-local scan planning problem, not evidence of a single image owner.
+// Candidate groups use exact original operator+ordinal membership. No member
+// disappears merely because it is tiny or coincident with another member.
+export function graphicFragmentAreas(context={},existing=[]){
+ const roots=['regions','paintReceipts','uprightNamed','textRegions','width','height','rotation','inventory','reviewedGroups'];
+ if(!context||typeof context!=='object'||roots.some(k=>Object.hasOwn(context,k)&&!Object.hasOwn(Object.getOwnPropertyDescriptor(context,k),'value'))||!stripDense(existing))return [];
+ const [regions,paintReceipts,uprightNamed,textRegions,width,height,rotation,inventory,reviewedGroups]=roots.map(k=>stripData(context,k));
+ const reviewed=reviewedGroups??[],seal=stripSourceSeal({regions,paintReceipts,uprightNamed,textRegions,inventory},reviewed);
+ if(!seal||rotation!==0||inventory?.annotationUnknown!==false||inventory.annotation!==false||inventory.unboundRaster!==false||
+    regions.length>3000||!regions.every(valid)||!textRegions.every(valid)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1)return [];
+ const occupied=new Set();
+ for(const plan of existing){
+  const proof=stripAreaProofs.get(plan);if(!currentStripSource(proof,context))return [];
+  for(const m of plan.members)occupied.add(m.index);
+ }
+ const mapped=[];let index=0,last=-1;
+ for(const receipt of paintReceipts){
+  if(!Number.isSafeInteger(receipt.operatorIndex)||receipt.operatorIndex<=last||receipt.malformed!==false||!Number.isSafeInteger(receipt.bound)||receipt.bound<1||receipt.expected!==receipt.bound||index+receipt.bound>regions.length)return [];
+  last=receipt.operatorIndex;
+  for(let ordinal=0;ordinal<receipt.bound;ordinal++,index++){
+   const r=regions[index];if(!sameAnchor(r.ownerFigure,r.ownerFigure)||!r.ownerFigure.every(Number.isFinite))return [];
+   const l=Math.floor(r.x),t=Math.floor(r.y),right=Math.ceil(r.x+r.w),b=Math.ceil(r.y+r.h);
+   if(occupied.has(index)||Math.min(right-l,b-t)>=12||l<0||t<0||right>width||b>height||right<=l||b<=t)continue;
+   mapped.push({index,operatorIndex:receipt.operatorIndex,ordinal,r,l,t,right,b});
+  }
+ }
+ if(index!==regions.length)return [];
+ const parent=mapped.map((_,i)=>i),find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+ for(let i=0;i<mapped.length;i++)for(let j=0;j<i;j++){
+  const a=mapped[i],b=mapped[j];if(Math.max(a.l-b.right,b.l-a.right,0)<=2&&Math.max(a.t-b.b,b.t-a.b,0)<=2)parent[find(j)]=find(i);
+ }
+ const groups=new Map();for(let i=0;i<mapped.length;i++){const k=find(i),a=groups.get(k)??[];a.push(mapped[i]);groups.set(k,a);}
+ const out=[];
+ for(const rows of groups.values()){
+  if(rows.length<2)continue;
+  const x=Math.min(...rows.map(q=>q.l)),y=Math.min(...rows.map(q=>q.t)),r=Math.max(...rows.map(q=>q.right)),b=Math.max(...rows.map(q=>q.b)),w=r-x,h=b-y;
+  const box={x,y,w,h};
+  // Small disconnected marks remain unknown. Large compound images are
+  // never stretched into a giant page crop; native text and other graphic
+  // paint in the surrounding crop cannot become owner/paint authority.
+  if(w<18||h<6||area(box)>width*height*.3||existing.some(p=>overlap(p.groupBox,box)>0))continue;
+  const zoom=Math.min(3.5,1440/Math.max(w,h));if(zoom<1.18)continue;
+  const plan=Object.freeze({x,y,w,h,zoom,mode:6,groupBox:Object.freeze(box),members:Object.freeze(rows.map(q=>Object.freeze({index:q.index,operatorIndex:q.operatorIndex,ordinal:q.ordinal,anchor:Object.freeze(q.r.ownerFigure.slice())}))),readingOnly:true,fragmentGeometry:true});
+  stripAreaProofs.set(plan,{seal,reviewedGroups:reviewed,fragment:true,context,width,height,rotation,reviewedRef:reviewedGroups});out.push(plan);
+ }
+ // Highest physical coverage first. Unscheduled groups remain explicitly
+ // unknown; this is an additional bounded pass, not unlimited OCR.
+ return out.sort((a,b)=>b.members.length-a.members.length||a.y-b.y||a.x-b.x).slice(0,8);
+}
 // Accept a grouped OCR observation only from its own actual completed crop,
 // within the full contiguous area and crossing distinct original members.
 // Keep it reading-only/unverified: no synthetic single figure/box owner.
@@ -202,14 +252,18 @@ export function heldGraphicStripSpan(label,plan,context={}){
  try{
   const proof=stripAreaProofs.get(plan),regions=stripData(context,'regions'),textRegions=stripData(context,'textRegions');
   const kind=stripData(label,'kind'),text=stripData(label,'text'),confidence=stripData(label,'confidence'),readingOnly=stripData(label,'readingOnly'),r=stripData(label,'rect');
+  if(proof?.fragment&&(!r||!['x','y','w','h'].every(k=>Number.isFinite(stripData(r,k)))||stripData(r,'x')<plan.groupBox.x||stripData(r,'y')<plan.groupBox.y||stripData(r,'x')+stripData(r,'w')>plan.groupBox.x+plan.groupBox.w||stripData(r,'y')+stripData(r,'h')>plan.groupBox.y+plan.groupBox.h))return null;
   if(!currentStripSource(proof,context)||!plan?.readingOnly||!label||Object.getPrototypeOf(label)!==Object.prototype||
      Object.hasOwn(label,'readingOnly')&&!Object.hasOwn(Object.getOwnPropertyDescriptor(label,'readingOnly'),'value')||kind!=='label'||readingOnly!==undefined&&readingOnly!==false||
      typeof text!=='string'||!text.trim()||text.length>4096||!/[A-Z]/iu.test(text)||normalize(text).length<2||labelKind(text)!=='label'||
      !Number.isFinite(confidence)||confidence<65||confidence>100||!r||Object.getPrototypeOf(r)!==Object.prototype||
-     !['x','y','w','h'].every(k=>Number.isFinite(stripData(r,k)))||!valid(r)||!Array.isArray(plan.members)||plan.members.length<4||plan.members.some(m=>!sameAnchor(regions[m.index]?.ownerFigure,m.anchor)))return null;
+     !['x','y','w','h'].every(k=>Number.isFinite(stripData(r,k)))||!valid(r)||!Array.isArray(plan.members)||plan.members.length<(proof?.fragment?2:4)||plan.members.some(m=>!sameAnchor(regions[m.index]?.ownerFigure,m.anchor)))return null;
   const b=plan.groupBox;
   if(r.x<b.x||r.y<b.y||r.x+r.w>b.x+b.w||r.y+r.h>b.y+b.h||textRegions.some(q=>overlap(q,r)>0))return null;
   const members=plan.members.filter(m=>overlap(r,regions[m.index])>1e-5);if(members.length<2)return null;
+  // Coincident paint instances retain separate IDs but do not prove a label
+  // crossing physically distinct source fragments.
+  if(proof.fragment&&(r.w<12||!members.some((a,i)=>members.slice(i+1).some(b=>{const qa=regions[a.index],qb=regions[b.index];return overlap(qa,qb)<Math.min(area(qa),area(qb))*.8;}))))return null;
   return {text,kind,confidence,rect:{x:r.x,y:r.y,w:r.w,h:r.h},readingOnly:true,sourceGroupedObservation:true,graphicMemberIDs:members.map(m=>[m.operatorIndex,m.ordinal])};
  }catch{return null;}
 }

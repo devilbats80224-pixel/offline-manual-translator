@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Actual exact repeated final wipe groups. The four original primary
 // caption readings keep their exact member identities and placement holds.
 import assert from 'node:assert/strict';
@@ -32,11 +33,11 @@ export async function verifyFo14FinalWipeSourceFixture({doc,args,token,proof}){
  const catalogue=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),defaults=parseGlossary(defaultTerms(detectDocumentProfile(doc.sections))),reviewed=reviewedCorpusTerms(doc.sections,doc.fileDigest),resolution=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(doc.fileDigest)}),lexical=source=>catalogConflict(source,catalogue)??scopedLexicalConflict(source,resolution);
  assert.ok([...indices.map(i=>s.units[i].text),source].every(t=>!lexical(t)));
  let negatives=0;
- const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const compile=await compileReconstructedFixture();
  const entry=q=>mixed?q.finalWipeSupplement:q.members[0];
  for(const mutate of [q=>{if(mixed)delete q.finalWipeSupplement;else delete q.finalWipeReview;},q=>{entry(q).target=entry(q).target.replace('沒有可見殘留物','仍有可見殘留物');entry(q).targetSHA=H(entry(q).target);},q=>{entry(q).target=entry(q).target.replace('HT5790S-EHS','HT5790S');entry(q).targetSHA=H(entry(q).target);},q=>{if(mixed)entry(q).affected[0].index=primaryIndex;else q.affected[0].index=11;}]){
   const altered=structuredClone(catalog),q=altered.find(x=>x.edition===edition&&x.page===page);mutate(q);
-  const api=new Function('catalog','printedNumericInvariant','printedNumericTokens','translationIssues',exactCode+';return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument};')(altered,printedNumericInvariant,printedNumericTokens,translationIssues);
+  const api=compile(altered);
   const t=await api.preparePublicReconstructedBodyReading(args);
   if(mixed){const old=api.readPublicReconstructedBodyReading(t);assert.ok(old);assert.deepEqual(old.readings,proof.readings.slice(0,1));assert.ok(api.sealPublicReconstructedBodyDocument(t,doc.sections));assert.deepEqual(api.readPublicReconstructedPrimaryGroups(old,{edition,section:s,sections:doc.sections}),originalPrimary);}
   else assert.equal(t,null);negatives++;

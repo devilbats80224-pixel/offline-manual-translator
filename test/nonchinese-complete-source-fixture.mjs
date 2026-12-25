@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Actual fixed source groups: whole reading only, no independent fragment
 // promotion, native placement, owner/TM, or visual acceptance.
 import assert from 'node:assert/strict';
@@ -49,11 +50,11 @@ export async function verifyNonChineseCompleteSourceFixture({doc,args,token,proo
  for(const i of [...indices,indices[0]-1,indices.at(-1)+1]){
   const u=s.units[i],old=u.orig;u.orig='foreign';try{assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);negatives+=2;}finally{u.orig=old;}
  }
- const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const compile=await compileReconstructedFixture();
  const ownMember=q=>q.members.find(r=>r.targetSHA===targetSHA);const mutate=[q=>ownMember(q).nativeIndices.pop(),q=>ownMember(q).target+=' 800 Grit',q=>q.affected[1].index=q.affected[0].index];
  if(rawStart!==undefined){mutate.push(q=>delete q.raisedDegreeNativeGroup,q=>q.raisedDegreeNativeGroup=false,q=>{q.members[0].target=q.members[0].target.replace(temp+'°C',temp+'°F');q.members[0].targetSHA=H(q.members[0].target);});}
  for(const m of mutate){const altered=structuredClone(catalog),record=altered.find(x=>x.edition===edition&&x.page===page);m(record);
-  const bad=new Function('catalog','printedNumericInvariant','printedNumericTokens','translationIssues',exactCode+';return preparePublicReconstructedBodyReading;')(altered,printedNumericInvariant,printedNumericTokens,translationIssues);assert.equal(await bad(args),null);negatives++;}
+  const bad=compile(altered).preparePublicReconstructedBodyReading;assert.equal(await bad(args),null);negatives++;}
  const clone={...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},sections=doc.sections.slice();sections[page-1]=clone;
  const restoredArgs={...args,raw:structuredClone(args.raw),section:clone,sections},restoredToken=await preparePublicReconstructedBodyReading(restoredArgs);
  assert.equal(readPublicReconstructedBodyReading(restoredToken)?.readings.find(r=>r.targetSHA===targetSHA)?.targetSHA,targetSHA);

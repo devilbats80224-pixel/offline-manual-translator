@@ -1,3 +1,4 @@
+import {contextualEmphasisMapper} from './pdf-contextual-emphasis.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {nativeMiraWipeBom,readComparisonFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
@@ -151,10 +152,16 @@ export function reviewedKlaBoldPlan(runs,translation,{singleLine,source,edition,
  const ink=runs[0].ink?{ink:runs[0].ink}:{};
  return {base:{bold:false,italic:false,...ink},spans:[{target,bold:true,italic:false,...ink}]};
 }
-export function pdfEmphasisPlan(runs,translation,{singleLine=false,source,edition,page,ordinal}={}){
+export function pdfEmphasisPlan(runs,translation,{singleLine=false,source,edition,page,ordinal,nativePageLines,nativeAdjacentPageLines}={}){
  if(!runs.length||runs.some(x=>!x||typeof x.text!=='string'))return null;
  const scopedBold=reviewedKlaBoldPlan(runs,translation,{singleLine,source,edition,page,ordinal});
  if(scopedBold)return scopedBold;
+ // Existing physically reviewed rows must not fall through to a weaker new
+ // contextual alignment when the exact edition, source, target or geometry
+ // binding is missing or altered. The same reviewed catalog identifies them.
+ const reservedScopedBold=klaUtahBoldRows.some(r=>(edition===klaUtahEdition&&r[0]===page&&r[1]===ordinal)||
+  (typeof source==='string'&&boundedSourceSHA256(source)===r[2])||
+  (typeof translation==='string'&&boundedSourceSHA256(translation)===r[3]));
  const clean=runs.filter(x=>/[\p{L}\d]/u.test(x.text));
  if(!clean.length)return null;
  const style=x=>({bold:Boolean(x.bold),italic:Boolean(x.italic),...(x.ink?{ink:x.ink}:{})});
@@ -177,6 +184,7 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source,editio
  }
  const choices=[...weight.values()].sort((a,b)=>b.weight-a.weight).map(x=>x.style);
  const sourceRuns=clean.map(r=>r.text.trim()).join(' ');
+
  const maker=singleLine?sourceRuns.match(/^Follow (?:proper|appropriate) tool recovery guidelines as (?:outlined|specified) by (LAM Research Corporation)\.?$/iu)?.[1]:null;
  const exactRecovery=Boolean(maker&&translation==='請依照 '+maker+' 所列的正確設備復機指引操作。');
  const supplyFinal=source?.trim().match(/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?):\s+(HT\d{4,8}[A-Z]{0,3}(?:-\d+)? MiraWIPE[®™]? performing final wipe on all chamber parts)$/iu);
@@ -241,13 +249,34 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source,editio
  }
  const idCount=(text,code)=>[...text.matchAll(new RegExp('(?<![A-Za-z0-9_-])'+code+'(?![A-Za-z0-9_-])','gu'))].length;
 
+ // Keep every previously successful exact plan unchanged. Only after all
+ // legacy options hold do we attempt the new verified contextual role map.
+ for(const allowContextual of [false,true]){
+ if(allowContextual&&(reservedScopedBold||new Set(clean.map(r=>String(+Boolean(r.bold))+String(+Boolean(r.italic)))).size<2))break;
+ const contextual=allowContextual?contextualEmphasisMapper(source,translation,{nativePageLines,edition,page,nativeAdjacentPageLines}):null;
  for(const base of choices){
    const spans=[];
-   let known=true;
+   let known=true,contextualUsed=false;
    for(let i=0;i<clean.length;i++){
      const run=clean[i],traits=style(run);
      if(same(traits,base))continue;
      const a=run.text.trim(), b=clean[i+1]?.text.trim();
+     // Extend an exact reviewed role across adjacent equally styled native
+     // runs, not independently guessed words or a skipped styled glyph.
+     let contextualTarget=null,contextualEnd=i;
+     if(contextual)for(let j=Math.min(i+7,clean.length-1);j>=i;j--){
+       const group=clean.slice(i,j+1);
+       if(group.some(r=>!same(style(r),traits)))continue;
+       const first=runs.indexOf(group[0]),last=runs.indexOf(group.at(-1));
+       if(first<0||last<first||runs.slice(first,last+1).some(r=>r.text.trim()&&!same(style(r),traits)))continue;
+       const candidate=contextual(group.map(r=>r.text.trim()).join(' '));
+       if(candidate){contextualTarget=candidate;contextualEnd=j;break;}
+     }
+     if(contextualTarget){
+       if(spans.some(s=>s.target===contextualTarget)){known=false;break;}
+       spans.push({target:contextualTarget,...traits});contextualUsed=true;i=contextualEnd;continue;
+     }
+
 
      const repeated=repeatedIds.get(a);
      if(repeated?.length>1){
@@ -275,7 +304,12 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source,editio
      if(!target||spans.some(s=>s.target===target)){known=false;break;}
      spans.push({target,...traits});
    }
-   if(known)return {base,spans};
+   if(known&&contextualUsed){
+     const ranges=spans.map(s=>[translation.indexOf(s.target),translation.lastIndexOf(s.target),s.target.length]);
+     if(ranges.some(([a,b])=>a<0||a!==b)||ranges.some(([a,,n],i)=>ranges.some(([b,,m],j)=>i!==j&&Math.min(a+n,b+m)>Math.max(a,b))))known=false;
+   }
+   if(known)return {base,spans,...(contextualUsed?{contextual:true}:{})};
+ }
  }
  return null;
 }

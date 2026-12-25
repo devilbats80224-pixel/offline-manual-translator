@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Actual fixed original reading only. The existing two BOM placement
 // contracts are checked independently and are never enlarged by this clause.
 import assert from 'node:assert/strict';
@@ -33,7 +34,7 @@ export async function verifyFo11DegreeSupplementFixture({doc,args,token,proof}){
  let negatives=0;
  // Preserving an exact old reading under a changed supplemental record is
  // not success for the new clause. The original primary group remains exact.
- const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const compile=await compileReconstructedFixture();
  const badCases=[
   q=>delete q.supplementalNativeGroup,q=>q.supplementalNativeGroup.affected.pop(),q=>q.supplementalNativeGroup.affected[0]=null,
   q=>q.supplementalNativeGroup.affected[0].index=17,q=>q.supplementalNativeGroup.affected[1].sourceSHA='0'.repeat(64),
@@ -45,7 +46,7 @@ export async function verifyFo11DegreeSupplementFixture({doc,args,token,proof}){
  ];
  for(const mutate of badCases){
   const altered=structuredClone(catalog),changed=altered.find(g=>g.edition===args.edition&&g.page===1);mutate(changed);
-  const api=new Function('catalog','printedNumericInvariant','translationIssues',exactCode+';return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument};')(altered,printedNumericInvariant,translationIssues);
+  const api=compile(altered);
   const oldToken=await api.preparePublicReconstructedBodyReading(args),old=api.readPublicReconstructedBodyReading(oldToken);assert.ok(old);assert.deepEqual(old.readings,[...proof.readings.slice(0,2),...proof.readings.slice(3)]);assert.deepEqual(old.affectedRows,[...proof.affectedRows.slice(0,6),...proof.affectedRows.slice(11)]);
   assert.ok(api.sealPublicReconstructedBodyDocument(oldToken,doc.sections));assert.deepEqual(api.readPublicReconstructedPrimaryGroups(old,{edition:args.edition,section,sections:doc.sections}),primary);negatives++;
  }

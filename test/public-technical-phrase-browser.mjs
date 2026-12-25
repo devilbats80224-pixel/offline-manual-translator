@@ -1,4 +1,4 @@
-import {fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13TargetParts,fo13RasterBounds} from '../src/public-fo13-native-binding.mjs';
+import {fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13TargetParts,fo13RasterBounds,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4RasterBounds} from '../src/public-fo13-native-binding.mjs';
 import {prepareSourceBoundPageOmission} from '../src/pdf-native-scoped-omission.mjs';
 import {publicTrailingUrlRows,publicTrailingUrlDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
 import {readTrailingUrlNativeSourcePlan} from '../src/native-trailing-url-omission.mjs';
@@ -230,6 +230,7 @@ async function sourceRegions(page,{preview=false}={}){
    const regions=groups.filter(g=>g.page===page).flatMap(g=>g.rows.map(r=>{
     const u=s.units[r.index];need(H(u.text)===r.sourceSHA,'preview source row changed');
     if(isFo13&&page===5&&r.index===8&&r.sourceSHA===fo13CanonicalSource)return fo13NativeScopes.map(normalizedBox);
+    if(isFo13&&page===4&&r.index===11&&r.sourceSHA===fo13Page4Source)return normalizedBox(fo13Page4Scope);
     const points=u.boxes.flatMap(b=>[[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].map(q=>view.convertToViewportPoint(...q)));
     const q=[Math.min(...points.map(v=>v[0]))/view.width,Math.min(...points.map(v=>v[1]))/view.height,Math.max(...points.map(v=>v[0]))/view.width,Math.max(...points.map(v=>v[1]))/view.height].map(v=>Math.max(0,Math.min(1,v)));
     need(q[0]<q[2]&&q[1]<q[3],'preview source geometry invalid');return q;
@@ -562,6 +563,21 @@ async function verifyOutput(output){
 // the adjacent marked source item. Compare Poppler against separately
 // reconstructed omission rather than treating covered source ink as a
 // protected image difference. No raw content is written or logged.
+async function verifyFo13Page4Output(output){
+ const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ const a=open(input),b=open(output);let target;
+ try{
+  const [oldDoc,newDoc]=await Promise.all([a.promise,b.promise]),[old,next]=await Promise.all([oldDoc.getPage(4),newDoc.getPage(4)]),[raw,actual]=await Promise.all([old.getTextContent(),next.getTextContent()]);
+  const reading=pack.filter(g=>g.edition===row.sha256&&g.page===4).flatMap(g=>g.rows).find(r=>r.index===11&&r.sourceSHA===fo13Page4Source&&r.targetSHA===fo13Page4Target),matched=raw.items.filter(r=>typeof r.str==='string'&&H(r.str.trim())===fo13Page4Source);
+  need(reading&&matched.length===1,'Fo13 page4 exact original');target={original:matched[0].str.trim(),scope:fo13Page4Scope.slice()};const norm=s=>s.normalize('NFC').replace(/\s/gu,'');
+  const [l,bt,r,t]=fo13Page4Scope,local=actual.items.filter(x=>typeof x.str==='string'&&x.transform?.[4]>=l&&x.transform?.[4]<=r&&x.transform?.[5]>=bt&&x.transform?.[5]<=t);
+  if(norm(local.map(x=>x.str).join(''))!==norm(reading.target)||actual.items.some(x=>typeof x.str==='string'&&H(x.str.trim())===fo13Page4Source)){firstVisualFailure={case:'fo13-page4-native-carrier',page:4};throw Error('Fo13 page4 exact searchable line');}
+ }finally{await a.destroy();await b.destroy();}
+ const omitted=await prepareSourceBoundPageOmission({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:4,displayRotation:0,targets:[target],open,OPS});need(omitted?.binding.operators===3,'Fo13 page4 independent source omission');
+ for(const dpi of [144,216]){const cleaned=raster(omitted.bytes,4,dpi),after=raster(output,4,dpi);for(const [index,scope] of fo13Page4RasterBounds.entries()){
+  const proof=rasterChanges(cleaned,after,normalizedBox(scope));if(proof.exactChanged!==0){firstVisualFailure={case:'fo13-page4-protected-original-raster',page:4,index,dpi,expected:0,actual:proof.exactChanged};throw Error('Fo13 page4 protected source raster changed');}protectedSavedRows++;
+ }}
+}
 async function verifyFo13Output(output){
  const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
  const a=open(input),b=open(output);let targets;
@@ -642,7 +658,7 @@ try{
   else if(isUrl){stage='actual-url-original-position-preview';await verifyUrlPreview(view);}
   else if(!isReconstructed){stage='actual-original-position-preview';await verifyPreview(view);}
   stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else if(isUrl){await verifyOutput(output);await verifyUrlOutput(output);}else await verifyOutput(output);
-  if(isFo13)await verifyFo13Output(output);
+  if(isFo13){await verifyFo13Page4Output(output);await verifyFo13Output(output);}
   if(isTelComposite)need(telCompositePreview===6&&telCompositeSaved===6&&telCompositeCarriers===6&&telAdjacentNativePreserved,'TEL six-owner preview/Save/search and adjacent native acceptance');
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.

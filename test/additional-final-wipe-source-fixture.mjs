@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Actual fixed public complete final-wipe clauses, reading only. No original
 // text bundled and no broad maintenance-context or learning exemption.
 import assert from 'node:assert/strict';
@@ -37,10 +38,10 @@ export async function verifyAdditionalFinalWipeSourceFixture({doc,args,token,pro
  let negatives=0;
  if(mixed){
   const oldTarget=reading.target.replace('高纖無塵布','高纖無塵擦拭布');assert.equal(H(oldTarget),'b6be3c2b0f072d6a3bde2eb3664ef900d88fb73f2dc89d6e754fa1e1f862689e');assert.ok(translationIssues(source,oldTarget,true).includes('mirawipe-material-role'));assert.equal(guardDomainSenseDraft(source,{text:oldTarget}).issue,'mirawipe-material-role');assert.equal(guardDomainSenseDraft(source,{text:reading.target}).issue??null,null);negatives++;
-  const code=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+  const compile=await compileReconstructedFixture();
   for(const mutate of [g=>delete g.fo11WipeSupplement,g=>g.fo11WipeSupplement.affected[0].index=17,g=>g.fo11WipeSupplement.target=oldTarget,g=>{g.fo11WipeSupplement.target=oldTarget;g.fo11WipeSupplement.targetSHA=H(oldTarget);},g=>g.fo11WipeSupplement.affected[0].extra=true,g=>g.fo11WipeSupplement.target+=' 999',g=>{g.fo11WipeSupplement.target+=' 999';g.fo11WipeSupplement.targetSHA=H(g.fo11WipeSupplement.target);}]){
    const entries=structuredClone(catalog),g=entries.find(g=>g.edition===edition&&g.page===s.p);mutate(g);
-   const api=new Function('catalog','printedNumericInvariant','translationIssues',code+';return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument,readPublicReconstructedPrimaryGroups};')(entries,printedNumericInvariant,translationIssues);
+   const api=compile(entries);
    const t=await api.preparePublicReconstructedBodyReading(args),p=api.readPublicReconstructedBodyReading(t);
    assert.ok(p);assert.deepEqual(p.readings,proof.readings.filter(r=>r.sourceSHA!==q.sourceSHA));assert.deepEqual(p.affectedRows,proof.affectedRows.filter(r=>r.index!==i));assert.ok(api.sealPublicReconstructedBodyDocument(t,doc.sections));
    assert.deepEqual(api.readPublicReconstructedPrimaryGroups(p,{edition,section:s,sections:doc.sections}),readPublicReconstructedPrimaryGroups(proof,{edition,section:s,sections:doc.sections}));

@@ -101,6 +101,8 @@ const telContentsDigest='36c389e0c977a37d6e7005cfb76eedd0b6431c8aca61a6de6690a73
 // is admitted; this is source-only ownership for the two scoped text lines.
 const fo13ResourceDigest='8c5b374ede107dde811514b03c838a593bb1e8806d776a74e3db0386c52b3ee8';
 const fo13ContentsDigest='5e1f282f7097b989f63a031210aafcec1349397067dc31a6f4a355375238e5ee';
+const fo13Page4ResourceDigest='3fc40b0596ddd5576094a4542d55ae2a492373f390eaeafd699564a521381001';
+const fo13Page4ContentsDigest='913d3dfdf4a90436848861bcbeb1aab3ee9b8935569c0d373a76f3e345d38cf7';
 const utf=s=>new TextEncoder().encode(s);
 const textHash=s=>hash(utf(s));
 async function exactBoundedGraph(document,r,count,byteCount,digest){
@@ -131,10 +133,34 @@ async function exactBoundedGraph(document,r,count,byteCount,digest){
  return graph===digest;
 }
 const exactTelGraph=(document,r)=>exactBoundedGraph(document,r,29,249884,telResourceDigest);
-const exactFo13Graph=(document,r)=>exactBoundedGraph(document,r,36,241991,fo13ResourceDigest);
+const exactFo13Graph=(document,r,page=5)=>page===4?exactBoundedGraph(document,r,30,259742,fo13Page4ResourceDigest):page===5?exactBoundedGraph(document,r,36,241991,fo13ResourceDigest):false;
 export async function sameFo13ResourceClosure(document,pageNumber){
- try{return pageNumber===5&&document.getPageCount()===6&&await exactFo13Graph(document,document.getPage(4).node.Resources());}
+ try{return [4,5].includes(pageNumber)&&document.getPageCount()===6&&await exactFo13Graph(document,document.getPage(pageNumber-1).node.Resources(),pageNumber);}
  catch{return false;}
+}
+// Chain proof: when the prior exact Fo13 page-5 transaction is already in
+// the bytes, replacing page 4 must keep every nonselected page's content,
+// resources, annotations and page geometry identical, including appended
+// invisible carriers. Only a bounded fixed six-page document is admitted.
+export async function sameFo13NonselectedPages(before,after,selected=4){
+ try{
+  if(![4,5].includes(selected)||before.getPageCount()!==6||after.getPageCount()!==6)return false;
+  async function graph(document,page){
+   const seen=new Map(),active=new Set();let total=0,nodes=0;
+   async function visit(v,depth=0){
+    if(++nodes>60000||depth>32||active.has(v))throw Error('fo13-chain-resource-graph');
+    if(v instanceof PDFRef){const key=s(v);if(seen.has(key))return;if(seen.size>=512)throw Error('fo13-chain-refs');const x=document.context.lookup(v);if(!x)throw Error('fo13-chain-ref');seen.set(key,null);
+     if(x instanceof PDFRawStream){const b=x.getContents();total+=b.length;if(total>8*1024*1024)throw Error('fo13-chain-bytes');seen.set(key,[await textHash(s(x.dict)),await hash(b),b.length]);await visit(x.dict,depth+1);}
+     else{seen.set(key,[await textHash(s(x))]);await visit(x,depth+1);}return;}
+    if(v instanceof PDFDict||v instanceof PDFArray){active.add(v);try{if(v instanceof PDFDict)for(const k of v.keys())await visit(v.get(k),depth+1);else for(let i=0;i<v.size();i++)await visit(v.get(i),depth+1);}finally{active.delete(v);}}
+   }
+   const roots=[page.node.Resources(),page.node.get(N('Contents')),page.node.get(N('Annots'))];
+   for(const root of roots)if(root)await visit(root);
+   return textHash(JSON.stringify([page.getMediaBox(),page.getCropBox(),page.getRotation(),roots.map(x=>x?s(x):null),[...seen.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0)]));
+  }
+  for(const i of [0,1,2,3,4,5].filter(i=>i!==selected-1))if(await graph(before,before.getPage(i))!==await graph(after,after.getPage(i)))return false;
+  return true;
+ }catch{return false;}
 }
 // Used only after a verified exact-source omission to prove the resources
 // survived serialization; this does not attest edited content or authorize it.
@@ -178,14 +204,14 @@ export async function sameTelOriginalResourceSubset(document,pageNumber,phase){
 // original resource references/streams, with no unknown alias at candidate stages.
 export async function sameFo13OriginalResourceSubset(document,pageNumber,phase){
  try{
-  if(pageNumber!==5||document.getPageCount()!==6||!['visible','carrier','host-final'].includes(phase))return false;
-  const r=document.getPage(4).node.Resources();
-  if(!(r instanceof PDFDict)||!eq(r.keys().map(s),['/ColorSpace','/ExtGState','/Font','/ProcSet','/XObject']))return false;
+  if(![4,5].includes(pageNumber)||document.getPageCount()!==6||!['visible','carrier','host-final'].includes(phase))return false;
+  const four=pageNumber===4,r=document.getPage(pageNumber-1).node.Resources();
+  if(!(r instanceof PDFDict)||!eq(r.keys().map(s),four?['/ExtGState','/Font','/ProcSet','/XObject']:['/ColorSpace','/ExtGState','/Font','/ProcSet','/XObject']))return false;
   const projected=r.clone(document.context),extraRefs=new Set();
-  for(const [table,original] of [['XObject',['/Im0','/Im1','/Im2','/Im3','/Im4','/Im5','/Im6']],['Font',['/TT0','/TT1','/TT2','/TT3','/TT4','/TT5']],['ExtGState',['/GS0','/GS1']]]){
+  for(const [table,original] of [['XObject',four?['/Im0','/Im1','/Im2','/Im3','/Im4']:['/Im0','/Im1','/Im2','/Im3','/Im4','/Im5','/Im6']],['Font',four?['/TT0','/TT1','/TT2','/TT3','/TT4']:['/TT0','/TT1','/TT2','/TT3','/TT4','/TT5']],['ExtGState',['/GS0','/GS1']]]){
    const actual=r.lookup(N(table));if(!(actual instanceof PDFDict)||original.some(k=>!(actual.get(N(k.slice(1))) instanceof PDFRef)))return false;
    const clone=actual.clone(document.context),extras=actual.keys().filter(k=>!original.includes(s(k)));
-   const expected=table==='XObject'||phase!=='visible'?2:0;
+   const expected=table==='XObject'||phase!=='visible'?(four?1:2):0;
    if(phase!=='host-final'&&extras.length!==expected||phase==='host-final'&&extras.length<expected)return false;
    let carrierAliases=0;
    for(const key of extras){
@@ -194,10 +220,10 @@ export async function sameFo13OriginalResourceSubset(document,pageNumber,phase){
     if(table==='XObject'){
      if(!/^\/Image-\d+$/u.test(name)||!(value instanceof PDFRawStream)||s(value.dict.get(N('Subtype')))!=='/Image'||s(value.dict.get(N('Type')))!=='/XObject')return false;
     }else if(table==='Font'){
-     if(!/^\/LocalDisplayCjkText[01]$/u.test(name)||!(value instanceof PDFDict)||s(value.get(N('Type')))!=='/Font'||s(value.get(N('Subtype')))!=='/Type3')return false;
+     if(!(four?/^\/LocalDisplayCjkText0$/u:/^\/LocalDisplayCjkText[01]$/u).test(name)||!(value instanceof PDFDict)||s(value.get(N('Type')))!=='/Font'||s(value.get(N('Subtype')))!=='/Type3')return false;
      carrierAliases++;
     }else{
-     if(!/^\/LocalDisplayCjkAlpha[01]$/u.test(name)||!(value instanceof PDFDict)||s(value.get(N('Type')))!=='/ExtGState'||s(value.get(N('CA')))!=='0'||s(value.get(N('ca')))!=='0')return false;
+     if(!(four?/^\/LocalDisplayCjkAlpha0$/u:/^\/LocalDisplayCjkAlpha[01]$/u).test(name)||!(value instanceof PDFDict)||s(value.get(N('Type')))!=='/ExtGState'||s(value.get(N('CA')))!=='0'||s(value.get(N('ca')))!=='0')return false;
      carrierAliases++;
     }
     clone.delete(key);
@@ -205,7 +231,7 @@ export async function sameFo13OriginalResourceSubset(document,pageNumber,phase){
    if(table!=='XObject'&&carrierAliases!==expected)return false;
    projected.set(N(table),clone);
   }
-  return await exactFo13Graph(document,projected);
+  return await exactFo13Graph(document,projected,pageNumber);
  }catch{return false;}
 }
 
@@ -218,9 +244,9 @@ async function exactTelResources(document,pageNumber,refs,r,sourceSha){
 }
 
 async function exactFo13Resources(document,pageNumber,refs,r,sourceSha){
- if(sourceSha!==fo13NativeEdition||pageNumber!==5||document.getPageCount()!==6||refs.length!==1||!await exactFo13Graph(document,r))return false;
+ if(sourceSha!==fo13NativeEdition||![4,5].includes(pageNumber)||document.getPageCount()!==6||refs.length!==1||!await exactFo13Graph(document,r,pageNumber))return false;
  const st=document.context.lookup(refs[0]);
- return st instanceof PDFRawStream&&await textHash(JSON.stringify([[s(refs[0]),await textHash(s(st.dict)),await hash(st.getContents())]]))===fo13ContentsDigest;
+ return st instanceof PDFRawStream&&await textHash(JSON.stringify([[s(refs[0]),await textHash(s(st.dict)),await hash(st.getContents())]]))===(pageNumber===4?fo13Page4ContentsDigest:fo13ContentsDigest);
 }
 
 // A trusted parser opens the exact original before supplying this page handle.
@@ -266,12 +292,12 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     const ordinary=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key));
     const facts=ordinary??(exactTel&&(t.word==='Do'?['/Im0','/Im1','/Im2'].includes(raw.word):['/GS0','/GS1'].includes(raw.word))?
       Object.freeze({exactTelResourceClosure:telResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'masked-CMYK-image':'nonneutral-ExtGState'}):null)??
-      (exactFo13?Object.freeze({exactFo13ResourceClosure:fo13ResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'source-bound-image':'nonneutral-ExtGState'}):null);
+      (exactFo13?Object.freeze({exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'source-bound-image':'nonneutral-ExtGState'}):null);
     if(!facts)return null;
     (t.word==='Do'?images:extStates)[raw.word]=facts;
    }
   }
-  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:fo13ResourceDigest}:{})};
+  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{})};
   if(!ordered)return result;
   result.streams=Object.freeze(streams);
   result.ownerOf=(offset,length)=>{

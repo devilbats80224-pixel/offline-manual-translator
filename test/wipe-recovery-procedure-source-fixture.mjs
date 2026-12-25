@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Actual fixed public complete wipe/recovery and nitride problem descriptions, reading only. No original
 // text bundled and no broad maintenance-context or learning exemption.
 import assert from 'node:assert/strict';
@@ -35,7 +36,7 @@ async function verifyOneRecoverySource({doc,args,token,proof},q){
  const catalogue=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),defaults=parseGlossary(defaultTerms(detectDocumentProfile(doc.sections))),reviewed=reviewedCorpusTerms(doc.sections,edition),resolution=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(edition)}),lexical=t=>catalogConflict(t,catalogue)??scopedLexicalConflict(t,resolution);
  assert.equal(Boolean(lexical(source)),false);assert.ok(indices.every(i=>!lexical(s.units[i].text)));
  let negatives=0;
- const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const compile=await compileReconstructedFixture();
  for(const mutate of [
   (g,m)=>m.target+=' 999',
   (g,m)=>{if(m.nativeIndices)m.nativeIndices[0]=i-1;else m.index=i-1;},
@@ -43,7 +44,7 @@ async function verifyOneRecoverySource({doc,args,token,proof},q){
   (g,m)=>m.sourceSHA='0'.repeat(64),
  ]){
   const entries=structuredClone(catalog),g=entries.find(x=>x.edition===edition&&x.page===s.p),group=mixed?g.fo11NitrideSupplement:g,m=mixed?group:group.members.find(x=>x.sourceSHA===q.sourceSHA);mutate(group,m);
-  const api=new Function('catalog','printedNumericInvariant','printedNumericTokens','translationIssues',exactCode+';return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading};')(entries,printedNumericInvariant,printedNumericTokens,translationIssues);
+  const api=compile(entries);
   const bad=await api.preparePublicReconstructedBodyReading(args);
   if(mixed){const p=api.readPublicReconstructedBodyReading(bad);assert.ok(p);assert.deepEqual(p.readings,proof.readings.filter(r=>r.sourceSHA!==q.sourceSHA));assert.deepEqual(p.affectedRows,proof.affectedRows.filter(r=>!indices.includes(r.index)));}
   else assert.equal(bad,null);negatives++;

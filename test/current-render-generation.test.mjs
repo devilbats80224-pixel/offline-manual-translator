@@ -1,0 +1,218 @@
+import {compileLayoutUnitPutHook} from './source-extraction-closure.mjs';
+import {noteRenderUnitChange} from '../src/render-unit-revision.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {captureDocumentRenderGeneration,currentDocumentExport,StaleRenderGenerationError} from '../src/current-render-generation.mjs';
+import {getPdfPreviewOutput,getPdfDirectPreview} from '../src/pdf-preview-scope.mjs';
+import {uploadCoverage} from '../src/upload-coverage.mjs';
+
+function unseen(){
+ const unit=(text,tr)=>({text,orig:text,tr,boxes:[{text,orig:text,x:25,y:45,w:180,h:12}]});
+ const a=unit('Read gauge at 23 nm','讀取 23 nm 量表'),b=unit('Close the access cover','關閉檢修蓋');
+ const sections=[{p:1,units:[a]},{p:2,units:[b]}],calls=[];
+ const doc={fileDigest:'invented-unseen-edition',sections,renderComparison(){},async export(images,repairs,p,canvases){
+   const token=p===null?sections.map(q=>q.units.map(u=>u.tr)).flat().join('|'):sections[p-1].units[0].tr;
+   calls.push({p,token,figure:images?.[p-1]?.result?.[0]});
+   return {direct:!!canvases,token,figure:images?.[p-1]?.result?.[0],overflow:[],layout:[]};
+ }};
+ const job={doc,sections:sections.map(q=>({lines:q.units.map(u=>u.orig),result:q.units.map(u=>u.tr)})),
+   imageSections:[{lines:['GAUGE'],result:['量表']},{lines:[],result:[]}],repairs:[],glossary:'terms-v1',revision:['terms-v1','corrections-v1']};
+ return {job,a,b,calls};
+}
+const readRevision=j=>j.revision,allocate=()=>[{},{}];
+const generation=j=>captureDocumentRenderGeneration(j,readRevision);
+const save=(j,g=generation(j))=>currentDocumentExport(j,g,()=>j.doc.export(j.imageSections,j.repairs,null));
+
+test('unseen two-page PDF correction changes same-reference preview and Save; unchanged unrelated page stays cached',async()=>{
+ const {job,a,b,calls}=unseen();
+ const oldPreview=await getPdfPreviewOutput(job,1),oldDirect=await getPdfDirectPreview(job,1,allocate),
+   oldSave=await save(job),page2=await getPdfPreviewOutput(job,2);
+ assert.equal(oldPreview.token,a.tr);assert.equal(oldDirect.pdf.token,a.tr);assert.match(oldSave.token,/23 nm/u);
+ // In-place correction: legacy cache key lengths and object refs are identical.
+ const legacyScope=[job.doc,job.sections[0],job.imageSections[0],job.repairs,job.glossary];
+ const legacySaveKey=job.sections.length+':'+job.imageSections.length;
+ a.tr='讀取量表的 23 nm 數值';job.sections[0].result[0]=a.tr;
+ assert.ok(legacyScope.every((v,i)=>v===[job.doc,job.sections[0],job.imageSections[0],job.repairs,job.glossary][i]));
+ assert.equal(legacySaveKey,job.sections.length+':'+job.imageSections.length);
+ assert.equal((await getPdfPreviewOutput(job,1)).token,a.tr);
+ assert.equal((await getPdfDirectPreview(job,1,allocate)).pdf.token,a.tr);
+ assert.match((await save(job)).token,/數值/u);
+ assert.equal(await getPdfPreviewOutput(job,2),page2);
+ assert.equal(calls.filter(x=>x.p===2).length,1);
+ assert.equal(calls.filter(x=>x.p===null).length,2);
+ assert.notEqual(oldSave.token,(await save(job)).token);
+ assert.equal(calls.filter(x=>x.p===null).length,2,'same exact current generation reuses Save result');
+ // Current text is still not an independent semantic/visual acceptance.
+ const audit=uploadCoverage(job.doc,job.sections,job.imageSections,{revision:job.revision});
+ assert.equal(audit.semanticAccepted,false);assert.equal(audit.visualAccepted,false);
+});
+
+test('same ref OCR label, native placement target/geometry and repair mutation invalidate current generation separately',async()=>{
+ const {job,a}=unseen();
+ const preview=await getPdfPreviewOutput(job,1);let whole=await save(job);
+ job.imageSections[0].result[0]='壓力量表';
+ assert.equal((await getPdfPreviewOutput(job,1)).figure,'壓力量表');
+ assert.notEqual(await save(job),whole);whole=await save(job);
+ a.tr='讀取量測值 23 nm'; // reading result untouched; old report snapshot omitted native target
+ assert.notEqual(await save(job),whole);
+ assert.equal((await getPdfPreviewOutput(job,1)).token,a.tr);
+ const g=generation(job);a.boxes[0].x+=2;assert.equal(g.current(),false);
+ const q=generation(job);job.repairs.push({page:1,source:'Gauge',translation:'量表',box:[1,2,3,4]});assert.equal(q.current(),false);
+ assert.notEqual(preview,await getPdfPreviewOutput(job,1));
+});
+
+test('actual pending export and direct preview discard stale target and edit-restore; no duplicate if current',async()=>{
+ const {job,a}=unseen();let release;
+ const pending=new Promise(r=>{release=r;});
+ const g=generation(job);
+ const result=currentDocumentExport(job,g,async()=>{await pending;return {token:'old'};});
+ await Promise.resolve();
+ noteRenderUnitChange(a);a.tr='誤改';noteRenderUnitChange(a);a.tr=job.sections[0].result[0];
+ release();await assert.rejects(result,StaleRenderGenerationError);
+ assert.equal(g.current(),false);assert.equal(job.compareExport,null);
+ const current=await save(job);assert.equal(current.token,a.tr+'|'+job.doc.sections[1].units[0].tr);
+ let resolvePaint,started;
+ const start=new Promise(r=>{started=r;});const frameWait=new Promise(r=>{resolvePaint=r;});
+ job.doc.export=async()=>{started();await frameWait;return {direct:true};};
+ const surfaces=[{},{}],painting=getPdfDirectPreview(job,1,()=>surfaces);
+ await start;a.tr='讀取校正後數值 23 nm';resolvePaint();
+ await assert.rejects(painting,StaleRenderGenerationError);
+ assert.deepEqual(surfaces.map(c=>[c.width,c.height]),[[1,1],[1,1]]);
+});
+
+test('actual integration checks generation at output/download and tracks existing native put route',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ assert.match(app,/const generation=j\.doc\.renderComparison\?captureDocumentRenderGeneration\(j,coverageRevision\):null/u);
+ assert.match(app,/if\(generation\)requireCurrentRenderGeneration\(generation\);\s*if\(current===j\)showLayoutResult\(j\);\s*save\(/u);
+ assert.match(app,/valid=output&&\(output\.generation\?output\.generation\.current\(\):outputCoverageCurrent/u);
+ assert.match(app,/requireCurrentRenderGeneration\(generation\);\s*for\(const \[i,id\] of \['pdf-compare-before','pdf-compare-after'\]/u);
+ const instrument=await compileLayoutUnitPutHook(layout);
+ const {job,a}=unseen();a.put=function(v){this.tr=v;};
+ instrument({section:{units:[a]},klaBoldRevisions:new WeakMap(),fo13Revisions:new WeakMap(),contextualStyleRevisions:new WeakMap()});
+ const token=generation(job),old=a.tr;a.put('另一個值');a.put(old);
+ assert.equal(token.current(),false);
+});
+
+test('actual app Save orchestration invokes current generation rather than stale length-key output',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('async function exportResult(j,generation){'),end=app.indexOf('let sopWarmComparison',start);
+ assert.ok(start>=0&&end>start);
+ const run=new Function('currentDocumentExport','requireCurrentRenderGeneration','StaleRenderGenerationError','corrections','reviewedRasterNotes','running','halt',app.slice(start,end)+'return exportResult;')
+   (currentDocumentExport,(await import('../src/current-render-generation.mjs')).requireCurrentRenderGeneration,StaleRenderGenerationError,[],async(_j,_p,x)=>x,null,null);
+ const {job,a,calls}=unseen();
+ const first=await run(job,generation(job));
+ a.tr='量測 23 nm 後記錄';job.sections[0].result[0]=a.tr;
+ const next=await run(job,generation(job));
+ assert.notEqual(next.token,first.token);assert.match(next.token,/後記錄/u);
+ assert.equal(calls.filter(x=>x.p===null).length,2);
+ const third=await run(job,generation(job));assert.equal(third,next);
+ assert.equal(calls.filter(x=>x.p===null).length,2);
+});
+
+test('detached reviewed combined figure cannot certify a changed underlying base or correction; unchanged other page remains cached',async()=>{
+ const {captureReviewedFigureInput,retainReviewedFigure}=await import('../src/current-render-generation.mjs');
+ const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const {combineReviewedRasterNotes}=await import('../src/private-reviewed-raster-association.mjs');
+ const {job}=unseen(),base=job.imageSections[0];
+ const reviewed={lines:['LEVEL'],result:['液位'],labelBoxes:[]};
+ let revision='reviewed-v1',combined=combineReviewedRasterNotes(base,reviewed);
+ retainReviewedFigure(job,1,combined,captureReviewedFigureInput(job,1,base,()=>revision));
+ const old=await getPdfPreviewOutput(job,1),other=await getPdfPreviewOutput(job,2),g=capturePdfPageRenderGeneration(job,1);
+ assert.equal(old.figure,'液位');assert.equal(g.current(),true);
+ base.result[0]='壓力量表';
+ assert.equal(g.current(),false);
+ await assert.rejects(async()=>getPdfPreviewOutput(job,1),StaleRenderGenerationError);
+ combined=combineReviewedRasterNotes(base,reviewed);
+ retainReviewedFigure(job,1,combined,captureReviewedFigureInput(job,1,base,()=>revision));
+ assert.notEqual(await getPdfPreviewOutput(job,1),old);
+ assert.equal(await getPdfPreviewOutput(job,2),other);
+ const live=capturePdfPageRenderGeneration(job,1);revision='reviewed-v2';
+ assert.equal(live.current(),false);
+ await assert.rejects(async()=>getPdfDirectPreview(job,1,allocate),StaleRenderGenerationError);
+});
+
+test('committed frame checks actual earlier generation after encode and warm; rebinding same canvas cannot bless pending output',async()=>{
+ const {bindCommittedRenderFrame,committedRenderFrameCurrent,committedRenderFrameGeneration}=await import('../src/current-render-generation.mjs');
+ const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const {job,a}=unseen(),canvas={};
+ const g=capturePdfPageRenderGeneration(job,1);bindCommittedRenderFrame(canvas,g);
+ const sent=committedRenderFrameGeneration(canvas);
+ assert.equal(committedRenderFrameCurrent(canvas,sent),true);
+ a.tr='校正量表 23 nm';
+ assert.equal(committedRenderFrameCurrent(canvas,sent),false);
+ const newer=capturePdfPageRenderGeneration(job,1);bindCommittedRenderFrame(canvas,newer);
+ assert.equal(committedRenderFrameCurrent(canvas,sent),false);
+ assert.equal(committedRenderFrameCurrent(canvas,newer),true);
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/sameFrame=\(\)=>[^\n]+committedRenderFrameCurrent\(canvas,generation\)/u);
+ assert.match(app,/canvas\.toBlob\(async blob=>\{\s*if\(!blob\|\|!sameFrame\(\)\)[\s\S]+?await recordWarm\(page,canvas,generation\)[\s\S]+?if\(!sameFrame\(\)\)/u);
+ assert.match(app,/encoder-settled'\);\s*if\(!blob\?\.size\|\|ended\|\|!frame\.generation\?\.current\(\)\|\|!focusGeneration\.current\(\)/u);
+ assert.match(app,/if\(!blob\?\.size\|\|ended\|\|job!==sourceJob\|\|!scopeGeneration\.current\(\)\|\|!scopeInput\.current\(\)\)/u);
+});
+
+test('actual SOP bridge callback cannot send stale encoded or warm-awaited frames',async()=>{
+ const {bindCommittedRenderFrame,committedRenderFrameCurrent,committedRenderFrameGeneration}=await import('../src/current-render-generation.mjs');
+ const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf(" const render=()=>{",app.indexOf("let warmAccept,warmNonce,warmAnchor;")),end=app.indexOf(" new MutationObserver(render)",start);
+ assert.ok(start>=0&&end>start);
+ const create=new Function('$','stage','select','port','compareJob','committedRenderFrameCurrent','committedRenderFrameGeneration','recordWarm','send','renderComparisonPage','contextualNonce','warmRevision',
+  "let wanted=1,lastSent=null,compareTicket=1,batchSettled=true;"+app.slice(start,end)+"return render;");
+ for(const phase of ['encode','warm','current']){
+  const {job,a}=unseen(),sent=[];
+  let encode,releaseWarm,startedWarm;
+  const warmStarted=new Promise(r=>{startedWarm=r;});
+  const canvas={width:2,height:2,toBlob:cb=>{encode=cb;}};
+  bindCommittedRenderFrame(canvas,capturePdfPageRenderGeneration(job,1));
+  const nodes={'pdf-compare-after':canvas,'pdf-compare-note':{textContent:'ready'}};
+  const render=create(k=>nodes[k],{dataset:{ready:'true',page:'1',imagesReady:'true'}},{value:'1'},true,job,committedRenderFrameCurrent,committedRenderFrameGeneration,async()=>{startedWarm();await new Promise(r=>{releaseWarm=r;});return false;},(...a)=>sent.push(a),()=>{},null,'test');
+  render();assert.equal(typeof encode,'function');
+  if(phase==='encode')a.tr='校正前已更新';
+  const pending=encode({size:1});
+  if(phase!=='encode'){
+   await warmStarted;
+   if(phase==='warm')a.tr='暖機期間已更新';
+   releaseWarm();
+  }
+  await pending;
+  assert.equal(sent.length,phase==='current'?1:0,phase);
+ }
+});
+
+test('derived reviewed target or nested geometry drift cannot be recertified, even on same object with unchanged input',async()=>{
+ const {captureReviewedFigureInput,retainReviewedFigure,currentReviewedFigure}=await import('../src/current-render-generation.mjs');
+ const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const {combineReviewedRasterNotes}=await import('../src/private-reviewed-raster-association.mjs');
+ const {job}=unseen(),base=job.imageSections[0],review={lines:['LEVEL'],result:['液位'],labelBoxes:[{i:0,box:[1,2,3,4]}]};
+ const input=()=>captureReviewedFigureInput(job,1,base,()=>1),derived=combineReviewedRasterNotes(base,review);
+ retainReviewedFigure(job,1,derived,input());assert.equal(currentReviewedFigure(job,1),derived);
+ const previous=capturePdfPageRenderGeneration(job,1);derived.result[0]='未核准文字';
+ assert.equal(previous.current(),false);
+ assert.throws(()=>currentReviewedFigure(job,1),StaleRenderGenerationError);
+ assert.throws(()=>retainReviewedFigure(job,1,derived,input()),StaleRenderGenerationError);
+ derived.result[0]='液位';assert.throws(()=>retainReviewedFigure(job,1,derived,input()),StaleRenderGenerationError);
+ const fresh=combineReviewedRasterNotes(base,review);retainReviewedFigure(job,1,fresh,input());
+ fresh.labelBoxes[0].box=[1,2,3,4]; // equal values; replacement ref is still not the verified graph
+ assert.throws(()=>currentReviewedFigure(job,1),StaleRenderGenerationError);
+});
+
+test('actual reviewedRasterNotes cache verifies prepared and combined graph; corrupt note requires new source verification',async()=>{
+ const {captureDerivedFigure}=await import('../src/current-render-generation.mjs');
+ const {nativeSourceGraph}=await import('../src/source-graphic-inventory.mjs');
+ const {combineReviewedRasterNotes}=await import('../src/private-reviewed-raster-association.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('async function reviewedRasterNotes('),end=app.indexOf('async function exportResult(',start);
+ const {job}=unseen();job.doc.prepareReviewedRotatedRasterSlot=()=>{};
+ const corrections=[{association:{role:'rotated-raster',edition:job.doc.fileDigest,page:1}}];
+ let verifications=0,prepared;
+ const resolver=async()=>{verifications++;return prepared={lines:['LEVEL'],result:['液位'],labelBoxes:[{i:0,box:[1,2,3,4]}]};};
+ const notes=new Function('corrections','serializeCorrections','nativeSourceGraph','resolveReviewedRasterPage','captureDerivedFigure','StaleRenderGenerationError','combineReviewedRasterNotes',app.slice(start,end)+'return reviewedRasterNotes;')(corrections,JSON.stringify,nativeSourceGraph,resolver,captureDerivedFigure,StaleRenderGenerationError,combineReviewedRasterNotes);
+ const original=await notes(job,1);assert.equal(verifications,1);assert.equal(await notes(job,1),original);
+ original.result[0]='不曾核准';
+ await assert.rejects(notes(job,1),StaleRenderGenerationError);assert.equal(verifications,1);
+ const restored=await notes(job,1);assert.equal(verifications,2);assert.equal(restored.result[0],'液位');
+ prepared.result[0]='另一個不曾核准文字';
+ await assert.rejects(notes(job,1),StaleRenderGenerationError);
+ assert.equal((await notes(job,1)).result[0],'液位');assert.equal(verifications,3);
+});

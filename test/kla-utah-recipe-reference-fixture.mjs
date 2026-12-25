@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Fixed original TOC reference only. A corrected semantic reading does not
 // establish bold placement authority for this row or any of its neighbors.
 import assert from 'node:assert/strict';
@@ -31,8 +32,8 @@ export async function verifyKlaUtahRecipeReferenceFixture({doc,args,token,proof}
  let negatives=0;
  for(const bad of [reading.target.replace('1','2'),reading.target.replace('7','8'),reading.target.replace('1','7').replace(/7$/u,'1'),reading.target+' 7',reading.target.replace('7','7 mm')]){assert.equal(printedNumericInvariant(u.text,bad).exact,false);negatives++;}
  const mutated=structuredClone(catalog),q=mutated.find(x=>x.edition===edition&&x.page===2);q.members[0].target='表 1，其他參數 7';
- const code=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
- const bad=new Function('catalog','printedNumericInvariant','printedNumericTokens','translationIssues',code+';return preparePublicReconstructedBodyReading;')(mutated,printedNumericInvariant,printedNumericTokens,translationIssues);assert.equal(await bad(args),null);negatives++;
+ const compile=await compileReconstructedFixture();
+ const bad=compile(mutated).preparePublicReconstructedBodyReading;assert.equal(await bad(args),null);negatives++;
  for(const x of [u,s.units[16],s.units[18]]){const prior=x.orig;x.orig='foreign';try{assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);negatives+=2;}finally{x.orig=prior;}}
  return {groups:1,negatives};
 }

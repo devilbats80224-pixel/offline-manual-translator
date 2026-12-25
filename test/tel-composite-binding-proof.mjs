@@ -1,3 +1,4 @@
+import {compileSourceExtraction,layoutFixtureSource} from './source-extraction-closure.mjs';
 import {hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
 // Existing fixed public original. This verifies canonical one-row→six-mask
 // transport, worker and original-slot proof without claiming paint or Save.
@@ -22,18 +23,13 @@ async function hostSelectionCustody({source,sections,section,unit,host}){
  assert.ok(a>=0&&b>a&&c>=0&&d>c);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  let ordinary=0,workers=0,scopedCalls=0,negatives=0;const originalX=unit.boxes[0].x,stale=()=>{unit.boxes[0].x+=.01;};
- const execute=new AsyncFunction('ctx',`const {source,sections,nativeReplacementProducer,prepareTelCompositeHostRow,prepareTelCompositeHostPlan,
-  telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,exactTelCompositeFit,checkedNativeReview,checkedScopedSave,checkedDisplaySave,
-  isNativeWorkerReceipt,hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows}=ctx;const documentBuffer=source.buffer,previewPage=null,directCanvases=null,digest=Promise.resolve(telCompositeEdition),
-  artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},hostRenderer=null,nativeHostPreview=null,
-  artwork={stopped:()=>false},pdfPreviewSections=s=>s,readReviewedContextualNative=()=>null,
-  prepareDualBomMarkerPlan=({edition})=>{if(edition!==telCompositeEdition)throw Error('wrong edition');return null;},
-  prepareFo17CompactMarkerPlan=prepareDualBomMarkerPlan,readPublicPrimaryBodyReading=()=>null;
-  ${layout.slice(a,b)}
-${layout.slice(c,d)}
-return {pending,pendingCurrent};`);
- const base={source,sections,hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,prepareTelCompositeHostRow,prepareTelCompositeHostPlan,telCompositeBytes:source.length,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,exactTelCompositeFit,
-  checkedNativeReview:async()=>null,checkedScopedSave:async()=>{scopedCalls++;return null;},checkedDisplaySave:async()=>{ordinary++;return null;},isNativeWorkerReceipt:()=>true};
+ const execute=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:layout,body:layout.slice(a,b)+'\n'+layout.slice(c,d),async:true,
+  mockImports:['isNativeWorkerReceipt'],prelude:`const {source,sections,nativeReplacementProducer,checkedNativeReview,checkedScopedSave,checkedDisplaySave}=ctx;
+   const documentBuffer=source.buffer,previewPage=null,directCanvases=null,digest=Promise.resolve(telCompositeEdition),
+   artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},hostRenderer=null,nativeHostPreview=null,
+   artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();`,
+  suffix:'return {pending,pendingCurrent};'});
+ const base={source,sections,checkedNativeReview:async()=>null,checkedScopedSave:async()=>{scopedCalls++;return null;},checkedDisplaySave:async()=>{ordinary++;return null;},isNativeWorkerReceipt:()=>true};
  const receipt={composite:true,sourceSha:telCompositeEdition,displayRotation:0,pageNumber:1,scopes:telCompositeScopes,protectedScope:telCompositeProtectedNeighbor,telFit:Array.from({length:6},()=>({points:8,widthFactor:1})),read:()=>source};
  const produce=outcome=>{workers++;if(outcome==='exception')throw Error('fixture refusal');return outcome==='receipt'?receipt:outcome==='refused'?{composite:false}:null;};
  // Stale before request or during null, refusal, exception and accepted-shaped
@@ -93,7 +89,8 @@ export async function proveTelCompositeBinding(input,oldAdmission){
  let scopedPage,worker,host,negatives=0;
  try{
   const doc=await task.promise,p=await doc.getPage(1),raw=await p.getTextContent(),section=(await extractNativePdfPageText({pg:p,p:1,view:p.getViewport({scale:1}),raw,OPS})).section;
-  const sections=[section,...Array.from({length:6},(_,i)=>({p:i+2}))],unit=section.units[13];
+  const sections=[section];for(let i=2;i<=doc.numPages;i++){const pg=await doc.getPage(i);try{const raw=await pg.getTextContent();sections.push((await extractNativePdfPageText({pg,p:i,view:pg.getViewport({scale:1}),raw,OPS})).section);}finally{pg.cleanup();}}
+  const unit=section.units[13];
   const token=await preparePublicReconstructedBodyReading({source,edition:telCompositeEdition,pageCount:7,raw,section,sections});
   assert.equal(sealPublicReconstructedBodyDocument(token,sections),true);
   const origin={fileDigest:telCompositeEdition,sections,publicReconstructedBodyReadingAt:()=>readPublicReconstructedBodyReading(token)};

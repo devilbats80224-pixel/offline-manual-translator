@@ -1,3 +1,4 @@
+import {captureDocumentRenderGeneration,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,effectiveFigureInput,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
 import {publicTrailingUrlDiagnostic} from './public-trailing-url-host-intent.mjs';
 import {hasReviewedNativeOcrPage,readOriginalNativeOcrReading,replaceFreshNativeOcrSection} from './reviewed-native-ocr-reading.mjs';
 import {verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
@@ -11,6 +12,7 @@ import {renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextualRows,hasContextualStoredRows,authorizeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading,cassetteRelation} from './approved-domain-relations.mjs';
 import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
+import {nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
 import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
@@ -40,7 +42,7 @@ import {automaticMemoryKey,readAutomaticMemory,serializeAutomaticMemory,learnFin
 import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
-import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput,hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition} from './pdf-preview-scope.mjs';
+import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput,capturePdfPageRenderGeneration,hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition} from './pdf-preview-scope.mjs';
 import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-plan.mjs';
@@ -1273,12 +1275,13 @@ const uploadOutputReceipts=new WeakMap();
 function updateUploadCoverage(j){
   if(!j?.doc){delete $('count').dataset.sourceCoverage;return;}
   const audit=uploadCoverage(j.doc,j.sections,j.imageSections,{maintenance:documentMaintenanceFor(j.doc),revision:coverageRevision(j)});
-  const output=uploadOutputReceipts.get(j),valid=output&&outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,coverageRevision(j));
+  const output=uploadOutputReceipts.get(j),valid=output&&(output.generation?output.generation.current():outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,coverageRevision(j)));
   audit.actualOutputOverflow=valid?output.overflow:null;
   audit.actualOutputLayoutRows=valid?output.layoutRows:null;
   $('count').dataset.sourceCoverage=JSON.stringify(audit);
   const pending=audit.body-(audit.counts['reading-screen-clear']??0)-(audit.counts['exact-printed-literal']??0);
   $('notes').textContent+='｜來源／譯文檢查：'+pending+' 段待核對；'+audit.placementHeld+' 段尚未確認原位回填；'+audit.graphicSourceUnknown+' 頁圖像來源待核對。此為檢查結果，非語意或視覺驗收。';
+  if(audit.nativeGroupReview)$('notes').textContent+='另有 '+audit.nativeGroupReview+' 組來源文字因排版拆開，須按完整上下文核對；不代表新增未翻譯段落。';
 }
 function showLayoutResult(j){
   const layout=j?.layout??[], imageReport=imageReviewReport(j?.imageSections);
@@ -1482,34 +1485,42 @@ async function reviewedRasterNotes(j,page,base=j.imageSections?.[page-1]){
   if(!j?.doc?.prepareReviewedRotatedRasterSlot||!j.doc.fileDigest||!corrections.some(q=>
     q.association?.role==='rotated-raster'&&q.association.edition===j.doc.fileDigest&&q.association.page===page))return base;
   const snapshot=corrections;
-  if(j.reviewedRasterCache?.snapshot!==snapshot)j.reviewedRasterCache={snapshot,prepared:new Map(),combined:new Map()};
+  const doc=j.doc,correctionState=serializeCorrections(snapshot);
+  if(j.reviewedRasterCache?.correctionState!==correctionState||j.reviewedRasterCache?.snapshot!==snapshot||j.reviewedRasterCache?.doc!==doc)j.reviewedRasterCache={snapshot,doc,correctionState,prepared:new Map(),combined:new Map()};
   const cache=j.reviewedRasterCache;
-  if(!cache.prepared.has(page))cache.prepared.set(page,resolveReviewedRasterPage(snapshot,j.doc,page));
-  const reviewed=await cache.prepared.get(page);
-  if(!reviewed||snapshot!==corrections)return base;
+  const source=doc.sections[page-1],sourceState=JSON.stringify(nativeSourceGraph(source));
+  const previous=cache.prepared.get(page);
+  if(!previous||previous.source!==source||previous.sourceState!==sourceState){cache.prepared.set(page,{source,sourceState,promise:resolveReviewedRasterPage(snapshot,doc,page).then(note=>({note,current:captureDerivedFigure(note)}))});cache.combined.delete(page);}
+  const prepared=cache.prepared.get(page),sealed=await prepared.promise;
+  const reviewed=sealed.note;
+  if(j.reviewedRasterCache!==cache||cache.prepared.get(page)!==prepared||snapshot!==corrections||serializeCorrections(corrections)!==correctionState||j.doc!==doc||doc.sections[page-1]!==source||JSON.stringify(nativeSourceGraph(source))!==sourceState)throw new StaleRenderGenerationError();
+  if(!sealed.current()){if(cache.prepared.get(page)===prepared){cache.prepared.delete(page);cache.combined.delete(page);}throw new StaleRenderGenerationError();}
+  if(!reviewed)return base;
+  const baseState=JSON.stringify(base);
   const prior=cache.combined.get(page);
-  if(prior&&prior.base===base)return prior.note;
+  if(prior&&!prior.current()){if(cache.prepared.get(page)===prepared){cache.prepared.delete(page);cache.combined.delete(page);}throw new StaleRenderGenerationError();}
+  if(prior&&prior.base===base&&prior.baseState===baseState)return prior.note;
   const note=combineReviewedRasterNotes(base,reviewed);
-  cache.combined.set(page,{base,note});
+  cache.combined.set(page,{base,baseState,note,current:captureDerivedFigure(note)});
   return note;
 }
-async function exportResult(j){
+async function exportResult(j,generation){
   if(!j.doc.renderComparison)return j.doc.export(j.imageSections);
-  const snapshot=corrections;
-  const touched=new Set(snapshot.filter(q=>q.association?.role==='rotated-raster'&&q.association.edition===j.doc.fileDigest)
-    .map(q=>q.association.page));
-  const notes=j.imageSections.slice();
-  for(const p of touched)notes[p-1]=await reviewedRasterNotes(j,p,notes[p-1]);
-  const key=j.sections.length+':'+(j.imageSections?.length??0);
-  if(j.compareExport?.key!==key||j.compareExport?.repairs!==j.repairs||j.compareExport?.corrections!==snapshot){
-    const result={key,repairs:j.repairs,corrections:snapshot,promise:j.doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true})};
-    j.compareExport=result;
-    result.promise.catch(()=>{if(j.compareExport===result)j.compareExport=null;});
-  }
-  return j.compareExport.promise;
+  return currentDocumentExport(j,generation,async current=>{
+    const snapshot=corrections,doc=generation.doc;
+    const touched=new Set(snapshot.filter(q=>q.association?.role==='rotated-raster'&&q.association.edition===doc.fileDigest)
+      .map(q=>q.association.page));
+    const notes=j.imageSections.slice();
+    for(const p of touched){
+      notes[p-1]=await reviewedRasterNotes(j,p,notes[p-1]);
+      requireCurrentRenderGeneration(generation);
+    }
+    if(!current())throw new StaleRenderGenerationError();
+    return doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true});
+  });
 }
 let sopWarmComparison=null;
-async function renderComparisonPage({preserveVisible=false}={}){
+async function renderComparisonPage({preserveVisible=false,retryGeneration=false}={}){
   const j=compareJob,ticket=++compareTicket,p=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
   if(!j||p<1||p>previewReadyCount(j)||syntheticPublic&&(!finished(j)||!syntheticFixtureCurrent(j)))return;
   clearCanonicalRegion();
@@ -1524,26 +1535,30 @@ async function renderComparisonPage({preserveVisible=false}={}){
     delete stage.dataset.page;setRegionMode(false);
     $('pdf-compare-note').textContent='正在本機準備第 '+p+' 頁…';
   }
+  let pendingCanvases;
   try{
-    const originalFigure=j.verifiedFigurePreview?.get(p)??j.imageSections?.[p-1];
+    const originalFigure=effectiveFigureInput(j,p);
+    const correctionSnapshot=corrections;
+    const rasterCurrent=captureReviewedFigureInput(j,p,originalFigure,()=>corrections===correctionSnapshot?serializeCorrections(corrections):null);
     const reviewedFigure=await reviewedRasterNotes(j,p,originalFigure);
     if(ticket!==compareTicket||compareJob!==j)return;
     const hasReviewedRaster=reviewedFigure!==originalFigure;
-    if(hasReviewedRaster)(j.reviewedRasterFigurePreview??=new Map()).set(p,reviewedFigure);
-    else j.reviewedRasterFigurePreview?.delete(p);
+    retainReviewedFigure(j,p,reviewedFigure,rasterCurrent);
     if((fullSopOffline||hasSourceReviewedRaster(j))&&!hasCommittedPdfPreviewPage(j,p)&&j.doc.regionCanvas&&!hasReviewedRaster){
-      const sourceDoc=j.doc;
-      const original=await sourceDoc.regionCanvas(p,{x:0,y:0,w:1,h:1});
+      const sourceDoc=j.doc,originalGeneration=capturePdfPageRenderGeneration(j,p);
+      requireCurrentRenderGeneration(originalGeneration);
+      const original=await sourceDoc.regionCanvas(p,{x:0,y:0,w:1,h:1});pendingCanvases=[original];
       const disposition=originalPdfPreviewDisposition({job:j,sourceDoc,page:p,ticket,currentTicket:compareTicket,currentJob:compareJob});
       if(disposition!=='original'){
         original.width=original.height=0;
         if(disposition==='rerender')void renderComparisonPage({preserveVisible:retain});
         return;
       }
+      requireCurrentRenderGeneration(originalGeneration);
       const second=document.createElement('canvas');second.width=original.width;second.height=original.height;
       second.getContext('2d').drawImage(original,0,0);
       for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
-        const canvas=[original,second][i];canvas.id=id;$(id).replaceWith(canvas);
+        const canvas=[original,second][i];bindCommittedRenderFrame(canvas,originalGeneration);canvas.id=id;$(id).replaceWith(canvas);
       }
       stage.dataset.ready='true';stage.dataset.page=String(p);
       stage.dataset.renderPath='local-region-original';
@@ -1553,17 +1568,21 @@ async function renderComparisonPage({preserveVisible=false}={}){
         '目前顯示原頁。框選只在本機處理選取區域，不必先翻整份。';
       setRegionMode(true);return;
     }
+    const generation=capturePdfPageRenderGeneration(j,p);requireCurrentRenderGeneration(generation);
     const allocate=()=>[document.createElement('canvas'),document.createElement('canvas')];
-    const frame=j.reviewedAtlas||hasReviewedRaster?null:await getPdfDirectPreview(j,p,allocate,{nativeScopedPreview:!__LITE__}).catch(()=>null);
+    const frame=j.reviewedAtlas||hasReviewedRaster?null:await getPdfDirectPreview(j,p,allocate,{nativeScopedPreview:!__LITE__}).catch(error=>{if(error instanceof StaleRenderGenerationError)throw error;return null;});
     if(ticket!==compareTicket||compareJob!==j)return;
-    const cs=frame?.canvases??allocate();
+    const cs=pendingCanvases=frame?.canvases??allocate();
+    requireCurrentRenderGeneration(generation);
     const pdf=j.reviewedAtlas?{laidOutPages:0}:frame?.pdf??await getPdfPreviewOutput(j,p);
     if(ticket!==compareTicket||compareJob!==j)return;
+    requireCurrentRenderGeneration(generation);
     if(!(j.reviewedAtlas?await paintAtlasImages(j.reviewedAtlas,p,cs):pdf.direct||await j.doc.renderComparison(p,cs,pdf.blob)))return;
     if(ticket!==compareTicket||compareJob!==j)return;
     if(syntheticPublic&&(!await syntheticOutputCurrent(j,'preview')||ticket!==compareTicket||compareJob!==j)){for(const c of cs)c.width=c.height=0;return;}
+    requireCurrentRenderGeneration(generation);
     for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
-      cs[i].id=id;$(id).replaceWith(cs[i]);
+      bindCommittedRenderFrame(cs[i],generation);cs[i].id=id;$(id).replaceWith(cs[i]);
     }
 
     if(document.documentElement.dataset.sopPdfBridge==='v1')
@@ -1598,7 +1617,13 @@ async function renderComparisonPage({preserveVisible=false}={}){
     $('pdf-compare-note').textContent=previewPartial(j,p)+stage.dataset.pageNote;
     setButtons();
     if(imagesReady===previewPageWaitingForImages(j,p))refreshPdfPreviewProgress(j);
-  }catch(e){if(ticket===compareTicket){delete stage.dataset.updating;$('pdf-compare-note').textContent=(retain?'已保留本頁正文，圖字暫未更新：':'無法顯示對照：')+e.message;}}
+  }catch(e){
+    if(e instanceof StaleRenderGenerationError){
+      for(const c of pendingCanvases??[])if(c&&!c.isConnected)c.width=c.height=0;
+      if(!retryGeneration&&ticket===compareTicket&&compareJob===j){void renderComparisonPage({preserveVisible:retain,retryGeneration:true});return;}
+    }
+    if(ticket===compareTicket){delete stage.dataset.updating;$('pdf-compare-note').textContent=(retain?'已保留本頁正文，圖字暫未更新：':'無法顯示對照：')+e.message;}
+  }
   finally{if(ticket===compareTicket)delete stage.dataset.updating;}
 }
 function openPdfPreview(j,{automatic=false}={}){
@@ -2143,18 +2168,21 @@ if(fullSopReceiver&&!syntheticPublicChild&&window.parent!==window&&fullSopParent
     if(ended)return;
     if(!job?.doc?.renderComparison||!sopFocusPageSpan(page,job.doc.sections.length)||!await admitContextFor(job,event.data)){send('unavailable');return;}
     const approvalFile=event.data.ownerReviewedFile;
-    let scoped;
+    let scoped,scopeInput;
     if(approvalFile){
+      scopeInput=capturePdfPageRenderGeneration(job,page);requireCurrentRenderGeneration(scopeInput);
       const raw=await readSopOwnerReviewedFile(approvalFile);
       const sessionSlots=raw===null?[]:readCorrections(raw).filter(q=>q.association?.role==='rotated-raster'&&
         q.association.edition===job.doc.fileDigest&&q.association.page===page);
       scoped=await resolveReviewedRasterPage(sessionSlots,job.doc,page);
-      if(!scoped){send('unavailable');return;}
+      if(!scoped||!scopeInput.current()){send('unavailable');return;}
     }
     if(ended)return;
     if(scoped){
       send('render');
       const notes=[];notes[page-1]=scoped;
+      const sourceJob=job,scopeGeneration=capturePageRenderGeneration(job,page,()=>scoped);
+      requireCurrentRenderGeneration(scopeGeneration);
       const pdf=await job.doc.export(notes,job.repairs,page);
       if(ended)return;
       if(!pdf?.layout?.some(x=>x.page===page&&x.kind==='verified-rotated-raster')){send('unavailable');return;}
@@ -2162,7 +2190,7 @@ if(fullSopReceiver&&!syntheticPublicChild&&window.parent!==window&&fullSopParent
       try{
         if(!await job.doc.renderComparison(page,cs,pdf.blob)||ended){send('unavailable');return;}
         const blob=await new Promise(resolve=>cs[1].toBlob(resolve,'image/png'));
-        if(!blob?.size||ended){send('unavailable');return;}
+        if(!blob?.size||ended||job!==sourceJob||!scopeGeneration.current()||!scopeInput.current()){send('unavailable');return;}
         // Only the reviewed figure is ready; the rest of this page is untouched.
         send('preview',{blob,incomplete:true});return;
       }finally{for(const canvas of cs)canvas.width=canvas.height=0;}
@@ -2175,6 +2203,8 @@ if(fullSopReceiver&&!syntheticPublicChild&&window.parent!==window&&fullSopParent
     if(job.doc.scanIllustrations)await waitForPackedOCR();
     const figures=await translateImages(job,null,{focusPage:page});
     if(ended)return;
+    const focusOwner=job,focusGeneration=capturePageRenderGeneration(job,page,()=>figures);
+    requireCurrentRenderGeneration(focusGeneration);
     const paintJob={...job,sections:[],imageSections:[]};
     paintJob.sections[page-1]=entry;
     if(figures)paintJob.imageSections[page-1]=figures;
@@ -2190,7 +2220,7 @@ if(fullSopReceiver&&!syntheticPublicChild&&window.parent!==window&&fullSopParent
     const blob=hostNativeReproof&&typeof surface.convertToBlob==='function'?await surface.convertToBlob({type:'image/png'}):
      await new Promise(resolve=>surface.toBlob(resolve,'image/png'));
     performance.mark('sop-page-focus:encoder-settled');
-    if(!blob?.size){send('unavailable');return;}
+    if(!blob?.size||ended||!frame.generation?.current()||!focusGeneration.current()||job!==focusOwner||job.doc!==paintJob.doc){send('unavailable');return;}
     const incomplete=Boolean(entry.review||entry.unresolved?.some(Boolean)||job.keptOriginalByPage?.[page-1]||frame.pdf.overflow?.length||
       (job.doc.scanIllustrations&&!figures)||figures?.imageReview?.uncertain||figures?.imageReview?.untranslated||figures?.imageReview?.unplaced||figures?.imageReview?.deferred);
     const contextualProof=contextualNativeSummary(job,page,frame.pdf);
@@ -2251,9 +2281,9 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&!syntheticPublicChild&&
  const warmOffered=new URLSearchParams(location.search).get('sopWarm')==='1';
  const warmRevision='reviewed-native-direct:v1',warmPages=new Map();
  let warmAccept,warmNonce,warmAnchor;
- async function recordWarm(page,canvas){
+ async function recordWarm(page,canvas,generation){
   const f=sopWarmComparison,j=compareJob,source=j?.doc?.sections[page-1],entry=j?.sections[page-1],digest=j?.doc?.fileDigest;
-  if(!warmOffered||!digest||f?.job!==j||f.page!==page||f.after!==canvas||!source||!entry||f.ticket!==compareTicket)return false;
+  if(!committedRenderFrameCurrent(canvas,generation)||!warmOffered||!digest||f?.job!==j||f.page!==page||f.after!==canvas||!source||!entry||f.ticket!==compareTicket)return false;
   const warmTerms=termsFor(j),entryStamp=JSON.stringify([entry.lines,entry.result,entry.unresolved]);
   const warmCurrent=()=>compareJob===j&&j.sections[page-1]===entry&&entryStamp===JSON.stringify([entry.lines,entry.result,entry.unresolved]);
   const reviewedMemory=await revalidateReviewedPdfPage({edition:digest,page,units:source.units,terms:warmTerms,profile:j.profile,overridden:u=>reviewedMemoryOverride(j,u)||Boolean(sourceConflictFor(u.text,j.docConsumables,warmTerms)),sourceCurrent:reviewedMemorySource(j,source,warmTerms,warmCurrent),
@@ -2272,8 +2302,8 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&!syntheticPublicChild&&
   for(const c of [f.before,f.after])if(c.width!==native.width||c.height!==native.height)return false;
   const copy=canvas=>{const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;c.getContext('2d').drawImage(canvas,0,0);return c;};
   const after=copy(f.after),before=copy(f.before);
-  if(!reviewedMemory.current())return false;
-  const proof={job:j,entry,digest,sourceCurrent:reviewedMemory.current,revision:warmRevision,native,after,readSourcePixels:(...args)=>before.getContext('2d').getImageData(...args),approves:u=>approved.get(u.rowId)===u.source};
+  if(!reviewedMemory.current()||!committedRenderFrameCurrent(canvas,generation))return false;
+  const proof={job:j,entry,digest,sourceCurrent:()=>reviewedMemory.current()&&committedRenderFrameCurrent(canvas,generation),revision:warmRevision,native,after,readSourcePixels:(...args)=>before.getContext('2d').getImageData(...args),approves:u=>approved.get(u.rowId)===u.source};
   warmPages.delete(page);warmPages.set(page,proof);
   while(warmPages.size>2)warmPages.delete([...warmPages.keys()].find(p=>p!==warmAnchor));
   warmAccept??=createSopWarmRegion({digest,revision:warmRevision,id:warmNonce,current:page=>{const saved=warmPages.get(page);return saved?.job===compareJob&&saved.entry===compareJob.sections[page-1]&&saved.sourceCurrent()?saved:null;},clip:clipSopWarmRegion});
@@ -2293,13 +2323,14 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&!syntheticPublicChild&&
   // The SOP parent keeps the first bitmap per page. Do not publish an
   // intermediate text-only frame which that reader cannot upgrade.
   if(!finalEnough())return;
-  const canvas=$('pdf-compare-after'),page=wanted,ticket=compareTicket;
-  const sameFrame=()=>page===wanted&&canvas===lastSent&&canvas===$('pdf-compare-after')&&ticket===compareTicket&&finalEnough();
+  const canvas=$('pdf-compare-after'),page=wanted,ticket=compareTicket,generation=committedRenderFrameGeneration(canvas);
+  const sameFrame=()=>page===wanted&&canvas===lastSent&&canvas===$('pdf-compare-after')&&ticket===compareTicket&&finalEnough()&&committedRenderFrameCurrent(canvas,generation);
   if(canvas===lastSent||!canvas.width||!canvas.height)return;
+  if(!committedRenderFrameCurrent(canvas,generation)){void renderComparisonPage({preserveVisible:true});return;}
   lastSent=canvas;
   canvas.toBlob(async blob=>{
    if(!blob||!sameFrame()){if(lastSent===canvas)lastSent=null;return;}
-   let warm=false;try{warm=await recordWarm(page,canvas);}catch{}
+   let warm=false;try{warm=await recordWarm(page,canvas,generation);}catch{}
    if(!sameFrame()){if(lastSent===canvas)lastSent=null;return;}
    const contextualProof=contextualNonce&&stage.dataset.contextualExpected!==undefined?{expected:Number(stage.dataset.contextualExpected),verified:Number(stage.dataset.contextualVerified)}:null;
    const note=$('pdf-compare-note').textContent+(stage.dataset.imagesReady==='true'?'':' 本頁圖中文字處理未完成，圖片保留原樣。')+(contextualProof&&contextualProof.verified<contextualProof.expected?' 原位可搜尋中文仍有待核對。':'');
@@ -3092,10 +3123,14 @@ $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.image
 $('save').onclick=async()=>{
   const j=current;if(!finished(j)||awaitingImages(j)||loading||syntheticPublic&&!syntheticFixtureCurrent(j))return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
   try{
-    const coverageContext=captureOutputCoverageContext(j.doc,j.sections,j.imageSections,coverageRevision(j));
-    const out=await exportResult(j);j.overflow=out.overflow??[];j.layout=out.layout??[];
-    if(outputCoverageCurrent(coverageContext,j.doc,j.sections,j.imageSections,coverageRevision(j)))
-     uploadOutputReceipts.set(j,{context:coverageContext,overflow:j.overflow.length,layoutRows:j.layout.length});
+    const generation=j.doc.renderComparison?captureDocumentRenderGeneration(j,coverageRevision):null;
+    if(j.doc.renderComparison)requireCurrentRenderGeneration(generation);
+    const coverageContext=generation?.context??captureOutputCoverageContext(j.doc,j.sections,j.imageSections,coverageRevision(j));
+    const out=await exportResult(j,generation);
+    if(generation)requireCurrentRenderGeneration(generation);
+    j.overflow=out.overflow??[];j.layout=out.layout??[];
+    if((!generation||generation.current())&&outputCoverageCurrent(coverageContext,j.doc,j.sections,j.imageSections,coverageRevision(j)))
+     uploadOutputReceipts.set(j,{context:coverageContext,generation,overflow:j.overflow.length,layoutRows:j.layout.length});
     else uploadOutputReceipts.delete(j);
     const ext=j.file.name.split('.').at(-1).toLowerCase();
     const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
@@ -3105,6 +3140,7 @@ $('save').onclick=async()=>{
     const suffix=j.overflow.length?draftSuffix(j.sections,j.overflow.length):(imageNotice||coverage.graphicSourceUnknown)?'_繁中_圖中文字待校對':(gaps.length||sourceScreenPending)?'_繁中_有待補譯':j.protected&&!j.incomplete?'_繁中_保留操作原文':draftSuffix(j.sections,0);
     // The visible layout report belongs to this download, not to the later IndexedDB commit.
     if(syntheticPublic&&(!await syntheticOutputCurrent(j,'save')||current!==j))throw Error('Synthetic source held');
+    if(generation)requireCurrentRenderGeneration(generation);
     if(current===j)showLayoutResult(j);
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');

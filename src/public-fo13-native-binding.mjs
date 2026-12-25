@@ -2,6 +2,10 @@ import {boundedSourceSHA256 as H} from './bounded-source-sha.mjs';
 export const fo13NativeEdition='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899';
 export const fo13CanonicalSource='c074aff7b2c3c0361b17281175e790a1226ef3f60bbf787617f6e61963218312';
 export const fo13CanonicalTarget='f8aa32f74be3bb087c1c0500831bde26898e29f69d52ddccf1cbd3054e2de647';
+export const fo13Page4Source='ccb8167ccdf39dc59e4efe21b1adc055c83ed9cb646e0227bd5e85d20e4108b6';
+export const fo13Page4Target='77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d';
+export const fo13Page4Scope=Object.freeze([117.007,97.512,478.848,109.657]);
+export const fo13Page4Operators=Object.freeze([420,423,431]);
 export const fo13NativeScopes=Object.freeze([
  Object.freeze([117.023,486.441,553.509,498.586]),
  Object.freeze([117.034,473.480,453.352,485.625])
@@ -97,5 +101,41 @@ export function fo13HostReading({edition,sections,section,revision,current}={}){
    viewRef.viewBox===viewBox&&same(viewBox,view)&&section.units===list&&graphCurrent()&&list[8]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&unit.boxes===raw&&
    raw.length===2&&refs.every((b,i)=>raw[i]===b&&b.styleRuns===runLists[i]&&runLists[i].length===runRefs[i].length&&runRefs[i].every((r,j)=>runLists[i][j]===r))&&stamp()===exact);}catch{valid=false;}return valid;};
  const row=Object.freeze({kind:'fo13-two-line',rowIndex:8,original:source,localized:target,current:target,boxes});
+ return live()?Object.freeze({section,unit,row,current:live}):null;
+}
+
+export const fo13Page4RasterBounds=Object.freeze([
+ Object.freeze([107.4599762,56.4402361,170.7099288,97.6401367]),
+ Object.freeze([113.3000717,536.4003985,293.2832939,625.9003906]),
+ Object.freeze([115.8000717,356.1537717,297.3500684,455.40109259999997]),
+ Object.freeze([114.5500793,220.9526143,256.6456626,300.9526062]),
+ Object.freeze([114.5500793,133.8036155,255.8000758,215.8030549])
+]);
+export const fo13Page4RasterSHA='c5a7fb752f2400a9905789b6af551b408476a4ab8b530893cb677d516ffa2d9a';
+const page4Box=Object.freeze({x:117.00719999999998,y:99.94128,w:361.8404160000001,h:11.04});
+export function exactFo13Page4Request(sourceSha,page,edition){
+ if(edition!==fo13NativeEdition||typeof sourceSha!=='string'||! /^[a-f0-9]{64}$/u.test(sourceSha)||!keys(page,['pageNumber','view','displayRotation','rows'])||page.pageNumber!==4||page.displayRotation!==0||
+    !dense(page.view,4)||!view.every((v,i)=>own(page.view,String(i))===v)||!dense(page.rows,1))return false;
+ const r=own(page.rows,'0'),b=dense(r?.boxes,1)?own(r.boxes,'0'):null;
+ return !!r&&keys(r,['kind','rowIndex','original','localized','current','boxes'])&&r.kind==='fo13-page4'&&r.rowIndex===11&&H(r.original)===fo13Page4Source&&H(r.localized)===fo13Page4Target&&r.current===r.localized&&keys(b,['x','y','w','h'])&&Object.keys(page4Box).every(k=>b[k]===page4Box[k]);
+}
+export function exactFo13Page4Scopes(value){return dense(value,1)&&dense(own(value,'0'),4)&&fo13Page4Scope.every((v,i)=>own(own(value,'0'),String(i))===v);}
+export function fo13Page4HostReading({edition,sections,section,revision,current}={}){
+ if(edition!==fo13NativeEdition||section?.p!==4||sections?.[3]!==section||section.view?.rotation!==0||!same(section.view.viewBox,view)||typeof revision!=='function'||typeof current!=='function'||!dense(sections,6)||!sections.every((s,i)=>s?.p===i+1))return null;
+ const list=section.units,unit=list?.[11],source=unit?.orig,target=unit?.tr,raw=unit?.boxes;
+ if(!dense(list,17)||H(source)!==fo13Page4Source||unit?.text!==source||H(target)!==fo13Page4Target||!dense(raw,1)||raw[0]?.noOverlay||Object.keys(page4Box).some(k=>raw[0][k]!==page4Box[k]))return null;
+ const sectionRefs=sections.slice(),unitRefs=list.slice(),allBoxes=unitRefs.map(u=>u?.boxes);
+ if(allBoxes.some(a=>!Array.isArray(a)||a.length<1||a.length>8||!dense(a,a.length)))return null;
+ const allBoxRefs=allBoxes.map(a=>a.slice()),allRuns=allBoxRefs.map(a=>a.map(b=>b?.styleRuns));
+ if(allRuns.some(a=>a.some(r=>!Array.isArray(r)||r.length>100||!dense(r,r.length))))return null;
+ const allRunRefs=allRuns.map(a=>a.map(r=>r.slice()));
+ const graph=()=>JSON.stringify(unitRefs.map((u,i)=>[u.orig,u.text,allBoxRefs[i].map((b,j)=>[b.orig,b.text,b.x,b.y,b.w,b.h,b.noOverlay,allRunRefs[i][j].map(r=>[r.text,r.x,r.y,r.w])])]));
+ const rawGraph=graph();if(H(rawGraph)!=='c469af571fba502e57289084c801b705028d2f4d7ae9db5eebb4b3f2df276fcd')return null;
+ const fontGraph=()=>JSON.stringify(allRunRefs.map(a=>a.map(r=>r.map(v=>v.fontName)))),rawFonts=fontGraph();
+ const rev=revision(unit),viewRef=section.view,viewBox=viewRef.viewBox;if(!Number.isSafeInteger(rev)||rev<0)return null;
+ let valid=true;
+ const live=()=>{if(!valid)return false;try{valid=Boolean(current()&&revision(unit)===rev&&dense(sections,6)&&sectionRefs.every((s,i)=>sections[i]===s&&s.p===i+1)&&sections[3]===section&&section.p===4&&section.view===viewRef&&viewRef.rotation===0&&viewRef.viewBox===viewBox&&same(viewBox,view)&&section.units===list&&dense(list,17)&&list[11]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&unit.boxes===raw&&
+  unitRefs.every((u,i)=>list[i]===u&&u.boxes===allBoxes[i]&&dense(allBoxes[i],allBoxRefs[i].length)&&allBoxRefs[i].every((b,j)=>allBoxes[i][j]===b&&b.styleRuns===allRuns[i][j]&&dense(allRuns[i][j],allRunRefs[i][j].length)&&allRunRefs[i][j].every((r,k)=>allRuns[i][j][k]===r)))&&graph()===rawGraph&&fontGraph()===rawFonts);}catch{valid=false;}return valid;};
+ const row=Object.freeze({kind:'fo13-page4',rowIndex:11,original:source,localized:target,current:target,boxes:Object.freeze([page4Box])});
  return live()?Object.freeze({section,unit,row,current:live}):null;
 }

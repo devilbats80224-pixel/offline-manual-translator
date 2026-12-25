@@ -1,3 +1,4 @@
+import {nativeRaisedDegreeGroupsForDocument} from './native-raised-degree-groups.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 // Per-upload local reading/output screen. Never a semantic or visual approval.
@@ -82,19 +83,24 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
   section.lines.length===units.length&&section.result.length===units.length&&section.lines.every(v=>typeof v==='string')&&section.result.every(v=>typeof v==='string')&&
   (section.unresolved===undefined||denseOwnDataArray(section.unresolved)&&section.unresolved.length===units.length&&section.unresolved.every(x=>typeof x==='boolean'))));
  const nativePageLines=exactShape?units.map(u=>u.text):null;
+ const sourceGroups=exactShape&&doc.renderComparison?nativeRaisedDegreeGroupsForDocument(doc,pageIndex):[];
+ const groupByOrdinal=new Map(sourceGroups.flatMap(g=>g.memberOrdinals.map(i=>[i,g])));
  const rows=Array.from({length:units.length},(_,ordinal)=>{
   const u=exactShape?units[ordinal]:null;
   const bound=exactShape&&u&&section?.lines?.[ordinal]===u.text;
   const target=bound?section.result?.[ordinal]:null;
   const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines,documentDigest:doc.fileDigest,sourcePage:native.p??pageIndex+1,sourceOrdinal:ordinal,nativePageUnits:doc.renderComparison?units:null,nativePageRotation:doc.renderComparison?native.view?.rotation:null,nativePageView:doc.renderComparison?native.view:null}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
+  const group=groupByOrdinal.get(ordinal);
   return {edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal,state:r.state,issues:r.issues,
+   ...(group?{sourceGroupRole:group.role,sourceGroupMemberOrdinals:group.memberOrdinals,sourceGroupReading:'whole-reading-not-proved'}:{}),
    placement:!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
  });
  // Extra result rows must be explicit unknown, not invisible.
  const foreignRows=Math.max(0,(Array.isArray(section?.lines)?section.lines.length:0)-units.length,(Array.isArray(section?.result)?section.result.length:0)-units.length);
  for(let n=0;n<foreignRows;n++)rows.push({edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal:units.length+n,state:'foreign-output-row',issues:[],placement:'not-assessed'});
  const counts={};for(const r of rows)counts[r.state]=(counts[r.state]??0)+1;
- return {rows,counts,placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
+ const nativeGroupReview=sourceGroups.filter(g=>g.memberOrdinals.every(i=>rows[i]?.sourceGroupRole===g.role)).length;
+ return {rows,counts,nativeGroupReview,placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
 }
 // Fresh OCR observation is in-memory only; a deserialized section cannot
 // assert source ownership, and changing any source/target row invalidates it.
@@ -210,9 +216,9 @@ export function outputCoverageCurrent(token,doc,body,images,revision){
  try{return r.graph===outputGraph(doc,body,images);}catch{return false;}
 }
 export function uploadCoverage(doc,sections,imageSections,{maintenance=false,revision=[]}={}){
- const counts={};let body=0,placementHeld=0,graphicSourceUnknown=0,imageUncertain=0,imageUntranslated=0,imageUnplaced=0,imageObserved=0,imageSourceUnknown=0;const imageCounts={},sourceMemo=new Map();
+ const counts={};let body=0,placementHeld=0,nativeGroupReview=0,graphicSourceUnknown=0,imageUncertain=0,imageUntranslated=0,imageUnplaced=0,imageObserved=0,imageSourceUnknown=0;const imageCounts={},sourceMemo=new Map();
  for(const [i,s] of (doc?.sections??[]).entries()){
-  const p=pageCoverage(doc,i,sections?.[i],{maintenance});if(p){body+=p.rows.length;placementHeld+=p.placementHeld;for(const [k,n] of Object.entries(p.counts))counts[k]=(counts[k]??0)+n;}
+  const p=pageCoverage(doc,i,sections?.[i],{maintenance});if(p){body+=p.rows.length;placementHeld+=p.placementHeld;nativeGroupReview+=p.nativeGroupReview;for(const [k,n] of Object.entries(p.counts))counts[k]=(counts[k]??0)+n;}
   if(doc?.scanIllustrations){
    // No receipt for cached/legacy image rows means unknown, not zero source.
    const r=imageSections?.[i]?.imageReview;
@@ -229,5 +235,5 @@ export function uploadCoverage(doc,sections,imageSections,{maintenance=false,rev
  const pageCount=doc?.sections?.length??0;
  for(const extra of (sections??[]).slice(pageCount)){const n=Math.max(extra.lines?.length??0,extra.result?.length??0);body+=n;counts['foreign-output-row']=(counts['foreign-output-row']??0)+n;}
  imageSourceUnknown+=Math.max(0,(imageSections?.length??0)-pageCount);
- return {body,counts,placementHeld,graphicSourceUnknown,imageObserved,imageSourceUnknown,imageCounts,imageUncertain,imageUntranslated,imageUnplaced,semanticAccepted:false,visualAccepted:false};
+ return {body,counts,placementHeld,nativeGroupReview,graphicSourceUnknown,imageObserved,imageSourceUnknown,imageCounts,imageUncertain,imageUntranslated,imageUnplaced,semanticAccepted:false,visualAccepted:false};
 }

@@ -1,0 +1,62 @@
+// Nine actual cfce7ed source/target style refusals; public fixture hashes and
+// native geometry only. Each target is derived from the existing verified
+// whole relation (or the independently reviewed structural ordinal). No
+// original document text, model, pixels, placement, or authority is emitted.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile,realpath} from 'node:fs/promises';
+import path from 'node:path';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {indexPdfPageFonts} from '../src/pdf-preview-fonts.mjs';
+import {pdfFontTraits,pdfEmphasisPlan} from '../src/pdf-style.mjs';
+import {bindContextualEmphasisRow} from '../src/pdf-contextual-emphasis.mjs';
+import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
+import {contextualPageDigest} from '../src/private-contextual-reviewed-batch.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));
+const pins=Object.freeze([
+ ['amat-wxp-wxz-correct',6,12,'c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3','fc26d33fead50a55300f2336e2729a6a775d18c9a94a64ab71d6f16b2f31773d','865f631d19f2a00a7f6c050285ed30d801c5d9c41d3ba5d5a781fb30dac748c6','18dd57d6c8c57b27dba754acb62187e54d79d495d9caa7ceb6c520fe3f79505a','c35b6f36fabbeda5278a58a679b043b83134cd68fdedd398db83e28dfed630ac','9e073eaf7fa5527439386f2c77be25e090dcad01efdf0d19b0557c5611afa988',true],
+ ['foamtec-03',8,9,'7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451','1a1d7aaee9c3d2477868869bc586614cb3414f44dd7f6c0c06752a80e224114f','28d14a57c20a44248f930bad3e9a9f1577004f39f6786d6f83df724f8a513ef7','f907c4b47e03e19dffacb7a722a107422d706cf0f6d3e3b1473f3d88f12118eb','975524c2f5f454ba75c899e7254e4cfac269e8f345fb856888175eb548b64977','89b3b63fd591a636203cc16b258c29323b70a89b377e5c39c5ede46afc475d32',true],
+ ['foamtec-03',8,10,'7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451','1bdaaf5db6f15d639686b9d7c26ae64f1eb19d8eedf6916a5766bc3193685434','48843bcf9d6e2a65e4e2c961cdfdd3d3f99bde296001d0da80da650505f1f4e2','08a9777a585e1b0d352b3fd3d504da435a3a0c7eb9be979cf125e7de5a7d7f2f','975524c2f5f454ba75c899e7254e4cfac269e8f345fb856888175eb548b64977','10673d39f5dde877d0e2090e3cad4aea155a1c7ba25d8f2ded6f8907094f6dad',true],
+ ['foamtec-17',4,6,'da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680','994fd28251c7bd2740f06f45994e9f772669e24807a02d499f5f49c5bc1a55ea','5ec53c73eeeae6bd3e2f8ad498ed1d1255758819a6208a8b83a5a65a20f0678f','27aed92681cb12bad246106a12d93119a2312f83ae6336aad459eede19616824','5004007a829b27f834f319606d3146b643010384a7c2a0462639c6021d37c8d6','d24a270660148c8d5712b86f379963867b8a0dca3b728659fc12af958df34acc',true],
+ ['foamtec-27',5,8,'9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784','2db3a001b138725f7f8217d0962b9478ffd6909392ce79dd7f1ef2d0302fd5c0','651c02fc94906643f77815d95b4e20380424a3e7ee293ce38cfd9f2f0fec591f','d72479bad87c403ab9260cc001a98286e1b3f088921dcfd66197ca60fe2dc808','3b7c8597fc49129b851a92c39b77eedcf1d3c8c7275a61eab38bb63df22f0a43','f579737fbb4e0d25f5695acb116d289d3c3733f7c38118e119727517aedfc7e1',true],
+ ['foamtec-16',1,16,'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac','72c69d0b642a4253e7efd94ac14b7cfa27886553a61fb452415e7fdce6a4c69b','c39c59919b044795500912210b85f44f5799d37fa4f7a41e4aa788000965365a','2a618a71e0eefc01a57f7a0f41a394b25cdd628bcd6f217ec06100dc25c75a25','07b3d735a02555b4d1439406813cdbef6c3ce7af1f68ee0e0b458ace770004b1','6551d4725279194470e59cea59e4aa1cc3121bddbb08179939f0c61a03a5d6d2',true],
+ ['foamtec-20',1,18,'d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286','2e461dd8280b5d2b13a6e7a8e37dfbcb259f551c405f93a4e366d56284be14fa','22070a035d9f8d8f1810b0533c0b3101e60b286900bc2e4aef37ab4267a02059','d01ca87ea01f47871ccc7e27d51b51bc5ec9956a5ad8b2f3be89b98faf66516e','7b3ead771c864da2b3cdb05300362e6431fe66305d8547e17bc85e04793d957e','b168ebc2e61ddf06e64273d6a8a845bc4c60da9c8a444c96cefad70a67a20df1',true],
+ ['kla-tencor-utah',7,16,'f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793','266bb8bb278a8d6766870cf0165f98500945dd817502c10eb7dafeac7fad33fa','30dc92802566957f09703bfa825f2cca2a9268e0f6f6bb331f37d6831db90191','41f610ee2bcdd0f5d1f8393275402aab5fb439be6420832941b0cb3b47dce181','f63c31800a9fc8c55917a27c785438eb219ddcbf69da2b6598a2945a5d3f65c3','6ce012fd1056714b493ab0a7b473923e52b597bdb7cde60a0d97ef6f54e60c4d',false],
+ ['foamtec-02',4,11,'0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a','1f44e363cd8c2cb6c5f91b237976e845b01a67a8ec3be55a042602b722d7ed60','4aa201b6a9401633d85543b4d21475d927002419c8d0af6ceb98278306267955','ad2940597fcd654068e8ecacf34d7588c670bdce620b2ec90635261ddc5b75fd','138e703ab7d80a72072e4fb7427fb55fdbb090b7bd4672d5d5fb051f717ef2bb','6e9d5e8ff142a5e45f8a2ef221ee3be334ca7cd6902325ee684a2b8e8f3ade2e',true],
+]);
+export async function verifyContextualEmphasisSourceFixture(root){
+ let positive=0,negative=0;
+ for(const id of [...new Set(pins.map(x=>x[0]))]){
+  const rows=pins.filter(x=>x[0]===id),file=path.join(root,'fixtures',id+'.pdf');
+  assert.equal(await realpath(file),file);
+  const bytes=await readFile(file);assert.equal(H(bytes),rows[0][3]);
+  const task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+  try{
+   const pdf=await task.promise,sections=[],loaded=new Map();
+   for(let p=1;p<=pdf.numPages;p++){
+    const pg=await pdf.getPage(p),raw=await pg.getTextContent();
+    if(rows.some(x=>x[1]===p)){await pg.getOperatorList();loaded.set(p,{pg,lookup:indexPdfPageFonts(raw.items)});}
+    sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS})).section);
+   }
+   for(const [,p,ordinal,edition,sourceSHA,targetSHA,geometry,pageSHA,spanSHA,bold] of rows){
+    const section=sections[p-1],u=section.units[ordinal-1],source=u.orig;
+    assert.equal(H(source),sourceSHA);assert.equal(await contextualPageDigest(section),pageSHA);assert.equal(J(u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])),geometry);
+    const nativePageLines=section.units.map(x=>x.orig),nativeAdjacentPageLines=sections.slice(Math.max(0,p-2),p+1).flatMap(q=>q.units.map(x=>x.orig));
+    const target=id==='kla-tencor-utah'?'8. 修訂紀錄':readApprovedDomainRelation(source,nativePageLines,{documentDigest:edition,sourcePage:p,nativeAdjacentPageLines});
+    assert.equal(H(target),targetSHA);u.put(target);
+    const {pg,lookup}=loaded.get(p),runs=u.boxes.flatMap(b=>b.styleRuns.map(r=>({...r,...pdfFontTraits(pg.commonObjs.get(lookup(r)))})));
+    let revision=0;const binding=bindContextualEmphasisRow({sections,section,unit:u,ordinal,revision:()=>revision,current:()=>true});assert.ok(binding?.current());
+    const ctx={singleLine:u.boxes.length===1,source,edition,page:p,ordinal,nativePageLines:binding.nativePageLines,nativeAdjacentPageLines:binding.nativeAdjacentPageLines};
+    const plan=pdfEmphasisPlan(runs,target,ctx);assert.equal(plan?.contextual,true);assert.deepEqual(plan.spans.map(x=>[H(x.target),x.bold,x.italic]),[[spanSHA,bold,false]]);
+    assert.equal(H(u.orig),sourceSHA);assert.equal(H(u.tr),targetSHA);positive++;
+    if(id!=='kla-tencor-utah'&&!(id==='foamtec-17')){assert.equal(pdfEmphasisPlan(runs,target,{...ctx,nativePageLines:[]}),null);negative++;}
+    // No caller can turn the style result into durable approval; stale role
+    // custody is permanently invalidated even when exact bytes are restored.
+    revision++;assert.equal(binding.current(),false);negative++;
+    const old=u.tr;u.tr+='!';assert.equal(binding.current(),false);u.tr=old;assert.equal(binding.current(),false);negative++;
+   }
+  }finally{await task.destroy();}
+ }
+ assert.equal(positive,9);return {positive,negative,sourceOnly:true,actualPaint:false};
+}

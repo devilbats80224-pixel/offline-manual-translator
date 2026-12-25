@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 import {readReticleUnloadUiPair,readReticleUnloadUiWhole} from '../src/publisher-equipment-ui-relations.mjs';
 import {printedNumericInvariant,printedNumericTokens} from '../src/printed-literal-policy.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';
@@ -157,8 +158,8 @@ test('explicit grouped source-only partitions bind disjoint complete native clau
   members:[{nativeIndices:[0,1],sourceSHA:H(labels.slice(0,2).join(' ')),targetSHA:H(targetA),target:targetA},
   {index:2,sourceSHA:hashes[2],targetSHA:null,retainTargetSHA:H('既有閱讀')},
   {nativeIndices:[3,4],sourceSHA:H(labels.slice(3,5).join(' ')),targetSHA:H(targetB),target:targetB}]};
- const code=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
- const api=entry=>new Function('catalog','readReticleUnloadUiPair','readReticleUnloadUiWhole','printedNumericInvariant','printedNumericTokens','translationIssues',code+';return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups};')([entry],readReticleUnloadUiPair,readReticleUnloadUiWhole,printedNumericInvariant,printedNumericTokens,translationIssues);
+ const compile=await compileReconstructedFixture();
+ const api=entry=>compile([entry]);
  const args={source,edition,pageCount:1,raw,section,sections:[section]};
  const live=api(structuredClone(g)),token=await live.preparePublicReconstructedBodyReading(args),proof=live.readPublicReconstructedBodyReading(token);
  assert.ok(proof);assert.equal(proof.readings.length,3);assert.equal(proof.affected,4);assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);

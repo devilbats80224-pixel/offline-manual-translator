@@ -12,7 +12,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
-import {prepareDisplayNativePageReplacement,prepareFo13TwoLineNativeCandidate,prepareTrailingUrlNativeReplacement,prepareMixedTrailingUrlNativeReplacement} from './pdf-native-display-replacement.mjs';
+import {prepareDisplayNativePageReplacement,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,prepareTrailingUrlNativeReplacement,prepareMixedTrailingUrlNativeReplacement} from './pdf-native-display-replacement.mjs';
 import {verifyPublicTrailingUrlWireText} from './public-trailing-url-host-intent.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {prepareScopedNativePageReplacement} from './pdf-native-scoped-replacement.mjs';
@@ -117,6 +117,15 @@ self.onmessage=async({data,ports})=>{
     return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:b.sha,pageNumber:2,displayRotation:0,
      scopes:b.scopes,proofs:requested.length===1?b.changes:b.proofs,urlProof:{edition:m.edition,layoutSHA:m.layoutSHA,revision:m.revision,transactionCount:1,carrierCount:requested.length,
       sourceOnly:true,hostAdmitted:false,paintAuthority:false,rows:replyRows}},[result.bytes.buffer]);
+   }
+   if(intent.rows.length===1&&intent.rows[0].kind==='fo13-page4'){
+    const opts={open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}};
+    const prior=safe.priorFo13Page?await prepareFo13TwoLineNativeCandidate({...opts,source:safe.source,sourceSha:safe.sourceSha,request:safe.priorFo13Page}):null;
+    if(safe.priorFo13Page&&!prior)return miss();
+    const result=await prepareFo13Page4NativeCandidate({...opts,source:prior?.bytes??safe.source,sourceSha:prior?.binding.sha??safe.sourceSha,...(prior?{original:safe.source,priorPage5:prior}:{}),request:intent});
+    if(!result||result.binding.sourceSha!==(prior?.binding.sha??safe.sourceSha)||await hash(result.bytes)!==result.binding.sha)return miss();
+    const b=prior?.binding;
+    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:result.binding.sha,pageNumber:4,displayRotation:0,scopes:result.binding.scopes,proofs:result.binding.changes,...(b?{fo13Prior:{sourceSha:b.sourceSha,finalSha:b.sha,pageNumber:5,displayRotation:0,scopes:b.scopes,proofs:b.changes}}:{})},[result.bytes.buffer]);
    }
    if(intent.rows.length===1&&intent.rows[0].kind==='fo13-two-line'){
     const result=await prepareFo13TwoLineNativeCandidate({source:safe.source,sourceSha:safe.sourceSha,request:intent,

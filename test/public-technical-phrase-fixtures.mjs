@@ -1,3 +1,5 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
+import {verifyContextualEmphasisSourceFixture} from './contextual-emphasis-source-fixture.mjs';
 import {recoveryScopes,verifyRecoverySourceFixture} from './wipe-recovery-procedure-source-fixture.mjs';
 import {scrubScopes,verifyScrubSourceFixture} from './scrub-sequence-condition-source-fixture.mjs';
 import {wettingScopes,verifyWettingSourceFixture} from './wetting-rinsing-drying-source-fixture.mjs';
@@ -58,6 +60,7 @@ import {publicCompositedSourceClaims} from '../src/public-composited-source-clai
 import {readCanonicalReviewedCompositedBatch,verifiedCompositedWitness} from '../src/public-composited-source-reader.mjs';
 import {verifyFo13NativeOmission} from './fo13-two-line-native-omission-fixture.mjs';
 import {exactReviewedImageOwnerClaim,readCanonicalReviewedImageOwnerBatch} from '../src/reviewed-image-owner-canonical.mjs';
+import {verifyGraphicFragmentSourceFixture} from './graphic-fragment-source-fixture.mjs';
 import {verifyContinuousGraphicStripSourceFixture} from './continuous-graphic-strip-source-fixture.mjs';
 import {proveTelAppnoteResources} from './tel-appnote-resource-proof.mjs';
 import {proveTelCompositeBinding} from './tel-composite-binding-proof.mjs';
@@ -68,13 +71,15 @@ assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0
 const nativeOcrProof=await verifyReviewedNativeOcrFixture(root);console.log(JSON.stringify({nativeOcrProof}));
 const ritHeaderProof=await verifyRitInstitutionHeaderFixture(root);console.log(JSON.stringify({ritHeaderProof}));
 console.log(JSON.stringify({yaleInkDiagnosticSource:await verifyYaleInkDiagnosticSource(root)}));
-const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
+console.log(JSON.stringify({contextualEmphasisSource:await verifyContextualEmphasisSourceFixture(root)}));
+const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);assert.equal(flatnessProof.terminalCursor.positive,11);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
 const klaBold=await verifyKlaUtahBoldSourceFixture(root);assert.equal(klaBold.positive,6);console.log(JSON.stringify({klaBold}));
 const registry=JSON.parse(manifest).rows;
 const fixtures=await realpath(path.join(root,'fixtures'));
 console.log(JSON.stringify({reviewedMemorySource:await verifyReviewedMemorySourceFixture(root)}));
 console.log(JSON.stringify({trailingUrlSource:await verifyTrailingUrlSourceFixture(root)}));
 console.log(JSON.stringify({continuousGraphicStripSource:await verifyContinuousGraphicStripSourceFixture(root)}));
+console.log(JSON.stringify({graphicFragmentSource:await verifyGraphicFragmentSourceFixture(root)}));
 const telPath=path.join(fixtures,'tel-oxs-appnote.pdf');
 assert.equal(await realpath(telPath),telPath);
 const telInput=await readFile(telPath),telResourceProof=await proveTelAppnoteResources(telInput),telCompositeBinding=await proveTelCompositeBinding(telInput);
@@ -363,8 +368,8 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
       // Test exact existing digest verifier with a deliberately changed
       // target under the original pinned hash. This is not an admission API.
       const altered=JSON.parse(JSON.stringify(reconstructedCatalog)),alteredGroup=altered.find(q=>q.edition===edition&&q.page===page);alteredGroup.members[0].target+=' 999';
-      const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
-      const bad=new Function('catalog','printedNumericInvariant','printedNumericTokens','translationIssues',exactCode+';return preparePublicReconstructedBodyReading;')(altered,printedNumericInvariant,printedNumericTokens,translationIssues);
+      const compile=await compileReconstructedFixture();
+      const bad=compile(altered).preparePublicReconstructedBodyReading;
       assert.equal(await bad(args),null);negatives++;
      }
      const x=raw.items[0].transform,old=x[4];x[4]+=.0001;
