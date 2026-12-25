@@ -1,3 +1,4 @@
+import {mayReviewNativeOcrPage,hasReviewedNativeOcrPage,observeOriginalNativeOcrReadings} from './reviewed-native-ocr-reading.mjs';
 import {prepareFo17CompactMarkerPlan,prepareFo17ProtectedAdjacentReading,exactFo17CompactReply,fo17CompactText,fo17CompactProtectedBand,fo17CompactProtectedPreview} from './public-fo17-compact-descriptor.mjs';
 import {prepareDualBomMarkerPlan,exactDualBomScopes,dualBomProtectedBand,dualBomProtectedPreview} from './public-dual-bom-descriptor.mjs';
 import {prepareTelCompositeHostPlan,telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,protectTelCompositeCanvas,exactTelCompositeFit} from './public-tel-composite.mjs';
@@ -474,6 +475,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           // Unowned vector/source paint may contain words, but has no image
           // owner for an in-place replacement. Keep those readings unplaced.
           if(vector)labels.push(...vector.labels.map(x=>({...x,readingOnly:true})));
+          // Reading-only: bind an exact known native line to the recognizer's
+          // observed geometry on this already-rendered original page. The
+          // live source crop is consumed before the canvas is destroyed.
+          if(mayReviewNativeOcrPage(index)){
+            const nativeReadingEdition=await digest,nativeReadingSection=sections[index-1];
+            if(hasReviewedNativeOcrPage(nativeReadingEdition,index,base.rotation)){
+              await observeOriginalNativeOcrReadings({digest:nativeReadingEdition,page:index,rotation:base.rotation,section:nativeReadingSection,
+                labels,canvas,view,current:()=>!shouldStop()&&!artwork.stopped()&&sections[index-1]===nativeReadingSection});
+            }
+          }
           observe?.('ready',index);
           const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,quickDone:true,labels,uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)});
           await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length,sourceCoverage,sourceCoverageHeld:sourceCoverage.held});
