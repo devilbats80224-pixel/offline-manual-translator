@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {MessageChannel} from 'node:worker_threads';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
-import {publicTrailingUrlRows,exactPublicTrailingUrlWireRows,verifyPublicTrailingUrlWireText,protectPublicTrailingUrlCanvas} from '../src/public-trailing-url-host-intent.mjs';
+import {publicTrailingUrlRows,exactPublicTrailingUrlWireRows,verifyPublicTrailingUrlWireText,protectPublicTrailingUrlCanvas,publicTrailingUrlDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex'),version='f'.repeat(64);
 const edition='288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3';
 const pdf=new TextEncoder().encode('%PDF-1.7\nsynthetic structural wire only');
@@ -39,4 +39,24 @@ test('candidate direct canvas full protected URL row and halo remain exact after
  const pixels=new Uint8ClampedArray(12*12*4).fill(255),canvas={width:12,height:12,getContext:()=>({getImageData:(x,y,w,h)=>({data:Uint8ClampedArray.from(Array.from({length:h},(_,i)=>pixels.slice(((y+i)*12+x)*4,((y+i)*12+x+w)*4)).flatMap(a=>Array.from(a)))})})};
  const guard=protectPublicTrailingUrlCanvas(canvas,{convertToViewportPoint:(x,y)=>[x,12-y]},[2,3,9,8]);
  assert.ok(guard&&guard());pixels[(6*12+8)*4]=0;assert.equal(guard(),false);
+});
+
+test('auth-bound mixed no-op typed count diagnostic cannot mint receipt or include arbitrary fields',async()=>{
+ const pixel={reason:'clean-not-white',scale:1.5,rows:2,counts:{visibleFinalChanged:0,nonWhiteClean:7,nonNeutralOriginal:0,nonNeutralVisible:0,exteriorChanged:0},delta:{removed:[50,60],written:[40,50],finalDelta:[40,50],darkRemoved:[20,30],darkWritten:[20,30]}};
+ async function run(mutate,mixed=true){const a=make(mixed?'5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630':edition);const got=[];a.onStage=(stage,detail)=>got.push({stage,detail});const client=createNativePdfWorkerClient({version,newChannel:()=>new MessageChannel(),deadline:2000,start(){return {terminate(){},postMessage(m){const d={kind:'scoped-no-op',version,nonce:m.nonce,sourceSha:m.sourceSha,pageNumber:2,stage:'mixed-joint-pixels',urlPixelFailure:structuredClone(pixel)};mutate?.(d);m.replyPort.postMessage(d);m.replyPort.close();}};}});assert.equal(await client(a),null);return got[0];}
+ const valid=await run();assert.deepEqual(valid,{stage:'mixed-joint-pixels',detail:pixel});
+ const base={page:2,expected:2,intent:2,enabled:true,stage:'worker-held',placed:0,fallback:false,workerStage:valid.stage,workerPixel:valid.detail};assert.deepEqual(publicTrailingUrlDiagnostic(base).workerPixel,pixel);
+ for(const m of [d=>d.nonce='f'.repeat(32),d=>d.urlPixelFailure.raw='secret',d=>d.urlPixelFailure.counts.nonWhiteClean=2_000_001,d=>d.urlPixelFailure.rows=1,d=>d.stage='source-page'])assert.equal((await run(m)).detail,null);
+ assert.equal(publicTrailingUrlDiagnostic({...base,workerPixel:{...pixel,raw:'secret'}}).workerPixel,undefined);
+ const structural={reason:'rows-shape',scale:null,rows:0,counts:null,delta:null};
+ const empty={reason:'ink-count',scale:1,rows:0,counts:Object.fromEntries(Object.keys(pixel.counts).map(k=>[k,0])),delta:Object.fromEntries(Object.keys(pixel.delta).map(k=>[k,[]]))};
+ const standalone={...pixel,rows:1,delta:Object.fromEntries(Object.entries(pixel.delta).map(([k,v])=>[k,v.slice(0,1)]))};
+ for(const detail of [pixel,standalone,structural])assert.equal((await run(d=>d.urlPixelFailure=detail,false)).detail,null);
+ for(const detail of [empty,{...pixel,scale:null},{...pixel,counts:null,delta:null},{...pixel,counts:{...pixel.counts,nonWhiteClean:0}},{...structural,scale:1},{...structural,reason:'ink-count'},{...pixel,reason:'halo-overlap'}]){
+  assert.equal((await run(d=>d.urlPixelFailure=detail)).detail,null);assert.equal(publicTrailingUrlDiagnostic({...base,workerPixel:detail}).workerPixel,undefined);
+ }
+ assert.deepEqual((await run(d=>d.urlPixelFailure=structural)).detail,structural);
+ assert.deepEqual(publicTrailingUrlDiagnostic({...base,workerPixel:structural}).workerPixel,structural);
+ assert.equal(publicTrailingUrlDiagnostic({...base,expected:1,intent:1,workerPixel:standalone}).workerPixel,undefined);
+
 });

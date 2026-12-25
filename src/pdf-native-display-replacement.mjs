@@ -365,7 +365,7 @@ export async function verifyDisplayNativeAfterPaint({candidate,output,pageNumber
 // Worker-only narrow joint transaction: one verified publisher video prefix
 // and independently bound upright black-on-white ordinary native rows.
 // This is never called by the host or by the authenticated worker wire yet.
-export async function prepareMixedTrailingUrlNativeReplacement({source,sourceSha,pageNumber,targets,open,OPS,createCanvas,signal,onStage}={}){
+export async function prepareMixedTrailingUrlNativeReplacement({source,sourceSha,pageNumber,targets,open,OPS,createCanvas,signal,onStage,onPixelFailure}={}){
  const data=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value');});
  const keys=['kind','rowIndex','original','target','box'],geometry=['x','y','w','h'];
  const targetShape=t=>data(t,keys)&&['trailing-url-prefix','display'].includes(t.kind)&&Number.isSafeInteger(t.rowIndex)&&t.rowIndex>=0&&t.rowIndex<=249&&
@@ -453,9 +453,11 @@ export async function prepareMixedTrailingUrlNativeReplacement({source,sourceSha
   note('mixed-joint-transcript');
   if(!verifyMixedTrailingUrlTranscript({rows:identities,before:before.nativeItems,clean:clean.nativeItems,visible:visible.nativeItems,final:final.nativeItems}))return null;
   note('mixed-joint-pixels');
-  const proof=proveMixedTrailingUrlPixels({rows:identities,scales:[1,1.5].map((scale,i)=>({scale,original:before.renders[i],clean:clean.renders[i],visible:visible.renders[i],final:final.renders[i]}))});
-  if(!proof||!live())return null;
-  const sha=await hash(bytes);if(!live())return null;
+  const proof=proveMixedTrailingUrlPixels({rows:identities,scales:[1,1.5].map((scale,i)=>({scale,original:before.renders[i],clean:clean.renders[i],visible:visible.renders[i],final:final.renders[i]}))},onPixelFailure);
+  if(!proof)return null;
+  const stale=()=>{try{onPixelFailure?.({reason:'live-stale',scale:null,rows:identities.length,counts:null,delta:null});}catch{}return null;};
+  if(!live())return stale();
+  const sha=await hash(bytes);if(!live())return stale();
   return {bytes,binding:{sourceSha,pageNumber,sha,displayRotation:0,scopes:bound.map(r=>r.identity.scope),rows:identities,proofs:proof.proofs,carrierCount:bound.length,transactionCount:1,sourceOmissionSHA:omitted.binding.sha,sourceOnly:true,hostAdmitted:false,paintAuthority:false}};
  }catch{return null;}
 }

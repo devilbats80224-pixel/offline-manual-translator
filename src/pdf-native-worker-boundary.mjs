@@ -1,3 +1,4 @@
+import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {exactPublicTrailingUrlWireRows} from './public-trailing-url-host-intent.mjs';
 import {exactFo17CompactRequest,exactFo17CompactReply,fo17CompactRequestRows} from './public-fo17-compact-descriptor.mjs';
 import {exactDualBomScopedRequest,exactDualBomScopes} from './public-dual-bom-descriptor.mjs';
@@ -244,7 +245,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
   const slot=prepared;prepared=null;clearTimeout(slot.timer);return slot.worker;
  };
  const review=async input=>{
-  const reportScoped=code=>{if(input?.scopedPage&&typeof input.onStage==='function')try{input.onStage(code);}catch{}};
+  const reportScoped=(code,detail)=>{if(input?.scopedPage&&typeof input.onStage==='function')try{input.onStage(code,detail);}catch{}};
   const signal=input?.signal,originRemaining=liveNativeReviewDeadline(signal);
   if(signal?.aborted||busy||typeof start!=='function'||!integer(deadline,1,12_000)||!globalThis.crypto?.subtle)return null;
   let safe;try{safe=input?.scopedPage?boundedScopedSaveWorkerRequest(input,version):boundedNativeWorkerRequest(input,version);}catch{return null;}
@@ -290,7 +291,8 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       if(!matchReply(data,safe,nonce)){
        const boundNoOp=safe.scopedPage&&data?.kind==='scoped-no-op'&&data.version===version&&data.nonce===nonce&&
         data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&scopedNoOpStages.has(data.stage);
-       reportScoped(boundNoOp?data.stage:'worker-reply-admission');done(null);return;
+       const pixel=boundNoOp&&safe.scopedPage?.trailingUrl&&safe.scopedPage.rows.length>1&&data.stage==='mixed-joint-pixels'?readMixedTrailingUrlPixelFailure(data.urlPixelFailure,safe.scopedPage.rows.length):null;
+       reportScoped(boundNoOp?data.stage:'worker-reply-admission',pixel);done(null);return;
       }
       const snapshot=data.bytes.slice(),finalSha=data.finalSha;
       const fractional=safe.fractionalPreview?readFractionalReply(data.fractional,safe,finalSha):null;

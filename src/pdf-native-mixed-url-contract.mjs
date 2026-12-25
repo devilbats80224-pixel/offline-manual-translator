@@ -46,60 +46,96 @@ const white=(p,k)=>p[k]===255&&p[k+1]===255&&p[k+2]===255&&p[k+3]===255;
 const neutral=(p,k)=>p[k+3]===255&&Math.max(p[k],p[k+1],p[k+2])-Math.min(p[k],p[k+1],p[k+2])<=2;
 const strong=(p,k)=>Math.max(p[k],p[k+1],p[k+2])<=35;
 const changed=(a,b,k)=>[0,1,2,3].some(j=>a[k+j]!==b[k+j]);
-function scaleProof(frames,rows,scale){
+const earlyReasons=new Set(['rows-shape','scales-shape','proof-exception']);
+const frameReasons=new Set(['frame-shape','affine-origin','affine-geometry','scope-bounds','url-gap','halo-overlap','scope-owner-overlap']);
+const physicalReasons=new Map([['visible-final-change','visibleFinalChanged'],['clean-not-white','nonWhiteClean'],['original-not-neutral','nonNeutralOriginal'],['visible-not-neutral','nonNeutralVisible'],['exterior-change','exteriorChanged'],['ink-count',null]]);
+const counterKeys=['visibleFinalChanged','nonWhiteClean','nonNeutralOriginal','nonNeutralVisible','exteriorChanged'];
+const countKeys=['removed','written','finalDelta','darkRemoved','darkWritten'];
+const validCount=n=>Number.isSafeInteger(n)&&n>=0&&n<=2_000_000;
+// No raw pixels, source text, or coordinates are transported. Counts are
+// passive diagnostics only and never authorize a failed candidate. A mixed
+// request's cardinality and the reason-specific measurement shape must agree.
+export function readMixedTrailingUrlPixelFailure(value,expectedRows){
+ try{
+  if(expectedRows!==undefined&&(!Number.isSafeInteger(expectedRows)||expectedRows<2||expectedRows>192))return null;
+  if(!dataKeys(value,['reason','scale','rows','counts','delta'])||!Number.isSafeInteger(value.rows)||value.rows<0||value.rows>192)return null;
+  const minimal=()=>({reason:value.reason,scale:value.scale,rows:value.rows,counts:null,delta:null});
+  if(earlyReasons.has(value.reason))return value.rows===0&&value.scale===null&&value.counts===null&&value.delta===null?minimal():null;
+  if(value.rows<2||expectedRows!==undefined&&value.rows!==expectedRows)return null;
+  if(value.reason==='live-stale')return value.scale===null&&value.counts===null&&value.delta===null?minimal():null;
+  if(![1,1.5].includes(value.scale))return null;
+  if(frameReasons.has(value.reason))return value.counts===null&&value.delta===null?minimal():null;
+  if(!physicalReasons.has(value.reason)||!dataKeys(value.counts,counterKeys)||!counterKeys.every(k=>validCount(value.counts[k]))||!dataKeys(value.delta,countKeys)||!countKeys.every(k=>dense(value.delta[k],value.rows)&&value.delta[k].every(validCount)))return null;
+  const key=physicalReasons.get(value.reason);
+  if(key?value.counts[key]<1:counterKeys.some(k=>value.counts[k]!==0)||!value.delta.removed.some(n=>n<20)&&!value.delta.written.some(n=>n<20)&&!value.delta.finalDelta.some(n=>n<20)&&!value.delta.darkRemoved.some(n=>n===0)&&!value.delta.darkWritten.some(n=>n===0))return null;
+  if(value.delta.darkRemoved.some((n,i)=>n>value.delta.removed[i])||value.delta.darkWritten.some((n,i)=>n>value.delta.written[i]))return null;
+  return {reason:value.reason,scale:value.scale,rows:value.rows,counts:Object.fromEntries(counterKeys.map(k=>[k,value.counts[k]])),delta:Object.fromEntries(countKeys.map(k=>[k,value.delta[k].slice()]))};
+ }catch{return null;}
+}
+function scaleProof(frames,rows,scale,report){
+ const reject=(reason,counts=null,delta=null)=>{report({reason,scale,rows:rows.length,counts,delta});return null;};
  const [a,c,v,f]=frames;
  if(frames.some(x=>!x||!Number.isSafeInteger(x.w)||!Number.isSafeInteger(x.h)||x.w<1||x.h<1||x.w*x.h>2_000_000||
-   !(x.pixels instanceof Uint8Array||x.pixels instanceof Uint8ClampedArray)||x.pixels.length!==x.w*x.h*4||typeof x.point!=='function'||x.w!==a.w||x.h!==a.h))return null;
+   !(x.pixels instanceof Uint8Array||x.pixels instanceof Uint8ClampedArray)||x.pixels.length!==x.w*x.h*4||typeof x.point!=='function'||x.w!==a.w||x.h!==a.h))return reject('frame-shape');
  // Every scope corner and retained URL coordinate must match the
  // exact upright affine transform; agreement between nonlinear callbacks
  // is insufficient. Derive all raster rectangles from that transform.
  const origin=a.point(0,0),dx=a.point(1,0),dy=a.point(0,1);
- if(![origin,dx,dy].every(p=>dense(p,2)&&p.every(Number.isFinite)))return null;
+ if(![origin,dx,dy].every(p=>dense(p,2)&&p.every(Number.isFinite)))return reject('affine-origin');
  const expected=(x,y)=>[origin[0]+scale*x,origin[1]-scale*y];
  const affine=(f,xy)=>{const q=f.point(...xy),e=expected(...xy);return dense(q,2)&&q.every((v,i)=>Number.isFinite(v)&&Math.abs(v-e[i])<=1e-8);};
  const corners=b=>[[b[0],b[1]],[b[0],b[3]],[b[2],b[1]],[b[2],b[3]]];
  const prefix=rows.findIndex(r=>r.kind==='trailing-url-prefix'),p=rows[prefix];
  const checks=[[0,0],[1,0],[0,1],...rows.flatMap(r=>[...corners(r.scope),...corners(r.protectedScope??r.scope)]),
   [p.urlX,p.scope[1]],[p.urlX,p.scope[3]],[p.urlEnd,p.scope[1]],[p.urlEnd,p.scope[3]]];
- if(!frames.every(f=>checks.every(xy=>affine(f,xy))))return null;
+ if(!frames.every(f=>checks.every(xy=>affine(f,xy))))return reject('affine-geometry');
  const masks=rows.map(r=>rect(origin,scale,r.scope)),protectedMasks=rows.map(r=>rect(origin,scale,r.protectedScope??r.scope));
- if([...masks,...protectedMasks].some(r=>!box(r)||r[0]<0||r[1]<0||r[2]>a.w||r[3]>a.h))return null;
+ if([...masks,...protectedMasks].some(r=>!box(r)||r[0]<0||r[1]<0||r[2]>a.w||r[3]>a.h))return reject('scope-bounds');
  const urlPixel=expected(p.urlX,p.scope[1])[0];
- if(!Number.isFinite(urlPixel)||masks[prefix][2]>=Math.floor(urlPixel))return null;
+ if(!Number.isFinite(urlPixel)||masks[prefix][2]>=Math.floor(urlPixel))return reject('url-gap');
  const halo=r=>[r[0]-1,r[1]-1,r[2]+1,r[3]+1];
- if(protectedMasks.some((r,i)=>protectedMasks.some((s,j)=>i!==j&&overlap(halo(r),halo(s)))))return null;
+ if(protectedMasks.some((r,i)=>protectedMasks.some((s,j)=>i!==j&&overlap(halo(r),halo(s)))))return reject('halo-overlap');
  const removed=rows.map(()=>0),written=rows.map(()=>0),finalDelta=rows.map(()=>0);
  const darkRemoved=rows.map(()=>0),darkWritten=rows.map(()=>0);
+ const counts={visibleFinalChanged:0,nonWhiteClean:0,nonNeutralOriginal:0,nonNeutralVisible:0,exteriorChanged:0};
+ const delta={removed,written,finalDelta,darkRemoved,darkWritten};let first=null;
+ const held=(reason,key)=>{first??=reason;counts[key]++;};
  // Joint exterior proof: every changed pixel belongs to exactly one
  // selected scope, never a retained URL or another protected row.
  for(let k=0;k<a.pixels.length;k+=4){
   const x=k/4%a.w,y=Math.floor(k/4/a.w),omit=changed(a.pixels,c.pixels,k),write=changed(c.pixels,v.pixels,k),fin=changed(a.pixels,f.pixels,k);
-  if(changed(v.pixels,f.pixels,k))return null;
+  if(changed(v.pixels,f.pixels,k))held('visible-final-change','visibleFinalChanged');
   // Explicitly narrow all rows to independently clean white backing
   // and neutral opaque black ink. Other ordinary styles stay held.
   let owner=-1;
-  for(let i=0;i<masks.length;i++)if(hit(masks[i],x,y)){if(owner!==-1)return null;owner=i;}
+  for(let i=0;i<masks.length;i++)if(hit(masks[i],x,y)){if(owner!==-1)return reject('scope-owner-overlap');owner=i;}
   if(owner>=0){
-   if(!white(c.pixels,k))return null;
-   if(omit){if(!neutral(a.pixels,k))return null;if(strong(a.pixels,k))darkRemoved[owner]++;}
-   if(write){if(!neutral(v.pixels,k))return null;if(strong(v.pixels,k))darkWritten[owner]++;}
+   if(!white(c.pixels,k))held('clean-not-white','nonWhiteClean');
+   if(omit){if(!neutral(a.pixels,k))held('original-not-neutral','nonNeutralOriginal');if(strong(a.pixels,k))darkRemoved[owner]++;}
+   if(write){if(!neutral(v.pixels,k))held('visible-not-neutral','nonNeutralVisible');if(strong(v.pixels,k))darkWritten[owner]++;}
   }
   if(!omit&&!write&&!fin)continue;
-  if(owner<0)return null;
+  if(owner<0){held('exterior-change','exteriorChanged');continue;}
   if(omit)removed[owner]++;if(write)written[owner]++;if(fin)finalDelta[owner]++;
  }
- if(darkRemoved.some(n=>!n)||darkWritten.some(n=>!n)||[removed,written,finalDelta].some(a=>a.some(x=>x<20)))return null;
+ if(first)return reject(first,counts,delta);
+ if(darkRemoved.some(n=>!n)||darkWritten.some(n=>!n)||[removed,written,finalDelta].some(a=>a.some(x=>x<20)))return reject('ink-count',counts,delta);
  return {scale,removed,written,finalDelta};
 }
 // Frames must be the original, single joint omission, single visible painter
 // output and single independently reopened final CJK-carrier output.
-export function proveMixedTrailingUrlPixels({rows,scales}={}){
+export function proveMixedTrailingUrlPixels({rows,scales}={},onFailure){
+ const report=value=>{try{const typed=readMixedTrailingUrlPixelFailure(value);if(typed)onFailure?.(typed);}catch{}};
+ const reject=reason=>{report({reason,scale:null,rows:0,counts:null,delta:null});return null;};
  try{
-  if(!rowsContract(rows)||!dense(scales,2))return null;
-  const proofs=scales.map((s,i)=>s?.scale===[1,1.5][i]?scaleProof([s.original,s.clean,s.visible,s.final],rows,s.scale):null);
-  if(proofs.some(p=>!p))return null;
+  if(!rowsContract(rows))return reject('rows-shape');if(!dense(scales,2))return reject('scales-shape');
+  const proofs=[];
+  for(const [i,s] of scales.entries()){
+   if(s?.scale!==[1,1.5][i])return reject('scales-shape');
+   const proof=scaleProof([s.original,s.clean,s.visible,s.final],rows,s.scale,report);if(!proof)return null;proofs.push(proof);
+  }
   return {proofs,sourceOnly:true,hostAdmitted:false,paintAuthority:false};
- }catch{return null;}
+ }catch{return reject('proof-exception');}
 }
 export function mixedTrailingUrlScopeContract(rows){try{return rowsContract(rows);}catch{return false;}}
 

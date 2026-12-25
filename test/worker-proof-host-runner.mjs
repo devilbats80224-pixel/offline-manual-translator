@@ -30,8 +30,10 @@ export function safeAuxiliaryReceipt(log,kind,status){
  const lines=log.split('\n'),allowed=['public-technical-phrase-fixtures.mjs','native-trailing-url-source-fixture.mjs','native-trailing-url-mixed-worker-fixture.mjs','lite-smoke.mjs'];
  const frame=lines.flatMap(line=>{const a=/\b(test\/([a-z0-9-]+\.mjs)):(\d{1,5}):(\d{1,5})\b/u.exec(line);return a&&allowed.includes(a[2])?[{file:a[2],line:Number(a[3]),column:Number(a[4])}]:[];})[0]??null;
  const linkStages=new Set(['fixture-created','memory-import','upload-ready','save-download','pdfjs-count','pdfjs-destination','pdfjs-rect','pdf-lib-destination-rect','layout-report','complete']);
- const markers=parsed(log).flatMap(x=>linkStages.has(x?.linkStage)?[x.linkStage]:[]);
- return {kind,status:Number.isInteger(status)?status:null,frame,...(kind==='link'?{linkStage:markers.at(-1)??'not-reached'}:{})};
+ const entries=parsed(log),markers=entries.flatMap(x=>linkStages.has(x?.linkStage)?[x.linkStage]:[]);
+ const intake=entries.map(x=>x?.liteIntake).find(x=>x&&['verified-figure-wipe.pdf','pdf-link-example.pdf'].includes(x.fixture)&&['wait for intake','select fixture','wait for named job admission','wait for named job ready'].includes(x.phase)&&['absent','ready','loading','queued','reading','working','error','idle','pending','translating','partial','failed','unknown'].includes(x.namedStage)&&['inputDisabled','jobRunning','statusIsReadError'].every(k=>typeof x[k]==='boolean')&&n(x.queueSize,100));
+ const typed=intake?{fixture:intake.fixture,phase:intake.phase,inputDisabled:intake.inputDisabled,jobRunning:intake.jobRunning,queueSize:intake.queueSize,namedStage:intake.namedStage,statusIsReadError:intake.statusIsReadError}:null;
+ return {kind,status:Number.isInteger(status)?status:null,frame,...(kind==='link'?{linkStage:markers.at(-1)??'not-reached',...(typed?{intake:typed}:{})}:{})};
 }
 function parsed(log){return log.split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});}
 export function hostReceipt(log,{mode,doc,assetSha,status}){

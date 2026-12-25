@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {proveMixedTrailingUrlPixels,verifyMixedTrailingUrlTranscript,matchMixedTrailingUrlTransaction,mixedTrailingUrlScopeContract,verifyMixedTrailingUrlBoundBytes} from '../src/pdf-native-mixed-url-contract.mjs';
+import {proveMixedTrailingUrlPixels,readMixedTrailingUrlPixelFailure,verifyMixedTrailingUrlTranscript,matchMixedTrailingUrlTransaction,mixedTrailingUrlScopeContract,verifyMixedTrailingUrlBoundBytes} from '../src/pdf-native-mixed-url-contract.mjs';
 const url='https://example.com';
 const rows=()=>[
  {kind:'trailing-url-prefix',rowIndex:2,nativeIndex:0,original:'Watch the video: '+url,target:'觀看影片：'+url,prefixTarget:'觀看影片：',url,urlX:28,urlEnd:43,scope:[4,12,24,24],protectedScope:[4,12,43,24],sourceSHA:'a'.repeat(64),targetSHA:'b'.repeat(64),carrier:['觀看影片：','ltr',[8,0,0,8,5,15],18,8]},
@@ -155,4 +155,17 @@ test('nonlinear point callbacks, colored ordinary underlay and unauthorized wire
  assert.equal(matchMixedTrailingUrlTransaction(f.request,f.reply),false);assert.equal(calls,0);
  const g=wire();Object.defineProperty(g.reply.rows[0],'targetSHA',{enumerable:true,get(){calls++;return g.request.rows[0].targetSHA;}});
  assert.equal(matchMixedTrailingUrlTransaction(g.request,g.reply),false);assert.equal(calls,0);
+});
+
+test('mixed physical failures retain exact strict rejection and typed invariant counts only',()=>{
+ const cases=[
+  ['visible-final-change','visibleFinalChanged',a=>fill(a.scales[0].final,29,27,30,28,[255,255,255])],
+  ['clean-not-white','nonWhiteClean',a=>fill(a.scales[0].clean,8,15,9,16,[1,1,1])],
+  ['original-not-neutral','nonNeutralOriginal',a=>fill(a.scales[0].original,8,15,9,16,[0,112,192])],
+  ['visible-not-neutral','nonNeutralVisible',a=>{fill(a.scales[0].visible,8,16,9,17,[255,0,0]);fill(a.scales[0].final,8,16,9,17,[255,0,0]);}],
+  ['exterior-change','exteriorChanged',a=>fill(a.scales[0].clean,28,16,29,17,[255,255,255])]
+ ];
+ for(const [reason,key,mutate] of cases){const a=proof(),reports=[];mutate(a);assert.equal(proveMixedTrailingUrlPixels(a,r=>reports.push(r)),null);assert.equal(reports.length,1);const r=reports[0];assert.equal(r.reason,reason);assert.equal(r.scale,1);assert.equal(r.rows,2);assert.equal(r.counts[key],1);assert.ok(r.delta.removed.length===2);assert.deepEqual(readMixedTrailingUrlPixelFailure(r),r);assert.equal(readMixedTrailingUrlPixelFailure({...r,raw:'PRIVATE SENTINEL'}),null);}
+ const a=proof(),reports=[];a.scales[0].final.point=(x,y)=>[x+1,36-y];assert.equal(proveMixedTrailingUrlPixels(a,r=>reports.push(r)),null);assert.equal(reports[0].reason,'affine-geometry');assert.equal(reports[0].counts,null);
+ const valid=[];assert.ok(proveMixedTrailingUrlPixels(proof(),r=>valid.push(r)));assert.equal(valid.length,0);
 });

@@ -707,7 +707,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const revision=++trailingUrlRevision,sha=sourceSha;
             const receipt=await nativeReplacementProducer({source:current.slice(),sourceSha:sha,...(sha!==contextualEdition?{trailingUrlOriginal:new Uint8Array(documentBuffer.slice(0))}:{}),
               scopedPage:{pageNumber:2,view:s.view.viewBox.slice(),displayRotation:0,trailingUrl:{edition:contextualEdition,layoutSHA:urlStart.layoutSHA,revision},rows:urlStart.rows},signal,directPreview:false,
-              onStage:stage=>{if(pageTrace)pageTrace.workerStage=stage;if(diagnostic?.url)diagnostic.url.workerStage=stage;}});
+              onStage:(stage,pixel)=>{if(pageTrace)pageTrace.workerStage=stage;if(diagnostic?.url){diagnostic.url.workerStage=stage;if(pixel)diagnostic.url.workerPixel=pixel;}}});
             if(!initialCurrent()||!urlStart.current())return null;
             const evidence=receipt?.urlReceipt;
             if(receipt&&isNativeWorkerReceipt(receipt)&&receipt.sourceSha===sha&&receipt.pageNumber===2&&receipt.displayRotation===0&&

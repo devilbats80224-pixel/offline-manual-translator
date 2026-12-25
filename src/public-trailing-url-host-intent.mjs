@@ -1,3 +1,4 @@
+import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 // Exact public source cohort, no raw source lines. This is a host request
 // candidate only, not a worker receipt or permission to mark placement.
 const editions=new Map([
@@ -109,6 +110,7 @@ export function publicTrailingUrlDiagnostic(value){
   if(typeof data(value,'priorSamePage')==='boolean')out.priorSamePage=data(value,'priorSamePage');
   if(urlWorkerStages.has(data(value,'workerStage')))out.workerStage=data(value,'workerStage');else if(data(value,'workerStage')!==undefined)out.workerStage='other-worker-held';
   if(urlHostStages.has(data(value,'host')))out.host=data(value,'host');
+  if(out.expected>1&&out.workerStage==='mixed-joint-pixels'){const pixel=readMixedTrailingUrlPixelFailure(data(value,'workerPixel'),out.expected);if(pixel)out.workerPixel=pixel;}
   return out;
  }catch{return null;}
 }

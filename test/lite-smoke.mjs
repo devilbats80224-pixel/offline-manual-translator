@@ -33,7 +33,9 @@ async function selectReadyFixture(page,fixture){
   phase='wait for named job ready';
   await page.waitForFunction(filename=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.startsWith(filename+' · ')),fixture.name,{timeout:Math.max(1,deadline-Date.now())});
  }catch(error){
-  throw new Error('Lite fixture '+fixture.name+' failed: '+phase+'; '+JSON.stringify(await diagnostic()),{cause:error});
+  const state=await diagnostic();
+  if(['verified-figure-wipe.pdf','pdf-link-example.pdf'].includes(fixture.name))console.log(JSON.stringify({liteIntake:{fixture:fixture.name,phase,...state}}));
+  throw new Error('Lite fixture '+fixture.name+' failed: '+phase+'; '+JSON.stringify(state),{cause:error});
  }
 }
 const b=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking']});
@@ -377,8 +379,7 @@ try{
  assert.doesNotMatch(await learning.locator('#status').textContent(),/操作指令保留英文/u);
 
  const wipe='Using lightly dampened UltraSOLV® Sponge wipe Preclean Chamber (See Fig 9)';
- await learning.locator('#file').setInputFiles(await memoryFixture('verified-figure-wipe.pdf','PRECLEAN',wipe));
- await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('verified-figure-wipe.pdf')),null,{timeout:12000});
+ await selectReadyFixture(learning,await memoryFixture('verified-figure-wipe.pdf','PRECLEAN',wipe));
  assert.match(await learning.locator('#results').textContent(),/擦拭預清洗腔室（Preclean Chamber）（見圖 9/u);
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),wipe),false);
  const wipeFile=learning.waitForEvent('download');
@@ -424,8 +425,7 @@ try{
  await learning.evaluate(()=>{window.releaseVerifiedLinkImport();delete window.releaseVerifiedLinkImport;});
  await learning.waitForFunction(expected=>document.getElementById('memory-count').textContent.startsWith('本機 '+expected+' 筆可套用'),beforeLinkCount+1);
  console.log(JSON.stringify({linkStage:"upload-ready"}));
- await learning.locator('#file').setInputFiles({name:'pdf-link-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await linkPdf.save())});
- await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('pdf-link-example.pdf')),null,{timeout:12000});
+ await selectReadyFixture(learning,{name:'pdf-link-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await linkPdf.save())});
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),linkSource),false,'The newly imported URL translation must not go to the model');
  console.log(JSON.stringify({linkStage:"save-download"}));
  const linkFile=learning.waitForEvent('download');

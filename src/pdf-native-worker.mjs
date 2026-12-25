@@ -1,3 +1,4 @@
+import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {prepareFo17CompactNativeCandidate} from './pdf-native-fo17-compact-candidate.mjs';
 import {verifyTelCompositeWorker} from './public-tel-composite.mjs';
 import {readCanonicalReviewedImageOwnerBatch} from './reviewed-image-owner-canonical.mjs';
@@ -78,8 +79,8 @@ self.onmessage=async({data,ports})=>{
  const reply=(value,transfer=[])=>{
   try{channel.postMessage(value,transfer);}finally{channel.close();}
  };
- let scopedStage='worker-request',scopedIdentity,ownershipChild;
- const miss=()=>{note?.('no-op');return reply(scopedIdentity?{kind:'scoped-no-op',version:build,nonce,stage:scopedStage,...scopedIdentity}:
+ let scopedStage='worker-request',scopedIdentity,ownershipChild,urlPixelFailure;
+ const miss=()=>{note?.('no-op');return reply(scopedIdentity?{kind:'scoped-no-op',version:build,nonce,stage:scopedStage,...scopedIdentity,...(scopedStage==='mixed-joint-pixels'&&urlPixelFailure?{urlPixelFailure}:{})}:
   {kind:'no-op',version:build,nonce});};
  try{
   if(!nonce||data.version!==build||typeof OffscreenCanvas!=='function')return miss();
@@ -108,7 +109,7 @@ self.onmessage=async({data,ports})=>{
     if(!current||safe.trailingUrlOriginal&&current!==await read(safe.trailingUrlOriginal))return miss();
     const opts={source:safe.source,sourceSha:safe.sourceSha,pageNumber:2,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}};
     const requested=intent.rows.map(r=>({kind:r.kind,rowIndex:r.rowIndex,original:r.original,target:r.localized,box:r.boxes[0]}));
-    const result=requested.length===1?await prepareTrailingUrlNativeReplacement({...opts,original:requested[0].original,target:requested[0].target}):await prepareMixedTrailingUrlNativeReplacement({...opts,targets:requested});
+    const result=requested.length===1?await prepareTrailingUrlNativeReplacement({...opts,original:requested[0].original,target:requested[0].target}):await prepareMixedTrailingUrlNativeReplacement({...opts,targets:requested,onPixelFailure:value=>{urlPixelFailure=readMixedTrailingUrlPixelFailure(value,requested.length);}});
     if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
     const b=result.binding,expected=intent.rows;
     const replyRows=expected.map((r,i)=>({kind:r.kind,rowIndex:r.rowIndex,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,scope:b.scopes[i],
