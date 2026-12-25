@@ -47,3 +47,12 @@ test('graphic no-source exemption binds exact native page/box geometry and ident
  section.units[0].boxes[0].x=9;assert.equal(currentGraphicInventory(binding,section),undefined);
  const other={p:1,units:[{text:'source',orig:'source',boxes:[{x:1,y:2,w:3,h:4}]}]};assert.equal(currentGraphicInventory(binding,other),undefined);
 });
+
+test('whole-page OCR without a complete source-area crop stays quick-only unknown, not negative-crop evidence',()=>{
+ const inv=of([3],[[1,2,90,40]]),data={regions:[{x:1,y:2,w:89,h:38,ownerFigure:[1,2,90,40]}],quickDone:true,labels:[]};
+ for(const [plans,completed] of [[[],0],[[{x:1,y:2,w:20,h:20}],1]]){
+  const r=sourceCoverageCensus(inv,{...data,plans,completed});assert.equal(r.regions[0].state,'quick-only-unverified');assert.equal(r.regions[0].fullyCropped,false);assert.equal(r.held,1);
+ }
+ const complete=sourceCoverageCensus(inv,{...data,plans:[{x:0,y:0,w:100,h:50}],completed:1});
+ assert.equal(complete.regions[0].state,'negative-unverified');assert.equal(complete.regions[0].fullyCropped,true);assert.equal(complete.held,1);
+});

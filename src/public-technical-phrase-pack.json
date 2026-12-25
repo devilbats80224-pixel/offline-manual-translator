@@ -1522,5 +1522,21 @@
         "targetSHA": "23a7255286ba432e0ed0d50789721d7978065191f982c24ab0da6b86d1db1f37"
       }
     ]
+  },
+  {
+    "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+    "pageCount": 6,
+    "page": 5,
+    "pageSHA": "7edf0aa6ba61e5f8b38477d68a4014457213fff42693a89b5e2bc7d443680162",
+    "rotation": 0,
+    "group": "foamtec-13-exact-source-review-5-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "c074aff7b2c3c0361b17281175e790a1226ef3f60bbf787617f6e61963218312",
+        "target": "最後，使用 N2 氣槍向 RPS 裝置的入口與出口吹氣約 3-5 分鐘，確保完全乾燥。",
+        "targetSHA": "f8aa32f74be3bb087c1c0500831bde26898e29f69d52ddccf1cbd3054e2de647"
+      }
+    ]
   }
 ]

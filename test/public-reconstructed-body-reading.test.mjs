@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto'
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 test('only exact source-only group metadata, no full source text, no authority or inferred painting',async()=>{
- assert.equal(publicReconstructedBodyPages.length,34);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),86);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),60);
+ assert.equal(publicReconstructedBodyPages.length,43);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),109);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),77);
  for(const g of catalog){assert.ok(Object.isFrozen(g));assert.match(g.rawSHA,/^[a-f0-9]{64}$/);assert.match(g.nativeSHA,/^[a-f0-9]{64}$/);
   for(const x of g.members){assert.equal(Object.hasOwn(x,'source'),false);assert.match(x.sourceSHA,/^[a-f0-9]{64}$/);if(x.slices)assert.ok(x.slices.every(([i,k,n])=>x.indices.includes(i)&&k>=0&&n>0));}
  }
@@ -170,4 +170,16 @@ test('explicit grouped source-only partitions bind disjoint complete native clau
  ];
  for(const [i,mutate] of bad.entries()){const altered=structuredClone(g);mutate(altered);assert.equal(await api(altered).preparePublicReconstructedBodyReading(args),null,'partition mutation '+i);}
  section.units[4].boxes[0].x+=.001;assert.equal(live.readPublicReconstructedBodyReading(token),null);assert.equal(await live.preparePublicReconstructedBodyReading(args),null);
+});
+
+test('Cornell exact previously held groups preserve source-only role and all-or-none atomic membership',async()=>{
+ const locators=(await import('./cornell-held20-source-locators.json',{with:{type:'json'}})).default;
+ const entries=catalog.filter(g=>g.edition===locators.edition);
+ assert.equal(entries.length,8);assert.equal(entries.reduce((n,g)=>n+g.members.length,0),16);assert.equal(entries.reduce((n,g)=>n+g.affected.length,0),20);
+ for(const p of locators.pages){const g=entries.find(g=>g.page===p.page);assert.ok(g.nativeGroups&&!Object.hasOwn(g,'primaryGroups'));
+  assert.equal(g.rawSHA,p.rawSHA);assert.equal(g.nativeSHA,p.nativeSHA);
+  assert.deepEqual(g.members.map(m=>[m.sourceSHA,m.targetSHA,m.nativeIndices??[m.index]]),p.members.map(m=>[m.sourceSHA,m.joinedCandidateTargetSHA,m.rows.map(r=>r.index)]));
+  assert.deepEqual(g.affected,p.members.flatMap(m=>m.rows.map(({index,sourceSHA})=>({index,sourceSHA}))));
+ }
+ assert.equal(entries.some(g=>g.page===2||g.page===3||g.page===8),false);
 });

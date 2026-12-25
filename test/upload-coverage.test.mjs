@@ -189,3 +189,11 @@ test('typed OCR observation is unresolved reading-only and bound into fresh occu
  assert.equal(imageCoverage(x.doc,1,s,x.revision)[1].placement,'reading-only');
  s.publicImageOcrObservations=[];assert.equal(imageCoverage(x.doc,1,s,x.revision),null);
 });
+
+test('OCR held physical strip member identities are included in live source custody',()=>{
+ const labels=[{text:'synthetic panel',kind:'label',rect:{x:1,y:2,w:3,h:4},confidence:90,readingOnly:true,sourceGroupedObservation:true,graphicMemberIDs:[[10,0],[15,0]]}];
+ const t=captureOcrSourceContext(labels);assert.ok(ocrSourceContextCurrent(t,labels));
+ labels[0].graphicMemberIDs[1][0]=16;assert.equal(ocrSourceContextCurrent(t,labels),false);
+ labels[0].graphicMemberIDs[1][0]=15;assert.ok(ocrSourceContextCurrent(t,labels));
+ labels[0].sourceGroupedObservation=false;assert.equal(ocrSourceContextCurrent(t,labels),false);
+});

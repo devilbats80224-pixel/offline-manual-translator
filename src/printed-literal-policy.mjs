@@ -1,9 +1,19 @@
+import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 // Whole source roles, not a general English/no-English classifier. Only a
 // complete immutable role is eligible. Unknown printed part shapes may be
 // preserved, but their identity still requires independent context review.
 import {isStandalonePrintedNotation,printedEngineeringLiteralRanges,explicitNumberUnitPairs,stripCompoundExponents} from './operation-bindings.mjs';
 import {knownPrintedEquipmentModel} from './domain-source-sense.mjs';
 import {readPublisherLiteralTable} from './publisher-literal-table.mjs';
+// Localize the complete printed page label without changing its printed
+// page number or total (including leading zeroes). Not a PDF page counter,
+// immutable literal, semantic approval, procedure, or numeric exception.
+export function renderPrintedPageLabel(source){
+ if(typeof source!=='string'||source.length>40||/[^\x20-\x7e]/u.test(source))return null;
+ const m=source.match(/^ *Page +([0-9]{1,4}) +of +([0-9]{1,4}) *$/i);
+ if(!m||Number(m[1])<1||Number(m[2])<Number(m[1]))return null;
+ return '第 '+m[1]+' 頁，共 '+m[2]+' 頁';
+}
 export function standalonePrintedURL(source){
  if(typeof source!=='string'||/[\u0000-\u001f\u007f]/u.test(source))return false;const s=source.trim();
  if(!/^(?:https?:\/\/[^/?#\s<>\\]+|www\.[^/?#\s<>\\]+)(?:[/?#][^\s<>\\]*)?$/iu.test(s))return false;
@@ -37,11 +47,12 @@ export function verifiedInstitutionHeaderLiteral(source,{documentDigest=null,sou
  return lines[0]==='RIT'&&lines[1]===title&&lines[sourcePage===1?8:5]===institution&&
   ['RIT',title,institution].every(x=>lines.filter(line=>line===x).length===1);
 }
-export function printedLiteralPolicy(source,{maintenanceContext=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null}={}){
+export function printedLiteralPolicy(source,{maintenanceContext=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageUnits=null,nativePageRotation=null,nativePageView=null}={}){
  if(typeof source!=='string'||!source.trim())return Object.freeze({role:null,preserve:false,approved:false});
  const t=source.trim(),label=printedSafeLabelRole(source,{maintenanceContext});
  let role=label,approved=true;
  if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';
+ if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))role='verified-public-filename-footer';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}
  if(!role&&pureNumber.test(t))role='printed-number';
  if(!role&&isStandalonePrintedNotation(source)){

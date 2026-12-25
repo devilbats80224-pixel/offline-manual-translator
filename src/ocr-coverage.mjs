@@ -102,6 +102,125 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
  return {labels,rejected,suspects};
 }
 
+// Bounded physical area analysis for continuous one-pixel image strips.
+// These are crop/reading candidates only, never a verified text or paint owner.
+// Native operator order, exact anchors and all original members are retained.
+const stripAreaProofs=new WeakMap();
+const stripDense=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length<=10000&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
+const stripData=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+// Snapshot every physical input, including named dimensions/operator IDs,
+// receipt cardinality, annotation flags and original nested member objects.
+// No JSON coercion or accessor executes before this closed own-data walk.
+function stripSourceSeal(context,reviewedGroups){
+ try{
+  const roots=['regions','paintReceipts','uprightNamed','textRegions','inventory'].map(k=>stripData(context,k));
+  if(!roots.slice(0,4).every(stripDense)||!roots[4]||!stripDense(reviewedGroups))return null;
+  const refs=[],seen=new Set();let nodes=0;
+  const read=(value,depth)=>{
+   if(++nodes>150000||depth>12)throw Error('bounded source shape');
+   if(value===null||typeof value==='boolean'||typeof value==='string'&&value.length<=4096||typeof value==='number'&&Number.isFinite(value))return value;
+   if(!value||typeof value!=='object'||seen.has(value))throw Error('invalid source shape');
+   const keys=Reflect.ownKeys(value);refs.push(value);seen.add(value);
+   let result;
+   if(Array.isArray(value)){
+    if(!stripDense(value))throw Error('invalid source array');
+    result=Array.from({length:value.length},(_,i)=>read(stripData(value,String(i)),depth+1));
+   }else{
+    if(Object.getPrototypeOf(value)!==Object.prototype||keys.length>64||keys.some(k=>typeof k!=='string'||!Object.hasOwn(Object.getOwnPropertyDescriptor(value,k),'value')))throw Error('invalid source record');
+    result=keys.sort().map(k=>[k,read(stripData(value,k),depth+1)]);
+   }
+   seen.delete(value);return result;
+  };
+  return {refs,graph:JSON.stringify([...roots,reviewedGroups].map(v=>read(v,0)))};
+ }catch{return null;}
+}
+function currentStripSource(proof,context){
+ const now=proof&&stripSourceSeal(context,proof.reviewedGroups);
+ return !!now&&now.graph===proof.seal.graph&&now.refs.length===proof.seal.refs.length&&now.refs.every((v,i)=>v===proof.seal.refs[i]);
+}
+export function continuousGraphicStripAreas(context={}){
+ const keys=['regions','paintReceipts','uprightNamed','textRegions','width','height','rotation','inventory','reviewedGroups'];
+ if(!context||typeof context!=='object'||keys.some(k=>Object.hasOwn(context,k)&&!Object.hasOwn(Object.getOwnPropertyDescriptor(context,k),'value')))return [];
+ const [regions,paintReceipts,uprightNamed,textRegions,width,height,rawRotation,inventory,rawReviewed]=keys.map(k=>stripData(context,k));
+ const rotation=rawRotation??0,reviewedGroups=rawReviewed??[];
+ const dense=stripDense;
+ const same=(a,b)=>dense(a)&&dense(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+ const seal=stripSourceSeal({regions,paintReceipts,uprightNamed,textRegions,inventory},reviewedGroups);
+ if(!seal||rotation!==0||inventory?.annotationUnknown!==false||inventory.annotation!==false||inventory.unboundRaster!==false||
+    ![regions,paintReceipts,uprightNamed,textRegions,reviewedGroups].every(dense)||!regions.every(valid)||!textRegions.every(valid)||
+    !Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||regions.length>10000)return [];
+ const mapped=[];let index=0,lastOperator=-1;
+ const names=new Map();for(const q of uprightNamed){if(!Number.isSafeInteger(q?.operatorIndex)||names.has(q.operatorIndex))return [];names.set(q.operatorIndex,q);}
+ for(const row of paintReceipts){
+  if(!Number.isSafeInteger(row?.operatorIndex)||row.operatorIndex<=lastOperator||row.malformed!==false||!Number.isSafeInteger(row.expected)||row.expected<1||row.bound!==row.expected||index+row.bound>regions.length)return [];
+  lastOperator=row.operatorIndex;
+  for(let ordinal=0;ordinal<row.bound;ordinal++){
+   const r=regions[index],q=names.get(row.operatorIndex),eligible=row.bound===1&&q&&q.height===1&&Number.isSafeInteger(q.width)&&q.width>=28&&
+    same(r.ownerFigure,q.anchor)&&r.w>=28&&r.h>0&&r.h<=8&&r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height;
+   mapped.push({r,index,operatorIndex:row.operatorIndex,ordinal,eligible:!!eligible,nativeWidth:q?.width});index++;
+  }
+ }
+ if(index!==regions.length)return [];
+ const near=(a,b)=>Math.abs(a-b)<=1e-5;
+ const relation=(a,b)=>a.eligible&&b.eligible&&a.nativeWidth===b.nativeWidth&&near(a.r.x,b.r.x)&&near(a.r.w,b.r.w)&&near(a.r.h,b.r.h)&&
+  (near(a.r.y+a.r.h,b.r.y)?1:near(b.r.y+b.r.h,a.r.y)?-1:0);
+ const groups=[];let run=[],direction=0;const occupied=new Set();
+ const interiorOverlap=(a,b)=>Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>1e-5&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>1e-5;
+ const addGroup=(run,reviewed=false)=>{
+  if(groups.length<4&&run.length>=4&&run.length<=192&&!run.some(q=>occupied.has(q.index))){
+   const members=run.map(q=>q.index),x=run[0].r.x,y=Math.min(...run.map(q=>q.r.y)),right=x+run[0].r.w,bottom=Math.max(...run.map(q=>q.r.y+q.r.h)),box={x,y,w:right-x,h:bottom-y};
+   const memberSet=new Set(members);
+   // Do not merge across native text, another physical graphic owner or a
+   // role boundary. Even a tiny unowned gap remains an unknown source.
+   if(box.h>=20&&area(box)<=width*height*.3&&!textRegions.some(r=>interiorOverlap(r,box))&&!regions.some((r,i)=>!memberSet.has(i)&&interiorOverlap(r,box))){
+    const l=Math.floor(x),t=Math.floor(y),r=Math.ceil(right),b=Math.ceil(bottom),zoom=Math.min(3,1440/Math.max(r-l,b-t));
+    if(zoom>=1.18){const plan=Object.freeze({x:l,y:t,w:r-l,h:b-t,zoom,mode:6,groupBox:Object.freeze(box),members:Object.freeze(run.map(q=>Object.freeze({index:q.index,operatorIndex:q.operatorIndex,ordinal:q.ordinal,anchor:Object.freeze(q.r.ownerFigure.slice())}))),readingOnly:true,reviewedGeometry:reviewed});
+      stripAreaProofs.set(plan,{seal,reviewedGroups});groups.push(plan);for(const m of members)occupied.add(m);}
+   }
+  }
+ };
+ // A current exact reviewed composited source group may select a bounded
+ // contiguous subset of a larger strip run; it is not a reason to OCR
+ // already verified source again. Actual pixel proof remains separate.
+ for(const group of reviewedGroups){
+  if(!dense(group?.owners)||group.owners.length<4||group.owners.length>192)continue;
+  const found=group.owners.map(owner=>mapped.filter(q=>q.eligible&&q.operatorIndex===owner.operatorIndex&&q.ordinal===0&&same(q.r.ownerFigure,owner.anchor)&&owner.dimensions?.[0]===q.nativeWidth&&owner.dimensions?.[1]===1));
+  if(found.some(a=>a.length!==1))continue;
+  const rows=found.map(a=>a[0]),d=relation(rows[0],rows[1]);
+  if(!d||rows.some((q,i)=>q.index!==rows[0].index+i||i&&relation(rows[i-1],q)!==d))continue;
+  addGroup(rows,true);
+ }
+ const finish=()=>{addGroup(run);run=[];direction=0;};
+ for(const q of mapped){if(!q.eligible){finish();continue;}if(!run.length){run=[q];continue;}
+  const d=relation(run.at(-1),q);if(!d||direction&&direction!==d){finish();run=[q];continue;}direction=d;run.push(q);}
+ finish();return groups.slice(0,4);
+}
+// Accept a grouped OCR observation only from its own actual completed crop,
+// within the full contiguous area and crossing distinct original members.
+// Keep it reading-only/unverified: no synthetic single figure/box owner.
+export function heldGraphicStripSpan(label,plan,context={}){
+ try{
+  const proof=stripAreaProofs.get(plan),regions=stripData(context,'regions'),textRegions=stripData(context,'textRegions');
+  const kind=stripData(label,'kind'),text=stripData(label,'text'),confidence=stripData(label,'confidence'),readingOnly=stripData(label,'readingOnly'),r=stripData(label,'rect');
+  if(!currentStripSource(proof,context)||!plan?.readingOnly||!label||Object.getPrototypeOf(label)!==Object.prototype||
+     Object.hasOwn(label,'readingOnly')&&!Object.hasOwn(Object.getOwnPropertyDescriptor(label,'readingOnly'),'value')||kind!=='label'||readingOnly!==undefined&&readingOnly!==false||
+     typeof text!=='string'||!text.trim()||text.length>4096||!/[A-Z]/iu.test(text)||normalize(text).length<2||labelKind(text)!=='label'||
+     !Number.isFinite(confidence)||confidence<65||confidence>100||!r||Object.getPrototypeOf(r)!==Object.prototype||
+     !['x','y','w','h'].every(k=>Number.isFinite(stripData(r,k)))||!valid(r)||!Array.isArray(plan.members)||plan.members.length<4||plan.members.some(m=>!sameAnchor(regions[m.index]?.ownerFigure,m.anchor)))return null;
+  const b=plan.groupBox;
+  if(r.x<b.x||r.y<b.y||r.x+r.w>b.x+b.w||r.y+r.h>b.y+b.h||textRegions.some(q=>overlap(q,r)>0))return null;
+  const members=plan.members.filter(m=>overlap(r,regions[m.index])>1e-5);if(members.length<2)return null;
+  return {text,kind,confidence,rect:{x:r.x,y:r.y,w:r.w,h:r.h},readingOnly:true,sourceGroupedObservation:true,graphicMemberIDs:members.map(m=>[m.operatorIndex,m.ordinal])};
+ }catch{return null;}
+}
+export function groupedGraphicOcrObservations(rows,plan,context={}){
+ const proof=stripAreaProofs.get(plan),textRegions=stripData(context,'textRegions');
+ if(!currentStripSource(proof,context)||plan.reviewedGeometry)return [];
+ const found=imageTextCandidates(rows,{imageRegions:[plan.groupBox],textRegions,minConfidence:85});
+ return found.labels.filter(q=>q.kind==='label'&&!q.readingOnly).map(q=>heldGraphicStripSpan(q,plan,context)).filter(Boolean);
+}
+const sameAnchor=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>v===b[i]);
+
 // Bound CPU and memory in the second pass; only images without a usable caption are retried.
 export function planImageCrops(regions,labels,width,height){
  const out=[];

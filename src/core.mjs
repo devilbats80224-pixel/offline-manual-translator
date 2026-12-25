@@ -1,4 +1,5 @@
-import {printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
+import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
+import {renderPrintedPageLabel,printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {equipmentModelSpans} from './domain-source-sense.mjs';
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -103,6 +104,7 @@ export function splitLong(text, limit=550) {
   return out;
 }
 export function safeLabels(text,{maintenanceContext=false}={}) {
+ const page=renderPrintedPageLabel(text);if(page&&printedNumericInvariant(text,page).exact&&!translationIssues(text,page,maintenanceContext).length)return page;
  const t=text.trim();
  const measurement=renderMeasurementField(t);
  if(measurement)return measurement;
@@ -416,7 +418,7 @@ function rpsWipeFigure(source,body,lines){
 export async function renderText(source,terms,call,options={}){
  // Exact printed equipment identity is not a translated sentence or an
  // automatically reusable relation, even if a historical draft says otherwise.
- if(printedSafeLabelRole(source)==='known-equipment-model'||verifiedInstitutionHeaderLiteral(source,options))return {text:source,caution:false,review:false};
+ if(printedSafeLabelRole(source)==='known-equipment-model'||verifiedInstitutionHeaderLiteral(source,options)||verifiedPublicFilenameFooterLiteral(source,options))return {text:source,caution:false,review:false};
  const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options);
  if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
  const result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));

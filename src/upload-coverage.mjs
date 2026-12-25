@@ -1,3 +1,4 @@
+import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 // Per-upload local reading/output screen. Never a semantic or visual approval.
 // Source occurrence IDs are scoped to the exact live document and row ordinal.
@@ -22,13 +23,14 @@ const shortEnglishResidual=(source,target)=>{
  // parentheses. This is a warning only, not a language/semantic verdict.
  return han.test(target)&&action.test(source)&&source.trim().match(/[A-Za-z]+/gu)?.length>=3&&plain.toLowerCase().includes(source.trim().toLowerCase());
 };
-export function screenReading(source,target,{unresolved=false,maintenance=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null}={}){
+export function screenReading(source,target,{unresolved=false,maintenance=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageUnits=null,nativePageRotation=null,nativePageView=null}={}){
  if(typeof source!=='string'||!source.trim())return {state:'source-unknown',issues:[]};
  if(typeof target!=='string'||!target.trim())return {state:'missing-target',issues:[]};
  if(unresolved)return {state:'unresolved-target',issues:[]};
+ if(source!==target&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))return {state:'quality-screen',issues:['printed-filename-footer-changed']};
  if(source!==target&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))return {state:'quality-screen',issues:['printed-institution-header-changed']};
  if(source===target){
-  if(!latin.test(source)||printedLiteralPolicy(source,{maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal}).approved)return {state:'exact-printed-literal',issues:[]};
+  if(!latin.test(source)||printedLiteralPolicy(source,{maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal,nativePageUnits,nativePageRotation,nativePageView}).approved)return {state:'exact-printed-literal',issues:[]};
   return {state:'unchanged-needs-role-review',issues:[]};
  }
  const issues=[...new Set([...translationIssues(source,target,maintenance),...sourceOrderFlags(source,target),...(shortEnglishResidual(source,target)?['exact-procedure-english-left']:[])])];
@@ -84,7 +86,7 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
   const u=exactShape?units[ordinal]:null;
   const bound=exactShape&&u&&section?.lines?.[ordinal]===u.text;
   const target=bound?section.result?.[ordinal]:null;
-  const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines,documentDigest:doc.fileDigest,sourcePage:native.p??pageIndex+1,sourceOrdinal:ordinal}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
+  const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines,documentDigest:doc.fileDigest,sourcePage:native.p??pageIndex+1,sourceOrdinal:ordinal,nativePageUnits:doc.renderComparison?units:null,nativePageRotation:doc.renderComparison?native.view?.rotation:null,nativePageView:doc.renderComparison?native.view:null}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
   return {edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal,state:r.state,issues:r.issues,
    placement:!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
  });
@@ -136,7 +138,7 @@ export function pageSourceContextCurrent(token,doc,page,revision){
 // source rows. Recompute exact suffix including its count; fail closed on any
 // extra/missing/mutated or untyped row.
 const observedLabels=new WeakMap();
-const labelGraph=labels=>JSON.stringify(labels.map(x=>[x.text,x.kind,x.rect,x.box,x.figure,x.confidence,x.readingOnly]));
+const labelGraph=labels=>JSON.stringify(labels.map(x=>[x.text,x.kind,x.rect,x.box,x.figure,x.confidence,x.readingOnly,x.sourceGroupedObservation,x.graphicMemberIDs]));
 export function captureOcrSourceContext(labels){
  if(!denseOwnDataArray(labels))return null;
  try{const token=Object.freeze({});observedLabels.set(token,{labels,refs:labels.slice(),graph:labelGraph(labels)});return token;}catch{return null;}

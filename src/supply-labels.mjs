@@ -3,6 +3,7 @@ export {readPrintedAbrasiveRole} from './printed-abrasive-role.mjs';
 import {readMeasuredConsumablePack} from './measured-consumable-pack.mjs';
 import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
+import {miraWipeComparison,miraWipeComparisonText} from './approved-consumable-brands.mjs';
 import {foamtecName,wilshireName} from './semiconductor-names.mjs';
 // Descriptions use product function in Taiwan Chinese; part numbers stay unchanged.
 // References: Foamtec ScrubPAD, ScrubWRIGHT, UltraSOLV and MiraSWAB maker catalogues.
@@ -892,12 +893,8 @@ export function renderCleaningGrammar(input){
  // Published comparison narrative, not a quantitative measurement.
  // The first figure (if specified) identifies the evidence; the trailing
  // figure address stays independently intact through the outer caller.
- const wipeCompare=t.match(/^(Figure below|Fig\.? (\d{1,3}[a-z]?)) shows how much more deposition the (Foamtec International) (?:(HT\d{4,8}[A-Z]{0,3}(?:-\d+)?) )?(MiraWIPE[®™]?) can remove from (a critical surface|the (Quantum(?:[®™]?\s+|[-–—])X[®™]?) process chamber) (?:as )?compared to the standard fab wiper, making the (MiraWIPE[®™]?) FINAL (IPA )?WIPE(?: PROCEDURE)? the most CRITICAL STEP of the PM procedure$/iu);
- if(wipeCompare){
-  const [, ,figure,maker,sku,wipe,,equipment,finalWipe,ipa]=wipeCompare;
-  if(Boolean(equipment)!==Boolean(sku)||Boolean(figure)!==Boolean(equipment)||wipe.toLowerCase()!==finalWipe.toLowerCase())return null;
-  return (figure?'圖 '+figure+' 顯示':'下圖顯示')+'，和廠內標準擦拭布相比，'+maker+' '+(sku?sku+' ':'')+wipe+' 高纖無塵布能從'+(equipment?' '+equipment+' 製程 Chamber ':'關鍵表面')+'多去除多少沉積物。因此，用 '+finalWipe+(ipa?' 搭配 '+ipa.trim():'')+' 做最後一道擦拭，是保養中最關鍵的一步。';
- }
+ const wipeCompare=miraWipeComparison(t);
+ if(wipeCompare)return miraWipeComparisonText(wipeCompare);
  // DI water preparation, rinsing and dampening are distinct actions.
  const rinseBrand=t.match(/^unload (UltraSOLV[®™]?) as much as possible by placing it in container of DI water and rinse-out thoroughly$/iu);
  if(rinseBrand)return '將 '+rinseBrand[1]+' 放入盛有去離子水的容器中徹底沖洗，盡量洗掉沉積物。';

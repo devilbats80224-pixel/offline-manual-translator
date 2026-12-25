@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rotatedNativeFrame,splitNativeFromWhitePage,createRotatedNativeBatches,displayProtectedRect,clipRotatedPaperToProtectedNative,recoverRotatedPaperInkOverhang,captureRotatedPaperRow,displayRectPdfBounds} from '../src/rotated-native-frame.mjs';
+import {rotatedNativeFrame,rotatedNativeAdjacentGlyphCandidate,rotatedPredecessorInkWitness,sameRotatedAdjacentGlyph,splitNativeFromWhitePage,createRotatedNativeBatches,displayProtectedRect,clipRotatedPaperToProtectedNative,recoverRotatedPaperInkOverhang,captureRotatedPaperRow,displayRectPdfBounds} from '../src/rotated-native-frame.mjs';
 const ops={beginText:1,setTextMatrix:2,showText:3,endText:4};
 const source='Sample label',glyphs=[...source].map(unicode=>({unicode}));
 test('alternate rotated viewport normalizes a unique horizontal glyph operation only',()=>{
@@ -212,4 +212,88 @@ test('actual rotated PDF leading-move reset binds only the exact following nativ
    argsArray:[...list.argsArray.slice(0,td+1),[split.slice(0,half)],[0],[split.slice(half)],...list.argsArray.slice(td+2)]};
   assert.equal(call(grouped),null,'TD single-op proof cannot admit a multi-showText owner');
  }finally{await task.destroy();}
+});
+
+test('separate rotated line with one unmapped preceding glyph requires its own physical exclusion witness',()=>{
+ const o={...ops,moveText:5,setCharSpacing:6,setWordSpacing:7,setFont:8};
+ const transform=[0,18,-18,0,80,60],items=[{str:source,dir:'ltr',transform,width:54}];
+ const viewport={width:300,height:200,scale:1,transform:[0,1,1,0,0,0],convertToPdfPoint:(x,y)=>[y,x],convertToViewportPoint:(x,y)=>[y,x]};
+ const predecessor={unicode:'',fontChar:'x',width:278,isSpace:false,isInFont:false,isRotated:false,accent:null};
+ const list={fnArray:[1,2,3,5,3,6,4],argsArray:[[],[new Float32Array([0,18,-18,0,62,42])],[[predecessor]],[1,-1],[glyphs],[0],[]]};
+ assert.equal(rotatedNativeFrame(source,items,list,o,viewport,90),null);
+ const frame=rotatedNativeAdjacentGlyphCandidate(source,items,list,o,viewport,90);
+ assert.deepEqual(frame,{only:4,rect:[60,62,114,84],displayHeight:18,stampOrigin:[84,60],stateBound:true,adjacentGlyph:2});
+ assert.equal(sameRotatedAdjacentGlyph(frame,list,list,o),true);
+ const changed={...list,argsArray:[...list.argsArray.slice(0,2),[[{...predecessor,fontChar:'y'}]],...list.argsArray.slice(3)]};
+ assert.equal(sameRotatedAdjacentGlyph(frame,list,changed,o),false);
+ // Compensated target displacement leaves the selected frame unchanged,
+ // but moves the independent predecessor. Never accept that rebound.
+ const moved={...list,argsArray:[[],[new Float32Array([0,18,-18,0,44,42])],[[predecessor]],[1,-2],[glyphs],[0],[]]};
+ assert.deepEqual(rotatedNativeAdjacentGlyphCandidate(source,items,moved,o,viewport,90),frame);
+ assert.equal(sameRotatedAdjacentGlyph(frame,list,moved,o),false);
+ const fonted={...list,fnArray:[8,...list.fnArray],argsArray:[['fixture-font-a',18],...list.argsArray]};
+ const fontDrift={...fonted,argsArray:[['fixture-font-b',18],...list.argsArray]};
+ const fontFrame=rotatedNativeAdjacentGlyphCandidate(source,items,fonted,o,viewport,90);
+ assert.ok(fontFrame);assert.equal(sameRotatedAdjacentGlyph(fontFrame,fonted,fonted,o),true);
+ assert.equal(sameRotatedAdjacentGlyph(fontFrame,fonted,fontDrift,o),false);
+ // Inherited paint/clip state is part of the same exact counterfactual.
+ const paintOps={...o,setFillRGBColor:9,setGState:10,constructPath:11,clip:12,endPath:13};
+ const painted={fnArray:[9,10,11,12,13,...list.fnArray],argsArray:[['#000000'],[[['ca',1],['CA',1]]],[[0,1,2],[0,0,300,200]],[],[],...list.argsArray]};
+ const paintFrame=rotatedNativeAdjacentGlyphCandidate(source,items,painted,paintOps,viewport,90);
+ assert.ok(paintFrame);
+ assert.equal(sameRotatedAdjacentGlyph(paintFrame,painted,painted,paintOps),true);
+ for(const [index,value] of [[0,['#ff0000']],[1,[[['ca',.5],['CA',1]]]],[2,[[0,1,2],[0,0,299,200]]]]){
+  const argsArray=painted.argsArray.slice();argsArray[index]=value;
+  const drift={...painted,argsArray};
+  assert.deepEqual(rotatedNativeAdjacentGlyphCandidate(source,items,drift,paintOps,viewport,90),paintFrame);
+  assert.equal(sameRotatedAdjacentGlyph(paintFrame,painted,drift,paintOps),false);
+ }
+
+ // A later drawing state may otherwise fake predecessor-only pixel changes.
+ const later={...list,fnArray:[...list.fnArray,9],argsArray:[...list.argsArray,['#000000']]};
+ const laterFrame=rotatedNativeAdjacentGlyphCandidate(source,items,later,paintOps,viewport,90);
+ assert.ok(laterFrame);
+ assert.equal(sameRotatedAdjacentGlyph(laterFrame,later,{...later,argsArray:[...list.argsArray,['#ff0000']]},paintOps),false);
+ let getterCalls=0;
+ const accessor=['#000000'];Object.defineProperty(accessor,0,{enumerable:true,configurable:true,get(){getterCalls++;return '#000000';}});
+ const accessorGraph={...painted,argsArray:[accessor,...painted.argsArray.slice(1)]};
+ assert.equal(sameRotatedAdjacentGlyph(paintFrame,painted,accessorGraph,paintOps),false);
+ assert.equal(getterCalls,0);
+ assert.equal(rotatedNativeAdjacentGlyphCandidate(source,items,accessorGraph,paintOps,viewport,90),null);
+ assert.equal(getterCalls,0);
+ const matrixAccessor=Array.from(list.argsArray[1][0]);
+ Object.defineProperty(matrixAccessor,4,{enumerable:true,configurable:true,get(){getterCalls++;return 62;}});
+ const unsafeMatrix={...list,argsArray:[[],[matrixAccessor],...list.argsArray.slice(2)]};
+ assert.equal(rotatedNativeAdjacentGlyphCandidate(source,items,unsafeMatrix,o,viewport,90),null);
+ assert.equal(getterCalls,0);
+ const getterList={...list};Object.defineProperty(getterList,'argsArray',{enumerable:true,get(){getterCalls++;return list.argsArray;}});
+ assert.equal(rotatedNativeAdjacentGlyphCandidate(source,items,getterList,o,viewport,90),null);
+ assert.equal(sameRotatedAdjacentGlyph(frame,list,getterList,o),false);
+ assert.equal(getterCalls,0);
+ const mutable={...list,argsArray:list.argsArray.map(v=>v)};
+ const originalFrame=rotatedNativeAdjacentGlyphCandidate(source,items,mutable,o,viewport,90);
+ mutable.argsArray=moved.argsArray;
+ assert.equal(sameRotatedAdjacentGlyph(originalFrame,mutable,mutable,o),false);
+
+
+ for(const mutated of [
+  {...list,argsArray:[...list.argsArray.slice(0,2),[[{...predecessor,isSpace:true}]],...list.argsArray.slice(3)]},
+  {...list,argsArray:[...list.argsArray.slice(0,2),[[{...predecessor,fontChar:' '}]],...list.argsArray.slice(3)]},
+  {...list,argsArray:[...list.argsArray.slice(0,2),[[{...predecessor,unicode:'x'}]],...list.argsArray.slice(3)]},
+  {...list,fnArray:[1,6,...list.fnArray.slice(2)]},
+  {...list,fnArray:[...list.fnArray,2,3,4],argsArray:[...list.argsArray,[transform],[glyphs],[]]},
+ ])assert.equal(rotatedNativeAdjacentGlyphCandidate(source,items,mutated,o,viewport,90),null);
+ assert.equal(rotatedNativeAdjacentGlyphCandidate(source,[...items,...items],list,o,viewport,90),null);
+ // Same-baseline alias remains held even though selected full matrix agrees.
+ const same={...list,argsArray:[[],[new Float32Array([0,18,-18,0,80,42])],[[predecessor]],[1,0],[glyphs],[0],[]]};
+ assert.equal(rotatedNativeAdjacentGlyphCandidate(source,items,same,o,viewport,90),null);
+ const clean=new Uint8Array(300*200*4).fill(255),before=clean.slice(),pix=(x,y)=>4*(y*300+x);
+ before[pix(40,40)]=0;before[pix(40,40)+1]=0;before[pix(40,40)+2]=0;
+ assert.equal(rotatedPredecessorInkWitness(before,clean,300,frame,1),'verified');
+ assert.equal(rotatedPredecessorInkWitness(clean,clean,300,frame,1),'unproved');
+ const overlap=before.slice();overlap[pix(59,62)]=0;
+ assert.equal(rotatedPredecessorInkWitness(overlap,clean,300,frame,1),'overlap');
+ const nonopaque=clean.slice();nonopaque[pix(40,40)+3]=1;
+ assert.equal(rotatedPredecessorInkWitness(before,nonopaque,300,frame,1),'unproved');
+ assert.equal(rotatedPredecessorInkWitness(before,clean,300,{...frame,adjacentGlyph:frame.only},1),'unproved');
 });

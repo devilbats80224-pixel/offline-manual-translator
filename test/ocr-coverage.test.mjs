@@ -65,3 +65,86 @@ test('a second faint label in an already recognized image gets a bounded retry c
  assert.deepEqual([plans[0].x,plans[0].y,plans[0].w,plans[0].h],[27,94,94,24]);
  assert.ok(plans[0].zoom>=2);
 });
+
+import {continuousGraphicStripAreas,groupedGraphicOcrObservations,heldGraphicStripSpan} from '../src/ocr-coverage.mjs';
+function stripAreaFixture(length=57){
+ const regions=Array.from({length},(_,i)=>({x:100,y:50+i*2,w:160,h:2,ownerFigure:[40,300-i*.8,104,300.8-i*.8]}));
+ const paintReceipts=regions.map((r,i)=>({operatorIndex:100+i*5,expected:1,bound:1,malformed:false}));
+ const uprightNamed=regions.map((r,i)=>({operatorIndex:paintReceipts[i].operatorIndex,anchor:r.ownerFigure.slice(),width:160,height:1}));
+ return {regions,paintReceipts,uprightNamed,textRegions:[],width:500,height:500,rotation:0,inventory:{annotationUnknown:false,annotation:false,unboundRaster:false}};
+}
+test('continuous exact physical strips create one bounded reading-area crop, not 57 unowned labels or paint',()=>{
+ const f=stripAreaFixture();
+ assert.deepEqual(planImageCrops(f.regions,[],f.width,f.height),[],'old tiny strip filter drops every member');
+ const p=continuousGraphicStripAreas(f);assert.equal(p.length,1);assert.equal(p[0].members.length,57);
+ assert.deepEqual(p[0].members.map(x=>x.operatorIndex),f.paintReceipts.map(x=>x.operatorIndex));
+ const observed=groupedGraphicOcrObservations([row('CONTROL PANEL',110,60,190,76,96)],p[0],f);
+ assert.equal(observed.length,1);assert.equal(observed[0].sourceGroupedObservation,true);assert.equal(observed[0].readingOnly,true);assert.ok(observed[0].graphicMemberIDs.length>=2);assert.equal(observed[0].box,undefined);assert.equal(observed[0].figure,undefined);
+ assert.deepEqual(groupedGraphicOcrObservations([row('CONTROL PANEL',110,60,190,76,80)],p[0],f),[]);
+ assert.deepEqual(groupedGraphicOcrObservations([row('FIG 1',110,60,190,76,96)],p[0],f),[]);
+ const span=heldGraphicStripSpan({text:'CONTROL PANEL',kind:'label',confidence:96,rect:{x:110,y:60,w:80,h:16},box:[1,2,3,4],figure:[1,2,30,40]},p[0],f);assert.ok(span&&span.sourceGroupedObservation);assert.equal(span.box,undefined);assert.equal(span.figure,undefined);
+ assert.deepEqual(groupedGraphicOcrObservations([row('CONTROL PANEL',110,60,190,76,96)],{...p[0]},f),[],'forged region plan has no source custody');
+ f.textRegions.push({x:109,y:59,w:81,h:20});
+ assert.deepEqual(groupedGraphicOcrObservations([row('CONTROL PANEL',110,60,190,76,96)],p[0],f),[],'native source changed');
+});
+test('strip grouping rejects source/foreign ownership and reuses exact reviewed bounded subset without OCR',()=>{
+ for(const mutate of [
+  f=>f.regions[20].x+=1,
+  f=>f.paintReceipts[20].operatorIndex=f.paintReceipts[19].operatorIndex,
+  f=>f.paintReceipts[20].bound=0,
+  f=>f.uprightNamed[20].anchor[0]-=1,
+  f=>f.rotation=90,
+  f=>f.inventory.annotation=true,
+  f=>f.inventory.unboundRaster=true,
+  f=>f.textRegions.push({x:120,y:50,w:50,h:114}),
+  f=>{f.regions.push({x:110,y:50,w:30,h:114,ownerFigure:[44,250,56,300]});f.paintReceipts.push({operatorIndex:1000,expected:1,bound:1,malformed:false});}
+ ]){
+  // A damaged physical member must not join the complete original group.
+  const q=stripAreaFixture();mutate(q);
+  const p=continuousGraphicStripAreas(q);assert.ok(!p.some(x=>x.members.length===57));
+ }
+ const f=stripAreaFixture(70),owners=f.uprightNamed.slice(3,60).map(x=>({operatorIndex:x.operatorIndex,anchor:x.anchor,dimensions:[x.width,x.height]}));
+ const p=continuousGraphicStripAreas({...f,reviewedGroups:[{owners}]});
+ assert.equal(p[0].reviewedGeometry,true);assert.equal(p[0].members.length,57);
+ assert.deepEqual(groupedGraphicOcrObservations([row('CONTROL PANEL',110,60,190,76,96)],p[0],f),[],'already reviewed physical group is not re-OCR');
+});
+
+test('grouped OCR remains uncertain before translation, hint or paint admission in the actual upload route',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=app.indexOf('if(!__LITE__&&x.sourceGroupedObservation===true)'),b=app.indexOf('const learned=',a);
+ assert.ok(a>=0&&b>a);
+ const branch=app.slice(a,b);assert.match(branch,/ownerBound:false,placement:"reading-only",unresolved:true/);
+ assert.match(branch,/publicImageOcrObservations\.push\(ordinal\)/);
+ assert.match(branch,/sourceObservationUncertain\+\+/);assert.match(branch,/continue;/);
+ assert.doesNotMatch(branch,/renderText|pendingTermHints|labelBoxes\.push|recordLearning/);
+ const f=stripAreaFixture(),p=continuousGraphicStripAreas(f)[0];
+ assert.deepEqual(groupedGraphicOcrObservations([row('a 2007/05/26 16:19',110,60,190,76,97),row('---',110,60,190,76,97),row('FIG 8',110,60,190,76,97)],p,f),[]);
+});
+
+test('held strip spans preserve literal/reference, existing measurement, invalid or low-confidence source roles',()=>{
+ const f=stripAreaFixture(),p=continuousGraphicStripAreas(f)[0],label={text:'CONTROL PANEL',kind:'label',confidence:96,rect:{x:110,y:60,w:80,h:16}};
+ assert.ok(heldGraphicStripSpan(label,p,f));
+ for(const bad of [
+  {...label,text:'FIG 1',kind:'reference'}, {...label,text:'FIG 1'},
+  {...label,text:'CONTROL PANEL',readingOnly:true}, {...label,text:'',confidence:0},
+  {...label,confidence:0},{...label,confidence:'96'},{...label,text:'---'}
+ ])assert.equal(heldGraphicStripSpan(bad,p,f),null);
+ let getters=0;const getter={...label};Object.defineProperty(getter,'readingOnly',{get(){getters++;return false;}});
+ assert.equal(heldGraphicStripSpan(getter,p,f),null);assert.equal(getters,0);
+});
+test('actual strip source role fence binds physical receipts, named dimensions, annotation and member identities at consumption',()=>{
+ const label={text:'CONTROL PANEL',kind:'label',confidence:96,rect:{x:110,y:60,w:80,h:16}},ocr=[row('CONTROL PANEL',110,60,190,76,96)];
+ for(const mutate of [
+  f=>f.paintReceipts[0].operatorIndex++,f=>f.uprightNamed[0].height=2,f=>f.inventory.annotation=true,
+  f=>f.paintReceipts[0]={...f.paintReceipts[0]},f=>f.uprightNamed[0].anchor=f.uprightNamed[0].anchor.slice(),
+  f=>f.regions=f.regions.slice(),f=>f.inventory={...f.inventory},f=>f.paintReceipts[0].bound='1'
+ ]){
+  const f=stripAreaFixture(),p=continuousGraphicStripAreas(f)[0];assert.ok(heldGraphicStripSpan(label,p,f));mutate(f);
+  assert.equal(heldGraphicStripSpan(label,p,f),null);assert.deepEqual(groupedGraphicOcrObservations(ocr,p,f),[]);
+ }
+ const f=stripAreaFixture(),p=continuousGraphicStripAreas(f)[0];let getters=0;
+ Object.defineProperty(f.paintReceipts[0],'operatorIndex',{get(){getters++;return 100;}});
+ assert.equal(heldGraphicStripSpan(label,p,f),null);assert.deepEqual(groupedGraphicOcrObservations(ocr,p,f),[]);
+ assert.deepEqual(continuousGraphicStripAreas(f),[]);assert.equal(getters,0);
+});

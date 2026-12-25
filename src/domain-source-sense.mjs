@@ -1,3 +1,4 @@
+import {miraWipeMaterialRoleConflict} from './approved-consumable-brands.mjs';
 import {vendorCatalogs} from './vendor-catalog-terms.mjs';
 // Exact observed unrelated senses must not enter the semiconductor candidate
 // index or be inserted by a fallback when the printed source never expressed
@@ -71,6 +72,7 @@ export const unrelatedDomainSenseIssues=(source,candidate)=>{
  const en=source.normalize('NFKC').replace(/(?:https?:\/\/|www\.)\S+/giu,' '),zh=candidate.normalize('NFKC'),out=[];
  if(/大[學学]/u.test(zh)&&!university.test(en))out.push('unsupported-institution-sense');
  if(/牽引工具|牵引工具/u.test(zh)&&!traction.test(en))out.push('unsupported-traction-tool-sense');
+ if(miraWipeMaterialRoleConflict(source,candidate))out.push('mirawipe-material-role');
  const names=equipmentModelSpans(source,{wrongSense:zh}),retained=matches(candidate);
  // A separately printed ordinary track is not the manufacturer's name.
  // It can be cleaned in the same sentence without treating CLEANTRACK as
@@ -88,4 +90,4 @@ export const unrelatedDomainSenseIssues=(source,candidate)=>{
 
  return out;
 };
-export const isUnrelatedDomainSenseIssue=x=>x==='unsupported-institution-sense'||x==='unsupported-traction-tool-sense'||x===literalModelIssue;
+export const isUnrelatedDomainSenseIssue=x=>x==='unsupported-institution-sense'||x==='unsupported-traction-tool-sense'||x==='mirawipe-material-role'||x===literalModelIssue;

@@ -86,11 +86,11 @@ test('all five known disputed manufacturer rows and adjacent overview continuati
 });
 test('full, restored, partial, OCR, saved OCR and manual region call the source-conflict route; old hard-English shortcut is absent',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- for(const [a,b] of [['const contradicted=sourceConflictFor','else if(receipt[i].unresolved'],['const conflict=sourceConflictFor(u.text,j.docConsumables,terms);','revisedResults[k]=result'],['async function refreshConflictImageSection','function documentMaintenanceFor'],['const conflict=sourceConflictFor(u.text,catalog,terms);','const cacheKey=JSON.stringify'],['const rawDraft=x.kind','if(!tr.sourceConflict'],['async function renderPatch','async function recognizeRegion']]){
+ for(const [a,b] of [['const contradicted=sourceConflictFor','else if(restoredRow.unresolved'],['const conflict=sourceConflictFor(u.text,j.docConsumables,terms);','revisedResults[k]=result'],['async function refreshConflictImageSection','function documentMaintenanceFor'],['const conflict=sourceConflictFor(u.text,catalog,terms);','const cacheKey=JSON.stringify'],['const rawDraft=x.kind','if(!tr.sourceConflict'],['async function renderPatch','async function recognizeRegion']]){
   const first=app.indexOf(a),last=app.indexOf(b,first);assert.ok(first>=0&&last>first);assert.match(app.slice(first,last),/readPrintedConflict\(/u);
  }
  assert.doesNotMatch(app,/conflict\?\{text:(?:u|x)\.text,.*untranslated:true/u);
- assert.match(app,/!a\.privateReviewedSlot&&!a\.publicTechnicalToken&&!a\.sourceConflict&&\$\('learning-collect'\)\.checked/u);
+ assert.match(app,/!a\.privateReviewedSlot&&!a\.publicTechnicalToken&&!a\.sourceConflict&&!a\.sourceFilenameFooter&&\$\('learning-collect'\)\.checked/u);
  assert.match(app,/let tr=guardDomainSenseDraft\(x\.text,rawDraft\)/u);
  assert.match(app,/!tr\.sourceConflict&&/u);
  assert.match(app,/!sourceConflictFor\(x\.source,job\.docConsumables,terms\)/u);

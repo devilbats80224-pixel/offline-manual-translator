@@ -128,3 +128,28 @@ test('only measured compound exponent is structural; bare label digits never dis
  const source='Use label cm2.',changed='使用標籤 cm3。',options={allowSentenceRetry:false,allowInstructionRetry:false};assert.equal(printedNumericInvariant(source,changed).exact,false);assert.ok(screenReading(source,changed).issues.includes('printed-numeric-order-screen'));assert.equal((await renderText(source,new Map(),()=>changed,options)).untranslated,true);
  assert.equal(printedNumericInvariant('Use 5 watts per square centimeter','使用 5 W/cm²').exact,true);assert.equal(printedNumericInvariant('Use 5 cm²','使用 5 cm³').exact,false);
 });
+
+test('standalone printed Page n of m retains original numeric order and never uses external inference or learning',async()=>{
+ const {verifySavedProcedure,verifyAutomaticRelation}=await import('../src/core.mjs');
+ let calls=0;const provider=()=>{calls++;throw Error('printed page label must not request a model');};
+ const options={allowSentenceRetry:false,allowInstructionRetry:false,documentScope:'fab:synthetic'};
+ for(const [source,expected] of [
+  ['Page 1 of 11','第 1 頁，共 11 頁'],['page 7 of 7','第 7 頁，共 7 頁'],
+  [' PAGE 02 OF 007 ','第 02 頁，共 007 頁'],['Page 9999 of 9999','第 9999 頁，共 9999 頁']
+ ]){
+  assert.equal(safeLabels(source),expected);
+  const r=await renderText(source,new Map(),provider,options);
+  assert.equal(r.text,expected);assert.equal(r.untranslated,undefined);assert.equal(!!r.verifiedProcedure,false);
+  assert.equal(printedNumericInvariant(source,expected).exact,true);assert.deepEqual(translationIssues(source,expected),[]);
+  assert.equal(screenReading(source,expected).state,'reading-screen-clear');
+  assert.equal(await verifySavedProcedure(source,expected,new Map(),options),false);
+  assert.equal(await verifyAutomaticRelation(source,expected,new Map(),options),false);
+ }
+ assert.equal(calls,0);
+ for(const source of ['Page 0 of 7','Page 9 of 7','Page 1 of 0','Page -1 of 7','Page +1 of 7','Page 1.5 of 7','Page 1 of 10000','Page 1e2 of 100','Page 1 of 7 V','Page 1 of 7 mm','See Page 1 of 7','Read Page 1 of 7 before use','Page 1 of 7: Clean valve','1. Page 1 of 7','Page 1 of 7 — REV A','Page 1 of 7\n','Page\n1 of 7','Page 1 of 7\0','https://example.test/Page1of7']){
+  if(source.startsWith('https://'))assert.notEqual(safeLabels(source),'第 1 頁，共 7 頁');
+  else assert.equal(safeLabels(source),null);
+ }
+ assert.equal(printedNumericInvariant('Page 1 of 7','共 7 頁，第 1 頁').exact,false);
+ assert.equal(printedNumericInvariant('Page 1 of 7','第 1 頁，共 8 頁').exact,false);
+});
