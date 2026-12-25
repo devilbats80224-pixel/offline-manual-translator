@@ -1,0 +1,68 @@
+// Bounded typesetting for one independently reviewed native member, not a
+// new translation or placement grant. Only break its exact target inside its
+// existing ordered physical line scopes; never redistribute across members.
+import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
+const number=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<16384;
+const han=/\p{Script=Han}/u,allowed=/^[\p{Script=Han}A-Za-z0-9 ()（）。，、；：®™.+/%°\-–—「」『』!?！？:,'"“”]$/u;
+const rectangle=q=>Array.isArray(q)&&q.length===4&&q.every(number)&&q[0]<q[2]&&q[1]<q[3];
+function atomBoundaries(text,spans){
+ const prohibited=new Set(),protect=(a,b)=>{for(let i=a+1;i<b;i++)prohibited.add(i);};
+ for(const s of spans)protect(s.start,s.end);
+ for(const [a,b] of printedEngineeringLiteralRanges(text))protect(a,b);
+ for(const m of text.matchAll(/[A-Za-z0-9][A-Za-z0-9._/%°-]*/gu))protect(m.index,m.index+m[0].length);
+ return i=>i===text.length||!prohibited.has(i)&&!/^\s$/u.test(text[i-1]??'')&&!/^\s$/u.test(text[i]??'');
+}
+// `measure` must return actual glyph metrics in points at the requested
+// size/style. The future worker uses its existing CJK canvas/font and glyph
+// availability check; this helper can be tested without creating pixels.
+export function fitMixedNativeMember({target,spans,scopes,placements,measure}={}){
+ try{
+  if(typeof target!=='string'||target.length<1||target.length>96||target.trim()!==target||!han.test(target)||Array.from(target).some(c=>c.length!==1||!allowed.test(c))||
+     !Array.isArray(spans)||!spans.length||spans.length>12||!Array.isArray(scopes)||scopes.length<1||scopes.length>3||!Array.isArray(placements)||placements.length!==scopes.length||typeof measure!=='function')return null;
+  if(spans.some((s,i)=>!Number.isSafeInteger(s?.start)||!Number.isSafeInteger(s?.end)||s.start<0||s.end>target.length||s.start>=s.end||i>0&&s.start<spans[i-1].end||s.bold!==true||s.italic!==false))return null;
+  if(scopes.some((q,i)=>!rectangle(q)||!placements[i]||![placements[i].x,placements[i].y,placements[i].size].every(number)||placements[i].size<8||placements[i].size>18||
+    placements[i].x!==q[0]||placements[i].y<q[1]||placements[i].y>q[3]||i>0&&(placements[i].y>=placements[i-1].y||q[3]>scopes[i-1][1])))return null;
+  const canBreak=atomBoundaries(target,spans),styleAt=i=>spans.some(s=>i>=s.start&&i<s.end),top=Math.min(...placements.map(p=>p.size),18);
+  // Match the existing native display floor and quarter-point progression;
+  // preserve the baseline, and use only its existing small inward inset.
+  for(let points=top;points>=8;points-=.25){
+   const cache=new Map(),glyphs=[];
+   for(let i=0;i<target.length;i++){
+    const c=target[i],bold=styleAt(i),key=String(bold)+c;
+    if(!cache.has(key)){
+     const m=measure(c,{bold,italic:false},points);
+     if(!m||![m.width,m.left,m.right,m.ascent,m.descent].every(number)||m.width<=0||m.width/points<.110||m.width/points>1.8)return null;
+     cache.set(key,{...m,advance:Math.round(m.width/points*1000)});
+    }
+    glyphs.push({text:c,bold,italic:false,...cache.get(key)});
+   }
+   const line=(a,b,j)=>{
+    if(b<=a||!han.test(target.slice(a,b)))return null;
+    const q=scopes[j],p=placements[j],x=p.x+.75,y=p.y;let cursor=x;
+    if(y-points*.2<q[1]||y+points*.9>q[3])return null;
+    const out=[];
+    for(const g of glyphs.slice(a,b)){
+     if(cursor-g.left<q[0]+.5||cursor+g.right>q[2]-.5||y+g.ascent>q[3]-.5||y-g.descent<q[1]+.5)return null;
+     out.push({text:g.text,bold:g.bold,italic:false,x:cursor,advance:g.advance});cursor+=g.advance*points/1000;
+    }
+    if(cursor>q[2]-.5)return null;
+    return {box:q.slice(),localized:target.slice(a,b),placement:{x,y,size:points},glyphs:out};
+   };
+   const visited=new Set();
+   const partition=(start,j)=>{
+    if(j===scopes.length)return start===target.length?[]:null;
+    const key=start+':'+j;if(visited.has(key))return null;visited.add(key);
+    const remaining=scopes.length-j-1;
+    for(let end=target.length-remaining;end>start;end--){
+     if(!canBreak(end)||(!remaining&&end!==target.length)||remaining&&end===target.length)continue;
+     const next=line(start,end,j);if(!next)continue;
+     const rest=partition(end,j+1);if(rest)return [next,...rest];
+    }
+    return null;
+   };
+   const lines=partition(0,0);
+   if(lines&&lines.map(r=>r.localized).join('')===target)return {lines,size:points,sourceOnly:true,paintAuthority:false};
+  }
+  return null;
+ }catch{return null;}
+}
