@@ -1,3 +1,4 @@
+import {nativeLineSourceProjection,recordNativeItemOwnership} from './native-item-ownership.mjs';
 import {recordNativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows} from './pdf-interleaved-bom.mjs';
 import {mayHaveInterleavedSupplyReads,recoverInterleavedSupplyReads} from './pdf-interleaved-supply-rows.mjs';
@@ -7,28 +8,17 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
  if(!pg||!raw?.items||!view||!Number.isSafeInteger(p))return null;
  const rotatedPage=(pg.rotate??0)!==0;
  const unsupportedRun=k=>rotatedPage||Math.abs(k.transform[1])>0.2||k.transform[0]<0;
-      const units=[];
+      const units=[],lineBindings=new Map();
+      const rawIndices=new Map();
+      for(const [i,item] of raw.items.entries())rawIndices.set(item,rawIndices.has(item)?null:i);
       let line=[];
       function flush(){
         if(!line.length)return;
-        const start=line[0], end=line.at(-1);
-        let str=start.str;
-        for(let i=1;i<line.length;i++){
-          const a=line[i];
-          const prev=line[i-1];
-          // Adjacent PDF runs can split a word into a large initial and small caps.
-          const gap=a.transform[4]-prev.transform[4]-prev.width;
-          const exponent=pdfRaisedUnitExponentText(prev,a);
-          if(exponent){str+=exponent;continue;}
-          if(str&&!/^[®™℠]/u.test(a.str.trim())&&!/\s$/u.test(str)&&!/^\s/u.test(a.str)&&gap>Math.min(.72,Math.max(.20,prev.height*.075)))str+=' ';
-          str+=a.str;
-        }
-        const t=str.trim(), h=Math.max(...line.map(k=>Math.hypot(k.transform[2],k.transform[3])+Math.max(0,k.transform[5]-start.transform[5])),1);
+        const physical=nativeLineSourceProjection(line),t=physical.text,start=line[0];
         if((latin(t)||isPdfFigureTail(t))&&t.length&&start.dir!=='rtl') {
           const noOverlay=line.some(unsupportedRun);
-          const endpos=Math.max(...line.map(k=>k.transform[4]+k.width));
-          const firstpos=Math.min(...line.map(k=>k.transform[4]));
-          units.push({text:t,orig:t,x:firstpos,y:start.transform[5],w:Math.max(endpos-firstpos,1),h,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}});
+          const unit={...physical,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}};
+          units.push(unit);lineBindings.set(unit,line.map(k=>rawIndices.get(k)));
         }
         line=[];
       }
@@ -93,5 +83,6 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       }
       const section={label:'PDF 第 '+p+' 頁',p,view,units:paragraph};
       recordNativeRaisedDegreeGroups(raw,section);
+      recordNativeItemOwnership(raw,section,lineBindings);
       return {section,operatorList};
 }

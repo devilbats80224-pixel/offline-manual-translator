@@ -1,3 +1,5 @@
+import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+import {nativeSemanticGroupsForPage,screenNativeSemanticGroup} from './source-semantic-group.mjs';
 import {nativeRaisedDegreeGroupsForDocument} from './native-raised-degree-groups.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
@@ -85,14 +87,28 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
  const nativePageLines=exactShape?units.map(u=>u.text):null;
  const sourceGroups=exactShape&&doc.renderComparison?nativeRaisedDegreeGroupsForDocument(doc,pageIndex):[];
  const groupByOrdinal=new Map(sourceGroups.flatMap(g=>g.memberOrdinals.map(i=>[i,g])));
+ const semanticGroups=exactShape&&doc.renderComparison?nativeSemanticGroupsForPage(doc,pageIndex):[];
+ const itemOwnership=exactShape&&doc.renderComparison?nativeItemOwnershipForDocument(doc,native.p):null;
+ const semanticByOrdinal=new Map(semanticGroups.flatMap(g=>g.members.filter(m=>m.page===native.p).map(m=>[m.ordinal,g])));
  const rows=Array.from({length:units.length},(_,ordinal)=>{
   const u=exactShape?units[ordinal]:null;
   const bound=exactShape&&u&&section?.lines?.[ordinal]===u.text;
   const target=bound?section.result?.[ordinal]:null;
   const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines,documentDigest:doc.fileDigest,sourcePage:native.p??pageIndex+1,sourceOrdinal:ordinal,nativePageUnits:doc.renderComparison?units:null,nativePageRotation:doc.renderComparison?native.view?.rotation:null,nativePageView:doc.renderComparison?native.view:null}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
   const group=groupByOrdinal.get(ordinal);
+  const semantic=semanticByOrdinal.get(ordinal);
+  const itemReceipt=itemOwnership?.rows[ordinal];
+  // Only a physically single result row may supply its own complete draft.
+  // Separate native rows/cross-page candidates remain explicit pending work
+  // until a separately owned whole group reading exists; never join targets.
+  const groupReading=semantic?.role==='native-multiline-unit'&&semantic.sourceProvenance==='native-item-bound'&&bound&&r.state==='reading-screen-clear'&&
+   screenNativeSemanticGroup(semantic,doc,{text:target,untranslated:!!section.unresolved?.[ordinal]},
+    {maintenance,current:()=>native.units===units&&units[ordinal]===u&&section.lines[ordinal]===u.text&&section.result[ordinal]===target&&!section.unresolved?.[ordinal]});
+
   return {edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal,state:r.state,issues:r.issues,
    ...(group?{sourceGroupRole:group.role,sourceGroupMemberOrdinals:group.memberOrdinals,sourceGroupReading:'whole-reading-not-proved'}:{}),
+   ...(itemReceipt?{nativeSourceItems:itemReceipt}:{}),
+   ...(semantic?{sourceSemanticGroupRole:semantic.role,sourceSemanticGroupMembers:semantic.members,sourceSemanticGroupProvenance:semantic.sourceProvenance,sourceSemanticGroupReading:groupReading?.reading??'whole-reading-not-proved'}:{}),
    placement:!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
  });
  // Extra result rows must be explicit unknown, not invisible.
@@ -100,7 +116,7 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
  for(let n=0;n<foreignRows;n++)rows.push({edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal:units.length+n,state:'foreign-output-row',issues:[],placement:'not-assessed'});
  const counts={};for(const r of rows)counts[r.state]=(counts[r.state]??0)+1;
  const nativeGroupReview=sourceGroups.filter(g=>g.memberOrdinals.every(i=>rows[i]?.sourceGroupRole===g.role)).length;
- return {rows,counts,nativeGroupReview,placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
+ return {rows,counts,nativeGroupReview,...(itemOwnership?{nativeItemScope:{itemCount:itemOwnership.itemCount,boundItemCount:itemOwnership.boundItemCount,unboundItemCount:itemOwnership.unboundItemCount,sourceAcceptance:'unknown',visualOwnership:'unknown'}}:{}),placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
 }
 // Fresh OCR observation is in-memory only; a deserialized section cannot
 // assert source ownership, and changing any source/target row invalidates it.
