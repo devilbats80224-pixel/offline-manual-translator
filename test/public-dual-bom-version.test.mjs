@@ -10,7 +10,7 @@ test('every compact BOM transitive source changes the actual native worker versi
  const first=packager.indexOf('const nativeWorkerFiles='),last=packager.indexOf('const nativePdfWorker=',first);
  assert.ok(first>=0&&last>first);
  const dependencies=['src/public-dual-bom-descriptor.mjs','src/public-dual-bom-worker-proof.mjs',
-  'src/reconstructed-bom-omission-budget.mjs','src/public-reconstructed-body-reading.mjs','src/public-reconstructed-body-catalog.json'];
+  'src/reconstructed-bom-omission-budget.mjs','src/public-reconstructed-body-reading.mjs','src/public-reconstructed-body-catalog.json','src/vendor-catalog-terms.mjs'];
  async function version(opaque,modified){
   const source='(async()=>{'+packager.slice(first,last)+'return nativeWorkerVersion;})()';
   return runInNewContext(source,{nativeWorkerBuild:true,nativeOpaqueReview:opaque,createHash,

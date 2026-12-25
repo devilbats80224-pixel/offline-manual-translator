@@ -1,4 +1,5 @@
 import {hasExactNativeBomLane} from './public-native-bom-lane-admission.mjs';
+import {reconstructedReadingRoles,verifyReconstructedPrimaryRows,verifyReconstructedSupplementalRows,collectReconstructedExportSections} from './public-reconstructed-reading-roles.mjs';
 import {fo17CompactScopes,fo17CompactText,fo17CompactProtectedBand} from '../src/public-fo17-compact-descriptor.mjs';
 // Real current candidate package against fixed publicly obtainable PDFs.
 // No owner files, no source/target snippets written to logs or artifacts.
@@ -16,7 +17,6 @@ import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 import pack from '../src/public-technical-phrase-pack.json' with {type:'json'};
 import reconstructedPack from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
-import {escapeHTML} from '../src/core.mjs';
 import {publicImageReadingCatalog,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {readWorkspace} from '../src/workspace.mjs';
 import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
@@ -36,6 +36,8 @@ need(st.isFile()&&!st.isSymbolicLink()&&await realpath(fixture)===fixture&&input
 const isTelComposite=row.sha256===telCompositeEdition, telCanonical=isTelComposite?reconstructedPack.find(r=>r.edition===row.sha256&&r.page===1)?.members.find(r=>r.index===13):null;
 need(!isTelComposite||telCanonical?.targetSHA==='1d0c3387573b099eea7b9d894b9a868efbf22c52df37ff4bc73b5cffc913586c','exact TEL composite reading');
 const groups=isRaster||isReconstructed||isBom?[]:pack.filter(g=>g.edition===row.sha256);const imageClaims=isReconstructed||isBom?[]:[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===row.sha256),reconstructed=isReconstructed?reconstructedPack.filter(g=>g.edition===row.sha256):[];need(isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17}):isReconstructed?reconstructed.length===2:isRaster?imageClaims.length>0:groups.length,'expected public technical groups');
+const reconstructedRoles=reconstructedReadingRoles(reconstructed);
+if(isReconstructed)need(reconstructedRoles.members===10&&reconstructedRoles.primary.length===1&&reconstructedRoles.primary[0].page===5&&reconstructedRoles.primary[0].index===4&&reconstructedRoles.supplemental.length===1&&reconstructedRoles.supplemental[0].page===1&&reconstructedRoles.supplemental[0].members.length===9,'Foam10 exact reconstructed roles');
 const htmlPath=path.resolve('dist/維修手冊_離線翻譯.html'),html=await readFile(htmlPath),manifest=await readFile('dist/SHA256SUMS','utf8'),assetSha=manifest.split('\n').find(x=>x.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0];
 need(assetSha===H(html),'actual package digest');
 const sop=isSop?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
@@ -102,7 +104,7 @@ async function waitForExactReading(view){
 function readingNeed(ok,detail){if(!ok){firstReadingFailure??=detail;throw Error(detail.case);}}
 async function verifyBody(view){
  const body=await pagePairs(view,'#results');readingNeed(Object.keys(body).length===row.pages,{case:'body-page-count',expected:row.pages,actual:Object.keys(body).length});
- let matched=0;if(isTelComposite){
+ let matched=verifyReconstructedPrimaryRows(reconstructedRoles,body);if(isTelComposite){
    const p=body[1];readingNeed(p?.source.length===p?.target.length&&H(p.source[13]??'')===telCanonical.sourceSHA&&H(p.target[13]??'')===telCanonical.targetSHA,
     {case:'tel-composite-canonical-source-target',page:1,index:13,expectedSourceSHA:telCanonical.sourceSHA,actualSourceSHA:H(p?.source?.[13]??''),expectedTargetSHA:telCanonical.targetSHA,actualTargetSHA:H(p?.target?.[13]??'')});matched++;
   }for(const group of groups){const p=body[group.page];readingNeed(p&&p.source.length===p.target.length,{case:'body-pair-count',page:group.page,expected:p?.source.length??null,actual:p?.target.length??null});
@@ -139,30 +141,31 @@ async function verifyImage(view){
 async function verifyReconstructed(view){
  if(!isReconstructed)return 0;
  const area=view.locator('#results > section aside[data-reconstructed-body-reading=true]');
- await area.nth(reconstructed.length-1).waitFor({timeout:30000});
- need(await area.count()===reconstructed.length,'exact source-only card count');
- let count=0;
- for(const g of reconstructed){
-  const card=area.filter({hasText:'PDF 第 '+g.page+' 頁 · 核對來源閱讀（原圖未覆蓋）'});
-  need(await card.count()===1,'exact source-only page card');
-  const source=(await card.locator('[data-reconstructed-source=true]').textContent()).split('\n'),target=(await card.locator('[data-reconstructed-translation=true]').textContent()).split('\n');
-  need(source.length===g.members.length&&target.length===g.members.length,'source-only reconstructed group incomplete');
-  for(const [i,r] of g.members.entries()){
-   need(H(source[i])===r.sourceSHA&&H(target[i])===r.targetSHA,'exact source-only reading mismatch');count++;
-  }
-  need(await card.locator('.memory-review').count()===0,'source-only card must not offer learning');
- }
- // Both supplemental panes obey the existing single-side reading controls,
- // while ordinary body-pair hashes above still address the native pre rows.
+ await area.nth(reconstructedRoles.supplemental.length-1).waitFor({timeout:30000});
+ const cards=await area.evaluateAll(xs=>xs.map(x=>({
+  page:Number(x.querySelector('h4')?.textContent?.match(/^PDF 第 (\d+) 頁 · 核對來源閱讀（原圖未覆蓋）$/u)?.[1]),
+  source:(x.querySelector('[data-reconstructed-source=true]')?.textContent??'').split('\n'),
+  target:(x.querySelector('[data-reconstructed-translation=true]')?.textContent??'').split('\n')
+ })));
+ const count=verifyReconstructedSupplementalRows(reconstructedRoles,cards);
+ for(const card of await area.all())need(await card.locator('.memory-review').count()===0,'source-only card must not offer learning');
+ // Both supplemental and committed primary panes obey the existing
+ // single-side reading controls. The primary row has no added paint authority.
  for(const side of ['translation','source','translation']){
   await view.locator('#view-'+side).click({timeout:15000});
+  const other=side==='translation'?'source':'translation';
   for(const card of await area.all()){
    need(await card.locator('[data-reconstructed-'+side+'=true]').isVisible(),'selected reconstructed reading side not visible');
-   const other=side==='translation'?'source':'translation';
    need(!await card.locator('[data-reconstructed-'+other+'=true]').isVisible(),'unselected reconstructed reading side still visible');
   }
+  for(const r of reconstructedRoles.primary){
+   const primary=view.locator('#results > section').filter({has:view.getByRole('heading',{level:3,name:'PDF 第 '+r.page+' 頁',exact:true})});
+   need(await primary.count()===1,'exact primary page card');
+   need(await primary.locator(':scope > pre[data-side='+side+']').isVisible()&&!await primary.locator(':scope > pre[data-side='+other+']').isVisible(),'primary reading side visibility');
+  }
  }
- return count;
+ need(verifyReconstructedPrimaryRows(reconstructedRoles,await pagePairs(view,'#results'))===reconstructedRoles.primary.length,'primary reading retained');
+ return count+reconstructedRoles.primary.length;
 }
 async function verifyReconstructedDownload(page,view){
  if(!isReconstructed)return;
@@ -171,10 +174,18 @@ async function verifyReconstructedDownload(page,view){
  const reading=view.locator('#reading');
  need(await reading.isVisible()&&await reading.isEnabled(),'reading download control not visible/enabled after actual disclosure');
  const html=(await downloaded(page,view,'#reading')).toString('utf8');
- for(const g of reconstructed){
-  need(html.includes('PDF 第 '+g.page+' 頁 · 核對來源閱讀（原圖未覆蓋）'),'reading download label missing');
-  for(const r of g.members)need(html.includes(escapeHTML(r.target)),'reading download target missing');
- }
+ const exportSections=await view.evaluate(markup=>{
+  const d=new DOMParser().parseFromString(markup,'text/html');
+  return [...d.querySelectorAll('section')].map(s=>({
+   label:s.querySelector('h2')?.textContent??'',
+   source:(s.querySelector(':scope > details > pre')?.textContent??'').split('\n'),
+   target:(s.querySelector(':scope > pre')?.textContent??'').split('\n')
+  }));
+ },html);
+ const exported=collectReconstructedExportSections(exportSections);
+ need(Object.keys(exported.body).length===row.pages,'reading download body page count');
+ const primary=verifyReconstructedPrimaryRows(reconstructedRoles,exported.body),supplemental=verifyReconstructedSupplementalRows(reconstructedRoles,exported.cards);
+ need(primary+supplemental===reconstructedRoles.members,'reading download exact role coverage');
 }
 async function openWorkspaceTools(view){
  const more=view.locator('#result-more');

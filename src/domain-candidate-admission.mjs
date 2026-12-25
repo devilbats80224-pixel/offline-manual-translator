@@ -1,4 +1,4 @@
-import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
+import {unrelatedDomainSenseIssues,knownPrintedEquipmentModel,approvedLithiusCatalogDescription} from './domain-source-sense.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 // Restrict the *candidate index* for reviewed ambiguous equipment/brand
 // families. These are positive source-to-sense bindings, not a blacklist
@@ -85,7 +85,7 @@ export function admitsDomainSentence(source,translation){
  if(/\bchamber\s+process[- ]+gases\b/iu.test(source)&&!/(?:製程|製程用)[^。；]{0,8}氣體/u.test(translation))return false;
  return true;
 }
-export const excludedDomainCandidateKey=key=>typeof key==='string'&&/^(?:traction tools?|towing tools?|pulling tools?|university|universities|chamber process|lock chamber|seal chamber|deep etch|wafer die)$/u.test(normalize(key));
+export const excludedDomainCandidateKey=key=>typeof key==='string'&&/^(?:traction tools?|towing tools?|pulling tools?|university|universities|chamber process|lock chamber|seal chamber|deep etch|wafer die|tel lithius cleantrack)$/u.test(normalize(key));
 export function admittedDomainCandidate(key,value){
  const term=normalize(key);
  const atom=approvedEtchEquipmentTerm(term)??approvedBrandTerm(term)??approvedMechanicalTerm(term);
@@ -95,7 +95,11 @@ export function admittedDomainCandidate(key,value){
  // domain index, even if an imported glossary includes them. A literal
  // source phrase remains readable by the ordinary draft path.
  if(excludedDomainCandidateKey(term))return null;
- if(unrelatedDomainSenseIssues(term,value).length)return null;
+ // A glossary descriptor is not a sentence translation. Only the exact
+ // existing official catalogue pair may carry its prior bilingual label.
+ const catalogDescription=approvedLithiusCatalogDescription(key);
+ if(catalogDescription)return value===catalogDescription?value:null;
+ if(unrelatedDomainSenseIssues(key,value).length)return null;
  if(!equipment.test(term)&&!brand.test(term))return value;
  // For a combined alias, the approved pair must match exactly; do not
  // silently assign a longer phrase a translation which loses its modifier.
@@ -154,7 +158,7 @@ const sharedExactSense=new Map([['wafer','晶圓'],['wafers','晶圓'],['mirawip
 export function guardDomainSenseDraft(source,draft){
  const issue=unrelatedDomainSenseIssues(source,draft?.text)[0];
  if(!issue)return draft;
- const fixed=approvedEtchEquipmentTerm(source.trim())??approvedBrandTerm(source.trim())??approvedMechanicalTerm(source.trim())??sharedExactSense.get(normalize(source));
+ const fixed=(knownPrintedEquipmentModel(source)?source:null)??approvedEtchEquipmentTerm(source.trim())??approvedBrandTerm(source.trim())??approvedMechanicalTerm(source.trim())??sharedExactSense.get(normalize(source));
  const {privateReviewedSlot,publicTechnicalToken,pageBoundRecovery,...ordinary}=draft;
  return {...ordinary,text:fixed??source,review:true,verifiedProcedure:false,untranslated:fixed===undefined||fixed===null,issue};
 }

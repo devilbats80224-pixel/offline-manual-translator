@@ -12,7 +12,9 @@ function nativeLineMatrix(fn,args,ops,index,upright=false){
    const raw=args[i]?.[0];if(raw?.length!==6||!Array.from(raw).every(Number.isFinite))return null;
    matrix=Array.from(raw);fresh=true;
   }else if(Number.isInteger(ops.moveText)&&fn[i]===ops.moveText||
-           upright&&Number.isInteger(ops.setLeadingMoveText)&&fn[i]===ops.setLeadingMoveText||
+           // TD uses the text-line matrix just like Td. Rotated proof only
+           // admits the observed immediate reset before its exact glyph op.
+           (upright||i===index-1)&&Number.isInteger(ops.setLeadingMoveText)&&fn[i]===ops.setLeadingMoveText||
            upright&&Number.isInteger(ops.nextLine)&&fn[i]===ops.nextLine){
    const nextLine=upright&&fn[i]===ops.nextLine;
    const raw=nextLine?(leading===null?null:[0,-leading]):args[i];
@@ -69,6 +71,9 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
  if(![xv,yv,xw,yw,x,y,width].every(Number.isFinite)||xv<=0||yw>=0||Math.abs(yv)>.01||Math.abs(xw)>.01)return null;
  const {fnArray:fn,argsArray:args}=list, indices=[];
  const resets=new Set([ops.setTextMatrix,ops.moveText].filter(Number.isInteger));
+ // The new TD dialect proves a single complete showText only. The grouped
+ // fallback must retain its preexisting Tm/Td reset boundary.
+ const singleReset=n=>resets.has(fn[n])||Number.isInteger(ops.setLeadingMoveText)&&fn[n]===ops.setLeadingMoveText;
  const nextAllowed=new Set([ops.endText,ops.moveText,ops.setFont,ops.setCharSpacing,ops.setWordSpacing,
   ...(upright?[ops.setLeading,ops.nextLine,ops.setLeadingMoveText,ops.setFillRGBColor,ops.setStrokeRGBColor]:[ops.setFlatness])].filter(Number.isInteger));
  const validNext=n=>nextAllowed.has(fn[n])&&(fn[n]!==ops.setFlatness||Array.isArray(args[n])&&args[n].length===1&&Number.isFinite(args[n][0])&&args[n][0]>=0&&args[n][0]<=100);
@@ -78,7 +83,7 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
   const legacy=fn[n-1]===ops.setTextMatrix&&fn[n+1]===ops.endText;
   const exact=raw=>raw?.length===6&&transform.every((v,i)=>Math.abs(v-raw[i])<.05);
   const legacyMatch=legacy&&exact(args[n-1]?.[0]);
-  const state=!legacyMatch&&(upright||resets.has(fn[n-1]))&&validNext(n+1)?nativeLineMatrix(fn,args,ops,n,upright):null;
+  const state=!legacyMatch&&(upright||singleReset(n-1))&&validNext(n+1)?nativeLineMatrix(fn,args,ops,n,upright):null;
   const scaled=state?.fontSize?state.matrix.map((v,i)=>i<4?v*state.fontSize:v):null;
   const matched=legacyMatch||exact(state?.matrix)||exact(scaled);
   indices.push({n,matched,legacy:legacyMatch});

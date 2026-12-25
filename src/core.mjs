@@ -1,4 +1,5 @@
 import {printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol} from './printed-literal-policy.mjs';
+import {equipmentModelSpans} from './domain-source-sense.mjs';
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {domainCandidateIndex,guardDomainSenseDraft,approvedMechanicalTerm,withReviewedMechanicalTerms,admitsDomainSentence} from './domain-candidate-admission.mjs';
@@ -64,10 +65,12 @@ export function tokens(text, terms) {
   const workpiece='(?:wafer|reticle|photo\\s*mask|mask|cassette|FOUP|SMIF\\s+box)(?:s|es)?';
   const action='(?<workpieceAction>load|unload)(?=\\s+(?:(?:the|a|an|this|that|any|all)\\s+)?'+workpiece+'\\b)';
   const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[action,...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
-  return [...text.matchAll(rx)].map(m=>({
+  const models=equipmentModelSpans(text);
+  const ordinary=[...text.matchAll(rx)].filter(m=>!models.some(x=>x.start<m.index+m[0].length&&x.end>m.index)).map(m=>({
     start:m.index,end:m.index+m[0].length,old:m[0],
     value:m.groups.workpieceAction?(m[0].toLowerCase()==='load'?'裝載':'卸載')+'（'+m[0]+'）':formatTerm(m[0],terms)
   }));
+  return [...models,...ordinary].sort((a,b)=>a.start-b.start);
 }
 export function protect(text, terms) {
   const spans = tokens(text,terms); let i=0,v='',seq=[];
@@ -383,6 +386,9 @@ function rpsWipeFigure(source,body,lines){
 }
 
 export async function renderText(source,terms,call,options={}){
+ // Exact printed equipment identity is not a translated sentence or an
+ // automatically reusable relation, even if a historical draft says otherwise.
+ if(printedSafeLabelRole(source)==='known-equipment-model')return {text:source,caution:false,review:false};
  const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options);
  if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
  const result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));

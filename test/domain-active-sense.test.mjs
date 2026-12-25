@@ -110,3 +110,138 @@ test('actual selected-region source route uses the same guarded core and marks u
  assert.match(app,/if\(!sense.issue&&\(relation!==null\|\|foreignHome\)\)revisedUnresolved/);
  assert.match(app,/let a=guardDomainSenseDraft\(u\.text,text===draft.text/);
 });
+
+test('official TEL LITHIUS CLEANTRACK identity is literal only, not a wrong chemical or generic procedure',async()=>{
+ const source='TEL LITHIUS CLEANTRACK',bad='TEL 利硫磷清潔軌道',issue='printed-equipment-model-identity',scope='fab:document-'+'a'.repeat(64);
+ const {safeLabels,verifyAutomaticRelation}=await import('../src/core.mjs'),{printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs'),{screenReading}=await import('../src/upload-coverage.mjs');
+ assert.equal(safeLabels(source),source);assert.deepEqual(printedLiteralPolicy(source),{role:'known-equipment-model',preserve:true,approved:true});
+ assert.equal(screenReading(source,source).state,'exact-printed-literal');
+ assert.deepEqual(translationIssues(source,bad),[issue]);assert.equal(screenReading(source,bad).state,'quality-screen');
+ assert.equal(admitsDomainSentence(source,bad),false);assert.equal(approvedBackupDraft(source,bad),null);assert.equal(admittedDomainCandidate(source,bad),null);
+ const terms=new Map([...parseGlossary(defaultTerms('fab')),['tel lithius cleantrack',bad],['lithius','利硫磷'],['cleantrack','清潔軌道']]);
+ const approved=domainCandidateIndex(terms);
+ for(const k of ['tel lithius cleantrack','lithius','cleantrack'])assert.equal(approved.has(k),false);
+ assert.equal(terms.get('tel lithius cleantrack'),bad);
+ let called=0;const fresh=await renderText(source,terms,()=>{called++;return bad;},{maintenanceContext:true});
+ assert.equal(fresh.text,source);assert.equal(called,0);assert.equal(fresh.review,false);assert.notEqual(fresh.verifiedProcedure,true);
+ assert.equal(await verifyAutomaticRelation(source,source,terms,{documentScope:scope}),false);
+ const restored=guardDomainSenseDraft(source,{text:bad,verifiedProcedure:true,privateReviewedSlot:true,pageBoundRecovery:true});
+ assert.equal(restored.text,source);assert.equal(restored.untranslated,false);assert.equal(restored.verifiedProcedure,false);assert.equal(restored.privateReviewedSlot,undefined);assert.equal(restored.issue,issue);
+ const item={scope,source:'Inspect the TEL LITHIUS CLEANTRACK before maintenance.',translation:'保養前檢查 TEL 利硫磷清潔軌道。'},raw=JSON.stringify({schema:'paperflow-corrections-v1',items:[item]});
+ assert.throws(()=>readCorrections(raw));const archived=readCorrections(raw,{contextual:'trusted-local'});assert.equal(archived.length,1);
+ assert.equal(findScopedCorrection(archived,scope,item.source),null);assert.throws(()=>rememberCorrection(archived,item));assert.equal(archived[0].translation,item.translation);
+ for(const text of ['TEL LITHIUS CLEANTRACK inspection','Inspect the TEL LITHIUS CLEANTRACK.', 'TEL LITHIUS CLEANTRACK PM','TEL LITHIUS CLEANTRACK2','LITHIUS CLEANTRACK','UNKNOWN MODEL'])assert.equal(printedLiteralPolicy(text).approved,false);
+ const prose='The TEL LITHIUS CLEANTRACK is idle.',good='TEL LITHIUS CLEANTRACK 處於閒置狀態。';
+ assert.equal(screenReading(prose,prose).state,'unchanged-needs-role-review');assert.equal(screenReading(prose,good).state,'reading-screen-clear');
+ for(const wrong of ['TEL 利硫磷清潔軌道處於閒置狀態。','TEL LITHIUS CLEAN TRACK 處於閒置狀態。','TEL LITHIUS CLEANTRACK TEL LITHIUS CLEANTRACK 處於閒置狀態。','設備處於閒置狀態。']){
+  assert.ok(translationIssues(prose,wrong).includes(issue));assert.equal(admitsDomainSentence(prose,wrong),false);
+  const result=guardDomainSenseDraft(prose,{text:wrong,verifiedProcedure:true});assert.equal(result.text,prose);assert.equal(result.untranslated,true);assert.equal(result.verifiedProcedure,false);
+ }
+ called=0;const rendered=await renderText(prose,new Map(),()=>{called++;return good;},{allowSentenceRetry:false,allowInstructionRetry:false});
+ assert.ok(called>0);assert.equal(rendered.text,good);assert.notEqual(rendered.untranslated,true);
+});
+
+test('Lithius and CLEANTRACK model context survives normalized term, active correction and token retrieval',async()=>{
+ const issue='printed-equipment-model-identity',scope='fab:document-'+'a'.repeat(64);
+ const {screenReading}=await import('../src/upload-coverage.mjs');
+ for(const [source,bad] of [
+  ['lithius inspection','利硫磷檢查'],
+  ['cleantrack inspection','清潔軌道檢查'],
+  ['tel lithius cleantrack inspection','設備檢查'],
+  ['Lithius model is idle.','設備型號處於閒置狀態。'],
+  ['CLEANTRACK model is idle.','設備型號處於閒置狀態。'],
+  ['Lithius tools are idle.','設備處於閒置狀態。'],
+
+  ['Inspect the Lithius before maintenance.','保養前檢查利硫磷。'],
+  ['Inspect the CLEANTRACK before maintenance.','保養前檢查清潔軌道。'],
+  ['Inspect TEL Lithius Cleantrack before maintenance.','保養前檢查設備。'],
+  ['Inspect TEL Lithius Cleantrack before maintenance.','保養前檢查 TEL LITHIUS CLEANTRACK。'],
+  ['Inspect TEL Lithius Cleantrack before maintenance.','保養前檢查 TEL Lithius Cleantrack TEL Lithius Cleantrack。'],
+ ]){
+  assert.ok(translationIssues(source,bad).includes(issue));assert.equal(admitsDomainSentence(source,bad),false);assert.equal(screenReading(source,bad).state,'quality-screen');
+  const map=new Map([[source.toLowerCase(),bad]]);assert.equal(domainCandidateIndex(map).size,0);assert.equal(admittedDomainCandidate(source,bad),null);
+  const spans=tokens(source,map);assert.ok(spans.length>0);assert.ok(spans.every(x=>x.value===x.old),'only exact source identity survives, not contaminated glossary token');
+  const draft=guardDomainSenseDraft(source,{text:bad,verifiedProcedure:true});assert.equal(draft.text,source);assert.equal(draft.untranslated,true);
+  if(source.match(/[A-Za-z]+/gu).length>=4){
+   const entry={scope,source,translation:bad},raw=JSON.stringify({schema:'paperflow-corrections-v1',items:[entry]});
+   assert.throws(()=>readCorrections(raw));const saved=readCorrections(raw,{contextual:'trusted-local'});
+   assert.equal(saved.length,1);assert.equal(findScopedCorrection(saved,scope,source),null);assert.throws(()=>rememberCorrection(saved,entry));
+  }
+ }
+ for(const [source,good] of [
+  ['Inspect the Lithius before maintenance.','保養前檢查 Lithius。'],
+  ['Lithius model is idle.','Lithius 型號處於閒置狀態。'],
+  ['CLEANTRACK model is idle.','CLEANTRACK 型號處於閒置狀態。'],
+  ['Lithius tools are idle.','Lithius 設備處於閒置狀態。'],
+
+  ['Inspect the CLEANTRACK before maintenance.','保養前檢查 CLEANTRACK。'],
+  ['Inspect TEL Lithius Cleantrack before maintenance.','保養前檢查 TEL Lithius Cleantrack。'],
+  ['Inspect CLEANTRACK and clean the track.','檢查 CLEANTRACK 並清潔軌道。'],
+  ['Clean the track before maintenance.','保養前清潔軌道。'],
+  ['Inspect the chemical before maintenance.','保養前檢查化學品。'],
+ ]){
+  assert.deepEqual(translationIssues(source,good),[]);assert.equal(admitsDomainSentence(source,good),true);assert.equal(screenReading(source,good).state,'reading-screen-clear');
+  const stored=rememberCorrection([],{scope,source,translation:good});assert.equal(findScopedCorrection(stored,scope,source),good);
+ }
+ // Standard singular/plural role nouns are closed words, not a substring
+ // guess or a blanket exemption for a partial name.
+ for(const role of ['model','models','machine','machines','tool','tools','coater','coaters','developer','developers','chamber','chambers','module','modules']){
+  const source='Lithius '+role+' remains idle.',wrong='設備處於閒置狀態。',good='Lithius 設備處於閒置狀態。';
+  assert.ok(translationIssues(source,wrong).includes(issue));assert.equal(admitsDomainSentence(source,wrong),false);
+  assert.equal(admittedDomainCandidate(source,wrong),null);assert.deepEqual(tokens(source,new Map([[source.toLowerCase(),wrong]])).map(t=>t.value),['Lithius']);
+  assert.equal(admitsDomainSentence(source,good),true);
+ }
+ assert.ok(translationIssues('Inspect CLEANTRACK and clean the track.','檢查清潔軌道（CLEANTRACK）並清潔軌道。').includes(issue));
+ assert.equal(tokens('Read https://example.test/Lithius before maintenance.',new Map()).length,0);
+ assert.equal(tokens('Inspect TEL Lithius Cleantrack before maintenance.',new Map([['tel lithius cleantrack inspection','設備檢查']]))[0].value,'TEL Lithius Cleantrack');
+});
+
+test('prior exact official LITHIUS Pro Z catalogue entity outranks a partial model token',()=>{
+ const issue='printed-equipment-model-identity',terms=parseGlossary(defaultTerms('fab'));
+ for(const name of ['LITHIUS Pro™ Z','LITHIUS Pro Z','Lithius Pro™ Z']){
+  const source='Inspect the '+name+' before maintenance.',value='塗布顯影設備（'+name+'）',correct='保養前檢查 '+value+'。';
+  assert.deepEqual(tokens(source,terms).filter(x=>x.old.toLowerCase().startsWith('lithius')).map(x=>[x.old,x.value]),[[name,value]]);
+  assert.equal(admittedDomainCandidate(name,'塗布顯影設備'),'塗布顯影設備');
+  assert.equal(admittedDomainCandidate(name,'利硫磷'),null);
+  assert.deepEqual(translationIssues(source,correct),[]);
+  assert.equal(admitsDomainSentence(source,correct),true);
+  const contaminated=new Map([[name.toLowerCase(),'利硫磷']]);
+  assert.equal(domainCandidateIndex(contaminated).size,0);
+  assert.deepEqual(tokens(source,contaminated).filter(x=>x.old.toLowerCase().startsWith('lithius')).map(x=>[x.old,x.value]),[[name,value]]);
+  for(const bad of ['保養前檢查塗布顯影設備。','保養前檢查 LITHIUS。','保養前檢查 '+name.replace(/Z$/u,'V')+'。','保養前檢查 '+name+' '+name+'。']){
+   assert.ok(translationIssues(source,bad).includes(issue));assert.equal(admitsDomainSentence(source,bad),false);
+  }
+ }
+});
+
+test('attached unknown model variants remain whole opaque unresolved identities, never catalogue prefixes or active memory',async()=>{
+ const issue='printed-equipment-model-identity',terms=parseGlossary(defaultTerms('fab')),scope='fab:document-'+'a'.repeat(64);
+ const {equipmentModelSpans}=await import('../src/domain-source-sense.mjs');
+ const {printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs');
+ for(const name of ['LITHIUS Pro Z-300','LITHIUS Pro Z_300','LITHIUS Pro Z/300','LITHIUS Pro Z.300','LITHIUS Pro Z300','LITHIUS Pro Z™','LITHIUS Pro Z®','ABC-LITHIUS Pro Z','ABC_LITHIUS Pro Z','ABC/LITHIUS Pro Z','ABC™LITHIUS Pro Z','LITHIUS Pro Z Z','LITHIUS Pro Z Pro Z','TEL LITHIUS CLEANTRACK Pro Z']){
+  const source='Inspect '+name+' before maintenance.',good='保養前檢查 '+name+'。';
+  assert.equal(printedLiteralPolicy(name).approved,false);
+  assert.deepEqual(equipmentModelSpans(name).map(x=>[x.old,x.value]),[[name,name]]);
+  // The bundled exact catalogue key must not be recovered as a shorter
+  // prefix by ordinary glossary tokenization.
+  assert.deepEqual(tokens(source,terms).filter(x=>/lithius/iu.test(x.old)).map(x=>[x.old,x.value]),[[name,name]]);
+  assert.ok(translationIssues(source,good).includes(issue));assert.equal(admitsDomainSentence(source,good),false);
+  assert.equal(admittedDomainCandidate(name,'塗布顯影設備'),null);
+  assert.equal(admittedDomainCandidate(name,name),null);
+  const entry={scope,source,translation:good},raw=JSON.stringify({schema:'paperflow-corrections-v1',items:[entry]});
+  assert.throws(()=>readCorrections(raw));assert.equal(findScopedCorrection(readCorrections(raw,{contextual:'trusted-local'}),scope,source),null);
+  assert.throws(()=>rememberCorrection([],entry));
+ }
+ for(const source of ['Inspect LITHIUS Pro Z, then stop.','Inspect LITHIUS Pro Z.','Inspect (LITHIUS Pro Z) before maintenance.','Inspect LITHIUS Pro Z before maintenance.']){
+  assert.deepEqual(equipmentModelSpans(source).map(t=>[t.old,t.value]),[['LITHIUS Pro Z','塗布顯影設備（LITHIUS Pro Z）']]);
+  assert.ok(!translationIssues(source,'檢查 LITHIUS Pro Z。').includes(issue));
+ }
+ for(const name of ['TEL LITHIUS CLEANTRACK','LITHIUS Pro Z','LITHIUS Pro™ Z']){
+  const source='Inspect '+name+' before maintenance.';
+  for(const suffix of [' Z',' Pro Z','™','-300','_300','/300','300']) {
+   const altered='保養前檢查 '+name+suffix+'。';
+   assert.ok(translationIssues(source,altered).includes(issue));assert.equal(admitsDomainSentence(source,altered),false);
+   assert.equal(admittedDomainCandidate(source,altered),null);
+  }
+ }
+});

@@ -2,11 +2,11 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 test('only exact source-only group metadata, no full source text, no authority or inferred painting',async()=>{
- assert.equal(publicReconstructedBodyPages.length,23);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),44);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),39);
+ assert.equal(publicReconstructedBodyPages.length,23);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),45);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),38);
  for(const g of catalog){assert.ok(Object.isFrozen(g));assert.match(g.rawSHA,/^[a-f0-9]{64}$/);assert.match(g.nativeSHA,/^[a-f0-9]{64}$/);
   for(const x of g.members){assert.equal(Object.hasOwn(x,'source'),false);assert.match(x.sourceSHA,/^[a-f0-9]{64}$/);if(x.slices)assert.ok(x.slices.every(([i,k,n])=>x.indices.includes(i)&&k>=0&&n>0));}
  }
- const atomic=catalog.find(g=>g.members.some(m=>m.nativeIndices));
+ const atomic=catalog.find(g=>g.edition==='c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe'&&g.page===5);
  assert.ok(atomic);assert.equal(atomic.members.length,1);assert.equal(atomic.affected.length,3);
  assert.deepEqual(atomic.members[0].nativeIndices,atomic.affected.map(r=>r.index));
  assert.equal(atomic.members[0].sourceSHA,'61bb1bffde83ddbc7f4fb47f9454fa002b26f827a5c458801153514469447bb2');
@@ -63,11 +63,31 @@ test('actual reconstructed reading download opens the existing collapsed disclos
  const a=browser.indexOf('async function verifyReconstructedDownload('),b=browser.indexOf('async function openWorkspaceTools(',a);assert.ok(a>0&&b>a);
  let open=false,disclosures=0,downloads=0;
  const more={getAttribute:async()=>open?'':null,locator:selector=>{assert.equal(selector,'summary');return {click:async()=>{open=true;disclosures++;}};}};
- const view={locator:selector=>selector==='#result-more'?more:selector==='#reading'?{isVisible:async()=>open,isEnabled:async()=>true}:assert.fail(selector)};
- const downloaded=async(_,v,id)=>{assert.equal(v,view);assert.equal(id,'#reading');assert.ok(open,'download must not click hidden control');downloads++;return Buffer.from('PDF 第 1 頁 · 核對來源閱讀（原圖未覆蓋）設定');};
- const run=new Function('isReconstructed','downloaded','reconstructed','need','escapeHTML',browser.slice(a,b)+'return verifyReconstructedDownload;')(true,downloaded,[{page:1,members:[{target:'設定'}]}],assert.ok,x=>x);
+ const {createHash}=await import('node:crypto'),H=x=>createHash('sha256').update(x).digest('hex');
+ const {reconstructedReadingRoles,collectReconstructedExportSections,verifyReconstructedPrimaryRows,verifyReconstructedSupplementalRows}=await import('./public-reconstructed-reading-roles.mjs');
+ const primary={index:0,sourceSHA:H('Primary source'),targetSHA:H('主要譯文')},supplemental={sourceSHA:H('Supplemental source'),targetSHA:H('補充譯文')};
+ const roles=reconstructedReadingRoles([{page:1,members:[primary,supplemental],primaryGroups:[{member:0,rows:[primary]}]}]);
+ const sections=[{label:'PDF 第 1 頁',source:'Primary source',target:'主要譯文'},{label:'PDF 第 1 頁 · 核對來源閱讀（原圖未覆蓋）',source:'Supplemental source',target:'補充譯文'}];
+ const renderMarkup=rows=>rows.map(r=>'<section><h2>'+r.label+'</h2><pre>'+r.target+'</pre><details><pre>'+r.source+'</pre></details></section>').join('');
+ let exported=sections;
+ const view={locator:selector=>selector==='#result-more'?more:selector==='#reading'?{isVisible:async()=>open,isEnabled:async()=>true}:assert.fail(selector),
+  evaluate:async(fn,markup)=>{
+   // Synthetic parser fixture for the actual extracted browser callback,
+   // not a claim about live rendering. Preserve every role and row.
+   assert.equal(markup,renderMarkup(exported));
+   class DOMParser{parseFromString(input,mime){assert.equal(input,markup);assert.equal(mime,'text/html');return {querySelectorAll:selector=>{
+    assert.equal(selector,'section');return exported.map(r=>({querySelector:key=>({textContent:({'h2':r.label,':scope > details > pre':r.source,':scope > pre':r.target})[key]})}));
+   }};}}
+   return new Function('DOMParser','markup','return ('+fn.toString()+')(markup);')(DOMParser,markup);
+  }};
+ const downloaded=async(_,v,id)=>{assert.equal(v,view);assert.equal(id,'#reading');assert.ok(open,'download must not click hidden control');downloads++;return Buffer.from(renderMarkup(exported));};
+ const run=new Function('isReconstructed','downloaded','reconstructedRoles','need','row','collectReconstructedExportSections','verifyReconstructedPrimaryRows','verifyReconstructedSupplementalRows',browser.slice(a,b)+'return verifyReconstructedDownload;')(true,downloaded,roles,assert.ok,{pages:1},collectReconstructedExportSections,verifyReconstructedPrimaryRows,verifyReconstructedSupplementalRows);
  await run({},view);await run({},view);
  assert.equal(disclosures,1);assert.equal(downloads,2);
+ exported=[sections[0],sections[0],sections[1]];await assert.rejects(()=>run({},view),/duplicate reading download body page/);
+ exported=[sections[1]];await assert.rejects(()=>run({},view),/reading download body page count/);
+ exported=[sections[0]];await assert.rejects(()=>run({},view),/exact source-only card count/);
+ assert.equal(disclosures,1);
 });
 
 
@@ -101,4 +121,13 @@ test('canonical primary rows keep original pixels and report explicit unplaced o
  const run=new Function('rows','overflow','layout','readPublicPrimaryBodyReading','paint','displayRows','const s={p:1};for(const t of rows){'+src.slice(a,b)+'paint.push(t.orig);}');
  run(rows,overflow,layout,t=>marks.get(t),paint,[]);
  assert.deepEqual(paint,['other']);assert.equal(layout.length,1);assert.equal(overflow[0],layout[0]);assert.equal(layout[0].state,'unsupported-layout');assert.equal(layout[0].translation,'料件');
+});
+
+test('TEL Unity exact reviewed continuation is one primary group, no source or target substitution',async()=>{
+ const {createHash}=await import('node:crypto'),hash=x=>createHash('sha256').update(x).digest('hex');
+ const g=catalog.find(x=>x.edition==='5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630'&&x.page===3);
+ assert.deepEqual(g.affected.map(r=>r.index),[8,9]);assert.deepEqual(g.members[0].nativeIndices,[8,9]);assert.equal(g.members.length,1);assert.equal(g.primaryGroups.length,1);
+ const group=g.primaryGroups[0];assert.equal(group.member,0);assert.deepEqual(group.joiners,[' ']);
+ assert.deepEqual(group.rows.map(r=>[r.index,r.sourceSHA,r.targetSHA,r.literal]),[[8,"d080ced82041394967022a549967fa1b67e8744d429bcf5baa4f8f6d2a266131","00ff4e9264ab5e617ea1b48577393b905b9e11249ca3c2237c1547b2edd82457",false],[9,"89dea49f1315c3216e88be30ea202ac0841e96bc37a62b0af0fa85ae98a34622","9895052d3438de7c2c3f4eed2af52b0c228ef94af201f7a358d3d39f27d5dfd3",false]]);
+ assert.equal(group.rows.map(r=>r.target).join(' '),g.members[0].target);assert.equal(hash(g.members[0].target),'98fe3c00447f08b4db64a4bf653cbc14f98d1e94d0086005ed97e6622a24a337');assert.equal(g.members[0].sourceSHA,'0d039d81aab54b52b07e3bab57cbe229c2741da92dfe24f749978e3f2dcf0bd6');for(const r of group.rows)assert.equal(hash(r.target),r.targetSHA);
 });

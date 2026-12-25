@@ -22,7 +22,9 @@ import pack from '../src/public-technical-phrase-pack.json' with {type:'json'};
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 import reconstructedCatalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {translationIssues} from '../src/translation-quality.mjs';
-import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
+import {guardDomainSenseDraft,admitsDomainSentence} from '../src/domain-candidate-admission.mjs';
+import {printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
+import {screenReading} from '../src/upload-coverage.mjs';
 import {publicTechnicalImageClaim,publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
 import {publicImageReadingCatalog} from '../src/public-technical-image-reading-catalog.mjs';
 import {createCanvas} from '@napi-rs/canvas';
@@ -42,7 +44,7 @@ const telPath=path.join(fixtures,'tel-oxs-appnote.pdf');
 assert.equal(await realpath(telPath),telPath);
 const telInput=await readFile(telPath),telResourceProof=await proveTelAppnoteResources(telInput),telCompositeBinding=await proveTelCompositeBinding(telInput);
 console.log(JSON.stringify({telResourceProof,telCompositeBinding}));
-let positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0;
+let positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0,lithiusLiteralRows=0,lithiusMixedRows=0;
 const provider=()=>{model++;throw Error('unexpected provider');};
 for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstructedBodyPages.map(g=>g.edition)])]){
  const m=registry.find(r=>r.sha256===edition),g=pack.filter(p=>p.edition===edition);
@@ -54,8 +56,8 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
   const pdf=await task.promise;assert.equal(pdf.numPages,m.pages);
   const doc={fileDigest:edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1}))};
   const bom=g.find(x=>x.group==='fo09-p1-complete-bom');
-  const loaded=new Map(),fo13Primary=edition==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899',reviewedProcedurePrimaryPage=new Map([['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',3],['9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac',5]]).get(edition),fo14CaptionPrimary=edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',ocrPrimary=new Map([["e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",[5,4,"b9ca42d0d48d396d82ea045f3d6eedf300684ecdb3d21c364987b9895b9b3154","76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b"]],["40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",[1,8,"d4327f5b2426e44b791156f66d922652087b1703ea01b5fe3dce14d22510ee2b","f66200d80a1ba93481c09da29593e15e7da756d13e39db494c5dd486d52db7f7"]],["5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",[1,6,"f7d4153898680447da7ce206c48b0cd66e95f93efb16614e619a49c230b673b7","e52fe66ad18c44456559474464fb691b745e06e70df27e8d819f93907728e4e8"]]]).get(edition);
-  if(bom||fo13Primary||reviewedProcedurePrimaryPage||fo14CaptionPrimary||ocrPrimary){
+  const loaded=new Map(),fo13Primary=edition==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899',reviewedProcedurePrimaryPage=new Map([['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',3],['9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac',5]]).get(edition),fo14CaptionPrimary=edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',ocrPrimary=new Map([["e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",[5,4,"b9ca42d0d48d396d82ea045f3d6eedf300684ecdb3d21c364987b9895b9b3154","76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b"]],["40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",[1,8,"d4327f5b2426e44b791156f66d922652087b1703ea01b5fe3dce14d22510ee2b","f66200d80a1ba93481c09da29593e15e7da756d13e39db494c5dd486d52db7f7"]],["5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",[1,6,"f7d4153898680447da7ce206c48b0cd66e95f93efb16614e619a49c230b673b7","e52fe66ad18c44456559474464fb691b745e06e70df27e8d819f93907728e4e8"]]]).get(edition),unityAtomic=edition==='5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630',lithiusRoleEdition=edition==='1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122';
+  if(bom||fo13Primary||reviewedProcedurePrimaryPage||fo14CaptionPrimary||ocrPrimary||unityAtomic||lithiusRoleEdition){
    // Actual untouched native source for every page of this one edition:
    // exercise the same fresh document-scoped lexical resolution that can
    // veto an otherwise valid complete group in the ordinary/SOP writer.
@@ -63,6 +65,31 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
     const pg=await pdf.getPage(page);
     try{const section=(await extractNativePdfPageText({pg,raw:await pg.getTextContent(),view:pg.getViewport({scale:1}),p:page,OPS})).section;loaded.set(page,section);doc.sections[page-1]=section;}
     finally{pg.cleanup();}
+   }
+  }
+  // Actual repeated manufacturer headers and mixed rows in this fixed
+  // public edition: literal identity only, never a procedure or paint grant.
+  if(lithiusRoleEdition){
+   const source='TEL LITHIUS CLEANTRACK',bad='TEL 利硫磷清潔軌道',scope='printed-equipment-model-identity';
+   const terms=parseGlossary(defaultTerms(detectDocumentProfile(doc.sections)));terms.set(source.toLowerCase(),bad);
+   for(const section of doc.sections){
+    const nativePageLines=section.units.map(u=>u.text);
+    for(const [index,u] of section.units.entries()){
+     if(!u.text.includes(source))continue;
+     assert.equal(u.orig,u.text);
+     const draft=guardDomainSenseDraft(u.text,{text:bad,verifiedProcedure:true});
+     assert.equal(draft.text,u.text);assert.equal(draft.verifiedProcedure,false);assert.equal(admitsDomainSentence(u.text,bad),false);assert.ok(translationIssues(u.text,bad).includes(scope));negatives++;
+     if(u.text===source){
+      lithiusLiteralRows++;assert.equal(H(source),'0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b');assert.equal(u.boxes.length,1);
+      assert.ok(section.p===1?[2,4,10].includes(index):index===2);
+      assert.equal(draft.untranslated,false);
+      const fresh=await renderText(u.text,terms,provider,{documentDigest:edition,sourcePage:section.p,nativePageLines,maintenanceContext:true});
+      assert.equal(fresh.text,u.text);assert.notEqual(fresh.verifiedProcedure,true);assert.equal(fresh.review,false);
+      assert.equal(screenReading(u.text,fresh.text).state,'exact-printed-literal');assert.equal(screenReading(u.text,bad).state,'quality-screen');
+     }else{
+      lithiusMixedRows++;assert.equal(printedLiteralPolicy(u.text).approved,false);assert.equal(draft.untranslated,true);assert.equal(screenReading(u.text,u.text).state,'unchanged-needs-role-review');
+     }
+    }
    }
   }
   if(bom){
@@ -154,6 +181,26 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
       const resolved=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(edition)});
       assert.equal(Boolean(catalogConflict(u.text,catalogue)??scopedLexicalConflict(u.text,resolved)),false);assert.deepEqual(translationIssues(u.text,r.target,true),[]);
       assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary),1);
+      assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
+     }
+     // The prior independently reviewed continuation is integral to this
+     // complete instruction. Both source/target rows must commit together.
+     if(unityAtomic&&page===3){
+      const primary=reconstructedCatalog.find(x=>x.edition===edition&&x.page===page),group=primary.primaryGroups[0];
+      assert.equal(primary.primaryGroups.length,1);assert.deepEqual(group.rows.map(r=>r.index),[8,9]);assert.deepEqual(group.joiners,[' ']);
+      assert.equal(proof.readings.length,1);assert.deepEqual(proof.affectedRows.map(r=>r.index),[8,9]);
+      assert.equal(proof.readings[0].sourceSHA,'0d039d81aab54b52b07e3bab57cbe229c2741da92dfe24f749978e3f2dcf0bd6');assert.equal(proof.readings[0].targetSHA,'98fe3c00447f08b4db64a4bf653cbc14f98d1e94d0086005ed97e6622a24a337');
+      const catalogue=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),defaults=parseGlossary(defaultTerms(detectDocumentProfile(doc.sections))),reviewed=reviewedCorpusTerms(doc.sections,edition);
+      const resolved=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(edition)});
+      assert.deepEqual(translationIssues(proof.readings[0].source,proof.readings[0].target,true),[]);
+      for(const r of group.rows){const u=s.units[r.index];assert.equal(H(u.text),r.sourceSHA);assert.equal(Boolean(catalogConflict(u.text,catalogue)??scopedLexicalConflict(u.text,resolved)),false);assert.deepEqual(translationIssues(u.text,r.target,true),[]);}
+      assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary),2);
+      // Neither a forged, removed or duplicated continuation nor a different
+      // edition can preserve the complete native source token.
+      for(const r of group.rows){const u=s.units[r.index],old=u.orig;u.orig='foreign';assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);u.orig=old;negatives+=2;}
+      const removed=s.units.splice(9,1)[0];assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);s.units.splice(9,0,removed);negatives+=2;
+      const first=s.units[8];s.units[8]=s.units[9];assert.equal(readPublicReconstructedBodyReading(token),null);assert.equal(await preparePublicReconstructedBodyReading(args),null);s.units[8]=first;negatives+=2;
+      assert.equal(await preparePublicReconstructedBodyReading({...args,edition:'0'.repeat(64)}),null);negatives++;
       assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
      }
      const numericBOM=['055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39','da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'].includes(edition)&&page===1;
@@ -257,5 +304,5 @@ for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))
  assert.deepEqual(await readCanonicalReviewedCompositedBatch({source:imageBytes,edition,open,OPS,createCanvas:driftCanvas}),[]);assert.ok(canvasCalls>0);negatives++;
  compositedImageOwners+=p.length;
 }
-assert.equal(compositedImageOwners,6);assert.equal(reconstructedAffected,44);assert.equal(reconstructedMembers,39);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
+assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,45);assert.equal(reconstructedMembers,38);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
 console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));

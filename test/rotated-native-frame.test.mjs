@@ -173,3 +173,43 @@ test('rotated setFlatness admits only finite PDF.js no-op state without changing
  assert.equal(rotatedNativeFrame(source,[{...items[0],transform:[0,-18,18,0,81,200]}],list,o,viewport,270),null);
  assert.equal(rotatedNativeFrame(source,[...items,...items],list,o,viewport,270),null);
 });
+
+test('actual rotated PDF leading-move reset binds only the exact following native operator',async()=>{
+ const {PDFDocument,StandardFonts,PDFOperator,PDFNumber,degrees,beginText,endText,setFontAndSize,setTextMatrix,showText}=await import('pdf-lib');
+ const {getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const pdf=await PDFDocument.create(),page=pdf.addPage([612,792]),font=await pdf.embedFont(StandardFonts.Helvetica),key=page.node.newFontDictionary(font.name,font.ref);
+ page.setRotation(degrees(90));
+ // The preceding line inherits font from an earlier text object. Only the
+ // following line has a local exact font plus TD (not an advanced cursor).
+ page.pushOperators(beginText(),setFontAndSize(key,18),endText(),beginText(),PDFOperator.of('i',[PDFNumber.of(0)]),
+  setTextMatrix(0,1,-1,0,150,40),showText(font.encodeText('Adjacent sample')),setFontAndSize(key,18),
+  PDFOperator.of('TD',[PDFNumber.of(0),PDFNumber.of(-21.6)]),showText(font.encodeText('Target sample')),endText());
+ const task=getDocument({data:await pdf.save(),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ try{
+  const d=await task.promise,p=await d.getPage(1),items=(await p.getTextContent()).items,viewport=p.getViewport({scale:2.7}),list=await p.getOperatorList();
+  const target='Target sample',it=items.find(x=>x.str===target),td=list.fnArray.indexOf(OPS.setLeadingMoveText);
+  assert.deepEqual(it.transform,[0,18,-18,0,171.6,40]);assert.deepEqual(list.argsArray[td],[0,-21.6]);
+  assert.equal(list.fnArray[td+1],OPS.showText);
+  const call=(l=list,sourceItems=items,op=OPS)=>rotatedNativeFrame(target,sourceItems,l,op,viewport,90);
+  assert.equal(call(list,items,{...OPS,setLeadingMoveText:undefined}),null,'prior dialect');
+  const frame=call();assert.ok(frame?.stateBound);assert.equal(frame.only,td+1);assert.deepEqual(frame.group??[frame.only],[td+1]);
+  assert.equal(rotatedNativeFrame('Adjacent sample',items,list,OPS,viewport,90),null);
+  const replaceArg=(i,value)=>{const argsArray=list.argsArray.slice();argsArray[i]=value;return {...list,argsArray};};
+  const fnArray=list.fnArray.slice();fnArray[td-4]=OPS.setTextRenderingMode;
+  const variants=[
+   [replaceArg(td,[0,-22.6])],[replaceArg(td,[0,NaN])],
+   [replaceArg(td-1,[list.argsArray[td-1][0],17])],
+   [{...list,fnArray}],[list,[...items,it]],
+   [replaceArg(td-3,[[0,1,-1,0,150.8,40]])]
+  ];
+  for(const args of variants)assert.equal(call(...args),null);
+  const delayed={fnArray:[...list.fnArray.slice(0,td+1),OPS.setCharSpacing,...list.fnArray.slice(td+1)],
+   argsArray:[...list.argsArray.slice(0,td+1),[0],...list.argsArray.slice(td+1)]};
+  assert.equal(call(delayed),null,'rotated TD is only an immediate typed reset');
+  const split=list.argsArray[td+1][0],half=Math.floor(split.length/2);
+  assert.ok(half>0&&split.slice(0,half).map(v=>v?.unicode??'').join('')&&split.slice(half).map(v=>v?.unicode??'').join(''));
+  const grouped={fnArray:[...list.fnArray.slice(0,td+1),OPS.showText,OPS.setCharSpacing,OPS.showText,...list.fnArray.slice(td+2)],
+   argsArray:[...list.argsArray.slice(0,td+1),[split.slice(0,half)],[0],[split.slice(half)],...list.argsArray.slice(td+2)]};
+  assert.equal(call(grouped),null,'TD single-op proof cannot admit a multi-showText owner');
+ }finally{await task.destroy();}
+});

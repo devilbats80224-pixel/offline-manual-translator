@@ -1227,8 +1227,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const runs=styledRuns(prior).filter(r=>r?.text.trim()==='Applying alcohol to');
           return runs.length===1?{...runs[0],y:prior.y,h:prior.h}:null;
         }
-        async function colorPlan(boxes,tr,scale,{perRun=false,source,verifiedSkuMarks=[]}={}){
-          const p=await getTextFreeProof();if(!p)return null;
+        async function colorPlan(boxes,tr,scale,{perRun=false,source,verifiedSkuMarks=[],onRefusal}={}){
+          const p=await getTextFreeProof();if(!p){onRefusal?.('proof-unavailable');return null;}
           const colors=[];
           const nearInk=(ink)=>{
             const rgb=ink.match(/\d+/gu).map(Number);
@@ -1244,7 +1244,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const [r,bot]=p.pv.convertToViewportPoint(b.x+b.w,low);
             const whole=perRun?null:sourceInk(p,l,t,r,bot);
             for(const run of styledRuns(b)){
-              if(!run||!(run.w>0))return null;
+              if(!run||!(run.w>0)){onRefusal?.('source-run-unbound');return null;}
               if(perRun&&!/[\p{L}\d]/u.test(run.text)){result.push(run);continue;}
               const [x]=p.pv.convertToViewportPoint(run.x+Math.min(.21,run.w*.09),high);
               const [right]=p.pv.convertToViewportPoint(run.x+run.w-Math.min(.21,run.w*.09),low);
@@ -1274,7 +1274,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const rgb=ink=>ink?.match(/\d+/gu)?.map(Number);
                 const [prefix,code,tail]=sampled.map(rgb),expected=m.mark.ink.slice(1).match(/../gu).map(v=>parseInt(v,16));
                 const neutral=v=>v?.length===3&&Math.max(...v)-Math.min(...v)<=20&&Math.max(...v)<80;
-                if(!neutral(prefix)||!neutral(tail)||code?.length!==3||!code.every((v,i)=>Math.abs(v-expected[i])<=18))return null;
+                if(!neutral(prefix)||!neutral(tail)||code?.length!==3||!code.every((v,i)=>Math.abs(v-expected[i])<=18)){onRefusal?.('caption-colors-unconfirmed');return null;}
                 const [colon,sku,word]=sampled.map(nearInk);
                 if(!dialect.leading)result.push({...run,text:dialect.prefix??':',ink:colon});
                 result.push({...run,text:dialect.code,ink:sku},{...run,text:dialect.tail,ink:word});
@@ -1289,33 +1289,35 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 const marked=provedPrefix.ink.match(/^#([a-f0-9]{6})$/iu)?.[1]?.match(/../gu)?.map(v=>parseInt(v,16));
                 const foreground=component(codeInk), bodyInk=component(labelInk);
                 if(!marked||foreground?.length!==3||bodyInk?.length!==3||!foreground.every((v,i)=>Math.abs(v-marked[i])<=18)||
-                    Math.max(...bodyInk)-Math.min(...bodyInk)>26||!foreground.some((v,i)=>Math.abs(v-bodyInk[i])>=48))return null;
+                    Math.max(...bodyInk)-Math.min(...bodyInk)>26||!foreground.some((v,i)=>Math.abs(v-bodyInk[i])>=48)){onRefusal?.('sku-ink-split-unconfirmed');return null;}
                 result.push({...run,text:provedPrefix.code,ink:nearInk(codeInk)},{...run,text:provedPrefix.tail,ink:nearInk(labelInk)});
                 continue;
               }
               const paired=run.text.trim().match(/^(.{5,32}?:)\s+([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})$/u);
-              if(!paired)return null;
+              if(!paired){onRefusal?.('paired-label-unbound');return null;}
               const ctx=document.createElement('canvas').getContext('2d');
               ctx.font=(run.bold?'bold ':'')+(run.italic?'italic ':'')+'18px Arial, sans-serif';
               const fraction=ctx.measureText(paired[1]+' ').width/ctx.measureText(paired[0]).width;
               const boundary=x+(right-x)*fraction;
               const labelInk=sourceInk(p,x+(boundary-x)*.08,t,x+(boundary-x)*.78,bot);
               const codeInk=sourceInk(p,boundary+(right-boundary)*.22,t,right-(right-boundary)*.08,bot);
-              if(!labelInk||!codeInk||labelInk===codeInk)return null;
+              if(!labelInk||!codeInk||labelInk===codeInk){onRefusal?.('paired-ink-unconfirmed');return null;}
               result.push({...run,text:paired[1],ink:nearInk(labelInk)},{...run,text:paired[2],ink:nearInk(codeInk)});
             }
           }
-          return pdfEmphasisPlan(result,tr,{singleLine:boxes.length===1,source});
+          const plan=pdfEmphasisPlan(result,tr,{singleLine:boxes.length===1,source});
+          if(!plan)onRefusal?.('emphasis-plan-unconfirmed');
+          return plan;
         }
-        async function styleAt(box,w,h,scale,emphasis){
-          const p=await getTextFreeProof();if(!p)return null;
+        async function styleAt(box,w,h,scale,emphasis,onRefusal){
+          const p=await getTextFreeProof();if(!p){onRefusal?.('proof-unavailable');return null;}
           const low=box.y-box.h*.22;
           const [left,top]=p.pv.convertToViewportPoint(box.x,low+h/scale);
           const [right,bottom]=p.pv.convertToViewportPoint(box.x+w/scale,low);
           const ink=emphasis?.base.ink??sourceInk(p,left,top,right,bottom);
-          if(!ink)return null;
+          if(!ink){onRefusal?.('ink-unconfirmed');return null;}
           const traits=emphasis?.base??traitsAt(box);
-          if(!traits)return null;
+          if(!traits){onRefusal?.('font-traits-unconfirmed');return null;}
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
         async function replaceFlatOcrLabel(source,translation,box,figure){
@@ -2449,21 +2451,26 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const record={page:s.p,source:t.orig,translation:t.tr,state:'overflow',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
+          // Diagnostic only: the refusal callbacks observe the very same
+          // branch already taken; they cannot grant paint or change fit.
+          const styleRefusals=new Set();let colorRefusal='not-evaluated';
           async function checkStyles(){
-            const measured=[];
-            for(const {box} of draw)measured.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale,emphasis));
+            const measured=[];styleRefusals.clear();
+            for(const {box} of draw)measured.push(await styleAt(box,Math.ceil((box.w+.4)*scale),Math.ceil(box.h*1.12*scale),scale,emphasis,reason=>styleRefusals.add(reason)));
             return measured;
           }
           let styles=await checkStyles();
           if(styles.some(x=>!x)){
-            const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(segmentedInk),source:t.orig,verifiedSkuMarks:inlineMarks.filter(m=>m.provenCombined&&m.knockoutPad)});
+            colorRefusal='unknown';
+            const exactColor=await colorPlan(t.boxes,t.tr,scale,{perRun:Boolean(segmentedInk),source:t.orig,verifiedSkuMarks:inlineMarks.filter(m=>m.provenCombined&&m.knockoutPad),onRefusal:reason=>{colorRefusal=reason;}});
             if(exactColor){
+              colorRefusal='available';
               emphasis=exactColor;glyphs=styledAtoms(compact?concise:t.tr);found=false;fit();
               if(found)styles=await checkStyles();
             }
           }
           if(!found||styles.some(x=>!x)){
-            const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'無法確認原行的字色或字型變化，保留原樣並列出譯文',originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
+            const record={page:s.p,source:t.orig,translation:t.tr,state:'style-unresolved',reason:'無法確認原行的字色或字型變化，保留原樣並列出譯文',styleDiagnostic:{styleAt:!found?'fit-after-color-plan':styleRefusals.size>1?'multiple-refusals':styleRefusals.values().next().value??'unknown',colorPlan:colorRefusal},originalLines,linesAtOriginalSize,usedLines:null,fontPercent:null};
             overflow.push(record);layout.push(record);continue;
           }
           const repeating=pdfRepeatedSkuDecoration(vectorMarks,motionRuns,t.tr,emphasis?.spans);
