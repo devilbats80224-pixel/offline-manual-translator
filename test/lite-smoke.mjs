@@ -387,6 +387,7 @@ try{
  assert.ok(wipePdf.getPages()[0].node.Resources().lookup(PDFName.of('XObject')));
  assert.doesNotMatch(await learning.locator('#status').textContent(),/操作指令保留英文/u);
 
+ console.log(JSON.stringify({linkStage:"fixture-created"}));
  const linkPdf=await PDFDocument.create(),lp=linkPdf.addPage([650,220]);
  const lf=await linkPdf.embedFont(StandardFonts.Helvetica),lb=await linkPdf.embedFont(StandardFonts.HelveticaBold);
  const linkUrl='https://example.invalid/learn/',linkDestination='https://example.invalid/actual-destination/',linkLead='Watch the instructional video at';
@@ -413,6 +414,7 @@ try{
      return real.apply(this,args);
    };
  });
+ console.log(JSON.stringify({linkStage:"memory-import"}));
  await learning.locator('#memory-import').setInputFiles({name:'verified-link.json',mimeType:'application/json',
    buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[{
      scope:'fab:amat-endura-degas',source:linkSource,translation:linkTranslation
@@ -421,26 +423,32 @@ try{
  assert.equal(await readManualCount(),beforeLinkCount,'Manual URL correction is not yet available while reading');
  await learning.evaluate(()=>{window.releaseVerifiedLinkImport();delete window.releaseVerifiedLinkImport;});
  await learning.waitForFunction(expected=>document.getElementById('memory-count').textContent.startsWith('本機 '+expected+' 筆可套用'),beforeLinkCount+1);
+ console.log(JSON.stringify({linkStage:"upload-ready"}));
  await learning.locator('#file').setInputFiles({name:'pdf-link-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await linkPdf.save())});
  await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('pdf-link-example.pdf')),null,{timeout:12000});
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),linkSource),false,'The newly imported URL translation must not go to the model');
+ console.log(JSON.stringify({linkStage:"save-download"}));
  const linkFile=learning.waitForEvent('download');
  await learning.locator('#save').click();
  const linkOutput=await fs.readFile(await (await linkFile).path()),renderedLink=await PDFDocument.load(linkOutput);
  const annotationTask=getDocument({data:new Uint8Array(linkOutput),disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
  try{
   const annotationDoc=await annotationTask.promise,annotationPage=await annotationDoc.getPage(1),ann=await annotationPage.getAnnotations({intent:'any'});
-  assert.equal(ann.length,1);assert.equal(ann[0].subtype,'Link');assert.equal(ann[0].url,linkDestination);
-  assert.notEqual(ann[0].url,linkUrl);assert.deepEqual(ann[0].rect,rect);
+  console.log(JSON.stringify({linkStage:"pdfjs-count"}));
+  assert.equal(ann.length,1);assert.equal(ann[0].subtype,'Link');console.log(JSON.stringify({linkStage:'pdfjs-destination'}));assert.equal(ann[0].url,linkDestination);
+  assert.notEqual(ann[0].url,linkUrl);console.log(JSON.stringify({linkStage:'pdfjs-rect'}));assert.deepEqual(ann[0].rect,rect);
  }finally{await annotationTask.destroy();}
+ console.log(JSON.stringify({linkStage:"pdf-lib-destination-rect"}));
  const poly=renderedLink.getPages()[0].node.Annots().lookup(0);
  assert.equal(poly.lookup(PDFName.of('Rect')).toString(),linkPdf.context.lookup(annot).lookup(PDFName.of('Rect')).toString());
  assert.equal(poly.lookup(PDFName.of('A')).lookup(PDFName.of('URI')).decodeText(),linkDestination);
+ console.log(JSON.stringify({linkStage:"layout-report"}));
  const linkReport=learning.waitForEvent('download');
  await (await openAdvanced(learning,'layout-report')).click();
  const linkNotes=JSON.parse(await fs.readFile(await (await linkReport).path(),'utf8'));
  assert.ok(linkNotes.some(x=>x.source===linkSource&&x.translation===linkTranslation&&x.reason==='僅套印網址前的譯文，網址與連結位置不動'),JSON.stringify(linkNotes));
 
+ console.log(JSON.stringify({linkStage:'complete'}));
  await learning.getByRole("button",{name:"移除 pdf-link-example.pdf",exact:true}).click();
  const stagedWipe='After scrubbing the Hot Plate, soak one MiraWIPE® in DI water and do a final wipe.';
  await learning.locator('#file').setInputFiles(await memoryFixture('bundled-roles.pdf','PRECLEAN',stagedWipe));

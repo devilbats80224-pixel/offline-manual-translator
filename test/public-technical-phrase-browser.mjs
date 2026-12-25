@@ -1,4 +1,4 @@
-import {publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
+import {publicTrailingUrlRows,publicTrailingUrlDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
 import {readTrailingUrlNativeSourcePlan} from '../src/native-trailing-url-omission.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
@@ -334,28 +334,44 @@ async function urlSourceInfo(){
   const d=await task.promise,p=await d.getPage(2),raw=await p.getTextContent();view=p.getViewport({scale:1});preview=p.getViewport({scale:Math.min(1.8,1200/Math.max(view.width,view.height))});
   const {section}=await extractNativePdfPageText({pg:p,raw,view,p:2,OPS});originals=[];
   for(const r of publicTrailingUrlRows(row.sha256)){
-   const u=section.units[r.rowIndex];need(H(u.text)===r.sourceSHA&&u.boxes.length===1,'URL original source identity');
+   const u=section.units[r.rowIndex];if(!u||H(u.text)!==r.sourceSHA||u.boxes.length!==1){firstVisualFailure={case:'source-native'};throw Error('URL original source identity');}
    let calls=0;const q=await renderText(u.text,parseGlossary(defaultTerms('fab')),async()=>{calls++;throw Error('unexpected provider');},
     {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:raw.items.filter(i=>typeof i.str==='string').map(i=>i.str)});
-   need(!calls&&!q.issue&&!q.review&&!q.untranslated&&H(q.text)===r.targetSHA,'URL exact canonical source relation');
+   if(calls||q.issue||q.review||q.untranslated||H(q.text)!==r.targetSHA){firstVisualFailure={case:'source-reading'};throw Error('URL exact canonical source relation');}
    const b=u.boxes[0];originals.push({kind:r.kind,original:u.text,target:q.text,box:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]});
   }
  }finally{await task.destroy();}
  const p=originals[0],read=await readTrailingUrlNativeSourcePlan({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:2,original:p.original,target:p.target,open,OPS});
- need(read,'independent source URL geometry');p.box=read.plan.box;p.prefix=read.plan.prefixTarget;p.url=read.plan.url;p.urlBox=[read.plan.urlX,p.box[1],read.plan.urlEnd,p.box[3]];p.urlX=read.plan.urlX;p.urlEnd=read.plan.urlEnd;p.baseline=read.plan.baseline;
+ if(!read){firstVisualFailure={case:'source-omission'};throw Error('independent source URL geometry');}p.box=read.plan.box;p.prefix=read.plan.prefixTarget;p.url=read.plan.url;p.urlBox=[read.plan.urlX,p.box[1],read.plan.urlEnd,p.box[3]];p.urlX=read.plan.urlX;p.urlEnd=read.plan.urlEnd;p.baseline=read.plan.baseline;
  return urlInfo={rows:originals,view,preview};
 }
 async function verifyUrlPreview(view){
- const geo=await urlSourceInfo();
- if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
- const select=view.locator('#pdf-compare-page');if(await select.inputValue()!=='2')await select.selectOption('2');
- await view.waitForFunction(()=>{const s=document.getElementById('pdf-compare-stage')?.dataset;return s?.page==='2'&&s.ready==='true'&&s.imagesReady==='true'&&s.updating!=='true';},null,{timeout:60000});
- const dims=await view.evaluate(()=>({width:document.getElementById('pdf-compare-before')?.width,height:document.getElementById('pdf-compare-before')?.height}));
- const projected=[...geo.rows.map(r=>r.box),geo.rows[0].urlBox].map(b=>exactPreviewPdfPixels(b,geo.preview,dims.width,dims.height));
- need(projected.every(Boolean),'URL exact preview projected regions');
- const pixels=await view.evaluate(previewRasterChanges,{boxes:projected,...dims,page:2,compactStart:projected.length});
- need(pixels?.length===projected.length&&pixels.slice(0,-1).every(q=>q.changed>=20&&q.removed>=8&&q.added>=8)&&pixels.at(-1).exactChanged===0,'URL actual preview prefix/companion and literal URL pixels');
- previewRowsChanged+=geo.rows.length;
+ let phase='source-geometry',detail={case:phase};
+ try{
+  const geo=await urlSourceInfo();phase='compare-open';detail={case:phase};
+  if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
+  const select=view.locator('#pdf-compare-page');if(await select.inputValue()!=='2')await select.selectOption('2');
+  phase='compare-ready';detail={case:phase};
+  await view.waitForFunction(()=>{const s=document.getElementById('pdf-compare-stage')?.dataset;return s?.page==='2'&&s.ready==='true'&&s.imagesReady==='true'&&s.updating!=='true';},null,{timeout:60000});
+  const dims=await view.evaluate(()=>({width:document.getElementById('pdf-compare-before')?.width,height:document.getElementById('pdf-compare-before')?.height,urlProof:document.getElementById('pdf-compare-stage')?.dataset.urlProof??null,renderPath:document.getElementById('pdf-compare-stage')?.dataset.renderPath??null}));
+  const typed=(()=>{try{return publicTrailingUrlDiagnostic(JSON.parse(dims.urlProof));}catch{return null;}})();
+  const renderPath=['direct','pdf','local-region-original','reviewed-atlas'].includes(dims.renderPath)?dims.renderPath:null;
+  phase='projection';const projected=[...geo.rows.map(r=>r.box),geo.rows[0].urlBox].map(b=>exactPreviewPdfPixels(b,geo.preview,dims.width,dims.height));
+  detail={case:phase,width:dims.width,height:dims.height,expectedWidth:Math.ceil(geo.preview.width),expectedHeight:Math.ceil(geo.preview.height),projected,renderPath,typed};
+  need(projected.every(Boolean),'URL exact preview projected regions');
+  phase='pixel-gate';detail={...detail,case:phase};
+  const pixels=await view.evaluate(previewRasterChanges,{boxes:projected,width:dims.width,height:dims.height,page:2,compactStart:projected.length});
+  detail={...detail,pixels};
+  need(pixels?.length===projected.length&&pixels.slice(0,-1).every(q=>q.changed>=20&&q.removed>=8&&q.added>=8)&&pixels.at(-1).exactChanged===0,'URL actual preview prefix/companion and literal URL pixels');
+  previewRowsChanged+=geo.rows.length;
+ }catch(e){
+  if(phase==='compare-ready'||phase==='compare-open'){
+   try{const actual=await view.evaluate(()=>{const d=document.getElementById('pdf-compare-stage')?.dataset;return {page:d?.page??null,selected:document.getElementById('pdf-compare-page')?.value??null,ready:d?.ready==='true',imagesReady:d?.imagesReady==='true',updating:d?.updating==='true',urlProof:d?.urlProof??null};});
+    detail={...detail,compare:{page:/^\d{1,3}$/u.test(actual.page??'')?Number(actual.page):null,selected:/^\d{1,3}$/u.test(actual.selected??'')?Number(actual.selected):null,ready:actual.ready,imagesReady:actual.imagesReady,updating:actual.updating},typed:publicTrailingUrlDiagnostic(JSON.parse(actual.urlProof))};
+   }catch{/* keep earliest typed stage */}
+  }
+  firstVisualFailure??=detail;throw e;
+ }
 }
 async function verifyUrlOutput(output){
  const geo=await urlSourceInfo(),open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});

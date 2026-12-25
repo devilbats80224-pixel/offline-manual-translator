@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {groups,hostReceipt} from './worker-proof-host-runner.mjs';
+import {groups,hostReceipt,safeAuxiliaryReceipt} from './worker-proof-host-runner.mjs';
 const workflow=readFileSync(new URL('../.github/workflows/worker-proof.yml',import.meta.url),'utf8');
 const required=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
 test('branch-only supplemental host proof cannot run on main/PR or deploy/upload',()=>{
@@ -15,8 +15,8 @@ test('branch-only supplemental host proof cannot run on main/PR or deploy/upload
  assert.match(required,/pull_request:\n  push:\n    branches: \[main\]/);
 });
 test('exact source graph, four ancestors, fixed manifest and locked package',()=>{
- for(const f of ['fetch-depth: 5','HEAD^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd','HEAD^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0','HEAD^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda','HEAD^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e','5578259633b359b497b9e59f2d54b9e90ed067b6e423e6b4bb137de2a81c78ad','6716439664290cd205ae47d219b0c349fd14972f','18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','npm ci --ignore-scripts','ensure-ubuntu-zh-tw-font.sh','npm run build -- --lite','node scripts/verify-dist.mjs','npx playwright install --with-deps chromium','poppler-utils'])assert.ok(workflow.includes(f),f);
- assert.match(workflow,/git diff --quiet HEAD\^ HEAD -- src\/native-trailing-url-omission.mjs/);
+ for(const f of ['fetch-depth: 6','HEAD^)" = 92ed382d95f329908a6e520536dafe04968b92a3','HEAD^^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd','HEAD^^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0','HEAD^^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda','HEAD^^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e','a5e9582dda3f6c2a35be9f4c2597c12b217641b85ad76cba16833c072e9494db','6716439664290cd205ae47d219b0c349fd14972f','18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','npm ci --ignore-scripts','ensure-ubuntu-zh-tw-font.sh','npm run build -- --lite','node scripts/verify-dist.mjs','npx playwright install --with-deps chromium','poppler-utils'])assert.ok(workflow.includes(f),f);
+ assert.match(workflow,/git diff --quiet ce3f6e568664b92da178b0837d77903eeb7da7dd HEAD -- src\/native-trailing-url-omission.mjs/);
  assert.match(workflow,/node test\/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures > "\$log" 2>&1/);
  assert.match(workflow,/p\.proved!==12/);assert.match(workflow,/hostIntent===13&&r\?\.trailingUrlSource\?\.hostNegatives===5/);
  assert.match(workflow,/node test\/lite-smoke.mjs > "\$log" 2>&1/);
@@ -25,7 +25,7 @@ test('exact source graph, four ancestors, fixed manifest and locked package',()=
 test('exact 26 ordinary/SOP cases, balanced shards and no required lane removed',()=>{
  const ids=['tel-unity-drm','foamtec-35','foamtec-27','foamtec-34','foamtec-22','foamtec-33','foamtec-23','foamtec-32','tel-rie-pc','foamtec-26','foamtec-29','foamtec-20','foamtec-31'];
  assert.deepEqual(groups.flat().sort(),ids.sort());assert.equal(new Set(groups.flat()).size,13);
- assert.match(workflow,/mode: \[ordinary, sop\]\n        shard: \[0, 1, 2, 3\]/);
+ assert.match(workflow,/mode: \[ordinary, sop\]\n        shard: \[diagnostic-foam35\]/);
  for(const id of ids)for(const mode of ['ordinary','sop'])assert.ok(required.includes(`url-${id}-${mode}`));
  assert.match(workflow,/node test\/worker-proof-host-runner.mjs fixed-public-fixtures "\$MODE" "\$SHARD"/);
  assert.match(workflow,/!cancelled\(\) && steps.browser.outcome == 'success'/);
@@ -39,4 +39,13 @@ test('typed host receipt refuses incomplete or foreign success and never forward
  assert.equal(run(base,1).passed,false);assert.equal(hostReceipt(JSON.stringify(base)+'\n'+JSON.stringify(base),{mode,doc,assetSha,status}).passed,false);
  const r=run({lane:base.lane,document:doc.id,stage:'actual-url-original-position-preview',actual:'Error',raw:'private test sentinel'},1);assert.equal(r.stage,'actual-url-original-position-preview');assert.doesNotMatch(JSON.stringify(r),/private test sentinel/);
  assert.equal(hostReceipt(JSON.stringify({...base,lane:'url-tel-rie-pc-sop',snapshotMatched:false}),{mode:'sop',doc,assetSha,status}).passed,true);
+});
+
+test('diagnostic exact Fo35 only, raw logs stripped, bounded ROI counts and source/Link locations',()=>{
+ const doc={id:'foamtec-35',sha256:'fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f',pages:4},assetSha='a'.repeat(64),mode='ordinary';
+ const v={case:'pixel-gate',width:918,height:1200,expectedWidth:918,expectedHeight:1200,projected:[[10,20,30,40],[50,60,70,80],[90,100,110,120]],pixels:[{changed:80,exactChanged:100,removed:30,added:30},{changed:0,exactChanged:0,removed:0,added:0},{changed:0,exactChanged:0,removed:0,added:0}],renderPath:'direct',typed:{page:2,expected:2,intent:2,placed:0,stage:'worker-held',enabled:true,workerStage:'worker-timeout',fallback:true,raw:'PRIVATE SENTINEL'},raw:'PRIVATE SENTINEL'};
+ const r=hostReceipt(JSON.stringify({lane:'url-foamtec-35-ordinary',document:doc.id,stage:'actual-url-original-position-preview',actual:'Error',firstVisualFailure:v}),{mode,doc,assetSha,status:1});
+ assert.equal(r.passed,false);assert.equal(r.detail.typed.workerStage,'worker-timeout');assert.equal(r.detail.pixels.length,3);assert.doesNotMatch(JSON.stringify(r),/PRIVATE SENTINEL/);
+ const f=safeAuxiliaryReceipt('raw private sentinel\n at file:///private/test/lite-smoke.mjs:441:3\n'+JSON.stringify({linkStage:'pdfjs-rect',raw:'secret'}),'link',1);assert.deepEqual(f,{kind:'link',status:1,frame:{file:'lite-smoke.mjs',line:441,column:3},linkStage:'pdfjs-rect'});
+ assert.match(workflow,/shard: \[diagnostic-foam35\]/);assert.match(workflow,/safeAuxiliaryReceipt/);assert.match(workflow,/font setup expected exit0 actual=/);
 });

@@ -94,3 +94,21 @@ export function protectPublicTrailingUrlCanvas(canvas,viewport,scope){
   return ()=>{try{if(canvas.width!==w||canvas.height!==h)return false;const after=ctx.getImageData(L,T,R-L,B-T).data;return after.length===before.length&&before.every((v,i)=>v===after[i]);}catch{return false;}};
  }catch{return null;}
 }
+
+// Passive typed diagnostics only. No source strings, pixels or authority are
+// exposed; this also keeps arbitrary worker/renderer text out of CI logs.
+const urlStages=new Set(['intent-ready','intent-held','worker-dispatch','incompatible-owner','worker-held','worker-verified','scope-aborted','no-producer','source-size','unavailable']);
+const urlHostStages=new Set(['direct-witness-held','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception']);
+const urlWorkerStages=new Set(['request-admission','worker-reply-admission','worker-timeout','worker-request','source-page','source-layout-bind','url-wire-source','trailing-url-source','trailing-url-omission-raster','trailing-url-visible','trailing-url-carrier','trailing-url-reopen','trailing-url-pixel-proof','mixed-source-bind','mixed-joint-omission','mixed-original-clean','mixed-joint-visible','mixed-joint-carrier','mixed-independent-reopen','mixed-joint-transcript','mixed-joint-pixels','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding']);
+const count=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
+export function publicTrailingUrlDiagnostic(value){
+ try{
+  if(!value||data(value,'page')!==2||!count(data(value,'expected'),2)||value.expected<1||!count(data(value,'intent'),value.expected)||typeof data(value,'enabled')!=='boolean'||!urlStages.has(data(value,'stage'))||!count(data(value,'placed'),value.expected)||typeof data(value,'fallback')!=='boolean')return null;
+  const out={page:2,expected:value.expected,intent:value.intent,enabled:value.enabled,stage:value.stage,placed:value.placed,fallback:value.fallback};
+  for(const k of ['typed','otherCandidates','verified'])if(count(data(value,k),k==='verified'?value.expected:1500))out[k]=data(value,k);
+  if(typeof data(value,'priorSamePage')==='boolean')out.priorSamePage=data(value,'priorSamePage');
+  if(urlWorkerStages.has(data(value,'workerStage')))out.workerStage=data(value,'workerStage');else if(data(value,'workerStage')!==undefined)out.workerStage='other-worker-held';
+  if(urlHostStages.has(data(value,'host')))out.host=data(value,'host');
+  return out;
+ }catch{return null;}
+}
