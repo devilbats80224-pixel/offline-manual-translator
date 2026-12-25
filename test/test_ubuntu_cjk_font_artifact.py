@@ -1,4 +1,6 @@
 import hashlib
+import contextlib
+import io
 import importlib.util
 import json
 import os
@@ -75,8 +77,16 @@ class FontArtifact(unittest.TestCase):
                 font.install(directory,self.evidence["sha256"])
     def test_producer_downloads_once_authenticated_then_local_install(self):
         output=self.root/"output"
-        with mock.patch.dict(os.environ,{"GITHUB_OUTPUT":str(output)}),mock.patch.object(font,"metadata",return_value=self.evidence),mock.patch.object(font,"run",side_effect=self.fake_run):
+        log=io.StringIO()
+        def download_captured(stage,argv,capture=False,cwd=None):
+            if stage=="apt-download":
+                self.assertTrue(capture,"raw configured mirror transport must not reach workflow logs")
+                self.fake_run(stage,argv,capture,cwd)
+                return "synthetic resolved transport detail never printed"
+            return self.fake_run(stage,argv,capture,cwd)
+        with contextlib.redirect_stdout(log),mock.patch.dict(os.environ,{"GITHUB_OUTPUT":str(output)}),mock.patch.object(font,"metadata",return_value=self.evidence),mock.patch.object(font,"run",side_effect=download_captured):
             font.prepare(self.root/"artifact")
+        self.assertNotIn("synthetic resolved transport detail",log.getvalue())
         dl=[a for s,a in self.calls if s=="apt-download"]
         self.assertEqual(len(dl),1)
         self.assertEqual(dl[0],["timeout","--kill-after=10s","180s","apt-get",*font.APT,"download",f"{font.PACKAGE}={self.version}"])
@@ -115,14 +125,25 @@ class FontArtifact(unittest.TestCase):
             self.assertEqual(font.metadata(),expected)
             signed.assert_called_once_with(expected)
 
-    def test_runner_mirror_list_exact_official_routes_and_refuses_foreign(self):
+    def test_runner_transport_format_not_package_authority(self):
+        # Comments, blank lines, alternate root-managed mirror formatting
+        # do not grant package authority. Signature and exact SHA/size do.
+        data=b"# Runner-provided transport\n\nhttps://archive.ubuntu.com/ubuntu priority:2\nhttps://security.ubuntu.com/ubuntu/ priority:3\n"
+        self.assertEqual(font.verify_runner_mirror_text(data),{"lines":4,"comments":1,"blank":1,"known":2,"other":0,"noncanonical":1})
+
+    def test_runner_mirror_list_reports_only_fixed_counts_without_granting_authority(self):
         azure=b"http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\n"
         fallback=b"https://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n"
-        font.verify_runner_mirror_text(azure+fallback)
-        font.verify_runner_mirror_text(fallback)
-        for bad in [b"",azure,azure+fallback+b"https://foreign.invalid/ubuntu/ priority:4\n",fallback.replace(b"priority:2",b"priority:1"),fallback.replace(b"archive.ubuntu.com",b"archive.ubuntu.com.foreign.invalid"),fallback.replace(b"ubuntu/",b"ubuntu/snapshot/"),fallback+b"\xff"]:
-            with self.subTest(bad=bad),self.assertRaises(font.FontError):
-                font.verify_runner_mirror_text(bad)
+        self.assertEqual(font.verify_runner_mirror_text(azure+fallback),{"lines":3,"comments":0,"blank":0,"known":3,"other":0,"noncanonical":0})
+        self.assertEqual(font.verify_runner_mirror_text(fallback)["known"],2)
+        for varied in [b"",azure,azure+fallback+b"https://foreign.invalid/ubuntu/ priority:4\n",fallback.replace(b"priority:2",b"priority:1"),fallback.replace(b"archive.ubuntu.com",b"archive.ubuntu.com.foreign.invalid"),fallback.replace(b"ubuntu/",b"ubuntu/snapshot/"),fallback+b"\xff"]:
+            with self.subTest(varied=varied):
+                # No transport bytes are returned or considered a package
+                # signature, and all counts have a fixed bounded schema.
+                counts=font.verify_runner_mirror_text(varied)
+                self.assertEqual(set(counts),{"lines","comments","blank","known","other","noncanonical"})
+                self.assertTrue(all(type(v) is int and v>=0 for v in counts.values()))
+        self.assertEqual(font.verify_runner_mirror_text(azure+fallback+b"https://foreign.invalid/ubuntu/ priority:4\n")["other"],1)
 
     def test_signature_and_package_index_independent_from_receipt(self):
         path=self.root/"azure.archive.ubuntu.com_ubuntu_dists_noble_main_binary-amd64_Packages.lz4"
