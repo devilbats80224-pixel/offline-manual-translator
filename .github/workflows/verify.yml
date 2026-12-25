@@ -1399,7 +1399,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop]
+        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop, novel-novellus-ordinary, novel-novellus-sop]
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -1465,9 +1465,15 @@ jobs:
         if: matrix.lane == 'sop'
         run: node test/sop-full-image-scheduling-browser.mjs
       - name: Actual ordinary or authenticated SOP body, Save and reopen
+        if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:
           LANE: ${{ matrix.lane }}
         run: node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"
+      - name: Actual unseen Novellus full body, figures, Preview, Save and reopen
+        if: startsWith(matrix.lane, 'novel-novellus-')
+        env:
+          LANE: ${{ matrix.lane }}
+        run: node test/novellus-whole-browser.mjs "${LANE#novel-novellus-}"
       - name: Report latest exact reading and Save failure
         if: failure()
         run: |
