@@ -31,7 +31,7 @@ import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
-import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,scopedOwnedOmissionCanvasWitness,beginProtectedOwnerCanvas,attemptProtectedOwnerPaint,scopedWorkerPreviewScale,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
+import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,scopedOwnedOmissionCanvasWitness,beginProtectedOwnerCanvas,attemptProtectedOwnerPaint,beginCommittedOwnerDeltaLedger,scopedWorkerPreviewScale,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
 import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
 import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
@@ -1289,6 +1289,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // Image/caption operations are distinct owners too. Their existing
         // boolean success controls placement, counters and fallback readings.
         // A held owner returns false before the caller records placement.
+        const ownerFrameTarget=target;
+        const exactOwnerLedger=protectBodyOwners&&displayPage?.fo13TwoLine===true&&Array.isArray(scopedDirect.protectedRemoval)?
+          beginCommittedOwnerDeltaLedger({target:ownerFrameTarget,sourceScopes:scopedDirect.ranges,protectedScopes:ownerFootprints,current:()=>pendingCurrent()&&!artwork.stopped()&&directCanvases[1]===ownerFrameTarget.canvas}):null;
+        if(protectBodyOwners&&displayPage?.fo13TwoLine===true&&Array.isArray(scopedDirect.protectedRemoval)&&!exactOwnerLedger)return rejected;
+        const ownerCommitProof=lengths=>exactOwnerLedger?(before,after)=>exactOwnerLedger.accept(before,after,[
+          ...stampedRegions.slice(lengths[2]).map(q=>physical(q)),
+          ...nativeRegion.placements.slice(lengths[4]).flatMap(r=>r.boxes??[]),
+          ...nativeRegion.protectedPaint.slice(lengths[5])
+        ]):undefined;
         async function runProtectedImageOwner(paint){
           if(!protectBodyOwners)return paint();
           const ownerTarget=target,arrays=[layout,overflow,stampedRegions,committedCaptions,nativeRegion.placements,nativeRegion.protectedPaint],lengths=arrays.map(a=>a.length);
@@ -1300,7 +1309,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           try{result=await paint();}catch(e){error=e;}
           finally{target=ownerTarget;}
           const newStamps=stampedRegions.slice(lengths[2]),conflictingStamp=newStamps.some(box=>displayRows.some(r=>overlapsNativeReview(box,r.protectedScope??r.scope))||compositeProtected.some(q=>overlapsNativeReview(box,q)));
-          const state=tx.finish({cancel:!!error||!result,conflictingStamp});
+          const state=tx.finish({cancel:!!error||!result,conflictingStamp,onCommit:ownerCommitProof(lengths)});
           if(state!=='committed')arrays.forEach((a,i)=>{a.length=lengths[i];});
           if(error)throw error;
           if(state==='invalid'||!current())throw Error('protected image owner transaction stale or invalid');
@@ -3122,7 +3131,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               target=ownerTarget;
               const newStamps=stampedRegions.slice(ownerLengths[2]),conflictingStamp=newStamps.some(box=>displayRows.some(r=>overlapsNativeReview(box,r.protectedScope??r.scope))||compositeProtected.some(q=>overlapsNativeReview(box,q))||
                 displayRows.some(r=>r.kind==='public-bom')&&overlapsNativeReview(box,dualBomProtectedBand())||displayRows.some(r=>r.kind==='fo17-compact')&&overlapsNativeReview(box,fo17CompactProtectedBand()));
-              const result=ownerTransaction.finish({cancel:ownerFailed,conflictingStamp});
+              const result=ownerTransaction.finish({cancel:ownerFailed,conflictingStamp,onCommit:ownerCommitProof(ownerLengths)});
               if(result==='held'){
                 ownerArrays.forEach((a,i)=>{a.length=ownerLengths[i];});
                 const record={page:s.p,state:'unsupported-layout',kind:'native-protected-owner-conflict',source:t.orig,translation:t.tr,reason:'獨立原始文字或圖片保護區有衝突；保留原圖與完整閱讀譯文。'};
@@ -3140,6 +3149,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           stampedRegions.some(box=>overlapsNativeReview(box,dualBomProtectedBand()))||
           direct&&!dualBomProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport)))return rejected;
         if(displayRows.some(r=>r.kind==='fo17-compact')&&(stampedRegions.some(box=>overlapsNativeReview(box,fo17CompactProtectedBand()))||direct&&!fo17CompactProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport)))return rejected;
+        if(exactOwnerLedger){
+          const delta=await exactOwnerLedger.seal();
+          if(!pendingCurrent()||artwork.stopped())return staleProcedure;
+          if(!delta)return rejected;
+          const pageTrace=scopedDiagnostic?.displayTrace?.pages.find(p=>p.page===s.p);if(pageTrace)pageTrace.hostGenericPaint=delta;
+        }
         if(direct&&displayRows.length){
          if(!scopedDirect?.check()||compositePage&&!telProtectedPixels?.()||urlProtectedPixels.some(check=>!check())){if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='post-stamp-witness-held';if((fo13Page||displayPage?.preservedRasterHeading===true)&&scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'post-stamp-witness-held'};return rejected;}
          if(compositePage||fo13Page){const r=displayRows[0];nativeRegion.placements.push({rowId:s.units.indexOf(r.unit),source:r.unit.orig,translation:r.translation,boxes:scopedDirect.ranges.slice(scoped.length)});}
@@ -3204,7 +3219,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...(p?.workerRasterAttribution?{workerRasterAttribution:p.workerRasterAttribution}:{}),
           ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
           ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),
-          ...(p?.hostPreviewScale===1.5&&placed===2&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true}:{})}:{})});
+          ...(p?.hostPreviewScale===1.5&&placed===2&&!trace?.fallback?{hostPreviewScale:1.5,...(p.hostOmissionBound===true?{hostOmissionBound:true,...(p.hostGenericPaint?{hostGenericPaint:p.hostGenericPaint}:{})}:{})}:{})});
       }
       if(scopedDiagnostic)for(const f of headingDiagnosticPages){
         const trace=scopedDiagnostic.displayTrace,p=trace?.pages.find(x=>x.page===f.page);

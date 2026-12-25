@@ -346,7 +346,7 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
   if(!equal(read(ctx).data,baseline.data)){scratch.width=scratch.height=1;return null;}
   let done=false;
   const dispose=()=>{scratch.width=scratch.height=1;};
-  const finish=({conflictingStamp=false,cancel=false}={})=>{
+  const finish=({conflictingStamp=false,cancel=false,onCommit}={})=>{
    if(done)return 'invalid';done=true;
    try{
     if(cancel||!current())return 'stale';
@@ -358,7 +358,7 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
     }
     if(!current())return 'stale';
     target.putImageData(next,0,0);
-    if(!verify()){
+    if(!verify()||onCommit&&(!equal(read(target).data,next.data)||!onCommit(baseline.data,next.data))){
      target.putImageData(baseline,0,0);
      return equal(read(target).data,baseline.data)&&verify()?'held':'invalid';
     }
@@ -397,4 +397,40 @@ export async function attemptProtectedOwnerPaint({context,arrays,paint,catchFail
   return false;
  }
  return result;
+}
+
+
+// Exact committed-owner exterior ledger. The initial native candidate has
+// already independently proved every exterior pixel equal to the original.
+// Each accepted owner must account for every changed byte in its own actual
+// recorded paint boxes; all prior pixels remain chained byte-for-byte.
+// Only a bounded count/hash is exposed, never geometry, pixels or source.
+export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedScopes,current}={}){
+ try{
+  const w=target.canvas.width,h=target.canvas.height,read=()=>target.getImageData(0,0,w,h).data,valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[0]<r[2]&&r[1]<r[3];
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!sourceScopes?.length||!protectedScopes?.length||![...sourceScopes,...protectedScopes].every(valid)||!current())return null;
+  const initial=read();let expected=initial.slice(),owners=0;
+  const same=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]),inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],changed=(a,b,k)=>[0,1,2,3].some(j=>a[k+j]!==b[k+j]);
+  return {
+   accept(before,after,boxes){
+    if(!current()||!same(before,expected)||after.length!==expected.length||!Array.isArray(boxes)||boxes.length>512||!boxes.every(valid))return false;
+    let changes=0;
+    for(let i=0;i<w*h;i++){const k=i*4;if(!changed(before,after,k))continue;const x=i%w,y=Math.floor(i/w);
+     if(!boxes.some(q=>inside(q,x,y))||[...sourceScopes,...protectedScopes].some(q=>inside(q,x,y)))return false;changes++;
+    }
+    if(changes){if(owners>=300)return false;owners++;expected=after.slice();}
+    return true;
+   },
+   async seal(){
+    if(!current()||!same(read(),expected))return null;
+    const packed=new Uint8Array(w*h*12),view=new DataView(packed.buffer);let count=0;
+    for(let i=0;i<w*h;i++){const k=i*4;if(!changed(initial,expected,k))continue;
+     const x=i%w,y=Math.floor(i/w);if([...sourceScopes,...protectedScopes].some(q=>inside(q,x,y)))return null;
+     const at=count++*12;view.setUint32(at,i);packed.set(initial.subarray(k,k+4),at+4);packed.set(expected.subarray(k,k+4),at+8);
+    }
+    const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',packed.subarray(0,count*12))),n=>n.toString(16).padStart(2,'0')).join('');
+    return current()&&same(read(),expected)?{owners,count,sha}:null;
+   }
+  };
+ }catch{return null;}
 }

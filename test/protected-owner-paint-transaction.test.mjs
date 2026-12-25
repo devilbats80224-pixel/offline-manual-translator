@@ -30,7 +30,7 @@ test('actual layout routes each generic body owner into detached target and reve
  assert.match(body,/if\(protectBodyOwners&&!verifyProtectedOwners\(\)\)/);
  assert.match(body,/target=ownerTransaction\.context;[\s\S]*?try\{/);
  assert.match(body,/finally\{\s+if\(ownerTransaction\)\{\s+target=ownerTarget;/);
- assert.match(body,/ownerTransaction\.finish\(\{cancel:ownerFailed,conflictingStamp\}\)/);
+ assert.match(body,/ownerTransaction\.finish\(\{cancel:ownerFailed,conflictingStamp,onCommit:ownerCommitProof\(ownerLengths\)\}\)/);
  assert.match(body,/result==='held'[\s\S]*?ownerArrays\.forEach\(\(a,i\)=>\{a\.length=ownerLengths\[i\];\}\)[\s\S]*?native-protected-owner-conflict/);
  assert.match(source.slice(end),/if\(!scopedDirect\?\.check\(\)\|\|compositePage&&!telProtectedPixels\?\.\(\)\|\|urlProtectedPixels\.some/);
 });
@@ -40,7 +40,7 @@ test('actual pre-body image owner wrapper atomically commits only proved disjoin
  assert.ok(start>=0&&end>start);
  const run=new Function('env','beginProtectedOwnerCanvas','put',`
   let {target,layout,overflow,stampedRegions,committedCaptions,nativeRegion,directCanvases,document}=env;
-  const protectBodyOwners=true,ownerFootprints=[[3,3,6,6]],displayRows=[{scope:[3,3,6,6]}],compositeProtected=[];
+  const ownerCommitProof=()=>undefined,protectBodyOwners=true,ownerFootprints=[[3,3,6,6]],displayRows=[{scope:[3,3,6,6]}],compositeProtected=[];
   const pendingCurrent=()=>true,artwork={stopped:()=>false},verifyProtectedOwners=()=>directCanvases[1].getContext().getImageData().data[(4*12+4)*4]===255;
   const overlapsNativeReview=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
   ${source.slice(start,end)}

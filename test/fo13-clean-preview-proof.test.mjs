@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ownedOmissionRasterProof,scopedOwnedOmissionCanvasWitness,scopedDirectCanvasWitness} from '../src/pdf-native-scoped-layout.mjs';
+import {ownedOmissionRasterProof,scopedOwnedOmissionCanvasWitness,scopedDirectCanvasWitness,beginCommittedOwnerDeltaLedger} from '../src/pdf-native-scoped-layout.mjs';
 import {independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
 test('source-owned removal over exact protected image is accepted only against independent clean frame, never arbitrary protected delta',()=>{
  const width=30,height=30,scopes=[[1,1,12,10],[1,12,12,23]],rasters=Array.from({length:7},(_,i)=>i===5?[1,13,3,16]:[20,i*3,22,i*3+2]);
@@ -22,4 +22,41 @@ test('source-owned removal over exact protected image is accepted only against i
  }
  put(final,1,13);assert.equal(accepted.check(),false);put(final,1,13,255);
  put(original,20,1);assert.equal(accepted.check(),false);
+});
+
+import {createHash} from 'node:crypto';
+test('only exact independently committed owner delta can explain legitimate disjoint final paint; no protected or unowned exemption',async()=>{
+ const width=30,height=30,scopes=[[1,1,12,10],[1,12,12,23]],rasters=Array.from({length:7},(_,i)=>i===5?[1,13,3,16]:[20,i*3,22,i*3+2]);
+ const make=()=>new Uint8ClampedArray(width*height*4).fill(255),original=make(),clean=make(),candidate=make(),put=(a,x,y,v=0)=>a[(y*width+x)*4]=v;
+ for(const y of [2,13])for(let k=0;k<5;k++)for(let j=0;j<5;j++)put(original,1+j,y+k);
+ for(const y of [2,13])for(let k=0;k<5;k++)for(let j=0;j<5;j++)put(candidate,7+j,y+k);
+ let actual=candidate.slice();
+ const target={canvas:{width,height},getImageData:()=>({data:actual.slice()})},ledger=beginCommittedOwnerDeltaLedger({target,sourceScopes:scopes,protectedScopes:rasters,current:()=>true});
+ assert.ok(ledger);
+ const next=candidate.slice();put(next,15,25);
+ assert.equal(ledger.accept(candidate,next,[[14,24,16,26]]),true);actual=next;
+ const delta=await ledger.seal();assert.equal(delta.count,1);assert.equal(delta.owners,1);
+ const args={original,clean,actual,width,height,scopes,rasters};
+ assert.equal(independentlyCompareFo13Frames(args),null); // prior exact proof rejected disjoint generic paint.
+ const measured=independentlyCompareFo13Frames({...args,allowGeneric:true});
+ assert.equal(measured.genericBytes.length,12);assert.equal(createHash('sha256').update(measured.genericBytes).digest('hex'),delta.sha);
+ const forged=next.slice();put(forged,16,25);
+ assert.equal(ledger.accept(next,forged,[[14,24,16,26]]),false);actual=forged;
+ assert.equal(await ledger.seal(),null);
+ const forgedProof=independentlyCompareFo13Frames({...args,actual:forged,allowGeneric:true});assert.notEqual(createHash('sha256').update(forgedProof.genericBytes).digest('hex'),delta.sha);
+ const protectedChange=next.slice();put(protectedChange,20,1);assert.equal(independentlyCompareFo13Frames({...args,actual:protectedChange,allowGeneric:true}),null);
+ const foreignOmission=clean.slice();put(foreignOmission,15,25);assert.equal(independentlyCompareFo13Frames({...args,clean:foreignOmission,allowGeneric:true}),null);
+});
+import {readFileSync} from 'node:fs';
+test('actual independent Fo13 harness uses enclosing BrowserContext for both Page and SOP Frame; earliest bounded phase survives failures',async()=>{
+ const script=readFileSync(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');
+ const start=script.indexOf('async function verifyFo13IndependentCleanPreview('),end=script.indexOf('async function verifyPreview(',start);assert.ok(start>=0&&end>start);
+ const run=new Function('env',`const {getDocument,VerbosityLevel,input,H,fo13LineHashes,fo13NativeScopes,prepareSourceBoundPageOmission,row,OPS,need,readFo13PreviewFrames,readFile,base,independentFo13CleanPreviewProof,independentlyCompareFo13Frames}=env; ${script.slice(start,end)} return verifyFo13IndependentCleanPreview;`);
+ const input=Buffer.from('synthetic'),env={input,VerbosityLevel:{ERRORS:0},H:x=>x,fo13LineHashes:['first','second'],fo13NativeScopes:[[0,0,1,1],[1,1,2,2]],getDocument:()=>({promise:Promise.resolve({getPage:async()=>({getTextContent:async()=>({items:Array.from({length:21},(_,i)=>({str:i===19?'first':'second'}))})})}),destroy:async()=>{}}),prepareSourceBoundPageOmission:async()=>({binding:{operators:9},bytes:input}),row:{sha256:'synthetic'},OPS:{},need:(v)=>{if(!v)throw Error('held');},readFo13PreviewFrames:()=>{},readFile:async()=>input,base:'http://localhost',independentFo13CleanPreviewProof:()=>{},independentlyCompareFo13Frames:()=>{}};
+ const verify=run(env),frame={evaluate:async()=>({original:'frame',final:'frame'})}; // no context() method, just like SOP Frame
+ let closed=0;
+ const context={newPage:async()=>({goto:async()=>{},evaluate:async()=>({stage:'proved',proof:{actual:7}}),close:async()=>{closed++;}})};
+ assert.deepEqual(await verify(frame,context,918,1188,[],[],null),{stage:'proved',proof:{actual:7}});assert.equal(closed,1);
+ assert.deepEqual(await verify(frame,{newPage:async()=>{throw Error('private raw error');}},918,1188,[],[],null),{stage:'independent-context-page',proof:null});
+ assert.deepEqual(await verify({evaluate:async()=>{throw Error('private raw error');}},context,918,1188,[],[],null),{stage:'actual-frame-read',proof:null});
 });
