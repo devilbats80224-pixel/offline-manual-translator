@@ -1,3 +1,4 @@
+import {exactMixedCarrierReadback,mixedCarrierLineReceipt} from './pdf-native-mixed-member-fit.mjs';
 import {prepareAtomicPrimaryNativeSource,atomicPrimaryNativeSourceCurrent} from './pdf-native-primary-group-source.mjs';
 import {paintAtomicPrimaryMixedCandidate} from './pdf-native-mixed-primary-carrier.mjs';
 import {sameAtomicPrimaryResourceSubset,sameAtomicPrimaryNonselectedPages} from './pdf-native-resource-witness.mjs';
@@ -831,7 +832,7 @@ export async function prepareAtomicPrimaryNativeCandidate({source,sourceSha,requ
   if(!live()||!visible||!final||[visible,final].some(r=>r.pages!==original.pages||r.rotation!==0||!same(r.view,original.view))||!same(clean.items,visible.items))return null;
   const additions=[];let next=0;
   for(const item of final.items){if(next<clean.items.length&&same(item,clean.items[next]))next++;else additions.push(item);}
-  if(next!==clean.items.length||additions.length!==painted.lines.length||additions.some((item,i)=>carrierOwner(item,painted.lines,0)!==i))return null;
+  if(next!==clean.items.length||additions.length!==painted.lines.length||additions.some((item,i)=>!exactMixedCarrierReadback(item,painted.lines[i])))return null;
   for(const member of plan.members){const lines=painted.lines.filter(r=>r.rowIndex===member.rowIndex);if(lines.map(r=>r.localized).join('')!==member.target)return null;}
   note('mixed-pixel-proof');const changes=[];
   for(const [i,scale] of [1,1.5].entries()){
@@ -839,7 +840,8 @@ export async function prepareAtomicPrimaryNativeCandidate({source,sourceSha,requ
    if(!written||!finalDelta||!sameFrame(c,d)||scopes.some(q=>!preservedRasterHeadingPixels(a,b,c,q)))return null;
    changes.push({scale,removed:removed[i],written,finalDelta});
   }
+  const lineReceipts=painted.lines.map(line=>{const r=mixedCarrierLineReceipt(line);return r?{rowIndex:line.rowIndex,...r}:null;});if(lineReceipts.some(r=>!r))return null;
   const finalSha=await hash(painted.final);if(!live())return null;
-  return {bytes:painted.final,binding:{sourceSha,pageNumber,displayRotation:0,scopes,sha:finalSha,changes,members:plan.members.map(m=>({rowIndex:m.rowIndex,sourceSHA:m.sourceSHA,targetSHA:m.targetSHA,scopes:m.scopes.length,boldSpans:m.spans.length})),workerCandidate:true,hostAdmitted:false,paintAuthority:false}};
+  return {bytes:painted.final,binding:{sourceSha,pageNumber,displayRotation:0,scopes,sha:finalSha,changes,lineReceipts,members:plan.members.map(m=>({rowIndex:m.rowIndex,sourceSHA:m.sourceSHA,targetSHA:m.targetSHA,scopes:m.scopes.length,boldSpans:m.spans.length})),workerCandidate:true,hostAdmitted:false,paintAuthority:false}};
  }catch{return null;}
 }

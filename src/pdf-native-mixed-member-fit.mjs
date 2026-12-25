@@ -2,6 +2,7 @@
 // new translation or placement grant. Only break its exact target inside its
 // existing ordered physical line scopes; never redistribute across members.
 import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const number=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<16384;
 const han=/\p{Script=Han}/u,allowed=/^[\p{Script=Han}A-Za-z0-9 ()（）。，、；：®™.+/%°\-–—「」『』!?！？:,'"“”]$/u;
 const rectangle=q=>Array.isArray(q)&&q.length===4&&q.every(number)&&q[0]<q[2]&&q[1]<q[3];
@@ -65,4 +66,32 @@ export function fitMixedNativeMember({target,spans,scopes,placements,measure}={}
   }
   return null;
  }catch{return null;}
+}
+
+// The mixed invisible Type3 carrier uses a separate code for each distinct
+// character/width pair. Audit the actual reopened string and its *ordered*
+// per-occurrence advances, never a whitespace-normalized or merely contained
+// search item. 0.08pt matches the existing PDF.js numeric transform tolerance
+// and is far below one permitted glyph/space at the unchanged 8pt floor.
+export const mixedCarrierReadbackTolerance=.08;
+export function mixedCarrierLineReceipt(line){
+ try{
+  const {localized,glyphs,placement,box}=line??{}, {x,y,size}=placement??{};
+  if(typeof localized!=='string'||!localized.length||!Array.isArray(glyphs)||glyphs.length!==localized.length||!rectangle(box)||![x,y,size].every(number)||size<8||size>18||y-size*.2<box[1]||y+size*.9>box[3]||x<box[0])return null;
+  let units=0;
+  for(const [i,g] of glyphs.entries()){
+   if(g?.text!==localized[i]||typeof g.bold!=='boolean'||g.italic!==false||!Number.isSafeInteger(g.advance)||g.advance<110||g.advance>1800||!number(g.x)||Math.abs(g.x-(x+units*size/1000))>1e-6)return null;
+   units+=g.advance;
+  }
+  const width=units*size/1000;if(!number(width)||width<=0||x+width>box[2])return null;
+  const targetSHA=boundedSourceSHA256(localized);return targetSHA?{targetSHA,width}:null;
+ }catch{return null;}
+}
+export function exactMixedCarrierReadback(item,line){
+ try{
+  const expected=mixedCarrierLineReceipt(line),[text,tr,w,h]=item??[],{x,y,size}=line?.placement??{},e=mixedCarrierReadbackTolerance;
+  return !!expected&&text===line.localized&&Array.isArray(tr)&&tr.length===6&&tr.every(number)&&[w,h].every(number)&&w>0&&h>0&&
+   [size,0,0,size,x,y].every((v,i)=>Math.abs(tr[i]-v)<=e)&&Math.abs(w-expected.width)<=e&&
+   tr[4]>=line.box[0]-e&&tr[4]+w<=line.box[2]+e&&tr[5]-size*.2>=line.box[1]-e&&tr[5]+size*.9<=line.box[3]+e;
+ }catch{return false;}
 }

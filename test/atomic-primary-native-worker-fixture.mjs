@@ -7,6 +7,7 @@ import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {createCanvas} from '@napi-rs/canvas';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {mixedCarrierReadbackTolerance} from '../src/pdf-native-mixed-member-fit.mjs';
 import {prepareAtomicPrimaryNativeCandidate} from '../src/pdf-native-display-replacement.mjs';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 const H=x=>createHash('sha256').update(x).digest('hex');
@@ -28,7 +29,13 @@ const b=proof.binding;assert.equal(b.sourceSha,meta.sha256);assert.equal(b.pageN
 assert.deepEqual(b.members.map(r=>[r.rowIndex,r.sourceSHA,r.targetSHA,r.scopes,r.boldSpans]),entry.primaryGroups[0].rows.map((r,i)=>[r.index,r.sourceSHA,r.targetSHA,i+1,2]));
 assert.equal(b.scopes.length,3);assert.deepEqual(b.changes.map(r=>r.scale),[1,1.5]);assert.ok(b.changes.every(r=>['removed','written','finalDelta'].every(k=>r[k].length===3&&r[k].every(n=>n>=20))));
 const reopened=open(proof.bytes.slice());try{const p=await(await reopened.promise).getPage(7),items=(await p.getTextContent()).items.filter(i=>i.str?.trim());assert.equal((await p.getAnnotations({intent:'any'})).length,0);
- const owned=b.scopes.map(q=>items.filter(i=>i.transform[4]>=q[0]&&i.transform[4]+i.width<=q[2]+.2&&i.transform[5]-i.height*.2>=q[1]-.2&&i.transform[5]+i.height*.9<=q[3]+.2).map(i=>i.str).join(''));
- assert.equal(H(owned[0].replace(/\s/gu,'')),H(request.rows[0].localized.replace(/\s/gu,'')));assert.equal(H(owned.slice(1).join('').replace(/\s/gu,'')),H(request.rows[1].localized.replace(/\s/gu,'')));
+ const owned=b.scopes.map(q=>items.filter(i=>i.transform[4]>=q[0]&&i.transform[4]+i.width<=q[2]+.2&&i.transform[5]-i.height*.2>=q[1]-.2&&i.transform[5]+i.height*.9<=q[3]+.2));
+ assert.equal(b.lineReceipts.length,3);assert.deepEqual(b.lineReceipts.map(r=>r.rowIndex),[16,17,17]);
+ for(const [i,actual] of owned.entries()){
+  assert.equal(actual.length,1,'one exact searchable line per native scope');assert.equal(actual[0].dir,'ltr');
+  assert.equal(H(actual[0].str),b.lineReceipts[i].targetSHA,'exact reopened line spacing and characters');
+  assert.ok(Math.abs(actual[0].width-b.lineReceipts[i].width)<=mixedCarrierReadbackTolerance,'exact reopened mixed occurrence advance');
+ }
+ assert.equal(H(owned[0][0].str),H(request.rows[0].localized));assert.equal(H(owned.slice(1).map(r=>r[0].str).join('')),H(request.rows[1].localized));
 }finally{await reopened.destroy();}
 console.log(JSON.stringify({stage:'atomic-primary-native-worker-reopen',members:2,scopes:3,scales:b.changes.map(r=>r.scale),hostAdmitted:false,paintAuthority:false,result:'pass'}));
