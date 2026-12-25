@@ -57,7 +57,7 @@ import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
 import {reviewedWordmarkPlacement, isRasterWordmarkSize, verifiedRasterWordmark, reviewedRasterWordmarkAsset, verifyRasterWordmarkBacking, publishRasterWordmark} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
-import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes} from './ocr-flat-label-layout.mjs';
+import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame} from './ocr-flat-label-layout.mjs';
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
@@ -1854,9 +1854,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!traits){onRefusal?.('font-traits-unconfirmed');return null;}
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
+        let smallFlatHighProofs=0;
         async function replaceFlatOcrLabel(source,translation,box,figure,reject){
           const [l,b,r,t]=box,pad=1.6;
-          let w=r-l+2*pad,h=t-b+2*pad,rect=[l-pad,b-pad,r+pad,t+pad],expanded=null;
+          let w=r-l+2*pad,h=t-b+2*pad,rect=[l-pad,b-pad,r+pad,t+pad],expanded=null,expansionOwners=null,sourceScaleWitness=null;
           if(!/^[\p{L}\d][^\r\n]{1,84}$/u.test(source)||/[\r\n]/u.test(translation)||h>28||w<14||w>165)return reject('flat-source-size');
           const nativePageLines=s.units.map(u=>u.orig);
           const textRects=s.units.flatMap(line=>line.boxes.map(u=>[u.x-1,u.y-u.h*.25-1,u.x+u.w+1,u.y+u.h+1]));
@@ -1871,8 +1872,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               photoRegions.filter(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5)).length!==1)return reject('flat-source-size');
             const annotationOwners=await allFlatLabelAnnotationBoxes(originalPage);
             if(!live()||!annotationOwners)return reject('flat-small-owner-held');
-            expanded=smallFlatLabelFrame({box,figure,source,translation,nativePageLines,
-              protectedBoxes:[...committedCaptions,...textRects,...photoRegions.filter(q=>q!==figure),...labelBoxes.filter(q=>q!==candidate).map(q=>q.box),...annotationOwners,...vectorMarks.map(q=>q.box),...stampedRegions]});
+            expansionOwners=[...committedCaptions,...textRects,...photoRegions.filter(q=>q!==figure),...labelBoxes.filter(q=>q!==candidate).map(q=>q.box),...annotationOwners,...vectorMarks.map(q=>q.box),...stampedRegions];
+            expanded=smallFlatLabelFrame({box,figure,source,translation,nativePageLines,protectedBoxes:expansionOwners});
             if(!expanded)return reject('flat-small-owner-held');
             rect=expanded.rect;w=rect[2]-rect[0];h=8;
           }
@@ -1881,30 +1882,63 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if([...committedCaptions,...textRects,...photoRegions.filter(q=>q!==figure)].some(overlap))return reject('flat-protected-overlap');
           const snap=await getPageProof();if(!snap)return reject('flat-source-proof');
           const {pv,context,proof}=snap;
-          const a=pv.convertToViewportPoint(rect[0],rect[3]), z=pv.convertToViewportPoint(rect[2],rect[1]);
-          const x=Math.floor(a[0]),y=Math.floor(a[1]),pw=Math.ceil(z[0])-x,ph=Math.ceil(z[1])-y;
-          if(x<0||y<0||x+pw>proof.width||y+ph>proof.height||pw<14||ph<12)return reject('flat-pixel-size');
+          const coords=(view,q,inward=false)=>{
+            const a=view.convertToViewportPoint(q[0],q[3]),z=view.convertToViewportPoint(q[2],q[1]);
+            return inward?[Math.ceil(a[0]),Math.ceil(a[1]),Math.floor(z[0]),Math.floor(z[1])]:[Math.floor(a[0]),Math.floor(a[1]),Math.ceil(z[0]),Math.ceil(z[1])];
+          };
+          const [x,y,X0,Y0]=coords(pv,rect),pw=X0-x,ph=Y0-y;
+          if(x<0||y<0||X0>proof.width||Y0>proof.height||pw<14||ph<12)return reject('flat-pixel-size');
+          let lowReason;
           const original=context.getImageData(x,y,pw,ph).data;
-          const colors=ocrFlatLabelBackdrop(original,pw,ph);
-          if(!colors)return reject('flat-backdrop');
+          let colors=(expanded?inspectLowFlatLabelBackdrop:ocrFlatLabelBackdrop)(original,pw,ph,r=>{lowReason=r;});
+          if(!expanded&&!colors)return reject('flat-backdrop');
           if(expanded){
-            const inner=(view,X,Y)=>{
-              const [l0,t0]=view.convertToViewportPoint(expanded.base[0],expanded.base[3]),[r0,b0]=view.convertToViewportPoint(expanded.base[2],expanded.base[1]);
-              return [Math.ceil(l0)-X,Math.ceil(t0)-Y,Math.floor(r0)-X,Math.floor(b0)-Y];
-            };
-            if(!live()||colors.background.some(v=>v!==255)||!exactWhiteFlatExtension({pixels:original,width:pw,height:ph,inner:inner(pv,x,y)}))return reject('flat-small-white-held');
-            // Independent original source render: bounded clipped second scale,
-            // not an upscaled prior crop, and never a complete page allocation.
-            const verifyView=originalPage.getViewport({scale:4});
-            const [left,top]=verifyView.convertToViewportPoint(rect[0],rect[3]),[right,bottom]=verifyView.convertToViewportPoint(rect[2],rect[1]);
-            const X=Math.floor(left),Y=Math.floor(top),W=Math.ceil(right)-X,H=Math.ceil(bottom)-Y;
-            if(X<0||Y<0||X+W>Math.ceil(verifyView.width)||Y+H>Math.ceil(verifyView.height)||W<14||H<12||W*H>350000)return reject('flat-small-white-held');
-            const independent=document.createElement('canvas');independent.width=W;independent.height=H;
-            try{
-              await originalPage.render({canvas:independent,viewport:verifyView,transform:[1,0,0,1,-X,-Y],background:'white'}).promise;
-              const data=independent.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
-              if(!live()||!exactWhiteFlatExtension({pixels:data,width:W,height:H,inner:inner(verifyView,X,Y)})||!ocrFlatLabelBackdrop(data,W,H))return reject('flat-small-white-held');
-            }finally{independent.width=independent.height=0;}
+            sourceScaleWitness={low:lowReason??'proved',scales:[],sourceSize:[r-l,t-b],sourceRelativeOwner:[l-figure[0],b-figure[1]],relativeInk:[]};
+            const report=reject;reject=why=>report(why,sourceScaleWitness);
+            if(!colors&&!['edge','ink-density-or-contrast'].includes(lowReason))return reject('flat-backdrop');
+            // An eligible small label needs two independent higher-sampled
+            // ORIGINAL source planes with unchanged physical constraints.
+            // The low resolution result remains a typed diagnostic, never
+            // new paint authority or an excuse for different source ink.
+            const probe=smallFlatProofBounds({frame:expanded,figure,protectedBoxes:expansionOwners});
+            if(!probe||!live())return reject('flat-small-owner-held');
+            if(smallFlatHighProofs>=4)return reject('flat-small-proof-budget-held');
+            smallFlatHighProofs++;
+            const planes=[];
+            for(const scale of [4,5.4]){
+              const view=originalPage.getViewport({scale}),[X,Y,R,B]=coords(view,probe),W=R-X,H=B-Y;
+              if(X<0||Y<0||R>Math.ceil(view.width)||B>Math.ceil(view.height)||W<14||H<12||W*H>350000)return reject('flat-small-white-held');
+              const c=document.createElement('canvas');c.width=W;c.height=H;
+              try{
+                await originalPage.render({canvas:c,viewport:view,transform:[1,0,0,1,-X,-Y],background:'white'}).promise;
+                const pixels=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
+                const inner=coords(view,expanded.base,true).map((v,i)=>v-(i%2?Y:X));
+                const ink=flatOwnedInkBounds({pixels,width:W,height:H,inner});
+                if(!ink||!live())return reject('flat-small-white-held');
+                const a=view.convertToPdfPoint(X+ink[0],Y+ink[1]),b=view.convertToPdfPoint(X+ink[2],Y+ink[3]);
+                const inkBounds=[a[0],b[1],b[0],a[1]];
+                planes.push({view,X,Y,W,H,pixels,inkBounds});
+                sourceScaleWitness.scales.push(scale);
+                sourceScaleWitness.relativeInk.push(inkBounds.map((v,i)=>v-(i%2?expanded.base[1]:expanded.base[0])));
+              }finally{c.width=c.height=0;}
+            }
+            const refined=refinedSmallFlatLabelFrame({frame:expanded,figure,protectedBoxes:expansionOwners,inkBounds:planes.map(p=>p.inkBounds)});
+            if(!refined||!live())return reject('flat-small-ink-geometry-held');
+            const highColors=[];
+            for(const {view,X,Y,W,H,pixels} of planes){
+              const [l,t,r,b]=coords(view,refined.rect),width=r-l,height=b-t;
+              if(l<X||t<Y||r>X+W||b>Y+H||width*height>350000)return reject('flat-small-white-held');
+              const selected=new Uint8ClampedArray(width*height*4);
+              for(let y=t;y<b;y++){const start=((y-Y)*W+l-X)*4;selected.set(pixels.subarray(start,start+width*4),(y-t)*width*4);}
+              const inner=coords(view,refined.base,true).map((v,i)=>v-(i%2?t:l));
+              let reason;
+              const color=normalizedFlatLabelBackdrop(selected,width,height,view.scale,r=>{reason=r;});
+              if(!color||!exactWhiteFlatExtension({pixels:selected,width,height,inner})||color.background.some(v=>v!==255))return reject('flat-small-normalized-'+(reason??'white-held'));
+              highColors.push(color);
+            }
+            if(highColors[0].ink.some((v,i)=>Math.abs(v-highColors[1].ink[i])>7)||!live())return reject('flat-small-ink-color-held');
+            colors=highColors[0];expanded=refined;rect=refined.rect;w=rect[2]-rect[0];h=Math.max(8,rect[3]-rect[1]);
+
           }
           const c=document.createElement('canvas'), px=3;
           c.width=Math.ceil(w*px);c.height=Math.ceil(h*px);
@@ -1935,7 +1969,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(!await stamp(c,{x:rect[0],y:rect[1],width:w,height:h},undefined,undefined,expanded?live:undefined))return reject('flat-stamp-held');
             if(expanded)procedureGuards.push(live);
             committedCaptions.push(rect);
-            layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:size,...(compact?{renderedLines:[text],compactImageLabel:true}:{}),...(expanded?{smallWhiteExpansion:true,originalFootprint:expanded.base}:{})});
+            layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:size,...(compact?{renderedLines:[text],compactImageLabel:true}:{}),...(expanded?{smallWhiteExpansion:true,originalFootprint:expanded.base,sourceScaleWitness}:{})});
             return true;
           }finally{c.width=c.height=0;}
         }
@@ -2179,8 +2213,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               .catch(()=>noteRotatedBlocker('rotated-render-error')))){paintedImageLabels++;continue;}
           const block=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
           if(block){if(rotatedBlocker)block.geometryProofStage=rotatedBlocker;overflow.push(block);layout.push(block);continue;}
-          let flatBlocker;
-          const noteFlatBlocker=why=>{flatBlocker=why;return false;};
+          let flatBlocker,flatSourceProof;
+          const noteFlatBlocker=(why,detail)=>{flatBlocker=why;flatSourceProof=detail;return false;};
           if(await runProtectedImageOwner(()=>replaceFlatOcrLabel(source,translation,box,figCurrent,noteFlatBlocker).catch(()=>noteFlatBlocker('flat-render-error')))){paintedImageLabels++;continue;}
           const context=document.createElement('canvas').getContext('2d');
           const already=selected.some(r=>matchingOcrRepair(r,box,figure));
@@ -2189,7 +2223,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const near=already||newlyPainted;
           const record={page:s.p,state:'image-caption-unplaced',source,translation,
             reason:near?'有鄰近補譯，但原圖仍顯示英文；不算原位翻譯。':'無法安全覆蓋原圖；繁中保留於對照閱讀。',
-            anchor:figCurrent,sourceBox:box,blocker:flatBlocker??'flat-protected-owner-held'};
+            anchor:figCurrent,sourceBox:box,blocker:flatBlocker??'flat-protected-owner-held',...(flatSourceProof?{sourceScaleWitness:flatSourceProof}:{})};
           overflow.push(record);layout.push(record);
         }
         async function extendIntoWhite(unit,scale,{sourceFence=false}={}){

@@ -1,37 +1,58 @@
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 // Proof for a bounded cover on a light, flat image label. A connected line
 // exiting the OCR crop or a different pigment is not a removable background.
-export function ocrFlatLabelBackdrop(pixels,w,h){
- if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<14||h<12||
-   w*h>350000||pixels?.length!==4*w*h)return null;
+export function ocrFlatLabelBackdrop(pixels,w,h,note=()=>{}){
+ return flatBackdrop(pixels,w,h,1,note);
+}
+// Keep all thresholds in original 2.7x physical units. A higher resolution
+// is not permission to shrink the protected perimeter or ink area.
+export function normalizedFlatLabelBackdrop(pixels,w,h,scale,note=()=>{}){
+ if(scale!==4&&scale!==5.4)return null;
+ return flatBackdrop(pixels,w,h,scale/2.7,note);
+}
+// The high-sampling route must not use an early edge/density result to
+// conceal a later non-opaque, foreign pigment or detached source mark.
+export function inspectLowFlatLabelBackdrop(pixels,w,h,note=()=>{}){
+ return flatBackdrop(pixels,w,h,1,note,true);
+}
+function flatBackdrop(pixels,w,h,ratio,note,complete=false){
+ const fail=reason=>{note(reason);return null;};
+ const margin=Math.ceil(3*ratio);
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<Math.ceil(14*ratio)||h<Math.ceil(12*ratio)||
+   w*h>350000||pixels?.length!==4*w*h)return fail('dimensions');
  const background=[pixels[0],pixels[1],pixels[2]];
- if(Math.min(...background)<222)return null;
- let ink=null, darkest=Infinity, marked=0;
+ if(Math.min(...background)<222)return fail('dark-background');
+ let ink=null, darkest=Infinity, marked=0,edge=false;
  const rows=new Uint16Array(h),cols=new Uint16Array(w);
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
-   if(pixels[i+3]!==255)return null;
+   if(pixels[i+3]!==255)return fail('alpha');
    const dr=background[0]-pixels[i],dg=background[1]-pixels[i+1],db=background[2]-pixels[i+2];
    if(Math.max(Math.abs(dr),Math.abs(dg),Math.abs(db))<=4)continue;
-   if(x<3||x>=w-3||y<3||y>=h-3||Math.min(dr,dg,db)<-4)return null;
+   if(x<margin||x>=w-margin||y<margin||y>=h-margin){if(!complete)return fail('edge');edge=true;}
+   if(Math.min(dr,dg,db)<-4)return fail('lighter-pigment');
    marked++;rows[y]++;cols[x]++;
    const light=pixels[i]+pixels[i+1]+pixels[i+2];
    if(light<darkest){darkest=light;ink=[pixels[i],pixels[i+1],pixels[i+2]];}
  }
- if(!ink||marked<9||marked>w*h*.54||Math.max(...background.map((v,i)=>v-ink[i]))<85||
-   rows.some(ct=>ct>(w-6)*.82)||cols.some(ct=>ct>(h-6)*.9))return null;
+ const enoughInk=!!ink&&marked>=Math.ceil(9*ratio*ratio)&&Math.max(...background.map((v,i)=>v-ink[i]))>=85;
+ const dense=marked>w*h*.54||rows.some(ct=>ct>(w-2*margin)*.82)||cols.some(ct=>ct>(h-2*margin)*.9);
+ if(!enoughInk)return fail(complete?'ink-unresolved':'ink-density-or-contrast');
+ if(dense&&!complete)return fail('ink-density-or-contrast');
  const delta=background.map((v,i)=>v-ink[i]), max=Math.max(...delta), k=delta.indexOf(max);
  for(let i=0;i<pixels.length;i+=4){
    const mix=(background[k]-pixels[i+k])/max;
-   if(mix<-.03||mix>1.03||delta.some((d,j)=>Math.abs(background[j]-pixels[i+j]-mix*d)>7))return null;
+   if(mix<-.03||mix>1.03||delta.some((d,j)=>Math.abs(background[j]-pixels[i+j]-mix*d)>7))return fail('mixed-pigment');
  }
- if(hasDetachedNonLetter(pixels,w,h,k,background[k],max))return null;
+ if(hasDetachedNonLetter(pixels,w,h,k,background[k],max,ratio))return fail('detached-ink');
+ if(edge)return fail('edge');
+ if(dense)return fail('ink-density-or-contrast');
  return {background,ink};
 }
 
 // Ink color alone does not distinguish a diagram mark from English. A short
 // disconnected symbol with no plausible attachment to a letter is ambiguous,
 // so leave both untouched; the caller may still lay out a translated note.
-function hasDetachedNonLetter(pixels,w,h,channel,background,contrast){
+function hasDetachedNonLetter(pixels,w,h,channel,background,contrast,ratio=1){
  const mask=new Uint8Array(w*h), components=[];
  for(let p=0;p<mask.length;p++){
    if(background-pixels[p*4+channel]>Math.max(13,contrast*.15))mask[p]=1;
@@ -61,7 +82,7 @@ function hasDetachedNonLetter(pixels,w,h,channel,background,contrast){
  // the same height band as the surrounding full letters.
  const dotAbove=(dot,stem)=>dot.height<=tallest*.37&&dot.width<=tallest*.45&&
    stem.height>=tallest*.53&&stem.width<=tallest*.82&&
-   stem.t>dot.b&&stem.t-dot.b<=Math.max(3,tallest*.48)&&
+   stem.t>dot.b&&stem.t-dot.b<=Math.max(3*ratio,tallest*.48)&&
    stem.b-dot.t+1>=tallest*.72&&Math.min(dot.r,stem.r)>=Math.max(dot.l,stem.l);
  return components.some(c=>c.height<tallest*.72&&
    !components.some(other=>dotAbove(c,other)||dotAbove(other,c)));
@@ -145,4 +166,41 @@ export async function allFlatLabelAnnotationBoxes(page){
   }
   return boxes;
  }catch{return null;}
+}
+
+// All non-white source ink must be wholly contained in the prior footprint,
+// including anti-aliased pixels. The second source sample must agree in
+// physical geometry; neither sample can infer missing OCR content.
+export function flatOwnedInkBounds({pixels,width,height,inner}){
+ if(!exactWhiteFlatExtension({pixels,width,height,inner}))return null;
+ let l=width,t=height,r=0,b=0;
+ for(let y=inner[1];y<inner[3];y++)for(let x=inner[0];x<inner[2];x++){
+  const i=(y*width+x)*4;
+  if(pixels[i+3]!==255)return null;
+  if(pixels[i]===255&&pixels[i+1]===255&&pixels[i+2]===255)continue;
+  l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);b=Math.max(b,y+1);
+ }
+ return r>l&&b>t?[l,t,r,b]:null;
+}
+const flatRect=q=>Array.isArray(q)&&q.length===4&&Array.from({length:4},(_,i)=>Object.getOwnPropertyDescriptor(q,String(i))).every(d=>d&&Object.hasOwn(d,'value')&&Number.isFinite(d.value))&&q[2]>q[0]&&q[3]>q[1];
+const flatRects=a=>Array.isArray(a)&&a.length<=100000&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&Object.hasOwn(d,'value')&&flatRect(d.value));
+const flatContains=(a,b)=>b.every((x,i)=>i<2?x>=a[i]:x<=a[i]);
+const flatOverlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
+export function smallFlatProofBounds({frame,figure,protectedBoxes}){
+ if(!flatRect(frame?.base)||!flatRect(frame?.rect)||!flatRect(figure)||!flatRects(protectedBoxes))return null;
+ const box=[frame.rect[0]-1.6,frame.rect[1]-1.6,frame.rect[2]+1.6,frame.rect[3]+1.6];
+ return flatContains(figure,box)&&!protectedBoxes.some(q=>flatOverlap(q,box))?box:null;
+}
+export function refinedSmallFlatLabelFrame({frame,figure,protectedBoxes,inkBounds}){
+ const search=smallFlatProofBounds({frame,figure,protectedBoxes});
+ if(!search||!flatRects(inkBounds)||inkBounds.length!==2||!inkBounds.every(q=>flatContains(frame.base,q)))return null;
+ const tolerance=1/4+1/5.4;
+ if(inkBounds[0].some((v,i)=>Math.abs(v-inkBounds[1][i])>tolerance))return null;
+ const a=inkBounds[0],b=inkBounds[1],margin=3/2.7+tolerance;
+ const rect=[Math.min(frame.rect[0],Math.min(a[0],b[0])-margin),
+             Math.min(frame.rect[1],Math.min(a[1],b[1])-margin),
+             Math.max(frame.rect[2],Math.max(a[2],b[2])+margin),
+             Math.max(frame.rect[3],Math.max(a[3],b[3])+margin)];
+ if(!flatContains(search,rect)||protectedBoxes.some(q=>flatOverlap(q,rect))||rect[2]-rect[0]>165||rect[3]-rect[1]>28)return null;
+ return {base:frame.base,rect};
 }

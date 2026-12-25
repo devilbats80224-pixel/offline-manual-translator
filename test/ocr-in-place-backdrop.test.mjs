@@ -83,3 +83,50 @@ test('small label expansion consults all original annotation intents and preserv
  for(const invalid of [[{rect:[9,7,NaN,8]}],[{}],[{rect:[1,2,1,5]}],null,new Array(1)])
   assert.equal(await review.allFlatLabelAnnotationBoxes({getAnnotations:async()=>invalid}),null);
 });
+
+test('higher sampling retains equivalent physical perimeter, ink area and foreign-color guards',()=>{
+ const sample=(scale,edge=false)=>{
+  const w=Math.round(52*scale),h=Math.round(20*scale),pixels=new Uint8ClampedArray(w*h*4).fill(255);
+  for(let y=Math.ceil(5*scale);y<Math.floor(15*scale);y++)for(let x=0;x<w;x++)if([8,15,22,29,37].some(v=>x>=Math.ceil(v*scale)&&x<Math.floor((v+3)*scale)))pixels.set([0,0,0,255],(y*w+x)*4);
+  if(edge)pixels.set([0,0,0,255],(Math.floor(h/2)*w+4)*4);
+  return {pixels,w,h};
+ };
+ for(const scale of [4,5.4]){
+  const r=sample(scale/2.7);assert.ok(review.normalizedFlatLabelBackdrop(r.pixels,r.w,r.h,scale));
+  const a=sample(scale/2.7,true);assert.equal(review.normalizedFlatLabelBackdrop(a.pixels,a.w,a.h,scale),null,'4px edge cannot satisfy the original 1.11pt physical clearance');
+ }
+ assert.equal(review.normalizedFlatLabelBackdrop(new Uint8ClampedArray(10),1,1,2.7),null);
+});
+test('independent high resolution ink only inside old footprint determines a bounded physical frame',()=>{
+ const pixels=new Uint8ClampedArray(40*30*4).fill(255);
+ for(let y=8;y<21;y++)for(let x=10;x<30;x++)pixels[(y*40+x)*4]=0;
+ assert.deepEqual(review.flatOwnedInkBounds({pixels,width:40,height:30,inner:[5,5,35,25]}),[10,8,30,21]);
+ pixels[(4*40+10)*4]=254;
+ assert.equal(review.flatOwnedInkBounds({pixels,width:40,height:30,inner:[5,5,35,25]}),null);
+ const base={base:[10,10,32,16.8],rect:[10,9.4,32,17.4]};
+ const common={frame:base,figure:[0,0,50,50],protectedBoxes:[],inkBounds:[[11,11,30,15],[11.1,11.1,30.1,15.1]]};
+ const refined=review.refinedSmallFlatLabelFrame(common);assert.ok(refined);assert.ok(refined.rect[0]<10&&refined.rect[3]-refined.rect[1]>=8-1e-8);
+ assert.equal(review.refinedSmallFlatLabelFrame({...common,inkBounds:[[11,11,30,15],[12,11,30,15]]}),null);
+ assert.equal(review.refinedSmallFlatLabelFrame({...common,protectedBoxes:[[9.4,10,9.8,12]]}),null);
+});
+
+test('low sampling preflight checks all opacity, pigment and detached ink after an earlier edge/density failure',()=>{
+ const connectedEdge=set=>{for(let x=1;x<=8;x++)set(x,8,[30,40,150]);};
+ const inspect=a=>{let reason;const color=review.inspectLowFlatLabelBackdrop(...a,x=>reason=x);return {color,reason};};
+ assert.equal(inspect(sample(connectedEdge)).reason,'edge');
+ const alpha=sample(connectedEdge);alpha[0][alpha[0].length-1]=254;
+ assert.equal(inspect(alpha).reason,'alpha');
+ assert.equal(inspect(sample(set=>{connectedEdge(set);set(20,15,[155,40,28]);})).reason,'mixed-pigment');
+ assert.equal(inspect(sample(set=>{connectedEdge(set);set(44,16,[30,40,150]);})).reason,'detached-ink');
+ const dense=set=>{for(let x=3;x<49;x++)set(x,10,[30,40,150]);};
+ assert.equal(inspect(sample(dense)).reason,'ink-density-or-contrast');
+ const denseAlpha=sample(dense);denseAlpha[0][denseAlpha[0].length-1]=254;
+ assert.equal(inspect(denseAlpha).reason,'alpha');
+ assert.equal(inspect(sample(set=>{dense(set);set(20,15,[155,40,28]);})).reason,'mixed-pigment');
+ assert.equal(inspect(sample(set=>{dense(set);set(44,16,[30,40,150]);})).reason,'detached-ink');
+ const unknown=sample(set=>{for(let y=5;y<=14;y++)for(let x=6;x<41;x++)set(x,y,[249,248,240]);});
+ assert.equal(inspect(unknown).reason,'ink-unresolved');
+ // Ordinary low-resolution route remains unchanged and early edge still
+ // refuses. The new complete inspection is only for high-sample eligibility.
+ assert.equal(review.ocrFlatLabelBackdrop(...alpha),null);
+});
