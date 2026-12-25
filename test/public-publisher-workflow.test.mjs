@@ -6,12 +6,12 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const original=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
-const requiredOfflineResults={BUNDLE_RESULT:'bundle',BROWSER_RESULT:'browser',MOBILE_RESULT:'mobile',IPHONE_RESULT:'mobile-iphone',RETRIEVAL_RESULT:'mobile-retrieval',BACKUP_RESULT:'folder-backup',NATIVE_RESULT:'public-publisher-native',PUBLIC_SAVE_RESULT:'public-publisher-save',SYNTHETIC_PAIR_RESULT:'public-synthetic-semantic-pair',PUBLIC_TECHNICAL_RESULT:'public-technical-reading'};
+const requiredOfflineResults={BUNDLE_RESULT:'bundle',BROWSER_RESULT:'browser',MOBILE_RESULT:'mobile',IPHONE_RESULT:'mobile-iphone',RETRIEVAL_RESULT:'mobile-retrieval',BACKUP_RESULT:'folder-backup',NATIVE_RESULT:'public-publisher-native',PUBLIC_SAVE_RESULT:'public-publisher-save',SYNTHETIC_PAIR_RESULT:'public-synthetic-semantic-pair',PUBLIC_TECHNICAL_RESULT:'public-technical-reading',FONT_RESULT:'ubuntu-font'};
 function gate(workflow){
  const [,job]=workflow.split(/^  offline-regression:\s*$/mu);
  assert.ok(job);
  const section=job.split(/^  pages-deploy:\s*$/mu)[0];
- assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]$/mu);
+ assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font\]$/mu);
  for(const [name,job] of Object.entries(requiredOfflineResults))assert.ok(section.split('\n').includes('          '+name+': ${{ needs.'+job+'.result }}'),name+' must consume the actual required job result');
  const command=section.split('\n').find(l=>l.includes('test "$BUNDLE_RESULT"'))?.trim();
  // Run only this exact static, side-effect-free test-command grammar.
@@ -119,7 +119,7 @@ test('public publisher shards stay bound to the exact candidate and the original
 
 test('release gate rejects missing dependency, omitted result, and unsucceeded lane',()=>{
  for(const [name,job] of Object.entries(requiredOfflineResults)){
-  const missing=original.replace(/^(    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
+  const missing=original.replace(/^(    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
   assert.notEqual(missing,original,'mutate '+job+' dependency');
   assert.throws(()=>gate(missing));
   const marker='\n  offline-regression:\n';
@@ -141,13 +141,13 @@ test('release gate rejects missing dependency, omitted result, and unsucceeded l
 function technicalReadingGate(workflow){
  const lane=workflow.split(/^  public-technical-reading:\s*$/mu)[1]?.split(/^  offline-regression:\s*$/mu)[0];
  assert.ok(lane);
- assert.match(lane,/^    needs: bundle$/mu);
+ assert.match(lane,/^    needs: \[bundle, ubuntu-font\]$/mu);
  assert.match(lane,/^      fail-fast: false$/mu);
  assert.match(lane,/^        lane: \[ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop, novel-novellus-ordinary, novel-novellus-sop\]$/mu);
  assert.match(lane,/^          repository: devilbats80224-pixel\/offline-manual-translator-public-fixtures$/mu);
  assert.match(lane,/^          ref: 6716439664290cd205ae47d219b0c349fd14972f$/mu);
  assert.match(lane,/name: offline-html\s+path: dist[\s\S]*?node scripts\/verify-dist\.mjs/u);
- assert.match(lane,/artifact-ids: \$\{\{ needs\.bundle\.outputs\.ubuntu-font-id \}\}\n          digest-mismatch: error\n          path: \$\{\{ runner\.temp \}\}\/ubuntu-cjk-font\n      - name: Verify Traditional Chinese font before native source and browser proofs\n        env:\n          FONT_PACKAGE_SHA: \$\{\{ needs\.bundle\.outputs\.ubuntu-font-package-sha \}\}\n        run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py install "\$\{RUNNER_TEMP\}\/ubuntu-cjk-font" "\$FONT_PACKAGE_SHA"\n      - name: All selected exact native source groups and canonical image-owner proof/u);
+ assert.match(lane,/artifact-ids: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-id \}\}\n          digest-mismatch: error\n          path: \$\{\{ runner\.temp \}\}\/ubuntu-cjk-font\n      - name: Verify Traditional Chinese font before native source and browser proofs\n        env:\n          FONT_PACKAGE_SHA: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-package-sha \}\}\n        run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py install "\$\{RUNNER_TEMP\}\/ubuntu-cjk-font" "\$FONT_PACKAGE_SHA"\n      - name: All selected exact native source groups and canonical image-owner proof/u);
  assert.equal((lane.match(/python3 -B scripts\/ubuntu-cjk-font-artifact\.py install/gu)??[]).length,1);assert.doesNotMatch(lane,/bash scripts\/ensure-ubuntu-zh-tw-font\.sh/u);
  assert.match(lane,/name: Exact paired BOM native omission proof\s+if: startsWith\(matrix\.lane, 'native-bom-foam11-'\)\s+run: node test\/reconstructed-bom-omission-fixture\.mjs fixed-public-fixtures\/fixtures\/foamtec-11\.pdf/u);
  assert.match(lane,/name: Prepare pinned Chromium and independent Poppler\s+run: \|\s+npx playwright install --with-deps chromium\s+command -v pdftoppm >\/dev\/null \|\| sudo apt-get install -y poppler-utils\s+[-] name: Exact three Yale alpha ink source diagnostics \(no placement\)\s+if: matrix\.lane == 'ordinary'\s+run: node test\/yale-alpha-ink-browser\.mjs fixed-public-fixtures\s+[-] name: Exact thirteen trailing URL prefix-only worker candidates with verified CJK font\s+if: matrix\.lane == 'ordinary'\s+run: node test\/native-trailing-url-worker-fixture\.mjs fixed-public-fixtures && node test\/native-trailing-url-mixed-worker-fixture\.mjs fixed-public-fixtures\s+[-] name: Exact Fo17 native compact worker candidate with verified CJK font\s+if: matrix\.lane == 'native-bom-foam17-ordinary'\s+run: node test\/fo17-compact-native-candidate-fixture\.mjs fixed-public-fixtures/u);
@@ -172,7 +172,7 @@ test('public technical readings require exact candidate ordinary and authenticat
   original.replace('node test/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures','true'),
   original.replace('run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures','run: true'),
   original.replace('run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"','run: true'),
-  original.replace('artifact-ids: ${{ needs.bundle.outputs.ubuntu-font-id }}','artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}'),
+  original.replace('artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}','artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}'),
   original.replace('run: node test/rotated-native-overhang-fixture.mjs fixed-public-fixtures','run: true'),
   original.replace("name: Exact rotated native glyph fringe and protected neighbours\n        if: matrix.lane == 'ordinary'","name: Exact rotated native glyph fringe and protected neighbours\n        if: false"),
   original.replace('run: node test/fo17-compact-native-candidate-fixture.mjs fixed-public-fixtures','run: true'),

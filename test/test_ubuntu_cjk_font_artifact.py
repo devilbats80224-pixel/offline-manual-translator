@@ -101,6 +101,29 @@ class FontArtifact(unittest.TestCase):
             with mock.patch.object(font,"run",side_effect=[bad_policy,bad_show]),mock.patch.object(font,"signed_index_metadata") as signed:
                 with self.assertRaises(font.FontError):font.metadata()
                 signed.assert_not_called()
+    def test_documented_runner_mirror_origin_authenticates_as_configured(self):
+        policy=f"""fonts-noto-cjk:
+  Installed: (none)
+  Candidate: {self.version}
+  Version table:
+     {self.version} 500
+        500 mirror+file:/etc/apt/apt-mirrors.txt noble/main amd64 Packages
+"""
+        repository=f"Package: fonts-noto-cjk\nVersion: {self.version}\nArchitecture: all\nFilename: {self.evidence['filename']}\nSize: {self.evidence['size']}\nSHA256: {self.evidence['sha256']}\n"
+        expected=self.evidence|{"origins":["mirror+file:/etc/apt/apt-mirrors.txt noble/main amd64 Packages"]}
+        with mock.patch.object(font,"run",side_effect=[policy,repository]),mock.patch.object(font,"signed_index_metadata") as signed:
+            self.assertEqual(font.metadata(),expected)
+            signed.assert_called_once_with(expected)
+
+    def test_runner_mirror_list_exact_official_routes_and_refuses_foreign(self):
+        azure=b"http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\n"
+        fallback=b"https://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n"
+        font.verify_runner_mirror_text(azure+fallback)
+        font.verify_runner_mirror_text(fallback)
+        for bad in [b"",azure,azure+fallback+b"https://foreign.invalid/ubuntu/ priority:4\n",fallback.replace(b"priority:2",b"priority:1"),fallback.replace(b"archive.ubuntu.com",b"archive.ubuntu.com.foreign.invalid"),fallback.replace(b"ubuntu/",b"ubuntu/snapshot/"),fallback+b"\xff"]:
+            with self.subTest(bad=bad),self.assertRaises(font.FontError):
+                font.verify_runner_mirror_text(bad)
+
     def test_signature_and_package_index_independent_from_receipt(self):
         path=self.root/"azure.archive.ubuntu.com_ubuntu_dists_noble_main_binary-amd64_Packages.lz4"
         release=self.root/"azure.archive.ubuntu.com_ubuntu_dists_noble_InRelease"
@@ -123,6 +146,26 @@ Filename: {path}
             font.signed_index_metadata(self.evidence,self.root,keyring)
             self.assertEqual(binary.call_args_list[0][0][1][3],"gpgv")
             self.assertEqual(binary.call_args_list[1][0][1][3],"/usr/lib/apt/apt-helper")
+        # APT reports the documented local mirror transport for the same
+        # signed Release. It still must verify the independent chain and all
+        # exact package fields, never trust a mirror-list assertion alone.
+        mirror_evidence=self.evidence|{"origins":["mirror+file:/etc/apt/apt-mirrors.txt noble/main amd64 Packages"]}
+        mirror_index=self.root/"_etc_apt_apt-mirrors.txt_dists_noble_main_binary-amd64_Packages.lz4"
+        mirror_release=self.root/"_etc_apt_apt-mirrors.txt_dists_noble_InRelease"
+        mirror_index.touch();mirror_release.touch()
+        mirrored=listing.replace(str(path),str(mirror_index)).replace("http://azure.archive.ubuntu.com/ubuntu","mirror+file:/etc/apt/apt-mirrors.txt")
+        with mock.patch.object(font,"verify_runner_mirror_file") as mirror, mock.patch.object(font,"run",return_value=mirrored),mock.patch.object(font,"binary_run",side_effect=[signed(index),index]) as binary:
+            font.signed_index_metadata(mirror_evidence,self.root,keyring)
+            mirror.assert_called_once()
+            self.assertEqual(binary.call_args_list[0][0][1][-1],str(mirror_release))
+            self.assertEqual(binary.call_args_list[1][0][1][-1],str(mirror_index))
+        with mock.patch.object(font,"verify_runner_mirror_file",side_effect=font.FontError("mirror held")),mock.patch.object(font,"run",return_value=mirrored),mock.patch.object(font,"binary_run") as binary:
+            with self.assertRaises(font.FontError):
+                font.signed_index_metadata(mirror_evidence,self.root,keyring)
+            binary.assert_not_called()
+        with mock.patch.object(font,"verify_runner_mirror_file"),mock.patch.object(font,"run",return_value=mirrored),mock.patch.object(font,"binary_run",side_effect=[signed(index),index+b"x"]):
+            with self.assertRaises(font.FontError):
+                font.signed_index_metadata(mirror_evidence,self.root,keyring)
         for label,release_bytes,index_bytes,listing_text in [
             ("unsigned",b"",index,listing),("index-hash",signed(index),index+b"x",listing),
             ("signed-wrong-package",signed(index.replace(sha(self.data).encode(),b"0"*64)),index.replace(sha(self.data).encode(),b"0"*64),listing),

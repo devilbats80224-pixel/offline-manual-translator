@@ -17,7 +17,17 @@ import tempfile
 
 PACKAGE = "fonts-noto-cjk"
 SCHEMA = "ubuntu-noble-cjk-package-v1"
-ORIGIN = re.compile(r"^https?://(?:azure\.archive\.ubuntu\.com|archive\.ubuntu\.com|security\.ubuntu\.com)/ubuntu/? noble(?:-updates|-security)?/main (?:amd64|all) Packages$")
+# GitHub's Ubuntu 24 runner uses the official fixed local mirror list:
+# https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/scripts/build/configure-apt-sources.sh
+# Only that exact route can substitute for the previously admitted origins.
+RUNNER_MIRROR = "mirror+file:/etc/apt/apt-mirrors.txt"
+MIRROR_FILE = pathlib.Path("/etc/apt/apt-mirrors.txt")
+ORIGIN = re.compile(r"^(?:https?://(?:azure\.archive\.ubuntu\.com|archive\.ubuntu\.com|security\.ubuntu\.com)/ubuntu|mirror\+file:/etc/apt/apt-mirrors\.txt)/? noble(?:-updates|-security)?/main (?:amd64|all) Packages$")
+MIRROR_LINES = (
+    ("http://azure.archive.ubuntu.com/ubuntu/", "priority:1"),
+    ("https://archive.ubuntu.com/ubuntu/", "priority:2"),
+    ("https://security.ubuntu.com/ubuntu/", "priority:3"),
+)
 VERSION = re.compile(r"^[0-9A-Za-z.+:~\-]{1,100}$")
 SHA = re.compile(r"^[0-9a-f]{64}$")
 MAX_BYTES = 100 * 1024 * 1024
@@ -63,12 +73,41 @@ def binary_run(stage, argv):
         fail(stage, f"expected successful command; exit={result.returncode}")
     return result.stdout
 
+def verify_runner_mirror_text(data):
+    # Exact official Azure runner configuration, or its documented official
+    # fallback-only configuration. No arbitrary schemes, paths or mirrors.
+    try:
+        rows = tuple(tuple(line.split()) for line in data.decode("ascii").splitlines())
+    except UnicodeError:
+        fail("apt-mirror-list", "non-ASCII configured mirror list")
+    if rows not in (MIRROR_LINES, MIRROR_LINES[1:]):
+        fail("apt-mirror-list", "unexpected official runner mirror list")
+
+def verify_runner_mirror_file():
+    try:
+        fd = os.open(MIRROR_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022 or st.st_nlink != 1 or not 0 < st.st_size <= 1024:
+                fail("apt-mirror-list", "expected bounded root-owned regular mirror list")
+            data = os.read(fd, 1025)
+            after = os.fstat(fd)
+            if len(data) != st.st_size or (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns) != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                fail("apt-mirror-list", "configured mirror list changed during read")
+        finally:
+            os.close(fd)
+    except OSError:
+        fail("apt-mirror-list", "missing fixed configured mirror list")
+    verify_runner_mirror_text(data)
+
 def signed_index_metadata(evidence, list_root=pathlib.Path("/var/lib/apt/lists"),
                           keyring=pathlib.Path("/usr/share/keyrings/ubuntu-archive-keyring.gpg")):
     # The consumer must independently verify the signed Release and the
     # decompressed Packages bytes, not merely trust the producer's receipt.
     targets = run("apt-indices", ["timeout", "--kill-after=5s", "30s", "apt-get", "indextargets"], True)
     candidate_paths = set()
+    if any(location.split()[0].rstrip("/") == RUNNER_MIRROR for location in evidence["origins"]):
+        verify_runner_mirror_file()
     for location in evidence["origins"]:
         base, branch, arch, kind = location.split()
         suite = branch.split("/")[0]
