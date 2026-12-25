@@ -32,3 +32,26 @@ test('shared measured pack grammar retains fractional inch and rejects mismatche
   else assert.equal(readMeasuredConsumablePack(wrong),null);
  }
 });
+
+test('complete unbulleted multiplied wipe BOM preserves printed quantity, SKU, brand and ordered dimensions',async()=>{
+ const terms=parseGlossary(defaultTerms('fab')), rows=[
+  ['3x HT9999X-7 Large MiraWIPE® Wiper (12”x24”)','3x HT9999X-7 大型 MiraWIPE® 高纖無塵布 (12”x24”)'],
+  ['9X FT1234-2 Large MiraWIPE™ Wiper (8″X11″)','9X FT1234-2 大型 MiraWIPE™ 高纖無塵布 (8″X11″)'],
+  ['1× PT7856-3 Large MiraWIPE® Wiper (2"x9")','1× PT7856-3 大型 MiraWIPE® 高纖無塵布 (2"x9")'],
+ ];
+ for(const [source,target] of rows){
+  const opts={maintenanceContext:true,nativePageLines:[source]};
+  assert.equal(readApprovedDomainRelation(source,opts.nativePageLines),target);
+  const actual=await renderText(source,terms,()=>assert.fail('closed printed BOM reached model'),opts);
+  assert.equal(actual.text,target);assert.equal(actual.verifiedProcedure,true);
+  assert.equal(await verifySavedProcedure(source,target,terms,opts),true);
+  assert.equal(readScopedNativePlan({kind:'material',source,localized:target}),null);
+  assert.equal(scopedNativeApprovedReading(source),null);
+ }
+ const s=rows[0][0];
+ for(const source of [s.replace('3x','0x'),s.replace('3x','3'),s.replace('Large','Small'),s.replace('Wiper','Sponge'),s.replace('MiraWIPE®','MiraSWAB®'),s.replace('HT9999X-7','untyped'),s.replace('12”x24”','12mmx24mm'),s.replace('12”x24”','0”x24”'),s+' if available','Do not use '+s,s.replace('Wiper','Wiper or Sponge'),s.replace('MiraWIPE®','MiraWIPE®/300')]){
+  assert.equal(readApprovedDomainRelation(source,[source]),null,source);
+ }
+ const bullet='• 3x HT9999X-7 Large MiraWIPE® Wiper (12”x24”)';
+ assert.equal(readApprovedDomainRelation(bullet,[bullet]),'• 3x HT9999X-7 MiraWIPE® 大尺寸高纖無塵布 (12”x24”)');
+});

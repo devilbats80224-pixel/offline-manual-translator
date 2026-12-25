@@ -11,6 +11,12 @@ const fig=/^Fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,)\s*\d+[a
 export function readApprovedMaterialCaptionRelation(t,ctx){
  const printed=readPrintedAbrasiveRole(t);if(printed)return printed;
  const measured=readMeasuredConsumablePack(t);if(measured)return measured;
+ // An application-note BOM may print an explicit multiplicative count
+ // without a bullet. Require the entire large-wiper role and both named
+ // inch dimensions; retain the literal count, SKU, brand and size ordering.
+ // This is a reading relation only, not scoped native placement authority.
+ const dimensional=t.match(/^([1-9]\d{0,3}[x×]) ((?:HT|FT|PT)\d{1,8}[A-Z0-9]{0,8}(?:-[A-Z0-9]{1,8}){1,3}) Large (MiraWIPE[®™]?) Wiper (\([1-9]\d{0,2}[”″"]x[1-9]\d{0,2}[”″"]\))$/iu);
+ if(dimensional)return dimensional[1]+' '+dimensional[2]+' 大型 '+dimensional[3]+' 高纖無塵布 '+dimensional[4];
  let m;
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (\\d+ Grit) ('+abrasive+')$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' '+abrasiveName(m[4])+'（'+m[4]+'）';
  if((m=t.match(new RegExp('^• ('+sku+'): ('+abrasive+') (\\d+ Grit)$','iu'))))return '• '+m[1]+'：'+abrasiveName(m[2])+'（'+m[2]+'）'+ ' '+m[3];
