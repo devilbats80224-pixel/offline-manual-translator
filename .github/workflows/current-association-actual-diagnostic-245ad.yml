@@ -1,0 +1,150 @@
+name: Isolated actual current association diagnostic
+on:
+  push:
+    branches: [review/current-association-actual-diagnostic-245ad]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    name: Build exact full association candidate once (diagnostic only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      artifact-id: ${{ steps.artifact.outputs.artifact-id }}
+      artifact-digest: ${{ steps.artifact.outputs.artifact-digest }}
+      manifest-sha: ${{ steps.bundle.outputs.manifest-sha }}
+      checkout: ${{ steps.source.outputs.checkout }}
+      run: ${{ steps.source.outputs.run }}
+      attempt: ${{ steps.source.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require exact reviewed public source and diagnostic paths
+        id: source
+        run: python3 -B test/current-association-actual-diagnostic-guard.py
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install pinned build dependencies
+        run: npm ci --ignore-scripts
+      - name: Source guard and stale association regression
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s test -p test_current_association_actual_diagnostic_guard.py -v
+          node --test test/verified-association-batch.test.mjs
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Verify full product only
+        id: bundle
+        run: |
+          set -euo pipefail
+          bash scripts/fetch-model.sh
+          npm run build
+          (cd dist && sha256sum 維修手冊_離線翻譯.html sop-contextual-session-v1.mjs > SHA256SUMS)
+          node scripts/verify-dist.mjs --full-only
+          printf 'manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        id: artifact
+        with:
+          name: association-diagnostic-full-product
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Bundle diagnostic outcome
+        if: always()
+        env:
+          SOURCE_RESULT: ${{ steps.source.outcome }}
+          BUNDLE_RESULT: ${{ steps.bundle.outcome }}
+        run: printf 'Expected exact source and full package; actual source=%s package=%s. Diagnostic only.\n' "$SOURCE_RESULT" "$BUNDLE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+  actual-ordinary:
+    name: Actual ordinary fresh association (${{ matrix.profile }})
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, profile: desktop, engine: chromium}
+          - {runner: macos-26, profile: ios-webkit, engine: webkit}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    env:
+      BUNDLE_ID: ${{ needs.bundle.outputs.artifact-id }}
+      BUNDLE_DIGEST: ${{ needs.bundle.outputs.artifact-digest }}
+      MANIFEST_SHA: ${{ needs.bundle.outputs.manifest-sha }}
+      BUNDLE_CHECKOUT: ${{ needs.bundle.outputs.checkout }}
+      BUNDLE_RUN: ${{ needs.bundle.outputs.run }}
+      BUNDLE_ATTEMPT: ${{ needs.bundle.outputs.attempt }}
+      PROFILE: ${{ matrix.profile }}
+      ENGINE: ${{ matrix.engine }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Match exact producer source, run and attempt
+        id: source
+        run: |
+          set -euo pipefail
+          python3 -B test/current-association-actual-diagnostic-guard.py
+          test "$BUNDLE_CHECKOUT" = "$GITHUB_SHA"
+          test "$BUNDLE_RUN" = "$GITHUB_RUN_ID"
+          test "$BUNDLE_ATTEMPT" = "$GITHUB_RUN_ATTEMPT"
+          [[ "$BUNDLE_ID" =~ ^[1-9][0-9]*$ && "$BUNDLE_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ && "$MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Pinned isolated browser dependencies
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        id: artifact
+        with:
+          artifact-ids: ${{ needs.bundle.outputs.artifact-id }}
+          digest-mismatch: error
+          path: dist/
+      - name: Independent full package byte integrity
+        id: integrity
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs --full-only
+          test "$(shasum -a 256 dist/SHA256SUMS | awk '{print $1}')" = "$MANIFEST_SHA"
+      - name: Prepare exact desktop or cold native iPhone browser
+        id: browser
+        run: |
+          set -euo pipefail
+          if [[ "$PROFILE" == desktop ]]; then
+            [[ "$RUNNER_OS" == Linux && "$ENGINE" == chromium ]]
+            npx playwright install --with-deps chromium
+          else
+            [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 && "$ENGINE" == webkit ]]
+            [[ "$(sw_vers -productVersion)" == 26.* ]]
+            npx playwright install webkit
+            node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const path=webkit.executablePath(); if(process.platform!=="darwin"||process.arch!=="arm64"||!path.includes("/webkit-2248/"))process.exit(1); accessSync(path);'
+          fi
+      - name: Actual fresh source receipt, durable CAS readback and distinct edition reuse
+        id: actual
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          if [[ "$PROFILE" == ios-webkit ]]; then
+            node test/automatic-translation-memory-browser.mjs ios-webkit --slow-vetted-open --first-and-reopen-only
+          else
+            node test/automatic-translation-memory-browser.mjs desktop --first-and-reopen-only
+          fi
+      - name: Actual diagnostic outcome (no corpus or release acceptance)
+        if: always()
+        env:
+          SOURCE_RESULT: ${{ steps.source.outcome }}
+          INTEGRITY_RESULT: ${{ steps.integrity.outcome }}
+          BROWSER_RESULT: ${{ steps.browser.outcome }}
+          ACTUAL_RESULT: ${{ steps.actual.outcome }}
+        run: printf 'Expected same full bundle, exact browser and real local association readback. Actual source=%s integrity=%s browser=%s association=%s. Diagnostic only; no corpus acceptance.\n' "$SOURCE_RESULT" "$INTEGRITY_RESULT" "$BROWSER_RESULT" "$ACTUAL_RESULT" >> "$GITHUB_STEP_SUMMARY"
