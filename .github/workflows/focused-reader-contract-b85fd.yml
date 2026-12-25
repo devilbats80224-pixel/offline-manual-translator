@@ -1,0 +1,107 @@
+name: Diagnostic only - focused actual reader changes
+on:
+  push:
+    branches: [test/focused-reader-contract-21a5a56]
+permissions:
+  contents: read
+jobs:
+  reader:
+    name: Diagnostic-only same-package reader contract
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/focused-reader-contract-21a5a56'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact diagnostic checkout and reviewed product source
+        id: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 21a5a561a7f459ce3d9e7d703281abff7c7d7d9a
+          test "$(git rev-parse HEAD^^{tree})" = 604739fb48908a6077d0b1b62e3372393297b3c3
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+          diff -u <(printf '%s\n' .github/workflows/focused-reader-contract-b85fd.yml test/focused-reader-contract-workflow.test.mjs | LC_ALL=C sort) <(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)
+      - uses: actions/setup-node@v5
+        id: node
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install pinned dependencies
+        id: deps
+        run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Changed-path source and workflow contracts
+        id: contracts
+        run: node --test test/focused-reader-contract-workflow.test.mjs test/ocr-coverage.test.mjs test/source-graphic-inventory.test.mjs test/live-reader-coverage.test.mjs test/ocr-in-place-backdrop.test.mjs test/verified-equipment-lexical-labels.test.mjs
+      - name: Build one exact full offline candidate from pinned public inputs
+        id: bundle
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          bash scripts/fetch-model.sh
+          npm run build
+          (cd dist && sha256sum '維修手冊_離線翻譯.html' sop-contextual-session-v1.mjs > SHA256SUMS)
+          node scripts/verify-dist.mjs --full-only
+          sha256sum dist/SHA256SUMS
+      - name: Authenticated Ubuntu CJK font and pinned browser/Poppler
+        id: runtime
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/focused-cjk-font"
+          npx playwright install --with-deps chromium
+          command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+          command -v pdftoppm >/dev/null
+      - name: Actual ordinary partial OCR Preview Save and reopen
+        id: ordinary_partial
+        if: "!cancelled() && steps.source.outcome == 'success' && steps.bundle.outcome == 'success' && steps.runtime.outcome == 'success'"
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs --full-only
+          node test/partial-owner-ocr-packaged-browser.mjs ordinary partial
+      - name: Actual sop partial OCR Preview Save and reopen
+        id: sop_partial
+        if: "!cancelled() && steps.source.outcome == 'success' && steps.bundle.outcome == 'success' && steps.runtime.outcome == 'success'"
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs --full-only
+          node test/partial-owner-ocr-packaged-browser.mjs sop partial
+      - name: Require actual diagnostic checks and report first incomplete stage
+        if: always()
+        env:
+          SOURCE_RESULT: ${{ steps.source.outcome }}
+          NODE_RESULT: ${{ steps.node.outcome }}
+          DEPS_RESULT: ${{ steps.deps.outcome }}
+          CACHE_RESULT: ${{ steps.cache.outcome }}
+          CONTRACTS_RESULT: ${{ steps.contracts.outcome }}
+          BUNDLE_RESULT: ${{ steps.bundle.outcome }}
+          RUNTIME_RESULT: ${{ steps.runtime.outcome }}
+          ORDINARY_PARTIAL_RESULT: ${{ steps.ordinary_partial.outcome }}
+          SOP_PARTIAL_RESULT: ${{ steps.sop_partial.outcome }}
+        run: |
+          set -euo pipefail
+          failed=0
+          {
+            echo 'Diagnostic-only preflight; not required PR, merge, release or complete semantic/visual acceptance.'
+            for id in SOURCE NODE DEPS CACHE CONTRACTS BUNDLE RUNTIME ORDINARY_PARTIAL SOP_PARTIAL; do
+              key="${id}_RESULT"; actual="${!key}"
+              printf '%s: expected success, actual %s\n' "$id" "$actual"
+              if [[ "$actual" != success && "$failed" = 0 ]]; then
+                printf 'First incomplete stage: %s. Use its typed case/first actual error above; no skipped check counts as passed.\n' "$id"
+                failed=1
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$failed" = 0
