@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {screenReading,tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,pageCoverage,uploadCoverage,recordImageCoverage,imageCoverage,captureImageCoverageContext,captureOutputCoverageContext,outputCoverageCurrent,pageSourceContextCurrent,captureDocumentSourceContext,captureOcrSourceContext,ocrSourceContextCurrent} from '../src/upload-coverage.mjs';
+import {screenReading,tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,pageCoverage,uploadCoverage,recordImageCoverage,imageCoverage,captureImageCoverageContext,captureOutputCoverageContext,outputCoverageCurrent,pageSourceContextCurrent,captureDocumentSourceContext,captureOcrSourceContext,ocrSourceContextCurrent} from '../src/upload-coverage.mjs';
 test('unchanged screen distinguishes exact literal, prose, missing, partial and quality',()=>{
  assert.equal(screenReading('https://example.test','https://example.test').state,'exact-printed-literal');
  assert.equal(screenReading('40 nm','40 nm').state,'exact-printed-literal');
@@ -263,4 +263,68 @@ test('actual fresh app path reads exact source-bound memo and writes only after 
  assert.match(body,/fallbackCurrent=cachedDraft\?same:chunkCurrent&&!a.untranslated\?chunkCurrent:null/);
  assert.ok(body.indexOf('const remembered=')<body.indexOf('readSourceBoundDraft'));
  assert.match(body,/current:\(\)=>same\(\)&&!reviewedMemoryOverride\(j,u\)/);
+});
+
+test('ordinary stored quality candidates are repaired by fresh core or held; verified authority and stale source are not repainted',async()=>{
+ const {renderText}=await import('../src/core.mjs');
+ for(const [source,old,good] of [
+  ['The panel is visible with the indicator.','面板可見。 The panel is visible with the indicator.','面板與指示器清楚可見。'],
+  ['The panel is visible with the indicator.','The panel is visible with the indicator.','面板與指示器清楚可見。'],
+  ['The layer is 30 nm thick.','薄膜厚度為 30 mm。','薄膜厚度為 30 nm。'],
+  ['Wait until the indicator is visible.','指示器可見。','等待直到指示器可見。']
+ ]){
+  const x=boundFixture(source),context={maintenance:true};
+  assert.equal(screenReading(source,old,context).state,source===old?'unchanged-needs-role-review':'quality-screen');
+  // Old ordinary restore only applied the unrelated-domain guard, then put.
+  const {guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs');
+  assert.equal(guardDomainSenseDraft(source,{text:old}).text,old,'prior ordinary restore admitted the stale reading');
+  let called=0;const args={source,target:old,context,proof:x.proof(),current:()=>true,accept:()=>true,repair:async text=>{called++;return renderText(text,new Map(),async()=>good,{maintenanceContext:true})}};
+  assert.equal(await revalidateOrdinaryStoredDraft({...args,approved:true}),null);
+  assert.equal(called,0);
+  assert.equal((await revalidateOrdinaryStoredDraft({...args,repair:undefined})).untranslated,true);
+  const result=await revalidateOrdinaryStoredDraft(args);
+  assert.equal(result.untranslated,false,source);assert.equal(result.text,good);assert.equal(called,1);
+  assert.equal((await revalidateOrdinaryStoredDraft(args)).untranslated,true);assert.equal(called,1);
+  const y=boundFixture(source);
+  const stale=await revalidateOrdinaryStoredDraft({...args,proof:y.proof(),repair:async()=>{y.doc.sections[1].units[0].boxes[0].x++;return {text:good}}});
+  assert.equal(stale.untranslated,true);assert.equal(stale.text,source);
+ }
+});
+test('actual restore and partial paths use stored quality revalidation before paint and final source recheck',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const restore=app.slice(app.indexOf('const restoredMaintenance='),app.indexOf('j.sections=receipt;'));
+ assert.ok(restore.indexOf('await recheckStoredOrdinary')>=0);
+ assert.ok(restore.indexOf('await recheckStoredOrdinary')<restore.indexOf('else put(u,restoredRow.result[k])'));
+ assert.match(restore,/if\(storedChecked&&\(!receiptCurrent\(\)\|\|storedToken&&!pageSourceContextCurrent/);
+ const partial=app.slice(app.indexOf('const partialLines='),app.indexOf('let caution=false,review=false;',app.indexOf('const partialLines=')));
+ assert.ok(partial.indexOf('await recheckStoredOrdinary')>=0);
+ assert.match(partial,/storedChecked&&\(JSON.stringify\(cached\)!==cachedStamp\|\|storedToken&&!pageSourceContextCurrent/);
+ assert.match(app,/if\(fullSopOffline\|\|j.storedQualityHeld\|\|!\$\('repeat-enabled'\)/);
+});
+
+test('approved literal stays unchanged while an unproved printed identity is held without inference',async()=>{
+ for(const [source,needs] of [['https://example.test',false],['40 nm',false],['LAM 2400',true]]){
+  const x=boundFixture(source),context={maintenance:true};
+  assert.equal(ordinaryStoredQualityNeedsCheck(source,source,context),needs);
+  let calls=0;
+  const result=await revalidateOrdinaryStoredDraft({source,target:source,context,proof:x.proof(),current:()=>true,accept:()=>true,repair:async()=>{calls++;return {text:'錯誤替代'};}});
+  assert.equal(calls,0);assert.equal(result?.untranslated??false,needs);
+ }
+});
+test('actual final restore and partial commit predicates reject same-ref content mutation after successful recheck',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const restore=app.slice(app.indexOf('const restoredMaintenance='),app.indexOf('j.sections=receipt;'));
+ const partial=app.slice(app.indexOf('const partialLines='),app.indexOf('let caution=false,review=false;',app.indexOf('const partialLines=')));
+ const restoreCondition=restore.match(/if\((storedChecked[^\n]+?)\)throw Error\('原始頁面或用語已變更/)[1];
+ const partialCondition=partial.match(/if\((signal.aborted[^\n]+?)\)throw Error\('原始頁面或用語已變更/)[1];
+ const originalReceipt={result:['原譯']},receipt=[originalReceipt],receiptStamp=JSON.stringify(originalReceipt);
+ const receiptCurrent=()=>receipt[0]===originalReceipt&&JSON.stringify(originalReceipt)===receiptStamp;
+ const restoreHeld=new Function('storedChecked','receiptCurrent','storedToken','pageSourceContextCurrent','j','sourcePage','coverageRevision','return '+restoreCondition);
+ const partialHeld=new Function('signal','partial','reviewedMemory','footerCurrent','storedChecked','cached','cachedStamp','storedToken','pageSourceContextCurrent','j','s','coverageRevision','return '+partialCondition);
+ const cached={result:['原譯']},cachedStamp=JSON.stringify(cached);
+ const p=()=>partialHeld({aborted:false},{current:()=>true},{current:()=>true},[],true,cached,cachedStamp,{},()=>true,{doc:{}},{p:1},()=>[]);
+ const r=()=>restoreHeld(true,receiptCurrent,{},()=>true,{doc:{}},{p:1},()=>[]);
+ assert.equal(r(),false);assert.equal(p(),false);
+ await Promise.resolve();originalReceipt.result[0]='後續同物件異動';cached.result[0]='後續同物件異動';
+ assert.equal(r(),true);assert.equal(p(),true);
 });

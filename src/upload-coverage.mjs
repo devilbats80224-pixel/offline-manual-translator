@@ -119,6 +119,31 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
  const nativeGroupReview=sourceGroups.filter(g=>g.memberOrdinals.every(i=>rows[i]?.sourceGroupRole===g.role)).length;
  return {rows,counts,nativeGroupReview,...(itemOwnership?{nativeItemScope:{itemCount:itemOwnership.itemCount,boundItemCount:itemOwnership.boundItemCount,unboundItemCount:itemOwnership.unboundItemCount,sourceAcceptance:'unknown',visualOwnership:'unknown'}}:{}),placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
 }
+// A saved ordinary draft is not authority. Only current exact approved roles
+// are exempt; quality failures may use the existing local translator once.
+// Unbound or stale data remains held, not an inferred replacement.
+const storedAttempts=new WeakMap();
+export function ordinaryStoredQualityNeedsCheck(source,target,context){
+ const reading=screenReading(source,target,context);
+ if(reading.state==='quality-screen'&&reading.issues.length===1&&reading.issues[0]==='printed-numeric-order-screen'&&sameThicknessPartRoles(source,target))return false;
+ return ['quality-screen','missing-target','target-needs-role-review','unchanged-needs-role-review'].includes(reading.state);
+}
+export async function revalidateOrdinaryStoredDraft({source,target,context,proof,current,approved=false,repair,accept}){
+ if(approved||!ordinaryStoredQualityNeedsCheck(source,target,context))return null;
+ const held=()=>({text:source,untranslated:true,review:true,verifiedProcedure:false,issue:'stored-draft-quality-held'});
+ if(!current()||!boundDraftSourceCurrent(proof,source))return held();
+ const record=sourceContexts.get(proof.token),key=record.page+':'+proof.ordinal;
+ let attempts=storedAttempts.get(record.whole);if(!attempts){attempts=new Set();storedAttempts.set(record.whole,attempts);}
+ // Only a complete native prose row is eligible for new local inference.
+ // Unknown isolated IDs, fragments and protected printed roles stay held.
+ if(typeof repair!=='function'||printedLiteralPolicy(source,{...context,maintenanceContext:context.maintenance}).preserve||
+    !/[.!?]$/u.test(source.trim())||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||attempts.has(key)||attempts.size>=12)return held();
+ attempts.add(key);
+ let fixed;try{fixed=await repair(source);}catch{return held();}
+ if(!current()||!boundDraftSourceCurrent(proof,source)||!fixed||fixed.untranslated||fixed.issue||typeof fixed.text!=='string'||
+    screenReading(source,fixed.text,context).state!=='reading-screen-clear'||!accept(fixed.text)||!admitsDomainSentence(source,fixed.text)||!current()||!boundDraftSourceCurrent(proof,source))return held();
+ return {text:fixed.text,review:true,caution:fixed.caution===true,verifiedProcedure:fixed.verifiedProcedure===true,untranslated:false};
+}
 // Fresh OCR observation is in-memory only; a deserialized section cannot
 // assert source ownership, and changing any source/target row invalidates it.
 const imageObservations=new WeakMap(),sourceContexts=new WeakMap(),documentContexts=new WeakMap();
