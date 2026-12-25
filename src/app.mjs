@@ -1777,8 +1777,9 @@ function captureAssociationBatchTerminalCurrent(job){
  const doc=job.doc,output=job.sections,images=job.imageSections,revision=coverageRevision(job);
  const token=captureOutputCoverageContext(doc,output,images,revision);
  const evidence=JSON.stringify(readTranslationAssociationEvidence(doc,output));
- return ()=>{try{return job.doc===doc&&job.sections===output&&job.imageSections===images&&readyDocument(job)&&
-   outputCoverageCurrent(token,doc,output,images,coverageRevision(job))&&JSON.stringify(readTranslationAssociationEvidence(doc,output))===evidence;}catch{return false;}};
+ let valid=true;
+ return ()=>{if(!valid)return false;try{return valid=job.doc===doc&&job.sections===output&&job.imageSections===images&&readyDocument(job)&&
+   outputCoverageCurrent(token,doc,output,images,coverageRevision(job))&&JSON.stringify(readTranslationAssociationEvidence(doc,output))===evidence;}catch{valid=false;return false;}};
 }
 function updateAssociationBatchTerminal(job){
  if(job===current&&job?.associationBatchTerminal&&job.associationBatchTerminalCurrent?.())$('progress').dataset.associationBatchTerminal=JSON.stringify(job.associationBatchTerminal);
@@ -1798,8 +1799,9 @@ function save(blob,name){
 function translatedName(f,stem){return workspaceName(f.name).replace(/\.[^.]+$/u,'')+stem;}
 $('profile').addEventListener('change',()=>{
   if($('terms').value!==defaultTerms(lastPreset)&&!confirm('切換會用新預設取代目前術語表。確定？')){$('profile').value=lastPreset;return;}
-  lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);void saveManualGlossary();
+  lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);updateAssociationBatchTerminal(current);void saveManualGlossary();
 });
+$('terms').addEventListener('change',()=>updateAssociationBatchTerminal(current));
 let engineBoot=null;
 async function ensureEngine(){
   if(session)return session;

@@ -73,4 +73,5 @@ test('actual final association terminal guards nested geometry/output/revision a
  for(const mutate of [x=>x.job.sections[0].result[0]='其他',x=>x.job.sections[0].lines[0]='other',x=>x.job.sections[0].unresolved[0]=true,x=>x.u.boxes[0].x++,x=>x.state.receipt=[],x=>x.state.terms='other',x=>x.state.ready=false,x=>x.job.doc={...x.job.doc},x=>x.job.imageSections.push({lines:[],result:[]})]){
   const x=fixture();assert.equal(x.current(),true);mutate(x);assert.equal(x.current(),false);
  }
+ const aba=fixture();assert.equal(aba.current(),true);aba.state.terms='changed';assert.equal(aba.current(),false);aba.state.terms='terms';assert.equal(aba.current(),false,'revoked terminal cannot return after restoring earlier terms');
 });
