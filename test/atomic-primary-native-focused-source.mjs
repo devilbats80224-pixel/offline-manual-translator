@@ -21,7 +21,7 @@ try{
  stage='native-extraction';task=getDocument({data:source.slice(),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
  const pdf=await task.promise;assert.equal(pdf.numPages,meta.pages);const p=await pdf.getPage(entry.page),raw=await p.getTextContent(),section=(await extractNativePdfPageText({pg:p,raw,view:p.getViewport({scale:1}),p:entry.page,OPS})).section;
  stage='exact-source-omission-and-style';const result=await verifyAtomicPrimaryNativeSource({args:{source,section},entry});
- assert.equal(result.groups,1);assert.equal(result.negatives,25);p.cleanup();
- console.log(JSON.stringify({stage,groups:result.groups,negatives:result.negatives,hostAdmitted:false,paintAuthority:false,result:'pass'}));
+ assert.equal(result.groups,1);assert.equal(result.negatives,25);assert.equal(result.resourceProjection,2);assert.equal(result.resourceProjectionNegatives,9);p.cleanup();
+ console.log(JSON.stringify({stage,groups:result.groups,negatives:result.negatives,resourceProjection:result.resourceProjection,resourceProjectionNegatives:result.resourceProjectionNegatives,hostAdmitted:false,paintAuthority:false,result:'pass'}));
 }catch{console.error(JSON.stringify({stage,expected:'exact-source-and-style-proof',actual:'held',hostAdmitted:false,paintAuthority:false}));process.exitCode=1;}
 finally{await task?.destroy().catch(()=>{});}

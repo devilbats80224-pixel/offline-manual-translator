@@ -419,7 +419,20 @@ export async function sameAtomicPrimaryResourceSubset(original,candidate,pageNum
     if(name==='Font'&&(s(v.get(N('Type')))!=='/Font'||s(v.get(N('Subtype')))!=='/Type3')||name==='ExtGState'&&(!eq(v.keys().map(s).sort(),['/CA','/Type','/ca'])||s(v.get(N('Type')))!=='/ExtGState'||s(v.get(N('CA')))!=='0'||s(v.get(N('ca')))!=='0'))return false;
     copy.delete(k);
    }
-   projected.set(N(name),copy);
+   // PDF-lib normalizes the live page resource tables to direct dictionaries
+   // when drawing. The original indirect objects must still independently
+   // exist with their exact ordered entries; reattach only their original
+   // references in the detached verification projection, never in the PDF.
+   const originalRef=old.get(N(name)),actualTable=r.get(N(name));
+   if(originalRef instanceof PDFRef){
+    if(!(actualTable instanceof PDFDict)&&(!(actualTable instanceof PDFRef)||s(actualTable)!==s(originalRef)))return false;
+    const retained=candidate.context.lookup(originalRef);
+    if(!(retained instanceof PDFDict)||s(retained)!==s(copy))return false;
+    projected.set(N(name),originalRef);
+   }else{
+    if(!(originalRef instanceof PDFDict)||!(actualTable instanceof PDFDict))return false;
+    projected.set(N(name),copy);
+   }
   }
   const digest=await boundedGraphReceipt(candidate,projected);return sameResourceReceipt(digest,source.soleOverprintModeResourceClosure);
  }catch{return false;}

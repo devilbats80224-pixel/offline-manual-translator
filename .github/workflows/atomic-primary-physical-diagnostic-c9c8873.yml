@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - name: Seal reviewed source and diagnostic-only delta
         run: |
@@ -24,11 +24,13 @@ jobs:
           test "$GITHUB_REF" = refs/heads/review/atomic-primary-physical-c9c8873
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 9351dac951a6b914de6d89647e9ff057ab07c611
-          test "$(git rev-parse HEAD^^)" = c9c88731d2094dc591fbc25f52b8625ad09fc9ed
-          test "$(git rev-parse "HEAD^^^{tree}")" = cd341dede1926b72cb92bf5515966d5eff311218
-          test "$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/atomic-primary-physical-diagnostic-c9c8873.yml test/atomic-primary-physical-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
-          git diff --quiet HEAD^^ HEAD -- . ':!.github/workflows/atomic-primary-physical-diagnostic-c9c8873.yml' ':!test/atomic-primary-physical-diagnostic-workflow.test.mjs' ':!test/atomic-primary-native-focused-source.mjs' ':!test/atomic-primary-font-direct.py' ':!test/test_atomic_primary_font_direct.py'
+          test "$(git rev-parse HEAD^)" = b24e7f80e119e939a31d7a091ecc2b7f0bcd73fa
+          test "$(git rev-parse HEAD^^)" = 9351dac951a6b914de6d89647e9ff057ab07c611
+          test "$(git rev-parse HEAD^^^)" = c9c88731d2094dc591fbc25f52b8625ad09fc9ed
+          test "$(git rev-parse "HEAD^^^^{tree}")" = cd341dede1926b72cb92bf5515966d5eff311218
+          test "$(git rev-parse "HEAD^^{tree}")" = fd67d06ecac69d08b854abb0357ba9336631d4de
+          test "$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/atomic-primary-physical-diagnostic-c9c8873.yml src/pdf-native-display-replacement.mjs src/pdf-native-mixed-primary-carrier.mjs src/pdf-native-resource-witness.mjs test/atomic-primary-native-focused-source.mjs test/atomic-primary-native-source-fixture.mjs test/atomic-primary-physical-diagnostic-workflow.test.mjs | LC_ALL=C sort)"
+          git diff --quiet HEAD^^^ HEAD -- . ':!.github/workflows/atomic-primary-physical-diagnostic-c9c8873.yml' ':!src/pdf-native-display-replacement.mjs' ':!src/pdf-native-mixed-primary-carrier.mjs' ':!src/pdf-native-resource-witness.mjs' ':!test/atomic-primary-physical-diagnostic-workflow.test.mjs' ':!test/atomic-primary-native-focused-source.mjs' ':!test/atomic-primary-native-source-fixture.mjs' ':!test/atomic-primary-font-direct.py' ':!test/test_atomic_primary_font_direct.py'
       - uses: actions/checkout@v5
         with:
           repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
