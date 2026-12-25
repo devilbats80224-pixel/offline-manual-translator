@@ -73,7 +73,7 @@ import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
 import {composeSemanticChunkDraft} from './source-semantic-group.mjs';
-import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalCurrent} from './translation-time-association.mjs';
+import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalsCurrent} from './translation-time-association.mjs';
 import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
@@ -2116,9 +2116,11 @@ async function learnFinishedJob(job){
  const scope=job.automaticScope,manualScope=memoryScopeFor(job),epoch=memoryEpoch;
  const savedState=automaticMemory,savedBytes=automaticMemoryStoredBytes,savedBasis=automaticMemoryBasis;if(!savedBasis)return;
  const terms=termsFor(job),version=activeGlossary(job);
- const proposals=job.autoProposals.rows.filter(x=>x.scope===scope&&!job.sections[x.page]?.unresolved?.[x.unit]&&
-  job.sections[x.page]?.result[x.unit]===x.translation&&(!job.doc.renderComparison||translationAssociationProposalCurrent({doc:job.doc,entry:job.sections[x.page],page:x.page+1,ordinal:x.unit,source:x.source,target:x.translation}))&&!sourceConflictFor(x.source,job.docConsumables,terms)&&
+ const candidates=job.autoProposals.rows.filter(x=>x.scope===scope&&!job.sections[x.page]?.unresolved?.[x.unit]&&
+  job.sections[x.page]?.result[x.unit]===x.translation&&!sourceConflictFor(x.source,job.docConsumables,terms)&&
   !findScopedCorrection(corrections,manualScope,x.source));
+ const admission=job.doc.renderComparison?translationAssociationProposalsCurrent(job.doc,job.sections,candidates):null;
+ const proposals=admission?candidates.filter((_x,i)=>admission[i]===true):candidates;
  const doc=job.doc,sections=doc.sections,output=job.sections,correctionSnapshot=corrections,correctionBytes=serializeCorrections(corrections);
  const catalog=job.docConsumables,termSnapshot=JSON.stringify([...terms]),profile=job.profile,edition=doc.fileDigest;
  const chamberScope=chamberScopeFor(job),cassetteFeedContext=job.cassetteFeedContext;
@@ -2127,7 +2129,7 @@ async function learnFinishedJob(job){
    readyDocument(job)&&!$('page-step').checked&&!job.resumed&&!job.publicResultRevision&&job.doc===doc&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&currentSource()&&
    job.automaticScope===scope&&chamberScopeFor(job)===chamberScope&&job.cassetteFeedContext===cassetteFeedContext&&memoryScopeFor(job)===manualScope&&job.profile===profile&&activeGlossary(job)===version&&
    corrections===correctionSnapshot&&serializeCorrections(corrections)===correctionBytes&&job.docConsumables===catalog&&JSON.stringify([...termsFor(job)])===termSnapshot&&
-   proposals.every(x=>sections[x.page]?.units[x.unit]?.text===x.source&&output[x.page]?.lines[x.unit]===x.source&&output[x.page]?.result[x.unit]===x.translation&&(!doc.renderComparison||translationAssociationProposalCurrent({doc,entry:output[x.page],page:x.page+1,ordinal:x.unit,source:x.source,target:x.translation}))&&!output[x.page]?.unresolved?.[x.unit]&&!sourceConflictFor(x.source,catalog,terms)&&!findScopedCorrection(corrections,manualScope,x.source));}catch{return false;}};
+   proposals.every(x=>sections[x.page]?.units[x.unit]?.text===x.source&&output[x.page]?.lines[x.unit]===x.source&&output[x.page]?.result[x.unit]===x.translation&&!output[x.page]?.unresolved?.[x.unit]&&!sourceConflictFor(x.source,catalog,terms)&&!findScopedCorrection(corrections,manualScope,x.source))&&(!doc.renderComparison||(()=>{const checks=translationAssociationProposalsCurrent(doc,output,proposals);return checks.length===proposals.length&&checks.every(Boolean);})());}catch{return false;}};
  if(!allowed())return;
  let batchReport=null;
  const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,completeBatch:true,onReport:r=>{batchReport=r;},verify:(source,translation,row)=>
@@ -2746,7 +2748,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         refreshDocumentCatalog(j);
         const terms=termsFor(j,stamp);
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[],associationRows=[];let keptOriginal=0;
-        const associationDoc=j.doc,associationRevision=coverageRevision(j),associationToken=j.doc.renderComparison?captureImageCoverageContext(j.doc,s.p,associationRevision):null;
+        const associationDoc=j.doc,associationRevision=coverageRevision(j),associationToken=j.doc.renderComparison?captureImageCoverageContext(j.doc,s.p,associationRevision,alternateDocumentContext):null;
         const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)&&(!j.pageReuse.current||j.pageReuse.current())?j.pageReuse:null;
         let cached=partial?.body[i];
         if(cached&&partial.contextChanged){

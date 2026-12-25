@@ -182,6 +182,62 @@ function pageContextCurrent(token,doc,page,revision,memo){
 export function pageSourceContextCurrent(token,doc,page,revision){
  return pageContextCurrent(token,doc,page,revision);
 }
+// Shared graph checks require genuine own-data source fields. The
+// ordinary PDF graph serializer accesses nested geometry/style/proof values;
+// never share its result where a getter or custom JSON hook could run.
+const missingField=Symbol(),badField=Symbol();
+function ownGraphField(object,key){
+ if(!object||typeof object!=='object')return badField;
+ const d=Object.getOwnPropertyDescriptor(object,key);
+ return d?Object.hasOwn(d,'value')?d.value:badField:key in object?badField:missingField;
+}
+function graphValueOwn(value,active=new Set()){
+ if(value===missingField||value===undefined||value===null||['string','boolean','number'].includes(typeof value))return true;
+ if(!value||typeof value!=='object'||active.has(value))return false;
+ const array=Array.isArray(value);
+ if(array?Object.getPrototypeOf(value)!==Array.prototype||!denseOwnDataArray(value):![Object.prototype,null].includes(Object.getPrototypeOf(value)))return false;
+ if('toJSON' in value)return false;
+ active.add(value);
+ const valid=Reflect.ownKeys(value).every(k=>{
+  if(typeof k!=='string'||array&&!/^\d+$/u.test(k)&&k!=='length')return false;
+  const d=Object.getOwnPropertyDescriptor(value,k);return !!d&&Object.hasOwn(d,'value')&&graphValueOwn(d.value,active);
+ });
+ active.delete(value);return valid;
+}
+const graphFieldsOwn=(object,fields)=>fields.every(key=>graphValueOwn(ownGraphField(object,key)));
+const plainArray=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&denseOwnDataArray(a)&&!('toJSON' in a)&&Reflect.ownKeys(a).every(k=>typeof k==='string'&&(k==='length'||/^\d+$/u.test(k)));
+export function nativeAssociationGraphOwn(doc){
+ try{
+  const sections=ownGraphField(doc,'sections');
+  if(typeof ownGraphField(doc,'fileDigest')!=='string'||!plainArray(sections))return false;
+  return sections.every(page=>{
+   const view=ownGraphField(page,'view'),units=ownGraphField(page,'units');
+   if(!graphFieldsOwn(page,['p','label'])||!plainArray(units)||!(view===missingField||view===undefined||view===null||graphFieldsOwn(view,['width','height','rotation','transform','viewBox'])))return false;
+   return units.every(u=>{
+    const boxes=ownGraphField(u,'boxes');
+    return graphFieldsOwn(u,['text','orig','x','y','w','h','noOverlay','styleRuns','proof','recoveredBom','recoveredSupply','exactBathPlacement'])&&
+     (boxes===missingField||boxes===undefined||boxes===null||plainArray(boxes)&&boxes.every(box=>graphFieldsOwn(box,['text','orig','x','y','w','h','noOverlay','styleRuns','proof'])));
+   });
+  });
+ }catch{return false;}
+}
+// Synchronous terminal check only: all revisions are captured first, no
+// external callback participates in the shared evaluation. Count actual
+// full graph computations for regression metadata, never for admission.
+export function pageSourceContextsEvaluation(doc,requests){
+ if(!denseOwnDataArray(requests)||requests.length>400)return {current:[],graphScans:0};
+ if(!nativeAssociationGraphOwn(doc))return {current:requests.map(()=>false),graphScans:0};
+ const prepared=requests.map(q=>{
+  if(!q||Object.getPrototypeOf(q)!==Object.prototype)return null;
+  const fields=['token','page','revision'].map(k=>Object.getOwnPropertyDescriptor(q,k));
+  if(fields.some(d=>!d||!Object.hasOwn(d,'value')))return null;
+  const [token,page,revision]=fields.map(d=>d.value),r=sourceContexts.get(token),native=doc?.sections?.[page-1];
+  return r&&r.page===page&&r.native===native&&native?.p===page&&graphValueOwn(revision)&&exactly(r.revision,revision)?r.whole:null;
+ });
+ const memo=new Map();let graphScans=0;
+ for(const whole of new Set(prepared))if(whole){documentSourceCurrent(whole,doc,memo);graphScans++;}
+ return {current:prepared.map(whole=>!!whole&&memo.get(whole)===true),graphScans};
+}
 // The memo is intentionally job-local, not durable translation memory.
 // The unforgeable whole source token is a WeakMap key; page occurrence
 // identity and exact revision are mandatory on every read/write.

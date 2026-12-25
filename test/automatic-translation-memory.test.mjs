@@ -137,7 +137,7 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
  const m=await import('../src/automatic-translation-memory.mjs');
  const {parseGlossary,verifyAutomaticRelation,verifySavedProcedure}=await import('../src/core.mjs');
  const {defaultTerms}=await import('../src/glossary.mjs');
- const {sealTranslationAssociationPage,translationAssociationProposalCurrent}=await import('../src/translation-time-association.mjs');
+ const {sealTranslationAssociationPage,translationAssociationProposalsCurrent}=await import('../src/translation-time-association.mjs');
  const {captureImageCoverageContext}=await import('../src/upload-coverage.mjs');
  for(const mutation of ['none','nonnative','source','target','terms','corrections','scope','transaction','preexisting-selected','preexisting-distant','missing-native-original','native-mode-change','missing-receipt','context-only-receipt','revoked-receipt']){
   const title='AMAT P5000 PE-CVD SOP',head={text:title,orig:title},unit={text:source,orig:source},doc={fileDigest:'a'.repeat(64),renderComparison:()=>{},sections:[{p:1,units:[head,unit]}]};
@@ -165,7 +165,7 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
   }};
   const bindings={fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>true,cancelled:false,$:()=>({checked:false}),
    memoryNeedsRetry:false,jobs:[job],memoryScopeFor:()=>same,memoryEpoch:0,automaticMemory,automaticMemoryStoredBytes:'',automaticMemoryBasis:{corrections:'',glossary:''},termsFor:()=>terms,activeGlossary:()=>job.glossary,
-   corrections,serializeCorrections:JSON.stringify,sourceConflictFor:()=>false,findScopedCorrection:()=>null,detectAutomaticMemoryScope:m.detectAutomaticMemoryScope,captureAutomaticSourceGraph:m.captureAutomaticSourceGraph,translationAssociationProposalCurrent,
+   corrections,serializeCorrections:JSON.stringify,sourceConflictFor:()=>false,findScopedCorrection:()=>null,detectAutomaticMemoryScope:m.detectAutomaticMemoryScope,captureAutomaticSourceGraph:m.captureAutomaticSourceGraph,translationAssociationProposalsCurrent,
    learnFinishedTranslations:m.learnFinishedTranslations,verifyAutomaticRelation:async(...args)=>{const good=await verifyAutomaticRelation(...args);mutate();return good;},
    maintenanceRenderingContext:()=>({documentScope:same}),chamberScopeFor:()=>null,serializeAutomaticMemory:m.serializeAutomaticMemory,
    vettedMemory:{save:async(patch,{allowed})=>{if(mutation==='transaction')unit.text+=' changed';if(allowed())saved.push(patch);}},queueFolderBackup:()=>{},refreshMemory:()=>{}};
