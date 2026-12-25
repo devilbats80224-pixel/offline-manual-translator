@@ -18,6 +18,7 @@ import {fenceDisplayScope,fenceJointDisplayScopes} from './display-neighbor-fenc
 // source reading, exact original glyph/ink/font binding, source stream
 // omission, transparent CJK foreground and final independent readback.
 import {nativeContextualDisplayFrame,nativeDisplayFrame,sourceInkFont} from './native-artwork-source.mjs';
+import {prepareNativeFitDisjointSource,nativeFitDisjointSourceCurrent,readNativeFitDisjointOmission} from './native-fit-disjoint-source.mjs';
 import {nativeRasterHeadingReproof} from './native-raster-heading-reproof.mjs';
 import {prepareDisplayBoundPageOmission,preparePreservedRasterSourceOmission} from './pdf-native-scoped-omission.mjs';
 import {prepareTrailingUrlNativeOmission,readTrailingUrlNativeSourcePlan} from './native-trailing-url-omission.mjs';
@@ -412,6 +413,56 @@ export async function prepareFo13Page4NativeCandidate({source,sourceSha,original
   }
   try{if(!await sameFo13NonselectedPages(await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}))){note('fo13-other-page-graph-held');return null;}}catch{note('fo13-other-page-graph-held');return null;}
   const sha=await hash(final);if(!live())return null;return {bytes:final,binding:{sourceSha,pageNumber:4,displayRotation:0,scopes,sha,changes}};
+ }catch{return null;}
+}
+
+// Separate one-row verified fit candidate. Reuse the existing native
+// carrier's 8pt floor and dual-scale actual source/clean/visible/final
+// proof. Source-only geometry is never enough to return a worker receipt.
+export async function prepareNativeFitDisjointReplacement({source,sourceSha,pageNumber,rowIndex,original,target,open,OPS,createCanvas,signal,onStage}={}){
+ if(typeof createCanvas!=='function'||signal?.aborted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k))||source.length>8*1024*1024)return null;
+ const sealed=source.slice();
+ const note=stage=>{try{onStage?.(stage);}catch{}};
+ try{
+  note('disjoint-fit-source');
+  const plan=await prepareNativeFitDisjointSource({source:sealed,sourceSha,pageNumber,rowIndex,original,target,open,OPS,signal});
+  if(!plan)return null;
+  const omitted=readNativeFitDisjointOmission(plan,source),current=()=>!signal?.aborted&&nativeFitDisjointSourceCurrent(plan,source);
+  if(!omitted||!current())return null;
+  const scope=plan.placementScope,sourceScope=plan.sourceScope;
+  note('disjoint-fit-omission-raster');
+  const before=await readPage(open,sealed.slice(),pageNumber,createCanvas,signal);
+  const clean=await readPage(open,omitted,pageNumber,createCanvas,signal);
+  if(!before||!clean||before.rotation!==0||clean.rotation!==0||before.pages!==clean.pages||!same(before.view,clean.view)||!current())return null;
+  const removed=before.renders.map((r,i)=>delta(r,clean.renders[i],[sourceScope]));if(removed.some(x=>!x))return null;
+  note('disjoint-fit-visible');
+  const painted=await paintDisplayNativeCjkCandidate({omissionPdf:omitted,omissionSha:plan.omissionSha,pageNumber,displayRotation:0,
+   rows:[{box:scope,localized:target,placement:plan.placement,ink:plan.ink,traits:plan.traits,createCanvas}],signal,onStage:note});
+  if(!painted||painted.rows.length!==1||!current())return null;
+  note('disjoint-fit-carrier');
+  const final=await appendDisplayScopedPageCarriers({visiblePdf:painted.visiblePdf,visibleSha:await hash(painted.visiblePdf),pageNumber,displayRotation:0,rows:painted.rows,signal});
+  if(!final||!current())return null;
+  const v=await readPage(open,painted.visiblePdf,pageNumber,createCanvas,signal),f=await readPage(open,final,pageNumber,createCanvas,signal);
+  if(!v||!f||[v,f].some(r=>r.pages!==before.pages||r.rotation!==0||!same(r.view,before.view))||!same(clean.items,v.items)||!current())return null;
+  let n=0;const additions=[];for(const item of f.items){if(n<clean.items.length&&same(item,clean.items[n]))n++;else additions.push(item);}
+  if(n!==clean.items.length||additions.length!==1||carrierOwner(additions[0],painted.rows,0)!==0)return null;
+  if(!await sameAtomicPrimaryNonselectedPages(await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber)||!current())return null;
+  note('disjoint-fit-pixel-proof');
+  const changes=[];
+  for(const [i,scale] of [1,1.5].entries()){
+   const base=clean.renders[i],next=v.renders[i],written=delta(base,next,[scope]),finalDelta=delta(before.renders[i],f.renders[i],[scope]);
+   if(!written||!finalDelta||!sameFrame(next,f.renders[i]))return null;
+   // The new foreground may touch only strictly white, opaque clean
+   // pixels. Nonwhite neighbor/line/artwork ink inside a candidate scope
+   // is still protected, even when a coarse text box was disjoint.
+   for(let k=0;k<base.pixels.length;k+=4){
+    if([0,1,2,3].every(j=>base.pixels[k+j]===next.pixels[k+j]))continue;
+    if([0,1,2,3].some(j=>base.pixels[k+j]!==255)||next.pixels[k+3]!==255)return null;
+   }
+   changes.push({scale,removed:removed[i],written,finalDelta});
+  }
+  const outputSha=await hash(final);if(!current())return null;
+  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation:0,scopes:[scope],sourceScope,sha:outputSha,changes,sourceSHA:plan.sourceSHA,targetSHA:plan.targetSHA}};
  }catch{return null;}
 }
 
