@@ -649,6 +649,7 @@ const previewReadyCount=j=>!j?.doc?.renderComparison?0:fullSopOffline||hasSource
  j.doc.hasEnglish===false?(j.imageSections?.length??0):j.sections.length;
 const previewPageWaitingForImages=(j,p)=>Boolean((j?.autoOcr||j?.publicTechnicalImagePending?.has(p))&&j.doc.illustratedPages.includes(p)&&(!j.reviewedPhotoOnly?.has(p)||j.publicTechnicalImagePending?.has(p))&&(!j.verifiedFigurePreview?.has(p)||j.publicTechnicalImagePending?.has(p))&&((j.imageGlossary!==j.glossary)||(j.imageSections?.length??0)<p||j.publicTechnicalImagePending?.has(p)));
 function previewPartial(j,p){
+ if(j?.doc?.hasEnglish===false&&readyDocument(j))return '原檔沒有可翻譯的原生英文段落；圖中文字已處理，未確認的內容保留原圖待核對。';
  if(!finished(j))return '這是目前頁面；其餘頁面尚未全部處理。'+(previewPageWaitingForImages(j,p)?'本頁圖中文字仍在處理，先保留原圖。':'');
  if(!awaitingImages(j))return '';
  const total=j.doc.sections.length,count=j.imageSections?.length??0;
@@ -1094,7 +1095,9 @@ const automaticImageReview=j=>!__LITE__&&!!j.doc?.scanIllustrations&&(j.doc.illu
 const fullSopDocumentImageReview=(j,fullPage)=>Boolean(fullSopOffline&&!__LITE__&&Number.isSafeInteger(fullPage)&&fullPage>0&&
  j.doc?.scanIllustrations&&(automaticImageReview(j)||j.doc.sections.some(s=>bulkClaimAt(j,s.p).length||graphicSourceUnknownAt(j.doc.fileDigest,s.p))));
 
-const readyDocument=j=>Boolean(j?.doc&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
+// Processed draft readiness is not a semantic or paint acceptance. For
+// documents with no native English rows the image path is their only work.
+const readyDocument=j=>Boolean(j?.doc&&!j.error&&!awaitingImages(j)&&(finished(j)||j.doc.hasEnglish===false&&ocrReady(j)));
 async function saveRepeat(j,{fromSnapshot=false}={}){
  if(fullSopOffline||j.storedQualityHeld||!$('repeat-enabled').checked||!readyDocument(j)||j.error||j.resumed||j.publicResultRevision||j.catalogMixed)return false;
  if(fromSnapshot&&automaticImageReview(j)&&!ocrReady(j))return false;
@@ -1119,7 +1122,7 @@ function setButtons(){
   $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
   $('pdf-compare-open').disabled=syntheticPublic&&(!finished(current)||!syntheticFixtureCurrent(current))||loading||!previewReadyCount(current);
   if(compareJob===current)syncPdfPreviewOptions(current);
-  $('save').disabled=syntheticPublic&&!syntheticFixtureCurrent(current)||loading||!finished(current)||awaitingImages(current);$('reading').disabled=syntheticPublic||loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
+  $('save').disabled=syntheticPublic&&!syntheticFixtureCurrent(current)||loading||!readyDocument(current);$('reading').disabled=syntheticPublic||loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
   $('file').disabled=syntheticPublicChild||memoryPending||loading||!!running||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running;$('profile').disabled=$('terms').disabled;
   $('page-step').disabled=loading||!!running;
   $('ocr').hidden=__LITE__;
@@ -3312,7 +3315,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
 $('ocr').onclick=async()=>{if(syntheticPublic)return;const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
 $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
-  const j=current;if(!finished(j)||awaitingImages(j)||loading||syntheticPublic&&!syntheticFixtureCurrent(j))return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
+  const j=current;if(!readyDocument(j)||loading||syntheticPublic&&!syntheticFixtureCurrent(j))return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
   try{
     const saveSelectionEpoch=nativeSelectionEpoch;
     const generation=j.doc.renderComparison?captureDocumentRenderGeneration(j,coverageRevision):null;

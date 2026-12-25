@@ -45,3 +45,29 @@ test('no raster or disabled local OCR does not manufacture translatable text; na
  assert.equal(doc.hasEnglish,true);assert.deepEqual(doc.sections[0].units.map(u=>u.text),['OBJECTIVE:']);
  assert.deepEqual(doc.illustratedPages,[1]);assert.deepEqual(doc.scannedPages,[]);
 });
+
+test('zero native source with an explicit current unresolved figure receipt has draft Save generation, never visual approval',async()=>{
+ const doc=await openLayout(await fixture(),undefined,{allowOcr:true,identify:true});
+ const {captureImageCoverageContext,recordImageCoverage,imageCoverage}=await import('../src/upload-coverage.mjs');
+ const {captureDocumentRenderGeneration,requireCurrentRenderGeneration}=await import('../src/current-render-generation.mjs');
+ // Controlled unresolved figure observation on the actual extracted source.
+ // This does not claim real OCR execution or physical export verification.
+ const image={label:'PDF 第 1 頁 · 圖片辨識待校（0 段）',
+  lines:['本頁無可確認的圖中文字。','圖像或向量來源範圍尚未完整核對。'],
+  result:['可能無英文，或辨識不清。請查看原圖。','仍待核對來源範圍；不能視為全部翻譯完成。'],
+  imageReview:{images:3,labels:0,uncertain:1,untranslated:0},review:true,unresolved:[false,false]};
+ const revision=[],context=captureImageCoverageContext(doc,1,revision);
+ assert.ok(recordImageCoverage(doc,1,image,[],{context,revision,diagnostics:{empty:'unknown-image',uncertainRows:0,sourceHeld:1,untranslated:0}}));
+ assert.deepEqual(imageCoverage(doc,1,image,revision),[]);
+ const job={doc,sections:[],imageSections:[image],repairs:[],autoOcr:true};
+ const ledger=createLiveReaderLedger(doc,revision);
+ assert.ok(ledger.sync(job.sections,job.imageSections,revision));
+ const complete=ledger.snapshot({bodyFinished:true});
+ assert.equal(complete.total,0);assert.equal(complete.graphicPending,1);
+ assert.equal(complete.semanticAccepted,false);assert.equal(complete.visualAccepted,false);assert.equal(complete.processState,'processed-incomplete');
+ const generation=captureDocumentRenderGeneration(job,()=>revision);
+ assert.ok(generation?.current());
+ image.result[0]='changed after capture';
+ assert.equal(generation.current(),false);
+ assert.throws(()=>requireCurrentRenderGeneration(generation),{name:'StaleRenderGenerationError'});
+});

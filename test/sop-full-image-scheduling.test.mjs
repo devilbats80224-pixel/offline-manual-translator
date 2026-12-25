@@ -36,7 +36,8 @@ test('body complete alone cannot release Save before all image pages and pending
  j.imageSections.push({});j.publicTechnicalImagePending=new Set([2]);assert.equal(full.awaitingImages(j),true);
  j.publicTechnicalImagePending.clear();assert.equal(full.ocrReady(j),true);assert.equal(full.awaitingImages(j),false);
  const controls=part('function setButtons()','function showQueue()');
- assert.match(controls,/\$\('save'\)\.disabled=[^;]*awaitingImages\(current\)/u);
+ assert.match(controls,/\$\('save'\)\.disabled=[^;]*!readyDocument\(current\)/u);
+ assert.match(part('const readyDocument=', 'async function saveRepeat('),/!awaitingImages\(j\)/u);
 });
 test('actual OCR session waits for the full offline package and never creates a late worker after cancellation',async()=>{
  const segment=part('async function withDocumentOCR(','function isPublicTechnicalImagePage(');
@@ -57,4 +58,30 @@ test('actual OCR session waits for the full offline package and never creates a 
  assert.deepEqual(await run({offline:true,cancel:true}),{opened:0,waits:1,closed:1});
  assert.deepEqual(await run({offline:true,replace:true}),{opened:0,waits:1,closed:1});
  assert.deepEqual(await run({offline:false}),{opened:1,waits:0,closed:1});
+});
+
+test('actual Save button and handler admit only the OCR-ready zero-native draft without changing native completion',()=>{
+ const rules=part('const finished=','const hasSourceReviewedRaster=')+part('const readyDocument=','async function saveRepeat(');
+ const button=source.split('\n').find(x=>x.includes("$('save').disabled=")).split(';')[0];
+ const guard=part("$('save').onclick=async()=>{","loading=true;setButtons();").split('const j=current;')[1];
+ // Execute the actual app's predicates and initial click guard. No fake
+ // export result: the mandatory full packaged ordinary/SOP gate separately
+ // verifies actual PDF Save, protected output and re-open.
+ const actual=new Function('current','loading','syntheticPublic','syntheticFixtureCurrent','$',rules+button+';return {disabled:$(\'save\').disabled,finished:finished(current),ready:readyDocument(current),enter:()=>{const j=current;'+guard+'return true;}};');
+ const numeric={doc:{hasEnglish:false,scanIllustrations(){},sections:[{units:[]}]},sections:[],imageSections:[{}],autoOcr:true};
+ const evaluate=(j,loading=false,synthetic=false,approved=true)=>{const control={};return actual(j,loading,synthetic,()=>approved,()=>control);};
+ function check(j,save,finished=false,loading=false,synthetic=false,approved=true){
+  const a=evaluate(j,loading,synthetic,approved);assert.equal(!a.disabled,save);assert.equal(a.enter()===true,save);assert.equal(a.finished,finished);
+ }
+ check(numeric,true); // same input used to be refused by both Save gates
+ check({...numeric,imageSections:[]},false);
+ check({...numeric,publicTechnicalImagePending:new Set([1])},false);
+ check({...numeric,error:'failed'},false);
+ check({...numeric,doc:{...numeric.doc,scanIllustrations:null}},false);
+ check(numeric,false,false,true);
+ check(numeric,false,false,false,true,false);
+ const native={...numeric,doc:{...numeric.doc,hasEnglish:true,sections:[{units:[{}]}]},sections:[{}]};
+ check(native,true,true);
+ check({...native,imageSections:[]},false,true);
+ check({...native,sections:[]},false);
 });
