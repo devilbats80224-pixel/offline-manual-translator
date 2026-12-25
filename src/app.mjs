@@ -1,3 +1,4 @@
+import {publicTrailingUrlDiagnostic} from './public-trailing-url-host-intent.mjs';
 import {hasReviewedNativeOcrPage,readOriginalNativeOcrReading,replaceFreshNativeOcrSection} from './reviewed-native-ocr-reading.mjs';
 import {verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {publicSyntheticEnabled,createPublicSyntheticBinding,publicSyntheticCurrent,publicSyntheticRows,retirePublicSynthetic,openPublicSyntheticParent,openPublicSyntheticChild} from './public-synthetic-semantic-session.mjs';
@@ -1542,6 +1543,8 @@ async function renderComparisonPage({preserveVisible=false}={}){
     if(document.documentElement.dataset.sopPdfBridge==='v1')
       sopWarmComparison=pdf.direct&&pdf.nativeRegion?{job:j,page:p,ticket,native:pdf.nativeRegion,before:cs[0],after:cs[1]}:null;
     stage.dataset.renderPath=j.reviewedAtlas?'reviewed-atlas':pdf.direct?'direct':'pdf';
+    const urlDiagnostic=publicTrailingUrlDiagnostic(pdf.layout?.find(r=>r.kind==='native-url-boundary'&&r.page===p));
+    if(urlDiagnostic)stage.dataset.urlProof=JSON.stringify(urlDiagnostic);else delete stage.dataset.urlProof;
     const contextualProof=contextualNativeSummary(j,p,pdf);if(contextualProof){stage.dataset.contextualExpected=String(contextualProof.expected);stage.dataset.contextualVerified=String(contextualProof.verified);}else{delete stage.dataset.contextualExpected;delete stage.dataset.contextualVerified;}
     if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     delete stage.dataset.updating;

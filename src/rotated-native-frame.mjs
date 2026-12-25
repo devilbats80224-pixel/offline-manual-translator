@@ -1,7 +1,7 @@
 // PDF Td moves the text-line matrix, not the current advanced glyph cursor.
 // Reconstruct only the observed bounded text-state dialect. Unknown state
 // operations fail closed; source matrix tolerance is unchanged.
-function nativeLineMatrix(fn,args,ops,index,upright=false){
+export function nativeLineMatrix(fn,args,ops,index,upright=false){
  let start=index-1;
  while(start>=0&&fn[start]!==ops.beginText&&index-start<=256)start--;
  if(start<0||fn[start]!==ops.beginText)return null;
@@ -144,6 +144,7 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
  if(L<0||T<0||R>viewport.width||B>viewport.height||R-L<8||B-T<10)return null;
  return {only:selected.n,...(selected.group?{group:selected.group}:{}),rect,displayHeight:-yw,stampOrigin:viewport.convertToPdfPoint(L,B),...(!selected.legacy?{stateBound:true}:{})};
 }
+
 
 export function splitNativeFromWhitePage(before,clean,width,rect,{blackInk=false}={}){
  if(before.length!==clean.length||before.length%4||!Number.isSafeInteger(width)||width<1)return false;

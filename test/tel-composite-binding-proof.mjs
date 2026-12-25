@@ -1,3 +1,4 @@
+import {hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
 // Existing fixed public original. This verifies canonical one-row→six-mask
 // transport, worker and original-slot proof without claiming paint or Save.
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ async function hostSelectionCustody({source,sections,section,unit,host}){
  let ordinary=0,workers=0,scopedCalls=0,negatives=0;const originalX=unit.boxes[0].x,stale=()=>{unit.boxes[0].x+=.01;};
  const execute=new AsyncFunction('ctx',`const {source,sections,nativeReplacementProducer,prepareTelCompositeHostRow,prepareTelCompositeHostPlan,
   telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,exactTelCompositeFit,checkedNativeReview,checkedScopedSave,checkedDisplaySave,
-  isNativeWorkerReceipt}=ctx;const documentBuffer=source.buffer,previewPage=null,directCanvases=null,digest=Promise.resolve(telCompositeEdition),
+  isNativeWorkerReceipt,hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows}=ctx;const documentBuffer=source.buffer,previewPage=null,directCanvases=null,digest=Promise.resolve(telCompositeEdition),
   artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},hostRenderer=null,nativeHostPreview=null,
   artwork={stopped:()=>false},pdfPreviewSections=s=>s,readReviewedContextualNative=()=>null,
   prepareDualBomMarkerPlan=({edition})=>{if(edition!==telCompositeEdition)throw Error('wrong edition');return null;},
@@ -31,7 +32,7 @@ async function hostSelectionCustody({source,sections,section,unit,host}){
   ${layout.slice(a,b)}
 ${layout.slice(c,d)}
 return {pending,pendingCurrent};`);
- const base={source,sections,prepareTelCompositeHostRow,prepareTelCompositeHostPlan,telCompositeBytes:source.length,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,exactTelCompositeFit,
+ const base={source,sections,hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,prepareTelCompositeHostRow,prepareTelCompositeHostPlan,telCompositeBytes:source.length,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,exactTelCompositeFit,
   checkedNativeReview:async()=>null,checkedScopedSave:async()=>{scopedCalls++;return null;},checkedDisplaySave:async()=>{ordinary++;return null;},isNativeWorkerReceipt:()=>true};
  const receipt={composite:true,sourceSha:telCompositeEdition,displayRotation:0,pageNumber:1,scopes:telCompositeScopes,protectedScope:telCompositeProtectedNeighbor,telFit:Array.from({length:6},()=>({points:8,widthFactor:1})),read:()=>source};
  const produce=outcome=>{workers++;if(outcome==='exception')throw Error('fixture refusal');return outcome==='receipt'?receipt:outcome==='refused'?{composite:false}:null;};

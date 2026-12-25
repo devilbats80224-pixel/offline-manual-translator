@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
+import {exactPreviewPdfPixels,previewRasterChanges,protectedUrlExterior} from './public-technical-preview-geometry.mjs';
 const scale=1200/792,viewport={width:612*scale,height:792*scale,transform:[scale,0,0,-scale,0,792*scale]},width=928,height=1200;
 const focus=[190.0268402,617.9784493,207.8403549,630.1933593];
 const old=[Math.floor(focus[0]/612*width),Math.floor((792-focus[3])/792*height),Math.ceil(focus[2]/612*width),Math.ceil((792-focus[1])/792*height)];
@@ -54,4 +54,13 @@ test('compact unchanged, whiteout, dark-only and stale plates cannot qualify; ex
  // change in exactChanged, independent of the compact transition gate.
  const mixed=fakePlate([195,195,80,195],[196,195,195,80],{boxes:[[0,0,2,1],[2,0,4,1]],compactStart:1});
  assert.equal(mixed[0].exactChanged,1);assert.equal(mixed[0].removed,0);assert.equal(mixed[1].removed,1);assert.equal(mixed[1].added,1);
+});
+
+test('independent actual URL preview/Poppler protected full row plus halo excludes only owned prefix',()=>{
+ for(const channels of [3,4]){
+  const width=30,height=16,source=new Uint8Array(width*height*channels).fill(255),candidate=source.slice(),ownedBox=[3,5,12,10],protectedBox=[3,5,25,10],args={source,candidate,width,height,channels,protectedBox,ownedBox};
+  candidate[(6*width+4)*channels]=0;assert.ok(protectedUrlExterior(args)?.examined>0);assert.equal(protectedUrlExterior(args).changed,0);
+  for(const [x,y] of [[12,6],[24,6],[25,6],[6,4],[6,10],[2,5]]){const i=(y*width+x)*channels;candidate[i]=254;assert.equal(protectedUrlExterior(args).changed,1);candidate[i]=255;}
+  assert.equal(protectedUrlExterior({...args,ownedBox:protectedBox}),null);
+ }
 });

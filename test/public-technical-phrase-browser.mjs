@@ -1,3 +1,7 @@
+import {publicTrailingUrlRows,publicTrailingUrlDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
+import {readTrailingUrlNativeSourcePlan} from '../src/native-trailing-url-omission.mjs';
+import {renderText,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
 import {hasExactNativeBomLane} from './public-native-bom-lane-admission.mjs';
 import {reconstructedReadingRoles,verifyReconstructedPrimaryRows,verifyReconstructedSupplementalRows,collectReconstructedExportSections} from './public-reconstructed-reading-roles.mjs';
 import {fo17CompactScopes,fo17CompactText,fo17CompactProtectedBand} from '../src/public-fo17-compact-descriptor.mjs';
@@ -20,24 +24,24 @@ import reconstructedPack from '../src/public-reconstructed-body-catalog.json' wi
 import {publicImageReadingCatalog,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {readWorkspace} from '../src/workspace.mjs';
 import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
-import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
+import {exactPreviewPdfPixels,previewRasterChanges,protectedUrlExterior} from './public-technical-preview-geometry.mjs';
 import {dualBomCellScopes,dualBomCompact,dualBomProtectedBand} from '../src/public-dual-bom-descriptor.mjs';
 import {dualBomPixelProof} from './public-dual-bom-visual.mjs';
 import {telCompositeScopes,telCompositeProtectedNeighbor,telCompositeEdition} from '../src/public-tel-composite.mjs';
 import {compactSeamWitness} from './public-technical-save-protection.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),need=(v,s)=>{if(!v)throw Error(s);};
-const root=await realpath(process.argv[2]??''),lane=process.argv[3];need(['ordinary','sop','raster-yale-ordinary','raster-yale-sop','raster-utah-ordinary','raster-utah-sop','raster-arizona-ordinary','raster-arizona-sop','raster-uic-ordinary','raster-uic-sop','raster-foam25-ordinary','raster-foam25-sop','raster-pecvd-ordinary','raster-pecvd-sop','raster-foam22-ordinary','raster-foam22-sop','raster-foam33-ordinary','raster-foam33-sop','raster-oxs-ordinary','raster-oxs-sop','raster-teos-ordinary','raster-teos-sop','reconstructed-foam10-ordinary','reconstructed-foam10-sop','native-bom-foam11-ordinary','native-bom-foam11-sop','native-bom-foam17-ordinary','native-bom-foam17-sop'].includes(lane),'invalid lane');
+const root=await realpath(process.argv[2]??''),lane=process.argv[3],urlLane=/^url-(tel-unity-drm|tel-rie-pc|foamtec-(?:20|22|23|26|27|29|31|32|33|34|35))-(ordinary|sop)$/u.exec(lane),isUrl=!!urlLane;need(isUrl||['ordinary','sop','raster-yale-ordinary','raster-yale-sop','raster-utah-ordinary','raster-utah-sop','raster-arizona-ordinary','raster-arizona-sop','raster-uic-ordinary','raster-uic-sop','raster-foam25-ordinary','raster-foam25-sop','raster-pecvd-ordinary','raster-pecvd-sop','raster-foam22-ordinary','raster-foam22-sop','raster-foam33-ordinary','raster-foam33-sop','raster-oxs-ordinary','raster-oxs-sop','raster-teos-ordinary','raster-teos-sop','reconstructed-foam10-ordinary','reconstructed-foam10-sop','native-bom-foam11-ordinary','native-bom-foam11-sop','native-bom-foam17-ordinary','native-bom-foam17-sop'].includes(lane),'invalid lane');
 const isRaster=lane.startsWith('raster-'),isSop=lane.endsWith('sop'),isReconstructed=lane.startsWith('reconstructed-'),isBom=lane.startsWith('native-bom-'),isFo17=lane.startsWith('native-bom-foam17-');
 const raw=await readFile(path.join(root,'manifest.json'));need(H(raw)==='18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed original manifest');
-const registry=JSON.parse(raw).rows,docId=isFo17?'foamtec-17':isBom?'foamtec-11':isReconstructed?'foamtec-10':isRaster?(lane.includes('-yale-')?'yale-kla-p7':lane.includes('-utah-')?'kla-tencor-utah':lane.includes('-arizona-')?'kla-arizona-p15':lane.includes('-uic-')?'uic-kla-p7':lane.includes('-pecvd-')?'amat-p5000-arizona-pecvd':lane.includes('-foam22-')?'foamtec-22':lane.includes('-foam33-')?'foamtec-33':lane.includes('-oxs-')?'tel-oxs-appnote':lane.includes('-teos-')?'amat-p5000-rit-teos':'foamtec-25'):isSop?'tel-oxs-sop':'asml-cornell-job-programming';
+const registry=JSON.parse(raw).rows,docId=isUrl?urlLane[1]:isFo17?'foamtec-17':isBom?'foamtec-11':isReconstructed?'foamtec-10':isRaster?(lane.includes('-yale-')?'yale-kla-p7':lane.includes('-utah-')?'kla-tencor-utah':lane.includes('-arizona-')?'kla-arizona-p15':lane.includes('-uic-')?'uic-kla-p7':lane.includes('-pecvd-')?'amat-p5000-arizona-pecvd':lane.includes('-foam22-')?'foamtec-22':lane.includes('-foam33-')?'foamtec-33':lane.includes('-oxs-')?'tel-oxs-appnote':lane.includes('-teos-')?'amat-p5000-rit-teos':'foamtec-25'):isSop?'tel-oxs-sop':'asml-cornell-job-programming';
 const row=registry.find(r=>r.id===docId);need(row,'fixed document');
 const fixtureRoot=await realpath(path.join(root,'fixtures')),fixture=path.join(fixtureRoot,docId+'.pdf'),st=await lstat(fixture),input=await readFile(fixture);
 need(st.isFile()&&!st.isSymbolicLink()&&await realpath(fixture)===fixture&&input.length===row.bytes&&H(input)===row.sha256,'exact original fixture');
 const isTelComposite=row.sha256===telCompositeEdition, telCanonical=isTelComposite?reconstructedPack.find(r=>r.edition===row.sha256&&r.page===1)?.members.find(r=>r.index===13):null;
 need(!isTelComposite||telCanonical?.targetSHA==='1d0c3387573b099eea7b9d894b9a868efbf22c52df37ff4bc73b5cffc913586c','exact TEL composite reading');
-const groups=isRaster||isReconstructed||isBom?[]:pack.filter(g=>g.edition===row.sha256);const imageClaims=isReconstructed||isBom?[]:[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===row.sha256),reconstructed=isReconstructed?reconstructedPack.filter(g=>g.edition===row.sha256):[];need(isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17}):isReconstructed?reconstructed.length===2:isRaster?imageClaims.length>0:groups.length,'expected public technical groups');
+const groups=isUrl||isRaster||isReconstructed||isBom?[]:pack.filter(g=>g.edition===row.sha256);const imageClaims=isUrl||isReconstructed||isBom?[]:[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===row.sha256),reconstructed=isReconstructed?reconstructedPack.filter(g=>g.edition===row.sha256):[];need(isUrl?!!publicTrailingUrlRows(row.sha256):isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17}):isReconstructed?reconstructed.length===2:isRaster?imageClaims.length>0:groups.length,'expected public technical groups');
 const reconstructedRoles=reconstructedReadingRoles(reconstructed);
-if(isReconstructed)need(reconstructedRoles.members===10&&reconstructedRoles.primary.length===1&&reconstructedRoles.primary[0].page===5&&reconstructedRoles.primary[0].index===4&&reconstructedRoles.supplemental.length===1&&reconstructedRoles.supplemental[0].page===1&&reconstructedRoles.supplemental[0].members.length===9,'Foam10 exact reconstructed roles');
+if(isReconstructed)need(reconstructedRoles.members===14&&reconstructedRoles.primary.length===1&&reconstructedRoles.primary[0].page===5&&reconstructedRoles.primary[0].index===4&&reconstructedRoles.supplemental.length===1&&reconstructedRoles.supplemental[0].page===1&&reconstructedRoles.supplemental[0].members.length===13,'Foam10 exact reconstructed roles');
 const htmlPath=path.resolve('dist/維修手冊_離線翻譯.html'),html=await readFile(htmlPath),manifest=await readFile('dist/SHA256SUMS','utf8'),assetSha=manifest.split('\n').find(x=>x.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0];
 need(assetSha===H(html),'actual package digest');
 const sop=isSop?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
@@ -49,6 +53,7 @@ const server=createServer((q,r)=>{
  r.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
+let urlHostPreview=0;
 let browser,firstReadingFailure=null,firstVisualFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
@@ -104,7 +109,10 @@ async function waitForExactReading(view){
 function readingNeed(ok,detail){if(!ok){firstReadingFailure??=detail;throw Error(detail.case);}}
 async function verifyBody(view){
  const body=await pagePairs(view,'#results');readingNeed(Object.keys(body).length===row.pages,{case:'body-page-count',expected:row.pages,actual:Object.keys(body).length});
- let matched=verifyReconstructedPrimaryRows(reconstructedRoles,body);if(isTelComposite){
+ let matched=verifyReconstructedPrimaryRows(reconstructedRoles,body);
+ if(isUrl){const p=body[2];for(const r of publicTrailingUrlRows(row.sha256)){
+  readingNeed(p&&H(p.source[r.rowIndex]??'')===r.sourceSHA&&H(p.target[r.rowIndex]??'')===r.targetSHA,{case:'url-current-body',page:2,index:r.rowIndex});matched++;
+ }}if(isTelComposite){
    const p=body[1];readingNeed(p?.source.length===p?.target.length&&H(p.source[13]??'')===telCanonical.sourceSHA&&H(p.target[13]??'')===telCanonical.targetSHA,
     {case:'tel-composite-canonical-source-target',page:1,index:13,expectedSourceSHA:telCanonical.sourceSHA,actualSourceSHA:H(p?.source?.[13]??''),expectedTargetSHA:telCanonical.targetSHA,actualTargetSHA:H(p?.target?.[13]??'')});matched++;
   }for(const group of groups){const p=body[group.page];readingNeed(p&&p.source.length===p.target.length,{case:'body-pair-count',page:group.page,expected:p?.source.length??null,actual:p?.target.length??null});
@@ -318,6 +326,83 @@ function rasterChanges(a,b,box,compact=false){
   const before=Math.min(a.pixels[i],a.pixels[i+1],a.pixels[i+2]),after=Math.min(b.pixels[i],b.pixels[i+1],b.pixels[i+2]);if(compact?before<150&&after>175&&after-before>=40:before<150&&after>210)removed++;if(compact?before>175&&after<150&&before-after>=40:before>210&&after<150)added++;
  }return {changed,exactChanged,removed,added};
 }
+let urlInfo;
+async function urlSourceInfo(){
+ if(urlInfo)return urlInfo;
+ const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ const task=open(input);let originals,view,preview;
+ try{
+  const d=await task.promise,p=await d.getPage(2),raw=await p.getTextContent();view=p.getViewport({scale:1});preview=p.getViewport({scale:Math.min(1.8,1200/Math.max(view.width,view.height))});
+  const {section}=await extractNativePdfPageText({pg:p,raw,view,p:2,OPS});originals=[];
+  for(const r of publicTrailingUrlRows(row.sha256)){
+   const u=section.units[r.rowIndex];if(!u||H(u.text)!==r.sourceSHA||u.boxes.length!==1){firstVisualFailure={case:'source-native'};throw Error('URL original source identity');}
+   let calls=0;const q=await renderText(u.text,parseGlossary(defaultTerms('fab')),async()=>{calls++;throw Error('unexpected provider');},
+    {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:raw.items.filter(i=>typeof i.str==='string').map(i=>i.str)});
+   if(calls||q.issue||q.review||q.untranslated||H(q.text)!==r.targetSHA){firstVisualFailure={case:'source-reading'};throw Error('URL exact canonical source relation');}
+   const b=u.boxes[0];originals.push({kind:r.kind,original:u.text,target:q.text,box:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]});
+  }
+ }finally{await task.destroy();}
+ const p=originals[0],read=await readTrailingUrlNativeSourcePlan({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:2,original:p.original,target:p.target,open,OPS});
+ if(!read){firstVisualFailure={case:'source-omission'};throw Error('independent source URL geometry');}p.box=read.plan.box;p.protectedBox=[p.box[0],p.box[1],read.plan.urlEnd,p.box[3]];p.prefix=read.plan.prefixTarget;p.url=read.plan.url;p.urlBox=[read.plan.urlX,p.box[1],read.plan.urlEnd,p.box[3]];p.urlX=read.plan.urlX;p.urlEnd=read.plan.urlEnd;p.baseline=read.plan.baseline;
+ return urlInfo={rows:originals,view,preview};
+}
+async function verifyUrlPreview(view){
+ let phase='source-geometry',detail={case:phase};
+ try{
+  const geo=await urlSourceInfo();phase='compare-open';detail={case:phase};
+  if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
+  const select=view.locator('#pdf-compare-page');if(await select.inputValue()!=='2')await select.selectOption('2');
+  phase='compare-ready';detail={case:phase};
+  await view.waitForFunction(()=>{const s=document.getElementById('pdf-compare-stage')?.dataset;return s?.page==='2'&&s.ready==='true'&&s.imagesReady==='true'&&s.updating!=='true';},null,{timeout:60000});
+  const dims=await view.evaluate(()=>({width:document.getElementById('pdf-compare-before')?.width,height:document.getElementById('pdf-compare-before')?.height,urlProof:document.getElementById('pdf-compare-stage')?.dataset.urlProof??null,renderPath:document.getElementById('pdf-compare-stage')?.dataset.renderPath??null}));
+  const typed=(()=>{try{return publicTrailingUrlDiagnostic(JSON.parse(dims.urlProof));}catch{return null;}})();
+  const renderPath=['direct','pdf','local-region-original','reviewed-atlas'].includes(dims.renderPath)?dims.renderPath:null;
+  phase='projection';const projected=[...geo.rows.map(r=>r.box),geo.rows[0].urlBox].map(b=>exactPreviewPdfPixels(b,geo.preview,dims.width,dims.height));
+  detail={case:phase,width:dims.width,height:dims.height,expectedWidth:Math.ceil(geo.preview.width),expectedHeight:Math.ceil(geo.preview.height),projected,renderPath,typed};
+  need(projected.every(Boolean),'URL exact preview projected regions');
+  phase='pixel-gate';detail={...detail,case:phase};
+  const pixels=await view.evaluate(previewRasterChanges,{boxes:projected,width:dims.width,height:dims.height,page:2,compactStart:projected.length});
+  detail={...detail,pixels};
+  need(pixels?.length===projected.length&&pixels.slice(0,-1).every(q=>q.changed>=20&&q.removed>=8&&q.added>=8)&&pixels.at(-1).exactChanged===0,'URL actual preview prefix/companion and literal URL pixels');
+  const protectedBox=exactPreviewPdfPixels(geo.rows[0].protectedBox,geo.preview,dims.width,dims.height);
+  const protectedWitness=await view.evaluate(protectedUrlExterior,{protectedBox,ownedBox:projected[0],width:dims.width,height:dims.height,channels:4,page:2});
+  detail={...detail,protectedWitness};need(protectedWitness?.changed===0,'URL original protected row exterior and halo unchanged');protectedPreviewRows++;
+  phase='host-admission';detail={...detail,case:phase};need(renderPath==='direct'&&typed?.stage==='worker-verified'&&typed.placed===geo.rows.length&&!typed.fallback&&(!typed.hostTile||typed.hostTile.reason==='composed'),'URL actual native direct host proof, no fallback');urlHostPreview=typed.placed;
+  previewRowsChanged+=geo.rows.length;
+ }catch(e){
+  if(phase==='compare-ready'||phase==='compare-open'){
+   try{const actual=await view.evaluate(()=>{const d=document.getElementById('pdf-compare-stage')?.dataset;return {page:d?.page??null,selected:document.getElementById('pdf-compare-page')?.value??null,ready:d?.ready==='true',imagesReady:d?.imagesReady==='true',updating:d?.updating==='true',urlProof:d?.urlProof??null};});
+    detail={...detail,compare:{page:/^\d{1,3}$/u.test(actual.page??'')?Number(actual.page):null,selected:/^\d{1,3}$/u.test(actual.selected??'')?Number(actual.selected):null,ready:actual.ready,imagesReady:actual.imagesReady,updating:actual.updating},typed:publicTrailingUrlDiagnostic(JSON.parse(actual.urlProof))};
+   }catch{/* keep earliest typed stage */}
+  }
+  firstVisualFailure??=detail;throw e;
+ }
+}
+async function verifyUrlOutput(output){
+ let detail={case:'save-native-url'};try{
+ const geo=await urlSourceInfo(),open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ const task=open(output);try{
+  const d=await task.promise,p=await d.getPage(2),raw=await p.getTextContent();need(d.numPages===row.pages&&p.rotate===0,'URL saved page geometry');
+  const q=geo.rows[0],u=raw.items.filter(i=>i.str===q.url);
+  need(u.length===1&&Math.abs(u[0].transform[4]-q.urlX)<.05&&Math.abs(u[0].transform[5]-q.baseline)<.05&&Math.abs(u[0].width-(q.urlEnd-q.urlX))<.05,'URL exact native retained source');
+  detail={case:'save-annotation'};need((await p.getAnnotations({intent:'any'})).length===0,'plain URL must not fabricate annotation');
+  for(const [i,r] of geo.rows.entries()){
+   detail={case:'save-native-carrier',row:i};const wanted=i?r.target:r.prefix,carrier=raw.items.filter(x=>x.str===wanted&&x.transform[4]>=r.box[0]-.2&&x.transform[4]<=r.box[2]+.2&&x.transform[5]>=r.box[1]-.2&&x.transform[5]<=r.box[3]+.2);
+   need(carrier.length===1&&!raw.items.some(x=>x.str===r.original),'URL searchable exact source replacement');
+  }
+ }finally{await task.destroy();}
+ const normalize=b=>{const v=geo.view,points=[[b[0],b[1]],[b[0],b[3]],[b[2],b[1]],[b[2],b[3]]].map(q=>v.convertToViewportPoint(...q));return [Math.min(...points.map(q=>q[0]))/v.width,Math.min(...points.map(q=>q[1]))/v.height,Math.max(...points.map(q=>q[0]))/v.width,Math.max(...points.map(q=>q[1]))/v.height];};
+ for(const dpi of [144,216]){
+  detail={case:'save-raster',dpi};const before=raster(input,2,dpi),after=raster(output,2,dpi);
+  const urlPixels=rasterChanges(before,after,normalize(geo.rows[0].urlBox));detail={case:'save-protected-exterior',dpi,urlPixels};need(urlPixels.exactChanged===0,'saved URL literal pixels unchanged');
+  const v=geo.view.clone({scale:dpi/72}),project=b=>exactPreviewPdfPixels(b,v,before.w,before.h);
+  const protectedWitness=protectedUrlExterior({source:before.pixels,candidate:after.pixels,width:before.w,height:before.h,channels:3,protectedBox:project(geo.rows[0].protectedBox),ownedBox:project(geo.rows[0].box)});
+  detail={...detail,protectedWitness};need(protectedWitness?.changed===0,'saved URL original protected row exterior and halo unchanged');protectedSavedRows++;
+  for(const [i,r] of geo.rows.entries()){const v=rasterChanges(before,after,normalize(r.box));detail={case:'save-pixel',dpi,row:i,pixels:[v]};need(v.changed>=20&&v.removed>=8&&v.added>=8,'saved URL/companion original-position pixel proof');}
+ }
+ savedRowsChanged+=geo.rows.length;
+ }catch(e){firstVisualFailure??=detail;throw e;}
+}
 async function verifyFo17Output(output){
  const geo=await bomRegions(),open=b=>getDocument({data:new Uint8Array(b),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS}),tasks=[open(input),open(output)];
  try{
@@ -470,12 +555,26 @@ async function verifyOutput(output){
   }
  }finally{await a.destroy();await b.destroy();}
 }
+// Real small Chromium Worker canvas probe: no source PDF, no network and no
+// normalization. Compare the identical authored black glyph primitive on
+// two fresh sRGB destinations, and ensure authored blue is still chromatic.
+async function verifyUrlCanvasContext(page){
+ const report=await page.evaluate(async()=>{
+  const code=`self.onmessage=()=>{try{const rows=[];for(const alpha of [false,true])for(const scale of [1,1.5]){const w=96*scale,h=48*scale,c=new OffscreenCanvas(w,h),g=c.getContext('2d',{alpha,colorSpace:'srgb',willReadFrequently:true}),a=g.getContextAttributes();g.fillStyle='#fff';g.fillRect(0,0,w,h);g.scale(scale,scale);g.font='13px Arial, sans-serif';g.fillStyle='#000';g.fillText('Native black label',2.25,18.25);g.fillStyle='#0070c0';g.fillText('Blue URL label',2.25,40.25);const p=g.getImageData(0,0,w,h).data;const black={ink:0,nonNeutral:0,dark:0,nonOpaque:0},blue={ink:0,nonNeutral:0,dark:0,nonOpaque:0};for(let k=0;k<p.length;k+=4){const y=Math.floor(k/4/w),v=y<24*scale?black:blue,hi=Math.max(p[k],p[k+1],p[k+2]),lo=Math.min(p[k],p[k+1],p[k+2]);if(p[k+3]!==255)v.nonOpaque++;if(lo===255&&p[k+3]===255)continue;v.ink++;if(hi-lo>2)v.nonNeutral++;if(hi<=35)v.dark++;}rows.push({alpha:a.alpha,colorSpace:a.colorSpace,scale,black,blue});c.width=c.height=1;}self.postMessage({rows});}catch{self.postMessage({rows:null});}};`;
+  const source=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));let worker;
+  try{worker=new Worker(source);const result=await new Promise(resolve=>{const timeout=setTimeout(()=>resolve(null),5000);worker.onmessage=({data})=>{clearTimeout(timeout);resolve(data);};worker.onerror=()=>{clearTimeout(timeout);resolve(null);};worker.postMessage(null);});return result?.rows??null;}
+  finally{worker?.terminate();URL.revokeObjectURL(source);}
+ });
+ const good=Array.isArray(report)&&report.length===4&&report.every((r,i)=>r.alpha===(i>=2)&&r.scale===[1,1.5][i%2]&&r.colorSpace==='srgb'&&[r.black,r.blue].every(v=>v&&['ink','nonNeutral','dark','nonOpaque'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0&&v[k]<=11000)&&v.ink>=20&&v.nonOpaque===0)&&r.blue.nonNeutral>=8&&(i<2||r.black.nonNeutral===0&&r.black.dark>=8));
+ console.log(JSON.stringify({urlCanvasProbe:{lane,document:docId,rows:Array.isArray(report)?report:null,passed:good}}));
+ need(good,'URL real alpha-backed black/blue canvas probe');
+}
 try{
  browser=await chromium.launch();
  const c=await context();try{
   const p=await c.newPage();let view=p;
   if(!isSop){
-   stage='ordinary-exact-upload';await p.goto(base+'/',{waitUntil:'load',timeout:120000});await disableLookup(p);
+   stage='ordinary-exact-upload';await p.goto(base+'/',{waitUntil:'load',timeout:120000});await disableLookup(p);if(isUrl)await verifyUrlCanvasContext(p);
    await p.locator('#file').setInputFiles({name:docId+'.pdf',mimeType:'application/pdf',buffer:input});
   }else{
    stage='ordinary-authenticated-SOP-transfer';await p.goto(base+'/sop-browser/',{waitUntil:'load',timeout:120000});
@@ -488,19 +587,20 @@ try{
      channel.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.qaSopTerminal=data.type;};
      channel.port1.start();frame.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:e.data.nonce,page:targetPage,file:new File([new Uint8Array(bytes)],'public-fixed.pdf',{type:'application/pdf'})},location.origin,[channel.port2]);
     });document.body.append(frame);
-   },{bytes:[...input],targetPage:isBom?1:3});
+   },{bytes:[...input],targetPage:isUrl?2:isBom?1:3});
    await p.waitForFunction(()=>window.qaSopTerminal!==null,null,{timeout:120000});
    need(await p.evaluate(()=>window.qaSopTerminal)==='sop:full-accepted:v1','actual SOP file handoff rejected');
    view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');need(view,'actual SOP receiver');
-   await disableLookup(view);
+   await disableLookup(view);if(isUrl)await verifyUrlCanvasContext(view);
    await view.locator('#go').click({timeout:15000});
   }
   stage='actual-current-body-and-image-reading';await waitForExactReading(view);
   bodyRows=await verifyBody(view)+await verifyBomBody(view);imageReadings=await verifyImage(view);
   const reconstructedRows=await verifyReconstructed(view);reconstructedReadings=reconstructedRows;if(isReconstructed){stage='actual-source-only-reading-download';await verifyReconstructedDownload(p,view);}
   if(isBom){stage='exact-bom-original-position-preview';await verifyBomPreview(view);}
+  else if(isUrl){stage='actual-url-original-position-preview';await verifyUrlPreview(view);}
   else if(!isReconstructed){stage='actual-original-position-preview';await verifyPreview(view);}
-  stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else await verifyOutput(output);
+  stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else if(isUrl){await verifyOutput(output);await verifyUrlOutput(output);}else await verifyOutput(output);
   if(isTelComposite)need(telCompositePreview===6&&telCompositeSaved===6&&telCompositeCarriers===6&&telAdjacentNativePreserved,'TEL six-owner preview/Save/search and adjacent native acceptance');
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.
@@ -526,6 +626,6 @@ try{
   }
   need(outward===0,'unexpected outward request');
  }finally{await c.close();}
- console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+ console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

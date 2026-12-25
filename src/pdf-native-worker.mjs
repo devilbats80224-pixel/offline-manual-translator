@@ -1,3 +1,4 @@
+import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {prepareFo17CompactNativeCandidate} from './pdf-native-fo17-compact-candidate.mjs';
 import {verifyTelCompositeWorker} from './public-tel-composite.mjs';
 import {readCanonicalReviewedImageOwnerBatch} from './reviewed-image-owner-canonical.mjs';
@@ -11,7 +12,9 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
-import {prepareDisplayNativePageReplacement} from './pdf-native-display-replacement.mjs';
+import {prepareDisplayNativePageReplacement,prepareTrailingUrlNativeReplacement,prepareMixedTrailingUrlNativeReplacement} from './pdf-native-display-replacement.mjs';
+import {verifyPublicTrailingUrlWireText} from './public-trailing-url-host-intent.mjs';
+import {extractNativePdfPageText} from './native-page-text.mjs';
 import {prepareScopedNativePageReplacement} from './pdf-native-scoped-replacement.mjs';
 import {bindScopedSavePage} from './pdf-native-scoped-layout.mjs';
 import {boundedNativeWorkerRequest,boundedScopedSaveWorkerRequest} from './pdf-native-worker-boundary.mjs';
@@ -76,8 +79,8 @@ self.onmessage=async({data,ports})=>{
  const reply=(value,transfer=[])=>{
   try{channel.postMessage(value,transfer);}finally{channel.close();}
  };
- let scopedStage='worker-request',scopedIdentity,ownershipChild;
- const miss=()=>{note?.('no-op');return reply(scopedIdentity?{kind:'scoped-no-op',version:build,nonce,stage:scopedStage,...scopedIdentity}:
+ let scopedStage='worker-request',scopedIdentity,ownershipChild,urlPixelFailure;
+ const miss=()=>{note?.('no-op');return reply(scopedIdentity?{kind:'scoped-no-op',version:build,nonce,stage:scopedStage,...scopedIdentity,...(scopedStage==='mixed-joint-pixels'&&urlPixelFailure?{urlPixelFailure}:{})}:
   {kind:'no-op',version:build,nonce});};
  try{
   if(!nonce||data.version!==build||typeof OffscreenCanvas!=='function')return miss();
@@ -87,7 +90,35 @@ self.onmessage=async({data,ports})=>{
    scopedIdentity={sourceSha:safe.sourceSha,pageNumber:safe.scopedPage.pageNumber};
    scopedStage='source-page';
    const open=(bytes,extra={})=>pdfjs.getDocument({...opts,...extra,data:bytes});
-   const intent=safe.scopedPage,task=open(safe.source.slice());
+   const intent=safe.scopedPage;
+   if(intent.trailingUrl){
+    const m=intent.trailingUrl;scopedStage='url-wire-source';
+    if(!await verifyPublicTrailingUrlWireText(m.edition,intent.rows))return miss();
+    if(safe.trailingUrlOriginal&&await hash(safe.trailingUrlOriginal)!==m.edition||!safe.trailingUrlOriginal&&safe.sourceSha!==m.edition)return miss();
+    const read=async bytes=>{
+     const task=open(bytes.slice());
+     try{
+      const doc=await task.promise,page=await doc.getPage(2);
+      if(page.rotate!==0||JSON.stringify(page.view)!==JSON.stringify(intent.view))return null;
+      const raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:2,OPS:pdfjs.OPS});
+      if(intent.rows.some(r=>{const u=section.units[r.rowIndex],b=u?.boxes?.[0];return !u||u.orig!==r.original||u.text!==r.original||u.boxes.length!==1||!b||['x','y','w','h'].some(k=>b[k]!==r.boxes[0][k]);}))return null;
+      return JSON.stringify([doc.numPages,page.view,raw.items.map(i=>[i.str,i.dir,i.transform,i.width,i.height,i.hasEOL]),section.units.map(u=>[u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay])])]);
+     }finally{await task.destroy();}
+    };
+    const current=await read(safe.source);
+    if(!current||safe.trailingUrlOriginal&&current!==await read(safe.trailingUrlOriginal))return miss();
+    const opts={source:safe.source,sourceSha:safe.sourceSha,pageNumber:2,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}};
+    const requested=intent.rows.map(r=>({kind:r.kind,rowIndex:r.rowIndex,original:r.original,target:r.localized,box:r.boxes[0]}));
+    const result=requested.length===1?await prepareTrailingUrlNativeReplacement({...opts,original:requested[0].original,target:requested[0].target}):await prepareMixedTrailingUrlNativeReplacement({...opts,targets:requested,onPixelFailure:value=>{urlPixelFailure=readMixedTrailingUrlPixelFailure(value,requested.length);}});
+    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
+    const b=result.binding,expected=intent.rows;
+    const replyRows=expected.map((r,i)=>({kind:r.kind,rowIndex:r.rowIndex,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,scope:b.scopes[i],
+     ...(r.kind==='trailing-url-prefix'?{protectedScope:requested.length===1?b.protectedScope:b.rows[i].protectedScope}:{})}));
+    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:b.sha,pageNumber:2,displayRotation:0,
+     scopes:b.scopes,proofs:requested.length===1?b.changes:b.proofs,urlProof:{edition:m.edition,layoutSHA:m.layoutSHA,revision:m.revision,transactionCount:1,carrierCount:requested.length,
+      sourceOnly:true,hostAdmitted:false,paintAuthority:false,rows:replyRows}},[result.bytes.buffer]);
+   }
+   const task=open(safe.source.slice());
    let targets;
    try{
     const page=await (await task.promise).getPage(intent.pageNumber);
