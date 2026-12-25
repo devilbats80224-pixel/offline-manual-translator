@@ -6,12 +6,12 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const original=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
-const requiredOfflineResults={BUNDLE_RESULT:'bundle',BROWSER_RESULT:'browser',MOBILE_RESULT:'mobile',IPHONE_RESULT:'mobile-iphone',RETRIEVAL_RESULT:'mobile-retrieval',BACKUP_RESULT:'folder-backup',NATIVE_RESULT:'public-publisher-native',PUBLIC_SAVE_RESULT:'public-publisher-save',SYNTHETIC_PAIR_RESULT:'public-synthetic-semantic-pair',PUBLIC_TECHNICAL_RESULT:'public-technical-reading',FONT_RESULT:'ubuntu-font'};
+const requiredOfflineResults={BUNDLE_RESULT:'bundle',BROWSER_RESULT:'browser',MOBILE_RESULT:'mobile',IPHONE_RESULT:'mobile-iphone',RETRIEVAL_RESULT:'mobile-retrieval',BACKUP_RESULT:'folder-backup',NATIVE_RESULT:'public-publisher-native',PUBLIC_SAVE_RESULT:'public-publisher-save',SYNTHETIC_PAIR_RESULT:'public-synthetic-semantic-pair',PUBLIC_TECHNICAL_RESULT:'public-technical-reading',FONT_RESULT:'ubuntu-font',UNIT_RESULT:'ubuntu-units'};
 function gate(workflow){
  const [,job]=workflow.split(/^  offline-regression:\s*$/mu);
  assert.ok(job);
  const section=job.split(/^  pages-deploy:\s*$/mu)[0];
- assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font\]$/mu);
+ assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units\]$/mu);
  for(const [name,job] of Object.entries(requiredOfflineResults))assert.ok(section.split('\n').includes('          '+name+': ${{ needs.'+job+'.result }}'),name+' must consume the actual required job result');
  const command=section.split('\n').find(l=>l.includes('test "$BUNDLE_RESULT"'))?.trim();
  // Run only this exact static, side-effect-free test-command grammar.
@@ -119,7 +119,7 @@ test('public publisher shards stay bound to the exact candidate and the original
 
 test('release gate rejects missing dependency, omitted result, and unsucceeded lane',()=>{
  for(const [name,job] of Object.entries(requiredOfflineResults)){
-  const missing=original.replace(/^(    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
+  const missing=original.replace(/^(    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
   assert.notEqual(missing,original,'mutate '+job+' dependency');
   assert.throws(()=>gate(missing));
   const marker='\n  offline-regression:\n';
@@ -162,6 +162,9 @@ function technicalReadingGate(workflow){
 }
 test('public technical readings require exact candidate ordinary and authenticated SOP gates, without dropping publisher lanes',()=>{
  technicalReadingGate(original);
+ const laneOffset=original.indexOf("\n  public-technical-reading:\n");
+ assert.ok(laneOffset>0);
+ const mutateTechnical=(before,after)=>original.slice(0,laneOffset)+original.slice(laneOffset).replace(before,after);
  for(const mutation of [
   original.replace('lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop, novel-novellus-ordinary, novel-novellus-sop]','lane: [ordinary]'),
   original.replace('lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop, novel-novellus-ordinary, novel-novellus-sop]','lane: [sop]'),
@@ -171,8 +174,8 @@ test('public technical readings require exact candidate ordinary and authenticat
   original.replace("name: Exact three Yale alpha ink source diagnostics (no placement)\n        if: matrix.lane == 'ordinary'","name: Exact three Yale alpha ink source diagnostics (no placement)\n        if: false"),
   original.replace('node test/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures','true'),
   original.replace('run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures','run: true'),
-  original.replace('run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"','run: true'),
-  original.replace('artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}','artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}'),
+  mutateTechnical('run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"','run: true'),
+  mutateTechnical('artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}','artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}'),
   original.replace('run: node test/rotated-native-overhang-fixture.mjs fixed-public-fixtures','run: true'),
   original.replace("name: Exact rotated native glyph fringe and protected neighbours\n        if: matrix.lane == 'ordinary'","name: Exact rotated native glyph fringe and protected neighbours\n        if: false"),
   original.replace('run: node test/fo17-compact-native-candidate-fixture.mjs fixed-public-fixtures','run: true'),

@@ -4,16 +4,19 @@ import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const repo=fileURLToPath(new URL('../',import.meta.url));
-test('independent required font job preserves exact unit gates and the immutable same-run artifact',()=>{
- const wf=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
+function assertFontUnitGate(wf){
  const bundle=wf.slice(wf.indexOf('  bundle:'),wf.indexOf('\n  ubuntu-font:'));
- const font=wf.slice(wf.indexOf('  ubuntu-font:'),wf.indexOf('\n  browser:'));
+ const font=wf.slice(wf.indexOf('  ubuntu-font:'),wf.indexOf('\n  ubuntu-units:'));
+ const units=wf.slice(wf.indexOf('  ubuntu-units:'),wf.indexOf('\n  browser:'));
  assert.doesNotMatch(bundle,/^    needs:|ubuntu-cjk-font-artifact\.py prepare|npm test/mu);
  assert.match(bundle,/npm ci --ignore-scripts[\s\S]*?scripts\/publisher-proof\.py|npm ci --ignore-scripts[\s\S]*?test_publisher_proof\.py/u);
  assert.match(bundle,/bash scripts\/fetch-model\.sh\s+npm run build\s+npm run build -- --ci-test-fixture/u);
  assert.doesNotMatch(font,/^    needs:|continue-on-error/mu);
  assert.match(font,/runs-on: ubuntu-24\.04\s+timeout-minutes: 12/u);
- assert.match(font,/id: ubuntu-font-upload[\s\S]*?name: Unit cases and regressions\s+id: terms\s+run: set -o pipefail; \(npm ci --ignore-scripts && npm test\) 2>&1 \| tee unit-summary\.log/u);
+ assert.doesNotMatch(font,/npm test|Unit cases and regressions/u);
+ assert.match(units,/name: Authenticated Ubuntu CJK font and unit regressions\s+needs: ubuntu-font\s+runs-on: ubuntu-24\.04\s+timeout-minutes: 12/u);
+ assert.doesNotMatch(units,/continue-on-error|ubuntu-cjk-font-artifact\.py prepare/u);
+ assert.match(units,/name: Unit cases and regressions\s+id: terms\s+run: set -o pipefail; \(npm ci --ignore-scripts && npm test\) 2>&1 \| tee unit-summary\.log/u);
  assert.match(font,/ubuntu-font-id: \$\{\{ steps\.ubuntu-font-upload\.outputs\.artifact-id \}\}/u);
  assert.match(font,/ubuntu-font-package-sha: \$\{\{ steps\.ubuntu-font\.outputs\.package-sha \}\}/u);
  assert.match(font,/id: ubuntu-font\s+run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py prepare "\$\{RUNNER_TEMP\}\/ubuntu-cjk-font"\s+- uses: actions\/upload-artifact@v4\s+id: ubuntu-font-upload/u);
@@ -21,15 +24,38 @@ test('independent required font job preserves exact unit gates and the immutable
  const technical=wf.slice(wf.indexOf('name: Exact public technical reading and Save'),wf.indexOf('\n  offline-regression:'));
  assert.match(technical,/needs: \[bundle, ubuntu-font\]/u);
  const aggregate=wf.slice(wf.indexOf('  offline-regression:'),wf.indexOf('\n  pages-deploy:'));
- assert.match(aggregate,/needs: \[.*public-technical-reading, ubuntu-font\]/u);
+ assert.match(aggregate,/needs: \[.*public-technical-reading, ubuntu-font, ubuntu-units\]/u);
  assert.match(aggregate,/FONT_RESULT: \$\{\{ needs\.ubuntu-font\.result \}\}/u);
- assert.match(aggregate,/test "\$FONT_RESULT" = success/u);
+ assert.match(aggregate,/test "\$FONT_RESULT" = success && test "\$UNIT_RESULT" = success/u);
+ assert.match(aggregate,/UNIT_RESULT: \$\{\{ needs\.ubuntu-units\.result \}\}/u);
 
  assert.match(technical,/uses: actions\/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3[^\n]*\n        with:\n          artifact-ids: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-id \}\}\n          digest-mismatch: error/u);
  assert.match(technical,/FONT_PACKAGE_SHA: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-package-sha \}\}/u);
  assert.match(technical,/run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py install "\$\{RUNNER_TEMP\}\/ubuntu-cjk-font" "\$FONT_PACKAGE_SHA"/u);
+ assert.match(units,/artifact-ids: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-id \}\}\s+digest-mismatch: error/u);
+ assert.match(units,/FONT_PACKAGE_SHA: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-package-sha \}\}/u);
+ assert.match(units,/run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py install "\$\{RUNNER_TEMP\}\/ubuntu-cjk-font" "\$FONT_PACKAGE_SHA"/u);
+ assert.match(units,/run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py install[^\n]+\n      - name: Unit cases and regressions/u);
  assert.doesNotMatch(technical,/ensure-ubuntu-zh-tw-font\.sh|continue-on-error/u);
  assert.equal((wf.match(/ubuntu-cjk-font-artifact\.py prepare/gu)??[]).length,1);
+}
+test('independent required font job preserves exact unit gates and the immutable same-run artifact',()=>{
+ const wf=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
+ assertFontUnitGate(wf);
+ const unitStart=wf.indexOf('\n  ubuntu-units:'),unitEnd=wf.indexOf('\n  browser:');
+ const mutate=(before,after)=>wf.slice(0,unitStart)+wf.slice(unitStart,unitEnd).replace(before,after)+wf.slice(unitEnd);
+ for(const changed of [
+  mutate('needs: ubuntu-font','needs: bundle'),
+  mutate('artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}','artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}'),
+  mutate('digest-mismatch: error','digest-mismatch: warn'),
+  mutate('FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}','FONT_PACKAGE_SHA: invalid'),
+  mutate('run: python3 -B scripts/ubuntu-cjk-font-artifact.py install','run: true # ignored install'),
+  mutate('npm ci --ignore-scripts && npm test','npm ci --ignore-scripts && true'),
+  wf.replace('needs: [bundle, ubuntu-font]','needs: [bundle, ubuntu-font, ubuntu-units]'),
+  wf.replace('test "$UNIT_RESULT" = success','true'),
+ ]){
+  assert.notEqual(changed,wf);assert.throws(()=>assertFontUnitGate(changed));
+ }
 });
 test('actual script functions reject foreign/unverified/missing package and preserve local-only font gate',()=>{
  const p=spawnSync('python3',['-B','-m','unittest','discover','-s','test','-p','test_ubuntu_cjk_font_artifact.py'],{cwd:repo,encoding:'utf8',timeout:15000});

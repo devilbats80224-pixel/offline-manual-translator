@@ -53,7 +53,7 @@ test('one native iPhone runner executes both independent browser suites within a
  assert.ok(audit?.includes('require_outcomes success WEBKIT_HOST'));
  assert.ok(audit?.includes('require_outcomes "$retrieval" CATALOG KNOWN'));
  assert.ok(audit.includes('require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE'));
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font\][\s\S]*test "\$MOBILE_RESULT" = success/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units\][\s\S]*test "\$MOBILE_RESULT" = success/u);
  assert.match(workflow,/mobile-retrieval:[\s\S]*name: Cold mobile on iPhone WebKit retrieval[\s\S]*needs: \[bundle, public-publisher-native\][\s\S]*cmp -s expected webkit-retrieval-receipt/u);
  assert.match(workflow,/test "\$RETRIEVAL_RESULT" = success/u);
  assert.match(workflow,/pages-deploy:\s*\n\s+name: Deploy verified GitHub Pages\s*\n\s+needs: \[bundle, browser, offline-regression\]/u);
@@ -117,7 +117,7 @@ test('independent native Intel canonical lanes gate the same full assertion set 
  assert.match(desktop,/fail-fast: false/u);
  assert.doesNotMatch(desktop,/continue-on-error|timeout-minutes: (?!17\b|2\b|4\b)\d+/u);
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font\][\s\S]*test "\$BROWSER_RESULT" = success/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units\][\s\S]*test "\$BROWSER_RESULT" = success/u);
 });
 
 test('actual desktop lane audit rejects any required missing, skipped, failed or cancelled case',()=>{
