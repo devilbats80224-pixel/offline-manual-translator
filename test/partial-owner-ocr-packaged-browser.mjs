@@ -1,3 +1,4 @@
+import {sourceGraphicInventory} from '../src/source-graphic-inventory.mjs';
 // Actual offline embedded OCR and changed-path gate; no OCR response injection.
 // The generated source is wholly synthetic. A real first-pass miss followed by
 // a real owner crop recovery is mandatory; an unsuitable fixture fails closed.
@@ -10,7 +11,7 @@ import {chromium} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
-import {imageTextCandidates,planImageCrops,projectOcrRows} from '../src/ocr-coverage.mjs';
+import {imageTextCandidates,planImageCrops,projectOcrRows,distinctPartialOwnerRows,planHeldImageLabelConfirmation,takeConfirmedImageLabel} from '../src/ocr-coverage.mjs';
 import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {independentPublisherRaster} from './publisher-poppler-raster.mjs';
 import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
@@ -126,7 +127,8 @@ try{
  const input=Buffer.from(await doc.save());receipt.sourceSHA=H(input);
  sourceTask=open(input);const sourcePdf=await sourceTask.promise,src=await sourcePdf.getPage(1),v=src.getViewport({scale:2.2}),previewView=src.getViewport({scale:1.2});
  assert.equal(sourcePdf.numPages,1);
- const sourceRaster=rasterBounds(await src.getOperatorList(),OPS);assert.deepEqual(sourceRaster,specs.map(s=>[s.x,s.y,s.x+s.w,s.y+s.h]));
+ const sourceOps=await src.getOperatorList(),sourcePaintReceipts=[];
+ const sourceRaster=rasterBounds(sourceOps,OPS,{onRasterPaint:q=>sourcePaintReceipts.push(q)});assert.deepEqual(sourceRaster,specs.map(s=>[s.x,s.y,s.x+s.w,s.y+s.h]));
  const vp=([l,b,r,t])=>{const a=v.convertToViewportPoint(l,b),z=v.convertToViewportPoint(r,t);return {x:Math.min(a[0],z[0]),y:Math.min(a[1],z[1]),w:Math.abs(a[0]-z[0]),h:Math.abs(a[1]-z[1])};};
  const native=(await src.getTextContent()).items.filter(x=>x.str?.trim());assert.deepEqual(native.map(x=>x.str),['123456789']);
  const sourceBoxes=specs.flatMap((s,i)=>bitmaps[i].glyphs.map(g=>{const [l,t,r,b]=g.box;return {i,text:g.text,box:[s.x+l/bitmaps[i].w*s.w-2,s.y+(1-b/bitmaps[i].h)*s.h-2,s.x+r/bitmaps[i].w*s.w+2,s.y+(1-t/bitmaps[i].h)*s.h+2]};}));
@@ -210,7 +212,8 @@ try{
  // resample of the first-pass canvas. No raw pixels leave either page.
  const directPlans=plans.filter(q=>q.partialOwner===true);
  const directHashes=new Map();
- if(directPlans.length){
+ const freshHashes=async requested=>{
+  if(!requested.length)return [];
   const [pdfModule,workerModule]=await Promise.all(['pdf.mjs','pdf.worker.mjs'].map(name=>readFile(new URL(import.meta.resolve('pdfjs-dist/legacy/build/'+name)),'utf8')));
   const independent=await context.newPage();
   try{
@@ -232,18 +235,20 @@ try{
      const result=[];
      for(const q of plans){
       const width=Math.ceil(q.w*q.zoom),height=Math.ceil(q.h*q.zoom);
-      if(![q.x,q.y,q.w,q.h].every(Number.isSafeInteger)||q.x<0||q.y<0||q.x+q.w>2200||q.y+q.h>2200||q.zoom<1.18||q.zoom>3||width>1441||height>1441)throw Error('source crop bounds');
+      if(![q.x,q.y,q.w,q.h].every(Number.isSafeInteger)||q.x<0||q.y<0||q.x+q.w>2200||q.y+q.h>2200||q.zoom<1.18||q.zoom>4||width>1441||height>1441)throw Error('source crop bounds');
       const c=document.createElement('canvas');canvases.push(c);c.width=width;c.height=height;
       await pg.render({canvas:c,viewport:pg.getViewport({scale:scale*q.zoom}),transform:[1,0,0,1,-q.x*q.zoom,-q.y*q.zoom],background:'white'}).promise;
       result.push(await sha(c.getContext('2d').getImageData(0,0,width,height).data));c.width=c.height=0;
      }
      return result;
     }finally{await task?.destroy();for(const c of canvases)c.width=c.height=0;for(const u of urls)URL.revokeObjectURL(u);}
-   },{source:input.toString('base64'),edition:receipt.sourceSHA,pdfModule,workerModule,plans:directPlans});
-   assert.equal(hashes.length,directPlans.length);
-   for(const [i,q] of directPlans.entries()){assert.match(hashes[i],/^[a-f0-9]{64}$/u);directHashes.set(q,hashes[i]);}
+   },{source:input.toString('base64'),edition:receipt.sourceSHA,pdfModule,workerModule,plans:requested});
+   assert.equal(hashes.length,requested.length);
+   for(const h of hashes)assert.match(h,/^[a-f0-9]{64}$/u);
+   return hashes;
   }finally{await independent.close();}
- }
+ };
+ for(const [i,h] of (await freshHashes(directPlans)).entries())directHashes.set(directPlans[i],h);
  const exactCall=async q=>{
   const prior=await view.evaluate(plan=>window.fixtureCropHash(plan),q);assert.match(prior,/^[a-f0-9]{64}$/u);
   const expected=q.partialOwner===true?directHashes.get(q):prior;
@@ -313,6 +318,35 @@ try{
   d.expectedTargetSHA=expected.sha;d.targetSHA=typeof text==='string'?H(text):null;
   if(text!==expected.target||d.targetSHA!==expected.sha){d.state='final-target-mismatch';recoveryFailures.push({owner:i,state:d.state});continue;}
   d.state='recovered';recovered.push({i,source:s.B,targetSHA:d.targetSHA,translated:true,cropHash:calls[0].hash});
+ }
+ if(fixture==='partial'){
+  // Independently reconstruct the exact preceding source rows and one
+  // additional bounded plan. The originally accepted residual rows stay
+  // immutable; compare independent original PDF crop bytes, not a replay
+  // of the same earlier OCR input.
+  const priorRows=[...first.rows];
+  for(const p of plans){
+   const calls=await exactCall(p);assert.equal(calls.length,1);
+   const projected=projectOcrRows(calls[0].rows,p);
+   if(p.partialOwner===true)priorRows.push(...distinctPartialOwnerRows(projected,imageTextCandidates(priorRows,settings).labels,p.ownerBounds,p.residualBounds).rows);
+   else priorRows.push(...projected);
+  }
+  const labels=imageTextCandidates(priorRows,settings).labels;
+  const candidate=labels.find(q=>q.text==='FOCUS'&&q.confidence===81);
+  const annotations=await src.getAnnotations({intent:'any'});assert.deepEqual(annotations,[]);
+  const inventory=sourceGraphicInventory(sourceOps,OPS,sourceRaster,sourcePaintReceipts,annotations.length);
+  const confirmationContext={...settings,labels,width:2200,height:2200,plannedCrops:plans.length,completedCrops:plans.length,suspectCrops:0,inventory,protectedRegions:[]};
+  const confirmationPlan=planHeldImageLabelConfirmation(candidate,confirmationContext);
+  assert.ok(confirmationPlan,'known actual low-confidence source label must have one bounded independent candidate');
+  const [sourceHash]=await freshHashes([confirmationPlan]);
+  const independent=trace.filter(q=>q.hash===sourceHash&&q.dim[0]===confirmationPlan.w*4&&q.dim[1]===confirmationPlan.h*4);
+  assert.equal(independent.length,1,'one actual independent source crop, never previous OCR output replay');
+  assert.notEqual(sourceHash,first.hash);assert.ok(![...directHashes.values()].includes(sourceHash));
+  const result=takeConfirmedImageLabel(confirmationPlan,independent[0].rows,confirmationContext,()=>true);
+  const observed=await view.locator('#progress').evaluate(e=>JSON.parse(e.dataset.ocrLabelConfirmation??'null'));
+  receipt.independentConfirmation={observed,sourceHash,state:result.state,confirmedConfidence:result.row?.confidence??null};
+  assert.deepEqual(observed,{page:1,attempted:1,state:result.state,priorConfidence:81,confirmedConfidence:result.row?.confidence??null});
+  assert.equal(trace.length,1+plans.length+1,'one extra request within existing budget');
  }
  await view.evaluate(()=>window.fixtureReleaseOriginal());
  receipt.trace={calls:trace.length,wholeHash:first.hash,crops:plans.length,actualRecovered:recovered.length,oldSingleLabelSkipWouldExclude:ownerDiagnostics.filter(x=>x.oldSingleLabelSkip).length,owners:ownerDiagnostics,recoveryFailures};

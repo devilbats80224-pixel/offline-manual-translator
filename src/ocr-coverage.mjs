@@ -484,3 +484,71 @@ export function projectOcrRows(rows,{x,y,zoom}){
  return rows.filter(r=>r?.bbox).map(r=>({...r,bbox:project(r.bbox),
   ...(Array.isArray(r.words)?{words:r.words.filter(w=>w?.bbox).map(w=>({...w,bbox:project(w.bbox)}))}:{})}));
 }
+
+// One independent same-source confirmation may consume a spare existing
+// crop slot. It is not a scan-completeness claim or a translation authority.
+const heldConfirmationPlans=new WeakMap();
+const confirmationDense=a=>Array.isArray(a)&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
+const confirmationRect=r=>r&&['x','y','w','h'].every(k=>{const d=Object.getOwnPropertyDescriptor(r,k);return d&&Object.hasOwn(d,'value')&&Number.isFinite(d.value);})&&valid(r);
+const confirmationSeal=c=>JSON.stringify([c.labels,c.imageRegions,c.textRegions,c.width,c.height,c.completedCrops,c.plannedCrops,c.suspectCrops,c.inventory,c.protectedRegions]);
+export function planHeldImageLabelConfirmation(label,context){
+ const {labels,imageRegions,textRegions,width,height,completedCrops,plannedCrops,suspectCrops,inventory,protectedRegions}=context??{};
+ if(!Array.isArray(labels)||labels.length>1500||!labels.includes(label)||!Array.isArray(imageRegions)||imageRegions.length>10000||!Array.isArray(textRegions)||textRegions.length>10000||
+    !Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0||
+    !inventory||inventory.vector!==false||inventory.unboundRaster!==false||inventory.annotationUnknown!==false||
+    !Number.isSafeInteger(inventory.annotationCount)||inventory.annotationCount<0||inventory.rasterCount!==imageRegions.length||
+    !confirmationDense(protectedRegions)||protectedRegions.length!==inventory.annotationCount||!protectedRegions.every(confirmationRect)||inventory.annotation!==Boolean(protectedRegions.length)||
+    !Number.isSafeInteger(plannedCrops)||plannedCrops<0||plannedCrops>=12||completedCrops!==plannedCrops||!Number.isSafeInteger(suspectCrops)||suspectCrops<0||suspectCrops>=4||
+    label.kind!=='label'||label.readingOnly||!valid(label.rect)||!Number.isFinite(label.confidence)||label.confidence<75||label.confidence>=82||
+    !/^[A-Za-z]{2,24}(?: [A-Za-z]{2,24}){0,2}$/u.test(label.text??''))return null;
+ if(!confirmationDense(labels)||!confirmationDense(imageRegions)||!confirmationDense(textRegions)||!imageRegions.every(confirmationRect)||!textRegions.every(confirmationRect)||!labels.every(q=>confirmationRect(q.rect)))return null;
+ const r=label.rect,owners=imageRegions.filter(q=>contains(q,r));
+ if(owners.length!==1||imageRegions.some(q=>q!==owners[0]&&valid(q)&&overlap(q,r)>0))return null;
+ const owner=owners[0],pad=Math.max(7,Math.ceil(r.h*.75));
+ const x=Math.floor(r.x-pad),y=Math.floor(r.y-pad),w=Math.ceil(r.x+r.w+pad)-x,h=Math.ceil(r.y+r.h+pad)-y;
+ const crop={x,y,w,h};
+ if(w<28||h<20||w>256||h>96||x<0||y<0||x+w>width||y+h>height||!contains(owner,crop)||
+    imageRegions.some(q=>q!==owner&&valid(q)&&overlap(q,crop)>0)||
+    textRegions.some(q=>!valid(q)||overlap(q,crop)>0)||protectedRegions.some(q=>overlap(q,crop)>0)||labels.some(q=>q!==label&&(!valid(q.rect)||overlap(q.rect,crop)>0)))return null;
+ const plan=Object.freeze({...crop,zoom:4,mode:7});
+ heldConfirmationPlans.set(plan,{context,seal:confirmationSeal(context),label,owner});
+ return plan;
+}
+export function takeConfirmedImageLabel(plan,rows,context,current){
+ const held=heldConfirmationPlans.get(plan);heldConfirmationPlans.delete(plan);
+ const deny=state=>({state,row:null});
+ if(!held||held.context!==context||!current()||held.seal!==confirmationSeal(context))return deny('stale');
+ if(!Array.isArray(rows)||rows.length!==1||typeof rows[0]?.text!=='string'||rows[0].text.replace(/\s+/gu,' ').trim()!==held.label.text)return deny('source-conflict');
+ const raw=rows[0],r=rowRect(raw.bbox);
+ if(!Number.isFinite(raw.confidence)||raw.confidence<82||raw.confidence>100)return deny('confidence-held');
+ if(!valid(r)||r.x<0||r.y<0||r.x+r.w>plan.w*plan.zoom||r.y+r.h>plan.h*plan.zoom)return deny('geometry-held');
+ const [row]=projectOcrRows(rows,plan),box=rowRect(row.bbox),old=held.label.rect;
+ if(!valid(box)||!contains(held.owner,box)||overlap(old,box)<.8*area(old)||overlap(old,box)<.8*area(box)||
+    context.imageRegions.some(q=>q!==held.owner&&overlap(q,box)>0)||context.textRegions.some(q=>overlap(q,box)>0)||context.protectedRegions.some(q=>overlap(q,box)>0)||
+    context.labels.some(q=>q!==held.label&&overlap(q.rect,box)>0))return deny('geometry-held');
+ const {labels}=imageTextCandidates([row],context);
+ if(labels.length!==1||labels[0].kind!=='label'||labels[0].readingOnly||labels[0].text!==held.label.text||labels[0].confidence<82)return deny('source-conflict');
+ return current()&&held.seal===confirmationSeal(context)?{state:'confirmed',row}:deny('stale');
+}
+
+// Source confirmation must survive neither a revoked live fence nor a
+// serialized/copied/replayed page receipt. The producer and consumer share
+// only this nonserializable, one-use in-memory binding.
+const confirmationRecords=new WeakMap(),usedConfirmationRecords=new WeakSet();
+export function stickyHeldConfirmationCurrent(check){
+ let live=true;
+ return ()=>{if(!live)return false;try{return live=check()===true;}catch{return live=false;}};
+}
+export function bindHeldConfirmationRecord(record,current){
+ if(!record||record.labelConfirmation?.state!=='confirmed'||(confirmationRecords.has(record)||usedConfirmationRecords.has(record))||typeof current!=='function')return false;
+ const labels=record.labels,seal=JSON.stringify([labels,record.labelConfirmation]);
+ const guard=stickyHeldConfirmationCurrent(()=>current()&&record.labels===labels&&JSON.stringify([record.labels,record.labelConfirmation])===seal);
+ if(!guard())return false;
+ confirmationRecords.set(record,guard);return true;
+}
+export function takeHeldConfirmationRecord(record){
+ if(!record||typeof record!=='object')return null;
+ const guard=confirmationRecords.get(record);
+ if(guard){confirmationRecords.delete(record);usedConfirmationRecords.add(record);return stickyHeldConfirmationCurrent(()=>guard());}
+ return usedConfirmationRecords.has(record)||record.labelConfirmation?.state==='confirmed'?()=>false:null;
+}

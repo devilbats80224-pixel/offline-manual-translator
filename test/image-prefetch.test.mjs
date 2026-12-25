@@ -190,3 +190,33 @@ test('actual scan caller counts every OCR invocation by mode without replacing c
  assert.deepEqual(JSON.parse(progress.dataset.ocrWork),{wholeImage:2,suspectCrop:1,imageCrop:1,other:1,completed:4});
  assert.equal(results.length,1);
 });
+
+test('actual app confirmation policy is deterministic, current and source-only; callback reaches the bounded document session',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
+ const compile=new Function('current','$','activeGlossary','catalogStamp','termsFor','bulkSourceFence','readApprovedDomainRelation','approvedBrandTerm','approvedEtchEquipmentTerm','readSupplyLabel','safeLabels','exactVerifiedEquipmentLabel','guardDomainSenseDraft','renderText','reviewedNativeOcrPage','isPublicTechnicalImagePage','bulkClaimAt','graphicSourceUnknownAt','ocrConfirmationRevision','nativeSelectionEpoch','memoryEpoch','scopedLexicalRevision','stickyHeldConfirmationCurrent',app.slice(start,end)+';return {scanImageRange,bump:()=>{ocrConfirmationRevision++;}};');
+ const job={doc:{sections:[{units:[]}]}},progress={dataset:{}},terms=new Map([['focus','對焦']]);
+ let current=true,override=false,mode='valid';
+ const fence=()=>({current:()=>current,overridden:()=>override}),none=()=>null;
+ const {stickyHeldConfirmationCurrent}=await import('../src/ocr-coverage.mjs');
+ const {scanImageRange:scan,bump}=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>terms,fence,none,none,none,none,none,none,(_s,d)=>d,
+  async(source,_terms,call)=>{
+   if(mode==='provider')try{call('draft');}catch{}
+   return {text:mode==='wrong'?'其他（FOCUS）':'對焦（FOCUS）',review:mode==='review',untranslated:false};
+  },()=>false,()=>false,()=>[],()=>0,1,1,1,1,stickyHeldConfirmationCurrent);
+ const owner=createDocumentIllustrationSession(()=>({promise:Promise.resolve({}),destroy(){}}),
+  async(_source,lo,_hi,deliver,_stop,_recognize,_signal,_observe,confirm)=>{
+   assert.equal(typeof confirm,'function');
+   const verified=await confirm(lo,'FOCUS');assert.ok(verified?.current());
+   current=false;assert.equal(verified.current(),false);assert.equal(await confirm(lo,'FOCUS'),null);current=true;assert.equal(verified.current(),false);
+   override=true;assert.equal(await confirm(lo,'FOCUS'),null);override=false;
+   for(const m of ['provider','wrong','review']){mode=m;assert.equal(await confirm(lo,'FOCUS'),null);}
+   mode='valid';assert.equal(await confirm(lo,'UNKNOWN'),null);
+   const transient=await confirm(lo,'FOCUS');assert.ok(transient.current());bump();bump();assert.equal(transient.current(),false);
+   deliver(lo,{labels:[]});
+  });
+ try{await scan(job,1,1,()=>{},()=>false,{signal:new AbortController().signal,illustrations:owner},0,true);}
+ finally{await owner.close();}
+});

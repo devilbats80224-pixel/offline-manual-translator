@@ -232,3 +232,71 @@ test('one residual owner crop excludes known label and leaves other disjoint ban
  assert.equal(tall.residualBounds.y,78);
  assert.equal(tall.unscannedResidualBounds.every(r=>r!==tall.residualBounds),true);
 });
+
+test('a single bounded independent original owner confirmation cannot lower the existing confidence or admit a conflicting row',async()=>{
+ const {planHeldImageLabelConfirmation,takeConfirmedImageLabel}=await import('../src/ocr-coverage.mjs');
+ const label={text:'WAFER',kind:'label',confidence:81,rect:{x:100,y:80,w:40,h:6.333333333333333}},labels=[label],imageRegions=[{x:50,y:50,w:150,h:100}],textRegions=[];
+ const context={labels,imageRegions,textRegions,width:500,height:500,completedCrops:3,plannedCrops:3,suspectCrops:0,inventory:{vector:false,annotation:false,annotationCount:0,annotationUnknown:false,unboundRaster:false,rasterCount:1},protectedRegions:[]};
+ const plan=planHeldImageLabelConfirmation(label,context);assert.ok(plan);assert.equal(plan.zoom,4);assert.equal(plan.mode,7);
+ assert.ok(plan.w*plan.zoom<=1441&&plan.h*plan.zoom<=1441);
+ const row={text:'WAFER',confidence:96,bbox:{x0:(100-plan.x)*4,y0:(80-plan.y)*4,x1:(140-plan.x)*4,y1:(86.33333333333333-plan.y)*4}};
+ const accepted=takeConfirmedImageLabel(plan,[row],context,()=>true);assert.equal(accepted.row.confidence,96);assert.equal(accepted.row.text,'WAFER');
+ assert.equal(takeConfirmedImageLabel(plan,[row],context,()=>true).state,'stale');
+ for(const [rows,state] of [[[ {...row,confidence:81} ],'confidence-held'],[[ {...row,text:'FOCUS'} ],'source-conflict'],[[row,row],'source-conflict'],[[ {...row,bbox:{...row.bbox,x0:0,x1:4}} ],'geometry-held']]){
+  const p=planHeldImageLabelConfirmation(label,context);assert.equal(takeConfirmedImageLabel(p,rows,context,()=>true).state,state);
+ }
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,plannedCrops:12,completedCrops:12}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,plannedCrops:4}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,suspectCrops:4}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,textRegions:[{x:98,y:78,w:5,h:5}]}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,imageRegions:[...imageRegions,{x:90,y:70,w:12,h:12}],inventory:{...context.inventory,rasterCount:2}}),null);
+ for(const edit of [{vector:true},{unboundRaster:true},{annotationUnknown:true},{annotationCount:1},{rasterCount:2}])
+  assert.equal(planHeldImageLabelConfirmation(label,{...context,inventory:{...context.inventory,...edit}}),null);
+ const annotated={...context,inventory:{...context.inventory,annotation:true,annotationCount:1},protectedRegions:[{x:100,y:70,w:5,h:5}]};
+ assert.equal(planHeldImageLabelConfirmation(label,annotated),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...annotated,protectedRegions:[{x:NaN,y:0,w:1,h:1}]}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...annotated,protectedRegions:new Array(1)}),null);
+ const disjoint={...annotated,protectedRegions:[{x:190,y:120,w:5,h:5}]},disjointPlan=planHeldImageLabelConfirmation(label,disjoint);assert.ok(disjointPlan);
+ disjoint.protectedRegions[0].x=100;assert.equal(takeConfirmedImageLabel(disjointPlan,[row],disjoint,()=>true).state,'stale');
+ const stale=planHeldImageLabelConfirmation(label,context);label.rect.x++;assert.equal(takeConfirmedImageLabel(stale,[row],context,()=>true).state,'stale');label.rect.x--;
+ const stopped=planHeldImageLabelConfirmation(label,context);assert.equal(takeConfirmedImageLabel(stopped,[row],context,()=>false).state,'stale');
+});
+
+test('confirmed source receipt stays nonserializable and irrevocably stale across asynchronous consumer boundaries',async()=>{
+ const {stickyHeldConfirmationCurrent,bindHeldConfirmationRecord,takeHeldConfirmationRecord}=await import('../src/ocr-coverage.mjs');
+ let live=true;const guard=stickyHeldConfirmationCurrent(()=>live);
+ const record={labels:[{text:'WAFER',confidence:96}],labelConfirmation:{state:'confirmed'}};
+ assert.equal(bindHeldConfirmationRecord(record,guard),true);
+ assert.equal(takeHeldConfirmationRecord(JSON.parse(JSON.stringify(record)))(),false);
+ const current=takeHeldConfirmationRecord(record);assert.equal(current(),true);
+ await Promise.resolve();live=false;assert.equal(current(),false);
+ await Promise.resolve();live=true;assert.equal(current(),false);
+ assert.equal(takeHeldConfirmationRecord(record)(),false);
+ assert.equal(bindHeldConfirmationRecord(record,()=>true),false);
+ const stripped={labels:[{text:'FOCUS',confidence:96}],labelConfirmation:{state:'confirmed'}};
+ assert.equal(bindHeldConfirmationRecord(stripped,()=>true),true);stripped.labelConfirmation.state='held';
+ assert.equal(takeHeldConfirmationRecord(stripped)(),false);
+ const changed={labels:[{text:'FOCUS'}],labelConfirmation:{state:'confirmed'}};
+ assert.equal(bindHeldConfirmationRecord(changed,()=>true),true);
+ const check=takeHeldConfirmationRecord(changed);changed.labels[0].text='WAFER';assert.equal(check(),false);
+ changed.labels[0].text='FOCUS';assert.equal(check(),false);
+});
+
+test('exact graphic source fence detects same-reference native geometry drift after annotation read and cannot be re-certified on restoration',async()=>{
+ const {graphicSourceBinding,currentGraphicInventory}=await import('../src/source-graphic-inventory.mjs');
+ const {stickyHeldConfirmationCurrent,bindHeldConfirmationRecord,takeHeldConfirmationRecord}=await import('../src/ocr-coverage.mjs');
+ const section={p:1,label:'fixture',view:{width:500,height:500,rotation:0,transform:[1,0,0,-1,0,500],viewBox:[0,0,500,500]},
+  units:[{text:'SOURCE',orig:'SOURCE',boxes:[{x:5,y:10,w:20,h:8}]}]};
+ const inventory={annotationCount:0,annotationUnknown:false,annotation:false,vector:false,unboundRaster:false,rasterCount:1};
+ const binding=graphicSourceBinding(section,inventory);assert.ok(binding);
+ const graph=()=>stickyHeldConfirmationCurrent(()=>currentGraphicInventory(binding,section)===inventory);
+ const source=graph();assert.equal(source(),true);
+ await Promise.resolve();section.units[0].boxes[0].x=6;assert.equal(source(),false);
+ section.units[0].boxes[0].x=5;assert.equal(source(),false,'restored same reference cannot revive observed stale geometry');
+ const next=graph();assert.equal(next(),true);
+ const record={labels:[{text:'FOCUS',confidence:96}],labelConfirmation:{state:'confirmed'}};
+ assert.equal(bindHeldConfirmationRecord(record,next),true);
+ const consumer=takeHeldConfirmationRecord(record);assert.equal(consumer(),true);
+ await Promise.resolve();section.units[0].boxes[0].w=21;assert.equal(consumer(),false);
+ section.units[0].boxes[0].w=20;assert.equal(consumer(),false);
+});

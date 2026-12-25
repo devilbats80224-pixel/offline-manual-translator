@@ -189,7 +189,7 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
    if(stopped())abort();
   });
  }
- return {close,async scan(lane,first,last,consume,shouldStop,recognize,observe){
+ return {close,async scan(lane,first,last,consume,shouldStop,recognize,observe,confirmLabel){
   if(stopped()){await close();throw interrupted();}
   if(lane!==0&&lane!==1)throw new Error('不支援的 PDF 圖片讀取工作編號');
   let slot=slots.get(lane);
@@ -202,7 +202,7 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
    const isStopped=()=>stopped()||shouldStop();
    return await active(readRange(source,first,last,(p,data)=>{
     if(!isStopped())return consume(p,data);
-   },isStopped,recognize,signal,(...fields)=>{if(!isStopped())try{observe?.(...fields);}catch{/* Diagnostic only. */}}));
+   },isStopped,recognize,signal,(...fields)=>{if(!isStopped())try{observe?.(...fields);}catch{/* Diagnostic only. */}},confirmLabel));
   }catch(error){await close();throw error;}
   finally{slot.busy=false;}
  }};

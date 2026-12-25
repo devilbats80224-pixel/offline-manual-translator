@@ -1,3 +1,4 @@
+import {stickyHeldConfirmationCurrent,takeHeldConfirmationRecord} from './ocr-coverage.mjs';
 import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence} from './pdf-native-atomic-primary-wire.mjs';
 import {requestMeta} from './local-model-request-observation.mjs';
 import {prepareContextBatchPage,contextBatchDraft} from './reviewed-pair-app-bridge.mjs';
@@ -561,7 +562,7 @@ function refreshMemory(){
 }
 async function saveCorrections(items){
  if(fullSopOffline||memoryPending)return false;
- corrections=items;localCache.clear();refreshMemory();
+ ocrConfirmationRevision++;corrections=items;localCache.clear();refreshMemory();
  if(!memoryOption.checkbox.checked)return false;
  try{const exact=serializeCorrections(corrections),readback=await vettedMemory.save({corrections:exact});if(readback?.data?.corrections!==exact)throw Error('Correction readback');
   if(automaticMemoryBasis)automaticMemoryBasis=Object.freeze({...automaticMemoryBasis,corrections:exact});queueFolderBackup();return true;}catch{automaticMemoryBasis=null;return false;}
@@ -1759,7 +1760,9 @@ $('pdf-compare-page').onchange=()=>{
   if(j.historyIdentity&&historyOption.checkbox.checked)void historyStore?.updateView(j.historyIdentity,j.historyPage,{generation:j.historyGeneration}).catch(()=>{});
  }
 };
-let nativeSelectionEpoch=0;
+let nativeSelectionEpoch=0,ocrConfirmationRevision=0;
+// User-visible edits revoke even when the value returns to the old bytes.
+for(const id of ['terms','profile'])for(const event of ['input','change'])$(id).addEventListener(event,()=>{ocrConfirmationRevision++;});
 const syncNativeSelection=createNativeWorkerSelectionTracker(previous=>{
   nativeSelectionEpoch++;
   delete $('count').dataset.residualAssociationQueue;
@@ -3125,15 +3128,37 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
   if(counted&&job.ocrWork===work&&!stopped()){work.complete();reportWork();}
   return rows;
  };
- const deliver=(page,record)=>{if(!stopped())return consume(page,record);};
+ const deliver=(page,record)=>{
+  if(stopped())return;
+  if(current===job&&record.labelConfirmation){const q=record.labelConfirmation;$('progress').dataset.ocrLabelConfirmation=JSON.stringify({page,attempted:q.attempted,state:q.state,priorConfidence:q.priorConfidence,confirmedConfidence:q.confirmedConfidence});}
+  return consume(page,record);
+ };
  const observe=(stage,page,crop=0,total=0,pixels=0)=>{
   if(!stopped())stageForRecognition=stage;
   if(!stopped()&&current===job)$('progress').dataset['ocrPhase'+lane]=JSON.stringify([stage,page,crop,total,pixels,Math.floor(performance.now())]);
  };
+ const confirmLabel=async(page,source)=>{
+  try{
+   if(reviewedNativeOcrPage(job,page)||isPublicTechnicalImagePage(job,page)||bulkClaimAt(job,page).length||graphicSourceUnknownAt(job.doc.fileDigest,page))return null;
+   const terms=termsFor(job),fence=bulkSourceFence(job,page,terms);
+   // A normally closed upstream OCR worker is not a revoked source. Keep
+   // the sticky source/lexical fence independent of that worker lifecycle.
+   const revision=ocrConfirmationRevision,selection=nativeSelectionEpoch,epoch=memoryEpoch,lexical=scopedLexicalRevision;
+   const live=stickyHeldConfirmationCurrent(()=>ocrConfirmationRevision===revision&&nativeSelectionEpoch===selection&&memoryEpoch===epoch&&scopedLexicalRevision===lexical&&fence.current()&&!fence.overridden({source}));
+   if(stopped()||!live())return null;
+   const nativePageLines=job.doc.sections[page-1].units.map(u=>u.text);
+   const trusted=readApprovedDomainRelation(source,nativePageLines)||approvedBrandTerm(source)||approvedEtchEquipmentTerm(source)||readSupplyLabel(source)||safeLabels(source)||terms.get(source.toLowerCase())||exactVerifiedEquipmentLabel(source,terms,nativePageLines);
+   if(typeof trusted!=='string'||!trusted)return null;
+   let attemptedProvider=false;
+   const draft=guardDomainSenseDraft(source,await renderText(source,terms,()=>{attemptedProvider=true;throw Error('independent source confirmation: no provider');},{nativePageLines}));
+   if(attemptedProvider||draft.review!==false||draft.untranslated||draft.caution||draft.sourceConflict||draft.text===source||!/\p{Script=Han}/u.test(draft.text)||![trusted,trusted+'（'+source+'）'].includes(draft.text)||stopped()||!live())return null;
+   return {current:live};
+  }catch{return null;}
+ };
  const run=(lo,hi)=>{
   observe('source-open',lo);
-  return ocr.illustrations?ocr.illustrations.scan(lane,lo,hi,deliver,stopped,recognize,observe)
-   :job.doc.scanIllustrations(recognize,lo,hi,deliver,stopped,{signal:ocr.signal,observe});
+  return ocr.illustrations?ocr.illustrations.scan(lane,lo,hi,deliver,stopped,recognize,observe,confirmLabel)
+   :job.doc.scanIllustrations(recognize,lo,hi,deliver,stopped,{signal:ocr.signal,observe,confirmLabel});
  };
  const reviewed=job.reviewedPhotoOnly;
  const wordmarks=job.reviewedWordmarks;
@@ -3182,6 +3207,10 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
     const store=section=>{if(stopped())return;if(focus)focused=section;else appendImageSection(j,section);};
     const consume=async(index,data)=>{
         if(stopped())return;
+        const confirmationRecord=data,confirmationCurrent=takeHeldConfirmationRecord(data);
+        const requireConfirmation=()=>{if(confirmationCurrent&&(data!==confirmationRecord||!confirmationCurrent()))throw Error('原始圖字辨識範圍或用語已變動，請重新辨識。');};
+        requireConfirmation();
+        if(confirmationCurrent&&(data.savedSection||reviewedNativeOcrPage(j,index)||isPublicTechnicalImagePage(j,index)||bulkClaimAt(j,index).length||graphicSourceUnknownAt(j.doc.fileDigest,index)))throw Error('原始圖字辨識範圍或用語已變動，請重新辨識。');
         const reviewedRevisit=!focus&&index<start&&reviewedNativeOcrPage(j,index);
         if(data.savedSection){
          if(reviewedRevisit)return; // Old page remains held until an original scan proves the exact reading.
@@ -3247,6 +3276,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         for(const x of data.labels){
           if(data.wordmark&&/wilshire|cleaning critical surfaces|^international$/iu.test(x.text))continue;
           if(stopped())return;
+          requireConfirmation();
           const bulkReading=bulkPublicImageReading(bulkToken,x);
           if(bulkReading){
            if(!bulkLive())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
@@ -3271,6 +3301,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           const domainReading=readApprovedDomainRelation(x.text,localLines);
           const rawDraft=x.kind==='reference'?{text:x.text}:conflict?await readPrintedConflict(x.text,j.docConsumables,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta('figure-conflict',coverageContext,x,reason)),{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines)}):domainReading!==null?{text:domainReading,verifiedProcedure:true}:approvedEquipment?{text:approvedEquipment}:
             remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta(x.readingOnly||!Array.isArray(x.box)||!Array.isArray(x.figure)?'figure-uncertain':'figure',coverageContext,x,reason)),{nativePageLines:localLines});
+          requireConfirmation();
           let tr=guardDomainSenseDraft(x.text,rawDraft);
           // Do not turn the native/visual overlap into a paint or automatic
           // learning authority. Preserve a valid ordinary draft; only an
@@ -3296,6 +3327,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
               const text=await nativeFallback.translate(source,failed,ocr.signal,requestMeta('figure',coverageContext,x,'native-alternate'));
               return text?{text:canonicalMiraWipeReading(source,text),issue:'native-image-reading-draft'}:null;
              },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
+            requireConfirmation();
             if(tr!==prior){tr=guardDomainSenseDraft(x.text,tr);alternateAccepted=true;}
           }
           if(!tr.sourceConflict&&$('learning-collect').checked){
@@ -3313,6 +3345,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           lines.push(x.text);result.push(tr.text);unresolved.push(Boolean(tr.untranslated));
           if(tr.untranslated)untranslated++;
         }
+        requireConfirmation();
         if(alternateAccepted&&!alternateSourceCurrent())throw Error('圖中文字備援譯文來源或詞庫已變動，請重新處理此頁。');
         if(bulkRecovery?.entries.length&&!bulkLive())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
         if(publicImageRecovery&&publicImageSourceReadings.length&&!publicImageLive())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
@@ -3331,6 +3364,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         const graphicSourceUnknown=graphicSourceUnknownAt(j.doc.fileDigest,index)+(bulkRecovery?.held??0);
         const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{}),...(graphicSourceUnknown?{graphicSourceUnknown}:{})};
         const section={label,lines,result,unresolved,imageReview,review:true,caution:false,...(publicImageSourceReadings.length?{publicImageSourceReadings}:{}),...(publicImageOcrObservations.length?{publicImageOcrObservations}:{}),...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})};
+        requireConfirmation();
         const recorded=alternateSourceCurrent()&&recordImageCoverage(j.doc,index,section,observations,{context:coverageContext,revision:coverageRevision(j),diagnostics:{empty,uncertainRows,sourceHeld,untranslated}});
         if(recorded&&!focus)liveReader(j,{scan:[index-1,section,data.sourceCoverage]});
         if(reviewedRevisit){
@@ -3342,6 +3376,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
          return; // A held or replaced existing page must never append.
         }
         if(reviewedNativeOcrPage(j,index)&&acceptedNativeOcrReading&&recorded&&!focus)j.publicTechnicalImagePending?.delete(index);
+        requireConfirmation();
         store(section);
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };
