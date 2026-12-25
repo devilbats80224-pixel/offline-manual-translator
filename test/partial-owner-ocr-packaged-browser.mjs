@@ -18,7 +18,7 @@ import {renderText,parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';
 import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
-import {exactVerifiedEquipmentLabel} from '../src/verified-equipment-lexical-labels.mjs';
+import {exactVerifiedEquipmentLabel,compactVerifiedEquipmentLabel} from '../src/verified-equipment-lexical-labels.mjs';
 
 const mode=process.argv[2],fixture=process.argv[3];assert.ok(['ordinary','sop'].includes(mode));assert.ok(['numeric','partial'].includes(fixture),'explicit mandatory fixture lane');
 const H=x=>createHash('sha256').update(x).digest('hex'),html=await readFile('dist/維修手冊_離線翻譯.html'),packageSHA=H(html);
@@ -281,6 +281,9 @@ try{
     d.cropHash=calls[0].hash;d.freshSourceCrop=ownerPlan.partialOwner===true;d.cropRawB=count(calls[0].rows.map(x=>x.text??''),s.B);
     const recognized=imageTextCandidates(projectOcrRows(calls[0].rows,ownerPlan),settings);
     d.cropProjectedB=count(recognized.labels.map(x=>x.text),s.B);d.cropProjectedBOwned=countOwned(recognized.labels,i,s.B);
+    const b=recognized.labels.filter(x=>x.text.trim().toUpperCase()===s.B&&ownedReading(x,i,s.B));
+    if(b.length===1){d.cropBConfidence=Number.isFinite(b[0].confidence)?b[0].confidence:null;d.cropBSourceBoxPoints=[b[0].rect.w/2.2,b[0].rect.h/2.2];}
+
    }
    if(ownerPlan.partialOwner===true){
     // Exact current source ledger must admit this bounded residual only,
@@ -387,6 +390,12 @@ try{
   const matchesSource=record=>Array.isArray(record.sourceBox)&&record.sourceBox.length===4&&record.sourceBox.every(Number.isFinite)&&
    record.sourceBox[0]>=sourceBox[0]&&record.sourceBox[1]>=sourceBox[1]&&record.sourceBox[2]<=sourceBox[2]&&record.sourceBox[3]<=sourceBox[3]&&record.sourceBox[2]>record.sourceBox[0]&&record.sourceBox[3]>record.sourceBox[1];
   const exactPlaced=exact.length===1&&exact[0].state==='ocr-image-text-replaced'&&matchesSource(exact[0]);
+  const compact=exactPlaced&&exact[0].compactImageLabel===true;
+  if(compact){
+   const approved=compactVerifiedEquipmentLabel(r.source,targetText,[]);
+   assert.ok(approved&&exact[0].renderedLines?.length===1&&exact[0].renderedLines[0]===approved,'compact artwork must equal the existing canonical lexical proof');
+  }
+
   const exactHeld=exact.length===1&&exact[0].state==='image-caption-unplaced'&&matchesSource(exact[0])&&typeof exact[0].reason==='string'&&exact[0].reason.trim().length>0;
   const placed=exactPlaced&&r.translated&&before.removed>0&&before.added>0&&pixels.removed>0&&pixels.added>0;
   const ordinal=lines.findIndex(x=>x.trim().toUpperCase()===r.source);
@@ -397,7 +406,9 @@ try{
    (review[0].unplaced??0)+(review[0].deferred??0)>0&&typeof review[0].reason==='string'&&review[0].reason.trim().length>0;
   const held=(exactHeld||exactImageHeld)&&before.exactChanged===0&&pixels.changed===0&&/尚未確認|未放回|原圖/u.test(layout);
   const placementReason=placed?'exact-layout-and-ink':exactHeld?'exact-layout-held':exactImageHeld?imageRow.placement:'unproved';
-  receipt.placementDiagnostics??=[];receipt.placementDiagnostics.push({owner:r.i,targetSHA:r.targetSHA,placementReason,preview:before,saved:pixels});
+  const blockers=['flat-source-size','flat-owner-boundary','flat-protected-overlap','flat-source-proof','flat-pixel-size','flat-backdrop','flat-font-fit','flat-stamp-held','flat-render-error','flat-protected-owner-held','reviewed-control-preserve-original','budget-deferred','figure-mismatch','rotated-page','text-unverified','box-outside-figure'];
+  const blocker=exactHeld&&blockers.includes(exact[0].blocker)?exact[0].blocker:null;
+  receipt.placementDiagnostics??=[];receipt.placementDiagnostics.push({owner:r.i,targetSHA:r.targetSHA,placementReason,blocker,compactArtworkSHA:compact?H(exact[0].renderedLines[0]):null,preview:before,saved:pixels});
   assert.ok(placed||held,'partial owner source neither safely placed nor explicitly held');
   return {owner:r.i,sourceSHA:H(r.source),targetSHA:r.targetSHA,cropHash:r.cropHash,readingRecovered:true,placement:placed?'pixel-change-observed':'held-original',placementReason,preview:before,saved:pixels};
  });

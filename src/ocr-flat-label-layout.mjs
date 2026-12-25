@@ -1,3 +1,4 @@
+import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 // Proof for a bounded cover on a light, flat image label. A connected line
 // exiting the OCR crop or a different pigment is not a removable background.
 export function ocrFlatLabelBackdrop(pixels,w,h){
@@ -64,4 +65,25 @@ function hasDetachedNonLetter(pixels,w,h,channel,background,contrast){
    stem.b-dot.t+1>=tallest*.72&&Math.min(dot.r,stem.r)>=Math.max(dot.l,stem.l);
  return components.some(c=>c.height<tallest*.72&&
    !components.some(other=>dotAbove(c,other)||dotAbove(other,c)));
+}
+
+// The bilingual reading is immutable. Only the existing verified lexical
+// visual policy can omit a redundant original term, and only after full fit.
+// Geometry, source-pixel and output ownership proofs remain caller gates.
+export function fitFlatOcrLabel({source,translation,nativePageLines,w,h},measure){
+ if(typeof source!=='string'||typeof translation!=='string'||!Number.isFinite(w)||!Number.isFinite(h)||
+    w<14||w>165||h<8||h>28||typeof measure!=='function')return null;
+ const fit=(text,compact)=>{
+  for(let size=Math.min(13,h-2);size>=6;size-=.5){
+   const width=measure(text,size);
+   if(!Number.isFinite(width)||width<=0)return undefined;
+   if(width<=w-2)return {text,size,compact};
+  }
+  return null;
+ };
+ const full=fit(translation,false);
+ if(full===undefined)return null;
+ if(full)return full;
+ const compact=compactVerifiedEquipmentLabel(source,translation,nativePageLines);
+ return compact&&compact!==translation?fit(compact,true)??null:null;
 }

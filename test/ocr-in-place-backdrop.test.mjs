@@ -42,3 +42,15 @@ test('a normal detached small dot aligned over its own stem still permits repain
   };
   assert.deepEqual(review.ocrFlatLabelBackdrop(...sample(letter)),{background:[249,248,240],ink:[30,40,150]});
 });
+
+test('exact verified bilingual label fits first, otherwise only canonical compact artwork may fit',()=>{
+ const full='晶圓（WAFER）';
+ const measure=(text,size)=>text.length*size;
+ assert.deepEqual(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:100,h:12},measure),{text:full,size:10,compact:false});
+ assert.deepEqual(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},measure),{text:'晶圓',size:9,compact:true});
+ for(const [source,translation] of [['FOCUS','對焦（FOCUS）'],['WAFER','其他（WAFER）'],['WAFER 2','晶圓（WAFER）'],['MiraWIPE®','高纖無塵布（MiraWIPE®）']])
+  assert.equal(review.fitFlatOcrLabel({source,translation,w:20,h:12},measure),null);
+ assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:7},measure),null);
+ assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},()=>NaN),null);
+ assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},(text,size)=>text===full?NaN:text.length*size),null);
+});
