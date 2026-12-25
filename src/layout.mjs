@@ -67,7 +67,7 @@ import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdf
 import {rasterBounds,namedUprightRasterPlacements,sameUprightRasterPlacement,namedOrthogonalRasterPlacements,sameEmbeddedImagePlacement,embeddedOwnerPaintWindow,embeddedRasterOmission,hitsRaster,verifiedBlankAdvance,verifiedRightBlankFence,verifiedSourceFenceBlockers,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
-import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows,continuousGraphicStripAreas,graphicFragmentAreas,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
+import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
 import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
@@ -420,13 +420,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         observe?.('whole-image',index,0,0,canvas.width*canvas.height);
         const rows=await recognize(canvas);
         const first=imageTextCandidates(rows,settings);
-        let stripAreas=[],stripContext=null;
+        let stripAreas=[],stripContext=null,fragmentContext=null,legacyStripAreas=[],wholePageAppended=0;
         if(typeof __LITE__==='undefined'||!__LITE__){
           const stripEdition=await digest,reviewedStripGroups=publicCompositedSourceGroups.filter(g=>g.kind==='strip-all'&&g.edition===stripEdition&&g.page===index&&g.rotation===base.rotation);
           if(shouldStop())break;
           stripContext={regions:imageRegions,paintReceipts:geometry.paintReceipts,uprightNamed:geometry.uprightNamed,textRegions,width:canvas.width,height:canvas.height,rotation:base.rotation,inventory:geometry.inventory,reviewedGroups:reviewedStripGroups};
           stripAreas=continuousGraphicStripAreas(stripContext);
-          stripAreas.push(...graphicFragmentAreas(stripContext,stripAreas));
+          const fragmentAreas=graphicFragmentContextAreas(stripContext,stripAreas);
+          legacyStripAreas=[...stripAreas,...fragmentAreas.slice(0,8)];
+          fragmentContext=wholePageGraphicFragmentPlan(rows,fragmentAreas,stripContext,first.labels);
+          stripAreas.push(...fragmentContext.crops);
         }
         const stripCrops=stripAreas.filter(p=>!p.reviewedGeometry);
         const stripObservations=[];
@@ -457,7 +460,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }
             observe?.(plan.mode===7?'suspect-crop':'image-crop',index,i+1,crops.length,crop.width*crop.height);
             const projected=projectOcrRows(await recognize(crop,plan.mode),plan);
-            if((typeof __LITE__==='undefined'||!__LITE__)&&plan.readingOnly)stripObservations.push(...groupedGraphicOcrObservations(projected,plan,stripContext));
+            if((typeof __LITE__==='undefined'||!__LITE__)&&plan.readingOnly)stripObservations.push(...groupedGraphicOcrObservations(projected,plan,stripContext,fragmentContext?.priorityCrops.includes(plan)===true).map(label=>({label,priority:fragmentContext?.priorityCrops.includes(plan)===true})));
             else rows.push(...projected);completedCrops++;
           }
         }finally{crop.width=crop.height=0;}
@@ -499,10 +502,21 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           // A multi-strip observation is not a native owner or an automatic
           // translation authority. Retain only a distinct grouped observation.
           if(typeof __LITE__==='undefined'||!__LITE__){
-            for(let i=0;i<labels.length;i++)for(const plan of stripAreas){const held=heldGraphicStripSpan(labels[i],plan,stripContext);if(held){labels[i]=held;break;}}
-            for(const x of stripObservations){
-              const duplicates=labels.flatMap((q,i)=>q.rect&&q.text===x.text&&Math.min(q.rect.x+q.rect.w,x.rect.x+x.rect.w)>Math.max(q.rect.x,x.rect.x)&&Math.min(q.rect.y+q.rect.h,x.rect.y+x.rect.h)>Math.max(q.rect.y,x.rect.y)?[i]:[]);
+            for(let i=0;i<labels.length;i++)for(const plan of legacyStripAreas){const held=heldGraphicStripSpan(labels[i],plan,stripContext);if(held){labels[i]=held;break;}}
+            for(const {label:x,priority} of stripObservations){
+              const overlaps=q=>q.rect&&Math.min(q.rect.x+q.rect.w,x.rect.x+x.rect.w)>Math.max(q.rect.x,x.rect.x)&&Math.min(q.rect.y+q.rect.h,x.rect.y+x.rect.h)>Math.max(q.rect.y,x.rect.y);
+              // A newly prioritized crop cannot replace an existing
+              // independently recognized line or source owner.
+              if(priority&&labels.some(overlaps))continue;
+              const duplicates=labels.flatMap((q,i)=>overlaps(q)&&q.text===x.text?[i]:[]);
               if(!duplicates.length)labels.push(x);else{labels[duplicates[0]]=x;for(const i of duplicates.slice(1).reverse())labels.splice(i,1);}
+            }
+            // Reuse actual initial full-page OCR observations that the
+            // individual-raster classifier could not associate. Add only
+            // distinct reading-only uncertain rows; never downgrade a row.
+            if(fragmentContext)for(const token of fragmentContext.observations){
+              const x=takeWholePageGraphicFragmentObservation(token,stripContext,labels);
+              if(x){labels.push(x);wholePageAppended++;}
             }
           }
           // Reading-only: bind an exact known native line to the recognizer's
@@ -517,6 +531,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
           observe?.('ready',index);
           const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,quickDone:true,labels,uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)});
+          if(fragmentContext)sourceCoverage.fragmentGeometry={candidateGroups:fragmentContext.candidateGroups,candidateMembers:fragmentContext.candidateMembers,scheduledMembers:fragmentContext.scheduledMembers,heldGeometryMembers:fragmentContext.heldGeometryMembers,wholePageCandidates:fragmentContext.observations.length,wholePageAppended};
           await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length,sourceCoverage,sourceCoverageHeld:sourceCoverage.held});
         }
       }finally{canvas.width=canvas.height=0;page.cleanup();}

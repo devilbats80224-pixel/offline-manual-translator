@@ -35,3 +35,47 @@ test('grouped crop completion is not individual OCR, negative is not no-text, an
  const incomplete=sourceCoverageCensus(f.inventory,{...data,completed:0});assert.equal(incomplete.regions[0].state,'scan-incomplete');assert.equal(incomplete.regions[0].groupContextCropCompleted,false);
  const positive=sourceCoverageCensus(f.inventory,{...data,labels:[{rect:{x:12,y:21,w:32,h:6},readingOnly:true}]});assert.equal(positive.regions[0].state,'observed-unmapped');assert.equal(positive.regions[0].mapped,0);assert.equal(positive.held,1);
 });
+
+import {graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,imageTextCandidates} from '../src/ocr-coverage.mjs';
+test('same actual whole-page OCR row previously outside individual raster now becomes only a distinct grouped held observation',()=>{
+ const f=fixture(),raw=[row('CONTROL PANEL',12,21,32,6)];
+ assert.deepEqual(imageTextCandidates(raw,{imageRegions:f.regions,textRegions:f.textRegions}).labels,[]);
+ assert.equal(imageTextCandidates(raw,{imageRegions:f.regions,textRegions:f.textRegions}).rejected.outsideImage,1);
+ const areas=graphicFragmentContextAreas(f),p=wholePageGraphicFragmentPlan(raw,areas,f);
+ assert.equal(p.observations.length,1);assert.equal(p.crops.length,1);
+ const h=takeWholePageGraphicFragmentObservation(p.observations[0],f);
+ assert.equal(h.text,'CONTROL PANEL');assert.equal(h.sourceGroupedObservation,true);assert.equal(h.readingOnly,true);assert.equal(h.figure,undefined);assert.equal(h.box,undefined);
+ assert.ok(h.graphicMemberIDs.length>=2);
+ assert.equal(takeWholePageGraphicFragmentObservation(p.observations[0],f,[h]),null);
+ assert.equal(takeWholePageGraphicFragmentObservation({},f),null);
+ f.paintReceipts[0].bound=0;
+ assert.equal(takeWholePageGraphicFragmentObservation(p.observations[0],f),null);
+});
+test('whole-page grouped attribution denies low confidence, reference/value/native/foreign/ambiguous evidence and cannot replace old owners',()=>{
+ for(const bad of [row('CONTROL PANEL',12,21,32,6,84),row('FIG 2',12,21,32,6),row('CONTROL PANEL',0,21,32,6),row('CONTROL PANEL',12,21,4,6)]){
+  const f=fixture();assert.equal(wholePageGraphicFragmentPlan([bad],graphicFragmentContextAreas(f),f).observations.length,0);
+ }
+ const o=row('CONTROL PANEL',12,21,32,6),f=fixture(),areas=graphicFragmentContextAreas(f);
+ const existing={text:'CONTROL PANEL',rect:{x:12,y:21,w:32,h:6},box:[1,2,3,4],figure:[1,2,3,4]};
+ assert.equal(wholePageGraphicFragmentPlan([o],areas,f,[existing]).observations.length,0);
+ assert.equal(wholePageGraphicFragmentPlan([o,row('OTHER WORD',13,21,31,6)],areas,f).observations.length,0);
+ assert.equal(wholePageGraphicFragmentPlan([o,{...o,bbox:{...o.bbox}}],areas,f).observations.length,1);
+ const native=fixture();native.textRegions.push({x:12,y:21,w:32,h:6});
+ assert.equal(wholePageGraphicFragmentPlan([o],graphicFragmentContextAreas(native),native).observations.length,0);
+ const foreign=fixture();foreign.regions.push({x:12,y:20,w:40,h:30,ownerFigure:[12,80,52,110]});foreign.paintReceipts.push({operatorIndex:999,expected:1,bound:1,malformed:false});
+ assert.equal(wholePageGraphicFragmentPlan([o],graphicFragmentContextAreas(foreign),foreign).observations.length,0);
+ let reads=0;const forged={...o};Object.defineProperty(forged,'bbox',{get(){reads++;return o.bbox;}});
+ assert.equal(wholePageGraphicFragmentPlan([forged],areas,f).observations.length,0);assert.equal(reads,0);
+});
+test('geometry-only remainder stays held; observed remainder can take at most two of the existing eight crop slots',()=>{
+ const f=fixture(),base=f.regions.slice(0,10);
+ f.regions=Array.from({length:12},(_,group)=>base.map((r,i)=>({...r,y:20+group*16,ownerFigure:[r.x,100+group*16,r.x+r.w,109+group*16]}))).flat();
+ f.paintReceipts=f.regions.map((r,i)=>({operatorIndex:100+i,expected:1,bound:1,malformed:false}));f.height=240;
+ const areas=graphicFragmentContextAreas(f),old=graphicFragmentAreas(f);
+ assert.equal(areas.length,12);assert.equal(old.length,8);
+ const no=wholePageGraphicFragmentPlan([],areas,f);assert.equal(no.crops.length,8);assert.equal(no.candidateMembers,120);assert.equal(no.heldGeometryMembers,40);assert.equal(no.observations.length,0);
+ const rows=[8,9,10].map(k=>row('CONTROL PANEL',12,21+k*16,32,6)),q=wholePageGraphicFragmentPlan(rows,areas,f);
+ assert.equal(q.observations.length,3);assert.equal(q.crops.length,8);assert.equal(q.priorityCrops.length,2);assert.deepEqual(q.priorityCrops,areas.slice(8,10));
+ assert.equal(q.heldGeometryMembers,40);assert.equal(q.scheduledMembers,80);
+ assert.equal(wholePageGraphicFragmentPlan(new Array(1501).fill(null),areas,f).crops.length,8,'invalid observation cannot erase ordinary geometry scan');
+});

@@ -199,7 +199,7 @@ export function continuousGraphicStripAreas(context={}){
 // is a page-local scan planning problem, not evidence of a single image owner.
 // Candidate groups use exact original operator+ordinal membership. No member
 // disappears merely because it is tiny or coincident with another member.
-export function graphicFragmentAreas(context={},existing=[]){
+export function graphicFragmentContextAreas(context={},existing=[]){
  const roots=['regions','paintReceipts','uprightNamed','textRegions','width','height','rotation','inventory','reviewedGroups'];
  if(!context||typeof context!=='object'||roots.some(k=>Object.hasOwn(context,k)&&!Object.hasOwn(Object.getOwnPropertyDescriptor(context,k),'value'))||!stripDense(existing))return [];
  const [regions,paintReceipts,uprightNamed,textRegions,width,height,rotation,inventory,reviewedGroups]=roots.map(k=>stripData(context,k));
@@ -243,7 +243,12 @@ export function graphicFragmentAreas(context={},existing=[]){
  }
  // Highest physical coverage first. Unscheduled groups remain explicitly
  // unknown; this is an additional bounded pass, not unlimited OCR.
- return out.sort((a,b)=>b.members.length-a.members.length||a.y-b.y||a.x-b.x).slice(0,8);
+ return out.sort((a,b)=>b.members.length-a.members.length||a.y-b.y||a.x-b.x).slice(0,100);
+}
+// Keep the existing bounded scan API. Geometry observations outside this
+// budget are not evidence of a completed crop or an absent source label.
+export function graphicFragmentAreas(context={},existing=[]){
+ return graphicFragmentContextAreas(context,existing).slice(0,8);
 }
 // Accept a grouped OCR observation only from its own actual completed crop,
 // within the full contiguous area and crossing distinct original members.
@@ -267,11 +272,79 @@ export function heldGraphicStripSpan(label,plan,context={}){
   return {text,kind,confidence,rect:{x:r.x,y:r.y,w:r.w,h:r.h},readingOnly:true,sourceGroupedObservation:true,graphicMemberIDs:members.map(m=>[m.operatorIndex,m.ordinal])};
  }catch{return null;}
 }
-export function groupedGraphicOcrObservations(rows,plan,context={}){
+export function groupedGraphicOcrObservations(rows,plan,context={},exclusive=false){
  const proof=stripAreaProofs.get(plan),textRegions=stripData(context,'textRegions');
  if(!currentStripSource(proof,context)||plan.reviewedGeometry)return [];
  const found=imageTextCandidates(rows,{imageRegions:[plan.groupBox],textRegions,minConfidence:85});
- return found.labels.filter(q=>q.kind==='label'&&!q.readingOnly).map(q=>heldGraphicStripSpan(q,plan,context)).filter(Boolean);
+ return found.labels.filter(q=>q.kind==='label'&&!q.readingOnly).map(q=>heldGraphicStripSpan(q,plan,context)).filter(q=>q&&(!exclusive||!foreignFragmentOverlap(q.rect,plan,context)));
+}
+// The normal whole-page classifier requires ONE individual raster to
+// cover most of a line. Fragmented text can fail that check even when the
+// recognizer actually observed it. Reuse those same returned OCR rows
+// against a unique exact physical group; never reclassify an existing
+// individual owner, and never infer a source label from geometry alone.
+const wholeFragmentObservations=new WeakMap();
+const contains=(a,b)=>b.x>=a.x&&b.y>=a.y&&b.x+b.w<=a.x+a.w&&b.y+b.h<=a.y+a.h;
+function foreignFragmentOverlap(rect,plan,context){
+ const members=new Set(plan.members.map(m=>m.index));
+ return stripData(context,'regions').some((r,i)=>!members.has(i)&&overlap(rect,r)>1e-5);
+}
+const existingHit=(rect,labels)=>labels.some(q=>{
+ const r=stripData(q,'rect');if(!r)return false;
+ const detached=Object.fromEntries(['x','y','w','h'].map(k=>[k,stripData(r,k)]));
+ return valid(detached)&&overlap(rect,detached)>1e-5;
+});
+export function wholePageGraphicFragmentPlan(rows,areas,context,existingLabels=[]){
+ const empty=()=>({crops:[],priorityCrops:[],observations:[],candidateGroups:0,candidateMembers:0,scheduledMembers:0,heldGeometryMembers:0});
+ let fallback=null,proof=null;
+ try{
+  if(!stripDense(areas)||areas.length>100)return empty();
+  if(!areas.length)return empty();
+  proof=stripAreaProofs.get(areas[0]);
+  if(!proof?.fragment||!currentStripSource(proof,context)||new Set(areas).size!==areas.length||areas.some(p=>{const q=stripAreaProofs.get(p);return !q?.fragment||q.seal!==proof.seal||q.context!==context;}))return empty();
+  const memberCount=plans=>plans.reduce((n,p)=>n+p.members.length,0),candidateMembers=memberCount(areas),prior=areas.slice(0,8);
+  fallback={crops:prior,priorityCrops:[],observations:[],candidateGroups:areas.length,candidateMembers,scheduledMembers:memberCount(prior),heldGeometryMembers:candidateMembers-memberCount(prior)};
+  if(!stripDense(rows)||rows.length>1500||!stripDense(existingLabels))return fallback;
+  const candidates=[];
+  for(const row of rows){
+   const text=stripData(row,'text'),confidence=stripData(row,'confidence'),box=stripData(row,'bbox');
+   const coords=['x0','y0','x1','y1'].map(k=>stripData(box,k));
+   if(typeof text!=='string'||text.length>4096||!Number.isFinite(confidence)||confidence<85||confidence>100||!coords.every(Number.isFinite))continue;
+   const clean={text,confidence,bbox:{x0:coords[0],y0:coords[1],x1:coords[2],y1:coords[3]}},r=rowRect(clean.bbox);
+   if(!valid(r)||existingHit(r,existingLabels))continue;
+   const owners=areas.filter(p=>contains(p.groupBox,r));
+   if(owners.length!==1||foreignFragmentOverlap(r,owners[0],context))continue;
+   const plan=owners[0],found=groupedGraphicOcrObservations([clean],plan,context);
+   for(const label of found){
+    if(existingHit(label.rect,existingLabels)||foreignFragmentOverlap(label.rect,plan,context))continue;
+    if(candidates.some(q=>q.plan===plan&&q.label.text===label.text&&['x','y','w','h'].every(k=>q.label.rect[k]===label.rect[k])))continue;
+    candidates.push({plan,label});
+   }
+  }
+  // Overlapping incompatible recognizer lines are not unique observations.
+  const unique=candidates.filter((q,i)=>!candidates.some((p,j)=>i!==j&&overlap(p.label.rect,q.label.rect)>1e-5));
+  const observations=unique.map(({plan,label})=>{
+   const token=Object.freeze({});
+   wholeFragmentObservations.set(token,{plan,context,label:Object.freeze({...label,rect:Object.freeze({...label.rect}),graphicMemberIDs:Object.freeze(label.graphicMemberIDs.map(x=>Object.freeze(x.slice())))})});
+   return token;
+  });
+  // Use, rather than expand, the original eight-crop budget. At most two
+  // independently observed remaining fragment groups take the last slots;
+  // the unscheduled geometric groups remain held.
+  const observed=new Set(unique.map(q=>q.plan)),remaining=areas.slice(8).filter(p=>observed.has(p)).slice(0,2);
+  const crops=prior.slice(0,8-remaining.length).concat(remaining);
+  const scheduledMembers=memberCount(crops);
+  return {crops,priorityCrops:remaining,observations,candidateGroups:areas.length,candidateMembers,scheduledMembers,heldGeometryMembers:candidateMembers-scheduledMembers};
+ }catch{return fallback&&currentStripSource(proof,context)?fallback:empty();}
+}
+export function takeWholePageGraphicFragmentObservation(token,context,existingLabels=[]){
+ try{
+  const q=wholeFragmentObservations.get(token);
+  if(!q||q.context!==context||!stripDense(existingLabels)||existingHit(q.label.rect,existingLabels))return null;
+  const {text,confidence,kind,rect}=q.label;
+  const result=heldGraphicStripSpan({text,confidence,kind,rect},q.plan,context);
+  return result&&!foreignFragmentOverlap(result.rect,q.plan,context)&&JSON.stringify(result.graphicMemberIDs)===JSON.stringify(q.label.graphicMemberIDs)?result:null;
+ }catch{return null;}
 }
 const sameAnchor=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>v===b[i]);
 
