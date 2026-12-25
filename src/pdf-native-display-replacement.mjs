@@ -1,6 +1,7 @@
 import {disjointFitWireRequest,disjointFitWireProof} from './pdf-native-disjoint-fit-wire.mjs';
 import {exactMixedCarrierReadback,mixedCarrierLineReceipt} from './pdf-native-mixed-member-fit.mjs';
-import {prepareAtomicPrimaryNativeSource,atomicPrimaryNativeSourceCurrent} from './pdf-native-primary-group-source.mjs';
+import {prepareAtomicPrimaryNativeSource,atomicPrimaryNativeSourceCurrent,prepareAtomicPrimaryNativeSourceVisibility,atomicPrimaryNativeSourceVisibilityCurrent} from './pdf-native-primary-group-source.mjs';
+import {proveAtomicDefaultSourceRemoval} from './pdf-native-atomic-removal-proof.mjs';
 import {paintAtomicPrimaryMixedCandidate,verifyMixedCarrierOccurrenceReadback,measureAtomicPrimaryMemberLines} from './pdf-native-mixed-primary-carrier.mjs';
 import {sameAtomicPrimaryResourceSubset,sameAtomicPrimaryNonselectedPages} from './pdf-native-resource-witness.mjs';
 import {samePreservedRasterOriginalSubset} from './pdf-preserved-raster-resource-closure.mjs';
@@ -1113,9 +1114,8 @@ export async function verifyAtomicPrimaryNativeHostCandidate({source,sourceSha,r
   if(!live()||!ordinaryCandidate)return hold('host-candidate-render-held');
   if([ordinaryOriginal,ordinaryClean,ordinaryCandidate].some(r=>r.rotation!==0||r.pages!==ordinaryOriginal.pages||!same(r.view,request.view)))return hold('host-candidate-geometry-held');
   const comparison=ordinaryOriginal.renders.map((r,i)=>({scale:[1,1.5][i],defaultOmission:atomicPrimaryDeltaEvidence(r,ordinaryClean.renders[i],receipt.scopes),defaultCandidate:atomicPrimaryDeltaEvidence(r,ordinaryCandidate.renders[i],receipt.scopes)}));
-  // No more ordinary omitted pixels are needed after the bounded counts;
-  // retain only its independent native transcript.
-  ordinaryClean.renders.length=0;
+  // Keep the independent ordinary omitted pixels only for a potential
+  // tightly source-bound visibility comparison after both outline scales.
   try{onRasterEvidence?.(comparison);}catch{}if(!live())return hold('host-final-custody-held');
   // Independently render controlled source glyph outlines on this host;
   // never borrow the private worker's pixels. Same exact original/omission
@@ -1131,10 +1131,36 @@ export async function verifyAtomicPrimaryNativeHostCandidate({source,sourceSha,r
   const additions=[];let cursor=0;for(const item of final.items){if(cursor<clean.items.length&&same(item,clean.items[cursor]))cursor++;else additions.push(item);}
   if(cursor!==clean.items.length||additions.length!==lines.length)return hold('host-native-transcript-held');
   if(additions.some((item,i)=>!exactMixedCarrierReadback(item,lines[i])))return hold('host-native-carrier-held');
+  let needsVisibility=false;
   for(const [i,a] of before.renders.entries()){const scale=i===0?'one':'one-five';
    stage('host-pixels-'+scale);
    const proved=proveAtomicPrimaryHostRenderScale({outlineOriginal:a,outlineClean:clean.renders[i],outlineCandidate:final.renders[i],defaultOriginal:ordinaryOriginal.renders[i],defaultCandidate:ordinaryCandidate.renders[i],scopes:receipt.scopes});
-   if(proved!=='pass')return hold('host-'+proved+'-pixels-'+scale+'-held');
+   if(proved==='default-final'||proved==='default-ink')needsVisibility=true;
+   else if(proved!=='pass')return hold('host-'+proved+'-pixels-'+scale+'-held');
+  }
+  if(needsVisibility){
+   // Controlled outline proof passed both scales. Independently reopen
+   // exact one-use source visibility variants in the actual default mode.
+   stage('host-source-visibility');if(!Array.isArray(plan.protectedSource))return hold('host-source-visibility-held');
+   const visibility=await prepareAtomicPrimaryNativeSourceVisibility(plan,{open,OPS,signal,current:live});
+   const visibilityLive=()=>live()&&atomicPrimaryNativeSourceVisibilityCurrent(plan,visibility);
+   if(!visibilityLive())return hold('host-source-visibility-held');
+   before.renders.length=clean.renders.length=final.renders.length=0;
+   const isolated=[];
+   for(const variant of visibility.variants){
+    if(!visibilityLive())return hold('host-source-visibility-held');
+    const r=await readPage(open,variant.bytes,request.pageNumber,createCanvas,signal);
+    if(!visibilityLive()||!r||r.rotation!==0||r.pages!==ordinaryOriginal.pages||!same(r.view,request.view)||!same(r.nativeItems,ordinaryOriginal.nativeItems))return hold('host-source-visibility-held');
+    isolated.push(r);
+   }
+   for(const [i,r] of ordinaryOriginal.renders.entries()){
+    const scale=i===0?'one':'one-five';stage('host-source-removal-'+scale);
+    const evidence=proveAtomicDefaultSourceRemoval({original:r,clean:ordinaryClean.renders[i],candidate:ordinaryCandidate.renders[i],isolated:isolated.map(v=>v.renders[i]),scopes:receipt.scopes,protectedSource:plan.protectedSource,allowFringe:i===0});
+    if(!evidence||!visibilityLive())return hold('host-source-removal-'+scale+'-held');
+    comparison[i].sourceRemoval=evidence;
+   }
+   if(!visibilityLive())return hold('host-source-visibility-held');
+   try{onRasterEvidence?.(comparison);}catch{}if(!visibilityLive())return hold('host-source-visibility-held');
   }
   if(!live()||await hash(candidate)!==receipt.finalSha||!live())return hold('host-final-custody-held');
   stage('host-proved');return live();

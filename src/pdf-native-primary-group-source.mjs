@@ -2,6 +2,7 @@
 // can own several native units/lines; never assign a joined translation to a
 // guessed constituent. This adapter returns source-only omission/style inputs,
 // not an authenticated worker receipt, canvas paint or Save authority.
+import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument,readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-reading.mjs';
@@ -100,9 +101,10 @@ export async function prepareAtomicPrimaryNativeSource({source,sourceSha,request
    const style=projectedStyle(m.row,omitted.binding.sourceStyles.slice(m.start,m.end),m.items.indices.map(n=>raw.items[n].str));if(!style)return null;
    mapped.push({rowIndex:m.row.rowIndex,sourceSHA:m.canonical.sourceSHA,targetSHA:m.canonical.targetSHA,target:m.row.localized,scopes:m.scopes,placements:m.row.boxes.map(b=>({x:b.x,y:b.y,size:b.h})),...style});
   }
+  const protectedSource=atomicSourceProtectedGeometry(raw,new Set(ownerItems),await p.getOperatorList(),p.view,OPS);
   if(!current())return null;
   await task.destroy();task=null;if(!current())return null;
-  const plan=freezeData({omitted,members:mapped,sourceOnly:true,paintAuthority:false,visualAccepted:false});sourcePlans.set(plan,{current,bytes:omitted.bytes.slice(),valid:true});return plan;
+  const plan=freezeData({omitted,members:mapped,protectedSource,sourceOnly:true,paintAuthority:false,visualAccepted:false});sourcePlans.set(plan,{current,bytes:omitted.bytes.slice(),valid:true});return plan;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
 

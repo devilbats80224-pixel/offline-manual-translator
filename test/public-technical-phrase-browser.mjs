@@ -786,7 +786,7 @@ async function verifyAtomicPreview(ui){
  }
  let actualDiagnostic;try{actualDiagnostic=JSON.parse(dims.diag??'null');}catch{}
  const rasterEvidence=atomicPrimaryHostRasterEvidence(actualDiagnostic?.rasterEvidence);
- need(actualDiagnostic?.hostStage==='host-proved'&&rasterEvidence?.length===2&&rasterEvidence.every(r=>r.defaultCandidate.state==='pass'&&r.defaultCandidate.outside===0&&r.defaultCandidate.shared===0),'atomic independent actual ordinary renderer exterior evidence');
+ need(actualDiagnostic?.hostStage==='host-proved'&&rasterEvidence?.length===2&&rasterEvidence.every((r,i)=>r.defaultCandidate.shared===0&&(r.defaultCandidate.state==='pass'&&r.defaultCandidate.outside===0||r.sourceRemoval?.unexplainedExterior===0&&r.defaultCandidate.outside===r.sourceRemoval.fringe.reduce((a,b)=>a+b,0)&&(i===0||r.defaultCandidate.outside===0))),'atomic independent actual ordinary renderer exterior evidence');
  console.log(JSON.stringify({stage:'atomic-primary-dual-renderer',lane,hostStage:'host-proved',rasterEvidence}));
  const boxes=plan.omitted.binding.scopes.map(q=>exactPreviewPdfPixels(q,viewport,dims.width,dims.height));need(boxes.every(Boolean),'atomic exact scope viewport');
  const halos=atomicScopeHalos(boxes,dims.width,dims.height),pixels=await ui.evaluate(previewRasterChanges,{boxes:[...boxes,...halos],width:dims.width,height:dims.height,page:7,compactStart:3+halos.length});

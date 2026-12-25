@@ -114,6 +114,7 @@ export async function verifyAtomicPrimaryNativeSource({args,entry}){
  assert.equal(plan.paintAuthority,false);assert.equal(plan.visualAccepted,false);assert.equal(plan.sourceOnly,true);assert.equal(H(source),sourceSha);
  assert.deepEqual(plan.omitted.binding.soleOverprintModeResourceClosure,{digest:'eab1dec4551afc01e6ee9cea4e187fa3d8112b3decabd07319965909b23b7a83',refs:18,bytes:17535});
  assert.deepEqual(plan.omitted.binding.sourceStyles.map(g=>g.map(r=>r.operatorIndex)),[[170,172,175,178,181],[186,189,192,195],[200,202]]);
+ assert.ok(Array.isArray(plan.protectedSource)&&plan.protectedSource.length>0&&plan.protectedSource.every(q=>q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3]),'independent original native/vector protection geometry');
  assert.equal(plan.omitted.binding.operators,11);assert.equal(H(plan.omitted.bytes),plan.omitted.binding.sha);
  assert.deepEqual(plan.members.map(m=>[m.rowIndex,m.sourceSHA,m.targetSHA,m.scopes.length]),entry.primaryGroups[0].rows.map((r,i)=>[r.index,r.sourceSHA,r.targetSHA,i+1]));
  assert.deepEqual(plan.members.map(m=>m.spans.map(s=>[s.start,s.end,s.sourceSHA.slice(0,8)])),[[[22,31,'35f9896e'],[40,47,'d440eff3']],[[13,37,'61f32a51'],[56,62,'4ac709aa']]]);

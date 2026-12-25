@@ -47,3 +47,45 @@ test('actual application retains normal window Preview and final Save proof gate
  assert.match(runner,/for\(const dpi of \[144,216\]\)/u);assert.match(runner,/atomic independent saved protected exterior halo/u);
  assert.match(wf,/native-atomic-primary-ordinary, native-atomic-primary-sop/u);
 });
+
+import {proveAtomicDefaultSourceRemoval} from '../src/pdf-native-atomic-removal-proof.mjs';
+function visibilityFixture(){
+ const f=fixtures(),a=f.defaultOriginal,b=f.defaultClean,c=f.defaultCandidate;
+ // Source authored black but normal rasterization yields chromatic subpixel
+ // antialiasing. The isolated visibility omission independently removes it.
+ ink(a,2,2,2,2,[20,40,60]);ink(a,0,3,1,2,[30,80,110]);ink(a,16,3,1,1,[20,80,100]);
+ const isolated=[copy(a),copy(a)];ink(isolated[0],2,2,4,5,[255,255,255]);ink(isolated[0],0,3,1,2,[255,255,255]);ink(isolated[1],18,2,4,5,[255,255,255]);ink(isolated[1],16,3,1,1,[255,255,255]);
+ return {f,args:{original:a,clean:b,candidate:c,isolated,scopes,protectedSource:[],allowFringe:true}};
+}
+test('exact selected source-only left fringe and chromatic source removal are independently bound, not target paint',()=>{
+ const {f,args}=visibilityFixture();
+ assert.equal(proveAtomicPrimaryHostRenderScale(f),'default-final');
+ assert.deepEqual(proveAtomicDefaultSourceRemoval(args),{fringe:[2,1],sourceChroma:7,unexplainedExterior:0});
+});
+test('source removal never admits unexplained, foreign, protected, alpha or colored candidate pixels',()=>{
+ const cases=[
+  a=>ink(a.isolated[0],0,3,1,1,[10,20,30]),
+  a=>ink(a.isolated[1],0,3,1,1,[255,255,255]),
+  a=>ink(a.isolated[0],31,15,1,1),
+  a=>ink(a.candidate,0,3,1,1),
+  a=>ink(a.candidate,31,15,1,1),
+  a=>{a.protectedSource=[[0,3,1,5]];},
+  a=>{a.allowFringe=false;},
+  a=>{a.original.pixels[(3*32)*4+3]=254;},
+  a=>ink(a.clean,2,2,1,1,[255,250,255]),
+  a=>ink(a.clean,2,2,1,1,[230,230,230]),
+  a=>ink(a.candidate,7,7,1,1,[0,40,0]),
+  a=>{a.isolated[0].point=(x,y)=>[x+1,y];},
+  a=>{a.candidate=copy(a.clean);},
+  a=>{a.isolated[0]=copy(a.original);},
+  a=>{ink(a.original,15,3,1,1);ink(a.isolated[1],15,3,1,1,[255,255,255]);},
+ ];
+ for(const mutate of cases){const {args}=visibilityFixture();mutate(args);assert.equal(proveAtomicDefaultSourceRemoval(args),null);}
+});
+test('source-only fringe typed diagnostic must conserve exact exterior and cannot authorize target paint',()=>{
+ const {args}=visibilityFixture(),e=proveAtomicDefaultSourceRemoval(args);
+ const d={scale:1,defaultOmission:atomicPrimaryDeltaEvidence(args.original,args.clean,scopes),defaultCandidate:atomicPrimaryDeltaEvidence(args.original,args.candidate,scopes),sourceRemoval:e};
+ const f=fixtures(),second={scale:1.5,defaultOmission:atomicPrimaryDeltaEvidence(f.defaultOriginal,f.defaultClean,scopes),defaultCandidate:atomicPrimaryDeltaEvidence(f.defaultOriginal,f.defaultCandidate,scopes)};
+ assert.deepEqual(atomicPrimaryHostRasterEvidence([d,second]),[d,second]);
+ for(const mutate of [x=>x[0].sourceRemoval.fringe[0]++,x=>x[0].sourceRemoval.unexplainedExterior=1,x=>x[0].sourceRemoval.sourceChroma=2_000_000,x=>x[0].sourceRemoval.raw='no',x=>x[0].sourceRemoval.fringe.pop()]){const v=structuredClone([d,second]);mutate(v);assert.equal(atomicPrimaryHostRasterEvidence(v),null);}
+});
