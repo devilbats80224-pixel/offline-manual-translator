@@ -279,3 +279,34 @@ test('all-scale comparison uses a larger exact readback only from idle shared bu
  }
  }
 });
+
+test('full native proof initializes readback-friendly canvas context before first PDF.js render, every independent plane',async()=>{
+ for(const mode of ['ownership','final'])for(const bad of [undefined,mode==='ownership'?'owned-outside':'final-inside']){
+  const s=setup({mode,bad}),planes=s.planes,first=[],contexts=new WeakMap(),created=[];
+  const createCanvas=(w,h)=>{
+   const canvas=s.createCanvas(w,h),raw=canvas.getContext;
+   created.push(canvas);
+   canvas.getContext=function(kind,options){
+    let ctx=contexts.get(canvas);
+    if(!ctx){first.push({kind,options,canvas});ctx=raw.call(canvas);contexts.set(canvas,ctx);}
+    return ctx;
+   };
+   return canvas;
+  };
+  for(const p of planes){
+   const oldRender=p.page.render;
+   p.page.render=function(args){
+    // PDF.js obtains its own 2D context with default options. If it is
+    // first, later willReadFrequently is ignored by the browser.
+    args.canvas.getContext('2d');
+    return oldRender.call(this,args);
+   };
+  }
+  const cap=await captureNativeTransitiveScale({...s,createCanvas,width,height,group});
+  assert.equal(Boolean(cap),!bad);
+  assert.equal(first.length,created.length);
+  assert.ok(first.every(x=>x.kind==='2d'&&x.options?.willReadFrequently===true),'first context creation, not late getContext, must opt in');
+  assert.equal(s.metrics().peak,1);assert.equal(s.metrics().live,0);
+  cap?.close();
+ }
+});
