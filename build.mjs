@@ -70,7 +70,7 @@ const ocrAssets={
 // Identity follows extraction, translation and OCR semantics, not the
 // compiled application, CSS, launch/recovery or PDF preview/paint code.
 const semanticFiles=[
- 'read','core','reviewed-pair-index','reviewed-pair-app-bridge','reviewed-pair-bundled','reviewed-pair-role-reproof','domain-candidate-admission','domain-source-sense','native-page-text','glossary','etch-equipment-terms','approved-consumable-brands','translation-quality','translation-memory','automatic-translation-memory','private-reviewed-source-association','private-contextual-reviewed-batch','sop-contextual-session','chamber-context',
+ 'read','core','reviewed-pair-index','reviewed-pair-app-bridge','reviewed-pair-bundled','reviewed-pair-bulk-source-pins','reviewed-pair-role-reproof','domain-candidate-admission','domain-source-sense','native-page-text','glossary','etch-equipment-terms','approved-consumable-brands','translation-quality','translation-memory','automatic-translation-memory','private-reviewed-source-association','private-contextual-reviewed-batch','sop-contextual-session','chamber-context',
  'private-reviewed-raster-association','pdf-image-bounds','rotated-raster-ocr-frame','rotated-raster-glyph-mask',
  'scan-step-height-recovery','contextual-data-retry','wafer-cassette-transfer-role','visual-inspection-wipe-order','wipe-action-roles','verified-equipment-lexical-labels','alignment-mark-location-role','scoped-lexical-resolution','consumable-role-equivalence',
  'cleaning-context','contextual-terms','document-consumables','document-profile',

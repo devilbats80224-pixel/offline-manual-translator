@@ -62,7 +62,7 @@ test('hash-only structural Step label is exact, not a free-form action or univer
  const {bundledReviewedPairSourcePins,bundledReviewedPairIndex,bundledReviewedPairRoleProof}=await import('../src/reviewed-pair-bundled.mjs');
  const {reproveContextBatchRelation}=await import('../src/reviewed-pair-app-bridge.mjs');
  const pins=bundledReviewedPairSourcePins(),index=await bundledReviewedPairIndex();
- assert.equal(pins.length,1160);assert.equal(index.records,1160);assert.ok(pins.every(r=>r.target===null));
+ assert.equal(pins.length,1462);assert.equal(index.records,1462);assert.ok(pins.every(r=>r.target===null));
  assert.equal(pins.filter(r=>r.state==='source-only').length,7);
  assert.equal(pins.filter(r=>r.state==='structural-role-verified').length,575);
  const heading='Step 1:',record=pins.find(r=>r.role==='printed-step-heading'&&r.sourceSHA===H(heading));assert.ok(record);
@@ -84,7 +84,7 @@ test('new named header and closed label roles hold foreign model, continuation, 
  const {bundledReviewedPairIndex,bundledReviewedPairSourcePins}=await import('../src/reviewed-pair-bundled.mjs');
  const {reproveContextBatchRelation}=await import('../src/reviewed-pair-app-bridge.mjs');
  const pins=bundledReviewedPairSourcePins(),ix=await bundledReviewedPairIndex();
- assert.equal(ix.records,1160);assert.equal(pins.filter(r=>r.state==='named-header-verified').length,72);assert.equal(pins.filter(r=>r.state==='typed-label-verified').length,139);
+ assert.equal(ix.records,1462);assert.equal(pins.filter(r=>r.state==='named-header-verified').length,72);assert.equal(pins.filter(r=>r.state==='typed-label-verified').length,139);
  const heading='LAM 9600 METAL ETCH PM PROCEDURE (CONT’D)',role='named-maintenance-procedure-header';
  assert.equal(exactReviewedNamedHeader(heading,'LAM 9600 金屬蝕刻保養程序（續）',role),true);
  for(const wrong of ['LAM 9601 金屬蝕刻保養程序（續）','LAM 9600 金屬蝕刻保養程序'])assert.equal(exactReviewedNamedHeader(heading,wrong,role),false);
