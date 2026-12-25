@@ -211,10 +211,11 @@ export async function verifyScopedSaveAfterPaint({original,candidate,output,page
 
 // Independently validate the visible direct compare surfaces, then keep an
 // immutable scoped witness for any subsequent generic paint on that frame.
-export function scopedDirectCanvasWitness(before,after,scopes,viewport){
- if(!before||!after||before.width!==after.width||before.height!==after.height||!Array.isArray(scopes)||!scopes.length)return null;
+export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason){
+ const held=reason=>{try{onReason?.(reason);}catch{}return null;};
+ if(!before||!after||before.width!==after.width||before.height!==after.height||!Array.isArray(scopes)||!scopes.length)return held('direct-witness-shape');
  const w=before.width,h=before.height;
- if(!w||!h||w*h>2_000_000)return null;
+ if(!w||!h||w*h>2_000_000)return held('direct-witness-shape');
  try{
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
   const source=read(before),candidate=read(after);
@@ -222,18 +223,18 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport){
    const [x,y]=viewport.convertToViewportPoint(scope[0],scope[3]),[X,Y]=viewport.convertToViewportPoint(scope[2],scope[1]);
    return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];
   });
-  if(ranges.some(([a,b,c,d])=>a<0||b<0||c>w||d>h||a>=c||b>=d))return null;
+  if(ranges.some(([a,b,c,d])=>a<0||b<0||c>w||d>h||a>=c||b>=d))return held('direct-witness-geometry');
   const counts=ranges.map(()=>0),owned=new Uint8Array(w*h);
   const different=(a,b,i)=>a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3];
   for(let offset=0;offset<owned.length;offset++){
    if(!different(source,candidate,offset*4))continue;
    const x=offset%w,y=Math.floor(offset/w);
    const owners=ranges.flatMap(([l,t,r,b],i)=>x>=l&&x<r&&y>=t&&y<b?[i]:[]);
-   if(!owners.length)return null;
+   if(!owners.length)return held('direct-witness-foreign-exterior');
    for(const owner of owners)counts[owner]++;
    owned[offset]=1;
   }
-  if(counts.some(n=>n<20))return null;
+  if(counts.some(n=>n<20))return held('direct-witness-row-ink');
   return {ranges,check(){
    const final=read(after);
    for(const [l,t,r,b] of ranges)for(let y=t;y<b;y++)for(let x=l;x<r;x++){
@@ -246,5 +247,5 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport){
    }
    return true;
   }};
- }catch{return null;}
+ }catch{return held('direct-witness-readback');}
 }

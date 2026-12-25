@@ -2,6 +2,7 @@ import {prepareContextBatchPage,contextBatchDraft} from './reviewed-pair-app-bri
 import {bundledReviewedPairIndex} from './reviewed-pair-bundled.mjs';
 import {captureDocumentRenderGeneration,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,effectiveFigureInput,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
 import {publicTrailingUrlDiagnostic} from './public-trailing-url-host-intent.mjs';
+import {fo13NativeEdition,publicFo13Diagnostic} from './public-fo13-native-binding.mjs';
 import {hasReviewedNativeOcrPage,readOriginalNativeOcrReading,replaceFreshNativeOcrSection} from './reviewed-native-ocr-reading.mjs';
 import {verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
@@ -1592,6 +1593,8 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     stage.dataset.renderPath=j.reviewedAtlas?'reviewed-atlas':pdf.direct?'direct':'pdf';
     const urlDiagnostic=publicTrailingUrlDiagnostic(pdf.layout?.find(r=>r.kind==='native-url-boundary'&&r.page===p));
     if(urlDiagnostic)stage.dataset.urlProof=JSON.stringify(urlDiagnostic);else delete stage.dataset.urlProof;
+    const fo13Diagnostic=j.doc.fileDigest===fo13NativeEdition?publicFo13Diagnostic(pdf.layout?.find(r=>r.kind==='native-fo13-boundary'&&r.page===p)):null;
+    if(fo13Diagnostic)stage.dataset.fo13Proof=JSON.stringify(fo13Diagnostic);else delete stage.dataset.fo13Proof;
     const contextualProof=contextualNativeSummary(j,p,pdf);if(contextualProof){stage.dataset.contextualExpected=String(contextualProof.expected);stage.dataset.contextualVerified=String(contextualProof.verified);}else{delete stage.dataset.contextualExpected;delete stage.dataset.contextualVerified;}
     if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     delete stage.dataset.updating;

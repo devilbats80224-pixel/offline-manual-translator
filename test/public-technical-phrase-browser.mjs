@@ -1,4 +1,4 @@
-import {fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13TargetParts,fo13RasterBounds,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4RasterBounds} from '../src/public-fo13-native-binding.mjs';
+import {fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13TargetParts,fo13RasterBounds,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4RasterBounds,publicFo13Diagnostic} from '../src/public-fo13-native-binding.mjs';
 import {prepareSourceBoundPageOmission} from '../src/pdf-native-scoped-omission.mjs';
 import {publicTrailingUrlRows,publicTrailingUrlDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
 import {readTrailingUrlNativeSourcePlan} from '../src/native-trailing-url-omission.mjs';
@@ -302,7 +302,13 @@ async function verifyPreview(view){
   if(pixels?.length!==boxes.length){firstVisualFailure={case:'preview-plate-dimensions',page,width,height};throw Error('actual preview plate dimensions');}
   const changed=pixels.slice(0,native.length).filter(n=>n.changed>=20&&n.removed>=8&&n.added>=8).length;previewRowsChanged+=changed;
   if(isTelComposite&&page===1)telCompositePreview=changed;
-  if(changed!==native.length){firstVisualFailure={case:'native-preview-pixels',page,expected:native.length,actual:changed};throw Error('original-position preview pixels unchanged');}
+  if(changed!==native.length){
+   firstVisualFailure={case:'native-preview-pixels',page,expected:native.length,actual:changed};
+   if(isFo13){
+    firstVisualFailure.fo13Diagnostic=null;
+    try{const raw=await view.locator('#pdf-compare-stage').getAttribute('data-fo13-proof',{timeout:250});if(raw)firstVisualFailure.fo13Diagnostic=publicFo13Diagnostic(JSON.parse(raw));}catch{}
+   }
+   throw Error('original-position preview pixels unchanged');}
   const protectedResults=pixels.slice(native.length,native.length+protectedRegions.length),preserved=protectedResults.filter(n=>n.exactChanged===0).length;
   if(preserved!==protectedRegions.length){const i=protectedResults.findIndex(n=>n.exactChanged!==0);firstVisualFailure={case:'protected-preview-pixels',page,regionIndex:i,sourceBox:protectedRegions[i],pixelBox:protectedPixels[i],expected:0,actual:protectedResults[i].exactChanged};throw Error('protected control preview pixels changed');}protectedPreviewRows+=preserved;
   // At preview scale the compact label is only a few dozen pixels. Require
