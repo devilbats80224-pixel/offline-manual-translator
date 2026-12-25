@@ -24,10 +24,13 @@ jobs:
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$GITHUB_REF" = refs/heads/review/native-fit-app-2bf7dd
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD~1)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
-          test "$(git rev-parse 'HEAD~1^{tree}')" = d6e14584fd2883474e012f1642dda0855f92bbb2
+          test "$(git rev-parse HEAD~2)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
+          test "$(git rev-parse 'HEAD~2^{tree}')" = d6e14584fd2883474e012f1642dda0855f92bbb2
+          test "$(git rev-parse HEAD~1)" = f575eaf12a11731b4ce6a6b700a64cfca31c9d47
+          test "$(git rev-parse 'HEAD~1^{tree}')" = ccae3cbebc6cc3683e96d9b689232f2b14d1f65d
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
-          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+          test "$(git diff --name-only HEAD~2 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py src/layout.mjs test/native-fit-disjoint-packaged-browser.mjs | LC_ALL=C sort)"
+          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs src/layout.mjs test/native-fit-disjoint-packaged-browser.mjs | LC_ALL=C sort)"
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -80,9 +83,12 @@ jobs:
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$GITHUB_REF" = refs/heads/review/native-fit-app-2bf7dd
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD~1)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
-          test "$(git rev-parse 'HEAD~1^{tree}')" = d6e14584fd2883474e012f1642dda0855f92bbb2
-          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+          test "$(git rev-parse HEAD~2)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
+          test "$(git rev-parse 'HEAD~2^{tree}')" = d6e14584fd2883474e012f1642dda0855f92bbb2
+          test "$(git rev-parse HEAD~1)" = f575eaf12a11731b4ce6a6b700a64cfca31c9d47
+          test "$(git rev-parse 'HEAD~1^{tree}')" = ccae3cbebc6cc3683e96d9b689232f2b14d1f65d
+          test "$(git diff --name-only HEAD~2 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py src/layout.mjs test/native-fit-disjoint-packaged-browser.mjs | LC_ALL=C sort)"
+          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs src/layout.mjs test/native-fit-disjoint-packaged-browser.mjs | LC_ALL=C sort)"
       - name: Existing exact signed font transport regressions
         run: python3 -B -m unittest discover -s test -p test_atomic_primary_font_direct.py -v
       - name: Authenticated official HTTPS font package
@@ -127,9 +133,12 @@ jobs:
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$GITHUB_REF" = refs/heads/review/native-fit-app-2bf7dd
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD~1)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
-          test "$(git rev-parse 'HEAD~1^{tree}')" = d6e14584fd2883474e012f1642dda0855f92bbb2
-          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+          test "$(git rev-parse HEAD~2)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
+          test "$(git rev-parse 'HEAD~2^{tree}')" = d6e14584fd2883474e012f1642dda0855f92bbb2
+          test "$(git rev-parse HEAD~1)" = f575eaf12a11731b4ce6a6b700a64cfca31c9d47
+          test "$(git rev-parse 'HEAD~1^{tree}')" = ccae3cbebc6cc3683e96d9b689232f2b14d1f65d
+          test "$(git diff --name-only HEAD~2 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py src/layout.mjs test/native-fit-disjoint-packaged-browser.mjs | LC_ALL=C sort)"
+          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs src/layout.mjs test/native-fit-disjoint-packaged-browser.mjs | LC_ALL=C sort)"
       - uses: actions/checkout@v5
         with:
           repository: devilbats80224-pixel/offline-manual-translator-public-fixtures

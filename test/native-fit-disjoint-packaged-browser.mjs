@@ -58,13 +58,14 @@ try{
  // response, renderer or model output. Retain only the one requested
  // native-fit response in this test process, not in logs or artifacts.
  await context.addInitScript(edition=>{
-  const Native=globalThis.MessageChannel,observed=[];
-  Object.defineProperty(globalThis,'__fitCapture',{value:()=>observed.slice()});
+  const Native=globalThis.MessageChannel,saveCaptures=[];let beforeSaveWorkerCount=0;
+  Object.defineProperty(globalThis,'__fitCapture',{value:()=>({beforeSaveWorkerCount,saveCaptures:saveCaptures.slice()})});
   Object.defineProperty(globalThis,'__fitCaptureSave',{value:false,writable:true});
   globalThis.MessageChannel=class extends Native{
    constructor(){super();this.port1.addEventListener('message',e=>{
-    const d=e.data;if(!globalThis.__fitCaptureSave||d?.kind!=='scoped-reviewed'||d.sourceSha!==edition||!d.nativeFitProof||!(d.bytes instanceof Uint8Array)||d.bytes.length<14||d.bytes.length>32*1024*1024)return;
-    observed.push({bytes:d.bytes.slice(),finalSha:d.finalSha,scopes:d.scopes,proof:d.nativeFitProof});
+    const d=e.data;if(d?.kind!=='scoped-reviewed'||d.sourceSha!==edition||!d.nativeFitProof||!(d.bytes instanceof Uint8Array)||d.bytes.length<14||d.bytes.length>32*1024*1024)return;
+    if(!globalThis.__fitCaptureSave){beforeSaveWorkerCount++;return;}
+    saveCaptures.push({bytes:d.bytes.slice(),finalSha:d.finalSha,sourceSha:d.sourceSha,scopes:d.scopes,proof:d.nativeFitProof});
    });}
   };
  },input.sourceSha);
@@ -87,11 +88,31 @@ try{
  assert.equal(src.filter(x=>x===input.original).length,1);assert.equal(target[src.indexOf(input.original)],input.target);
  stage='actual-independent-save';await view.evaluate(()=>{window.__fitCaptureSave=true;});const [download]=await Promise.all([p.waitForEvent('download',{timeout:120000}),view.locator('#save').click({timeout:15000})]);
  let output;try{output=await readFile(await download.path());}finally{await download.delete();}
- const captured=await view.evaluate(()=>{window.__fitCaptureSave=false;return window.__fitCapture().map(r=>({...r,bytes:Array.from(r.bytes)}));});
- assert.equal(captured.length,1,'one actual native fit Save worker response');
- const candidate=new Uint8Array(captured[0].bytes);assert.equal(H(candidate),captured[0].finalSha);
- assert.equal(captured[0].proof.sourceSHA,plan.sourceSHA);assert.equal(captured[0].proof.targetSHA,plan.targetSHA);
- report.workerCandidateSHA=H(candidate);
+ const {saveCaptures,beforeSaveWorkerCount}=await view.evaluate(()=>{window.__fitCaptureSave=false;const capture=window.__fitCapture();return {beforeSaveWorkerCount:capture.beforeSaveWorkerCount,saveCaptures:capture.saveCaptures.map(r=>({...r,bytes:Array.from(r.bytes)}))};});
+ report.observedWorkerCount=saveCaptures.length+beforeSaveWorkerCount;report.saveWorkerCount=saveCaptures.length;report.beforeSaveWorkerCount=beforeSaveWorkerCount;
+ // Read only the existing user-facing diagnostic (no retranslate or renderer).
+ // The typed observation must never soften the actual native receipt gate.
+ // Before-Save observations count only; never eligible as Save evidence.
+ if(saveCaptures.length!==1){
+  try{
+   if(!await view.locator('#layout-report').isVisible()){
+    const more=view.locator('#result-more');if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:15000});
+   }
+   const [diagnosticDown]=await Promise.all([p.waitForEvent('download',{timeout:30000}),view.locator('#layout-report').click({timeout:15000})]);
+   let diagnosticRaw;try{diagnosticRaw=JSON.parse(await readFile(await diagnosticDown.path(),'utf8'));}finally{await diagnosticDown.delete();}
+   const layout=Array.isArray(diagnosticRaw)?diagnosticRaw:diagnosticRaw.layout;
+   const boundedStage=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,80}$/u.test(x)?x:'unknown';
+   report.saveFitLayout=Array.isArray(layout)?layout.filter(r=>r.kind==='native-disjoint-fit-boundary'&&r.page===1).map(r=>({stage:boundedStage(r.stage),workerStage:boundedStage(r.workerStage),hostStage:boundedStage(r.hostStage),placed:Number.isInteger(r.placed)?r.placed:null,fallback:typeof r.fallback==='boolean'?r.fallback:null})).slice(0,8):null;
+   report.saveFitAdmission=Array.isArray(layout)?layout.filter(r=>r.kind==='native-disjoint-fit-admission'&&r.page===1).map(r=>({stage:boundedStage(r.stage),relations:Number.isInteger(r.relations)?r.relations:null,eligibleRows:Number.isInteger(r.eligibleRows)?r.eligibleRows:null,overWidth:Number.isInteger(r.overWidth)?r.overWidth:null,coarseBlocked:Number.isInteger(r.coarseBlocked)?r.coarseBlocked:null,documentCandidates:Number.isInteger(r.documentCandidates)?r.documentCandidates:null,atomicCompeting:typeof r.atomicCompeting==='boolean'?r.atomicCompeting:null,priorCompeting:typeof r.priorCompeting==='boolean'?r.priorCompeting:null})).slice(0,8):null;
+   report.saveFitPlacedRows=Array.isArray(layout)?layout.filter(r=>r.kind==='native-searchable-disjoint-fit'&&r.page===1&&r.source===input.original&&r.translation===input.target).length:null;
+  }catch{report.saveFitLayout='diagnostic-unavailable';}
+ }
+ stage='actual-save-worker-count';assert.equal(saveCaptures.length,1,'one actual native fit Save worker response');
+ const candidate=new Uint8Array(saveCaptures[0].bytes);stage='actual-save-worker-candidate-sha';assert.equal(H(candidate),saveCaptures[0].finalSha);
+ stage='actual-save-worker-edition-sha';assert.equal(saveCaptures[0].sourceSha,input.sourceSha);
+ stage='actual-save-worker-source-sha';assert.equal(saveCaptures[0].proof.sourceSHA,plan.sourceSHA);
+ stage='actual-save-worker-target-sha';assert.equal(saveCaptures[0].proof.targetSHA,plan.targetSHA);
+ stage='actual-independent-reopen';report.workerCandidateSHA=H(candidate);
  report.outputSHA=H(output);assert.notEqual(report.outputSHA,input.sourceSha);
  targetTask=input.open(new Uint8Array(output));const saved=await targetTask.promise;assert.equal(saved.numPages,sourceDoc.numPages);
  for(let i=1;i<=saved.numPages;i++){const a=await sourceDoc.getPage(i),b=await saved.getPage(i);assert.deepEqual(b.view,a.view);assert.equal(b.rotate,a.rotate);}
@@ -125,7 +146,7 @@ try{
  // Independently protect untouched right guard strip, away from source text
  // and all neighboring native rows/raster owners proven by source fence.
  const guard=[scope[2]+.5,scope[1],plan.measuredFenceScope[2]-.5,scope[3]];assert.ok(guard[2]>guard[0]);
- assert.deepEqual(captured[0].scopes,[scope]);
+ assert.deepEqual(saveCaptures[0].scopes,[scope]);
  report.independentSavedScales=[];
  for(const dpi of [144,216]){
   const original=raster(input.source,dpi),isolated=raster(candidate,dpi),savedRaster=raster(output,dpi),vp=sourcePage.getViewport({scale:dpi/72});
