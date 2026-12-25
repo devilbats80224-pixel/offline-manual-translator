@@ -1,3 +1,4 @@
+import {samePreservedRasterResourceClosure} from './pdf-preserved-raster-resource-closure.mjs';
 import {fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13Page4Source,fo13Page4Scope,fo13Page4Operators,sealFo13Source,sameFo13Source} from './public-fo13-native-binding.mjs';
 import {verifiedFo13Page5Bytes} from './pdf-native-display-replacement.mjs';
 export {fo13NativeScopes};
@@ -126,10 +127,10 @@ async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDef
   return {...transcript,items,view:page.view,rotation:page.rotate,pages:doc.numPages};
  }finally{if(task)await task.destroy().catch(()=>{});}
 }
-async function stage(source,p,expected,edits,scopedOriginalSha,seventh=false){
+async function stage(source,p,expected,edits,scopedOriginalSha,seventh=false,preservedDigest=null){
  const doc=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),page=doc.getPage(p-1);
- const witness=await readNativePageResourceWitness({document:doc,pageNumber:p,expectedDecodedSha:expected,ordered:true,scopedOriginalSha});
- if(!witness)return null;
+ const witness=await readNativePageResourceWitness({document:doc,pageNumber:p,expectedDecodedSha:expected,ordered:true,scopedOriginalSha,preservedRasterResources:preservedDigest!==null});
+ if(!witness||preservedDigest!==null&&witness.preservedRasterResourceClosure!==preservedDigest)return null;
  const content=page.node.get(N('Contents')),refs=content instanceof PDFArray?content.asArray():[content],changed=new Map();
  const expectedStreams=seventh?[]:null;
  // The independently reopened structural transaction keeps every byte
@@ -182,6 +183,7 @@ async function stage(source,p,expected,edits,scopedOriginalSha,seventh=false){
    !await sameTelResourceClosure(await PDFDocument.load(staged,{updateMetadata:false,throwOnInvalidObject:true}),p))return null;
  if(witness.exactFo13ResourceClosure&&
    !await sameFo13ResourceClosure(await PDFDocument.load(staged,{updateMetadata:false,throwOnInvalidObject:true}),p))return null;
+ if(preservedDigest!==null&&!await samePreservedRasterResourceClosure(await PDFDocument.load(staged,{updateMetadata:false,throwOnInvalidObject:true}),p,preservedDigest))return null;
  return {bytes:staged,changedStreams:changed.size};
 }
 // The exceptional source scope is leased to the same six caller-owned
@@ -272,8 +274,28 @@ export async function prepareDisplayBoundPageOmission({displayRotation,...args}=
  if(![0,90,180,270].includes(displayRotation))return null;
  return prepareSourceBoundPageOmission({...args,displayRotation});
 }
-export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,fo13Page4Original,fo13PriorPage5,onStage,[telSeventhMode]:seventhCurrent=null}={}){
- const seventh=typeof seventhCurrent==='function';
+// Source-only experimental structural proof. No caller may treat the
+// resulting receipt as paint, layout or Save authority.
+const preservedRasterMode=Symbol('preserved-raster-resource-source-only');
+export async function preparePreservedRasterSourceOmission(args={}){
+ try{
+  const required=['source','sourceSha','open','OPS','pageNumber','displayRotation','targets'],allowed=[...required,'onStage'];
+  if(Object.getPrototypeOf(args)!==Object.prototype||Reflect.ownKeys(args).some(k=>!allowed.includes(k)))return null;
+  const data=k=>{const d=Object.getOwnPropertyDescriptor(args,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+  if(required.some(k=>data(k)===undefined)||Object.hasOwn(args,'onStage')&&typeof data('onStage')!=='function')return null;
+  const snapshot=Object.fromEntries(allowed.map(k=>[k,data(k)])),{source,sourceSha,targets,displayRotation}=snapshot;
+  if(displayRotation!==0||typeof sourceSha!=='string'||!/^[a-f0-9]{64}$/u.test(sourceSha)||
+    Object.getPrototypeOf(source)!==Uint8Array.prototype||!ArrayBuffer.isView(source)||
+    ['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k))||source.length<1||source.length>8*1024*1024||
+    !Array.isArray(targets)||targets.length!==1)return null;
+  const fence=exactTargetFence(targets,1);if(!fence)return null;
+  const current=()=>Reflect.ownKeys(args).every(k=>allowed.includes(k))&&allowed.every(k=>data(k)===snapshot[k])&&fence.current();
+  const result=await prepareSourceBoundPageOmission({...snapshot,targets:fence.snapshot,[preservedRasterMode]:current});
+  return result&&current()?result:null;
+ }catch{return null;}
+}
+export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,fo13Page4Original,fo13PriorPage5,onStage,[telSeventhMode]:seventhCurrent=null,[preservedRasterMode]:preservedCurrent=null}={}){
+ const seventh=typeof seventhCurrent==='function',preserved=typeof preservedCurrent==='function';
  const exactOversize=source instanceof Uint8Array&&source.length===14783623&&sourceSha==='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'&&pageNumber===1&&displayRotation===0&&Array.isArray(targets)&&targets.length===(seventh?7:6);
  if(seventh&&(!exactOversize||!exactTelSeventhTargets(targets)))return null;
  const derivativeFo13=pageNumber===4&&displayRotation===0&&sourceSha!==fo13NativeEdition&&fo13Page4Original!==undefined;
@@ -287,7 +309,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||t.original.length>300||normal(t.original).length<2)||
    typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
    displayRotation!==undefined&&![0,90,180,270].includes(displayRotation)||typeof contextualFontDefaults!=='boolean'||contextualFontDefaults&&displayRotation!==0)return null;
- const check=()=>{if(seventh&&!seventhCurrent()||fence&&!fence.current()||derivativeFo13&&(!sameFo13Source(fo13Page4Original,originalFo13)||!verifiedFo13Page5Bytes(fo13PriorPage5,source,sourceSha)))throw Error('stale-exact-source-target');};
+ const check=()=>{if(preserved&&!preservedCurrent()||seventh&&!seventhCurrent()||fence&&!fence.current()||derivativeFo13&&(!sameFo13Source(fo13Page4Original,originalFo13)||!verifiedFo13Page5Bytes(fo13PriorPage5,source,sourceSha)))throw Error('stale-exact-source-target');};
  const note=stage=>{check();try{onStage?.(stage);}catch{}check();};
  const fail=stage=>{note(stage);return null;};
  try{
@@ -301,7 +323,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   }
   const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});check();
   const scopedOriginalSha=displayRotation===0?(derivativeFo13?fo13NativeEdition:sealedSha):undefined;
-  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha});check();if(!witness||exactOversize&&!witness.exactTelResourceClosure||exactFo13!==Boolean(witness.exactFo13ResourceClosure))return fail('source-resource');
+  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha,preservedRasterResources:preserved});check();if(!witness||exactOversize&&!witness.exactTelResourceClosure||exactFo13!==Boolean(witness.exactFo13ResourceClosure))return fail('source-resource');
   // PDF.js CanvasGraphics.setFont uses the pinned identity matrix only
   // when a font omits its matrix. For contextual rows only, a single exact
   // standard Helvetica raw Type1 reference (all aliases same ref) may
@@ -368,22 +390,22 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   for(const [a,b] of ranges.toReversed())expectedText=expectedText.slice(0,a)+expectedText.slice(b);
   const edits=selected.map(i=>({...slots[i],offset:slots[i].from,length:slots[i].to-slots[i].from}));
   note('raw-slot-probe');
-  const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})),scopedOriginalSha,seventh);check();
+  const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})),scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null);check();
   const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh);check();
   if(!attested||!same(before.items,attested.items)||!same(before.view,attested.view)||attested.pages!==before.pages||
     !same(attested.out.map(({i,...r})=>r),before.out.map(({i,...r})=>r))||
     !same(attested.modes,selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]])))return fail('raw-slot-probe-unbound');
   note('numeric-omission');
   const omission=await stage(sealed,pageNumber,witness.decodedSha,edits.map((e,j)=>({...e,
-   value:'['+(-before.out[selected[j]].units).toFixed(9)+'] TJ'})),scopedOriginalSha,seventh);check();
+   value:'['+(-before.out[selected[j]].units).toFixed(9)+'] TJ'})),scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null);check();
   const after=omission&&await read(open,OPS,omission.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh);check();
   if(!after||after.pages!==before.pages||!same(after.view,before.view)||after.rotation!==before.rotation||
     normal(after.items.map(v=>v[0]).join(''))!==expectedText||
     !same(after.out.filter(r=>r.text).map(({i,...r})=>r),before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r)))return fail('native-readback-drift');
   note('native-omission-proved');
   const finalSha=await hash(omission.bytes);check();
-  if(seventh&&(source.length!==sealed.length||!Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v)))return null;
+  if((seventh||preserved)&&(source.length!==sealed.length||!Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v)))return null;
   return {bytes:omission.bytes,binding:{sourceSha:sealedSha,pageNumber,sha:finalSha,scopes:targets.map(t=>t.scope.slice()),...(targets.length===1?{scope:targets[0].scope.slice()}:{}),
-   ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams,...(seventh?{sourceOnly:true,paintAuthority:false,seventhTargetSHA:telSeventhTargetHash}: {})}};
+   ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams,...(preserved?{sourceOnly:true,paintAuthority:false,preservedRasterResourceClosure:witness.preservedRasterResourceClosure}:{}),...(seventh?{sourceOnly:true,paintAuthority:false,seventhTargetSHA:telSeventhTargetHash}: {})}};
  }catch{return null;}
 }

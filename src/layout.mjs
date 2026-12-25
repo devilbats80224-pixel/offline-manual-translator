@@ -1,4 +1,5 @@
-import {noteRenderUnitChange} from './render-unit-revision.mjs';
+import {verifiedNativeHeading} from './native-contextual-heading.mjs';
+import {noteRenderUnitChange,renderUnitRevision} from './render-unit-revision.mjs';
 import {bindContextualEmphasisRow} from './pdf-contextual-emphasis.mjs';
 import {bindNativeRaisedDegreeDocument} from './native-raised-degree-groups.mjs';
 import {fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
@@ -16,6 +17,7 @@ import {readReviewedContextualNative,clearReviewedContextualNative} from './priv
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument} from './public-reconstructed-body-reading.mjs';
 import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame,uprightTrailingUrlSourcePlan} from './native-artwork-source.mjs';
+import {nativeRasterHeadingReproof} from './native-raster-heading-reproof.mjs';
 import {verifyDisplayNativeAfterPaint,prepareTrailingUrlRasterContext} from './pdf-native-display-replacement.mjs';
 import {preparePublicTrailingUrlHostIntent,hasPublicTrailingUrlPage,protectPublicTrailingUrlCanvas,publicTrailingUrlRows,composeTrailingUrlDefaultTiles} from './public-trailing-url-host-intent.mjs';
 import {renderText,parseGlossary} from './core.mjs';
@@ -791,16 +793,22 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         if(!candidates.length&&!typed.length&&fo13Start?.section!==s&&fo13Page4Start?.section!==s)continue;
         const pageTrace=trace?{page:s.p,rotation,typed:typed.length,candidates:candidates.length,matched:0,stage:'source-frame'}:null;if(pageTrace)trace.pages.push(pageTrace);
-        let rows=[...typed];
+        let rows=[...typed];const preservedHeadings=new Map();
         if(candidates.length){const page=await original.getPage(s.p);
         try{
-          const items=(await page.getTextContent()).items,list=await page.getOperatorList(),viewport=page.getViewport({scale:2}),lines=items.filter(i=>typeof i.str==='string').map(i=>i.str);
+          const raw=await page.getTextContent(),items=raw.items,list=await page.getOperatorList(),viewport=page.getViewport({scale:2}),lines=items.filter(i=>typeof i.str==='string').map(i=>i.str);
+          const headingReproof=(typeof __LITE__==='undefined'||!__LITE__)?nativeRasterHeadingReproof({page,raw,list,OPS:pdfjs.OPS,viewport,rotation}):null;
           for(const row of candidates){
             if(row.kind==='contextual'){if(nativeContextualDisplayFrame({source:row.original,target:row.localized,box:row.boxes[0],items,list,ops:pdfjs.OPS,viewport,rotation}))rows.push(row);continue;}
             let calls=0;const reading=await renderText(row.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
              {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines});
-            if(calls||reading.issue||reading.untranslated||reading.text.replace(/\s/gu,'')!==row.localized.replace(/\s/gu,''))continue;
-            if(nativeDisplayFrame({source:row.original,target:row.localized,box:row.boxes[0],items,list,ops:pdfjs.OPS,viewport,rotation}))rows.push(row);
+            const failed=Boolean(calls||reading.issue||reading.untranslated||reading.text.replace(/\s/gu,'')!==row.localized.replace(/\s/gu,''));
+            const unit=s.units[row.rowIndex],boxRef=unit?.boxes?.[0],revision=renderUnitRevision(unit);
+            const currentRow=()=>!signal?.aborted&&initialCurrent()&&sections[s.p-1]===s&&s.units[row.rowIndex]===unit&&unit.orig===row.original&&unit.tr===row.localized&&
+             unit.boxes?.length===1&&unit.boxes[0]===boxRef&&['x','y','w','h'].every(k=>boxRef[k]===row.boxes[0][k])&&renderUnitRevision(unit)===revision;
+            const bound=failed?headingReproof&&await headingReproof({source:row.original,target:row.localized,box:row.boxes[0],current:currentRow}):
+             nativeDisplayFrame({source:row.original,target:row.localized,box:row.boxes[0],items,list,ops:pdfjs.OPS,viewport,rotation});
+            if(bound){rows.push(row);if(failed)preservedHeadings.set(row,{owner:bound.rasterOwner,current:currentRow});}
           }
         }finally{page.cleanup();}}
         if(pageTrace)pageTrace.matched=rows.length;
@@ -856,6 +864,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(!rows.length){if(pageTrace&&fo13Start?.section!==s&&fo13Page4Start?.section!==s)pageTrace.stage='source-frame-rejected';continue;}
         const priorUnits=prior?.page===s.p?(prior.scoped?prior.rows.map(r=>r.unit):[prior.unit]):[];
         rows=rows.filter(r=>!priorUnits.includes(s.units[r.rowIndex]));
+        if(rows.length!==1||prior?.page===s.p)rows=rows.filter(r=>!preservedHeadings.has(r));
         if(!rows.length)continue;
         const defer=reason=>{if(pageTrace)pageTrace.stage=reason;unresolved.push(...rows.map(r=>({page:s.p,unit:s.units[r.rowIndex],translation:r.localized,reason})));};
         // When prior scoped rows share this page, recompose them together
@@ -868,18 +877,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const requested=[...previousRows,...rows];
         if(requested.length>192){if(diagnostic)diagnostic.displayRowBudget=(diagnostic.displayRowBudget??0)+requested.length;defer('display-work-unit-budget');continue;}
         const input=mixed?new Uint8Array(documentBuffer.slice(0)):current,sha=mixed?await digest:sourceSha;
+        const heading=requested.length===1?preservedHeadings.get(requested[0]):null;
+        if(heading&&!heading.current())return null;
         if(input.length>8*1024*1024){defer('display-worker-source-size');continue;}
         if(!initialCurrent())return null;
         const hasContextual=requested.some(r=>r.kind==='contextual');
         const receipt=await nativeReplacementProducer({source:input,sourceSha:sha,...(hasContextual?{contextualEdition,...(sha!==contextualEdition?{contextualOriginal:new Uint8Array(documentBuffer.slice(0))}:{})}:{}),scopedPage:{pageNumber:s.p,view:s.view.viewBox.slice(),displayRotation:rotation,rows:requested},signal,directPreview:false,
           onStage:stage=>{if(diagnostic)diagnostic.displayStage=stage;if(pageTrace)pageTrace.workerStage=stage;}});
-        if(!initialCurrent())return null;
+        if(!initialCurrent()||heading&&!heading.current())return null;
         if(!receipt||!isNativeWorkerReceipt(receipt)||receipt.sourceSha!==sha||receipt.displayRotation!==rotation||receipt.pageNumber!==s.p||receipt.scopes?.length!==requested.length||
           mixed&&previousRows.some((_,i)=>JSON.stringify(receipt.scopes[i])!==JSON.stringify(prior.rows[i].scope))){defer('display-worker-proof-unavailable');continue;}
         current=receipt.read();sourceSha=receipt.finalSha;if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=rows.length;}
-        proved.push({page:s.p,rows:rows.map((r,i)=>({unit:s.units[r.rowIndex],scope:receipt.scopes[i+previousRows.length],translation:r.localized,kind:r.kind})),...(mixed?{mixedScopes:receipt.scopes.slice(0,previousRows.length)}:{})});
+        proved.push({page:s.p,rows:rows.map((r,i)=>{const scope=receipt.scopes[i+previousRows.length];return {unit:s.units[r.rowIndex],scope,translation:r.localized,kind:r.kind,...(heading?{preservedRasterHeading:true,current:heading.current,protectedScope:[Math.min(scope[0],heading.owner[0]),Math.min(scope[1],heading.owner[1]),Math.max(scope[2],heading.owner[2]),Math.max(scope[3],heading.owner[3])]}:{})};}),...(heading?{preservedRasterHeading:true}:{}),...(mixed?{mixedScopes:receipt.scopes.slice(0,previousRows.length)}:{})});
       }
-      if(!initialCurrent()||signal?.aborted||proved.some(p=>p.rows.some(r=>['public-bom','fo17-compact','fo13-two-line','fo13-page4','trailing-url-prefix','trailing-url-companion'].includes(r.kind)?!r.current():r.unit.tr!==r.translation))){if(trace)trace.stage='source-drift-or-aborted';return null;}
+      if(!initialCurrent()||signal?.aborted||proved.some(p=>p.rows.some(r=>['public-bom','fo17-compact','fo13-two-line','fo13-page4','trailing-url-prefix','trailing-url-companion'].includes(r.kind)||r.preservedRasterHeading===true?!r.current():r.unit.tr!==r.translation))){if(trace)trace.stage='source-drift-or-aborted';return null;}
       if(trace){trace.stage=proved.length?'worker-verified':'no-worker-proof';trace.provedPages=proved.length;trace.unresolved=unresolved.length;}
       if(!proved.length&&!unresolved.length)return null;
       return {...prior,display:proved.length>0,displayPages:proved,displayUnresolved:unresolved,read:()=>current.slice()};
@@ -947,14 +958,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const scopedPending=legacy??(!fo17Start.length&&(explicitSave||scopedPreview)?await checkedScopedSave(artworkControl.signal,previewPage,scopedDiagnostic):null);
     if(!telStartCurrent()||!(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())||!urlCurrent())return null;
 
+    const rasterHeadingPreview=(typeof __LITE__==='undefined'||!__LITE__)&&direct&&scopedPreview&&pdfPreviewSections(sections,previewPage).some(s=>{
+      const raster=imageGeometry.get(s.p)?.raster??[],lines=s.units.map(u=>u.orig);
+      return (s.view.rotation??0)===0&&s.units.some(u=>u.boxes?.length===1&&hitsRaster(u.boxes,raster,1)&&typeof u.tr==='string'&&verifiedNativeHeading(u.orig,lines)===u.tr);
+    });
     const contextualPreview=direct&&scopedPreview&&(!!fo13Start||!!fo13Page4Start||pdfPreviewSections(sections,previewPage).some(s=>prepareFo17CompactMarkerPlan({edition:activeEdition,section:s,read:readPublicPrimaryBodyReading})||prepareDualBomMarkerPlan({edition:activeEdition,section:s,read:readPublicPrimaryBodyReading})||s.units.some(u=>readReviewedContextualNative(u,{section:s,edition:activeEdition}))));
     if(!telStartCurrent()||!(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())||!urlCurrent())return null;
     const telEligible=!scopedPending&&(scopedPreview||!direct&&(explicitSave||previewPage!==null));
     const telPending=telEligible?await checkedTelCompositeSave(artworkControl.signal,scopedDiagnostic,previewPage,telStart):null;
     if(!telStartCurrent()||!(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())||!urlCurrent())return null;
-    const pending=telPending??((!direct&&(explicitSave||previewPage!==null)||contextualPreview||direct&&scopedPreview&&urlStart)?await checkedDisplaySave(artworkControl.signal,scopedDiagnostic,scopedPending,previewPage,()=>telStartCurrent()&&(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())&&urlCurrent(),urlStart,fo13Start,fo13Page4Start)??scopedPending:scopedPending);
+    const pending=telPending??((!direct&&(explicitSave||previewPage!==null)||contextualPreview||rasterHeadingPreview||direct&&scopedPreview&&urlStart)?await checkedDisplaySave(artworkControl.signal,scopedDiagnostic,scopedPending,previewPage,()=>telStartCurrent()&&(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())&&urlCurrent(),urlStart,fo13Start,fo13Page4Start)??scopedPending:scopedPending);
     const rejected=Symbol('native review fallback'),staleProcedure=Symbol('native procedure row superseded');
-    const pendingCurrent=()=>{try{return telStartCurrent()&&(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())&&urlCurrent()&&(!pending?.compositeGuard||pending.compositeGuard())&&!(pending?.displayPages??[]).some(p=>p.rows.some(r=>['public-bom','fo17-compact','fo13-two-line','fo13-page4','trailing-url-prefix','trailing-url-companion'].includes(r.kind)&&!r.current()));}catch{return false;}};
+    const pendingCurrent=()=>{try{return telStartCurrent()&&(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())&&urlCurrent()&&(!pending?.compositeGuard||pending.compositeGuard())&&!(pending?.displayPages??[]).some(p=>p.rows.some(r=>['public-bom','fo17-compact','fo13-two-line','fo13-page4','trailing-url-prefix','trailing-url-companion'].includes(r.kind)||r.preservedRasterHeading===true? !r.current():false));}catch{return false;}};
     if(!pendingCurrent())return null;
     let adoptedHostCanvas,retryTarget;
     let fo13AttemptPage=null;
@@ -3006,7 +3021,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       if(rotatedWork&&artwork.stopped())return null;
       if(!direct&&review?.display)for(const p of [...review.displayPages,...(review.review?[{page:review.page,rows:[{scope:review.box}]}]:[])]){
         fo13AttemptPage=p.fo13TwoLine===true||p.fo13PageFour===true?p.page:null;
-        if(!await verifyDisplayNativeAfterPaint({candidate:payload,output,pageNumber:p.page,scopes:[...p.rows.map(r=>r.protectedScope??r.scope),...(p.mixedScopes??[]),...(p.rows.some(r=>r.kind==='public-bom')?[dualBomProtectedBand()]:[]),...(p.rows.some(r=>r.kind==='fo17-compact')?[fo17CompactProtectedBand()]:[]),...(p.composite?[p.protectedScope]:[]),...(p.fo13TwoLine?fo13RasterBounds:p.fo13PageFour?fo13Page4RasterBounds:[])],telComposite:p.composite===true,fo13TwoLine:p.fo13TwoLine===true||p.fo13PageFour===true,open:data=>pdfjs.getDocument({...pipePDF(),data}),signal:artworkControl.signal,createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},onStage:stage=>{if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:p.page,stage};}}))return rejected;
+        if(!await verifyDisplayNativeAfterPaint({candidate:payload,output,pageNumber:p.page,scopes:[...p.rows.map(r=>r.protectedScope??r.scope),...(p.mixedScopes??[]),...(p.rows.some(r=>r.kind==='public-bom')?[dualBomProtectedBand()]:[]),...(p.rows.some(r=>r.kind==='fo17-compact')?[fo17CompactProtectedBand()]:[]),...(p.composite?[p.protectedScope]:[]),...(p.fo13TwoLine?fo13RasterBounds:p.fo13PageFour?fo13Page4RasterBounds:[])],telComposite:p.composite===true,fo13TwoLine:p.fo13TwoLine===true||p.fo13PageFour===true,...(p.preservedRasterHeading?{preservedRasterOriginal:new Uint8Array(documentBuffer.slice(0))}:{}),open:data=>pdfjs.getDocument({...pipePDF(),data}),signal:artworkControl.signal,createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},onStage:stage=>{if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:p.page,stage};}}))return rejected;
       }
       if(reflowTarget)scopedDiagnostic.retryPhase='reproof';
       if((scopedNeedsReproof||reflowTarget)&&!await verifyScopedSaveAfterPaint({original:documentBuffer,candidate:payload,output,pageNumber:review.page,

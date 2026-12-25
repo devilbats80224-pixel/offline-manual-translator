@@ -276,7 +276,7 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
 // state inherited before BT and any following draw operations. A scoped
 // counterfactual must differ only in its filter, not another graph. Unknown
 // or oversized source state stays held. The seal is never a log payload.
-function adjacentOperatorSnapshot(list){
+export function adjacentOperatorSnapshot(list){
  try{
   // Copy own data descriptors before any source geometry reads. In
   // particular Array.from/map would invoke an accessor in a nested array.

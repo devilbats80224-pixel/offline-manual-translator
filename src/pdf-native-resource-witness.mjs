@@ -1,3 +1,4 @@
+import {readPreservedRasterResourceClosure} from './pdf-preserved-raster-resource-closure.mjs';
 import {fo13NativeEdition} from './public-fo13-native-binding.mjs';
 export {fo13NativeEdition};
 import {PDFArray,PDFBool,PDFDict,PDFName,PDFNumber,PDFRawStream,PDFRef} from 'pdf-lib';
@@ -252,11 +253,11 @@ async function exactFo13Resources(document,pageNumber,refs,r,sourceSha){
 // A trusted parser opens the exact original before supplying this page handle.
 // This only bounds the page-stream read; it is not a PDF document sandbox.
 const contentRefs=node=>{const value=node.get(N('Contents'));return value instanceof PDFArray?value.asArray():[value];};
-export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha}={}){
+export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false}={}){
  if(!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
  try{
   const p=document.getPage(pageNumber-1),refs=contentRefs(p.node);
-  if(typeof ordered!=='boolean'||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
+  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||preservedRasterResources&&!ordered||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
   const ids=refs.map(s),idSet=new Set(ids);
   if(ids.length!==idSet.size||ordered&&document.getPages().some((page,index)=>index!==pageNumber-1&&
     contentRefs(page.node).some(value=>idSet.has(s(value)))))return null;
@@ -281,6 +282,8 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
   if(!(r instanceof PDFDict))return null;
   const exactTel=ordered&&scopedOriginalSha===telEdition&&await exactTelResources(document,pageNumber,refs,r,scopedOriginalSha);
   const exactFo13=ordered&&scopedOriginalSha===fo13NativeEdition&&await exactFo13Resources(document,pageNumber,refs,r,scopedOriginalSha);
+  const preserved=preservedRasterResources?await readPreservedRasterResourceClosure(document,pageNumber):null;
+  if(preservedRasterResources&&!preserved)return null;
   for(const [i,t] of tokens.entries()){
    if(t.word==='Tf'){
     const raw=tokens[i-2];if(raw?.kind!=='name')return null;
@@ -292,12 +295,13 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     const ordinary=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key));
     const facts=ordinary??(exactTel&&(t.word==='Do'?['/Im0','/Im1','/Im2'].includes(raw.word):['/GS0','/GS1'].includes(raw.word))?
       Object.freeze({exactTelResourceClosure:telResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'masked-CMYK-image':'nonneutral-ExtGState'}):null)??
-      (exactFo13?Object.freeze({exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'source-bound-image':'nonneutral-ExtGState'}):null);
+      (exactFo13?Object.freeze({exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'source-bound-image':'nonneutral-ExtGState'}):null)??
+      (preserved&&(t.word==='Do'?preserved.images:preserved.states).includes(raw.word)?Object.freeze({preservedRasterResourceClosure:preserved.digest,ref:s(table.get(key)),kind:t.word==='Do'?'preserved-image':'opaque-normal-state'}):null);
     if(!facts)return null;
     (t.word==='Do'?images:extStates)[raw.word]=facts;
    }
   }
-  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{})};
+  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{}),...(preserved?{preservedRasterResourceClosure:preserved.digest}:{})};
   if(!ordered)return result;
   result.streams=Object.freeze(streams);
   result.ownerOf=(offset,length)=>{
