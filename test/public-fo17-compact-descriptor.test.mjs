@@ -39,7 +39,7 @@ test('Fo17 transitive worker and actual Ordinary/SOP test routes stay separately
  const build=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),workflow=await readFile(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
  for(const f of ['public-fo17-compact-descriptor','pdf-native-fo17-partial-omission','pdf-native-fo17-compact-candidate'])assert.ok(build.includes('src/'+f+'.mjs'));
  assert.ok(workflow.includes('native-bom-foam17-ordinary, native-bom-foam17-sop'));
- assert.ok(workflow.indexOf('test/fo17-compact-native-candidate-fixture.mjs')>workflow.lastIndexOf('Prepare pinned Chromium, independent Poppler and Traditional Chinese font'));
+ assert.ok(workflow.indexOf('test/fo17-compact-native-candidate-fixture.mjs')>workflow.lastIndexOf('Verify Traditional Chinese font before native source and browser proofs'));
 });
 
 

@@ -1374,6 +1374,8 @@ jobs:
           test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
           test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
           node scripts/verify-dist.mjs
+      - name: Verify Traditional Chinese font before native source and browser proofs
+        run: bash scripts/ensure-ubuntu-zh-tw-font.sh
       - name: All selected exact native source groups and canonical image-owner proof
         if: matrix.lane == 'ordinary'
         run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures
@@ -1383,11 +1385,10 @@ jobs:
       - name: Exact paired BOM native omission proof
         if: startsWith(matrix.lane, 'native-bom-foam11-')
         run: node test/reconstructed-bom-omission-fixture.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
-      - name: Prepare pinned Chromium, independent Poppler and Traditional Chinese font
+      - name: Prepare pinned Chromium and independent Poppler
         run: |
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
-          bash scripts/ensure-ubuntu-zh-tw-font.sh
       - name: Exact three Yale alpha ink source diagnostics (no placement)
         if: matrix.lane == 'ordinary'
         run: node test/yale-alpha-ink-browser.mjs fixed-public-fixtures
