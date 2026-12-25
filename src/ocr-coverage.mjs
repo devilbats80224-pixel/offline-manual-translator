@@ -175,7 +175,7 @@ export function continuousGraphicStripAreas(context={}){
    if(box.h>=20&&area(box)<=width*height*.3&&!textRegions.some(r=>interiorOverlap(r,box))&&!regions.some((r,i)=>!memberSet.has(i)&&interiorOverlap(r,box))){
     const l=Math.floor(x),t=Math.floor(y),r=Math.ceil(right),b=Math.ceil(bottom),zoom=Math.min(3,1440/Math.max(r-l,b-t));
     if(zoom>=1.18){const plan=Object.freeze({x:l,y:t,w:r-l,h:b-t,zoom,mode:6,groupBox:Object.freeze(box),members:Object.freeze(run.map(q=>Object.freeze({index:q.index,operatorIndex:q.operatorIndex,ordinal:q.ordinal,anchor:Object.freeze(q.r.ownerFigure.slice())}))),readingOnly:true,reviewedGeometry:reviewed});
-      stripAreaProofs.set(plan,{seal,reviewedGroups});groups.push(plan);for(const m of members)occupied.add(m);}
+      stripAreaProofs.set(plan,{seal,reviewedGroups,scanContext:context,scanWidth:width,scanHeight:height,scanRotation:rotation});groups.push(plan);for(const m of members)occupied.add(m);}
    }
   }
  };
@@ -239,7 +239,7 @@ export function graphicFragmentContextAreas(context={},existing=[]){
   if(w<18||h<6||area(box)>width*height*.3||existing.some(p=>overlap(p.groupBox,box)>0))continue;
   const zoom=Math.min(3.5,1440/Math.max(w,h));if(zoom<1.18)continue;
   const plan=Object.freeze({x,y,w,h,zoom,mode:6,groupBox:Object.freeze(box),members:Object.freeze(rows.map(q=>Object.freeze({index:q.index,operatorIndex:q.operatorIndex,ordinal:q.ordinal,anchor:Object.freeze(q.r.ownerFigure.slice())}))),readingOnly:true,fragmentGeometry:true});
-  stripAreaProofs.set(plan,{seal,reviewedGroups:reviewed,fragment:true,context,width,height,rotation,reviewedRef:reviewedGroups});out.push(plan);
+  stripAreaProofs.set(plan,{seal,reviewedGroups:reviewed,fragment:true,context,width,height,rotation,reviewedRef:reviewedGroups,scanContext:context,scanWidth:width,scanHeight:height,scanRotation:rotation});out.push(plan);
  }
  // Highest physical coverage first. Unscheduled groups remain explicitly
  // unknown; this is an additional bounded pass, not unlimited OCR.
@@ -249,6 +249,22 @@ export function graphicFragmentContextAreas(context={},existing=[]){
 // budget are not evidence of a completed crop or an absent source label.
 export function graphicFragmentAreas(context={},existing=[]){
  return graphicFragmentContextAreas(context,existing).slice(0,8);
+}
+// An actual completed group crop samples source context for each contained
+// member. It grants no text/no-text/owner/paint authority. Validate the
+// exact live planner brand once per crop, never once per member.
+export function currentGraphicContextCropMembers(plans,context,regions,inventory){
+ const covered=new Set();
+ if(!stripDense(plans)||stripData(context,'regions')!==regions||stripData(context,'inventory')!==inventory)return covered;
+ for(const plan of plans){
+  const proof=stripAreaProofs.get(plan);
+  if(!proof||proof.scanContext!==context||proof.scanWidth!==stripData(context,'width')||proof.scanHeight!==stripData(context,'height')||
+    proof.scanRotation!==stripData(context,'rotation')||!plan.readingOnly||plan.reviewedGeometry||!currentStripSource(proof,context))continue;
+  const members=plan.members,box=plan.groupBox;
+  if(!members.every(m=>{const r=regions[m.index];return valid(r)&&sameAnchor(r.ownerFigure,m.anchor)&&r.x>=box.x&&r.y>=box.y&&r.x+r.w<=box.x+box.w&&r.y+r.h<=box.y+box.h;}))continue;
+  for(const m of members)covered.add(m.index);
+ }
+ return covered;
 }
 // Accept a grouped OCR observation only from its own actual completed crop,
 // within the full contiguous area and crossing distinct original members.
@@ -376,18 +392,19 @@ function residualOwnerCrop(owner,hit){
  return {...scan,zoom,partialOwner:true,ownerBounds:{x:owner.x,y:owner.y,w:owner.w,h:owner.h},residualBounds:{...scan},excludedKnownBounds:known,
   unscannedResidualBounds:sides.filter(q=>q!==scan)};
 }
+function imageOwnerCrop(r,width,height){
+ const x=Math.max(0,Math.floor(r.x-4)),y=Math.max(0,Math.floor(r.y-4));
+ const w=Math.min(width,Math.ceil(r.x+r.w+4))-x,h=Math.min(height,Math.ceil(r.y+r.h+4))-y;
+ if(w<28||h<20)return null;
+ const zoom=Math.min(3,1440/Math.max(w,h));
+ return zoom<1.18?null:{x,y,w,h,zoom};
+}
 // Bound CPU and memory in the second pass; preserve the unknown-owner
 // priority and no more than two residual partial-owner requests.
 export function planImageCrops(regions,labels,width,height){
  const out=[],partial=[];
  const ordered=regions.filter(valid).sort((a,b)=>area(b)-area(a));
- const cropFor=r=>{
-  const x=Math.max(0,Math.floor(r.x-4)),y=Math.max(0,Math.floor(r.y-4));
-  const w=Math.min(width,Math.ceil(r.x+r.w+4))-x,h=Math.min(height,Math.ceil(r.y+r.h+4))-y;
-  if(w<28||h<20)return null;
-  const zoom=Math.min(3,1440/Math.max(w,h));
-  return zoom<1.18?null:{x,y,w,h,zoom};
- };
+
  const duplicate=item=>out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89);
  for(const r of ordered){
   if(r.w<28||r.h<20||area(r)>width*height*.92)continue;
@@ -402,7 +419,7 @@ export function planImageCrops(regions,labels,width,height){
       !ordered.some(q=>q!==r&&overlap(q,r)>0))partial.push({r,hit});
    continue;
   }
-  const item=cropFor(r);
+  const item=imageOwnerCrop(r,width,height);
   if(item&&!duplicate(item))out.push(item);
   if(out.length===12)break;
  }
@@ -415,6 +432,110 @@ export function planImageCrops(regions,labels,width,height){
   if(item&&!duplicate(item)){out.push(item);added++;}
  }
  return out;
+}
+// Continue only distinct isolated source owners that the original 12
+// image crops could not reach. This is additional reading work, not owner
+// completion/no-text/paint proof. Each next batch is bounded and consumes
+// one immutable plan per physical source owner, never a retry.
+const maxOwnerContinuationBatches=2,maxOwnerContinuationMs=30000;
+export function prepareUncoveredImageContinuation(context,{initialImagePlans,completedPlans,labels,current,sourceCurrent:sourceGate=current,now=()=>performance.now()}={}){
+ try{
+  if(typeof current!=='function'||typeof sourceGate!=='function'||current()!==true||sourceGate()!==true||!stripDense(initialImagePlans)||initialImagePlans.length!==12||
+    !stripDense(completedPlans)||!initialImagePlans.every(p=>completedPlans.includes(p))||!stripDense(labels))return null;
+  const [regions,receipts,textRegions,width,height,rotation,inventory,reviewed]=['regions','paintReceipts','textRegions','width','height','rotation','inventory','reviewedGroups'].map(k=>stripData(context,k));
+  const seal=stripSourceSeal(context,reviewed??[]);
+  if(!seal||rotation!==0||inventory?.vector!==false||inventory.annotation!==false||inventory.annotationUnknown!==false||inventory.annotationCount!==0||inventory.unboundRaster!==false||
+    inventory.rasterCount!==regions.length||regions.length>3000||!regions.every(valid)||!textRegions.every(valid)||
+    !Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!completedPlans.every(valid))return null;
+  let index=0,last=-1;
+  for(const receipt of receipts){
+   if(!Number.isSafeInteger(receipt.operatorIndex)||receipt.operatorIndex<=last||receipt.malformed!==false||
+      !Number.isSafeInteger(receipt.bound)||receipt.bound<1||receipt.bound!==receipt.expected||index+receipt.bound>regions.length)return null;
+   last=receipt.operatorIndex;index+=receipt.bound;
+  }
+  if(index!==regions.length||regions.some(r=>!sameAnchor(r.ownerFigure,r.ownerFigure)||!r.ownerFigure.every(Number.isFinite)))return null;
+  const groupCovered=currentGraphicContextCropMembers(completedPlans,context,regions,inventory);
+  const candidate=[];
+  const ordered=regions.map((r,i)=>({r,i})).sort((a,b)=>area(b.r)-area(a.r)||a.i-b.i);
+  for(const {r,i} of ordered){
+   if(groupCovered.has(i)||r.w<28||r.h<20||area(r)>width*height*.92||r.x<0||r.y<0||r.x+r.w>width||r.y+r.h>height||
+     labels.some(x=>valid(x.rect)&&overlap(x.rect,r)>0)||completedPlans.some(p=>overlap(p,r)>0))continue;
+   const p=imageOwnerCrop(r,width,height);
+   if(!p||labels.some(x=>valid(x.rect)&&overlap(x.rect,p)>0)||completedPlans.some(q=>overlap(q,p)>0)||textRegions.some(q=>overlap(q,p)>0)||regions.some((q,j)=>j!==i&&overlap(q,p)>0)||
+     candidate.some(q=>overlap(q,p)>0))continue;
+   candidate.push(Object.freeze({...p,sourceOwnerIndex:i,sourceOwnerContinuation:true}));
+  }
+  if(!candidate.length)return null;
+  const began=now();if(!Number.isFinite(began))return null;
+  let live=true,reason='pending',batches=0,offset=0,done=0,scheduled=0,heldObserved=0,batch=[];
+  const retire=why=>{live=false;reason=why;return false;};
+  const sourceCurrent=stickyHeldConfirmationCurrent(()=>{
+   const fresh=stripSourceSeal(context,reviewed??[]);
+   return sourceGate()===true&&stripData(context,'width')===width&&stripData(context,'height')===height&&stripData(context,'rotation')===rotation&&
+    stripData(context,'reviewedGroups')===reviewed&&!!fresh&&fresh.graph===seal.graph&&fresh.refs.length===seal.refs.length&&fresh.refs.every((v,i)=>v===seal.refs[i]);
+  });
+  const check=()=>{
+   if(!sourceCurrent())return retire('stale');
+   if(!live)return false;
+   try{
+    if(current()!==true)return retire('stale');
+    // Scheduling/acceptance window, not a new in-flight OCR cancellation
+    // mechanism. A late reply is never accepted by this queue.
+    const t=now();if(!Number.isFinite(t)||t<began||t-began>=maxOwnerContinuationMs)return retire('time-cap');
+    return true;
+   }catch{return retire('stale');}
+  };
+  return Object.freeze({
+   current:check,sourceCurrent,
+   takeBatch(latestLabels){
+    if(!check()||batch.length)return [];
+    if(offset===candidate.length){reason=heldObserved?'observed-owner-held':'complete';return [];}
+    if(batches>=maxOwnerContinuationBatches){reason='batch-cap';return [];}
+    if(!stripDense(latestLabels))return retire('stale'),[];
+    while(offset<candidate.length&&batch.length<12){
+     const p=candidate[offset++];
+     if(latestLabels.some(x=>valid(x.rect)&&overlap(x.rect,p)>0)){heldObserved++;continue;}
+     batch.push(p);
+    }
+    if(!batch.length){reason='observed-owner-held';return [];}
+    batches++;scheduled+=batch.length;return batch.slice();
+   },
+   ready(p,latestLabels){
+    if(!check()||batch[0]!==p||!stripDense(latestLabels))return retire(reason==='pending'?'stale':reason);
+    if(latestLabels.some(x=>valid(x.rect)&&overlap(x.rect,p)>0))return retire('observed-owner-held');
+    return true;
+   },
+   complete(p){
+    if(!check()||batch[0]!==p)return retire(reason==='pending'?'stale':reason);
+    batch.shift();done++;return true;
+   },
+   hold(){if(live)retire('ocr-held');},
+   status(){return {candidates:candidate.length,scheduled,completed:done,remaining:candidate.length-done,reason};}
+  });
+ }catch{return null;}
+}
+// Additional OCR replies may not escape the exact scheduled crop, even
+// if the ordinary projected row would later happen to find another owner.
+export function currentOwnerContinuationRows(rows,plan){
+ if(plan?.sourceOwnerContinuation!==true||!stripDense(rows)||!valid(plan)||rows.length>1500)return null;
+ const inside=b=>{const [x,y,r,t]=['x0','y0','x1','y1'].map(k=>stripData(b,k));return [x,y,r,t].every(Number.isFinite)&&x>=plan.x&&y>=plan.y&&r<=plan.x+plan.w&&t<=plan.y+plan.h&&r>x&&t>y;};
+ return rows.every(r=>inside(stripData(r,'bbox'))&&(!Object.hasOwn(r,'words')||stripDense(stripData(r,'words'))&&r.words.every(w=>inside(stripData(w,'bbox')))))?rows:null;
+}
+// Keep accepted continuation source custody nonserializable and one-use
+// across the consumer's exact source/revision checks and awaited reading.
+const ownerContinuationRecords=new WeakMap(),usedOwnerContinuationRecords=new WeakSet();
+export function bindOwnerContinuationRecord(record,current){
+ if(!record||!record.sourceCoverage?.ownerContinuation?.completed||ownerContinuationRecords.has(record)||usedOwnerContinuationRecords.has(record)||typeof current!=='function')return false;
+ const labels=record.labels,stamp=JSON.stringify([labels,record.sourceCoverage.ownerContinuation]);
+ const live=stickyHeldConfirmationCurrent(()=>current()&&record.labels===labels&&JSON.stringify([record.labels,record.sourceCoverage.ownerContinuation])===stamp);
+ if(!live())return false;
+ ownerContinuationRecords.set(record,live);return true;
+}
+export function takeOwnerContinuationRecord(record){
+ if(!record||typeof record!=='object')return null;
+ const live=ownerContinuationRecords.get(record);
+ if(live){ownerContinuationRecords.delete(record);usedOwnerContinuationRecords.add(record);return stickyHeldConfirmationCurrent(live);}
+ return usedOwnerContinuationRecords.has(record)||record.sourceCoverage?.ownerContinuation?.completed?()=>false:null;
 }
 // Re-render only the already scheduled partial-owner crop from immutable
 // source PDF pixels. The first-page raster is a lower-resolution observation,

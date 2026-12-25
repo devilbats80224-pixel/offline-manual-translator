@@ -258,11 +258,16 @@ jobs:
         id: canonical-wipe
         if: matrix.lane == 'canonical-wipe'
         run: set -o pipefail; node test/controlled-wipe-packaged-browser.mjs 2>&1 | tee browser-summary.log
-      - name: Verify scoped native PDF normal Save and stale-worker guard on desktop
-        id: native_pdf_worker
+      - name: Verify scoped native PDF normal Save and independent reopen on desktop
+        id: native_pdf_worker_normal
         if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render'
         timeout-minutes: 2
-        run: set -o pipefail; (node test/native-worker-normal-package-browser.mjs && node test/native-worker-delayed-switch-browser.mjs) 2>&1 | tee native-pdf-desktop.log
+        run: set -o pipefail; node test/native-worker-normal-package-browser.mjs 2>&1 | tee native-pdf-desktop-normal.log
+      - name: Verify native PDF delayed worker switch guard on desktop
+        id: native_pdf_worker_delayed
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render' && steps.native_pdf_worker_normal.outcome == 'success'
+        timeout-minutes: 2
+        run: set -o pipefail; node test/native-worker-delayed-switch-browser.mjs 2>&1 | tee native-pdf-desktop-delayed.log
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
         if: matrix.lane == 'all' || matrix.lane == 'render'
@@ -291,7 +296,8 @@ jobs:
           CANONICAL_WIPE: ${{ steps.canonical-wipe.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
           HISTORY_RESTART: ${{ steps.history-restart.outcome }}
-          NATIVE_PDF_WORKER: ${{ steps.native_pdf_worker.outcome }}
+          NATIVE_PDF_WORKER_NORMAL: ${{ steps.native_pdf_worker_normal.outcome }}
+          NATIVE_PDF_WORKER_DELAYED: ${{ steps.native_pdf_worker_delayed.outcome }}
         run: |
           set -euo pipefail
           hosted=skipped; render=skipped; combined=skipped
@@ -324,7 +330,7 @@ jobs:
           require_outcomes "$canonical_prefix" CANONICAL_PREFIX
           require_outcomes "$canonical_sku" CANONICAL_SKU
           require_outcomes "$canonical_wipe" CANONICAL_WIPE
-          if [[ "$RUNNER_OS" == macOS && "$LANE" == render ]]; then require_outcomes success NATIVE_PDF_WORKER; else require_outcomes skipped NATIVE_PDF_WORKER; fi
+          if [[ "$RUNNER_OS" == macOS && "$LANE" == render ]]; then require_outcomes success NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; else require_outcomes skipped NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; fi
       - name: Browser failure details
         if: failure()
         env:
@@ -341,15 +347,20 @@ jobs:
           CATALOG: ${{ steps.catalog.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
           HISTORY_RESTART: ${{ steps.history-restart.outcome }}
-          NATIVE_PDF_WORKER: ${{ steps.native_pdf_worker.outcome }}
+          NATIVE_PDF_WORKER_NORMAL: ${{ steps.native_pdf_worker_normal.outcome }}
+          NATIVE_PDF_WORKER_DELAYED: ${{ steps.native_pdf_worker_delayed.outcome }}
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、網站子路徑 %s、離線文件 %s。\n' "$INTEGRITY" "$CHROMIUM" "$HOSTED" "$BROWSER"
             printf 'Native canonical cases: reuse=%s, white prefix=%s, SKU=%s, controlled wipe=%s.\n' "$CANONICAL_REUSE" "$CANONICAL_PREFIX" "$CANONICAL_SKU" "$CANONICAL_WIPE"
-            if [[ "$NATIVE_PDF_WORKER" == failure && -f native-pdf-desktop.log ]]; then
-              echo '預期：正式封裝的原位中文可搜尋、來源不符或不支援時保留原文，切檔取消不能覆蓋新檔；實際失敗階段如下。'
-              tail -35 native-pdf-desktop.log
+            printf 'Native PDF stages: normal=%s, delayed=%s.\n' "$NATIVE_PDF_WORKER_NORMAL" "$NATIVE_PDF_WORKER_DELAYED"
+            if [[ "$NATIVE_PDF_WORKER_NORMAL" == failure || "$NATIVE_PDF_WORKER_NORMAL" == cancelled ]]; then
+              echo '預期：正式封裝的原位中文可搜尋，來源不符或不支援時保留原文；實際正常匯出失敗階段如下。'
+              if [[ -f native-pdf-desktop-normal.log ]]; then tail -35 native-pdf-desktop-normal.log; fi
+            elif [[ "$NATIVE_PDF_WORKER_DELAYED" == failure || "$NATIVE_PDF_WORKER_DELAYED" == cancelled ]]; then
+              echo '預期：切檔取消不能覆蓋新檔；實際延遲切檔失敗階段如下。'
+              if [[ -f native-pdf-desktop-delayed.log ]]; then tail -35 native-pdf-desktop-delayed.log; fi
             elif [[ "$HISTORY_RESTART" == failure && -f history-restart.log ]]; then
               echo '預期：五份可從紀錄閱讀、重開精確原文不重翻、修改鍵不得沿用、清除不可復活；實際的第一個失敗與前一階段見下。'
               echo '~~~text'

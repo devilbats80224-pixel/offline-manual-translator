@@ -1,7 +1,7 @@
 // Live source and result ledger; only existing source/reading/OCR receipts.
 // No inference, document reads, rescan, approval, or paint authority here.
 import {pageCoverage,screenReading,imageCoverage} from './upload-coverage.mjs';
-import {nativeSourceGraph} from './source-graphic-inventory.mjs';
+import {nativeSourceGraph,readGraphicSourceWork} from './source-graphic-inventory.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 const stamp=x=>JSON.stringify(x,(_k,v)=>v instanceof Map?{map:[...v]}:v instanceof Set?{set:[...v]}:v);
 const outputStamp=x=>x?JSON.stringify([x.lines,x.result,x.unresolved]):null;
@@ -17,6 +17,15 @@ export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
  });
  const current=(r=revision)=>doc.fileDigest===edition&&stamp(r)===rev&&doc.sections.length===pages.length;
  const pageCurrent=i=>pages[i]?.section===doc.sections[i]&&pages[i].graph===stamp(nativeSourceGraph(doc.sections[i]))&&pages[i].units.length===doc.sections[i].units.length&&pages[i].units.every((u,k)=>u===doc.sections[i].units[k]);
+ function currentGraphicWork(i,inventory){
+  const p=pages[i],scan=p.scan;
+  if(!scan||!p.actualRegions)return;
+  // Publication may occur long after the scan. Revalidate the exact private
+  // original receipt; observed drift permanently retires just its work
+  // classification, even if mutable source geometry later looks the same.
+  if(!scan.workCurrent(inventory)){p.actualRegions=p.actualRegions.map(r=>({...r,sourceWork:null}));delete p.graphic?.ownerContinuation;}
+  else if(scan.ownerContinuation)p.graphic.ownerContinuation=scan.ownerContinuation;
+ }
  function refreshPage(i,section,image,r=revision,keepPartial=false){
   if(!current(r)||!pageCurrent(i))return false;
   const p=pages[i],next=outputStamp(section);
@@ -36,6 +45,8 @@ export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
    vector:inventory?.vector??null,annotation:inventory?.annotation??null,rasterOwnerScope:inventory?.needsQuickScan===false?'none':inventory?.unboundRaster===true?'unbound-raster':'not-proved',state:inventory?.needsQuickScan===false?'no-graphic-source':inventory?.needsQuickScan===true?'graphic-source-pending':'graphic-source-unknown'}:{state:'not-applicable',rasterCount:0};
   p.imageRows=doc.scanIllustrations?imageCoverage(doc,i+1,image,r):null;
   p.actualRegions=p.imageRows&&p.scan?.image===image&&p.scan.inventory===stamp(inventory)?p.scan.regions:null;
+  if(!p.actualRegions)p.scan?.workCurrent(null);
+  else currentGraphicWork(i,inventory);
   p.graphic.regionCount=p.actualRegions?.length??null;
   p.graphic.expectedRasterOwnersMissing=p.graphic.rasterCount===0?false:p.graphic.rasterCount>0&&p.actualRegions?.length===0?true:null;
   // Region/crop count is not the native raster occurrence count. A positive
@@ -56,32 +67,54 @@ export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
   if(!inventory||!Number.isSafeInteger(inventory.rasterCount)||inventory.rasterCount<0||!Number.isSafeInteger(count)||count<0||census.regions.length!==count||
    ![census.planned,census.completed].every(n=>Number.isSafeInteger(n)&&n>=0)||census.completed>census.planned||census.quickDone!==true||
    ['vector','annotation','annotationCount','annotationUnknown','tiny','unboundRaster'].some(k=>census[k]!==inventory[k]))return false;
+  const sourceWork=readGraphicSourceWork(census,inventory);
   const regions=census.regions.map((x,index)=>{
    if(x?.index!==index||![x.planned,x.completed,x.observed,x.mapped].every(n=>Number.isSafeInteger(n)&&n>=0)||x.completed>x.planned||x.mapped>x.observed||
     !['scan-incomplete','negative-unverified','group-context-negative-unverified','quick-only-unverified','observed-unmapped','positive-unverified'].includes(x.state))return null;
    const partial=x.partialResidual;
    if(partial!==undefined&&(!partial||partial.planned!==true||typeof partial.completed!=='boolean'||!Number.isSafeInteger(partial.unscannedBands)||partial.unscannedBands<0||partial.unscannedBands>3||partial.ownerRemainderHeld!==true||partial.completed&&x.completed===0))return null;
-   return {index,planned:x.planned,completed:x.completed,observed:x.observed,mapped:x.mapped,state:x.state,...(partial?{partialResidual:{planned:true,completed:partial.completed,unscannedBands:partial.unscannedBands,ownerRemainderHeld:true}}:{})};
+   return {index,planned:x.planned,completed:x.completed,observed:x.observed,mapped:x.mapped,state:x.state,sourceWork:sourceWork?.[index]??null,...(partial?{partialResidual:{planned:true,completed:partial.completed,unscannedBands:partial.unscannedBands,ownerRemainderHeld:true}}:{})};
   });
-  if(regions.some(x=>!x))return false;pages[i].scan={image,regions,inventory:stamp(inventory)};return true;
+  if(regions.some(x=>!x))return false;
+  let workLive=!!sourceWork;
+  const workCurrent=liveInventory=>{
+   if(!workLive)return false;
+   try{
+    const now=liveInventory===inventory&&current()&&pageCurrent(i)&&imageCoverage(doc,i+1,image,revision)?readGraphicSourceWork(census,inventory):null;
+    workLive=!!now&&now.length===sourceWork.length&&now.every((v,k)=>v===sourceWork[k]);
+   }catch{workLive=false;}
+   return workLive;
+  };
+  pages[i].scan={image,regions,inventory:stamp(inventory),workCurrent,ownerContinuation:sourceWork?census.ownerContinuation:null};return true;
  }
  function sync(sections,images,r=revision,keepPartial=false){if(!current(r))return false;return pages.every((_,i)=>refreshPage(i,sections?.[i],images?.[i],r,keepPartial));}
  function snapshot({bodyFinished=false,output=null}={}){
   if(!current()||!pages.every((_,i)=>pageCurrent(i)))return null;
-  const counts={},imageCounts={};let total=0,processed=0,placementPending=0,groupPending=0,graphicPending=0,unscanned=0,unknownItems=0,sourceItems=0,unboundItems=0,foreignOutputRows=0,mismatchedSourceRows=0;
+  const counts={},imageCounts={},graphicSourceWork={individualCropCompleted:0,contextScannedClassificationHeld:0,uncoveredSourceCropPending:0,receiptUnknownPages:0,continuationRemaining:0};let total=0,processed=0,placementPending=0,groupPending=0,graphicPending=0,unscanned=0,unknownItems=0,sourceItems=0,unboundItems=0,foreignOutputRows=0,mismatchedSourceRows=0;
   const sections=pages.map((p,i)=>{
    foreignOutputRows+=p.foreignOutputRows;mismatchedSourceRows+=p.mismatchedSourceRows;
    for(const x of p.rows){total++;if(x.processed)processed++;counts[x.action]=(counts[x.action]??0)+1;if(x.action==='whole-group-pending')groupPending++;
     if(doc.renderComparison&&x.processed&&x.action!=='protected-literal')placementPending++;}
    if(!p.items&&doc.renderComparison)unknownItems++;else if(p.items){sourceItems+=p.items.total;unboundItems+=p.items.unbound;}
+   if(p.actualRegions)currentGraphicWork(i,doc.graphicInventoryAt?.(i+1));
    const graphic=p.graphic??{state:doc.scanIllustrations?'graphic-source-unknown':'not-applicable',rasterCount:null};
-   if(!['no-graphic-source','not-applicable'].includes(graphic.state)){graphicPending++;if(!p.imageRows)unscanned++;}
+   if(!['no-graphic-source','not-applicable'].includes(graphic.state)){
+    graphicPending++;if(!p.imageRows)unscanned++;
+    const regions=p.actualRegions;
+    if(!regions||regions.length!==graphic.rasterCount||regions.some(r=>!r.sourceWork))graphicSourceWork.receiptUnknownPages++;
+    if(graphic.ownerContinuation)graphicSourceWork.continuationRemaining+=graphic.ownerContinuation.remaining;
+    for(const r of regions??[]){
+     if(r.sourceWork==='individual-crop-completed')graphicSourceWork.individualCropCompleted++;
+     else if(r.sourceWork==='context-scanned-classification-held')graphicSourceWork.contextScannedClassificationHeld++;
+     else if(r.sourceWork==='uncovered-source-crop-pending')graphicSourceWork.uncoveredSourceCropPending++;
+    }
+   }
    for(const x of p.imageRows??[])imageCounts[x.state]=(imageCounts[x.state]??0)+1;
    return {page:i+1,expectedRows:p.units.length,foreignOutputRows:p.foreignOutputRows,mismatchedSourceRows:p.mismatchedSourceRows,processedRows:p.rows.filter(x=>x.processed).length,items:p.items,graphic,imageObserved:p.imageRows?.length??null,regions:p.actualRegions??null,rows:p.rows.map(r=>({ordinal:r.ordinal,state:r.state,action:r.action,processed:r.processed,placement:r.placement,nativeItems:r.nativeSourceItems??null,groupMembers:r.sourceSemanticGroupMembers??r.sourceGroupMemberOrdinals??null})),imageRows:p.imageRows};
   });
   const pending=total-(counts['draft-reading']??0)-(counts['protected-literal']??0);
   const incomplete=processed!==total||pending>0||placementPending>0||graphicPending>0||unknownItems>0||unboundItems>0||foreignOutputRows>0||mismatchedSourceRows>0||!bodyFinished;
-  return {edition,total,processed,counts,sourceItems,unboundItems,unknownItems,foreignOutputRows,mismatchedSourceRows,placementPending,groupPending,graphicPending,unscanned,imageCounts,sections,processState:bodyFinished?(incomplete?'processed-incomplete':'processed-reading-screen-clear'):'processing',actualOutput:output,semanticAccepted:false,visualAccepted:false};
+  return {edition,total,processed,counts,sourceItems,unboundItems,unknownItems,foreignOutputRows,mismatchedSourceRows,placementPending,groupPending,graphicPending,unscanned,imageCounts,graphicSourceWork,sections,processState:bodyFinished?(incomplete?'processed-incomplete':'processed-reading-screen-clear'):'processing',actualOutput:output,semanticAccepted:false,visualAccepted:false};
  }
  for(let i=0;i<pages.length;i++)if(!refreshPage(i,null,null,revision))return null;
  return {current,sync,row,refreshPage,recordGraphicScan,snapshot};
@@ -89,6 +122,7 @@ export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
 }
 export function liveCoverageLabel(s){
  if(!s)return '來源清冊尚未完成，不能視為完整翻譯。';
+ const work=s.graphicSourceWork;
  const prefix=s.processState==='processed-incomplete'?'處理完成，翻譯／原位仍待核對':s.processState==='processed-reading-screen-clear'?'閱讀文字已整理（非語意驗收）':'來源清冊已建立／處理中';
- return prefix+'｜來源 '+s.total+' 段，已處理 '+s.processed+' 段，文字草稿 '+(s.counts['draft-reading']??0)+'，照錄 '+(s.counts['protected-literal']??0)+'，待補／核對 '+(s.total-(s.counts['draft-reading']??0)-(s.counts['protected-literal']??0))+'，圖像來源待核對 '+s.graphicPending+' 頁（未掃／無收據 '+s.unscanned+'），原位待驗 '+s.placementPending+' 段。'+(s.foreignOutputRows||s.mismatchedSourceRows?' 異常輸出 '+s.foreignOutputRows+' 段，來源不符／缺失 '+s.mismatchedSourceRows+' 段。':'');
+ return prefix+'｜來源 '+s.total+' 段，已處理 '+s.processed+' 段，文字草稿 '+(s.counts['draft-reading']??0)+'，照錄 '+(s.counts['protected-literal']??0)+'，待補／核對 '+(s.total-(s.counts['draft-reading']??0)-(s.counts['protected-literal']??0))+'，圖像來源待核對 '+s.graphicPending+' 頁（未掃／無收據 '+s.unscanned+'），原位待驗 '+s.placementPending+' 段。'+(s.foreignOutputRows||s.mismatchedSourceRows?' 異常輸出 '+s.foreignOutputRows+' 段，來源不符／缺失 '+s.mismatchedSourceRows+' 段。':'')+(work?' 圖區個別已掃 '+work.individualCropCompleted+' 區，群組脈絡已掃、待判讀 '+work.contextScannedClassificationHeld+' 區，尚未完整取樣 '+work.uncoveredSourceCropPending+' 區；另有 '+work.receiptUnknownPages+' 頁圖區收據不完整。'+(work.continuationRemaining?' 有界續掃尚有 '+work.continuationRemaining+' 區保留待核對。':''):'');
 }

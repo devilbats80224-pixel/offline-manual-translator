@@ -1,3 +1,4 @@
+import {currentGraphicContextCropMembers} from './ocr-coverage.mjs';
 // This is a source census, not a claim that vector paint is text, or that OCR
 // returning zero/only one label proves visual source completeness.
 const vectorPaintNames=['fill','eoFill','stroke','closeStroke','fillStroke','eoFillStroke','closeFillStroke','closeEOFillStroke','shadingFill','paintSolidColorImageMask'];
@@ -51,9 +52,11 @@ export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],
 // existing separately verified reviewedFigurePlan route, never a caller's
 // assertion that an OCR engine happened to return zero.
 const intersects=(a,b)=>Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x)&&Math.min(a.y+a.h,b.y+b.h)>Math.max(a.y,b.y);
-export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDone,labels,uncertainRows=0}){
+const sourceWorkReceipts=new WeakMap();
+export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDone,labels,uncertainRows=0,groupContext=null,ownerContinuation}){
  if(![regions,plans,labels].every(Array.isArray)||!Number.isInteger(completed)||completed<0||completed>plans.length||typeof quickDone!=='boolean')throw new RangeError('Source scan receipt invalid');
  const made=plans.slice(0,completed);
+ const contextCovered=quickDone?currentGraphicContextCropMembers(made,groupContext,regions,inventory):new Set();
  const contains=(p,r)=>p.x<=r.x&&p.y<=r.y&&p.x+p.w>=r.x+r.w&&p.y+p.h>=r.y+r.h;
  const rows=regions.map((r,index)=>{
   const touches=p=>p.fragmentGeometry===true?p.members?.some(m=>m.index===index):intersects(p,r);
@@ -61,16 +64,40 @@ export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDon
   const partial=plans.filter(p=>p.partialOwner===true&&['x','y','w','h'].every(k=>p.ownerBounds?.[k]===r[k]));
   const residual=partial.length===1?{planned:true,completed:made.includes(partial[0]),unscannedBands:partial[0].unscannedResidualBounds.length,ownerRemainderHeld:true}:null;
   const observed=labels.filter(x=>x.rect&&intersects(x.rect,r)),mapped=observed.filter(x=>Array.isArray(x.box)&&Array.isArray(x.figure)&&Array.isArray(r.ownerFigure)&&x.figure.length===r.ownerFigure.length&&x.figure.every((v,i)=>v===r.ownerFigure[i])).length;
-  return {index,planned,completed:done,fullyCropped,groupContextCropCompleted,...(residual?{partialResidual:residual}:{}),observed:observed.length,mapped,
+  const sourceWork=quickDone&&made.some(p=>p.fragmentGeometry!==true&&p.readingOnly!==true&&contains(p,r))?'individual-crop-completed':contextCovered.has(index)?'context-scanned-classification-held':'uncovered-source-crop-pending';
+  return {index,planned,completed:done,fullyCropped,groupContextCropCompleted,sourceWork,...(residual?{partialResidual:residual}:{}),observed:observed.length,mapped,
    state:!quickDone||done!==planned?'scan-incomplete':!observed.length?(fullyCropped?'negative-unverified':groupContextCropCompleted?'group-context-negative-unverified':'quick-only-unverified'):mapped!==observed.length?'observed-unmapped':'positive-unverified'};
  });
  const unowned=labels.filter(x=>!Array.isArray(x.box)||!Array.isArray(x.figure)).length;
- return {quickDone,planned:plans.length,completed,regions:rows,observed:labels.length,unowned,uncertainRows,
+ const receipt={quickDone,planned:plans.length,completed,regions:rows,observed:labels.length,unowned,uncertainRows,
   vector:inventory.vector,annotation:inventory.annotation,annotationCount:inventory.annotationCount,annotationUnknown:inventory.annotationUnknown,tiny:inventory.tiny,unboundRaster:inventory.unboundRaster,
   // Every generic positive/negative census needs independent source owner
   // closure. Existing exact reviewed photo/wordmark receipts bypass this
   // generic path only after document-wide proof and geometry match.
   held:inventory.needsQuickScan?1:0};
+ if(ownerContinuation!==undefined){
+  const {candidates,scheduled,completed:done,remaining,reason}=ownerContinuation??{};
+  const extra=plans.filter(p=>p.sourceOwnerContinuation===true),completedExtra=made.filter(p=>p.sourceOwnerContinuation===true),ids=new Set(extra.map(p=>p.sourceOwnerIndex));
+  if([candidates,scheduled,done,remaining].every(x=>Number.isSafeInteger(x)&&x>=0)&&scheduled<=24&&done<=scheduled&&scheduled<=candidates&&candidates<=regions.length&&remaining===candidates-done&&
+    scheduled===extra.length&&done===completedExtra.length&&ids.size===extra.length&&extra.every(p=>Number.isSafeInteger(p.sourceOwnerIndex)&&p.sourceOwnerIndex>=0&&p.sourceOwnerIndex<regions.length&&contains(p,regions[p.sourceOwnerIndex]))&&
+    ['complete','batch-cap','time-cap','stale','ocr-held','observed-owner-held'].includes(reason)&&(reason!=='complete'||remaining===0))receipt.ownerContinuation=Object.freeze({candidates,scheduled,completed:done,remaining,reason});
+ }
+ sourceWorkReceipts.set(receipt,{inventory,regions,made,groupContext,ownerContinuation:receipt.ownerContinuation,graph:JSON.stringify(regions),planGraph:JSON.stringify(made),quickDone,planned:plans.length,completed,regionRows:rows,sourceWork:rows.map(r=>r.sourceWork)});
+ return receipt;
+}
+// Only a current real census may supply the new per-region work count.
+// Legacy or copied receipts can still expose old diagnostic states, not a
+// completed source context.
+export function readGraphicSourceWork(receipt,inventory){
+ try{
+  const r=sourceWorkReceipts.get(receipt);
+  if(!r||r.inventory!==inventory||r.regionRows!==receipt.regions||JSON.stringify(r.regions)!==r.graph||JSON.stringify(r.made)!==r.planGraph||
+    receipt.quickDone!==r.quickDone||receipt.planned!==r.planned||receipt.completed!==r.completed||receipt.ownerContinuation!==r.ownerContinuation||
+    r.sourceWork.length!==receipt.regions.length||r.sourceWork.some((s,i)=>receipt.regions[i].index!==i||receipt.regions[i].sourceWork!==s))return null;
+  const covered=currentGraphicContextCropMembers(r.made,r.groupContext,r.regions,inventory);
+  if(r.sourceWork.some((s,i)=>s==='context-scanned-classification-held'&&!covered.has(i)))return null;
+  return r.sourceWork.slice();
+ }catch{return null;}
 }
 
 // Exact reviewed result packs use the same source scope as a normal upload.

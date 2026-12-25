@@ -533,6 +533,18 @@ export async function renderText(source,terms,call,options={}){
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
 }
+// The existing deterministic renderer, not a duplicated list of roles,
+// decides whether a physical source member already has its own reading.
+// Any returned result (including an explicit protected hold) stays on the
+// normal member path. Only the exact blocked inference sentinel is a miss.
+export async function nativeParagraphMemberEstablished(source,terms,options={}){
+ const unavailable=Error('Native paragraph member preflight cannot infer');
+ try{
+  await renderText(source,terms,()=>{throw unavailable;},{...options,
+   verifiedFailedAnchorRetry:null,contextualRetry:null,[compactRetryBudgetKey]:{used:false}});
+  return true;
+ }catch(error){return error!==unavailable;}
+}
 async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,[compactRetryBudgetKey]:compactBudget}={}) {
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};

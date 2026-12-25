@@ -179,7 +179,8 @@ test('actual approved-domain renderer reuses an independently verified durable a
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);',app.indexOf('async function resolveDraft(')),end=app.indexOf('const foreignHome=',start);
  assert.ok(start>0&&end>start);
  const helperStart=app.indexOf('async function currentAutomaticHit(');
- const helper=helperStart<0?'':app.slice(helperStart,app.indexOf('async function resolveDraft(',helperStart));
+ const helperEnd=app.indexOf('// Select only exact current native paragraph runs',helperStart);assert.ok(helperStart>=0&&helperEnd>helperStart);
+ const helper=app.slice(helperStart,helperEnd);
  const actual=helper+app.slice(start,end)+'return null;';
  const {readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs');
  const {renderText,verifyAutomaticRelation,verifySavedProcedure,parseGlossary,preserveInstruction}=await import('../src/core.mjs');
@@ -266,4 +267,16 @@ test('actual approved-domain renderer reuses an independently verified durable a
  }
  assert.deepEqual(await generic({postMutate:'none'}),['其他文字',translation]);
  const correct=await renderText(wiper,terms,()=>{throw Error('no inference');},context);assert.equal(correct.text,wiperTarget);
+});
+
+test('group postcommit memory projection preserves unrelated CAS but rejects exact relevant added or blocked relation',async()=>{
+ const m=await import('../src/automatic-translation-memory.mjs');
+ const member=await m.captureAutomaticMemberMemory([],same,[source]);
+ assert.ok(member);assert.equal(member([]),true);
+ const unrelated=await m.learnFinishedTranslations([], [{...proposal,scope:other}],{completed:true,verify:proof});
+ assert.equal(unrelated.length,1);assert.equal(member(unrelated),true);
+ const relevant=await m.learnFinishedTranslations(unrelated,[proposal],{completed:true,verify:proof});
+ assert.equal(relevant.length,2);assert.equal(member(relevant),false);
+ assert.equal(member([{key:relevant[1].key,blocked:true}]),false);
+ assert.equal(member(m.readAutomaticMemory(m.serializeAutomaticMemory(unrelated))),true);
 });

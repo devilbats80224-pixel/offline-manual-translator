@@ -81,3 +81,39 @@ test('missing or malformed live target does not count as processed; empty is exp
  assert.equal(l.refreshPage(0,{lines:units.map(x=>x.text),result:['',units[1].text,'等待 40 nm。']},null,revision),true);
  q=l.snapshot({bodyFinished:true});assert.equal(q.total,3);assert.equal(q.processed,2);assert.equal(q.processState,'processed-incomplete');assert.equal(q.sections[0].rows[0].state,'missing-target');
 });
+
+test('live graphic work reports completed context classification held separately from uncovered owner work, never acceptance',async()=>{
+ const {graphicFragmentAreas}=await import('../src/ocr-coverage.mjs'),{sourceCoverageCensus}=await import('../src/source-graphic-inventory.mjs');
+ const {doc,revision}=fixture(),inventory={rasterCount:6,needsQuickScan:true,vector:false,annotation:false,annotationCount:0,annotationUnknown:false,tiny:6,unboundRaster:false};
+ doc.graphicInventoryAt=()=>inventory;
+ const regions=Array.from({length:5},(_,i)=>({x:10+i*4,y:20,w:4,h:9,ownerFigure:[10+i*4,100,14+i*4,109]}));regions.push({x:120,y:100,w:3,h:3,ownerFigure:[120,10,123,13]});
+ const context={regions,inventory,paintReceipts:regions.map((_,i)=>({operatorIndex:i,expected:1,bound:1,malformed:false})),uprightNamed:[],textRegions:[],width:200,height:200,rotation:0,reviewedGroups:[]};
+ const plan=graphicFragmentAreas(context)[0];assert.equal(plan.members.length,5);
+ const census=sourceCoverageCensus(inventory,{regions,groupContext:context,plans:[plan],completed:1,quickDone:true,labels:[]});
+ const image={label:'PDF 第 1 頁 · 圖片辨識待校（1 段）',lines:['AFTER'],result:['之後'],unresolved:[false],imageReview:{images:6,labels:1,uncertain:0,untranslated:0,unplaced:1}};
+ assert.equal(recordImageCoverage(doc,1,image,[{ordinal:0,source:'AFTER',target:'之後',ownerBound:false,placement:'unplaced'}],{context:captureImageCoverageContext(doc,1,revision),revision,diagnostics:{empty:null,uncertainRows:0,sourceHeld:0,untranslated:0}}),true);
+ const ledger=createLiveReaderLedger(doc,revision);
+ function check(receipt,held,uncovered,unknown){
+  assert.equal(ledger.recordGraphicScan(0,image,receipt,revision),true);assert.equal(ledger.refreshPage(0,null,image,revision),true);
+  const s=ledger.snapshot({bodyFinished:true});assert.equal(s.graphicPending,1);assert.equal(s.unscanned,0);
+  assert.equal(s.graphicSourceWork.contextScannedClassificationHeld,held);assert.equal(s.graphicSourceWork.uncoveredSourceCropPending,uncovered);assert.equal(s.graphicSourceWork.receiptUnknownPages,unknown);
+  assert.equal(s.semanticAccepted,false);assert.equal(s.visualAccepted,false);
+  if(held)assert.match(liveCoverageLabel(s),/群組脈絡已掃、待判讀 5 區/);
+ }
+ check(census,5,1,0);
+ doc.graphicInventoryAt=()=>({...inventory});assert.equal(ledger.refreshPage(0,null,image,revision),true);
+ assert.equal(ledger.snapshot().graphicSourceWork.contextScannedClassificationHeld,0);
+ assert.equal(ledger.snapshot().graphicSourceWork.receiptUnknownPages,1);
+ doc.graphicInventoryAt=()=>inventory;assert.equal(ledger.refreshPage(0,null,image,revision),true);
+ assert.equal(ledger.snapshot().graphicSourceWork.contextScannedClassificationHeld,0,'same-valued restored inventory does not resurrect');
+ check({...census},0,0,1);
+ check(census,5,1,0);
+ regions[0].ownerFigure[0]++;
+ assert.equal(ledger.snapshot().graphicSourceWork.contextScannedClassificationHeld,0,'same region drift without re-record');
+ regions[0].ownerFigure[0]--;assert.equal(ledger.refreshPage(0,null,image,revision),true);
+ assert.equal(ledger.snapshot().graphicSourceWork.contextScannedClassificationHeld,0,'restored geometry cannot resurrect retired work');
+ check(census,5,1,0);context.width++;
+ assert.equal(ledger.refreshPage(0,null,image,revision),true);assert.equal(ledger.snapshot().graphicSourceWork.contextScannedClassificationHeld,0);
+ context.width--;assert.equal(ledger.refreshPage(0,null,image,revision),true);
+ assert.equal(ledger.snapshot().graphicSourceWork.contextScannedClassificationHeld,0,'same-valued restored viewport cannot resurrect');
+});

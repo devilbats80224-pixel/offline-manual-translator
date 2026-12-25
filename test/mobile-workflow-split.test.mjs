@@ -113,7 +113,7 @@ test('independent native Intel canonical lanes gate the same full assertion set 
  }
  assert.ok(audit.includes('require_outcomes "$combined" BROWSER'));
  assert.ok(audit.includes('*) echo "Unknown desktop CI lane"'));
- assert.ok(audit.includes('if [[ "$RUNNER_OS" == macOS && "$LANE" == render ]]; then require_outcomes success NATIVE_PDF_WORKER; else require_outcomes skipped NATIVE_PDF_WORKER; fi'));
+ assert.ok(audit.includes('if [[ "$RUNNER_OS" == macOS && "$LANE" == render ]]; then require_outcomes success NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; else require_outcomes skipped NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; fi'));
  assert.match(desktop,/fail-fast: false/u);
  assert.doesNotMatch(desktop,/continue-on-error|timeout-minutes: (?!17\b|2\b|4\b)\d+/u);
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
@@ -125,12 +125,12 @@ test('actual desktop lane audit rejects any required missing, skipped, failed or
  const audit=desktop.split('      - name: Require every check assigned to this desktop lane\n')[1].split('      - name: Browser failure details\n')[0];
  const script=audit.split('        run: |\n')[1].trimEnd().split('\n').map(line=>line.slice(10)).join('\n');
  const canonical=['CANONICAL_REUSE','CANONICAL_PREFIX','CANONICAL_SKU','CANONICAL_WIPE'];
- const keys=['HOSTED','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER',...canonical];
+ const keys=['HOSTED','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER_NORMAL','NATIVE_PDF_WORKER_DELAYED',...canonical];
  const lanes=[
   ['all','Linux',['HOSTED','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART']],
   ['all','Windows',['HOSTED','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART']],
   ['hosted','macOS',['HOSTED','CATALOG','FORMATS']],
-  ['render','macOS',['SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER']],
+  ['render','macOS',['SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER_NORMAL','NATIVE_PDF_WORKER_DELAYED']],
   ...canonical.map(key=>['canonical-'+key.slice(10).toLowerCase(),'macOS',[key]]),
  ];
  const run=(env)=>spawnSync('bash',['-c',script],{env:{PATH:process.env.PATH,GITHUB_STEP_SUMMARY:'/dev/null',...env},encoding:'utf8'});
@@ -140,7 +140,59 @@ test('actual desktop lane audit rejects any required missing, skipped, failed or
   for(const key of required)for(const status of ['failure','cancelled','skipped','']){
    assert.notEqual(run({...env,[key]:status}).status,0,lane+' '+key+' '+status);
   }
-  const extra=keys.find(key=>!required.includes(key));assert.notEqual(run({...env,[extra]:'success'}).status,0,lane+' unexpected run');
+  for(const key of keys.filter(key=>!required.includes(key)))assert.notEqual(run({...env,[key]:'success'}).status,0,lane+' unexpected '+key);
+  for(const key of required){const omitted={...env};delete omitted[key];assert.notEqual(run(omitted).status,0,lane+' missing '+key);}
   assert.notEqual(run({...env,LANE:'unknown'}).status,0);
  }
+});
+
+function exactDesktopNativePair(workflow){
+ const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
+ const steps=desktop.split(/^      - name: /mu).slice(1);
+ const normal=steps.filter(s=>s.includes('\n        id: native_pdf_worker_normal\n'));
+ const delayed=steps.filter(s=>s.includes('\n        id: native_pdf_worker_delayed\n'));
+ assert.equal(normal.length,1);assert.equal(delayed.length,1);
+ assert.ok(steps.indexOf(delayed[0])===steps.indexOf(normal[0])+1,'normal must finish first');
+ assert.equal(normal[0].trim(),`Verify scoped native PDF normal Save and independent reopen on desktop
+        id: native_pdf_worker_normal
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render'
+        timeout-minutes: 2
+        run: set -o pipefail; node test/native-worker-normal-package-browser.mjs 2>&1 | tee native-pdf-desktop-normal.log`);
+ assert.equal(delayed[0].trim(),`Verify native PDF delayed worker switch guard on desktop
+        id: native_pdf_worker_delayed
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render' && steps.native_pdf_worker_normal.outcome == 'success'
+        timeout-minutes: 2
+        run: set -o pipefail; node test/native-worker-delayed-switch-browser.mjs 2>&1 | tee native-pdf-desktop-delayed.log`);
+ const audit=steps.find(s=>s.startsWith('Require every check assigned to this desktop lane'));
+ const failure=steps.find(s=>s.startsWith('Browser failure details'));
+ for(const s of [audit,failure])for(const lane of ['NORMAL','DELAYED'])
+  assert.ok(s.includes('NATIVE_PDF_WORKER_'+lane+': ${{ steps.native_pdf_worker_'+lane.toLowerCase()+'.outcome }}'));
+ assert.ok(audit.includes('then require_outcomes success NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; else require_outcomes skipped NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; fi'));
+ assert.ok(failure.includes('Native PDF stages: normal=%s, delayed=%s.'));
+ assert.ok(failure.includes('if [[ "$NATIVE_PDF_WORKER_NORMAL" == failure || "$NATIVE_PDF_WORKER_NORMAL" == cancelled ]]'));
+ assert.ok(failure.includes('elif [[ "$NATIVE_PDF_WORKER_DELAYED" == failure || "$NATIVE_PDF_WORKER_DELAYED" == cancelled ]]'));
+ assert.ok(failure.includes('tail -35 native-pdf-desktop-normal.log')&&failure.includes('tail -35 native-pdf-desktop-delayed.log'));
+ assert.doesNotMatch(desktop,/continue-on-error/u);
+}
+test('separate required macOS normal and delayed worker tests preserve each two-minute cap and deny missing or bypassed steps',()=>{
+ exactDesktopNativePair(workflow);
+ const section=workflow.match(/      - name: Verify scoped native PDF normal Save and independent reopen on desktop\n[\s\S]*?(?=      - name: Verify scan-limit)/u)?.[0];assert.ok(section);
+ const priorCombined=`      - name: Verify scoped native PDF normal Save and stale-worker guard on desktop
+        id: native_pdf_worker
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render'
+        timeout-minutes: 2
+        run: set -o pipefail; (node test/native-worker-normal-package-browser.mjs && node test/native-worker-delayed-switch-browser.mjs) 2>&1 | tee native-pdf-desktop.log
+`;
+ const original=workflow.replace(section,priorCombined);assert.notEqual(original,workflow);assert.throws(()=>exactDesktopNativePair(original));
+ for(const [a,b] of [
+  ["&& steps.native_pdf_worker_normal.outcome == 'success'",""],
+  ['node test/native-worker-normal-package-browser.mjs 2>&1 | tee native-pdf-desktop-normal.log','true'],
+  ['node test/native-worker-delayed-switch-browser.mjs 2>&1 | tee native-pdf-desktop-delayed.log','true'],
+  ['timeout-minutes: 2\n        run: set -o pipefail; node test/native-worker-normal','timeout-minutes: 1\n        run: set -o pipefail; node test/native-worker-normal'],
+  ['timeout-minutes: 2\n        run: set -o pipefail; node test/native-worker-delayed','timeout-minutes: 3\n        run: set -o pipefail; node test/native-worker-delayed'],
+  ['require_outcomes success NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED','require_outcomes success NATIVE_PDF_WORKER_NORMAL'],
+  ['require_outcomes skipped NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED','require_outcomes skipped NATIVE_PDF_WORKER_DELAYED'],
+  ['steps.native_pdf_worker_delayed.outcome','steps.native_pdf_worker_normal.outcome'],
+  ['tail -35 native-pdf-desktop-delayed.log','tail -35 native-pdf-desktop-normal.log']
+ ]){const changed=workflow.replace(a,b);assert.notEqual(changed,workflow);assert.throws(()=>exactDesktopNativePair(changed));}
 });

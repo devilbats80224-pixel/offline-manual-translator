@@ -220,3 +220,10 @@ test('actual app confirmation policy is deterministic, current and source-only; 
  try{await scan(job,1,1,()=>{},()=>false,{signal:new AbortController().signal,illustrations:owner},0,true);}
  finally{await owner.close();}
 });
+
+test('normal buffer cap preserves already buffered source custody; actual cancellation retires it',async()=>{
+ let ended;const done=new Promise(resolve=>ended=resolve);
+ const p=prefetchImagePages(async emit=>{try{emit(1,{labels:['one']});emit(2,{labels:['x'.repeat(200)]});}finally{ended();}},{maxBytes:100});
+ await done;assert.equal(p.current(),true);assert.deepEqual(await p.take(1),{labels:['one']});assert.equal(await p.take(2),null);
+ p.cancel();assert.equal(p.current(),false);await p.close();
+});

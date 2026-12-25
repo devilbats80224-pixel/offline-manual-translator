@@ -79,3 +79,12 @@ test('geometry-only remainder stays held; observed remainder can take at most tw
  assert.equal(q.heldGeometryMembers,40);assert.equal(q.scheduledMembers,80);
  assert.equal(wholePageGraphicFragmentPlan(new Array(1501).fill(null),areas,f).crops.length,8,'invalid observation cannot erase ordinary geometry scan');
 });
+
+test('effective member source coverage requires a current genuine complete context, not a copied plan or missing member',()=>{
+ const f=fixture(),plan=graphicFragmentAreas(f)[0],source={regions:f.regions,groupContext:f,plans:[plan],completed:1,quickDone:true,labels:[]};
+ const count=c=>c.regions.filter(r=>r.sourceWork==='context-scanned-classification-held').length;
+ assert.equal(count(sourceCoverageCensus(f.inventory,source)),f.regions.length);
+ for(const data of [{...source,completed:0},{...source,plans:[{...plan}]},{...source,groupContext:{...f}},{...source,regions:f.regions.slice()}])assert.equal(count(sourceCoverageCensus(f.inventory,data)),0);
+ f.regions[0].ownerFigure[0]++;
+ assert.equal(count(sourceCoverageCensus(f.inventory,source)),0);
+});

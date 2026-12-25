@@ -72,7 +72,7 @@ import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdf
 import {rasterBounds,namedUprightRasterPlacements,sameUprightRasterPlacement,namedOrthogonalRasterPlacements,sameEmbeddedImagePlacement,embeddedOwnerPaintWindow,embeddedRasterOmission,hitsRaster,verifiedBlankAdvance,verifiedRightBlankFence,verifiedSourceFenceBlockers,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
-import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows,partialOwnerSourceCropFrame,distinctPartialOwnerRows,planHeldImageLabelConfirmation,takeConfirmedImageLabel,bindHeldConfirmationRecord,stickyHeldConfirmationCurrent,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
+import {imageTextCandidates,planImageCrops,prepareUncoveredImageContinuation,currentOwnerContinuationRows,bindOwnerContinuationRecord,planSuspectCrops,projectOcrRows,partialOwnerSourceCropFrame,distinctPartialOwnerRows,planHeldImageLabelConfirmation,takeConfirmedImageLabel,bindHeldConfirmationRecord,stickyHeldConfirmationCurrent,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
 import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
@@ -446,15 +446,37 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         const stripCrops=stripAreas.filter(p=>!p.reviewedGeometry);
         const stripObservations=[];
+        const initialImagePlans=planImageCrops(imageRegions,first.labels,canvas.width,canvas.height);
         const crops=[
           ...planSuspectCrops(first.suspects,first.labels,canvas.width,canvas.height),
-          ...planImageCrops(imageRegions,first.labels,canvas.width,canvas.height),
+          ...initialImagePlans,
           ...stripCrops
         ];
-        const crop=document.createElement('canvas');let completedCrops=0,partialOwnerHeld=0;
+        const crop=document.createElement('canvas');let completedCrops=0,partialOwnerHeld=0,ownerContinuation=null,offeredContinuation=false;
+        const continuationSection=sections[index-1],continuationBinding=graphicInventory.get(index);
+        const continuationInventory=currentGraphicInventory(continuationBinding,continuationSection);
+        const continuationGraph=()=>JSON.stringify([geometry.raster,geometry.text,geometry.paintReceipts,geometry.inventory]);
+        const continuationSeal=initialImagePlans.length===12?continuationGraph():null;
+        const continuationSourceCurrent=stickyHeldConfirmationCurrent(()=>!!continuationSeal&&sections[index-1]===continuationSection&&
+          imageGeometry.get(index)===geometry&&graphicInventory.get(index)===continuationBinding&&continuationInventory===geometry.inventory&&
+          currentGraphicInventory(continuationBinding,continuationSection)===continuationInventory&&continuationGraph()===continuationSeal);
+        const continuationCurrent=()=>!shouldStop()&&!signal?.aborted&&continuationSourceCurrent();
         try{
-          for(const [i,plan] of crops.entries()){
+          for(let i=0;;i++){
             if(shouldStop())break;
+            if(i===crops.length){
+              if(!offeredContinuation){
+                offeredContinuation=true;
+                if(completedCrops===crops.length&&stripContext&&continuationCurrent())ownerContinuation=prepareUncoveredImageContinuation(stripContext,{
+                  initialImagePlans,completedPlans:crops.slice(),labels:imageTextCandidates(rows,settings).labels,current:continuationCurrent,sourceCurrent:continuationSourceCurrent});
+              }
+              const next=ownerContinuation?.takeBatch(imageTextCandidates(rows,settings).labels)??[];
+              if(!next.length)break;
+              crops.push(...next);
+            }
+            const plan=crops[i];
+            if(plan.sourceOwnerContinuation&&!ownerContinuation.ready(plan,imageTextCandidates(rows,settings).labels))break;
+            try{
             crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
             const ctx=crop.getContext('2d');
             if(plan.partialOwner===true){
@@ -484,10 +506,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               ctx.putImageData(frame,0,0);
             }
             observe?.(plan.mode===7?'suspect-crop':'image-crop',index,i+1,crops.length,crop.width*crop.height);
+            if(plan.sourceOwnerContinuation&&!ownerContinuation.ready(plan,imageTextCandidates(rows,settings).labels))break;
             const projected=projectOcrRows(await recognize(crop,plan.mode),plan);
+            if(plan.sourceOwnerContinuation){
+              if(!currentOwnerContinuationRows(projected,plan)){ownerContinuation.hold();break;}
+              if(!ownerContinuation.complete(plan))break;
+            }
             if((typeof __LITE__==='undefined'||!__LITE__)&&plan.readingOnly)stripObservations.push(...groupedGraphicOcrObservations(projected,plan,stripContext,fragmentContext?.priorityCrops.includes(plan)===true).map(label=>({label,priority:fragmentContext?.priorityCrops.includes(plan)===true})));
             else if(plan.partialOwner===true){const distinct=distinctPartialOwnerRows(projected,imageTextCandidates(rows,settings).labels,plan.ownerBounds,plan.residualBounds);rows.push(...distinct.rows);partialOwnerHeld+=distinct.held;}
             else rows.push(...projected);completedCrops++;
+            }catch(error){if(!plan.sourceOwnerContinuation)throw error;ownerContinuation.hold();break;}
           }
         }finally{crop.width=crop.height=0;}
         let labelConfirmation=null,confirmationCurrent=null;
@@ -600,13 +628,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 labels,canvas,view,current:()=>!shouldStop()&&!artwork.stopped()&&sections[index-1]===nativeReadingSection});
             }
           }
-          if(confirmationCurrent&&!confirmationCurrent())throw Error('原始圖字辨識範圍已變動，請重新辨識。');
+          if(confirmationCurrent&&!confirmationCurrent()||ownerContinuation?.status().completed&&!ownerContinuation.sourceCurrent())throw Error('原始圖字辨識範圍已變動，請重新辨識。');
           observe?.('ready',index);
-          const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,quickDone:true,labels,uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)+partialOwnerHeld});
+          const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,quickDone:true,labels,groupContext:stripContext,ownerContinuation:ownerContinuation?.status(),uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)+partialOwnerHeld});
           if(fragmentContext)sourceCoverage.fragmentGeometry={candidateGroups:fragmentContext.candidateGroups,candidateMembers:fragmentContext.candidateMembers,scheduledMembers:fragmentContext.scheduledMembers,heldGeometryMembers:fragmentContext.heldGeometryMembers,wholePageCandidates:fragmentContext.observations.length,wholePageAppended};
           const result={...found,labels,wordmark,imageCount:imageRegions.length,sourceCoverage,sourceCoverageHeld:sourceCoverage.held,...(labelConfirmation?{labelConfirmation}:{})};
-          if(confirmationCurrent&&!bindHeldConfirmationRecord(result,confirmationCurrent))throw Error('原始圖字辨識範圍已變動，請重新辨識。');
+          if(confirmationCurrent&&!bindHeldConfirmationRecord(result,confirmationCurrent)||ownerContinuation?.status().completed&&!bindOwnerContinuationRecord(result,ownerContinuation.sourceCurrent))throw Error('原始圖字辨識範圍已變動，請重新辨識。');
           await consume(index,result);
+          if(ownerContinuation?.status().completed&&!ownerContinuation.sourceCurrent())throw Error('原始圖字辨識範圍已變動，請重新辨識。');
         }
       }finally{canvas.width=canvas.height=0;page.cleanup();}
     }

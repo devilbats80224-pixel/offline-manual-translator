@@ -2,7 +2,7 @@
 // Keep the OCR workers bounded upstream and the translation engine downstream.
 export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
  const controller=new AbortController(),ready=new Map(),waiters=new Set();
- let bytes=0,done=false;
+ let bytes=0,done=false,revoked=false;
  const signal=controller.signal;
  const wake=()=>{for(const notify of waiters)notify();waiters.clear();};
  const emit=(page,data)=>{
@@ -22,8 +22,11 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
      if(!item)return null;
      bytes-=item.size;ready.delete(page);return item.data;
    },
-   cancel(){controller.abort();wake();},
-   async close(){controller.abort();wake();await settled;ready.clear();},
+   // A normal producer EOF or buffer-cap stop preserves already buffered
+   // pages. Explicit queue cancellation/closure revokes their custody.
+   current(){return !revoked;},
+   cancel(){revoked=true;controller.abort();wake();},
+   async close(){revoked=true;controller.abort();wake();await settled;ready.clear();},
  };
 }
 

@@ -48,6 +48,59 @@ const adjacent=(a,b)=>aligned(a,b)&&a[2]-b[2]>=Math.max(a[4],b[4])&&a[2]-b[2]<=M
 const singleColumn=(s,anchor)=>s.rows.every(r=>r.members.every(b=>aligned(anchor,b)));
 const overlaps=(a,b)=>a[1]<b[1]+b[3]&&b[1]<a[1]+a[3]&&a[2]<b[2]+b[4]&&b[2]<a[2]+a[4];
 const exclusive=(s,ordinals)=>s.rows.every((r,i)=>ordinals.includes(i)||r.members.every(b=>ordinals.every(o=>s.rows[o].members.every(a=>!overlaps(a,b)))));
+// The physical extractor deliberately caps ordinary text blocks at six
+// lines. A source-only semantic paragraph may bridge such a boundary only
+// where the exact current original lines prove one continuous column/font,
+// open tail followed by lowercase continuation, and closed whole prose.
+const closedProse=t=>/[.!?]$/u.test(t.trim())&&!/\b(?:Fig|No|Dr|Mr|Mrs|Ms|vs|e\.g|i\.e|approx|min|sec)\.$/iu.test(t.trim());
+const paragraphStart=t=>/^[A-Z][a-zA-Z]/u.test(t.trim())&&!startsPdfIndependentRow(t)&&!isPdfContentsRow(t);
+const paragraphContinuation=t=>/^[a-z][a-zA-Z]/u.test(t.trim())&&!startsPdfIndependentRow(t)&&!isPdfContentsRow(t);
+function paragraphFonts(rows){
+ const fonts=[];
+ for(const r of rows)for(const b of r.boxes){
+  const style=own(b,'styleRuns');if(!denseOwnDataArray(style)||!style.length)return null;
+  const names=style.map(x=>own(x,'fontName'));if(names.some(n=>typeof n!=='string'||!n))return null;
+  fonts.push(names);
+ }
+ return JSON.stringify(fonts);
+}
+function sameParagraphFont(rows){
+ const stamp=paragraphFonts(rows);if(!stamp)return false;
+ return new Set(JSON.parse(stamp).flat()).size===1;
+}
+function completeNativeOwners(doc,page,ordinals){
+ const ownership=nativeItemOwnershipForDocument(doc,page),rows=ordinals.map(n=>ownership?.rows[n]);
+ return rows.every(r=>r?.role==='native-extraction-source-items-only')&&rows.flatMap(r=>r.indices).every((n,i,a)=>i===0||n>a[i-1]);
+}
+function continuedParagraphs(doc,index,s){
+ const groups=[];
+ for(let i=0;i<s.rows.length;i++){
+  const a=s.rows[i],first=a.members[0],prior=s.rows[i-1];
+  if(i===0&&index>0||a.members.length<6||a.text.length<400||!paragraphStart(a.text)||
+     prior&&adjacent(prior.members.at(-1),first)&&!closedProse(prior.text))continue;
+  const ordinals=[i];let end=i,total=a.text.length;
+  while(!closedProse(s.rows[end].text)&&end+1<s.rows.length&&ordinals.length<4){
+   const left=s.rows[end],right=s.rows[end+1],last=left.members.at(-1),next=right.members[0];
+   if(left.members.length<6||!paragraphContinuation(right.text)||!adjacent(last,next)||!aligned(first,next)||
+      !sameParagraphFont([a,left,right])||total+1+right.text.length>2400)break;
+   total+=1+right.text.length;ordinals.push(++end);
+  }
+  if(ordinals.length<2||!closedProse(s.rows[end].text)||!exclusive(s,ordinals)||!sameParagraphFont(ordinals.map(n=>s.rows[n]))||
+     !completeNativeOwners(doc,index+1,ordinals))continue;
+  // Every internal original physical line must share the same exact column
+  // and ordinary leading, not just the two outer row rectangles.
+  const lines=ordinals.flatMap(n=>s.rows[n].members);
+  if(lines.some((b,k)=>{
+   if(k===lines.length-1&&b[3]<35&&closedProse(b[0])){
+    const prior=lines[k-1],dy=prior[2]-b[2];
+    return b[3]<b[4]*1.5||Math.abs(first[1]-b[1])>Math.min(3,b[4]*.3)||Math.abs(first[4]-b[4])>Math.min(2,b[4]*.2)||dy<b[4]||dy>b[4]*1.65;
+   }
+   return !aligned(first,b)||k>0&&!adjacent(lines[k-1],b);
+  }))continue;
+  groups.push(ordinals);i=end;
+ }
+ return groups;
+}
 const receipts=new WeakMap();
 function make(doc,edition,role,pages,occurrences){
  const members=Object.freeze(occurrences.map(([index,ordinal])=>Object.freeze({page:index+1,ordinal})));
@@ -55,14 +108,15 @@ function make(doc,edition,role,pages,occurrences){
  const itemProof=members.map(m=>nativeItemOwnershipForDocument(doc,m.page)?.rows[m.ordinal]??null);
  const sourceProvenance=itemProof.every(Boolean)?'native-item-bound':'native-geometry-only';
  const itemGraph=JSON.stringify(itemProof);
- const token=Object.freeze({}),group=Object.freeze({token,source,members,role,sourceProvenance});receipts.set(token,{group,doc,edition,pages,source,members,role,itemGraph});
+ const token=Object.freeze({}),group=Object.freeze({token,source,members,role,sourceProvenance});receipts.set(token,{group,doc,edition,pages,source,members,role,itemGraph,...(role==='native-continued-paragraph'?{fontStamp:paragraphFonts(occurrences.map(([i,n])=>pages.get(i).rows[n]))}:{})});
  return group;
 }
 export function nativeSemanticGroupCurrent(group,doc){
  const r=receipts.get(group?.token);
  try{return !!r&&r.group===group&&r.doc===doc&&r.edition===own(doc,'fileDigest')&&group.source===r.source&&group.members===r.members&&group.role===r.role&&
  [...r.pages].every(([index,before])=>currentSnapshot(before,snapshot(doc,index)))&&
- JSON.stringify(r.members.map(m=>nativeItemOwnershipForDocument(doc,m.page)?.rows[m.ordinal]??null))===r.itemGraph;}catch{return false;}
+ JSON.stringify(r.members.map(m=>nativeItemOwnershipForDocument(doc,m.page)?.rows[m.ordinal]??null))===r.itemGraph&&
+ (r.role!=='native-continued-paragraph'||paragraphFonts(r.members.map(m=>snapshot(doc,m.page-1)?.rows[m.ordinal]).filter(Boolean))===r.fontStamp);}catch{return false;}
 }
 // New groups are scoped read proposals, never replacement of two native units
 // with a synthetic row. Cross-page proposals require a simple one-column page
@@ -88,6 +142,7 @@ export function nativeSemanticGroupsForPage(doc,index){
    if(openCondition(a.text)&&closedContinuation(b.text)&&adjacent(a.members.at(-1),b.members[0])&&exclusive(s,[i,i+1]))
     add('adjacent-native-clause',[[index,i],[index,i+1]],pages);
   }
+  for(const members of continuedParagraphs(doc,index,s))add('native-continued-paragraph',members.map(n=>[index,n]),pages);
   for(let i=0;i<s.rows.length;i++)if(s.rows[i].members.length>1&&exclusive(s,[i]))add('native-multiline-unit',[[index,i]],pages);
   return groups;
  }catch{return [];}
@@ -99,6 +154,7 @@ const conditions=[
  [/\bafter\b/giu,/(?:之後|以後|後)/gu],
  [/\buntil\b/giu,/(?:直到|直至|為止|待|等到)/gu],
  [/\bunless\b/giu,/除非/gu],
+ [/\bnot yet\b/giu,/(?:尚未|還未|仍未|還沒|還沒有)/gu],
  [/\bif\b/giu,/(?:如果|若|假如|倘若)/gu],
  [/\b(?:when|while)\b/giu,/(?:當|之時|時|期間|同時)/gu],
  [/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/giu,/(?:不得|禁止|勿|切勿|不可|不應|不要|必須不)/gu],
@@ -133,6 +189,22 @@ const clean=(s,t,maintenance)=>typeof t==='string'&&!!t.trim()&&
   han.test(t)&&printedNumericInvariant(s,t).exact&&!translationIssues(s,t,maintenance).length&&admitsDomainSentence(s,t)&&conditionScreen(s,t)&&exactBrandOrder(s,t));
 const boundary=(left,right)=>/[.!?][ \t\r\n]*$/u.test(left)&&/^[ \t\r\n]*[A-Z\d]/u.test(right)&&
  (/\s$/u.test(left)||/^\s/u.test(right))&&!/\b(?:Fig|No|Dr|Mr|Mrs|Ms|vs|e\.g|i\.e|approx|min|sec)\.[ \t\r\n]*$/iu.test(left);
+// A closed whole-source paragraph has an exact ordered sentence plan.
+// Prefer grouping complete sentences up to the existing per-request limit;
+// never split an actual sentence or omit any original whitespace.
+export function completeParagraphParts(source,limit=550){
+ try{
+  if(typeof source!=='string'||source.length<2||source.length>2400||!Number.isSafeInteger(limit)||limit<80||limit>550||
+     !paragraphStart(source)||!closedProse(source)||typeof Intl.Segmenter!=='function')return null;
+  const sentences=Array.from(new Intl.Segmenter('en',{granularity:'sentence'}).segment(source),x=>x.segment);
+  if(!sentences.length||sentences.join('')!==source||sentences.some((s,i)=>s.length>limit||!closedProse(s)||
+     (i>0&&!boundary(sentences[i-1],s))))return null;
+  const chunks=[];
+  for(const sentence of sentences){if(chunks.length&&chunks.at(-1).length+sentence.length<=limit)chunks[chunks.length-1]+=sentence;else chunks.push(sentence);}
+  return Object.freeze(chunks);
+ }catch{return null;}
+}
+
 // Never infer a complete reading from independent chunks inside an open
 // sentence. A multi-piece return remains a review draft even when all closed
 // sentence chunks and the complete ordered result pass the existing screens.
@@ -179,4 +251,38 @@ export function screenNativeSemanticGroup(group,doc,draft,{maintenance=false,cur
  if(!stable||!nativeSemanticGroupCurrent(group,doc)||!current()||!stable()||!nativeSemanticGroupCurrent(group,doc)||draft?.untranslated||!clean(group.source,draft?.text,maintenance)||!current()||!stable()||!nativeSemanticGroupCurrent(group,doc))return null;
  return Object.freeze({role:group.role,members:group.members,sourceProvenance:group.sourceProvenance,reading:'whole-reading-screened',semanticAcceptance:'unknown',placementAcceptance:'unknown',automaticMemory:false});
  }catch{return null;}
+}
+
+// One whole native paragraph gets one sequence of complete source requests.
+// The returned text belongs to the group, never any one physical row.
+const wholeParagraphReadings=new WeakMap();
+export function continuedParagraphReadingCurrent(reading,doc){
+ const r=wholeParagraphReadings.get(reading);
+ if(!r||r.doc!==doc||!r.valid)return false;
+ try{r.valid=Boolean(r.current()&&nativeSemanticGroupCurrent(r.group,doc)&&reading.text===r.text);return r.valid;}
+ catch{r.valid=false;return false;}
+}
+// Only a still-current pending reading can cross the page commit boundary.
+// This merely retains its review reading; no native paint or TM grant.
+export function commitContinuedParagraphReading(reading,doc,readCurrent){
+ const r=wholeParagraphReadings.get(reading);
+ if(!r||r.committed||typeof readCurrent!=='function'||!continuedParagraphReadingCurrent(reading,doc))return false;
+ try{if(!readCurrent())return false;r.current=readCurrent;r.committed=true;return continuedParagraphReadingCurrent(reading,doc);}catch{return false;}
+}
+export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true}={}){
+ if(group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
+ const parts=completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
+ if(!parts||!live())return null;
+ const drafts=[];
+ for(const part of parts){
+  if(!live())return null;
+  const draft=await translate(part);
+  if(!live()||!draft||draft.untranslated||draft.issue||typeof draft.text!=='string')return null;
+  drafts.push(draft);
+ }
+ const merged=composeSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live});
+ if(merged.untranslated||!accept(merged.text)||!live()||!screenNativeSemanticGroup(group,doc,merged,{maintenance,current:live}))return null;
+ const reading=Object.freeze({group,text:merged.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false});
+ wholeParagraphReadings.set(reading,{doc,group,text:merged.text,current,valid:true});
+ return continuedParagraphReadingCurrent(reading,doc)?reading:null;
 }

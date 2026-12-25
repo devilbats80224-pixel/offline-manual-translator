@@ -22,6 +22,7 @@ import {verifyKlaUtahRecipeReferenceFixture} from './kla-utah-recipe-reference-f
 import {verifyFo14FinalWipeSourceFixture} from './fo14-final-wipe-source-fixture.mjs';
 import {verifyNonChineseCompleteSourceFixture,completeNonChineseSourceEdition} from './nonchinese-complete-source-fixture.mjs';
 import {verifyYaleInkDiagnosticSource} from './yale-ink-diagnostic-source-fixture.mjs';
+import {verifyNativeResetInkGroupSource} from './native-reset-ink-group-source-fixture.mjs';
 import {verifyReviewedMemorySourceFixture} from './reviewed-memory-source-fixture.mjs';
 import {verifyCornellReviewedPage} from './cornell-held20-source-fixture.mjs';
 import {verifyFo10FourWholeReadings} from './fo10-four-whole-source-fixture.mjs';
@@ -32,6 +33,7 @@ import {verifyRitInstitutionHeaderFixture} from './rit-institution-header-fixtur
 import {verifyPublicPrimaryBodyFixture} from './public-primary-body-fixture.mjs';
 import {verifyFo17PartialNativeFixture} from './fo17-partial-native-structure.mjs';
 import {verifyRotatedFlatnessFixture} from './rotated-native-flatness-fixture.mjs';
+import {verifyNativeContinuedParagraphFixture} from './native-continued-paragraph-fixture.mjs';
 // Run only against the separately pinned public fixture repository, not an
 // arbitrary user folder. It emits counts/digests, never the original text.
 import assert from 'node:assert/strict';
@@ -83,7 +85,9 @@ const novelReviewedPair=await verifyNovelReviewedPairPdf();assert.equal(novelRev
 const nativeOcrProof=await verifyReviewedNativeOcrFixture(root);console.log(JSON.stringify({nativeOcrProof}));
 const ritHeaderProof=await verifyRitInstitutionHeaderFixture(root);console.log(JSON.stringify({ritHeaderProof}));
 console.log(JSON.stringify({yaleInkDiagnosticSource:await verifyYaleInkDiagnosticSource(root)}));
+console.log(JSON.stringify({nativeResetInkGroupSource:await verifyNativeResetInkGroupSource(root)}));
 console.log(JSON.stringify({contextualEmphasisSource:await verifyContextualEmphasisSourceFixture(root)}));
+const continuedParagraphProof=await verifyNativeContinuedParagraphFixture(root);assert.equal(continuedParagraphProof.coveredOriginalHeldRows,10);console.log(JSON.stringify({continuedParagraphProof}));
 const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);assert.equal(flatnessProof.terminalCursor.positive,11);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
 const klaBold=await verifyKlaUtahBoldSourceFixture(root);assert.equal(klaBold.positive,6);console.log(JSON.stringify({klaBold}));
 const registry=JSON.parse(manifest).rows;

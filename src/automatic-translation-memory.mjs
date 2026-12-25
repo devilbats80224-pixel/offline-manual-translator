@@ -96,6 +96,19 @@ async function keyFor(scope,source){
  const hash=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes));
  return Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('');
 }
+// Capture just the durable keys relevant to this exact source scope. The
+// caller separately checks native source and terms/correction revision.
+export async function captureAutomaticMemberMemory(memory,scope,sources){
+ if(!Array.isArray(memory)||!Array.isArray(sources)||!sources.length)return null;
+ const keys=new Set();
+ for(const source of sources){
+  if(!admissible(scope,source))continue;
+  const key=await keyFor(scope,source);if(key===null)return null;keys.add(key);
+ }
+ const projection=rows=>JSON.stringify(rows.filter(r=>keys.has(r.key)));
+ const before=projection(memory);
+ return rows=>{try{return Array.isArray(rows)&&projection(rows)===before;}catch{return false;}};
+}
 export function readAutomaticMemory(json){
  try{
   if(typeof json!=='string'||json.length>280000)return [];
