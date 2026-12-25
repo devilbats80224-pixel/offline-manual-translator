@@ -1,4 +1,4 @@
-import {unrelatedDomainSenseIssues,isUnrelatedDomainSenseIssue} from './domain-source-sense.mjs';
+import {unrelatedDomainSenseIssues,isUnrelatedDomainSenseIssue,equipmentModelSpans} from './domain-source-sense.mjs';
 import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {sourceSlotBinding} from './private-reviewed-source-association.mjs';
 import {reviewedRasterAssociation,validReviewedRasterWords} from './private-reviewed-raster-association.mjs';
@@ -48,9 +48,14 @@ function check(item,{retainInactiveSense=false}={}){
  }
  const association=item?.association===undefined?null:sourceSlotBinding(item.association,scope);
  if(item?.association!==undefined&&!association)throw Error('原文件欄位核對資料不符。');
- const original=association?source:normalize(source),zh=normalize(translation);
+ // Preserve printed model spelling and spacing in correction payloads.
+ // The lookup may use a normalized key, but its live identity fence below
+ // still requires the exact original model span. Ordinary prose is unchanged.
+ const modelBound=equipmentModelSpans(source).length>0||unrelatedDomainSenseIssues(source,translation).includes('printed-equipment-model-identity');
+ const original=association||modelBound?source:normalize(source),zh=modelBound?translation:normalize(translation);
  if(association?.version!==2&&(original.match(/[A-Za-z]+/gu)??[]).length<4)throw Error('短詞請存術語詞庫；確切句子才收入修正記憶。');
- if(!/[\p{Script=Han}]/u.test(zh)||quality(original,zh).length)throw Error('修正未通過數字、條件或動作核對，請先對照原文。');
+ // Whitespace-normalized storage must not hide a changed printed model span.
+ if(!retainInactiveSense&&unrelatedDomainSenseIssues(source,translation).includes('printed-equipment-model-identity')||!/[\p{Script=Han}]/u.test(zh)||quality(original,zh).length)throw Error('修正未通過數字、條件或動作核對，請先對照原文。');
  return {scope,source:original,translation:zh,...(association?{association}:{})};
 }
 const reviewedKey=x=>JSON.stringify(x.association?.role==='rotated-raster'
@@ -64,7 +69,7 @@ export function rememberCorrection(items,entry){
 }
 export function findCorrection(items,scope,source){
  const original=normalize(source);
- return items.find(x=>!x.association&&x.scope===scope&&x.source===original&&!unrelatedDomainSenseIssues(x.source,x.translation).length)?.translation??null;
+ return items.find(x=>!x.association&&x.scope===scope&&normalize(x.source)===original&&!unrelatedDomainSenseIssues(x.source,x.translation).length&&!unrelatedDomainSenseIssues(source,x.translation).length)?.translation??null;
 }
 export function hasScopedCorrections(items,scope){
  return verifiedScope(scope)&&items.some(item=>item.scope===scope&&!unrelatedDomainSenseIssues(item.source,item.translation).length);
@@ -74,7 +79,7 @@ export function findScopedCorrection(items,scope,source){
 }
 export function isReviewedCorrection(items,scope,source,candidate){
  const exact=findScopedCorrection(items,scope,source);
- return typeof candidate==='string'&&exact!==null&&canonicalMiraWipeReading(source,exact)===canonicalMiraWipeReading(source,normalize(candidate));
+ return typeof candidate==='string'&&exact!==null&&canonicalMiraWipeReading(source,exact)===canonicalMiraWipeReading(source,equipmentModelSpans(source).length?candidate:normalize(candidate));
 }
 function mergeCorrectionRows(local,incoming,{retainInactiveSense=false}={}){
  let list=[...local];

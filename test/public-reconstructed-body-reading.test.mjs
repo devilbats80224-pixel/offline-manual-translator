@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 test('only exact source-only group metadata, no full source text, no authority or inferred painting',async()=>{
- assert.equal(publicReconstructedBodyPages.length,23);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),45);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),38);
+ assert.equal(publicReconstructedBodyPages.length,30);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),52);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),45);
  for(const g of catalog){assert.ok(Object.isFrozen(g));assert.match(g.rawSHA,/^[a-f0-9]{64}$/);assert.match(g.nativeSHA,/^[a-f0-9]{64}$/);
   for(const x of g.members){assert.equal(Object.hasOwn(x,'source'),false);assert.match(x.sourceSHA,/^[a-f0-9]{64}$/);if(x.slices)assert.ok(x.slices.every(([i,k,n])=>x.indices.includes(i)&&k>=0&&n>0));}
  }
@@ -130,4 +130,11 @@ test('TEL Unity exact reviewed continuation is one primary group, no source or t
  const group=g.primaryGroups[0];assert.equal(group.member,0);assert.deepEqual(group.joiners,[' ']);
  assert.deepEqual(group.rows.map(r=>[r.index,r.sourceSHA,r.targetSHA,r.literal]),[[8,"d080ced82041394967022a549967fa1b67e8744d429bcf5baa4f8f6d2a266131","00ff4e9264ab5e617ea1b48577393b905b9e11249ca3c2237c1547b2edd82457",false],[9,"89dea49f1315c3216e88be30ea202ac0841e96bc37a62b0af0fa85ae98a34622","9895052d3438de7c2c3f4eed2af52b0c228ef94af201f7a358d3d39f27d5dfd3",false]]);
  assert.equal(group.rows.map(r=>r.target).join(' '),g.members[0].target);assert.equal(hash(g.members[0].target),'98fe3c00447f08b4db64a4bf653cbc14f98d1e94d0086005ed97e6622a24a337');assert.equal(g.members[0].sourceSHA,'0d039d81aab54b52b07e3bab57cbe229c2741da92dfe24f749978e3f2dcf0bd6');for(const r of group.rows)assert.equal(hash(r.target),r.targetSHA);
+});
+
+test('seven independently reviewed TEL Lithius mixed-prose members retain exact primary source and target identity',async()=>{
+ const {createHash}=await import('node:crypto'),hash=x=>createHash('sha256').update(x).digest('hex');
+ const entries=catalog.filter(g=>g.edition==='1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122');
+ assert.deepEqual(entries.map(g=>[g.page,[g.members[0].index,g.members[0].sourceSHA,g.members[0].targetSHA]]),[[2,[3,"bf149f31ec6999a227d4d9adc2da3fbd87bebe82e9f96afca7a5d7d95f997c3b","a3580854ce1410afb8f8afdd74b2467ab390434e44caa84f3fefc2101e467ee9"]],[3,[3,"a2b9c05328618bc53cf85d326b7f2bb249bb63c293a603c67d0b4c94a648f592","84a687e703eeca2123ce6b0ee2f76e4b23f41e84d0fbccde910b694624644c0a"]],[9,[5,"dcc8d6fd2e497d623ea3a215a2d89a402c3a007e82e8e9f018042bc6d1dad4dc","50cb79605fe17000b25c688b437033f9cebac0e785537a68a79ab8a230c4a36d"]],[12,[11,"ae162b23e77316f69990d0ef96beee71b8ee819884943df8f5890a75e8545c9e","ac96565809213ab74a4da31172d1938058b29b7876087472b110a22179a41d4e"]],[13,[7,"b3e5bd5f4a41e7646ed8e6626ddd90c34dc28b318361f701ed8782c96f386b89","4cdc1a053e50681546adc9f22cbb687103cfa7f7966750073e3072f5f6376316"]],[15,[9,"f5c4f6d9f72500f9814f25fd8608cf650384736120166dd0617c2c4813874618","23ec3718bec0faa0c4425de18d39b622e8f4507c1573b0c43db1acefb9141070"]],[16,[12,"799e9712432c20af7fcf04dbda82a38e6fe1672709a2683c2f9c3a68cbe92c22","a808226e9a3038a33e33ed34c6caf612693aecdf04155db41af9cc723c06b912"]]]);
+ for(const g of entries){const m=g.members[0];assert.equal(g.members.length,1);assert.deepEqual(g.affected,[{index:m.index,sourceSHA:m.sourceSHA}]);assert.deepEqual(g.primaryGroups,[{member:0,rows:[{...m,literal:false}],joiners:[]}]);assert.equal(hash(m.target),m.targetSHA);assert.equal(Object.hasOwn(m,'source'),false);}
 });

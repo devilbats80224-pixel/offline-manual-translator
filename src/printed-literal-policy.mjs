@@ -23,10 +23,25 @@ export function printedSafeLabelRole(source,{maintenanceContext=false}={}){
 }
 export const unscopedPrintedSymbol=source=>typeof source==='string'&&/^[A-Z][.]?$/u.test(source.trim());
 const pureNumber=/^(?:[-+−±]?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*[%°℃″′])?)(?:\s*[-–/,.:]\s*\d+(?:\.\d+)?)*$/u;
-export function printedLiteralPolicy(source,{maintenanceContext=false,nativePageLines=null}={}){
+// Exact publisher evidence from the fixed public RIT TEOS edition. This is
+// an institution header role only, not an authorization for public lookup,
+// an arbitrary bare acronym, a translated relation, or any paint/store.
+const ritTeosEdition='5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7';
+const ritTeosPageRows=Object.freeze([26,24,20,14,33,33,26,27]);
+export function verifiedInstitutionHeaderLiteral(source,{documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageLines=null}={}){
+ if(source!=='RIT'||sourceOrdinal!==0||documentDigest!==ritTeosEdition||!Number.isInteger(sourcePage)||sourcePage<1||sourcePage>ritTeosPageRows.length||
+    !Array.isArray(nativePageLines)||nativePageLines.length!==ritTeosPageRows[sourcePage-1])return false;
+ const lines=Array.from({length:nativePageLines.length},(_,i)=>Object.getOwnPropertyDescriptor(nativePageLines,String(i))?.value);
+ if(lines.some(x=>typeof x!=='string'))return false;
+ const title='Title: P5000 Chamber A - TEOS',institution='RIT SMFL';
+ return lines[0]==='RIT'&&lines[1]===title&&lines[sourcePage===1?8:5]===institution&&
+  ['RIT',title,institution].every(x=>lines.filter(line=>line===x).length===1);
+}
+export function printedLiteralPolicy(source,{maintenanceContext=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null}={}){
  if(typeof source!=='string'||!source.trim())return Object.freeze({role:null,preserve:false,approved:false});
  const t=source.trim(),label=printedSafeLabelRole(source,{maintenanceContext});
  let role=label,approved=true;
+ if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}
  if(!role&&pureNumber.test(t))role='printed-number';
  if(!role&&isStandalonePrintedNotation(source)){

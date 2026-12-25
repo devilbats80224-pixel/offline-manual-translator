@@ -1,3 +1,4 @@
+import {verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {publicSyntheticEnabled,createPublicSyntheticBinding,publicSyntheticCurrent,publicSyntheticRows,retirePublicSynthetic,openPublicSyntheticParent,openPublicSyntheticChild} from './public-synthetic-semantic-session.mjs';
 import {keepSemanticReadingOnly} from './private-semantic-reading.mjs';
 import {guardDomainSenseDraft} from './domain-candidate-admission.mjs';
@@ -1782,6 +1783,14 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const publicPendingUnits=new Set(publicPending.map(x=>x.u));
      for(const [k,u] of sourcePage.units.entries()){
       if(publicPendingUnits.has(u))continue;
+      if(verifiedInstitutionHeaderLiteral(u.text,{...restoredContext,sourceOrdinal:k})){
+        if(receipt[i].result[k]!==u.text||receipt[i].unresolved?.[k]){
+          receipt[i].result[k]=u.text;
+          if(receipt[i].unresolved)receipt[i].unresolved[k]=false;
+          provePublicResult=null;j.publicResultRevision=undefined;
+        }
+        u.put(null);continue;
+      }
       const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
       const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,restoredContext.nativePageLines,restoredContext);
       const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,restoredContext);
@@ -2356,6 +2365,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            if(canonical?.verifiedProcedure===true&&!canonical.review&&!canonical.untranslated&&canonical.text!==target||!publicSyntheticCurrent(j.syntheticBinding))throw Error('Synthetic reviewer target held');
            return {u,a:{text:target,caution:preserveInstruction(u.text),review:false,syntheticSemantic:true},remembered:null,builtinText:null,autoHit:null};
           }
+          if(verifiedInstitutionHeaderLiteral(u.text,{...renderContext,sourceOrdinal:s.units.indexOf(u)}))
+            return {u,a:{text:u.text,caution:false,review:false,sourceInstitutionHeader:true},remembered:null,builtinText:null,autoHit:null};
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
           if(!conflict&&feed?.verifiedProcedure)return {u,a:feed,remembered:null,builtinText:null,autoHit:null};
           if(conflict){
@@ -2494,6 +2505,9 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          };
          for(const [k,u] of s.units.entries()){
           if(publicPendingUnits.has(u))continue;
+          if(verifiedInstitutionHeaderLiteral(u.text,{...partialContext,sourceOrdinal:k})){
+           revisedResults[k]=u.text;revisedUnresolved[k]=false;stagedPuts.push(()=>u.put(null));continue;
+          }
           const feed=readCassetteFeedLimit(u.text,j.cassetteFeedContext);
           const relation=feed?.verifiedProcedure?feed.text:readApprovedDomainRelation(u.text,partialLines,partialContext);
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,partialContext);
@@ -2593,11 +2607,15 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(autoHit!==null){j.autoMemoryHits=(j.autoMemoryHits??0)+1;$('progress').dataset.autoMemoryHits=String(j.autoMemoryHits);}
           if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
           if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.procedureHits=(j.procedureHits??0)+1;
-          if(!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceConflict&&$('learning-collect').checked){
+          if(!a.sourceInstitutionHeader&&!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceConflict&&$('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),u.text,terms));
             if(a.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:a.issue??'whole-sentence-unverified',source:u.text});
           }
-          if(draft.primaryOnly&&publicTechnicalValid){if(a.text!==u.text)keptOriginal++;}
+          if(draft.sourceInstitutionHeader){
+           if(a.text!==u.text||!verifiedInstitutionHeaderLiteral(u.text,{...maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope),sourceOrdinal:lines.length}))throw Error('原始機構標記來源已變更');
+           u.put(null);
+          }
+          else if(draft.primaryOnly&&publicTechnicalValid){if(a.text!==u.text)keptOriginal++;}
           else if(syntheticPublic&&a.syntheticSemantic){keepSemanticReadingOnly(u);keptOriginal++;}
           else if(a.untranslated){j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
           else if(proposeNativePaperSafetyLabel(u,a.text,{nativePdf:Boolean(j.doc.renderComparison)})){

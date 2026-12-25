@@ -234,7 +234,8 @@ export async function revalidateChangedRepeatBody({section,cached,terms,context,
    if(source===candidate&&bareHeldIdentifier(source)){
     result.push(source);unresolved.push(true);continue;
    }
-   const literal=printedLiteralPolicy(source,context);
+   const literal=printedLiteralPolicy(source,{...context,sourceOrdinal:i});
+   if(literal.role==='verified-institution-header'&&source!==candidate)return null;
    if(source===candidate&&literal.preserve){
     result.push(source);unresolved.push(!literal.approved);continue;
    }

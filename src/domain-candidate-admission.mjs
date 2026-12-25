@@ -94,7 +94,7 @@ export function admittedDomainCandidate(key,value){
  // Unrelated generic dictionary senses are not part of this equipment
  // domain index, even if an imported glossary includes them. A literal
  // source phrase remains readable by the ordinary draft path.
- if(excludedDomainCandidateKey(term))return null;
+ if(excludedDomainCandidateKey(term)||knownPrintedEquipmentModel(key))return null;
  // A glossary descriptor is not a sentence translation. Only the exact
  // existing official catalogue pair may carry its prior bilingual label.
  const catalogDescription=approvedLithiusCatalogDescription(key);

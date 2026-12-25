@@ -9,7 +9,7 @@ import {translationIssues} from '../src/translation-quality.mjs';
 import {approvedBackupDraft} from '../src/public-sentence-fallback.mjs';
 import {naerEvidenceRows,naerEvidenceSource} from '../src/naer-public-evidence-data.mjs';
 import {naerMaintenanceTerm} from '../src/public-maintenance-evidence.mjs';
-import {readCorrections,serializeCorrections,findScopedCorrection,rememberCorrection} from '../src/translation-memory.mjs';
+import {readCorrections,serializeCorrections,findScopedCorrection,rememberCorrection,isReviewedCorrection} from '../src/translation-memory.mjs';
 
 test('normal effective Fab/Litho lexical maps exclude unrelated dictionary senses at source and retain verified mechanical terms',()=>{
  for(const profile of ['fab','litho']){
@@ -137,7 +137,7 @@ test('official TEL LITHIUS CLEANTRACK identity is literal only, not a wrong chem
   assert.ok(translationIssues(prose,wrong).includes(issue));assert.equal(admitsDomainSentence(prose,wrong),false);
   const result=guardDomainSenseDraft(prose,{text:wrong,verifiedProcedure:true});assert.equal(result.text,prose);assert.equal(result.untranslated,true);assert.equal(result.verifiedProcedure,false);
  }
- called=0;const rendered=await renderText(prose,new Map(),()=>{called++;return good;},{allowSentenceRetry:false,allowInstructionRetry:false});
+ called=0;const rendered=await renderText(prose,new Map(),prompt=>{called++;assert.ok(!prompt.includes(source));const marker=prompt.match(/QZXMNAB\d{4}CDXZQ/u)?.[0];assert.ok(marker);return good.replace(source,marker);},{allowSentenceRetry:false,allowInstructionRetry:false});
  assert.ok(called>0);assert.equal(rendered.text,good);assert.notEqual(rendered.untranslated,true);
 });
 
@@ -244,4 +244,111 @@ test('attached unknown model variants remain whole opaque unresolved identities,
    assert.equal(admittedDomainCandidate(source,altered),null);
   }
  }
+});
+
+test('first mixed equipment prose inference protects exact model, rejects corrupt markers and unchanged surrounding prose',async()=>{
+ const model='TEL Lithius Cleantrack',source='The '+model+' is idle.',options={allowSentenceRetry:false,allowInstructionRetry:false};
+ const seen=[];const marker=q=>{assert.ok(!q.includes(model));const names=q.match(/QZXMNAB\d{4}CDXZQ/gu);assert.equal(names.length,1);return names[0];};
+ const good=await renderText(source,new Map(),q=>{seen.push(q);return marker(q)+' 處於閒置狀態。';},options);
+ assert.equal(seen.length,1);assert.equal(good.text,model+' 處於閒置狀態。');assert.notEqual(good.verifiedProcedure,true);assert.notEqual(good.untranslated,true);
+ for(const reply of [
+  q=>{marker(q);return '設備處於閒置狀態。';},
+  q=>marker(q).replace('AB','XY')+' 處於閒置狀態。',
+  q=>marker(q)+' '+marker(q)+' 處於閒置狀態。',
+  q=>marker(q)+' '+model+' 處於閒置狀態。',
+  q=>{marker(q);return model+' 處於閒置狀態。';},
+  q=>{marker(q);return q+' 中文。';},
+  q=>marker(q)+'（The is idle.）中文。',
+  q=>marker(q)+' (The is idle.) 中文。',
+  q=>marker(q)+'（The）is idle. 中文。',
+
+  q=>{marker(q);return q;},
+ ]){
+  let calls=0;const bad=await renderText(source,new Map(),q=>{calls++;return reply(q);},options);
+  assert.equal(calls,1);assert.equal(bad.text,source);assert.equal(bad.untranslated,true);assert.equal(bad.review,true);assert.notEqual(bad.verifiedProcedure,true);
+ }
+ const upper='INSPECT THE TEL LITHIUS CLEANTRACK BEFORE MAINTENANCE.',retryPrompts=[];
+ const retry=await renderText(upper,new Map(),q=>{retryPrompts.push(q);const m=q.match(/QZXMNAB\d{4}CDXZQ/u)?.[0];assert.ok(m);assert.ok(!q.includes('TEL LITHIUS CLEANTRACK'));return retryPrompts.length===1?'設備':('保養前檢查 '+m+'。');},{...options,maintenanceContext:true});
+ assert.equal(retryPrompts.length,2);assert.notEqual(retryPrompts[0],retryPrompts[1]);assert.equal(retry.text,'保養前檢查 TEL LITHIUS CLEANTRACK。');assert.equal(retry.review,true);
+ const bilingualTerms=new Map([['wafer','晶圓']]),bilingualSource='The '+model+' transports a wafer.';
+ const bilingual=await renderText(bilingualSource,bilingualTerms,q=>{
+  const restored=q.match(/QZXMNAB\d{4}CDXZQ/gu);assert.equal(restored.length,2);
+  return restored[0]+' 搬送 '+restored[1]+'。';
+ },options);
+ assert.equal(bilingual.text,model+' 搬送 晶圓（wafer）。');assert.notEqual(bilingual.untranslated,true);
+ // Genuine restored bilingual term cannot mask an otherwise echoed
+ // surrounding sentence: only its exact source-linked token is ignored.
+ const bilingualEcho=await renderText(bilingualSource,bilingualTerms,q=>{
+  const restored=q.match(/QZXMNAB\d{4}CDXZQ/gu);return restored[0]+'（The transports a）'+restored[1]+' 中文。';
+ },options);
+ assert.equal(bilingualEcho.untranslated,true);assert.equal(bilingualEcho.review,true);assert.notEqual(bilingualEcho.verifiedProcedure,true);assert.ok(bilingualEcho.text.includes(model));assert.doesNotMatch(bilingualEcho.text,/（The transports a）/u);
+ let unknownCalls=0;const unknown='Inspect LITHIUS Pro Z-300 before maintenance.';
+ const held=await renderText(unknown,new Map(),()=>{unknownCalls++;return 'wrong';},options);
+ assert.equal(unknownCalls,0);assert.equal(held.text,unknown);assert.equal(held.untranslated,true);
+});
+
+test('official spaced CLEAN TRACK LITHIUS entities are longest exact names, not ordinary track instructions',async()=>{
+ const {equipmentModelSpans}=await import('../src/domain-source-sense.mjs'),{printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs'),{screenReading}=await import('../src/upload-coverage.mjs'),{verifyAutomaticRelation}=await import('../src/core.mjs');
+ const issue='printed-equipment-model-identity',scope='fab:document-'+'a'.repeat(64),canonicalNames=[
+  'TEL CLEAN TRACK LITHIUS','CLEAN TRACK™ LITHIUS™','CLEAN TRACK™ LITHIUS Pro DICE™',
+  'CLEAN TRACK LITHIUS Pro DICE','LITHIUS Pro DICE™','CLEAN TRACK™ LITHIUS Pro™ AP',
+  'CLEAN TRACK™ LITHIUS Pro™ Z','CLEAN TRACK™ LITHIUS Pro™ V','LITHIUS Pro™ V-i',
+  'CLEAN TRACK™ LITHIUS Pro™','LITHIUS™ i+','Clean Track Lithius Pro DICE™',
+  // Every named series in the official model headings/comparison table.
+  'LITHIUS Pro™ AP','LITHIUS Pro™ V','CLEAN TRACK™ LITHIUS Pro™ V-i',
+  'LITHIUS Pro™','LITHIUS™','CLEAN TRACK™ LITHIUS™ i+',
+  'LITHIUS Pro™ ｰi','LITHIUS Pro™ -i','CLEAN TRACK™ LITHIUS Pro™ ｰi','CLEAN TRACK™ LITHIUS Pro™ -i'
+ ];
+ for(const model of canonicalNames){
+  const source='Inspect the '+model+' module.',good='檢查 '+model+' 模組。';
+  assert.deepEqual(equipmentModelSpans(source).map(x=>[x.old,x.value]),[[model,model]]);
+  assert.deepEqual(tokens(source,new Map([[model.toLowerCase(),'清潔軌道']])).map(x=>x.value),[model]);
+  assert.equal(printedLiteralPolicy(source).approved,false);assert.equal(screenReading(source,source).state,'unchanged-needs-role-review');assert.equal(screenReading(source,good).state,'reading-screen-clear');assert.deepEqual(translationIssues(source,good),[]);
+  assert.equal(admitsDomainSentence(source,good),true);
+  assert.equal(await verifyAutomaticRelation(source,good,new Map(),{documentScope:scope}),false);
+  for(const bad of ['檢查設備模組。','檢查 '+model.toLowerCase()+' '+model+' 模組。','檢查 '+model+'-200 模組。','檢查 '+model+' Z 模組。']){
+   assert.ok(translationIssues(source,bad).includes(issue));assert.equal(admitsDomainSentence(source,bad),false);assert.equal(admittedDomainCandidate(source,bad),null);
+   const entry={scope,source,translation:bad},raw=JSON.stringify({schema:'paperflow-corrections-v1',items:[entry]});assert.throws(()=>readCorrections(raw));if(translationIssues(source,bad).some(x=>x!==issue))assert.throws(()=>readCorrections(raw,{contextual:'trusted-local'}));else assert.equal(findScopedCorrection(readCorrections(raw,{contextual:'trusted-local'}),scope,source),null);assert.throws(()=>rememberCorrection([],entry));
+  }
+  assert.equal(printedLiteralPolicy(model).approved,true);assert.equal(admittedDomainCandidate(model,model),null);
+ }
+ const source='Inspect the TEL CLEAN TRACK LITHIUS module.',wrong='檢查 TEL 清潔軌道 LITHIUS 模組。';
+ assert.ok(translationIssues(source,wrong).includes(issue));assert.equal(admitsDomainSentence(source,wrong),false);
+ assert.equal(screenReading(source,wrong).state,'quality-screen');
+ assert.deepEqual(translationIssues('Inspect TEL CLEAN TRACK LITHIUS and clean the track.','檢查 TEL CLEAN TRACK LITHIUS 並清潔軌道。'),[]);
+ assert.deepEqual(translationIssues('Clean the track before maintenance.','保養前清潔軌道。'),[]);
+ assert.equal(printedLiteralPolicy('clean track').approved,false);
+ for(const model of ['LITHIUS Pro™ ｰi','LITHIUS Pro™ -i','CLEAN TRACK™ LITHIUS Pro™ ｰi','CLEAN TRACK™ LITHIUS Pro™ -i']){
+  const source='Inspect '+model+' before maintenance.';
+  for(const mutation of [model.slice(0,-3),model.replace(/[-ｰ]i$/u,'-I'),model.replace(/[-ｰ]i$/u,model.endsWith('ｰi')?'-i':'ｰi'),model.replace(/ [-ｰ]i$/u,'  -i'),model+' -i',model+' ｰi']){
+   const bad='保養前檢查 '+mutation+'。';
+   assert.ok(translationIssues(source,bad).includes(issue),mutation);
+   assert.equal(admitsDomainSentence(source,bad),false);assert.equal(admittedDomainCandidate(source,bad),null);
+   const entry={scope,source,translation:bad},raw=JSON.stringify({schema:'paperflow-corrections-v1',items:[entry]});
+   assert.throws(()=>readCorrections(raw));assert.equal(findScopedCorrection(readCorrections(raw,{contextual:'trusted-local'}),scope,source),null);
+  }
+  const valid={scope,source,translation:'保養前檢查 '+model+'。'};
+  const saved=rememberCorrection([],valid);
+  assert.equal(findScopedCorrection(saved,scope,source),valid.translation);
+  for(const spacing of ['  ','\t']){
+   const variant=source.replace(/ ([-ｰ]i)/u,spacing+'$1'),variantTarget=valid.translation.replace(/ ([-ｰ]i)/u,spacing+'$1');
+   const variantEntry={scope,source:variant,translation:variantTarget};
+   const stored=rememberCorrection([],variantEntry);
+   assert.equal(findScopedCorrection(stored,scope,variant),variantTarget);
+   assert.equal(isReviewedCorrection(stored,scope,variant,variantTarget),true);
+   assert.equal(findScopedCorrection(stored,scope,source),null);
+   assert.equal(findScopedCorrection(saved,scope,variant),null);
+   assert.throws(()=>rememberCorrection([], {...variantEntry,translation:valid.translation}));
+   const both=rememberCorrection(saved,variantEntry);assert.equal(both.length,2);
+   const reopened=readCorrections(serializeCorrections(both));assert.equal(findScopedCorrection(reopened,scope,source),valid.translation);assert.equal(findScopedCorrection(reopened,scope,variant),variantTarget);
+  }
+  // The normalized memory lookup key cannot authorize a differently
+  // spaced original model, even though it lands in the same key.
+  assert.equal(findScopedCorrection(saved,scope,source.replace(/ [-ｰ]i/u,m=>' '+m)),null);
+ }
+ for(const unknown of ['LITHIUS Pro™ ｰi ｰi','LITHIUS Pro™ -i -i','LITHIUS Pro™ ｰi-300','LITHIUS Pro™ ｰiｰ300','CLEAN TRACK™ LITHIUS Pro™ -i/300','CLEAN TRACK™ LITHIUS Pro DICE™-300','TEL CLEAN TRACK LITHIUS/300','CLEAN TRACK™ LITHIUS Pro DICE™ Pro Z','ABC-CLEAN TRACK™ LITHIUS Pro DICE™']){
+  assert.deepEqual(equipmentModelSpans(unknown).map(x=>[x.old,x.value]),[[unknown,unknown]]);
+  assert.equal(printedLiteralPolicy(unknown).approved,false);assert.equal(admittedDomainCandidate(unknown,unknown),null);assert.equal(guardDomainSenseDraft(unknown,{text:unknown}).untranslated,true);
+ }
+ assert.deepEqual(tokens('Inspect CLEAN TRACK™ LITHIUS Pro DICE™, then stop.',new Map()).map(x=>x.old),['CLEAN TRACK™ LITHIUS Pro DICE™']);
 });

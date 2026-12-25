@@ -3,7 +3,7 @@ import {readPublicImageOcrObservations} from './public-image-ocr-observations.mj
 // Source occurrence IDs are scoped to the exact live document and row ordinal.
 import {translationIssues} from './translation-quality.mjs';
 import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
-import {printedLiteralPolicy,printedNumericTokens as numeric,printedNumericInvariant} from './printed-literal-policy.mjs';
+import {printedLiteralPolicy,printedNumericTokens as numeric,printedNumericInvariant,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {checkedImageReview,noConfirmedImageText} from './image-review.mjs';
 import {nativeSourceGraph,denseOwnDataArray,validNativeSource} from './source-graphic-inventory.mjs';
 const han=/\p{Script=Han}/u, latin=/[A-Za-z]/u;
@@ -22,12 +22,13 @@ const shortEnglishResidual=(source,target)=>{
  // parentheses. This is a warning only, not a language/semantic verdict.
  return han.test(target)&&action.test(source)&&source.trim().match(/[A-Za-z]+/gu)?.length>=3&&plain.toLowerCase().includes(source.trim().toLowerCase());
 };
-export function screenReading(source,target,{unresolved=false,maintenance=false,nativePageLines=null}={}){
+export function screenReading(source,target,{unresolved=false,maintenance=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null}={}){
  if(typeof source!=='string'||!source.trim())return {state:'source-unknown',issues:[]};
  if(typeof target!=='string'||!target.trim())return {state:'missing-target',issues:[]};
  if(unresolved)return {state:'unresolved-target',issues:[]};
+ if(source!==target&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))return {state:'quality-screen',issues:['printed-institution-header-changed']};
  if(source===target){
-  if(!latin.test(source)||printedLiteralPolicy(source,{maintenanceContext:maintenance,nativePageLines}).approved)return {state:'exact-printed-literal',issues:[]};
+  if(!latin.test(source)||printedLiteralPolicy(source,{maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal}).approved)return {state:'exact-printed-literal',issues:[]};
   return {state:'unchanged-needs-role-review',issues:[]};
  }
  const issues=[...new Set([...translationIssues(source,target,maintenance),...sourceOrderFlags(source,target),...(shortEnglishResidual(source,target)?['exact-procedure-english-left']:[])])];
@@ -83,7 +84,7 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
   const u=exactShape?units[ordinal]:null;
   const bound=exactShape&&u&&section?.lines?.[ordinal]===u.text;
   const target=bound?section.result?.[ordinal]:null;
-  const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
+  const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines,documentDigest:doc.fileDigest,sourcePage:native.p??pageIndex+1,sourceOrdinal:ordinal}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
   return {edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal,state:r.state,issues:r.issues,
    placement:!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
  });

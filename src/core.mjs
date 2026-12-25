@@ -1,4 +1,4 @@
-import {printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol} from './printed-literal-policy.mjs';
+import {printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {equipmentModelSpans} from './domain-source-sense.mjs';
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -328,6 +328,34 @@ function independentSentences(source){
 // Retry an all-caps English sentence with ordinary words in sentence case,
 // while leaving acronyms, marked items, catalog tokens and numbers unchanged.
 const ordinaryUpper=/^(?:AFTER|ADJUSTMENT|ALLOW|AND|ARE|BEFORE|CLEAN|CLEANED|CLEANING|CLOSE|CONDITION|CONTINUE|COVER|CURRENT|DO|DUE|ENSURE|FIRST|FOR|FROM|GUARD|HAS|HAVE|IN|INSPECT|INSTALL|IS|LONGER|MAY|MORE|MUST|NEVER|NOT|OF|ON|ONLY|OPEN|PLACE|PRODUCTS|REMOVE|REPEAT|REQUIRE|RINSE|SECONDS|MINUTES|HOURS|SHOULD|TAKE|THE|THEN|TO|UNLESS|UNTIL|USE|WASH|WATER|WHEN|WHILE|WIPE|WITH|WITHOUT)$/u;
+// Exact equipment names are not evidence that the surrounding prose was
+// translated. Reject an unchanged whole non-model English clause outside
+// ordinary bilingual glossary parentheses (not isolated technical names).
+function modelProseEcho(source,target,models,spans){
+ let plain=target;
+ const consumed=models.slice();
+ const take=value=>{
+  const at=plain.indexOf(value);if(at<0)return false;
+  plain=plain.slice(0,at)+' '+plain.slice(at+value.length);return true;
+ };
+ // The actual restored model descriptor is a source-linked span, not an
+ // arbitrary parenthetical translation. Remove it once, in exact bytes.
+ for(const m of models)if(!take(m.value))take(m.old);
+ for(const t of spans){
+  if(models.some(m=>m.start<t.end&&m.end>t.start))continue;
+  // Only a genuine restored bilingual token with its exact source words
+  // in parentheses can be excluded from ordinary prose comparison.
+  if(/\p{Script=Han}/u.test(t.value)&&
+     (t.value.endsWith('（'+t.old+'）')||t.value.endsWith('('+t.old+')'))&&take(t.value))consumed.push(t);
+ }
+ const remainder=consumed.sort((a,b)=>b.start-a.start).reduce((text,m)=>text.slice(0,m.start)+' '+text.slice(m.end),source).trim();
+ if(printedLiteralPolicy(remainder).approved)return false;
+ const words=text=>text.match(/[A-Za-z]{2,}/gu)?.map(x=>x.toLowerCase())??[];
+ const expected=words(remainder);
+ if(!expected.length)return false;
+ const actual=words(plain);
+ return actual.some((_,i)=>expected.every((word,j)=>actual[i+j]===word));
+}
 function retrySentenceCase(input,spans){
  if(!/^[^a-z]*[A-Z][^a-z]*$/u.test(input)||input.length>420)return null;
  let changed=0;
@@ -388,7 +416,7 @@ function rpsWipeFigure(source,body,lines){
 export async function renderText(source,terms,call,options={}){
  // Exact printed equipment identity is not a translated sentence or an
  // automatically reusable relation, even if a historical draft says otherwise.
- if(printedSafeLabelRole(source)==='known-equipment-model')return {text:source,caution:false,review:false};
+ if(printedSafeLabelRole(source)==='known-equipment-model'||verifiedInstitutionHeaderLiteral(source,options))return {text:source,caution:false,review:false};
  const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options);
  if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
  const result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));
@@ -396,7 +424,7 @@ export async function renderText(source,terms,call,options={}){
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
 }
-async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,nativeAdjacentPageLines=null}={}) {
+async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null}={}) {
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const foreignHome=renderUnscopedRobotAxisHomeDraft(source,{documentScope,nativePageLines});if(foreignHome)return foreignHome;
@@ -499,7 +527,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(safe!==null)return {text:safe,caution,review:false};
   const label=catalogIdentity(source,terms);
   if(label!==null)return {text:label,caution,review:false};
-  const literalRole=printedLiteralPolicy(source,{maintenanceContext:fromPage,nativePageLines});
+  const literalRole=printedLiteralPolicy(source,{maintenanceContext:fromPage,nativePageLines,documentDigest,sourcePage,sourceOrdinal});
   if(literalRole.preserve)return {text:source,caution:false,review:!literalRole.approved};
   // A preposed “using” clause names the material, not the part to wet.
   const wiping=source.trim().match(/^using\s+(?:an?\s+|the\s+)?lightly dampened\s+([A-Za-z0-9®™ -]+?)\s*,?\s+wipe\s+(?:the\s+)?([A-Za-z0-9®™ -]+)[.]?$/iu);
@@ -579,7 +607,15 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const scanLimit=readScanStepHeightContract(source);
   // The already verified closed scan-step source has a deliberately marker-free
   // first inference witness and independent exact deterministic recovery.
-  const lockedTerminology=spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
+  // Model spans are independently protected by the exact printed role,
+  // even when no glossary entry exists for the surrounding sentence.
+  const modelSpans=equipmentModelSpans(source);
+  const lockedModel=modelSpans.length>0;
+  if(lockedModel){
+    const held=guardDomainSenseDraft(source,{text:source,caution,review:true});
+    if(held.untranslated&&held.issue==='printed-equipment-model-identity')return held;
+  }
+  const lockedTerminology=lockedModel||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
   const raw=await call(prompt);
@@ -594,7 +630,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(!/\p{Script=Han}/u.test(raw))return 'draft-no-target-script';
     return 'protected-anchor-unmatched';
   };
-  const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');return issues;};
+  const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
   const primaryIssues=whole===null?[failedDraftReason()]:modelIssues(whole);
   if(contextual&&whole!==null&&!acceptsContextualDataRetry(contextual,whole))primaryIssues.push('data-intent-unverified');
   if(scanLimit){
@@ -631,10 +667,15 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   }
   // A failed full paragraph gets one case-normalized retry, not another
   // whole page pass. Judge it against the original, not against the rewrite.
-  if(!lockedTerminology&&(fromPage||documentMaintenanceContext)&&input===source){
-    const normalized=retrySentenceCase(input,spans);
+  if((!lockedTerminology||lockedModel)&&(fromPage||documentMaintenanceContext)&&input===source){
+    // Keep original model/glossary markers during the existing bounded
+    // all-uppercase prose retry. Never retry the same unprotected name.
+    const normalized=lockedModel?retrySentenceCase(protectedInput.text,[]):retrySentenceCase(input,spans);
     if(normalized){
-      const restored=alignWholeSentence(await call(normalized),spans);
+      const retry=await call(normalized);
+      const restored=lockedModel
+       ?(typeof retry==='string'&&/\p{Script=Han}/u.test(retry)&&!badRepeat(retry)?restore(retry,protectedInput.seq):null)
+       :alignWholeSentence(retry,spans);
       if(restored!==null&&!modelIssues(restored).length)
         return {text:restored,caution,review:true};
     }

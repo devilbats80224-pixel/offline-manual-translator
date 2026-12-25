@@ -1,3 +1,4 @@
+import {verifyRitInstitutionHeaderFixture} from './rit-institution-header-fixture.mjs';
 import {verifyPublicPrimaryBodyFixture} from './public-primary-body-fixture.mjs';
 import {verifyFo17PartialNativeFixture} from './fo17-partial-native-structure.mjs';
 import {verifyRotatedFlatnessFixture} from './rotated-native-flatness-fixture.mjs';
@@ -37,6 +38,7 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 const root=await realpath(process.argv[2]??'');
 const manifest=await readFile(path.join(root,'manifest.json'));
 assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed public originals required');
+const ritHeaderProof=await verifyRitInstitutionHeaderFixture(root);console.log(JSON.stringify({ritHeaderProof}));
 const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
 const registry=JSON.parse(manifest).rows;
 const fixtures=await realpath(path.join(root,'fixtures'));
@@ -203,6 +205,19 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
       assert.equal(await preparePublicReconstructedBodyReading({...args,edition:'0'.repeat(64)}),null);negatives++;
       assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
      }
+     // Previously unresolved mixed model/prose: only the exact independently
+     // reviewed complete native member can become a primary reading.
+     const lithiusPrimary=lithiusRoleEdition?new Map([[2,[3,"bf149f31ec6999a227d4d9adc2da3fbd87bebe82e9f96afca7a5d7d95f997c3b","a3580854ce1410afb8f8afdd74b2467ab390434e44caa84f3fefc2101e467ee9"]],[3,[3,"a2b9c05328618bc53cf85d326b7f2bb249bb63c293a603c67d0b4c94a648f592","84a687e703eeca2123ce6b0ee2f76e4b23f41e84d0fbccde910b694624644c0a"]],[9,[5,"dcc8d6fd2e497d623ea3a215a2d89a402c3a007e82e8e9f018042bc6d1dad4dc","50cb79605fe17000b25c688b437033f9cebac0e785537a68a79ab8a230c4a36d"]],[12,[11,"ae162b23e77316f69990d0ef96beee71b8ee819884943df8f5890a75e8545c9e","ac96565809213ab74a4da31172d1938058b29b7876087472b110a22179a41d4e"]],[13,[7,"b3e5bd5f4a41e7646ed8e6626ddd90c34dc28b318361f701ed8782c96f386b89","4cdc1a053e50681546adc9f22cbb687103cfa7f7966750073e3072f5f6376316"]],[15,[9,"f5c4f6d9f72500f9814f25fd8608cf650384736120166dd0617c2c4813874618","23ec3718bec0faa0c4425de18d39b622e8f4507c1573b0c43db1acefb9141070"]],[16,[12,"799e9712432c20af7fcf04dbda82a38e6fe1672709a2683c2f9c3a68cbe92c22","a808226e9a3038a33e33ed34c6caf612693aecdf04155db41af9cc723c06b912"]]]).get(page):null;
+     if(lithiusPrimary){
+      const primary=reconstructedCatalog.find(x=>x.edition===edition&&x.page===page),[index,sourceSHA,targetSHA]=lithiusPrimary,r=primary.primaryGroups[0].rows[0],u=s.units[index];
+      assert.equal(primary.primaryGroups.length,1);assert.equal(primary.primaryGroups[0].rows.length,1);assert.equal(primary.affected.length,1);assert.equal(r.index,index);assert.equal(r.literal,false);
+      assert.equal(H(u.text),sourceSHA);assert.equal(r.sourceSHA,sourceSHA);assert.equal(r.targetSHA,targetSHA);assert.equal(proof.readings[0].targetSHA,targetSHA);
+      const catalogue=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),defaults=parseGlossary(defaultTerms(detectDocumentProfile(doc.sections))),reviewed=reviewedCorpusTerms(doc.sections,edition);
+      const resolved=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(edition)});
+      assert.equal(Boolean(catalogConflict(u.text,catalogue)??scopedLexicalConflict(u.text,resolved)),false);assert.deepEqual(translationIssues(u.text,r.target,true),[]);
+      assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary),1);
+      assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
+     }
      const numericBOM=['055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39','da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'].includes(edition)&&page===1;
      if(numericBOM){
       const primary=reconstructedCatalog.find(x=>x.edition===edition&&x.page===page);assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary),primary.affected.length);
@@ -304,5 +319,5 @@ for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))
  assert.deepEqual(await readCanonicalReviewedCompositedBatch({source:imageBytes,edition,open,OPS,createCanvas:driftCanvas}),[]);assert.ok(canvasCalls>0);negatives++;
  compositedImageOwners+=p.length;
 }
-assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,45);assert.equal(reconstructedMembers,38);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
+assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,52);assert.equal(reconstructedMembers,45);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
 console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));
