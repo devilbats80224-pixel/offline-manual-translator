@@ -7,7 +7,7 @@ import {defaultTerms} from './glossary.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues,maintenanceContext} from './translation-quality.mjs';
-import {exactReviewedRoleReading} from './reviewed-pair-role-reproof.mjs';
+import {exactReviewedRoleReading,exactReviewedNamedHeader,exactReviewedClosedLabel} from './reviewed-pair-role-reproof.mjs';
 import {bundledReviewedPairRoleProof} from './reviewed-pair-bundled.mjs';
 
 // Reproduce the deterministic reading from current live vocabulary; SHA-only
@@ -34,6 +34,7 @@ export async function reproveLocalContextBatchRelation(source,targetSHA,terms,co
   // Current complete runtime context must agree with the separately proven
   // page-local deterministic relation; no fallback to a detached page.
   if(!await verifySavedProcedure(source,exact,terms,context)||!current())return null;
+  if(record.state==='named-header-verified'&&await prove(new Map())!==exact)return null;
   return exact;
  }catch{return null;}
 }
@@ -42,6 +43,15 @@ export async function reproveContextBatchRelation(source,targetSHA,terms,context
   if(record?.state==='typed-role-verified'||record?.state==='page-local-context-verified'){
    const proof=bundledReviewedPairRoleProof(record);
    return proof?reproveLocalContextBatchRelation(source,targetSHA,terms,context,{...record,...proof},current):null;
+  }
+  if(record?.state==='typed-label-verified'){
+   if(!current()||targetSHA!==record.targetSHA||bundledReviewedPairRoleProof(record)?.roleReader!=='safeLabels')return null;
+   const exact=safeLabels(source,{maintenanceContext:context?.maintenanceContext===true});
+   if(typeof exact!=='string'||!exactReviewedClosedLabel(source,exact,record.role)||!current()||!admitsDomainSentence(source,exact)||!printedNumericInvariant(source,exact).exact||translationIssues(source,exact,true).length)return null;
+   let called=false;const prove=async(map,ctx)=>{try{const r=await renderText(source,map,()=>{called=true;throw Error('Closed label may not invoke inference');},ctx);return !called&&current()&&r.text===exact&&!r.review&&!r.issue&&!r.untranslated&&!r.sourceOnlyCandidate;}catch{return false;}};
+   if(!await prove(terms,context))return null;
+   for(const profile of ['fab','litho'])for(const maintenanceContext of [false,true])if(!await prove(parseGlossary(defaultTerms(profile)),{maintenanceContext}))return null;
+   return current()?exact:null;
   }
   if(record?.state==='structural-role-verified'){
    if(!current()||targetSHA!==record.targetSHA||record.role!=='printed-step-heading'||!/^Step [0-9]{1,3}[a-z]?:$/u.test(source))return null;
@@ -61,10 +71,12 @@ export async function reproveContextBatchRelation(source,targetSHA,terms,context
   const exact=await prove(terms);
   if(!exact||!current()||!admitsDomainSentence(source,exact)||!printedNumericInvariant(source,exact).exact||translationIssues(source,exact,true).length)return null;
   if(record.state==='verified-relation')return await verifyAutomaticRelation(source,exact,terms,context)&&current()?exact:null;
-  if(record.state!=='context-verified-relation')return null;
-  const profile=record.scope?.startsWith('litho:')?'litho':record.profile;
+  if(!['context-verified-relation','named-header-verified'].includes(record.state))return null;
+  if(record.state==='named-header-verified'&&!exactReviewedNamedHeader(source,exact,record.role))return null;
+  const profile=record.state==='named-header-verified'?record.profile:record.scope?.startsWith('litho:')?'litho':record.profile;
   if(await prove(parseGlossary(defaultTerms(profile)))!==exact||!current())return null;
   if(!await verifySavedProcedure(source,exact,terms,context)||!current())return null;
+  if(record.state==='named-header-verified'&&await prove(new Map())!==exact)return null;
   return exact;
  }catch{return null;}
 }

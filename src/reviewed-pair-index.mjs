@@ -15,17 +15,19 @@ const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&
 const closed=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k)&&Object.hasOwn(Object.getOwnPropertyDescriptor(o,k),'value'));
 const hash=async s=>Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
 const keys=['edition','page','ordinal','sourceSHA','targetSHA','target','sourceNativeSHA','sourceGeometrySHA','nativeAnchorSHA','contextSHA','profile','scope','role','state','reviewEvidenceSHA'];
-const states=new Set(['approved-complete','verified-relation','context-verified-relation','page-local-context-verified','typed-role-verified','structural-role-verified','source-only','candidate']);
+const states=new Set(['approved-complete','verified-relation','context-verified-relation','page-local-context-verified','typed-role-verified','typed-label-verified','named-header-verified','structural-role-verified','source-only','candidate']);
 const typedRoles=new Set(['short-label','native-caption','figure-caption','profilometer-ui','structural-heading','preparation-label','short-complete-action','equipment-ui','pm-summary-label','counted-bom','material-caption','residue-tool-label','maintenance-stage-heading','known-institution-heading','revision-column-heading','signed-revision-record','document-section-heading']);
-const roles=new Set(['complete-native-prose','source-context-fragment','protected-literal','unbound','printed-step-heading',...typedRoles]);
-const local=r=>['page-local-context-verified','typed-role-verified'].includes(r.state);
+const namedHeaderRoles=new Set(['named-maintenance-procedure-header','named-equipment-procedure-title','named-equipment-module-heading']);
+const closedLabelRoles=new Set(['document-reference-disclaimer','note-heading','objective-heading','procedure-comparison-heading','instructions-heading','revision-date-heading']);
+const roles=new Set(['complete-native-prose','source-context-fragment','protected-literal','unbound','printed-step-heading',...typedRoles,...namedHeaderRoles,...closedLabelRoles]);
+const local=r=>['page-local-context-verified','typed-role-verified','typed-label-verified'].includes(r.state);
 const structural=r=>r.state==='structural-role-verified';
 const stepSource=s=>/^Step [0-9]{1,3}[a-z]?:$/u.test(s);
 const sensitive=/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|(?:https?:\/\/|www\.)/iu;
 const cleanText=(s,max)=>typeof s==='string'&&s.length<=max&&Boolean(s.trim())&&!/[\u0000-\u001f\u007f]/u.test(s)&&!sensitive.test(s);
 const role='complete-native-prose';
-const deterministic=r=>['verified-relation','context-verified-relation','page-local-context-verified','typed-role-verified','structural-role-verified'].includes(r.state);
-const approved=r=>structural(r)?r.role==='printed-step-heading':r.state==='typed-role-verified'?typedRoles.has(r.role):r.role===role&&(r.state==='approved-complete'||deterministic(r));
+const deterministic=r=>['verified-relation','context-verified-relation','page-local-context-verified','typed-role-verified','typed-label-verified','named-header-verified','structural-role-verified'].includes(r.state);
+const approved=r=>structural(r)?r.role==='printed-step-heading':r.state==='typed-role-verified'?typedRoles.has(r.role):r.state==='typed-label-verified'?closedLabelRoles.has(r.role):r.state==='named-header-verified'?namedHeaderRoles.has(r.role):r.role===role&&(r.state==='approved-complete'||deterministic(r));
 const profileValid=r=>structural(r)?r.profile===null&&r.scope===null:
  local(r)&&r.profile===null?r.scope===null:
  ['fab','litho'].includes(r.profile)&&(r.scope===null||typeof r.scope==='string'&&/^(?:fab|litho):[a-z0-9-]{1,100}$/u.test(r.scope));
@@ -87,12 +89,12 @@ export async function buildReviewedPairIndex(records,{verifyReview}={}){
 // sentinels distinguish true document edges from unavailable neighbors.
 export async function reviewedPairContextSHA({profile,scope,previousSHA,sourceSHA,nextSHA,role:sourceRole=role}={}){
  if(!['fab','litho'].includes(profile)||!(scope===null||typeof scope==='string'&&/^(?:fab|litho):[a-z0-9-]{1,100}$/u.test(scope))||
-    !hex(sourceSHA)||!(hex(previousSHA)||previousSHA==='document-start')||!(hex(nextSHA)||nextSHA==='document-end')||sourceRole!==role)return null;
+    !hex(sourceSHA)||!(hex(previousSHA)||previousSHA==='document-start')||!(hex(nextSHA)||nextSHA==='document-end')||!(sourceRole===role||namedHeaderRoles.has(sourceRole)))return null;
  return hash(JSON.stringify(['reviewed-native-context-v1',profile,scope,sourceRole,previousSHA,sourceSHA,nextSHA]));
 }
 
 export async function reviewedPageLocalContextSHA({role:sourceRole,sourceSHA,pageLinesSHA,previousSHA,nextSHA,profile,scope}={}){
- if(!(sourceRole===role||typedRoles.has(sourceRole))||![sourceSHA,pageLinesSHA].every(hex)||
+ if(!(sourceRole===role||typedRoles.has(sourceRole)||closedLabelRoles.has(sourceRole))||![sourceSHA,pageLinesSHA].every(hex)||
     !(hex(previousSHA)||previousSHA==='document-start')||!(hex(nextSHA)||nextSHA==='document-end')||
     !profileValid({state:'page-local-context-verified',profile,scope}))return null;
  return hash(JSON.stringify(['reviewed-page-local-context-v1',sourceRole,sourceSHA,pageLinesSHA,previousSHA,nextSHA,profile,scope]));
@@ -125,8 +127,8 @@ export function captureReviewedPairDocument(document,{current}={}){
 }
 function sourceSafe(source,target,r={role,state:'approved-complete'}){
  if(!cleanText(source,1400)||!cleanText(target,2200)||source===target||!/[\p{Script=Han}]/u.test(target)||
-    (structural(r)?!stepSource(source):r.state==='typed-role-verified'?false:(source.match(/[A-Za-z]+/gu)??[]).length<4)||printedSafeLabelRole(source,{maintenanceContext:true}))return false;
- if(structural(r)&&safeLabels(source)!==target)return false;
+    (structural(r)?!stepSource(source):['typed-role-verified','typed-label-verified','named-header-verified'].includes(r.state)?false:(source.match(/[A-Za-z]+/gu)??[]).length<4)||printedSafeLabelRole(source,{maintenanceContext:true}))return false;
+ if((structural(r)||r.state==='typed-label-verified')&&safeLabels(source)!==target)return false;
  const n=printedNumericInvariant(source,target);
  return n.exact&&n.rawOrderMatch&&admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length;
 }
@@ -148,7 +150,7 @@ async function contextFor(d,i,sourceSHA,r={role,profile:d.profile,scope:d.scope,
   let page=d.pageHashes.get(entry.page);if(!page){page=hash(JSON.stringify(d.pageLines[entry.page-1]));d.pageHashes.set(entry.page,page);}
   return reviewedPageLocalContextSHA({role:r.role,sourceSHA,pageLinesSHA:await page,previousSHA,nextSHA,profile:r.profile,scope:r.scope});
  }
- return reviewedPairContextSHA({profile:d.profile,scope:d.scope,previousSHA,sourceSHA,nextSHA});
+ return reviewedPairContextSHA({role:r.role,profile:d.profile,scope:d.scope,previousSHA,sourceSHA,nextSHA});
 }
 // Derive review records in one pass from the actual original graph, not
 // hand-written per-sentence semantic patterns. The review adapter must

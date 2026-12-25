@@ -21,8 +21,15 @@ export async function verifyReviewedPairAppPublicFixture(root){
  const manifest=await readFile(path.join(root,'manifest.json'));
  assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  const registry=JSON.parse(manifest).rows,fixtureRoot=await realpath(path.join(root,'fixtures')),pins=bundledReviewedPairSourcePins(),index=await bundledReviewedPairIndex();
- assert.ok(index);assert.equal(pins.length,894);assert.equal(index.records,pins.length);assert.equal(index.held,0);
+ assert.ok(index);assert.equal(pins.length,1160);assert.equal(index.records,pins.length);assert.equal(index.held,0);
  let pages=0,hits=0,held=0,negatives=0,novel=0;
+ const newStates=new Set(),modeHits={ordinary:0,sop:0};
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const batchDraft=(u,canonical=null)=>'),end=app.indexOf('const syntheticRows=',start);
+ const fallbackStart=app.indexOf('if(!abrasiveBath&&!nativeObjective&&remembered===null&&!lexicalLabel&&builtinText===null&&autoHit===null&&!controlledDraft&&!panelLabel){'),fallbackEnd=app.indexOf('let a=abrasiveBath',fallbackStart);
+ assert.ok(start>=0&&end>start&&fallbackStart>=0&&fallbackEnd>fallbackStart);
+ const invoke=new Function('batchReadings','batchOverridden','contextBatchDraft','u','provider',
+  'const abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null,autoHit=null,controlledDraft=null,panelLabel=null;'+app.slice(start,end)+app.slice(fallbackStart,fallbackEnd)+'return provider();');
+ const newEvidence=new Set(['8a2dd9720cf6662450b0b39cda6f1e70be944d013356c28760f9b13c9ab44aae','7e039ad183e378946c5d3e1c219284d57a6f09bfe64e0f12da7636d4de5c34da']);
  for(const edition of new Set(pins.map(r=>r.edition))){
   const m=registry.find(r=>r.sha256===edition);
   assert.ok(m&&/^[a-z0-9-]+$/.test(m.id));const p=path.join(fixtureRoot,m.id+'.pdf');
@@ -50,6 +57,24 @@ export async function verifyReviewedPairAppPublicFixture(root){
     assert.ok(receipt,'active native relation must hit '+r.edition.slice(0,8)+':'+r.page+':'+r.ordinal+':'+r.state);
     const draft=contextBatchDraft(receipt,u);assert.equal(H(draft.a.text),r.targetSHA);
     assert.equal(draft.a.pageBoundRecovery,true);assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);hits++;
+    if(newEvidence.has(r.reviewEvidenceSHA)){
+     assert.equal(draft.a.verifiedProcedure,r.state==='context-verified-relation');
+     if(!newStates.has(r.state)){
+      newStates.add(r.state);
+      for(const mode of ['ordinary','sop']){
+       assert.match(app,mode==='sop'?/translateJobs\(\[job\],\{focusPage:page\}\)/u:/async function runBatch\(eligible\)[\s\S]*?translateJobs\(/u);
+       let calls=0;const resolved=await invoke(receipts,()=>false,contextBatchDraft,u,()=>{calls++;return null;});
+       assert.equal(calls,0);assert.equal(H(resolved.a.text),r.targetSHA);modeHits[mode]++;
+       assert.throws(()=>invoke(receipts,v=>v===u,contextBatchDraft,u,()=>{calls++;return null;}),/已核對句庫/u);assert.equal(calls,0);negatives++;
+      }
+      const overridden=await prepareContextBatchPage(index,{...args,overridden:v=>v===u});assert.equal(overridden.has(u),false);negatives++;
+      const altered={...doc,fileDigest:'d'.repeat(64),sections:sections.map(s=>({...s,units:s.units.map(v=>({...v,boxes:v.boxes.map(b=>({...b}))}))}))};
+      const alteredUnits=altered.sections[page-1].units,position=r.ordinal-1,neighbor=alteredUnits[position>0?position-1:position+1];
+      assert.ok(neighbor);neighbor.orig+=' context changed';neighbor.text=neighbor.orig;
+      const alteredArgs={...args,doc:altered,units:alteredUnits,context:{...context,documentDigest:altered.fileDigest,nativeSectionRef:altered.sections[page-1],nativeDocumentRef:altered,nativePageUnits:alteredUnits,nativePageLines:alteredUnits.map(v=>v.orig)}};
+      const wrong=await prepareContextBatchPage(index,alteredArgs);assert.equal(wrong.has(alteredUnits[position]),false);negatives++;
+     }
+    }
    }
    if(!novel&&receipts.size){
     // A distinct document with genuinely identical source context must
@@ -69,9 +94,9 @@ export async function verifyReviewedPairAppPublicFixture(root){
    }
   }
  }
- assert.equal(novel,1);assert.equal(negatives,2);assert.equal(hits+held,pins.length);
+ assert.equal(novel,1);assert.equal(newStates.size,3);assert.deepEqual(modeHits,{ordinary:3,sop:3});assert.equal(negatives,14);assert.equal(hits+held,pins.length);
  assert.equal(held,pins.filter(r=>r.state==='source-only').length,'held source-only never becomes a successful lookup');
- assert.equal(hits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits,887);assert.equal(held,7);
- return {sourcePages:pages,hashOnlyRecords:pins.length,actualLookups:hits,held,novel,negatives,automaticStore:false,paintAuthority:false};
+ assert.equal(hits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits,1153);assert.equal(held,7);
+ return {sourcePages:pages,hashOnlyRecords:pins.length,actualLookups:hits,held,novel,negatives,modeHits,automaticStore:false,paintAuthority:false};
 }
 if(process.argv[1]&&await realpath(process.argv[1])===await realpath(new URL(import.meta.url).pathname))console.log(JSON.stringify(await verifyReviewedPairAppPublicFixture(await realpath(process.argv[2]??''))));

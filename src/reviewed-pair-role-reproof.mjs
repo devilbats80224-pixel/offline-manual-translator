@@ -14,6 +14,8 @@ import {readPublisherPrepRelation} from './publisher-prep-relations.mjs';
 import {readMaintenanceHeading,readHdpMaintenanceLabel} from './maintenance-headings.mjs';
 import {readSupplyLabel} from './supply-labels.mjs';
 import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
+import {equipmentModelSpans} from './domain-source-sense.mjs';
+import {safeLabels} from './core.mjs';
 const norm=x=>x.trim().replace(/\s+/gu,' ');
 const rowContext=(source,lines)=>{
  if(!Array.isArray(lines)||lines.some(x=>typeof x!=='string'))return null;
@@ -61,4 +63,33 @@ export function exactReviewedRoleReading(source,target,record,terms,context){
   if(record.role==='short-complete-action')return role==='short-label'&&count>=2&&imperative.test(body)&&!/[,:;]\s*$/u.test(body);
   return record.role===role;
  }catch{return false;}
+}
+
+// Existing deterministic whole named header, with exact printed identity and
+// continuation role; this does not translate or recognize arbitrary titles.
+export function exactReviewedNamedHeader(source,target,role){
+ if(typeof source!=='string'||typeof target!=='string'||source.length>240)return false;
+ let m,h;
+ if((m=source.match(/^(LAM [0-9]{3,5}) (?:[A-Z0-9®™–-]+(?:[ &/]+[A-Z0-9®™–-]+){0,8} )?(?:PM PROCEDURE|CHAMBER CLEAN)(?: \(CONT[’']D\))?:?$/u)))h={role:'named-maintenance-procedure-header',literal:m[1],continued:/CONT[’']D/u.test(source)};
+ else if((m=source.match(/^(AMAT [A-Z0-9®™–/-]+(?: [0-9]+)?) (?:[A-Z0-9®™–-]+ ){0,8}PM PROCEDURE(?: \(CONT[’']D\))?:?$/u)))h={role:'named-maintenance-procedure-header',literal:m[1],continued:/CONT[’']D/u.test(source)};
+ else if((m=source.match(/^(TFT-LCD G[0-9]+ TEL RIE-[A-Z0-9]+) (?:[A-Z0-9®™–-]+(?:[ &/]+[A-Z0-9®™–-]+){0,8} )?PM PROCEDURE(?: \(CONT[’']D\))?:?$/u)))h={role:'named-maintenance-procedure-header',literal:m[1],continued:/CONT[’']D/u.test(source)};
+ else if((m=source.match(/^(TEL Lithius Clean Track) [–—-] (?:[A-Z]+ ){1,4}PM(?: \(cont\))?:?$/u)))h={role:'named-maintenance-procedure-header',literal:m[1],continued:/\(cont\)/u.test(source)};
+ else if((m=source.match(/^(KLA P-7) Contact Profiler SOP$/u)))h={role:'named-equipment-procedure-title',literal:m[1],continued:false};
+ else if((m=source.match(/^Title: (P5000) Chamber [A-Z] - (TEOS)$/u)))h={role:'named-equipment-procedure-title',literal:m[1],required:[m[2]],continued:false};
+ else if((m=source.match(/^(AMAT Producer® SE) RPS Unit$/u)))h={role:'named-equipment-module-heading',literal:m[1],required:['RPS'],continued:false};
+ return !!h&&h.role===role&&target.includes(h.literal)&&(!h.continued||/續/u.test(target))&&!h.required?.some(x=>!target.includes(x))&&
+  equipmentModelSpans(source).every(v=>target.includes(v.old)||target.includes(v.value));
+}
+// Context-bound structural label (not an action/procedure, even when the
+// approved renderer happens to return a verifiedProcedure diagnostic).
+export function exactReviewedClosedLabel(source,target,role){
+ if(typeof source!=='string'||typeof target!=='string'||source.length>160||/[\x00-\x1f\x7f\u2028\u2029]/u.test(source))return false;
+ const x=source.trim().replace(/\s+/gu,' ');
+ const match=/^This Document For Reference Only[.!]?$/iu.test(x)?'document-reference-disclaimer':
+  /^NOTE\s*[:.]?$/iu.test(x)?'note-heading':
+  /^Objective\s*:?$/iu.test(x)?'objective-heading':
+  /^(?:Old|New) Procedure:?$/iu.test(x)?'procedure-comparison-heading':
+  /^Instructions$/iu.test(x)?'instructions-heading':
+  /^(?:Date\s*\/\s*Rev\.?|Rev\.?\s*\/\s*Date)$/iu.test(x)?'revision-date-heading':null;
+ return role===match&&match!==null&&safeLabels(source,{maintenanceContext:false})===target&&safeLabels(source,{maintenanceContext:true})===target;
 }

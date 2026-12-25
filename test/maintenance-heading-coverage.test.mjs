@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderText,untranslatedParagraphs} from '../src/core.mjs';
+import {renderText,untranslatedParagraphs,verifySavedProcedure} from '../src/core.mjs';
 
 test('maintenance labels use the complete object and action before the model or term-only fallback',async()=>{
  const model=async()=>{throw new Error('known maintenance heading unexpectedly went to model');};
@@ -34,10 +34,20 @@ test('verified Lam 9600 metal etch headings keep the process and the observed cl
  const noModel=async()=>{throw new Error('verified Lam heading reached fallback');};
  const base='LAM 9600 METAL ETCH';
  for(const [s,zh] of [
-  [base,'Lam 9600 金屬蝕刻'],
-  [base+' PM PROCEDURE:', 'Lam 9600 金屬蝕刻預防保養流程：'],
-  [base+' SUPER CLEAN PM PROCEDURE (CONT’D):', 'Lam 9600 金屬蝕刻深度清潔保養流程（續）：'],
+  [base,'LAM 9600 金屬蝕刻'],
+  [base+' PM PROCEDURE:', 'LAM 9600 金屬蝕刻預防保養流程：'],
+  [base+' SUPER CLEAN PM PROCEDURE (CONT’D):', 'LAM 9600 金屬蝕刻深度清潔保養流程（續）：'],
  ])assert.equal((await renderText(s,new Map(),noModel,{documentMaintenanceContext:true})).text,zh,s);
+ for(const prefix of ['LAM 9600','Lam 9600','lam 9600','LaM 9600']){
+  const s=prefix+' METAL ETCH SUPER CLEAN PM PROCEDURE (CONT’D):';
+  const zh=prefix+' 金屬蝕刻深度清潔保養流程（續）：';
+  const r=await renderText(s,new Map(),noModel,{documentMaintenanceContext:true});
+  assert.equal(r.text,zh);
+  assert.equal(r.verifiedProcedure,true);
+  assert.equal(await verifySavedProcedure(s,zh,new Map(),{documentMaintenanceContext:true}),true);
+  if(prefix!=='LAM 9600')assert.equal(await verifySavedProcedure(s,zh.replace(prefix,'LAM 9600'),new Map(),{documentMaintenanceContext:true}),false);
+  if(prefix!=='Lam 9600')assert.equal(await verifySavedProcedure(s,zh.replace(prefix,'Lam 9600'),new Map(),{documentMaintenanceContext:true}),false);
+ }
  for(const s of [
   'LAM 9600 OXIDE ETCH SUPER CLEAN PM PROCEDURE (CONT’D):',
   'LAM 9600 PTX METAL ETCH PM PROCEDURE:',

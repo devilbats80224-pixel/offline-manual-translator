@@ -62,7 +62,7 @@ test('hash-only structural Step label is exact, not a free-form action or univer
  const {bundledReviewedPairSourcePins,bundledReviewedPairIndex,bundledReviewedPairRoleProof}=await import('../src/reviewed-pair-bundled.mjs');
  const {reproveContextBatchRelation}=await import('../src/reviewed-pair-app-bridge.mjs');
  const pins=bundledReviewedPairSourcePins(),index=await bundledReviewedPairIndex();
- assert.equal(pins.length,894);assert.equal(index.records,894);assert.ok(pins.every(r=>r.target===null));
+ assert.equal(pins.length,1160);assert.equal(index.records,1160);assert.ok(pins.every(r=>r.target===null));
  assert.equal(pins.filter(r=>r.state==='source-only').length,7);
  assert.equal(pins.filter(r=>r.state==='structural-role-verified').length,575);
  const heading='Step 1:',record=pins.find(r=>r.role==='printed-step-heading'&&r.sourceSHA===H(heading));assert.ok(record);
@@ -76,4 +76,34 @@ test('hash-only structural Step label is exact, not a free-form action or univer
  const doc=make([previous,heading,next]),unit=doc.sections[0].units[1],lookup=await prepare(index,doc);
  const receipt=lookup.get(unit);assert.ok(receipt);
  const draft=contextBatchDraft(receipt,unit);assert.equal(draft.a.verifiedProcedure,false);assert.equal(draft.a.pageBoundRecovery,true);assert.equal(receipt.automaticStore,false);
+});
+
+test('new named header and closed label roles hold foreign model, continuation, action and forged identity',async()=>{
+ const {exactReviewedNamedHeader,exactReviewedClosedLabel}=await import('../src/reviewed-pair-role-reproof.mjs');
+ const {safeLabels}=await import('../src/core.mjs');
+ const {bundledReviewedPairIndex,bundledReviewedPairSourcePins}=await import('../src/reviewed-pair-bundled.mjs');
+ const {reproveContextBatchRelation}=await import('../src/reviewed-pair-app-bridge.mjs');
+ const pins=bundledReviewedPairSourcePins(),ix=await bundledReviewedPairIndex();
+ assert.equal(ix.records,1160);assert.equal(pins.filter(r=>r.state==='named-header-verified').length,72);assert.equal(pins.filter(r=>r.state==='typed-label-verified').length,139);
+ const heading='LAM 9600 METAL ETCH PM PROCEDURE (CONT’D)',role='named-maintenance-procedure-header';
+ assert.equal(exactReviewedNamedHeader(heading,'LAM 9600 金屬蝕刻保養程序（續）',role),true);
+ for(const wrong of ['LAM 9601 金屬蝕刻保養程序（續）','LAM 9600 金屬蝕刻保養程序'])assert.equal(exactReviewedNamedHeader(heading,wrong,role),false);
+ assert.equal(exactReviewedNamedHeader(heading+' REMOVE COVER','LAM 9600 金屬蝕刻保養程序（續）',role),false);
+ assert.equal(exactReviewedNamedHeader(heading,'LAM 9600 金屬蝕刻保養程序（續）','named-equipment-module-heading'),false);
+ const s='This Document For Reference Only',t=safeLabels(s),record=pins.find(r=>r.state==='typed-label-verified'&&r.sourceSHA===H(s));assert.ok(record);
+ assert.equal(exactReviewedClosedLabel(s,t,record.role),true);
+ assert.equal(exactReviewedClosedLabel(s+' Remove cover',t,record.role),false);
+ assert.equal(exactReviewedClosedLabel(s,t,'objective-heading'),false);
+ assert.equal(await reproveContextBatchRelation(s,record.targetSHA,new Map(),{nativePageLines:[s],maintenanceContext:false},record),t);
+ assert.equal(await reproveContextBatchRelation(s,record.targetSHA,new Map(),{nativePageLines:[s],maintenanceContext:false},{...record,targetSHA:H('wrong')}),null);
+ const doc=make([previous,s,next]),map=await prepare(ix,doc);assert.equal(map.has(doc.sections[0].units[1]),false,'closed label role does not waive exact native page/adjacent context');
+});
+
+test('corrected printed LAM model case explicitly revokes the single stale previous registry target',async()=>{
+ const {bundledReviewedPairSourcePins}=await import('../src/reviewed-pair-bundled.mjs');
+ const pins=bundledReviewedPairSourcePins(),rows=pins.filter(r=>r.edition==='d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3'&&r.page===1&&r.ordinal===5);
+ assert.equal(rows.length,1);assert.equal(rows[0].sourceSHA,'333d05f4c7f4a6ddfa932150a259671e0799e941c565b8bec843679b848f23eb');
+ assert.equal(rows[0].targetSHA,'a9d6698dd75eba35de120d3ce61773185d8d18ea00a4ef50145f68602d3124f7');
+ assert.notEqual(rows[0].targetSHA,'567dbb247b56341d416b91993185d370c7eb79e8815bd8beaa0c467c997c21a6');
+ assert.equal(rows[0].reviewEvidenceSHA,'371c624ef118f3474bed5e820d2719b0ee81eda0a8105c64df68850cac5759e1');assert.equal(rows[0].target,null);
 });
