@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {takeHeldConfirmationRecord} from '../src/ocr-coverage.mjs';
 import {readPublicImageOcrObservations} from '../src/public-image-ocr-observations.mjs';
 import {publicImageReadingCatalog,publicImageReadingGroups,publicGraphicHeldRegions,publicImageProtectedContexts,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {bulkImageClaimsAt,graphicSourceUnknownAt,recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings,protectUnverifiedBulkImageLabels} from '../src/public-technical-image-bulk.mjs';
@@ -70,15 +71,20 @@ test('foreign saved source marker in an affected native group cannot leave an un
 test('actual fresh held OCR loop exits as source-only unresolved before generic model, lookup, placement or learning',async()=>{
  const raw=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=raw.indexOf('for(const x of data.labels){',raw.indexOf('async function translateImages(')),end=raw.indexOf('          const learned=canonicalMiraWipeReading',start);
- const actual=raw.slice(start,end)+'throw Error("held source reached generic fallback"); }';
+ const guardStart=raw.indexOf('const confirmationRecord=data,confirmationCurrent=takeHeldConfirmationRecord(data);',raw.indexOf('async function translateImages('));
+ const guardEnd=raw.indexOf('if(confirmationCurrent&&(data.savedSection',guardStart);
+ assert.ok(guardStart>0&&guardEnd>guardStart&&start>guardEnd&&end>start);
+ const actual=raw.slice(guardStart,guardEnd)+raw.slice(start,end)+'throw Error("held source reached generic fallback"); }';
  const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[];
  const none=()=>null,fail=()=>{throw Error('held source reached ordinary provider or source authority');};
- const run=new Function('data','stopped','bulkPublicImageReading','bulkToken','bulkLive','publicTechnicalImageTarget','publicImageToken','publicImageLive','lines','result','unresolved','publicImageSourceReadings','publicImageOcrObservations','hints','labelBoxes','observations',
+ const run=new Function('data','stopped','bulkPublicImageReading','bulkToken','bulkLive','publicTechnicalImageTarget','publicImageToken','publicImageLive','lines','result','unresolved','publicImageSourceReadings','publicImageOcrObservations','hints','labelBoxes','observations','takeHeldConfirmationRecord',
   'let untranslated=0, unplaced=0, sourceObservationUncertain=0;'+actual+';return {untranslated,unplaced,sourceObservationUncertain};');
- assert.deepEqual(run({labels:[{text:'uncertain printed source',bulkImageSourceHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations),{untranslated:1,unplaced:0,sourceObservationUncertain:0});
+ assert.deepEqual(run({labels:[{text:'uncertain printed source',bulkImageSourceHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations,takeHeldConfirmationRecord),{untranslated:1,unplaced:0,sourceObservationUncertain:0});
  assert.deepEqual(lines,['uncertain printed source']);assert.deepEqual(result,lines);assert.deepEqual(unresolved,[true]);assert.deepEqual(hints,[]);assert.deepEqual(labelBoxes,[]);assert.deepEqual(publicImageSourceReadings,[]);assert.deepEqual(observations,[{ordinal:0,source:'uncertain printed source',target:'uncertain printed source',ownerBound:false,placement:'reading-only',unresolved:true}]);
- assert.deepEqual(run({labels:[{text:'Susten Control Screen',bulkImageSourceHeld:true,bulkImageObservationHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations),{untranslated:0,unplaced:0,sourceObservationUncertain:1});
+ assert.deepEqual(run({labels:[{text:'Susten Control Screen',bulkImageSourceHeld:true,bulkImageObservationHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations,takeHeldConfirmationRecord),{untranslated:0,unplaced:0,sourceObservationUncertain:1});
  assert.deepEqual(publicImageOcrObservations,[1]);assert.deepEqual(lines,['uncertain printed source','Susten Control Screen']);assert.deepEqual(result,lines);assert.deepEqual(unresolved,[true,true]);assert.deepEqual(hints,[]);assert.deepEqual(labelBoxes,[]);assert.deepEqual(publicImageSourceReadings,[]);
+ assert.throws(()=>run({labels:[{text:'uncertain printed source',bulkImageSourceHeld:true}],labelConfirmation:{state:'confirmed'}},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations,takeHeldConfirmationRecord),/原始圖字辨識範圍或用語已變動/u);
+ assert.equal(lines.length,2,'unbound claimed confirmation must not append a held or generic reading');
  assert.match(raw,/const uncertainRows=\(counts\.lowConfidence\?\?0\)\+\(counts\.unverified\?\?0\)\+sourceObservationUncertain/);
 });
 

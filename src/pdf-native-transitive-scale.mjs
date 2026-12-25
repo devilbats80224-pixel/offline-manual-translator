@@ -41,7 +41,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   d.pixels=new Uint8Array(cropWidth*cropHeight*4);
   return d;
  }
- let retainedInk=0,changed=0,uniformExteriorComparisons=0,elidedBaselineBytes=0;
+ let retainedInk=0,changed=0,uniformExteriorComparisons=0,elidedBaselineBytes=0,elidedInteriorBaselineReads=0;
  let renderMs=0,readbackMs=0,compareMs=0,renderedPlanes=0;
  const clock=()=>timing===true?performance.now():0;
  const getRoi=({pixels},y)=>view(pixels.subarray((y-top)*cropWidth*4,(y-top+1)*cropWidth*4));
@@ -118,6 +118,19 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  function readRegion(r){
   return (x,y,w,h)=>{
    if(closed||!r.pixels||!range(x,0,width-1)||!range(y,0,height-1)||!range(w,1,width-x)||!range(h,1,Math.min(rows,height-y)))return null;
+   // An entirely contained region was independently captured already;
+   // every returned byte would otherwise overwrite its decoded baseline
+   // (or synthetic white backing). Copy the exact region directly. Never
+   // use this branch for partial/outside requests.
+   if(x>=left&&x+w<=right&&y>=top&&y+h<=bottom){
+    const out=new Uint8Array(w*h*4);
+    for(let row=0;row<h;row++){
+     const start=((y+row-top)*cropWidth+x-left)*4;
+     out.set(r.pixels.subarray(start,start+w*4),row*w*4);
+    }
+    if(!r.blank)elidedInteriorBaselineReads++;
+    return out;
+   }
    const plate=r.blank?new Uint8Array(w*h*4).fill(255):root(x,y,w,h);
    if(!plate)return null;
    const l=Math.max(x,left),end=Math.min(x+w,right);
@@ -203,7 +216,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   }
   if(signal?.aborted||closed)return null;
   done=true;
-  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs)}}:{})}),
+  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,elidedInteriorBaselineReads,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs)}}:{})}),
    close(keepSource=false){close(keepSource===true&&ownership&&!signal?.aborted);signal?.removeEventListener('abort',cancel);}});
   proofs.set(capture,{mode,width,height,scale,binding,group:group.slice(),proof,active:()=>!closed&&!signal?.aborted});
   return capture;

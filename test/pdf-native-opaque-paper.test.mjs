@@ -106,3 +106,27 @@ test('single-pass paper witness cannot seal after partial, out-of-order or stale
  const noPaper=beginOpaqueNativePaperWitness({foreground:foreground(),profile});
  assert.equal(noPaper.check({...layer,retained:(x,y,w,h)=>new Uint8Array(w*h*4).fill(254)}),false);
 });
+
+test('unbranded same-function paper claims still require both independent white reads; genuine current transitive layer may read once',async()=>{
+ const {beginOpaqueNativePaperWitness}=await import('../src/pdf-native-opaque-paper.mjs');
+ const {captureNativeTransitiveScale,bindExactTransitiveLayer}=await import('../src/pdf-native-transitive-scale.mjs');
+ const profile={sourceSha:'a'.repeat(64),pageNumber:1,streamRef:'6 0 R',receipt:{sourceRect:[90,641,105,648]},nearby:[]};
+ const binding=Object.freeze({sourceSha:profile.sourceSha,pageNumber:1,streamRef:profile.streamRef});
+ let calls=0;
+ const changing=(x,y,w,h)=>new Uint8Array(w*h*4).fill(++calls===1?255:254);
+ const raw={scale:1,paperPixels:[2,2,4,4],retained:changing,omitted:changing,binding};
+ assert.equal(beginOpaqueNativePaperWitness({foreground:foreground(),profile}).check(raw),false);assert.equal(calls,2);
+ const width=12,height=12,group=[1,1,9,9];
+ const createCanvas=(w,h)=>({width:w,height:h,getContext(){return {getImageData:(x,y,w,h)=>{const data=new Uint8ClampedArray(w*h*4).fill(255);if(this.ink&&x<=5&&x+w>5&&y<=5&&y+h>5)data.set([0,0,0,255],((5-y)*w+5-x)*4);return {data};}};}});
+ const planes=[true,true,false,false].map(ink=>({viewport:{width,height},page:{render({canvas}){canvas.ink=ink;return {promise:Promise.resolve()};}}}));
+ const cap=await captureNativeTransitiveScale({planes,width,height,group,mode:'ownership',scale:1,binding,createCanvas});
+ assert.ok(cap);assert.equal(cap.stats().peakAppCanvases,1);
+ const [original,owned,omitted,retained]=cap.readers;
+ const layer=bindExactTransitiveLayer(cap,{original,owned,omitted,retained,width,height,group,binding,scale:1,paperPixels:[2,2,4,4]});assert.ok(layer);
+ let before=cap.stats().elidedInteriorBaselineReads;
+ assert.equal(beginOpaqueNativePaperWitness({foreground:foreground(),profile}).check(layer),true);assert.equal(cap.stats().elidedInteriorBaselineReads,before+1);
+ // A shallow copied layer has no private proof brand, even with identical fields.
+ before=cap.stats().elidedInteriorBaselineReads;
+ assert.equal(beginOpaqueNativePaperWitness({foreground:foreground(),profile}).check({...layer}),true);assert.equal(cap.stats().elidedInteriorBaselineReads,before+2);
+ cap.close();assert.equal(beginOpaqueNativePaperWitness({foreground:foreground(),profile}).check(layer),false);
+});

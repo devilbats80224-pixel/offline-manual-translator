@@ -112,28 +112,59 @@ export async function buildResidualAssociationQueue({doc,sections,revision,readR
 }
 
 
-// Post-upload/Save reporting coordinator. A completed local ledger is
-// cacheable only for the exact same live document, output and revision.
-// Selection/export mutation revokes publication; no acceptance grant.
+// Post-upload/Save reporting coordinator. The semantic ledger depends on
+// exact current source, target, placement draft, revision and selection,
+// not on whether a later Save receipt exists. Current Save metadata is
+// independently verified on publication and never cached as semantic proof.
+function placementSnapshot(doc){
+ try{
+  if(!arr(doc?.sections))return null;
+  const rows=doc.sections.map(page=>{if(!arr(page.units))throw Error();return page.units.map(unit=>{
+   const d=Object.getOwnPropertyDescriptor(unit,'tr');
+   if(!d){if('tr' in unit)throw Error();return undefined;}
+   if(!Object.hasOwn(d,'value')||!(d.value===undefined||d.value===null||typeof d.value==='string'))throw Error();
+   return d.value;
+  });});
+  return rows;
+ }catch{return null;}
+}
+const placementCurrent=(before,doc)=>{
+ const after=placementSnapshot(doc);return !!after&&before.length===after.length&&before.every((page,i)=>page.length===after[i].length&&page.every((v,j)=>v===after[i][j]));
+};
+const freezeReport=value=>{if(value&&typeof value==='object'){for(const child of Object.values(value))freezeReport(child);Object.freeze(value);}return value;};
 export function createResidualAssociationAudit(){
  const records=new WeakMap();
- return function request({job,read,current,publish}={}){
-  if(!job||typeof read!=='function'||typeof current!=='function'||typeof publish!=='function')return;
+ return function request({job,read,readOutput,current,publish}={}){
+  if(!job||typeof read!=='function'||typeof current!=='function'||typeof publish!=='function'||readOutput!==undefined&&typeof readOutput!=='function')return;
   let state,stamp;try{state=read();if(!Number.isSafeInteger(state.selectionEpoch)||state.selectionEpoch<0){publish(null);return;}stamp=revisionStamp(state.revision);}catch{publish(null);return;}
-  const valid=r=>{try{const v=read();return current()===true&&v.doc===r.doc&&v.selectionEpoch===r.selectionEpoch&&v.output===r.output&&(!r.reportGuard||r.reportGuard())&&revisionStamp(v.revision)===r.stamp&&outputCoverageCurrent(r.context,v.doc,v.sections,v.images,v.revision);}catch{return false;}};
+  const valid=(r,v)=>{try{v??=read();return records.get(job)===r&&current()===true&&v.doc===r.doc&&v.selectionEpoch===r.selectionEpoch&&v.maintenance===r.maintenance&&(!r.reportGuard||r.reportGuard())&&revisionStamp(v.revision)===r.stamp&&outputCoverageCurrent(r.context,v.doc,v.sections,v.images,v.revision)&&placementCurrent(r.placements,v.doc);}catch{return false;}};
+  const outputReport=r=>{
+   try{
+    if(!r.report||!valid(r))return null;
+    // The app supplies its independently guarded output receipt only now,
+    // not on every intermediate semantic-row/hash freshness check.
+    const v=read(),output=readOutput?readOutput():v.output;
+    const epoch=data(output,'selectionEpoch'),overflow=data(output,'overflow'),layoutRows=data(output,'layoutRows');
+    if(!valid(r))return null;
+    return Object.freeze({...r.report,selectionEpoch:r.selectionEpoch,actualOutput:epoch===r.selectionEpoch&&[overflow,layoutRows].every(n=>Number.isSafeInteger(n)&&n>=0)?Object.freeze({overflow,layoutRows}):null});
+   }catch{return null;}
+  };
   const old=records.get(job);
-  if(old&&valid(old)){publish(old.report??null);return old.promise;}
-  const context=captureOutputCoverageContext(state.doc,state.sections,state.images,state.revision);
-  if(!context){publish(null);return;}
-  const record={doc:state.doc,selectionEpoch:state.selectionEpoch,output:state.output,context,stamp,report:null,promise:null};
+  if(old&&valid(old,state)){
+   if(old.report){const report=outputReport(old);publish(report);return Promise.resolve(report);}
+   publish(null);return old.promise;
+  }
+  const context=captureOutputCoverageContext(state.doc,state.sections,state.images,state.revision),placements=placementSnapshot(state.doc);
+  if(!context||!placements){publish(null);return;}
+  const record={doc:state.doc,selectionEpoch:state.selectionEpoch,maintenance:state.maintenance,context,placements,stamp,report:null,promise:null};
   records.set(job,record);publish(null);
   const live=()=>records.get(job)===record&&valid(record);
   record.promise=buildResidualAssociationQueue({doc:state.doc,sections:state.sections,revision:state.revision,readRevision:()=>read().revision,current:live,maintenance:state.maintenance}).then(report=>{
    if(!live())return null;
    record.reportGuard=report?primaryReportGuards.get(report):null;
    if(!live())return null;
-   record.report=report?{...report,selectionEpoch:state.selectionEpoch,actualOutput:state.output?.selectionEpoch===state.selectionEpoch&&[state.output.overflow,state.output.layoutRows].every(n=>Number.isSafeInteger(n)&&n>=0)?{overflow:state.output.overflow,layoutRows:state.output.layoutRows}:null}:null;
-   publish(record.report);return record.report;
+   record.report=report?freezeReport(report):null;
+   const latest=outputReport(record);publish(latest);return latest;
   });
   return record.promise;
  };

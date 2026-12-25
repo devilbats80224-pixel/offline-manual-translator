@@ -16,20 +16,24 @@ import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient} from '../src
 import {prepareDisplayNativePageReplacement} from '../src/pdf-native-display-replacement.mjs';
 // Execute the exact host review selection with the actual canonical marker
 // and controlled worker outcomes. This is a custody test, not a paint proof.
-async function hostSelectionCustody({source,sections,section,unit,host}){
+async function hostSelectionCustody({source,sections,section,unit,host,token}){
  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const a=layout.indexOf('  async function checkedTelCompositeSave('),b=layout.indexOf('  // Save using a chain',a);
+ const a=layout.indexOf('  async function checkedTelCompositeSave('),b=layout.indexOf('  let trailingUrlRevision=0;',a);
  const c=layout.indexOf('    const editionHex=await digest;'),d=layout.indexOf('    let adoptedHostCanvas,retryTarget;',c);
  assert.ok(a>=0&&b>a&&c>=0&&d>c);
+ // The exact fixture is the actual >8 MiB TEL composite. Native fit is
+ // ineligible on this branch by the production size gate, not by a stub.
+ assert.ok(source.byteLength>8*1024*1024);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  let ordinary=0,workers=0,scopedCalls=0,negatives=0;const originalX=unit.boxes[0].x,stale=()=>{unit.boxes[0].x+=.01;};
  const execute=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:layout,body:layout.slice(a,b)+'\n'+layout.slice(c,d),async:true,
-  mockImports:['isNativeWorkerReceipt'],prelude:`const {source,sections,nativeReplacementProducer,checkedNativeReview,checkedScopedSave,checkedDisplaySave}=ctx;
+  mockImports:['isNativeWorkerReceipt'],prelude:`const {source,sections,section,token,nativeReplacementProducer,checkedNativeReview,checkedScopedSave,checkedDisplaySave}=ctx;
    const documentBuffer=source.buffer,previewPage=null,directCanvases=null,digest=Promise.resolve(telCompositeEdition),
    artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},hostRenderer=null,nativeHostPreview=null,
-   artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();`,
+   artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap(),
+   reconstructedBodyProofs=new Map([[section.p,{edition:telCompositeEdition,section,token}]]);`,
   suffix:'return {pending,pendingCurrent};'});
- const base={source,sections,checkedNativeReview:async()=>null,checkedScopedSave:async()=>{scopedCalls++;return null;},checkedDisplaySave:async()=>{ordinary++;return null;},isNativeWorkerReceipt:()=>true};
+ const base={source,sections,section,token,checkedNativeReview:async()=>null,checkedScopedSave:async()=>{scopedCalls++;return null;},checkedDisplaySave:async()=>{ordinary++;return null;},isNativeWorkerReceipt:()=>true};
  const receipt={composite:true,sourceSha:telCompositeEdition,displayRotation:0,pageNumber:1,scopes:telCompositeScopes,protectedScope:telCompositeProtectedNeighbor,telFit:Array.from({length:6},()=>({points:8,widthFactor:1})),read:()=>source};
  const produce=outcome=>{workers++;if(outcome==='exception')throw Error('fixture refusal');return outcome==='receipt'?receipt:outcome==='refused'?{composite:false}:null;};
  // Stale before request or during null, refusal, exception and accepted-shaped
@@ -100,7 +104,7 @@ export async function proveTelCompositeBinding(input,oldAdmission){
   assert.ok(reading?.primaryOnly&&commitPublicPrimaryBodyReadings(markerToken,[{u:unit,reading}]));
   host=await prepareTelCompositeHostRow(unit,args);assert.ok(host?.current());assert.equal(host.row.rowIndex,13);assert.equal(host.row.boxes.length,6);
   assert.equal(unit.tr,null); // reading marker did not grant paint/learning.
-  negatives+=await hostSelectionCustody({source,sections,section,unit,host});
+  negatives+=await hostSelectionCustody({source,sections,section,unit,host,token});
   scopedPage={pageNumber:1,displayRotation:0,view:p.view,rows:[host.row]};
   worker=await verifyTelCompositeWorker({source,sourceSha:telCompositeEdition,scopedPage,page:p,OPS});
   assert.ok(isVerifiedTelComposite(worker,{sourceSha:telCompositeEdition,pageNumber:1}));

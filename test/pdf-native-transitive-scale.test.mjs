@@ -310,3 +310,19 @@ test('full native proof initializes readback-friendly canvas context before firs
   cap?.close();
  }
 });
+
+test('fully interior exact retained reads elide the redundant root decode but partial, exterior and foreign changes remain exact',async()=>{
+ for(const mode of ['ownership','final']){
+  const s=setup({mode}),cap=await captureNativeTransitiveScale({...s,width,height,group});
+  assert.ok(cap);
+  const reader=cap.readers[mode==='ownership'?2:1],source=s.set[mode==='ownership'?2:1],before=cap.stats().elidedInteriorBaselineReads;
+  // Cross a source archive stripe boundary while entirely inside both axes.
+  for(const box of [[2,30,5,5],[1,21,7,18],[4,33,1,1]])assert.deepEqual(new Uint8ClampedArray(reader(...box)),source(...box));
+  assert.equal(cap.stats().elidedInteriorBaselineReads,before+3);
+  for(const box of [[0,30,5,5],[2,18,5,5],[0,0,9,32],[4,36,5,4]])assert.deepEqual(new Uint8ClampedArray(reader(...box)),source(...box));
+  assert.equal(cap.stats().elidedInteriorBaselineReads,before+3);
+  // Returned bytes are detached; no caller can alter the captured region.
+  const q=reader(2,30,5,5);q.fill(0);assert.deepEqual(new Uint8ClampedArray(reader(2,30,5,5)),source(2,30,5,5));
+  assert.equal(cap.stats().peakAppCanvases,1);assert.ok(cap.stats().peak<=cap.stats().limit);cap.close();assert.equal(cap.stats().bytes,0);assert.equal(reader(2,30,5,5),null);
+ }
+});

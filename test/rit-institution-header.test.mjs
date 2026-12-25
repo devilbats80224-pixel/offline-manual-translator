@@ -44,13 +44,13 @@ test('current ordinary, restore and partial reuse bind the exact source ordinal 
 
 test('actual RIT restore branch publishes original through the shared staged page commit, and stale proof never writes',()=>{
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
- const rowStart=app.indexOf('const restoredRow=stagedMemory?'),rowEnd=app.indexOf('const safety=',rowStart);
+ const rowStart=app.indexOf('let storedChecked=false;'),rowEnd=app.indexOf('const safety=',rowStart);
  const roleStart=app.indexOf('if(verifiedInstitutionHeaderLiteral(u.text,{...restoredContext,sourceOrdinal:k}))',rowEnd),roleEnd=app.indexOf('const feed=',roleStart);
- const commitStart=app.indexOf('if(stagedMemory){',app.indexOf('const publicCurrent=publicPending.every(',roleEnd)),commitEnd=app.indexOf('    // An approved reading',commitStart);
+ const commitStart=app.indexOf('if(stagedMemory){',app.indexOf('const publicCurrent=publicPending.every(',roleEnd)),commitEnd=app.indexOf('    }\n    // An approved reading',commitStart);
  assert.ok(rowStart>=0&&rowEnd>rowStart&&roleStart>rowEnd&&roleEnd>roleStart&&commitStart>roleEnd&&commitEnd>commitStart);
  // Select only the actual staged commit block, excluding its surrounding loops.
- const commit=app.slice(commitStart,commitEnd),last=commit.indexOf('for(const commit of stagedPuts)commit();')+'for(const commit of stagedPuts)commit();'.length;
- assert.ok(last>0);
+ const commit=app.slice(commitStart,commitEnd);
+ assert.ok(commit.includes('for(const commit of stagedPuts)commit();')&&commit.includes('}else receipt[i]=restoredRow;'));
  const run=new Function('verifiedInstitutionHeaderLiteral','state',`
   const {receipt,j,stagedMemory,restoredContext,u}=state,i=0,originalReceipt=receipt[i],reviewedMemory={current:()=>state.live},restoreFooterDrafts=[];
   const receiptCurrent=()=>receipt[i]===originalReceipt;let provePublicResult=true;
@@ -60,7 +60,7 @@ test('actual RIT restore branch publishes original through the shared staged pag
    state.fellThrough=true;
   }
   state.beforeCommit={target:receipt[0].result[0],unresolved:receipt[0].unresolved[0],puts:[...state.puts]};
-  `+commit.slice(0,last)+'}return provePublicResult;');
+  `+commit+'return provePublicResult;');
  const setup=(stagedMemory=true,live=true,restoredContext=exact)=>{
   const state={stagedMemory,live,restoredContext,receipt:[{result:['wrong institution'],unresolved:[true]}],j:{publicResultRevision:'old'},puts:[],fellThrough:false};
   state.u={text:'RIT',put:value=>state.puts.push(value)};return state;

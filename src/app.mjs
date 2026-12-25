@@ -1354,11 +1354,12 @@ function liveReader(j,{sync=false,force=false,row=null,page=null,scan=null}={}){
 function refreshResidualAssociationAudit(j){
  const count=$('count');
  if(!j?.doc?.renderComparison||!finished(j)){delete count.dataset.residualAssociationQueue;return;}
- const read=()=>{
+ const read=()=>({doc:j.doc,sections:j.sections,images:j.imageSections,revision:coverageRevision(j),selectionEpoch:nativeSelectionEpoch,maintenance:documentMaintenanceFor(j.doc)});
+ const readOutput=()=>{
   const revision=coverageRevision(j),output=uploadOutputReceipts.get(j),valid=output&&(output.generation?output.generation.current():outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,revision));
-  return {doc:j.doc,sections:j.sections,images:j.imageSections,revision,selectionEpoch:nativeSelectionEpoch,maintenance:documentMaintenanceFor(j.doc),output:valid&&output.selectionEpoch===nativeSelectionEpoch?output:null};
+  return valid&&output.selectionEpoch===nativeSelectionEpoch?output:null;
  };
- requestResidualAssociationAudit({job:j,read,current:()=>current===j&&finished(j),publish:report=>{
+ requestResidualAssociationAudit({job:j,read,readOutput,current:()=>current===j&&finished(j),publish:report=>{
   if(current!==j)return;
   if(report)count.dataset.residualAssociationQueue=JSON.stringify(report);
   else delete count.dataset.residualAssociationQueue;
@@ -2604,7 +2605,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
       const documentMaintenance=documentMaintenanceFor(j.doc),alternateDocumentContext=captureDocumentSourceContext(j.doc);
       async function preparePageDraft(index){
         const s=j.doc.sections[index],revision=pageRevision(),coverageDoc=j.doc,automaticRevision=coverageRevision(j);
-        const alternatePageContext=captureImageCoverageContext(coverageDoc,s.p,coverageRevision(j),alternateDocumentContext);
+        const alternatePageContext=captureImageCoverageContext(coverageDoc,s.p,automaticRevision,alternateDocumentContext);
         const [glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber]=revision;
         const catalog=j.docConsumables,terms=termsFor(j,glossary);
         const cacheStamp=JSON.stringify([scopedLexicalRevision,glossary,catalogKey,reviewedKey]);
@@ -2786,7 +2787,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           const memoCommit=freshDraft&&cacheableFresh?{cache,cacheKey,memoArgs}:null;
           return {u,a,remembered,builtinText,autoHit,fallbackCurrent,memoCommit,automaticCurrent:automaticReading?.current};
         }
-        return {units:s.units,revision,resolveDraft};
+        return {units:s.units,revision,resolveDraft,association:{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc.renderComparison?alternatePageContext:null}};
       }
       async function computePageDrafts(first,count){
         const plans=await Promise.all(Array.from({length:count},(_,offset)=>preparePageDraft(first+offset)));
@@ -2794,7 +2795,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const result=await runOrderedInference(input,({index,u},lane)=>plans[index].resolveDraft(u,lane),{parallel:canPair(first),signal});
         let offset=0;
         for(const [i,plan] of plans.entries()){
-          reusesAhead.set(first+i,{drafts:result.slice(offset,offset+plan.units.length),revision:plan.revision,guarded:count>1});
+          reusesAhead.set(first+i,{drafts:result.slice(offset,offset+plan.units.length),revision:plan.revision,association:plan.association,guarded:count>1});
           offset+=plan.units.length;
         }
       }
@@ -2811,7 +2812,6 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         refreshDocumentCatalog(j);
         const terms=termsFor(j,stamp);
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[],associationRows=[];let keptOriginal=0;
-        const associationDoc=j.doc,associationRevision=coverageRevision(j),associationToken=j.doc.renderComparison?captureImageCoverageContext(j.doc,s.p,associationRevision,alternateDocumentContext):null;
         const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)&&(!j.pageReuse.current||j.pageReuse.current())?j.pageReuse:null;
         let cached=partial?.body[i];
         if(cached&&partial.contextChanged){
@@ -2934,6 +2934,13 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(!evidence||evidence.revision.some((value,k)=>value!==currentRevision[k]))throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
           if(signal.aborted)throw new DOMException('已暫停','AbortError');
         }
+        // Use the association receipt from the actual selected/recomputed
+        // draft plan, never the older token from before speculative work.
+        // A correction revocation can legitimately refresh the page draft;
+        // unrelated source edits or changes after its own capture stay held.
+        const associationDoc=evidence.association?.doc,associationRevision=evidence.association?.revision,associationToken=evidence.association?.token;
+        const currentAssociation=()=>j.doc===associationDoc&&associationDoc.sections[i]===s&&evidence.association.section===s&&!signal.aborted&&!cancelled&&pageSourceContextCurrent(associationToken,associationDoc,s.p,coverageRevision(j));
+        if((j.doc.renderComparison&&alternateDocumentContext&&!associationToken)||(associationToken&&!currentAssociation()))throw Error('譯文關聯來源或詞庫已變動，請重新處理此頁。');
         const drafts=evidence.drafts;
         const automaticPage=drafts.some(({autoHit})=>autoHit!==null);
         const contextBatchPage=drafts.some(d=>d.reviewedPairReceipt);
@@ -3030,7 +3037,6 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(committedPairHits){j.batchMemoryHits=(j.batchMemoryHits??0)+committedPairHits;$('progress').dataset.batchMemoryHits=String(j.batchMemoryHits);}
         if(focus)return entry;
         if(associationToken&&associationRows.length===s.units.length){
-         const currentAssociation=()=>j.doc===associationDoc&&!signal.aborted&&!cancelled&&pageSourceContextCurrent(associationToken,associationDoc,s.p,coverageRevision(j));
          const associationTerms=termsFor(j),associationContext=maintenanceRenderingContext(associationDoc,i,chamberScopeFor(j),documentMaintenanceFor(associationDoc),j.cassetteFeedContext,j.automaticScope);
          await sealTranslationAssociationPage({doc:associationDoc,section:s,entry,rows:associationRows,token:associationToken,revision:associationRevision,readRevision:()=>coverageRevision(j),current:currentAssociation,
           verify:(source,target,ordinal)=>verifySavedProcedure(source,target,associationTerms,{...associationContext,sourceOrdinal:ordinal})});

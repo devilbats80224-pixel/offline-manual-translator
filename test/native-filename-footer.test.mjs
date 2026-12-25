@@ -61,6 +61,7 @@ test('actual fresh page commit never yields between footer proof and result publ
  assert.ok(start>=0&&end>start);
  const run=new Function('state','return (async()=>{'+`
   const {drafts,j,s,signal}=state,lines=[],texts=[],hints=[],unresolved=[];
+  const associationToken={},associationRows=state.associationRows;
   let keptOriginal=0,review=false,caution=false;
   const syntheticPublic=false,speculative=false,automaticPage=false,focus=true,i=0,fullSopOffline=false;
   const verifiedPublicSource=()=>false;
@@ -70,13 +71,13 @@ test('actual fresh page commit never yields between footer proof and result publ
   `+app.slice(start,end)+'return entry;})()');
  const setup=(footer,live=true)=>{
   const puts=[],units=Array.from({length:4},(_,i)=>({text:'source'+i,put:value=>puts.push([i,value])}));
-  const state={live,yields:0,puts,signal:{aborted:false},s:{p:1,label:'page',units}};
+  const state={live,yields:0,puts,associationRows:[],signal:{aborted:false},s:{p:1,label:'page',units}};
   state.j={doc:{sections:[state.s]}};
   state.drafts=units.map((u,i)=>({u,a:{text:u.text,caution:false,review:false,...(footer&&i===1?{sourceFilenameFooter:true,sourceFooterCurrent:()=>state.live}:{})},remembered:null,builtinText:null,autoHit:null}));
   return state;
  };
- const current=setup(true);const entry=await run(current);assert.equal(current.yields,0);assert.equal(current.live,true);assert.equal(current.puts.length,4);assert.equal(entry.result.length,4);
- const stale=setup(true,false);await assert.rejects(run(stale),/頁尾來源已變更/);assert.equal(stale.puts.length,0);
+ const current=setup(true);const entry=await run(current);assert.equal(current.yields,0);assert.equal(current.live,true);assert.equal(current.puts.length,4);assert.equal(entry.result.length,4);assert.equal(current.associationRows.length,4);assert.ok(current.associationRows.every(r=>r.disposition==='not-verified'));
+ const stale=setup(true,false);await assert.rejects(run(stale),/頁尾來源已變更/);assert.equal(stale.puts.length,0);assert.equal(stale.associationRows.length,0);
  const aborted=setup(true);aborted.signal.aborted=true;await assert.rejects(run(aborted),/頁尾來源已變更/);assert.equal(aborted.puts.length,0);
  const moved=setup(true);[moved.s.units[1],moved.s.units[2]]=[moved.s.units[2],moved.s.units[1]];await assert.rejects(run(moved),/頁尾來源已變更/);assert.equal(moved.puts.length,0);
  const combined=setup(true);combined.drafts[2].reviewedMemoryCurrent=()=>combined.live;const combinedEntry=await run(combined);assert.equal(combinedEntry.result.length,4);assert.equal(combined.yields,0);assert.equal(combined.puts.length,4);

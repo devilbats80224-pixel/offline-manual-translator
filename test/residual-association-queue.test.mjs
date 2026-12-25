@@ -73,3 +73,49 @@ test('same job A-B-A cannot publish previous generation even when source, target
  output={overflow:0,layoutRows:2,selectionEpoch:3};const saved=await audit(input);assert.deepEqual(saved.actualOutput,{overflow:0,layoutRows:2});
  selectionEpoch+=2;const returned=await audit(input);assert.equal(returned.actualOutput,null);
 });
+
+test('Save-only receipt changes reuse exact semantic queue without hashing any source rows again',async()=>{
+ const x=fixture(),job={},audit=createResidualAssociationAudit(),published=[];let output=null,outputChecks=0,hashes=0;
+ const subtle=globalThis.crypto.subtle,originalDigest=subtle.digest,descriptor=Object.getOwnPropertyDescriptor(subtle,'digest');
+ Object.defineProperty(subtle,'digest',{configurable:true,value(...args){hashes++;return originalDigest.apply(this,args);}});
+ try{
+  const read=()=>({doc:x.doc,sections:x.sections,images:[],revision:x.revision,selectionEpoch:1,maintenance:true,output});
+  const input={job,read,readOutput:()=>{outputChecks++;return output;},current:()=>true,publish:r=>published.push(r)};
+  const first=await audit(input);assert.ok(first);assert.ok(hashes>0);const expected=hashes;
+  assert.equal(first.actualOutput,null);
+  output={overflow:3,layoutRows:4,selectionEpoch:1};
+  const saved=await audit(input);
+  assert.equal(hashes,expected,'Save-only receipt must not repeat source/target/context hashing');
+  assert.equal(outputChecks,2);assert.equal(saved.rows,first.rows);assert.deepEqual(saved.actualOutput,{overflow:3,layoutRows:4});
+  assert.equal(saved.activeApproval,false);assert.equal(saved.paintAuthority,false);assert.equal(saved.visualAccepted,false);
+  assert.throws(()=>{saved.rows[0].stage='physical';});
+  output=null;const removed=await audit(input);assert.equal(hashes,expected);assert.equal(removed.actualOutput,null);
+ }finally{if(descriptor)Object.defineProperty(subtle,'digest',descriptor);else delete subtle.digest;}
+});
+
+test('semantic reuse invalidates native placement, geometry, target, terms, images, selection and maintenance',async()=>{
+ for(const mutate of [
+  x=>x.doc.sections[0].units[0].tr=target,
+  x=>x.doc.sections[0].units[0].boxes[0].x+=1,
+  x=>x.sections[0].result[0]='其他',
+  x=>x.revision[0]='terms2',
+  x=>x.images.push({lines:['other'],result:['其他']}),
+  x=>x.selectionEpoch++,
+  x=>x.maintenance=false
+ ]){
+  const x=Object.assign(fixture(),{images:[],selectionEpoch:1,maintenance:true}),job={},audit=createResidualAssociationAudit();
+  const read=()=>({doc:x.doc,sections:x.sections,images:x.images,revision:x.revision,selectionEpoch:x.selectionEpoch,maintenance:x.maintenance});
+  const input={job,read,current:()=>true,publish:()=>{}};
+  const old=await audit(input);assert.ok(old);mutate(x);const next=await audit(input);assert.ok(next);assert.notEqual(next.rows,old.rows);
+ }
+});
+
+test('output-only change during active semantic build reuses one promise; output callback drift never publishes',async()=>{
+ const x=fixture(),job={},audit=createResidualAssociationAudit(),published=[];let output=null,mutate=false;
+ const read=()=>({doc:x.doc,sections:x.sections,images:[],revision:x.revision,selectionEpoch:1,maintenance:true,output});
+ const readOutput=()=>{if(mutate)x.sections[0].result[0]='changed during readback';return output;};
+ const input={job,read,readOutput,current:()=>true,publish:r=>published.push(r)};
+ const running=audit(input);output={overflow:0,layoutRows:2,selectionEpoch:1};
+ assert.equal(audit(input),running);assert.deepEqual((await running).actualOutput,{overflow:0,layoutRows:2});
+ mutate=true;assert.equal(await audit(input),null);assert.equal(published.at(-1),null);
+});

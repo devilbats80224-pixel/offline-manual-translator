@@ -1,5 +1,6 @@
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {openAdvanced} from './open-advanced.mjs';
+import {assertHeldNoModelSaveStatus} from './shared-no-model-save-status.mjs';
 import {chromium} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
@@ -82,7 +83,11 @@ try{
  await reader.locator('#save').click();
  const exported=await pdfDl;
  assert.match(exported.suggestedFilename(),/有待排版/u);
- assert.match(await reader.locator('#status').textContent(),/1 處操作指令保留英文/u);
+ const status=await reader.locator('#status').textContent(),coverage=await reader.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage));
+ assertHeldNoModelSaveStatus(status,coverage);
+ const heldInstruction=reader.locator('#results > section').nth(1);
+ assert.equal(await heldInstruction.locator('pre[data-side=source]').textContent(),caution);
+ assert.equal(await heldInstruction.locator('pre[data-side=translation]').textContent(),caution);
  const restored=await PDFDocument.load(await fs.readFile(await exported.path()));
  assert.deepEqual(restored.getPages()[1].node.Contents().toString(),cautionPage.node.Contents().toString(),'Safety instruction page must not receive a translation overlay');
  const reportDl=reader.waitForEvent('download');
