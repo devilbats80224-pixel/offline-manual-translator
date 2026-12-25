@@ -4,17 +4,17 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const required=await readFile(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
 const diag=await readFile(new URL('../.github/workflows/unified-root-diagnostics-d223.yml',import.meta.url),'utf8');
-const lanes=['raster-arizona-ordinary','raster-arizona-sop','native-fo13-ordinary','native-fo13-sop','native-mit-precondition-ordinary','native-mit-precondition-sop'];
-const header='name: Focused physical repair proof only\non:\n  push:\n    branches: [test/unified-root-physical-repair-3ff5346]\npermissions:\n  contents: read\njobs:\n';
-const guard="    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-physical-repair-3ff5346'\n";
+const lanes=['native-fo13-ordinary','native-fo13-sop'];
+const header='name: Focused Fo13 owner transaction proof only\non:\n  push:\n    branches: [test/fo13-owner-transaction-3fc78ec]\npermissions:\n  contents: read\njobs:\n';
+const guard="    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-owner-transaction-3fc78ec'\n";
 const identity=`      - name: Verify exact diagnostic candidate checkout and base
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/unified-root-physical-repair-3ff5346
+          test "$GITHUB_REF" = refs/heads/test/fo13-owner-transaction-3fc78ec
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 3ff534631ccfef82e0e0dff36a51c94fcd037530
+          test "$(git rev-parse HEAD^)" = 3fc78ece3734994b75b9c0fd50b61400b30ccf89
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
 `;
 const manifest=`      - name: Verify exact same-run diagnostic bundle manifest
@@ -25,6 +25,8 @@ const manifest=`      - name: Verify exact same-run diagnostic bundle manifest
           [[ "$DIAGNOSTIC_MANIFEST_SHA" =~ ^[a-f0-9]{64}$ ]]
           test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$DIAGNOSTIC_MANIFEST_SHA"
 `;
+const ownerUnit='      - name: Focused owner transaction and existing Fo13 regressions\n        run: node --test test/protected-owner-paint-transaction.test.mjs test/public-fo13-preview-diagnostic.test.mjs test/fo13-clean-preview-proof.test.mjs test/unified-root-diagnostics-workflow.test.mjs\n';
+const ownerFixture="      - name: Exact Fo13 original native resource and owner geometry proof\n        if: matrix.lane == 'native-fo13-ordinary'\n        run: |\n          node --input-type=module <<'FO13'\n          import {readFile} from 'node:fs/promises';\n          import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';\n          import {verifyFo13NativeOmission} from './test/fo13-two-line-native-omission-fixture.mjs';\n          const source=new Uint8Array(await readFile('fixed-public-fixtures/fixtures/foamtec-13.pdf'));\n          const open=(data,options)=>getDocument({data,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS,...options});\n          const proof=await verifyFo13NativeOmission({source,open,OPS});\n          console.log(JSON.stringify({fo13NativeProof:proof}));\n          FO13\n";
 const names=['bundle','ubuntu-font','public-technical-reading'];
 function jobMap(workflow){
  workflow=workflow.slice(workflow.indexOf('jobs:\n')+6);
@@ -48,7 +50,9 @@ function valid(source){
    assert.ok(b.includes(custody));
    const firstCheckout=old[name].slice(old[name].indexOf(original)+original.length);
    b=b.replace(custody,original+(firstCheckout.startsWith('        with:\n          persist-credentials: false\n')?'        with:\n          persist-credentials: false\n':''));
+   if(name==='bundle'){assert.equal(b.split(ownerUnit).length,2);b=b.replace(ownerUnit,'');}
    if(name==='public-technical-reading'){
+    assert.equal(b.split(ownerFixture).length,2);b=b.replace(ownerFixture,'');
     const matrix='        lane: ['+lanes.join(', ')+']';
     assert.ok(b.includes(matrix)&&b.includes(manifest));b=b.replace(manifest,'');
     b=b.replace(matrix,old[name].match(/^        lane: \[[^\n]+\]$/mu)[0]);
@@ -58,7 +62,7 @@ function valid(source){
   return true;
  }catch{return false;}
 }
-test('exact d223 required workflow untouched; diagnostic branch scope, six fixed-corpus physical lanes and existing package/font proof commands byte-identical',()=>{
+test('exact d223 required workflow untouched; diagnostic branch scope, two fixed-corpus Fo13 physical lanes and existing package/font proof commands byte-identical',()=>{
  assert.equal(createHash('sha256').update(required).digest('hex'),'10af8baed0a2b0ce479b164fd8d73592e75ae8c88deb22dc10804794ede50948');
  assert.equal(valid(diag),true);
  assert.equal((diag.match(/actions\/upload-artifact@v4/g)??[]).length,2);
@@ -66,12 +70,14 @@ test('exact d223 required workflow untouched; diagnostic branch scope, six fixed
 });
 test('actual mutations of branch, exact base, permission, package linkage, physical lane or inherited gate refuse',()=>{
  for(const mutate of [
-  s=>s.replace('branches: [test/unified-root-physical-repair-3ff5346]','branches: [main]'),
+  s=>s.replace('branches: [test/fo13-owner-transaction-3fc78ec]','branches: [main]'),
   s=>s.replace('contents: read','contents: write'),
   s=>s.replace('Diagnostic only - Build pinned HTML once','Build pinned HTML once'),
   s=>s.replace('fetch-depth: 2','fetch-depth: 1'),
-  s=>s.replace('3ff534631ccfef82e0e0dff36a51c94fcd037530','0'.repeat(40)),
-  s=>s.replace('raster-arizona-sop, ',''),
+  s=>s.replace('3fc78ece3734994b75b9c0fd50b61400b30ccf89','0'.repeat(40)),
+  s=>s.replace('native-fo13-ordinary, ',''),
+  s=>s.replace(ownerUnit,''),
+  s=>s.replace(ownerFixture,''),
   s=>s.replace('digest-mismatch: error','digest-mismatch: warn'),
   s=>s.replace('node scripts/verify-dist.mjs','true'),
   s=>s.replace('node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"','true'),

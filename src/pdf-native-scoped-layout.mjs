@@ -323,3 +323,78 @@ export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewp
   }};
  }catch{return null;}
 }
+
+// Detached owner paint transaction for existing direct native protection.
+// Every proposed physical footprint is projected before painting; the
+// owner's actual scratch delta, not a rectangle guess, decides rejection.
+// No owner may commit through a prior native/raster witness failure.
+export function beginProtectedOwnerCanvas({target,createCanvas,footprints,current,verify}={}){
+ const equal=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
+ let scratch;
+ try{
+  const canvas=target.canvas,w=canvas.width,h=canvas.height;
+  const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[0]<r[2]&&r[1]<r[3];
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!Array.isArray(footprints)||!footprints.length||!footprints.every(valid)||!current()||!verify())return null;
+  const read=ctx=>ctx.getImageData(0,0,w,h),baseline=read(target);
+  const attrs=target.getContextAttributes?.(),transform=target.getTransform?.();
+  if(!attrs||!transform||target.globalAlpha!==1||target.globalCompositeOperation!=='source-over'||transform.a!==1||transform.b||transform.c||transform.d!==1||transform.e||transform.f)return null;
+  scratch=createCanvas(w,h);if(!scratch||scratch===canvas||scratch.width!==w||scratch.height!==h)return null;
+  const ctx=scratch.getContext('2d',{alpha:attrs.alpha,colorSpace:attrs.colorSpace,willReadFrequently:attrs.willReadFrequently});
+  if(!ctx||ctx.getContextAttributes?.()?.alpha!==attrs.alpha||ctx.getContextAttributes?.()?.colorSpace!==attrs.colorSpace){scratch.width=scratch.height=1;return null;}
+  ctx.imageSmoothingEnabled=target.imageSmoothingEnabled;ctx.imageSmoothingQuality=target.imageSmoothingQuality;
+  ctx.putImageData(baseline,0,0);
+  if(!equal(read(ctx).data,baseline.data)){scratch.width=scratch.height=1;return null;}
+  let done=false;
+  const dispose=()=>{scratch.width=scratch.height=1;};
+  const finish=({conflictingStamp=false,cancel=false}={})=>{
+   if(done)return 'invalid';done=true;
+   try{
+    if(cancel||!current())return 'stale';
+    if(canvas.width!==w||canvas.height!==h||!equal(read(target).data,baseline.data)||!verify())return 'invalid';
+    if(conflictingStamp)return 'held';
+    const next=read(ctx);
+    for(const [l,t,r,b] of footprints)for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+     const i=(y*w+x)*4;if([0,1,2,3].some(j=>next.data[i+j]!==baseline.data[i+j]))return 'held';
+    }
+    if(!current())return 'stale';
+    target.putImageData(next,0,0);
+    if(!verify()){
+     target.putImageData(baseline,0,0);
+     return equal(read(target).data,baseline.data)&&verify()?'held':'invalid';
+    }
+    return 'committed';
+   }catch{
+    try{if(current()&&canvas.width===w&&canvas.height===h)target.putImageData(baseline,0,0);}catch{}
+    return 'invalid';
+   }finally{dispose();}
+  };
+  return {context:ctx,finish};
+ }catch{if(scratch)scratch.width=scratch.height=1;return null;}
+}
+
+// A body owner may try several independent paint strategies. A failed or
+// caught strategy must not leave earlier partial tiles on the owner's
+// detached frame and then borrow a later strategy's success. Preserve
+// diagnostics on a truly no-paint false; rollback all paint metadata when
+// the failed attempt touched pixels or registered paint footprints.
+export async function attemptProtectedOwnerPaint({context,arrays,paint,catchFailure=true}={}){
+ if(!context){if(catchFailure)return paint().catch(()=>false);return paint();}
+ const w=context.canvas.width,h=context.canvas.height,read=()=>context.getImageData(0,0,w,h),before=read(),lengths=arrays.map(a=>a.length);
+ let result,failed=false,error;
+ try{result=await paint();}catch(e){failed=true;error=e;}
+ if(failed||!result){
+  if(context.canvas.width!==w||context.canvas.height!==h)throw Error('owner attempt frame changed');
+  const after=read().data;
+  const changed=after.length!==before.data.length||before.data.some((n,i)=>n!==after[i]);
+  const metadata=arrays.slice(2).some((a,i)=>a.length!==lengths[i+2])||
+    arrays[0].slice(lengths[0]).some(r=>['adjusted','image-text-replaced','ocr-image-text-replaced','image-caption'].includes(r?.state));
+  if(changed||metadata){
+   context.putImageData(before,0,0);
+   const restored=read().data;if(restored.length!==before.data.length||before.data.some((n,i)=>n!==restored[i]))throw Error('owner attempt rollback failed');
+   arrays.forEach((a,i)=>{a.length=lengths[i];});
+  }
+  if(failed&&!catchFailure)throw error;
+  return false;
+ }
+ return result;
+}

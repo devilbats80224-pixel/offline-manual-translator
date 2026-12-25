@@ -117,6 +117,10 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
   const raster=rasterBounds(list,OPS),nativePageLines=raw.items.filter(q=>typeof q.str==='string').map(q=>q.str);
   const other=section.units.flatMap((q,i)=>q.boxes.length===1&&hitsRaster(q.boxes,raster,1)?[i]:[]);
   assert.deepEqual(other,[13,16,17,18,19,20]);
+  const pv=p.getViewport({scale:1.5}),project=(q,halo=0)=>{const [x,y]=pv.convertToViewportPoint(q[0],q[3]),[X,Y]=pv.convertToViewportPoint(q[2],q[1]);return [Math.floor(x)-halo,Math.floor(y)-halo,Math.ceil(X)+halo,Math.ceil(Y)+halo];};
+  const protect=[...fo13NativeScopes.map(q=>project(q)),...raster.map(q=>project(q,1))],intersects=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
+  assert.deepEqual(section.units.flatMap((q,i)=>i!==8&&q.boxes.some(b=>protect.some(t=>intersects(t,project([b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]))))?[i]:[]),[6,13,14,16,17,18,19,20,21]);
+
   for(const i of other){let calls=0;const result=await renderText(section.units[i].orig,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},{maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines});assert.ok(calls||result.issue||result.untranslated);}
   const actualShows=list.fnArray.slice(225,280).flatMap((op,i)=>op===OPS.showText?[i+225]:[]);
   assert.deepEqual(actualShows,[228,232,234,238,241,245,249,252,255,259,263,267,271,274,279]);

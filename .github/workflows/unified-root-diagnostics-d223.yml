@@ -1,13 +1,13 @@
-name: Focused physical repair proof only
+name: Focused Fo13 owner transaction proof only
 on:
   push:
-    branches: [test/unified-root-physical-repair-3ff5346]
+    branches: [test/fo13-owner-transaction-3fc78ec]
 permissions:
   contents: read
 jobs:
   bundle:
     name: Diagnostic only - Build pinned HTML once
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-physical-repair-3ff5346'
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-owner-transaction-3fc78ec'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -26,10 +26,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/unified-root-physical-repair-3ff5346
+          test "$GITHUB_REF" = refs/heads/test/fo13-owner-transaction-3fc78ec
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 3ff534631ccfef82e0e0dff36a51c94fcd037530
+          test "$(git rev-parse HEAD^)" = 3fc78ece3734994b75b9c0fd50b61400b30ccf89
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
       - uses: actions/setup-node@v5
         with:
@@ -37,6 +37,8 @@ jobs:
           cache: npm
       - name: Install pinned build dependencies
         run: npm ci --ignore-scripts
+      - name: Focused owner transaction and existing Fo13 regressions
+        run: node --test test/protected-owner-paint-transaction.test.mjs test/public-fo13-preview-diagnostic.test.mjs test/fo13-clean-preview-proof.test.mjs test/unified-root-diagnostics-workflow.test.mjs
       - uses: actions/cache@v4
         with:
           path: model-cache
@@ -72,7 +74,7 @@ jobs:
 
   ubuntu-font:
     name: Diagnostic only - Authenticated Ubuntu CJK font artifact
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-physical-repair-3ff5346'
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-owner-transaction-3fc78ec'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -90,10 +92,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/unified-root-physical-repair-3ff5346
+          test "$GITHUB_REF" = refs/heads/test/fo13-owner-transaction-3fc78ec
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 3ff534631ccfef82e0e0dff36a51c94fcd037530
+          test "$(git rev-parse HEAD^)" = 3fc78ece3734994b75b9c0fd50b61400b30ccf89
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
       - name: Ensure Traditional Chinese font for raster regression
         id: ubuntu-font
@@ -116,12 +118,12 @@ jobs:
 
   public-technical-reading:
     name: Diagnostic only - Exact public technical reading and Save (${{ matrix.lane }})
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-physical-repair-3ff5346'
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-owner-transaction-3fc78ec'
     needs: [bundle, ubuntu-font]
     strategy:
       fail-fast: false
       matrix:
-        lane: [raster-arizona-ordinary, raster-arizona-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop]
+        lane: [native-fo13-ordinary, native-fo13-sop]
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -133,10 +135,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/unified-root-physical-repair-3ff5346
+          test "$GITHUB_REF" = refs/heads/test/fo13-owner-transaction-3fc78ec
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 3ff534631ccfef82e0e0dff36a51c94fcd037530
+          test "$(git rev-parse HEAD^)" = 3fc78ece3734994b75b9c0fd50b61400b30ccf89
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
       - uses: actions/checkout@v5
         with:
@@ -203,6 +205,18 @@ jobs:
       - name: Actual authenticated full SOP includes local image reading before Save
         if: matrix.lane == 'sop'
         run: node test/sop-full-image-scheduling-browser.mjs
+      - name: Exact Fo13 original native resource and owner geometry proof
+        if: matrix.lane == 'native-fo13-ordinary'
+        run: |
+          node --input-type=module <<'FO13'
+          import {readFile} from 'node:fs/promises';
+          import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+          import {verifyFo13NativeOmission} from './test/fo13-two-line-native-omission-fixture.mjs';
+          const source=new Uint8Array(await readFile('fixed-public-fixtures/fixtures/foamtec-13.pdf'));
+          const open=(data,options)=>getDocument({data,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS,...options});
+          const proof=await verifyFo13NativeOmission({source,open,OPS});
+          console.log(JSON.stringify({fo13NativeProof:proof}));
+          FO13
       - name: Actual ordinary or authenticated SOP body, Save and reopen
         if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:
