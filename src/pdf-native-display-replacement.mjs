@@ -86,16 +86,17 @@ async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlp
   return {items,nativeItems,renders,pages:doc.numPages,view:page.view,rotation:page.rotate};
  }finally{if(task)await task.destroy().catch(()=>{});}
 }
-function delta(a,b,scopes){
- if(a.w!==b.w||a.h!==b.h||a.pixels.length!==b.pixels.length)return null;
+function delta(a,b,scopes,onRefusal){
+ const held=reason=>{onRefusal?.(reason);return null;};
+ if(a.w!==b.w||a.h!==b.h||a.pixels.length!==b.pixels.length)return held('shape');
  const regions=scopes.map(([l,bot,r,t])=>range([[l,bot],[l,t],[r,bot],[r,t]].map(q=>a.point(...q))));const counts=regions.map(()=>0);
  for(let i=0;i<a.pixels.length;i+=4){
   if(a.pixels[i]===b.pixels[i]&&a.pixels[i+1]===b.pixels[i+1]&&a.pixels[i+2]===b.pixels[i+2]&&a.pixels[i+3]===b.pixels[i+3])continue;
   const x=i/4%a.w,y=Math.floor(i/4/a.w),owners=regions.flatMap(([l,t,r,b],j)=>x>=Math.floor(l)&&x<Math.ceil(r)&&y>=Math.floor(t)&&y<Math.ceil(b)?[j]:[]);
-  if(owners.length!==1)return null;
+  if(owners.length!==1)return held(owners.length?'shared':'foreign');
   counts[owners[0]]++;
  }
- return counts.every(n=>n>=20)?counts:null;
+ return counts.every(n=>n>=20)?counts:held('ink-count');
 }
 function sameFrame(a,b){return a.w===b.w&&a.h===b.h&&a.pixels.length===b.pixels.length&&a.pixels.every((v,i)=>v===b.pixels[i]);}
 function carrierOwner(item,rows,rotation){
@@ -110,6 +111,31 @@ function carrierOwner(item,rows,rotation){
   if(inside(rect,row.box,.2))owners.push(i);
  }
  return owners.length===1?owners[0]:-1;
+}
+// Painter exclusions must cover the same rounded protected raster pixels
+// which the independent final proof already requires, at BOTH proof scales.
+// This is an enlargement of the *forbidden* area only, never a paint scope.
+export function roundedFo13InkExclusions(rasters,scope,viewports){
+ if(!Array.isArray(rasters)||!Array.isArray(viewports)||viewports.length!==2||
+    !Array.isArray(scope)||scope.length!==4||!scope.every(number))return null;
+ const out=[];
+ for(const r of rasters){
+  if(!Array.isArray(r)||r.length!==4||!r.every(number)||r[0]>=r[2]||r[1]>=r[3])return null;
+  const bounds=[r];
+  for(const [i,v] of viewports.entries()){
+   const k=[1,1.5][i];
+   if(v?.scale!==k||v.rotation!==0||!same(v.viewBox,[0,0,612,792])||
+      !same(v.transform,[k,0,0,-k,0,792*k])||v.width!==612*k||v.height!==792*k)return null;
+   const pix=[r[0]*k,(792-r[3])*k,r[2]*k,(792-r[1])*k];
+   const [l,t,R,b]=[Math.floor(pix[0]),Math.floor(pix[1]),Math.ceil(pix[2]),Math.ceil(pix[3])];
+   const q=[l/k,792-b/k,R/k,792-t/k];
+   if(!q.every(number)||!inside(r,q))return null;
+   bounds.push(q);
+  }
+  const expanded=[Math.min(...bounds.map(b=>b[0])),Math.min(...bounds.map(b=>b[1])),Math.max(...bounds.map(b=>b[2])),Math.max(...bounds.map(b=>b[3]))];
+  if(overlap(expanded,scope))out.push(expanded);
+ }
+ return out;
 }
 // Reconstruct the two exact native physical lines of one reviewed reading.
 // This is source admission only. No visible or searchable placement is
@@ -148,8 +174,8 @@ export async function readFo13NativeCandidateInputs({source,sourceSha,request,op
    if(traits.bold||traits.italic)return null;
    // Keep the original baseline and scope. A sub-point inward origin is
    // needed by the unchanged 2px antialiasing border, not a larger box.
-   rows.push({box,original,localized:parts[i],placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,
-     inkExclusion:rasters.filter(r=>overlap(r,box))});
+   const inkExclusion=roundedFo13InkExclusions(rasters,box,[page.getViewport({scale:1}),page.getViewport({scale:1.5})]);if(!inkExclusion)return null;
+   rows.push({box,original,localized:parts[i],placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,inkExclusion});
   }
   if(!live())return null;
   admitted={rows,rasters,sourceOnly:true,paintAuthority:false};
@@ -159,22 +185,42 @@ export async function readFo13NativeCandidateInputs({source,sourceSha,request,op
   return live()?admitted:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
-export function fo13ProtectedForegroundUnchanged(clean,visible,rasters){
+export function fo13ProtectedForegroundUnchanged(clean,visible,rasters,onRefusal){
+ const held=reason=>{onRefusal?.(reason);return false;};
  if(!clean||!visible||!Number.isSafeInteger(clean.w)||!Number.isSafeInteger(clean.h)||clean.w<1||clean.h<1||clean.w!==visible.w||clean.h!==visible.h||
-    clean.pixels?.length!==clean.w*clean.h*4||visible.pixels?.length!==clean.pixels.length||typeof clean.point!=='function'||typeof visible.point!=='function'||!Array.isArray(rasters)||rasters.length!==7&&!same(rasters,fo13Page4RasterBounds))return false;
+    clean.pixels?.length!==clean.w*clean.h*4||visible.pixels?.length!==clean.pixels.length||typeof clean.point!=='function'||typeof visible.point!=='function'||!Array.isArray(rasters)||rasters.length!==7&&!same(rasters,fo13Page4RasterBounds))return held('protected-shape');
  // No new foreground may overwrite any nonwhite retained original content,
  // even when it is a vector mark rather than an image.
- for(let i=0;i<clean.pixels.length;i+=4)if([0,1,2,3].some(j=>clean.pixels[i+j]!==visible.pixels[i+j])&&(Math.min(clean.pixels[i],clean.pixels[i+1],clean.pixels[i+2])<244||clean.pixels[i+3]!==255))return false;
- for(const scope of rasters){
+ for(let i=0;i<clean.pixels.length;i+=4)if([0,1,2,3].some(j=>clean.pixels[i+j]!==visible.pixels[i+j])&&(Math.min(clean.pixels[i],clean.pixels[i+1],clean.pixels[i+2])<244||clean.pixels[i+3]!==255)){
+  // First failing predicate is unchanged; classify its source region only
+  // for the exact refusal report. No pixel coordinate/value leaves here.
+  if(onRefusal){const x=i/4%clean.w,y=Math.floor(i/4/clean.w),owner=rasters.findIndex(([l,b,r,t])=>{
+   const q=range([[l,b],[l,t],[r,b],[r,t]].map(p=>clean.point(...p)));
+   return x>=Math.floor(q[0])&&x<Math.ceil(q[2])&&y>=Math.floor(q[1])&&y<Math.ceil(q[3]);
+  });if(owner>=0)return held('retained-nonwhite-raster-'+(owner+1));}
+  return held('retained-nonwhite');
+ }
+ for(const [rasterIndex,scope] of rasters.entries()){
   const [l,b,r,t]=scope,points=[[l,b],[l,t],[r,b],[r,t]],box=range(points.map(p=>clean.point(...p)));
-  if(!same(box,range(points.map(p=>visible.point(...p)))))return false;
+  if(!same(box,range(points.map(p=>visible.point(...p)))))return held('protected-geometry');
   const L=Math.max(0,Math.floor(box[0])),T=Math.max(0,Math.floor(box[1])),R=Math.min(clean.w,Math.ceil(box[2])),B=Math.min(clean.h,Math.ceil(box[3]));
-  if(L>=R||T>=B)return false;
+  if(L>=R||T>=B)return held('protected-empty');
   for(let y=T;y<B;y++)for(let x=L;x<R;x++)for(let j=0;j<4;j++){
-   const k=(y*clean.w+x)*4+j;if(clean.pixels[k]!==visible.pixels[k])return false;
+   const k=(y*clean.w+x)*4+j;if(clean.pixels[k]!==visible.pixels[k])return held('protected-raster-'+(rasterIndex+1));
   }
  }
  return true;
+}
+// The existing independent predicates, with refusal-only attribution.
+export function proveFo13PixelScale(original,clean,visible,final,scopes,rasters,scale,onRefusal){
+ const suffix=scale===1?'1':scale===1.5?'15':null;
+ if(!suffix)return null;
+ const fail=reason=>{onRefusal?.('fo13-pixel-'+reason+'-s'+suffix);return null;};
+ const written=delta(clean,visible,scopes,reason=>fail('written-'+reason));if(!written)return null;
+ const finalDelta=delta(original,final,scopes,reason=>fail('final-'+reason));if(!finalDelta)return null;
+ if(!sameFrame(visible,final))return fail('carrier-drift');
+ if(!fo13ProtectedForegroundUnchanged(clean,visible,rasters,fail))return null;
+ return {written,finalDelta};
 }
 const fo13VerifiedPrior=new WeakMap();
 export function verifiedFo13Page5Bytes(result,source,sha){const p=fo13VerifiedPrior.get(result);return !!p&&p.sha===sha&&sameFo13Source(source,p.bytes);}
@@ -218,14 +264,13 @@ export async function prepareFo13TwoLineNativeCandidate({source,sourceSha,reques
   note('pixel-proof');
   const changes=[];
   for(const [i,scale] of [1,1.5].entries()){
-   const written=delta(clean.renders[i],v.renders[i],scopes),finalDelta=delta(original.renders[i],f.renders[i],scopes);
-   if(!written||!finalDelta||!sameFrame(v.renders[i],f.renders[i])||
-     !fo13ProtectedForegroundUnchanged(clean.renders[i],v.renders[i],rasters))return null;
-   changes.push({scale,removed:removed[i],written,finalDelta});
+   const proof=proveFo13PixelScale(original.renders[i],clean.renders[i],v.renders[i],f.renders[i],scopes,rasters,scale,note);if(!proof)return null;
+   changes.push({scale,removed:removed[i],...proof});
   }
   const sha=await hash(final);
   if(!live())return null;
-  if(!await sameFo13NonselectedPages(await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}),5)||!live())return null;
+  try{if(!await sameFo13NonselectedPages(await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}),5)){note('fo13-other-page-graph-held');return null;}}catch{note('fo13-other-page-graph-held');return null;}
+  if(!live())return null;
   const result={bytes:final,binding:{sourceSha,pageNumber:5,displayRotation:0,scopes,sha,changes}};
   fo13VerifiedPrior.set(result,{bytes:final.slice(),sha});return result;
  }catch{return null;}
@@ -252,7 +297,8 @@ export async function readFo13Page4CandidateInputs({source,sourceSha,request,ope
   const item=items[0],p=row.boxes[0],style=sourceInkFont(list,fo13Page4Operators,OPS);
   if(style?.ink!=='#000000'||!style.font||!same([item.transform[4],item.transform[5],item.width,item.height],[p.x,p.y,p.w,p.h]))return null;
   const traits=pdfFontTraits(page.commonObjs.get(style.font));if(traits.bold||traits.italic)return null;
-  const result={rows:[{box:fo13Page4Scope.slice(),original:row.original,localized:row.localized,placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,inkExclusion:rasters.filter(r=>overlap(r,fo13Page4Scope))}],rasters,sourceOnly:true,paintAuthority:false};
+  const inkExclusion=roundedFo13InkExclusions(rasters,fo13Page4Scope,[page.getViewport({scale:1}),page.getViewport({scale:1.5})]);if(!inkExclusion)return null;
+  const result={rows:[{box:fo13Page4Scope.slice(),original:row.original,localized:row.localized,placement:{x:p.x+.75,y:p.y,size:p.h},ink:style.ink,traits,inkExclusion}],rasters,sourceOnly:true,paintAuthority:false};
   await task.destroy();task=null;return live()?result:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
@@ -282,11 +328,10 @@ export async function prepareFo13Page4NativeCandidate({source,sourceSha,original
   note('native-readback');const additions=[];let next=0;for(const item of f.items){if(next<clean.items.length&&same(item,clean.items[next]))next++;else additions.push(item);}
   if(next!==clean.items.length||additions.length!==1||carrierOwner(additions[0],painted.rows,0)!==0||flat(additions[0][0])!==flat(request.rows[0].localized)||f.items.some(r=>textSHA(r[0].trim())===fo13Page4Source))return null;
   note('pixel-proof');const changes=[];for(const [i,scale] of [1,1.5].entries()){
-   const written=delta(clean.renders[i],v.renders[i],scopes),finalDelta=delta(originalPage.renders[i],f.renders[i],scopes);
-   if(!written||!finalDelta||!sameFrame(v.renders[i],f.renders[i])||!fo13ProtectedForegroundUnchanged(clean.renders[i],v.renders[i],rasters))return null;
-   changes.push({scale,removed:removed[i],written,finalDelta});
+   const proof=proveFo13PixelScale(originalPage.renders[i],clean.renders[i],v.renders[i],f.renders[i],scopes,rasters,scale,note);if(!proof)return null;
+   changes.push({scale,removed:removed[i],...proof});
   }
-  if(!await sameFo13NonselectedPages(await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true})))return null;
+  try{if(!await sameFo13NonselectedPages(await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}))){note('fo13-other-page-graph-held');return null;}}catch{note('fo13-other-page-graph-held');return null;}
   const sha=await hash(final);if(!live())return null;return {bytes:final,binding:{sourceSha,pageNumber:4,displayRotation:0,scopes,sha,changes}};
  }catch{return null;}
 }

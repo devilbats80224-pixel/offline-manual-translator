@@ -145,6 +145,15 @@ export function fo13Page4HostReading({edition,sections,section,revision,current}
 const fo13DiagnosticStages=new Set(['not-dispatched','layout-admission','scope-aborted','no-producer','source-size','source-drift-or-aborted','worker-verified','no-worker-proof','source-or-worker-exception']);
 const fo13DiagnosticGates=new Set(['not-dispatched','prior-held','source-sha-held','other-rows-held','worker-ready']);
 const fo13DiagnosticPageStages=new Set(['not-dispatched','source-frame','source-frame-rejected','fo13-page4-source','fo13-native-source','fo13-native-held','worker-verified','display-worker-proof-unavailable','mixed-legacy-source-transaction','mixed-scoped-plan-drift','display-work-unit-budget','display-worker-source-size']);
+// Refusal-only bounded worker diagnostics. No geometry, pixels, text, or
+// placement authority is returned; successful proof retains pixel-proof.
+const fo13PixelRefusalStages=new Set(['fo13-other-page-graph-held',
+ ...['1','15'].flatMap(scale=>[
+  ...['written','final'].flatMap(kind=>['shape','foreign','shared','ink-count'].map(reason=>'fo13-pixel-'+kind+'-'+reason+'-s'+scale)),
+  ...['carrier-drift','protected-shape','retained-nonwhite','protected-geometry','protected-empty'].map(reason=>'fo13-pixel-'+reason+'-s'+scale),
+  ...Array.from({length:7},(_,i)=>['fo13-pixel-protected-raster-'+(i+1)+'-s'+scale,'fo13-pixel-retained-nonwhite-raster-'+(i+1)+'-s'+scale]).flat()
+ ])]);
+export function isFo13PixelRefusalStage(stage){return typeof stage==='string'&&fo13PixelRefusalStages.has(stage);}
 const fo13DiagnosticWorkerStages=new Set(['not-dispatched','request-admission','worker-request','worker-reply-admission','worker-timeout','typed-reading','source-page','source-layout-bind','source-omission','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof','omission-source-seal','omission-native-transcript','omission-native-transcript-unavailable','omission-source-resource','omission-source-resource-scope','omission-raw-slot-budget','omission-numeric-omission','omission-source-glyph-group','omission-raw-slot-probe','omission-native-omission-proved']);
 const fo13DiagnosticHostStages=new Set(['not-attempted','direct-witness-held','direct-witness-shape','direct-witness-geometry','direct-witness-foreign-exterior','direct-witness-row-ink','direct-witness-readback','direct-witness-proved','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception','native-readback','pixel-proof','independent-reopen']);
 export function publicFo13Diagnostic(value){
@@ -152,6 +161,6 @@ export function publicFo13Diagnostic(value){
   const page=own(value,'page'),intent=own(value,'intent'),direct=own(value,'direct'),enabled=own(value,'enabled'),placed=own(value,'placed'),fallback=own(value,'fallback');
   if(![4,5].includes(page)||typeof intent!=='boolean'||typeof direct!=='boolean'||typeof enabled!=='boolean'||typeof fallback!=='boolean'||!Number.isSafeInteger(placed)||placed<0||placed>(page===4?1:2))return null;
   const pick=(k,set)=>set.has(own(value,k))?own(value,k):'other-held';
-  return {page,intent,direct,enabled,stage:pick('stage',fo13DiagnosticStages),gate:pick('gate',fo13DiagnosticGates),workerStage:pick('workerStage',fo13DiagnosticWorkerStages),pageStage:pick('pageStage',fo13DiagnosticPageStages),host:pick('host',fo13DiagnosticHostStages),placed,fallback};
+  return {page,intent,direct,enabled,stage:pick('stage',fo13DiagnosticStages),gate:pick('gate',fo13DiagnosticGates),workerStage:isFo13PixelRefusalStage(own(value,'workerStage'))?own(value,'workerStage'):pick('workerStage',fo13DiagnosticWorkerStages),pageStage:pick('pageStage',fo13DiagnosticPageStages),host:pick('host',fo13DiagnosticHostStages),placed,fallback};
  }catch{return null;}
 }

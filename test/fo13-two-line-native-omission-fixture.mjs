@@ -127,7 +127,20 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
  }finally{await task.destroy();}
  const admitted=await readFo13NativeCandidateInputs({source,sourceSha:fo13NativeEdition,request,open,OPS});
  assert.ok(admitted);assert.equal(admitted.rows.length,2);assert.equal(admitted.sourceOnly,true);assert.equal(admitted.paintAuthority,false);
- assert.equal(admitted.rasters.length,7);assert.deepEqual(admitted.rows[1].inkExclusion,[fo13ProtectedOverlap]);
+ assert.equal(admitted.rasters.length,7);assert.deepEqual(admitted.rows[0].inkExclusion,[]);assert.deepEqual(admitted.rows[1].inkExclusion,[[103,436,146,475.3333333333333]]);
+ assert.ok(admitted.rows[1].inkExclusion[0][3]>fo13ProtectedOverlap[3]);
+ // The newly typed refusal must cross the actual exact source worker request
+ // boundary, never create a receipt. Foreign nonce/stage stay generic held.
+ for(const [stage,nonceDrift,expected] of [
+  ['fo13-pixel-protected-raster-6-s15',false,'fo13-pixel-protected-raster-6-s15'],
+  ['fo13-pixel-protected-raster-8-s15',false,'worker-reply-admission'],
+  ['fo13-pixel-protected-raster-6-s15',true,'worker-reply-admission']
+ ]){
+  let channel;const phases=[],version='a'.repeat(64);
+  const c=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(req){channel.port1.onmessage({data:{kind:'scoped-no-op',version,nonce:nonceDrift?'f'.repeat(32):req.nonce,sourceSha:fo13NativeEdition,pageNumber:5,stage}});}})});
+  assert.equal(await c({source,sourceSha:fo13NativeEdition,scopedPage:request,onStage:s=>phases.push(s)}),null);assert.equal(phases.at(-1),expected);
+ }
+
  assert.equal(await readFo13NativeCandidateInputs({source,sourceSha:fo13NativeEdition,request:{...request,displayRotation:90},open,OPS}),null);
  // Old oversized path dispatched the caller's slice before checking cap.
  // Actual source-only admission now ignores an overridden method completely.
@@ -210,7 +223,7 @@ async function verifyFo13Page4Source({source,prior,priorRequest,painted,open,OPS
   const text=i=>list.argsArray[i][0].map(g=>g?.unicode??'').join('');assert.equal(H([420,423,431].map(text).join('').replace(/\s/gu,'')),H(u.orig.replace(/\s/gu,'')));assert.equal(text(416).trim()+text(427).trim(),'');
   targets=[{original:u.orig,scope:fo13Page4Scope.slice()}];revision++;assert.equal(bound.current(),false);
  }finally{await task.destroy();}
- const opts={source:original,sourceSha:fo13NativeEdition,request,open,OPS};assert.ok(await readFo13Page4CandidateInputs(opts));
+ const opts={source:original,sourceSha:fo13NativeEdition,request,open,OPS};const admitted4=await readFo13Page4CandidateInputs(opts);assert.ok(admitted4);assert.deepEqual(admitted4.rows[0].inkExclusion,[[107,56,171.33333333333334,98]]);
  const args={source:original,sourceSha:fo13NativeEdition,pageNumber:4,displayRotation:0,targets,open,OPS};
  const r=await prepareSourceBoundPageOmission(args);assert.ok(r);assert.equal(r.binding.operators,3);assert.equal(r.binding.changedStreams,1);assert.equal(exactFo13Page4Scopes(r.binding.scopes),true);assert.equal(await sameFo13NonselectedPages(doc,await PDFDocument.load(r.bytes,{updateMetadata:false,throwOnInvalidObject:true})),true);
  const derivative={source:prior.bytes,sourceSha:prior.binding.sha,fo13Page4Original:original};

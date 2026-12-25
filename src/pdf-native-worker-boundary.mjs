@@ -1,4 +1,4 @@
-import {exactFo13NativeRequest,exactFo13NativeScopes,exactFo13Page4Request,exactFo13Page4Scopes,fo13NativeEdition,sealFo13Source} from './public-fo13-native-binding.mjs';
+import {exactFo13NativeRequest,exactFo13NativeScopes,exactFo13Page4Request,exactFo13Page4Scopes,fo13NativeEdition,sealFo13Source,isFo13PixelRefusalStage} from './public-fo13-native-binding.mjs';
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {exactPublicTrailingUrlWireRows} from './public-trailing-url-host-intent.mjs';
 import {exactFo17CompactRequest,exactFo17CompactReply,fo17CompactRequestRows} from './public-fo17-compact-descriptor.mjs';
@@ -317,7 +317,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       seen=true;
       if(!matchReply(data,safe,nonce)){
        const boundNoOp=safe.scopedPage&&data?.kind==='scoped-no-op'&&data.version===version&&data.nonce===nonce&&
-        data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&scopedNoOpStages.has(data.stage);
+        data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&(scopedNoOpStages.has(data.stage)||isFo13PixelRefusalStage(data.stage)&&safe.scopedPage.rows.length===1&&['fo13-two-line','fo13-page4'].includes(safe.scopedPage.rows[0]?.kind));
        const pixel=boundNoOp&&safe.scopedPage?.trailingUrl&&safe.scopedPage.rows.length>1&&data.stage==='mixed-joint-pixels'?readMixedTrailingUrlPixelFailure(data.urlPixelFailure,safe.scopedPage.rows.length):null;
        reportScoped(boundNoOp?data.stage:'worker-reply-admission',pixel);done(null);return;
       }
