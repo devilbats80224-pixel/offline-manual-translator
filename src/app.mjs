@@ -62,7 +62,7 @@ import {semiconductorNames} from './semiconductor-names.mjs';
 import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
-import {prefetchImagePages,scanImageGroups,chooseImageLanes,createDocumentOCRSession} from './image-prefetch.mjs';
+import {prefetchImagePages,scanImageGroups,chooseImageLanes,sourceImageWorkload,createImageRecognitionCounter,createDocumentOCRSession} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDisposition} from './image-review.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
@@ -1663,6 +1663,7 @@ const syncNativeSelection=createNativeWorkerSelectionTracker(previous=>{
   nativePdfWorker?.discardPrepared?.();
   stopDocumentOCR(previous);
   delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;
+  delete $('progress').dataset.ocrWork;delete $('progress').dataset.ocrLanes;
 });
 function redraw(){
   syncNativeSelection(current);
@@ -2040,6 +2041,7 @@ async function runBatch(eligible){
   if(eligible.includes(current))publicCatalog.startFor(current?.doc?.sections);
   cancelled=false;
   const selectedAtStart=current;
+  for(const job of eligible){job.ocrWork=createImageRecognitionCounter();if(job===current)$('progress').dataset.ocrWork=JSON.stringify(job.ocrWork.snapshot());}
   const j=eligible.length===1?eligible[0]:null;
   const stamp=j&&activeGlossary(j);
   const usePrefetch=!__LITE__&&j&&j.doc?.hasEnglish!==false&&!$('page-step').checked&&!finished(j)&&awaitingImages(j)&&j.imageSections.length<j.doc.sections.length;
@@ -2047,7 +2049,7 @@ async function runBatch(eligible){
   if(usePrefetch)j.imageScanned=first-1;
   const prefetch=usePrefetch?prefetchImagePages((emit,signal)=>withDocumentOCR(j,signal,async(ocr)=>{
     const last=j.doc.sections.length;
-    const lanes=chooseImageLanes({pages:last-first+1,memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
+    const lanes=chooseImageLanes({pages:last-first+1,workload:sourceImageWorkload(j.doc,first,last),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
     $('progress').dataset.ocrLanes=String(lanes);
     delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;
     await scanImageGroups((from,to,deliver,stopped,lane)=>scanImageRange(j,from,to,deliver,stopped,ocr,lane),{
@@ -2896,9 +2898,19 @@ async function revalidatePublicImageSaved(job,page,section,terms){
 async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,forceFresh=false){
  const stopped=()=>ocr.signal.aborted||shouldStop();
  const reusable=job.pageReuse?.stamp===activeGlossary(job)&&job.pageReuse.catalog===catalogStamp(job.docConsumables)&&(!job.pageReuse.current||job.pageReuse.current())?job.pageReuse.images:null;
- const recognize=(c,mode)=>ocr.recognize(lane,c,mode);
+ const work=job.ocrWork;let stageForRecognition=null;
+ const reportWork=()=>{try{if(work&&job.ocrWork===work&&current===job)$('progress').dataset.ocrWork=JSON.stringify(work.snapshot());}catch{/* Observation only. */}};
+ const recognize=async(c,mode)=>{
+  const stage=stageForRecognition;stageForRecognition=null;
+  const counted=work&&job.ocrWork===work&&!stopped();
+  if(counted){work.start(stage,mode);reportWork();}
+  const rows=await ocr.recognize(lane,c,mode);
+  if(counted&&job.ocrWork===work&&!stopped()){work.complete();reportWork();}
+  return rows;
+ };
  const deliver=(page,record)=>{if(!stopped())return consume(page,record);};
  const observe=(stage,page,crop=0,total=0,pixels=0)=>{
+  if(!stopped())stageForRecognition=stage;
   if(!stopped()&&current===job)$('progress').dataset['ocrPhase'+lane]=JSON.stringify([stage,page,crop,total,pixels,Math.floor(performance.now())]);
  };
  const run=(lo,hi)=>{
