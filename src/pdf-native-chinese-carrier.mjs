@@ -485,6 +485,17 @@ async function paintBatchedScopedPageCjkCandidate({omissionPdf,omissionSha,pageN
  }catch{return null;}
 }
 
+// Preserve every existing quarter-point size in its original order, then
+// try the already permitted exact floor once if the start's fractional
+// offset never lands on it. No smaller font, geometry or paint exception.
+export function* nativeDisplayPointAttempts(size,floor){
+ const start=Math.min(size,18);
+ if(!Number.isFinite(start)||!Number.isFinite(floor)||floor<=0||start<floor)return;
+ let last;
+ for(let points=start;points>=floor;points-=.25){last=points;yield points;}
+ if(last!==floor)yield floor;
+}
+
 // This visible foreground is drawn only on the physically omitted native PDF.
 // No white backing or arbitrary clean pixels are supplied by the caller.
 // The independent adapter must compare original, omitted, visible and final.
@@ -540,7 +551,7 @@ export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pa
     // inward alternative derived from actual glyph bearings; scope and
     // independent exact protected pixel checks remain unchanged.
     attempts:for(const move of exclusion?.length?[false,true]:[false])for(const widthFactor of canCondenseTel?telCompositeWidthFactors:[1]){
-     for(let points=Math.min(size,18);points>=floor;points-=.25){
+     for(const points of nativeDisplayPointAttempts(size,floor)){
       const px=points*opticalScale;
       g.font=(traits.italic?'italic ':'')+(traits.bold?'bold ':'')+px+'px '+cjkFont;
       const actual=g.measureText(localized),metrics=new Map([...new Set(localized)].map(ch=>[ch,g.measureText(ch).width/px*widthFactor]));
