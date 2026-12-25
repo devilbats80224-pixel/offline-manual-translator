@@ -1,0 +1,81 @@
+name: Isolated exact atomic source fringe attribution
+on:
+  push:
+    branches: [review/atomic-primary-source-fringe-80718c9]
+permissions:
+  contents: read
+jobs:
+  source-fringe:
+    name: Exact RIT original glyph visibility attribution (source only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Seal exact reviewed source and diagnostic-only additions
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/review/atomic-primary-source-fringe-80718c9
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 80718c9b2a9f281de83b7baec4f69871f6b7b617
+          test "$(git rev-parse "HEAD~1^{tree}")" = 71fe3dd9a00e052cd232ea44173ffe7dc0d81b97
+          test "$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/atomic-primary-source-fringe-80718c9.yml test/atomic-primary-font-direct.py test/atomic-primary-source-fringe-browser.mjs test/atomic-primary-source-fringe-proof.mjs test/atomic-primary-source-fringe-proof.test.mjs test/atomic-primary-source-fringe-workflow.test.mjs test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+          test "$(git cat-file -p HEAD | grep -c '^parent ')" = 1
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+          sparse-checkout: |
+            /manifest.json
+            /fixtures/rit-asml.pdf
+          sparse-checkout-cone-mode: false
+      - name: Require only existing immutable RIT source and manifest
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
+          test "$(sha256sum fixed-public-fixtures/fixtures/rit-asml.pdf | cut -d' ' -f1)" = 311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9
+          test "$(find fixed-public-fixtures -path fixed-public-fixtures/.git -prune -o -type f -print | LC_ALL=C sort)" = "$(printf '%s\n' fixed-public-fixtures/manifest.json fixed-public-fixtures/fixtures/rit-asml.pdf | LC_ALL=C sort)"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Install pinned test dependencies
+        run: npm ci --ignore-scripts
+      - name: Exact pixel attribution and workflow regressions
+        run: |
+          set -euo pipefail
+          node --test test/atomic-primary-source-fringe-proof.test.mjs test/atomic-primary-source-fringe-workflow.test.mjs
+          python3 -B -m unittest discover -s test -p test_atomic_primary_font_direct.py -v
+      - name: Authenticated official HTTPS font transport after signed Packages proof
+        id: font
+        run: python3 -B test/atomic-primary-font-direct.py "${RUNNER_TEMP}/atomic-primary-font"
+      - name: Require exact existing signed CJK font
+        env:
+          FONT_PACKAGE_SHA: ${{ steps.font.outputs.package-sha }}
+        run: test "$FONT_PACKAGE_SHA" = 7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c
+      - name: Prepare pinned Chromium only
+        run: npx playwright install --with-deps chromium
+      - name: Actual selected source visibility fringe at both normal renderer scales
+        id: attribution
+        run: node test/atomic-primary-source-fringe-browser.mjs fixed-public-fixtures
+      - name: Delete only diagnostic font staging files
+        if: always()
+        run: |
+          set -euo pipefail
+          p="${RUNNER_TEMP}/atomic-primary-font"
+          if [[ -d "$p" && ! -L "$p" ]]; then
+            rm -f -- "$p/font.deb" "$p/receipt.json"
+            rmdir -- "$p"
+          fi
+      - name: Diagnostic evidence boundary
+        if: always()
+        env:
+          ATTRIBUTION: ${{ steps.attribution.outcome }}
+        run: |
+          printf 'Expected: independently isolated original source glyph visibility, exact raw/native/resource custody, and bounded two-scale source pixel attribution. Actual diagnostic=%s. No source PDF, output, pixels or source text uploaded; source attribution is not paint/placement or release acceptance.\n' "$ATTRIBUTION" >> "$GITHUB_STEP_SUMMARY"
