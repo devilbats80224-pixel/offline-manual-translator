@@ -158,7 +158,8 @@ test('a distinct partially read raster receives a bounded current crop, not a co
  assert.equal(plans.length,2);
  assert.equal(plans[0].partialOwner,undefined);
  assert.equal(plans[1].partialOwner,true);
- assert.deepEqual([plans[1].x,plans[1].y,plans[1].w,plans[1].h],[16,16,208,128]);
+ assert.equal(plans[1].unscannedResidualBounds.length,3);
+ assert.deepEqual([plans[1].x,plans[1].y,plans[1].w,plans[1].h],[20,48,200,92]);
  // Simulate two genuinely distinct local OCR rows and native overlapping
  // text; existing source/geometry classification, not crop count, admits.
  const result=imageTextCandidates([...initial,row('EXHAUST VALVE',45,70,150,84),row('PDF HEADER',30,100,120,118)],settings);
@@ -206,4 +207,24 @@ test('partial owner fresh source viewport preserves exact original crop projecti
  assert.ok(Math.abs(cropPoint[1]/plan.zoom+plan.y-y)<1e-9);
  for(const bad of [{...plan,partialOwner:false},{...plan,zoom:4},{...plan,x:-1},{...plan,w:2201},{...plan,ownerBounds:{...owner,x:0}},{...plan,x:NaN}])assert.equal(partialOwnerSourceCropFrame(bad,view),null);
  assert.equal(partialOwnerSourceCropFrame(plan,{...view,scale:3}),null);
+});
+
+test('one residual owner crop excludes known label and leaves other disjoint bands explicitly held',async()=>{
+ const {distinctPartialOwnerRows,partialOwnerSourceCropFrame}=await import('../src/ocr-coverage.mjs');
+ const {sourceCoverageCensus}=await import('../src/source-graphic-inventory.mjs');
+ const owner={x:20,y:20,w:200,h:120},labels=[{rect:{x:40,y:30,w:60,h:14}}],plans=planImageCrops([owner],labels,400,200),p=plans[0];
+ assert.deepEqual(p.residualBounds,{x:20,y:48,w:200,h:92});
+ assert.deepEqual(p.excludedKnownBounds,{x:36,y:26,w:68,h:22});
+ assert.deepEqual(p.unscannedResidualBounds,[{x:20,y:20,w:200,h:6},{x:20,y:26,w:16,h:22},{x:104,y:26,w:116,h:22}]);
+ const newRow=row('EXHAUST VALVE',45,70,150,84),foreign=row('OTHER BAND',110,29,180,40);
+ assert.deepEqual(distinctPartialOwnerRows([newRow,foreign],labels,owner,p.residualBounds),{rows:[newRow],held:1});
+ const inventory={needsQuickScan:true},census=sourceCoverageCensus(inventory,{regions:[owner],plans,completed:1,quickDone:true,labels});
+ assert.equal(census.regions[0].fullyCropped,false);
+ assert.deepEqual(census.regions[0].partialResidual,{planned:true,completed:true,unscannedBands:3,ownerRemainderHeld:true});
+ assert.equal(census.held,1);
+ assert.equal(sourceCoverageCensus(inventory,{regions:[owner],plans,completed:0,quickDone:true,labels}).regions[0].partialResidual.completed,false);
+ const view={scale:2,width:400,height:200};
+ assert.equal(partialOwnerSourceCropFrame({...p,unscannedResidualBounds:[p.residualBounds]},view),null);
+ assert.equal(partialOwnerSourceCropFrame({...p,excludedKnownBounds:p.residualBounds},view),null);
+ assert.equal(partialOwnerSourceCropFrame({...p,unscannedResidualBounds:[]},view),null);
 });

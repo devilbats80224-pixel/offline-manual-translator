@@ -485,7 +485,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             observe?.(plan.mode===7?'suspect-crop':'image-crop',index,i+1,crops.length,crop.width*crop.height);
             const projected=projectOcrRows(await recognize(crop,plan.mode),plan);
             if((typeof __LITE__==='undefined'||!__LITE__)&&plan.readingOnly)stripObservations.push(...groupedGraphicOcrObservations(projected,plan,stripContext,fragmentContext?.priorityCrops.includes(plan)===true).map(label=>({label,priority:fragmentContext?.priorityCrops.includes(plan)===true})));
-            else if(plan.partialOwner===true){const distinct=distinctPartialOwnerRows(projected,imageTextCandidates(rows,settings).labels,plan.ownerBounds);rows.push(...distinct.rows);partialOwnerHeld+=distinct.held;}
+            else if(plan.partialOwner===true){const distinct=distinctPartialOwnerRows(projected,imageTextCandidates(rows,settings).labels,plan.ownerBounds,plan.residualBounds);rows.push(...distinct.rows);partialOwnerHeld+=distinct.held;}
             else rows.push(...projected);completedCrops++;
           }
         }finally{crop.width=crop.height=0;}

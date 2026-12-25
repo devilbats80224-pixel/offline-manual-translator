@@ -59,7 +59,9 @@ export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
   const regions=census.regions.map((x,index)=>{
    if(x?.index!==index||![x.planned,x.completed,x.observed,x.mapped].every(n=>Number.isSafeInteger(n)&&n>=0)||x.completed>x.planned||x.mapped>x.observed||
     !['scan-incomplete','negative-unverified','group-context-negative-unverified','quick-only-unverified','observed-unmapped','positive-unverified'].includes(x.state))return null;
-   return {index,planned:x.planned,completed:x.completed,observed:x.observed,mapped:x.mapped,state:x.state};
+   const partial=x.partialResidual;
+   if(partial!==undefined&&(!partial||partial.planned!==true||typeof partial.completed!=='boolean'||!Number.isSafeInteger(partial.unscannedBands)||partial.unscannedBands<0||partial.unscannedBands>3||partial.ownerRemainderHeld!==true||partial.completed&&x.completed===0))return null;
+   return {index,planned:x.planned,completed:x.completed,observed:x.observed,mapped:x.mapped,state:x.state,...(partial?{partialResidual:{planned:true,completed:partial.completed,unscannedBands:partial.unscannedBands,ownerRemainderHeld:true}}:{})};
   });
   if(regions.some(x=>!x))return false;pages[i].scan={image,regions,inventory:stamp(inventory)};return true;
  }

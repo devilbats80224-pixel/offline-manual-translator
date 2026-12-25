@@ -348,7 +348,31 @@ export function takeWholePageGraphicFragmentObservation(token,context,existingLa
 }
 const sameAnchor=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>v===b[i]);
 
-// Bound CPU and memory in the second pass; only images without a usable caption are retried.
+// Maximize one disjoint, still-unread part of an already partly read
+// owner. Exclude the conservative envelope of all first-pass accepted
+// labels; none of the other rectangles or margins is considered scanned.
+function residualOwnerCrop(owner,hit){
+ const left=Math.ceil(owner.x),top=Math.ceil(owner.y),right=Math.floor(owner.x+owner.w),bottom=Math.floor(owner.y+owner.h);
+ if(right<=left||bottom<=top||!hit.length||hit.length>1500)return null;
+ const known={x:Math.max(left,Math.floor(Math.min(...hit.map(q=>q.rect.x))-4)),y:Math.max(top,Math.floor(Math.min(...hit.map(q=>q.rect.y))-4)),w:0,h:0};
+ known.w=Math.min(right,Math.ceil(Math.max(...hit.map(q=>q.rect.x+q.rect.w))+4))-known.x;
+ known.h=Math.min(bottom,Math.ceil(Math.max(...hit.map(q=>q.rect.y+q.rect.h))+4))-known.y;
+ if(!valid(known))return null;
+ const sides=[
+  {x:left,y:top,w:right-left,h:known.y-top},
+  {x:left,y:known.y+known.h,w:right-left,h:bottom-known.y-known.h},
+  {x:left,y:known.y,w:known.x-left,h:known.h},
+  {x:known.x+known.w,y:known.y,w:right-known.x-known.w,h:known.h}
+ ].filter(valid);
+ const eligible=sides.filter(q=>q.w>=28&&q.h>=20).sort((a,b)=>area(b)-area(a));
+ if(!eligible.length)return null;
+ const scan=eligible[0],zoom=Math.min(3,1440/Math.max(scan.w,scan.h));
+ if(zoom<1.18)return null;
+ return {...scan,zoom,partialOwner:true,ownerBounds:{x:owner.x,y:owner.y,w:owner.w,h:owner.h},residualBounds:{...scan},excludedKnownBounds:known,
+  unscannedResidualBounds:sides.filter(q=>q!==scan)};
+}
+// Bound CPU and memory in the second pass; preserve the unknown-owner
+// priority and no more than two residual partial-owner requests.
 export function planImageCrops(regions,labels,width,height){
  const out=[],partial=[];
  const ordered=regions.filter(valid).sort((a,b)=>area(b)-area(a));
@@ -370,7 +394,7 @@ export function planImageCrops(regions,labels,width,height){
    // are complete or that empty OCR proves absence. Preserve prior scans.
    if(r.w>=80&&r.h>=60&&r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height&&
       hit.reduce((n,x)=>n+overlap(x.rect,r),0)<area(r)*.35&&
-      !ordered.some(q=>q!==r&&overlap(q,r)>0))partial.push(r);
+      !ordered.some(q=>q!==r&&overlap(q,r)>0))partial.push({r,hit});
    continue;
   }
   const item=cropFor(r);
@@ -380,10 +404,10 @@ export function planImageCrops(regions,labels,width,height){
  // At most two spare slots within the existing 12-crop budget. Previously
  // scheduled unknown regions are never displaced by partially read ones.
  let added=0;
- for(const r of partial){
+ for(const {r,hit} of partial){
   if(out.length===12||added===2)break;
-  const item=cropFor(r);
-  if(item&&!duplicate(item)){out.push({...item,partialOwner:true,ownerBounds:{x:r.x,y:r.y,w:r.w,h:r.h}});added++;}
+  const item=residualOwnerCrop(r,hit);
+  if(item&&!duplicate(item)){out.push(item);added++;}
  }
  return out;
 }
@@ -395,8 +419,17 @@ export function partialOwnerSourceCropFrame(plan,view){
     !Number.isFinite(view.width)||!Number.isFinite(view.height)||view.width<=0||view.height<=0||
     ![plan.x,plan.y,plan.w,plan.h].every(Number.isSafeInteger)||plan.x<0||plan.y<0||plan.w<28||plan.h<20||
     plan.x+plan.w>Math.ceil(view.width)||plan.y+plan.h>Math.ceil(view.height)||
-    !Number.isFinite(plan.zoom)||plan.zoom<1.18||plan.zoom>3||!valid(plan.ownerBounds)||
-    plan.ownerBounds.x<plan.x||plan.ownerBounds.y<plan.y||plan.ownerBounds.x+plan.ownerBounds.w>plan.x+plan.w||plan.ownerBounds.y+plan.ownerBounds.h>plan.y+plan.h)return null;
+    !Number.isFinite(plan.zoom)||plan.zoom<1.18||plan.zoom>3||!valid(plan.ownerBounds)||!valid(plan.residualBounds)||!valid(plan.excludedKnownBounds)||
+    !contains(plan.ownerBounds,plan.residualBounds)||!contains(plan.ownerBounds,plan.excludedKnownBounds)||
+    ![plan.x,plan.y,plan.w,plan.h].every((v,i)=>v===[plan.residualBounds.x,plan.residualBounds.y,plan.residualBounds.w,plan.residualBounds.h][i])||
+    overlap(plan.residualBounds,plan.excludedKnownBounds)>0||!Array.isArray(plan.unscannedResidualBounds)||plan.unscannedResidualBounds.length>3||
+    plan.unscannedResidualBounds.some(r=>!valid(r)||!contains(plan.ownerBounds,r)||overlap(r,plan.residualBounds)>0||overlap(r,plan.excludedKnownBounds)>0)||
+    plan.unscannedResidualBounds.some((r,i)=>plan.unscannedResidualBounds.slice(0,i).some(q=>overlap(r,q)>0)))return null;
+ const left=Math.ceil(plan.ownerBounds.x),top=Math.ceil(plan.ownerBounds.y),right=Math.floor(plan.ownerBounds.x+plan.ownerBounds.w),bottom=Math.floor(plan.ownerBounds.y+plan.ownerBounds.h);
+ const rasterizedOwner={x:left,y:top,w:right-left,h:bottom-top};
+ const partition=[plan.residualBounds,plan.excludedKnownBounds,...plan.unscannedResidualBounds];
+ if(!valid(rasterizedOwner)||partition.some(r=>![r.x,r.y,r.w,r.h].every(Number.isSafeInteger)||!contains(rasterizedOwner,r))||
+    partition.reduce((sum,r)=>sum+area(r),0)!==area(rasterizedOwner))return null;
  const width=Math.ceil(plan.w*plan.zoom),height=Math.ceil(plan.h*plan.zoom);
  if(width>1441||height>1441)return null;
  return {width,height,scale:view.scale*plan.zoom,transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]};
@@ -404,7 +437,7 @@ export function partialOwnerSourceCropFrame(plan,view){
 // New partial-owner scans may discover another line but cannot replace an
 // independently observed initial label or give an overlapping fragment an
 // implied owner. Keep every overlap unresolved for the current source census.
-export function distinctPartialOwnerRows(rows,labels,ownerBounds){
+export function distinctPartialOwnerRows(rows,labels,ownerBounds,residualBounds=ownerBounds){
  // Bound the pairwise check at the same observation limit as the
  // whole-page fragment planner. An incomplete conflict analysis must
  // never promote any row in this crop.
@@ -419,7 +452,7 @@ export function distinctPartialOwnerRows(rows,labels,ownerBounds){
  const accepted=[];let held=0;
  for(const [i,row] of rows.entries()){
   const r=boxes[i];
-  if(conflicts.has(i)||!valid(r)||!valid(ownerBounds)||!contains(ownerBounds,r)||labels.some(x=>valid(x.rect)&&overlap(x.rect,r)>0)){held++;continue;}
+  if(conflicts.has(i)||!valid(r)||!valid(ownerBounds)||!valid(residualBounds)||!contains(ownerBounds,residualBounds)||!contains(residualBounds,r)||labels.some(x=>valid(x.rect)&&overlap(x.rect,r)>0)){held++;continue;}
   accepted.push(row);
  }
  return {rows:accepted,held};
