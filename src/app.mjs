@@ -74,7 +74,7 @@ import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.m
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
 import {composeSemanticChunkDraft} from './source-semantic-group.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalsCurrent} from './translation-time-association.mjs';
-import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
+import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,imageCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
 import {pdfjs} from './read.mjs';
@@ -647,7 +647,15 @@ const hasSourceReviewedRaster=j=>Boolean(j?.doc?.fileDigest&&corrections.some(q=
  q.association?.role==='rotated-raster'&&q.association.edition===j.doc.fileDigest));
 const previewReadyCount=j=>!j?.doc?.renderComparison?0:fullSopOffline||hasSourceReviewedRaster(j)?j.doc.sections.length:
  j.doc.hasEnglish===false?(j.imageSections?.length??0):j.sections.length;
-const previewPageWaitingForImages=(j,p)=>Boolean((j?.autoOcr||j?.publicTechnicalImagePending?.has(p))&&j.doc.illustratedPages.includes(p)&&(!j.reviewedPhotoOnly?.has(p)||j.publicTechnicalImagePending?.has(p))&&(!j.verifiedFigurePreview?.has(p)||j.publicTechnicalImagePending?.has(p))&&((j.imageGlossary!==j.glossary)||(j.imageSections?.length??0)<p||j.publicTechnicalImagePending?.has(p)));
+function imageOnlyPreviewCurrent(j,p){
+ try{
+  const doc=j?.doc,section=j?.imageSections?.[p-1];
+  return doc?.hasEnglish===false&&!j.error&&doc.sections[p-1]?.p===p&&!!section&&
+   !j.publicTechnicalImagePending?.has(p)&&j.imageGlossary===activeGlossary(j)&&
+   imageCoverage(doc,p,section,coverageRevision(j))!==null;
+ }catch{return false;}
+}
+const previewPageWaitingForImages=(j,p)=>Boolean((j?.autoOcr||j?.publicTechnicalImagePending?.has(p))&&j.doc.illustratedPages.includes(p)&&(!j.reviewedPhotoOnly?.has(p)||j.publicTechnicalImagePending?.has(p))&&(!j.verifiedFigurePreview?.has(p)||j.publicTechnicalImagePending?.has(p))&&(j.doc.hasEnglish===false?!imageOnlyPreviewCurrent(j,p):(j.imageGlossary!==j.glossary)||(j.imageSections?.length??0)<p||j.publicTechnicalImagePending?.has(p)));
 function previewPartial(j,p){
  if(j?.doc?.hasEnglish===false&&readyDocument(j))return '原檔沒有可翻譯的原生英文段落；圖中文字已處理，未確認的內容保留原圖待核對。';
  if(!finished(j))return '這是目前頁面；其餘頁面尚未全部處理。'+(previewPageWaitingForImages(j,p)?'本頁圖中文字仍在處理，先保留原圖。':'');
@@ -666,7 +674,7 @@ function refreshPdfPreviewProgress(j){
   const page=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
   if(stage.dataset.ready!=='true'||stage.dataset.page!==String(page))return;
   const hasImages=String(!previewPageWaitingForImages(j,page));
-  if(staleOriginalPdfPreview(j,page,stage.dataset)||stage.dataset.imagesReady!==hasImages){
+  if(staleOriginalPdfPreview(j,page,stage.dataset,imageOnlyPreviewCurrent)||stage.dataset.imagesReady!==hasImages){
     if(stage.dataset.updating!=='true')void renderComparisonPage({preserveVisible:true});
     return;
   }
@@ -1627,11 +1635,11 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     if(ticket!==compareTicket||compareJob!==j)return;
     const hasReviewedRaster=reviewedFigure!==originalFigure;
     retainReviewedFigure(j,p,reviewedFigure,rasterCurrent);
-    if((fullSopOffline||hasSourceReviewedRaster(j))&&!hasCommittedPdfPreviewPage(j,p)&&j.doc.regionCanvas&&!hasReviewedRaster){
+    if((fullSopOffline||hasSourceReviewedRaster(j)||j.doc.hasEnglish===false)&&!hasCommittedPdfPreviewPage(j,p,imageOnlyPreviewCurrent)&&j.doc.regionCanvas&&!hasReviewedRaster){
       const sourceDoc=j.doc,originalGeneration=capturePdfPageRenderGeneration(j,p);
       requireCurrentRenderGeneration(originalGeneration);
       const original=await sourceDoc.regionCanvas(p,{x:0,y:0,w:1,h:1});pendingCanvases=[original];
-      const disposition=originalPdfPreviewDisposition({job:j,sourceDoc,page:p,ticket,currentTicket:compareTicket,currentJob:compareJob});
+      const disposition=originalPdfPreviewDisposition({job:j,sourceDoc,page:p,ticket,currentTicket:compareTicket,currentJob:compareJob,imageCurrent:imageOnlyPreviewCurrent});
       if(disposition!=='original'){
         original.width=original.height=0;
         if(disposition==='rerender')void renderComparisonPage({preserveVisible:retain});
@@ -1645,25 +1653,29 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
       }
       stage.dataset.ready='true';stage.dataset.page=String(p);
       stage.dataset.renderPath='local-region-original';
-      stage.dataset.imagesReady='true';delete stage.dataset.updating;
+      stage.dataset.imagesReady=j.doc.hasEnglish===false?String(imageOnlyPreviewCurrent(j,p)):'true';delete stage.dataset.updating;
       const hasFailedOwnerSlot=corrections.some(q=>q.association?.role==='rotated-raster'&&q.association.edition===j.doc.fileDigest&&q.association.page===p);
       $('pdf-compare-note').textContent=hasFailedOwnerSlot?'這頁有核對過的圖字，但這台裝置未能核對原圖位置，先顯示原頁。':
         '目前顯示原頁。框選只在本機處理選取區域，不必先翻整份。';
       setRegionMode(true);return;
     }
-    const generation=capturePdfPageRenderGeneration(j,p);requireCurrentRenderGeneration(generation);
+    // Bind the same current image-only receipt to the translated frame and
+    // both caches. The committed token is rechecked after SOP encode/warm.
+    const imageCurrent=j.doc.hasEnglish===false&&!hasReviewedRaster?imageOnlyPreviewCurrent:undefined;
+    const generation=capturePdfPageRenderGeneration(j,p,imageCurrent);requireCurrentRenderGeneration(generation);
     const allocate=()=>[document.createElement('canvas'),document.createElement('canvas')];
-    const frame=j.reviewedAtlas||hasReviewedRaster?null:await getPdfDirectPreview(j,p,allocate,{nativeScopedPreview:!__LITE__}).catch(error=>{if(error instanceof StaleRenderGenerationError)throw error;return null;});
+    const frame=j.reviewedAtlas||hasReviewedRaster?null:await getPdfDirectPreview(j,p,allocate,{nativeScopedPreview:!__LITE__,imageCurrent}).catch(error=>{if(error instanceof StaleRenderGenerationError)throw error;return null;});
     if(ticket!==compareTicket||compareJob!==j)return;
     const cs=pendingCanvases=frame?.canvases??allocate();
     requireCurrentRenderGeneration(generation);
-    const pdf=j.reviewedAtlas?{laidOutPages:0}:frame?.pdf??await getPdfPreviewOutput(j,p);
+    const pdf=j.reviewedAtlas?{laidOutPages:0}:frame?.pdf??await getPdfPreviewOutput(j,p,imageCurrent);
     if(ticket!==compareTicket||compareJob!==j)return;
     requireCurrentRenderGeneration(generation);
     if(!(j.reviewedAtlas?await paintAtlasImages(j.reviewedAtlas,p,cs):pdf.direct||await j.doc.renderComparison(p,cs,pdf.blob)))return;
     if(ticket!==compareTicket||compareJob!==j)return;
     if(syntheticPublic&&(!await syntheticOutputCurrent(j,'preview')||ticket!==compareTicket||compareJob!==j)){for(const c of cs)c.width=c.height=0;return;}
     requireCurrentRenderGeneration(generation);
+    if(j.doc.hasEnglish===false&&!hasReviewedRaster&&!imageOnlyPreviewCurrent(j,p))throw new StaleRenderGenerationError();
     for(const [i,id] of ['pdf-compare-before','pdf-compare-after'].entries()){
       bindCommittedRenderFrame(cs[i],generation);cs[i].id=id;$(id).replaceWith(cs[i]);
     }

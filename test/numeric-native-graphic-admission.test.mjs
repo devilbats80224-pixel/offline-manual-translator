@@ -59,7 +59,18 @@ test('zero native source with an explicit current unresolved figure receipt has 
  const revision=[],context=captureImageCoverageContext(doc,1,revision);
  assert.ok(recordImageCoverage(doc,1,image,[],{context,revision,diagnostics:{empty:'unknown-image',uncertainRows:0,sourceHeld:1,untranslated:0}}));
  assert.deepEqual(imageCoverage(doc,1,image,revision),[]);
- const job={doc,sections:[],imageSections:[image],repairs:[],autoOcr:true};
+ const job={doc,sections:[],imageSections:[image],repairs:[],autoOcr:true,glossary:'',imageGlossary:'current'};
+ const rawApp=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const sourceGuard=rawApp.slice(rawApp.indexOf('function imageOnlyPreviewCurrent('),rawApp.indexOf('function previewPartial('));
+ let active='current';
+ const actual=new Function('activeGlossary','coverageRevision','imageCoverage',sourceGuard+'return {imageOnlyPreviewCurrent,previewPageWaitingForImages};')(()=>active,()=>revision,imageCoverage);
+ assert.equal(actual.imageOnlyPreviewCurrent(job,1),true);
+ assert.equal(actual.previewPageWaitingForImages(job,1),false,'OCR current despite zero native glossary stamp');
+ assert.equal(actual.imageOnlyPreviewCurrent(job,2),false);
+ active='changed';assert.equal(actual.imageOnlyPreviewCurrent(job,1),false);assert.equal(actual.previewPageWaitingForImages(job,1),true);active='current';
+ job.publicTechnicalImagePending=new Set([1]);assert.equal(actual.imageOnlyPreviewCurrent(job,1),false);job.publicTechnicalImagePending.clear();
+ assert.equal(actual.imageOnlyPreviewCurrent({...job,imageSections:[{...image}]},1),false,'foreign receipt refused');
+
  const ledger=createLiveReaderLedger(doc,revision);
  assert.ok(ledger.sync(job.sections,job.imageSections,revision));
  const complete=ledger.snapshot({bodyFinished:true});
@@ -68,6 +79,7 @@ test('zero native source with an explicit current unresolved figure receipt has 
  const generation=captureDocumentRenderGeneration(job,()=>revision);
  assert.ok(generation?.current());
  image.result[0]='changed after capture';
+ assert.equal(actual.imageOnlyPreviewCurrent(job,1),false);
  assert.equal(generation.current(),false);
  assert.throws(()=>requireCurrentRenderGeneration(generation),{name:'StaleRenderGenerationError'});
 });
