@@ -2,13 +2,16 @@
 // lane after the already authenticated Noto CJK package install. A physical
 // refusal fails the experiment; source-only success cannot turn it green.
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {createCanvas as canvas,GlobalFonts} from '@napi-rs/canvas';
 import {readActualDisjointFit} from './native-fit-disjoint-source-fixture.mjs';
 import {prepareNativeFitDisjointSource} from '../src/native-fit-disjoint-source.mjs';
 import {prepareNativeFitDisjointReplacement} from '../src/pdf-native-display-replacement.mjs';
 let stage='signed-font-source',metrics=null;
 try{
- const input=await readActualDisjointFit(process.argv[2]),plan=await prepareNativeFitDisjointSource(input);assert.ok(plan);
+ const raw=await readActualDisjointFit(process.argv[2]);
+ const input={...raw,open:data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts:true,isEvalSupported:false})},plan=await prepareNativeFitDisjointSource(input);assert.ok(plan);
  // Same optical scale, font family, exact glyph count and 8pt floor as
  // the existing native carrier. No additional fonts or lower point size.
  const c=canvas(8,8),g=c.getContext('2d');g.font=(plan.traits.italic?'italic ':'')+(plan.traits.bold?'bold ':'')+'32px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
