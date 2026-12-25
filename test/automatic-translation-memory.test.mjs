@@ -135,9 +135,11 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const actual=app.slice(app.indexOf('async function learnFinishedJob('),app.indexOf('async function runBatch(',app.indexOf('async function learnFinishedJob(')));
  const m=await import('../src/automatic-translation-memory.mjs');
- const {parseGlossary,verifyAutomaticRelation}=await import('../src/core.mjs');
+ const {parseGlossary,verifyAutomaticRelation,verifySavedProcedure}=await import('../src/core.mjs');
  const {defaultTerms}=await import('../src/glossary.mjs');
- for(const mutation of ['none','nonnative','source','target','terms','corrections','scope','transaction','preexisting-selected','preexisting-distant','missing-native-original','native-mode-change']){
+ const {sealTranslationAssociationPage,translationAssociationProposalCurrent}=await import('../src/translation-time-association.mjs');
+ const {captureImageCoverageContext}=await import('../src/upload-coverage.mjs');
+ for(const mutation of ['none','nonnative','source','target','terms','corrections','scope','transaction','preexisting-selected','preexisting-distant','missing-native-original','native-mode-change','missing-receipt','context-only-receipt','revoked-receipt']){
   const title='AMAT P5000 PE-CVD SOP',head={text:title,orig:title},unit={text:source,orig:source},doc={fileDigest:'a'.repeat(64),renderComparison:()=>{},sections:[{p:1,units:[head,unit]}]};
   if(mutation==='preexisting-selected')unit.orig='foreign original source';
   if(mutation==='preexisting-distant')head.orig='foreign distant original';
@@ -146,6 +148,13 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
   const job={doc,sections:[{lines:['AMAT P5000 PE-CVD SOP',source],result:['AMAT P5000 PE-CVD SOP',translation],unresolved:[false,false]}],
    autoProposals:{rows:[{...proposal,page:0,unit:1}]},automaticScope:same,profile:'fab',docConsumables:new Map(),glossary:'known'};
   const terms=parseGlossary(defaultTerms('fab')),corrections=[],automaticMemory=[],saved=[];
+  let receiptLive=true;
+  if(doc.renderComparison&&mutation!=='missing-receipt'){
+   const revision=['terms-current'],entry=job.sections[0],rows=[{unit:head,source:title,target:title,disposition:'not-verified'},{unit,source,target:translation,disposition:mutation==='context-only-receipt'?'existing-reviewed-context':'verified-current-relation',proofCurrent:()=>receiptLive}];
+   await sealTranslationAssociationPage({doc,section:doc.sections[0],entry,rows,token:captureImageCoverageContext(doc,1,revision),revision,readRevision:()=>revision,current:()=>true,verify:(s,t)=>verifySavedProcedure(s,t,terms,{documentScope:same})});
+   if(mutation==='revoked-receipt')entry.result[1]='changed after receipt';
+  }
+
   const mutate=()=>{switch(mutation){
    case 'source':unit.orig+=' changed';break;
    case 'target':job.sections[0].result[1]='其他內容';break;
@@ -155,8 +164,8 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
    case 'native-mode-change':delete doc.renderComparison;break;
   }};
   const bindings={fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>true,cancelled:false,$:()=>({checked:false}),
-   memoryNeedsRetry:false,jobs:[job],memoryScopeFor:()=>same,memoryEpoch:0,automaticMemory,termsFor:()=>terms,activeGlossary:()=>job.glossary,
-   corrections,serializeCorrections:JSON.stringify,sourceConflictFor:()=>false,findScopedCorrection:()=>null,detectAutomaticMemoryScope:m.detectAutomaticMemoryScope,captureAutomaticSourceGraph:m.captureAutomaticSourceGraph,
+   memoryNeedsRetry:false,jobs:[job],memoryScopeFor:()=>same,memoryEpoch:0,automaticMemory,automaticMemoryStoredBytes:'',automaticMemoryBasis:{corrections:'',glossary:''},termsFor:()=>terms,activeGlossary:()=>job.glossary,
+   corrections,serializeCorrections:JSON.stringify,sourceConflictFor:()=>false,findScopedCorrection:()=>null,detectAutomaticMemoryScope:m.detectAutomaticMemoryScope,captureAutomaticSourceGraph:m.captureAutomaticSourceGraph,translationAssociationProposalCurrent,
    learnFinishedTranslations:m.learnFinishedTranslations,verifyAutomaticRelation:async(...args)=>{const good=await verifyAutomaticRelation(...args);mutate();return good;},
    maintenanceRenderingContext:()=>({documentScope:same}),chamberScopeFor:()=>null,serializeAutomaticMemory:m.serializeAutomaticMemory,
    vettedMemory:{save:async(patch,{allowed})=>{if(mutation==='transaction')unit.text+=' changed';if(allowed())saved.push(patch);}},queueFolderBackup:()=>{},refreshMemory:()=>{}};
@@ -217,10 +226,10 @@ test('actual approved-domain renderer reuses an independently verified durable a
    const earlier={text:'Unrelated earlier row',put:text=>writes.push(text)};
    const actualDraft={u,a:draft.a??{text:draft.autoHit,verifiedProcedure:true,review:false,caution:true},remembered:null,builtinText:null,...draft};
    const earlierDraft={u:earlier,a:{text:'其他文字',review:false,caution:false},remembered:null,builtinText:null,autoHit:null};
-   const loopStart=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent,reviewedPairReceipt} of drafts)',checkEnd),
+   const loopStart=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent,reviewedPairReceipt,memoCommit} of drafts)',checkEnd),
     loopEnd=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',loopStart);
    assert.ok(loopStart>0&&loopEnd>loopStart);
-   const bindings={drafts:[earlierDraft,actualDraft],j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,
+   const bindings={drafts:[earlierDraft,actualDraft],j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,associationToken:null,associationRows:[],
     clearReviewedContextualNative:()=>{},canonicalMiraWipeReading,guardDomainSenseDraft,publicTechnicalPhraseReading:()=>null,proposeNativePaperSafetyLabel:()=>false,
     isReviewedCorrection:()=>false,memoryOption,lines:[],texts:[],unresolved:[],semanticOnly:[],hints:[],corrections:[],memoryScopeFor:()=>same};
    const commit=new Function(...Object.keys(bindings),'return (async()=>{let review=false,caution=false,keptOriginal=0;'+gate+app.slice(loopStart,loopEnd)+'})()');
