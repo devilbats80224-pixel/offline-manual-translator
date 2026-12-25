@@ -69,7 +69,7 @@ import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdf
 import {rasterBounds,namedUprightRasterPlacements,sameUprightRasterPlacement,namedOrthogonalRasterPlacements,sameEmbeddedImagePlacement,embeddedOwnerPaintWindow,embeddedRasterOmission,hitsRaster,verifiedBlankAdvance,verifiedRightBlankFence,verifiedSourceFenceBlockers,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
-import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
+import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows,distinctPartialOwnerRows,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
 import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
@@ -440,7 +440,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...planImageCrops(imageRegions,first.labels,canvas.width,canvas.height),
           ...stripCrops
         ];
-        const crop=document.createElement('canvas');let completedCrops=0;
+        const crop=document.createElement('canvas');let completedCrops=0,partialOwnerHeld=0;
         try{
           for(const [i,plan] of crops.entries()){
             if(shouldStop())break;
@@ -463,6 +463,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             observe?.(plan.mode===7?'suspect-crop':'image-crop',index,i+1,crops.length,crop.width*crop.height);
             const projected=projectOcrRows(await recognize(crop,plan.mode),plan);
             if((typeof __LITE__==='undefined'||!__LITE__)&&plan.readingOnly)stripObservations.push(...groupedGraphicOcrObservations(projected,plan,stripContext,fragmentContext?.priorityCrops.includes(plan)===true).map(label=>({label,priority:fragmentContext?.priorityCrops.includes(plan)===true})));
+            else if(plan.partialOwner===true){const distinct=distinctPartialOwnerRows(projected,imageTextCandidates(rows,settings).labels,plan.ownerBounds);rows.push(...distinct.rows);partialOwnerHeld+=distinct.held;}
             else rows.push(...projected);completedCrops++;
           }
         }finally{crop.width=crop.height=0;}
@@ -532,7 +533,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }
           }
           observe?.('ready',index);
-          const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,quickDone:true,labels,uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)});
+          const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,quickDone:true,labels,uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)+partialOwnerHeld});
           if(fragmentContext)sourceCoverage.fragmentGeometry={candidateGroups:fragmentContext.candidateGroups,candidateMembers:fragmentContext.candidateMembers,scheduledMembers:fragmentContext.scheduledMembers,heldGeometryMembers:fragmentContext.heldGeometryMembers,wholePageCandidates:fragmentContext.observations.length,wholePageAppended};
           await consume(index,{...found,labels,wordmark,imageCount:imageRegions.length,sourceCoverage,sourceCoverageHeld:sourceCoverage.held});
         }

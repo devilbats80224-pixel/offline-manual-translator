@@ -36,7 +36,7 @@ test('preserves readable reference marks but does not turn photo date stamps or 
  assert.equal(result.rejected.unverified,3);
 });
 
-test('plans zoomed image crops in page coordinates without re-scanning successfully read images',()=>{
+test('plans zoomed image crops in page coordinates without duplicating overlapping ordinary source regions',()=>{
  const detected=[{rect:{x:18,y:20,w:28,h:15}}];
  const crops=planImageCrops([
   {x:0,y:10,w:80,h:90},
@@ -147,4 +147,48 @@ test('actual strip source role fence binds physical receipts, named dimensions, 
  Object.defineProperty(f.paintReceipts[0],'operatorIndex',{get(){getters++;return 100;}});
  assert.equal(heldGraphicStripSpan(label,p,f),null);assert.deepEqual(groupedGraphicOcrObservations(ocr,p,f),[]);
  assert.deepEqual(continuousGraphicStripAreas(f),[]);assert.equal(getters,0);
+});
+
+test('a distinct partially read raster receives a bounded current crop, not a completeness exemption',()=>{
+ const imageRegions=[{x:20,y:20,w:200,h:120},{x:250,y:20,w:100,h:60}];
+ const settings={imageRegions,textRegions:[{x:30,y:100,w:90,h:18}]};
+ const initial=[row('CHAMBER',40,30,100,44)];
+ const first=imageTextCandidates(initial,settings);
+ const plans=planImageCrops(imageRegions,first.labels,400,200);
+ assert.equal(plans.length,2);
+ assert.equal(plans[0].partialOwner,undefined);
+ assert.equal(plans[1].partialOwner,true);
+ assert.deepEqual([plans[1].x,plans[1].y,plans[1].w,plans[1].h],[16,16,208,128]);
+ // Simulate two genuinely distinct local OCR rows and native overlapping
+ // text; existing source/geometry classification, not crop count, admits.
+ const result=imageTextCandidates([...initial,row('EXHAUST VALVE',45,70,150,84),row('PDF HEADER',30,100,120,118)],settings);
+ assert.deepEqual(result.labels.map(x=>x.text),['CHAMBER','EXHAUST VALVE']);
+ assert.equal(result.rejected.textLayer,1);
+});
+
+test('partial-owner recognition cannot overwrite an earlier label or exhaust old crop slots',async()=>{
+ const {distinctPartialOwnerRows}=await import('../src/ocr-coverage.mjs');
+ const owner={x:20,y:20,w:200,h:120},labels=[{rect:{x:40,y:30,w:60,h:14}}];
+ assert.deepEqual(distinctPartialOwnerRows([row('CONFLICT',39,30,100,44),row('NEW LABEL',50,80,110,95),row('FOREIGN',219,80,240,95)],labels,owner),
+ {rows:[row('NEW LABEL',50,80,110,95)],held:2});
+ assert.equal(planImageCrops([owner,{...owner}],labels,400,200).length,0);
+ const others=Array.from({length:12},(_,i)=>({x:250+(i%4)*100,y:20+Math.floor(i/4)*100,w:60,h:60}));
+ const full=planImageCrops([owner,...others],labels,800,400);
+ assert.equal(full.length,12);assert.ok(full.every(p=>!p.partialOwner));
+ assert.equal(planImageCrops([owner],[{rect:{x:25,y:25,w:190,h:110}}],400,200).length,0);
+});
+
+test('a partially observed owner never accepts mutually overlapping new crop rows',async()=>{
+ const {distinctPartialOwnerRows}=await import('../src/ocr-coverage.mjs');
+ const owner={x:20,y:20,w:200,h:120},labels=[{rect:{x:40,y:30,w:60,h:14}}];
+ const ambiguous=[row('EXHAUST VALVE',40,65,115,78),row('INLET VALVE',45,66,100,79),row('INLET VALVE',45,66,100,79)];
+ const distinct=[row('CHAMBER WALL',40,90,100,104),row('COIL',130,90,160,104)];
+ assert.deepEqual(distinctPartialOwnerRows([...ambiguous,...distinct],labels,owner),{rows:distinct,held:3});
+ assert.deepEqual(distinctPartialOwnerRows([...distinct,...ambiguous].reverse(),labels,owner),{rows:distinct.slice().reverse(),held:3});
+});
+
+test('partial-owner overlap analysis refuses an oversized unexamined crop',async()=>{
+ const {distinctPartialOwnerRows}=await import('../src/ocr-coverage.mjs');
+ const rows=Array.from({length:1501},()=>row('TEXT',40,65,115,78));
+ assert.deepEqual(distinctPartialOwnerRows(rows,[],{x:20,y:20,w:200,h:120}),{rows:[],held:1501});
 });

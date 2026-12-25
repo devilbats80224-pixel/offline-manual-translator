@@ -1567,6 +1567,11 @@ jobs:
       - name: Actual authenticated full SOP includes local image reading before Save
         if: matrix.lane == 'sop'
         run: node test/sop-full-image-scheduling-browser.mjs
+      - name: Actual local OCR partial-owner recovery, Preview and independent Save
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          LANE: ${{ matrix.lane }}
+        run: node test/partial-owner-ocr-packaged-browser.mjs "$LANE"
       - name: Actual ordinary or authenticated SOP body, Save and reopen
         if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:

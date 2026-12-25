@@ -1,0 +1,220 @@
+// Actual offline embedded OCR and changed-path gate; no OCR response injection.
+// The generated source is wholly synthetic. A real first-pass miss followed by
+// a real owner crop recovery is mandatory; an unsuitable fixture fails closed.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {chromium} from '@playwright/test';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+import {imageTextCandidates,planImageCrops,projectOcrRows} from '../src/ocr-coverage.mjs';
+import {rasterBounds} from '../src/pdf-image-bounds.mjs';
+import {independentPublisherRaster} from './publisher-poppler-raster.mjs';
+import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
+
+const mode=process.argv[2];assert.ok(['ordinary','sop'].includes(mode));
+const H=x=>createHash('sha256').update(x).digest('hex'),html=await readFile('dist/維修手冊_離線翻譯.html'),packageSHA=H(html);
+assert.ok((await readFile('dist/SHA256SUMS','utf8')).split('\n').includes(packageSHA+'  維修手冊_離線翻譯.html'));
+const sop=Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true}));
+const server=createServer((q,r)=>{
+ if(q.method!=='GET')return r.writeHead(405).end();
+ const bytes=q.url==='/'?html:q.url==='/sop-browser/'?Buffer.from('<!doctype html><html><body></body></html>'):q.url==='/offline-manual-translator/sop-full.html'?sop:null;
+ return bytes?r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(bytes):r.writeHead(404).end();
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
+const specs=[
+ {x:70,y:630,w:160,h:110,A:'DEGAS HEATER',B:'FOCUS',bsize:17},
+ {x:320,y:630,w:136,h:100,A:'CHAMBER',B:'WAFER',bsize:22},
+ {x:610,y:630,w:100,h:80,A:null,B:null,bsize:0}
+];
+const count=(lines,text)=>lines.filter(x=>x.trim().toUpperCase()===text).length;
+const open=bytes=>getDocument({data:Uint8Array.from(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
+let browser,context,sourceTask,targetTask,stage='launch',outward=0;
+const receipt={mode,packageSHA,acceptance:false};
+try{
+ browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--disable-background-networking','--disable-component-update']});
+ context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
+ await context.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());return q.method()==='GET'&&q.isNavigationRequest()&&u.origin===base&&['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(u.pathname)?r.continue():(outward++,r.abort());});
+ await context.routeWebSocket('**/*',async s=>{outward++;await s.close();});
+ const page=await context.newPage();await page.goto(base+'/sop-browser/');
+ const bitmaps=await page.evaluate(specs=>specs.map(s=>{
+  const c=document.createElement('canvas');c.width=720;c.height=Math.floor(720*s.h/s.w);const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';g.font='64px sans-serif';const glyphs=[];
+  const text=(value,x,y,size)=>{g.font=size+'px sans-serif';const m=g.measureText(value);g.fillText(value,x,y);glyphs.push({text:value,box:[x-m.actualBoundingBoxLeft,y-m.actualBoundingBoxAscent,x+m.actualBoundingBoxRight,y+m.actualBoundingBoxDescent]});};
+  if(s.A){text(s.A,36,105,64);text(s.B,430,c.height-68,s.bsize);}
+  g.fillStyle='#0055aa';g.fillRect(35,c.height-38,24,20); // immutable protected artwork
+  return {w:c.width,h:c.height,glyphs,b64:c.toDataURL('image/png').split(',')[1]};
+ }),specs);
+ const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),p=doc.addPage([1000,1000]);
+ p.drawText('123456789',{x:70,y:900,size:16,font});
+ for(const [i,s] of specs.entries())p.drawImage(await doc.embedPng(Buffer.from(bitmaps[i].b64,'base64')),{x:s.x,y:s.y,width:s.w,height:s.h});
+ const input=Buffer.from(await doc.save());receipt.sourceSHA=H(input);
+ sourceTask=open(input);const sourcePdf=await sourceTask.promise,src=await sourcePdf.getPage(1),v=src.getViewport({scale:2.2}),previewView=src.getViewport({scale:1.2});
+ assert.equal(sourcePdf.numPages,1);
+ const sourceRaster=rasterBounds(await src.getOperatorList(),OPS);assert.deepEqual(sourceRaster,specs.map(s=>[s.x,s.y,s.x+s.w,s.y+s.h]));
+ const vp=([l,b,r,t])=>{const a=v.convertToViewportPoint(l,b),z=v.convertToViewportPoint(r,t);return {x:Math.min(a[0],z[0]),y:Math.min(a[1],z[1]),w:Math.abs(a[0]-z[0]),h:Math.abs(a[1]-z[1])};};
+ const native=(await src.getTextContent()).items.filter(x=>x.str?.trim());assert.deepEqual(native.map(x=>x.str),['123456789']);
+ const sourceBoxes=specs.flatMap((s,i)=>bitmaps[i].glyphs.map(g=>{const [l,t,r,b]=g.box;return {i,text:g.text,box:[s.x+l/bitmaps[i].w*s.w-2,s.y+(1-b/bitmaps[i].h)*s.h-2,s.x+r/bitmaps[i].w*s.w+2,s.y+(1-t/bitmaps[i].h)*s.h+2]};}));
+ const regions=sourceRaster.map(vp),textRegions=native.map(x=>vp([x.transform[4],x.transform[5],x.transform[4]+x.width,x.transform[5]+x.height]));
+ // Observe returned recognizer rows without altering them, capture source
+ // raster dimensions and hash for independent trace (synthetic data only).
+ const install=async view=>{
+  await view.waitForFunction(()=>typeof globalThis.Tesseract?.createWorker==='function',null,{timeout:90000});
+  await view.evaluate(()=>{
+   const t=globalThis.Tesseract,create=t.createWorker,receipts=[];window.fixtureRealOcr=receipts;
+   let original=null;
+   const sha=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+   window.fixtureCropHash=async q=>{
+    if(!original)return null;
+    const c=document.createElement('canvas');c.width=Math.ceil(q.w*q.zoom);c.height=Math.ceil(q.h*q.zoom);
+    try{const g=c.getContext('2d');g.drawImage(original,q.x,q.y,q.w,q.h,0,0,q.w*q.zoom,q.h*q.zoom);return await sha(g.getImageData(0,0,c.width,c.height).data);}
+    finally{c.width=c.height=0;}
+   };
+   window.fixtureReleaseOriginal=()=>{if(original){original.width=original.height=0;original=null;}};
+   t.createWorker=async function(...args){
+    const worker=await create.apply(this,args),recognize=worker.recognize;
+    worker.recognize=async function(canvas,...other){
+     const dim=[canvas.width,canvas.height],image=canvas.getContext('2d').getImageData(0,0,...dim);
+     if(!original){original=document.createElement('canvas');[original.width,original.height]=dim;original.getContext('2d').putImageData(image,0,0);}
+     const hash=await sha(image.data);
+     const result=await recognize.call(this,canvas,...other);
+     const rows=(result.data.blocks??[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
+     receipts.push({dim,hash,rows:rows.map(q=>({text:q.text,confidence:q.confidence,bbox:q.bbox,words:q.words?.map(w=>({text:w.text,confidence:w.confidence,bbox:w.bbox}))}))});
+     return result;
+    };
+    return worker;
+   };
+  });
+ };
+ const disable=async view=>{for(const id of ['#public-auto','#public-sentence-enable','#page-step'])await view.locator(id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});};
+ let view=page;
+ stage='open-actual-package';
+ if(mode==='ordinary'){
+  await page.goto(base+'/',{waitUntil:'load',timeout:120000});await install(page);await disable(page);await page.locator('#file').setInputFiles({name:'synthetic-partially-read-owner.pdf',mimeType:'application/pdf',buffer:input});
+ }else{
+  await page.evaluate(bytes=>{
+   window.fixtureTerminal=null;let sent=false;const frame=document.createElement('iframe');frame.src='/offline-manual-translator/sop-full.html';frame.style.cssText='width:100%;height:900px';
+   addEventListener('message',e=>{if(sent||e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='sop:full-ready:v1'||!(/^[a-f0-9]{32}$/.test(e.data.nonce)))return;sent=true;
+    const channel=new MessageChannel(),id='0123456789abcdef0123456789abcdef';window.fixturePort=channel.port1;
+    channel.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.fixtureTerminal=data.type;};channel.port1.start();
+    frame.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:e.data.nonce,page:1,file:new File([new Uint8Array(bytes)],'synthetic-partially-read-owner.pdf',{type:'application/pdf'})},location.origin,[channel.port2]);});document.body.append(frame);
+  },[...input]);
+  await page.waitForFunction(()=>window.fixtureTerminal!==null,null,{timeout:120000});assert.equal(await page.evaluate(()=>window.fixtureTerminal),'sop:full-accepted:v1');
+  view=page.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(view);await install(view);await disable(view);await view.locator('#go').click({timeout:15000});
+ }
+ stage='actual-embedded-ocr';
+ await view.waitForFunction(()=>document.querySelectorAll('#ocr-results > section').length===1&&document.getElementById('save')?.disabled===false,null,{timeout:180000});
+ const trace=await view.evaluate(()=>window.fixtureRealOcr);
+ assert.ok(trace.length>=2&&trace.every(q=>/^[a-f0-9]{64}$/.test(q.hash)));
+ const first=trace[0];assert.deepEqual(first.dim,[2200,2200]);
+ const settings={imageRegions:regions,textRegions},initial=imageTextCandidates(first.rows,settings);
+ const plans=planImageCrops(regions,initial.labels,2200,2200);
+ const blank=plans.find(q=>!q.partialOwner&&q.x<=regions[2].x&&q.x+q.w>=regions[2].x+regions[2].w);
+ assert.ok(blank,'prior uncovered owner must remain scheduled');
+ const exactCall=async q=>{
+  const expected=await view.evaluate(plan=>window.fixtureCropHash(plan),q);assert.match(expected,/^[a-f0-9]{64}$/u);
+  return trace.slice(1).filter(r=>r.dim[0]===Math.ceil(q.w*q.zoom)&&r.dim[1]===Math.ceil(q.h*q.zoom)&&r.hash===expected);
+ };
+ assert.equal((await exactCall(blank)).length,1,'actual prior uncovered crop exact original pixels');
+ const source=await view.locator('#ocr-results > section pre[data-side=source]').textContent(),target=await view.locator('#ocr-results > section pre[data-side=translation]').textContent();
+ const lines=source.split('\n'),targets=target.split('\n');
+ assert.equal(lines.length,targets.length);
+ assert.equal(count(lines,'123456789'),0,'native-only text must not duplicate as OCR');
+ const recovered=[];
+ const ownedReading=(label,i,text)=>{
+  const source=sourceBoxes.find(q=>q.i===i&&q.text===text);if(!source||!label?.rect)return false;
+  const r=label.rect,box=vp(source.box);
+  return r.x>=box.x&&r.y>=box.y&&r.x+r.w<=box.x+box.w&&r.y+r.h<=box.y+box.h;
+ };
+ for(const [i,s] of specs.entries())if(s.A){
+  const plan=plans.find(q=>q.partialOwner&&q.ownerBounds.x===regions[i].x&&q.ownerBounds.y===regions[i].y);
+  if(!plan||count(initial.labels.map(x=>x.text),s.A)!==1||!ownedReading(initial.labels.find(x=>x.text.trim().toUpperCase()===s.A),i,s.A)||count(initial.labels.map(x=>x.text),s.B)!==0)continue;
+  const calls=await exactCall(plan);assert.equal(calls.length,1,'actual partial-owner crop');
+  assert.ok(calls[0].hash!==first.hash);
+  const recognized=imageTextCandidates(projectOcrRows(calls[0].rows,plan),settings);
+  if(count(recognized.labels.map(x=>x.text),s.B)!==1||!ownedReading(recognized.labels.find(x=>x.text.trim().toUpperCase()===s.B),i,s.B))continue;
+  assert.equal(count(lines,s.A),1);assert.equal(count(lines,s.B),1);
+  const text=targets[lines.findIndex(x=>x.trim().toUpperCase()===s.B)];
+  assert.ok(text.trim()===(s.B==='FOCUS'?'對焦':'晶圓')||text.trim()===s.B,'exact reviewed structural label or retained source only');
+  recovered.push({i,source:s.B,translated:/\p{Script=Han}/u.test(text),cropHash:calls[0].hash});
+ }
+ await view.evaluate(()=>window.fixtureReleaseOriginal());
+ receipt.trace={calls:trace.length,wholeHash:first.hash,crops:plans.length,actualRecovered:recovered.length,oldSingleLabelSkipWouldExclude:recovered.length};
+ // No favorable assumption about OCR performance: if the generated source
+ // does not exercise this real distinction, fail and retain the gate.
+ assert.ok(recovered.length>=1,'fixture does not prove a real first-pass miss recovered by partial-owner crop');
+ const work=await view.locator('#progress').evaluate(e=>JSON.parse(e.dataset.ocrWork??'null'));
+ assert.ok(work&&work.wholeImage===1&&work.imageCrop>=2&&work.imageCrop<=12&&work.suspectCrop<=4&&work.other===0&&work.completed===trace.length);
+ receipt.work=work;
+ stage='actual-preview';
+ if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
+ await view.waitForFunction(()=>{const d=document.getElementById('pdf-compare-stage')?.dataset;return d?.page==='1'&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true';},null,{timeout:90000});
+ const dims=await view.evaluate(()=>{const c=document.getElementById('pdf-compare-before');return {width:c.width,height:c.height};});
+
+ const protectedBoxes=specs.map(s=>[s.x,s.y,s.x+s.w*.16,s.y+s.h*.10]).concat([[68,895,170,920]]);
+ const boxes=[...sourceBoxes.map(x=>x.box),...protectedBoxes].map(b=>exactPreviewPdfPixels(b,previewView,dims.width,dims.height));assert.ok(boxes.every(Boolean));
+ const preview=await view.evaluate(previewRasterChanges,{boxes,...dims,page:1,compactStart:boxes.length});assert.equal(preview.length,boxes.length);assert.ok(preview.slice(sourceBoxes.length).every(x=>x.exactChanged===0));
+ stage='actual-save-reopen';
+ const [download]=await Promise.all([page.waitForEvent('download',{timeout:90000}),view.locator('#save').click({timeout:15000})]);let output;
+ try{output=await readFile(await download.path());}finally{await download.delete();}
+ targetTask=open(output);const saved=await targetTask.promise;assert.equal(saved.numPages,1);const pg=await saved.getPage(1);assert.deepEqual(pg.view,src.view);assert.equal(pg.rotate,src.rotate);
+ const savedNative=(await pg.getTextContent()).items.filter(x=>x.str?.trim());assert.equal(count(savedNative.map(x=>x.str),'123456789'),1);
+ const ar=independentPublisherRaster(input,1,{phase:'source'}),br=independentPublisherRaster(output,1,{phase:'saved'});assert.deepEqual([ar.w,ar.h],[br.w,br.h]);assert.deepEqual([ar.w,ar.h],[1000,1000]);
+ const savedChanges=([l,b,r,t])=>{let changed=0,removed=0,added=0;for(let y=Math.floor(1000-t);y<Math.ceil(1000-b);y++)for(let x=Math.floor(l);x<Math.ceil(r);x++){const k=(y*1000+x)*3,a=Math.min(...ar.pix.subarray(k,k+3)),b=Math.min(...br.pix.subarray(k,k+3));if(!ar.pix.subarray(k,k+3).equals(br.pix.subarray(k,k+3)))changed++;if(a<150&&b>210)removed++;if(a>210&&b<150)added++;}return {changed,removed,added};};
+ assert.ok(protectedBoxes.every(b=>savedChanges(b).changed===0));
+ // Compare every pixel of all original image owners outside their exact
+ // generated label ROIs; no background or neighboring owner may change.
+ const outside=await view.evaluate(({owners,masks,width,height})=>{
+  const a=document.getElementById('pdf-compare-before').getContext('2d').getImageData(0,0,width,height).data,b=document.getElementById('pdf-compare-after').getContext('2d').getImageData(0,0,width,height).data;
+  let changed=0,examined=0;
+  for(const [l,t,r,bot] of owners)for(let y=t;y<bot;y++)for(let x=l;x<r;x++){
+   if(masks.some(([L,T,R,B])=>x>=L&&x<R&&y>=T&&y<B))continue;examined++;const k=(y*width+x)*4;
+   if([0,1,2,3].some(j=>a[k+j]!==b[k+j]))changed++;
+  }return {changed,examined};
+ },{owners:sourceRaster.map(b=>exactPreviewPdfPixels(b,previewView,dims.width,dims.height)),masks:boxes.slice(0,sourceBoxes.length),...dims});
+ assert.ok(outside.examined>0);assert.equal(outside.changed,0);
+ let savedOutside=0,savedExamined=0;
+ for(const [l,b,r,t] of sourceRaster)for(let y=Math.floor(1000-t);y<Math.ceil(1000-b);y++)for(let x=Math.floor(l);x<Math.ceil(r);x++){
+  if(sourceBoxes.some(({box:[L,B,R,T]})=>x>=Math.floor(L)&&x<Math.ceil(R)&&y>=Math.floor(1000-T)&&y<Math.ceil(1000-B)))continue;
+  savedExamined++;const k=(y*1000+x)*3;if(!ar.pix.subarray(k,k+3).equals(br.pix.subarray(k,k+3)))savedOutside++;
+ }
+ assert.ok(savedExamined>0);assert.equal(savedOutside,0);receipt.exterior={preview:outside,saved:{changed:savedOutside,examined:savedExamined}};
+ const layout=await view.locator('#layout-summary').textContent(),coverage=await view.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage??'null'));
+ const [reportDownload]=await Promise.all([page.waitForEvent('download',{timeout:30000}),view.locator('#layout-report').click({timeout:15000})]);
+ let layoutReport;
+ try{layoutReport=JSON.parse(await readFile(await reportDownload.path(),'utf8'));}finally{await reportDownload.delete();}
+ assert.ok(Array.isArray(layoutReport));
+ const review=layoutReport.filter(x=>x.page===1&&x.state==='image-ocr-review');assert.equal(review.length,1);
+ assert.ok(coverage&&coverage.semanticAccepted===false&&coverage.visualAccepted===false&&coverage.graphicSourceUnknown>=1);
+ receipt.recovered=recovered.map(r=>{
+  const j=sourceBoxes.findIndex(b=>b.i===r.i&&b.text===r.source);assert.ok(j>=0);
+  const pixels=savedChanges(sourceBoxes[j].box),before=preview[j];
+  // If both original-position views differ, require visible removed and new
+  // ink in both and an exact Chinese reading. Otherwise both retain source
+  // pixels and the actual app must explicitly retain a pending image state.
+  const targetText=targets[lines.findIndex(x=>x.trim().toUpperCase()===r.source)].trim();
+  const exact=layoutReport.filter(x=>x.page===1&&x.source===r.source&&x.translation===targetText&&['ocr-image-text-replaced','image-caption-unplaced'].includes(x.state));
+  const sourceBox=sourceBoxes[j].box;
+  const matchesSource=record=>Array.isArray(record.sourceBox)&&record.sourceBox.length===4&&record.sourceBox.every(Number.isFinite)&&
+   record.sourceBox[0]>=sourceBox[0]&&record.sourceBox[1]>=sourceBox[1]&&record.sourceBox[2]<=sourceBox[2]&&record.sourceBox[3]<=sourceBox[3]&&record.sourceBox[2]>record.sourceBox[0]&&record.sourceBox[3]>record.sourceBox[1];
+  const exactPlaced=exact.length===1&&exact[0].state==='ocr-image-text-replaced'&&matchesSource(exact[0]);
+  const exactHeld=exact.length===1&&exact[0].state==='image-caption-unplaced'&&matchesSource(exact[0]);
+  // An untranslated B with no placement request can still be an exact
+  // held reading only when it is the sole identical OCR source/target,
+  // and the actual image-only receipt's untranslated cardinality is one.
+  // Never use native-body placementHeld or a generic page warning alone.
+  const observedLines=lines.filter(x=>!/^另有 |^圖像或向量來源範圍/u.test(x));
+  const identical=observedLines.filter(x=>{const at=lines.indexOf(x);return x.trim()===targets[at]?.trim();});
+  const soleUntranslated=!r.translated&&targetText===r.source&&identical.length===1&&identical[0].trim()===r.source&&coverage.imageUntranslated===1&&review[0].untranslated===1;
+  const placed=exactPlaced&&r.translated&&before.removed>0&&before.added>0&&pixels.removed>0&&pixels.added>0;
+  const held=(exactHeld||soleUntranslated)&&before.exactChanged===0&&pixels.changed===0&&/尚未確認|未放回|原圖/u.test(layout);
+  assert.ok(placed||held,'partial owner source neither safely placed nor explicitly held');
+  return {owner:r.i,sourceSHA:H(r.source),cropHash:r.cropHash,readingRecovered:true,placement:placed?'pixel-change-observed':'held-original',preview:before,saved:pixels};
+ });
+ assert.equal(outward,0);receipt.outward=outward;receipt.outputSHA=H(output);receipt.affectedPathObserved=true;
+ console.log(JSON.stringify(receipt));
+}catch(error){console.error(JSON.stringify({...receipt,stage,failure:error.name,outward}));throw error;}
+finally{await targetTask?.destroy();await sourceTask?.destroy();await context?.close();await browser?.close();server.closeAllConnections();server.close();}

@@ -350,20 +350,65 @@ const sameAnchor=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.leng
 
 // Bound CPU and memory in the second pass; only images without a usable caption are retried.
 export function planImageCrops(regions,labels,width,height){
- const out=[];
- for(const r of regions.filter(valid).sort((a,b)=>area(b)-area(a))){
-  if(r.w<28||r.h<20||area(r)>width*height*.92||labels.some(x=>overlap(x.rect,r)>=area(x.rect)*.75))continue;
+ const out=[],partial=[];
+ const ordered=regions.filter(valid).sort((a,b)=>area(b)-area(a));
+ const cropFor=r=>{
   const x=Math.max(0,Math.floor(r.x-4)),y=Math.max(0,Math.floor(r.y-4));
   const w=Math.min(width,Math.ceil(r.x+r.w+4))-x,h=Math.min(height,Math.ceil(r.y+r.h+4))-y;
-  if(w<28||h<20)continue;
+  if(w<28||h<20)return null;
   const zoom=Math.min(3,1440/Math.max(w,h));
-  if(zoom<1.18)continue;
-  const item={x,y,w,h,zoom};
-  if(out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89))continue;
-  out.push(item);
+  return zoom<1.18?null:{x,y,w,h,zoom};
+ };
+ const duplicate=item=>out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89);
+ for(const r of ordered){
+  if(r.w<28||r.h<20||area(r)>width*height*.92)continue;
+  const hit=labels.filter(x=>valid(x.rect)&&overlap(x.rect,r)>=area(x.rect)*.75);
+  if(hit.length){
+   // A recognized label covers its own ink, not the surrounding image.
+   // Only prioritize substantial, isolated partially read source regions;
+   // this is a scheduling heuristic, never evidence that other images
+   // are complete or that empty OCR proves absence. Preserve prior scans.
+   if(r.w>=80&&r.h>=60&&r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height&&
+      hit.reduce((n,x)=>n+overlap(x.rect,r),0)<area(r)*.35&&
+      !ordered.some(q=>q!==r&&overlap(q,r)>0))partial.push(r);
+   continue;
+  }
+  const item=cropFor(r);
+  if(item&&!duplicate(item))out.push(item);
   if(out.length===12)break;
  }
+ // At most two spare slots within the existing 12-crop budget. Previously
+ // scheduled unknown regions are never displaced by partially read ones.
+ let added=0;
+ for(const r of partial){
+  if(out.length===12||added===2)break;
+  const item=cropFor(r);
+  if(item&&!duplicate(item)){out.push({...item,partialOwner:true,ownerBounds:{x:r.x,y:r.y,w:r.w,h:r.h}});added++;}
+ }
  return out;
+}
+// New partial-owner scans may discover another line but cannot replace an
+// independently observed initial label or give an overlapping fragment an
+// implied owner. Keep every overlap unresolved for the current source census.
+export function distinctPartialOwnerRows(rows,labels,ownerBounds){
+ // Bound the pairwise check at the same observation limit as the
+ // whole-page fragment planner. An incomplete conflict analysis must
+ // never promote any row in this crop.
+ if(rows.length>1500)return {rows:[],held:rows.length};
+ const boxes=rows.map(row=>rowRect(row?.bbox));
+ const conflicts=new Set();
+ for(let i=0;i<boxes.length;i++)if(valid(boxes[i])){
+  for(let j=0;j<i;j++)if(valid(boxes[j])&&overlap(boxes[i],boxes[j])>0){
+   conflicts.add(i);conflicts.add(j);
+  }
+ }
+ const accepted=[];let held=0;
+ for(const [i,row] of rows.entries()){
+  const r=boxes[i];
+  if(conflicts.has(i)||!valid(r)||!valid(ownerBounds)||!contains(ownerBounds,r)||labels.some(x=>valid(x.rect)&&overlap(x.rect,r)>0)){held++;continue;}
+  accepted.push(row);
+ }
+ return {rows:accepted,held};
 }
 // Even a figure with one recognized line can have more text. Revisit only
 // uncertain lines in that figure, with a small independent, per-page budget.
