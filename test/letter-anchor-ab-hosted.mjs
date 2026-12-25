@@ -29,7 +29,9 @@ assert.equal(engineStamp,expectedEngine);
 assert.equal(H(await exactSource('src/local-model-request-observation.mjs')),'3afbabe79001fe3b65c2f79117f682a490c2a12c80758c35eba11b75518b4280');
 const html=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');assert.equal(H(html),expectedPackage);
 assert.ok(html.includes(Buffer.from('data-translation-worker'))&&html.includes(Buffer.from('onnx/encoder_model_quantized.onnx'))&&html.includes(Buffer.from(expectedEngine)));
-const rows=await loadLetterAnchorSources(process.argv[2]??'fixed-public-fixtures');
+const heldout=process.argv[3]==='heldout'?JSON.parse(await readFile(new URL('./letter-anchor-heldout-pins.json',import.meta.url))):null;
+assert.ok(process.argv[3]===undefined||heldout);
+const rows=await loadLetterAnchorSources(process.argv[2]??'fixed-public-fixtures',heldout),requestCount=heldout?18:10;
 // Match the already-proven hosted replay pattern: bundle the exact source
 // owner in memory and use Playwright's init script. The unchanged package CSP
 // forbids self module imports; never bypass or rewrite it. The actual Worker
@@ -53,7 +55,7 @@ const server=createServer((req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const {chromium}=await import('@playwright/test');let browser,context,outward=0,stage='start';
-const receipt={schema:'letter-anchor-hosted-ab-v1',head:expectedHead,packageSourceSHA,engineStamp,packageSHA:expectedPackage,rows:[],semanticAcceptance:false,placementAcceptance:false,automaticPromotion:false};
+const receipt={schema:'letter-anchor-hosted-ab-v1',head:expectedHead,packageSourceSHA,engineStamp,packageSHA:expectedPackage,cohort:heldout?'heldout9':'initial5',rows:[],semanticAcceptance:false,placementAcceptance:false,automaticPromotion:false};
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  context=await browser.newContext({serviceWorkers:'block'});
@@ -82,7 +84,7 @@ try{
   }
   receipt.rows.push(result);
  }
- assert.equal(receipt.rows.length,5);assert.equal(outward,0);const counts=await view.evaluate(()=>globalThis.__letterWorkerCounts);assert.deepEqual(counts,{owners:1,prepare:1,translate:10});receipt.workerCounts=counts;receipt.requests=10;receipt.status='actual-comparator-complete-no-semantic-approval';
+ assert.equal(receipt.rows.length,requestCount/2);assert.equal(outward,0);const counts=await view.evaluate(()=>globalThis.__letterWorkerCounts);assert.deepEqual(counts,{owners:1,prepare:1,translate:requestCount});receipt.workerCounts=counts;receipt.requests=requestCount;receipt.status='actual-comparator-complete-no-semantic-approval';
  console.log(JSON.stringify(receipt));
 }catch(e){console.log(JSON.stringify({...receipt,stage,status:'held',failure:e?.name==='TimeoutError'?'timeout':'stage-failure',outward}));process.exitCode=1;}
 finally{if(context)await context.close();await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

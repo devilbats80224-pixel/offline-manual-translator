@@ -67,14 +67,17 @@ export function verifyLetterNativeCustody(pin,items,pageGeometry,allLines){
  const spans=allLines.map(line=>allLines.filter(q=>norm(q)===norm(line)).length===1?exactSpan(items,line):null),span=spans[pin.ordinal-1];
  return !!span&&H(JSON.stringify(span))===pin.anchorSHA&&spans.filter(q=>q&&q.start<=span.end&&span.start<=q.end).length===1;
 }
-export async function loadLetterAnchorSources(root){
+export async function loadLetterAnchorSources(root,heldout=null){
+ const original=pins;
+ const selected=heldout??original;
+ if(heldout){assert.equal(heldout.schema,'letter-anchor-ab-heldout-source-v1');assert.equal(heldout.manifestSHA,original.manifestSHA);assert.equal(heldout.sourceReceiptRun,original.sourceReceiptRun);assert.deepEqual(heldout.previousSourceSHAs,original.rows.map(r=>r.sourceSHA));assert.equal(heldout.rows.length,9);assert.equal(new Set(heldout.rows.map(r=>r.sourceSHA)).size,9);assert.ok(heldout.rows.every(r=>!heldout.previousSourceSHAs.includes(r.sourceSHA)));}
  root=await realpath(root);
  const manifest=await readFile(path.join(root,'manifest.json'));assert.equal(H(manifest),pins.manifestSHA);
  const {getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
  const {extractNativePdfPageText}=await import('../src/native-page-text.mjs');
  const registry=JSON.parse(manifest).rows,rows=[];
- assert.equal(pins.rows.length,5);assert.equal(new Set(pins.rows.map(r=>r.document)).size,5);
- for(const r of pins.rows){
+ if(!heldout){assert.equal(original.rows.length,5);assert.equal(new Set(original.rows.map(r=>r.document)).size,5);}
+ for(const r of selected.rows){
   const m=registry.filter(x=>x.id===r.document);assert.equal(m.length,1);assert.equal(m[0].sha256,r.edition);
   assert.match(r.document,/^[a-z0-9-]+$/u);
   const locator=path.join(root,'fixtures',r.document+'.pdf');assert.equal(await realpath(locator),locator);assert.ok((await lstat(locator)).isFile());

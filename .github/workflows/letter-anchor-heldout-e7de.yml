@@ -1,0 +1,112 @@
+name: Diagnostic only - Held-out letter anchor A/B (existing exact package)
+on:
+  push:
+    branches: [test/letter-anchor-heldout-e7de]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  letter-anchor-heldout:
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/letter-anchor-heldout-e7de'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    env:
+      LETTER_ANCHOR_PACKAGE_SHA: 5b2a7263aabbdb53b7a1ae107f1ec5cebb6d005a1f626b94260249adeb5dc8ce
+      LETTER_ANCHOR_PRODUCT_SHA: ${{ github.sha }}
+      LETTER_ANCHOR_PACKAGE_SOURCE_SHA: 3ff534631ccfef82e0e0dff36a51c94fcd037530
+      LETTER_ANCHOR_PACKAGE_SOURCE_DIR: package-source
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact comparator-only branch and parent
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/test/letter-anchor-heldout-e7de
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = e7de9fdb0a5c1d7891f9d3577bc4163127ca2f81
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+          diff -u <(printf '%s\n' .github/workflows/letter-anchor-heldout-e7de.yml test/letter-anchor-ab-hosted.mjs test/letter-anchor-ab-source.mjs test/letter-anchor-heldout-pins.json test/letter-anchor-heldout-workflow.test.mjs | LC_ALL=C sort) <(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)
+      - uses: actions/checkout@v5
+        with:
+          ref: 3ff534631ccfef82e0e0dff36a51c94fcd037530
+          path: package-source
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /package-lock.json
+            /assets.sha256.json
+            /src/engine-wasm-core.mjs
+            /src/engine-worker.mjs
+            /src/engine.mjs
+            /src/packed-resource.mjs
+            /src/local-model-request-observation.mjs
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /manifest.json
+            /fixtures/asml-cornell-job-programming.pdf
+            /fixtures/asml-cornell-stepper-training.pdf
+            /fixtures/foamtec-14.pdf
+      - name: Verify original package source and exact fixture manifest
+        run: |
+          set -euo pipefail
+          test "$(git -C package-source rev-parse HEAD)" = "$LETTER_ANCHOR_PACKAGE_SOURCE_SHA"
+          test "$(sha256sum package-source/src/local-model-request-observation.mjs | cut -d' ' -f1)" = 3afbabe79001fe3b65c2f79117f682a490c2a12c80758c35eba11b75518b4280
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install pinned comparator dependencies
+        run: npm ci --ignore-scripts
+      - name: Comparator source and workflow contract regressions
+        run: node --test test/letter-anchor-ab.test.mjs test/letter-anchor-ab-workflow.test.mjs test/letter-anchor-heldout-workflow.test.mjs
+      - name: Bind exact existing successful producer job and immutable artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=devilbats80224-pixel/offline-manual-translator
+          gh api "repos/$repo/actions/runs/51801377091" --jq 'select(.id == 51801377091 and .head_sha == "3ff534631ccfef82e0e0dff36a51c94fcd037530" and .head_branch == "test/unified-root-diagnostics-d223" and .run_attempt == 1 and .status == "completed" and .conclusion == "failure" and .repository.id == 1492875666 and .head_repository.id == 1492875666) | .id' | grep -qx 51801377091
+          gh api "repos/$repo/actions/jobs/160145159475" --jq 'select(.id == 160145159475 and .run_id == 51801377091 and .head_sha == "3ff534631ccfef82e0e0dff36a51c94fcd037530" and .status == "completed" and .conclusion == "success" and .name == "Diagnostic only - Build pinned HTML once") | .id' | grep -qx 160145159475
+          gh api "repos/$repo/actions/artifacts/17853384902" --jq 'select(.id == 17853384902 and .name == "offline-html" and .size_in_bytes == 94070265 and .digest == "sha256:e4ff9f78c1e9c312c4c92d29b1e0247607b9c268a689f3d29e971120f9ee4eee" and .expired == false and .workflow_run.id == 51801377091 and .workflow_run.head_sha == "3ff534631ccfef82e0e0dff36a51c94fcd037530" and .workflow_run.repository_id == 1492875666 and .workflow_run.head_repository_id == 1492875666) | .id' | grep -qx 17853384902
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: '17853384902'
+          repository: devilbats80224-pixel/offline-manual-translator
+          run-id: '51801377091'
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          path: dist
+      - name: Verify existing exact bundle checksum and full HTML
+        run: |
+          set -euo pipefail
+          test "$(find dist -mindepth 1 -maxdepth 1 -type f | wc -l | tr -d ' ')" = 4
+          test "$(find dist -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = 4
+          test "$(find dist -type l | wc -l | tr -d ' ')" = 0
+          node scripts/verify-dist.mjs
+          test "$(sha256sum 'dist/維修手冊_離線翻譯.html' | cut -d' ' -f1)" = "$LETTER_ANCHOR_PACKAGE_SHA"
+      - name: Prepare pinned Chromium for local embedded model only
+        run: npx playwright install --with-deps chromium
+      - name: Actual eighteen calls - exact nine held-out source owners, old and letter markers
+        id: comparator
+        run: node test/letter-anchor-ab-hosted.mjs fixed-public-fixtures heldout
+      - name: Report first failing diagnostic stage
+        if: failure()
+        env:
+          COMPARATOR_RESULT: ${{ steps.comparator.outcome }}
+        run: |
+          printf 'Expected: exact reusable package, nine disjoint held-out native source inputs and 18 real old/new embedded worker requests with strict QA and no outward traffic. Actual: comparator=%s; use earliest failed step or typed receipt. This diagnostic does not approve production, semantics, or placement.\n' "$COMPARATOR_RESULT" >> "$GITHUB_STEP_SUMMARY"
