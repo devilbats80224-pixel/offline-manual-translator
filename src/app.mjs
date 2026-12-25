@@ -1,3 +1,4 @@
+import {publicRasterHeadingDiagnostic} from './native-raster-heading-diagnostic.mjs';
 import {requestMeta} from './local-model-request-observation.mjs';
 import {prepareContextBatchPage,contextBatchDraft} from './reviewed-pair-app-bridge.mjs';
 import {bundledReviewedPairIndex} from './reviewed-pair-bundled.mjs';
@@ -1596,6 +1597,8 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     if(urlDiagnostic)stage.dataset.urlProof=JSON.stringify(urlDiagnostic);else delete stage.dataset.urlProof;
     const fo13Diagnostic=j.doc.fileDigest===fo13NativeEdition?publicFo13Diagnostic(pdf.layout?.find(r=>r.kind==='native-fo13-boundary'&&r.page===p)):null;
     if(fo13Diagnostic)stage.dataset.fo13Proof=JSON.stringify(fo13Diagnostic);else delete stage.dataset.fo13Proof;
+    const headingDiagnostic=publicRasterHeadingDiagnostic(pdf.layout?.find(r=>r.kind==='native-raster-heading-boundary'&&r.page===p));
+    if(headingDiagnostic)stage.dataset.rasterHeadingProof=JSON.stringify(headingDiagnostic);else delete stage.dataset.rasterHeadingProof;
     const contextualProof=contextualNativeSummary(j,p,pdf);if(contextualProof){stage.dataset.contextualExpected=String(contextualProof.expected);stage.dataset.contextualVerified=String(contextualProof.verified);}else{delete stage.dataset.contextualExpected;delete stage.dataset.contextualVerified;}
     if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     delete stage.dataset.updating;

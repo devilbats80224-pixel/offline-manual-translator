@@ -1,3 +1,4 @@
+import {publicRasterHeadingDiagnostic} from './native-raster-heading-diagnostic.mjs';
 import {verifiedNativeHeading} from './native-contextual-heading.mjs';
 import {noteRenderUnitChange,renderUnitRevision} from './render-unit-revision.mjs';
 import {bindContextualEmphasisRow} from './pdf-contextual-emphasis.mjs';
@@ -809,6 +810,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(!candidates.length&&!typed.length&&fo13Start?.section!==s&&fo13Page4Start?.section!==s)continue;
         const pageTrace=trace?{page:s.p,rotation,typed:typed.length,candidates:candidates.length,matched:0,stage:'source-frame'}:null;if(pageTrace)trace.pages.push(pageTrace);
         let rows=[...typed];const preservedHeadings=new Map();
+        if(pageTrace){pageTrace.headingRawFailed=0;pageTrace.headingSourceBound=0;pageTrace.headingRetained=0;}
         if(candidates.length){const page=await original.getPage(s.p);
         try{
           const raw=await page.getTextContent(),items=raw.items,list=await page.getOperatorList(),viewport=page.getViewport({scale:2}),lines=items.filter(i=>typeof i.str==='string').map(i=>i.str);
@@ -818,12 +820,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             let calls=0;const reading=await renderText(row.original,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},
              {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:lines});
             const failed=Boolean(calls||reading.issue||reading.untranslated||reading.text.replace(/\s/gu,'')!==row.localized.replace(/\s/gu,''));
+            if(failed&&pageTrace)pageTrace.headingRawFailed++;
             const unit=s.units[row.rowIndex],boxRef=unit?.boxes?.[0],revision=renderUnitRevision(unit);
             const currentRow=()=>!signal?.aborted&&initialCurrent()&&sections[s.p-1]===s&&s.units[row.rowIndex]===unit&&unit.orig===row.original&&unit.tr===row.localized&&
              unit.boxes?.length===1&&unit.boxes[0]===boxRef&&['x','y','w','h'].every(k=>boxRef[k]===row.boxes[0][k])&&renderUnitRevision(unit)===revision;
             const bound=failed?headingReproof&&await headingReproof({source:row.original,target:row.localized,box:row.boxes[0],current:currentRow}):
              nativeDisplayFrame({source:row.original,target:row.localized,box:row.boxes[0],items,list,ops:pdfjs.OPS,viewport,rotation});
-            if(bound){rows.push(row);if(failed)preservedHeadings.set(row,{owner:bound.rasterOwner,current:currentRow});}
+            if(bound){rows.push(row);if(failed){preservedHeadings.set(row,{owner:bound.rasterOwner,current:currentRow});if(pageTrace)pageTrace.headingSourceBound++;}}
           }
         }finally{page.cleanup();}}
         if(pageTrace)pageTrace.matched=rows.length;
@@ -855,7 +858,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const priorProof=p4?receipt?.fo13Prior:receipt;
             if(receipt&&isNativeWorkerReceipt(receipt)&&receipt.sourceSha===sourceSha&&priorProof?.sourceSha===sourceSha&&priorProof.pageNumber===5&&priorProof.displayRotation===0&&exactFo13NativeScopes(priorProof.scopes)&&(!p4||receipt.pageNumber===4&&receipt.displayRotation===0&&exactFo13Page4Scopes(receipt.scopes))){
               current=receipt.read();sourceSha=receipt.finalSha;
-              if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=1;}
+              if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=1;if(receipt.fo13RasterAttribution)pageTrace.workerRasterAttribution=receipt.fo13RasterAttribution;}
               proved.push({page:5,fo13TwoLine:true,hostProofScale:scopedWorkerPreviewScale(priorProof.proofs,2,1.8),rows:priorProof.scopes.map(scope=>({unit:fo13Start.unit,scope,translation:fo13Start.row.localized,kind:'fo13-two-line',current:fo13Start.current}))});
               if(p4)proved.push({page:4,fo13PageFour:true,rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
               continue;
@@ -893,6 +896,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(requested.length>192){if(diagnostic)diagnostic.displayRowBudget=(diagnostic.displayRowBudget??0)+requested.length;defer('display-work-unit-budget');continue;}
         const input=mixed?new Uint8Array(documentBuffer.slice(0)):current,sha=mixed?await digest:sourceSha;
         const heading=requested.length===1?preservedHeadings.get(requested[0]):null;
+        if(pageTrace)pageTrace.headingRetained=heading?1:0;
         if(heading&&!heading.current())return null;
         if(input.length>8*1024*1024){defer('display-worker-source-size');continue;}
         if(!initialCurrent())return null;
@@ -969,14 +973,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     if(!telStartCurrent()||!(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())||!urlCurrent())return null;
     const scopedPreview=direct&&artworkControl.nativeScopedPreview===true&&!artwork.stopped();
     const fo13DiagnosticPages=activeEdition===fo13NativeEdition?pdfPreviewSections(sections,previewPage).filter(s=>s.p===4||s.p===5).map(s=>({page:s.p,intent:s.p===4?!!fo13Page4Start:!!fo13Start})):[];
-    const scopedDiagnostic=explicitSave||direct&&urlSection||fo13DiagnosticPages.length?{stage:legacy?'legacy-selected':'layout-admission',approved:0,matched:0,...(urlSection?{url:{page:2,expected:publicTrailingUrlRows(activeEdition).length,intent:urlStart?.rows.length??0,enabled:scopedPreview||explicitSave||!direct,stage:urlStart?'intent-ready':'intent-held'}}:{})}:null;
+    const headingDiagnosticPages=(typeof __LITE__==='undefined'||!__LITE__)?pdfPreviewSections(sections,previewPage).flatMap(s=>{
+      if((s.view.rotation??0)!==0)return [];
+      const raster=imageGeometry.get(s.p)?.raster??[],lines=s.units.map(u=>u.orig);
+      let closed=0,targetMatch=0;
+      for(const u of s.units){if(u.boxes?.length!==1||!hitsRaster(u.boxes,raster,1))continue;const known=verifiedNativeHeading(u.orig,lines);
+       if(typeof known==='string'){closed++;if(typeof u.tr==='string'&&u.tr===known)targetMatch++;}}
+      return closed?[{page:s.p,closed,targetMatch}]:[];
+    }):[];
+    const scopedDiagnostic=explicitSave||direct&&urlSection||fo13DiagnosticPages.length||headingDiagnosticPages.length?{stage:legacy?'legacy-selected':'layout-admission',approved:0,matched:0,...(urlSection?{url:{page:2,expected:publicTrailingUrlRows(activeEdition).length,intent:urlStart?.rows.length??0,enabled:scopedPreview||explicitSave||!direct,stage:urlStart?'intent-ready':'intent-held'}}:{})}:null;
     const scopedPending=legacy??(!fo17Start.length&&(explicitSave||scopedPreview)?await checkedScopedSave(artworkControl.signal,previewPage,scopedDiagnostic):null);
     if(!telStartCurrent()||!(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())||!urlCurrent())return null;
 
-    const rasterHeadingPreview=(typeof __LITE__==='undefined'||!__LITE__)&&direct&&scopedPreview&&pdfPreviewSections(sections,previewPage).some(s=>{
-      const raster=imageGeometry.get(s.p)?.raster??[],lines=s.units.map(u=>u.orig);
-      return (s.view.rotation??0)===0&&s.units.some(u=>u.boxes?.length===1&&hitsRaster(u.boxes,raster,1)&&typeof u.tr==='string'&&verifiedNativeHeading(u.orig,lines)===u.tr);
-    });
+    const rasterHeadingPreview=(typeof __LITE__==='undefined'||!__LITE__)&&direct&&scopedPreview&&headingDiagnosticPages.some(p=>p.targetMatch>0);
     const contextualPreview=direct&&scopedPreview&&(!!fo13Start||!!fo13Page4Start||pdfPreviewSections(sections,previewPage).some(s=>prepareFo17CompactMarkerPlan({edition:activeEdition,section:s,read:readPublicPrimaryBodyReading})||prepareDualBomMarkerPlan({edition:activeEdition,section:s,read:readPublicPrimaryBodyReading})||s.units.some(u=>readReviewedContextualNative(u,{section:s,edition:activeEdition}))));
     if(!telStartCurrent()||!(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current())||!urlCurrent())return null;
     const telEligible=!scopedPending&&(scopedPreview||!direct&&(explicitSave||previewPage!==null));
@@ -1096,10 +1105,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(next.rotate!==originalPage.rotate||nextView.transform.some((v,i)=>v!==canvasViewport.transform[i]))return rejected;
               await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
               await next.render({canvas:after,viewport:nextView,background:'white'}).promise;
+              const headingHost=displayPage?.preservedRasterHeading===true;
               const fo13Trace=fo13Page?scopedDiagnostic?.displayTrace:null,fo13PageTrace=fo13Trace?.pages.find(p=>p.page===s.p);
-              const hostReason=(stage,detail)=>{if(fo13Trace)fo13Trace.host={page:s.p,stage};if(fo13PageTrace&&detail)fo13PageTrace.hostDefaultExterior=detail;};
+              const hostReason=(stage,detail)=>{if(headingHost&&scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage};if(fo13Trace)fo13Trace.host={page:s.p,stage};if(fo13PageTrace&&detail)fo13PageTrace.hostDefaultExterior=detail;};
               const nativeScopes=canvasNativeRows.map(r=>r.scope);
-              scopedDirect=scopedDirectCanvasWitness(before,after,nativeScopes,canvasViewport,fo13Page?hostReason:undefined);
+              scopedDirect=scopedDirectCanvasWitness(before,after,nativeScopes,canvasViewport,fo13Page||headingHost?hostReason:undefined);
               // Only a branded exact two-line native receipt supplies this
               // alternate proof scale. No larger mask or color tolerance.
               // Re-render both actual visible canvases, never adopt an
@@ -1118,7 +1128,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 await next.render({canvas:after,viewport:matchedNext,background:'white'}).promise;
                 if(!current())return staleProcedure;
                 scopedDirect=scopedDirectCanvasWitness(before,after,nativeScopes,matched,(stage,detail)=>{
-                  if(fo13Trace)fo13Trace.host={page:s.p,stage};if(fo13PageTrace&&detail)fo13PageTrace.hostMatchedExterior=detail;
+                  if(fo13Trace)fo13Trace.host={page:s.p,stage};if(fo13PageTrace&&detail){if(stage==='protected-crop-held')fo13PageTrace.hostMatchedProtected=detail.protectedChanged;else fo13PageTrace.hostMatchedExterior=detail;}
                 },fo13PageRasters);
                 if(!current())return staleProcedure;
                 if(scopedDirect){canvasViewport=matched;if(fo13PageTrace)fo13PageTrace.hostPreviewScale=scale;}
@@ -1147,8 +1157,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 if(scopedDirect&&scopedDiagnostic?.url)scopedDiagnostic.url.host='direct-tiles-composed';
                }finally{a.width=a.height=b.width=b.height=1;}
               }
-              if(!scopedDirect){if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='direct-witness-held';if(fo13Page&&scopedDiagnostic?.displayTrace&&!scopedDiagnostic.displayTrace.host)scopedDiagnostic.displayTrace.host={page:s.p,stage:'direct-witness-held'};return rejected;}
-              if(fo13Page&&scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'direct-witness-proved'};
+              if(!scopedDirect){if(headingHost&&scopedDiagnostic?.displayTrace&&!scopedDiagnostic.displayTrace.host)scopedDiagnostic.displayTrace.host={page:s.p,stage:'direct-witness-held'};if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='direct-witness-held';if(fo13Page&&scopedDiagnostic?.displayTrace&&!scopedDiagnostic.displayTrace.host)scopedDiagnostic.displayTrace.host={page:s.p,stage:'direct-witness-held'};return rejected;}
+              if((fo13Page||headingHost)&&scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'direct-witness-proved'};
               if(compositePage){telProtectedPixels=protectTelCompositeCanvas(after,canvasViewport);if(!telProtectedPixels)return rejected;}
               if(fo13Page)for(const scope of fo13PageRasters){const check=protectPublicTrailingUrlCanvas(after,canvasViewport,scope);if(!check){if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'protected-crop-held'};return rejected;}urlProtectedPixels.push(check);}
               for(const r of displayRows.filter(r=>r.kind==='trailing-url-prefix'||r.kind==='trailing-url-companion')){const check=protectPublicTrailingUrlCanvas(after,canvasViewport,r.protectedScope??r.scope);if(!check){if(scopedDiagnostic?.url)scopedDiagnostic.url.host='protected-crop-held';return rejected;}urlProtectedPixels.push(check);}
@@ -3001,7 +3011,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           direct&&!dualBomProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport)))return rejected;
         if(displayRows.some(r=>r.kind==='fo17-compact')&&(stampedRegions.some(box=>overlapsNativeReview(box,fo17CompactProtectedBand()))||direct&&!fo17CompactProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport)))return rejected;
         if(direct&&displayRows.length){
-         if(!scopedDirect?.check()||compositePage&&!telProtectedPixels?.()||urlProtectedPixels.some(check=>!check())){if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='post-stamp-witness-held';if(fo13Page&&scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'post-stamp-witness-held'};return rejected;}
+         if(!scopedDirect?.check()||compositePage&&!telProtectedPixels?.()||urlProtectedPixels.some(check=>!check())){if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='post-stamp-witness-held';if((fo13Page||displayPage?.preservedRasterHeading===true)&&scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'post-stamp-witness-held'};return rejected;}
          if(compositePage||fo13Page){const r=displayRows[0];nativeRegion.placements.push({rowId:s.units.indexOf(r.unit),source:r.unit.orig,translation:r.translation,boxes:scopedDirect.ranges.slice(scoped.length)});}
          else for(const [i,r] of displayRows.entries())nativeRegion.placements.push({rowId:s.units.indexOf(r.unit),source:r.unit.orig,translation:r.translation,...(r.kind==='fo17-compact'?{canonicalTranslation:r.canonicalTranslation,paintedText:r.translation}:{}),boxes:[scopedDirect.ranges[i+scoped.length]]});
         }
@@ -3061,8 +3071,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         layout.push({kind:'native-fo13-boundary',state:'diagnostic',page:f.page,intent:f.intent,direct,enabled:scopedPreview||explicitSave||!direct,
           stage:trace?.stage??'not-dispatched',gate:p?.fo13Gate??'not-dispatched',workerStage:p?.workerStage??'not-dispatched',
           pageStage:p?.stage??'not-dispatched',host:trace?.host?.page===f.page?trace.host.stage:'not-attempted',placed,fallback:!!trace?.fallback,
+          ...(p?.workerRasterAttribution?{workerRasterAttribution:p.workerRasterAttribution}:{}),
           ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
+          ...(p?.hostMatchedProtected?{hostMatchedProtected:p.hostMatchedProtected}:{}),
           ...(p?.hostPreviewScale===1.5&&placed===2&&!trace?.fallback?{hostPreviewScale:1.5}:{})});
+      }
+      if(scopedDiagnostic)for(const f of headingDiagnosticPages){
+        const trace=scopedDiagnostic.displayTrace,p=trace?.pages.find(x=>x.page===f.page);
+        const placed=review?.displayPages?.find(x=>x.page===f.page)?.rows.filter(r=>r.preservedRasterHeading===true).length??0;
+        const observation=publicRasterHeadingDiagnostic({...f,direct,enabled:scopedPreview||explicitSave||!direct,
+          candidates:p?.candidates??0,matched:p?.matched??0,rawFailed:p?.headingRawFailed??0,sourceBound:p?.headingSourceBound??0,retained:p?.headingRetained??0,
+          placed,pageStage:p?.stage??'not-dispatched',workerStage:p?.workerStage??'not-dispatched',host:trace?.host?.page===f.page?trace.host.stage:'not-attempted',fallback:!!trace?.fallback});
+        if(observation)layout.push({kind:'native-raster-heading-boundary',state:'diagnostic',...observation});
       }
       if(scopedDiagnostic?.displayTrace)layout.push({kind:'native-display-boundary',state:'diagnostic',...scopedDiagnostic.displayTrace});
       if(scopedDiagnostic)layout.push({kind:'native-scoped-boundary',state:'diagnostic',

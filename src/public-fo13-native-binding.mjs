@@ -156,6 +156,31 @@ const fo13PixelRefusalStages=new Set(['fo13-other-page-graph-held',
 export function isFo13PixelRefusalStage(stage){return typeof stage==='string'&&fo13PixelRefusalStages.has(stage);}
 const fo13DiagnosticWorkerStages=new Set(['not-dispatched','request-admission','worker-request','worker-reply-admission','worker-timeout','typed-reading','source-page','source-layout-bind','source-omission','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof','omission-source-seal','omission-native-transcript','omission-native-transcript-unavailable','omission-source-resource','omission-source-resource-scope','omission-raw-slot-budget','omission-numeric-omission','omission-source-glyph-group','omission-raw-slot-probe','omission-native-omission-proved']);
 const fo13DiagnosticHostStages=new Set(['not-attempted','direct-witness-held','direct-witness-shape','direct-witness-geometry','direct-witness-foreign-exterior','direct-witness-row-ink','direct-witness-readback','direct-witness-proved','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception','native-readback','pixel-proof','independent-reopen']);
+// Bounded exact two-scale typed telemetry, no pixels, crop coordinates,
+// source strings or admission authority. Missing/malformed remains unknown.
+const projectedFo13RasterArea=(i,scale)=>{
+ const [l,b,r,t]=fo13RasterBounds[i];
+ return (Math.ceil(r*scale)-Math.floor(l*scale))*(Math.ceil((792-b)*scale)-Math.floor((792-t)*scale));
+};
+export function readFo13RasterAttribution(value){
+ try{
+  if(!dense(value,2))return null;
+  const result=[];
+  for(let i=0;i<2;i++){
+   const v=own(value,String(i)),rows=own(v,'rasters'),scale=own(v,'scale');
+   if(!keys(v,['scale','rasters'])||scale!==[1,1.5][i]||!dense(rows,7))return null;
+   const rasters=[];
+   for(let j=0;j<7;j++){
+    const r=own(rows,String(j)),fields=['removed','finalDelta','retainedDelta'];
+    if(!keys(r,fields)||!fields.every(k=>Number.isSafeInteger(own(r,k))&&own(r,k)>=0&&own(r,k)<=projectedFo13RasterArea(j,scale))||
+       own(r,'retainedDelta')!==0||own(r,'removed')!==own(r,'finalDelta'))return null;
+    rasters.push(Object.freeze(Object.fromEntries(fields.map(k=>[k,own(r,k)]))));
+   }
+   result.push(Object.freeze({scale,rasters:Object.freeze(rasters)}));
+  }
+  return Object.freeze(result);
+ }catch{return null;}
+}
 export function publicFo13Diagnostic(value){
  try{
   const page=own(value,'page'),intent=own(value,'intent'),direct=own(value,'direct'),enabled=own(value,'enabled'),placed=own(value,'placed'),fallback=own(value,'fallback');
@@ -163,6 +188,12 @@ export function publicFo13Diagnostic(value){
   const pick=(k,set)=>set.has(own(value,k))?own(value,k):'other-held';
   const out={page,intent,direct,enabled,stage:pick('stage',fo13DiagnosticStages),gate:pick('gate',fo13DiagnosticGates),workerStage:isFo13PixelRefusalStage(own(value,'workerStage'))?own(value,'workerStage'):pick('workerStage',fo13DiagnosticWorkerStages),pageStage:pick('pageStage',fo13DiagnosticPageStages),host:pick('host',fo13DiagnosticHostStages),placed,fallback};
   if(page===5&&direct&&out.stage==='worker-verified'){
+   const attribution=readFo13RasterAttribution(own(value,'workerRasterAttribution'));if(attribution)out.workerRasterAttribution=attribution;
+   const protectedChanged=own(value,'hostMatchedProtected');
+   if(out.host==='protected-crop-held'&&dense(protectedChanged,7)){
+    const counts=Array.from({length:7},(_,i)=>own(protectedChanged,String(i)));
+    if(counts.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&n<=projectedFo13RasterArea(i,1.5))&&counts.some(Boolean))out.hostMatchedProtected=counts;
+   }
    for(const k of ['hostDefaultExterior','hostMatchedExterior']){
     const d=own(value,k),keys=['gap','near','distant'];
     if(d&&Object.getPrototypeOf(d)===Object.prototype&&Reflect.ownKeys(d).length===3&&keys.every(j=>Number.isSafeInteger(own(d,j))&&own(d,j)>=0)&&keys.reduce((n,j)=>n+own(d,j),0)>0&&keys.reduce((n,j)=>n+own(d,j),0)<=2_000_000)out[k]=Object.fromEntries(keys.map(j=>[j,own(d,j)]));

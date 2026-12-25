@@ -1,6 +1,6 @@
 import {openAdvanced} from './open-advanced.mjs';
 // Test-only bounded source-row paint witnesses. No app or owner authority.
-export function mitBandPixelProof({before,after,width,height,channels,band,masks},documentLike=globalThis.document){
+export function mitBandPixelProof({before,after,width,height,channels,band,masks,physicalMasks},documentLike=globalThis.document){
  if(!before&&!after){
   const a=documentLike.getElementById('pdf-compare-before'),b=documentLike.getElementById('pdf-compare-after'),ds=documentLike.getElementById('pdf-compare-stage')?.dataset;
   if(a?.width!==width||b?.width!==width||a.height!==height||b.height!==height||ds?.page!=='1'||ds.ready!=='true'||ds.imagesReady!=='true'||ds.updating==='true'||documentLike.getElementById('pdf-compare-page')?.value!=='1')return null;
@@ -9,6 +9,12 @@ export function mitBandPixelProof({before,after,width,height,channels,band,masks
  const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>15_000_000||![3,4].includes(channels)||before?.length!==width*height*channels||after?.length!==before.length||!valid(band)||!Array.isArray(masks)||masks.length!==2||!masks.every(r=>valid(r)&&r[0]>=band[0]&&r[1]>=band[1]&&r[2]<=band[2]&&r[3]<=band[3]))return null;
  let protectedPixels=0,protectedChanged=0,sharedSeamPixels=0,sharedSeamChanged=0;
+ // Optional exact floating raster-space bounds. Keep the original integer
+ // protection rule unchanged: sampled two-owner pixels remain protected.
+ const exact=Array.isArray(physicalMasks)&&physicalMasks.length===2&&!physicalMasks.some((r,i)=>!Array.isArray(r)||r.length!==4||!r.every(Number.isFinite)||r[0]>=r[2]||r[1]>=r[3]||r.some((v,j)=>(j<2?Math.floor(v):Math.ceil(v))!==masks[i][j]));
+ const seam=exact?{changedByCoverage:{both:0,one:0,neither:0},color:{darkToLight:0,lightToDark:0,other:0},samples:[],truncated:false}:null;
+ const rgb=(a,x,y)=>x>=0&&y>=0&&x<width&&y<height?Array.from(a.subarray((y*width+x)*channels,(y*width+x)*channels+3)):null;
+ const coverage=(m,x,y)=>Math.max(0,Math.min(m[2],x+1)-Math.max(m[0],x))*Math.max(0,Math.min(m[3],y+1)-Math.max(m[1],y));
  const rows=masks.map(()=>({changed:0,removed:0,added:0}));
  for(let y=band[1];y<band[3];y++)for(let x=band[0];x<band[2];x++){
   const p=(y*width+x)*channels,owners=masks.flatMap(([l,t,r,b],i)=>x>=l&&x<r&&y>=t&&y<b?[i]:[]);
@@ -16,12 +22,38 @@ export function mitBandPixelProof({before,after,width,height,channels,band,masks
   // The original PDF-space masks are disjoint. Rounded shared raster seam
   // pixels have no unique owner, so any change there is a failure, not an
   // extra allowance or a pixel counted twice.
-  if(owners.length!==1){protectedPixels++;if(changed)protectedChanged++;if(owners.length===2){sharedSeamPixels++;if(changed)sharedSeamChanged++;}continue;}
+  if(owners.length!==1){protectedPixels++;if(changed)protectedChanged++;if(owners.length===2){sharedSeamPixels++;if(changed){sharedSeamChanged++;
+   if(seam){
+    const area=physicalMasks.map(m=>coverage(m,x,y)),n=area.filter(v=>v>0).length;
+    seam.changedByCoverage[n===2?'both':n===1?'one':'neither']++;
+    const old=rgb(before,x,y),now=rgb(after,x,y),a=Math.min(...old),b=Math.min(...now);
+    seam.color[a<150&&b>210?'darkToLight':a>210&&b<150?'lightToDark':'other']++;
+    if(seam.samples.length<32)seam.samples.push({x,y,coverage:area,before:old,after:now,above:[rgb(before,x,y-1),rgb(after,x,y-1)],below:[rgb(before,x,y+1),rgb(after,x,y+1)]});else seam.truncated=true;
+   }
+  }}continue;}
   if(!changed)continue;const out=rows[owners[0]];out.changed++;
   const old=Math.min(before[p],before[p+1],before[p+2]),now=Math.min(after[p],after[p+1],after[p+2]);
   if(old<150&&now>210)out.removed++;if(old>210&&now<150)out.added++;
  }
- return {rows,protectedPixels,protectedChanged,sharedSeamPixels,sharedSeamChanged};
+ return {rows,protectedPixels,protectedChanged,sharedSeamPixels,sharedSeamChanged,...(seam?{seam}:physicalMasks!==undefined?{seam:null}:{})};
+}
+// Each complete independent observation may fail at raster, geometry, proof
+// or assertion. Preserve its first thrown identity and diagnostic, even if a
+// later resolution fails before producing pixels. No retries or acceptance.
+export async function collectMitSavedProofs({observe,requireProof,record,readFailure}){
+ let first=null;
+ for(const dpi of [144,216]){
+  let proof,observed=false;
+  try{
+   proof=await observe(dpi);observed=true;
+   record({dpi,...proof});
+   requireProof(proof,dpi);
+  }catch(error){
+   first??={error,proof:readFailure()};
+   if(!observed)record({dpi,state:'observation-held'});
+  }
+ }
+ return first;
 }
 // Only the exact target role tokens, on the actual measured source tiles.
 // A trace is not a paint receipt: actual Preview/Save protected pixels must

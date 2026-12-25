@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {publicFo13Diagnostic} from '../src/public-fo13-native-binding.mjs';
+import {publicFo13Diagnostic,readFo13RasterAttribution} from '../src/public-fo13-native-binding.mjs';
 import {scopedDirectCanvasWitness} from '../src/pdf-native-scoped-layout.mjs';
 
 test('Fo13 native diagnostic preserves useful enum and no raw fields or invalid counts',()=>{
@@ -67,7 +67,7 @@ test('scoped host exception remains attributed before proof and replaces earlier
 });
 
 import {isFo13PixelRefusalStage,fo13NativeScopes,fo13RasterBounds,fo13ProtectedOverlap,fo13Page4Scope,fo13Page4RasterBounds} from '../src/public-fo13-native-binding.mjs';
-import {roundedFo13InkExclusions,proveFo13PixelScale} from '../src/pdf-native-display-replacement.mjs';
+import {roundedFo13InkExclusions,proveFo13PixelScale,protectedRasterTransitionCounts} from '../src/pdf-native-display-replacement.mjs';
 const viewport=k=>({scale:k,rotation:0,viewBox:[0,0,612,792],transform:[k,0,0,-k,0,792*k],width:612*k,height:792*k});
 const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
 test('real p5 rounded raster footprint excludes antialiasing boundary missed by continuous source rectangle without growing either source scope',()=>{
@@ -129,7 +129,7 @@ test('exact Fo13 preview raster phase rejects a gap at default scale; independen
  assert.deepEqual(reasons.pop(),{stage:'direct-witness-foreign-exterior',detail:{gap:0,near:0,distant:1}});
  next.after.pixels[0]=255;next.put(176,476);
  assert.equal(scopedDirectCanvasWitness(next.before,next.after,fo13NativeScopes,next.view,report,fo13RasterBounds),null);
- assert.equal(reasons.pop().stage,'protected-crop-held');assert.equal(witness.check(),false);
+ assert.deepEqual(reasons.pop(),{stage:'protected-crop-held',detail:{protectedChanged:[0,0,0,0,0,1,0]}});assert.equal(witness.check(),false);
 });
 test('matched Fo13 viewport indication is closed, exact and only reports actually accepted frame',()=>{
  const row={page:5,intent:true,direct:true,enabled:true,stage:'worker-verified',gate:'worker-ready',workerStage:'pixel-proof',pageStage:'worker-verified',host:'direct-witness-proved',placed:2,fallback:false,hostDefaultExterior:{gap:1,near:0,distant:0},hostPreviewScale:1.5};
@@ -138,7 +138,7 @@ test('matched Fo13 viewport indication is closed, exact and only reports actuall
 });
 test('actual host fallback renders both same live canvases at proven scale before choosing viewport; stale or protected hold never adopts',async()=>{
  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const start=layout.indexOf('const fo13Trace=fo13Page?'),end=layout.indexOf('// The lite package never embeds',start);
+ const start=layout.indexOf('const headingHost=displayPage?.preservedRasterHeading===true;'),end=layout.indexOf('// The lite package never embeds',start);
  assert.ok(start>=0&&end>start);
  const run=new Function('env','scopedDirectCanvasWitness','exactFo13NativeScopes',
   `return (async()=>{let {scopedDiagnostic,fo13Page,s,activeEdition,fo13NativeEdition,displayPage,scoped,displayRows,canvasNativeRows,pendingCurrent,artwork,directCanvases,before,after,canvasViewport,originalPage,next,fo13PageRasters,rejected,staleProcedure}=env;let scopedDirect; ${layout.slice(start,end)} return {canvasViewport,scopedDirect};})();`);
@@ -154,7 +154,7 @@ test('actual host fallback renders both same live canvases at proven scale befor
    assert.equal(a,before);assert.equal(b,after);assert.equal(exactFo13NativeScopes(scopes),true);
    if(v.scale!==1.5){reason('direct-witness-foreign-exterior',{gap:1,near:0,distant:0});return null;}
    assert.equal(protectedScopes,fo13RasterBounds);assert.equal(a.width,918);assert.equal(a.height,1188);assert.equal(b.width,918);assert.equal(b.height,1188);
-   if(mode==='held'){reason('protected-crop-held');return null;}return {check:()=>true};
+   if(mode==='held'){reason('protected-crop-held',{protectedChanged:[0,0,0,0,0,1,0]});return null;}return {check:()=>true};
   };
   return {env,calls,pageTrace,witness};
  };
@@ -167,4 +167,37 @@ test('actual host fallback renders both same live canvases at proven scale befor
   if(mode==='p4'||mode==='unproved')assert.equal(c.calls.length,0);
  }
  assert.match(layout,/nativeRegion=\{page:s.p,width:before.width,height:before.height/u);
+});
+
+test('original→omitted→final raster diagnostics distinguish removed source ink from retained-pixel changes, by scale, without admitting either',()=>{
+ const raster=Array.from({length:7},(_,i)=>[i*2,0,i*2+2,2]),make=()=>({w:14,h:2,pixels:new Uint8ClampedArray(14*2*4).fill(255),point:(x,y)=>[x,y]});
+ const o=make(),c=make(),f=make();
+ o.pixels[10*4]=0; // exact one pixel of original-only ink in raster 6
+ f.pixels[12*4]=0; // independent final contamination in raster 7
+ const counts=protectedRasterTransitionCounts(o,c,f,raster);
+ assert.deepEqual(counts[5],{removed:1,finalDelta:1,retainedDelta:0});
+ assert.deepEqual(counts[6],{removed:0,finalDelta:1,retainedDelta:1});
+ assert.ok(counts.slice(0,5).every(r=>Object.values(r).every(x=>x===0)));
+ assert.equal(protectedRasterTransitionCounts(o,c,{...f,point:(x,y)=>[x+1,y]},raster),null);
+ assert.equal(protectedRasterTransitionCounts(o,c,f,raster.slice(1)),null);
+ const impossible=[{scale:1,rasters:counts},{scale:1.5,rasters:counts}];
+ // Only successful worker receipts may transport counts. Existing clean→visible
+ // protection + visible→final equality require zero retained pixel change.
+ assert.equal(readFo13RasterAttribution(impossible),null);
+ const good=counts.map((x,i)=>i===6?{removed:0,finalDelta:0,retainedDelta:0}:x);
+ const v=[{scale:1,rasters:good},{scale:1.5,rasters:good}];
+ assert.deepEqual(readFo13RasterAttribution(v),v);
+ const forged=r=>[{...v[0],rasters:good.map((x,i)=>i===5?r:x)},v[1]];
+ for(const r of [{removed:0,finalDelta:0,retainedDelta:999},{removed:2_000_000,finalDelta:2_000_000,retainedDelta:0},{removed:1,finalDelta:2,retainedDelta:0}])assert.equal(readFo13RasterAttribution(forged(r)),null);
+ const row={page:5,intent:true,direct:true,enabled:true,stage:'worker-verified',gate:'worker-ready',workerStage:'pixel-proof',pageStage:'worker-verified',host:'protected-crop-held',placed:0,fallback:true,workerRasterAttribution:v,hostMatchedProtected:[0,0,0,0,0,1,0]};
+ assert.deepEqual(publicFo13Diagnostic(row),row);
+ assert.equal(publicFo13Diagnostic({...row,page:4}).workerRasterAttribution,undefined);
+ for(const bad of [null,v.slice(1),[{...v[0],scale:1.5},v[1]],[{...v[0],rasters:counts.slice(1)},v[1]],[{...v[0],rasters:counts.map((x,i)=>i===0?{...x,raw:'private'}:x)},v[1]]]){
+  assert.equal(readFo13RasterAttribution(bad),null);assert.equal(publicFo13Diagnostic({...row,workerRasterAttribution:bad}).workerRasterAttribution,undefined);
+ }
+ assert.equal(publicFo13Diagnostic({...row,hostMatchedProtected:[0,0,0,0,0,0,0]}).hostMatchedProtected,undefined);
+ assert.equal(publicFo13Diagnostic({...row,hostMatchedProtected:[0,0,0,0,0,2_000_000,0]}).hostMatchedProtected,undefined);
+ assert.equal(publicFo13Diagnostic({...row,host:'direct-witness-proved'}).hostMatchedProtected,undefined);
+ let getters=0;const bad=[{scale:1,get rasters(){getters++;return counts;}},v[1]];
+ assert.equal(readFo13RasterAttribution(bad),null);assert.equal(getters,0);
 });

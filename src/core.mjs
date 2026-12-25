@@ -153,7 +153,7 @@ async function retryFigureProtectedWhole({source,bodySource,address,leading,body
  let knownFailure=false;
  try{knownFailure=(await knownRetry?.(text))===true;}catch{}
  if(knownFailure)return null;
- let raw;try{raw=await call(text);}catch(e){if(e?.name==='AbortError')throw e;return null;}
+ let raw;try{raw=await call(text,'figure-protected-whole');}catch(e){if(e?.name==='AbortError')throw e;return null;}
  if(typeof raw!=='string')return null;
  const edge=raw.trim().toUpperCase(),addressKey=anchor[0];
  if(leading?!edge.startsWith(addressKey):!edge.endsWith(addressKey))return null;

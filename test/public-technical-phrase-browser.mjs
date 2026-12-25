@@ -1,9 +1,10 @@
+import {publicRasterHeadingDiagnostic} from '../src/native-raster-heading-diagnostic.mjs';
 import {nativeRasterHeadingReproof} from '../src/native-raster-heading-reproof.mjs';
 import {verifiedNativeHeading} from '../src/native-contextual-heading.mjs';
 import {fenceDisplayScope} from '../src/display-neighbor-fence.mjs';
 import {samePreservedRasterOriginalSubset} from '../src/pdf-preserved-raster-resource-closure.mjs';
 import {PDFDocument} from 'pdf-lib';
-import {rasterHeadingBandProof} from './raster-heading-host-proof.mjs';
+import {rasterHeadingBandProof,collectRasterHeadingChecks} from './raster-heading-host-proof.mjs';
 import {fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13TargetParts,fo13RasterBounds,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4RasterBounds,publicFo13Diagnostic} from '../src/public-fo13-native-binding.mjs';
 import {prepareSourceBoundPageOmission} from '../src/pdf-native-scoped-omission.mjs';
 import {publicTrailingUrlRows,publicTrailingUrlDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
@@ -37,7 +38,7 @@ import {dualBomCellScopes,dualBomCompact,dualBomProtectedBand} from '../src/publ
 import {dualBomPixelProof} from './public-dual-bom-visual.mjs';
 import {telCompositeScopes,telCompositeProtectedNeighbor,telCompositeEdition} from '../src/public-tel-composite.mjs';
 import {compactSeamWitness} from './public-technical-save-protection.mjs';
-import {mitBandPixelProof,verifyMitStyleTrace,installMitStyleTrace,freshMitPreviewTrace} from './mit-precondition-host-proof.mjs';
+import {mitBandPixelProof,collectMitSavedProofs,verifyMitStyleTrace,installMitStyleTrace,freshMitPreviewTrace} from './mit-precondition-host-proof.mjs';
 import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {pdfVectorMarks} from '../src/pdf-style.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),need=(v,s)=>{if(!v)throw Error(s);};
@@ -64,8 +65,8 @@ const server=createServer((q,r)=>{
  r.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
-let urlHostPreview=0,rasterHeadingPreviewRows=0,rasterHeadingSavedRows=0;
-let mitPreviewStyle=null,mitSavedStyle=null,mitSavedBandProofs=[];
+let urlHostPreview=0,rasterHeadingPreviewRows=0,rasterHeadingSavedRows=0,rasterHeadingObservations=[];
+let mitPreviewStyle=null,mitPreviewBandProof=null,mitSavedStyle=null,mitSavedBandProofs=[];
 let browser,firstReadingFailure=null,firstVisualFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
@@ -324,24 +325,35 @@ async function mitStyleRead(view,geo,caseName,mode){
  if(!proof){firstVisualFailure={case:caseName,page:1,expected:{beforeBold:2,controlBold:2,systemRegular:2,tiles:2,consumedTiles:2},actual:{events:Array.isArray(events)?events.length:null}};throw Error(caseName);}
  return proof;
 }
+// Independent floating raster bounds for seam attribution only; no change
+// to floor/ceil ownership or the required exact pixel comparison.
+function mitPhysicalMasks(masks,viewport){
+ const [a,b,c,d,e,f]=viewport.transform;
+ return masks.map(([l,t,r,z])=>{const p=[[l,t],[l,z],[r,t],[r,z]].map(([x,y])=>[a*x+c*y+e,b*x+d*y+f]);return [Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1]))];});
+}
 async function verifyMitPreview(view){
  const geo=await mitRegions();let phase='preview-selection';
  try{await freshMitPreviewTrace(view,current=>{phase=current;});}
  catch(e){firstVisualFailure??={case:'MIT-preview-fresh-frame',page:1,phase};throw e;}
  const width=Math.ceil(geo.preview.width),height=Math.ceil(geo.preview.height),project=q=>exactPreviewPdfPixels(q,geo.preview,width,height);
- const proof=await view.evaluate(mitBandPixelProof,{width,height,band:project(geo.band),masks:geo.masks.map(project)});
+ const proof=await view.evaluate(mitBandPixelProof,{width,height,band:project(geo.band),masks:geo.masks.map(project),physicalMasks:mitPhysicalMasks(geo.masks,geo.preview)});
+ mitPreviewBandProof=proof;
  requireMitBand(proof,'MIT-preview-two-source-tiles-and-protected-exterior');
  mitPreviewStyle=await mitStyleRead(view,geo,'MIT-preview-exact-repeated-bold-trace','preview');previewRowsChanged+=2;
 }
 async function verifyMitOutput(output){
  const geo=await mitRegions();
- for(const dpi of [144,216]){
-  const before=raster(input,1,dpi),after=raster(output,1,dpi),v=geo.saved[dpi],width=before.w,height=before.h;
-  need(width===after.w&&height===after.h&&width===Math.ceil(v.width)&&height===Math.ceil(v.height),'MIT saved independent raster geometry');
-  const project=q=>exactPreviewPdfPixels(q,v,width,height);
-  const proof=mitBandPixelProof({before:before.pixels,after:after.pixels,width,height,channels:3,band:project(geo.band),masks:geo.masks.map(project)});
-  requireMitBand(proof,'MIT-saved-'+dpi+'-two-source-tiles-and-protected-exterior');mitSavedBandProofs.push({dpi,...proof});
- }
+ const firstFailure=await collectMitSavedProofs({
+  observe:dpi=>{
+   const before=raster(input,1,dpi),after=raster(output,1,dpi),v=geo.saved[dpi],width=before.w,height=before.h;
+   need(width===after.w&&height===after.h&&width===Math.ceil(v.width)&&height===Math.ceil(v.height),'MIT saved independent raster geometry');
+   const project=q=>exactPreviewPdfPixels(q,v,width,height);
+   return mitBandPixelProof({before:before.pixels,after:after.pixels,width,height,channels:3,band:project(geo.band),masks:geo.masks.map(project),physicalMasks:mitPhysicalMasks(geo.masks,v)});
+  },
+  requireProof:(proof,dpi)=>requireMitBand(proof,'MIT-saved-'+dpi+'-two-source-tiles-and-protected-exterior'),
+  record:proof=>mitSavedBandProofs.push(proof),readFailure:()=>firstVisualFailure
+ });
+ if(firstFailure){firstVisualFailure=firstFailure.proof;throw firstFailure.error;}
  // Independent reopen verifies page geometry via verifyOutput; this
  // extra check only confirms no new annotation in the measured source page.
  const task=getDocument({data:new Uint8Array(output),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});try{const p=await(await task.promise).getPage(1);need((await p.getAnnotations({intent:'any'})).length===0,'MIT saved annotation changed');}finally{await task.destroy();}
@@ -373,18 +385,29 @@ async function rasterHeadingRegions(){
 }
 function requireRasterHeadingBand(proof,p,phase){
  if(!proof||proof.protectedPixels<=0||proof.protectedChanged!==0||proof.changed<20||proof.removed<8||proof.added<8){
-  firstVisualFailure={case:'raster-heading-'+phase,page:p,expected:{protectedChanged:0,changed:20,removed:8,added:8},actual:proof};throw Error('raster heading original-position proof');
+  firstVisualFailure??={case:'raster-heading-'+phase,page:p,expected:{protectedChanged:0,changed:20,removed:8,added:8},actual:proof};throw Error('raster heading original-position proof');
  }
 }
 async function verifyRasterHeadingPreview(view){
+ let body=null;try{body=await pagePairs(view,'#results');}catch{};
  if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
- for(const g of await rasterHeadingRegions()){
+ await collectRasterHeadingChecks(await rasterHeadingRegions(),async g=>{
   const select=view.locator('#pdf-compare-page');if(await select.inputValue()!==String(g.p))await select.selectOption(String(g.p));
   await view.waitForFunction(expected=>{const ds=document.getElementById('pdf-compare-stage')?.dataset;return document.getElementById('pdf-compare-page')?.value===expected&&ds?.page===expected&&ds.ready==='true'&&ds.imagesReady==='true'&&ds.updating!=='true';},String(g.p),{timeout:60000});
   const width=Math.ceil(g.preview.width),height=Math.ceil(g.preview.height),project=q=>exactPreviewPdfPixels(q,g.preview,width,height);
   const proof=await view.evaluate(rasterHeadingBandProof,{width,height,band:project(g.band),tile:project(g.tile)});
-  requireRasterHeadingBand(proof,g.p,'preview');rasterHeadingPreviewRows++;
- }
+  let strictError=null;try{requireRasterHeadingBand(proof,g.p,'preview');rasterHeadingPreviewRows++;}catch(error){strictError=error;}
+  let diagnostic=null;try{const raw=await view.locator('#pdf-compare-stage').getAttribute('data-raster-heading-proof',{timeout:250});
+   if(typeof raw==='string'&&raw.length<=2048)diagnostic=publicRasterHeadingDiagnostic(JSON.parse(raw));
+   if(diagnostic?.page!==g.p)diagnostic=null;
+  }catch{}
+  let bodySourceMatch=null,bodyTargetMatch=null,bodyPaired=null;
+  try{const pin=rasterHeadingPins.find(r=>r[0]===g.p),pair=body?.[g.p],ordinal=pin[1]-1;
+   if(pair){bodyPaired=pair.source.length===pair.target.length;bodySourceMatch=H(pair.source[ordinal]??'')===pin[2];bodyTargetMatch=H(pair.target[ordinal]??'')===pin[3];}}catch{}
+  rasterHeadingObservations.push({page:g.p,diagnostic,proof,bodySourceMatch,bodyTargetMatch,bodyPaired});
+  if(strictError)throw strictError;
+ });
+
 }
 async function verifyRasterHeadingOutput(output){
  const original=await PDFDocument.load(input,{updateMetadata:false,throwOnInvalidObject:true}),saved=await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true});
@@ -832,6 +855,6 @@ try{
   }
   need(outward===0,'unexpected outward request');
  }finally{await c.close();}
- console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedBandProofs,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedBandProofs,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+ console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitPreviewBandProof,mitSavedStyle,mitSavedBandProofs,rasterHeadingPreviewRows,rasterHeadingSavedRows,rasterHeadingObservations,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitPreviewBandProof,mitSavedStyle,mitSavedBandProofs,rasterHeadingPreviewRows,rasterHeadingSavedRows,rasterHeadingObservations,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

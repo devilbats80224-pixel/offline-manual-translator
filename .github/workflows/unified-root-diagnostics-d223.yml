@@ -1,0 +1,291 @@
+name: Focused diagnostic evidence only
+on:
+  push:
+    branches: [test/unified-root-diagnostics-d223]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    name: Diagnostic only - Build pinned HTML once
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-diagnostics-d223'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      publisher-bundle-id: ${{ steps.bundle-upload.outputs.artifact-id }}
+      publisher-bundle-digest: ${{ steps.bundle-upload.outputs.artifact-digest }}
+      publisher-manifest-sha: ${{ steps.bundle.outputs.publisher-manifest-sha }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact diagnostic candidate checkout and base
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/test/unified-root-diagnostics-d223
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install pinned build dependencies
+        run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Publisher immutable same-run proof regressions
+        run: python3 -B -m unittest discover -s test -p test_publisher_proof.py -v
+      - name: Rebuild artifact from pinned public inputs
+        id: bundle
+        run: |
+          bash scripts/fetch-model.sh
+          npm run build
+          npm run build -- --ci-test-fixture
+          (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
+          wc -c dist/*.html
+          printf 'publisher-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        id: bundle-upload
+        with:
+          name: offline-html
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Build failure details
+        if: failure()
+        env:
+          BUNDLE: ${{ steps.bundle.outcome }}
+        run: |
+          {
+            echo '## 離線 HTML 產物未建立'
+            printf '預期：指紋驗證及封裝全過；實際：封裝 %s。\n' "$BUNDLE"
+            echo '查看第一個失敗步驟的失敗資源、指紋或檔名；其後未執行不算通過。'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  ubuntu-font:
+    name: Diagnostic only - Authenticated Ubuntu CJK font artifact
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-diagnostics-d223'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      ubuntu-font-id: ${{ steps.ubuntu-font-upload.outputs.artifact-id }}
+      ubuntu-font-package-sha: ${{ steps.ubuntu-font.outputs.package-sha }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact diagnostic candidate checkout and base
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/test/unified-root-diagnostics-d223
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+      - name: Ensure Traditional Chinese font for raster regression
+        id: ubuntu-font
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/ubuntu-cjk-font"
+      - uses: actions/upload-artifact@v4
+        id: ubuntu-font-upload
+        with:
+          name: ubuntu-cjk-font
+          path: ${{ runner.temp }}/ubuntu-cjk-font/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Font failure details
+        if: failure()
+        env:
+          FONT: ${{ steps.ubuntu-font.outcome }}
+          UPLOAD: ${{ steps.ubuntu-font-upload.outcome }}
+        run: |
+          printf 'Expected: authenticated Ubuntu zh-TW font and immutable artifact. Actual: font=%s, upload=%s; see first failed step.\n' "$FONT" "$UPLOAD" >> "$GITHUB_STEP_SUMMARY"
+
+  public-technical-reading:
+    name: Diagnostic only - Exact public technical reading and Save (${{ matrix.lane }})
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-diagnostics-d223'
+    needs: [bundle, ubuntu-font]
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [raster-arizona-ordinary, raster-arizona-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact diagnostic candidate checkout and base
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/test/unified-root-diagnostics-d223
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          path: dist
+      - name: Require the same candidate bundle and exact public originals
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
+          node scripts/verify-dist.mjs
+      - name: Verify exact same-run diagnostic bundle manifest
+        env:
+          DIAGNOSTIC_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
+        run: |
+          set -euo pipefail
+          [[ "$DIAGNOSTIC_MANIFEST_SHA" =~ ^[a-f0-9]{64}$ ]]
+          test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$DIAGNOSTIC_MANIFEST_SHA"
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/ubuntu-cjk-font
+      - name: Verify Traditional Chinese font before native source and browser proofs
+        env:
+          FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
+      - name: All selected exact native source groups and canonical image-owner proof
+        if: matrix.lane == 'ordinary'
+        run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures
+      - name: Exact rotated native glyph fringe and protected neighbours
+        if: matrix.lane == 'ordinary'
+        run: node test/rotated-native-overhang-fixture.mjs fixed-public-fixtures
+      - name: Exact paired BOM native omission proof
+        if: startsWith(matrix.lane, 'native-bom-foam11-')
+        run: node test/reconstructed-bom-omission-fixture.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
+      - name: Prepare pinned Chromium and independent Poppler
+        run: |
+          npx playwright install --with-deps chromium
+          command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+      - name: Exact three Yale alpha ink source diagnostics (no placement)
+        if: matrix.lane == 'ordinary'
+        run: node test/yale-alpha-ink-browser.mjs fixed-public-fixtures
+      - name: Exact thirteen trailing URL prefix-only worker candidates with verified CJK font
+        if: matrix.lane == 'ordinary'
+        run: node test/native-trailing-url-worker-fixture.mjs fixed-public-fixtures && node test/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures
+      - name: Exact Fo17 native compact worker candidate with verified CJK font
+        if: matrix.lane == 'native-bom-foam17-ordinary'
+        run: node test/fo17-compact-native-candidate-fixture.mjs fixed-public-fixtures
+      - name: Exact TEL six-owner worker candidate with measured CJK fit
+        if: matrix.lane == 'raster-oxs-ordinary'
+        run: node test/tel-composite-native-fit-fixture.mjs fixed-public-fixtures
+      - name: Actual authenticated full SOP includes local image reading before Save
+        if: matrix.lane == 'sop'
+        run: node test/sop-full-image-scheduling-browser.mjs
+      - name: Actual ordinary or authenticated SOP body, Save and reopen
+        if: "!startsWith(matrix.lane, 'novel-novellus-')"
+        env:
+          LANE: ${{ matrix.lane }}
+        run: node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"
+      - name: Actual unseen Novellus full body, figures, Preview, Save and reopen
+        if: startsWith(matrix.lane, 'novel-novellus-')
+        env:
+          LANE: ${{ matrix.lane }}
+        run: node test/novellus-whole-browser.mjs "${LANE#novel-novellus-}"
+      - name: Report latest exact reading and Save failure
+        if: failure()
+        run: |
+          echo 'Expected: exact public source groups, actual candidate body and image reading, ordinary Save and independent reopen, and ordinary/SOP real application entry. Actual: first failed step or typed stage above. Placement/complete visual acceptance are separate; no original document artifact or raw text is retained.' >> "$GITHUB_STEP_SUMMARY"
+
+  historical-anchor-replay:
+    name: Diagnostic only - Exact historical anchor model replay
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-diagnostics-d223'
+    needs: [bundle]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact diagnostic candidate checkout and base
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/test/unified-root-diagnostics-d223
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-html
+          path: dist
+      - name: Require the same candidate bundle and exact public originals
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
+          node scripts/verify-dist.mjs
+      - name: Verify exact same-run diagnostic bundle manifest
+        env:
+          DIAGNOSTIC_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
+        run: |
+          set -euo pipefail
+          [[ "$DIAGNOSTIC_MANIFEST_SHA" =~ ^[a-f0-9]{64}$ ]]
+          test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$DIAGNOSTIC_MANIFEST_SHA"
+      - name: Bind exact historical public source revision
+        run: |
+          set -euo pipefail
+          revision=619598f3e568a61990ba56e060bbe2d0dce7d0a1
+          if ! git cat-file -e "$revision^{commit}"; then
+            git fetch --no-tags --depth=1 origin "$revision"
+          fi
+          test "$(git cat-file -t "$revision")" = commit
+          test "$(git rev-parse "$revision^{commit}")" = "$revision"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
+          test "$(sha256sum fixed-public-fixtures/fixtures/foamtec-08.pdf | cut -d' ' -f1)" = bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67
+      - name: Prepare pinned Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Actual exact historical anchor replay and independent positive control
+        id: anchor-replay
+        run: node test/anchor-historical-replay-browser.mjs fixed-public-fixtures/fixtures/foamtec-08.pdf
+      - name: Report exact historical replay failure
+        if: failure()
+        env:
+          ANCHOR_RESULT: ${{ steps.anchor-replay.outcome }}
+        run: |
+          printf 'Expected: 25 exact historical anchor requests and one valid explicit positive control, zero outward requests. Actual: replay=%s; first failing typed stage above. No runtime approval or release acceptance.\n' "$ANCHOR_RESULT" >> "$GITHUB_STEP_SUMMARY"

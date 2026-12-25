@@ -20,3 +20,11 @@ test('ordinary and SOP fixed Arizona lanes retain all old checks and add actual 
  assert.ok(host.includes('rasterHeadingPreview')&&host.includes('preservedRasterOriginal:new Uint8Array(documentBuffer.slice(0))'));
  for(const word of ['preparePreservedRasterSourceOmission','preservedRasterHeadingPixels','samePreservedRasterOriginalSubset','independent-reopen','pixel-proof','native-readback'])assert.ok(worker.includes(word));
 });
+import {collectRasterHeadingChecks} from './raster-heading-host-proof.mjs';
+test('first strict physical failure survives subsequent optional observation or view failure and later terminal failures still fail',async()=>{
+ const first=new Error('first strict physical assertion'),later=new Error('subsequent view failure'),visited=[];
+ await assert.rejects(collectRasterHeadingChecks([6,7],async p=>{visited.push(p);throw p===6?first:later;}),e=>e===first);
+ assert.deepEqual(visited,[6,7]);
+ await assert.rejects(collectRasterHeadingChecks([6,7],async p=>{if(p===7)throw later;}),e=>e===later);
+ const passed=[];await collectRasterHeadingChecks([6,7],async p=>passed.push(p));assert.deepEqual(passed,[6,7]);
+});

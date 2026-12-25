@@ -1,7 +1,7 @@
 import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
-import {fo13HostReading,exactFo13NativeRequest,exactFo13NativeScopes,fo13TargetParts,fo13ProtectedOverlap,fo13Page4HostReading,exactFo13Page4Request,exactFo13Page4Scopes,fo13Page4Source,fo13Page4Target,fo13Page4Scope} from '../src/public-fo13-native-binding.mjs';
+import {fo13HostReading,exactFo13NativeRequest,exactFo13NativeScopes,fo13TargetParts,fo13ProtectedOverlap,fo13Page4HostReading,exactFo13Page4Request,exactFo13Page4Scopes,fo13Page4Source,fo13Page4Target,fo13Page4Scope,readFo13RasterAttribution} from '../src/public-fo13-native-binding.mjs';
 import {readFo13NativeCandidateInputs,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,readFo13Page4CandidateInputs,fo13ProtectedForegroundUnchanged} from '../src/pdf-native-display-replacement.mjs';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
 // Actual original native-only omission; never a rendered or exported page.
@@ -198,6 +198,7 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
  const painted=await prepareFo13TwoLineNativeCandidate({source,sourceSha:fo13NativeEdition,request,open,OPS,createCanvas,onStage:p=>phases.push(p)});
  assert.ok(painted,'exact Fo13 page5 native paint: '+phases.join(' / '));
  assert.equal(phases.at(-1),'pixel-proof');assert.equal(H(painted.bytes),painted.binding.sha);
+ const attribution=readFo13RasterAttribution(painted.rasterAttribution);assert.ok(attribution,'missing exact worker original-to-clean/final raster attribution');
  assert.ok(painted.binding.changes.length===2&&painted.binding.changes.every(v=>['removed','written','finalDelta'].every(k=>v[k].length===2&&v[k].every(n=>n>=20))));
  // The shifted fit cannot bypass a protected rectangle, or be used by
  // an ordinary row which has no explicit overlapping protected-ink bound.
@@ -240,9 +241,10 @@ async function verifyFo13Page4Source({source,prior,priorRequest,painted,open,OPS
  // Wire proof is separately typed for each page; these are synthetic protocol tests only.
  const counts=n=>[1,1.5].map(scale=>({scale,removed:Array(n).fill(42),written:Array(n).fill(43),finalDelta:Array(n).fill(44)})),out=new TextEncoder().encode('%PDF-1.7\nsynthetic joint fixture');
  const resultProof={sourceSha:fo13NativeEdition,finalSha:'b'.repeat(64),pageNumber:5,displayRotation:0,scopes:fo13NativeScopes.map(r=>r.slice()),proofs:counts(2)};
+ const rasterAttribution=[1,1.5].map(scale=>({scale,rasters:Array.from({length:7},(_,i)=>({removed:i===5?1:0,finalDelta:i===5?1:0,retainedDelta:0}))}));
  for(const change of [null,{pageNumber:4},{sourceSha:'c'.repeat(64)},{scopes:[fo13Page4Scope.slice()]},{proofs:counts(1)},{finalSha:H(out)}]){
-  let channel;const c=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(req){channel.port1.onmessage({data:{kind:'scoped-reviewed',version,nonce:req.nonce,sourceSha:fo13NativeEdition,finalSha:H(out),bytes:out,pageNumber:4,displayRotation:0,scopes:[fo13Page4Scope.slice()],proofs:counts(1),fo13Prior:{...resultProof,...change}}});}})});
-  const receipt=await c(joint);if(change)assert.equal(receipt,null);else {assert.ok(isNativeWorkerReceipt(receipt));assert.equal(receipt.fo13Prior.pageNumber,5);assert.ok(Object.isFrozen(receipt.fo13Prior.proofs[0].removed));}
+  let channel;const c=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(req){channel.port1.onmessage({data:{kind:'scoped-reviewed',version,nonce:req.nonce,sourceSha:fo13NativeEdition,finalSha:H(out),bytes:out,pageNumber:4,displayRotation:0,scopes:[fo13Page4Scope.slice()],proofs:counts(1),fo13Prior:{...resultProof,...change},fo13RasterAttribution:rasterAttribution}});}})});
+  const receipt=await c(joint);if(change)assert.equal(receipt,null);else {assert.ok(isNativeWorkerReceipt(receipt));assert.equal(receipt.fo13Prior.pageNumber,5);assert.ok(Object.isFrozen(receipt.fo13Prior.proofs[0].removed));assert.deepEqual(receipt.fo13RasterAttribution,rasterAttribution);assert.ok(Object.isFrozen(receipt.fo13RasterAttribution[0].rasters[0]));}
  }
  for(const change of [{targets:[{...targets[0],scope:[fo13Page4Scope[0]-.001,...fo13Page4Scope.slice(1)]}]},{targets:[{...targets[0],original:targets[0].original+'x'}]},{source:prior.bytes,sourceSha:prior.binding.sha},{...derivative,fo13Page4Original:new Uint8Array(14)}])assert.equal(await prepareSourceBoundPageOmission({...args,...change}),null);
  const bad=await PDFDocument.load(original,{updateMetadata:false,throwOnInvalidObject:true}),ext=bad.getPage(3).node.Resources().lookup(PDFName.of('ExtGState'));ext.lookup(ext.keys()[0]).set(PDFName.of('ca'),PDFNumber.of(.12345));assert.equal(await sameFo13ResourceClosure(bad,4),false);

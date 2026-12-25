@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {renderText} from '../src/core.mjs';
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';
+import {createRequestObservation,requestMeta,typedModelRequestObservation} from '../src/local-model-request-observation.mjs';
 
 const terms=new Map(),ctx={maintenanceContext:true,documentMaintenanceContext:true};
 const follow='Carefully examine the red fixture near the bracket (See Fig 812)';
@@ -52,4 +53,24 @@ test('explicit incomplete source never enters figure retry; optional provider fa
  const failed=await renderText(caption,terms,async q=>{if(q.startsWith(marker))throw Error('provider unavailable');return q;},ctx);
  assert.equal(failed.text,caption);assert.equal(failed.untranslated,true);
  await assert.rejects(renderText(caption,terms,async q=>{if(q.startsWith(marker))throw new DOMException('cancelled','AbortError');return q;},ctx),{name:'AbortError'});
+});
+
+test('real protected figure retry reports only its exact finite reason, without changing dispatch or result',async()=>{
+ const observation=createRequestObservation(),context={},owners=[{},{}];
+ for(const [i,source] of [follow,caption].entries()){
+  const calls=[];
+  const held=await renderText(source,terms,async (q,reason)=>{
+   calls.push(q);observation.record(q,requestMeta('body',context,owners[i],reason));return q;
+  },ctx);
+  assert.equal(held.text,source);assert.equal(held.untranslated,true);assert.equal(calls.length,2);
+ }
+ const count=observation.read();
+ assert.equal(count.workerRequests,4);assert.equal(count.unknownProvenance,0);
+ assert.deepEqual(count.reasons,{primary:2,'figure-protected-whole':2});
+ assert.equal(count.sameSourceContextDuplicates,0);
+ assert.deepEqual(typedModelRequestObservation(count),count);
+ const foreign=createRequestObservation();foreign.record('invented',requestMeta('body',context,owners[0],'unrecognized-reason'));
+ assert.equal(foreign.read().unknownProvenance,1);assert.deepEqual(foreign.read().reasons,{other:1});
+ assert.equal(typedModelRequestObservation({...count,reasons:{primary:2,'figure-protected-arbitrary':2}}),null);
+ assert.doesNotMatch(JSON.stringify(count),/invented|bracket|fixture/u);
 });

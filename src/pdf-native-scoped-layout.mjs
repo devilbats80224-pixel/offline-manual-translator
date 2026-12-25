@@ -251,7 +251,11 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
    owned[offset]=1;
   }
   if(exterior.gap+exterior.near+exterior.distant)return held('direct-witness-foreign-exterior',exterior);
-  for(const [l,t,r,b] of protectedRanges)for(let y=t;y<b;y++)for(let x=l;x<r;x++)if(different(source,candidate,(y*w+x)*4))return held('protected-crop-held');
+  const protectedChanged=protectedRanges.map(([l,t,r,b])=>{
+   let count=0;for(let y=t;y<b;y++)for(let x=l;x<r;x++)if(different(source,candidate,(y*w+x)*4))count++;
+   return count;
+  });
+  if(protectedChanged.some(Boolean))return held('protected-crop-held',{protectedChanged});
   if(counts.some(n=>n<20))return held('direct-witness-row-ink');
   return {ranges,check(){
    if(before.width!==w||after.width!==w||before.height!==h||after.height!==h)return false;

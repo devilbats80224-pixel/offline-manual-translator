@@ -3,7 +3,7 @@
 // Object identities denote a *captured* context generation/physical source;
 // different generations are deliberately not equated by text alone.
 const areas=new Set(['body','body-conflict','figure','figure-uncertain','figure-conflict','region','restore','late-retry','health','other']);
-const reasons=new Set(['primary','compact-retry','case-retry','anchor-retry','sentence-retry','instruction-retry','native-alternate','health','other']);
+const reasons=new Set(['primary','compact-retry','case-retry','anchor-retry','sentence-retry','instruction-retry','figure-protected-whole','native-alternate','health','other']);
 const bound=2048,maxText=65536;
 let active;
 export function createRequestObservation(){

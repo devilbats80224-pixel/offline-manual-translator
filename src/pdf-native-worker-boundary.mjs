@@ -1,4 +1,5 @@
-import {exactFo13NativeRequest,exactFo13NativeScopes,exactFo13Page4Request,exactFo13Page4Scopes,fo13NativeEdition,sealFo13Source,isFo13PixelRefusalStage} from './public-fo13-native-binding.mjs';
+import {isRasterHeadingWorkerStage} from './native-raster-heading-diagnostic.mjs';
+import {exactFo13NativeRequest,exactFo13NativeScopes,exactFo13Page4Request,exactFo13Page4Scopes,fo13NativeEdition,sealFo13Source,isFo13PixelRefusalStage,readFo13RasterAttribution} from './public-fo13-native-binding.mjs';
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {exactPublicTrailingUrlWireRows} from './public-trailing-url-host-intent.mjs';
 import {exactFo17CompactRequest,exactFo17CompactReply,fo17CompactRequestRows} from './public-fo17-compact-descriptor.mjs';
@@ -317,7 +318,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       seen=true;
       if(!matchReply(data,safe,nonce)){
        const boundNoOp=safe.scopedPage&&data?.kind==='scoped-no-op'&&data.version===version&&data.nonce===nonce&&
-        data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&(scopedNoOpStages.has(data.stage)||isFo13PixelRefusalStage(data.stage)&&safe.scopedPage.rows.length===1&&['fo13-two-line','fo13-page4'].includes(safe.scopedPage.rows[0]?.kind));
+        data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&(scopedNoOpStages.has(data.stage)||isRasterHeadingWorkerStage(data.stage)&&safe.scopedPage.rows.length===1&&safe.scopedPage.rows[0]?.kind==='display'||isFo13PixelRefusalStage(data.stage)&&safe.scopedPage.rows.length===1&&['fo13-two-line','fo13-page4'].includes(safe.scopedPage.rows[0]?.kind));
        const pixel=boundNoOp&&safe.scopedPage?.trailingUrl&&safe.scopedPage.rows.length>1&&data.stage==='mixed-joint-pixels'?readMixedTrailingUrlPixelFailure(data.urlPixelFailure,safe.scopedPage.rows.length):null;
        reportScoped(boundNoOp?data.stage:'worker-reply-admission',pixel);done(null);return;
       }
@@ -331,6 +332,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       const urlReceipt=safe.scopedPage?.trailingUrl?Object.freeze({edition:data.urlProof.edition,layoutSHA:data.urlProof.layoutSHA,revision:data.urlProof.revision,transactionCount:1,
        rows:Object.freeze(data.urlProof.rows.map(r=>Object.freeze({kind:r.kind,rowIndex:r.rowIndex,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,scope:Object.freeze(r.scope.slice()),...(r.protectedScope?{protectedScope:Object.freeze(r.protectedScope.slice())}:{})})))}):null;
       const priorFo13=safe.priorFo13Page?JSON.parse(JSON.stringify(data.fo13Prior)):null;
+      const fo13RasterAttribution=(safe.priorFo13Page||safe.scopedPage?.rows[0]?.kind==='fo13-two-line')?readFo13RasterAttribution(Object.getOwnPropertyDescriptor(data,'fo13RasterAttribution')?.value):null;
       const fo17=safe.scopedPage?.rows.some(r=>r.kind==='fo17-compact');
       const fo17Meta=fo17?Object.freeze({fo17Compact:true,canonicalRows:Object.freeze(data.canonicalRows.map(r=>Object.freeze({...r}))),measuredPoints:Object.freeze(data.measuredPoints.slice()),sourceOmissionSHA:data.sourceOmissionSHA}):null;
       const protectedScope=safe.scopedPage?.rows[0]?.kind==='tel-composite'?Object.freeze(data.protectedScope.slice()):null;
@@ -339,7 +341,8 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
        if(await sha(snapshot)!==finalSha||urlReceipt&&(!exactUrlWorkerReply(data,safe,nonce)||data.urlProof.rows.some((r,i)=>JSON.stringify(r.scope)!==JSON.stringify(urlReceipt.rows[i].scope)||JSON.stringify(r.protectedScope)!==JSON.stringify(urlReceipt.rows[i].protectedScope))||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        if(['fo13-two-line','fo13-page4'].includes(safe.scopedPage?.rows[0]?.kind)&&(!matchReply(data,safe,nonce)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs)||priorFo13&&JSON.stringify(data.fo13Prior)!==JSON.stringify(priorFo13))){done(null);return;}
        if(fo17&&(!exactFo17CompactReply(data)||JSON.stringify(data.canonicalRows)!==JSON.stringify(fo17Meta.canonicalRows)||JSON.stringify(data.measuredPoints)!==JSON.stringify(fo17Meta.measuredPoints)||data.sourceOmissionSHA!==fo17Meta.sourceOmissionSHA||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
-       const receipt=Object.freeze({...(priorFo13?{fo13Prior:Object.freeze({ ...priorFo13,scopes:Object.freeze(priorFo13.scopes.map(r=>Object.freeze(r))),proofs:Object.freeze(priorFo13.proofs.map(q=>Object.freeze({scale:q.scale,removed:Object.freeze(q.removed),written:Object.freeze(q.written),finalDelta:Object.freeze(q.finalDelta)})))})}:{}),...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
+       const currentRasterAttribution=fo13RasterAttribution&&JSON.stringify(readFo13RasterAttribution(Object.getOwnPropertyDescriptor(data,'fo13RasterAttribution')?.value))===JSON.stringify(fo13RasterAttribution)?fo13RasterAttribution:null;
+       const receipt=Object.freeze({...(currentRasterAttribution?{fo13RasterAttribution:currentRasterAttribution}:{}),...(priorFo13?{fo13Prior:Object.freeze({ ...priorFo13,scopes:Object.freeze(priorFo13.scopes.map(r=>Object.freeze(r))),proofs:Object.freeze(priorFo13.proofs.map(q=>Object.freeze({scale:q.scale,removed:Object.freeze(q.removed),written:Object.freeze(q.written),finalDelta:Object.freeze(q.finalDelta)})))})}:{}),...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
         proofs:Object.freeze(proofs),fractionalRequired:safe.fractionalPreview,read:()=>snapshot.slice()});
        verifiedWorkerReplies.add(receipt);
        if(fractional){

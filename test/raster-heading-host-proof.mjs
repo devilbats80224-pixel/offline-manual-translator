@@ -18,3 +18,14 @@ export function rasterHeadingBandProof({before,after,width,height,channels,band,
  }
  return {protectedPixels,protectedChanged,changed,removed,added};
 }
+
+// Observe subsequent requested pages only after evaluating the earlier strict
+// assertion. A later browser or diagnostic failure cannot erase that first
+// real failure, nor can a failed later page become a passing result.
+export async function collectRasterHeadingChecks(items,check){
+ let firstError,failed=false;
+ for(const item of items){
+  try{await check(item);}catch(error){if(!failed){failed=true;firstError=error;}}
+ }
+ if(failed)throw firstError;
+}

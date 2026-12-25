@@ -1,3 +1,4 @@
+import {anchorEngineCustody} from './anchor-engine-custody.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
@@ -109,6 +110,8 @@ try{
  const proofEdition=proofSource.match(/const publicEdition='([a-f0-9]{64})'/u)?.[1];
  const proofQuery=proofSource.match(/const failed=new Set\(\["([a-f0-9]{64})"/u)?.[1];
  assert.ok(proofEdition&&proofQuery);
+ const anchorEvidence=await anchorEngineCustody();
+ console.log(JSON.stringify({stage:'packed-anchor-proof-engine',...anchorEvidence}));
  const phrase='Please retain sensor AB-042 during this comparison.';
  const mockPdf=await PDFDocument.create(),mockFont=await mockPdf.embedFont(StandardFonts.Helvetica);
  mockPdf.addPage([610,380]).drawText(phrase,{font:mockFont,size:14,x:30,y:300});
@@ -148,7 +151,8 @@ try{
    await p.locator('#file').setInputFiles({name:'synthetic-name-independent.pdf',mimeType:'application/pdf',buffer:file});
    await expect(p.locator('#count')).toHaveText('正文 1 / 1',{timeout:30000});
    assert.equal(await p.evaluate(()=>window.digestFixtureHits),expected,'only the unchanged synthetic edition may qualify');
-   await expect(p.locator('#progress')).toHaveAttribute('data-avoided-anchor-retries',String(expected));
+   const avoided=Number(expected===1&&anchorEvidence.approved);
+   await expect(p.locator('#progress')).toHaveAttribute('data-avoided-anchor-retries',String(avoided));
    // Only the exact previously measured legacy marker request is skipped.
    // The independently bounded compact marker is a different request; both
    // editions must still get that one retry, with no duplicate/foreign input.
@@ -158,10 +162,10 @@ try{
    // Ignore only the existing optional one-time worker health probe, never
    // another protected request or an additional probe.
    const requests=calls[0]==='Safety check'?calls.slice(1):calls;
-   assert.deepEqual(requests,expected?[phrase,compact]:[phrase,legacy,compact],
+   assert.deepEqual(requests,avoided?[phrase,compact]:[phrase,legacy,compact],
     'full original request, exact legacy proof decision, one distinct compact retry');
    await expect(p.locator('#results pre[data-side=translation]')).toContainText('AB-042');
   }finally{await ctx.close();}
  }
- console.log('Verified packed anchor-proof bypass, review retained and changed-file fallback:',profile);
+ console.log('Verified packed anchor-proof eligibility, review retained and unproved-engine/changed-file fallback:',profile);
 }finally{await browser.close();server.closeAllConnections();server.close();}
