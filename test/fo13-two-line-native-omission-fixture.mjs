@@ -2,7 +2,7 @@ import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {fo13HostReading,exactFo13NativeRequest,exactFo13NativeScopes,fo13TargetParts,fo13ProtectedOverlap,fo13Page4HostReading,exactFo13Page4Request,exactFo13Page4Scopes,fo13Page4Source,fo13Page4Target,fo13Page4Scope,readFo13RasterAttribution} from '../src/public-fo13-native-binding.mjs';
-import {readFo13NativeCandidateInputs,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,readFo13Page4CandidateInputs,fo13ProtectedForegroundUnchanged} from '../src/pdf-native-display-replacement.mjs';
+import {readFo13NativeCandidateInputs,prepareFo13HostCleanSource,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,readFo13Page4CandidateInputs,fo13ProtectedForegroundUnchanged} from '../src/pdf-native-display-replacement.mjs';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
 // Actual original native-only omission; never a rendered or exported page.
 import assert from 'node:assert/strict';
@@ -176,6 +176,13 @@ export async function verifyFo13NativeOmission({source,open,OPS}){
  assert.ok(result);assert.equal(result.binding.operators,9);assert.equal(result.binding.changedStreams,1);assert.deepEqual(result.binding.scopes,fo13NativeScopes);
  assert.equal(stages.at(-1),'native-omission-proved');
  assert.equal(await sameFo13ResourceClosure(await PDFDocument.load(result.bytes,{updateMetadata:false,throwOnInvalidObject:true}),5),true);
+ // The actual host omission helper independently reopens the original,
+ // exact canonical request and all 9 raw operators; no renderer needed.
+ const hostClean=await prepareFo13HostCleanSource({source,request,open,OPS,current:()=>true});
+ assert.ok(hostClean);assert.equal(hostClean.binding.operators,9);assert.deepEqual(hostClean.binding.scopes,fo13NativeScopes);
+ assert.equal(hostClean.binding.sha,H(hostClean.bytes));assert.equal(hostClean.binding.sha,result.binding.sha);
+ let staleOpened=0;assert.equal(await prepareFo13HostCleanSource({source,request,OPS,current:()=>false,open:()=>{staleOpened++;throw Error('stale');}}),null);assert.equal(staleOpened,0);
+
  task=open(result.bytes.slice());
  try{const p=await (await task.promise).getPage(5),raw=await p.getTextContent();
   assert.deepEqual(raw.items.filter(q=>H(q.str??'')===adjacentSHA).map(q=>[H(q.str),q.transform,q.width,q.height]),preceding);

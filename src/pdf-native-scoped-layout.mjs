@@ -277,3 +277,49 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
   }};
  }catch{return held('direct-witness-readback');}
 }
+
+
+// Exact independent original→omission→visible pixel relation. The caller
+// must supply the independently source-bound omission, not a painted or
+// arbitrary canvas. Every change has exactly one text owner; all raster
+// envelope pixels are identical to the clean, source-only omission.
+export function ownedOmissionRasterProof({original,clean,final,width,height,scopes,rasters}={}){
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>2_000_000||
+    [original,clean,final].some(f=>f?.length!==width*height*4)||!Array.isArray(scopes)||scopes.length!==2||!Array.isArray(rasters)||rasters.length!==7)return null;
+ const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
+ if(![...scopes,...rasters].every(valid))return null;
+ const within=(r,x,y)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3];
+ const different=(a,b,i)=>a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3];
+ const omitted=[0,0],written=[0,0],protectedRemoval=Array(7).fill(0);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const k=(y*width+x)*4,removed=different(original,clean,k),added=different(clean,final,k),delta=different(original,final,k);
+  if(!removed&&!added&&!delta)continue;
+  const owners=scopes.flatMap((r,i)=>within(r,x,y)?[i]:[]);if(owners.length!==1)return null;
+  if(removed)omitted[owners[0]]++;if(added)written[owners[0]]++;
+  for(const [i,r] of rasters.entries())if(within(r,x,y)){
+   if(added)return null;
+   if(removed){if(i!==5||owners[0]!==1)return null;protectedRemoval[i]++;}
+  }
+ }
+ if(omitted.some(n=>n<20)||written.some(n=>n<20)||!protectedRemoval[5])return null;
+ return {omitted,written,protectedRemoval};
+}
+export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewport,protectedScopes){
+ try{
+  const w=before.width,h=before.height;
+  if(clean===before||clean===after||clean.width!==w||clean.height!==h||after.width!==w||after.height!==h)return null;
+  const project=scope=>{const [x,y]=viewport.convertToViewportPoint(scope[0],scope[3]),[X,Y]=viewport.convertToViewportPoint(scope[2],scope[1]);return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];};
+  const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  const original=read(before),omitted=read(clean),final=read(after),rasters=protectedScopes.map(project);
+  const proof=ownedOmissionRasterProof({original,clean:omitted,final,width:w,height:h,scopes:scopes.map(project),rasters});
+  const base=proof&&scopedDirectCanvasWitness(before,after,scopes,viewport);
+  if(!base)return null;
+  return {ranges:base.ranges,protectedRemoval:proof.protectedRemoval,check(){
+   if(!base.check()||before.width!==w||before.height!==h||after.width!==w||after.height!==h)return false;
+   const a=read(before),b=read(after);
+   if(a.length!==original.length||b.length!==final.length||original.some((n,i)=>n!==a[i]))return false;
+   for(const [l,t,r,z] of rasters)for(let y=t;y<z;y++)for(let x=l;x<r;x++)for(let c=0;c<4;c++)if(b[(y*w+x)*4+c]!==omitted[(y*w+x)*4+c])return false;
+   return true;
+  }};
+ }catch{return null;}
+}

@@ -141,7 +141,7 @@ test('actual host fallback renders both same live canvases at proven scale befor
  const start=layout.indexOf('const headingHost=displayPage?.preservedRasterHeading===true;'),end=layout.indexOf('// The lite package never embeds',start);
  assert.ok(start>=0&&end>start);
  const run=new Function('env','scopedDirectCanvasWitness','exactFo13NativeScopes',
-  `return (async()=>{let {scopedDiagnostic,fo13Page,s,activeEdition,fo13NativeEdition,displayPage,scoped,displayRows,canvasNativeRows,pendingCurrent,artwork,directCanvases,before,after,canvasViewport,originalPage,next,fo13PageRasters,rejected,staleProcedure}=env;let scopedDirect; ${layout.slice(start,end)} return {canvasViewport,scopedDirect};})();`);
+  `return (async()=>{let {scopedDiagnostic,fo13Page,s,activeEdition,fo13NativeEdition,displayPage,scoped,displayRows,canvasNativeRows,pendingCurrent,artwork,directCanvases,before,after,canvasViewport,originalPage,next,fo13PageRasters,fo13Start,rejected,staleProcedure}=env;let scopedDirect; ${layout.slice(start,end)} return {canvasViewport,scopedDirect};})();`);
  const {fo13NativeEdition,exactFo13NativeScopes}=await import('../src/public-fo13-native-binding.mjs');
  const create=(mode='green')=>{
   let live=true;const calls=[],before={width:928,height:1200},after={width:928,height:1200},pageTrace={page:5};

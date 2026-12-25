@@ -1,13 +1,13 @@
-name: Focused diagnostic evidence only
+name: Focused physical repair proof only
 on:
   push:
-    branches: [test/unified-root-diagnostics-d223]
+    branches: [test/unified-root-physical-repair-3ff5346]
 permissions:
   contents: read
 jobs:
   bundle:
     name: Diagnostic only - Build pinned HTML once
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-diagnostics-d223'
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-physical-repair-3ff5346'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -26,10 +26,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/unified-root-diagnostics-d223
+          test "$GITHUB_REF" = refs/heads/test/unified-root-physical-repair-3ff5346
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
+          test "$(git rev-parse HEAD^)" = 3ff534631ccfef82e0e0dff36a51c94fcd037530
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
       - uses: actions/setup-node@v5
         with:
@@ -72,7 +72,7 @@ jobs:
 
   ubuntu-font:
     name: Diagnostic only - Authenticated Ubuntu CJK font artifact
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-diagnostics-d223'
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-physical-repair-3ff5346'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -90,10 +90,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/unified-root-diagnostics-d223
+          test "$GITHUB_REF" = refs/heads/test/unified-root-physical-repair-3ff5346
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
+          test "$(git rev-parse HEAD^)" = 3ff534631ccfef82e0e0dff36a51c94fcd037530
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
       - name: Ensure Traditional Chinese font for raster regression
         id: ubuntu-font
@@ -116,7 +116,7 @@ jobs:
 
   public-technical-reading:
     name: Diagnostic only - Exact public technical reading and Save (${{ matrix.lane }})
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-diagnostics-d223'
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-physical-repair-3ff5346'
     needs: [bundle, ubuntu-font]
     strategy:
       fail-fast: false
@@ -133,10 +133,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/unified-root-diagnostics-d223
+          test "$GITHUB_REF" = refs/heads/test/unified-root-physical-repair-3ff5346
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
+          test "$(git rev-parse HEAD^)" = 3ff534631ccfef82e0e0dff36a51c94fcd037530
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
       - uses: actions/checkout@v5
         with:
@@ -217,75 +217,3 @@ jobs:
         if: failure()
         run: |
           echo 'Expected: exact public source groups, actual candidate body and image reading, ordinary Save and independent reopen, and ordinary/SOP real application entry. Actual: first failed step or typed stage above. Placement/complete visual acceptance are separate; no original document artifact or raw text is retained.' >> "$GITHUB_STEP_SUMMARY"
-
-  historical-anchor-replay:
-    name: Diagnostic only - Exact historical anchor model replay
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/unified-root-diagnostics-d223'
-    needs: [bundle]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 18
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - name: Verify exact diagnostic candidate checkout and base
-        run: |
-          set -euo pipefail
-          test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/unified-root-diagnostics-d223
-          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
-          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
-      - uses: actions/checkout@v5
-        with:
-          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
-          ref: 6716439664290cd205ae47d219b0c349fd14972f
-          path: fixed-public-fixtures
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
-        with:
-          name: offline-html
-          path: dist
-      - name: Require the same candidate bundle and exact public originals
-        run: |
-          set -euo pipefail
-          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
-          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
-          node scripts/verify-dist.mjs
-      - name: Verify exact same-run diagnostic bundle manifest
-        env:
-          DIAGNOSTIC_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
-        run: |
-          set -euo pipefail
-          [[ "$DIAGNOSTIC_MANIFEST_SHA" =~ ^[a-f0-9]{64}$ ]]
-          test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$DIAGNOSTIC_MANIFEST_SHA"
-      - name: Bind exact historical public source revision
-        run: |
-          set -euo pipefail
-          revision=619598f3e568a61990ba56e060bbe2d0dce7d0a1
-          if ! git cat-file -e "$revision^{commit}"; then
-            git fetch --no-tags --depth=1 origin "$revision"
-          fi
-          test "$(git cat-file -t "$revision")" = commit
-          test "$(git rev-parse "$revision^{commit}")" = "$revision"
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = d2234981c54a94029818aa281f78960ead36facd
-          test "$(sha256sum fixed-public-fixtures/fixtures/foamtec-08.pdf | cut -d' ' -f1)" = bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67
-      - name: Prepare pinned Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Actual exact historical anchor replay and independent positive control
-        id: anchor-replay
-        run: node test/anchor-historical-replay-browser.mjs fixed-public-fixtures/fixtures/foamtec-08.pdf
-      - name: Report exact historical replay failure
-        if: failure()
-        env:
-          ANCHOR_RESULT: ${{ steps.anchor-replay.outcome }}
-        run: |
-          printf 'Expected: 25 exact historical anchor requests and one valid explicit positive control, zero outward requests. Actual: replay=%s; first failing typed stage above. No runtime approval or release acceptance.\n' "$ANCHOR_RESULT" >> "$GITHUB_STEP_SUMMARY"

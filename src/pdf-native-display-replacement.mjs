@@ -282,6 +282,23 @@ export function protectedRasterTransitionCounts(original,clean,final,rasters){
   return rows;
  }catch{return null;}
 }
+// A new host-side, original-only omission proof. It returns no placement
+// authority: the independent source pixels and resource closure must still
+// agree with the actual visible host frame before it can be used.
+export async function prepareFo13HostCleanSource({source,request,open,OPS,signal,current}={}){
+ const live=()=>!signal?.aborted&&typeof current==='function'&&current()&&exactFo13NativeRequest(fo13NativeEdition,request);
+ try{
+  if(!live())return null;
+  const sealed=sealFo13Source(source);if(!sealed||!live())return null;
+  const plan=await readFo13NativeCandidateInputs({source:sealed,sourceSha:fo13NativeEdition,request,open,OPS,signal});
+  if(!plan||!live()||!sameFo13Source(source,sealed))return null;
+  const targets=plan.rows.map(r=>({original:r.original,scope:r.box.slice()}));
+  const omitted=await prepareDisplayBoundPageOmission({source:sealed,sourceSha:fo13NativeEdition,open,OPS,pageNumber:5,displayRotation:0,targets});
+  if(!live()||!sameFo13Source(source,sealed)||!omitted||omitted.binding.sourceSha!==fo13NativeEdition||omitted.binding.operators!==9||!same(omitted.binding.scopes,fo13NativeScopes))return null;
+  if(await hash(omitted.bytes)!==omitted.binding.sha||!live()||!sameFo13Source(source,sealed))return null;
+  return omitted;
+ }catch{return null;}
+}
 const fo13VerifiedPrior=new WeakMap();
 export function verifiedFo13Page5Bytes(result,source,sha){const p=fo13VerifiedPrior.get(result);return !!p&&p.sha===sha&&sameFo13Source(source,p.bytes);}
 export async function prepareFo13TwoLineNativeCandidate({source,sourceSha,request,open,OPS,createCanvas,signal,onStage}={}){
