@@ -3,6 +3,7 @@ import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
+import {hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
 const text=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 
 test('every compact BOM transitive source changes the actual native worker version',async()=>{
@@ -26,12 +27,17 @@ test('stale compact BOM reviews never fall through to ordinary composition',asyn
  const src=await text('src/layout.mjs');
  const a=src.indexOf('    const pendingCurrent='),b=src.indexOf('    if(!pendingCurrent())return null;',a);
  assert.ok(a>0&&b>a,'exact pending-current gate must exist');
- const constructGate=new Function('pending','publicBomStartCurrent','telStartCurrent',src.slice(a,b)+'return pendingCurrent;');
- const gate=(pending,publicBomStartCurrent)=>constructGate(pending,publicBomStartCurrent,()=>true);
- assert.equal(constructGate(null,()=>true,()=>false)(),false,'TEL stale guard stays independent');
+ const constructGate=new Function('pending','publicBomStartCurrent','telStartCurrent','urlCurrent',src.slice(a,b)+'return pendingCurrent;');
+ const gate=(pending,publicBomStartCurrent,urlCurrent=()=>true)=>constructGate(pending,publicBomStartCurrent,()=>true,urlCurrent);
+ assert.equal(constructGate(null,()=>true,()=>false,()=>true)(),false,'TEL stale guard stays independent');
  let live=true;const pending={displayPages:[{rows:[{kind:'public-bom',current:()=>live}]}]};
  assert.equal(gate(pending,()=>true)(),true);live=false;assert.equal(gate(pending,()=>true)(),false);
  assert.equal(gate(null,()=>false)(),false,'worker refusal cannot erase initial marker supersession');
+ assert.equal(gate(null,()=>true,()=>false)(),false,'independent URL custody also rejects stale source');
+ for(const kind of ['trailing-url-prefix','trailing-url-companion']){
+  let urlLive=true;const urlPending={displayPages:[{rows:[{kind,current:()=>urlLive}]}]};
+  assert.equal(gate(urlPending,()=>true)(),true,kind);urlLive=false;assert.equal(gate(urlPending,()=>true)(),false,kind);
+ }
  const start=src.indexOf('    if(pending){',b);
  const end=src.indexOf('  }};',start);
  assert.ok(start>0&&end>start,'exercise actual outer fallback');
@@ -57,22 +63,27 @@ test('initial exact BOM custody survives intervening selection awaits and refusa
  const src=await text('src/layout.mjs'),a=src.indexOf('    const editionHex=await digest;'),b=src.indexOf('    let adoptedHostCanvas,retryTarget;',a);
  assert.ok(a>=0&&b>a);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const select=new AsyncFunction('ctx',`const {digest,sections,prepareDualBomMarkerPlan,prepareFo17CompactMarkerPlan,checkedTelCompositeSave,checkedDisplaySave}=ctx;
+ const select=new AsyncFunction('ctx',`const {digest,sections,prepareDualBomMarkerPlan,prepareFo17CompactMarkerPlan,checkedTelCompositeSave,checkedDisplaySave,checkedNativeReview,checkedScopedSave,hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows}=ctx;
  const previewPage=null,directCanvases=null,hostRenderer=null,nativeHostPreview=null,documentBuffer={byteLength:1},
  artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false},
  pdfPreviewSections=s=>s,readPublicPrimaryBodyReading=()=>null,readReviewedContextualNative=()=>null,
- telCompositeEdition='foreign',telCompositeBytes=2,prepareTelCompositeHostPlan=()=>null,
- checkedNativeReview=async()=>null,checkedScopedSave=async()=>null;
+ telCompositeEdition='foreign',telCompositeBytes=2,prepareTelCompositeHostPlan=()=>null;
  ${src.slice(a,b)}return pending;`);
- for(const lane of ['public-bom','fo17-compact'])for(const phase of ['active-edition','tel-refusal']){
-  let live=true,reads=0,display=0,tel=0;
+ // Edition is now captured once before selection. Exercise the remaining actual
+ // awaited review boundaries; Fo17 intentionally skips legacy/scoped review.
+ for(const lane of ['public-bom','fo17-compact'])for(const phase of lane==='public-bom'?['native-review','scoped-review','tel-refusal']:['tel-refusal']){
+  let live=true,reads=0,display=0,tel=0,native=0,scoped=0;
   const plan=()=>({current:()=>live}),none=()=>null;
-  const digest={then(ok){if(++reads===2&&phase==='active-edition')live=false;ok('a'.repeat(64));}};
+  const digest={then(ok){reads++;ok('a'.repeat(64));}};
   assert.equal(await select({digest,sections:[{units:[]}],prepareDualBomMarkerPlan:lane==='public-bom'?plan:none,prepareFo17CompactMarkerPlan:lane==='fo17-compact'?plan:none,
+   hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,
+   checkedNativeReview:async()=>{native++;if(phase==='native-review')live=false;return null;},
+   checkedScopedSave:async()=>{scoped++;if(phase==='scoped-review')live=false;return null;},
    checkedTelCompositeSave:async()=>{tel++;if(phase==='tel-refusal')live=false;return null;},
    checkedDisplaySave:async()=>{display++;return null;}}),null);
   assert.equal(display,0,lane+' '+phase+' stale source dispatched display worker');
-  assert.equal(tel,phase==='active-edition'?0:1);
+  assert.equal(tel,phase==='tel-refusal'?1:0);assert.equal(reads,1,'exact edition read once');
+  assert.equal(native,lane==='public-bom'?1:0);assert.equal(scoped,lane==='public-bom'&&phase!=='native-review'?1:0);
  }
  const g=src.indexOf('    const procedureGuards='),h=src.indexOf('\n',g);
  const guards=new Function('telStart','telStartCurrent','publicBomStart','fo17Start','publicBomStartCurrent','review',src.slice(g,h)+'return procedureGuards;');
