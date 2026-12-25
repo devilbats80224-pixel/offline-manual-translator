@@ -169,7 +169,7 @@ class PublisherProofTests(unittest.TestCase):
                     row=next(remaining)
                     if type(row) is int:raise urllib.error.HTTPError(request.full_url,row,"temporary",{},None)
                     return Response(request.full_url,row)
-                with patch.dict(os.environ,{"GITHUB_OUTPUT":str(out)}),patch("time.sleep"),patch.object(proof.urllib.request,"urlopen",side_effect=fetch):
+                with patch.dict(os.environ,{"GITHUB_OUTPUT":str(out),"GITHUB_RUN_ID":"90","PUBLISHER_METADATA_TOKEN":"synthetic_token_not_a_real_credential"}),patch("time.sleep"),patch.object(proof,"metadata_open",side_effect=fetch):
                     proof.plan(CTX,1,"vat",False,plan)
                 selected=json.loads(plan.read_bytes())["selected"]
                 self.assertEqual(bool(selected),admitted)
@@ -188,7 +188,7 @@ class PublisherProofTests(unittest.TestCase):
                     plan=root/"plan.json"
                     out=root/"output"
                     trace=io.StringIO()
-                    transient=status in (429,503)
+                    transient=status==503
                     calls=[]
                     def fetch(path,field):
                         calls.append(field)
@@ -204,10 +204,203 @@ class PublisherProofTests(unittest.TestCase):
                     self.assertEqual(calls,expected)
                     self.assertEqual(sleep.call_count,2 if transient else 0)
                     reason="metadata-transient-http-exhausted" if transient else "metadata-http-terminal"
-                    diagnostic=f"{reason} [endpoint={endpoint}"+(" attempt=1" if endpoint=="jobs" else "")+f" status={status if status!=999 else 'unknown'}]"
+                    diagnostic=f"{reason} [endpoint={endpoint}"+(" attempt=1" if endpoint=="jobs" else "")+f" status={status if status!=999 else 'unknown'}"+(" rate=unclassified" if status in (403,429) else "")+"]"
                     self.assertIn(diagnostic,trace.getvalue())
                     self.assertNotIn(sensitive,trace.getvalue())
                     self.assertNotIn("https://",trace.getvalue())
+
+    def test_rate_limit_headers_do_not_leak_or_overrun_retry_budget(self):
+        private="SYNTHETIC_PRIVATE_HTTP_DETAIL"
+        cases=[
+            (403,{"x-ratelimit-remaining":"0","x-ratelimit-reset":"1798171014"},"primary-exhausted",1),
+            (403,{"retry-after":"60"},"retry-delay-present",1),
+            (403,{"retry-after":private},"unclassified",1),
+            (429,{"retry-after":"60"},"retry-delay-present",1),
+            (429,{},"unclassified",1),
+            (429,{"retry-after":"1"},"retry-delay-present",3),
+        ]
+        for status,headers,category,count in cases:
+            with self.subTest(status=status,category=category),tempfile.TemporaryDirectory() as d:
+                root=pathlib.Path(d);trace=io.StringIO()
+                error=urllib.error.HTTPError("https://example.invalid/"+private,status,private,
+                   headers|{"private":private},io.BytesIO(private.encode()))
+                with patch.dict(os.environ,{"GITHUB_OUTPUT":str(root/"out")}),patch("time.sleep") as sleep,patch.object(proof,"get_json",side_effect=error) as fetch,contextlib.redirect_stdout(trace):
+                    proof.plan(CTX,1,"vat",False,root/"plan")
+                self.assertIsNone(json.loads((root/"plan").read_bytes())["selected"])
+                self.assertEqual(fetch.call_count,count)
+                self.assertEqual(sleep.call_count,count-1)
+                self.assertIn("rate="+category,trace.getvalue())
+                self.assertNotIn(private,trace.getvalue())
+                self.assertNotIn("1798171014",trace.getvalue())
+
+    def test_authenticated_exact_endpoint_and_no_redirect(self):
+        token="synthetic_ephemeral_metadata_token"
+        path="/actions/runs/90/artifacts?per_page=100"
+        class Response:
+            url="https://api.github.com/repos/"+proof.REPO+path
+            def __enter__(self):return self
+            def __exit__(self,*args):return False
+            def read(self,n):return b'{"total_count":0,"artifacts":[]}'
+        def api(req,timeout):
+            self.assertEqual(req.full_url,Response.url)
+            self.assertEqual(req.get_header("Authorization"),"Bearer "+token)
+            self.assertEqual(timeout,10)
+            return Response()
+        with patch.dict(os.environ,{"GITHUB_RUN_ID":"90","PUBLISHER_METADATA_TOKEN":token}),patch.object(proof,"metadata_open",side_effect=api) as fetch:
+            self.assertEqual(proof.get_json(path,"artifacts"),[])
+            for wrong in ("/actions/runs/91/artifacts?per_page=100",path+"&extra=1",
+                          "/actions/runs/90/../../users", "https://foreign.invalid"):
+                with self.assertRaisesRegex(proof.MetadataPlanError,"metadata-endpoint-scope"):
+                    proof.get_json(wrong,"artifacts")
+            self.assertEqual(fetch.call_count,1)
+        with patch.dict(os.environ,{"GITHUB_RUN_ID":"90","PUBLISHER_METADATA_TOKEN":""}),patch.object(proof,"metadata_open") as fetch:
+            with self.assertRaisesRegex(proof.MetadataPlanError,"metadata-credential-or-run-unavailable"):
+                proof.get_json(path,"artifacts")
+            fetch.assert_not_called()
+        req=proof.urllib.request.Request(Response.url,headers={"Authorization":"Bearer "+token})
+        self.assertIsNone(proof.NoMetadataRedirect().redirect_request(req,None,302,"",{},"https://foreign.invalid"))
+        self.assertIsNone(proof.NoMetadataRedirect().redirect_request(req,None,302,"",{},Response.url+"/other"))
+
+    def test_carried_clone_first_verification_and_true_reuse(self):
+        import copy
+        jobs,arts=fixtures("vat")
+        jobs[1][1]["conclusion"]="failure"
+        jobs[1][1]["steps"]=[step(proof.VERIFY,"failure")]
+        arts=arts[:1]
+        starts={1:"2026-01-01T00:00:00Z",2:"2026-01-01T00:00:20Z"}
+        clone=copy.deepcopy(jobs[1][0]);clone.update(id=901,run_attempt=2)
+        jobs[2]=[clone]
+        actual=proof.actual_attempt_jobs(CTX,"vat",jobs,starts)
+        self.assertEqual(actual[2],[])
+        selected=proof.choose(CTX,2,"vat",actual,arts,reuse=False)
+        self.assertEqual((selected["job"],selected["attempt"],selected["pin"]),(101,1,None))
+        self.assertTrue(proof.check_payloads(CTX,"vat",selected,proof.native_receipt(CTX,1,"vat")))
+        self.assertIsNone(proof.choose(CTX,3,"vat",actual,arts,reuse=True))
+        # A genuinely later independently successful verifier may create the
+        # first pin; its attempt is not the producer attempt.
+        v=job(proof.verifier_job("vat"),attempt=2,runner="ubuntu-24.04",steps=[step(proof.VERIFY),step(proof.PIN)])
+        v.update(started_at="2026-01-01T00:00:20Z",completed_at="2026-01-01T00:00:30Z")
+        for item in v["steps"]:
+            item.update(started_at="2026-01-01T00:00:20Z",completed_at="2026-01-01T00:00:25Z")
+        jobs[2].append(v)
+        pin=artifact(proof.pin_name(90,2,"vat"),399)
+        pin.update(created_at="2026-01-01T00:00:21Z",updated_at="2026-01-01T00:00:21Z")
+        actual=proof.actual_attempt_jobs(CTX,"vat",jobs,starts)
+        # Original failed verifier is never silently treated as passed.
+        self.assertIsNone(proof.choose(CTX,3,"vat",actual,arts,reuse=True))
+        chosen=proof.choose(CTX,3,"vat",actual,[*arts,pin],reuse=True)
+        self.assertEqual((chosen["attempt"],chosen["pin_attempt"],chosen["pin"]["id"]),(1,2,399))
+        self.assertTrue(proof.check_payloads(CTX,"vat",chosen,proof.native_receipt(CTX,1,"vat"),proof.pin_receipt(CTX,2,"vat",chosen)))
+        self.assertFalse(proof.check_payloads(CTX,"vat",chosen,proof.native_receipt(CTX,1,"vat"),proof.pin_receipt(CTX,1,"vat",chosen)))
+
+    def test_failed_only_plan_full_first_verification_of_original_archive(self):
+        import copy
+        jobs,arts=fixtures("vat")
+        jobs[1][1]["conclusion"]="failure";jobs[1][1]["steps"]=[step(proof.VERIFY,"failure")]
+        arts=arts[:1]
+        clone=copy.deepcopy(jobs[1][0]);clone.update(id=901,run_attempt=2)
+        jobs[2]=[clone]
+        starts={1:"2026-01-01T00:00:00Z",2:"2026-01-01T00:00:20Z"}
+        bundle=artifact("offline-html",CTX["bundle"]["id"])
+        bundle["digest"]="sha256:"+CTX["bundle"]["digest"]
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);downloads=root/"downloads";downloads.mkdir()
+            archive=downloads/"original.zip"
+            with zipfile.ZipFile(archive,"w") as z:z.writestr("receipt.json",json.dumps(proof.native_receipt(CTX,1,"vat")))
+            arts[0].update(digest="sha256:"+proof.digest(archive.read_bytes()),size_in_bytes=archive.stat().st_size)
+            actual_api={"/actions/runs/90/artifacts?per_page=100":[bundle,*arts]}
+            for n in (1,2):
+                actual_api[f"/actions/runs/90/attempts/{n}/jobs?per_page=100"]=jobs[n]
+                actual_api[f"/actions/runs/90/attempts/{n}"]={"id":90,"run_attempt":n,"head_sha":CTX["head"],
+                    "repository":{"id":42},"head_repository":{"id":42},"run_started_at":starts[n]}
+            plan=root/"plan"
+            with patch.dict(os.environ,{"GITHUB_OUTPUT":str(root/"out")}),patch.object(proof,"get_json",side_effect=lambda path,field:actual_api[path]) as fetch:
+                proof.plan(CTX,2,"vat",False,plan)
+            self.assertEqual(fetch.call_count,5)
+            selected=proof.read_plan(plan,CTX,2,"vat")
+            self.assertEqual((selected["attempt"],selected["job"],selected["pin"]),(1,101,None))
+            self.assertEqual((root/"out").read_text(),"ids=301\n")
+            self.assertTrue(proof.validate(CTX,2,"vat",plan,downloads,False))
+            # It is NOT authorization to skip native work.
+            self.assertFalse(proof.validate(CTX,2,"vat",plan,downloads,True))
+            self.assertEqual(proof.pin_receipt(CTX,2,"vat",selected)["producer"]["attempt"],1)
+            archive.write_bytes(b"changed archive")
+            self.assertFalse(proof.validate(CTX,2,"vat",plan,downloads,False))
+
+    def test_carried_clone_rejects_ambiguous_or_changed_execution(self):
+        import copy
+        jobs,arts=fixtures("vat");arts=arts[:1]
+        jobs[1][1]["conclusion"]="failure";jobs[1][1]["steps"]=[step(proof.VERIFY,"failure")]
+        starts={1:"2026-01-01T00:00:00Z",2:"2026-01-01T00:00:20Z"}
+        clone=copy.deepcopy(jobs[1][0]);clone.update(id=901,run_attempt=2)
+        jobs[2]=[clone]
+        for k,value in (("head_sha","b"*40),("runner_id",99),("id",101),("completed_at","2026-01-01T00:00:30Z"),("steps",[])):
+            altered=copy.deepcopy(jobs);altered[2][0][k]=value
+            with self.subTest(k=k),self.assertRaises(proof.MetadataPlanError):
+                proof.actual_attempt_jobs(CTX,"vat",altered,starts)
+        altered=copy.deepcopy(jobs);altered[2].append(copy.deepcopy(clone))
+        with self.assertRaises(proof.MetadataPlanError):proof.actual_attempt_jobs(CTX,"vat",altered,starts)
+        actual=proof.actual_attempt_jobs(CTX,"vat",jobs,starts)
+        for edit in (lambda j,a:j[1][0]["steps"][1].update(conclusion="failure"),
+                     lambda j,a:j[1][0]["steps"][1].update(conclusion="skipped"),
+                     lambda j,a:j[1][0].update(head_sha="z"*40),
+                     lambda j,a:j[1].pop(),
+                     lambda j,a:a.append(dict(a[0],id=999)),
+                     lambda j,a:a[0].update(updated_at="2026-01-01T00:00:02Z"),
+                     lambda j,a:a.append(artifact(proof.pin_name(90,1,"vat"),399))):
+            j,a=copy.deepcopy(actual),copy.deepcopy(arts);edit(j,a)
+            self.assertIsNone(proof.choose(CTX,2,"vat",j,a,reuse=False))
+        # A later genuine assigned execution, with actual shard failure,
+        # vetoes the old producer even if its immutable archive still exists.
+        later=copy.deepcopy(jobs)
+        red=later[2][0]
+        red.update(started_at="2026-01-01T00:00:20Z",completed_at="2026-01-01T00:00:30Z")
+        for item in red["steps"]:
+            item.update(started_at="2026-01-01T00:00:20Z",completed_at="2026-01-01T00:00:25Z")
+        red["steps"][1]["conclusion"]="failure"
+        self.assertIsNone(proof.choose(CTX,2,"vat",proof.actual_attempt_jobs(CTX,"vat",later,starts),arts,reuse=False))
+
+    def test_actual_attempt_id_and_complete_job_upload_windows(self):
+        import copy
+        jobs,arts=fixtures("vat")
+        starts={1:"2026-01-01T00:00:00Z",2:"2026-01-01T00:00:20Z"}
+        later=copy.deepcopy(jobs[1][0]);later.update(id=901,run_attempt=2,
+            started_at="2026-01-01T00:00:20Z",completed_at="2026-01-01T00:00:30Z")
+        for item in later["steps"]:
+            item.update(started_at="2026-01-01T00:00:20Z",completed_at="2026-01-01T00:00:25Z")
+        jobs[2]=[later]
+        current=artifact(proof.native_name(90,2,"vat"),399)
+        current.update(created_at="2026-01-01T00:00:21Z",updated_at="2026-01-01T00:00:21Z")
+        self.assertEqual(proof.choose(CTX,2,"vat",proof.actual_attempt_jobs(CTX,"vat",jobs,starts),[current],reuse=False)["job"],901)
+        for label,edit in (
+            ("reused-id",lambda j:j[2][0].update(id=j[1][0]["id"])),
+            ("last-completed-reversed",lambda j:j[2][0].update(completed_at="2026-01-01T00:00:10Z")),
+            ("last-completed-unknown",lambda j:j[2][0].update(completed_at=None))):
+            j=copy.deepcopy(jobs);edit(j)
+            with self.subTest(label=label),self.assertRaises(proof.MetadataPlanError):
+                proof.actual_attempt_jobs(CTX,"vat",j,starts)
+        # Current running verifier is not an assigned completed proof and
+        # may have no completion timestamp yet.
+        v=job(proof.verifier_job("vat"),attempt=2,runner="ubuntu-24.04",result=None)
+        v.update(status="in_progress",started_at="2026-01-01T00:00:22Z",completed_at=None)
+        j=copy.deepcopy(jobs);j[2].append(v)
+        self.assertEqual(proof.actual_attempt_jobs(CTX,"vat",j,starts)[2][-1]["status"],"in_progress")
+        # Duplicate IDs across a genuinely carried clone and a later clone
+        # likewise cannot be treated as separate official job observations.
+        j=copy.deepcopy(jobs);j[2][0]=dict(copy.deepcopy(j[1][0]),id=901,run_attempt=2)
+        j[3]=[dict(copy.deepcopy(j[2][0]),run_attempt=3)]
+        with self.subTest(label="duplicate-carried-id"),self.assertRaises(proof.MetadataPlanError):
+            proof.actual_attempt_jobs(CTX,"vat",j,starts|{3:"2026-01-01T00:00:40Z"})
+        for label,edit in (
+            ("upload-before-job",lambda j,a:j["steps"][2].update(started_at="2026-01-01T00:00:10Z")),
+            ("upload-end-before-start",lambda j,a:j["steps"][2].update(completed_at="2026-01-01T00:00:10Z")),
+            ("upload-end-after-job",lambda j,a:j["steps"][2].update(completed_at="2026-01-01T00:00:31Z")),
+            ("upload-end-unknown",lambda j,a:j["steps"][2].update(completed_at=None)),
+            ("artifact-before-upload",lambda j,a:a.update(created_at="2026-01-01T00:00:19Z",updated_at="2026-01-01T00:00:19Z")),
+            ("artifact-after-job",lambda j,a:a.update(created_at="2026-01-01T00:00:31Z",updated_at="2026-01-01T00:00:31Z"))):
+            rows,a=copy.deepcopy(jobs),copy.deepcopy(current);edit(rows[2][0],a)
+            with self.subTest(label=label):
+                self.assertIsNone(proof.choose(CTX,2,"vat",rows,[a],reuse=False))
 
     def test_artifact_server_finalization_inside_exact_job_without_padding(self):
         jobs,arts=fixtures()

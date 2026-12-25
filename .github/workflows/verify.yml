@@ -582,6 +582,9 @@ jobs:
   public-publisher-native:
     name: Public publisher Save native ARM
     needs: bundle
+    permissions:
+      contents: read
+      actions: read
     runs-on: macos-26
     # One hosted allocation, two cold phases. The original 35 +17 minute
     # execution budgets plus bounded independent setup are kept separate.
@@ -710,6 +713,8 @@ jobs:
       - name: Discover verified earlier shard core
         if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' }}
         id: plan-core
+        env:
+          PUBLISHER_METADATA_TOKEN: ${{ github.token }}
         run: python3 -B scripts/publisher-proof.py plan-reuse core "$RUNNER_TEMP/publisher-core/plan.json"
       - name: Download independently pinned earlier shard core
         id: download-core
@@ -750,6 +755,8 @@ jobs:
       - name: Discover verified earlier shard lam9400
         if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' }}
         id: plan-lam9400
+        env:
+          PUBLISHER_METADATA_TOKEN: ${{ github.token }}
         run: python3 -B scripts/publisher-proof.py plan-reuse lam9400 "$RUNNER_TEMP/publisher-lam9400/plan.json"
       - name: Download independently pinned earlier shard lam9400
         id: download-lam9400
@@ -789,6 +796,8 @@ jobs:
       - name: Discover verified earlier shard vat
         if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' }}
         id: plan-vat
+        env:
+          PUBLISHER_METADATA_TOKEN: ${{ github.token }}
         run: python3 -B scripts/publisher-proof.py plan-reuse vat "$RUNNER_TEMP/publisher-vat/plan.json"
       - name: Download independently pinned earlier shard vat
         id: download-vat
@@ -1224,6 +1233,9 @@ jobs:
   public-publisher-shard:
     name: Public publisher Save (${{ matrix.shard }})
     needs: [bundle, public-publisher-native]
+    permissions:
+      contents: read
+      actions: read
     if: always()
     strategy:
       fail-fast: false
@@ -1242,6 +1254,8 @@ jobs:
           persist-credentials: false
       - name: Require exact producer and artifact metadata
         id: plan
+        env:
+          PUBLISHER_METADATA_TOKEN: ${{ github.token }}
         run: |
           python3 -B scripts/publisher-proof.py plan-verify "${{ matrix.shard }}" "$RUNNER_TEMP/publisher-verify/plan.json"
       - name: Download only exact same-run immutable receipts
