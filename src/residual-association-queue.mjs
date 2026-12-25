@@ -5,6 +5,7 @@ import {pageCoverage,captureDocumentSourceContext,captureImageCoverageContext,pa
 import {nativeSourceGraph,denseOwnDataArray} from './source-graphic-inventory.mjs';
 import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
 import {reviewedPdfCompleteGroups} from './reviewed-pdf-reuse.mjs';
+import {primaryNativeGroupAssociations} from './primary-native-group-association.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 const sha=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -43,6 +44,7 @@ const targetStage=s=>['missing-target','unresolved-target','unchanged-needs-role
 const eligible=(row,u,t)=>row.state==='reading-screen-clear'&&geometry(u)&&typeof t==='string'&&u.text!==t&&admitsDomainSentence(u.text,t)&&printedNumericInvariant(u.text,t).exact;
 const revisionStamp=a=>JSON.stringify(a,(_k,v)=>v instanceof Map?{map:[...v]}:v instanceof Set?{set:[...v]}:v);
 const outputStamp=s=>s?JSON.stringify([s.lines,s.result,s.unresolved]):null;
+const primaryReportGuards=new WeakMap();
 export async function buildResidualAssociationQueue({doc,sections,revision,readRevision,current,maintenance=false}={}){
  try{
   if(!hash(doc?.fileDigest)||!arr(doc.sections)||doc.sections.length>400||!arr(sections)||sections.length>400||!arr(revision)||typeof current!=='function'||typeof readRevision!=='function'||current()!==true)return null;
@@ -52,7 +54,7 @@ export async function buildResidualAssociationQueue({doc,sections,revision,readR
   if(tokens.some(t=>!t))return null;
   const revisionCurrent=()=>{const now=readRevision();return arr(now)&&now.length===rev.length&&now.every((v,i)=>v===rev[i])&&revisionStamp(now)===revStamp;};
   const live=()=>current()===true&&doc.fileDigest===edition&&revisionCurrent()&&arr(revision)&&revisionStamp(revision)===revStamp&&arr(sections)&&sections.length===resultRefs.length&&resultRefs.every((s,i)=>sections[i]===s&&outputStamp(s)===stamps[i])&&snapshot.length===doc.sections.length&&snapshot.every((s,i)=>doc.sections[i]===s)&&(!tokens.length||pageSourceContextCurrent(tokens[0],doc,1,revision));
-  const rows=[],batches=[],revisionSHA=await sha(revStamp);
+  const rows=[],batches=[],primaryCurrent=[],revisionSHA=await sha(revStamp);
   if(!live())return null;
   for(const [i,native] of snapshot.entries()){
    const result=resultRefs[i],coverage=pageCoverage(doc,i,result,{maintenance});
@@ -66,9 +68,12 @@ export async function buildResidualAssociationQueue({doc,sections,revision,readR
     for(const n of normalized){const previous=groupMap.get(n);if(previous&&previous.key!==key){for(const j of [...normalized,...previous.indices])overlap.add(j);}else groupMap.set(n,{indices:normalized,key});}
    };
    for(const g of reviewed)addGroup(g.indices);
+   const primary=primaryNativeGroupAssociations({doc,native,result,coverage,overlap,eligible,footprint});primaryCurrent.push(primary.current);
+   for(const ordinals of primary.memberships)addGroup(ordinals);
    for(const row of coverage.rows)if(row.sourceGroupMemberOrdinals)addGroup(row.sourceGroupMemberOrdinals);
    const approved=new Map();
    for(const {matched:g} of reviewed)if(g&&g.every(x=>coverage.rows[x.index]&&eligible(coverage.rows[x.index],units[x.index],result?.result?.[x.index])&&result.result[x.index]===x.target))for(const x of g)approved.set(x.index,'exact-reviewed-complete-group');
+   for(const g of primary.accepted)if(g.current())for(const n of g.ordinals)approved.set(n,'exact-primary-native-group-reproof');
    const pageRows=[];
    for(const row of coverage.rows){
     const n=row.ordinal,u=units[n],t=result?.result?.[n],bound=!!u&&result?.lines?.[n]===u.text&&!sourceStage(row.state),member=groupMap.get(n)?.indices??[n];
@@ -99,9 +104,10 @@ export async function buildResidualAssociationQueue({doc,sections,revision,readR
   }
   // Extra output pages remain explicit source unknown, never silently lost.
   for(let i=snapshot.length;i<resultRefs.length;i++)for(let n=0;n<Math.max(resultRefs[i]?.lines?.length??0,resultRefs[i]?.result?.length??0);n++)rows.push({edition,page:i+1,ordinal:n,sourceSHA:null,targetSHA:null,anchorSHA:null,groupSHA:null,stage:'source',screen:'foreign-output-row',placement:'not-assessed',authority:null,route:'source-reproof',actionState:'source-reproof-pending'});
-  if(!live())return null;
+  if(!live()||primaryCurrent.some(current=>!current()))return null;
   const counts={};for(const r of rows)counts[r.stage]=(counts[r.stage]??0)+1;
-  return {edition,revisionSHA,counts,rows,batches,physicalOwnerProven:false,activeApproval:false,automaticStore:false,paintAuthority:false,visualAccepted:false};
+  const report={edition,revisionSHA,counts,rows,batches,physicalOwnerProven:false,activeApproval:false,automaticStore:false,paintAuthority:false,visualAccepted:false};
+  primaryReportGuards.set(report,()=>primaryCurrent.every(current=>current()));return report;
  }catch{return null;}
 }
 
@@ -114,7 +120,7 @@ export function createResidualAssociationAudit(){
  return function request({job,read,current,publish}={}){
   if(!job||typeof read!=='function'||typeof current!=='function'||typeof publish!=='function')return;
   let state,stamp;try{state=read();if(!Number.isSafeInteger(state.selectionEpoch)||state.selectionEpoch<0){publish(null);return;}stamp=revisionStamp(state.revision);}catch{publish(null);return;}
-  const valid=r=>{try{const v=read();return current()===true&&v.doc===r.doc&&v.selectionEpoch===r.selectionEpoch&&v.output===r.output&&revisionStamp(v.revision)===r.stamp&&outputCoverageCurrent(r.context,v.doc,v.sections,v.images,v.revision);}catch{return false;}};
+  const valid=r=>{try{const v=read();return current()===true&&v.doc===r.doc&&v.selectionEpoch===r.selectionEpoch&&v.output===r.output&&(!r.reportGuard||r.reportGuard())&&revisionStamp(v.revision)===r.stamp&&outputCoverageCurrent(r.context,v.doc,v.sections,v.images,v.revision);}catch{return false;}};
   const old=records.get(job);
   if(old&&valid(old)){publish(old.report??null);return old.promise;}
   const context=captureOutputCoverageContext(state.doc,state.sections,state.images,state.revision);
@@ -123,6 +129,8 @@ export function createResidualAssociationAudit(){
   records.set(job,record);publish(null);
   const live=()=>records.get(job)===record&&valid(record);
   record.promise=buildResidualAssociationQueue({doc:state.doc,sections:state.sections,revision:state.revision,readRevision:()=>read().revision,current:live,maintenance:state.maintenance}).then(report=>{
+   if(!live())return null;
+   record.reportGuard=report?primaryReportGuards.get(report):null;
    if(!live())return null;
    record.report=report?{...report,selectionEpoch:state.selectionEpoch,actualOutput:state.output?.selectionEpoch===state.selectionEpoch&&[state.output.overflow,state.output.layoutRows].every(n=>Number.isSafeInteger(n)&&n>=0)?{overflow:state.output.overflow,layoutRows:state.output.layoutRows}:null}:null;
    publish(record.report);return record.report;

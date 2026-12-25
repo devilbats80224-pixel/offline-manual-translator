@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from '../src/native-item-ownership.mjs';
+import {buildResidualAssociationQueue,createResidualAssociationAudit} from '../src/residual-association-queue.mjs';
 import {readReticleUnloadUiPair} from '../src/publisher-equipment-ui-relations.mjs';
 import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';
@@ -51,10 +53,53 @@ export async function verifyRitReticleUnloadSource({doc,args,token,proof,entry})
   assert.equal(publicTechnicalPhraseReading(blocked,a),null);assert.equal(publicTechnicalPhraseReading(blocked,b),null);
   assert.equal(commitPublicPrimaryBodyReadings(current,readings),true);
   assert.ok(readings.every(x=>!x.u.tr&&readPublicPrimaryBodyReading(x.u)===x.reading));
+  // Actual exact whole group used to appear as two unrelated semantic
+  // queue entries, even after committed primary targets. These are source
+  // fixtures only: do not render or claim original-position acceptance.
+  const previousRender=doc.renderComparison,previousItems=doc.nativeSourceItemAt;
+  doc.renderComparison=()=>{throw Error('source-only fixture must not render');};
+  doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest);
+  try{
+   const owner=nativeItemOwnershipForDocument(doc,7);
+   assert.deepEqual(owner.rows[16].indices,[75,77,79,80,82]);
+   assert.deepEqual(owner.rows[17].indices,[84,86,87,89,91,93]);
+   const output=doc.sections.map(p=>({lines:p.units.map(u=>u.text),result:p.units.map(u=>u.text),unresolved:p.units.map(()=>true)}));
+   for(const r of entry.primaryGroups[0].rows){output[6].result[r.index]=r.target;output[6].unresolved[r.index]=false;}
+   const revision=[0],read=()=>buildResidualAssociationQueue({doc,sections:output,revision,readRevision:()=>revision,current:()=>true,maintenance:true});
+   const selected=q=>q?.rows.filter(r=>r.page===7&&[16,17].includes(r.ordinal));
+   const actual=await read();assert.ok(actual);
+   assert.deepEqual(selected(actual).map(r=>[r.ordinal,r.stage,r.authority,r.route]),[16,17].map(i=>[i,'physical','exact-primary-native-group-reproof','verify-preview-save-reopen']));
+   assert.equal(selected(actual)[0].groupSHA,selected(actual)[1].groupSHA);
+   const batch=actual.batches.find(q=>q.groupSHA===selected(actual)[0].groupSHA);
+   assert.deepEqual(batch.members.map(r=>[r.ordinal,r.sourceSHA,r.targetSHA]),entry.primaryGroups[0].rows.map(r=>[r.index,r.sourceSHA,r.targetSHA]));
+   assert.ok(batch.members.every(r=>/^[a-f0-9]{64}$/u.test(r.anchorSHA)));
+   for(const flag of ['physicalOwnerProven','activeApproval','automaticStore','paintAuthority','visualAccepted'])assert.equal(actual[flag],false);
+   const held=async()=>{const q=await read();assert.ok(q);assert.ok(selected(q).every(r=>r.stage!=='physical'&&r.authority===null));assert.ok(!q.batches.some(g=>g.page===7&&g.members.some(r=>[16,17].includes(r.ordinal))));};
+   const originalTarget=output[6].result[17];output[6].result[17]=output[6].result[16];await held();output[6].result[17]=originalTarget;
+   output[6].unresolved[17]=true;await held();output[6].unresolved[17]=false;
+   const originalSource=output[6].lines[17];output[6].lines[17]=output[6].lines[16];await held();output[6].lines[17]=originalSource;
+   const bound=doc.nativeSourceItemAt;delete doc.nativeSourceItemAt;await held();doc.nativeSourceItemAt=bound;
+   clearPublicPrimaryBodyReading(b);await held();assert.equal(commitPublicPrimaryBodyReadings(current,readings),true);
+   // A same output/revision cannot retain a stale marker through a live
+   // async queue build. Revocation must invalidate, not recreate authority.
+   const pending=read();clearPublicPrimaryBodyReading(a);const after=await pending;
+   assert.ok(after===null||selected(after).every(r=>r.authority===null));
+   assert.equal(commitPublicPrimaryBodyReadings(current,readings),true);
+   const audit=createResidualAssociationAudit(),job={},published=[],save={selectionEpoch:1,overflow:2,layoutRows:2};
+   const input={job,read:()=>({doc,sections:output,images:[],revision,output:save,selectionEpoch:1,maintenance:true}),current:()=>true,publish:r=>published.push(r)};
+   const first=await audit(input);assert.ok(first&&selected(first).every(r=>r.stage==='physical'));assert.equal(first.visualAccepted,false);
+   clearPublicPrimaryBodyReading(b);const refreshed=await audit(input);
+   assert.notEqual(refreshed,first);assert.ok(refreshed&&selected(refreshed).every(r=>r.authority===null));
+   assert.equal(commitPublicPrimaryBodyReadings(current,readings),true);const restored=await audit(input);
+   assert.notEqual(restored,refreshed);assert.ok(restored&&selected(restored).every(r=>r.stage==='physical'));
+  }finally{
+   if(previousRender)doc.renderComparison=previousRender;else delete doc.renderComparison;
+   if(previousItems)doc.nativeSourceItemAt=previousItems;else delete doc.nativeSourceItemAt;
+  }
   clearPublicPrimaryBodyReading(a);assert.equal(readPublicPrimaryBodyReading(b),null);
  }finally{
   clearPublicPrimaryBodyReading(a);clearPublicPrimaryBodyReading(b);
   if(original)doc.publicReconstructedBodyReadingAt=original;else delete doc.publicReconstructedBodyReadingAt;
  }
- return {groups:1,negatives:26};
+ return {groups:1,negatives:34};
 }
