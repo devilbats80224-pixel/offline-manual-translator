@@ -1,3 +1,6 @@
+import {verifyFo10FourWholeReadings} from './fo10-four-whole-source-fixture.mjs';
+import {verifyTrailingUrlSourceFixture} from './native-trailing-url-source-fixture.mjs';
+import {verifyYaleGroupedReadingPage} from './yale-grouped-reading-fixture.mjs';
 import {verifyReviewedNativeOcrFixture} from './reviewed-native-ocr-fixture.mjs';
 import {verifyRitInstitutionHeaderFixture} from './rit-institution-header-fixture.mjs';
 import {verifyPublicPrimaryBodyFixture} from './public-primary-body-fixture.mjs';
@@ -44,11 +47,12 @@ const ritHeaderProof=await verifyRitInstitutionHeaderFixture(root);console.log(J
 const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
 const registry=JSON.parse(manifest).rows;
 const fixtures=await realpath(path.join(root,'fixtures'));
+console.log(JSON.stringify({trailingUrlSource:await verifyTrailingUrlSourceFixture(root)}));
 const telPath=path.join(fixtures,'tel-oxs-appnote.pdf');
 assert.equal(await realpath(telPath),telPath);
 const telInput=await readFile(telPath),telResourceProof=await proveTelAppnoteResources(telInput),telCompositeBinding=await proveTelCompositeBinding(telInput);
 console.log(JSON.stringify({telResourceProof,telCompositeBinding}));
-let positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0,lithiusLiteralRows=0,lithiusMixedRows=0;
+let positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0,yaleGroupedReadings=0,fo10WholeReadings=0,lithiusLiteralRows=0,lithiusMixedRows=0;
 const provider=()=>{model++;throw Error('unexpected provider');};
 for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstructedBodyPages.map(g=>g.edition)])]){
  const m=registry.find(r=>r.sha256===edition),g=pack.filter(p=>p.edition===edition);
@@ -129,6 +133,10 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
      assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
      for(const row of proof.readings){assert.equal(H(row.source),row.sourceSHA);if(row.target!==null)assert.equal(H(row.target),row.targetSHA);else assert.match(row.retainTargetSHA,/^[a-f0-9]{64}$/);}
      reconstructedAffected+=proof.affected;reconstructedMembers+=proof.readings.length;
+     const yaleProof=await verifyYaleGroupedReadingPage({args,token,proof,entry:reconstructedCatalog.find(x=>x.edition===edition&&x.page===page)});
+     yaleGroupedReadings+=yaleProof.groups;negatives+=yaleProof.negatives;
+     const fo10Proof=await verifyFo10FourWholeReadings({args,token,proof,entry:reconstructedCatalog.find(x=>x.edition===edition&&x.page===page)});
+     fo10WholeReadings+=fo10Proof.groups;negatives+=fo10Proof.negatives;
      const atomic=proof.readings.find(r=>r.sourceSHA==='61bb1bffde83ddbc7f4fb47f9454fa002b26f827a5c458801153514469447bb2');
      if(atomic){
       assert.equal(proof.readings.length,1);assert.equal(proof.affectedRows.length,3);
@@ -331,5 +339,5 @@ for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))
  assert.deepEqual(await readCanonicalReviewedCompositedBatch({source:imageBytes,edition,open,OPS,createCanvas:driftCanvas}),[]);assert.ok(canvasCalls>0);negatives++;
  compositedImageOwners+=p.length;
 }
-assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,54);assert.equal(reconstructedMembers,47);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
-console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));
+assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,86);assert.equal(reconstructedMembers,60);assert.equal(yaleGroupedReadings,9);assert.equal(fo10WholeReadings,4);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
+console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,yaleGroupedReadings,fo10WholeReadings,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));

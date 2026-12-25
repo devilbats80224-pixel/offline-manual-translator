@@ -1,0 +1,53 @@
+// Fixed public source-only proof. No browser, raster render, provider,
+// external output file or paint claim. Existing admitted manifest only.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile,lstat,realpath} from 'node:fs/promises';
+import path from 'node:path';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {prepareTrailingUrlNativeOmission} from '../src/native-trailing-url-omission.mjs';
+import {pdfTrailingLinkPlan} from '../src/pdf-style.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {renderText,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+const manifestSHA='18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5';
+const sourceSHA='a822d7bdbe4196a2021b219eb1f39c6f2d585607a81f0598116187cdd345e712',targetSHA='759ec4e5285c7717a3a3f115e2b7905c7846a64085ddd7be90512f39fe6b7cd1';
+const ids=Object.freeze(['tel-unity-drm','foamtec-35','foamtec-27','foamtec-34','foamtec-22','foamtec-33','foamtec-23','foamtec-32','tel-rie-pc','foamtec-26','foamtec-29','foamtec-20','foamtec-31']);
+export const trailingUrlFixtureContract=Object.freeze({manifestSHA,sourceSHA,targetSHA,ids});
+const open=data=>getDocument({data,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
+export async function verifyTrailingUrlSourceFixture(root){
+ root=await realpath(root);const raw=await readFile(path.join(root,'manifest.json'));assert.equal(H(raw),manifestSHA);
+ const manifest=JSON.parse(raw).rows,fixtures=await realpath(path.join(root,'fixtures'));
+ let sourceMatched=0,oldPlanHeld=0,omissionProved=0,negatives=0,model=0;
+ for(const id of ids){
+  const meta=manifest.find(x=>x.id===id),file=path.join(fixtures,id+'.pdf');assert.equal(await realpath(file),file);
+  const st=await lstat(file),source=new Uint8Array(await readFile(file));assert.ok(st.isFile()&&!st.isSymbolicLink());assert.equal(source.length,meta.bytes);assert.equal(H(source),meta.sha256);
+  const task=open(source.slice());let original,target;
+  try{
+   const doc=await task.promise;assert.equal(doc.numPages,meta.pages);const page=await doc.getPage(2),raw=await page.getTextContent();
+   const current=raw.items.filter(i=>typeof i.str==='string'&&H(i.str)===sourceSHA);assert.equal(current.length,1);original=current[0].str;
+   const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:2,OPS});const unit=section.units.filter(u=>u.text===original);assert.equal(unit.length,1);assert.equal(unit[0].boxes.length,1);
+   const reading=await renderText(original,parseGlossary(defaultTerms('fab')),async()=>{model++;throw Error('unexpected provider');},
+    {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:raw.items.filter(i=>typeof i.str==='string').map(i=>i.str)});
+   assert.equal(H(reading.text),targetSHA);assert.equal(reading.review,false);assert.ok(!reading.issue&&!reading.untranslated);target=reading.text;sourceMatched++;
+   assert.equal(pdfTrailingLinkPlan(unit[0].boxes[0].styleRuns,target),null);oldPlanHeld++;
+  }finally{await task.destroy();}
+  const args={source,sourceSha:meta.sha256,pageNumber:2,original,target,open,OPS};
+  const result=await prepareTrailingUrlNativeOmission(args);assert.ok(result,'exact one-show numeric omission and protected URL readback: '+id);
+  assert.equal(result.binding.operators,1);assert.equal(result.binding.sourceOnly,true);assert.equal(result.binding.paintAuthority,false);assert.equal(H(result.bytes),result.binding.sha);omissionProved++;
+  if(id===ids[0]){
+   for(const changed of [{pageNumber:1},{sourceSha:'0'.repeat(64)},{original:original+' '},{target:target+' altered'},{target:target.replace(/https?:/u,x=>x==='https:'?'http:':'https:')}]){
+    assert.equal(Boolean(await prepareTrailingUrlNativeOmission({...args,...changed})),false,'negative fixture field '+Object.keys(changed)[0]);negatives++;
+   }
+   const abort=new AbortController();abort.abort();assert.equal(Boolean(await prepareTrailingUrlNativeOmission({...args,signal:abort.signal})),false);negatives++;
+   const changed=source.slice();const mutatedOpen=data=>{changed[0]^=1;return open(data);};
+   assert.equal(Boolean(await prepareTrailingUrlNativeOmission({...args,source:changed,open:mutatedOpen})),false);negatives++;
+   const late=source.slice();let reads=0,lateChanged=false;
+   const lateOpen=data=>{const task=open(data),n=++reads;return {promise:task.promise,destroy:async()=>{await task.destroy();if(n===5){late[0]^=1;lateChanged=true;}}};};
+   assert.equal(Boolean(await prepareTrailingUrlNativeOmission({...args,source:late,open:lateOpen})),false);assert.equal(lateChanged,true);negatives++;
+  }
+ }
+ assert.equal(model,0);assert.equal(omissionProved,ids.length);
+ return {sourceMatched,oldPlanHeld,omissionProved,negatives,model,paintAuthority:false};
+}

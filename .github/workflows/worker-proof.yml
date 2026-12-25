@@ -1,0 +1,126 @@
+# Supplementary source/worker evidence only. No PR/production admission.
+name: Supplemental exact URL worker proof
+on:
+  push:
+    branches: ['review/worker-proof-*']
+permissions:
+  contents: read
+jobs:
+  isolated-worker-proof:
+    name: Source cohorts and prefix-only worker (not host Save)
+    if: github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/review/worker-proof-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Seal exact reviewed source graph
+        id: seal
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
+          test "$GITHUB_REF" = refs/heads/review/worker-proof-c81b9818
+          git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs)$' | sha256sum | grep -q '^3a87bae73596315ff8ea129f6adb99dc424ee03ea702b732e0630ceb0642a109 '
+          test "$(sha256sum .github/workflows/verify.yml | cut -d' ' -f1)" = 735a7dc6026c0d94095ec1280a3e1addae5f78084c7e75881d687a288313c219
+          printf 'head=%s\ntree=%s\nreviewed-source-tree=c81b981819d9258974a338fb72a1ce9f8d9698f8\n' "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+      - name: Seal authorized fixed public fixture manifest
+        id: fixture
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Locked dependency and verified CJK font setup
+        id: setup
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          bash scripts/ensure-ubuntu-zh-tw-font.sh
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Build and verify the pinned full, lite and SOP product bytes
+        id: package
+        run: |
+          set -euo pipefail
+          bash scripts/fetch-model.sh
+          npm run build
+          npm run build -- --lite
+          (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
+          node scripts/verify-dist.mjs
+          printf 'dist-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+          cat dist/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Exact source cohorts (URL13, Yale9, Fo10 four)
+        id: source
+        run: |
+          set -euo pipefail
+          log="$(mktemp "$RUNNER_TEMP/source-proof.XXXXXX")"
+          trap 'rm -f "$log"' EXIT
+          set +e
+          node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures > "$log" 2>&1
+          status=$?
+          set -e
+          printf 'source-cohort expectation=exit0 actual=exit%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$status" == 0 ]]; then
+            node --input-type=module - "$log" <<'JS'
+          import {readFileSync} from 'node:fs';
+          const rows=readFileSync(process.argv[2],'utf8').split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});
+          const target=rows.filter(r=>r?.yaleGroupedReadings===9&&r?.fo10WholeReadings===4&&r?.reconstructedAffected===86&&r?.reconstructedMembers===60&&r?.model===0);
+          const url=rows.filter(r=>r?.trailingUrlSource?.sourceMatched===13&&r?.trailingUrlSource?.omissionProved===13&&r?.trailingUrlSource?.model===0);
+          if(target.length!==1||url.length!==1)throw Error('missing typed source-cohort receipt');
+          console.log(JSON.stringify({sourceCohorts:{url:13,yale:9,fo10:4,affected:86,members:60,model:0,paintAuthority:false}}));
+          JS
+          fi
+          exit "$status"
+      - name: Exact thirteen trailing URL prefix-only worker candidates
+        id: worker
+        run: |
+          set -euo pipefail
+          log="$(mktemp "$RUNNER_TEMP/worker-proof.XXXXXX")"
+          trap 'rm -f "$log"' EXIT
+          set +e
+          node test/native-trailing-url-worker-fixture.mjs fixed-public-fixtures > "$log" 2>&1
+          status=$?
+          set -e
+          printf 'worker expectation=13/13; actual subprocess exit=%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
+          node --input-type=module - "$log" <<'JS'
+          import {readFileSync} from 'node:fs';
+          const rows=readFileSync(process.argv[2],'utf8').split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});
+          const proofs=rows.filter(r=>r?.trailingUrlWorker);
+          if(proofs.length!==1){console.log(JSON.stringify({workerReceipt:'missing',hostAdmitted:false,paintAuthority:false}));process.exitCode=1;}
+          else {
+           const p=proofs[0].trailingUrlWorker,ids=new Set(['tel-unity-drm','foamtec-35','foamtec-27','foamtec-34','foamtec-22','foamtec-33','foamtec-23','foamtec-32','tel-rie-pc','foamtec-26','foamtec-29','foamtec-20','foamtec-31']);
+           const stages=new Set(['admission','trailing-url-source','trailing-url-omission-raster','trailing-url-visible','trailing-url-carrier','trailing-url-reopen','trailing-url-pixel-proof']);
+           if(p.expected!==13||!Number.isInteger(p.proved)||p.proved<0||p.proved>13||p.model!==0||p.hostAdmitted!==false||p.paintAuthority!==false||!Array.isArray(p.holds)||p.holds.length!==13-p.proved||p.holds.some(h=>!ids.has(h.id)||!stages.has(h.stage))||new Set(p.holds.map(h=>h.id)).size!==p.holds.length)throw Error('invalid typed worker receipt');
+           console.log(JSON.stringify({workerReceipt:{expected:13,proved:p.proved,holds:p.holds.map(h=>({id:h.id,stage:h.stage})),model:0,hostAdmitted:false,paintAuthority:false}}));
+           if(p.proved!==13)process.exitCode=1;
+          }
+          JS
+          exit "$status"
+      - name: Exact first failed stage (no raw source logs)
+        if: failure()
+        env:
+          SEAL: ${{ steps.seal.outcome }}
+          FIXTURE: ${{ steps.fixture.outcome }}
+          SETUP: ${{ steps.setup.outcome }}
+          PACKAGE: ${{ steps.package.outcome }}
+          SOURCE: ${{ steps.source.outcome }}
+          WORKER: ${{ steps.worker.outcome }}
+        run: |
+          set -euo pipefail
+          printf 'Supplement only: expected all stages success; seal=%s fixture=%s setup=%s package=%s source=%s worker=%s. First non-success is the earliest unproved stage. No host application or deployment claim.\n' "$SEAL" "$FIXTURE" "$SETUP" "$PACKAGE" "$SOURCE" "$WORKER" >> "$GITHUB_STEP_SUMMARY"

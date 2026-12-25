@@ -34,12 +34,39 @@ const equalRefs=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 function live(s){
  try{const n=snapshot(s.raw,s.section);return !!n&&n.items===s.items&&n.units===s.units&&n.view===s.view&&n.p===s.p&&n.rotation===s.rotation&&n.rawShape===s.rawShape&&n.nativeShape===s.nativeShape&&equalRefs(n.itemRefs,s.itemRefs)&&equalRefs(n.unitRefs,s.unitRefs)&&equalRefs(n.transforms,s.transforms)&&equalRefs(n.boxes,s.boxes)&&n.boxRefs.every((b,i)=>equalRefs(b,s.boxRefs[i]));}catch{return false;}
 }
+// Explicit multi-member, source-reading-only page format. Each complete
+// joined clause must own its distinct consecutive native members; the exact
+// union of changed members is the affected list. Retained singleton readings
+// may keep the existing exact old target hash, but never grant authority to
+// another group or to an overlapping row. Legacy primary/raw formats keep
+// their original validator unchanged.
+function nativeReadingPartition(g,rows){
+ if(g.nativeGroups!==true||Object.hasOwn(g,'primaryGroups')||!dense(g.members,20)||!g.members.length||!dense(g.affected,100)||!g.affected.length)return false;
+ const affected=g.affected.map(x=>x?.index);
+ if(affected.some((i,k)=>!Number.isSafeInteger(i)||!rows[i]||k>0&&i<=affected[k-1]))return false;
+ const owned=[];let last=-1;
+ for(const m of g.members){
+  if(!m||Object.hasOwn(m,'indices')||Object.hasOwn(m,'slices'))return false;
+  const joined=Object.hasOwn(m,'nativeIndices'),single=Number.isInteger(m.index);
+  if(joined===single||Object.hasOwn(m,'index')!==single)return false;
+  const indices=joined?m.nativeIndices:[m.index];
+  if(!dense(indices,20)||indices.length<(joined?2:1)||indices.some((i,k)=>!Number.isSafeInteger(i)||!rows[i]||i<=last||k>0&&i!==indices[k-1]+1))return false;
+  last=indices.at(-1);
+  if(m.targetSHA===null){
+   if(joined||typeof m.retainTargetSHA!=='string'||Object.hasOwn(m,'target')||affected.includes(indices[0]))return false;
+  }else{
+   if(typeof m.target!=='string'||typeof m.targetSHA!=='string'||Object.hasOwn(m,'retainTargetSHA')||indices.some(i=>!affected.includes(i)))return false;
+   owned.push(...indices);
+  }
+ }
+ return equalRefs(owned,affected);
+}
 const tokens=new WeakMap(),proofs=new WeakMap();
 export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section,sections=null}={}){
  try{
   if(typeof edition!=='string'||!section||!own(section,'p')||!Number.isSafeInteger(section.p)||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||source.length>24*1024*1024||!source.length)return null;
   const g=byPage.get(edition+':'+section.p);if(!g||pageCount!==g.pageCount)return null;
-  const s=snapshot(raw,section);if(!s||s.rotation!==g.rotation||s.items.length!==g.rawCount)return null;
+  const s=snapshot(raw,section);if(!s||s.rotation!==g.rotation||s.items.length!==g.rawCount||Object.hasOwn(g,'nativeGroups')&&!nativeReadingPartition(g,s.nativeRows))return null;
   const bytes=Uint8Array.from(source),sameBytes=()=>source.length===bytes.length&&bytes.every((b,i)=>b===source[i]);
   const current=()=>live(s)&&sameBytes();
   if(await digest(bytes)!==g.edition||!current()||await shaText(s.rawShape)!==g.rawSHA||!current()||await shaText(s.nativeShape)!==g.nativeSHA||!current())return null;
@@ -52,8 +79,8 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
     // One reviewed joined native clause, never independently authorizing any
     // member or accepting arbitrary merged text. Each original physical row
     // is already pinned as affected under the same immutable page proof.
-    if(!dense(m.nativeIndices,20)||m.nativeIndices.length<2||m.nativeIndices.length!==g.affected.length||
-       m.nativeIndices.some((i,k)=>!Number.isSafeInteger(i)||i!==g.affected[k].index||(k>0&&i!==m.nativeIndices[k-1]+1)||!s.nativeRows[i]))return null;
+    if(g.nativeGroups!==true&&(!dense(m.nativeIndices,20)||m.nativeIndices.length<2||m.nativeIndices.length!==g.affected.length||
+       m.nativeIndices.some((i,k)=>!Number.isSafeInteger(i)||i!==g.affected[k].index||(k>0&&i!==m.nativeIndices[k-1]+1)||!s.nativeRows[i])))return null;
     text=m.nativeIndices.map(i=>s.nativeRows[i][0]).join(' ');
    }
    else{

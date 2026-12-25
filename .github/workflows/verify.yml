@@ -1374,6 +1374,9 @@ jobs:
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
           bash scripts/ensure-ubuntu-zh-tw-font.sh
+      - name: Exact thirteen trailing URL prefix-only worker candidates with verified CJK font
+        if: matrix.lane == 'ordinary'
+        run: node test/native-trailing-url-worker-fixture.mjs fixed-public-fixtures
       - name: Exact Fo17 native compact worker candidate with verified CJK font
         if: matrix.lane == 'native-bom-foam17-ordinary'
         run: node test/fo17-compact-native-candidate-fixture.mjs fixed-public-fixtures

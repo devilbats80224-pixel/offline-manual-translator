@@ -10,6 +10,8 @@ import {fenceDisplayScope,fenceJointDisplayScopes} from './display-neighbor-fenc
 // omission, transparent CJK foreground and final independent readback.
 import {nativeContextualDisplayFrame,nativeDisplayFrame} from './native-artwork-source.mjs';
 import {prepareDisplayBoundPageOmission} from './pdf-native-scoped-omission.mjs';
+import {prepareTrailingUrlNativeOmission} from './native-trailing-url-omission.mjs';
+import {splitNativeFromWhitePage} from './rotated-native-frame.mjs';
 import {paintDisplayNativeCjkCandidate,appendDisplayScopedPageCarriers,paintScopedPageCjkCandidate,appendScopedPageCarriers} from './pdf-native-chinese-carrier.mjs';
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
 import {blankCaptionStart,quietMaterialTile} from './pdf-native-scoped-replacement.mjs';
@@ -233,6 +235,99 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
   const outputSha=await hash(final);check();
   if(composite&&(source.length!==sealed.length||!sealed.every((b,i)=>b===source[i])))return null;
   return {bytes:final,binding:{sourceSha,pageNumber,displayRotation,scopes,sha:outputSha,changes,...(telFit?{telFit}:{})}};
+ }catch{return null;}
+}
+
+// Exact primitive proof used solely on independently rendered original,
+// numeric omission, visible and carrier-reopened frames. Keeping the URL
+// outside the rounded scope preserves its original blue glyphs and any
+// associated vector marks rather than painting a new link.
+function trailingUrlFrameRect(frames,plan){
+ const original=frames[0];
+ if(!plan?.sourceOnly||plan.paintAuthority!==false||!Array.isArray(plan.box)||plan.box.length!==4||!plan.box.every(number)||!number(plan.urlX)||
+    frames.some(f=>!f||!Number.isSafeInteger(f.w)||!Number.isSafeInteger(f.h)||f.w<1||f.h<1||
+      !(f.pixels instanceof Uint8Array||f.pixels instanceof Uint8ClampedArray)||f.pixels.length!==f.w*f.h*4||typeof f.point!=='function')||
+    frames.some(f=>f.w!==original.w||f.h!==original.h))return null;
+ const [l,b,r,t]=plan.box;
+ if(l>=r||b>=t||r>=plan.urlX)return null;
+ const coords=f=>range([[l,b],[l,t],[r,b],[r,t]].map(q=>f.point(...q)));
+ const measured=coords(original),rect=[Math.floor(measured[0]),Math.floor(measured[1]),Math.ceil(measured[2]),Math.ceil(measured[3])];
+ const [L,T,R,B]=rect,urlPixel=original.point(plan.urlX,plan.baseline)[0];
+ if(!rect.every(Number.isSafeInteger)||L<0||T<0||R>original.w||B>original.h||L>=R||T>=B||
+    !Number.isFinite(urlPixel)||R>=Math.floor(urlPixel)||frames.some(f=>!same(coords(f),measured)))return null;
+ return rect;
+}
+export function trailingUrlPrefixRemoval(original,clean,plan){
+ const rect=trailingUrlFrameRect([original,clean],plan);
+ if(!rect||!splitNativeFromWhitePage(original.pixels,clean.pixels,original.w,rect,{blackInk:true}))return null;
+ return delta(original,clean,[plan.box]);
+}
+export function trailingUrlPrefixPixels(original,clean,visible,final,plan){
+ const rect=trailingUrlFrameRect([original,clean,visible,final],plan);if(!rect)return null;
+ const removed=trailingUrlPrefixRemoval(original,clean,plan),written=delta(clean,visible,[plan.box]),finalDelta=delta(original,final,[plan.box]);
+ // The existing independent final carrier proof also requires a positive
+ // visible change; a search-only text layer cannot meet this condition.
+ if(!removed||!written||!finalDelta||!sameFrame(visible,final))return null;
+ // The existing CJK painter emits black glyphs. Verify all changed pixels
+ // from the white omitted backing are opaque neutral and actually darken.
+ const [L,T,R,B]=rect;let strong=0;
+ for(let y=T;y<B;y++)for(let x=L;x<R;x++){
+  const i=(y*original.w+x)*4,a=visible.pixels;
+  if([0,1,2,3].every(j=>a[i+j]===clean.pixels[i+j]))continue;
+  if(a[i+3]!==255||Math.max(a[i],a[i+1],a[i+2])-Math.min(a[i],a[i+1],a[i+2])>2)return null;
+  if(Math.max(a[i],a[i+1],a[i+2])<=35)strong++;
+ }
+ if(!strong)return null;
+ return {removed,written,finalDelta};
+}
+
+// Isolated worker-stage candidate. Not admitted by the host/runtime wire.
+// It reuses the existing omission, exact display painter and searchable
+// CJK carrier; it emits a receipt only after independent two-scale
+// physical proof. Host adoption still requires a separate protected-range
+// reproof and real ordinary/SOP Preview+Save+reopen acceptance.
+export async function prepareTrailingUrlNativeReplacement({source,sourceSha,pageNumber,original,target,open,OPS,createCanvas,signal,onStage}={}){
+ if(!(source instanceof Uint8Array)||source.length>8*1024*1024||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||typeof createCanvas!=='function'||signal?.aborted)return null;
+ const sealed=source.slice(),live=()=>!signal?.aborted&&source.length===sealed.length&&source.every((v,i)=>v===sealed[i]);
+ const note=s=>{if(!live())throw Error('trailing-url-stale');try{onStage?.(s);}catch{}if(!live())throw Error('trailing-url-stale');};
+ try{
+  if(await hash(sealed)!==sourceSha||!live())return null;
+  note('trailing-url-source');
+  const omitted=await prepareTrailingUrlNativeOmission({source:sealed,sourceSha,pageNumber,original,target,open,OPS,signal});
+  if(!omitted||!live())return null;
+  const plan=omitted.binding.plan,scope=plan.box;
+  const protectedScope=Object.freeze([scope[0],scope[1],plan.urlEnd,scope[3]]);
+  if(plan.paintAuthority!==false||!plan.sourceOnly||!plan.traits||plan.prefixTarget.length>96)return null;
+  note('trailing-url-omission-raster');
+  const before=await readPage(open,sealed,pageNumber,createCanvas,signal);if(!live())return null;
+  const clean=await readPage(open,omitted.bytes,pageNumber,createCanvas,signal);if(!live())return null;
+  if(!before||!clean||before.pages!==clean.pages||before.rotation!==0||clean.rotation!==0||!same(before.view,clean.view))return null;
+  // Prove exact source ink was removed, and the blue URL/exterior and
+  // white backing were already preserved, before invoking the painter.
+  const removal=before.renders.map((f,i)=>trailingUrlPrefixRemoval(f,clean.renders[i],plan));
+  if(removal.some(x=>!x))return null;
+  const placement={x:scope[0]+.8,y:plan.baseline,size:plan.size};
+  note('trailing-url-visible');
+  const painted=await paintDisplayNativeCjkCandidate({omissionPdf:omitted.bytes,omissionSha:omitted.binding.sha,pageNumber,displayRotation:0,
+   rows:[{box:scope.slice(),localized:plan.prefixTarget,placement,ink:plan.prefixInk,traits:plan.traits,createCanvas}],signal});
+  if(!painted||!live()||painted.rows.length!==1||painted.rows[0].placement.size<8)return null;
+  const visibleSha=await hash(painted.visiblePdf);if(!live())return null;
+  note('trailing-url-carrier');
+  const bytes=await appendDisplayScopedPageCarriers({visiblePdf:painted.visiblePdf,visibleSha,pageNumber,displayRotation:0,rows:painted.rows,signal});
+  if(!bytes||!live())return null;
+  note('trailing-url-reopen');
+  const v=await readPage(open,painted.visiblePdf,pageNumber,createCanvas,signal);if(!live())return null;
+  const f=await readPage(open,bytes,pageNumber,createCanvas,signal);if(!live())return null;
+  if(!v||!f||[v,f].some(q=>q.pages!==before.pages||q.rotation!==0||!same(q.view,before.view))||!same(clean.items,v.items))return null;
+  const additions=[];let next=0;
+  for(const item of f.items){if(next<clean.items.length&&same(item,clean.items[next]))next++;else additions.push(item);}
+  if(next!==clean.items.length||additions.length!==1||carrierOwner(additions[0],painted.rows,0)!==0)return null;
+  note('trailing-url-pixel-proof');
+  const changes=before.renders.map((r,i)=>{const q=trailingUrlPrefixPixels(r,clean.renders[i],v.renders[i],f.renders[i],plan);return q?{scale:[1,1.5][i],...q}:null;});
+  if(changes.length!==2||changes.some(q=>!q))return null;
+  const sha=await hash(bytes);if(!live())return null;
+  return {bytes,binding:Object.freeze({sourceSha,pageNumber,displayRotation:0,sha,scopes:Object.freeze([scope]),protectedScope,changes,points:painted.rows[0].placement.size,
+   sourceOmissionSHA:omitted.binding.sha,workerCandidate:true,hostAdmitted:false,paintAuthority:false})};
  }catch{return null;}
 }
 
