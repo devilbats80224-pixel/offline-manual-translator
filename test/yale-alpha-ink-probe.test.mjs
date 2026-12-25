@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {cropRGBA,selectedOmissionDelta,diagnoseYaleAlphaInk,requireYaleSelectedSource,requireYaleSourcePageCount} from './yale-alpha-ink-probe.mjs';
+import {cropRGBA,selectedOmissionDelta,diagnoseYaleAlphaInk,requireYaleSelectedSource,requireYaleSourcePageCount,coverYaleOwnedProbe,yaleAlphaCases} from './yale-alpha-ink-probe.mjs';
 const w=16,h=10,region=[2,2,10,6],paper=()=>new Uint8ClampedArray(w*h*4).fill(255);
 const color=(a,x,y,r,g,b)=>a.set([r,g,b,255],4*(y*w+x));
 const original=paper(),mixed=paper(),clean=paper();
@@ -45,4 +45,11 @@ test('exact eight-page edition pin must agree at manifest and independently open
  assert.match(browser,/requireYaleSourcePageCount\(meta\.pages\)/u);
  assert.match(browser,/requireYaleSourcePageCount\(doc\.numPages\)/u);
  assert.doesNotMatch(browser,/meta\.pages,7|doc\.numPages===7/u);
+});
+
+test('historical three Yale crop markers remain exact; minimal covering probe binds the independently measured whole glyph extent',()=>{
+ const expanded=yaleAlphaCases.map(r=>coverYaleOwnedProbe(r.probe,r.owned,1700,2200));
+ assert.deepEqual(expanded,[[437,1900,558,35],[340,702,630,35],[340,803,677,35]]);
+ assert.deepEqual(yaleAlphaCases[1].probe,[340,703,630,34]);
+ for(const [probe,owned] of [[[1,1,3,3],[6,1,2,2]],[[1,1,3,3],[-1,1,2,2]],[[1,1,3,3],[1,1,0,2]],[[1,1,3,3],[1,1,31,2]],[[1,1,3,3],[1.1,1,2,2]]])assert.equal(coverYaleOwnedProbe(probe,owned,20,20),null);
 });
