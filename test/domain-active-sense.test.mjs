@@ -102,9 +102,9 @@ test('actual saved OCR refresh holds only unsupported historical reading, repair
 });
 test('actual selected-region source route uses the same guarded core and marks unsupported model sense',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),first=app.indexOf('async function renderPatch('),last=app.indexOf('async function recognizeRegion(',first);
- const actual=app.slice(first,last),{splitLong}=await import('../src/core.mjs');
- const run=new Function('termsFor','activeGlossary','splitLong','sourceConflictFor','readPrintedConflict','session','maintenanceContext','renderText',actual+'\nreturn renderPatch;')(
-  ()=>parseGlossary(defaultTerms('fab')),()=>'',splitLong,()=>false,()=>{throw Error('unexpected conflict')},{translate:async()=> '準備大學。'},()=>false,renderText);
+ const actual=app.slice(first,last),{splitLong}=await import('../src/core.mjs'),{requestMeta}=await import('../src/local-model-request-observation.mjs');
+ const run=new Function('termsFor','activeGlossary','splitLong','sourceConflictFor','readPrintedConflict','session','maintenanceContext','renderText','requestMeta',actual+'\nreturn renderPatch;')(
+  ()=>parseGlossary(defaultTerms('fab')),()=>'',splitLong,()=>false,()=>{throw Error('unexpected conflict')},{translate:async()=> '準備大學。'},()=>false,renderText,requestMeta);
  const r=await run('Prepare the sample.',{docConsumables:new Map()});assert.equal(r.review,true);assert.doesNotMatch(r.translation,/大學/u);
  assert.match(app,/const sense=guardDomainSenseDraft\(u\.text,\{text:relation/);
  assert.match(app,/if\(!sense.issue&&\(relation!==null\|\|foreignHome\)\)revisedUnresolved/);
