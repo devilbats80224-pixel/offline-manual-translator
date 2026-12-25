@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
+import {printedLiteralPolicy,verifiedInstitutionHeaderLiteral} from '../src/printed-literal-policy.mjs';
 import {renderText} from '../src/core.mjs';
 import {screenReading} from '../src/upload-coverage.mjs';
 const digest='5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7';
@@ -36,8 +36,39 @@ test('same bare token, wrong source context and changed target never receive the
 test('current ordinary, restore and partial reuse bind the exact source ordinal and bypass paint and learning',()=>{
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.renderContext,sourceOrdinal:s\.units\.indexOf\(u\)\}\)[\s\S]*?sourceInstitutionHeader:true\},remembered:null,builtinText:null,autoHit:null/);
- assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.restoredContext,sourceOrdinal:k\}\)[\s\S]*?receipt\[i\]\.result\[k\]=u\.text;[\s\S]*?u\.put\(null\);continue;/);
+ assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.restoredContext,sourceOrdinal:k\}\)[\s\S]*?restoredRow\.result\[k\]=u\.text;[\s\S]*?put\(u,null\);continue;/);
  assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.partialContext,sourceOrdinal:k\}\)[\s\S]*?revisedResults\[k\]=u\.text;revisedUnresolved\[k\]=false;stagedPuts\.push\(\(\)=>u\.put\(null\)\);continue;/);
- assert.match(app,/if\(!a\.sourceInstitutionHeader&&!a\.privateReviewedSlot/);
+ assert.match(app,/if\(!draft\.reviewedMemoryRefresh&&!a\.sourceInstitutionHeader&&!a\.privateReviewedSlot/);
  assert.match(app,/if\(draft\.sourceInstitutionHeader\)\{[\s\S]*?sourceOrdinal:lines\.length[\s\S]*?u\.put\(null\);\s*\}\s*else if\(draft\.primaryOnly/);
+});
+
+test('actual RIT restore branch publishes original through the shared staged page commit, and stale proof never writes',()=>{
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const rowStart=app.indexOf('const restoredRow=stagedMemory?'),rowEnd=app.indexOf('const safety=',rowStart);
+ const roleStart=app.indexOf('if(verifiedInstitutionHeaderLiteral(u.text,{...restoredContext,sourceOrdinal:k}))',rowEnd),roleEnd=app.indexOf('const feed=',roleStart);
+ const commitStart=app.indexOf('if(stagedMemory){',app.indexOf('const publicCurrent=publicPending.every(',roleEnd)),commitEnd=app.indexOf('    // An approved reading',commitStart);
+ assert.ok(rowStart>=0&&rowEnd>rowStart&&roleStart>rowEnd&&roleEnd>roleStart&&commitStart>roleEnd&&commitEnd>commitStart);
+ // Select only the actual staged commit block, excluding its surrounding loops.
+ const commit=app.slice(commitStart,commitEnd),last=commit.indexOf('for(const commit of stagedPuts)commit();')+'for(const commit of stagedPuts)commit();'.length;
+ assert.ok(last>0);
+ const run=new Function('verifiedInstitutionHeaderLiteral','state',`
+  const {receipt,j,stagedMemory,restoredContext,u}=state,i=0,originalReceipt=receipt[i],reviewedMemory={current:()=>state.live},restoreFooterDrafts=[];
+  const receiptCurrent=()=>receipt[i]===originalReceipt;let provePublicResult=true;
+  `+app.slice(rowStart,rowEnd)+`
+  for(const [k,unit] of [[0,u]]){const u=unit;
+  `+app.slice(roleStart,roleEnd)+`
+   state.fellThrough=true;
+  }
+  state.beforeCommit={target:receipt[0].result[0],unresolved:receipt[0].unresolved[0],puts:[...state.puts]};
+  `+commit.slice(0,last)+'}return provePublicResult;');
+ const setup=(stagedMemory=true,live=true,restoredContext=exact)=>{
+  const state={stagedMemory,live,restoredContext,receipt:[{result:['wrong institution'],unresolved:[true]}],j:{publicResultRevision:'old'},puts:[],fellThrough:false};
+  state.u={text:'RIT',put:value=>state.puts.push(value)};return state;
+ };
+ const staged=setup();assert.equal(run(verifiedInstitutionHeaderLiteral,staged),null);
+ assert.deepEqual(staged.beforeCommit,{target:'wrong institution',unresolved:true,puts:[]});
+ assert.deepEqual(staged.receipt[0],{result:['RIT'],unresolved:[false]});assert.deepEqual(staged.puts,[null]);assert.equal(staged.j.publicResultRevision,undefined);assert.equal(staged.fellThrough,false);
+ const ordinary=setup(false);assert.equal(run(verifiedInstitutionHeaderLiteral,ordinary),null);assert.deepEqual(ordinary.puts,[null]);assert.equal(ordinary.receipt[0].result[0],'RIT');
+ const stale=setup(true,false);assert.throws(()=>run(verifiedInstitutionHeaderLiteral,stale),/已核對譯文來源已變動/);assert.deepEqual(stale.puts,[]);assert.equal(stale.receipt[0].result[0],'wrong institution');assert.equal(stale.receipt[0].unresolved[0],true);
+ const foreign=setup(true,true,{...exact,documentDigest:'0'.repeat(64)});assert.equal(run(verifiedInstitutionHeaderLiteral,foreign),true);assert.equal(foreign.fellThrough,true);assert.deepEqual(foreign.puts,[]);assert.equal(foreign.receipt[0].result[0],'wrong institution');
 });
