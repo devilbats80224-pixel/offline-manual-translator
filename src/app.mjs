@@ -1281,6 +1281,7 @@ function showCurrent(){
   $('progress').max=j?.doc?.sections.length??1;
   $('progress').value=j?.sections.length??0;
   if(j?.automaticBatchSummary)$('progress').dataset.automaticBatchSummary=JSON.stringify(j.automaticBatchSummary);else delete $('progress').dataset.automaticBatchSummary;
+  updateAssociationBatchTerminal(j);
   $('progress').dataset.batchMemoryHits=String(j?.batchMemoryHits??0);$('progress').dataset.memoryHits=String(j?.memoryHits??0);$('progress').dataset.procedureHits=String(j?.procedureHits??0);
   $('count').textContent='正文 '+(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
   showImageProgress(j);
@@ -1768,6 +1769,23 @@ const syncNativeSelection=createNativeWorkerSelectionTracker(previous=>{
   delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;
   delete $('progress').dataset.ocrWork;delete $('progress').dataset.ocrLanes;
 });
+// A terminal observation is only a same-job diagnostic, never a grant.
+// Reuse the existing live receipt reader and exact source fence; nested
+// output edits or revoked reviewed context invalidate the published marker.
+function captureAssociationBatchTerminalCurrent(job){
+ const doc=job.doc,output=job.sections,images=job.imageSections,revision=coverageRevision(job);
+ const token=captureOutputCoverageContext(doc,output,images,revision);
+ const evidence=JSON.stringify(readTranslationAssociationEvidence(doc,output));
+ return ()=>{try{return job.doc===doc&&job.sections===output&&job.imageSections===images&&readyDocument(job)&&
+   outputCoverageCurrent(token,doc,output,images,coverageRevision(job))&&JSON.stringify(readTranslationAssociationEvidence(doc,output))===evidence;}catch{return false;}};
+}
+function updateAssociationBatchTerminal(job){
+ if(job===current&&job?.associationBatchTerminal&&job.associationBatchTerminalCurrent?.())$('progress').dataset.associationBatchTerminal=JSON.stringify(job.associationBatchTerminal);
+ else delete $('progress').dataset.associationBatchTerminal;
+}
+// A read-only diagnostic refresh revalidates the live graph on demand. It
+// cannot write memory or restore an expired source receipt.
+$('progress').addEventListener('paperflow-association-terminal-observe',()=>updateAssociationBatchTerminal(current));
 function redraw(){
   syncNativeSelection(current);
   publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();showCurrent();setButtons();
@@ -2113,6 +2131,11 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null}={}){
   if(eligible.every(readyDocument)){
     for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);if(job.historyLegacy)await saveHistory(job);}
     status(eligible.some(j=>j.sourceConflictReconciled)?'已沿用核對過的頁面；品名依原文翻譯，料號與數值照錄，請查看需要核對的段落。':eligible.every(j=>j.publicResultRevision)?(eligible.some(j=>j.incomplete)?'已套用網站已校對內容；有些段落仍需完成中文核對，請查看提示。':'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。'):'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
+    for(const job of eligible)if(/^[a-f0-9]{64}$/u.test(job.doc?.fileDigest??'')){
+      job.associationBatchTerminalCurrent=captureAssociationBatchTerminalCurrent(job);
+      job.associationBatchTerminal={edition:job.doc.fileDigest,historySaved:false,state:'reused-no-fresh-translation',batch:null};
+      if(job===current)updateAssociationBatchTerminal(job);
+    }
     if(eligible.includes(current)&&readyDocument(current))current?.doc?.prepareReadyNativeSave?.();
     openPdfPreview(current,{automatic:true});return;
   }
@@ -2124,8 +2147,10 @@ function queuePublicMaintenance(job){
  for(const term of preflightPublicMaintenanceQueries(job.doc.fileDigest,job.doc.sections))void publicCatalog.searchExcerpt(term);
 }
 async function learnFinishedJob(job){
+ job.associationBatchState='not-eligible';
  if(fullSopOffline||!memoryOption.checkbox.checked||!readyDocument(job)||cancelled||$('page-step').checked||
     job.resumed||job.publicResultRevision||!job.autoProposals?.rows.length||!job.automaticScope)return;
+ job.associationBatchState='held';
  // The preview is ready. If the initial IndexedDB open timed out, reopen
  // once now, without delaying extraction or translation. Do not treat a
  // missing ledger as empty or merge in a different glossary generation.
@@ -2142,6 +2167,7 @@ async function learnFinishedJob(job){
   !findScopedCorrection(corrections,manualScope,x.source));
  const admission=job.doc.renderComparison?translationAssociationProposalsCurrent(job.doc,job.sections,candidates):null;
  const proposals=admission?candidates.filter((_x,i)=>admission[i]===true):candidates;
+ if(!proposals.length){job.associationBatchState='no-current-proposals';return;}
  const doc=job.doc,sections=doc.sections,output=job.sections,correctionSnapshot=corrections,correctionBytes=serializeCorrections(corrections);
  const catalog=job.docConsumables,termSnapshot=JSON.stringify([...terms]),profile=job.profile,edition=doc.fileDigest;
  const chamberScope=chamberScopeFor(job),cassetteFeedContext=job.cassetteFeedContext;
@@ -2156,11 +2182,11 @@ async function learnFinishedJob(job){
  const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,completeBatch:true,onReport:r=>{batchReport=r;},verify:(source,translation,row)=>
     verifyAutomaticRelation(source,translation,terms,maintenanceRenderingContext(doc,row.page,chamberScope,undefined,cassetteFeedContext,scope))});
  if(!allowed())return;
- if(memory===savedState){if(batchReport)job.automaticBatchSummary={...batchReport,durableReadback:false,changed:false};return;}
+ if(memory===savedState){if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:false,changed:false};job.associationBatchState='unchanged';}return;}
  try{
   // Existing CAS save performs independent readback. No changes to manual
   // corrections, source-bound bundled entries, storage cap or permission.
-  const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary}});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport)job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};}}
+  const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary}});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};job.associationBatchState='readback-confirmed';}}}
  catch{/* Manual corrections and the current translation are untouched. */}
 }
 async function runBatch(eligible){
@@ -2170,7 +2196,7 @@ async function runBatch(eligible){
   if(eligible.includes(current))publicCatalog.startFor(current?.doc?.sections);
   cancelled=false;
   const selectedAtStart=current;
-  for(const job of eligible){job.ocrWork=createImageRecognitionCounter();if(job===current)$('progress').dataset.ocrWork=JSON.stringify(job.ocrWork.snapshot());}
+  for(const job of eligible){job.associationBatchTerminal=null;job.automaticBatchSummary=null;if(job===current)delete $('progress').dataset.associationBatchTerminal;job.ocrWork=createImageRecognitionCounter();if(job===current)$('progress').dataset.ocrWork=JSON.stringify(job.ocrWork.snapshot());}
   const j=eligible.length===1?eligible[0]:null;
   const stamp=j&&activeGlossary(j);
   const usePrefetch=!__LITE__&&j&&j.doc?.hasEnglish!==false&&!$('page-step').checked&&!finished(j)&&awaitingImages(j)&&j.imageSections.length<j.doc.sections.length;
@@ -2207,7 +2233,17 @@ async function runBatch(eligible){
         if(current===selectedAtStart&&readyDocument(current))current.doc?.prepareReadyNativeSave?.();
         offerProgressivePreview(current);
       }
-      for(const job of eligible){if(whole)await learnFinishedJob(job);await saveHistory(job);if(whole)await saveRepeat(job);}
+      for(const job of eligible){
+       const edition=job.doc?.fileDigest,doc=job.doc,output=job.sections,revision=activeGlossary(job),outputStamp=JSON.stringify(output.map(e=>[e.lines,e.result,e.unresolved]));
+       if(whole)await learnFinishedJob(job);
+       const historySaved=await saveHistory(job);
+       if(whole)await saveRepeat(job);
+       if(whole&&job.doc===doc&&job.sections===output&&JSON.stringify(output.map(e=>[e.lines,e.result,e.unresolved]))===outputStamp&&activeGlossary(job)===revision&&!cancelled&&readyDocument(job)&&/^[a-f0-9]{64}$/u.test(edition??'')){
+        job.associationBatchTerminalCurrent=captureAssociationBatchTerminalCurrent(job);
+        job.associationBatchTerminal={edition,historySaved:historySaved===true,state:job.associationBatchState??'held',batch:job.automaticBatchSummary??null};
+        if(job===current)updateAssociationBatchTerminal(job);
+       }
+      }
     }
     void retrySettledEvidence();
   }

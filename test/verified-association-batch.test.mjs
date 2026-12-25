@@ -57,3 +57,20 @@ test('actual mergeSession loader cannot adopt newer readback correction basis wi
   const r=await run();assert.equal(r.ok,!newer);assert.deepEqual(r.corrections,['prior','local']);assert.equal(r.basis?.corrections,newer?undefined:'["prior","local"]');
  }
 });
+
+test('actual final association terminal guards nested geometry/output/revision and no-scope scanned current source',async()=>{
+ const {readFileSync}=await import('node:fs'),{captureOutputCoverageContext,outputCoverageCurrent}=await import('../src/upload-coverage.mjs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),begin=app.indexOf('function captureAssociationBatchTerminalCurrent('),end=app.indexOf('\nfunction updateAssociationBatchTerminal(',begin);
+ assert.ok(begin>=0&&end>begin);
+ const fixture=()=>{
+  const u={text:'source',orig:'source',boxes:[{x:1,y:2,w:3,h:4,noOverlay:false}]};
+  const doc={renderComparison(){},fileDigest:'a'.repeat(64),sections:[{p:1,units:[u],view:{x:0,y:0,w:100,h:100,rotation:0}}]};
+  const job={doc,sections:[{lines:['source'],result:['譯文'],unresolved:[false]}],imageSections:[],automaticScope:null};
+  const state={terms:'terms',receipt:['live'],ready:true};
+  const capture=new Function('coverageRevision','captureOutputCoverageContext','outputCoverageCurrent','readTranslationAssociationEvidence','readyDocument',app.slice(begin,end)+'\nreturn captureAssociationBatchTerminalCurrent;')(()=>[state.terms],captureOutputCoverageContext,outputCoverageCurrent,()=>state.receipt,()=>state.ready);
+  return {job,state,u,current:capture(job)};
+ };
+ for(const mutate of [x=>x.job.sections[0].result[0]='其他',x=>x.job.sections[0].lines[0]='other',x=>x.job.sections[0].unresolved[0]=true,x=>x.u.boxes[0].x++,x=>x.state.receipt=[],x=>x.state.terms='other',x=>x.state.ready=false,x=>x.job.doc={...x.job.doc},x=>x.job.imageSections.push({lines:[],result:[]})]){
+  const x=fixture();assert.equal(x.current(),true);mutate(x);assert.equal(x.current(),false);
+ }
+});
