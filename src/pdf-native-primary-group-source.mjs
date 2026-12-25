@@ -5,7 +5,7 @@
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument,readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-reading.mjs';
-import {prepareAtomicPrimarySourceOmission} from './pdf-native-scoped-omission.mjs';
+import {prepareAtomicPrimarySourceOmission,prepareAtomicPrimaryVisibilityVariants} from './pdf-native-scoped-omission.mjs';
 import {boundedSourceSHA256 as textSHA} from './bounded-source-sha.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
@@ -27,6 +27,9 @@ function requestSnapshot(r){
  return {pageNumber:r.pageNumber,view:r.view.slice(),rows};
 }
 const typedLength=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get;
+const plainSourceBytes=v=>v instanceof Uint8Array&&Object.getPrototypeOf(v)===Uint8Array.prototype&&ArrayBuffer.isView(v)&&
+ !['length','byteLength','byteOffset','buffer','slice','constructor'].some(k=>Object.hasOwn(v,k));
+const exactSourceBytes=(v,copy)=>plainSourceBytes(v)&&typedLength.call(v)===typedLength.call(copy)&&Uint8Array.prototype.every.call(copy,(n,i)=>v[i]===n);
 const scope=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
 const overlaps=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
 const inside=(a,b)=>a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3];
@@ -52,14 +55,18 @@ function projectedStyle(member,styles,raw){
 }
 const sourcePlans=new WeakMap();
 const freezeData=x=>{if(x&&typeof x==='object'&&!ArrayBuffer.isView(x)){for(const v of Object.values(x))freezeData(v);Object.freeze(x);}return x;};
-export function atomicPrimaryNativeSourceCurrent(plan){try{const r=sourcePlans.get(plan);if(!r||!r.valid)return false;r.valid=Boolean(r.current()&&plan.omitted.bytes.length===r.bytes.length&&r.bytes.every((v,i)=>plan.omitted.bytes[i]===v));return r.valid;}catch{return false;}}
+export function atomicPrimaryNativeSourceCurrent(plan){
+ const r=sourcePlans.get(plan);if(!r||!r.valid)return false;
+ try{r.valid=Boolean(r.current()&&exactSourceBytes(plan.omitted.bytes,r.bytes));return r.valid;}
+ catch{r.valid=false;return false;}
+}
 export async function prepareAtomicPrimaryNativeSource({source,sourceSha,request,open,OPS,signal}={}){
  let task;
  try{
-  if(signal?.aborted||!hash(sourceSha)||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||!ArrayBuffer.isView(source)||typedLength.call(source)<1||typedLength.call(source)>8*1024*1024||typeof open!=='function'||!OPS)return null;
+  if(signal?.aborted||!hash(sourceSha)||!plainSourceBytes(source)||typedLength.call(source)<1||typedLength.call(source)>8*1024*1024||typeof open!=='function'||!OPS)return null;
   const selected=requestSnapshot(request);if(!selected)return null;
   const refs=()=>[request.view,request.rows,...request.rows.flatMap(r=>[r,r.boxes,...r.boxes])];
-  const originalRefs=refs(),sealed=new Uint8Array(source),current=()=>!signal?.aborted&&same(requestSnapshot(request),selected)&&refs().every((v,i)=>v===originalRefs[i])&&typedLength.call(source)===sealed.length&&sealed.every((v,i)=>source[i]===v);
+  const originalRefs=refs(),sealed=new Uint8Array(source),current=()=>!signal?.aborted&&same(requestSnapshot(request),selected)&&refs().every((v,i)=>v===originalRefs[i])&&exactSourceBytes(source,sealed);
   if(await sha(sealed)!==sourceSha||!current())return null;
   task=open(sealed.slice(),{fontExtraProperties:true});const pdf=await task.promise;if(!current()||pdf.numPages>24)return null;
   const p=await pdf.getPage(selected.pageNumber);if(!current()||p.rotate!==0||!same(p.view,selected.view)||!same(await p.getAnnotations({intent:'any'}),[]))return null;
@@ -97,4 +104,25 @@ export async function prepareAtomicPrimaryNativeSource({source,sourceSha,request
   await task.destroy();task=null;if(!current())return null;
   const plan=freezeData({omitted,members:mapped,sourceOnly:true,paintAuthority:false,visualAccepted:false});sourcePlans.set(plan,{current,bytes:omitted.bytes.slice(),valid:true});return plan;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
+}
+
+// Only an already-minted, currently valid exact source plan can request
+// the original-glyph visibility derivatives. This is source-only and one
+// use; no host/worker or ordinary paint authorization is returned.
+const sourceVisibilityProofs=new WeakMap();
+export function atomicPrimaryNativeSourceVisibilityCurrent(plan,result){
+ const r=sourceVisibilityProofs.get(result);if(!r||!r.valid||r.plan!==plan)return false;
+ try{
+  r.valid=Boolean(atomicPrimaryNativeSourceCurrent(plan)&&r.live()&&result.variants.length===r.bytes.length&&result.variants.every((v,i)=>exactSourceBytes(v.bytes,r.bytes[i])));return r.valid;
+ }catch{r.valid=false;return false;}
+}
+export async function prepareAtomicPrimaryNativeSourceVisibility(plan,{open,OPS,signal,current}={}){
+ const live=()=>!signal?.aborted&&typeof current==='function'&&current()===true&&atomicPrimaryNativeSourceCurrent(plan);
+ try{
+  if(!live())return null;
+  const result=await prepareAtomicPrimaryVisibilityVariants(plan.omitted,{open,OPS,signal,current:live});
+  if(!live()||result?.sourceOnly!==true||result.paintAuthority!==false)return null;
+  freezeData(result);sourceVisibilityProofs.set(result,{plan,live,bytes:result.variants.map(v=>v.bytes.slice()),valid:true});
+  return atomicPrimaryNativeSourceVisibilityCurrent(plan,result)?result:null;
+ }catch{return null;}
 }

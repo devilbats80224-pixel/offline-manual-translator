@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto';
 import {PDFDocument,PDFName,PDFArray,PDFDict,PDFRef} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {prepareAtomicPrimaryNativeSource,atomicPrimaryNativeSourceCurrent} from '../src/pdf-native-primary-group-source.mjs';
+import {prepareAtomicPrimaryNativeSource,atomicPrimaryNativeSourceCurrent,prepareAtomicPrimaryNativeSourceVisibility,atomicPrimaryNativeSourceVisibilityCurrent} from '../src/pdf-native-primary-group-source.mjs';
 import {readNativePageResourceWitness,sameAtomicPrimaryNonselectedPages,sameAtomicPrimaryResourceSubset} from '../src/pdf-native-resource-witness.mjs';
 import {prepareDisplayBoundPageOmission,prepareAtomicPrimarySourceOmission} from '../src/pdf-native-scoped-omission.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
@@ -118,6 +118,40 @@ export async function verifyAtomicPrimaryNativeSource({args,entry}){
  assert.deepEqual(plan.members.map(m=>[m.rowIndex,m.sourceSHA,m.targetSHA,m.scopes.length]),entry.primaryGroups[0].rows.map((r,i)=>[r.index,r.sourceSHA,r.targetSHA,i+1]));
  assert.deepEqual(plan.members.map(m=>m.spans.map(s=>[s.start,s.end,s.sourceSHA.slice(0,8)])),[[[22,31,'35f9896e'],[40,47,'d440eff3']],[[13,37,'61f32a51'],[56,62,'4ac709aa']]]);
  for(const m of plan.members)for(const span of m.spans){assert.equal(H(m.target.slice(span.start,span.end)),span.sourceSHA);assert.equal(span.bold,true);assert.equal(span.italic,false);}
+ // The separately authorized source-only visibility derivation never
+ // accepts a copied plan, has exactly one use, and preserves all nonselected
+ // source semantics and resource identities before the caller can render.
+ const visibilityArgs={open,OPS,current:()=>true};
+ assert.equal(await prepareAtomicPrimaryNativeSourceVisibility(structuredClone(plan),visibilityArgs),null);
+ const visibility=await prepareAtomicPrimaryNativeSourceVisibility(plan,visibilityArgs);
+ assert.ok(visibility);assert.equal(visibility.sourceOnly,true);assert.equal(visibility.paintAuthority,false);assert.equal(visibility.sourceSha,sourceSha);assert.equal(visibility.omissionSHA,plan.omitted.binding.sha);assert.equal(visibility.pageNumber,7);
+ assert.deepEqual(visibility.variants.map(v=>v.showCount),[5,4,2]);assert.equal(new Set(visibility.variants.map(v=>v.sha)).size,3);
+ for(const v of visibility.variants){assert.equal(H(v.bytes),v.sha);assert.notEqual(v.sha,sourceSha);assert.notEqual(v.sha,plan.omitted.binding.sha);}
+ assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(plan,visibility),true);
+ assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(plan,structuredClone(visibility)),false);
+ const otherPlan=await prepareAtomicPrimaryNativeSource(input);assert.ok(otherPlan);
+ assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(otherPlan,visibility),false);
+ assert.equal(await prepareAtomicPrimaryNativeSourceVisibility(plan,visibilityArgs),null);
+ const variantByte=visibility.variants[0].bytes[0];visibility.variants[0].bytes[0]^=1;
+ assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(plan,visibility),false);visibility.variants[0].bytes[0]=variantByte;
+ assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(plan,visibility),false);
+ const staleRequest=structuredClone(request),stalePlan=await prepareAtomicPrimaryNativeSource({...input,request:staleRequest});assert.ok(stalePlan);
+ const pendingVisibility=prepareAtomicPrimaryNativeSourceVisibility(stalePlan,visibilityArgs);staleRequest.rows[0].boxes[0].x+=.01;assert.equal(await pendingVisibility,null);staleRequest.rows[0].boxes[0].x-=.01;
+ assert.equal(await prepareAtomicPrimaryNativeSourceVisibility(stalePlan,visibilityArgs),null);
+ const abortedPlan=await prepareAtomicPrimaryNativeSource(input),controller=new AbortController();assert.ok(abortedPlan);controller.abort();assert.equal(await prepareAtomicPrimaryNativeSourceVisibility(abortedPlan,{...visibilityArgs,signal:controller.signal}),null);
+ const changedPlan=await prepareAtomicPrimaryNativeSource(input);assert.ok(changedPlan);changedPlan.omitted.bytes[0]^=1;assert.equal(await prepareAtomicPrimaryNativeSourceVisibility(changedPlan,visibilityArgs),null);
+ // A restored throwing live callback or same-value typed-array length
+ // accessor must not revive either visibility or original source custody.
+ let mode='live';const throwPlan=await prepareAtomicPrimaryNativeSource(input);assert.ok(throwPlan);
+ const thrownVisibility=await prepareAtomicPrimaryNativeSourceVisibility(throwPlan,{open,OPS,current:()=>{if(mode==='throw')throw Error('test-current');return true;}});
+ assert.ok(thrownVisibility);assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(throwPlan,thrownVisibility),true);
+ mode='throw';assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(throwPlan,thrownVisibility),false);mode='live';assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(throwPlan,thrownVisibility),false);
+ let accessorCalls=0;const accessPlan=await prepareAtomicPrimaryNativeSource(input),accessVisibility=await prepareAtomicPrimaryNativeSourceVisibility(accessPlan,visibilityArgs);assert.ok(accessVisibility);
+ const variant=accessVisibility.variants[0].bytes,variantLength=variant.length;Object.defineProperty(variant,'length',{configurable:true,get(){accessorCalls++;return variantLength;}});
+ assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(accessPlan,accessVisibility),false);delete variant.length;assert.equal(atomicPrimaryNativeSourceVisibilityCurrent(accessPlan,accessVisibility),false);assert.equal(accessorCalls,0);
+ const oldPlan=await prepareAtomicPrimaryNativeSource(input);assert.ok(oldPlan);const oldBytes=oldPlan.omitted.bytes,oldLength=oldBytes.length;
+ Object.defineProperty(oldBytes,'length',{configurable:true,get(){accessorCalls++;throw Error('test-length');}});assert.equal(atomicPrimaryNativeSourceCurrent(oldPlan),false);delete oldBytes.length;assert.equal(oldBytes.length,oldLength);assert.equal(atomicPrimaryNativeSourceCurrent(oldPlan),false);assert.equal(accessorCalls,0);
+ const alteredSource=source.slice();Object.defineProperty(alteredSource,'length',{configurable:true,get(){accessorCalls++;return source.length;}});assert.equal(await prepareAtomicPrimaryNativeSource({...input,source:alteredSource}),null);assert.equal(accessorCalls,0);
  const projection=await verifyAtomicPrimaryResourceProjection(source,plan.omitted.bytes),wire=await verifyAtomicPrimaryWire(source,sourceSha,request,plan);
  const rest=await readNativePageResourceWitness({document:await PDFDocument.load(plan.omitted.bytes),pageNumber:7,ordered:true,soleOverprintModeResources:true});assert.deepEqual(rest.soleOverprintModeResourceClosure,plan.omitted.binding.soleOverprintModeResourceClosure);
  assert.equal(await sameAtomicPrimaryNonselectedPages(await PDFDocument.load(source),await PDFDocument.load(plan.omitted.bytes),7),true);
@@ -153,5 +187,5 @@ export async function verifyAtomicPrimaryNativeSource({args,entry}){
   p.node.set(N('Contents'),d.context.register(d.context.flateStream(Uint8Array.from(text,c=>c.charCodeAt(0)))));
   const b=await d.save({useObjectStreams:false});assert.equal(await prepareAtomicPrimarySourceOmission({source:b,sourceSha:H(b),pageNumber:7,displayRotation:0,targets,open,OPS}),null);negatives++;
  }
- return {groups:1,negatives,...projection,...wire};
+ return {groups:1,negatives,...projection,...wire,visibilityVariants:3,visibilityNegatives:17};
 }

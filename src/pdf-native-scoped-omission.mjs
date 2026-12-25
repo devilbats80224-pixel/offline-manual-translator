@@ -9,7 +9,7 @@ import {PDFArray,PDFDocument,PDFName,PDFRawStream,decodePDFRawStream} from 'pdf-
 import {pdfVectorMarks,pdfFontTraits} from './pdf-style.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {telCompositeEdition,telCompositeBytes,telCompositeScopes,telCompositeProtectedNeighbor} from './public-tel-composite.mjs';
-import {readNativePageResourceWitness,sameTelResourceClosure,sameFo13ResourceClosure,fo13NativeEdition} from './pdf-native-resource-witness.mjs';
+import {readNativePageResourceWitness,sameTelResourceClosure,sameFo13ResourceClosure,sameAtomicPrimaryNonselectedPages,fo13NativeEdition} from './pdf-native-resource-witness.mjs';
 import {quotedShowOps,tokenize} from './pdf-native-row-span-pilot.mjs';
 import {admitsExactDualBomBudget,exactDualBomSelection} from './reconstructed-bom-omission-budget.mjs';
 const N=PDFName.of;
@@ -301,6 +301,7 @@ export async function preparePreservedRasterSourceOmission(args={}){
 // A separate source-only route; no existing generic worker acquires this
 // graph or blank-next-line admission through a caller-provided flag.
 const atomicPrimarySourceMode=Symbol('atomic primary source-only omission');
+const atomicSourceVisibilityLeases=new WeakMap();
 export async function prepareAtomicPrimarySourceOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation}={}){
  if(displayRotation!==0||!Array.isArray(targets)||targets.length<2||targets.length>12)return null;
  const fence=exactTargetFence(targets,targets.length);if(!fence)return null;
@@ -429,7 +430,47 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   note('native-omission-proved');
   const finalSha=await hash(omission.bytes);check();
   if((seventh||preserved)&&(source.length!==sealed.length||!Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v)))return null;
-  return {bytes:omission.bytes,binding:{sourceSha:sealedSha,pageNumber,sha:finalSha,scopes:targets.map(t=>t.scope.slice()),...(targets.length===1?{scope:targets[0].scope.slice()}:{}),
+  const result={bytes:omission.bytes,binding:{sourceSha:sealedSha,pageNumber,sha:finalSha,scopes:targets.map(t=>t.scope.slice()),...(targets.length===1?{scope:targets[0].scope.slice()}:{}),
    ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams,...(styleProof?{sourceOnly:true,paintAuthority:false,sourceStyles:operatorGroups.map(g=>g.map(op=>{const r=before.out.find(x=>x.i===op);return {operatorIndex:op,sourceSHA:boundedSourceSHA256(r.text.trim()),style:r.style};})),soleOverprintModeResourceClosure:witness.soleOverprintModeResourceClosure}:{}),...(preserved?{sourceOnly:true,paintAuthority:false,preservedRasterResourceClosure:witness.preservedRasterResourceClosure}:{}),...(seventh?{sourceOnly:true,paintAuthority:false,seventhTargetSHA:telSeventhTargetHash}: {})}};
+  if(atomicPrimary&&styleProof&&witness.streams.length===1){
+   const groups=operatorGroups.map(g=>g.map(op=>before.out.findIndex(r=>r.i===op)));
+   if(groups.every(g=>g.length&&g.every(i=>i>=0&&slots[i].k!=='blank-next-line'))){
+    atomicSourceVisibilityLeases.set(result,{sealed,sourceSha:sealedSha,pageNumber,decodedSha:witness.decodedSha,rawText:text,slots:slots.map(r=>({...r})),groups,before,closure:witness.soleOverprintModeResourceClosure,finalSha});
+   }
+  }
+  return result;
+ }catch{return null;}
+}
+
+// Source-only one-use derivation from an exact already-attested atomic
+// omission, not a request for more arbitrary text modes or a paint mask.
+// Original source mode was proven absent; only each selected original
+// show is made invisible and restored to the witnessed default zero.
+export async function prepareAtomicPrimaryVisibilityVariants(omitted,{open,OPS,signal,current}={}){
+ const r=atomicSourceVisibilityLeases.get(omitted);
+ if(!r||typeof current!=='function'||typeof open!=='function'||!OPS)return null;
+ atomicSourceVisibilityLeases.delete(omitted);
+ const live=()=>!signal?.aborted&&current()===true&&omitted?.binding?.sourceOnly===true&&omitted.binding.paintAuthority===false&&omitted.binding.sha===r.finalSha;
+ try{
+  if(!live()||await hash(omitted.bytes)!==r.finalSha||await hash(r.sealed)!==r.sourceSha||!live()||r.before.modes.length!==0)return null;
+  const original=await PDFDocument.load(r.sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live())return null;
+  const variants=[];
+  for(const indices of r.groups){
+   if(!live()||indices.some(i=>!r.before.out[i].eligible||r.before.out[i].style?.ink!=='#000000'))return null;
+   const edits=indices.map(i=>{const e=r.slots[i];return {offset:e.from,length:e.to-e.from,value:'3 Tr '+r.rawText.slice(e.from,e.to)+' 0 Tr'};});
+   let expected=r.rawText;
+   for(const e of edits.slice().sort((a,b)=>b.offset-a.offset))expected=expected.slice(0,e.offset)+e.value+expected.slice(e.offset+e.length);
+   const v=await stage(r.sealed,r.pageNumber,r.decodedSha,edits,r.sourceSha,false,null,r.closure);
+   if(!v||!live()||v.changedStreams!==1)return null;
+   const reopened=await PDFDocument.load(v.bytes,{updateMetadata:false,throwOnInvalidObject:true}),w=await readNativePageResourceWitness({document:reopened,pageNumber:r.pageNumber,ordered:true,scopedOriginalSha:r.sourceSha,soleOverprintModeResources:true});
+   if(!live()||!w||w.streams.length!==1||!same(w.soleOverprintModeResourceClosure,r.closure)||raw(w.decodedBytes)!==expected||!await sameAtomicPrimaryNonselectedPages(original,reopened,r.pageNumber)||!live())return null;
+   const visible=await read(open,OPS,v.bytes,r.pageNumber,0,false,false,true);if(!visible||!live()||visible.pages!==r.before.pages||!same(visible.view,r.before.view)||visible.rotation!==r.before.rotation||!same(visible.items,r.before.items)||visible.out.length!==r.before.out.length)return null;
+   const expectedRuns=r.before.out.map(({i,...row},index)=>indices.includes(index)?{...row,eligible:false}:row);
+   if(!same(visible.out.map(({i,...row})=>row),expectedRuns)||!same(visible.modes,indices.flatMap(i=>[[visible.out[i].i-1,3],[visible.out[i].i+1,0]])))return null;
+   const sha=await hash(v.bytes);if(!live())return null;
+   variants.push({bytes:v.bytes,sha,showCount:indices.length});
+  }
+  if(!live()||await hash(omitted.bytes)!==r.finalSha||await hash(r.sealed)!==r.sourceSha||!live())return null;
+  return {sourceSha:r.sourceSha,omissionSHA:r.finalSha,pageNumber:r.pageNumber,variants,sourceOnly:true,paintAuthority:false};
  }catch{return null;}
 }
