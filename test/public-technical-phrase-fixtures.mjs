@@ -1,5 +1,7 @@
+import {verifyReviewedPairAppPublicFixture} from './reviewed-pair-app-public-fixture.mjs';
 import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 import {verifyContextualEmphasisSourceFixture} from './contextual-emphasis-source-fixture.mjs';
+import {verifyReviewedPairSourceFixture,verifyNovelReviewedPairPdf} from './reviewed-pair-source-fixture.mjs';
 import {recoveryScopes,verifyRecoverySourceFixture} from './wipe-recovery-procedure-source-fixture.mjs';
 import {scrubScopes,verifyScrubSourceFixture} from './scrub-sequence-condition-source-fixture.mjs';
 import {wettingScopes,verifyWettingSourceFixture} from './wetting-rinsing-drying-source-fixture.mjs';
@@ -68,6 +70,8 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 const root=await realpath(process.argv[2]??'');
 const manifest=await readFile(path.join(root,'manifest.json'));
 assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed public originals required');
+const reviewedPairSource=await verifyReviewedPairSourceFixture(root);assert.equal(reviewedPairSource.actualVerifiedRelations,2);console.log(JSON.stringify({reviewedPairSource}));
+const novelReviewedPair=await verifyNovelReviewedPairPdf();assert.equal(novelReviewedPair.novelActualPdf,1);console.log(JSON.stringify({novelReviewedPair}));
 const nativeOcrProof=await verifyReviewedNativeOcrFixture(root);console.log(JSON.stringify({nativeOcrProof}));
 const ritHeaderProof=await verifyRitInstitutionHeaderFixture(root);console.log(JSON.stringify({ritHeaderProof}));
 console.log(JSON.stringify({yaleInkDiagnosticSource:await verifyYaleInkDiagnosticSource(root)}));
@@ -75,6 +79,7 @@ console.log(JSON.stringify({contextualEmphasisSource:await verifyContextualEmpha
 const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);assert.equal(flatnessProof.terminalCursor.positive,11);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
 const klaBold=await verifyKlaUtahBoldSourceFixture(root);assert.equal(klaBold.positive,6);console.log(JSON.stringify({klaBold}));
 const registry=JSON.parse(manifest).rows;
+console.log(JSON.stringify({reviewedPairAppSource:await verifyReviewedPairAppPublicFixture(root)}));
 const fixtures=await realpath(path.join(root,'fixtures'));
 console.log(JSON.stringify({reviewedMemorySource:await verifyReviewedMemorySourceFixture(root)}));
 console.log(JSON.stringify({trailingUrlSource:await verifyTrailingUrlSourceFixture(root)}));
@@ -86,7 +91,7 @@ const telInput=await readFile(telPath),telResourceProof=await proveTelAppnoteRes
 console.log(JSON.stringify({telResourceProof,telCompositeBinding}));
 let recoveryGroups=0,scrubGroups=0,wettingGroups=0,consumableOutcomeGroups=0,additionalWipeGroups=0,fo14FinalWipeGroups=0,nonChineseCompleteGroups=0,klaUtahRecipeReference=0,ritAsmlReferenceRoles=0,fo11DegreeSupplement=0,fo32CompleteCondition=0,positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0,ritReticleUnloadGroups=0,ritAlignmentFiveReadings=0,yaleGroupedReadings=0,fo10WholeReadings=0,cornellHeldReadings=0,lithiusLiteralRows=0,lithiusMixedRows=0,filenameFooters=0;
 const newCompleteSourceGroups=new Map([['foamtec-13-exact-source-review-5-9',1]]);
-const verifiedNewCompleteSourceGroups=new Set();let completeProcedureRows=0;let fo26WholeCaption=0;
+const verifiedNewCompleteSourceGroups=new Set();let completeProcedureRows=0;let fo26WholeCaption=0;let sharedPmRecommendations=0;
 const provider=()=>{model++;throw Error('unexpected provider');};
 const footerAppSource=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const footerAppStart=footerAppSource.indexOf('function currentFilenameFooter('),footerAppEnd=footerAppSource.indexOf('function maintenanceRenderingContext(',footerAppStart);
@@ -204,6 +209,16 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
      assert.ok(proof,'exact source-only reconstruction');
      assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
      for(const row of proof.readings){assert.equal(H(row.source),row.sourceSHA);if(row.target!==null)assert.equal(H(row.target),row.targetSHA);else assert.match(row.retainTargetSHA,/^[a-f0-9]{64}$/);}
+     if(['foamtec-31','foamtec-32'].includes(m.id)&&page===1){
+      const reviewed=proof.readings.filter(row=>row.sourceSHA==='ba080cfd11ae0711f0e386a25aab288dd4761e963b7f3d7ea195cc157c07d356');
+      assert.equal(reviewed.length,1);const row=reviewed[0];assert.equal(row.targetSHA,'bbdde476560126ceca651d45d5c6d9a32a0e02f81f62ef141a2bbef0057d4e4f');
+      const nativePageLines=s.units.map(u=>u.orig),context={nativePageLines,maintenanceContext:true};
+      const shared=await renderText(row.source,new Map(),provider,context);
+      assert.equal(shared.text,row.target);assert.equal(shared.verifiedProcedure,true);assert.equal(shared.review,false);
+      assert.equal(await verifySavedProcedure(row.source,row.target,new Map(),context),true);
+      assert.equal(nativePageLines.filter(line=>line===row.source).length,1);
+      sharedPmRecommendations++;
+     }
      reconstructedAffected+=proof.affected;reconstructedMembers+=proof.readings.length;
      const ritReticle=await verifyRitReticleUnloadSource({doc,args,token,proof,entry:reconstructedCatalog.find(x=>x.edition===edition&&x.page===page)});ritReticleUnloadGroups+=ritReticle.groups;negatives+=ritReticle.negatives;
      const ritAlignment=await verifyRitAlignmentFiveSource({doc,args,token,proof,entry:reconstructedCatalog.find(x=>x.edition===edition&&x.page===page)});ritAlignmentFiveReadings+=ritAlignment.groups;negatives+=ritAlignment.negatives;
@@ -490,5 +505,5 @@ for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))
  assert.deepEqual(await readCanonicalReviewedCompositedBatch({source:imageBytes,edition,open,OPS,createCanvas:driftCanvas}),[]);assert.ok(canvasCalls>0);negatives++;
  compositedImageOwners+=p.length;
 }
-assert.equal(consumableOutcomeGroups,3);assert.equal(additionalWipeGroups,15);assert.equal(fo14FinalWipeGroups,5);assert.equal(nonChineseCompleteGroups,4);assert.equal(klaUtahRecipeReference,1);assert.equal(ritAsmlReferenceRoles,1);assert.equal(fo11DegreeSupplement,1);assert.equal(fo32CompleteCondition,1);assert.equal(completeProcedureRows,15);assert.equal(filenameFooters,68);assert.deepEqual([...verifiedNewCompleteSourceGroups].sort(),[...newCompleteSourceGroups.keys()].sort());assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,226);assert.equal(reconstructedMembers,164);assert.equal(recoveryGroups,17);assert.equal(scrubGroups,19);assert.equal(wettingGroups,14);assert.equal(ritReticleUnloadGroups,1);assert.equal(ritAlignmentFiveReadings,5);assert.equal(fo26WholeCaption,1);assert.equal(cornellHeldReadings,16);assert.equal(yaleGroupedReadings,9);assert.equal(fo10WholeReadings,4);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
-console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,recoveryGroups,scrubGroups,wettingGroups,consumableOutcomeGroups,additionalWipeGroups,fo14FinalWipeGroups,nonChineseCompleteGroups,klaUtahRecipeReference,ritAsmlReferenceRoles,fo11DegreeSupplement,fo32CompleteCondition,ritReticleUnloadGroups,ritAlignmentFiveReadings,yaleGroupedReadings,fo10WholeReadings,cornellHeldReadings,fo26WholeCaption,filenameFooters,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));
+assert.equal(sharedPmRecommendations,2);assert.equal(consumableOutcomeGroups,3);assert.equal(additionalWipeGroups,15);assert.equal(fo14FinalWipeGroups,5);assert.equal(nonChineseCompleteGroups,4);assert.equal(klaUtahRecipeReference,1);assert.equal(ritAsmlReferenceRoles,1);assert.equal(fo11DegreeSupplement,1);assert.equal(fo32CompleteCondition,1);assert.equal(completeProcedureRows,15);assert.equal(filenameFooters,68);assert.deepEqual([...verifiedNewCompleteSourceGroups].sort(),[...newCompleteSourceGroups.keys()].sort());assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,226);assert.equal(reconstructedMembers,164);assert.equal(recoveryGroups,17);assert.equal(scrubGroups,19);assert.equal(wettingGroups,14);assert.equal(ritReticleUnloadGroups,1);assert.equal(ritAlignmentFiveReadings,5);assert.equal(fo26WholeCaption,1);assert.equal(cornellHeldReadings,16);assert.equal(yaleGroupedReadings,9);assert.equal(fo10WholeReadings,4);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
+console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,sharedPmRecommendations,recoveryGroups,scrubGroups,wettingGroups,consumableOutcomeGroups,additionalWipeGroups,fo14FinalWipeGroups,nonChineseCompleteGroups,klaUtahRecipeReference,ritAsmlReferenceRoles,fo11DegreeSupplement,fo32CompleteCondition,ritReticleUnloadGroups,ritAlignmentFiveReadings,yaleGroupedReadings,fo10WholeReadings,cornellHeldReadings,fo26WholeCaption,filenameFooters,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));

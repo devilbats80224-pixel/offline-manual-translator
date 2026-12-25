@@ -48,7 +48,7 @@ test('fresh, restored, partial and warm consumers use the same current source-bo
  assert.match(app,/reviewedMemoryShouldRefresh\(refreshedMemory,u.text,restoredRow\.result\[k\]\)[\s\S]*?restoredRow\.result\[k\]=refreshedMemory\.draft\.text/u);
  assert.match(app,/reviewedMemoryShouldRefresh\(refreshedMemory,u.text,cached\.result\[k\]\)[\s\S]*?revisedResults\[k\]=refreshedMemory\.draft\.text/u);
  assert.match(app,/reviewedMemoryPage&&drafts\.some\(d=>d\.reviewedMemoryCurrent&&!d\.reviewedMemoryCurrent\(\)\)/u);
- assert.match(app,/!automaticPage&&!reviewedMemoryPage&&!footerPageDrafts\.length&&lines\.length%3===0/u);
+ assert.match(app,/!automaticPage&&!reviewedMemoryPage&&!contextBatchPage&&!footerPageDrafts\.length&&lines\.length%3===0/u);
  assert.equal([...app.matchAll(/sourceCurrent:reviewedMemorySource\(/gu)].length,4);
  assert.match(app,/if\(receipt\[i\]!==originalReceipt\|\|!reviewedMemory.current\(\)\)[\s\S]*?receipt\[i\]=restoredRow;\s*for\(const commit of stagedPuts\)commit\(\)/u);
  assert.match(app,/saved\.sourceCurrent\(\)\?saved:null/u);

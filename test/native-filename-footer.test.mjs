@@ -37,7 +37,7 @@ test('fresh, restore and partial actual app branches preserve original footer wi
  assert.match(app,/if\(currentFilenameFooter\(j,u,renderContext,s\.units\.indexOf\(u\),terms,correctionSnapshot\)\)[\s\S]*?sourceFilenameFooter:true,sourceFooterCurrent\},remembered:null,builtinText:null,autoHit:null/);
  assert.match(app,/if\(currentFilenameFooter\(j,u,partialContext,k,terms\)\)\{[\s\S]*?footerCurrent\.push[\s\S]*?revisedResults\[k\]=u\.text;revisedUnresolved\[k\]=false;stagedPuts\.push\(\(\)=>u\.put\(null\)\);continue;/);
  assert.match(app,/footerCurrent\.some\(check=>!check\(\)\)/);
- assert.match(app,/!a\.sourceFilenameFooter&&\$\('learning-collect'\)/);
+ assert.match(app,/!a\.sourceFilenameFooter&&!a\.reviewedPair&&\$\('learning-collect'\)/);
  assert.match(app,/if\(draft\.sourceFilenameFooter\)\{[\s\S]*?draft\.sourceFooterCurrent\?\.\(\)[\s\S]*?u\.put\(null\)/);
 });
 test('actual Lite resolver excludes full footer data and retains previous no-role behavior',async()=>{
@@ -57,7 +57,7 @@ test('actual Lite resolver excludes full footer data and retains previous no-rol
 });
 test('actual fresh page commit never yields between footer proof and result publication',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const start=app.indexOf('const reviewedMemoryPage=drafts.some'),end=app.indexOf('if(focus)return entry;',start);
+ const start=app.indexOf('const contextBatchPage=drafts.some'),end=app.indexOf('if(focus)return entry;',start);
  assert.ok(start>=0&&end>start);
  const run=new Function('state','return (async()=>{'+`
   const {drafts,j,s,signal}=state,lines=[],texts=[],hints=[],unresolved=[];

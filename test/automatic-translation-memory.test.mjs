@@ -193,8 +193,8 @@ test('actual approved-domain renderer reuses an independently verified durable a
   const genericStart=app.indexOf('const automaticReading=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null',end),genericEnd=app.indexOf('// Context-sensitive verified rules',genericStart);
   assert.ok(genericStart>0&&genericEnd>genericStart);
   const body=generic?helper+'const conflict=false,abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null;'+app.slice(genericStart,genericEnd)+'return {autoHit,automaticCurrent:automaticReading?.current};':actual;
-  const fn=new Function('u','j','renderContext','terms','readApprovedDomainRelation','getAutomaticTranslation','verifyAutomaticRelation','automaticMemory','memoryOption','findScopedCorrection','correctionSnapshot','scope','exactScope','preserveInstruction','index','s','revision','pageRevision','captureAutomaticSourceGraph','automaticReuseSourceEligible','coverageRevision','automaticRevision','serializeAutomaticMemory','return (async()=>{'+body+'})()');
-  const draft=await fn(u,j,renderContext,terms,readApprovedDomainRelation,lookup,verifyAutomaticRelation,automaticMemory,memoryOption,()=>correction,correctionSnapshot,scope,exactScope,preserveInstruction,0,s,revision,()=>currentRevision,m.captureAutomaticSourceGraph,m.automaticReuseSourceEligible,()=>currentCoverage,automaticRevision,m.serializeAutomaticMemory);
+  const fn=new Function('u','j','renderContext','terms','readApprovedDomainRelation','getAutomaticTranslation','verifyAutomaticRelation','automaticMemory','memoryOption','findScopedCorrection','correctionSnapshot','scope','exactScope','preserveInstruction','index','s','revision','pageRevision','captureAutomaticSourceGraph','automaticReuseSourceEligible','coverageRevision','automaticRevision','serializeAutomaticMemory','batchDraft','return (async()=>{'+body+'})()');
+  const draft=await fn(u,j,renderContext,terms,readApprovedDomainRelation,lookup,verifyAutomaticRelation,automaticMemory,memoryOption,()=>correction,correctionSnapshot,scope,exactScope,preserveInstruction,0,s,revision,()=>currentRevision,m.captureAutomaticSourceGraph,m.automaticReuseSourceEligible,()=>currentCoverage,automaticRevision,m.serializeAutomaticMemory,()=>null);
   if(postMutate!==null){
    // Another actual row finishes after this verified lookup but before page commit.
    await Promise.resolve();
@@ -217,7 +217,7 @@ test('actual approved-domain renderer reuses an independently verified durable a
    const earlier={text:'Unrelated earlier row',put:text=>writes.push(text)};
    const actualDraft={u,a:draft.a??{text:draft.autoHit,verifiedProcedure:true,review:false,caution:true},remembered:null,builtinText:null,...draft};
    const earlierDraft={u:earlier,a:{text:'其他文字',review:false,caution:false},remembered:null,builtinText:null,autoHit:null};
-   const loopStart=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent} of drafts)',checkEnd),
+   const loopStart=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent,reviewedPairReceipt} of drafts)',checkEnd),
     loopEnd=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',loopStart);
    assert.ok(loopStart>0&&loopEnd>loopStart);
    const bindings={drafts:[earlierDraft,actualDraft],j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,

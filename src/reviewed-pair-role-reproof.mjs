@@ -1,0 +1,64 @@
+// Typed local roles remain a separate source authority. Only existing
+// deterministic readers can reproduce a hash-pinned target; no invented
+// translation, one-word association, generic literal or broader role.
+import {readPublisherShortLabelRelation} from './publisher-short-labels-relations.mjs';
+import {readPublisherEquipmentUiRelation} from './publisher-equipment-ui-relations.mjs';
+import {readPublisherProfilometerUi} from './publisher-profilometer-ui-relations.mjs';
+import {readPublisherStructuralRelation} from './publisher-structural-relations.mjs';
+import {readPublisherFigureRelation} from './publisher-figure-caption-relations.mjs';
+import {readApprovedNativeCaptionRelation} from './approved-native-caption-relations.mjs';
+import {readApprovedMaterialCaptionRelation} from './approved-material-caption-relations.mjs';
+import {readPublisherResidueToolRelation} from './publisher-residue-tool-relations.mjs';
+import {readPublisherPmSummaryRelation} from './publisher-pm-summary-relations.mjs';
+import {readPublisherPrepRelation} from './publisher-prep-relations.mjs';
+import {readMaintenanceHeading,readHdpMaintenanceLabel} from './maintenance-headings.mjs';
+import {readSupplyLabel} from './supply-labels.mjs';
+import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
+const norm=x=>x.trim().replace(/\s+/gu,' ');
+const rowContext=(source,lines)=>{
+ if(!Array.isArray(lines)||lines.some(x=>typeof x!=='string'))return null;
+ const rows=lines.map(norm),t=norm(source),ids=rows.flatMap((r,i)=>r===t?[i]:[]);
+ if(ids.length!==1)return null;
+ const i=ids[0];return {prev:rows[i-1],prev2:rows[i-2],prev3:rows[i-3],next:rows[i+1],next2:rows[i+2],next3:rows[i+3],near:rows.slice(Math.max(0,i-4),i+5)};
+};
+const roleReaders=Object.freeze({
+ readPublisherShortLabelRelation:['short-label',readPublisherShortLabelRelation],
+ readPublisherEquipmentUiRelation:['equipment-ui',readPublisherEquipmentUiRelation],
+ readPublisherProfilometerUi:['profilometer-ui',readPublisherProfilometerUi],
+ readPublisherStructuralRelation:['structural-heading',readPublisherStructuralRelation],
+ readPublisherFigureRelation:['figure-caption',readPublisherFigureRelation],
+ readApprovedNativeCaptionRelation:['native-caption',readApprovedNativeCaptionRelation],
+ readApprovedMaterialCaptionRelation:['material-caption',readApprovedMaterialCaptionRelation],
+ readPublisherResidueToolRelation:['residue-tool-label',readPublisherResidueToolRelation],
+ readPublisherPmSummaryRelation:['pm-summary-label',readPublisherPmSummaryRelation],
+ readPublisherPrepRelation:['preparation-label',readPublisherPrepRelation],
+});
+const imperative=/^(?:please\s+)?(?:(?:do\s+not|never)\s+)?(?:use|wipe|clean|scrub|rinse|remove|install|place|wait|select|press|open|close|load|unload|repeat|ensure|allow|apply|verify|set|maintain|check|inspect|turn|move|perform|replace|dampen|soak|dry|return|adjust|tighten|loosen|disconnect|connect|hold|put|take|make sure|stop|start|avoid|follow|record|monitor|confirm|continue)\b\s+[^\s]/iu;
+export function exactReviewedRoleReading(source,target,record,terms,context){
+ try{
+  const ctx=rowContext(source,context?.nativePageLines),body=source.trim().replace(/^(?:[•●*]\s*|\d+(?:\.\d+)*[.):]?\s+)/u,'').trim(),count=(body.match(/[A-Za-z]+/gu)??[]).length;
+  if(!ctx||!count||!record)return false;
+  let role,reading,blank;
+  const found=Object.hasOwn(roleReaders,record.roleReader)?roleReaders[record.roleReader]:null;
+  if(found){role=found[0];reading=found[1](norm(source),ctx);blank=found[1](norm(source),{near:[]});}
+  else if(record.roleReader==='readMaintenanceHeading'){role='structural-heading';reading=blank=readMaintenanceHeading(source);}
+  else if(record.roleReader==='readHdpMaintenanceLabel'){role='equipment-ui';reading=blank=readHdpMaintenanceLabel(source);}
+  else if(record.roleReader==='readSupplyLabel'&&/\b[A-Z]{2,8}\d[A-Z\d-]*\b/u.test(source)){role='counted-bom';reading=blank=readSupplyLabel(source,terms);}
+  else if(record.roleReader==='readApprovedDomainRelation'){
+   if(source==='FINAL WIPE PROCEDURE:'&&/(?:最終|最後).*擦拭/u.test(target)||source==='TOOL RECOVERY:'&&/(?:復機|機台恢復|機台復原|設備恢復)/u.test(target))role='maintenance-stage-heading';
+   else if(/^(?:DEFINITIONS|REVISION RECORD|Vacuum Chamber Details|[0-9]+\.[0-9]+ Cleaning Process)$/u.test(source))role='document-section-heading';
+   else if(source==='Revision #'&&/版次|版本|修訂/u.test(target)&&target.includes('#'))role='revision-column-heading';
+   else if(source==='Yale University Cleanroom'&&target.includes('Yale University Cleanroom')&&/耶魯大學.*無塵室/u.test(target))role='known-institution-heading';
+   else {const m=source.match(/^Rev ([0-9]{1,3}) ([A-Z]{2,6}) ([0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4})$/u);if(m&&m.slice(1).every(v=>target.includes(v)))role='signed-revision-record';else return false;}
+   reading=readApprovedDomainRelation(source,context.nativePageLines,context);
+   blank=readApprovedDomainRelation(source,[],context);
+  }
+  else return false;
+  if(reading!==target)return false;
+  const dependent=blank!==target;
+  if(typeof record.readerContextDependent==='boolean'&&record.readerContextDependent!==dependent)return false;
+  if(count===1&&!dependent&&!(record.roleReader==='readApprovedDomainRelation'&&(role==='document-section-heading'&&source==='DEFINITIONS'||role==='revision-column-heading'&&source==='Revision #')))return false;
+  if(record.role==='short-complete-action')return role==='short-label'&&count>=2&&imperative.test(body)&&!/[,:;]\s*$/u.test(body);
+  return record.role===role;
+ }catch{return false;}
+}

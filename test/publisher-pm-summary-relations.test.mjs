@@ -39,3 +39,20 @@ test('printed generation role preserves exact ordinal and quality gate catches c
  assert.ok(translationIssues(source,r.text.replace('1ST','3RD'),true).includes('number-mismatch'));
  assert.equal(await verifySavedProcedure(source,r.text,new Map(),ctx),true);
 });
+
+test('shared reusable PM evaluation recommendation preserves contextual role, exact range and nonmandatory wording',async()=>{
+ const prev='NOTE: INITIAL CLEAN MAY REQUIRE THE USE OF ADDITIONAL PRODUCTS TO EFFECTIVELY CLEAN CHAMBER BACK TO BARE METAL';
+ const make=(range='2-3')=>'RECOMMEND: PERFORM A ROUND OF '+range+' PM’S ON SAME TOOL TO ESTABLISH SUFFICIENT DATA FOR EVALUATION';
+ const target=range=>'建議：在同一台機台上執行一輪 '+range+' 次 PM，以建立足夠的評估資料。';
+ for(const [range,note] of [['2-3',prev],['2-3',prev+'.'],['4–5',prev]]){
+  const source=make(range),ctx={nativePageLines:[note,source],maintenanceContext:true};let calls=0;
+  const r=await renderText(source,new Map(),()=>{calls++;throw Error('provider disabled')},ctx);
+  assert.equal(calls,0);assert.equal(r.text,target(range));assert.equal(r.verifiedProcedure,true);assert.deepEqual(translationIssues(source,r.text,true),[]);
+  assert.equal(await verifySavedProcedure(source,r.text,new Map(),ctx),true);
+  assert.ok(translationIssues(source,r.text.replace(range,'9-10'),true).includes('number-mismatch'));
+ }
+ const source=make();
+ for(const lines of [[],[source],[prev,source,source],[prev.replace('CHAMBER','OFFICE'),source],[source,prev],[prev,'unrelated content',source]])assert.equal(readApprovedDomainRelation(source,lines),null);
+ for(const wrong of [source.replace('RECOMMEND','REQUIRE'),source.replace('SAME TOOL','OTHER TOOL'),source.replace('PM’S','PM HOURS'),source.replace('2-3','3-2'),source.replace('2-3','0-3'),source.replace('2-3','2-2'),source+' BEFORE LOCKOUT'])assert.equal(readApprovedDomainRelation(wrong,[prev,wrong]),null);
+ assert.equal(readApprovedDomainRelation('ENTIRETY TO MAXIMIZE TOOL RECOVERY BENEFITS',[source,'ENTIRETY TO MAXIMIZE TOOL RECOVERY BENEFITS']),null);
+});
