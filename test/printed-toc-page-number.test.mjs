@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {translationIssues} from '../src/translation-quality.mjs';
+import {stripCompoundExponents} from '../src/operation-bindings.mjs';
 const mismatch=(source,target)=>translationIssues(source,target,true).includes('number-mismatch');
 const dots='.'.repeat(110),sha=x=>createHash('sha256').update(x).digest('hex');
 test('unconfirmed visually similar headings never gain a contents-role exception',()=>{
@@ -17,7 +18,7 @@ test('exact role comparison retains terminal page and preceding numeric order',a
  const a=code.indexOf('const figureTokens='),b=code.indexOf('export const maintenancePM=',a);assert.ok(a>0&&b>a);
  // Copy the actual private functions into an independent test realm. The
  // synthetic pin exists only in this realm; production has no test admission.
- const x=new Function(code.slice(a,b)+'return {shortAsciiSHA256,reviewedContentsNumbers,reviewedContentsSources};')();
+ const x=new Function('stripCompoundExponents',code.slice(a,b)+'return {shortAsciiSHA256,reviewedContentsNumbers,reviewedContentsSources};')(stripCompoundExponents);
  assert.equal(x.reviewedContentsSources.size,7);
  for(const s of ['', 'abc','a'.repeat(55),'b'.repeat(56),'c'.repeat(64),'d'.repeat(164),'e'.repeat(256)])assert.equal(x.shortAsciiSHA256(s),sha(s));
  assert.equal(x.shortAsciiSHA256('漢'),null);assert.equal(x.shortAsciiSHA256('a'.repeat(257)),null);

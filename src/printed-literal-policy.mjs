@@ -1,7 +1,7 @@
 // Whole source roles, not a general English/no-English classifier. Only a
 // complete immutable role is eligible. Unknown printed part shapes may be
 // preserved, but their identity still requires independent context review.
-import {isStandalonePrintedNotation,printedEngineeringLiteralRanges,explicitNumberUnitPairs} from './operation-bindings.mjs';
+import {isStandalonePrintedNotation,printedEngineeringLiteralRanges,explicitNumberUnitPairs,stripCompoundExponents} from './operation-bindings.mjs';
 import {readPublisherLiteralTable} from './publisher-literal-table.mjs';
 export function standalonePrintedURL(source){
  if(typeof source!=='string'||/[\u0000-\u001f\u007f]/u.test(source))return false;const s=source.trim();
@@ -61,7 +61,7 @@ function protectedNumbers(text){
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function printedNumericInvariant(source,target){
  const left=protectedNumbers(source),right=protectedNumbers(target);
- const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(quantities)),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
+ const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(stripCompoundExponents(quantities))),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
  const expected=witness(left),actual=witness(right);
  const rawOrderMatch=same(printedNumericTokens(source),printedNumericTokens(target));
  // Keep the established independently checked thickness/part draft gate
@@ -79,5 +79,9 @@ export function printedNumericInvariant(source,target){
   else if(!explicitNumberUnitPairs(literal).length)additionalAliases=false;
  }
  const measurementsMatch=unitPairsMatch&&additionalAliases&&next===expected.measurements.length;
- return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,rawOrderMatch,roleOrderReview,exact:identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview});
+ // These customary quantity names have multiple physical standards unless
+ // an independent source role establishes the standard. Keep them visible
+ // for review; no generic translation or silent conversion earns acceptance.
+ const unresolvedUnitRole=[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
+ return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,exact:identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
 }

@@ -81,3 +81,50 @@ test('attached uppercase spelled duration is a quantity, never an identifier tha
  const unknown=printedNumericInvariant('Use RF-2SECONDSX and 5 s.','使用 RF-2SECONDSX 與 5 s。');assert.deepEqual(unknown.expected.identifiers,['RF-2SECONDSX']);assert.equal(unknown.exact,true);assert.equal(printedNumericInvariant('Use RF-2SECONDSX and 5 s.','使用 RF-2SECONDSY 與 5 s。').exact,false);
  assert.equal(printedNumericInvariant('Use 2 MPa','使用 2 mPa').exact,false);
 });
+
+test('written electrical units are exact dimensions at generic model, upload and changed-repeat boundaries',async()=>{
+ const source='Set the bias to 5 volts.',good='將偏壓設為 5 V。',goodZh='將偏壓設為 5 伏特。',bad='將偏壓設為 5 安培。',options={allowSentenceRetry:false,allowInstructionRetry:false};
+ for(const t of [good,goodZh]){assert.equal(printedNumericInvariant(source,t).exact,true);assert.equal(screenReading(source,t).state,'reading-screen-clear');const r=await renderText(source,new Map(),()=>t,options);assert.equal(!!r.untranslated,false);}
+ for(const t of [bad,'將偏壓設為 5。','將偏壓設為 5 V 和 5 A。','將偏壓設為 6 V。']){assert.equal(printedNumericInvariant(source,t).exact,false);assert.equal(screenReading(source,t).state,'quality-screen');const r=await renderText(source,new Map(),()=>t,options);assert.equal(r.untranslated,true);}
+ const {revalidateChangedRepeatBody}=await import('../src/repeat-cache.mjs');const section={p:1,label:'PDF 第 1 頁',units:[{text:source,orig:source,boxes:[]}]};
+ const old={label:section.label,lines:[source],result:[bad],unresolved:[false]};assert.equal(await revalidateChangedRepeatBody({section,cached:old,terms:new Map(),context:{nativePageLines:[source]},current:()=>true,hasConflict:()=>false}),null);
+});
+
+test('exact engineering unit families preserve one dimension, value and order; no quantity or unit inference',async()=>{
+ const roles=[
+  ['volts','伏特','安培'],['amperes','A','V'],['amps','安培','瓦特'],['watts','W','A'],['ohms','Ω','Hz'],['hertz','赫茲','伏特'],['kilovolts','kV','V'],['millivolts','mV','V'],
+  ['pascals','帕斯卡','psi'],['pounds per square inch','psi','Pa'],['torr','Torr','mTorr'],['bars','bar','Pa'],
+  ['degrees Celsius','°C','°F'],['degrees Fahrenheit','華氏度','攝氏度'],['millimeters','mm','cm'],['micrometers','微米','奈米'],['nanometers','nm','mm'],['inches','英吋','cm'],
+  ['standard cubic centimeters per minute','sccm','slm'],['standard liters per minute','標準公升每分鐘','sccm'],['seconds','秒','分鐘'],['percent','%','秒'],
+  ['milliliters','毫升','公升'],['kilograms','公斤','毫克'],['revolutions per minute','rpm','sccm'],['ounces','盎司','kg']
+ ];
+ const options={allowSentenceRetry:false,allowInstructionRetry:false};
+ for(const [en,correct,wrong] of roles){const s=`The reference value is 5 ${en}.`,yes=`參考值為 5 ${correct}。`,no=`參考值為 5 ${wrong}。`;const r=printedNumericInvariant(s,yes);assert.equal(r.exact,true,en);assert.ok(r.expected.unitPairs.length,en);assert.equal(screenReading(s,yes).state,'reading-screen-clear',en);assert.equal(!!(await renderText(s,new Map(),()=>yes,options)).untranslated,false,en);assert.equal(printedNumericInvariant(s,no).exact,false,en);assert.ok(screenReading(s,no).issues.includes('printed-numeric-order-screen'),en);assert.equal((await renderText(s,new Map(),()=>no,options)).untranslated,true,en);}
+ for(const [s,t] of [['Use 5 MPa','使用 5 mPa'],['Use 5 kV','使用 5 V'],['Use 5 V and 2 A','使用 2 A 與 5 V'],['Use 5 gallons','使用 5 公升'],['Use 5 barrels','使用 5 gallons'],['Use 5 psi','使用 5 Pa'],['Use 5 slm','使用 5 sccm']])assert.equal(printedNumericInvariant(s,t).exact,false,s);
+ assert.equal(printedNumericInvariant('Use 5 percent','使用百分之 5').exact,true);
+ assert.equal(printedNumericInvariant('Use 5 PSI','使用 5 SLM').exact,false);
+ assert.equal(printedNumericInvariant('Use 5 SCCM','使用 5 SLM').exact,false);
+ assert.equal(printedNumericInvariant('Use 5 PSI','使用 5 PSI').exact,true);
+ assert.equal(printedNumericInvariant('Use 5 gallons','使用 5 gallons').unresolvedUnitRole,true);
+ assert.equal(screenReading('Use 5 gallons','使用 5 gallons').state,'quality-screen');
+ assert.deepEqual(printedNumericInvariant('There are 2 in the chamber','腔室內有 2 個').expected.unitPairs,[]);
+ assert.deepEqual(printedNumericInvariant('The sample is 2 in wide','試片寬為 2 in').expected.unitPairs,[['2','in']]);
+});
+
+test('compound units retain full denominator and dimensional exponent; ambiguous customary volume is not unitless',async()=>{
+ const options={allowSentenceRetry:false,allowInstructionRetry:false};
+ const cases=[['5 volts per centimeter','5 V/cm','5 伏特','5 V/mm'],['5 milliliters per minute','5 mL/min','5 毫升','5 mL/s'],['5 watts per square centimeter','5 W/cm²','5 瓦特','5 W/cm³'],['5 amps per square centimeter','5 A/cm²','5 安培','5 A/mm²'],['5 pascals per second','5 Pa/s','5 帕斯卡','5 Pa/min'],['5 micrometers per second','5 µm/s','5 微米','5 µm/min'],['5 VOLTS PER CENTIMETER','5 V/cm','5 伏特','5 V/mm'],['5 WATTS PER SQUARE CENTIMETER','5 W/cm²','5 瓦特','5 W/cm³'],['5 newton meters','5 N·m','5 N','5 J'],['5 pound-force inches','5 lbf·in','5 英吋','5 lbf·ft']];
+ for(const [en,yes,no,wrong] of cases){const source=`The reference value is ${en}.`,good=`參考值為 ${yes}。`;assert.equal(printedNumericInvariant(source,good).exact,true,en);assert.equal(screenReading(source,good).state,'reading-screen-clear',en);assert.equal(!!(await renderText(source,new Map(),()=>good,options)).untranslated,false,en);for(const x of [no,wrong]){const bad=`參考值為 ${x}。`;assert.equal(printedNumericInvariant(source,bad).exact,false,en);assert.equal(screenReading(source,bad).state,'quality-screen',en);assert.equal((await renderText(source,new Map(),()=>bad,options)).untranslated,true,en);}}
+ for(const [s,t] of [['Use 5 fluid ounces','使用 5'],['Use 5 fluid ounces','使用 5 毫升'],['Use 5 fl oz','使用 5'],['Use 每平方未知單位 5 V','使用 5 V'],['Use 每widget 5 V','使用 5 V'],['Use 5 volts per widget','使用 5 V'],['Use 5 widgets per batch','使用 5'],['Use 5 per second','使用 5'],['Use 5 未知單位／公分','使用 5'],['Use 5 W/cm²/s','使用 5 W/cm²'],['Use 5 volts per','使用 5 V']])assert.equal(printedNumericInvariant(s,t).exact,false,s);
+ assert.equal(printedNumericInvariant('Use 5 fluid ounces','使用 5 fluid ounces').unresolvedUnitRole,true);
+ assert.equal(printedNumericInvariant('Use 5 watts per square centimeter','使用每平方公分 5 瓦特').exact,true);
+ assert.equal(printedNumericInvariant('Use 5 volts per centimeter','使用 5 伏特／公分').exact,true);assert.equal(printedNumericInvariant('Use 5 volts per centimeter and 2 amps','使用 2 A 與 5 V/cm').exact,false);assert.equal(printedNumericInvariant('Use 5 volts per centimeter and 2 amps','使用 5 V/cm 與 2 A').exact,true);
+ assert.equal(printedNumericInvariant('Use 5 watts per square centimeter','使用 5 W/cm^2').exact,true);assert.equal(printedNumericInvariant('Use 5 watts per square centimeter','使用 5 W/cm^4').exact,false);
+ assert.equal(printedNumericInvariant('Use 5 psi','使用 5 psi').exact,true);assert.equal(printedNumericInvariant('Use 5 standard cubic centimeters per minute','使用 5 sccm').exact,true);
+ assert.equal(printedNumericInvariant('There are 2 in the chamber','腔室內有 2 個').exact,true);assert.equal(printedNumericInvariant('Use 5 per cent','使用 5%').exact,true);assert.equal(printedNumericInvariant('Use 5/10 of the available sample','使用 5/10 樣品').exact,true);
+});
+
+test('only measured compound exponent is structural; bare label digits never disappear',async()=>{
+ const source='Use label cm2.',changed='使用標籤 cm3。',options={allowSentenceRetry:false,allowInstructionRetry:false};assert.equal(printedNumericInvariant(source,changed).exact,false);assert.ok(screenReading(source,changed).issues.includes('printed-numeric-order-screen'));assert.equal((await renderText(source,new Map(),()=>changed,options)).untranslated,true);
+ assert.equal(printedNumericInvariant('Use 5 watts per square centimeter','使用 5 W/cm²').exact,true);assert.equal(printedNumericInvariant('Use 5 cm²','使用 5 cm³').exact,false);
+});

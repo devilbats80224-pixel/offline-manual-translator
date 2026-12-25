@@ -1,9 +1,66 @@
 // Comparisons are intentionally limited to explicit, non-converted units
 // and complete commands with well-defined equipment names.
-const dimensional=String.raw`(?<![A-Za-z0-9.,])([-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+−]?\d+)?)\s*(°\s*[CF]|mTorr|Torr|kPa|MPa|Pa|milliseconds?|ms|seconds?|sec(?:s)?|minutes?|mins?|hours?|hrs?|s|h|毫秒|秒(?:鐘)?|分鐘|分|小時)(?![A-Za-z0-9])`;
+// Exact names of already supported printed dimensions; there is no unit
+// conversion, prefix case folding, or generic English-word exemption.
+const aliases=new Map([
+ ['V',['volt','volts','伏特']],['kV',['kilovolt','kilovolts']],['mV',['millivolt','millivolts']],
+ ['A',['ampere','amperes','amp','amps','安培']],['mA',['milliampere','milliamperes','milliamp','milliamps']],
+ ['W',['watt','watts','瓦特']],['mW',['milliwatt','milliwatts']],['kW',['kilowatt','kilowatts','千瓦','千瓦特']],
+ ['Ω',['ohm','ohms','歐姆']],['Hz',['hertz','赫茲']],['kHz',['kilohertz']],['MHz',['megahertz']],
+ ['Pa',['pascal','pascals','帕斯卡']],['kPa',['kilopascal','kilopascals']],['MPa',['megapascal','megapascals']],['mPa',['millipascal','millipascals']],
+ ['Torr',['torr']],['mTorr',['millitorr']],['bar',['bar','bars']],['psi',['pound per square inch','pounds per square inch','磅力每平方英吋']],
+ ['°c',['degree celsius','degrees celsius','攝氏度']],['°f',['degree fahrenheit','degrees fahrenheit','華氏度']],
+ ['nm',['nanometer','nanometers','nanometre','nanometres','奈米']],['μm',['micrometer','micrometers','micrometre','micrometres','micron','microns','微米']],
+ ['mm',['millimeter','millimeters','millimetre','millimetres','毫米']],['cm',['centimeter','centimeters','centimetre','centimetres','公分']],['in',['inch','inches','英吋']],
+ ['sccm',['standard cubic centimeter per minute','standard cubic centimeters per minute','standard cubic centimetre per minute','standard cubic centimetres per minute','標準立方公分每分鐘']],
+ ['slm',['standard liter per minute','standard liters per minute','standard litre per minute','standard litres per minute','標準公升每分鐘']],
+ ['%',['percent','per cent']],['km',['kilometer','kilometers','kilometre','kilometres','公里']],
+ ['mL',['milliliter','milliliters','millilitre','millilitres','毫升']],['L',['liter','liters','litre','litres','公升']],['mg',['milligram','milligrams','毫克']],['kg',['kilogram','kilograms','公斤']],
+ ['rpm',['revolution per minute','revolutions per minute','轉/分鐘']],['oz',['ounce','ounces','盎司']],
+ // Ambiguous customary volumes retain only their exact unit name. Never
+ // infer US/imperial volume or convert gallons/barrels into other units.
+ ['gallon',['gallon','gallons']],['barrel',['barrel','barrels']],['fluid-ounce',['fluid ounce','fluid ounces','液量盎司']],['gallon',['加侖']],['m',['meter','meters','metre','metres','公尺']],['J',['joule','joules','焦耳']],['mJ',['millijoule','millijoules']],['N·m',['newton meter','newton meters','newton metre','newton metres','newton-meter','newton-meters','牛頓公尺','牛頓米']],['lbf·in',['pound-force inch','pound-force inches']],['lbf·ft',['pound-force foot','pound-force feet']],
+].flatMap(([canonical,names])=>names.map(name=>[name,canonical])));
+const aliasPattern=names=>[...names].sort((a,b)=>b.length-a.length).map(x=>x.replace(/\s+/g,String.raw`\s+`)).join('|');
+const writtenUnit=new RegExp(String.raw`(?<![A-Za-z])(?:${aliasPattern([...aliases.keys()].filter(x=>/^[a-z -]+$/u.test(x)))}|milliseconds?|seconds?|minutes?|hours?|per|square|cubic|squared|cubed)(?![A-Za-z])`,'giu');
+// "in" is also a preposition. Admit it only in an explicit dimensional
+// position, not "2 in the chamber" or an arbitrary ordinary English clause.
+const inchSymbol=String.raw`in(?=\s*(?:$|[.,;:!?）)\]×]|(?:long|wide|thick|diameter|length|width|height|distance)\b))`;
+// These non-SI spellings occur in technical shorthand; keep printed case
+// exact and map only these known forms semantically. SI symbols stay exact.
+const nonSiShorthand=new Map([['PSI','psi'],['SCCM','sccm'],['SLM','slm'],['RPM','rpm'],['TORR','Torr']]);
+const scalarUnit=String.raw`N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|°\s*[CF]|mTorr|Torr|TORR|mPa|MPa|kPa|Pa|psi|PSI|bar|(?:[kM]?Hz)|[km]?W|mA|kV|mV|V|A|Ω|[μµu]m|nm|mm|cm|km|${inchSymbol}|mL|ml|L|mJ|J|mg|kg|m|rpm|RPM|fl[.]?\s+oz[.]?|oz|sccm|SCCM|slm|SLM|%|milliseconds?|ms|seconds?|sec(?:s)?|minutes?|mins?|hours?|hrs?|s|h|毫秒|秒(?:鐘)?|分鐘|分|小時|${aliasPattern(aliases.keys())}`;
+const termPattern=new RegExp(String.raw`^(?:(square|cubic)\s+|(平方|立方))?(${scalarUnit})(?:(\^[0-9]+|[0-9]+)|\s+(squared|cubed))?(?![A-Za-z0-9])`,'u');
+const quantityPattern=/(?<![A-Za-z0-9.,])([-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+−]?\d+)?)\s*/gu;
+const compoundSeparator=/^\s*(?:\/|per(?![A-Za-z])|每)\s*/u;
+// Exact existing engineering-density notation plus bounded common explicit
+// rates. No arbitrary unit algebra, no conversion or inferred denominator.
+const areaBases=['nm','μm','mm','cm','m'];
+const areaUnits=new Set(areaBases.flatMap(u=>[u+'^2',u+'^3']));
+const compounds=new Set([
+ ...['V','kV','mV'].flatMap(n=>['mm','cm','m'].map(d=>n+'/'+d)),
+ ...['mL','L'].flatMap(n=>['s','min','h'].map(d=>n+'/'+d)),
+ ...['mJ','J','mW','W'].flatMap(n=>['cm','mm','m'].flatMap(d=>[n+'/'+d+'^2',n+'/'+d+'^3'])),
+ ...['A','mA'].flatMap(n=>['cm','mm','m'].map(d=>n+'/'+d+'^2')),
+ ...['Pa','kPa','MPa','mPa','Torr','mTorr','psi','bar','nm','μm','mm','cm','m'].flatMap(n=>['s','min'].map(d=>n+'/'+d)),
+]);
+function unitSymbolPattern(c){return c.split('/').map(x=>{const power=x.match(/^(.*)\^([23])$/u),base=(power?power[1]:x).replace('μm','[μµu]m');return base+(power?power[2]==='2'?String.raw`(?:²|\^2|2)`:String.raw`(?:³|\^3|3)`:'');}).join(String.raw`\s*[/／]\s*`);}
+const compoundSymbolPattern=[...compounds,...areaUnits].sort((a,b)=>b.length-a.length).map(unitSymbolPattern).join('|');
+const exponentSymbolPattern=[...compounds,...areaUnits].filter(v=>/\^[23]$/u.test(v)).sort((a,b)=>b.length-a.length).map(unitSymbolPattern).join('|');
+// Strip a structural exponent only inside a complete printed value+unit.
+// Bare labels like cm2/cm3 are not measured dimensions and keep their digits.
+const compoundExponents=new RegExp(String.raw`(?<![A-Za-z0-9.,])(?:[-+−±][ \t]*)?(?:\d+(?:[.,]\d+)*|\.\d+)(?:[Ee][-+−]?\d+)?\s*(?:${exponentSymbolPattern})(?![A-Za-z0-9])`,'gu');
+export function stripCompoundExponents(text){return text.replace(compoundExponents,m=>m.replace(/(?:²|³|\^[23]|[23])$/u,''));}
 const normNum=n=>n.replace('−','-').toLowerCase();
 function unit(raw){
- const s=raw.toLowerCase().replace(/\s+/gu,'');
+ if(nonSiShorthand.has(raw))return nonSiShorthand.get(raw);
+ if(/^N\s*[·⋅-]\s*m$/u.test(raw))return 'N·m';
+ if(/^lbf[·⋅-](?:in|ft)$/u.test(raw))return 'lbf·'+raw.slice(-2);
+ if(/^fl[.]?\s+oz[.]?$/u.test(raw))return 'fluid-ounce';
+ const key=raw.toLowerCase().trim().replace(/\s+/gu,' '),s=key.replace(/\s+/gu,'');
+ if(aliases.has(key))return aliases.get(key);
+ if(/^[μµu]m$/u.test(raw))return 'μm';
+ if(raw==='ml')return 'mL';
  if(/^°[cf]$/u.test(s))return s;
  if(/^(?:milliseconds?|ms|毫秒)$/u.test(s))return 'ms';
  if(/^(?:s|sec(?:s)?|seconds?|秒(?:鐘)?)$/u.test(s))return 's';
@@ -12,13 +69,49 @@ function unit(raw){
  // SI prefixes are case-sensitive: mPa is not MPa.
  return raw;
 }
+function termAt(text,at){
+ const m=termPattern.exec(text.slice(at));if(!m)return null;
+ const prefix=m[1]??m[2],suffix=m[4]??m[5],power=x=>/^(?:square|平方|squared|\^?2)$/u.test(x)?2:/^(?:cubic|立方|cubed|\^?3)$/u.test(x)?3:0;
+ const base=unit(m[3]),p=prefix?power(prefix):suffix?power(suffix):0,canonical=p?base+'^'+p:base;
+ return {end:at+m[0].length,canonical,unresolved:!!(prefix&&suffix||((prefix||suffix)&&(!p||!areaUnits.has(canonical))))};
+}
+function separatorAt(text,at){const m=compoundSeparator.exec(text.slice(at));return m?at+m[0].length:null;}
+function precedingDenominator(text,at){
+ const start=Math.max(0,at-128),left=text.slice(start,at),mark=left.lastIndexOf('每');if(mark<0)return null;
+ const rest=left.slice(mark+1),lead=rest.match(/^\s*/u)[0].length,term=termAt(rest,lead);
+ if(term&&!rest.slice(term.end).trim())return term;
+ // Explicit but unrecognised dimensional prefix (not an ordinary 每次/每片
+ // count or prose) remains unresolved instead of allowing a scalar target.
+ return /^(?:平方|立方)[^\s，。；]{1,24}\s*$/u.test(rest.trimStart())||/^[A-Za-z][A-Za-z0-9/^.-]{0,24}\s*$/u.test(rest.trimStart())?{canonical:'unknown',unresolved:true}:null;
+}
 function unitPairs(value){
- const plain=value.normalize('NFKC').replace(/(?<=\d),(?=\d{3}(?:\D|$))/gu,'')
-  // Written-out duration aliases are case-insensitive; printed SI symbols remain case-sensitive.
-  .replace(/(?<![A-Za-z])(?:milliseconds?|seconds?|minutes?|hours?)(?![A-Za-z])/giu,m=>m.toLowerCase());
- const pairs=[...plain.matchAll(new RegExp(dimensional,'gu'))].map(m=>[normNum(m[1]),unit(m[2])]);
- pairs.push(...[...plain.matchAll(/([攝華])氏\s*([-+−]?(?:\d+(?:\.\d+)?|\.\d+))\s*度/gu)].map(m=>[normNum(m[2]),m[1]==='攝'?'°c':'°f']));
- return pairs;
+ const plain=value.replace(/[²³]/gu,m=>m==='²'?'^2':'^3').normalize('NFKC').replace(/(?<=\d),(?=\d{3}(?:\D|$))/gu,'')
+  .replace(writtenUnit,m=>m.toLowerCase());
+ const pairs=[];let consumed=0;
+ for(const m of plain.matchAll(quantityPattern)){
+  if(m.index<consumed)continue;const start=m.index+m[0].length,t=termAt(plain,start),prefix=precedingDenominator(plain,m.index);
+  if(!t){
+   // An explicit lexical numerator/denominator shape is evidence of an
+   // unreviewed compound, even when its numerator is outside our unit set.
+   // Ordinary count prose and numeric fractions do not match this shape.
+   const unknown=/^(?:[A-Za-z][A-Za-z0-9-]{0,30}|[\p{Script=Han}]{1,12})?\s*(?:\/|per(?![A-Za-z])|每)\s*[\p{L}°]/u.test(plain.slice(start));
+   if(prefix||unknown)pairs.push({index:m.index,pair:[normNum(m[1]),'unresolved-compound']});
+   continue;
+  }
+  let canonical=t.canonical,unresolved=t.unresolved,end=t.end;
+  const at=separatorAt(plain,end);
+  if(at!==null||prefix){
+   const d=at!==null?termAt(plain,at):prefix;
+   if(!d||prefix&&at!==null)unresolved=true;
+   else{canonical+='/'+d.canonical;unresolved||=d.unresolved||!compounds.has(canonical);if(at!==null)end=d.end;}
+   if(separatorAt(plain,end)!==null)unresolved=true;
+  }
+  if(/^\s*(?:\^[0-9]+|squared\b|cubed\b)/u.test(plain.slice(end)))unresolved=true;
+  pairs.push({index:m.index,pair:[normNum(m[1]),unresolved?'unresolved-compound':canonical]});consumed=end;
+ }
+ pairs.push(...[...plain.matchAll(/([攝華])氏\s*([-+−]?(?:\d+(?:\.\d+)?|\.\d+))\s*度/gu)].map(m=>({index:m.index,pair:[normNum(m[2]),m[1]==='攝'?'°c':'°f']})));
+ pairs.push(...[...plain.matchAll(/百分之\s*([-+−]?(?:\d+(?:\.\d+)?|\.\d+))/gu)].map(m=>({index:m.index,pair:[normNum(m[1]),'%']})));
+ return pairs.sort((a,b)=>a.index-b.index).map(x=>x.pair);
 }
 // Reuse the exact current unit parser in ordered generic-draft QA. Its
 // spelling equivalences are semantic units only, never numeric conversions.
@@ -42,7 +135,7 @@ const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓
 // numerical group including sign, decimal, range or tolerance. This check
 // compares the literal spelling (case matters) and ignores only white space.
 const measurementNumber=String.raw`(?:±[ \t\u00a0]*|[-+−])?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
-const measurementUnit=String.raw`(?:(?:mJ|J|mW|W)\/(?:cm|mm|m)[²³]|N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|mPa|MPa|kPa|Pa|°\s*[CF]|[μµu]m|nm|mm|cm|km|mL|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|V|Ω|%|rpm|sccm|mg|kg|min|ms|secs?|s|h|A)`;
+const measurementUnit=String.raw`(?:${compoundSymbolPattern}|(?:mJ|J|mW|W)\/(?:cm|mm|m)[²³]|N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|TORR|mPa|MPa|kPa|Pa|psi|PSI|bar|°\s*[CF]|[μµu]m|nm|mm|cm|km|${inchSymbol}|mL|ml|L|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|mV|V|Ω|%|rpm|RPM|oz|sccm|SCCM|slm|SLM|mg|kg|min|ms|secs?|s|h|A)`;
 const printedPattern=new RegExp(String.raw`(?<![A-Za-z0-9.,])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
 export function printedEngineeringLiteralRanges(text){
  return [...text.matchAll(printedPattern)].map(m=>[m.index,m.index+m[0].length]);

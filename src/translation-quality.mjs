@@ -1,10 +1,10 @@
 import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
 import {acceptsApprovedBrandText,approvedBrandTerm} from './approved-consumable-brands.mjs';
-import {numberUnitConflict,printedMeasurementConflict,transferRoleConflict,readExactSampleRemovalInterlock} from './operation-bindings.mjs';
+import {numberUnitConflict,printedMeasurementConflict,stripCompoundExponents,transferRoleConflict,readExactSampleRemovalInterlock} from './operation-bindings.mjs';
 import {checkControlSettings} from './control-settings.mjs';
 import {contextualIssues} from './contextual-terms.mjs';
 // These narrow checks catch known errors, not general translation correctness.
-const figureTokens=x=>[...x.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1')
+const figureTokens=x=>[...stripCompoundExponents(x).normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1')
  // This printed SOP omits the separator after a multi-component step.
  // Restore a boundary for comparison only; the digits themselves stay exact.
  .replace(/^(\d+(?:\.\d+){2,})(?=On the bottom (?:left|right) of the screen|Remove wafer and repeat for other wafers)/u,'$1 ')
