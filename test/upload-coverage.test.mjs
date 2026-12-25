@@ -250,11 +250,16 @@ test('memo stores only final screened exact occurrence after repair, rejects unr
 });
 test('actual fresh app path reads exact source-bound memo and writes only after alternate and whole single-piece screen',async()=>{
  const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const a=app.indexOf('async function resolveDraft(u,lane)'),b=app.indexOf('return {units:s.units,revision,resolveDraft}',a),body=app.slice(a,b);
+ const a=app.indexOf('async function resolveDraft(u,lane)'),b=app.indexOf('\n      async function computePageDrafts(first,count){',a);
+ assert.ok(a>=0&&b>a,'exact draft-producing scope boundary');
+ const body=app.slice(a,b);
+ assert.match(body,/return \{units:s\.units,revision,resolveDraft,association:\{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc\.renderComparison\?alternatePageContext:null\}\};/);
  assert.match(body,/readSourceBoundDraft\(cache,cacheKey,memoArgs\)/);
  assert.doesNotMatch(body,/cache\.set\(cacheKey,a\)/);
  assert.doesNotMatch(body,/rememberSourceBoundDraft\(/);
- const commit=app.slice(app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent'),app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',b));
+ const c=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent',b),d=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',c);
+ assert.ok(c>b&&d>c,'exact later publication scope boundary');
+ const commit=app.slice(c,d);
  assert.match(commit,/u.put\(a.text\);[\s\S]*?rememberSourceBoundDraft/);
  assert.match(commit,/memoCommit&&a===draft&&u.tr===a.text/);
  assert.match(body,/cacheableFresh=pieces.length===1&&!pieces.some/);

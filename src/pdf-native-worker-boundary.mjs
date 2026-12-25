@@ -273,19 +273,32 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
  };
  const prepare=(renew=false)=>{
   if(busy||!integer(prepareFor,1,30_000)||!hash(version)||!globalThis.crypto?.subtle||typeof start!=='function')return false;
-  if(prepared&&performance.now()<prepared.expires){
-   if(renew===true&&!prepared.renewed){
-    prepared.renewed=true;clearTimeout(prepared.timer);
-    const slot=prepared;slot.expires=performance.now()+prepareFor;
-    slot.timer=setTimeout(()=>{if(prepared===slot)discardPrepared();},prepareFor);
+  const body=renew==='active-body';
+  if(renew!==false&&renew!==true&&!body)return false;
+  const now=performance.now();
+  if(prepared&&now<prepared.expires){
+   const slot=prepared;
+   // At most two additional byte-free refreshes while the exact first
+   // body page remains in flight. Never start a sibling or extend an
+   // idle slot beyond three original idle windows (absolute <=45 s).
+   if(body?slot.bodyRenewals<2:renew===true&&!slot.renewed){
+    const expires=Math.min(now+prepareFor,slot.created+Math.min(45_000,3*prepareFor));
+    if(expires>slot.expires){
+     if(body)slot.bodyRenewals++;else slot.renewed=true;
+     clearTimeout(slot.timer);slot.expires=expires;
+     slot.timer=setTimeout(()=>{if(prepared===slot)discardPrepared();},expires-now);
+    }
    }
    return true;
   }
   discardPrepared();
+  // Timed active-body refresh is for the existing selected slot only.
+  // Ordinary selected/ready preparation remains the sole cold-start path.
+  if(body)return false;
   let worker;
   try{worker=start(true);}catch{return false;}
   if(!worker||worker===nativePreviewWorkerStartFailed)return false;
-  const slot={worker,expires:performance.now()+prepareFor,renewed:renew===true};
+  const created=performance.now(),slot={worker,created,expires:created+prepareFor,renewed:renew===true,bodyRenewals:0};
   prepared=slot;
   const drop=()=>{if(prepared===slot)discardPrepared();};
   worker.onerror=worker.onmessageerror=drop;

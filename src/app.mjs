@@ -2803,7 +2803,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const warmDoc=j.doc,warmEpoch=nativeSelectionEpoch;
         const stopNativeBodyWarm=!focus&&!one&&i===0?scheduleNativeWorkerBodyWarm({
-         renew:warmDoc.prepareReadyNativeSave,
+         renew:warmDoc.prepareActiveBodyNativeSave,
          isActive:()=>running===j&&current===j&&j.doc===warmDoc&&nativeSelectionEpoch===warmEpoch&&
           document.visibilityState==='visible'&&!cancelled&&!j.previewWasOpened,
          signal,

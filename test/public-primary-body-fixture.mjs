@@ -13,7 +13,7 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
  assert.equal(sealPublicReconstructedBodyDocument(rawToken,doc.sections),true);
  const original=doc.publicReconstructedBodyReadingAt;
  doc.publicReconstructedBodyReadingAt=()=>readPublicReconstructedBodyReading(rawToken);
- const bindings={guardDomainSenseDraft,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,preserveInstruction:()=>false,proposeNativePaperSafetyLabel:()=>{throw Error('primary paint');},safety:()=>{throw Error('primary paint');},stageSafety:()=>{throw Error('primary paint');},reviewedMemory:{current:()=>true},footerCurrent:[]};
+ const bindings={guardDomainSenseDraft,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,preserveInstruction:()=>false,proposeNativePaperSafetyLabel:()=>{throw Error('primary paint');},safety:()=>{throw Error('primary paint');},stageSafety:()=>{throw Error('primary paint');},reviewedMemory:{current:()=>true},footerCurrent:[],storedChecked:false,associationToken:null,focus:false,liveReader:(_job,{row})=>{assert.equal(row[0],section.p-1);assert.ok(Number.isInteger(row[1])&&row[1]>=0);const index=rows.findIndex(r=>section.units[r.index]===row[2]);assert.ok(index>=0);assert.equal(row[3],row[4]?row[2].text:expected[index]);}};
  try{
   let blocked=null;const token=await preparePublicTechnicalPhrasePage(doc,section,{overridden:u=>u===blocked});
   const pending=rows.map(r=>({u:section.units[r.index],k:r.index,reading:publicTechnicalPhraseReading(token,section.units[r.index])}));
@@ -49,6 +49,11 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   const originalTargets=section.units.map(u=>u.text),body=()=>({lines:originalTargets.slice(),result:originalTargets.map(()=> 'old target'),unresolved:originalTargets.map(()=>false),review:false});
   const mark=()=>{for(const x of pending){x.u.put('old target');clearPublicPrimaryBodyReading(x.u);}};
   const check=out=>{assert.deepEqual(rows.map(r=>out[r.index]),expected);for(const x of pending){assert.ok(!x.u.tr);assert.equal(readPublicPrimaryBodyReading(x.u),x.reading);}};
+  // These isolated exact group-only branches have no ordinary stored-row
+  // draft check preceding publicPending. Mirror production initial false;
+  // the separate ordinary stored-row tests exercise the true guard.
+  // No association ledger is created by this source-only extracted branch;
+  // the real live row notification is checked at the fixture boundary.
   const restoreStart=app.indexOf('const publicCurrent=publicPending.every('),restoreEnd=app.indexOf('    }\n    // An approved reading',restoreStart);
   const restore=new Function(...Object.keys(bindings),'receipt','i','j','publicPending','publicTechnical','keepOriginal','let provePublicResult=true;const originalReceipt=receipt[i],restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:[...originalReceipt.unresolved]},stagedMemory=true,stagedPuts=[],put=(u,t)=>stagedPuts.push(()=>u.put(t)),restoreFooterDrafts=[],receiptCurrent=()=>receipt[i]===originalReceipt;'+app.slice(restoreStart,restoreEnd)+'return receipt[i];');
   mark();const restored=restore(...Object.values(bindings),[body()],0,{},pending,token,()=>{});check(restored.result);
@@ -57,8 +62,8 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   mark();const revised=body();partial(...Object.values(bindings),pending,token,revised.result,revised.unresolved,[],{aborted:false},{current:()=>true});check(revised.result);
   const freshStart=app.indexOf('const publicPageDrafts=drafts.filter('),freshEnd=app.indexOf('        if(!focus&&exactPrivateSlotsFor(j))',freshStart);
   const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
-  const fresh=new AsyncFunction(...Object.keys(bindings),'drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+app.slice(freshStart,freshEnd));
-  mark();const texts=[];await fresh(...Object.values(bindings),pending.map(x=>({u:x.u,a:{text:x.reading.text,publicTechnicalToken:token,primaryOnly:true,review:true},remembered:null,builtinText:null,autoHit:null})),{},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],texts,[],[],new Map());assert.deepEqual(texts,expected);for(const x of pending){assert.ok(!x.u.tr);assert.equal(readPublicPrimaryBodyReading(x.u),x.reading);}
+  const fresh=new AsyncFunction(...Object.keys(bindings),'drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','i','let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+app.slice(freshStart,freshEnd));
+  mark();const texts=[];await fresh(...Object.values(bindings),pending.map(x=>({u:x.u,a:{text:x.reading.text,publicTechnicalToken:token,primaryOnly:true,review:true},remembered:null,builtinText:null,autoHit:null})),{},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],texts,[],[],new Map(),section.p-1);assert.deepEqual(texts,expected);for(const x of pending){assert.ok(!x.u.tr);assert.equal(readPublicPrimaryBodyReading(x.u),x.reading);}
   // Existing supplemental path suppresses only the members whose complete
   // physical canonical primary markers are current (all original groups here).
   const finalBody={...body(),label:section.label};for(const x of pending)finalBody.result[x.k]=x.reading.text;
@@ -96,7 +101,7 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   mark();const stalePartial=body();partial(...Object.values(bindings),pending,token,stalePartial.result,stalePartial.unresolved,[],{aborted:false},{current:()=>true});
   assert.deepEqual(rows.map(r=>stalePartial.result[r.index]),pending.map(x=>x.u.text));
   assert.ok(pending.every(x=>!x.u.tr&&readPublicPrimaryBodyReading(x.u)===null));
-  mark();const staleTexts=[];await fresh(...Object.values(bindings),pending.map(x=>({u:x.u,a:{text:x.reading.text,publicTechnicalToken:token,primaryOnly:true,review:true},remembered:null,builtinText:null,autoHit:null})),{},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],staleTexts,[],[],new Map());
+  mark();const staleTexts=[];await fresh(...Object.values(bindings),pending.map(x=>({u:x.u,a:{text:x.reading.text,publicTechnicalToken:token,primaryOnly:true,review:true},remembered:null,builtinText:null,autoHit:null})),{},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],staleTexts,[],[],new Map(),section.p-1);
   assert.deepEqual(staleTexts,pending.map(x=>x.u.text));assert.ok(pending.every(x=>!x.u.tr&&readPublicPrimaryBodyReading(x.u)===null));
   blocked=null;
   for(const x of pending)clearPublicPrimaryBodyReading(x.u);

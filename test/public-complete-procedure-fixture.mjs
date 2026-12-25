@@ -18,12 +18,17 @@ export async function verifyPublicCompleteProcedureFixture(doc,section,group,lex
  const select=new Function('publicTechnical','u','publicTechnicalPhraseReading','preserveInstruction',segment('const technical=publicTechnicalPhraseReading(publicTechnical,u);','const domainReading=readApprovedDomainRelation'));
  const drafts=pending.map(x=>select(token,x.u,publicTechnicalPhraseReading,()=>false));
  assert.ok(drafts.every(x=>x.a.publicTechnicalToken===token&&x.a.verifiedProcedure===false&&x.a.pageBoundRecovery&&x.autoHit===null));
- const common={publicTechnicalPhraseReading,guardDomainSenseDraft,commitPublicPrimaryBodyReadings,preserveInstruction:()=>false,safety:()=>false,stageSafety:()=>false,proposeNativePaperSafetyLabel:()=>false,reviewedMemory:{current:()=>true},footerCurrent:[]};
+ const common={publicTechnicalPhraseReading,guardDomainSenseDraft,commitPublicPrimaryBodyReadings,preserveInstruction:()=>false,safety:()=>false,stageSafety:()=>false,proposeNativePaperSafetyLabel:()=>false,reviewedMemory:{current:()=>true},footerCurrent:[],storedChecked:false,associationToken:null,focus:false,liveReader:(_job,{row})=>{assert.equal(row[0],section.p-1);assert.ok(Number.isInteger(row[1])&&row[1]>=0);const index=rows.findIndex(r=>section.units[r.index]===row[2]);assert.ok(index>=0);assert.equal(row[3],row[4]?row[2].text:expected[index]);}};
+ // These isolated exact group-only branches have no ordinary stored-row
+ // draft check preceding publicPending. Mirror production initial false;
+ // the separate ordinary stored-row tests exercise the true guard.
+ // No association ledger is created by this source-only extracted branch;
+ // the real live row notification is checked at the fixture boundary.
  const restoreStart=app.indexOf('const publicCurrent=publicPending.every(');
  const restoreEnd=app.indexOf('    }\n    // An approved reading',restoreStart);assert.ok(restoreStart>=0&&restoreEnd>restoreStart);
  const restore=new Function(...Object.keys(common),'receipt','j','publicPending','publicTechnical','keepOriginal','let provePublicResult=true,i=0;const originalReceipt=receipt[i],restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:[...originalReceipt.unresolved]},stagedMemory=true,stagedPuts=[],put=(u,t)=>stagedPuts.push(()=>u.put(t)),restoreFooterDrafts=[],receiptCurrent=()=>receipt[i]===originalReceipt;'+app.slice(restoreStart,restoreEnd));
  const partial=new Function(...Object.keys(common),'publicPending','publicTechnical','revisedResults','revisedUnresolved','stagedPuts','signal','partial','let foreignHomeReview=false,addedIncomplete=0,keptOriginal=0;'+segment('const publicCurrent=publicPending.every(','if(addedIncomplete)j.incomplete=',restoreEnd));
- const fresh=new Function(...Object.keys(common),'drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','signal','s','return (async()=>{let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+segment('const publicPageDrafts=drafts.filter(','        if(!focus&&exactPrivateSlotsFor(j))')+'})()');
+ const fresh=new Function(...Object.keys(common),'drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','signal','s','i','return (async()=>{let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+segment('const publicPageDrafts=drafts.filter(','        if(!focus&&exactPrivateSlotsFor(j))')+'})()');
  const body=()=>({lines:section.units.map(u=>u.text),result:section.units.map(()=> 'old target'),unresolved:section.units.map(()=>false),review:false});
  const clear=()=>{for(const u of units)u.put(null);};
  const mark=()=>{for(const u of units)u.put('old target');};
@@ -31,7 +36,7 @@ export async function verifyPublicCompleteProcedureFixture(doc,section,group,lex
  const run=async stale=>{
   mark();const receipt=[body()];restore(...Object.values(common),receipt,{},pending,token,()=>{});check(receipt[0].result,stale);
   mark();const revised=body();partial(...Object.values(common),pending,token,revised.result,revised.unresolved,[],{aborted:false},{current:()=>true});check(revised.result,stale);
-  clear();const texts=[],hints=[];await fresh(...Object.values(common),drafts,{doc},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],texts,[],hints,new Map(),{aborted:false},section);
+  clear();const texts=[],hints=[];await fresh(...Object.values(common),drafts,{doc},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],texts,[],hints,new Map(),{aborted:false},section,section.p-1);
   assert.deepEqual(texts,stale?units.map(u=>u.text):expected);assert.deepEqual(hints,[]);for(const [i,u] of units.entries())assert.equal(u.tr||null,stale?null:expected[i]);
  };
  try{
