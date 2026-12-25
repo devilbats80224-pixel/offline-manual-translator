@@ -14,6 +14,7 @@ import {detectAutomaticMemoryScope} from '../src/automatic-translation-memory.mj
 import {detectDocumentChamber} from '../src/chamber-context.mjs';
 import {cassetteFeedProcedureContext} from '../src/procedure-zh.mjs';
 import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+import {bundledResidualSourcePins} from '../src/reviewed-pair-bulk-residual-pins.mjs';
 import {bundledBulkSourcePins} from '../src/reviewed-pair-bulk-source-pins.mjs';
 import {bundledReviewedPairIndex,bundledReviewedPairSourcePins} from '../src/reviewed-pair-bundled.mjs';
 import {prepareContextBatchPage,contextBatchDraft} from '../src/reviewed-pair-app-bridge.mjs';
@@ -22,8 +23,9 @@ export async function verifyReviewedPairAppPublicFixture(root){
  const manifest=await readFile(path.join(root,'manifest.json'));
  assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  const registry=JSON.parse(manifest).rows,fixtureRoot=await realpath(path.join(root,'fixtures')),pins=bundledReviewedPairSourcePins(),index=await bundledReviewedPairIndex();
- assert.ok(index);assert.equal(pins.length,1462);assert.equal(index.records,pins.length);assert.equal(index.held,0);
- let pages=0,hits=0,held=0,negatives=0,novel=0,bulkHits=0;
+ assert.ok(index);assert.equal(pins.length,1706);assert.equal(index.records,pins.length);assert.equal(index.held,0);
+ let pages=0,hits=0,held=0,negatives=0,novel=0,bulkHits=0,residualHits=0;
+ const residual=new Set(bundledResidualSourcePins),residualStates=new Set(),residualModeHits={ordinary:0,sop:0};
  const bulk=new Set(bundledBulkSourcePins),bulkStates=new Set(),bulkModeHits={ordinary:0,sop:0};
  const newStates=new Set(),modeHits={ordinary:0,sop:0};
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const batchDraft=(u,canonical=null)=>'),end=app.indexOf('const syntheticRows=',start);
@@ -72,6 +74,19 @@ export async function verifyReviewedPairAppPublicFixture(root){
       const overridden=await prepareContextBatchPage(index,{...args,overridden:v=>v===u});assert.equal(overridden.has(u),false);
      }
     }
+    if(residual.has(r)){
+     residualHits++;assert.equal(draft.a.verifiedProcedure,['context-verified-relation','typed-role-verified'].includes(r.state));
+     if(!residualStates.has(r.state)){
+      residualStates.add(r.state);
+      for(const mode of ['ordinary','sop']){
+       assert.match(app,mode==='sop'?/translateJobs\(\[job\],\{focusPage:page\}\)/u:/async function runBatch\(eligible\)[\s\S]*?translateJobs\(/u);
+       let provider=0;const resolved=await invoke(receipts,()=>false,contextBatchDraft,u,()=>{provider++;return null;});
+       assert.equal(provider,0);assert.equal(H(resolved.a.text),r.targetSHA);residualModeHits[mode]++;
+       assert.throws(()=>invoke(receipts,v=>v===u,contextBatchDraft,u,()=>{provider++;return null;}),/已核對句庫/u);assert.equal(provider,0);
+      }
+      const overridden=await prepareContextBatchPage(index,{...args,overridden:v=>v===u});assert.equal(overridden.has(u),false);
+     }
+    }
     if(newEvidence.has(r.reviewEvidenceSHA)){
      assert.equal(draft.a.verifiedProcedure,r.state==='context-verified-relation');
      if(!newStates.has(r.state)){
@@ -111,7 +126,7 @@ export async function verifyReviewedPairAppPublicFixture(root){
  }
  assert.equal(novel,1);assert.equal(newStates.size,3);assert.deepEqual(modeHits,{ordinary:3,sop:3});assert.equal(negatives,14);assert.equal(hits+held,pins.length);
  assert.equal(held,pins.filter(r=>r.state==='source-only').length,'held source-only never becomes a successful lookup');
- assert.equal(hits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits,1455);assert.equal(held,7);assert.equal(bulkHits,302);assert.equal(bulkStates.size,2);assert.deepEqual(bulkModeHits,{ordinary:2,sop:2});
- return {sourcePages:pages,hashOnlyRecords:pins.length,actualLookups:hits,held,novel,negatives,modeHits,bulkHits,bulkModeHits,automaticStore:false,paintAuthority:false};
+ assert.equal(hits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits,1699);assert.equal(held,7);assert.equal(bulkHits,302);assert.equal(bulkStates.size,2);assert.deepEqual(bulkModeHits,{ordinary:2,sop:2});assert.equal(residualHits,244);assert.equal(residualStates.size,4);assert.deepEqual(residualModeHits,{ordinary:4,sop:4});
+ return {sourcePages:pages,hashOnlyRecords:pins.length,actualLookups:hits,held,novel,negatives,modeHits,bulkHits,bulkModeHits,residualHits,residualModeHits,automaticStore:false,paintAuthority:false};
 }
 if(process.argv[1]&&await realpath(process.argv[1])===await realpath(new URL(import.meta.url).pathname))console.log(JSON.stringify(await verifyReviewedPairAppPublicFixture(await realpath(process.argv[2]??''))));
