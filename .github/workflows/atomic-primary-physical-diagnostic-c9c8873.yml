@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Seal reviewed source and diagnostic-only delta
         run: |
@@ -24,10 +24,11 @@ jobs:
           test "$GITHUB_REF" = refs/heads/review/atomic-primary-physical-c9c8873
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = c9c88731d2094dc591fbc25f52b8625ad09fc9ed
-          test "$(git rev-parse "HEAD^^{tree}")" = cd341dede1926b72cb92bf5515966d5eff311218
-          test "$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/atomic-primary-physical-diagnostic-c9c8873.yml test/atomic-primary-physical-diagnostic-workflow.test.mjs test/atomic-primary-native-focused-source.mjs | LC_ALL=C sort)"
-          git diff --quiet HEAD^ HEAD -- . ':!.github/workflows/atomic-primary-physical-diagnostic-c9c8873.yml' ':!test/atomic-primary-physical-diagnostic-workflow.test.mjs' ':!test/atomic-primary-native-focused-source.mjs'
+          test "$(git rev-parse HEAD^)" = 9351dac951a6b914de6d89647e9ff057ab07c611
+          test "$(git rev-parse HEAD^^)" = c9c88731d2094dc591fbc25f52b8625ad09fc9ed
+          test "$(git rev-parse "HEAD^^^{tree}")" = cd341dede1926b72cb92bf5515966d5eff311218
+          test "$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/atomic-primary-physical-diagnostic-c9c8873.yml test/atomic-primary-physical-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+          git diff --quiet HEAD^^ HEAD -- . ':!.github/workflows/atomic-primary-physical-diagnostic-c9c8873.yml' ':!test/atomic-primary-physical-diagnostic-workflow.test.mjs' ':!test/atomic-primary-native-focused-source.mjs' ':!test/atomic-primary-font-direct.py' ':!test/test_atomic_primary_font_direct.py'
       - uses: actions/checkout@v5
         with:
           repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
@@ -50,19 +51,20 @@ jobs:
           node-version: '24'
       - name: Install pinned public test dependencies
         run: npm ci --ignore-scripts
-      - name: Authenticated same-run Ubuntu Traditional Chinese font
-        id: font
-        run: python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/atomic-primary-font"
-      - name: Require the exact existing signed CJK font package
-        env:
-          FONT_PACKAGE_SHA: ${{ steps.font.outputs.package-sha }}
-        run: test "$FONT_PACKAGE_SHA" = 7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c
       - name: Exact raw source, style and carrier regressions
         id: source
         run: |
           set -euo pipefail
           node --test test/atomic-primary-physical-diagnostic-workflow.test.mjs test/pdf-native-mixed-member-fit.test.mjs
+          python3 -B -m unittest discover -s test -p test_atomic_primary_font_direct.py -v
           node test/atomic-primary-native-focused-source.mjs fixed-public-fixtures
+      - name: Authenticated official HTTPS font transport after signed Packages proof
+        id: font
+        run: python3 -B test/atomic-primary-font-direct.py "${RUNNER_TEMP}/atomic-primary-font"
+      - name: Require the exact existing signed CJK font package
+        env:
+          FONT_PACKAGE_SHA: ${{ steps.font.outputs.package-sha }}
+        run: test "$FONT_PACKAGE_SHA" = 7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c
       - name: Actual independent mixed native worker two-scale proof
         id: physical
         run: node test/atomic-primary-native-worker-fixture.mjs fixed-public-fixtures
