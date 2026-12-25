@@ -1,0 +1,125 @@
+name: Diagnostic only - focused actual reader changes
+on:
+  push:
+    branches: [test/focused-reader-contract-66b76]
+permissions:
+  contents: read
+jobs:
+  reader:
+    name: Diagnostic-only same-package reader contract
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/focused-reader-contract-66b76'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact diagnostic checkout and reviewed product source
+        id: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 66b76521ded173625cebe8838df1bfd3ececad27
+          test "$(git rev-parse HEAD^^{tree})" = d446be1ffba0039d551d2374d682e4deb79663d8
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+          diff -u <(printf '%s\n' .github/workflows/focused-reader-contract-b85fd.yml test/focused-reader-contract-workflow.test.mjs | LC_ALL=C sort) <(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)
+      - uses: actions/setup-node@v5
+        id: node
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install pinned dependencies
+        id: deps
+        run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Changed-path source and workflow contracts
+        id: contracts
+        run: node --test test/focused-reader-contract-workflow.test.mjs test/ocr-coverage.test.mjs test/residual-association-queue.test.mjs test/upload-coverage.test.mjs
+      - name: Build one exact full offline candidate from pinned public inputs
+        id: bundle
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          bash scripts/fetch-model.sh
+          npm run build
+          (cd dist && sha256sum '維修手冊_離線翻譯.html' sop-contextual-session-v1.mjs > SHA256SUMS)
+          node scripts/verify-dist.mjs --full-only
+          sha256sum dist/SHA256SUMS
+      - name: Authenticated Ubuntu CJK font and pinned browser/Poppler
+        id: runtime
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/focused-cjk-font"
+          npx playwright install --with-deps chromium
+          command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+          command -v pdftoppm >/dev/null
+      - name: Actual ordinary partial-owner OCR Preview Save and reopen
+        id: ordinary
+        if: "!cancelled() && steps.source.outcome == 'success' && steps.bundle.outcome == 'success' && steps.runtime.outcome == 'success'"
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs --full-only
+          node test/partial-owner-ocr-packaged-browser.mjs ordinary
+      - name: Actual authenticated SOP partial-owner OCR Preview Save and reopen
+        id: sop
+        if: "!cancelled() && steps.source.outcome == 'success' && steps.bundle.outcome == 'success' && steps.runtime.outcome == 'success'"
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs --full-only
+          node test/partial-owner-ocr-packaged-browser.mjs sop
+      - name: Actual packaged controlled reuse restore and residual queue
+        id: queue
+        if: "!cancelled() && steps.source.outcome == 'success' && steps.bundle.outcome == 'success' && steps.runtime.outcome == 'success'"
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs --full-only
+          node test/controlled-wipe-packaged-browser.mjs
+      - name: Packaged source group restoration with controlled provider fixture
+        id: group
+        if: "!cancelled() && steps.source.outcome == 'success' && steps.bundle.outcome == 'success' && steps.runtime.outcome == 'success'"
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs --full-only
+          node test/native-sentence-fallback-browser.mjs
+      - name: Require actual diagnostic checks and report first incomplete stage
+        if: always()
+        env:
+          SOURCE_RESULT: ${{ steps.source.outcome }}
+          NODE_RESULT: ${{ steps.node.outcome }}
+          DEPS_RESULT: ${{ steps.deps.outcome }}
+          CACHE_RESULT: ${{ steps.cache.outcome }}
+          CONTRACTS_RESULT: ${{ steps.contracts.outcome }}
+          BUNDLE_RESULT: ${{ steps.bundle.outcome }}
+          RUNTIME_RESULT: ${{ steps.runtime.outcome }}
+          ORDINARY_RESULT: ${{ steps.ordinary.outcome }}
+          SOP_RESULT: ${{ steps.sop.outcome }}
+          QUEUE_RESULT: ${{ steps.queue.outcome }}
+          GROUP_RESULT: ${{ steps.group.outcome }}
+        run: |
+          set -euo pipefail
+          failed=0
+          {
+            echo 'Diagnostic-only preflight; not required PR, merge, release or complete semantic/visual acceptance.'
+            for id in SOURCE NODE DEPS CACHE CONTRACTS BUNDLE RUNTIME ORDINARY SOP QUEUE GROUP; do
+              key="${id}_RESULT"; actual="${!key}"
+              printf '%s: expected success, actual %s\n' "$id" "$actual"
+              if [[ "$actual" != success && "$failed" = 0 ]]; then
+                printf 'First incomplete stage: %s. Use its typed case/first actual error above; no skipped check counts as passed.\n' "$id"
+                failed=1
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$failed" = 0
