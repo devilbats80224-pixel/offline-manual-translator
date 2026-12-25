@@ -10,9 +10,9 @@ import {readPublicTechnicalImageOwnerInFreshWorker,readVerifiedPublicImageOwner,
 import {readReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument} from './public-reconstructed-body-reading.mjs';
-import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame} from './native-artwork-source.mjs';
-import {verifyDisplayNativeAfterPaint} from './pdf-native-display-replacement.mjs';
-import {preparePublicTrailingUrlHostIntent,hasPublicTrailingUrlPage,protectPublicTrailingUrlCanvas,publicTrailingUrlRows} from './public-trailing-url-host-intent.mjs';
+import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame,uprightTrailingUrlSourcePlan} from './native-artwork-source.mjs';
+import {verifyDisplayNativeAfterPaint,prepareTrailingUrlRasterContext} from './pdf-native-display-replacement.mjs';
+import {preparePublicTrailingUrlHostIntent,hasPublicTrailingUrlPage,protectPublicTrailingUrlCanvas,publicTrailingUrlRows,composeTrailingUrlDefaultTiles} from './public-trailing-url-host-intent.mjs';
 import {renderText,parseGlossary} from './core.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
@@ -966,9 +966,31 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
               await next.render({canvas:after,viewport:nextView,background:'white'}).promise;
               scopedDirect=scopedDirectCanvasWitness(before,after,canvasNativeRows.map(r=>r.scope),canvasViewport);
+              if(!scopedDirect&&s.p===2&&displayRows.length===canvasNativeRows.length&&displayRows[0]?.kind==='trailing-url-prefix'&&displayRows.every((r,i)=>r.kind===(i?'trailing-url-companion':'trailing-url-prefix'))){
+               if(scopedDiagnostic?.url)scopedDiagnostic.url.host='direct-witness-held';
+               // Independent original source operator/URL split, not a
+               // boundary inferred from the candidate or its combined row.
+               const prefix=displayRows[0],actualRaw=await originalPage.getTextContent(),actualList=await originalPage.getOperatorList(),actualAnnotations=await originalPage.getAnnotations({intent:'any'});
+               if(!pendingCurrent()||artwork.stopped())return staleProcedure;
+               const sourcePlan=uprightTrailingUrlSourcePlan({source:prefix.unit.orig,target:prefix.translation,items:actualRaw.items,list:actualList,ops:pdfjs.OPS,rotation:originalPage.rotate,annotations:actualAnnotations});
+               if(!sourcePlan||Math.abs(sourcePlan.prefixEnd-prefix.scope[2])>.05||Math.abs(sourcePlan.urlEnd-prefix.protectedScope[2])>.05||Math.abs(sourcePlan.prefixX-prefix.scope[0])>.05){if(scopedDiagnostic?.url)scopedDiagnostic.url.host='direct-witness-held';return rejected;}
+               const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=b.width=before.width;a.height=b.height=before.height;
+               try{
+                if(!prepareTrailingUrlRasterContext(a)||!prepareTrailingUrlRasterContext(b))return rejected;
+                await originalPage.render({canvas:a,viewport:canvasViewport,background:'white'}).promise;
+                if(!pendingCurrent()||artwork.stopped())return staleProcedure;
+                await next.render({canvas:b,viewport:nextView,background:'white'}).promise;
+                if(!pendingCurrent()||artwork.stopped())return staleProcedure;
+                const tiles=composeTrailingUrlDefaultTiles({before,after,alphaBefore:a,alphaAfter:b,scopes:displayRows.map(r=>r.scope),protectedScopes:displayRows.map(r=>r.protectedScope??r.scope),urlX:sourcePlan.urlX,viewport:canvasViewport,current:()=>pendingCurrent()&&!artwork.stopped(),onDiagnostic:detail=>{if(scopedDiagnostic?.url)scopedDiagnostic.url.hostTile=detail;}});
+                if(!pendingCurrent()||artwork.stopped())return staleProcedure;
+                if(!tiles){if(scopedDiagnostic?.url)scopedDiagnostic.url.host='direct-witness-held';return rejected;}
+                scopedDirect=scopedDirectCanvasWitness(before,after,displayRows.map(r=>r.scope),canvasViewport);
+                if(scopedDirect&&scopedDiagnostic?.url)scopedDiagnostic.url.host='direct-tiles-composed';
+               }finally{a.width=a.height=b.width=b.height=1;}
+              }
               if(!scopedDirect){if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='direct-witness-held';return rejected;}
               if(compositePage){telProtectedPixels=protectTelCompositeCanvas(after,canvasViewport);if(!telProtectedPixels)return rejected;}
-              for(const r of displayRows.filter(r=>r.kind==='trailing-url-prefix')){const check=protectPublicTrailingUrlCanvas(after,canvasViewport,r.protectedScope);if(!check){if(scopedDiagnostic?.url)scopedDiagnostic.url.host='protected-crop-held';return rejected;}urlProtectedPixels.push(check);}
+              for(const r of displayRows.filter(r=>r.kind==='trailing-url-prefix'||r.kind==='trailing-url-companion')){const check=protectPublicTrailingUrlCanvas(after,canvasViewport,r.protectedScope??r.scope);if(!check){if(scopedDiagnostic?.url)scopedDiagnostic.url.host='protected-crop-held';return rejected;}urlProtectedPixels.push(check);}
               target=after.getContext('2d');
             }finally{next.cleanup();}
           }else if(accepted){

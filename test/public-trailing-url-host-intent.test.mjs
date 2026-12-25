@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {MessageChannel} from 'node:worker_threads';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
-import {publicTrailingUrlRows,exactPublicTrailingUrlWireRows,verifyPublicTrailingUrlWireText,protectPublicTrailingUrlCanvas,publicTrailingUrlDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
+import {publicTrailingUrlRows,exactPublicTrailingUrlWireRows,verifyPublicTrailingUrlWireText,protectPublicTrailingUrlCanvas,publicTrailingUrlDiagnostic,composeTrailingUrlDefaultTiles,readTrailingUrlHostTileDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex'),version='f'.repeat(64);
 const edition='288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3';
 const pdf=new TextEncoder().encode('%PDF-1.7\nsynthetic structural wire only');
@@ -59,4 +59,32 @@ test('auth-bound mixed no-op typed count diagnostic cannot mint receipt or inclu
  assert.deepEqual(publicTrailingUrlDiagnostic({...base,workerPixel:structural}).workerPixel,structural);
  assert.equal(publicTrailingUrlDiagnostic({...base,expected:1,intent:1,workerPixel:standalone}).workerPixel,undefined);
 
+});
+
+test('exact mixed URL direct preview tiles explain only measured alpha baseline drift and preserve default exterior',async()=>{
+ const {scopedDirectCanvasWitness}=await import('../src/pdf-native-scoped-layout.mjs');
+ const w=40,h=30,viewport={width:w,height:h,scale:1,transform:[1,0,0,-1,0,h],convertToViewportPoint:(x,y)=>[x,h-y]};
+ function canvas(alpha){const pixels=new Uint8ClampedArray(w*h*4).fill(255),state={writes:0};const ctx={getContextAttributes:()=>({alpha,colorSpace:'srgb'}),createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),getImageData(x,y,W,H){const data=new Uint8ClampedArray(W*H*4);for(let i=0;i<H;i++)data.set(pixels.subarray(((y+i)*w+x)*4,((y+i)*w+x+W)*4),i*W*4);return {data,width:W,height:H};},putImageData(image,x,y,l=0,t=0,W=image.width,H=image.height){state.writes++;for(let yy=t;yy<t+H;yy++)for(let xx=l;xx<l+W;xx++){const i=(yy*image.width+xx)*4,k=((y+yy)*w+x+xx)*4;pixels.set(image.data.subarray(i,i+4),k);}}};return {width:w,height:h,getContext:()=>ctx,pixels,state};}
+ const fill=(c,L,T,R,B,color)=>{for(let y=T;y<B;y++)for(let x=L;x<R;x++)c.pixels.set([...color,255],(y*w+x)*4);};
+ function fixture(){const before=canvas(false),after=canvas(false),alphaBefore=canvas(true),alphaAfter=canvas(true),scopes=[[2,18,12,26],[2,3,12,10]],protectedScopes=[[2,18,25,26],[2,3,12,10]];
+  for(const c of [before,alphaBefore]){fill(c,3,5,11,10,c===before?[12,25,40]:[25,25,25]);fill(c,3,21,11,26,c===before?[10,30,50]:[30,30,30]);}
+  fill(before,17,6,23,10,[0,112,192]);fill(alphaBefore,17,6,23,10,[0,110,190]);fill(before,30,12,35,16,[10,30,50]);fill(alphaBefore,30,12,35,16,[30,30,30]);
+  alphaAfter.pixels.set(alphaBefore.pixels);fill(alphaAfter,2,4,12,12,[255,255,255]);fill(alphaAfter,2,20,12,27,[255,255,255]);fill(alphaAfter,4,6,9,11,[0,0,0]);fill(alphaAfter,5,21,10,26,[0,0,0]);after.pixels.set(alphaAfter.pixels);
+  return {before,after,alphaBefore,alphaAfter,scopes,protectedScopes,urlX:16,viewport};}
+ const a=fixture(),reports=[],base=a.before.pixels.slice(),rawCandidate=a.after.pixels.slice();assert.equal(scopedDirectCanvasWitness(a.before,a.after,a.scopes,viewport),null,'old direct default witness must hold');
+ const accepted=composeTrailingUrlDefaultTiles({...a,onDiagnostic:r=>reports.push(r)});assert.ok(accepted);assert.equal(accepted.paintAuthority,false);assert.equal(reports[0].reason,'composed');assert.ok(reports[0].defaultOutside>0&&reports[0].alphaOutside===0&&reports[0].foreignOutside===0);assert.equal(a.after.state.writes,1);assert.deepEqual(a.before.pixels,base);assert.ok(scopedDirectCanvasWitness(a.before,a.after,a.scopes,viewport));
+ const url=(6*w+17)*4;assert.notDeepEqual(rawCandidate.slice(url,url+4),base.slice(url,url+4));assert.deepEqual(a.after.pixels.slice(url,url+4),base.slice(url,url+4));
+ for(const [reason,mutate] of [['foreign-exterior',x=>fill(x.after,31,12,32,13,[77,88,99])],['alpha-exterior',x=>fill(x.alphaAfter,31,12,32,13,[77,88,99])],['geometry',x=>x.scopes[0]=[0,0,w,h]],['geometry',x=>x.urlX=12],['geometry',x=>x.protectedScopes[1]=[2,17,12,25]],['row-ink',x=>{x.alphaAfter.pixels.set(x.alphaBefore.pixels);x.after.pixels.set(x.alphaBefore.pixels);}]]){
+  const q=fixture(),seen=[];mutate(q);const before=q.before.pixels.slice(),after=q.after.pixels.slice();assert.equal(composeTrailingUrlDefaultTiles({...q,onDiagnostic:r=>seen.push(r)}),null);assert.equal(seen[0].reason,reason);assert.equal(q.after.state.writes,0);assert.deepEqual(q.before.pixels,before);assert.deepEqual(q.after.pixels,after);
+ }
+ const stale=fixture();let checks=0;assert.equal(composeTrailingUrlDefaultTiles({...stale,current:()=>++checks<2}),null);assert.equal(stale.after.state.writes,0);
+ // Prior implementation wrote the entire default baseline before this
+ // third live check, then returned null with a changed candidate. The
+ // complete detached buffer now reaches this check without any writes.
+ const late=fixture(),lateOriginal=late.before.pixels.slice(),lateCandidate=late.after.pixels.slice();checks=0;
+ assert.equal(composeTrailingUrlDefaultTiles({...late,current:()=>++checks<3}),null);assert.equal(late.after.state.writes,0);assert.deepEqual(late.before.pixels,lateOriginal);assert.deepEqual(late.after.pixels,lateCandidate);
+ const callbackStale=fixture(),callbackCandidate=callbackStale.after.pixels.slice();let live=true;
+ assert.equal(composeTrailingUrlDefaultTiles({...callbackStale,current:()=>live,onDiagnostic:d=>{if(d.reason==='composed')live=false;}}),null);assert.equal(callbackStale.after.state.writes,0);assert.deepEqual(callbackStale.after.pixels,callbackCandidate);
+
+ const d=reports[0];assert.equal(readTrailingUrlHostTileDiagnostic({...d,foreignOutside:1},2),null);assert.equal(publicTrailingUrlDiagnostic({page:2,expected:2,intent:2,enabled:true,stage:'worker-verified',placed:2,fallback:false,hostTile:d}).hostTile.reason,'composed');
 });

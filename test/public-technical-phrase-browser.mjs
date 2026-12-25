@@ -24,7 +24,7 @@ import reconstructedPack from '../src/public-reconstructed-body-catalog.json' wi
 import {publicImageReadingCatalog,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {readWorkspace} from '../src/workspace.mjs';
 import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
-import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
+import {exactPreviewPdfPixels,previewRasterChanges,protectedUrlExterior} from './public-technical-preview-geometry.mjs';
 import {dualBomCellScopes,dualBomCompact,dualBomProtectedBand} from '../src/public-dual-bom-descriptor.mjs';
 import {dualBomPixelProof} from './public-dual-bom-visual.mjs';
 import {telCompositeScopes,telCompositeProtectedNeighbor,telCompositeEdition} from '../src/public-tel-composite.mjs';
@@ -53,6 +53,7 @@ const server=createServer((q,r)=>{
  r.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
+let urlHostPreview=0;
 let browser,firstReadingFailure=null,firstVisualFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
@@ -342,7 +343,7 @@ async function urlSourceInfo(){
   }
  }finally{await task.destroy();}
  const p=originals[0],read=await readTrailingUrlNativeSourcePlan({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:2,original:p.original,target:p.target,open,OPS});
- if(!read){firstVisualFailure={case:'source-omission'};throw Error('independent source URL geometry');}p.box=read.plan.box;p.prefix=read.plan.prefixTarget;p.url=read.plan.url;p.urlBox=[read.plan.urlX,p.box[1],read.plan.urlEnd,p.box[3]];p.urlX=read.plan.urlX;p.urlEnd=read.plan.urlEnd;p.baseline=read.plan.baseline;
+ if(!read){firstVisualFailure={case:'source-omission'};throw Error('independent source URL geometry');}p.box=read.plan.box;p.protectedBox=[p.box[0],p.box[1],read.plan.urlEnd,p.box[3]];p.prefix=read.plan.prefixTarget;p.url=read.plan.url;p.urlBox=[read.plan.urlX,p.box[1],read.plan.urlEnd,p.box[3]];p.urlX=read.plan.urlX;p.urlEnd=read.plan.urlEnd;p.baseline=read.plan.baseline;
  return urlInfo={rows:originals,view,preview};
 }
 async function verifyUrlPreview(view){
@@ -363,6 +364,10 @@ async function verifyUrlPreview(view){
   const pixels=await view.evaluate(previewRasterChanges,{boxes:projected,width:dims.width,height:dims.height,page:2,compactStart:projected.length});
   detail={...detail,pixels};
   need(pixels?.length===projected.length&&pixels.slice(0,-1).every(q=>q.changed>=20&&q.removed>=8&&q.added>=8)&&pixels.at(-1).exactChanged===0,'URL actual preview prefix/companion and literal URL pixels');
+  const protectedBox=exactPreviewPdfPixels(geo.rows[0].protectedBox,geo.preview,dims.width,dims.height);
+  const protectedWitness=await view.evaluate(protectedUrlExterior,{protectedBox,ownedBox:projected[0],width:dims.width,height:dims.height,channels:4,page:2});
+  detail={...detail,protectedWitness};need(protectedWitness?.changed===0,'URL original protected row exterior and halo unchanged');protectedPreviewRows++;
+  phase='host-admission';detail={...detail,case:phase};need(renderPath==='direct'&&typed?.stage==='worker-verified'&&typed.placed===geo.rows.length&&!typed.fallback&&(!typed.hostTile||typed.hostTile.reason==='composed'),'URL actual native direct host proof, no fallback');urlHostPreview=typed.placed;
   previewRowsChanged+=geo.rows.length;
  }catch(e){
   if(phase==='compare-ready'||phase==='compare-open'){
@@ -374,24 +379,29 @@ async function verifyUrlPreview(view){
  }
 }
 async function verifyUrlOutput(output){
+ let detail={case:'save-native-url'};try{
  const geo=await urlSourceInfo(),open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
  const task=open(output);try{
   const d=await task.promise,p=await d.getPage(2),raw=await p.getTextContent();need(d.numPages===row.pages&&p.rotate===0,'URL saved page geometry');
   const q=geo.rows[0],u=raw.items.filter(i=>i.str===q.url);
   need(u.length===1&&Math.abs(u[0].transform[4]-q.urlX)<.05&&Math.abs(u[0].transform[5]-q.baseline)<.05&&Math.abs(u[0].width-(q.urlEnd-q.urlX))<.05,'URL exact native retained source');
-  need((await p.getAnnotations({intent:'any'})).length===0,'plain URL must not fabricate annotation');
+  detail={case:'save-annotation'};need((await p.getAnnotations({intent:'any'})).length===0,'plain URL must not fabricate annotation');
   for(const [i,r] of geo.rows.entries()){
-   const wanted=i?r.target:r.prefix,carrier=raw.items.filter(x=>x.str===wanted&&x.transform[4]>=r.box[0]-.2&&x.transform[4]<=r.box[2]+.2&&x.transform[5]>=r.box[1]-.2&&x.transform[5]<=r.box[3]+.2);
+   detail={case:'save-native-carrier',row:i};const wanted=i?r.target:r.prefix,carrier=raw.items.filter(x=>x.str===wanted&&x.transform[4]>=r.box[0]-.2&&x.transform[4]<=r.box[2]+.2&&x.transform[5]>=r.box[1]-.2&&x.transform[5]<=r.box[3]+.2);
    need(carrier.length===1&&!raw.items.some(x=>x.str===r.original),'URL searchable exact source replacement');
   }
  }finally{await task.destroy();}
  const normalize=b=>{const v=geo.view,points=[[b[0],b[1]],[b[0],b[3]],[b[2],b[1]],[b[2],b[3]]].map(q=>v.convertToViewportPoint(...q));return [Math.min(...points.map(q=>q[0]))/v.width,Math.min(...points.map(q=>q[1]))/v.height,Math.max(...points.map(q=>q[0]))/v.width,Math.max(...points.map(q=>q[1]))/v.height];};
  for(const dpi of [144,216]){
-  const before=raster(input,2,dpi),after=raster(output,2,dpi);
-  need(rasterChanges(before,after,normalize(geo.rows[0].urlBox)).exactChanged===0,'saved URL literal pixels unchanged');
-  for(const r of geo.rows){const v=rasterChanges(before,after,normalize(r.box));need(v.changed>=20&&v.removed>=8&&v.added>=8,'saved URL/companion original-position pixel proof');}
+  detail={case:'save-raster',dpi};const before=raster(input,2,dpi),after=raster(output,2,dpi);
+  const urlPixels=rasterChanges(before,after,normalize(geo.rows[0].urlBox));detail={case:'save-protected-exterior',dpi,urlPixels};need(urlPixels.exactChanged===0,'saved URL literal pixels unchanged');
+  const v=geo.view.clone({scale:dpi/72}),project=b=>exactPreviewPdfPixels(b,v,before.w,before.h);
+  const protectedWitness=protectedUrlExterior({source:before.pixels,candidate:after.pixels,width:before.w,height:before.h,channels:3,protectedBox:project(geo.rows[0].protectedBox),ownedBox:project(geo.rows[0].box)});
+  detail={...detail,protectedWitness};need(protectedWitness?.changed===0,'saved URL original protected row exterior and halo unchanged');protectedSavedRows++;
+  for(const [i,r] of geo.rows.entries()){const v=rasterChanges(before,after,normalize(r.box));detail={case:'save-pixel',dpi,row:i,pixels:[v]};need(v.changed>=20&&v.removed>=8&&v.added>=8,'saved URL/companion original-position pixel proof');}
  }
  savedRowsChanged+=geo.rows.length;
+ }catch(e){firstVisualFailure??=detail;throw e;}
 }
 async function verifyFo17Output(output){
  const geo=await bomRegions(),open=b=>getDocument({data:new Uint8Array(b),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS}),tasks=[open(input),open(output)];
@@ -616,6 +626,6 @@ try{
   }
   need(outward===0,'unexpected outward request');
  }finally{await c.close();}
- console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+ console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

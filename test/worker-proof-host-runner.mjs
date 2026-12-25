@@ -16,14 +16,15 @@ const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const stages=new Set(['launch','ordinary-exact-upload','ordinary-authenticated-SOP-transfer','actual-current-body-and-image-reading','actual-url-original-position-preview','ordinary-save-and-independent-native-reopen','actual-workspace-save','actual-workspace-reopen']);
 const failureTypes=new Set(['Error','TimeoutError','AssertionError','TypeError','RangeError','SyntaxError']);
 const n=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
-const previewCases=new Set(['source-geometry','source-native','source-reading','source-omission','compare-open','compare-ready','projection','pixel-gate']);
+const previewCases=new Set(['source-geometry','source-native','source-reading','source-omission','compare-open','compare-ready','projection','pixel-gate','host-admission','save-native-url','save-annotation','save-native-carrier','save-raster','save-protected-exterior','save-pixel']);
 function visualDetail(v){
  if(!v||!previewCases.has(v.case))return null;const out={case:v.case};
- for(const k of ['width','height','expectedWidth','expectedHeight'])if(n(v[k],4096))out[k]=v[k];
+ for(const k of ['width','height','expectedWidth','expectedHeight'])if(n(v[k],4096))out[k]=v[k];if([144,216].includes(v.dpi))out.dpi=v.dpi;if(n(v.row,1))out.row=v.row;if(v.urlPixels&&['changed','exactChanged','removed','added'].every(k=>n(v.urlPixels[k],2_000_000)))out.urlPixels=Object.fromEntries(['changed','exactChanged','removed','added'].map(k=>[k,v.urlPixels[k]]));
  if(['direct','pdf','local-region-original','reviewed-atlas'].includes(v.renderPath))out.renderPath=v.renderPath;
  if(Array.isArray(v.projected)&&v.projected.length<=3&&v.projected.every(r=>r===null||Array.isArray(r)&&r.length===4&&r.every(x=>n(x,4096))))out.projected=v.projected;
  if(Array.isArray(v.pixels)&&v.pixels.length<=3&&v.pixels.every(r=>r&&['changed','exactChanged','removed','added'].every(k=>n(r[k],2_000_000))))out.pixels=v.pixels.map(r=>({changed:r.changed,exactChanged:r.exactChanged,removed:r.removed,added:r.added}));
  if(v.compare&&['ready','imagesReady','updating'].every(k=>typeof v.compare[k]==='boolean')&&['page','selected'].every(k=>v.compare[k]===null||n(v.compare[k],400)))out.compare={page:v.compare.page,selected:v.compare.selected,ready:v.compare.ready,imagesReady:v.compare.imagesReady,updating:v.compare.updating};
+ if(v.protectedWitness&&n(v.protectedWitness.examined,2_000_000)&&n(v.protectedWitness.changed,v.protectedWitness.examined))out.protectedWitness={examined:v.protectedWitness.examined,changed:v.protectedWitness.changed};
  const typed=publicTrailingUrlDiagnostic(v.typed);if(typed)out.typed=typed;return out;
 }
 export function safeAuxiliaryReceipt(log,kind,status){
@@ -51,8 +52,8 @@ export function hostReceipt(log,{mode,doc,assetSha,status}){
  const rows=parsed(log),success=rows.filter(r=>r?.stage==='passed-scoped-reading-and-save'),probe=canvasProbe(rows,lane,doc);
  if(status===0&&success.length===1&&probe?.passed){
   const r=success[0];
-  if(expected&&r.lane===lane&&r.document===doc.id&&r.sourceSHA===doc.sha256&&r.assetSha===assetSha&&hash(assetSha)&&hash(r.ordinaryOutputSHA)&&r.bodyRows===expected&&r.previewRowsChanged===expected&&r.savedRowsChanged===expected&&r.nativeGeometryPages===doc.pages&&r.snapshotMatched===(mode==='ordinary')&&r.outward===0&&r.ownerAuthority===false){
-   return {lane,document:doc.id,sourceSHA:doc.sha256,assetSha,outputSHA:r.ordinaryOutputSHA,bodyRows:expected,previewRowsChanged:expected,savedRowsChanged:expected,nativeGeometryPages:doc.pages,workspaceReopened:r.snapshotMatched,outward:0,ownerAuthority:false,canvasProbe:probe,passed:true};
+  if(expected&&r.lane===lane&&r.document===doc.id&&r.sourceSHA===doc.sha256&&r.assetSha===assetSha&&hash(assetSha)&&hash(r.ordinaryOutputSHA)&&r.bodyRows===expected&&r.previewRowsChanged===expected&&r.savedRowsChanged===expected&&r.nativeGeometryPages===doc.pages&&r.protectedPreviewRows===1&&r.protectedSavedRows===2&&r.urlHostPreview===expected&&r.snapshotMatched===(mode==='ordinary')&&r.outward===0&&r.ownerAuthority===false){
+   return {lane,document:doc.id,sourceSHA:doc.sha256,assetSha,outputSHA:r.ordinaryOutputSHA,bodyRows:expected,previewRowsChanged:expected,savedRowsChanged:expected,nativeGeometryPages:doc.pages,protectedPreviewRows:1,protectedSavedRows:2,urlHostPreview:expected,workspaceReopened:r.snapshotMatched,outward:0,ownerAuthority:false,canvasProbe:probe,passed:true};
   }
  }
  const failure=rows.filter(r=>r?.lane===lane&&r.document===doc.id&&stages.has(r.stage)&&failureTypes.has(r.actual)).at(-1);

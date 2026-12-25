@@ -99,7 +99,7 @@ export function protectPublicTrailingUrlCanvas(canvas,viewport,scope){
 // Passive typed diagnostics only. No source strings, pixels or authority are
 // exposed; this also keeps arbitrary worker/renderer text out of CI logs.
 const urlStages=new Set(['intent-ready','intent-held','worker-dispatch','incompatible-owner','worker-held','worker-verified','scope-aborted','no-producer','source-size','unavailable']);
-const urlHostStages=new Set(['direct-witness-held','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception']);
+const urlHostStages=new Set(['direct-witness-held','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception','direct-tiles-composed']);
 const urlWorkerStages=new Set(['request-admission','worker-reply-admission','worker-timeout','worker-request','source-page','source-layout-bind','url-wire-source','trailing-url-source','trailing-url-omission-raster','trailing-url-visible','trailing-url-carrier','trailing-url-reopen','trailing-url-pixel-proof','mixed-source-bind','mixed-joint-omission','mixed-original-clean','mixed-joint-visible','mixed-joint-carrier','mixed-independent-reopen','mixed-joint-transcript','mixed-joint-pixels','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding']);
 const count=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
 export function publicTrailingUrlDiagnostic(value){
@@ -111,6 +111,84 @@ export function publicTrailingUrlDiagnostic(value){
   if(urlWorkerStages.has(data(value,'workerStage')))out.workerStage=data(value,'workerStage');else if(data(value,'workerStage')!==undefined)out.workerStage='other-worker-held';
   if(urlHostStages.has(data(value,'host')))out.host=data(value,'host');
   if(out.expected>1&&out.workerStage==='mixed-joint-pixels'){const pixel=readMixedTrailingUrlPixelFailure(data(value,'workerPixel'),out.expected);if(pixel)out.workerPixel=pixel;}
+  const tile=readTrailingUrlHostTileDiagnostic(data(value,'hostTile'),out.expected);if(tile)out.hostTile=tile;
   return out;
  }catch{return null;}
+}
+
+// Exact URL host recovery at the actual preview viewport. The original
+// default-rendered canvas stays untouched. The paired alpha render proves
+// the candidate outside the worker scopes, and any default-render drift
+// outside must be exactly explained by the independently measured ORIGINAL
+// alpha raster at that same pixel, never by a channel tolerance or blending.
+// Only complete owned candidate tiles are copied onto the default original.
+const hostTileReasons=new Set(['shape','geometry','source-stale','alpha-exterior','foreign-exterior','default-witness-not-explained','row-ink','composite-drift','composed']);
+export function readTrailingUrlHostTileDiagnostic(value,expected){
+ try{
+  if(!exactKeys(value,['reason','rows','defaultOutside','alphaOutside','foreignOutside','defaultChanged','alphaChanged'])||!hostTileReasons.has(value.reason)||!Number.isSafeInteger(expected)||expected<1||expected>2||value.rows!==expected||!['defaultOutside','alphaOutside','foreignOutside'].every(k=>count(value[k],2_000_000))||!['defaultChanged','alphaChanged'].every(k=>dense(value[k])&&value[k].length===expected&&value[k].every(n=>count(n,2_000_000))))return null;
+  if(value.foreignOutside>value.defaultOutside)return null;
+  if(value.reason==='composed'&&(value.defaultOutside===0||value.alphaOutside||value.foreignOutside||value.defaultChanged.some(n=>n<20)||value.alphaChanged.some(n=>n<20))||value.reason==='alpha-exterior'&&!value.alphaOutside||value.reason==='foreign-exterior'&&!value.foreignOutside||value.reason==='default-witness-not-explained'&&value.defaultOutside!==0||value.reason==='row-ink'&&value.defaultChanged.every(n=>n>=20)&&value.alphaChanged.every(n=>n>=20))return null;
+  return {reason:value.reason,rows:expected,defaultOutside:value.defaultOutside,alphaOutside:value.alphaOutside,foreignOutside:value.foreignOutside,defaultChanged:value.defaultChanged.slice(),alphaChanged:value.alphaChanged.slice()};
+ }catch{return null;}
+}
+export function composeTrailingUrlDefaultTiles({before,after,alphaBefore,alphaAfter,scopes,protectedScopes,urlX,viewport,current=()=>true,onDiagnostic}={}){
+ const n=Array.isArray(scopes)?scopes.length:0,defaultChanged=Array.from({length:n<=2?n:0},()=>0),alphaChanged=defaultChanged.slice();
+ let defaultOutside=0,alphaOutside=0,foreignOutside=0;
+ const report=reason=>{try{const d=readTrailingUrlHostTileDiagnostic({reason,rows:n,defaultOutside,alphaOutside,foreignOutside,defaultChanged,alphaChanged},n);if(d)onDiagnostic?.(d);}catch{}return null;};
+ try{
+  if(!current())return report('source-stale');
+  const canvases=[before,after,alphaBefore,alphaAfter],w=before?.width,h=before?.height;
+  if(n<1||n>2||!dense(scopes)||!dense(protectedScopes)||protectedScopes.length!==n||new Set(canvases).size!==4||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||canvases.some(c=>!c||c.width!==w||c.height!==h)||!finite(urlX)||!viewport||w!==Math.ceil(viewport.width)||h!==Math.ceil(viewport.height)||!dense(viewport.transform)||viewport.transform.length!==6||!viewport.transform.every(finite)||!finite(viewport.scale)||viewport.scale<=0)return report('shape');
+  const [a,b,c,d,x,y]=viewport.transform;
+  if(a!==viewport.scale||d!==-viewport.scale||b!==0||c!==0||typeof viewport.convertToViewportPoint!=='function')return report('geometry');
+  const rect=q=>{
+   if(!dense(q)||q.length!==4||!q.every(finite)||q[0]>=q[2]||q[1]>=q[3])return null;
+   const [l,bot,r,t]=q,expected=(X,Y)=>[x+a*X,y+d*Y];
+   for(const pt of [[l,bot],[l,t],[r,bot],[r,t]]){const measured=viewport.convertToViewportPoint(...pt),want=expected(...pt);if(!dense(measured)||measured.length!==2||measured.some((v,i)=>!finite(v)||Math.abs(v-want[i])>1e-8))return null;}
+   const z=[Math.floor(x+a*l),Math.floor(y+d*t),Math.ceil(x+a*r),Math.ceil(y+d*bot)];
+   return z[0]>=0&&z[1]>=0&&z[2]<=w&&z[3]<=h&&z[0]<z[2]&&z[1]<z[3]?z:null;
+  };
+  const ranges=scopes.map(rect),protectedRanges=protectedScopes.map(rect),overlap=(r,s)=>r[0]<s[2]&&r[2]>s[0]&&r[1]<s[3]&&r[3]>s[1],halo=r=>[r[0]-1,r[1]-1,r[2]+1,r[3]+1];
+  if([...ranges,...protectedRanges].some(r=>!r)||scopes[0][2]>=urlX||urlX>=protectedScopes[0][2]||ranges[0][2]>=Math.floor(x+a*urlX)||protectedScopes[0][0]!==scopes[0][0]||protectedScopes[0][1]!==scopes[0][1]||protectedScopes[0][3]!==scopes[0][3]||protectedScopes[0][2]<=scopes[0][2]||scopes.slice(1).some((r,i)=>r.some((v,j)=>v!==protectedScopes[i+1][j]))||protectedRanges.some((r,i)=>protectedRanges.some((s,j)=>i!==j&&overlap(halo(r),halo(s)))))return report('geometry');
+  const ctx=canvases.map(c=>c.getContext('2d',{willReadFrequently:true}));
+  if(new Set(ctx).size!==4||ctx.some(v=>!v))return report('shape');const attrs=ctx.map(v=>v.getContextAttributes?.());
+  if(attrs.some(v=>!v||v.colorSpace!=='srgb'||typeof v.alpha!=='boolean')||attrs[0].alpha!==attrs[1].alpha||attrs.slice(2).some(v=>!v.alpha))return report('shape');
+  const images=ctx.map(c=>c.getImageData(0,0,w,h)),pixels=images.map(i=>i.data);
+  if(pixels.some(p=>!(p instanceof Uint8ClampedArray)||p.length!==w*h*4))return report('shape');
+  const [base,defaultResult,alphaOriginal,alphaCandidate]=pixels;
+  const same=(u,v,k)=>u[k]===v[k]&&u[k+1]===v[k+1]&&u[k+2]===v[k+2]&&u[k+3]===v[k+3];
+  const ownerOf=(X,Y)=>ranges.findIndex(([l,t,r,b])=>X>=l&&X<r&&Y>=t&&Y<b);
+  for(let k=0;k<base.length;k+=4){
+   if(pixels.some(p=>p[k+3]!==255))return report('shape');
+   const owner=ownerOf(k/4%w,Math.floor(k/4/w)),def=!same(base,defaultResult,k),alpha=!same(alphaOriginal,alphaCandidate,k);
+   if(owner>=0){if(def)defaultChanged[owner]++;if(alpha)alphaChanged[owner]++;continue;}
+   if(alpha)alphaOutside++;
+   if(def){defaultOutside++;if(!same(defaultResult,alphaOriginal,k))foreignOutside++;}
+  }
+  if(alphaOutside)return report('alpha-exterior');if(foreignOutside)return report('foreign-exterior');if(defaultOutside===0)return report('default-witness-not-explained');
+  if(defaultChanged.some(v=>v<20)||alphaChanged.some(v=>v<20))return report('row-ink');
+  // Build a private complete ImageData, never a sequence of writes to the
+  // actual candidate. No callbacks receive this buffer. Verify every byte
+  // and source custody, including the final live check AFTER diagnostics.
+  if(!current())return report('source-stale');
+  const detached=ctx[1].createImageData(w,h),composed=detached?.data;
+  if(!(composed instanceof Uint8ClampedArray)||composed.length!==base.length||detached.width!==w||detached.height!==h||pixels.some(p=>p.buffer===composed.buffer))return report('shape');
+  composed.set(base);
+  for(const [l,t,r,b] of ranges)for(let Y=t;Y<b;Y++){
+   const start=(Y*w+l)*4,end=(Y*w+r)*4;composed.set(alphaCandidate.subarray(start,end),start);
+  }
+  for(let k=0;k<base.length;k+=4)if(!same(composed,ownerOf(k/4%w,Math.floor(k/4/w))>=0?alphaCandidate:base,k))return report('composite-drift');
+  report('composed');
+  if(!current())return report('source-stale');
+  const originalNow=ctx[0].getImageData(0,0,w,h).data,candidateNow=ctx[1].getImageData(0,0,w,h).data;
+  if(originalNow.length!==base.length||candidateNow.length!==base.length)return report('composite-drift');
+  for(let k=0;k<base.length;k+=4)if(!same(originalNow,base,k)||!same(candidateNow,defaultResult,k))return report('composite-drift');
+  // One synchronous publication only. There is no callback, await, or
+  // intermediate candidate mutation between the final live check and commit.
+  ctx[1].putImageData(detached,0,0);
+  const actual=ctx[1].getImageData(0,0,w,h).data;
+  if(actual.length!==composed.length)return null;
+  for(let k=0;k<actual.length;k+=4)if(!same(actual,composed,k))return null;
+  return {ranges,sourceOnly:true,paintAuthority:false};
+ }catch{return report('shape');}
 }

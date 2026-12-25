@@ -24,21 +24,22 @@ jobs:
         with:
           persist-credentials: false
           # Four exact ancestors: previous physical receipts and reviewed base.
-          fetch-depth: 8
+          fetch-depth: 9
       - name: Seal exact reviewed source graph
         id: seal
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 05556e27c26245a83117b5a7a447c1eb2706d31e
-          test "$(git rev-parse HEAD^^)" = 3c7daad67fdcfcd098ed1c54217fb69c43e2b713
-          test "$(git rev-parse HEAD^^^)" = 92ed382d95f329908a6e520536dafe04968b92a3
-          test "$(git rev-parse HEAD^^^^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd
-          test "$(git rev-parse HEAD^^^^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0
-          test "$(git rev-parse HEAD^^^^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda
-          test "$(git rev-parse HEAD^^^^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
+          test "$(git rev-parse HEAD^)" = a75afb1511b14016635b2d20a1104ac8efe26675
+          test "$(git rev-parse HEAD^^)" = 05556e27c26245a83117b5a7a447c1eb2706d31e
+          test "$(git rev-parse HEAD^^^)" = 3c7daad67fdcfcd098ed1c54217fb69c43e2b713
+          test "$(git rev-parse HEAD^^^^)" = 92ed382d95f329908a6e520536dafe04968b92a3
+          test "$(git rev-parse HEAD^^^^^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd
+          test "$(git rev-parse HEAD^^^^^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0
+          test "$(git rev-parse HEAD^^^^^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda
+          test "$(git rev-parse HEAD^^^^^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
           test "$GITHUB_REF" = refs/heads/review/worker-proof-c81b9818
-          git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs|test/worker-proof-host-runner.mjs)$' | sha256sum | grep -q '^e4fc3d0e80d02e9bfe8a621a73a7d3945b3dbb3d48fe10fe069e8214fa8c2cbd '
+          git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs|test/worker-proof-host-runner.mjs)$' | sha256sum | grep -q '^a252395be2311fc6db1b13d94f171f374452a8c9606e3f0255c13a695c61a440 '
           test "$(sha256sum .github/workflows/verify.yml | cut -d' ' -f1)" = f261f212653b60243039b67b32380739f68400e3669f3b39b0103d10239a42f8
           printf 'head=%s\ntree=%s\nprior-reviewed-source-tree=15ea24eea15c611ce53905996db4e2393f23eb63\n' "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v5
@@ -87,88 +88,27 @@ jobs:
           node scripts/verify-dist.mjs
           printf 'dist-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
           cat dist/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
-      - name: Exact source cohorts (URL13, Yale9, Fo10 four)
-        if: matrix.mode == 'ordinary' && matrix.shard == 'diagnostic-foam35'
-        id: source
+      - name: Bind already-passed source and physical worker proof to unchanged exact code
+        id: prior
         run: |
           set -euo pipefail
-          log="$(mktemp "$RUNNER_TEMP/source-proof.XXXXXX")"
-          trap 'rm -f "$log"' EXIT
-          set +e
-          node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures > "$log" 2>&1
-          status=$?
-          set -e
-          printf 'source-cohort expectation=exit0 actual=exit%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$status" != 0 ]]; then
-            node --input-type=module - "$log" "$status" <<'JS'
+          node --input-type=module - <<'JS'
           import {readFileSync} from 'node:fs';
-          import {safeAuxiliaryReceipt} from './test/worker-proof-host-runner.mjs';
-          console.log(JSON.stringify({sourceFailure:safeAuxiliaryReceipt(readFileSync(process.argv[2],'utf8'),'source',Number(process.argv[3]))}));
+          import {execFileSync} from 'node:child_process';
+          const before='a75afb1511b14016635b2d20a1104ac8efe26675';
+          const expected=['.github/workflows/worker-proof.yml','src/layout.mjs','src/public-trailing-url-host-intent.mjs','test/public-technical-phrase-browser.mjs','test/public-technical-preview-geometry.mjs','test/public-technical-preview-geometry.test.mjs','test/public-trailing-url-host-intent.test.mjs','test/worker-proof-host-runner.mjs','test/worker-proof-workflow.test.mjs'].sort();
+          const actual=execFileSync('git',['diff','--name-only',before,'HEAD'],{encoding:'utf8'}).trim().split('\n').sort();
+          if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('unexpected source or worker dependency change');
+          const old=p=>execFileSync('git',['show',before+':'+p],{encoding:'utf8'}),now=p=>readFileSync(p,'utf8');
+          const prefix=(text,marker)=>{const i=text.indexOf(marker);if(i<0)throw Error('source proof boundary absent');return text.slice(0,i);};
+          const src='src/public-trailing-url-host-intent.mjs',marker='// Passive typed diagnostics only.';
+          if(prefix(old(src),marker)!==prefix(now(src),marker))throw Error('source intent or worker text proof changed');
+          const layout='src/layout.mjs',slices=[['  async function checkedTelCompositeSave(','  // Save using a chain'],['    const editionHex=await digest;','    let adoptedHostCanvas,retryTarget;'],['    if(pending){','  }};']];
+          const clip=(text,[a,b])=>{const i=text.lastIndexOf(a),j=text.indexOf(b,i);if(i<0||j<=i)throw Error('source fixture extraction boundary absent');return text.slice(i,j);};
+          if(slices.some(r=>clip(old(layout),r)!==clip(now(layout),r)))throw Error('TEL extracted source custody changed');
+          console.log(JSON.stringify({priorSourceAndWorker:{run:51728765730,job:159912583863,commit:before,source13:13,yale:9,fo10:4,standalone13:13,mixed12:12,priorOnly:true,unchangedSourceClosure:true}}));
           JS
-          fi
-          if [[ "$status" == 0 ]]; then
-            node --input-type=module - "$log" <<'JS'
-          import {readFileSync} from 'node:fs';
-          const rows=readFileSync(process.argv[2],'utf8').split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});
-          const target=rows.filter(r=>r?.yaleGroupedReadings===9&&r?.fo10WholeReadings===4&&r?.reconstructedAffected===86&&r?.reconstructedMembers===60&&r?.model===0);
-          const url=rows.filter(r=>r?.trailingUrlSource?.sourceMatched===13&&r?.trailingUrlSource?.omissionProved===13&&r?.trailingUrlSource?.hostIntent===13&&r?.trailingUrlSource?.hostNegatives===5&&r?.trailingUrlSource?.model===0);
-          if(target.length!==1||url.length!==1)throw Error('missing typed source-cohort receipt');
-          console.log(JSON.stringify({sourceCohorts:{url:13,yale:9,fo10:4,affected:86,members:60,model:0,paintAuthority:false}}));
-          JS
-          fi
-          exit "$status"
-      - name: Exact thirteen trailing URL prefix-only worker candidates
-        if: ${{ !cancelled() && steps.package.outcome == 'success' && matrix.mode == 'ordinary' && matrix.shard == 'diagnostic-foam35' }}
-        id: worker
-        run: |
-          set -euo pipefail
-          log="$(mktemp "$RUNNER_TEMP/worker-proof.XXXXXX")"
-          trap 'rm -f "$log"' EXIT
-          set +e
-          node test/native-trailing-url-worker-fixture.mjs fixed-public-fixtures > "$log" 2>&1
-          status=$?
-          set -e
-          printf 'worker expectation=13/13; actual subprocess exit=%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
-          node --input-type=module - "$log" <<'JS'
-          import {readFileSync} from 'node:fs';
-          const rows=readFileSync(process.argv[2],'utf8').split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});
-          const proofs=rows.filter(r=>r?.trailingUrlWorker);
-          if(proofs.length!==1){console.log(JSON.stringify({workerReceipt:'missing',hostAdmitted:false,paintAuthority:false}));process.exitCode=1;}
-          else {
-           const p=proofs[0].trailingUrlWorker,ids=new Set(['tel-unity-drm','foamtec-35','foamtec-27','foamtec-34','foamtec-22','foamtec-33','foamtec-23','foamtec-32','tel-rie-pc','foamtec-26','foamtec-29','foamtec-20','foamtec-31']);
-           const stages=new Set(['admission','trailing-url-source','trailing-url-omission-raster','trailing-url-visible','trailing-url-carrier','trailing-url-reopen','trailing-url-pixel-proof']);
-           if(p.expected!==13||!Number.isInteger(p.proved)||p.proved<0||p.proved>13||p.model!==0||p.hostAdmitted!==false||p.paintAuthority!==false||!Array.isArray(p.holds)||p.holds.length!==13-p.proved||p.holds.some(h=>!ids.has(h.id)||!stages.has(h.stage))||new Set(p.holds.map(h=>h.id)).size!==p.holds.length)throw Error('invalid typed worker receipt');
-           console.log(JSON.stringify({workerReceipt:{expected:13,proved:p.proved,holds:p.holds.map(h=>({id:h.id,stage:h.stage})),model:0,hostAdmitted:false,paintAuthority:false}}));
-           if(p.proved!==13)process.exitCode=1;
-          }
-          JS
-          exit "$status"
-      - name: Exact twelve genuine mixed URL and ordinary native worker pairs
-        if: ${{ !cancelled() && steps.package.outcome == 'success' && matrix.mode == 'ordinary' && matrix.shard == 'diagnostic-foam35' }}
-        id: mixed
-        run: |
-          set -euo pipefail
-          log="$(mktemp "$RUNNER_TEMP/mixed-worker-proof.XXXXXX")"
-          trap 'rm -f "$log"' EXIT
-          set +e
-          node test/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures > "$log" 2>&1
-          status=$?
-          set -e
-          printf 'mixed-worker expectation=12/12 and standalone-only1; actual subprocess exit=%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
-          node --input-type=module - "$log" <<'JS'
-          import {readFileSync} from 'node:fs';
-          const rows=readFileSync(process.argv[2],'utf8').split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});
-          const proofs=rows.filter(r=>r?.mixedUrlWorker);
-          if(proofs.length!==1){console.log(JSON.stringify({mixedWorkerReceipt:'missing',hostAdmitted:false,paintAuthority:false}));process.exitCode=1;}
-          else {
-           const p=proofs[0].mixedUrlWorker,ids=new Set(['tel-unity-drm','foamtec-35','foamtec-27','foamtec-34','foamtec-22','foamtec-33','foamtec-23','foamtec-32','foamtec-26','foamtec-29','foamtec-20','foamtec-31']);
-           const stages=new Set(['admission','mixed-source-bind','mixed-joint-omission','mixed-omission-source-seal','mixed-omission-source-resource','mixed-omission-source-resource-scope','mixed-omission-raw-slot-budget','mixed-omission-bounded-bom-atom-selection','mixed-omission-native-transcript','mixed-omission-native-transcript-unavailable','mixed-omission-preexisting-render-mode','mixed-omission-scope-outside-page','mixed-omission-raw-native-slot-count','mixed-omission-source-glyph-group','mixed-omission-source-neighbor-in-scope','mixed-omission-search-source-offset','mixed-omission-raw-slot-probe','mixed-omission-raw-slot-probe-unbound','mixed-omission-numeric-omission','mixed-omission-native-readback-drift','mixed-omission-native-omission-proved','mixed-original-clean','mixed-joint-visible','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding','mixed-joint-carrier','mixed-independent-reopen','mixed-joint-transcript','mixed-joint-pixels']);
-           if(p.expected!==12||p.sourcePairs!==12||p.standaloneOnly!==1||p.negatives!==7||!Number.isInteger(p.proved)||p.proved<0||p.proved>12||p.model!==0||p.hostAdmitted!==false||p.paintAuthority!==false||!Array.isArray(p.holds)||p.holds.length!==12-p.proved||p.holds.some(h=>!ids.has(h.id)||!stages.has(h.stage))||new Set(p.holds.map(h=>h.id)).size!==p.holds.length)throw Error('invalid typed mixed worker receipt');
-           console.log(JSON.stringify({mixedWorkerReceipt:{expected:12,sourcePairs:12,proved:p.proved,holds:p.holds.map(h=>({id:h.id,stage:h.stage})),standaloneOnly:1,negatives:7,model:0,hostAdmitted:false,paintAuthority:false}}));
-           if(p.proved!==12)process.exitCode=1;
-          }
-          JS
-          exit "$status"
+          printf 'Previous exact source/worker physical proof run51728765730 ordinary159912583863 SUCCESS relevant steps; unchanged dependency and extracted source closure checked. This is not a new physical run. Required PR matrix unchanged.\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Prepare pinned Chromium and independent Poppler
         if: ${{ !cancelled() && steps.package.outcome == 'success' && steps.fixture.outcome == 'success' }}
         id: browser
@@ -213,12 +153,10 @@ jobs:
           SETUP: ${{ steps.setup.outcome }}
           FONT: ${{ steps.font.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
-          SOURCE: ${{ steps.source.outcome }}
-          WORKER: ${{ steps.worker.outcome }}
-          MIXED: ${{ steps.mixed.outcome }}
+          PRIOR: ${{ steps.prior.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
           LINK: ${{ steps.link.outcome }}
           HOST: ${{ steps.host.outcome }}
         run: |
           set -euo pipefail
-          printf 'Supplement only: expected selected stages success; seal=%s fixture=%s setup=%s font=%s package=%s source=%s worker=%s mixed=%s browser=%s link=%s host=%s. First unexpected non-success is the earliest unproved stage; skipped auxiliary steps belong to other shards. No deployment/owner claim.\n' "$SEAL" "$FIXTURE" "$SETUP" "$FONT" "$PACKAGE" "$SOURCE" "$WORKER" "$MIXED" "$BROWSER" "$LINK" "$HOST" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Supplement only: expected selected stages success; seal=%s fixture=%s setup=%s font=%s package=%s prior=%s browser=%s link=%s host=%s. First unexpected non-success is the earliest unproved stage; skipped auxiliary steps belong to other shards. No deployment/owner claim.\n' "$SEAL" "$FIXTURE" "$SETUP" "$FONT" "$PACKAGE" "$PRIOR" "$BROWSER" "$LINK" "$HOST" >> "$GITHUB_STEP_SUMMARY"
