@@ -32,8 +32,35 @@ const specs=[
 ];
 const count=(lines,text)=>lines.filter(x=>x.trim().toUpperCase()===text).length;
 const open=bytes=>getDocument({data:Uint8Array.from(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
-let browser,context,sourceTask,targetTask,stage='launch',outward=0;
+let browser,context,sourceTask,targetTask,view,stage='launch',outward=0;
 const receipt={mode,packageSHA,acceptance:false};
+// Observe only fixed typed counters if an actual gate fails. A closed frame
+// or diagnostic timeout cannot mask the original assertion or extend its wait.
+async function failureState(view,edition){
+ if(!view)return {observation:'unavailable'};
+ let timer;
+ try{
+  const pending=view.evaluate(edition=>{
+   const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000?n:null;
+   const disabled=id=>{const e=document.getElementById(id);return typeof e?.disabled==='boolean'?e.disabled:null;};
+   const parsed=key=>{try{return JSON.parse(document.getElementById('count')?.dataset[key]??'null');}catch{return null;}};
+   const q=parsed('liveReaderCoverage'),own=q?.edition===edition&&/^[a-f0-9]{64}$/u.test(edition??'');
+   const lifecycle=window.fixtureOcrLifecycle??{};
+   return {observation:'observed',bad:document.getElementById('status')?.dataset.bad==='true',
+    nativePages:count(document.querySelectorAll('#results > section').length),
+    imagePages:count(document.querySelectorAll('#ocr-results > section').length),
+    readyTabs:count(document.querySelectorAll('.doc-tab[data-stage=ready]').length),
+    saveDisabled:disabled('save'),goDisabled:disabled('go'),stopDisabled:disabled('stop'),
+    realOcrCalls:count(window.fixtureRealOcr?.length),workerCreateStarted:count(lifecycle.created),
+    workerCreateReady:count(lifecycle.ready),recognizeStarted:count(lifecycle.started),recognizeReturned:count(lifecycle.completed),
+    ledger:own?{editionMatches:true,total:count(q.total),processed:count(q.processed),graphicPending:count(q.graphicPending),
+     processState:['processing','processed-incomplete','processed-reading-screen-clear'].includes(q.processState)?q.processState:null,
+     semanticAccepted:q.semanticAccepted===true,visualAccepted:q.visualAccepted===true}:null,
+    initialLedgerObserved:!!(Array.isArray(window.fixtureLiveReader)&&window.fixtureLiveReader.some(x=>x.edition===edition&&x.total===0&&x.processed===0&&x.graphicPending>0))};
+  },edition);
+  return await Promise.race([pending,new Promise(resolve=>{timer=setTimeout(()=>resolve({observation:'timeout'}),500);})]);
+ }catch{return {observation:'unavailable'};}finally{clearTimeout(timer);}
+}
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--disable-background-networking','--disable-component-update']});
  context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
@@ -47,7 +74,7 @@ try{
 
  await context.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());return q.method()==='GET'&&q.isNavigationRequest()&&u.origin===base&&['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(u.pathname)?r.continue():(outward++,r.abort());});
  await context.routeWebSocket('**/*',async s=>{outward++;await s.close();});
- const page=await context.newPage();await page.goto(base+'/sop-browser/');
+ const page=await context.newPage();view=page;await page.goto(base+'/sop-browser/');
  const bitmaps=await page.evaluate(specs=>specs.map(s=>{
   const c=document.createElement('canvas');c.width=720;c.height=Math.floor(720*s.h/s.w);const g=c.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';g.font='64px sans-serif';const glyphs=[];
@@ -73,6 +100,7 @@ try{
   await view.waitForFunction(()=>typeof globalThis.Tesseract?.createWorker==='function',null,{timeout:90000});
   await view.evaluate(()=>{
    const t=globalThis.Tesseract,create=t.createWorker,receipts=[];window.fixtureRealOcr=receipts;
+   const lifecycle={created:0,ready:0,started:0,completed:0};window.fixtureOcrLifecycle=lifecycle;
    let original=null;
    const sha=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
    window.fixtureCropHash=async q=>{
@@ -83,12 +111,12 @@ try{
    };
    window.fixtureReleaseOriginal=()=>{if(original){original.width=original.height=0;original=null;}};
    t.createWorker=async function(...args){
-    const worker=await create.apply(this,args),recognize=worker.recognize;
+    lifecycle.created++;const worker=await create.apply(this,args),recognize=worker.recognize;lifecycle.ready++;
     worker.recognize=async function(canvas,...other){
-     const dim=[canvas.width,canvas.height],image=canvas.getContext('2d').getImageData(0,0,...dim);
+     lifecycle.started++;const dim=[canvas.width,canvas.height],image=canvas.getContext('2d').getImageData(0,0,...dim);
      if(!original){original=document.createElement('canvas');[original.width,original.height]=dim;original.getContext('2d').putImageData(image,0,0);}
      const hash=await sha(image.data);
-     const result=await recognize.call(this,canvas,...other);
+     const result=await recognize.call(this,canvas,...other);lifecycle.completed++;
      const rows=(result.data.blocks??[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
      receipts.push({dim,hash,rows:rows.map(q=>({text:q.text,confidence:q.confidence,bbox:q.bbox,words:q.words?.map(w=>({text:w.text,confidence:w.confidence,bbox:w.bbox}))}))});
      return result;
@@ -98,7 +126,6 @@ try{
   });
  };
  const disable=async view=>{for(const id of ['#public-auto','#public-sentence-enable','#page-step'])await view.locator(id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});};
- let view=page;
  stage='open-actual-package';
  if(mode==='ordinary'){
   await page.goto(base+'/',{waitUntil:'load',timeout:120000});await install(page);await disable(page);await page.locator('#file').setInputFiles({name:'synthetic-partially-read-owner.pdf',mimeType:'application/pdf',buffer:input});
@@ -246,5 +273,5 @@ try{
  });
  assert.equal(outward,0);receipt.outward=outward;receipt.outputSHA=H(output);receipt.affectedPathObserved=true;
  console.log(JSON.stringify(receipt));
-}catch(error){console.error(JSON.stringify({...receipt,stage,failure:error.name,outward}));throw error;}
+}catch(error){const observed=await failureState(view,receipt.sourceSHA);console.error(JSON.stringify({...receipt,stage,failure:error.name,outward,observed}));throw error;}
 finally{await targetTask?.destroy();await sourceTask?.destroy();await context?.close();await browser?.close();server.closeAllConnections();server.close();}
