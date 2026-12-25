@@ -512,6 +512,25 @@ export async function prepareNativeFitDisjointReplacement({source,sourceSha,page
  }catch{return null;}
 }
 
+// A later URL worker must not alter the already verified different-page fit.
+ // Bind both exact actual byte digests, the complete nonselected graph, and
+ // independent native transcript + full prior fit pixels at both scales.
+export async function verifyDisjointFitUrlSuccessor({source,sourceSha,candidate,finalSha,fitPage,urlPage,open,createCanvas,signal,current}={}){
+ const live=()=>!signal?.aborted&&current?.()===true;
+ try{
+  if(!live()||!Number.isSafeInteger(fitPage)||fitPage<1||fitPage>24||urlPage!==2||fitPage===urlPage||!(source instanceof Uint8Array)||!(candidate instanceof Uint8Array)||sourceSha===finalSha||await hash(source)!==sourceSha||!live()||await hash(candidate)!==finalSha||!live())return false;
+  const a=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),b=await PDFDocument.load(candidate,{updateMetadata:false,throwOnInvalidObject:true});
+  if(!await sameAtomicPrimaryNonselectedPages(a,b,urlPage)||!live())return false;
+  const before=await readPage(open,source,fitPage,createCanvas,signal),after=await readPage(open,candidate,fitPage,createCanvas,signal);
+  if(!before||!after||!live()||before.pages!==after.pages||before.rotation!==after.rotation||!same(before.view,after.view)||!same(before.nativeItems,after.nativeItems)||before.renders.length!==2||after.renders.length!==2)return false;
+  for(const [i,r] of before.renders.entries()){
+   const t=after.renders[i];if(r.w!==t.w||r.h!==t.h||r.pixels.length!==t.pixels.length)return false;
+   for(let j=0;j<r.pixels.length;j++)if(r.pixels[j]!==t.pixels[j])return false;
+  }
+  return live()&&await hash(source)===sourceSha&&live()&&await hash(candidate)===finalSha&&live();
+ }catch{return false;}
+}
+
 // Independent actual window-side verification of the transferred candidate.
 // The worker's geometry/receipt is not authority. Re-derive source, exact
 // target and clean PDF, rebuild the expected target foreground on the host,

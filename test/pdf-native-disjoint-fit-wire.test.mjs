@@ -22,3 +22,27 @@ test('foreign revision, source/target, accessor, multiple rows, smaller size or 
  for(const bad of [{...proof,hostAdmitted:true},{...proof,paintAuthority:true},{...proof,revision:2},{...proof,targetSHA:'0'.repeat(64)},{...proof,sourceScope:[0,0,100,100]},{...proof,placement:{...proof.placement,size:7.99}},{...proof,placement:{...proof.placement,x:10.1}},{...proof,advances:[1000]}])assert.equal(disjointFitWireProof(packet,edition,scopes,proofs,bad),null);
  assert.equal(disjointFitWireProof(packet,edition,scopes,[proofs[0]],proof),null);
 });
+
+test('same-edition chained URL cannot replace an independently verified different page graph or its pixels',async()=>{
+ const {PDFDocument}=await import('pdf-lib'),{createHash}=await import('node:crypto');
+ const {verifyDisjointFitUrlSuccessor}=await import('../src/pdf-native-display-replacement.mjs');
+ const digest=b=>createHash('sha256').update(b).digest('hex');
+ const a=await PDFDocument.create();a.addPage([32,32]).drawRectangle({x:2,y:2,width:4,height:4});a.addPage([32,32]);
+ const source=await a.save({useObjectStreams:false}),candidateDoc=await PDFDocument.load(source);
+ candidateDoc.getPage(1).drawRectangle({x:4,y:4,width:4,height:4});
+ const candidate=await candidateDoc.save({useObjectStreams:false}),wrong=await PDFDocument.load(source);
+ wrong.getPage(0).drawRectangle({x:5,y:5,width:2,height:2});
+ const changedPrior=await wrong.save({useObjectStreams:false});
+ function fixture(out=candidate,{pixel=false,text=false}={}){
+  let reads=0;
+  const open=()=>{const index=++reads,pg={view:[0,0,32,32],rotate:0,getTextContent:async()=>({items:[{str:text&&index===2?'drift':'same',dir:'ltr',transform:[8,0,0,8,2,2],width:8,height:8}]}),getViewport:({scale})=>({width:32*scale,height:32*scale,convertToViewportPoint:(x,y)=>[x,y]}),render({canvas}){if(pixel&&index===2)canvas.pixels[0]=0;return {promise:Promise.resolve()};}};
+   return {promise:Promise.resolve({numPages:2,getPage:async()=>pg}),destroy:async()=>{}};};
+  const createCanvas=(width,height)=>{const pixels=new Uint8ClampedArray(width*height*4).fill(255);return {width,height,pixels,getContext:()=>({getImageData:()=>({data:pixels.slice()})})};};
+  return {source,sourceSha:digest(source),candidate:out,finalSha:digest(out),fitPage:1,urlPage:2,open,createCanvas,current:()=>true};
+ }
+ assert.equal(await verifyDisjointFitUrlSuccessor(fixture()),true);
+ assert.equal(await verifyDisjointFitUrlSuccessor(fixture(changedPrior)),false);
+ assert.equal(await verifyDisjointFitUrlSuccessor(fixture(candidate,{pixel:true})),false);
+ assert.equal(await verifyDisjointFitUrlSuccessor(fixture(candidate,{text:true})),false);
+ for(const patch of [{fitPage:2},{finalSha:'0'.repeat(64)},{current:()=>false}])assert.equal(await verifyDisjointFitUrlSuccessor({...fixture(),...patch}),false);
+});

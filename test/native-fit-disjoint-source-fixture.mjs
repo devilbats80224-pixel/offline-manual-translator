@@ -7,6 +7,9 @@ import {createHash} from 'node:crypto';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading} from '../src/public-technical-phrases.mjs';
+import {preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,disjointFitUrlCompatibility} from '../src/public-trailing-url-host-intent.mjs';
+import {renderText,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
 import {prepareNativeFitDisjointSource,readNativeFitDisjointOmission,disjointNativeFitInterval} from '../src/native-fit-disjoint-source.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const edition='fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f';
@@ -34,6 +37,18 @@ export async function readActualDisjointFit(root){
 }
 export async function verifyActualDisjointFitSource(root){
  const input=await readActualDisjointFit(root),r=await prepareNativeFitDisjointSource(input);assert.ok(r);
+ // Actual independent page-two URL relation, no renderer/provider, same
+ // exact edition. Old whole-document exclusion held this valid page-one fit.
+ const t=input.open(input.source.slice());try{
+  const doc=await t.promise,page=await doc.getPage(2),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:2,OPS});
+  const rows=publicTrailingUrlRows(input.sourceSha);assert.equal(rows.length,2);
+  for(const k of rows){const u=section.units[k.rowIndex];assert.equal(H(u.text),k.sourceSHA);const v=await renderText(u.text,parseGlossary(defaultTerms('fab')),async()=>{throw Error('unexpected provider');},{maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:raw.items.filter(i=>typeof i.str==='string').map(i=>i.str)});assert.equal(H(v.text),k.targetSHA);assert.ok(!v.issue&&!v.review&&!v.untranslated);u.tr=v.text;}
+  const sections=Array.from({length:doc.numPages},(_,i)=>i===1?section:{p:i+1,units:[]}),url=await preparePublicTrailingUrlHostIntent({edition:input.sourceSha,section,sections});
+  assert.ok(url&&url.current());assert.equal(!url,false);assert.equal(disjointFitUrlCompatibility(input.sourceSha,input.pageNumber,url),true);
+  assert.equal(disjointFitUrlCompatibility(input.sourceSha,2,url),false);assert.equal(disjointFitUrlCompatibility('0'.repeat(64),1,url),false);assert.equal(disjointFitUrlCompatibility(input.sourceSha,1,{...url}),false);
+  const u=section.units[rows[0].rowIndex];u.tr+='!';assert.equal(disjointFitUrlCompatibility(input.sourceSha,1,url),false);
+ }finally{await t.destroy();}
+
  assert.equal(r.sourceSHA,srcSHA);assert.equal(r.targetSHA,trSHA);assert.equal(r.operators,1);
  assert.ok(await prepareNativeFitDisjointSource({...input,expectedBox:{...r.sourceBox}}));
  assert.equal(await prepareNativeFitDisjointSource({...input,expectedBox:{...r.sourceBox,x:r.sourceBox.x+.01}}),null);
