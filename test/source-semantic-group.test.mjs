@@ -125,7 +125,7 @@ test('actual native extraction gives exact raw item-to-row provenance, not visua
  assert.equal(moved.rows[0],null);assert.deepEqual(moved.rows[1].indices,[3]);assert.equal(moved.boundItemCount,1);
  p.view.transform[0]=2;assert.equal(nativeItemOwnershipForDocument(d,1),null);
 });
-test('source item route holds duplicate raw references and rotated pages, without changing extracted rows',async()=>{
+test('source item route holds duplicate raw references and malformed rotated view, without changing extracted rows',async()=>{
  const item=pdfRun('Clean cover.',40,720,60,true),v=page(1,[]).view;
  const {section:p}=await extractNativePdfPageText({pg:{rotate:0},raw:{items:[item,item]},view:v,p:1,OPS:{}});
  assert.equal(p.units.length,2);assert.equal(nativeItemOwnershipForPage(p).boundItemCount,0);
@@ -164,4 +164,43 @@ test('actual native multiline row is screened as one reading, while separate gro
  assert.equal(c.rows[0].sourceSemanticGroupProvenance,'native-item-bound');assert.equal(c.rows[0].sourceSemanticGroupReading,'whole-reading-screened');
  assert.equal(c.rows[0].placement,'native-placement-held');
  section.unresolved[0]=true;assert.equal(pageCoverage(d,0,section).rows[0].sourceSemanticGroupReading,'whole-reading-not-proved');
+});
+
+test('oriented single-run raw item provenance preserves noOverlay and rejects changed frame/identity',async()=>{
+ const directionCases=[[90,[0,10,-10,0,50,100],[0,1,1,0,0,0],800,600],[180,[-10,0,0,-10,120,100],[-1,0,0,1,600,0],600,800],[270,[0,-10,10,0,100,150],[0,-1,-1,0,800,600],800,600],[0,[0,10,-10,0,50,100],[1,0,0,-1,0,800],600,800]];
+ for(const [rotation,transform,viewport,width,height] of directionCases){
+  const raw={items:[{...pdfRun('Source label.',50,100,30,true),transform:transform.slice()}]};
+  const view={rotation,transform:viewport.slice(),width,height,viewBox:[0,0,600,800]};
+  const {section}=await extractNativePdfPageText({pg:{rotate:rotation},raw,view,p:1,OPS:{}});
+  const proof=nativeItemOwnershipForPage(section);assert.equal(proof?.boundItemCount,1);
+  const r=proof.rows[0];assert.equal(r.role,'native-oriented-extraction-source-items-only');assert.equal(r.paintAuthority,false);assert.equal(r.visualOwnership,'unknown');
+  assert.equal(section.units[0].boxes[0].noOverlay,true);
+  const d=source(section);d.nativeSourceItemAt=bindNativeItemOwnershipDocument(d.sections,d.fileDigest);
+  assert.equal(pageCoverage(d,0,output(section)).rows[0].nativeSourceItems.sourceOnly,true);
+  assert.equal(pageCoverage(d,0,output(section)).rows[0].placement,'not-assessed');
+  raw.items[0].transform[5]+=.125;assert.equal(nativeItemOwnershipForPage(section).rows[0],null);
+  raw.items[0].transform[5]-=.125;assert.equal(nativeItemOwnershipForPage(section).rows[0].sourceSHA,r.sourceSHA);
+  raw.items[0]={...raw.items[0]};assert.equal(nativeItemOwnershipForPage(section).rows[0],null);
+ }
+});
+test('oriented provenance refuses noncardinal, mirrored, duplicate, and multi-run source without changing extraction',async()=>{
+ const view={rotation:90,transform:[0,1,1,0,0,0],width:800,height:600,viewBox:[0,0,600,800]};
+ const item=(str,m,eol=true)=>({...pdfRun(str,50,100,30,eol),transform:m});
+ for(const raw of [
+  {items:[item('Source label.',[1,10,-10,0,50,100])]},
+  {items:[item('Source label.',[0,10,10,0,50,100])]},
+  {items:[item('Source label.',[0,10,-10,0,900,900])]},
+  {items:[item('Source label.',[0,10,-10,0,50,100,false],true)]},
+  // Two distinct same-baseline items form one extracted row; no oriented
+  // whole-run admission until exact cardinal spacing/group proof exists.
+  {items:[item('Source',[0,10,-10,0,50,100],false),item(' label.',[0,10,-10,0,50,100],true)]},
+  {items:[item('Source label.',[0,10,-10,0,50,100]),item('Other label.',[0,10,-10,0,50,100])]},
+ ]){
+  // Independent duplicate strings/positions may still be exact distinct
+  // raw identities; only actual duplicate item reference is refused.
+  if(raw.items.length>1&&raw.items[0].hasEOL)raw.items[1]=raw.items[0];
+  const {section}=await extractNativePdfPageText({pg:{rotate:90},raw,view,p:1,OPS:{}});
+  assert.equal(nativeItemOwnershipForPage(section),null);
+  assert.ok(section.units.every(u=>u.boxes.every(b=>b.noOverlay)));
+ }
 });

@@ -4,6 +4,7 @@ import {denseOwnDataArray} from './source-graphic-inventory.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {pdfRaisedUnitExponentText} from './pdf-grouping.mjs';
 const own=(v,k)=>{const d=v&&Object.getOwnPropertyDescriptor(v,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+const plainArray=a=>denseOwnDataArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).every(k=>typeof k==='string'&&(k==='length'||/^\d+$/u.test(k)));
 const same=(a,b)=>denseOwnDataArray(a)&&denseOwnDataArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
 export function nativeLineSourceProjection(line){
  const start=line[0];let str=start.str;
@@ -19,20 +20,63 @@ export function nativeLineSourceProjection(line){
  return {text,orig:text,x,y:start.transform[5],w:Math.max(endpos-x,1),h};
 }
 const lineBytes=b=>JSON.stringify(['text','orig','x','y','w','h','noOverlay'].map(k=>own(b,k)));
-const runFields=r=>{
+const runFields=(r,{oriented=false}={})=>{
  const t=own(r,'str'),m=own(r,'transform'),w=own(r,'width'),h=own(r,'height'),dir=own(r,'dir'),font=own(r,'fontName'),eol=own(r,'hasEOL');
- if(typeof t!=='string'||!t.trim()||!denseOwnDataArray(m)||m.length!==6||!m.every(Number.isFinite)||!Number.isFinite(w)||!Number.isFinite(h)||w<0||h<=0||
-  typeof dir!=='string'||dir==='rtl'||typeof font!=='string'||typeof eol!=='boolean'||Math.abs(m[1])>.2||m[0]<=0)return null;
+ if(typeof t!=='string'||!t.trim()||!denseOwnDataArray(m)||oriented&&!plainArray(m)||m.length!==6||!m.every(Number.isFinite)||!Number.isFinite(w)||!Number.isFinite(h)||w<0||h<=0||
+  typeof dir!=='string'||dir==='rtl'||typeof font!=='string'||typeof eol!=='boolean'||!oriented&&(Math.abs(m[1])>.2||m[0]<=0))return null;
  return [t,dir,m,w,h,eol,font];
 };
+// Raw text matrices are PDF user-space, not viewport coordinates. A
+// cardinal source advance may be read independently of original pixel
+// ownership; the old horizontal box is retained solely as a row identity.
+const rotations=[0,90,180,270];
+const viewportAxes={0:[1,0,0,-1],90:[0,1,1,0],180:[-1,0,0,1],270:[0,-1,-1,0]};
+function rawGraph(items){
+ try{
+  if(!plainArray(items))return null;
+  const rows=[];
+  for(const r of items){
+   const fields=[];
+   for(const k of ['str','dir','transform','width','height','hasEOL','fontName']){
+    const d=r&&Object.getOwnPropertyDescriptor(r,k);
+    if(d&&!Object.hasOwn(d,'value')||!d&&r&&k in r)return null;
+    const v=d?.value;
+    if(k==='transform'&&v!==undefined){
+     if(!plainArray(v)||v.length!==6||!v.every(Number.isFinite))return null;
+     fields.push(v.slice());
+    }else if(v===undefined||typeof v==='string'||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v))fields.push(v);
+    else return null;
+   }
+   rows.push(fields);
+  }
+  return JSON.stringify(rows);
+ }catch{return null;}
+}
+function orientedFrame(fields,view){
+ const [,dir,m,w,h]=fields,rotation=own(view,'rotation'),v=own(view,'transform'),vb=own(view,'viewBox'),vw=own(view,'width'),vh=own(view,'height');
+ if(dir!=='ltr'||w<=0||!rotations.includes(rotation)||!plainArray(v)||v.length!==6||!v.every(Number.isFinite)||!same(v.slice(0,4),viewportAxes[rotation])||
+  !plainArray(vb)||vb.length!==4||!vb.every(Number.isFinite)||!(vb[2]>vb[0]&&vb[3]>vb[1])||![vw,vh].every(Number.isFinite)||vw<=0||vh<=0)return null;
+ const u=Math.hypot(m[0],m[1]),n=Math.hypot(m[2],m[3]);if(u<=0||n<=0)return null;
+ const x=m[0]/u,y=m[1]/u,nx=m[2]/n,ny=m[3]/n,tol=1e-7;
+ const axes=[[1,0],[0,1],[-1,0],[0,-1]],direction=axes.findIndex(([a,b])=>Math.abs(x-a)<=tol&&Math.abs(y-b)<=tol);
+ if(direction<0||Math.abs(nx+y)>tol||Math.abs(ny-x)>tol||rotation===0&&direction===0)return null;
+ const [a,b]=axes[direction],start=[m[4],m[5]],end=[start[0]+w*a,start[1]+w*b];
+ const project=([px,py])=>[v[0]*px+v[2]*py+v[4],v[1]*px+v[3]*py+v[5]];
+ const points=[project(start),project(end),project([start[0]-h*b,start[1]+h*a]),project([end[0]-h*b,end[1]+h*a])];
+ // This is a measured baseline/advance frame, not an ink bounding box.
+ if(points.some(q=>q.some(t=>!Number.isFinite(t)))||points.some(([px,py])=>px<-.5||py<-.5||px>vw+.5||py>vh+.5))return null;
+ return {rotation,direction:direction*90,baseline:[start,end],viewportAdvance:points};
+}
 const evidence=new WeakMap();
 const viewBytes=v=>JSON.stringify(['width','height','rotation','viewBox','transform'].map(k=>own(v,k)));
 // Only exact original native line boxes are eligible. The specialized joined
-// bath box, recovered/rotated/unknown rows and blank raw items remain unmapped.
+// bath box, recovered/unknown rows and blank raw items remain unmapped.
+// A separately typed cardinal single-run receipt carries source only.
 export function recordNativeItemOwnership(raw,section,lineBindings){
  try{
   const items=own(raw,'items'),units=own(section,'units'),view=own(section,'view');
-  if(!denseOwnDataArray(items)||items.length>20000||!denseOwnDataArray(units)||own(view,'rotation')!==0||!(lineBindings instanceof Map))return;
+  const rotation=own(view,'rotation');
+  if(!denseOwnDataArray(items)||items.length>20000||!denseOwnDataArray(units)||!rotations.includes(rotation)||!(lineBindings instanceof Map))return;
   // Even a malformed/foreign line claim cannot share a raw item with any
   // other line. Gaps across a nonblank run are not source ownership.
   const allClaimed=new Set();
@@ -43,39 +87,45 @@ export function recordNativeItemOwnership(raw,section,lineBindings){
   const seen=new Set(),rows=[],refs=units.slice();
   for(let ordinal=0;ordinal<units.length;ordinal++){
    const u=units[ordinal],text=own(u,'text'),boxes=own(u,'boxes');
-   if(typeof text!=='string'||!text.trim()||own(u,'orig')!==text||!denseOwnDataArray(boxes)||!boxes.length||boxes.some(b=>own(b,'noOverlay')!==false)||boxes.map(b=>own(b,'text')).join(' ')!==text){rows.push(null);continue;}
+   const oriented=denseOwnDataArray(boxes)&&boxes.length===1&&own(boxes[0],'noOverlay')===true;
+   if(typeof text!=='string'||!text.trim()||own(u,'orig')!==text||!denseOwnDataArray(boxes)||!boxes.length||boxes.some(b=>own(b,'noOverlay')!==oriented)||rotation!==0&&!oriented||boxes.map(b=>own(b,'text')).join(' ')!==text){rows.push(null);continue;}
    const indices=[],boxReceipts=[];let eligible=true;
    for(const box of boxes){
     const matched=lineBindings.get(box);
     if(!denseOwnDataArray(matched)||!matched.length||matched.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=items.length||i>0&&n<=matched[i-1])){eligible=false;break;}
     if(matched.some((n,i)=>i>0&&items.slice(matched[i-1]+1,n).some(k=>typeof own(k,'str')==='string'&&own(k,'str').trim()))){eligible=false;break;}
-    const runs=matched.map(i=>items[i]),fields=runs.map(runFields);
-    if(fields.some(x=>!x)||matched.some(i=>seen.has(i)||indices.includes(i))||(indices.length&&matched[0]<=indices.at(-1))||
-       lineBytes({...nativeLineSourceProjection(runs),noOverlay:false})!==lineBytes(box)){eligible=false;break;}
+    const runs=matched.map(i=>items[i]),fields=runs.map(r=>runFields(r,{oriented}));
+    const frame=oriented&&fields.length===1&&fields[0]?orientedFrame(fields[0],view):null;
+    if(fields.some(x=>!x)||oriented&&!frame||matched.some(i=>seen.has(i)||indices.includes(i))||(indices.length&&matched[0]<=indices.at(-1))||
+       lineBytes({...nativeLineSourceProjection(runs),noOverlay:oriented})!==lineBytes(box)){eligible=false;break;}
     const runSHA=boundedSourceSHA256(JSON.stringify(fields));
     if(!runSHA){eligible=false;break;}
-    indices.push(...matched);boxReceipts.push({box,bytes:lineBytes(box),indices:matched.slice(),runSHA});
+    indices.push(...matched);boxReceipts.push({box,bytes:lineBytes(box),indices:matched.slice(),runSHA,...(oriented?{frame}:{})});
    }
    if(!eligible){rows.push(null);continue;}
-   const sourceSHA=boundedSourceSHA256(text),geometrySHA=boundedSourceSHA256(JSON.stringify(boxReceipts.map(b=>b.bytes)));
+   const sourceSHA=boundedSourceSHA256(text),geometrySHA=boundedSourceSHA256(JSON.stringify(oriented?boxReceipts.map(b=>[b.bytes,b.frame,viewBytes(view)]):boxReceipts.map(b=>b.bytes)));
    if(!sourceSHA||!geometrySHA){rows.push(null);continue;}
    for(const i of indices)seen.add(i);
-   rows.push({u,text,boxes,refs:boxes.slice(),boxReceipts,indices,sourceSHA,geometrySHA});
+   rows.push({u,text,boxes,refs:boxes.slice(),boxReceipts,indices,sourceSHA,geometrySHA,oriented});
   }
-  evidence.set(section,{p:own(section,'p'),view,viewGraph:viewBytes(view),units,refs,rows,itemCount:items.length});
+  const itemGraph=rows.some(r=>r?.oriented)?rawGraph(items):null;
+  if(itemGraph===null)for(let i=0;i<rows.length;i++)if(rows[i]?.oriented)rows[i]=null;
+  const hasOriented=rows.some(r=>r?.oriented);if(rotation!==0&&!hasOriented)return;
+  evidence.set(section,{p:own(section,'p'),view,viewGraph:viewBytes(view),rotation,units,refs,rows,itemCount:items.length,...(hasOriented?{raw,items,itemRefs:items.slice(),itemGraph}:{})});
  }catch{/* no proof is better than inferred proof */}
 }
 export function nativeItemOwnershipForPage(section){
  try{
   const r=evidence.get(section),units=own(section,'units');
-  if(!r||r.p!==own(section,'p')||r.view!==own(section,'view')||r.viewGraph!==viewBytes(r.view)||own(r.view,'rotation')!==0||r.units!==units||!same(r.refs,units))return null;
+  if(!r||r.p!==own(section,'p')||r.view!==own(section,'view')||r.viewGraph!==viewBytes(r.view)||own(r.view,'rotation')!==r.rotation||r.units!==units||!same(r.refs,units))return null;
+  const orientedCurrent=!r.raw||own(r.raw,'items')===r.items&&same(r.itemRefs,r.items)&&r.itemGraph===rawGraph(r.items);
   const result=r.rows.map((row,ordinal)=>{
-   if(!row)return null;
+   if(!row||row.oriented&&!orientedCurrent)return null;
    const u=units[ordinal],boxes=own(u,'boxes');
    if(u!==row.u||own(u,'text')!==row.text||own(u,'orig')!==row.text||boxes!==row.boxes||!same(row.refs,boxes)||
     row.boxReceipts.some(b=>lineBytes(b.box)!==b.bytes))return null;
    return Object.freeze({ordinal,sourceSHA:row.sourceSHA,geometrySHA:row.geometrySHA,
-     indices:Object.freeze(row.indices.slice()),lineItemSHAs:Object.freeze(row.boxReceipts.map(b=>b.runSHA)),role:'native-extraction-source-items-only'});
+     indices:Object.freeze(row.indices.slice()),lineItemSHAs:Object.freeze(row.boxReceipts.map(b=>b.runSHA)),role:row.oriented?'native-oriented-extraction-source-items-only':'native-extraction-source-items-only',...(row.oriented?{sourceOnly:true,paintAuthority:false,visualOwnership:'unknown'}:{})});
   });
   const boundItemCount=result.reduce((n,row)=>n+(row?.indices.length??0),0);
   return Object.freeze({itemCount:r.itemCount,boundItemCount,unboundItemCount:r.itemCount-boundItemCount,rows:Object.freeze(result),

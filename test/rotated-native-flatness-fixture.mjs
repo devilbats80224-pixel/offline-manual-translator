@@ -7,6 +7,7 @@ import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {createCanvas} from '@napi-rs/canvas';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {verifyOrientedNativeSourceDocument} from './oriented-native-source-fixture.mjs';
 import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
 import {rotatedNativeFrame,rotatedTerminalNativeFrame,sameRotatedTerminalCursor,displayProtectedRect,clipRotatedPaperToProtectedNative} from '../src/rotated-native-frame.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),edition='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c',sourceSHA='994a1fdd1b4bf4e160975cb8e4fdb24b97c8a8cdcbb080e464b7ea0f507e242c';
@@ -99,7 +100,8 @@ export async function verifyRotatedTerminalCursorFixture(fixtureRoot){
  const file=path.join(root,'fixtures','foamtec-04.pdf'),st=await lstat(file);assert.ok(st.isFile()&&!st.isSymbolicLink());assert.equal(await realpath(file),file);
  const bytes=new Uint8Array(await readFile(file));assert.equal(bytes.length,original.bytes);assert.equal(H(bytes),edition);
  const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
- try{const d=await task.promise;assert.equal(d.numPages,original.pages);return await verifyRotatedTerminalCursorDocument(d);}
+ try{const d=await task.promise;assert.equal(d.numPages,original.pages);
+  orientedSource=await verifyOrientedNativeSourceDocument(d);return await verifyRotatedTerminalCursorDocument(d);}
  finally{await task.destroy();}
 }
 export async function verifyRotatedLeadingMoveFixture(fixtureRoot){
@@ -111,7 +113,8 @@ export async function verifyRotatedLeadingMoveFixture(fixtureRoot){
  const renderer=await readFile(new URL(import.meta.resolve('pdfjs-dist/legacy/build/pdf.mjs')),'utf8');
  assert.match(renderer,/\bsetLeadingMoveText\(opIdx, x, y\)\s*\{\s*this\.setLeading\(opIdx, -y\);\s*this\.moveText\(opIdx, x, y\);\s*\}/u);
  const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
- try{const d=await task.promise;assert.equal(d.numPages,original.pages);return await verifyRotatedLeadingMoveDocument(d);}
+ try{const d=await task.promise;assert.equal(d.numPages,original.pages);
+  orientedSource=await verifyOrientedNativeSourceDocument(d);return await verifyRotatedLeadingMoveDocument(d);}
  finally{await task.destroy();}
 }
 export async function verifyRotatedFlatnessFixture(fixtureRoot){
@@ -125,9 +128,10 @@ export async function verifyRotatedFlatnessFixture(fixtureRoot){
  const renderer=await readFile(new URL(import.meta.resolve('pdfjs-dist/legacy/build/pdf.mjs')),'utf8');
  assert.match(renderer,/\bsetFlatness\(opIdx, flatness\)\s*\{\s*\}/u);
  assert.match(renderer,/\bsetLeadingMoveText\(opIdx, x, y\)\s*\{\s*this\.setLeading\(opIdx, -y\);\s*this\.moveText\(opIdx, x, y\);\s*\}/u);
- const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});let positive=0,negative=0,leadingMove,terminalCursor;
+ const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});let positive=0,negative=0,leadingMove,terminalCursor,orientedSource;
  try{
   const d=await task.promise;assert.equal(d.numPages,original.pages);
+  orientedSource=await verifyOrientedNativeSourceDocument(d);
   for(const [pageNo,ordinal,operator] of specs){
    const page=await d.getPage(pageNo);assert.equal(page.rotate,90);assert.deepEqual(page.view,[0,0,612,792]);
    const raw=await page.getTextContent(),items=raw.items,viewport=page.getViewport({scale:2.7}),list=await page.getOperatorList(),{section}=await extractNativePdfPageText({pg:page,raw,view:viewport,p:pageNo,OPS});
@@ -159,5 +163,5 @@ export async function verifyRotatedFlatnessFixture(fixtureRoot){
   leadingMove=await verifyRotatedLeadingMoveDocument(d);
   terminalCursor=await verifyRotatedTerminalCursorDocument(d);
  }finally{await task.destroy();}
- assert.equal(positive,7);return {sourceSHA:edition,pages:7,positive,negative,leadingMove,terminalCursor,placementAuthority:false};
+ assert.equal(positive,7);return {sourceSHA:edition,pages:7,positive,negative,leadingMove,terminalCursor,orientedSource,placementAuthority:false};
 }
