@@ -826,7 +826,9 @@ export async function prepareAtomicPrimaryNativeCandidate({source,sourceSha,requ
   note('mixed-visible-fit');const painted=await paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal,onStage:note});if(!painted||!live())return null;
   const sourceDoc=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true});if(!live())return null;
   const visibleDoc=await PDFDocument.load(painted.visible,{updateMetadata:false,throwOnInvalidObject:true}),finalDoc=await PDFDocument.load(painted.final,{updateMetadata:false,throwOnInvalidObject:true});
-  if(!live()||!await sameAtomicPrimaryResourceSubset(sourceDoc,visibleDoc,pageNumber,painted.lines)||!await sameAtomicPrimaryResourceSubset(sourceDoc,finalDoc,pageNumber,painted.lines,true)||!await sameAtomicPrimaryNonselectedPages(sourceDoc,finalDoc,pageNumber)||!live())return null;
+  note('mixed-visible-resource-projection');if(!await sameAtomicPrimaryResourceSubset(sourceDoc,visibleDoc,pageNumber,painted.lines)||!live())return null;
+  note('mixed-final-resource-projection');if(!await sameAtomicPrimaryResourceSubset(sourceDoc,finalDoc,pageNumber,painted.lines,true)||!live())return null;
+  note('mixed-nonselected-pages');if(!await sameAtomicPrimaryNonselectedPages(sourceDoc,finalDoc,pageNumber)||!live())return null;
   note('mixed-raw-carrier-occurrences');if(!await verifyMixedCarrierOccurrenceReadback(painted.final,pageNumber,painted.lines)||!live())return null;
   note('mixed-independent-reopen');const visible=await readPage(open,painted.visible,pageNumber,createCanvas,signal);if(!live())return null;
   const final=await readPage(open,painted.final,pageNumber,createCanvas,signal);

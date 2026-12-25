@@ -83,6 +83,13 @@ export async function verifyMixedCarrierOccurrenceReadback(bytes,pageNumber,line
   return true;
  }catch{return false;}
 }
+// Source absence is independently required before any draw. PDF-lib
+// generates this direct empty array when normalizing the page.
+function restoreGeneratedEmptyAtomicAnnots(page){
+ const generated=page.node.get(N('Annots'));
+ if(!(generated instanceof PDFArray)||generated.size()!==0)return false;
+ page.node.delete(N('Annots'));return true;
+}
 // This is candidate construction, not approval. The caller independently
 // reopens original, omission, visible and searchable final and checks every
 // source/target occurrence + all pixels before producing any worker receipt.
@@ -98,7 +105,7 @@ export async function paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal
   const lines=fitted.flatMap((member,i)=>member.lines.map(r=>({...r,rowIndex:plan.members[i].rowIndex}))),bytes=plan.omitted.bytes;
   if(lines.length!==plan.omitted.binding.scopes.length||!lines.every((r,i)=>JSON.stringify(r.box)===JSON.stringify(plan.omitted.binding.scopes[i]))||await sha(bytes)!==plan.omitted.binding.sha||!current())return null;
   note('mixed-visible-foreground');const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber=plan.omitted.binding.pageNumber,page=doc.getPage(pageNumber-1),resources=page.node.Resources();
-  if(!current()||page.getRotation().angle!==0||!(resources instanceof PDFDict)||resources.has(N('XObject')))return null;
+  if(!current()||page.getRotation().angle!==0||page.node.has(N('Annots'))||!(resources instanceof PDFDict)||resources.has(N('XObject')))return null;
   const props=resources.clone(doc.context);props.set(N('XObject'),doc.context.obj({}));page.node.set(N('Resources'),props);
   for(const line of lines){let canvas;try{
    if(!current())return null;const [L,B,R,T]=line.box,w=Math.floor((R-L)*scale),h=Math.floor((T-B)*scale);
@@ -111,6 +118,10 @@ export async function paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal
    const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png||png.size>4*1024*1024||!current())return null;
    const image=await doc.embedPng(await png.arrayBuffer());if(!current())return null;page.drawImage(image,{x:L,y:T-h/scale,width:w/scale,height:h/scale});
   }finally{if(canvas)canvas.width=canvas.height=1;}}
+  // PDF-lib drawImage normalizes this annotation-free page and creates a
+  // direct empty /Annots array. Restore the original absent representation
+  // only for that exact generated empty array; no annotation may be removed.
+  if(!current()||!restoreGeneratedEmptyAtomicAnnots(page))return null;
   const visible=await doc.save({useObjectStreams:false});if(!current()||visible.length>32*1024*1024)return null;
   note('mixed-search-carrier');const carrierDoc=await PDFDocument.load(visible,{updateMetadata:false,throwOnInvalidObject:true}),carrierPage=carrierDoc.getPage(pageNumber-1),contents=carrierPage.node.get(N('Contents'));
   const refs=contents instanceof PDFArray?contents.asArray():[contents];if(!refs.length||refs.length>16||refs.some(r=>!(r instanceof PDFRef))||new Set(refs.map(String)).size!==refs.length)return null;
