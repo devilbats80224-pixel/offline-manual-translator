@@ -1,6 +1,6 @@
 import {readPrintedAbrasiveRole} from './printed-abrasive-role.mjs';
 export {readPrintedAbrasiveRole} from './printed-abrasive-role.mjs';
-import {readMeasuredConsumablePack} from './measured-consumable-pack.mjs';
+import {readMeasuredConsumablePack,readRepeatedPrintedConsumablePack} from './measured-consumable-pack.mjs';
 import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {miraWipeComparison,miraWipeComparisonText} from './approved-consumable-brands.mjs';
@@ -239,6 +239,11 @@ export function readSupplyLabel(input,exactTerms){
  const entries=t.split(/\s+(?=[•●]\s*\()/u);
  if(entries.every(x=>/^[•●]\s*\(/u.test(x))||entries.length===1&&/^\(\d+\)\s/u.test(t)){
   const translated=entries.map(entry=>{
+   const repeated=readRepeatedPrintedConsumablePack(entry);
+   if(repeated){
+    const sku=entry.match(/^.*?\)\s+([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)/iu)?.[1]?.toLowerCase();
+    return /^[•●]/u.test(entry)&&exactTerms?.canonicalConsumableKeys?.has(sku)?repeated.tagged:repeated.full;
+   }
    const m=entry.match(/^((?:[•●]\s*)?\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/iu);
    if(!m)return null;
    const pack=m[3].match(/^(.+?)\s+\((\d+)\s+([A-Za-z®™ ]+)\)$/u);
@@ -257,6 +262,7 @@ export function readSupplyLabel(input,exactTerms){
    }else if(!trailing&&/^[•●]/u.test(m[1])&&fixed?.endsWith('（'+m[2].toUpperCase()+'）')&&fixed.includes('（'))
      name=name.replace(/^[^（]+(?=（)/u,fixed.slice(0,fixed.indexOf('（')));
    if(!pack)return m[1]+m[2]+' '+name;
+   if(/^Mira(?:WIPEs?|SWABs?)[®™]?$/iu.test(pack[3]))return null;
    const kind=pack[3].toLowerCase().replace(/[®™]/gu,'').trim();
    const listed=pack[1].toLowerCase().replace(/[®™]/gu,'').trim();
    if(kind!==listed&&!['swabs','wipers'].some(k=>kind===k&&listed.endsWith(' '+k)))return null;

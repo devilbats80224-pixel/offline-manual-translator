@@ -1,4 +1,8 @@
 import {createHash} from 'node:crypto';
+import {renderText,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {readRepeatedPrintedConsumablePack} from '../src/measured-consumable-pack.mjs';
+import {acceptsApprovedBrandText} from '../src/approved-consumable-brands.mjs';
 import {screenReading} from '../src/upload-coverage.mjs';
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {noConfirmedImageText} from '../src/image-review.mjs';
@@ -63,4 +67,31 @@ export function assertLiveCoverage(c,bodyRows,minimumGraphicUnknown,totalRecogni
  need([c.graphicSourceUnknown,c.imageSourceUnknown,c.imageObserved,c.imageUncertain,c.imageUntranslated,c.imageUnplaced,c.placementHeld].every(n)&&c.graphicSourceUnknown>=minimumGraphicUnknown&&c.graphicSourceUnknown<=9&&c.imageSourceUnknown<=9&&c.imageObserved<=totalRecognized,'live graphic coverage mismatch');
  need(c.imageCounts&&Object.values(c.imageCounts).every(n)&&Object.values(c.imageCounts).reduce((a,b)=>a+b,0)===c.imageObserved,'live OCR coverage mismatch');
  return {body:c.body,counts:c.counts,placementHeld:c.placementHeld,nativeGroupReview:c.nativeGroupReview,graphicSourceUnknown:c.graphicSourceUnknown,imageSourceUnknown:c.imageSourceUnknown,imageObserved:c.imageObserved,imageCounts:c.imageCounts,imageUncertain:c.imageUncertain,imageUntranslated:c.imageUntranslated,imageUnplaced:c.imageUnplaced,unboundObserved:totalRecognized-c.imageObserved,actualOutputOverflow:c.actualOutputOverflow,actualOutputLayoutRows:c.actualOutputLayoutRows,semanticAccepted:false,visualAccepted:false};
+}
+
+// Actual novel-source, previously observed three exact wrong target hashes.
+// The shared named-pack reader owns the complete source role (no per-page
+// runtime rule). This only binds fixture evidence, with zero provider use.
+const namedPacks=[
+ [22,'05a6c8e1e25757b70884f02769ecf7533429f1d907824c8bfb1d44f7809577d6','8707ed3a41f4c9663c3b0f951674688b07d932284b10bb4a3ee24e2b4c383171','d12cb5daa2c2b30ebd2e222d00f19f615c33bdf0887ee7edb1b2a8ed31df3697'],
+ [23,'9a2b453ab9335c6d21a641e8ebcbb28526d223767ab52608ee291684b49240d3','a99a1ff900b18c10acd53db70b1bcdb60ec344fe8b6f3f72b2b1bc81cfb3b2da','061cf5f4d058b71355a07d2d4a263adccd563cc8555e26db094448ab4d1795e4'],
+ [24,'44a2a40b10884ea5c70556c6356997c4ba0282762fe6259b5c2c1d357703e6e2','20140a2a0f92224aeb427339fb0ea6d3d9480b12bfcbe2de4c325fee357d2f67','981c5c831343bf92647429fabb08f40732a28f13316cd9e10368a5229895a061']
+];
+export async function proveNovellusNamedPackReadings({sourceSHA,page,rows}){
+ need(sourceSHA==='6402ddbe2e0fc86e6d014b105cf15bbb28aea6693be094a12b25c51d91858722'&&page===1&&rows.length===24,'exact novel named-pack source');
+ const terms=parseGlossary(defaultTerms('fab')),lines=rows.map(r=>r.text),proof=[];
+ for(const [ordinal,sourceHash,oldHash,newHash] of namedPacks){
+  const source=lines[ordinal-1],pack=readRepeatedPrintedConsumablePack(source);
+  need(H(source)===sourceHash&&pack,'exact native named-pack row');
+  const old=pack.full.replace(' '+pack.brand+'）','）');
+  need(H(old)===oldHash&&!acceptsApprovedBrandText(source,old)&&screenReading(source,old,{maintenance:true}).issues.includes('changed-trademark'),'old exact dropped brand evidence');
+  const r=await renderText(source,terms,()=>{throw Error('unexpected named-pack provider request');},{nativePageLines:lines,documentDigest:sourceSHA,sourcePage:page,maintenanceContext:true});
+  need(H(r.text)===newHash&&!r.untranslated&&!r.review&&printedNumericInvariant(source,r.text).exact&&acceptsApprovedBrandText(source,r.text)&&screenReading(source,r.text,{maintenance:true}).state==='reading-screen-clear','new complete named-pack reading');
+  proof.push({ordinal,sourceSHA:sourceHash,oldTargetSHA:oldHash,targetSHA:newHash});
+ }
+ return proof;
+}
+export function assertNovellusNamedPackOutput(page,proof){
+ need(page?.page===1&&proof.length===3&&proof.every((p,i)=>p.ordinal===namedPacks[i][0]&&p.sourceSHA===namedPacks[i][1]&&p.oldTargetSHA===namedPacks[i][2]&&p.targetSHA===namedPacks[i][3]&&page.rows[p.ordinal-1]?.sourceSHA===p.sourceSHA&&page.rows[p.ordinal-1]?.targetSHA===p.targetSHA&&page.rows[p.ordinal-1]?.state==='reading-screen-clear'),'actual current novel named-pack output');
+ return proof.length;
 }

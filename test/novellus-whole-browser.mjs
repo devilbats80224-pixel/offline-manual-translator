@@ -2,7 +2,7 @@ import {typedModelRequestObservation} from '../src/local-model-request-observati
 // Staged isolated hosted candidate. Do not run on the user's Mac.
 // Run on exact candidate package from repo root: node <this file> <ordinary|sop>
 // Source received only from public publisher; never emit source/translation text.
-import {pageCards,bodyObservation,figureObservation,assertLiveCoverage} from './novellus-whole-observation.mjs';
+import {pageCards,bodyObservation,figureObservation,assertLiveCoverage,proveNovellusNamedPackReadings,assertNovellusNamedPackOutput} from './novellus-whole-observation.mjs';
 import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {sourceGraphicInventory} from '../src/source-graphic-inventory.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
@@ -27,6 +27,7 @@ for(let page=1;page<=9;page++){const pg=await original.getPage(page),v=pg.getVie
  const sourceOperatorSHA=H(JSON.stringify(list.fnArray)),sourceGeometrySHA=H(JSON.stringify([pg.view,pg.rotate])),pin=prior.pages[page-1];
  need(pin.sourceGeometrySHA===sourceGeometrySHA&&pin.sourceOperatorSHA===sourceOperatorSHA&&pin.vector===inventory.vector&&pin.annotationCount===annotationCount&&pin.unboundRaster===inventory.unboundRaster&&JSON.stringify(pin.rasterRegionSHAs)===JSON.stringify(regionSHAs)&&numeric.length===1&&numeric[0].anchorSHA===pin.numericAnchorSHA,'exact source graphic/numeric owner drift');
  sourcePages.push({page,previewViewport:pg.getViewport({scale:Math.min(1.8,1200/Math.max(v.width,v.height))}),savedViewport:v,dimensions:[v.width,v.height],rotation:pg.rotate,view:Array.from(pg.view),rows,numeric,inventory:{...inventory,regionSHAs},sourceOperatorSHA,sourceGeometrySHA});}
+const namedPackProof=await proveNovellusNamedPackReadings({sourceSHA:expectedSource,page:1,rows:sourcePages[0].rows});
 const sourceReadMs=Math.round(performance.now()-sourceReadStart);
 const html=await readFile('dist/維修手冊_離線翻譯.html'),assetSHA=H(html),sums=await readFile('dist/SHA256SUMS','utf8');need(sums.split('\n').includes(assetSHA+'  維修手冊_離線翻譯.html'),'package pin');const sop=mode==='sop'?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
 const server=createServer((q,r)=>{if(q.method!=='GET')return r.writeHead(405).end();const bytes=q.url==='/'?html:q.url==='/sop-browser/'&&sop?Buffer.from('<!doctype html><html><body></body></html>'):q.url==='/offline-manual-translator/sop-full.html'?sop:null;return bytes?r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(bytes):r.writeHead(404).end();});server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;let browser,context,outward=0,stage='launch',started,report={schema:'novel-whole-output-observation/1',mode,sourceSHA:expectedSource,assetSHA,sourceAcquisitionMs,sourceReadMs,fullSemanticAcceptance:false,allGraphicsProtection:'unknown'};
@@ -44,6 +45,7 @@ try{browser=await chromium.launch();context=await browser.newContext({serviceWor
  const body=pageCards(await cards('#results')),images=pageCards(await cards('#ocr-results'),{image:true});
  const maintenance=maintenanceContext(sourcePages.slice(0,2).flatMap(s=>s.rows.map(r=>r.text)));
  report.pages=sourcePages.map(s=>{const ctx={maintenance,nativePageLines:s.rows.map(r=>r.text),documentDigest:expectedSource,sourcePage:s.page};return {page:s.page,sourceOperatorSHA:s.sourceOperatorSHA,sourceGeometrySHA:s.sourceGeometrySHA,...bodyObservation(s,body.get(s.page),hits.filter(h=>h.page===s.page),ctx),figures:figureObservation(images.get(s.page),s.inventory,ctx)};});
+ report.namedPackCorrected=assertNovellusNamedPackOutput(report.pages[0],namedPackProof);
  const actualCoverage=()=>view.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage??'null'));
  const minGraphicUnknown=sourcePages.filter(s=>s.inventory.needsQuickScan).length,recognized=report.pages.reduce((n,p)=>n+p.figures.recognizedRows,0);
  report.liveBeforeSave=assertLiveCoverage(await actualCoverage(),133,minGraphicUnknown,recognized);

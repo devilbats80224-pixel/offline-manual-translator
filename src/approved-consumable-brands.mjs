@@ -1,3 +1,4 @@
+import {repeatedPrintedConsumablePackConflict} from './measured-consumable-pack.mjs';
 // Reviewed consumable aliases, not a list of forbidden Chinese words.
 // Preserve the brand's identity and the printed trademark mark.
 const approved = [
@@ -24,7 +25,7 @@ export function withApprovedBrandTerms(source, terms) {
 }
 
 export function acceptsApprovedBrandText(source,candidate) {
- if(miraWipeMaterialRoleConflict(source,candidate))return false;
+ if(repeatedPrintedConsumablePackConflict(source,candidate)||miraWipeMaterialRoleConflict(source,candidate))return false;
  const list=verifiedConsumableMaterialList(source);
  if(list)return candidate===list.full;
  const expected=scan(source);
