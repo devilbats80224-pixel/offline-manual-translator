@@ -402,11 +402,15 @@ try{
    const expected=[sourceBox[0]-1.6,sourceBox[1]-1.6,sourceBox[2]+1.6,sourceBox[3]+1.6];
    assert.ok(expected.every((v,i)=>Math.abs(v-originalFootprint[i])<1e-8));
    const witness=exact[0].sourceScaleWitness;
-   assert.deepEqual(witness.scales,[4,5.4]);assert.ok(witness.relativeInk.length===2&&witness.relativeInk.every(q=>q.length===4&&q.every(Number.isFinite)));
-   const ink=witness.relativeInk.map(q=>q.map((v,i)=>v+originalFootprint[i%2])),[a,b]=ink,tolerance=1/4+1/5.4,margin=3/2.7+tolerance,middle=(sourceBox[1]+sourceBox[3])/2;
-   assert.ok(a.every((v,i)=>Math.abs(v-b[i])<=tolerance)&&ink.every(q=>q.every((v,i)=>i<2?v>=originalFootprint[i]:v<=originalFootprint[i])));
+   assert.deepEqual(witness.scales,[4,5.4,8.1]);assert.ok(witness.relativeInk.length===3&&witness.relativeInk.every(q=>q.length===4&&q.every(Number.isFinite)));
+   assert.deepEqual(witness.sampleOutcomes?.map(q=>q.scale),[4,5.4,8.1]);
+   assert.ok(['proved','edge','ink-density-or-contrast'].includes(witness.sampleOutcomes[0].reason));
+   assert.deepEqual(witness.sampleOutcomes.slice(1).map(q=>q.reason),['proved','proved']);
+   const ink=witness.relativeInk.map(q=>q.map((v,i)=>v+originalFootprint[i%2])),tolerance=1/4+1/5.4,margin=3/2.7+tolerance,middle=(sourceBox[1]+sourceBox[3])/2;
+   for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)assert.ok(ink[i].every((v,k)=>Math.abs(v-ink[j][k])<=1/witness.scales[i]+1/witness.scales[j]));
+   assert.ok(ink.every(q=>q.every((v,i)=>i<2?v>=originalFootprint[i]:v<=originalFootprint[i])));
    const initial=[originalFootprint[0],middle-4,originalFootprint[2],middle+4];
-   const independentlyRefined=initial.map((v,i)=>i<2?Math.min(v,Math.min(a[i],b[i])-margin):Math.max(v,Math.max(a[i],b[i])+margin));
+   const independentlyRefined=initial.map((v,i)=>i<2?Math.min(v,Math.min(...ink.map(q=>q[i]))-margin):Math.max(v,Math.max(...ink.map(q=>q[i]))+margin));
    assert.ok(box.every((v,i)=>Math.abs(v-independentlyRefined[i])<1e-8));
    assert.ok(box[3]-box[1]>=8-1e-8&&originalFootprint[3]-originalFootprint[1]<8&&fontPoints>=6);
    assert.ok(box.every((v,i)=>i<2?v<=originalFootprint[i]:v>=originalFootprint[i]));
@@ -428,9 +432,9 @@ try{
   const blockers=['flat-source-size','flat-small-owner-held','flat-small-white-held','flat-small-target-held','flat-small-ink-geometry-held','flat-small-ink-color-held','flat-small-proof-budget-held','flat-small-normalized-dimensions','flat-small-normalized-dark-background','flat-small-normalized-alpha','flat-small-normalized-edge','flat-small-normalized-lighter-pigment','flat-small-normalized-ink-density-or-contrast','flat-small-normalized-mixed-pigment','flat-small-normalized-detached-ink','flat-small-normalized-white-held','flat-owner-boundary','flat-protected-overlap','flat-source-proof','flat-pixel-size','flat-backdrop','flat-font-fit','flat-stamp-held','flat-render-error','flat-protected-owner-held','reviewed-control-preserve-original','budget-deferred','figure-mismatch','rotated-page','text-unverified','box-outside-figure'];
   const blocker=exactHeld&&blockers.includes(exact[0].blocker)?exact[0].blocker:null;
   const rawWitness=exact.length===1?exact[0].sourceScaleWitness:null;
-  const witness=rawWitness&&['proved','edge','ink-density-or-contrast','ink-unresolved','dark-background','alpha','dimensions','mixed-pigment','lighter-pigment','detached-ink'].includes(rawWitness.low)&&Array.isArray(rawWitness.scales)&&rawWitness.scales.length<=2&&rawWitness.scales.every((v,i)=>v===[4,5.4][i])&&
+  const witness=rawWitness&&['proved','edge','ink-density-or-contrast','ink-unresolved','dark-background','alpha','dimensions','mixed-pigment','lighter-pigment','detached-ink'].includes(rawWitness.low)&&Array.isArray(rawWitness.scales)&&rawWitness.scales.length<=3&&rawWitness.scales.every((v,i)=>v===[4,5.4,8.1][i])&&
    [rawWitness.sourceSize,rawWitness.sourceRelativeOwner].every(q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite))&&Array.isArray(rawWitness.relativeInk)&&rawWitness.relativeInk.length===rawWitness.scales.length&&rawWitness.relativeInk.every(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite))?
-   {low:rawWitness.low,scales:rawWitness.scales,sourceSize:rawWitness.sourceSize,sourceRelativeOwner:rawWitness.sourceRelativeOwner,relativeInk:rawWitness.relativeInk}:null;
+   {low:rawWitness.low,scales:rawWitness.scales,sourceSize:rawWitness.sourceSize,sourceRelativeOwner:rawWitness.sourceRelativeOwner,relativeInk:rawWitness.relativeInk,sampleOutcomes:Array.isArray(rawWitness.sampleOutcomes)?rawWitness.sampleOutcomes.slice(0,3).map(q=>({scale:[4,5.4,8.1].includes(q?.scale)?q.scale:null,reason:['proved','edge','ink-density-or-contrast','ink-unresolved','dark-background','alpha','dimensions','mixed-pigment','lighter-pigment','detached-ink','unknown'].includes(q?.reason)?q.reason:'unknown'})):[]}:null;
   receipt.placementDiagnostics??=[];receipt.placementDiagnostics.push({owner:r.i,targetSHA:r.targetSHA,placementReason,blocker,smallWhiteExpansion,sourceScaleWitness:witness,compactArtworkSHA:compact?H(exact[0].renderedLines[0]):null,preview:before,saved:pixels});
   assert.ok(placed||held,'partial owner source neither safely placed nor explicitly held');
   return {owner:r.i,sourceSHA:H(r.source),targetSHA:r.targetSHA,cropHash:r.cropHash,readingRecovered:true,placement:placed?'pixel-change-observed':'held-original',placementReason,preview:before,saved:pixels};

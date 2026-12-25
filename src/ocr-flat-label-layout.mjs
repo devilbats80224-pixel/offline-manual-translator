@@ -7,13 +7,18 @@ export function ocrFlatLabelBackdrop(pixels,w,h,note=()=>{}){
 // Keep all thresholds in original 2.7x physical units. A higher resolution
 // is not permission to shrink the protected perimeter or ink area.
 export function normalizedFlatLabelBackdrop(pixels,w,h,scale,note=()=>{}){
- if(scale!==4&&scale!==5.4)return null;
+ if(scale!==4&&scale!==5.4&&scale!==8.1)return null;
  return flatBackdrop(pixels,w,h,scale/2.7,note);
 }
 // The high-sampling route must not use an early edge/density result to
 // conceal a later non-opaque, foreign pigment or detached source mark.
 export function inspectLowFlatLabelBackdrop(pixels,w,h,note=()=>{}){
  return flatBackdrop(pixels,w,h,1,note,true);
+}
+// Retain the independent 4x source exclusions even if its known lower
+// sampling density/edge check refuses. It is never a full paint proof.
+export function inspectIntermediateFlatLabelBackdrop(pixels,w,h,note=()=>{}){
+ return flatBackdrop(pixels,w,h,4/2.7,note,true);
 }
 function flatBackdrop(pixels,w,h,ratio,note,complete=false){
  const fail=reason=>{note(reason);return null;};
@@ -193,14 +198,12 @@ export function smallFlatProofBounds({frame,figure,protectedBoxes}){
 }
 export function refinedSmallFlatLabelFrame({frame,figure,protectedBoxes,inkBounds}){
  const search=smallFlatProofBounds({frame,figure,protectedBoxes});
- if(!search||!flatRects(inkBounds)||inkBounds.length!==2||!inkBounds.every(q=>flatContains(frame.base,q)))return null;
- const tolerance=1/4+1/5.4;
- if(inkBounds[0].some((v,i)=>Math.abs(v-inkBounds[1][i])>tolerance))return null;
- const a=inkBounds[0],b=inkBounds[1],margin=3/2.7+tolerance;
- const rect=[Math.min(frame.rect[0],Math.min(a[0],b[0])-margin),
-             Math.min(frame.rect[1],Math.min(a[1],b[1])-margin),
-             Math.max(frame.rect[2],Math.max(a[2],b[2])+margin),
-             Math.max(frame.rect[3],Math.max(a[3],b[3])+margin)];
+ if(!search||!flatRects(inkBounds)||inkBounds.length!==3||!inkBounds.every(q=>flatContains(frame.base,q)))return null;
+ const scales=[4,5.4,8.1],tolerance=1/4+1/5.4;
+ for(let i=0;i<scales.length;i++)for(let j=i+1;j<scales.length;j++)
+  if(inkBounds[i].some((v,k)=>Math.abs(v-inkBounds[j][k])>1/scales[i]+1/scales[j]))return null;
+ const margin=3/2.7+tolerance;
+ const rect=frame.rect.map((v,i)=>i<2?Math.min(v,Math.min(...inkBounds.map(q=>q[i]))-margin):Math.max(v,Math.max(...inkBounds.map(q=>q[i]))+margin));
  if(!flatContains(search,rect)||protectedBoxes.some(q=>flatOverlap(q,rect))||rect[2]-rect[0]>165||rect[3]-rect[1]>28)return null;
  return {base:frame.base,rect};
 }

@@ -57,7 +57,7 @@ import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
 import {reviewedWordmarkPlacement, isRasterWordmarkSize, verifiedRasterWordmark, reviewedRasterWordmarkAsset, verifyRasterWordmarkBacking, publishRasterWordmark} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
-import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame} from './ocr-flat-label-layout.mjs';
+import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,inspectIntermediateFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame} from './ocr-flat-label-layout.mjs';
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
@@ -1901,7 +1901,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let colors=(expanded?inspectLowFlatLabelBackdrop:ocrFlatLabelBackdrop)(original,pw,ph,r=>{lowReason=r;});
           if(!expanded&&!colors)return reject('flat-backdrop');
           if(expanded){
-            sourceScaleWitness={low:lowReason??'proved',scales:[],sourceSize:[r-l,t-b],sourceRelativeOwner:[l-figure[0],b-figure[1]],relativeInk:[]};
+            sourceScaleWitness={low:lowReason??'proved',scales:[],sourceSize:[r-l,t-b],sourceRelativeOwner:[l-figure[0],b-figure[1]],relativeInk:[],sampleOutcomes:[]};
             const report=reject;reject=why=>report(why,sourceScaleWitness);
             if(!colors&&!['edge','ink-density-or-contrast'].includes(lowReason))return reject('flat-backdrop');
             // An eligible small label needs two independent higher-sampled
@@ -1913,7 +1913,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(smallFlatHighProofs>=4)return reject('flat-small-proof-budget-held');
             smallFlatHighProofs++;
             const planes=[];
-            for(const scale of [4,5.4]){
+            for(const scale of [4,5.4,8.1]){
               const view=originalPage.getViewport({scale}),[X,Y,R,B]=coords(view,probe),W=R-X,H=B-Y;
               if(X<0||Y<0||R>Math.ceil(view.width)||B>Math.ceil(view.height)||W<14||H<12||W*H>350000)return reject('flat-small-white-held');
               const c=document.createElement('canvas');c.width=W;c.height=H;
@@ -1940,11 +1940,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               for(let y=t;y<b;y++){const start=((y-Y)*W+l-X)*4;selected.set(pixels.subarray(start,start+width*4),(y-t)*width*4);}
               const inner=coords(view,refined.base,true).map((v,i)=>v-(i%2?t:l));
               let reason;
-              const color=normalizedFlatLabelBackdrop(selected,width,height,view.scale,r=>{reason=r;});
-              if(!color||!exactWhiteFlatExtension({pixels:selected,width,height,inner})||color.background.some(v=>v!==255))return reject('flat-small-normalized-'+(reason??'white-held'));
-              highColors.push(color);
+              const intermediate=view.scale===4;
+              const color=intermediate?inspectIntermediateFlatLabelBackdrop(selected,width,height,r=>{reason=r;}):
+                normalizedFlatLabelBackdrop(selected,width,height,view.scale,r=>{reason=r;});
+              sourceScaleWitness.sampleOutcomes.push({scale:view.scale,reason:color?'proved':reason??'unknown'});
+              if(!exactWhiteFlatExtension({pixels:selected,width,height,inner})||
+                 color&&color.background.some(v=>v!==255))return reject('flat-small-normalized-white-held');
+              if(intermediate){
+                if(!color&&!['edge','ink-density-or-contrast'].includes(reason))return reject('flat-small-normalized-'+(reason??'white-held'));
+              }else{
+                if(!color)return reject('flat-small-normalized-'+(reason??'white-held'));
+                highColors.push(color);
+              }
             }
-            if(highColors[0].ink.some((v,i)=>Math.abs(v-highColors[1].ink[i])>7)||!live())return reject('flat-small-ink-color-held');
+            if(highColors.length!==2||highColors[0].ink.some((v,i)=>Math.abs(v-highColors[1].ink[i])>7)||!live())return reject('flat-small-ink-color-held');
             colors=highColors[0];expanded=refined;rect=refined.rect;w=rect[2]-rect[0];h=Math.max(8,rect[3]-rect[1]);
 
           }

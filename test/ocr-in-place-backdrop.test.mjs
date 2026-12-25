@@ -104,9 +104,10 @@ test('independent high resolution ink only inside old footprint determines a bou
  pixels[(4*40+10)*4]=254;
  assert.equal(review.flatOwnedInkBounds({pixels,width:40,height:30,inner:[5,5,35,25]}),null);
  const base={base:[10,10,32,16.8],rect:[10,9.4,32,17.4]};
- const common={frame:base,figure:[0,0,50,50],protectedBoxes:[],inkBounds:[[11,11,30,15],[11.1,11.1,30.1,15.1]]};
+ const common={frame:base,figure:[0,0,50,50],protectedBoxes:[],inkBounds:[[11,11,30,15],[11.1,11.1,30.1,15.1],[11.05,11.05,30.05,15.05]]};
  const refined=review.refinedSmallFlatLabelFrame(common);assert.ok(refined);assert.ok(refined.rect[0]<10&&refined.rect[3]-refined.rect[1]>=8-1e-8);
- assert.equal(review.refinedSmallFlatLabelFrame({...common,inkBounds:[[11,11,30,15],[12,11,30,15]]}),null);
+ assert.equal(review.refinedSmallFlatLabelFrame({...common,inkBounds:[[11,11,30,15],[12,11,30,15],[11,11,30,15]]}),null);
+ assert.equal(review.refinedSmallFlatLabelFrame({...common,inkBounds:common.inkBounds.slice(0,2)}),null);
  assert.equal(review.refinedSmallFlatLabelFrame({...common,protectedBoxes:[[9.4,10,9.8,12]]}),null);
 });
 
@@ -129,4 +130,29 @@ test('low sampling preflight checks all opacity, pigment and detached ink after 
  // Ordinary low-resolution route remains unchanged and early edge still
  // refuses. The new complete inspection is only for high-sample eligibility.
  assert.equal(review.ocrFlatLabelBackdrop(...alpha),null);
+});
+
+test('4x row alias remains rejected; both independently higher physical samples must pass unchanged limits',()=>{
+ const make=(scale,row)=>{
+  const w=Math.ceil(22.4*scale),h=Math.ceil(8*scale),pixels=new Uint8ClampedArray(w*h*4).fill(255);
+  const margin=Math.ceil(3*scale/2.7),top=margin+2,height=Math.ceil(3*scale);
+  // A connected line row is a real rejection at the 4x sample; all
+  // other glyphs are separated and keep their physical margins.
+  for(let y=top;y<top+height;y++)for(let x=margin+2;x<margin+2+row;x++){
+   if(y===top+Math.floor(height/2)||x%8<3)pixels.set([0,0,0,255],(y*w+x)*4);
+  }
+  return [pixels,w,h];
+ };
+ let reason;
+ assert.equal(review.normalizedFlatLabelBackdrop(...make(4,68),4,x=>reason=x),null);
+ assert.equal(reason,'ink-density-or-contrast');
+ assert.equal(review.inspectIntermediateFlatLabelBackdrop(...make(4,68),x=>reason=x),null);assert.equal(reason,'ink-density-or-contrast');
+ for(const [kind,rgba] of [['alpha',[255,255,255,254]],['mixed-pigment',[155,40,28,255]],['detached-ink',[0,0,0,255]]]){
+  const [pixels,w,h]=make(4,68);pixels.set(rgba,(25*w+80)*4);
+  assert.equal(review.inspectIntermediateFlatLabelBackdrop(pixels,w,h,x=>reason=x),null);
+  assert.equal(reason,kind);
+ }
+ assert.ok(review.normalizedFlatLabelBackdrop(...make(5.4,81),5.4));
+ assert.ok(review.normalizedFlatLabelBackdrop(...make(8.1,120),8.1));
+ assert.equal(review.normalizedFlatLabelBackdrop(...make(8.1,142),8.1),null);
 });
