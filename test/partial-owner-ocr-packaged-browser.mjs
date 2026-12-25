@@ -177,29 +177,48 @@ try{
  const lines=source.split('\n'),targets=target.split('\n');
  assert.equal(lines.length,targets.length);
  assert.equal(count(lines,'123456789'),0,'native-only text must not duplicate as OCR');
- const recovered=[];
+ const recovered=[],ownerDiagnostics=[],recoveryFailures=[];
  const ownedReading=(label,i,text)=>{
   const source=sourceBoxes.find(q=>q.i===i&&q.text===text);if(!source||!label?.rect)return false;
   const r=label.rect,box=vp(source.box);
   return r.x>=box.x&&r.y>=box.y&&r.x+r.w<=box.x+box.w&&r.y+r.h<=box.y+box.h;
  };
+ const countOwned=(rows,i,text)=>rows.filter(x=>x.text?.trim().toUpperCase()===text&&ownedReading(x,i,text)).length;
+ const oldSingleLabelSkip=(r,labels)=>labels.some(({rect:x})=>x&&x.w>0&&x.h>0&&
+  Math.max(0,Math.min(x.x+x.w,r.x+r.w)-Math.max(x.x,r.x))*Math.max(0,Math.min(x.y+x.h,r.y+r.h)-Math.max(x.y,r.y))>=x.w*x.h*.75);
  for(const [i,s] of specs.entries())if(s.A){
-  const plan=plans.find(q=>q.partialOwner&&q.ownerBounds.x===regions[i].x&&q.ownerBounds.y===regions[i].y);
-  if(!plan||count(initial.labels.map(x=>x.text),s.A)!==1||!ownedReading(initial.labels.find(x=>x.text.trim().toUpperCase()===s.A),i,s.A)||count(initial.labels.map(x=>x.text),s.B)!==0)continue;
-  const calls=await exactCall(plan);assert.equal(calls.length,1,'actual partial-owner crop');
-  assert.ok(calls[0].hash!==first.hash);
-  const recognized=imageTextCandidates(projectOcrRows(calls[0].rows,plan),settings);
-  if(count(recognized.labels.map(x=>x.text),s.B)!==1||!ownedReading(recognized.labels.find(x=>x.text.trim().toUpperCase()===s.B),i,s.B))continue;
-  assert.equal(count(lines,s.A),1);assert.equal(count(lines,s.B),1);
+  const r=regions[i],plan=plans.find(q=>q.partialOwner&&q.ownerBounds.x===r.x&&q.ownerBounds.y===r.y);
+  const ownerPlan=plan??plans.find(q=>!q.partialOwner&&q.x<=r.x&&q.y<=r.y&&q.x+q.w>=r.x+r.w&&q.y+q.h>=r.y+r.h);
+  // Typed, synthetic-only counts, never recognize() text or a raw crop.
+  const d={owner:i,initialRawA:count(first.rows.map(x=>x.text??''),s.A),initialRawB:count(first.rows.map(x=>x.text??''),s.B),
+   initialA:count(initial.labels.map(x=>x.text),s.A),initialAOwned:countOwned(initial.labels,i,s.A),initialB:count(initial.labels.map(x=>x.text),s.B),initialBOwned:countOwned(initial.labels,i,s.B),
+   oldSingleLabelSkip:oldSingleLabelSkip(r,initial.labels),scheduled:plan?'partial':ownerPlan?'ordinary':'none',exactCropCalls:0,cropRawB:null,cropProjectedB:null,cropProjectedBOwned:null,finalA:count(lines,s.A),finalB:count(lines,s.B),state:'unexamined'};
+  ownerDiagnostics.push(d);
+  let calls=[];
+  if(ownerPlan){
+   calls=await exactCall(ownerPlan);d.exactCropCalls=calls.length;
+   if(calls.length===1){
+    d.cropHash=calls[0].hash;d.cropRawB=count(calls[0].rows.map(x=>x.text??''),s.B);
+    const recognized=imageTextCandidates(projectOcrRows(calls[0].rows,ownerPlan),settings);
+    d.cropProjectedB=count(recognized.labels.map(x=>x.text),s.B);d.cropProjectedBOwned=countOwned(recognized.labels,i,s.B);
+   }
+  }
+  if(d.initialA!==1||d.initialAOwned!==1){d.state='initial-A-not-exact-owned';continue;}
+  if(d.initialB!==0){d.state='initial-B-already-read';continue;}
+  if(!plan){d.state='no-partial-owner-plan';continue;}
+  if(!d.oldSingleLabelSkip){d.state='old-skip-not-proved';recoveryFailures.push({owner:i,state:d.state});continue;}
+  if(calls.length!==1||calls[0].hash===first.hash){d.state='exact-partial-crop-unproved';recoveryFailures.push({owner:i,state:d.state});continue;}
+  if(d.cropProjectedB!==1||d.cropProjectedBOwned!==1){d.state='partial-crop-B-not-exact-owned';continue;}
+  if(d.finalA!==1||d.finalB!==1){d.state='final-A-or-B-cardinality';recoveryFailures.push({owner:i,state:d.state});continue;}
   const text=targets[lines.findIndex(x=>x.trim().toUpperCase()===s.B)];
-  assert.ok(text.trim()===(s.B==='FOCUS'?'對焦':'晶圓')||text.trim()===s.B,'exact reviewed structural label or retained source only');
-  recovered.push({i,source:s.B,translated:/\p{Script=Han}/u.test(text),cropHash:calls[0].hash});
+  if(!(text.trim()===(s.B==='FOCUS'?'對焦':'晶圓')||text.trim()===s.B)){d.state='final-target-mismatch';recoveryFailures.push({owner:i,state:d.state});continue;}
+  d.state='recovered';recovered.push({i,source:s.B,translated:/\p{Script=Han}/u.test(text),cropHash:calls[0].hash});
  }
  await view.evaluate(()=>window.fixtureReleaseOriginal());
- receipt.trace={calls:trace.length,wholeHash:first.hash,crops:plans.length,actualRecovered:recovered.length,oldSingleLabelSkipWouldExclude:recovered.length};
- // No favorable assumption about OCR performance: if the generated source
- // does not exercise this real distinction, fail and retain the gate.
- assert.ok(recovered.length>=1,'fixture does not prove a real first-pass miss recovered by partial-owner crop');
+ receipt.trace={calls:trace.length,wholeHash:first.hash,crops:plans.length,actualRecovered:recovered.length,oldSingleLabelSkipWouldExclude:ownerDiagnostics.filter(x=>x.oldSingleLabelSkip).length,owners:ownerDiagnostics,recoveryFailures};
+ // A failed mechanism witness must not prevent the independent numeric-only
+ // PDF admission/Preview/Save regression from executing. Its own terminal
+ // failure stays mandatory AFTER that distinct proof, never reported green.
  const work=await view.locator('#progress').evaluate(e=>JSON.parse(e.dataset.ocrWork??'null'));
  assert.ok(work&&work.wholeImage===1&&work.imageCrop>=2&&work.imageCrop<=12&&work.suspectCrop<=4&&work.other===0&&work.completed===trace.length);
  receipt.work=work;
@@ -246,6 +265,10 @@ try{
  assert.ok(Array.isArray(layoutReport));
  const review=layoutReport.filter(x=>x.page===1&&x.state==='image-ocr-review');assert.equal(review.length,1);
  assert.ok(coverage&&coverage.semanticAccepted===false&&coverage.visualAccepted===false&&coverage.graphicSourceUnknown>=1);
+ assert.equal(outward,0);receipt.outward=outward;receipt.outputSHA=H(output);
+ receipt.numericImageOnlySaveProof=true;
+ receipt.partialOwnerRecoveryProof=false;
+ stage='actual-partial-owner-placement';
  receipt.recovered=recovered.map(r=>{
   const j=sourceBoxes.findIndex(b=>b.i===r.i&&b.text===r.source);assert.ok(j>=0);
   const pixels=savedChanges(sourceBoxes[j].box),before=preview[j];
@@ -271,7 +294,10 @@ try{
   assert.ok(placed||held,'partial owner source neither safely placed nor explicitly held');
   return {owner:r.i,sourceSHA:H(r.source),cropHash:r.cropHash,readingRecovered:true,placement:placed?'pixel-change-observed':'held-original',preview:before,saved:pixels};
  });
- assert.equal(outward,0);receipt.outward=outward;receipt.outputSHA=H(output);receipt.affectedPathObserved=true;
+ assert.equal(outward,0);receipt.partialOwnerRecoveryProof=receipt.recovered.length>=1&&recoveryFailures.length===0;
+ receipt.affectedPathObserved=receipt.partialOwnerRecoveryProof;
  console.log(JSON.stringify(receipt));
+ stage='actual-partial-owner-recovery';
+ assert.ok(receipt.partialOwnerRecoveryProof,'fixture does not prove a real first-pass miss recovered by partial-owner crop');
 }catch(error){const observed=await failureState(view,receipt.sourceSHA);console.error(JSON.stringify({...receipt,stage,failure:error.name,outward,observed}));throw error;}
 finally{await targetTask?.destroy();await sourceTask?.destroy();await context?.close();await browser?.close();server.closeAllConnections();server.close();}
