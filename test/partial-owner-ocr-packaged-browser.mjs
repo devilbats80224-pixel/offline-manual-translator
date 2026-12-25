@@ -15,7 +15,7 @@ import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {independentPublisherRaster} from './publisher-poppler-raster.mjs';
 import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
 
-const mode=process.argv[2];assert.ok(['ordinary','sop'].includes(mode));
+const mode=process.argv[2],fixture=process.argv[3];assert.ok(['ordinary','sop'].includes(mode));assert.ok(['numeric','partial'].includes(fixture),'explicit mandatory fixture lane');
 const H=x=>createHash('sha256').update(x).digest('hex'),html=await readFile('dist/維修手冊_離線翻譯.html'),packageSHA=H(html);
 assert.ok((await readFile('dist/SHA256SUMS','utf8')).split('\n').includes(packageSHA+'  維修手冊_離線翻譯.html'));
 const sop=Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true}));
@@ -25,15 +25,26 @@ const server=createServer((q,r)=>{
  return bytes?r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(bytes):r.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
-const specs=[
+const numericSpecs=[
  {x:70,y:630,w:160,h:110,A:'DEGAS HEATER',B:'FOCUS',bsize:17},
  {x:320,y:630,w:136,h:100,A:'CHAMBER',B:'WAFER',bsize:22},
  {x:610,y:630,w:100,h:80,A:null,B:null,bsize:0}
 ];
+// Separate candidate, not a replacement for the original numeric PDF.
+// The last actual full-page first pass recognized neither A; stagger
+// owners vertically and materially enlarge A while keeping B small but
+// bold enough that a 3x independently witnessed owner crop can read it.
+// These are hypotheses until real embedded recognition proves the gate.
+const partialSpecs=[
+ {x:70,y:650,w:210,h:140,A:'CHAMBER',B:'FOCUS',asize:102,ay:155,bsize:15,boldB:true},
+ {x:360,y:440,w:190,h:130,A:'DEGAS HEATER',B:'WAFER',asize:85,ay:135,bsize:20,boldB:true},
+ {x:625,y:250,w:100,h:80,A:null,B:null,bsize:0}
+];
+const specs=fixture==='numeric'?numericSpecs:partialSpecs;
 const count=(lines,text)=>lines.filter(x=>x.trim().toUpperCase()===text).length;
 const open=bytes=>getDocument({data:Uint8Array.from(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
 let browser,context,sourceTask,targetTask,view,stage='launch',outward=0;
-const receipt={mode,packageSHA,acceptance:false};
+const receipt={mode,fixture,packageSHA,acceptance:false};
 // Observe only fixed typed counters if an actual gate fails. A closed frame
 // or diagnostic timeout cannot mask the original assertion or extend its wait.
 async function failureState(view,edition){
@@ -78,8 +89,8 @@ try{
  const bitmaps=await page.evaluate(specs=>specs.map(s=>{
   const c=document.createElement('canvas');c.width=720;c.height=Math.floor(720*s.h/s.w);const g=c.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';g.font='64px sans-serif';const glyphs=[];
-  const text=(value,x,y,size)=>{g.font=size+'px sans-serif';const m=g.measureText(value);g.fillText(value,x,y);glyphs.push({text:value,box:[x-m.actualBoundingBoxLeft,y-m.actualBoundingBoxAscent,x+m.actualBoundingBoxRight,y+m.actualBoundingBoxDescent]});};
-  if(s.A){text(s.A,36,105,64);text(s.B,430,c.height-68,s.bsize);}
+  const text=(value,x,y,size,bold=false)=>{g.font=(bold?'bold ':'')+size+'px sans-serif';const m=g.measureText(value);g.fillText(value,x,y);glyphs.push({text:value,box:[x-m.actualBoundingBoxLeft,y-m.actualBoundingBoxAscent,x+m.actualBoundingBoxRight,y+m.actualBoundingBoxDescent]});};
+  if(s.A){text(s.A,36,s.ay??105,s.asize??64);text(s.B,430,c.height-68,s.bsize,s.boldB===true);}
   g.fillStyle='#0055aa';g.fillRect(35,c.height-38,24,20); // immutable protected artwork
   return {w:c.width,h:c.height,glyphs,b64:c.toDataURL('image/png').split(',')[1]};
  }),specs);
@@ -290,14 +301,21 @@ try{
   const identical=observedLines.filter(x=>{const at=lines.indexOf(x);return x.trim()===targets[at]?.trim();});
   const soleUntranslated=!r.translated&&targetText===r.source&&identical.length===1&&identical[0].trim()===r.source&&coverage.imageUntranslated===1&&review[0].untranslated===1;
   const placed=exactPlaced&&r.translated&&before.removed>0&&before.added>0&&pixels.removed>0&&pixels.added>0;
-  const held=(exactHeld||soleUntranslated)&&before.exactChanged===0&&pixels.changed===0&&/尚未確認|未放回|原圖/u.test(layout);
+  const ordinal=lines.findIndex(x=>x.trim().toUpperCase()===r.source);
+  const imageRow=savedLive.sections?.[0]?.imageRows?.find(x=>x.page===1&&x.edition===receipt.sourceSHA&&x.ordinal===ordinal);
+  const exactImageHeld=ordinal>=0&&lines[ordinal].trim().toUpperCase()===r.source&&targets[ordinal].trim()===targetText&&
+   imageRow&&['reading-only','unverified','anchor-blocked','budget-deferred'].includes(imageRow.placement)&&
+   (review[0].unplaced??0)+(review[0].untranslated??0)+(review[0].deferred??0)>0;
+  const held=(exactHeld||soleUntranslated||exactImageHeld)&&before.exactChanged===0&&pixels.changed===0&&/尚未確認|未放回|原圖/u.test(layout);
   assert.ok(placed||held,'partial owner source neither safely placed nor explicitly held');
   return {owner:r.i,sourceSHA:H(r.source),cropHash:r.cropHash,readingRecovered:true,placement:placed?'pixel-change-observed':'held-original',preview:before,saved:pixels};
  });
  assert.equal(outward,0);receipt.partialOwnerRecoveryProof=receipt.recovered.length>=1&&recoveryFailures.length===0;
  receipt.affectedPathObserved=receipt.partialOwnerRecoveryProof;
  console.log(JSON.stringify(receipt));
- stage='actual-partial-owner-recovery';
- assert.ok(receipt.partialOwnerRecoveryProof,'fixture does not prove a real first-pass miss recovered by partial-owner crop');
+ if(fixture==='partial'){
+  stage='actual-partial-owner-recovery';
+  assert.ok(receipt.partialOwnerRecoveryProof,'fixture does not prove a real first-pass miss recovered by partial-owner crop');
+ }else assert.ok(receipt.numericImageOnlySaveProof,'original numeric-image-only source proof absent');
 }catch(error){const observed=await failureState(view,receipt.sourceSHA);console.error(JSON.stringify({...receipt,stage,failure:error.name,outward,observed}));throw error;}
 finally{await targetTask?.destroy();await sourceTask?.destroy();await context?.close();await browser?.close();server.closeAllConnections();server.close();}

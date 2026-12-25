@@ -1571,7 +1571,16 @@ jobs:
         if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
         env:
           LANE: ${{ matrix.lane }}
-        run: node test/partial-owner-ocr-packaged-browser.mjs "$LANE"
+        run: |
+          set +e
+          node test/partial-owner-ocr-packaged-browser.mjs "$LANE" numeric
+          numeric_status=$?
+          node test/partial-owner-ocr-packaged-browser.mjs "$LANE" partial
+          partial_status=$?
+          set -e
+          printf 'numeric-image-only=%s partial-owner-recovery=%s\n' "$numeric_status" "$partial_status"
+          test "$numeric_status" = 0
+          test "$partial_status" = 0
       - name: Actual ordinary or authenticated SOP body, Save and reopen
         if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:
