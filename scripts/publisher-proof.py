@@ -348,7 +348,12 @@ def metadata_open(req, timeout):
 def get_json(path, field):
     run=os.environ.get("GITHUB_RUN_ID","")
     token=os.environ.get("PUBLISHER_METADATA_TOKEN","")
-    if not re.fullmatch(r"[1-9][0-9]{0,15}",run) or not re.fullmatch(r"[A-Za-z0-9_]{20,512}",token):
+    # GitHub installation credentials are opaque. Admit RFC 6750 Bearer
+    # syntax, not a particular token prefix, fixed length or legacy shape.
+    # Bound the header and reject any whitespace, Unicode or control bytes;
+    # GitHub itself remains the sole authority for credential validity.
+    if (not re.fullmatch(r"[1-9][0-9]{0,15}",run) or not 0<len(token)<=8192
+            or not re.fullmatch(r"[A-Za-z0-9._~+/\-]+=*",token)):
         raise MetadataPlanError("metadata-credential-or-run-unavailable")
     prefix=f"/actions/runs/{run}/"
     patterns={"artifacts":r"artifacts\?per_page=100",

@@ -261,6 +261,34 @@ class PublisherProofTests(unittest.TestCase):
         self.assertIsNone(proof.NoMetadataRedirect().redirect_request(req,None,302,"",{},"https://foreign.invalid"))
         self.assertIsNone(proof.NoMetadataRedirect().redirect_request(req,None,302,"",{},Response.url+"/other"))
 
+    def test_bearer_credential_admission_does_not_assume_installation_token_shape(self):
+        path="/actions/runs/90/artifacts?per_page=100"
+        class Response:
+            url="https://api.github.com/repos/"+proof.REPO+path
+            def __enter__(self):return self
+            def __exit__(self,*args):return False
+            def read(self,n):return b'{"total_count":0,"artifacts":[]}'
+        # Entirely fictional values; never retrieve a real token in this test.
+        for token in ("synthetic_APPID_header.payload-with_underscore.signature",
+                      "synthetic_"+("a"*7000)+"-._~+/==", "x"):
+            with patch.dict(os.environ,{"GITHUB_RUN_ID":"90","PUBLISHER_METADATA_TOKEN":token}),patch.object(proof,"metadata_open",return_value=Response()) as fetch:
+                self.assertEqual(proof.get_json(path,"artifacts"),[])
+                self.assertEqual(fetch.call_count,1)
+                # Boolean check only: no token or request dumps on failure.
+                self.assertTrue(fetch.call_args.args[0].get_header("Authorization")=="Bearer "+token)
+        for run,token in (("90",""),("","synthetic_token"),("90x","synthetic_token"),
+                          ("0","synthetic_token"),("90","a b"),("90","a\tb"),
+                          ("90","a\rb"),("90","a\nb"),("90","a\x7fb"),
+                          ("90","aé"),("90","a=b"),("90","==="),("90","a"*8193)):
+            with patch.dict(os.environ,{"GITHUB_RUN_ID":run,"PUBLISHER_METADATA_TOKEN":token}),patch.object(proof,"metadata_open") as fetch:
+                with self.assertRaisesRegex(proof.MetadataPlanError,"^metadata-credential-or-run-unavailable$"):
+                    proof.get_json(path,"artifacts")
+                fetch.assert_not_called()
+        with patch.dict(os.environ,{"GITHUB_RUN_ID":"90"},clear=True),patch.object(proof,"metadata_open") as fetch:
+            with self.assertRaisesRegex(proof.MetadataPlanError,"^metadata-credential-or-run-unavailable$"):
+                proof.get_json(path,"artifacts")
+            fetch.assert_not_called()
+
     def test_carried_clone_first_verification_and_true_reuse(self):
         import copy
         jobs,arts=fixtures("vat")
