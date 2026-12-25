@@ -541,6 +541,11 @@ export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pa
       if(![actual.width,actual.actualBoundingBoxLeft,actual.actualBoundingBoxRight,actual.actualBoundingBoxAscent,actual.actualBoundingBoxDescent].every(Number.isFinite)||
          [...metrics.values()].some(v=>!Number.isFinite(v)||v<.110||v>1.8))continue;
       const total=Array.from(localized).reduce((n,ch)=>n+Math.round(metrics.get(ch)*1000),0)*points/1000;
+      if(row.inkExclusion){
+       if(displayRotation!==0||!Array.isArray(row.inkExclusion)||row.inkExclusion.some(r=>!rect(r)))return null;
+       const bounds=[x-actual.actualBoundingBoxLeft/opticalScale,y-actual.actualBoundingBoxDescent/opticalScale,x+actual.actualBoundingBoxRight/opticalScale,y+actual.actualBoundingBoxAscent/opticalScale];
+       if(row.inkExclusion.some(r=>Math.min(r[2],bounds[2])>Math.max(r[0],bounds[0])&&Math.min(r[3],bounds[3])>Math.max(r[1],bounds[1])))continue;
+      }
       if(start-actual.actualBoundingBoxLeft*widthFactor<2||start+Math.max(actual.width,actual.actualBoundingBoxRight)*widthFactor>width-2||
          baseline-actual.actualBoundingBoxAscent<2||baseline+actual.actualBoundingBoxDescent>height-2||
          !displayGlyphInside(box,{x,y},total,points,matrix))continue;

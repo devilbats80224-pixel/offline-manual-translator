@@ -22,7 +22,7 @@ page.drawText('Native neighbor',{x:220,y:100,size:9,font:await pdf.embedFont(Sta
 const bytes=await pdf.save(),edition=sha(bytes),box=[92,124.4,106,271.6],figure=[73,100,125.00000000000001,300];
 const source='INSTRUCTIONS',translation='操作說明';
 const fixture={name:'source-reviewed-rotated.pdf',mimeType:'application/pdf',buffer:Buffer.from(bytes)};
-const raw=await readFile('dist/維修手冊_輕量翻譯.html','utf8'),sop=localFullSopBundle(raw);
+const raw=await readFile('dist/ci-no-model-test-fixture.html','utf8'),sop=localFullSopBundle(raw);
 const server=createServer((q,r)=>{
  const u=new URL(q.url,'http://127.0.0.1');
  if(q.method!=='GET')return r.writeHead(405).end();

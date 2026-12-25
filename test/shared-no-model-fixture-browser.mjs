@@ -4,13 +4,11 @@ import {chromium} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import fs from 'node:fs/promises';
-import {stat} from 'node:fs/promises';
 import {PDFDocument,PDFName,PDFString,StandardFonts,degrees,rgb} from 'pdf-lib';
 import {makeWorkspace} from '../src/workspace.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import assert from 'node:assert/strict';
-const name=resolve('dist/維修手冊_輕量翻譯.html');
-assert.ok((await stat(name)).size<5e6,'Light build accidentally carries a large model');
+const name=resolve('dist/ci-no-model-test-fixture.html');
 const fixtureAdmissionTimeout=12000;
 async function selectReadyFixture(page,fixture){
  const file=page.locator('#file');
@@ -35,7 +33,7 @@ async function selectReadyFixture(page,fixture){
  }catch(error){
   const state=await diagnostic();
   if(['verified-figure-wipe.pdf','pdf-link-example.pdf'].includes(fixture.name))console.log(JSON.stringify({liteIntake:{fixture:fixture.name,phase,...state}}));
-  throw new Error('Lite fixture '+fixture.name+' failed: '+phase+'; '+JSON.stringify(state),{cause:error});
+  throw new Error('Controlled fixture '+fixture.name+' failed: '+phase+'; '+JSON.stringify(state),{cause:error});
  }
 }
 const b=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking']});
@@ -154,7 +152,7 @@ try{
  assert.match(await reopen.locator('#status').textContent(),/已啟用/u);
  await reopen.locator('#go').click();
  await reopen.waitForFunction(()=>document.getElementById('count').textContent==='正文 4 / 4').catch(async error=>{
-  throw new Error('Lite resumed document: expected 正文 4 / 4, actual '+await reopen.locator('#count').textContent()+'; status='+await reopen.locator('#status').textContent(),{cause:error});
+  throw new Error('Controlled fixture resumed document: expected 正文 4 / 4, actual '+await reopen.locator('#count').textContent()+'; status='+await reopen.locator('#status').textContent(),{cause:error});
  });
  assert.ok(await reopen.locator('#save').isEnabled(),'Resumed document can be exported only when all pages are done');
  const learning=await c.newPage();
@@ -465,5 +463,5 @@ try{
  assert.deepEqual(attempted,[]);
  console.log('SCOPED MEMORY: known exact text reused across PDFs without model call; other module did not reuse');
  console.log('LAYOUT AND RESUME: local workflow verified');
- console.log('LIGHT BUILD: no weights; disabled/unrecognized model fails closed without attempting download; no requests');
+ console.log('CONTROLLED TEST FIXTURE: disabled/unrecognized test provider fails closed without attempting download; no requests');
 }finally{await b.close();}

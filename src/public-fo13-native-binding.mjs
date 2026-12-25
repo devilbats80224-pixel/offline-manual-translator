@@ -1,0 +1,101 @@
+import {boundedSourceSHA256 as H} from './bounded-source-sha.mjs';
+export const fo13NativeEdition='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899';
+export const fo13CanonicalSource='c074aff7b2c3c0361b17281175e790a1226ef3f60bbf787617f6e61963218312';
+export const fo13CanonicalTarget='f8aa32f74be3bb087c1c0500831bde26898e29f69d52ddccf1cbd3054e2de647';
+export const fo13NativeScopes=Object.freeze([
+ Object.freeze([117.023,486.441,553.509,498.586]),
+ Object.freeze([117.034,473.480,453.352,485.625])
+]);
+export const fo13LineHashes=Object.freeze(['2c09f979157792b5f15ef30d79ef13b29587a5265bebd84cd8d35a5616be8275','72d324808b5353e07fdc7df6119457f57b05f508ad3c3bf76df9523cc9dc0694']);
+export const fo13OperatorGroups=Object.freeze([Object.freeze([238,241,249,252,259]),Object.freeze([263,267,271,274])]);
+const view=Object.freeze([0,0,612,792]);
+const boxes=Object.freeze([
+ Object.freeze({x:117.02351999999982,y:488.8704,w:436.48516799999936,h:11.04}),
+ Object.freeze({x:117.03455999999971,y:475.90944,w:336.31703999999996,h:11.04})
+]);
+export const fo13RasterSHA='f57b660cf98c7bcdb3b8c76ca3251f3d6567f50f2e03c1be7208edb8eb439dd9';
+export const fo13RasterBounds=Object.freeze([
+ Object.freeze([117.1000748,531.047423,264.5000666,640.6942749]),
+ Object.freeze([118.3500671,214.8118548,251.3500537,313.0454712]),
+ Object.freeze([115.8999176,108.3459719,319.8878543,198.29595940000002]),
+ Object.freeze([143.4999847,398.6948726,219.8499852,458.994873]),
+ Object.freeze([427.2499681,401.6949158,503.5999756,461.9949217]),
+ Object.freeze([103.8909238,436.9428509,145.2997076,474.7468262]),
+ Object.freeze([498.0700828,381.03771279999995,539.0181047,417.9522095])
+]);
+export const fo13ProtectedOverlap=fo13RasterBounds[5];
+const typedProto=Object.getPrototypeOf(Uint8Array.prototype);
+const nativeLength=Object.getOwnPropertyDescriptor(typedProto,'length').get,nativeBuffer=Object.getOwnPropertyDescriptor(typedProto,'buffer').get;
+const nativeResizable=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
+// No caller method, species, accessor, or oversized source is consulted
+// before bounded intrinsic typed-array copying.
+export function fo13SourceLength(source){
+ try{
+  if(!ArrayBuffer.isView(source)||Object.getPrototypeOf(source)!==Uint8Array.prototype)return null;
+  const n=nativeLength.call(source),buffer=nativeBuffer.call(source);
+  if(!Number.isSafeInteger(n)||n<14||n>8*1024*1024||Object.getPrototypeOf(buffer)!==ArrayBuffer.prototype||nativeResizable?.call(buffer))return null;
+  return [37,80,68,70,45].every((v,i)=>source[i]===v)?n:null;
+ }catch{return null;}
+}
+export function sealFo13Source(source){
+ const length=fo13SourceLength(source);
+ if(length===null)return null;
+ try{const copy=new Uint8Array(source);return nativeLength.call(copy)===length?copy:null;}catch{return null;}
+}
+export function sameFo13Source(source,sealed){
+ const n=fo13SourceLength(source);if(n===null||n!==fo13SourceLength(sealed))return false;
+ for(let i=0;i<n;i++)if(source[i]!==sealed[i])return false;
+ return true;
+}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const own=(o,k)=>Object.getOwnPropertyDescriptor(o,k)?.value;
+const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length===n&&Reflect.ownKeys(a).length===n+1&&Array.from({length:n},(_,i)=>Object.hasOwn(Object.getOwnPropertyDescriptor(a,String(i))??{},'value')).every(Boolean);
+const keys=(o,names)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===names.length&&names.every(k=>Object.hasOwn(Object.getOwnPropertyDescriptor(o,k)??{},'value'));
+const exactBox=(b,i)=>keys(b,['x','y','w','h'])&&Object.keys(boxes[i]).every(k=>b[k]===boxes[i][k]);
+export function fo13TargetParts(target){
+ if(H(target)!==fo13CanonicalTarget||target.length!==43||target[28]!==' ')return null;
+ const parts=[target.slice(0,28),target.slice(29)];
+ if(H(parts[0])!=='de16430a15f4dc99811516509952bc7eafd06bf09625050b18f7bfeed8918ac9'||H(parts[1])!=='81783fd942342c40a86e482dbf41be350a566af30740ea777cfff556f78909f9')return null;
+ return Object.freeze(parts);
+}
+export function exactFo13NativeRequest(sourceSha,page){
+ if(sourceSha!==fo13NativeEdition||!keys(page,['pageNumber','view','displayRotation','rows'])||page.pageNumber!==5||page.displayRotation!==0||
+    !dense(page.view,4)||!view.every((v,i)=>own(page.view,String(i))===v)||!dense(page.rows,1))return false;
+ const r=own(page.rows,'0');
+ return !!r&&keys(r,['kind','rowIndex','original','localized','current','boxes'])&&r.kind==='fo13-two-line'&&r.rowIndex===8&&H(r.original)===fo13CanonicalSource&&
+   r.current===r.localized&&!!fo13TargetParts(r.localized)&&dense(r.boxes,2)&&[0,1].every(i=>exactBox(own(r.boxes,String(i)),i));
+}
+export function exactFo13NativeScopes(value){return dense(value,2)&&fo13NativeScopes.every((r,i)=>{const candidate=own(value,String(i));return dense(candidate,4)&&r.every((v,j)=>own(candidate,String(j))===v);});}
+export function fo13HostReading({edition,sections,section,revision,current}={}){
+ if(edition!==fo13NativeEdition||section?.p!==5||sections?.[4]!==section||section.view?.rotation!==0||
+    !same(section.view.viewBox,view)||typeof revision!=='function'||typeof current!=='function')return null;
+ const list=section.units,unit=list?.[8],source=unit?.orig,target=unit?.tr,raw=unit?.boxes;
+ if(!dense(sections,6)||!sections.every((s,i)=>s?.p===i+1)||!dense(list,22))return null;
+ const sectionRefs=sections.slice(),unitRefs=list.slice(),allBoxes=unitRefs.map(u=>u?.boxes);
+ if(allBoxes.some(a=>!Array.isArray(a)||a.length<1||a.length>8||!dense(a,a.length)))return null;
+ const allBoxRefs=allBoxes.map(a=>a.slice()),allRuns=allBoxRefs.map(a=>a.map(b=>b?.styleRuns));
+ if(allRuns.some(a=>a.some(r=>!Array.isArray(r)||r.length>100||!dense(r,r.length))))return null;
+ const allRunRefs=allRuns.map(a=>a.map(r=>r.slice()));
+ const graph=()=>JSON.stringify(unitRefs.map((u,i)=>[u.orig,u.text,allBoxRefs[i].map((b,j)=>[b.orig,b.text,b.x,b.y,b.w,b.h,b.noOverlay,
+   allRunRefs[i][j].map(r=>[r.text,r.x,r.y,r.w])])]));
+ if(H(graph())!=='b08d10305dc0c3f0eed7436b10f7dbfa62195161201a1c3bdfa57fd9f08fb6f5')return null;
+ const rawGraph=graph(),fontGraph=()=>JSON.stringify(allRunRefs.map(a=>a.map(r=>r.map(v=>v.fontName)))),rawFonts=fontGraph();
+ const graphCurrent=()=>dense(sections,6)&&sectionRefs.every((s,i)=>sections[i]===s&&s.p===i+1)&&dense(list,22)&&
+  unitRefs.every((u,i)=>list[i]===u&&u.boxes===allBoxes[i]&&dense(allBoxes[i],allBoxRefs[i].length)&&allBoxRefs[i].every((b,j)=>
+   allBoxes[i][j]===b&&b.styleRuns===allRuns[i][j]&&dense(allRuns[i][j],allRunRefs[i][j].length)&&allRunRefs[i][j].every((r,k)=>allRuns[i][j][k]===r)))&&
+   graph()===rawGraph&&fontGraph()===rawFonts;
+ if(H(source)!==fo13CanonicalSource||unit?.text!==source||!fo13TargetParts(target)||!Array.isArray(raw)||raw.length!==2||
+   raw.some((b,i)=>!b||b.noOverlay||Object.keys(boxes[i]).some(k=>b[k]!==boxes[i][k])))return null;
+ const refs=raw.slice(),runLists=refs.map(b=>b.styleRuns),runRefs=runLists.map(r=>r?.slice());
+ if(runRefs.some(r=>!Array.isArray(r)||!r.length||r.length>20))return null;
+ const stamp=()=>JSON.stringify(refs.map((b,i)=>[b.x,b.y,b.w,b.h,b.noOverlay,b.orig,b.text,
+   runLists[i].map(r=>[r.text,r.fontName,r.x,r.y,r.w])]));
+ const exact=stamp(),rev=revision(unit),viewRef=section.view,viewBox=viewRef.viewBox;
+ if(!Number.isSafeInteger(rev)||rev<0)return null;
+ let valid=true;
+ const live=()=>{if(!valid)return false;try{valid=Boolean(current()&&revision(unit)===rev&&sections[4]===section&&section.p===5&&section.view===viewRef&&viewRef.rotation===0&&
+   viewRef.viewBox===viewBox&&same(viewBox,view)&&section.units===list&&graphCurrent()&&list[8]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&unit.boxes===raw&&
+   raw.length===2&&refs.every((b,i)=>raw[i]===b&&b.styleRuns===runLists[i]&&runLists[i].length===runRefs[i].length&&runRefs[i].every((r,j)=>runLists[i][j]===r))&&stamp()===exact);}catch{valid=false;}return valid;};
+ const row=Object.freeze({kind:'fo13-two-line',rowIndex:8,original:source,localized:target,current:target,boxes});
+ return live()?Object.freeze({section,unit,row,current:live}):null;
+}

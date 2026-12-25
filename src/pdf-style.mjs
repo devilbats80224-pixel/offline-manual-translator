@@ -1,15 +1,29 @@
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {nativeMiraWipeBom,readComparisonFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
 // Derive the foreground from pixels actually erased by suppressing glyph
 // painting, not from a white-background assumption. Vector highlights,
 // rules, fills and images remain in the text-free render.
-export function pdfInk(normal,textFree){
- if(normal.length!==textFree.length)return null;
- const palette=new Map();
+// Fixed, diagnostic-only cases; these identities never grant ink or paint.
+const yaleInkDiagnosticRows=new Map([
+ ['3:30',['017adcb58439cd600c0feefa22d331b0ddaab24b25d2f2c38dd7453349e9acd4','e0fd5e3d33b0766dc5a3249613fc8f4c3e9ae5f79c3a8e78c3e175b3992d064f']],
+ ['4:21',['5ef2df64d54f2e9e464061cb82ae3e7b1d82df713c0eeac5bdc82e310361a8c9','1ba84a3ffdf7e7bd6f8a53e184d81c2917cb9560bf1631d20b870ec7eda0ba1e']],
+ ['7:25',['05dbebd874df092d6bca462943641c94d14ebfaf8d5effb1502a3ae1f788a3cc','de3729de43508e0a8ff207b670ce565b1944aa9dd973462d1eb5c19c993fc076']],
+]);
+export function yaleInkDiagnosticScope(edition,page,ordinal,source,target){
+ if(edition!=='74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c')return false;
+ const row=yaleInkDiagnosticRows.get(page+':'+ordinal);
+ return !!row&&boundedSourceSHA256(source)===row[0]&&boundedSourceSHA256(target)===row[1];
+}
+export function pdfInk(normal,textFree,report){
+ const emit=(reason,changed=0,leaders=[])=>{if(typeof report==='function')try{report({reason,changed,leaders});}catch{}};
+ if(normal.length!==textFree.length){emit('length-mismatch');return null;}
+ const palette=new Map();let changed=0;
  for(let i=0;i<normal.length;i+=4){
    const rgb=[normal[i],normal[i+1],normal[i+2]];
    const delta=Math.max(...rgb.map((x,j)=>Math.abs(x-textFree[i+j])));
    if(delta<44)continue;
+   changed++;
    const key=rgb.map(x=>Math.round(x/13)).join(',');
    const e=palette.get(key)??{count:0,rgb,energy:delta};
    e.count++;
@@ -18,9 +32,14 @@ export function pdfInk(normal,textFree){
  }
  const ranked=[...palette.values()].sort((a,b)=>b.count-a.count||b.energy-a.energy);
  const leader=ranked[0];
- if(!leader||leader.count<2)return null;
  const hue=([r,g,b])=>{const max=Math.max(r,g,b),min=Math.min(r,g,b);if(max-min<42)return 'neutral';return max===b?'blue':max===r?'red':'green';};
- if(ranked.some((x,i)=>i>0&&x.count>=Math.max(2,leader.count*.44)&&x.energy>=leader.energy*.65&&hue(x.rgb)!==hue(leader.rgb)))return null;
+ const conflicting=leader&&ranked.find((x,i)=>i>0&&x.count>=Math.max(2,leader.count*.44)&&x.energy>=leader.energy*.65&&hue(x.rgb)!==hue(leader.rgb));
+ // Only the highest-frequency candidate and actual veto candidate (or runner-up);
+ // no raw color values, coordinates, pixel arrays, or source text.
+ const leaders=()=>[leader,conflicting??ranked[1]].filter(Boolean).map(x=>({hue:hue(x.rgb),count:x.count,energy:x.energy}));
+ if(!leader||leader.count<2){if(report)emit('insufficient-ink',changed,leaders());return null;}
+ if(conflicting){if(report)emit('mixed-hue',changed,leaders());return null;}
+ if(report)emit('confirmed',changed,leaders());
  return 'rgb('+leader.rgb.join(', ')+')';
 }
 export function pdfFontTraits(font){
@@ -67,8 +86,75 @@ export function pdfFeedControlInkPair(source,translation){
  const label=command[1].toUpperCase();
  return translation.startsWith(label+' 指令只會阻止')&&translation.split(label).length===2?label:null;
 }
-export function pdfEmphasisPlan(runs,translation,{singleLine=false,source}={}){
+// Exact edition, physical row, source/target and live native run identity.
+// The six independently reviewed mappings are text-emphasis only. This
+// does not grant paint/fit/geometry permission; ordinary style and output
+// guards still run. Source font IDs are request-order dependent.
+const klaUtahEdition='f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793';
+const klaUtahBoldRows=[
+ [1,5,"fa8aefc6ca7804b748d3589aa1c7d903b94eb471698ba4896d52707e13948f67","c2bfe1213138134f96d13ee892057522a1388c35f68971afa5b1bcd0d59deef9","192ff409bcf650e67b85ace7f5edbf26eb94ec882498318697404bce160362dc",3,7,"3b9bd90c9d1788a3364a45d968d5b25a13f73d9d13c90425414688656bb56823","4908001d33f380363211cce3b73f5f74198546c0103e24719015eef3eceb48e5"],
+ [1,7,"740be661231e1fdf3f8f0656ec0ecfd75a9c2910d232a3a4d39a9def8016715a","ba8178a5e743034c2b06ea2367d275e0f650f143fb93592035249f88a2542ac3","62bf72f14756f0a84b1db9714b4d41425bb635d3719514eee1c59405c5235fe0",3,5,"4c9dda33d3e13f31629a9c9f61d62dc84fe8158a5dcc84b56c5c83da00fef678","6bc82ed66cd86770c89172045a8a8970d7d335a29a243e58920996a854f9def1"],
+ [2,19,"49d0b042903299ac27949412ab24172dae83ce513f5f35790e2b0901fc92df45","7356184205e402c71b04ecfa29ecb48a3e1f92d2140329aaeee191afef0db9c6","be5aa8d79380a4f2af67719d35b226a7b2f8b934aed9c862cad4600909132735",3,7,"0e1fcee54f8bee51a50aef2998e8461e541505bc5fa14bfe74c09cd8f8d33124","c51d03514d7772958dc1daaee808d36d245a46ffb504d34ae0303d45ad226e1f"],
+ [2,24,"607b00ec180e4d57cb240a6354fc76dcebfcce346443c7cfde3af00c2a0fbc06","4f07dfe42488ca36413c374d392e98e3df4dec1e1ff82feaee45c315cf9fd19d","4b265f1c49db6ac1bef4f72f0f4928431df90552051653ca777bd7f36deb69dc",3,10,"397670b328317607a9d6344eb1c9ed27137e47f98197f782558b9dd904f27da5","fb3e9f2705b130d1d10574d48eabebf7d508b9cda4e02f7094dfd8bc5ab70ed2"],
+ [2,28,"66b329cdbaa28dca57ac2ad21df68d81c14d962ce3ed9d7be4d67deb463fd172","18e600a8abdb2bd92ff973b2725a6ad64f1a97da0a5b7abcf9fa4df69a1ee1a4","a5d8d4eb4dc311645dd9ed4435feb96e6ba4cb2742e2ae79e2373c4effbe2d77",3,7,"9c4790a785e646252d51bf9e668ea3bfca3bb8f024d71845cd2843af44803445","12873ba4828a1fac351895d120fdd83de1a633e802e9fdf34a630aff36fa4b4e"],
+ [4,4,"b90bcb040e5d1a353bcee45a6427a1c8c3d5afc00b1bb092dd665c64f1531a0c","5f0579286560c6a0cec00fc284d01a27d65123ddd60d887d2dc9778e819658f6","bd947dd9c818e22d6fa183079f8fee18ec6c951d8ed4fdd62a2b621b9d26b435",3,12,"8053410498c3169fdf669adc041ebae4ede7bb0ef363b23cbf2eb018b37909cc","13d2b8384afb0c4afa2cc708f332b1bfc5683cfc74ad5a08e990c74bbcc42c35"],
+];
+// Bind the live row before async review/fallback. A revision counter from
+// the existing unit.put route also catches edit-then-restore of equal text.
+export function bindReviewedKlaBoldRow({edition,sections,section,unit,ordinal,revision,current}={}){
+ if(edition!==klaUtahEdition||typeof current!=='function'||typeof revision!=='function'||
+    !section||!unit||!Number.isSafeInteger(ordinal))return null;
+ const page=section.p,row=klaUtahBoldRows.find(r=>r[0]===page&&r[1]===ordinal);
+ if(!row||boundedSourceSHA256(unit.orig)!==row[2]||boundedSourceSHA256(unit.tr)!==row[3])return null;
+ const list=section.units,boxes=unit.boxes,view=section.view,viewBox=view?.viewBox;
+ if(!Array.isArray(sections)||sections[page-1]!==section||!Array.isArray(list)||list[ordinal-1]!==unit||
+    !Array.isArray(boxes)||boxes.length!==1||view?.rotation!==0||!Array.isArray(viewBox)||viewBox.length!==4||
+    !viewBox.every(Number.isFinite))return null;
+ const box=boxes[0],runs=box?.styleRuns;
+ if(!box||box.noOverlay||![box.x,box.y,box.w,box.h].every(Number.isFinite)||!Array.isArray(runs)||runs.length<2||runs.length>3)return null;
+ if(boundedSourceSHA256(JSON.stringify([box.x,box.y,box.w,box.h,...viewBox].map(v=>Math.round(v*1000))))!==row[8])return null;
+ const refs=runs.slice(),readRun=r=>[r.text,r.fontName,r.x,r.y,r.w];
+ if(refs.some(r=>!r||typeof r.text!=='string'||typeof r.fontName!=='string'||![r.x,r.y,r.w].every(Number.isFinite)))return null;
+ const sourceRunIdentity=refs.map((r,i)=>[boundedSourceSHA256(r.text),...([r.x,r.y,r.w].map(v=>Math.round(v*1000))),i>0,false]);
+ if(boundedSourceSHA256(JSON.stringify(sourceRunIdentity))!==row[4])return null;
+ const values=refs.map(readRun),boxFields=[box.x,box.y,box.w,box.h,box.noOverlay,box.orig,box.text];
+ const source=unit.orig,target=unit.tr,viewValues=viewBox.slice(),initialRevision=revision();
+ if(!Number.isSafeInteger(initialRevision)||initialRevision<0)return null;
+ const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+ let valid=true;
+ const stillCurrent=()=>{
+   if(!valid)return false;
+   try{valid=Boolean(current()&&revision()===initialRevision&&sections[page-1]===section&&section.p===page&&
+     section.view===view&&view.rotation===0&&view.viewBox===viewBox&&equal(viewBox,viewValues)&&
+     section.units===list&&list[ordinal-1]===unit&&unit.orig===source&&unit.tr===target&&unit.boxes===boxes&&
+     boxes.length===1&&boxes[0]===box&&equal([box.x,box.y,box.w,box.h,box.noOverlay,box.orig,box.text],boxFields)&&
+     box.styleRuns===runs&&runs.length===refs.length&&refs.every((r,i)=>runs[i]===r&&equal(readRun(r),values[i])));}
+   catch{valid=false;}
+   return valid;
+ };
+ return stillCurrent()?Object.freeze({section,unit,source,target,current:stillCurrent}):null;
+}
+
+export function reviewedKlaBoldPlan(runs,translation,{singleLine,source,edition,page,ordinal}={}){
+ if(!singleLine||edition!==klaUtahEdition||!Array.isArray(runs)||runs.length<2||runs.length>3||
+    typeof source!=='string'||typeof translation!=='string')return null;
+ const row=klaUtahBoldRows.find(r=>r[0]===page&&r[1]===ordinal);
+ if(!row||boundedSourceSHA256(source)!==row[2]||boundedSourceSHA256(translation)!==row[3])return null;
+ if(runs.some(r=>!r||typeof r.text!=='string'||![r.x,r.y,r.w].every(Number.isFinite)||r.w<=0||
+     typeof r.bold!=='boolean'||typeof r.italic!=='boolean'||r.italic)||
+     runs[0].bold||runs.slice(1).some(r=>!r.bold)||
+     runs.some(r=>r.ink!==runs[0].ink))return null;
+ const identity=runs.map(r=>[boundedSourceSHA256(r.text),...([r.x,r.y,r.w].map(v=>Math.round(v*1000))),r.bold,r.italic]);
+ if(boundedSourceSHA256(JSON.stringify(identity))!==row[4])return null;
+ const target=translation.slice(row[5],row[6]);
+ if(!target||boundedSourceSHA256(target)!==row[7]||translation.split(target).length!==2)return null;
+ const ink=runs[0].ink?{ink:runs[0].ink}:{};
+ return {base:{bold:false,italic:false,...ink},spans:[{target,bold:true,italic:false,...ink}]};
+}
+export function pdfEmphasisPlan(runs,translation,{singleLine=false,source,edition,page,ordinal}={}){
  if(!runs.length||runs.some(x=>!x||typeof x.text!=='string'))return null;
+ const scopedBold=reviewedKlaBoldPlan(runs,translation,{singleLine,source,edition,page,ordinal});
+ if(scopedBold)return scopedBold;
  const clean=runs.filter(x=>/[\p{L}\d]/u.test(x.text));
  if(!clean.length)return null;
  const style=x=>({bold:Boolean(x.bold),italic:Boolean(x.italic),...(x.ink?{ink:x.ink}:{})});

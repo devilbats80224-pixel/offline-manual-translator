@@ -13,6 +13,7 @@ test('Pages publishes only the exact tested full bundle and its release identity
   const sha='1'.repeat(40),out=join(dir,'site'),bytes=Buffer.from(`<!doctype html><html lang="zh-Hant"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src blob: https://example.test/; worker-src blob:;"></head></html>`);
   await writeFile(bundle,bytes);const module=Buffer.from('export const sopContextualProtocol="session-document-pack-v1";');await writeFile(join(dir,'sop-contextual-session-v1.mjs'),module);
   await writeFile(join(dir,'unrelated-private-fixture.pdf'),'do not publish');
+  await writeFile(join(dir,'ci-no-model-test-fixture.html'),'internal synthetic regression only');
   await stagePages(bundle,out,sha);
   assert.deepEqual((await readdir(out)).sort(),['build.json','index.html','sop-contextual-session-v1.mjs','sop-full.html','sop-pdf.html']);
   assert.deepEqual(await readFile(join(out,'index.html')),bytes);assert.deepEqual(await readFile(join(out,'sop-contextual-session-v1.mjs')),module);

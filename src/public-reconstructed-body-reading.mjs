@@ -2,7 +2,10 @@
 // manual text is bundled: the exact source is reconstructed from live native
 // glyph members under a full-edition, raw-page and native-geometry digest.
 // This proof is reading-only; never an owner, placement or learning grant.
+import {readReticleUnloadUiPair,readReticleUnloadUiWhole} from './publisher-equipment-ui-relations.mjs';
 import catalog from './public-reconstructed-body-catalog.json' with {type:'json'};
+import {printedNumericInvariant,printedNumericTokens} from './printed-literal-policy.mjs';
+import {translationIssues} from './translation-quality.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(catalog);
 const byPage=new Map(catalog.map(g=>[g.edition+':'+g.page,g]));
@@ -61,6 +64,181 @@ function nativeReadingPartition(g,rows){
  }
  return equalRefs(owned,affected);
 }
+// Fo11 already has two independently placed BOM primary groups. This
+// supplemental reading does not participate in those groups or grant any
+// new paint. A printed raised degree is projected only for comparison:
+// retain all original native source bytes and the literal source display.
+async function exactFo11DegreeSupplement(g,s,current){
+ const q=g.supplementalNativeGroup,indices=[9,10,11,12,13];
+ if(g.edition!=='055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39'||g.page!==1||g.pageCount!==1||
+    g.nativeGroups===true||g.members.length!==2||g.primaryGroups?.length!==2||
+    !equalRefs(g.affected.map(r=>r.index),[17,18,19,20,21,22])||!q||
+    Reflect.ownKeys(q).length!==5||!['affected','sourceSHA','projectedSourceSHA','targetSHA','target'].every(k=>own(q,k))||
+    !dense(q.affected,5)||q.affected.some(r=>!r||Reflect.ownKeys(r).length!==2||!own(r,'index')||!own(r,'sourceSHA'))||!equalRefs(q.affected.map(r=>r.index),indices)||
+    q.sourceSHA!=='22623f38ad925d8f019cd76221c054e1f577ed335683721c3be3b1c3bb5a814b'||
+    q.projectedSourceSHA!=='c43df67eabec0d5a4a0ac78e8593fe7bb92cc4455988a65f5b67b52f1150cf1c'||
+    q.targetSHA!=='8cfb5ce7b339e04d83531b854769a2551215631c45c28cc13b23a489c079f592'||typeof q.target!=='string')return null;
+ const rawHashes=['446717374e71b6da6cdc825b291eea2ea8202b07a6c5471340c10b0f22c49399','4b8987597a2ee0f16a0765e80932afd5bf8bc5db0d7ebd408a5be80dda5798e6','6dae0b40514dada44b2557effa1189ac709b53b0b455a2a8ecd95fe65d27ed5f'];
+ const [base,raised,suffix]=s.rawRows.slice(42,45);
+ if(!base||!raised||!suffix||!base[0].endsWith('65')||raised[0]!=='o'||suffix[0]!=='C,'||
+    base[2][0]!==suffix[2][0]||raised[2][0]>=base[2][0]||raised[2][5]<=base[2][5]||suffix[2][5]!==base[2][5]||
+    Math.abs(base[2][4]+base[3]-raised[2][4])>=.2||Math.abs(raised[2][4]+raised[3]-suffix[2][4])>=.2)return null;
+ for(const [i,row] of [base,raised,suffix].entries())if(await shaText(JSON.stringify(row))!==rawHashes[i]||!current())return null;
+ const pieces=[];
+ for(const r of q.affected){
+  const row=s.nativeRows[r.index];
+  if(!row||Reflect.ownKeys(r).length!==2||!own(r,'index')||!own(r,'sourceSHA')||await shaText(row[0])!==r.sourceSHA||!current())return null;
+  pieces.push(row[0]);
+ }
+ if(!pieces[1].endsWith('65')||pieces[2]!=='o'||pieces[3]!=='C,')return null;
+ const source=pieces.join(' '),projected=[pieces[0],pieces[1]+'°'+pieces[3],pieces[4]].join(' ');
+ if(await shaText(source)!==q.sourceSHA||!current()||await shaText(projected)!==q.projectedSourceSHA||!current()||
+    await shaText(q.target)!==q.targetSHA||!current()||!printedNumericInvariant(projected,q.target).exact||
+    translationIssues(projected,q.target,true).length)return null;
+ return {reading:Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,retainTargetSHA:null,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false}),affected:q.affected};
+}
+// The RIT reference list prints the PAS 5500 model suffix /300 in the
+// last of six publication titles, not a physical measurement or compound
+// unit. Only this exact source/geometry and reviewed target can use the
+// role projection; preserve all original numeric spelling and order.
+const ritReferenceEdition='311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9';
+async function exactRitReferenceModelSuffix(g,s,current){
+ const r=g.members?.[0],p=g.primaryGroups?.[0];
+ if(g.referenceModelSuffix!==true||g.edition!==ritReferenceEdition||g.page!==1||g.pageCount!==11||g.nativeGroups===true||
+    g.members.length!==1||g.primaryGroups.length!==1||g.affected.length!==1||g.affected[0].index!==13||
+    !r||r.index!==13||p?.member!==0||p.rows?.length!==1||p.rows[0].index!==13||
+    r.sourceSHA!=='147cab704a7cc7f2e82b11f6d0210fcba7fd9abcb7b08df26957c17c0e475fa9'||
+    r.targetSHA!=='30073f94c0e75cfb50d28dbf0c482c7d61b45d75a3bc65f3385f69fb47f984be'||typeof r.target!=='string')return false;
+ const titleHashes=['af7fad15382b7f70202466ffa5ee7811e63617ba9db7d32accf591590915521b','873644478dd88c0f9e3b76e970d1e8afd906ebc908336a23b0d4768a4b36f40f','bad7a20f1bb32e182dd3ab94acc1a0d943414886f8bc4aaa9e215a0f394c90ed','f39156f48d053fa0a7c014d75d900adc2ceb8f6a04eff1ca50fb877254363f56','4024ad76f87746785b9a19fb0c14cf16c3f9ecb3d3a6ed70b50275590e9bb685','2d1a1740e1b878ccf8fe93e397b94078edcb1130a603bb52ef1eb0e2b7bc7ac2'];
+ const titles=s.rawRows.slice(46,52),source=s.nativeRows[13]?.[0],target=r.target;
+ if(titles.length!==6||typeof source!=='string'||titles.slice(0,5).some(t=>t[0].includes('/300'))||!titles[5][0].includes('/300')||
+    titles.some((t,i)=>i&&(t[2][4]!==titles[0][2][4]||t[2][5]>=titles[i-1][2][5]))||
+    titles.map(t=>t[0]).join(' ').replace(/\s+/g,' ').trim()!==source||
+    (source.match(/\/300/g)||[]).length!==1||(target.match(/\/300/g)||[]).length!==1||
+    (source.match(/PAS 5500/g)||[]).length!==4||(target.match(/PAS 5500/g)||[]).length!==4||
+    !equalRefs(printedNumericTokens(source),['5500','5500','5500','5500','300'])||
+    !equalRefs(printedNumericTokens(target),printedNumericTokens(source)))return false;
+ for(const [i,t] of titles.entries())if(await shaText(JSON.stringify(t))!==titleHashes[i]||!current())return false;
+ const sourceRole=source.replace('/300','MODEL-SUFFIX'),targetRole=target.replace('/300','MODEL-SUFFIX');
+ return await shaText(source)===r.sourceSHA&&current()&&await shaText(target)===r.targetSHA&&current()&&
+  await shaText(sourceRole)==='2a1b2d0c75837cabbe4e8ff044092f8d8035657d192ae4e75d4d528164a46b33'&&current()&&
+  await shaText(targetRole)==='1b2fd0e7f0fc1d87a91ca0e8b925856948051062406bdca63ae1fa37ac42a36b'&&current()&&
+  printedNumericInvariant(sourceRole,targetRole).exact&&!translationIssues(source,target,true).length;
+}
+// Exact two raised-degree source readings in the RIT TEOS edition. The
+// glyph remains the original source letter in the displayed reading; only
+// the numeric comparison sees the independently proved raised °C role.
+const teosDegreeEdition='5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7';
+const teosDegreeSpecs=freeze({
+ 2:{indices:[7,8,9],temperature:'390',rawStart:21,rawHashes:['df3d12c3f1610f92bac1c359d5b79d38cdebdedcbb25996a251a65d9e70f676d','5fdecb9c433a1b64e2df3bf2e2f86b8b16d9c3c2936872422b52b8b3514e155d','8198f228a4b84ab84ba4869b1f73f00c9452a9e3d84dc3f9919125faedfd8cb1'],sourceSHA:'e80cb169631ad815f19898bce54dcee39c46a4dd334ef503032b63597e96cbc9',targetSHA:'548d4f60647554dc09930e92d96dd4c8bf7e15c3d1194d3841fa40ecbd7c70c1',projectedSourceSHA:'77409d63ff2b1f4e7743157bd0d1fad4b9c7de7f5a0ba8c221a1f810675b865e'},
+ 5:{indices:[14,15,16,17],temperature:'38',rawStart:68,rawHashes:['cdc0cb663ac6a605de82e16ac3aa93c8ae5803a73f82676dbfcecb935ad7f411','6df11566e9ccd8018845683cb126ed3823c7c5d2226c6ed7fec27a8f1b7441e9','33a8a9d41551ef39cd36f0d7e86e9da6fee00419baafae2fd94b75dd438750c7'],sourceSHA:'af515f0b4db8d1e906a13cdb1ab895135f4cccf42c2433d1f061c4cec3b24e8d',targetSHA:'6e3dded45458c89b5f4275d810931547ff2c5424600ed25ef7cd6a2121cda547',projectedSourceSHA:'5d8b5147d14db415083978cfd2a8dc04a3d98c6fe8ad7265e7b2107b27f0b99f'}
+});
+async function exactTeosRaisedDegreeGroup(g,s,current){
+ const e=teosDegreeSpecs[g.page],m=g.members?.[0];
+ if(g.raisedDegreeNativeGroup!==true||g.edition!==teosDegreeEdition||g.pageCount!==8||!e||g.nativeGroups!==true||Object.hasOwn(g,'primaryGroups')||
+    g.members.length!==1||!m||!equalRefs(m.nativeIndices??[],e.indices)||!equalRefs(g.affected.map(r=>r.index),e.indices)||
+    m.sourceSHA!==e.sourceSHA||m.targetSHA!==e.targetSHA||typeof m.target!=='string')return false;
+ const raw=s.rawRows.slice(e.rawStart,e.rawStart+3),[base,raised,suffix]=raw;
+ if(raw.length!==3||!base[0].endsWith(e.temperature)||raised[0]!=='o'||!suffix[0].startsWith('C.')||
+    raised[2][0]>=base[2][0]||raised[2][5]<=base[2][5]||Math.abs(suffix[2][5]-base[2][5])>=.001||
+    Math.abs(base[2][4]+base[3]-raised[2][4])>=.2||Math.abs(raised[2][4]+raised[3]-suffix[2][4])>=.2)return false;
+ for(const [i,r] of raw.entries())if(await shaText(JSON.stringify(r))!==e.rawHashes[i]||!current())return false;
+ const pieces=e.indices.map(i=>s.nativeRows[i]?.[0]);
+ if(pieces.some(x=>typeof x!=='string')||!pieces[0].endsWith(e.temperature)||pieces[1]!=='o'||!pieces[2].startsWith('C.'))return false;
+ const source=pieces.join(' '),projected=[pieces[0]+'°'+pieces[2],...pieces.slice(3)].join(' ');
+ return await shaText(source)===e.sourceSHA&&current()&&await shaText(projected)===e.projectedSourceSHA&&current()&&
+  await shaText(m.target)===e.targetSHA&&current()&&printedNumericInvariant(projected,m.target).exact&&!translationIssues(projected,m.target,true).length;
+}
+// Repeated exact Fo14 final-wipe conditions. Four pages already carry
+// original primary caption readings. Their original identities and primary
+// membership are never changed; append only a disjoint complete source
+// reading after validating the existing primary group normally.
+const fo14FinalWipeEdition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7';
+const fo14FinalWipeSpecs=freeze({
+ 4:{indices:[12],sourceSHA:'cc7a6b987ffa3f5789da144e7661b6ba03e615697ebb96ad1f70a6d9590f81b6',targetSHA:'16ecd9771e13f67fe5870a841d48f001799782e30e0df1083dc971fd769881f0'},
+ 5:{indices:[6,7],primary:12,sourceSHA:'fde5ff875d29df5aa27532de9b9f587aeda07fb3e5b913a7e1236640a5fe4614',targetSHA:'4668b9b24b45f96e926a57649878fd7516a167e3e3242e5341b5790c16e2ccce'},
+ 6:{indices:[6],primary:10,sourceSHA:'cb8026669cdc17a6051e868de504d1deb23df5e25785bb0a12a868412a60be80',targetSHA:'aff10e31b9f98c3cc14cd8d62a60bf42d48040a8d7f7473b0d02d3da089d0e72'},
+ 7:{indices:[6,7],primary:10,sourceSHA:'2c77c3ad6bfa0f9247a4e092dbccc4a5ae67e1fec1c8efda1c679fbb64b46fa6',targetSHA:'b78daeb61671e1d03537f3763de24b6098a6b2e499f657d0ba29bc1a878a9d88'},
+ 8:{indices:[7,8],primary:18,sourceSHA:'1f24508bdd271ec214310d11a2795b0ce369f40b91422cca911898b903dd5688',targetSHA:'0ca123d6751650a6319b1f6021d974b4418405f7cb6fd000c200430eb7150b8f'}
+});
+async function exactFo14FinalWipe(g,s,current){
+ const e=fo14FinalWipeSpecs[g.page],standalone=g.page===4,q=standalone?g.members?.[0]:g.finalWipeSupplement,affected=standalone?g.affected:q?.affected;
+ if(g.edition!==fo14FinalWipeEdition||!e||!q||!dense(affected,e.indices.length)||affected.length!==e.indices.length||
+    affected.some(r=>!r||Reflect.ownKeys(r).length!==2||!own(r,'index')||!own(r,'sourceSHA'))||!equalRefs(affected.map(r=>r.index),e.indices)||
+    q.sourceSHA!==e.sourceSHA||q.targetSHA!==e.targetSHA||typeof q.target!=='string')return null;
+ if(standalone?(g.finalWipeReview!==true||g.nativeGroups!==true||Object.hasOwn(g,'primaryGroups')||g.members.length!==1||q.index!==12):
+    (g.nativeGroups===true||Object.hasOwn(g,'finalWipeReview')||g.members.length!==1||g.primaryGroups?.length!==1||g.affected.length!==1||g.affected[0].index!==e.primary||g.primaryGroups[0].member!==0||g.primaryGroups[0].rows?.length!==1||g.primaryGroups[0].rows[0].index!==e.primary||
+     Reflect.ownKeys(q).length!==4||!['affected','sourceSHA','targetSHA','target'].every(k=>own(q,k))))return null;
+ const pieces=[];
+ for(const r of affected){const row=s.nativeRows[r.index];if(!row||await shaText(row[0])!==r.sourceSHA||!current())return null;pieces.push(row[0]);}
+ const source=pieces.join(' ');
+ if(await shaText(source)!==e.sourceSHA||!current()||await shaText(q.target)!==e.targetSHA||!current()||
+    !source.includes('HT5790S-EHS MiraSAT™ MiraWIPE®')||!q.target.includes('HT5790S-EHS MiraSAT™ MiraWIPE®')||
+    !source.includes('no visible residue')||!q.target.includes('直到擦拭布上沒有可見殘留物')||
+    !printedNumericInvariant(source,q.target).exact||translationIssues(source,q.target,true).length)return null;
+ return {reading:Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,retainTargetSHA:null,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false}),affected};
+}
+// This supplemental complete procedure is independent of the two exact
+// original BOM primary groups. It never changes their member numbering.
+async function exactFo11WipeSupplement(g,s,current){
+ const q=g.fo11WipeSupplement,i=15;
+ if(g.edition!=='055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39'||g.page!==1||
+    !q||Reflect.ownKeys(q).length!==4||!['affected','sourceSHA','targetSHA','target'].every(k=>own(q,k))||
+    q.sourceSHA!=='ad9e3fbf6daa2bef40f477c544678cda19411b52dd55ff601231d0dfff5049c1'||
+    q.targetSHA!=='b2df8c49a4eb128605113f7ab0037b5bbe5df458482d89c3c32b53cf030dd4af'||
+    !dense(q.affected,1)||q.affected.length!==1||!q.affected[0]||Reflect.ownKeys(q.affected[0]).length!==2||!own(q.affected[0],'index')||!own(q.affected[0],'sourceSHA')||q.affected[0].index!==i||q.affected[0].sourceSHA!==q.sourceSHA||
+    g.affected.some(r=>r.index===i)||g.primaryGroups?.length!==2||!s.nativeRows[i]||
+    await shaText(s.nativeRows[i][0])!==q.sourceSHA||!current()||typeof q.target!=='string'||
+    await shaText(q.target)!==q.targetSHA||!current()||!printedNumericInvariant(s.nativeRows[i][0],q.target).exact||translationIssues(s.nativeRows[i][0],q.target,true).length)return null;
+ return {reading:Object.freeze({source:s.nativeRows[i][0],sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,retainTargetSHA:null,index:i,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false}),affected:q.affected};
+}
+// This exact AMAT page already has two legacy source-only readings,
+// including one intentionally retained outside its affected list. Do not
+// rewrite that legacy membership or turn any row into a primary reading.
+const amatScrubPins=freeze([[5,"64b8f1892802075d38d1aa3af25eb324d5cb882ae67aa7cd2d666bc55f0664b6","ead66bd5011939ae6294036dd7f900f5d8d0d84b3d36be90609de74e578fde45"],[7,"6545d82c68a391ff0123fd4b6c13bf010c451f7b31271294cf5979a50c9c34fb","30274b3a51dd73debf79e2a89c057d08815a2839484af793e6917d8d28be0d5a"],[13,"d38db904ab97b77da311ce2559cbe3bb392f614f659fcc7736ce1a06825db1af","55edff18de39717071dea53092865f4ba06d826556c39933102dafcb28d7e34e"]]);
+async function exactAmatScrubSupplement(g,s,current){
+ const q=g.amatScrubSupplement;
+ if(g.edition!=='c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3'||g.page!==3||
+    !q||Reflect.ownKeys(q).length!==2||!own(q,'affected')||!own(q,'members')||g.primaryGroups||g.nativeGroups||
+    g.members.length!==2||!equalRefs(g.members.map(m=>m.index),[16,17])||!equalRefs(g.affected.map(r=>r.index),[17])||
+    !nativeReadingPartition({nativeGroups:true,affected:q.affected,members:q.members},s.nativeRows)||
+    q.members.length!==amatScrubPins.length||q.affected.length!==amatScrubPins.length)return null;
+ const readings=[];
+ for(const [k,[i,sourceSHA,targetSHA]] of amatScrubPins.entries()){
+  const m=q.members[k],r=q.affected[k],source=s.nativeRows[i]?.[0];
+  if(!m||Reflect.ownKeys(m).length!==4||!['index','sourceSHA','targetSHA','target'].every(key=>own(m,key))||
+     !r||Reflect.ownKeys(r).length!==2||!own(r,'index')||!own(r,'sourceSHA')||
+     m.index!==i||r.index!==i||m.sourceSHA!==sourceSHA||r.sourceSHA!==sourceSHA||m.targetSHA!==targetSHA||
+     typeof source!=='string'||typeof m.target!=='string'||await shaText(source)!==sourceSHA||!current()||
+     await shaText(m.target)!==targetSHA||!current()||!printedNumericInvariant(source,m.target).exact||translationIssues(source,m.target,true).length)return null;
+  readings.push(Object.freeze({source,sourceSHA,target:m.target,targetSHA,retainTargetSHA:null,index:i,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false}));
+ }
+ return {readings,affected:q.affected};
+}
+// This exact complete Fo11 problem description includes already readable
+// and unbound continuation rows. It is supplementary only: the original
+// two primary groups and both existing supplementary recipes stay intact.
+async function exactFo11NitrideSupplement(g,s,current){
+ const q=g.fo11NitrideSupplement,indices=[3,4,5,6],hashes=["78b2f5b2e6abfce27e36a06d87c5f30e3dbefe8c8afc48292a69286bcbfbfea6","b7ebda040ee04fc9ff43f8ad1ab009f15d51ced431ab3fe51009da61e9bd8953","2ee50783d2d2e8b7026d302daba94932c9c9ccffc156bfd7e544720932969cff","8dbdafd07dce954af312f07fede95cf54d7b45eeb414ee7ad1a71a20151bc569"];
+ if(g.edition!=='055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39'||g.page!==1||
+    !q||Reflect.ownKeys(q).length!==5||!['affected','nativeIndices','sourceSHA','targetSHA','target'].every(k=>own(q,k))||
+    q.sourceSHA!=='1cec0fdf35d3eae586901cb372574c42481113eeaff7f13d277213e994e232a4'||q.targetSHA!=='c252e1e3d92f8a98c43df446cbcf1699f88436b7da225615508275a2456cde47'||
+    !dense(q.nativeIndices,4)||!equalRefs(q.nativeIndices,indices)||!dense(q.affected,4)||q.affected.length!==4||
+    !equalRefs(g.affected.map(r=>r.index),[17,18,19,20,21,22])||g.primaryGroups?.length!==2||
+    g.affected.some(r=>indices.includes(r.index)))return null;
+ // The other two optional recipes independently pin indices 9–13 and 15.
+ // Do not inspect a malformed sibling recipe: it must not revoke this one.
+ const parts=[];
+ for(const [k,i] of indices.entries()){
+  const r=q.affected[k],row=s.nativeRows[i];if(!r||Reflect.ownKeys(r).length!==2||!own(r,'index')||!own(r,'sourceSHA')||
+   r.index!==i||r.sourceSHA!==hashes[k]||!row||await shaText(row[0])!==hashes[k]||!current())return null;
+  parts.push(row[0]);
+ }
+ const source=parts.join(' ');
+ if(await shaText(source)!==q.sourceSHA||!current()||typeof q.target!=='string'||await shaText(q.target)!==q.targetSHA||!current()||
+    !printedNumericInvariant(source,q.target).exact||translationIssues(source,q.target,true).length)return null;
+ return {reading:Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,retainTargetSHA:null,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false}),affected:q.affected};
+}
 const tokens=new WeakMap(),proofs=new WeakMap();
 export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section,sections=null}={}){
  try{
@@ -71,6 +249,9 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
   const current=()=>live(s)&&sameBytes();
   if(await digest(bytes)!==g.edition||!current()||await shaText(s.rawShape)!==g.rawSHA||!current()||await shaText(s.nativeShape)!==g.nativeSHA||!current())return null;
   for(const r of g.affected)if(!s.nativeRows[r.index]||await shaText(s.nativeRows[r.index][0])!==r.sourceSHA||!current())return null;
+  if((Object.hasOwn(g,'referenceModelSuffix')||g.edition===ritReferenceEdition&&g.page===1)&&!await exactRitReferenceModelSuffix(g,s,current))return null;
+  if((Object.hasOwn(g,'raisedDegreeNativeGroup')||g.edition===teosDegreeEdition&&Object.hasOwn(teosDegreeSpecs,g.page))&&!await exactTeosRaisedDegreeGroup(g,s,current))return null;
+  if((Object.hasOwn(g,'finalWipeReview')||g.edition===fo14FinalWipeEdition&&g.page===4)&&!await exactFo14FinalWipe(g,s,current))return null;
   const readings=[];
   for(const m of g.members){
    let text;
@@ -109,12 +290,45 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
      seen.add(r.index);pieces.push(r.target);sources.push(row[0]);
     }
     if(sources.join(' ').replace(/\s+/g,' ').trim()!==readings[i].source.replace(/\s+/g,' ').trim()||pieces.reduce((v,t,k)=>v+(k?group.joiners[k-1]:'')+t,'')!==readings[i].target)return null;
-    primaryGroups.push(Object.freeze({member:i,group:'public-primary-'+g.edition+':'+g.page+':'+i,rows:group.rows}));
+    primaryGroups.push(Object.freeze({member:i,group:'public-primary-'+g.edition+':'+g.page+':'+i,rows:group.rows,...(['reticle-unload-ui-pair-v1','reticle-unload-ui-whole-v1'].includes(g.semanticRole)?{nativeOnly:true}:{})}));
    }
    if(seen.size!==g.affected.length)return null;
   }
+  if(Object.hasOwn(g,'semanticRole')){
+   if(g.primaryGroups?.length!==1)return null;
+   const group=g.primaryGroups[0],lines=s.nativeRows.map(row=>row[0]),index=group.rows[0].index;
+   if(g.semanticRole==='reticle-unload-ui-pair-v1'){
+    const expected=readReticleUnloadUiPair(lines,index);
+    if(group.rows.length!==2||!expected||expected.some((target,i)=>target!==group.rows[i].target))return null;
+   }else if(g.semanticRole==='reticle-unload-ui-whole-v1'){
+    if(group.rows.length!==1||readReticleUnloadUiWhole(lines,index)!==group.rows[0].target)return null;
+   }else return null;
+  }
+  // Decode an optional independently reviewed supplemental clause only
+  // after the original primary groups have passed their unchanged validator.
+  // A bad supplemental recipe is withheld without granting or rewriting a
+  // primary group. Any actual source drift still invalidates the full token.
+  let supplemental=null;
+  if(Object.hasOwn(g,'supplementalNativeGroup'))try{supplemental=await exactFo11DegreeSupplement(g,s,current);}catch{/* Withhold only the supplemental recipe. */}
+  // Existing primary captions remain independently valid if the optional
+  // supplemental recipe is malformed. Original page/source drift still
+  // invalidates the entire proof exactly as before.
+  let finalWipe=null;
+  if(Object.hasOwn(g,'finalWipeSupplement'))try{finalWipe=await exactFo14FinalWipe(g,s,current);}catch{/* Withhold only the supplement. */}
+  let wipe=null;
+  if(Object.hasOwn(g,'fo11WipeSupplement'))try{wipe=await exactFo11WipeSupplement(g,s,current);}catch{/* Withhold only this supplement. */}
+  let amatScrub=null;
+  if(Object.hasOwn(g,'amatScrubSupplement'))try{amatScrub=await exactAmatScrubSupplement(g,s,current);}catch{/* Withhold only the supplemental recipe. */}
+  let nitride=null;
+  if(Object.hasOwn(g,'fo11NitrideSupplement'))try{nitride=await exactFo11NitrideSupplement(g,s,current);}catch{/* Withhold only the supplemental recipe. */}
   if(!current())return null;
-  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),readings:Object.freeze(readings),affected:g.affected.length,affectedRows:Object.freeze(g.affected.map(r=>Object.freeze({...r})))});return token;
+  const affected=[...g.affected];
+  if(supplemental){readings.push(supplemental.reading);affected.push(...supplemental.affected);}
+  if(finalWipe){readings.push(finalWipe.reading);affected.push(...finalWipe.affected);}
+  if(wipe){readings.push(wipe.reading);affected.push(...wipe.affected);}
+  if(amatScrub){readings.push(...amatScrub.readings);affected.push(...amatScrub.affected);}
+  if(nitride){readings.push(nitride.reading);affected.push(...nitride.affected);}
+  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),readings:Object.freeze(readings),affected:affected.length,affectedRows:Object.freeze(affected.map(r=>Object.freeze({...r})))});return token;
  }catch{return null;}
 }
 export function readPublicReconstructedBodyReading(token){

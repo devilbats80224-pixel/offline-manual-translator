@@ -1,8 +1,10 @@
+import {fo13NativeScopes,fo13LineHashes,fo13OperatorGroups} from './public-fo13-native-binding.mjs';
+export {fo13NativeScopes};
 // Preparatory, default-off adapter. An omission receipt is not a final save:
 // no bytes may be shown or saved until Chinese paint, native text, and
 // independent original/outside-region visual comparisons are all proved.
 import {PDFArray,PDFDocument,PDFName} from 'pdf-lib';
-import {readNativePageResourceWitness,sameTelResourceClosure} from './pdf-native-resource-witness.mjs';
+import {readNativePageResourceWitness,sameTelResourceClosure,sameFo13ResourceClosure,fo13NativeEdition} from './pdf-native-resource-witness.mjs';
 import {quotedShowOps,tokenize} from './pdf-native-row-span-pilot.mjs';
 import {admitsExactDualBomBudget,exactDualBomSelection} from './reconstructed-bom-omission-budget.mjs';
 const N=PDFName.of;
@@ -154,21 +156,23 @@ async function stage(source,p,expected,edits,scopedOriginalSha){
  const staged=await doc.save({useObjectStreams:false});
  if(witness.exactTelResourceClosure&&
    !await sameTelResourceClosure(await PDFDocument.load(staged,{updateMetadata:false,throwOnInvalidObject:true}),p))return null;
+ if(witness.exactFo13ResourceClosure&&
+   !await sameFo13ResourceClosure(await PDFDocument.load(staged,{updateMetadata:false,throwOnInvalidObject:true}),p))return null;
  return {bytes:staged,changedStreams:changed.size};
 }
 // The exceptional source scope is leased to the same six caller-owned
 // target objects and coordinate arrays for the whole asynchronous proof.
 // Own data reads avoid invoking accessors. Selection and the returned
 // binding use only detached immutable values, never live target geometry.
-function exactTelTargetFence(input){
+function exactTargetFence(input,count){
  const data=(object,key)=>{
   const d=object&&Object.getOwnPropertyDescriptor(object,key);
   return d&&Object.hasOwn(d,'value')?d.value:undefined;
  };
  try{
-  if(!Array.isArray(input)||input.length!==6)return null;
+  if(!Array.isArray(input)||input.length!==count)return null;
   const slots=[],snapshot=[],rows=new Set(),scopes=new Set();
-  for(let i=0;i<6;i++){
+  for(let i=0;i<count;i++){
    const row=data(input,i),scope=data(row,'scope'),original=data(row,'original');
    if(!row||typeof row!=='object'||rows.has(row)||!Array.isArray(scope)||scope.length!==4||scopes.has(scope)||typeof original!=='string')return null;
    const coords=Array.from({length:4},(_,j)=>data(scope,j));
@@ -177,12 +181,18 @@ function exactTelTargetFence(input){
    rows.add(row);scopes.add(scope);slots.push({row,scope,original,coords:detached});snapshot.push(Object.freeze({original,scope:detached}));
   }
   const current=()=>{
-   try{return input.length===6&&slots.every(({row,scope,original,coords},i)=>data(input,i)===row&&data(row,'scope')===scope&&
+   try{return input.length===count&&slots.every(({row,scope,original,coords},i)=>data(input,i)===row&&data(row,'scope')===scope&&
     data(row,'original')===original&&scope.length===4&&coords.every((n,j)=>Object.is(data(scope,j),n)));}
    catch{return false;}
   };
   return {snapshot:Object.freeze(snapshot),current};
  }catch{return null;}
+}
+// Exact rendered nonblank glyph bounds derived from the two native raw
+// lines (outward only to .001pt); the adjacent marked paragraph prefix and
+// all standalone space operations are excluded from selection.
+export function exactFo13OperatorGroups(groups){
+ return same(groups,fo13OperatorGroups);
 }
 export function exactTelOperatorGroups(groups){
  return Array.isArray(groups)&&groups.length===6&&same(groups.slice().sort((a,b)=>a?.[0]-b?.[0]),[[391],[393,394,396],[398],[400],[402],[404,405,407]]);
@@ -196,8 +206,9 @@ export async function prepareDisplayBoundPageOmission({displayRotation,...args}=
 }
 export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,onStage}={}){
  const exactOversize=source instanceof Uint8Array&&source.length===14783623&&sourceSha==='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'&&pageNumber===1&&displayRotation===0&&Array.isArray(targets)&&targets.length===6;
- const fence=exactOversize?exactTelTargetFence(targets):null;
- if(exactOversize&&!fence)return null;
+ const exactFo13=sourceSha===fo13NativeEdition&&pageNumber===5&&displayRotation===0;
+ const fence=exactOversize?exactTargetFence(targets,6):exactFo13?exactTargetFence(targets,2):null;
+ if((exactOversize||exactFo13)&&!fence)return null;
  if(fence)targets=fence.snapshot;
  if(!(source instanceof Uint8Array)||source.length>8*1024*1024&&!exactOversize||!Array.isArray(targets)||!targets.length||targets.length>(displayRotation===undefined?4:192)||
    targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||t.original.length>300||normal(t.original).length<2)||
@@ -210,9 +221,12 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   note('source-seal');
   const sealed=new Uint8Array(source),sealedSha=await hash(sealed);check();
   if(sourceSha&&sealedSha!==sourceSha)return null;
+  if(exactFo13){
+   for(let i=0;i<2;i++){if(!same(targets[i].scope,fo13NativeScopes[i])||await hash(new TextEncoder().encode(targets[i].original))!==fo13LineHashes[i])return fail('source-resource-scope');check();}
+  }
   const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});check();
   const scopedOriginalSha=displayRotation===0?sealedSha:undefined;
-  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha});check();if(!witness||exactOversize&&!witness.exactTelResourceClosure)return fail('source-resource');
+  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha});check();if(!witness||exactOversize&&!witness.exactTelResourceClosure||exactFo13!==Boolean(witness.exactFo13ResourceClosure))return fail('source-resource');
   // PDF.js CanvasGraphics.setFont uses the pinned identity matrix only
   // when a font omits its matrix. For contextual rows only, a single exact
   // standard Helvetica raw Type1 reference (all aliases same ref) may
@@ -270,6 +284,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   // All existing source-scope, slot-probe, native readback and independent
   // downstream pixel proof requirements remain in force.
   if(witness.exactTelResourceClosure&&!exactTelOperatorGroups(operatorGroups))return fail('source-resource-scope');
+  if(witness.exactFo13ResourceClosure&&!exactFo13OperatorGroups(operatorGroups))return fail('source-resource-scope');
   selected.sort((a,b)=>a-b);
   if(enlarged&&!exactDualBomSelection({selected,operatorIndices:selected.map(i=>before.out[i].i),renderedCount:before.out.length}))return fail('bounded-bom-atom-selection');
   ranges.sort((a,b)=>a[0]-b[0]);

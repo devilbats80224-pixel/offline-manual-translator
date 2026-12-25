@@ -7,7 +7,7 @@ import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 import {canonicalMiraWipeReading} from '../src/approved-domain-relations.mjs';
 const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const nativeLayout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
-export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalog){
+export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalog,{supplementalExpected=[]}={}){
  const rows=catalog.primaryGroups.flatMap(g=>g.rows),expected=rows.map(r=>r.target);
  assert.equal(sealPublicReconstructedBodyDocument(rawToken,doc.sections),true);
  const original=doc.publicReconstructedBodyReadingAt;
@@ -65,7 +65,9 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   const a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a);
   const supplemental=new Function(...Object.keys(ctx),app.slice(a,b)+'return reconstructedBodySection;')(...Object.values(ctx));
   const job={doc,sections:[finalBody]};
-  assert.equal(await supplemental(job,finalBody),null);
+  const completeSupplement=await supplemental(job,finalBody);
+  if(supplementalExpected.length){assert.ok(completeSupplement?.current());assert.deepEqual(completeSupplement.section.result,supplementalExpected);}
+  else assert.equal(completeSupplement,null);
   clearPublicPrimaryBodyReading(pending[0].u);
   const same=catalog.primaryGroups[0].rows.map(r=>section.units[r.index]),disjoint=pending.filter(x=>!same.includes(x.u));
   assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));
@@ -78,11 +80,13 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   assert.equal(commitPublicPrimaryBodyReadings(token,pending),true);
   // Execute the real layout unit.put wrapper, including a null put on one
   // member. The group is invalidated even when no target was written.
-  const wrapStart=nativeLayout.indexOf('for(const unit of section.units){const put=unit.put.bind(unit);unit.put=v=>{clearReviewedContextualNative(unit);clearPublicPrimaryBodyReading(unit);put(v);};}');
+  const wrapStart=nativeLayout.indexOf('for(const unit of section.units){const put=unit.put.bind(unit);unit.put=v=>{if(klaBoldRevisions.has(unit))klaBoldRevisions.set(unit,klaBoldRevisions.get(unit)+1);if(fo13Revisions.has(unit))fo13Revisions.set(unit,fo13Revisions.get(unit)+1);clearReviewedContextualNative(unit);clearPublicPrimaryBodyReading(unit);put(v);};}');
   assert.ok(wrapStart>0);const wrapEnd=nativeLayout.indexOf('\n',wrapStart);
-  new Function('section','clearReviewedContextualNative','clearPublicPrimaryBodyReading',nativeLayout.slice(wrapStart,wrapEnd))({units:[companion]},()=>{},clearPublicPrimaryBodyReading);
-  companion.put(null);assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
-  assert.equal((await supplemental(job,finalBody))?.section.result.length,1);
+  const boldRevision=new WeakMap([[companion,0]]),fo13Revision=new WeakMap([[companion,0]]);
+  new Function('section','klaBoldRevisions','fo13Revisions','clearReviewedContextualNative','clearPublicPrimaryBodyReading',nativeLayout.slice(wrapStart,wrapEnd))({units:[companion]},boldRevision,fo13Revision,()=>{},clearPublicPrimaryBodyReading);
+  companion.put(null);assert.equal(boldRevision.get(companion),1);assert.equal(fo13Revision.get(companion),1);assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
+  const incompleteSupplement=await supplemental(job,finalBody);assert.equal(incompleteSupplement?.section.result.length,1+supplementalExpected.length);
+  if(supplementalExpected.length)assert.deepEqual(incompleteSupplement.section.result.slice(-supplementalExpected.length),supplementalExpected);
   // Changed live scope after preparation rejects all pending members before
   // the respective actual application loops; no stale translated native tr.
   blocked=pending[0].u;

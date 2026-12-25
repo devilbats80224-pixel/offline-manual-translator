@@ -1,9 +1,12 @@
+import {readReticleUnloadUiPair,readReticleUnloadUiWhole} from '../src/publisher-equipment-ui-relations.mjs';
+import {printedNumericInvariant,printedNumericTokens} from '../src/printed-literal-policy.mjs';
+import {translationIssues} from '../src/translation-quality.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 test('only exact source-only group metadata, no full source text, no authority or inferred painting',async()=>{
- assert.equal(publicReconstructedBodyPages.length,43);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),109);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),77);
+ assert.equal(publicReconstructedBodyPages.length,100);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),206);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),154);
  for(const g of catalog){assert.ok(Object.isFrozen(g));assert.match(g.rawSHA,/^[a-f0-9]{64}$/);assert.match(g.nativeSHA,/^[a-f0-9]{64}$/);
   for(const x of g.members){assert.equal(Object.hasOwn(x,'source'),false);assert.match(x.sourceSHA,/^[a-f0-9]{64}$/);if(x.slices)assert.ok(x.slices.every(([i,k,n])=>x.indices.includes(i)&&k>=0&&n>0));}
  }
@@ -154,8 +157,8 @@ test('explicit grouped source-only partitions bind disjoint complete native clau
   members:[{nativeIndices:[0,1],sourceSHA:H(labels.slice(0,2).join(' ')),targetSHA:H(targetA),target:targetA},
   {index:2,sourceSHA:hashes[2],targetSHA:null,retainTargetSHA:H('既有閱讀')},
   {nativeIndices:[3,4],sourceSHA:H(labels.slice(3,5).join(' ')),targetSHA:H(targetB),target:targetB}]};
- const code=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import catalog .*;$/mu,'').replace(/export /gu,'');
- const api=entry=>new Function('catalog',code+';return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups};')([entry]);
+ const code=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const api=entry=>new Function('catalog','readReticleUnloadUiPair','readReticleUnloadUiWhole','printedNumericInvariant','printedNumericTokens','translationIssues',code+';return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups};')([entry],readReticleUnloadUiPair,readReticleUnloadUiWhole,printedNumericInvariant,printedNumericTokens,translationIssues);
  const args={source,edition,pageCount:1,raw,section,sections:[section]};
  const live=api(structuredClone(g)),token=await live.preparePublicReconstructedBodyReading(args),proof=live.readPublicReconstructedBodyReading(token);
  assert.ok(proof);assert.equal(proof.readings.length,3);assert.equal(proof.affected,4);assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
@@ -182,4 +185,75 @@ test('Cornell exact previously held groups preserve source-only role and all-or-
   assert.deepEqual(g.affected,p.members.flatMap(m=>m.rows.map(({index,sourceSHA})=>({index,sourceSHA}))));
  }
  assert.equal(entries.some(g=>g.page===2||g.page===3||g.page===8),false);
+});
+
+test('Fo32 two consecutive native source members stay one supplemental condition reading',()=>{
+ const g=catalog.find(x=>x.edition==='3b4c5d049ec50a503afe9a433796409d278b45cea4843f46334073a5c8fe1db4'&&x.page===5);
+ assert.ok(g.nativeGroups&&!Object.hasOwn(g,'primaryGroups'));assert.deepEqual(g.affected.map(x=>x.index),[7,8]);assert.equal(g.members.length,1);
+ assert.deepEqual(g.members[0].nativeIndices,[7,8]);assert.equal(g.members[0].sourceSHA,'7c3cb7b0b3b4feec0574489ab404c8a564b2f9d4aca7ad1e5b4aaf6b626f4078');
+ assert.equal(g.members[0].targetSHA,'c5b806cab3c802c9d1e3719d30bb8c7a7a2198eb745c1258f016d2b7754e6a7c');
+ assert.equal(createHash('sha256').update(g.members[0].target).digest('hex'),g.members[0].targetSHA);assert.match(g.members[0].target,/直到.*不再/u);
+});
+
+test('Fo11 source-specific degree supplement keeps the original two primary BOM groups intact',()=>{
+ const g=catalog.find(r=>r.edition.startsWith('055856c9')&&r.page===1),q=g.supplementalNativeGroup;
+ assert.deepEqual(g.affected.map(r=>r.index),[17,18,19,20,21,22]);assert.equal(g.members.length,2);assert.equal(g.primaryGroups.length,2);
+ assert.deepEqual(g.primaryGroups.map(r=>r.member),[0,1]);assert.deepEqual(q.affected.map(r=>r.index),[9,10,11,12,13]);
+ assert.equal(q.sourceSHA,'22623f38ad925d8f019cd76221c054e1f577ed335683721c3be3b1c3bb5a814b');assert.equal(q.projectedSourceSHA,'c43df67eabec0d5a4a0ac78e8593fe7bb92cc4455988a65f5b67b52f1150cf1c');
+ assert.equal(q.targetSHA,'8cfb5ce7b339e04d83531b854769a2551215631c45c28cc13b23a489c079f592');assert.equal(createHash('sha256').update(q.target).digest('hex'),q.targetSHA);
+ assert.equal(catalog.filter(x=>Object.hasOwn(x,'supplementalNativeGroup')).length,1);
+});
+
+test('RIT reference model suffix exact source-role primary reading retains all printed models and one /300 title',()=>{
+ const g=catalog.find(r=>r.edition==='311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9'&&r.page===1);
+ assert.equal(g.referenceModelSuffix,true);assert.equal(catalog.filter(r=>Object.hasOwn(r,'referenceModelSuffix')).length,1);assert.deepEqual(g.affected.map(r=>r.index),[13]);assert.equal(g.members.length,1);assert.equal(g.primaryGroups.length,1);
+ const m=g.members[0];assert.equal(m.sourceSHA,'147cab704a7cc7f2e82b11f6d0210fcba7fd9abcb7b08df26957c17c0e475fa9');assert.equal(m.targetSHA,'30073f94c0e75cfb50d28dbf0c482c7d61b45d75a3bc65f3385f69fb47f984be');assert.equal(createHash('sha256').update(m.target).digest('hex'),m.targetSHA);
+ assert.deepEqual(printedNumericTokens(m.target),['5500','5500','5500','5500','300']);assert.equal((m.target.match(/\/300/g)||[]).length,1);assert.deepEqual(g.primaryGroups[0].rows,[{...m,literal:false}]);
+});
+
+test('KLA Utah reference table label keeps exact source row and printed table/page sequence in corrected recipe reading',()=>{
+ const g=catalog.find(x=>x.edition==='f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793'&&x.page===2);
+ assert.deepEqual(g.affected.map(x=>x.index),[17]);assert.equal(g.members.length,1);assert.equal(g.primaryGroups.length,1);
+ const m=g.members[0];assert.equal(m.sourceSHA,'3ed107b18b393df6d4626041166932263dbd61b0fbac209f9874e9acb856ef11');assert.equal(m.targetSHA,'14fd1cd40cfd69fdc4b7f918695132204e9606a5aebc721a83eec5b316457fe2');assert.equal(createHash('sha256').update(m.target).digest('hex'),m.targetSHA);
+ assert.deepEqual(m.target.match(/\d+/g),['1','7']);assert.match(m.target,/預設配方參數/u);assert.deepEqual(g.primaryGroups[0].rows,[{...m,literal:false}]);
+});
+
+test('four exact complete groups retain all adjacent native members, two raised roles only in original TEOS edition',()=>{
+ const specs=[['f0d40bf2',1,[18,19],'a232c55d'],['91eb5db3',6,[14,15,16],'674c0ecf'],['5b3e3c74',2,[7,8,9],'548d4f60'],['5b3e3c74',5,[14,15,16,17],'6e3dded4']];
+ for(const [ed,page,indices,sha] of specs){const g=catalog.find(x=>x.edition.startsWith(ed)&&x.page===page);assert.equal(g.nativeGroups,true);assert.equal(Object.hasOwn(g,'primaryGroups'),false);const paired=ed==='91eb5db3',m=g.members.find(r=>r.targetSHA.startsWith(sha));assert.equal(g.members.length,paired?3:1);
+  assert.deepEqual(g.affected.map(r=>r.index),paired?[9,11,...indices]:indices);assert.deepEqual(m.nativeIndices,indices);assert.ok(m.targetSHA.startsWith(sha));assert.equal(createHash('sha256').update(m.target).digest('hex'),m.targetSHA);
+  assert.equal(g.raisedDegreeNativeGroup===true,ed==='5b3e3c74');}
+ assert.equal(catalog.filter(g=>g.raisedDegreeNativeGroup===true).length,2);
+});
+
+test('Fo14 repeated final wipe groups supplement four unchanged primary caption recipes',()=>{
+ const ed='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',scopes=[[4,[12],null],[5,[6,7],12],[6,[6],10],[7,[6,7],10],[8,[7,8],18]];
+ for(const [page,indices,primary] of scopes){const g=catalog.find(x=>x.edition===ed&&x.page===page),m=primary===null?g.members[0]:g.finalWipeSupplement;
+  assert.ok(m);assert.deepEqual((primary===null?g.affected:m.affected).map(r=>r.index),indices);assert.equal(createHash('sha256').update(m.target).digest('hex'),m.targetSHA);
+  assert.match(m.target,/HT5790S-EHS MiraSAT™ MiraWIPE®/u);assert.match(m.target,/直到擦拭布上沒有可見殘留物/u);
+  if(primary!==null){assert.deepEqual(g.affected.map(r=>r.index),[primary]);assert.deepEqual(g.primaryGroups[0].rows.map(r=>r.index),[primary]);assert.equal(g.primaryGroups[0].rows[0].targetSHA,'3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd');}}
+});
+
+test('same-page native reading partitions preserve disjoint independently reviewed outcomes, wipes and existing condition',()=>{
+ for(const [edition,page,groups] of [['9c0cd91b',6,[[5,6],[11,12],[20]]],['7aa52f49',9,[[6],[8]]],['91eb5db3',6,[[9],[11],[14,15,16]]],['e0d1ddd1',7,[[6,7],[9]]],['59d42b5a',13,[[5],[9]]],['288d7fb5',6,[[8],[10],[12]]],['288d7fb5',7,[[7],[9]]]]){
+  const g=catalog.find(r=>r.edition.startsWith(edition)&&r.page===page);assert.equal(g.nativeGroups,true);assert.equal(Object.hasOwn(g,'primaryGroups'),false);assert.deepEqual(g.affected.map(r=>r.index),groups.flat());assert.deepEqual(g.members.map(r=>r.nativeIndices??[r.index]),groups);
+ }
+ const fo11=catalog.find(r=>r.edition.startsWith('055856c9')&&r.page===1);assert.deepEqual(fo11.primaryGroups.map(g=>g.member),[0,1]);assert.deepEqual(fo11.affected.map(r=>r.index),[17,18,19,20,21,22]);assert.deepEqual(fo11.supplementalNativeGroup.affected.map(r=>r.index),[9,10,11,12,13]);assert.deepEqual(fo11.fo11WipeSupplement.affected.map(r=>r.index),[15]);
+});
+
+import {wettingScopes} from './wetting-rinsing-drying-source-fixture.mjs';
+test('fourteen reviewed complete wetting/rinsing/drying source groups preserve exact partitions',()=>{
+ assert.equal(wettingScopes.length,14);for(const q of wettingScopes){const g=catalog.find(x=>x.edition===q.edition&&x.page===q.page),member=g.members.find(m=>m.index===q.index);assert.equal(g.nativeGroups,true);assert.ok(!Object.hasOwn(g,'primaryGroups'));assert.equal(member.sourceSHA,q.sourceSHA);assert.equal(member.targetSHA,q.targetSHA);assert.equal(createHash('sha256').update(member.target).digest('hex'),q.targetSHA);assert.ok(g.affected.some(a=>a.index===q.index&&a.sourceSHA===q.sourceSHA));}
+});
+
+import {scrubScopes} from './scrub-sequence-condition-source-fixture.mjs';
+test('nineteen reviewed complete scrub source groups include atomic continuations and preserve legacy AMAT membership',()=>{
+ assert.equal(scrubScopes.length,19);assert.equal(scrubScopes.reduce((n,q)=>n+q.indices.length,0),24);for(const q of scrubScopes){const g=catalog.find(x=>x.edition===q.edition&&x.page===q.page),group=q.id==='amat-wxp-wxz-correct'?g.amatScrubSupplement:g,member=group.members.find(m=>m.sourceSHA===q.sourceSHA);assert.ok(member);assert.ok(!Object.hasOwn(g,'primaryGroups'));assert.deepEqual(member.nativeIndices??[member.index],q.indices);assert.equal(member.targetSHA,q.targetSHA);assert.equal(createHash('sha256').update(member.target).digest('hex'),q.targetSHA);assert.ok(q.indices.every(i=>group.affected.some(a=>a.index===i)));}
+ const g=catalog.find(x=>x.edition.startsWith('c3282c49')&&x.page===3);assert.deepEqual(g.members.map(m=>m.index),[16,17]);assert.deepEqual(g.affected.map(r=>r.index),[17]);assert.deepEqual(g.amatScrubSupplement.members.map(m=>m.index),[5,7,13]);assert.deepEqual(g.amatScrubSupplement.affected.map(r=>r.index),[5,7,13]);
+});
+
+import {recoveryScopes} from './wipe-recovery-procedure-source-fixture.mjs';
+test('seventeen exact recovery readings preserve disjoint partitions and original Fo11 primary and supplements',()=>{
+ assert.equal(recoveryScopes.length,17);assert.equal(recoveryScopes.reduce((n,q)=>n+q.indices.length,0),22);for(const q of recoveryScopes){const g=catalog.find(x=>x.edition===q.edition&&x.page===q.page),mixed=q.id==='foamtec-11',member=mixed?g.fo11NitrideSupplement:g.members.find(m=>m.sourceSHA===q.sourceSHA);assert.ok(member);assert.deepEqual(member.nativeIndices??[member.index],q.indices);assert.equal(member.sourceSHA,q.sourceSHA);assert.equal(member.targetSHA,q.targetSHA);assert.equal(createHash('sha256').update(member.target).digest('hex'),q.targetSHA);assert.ok(q.indices.every(i=>(mixed?member.affected:g.affected).some(a=>a.index===i)));}
+ const g=catalog.find(x=>x.edition.startsWith('055856c9')&&x.page===1);assert.deepEqual(g.primaryGroups.map(m=>m.member),[0,1]);assert.deepEqual(g.affected.map(r=>r.index),[17,18,19,20,21,22]);assert.deepEqual(g.supplementalNativeGroup.affected.map(r=>r.index),[9,10,11,12,13]);assert.deepEqual(g.fo11WipeSupplement.affected.map(r=>r.index),[15]);assert.deepEqual(g.fo11NitrideSupplement.affected.map(r=>r.index),[3,4,5,6]);
 });

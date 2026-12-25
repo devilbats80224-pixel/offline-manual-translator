@@ -1,0 +1,183 @@
+import {rasterBounds,hitsRaster} from '../src/pdf-image-bounds.mjs';
+import {renderText,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {fo13HostReading,exactFo13NativeRequest,exactFo13NativeScopes,fo13TargetParts,fo13ProtectedOverlap} from '../src/public-fo13-native-binding.mjs';
+import {readFo13NativeCandidateInputs,prepareFo13TwoLineNativeCandidate,fo13ProtectedForegroundUnchanged} from '../src/pdf-native-display-replacement.mjs';
+import {boundedScopedSaveWorkerRequest} from '../src/pdf-native-worker-boundary.mjs';
+// Actual original native-only omission; never a rendered or exported page.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {PDFDocument,PDFName,PDFNumber,PDFRawStream} from 'pdf-lib';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading} from '../src/public-technical-phrases.mjs';
+import {fo13NativeEdition,readNativePageResourceWitness,sameFo13ResourceClosure,sameFo13OriginalResourceSubset} from '../src/pdf-native-resource-witness.mjs';
+import {fo13NativeScopes,prepareSourceBoundPageOmission,exactFo13OperatorGroups} from '../src/pdf-native-scoped-omission.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+const lineSHA=['2c09f979157792b5f15ef30d79ef13b29587a5265bebd84cd8d35a5616be8275','72d324808b5353e07fdc7df6119457f57b05f508ad3c3bf76df9523cc9dc0694'];
+const adjacentSHA='1cc979d854eed069bfe33f43d3ad626670811268c9ff8d25fd179d322f9f88ef';
+const groups=[[238,241,249,252,259],[263,267,271,274]];
+export async function verifyFo13NativeOmission({source,open,OPS}){
+ assert.equal(H(source),fo13NativeEdition);
+ const doc=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true});
+ // No exact original binding means no exception.
+ assert.equal(await readNativePageResourceWitness({document:doc,pageNumber:5,ordered:true}),null);
+ const witness=await readNativePageResourceWitness({document:doc,pageNumber:5,ordered:true,scopedOriginalSha:fo13NativeEdition});
+ assert.equal(witness?.exactFo13ResourceClosure,'8c5b374ede107dde811514b03c838a593bb1e8806d776a74e3db0386c52b3ee8');
+ assert.equal(witness?.decodedSha,'96b778fba2290443aefe6e7a25431c6c4c6262a55a5bdf97150fe8bfe09313e4');
+ assert.equal(witness.streams.length,1);
+ const N=PDFName.of,foreign=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),ext=foreign.getPage(4).node.Resources().lookup(N('ExtGState'));
+ ext.lookup(ext.keys()[0]).set(N('ca'),PDFNumber.of(.12345));
+ assert.equal(await sameFo13ResourceClosure(foreign,5),false);
+ assert.equal(await readNativePageResourceWitness({document:foreign,pageNumber:5,ordered:true,scopedOriginalSha:fo13NativeEdition}),null);
+
+ // Candidate additions are synthetic typed aliases solely to exercise the
+ // exact original resource subset projector, not a physical proof.
+ const derivative=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true});
+ const rr=derivative.getPage(4).node.Resources(),ctx=derivative.context;
+ const images=rr.lookup(N('XObject')),fonts=rr.lookup(N('Font')),states=rr.lookup(N('ExtGState'));
+ for(let i=0;i<2;i++){
+  images.set(N('Image-'+i),ctx.register(PDFRawStream.of(ctx.obj({Type:'XObject',Subtype:'Image'}),new Uint8Array([i]))));
+ }
+ assert.equal(await sameFo13OriginalResourceSubset(derivative,5,'visible'),true);
+ assert.equal(await sameFo13OriginalResourceSubset(derivative,5,'carrier'),false);
+ for(let i=0;i<2;i++){fonts.set(N('LocalDisplayCjkText'+i),ctx.register(ctx.obj({Type:'Font',Subtype:'Type3'})));
+  states.set(N('LocalDisplayCjkAlpha'+i),ctx.register(ctx.obj({Type:'ExtGState',CA:0,ca:0})));}
+ assert.equal(await sameFo13OriginalResourceSubset(derivative,5,'carrier'),true);
+ const extra=N('LocalDisplayCjkAlpha1'),alpha=states.lookup(extra);alpha.set(N('ca'),PDFNumber.of(1));
+ assert.equal(await sameFo13OriginalResourceSubset(derivative,5,'carrier'),false);
+ alpha.set(N('ca'),PDFNumber.of(0));
+ fonts.set(N('ForeignFont'),ctx.register(ctx.obj({Type:'Font',Subtype:'Type3'})));
+ assert.equal(await sameFo13OriginalResourceSubset(derivative,5,'carrier'),false);fonts.delete(N('ForeignFont'));
+ const originalState=states.lookup(N('GS0'));originalState.set(N('ca'),PDFNumber.of(.12345));
+ assert.equal(await sameFo13OriginalResourceSubset(derivative,5,'carrier'),false);
+ let task=open(source.slice()),targets,preceding,request;
+ try{
+  const p=await (await task.promise).getPage(5),raw=await p.getTextContent(),list=await p.getOperatorList(),tagged=await p.getTextContent({includeMarkedContent:true});
+  assert.equal(p.rotate,0);assert.equal(H(JSON.stringify(list.fnArray)),'347b7f4c059d38a2bd7813df70ae91ffeb2a4795735c8f8d37de268530e5867a');
+  assert.equal(list.fnArray[224],OPS.beginMarkedContentProps);assert.deepEqual(list.argsArray[224],['P',15]);assert.equal(list.fnArray[280],OPS.endMarkedContent);
+  const tagId=tagged.items[50]?.id;assert.equal(tagId,'p35R_mc15');
+  const tagItems=tagged.items.slice(51,56).filter(q=>q.str?.trim());
+  assert.deepEqual(tagItems.map(q=>H(q.str.trim())),[adjacentSHA,...lineSHA]);
+  targets=[19,20].map((n,i)=>({original:raw.items[n].str.trim(),scope:fo13NativeScopes[i].slice()}));
+  assert.deepEqual(targets.map(q=>H(q.original)),lineSHA);
+  const {section}=await extractNativePdfPageText({pg:p,raw,view:p.getViewport({scale:1}),p:5,OPS});
+  const sourceDoc={fileDigest:fo13NativeEdition,sections:Array.from({length:6},(_,i)=>({p:i+1}))};sourceDoc.sections[4]=section;
+  const u=section.units[8];assert.equal(H(u.orig),'c074aff7b2c3c0361b17281175e790a1226ef3f60bbf787617f6e61963218312');
+  const reading=publicTechnicalPhraseReading(await preparePublicTechnicalPhrasePage(sourceDoc,section),u);
+  assert.equal(reading?.targetSHA,'f8aa32f74be3bb087c1c0500831bde26898e29f69d52ddccf1cbd3054e2de647');assert.equal(reading?.sourceOnly,true);assert.equal(reading?.paintAuthority,false);
+  u.put(reading.text);
+  let revision=0,active=true;
+  const binding=fo13HostReading({edition:fo13NativeEdition,section,sections:sourceDoc.sections,revision:()=>revision,current:()=>active});
+  assert.ok(binding?.current());
+  request={pageNumber:5,view:section.view.viewBox.slice(),displayRotation:0,rows:[binding.row]};
+  assert.equal(exactFo13NativeRequest(fo13NativeEdition,request),true);
+  assert.equal(fo13TargetParts(reading.text).join(' '),reading.text);
+  assert.ok(boundedScopedSaveWorkerRequest({source,sourceSha:fo13NativeEdition,scopedPage:request},'a'.repeat(64)));
+  // An inherited array method is untrusted even if the visible own
+  // numeric coordinates agree. Reject before any custom slice/map runs.
+  let inheritedCalls=0;
+  class ForeignArray extends Array{
+   slice(){inheritedCalls++;return [0,0,1,1];}
+   map(){inheritedCalls++;return [];}
+  }
+  const viewProto=ForeignArray.from(request.view),rowProto=ForeignArray.from(request.rows),boxProto=ForeignArray.from(binding.row.boxes);
+  for(const bad of [{...request,view:viewProto},{...request,rows:rowProto},{...request,rows:[{...binding.row,boxes:boxProto}]}]){
+   assert.equal(exactFo13NativeRequest(fo13NativeEdition,bad),false);
+   assert.equal(boundedScopedSaveWorkerRequest({source,sourceSha:fo13NativeEdition,scopedPage:bad},'a'.repeat(64)),null);
+  }
+  assert.equal(exactFo13NativeScopes(ForeignArray.from(fo13NativeScopes)),false);
+  assert.equal(exactFo13NativeScopes([ForeignArray.from(fo13NativeScopes[0]),fo13NativeScopes[1]]),false);
+  assert.equal(inheritedCalls,0);
+
+  assert.equal(exactFo13NativeRequest(fo13NativeEdition,{...request,rows:[{...binding.row,boxes:[binding.row.boxes[0]]}]}),false);
+  assert.equal(exactFo13NativeRequest(fo13NativeEdition,{...request,rows:[{...binding.row,current:reading.text+'!'}]}),false);
+  assert.equal(exactFo13NativeRequest('0'.repeat(64),request),false);
+  // Exact full page graph rejects foreign additions and mutation even
+  // when the selected row reference and its translation are unchanged.
+  const bind=()=>fo13HostReading({edition:fo13NativeEdition,section,sections:sourceDoc.sections,revision:()=>revision,current:()=>active});
+  for(const mode of ['append','replace','source-text','source-box','source-run','sections']){
+   const check=bind();assert.ok(check?.current());
+   let undo;
+   if(mode==='append'){section.units.push({...section.units[0]});undo=()=>section.units.pop();}
+   if(mode==='replace'){const old=section.units[0];section.units[0]={...old};undo=()=>{section.units[0]=old;};}
+   if(mode==='source-text'){const old=section.units[0].text;section.units[0].text+='!';undo=()=>{section.units[0].text=old;};}
+   if(mode==='source-box'){const box=section.units[0].boxes[0],old=box.x;box.x+=1;undo=()=>{box.x=old;};}
+   if(mode==='source-run'){const run=section.units[0].boxes[0].styleRuns[0],old=run.w;run.w+=1;undo=()=>{run.w=old;};}
+   if(mode==='sections'){sourceDoc.sections.push({p:7});undo=()=>sourceDoc.sections.pop();}
+   assert.equal(check.current(),false);undo();assert.equal(check.current(),false);
+  }
+  revision++;assert.equal(binding.current(),false);active=false;
+  const blocked=await preparePublicTechnicalPhrasePage(sourceDoc,section,{overridden:r=>r===u});assert.equal(publicTechnicalPhraseReading(blocked,u),null);
+
+  // Actual same-page intersecting generic rows do not have a
+  // deterministic reviewed native target; a preliminary geometry candidate
+  // must not prevent this exact group from being tested independently.
+  const raster=rasterBounds(list,OPS),nativePageLines=raw.items.filter(q=>typeof q.str==='string').map(q=>q.str);
+  const other=section.units.flatMap((q,i)=>q.boxes.length===1&&hitsRaster(q.boxes,raster,1)?[i]:[]);
+  assert.deepEqual(other,[13,16,17,18,19,20]);
+  for(const i of other){let calls=0;const result=await renderText(section.units[i].orig,parseGlossary(defaultTerms('fab')),async()=>{calls++;return '';},{maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines});assert.ok(calls||result.issue||result.untranslated);}
+  const actualShows=list.fnArray.slice(225,280).flatMap((op,i)=>op===OPS.showText?[i+225]:[]);
+  assert.deepEqual(actualShows,[228,232,234,238,241,245,249,252,255,259,263,267,271,274,279]);
+  const selected=groups.flat();
+  assert.deepEqual(actualShows.filter(i=>!selected.includes(i)),[228,232,234,245,255,279]);
+  preceding=raw.items.filter(q=>H(q.str??'')===adjacentSHA).map(q=>[H(q.str),q.transform,q.width,q.height]);
+  assert.equal(preceding.length,1);
+ }finally{await task.destroy();}
+ const admitted=await readFo13NativeCandidateInputs({source,sourceSha:fo13NativeEdition,request,open,OPS});
+ assert.ok(admitted);assert.equal(admitted.rows.length,2);assert.equal(admitted.sourceOnly,true);assert.equal(admitted.paintAuthority,false);
+ assert.equal(admitted.rasters.length,7);assert.deepEqual(admitted.rows[1].inkExclusion,[fo13ProtectedOverlap]);
+ assert.equal(await readFo13NativeCandidateInputs({source,sourceSha:fo13NativeEdition,request:{...request,displayRotation:90},open,OPS}),null);
+ // Old oversized path dispatched the caller's slice before checking cap.
+ // Actual source-only admission now ignores an overridden method completely.
+ let slices=0,opens=0;
+ const oversized=new Uint8Array(8*1024*1024+1);oversized.set([37,80,68,70,45]);oversized.slice=()=>{slices++;return source;};
+ assert.equal(await prepareFo13TwoLineNativeCandidate({source:oversized,sourceSha:fo13NativeEdition,request,open:()=>{opens++;throw Error('must not open');},OPS,createCanvas:()=>{throw Error('must not render');}}),null);
+ assert.equal(boundedScopedSaveWorkerRequest({source:oversized,sourceSha:fo13NativeEdition,scopedPage:request},'a'.repeat(64)),null);
+ assert.equal(slices,0);assert.equal(opens,0);
+ const valid=new Uint8Array(source);valid.slice=()=>{slices++;throw Error('caller slice');};
+ assert.ok(await readFo13NativeCandidateInputs({source:valid,sourceSha:fo13NativeEdition,request,open,OPS}));
+ assert.ok(boundedScopedSaveWorkerRequest({source:valid,sourceSha:fo13NativeEdition,scopedPage:request},'a'.repeat(64)));assert.equal(slices,0);
+ const drift=new Uint8Array(source);
+ assert.equal(await readFo13NativeCandidateInputs({source:drift,sourceSha:fo13NativeEdition,request,open:data=>{drift[0]^=1;return open(data);},OPS}),null);
+ // The actual source annotation is requested with all intents; malformed
+ // bounds/ref drift is rejected without rendering.
+ for(const rect of [[0,0,NaN,5],[3,0,2,4],[0,0,612,792]]){
+  let intent=null;
+  const malformed=data=>{const task=open(data),promise=task.promise.then(doc=>{
+    const get=doc.getPage.bind(doc);doc.getPage=async n=>{const page=await get(n);page.getAnnotations=async opts=>{intent=opts?.intent;return [{rect}];};return page;};return doc;
+  });return {promise,destroy:()=>task.destroy()};};
+  assert.equal(await readFo13NativeCandidateInputs({source,sourceSha:fo13NativeEdition,request,open:malformed,OPS}),null);assert.equal(intent,'any');
+ }
+
+ // Small synthetic pixel comparison: changed foreground inside a raster
+ // vetoes, unchanged pixels outside remain a separate real render gate.
+ const mk=()=>({w:10,h:10,pixels:new Uint8ClampedArray(400).fill(255),point:(x,y)=>[x,y]});
+ const a=mk(),b=mk(),raster=Array.from({length:7},()=>[1,1,4,4]);
+ assert.equal(fo13ProtectedForegroundUnchanged(a,b,raster),true);
+ b.pixels[(2*10+2)*4]=0;assert.equal(fo13ProtectedForegroundUnchanged(a,b,raster),false);
+ const q=(7*10+7)*4;a.pixels[q]=b.pixels[q]=200;b.pixels[(2*10+2)*4]=255;b.pixels[q]=10;assert.equal(fo13ProtectedForegroundUnchanged(a,b,raster),false);
+ const stages=[],args={source,sourceSha:fo13NativeEdition,pageNumber:5,targets,displayRotation:0,open,OPS};
+ const result=await prepareSourceBoundPageOmission({...args,onStage:s=>stages.push(s)});
+ assert.ok(result);assert.equal(result.binding.operators,9);assert.equal(result.binding.changedStreams,1);assert.deepEqual(result.binding.scopes,fo13NativeScopes);
+ assert.equal(stages.at(-1),'native-omission-proved');
+ assert.equal(await sameFo13ResourceClosure(await PDFDocument.load(result.bytes,{updateMetadata:false,throwOnInvalidObject:true}),5),true);
+ task=open(result.bytes.slice());
+ try{const p=await (await task.promise).getPage(5),raw=await p.getTextContent();
+  assert.deepEqual(raw.items.filter(q=>H(q.str??'')===adjacentSHA).map(q=>[H(q.str),q.transform,q.width,q.height]),preceding);
+  assert.ok(!raw.items.some(q=>lineSHA.includes(H(q.str?.trim()??''))));
+ }finally{await task.destroy();}
+ for(const altered of [
+  {...args,targets:[targets[0]]},
+  {...args,targets:[targets[1],targets[0]]},
+  {...args,targets:[{...targets[0],scope:[targets[0].scope[0]-.001,...targets[0].scope.slice(1)]},targets[1]]},
+  {...args,targets:[{...targets[0],original:targets[0].original+'x'},targets[1]]},
+  {...args,sourceSha:'0'.repeat(64)},
+  {...args,displayRotation:90},
+ ])assert.equal(await prepareSourceBoundPageOmission(altered),null);
+ const changing=targets.map(q=>({...q,scope:q.scope.slice()}));
+ assert.equal(await prepareSourceBoundPageOmission({...args,targets:changing,onStage:()=>{changing[0].scope[0]+=.001;}}),null);
+ assert.equal(exactFo13OperatorGroups(groups),true);
+ assert.equal(exactFo13OperatorGroups([[228,...groups[0]],groups[1]]),false);
+ assert.equal(exactFo13OperatorGroups([groups[0],[...groups[1],279]]),false);
+ return {nativeOmission:true,operators:9,negative:13,precedingOwnerRetained:true,physicalPlacement:false,workerSourceAdmission:2,foregroundProtectionSynthetic:true,otherNativeReadingRejected:6,resourceSubsetSynthetic:6,hostGraphNegative:6,sourceCopyAndAnnotationNegative:5,arrayPrototypeNegative:5};
+}

@@ -39,7 +39,7 @@ jobs:
         run: |
           bash scripts/fetch-model.sh
           npm run build
-          npm run build -- --lite
+          npm run build -- --ci-test-fixture
           (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
           wc -c dist/*.html
           printf 'publisher-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" >> "$GITHUB_OUTPUT"
@@ -121,11 +121,11 @@ jobs:
         id: hosted
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
         run: set -o pipefail; node test/hosted-smoke.mjs 2>&1 | tee hosted-desktop.log
-      - name: Run cold Office files, lite and paired PDF previews
+      - name: Run cold Office files, shared synthetic regression and paired PDF previews
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
-        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/rotated-reviewed-packaged-browser.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
-      - name: Verify active source senses in packaged full and lite and historical reopen
+        run: set -o pipefail; (node test/format-smoke.mjs && node test/shared-no-model-fixture-browser.mjs && node test/rotated-reviewed-packaged-browser.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
+      - name: Verify active source senses in full package and controlled regression fixture
         id: active_domain_sense
         if: matrix.runner == 'ubuntu-24.04'
         run: node test/domain-active-sense-packaged-browser.mjs
@@ -226,7 +226,7 @@ jobs:
               tail -50 hosted-desktop.log
               echo '~~~'
             elif [[ "$FORMATS" == failure && -f cold-formats.log ]]; then
-              echo '預期：離線 PDF／Office、輕量版和雙 PDF 預覽完成；實際第一個失敗階段如下。'
+              echo '預期：離線 PDF／Office、共用合成回歸和雙 PDF 預覽完成；實際第一個失敗階段如下。'
               echo '~~~text'
               tail -50 cold-formats.log
               echo '~~~'
@@ -1346,7 +1346,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop]
+        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop]
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:

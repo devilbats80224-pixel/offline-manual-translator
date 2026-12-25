@@ -5,7 +5,9 @@ import {readFile,mkdir,open,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {splitPackedBytes} from './src/packed-resource.mjs';
 import {liteCataloguePlugin} from './scripts/lite-catalog-pack.mjs';
-const lite=process.argv.includes('--lite');
+if(process.argv.includes('--lite'))throw Error('The separate Lite product is retired. Use npm run build for the full product.');
+const lite=process.argv.includes('--ci-test-fixture');
+if(lite&&process.env.CI!=='true')throw Error('The deterministic no-model fixture is CI-only; use the full product build.');
 const nativeWorkerBuild=!lite;
 const nativeOpaqueReview=nativeWorkerBuild;
 const plugins=lite?[{name:'approved-browser-engine',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));b.onResolve({filter:/^\.\/(?:public|native)-sentence-fallback\.mjs$/},()=>({path:path.resolve('src/sentence-backup-lite.mjs')}));b.onResolve({filter:/^\.\/native-filename-footer\.mjs$/},()=>({path:path.resolve('src/native-filename-footer-lite.mjs')}));}},liteCataloguePlugin()]:[];
@@ -25,7 +27,7 @@ const anchorEngineFiles=['package-lock.json','assets.sha256.json','src/engine-wa
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
 const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/native-white-procedure-row.mjs','src/operation-bindings.mjs','src/printed-literal-policy.mjs','src/native-filename-footer.mjs','src/native-filename-footer-catalog.json','src/bounded-source-sha.mjs','src/publisher-literal-table.mjs','src/native-page-text.mjs','src/pdf-grouping.mjs','src/pdf-interleaved-bom.mjs','src/pdf-interleaved-supply-rows.mjs','src/native-contextual-heading.mjs','src/cleaning-context.mjs','src/native-contextual-worker-proof.mjs','src/native-artwork-source.mjs','src/rotated-native-frame.mjs','src/display-neighbor-fence.mjs','src/pdf-native-display-replacement.mjs','src/native-trailing-url-omission.mjs','src/pdf-native-mixed-url-contract.mjs','src/public-trailing-url-host-intent.mjs','src/private-contextual-reviewed-batch.mjs','src/translation-quality.mjs','src/domain-source-sense.mjs','src/domain-candidate-admission.mjs','src/vendor-catalog-terms.mjs','src/approved-consumable-brands.mjs','src/etch-equipment-terms.mjs','src/private-reviewed-source-association.mjs','src/read.mjs','src/pdf-style.mjs','src/pdf-legacy-counted-bom.mjs','src/pdf-particle-caption.mjs',
- 'src/public-technical-phrases.mjs','src/public-technical-phrase-pack.json','src/public-tel-composite.mjs','src/public-fo17-compact-descriptor.mjs','src/pdf-native-fo17-partial-omission.mjs','src/pdf-native-fo17-compact-candidate.mjs','src/public-dual-bom-descriptor.mjs','src/public-dual-bom-worker-proof.mjs','src/reconstructed-bom-omission-budget.mjs','src/public-reconstructed-body-reading.mjs','src/public-reconstructed-body-catalog.json',
+ 'src/public-fo13-native-binding.mjs','src/public-technical-phrases.mjs','src/public-technical-phrase-pack.json','src/public-tel-composite.mjs','src/public-fo17-compact-descriptor.mjs','src/pdf-native-fo17-partial-omission.mjs','src/pdf-native-fo17-compact-candidate.mjs','src/public-dual-bom-descriptor.mjs','src/public-dual-bom-worker-proof.mjs','src/reconstructed-bom-omission-budget.mjs','src/public-reconstructed-body-reading.mjs','src/publisher-equipment-ui-relations.mjs','src/public-reconstructed-body-catalog.json',
  'src/public-technical-image-claim.mjs','src/public-technical-image.mjs','src/public-technical-image-reading-catalog.mjs','src/public-technical-image-bulk.mjs','src/public-image-ocr-observations.mjs','src/reviewed-native-ocr-reading.mjs','src/public-composited-source-claims.mjs','src/public-composited-source-reader.mjs','src/reviewed-image-owner-canonical.mjs','src/reviewed-image-owner-worker-client.mjs',
  'src/pdf-image-bounds.mjs','src/rotated-raster-ocr-frame.mjs','src/rotated-raster-glyph-mask.mjs','src/private-reviewed-raster-association.mjs',
  'src/verified-maintenance-phrases.mjs','src/supply-labels.mjs','src/pdf-local-codecs.mjs',
@@ -45,7 +47,7 @@ const surprise=await readFile('assets/title-surprise.png');
 if(createHash('sha256').update(surprise).digest('hex')!=='53f4dfe9b007a0a442c843a9a85d85f42a1cf7266113b6b28542318464045ba4')throw Error('標題彩蛋圖檔指紋不符');
 shell=shell.replace('@@TITLE_SURPRISE@@',()=>surprise.toString('base64'));
 
-if(lite)shell=shell.replace(' https://api.mymemory.translated.net/get','').replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','公司瀏覽器輕量版。工具不附模型，只用公司 Chrome 已經準備好的英翻繁中語言包。文件不外傳。');
+if(lite)shell=shell.replace(' https://api.mymemory.translated.net/get','').replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','CI 合成回歸測試專用，不是使用者產品。測試使用預先注入的受控翻譯引擎。');
 const entries={
   'runtime.mjs':'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
   'runtime.wasm':'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
@@ -70,7 +72,7 @@ const semanticFiles=[
  'narrative-zh','native-contextual-heading','native-unnumbered-recovery','native-split-row-pdfjs-adapter','native-split-row-witness','ocr-coverage','source-graphic-inventory','upload-coverage','printed-literal-policy','native-filename-footer','bounded-source-sha','native-filename-footer-lite','ocr-engine','pdf-grouping','pdf-interleaved-bom','pdf-interleaved-supply-rows','pdf-legacy-counted-bom','pdf-local-codecs','pdf-particle-caption','pdf-style','procedure-zh','rps-maintenance-body','verified-maintenance-literals','abrasive-residue-procedure',
  'process-coverage','public-catalog','public-maintenance-evidence','naer-public-evidence-data','public-chemical-identity','public-excerpt-research','verified-public-query','region-repair','reviewed-pdf-reuse','reviewed-memory-revalidation','semiconductor-names',
  'anchor-retry-proof','supply-labels','vendor-catalog-terms','verified-maintenance-phrases','workspace',
- 'public-technical-phrases','public-tel-composite','public-dual-bom-descriptor','public-fo17-compact-descriptor','public-reconstructed-body-reading','public-technical-image-claim','public-technical-image','public-technical-image-reading-catalog','public-technical-image-bulk','public-image-ocr-observations','reviewed-native-ocr-reading','reviewed-image-owner-canonical','reviewed-image-owner-worker-client',
+ 'public-fo13-native-binding','public-technical-phrases','public-tel-composite','public-dual-bom-descriptor','public-fo17-compact-descriptor','public-reconstructed-body-reading','publisher-equipment-ui-relations','public-technical-image-claim','public-technical-image','public-technical-image-reading-catalog','public-technical-image-bulk','public-image-ocr-observations','reviewed-native-ocr-reading','reviewed-image-owner-canonical','reviewed-image-owner-worker-client',
 ];
 // Approved-domain relations are deliberately split into small source modules.
 // Include every static child in the same semantic identity, not just the
@@ -121,7 +123,7 @@ if(!lite){
  if(session.outputFiles.length!==1)throw Error('SOP contextual pack contract has an unexpected output');
  await writeFile(outDir+'/sop-contextual-session-v1.mjs',session.outputFiles[0].contents);
 }
-const t=await open(outDir+(lite?'/維修手冊_輕量翻譯.html':'/維修手冊_離線翻譯.html'),'w');
+const t=await open(outDir+(lite?'/ci-no-model-test-fixture.html':'/維修手冊_離線翻譯.html'),'w');
 try{
  const [prefix,suffix]=shell.replace('@@APP@@',()=>guard(out.outputFiles[0].text)).split('@@ASSETS@@');
  await t.writeFile(prefix);

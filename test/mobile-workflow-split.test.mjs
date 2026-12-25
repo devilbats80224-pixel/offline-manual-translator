@@ -66,7 +66,7 @@ test('macOS desktop stays native on the same major version and runs every previo
   assert.ok(desktop.includes(probe),'native host receipt must verify '+probe);
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
  assert.match(desktop,/name: offline-html\s+path: dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install chromium/u);
- for(const file of ['hosted-smoke.mjs','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs','reused-maintenance-smoke.mjs',
+ for(const file of ['hosted-smoke.mjs','format-smoke.mjs','shared-no-model-fixture-browser.mjs','pdf-pair-smoke.mjs','reused-maintenance-smoke.mjs',
   'pdf-bounded-white-prefix-browser.mjs','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs',
   'scoped-shared-reuse-render-smoke.mjs','public-catalog-smoke.mjs','durable-vetted-browser.mjs'])
   assert.ok(desktop.includes('node test/'+file),'retains actual desktop test '+file);
@@ -81,7 +81,7 @@ test('the two native Intel desktop lanes gate the same full assertion set within
  ]);
  assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"),'both Intel lanes independently attest the native architecture');
  const assigned={hosted:['hosted','hosted-smoke.mjs'],catalog:['hosted','public-catalog-smoke.mjs'],
-  'cold-formats':['hosted','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs'],
+  'cold-formats':['hosted','format-smoke.mjs','shared-no-model-fixture-browser.mjs','pdf-pair-smoke.mjs'],
   browser:['render','reused-maintenance-smoke.mjs','pdf-bounded-white-prefix-browser.mjs'],
   'scan-limit-render':['render','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs','scoped-shared-reuse-render-smoke.mjs','native-white-procedure-render-browser.mjs'],
   'history-restart':['render','durable-vetted-browser.mjs']};

@@ -1,4 +1,4 @@
-// Current full/lite candidate packages, invented PDF only. The Lite provider
+// Current full package and CI-only controlled fixture, invented PDF only. The controlled fixture provider
 // is deliberately adversarial and no model downloads or network are allowed.
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
@@ -10,7 +10,7 @@ import {parseGlossary} from '../src/core.mjs';
 import {makeWorkspace} from '../src/workspace.mjs';
 import {openAdvanced} from './open-advanced.mjs';
 
-const full=resolve('dist/維修手冊_離線翻譯.html'),lite=resolve('dist/維修手冊_輕量翻譯.html');
+const full=resolve('dist/維修手冊_離線翻譯.html'),lite=resolve('dist/ci-no-model-test-fixture.html');
 const terms=new Map(parseGlossary(defaultTerms('fab')));
 for(const row of [['traction tool','牽引工具'],['university','大學'],['etch tool','牽引工具'],['chamber wall','牽引工具']])terms.set(...row);
 const glossary=[...terms].map(([en,zh])=>en+' = '+zh).join('\n');
@@ -63,5 +63,5 @@ try{
   await page.waitForFunction(()=>document.getElementById('count')?.textContent==='正文 1 / 1',null,{timeout:30000});
   const one=await pair(page,1);const i=one.source.indexOf(badSource);assert.ok(i>=0);assert.equal(one.target[i],badSource);verifyKnown(one);
  });
- assert.equal(outward,0);console.log('Packaged full and lite: historical partial/reopen source senses held; actual Lite provider rejected unrelated draft, approved mechanical and printed institution names unchanged; outward 0.');
+ assert.equal(outward,0);console.log('Packaged full and controlled fixture: historical partial/reopen source senses held; controlled fixture provider rejected unrelated draft, approved mechanical and printed institution names unchanged; outward 0.');
 }finally{await browser.close();}

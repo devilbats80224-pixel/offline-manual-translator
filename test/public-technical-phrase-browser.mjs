@@ -1,3 +1,5 @@
+import {fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13TargetParts,fo13RasterBounds} from '../src/public-fo13-native-binding.mjs';
+import {prepareSourceBoundPageOmission} from '../src/pdf-native-scoped-omission.mjs';
 import {publicTrailingUrlRows,publicTrailingUrlDiagnostic} from '../src/public-trailing-url-host-intent.mjs';
 import {readTrailingUrlNativeSourcePlan} from '../src/native-trailing-url-omission.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
@@ -30,10 +32,10 @@ import {dualBomPixelProof} from './public-dual-bom-visual.mjs';
 import {telCompositeScopes,telCompositeProtectedNeighbor,telCompositeEdition} from '../src/public-tel-composite.mjs';
 import {compactSeamWitness} from './public-technical-save-protection.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),need=(v,s)=>{if(!v)throw Error(s);};
-const root=await realpath(process.argv[2]??''),lane=process.argv[3],urlLane=/^url-(tel-unity-drm|tel-rie-pc|foamtec-(?:20|22|23|26|27|29|31|32|33|34|35))-(ordinary|sop)$/u.exec(lane),isUrl=!!urlLane;need(isUrl||['ordinary','sop','raster-yale-ordinary','raster-yale-sop','raster-utah-ordinary','raster-utah-sop','raster-arizona-ordinary','raster-arizona-sop','raster-uic-ordinary','raster-uic-sop','raster-foam25-ordinary','raster-foam25-sop','raster-pecvd-ordinary','raster-pecvd-sop','raster-foam22-ordinary','raster-foam22-sop','raster-foam33-ordinary','raster-foam33-sop','raster-oxs-ordinary','raster-oxs-sop','raster-teos-ordinary','raster-teos-sop','reconstructed-foam10-ordinary','reconstructed-foam10-sop','native-bom-foam11-ordinary','native-bom-foam11-sop','native-bom-foam17-ordinary','native-bom-foam17-sop'].includes(lane),'invalid lane');
-const isRaster=lane.startsWith('raster-'),isSop=lane.endsWith('sop'),isReconstructed=lane.startsWith('reconstructed-'),isBom=lane.startsWith('native-bom-'),isFo17=lane.startsWith('native-bom-foam17-');
+const root=await realpath(process.argv[2]??''),lane=process.argv[3],urlLane=/^url-(tel-unity-drm|tel-rie-pc|foamtec-(?:20|22|23|26|27|29|31|32|33|34|35))-(ordinary|sop)$/u.exec(lane),isUrl=!!urlLane;need(isUrl||['ordinary','sop','raster-yale-ordinary','raster-yale-sop','raster-utah-ordinary','raster-utah-sop','raster-arizona-ordinary','raster-arizona-sop','raster-uic-ordinary','raster-uic-sop','raster-foam25-ordinary','raster-foam25-sop','raster-pecvd-ordinary','raster-pecvd-sop','raster-foam22-ordinary','raster-foam22-sop','raster-foam33-ordinary','raster-foam33-sop','raster-oxs-ordinary','raster-oxs-sop','raster-teos-ordinary','raster-teos-sop','reconstructed-foam10-ordinary','reconstructed-foam10-sop','native-bom-foam11-ordinary','native-bom-foam11-sop','native-bom-foam17-ordinary','native-bom-foam17-sop','native-fo13-ordinary','native-fo13-sop'].includes(lane),'invalid lane');
+const isFo13=lane.startsWith('native-fo13-'),isRaster=lane.startsWith('raster-'),isSop=lane.endsWith('sop'),isReconstructed=lane.startsWith('reconstructed-'),isBom=lane.startsWith('native-bom-'),isFo17=lane.startsWith('native-bom-foam17-');
 const raw=await readFile(path.join(root,'manifest.json'));need(H(raw)==='18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed original manifest');
-const registry=JSON.parse(raw).rows,docId=isUrl?urlLane[1]:isFo17?'foamtec-17':isBom?'foamtec-11':isReconstructed?'foamtec-10':isRaster?(lane.includes('-yale-')?'yale-kla-p7':lane.includes('-utah-')?'kla-tencor-utah':lane.includes('-arizona-')?'kla-arizona-p15':lane.includes('-uic-')?'uic-kla-p7':lane.includes('-pecvd-')?'amat-p5000-arizona-pecvd':lane.includes('-foam22-')?'foamtec-22':lane.includes('-foam33-')?'foamtec-33':lane.includes('-oxs-')?'tel-oxs-appnote':lane.includes('-teos-')?'amat-p5000-rit-teos':'foamtec-25'):isSop?'tel-oxs-sop':'asml-cornell-job-programming';
+const registry=JSON.parse(raw).rows,docId=isUrl?urlLane[1]:isFo13?'foamtec-13':isFo17?'foamtec-17':isBom?'foamtec-11':isReconstructed?'foamtec-10':isRaster?(lane.includes('-yale-')?'yale-kla-p7':lane.includes('-utah-')?'kla-tencor-utah':lane.includes('-arizona-')?'kla-arizona-p15':lane.includes('-uic-')?'uic-kla-p7':lane.includes('-pecvd-')?'amat-p5000-arizona-pecvd':lane.includes('-foam22-')?'foamtec-22':lane.includes('-foam33-')?'foamtec-33':lane.includes('-oxs-')?'tel-oxs-appnote':lane.includes('-teos-')?'amat-p5000-rit-teos':'foamtec-25'):isSop?'tel-oxs-sop':'asml-cornell-job-programming';
 const row=registry.find(r=>r.id===docId);need(row,'fixed document');
 const fixtureRoot=await realpath(path.join(root,'fixtures')),fixture=path.join(fixtureRoot,docId+'.pdf'),st=await lstat(fixture),input=await readFile(fixture);
 need(st.isFile()&&!st.isSymbolicLink()&&await realpath(fixture)===fixture&&input.length===row.bytes&&H(input)===row.sha256,'exact original fixture');
@@ -228,10 +230,12 @@ async function sourceRegions(page,{preview=false}={}){
    const raw=await pg.getTextContent(),s=(await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS})).section;
    const regions=groups.filter(g=>g.page===page).flatMap(g=>g.rows.map(r=>{
     const u=s.units[r.index];need(H(u.text)===r.sourceSHA,'preview source row changed');
+    if(isFo13&&page===5&&r.index===8&&r.sourceSHA===fo13CanonicalSource)return fo13NativeScopes.map(normalizedBox);
     const points=u.boxes.flatMap(b=>[[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].map(q=>view.convertToViewportPoint(...q)));
     const q=[Math.min(...points.map(v=>v[0]))/view.width,Math.min(...points.map(v=>v[1]))/view.height,Math.max(...points.map(v=>v[0]))/view.width,Math.max(...points.map(v=>v[1]))/view.height].map(v=>Math.max(0,Math.min(1,v)));
     need(q[0]<q[2]&&q[1]<q[3],'preview source geometry invalid');return q;
    }));
+   if(isFo13&&page===5){const idx=regions.findIndex(q=>Array.isArray(q[0]));if(idx>=0)regions.splice(idx,1,...regions[idx]);}
    if(isTelComposite&&page===1)regions.push(...telCompositeScopes.map(normalizedBox));
    if(!preview)return regions;
    const v=pg.getViewport({scale:Math.min(1.8,1200/Math.max(view.width,view.height))});
@@ -555,6 +559,44 @@ async function verifyOutput(output){
   }
  }finally{await a.destroy();await b.destroy();}
 }
+// Independent ordinary/SOP Save reopens both exact native carriers and
+// the adjacent marked source item. Compare Poppler against separately
+// reconstructed omission rather than treating covered source ink as a
+// protected image difference. No raw content is written or logged.
+async function verifyFo13Output(output){
+ const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ const a=open(input),b=open(output);let targets;
+ try{
+  const [oldDoc,newDoc]=await Promise.all([a.promise,b.promise]);
+  need(oldDoc.numPages===6&&newDoc.numPages===6,'Fo13 exact document pages');
+  const [old,next]=await Promise.all([oldDoc.getPage(5),newDoc.getPage(5)]),[raw,actual]=await Promise.all([old.getTextContent(),next.getTextContent()]);
+  const reading=pack.filter(g=>g.edition===row.sha256&&g.page===5).flatMap(g=>g.rows).find(r=>r.index===8&&r.sourceSHA===fo13CanonicalSource&&r.targetSHA===fo13CanonicalTarget);
+  const parts=fo13TargetParts(reading?.target);need(parts,'Fo13 exact reviewed target');
+  targets=[19,20].map((i,k)=>({original:raw.items[i].str.trim(),scope:fo13NativeScopes[k].slice()}));
+  need(targets.every((r,i)=>H(r.original)===fo13LineHashes[i]),'Fo13 exact source lines');
+  const norm=s=>s.normalize('NFC').replace(/\s/gu,'');
+  for(const [i,scope] of fo13NativeScopes.entries()){
+   const local=actual.items.filter(r=>typeof r.str==='string'&&r.transform?.[4]>=scope[0]&&r.transform?.[4]<=scope[2]&&r.transform?.[5]>=scope[1]&&r.transform?.[5]<=scope[3]);
+   if(norm(local.map(r=>r.str).join(''))!==norm(parts[i])||local.some(r=>fo13LineHashes.includes(H(r.str.trim())))){
+    firstVisualFailure={case:'fo13-native-two-line-carrier',page:5,index:i};throw Error('Fo13 exact searchable line');
+   }
+  }
+  const witness=items=>items.filter(q=>typeof q.str==='string'&&H(q.str)==='1cc979d854eed069bfe33f43d3ad626670811268c9ff8d25fd179d322f9f88ef').map(q=>[H(q.str),q.transform,q.width,q.height]);
+  const adjacent=witness(raw.items);
+  need(adjacent.length===1&&JSON.stringify(adjacent)===JSON.stringify(witness(actual.items)),'Fo13 adjacent source native owner changed');
+  nativeTargetObserved+=2;
+ }finally{await a.destroy();await b.destroy();}
+ const omitted=await prepareSourceBoundPageOmission({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:5,displayRotation:0,targets,open,OPS});
+ need(omitted?.binding.operators===9,'Fo13 independent source omission');
+ for(const dpi of [144,216]){
+  const cleaned=raster(omitted.bytes,5,dpi),after=raster(output,5,dpi);
+  for(const [index,scope] of fo13RasterBounds.entries()){
+   const proof=rasterChanges(cleaned,after,normalizedBox(scope));
+   if(proof.exactChanged!==0){firstVisualFailure={case:'fo13-protected-original-raster',page:5,index,dpi,expected:0,actual:proof.exactChanged};throw Error('Fo13 protected image changed');}
+   protectedSavedRows++;
+  }
+ }
+}
 // Real small Chromium Worker canvas probe: no source PDF, no network and no
 // normalization. Compare the identical authored black glyph primitive on
 // two fresh sRGB destinations, and ensure authored blue is still chromatic.
@@ -587,7 +629,7 @@ try{
      channel.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.qaSopTerminal=data.type;};
      channel.port1.start();frame.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:e.data.nonce,page:targetPage,file:new File([new Uint8Array(bytes)],'public-fixed.pdf',{type:'application/pdf'})},location.origin,[channel.port2]);
     });document.body.append(frame);
-   },{bytes:[...input],targetPage:isUrl?2:isBom?1:3});
+   },{bytes:[...input],targetPage:isFo13?5:isUrl?2:isBom?1:3});
    await p.waitForFunction(()=>window.qaSopTerminal!==null,null,{timeout:120000});
    need(await p.evaluate(()=>window.qaSopTerminal)==='sop:full-accepted:v1','actual SOP file handoff rejected');
    view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');need(view,'actual SOP receiver');
@@ -601,6 +643,7 @@ try{
   else if(isUrl){stage='actual-url-original-position-preview';await verifyUrlPreview(view);}
   else if(!isReconstructed){stage='actual-original-position-preview';await verifyPreview(view);}
   stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else if(isUrl){await verifyOutput(output);await verifyUrlOutput(output);}else await verifyOutput(output);
+  if(isFo13)await verifyFo13Output(output);
   if(isTelComposite)need(telCompositePreview===6&&telCompositeSaved===6&&telCompositeCarriers===6&&telAdjacentNativePreserved,'TEL six-owner preview/Save/search and adjacent native acceptance');
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.

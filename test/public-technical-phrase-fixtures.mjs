@@ -1,3 +1,19 @@
+import {recoveryScopes,verifyRecoverySourceFixture} from './wipe-recovery-procedure-source-fixture.mjs';
+import {scrubScopes,verifyScrubSourceFixture} from './scrub-sequence-condition-source-fixture.mjs';
+import {wettingScopes,verifyWettingSourceFixture} from './wetting-rinsing-drying-source-fixture.mjs';
+import {outcomeScopes,verifyConsumableOutcomeSourceFixture} from './consumable-outcome-source-fixture.mjs';
+import {wipeScopes,verifyAdditionalFinalWipeSourceFixture} from './additional-final-wipe-source-fixture.mjs';
+import {verifyPublicCompleteProcedureFixture} from './public-complete-procedure-fixture.mjs';
+import {verifyRitAlignmentFiveSource} from './rit-alignment-five-source-fixture.mjs';
+import {verifyRitReticleUnloadSource} from './rit-reticle-unload-source-fixture.mjs';
+import {verifyFo32CompleteConditionFixture} from './fo32-complete-condition-fixture.mjs';
+import {verifyFo11DegreeSupplementFixture} from './fo11-degree-supplement-fixture.mjs';
+import {verifyRitAsmlReferenceRoleFixture} from './rit-asml-reference-role-fixture.mjs';
+import {verifyKlaUtahBoldSourceFixture} from './kla-utah-bold-source-fixture.mjs';
+import {verifyKlaUtahRecipeReferenceFixture} from './kla-utah-recipe-reference-fixture.mjs';
+import {verifyFo14FinalWipeSourceFixture} from './fo14-final-wipe-source-fixture.mjs';
+import {verifyNonChineseCompleteSourceFixture,completeNonChineseSourceEdition} from './nonchinese-complete-source-fixture.mjs';
+import {verifyYaleInkDiagnosticSource} from './yale-ink-diagnostic-source-fixture.mjs';
 import {verifyReviewedMemorySourceFixture} from './reviewed-memory-source-fixture.mjs';
 import {verifyCornellReviewedPage} from './cornell-held20-source-fixture.mjs';
 import {verifyFo10FourWholeReadings} from './fo10-four-whole-source-fixture.mjs';
@@ -30,7 +46,7 @@ import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readP
 import reconstructedCatalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {translationIssues} from '../src/translation-quality.mjs';
 import {guardDomainSenseDraft,admitsDomainSentence} from '../src/domain-candidate-admission.mjs';
-import {printedLiteralPolicy,printedNumericInvariant} from '../src/printed-literal-policy.mjs';
+import {printedLiteralPolicy,printedNumericInvariant,printedNumericTokens} from '../src/printed-literal-policy.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import footerCatalog from '../src/native-filename-footer-catalog.json' with {type:'json'};
 import {verifiedPublicFilenameFooterLiteral} from '../src/native-filename-footer.mjs';
@@ -40,6 +56,7 @@ import {publicImageReadingCatalog} from '../src/public-technical-image-reading-c
 import {createCanvas} from '@napi-rs/canvas';
 import {publicCompositedSourceClaims} from '../src/public-composited-source-claims.mjs';
 import {readCanonicalReviewedCompositedBatch,verifiedCompositedWitness} from '../src/public-composited-source-reader.mjs';
+import {verifyFo13NativeOmission} from './fo13-two-line-native-omission-fixture.mjs';
 import {exactReviewedImageOwnerClaim,readCanonicalReviewedImageOwnerBatch} from '../src/reviewed-image-owner-canonical.mjs';
 import {verifyContinuousGraphicStripSourceFixture} from './continuous-graphic-strip-source-fixture.mjs';
 import {proveTelAppnoteResources} from './tel-appnote-resource-proof.mjs';
@@ -50,7 +67,9 @@ const manifest=await readFile(path.join(root,'manifest.json'));
 assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed public originals required');
 const nativeOcrProof=await verifyReviewedNativeOcrFixture(root);console.log(JSON.stringify({nativeOcrProof}));
 const ritHeaderProof=await verifyRitInstitutionHeaderFixture(root);console.log(JSON.stringify({ritHeaderProof}));
+console.log(JSON.stringify({yaleInkDiagnosticSource:await verifyYaleInkDiagnosticSource(root)}));
 const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
+const klaBold=await verifyKlaUtahBoldSourceFixture(root);assert.equal(klaBold.positive,6);console.log(JSON.stringify({klaBold}));
 const registry=JSON.parse(manifest).rows;
 const fixtures=await realpath(path.join(root,'fixtures'));
 console.log(JSON.stringify({reviewedMemorySource:await verifyReviewedMemorySourceFixture(root)}));
@@ -60,9 +79,9 @@ const telPath=path.join(fixtures,'tel-oxs-appnote.pdf');
 assert.equal(await realpath(telPath),telPath);
 const telInput=await readFile(telPath),telResourceProof=await proveTelAppnoteResources(telInput),telCompositeBinding=await proveTelCompositeBinding(telInput);
 console.log(JSON.stringify({telResourceProof,telCompositeBinding}));
-let positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0,yaleGroupedReadings=0,fo10WholeReadings=0,cornellHeldReadings=0,lithiusLiteralRows=0,lithiusMixedRows=0,filenameFooters=0;
+let recoveryGroups=0,scrubGroups=0,wettingGroups=0,consumableOutcomeGroups=0,additionalWipeGroups=0,fo14FinalWipeGroups=0,nonChineseCompleteGroups=0,klaUtahRecipeReference=0,ritAsmlReferenceRoles=0,fo11DegreeSupplement=0,fo32CompleteCondition=0,positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0,ritReticleUnloadGroups=0,ritAlignmentFiveReadings=0,yaleGroupedReadings=0,fo10WholeReadings=0,cornellHeldReadings=0,lithiusLiteralRows=0,lithiusMixedRows=0,filenameFooters=0;
 const newCompleteSourceGroups=new Map([['foamtec-13-exact-source-review-5-9',1]]);
-const verifiedNewCompleteSourceGroups=new Set();let fo26WholeCaption=0;
+const verifiedNewCompleteSourceGroups=new Set();let completeProcedureRows=0;let fo26WholeCaption=0;
 const provider=()=>{model++;throw Error('unexpected provider');};
 const footerAppSource=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const footerAppStart=footerAppSource.indexOf('function currentFilenameFooter('),footerAppEnd=footerAppSource.indexOf('function maintenanceRenderingContext(',footerAppStart);
@@ -80,7 +99,7 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
   const doc={fileDigest:edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1}))};
   const bom=g.find(x=>x.group==='fo09-p1-complete-bom');
   const loaded=new Map(),fo13Primary=edition==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899',reviewedProcedurePrimaryPage=new Map([['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',3],['9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac',5]]).get(edition),fo14CaptionPrimary=edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',ocrPrimary=new Map([["e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",[5,4,"b9ca42d0d48d396d82ea045f3d6eedf300684ecdb3d21c364987b9895b9b3154","76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b"]],["40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",[1,8,"d4327f5b2426e44b791156f66d922652087b1703ea01b5fe3dce14d22510ee2b","f66200d80a1ba93481c09da29593e15e7da756d13e39db494c5dd486d52db7f7"]],["5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",[1,6,"f7d4153898680447da7ce206c48b0cd66e95f93efb16614e619a49c230b673b7","e52fe66ad18c44456559474464fb691b745e06e70df27e8d819f93907728e4e8"]]]).get(edition),unityAtomic=edition==='5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630',lithiusRoleEdition=edition==='1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122';
-  if(bom||fo13Primary||reviewedProcedurePrimaryPage||fo14CaptionPrimary||ocrPrimary||unityAtomic||lithiusRoleEdition||edition==='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'){
+  if(recoveryScopes.some(q=>q.edition===edition)||scrubScopes.some(q=>q.edition===edition)||wettingScopes.some(q=>q.edition===edition)||outcomeScopes.some(q=>q.edition===edition)||wipeScopes.some(q=>q.edition===edition)||completeNonChineseSourceEdition(edition)||edition==='f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793'||reconstructedCatalog.some(x=>x.edition===edition&&x.referenceModelSuffix)||g.some(x=>x.completeProcedure)||bom||fo13Primary||reviewedProcedurePrimaryPage||fo14CaptionPrimary||ocrPrimary||unityAtomic||lithiusRoleEdition||edition==='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'){
    // Actual untouched native source for every page of this one edition:
    // exercise the same fresh document-scoped lexical resolution that can
    // veto an otherwise valid complete group in the ordinary/SOP writer.
@@ -181,9 +200,31 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
      assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
      for(const row of proof.readings){assert.equal(H(row.source),row.sourceSHA);if(row.target!==null)assert.equal(H(row.target),row.targetSHA);else assert.match(row.retainTargetSHA,/^[a-f0-9]{64}$/);}
      reconstructedAffected+=proof.affected;reconstructedMembers+=proof.readings.length;
+     const ritReticle=await verifyRitReticleUnloadSource({doc,args,token,proof,entry:reconstructedCatalog.find(x=>x.edition===edition&&x.page===page)});ritReticleUnloadGroups+=ritReticle.groups;negatives+=ritReticle.negatives;
+     const ritAlignment=await verifyRitAlignmentFiveSource({doc,args,token,proof,entry:reconstructedCatalog.find(x=>x.edition===edition&&x.page===page)});ritAlignmentFiveReadings+=ritAlignment.groups;negatives+=ritAlignment.negatives;
+     if(m.id==='foamtec-32'&&page===5){
+      const result=await verifyFo32CompleteConditionFixture({doc,args,token,proof});
+      fo32CompleteCondition+=result.groups;negatives+=result.negatives;
+     }
+     if(m.id==='rit-asml'&&page===1){
+      const result=await verifyRitAsmlReferenceRoleFixture({doc,args,token,proof});
+      ritAsmlReferenceRoles+=result.groups;negatives+=result.negatives;
+     }
+     if(m.id==='kla-tencor-utah'&&page===2){
+      const result=await verifyKlaUtahRecipeReferenceFixture({doc,args,token,proof});
+      klaUtahRecipeReference+=result.groups;negatives+=result.negatives;
+     }
+     const outcomeProof=await verifyConsumableOutcomeSourceFixture({doc,args,token,proof});consumableOutcomeGroups+=outcomeProof.groups;negatives+=outcomeProof.negatives;
+     const recoveryProof=await verifyRecoverySourceFixture({doc,args,token,proof});recoveryGroups+=recoveryProof.groups;negatives+=recoveryProof.negatives;
+     const scrubProof=await verifyScrubSourceFixture({doc,args,token,proof});scrubGroups+=scrubProof.groups;negatives+=scrubProof.negatives;
+     const wettingProof=await verifyWettingSourceFixture({doc,args,token,proof});wettingGroups+=wettingProof.groups;negatives+=wettingProof.negatives;
+     const wipeProof=await verifyAdditionalFinalWipeSourceFixture({doc,args,token,proof});additionalWipeGroups+=wipeProof.groups;negatives+=wipeProof.negatives;
+     const completeNonChinese=await verifyNonChineseCompleteSourceFixture({doc,args,token,proof});
+     nonChineseCompleteGroups+=completeNonChinese.groups;negatives+=completeNonChinese.negatives;
+     const fo14FinalWipe=await verifyFo14FinalWipeSourceFixture({doc,args,token,proof});fo14FinalWipeGroups+=fo14FinalWipe.groups;negatives+=fo14FinalWipe.negatives;
      if(m.id==='foamtec-26'&&page===5){
-      assert.equal(proof.affected,3);assert.equal(proof.readings.length,1);
-      assert.deepEqual(proof.affectedRows.map(x=>x.index),[14,15,16]);const [whole]=proof.readings;
+      assert.equal(proof.affected,4);assert.equal(proof.readings.length,2);
+      assert.deepEqual(proof.affectedRows.map(x=>x.index),[9,14,15,16]);const whole=proof.readings.find(r=>r.targetSHA==='0ea5b2949cbd8faad7dbd0d0c05717b645a700e9bcae0ad278a82da8fc5c89f2');
       assert.equal(whole.targetSHA,'0ea5b2949cbd8faad7dbd0d0c05717b645a700e9bcae0ad278a82da8fc5c89f2');
       assert.ok(printedNumericInvariant(whole.source,whole.target).exact);assert.deepEqual(translationIssues(whole.source,whole.target,true),[]);
       assert.equal(whole.paintAuthority,false);assert.equal(whole.ownerApproved,false);assert.equal(whole.automaticStore,false);
@@ -240,7 +281,7 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
       const resolved=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(edition)});
       const u=s.units[index];assert.equal(H(u.text),r.sourceSHA);
       assert.equal(Boolean(catalogConflict(u.text,catalogue)??scopedLexicalConflict(u.text,resolved)),false);assert.deepEqual(translationIssues(u.text,r.target,true),[]);
-      assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary),1);assert.equal(proof.paintAuthority,false);
+      assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary,{supplementalExpected:primary.finalWipeSupplement?[primary.finalWipeSupplement.target]:[]}),1);assert.equal(proof.paintAuthority,false);
      }
      // Three already-reviewed, complete single native source members had
      // only supplemental readings. Exercise the real exact primary path.
@@ -300,7 +341,13 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
      }
      const numericBOM=['055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39','da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'].includes(edition)&&page===1;
      if(numericBOM){
-      const primary=reconstructedCatalog.find(x=>x.edition===edition&&x.page===page);assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary),primary.affected.length);
+      const primary=reconstructedCatalog.find(x=>x.edition===edition&&x.page===page);
+      const supplementalExpected=[primary.supplementalNativeGroup?.target,primary.fo11WipeSupplement?.target,primary.fo11NitrideSupplement?.target].filter(x=>typeof x==='string');
+      assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary,{supplementalExpected}),primary.affected.length);
+      if(edition==='055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39'){
+       const result=await verifyFo11DegreeSupplementFixture({doc,args,token,proof});
+       fo11DegreeSupplement+=result.groups;negatives+=result.negatives;
+      }
       if(edition==='da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680'){const structural=await verifyFo17PartialNativeFixture(new Uint8Array(bytes));assert.equal(structural.positive,1);negatives+=structural.negative;}
       const numbers=x=>x.normalize('NFKC').match(/[-+−]?\d+(?:[.,]\d+)*/gu)?.map(v=>v.replace('−','-'))??[];
       for(const r of proof.readings){assert.deepEqual(numbers(r.source),numbers(r.target));assert.deepEqual(translationIssues(r.source,r.target,true),[]);assert.equal(guardDomainSenseDraft(r.source,{text:r.target}).issue??null,null);}
@@ -316,8 +363,8 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
       // Test exact existing digest verifier with a deliberately changed
       // target under the original pinned hash. This is not an admission API.
       const altered=JSON.parse(JSON.stringify(reconstructedCatalog)),alteredGroup=altered.find(q=>q.edition===edition&&q.page===page);alteredGroup.members[0].target+=' 999';
-      const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import catalog .*;$/mu,'').replace(/export /gu,'');
-      const bad=new Function('catalog',exactCode+';return preparePublicReconstructedBodyReading;')(altered);
+      const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+      const bad=new Function('catalog','printedNumericInvariant','printedNumericTokens','translationIssues',exactCode+';return preparePublicReconstructedBodyReading;')(altered,printedNumericInvariant,printedNumericTokens,translationIssues);
       assert.equal(await bad(args),null);negatives++;
      }
      const x=raw.items[0].transform,old=x[4];x[4]+=.0001;
@@ -343,6 +390,15 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
     assert.ok(token,'actual exact native source group proof');
     const context={documentDigest:edition,sourcePage:page,nativePageLines:s.units.map(u=>u.text),publicTechnicalToken:token};
     for(const group of groupsHere){
+     if(group.completeProcedure){
+      const catalogue=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]);
+      const defaults=parseGlossary(defaultTerms(detectDocumentProfile(doc.sections)));
+      const reviewed=reviewedCorpusTerms(doc.sections,doc.fileDigest);
+      const resolution=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(doc.fileDigest)});
+      const lexicalConflict=u=>Boolean(catalogConflict(u.text,catalogue)??scopedLexicalConflict(u.text,resolution));
+      completeProcedureRows+=await verifyPublicCompleteProcedureFixture(doc,s,group,lexicalConflict);
+      negatives+=group.rows.length+2;
+     }
      if(newCompleteSourceGroups.has(group.group)){
       assert.equal(group.rows.length,newCompleteSourceGroups.get(group.group));
       assert.ok(!verifiedNewCompleteSourceGroups.has(group.group));
@@ -383,6 +439,8 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
  }finally{await task.destroy();}
 }
 const open=(data,options)=>getDocument({data,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS,...options});
+const fo13NativeProof=await verifyFo13NativeOmission({source:new Uint8Array(await readFile(path.join(fixtures,'foamtec-13.pdf'))),open,OPS});
+console.log(JSON.stringify({fo13NativeProof}));
 let canonicalImageOwners=0;
 const allImageClaims=[...publicTechnicalImageClaims,...publicImageReadingCatalog.filter(c=>!c.proofKind)];
 for(const edition of [...new Set(allImageClaims.map(c=>c.edition))]){
@@ -392,10 +450,29 @@ for(const edition of [...new Set(allImageClaims.map(c=>c.edition))]){
  assert.equal(proved.length,expected.length);
  for(const c of expected){const hit=proved.find(x=>exactReviewedImageOwnerClaim(x,c));assert.equal(hit?.rgbaSHA,c.rgbaSHA);assert.equal(hit?.regionRGBAsha,c.regionRGBAsha);assert.deepEqual(hit?.regionPixels,c.regionPixels);if(c.contextProof){assert.deepEqual(hit?.contextProof,c.contextProof);assert.deepEqual(hit?.sourceAliases,c.sourceAliases);assert.equal(exactReviewedImageOwnerClaim(hit,{...c,contextProof:{...c.contextProof,rgbaSHA:'0'.repeat(64)}}),false);assert.equal(exactReviewedImageOwnerClaim(hit,{...c,contextProof:{...c.contextProof,box:c.contextProof.box.map(v=>v+.1)}}),false);negatives+=2;}if(c.compactPaint){assert.deepEqual(hit?.compactPaint,c.compactPaint);assert.equal(H(Uint8Array.from(hit.compactBackdrop)),c.compactPaint.edgeSHA);}}
  canonicalImageOwners+=proved.length;
+ // Exact new labels additionally fail if the native text owner intersects
+ // the reviewed subcrop, even when the real original and all image hashes
+ // are kept. Existing separate claims in the same edition remain unchanged.
+ for(const c of expected.filter(x=>x.nativeRegionClear)){
+  const overlapOpen=(data,options)=>{
+   const actual=open(data,options);
+   return {destroy:()=>actual.destroy(),promise:actual.promise.then(doc=>({getPage:async page=>{
+    const pg=await doc.getPage(page);
+    if(page!==c.page)return pg;
+    const read=pg.getTextContent.bind(pg);
+    pg.getTextContent=async()=>{const q=await read();return {...q,items:[...q.items,{str:'synthetic-owner-conflict',width:1,height:1,transform:[1,0,0,1,c.sourceReadingBox[0],c.sourceReadingBox[1]]}]};};
+    return pg;
+   }}))};
+  };
+  const held=await readCanonicalReviewedImageOwnerBatch({source:new Uint8Array(imageBytes),edition,open:overlapOpen,OPS});
+  assert.deepEqual(held.map(x=>x).sort((a,b)=>a.page-b.page),proved.filter(x=>!exactReviewedImageOwnerClaim(x,c)).map(x=>x).sort((a,b)=>a.page-b.page));
+  assert.equal(exactReviewedImageOwnerClaim(proved.find(x=>exactReviewedImageOwnerClaim(x,c)),{...c,nativeRegionClear:false}),false);
+  negatives+=2;
+ }
  const corrupted=new Uint8Array(imageBytes);corrupted[100]^=1;
  assert.deepEqual(await readCanonicalReviewedImageOwnerBatch({source:corrupted,edition,open,OPS}),[]);negatives++;
 }
-assert.equal(canonicalImageOwners,69);
+assert.equal(canonicalImageOwners,73);
 let compositedImageOwners=0;
 for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))]){
  const file=registry.find(r=>r.sha256===edition),imageBytes=new Uint8Array(await readFile(path.join(fixtures,file.id+'.pdf'))),expected=publicCompositedSourceClaims.filter(c=>c.edition===edition);
@@ -408,5 +485,5 @@ for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))
  assert.deepEqual(await readCanonicalReviewedCompositedBatch({source:imageBytes,edition,open,OPS,createCanvas:driftCanvas}),[]);assert.ok(canvasCalls>0);negatives++;
  compositedImageOwners+=p.length;
 }
-assert.equal(filenameFooters,68);assert.deepEqual([...verifiedNewCompleteSourceGroups].sort(),[...newCompleteSourceGroups.keys()].sort());assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,109);assert.equal(reconstructedMembers,77);assert.equal(fo26WholeCaption,1);assert.equal(cornellHeldReadings,16);assert.equal(yaleGroupedReadings,9);assert.equal(fo10WholeReadings,4);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
-console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,yaleGroupedReadings,fo10WholeReadings,cornellHeldReadings,fo26WholeCaption,filenameFooters,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));
+assert.equal(consumableOutcomeGroups,3);assert.equal(additionalWipeGroups,15);assert.equal(fo14FinalWipeGroups,5);assert.equal(nonChineseCompleteGroups,4);assert.equal(klaUtahRecipeReference,1);assert.equal(ritAsmlReferenceRoles,1);assert.equal(fo11DegreeSupplement,1);assert.equal(fo32CompleteCondition,1);assert.equal(completeProcedureRows,15);assert.equal(filenameFooters,68);assert.deepEqual([...verifiedNewCompleteSourceGroups].sort(),[...newCompleteSourceGroups.keys()].sort());assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,226);assert.equal(reconstructedMembers,164);assert.equal(recoveryGroups,17);assert.equal(scrubGroups,19);assert.equal(wettingGroups,14);assert.equal(ritReticleUnloadGroups,1);assert.equal(ritAlignmentFiveReadings,5);assert.equal(fo26WholeCaption,1);assert.equal(cornellHeldReadings,16);assert.equal(yaleGroupedReadings,9);assert.equal(fo10WholeReadings,4);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
+console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,recoveryGroups,scrubGroups,wettingGroups,consumableOutcomeGroups,additionalWipeGroups,fo14FinalWipeGroups,nonChineseCompleteGroups,klaUtahRecipeReference,ritAsmlReferenceRoles,fo11DegreeSupplement,fo32CompleteCondition,ritReticleUnloadGroups,ritAlignmentFiveReadings,yaleGroupedReadings,fo10WholeReadings,cornellHeldReadings,fo26WholeCaption,filenameFooters,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));
