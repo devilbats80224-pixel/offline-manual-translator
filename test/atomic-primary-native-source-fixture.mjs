@@ -1,4 +1,5 @@
-import {atomicPrimaryWireRequest,atomicPrimaryWireProof} from '../src/pdf-native-atomic-primary-wire.mjs';
+import {verifyAtomicPrimaryNativeHostCandidate} from '../src/pdf-native-display-replacement.mjs';
+import {atomicPrimaryWireRequest,atomicPrimaryWireProof,atomicPrimaryHostStage} from '../src/pdf-native-atomic-primary-wire.mjs';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
 import {fitMixedNativeMember,mixedCarrierLineReceipt} from '../src/pdf-native-mixed-member-fit.mjs';
 // Exact authorized original source proof only; no page raster, browser,
@@ -85,7 +86,24 @@ async function verifyAtomicPrimaryWire(source,sourceSha,request,plan){
  const ok=await send();assert.ok(isNativeWorkerReceipt(ok)&&Object.isFrozen(ok.atomicPrimary.lines[0].advances));assert.equal(isNativeWorkerReceipt({...ok}),false);
  for(const mutate of [d=>d.nonce='0'.repeat(32),d=>d.version='0'.repeat(64),d=>d.finalSha='0'.repeat(64),d=>d.atomicPrimaryProof.revision++,d=>d.atomicPrimaryProof.paintAuthority=true,d=>d.urlProof={}])assert.equal(await send(mutate),null);
  assert.equal(await send(null,d=>{d.atomicPrimaryProof.lines[0].placement.x+=1;}),null,'same-reference post-await wire receipt mutation must not survive');
- return {wirePositive:2,wireNegative:35};
+ // Both real native source configurations must prove identical original
+ // omission; host must not change its production PDF.js configuration to
+ // force a green font/physical acceptance.
+ const hostOpen=(data,extra={})=>getDocument({data,isEvalSupported:false,disableFontFace:false,useSystemFonts:true,verbosity:VerbosityLevel.ERRORS,...extra});
+ const hostPlan=await prepareAtomicPrimaryNativeSource({source,sourceSha,request:structuredClone(request),open:hostOpen,OPS});
+ assert.ok(hostPlan);assert.equal(hostPlan.omitted.binding.sha,plan.omitted.binding.sha);assert.deepEqual(hostPlan.members.map(m=>m.spans),plan.members.map(m=>m.spans));
+ // This intentionally uses only the independently omitted PDF and synthetic
+ // typed receipt, never claims actual host pixels. It reaches the real
+ // host verifier's precise held stage with zero local canvas rendering.
+ const candidate=plan.omitted.bytes.slice(),hostReceipt={sourceSha,finalSha:H(candidate),scopes:wire.scopes,atomicPrimary:receipt};
+ const observed=[],run=overrides=>verifyAtomicPrimaryNativeHostCandidate({source,sourceSha,request:structuredClone(request),candidate,receipt:structuredClone(hostReceipt),open:hostOpen,OPS,createCanvas(){return null;},current:()=>true,onStage:s=>observed.push(atomicPrimaryHostStage(s)),...overrides});
+ assert.equal(await run(),false);assert.equal(observed.at(-1),'host-font-fit-held');
+ observed.length=0;assert.equal(await run({receipt:{...hostReceipt,finalSha:'0'.repeat(64)}}),false);assert.equal(observed.at(-1),'host-admission-held');
+ const wrongScope=structuredClone(hostReceipt);wrongScope.scopes[0][0]+=.01;observed.length=0;assert.equal(await run({receipt:wrongScope}),false);assert.equal(observed.at(-1),'host-source-scopes-held');
+ const wrongLine=structuredClone(hostReceipt);wrongLine.atomicPrimary.lines[0].targetSHA='0'.repeat(64);observed.length=0;assert.equal(await run({receipt:wrongLine}),false);assert.equal(observed.at(-1),'host-carrier-target-held');
+ const wrongStyle=structuredClone(hostReceipt);wrongStyle.atomicPrimary.members[0].boldSpans++;observed.length=0;assert.equal(await run({receipt:wrongStyle}),false);assert.equal(observed.at(-1),'host-carrier-style-held');
+ for(const wrong of ['raw secret','host-pixels-unknown-held','host-font-fit-held raw',null,1,{}])assert.equal(atomicPrimaryHostStage(wrong),'unknown');
+ return {wirePositive:2,wireNegative:35,sourceHostOptions:2,hostStageNegatives:11};
 }
 export async function verifyAtomicPrimaryNativeSource({args,entry}){
  if(entry?.semanticRole!=='reticle-unload-ui-pair-v1')return {groups:0,negatives:0};

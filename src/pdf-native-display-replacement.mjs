@@ -853,37 +853,53 @@ export async function prepareAtomicPrimaryNativeCandidate({source,sourceSha,requ
 // bytes and validates the actual transferred candidate, not merely a claimed
 // worker count. Nothing is published here; the host must still run direct
 // canvas and final Save protection against this exact candidate.
-export async function verifyAtomicPrimaryNativeHostCandidate({source,sourceSha,request,candidate,receipt,open,OPS,createCanvas,signal,current}={}){
- let plan;
+export async function verifyAtomicPrimaryNativeHostCandidate({source,sourceSha,request,candidate,receipt,open,OPS,createCanvas,signal,current,onStage}={}){
+ let plan,last='host-admission';
  const live=()=>!signal?.aborted&&current?.()===true&&(!plan||atomicPrimaryNativeSourceCurrent(plan));
+ const stage=s=>{last=s;try{onStage?.(s);}catch{}};
+ const hold=s=>{stage(s);return false;};
  try{
-  if(!live()||!(candidate instanceof Uint8Array)||typeof createCanvas!=='function'||!receipt||receipt.sourceSha!==sourceSha||await hash(candidate)!==receipt.finalSha||!live())return false;
-  plan=await prepareAtomicPrimaryNativeSource({source,sourceSha,request,open,OPS,signal});if(!plan||!live()||!same(plan.omitted.binding.scopes,receipt.scopes))return false;
-  const lines=[];let ix=0;
+  if(!live()||!(candidate instanceof Uint8Array)||typeof createCanvas!=='function'||!receipt||receipt.sourceSha!==sourceSha||await hash(candidate)!==receipt.finalSha||!live())return hold('host-admission-held');
+  stage('host-source-plan');plan=await prepareAtomicPrimaryNativeSource({source,sourceSha,request,open,OPS,signal});if(!plan||!live())return hold('host-source-plan-held');
+  if(!same(plan.omitted.binding.scopes,receipt.scopes))return hold('host-source-scopes-held');
+  stage('host-carrier-plan');const lines=[];let ix=0;
   for(const m of plan.members){let offset=0;
    for(const q of m.scopes){const r=receipt.atomicPrimary.lines[ix++],localized=m.target.slice(offset,offset+r.chars),{x,y,size}=r.placement;let cursor=x;
-    if(r.rowIndex!==m.rowIndex||textSHA(localized)!==r.targetSHA)return false;
+    if(r.rowIndex!==m.rowIndex||textSHA(localized)!==r.targetSHA)return hold('host-carrier-target-held');
     const glyphs=Array.from(localized,(text,i)=>{const advance=r.advances[i],glyph={text,bold:m.spans.some(s=>offset+i>=s.start&&offset+i<s.end),italic:false,x:cursor,advance};cursor+=advance*size/1000;return glyph;});
-    const line={rowIndex:m.rowIndex,localized,placement:{x,y,size},glyphs,box:q},verified=mixedCarrierLineReceipt(line);if(!verified||verified.targetSHA!==r.targetSHA||Math.abs(verified.width-r.width)>1e-6)return false;
+    const line={rowIndex:m.rowIndex,localized,placement:{x,y,size},glyphs,box:q},verified=mixedCarrierLineReceipt(line);if(!verified||verified.targetSHA!==r.targetSHA||Math.abs(verified.width-r.width)>1e-6)return hold('host-carrier-plan-held');
     lines.push(line);offset+=r.chars;
-   }if(offset!==m.target.length)return false;
+   }if(offset!==m.target.length)return hold('host-carrier-target-held');
   }
-  if(ix!==receipt.scopes.length||!live()||receipt.atomicPrimary.members.some((m,i)=>m.boldSpans!==plan.members[i].spans.length))return false;
-  const independentlyMeasured=measureAtomicPrimaryMemberLines(plan,createCanvas);
-  const layoutKey=l=>[l.rowIndex,l.localized,l.box,l.placement,l.glyphs.map(g=>[g.text,g.bold,g.italic,g.x,g.advance])];
-  if(!independentlyMeasured||!same(independentlyMeasured.map(layoutKey),lines.map(layoutKey))||!live())return false;
-  const raw=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),next=await PDFDocument.load(candidate,{updateMetadata:false,throwOnInvalidObject:true});
-  if(!live()||!await sameAtomicPrimaryResourceSubset(raw,next,request.pageNumber,lines,true)||!await sameAtomicPrimaryNonselectedPages(raw,next,request.pageNumber)||!live()||
-     !await verifyMixedCarrierOccurrenceReadback(candidate,request.pageNumber,lines)||!live())return false;
-  const before=await readPage(open,source,request.pageNumber,createCanvas,signal),clean=await readPage(open,plan.omitted.bytes,request.pageNumber,createCanvas,signal);
-  if(!live()||!before||!clean)return false;
-  const final=await readPage(open,candidate,request.pageNumber,createCanvas,signal,true);
-  if(!live()||!final||[before,clean,final].some(r=>r.rotation!==0||r.pages!==before.pages||!same(r.view,request.view)))return false;
-  const additions=[];let cursor=0;for(const item of final.items){if(cursor<clean.items.length&&same(item,clean.items[cursor]))cursor++;else additions.push(item);}
-  if(cursor!==clean.items.length||additions.length!==lines.length||additions.some((item,i)=>!exactMixedCarrierReadback(item,lines[i])))return false;
-  for(const [i,a] of before.renders.entries()){const b=clean.renders[i],c=final.renders[i];
-   if(!delta(a,b,receipt.scopes)||!delta(b,c,receipt.scopes)||!delta(a,c,receipt.scopes)||receipt.scopes.some(q=>!preservedRasterHeadingPixels(a,b,c,q)))return false;
+  if(ix!==receipt.scopes.length||!live()||receipt.atomicPrimary.members.some((m,i)=>m.boldSpans!==plan.members[i].spans.length))return hold('host-carrier-style-held');
+  stage('host-font-fit');const independentlyMeasured=measureAtomicPrimaryMemberLines(plan,createCanvas);
+  if(!independentlyMeasured||!live())return hold('host-font-fit-held');
+  // Exact same equality as the prior gate, but distinguish its actual
+  // independent source/geometry/metric mismatch without recording text.
+  if(independentlyMeasured.length!==lines.length||independentlyMeasured.some((l,i)=>l.rowIndex!==lines[i].rowIndex||l.localized!==lines[i].localized))return hold('host-font-line-held');
+  if(independentlyMeasured.some((l,i)=>!same(l.box,lines[i].box)||!same(l.placement,lines[i].placement)))return hold('host-font-placement-held');
+  const glyphKey=g=>[g.text,g.bold,g.italic,g.x,g.advance];
+  if(independentlyMeasured.some((l,i)=>!same(l.glyphs.map(glyphKey),lines[i].glyphs.map(glyphKey)))||!live())return hold('host-font-advances-held');
+  stage('host-resource-projection');const raw=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),next=await PDFDocument.load(candidate,{updateMetadata:false,throwOnInvalidObject:true});
+  if(!live()||!await sameAtomicPrimaryResourceSubset(raw,next,request.pageNumber,lines,true)||!live())return hold('host-resource-projection-held');
+  stage('host-nonselected-pages');if(!await sameAtomicPrimaryNonselectedPages(raw,next,request.pageNumber)||!live())return hold('host-nonselected-pages-held');
+  stage('host-raw-carrier');if(!await verifyMixedCarrierOccurrenceReadback(candidate,request.pageNumber,lines)||!live())return hold('host-raw-carrier-held');
+  stage('host-original-render');const before=await readPage(open,source,request.pageNumber,createCanvas,signal);if(!live()||!before)return hold('host-original-render-held');
+  stage('host-clean-render');const clean=await readPage(open,plan.omitted.bytes,request.pageNumber,createCanvas,signal);if(!live()||!clean)return hold('host-clean-render-held');
+  stage('host-candidate-render');const final=await readPage(open,candidate,request.pageNumber,createCanvas,signal,true);
+  if(!live()||!final)return hold('host-candidate-render-held');
+  if([before,clean,final].some(r=>r.rotation!==0||r.pages!==before.pages||!same(r.view,request.view)))return hold('host-candidate-geometry-held');
+  stage('host-native-transcript');const additions=[];let cursor=0;for(const item of final.items){if(cursor<clean.items.length&&same(item,clean.items[cursor]))cursor++;else additions.push(item);}
+  if(cursor!==clean.items.length||additions.length!==lines.length)return hold('host-native-transcript-held');
+  if(additions.some((item,i)=>!exactMixedCarrierReadback(item,lines[i])))return hold('host-native-carrier-held');
+  for(const [i,a] of before.renders.entries()){const b=clean.renders[i],c=final.renders[i],scale=i===0?'one':'one-five';
+   stage('host-pixels-'+scale);
+   if(!delta(a,b,receipt.scopes))return hold('host-omission-pixels-'+scale+'-held');
+   if(!delta(b,c,receipt.scopes))return hold('host-foreground-pixels-'+scale+'-held');
+   if(!delta(a,c,receipt.scopes))return hold('host-final-pixels-'+scale+'-held');
+   if(receipt.scopes.some(q=>!preservedRasterHeadingPixels(a,b,c,q)))return hold('host-protected-pixels-'+scale+'-held');
   }
-  return live()&&await hash(candidate)===receipt.finalSha&&live();
- }catch{return false;}
+  if(!live()||await hash(candidate)!==receipt.finalSha||!live())return hold('host-final-custody-held');
+  stage('host-proved');return live();
+ }catch{return hold(last+'-exception');}
 }

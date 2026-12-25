@@ -49,3 +49,10 @@ export function atomicPrimaryWireProof(p,edition,scopes,proofs,receipt){
   return JSON.parse(JSON.stringify(receipt));
  }catch{return null;}
 }
+
+// Passive failure taxonomy only. Never forward raw text, numeric glyph
+// metrics, resource names, source hashes or arbitrary exception strings.
+const hostStages=new Set(['host-admission','host-admission-held','host-source-plan','host-source-plan-held','host-source-scopes-held','host-carrier-plan','host-carrier-target-held','host-carrier-plan-held','host-carrier-style-held','host-font-fit','host-font-fit-held','host-font-line-held','host-font-placement-held','host-font-advances-held','host-resource-projection','host-resource-projection-held','host-nonselected-pages','host-nonselected-pages-held','host-raw-carrier','host-raw-carrier-held','host-original-render','host-original-render-held','host-clean-render','host-clean-render-held','host-candidate-render','host-candidate-render-held','host-candidate-geometry-held','host-native-transcript','host-native-transcript-held','host-native-carrier-held','host-pixels-one','host-pixels-one-five','host-final-custody-held','host-proved']);
+for(const scale of ['one','one-five'])for(const kind of ['omission','foreground','final','protected'])hostStages.add('host-'+kind+'-pixels-'+scale+'-held');
+for(const s of [...hostStages])if(!s.endsWith('-held'))hostStages.add(s+'-exception');
+export const atomicPrimaryHostStage=value=>typeof value==='string'&&hostStages.has(value)?value:'unknown';
