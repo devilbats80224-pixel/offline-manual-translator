@@ -1,0 +1,38 @@
+name: Diagnostic only - exact original source label pixels
+on:
+  push:
+    branches: [test/small-label-source-density-29ffbf0]
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/small-label-source-density-29ffbf0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact reviewed source and diagnostic-only change
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 29ffbf0faac42c226580f60f68adc6a432c991ba
+          test "$(git rev-parse HEAD^^{tree})" = ff9489e7d58e617e03e7438130534e81804321e3
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+          diff -u <(printf '%s\n' .github/workflows/small-label-exact-density-probe.yml test/small-label-exact-density-probe.mjs | LC_ALL=C sort) <(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install exact pinned source probe dependencies
+        run: npm ci --ignore-scripts
+      - name: Existing backdrop proof regression and authenticated source font
+        run: |
+          set -euo pipefail
+          node --test test/ocr-in-place-backdrop.test.mjs
+          python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/focused-cjk-font"
+          npx playwright install --with-deps chromium
+      - name: Actual exact synthetic original pixel density witness (no OCR or model)
+        run: node test/small-label-exact-density-probe.mjs
