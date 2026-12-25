@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {registerHooks} from 'node:module';
+import {readFileSync} from 'node:fs';
+const hooks=registerHooks({load(url,context,next){
+ if(url.endsWith('.wasm')&&url.includes('/pdfjs-dist/wasm/'))return {shortCircuit:true,format:'module',source:'export default Uint8Array.from(Buffer.from('+JSON.stringify(readFileSync(new URL(url)).toString('base64'))+',"base64"))'};
+ return next(url,context);
+}});
+const {openLayout,pipePDF}=await import('../src/layout.mjs');const {pdfjs}=await import('../src/read.mjs');hooks.deregister();
+import {createLiveReaderLedger} from '../src/live-reader-coverage.mjs';
+
+// True PDF native source extraction, not an injected source graph. The
+// synthetic PNG is deliberately one pixel: this test proves admission to the
+// established OCR route, never a recognized label or a completed translation.
+const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+async function fixture({image=true,body=false}={}){
+ const doc=await PDFDocument.create(),p=doc.addPage([1000,1000]),font=await doc.embedFont(StandardFonts.Helvetica);
+ p.drawText('123456789',{x:70,y:900,size:16,font});
+ if(body)p.drawText('OBJECTIVE:',{x:300,y:900,size:16,font});
+ if(image){const png=await doc.embedPng(pixel);for(const [x,y,width,height] of [[70,630,160,110],[320,630,136,100],[610,630,100,80]])p.drawImage(png,{x,y,width,height});}
+ return new File([await doc.save()],'synthetic-native-numeric-and-graphic.pdf');
+}
+test('numeric native text cannot block a real separately inventoried raster from local OCR admission',async()=>{
+ const file=await fixture(),sourceTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(await file.arrayBuffer())});
+ try{const raw=await (await (await sourceTask.promise).getPage(1)).getTextContent();assert.deepEqual(raw.items.filter(x=>x.str?.trim()).map(x=>x.str),['123456789']);}finally{await sourceTask.destroy();}
+ const doc=await openLayout(file,undefined,{allowOcr:true,identify:true});
+ assert.equal(doc.hasEnglish,false);
+ assert.deepEqual(doc.scannedPages,[]);
+ assert.deepEqual(doc.illustratedPages,[1]);
+ assert.equal(doc.sections[0].units.length,0);
+ assert.equal(doc.graphicInventoryAt(1).rasterCount,3);
+ assert.deepEqual(doc.rasterAt(1),[[70,630,230,740],[320,630,456,730],[610,630,710,710]]);
+ const ledger=createLiveReaderLedger(doc,[],{maintenance:false});
+ assert.ok(ledger);
+ const source=ledger.snapshot();
+ assert.equal(source.total,0);assert.equal(source.processed,0);assert.equal(source.graphicPending,1);
+ assert.equal(source.semanticAccepted,false);assert.equal(source.visualAccepted,false);
+ assert.equal(source.processState,'processing');
+});
+test('no raster or disabled local OCR does not manufacture translatable text; native prose case stays normal',async()=>{
+ await assert.rejects(openLayout(await fixture({image:false}),undefined,{allowOcr:true}),/沒有可翻譯的英文文字/u);
+ await assert.rejects(openLayout(await fixture(),undefined,{allowOcr:false}),/沒有可翻譯的英文文字/u);
+ const doc=await openLayout(await fixture({body:true}),undefined,{allowOcr:true});
+ assert.equal(doc.hasEnglish,true);assert.deepEqual(doc.sections[0].units.map(u=>u.text),['OBJECTIVE:']);
+ assert.deepEqual(doc.illustratedPages,[1]);assert.deepEqual(doc.scannedPages,[]);
+});

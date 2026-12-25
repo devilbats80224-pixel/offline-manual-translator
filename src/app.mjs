@@ -1331,7 +1331,7 @@ function liveReader(j,{sync=false,force=false,row=null,page=null,scan=null}={}){
   if(!force&&now-(liveReaderPublished.get(j)??-Infinity)<250)return null;
   liveReaderPublished.set(j,now);
   const output=uploadOutputReceipts.get(j),valid=output&&output.selectionEpoch===nativeSelectionEpoch&&(output.generation?output.generation.current():outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,revision));
-  const report=r.ledger.snapshot({bodyFinished:finished(j),output:valid?{overflow:output.overflow,layoutRows:output.layoutRows}:null});
+  const report=r.ledger.snapshot({bodyFinished:finished(j)||j.doc.hasEnglish===false&&ocrReady(j),output:valid?{overflow:output.overflow,layoutRows:output.layoutRows}:null});
   if(!report)throw Error('source ledger stale');
   $('count').dataset.liveReaderCoverage=JSON.stringify(report);liveReaderOutput().textContent=liveCoverageLabel(report);return report;
  }catch{liveReaderLedgers.delete(j);if(current===j){delete $('count').dataset.liveReaderCoverage;liveReaderOutput().textContent=liveCoverageLabel(null);}return null;}

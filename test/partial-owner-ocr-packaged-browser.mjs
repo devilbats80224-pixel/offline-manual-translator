@@ -110,16 +110,27 @@ try{
     channel.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.fixtureTerminal=data.type;};channel.port1.start();
     frame.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:e.data.nonce,page:1,file:new File([new Uint8Array(bytes)],'synthetic-partially-read-owner.pdf',{type:'application/pdf'})},location.origin,[channel.port2]);});document.body.append(frame);
   },[...input]);
-  await page.waitForFunction(()=>window.fixtureTerminal!==null,null,{timeout:120000});assert.equal(await page.evaluate(()=>window.fixtureTerminal),'sop:full-accepted:v1');
+  await page.waitForFunction(()=>window.fixtureTerminal!==null,null,{timeout:120000});
+  const admission=await page.evaluate(()=>window.fixtureTerminal);receipt.sopAdmission=admission;
+  assert.equal(admission,'sop:full-accepted:v1');
   view=page.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(view);await install(view);await disable(view);await view.locator('#go').click({timeout:15000});
  }
  stage='actual-embedded-ocr';
- await view.waitForFunction(()=>document.querySelectorAll('#ocr-results > section').length===1&&document.getElementById('save')?.disabled===false,null,{timeout:180000});
+ await view.waitForFunction(()=>document.getElementById('status')?.dataset.bad==='true'||document.querySelectorAll('#ocr-results > section').length===1&&document.getElementById('save')?.disabled===false,null,{timeout:180000});
+ receipt.admission=await view.evaluate(()=>({
+  error:document.getElementById('status')?.dataset.bad==='true',
+  nativePages:document.querySelectorAll('#results > section').length,
+  imagePages:document.querySelectorAll('#ocr-results > section').length,
+  saveReady:document.getElementById('save')?.disabled===false,
+  realOcrCalls:window.fixtureRealOcr?.length??0,
+ }));
+ assert.equal(receipt.admission.error,false,'actual import or OCR failed before ready');
+ assert.equal(receipt.admission.imagePages,1);assert.equal(receipt.admission.saveReady,true);
  const live=await view.locator('#count').evaluate(e=>JSON.parse(e.dataset.liveReaderCoverage??'null'));
  const liveHistory=await view.evaluate(()=>window.fixtureLiveReader);
- assert.ok(liveHistory.some(x=>x.edition===receipt.sourceSHA&&x.total>0&&x.processed===0&&x.graphicPending>0),'source must be known before first translation');
+ assert.ok(liveHistory.some(x=>x.edition===receipt.sourceSHA&&x.total===0&&x.processed===0&&x.graphicPending>0),'source must be known before first translation');
  assert.ok(liveHistory.filter(x=>x.edition===receipt.sourceSHA).every(x=>x.total===live.total),'immutable source denominator across all live mutations');
- assert.equal(live.edition,receipt.sourceSHA);assert.equal(live.processed,live.total);assert.equal(live.processState,'processed-incomplete');
+ assert.equal(live.edition,receipt.sourceSHA);assert.equal(live.total,0,'native numeric text is protected, not manufactured into a translatable row');assert.equal(live.processed,live.total);assert.equal(live.processState,'processed-incomplete');
  assert.equal(live.semanticAccepted,false);assert.equal(live.visualAccepted,false);assert.ok(live.graphicPending>0,'OCR observation is not source closure');
  assert.ok(live.sections[0].regions?.length>0,'actual owner crop census attached to live receipt');
  assert.ok(live.sections[0].imageRows?.length>0);
