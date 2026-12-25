@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
+import {requireYaleSourcePageCount} from './yale-alpha-ink-probe.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const edition='74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c';
 const cases=[
@@ -20,7 +21,7 @@ assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0
 const meta=JSON.parse(manifest).rows.find(x=>x.id==='yale-kla-p7');
 const file=path.join(root,'fixtures','yale-kla-p7.pdf'),st=await lstat(file);
 assert.ok(st.isFile()&&!st.isSymbolicLink()&&await realpath(file)===file);
-assert.equal(meta.sha256,edition);assert.equal(meta.pages,7);assert.ok(st.size===meta.bytes&&st.size<=8*1024*1024);
+assert.equal(meta.sha256,edition);requireYaleSourcePageCount(meta.pages);assert.ok(st.size===meta.bytes&&st.size<=8*1024*1024);
 const bytes=await readFile(file);assert.equal(H(bytes),edition);
 const code=`
 import {pdfjs} from './src/read.mjs';
@@ -29,7 +30,7 @@ import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {sourceInkFont} from './src/native-artwork-source.mjs';
 import {boundedSourceSHA256 as H} from './src/bounded-source-sha.mjs';
 import {prepareTrailingUrlRasterContext} from './src/pdf-native-display-replacement.mjs';
-import {cropRGBA,opaqueRGBA,selectedOmissionDelta,diagnoseYaleAlphaInk,requireYaleSelectedSource} from './test/yale-alpha-ink-probe.mjs';
+import {cropRGBA,opaqueRGBA,selectedOmissionDelta,diagnoseYaleAlphaInk,requireYaleSelectedSource,requireYaleSourcePageCount} from './test/yale-alpha-ink-probe.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
 const need=(x,stage)=>{if(!x)throw Error(stage);};
 const J=x=>H(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),OPS=pdfjs.OPS;
@@ -42,7 +43,7 @@ const textOps=new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.
 window.yaleAlphaProbe=async(input,rows,geometry)=>{
  const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(input)}),results=[];
  try{
-  const doc=await task.promise;need(doc.numPages===7,'source-page-count');
+  const doc=await task.promise;requireYaleSourcePageCount(doc.numPages);
   for(const r of rows){
    const page=await doc.getPage(r.page);
    try{

@@ -33,6 +33,12 @@ const screen=(a,b,w,h)=>{
 const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);
 // Unlike a legitimate negative physical result, missing, repeated or
 // changed selected-source omission cannot count as a completed diagnostic.
+// Exact immutable Yale edition contains eight pages, not only the three
+// diagnostic pages. Both manifest and opened original must match.
+export function requireYaleSourcePageCount(pages){
+ if(pages!==8)throw Error('source-page-count');
+ return true;
+}
 export function requireYaleSelectedSource(calls,wrong){
  if(calls!==1||wrong!==false)throw Error('selected-source-identity');
  return true;

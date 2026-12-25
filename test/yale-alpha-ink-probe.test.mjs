@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cropRGBA,selectedOmissionDelta,diagnoseYaleAlphaInk,requireYaleSelectedSource} from './yale-alpha-ink-probe.mjs';
+import {readFileSync} from 'node:fs';
+import {cropRGBA,selectedOmissionDelta,diagnoseYaleAlphaInk,requireYaleSelectedSource,requireYaleSourcePageCount} from './yale-alpha-ink-probe.mjs';
 const w=16,h=10,region=[2,2,10,6],paper=()=>new Uint8ClampedArray(w*h*4).fill(255);
 const color=(a,x,y,r,g,b)=>a.set([r,g,b,255],4*(y*w+x));
 const original=paper(),mixed=paper(),clean=paper();
@@ -34,4 +35,14 @@ test('required selected-source identity rejects missing, repeated and changed om
  // Legitimate physical alpha-negative remains a typed diagnostic, not a
  // selected-source identity failure or a placement acceptance.
  assert.equal(diagnoseYaleAlphaInk({...crops,sourceSelected:requireYaleSelectedSource(1,false),alphaOriginal:crops.defaultOriginal}).outcome,'held-alpha-ink-unconfirmed');
+});
+
+
+test('exact eight-page edition pin must agree at manifest and independently opened PDF gates',()=>{
+ assert.equal(requireYaleSourcePageCount(8),true);
+ for(const n of [7,9,'8',null,undefined])assert.throws(()=>requireYaleSourcePageCount(n),/source-page-count/);
+ const browser=readFileSync(new URL('./yale-alpha-ink-browser.mjs',import.meta.url),'utf8');
+ assert.match(browser,/requireYaleSourcePageCount\(meta\.pages\)/u);
+ assert.match(browser,/requireYaleSourcePageCount\(doc\.numPages\)/u);
+ assert.doesNotMatch(browser,/meta\.pages,7|doc\.numPages===7/u);
 });
