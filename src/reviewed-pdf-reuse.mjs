@@ -37,6 +37,16 @@ export function hasReviewedPdfPage(fileDigest,page){
   const groups=reviewedGroupsForPage(fileDigest,page);
   return Array.isArray(groups)&&groups.length>0;
 }
+// Expose existing completed group membership for the read-only residual queue.
+// No new entry, store authority, or change to existing runtime lookup.
+export async function reviewedPdfCompleteGroups(fileDigest,page,units){
+ const groups=reviewedGroupsForPage(fileDigest,page)??[],out=[];
+ for(const group of groups){
+  const matches=await matchReviewedGroups(units,[group]);
+  out.push({indices:group.map(([index])=>index),matched:matches.size===group.length?group.map(([index])=>({index,target:matches.get(units[index])})):null});
+ }
+ return out;
+}
 export function lookupReviewedPdfPage(fileDigest,page,units) {
   return matchReviewedGroups(units,reviewedGroupsForPage(fileDigest,page));
 }

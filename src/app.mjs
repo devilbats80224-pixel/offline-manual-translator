@@ -70,6 +70,7 @@ import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
+import {createResidualAssociationAudit} from './residual-association-queue.mjs';
 import {tryTargetRepair,uploadCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
@@ -1275,14 +1276,28 @@ function reviewedMemorySource(j,section,terms,current=()=>true){
   current:()=>j.doc===doc&&current(),revision:()=>coverageRevision(j),
   readTerms:()=>termsFor(j),readProfile:()=>j.profile});
 }
-const uploadOutputReceipts=new WeakMap();
+const uploadOutputReceipts=new WeakMap(),requestResidualAssociationAudit=createResidualAssociationAudit();
+function refreshResidualAssociationAudit(j){
+ const count=$('count');
+ if(!j?.doc?.renderComparison||!finished(j)){delete count.dataset.residualAssociationQueue;return;}
+ const read=()=>{
+  const revision=coverageRevision(j),output=uploadOutputReceipts.get(j),valid=output&&(output.generation?output.generation.current():outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,revision));
+  return {doc:j.doc,sections:j.sections,images:j.imageSections,revision,selectionEpoch:nativeSelectionEpoch,maintenance:documentMaintenanceFor(j.doc),output:valid&&output.selectionEpoch===nativeSelectionEpoch?output:null};
+ };
+ requestResidualAssociationAudit({job:j,read,current:()=>current===j&&finished(j),publish:report=>{
+  if(current!==j)return;
+  if(report)count.dataset.residualAssociationQueue=JSON.stringify(report);
+  else delete count.dataset.residualAssociationQueue;
+ }});
+}
 function updateUploadCoverage(j){
-  if(!j?.doc){delete $('count').dataset.sourceCoverage;return;}
+  if(!j?.doc){delete $('count').dataset.sourceCoverage;delete $('count').dataset.residualAssociationQueue;return;}
   const audit=uploadCoverage(j.doc,j.sections,j.imageSections,{maintenance:documentMaintenanceFor(j.doc),revision:coverageRevision(j)});
   const output=uploadOutputReceipts.get(j),valid=output&&(output.generation?output.generation.current():outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,coverageRevision(j)));
   audit.actualOutputOverflow=valid?output.overflow:null;
   audit.actualOutputLayoutRows=valid?output.layoutRows:null;
   $('count').dataset.sourceCoverage=JSON.stringify(audit);
+  refreshResidualAssociationAudit(j);
   const pending=audit.body-(audit.counts['reading-screen-clear']??0)-(audit.counts['exact-printed-literal']??0);
   $('notes').textContent+='｜來源／譯文檢查：'+pending+' 段待核對；'+audit.placementHeld+' 段尚未確認原位回填；'+audit.graphicSourceUnknown+' 頁圖像來源待核對。此為檢查結果，非語意或視覺驗收。';
   if(audit.nativeGroupReview)$('notes').textContent+='另有 '+audit.nativeGroupReview+' 組來源文字因排版拆開，須按完整上下文核對；不代表新增未翻譯段落。';
@@ -1660,6 +1675,7 @@ $('pdf-compare-page').onchange=()=>{
 let nativeSelectionEpoch=0;
 const syncNativeSelection=createNativeWorkerSelectionTracker(previous=>{
   nativeSelectionEpoch++;
+  delete $('count').dataset.residualAssociationQueue;
   previous?.doc?.cancelNativeWorkerReview?.();
   nativePdfWorker?.discardPrepared?.();
   stopDocumentOCR(previous);
@@ -3161,6 +3177,7 @@ $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.image
 $('save').onclick=async()=>{
   const j=current;if(!finished(j)||awaitingImages(j)||loading||syntheticPublic&&!syntheticFixtureCurrent(j))return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
   try{
+    const saveSelectionEpoch=nativeSelectionEpoch;
     const generation=j.doc.renderComparison?captureDocumentRenderGeneration(j,coverageRevision):null;
     if(j.doc.renderComparison)requireCurrentRenderGeneration(generation);
     const coverageContext=generation?.context??captureOutputCoverageContext(j.doc,j.sections,j.imageSections,coverageRevision(j));
@@ -3168,7 +3185,7 @@ $('save').onclick=async()=>{
     if(generation)requireCurrentRenderGeneration(generation);
     j.overflow=out.overflow??[];j.layout=out.layout??[];
     if((!generation||generation.current())&&outputCoverageCurrent(coverageContext,j.doc,j.sections,j.imageSections,coverageRevision(j)))
-     uploadOutputReceipts.set(j,{context:coverageContext,generation,overflow:j.overflow.length,layoutRows:j.layout.length});
+     uploadOutputReceipts.set(j,{context:coverageContext,generation,selectionEpoch:saveSelectionEpoch,overflow:j.overflow.length,layoutRows:j.layout.length});
     else uploadOutputReceipts.delete(j);
     const ext=j.file.name.split('.').at(-1).toLowerCase();
     const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
