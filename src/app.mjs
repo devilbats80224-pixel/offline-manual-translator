@@ -1652,7 +1652,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
         const canvas=[original,second][i];bindCommittedRenderFrame(canvas,originalGeneration);canvas.id=id;$(id).replaceWith(canvas);
       }
       stage.dataset.ready='true';stage.dataset.page=String(p);
-      stage.dataset.renderPath='local-region-original';
+      stage.dataset.renderPath='local-region-original';delete stage.dataset.atomicPrimaryProof;delete stage.dataset.atomicPrimaryStage;
       stage.dataset.imagesReady=j.doc.hasEnglish===false?String(imageOnlyPreviewCurrent(j,p)):'true';delete stage.dataset.updating;
       const hasFailedOwnerSlot=corrections.some(q=>q.association?.role==='rotated-raster'&&q.association.edition===j.doc.fileDigest&&q.association.page===p);
       $('pdf-compare-note').textContent=hasFailedOwnerSlot?'這頁有核對過的圖字，但這台裝置未能核對原圖位置，先顯示原頁。':
@@ -1687,6 +1687,15 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     if(urlDiagnostic)stage.dataset.urlProof=JSON.stringify(urlDiagnostic);else delete stage.dataset.urlProof;
     const fo13Diagnostic=j.doc.fileDigest===fo13NativeEdition?publicFo13Diagnostic(pdf.layout?.find(r=>r.kind==='native-fo13-boundary'&&r.page===p)):null;
     if(fo13Diagnostic)stage.dataset.fo13Proof=JSON.stringify(fo13Diagnostic);else delete stage.dataset.fo13Proof;
+    const atomicRows=(pdf.layout??[]).filter(r=>r.page===p&&r.state==='adjusted'&&r.kind==='native-searchable-atomic-primary');
+    if(atomicRows.length>=2&&atomicRows.length<=4&&atomicRows.every(r=>Number.isSafeInteger(r.physicalMasks)&&r.physicalMasks>=1&&r.physicalMasks<=3))
+      stage.dataset.atomicPrimaryProof=JSON.stringify({members:atomicRows.length,scopes:atomicRows.reduce((n,r)=>n+r.physicalMasks,0)});
+    else delete stage.dataset.atomicPrimaryProof;
+    const atomicDiagnostic=pdf.layout?.find(r=>r.kind==='native-atomic-primary-boundary'&&r.page===p);
+    const atomicStages=['not-dispatched','atomic-primary-worker','atomic-primary-incompatible','atomic-primary-host-proved','atomic-primary-host-held','atomic-primary-worker-held'];
+    const atomicWorkerStages=['not-dispatched','worker-timeout','worker-reply-admission','mixed-source','mixed-omission-raster','mixed-visible-fit','mixed-visible-foreground','mixed-search-carrier','mixed-visible-resource-projection','mixed-final-resource-projection','mixed-nonselected-pages','mixed-raw-carrier-occurrences','mixed-independent-reopen','mixed-pixel-proof'];
+    if(atomicDiagnostic)stage.dataset.atomicPrimaryStage=JSON.stringify({stage:atomicStages.includes(atomicDiagnostic.stage)?atomicDiagnostic.stage:'unknown',workerStage:atomicWorkerStages.includes(atomicDiagnostic.workerStage)?atomicDiagnostic.workerStage:'unknown',fallback:atomicDiagnostic.fallback===true});
+    else delete stage.dataset.atomicPrimaryStage;
     const contextualProof=contextualNativeSummary(j,p,pdf);if(contextualProof){stage.dataset.contextualExpected=String(contextualProof.expected);stage.dataset.contextualVerified=String(contextualProof.verified);}else{delete stage.dataset.contextualExpected;delete stage.dataset.contextualVerified;}
     if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     delete stage.dataset.updating;

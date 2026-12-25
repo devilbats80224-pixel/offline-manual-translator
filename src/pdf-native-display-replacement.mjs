@@ -1,6 +1,6 @@
 import {exactMixedCarrierReadback,mixedCarrierLineReceipt} from './pdf-native-mixed-member-fit.mjs';
 import {prepareAtomicPrimaryNativeSource,atomicPrimaryNativeSourceCurrent} from './pdf-native-primary-group-source.mjs';
-import {paintAtomicPrimaryMixedCandidate,verifyMixedCarrierOccurrenceReadback} from './pdf-native-mixed-primary-carrier.mjs';
+import {paintAtomicPrimaryMixedCandidate,verifyMixedCarrierOccurrenceReadback,measureAtomicPrimaryMemberLines} from './pdf-native-mixed-primary-carrier.mjs';
 import {sameAtomicPrimaryResourceSubset,sameAtomicPrimaryNonselectedPages} from './pdf-native-resource-witness.mjs';
 import {samePreservedRasterOriginalSubset} from './pdf-preserved-raster-resource-closure.mjs';
 import {fo13NativeEdition,fo13CanonicalSource,fo13CanonicalTarget,fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13RasterSHA,fo13TargetParts,exactFo13NativeRequest,fo13ProtectedOverlap,fo13RasterBounds,sealFo13Source,sameFo13Source,fo13Page4Source,fo13Page4Target,fo13Page4Scope,fo13Page4Operators,fo13Page4RasterBounds,fo13Page4RasterSHA,exactFo13Page4Request} from './public-fo13-native-binding.mjs';
@@ -843,8 +843,47 @@ export async function prepareAtomicPrimaryNativeCandidate({source,sourceSha,requ
    if(!written||!finalDelta||!sameFrame(c,d)||scopes.some(q=>!preservedRasterHeadingPixels(a,b,c,q)))return null;
    changes.push({scale,removed:removed[i],written,finalDelta});
   }
-  const lineReceipts=painted.lines.map(line=>{const r=mixedCarrierLineReceipt(line);return r?{rowIndex:line.rowIndex,...r}:null;});if(lineReceipts.some(r=>!r))return null;
+  const lineReceipts=painted.lines.map(line=>{const r=mixedCarrierLineReceipt(line);return r?{rowIndex:line.rowIndex,...r,chars:line.localized.length,placement:{...line.placement},advances:line.glyphs.map(g=>g.advance)}:null;});if(lineReceipts.some(r=>!r))return null;
   const finalSha=await hash(painted.final);if(!live())return null;
   return {bytes:painted.final,binding:{sourceSha,pageNumber,displayRotation:0,scopes,sha:finalSha,changes,lineReceipts,members:plan.members.map(m=>({rowIndex:m.rowIndex,sourceSHA:m.sourceSHA,targetSHA:m.targetSHA,scopes:m.scopes.length,boldSpans:m.spans.length})),workerCandidate:true,hostAdmitted:false,paintAuthority:false}};
  }catch{return null;}
+}
+
+// Host independently rebuilds the source/style/omission proof from original
+// bytes and validates the actual transferred candidate, not merely a claimed
+// worker count. Nothing is published here; the host must still run direct
+// canvas and final Save protection against this exact candidate.
+export async function verifyAtomicPrimaryNativeHostCandidate({source,sourceSha,request,candidate,receipt,open,OPS,createCanvas,signal,current}={}){
+ let plan;
+ const live=()=>!signal?.aborted&&current?.()===true&&(!plan||atomicPrimaryNativeSourceCurrent(plan));
+ try{
+  if(!live()||!(candidate instanceof Uint8Array)||typeof createCanvas!=='function'||!receipt||receipt.sourceSha!==sourceSha||await hash(candidate)!==receipt.finalSha||!live())return false;
+  plan=await prepareAtomicPrimaryNativeSource({source,sourceSha,request,open,OPS,signal});if(!plan||!live()||!same(plan.omitted.binding.scopes,receipt.scopes))return false;
+  const lines=[];let ix=0;
+  for(const m of plan.members){let offset=0;
+   for(const q of m.scopes){const r=receipt.atomicPrimary.lines[ix++],localized=m.target.slice(offset,offset+r.chars),{x,y,size}=r.placement;let cursor=x;
+    if(r.rowIndex!==m.rowIndex||textSHA(localized)!==r.targetSHA)return false;
+    const glyphs=Array.from(localized,(text,i)=>{const advance=r.advances[i],glyph={text,bold:m.spans.some(s=>offset+i>=s.start&&offset+i<s.end),italic:false,x:cursor,advance};cursor+=advance*size/1000;return glyph;});
+    const line={rowIndex:m.rowIndex,localized,placement:{x,y,size},glyphs,box:q},verified=mixedCarrierLineReceipt(line);if(!verified||verified.targetSHA!==r.targetSHA||Math.abs(verified.width-r.width)>1e-6)return false;
+    lines.push(line);offset+=r.chars;
+   }if(offset!==m.target.length)return false;
+  }
+  if(ix!==receipt.scopes.length||!live()||receipt.atomicPrimary.members.some((m,i)=>m.boldSpans!==plan.members[i].spans.length))return false;
+  const independentlyMeasured=measureAtomicPrimaryMemberLines(plan,createCanvas);
+  const layoutKey=l=>[l.rowIndex,l.localized,l.box,l.placement,l.glyphs.map(g=>[g.text,g.bold,g.italic,g.x,g.advance])];
+  if(!independentlyMeasured||!same(independentlyMeasured.map(layoutKey),lines.map(layoutKey))||!live())return false;
+  const raw=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),next=await PDFDocument.load(candidate,{updateMetadata:false,throwOnInvalidObject:true});
+  if(!live()||!await sameAtomicPrimaryResourceSubset(raw,next,request.pageNumber,lines,true)||!await sameAtomicPrimaryNonselectedPages(raw,next,request.pageNumber)||!live()||
+     !await verifyMixedCarrierOccurrenceReadback(candidate,request.pageNumber,lines)||!live())return false;
+  const before=await readPage(open,source,request.pageNumber,createCanvas,signal),clean=await readPage(open,plan.omitted.bytes,request.pageNumber,createCanvas,signal);
+  if(!live()||!before||!clean)return false;
+  const final=await readPage(open,candidate,request.pageNumber,createCanvas,signal,true);
+  if(!live()||!final||[before,clean,final].some(r=>r.rotation!==0||r.pages!==before.pages||!same(r.view,request.view)))return false;
+  const additions=[];let cursor=0;for(const item of final.items){if(cursor<clean.items.length&&same(item,clean.items[cursor]))cursor++;else additions.push(item);}
+  if(cursor!==clean.items.length||additions.length!==lines.length||additions.some((item,i)=>!exactMixedCarrierReadback(item,lines[i])))return false;
+  for(const [i,a] of before.renders.entries()){const b=clean.renders[i],c=final.renders[i];
+   if(!delta(a,b,receipt.scopes)||!delta(b,c,receipt.scopes)||!delta(a,c,receipt.scopes)||receipt.scopes.some(q=>!preservedRasterHeadingPixels(a,b,c,q)))return false;
+  }
+  return live()&&await hash(candidate)===receipt.finalSha&&live();
+ }catch{return false;}
 }

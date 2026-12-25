@@ -93,17 +93,26 @@ function restoreGeneratedEmptyAtomicAnnots(page){
 // This is candidate construction, not approval. The caller independently
 // reopens original, omission, visible and searchable final and checks every
 // source/target occurrence + all pixels before producing any worker receipt.
+// Independent callers measure the exact same source-bound member style
+// with their own canvas. No shared worker metrics or paint authority.
+export function measureAtomicPrimaryMemberLines(plan,createCanvas){
+ let measuring;
+ try{
+  if(!atomicPrimaryNativeSourceCurrent(plan)||typeof createCanvas!=='function'||!scopedCjkGlyphCoverage(createCanvas))return null;
+  measuring=createCanvas(56,56);const m=measuring.getContext('2d',{willReadFrequently:true});
+  const measure=(c,{bold},size)=>{m.font=face(bold,size);const a=m.measureText(c);return {width:a.width/scale,left:a.actualBoundingBoxLeft/scale,right:a.actualBoundingBoxRight/scale,ascent:a.actualBoundingBoxAscent/scale,descent:a.actualBoundingBoxDescent/scale};};
+  const fitted=plan.members.map(member=>fitMixedNativeMember({...member,measure}));if(fitted.some(x=>!x)||!atomicPrimaryNativeSourceCurrent(plan))return null;
+  const lines=fitted.flatMap((member,i)=>member.lines.map(r=>({...r,rowIndex:plan.members[i].rowIndex})));
+  return lines.length===plan.omitted.binding.scopes.length&&lines.every((r,i)=>JSON.stringify(r.box)===JSON.stringify(plan.omitted.binding.scopes[i]))?lines:null;
+ }catch{return null;}finally{if(measuring)measuring.width=measuring.height=1;}
+}
 export async function paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal,onStage}={}){
  const current=()=>!signal?.aborted&&atomicPrimaryNativeSourceCurrent(plan);
  const note=stage=>{if(!current())throw Error('stale-primary-mixed');try{onStage?.(stage);}catch{}if(!current())throw Error('stale-primary-mixed');};
- let measuring;
  try{
-  if(!current()||typeof createCanvas!=='function'||!scopedCjkGlyphCoverage(createCanvas))return null;
-  measuring=createCanvas(56,56);const m=measuring.getContext('2d',{willReadFrequently:true});
-  const measure=(c,{bold},size)=>{m.font=face(bold,size);const a=m.measureText(c);return {width:a.width/scale,left:a.actualBoundingBoxLeft/scale,right:a.actualBoundingBoxRight/scale,ascent:a.actualBoundingBoxAscent/scale,descent:a.actualBoundingBoxDescent/scale};};
-  const fitted=plan.members.map(member=>fitMixedNativeMember({...member,measure}));if(fitted.some(x=>!x)||!current())return null;
-  const lines=fitted.flatMap((member,i)=>member.lines.map(r=>({...r,rowIndex:plan.members[i].rowIndex}))),bytes=plan.omitted.bytes;
-  if(lines.length!==plan.omitted.binding.scopes.length||!lines.every((r,i)=>JSON.stringify(r.box)===JSON.stringify(plan.omitted.binding.scopes[i]))||await sha(bytes)!==plan.omitted.binding.sha||!current())return null;
+  if(!current())return null;
+  const lines=measureAtomicPrimaryMemberLines(plan,createCanvas),bytes=plan.omitted.bytes;
+  if(!lines||await sha(bytes)!==plan.omitted.binding.sha||!current())return null;
   note('mixed-visible-foreground');const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber=plan.omitted.binding.pageNumber,page=doc.getPage(pageNumber-1),resources=page.node.Resources();
   if(!current()||page.getRotation().angle!==0||page.node.has(N('Annots'))||!(resources instanceof PDFDict)||resources.has(N('XObject')))return null;
   const props=resources.clone(doc.context);props.set(N('XObject'),doc.context.obj({}));page.node.set(N('Resources'),props);
@@ -129,5 +138,5 @@ export async function paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal
   carrierPage.node.set(N('Contents'),carrierDoc.context.obj([...refs,carrierDoc.context.register(carrierDoc.context.flateStream(encode(codes.join(''))))]));
   const final=await carrierDoc.save({useObjectStreams:false});if(!current()||final.length>32*1024*1024)return null;
   return {visible,final,lines,sourceOnly:true,paintAuthority:false,visualAccepted:false};
- }catch{return null;}finally{if(measuring)measuring.width=measuring.height=1;}
+ }catch{return null;}
 }

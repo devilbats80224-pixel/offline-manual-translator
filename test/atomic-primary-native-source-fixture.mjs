@@ -1,3 +1,6 @@
+import {atomicPrimaryWireRequest,atomicPrimaryWireProof} from '../src/pdf-native-atomic-primary-wire.mjs';
+import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
+import {fitMixedNativeMember,mixedCarrierLineReceipt} from '../src/pdf-native-mixed-member-fit.mjs';
 // Exact authorized original source proof only; no page raster, browser,
 // model, output publication or assertion that a translated PDF was produced.
 import assert from 'node:assert/strict';
@@ -55,6 +58,35 @@ async function verifyAtomicPrimaryResourceProjection(source,omitted){
  }
  return {resourceProjection:2,resourceProjectionNegatives:9};
 }
+async function verifyAtomicPrimaryWire(source,sourceSha,request,plan){
+ const version='a'.repeat(64),atomicPrimary={group:'public-primary-'+sourceSha+':'+request.pageNumber+':0',revision:7},scopedPage={...request,displayRotation:0,atomicPrimary};
+ const input={source,sourceSha,scopedPage};
+ const wire=atomicPrimaryWireRequest(sourceSha,scopedPage);assert.ok(wire);assert.deepEqual(wire.scopes,plan.omitted.binding.scopes);
+ assert.ok(boundedScopedSaveWorkerRequest(input,version));
+ // Controlled, invented metrics exercise only the typed receipt; actual
+ // font fit and two-scale pixels remain separately mandatory physical CI.
+ const metric=(c,{bold},size)=>({width:size*(bold?.36:.28),left:0,right:size*.25,ascent:size*.65,descent:size*.08});
+ const fitted=plan.members.map(m=>fitMixedNativeMember({...m,measure:metric}));assert.ok(fitted.every(Boolean));
+ const lines=fitted.flatMap((m,i)=>m.lines.map(r=>({...r,rowIndex:plan.members[i].rowIndex}))).map(l=>({rowIndex:l.rowIndex,...mixedCarrierLineReceipt(l),chars:l.localized.length,placement:l.placement,advances:l.glyphs.map(g=>g.advance)}));
+ const receipt={...atomicPrimary,members:plan.members.map(m=>({rowIndex:m.rowIndex,sourceSHA:m.sourceSHA,targetSHA:m.targetSHA,scopes:m.scopes.length,boldSpans:m.spans.length})),lines,sourceOnly:true,hostAdmitted:false,paintAuthority:false};
+ const proofs=[1,1.5].map(scale=>({scale,removed:[20,20,20],written:[20,20,20],finalDelta:[20,20,20]}));
+ assert.deepEqual(atomicPrimaryWireProof(scopedPage,sourceSha,wire.scopes,proofs,receipt),receipt);
+ const bad=(f)=>{const x=structuredClone(scopedPage);f(x);assert.equal(boundedScopedSaveWorkerRequest({...input,scopedPage:x},version),null);};
+ for(const f of [x=>x.pageNumber=6,x=>x.atomicPrimary.group+='x',x=>x.atomicPrimary.revision=-1,x=>x.rows.pop(),x=>x.rows.reverse(),x=>x.rows[0].localized+='x',x=>x.rows[1].original+='x',x=>x.rows[1].boxes[0].w=0,x=>x.rows[0].boxes[0].h=7.9,x=>x.rows[1].boxes[1]={...x.rows[0].boxes[0]},x=>x.displayRotation=90,x=>x.atomicPrimary.paintAuthority=true])bad(f);
+ let getters=0;const getter=structuredClone(scopedPage);Object.defineProperty(getter.rows[0],'localized',{get(){getters++;return request.rows[0].localized;},enumerable:true});assert.equal(boundedScopedSaveWorkerRequest({...input,scopedPage:getter},version),null);assert.equal(getters,0);
+ const wrong=(mutate)=>{const r=structuredClone(receipt);mutate(r);assert.equal(atomicPrimaryWireProof(scopedPage,sourceSha,wire.scopes,proofs,r),null);};
+ for(const f of [r=>r.group+='x',r=>r.revision++,r=>r.hostAdmitted=true,r=>r.paintAuthority=true,r=>r.members.reverse(),r=>r.members[0].sourceSHA='0'.repeat(64),r=>r.members[0].scopes++,r=>r.lines.pop(),r=>r.lines[0].chars++,r=>r.lines[0].targetSHA='0'.repeat(64),r=>r.lines[0].placement.x+=1,r=>r.lines[0].width+=1,r=>r.lines[0].advances[0]++])wrong(f);
+ const badScopes=structuredClone(wire.scopes);badScopes[0][0]+=.01;assert.equal(atomicPrimaryWireProof(scopedPage,sourceSha,badScopes,proofs,receipt),null);
+ const badProofs=structuredClone(proofs);badProofs[1].removed[0]=2_000_000;assert.equal(atomicPrimaryWireProof(scopedPage,sourceSha,wire.scopes,badProofs,receipt),null);
+ const messageBytes=new TextEncoder().encode('%PDF-1.7\ncontrolled wire fixture');let endpoint,port;
+ const client=createNativePdfWorkerClient({version,newChannel:()=>({port1:port={close(){},start(){}},port2:{close(){}}}),start:()=>endpoint={terminate(){},postMessage(r){this.request=r;}}});
+ const send=async(mutation,afterSnapshot)=>{const promise=client(input);await Promise.resolve();assert.ok(endpoint.request);const data={kind:'scoped-reviewed',version,nonce:endpoint.request.nonce,bytes:messageBytes.slice(),sourceSha,finalSha:H(messageBytes),pageNumber:request.pageNumber,displayRotation:0,scopes:structuredClone(wire.scopes),proofs:structuredClone(proofs),atomicPrimaryProof:structuredClone(receipt)};
+  mutation?.(data);port.onmessage({data});afterSnapshot?.(data);return promise;};
+ const ok=await send();assert.ok(isNativeWorkerReceipt(ok)&&Object.isFrozen(ok.atomicPrimary.lines[0].advances));assert.equal(isNativeWorkerReceipt({...ok}),false);
+ for(const mutate of [d=>d.nonce='0'.repeat(32),d=>d.version='0'.repeat(64),d=>d.finalSha='0'.repeat(64),d=>d.atomicPrimaryProof.revision++,d=>d.atomicPrimaryProof.paintAuthority=true,d=>d.urlProof={}])assert.equal(await send(mutate),null);
+ assert.equal(await send(null,d=>{d.atomicPrimaryProof.lines[0].placement.x+=1;}),null,'same-reference post-await wire receipt mutation must not survive');
+ return {wirePositive:2,wireNegative:35};
+}
 export async function verifyAtomicPrimaryNativeSource({args,entry}){
  if(entry?.semanticRole!=='reticle-unload-ui-pair-v1')return {groups:0,negatives:0};
  const source=new Uint8Array(args.source),sourceSha=entry.edition,section=args.section;
@@ -68,7 +100,7 @@ export async function verifyAtomicPrimaryNativeSource({args,entry}){
  assert.deepEqual(plan.members.map(m=>[m.rowIndex,m.sourceSHA,m.targetSHA,m.scopes.length]),entry.primaryGroups[0].rows.map((r,i)=>[r.index,r.sourceSHA,r.targetSHA,i+1]));
  assert.deepEqual(plan.members.map(m=>m.spans.map(s=>[s.start,s.end,s.sourceSHA.slice(0,8)])),[[[22,31,'35f9896e'],[40,47,'d440eff3']],[[13,37,'61f32a51'],[56,62,'4ac709aa']]]);
  for(const m of plan.members)for(const span of m.spans){assert.equal(H(m.target.slice(span.start,span.end)),span.sourceSHA);assert.equal(span.bold,true);assert.equal(span.italic,false);}
- const projection=await verifyAtomicPrimaryResourceProjection(source,plan.omitted.bytes);
+ const projection=await verifyAtomicPrimaryResourceProjection(source,plan.omitted.bytes),wire=await verifyAtomicPrimaryWire(source,sourceSha,request,plan);
  const rest=await readNativePageResourceWitness({document:await PDFDocument.load(plan.omitted.bytes),pageNumber:7,ordered:true,soleOverprintModeResources:true});assert.deepEqual(rest.soleOverprintModeResourceClosure,plan.omitted.binding.soleOverprintModeResourceClosure);
  assert.equal(await sameAtomicPrimaryNonselectedPages(await PDFDocument.load(source),await PDFDocument.load(plan.omitted.bytes),7),true);
  const badOther=await PDFDocument.load(plan.omitted.bytes),other=badOther.getPage(0);other.node.set(N('Contents'),badOther.context.register(badOther.context.flateStream('q Q')));
@@ -103,5 +135,5 @@ export async function verifyAtomicPrimaryNativeSource({args,entry}){
   p.node.set(N('Contents'),d.context.register(d.context.flateStream(Uint8Array.from(text,c=>c.charCodeAt(0)))));
   const b=await d.save({useObjectStreams:false});assert.equal(await prepareAtomicPrimarySourceOmission({source:b,sourceSha:H(b),pageNumber:7,displayRotation:0,targets,open,OPS}),null);negatives++;
  }
- return {groups:1,negatives,...projection};
+ return {groups:1,negatives,...projection,...wire};
 }

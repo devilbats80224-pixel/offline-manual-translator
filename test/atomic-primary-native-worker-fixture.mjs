@@ -1,3 +1,4 @@
+import {atomicPrimaryWireProof} from '../src/pdf-native-atomic-primary-wire.mjs';
 // Hosted-only actual fixed-source worker-stage physical proof. No provider,
 // output artifact, filesystem PDF or application/host acceptance claim.
 import assert from 'node:assert/strict';
@@ -25,7 +26,9 @@ try{const pdf=await task.promise;assert.equal(pdf.numPages,meta.pages);const p=a
 const stages=[],proof=await prepareAtomicPrimaryNativeCandidate({source,sourceSha:meta.sha256,request,open,OPS,createCanvas,onStage:s=>stages.push(s)});
 console.log(JSON.stringify({stage:'atomic-primary-native-worker',page:entry.page,expectedMembers:2,expectedScopes:3,actual:!!proof,last:stages.at(-1)??'admission',hostAdmitted:false,paintAuthority:false}));
 assert.ok(proof,'worker physical proof held at '+(stages.at(-1)??'admission'));
-const b=proof.binding;assert.equal(b.sourceSha,meta.sha256);assert.equal(b.pageNumber,7);assert.equal(H(proof.bytes),b.sha);assert.equal(b.workerCandidate,true);assert.equal(b.hostAdmitted,false);assert.equal(b.paintAuthority,false);
+const b=proof.binding,atomicPrimary={group:'public-primary-'+meta.sha256+':'+entry.page+':0',revision:1};
+assert.ok(atomicPrimaryWireProof({...request,displayRotation:0,atomicPrimary},meta.sha256,b.scopes,b.changes,{...atomicPrimary,members:b.members,lines:b.lineReceipts,sourceOnly:true,hostAdmitted:false,paintAuthority:false}),'actual physical worker receipt fits exact authenticated contract');
+assert.equal(b.sourceSha,meta.sha256);assert.equal(b.pageNumber,7);assert.equal(H(proof.bytes),b.sha);assert.equal(b.workerCandidate,true);assert.equal(b.hostAdmitted,false);assert.equal(b.paintAuthority,false);
 assert.deepEqual(b.members.map(r=>[r.rowIndex,r.sourceSHA,r.targetSHA,r.scopes,r.boldSpans]),entry.primaryGroups[0].rows.map((r,i)=>[r.index,r.sourceSHA,r.targetSHA,i+1,2]));
 assert.equal(b.scopes.length,3);assert.deepEqual(b.changes.map(r=>r.scale),[1,1.5]);assert.ok(b.changes.every(r=>['removed','written','finalDelta'].every(k=>r[k].length===3&&r[k].every(n=>n>=20))));
 const reopened=open(proof.bytes.slice());try{const p=await(await reopened.promise).getPage(7),items=(await p.getTextContent()).items.filter(i=>i.str?.trim());assert.equal((await p.getAnnotations({intent:'any'})).length,0);
