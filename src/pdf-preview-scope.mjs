@@ -7,7 +7,7 @@ export function pdfPreviewSections(sections,page){
 function figureFor(job,page){
  return currentReviewedFigure(job,page)??effectiveFigureInput(job,page);
 }
-export function capturePdfPageRenderGeneration(job,page){return capturePageRenderGeneration(job,page,figureFor);}
+export function capturePdfPageRenderGeneration(job,page,imageCurrent){return capturePageRenderGeneration(job,page,figureFor,imageCurrent);}
 function previewImageNotes(job,page,figure){
  if(figure===job.imageSections?.[page-1])return job.imageSections;
  const out=job.imageSections?.slice()??[];
@@ -16,11 +16,11 @@ function previewImageNotes(job,page,figure){
 }
 // Never hold a merged full-document preview in front of first-page paint.
 // Cache at most two pages from the exact current translation inputs.
-export function getPdfPreviewOutput(job,page){
+export function getPdfPreviewOutput(job,page,imageCurrent){
  pdfPreviewSections(job.doc.sections??job.sections,page);
  const figure=figureFor(job,page);
- const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary];
- const generation=capturePageRenderGeneration(job,page,figureFor);
+ const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,imageCurrent];
+ const generation=capturePageRenderGeneration(job,page,figureFor,imageCurrent);
  requireCurrentRenderGeneration(generation);
  const cache=job.pagePreview??=new Map();
  const previous=cache.get(page);
@@ -38,13 +38,13 @@ export function getPdfPreviewOutput(job,page){
 // A document owns one paint queue. Keep only the two most recent pairs; the
 // full document and the current translated PDF never enter this preview cache.
 const directFrames=new WeakMap();
-export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false}={}){
+export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent}={}){
  pdfPreviewSections(job.doc.sections??job.sections,page);
  let state=directFrames.get(job);
  if(!state){state={cache:new Map(),tail:Promise.resolve(),last:null};directFrames.set(job,state);}
  const figure=figureFor(job,page);
- const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview];
- const generation=capturePageRenderGeneration(job,page,figureFor);
+ const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview,imageCurrent];
+ const generation=capturePageRenderGeneration(job,page,figureFor,imageCurrent);
  requireCurrentRenderGeneration(generation);
  const old=state.cache.get(page);
  if(old&&old.generation.current()&&scope.every((item,i)=>item===old.scope[i])){
@@ -82,15 +82,19 @@ export function clearPdfDirectPreview(job){if(job)directFrames.delete(job);}
 
 // A full-SOP source page can be shown before its translation is committed.
 // Completion belongs to the selected page, not to unrelated later pages.
-export function hasCommittedPdfPreviewPage(job,page){
- return Number.isSafeInteger(page)&&page>=1&&job?.doc?.sections?.[page-1]?.p===page&&Boolean(job.sections?.[page-1]);
+export function hasCommittedPdfPreviewPage(job,page,imageCurrent){
+ if(!Number.isSafeInteger(page)||page<1||job?.doc?.sections?.[page-1]?.p!==page)return false;
+ if(job.doc.hasEnglish!==false)return Boolean(job.sections?.[page-1]);
+ // An image-only PDF has no native translation section. Its actual
+ // current source-bound OCR receipt is its per-page readiness instead.
+ try{return Boolean(job.imageSections?.[page-1])&&typeof imageCurrent==='function'&&imageCurrent(job,page)===true;}catch{return false;}
 }
-export function staleOriginalPdfPreview(job,page,stage){
- return stage?.renderPath==='local-region-original'&&hasCommittedPdfPreviewPage(job,page);
+export function staleOriginalPdfPreview(job,page,stage,imageCurrent){
+ return stage?.renderPath==='local-region-original'&&hasCommittedPdfPreviewPage(job,page,imageCurrent);
 }
 // Recheck after the original region renderer yields. A completed page must
 // enter the translated preview route, and a stale job may not publish pixels.
-export function originalPdfPreviewDisposition({job,sourceDoc,page,ticket,currentTicket,currentJob}){
+export function originalPdfPreviewDisposition({job,sourceDoc,page,ticket,currentTicket,currentJob,imageCurrent}){
  if(ticket!==currentTicket||currentJob!==job||job?.doc!==sourceDoc)return 'discard';
- return hasCommittedPdfPreviewPage(job,page)?'rerender':'original';
+ return hasCommittedPdfPreviewPage(job,page,imageCurrent)?'rerender':'original';
 }

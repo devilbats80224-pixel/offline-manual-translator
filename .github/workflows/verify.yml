@@ -1502,7 +1502,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop, novel-novellus-ordinary, novel-novellus-sop]
+        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop, native-atomic-primary-ordinary, native-atomic-primary-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop, novel-novellus-ordinary, novel-novellus-sop]
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -1552,12 +1552,24 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+      - name: Actual source-bound native fit in ordinary and SOP Preview and Save
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          NATIVE_FIT_LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          node --test test/pdf-native-disjoint-fit-wire.test.mjs
+          node --input-type=module -e "import {verifyActualDisjointFitSource} from './test/native-fit-disjoint-source-fixture.mjs'; console.log(JSON.stringify(await verifyActualDisjointFitSource('fixed-public-fixtures')))"
+          node test/native-fit-disjoint-packaged-browser.mjs fixed-public-fixtures "$NATIVE_FIT_LANE"
       - name: Exact three Yale alpha ink source diagnostics (no placement)
         if: matrix.lane == 'ordinary'
         run: node test/yale-alpha-ink-browser.mjs fixed-public-fixtures
       - name: Exact thirteen trailing URL prefix-only worker candidates with verified CJK font
         if: matrix.lane == 'ordinary'
         run: node test/native-trailing-url-worker-fixture.mjs fixed-public-fixtures && node test/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures
+      - name: Exact atomic primary mixed-font native worker candidate
+        if: matrix.lane == 'ordinary'
+        run: node test/atomic-primary-native-worker-fixture.mjs fixed-public-fixtures
       - name: Exact Fo17 native compact worker candidate with verified CJK font
         if: matrix.lane == 'native-bom-foam17-ordinary'
         run: node test/fo17-compact-native-candidate-fixture.mjs fixed-public-fixtures
@@ -1567,6 +1579,20 @@ jobs:
       - name: Actual authenticated full SOP includes local image reading before Save
         if: matrix.lane == 'sop'
         run: node test/sop-full-image-scheduling-browser.mjs
+      - name: Actual local OCR partial-owner recovery, Preview and independent Save
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          set +e
+          node test/partial-owner-ocr-packaged-browser.mjs "$LANE" numeric
+          numeric_status=$?
+          node test/partial-owner-ocr-packaged-browser.mjs "$LANE" partial
+          partial_status=$?
+          set -e
+          printf 'numeric-image-only=%s partial-owner-recovery=%s\n' "$numeric_status" "$partial_status"
+          test "$numeric_status" = 0
+          test "$partial_status" = 0
       - name: Actual ordinary or authenticated SOP body, Save and reopen
         if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:

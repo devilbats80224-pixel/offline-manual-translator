@@ -1,9 +1,12 @@
+import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+import {nativeSemanticGroupsForPage,screenNativeSemanticGroup} from './source-semantic-group.mjs';
 import {nativeRaisedDegreeGroupsForDocument} from './native-raised-degree-groups.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 // Per-upload local reading/output screen. Never a semantic or visual approval.
 // Source occurrence IDs are scoped to the exact live document and row ordinal.
 import {translationIssues} from './translation-quality.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 import {printedLiteralPolicy,printedNumericTokens as numeric,printedNumericInvariant,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {checkedImageReview,noConfirmedImageText} from './image-review.mjs';
@@ -85,14 +88,28 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
  const nativePageLines=exactShape?units.map(u=>u.text):null;
  const sourceGroups=exactShape&&doc.renderComparison?nativeRaisedDegreeGroupsForDocument(doc,pageIndex):[];
  const groupByOrdinal=new Map(sourceGroups.flatMap(g=>g.memberOrdinals.map(i=>[i,g])));
+ const semanticGroups=exactShape&&doc.renderComparison?nativeSemanticGroupsForPage(doc,pageIndex):[];
+ const itemOwnership=exactShape&&doc.renderComparison?nativeItemOwnershipForDocument(doc,native.p):null;
+ const semanticByOrdinal=new Map(semanticGroups.flatMap(g=>g.members.filter(m=>m.page===native.p).map(m=>[m.ordinal,g])));
  const rows=Array.from({length:units.length},(_,ordinal)=>{
   const u=exactShape?units[ordinal]:null;
   const bound=exactShape&&u&&section?.lines?.[ordinal]===u.text;
   const target=bound?section.result?.[ordinal]:null;
   const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines,documentDigest:doc.fileDigest,sourcePage:native.p??pageIndex+1,sourceOrdinal:ordinal,nativePageUnits:doc.renderComparison?units:null,nativePageRotation:doc.renderComparison?native.view?.rotation:null,nativePageView:doc.renderComparison?native.view:null}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
   const group=groupByOrdinal.get(ordinal);
+  const semantic=semanticByOrdinal.get(ordinal);
+  const itemReceipt=itemOwnership?.rows[ordinal];
+  // Only a physically single result row may supply its own complete draft.
+  // Separate native rows/cross-page candidates remain explicit pending work
+  // until a separately owned whole group reading exists; never join targets.
+  const groupReading=semantic?.role==='native-multiline-unit'&&semantic.sourceProvenance==='native-item-bound'&&bound&&r.state==='reading-screen-clear'&&
+   screenNativeSemanticGroup(semantic,doc,{text:target,untranslated:!!section.unresolved?.[ordinal]},
+    {maintenance,current:()=>native.units===units&&units[ordinal]===u&&section.lines[ordinal]===u.text&&section.result[ordinal]===target&&!section.unresolved?.[ordinal]});
+
   return {edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal,state:r.state,issues:r.issues,
    ...(group?{sourceGroupRole:group.role,sourceGroupMemberOrdinals:group.memberOrdinals,sourceGroupReading:'whole-reading-not-proved'}:{}),
+   ...(itemReceipt?{nativeSourceItems:itemReceipt}:{}),
+   ...(semantic?{sourceSemanticGroupRole:semantic.role,sourceSemanticGroupMembers:semantic.members,sourceSemanticGroupProvenance:semantic.sourceProvenance,sourceSemanticGroupReading:groupReading?.reading??'whole-reading-not-proved'}:{}),
    placement:!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
  });
  // Extra result rows must be explicit unknown, not invisible.
@@ -100,7 +117,32 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
  for(let n=0;n<foreignRows;n++)rows.push({edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal:units.length+n,state:'foreign-output-row',issues:[],placement:'not-assessed'});
  const counts={};for(const r of rows)counts[r.state]=(counts[r.state]??0)+1;
  const nativeGroupReview=sourceGroups.filter(g=>g.memberOrdinals.every(i=>rows[i]?.sourceGroupRole===g.role)).length;
- return {rows,counts,nativeGroupReview,placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
+ return {rows,counts,nativeGroupReview,...(itemOwnership?{nativeItemScope:{itemCount:itemOwnership.itemCount,boundItemCount:itemOwnership.boundItemCount,unboundItemCount:itemOwnership.unboundItemCount,sourceAcceptance:'unknown',visualOwnership:'unknown'}}:{}),placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
+}
+// A saved ordinary draft is not authority. Only current exact approved roles
+// are exempt; quality failures may use the existing local translator once.
+// Unbound or stale data remains held, not an inferred replacement.
+const storedAttempts=new WeakMap();
+export function ordinaryStoredQualityNeedsCheck(source,target,context){
+ const reading=screenReading(source,target,context);
+ if(reading.state==='quality-screen'&&reading.issues.length===1&&reading.issues[0]==='printed-numeric-order-screen'&&sameThicknessPartRoles(source,target))return false;
+ return ['quality-screen','missing-target','target-needs-role-review','unchanged-needs-role-review'].includes(reading.state);
+}
+export async function revalidateOrdinaryStoredDraft({source,target,context,proof,current,approved=false,repair,accept}){
+ if(approved||!ordinaryStoredQualityNeedsCheck(source,target,context))return null;
+ const held=()=>({text:source,untranslated:true,review:true,verifiedProcedure:false,issue:'stored-draft-quality-held'});
+ if(!current()||!boundDraftSourceCurrent(proof,source))return held();
+ const record=sourceContexts.get(proof.token),key=record.page+':'+proof.ordinal;
+ let attempts=storedAttempts.get(record.whole);if(!attempts){attempts=new Set();storedAttempts.set(record.whole,attempts);}
+ // Only a complete native prose row is eligible for new local inference.
+ // Unknown isolated IDs, fragments and protected printed roles stay held.
+ if(typeof repair!=='function'||printedLiteralPolicy(source,{...context,maintenanceContext:context.maintenance}).preserve||
+    !/[.!?]$/u.test(source.trim())||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||attempts.has(key)||attempts.size>=12)return held();
+ attempts.add(key);
+ let fixed;try{fixed=await repair(source);}catch{return held();}
+ if(!current()||!boundDraftSourceCurrent(proof,source)||!fixed||fixed.untranslated||fixed.issue||typeof fixed.text!=='string'||
+    screenReading(source,fixed.text,context).state!=='reading-screen-clear'||!accept(fixed.text)||!admitsDomainSentence(source,fixed.text)||!current()||!boundDraftSourceCurrent(proof,source))return held();
+ return {text:fixed.text,review:true,caution:fixed.caution===true,verifiedProcedure:fixed.verifiedProcedure===true,untranslated:false};
 }
 // Fresh OCR observation is in-memory only; a deserialized section cannot
 // assert source ownership, and changing any source/target row invalidates it.
@@ -139,6 +181,115 @@ function pageContextCurrent(token,doc,page,revision,memo){
 }
 export function pageSourceContextCurrent(token,doc,page,revision){
  return pageContextCurrent(token,doc,page,revision);
+}
+// Shared graph checks require genuine own-data source fields. The
+// ordinary PDF graph serializer accesses nested geometry/style/proof values;
+// never share its result where a getter or custom JSON hook could run.
+const missingField=Symbol(),badField=Symbol();
+function ownGraphField(object,key){
+ if(!object||typeof object!=='object')return badField;
+ const d=Object.getOwnPropertyDescriptor(object,key);
+ return d?Object.hasOwn(d,'value')?d.value:badField:key in object?badField:missingField;
+}
+function graphValueOwn(value,active=new Set()){
+ if(value===missingField||value===undefined||value===null||['string','boolean','number'].includes(typeof value))return true;
+ if(!value||typeof value!=='object'||active.has(value))return false;
+ const array=Array.isArray(value);
+ if(array?Object.getPrototypeOf(value)!==Array.prototype||!denseOwnDataArray(value):![Object.prototype,null].includes(Object.getPrototypeOf(value)))return false;
+ if('toJSON' in value)return false;
+ active.add(value);
+ const valid=Reflect.ownKeys(value).every(k=>{
+  if(typeof k!=='string'||array&&!/^\d+$/u.test(k)&&k!=='length')return false;
+  const d=Object.getOwnPropertyDescriptor(value,k);return !!d&&Object.hasOwn(d,'value')&&graphValueOwn(d.value,active);
+ });
+ active.delete(value);return valid;
+}
+const graphFieldsOwn=(object,fields)=>fields.every(key=>graphValueOwn(ownGraphField(object,key)));
+const plainArray=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&denseOwnDataArray(a)&&!('toJSON' in a)&&Reflect.ownKeys(a).every(k=>typeof k==='string'&&(k==='length'||/^\d+$/u.test(k)));
+export function nativeAssociationGraphOwn(doc){
+ try{
+  const sections=ownGraphField(doc,'sections');
+  if(typeof ownGraphField(doc,'fileDigest')!=='string'||!plainArray(sections))return false;
+  return sections.every(page=>{
+   const view=ownGraphField(page,'view'),units=ownGraphField(page,'units');
+   if(!graphFieldsOwn(page,['p','label'])||!plainArray(units)||!(view===missingField||view===undefined||view===null||graphFieldsOwn(view,['width','height','rotation','transform','viewBox'])))return false;
+   return units.every(u=>{
+    const boxes=ownGraphField(u,'boxes');
+    return graphFieldsOwn(u,['text','orig','x','y','w','h','noOverlay','styleRuns','proof','recoveredBom','recoveredSupply','exactBathPlacement'])&&
+     (boxes===missingField||boxes===undefined||boxes===null||plainArray(boxes)&&boxes.every(box=>graphFieldsOwn(box,['text','orig','x','y','w','h','noOverlay','styleRuns','proof'])));
+   });
+  });
+ }catch{return false;}
+}
+// Synchronous terminal check only: all revisions are captured first, no
+// external callback participates in the shared evaluation. Count actual
+// full graph computations for regression metadata, never for admission.
+export function pageSourceContextsEvaluation(doc,requests){
+ if(!denseOwnDataArray(requests)||requests.length>400)return {current:[],graphScans:0};
+ if(!nativeAssociationGraphOwn(doc))return {current:requests.map(()=>false),graphScans:0};
+ const prepared=requests.map(q=>{
+  if(!q||Object.getPrototypeOf(q)!==Object.prototype)return null;
+  const fields=['token','page','revision'].map(k=>Object.getOwnPropertyDescriptor(q,k));
+  if(fields.some(d=>!d||!Object.hasOwn(d,'value')))return null;
+  const [token,page,revision]=fields.map(d=>d.value),r=sourceContexts.get(token),native=doc?.sections?.[page-1];
+  return r&&r.page===page&&r.native===native&&native?.p===page&&graphValueOwn(revision)&&exactly(r.revision,revision)?r.whole:null;
+ });
+ const memo=new Map();let graphScans=0;
+ for(const whole of new Set(prepared))if(whole){documentSourceCurrent(whole,doc,memo);graphScans++;}
+ return {current:prepared.map(whole=>!!whole&&memo.get(whole)===true),graphScans};
+}
+// The memo is intentionally job-local, not durable translation memory.
+// The unforgeable whole source token is a WeakMap key; page occurrence
+// identity and exact revision are mandatory on every read/write.
+function boundDraftSourceCurrent(proof,source){
+ try{
+  const {token,doc,page,ordinal,revision}=proof??{};
+  return typeof doc?.renderComparison==='function'&&/^[a-f0-9]{64}$/u.test(doc.fileDigest)&&Number.isSafeInteger(ordinal)&&ordinal>=0&&
+    typeof revision==='function'&&doc.sections?.[page-1]?.units?.[ordinal]?.text===source&&
+    pageSourceContextCurrent(token,doc,page,revision());
+ }catch{return false;}
+}
+const memoScopes=new WeakMap(),memoEntries=new WeakSet();
+export function sourceBoundDraftMemo(cache,stamp,whole){
+ if(!(cache instanceof Map)||!documentContexts.has(whole)||typeof stamp!=='string')return null;
+ let jobs=cache.get(stamp);if(!jobs){jobs=new WeakMap();cache.set(stamp,jobs);}
+ let memo=jobs.get(whole);if(!memo){memo=new Map();jobs.set(whole,memo);memoScopes.set(memo,whole);}
+ return memo;
+}
+function copyScreenedDraft(draft,source,maintenance,accept){
+ try{
+  if(!draft||Object.getPrototypeOf(draft)!==Object.prototype||Reflect.ownKeys(draft).some(k=>!['text','review','caution','verifiedProcedure','untranslated','issue'].includes(k)||
+   !Object.hasOwn(Object.getOwnPropertyDescriptor(draft,k)??{},'value'))||
+   draft.untranslated||typeof draft.text!=='string'||draft.text===source||![true,false].includes(draft.review)||draft.caution!==false||
+   draft.verifiedProcedure!==false||draft.issue!==undefined||
+   screenReading(source,draft.text,{maintenance}).state!=='reading-screen-clear'||!accept(draft.text)||!admitsDomainSentence(source,draft.text))return null;
+  return Object.freeze({...draft});
+ }catch{return null;}
+}
+// Callers supply the current native occurrence and revision key. These
+// ephemeral copies retain their ordinary review/caution status; never
+// confer a reviewed relationship, approved memory or placement receipt.
+function memoProof(memo,proof,source){
+ if(!boundDraftSourceCurrent(proof,source))return null;
+ const entry=sourceContexts.get(proof.token);
+ if(!entry||memoScopes.get(memo)!==entry.whole)return null;
+ return {whole:entry.whole,page:entry.page,ordinal:proof.ordinal,unit:entry.native.units[proof.ordinal],source,revision:entry.revision.slice()};
+}
+export function readSourceBoundDraft(memo,key,{proof,source,maintenance,current,accept}){
+ if(!(memo instanceof Map)||!memo.has(key))return null;
+ const stored=memo.get(key),live=current()?memoProof(memo,proof,source):null;
+ if(!live||!stored||!memoEntries.has(stored)||stored.whole!==live.whole||stored.page!==live.page||stored.ordinal!==live.ordinal||
+    stored.unit!==live.unit||stored.source!==live.source||!exactly(stored.revision,live.revision)){memo.delete(key);return null;}
+ const draft=copyScreenedDraft(stored.draft,source,maintenance,accept);
+ if(!draft){memo.delete(key);return null;}
+ return {...draft};
+}
+export function rememberSourceBoundDraft(memo,key,draft,{proof,source,maintenance,current,accept}){
+ if(!(memo instanceof Map)||memo.size>=15000)return false;
+ const screened=copyScreenedDraft(draft,source,maintenance,accept);
+ if(!screened||!current())return false;
+ const live=memoProof(memo,proof,source);if(!live)return false;
+ const entry=Object.freeze({...live,revision:Object.freeze(live.revision),draft:screened});memoEntries.add(entry);memo.set(key,entry);return true;
 }
 // The suffix consists exclusively of current typed UI diagnostics, never OCR
 // source rows. Recompute exact suffix including its count; fail closed on any

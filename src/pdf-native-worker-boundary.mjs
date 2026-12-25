@@ -1,3 +1,5 @@
+import {disjointFitWireRequest,disjointFitWireProof,freezeDisjointFitProof} from './pdf-native-disjoint-fit-wire.mjs';
+import {atomicPrimaryWireRequest,atomicPrimaryWireProof} from './pdf-native-atomic-primary-wire.mjs';
 import {exactFo13NativeRequest,exactFo13NativeScopes,exactFo13Page4Request,exactFo13Page4Scopes,fo13NativeEdition,sealFo13Source,isFo13PixelRefusalStage,readFo13RasterAttribution} from './public-fo13-native-binding.mjs';
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {exactPublicTrailingUrlWireRows} from './public-trailing-url-host-intent.mjs';
@@ -9,9 +11,11 @@ import {liveNativeReviewDeadline,matchesNativeReviewDeadline} from './pdf-native
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 
-const scopedNoOpStages=new Set(['fo17-compact-worker','worker-request','source-page','source-layout-bind','typed-reading','source-omission','omission-source-seal','omission-source-resource','omission-source-resource-scope','omission-raw-slot-budget','omission-bounded-bom-atom-selection','omission-native-transcript','omission-native-transcript-unavailable','omission-preexisting-render-mode','omission-scope-outside-page','omission-raw-native-slot-count','omission-source-glyph-group','omission-source-neighbor-in-scope','omission-search-source-offset','omission-raw-slot-probe','omission-raw-slot-probe-unbound','omission-numeric-omission','omission-native-readback-drift','omission-native-omission-proved','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-tel-fit-scope','visible-tel-resource-closure','search-tel-resource-closure','visible-tel-member-admission','visible-tel-output-size','visible-tel-painter-exception','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof']);
+const scopedNoOpStages=new Set(['disjoint-fit-source','disjoint-fit-omission-raster','disjoint-fit-measured-fence-floor','disjoint-fit-measured-fence-not-vacant','disjoint-fit-visible','disjoint-fit-carrier','disjoint-fit-pixel-proof','fo17-compact-worker','worker-request','source-page','source-layout-bind','typed-reading','source-omission','omission-source-seal','omission-source-resource','omission-source-resource-scope','omission-raw-slot-budget','omission-bounded-bom-atom-selection','omission-native-transcript','omission-native-transcript-unavailable','omission-preexisting-render-mode','omission-scope-outside-page','omission-raw-native-slot-count','omission-source-glyph-group','omission-source-neighbor-in-scope','omission-search-source-offset','omission-raw-slot-probe','omission-raw-slot-probe-unbound','omission-numeric-omission','omission-native-readback-drift','omission-native-omission-proved','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-tel-fit-scope','visible-tel-resource-closure','search-tel-resource-closure','visible-tel-member-admission','visible-tel-output-size','visible-tel-painter-exception','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof']);
 for(const stage of ['url-wire-source','trailing-url-source','trailing-url-omission-raster','trailing-url-visible','trailing-url-carrier','trailing-url-reopen','trailing-url-pixel-proof','mixed-source-bind','mixed-joint-omission','mixed-original-clean','mixed-joint-visible','mixed-joint-carrier','mixed-independent-reopen','mixed-joint-transcript','mixed-joint-pixels'])scopedNoOpStages.add(stage);
+for(const stage of ['mixed-source','mixed-omission-raster','mixed-visible-fit','mixed-visible-foreground','mixed-search-carrier','mixed-visible-resource-projection','mixed-final-resource-projection','mixed-nonselected-pages','mixed-raw-carrier-occurrences','mixed-pixel-proof'])scopedNoOpStages.add(stage);
 for(const stage of [...scopedNoOpStages])if(stage.startsWith('omission-'))scopedNoOpStages.add('mixed-'+stage);
+const deepFreezeAtomicPrimary=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))deepFreezeAtomicPrimary(v);Object.freeze(x);}return x;};
 const verifiedWorkerReplies=new WeakSet(),verifiedFractionalWires=new WeakMap(),workerProofOrigins=new WeakMap();
 export const nativeWorkerProofOrigin=receipt=>workerProofOrigins.get(receipt)??null;
 export const isNativeWorkerReceipt=value=>verifiedWorkerReplies.has(value);
@@ -40,6 +44,18 @@ function boundUnit(u){
 }
 export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOriginal,contextualEdition,trailingUrlOriginal,priorFo13Page,scopedPage,renderMode='standard',fractionalPreview=false}={},version){
  const joint=priorFo13Page!==undefined;
+ const fit=Object.getOwnPropertyDescriptor(scopedPage??{},'nativeFit');
+ if(fit){
+  if(!Object.hasOwn(fit,'value')||joint||contextualOriginal!==undefined||contextualEdition!==undefined||trailingUrlOriginal!==undefined||renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!urlPdf(source)||Object.getPrototypeOf(source)!==Uint8Array.prototype)return null;
+  const bound=disjointFitWireRequest(sourceSha,scopedPage);if(!bound)return null;
+  return {source:new Uint8Array(source),sourceSha,version,renderMode,fractionalPreview,scopedPage:bound};
+ }
+ const atomic=Object.getOwnPropertyDescriptor(scopedPage??{},'atomicPrimary');
+ if(atomic){
+  if(!Object.hasOwn(atomic,'value')||joint||contextualOriginal!==undefined||contextualEdition!==undefined||trailingUrlOriginal!==undefined||renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!urlPdf(source)||Object.getPrototypeOf(source)!==Uint8Array.prototype)return null;
+  const bound=atomicPrimaryWireRequest(sourceSha,scopedPage);if(!bound)return null;
+  return {source:new Uint8Array(source),sourceSha,version,renderMode,fractionalPreview,scopedPage:{...bound.request,displayRotation:0,atomicPrimary:bound.atomicPrimary}};
+ }
  if(joint&&!exactFo13NativeRequest(sourceSha,priorFo13Page))return null;
  const urlField=scopedPage&&Object.getOwnPropertyDescriptor(scopedPage,'trailingUrl');
  if(urlField){
@@ -210,6 +226,16 @@ function fo13PriorProof(data,request){
 }
 function matchReply(data,request,nonce){
  if(!fo13PriorProof(data,request))return false;
+ if(request.scopedPage?.nativeFit){
+  const p=request.scopedPage;
+  return urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','nativeFitProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&!!disjointFitWireProof(p,request.sourceSha,data.scopes,data.proofs,data.nativeFitProof);
+ }
+ if(data?.nativeFitProof!==undefined)return false;
+ if(request.scopedPage?.atomicPrimary){
+  const p=request.scopedPage;
+  return urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','atomicPrimaryProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&!!atomicPrimaryWireProof(p,request.sourceSha,data.scopes,data.proofs,data.atomicPrimaryProof);
+ }
+ if(data?.atomicPrimaryProof!==undefined)return false;
  if(request.scopedPage?.trailingUrl)return exactUrlWorkerReply(data,request,nonce);
  if(data?.urlProof!==undefined)return false;
  if(request.scopedPage){
@@ -330,6 +356,8 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       const scopes=safe.scopedPage?Object.freeze(data.scopes.map(s=>Object.freeze(s.slice()))):null;
       const urlReceipt=safe.scopedPage?.trailingUrl?Object.freeze({edition:data.urlProof.edition,layoutSHA:data.urlProof.layoutSHA,revision:data.urlProof.revision,transactionCount:1,
        rows:Object.freeze(data.urlProof.rows.map(r=>Object.freeze({kind:r.kind,rowIndex:r.rowIndex,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,scope:Object.freeze(r.scope.slice()),...(r.protectedScope?{protectedScope:Object.freeze(r.protectedScope.slice())}:{})})))}):null;
+      const nativeFit=safe.scopedPage?.nativeFit?disjointFitWireProof(safe.scopedPage,safe.sourceSha,data.scopes,data.proofs,data.nativeFitProof):null;
+      const atomicPrimary=safe.scopedPage?.atomicPrimary?atomicPrimaryWireProof(safe.scopedPage,safe.sourceSha,data.scopes,data.proofs,data.atomicPrimaryProof):null;
       const priorFo13=safe.priorFo13Page?JSON.parse(JSON.stringify(data.fo13Prior)):null;
       const fo13RasterAttribution=(safe.priorFo13Page||safe.scopedPage?.rows[0]?.kind==='fo13-two-line')?readFo13RasterAttribution(Object.getOwnPropertyDescriptor(data,'fo13RasterAttribution')?.value):null;
       const fo17=safe.scopedPage?.rows.some(r=>r.kind==='fo17-compact');
@@ -340,8 +368,10 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
        if(await sha(snapshot)!==finalSha||urlReceipt&&(!exactUrlWorkerReply(data,safe,nonce)||data.urlProof.rows.some((r,i)=>JSON.stringify(r.scope)!==JSON.stringify(urlReceipt.rows[i].scope)||JSON.stringify(r.protectedScope)!==JSON.stringify(urlReceipt.rows[i].protectedScope))||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        if(['fo13-two-line','fo13-page4'].includes(safe.scopedPage?.rows[0]?.kind)&&(!matchReply(data,safe,nonce)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs)||priorFo13&&JSON.stringify(data.fo13Prior)!==JSON.stringify(priorFo13))){done(null);return;}
        if(fo17&&(!exactFo17CompactReply(data)||JSON.stringify(data.canonicalRows)!==JSON.stringify(fo17Meta.canonicalRows)||JSON.stringify(data.measuredPoints)!==JSON.stringify(fo17Meta.measuredPoints)||data.sourceOmissionSHA!==fo17Meta.sourceOmissionSHA||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
+       if(safe.scopedPage?.nativeFit&&(!nativeFit||!matchReply(data,safe,nonce)||JSON.stringify(data.nativeFitProof)!==JSON.stringify(nativeFit)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
+       if(safe.scopedPage?.atomicPrimary&&(!atomicPrimary||!matchReply(data,safe,nonce)||JSON.stringify(data.atomicPrimaryProof)!==JSON.stringify(atomicPrimary)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        const currentRasterAttribution=fo13RasterAttribution&&JSON.stringify(readFo13RasterAttribution(Object.getOwnPropertyDescriptor(data,'fo13RasterAttribution')?.value))===JSON.stringify(fo13RasterAttribution)?fo13RasterAttribution:null;
-       const receipt=Object.freeze({...(currentRasterAttribution?{fo13RasterAttribution:currentRasterAttribution}:{}),...(priorFo13?{fo13Prior:Object.freeze({ ...priorFo13,scopes:Object.freeze(priorFo13.scopes.map(r=>Object.freeze(r))),proofs:Object.freeze(priorFo13.proofs.map(q=>Object.freeze({scale:q.scale,removed:Object.freeze(q.removed),written:Object.freeze(q.written),finalDelta:Object.freeze(q.finalDelta)})))})}:{}),...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
+       const receipt=Object.freeze({...(nativeFit?{nativeFit:freezeDisjointFitProof(nativeFit)}:{}),...(atomicPrimary?{atomicPrimary:deepFreezeAtomicPrimary(atomicPrimary)}:{}),...(currentRasterAttribution?{fo13RasterAttribution:currentRasterAttribution}:{}),...(priorFo13?{fo13Prior:Object.freeze({ ...priorFo13,scopes:Object.freeze(priorFo13.scopes.map(r=>Object.freeze(r))),proofs:Object.freeze(priorFo13.proofs.map(q=>Object.freeze({scale:q.scale,removed:Object.freeze(q.removed),written:Object.freeze(q.written),finalDelta:Object.freeze(q.finalDelta)})))})}:{}),...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
         proofs:Object.freeze(proofs),fractionalRequired:safe.fractionalPreview,read:()=>snapshot.slice()});
        verifiedWorkerReplies.add(receipt);
        if(fractional){

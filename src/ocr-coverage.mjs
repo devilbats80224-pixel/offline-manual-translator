@@ -348,22 +348,119 @@ export function takeWholePageGraphicFragmentObservation(token,context,existingLa
 }
 const sameAnchor=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>v===b[i]);
 
-// Bound CPU and memory in the second pass; only images without a usable caption are retried.
+// Maximize one disjoint, still-unread part of an already partly read
+// owner. Exclude the conservative envelope of all first-pass accepted
+// labels; none of the other rectangles or margins is considered scanned.
+function residualOwnerCrop(owner,hit){
+ const left=Math.ceil(owner.x),top=Math.ceil(owner.y),right=Math.floor(owner.x+owner.w),bottom=Math.floor(owner.y+owner.h);
+ if(right<=left||bottom<=top||!hit.length||hit.length>1500)return null;
+ // OCR rectangles can undershoot ascenders, descenders and edge ink at
+ // the first-pass resolution. Reserve a half-line height around each
+ // observation (also account for width on long printed runs). This is a
+ // conservative scheduling exclusion, NOT a proof of covered glyphs.
+ const expanded=hit.map(({rect:r})=>{const pad=Math.max(4,Math.ceil(r.h/2),Math.ceil(r.w*.06));return {l:r.x-pad,t:r.y-pad,r:r.x+r.w+pad,b:r.y+r.h+pad};});
+ const known={x:Math.max(left,Math.floor(Math.min(...expanded.map(q=>q.l)))),y:Math.max(top,Math.floor(Math.min(...expanded.map(q=>q.t)))),w:0,h:0};
+ known.w=Math.min(right,Math.ceil(Math.max(...expanded.map(q=>q.r))))-known.x;
+ known.h=Math.min(bottom,Math.ceil(Math.max(...expanded.map(q=>q.b))))-known.y;
+ if(!valid(known))return null;
+ const sides=[
+  {x:left,y:top,w:right-left,h:known.y-top},
+  {x:left,y:known.y+known.h,w:right-left,h:bottom-known.y-known.h},
+  {x:left,y:known.y,w:known.x-left,h:known.h},
+  {x:known.x+known.w,y:known.y,w:right-known.x-known.w,h:known.h}
+ ].filter(valid);
+ const eligible=sides.filter(q=>q.w>=28&&q.h>=20).sort((a,b)=>area(b)-area(a));
+ if(!eligible.length)return null;
+ const scan=eligible[0],zoom=Math.min(3,1440/Math.max(scan.w,scan.h));
+ if(zoom<1.18)return null;
+ return {...scan,zoom,partialOwner:true,ownerBounds:{x:owner.x,y:owner.y,w:owner.w,h:owner.h},residualBounds:{...scan},excludedKnownBounds:known,
+  unscannedResidualBounds:sides.filter(q=>q!==scan)};
+}
+// Bound CPU and memory in the second pass; preserve the unknown-owner
+// priority and no more than two residual partial-owner requests.
 export function planImageCrops(regions,labels,width,height){
- const out=[];
- for(const r of regions.filter(valid).sort((a,b)=>area(b)-area(a))){
-  if(r.w<28||r.h<20||area(r)>width*height*.92||labels.some(x=>overlap(x.rect,r)>=area(x.rect)*.75))continue;
+ const out=[],partial=[];
+ const ordered=regions.filter(valid).sort((a,b)=>area(b)-area(a));
+ const cropFor=r=>{
   const x=Math.max(0,Math.floor(r.x-4)),y=Math.max(0,Math.floor(r.y-4));
   const w=Math.min(width,Math.ceil(r.x+r.w+4))-x,h=Math.min(height,Math.ceil(r.y+r.h+4))-y;
-  if(w<28||h<20)continue;
+  if(w<28||h<20)return null;
   const zoom=Math.min(3,1440/Math.max(w,h));
-  if(zoom<1.18)continue;
-  const item={x,y,w,h,zoom};
-  if(out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89))continue;
-  out.push(item);
+  return zoom<1.18?null:{x,y,w,h,zoom};
+ };
+ const duplicate=item=>out.some(p=>overlap(p,item)/Math.max(area(p),area(item))>.89);
+ for(const r of ordered){
+  if(r.w<28||r.h<20||area(r)>width*height*.92)continue;
+  const hit=labels.filter(x=>valid(x.rect)&&overlap(x.rect,r)>=area(x.rect)*.75);
+  if(hit.length){
+   // A recognized label covers its own ink, not the surrounding image.
+   // Only prioritize substantial, isolated partially read source regions;
+   // this is a scheduling heuristic, never evidence that other images
+   // are complete or that empty OCR proves absence. Preserve prior scans.
+   if(r.w>=80&&r.h>=60&&r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height&&
+      hit.reduce((n,x)=>n+overlap(x.rect,r),0)<area(r)*.35&&
+      !ordered.some(q=>q!==r&&overlap(q,r)>0))partial.push({r,hit});
+   continue;
+  }
+  const item=cropFor(r);
+  if(item&&!duplicate(item))out.push(item);
   if(out.length===12)break;
  }
+ // At most two spare slots within the existing 12-crop budget. Previously
+ // scheduled unknown regions are never displaced by partially read ones.
+ let added=0;
+ for(const {r,hit} of partial){
+  if(out.length===12||added===2)break;
+  const item=residualOwnerCrop(r,hit);
+  if(item&&!duplicate(item)){out.push(item);added++;}
+ }
  return out;
+}
+// Re-render only the already scheduled partial-owner crop from immutable
+// source PDF pixels. The first-page raster is a lower-resolution observation,
+// not the source of a fresh high-resolution crop.
+export function partialOwnerSourceCropFrame(plan,view){
+ if(plan?.partialOwner!==true||!view||!Number.isFinite(view.scale)||view.scale<=0||view.scale>2.5||
+    !Number.isFinite(view.width)||!Number.isFinite(view.height)||view.width<=0||view.height<=0||
+    ![plan.x,plan.y,plan.w,plan.h].every(Number.isSafeInteger)||plan.x<0||plan.y<0||plan.w<28||plan.h<20||
+    plan.x+plan.w>Math.ceil(view.width)||plan.y+plan.h>Math.ceil(view.height)||
+    !Number.isFinite(plan.zoom)||plan.zoom<1.18||plan.zoom>3||!valid(plan.ownerBounds)||!valid(plan.residualBounds)||!valid(plan.excludedKnownBounds)||
+    !contains(plan.ownerBounds,plan.residualBounds)||!contains(plan.ownerBounds,plan.excludedKnownBounds)||
+    ![plan.x,plan.y,plan.w,plan.h].every((v,i)=>v===[plan.residualBounds.x,plan.residualBounds.y,plan.residualBounds.w,plan.residualBounds.h][i])||
+    overlap(plan.residualBounds,plan.excludedKnownBounds)>0||!Array.isArray(plan.unscannedResidualBounds)||plan.unscannedResidualBounds.length>3||
+    plan.unscannedResidualBounds.some(r=>!valid(r)||!contains(plan.ownerBounds,r)||overlap(r,plan.residualBounds)>0||overlap(r,plan.excludedKnownBounds)>0)||
+    plan.unscannedResidualBounds.some((r,i)=>plan.unscannedResidualBounds.slice(0,i).some(q=>overlap(r,q)>0)))return null;
+ const left=Math.ceil(plan.ownerBounds.x),top=Math.ceil(plan.ownerBounds.y),right=Math.floor(plan.ownerBounds.x+plan.ownerBounds.w),bottom=Math.floor(plan.ownerBounds.y+plan.ownerBounds.h);
+ const rasterizedOwner={x:left,y:top,w:right-left,h:bottom-top};
+ const partition=[plan.residualBounds,plan.excludedKnownBounds,...plan.unscannedResidualBounds];
+ if(!valid(rasterizedOwner)||partition.some(r=>![r.x,r.y,r.w,r.h].every(Number.isSafeInteger)||!contains(rasterizedOwner,r))||
+    partition.reduce((sum,r)=>sum+area(r),0)!==area(rasterizedOwner))return null;
+ const width=Math.ceil(plan.w*plan.zoom),height=Math.ceil(plan.h*plan.zoom);
+ if(width>1441||height>1441)return null;
+ return {width,height,scale:view.scale*plan.zoom,transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]};
+}
+// New partial-owner scans may discover another line but cannot replace an
+// independently observed initial label or give an overlapping fragment an
+// implied owner. Keep every overlap unresolved for the current source census.
+export function distinctPartialOwnerRows(rows,labels,ownerBounds,residualBounds=ownerBounds){
+ // Bound the pairwise check at the same observation limit as the
+ // whole-page fragment planner. An incomplete conflict analysis must
+ // never promote any row in this crop.
+ if(rows.length>1500)return {rows:[],held:rows.length};
+ const boxes=rows.map(row=>rowRect(row?.bbox));
+ const conflicts=new Set();
+ for(let i=0;i<boxes.length;i++)if(valid(boxes[i])){
+  for(let j=0;j<i;j++)if(valid(boxes[j])&&overlap(boxes[i],boxes[j])>0){
+   conflicts.add(i);conflicts.add(j);
+  }
+ }
+ const accepted=[];let held=0;
+ for(const [i,row] of rows.entries()){
+  const r=boxes[i];
+  if(conflicts.has(i)||!valid(r)||!valid(ownerBounds)||!valid(residualBounds)||!contains(ownerBounds,residualBounds)||!contains(residualBounds,r)||labels.some(x=>valid(x.rect)&&overlap(x.rect,r)>0)){held++;continue;}
+  accepted.push(row);
+ }
+ return {rows:accepted,held};
 }
 // Even a figure with one recognized line can have more text. Revisit only
 // uncertain lines in that figure, with a small independent, per-page budget.
@@ -386,4 +483,72 @@ export function projectOcrRows(rows,{x,y,zoom}){
  const project=({x0,y0,x1,y1})=>({x0:x+x0/zoom,y0:y+y0/zoom,x1:x+x1/zoom,y1:y+y1/zoom});
  return rows.filter(r=>r?.bbox).map(r=>({...r,bbox:project(r.bbox),
   ...(Array.isArray(r.words)?{words:r.words.filter(w=>w?.bbox).map(w=>({...w,bbox:project(w.bbox)}))}:{})}));
+}
+
+// One independent same-source confirmation may consume a spare existing
+// crop slot. It is not a scan-completeness claim or a translation authority.
+const heldConfirmationPlans=new WeakMap();
+const confirmationDense=a=>Array.isArray(a)&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
+const confirmationRect=r=>r&&['x','y','w','h'].every(k=>{const d=Object.getOwnPropertyDescriptor(r,k);return d&&Object.hasOwn(d,'value')&&Number.isFinite(d.value);})&&valid(r);
+const confirmationSeal=c=>JSON.stringify([c.labels,c.imageRegions,c.textRegions,c.width,c.height,c.completedCrops,c.plannedCrops,c.suspectCrops,c.inventory,c.protectedRegions]);
+export function planHeldImageLabelConfirmation(label,context){
+ const {labels,imageRegions,textRegions,width,height,completedCrops,plannedCrops,suspectCrops,inventory,protectedRegions}=context??{};
+ if(!Array.isArray(labels)||labels.length>1500||!labels.includes(label)||!Array.isArray(imageRegions)||imageRegions.length>10000||!Array.isArray(textRegions)||textRegions.length>10000||
+    !Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0||
+    !inventory||inventory.vector!==false||inventory.unboundRaster!==false||inventory.annotationUnknown!==false||
+    !Number.isSafeInteger(inventory.annotationCount)||inventory.annotationCount<0||inventory.rasterCount!==imageRegions.length||
+    !confirmationDense(protectedRegions)||protectedRegions.length!==inventory.annotationCount||!protectedRegions.every(confirmationRect)||inventory.annotation!==Boolean(protectedRegions.length)||
+    !Number.isSafeInteger(plannedCrops)||plannedCrops<0||plannedCrops>=12||completedCrops!==plannedCrops||!Number.isSafeInteger(suspectCrops)||suspectCrops<0||suspectCrops>=4||
+    label.kind!=='label'||label.readingOnly||!valid(label.rect)||!Number.isFinite(label.confidence)||label.confidence<75||label.confidence>=82||
+    !/^[A-Za-z]{2,24}(?: [A-Za-z]{2,24}){0,2}$/u.test(label.text??''))return null;
+ if(!confirmationDense(labels)||!confirmationDense(imageRegions)||!confirmationDense(textRegions)||!imageRegions.every(confirmationRect)||!textRegions.every(confirmationRect)||!labels.every(q=>confirmationRect(q.rect)))return null;
+ const r=label.rect,owners=imageRegions.filter(q=>contains(q,r));
+ if(owners.length!==1||imageRegions.some(q=>q!==owners[0]&&valid(q)&&overlap(q,r)>0))return null;
+ const owner=owners[0],pad=Math.max(7,Math.ceil(r.h*.75));
+ const x=Math.floor(r.x-pad),y=Math.floor(r.y-pad),w=Math.ceil(r.x+r.w+pad)-x,h=Math.ceil(r.y+r.h+pad)-y;
+ const crop={x,y,w,h};
+ if(w<28||h<20||w>256||h>96||x<0||y<0||x+w>width||y+h>height||!contains(owner,crop)||
+    imageRegions.some(q=>q!==owner&&valid(q)&&overlap(q,crop)>0)||
+    textRegions.some(q=>!valid(q)||overlap(q,crop)>0)||protectedRegions.some(q=>overlap(q,crop)>0)||labels.some(q=>q!==label&&(!valid(q.rect)||overlap(q.rect,crop)>0)))return null;
+ const plan=Object.freeze({...crop,zoom:4,mode:7});
+ heldConfirmationPlans.set(plan,{context,seal:confirmationSeal(context),label,owner});
+ return plan;
+}
+export function takeConfirmedImageLabel(plan,rows,context,current){
+ const held=heldConfirmationPlans.get(plan);heldConfirmationPlans.delete(plan);
+ const deny=state=>({state,row:null});
+ if(!held||held.context!==context||!current()||held.seal!==confirmationSeal(context))return deny('stale');
+ if(!Array.isArray(rows)||rows.length!==1||typeof rows[0]?.text!=='string'||rows[0].text.replace(/\s+/gu,' ').trim()!==held.label.text)return deny('source-conflict');
+ const raw=rows[0],r=rowRect(raw.bbox);
+ if(!Number.isFinite(raw.confidence)||raw.confidence<82||raw.confidence>100)return deny('confidence-held');
+ if(!valid(r)||r.x<0||r.y<0||r.x+r.w>plan.w*plan.zoom||r.y+r.h>plan.h*plan.zoom)return deny('geometry-held');
+ const [row]=projectOcrRows(rows,plan),box=rowRect(row.bbox),old=held.label.rect;
+ if(!valid(box)||!contains(held.owner,box)||overlap(old,box)<.8*area(old)||overlap(old,box)<.8*area(box)||
+    context.imageRegions.some(q=>q!==held.owner&&overlap(q,box)>0)||context.textRegions.some(q=>overlap(q,box)>0)||context.protectedRegions.some(q=>overlap(q,box)>0)||
+    context.labels.some(q=>q!==held.label&&overlap(q.rect,box)>0))return deny('geometry-held');
+ const {labels}=imageTextCandidates([row],context);
+ if(labels.length!==1||labels[0].kind!=='label'||labels[0].readingOnly||labels[0].text!==held.label.text||labels[0].confidence<82)return deny('source-conflict');
+ return current()&&held.seal===confirmationSeal(context)?{state:'confirmed',row}:deny('stale');
+}
+
+// Source confirmation must survive neither a revoked live fence nor a
+// serialized/copied/replayed page receipt. The producer and consumer share
+// only this nonserializable, one-use in-memory binding.
+const confirmationRecords=new WeakMap(),usedConfirmationRecords=new WeakSet();
+export function stickyHeldConfirmationCurrent(check){
+ let live=true;
+ return ()=>{if(!live)return false;try{return live=check()===true;}catch{return live=false;}};
+}
+export function bindHeldConfirmationRecord(record,current){
+ if(!record||record.labelConfirmation?.state!=='confirmed'||(confirmationRecords.has(record)||usedConfirmationRecords.has(record))||typeof current!=='function')return false;
+ const labels=record.labels,seal=JSON.stringify([labels,record.labelConfirmation]);
+ const guard=stickyHeldConfirmationCurrent(()=>current()&&record.labels===labels&&JSON.stringify([record.labels,record.labelConfirmation])===seal);
+ if(!guard())return false;
+ confirmationRecords.set(record,guard);return true;
+}
+export function takeHeldConfirmationRecord(record){
+ if(!record||typeof record!=='object')return null;
+ const guard=confirmationRecords.get(record);
+ if(guard){confirmationRecords.delete(record);usedConfirmationRecords.add(record);return stickyHeldConfirmationCurrent(()=>guard());}
+ return usedConfirmationRecords.has(record)||record.labelConfirmation?.state==='confirmed'?()=>false:null;
 }

@@ -143,3 +143,11 @@ test('compact descriptor rule invalidates actual full and lite semantic recipe',
  const rule='src/public-dual-bom-descriptor.mjs',previous=(await files(rule))+'\n// compact visual rule revision';
  for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[rule]:previous}),await buildIdentity(lite));
 });
+
+
+test('local quality and source egress gates are part of each actual semantic recipe',async()=>{
+ for(const file of ['src/native-sentence-fallback.mjs','src/public-sentence-fallback.mjs','src/document-egress-scope.mjs']){
+  const changed=(await files(file))+'\n// alternate reading guard revision';
+  for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[file]:changed}),await buildIdentity(lite));
+ }
+});

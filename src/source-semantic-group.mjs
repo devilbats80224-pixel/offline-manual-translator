@@ -1,0 +1,182 @@
+import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+// Reading scope, not semantic approval or paint ownership. The only automatic
+// cross-unit candidates here are explicit interrupted conditional clauses.
+// Existing native extraction remains the authority for physical row grouping.
+import {denseOwnDataArray} from './source-graphic-inventory.mjs';
+import {startsPdfIndependentRow,isPdfContentsRow} from './pdf-grouping.mjs';
+import {printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
+import {translationIssues} from './translation-quality.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
+
+const own=(v,k)=>{const d=v&&Object.getOwnPropertyDescriptor(v,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+const same=(a,b)=>denseOwnDataArray(a)&&denseOwnDataArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
+const finite=(v)=>typeof v==='number'&&Number.isFinite(v);
+const dataOptional=(v,k)=>!Object.hasOwn(v,k)||Object.hasOwn(Object.getOwnPropertyDescriptor(v,k),'value');
+const snapshot=(doc,index)=>{
+ const sections=own(doc,'sections');if(!denseOwnDataArray(sections))return null;
+ const p=sections[index],units=own(p,'units'),view=own(p,'view'),vb=own(view,'viewBox'),transform=own(view,'transform');
+ if(!p||own(p,'p')!==index+1||!denseOwnDataArray(units)||!units.length||
+    own(view,'rotation')!==0||!denseOwnDataArray(transform)||transform.length!==6||!transform.every(finite)||!denseOwnDataArray(vb)||vb.length!==4||!vb.every(finite)||vb[0]!==0||vb[1]!==0||vb[2]<=0||vb[3]<=0)return null;
+ const width=vb[2],height=vb[3],rows=[];
+ if(own(view,'width')!==width||own(view,'height')!==height||transform[0]!==1||transform[1]!==0||transform[2]!==0||transform[3]!==-1||transform[4]!==0||transform[5]!==height)return null;
+ for(const u of units){
+  const text=own(u,'text'),orig=own(u,'orig'),boxes=own(u,'boxes');
+  if(typeof text!=='string'||!text.trim()||orig!==text||!dataOptional(u,'noOverlay')||own(u,'noOverlay')===true||
+     !denseOwnDataArray(boxes)||!boxes.length)return null;
+  const members=[];
+  for(const b of boxes){
+   const t=own(b,'text'),x=own(b,'x'),y=own(b,'y'),w=own(b,'w'),h=own(b,'h');
+   if(typeof t!=='string'||!t.trim()||!dataOptional(b,'noOverlay')||own(b,'noOverlay')===true||![x,y,w,h].every(finite)||
+      x<0||y<0||w<=0||h<=0||x+w>width||y+h>height)return null;
+   members.push([t,x,y,w,h]);
+  }
+  if(members.map(b=>b[0]).join(' ')!==text)return null;
+  rows.push({u,text,boxes,refs:boxes.slice(),members});
+ }
+ // A duplicated physical box cannot serve as independently owned source.
+ const physical=rows.flatMap(r=>r.members.map(b=>JSON.stringify(b.slice(1))));
+ if(new Set(physical).size!==physical.length)return null;
+ return {p,view,vb,transform,width,height,units,rows,bytes:JSON.stringify([vb,transform,rows.map(r=>r.members)])};
+};
+const currentSnapshot=(before,after)=>!!after&&before.p===after.p&&before.view===after.view&&before.vb===after.vb&&before.transform===after.transform&&
+ before.units===after.units&&before.bytes===after.bytes&&before.rows.every((r,i)=>r.u===after.rows[i].u&&r.boxes===after.rows[i].boxes&&same(r.refs,after.rows[i].refs));
+const openCondition=t=>/^(?:\d{1,3}\.\s+)?(?:before|after|when|while|if|unless|until)\b[^.!?;:]{3,220}\b(?:the|a|an|of|to|with|from|in|on|by|for)\s*$/iu.test(t.trim());
+const closedContinuation=t=>/^[a-z][\s\S]{4,240}[.!?]$/u.test(t.trim())&&!startsPdfIndependentRow(t)&&!isPdfContentsRow(t);
+const aligned=(a,b)=>Math.abs(a[1]-b[1])<=Math.min(3,Math.min(a[4],b[4])*.3)&&
+ Math.abs(a[4]-b[4])<=Math.min(2,Math.min(a[4],b[4])*.2)&&Math.min(a[3],b[3])>=35;
+const adjacent=(a,b)=>aligned(a,b)&&a[2]-b[2]>=Math.max(a[4],b[4])&&a[2]-b[2]<=Math.max(a[4],b[4])*1.65;
+const singleColumn=(s,anchor)=>s.rows.every(r=>r.members.every(b=>aligned(anchor,b)));
+const overlaps=(a,b)=>a[1]<b[1]+b[3]&&b[1]<a[1]+a[3]&&a[2]<b[2]+b[4]&&b[2]<a[2]+a[4];
+const exclusive=(s,ordinals)=>s.rows.every((r,i)=>ordinals.includes(i)||r.members.every(b=>ordinals.every(o=>s.rows[o].members.every(a=>!overlaps(a,b)))));
+const receipts=new WeakMap();
+function make(doc,edition,role,pages,occurrences){
+ const members=Object.freeze(occurrences.map(([index,ordinal])=>Object.freeze({page:index+1,ordinal})));
+ const source=occurrences.map(([index,ordinal])=>pages.get(index).rows[ordinal].text).join(' ');
+ const itemProof=members.map(m=>nativeItemOwnershipForDocument(doc,m.page)?.rows[m.ordinal]??null);
+ const sourceProvenance=itemProof.every(Boolean)?'native-item-bound':'native-geometry-only';
+ const itemGraph=JSON.stringify(itemProof);
+ const token=Object.freeze({}),group=Object.freeze({token,source,members,role,sourceProvenance});receipts.set(token,{group,doc,edition,pages,source,members,role,itemGraph});
+ return group;
+}
+export function nativeSemanticGroupCurrent(group,doc){
+ const r=receipts.get(group?.token);
+ try{return !!r&&r.group===group&&r.doc===doc&&r.edition===own(doc,'fileDigest')&&group.source===r.source&&group.members===r.members&&group.role===r.role&&
+ [...r.pages].every(([index,before])=>currentSnapshot(before,snapshot(doc,index)))&&
+ JSON.stringify(r.members.map(m=>nativeItemOwnershipForDocument(doc,m.page)?.rows[m.ordinal]??null))===r.itemGraph;}catch{return false;}
+}
+// New groups are scoped read proposals, never replacement of two native units
+// with a synthetic row. Cross-page proposals require a simple one-column page
+// frame, the actual terminal/initial native units, and near-boundary geometry.
+export function nativeSemanticGroupsForPage(doc,index){
+ try{
+  const edition=own(doc,'fileDigest');
+  if(typeof edition!=='string'||!/^[a-f0-9]{64}$/u.test(edition)||!Number.isSafeInteger(index)||index<0||!own(doc,'renderComparison'))return [];
+  const s=snapshot(doc,index);if(!s)return [];
+  const groups=[],seen=new Set(),pages=new Map([[index,s]]);
+  const add=(role,locs,scope)=>{if(locs.some(([p,o])=>seen.has(p+':'+o)))return;for(const [p,o] of locs)seen.add(p+':'+o);groups.push(make(doc,edition,role,scope,locs));};
+  const crosses=(left,right)=>{
+   if(!left||!right||left.width!==right.width||left.height!==right.height)return false;
+   const l=left.rows.at(-1),r=right.rows[0],a=l.members.at(-1),b=r.members[0];
+   return openCondition(l.text)&&closedContinuation(r.text)&&aligned(a,b)&&singleColumn(left,a)&&singleColumn(right,b)&&exclusive(left,[left.rows.length-1])&&exclusive(right,[0])&&a[2]<=left.height*.18&&b[2]>=right.height*.82;
+  };
+  const prev=index>0?snapshot(doc,index-1):null;
+  if(crosses(prev,s))add('cross-page-native-clause',[[index-1,prev.rows.length-1],[index,0]],new Map([[index-1,prev],[index,s]]));
+  const next=snapshot(doc,index+1);
+  if(crosses(s,next))add('cross-page-native-clause',[[index,s.rows.length-1],[index+1,0]],new Map([[index,s],[index+1,next]]));
+  for(let i=0;i+1<s.rows.length;i++){
+   const a=s.rows[i],b=s.rows[i+1];
+   if(openCondition(a.text)&&closedContinuation(b.text)&&adjacent(a.members.at(-1),b.members[0])&&exclusive(s,[i,i+1]))
+    add('adjacent-native-clause',[[index,i],[index,i+1]],pages);
+  }
+  for(let i=0;i<s.rows.length;i++)if(s.rows[i].members.length>1&&exclusive(s,[i]))add('native-multiline-unit',[[index,i]],pages);
+  return groups;
+ }catch{return [];}
+}
+
+const han=/\p{Script=Han}/u;
+const conditions=[
+ [/\bbefore\b/giu,/(?:之前|以前|前)/gu],
+ [/\bafter\b/giu,/(?:之後|以後|後)/gu],
+ [/\buntil\b/giu,/(?:直到|直至|為止|待|等到)/gu],
+ [/\bunless\b/giu,/除非/gu],
+ [/\bif\b/giu,/(?:如果|若|假如|倘若)/gu],
+ [/\b(?:when|while)\b/giu,/(?:當|之時|時|期間|同時)/gu],
+ [/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/giu,/(?:不得|禁止|勿|切勿|不可|不應|不要|必須不)/gu],
+];
+// Explicit operational negation and direction roles: preserve polarity and
+// order without treating ordinary material names (e.g. 不鏽鋼) as negation.
+const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
+ /(?:不得|禁止|切勿|勿|不可|不應|不要|不必|無需|無須|無法|不(?:清潔|擦拭|檢查|移動|轉動|安裝|拆除|使用|沖洗|乾燥))/gu:
+ /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|cannot|can['’]t)\b/giu)].length;
+const directionRoles=(s,zh)=>{
+ const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|向上|往上|向下|往下/gu:
+ /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?)\b/giu;
+ return Array.from(s.matchAll(re),m=>{
+ const x=m[0].toLowerCase();
+ if(/逆時針|counter|anti/u.test(x))return 'ccw';if(/順時針|clockwise/u.test(x))return 'cw';
+ if(/左|left/u.test(x))return 'left';if(/右|right/u.test(x))return 'right';
+ if(/內|inward/u.test(x))return 'in';if(/外|outward/u.test(x))return 'out';
+ if(/上|upward/u.test(x))return 'up';return 'down';
+ });
+};
+function conditionScreen(source,target){
+ return operationalPolarity(source,false)===operationalPolarity(target,true)&&JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh])=>[...source.matchAll(en)].length<=[...target.matchAll(zh)].length)&&
+ !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
+ !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
+}
+const exactBrandOrder=(source,target)=>{
+ const tokens=t=>Array.from(t.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>m[0]);
+ return JSON.stringify(tokens(source))===JSON.stringify(tokens(target));
+};
+const clean=(s,t,maintenance)=>typeof t==='string'&&!!t.trim()&&
+ (s===t?printedLiteralPolicy(s,{maintenanceContext:maintenance}).approved:
+  han.test(t)&&printedNumericInvariant(s,t).exact&&!translationIssues(s,t,maintenance).length&&admitsDomainSentence(s,t)&&conditionScreen(s,t)&&exactBrandOrder(s,t));
+const boundary=(left,right)=>/[.!?][ \t\r\n]*$/u.test(left)&&/^[ \t\r\n]*[A-Z\d]/u.test(right)&&
+ (/\s$/u.test(left)||/^\s/u.test(right))&&!/\b(?:Fig|No|Dr|Mr|Mrs|Ms|vs|e\.g|i\.e|approx|min|sec)\.[ \t\r\n]*$/iu.test(left);
+// Never infer a complete reading from independent chunks inside an open
+// sentence. A multi-piece return remains a review draft even when all closed
+// sentence chunks and the complete ordered result pass the existing screens.
+// Capture the exact caller-owned graph before invoking any live predicate.
+// Reject accessors/exotic objects, sparse arrays, cycles and changed values
+// or references. A single-piece result keeps the original object only if its
+// entire observed data graph is still identical after the predicate.
+function captureDataGraph(value,limit=2048){
+ const records=[],active=new Set(),seen=new Set();
+ const visit=v=>{
+  if(v===null||typeof v!=='object')return ['string','boolean','number','undefined'].includes(typeof v)||v===null;
+  if(active.has(v))return false;if(seen.has(v))return true;
+  if(records.length>=limit||!([Object.prototype,null,Array.prototype].includes(Object.getPrototypeOf(v)))||
+     Array.isArray(v)&&!denseOwnDataArray(v))return false;
+  const keys=Reflect.ownKeys(v),ds=keys.map(k=>Object.getOwnPropertyDescriptor(v,k));
+  if(keys.some(k=>typeof k!=='string')||ds.some(d=>!Object.hasOwn(d,'value'))||keys.length>limit)return false;
+  const proto=Object.getPrototypeOf(v);records.push({v,keys,ds,proto});active.add(v);seen.add(v);
+  if(ds.some(d=>!visit(d.value)))return false;active.delete(v);return true;
+ };
+ if(!visit(value))return null;
+ return ()=>records.every(({v,keys,ds,proto})=>Object.getPrototypeOf(v)===proto&&same(keys,Reflect.ownKeys(v))&&keys.every((k,i)=>{
+  const d=Object.getOwnPropertyDescriptor(v,k),before=ds[i];return !!d&&Object.hasOwn(d,'value')&&Object.is(d.value,before.value)&&
+   d.enumerable===before.enumerable&&d.configurable===before.configurable&&d.writable===before.writable;
+ }));
+}
+export function composeSemanticChunkDraft(source,parts,drafts,{maintenance=false,current=()=>true}={}){
+ const rejected=()=>({text:typeof source==='string'?source:'',review:true,caution:true,verifiedProcedure:false,untranslated:true,issue:'whole-source-group-unproved',sourceGroupReading:'whole-reading-not-proved'});
+ try{
+  if(typeof source!=='string'||!denseOwnDataArray(parts)||!denseOwnDataArray(drafts)||!parts.length||parts.length!==drafts.length||
+   parts.some(p=>typeof p!=='string'||!p.trim())||parts.join('')!==source)return rejected();
+  const stable=captureDataGraph([parts,drafts]);if(!stable||!current()||!stable())return rejected();
+  if(parts.length===1)return drafts[0]??rejected();
+  if(parts.some((p,i)=>i+1<parts.length&&!boundary(p,parts[i+1]))||
+    drafts.some((d,i)=>!d||d.untranslated||!clean(parts[i],d.text,maintenance)))return rejected();
+  const text=drafts.map(d=>d.text).join(' ');
+  if(!clean(source,text,maintenance)||!current()||!stable())return rejected();
+  return {text,review:true,caution:drafts.some(d=>d.caution),verifiedProcedure:false,untranslated:false,sourceGroupReading:'whole-reading-screened'};
+ }catch{return rejected();}
+}
+// The whole candidate must be from the exact live group. Never attribute a
+// whole translation to its individual members, learn it, or paint it.
+export function screenNativeSemanticGroup(group,doc,draft,{maintenance=false,current=()=>true}={}){
+ try{const stable=captureDataGraph(draft);
+ if(!stable||!nativeSemanticGroupCurrent(group,doc)||!current()||!stable()||!nativeSemanticGroupCurrent(group,doc)||draft?.untranslated||!clean(group.source,draft?.text,maintenance)||!current()||!stable()||!nativeSemanticGroupCurrent(group,doc))return null;
+ return Object.freeze({role:group.role,members:group.members,sourceProvenance:group.sourceProvenance,reading:'whole-reading-screened',semanticAcceptance:'unknown',placementAcceptance:'unknown',automaticMemory:false});
+ }catch{return null;}
+}

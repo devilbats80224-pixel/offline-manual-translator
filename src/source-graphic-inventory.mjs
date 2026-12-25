@@ -58,8 +58,10 @@ export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDon
  const rows=regions.map((r,index)=>{
   const touches=p=>p.fragmentGeometry===true?p.members?.some(m=>m.index===index):intersects(p,r);
   const planned=plans.filter(touches).length,done=made.filter(touches).length,fullyCropped=made.some(p=>p.fragmentGeometry!==true&&contains(p,r)),groupContextCropCompleted=made.some(p=>p.fragmentGeometry===true&&touches(p)&&contains(p,r));
+  const partial=plans.filter(p=>p.partialOwner===true&&['x','y','w','h'].every(k=>p.ownerBounds?.[k]===r[k]));
+  const residual=partial.length===1?{planned:true,completed:made.includes(partial[0]),unscannedBands:partial[0].unscannedResidualBounds.length,ownerRemainderHeld:true}:null;
   const observed=labels.filter(x=>x.rect&&intersects(x.rect,r)),mapped=observed.filter(x=>Array.isArray(x.box)&&Array.isArray(x.figure)&&Array.isArray(r.ownerFigure)&&x.figure.length===r.ownerFigure.length&&x.figure.every((v,i)=>v===r.ownerFigure[i])).length;
-  return {index,planned,completed:done,fullyCropped,groupContextCropCompleted,observed:observed.length,mapped,
+  return {index,planned,completed:done,fullyCropped,groupContextCropCompleted,...(residual?{partialResidual:residual}:{}),observed:observed.length,mapped,
    state:!quickDone||done!==planned?'scan-incomplete':!observed.length?(fullyCropped?'negative-unverified':groupContextCropCompleted?'group-context-negative-unverified':'quick-only-unverified'):mapped!==observed.length?'observed-unmapped':'positive-unverified'};
  });
  const unowned=labels.filter(x=>!Array.isArray(x.box)||!Array.isArray(x.figure)).length;

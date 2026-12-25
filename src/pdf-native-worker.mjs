@@ -12,7 +12,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
-import {prepareDisplayNativePageReplacement,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,prepareTrailingUrlNativeReplacement,prepareMixedTrailingUrlNativeReplacement} from './pdf-native-display-replacement.mjs';
+import {prepareAtomicPrimaryNativeCandidate,prepareNativeFitDisjointReplacement,prepareDisplayNativePageReplacement,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,prepareTrailingUrlNativeReplacement,prepareMixedTrailingUrlNativeReplacement} from './pdf-native-display-replacement.mjs';
 import {verifyPublicTrailingUrlWireText} from './public-trailing-url-host-intent.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {prepareScopedNativePageReplacement} from './pdf-native-scoped-replacement.mjs';
@@ -91,6 +91,22 @@ self.onmessage=async({data,ports})=>{
    scopedStage='source-page';
    const open=(bytes,extra={})=>pdfjs.getDocument({...opts,...extra,data:bytes});
    const intent=safe.scopedPage;
+   if(intent.nativeFit){
+    const r=intent.rows[0];
+    const result=await prepareNativeFitDisjointReplacement({source:safe.source,sourceSha:safe.sourceSha,pageNumber:intent.pageNumber,rowIndex:r.rowIndex,original:r.original,target:r.localized,expectedBox:r.boxes[0],open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:s=>{scopedStage=s;}});
+    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
+    const b=result.binding;
+    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:b.sha,pageNumber:intent.pageNumber,displayRotation:0,scopes:b.scopes,proofs:b.changes,
+      nativeFitProof:{revision:intent.nativeFit.revision,rowIndex:r.rowIndex,sourceSHA:b.sourceSHA,targetSHA:b.targetSHA,sourceScope:b.sourceScope,placementScope:b.scopes[0],placement:b.placement,advances:b.advances,requiredPx:b.requiredPx,measuredFenceUsed:b.measuredFenceUsed,sourceOnly:true,hostAdmitted:false,paintAuthority:false}},[result.bytes.buffer]);
+   }
+   if(intent.atomicPrimary){
+    const request={pageNumber:intent.pageNumber,view:intent.view,rows:intent.rows};
+    const result=await prepareAtomicPrimaryNativeCandidate({source:safe.source,sourceSha:safe.sourceSha,request,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:s=>{scopedStage=s;}});
+    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
+    const b=result.binding;
+    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:b.sha,pageNumber:intent.pageNumber,displayRotation:0,scopes:b.scopes,proofs:b.changes,
+      atomicPrimaryProof:{...intent.atomicPrimary,members:b.members,lines:b.lineReceipts,sourceOnly:true,hostAdmitted:false,paintAuthority:false}},[result.bytes.buffer]);
+   }
    if(intent.trailingUrl){
     const m=intent.trailingUrl;scopedStage='url-wire-source';
     if(!await verifyPublicTrailingUrlWireText(m.edition,intent.rows))return miss();

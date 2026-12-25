@@ -86,7 +86,7 @@ test('actual integration checks generation at output/download and tracks existin
  assert.match(app,/const generation=j\.doc\.renderComparison\?captureDocumentRenderGeneration\(j,coverageRevision\):null/u);
  assert.match(app,/if\(generation\)requireCurrentRenderGeneration\(generation\);\s*if\(current===j\)showLayoutResult\(j\);\s*save\(/u);
  assert.match(app,/valid=output&&\(output\.generation\?output\.generation\.current\(\):outputCoverageCurrent/u);
- assert.match(app,/requireCurrentRenderGeneration\(generation\);\s*for\(const \[i,id\] of \['pdf-compare-before','pdf-compare-after'\]/u);
+ assert.match(app,/requireCurrentRenderGeneration\(generation\);\s*if\(j\.doc\.hasEnglish===false&&!hasReviewedRaster&&!imageOnlyPreviewCurrent\(j,p\)\)throw new StaleRenderGenerationError\(\);\s*for\(const \[i,id\] of \['pdf-compare-before','pdf-compare-after'\]/u);
  const instrument=await compileLayoutUnitPutHook(layout);
  const {job,a}=unseen();a.put=function(v){this.tr=v;};
  instrument({section:{units:[a]},klaBoldRevisions:new WeakMap(),fo13Revisions:new WeakMap(),contextualStyleRevisions:new WeakMap()});
@@ -159,24 +159,26 @@ test('actual SOP bridge callback cannot send stale encoded or warm-awaited frame
  assert.ok(start>=0&&end>start);
  const create=new Function('$','stage','select','port','compareJob','committedRenderFrameCurrent','committedRenderFrameGeneration','recordWarm','send','renderComparisonPage','contextualNonce','warmRevision',
   "let wanted=1,lastSent=null,compareTicket=1,batchSettled=true;"+app.slice(start,end)+"return render;");
- for(const phase of ['encode','warm','current']){
-  const {job,a}=unseen(),sent=[];
+ for(const kind of ['native','image-only'])for(const phase of ['encode','warm','current']){
+  const {job,a}=unseen(),sent=[];let imageCurrent=true;
+  if(kind==='image-only'){job.doc.hasEnglish=false;job.doc.sections[0].units=[];job.sections=[];job.glossary='';}
+  const invalidate=()=>{if(kind==='image-only')imageCurrent=false;else a.tr='已更新';};
   let encode,releaseWarm,startedWarm;
   const warmStarted=new Promise(r=>{startedWarm=r;});
   const canvas={width:2,height:2,toBlob:cb=>{encode=cb;}};
-  bindCommittedRenderFrame(canvas,capturePdfPageRenderGeneration(job,1));
+  bindCommittedRenderFrame(canvas,capturePdfPageRenderGeneration(job,1,kind==='image-only'?()=>imageCurrent:undefined));
   const nodes={'pdf-compare-after':canvas,'pdf-compare-note':{textContent:'ready'}};
   const render=create(k=>nodes[k],{dataset:{ready:'true',page:'1',imagesReady:'true'}},{value:'1'},true,job,committedRenderFrameCurrent,committedRenderFrameGeneration,async()=>{startedWarm();await new Promise(r=>{releaseWarm=r;});return false;},(...a)=>sent.push(a),()=>{},null,'test');
   render();assert.equal(typeof encode,'function');
-  if(phase==='encode')a.tr='校正前已更新';
+  if(phase==='encode')invalidate();
   const pending=encode({size:1});
   if(phase!=='encode'){
    await warmStarted;
-   if(phase==='warm')a.tr='暖機期間已更新';
+   if(phase==='warm')invalidate();
    releaseWarm();
   }
   await pending;
-  assert.equal(sent.length,phase==='current'?1:0,phase);
+  assert.equal(sent.length,phase==='current'?1:0,kind+':'+phase);
  }
 });
 
@@ -215,4 +217,31 @@ test('actual reviewedRasterNotes cache verifies prepared and combined graph; cor
  prepared.result[0]='另一個不曾核准文字';
  await assert.rejects(notes(job,1),StaleRenderGenerationError);
  assert.equal((await notes(job,1)).result[0],'液位');assert.equal(verifications,3);
+});
+
+test('image-only committed frame and cache latch exact OCR-current predicate after encode or glossary drift',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/imageCurrent=j\.doc\.hasEnglish===false&&!hasReviewedRaster\?imageOnlyPreviewCurrent:undefined/u);
+ assert.match(app,/capturePdfPageRenderGeneration\(j,p,imageCurrent\)/u);
+ assert.match(app,/getPdfDirectPreview\(j,p,allocate,\{nativeScopedPreview:!__LITE__,imageCurrent\}/u);
+ assert.match(app,/getPdfPreviewOutput\(j,p,imageCurrent\)/u);
+ const {bindCommittedRenderFrame,committedRenderFrameCurrent}=await import('../src/current-render-generation.mjs');
+ const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const image={lines:['FOCUS'],result:['對焦']};let calls=0,live=true;
+ const job={doc:{hasEnglish:false,sections:[{p:1,units:[]}],async export(_images,_repairs,_page,canvases){calls++;return {direct:!!canvases};}},sections:[],imageSections:[image],repairs:[],glossary:''};
+ const exact=(j,p)=>live&&j===job&&p===1;
+ const generation=capturePdfPageRenderGeneration(job,1,exact),canvas={};
+ bindCommittedRenderFrame(canvas,generation);
+ await getPdfPreviewOutput(job,1,exact);
+ const direct=await getPdfDirectPreview(job,1,allocate,{imageCurrent:exact});
+ assert.equal(calls,2);assert.equal(committedRenderFrameCurrent(canvas,generation),true);
+ live=false; // active glossary or pending source changed without replacing arrays
+ assert.equal(committedRenderFrameCurrent(canvas,generation),false);
+ assert.equal(direct.generation.current(),false);
+ await assert.rejects(async()=>getPdfPreviewOutput(job,1,exact),StaleRenderGenerationError);
+ await assert.rejects(async()=>getPdfDirectPreview(job,1,allocate,{imageCurrent:exact}),StaleRenderGenerationError);
+ live=true;
+ assert.equal(committedRenderFrameCurrent(canvas,generation),false);
+ const fresh=await getPdfDirectPreview(job,1,allocate,{imageCurrent:exact});
+ assert.notEqual(fresh,direct);assert.equal(calls,3);
 });

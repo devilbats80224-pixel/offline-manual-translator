@@ -76,9 +76,11 @@ function disambiguatedHome(source){
 const admissible=(scope,source)=>recognized(scope)&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
  (source.match(/[A-Za-z]+/gu)??[]).length>=4;
 export const automaticReuseSourceEligible=(scope,source)=>admissible(scope,source);
+const completeQueues=new WeakSet();
 export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
+export function newAutomaticBatchProposals(){const q=newAutomaticProposals();completeQueues.add(q);return q;}
 export function offerAutomaticProposal(queue,row){
- if(queue.rows.length>=80||!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!quality(row.source,row.translation))return;
+ if(queue.rows.length>=(completeQueues.has(queue)?25000:80)||!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!quality(row.source,row.translation))return;
  const signature=JSON.stringify([row.scope,norm(row.source),row.translation]);
  if(queue.seen.has(signature))return;
  queue.seen.add(signature);
@@ -110,26 +112,34 @@ export function readAutomaticMemory(json){
  }catch{return [];}
 }
 export const serializeAutomaticMemory=rows=>JSON.stringify({version:1,rows});
-export async function learnFinishedTranslations(base,proposals,{completed,verify,allowed=()=>true}){
+export async function learnFinishedTranslations(base,proposals,{completed,verify,allowed=()=>true,completeBatch=false,onReport}){
  if(!completed||!allowed()||typeof verify!=='function'||!proposals?.length)return base;
+ if(completeBatch&&(!Array.isArray(proposals)||proposals.length>25000))return base;
  let memory=base;
- const queue=newAutomaticProposals();
- for(const row of proposals){if(queue.rows.length>=80)break;offerAutomaticProposal(queue,row);}
+ const queue=completeBatch?newAutomaticBatchProposals():newAutomaticProposals();
+ const report={input:proposals.length,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
+ for(const row of proposals){if(!completeBatch&&queue.rows.length>=80)break;offerAutomaticProposal(queue,row);}
+ report.eligible=queue.rows.length;report.duplicateOrHeld=report.input-report.eligible;
  for(const row of queue.rows){
   if(!acceptable(row.translation))continue;
   const key=await keyFor(row.scope,row.source);
   if(!allowed())return base;
   if(key===null)continue;
   const old=memory.find(x=>x.key===key);
-  if(old?.blocked||old?.translation===row.translation)continue;
+  if(old?.blocked){report.duplicateOrHeld++;continue;}
+  if(old?.translation===row.translation){report.alreadyBound++;continue;}
+  // Full storage does not grant eviction rights or skip conflict handling.
+  // Only existing keys may still be re-proved after the fixed capacity.
+  if(completeBatch&&!old&&memory.length>=limit){report.capacityHeld++;continue;}
   let verified=false;try{verified=await verify(row.source,row.translation,row)===true;}catch{}
   if(!allowed())return base;
-  if(!verified)continue;
-  if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation))continue;
-  if(old){memory=memory.map(r=>r.key===key?{key,blocked:true}:r);continue;}
-  if(memory.length>=limit)continue;
-  memory=[...memory,{key,translation:row.translation}];
+  if(!verified){report.reproofRejected++;continue;}
+  if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation)){report.alreadyBound++;continue;}
+  if(old){memory=memory.map(r=>r.key===key?{key,blocked:true}:r);report.conflictBlocked++;continue;}
+  if(memory.length>=limit){report.capacityHeld++;continue;}
+  memory=[...memory,{key,translation:row.translation}];report.newPairs++;
  }
+ if(completeBatch&&allowed()&&typeof onReport==='function'){const oldKeys=new Set(base.map(r=>r.key));report.newPairs=memory.filter(r=>!r.blocked&&!oldKeys.has(r.key)).length;onReport(Object.freeze(report));}
  return memory;
 }
 export async function getAutomaticTranslation(memory,scope,source,verify){

@@ -72,6 +72,28 @@ function typedExt(v){
     !Number.isFinite(sm.asNumber())||sm.asNumber()<0||sm.asNumber()>1)return null;
  return {Type:'ExtGState',OPM:1,OP:false,op:false,SA:false,SM:sm.asNumber()};
 }
+// ISO 32000-1 section 8.6.7: overprint defaults false and OPM has effect
+// only while overprint is true. The exact direct-page scope below proves
+// no inherited Form/pattern/group or other state can enable it.
+// https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=178
+// An ExtGState containing only
+// OPM changes the mode, not either overprint boolean. Admit it only when
+// the complete directly executed page has no XObject / inline image and
+// its sole referenced graphics-state dictionary is exactly this inert form.
+// Never infer defaults when another graphics state could enable overprint.
+function solePageOverprintMode(tokens,resources,page){
+ const directWords=new Set(['q','Q','cm','gs','rg','RG','BT','ET','Tf','Tm','TJ','Tj','Td','TD','TL','T*',"'",'Tr','w','M','J','re','S']);
+ if(page.node.get(N('Resources'))!==resources||page.node.has(N('Group'))||page.node.has(N('Annots'))||
+    !eq(resources.keys().map(s).sort(),['/ExtGState','/Font','/ProcSet'])||tokens.some(t=>t.kind==='word'&&!directWords.has(t.word)))return null;
+ const uses=tokens.flatMap((t,i)=>t.word==='gs'?[tokens[i-1]]:[]);
+ if(!uses.length||uses.some(t=>t?.kind!=='name'||t.word!==uses[0].word))return null;
+ const table=resources.lookup(N('ExtGState')),key=N(uses[0].word.slice(1));
+ if(!(table instanceof PDFDict)||table.keys().length!==1||!(table.get(key) instanceof PDFRef))return null;
+ const v=table.lookup(key);
+ if(!(v instanceof PDFDict)||!eq(v.keys().map(s).sort(),['/OPM','/Type'])||s(v.get(N('Type')))!=='/ExtGState'||
+    !(v.get(N('OPM')) instanceof PDFNumber)||v.get(N('OPM')).asNumber()!==1)return null;
+ return {name:uses[0].word,facts:Object.freeze({Type:'ExtGState',OPM:1,overprintModeOnly:true})};
+}
 function typedImage(img){
  if(!(img instanceof PDFRawStream))return null;
  const d=img.dict;
@@ -106,7 +128,7 @@ const fo13Page4ResourceDigest='3fc40b0596ddd5576094a4542d55ae2a492373f390eaeafd6
 const fo13Page4ContentsDigest='913d3dfdf4a90436848861bcbeb1aab3ee9b8935569c0d373a76f3e345d38cf7';
 const utf=s=>new TextEncoder().encode(s);
 const textHash=s=>hash(utf(s));
-async function exactBoundedGraph(document,r,count,byteCount,digest){
+async function boundedGraphReceipt(document,r){
  const seen=new Map(),active=new Set();let total=0,nodes=0;
  async function visit(v,depth=0){
   if(++nodes>20000||depth>32||active.has(v))throw Error('bounded-resource-graph');
@@ -129,9 +151,11 @@ async function exactBoundedGraph(document,r,count,byteCount,digest){
   }
  }
  await visit(r);
- if(seen.size!==count||total!==byteCount)return false;
  const graph=await textHash(JSON.stringify([await textHash(s(r)),Array.from(seen.entries()).sort(([a],[b])=>a<b?-1:a>b?1:0)]));
- return graph===digest;
+ return {digest:graph,refs:seen.size,bytes:total};
+}
+async function exactBoundedGraph(document,r,count,byteCount,digest){
+ const graph=await boundedGraphReceipt(document,r);return graph.refs===count&&graph.bytes===byteCount&&graph.digest===digest;
 }
 const exactTelGraph=(document,r)=>exactBoundedGraph(document,r,29,249884,telResourceDigest);
 const exactFo13Graph=(document,r,page=5)=>page===4?exactBoundedGraph(document,r,30,259742,fo13Page4ResourceDigest):page===5?exactBoundedGraph(document,r,36,241991,fo13ResourceDigest):false;
@@ -253,11 +277,11 @@ async function exactFo13Resources(document,pageNumber,refs,r,sourceSha){
 // A trusted parser opens the exact original before supplying this page handle.
 // This only bounds the page-stream read; it is not a PDF document sandbox.
 const contentRefs=node=>{const value=node.get(N('Contents'));return value instanceof PDFArray?value.asArray():[value];};
-export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false}={}){
+export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false,soleOverprintModeResources=false}={}){
  if(!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
  try{
   const p=document.getPage(pageNumber-1),refs=contentRefs(p.node);
-  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||preservedRasterResources&&!ordered||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
+  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||(preservedRasterResources||soleOverprintModeResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
   const ids=refs.map(s),idSet=new Set(ids);
   if(ids.length!==idSet.size||ordered&&document.getPages().some((page,index)=>index!==pageNumber-1&&
     contentRefs(page.node).some(value=>idSet.has(s(value)))))return null;
@@ -283,6 +307,8 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
   const exactTel=ordered&&scopedOriginalSha===telEdition&&await exactTelResources(document,pageNumber,refs,r,scopedOriginalSha);
   const exactFo13=ordered&&scopedOriginalSha===fo13NativeEdition&&await exactFo13Resources(document,pageNumber,refs,r,scopedOriginalSha);
   const preserved=preservedRasterResources?await readPreservedRasterResourceClosure(document,pageNumber):null;
+  const modeOnly=soleOverprintModeResources?solePageOverprintMode(tokens,r,p):null,modeOnlyClosure=modeOnly?await boundedGraphReceipt(document,r):null;
+  if(soleOverprintModeResources&&!modeOnlyClosure)return null;
   if(preservedRasterResources&&!preserved)return null;
   for(const [i,t] of tokens.entries()){
    if(t.word==='Tf'){
@@ -292,7 +318,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     const raw=tokens[i-1];if(raw?.kind!=='name')return null;
     const table=r.lookup(N(t.word==='Do'?'XObject':'ExtGState')),key=N(raw.word.slice(1));
     if(!(table instanceof PDFDict)||!(table.get(key) instanceof PDFRef))return null;
-    const ordinary=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key));
+    const ordinary=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key))??(modeOnly?.name===raw.word?modeOnly.facts:null);
     const facts=ordinary??(exactTel&&(t.word==='Do'?['/Im0','/Im1','/Im2'].includes(raw.word):['/GS0','/GS1'].includes(raw.word))?
       Object.freeze({exactTelResourceClosure:telResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'masked-CMYK-image':'nonneutral-ExtGState'}):null)??
       (exactFo13?Object.freeze({exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'source-bound-image':'nonneutral-ExtGState'}):null)??
@@ -301,7 +327,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     (t.word==='Do'?images:extStates)[raw.word]=facts;
    }
   }
-  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{}),...(preserved?{preservedRasterResourceClosure:preserved.digest}:{})};
+  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{}),...(preserved?{preservedRasterResourceClosure:preserved.digest}:{}),...(modeOnlyClosure?{soleOverprintModeResourceClosure:modeOnlyClosure}: {})};
   if(!ordered)return result;
   result.streams=Object.freeze(streams);
   result.ownerOf=(offset,length)=>{
@@ -363,4 +389,76 @@ export async function deriveNativeUnderlineWitness({decodedBytes,provenance,mark
   }
   return candidates.length===1?candidates[0]:null;
  }catch{return null;}
+}
+
+// Candidate-stage resource projection for the closed OPM-only direct-page
+// source route. Independently retain every original alias/ref/stream and
+// admit only the exact known count of newly created visible image and
+// invisible mixed-carrier resources. This is never a generic graph bypass.
+export async function sameAtomicPrimaryResourceSubset(original,candidate,pageNumber,lines,withCarrier=false){
+ try{
+  const source=await readNativePageResourceWitness({document:original,pageNumber,ordered:true,soleOverprintModeResources:true});
+  if(!source?.soleOverprintModeResourceClosure||!Array.isArray(lines)||lines.length<2||lines.length>12||typeof withCarrier!=='boolean')return false;
+  const a=original.getPage(pageNumber-1).node,b=candidate.getPage(pageNumber-1).node,r=b.Resources(),old=a.Resources();
+  if(b.has(N('Group'))||b.has(N('Annots'))||!eq(r.keys().map(s).sort(),['/ExtGState','/Font','/ProcSet','/XObject']))return false;
+  const images=r.lookup(N('XObject'));if(!(images instanceof PDFDict)||images.keys().length!==lines.length)return false;
+  const expected=lines.map(x=>[Math.floor((x.box[2]-x.box[0])*4),Math.floor((x.box[3]-x.box[1])*4)].join(':')).sort();
+  const dimensions=[],imageRefs=new Set();
+  for(const k of images.keys()){
+   const ref=images.get(k),x=images.lookup(k);if(!(ref instanceof PDFRef)||imageRefs.has(s(ref))||!(x instanceof PDFRawStream)||s(x.dict.get(N('Type')))!=='/XObject'||s(x.dict.get(N('Subtype')))!=='/Image')return false;
+   imageRefs.add(s(ref));dimensions.push([s(x.dict.get(N('Width'))),s(x.dict.get(N('Height')))].join(':'));
+  }
+  if(!eq(dimensions.sort(),expected))return false;
+  const projected=r.clone(candidate.context);projected.delete(N('XObject'));
+  for(const [name,prefix] of [['Font','AtomicPrimaryCjkText'],['ExtGState','AtomicPrimaryCjkAlpha']]){
+   const orig=old.lookup(N(name)),now=r.lookup(N(name));if(!(orig instanceof PDFDict)||!(now instanceof PDFDict))return false;
+   const extra=now.keys().map(s).filter(k=>!orig.has(N(k.slice(1)))).sort();
+   if(!eq(extra,(withCarrier?lines.map((_,i)=>'/'+prefix+i):[]).sort()))return false;
+   const copy=now.clone(candidate.context);
+   for(const key of extra){const k=N(key.slice(1)),v=now.lookup(k);if(!(now.get(k) instanceof PDFRef)||!(v instanceof PDFDict))return false;
+    if(name==='Font'&&(s(v.get(N('Type')))!=='/Font'||s(v.get(N('Subtype')))!=='/Type3')||name==='ExtGState'&&(!eq(v.keys().map(s).sort(),['/CA','/Type','/ca'])||s(v.get(N('Type')))!=='/ExtGState'||s(v.get(N('CA')))!=='0'||s(v.get(N('ca')))!=='0'))return false;
+    copy.delete(k);
+   }
+   // PDF-lib normalizes the live page resource tables to direct dictionaries
+   // when drawing. The original indirect objects must still independently
+   // exist with their exact ordered entries; reattach only their original
+   // references in the detached verification projection, never in the PDF.
+   const originalRef=old.get(N(name)),actualTable=r.get(N(name));
+   if(originalRef instanceof PDFRef){
+    if(!(actualTable instanceof PDFDict)&&(!(actualTable instanceof PDFRef)||s(actualTable)!==s(originalRef)))return false;
+    const retained=candidate.context.lookup(originalRef);
+    if(!(retained instanceof PDFDict)||s(retained)!==s(copy))return false;
+    projected.set(N(name),originalRef);
+   }else{
+    if(!(originalRef instanceof PDFDict)||!(actualTable instanceof PDFDict))return false;
+    projected.set(N(name),copy);
+   }
+  }
+  const digest=await boundedGraphReceipt(candidate,projected);return sameResourceReceipt(digest,source.soleOverprintModeResourceClosure);
+ }catch{return false;}
+}
+const sameResourceReceipt=(a,b)=>!!a&&!!b&&a.digest===b.digest&&a.refs===b.refs&&a.bytes===b.bytes;
+export async function sameAtomicPrimaryNonselectedPages(original,candidate,selected){
+ try{
+  if(original.getPageCount()!==candidate.getPageCount()||original.getPageCount()>24)return false;
+  const get=async(doc,i)=>{const p=doc.getPage(i).node,copy=p.clone(doc.context);copy.delete(N('Parent'));
+   for(const name of ['Resources','MediaBox','CropBox','Rotate']){const k=N(name),v=p.getInheritableAttribute(k);if(v!==undefined)copy.set(k,v);}
+   // pdf-lib serializes an indirect stream Length as its identical direct
+   // numeric value. Only that redundant representation may differ; all
+   // other reference identities, typed fields and encoded stream bytes
+   // must agree, including the full nonselected page resource graph.
+   const refs=new Map(),active=new Set();let nodes=0,bytes=0;
+   const dict=async(v,depth,stream=false)=>{const keys=v.keys().filter(k=>!stream||s(k)!=='/Length').sort((a,b)=>s(a)<s(b)?-1:1),out=[];
+    for(const k of keys)out.push([s(k),await visit(v.get(k),depth+1)]);return out;};
+   const visit=async(v,depth=0)=>{
+    if(++nodes>20000||depth>32||active.has(v))throw Error('atomic-page-graph-bound');
+    if(v instanceof PDFRef){const key=s(v);if(refs.has(key)){if(refs.get(key)===null)throw Error('atomic-page-ref-cycle');return ['ref',key];}if(refs.size>=64)throw Error('atomic-page-refs');const value=doc.context.lookup(v);if(value===undefined)throw Error('atomic-page-ref-held');refs.set(key,null);refs.set(key,await visit(value,depth+1));return ['ref',key];}
+    if(v instanceof PDFRawStream){const data=v.getContents(),length=v.dict.lookup(N('Length'));if(!(length instanceof PDFNumber)||length.asNumber()!==data.length||(bytes+=data.length)>512*1024)throw Error('atomic-page-stream-length');return ['stream',data.length,await hash(data),await dict(v.dict,depth,true)];}
+    if(v instanceof PDFDict||v instanceof PDFArray){active.add(v);try{if(v instanceof PDFDict)return ['dict',await dict(v,depth)];const values=[];for(let j=0;j<v.size();j++)values.push(await visit(v.get(j),depth+1));return ['array',values];}finally{active.delete(v);}}
+    if(v===undefined)throw Error('atomic-page-undefined');return [v.constructor.name,s(v)];
+   };
+   const root=await visit(copy);return {digest:await textHash(JSON.stringify([root,[...refs.entries()].sort(([a],[b])=>a<b?-1:1)])),refs:refs.size,bytes};};
+  for(let i=0;i<original.getPageCount();i++)if(i!==selected-1&&!sameResourceReceipt(await get(original,i),await get(candidate,i)))return false;
+  return true;
+ }catch{return false;}
 }

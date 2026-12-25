@@ -76,15 +76,15 @@ test('committed SOP page invalidates an original-only preview even when image re
  const {staleOriginalPdfPreview}=await import('../src/pdf-preview-scope.mjs');
  const raw=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const actual=raw.slice(raw.indexOf('function refreshPdfPreviewProgress('),raw.indexOf('function offerProgressivePreview('));
- const prior=actual.replace('staleOriginalPdfPreview(j,page,stage.dataset)||','');
+ const prior=actual.replace('staleOriginalPdfPreview(j,page,stage.dataset,imageOnlyPreviewCurrent)||','');
  assert.notEqual(prior,actual);
  const job={doc:{sections:[{p:1},{p:2},{p:3}]},sections:[]};
  const stage={dataset:{ready:'true',page:'3',imagesReady:'true',renderPath:'local-region-original'}};
  const select={value:'3'},note={textContent:''};
  function invoke(source){
   const paints=[];
-  const refresh=new Function('compareJob','syncPdfPreviewOptions','$','previewPageWaitingForImages','renderComparisonPage','previewPartial','staleOriginalPdfPreview',source+'\nreturn refreshPdfPreviewProgress;')
-   (job,()=>{},id=>({'pdf-compare-page':select,'pdf-compare-stage':stage,'pdf-compare-note':note}[id]),()=>false,x=>paints.push(x),()=>'',staleOriginalPdfPreview);
+  const refresh=new Function('compareJob','syncPdfPreviewOptions','$','previewPageWaitingForImages','renderComparisonPage','previewPartial','staleOriginalPdfPreview','imageOnlyPreviewCurrent',source+'\nreturn refreshPdfPreviewProgress;')
+   (job,()=>{},id=>({'pdf-compare-page':select,'pdf-compare-stage':stage,'pdf-compare-note':note}[id]),()=>false,x=>paints.push(x),()=>'',staleOriginalPdfPreview,()=>false);
   refresh(job);return paints;
  }
  assert.deepEqual(invoke(actual),[]);
@@ -109,6 +109,23 @@ test('deferred original-only view rechecks committed page, current navigation an
  currentTicket=1;currentJob={...job};assert.equal(originalPdfPreviewDisposition(source()),'discard');
  currentJob=job;job.doc={sections:doc.sections};assert.equal(originalPdfPreviewDisposition(source()),'discard');
  const raw=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- assert.match(raw,/!hasCommittedPdfPreviewPage\(j,p\)&&j\.doc\.regionCanvas/);
+ assert.match(raw,/!hasCommittedPdfPreviewPage\(j,p,imageOnlyPreviewCurrent\)&&j\.doc\.regionCanvas/);
  assert.match(raw,/const disposition=originalPdfPreviewDisposition\([^\n]+\);\s*if\(disposition!==['"]original['"]\)\{\s*original\.width=original\.height=0;\s*if\(disposition===['"]rerender['"]\)void renderComparisonPage/);
+});
+
+test('zero-native image-only page switches from original SOP region to current image preview, never on unrelated or stale receipt',async()=>{
+ const {hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition}=await import('../src/pdf-preview-scope.mjs');
+ const doc={hasEnglish:false,sections:[{p:1,units:[]},{p:2,units:[]}]},job={doc,sections:[],imageSections:[{label:'PDF 第 1 頁 · 圖片辨識待校（1 段）'}]};
+ let current=false;const imageCurrent=(j,p)=>j===job&&p===1&&current;
+ const args={job,sourceDoc:doc,page:1,ticket:1,currentTicket:1,currentJob:job,imageCurrent};
+ assert.equal(hasCommittedPdfPreviewPage(job,1,imageCurrent),false);
+ assert.equal(originalPdfPreviewDisposition(args),'original');
+ current=true;
+ assert.equal(hasCommittedPdfPreviewPage(job,1,imageCurrent),true);
+ assert.equal(staleOriginalPdfPreview(job,1,{renderPath:'local-region-original'},imageCurrent),true);
+ assert.equal(originalPdfPreviewDisposition(args),'rerender');
+ assert.equal(hasCommittedPdfPreviewPage(job,2,imageCurrent),false);
+ current=false;
+ assert.equal(originalPdfPreviewDisposition(args),'original');
+ assert.equal(originalPdfPreviewDisposition({...args,currentTicket:2}),'discard');
 });

@@ -28,6 +28,9 @@ import {pdfjs} from './src/read.mjs';
 import {pipePDF} from './src/layout.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {sourceInkFont} from './src/native-artwork-source.mjs';
+import {planNeutralNativeInk,recoverNeutralNativeInk} from './src/pdf-native-neutral-ink.mjs';
+import {indexPdfPageFonts} from './src/pdf-preview-fonts.mjs';
+import {pdfFontTraits} from './src/pdf-style.mjs';
 import {boundedSourceSHA256 as H} from './src/bounded-source-sha.mjs';
 import {prepareTrailingUrlRasterContext} from './src/pdf-native-display-replacement.mjs';
 import {cropRGBA,opaqueRGBA,selectedOmissionDelta,diagnoseYaleAlphaInk,requireYaleSelectedSource,requireYaleSourcePageCount} from './test/yale-alpha-ink-probe.mjs';
@@ -64,6 +67,10 @@ window.yaleAlphaProbe=async(input,rows,geometry)=>{
     need(ids.length===1&&ids[0]===r.op&&sourceInkFont(list,ids,OPS)?.ink==='#000000','unique-black-source-show');
     const selected=r.op,showDigest=J(list.argsArray[selected]);
     need(typeof showDigest==='string','source-show-operand');
+    const runtimePlan=planNeutralNativeInk({source:i.text,box:i,items:raw.items,list,ops:OPS,viewport:v,probe:r.probe,top,bottom,width:w,height:h});
+    need(runtimePlan&&same(runtimePlan.owned,owned),'generic-source-style-plan');
+    const font=indexPdfPageFonts(raw.items)({text:i.text,x:i.x,y:i.y,w:i.w});
+    need(font===runtimePlan.font,'generic-source-style-font');
     let calls=0,wrong=false;
     const omit=(i,op)=>{
      if(i!==selected)return true;
@@ -86,11 +93,14 @@ window.yaleAlphaProbe=async(input,rows,geometry)=>{
     }
     const free=(i,op)=>!textOps.has(op.fnArray[i]);
     const defaultOriginal=await raster(false,null,false),defaultFree=await raster(false,free,false);
-    const alphaWhole=await raster(true,null,true),alphaFree=await raster(true,free,false),alphaOmitted=await raster(true,omit,true);
+    const alphaWhole=await raster(true,null,true),alphaFreeWhole=await raster(true,free,true),alphaFree=cropRGBA(alphaFreeWhole,w,h,r.probe),alphaOmitted=await raster(true,(n,op)=>{const legacy=omit(n,op),runtime=runtimePlan.filter(n,op);need(legacy===runtime,'generic-source-style-selection');return runtime;},true);
+    const traits=pdfFontTraits(page.commonObjs.get(font));need(traits.bold===false&&traits.italic===false,'generic-source-style-font');
+    const recoveredInk=recoverNeutralNativeInk({plan:runtimePlan,width:w,height:h,probe:r.probe,defaultOriginal,defaultFree,alphaOriginal:alphaWhole,alphaFree:alphaFreeWhole,alphaSelected:alphaOmitted});
+    need(typeof recoveredInk==='string','generic-source-style-recovery');
     const selectedSourceBound=requireYaleSelectedSource(calls,wrong);
     const selectedDelta=selectedOmissionDelta(alphaWhole,alphaOmitted,w,h,owned);
     const evidence=diagnoseYaleAlphaInk({defaultOriginal,defaultFree,alphaOriginal:cropRGBA(alphaWhole,w,h,r.probe),alphaFree,alphaSelected:cropRGBA(alphaOmitted,w,h,r.probe),selectedDelta,width:w,height:h,probeWidth:cw,probeHeight:ch,sourceSelected:selectedSourceBound});
-    results.push({page:r.page,ordinal:r.ordinal,sourceSHA:r.source,sourceShowCount:calls,sourceBound:true,selectedSourceBound,...evidence});
+    results.push({page:r.page,ordinal:r.ordinal,sourceSHA:r.source,sourceShowCount:calls,sourceBound:true,selectedSourceBound,genericStyleInkRecovered:true,...evidence});
    }finally{page.cleanup();}
   }
   return results;
@@ -105,12 +115,12 @@ try{
  const page=await context.newPage();await page.addScriptTag({content:out.outputFiles[0].text});
  const result=await page.evaluate(({input,rows,geometry})=>window.yaleAlphaProbe(input,rows,geometry),{input:Array.from(bytes),rows:cases,geometry});
  assert.equal(result.length,3);assert.equal(external,0);
- assert.ok(result.every(r=>r.sourceBound&&r.selectedSourceBound===true&&r.sourceShowCount===1&&r.sourceOnly&&r.paintAuthority===false&&r.hostAdmitted===false&&r.acceptance===false));
+ assert.ok(result.every(r=>r.sourceBound&&r.selectedSourceBound===true&&r.genericStyleInkRecovered===true&&r.sourceShowCount===1&&r.sourceOnly&&r.paintAuthority===false&&r.hostAdmitted===false&&r.acceptance===false));
  // A physically held diagnostic is an honest result, not placement success.
  // Source identity failures throw and remain required CI failures.
  console.log(JSON.stringify({yaleAlphaInkDiagnostic:{edition,expected:3,observed:result.length,externalRequests:external,rows:result,paintAuthority:false,acceptance:false}}));
 }catch(e){
- const reasons=['source-page-count','source-geometry','native-transcript','native-source-unique','native-source-anchor','native-owned-pixel-extent','native-protected-neighbor','unique-black-source-show','source-show-operand','selected-source-identity','alpha-context','alpha-context-drift','opaque-rgba'];
+ const reasons=['source-page-count','source-geometry','native-transcript','native-source-unique','native-source-anchor','native-owned-pixel-extent','native-protected-neighbor','unique-black-source-show','source-show-operand','selected-source-identity','alpha-context','alpha-context-drift','opaque-rgba','generic-source-style-plan','generic-source-style-font','generic-source-style-selection','generic-source-style-recovery'];
  const stage=reasons.find(reason=>String(e?.message??'').split('\n')[0].endsWith('Error: '+reason))??'yale-alpha-ink-diagnostic';
  console.error(JSON.stringify({stage,expected:'exact original/native/operator/geometry and three completed diagnostic outcomes',actual:'held',paintAuthority:false,acceptance:false}));process.exitCode=1;}
 finally{await browser?.close();}
