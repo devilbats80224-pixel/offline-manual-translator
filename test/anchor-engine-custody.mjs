@@ -1,0 +1,50 @@
+// Source/test-only custody. A telemetry projection is diagnostic evidence,
+// NOT permission to skip a model request with a new exact engine stamp.
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+const H=x=>createHash('sha256').update(x).digest('hex');
+const files=Object.freeze(['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs']);
+const previousEngineSHA='1d3cbd5f5f11ab18699b141bdee7b5f232b64fe895295cbd54b192eb1f462e47';
+const telemetryEngineSHA='fc29b25d55b5c561fa4bb6d8c112043a6c0ab670f7d2339319fed0bb64c2ec1f';
+const observationSHA='c38478da1813f67e946235fec05e5bc3bd15578a9eb89e7fdd5270a8234a16c4';
+const figureObservationSHA='3afbabe79001fe3b65c2f79117f682a490c2a12c80758c35eba11b75518b4280';
+function exactObserverSource(source){
+ const sha=H(source);
+ if(sha===observationSHA)return true;
+ // The independently staged figure-retry diagnostic adds exactly one finite
+ // reason enum entry. Verify the complete new bytes and reverse that entry.
+ const addition="'instruction-retry','figure-protected-whole','native-alternate'";
+ return sha===figureObservationSHA&&source.split(addition).length===2&&H(source.replace(addition,"'instruction-retry','native-alternate'"))===observationSHA;
+}
+const changes=[
+ ["import {recordLocalModelRequest} from './local-model-request-observation.mjs';\n",''],
+ ["function call(type,rest={},provenance){","function call(type,rest={}){"],
+ ["owner.postMessage({type,id,...rest});if(type==='translate')recordLocalModelRequest(rest.text,provenance);","owner.postMessage({type,id,...rest});"],
+ ["if(localFallback){recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);}","if(localFallback)result=await localFallback.translate(t,opts);"],
+ ["else try{result=await call('translate',{text:t},opts?.provenance);}","else try{result=await call('translate',{text:t});}"],
+ ["recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);","result=await localFallback.translate(t,opts);"]
+];
+export function exactTransportProjection(engine,observation){
+ if(typeof engine!=='string'||typeof observation!=='string'||H(engine)!==telemetryEngineSHA||!exactObserverSource(observation))return null;
+ let old=engine;
+ for(const [a,b] of changes){if(old.split(a).length!==2)return null;old=old.replace(a,b);}
+ return H(old)===previousEngineSHA?old:null;
+}
+const stamp=hashes=>H(JSON.stringify(hashes));
+export async function anchorEngineCustody(root=new URL('../',import.meta.url)){
+ const read=p=>readFile(new URL(p,root),'utf8');
+ const build=await read('build.mjs'),identity=build.match(/const anchorEngineFiles=\[([^\]]+)\];/u);
+ if(!identity||identity[1]!==files.map(x=>"'"+x+"'").join(','))throw Error('Anchor engine identity source changed');
+ const proof=await read('src/anchor-retry-proof.mjs');
+ const allowed=['provenEngine','reviewedChunkedEngine'].map(k=>proof.match(new RegExp("const "+k+"='([a-f0-9]{64})';","u"))?.[1]);
+ if(allowed.some(x=>!x)||new Set(allowed).size!==2)throw Error('Anchor proof policy changed');
+ const bytes=await Promise.all(files.map(x=>readFile(new URL(x,root))));
+ const hashes=files.map((x,i)=>[x,H(bytes[i])]),engineStamp=stamp(hashes);
+ // The projection is strictly a source diagnostic. The current actual
+ // engine must remain unapproved until real hosted model proof is reviewed.
+ const old=exactTransportProjection(bytes[4].toString('utf8'),await read('src/local-model-request-observation.mjs'));
+ const projectedStamp=old?stamp(hashes.map(([f,h])=>[f,f==='src/engine.mjs'?H(old):h])):null;
+ const approved=allowed.includes(engineStamp);
+ return Object.freeze({engineStamp,approved,transportProjection:!!old&&allowed.includes(projectedStamp),projectedStamp,
+  actualModelReplayRequired:!approved,requiredKnownRequests:25,requiredPositiveControls:1});
+}

@@ -2,20 +2,21 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
+import {exactTransportProjection,anchorEngineCustody} from './anchor-engine-custody.mjs';
 import {decodePackedResource,packedResources} from '../src/packed-resource.mjs';
 
-function context(webKit=false,{holdFallback=false,reopened=false,observe=false}={}){
+function context(webKit=false,{holdFallback=false,reopened=false,observe=false,engineSource=null}={}){
  const events={},workers=[],revoked=[],timers=new Map();let nextTimer=0;
  const url={createObjectURL:()=> 'blob:offline',revokeObjectURL:x=>revoked.push(x)};
  class WorkerStub{
   constructor(){this.sent=[];workers.push(this);}
-  postMessage(m,transfer=[]){this.sent.push({m,transfer});}
+  postMessage(m,transfer=[]){if(this.failNext){this.failNext=false;throw Error('fixture post failed');}this.sent.push({m,transfer});}
   emit(data){this.onmessage({data});}
   terminate(){this.terminated=true;}
  }
  const el={dataset:{resource:'runtime.wasm'},textContent:'YQ=='};
  const doc={querySelectorAll:()=>[el],querySelector:()=>({textContent:'worker fixture'})};
- const src=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8');
+ const src=engineSource??readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8');
  const observationSource=readFileSync(new URL('../src/local-model-request-observation.mjs',import.meta.url),'utf8').replace(/^export /gmu,'');
  const srcForTest=observationSource+'\n'+src.replace("import {recordLocalModelRequest} from './local-model-request-observation.mjs';",'').replace("import {decodePackedResource,packedResources} from './packed-resource.mjs';",'').replace(/^export (?:async )?(?=(?:const|function) )/gmu,m=>m.replace('export ','')).replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\n({openEngine,createAuxiliaryEngine,readObservation:()=>globalThis.__readLocalModelRequests?.()});';
  let fallbackStarts=0,fallbackDisposals=0,fallbackProgress,finishFallback;
@@ -208,4 +209,45 @@ test('actual owner records exact successful Worker dispatch without adding prove
   w.emit({type:'result',id:msg.id,value:'測試'});await pending;
  }
  const report=readObservation();assert.equal(report.workerRequests,2);assert.equal(report.sameSourceContextDuplicates,1);assert.equal(report.areas.body,2);assert.doesNotMatch(JSON.stringify(report),/invented input/);
+});
+
+test('exact telemetry transport projection preserves old worker wire, results, failure and deadline; never activates new stamp',async()=>{
+ const engine=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8'),observation=readFileSync(new URL('../src/local-model-request-observation.mjs',import.meta.url),'utf8');
+ const custody=await anchorEngineCustody(),previous=exactTransportProjection(engine,observation);
+ // Later source changes have no projection authority and require fresh
+ // independent model evidence; don't silently treat a new hash as this patch.
+ assert.equal(exactTransportProjection(engine+'\n',observation),null);
+ assert.equal(exactTransportProjection(engine,observation+'\n'),null);
+ if(custody.engineStamp!=='9a0d20c1fc66ff9802f152e36c12787ab94fc431d7c01056e067aa08ec4a849a'){
+  assert.equal(previous,null);return;
+ }
+ assert.ok(previous);assert.equal(custody.projectedStamp,'fd375803eb9b0ebe89ecb9abf9d894f1054a4d951ea0ffb76d9da93ea907a81a');
+ assert.equal(custody.transportProjection,true);assert.equal(custody.approved,false);assert.equal(custody.actualModelReplayRequired,true);
+ assert.equal(custody.requiredKnownRequests,25);assert.equal(custody.requiredPositiveControls,1);
+ async function run(source,observe){
+  const c=context(false,{observe,engineSource:source}),start=c.load(),w=c.workers[0],wire=[];
+  const prep=w.sent.shift().m;wire.push(prep);w.emit({type:'result',id:prep.id,value:true});
+  const session=await start,meta={area:'body',context:{},source:{},reason:'anchor-retry'},options={provenance:meta};
+  const p=session.translate('invented masked sentence',options);await Promise.resolve();
+  const first=w.sent.shift().m;wire.push(first);const deadlines=c.inspect();w.emit({type:'result',id:first.id,value:'測試'});const result=await p;
+  const error=session.translate('invented error sentence',options);await Promise.resolve();
+  const message=w.sent.shift().m;wire.push(message);w.emit({type:'result',id:message.id,error:'fixture engine failed'});await assert.rejects(error,/fixture engine failed/u);
+  w.failNext=true;await assert.rejects(session.translate('invented failed dispatch',options),/fixture post failed/u);
+  const pending=session.translate('invented timeout',options);await Promise.resolve();wire.push(w.sent.shift().m);const timeout=c.inspect();const failure=assert.rejects(pending,/譯文未回傳/u);c.fire();await failure;
+  c.events.pagehide();
+  if(observe&&source===engine){const o=c.readObservation();assert.equal(o.workerRequests,3);assert.equal(o.reasons['anchor-retry'],3);}
+  return JSON.stringify({wire,result,deadlines,timeout,terminated:w.terminated,workers:c.workers.length});
+ }
+ const old=await run(previous,false);
+ assert.equal(await run(engine,false),old);assert.equal(await run(engine,true),old);
+ async function fallback(source,observe){
+  const c=context(true,{observe,engineSource:source}),opening=c.load(),w=c.workers[0];c.fire();
+  const live=await opening;
+  const result=await live.translate('invented fallback',{provenance:{area:'body',context:{},source:{},reason:'anchor-retry'}});
+  c.events.pagehide();
+  if(observe&&source===engine){const report=c.readObservation();assert.equal(report.localFallbackRequests,1);assert.equal(report.workerRequests,0);}
+  return JSON.stringify({result,terminated:w.terminated,starts:c.fallbackStarts(),disposed:c.fallbackDisposals(),workers:c.workers.length});
+ }
+ const oldFallback=await fallback(previous,false);
+ assert.equal(await fallback(engine,false),oldFallback);assert.equal(await fallback(engine,true),oldFallback);
 });
