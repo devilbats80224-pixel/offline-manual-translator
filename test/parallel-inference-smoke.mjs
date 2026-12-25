@@ -149,7 +149,17 @@ try{
    await expect(p.locator('#count')).toHaveText('正文 1 / 1',{timeout:30000});
    assert.equal(await p.evaluate(()=>window.digestFixtureHits),expected,'only the unchanged synthetic edition may qualify');
    await expect(p.locator('#progress')).toHaveAttribute('data-avoided-anchor-retries',String(expected));
-   assert.equal(await p.evaluate(()=>window.anchorSeen.filter(t=>t.includes('QZXMN')).length),1-expected);
+   // Only the exact previously measured legacy marker request is skipped.
+   // The independently bounded compact marker is a different request; both
+   // editions must still get that one retry, with no duplicate/foreign input.
+   const legacy=phrase.replace('AB-042','QZXMNAB0000CDXZQ');
+   const compact=phrase.replace('AB-042','QZXMN0000XZQ');
+   const calls=await p.evaluate(()=>window.anchorSeen);
+   // Ignore only the existing optional one-time worker health probe, never
+   // another protected request or an additional probe.
+   const requests=calls[0]==='Safety check'?calls.slice(1):calls;
+   assert.deepEqual(requests,expected?[phrase,compact]:[phrase,legacy,compact],
+    'full original request, exact legacy proof decision, one distinct compact retry');
    await expect(p.locator('#results pre[data-side=translation]')).toContainText('AB-042');
   }finally{await ctx.close();}
  }
