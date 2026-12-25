@@ -532,6 +532,26 @@ export async function verifyDisjointFitUrlSuccessor({source,sourceSha,candidate,
  }catch{return false;}
 }
 
+// All frames are independently rendered using one outline renderer/context
+// family. The input is only a pixel comparison, never placement authority.
+// Exact white opaque background, sameFrame and existing exterior/ink proof
+// are mandatory; any one-pixel foreign or expected/actual difference holds.
+export function proveNativeFitOutlineScale({original:a,clean:b,expected:v,candidate:f,sourceScope,placementScope,scope}={}){
+ const frames=[a,b,v,f];
+ if(!a||!Number.isSafeInteger(a.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w*a.h>2_000_000||frames.some(r=>!r||r.w!==a.w||r.h!==a.h||r.pixels?.length!==a.w*a.h*4||typeof r.point!=='function'))return 'shape';
+ for(const r of frames)for(let k=3;k<r.pixels.length;k+=4)if(r.pixels[k]!==255)return 'opacity';
+ let reason;
+ if(!delta(a,b,[sourceScope],r=>{reason=r;}))return 'omission-'+reason;
+ if(!delta(b,v,[scope],r=>{reason=r;}))return 'expected-'+reason;
+ if(!delta(a,f,[scope],r=>{reason=r;}))return 'candidate-'+reason;
+ if(!sameFrame(v,f))return 'expected-candidate';
+ if(!exactDisjointFitExtensionVacancy(a,b,placementScope,scope))return 'vacancy';
+ // Exact expected foreground, not a worker-provided pixel count. Any
+ // changed nonwhite clean ink, even inside the proposed scope, is held.
+ for(let k=0;k<b.pixels.length;k+=4)if([0,1,2,3].some(j=>b.pixels[k+j]!==v.pixels[k+j])&&([0,1,2,3].some(j=>b.pixels[k+j]!==255)||v.pixels[k+3]!==255))return 'protected-ink';
+ return 'pass';
+}
+
 // Independent actual window-side verification of the transferred candidate.
 // The worker's geometry/receipt is not authority. Re-derive source, exact
 // target and clean PDF, rebuild the expected target foreground on the host,
@@ -565,16 +585,16 @@ export async function verifyNativeFitDisjointHostCandidate({source,sourceSha,req
   for(const [i,f] of d.renders.entries())if(!delta(f,e.renders[i],[scope])||!exactDisjointFitExtensionVacancy(f,dc.renders[i],plan.placementScope,scope))return hold('fit-host-default-exterior-held');
   d.renders.length=dc.renders.length=e.renders.length=0;
   stage('fit-host-outline-renders');
-  const outline=atomicPrimaryOutlineOpen(open),before=await read(outline,source),clean=await read(outline,omitted),visible=await read(outline,expected.visiblePdf,true),final=await read(outline,candidate,true);
+  // The private worker renders all four in its default outline context.
+  // Match the context convention across every host outline comparison,
+  // without borrowing worker pixels or dropping per-channel opacity.
+  const outline=atomicPrimaryOutlineOpen(open),before=await read(outline,source),clean=await read(outline,omitted),visible=await read(outline,expected.visiblePdf),final=await read(outline,candidate);
   if(!before||!clean||!visible||!final||!live()||[before,clean,visible,final].some(q=>q.rotation!==0||q.pages!==d.pages||!same(q.view,wire.view))||!same(visible.items,clean.items))return hold('fit-host-outline-render-held');
   let n=0;const additions=[];for(const item of final.items){if(n<clean.items.length&&same(item,clean.items[n]))n++;else additions.push(item);}
   if(n!==clean.items.length||additions.length!==1||carrierOwner(additions[0],expected.rows,0)!==0)return hold('fit-host-native-readback-held');
   for(const [i,a] of before.renders.entries()){
-   const b=clean.renders[i],v=visible.renders[i],f=final.renders[i];
-   if(!delta(a,b,[plan.sourceScope])||!delta(b,v,[scope])||!delta(a,f,[scope])||!sameFrame(v,f)||!exactDisjointFitExtensionVacancy(a,b,plan.placementScope,scope))return hold('fit-host-outline-pixels-held');
-   // Exact expected foreground, not a worker-provided pixel count. Any
-   // changed nonwhite clean ink, even inside the proposed scope, is held.
-   for(let k=0;k<b.pixels.length;k+=4)if([0,1,2,3].some(j=>b.pixels[k+j]!==v.pixels[k+j])&&([0,1,2,3].some(j=>b.pixels[k+j]!==255)||v.pixels[k+3]!==255))return hold('fit-host-protected-ink-held');
+   const proof=proveNativeFitOutlineScale({original:a,clean:clean.renders[i],expected:visible.renders[i],candidate:final.renders[i],sourceScope:plan.sourceScope,placementScope:plan.placementScope,scope});
+   if(proof!=='pass')return hold('fit-host-outline-'+(i===0?'one':'one-five')+'-'+proof+'-held');
   }
   if(!live()||await hash(candidate)!==receipt.finalSha||!live())return hold('fit-host-custody-held');
   stage('fit-host-proved');return true;

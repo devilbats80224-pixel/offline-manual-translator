@@ -46,3 +46,29 @@ test('same-edition chained URL cannot replace an independently verified differen
  assert.equal(await verifyDisjointFitUrlSuccessor(fixture(candidate,{text:true})),false);
  for(const patch of [{fitPage:2},{finalSha:'0'.repeat(64)},{current:()=>false}])assert.equal(await verifyDisjointFitUrlSuccessor({...fixture(),...patch}),false);
 });
+
+test('exact fit outline comparisons reject context drift without any RGB tolerance',async()=>{
+ const {proveNativeFitOutlineScale}=await import('../src/pdf-native-display-replacement.mjs');
+ const w=24,h=24,frame=()=>({w,h,pixels:new Uint8ClampedArray(w*h*4).fill(255),point:(x,y)=>[x,y]});
+ const paint=(f,x,y,g=0)=>f.pixels.set([g,g,g,255],(y*w+x)*4);
+ const sourceScope=[2,2,9,9],placementScope=[2,2,13,17],scope=[2,2,19,17];
+ function fixture(){
+  const original=frame(),clean=frame(),expected=frame(),candidate=frame();
+  for(let y=3;y<8;y++)for(let x=3;x<8;x++)paint(original,x,y);
+  for(let y=10;y<15;y++)for(let x=5;x<11;x++){paint(expected,x,y);paint(candidate,x,y);}
+  return {original,clean,expected,candidate,sourceScope,placementScope,scope};
+ }
+ assert.equal(proveNativeFitOutlineScale(fixture()),'pass');
+ // A one-channel foreign raster drift in both visible/final (mixed context)
+ // remains a genuine RED, even when visible and final agree exactly.
+ let a=fixture();for(const f of [a.expected,a.candidate])f.pixels[(21*w+21)*4]=254;
+ assert.equal(proveNativeFitOutlineScale(a),'expected-foreign');
+ a=fixture();a.candidate.pixels[(11*w+6)*4]=1;
+ assert.equal(proveNativeFitOutlineScale(a),'expected-candidate');
+ a=fixture();a.expected.pixels[3]=254;
+ assert.equal(proveNativeFitOutlineScale(a),'opacity');
+ a=fixture();for(const f of [a.original,a.clean])paint(f,6,11,100);
+ assert.equal(proveNativeFitOutlineScale(a),'protected-ink');
+ a=fixture();for(const f of [a.original,a.clean,a.expected,a.candidate])paint(f,16,8,100);
+ assert.equal(proveNativeFitOutlineScale(a),'vacancy');
+});
