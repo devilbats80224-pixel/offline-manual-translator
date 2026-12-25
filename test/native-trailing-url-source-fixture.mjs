@@ -41,8 +41,12 @@ export async function verifyTrailingUrlSourceFixture(root){
     assert.equal(Boolean(await prepareTrailingUrlNativeOmission({...args,...changed})),false,'negative fixture field '+Object.keys(changed)[0]);negatives++;
    }
    const abort=new AbortController();abort.abort();assert.equal(Boolean(await prepareTrailingUrlNativeOmission({...args,signal:abort.signal})),false);negatives++;
-   const changed=source.slice();const mutatedOpen=data=>{changed[0]^=1;return open(data);};
-   assert.equal(Boolean(await prepareTrailingUrlNativeOmission({...args,source:changed,open:mutatedOpen})),false);negatives++;
+   const overridden=source.slice();let callerSlice=0;
+   overridden.slice=()=>{callerSlice++;return overridden;};
+   assert.ok(await prepareTrailingUrlNativeOmission({...args,source:overridden}));assert.equal(callerSlice,0);
+   const changed=source.slice();changed.slice=()=>{callerSlice++;return changed;};
+   const mutatedOpen=data=>{assert.notEqual(data.buffer,changed.buffer);changed[0]^=1;return open(data);};
+   assert.equal(Boolean(await prepareTrailingUrlNativeOmission({...args,source:changed,open:mutatedOpen})),false);assert.equal(callerSlice,0);negatives++;
    const late=source.slice();let reads=0,lateChanged=false;
    const lateOpen=data=>{const task=open(data),n=++reads;return {promise:task.promise,destroy:async()=>{await task.destroy();if(n===5){late[0]^=1;lateChanged=true;}}};};
    assert.equal(Boolean(await prepareTrailingUrlNativeOmission({...args,source:late,open:lateOpen})),false);assert.equal(lateChanged,true);negatives++;

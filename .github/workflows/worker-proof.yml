@@ -1,5 +1,5 @@
 # Supplementary source/worker evidence only. No PR/production admission.
-name: Supplemental exact URL worker proof
+name: Supplemental exact URL and mixed worker proof
 on:
   push:
     branches: ['review/worker-proof-*']
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   isolated-worker-proof:
-    name: Source cohorts and prefix-only worker (not host Save)
+    name: Source cohorts and standalone/mixed URL workers (not host Save)
     if: github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/review/worker-proof-')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -18,19 +18,20 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-          # Two exact ancestors: the reviewed proof attempt and its base.
-          fetch-depth: 3
+          # Three exact ancestors: both proof attempts and reviewed base.
+          fetch-depth: 4
       - name: Seal exact reviewed source graph
         id: seal
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda
-          test "$(git rev-parse HEAD^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
+          test "$(git rev-parse HEAD^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0
+          test "$(git rev-parse HEAD^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda
+          test "$(git rev-parse HEAD^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
           test "$GITHUB_REF" = refs/heads/review/worker-proof-c81b9818
-          git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs)$' | sha256sum | grep -q '^3a87bae73596315ff8ea129f6adb99dc424ee03ea702b732e0630ceb0642a109 '
-          test "$(sha256sum .github/workflows/verify.yml | cut -d' ' -f1)" = 735a7dc6026c0d94095ec1280a3e1addae5f78084c7e75881d687a288313c219
-          printf 'head=%s\ntree=%s\nreviewed-source-tree=c81b981819d9258974a338fb72a1ce9f8d9698f8\n' "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" >> "$GITHUB_STEP_SUMMARY"
+          git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs)$' | sha256sum | grep -q '^0db32b4283ea759efab46b9fa6544db12dbcea63f55adfda701f8d9610cf803f '
+          test "$(sha256sum .github/workflows/verify.yml | cut -d' ' -f1)" = 78d1cab8ab9fb289215684261c9ee266acde532383795c13e0b01d5f892bd812
+          printf 'head=%s\ntree=%s\nreviewed-source-tree=a226864f1e09d17edb644f81d607ce5b015b2e2a\n' "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v5
         with:
           repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
@@ -115,6 +116,31 @@ jobs:
           }
           JS
           exit "$status"
+      - name: Exact twelve genuine mixed URL and ordinary native worker pairs
+        id: mixed
+        run: |
+          set -euo pipefail
+          log="$(mktemp "$RUNNER_TEMP/mixed-worker-proof.XXXXXX")"
+          trap 'rm -f "$log"' EXIT
+          set +e
+          node test/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures > "$log" 2>&1
+          status=$?
+          set -e
+          printf 'mixed-worker expectation=12/12 and standalone-only1; actual subprocess exit=%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
+          node --input-type=module - "$log" <<'JS'
+          import {readFileSync} from 'node:fs';
+          const rows=readFileSync(process.argv[2],'utf8').split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});
+          const proofs=rows.filter(r=>r?.mixedUrlWorker);
+          if(proofs.length!==1){console.log(JSON.stringify({mixedWorkerReceipt:'missing',hostAdmitted:false,paintAuthority:false}));process.exitCode=1;}
+          else {
+           const p=proofs[0].mixedUrlWorker,ids=new Set(['tel-unity-drm','foamtec-35','foamtec-27','foamtec-34','foamtec-22','foamtec-33','foamtec-23','foamtec-32','foamtec-26','foamtec-29','foamtec-20','foamtec-31']);
+           const stages=new Set(['admission','mixed-source-bind','mixed-joint-omission','mixed-omission-source-seal','mixed-omission-source-resource','mixed-omission-source-resource-scope','mixed-omission-raw-slot-budget','mixed-omission-bounded-bom-atom-selection','mixed-omission-native-transcript','mixed-omission-native-transcript-unavailable','mixed-omission-preexisting-render-mode','mixed-omission-scope-outside-page','mixed-omission-raw-native-slot-count','mixed-omission-source-glyph-group','mixed-omission-source-neighbor-in-scope','mixed-omission-search-source-offset','mixed-omission-raw-slot-probe','mixed-omission-raw-slot-probe-unbound','mixed-omission-numeric-omission','mixed-omission-native-readback-drift','mixed-omission-native-omission-proved','mixed-original-clean','mixed-joint-visible','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding','mixed-joint-carrier','mixed-independent-reopen','mixed-joint-transcript','mixed-joint-pixels']);
+           if(p.expected!==12||p.sourcePairs!==12||p.standaloneOnly!==1||p.negatives!==7||!Number.isInteger(p.proved)||p.proved<0||p.proved>12||p.model!==0||p.hostAdmitted!==false||p.paintAuthority!==false||!Array.isArray(p.holds)||p.holds.length!==12-p.proved||p.holds.some(h=>!ids.has(h.id)||!stages.has(h.stage))||new Set(p.holds.map(h=>h.id)).size!==p.holds.length)throw Error('invalid typed mixed worker receipt');
+           console.log(JSON.stringify({mixedWorkerReceipt:{expected:12,sourcePairs:12,proved:p.proved,holds:p.holds.map(h=>({id:h.id,stage:h.stage})),standaloneOnly:1,negatives:7,model:0,hostAdmitted:false,paintAuthority:false}}));
+           if(p.proved!==12)process.exitCode=1;
+          }
+          JS
+          exit "$status"
       - name: Exact first failed stage (no raw source logs)
         if: failure()
         env:
@@ -124,6 +150,7 @@ jobs:
           PACKAGE: ${{ steps.package.outcome }}
           SOURCE: ${{ steps.source.outcome }}
           WORKER: ${{ steps.worker.outcome }}
+          MIXED: ${{ steps.mixed.outcome }}
         run: |
           set -euo pipefail
-          printf 'Supplement only: expected all stages success; seal=%s fixture=%s setup=%s package=%s source=%s worker=%s. First non-success is the earliest unproved stage. No host application or deployment claim.\n' "$SEAL" "$FIXTURE" "$SETUP" "$PACKAGE" "$SOURCE" "$WORKER" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Supplement only: expected all stages success; seal=%s fixture=%s setup=%s package=%s source=%s worker=%s mixed=%s. First non-success is the earliest unproved stage. No host application or deployment claim.\n' "$SEAL" "$FIXTURE" "$SETUP" "$PACKAGE" "$SOURCE" "$WORKER" "$MIXED" >> "$GITHUB_STEP_SUMMARY"

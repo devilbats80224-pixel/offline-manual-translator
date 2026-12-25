@@ -24,10 +24,26 @@ export function trailingUrlNativeReadback(plan,before,after){
  const expected=before.filter(r=>typeof r.str==='string'&&r.str.trim()).map(r=>r===a?other(b):other(r));
  return same(expected,after.filter(r=>typeof r.str==='string'&&r.str.trim()).map(other));
 }
-export async function prepareTrailingUrlNativeOmission({source,sourceSha,pageNumber,original,target,open,OPS,signal}={}){
- if(!(source instanceof Uint8Array)||source.length>8*1024*1024||! /^[a-f0-9]{64}$/u.test(sourceSha??'')||
-    !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||typeof original!=='string'||typeof target!=='string'||typeof open!=='function'||!OPS||signal?.aborted)return null;
- const sealed=source.slice(),live=()=>!signal?.aborted&&source.length===sealed.length&&source.every((v,i)=>v===sealed[i]);
+// Apply the same bounded source/metadata admission before either entry
+// point allocates a sealed copy, not after handing off to its helper.
+const typedLength=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get;
+const admitted=({source,sourceSha,pageNumber,original,target,open,OPS,signal})=>
+ source instanceof Uint8Array&&ArrayBuffer.isView(source)&&typedLength.call(source)<=8*1024*1024&&typeof sourceSha==='string'&&/^[a-f0-9]{64}$/u.test(sourceSha)&&
+ Number.isSafeInteger(pageNumber)&&pageNumber>=1&&pageNumber<=24&&typeof original==='string'&&typeof target==='string'&&typeof open==='function'&&!!OPS&&!signal?.aborted;
+function sealInput(args){
+ if(!admitted(args))return null;
+ try{
+  const {source}=args;
+  // The typed-array constructor copies the internal view directly. Do not
+  // dispatch a caller's slice, iterator or Symbol.species (alias/side effects).
+  const sealed=new Uint8Array(source);
+  const live=()=>admitted(args)&&typedLength.call(source)===sealed.length&&sealed.every((v,i)=>v===source[i]);
+  return live()?{sealed,live}:null;
+ }catch{return null;}
+}
+export async function readTrailingUrlNativeSourcePlan({source,sourceSha,pageNumber,original,target,open,OPS,signal}={}){
+ const custody=sealInput({source,sourceSha,pageNumber,original,target,open,OPS,signal});if(!custody)return null;
+ const {sealed,live}=custody;
  if(await hash(sealed)!==sourceSha||!live())return null;
  let task,plan,before,view,pageCount;
  try{
@@ -63,6 +79,14 @@ export async function prepareTrailingUrlNativeOmission({source,sourceSha,pageNum
   plan=Object.freeze({...raw,original,box:Object.freeze(box),traits:Object.freeze(traits),size:item.height});before=items;
  }catch{return null;}finally{if(task)await task.destroy().catch(()=>{});}
  if(!live()||!plan)return null;
+ return {plan,before,view,pageCount};
+}
+export async function prepareTrailingUrlNativeOmission({source,sourceSha,pageNumber,original,target,open,OPS,signal}={}){
+ const custody=sealInput({source,sourceSha,pageNumber,original,target,open,OPS,signal});if(!custody)return null;
+ const {sealed,live}=custody;
+ const read=await readTrailingUrlNativeSourcePlan({source:sealed,sourceSha,pageNumber,original,target,open,OPS,signal});
+ if(!read||!live())return null;
+ const {plan,before,view,pageCount}=read;let task;
  const prefix=original.slice(0,-plan.url.length);
  const result=await prepareDisplayBoundPageOmission({source:sealed,sourceSha,open,OPS,pageNumber,displayRotation:0,targets:[{scope:plan.box.slice(),original:prefix}]});
  if(!live()||!result||result.binding.operators!==1||!same(result.binding.scope,plan.box)||result.binding.sourceSha!==sourceSha)return null;
