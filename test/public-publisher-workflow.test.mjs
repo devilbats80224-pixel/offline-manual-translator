@@ -32,6 +32,22 @@ function publisherGate(workflow){
  assert.match(shards,/^      fail-fast: false$/mu);
  assert.match(shards,/^        shard: \[core, lam9400, vat\]$/mu);
  assert.match(shards,/^    runs-on: ubuntu-24\.04$/mu);
+ // Scope the existing ephemeral credential exclusively to the four metadata
+ // planning steps; no global permissions increase or duplicate job block.
+ assert.match(workflow,/^permissions:\n  contents: read\njobs:$/mu);
+ assert.equal([...workflow.matchAll(/^permissions:/gmu)].length,1);
+ for(const section of [native,shards]){
+  assert.match(section,/^    permissions:\n      contents: read\n      actions: read\n    [a-z-]+:/mu);
+  assert.equal([...section.matchAll(/^    permissions:/gmu)].length,1);
+ }
+ const tokenLine='          PUBLISHER_METADATA_TOKEN: ${{ github.token }}';
+ assert.equal([...workflow.matchAll(/PUBLISHER_METADATA_TOKEN:/gu)].length,4);
+ for(const shard of ['core','lam9400','vat']){
+  const plan=native.split('      - name: Discover verified earlier shard '+shard+'\n')[1]?.split(/^      - name:/mu)[0];
+  assert.ok(plan.includes('        id: plan-'+shard+'\n        env:\n'+tokenLine+'\n        run: python3 -B scripts/publisher-proof.py plan-reuse '+shard+' '));
+ }
+ const verificationPlan=shards.split('      - name: Require exact producer and artifact metadata\n')[1]?.split(/^      - name:/mu)[0];
+ assert.ok(verificationPlan.includes('        id: plan\n        env:\n'+tokenLine+'\n        run: |\n          python3 -B scripts/publisher-proof.py plan-verify '));
  assert.match(native,/^      - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS$/mu);
  const macSetup=native.split('      - name: Prepare pinned Chromium and independent Poppler renderer on hosted macOS\n')[1]?.split('      - name: Discover verified earlier shard core')[0];
  assert.match(macSetup,/timeout-minutes: 8[\s\S]*?HOMEBREW_NO_AUTO_UPDATE: '1'[\s\S]*?HOMEBREW_NO_INSTALL_UPGRADE: '1'[\s\S]*?HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'/u);
@@ -80,7 +96,14 @@ test('public publisher shards stay bound to the exact candidate and the original
  for(const state of ['skipped','cancelled',''])assert.equal(check({NATIVE_RESULT:state}),1);
  for(const reduced of [
   original.replace('shard: [core, lam9400, vat]','shard: [core, vat]'),
-  original.replace('name: Public publisher Save native ARM\n    needs: bundle\n    runs-on: macos-26','name: Public publisher Save native ARM\n    needs: bundle\n    runs-on: macos-26-intel'),
+  original.replace('name: Public publisher Save native ARM\n    needs: bundle\n    permissions:\n      contents: read\n      actions: read\n    runs-on: macos-26','name: Public publisher Save native ARM\n    needs: bundle\n    permissions:\n      contents: read\n      actions: read\n    runs-on: macos-26-intel'),
+  original.replace('permissions:\n  contents: read\njobs:','permissions:\n  contents: read\n  actions: read\njobs:'),
+  original.replace('permissions:\n  contents: read\njobs:','permissions: write-all\npermissions:\n  contents: read\njobs:'),
+  original.replace('    permissions:\n      contents: read\n      actions: read','    permissions:\n      contents: read\n      actions: write'),
+  original.replace('    permissions:\n      contents: read\n      actions: read','    permissions:\n      contents: read\n      actions: read\n    permissions: write-all'),
+  original.replace('PUBLISHER_METADATA_TOKEN: ${{ github.token }}','PUBLISHER_METADATA_TOKEN: unrelated'),
+  original.replace('        id: plan-vat\n        env:\n          PUBLISHER_METADATA_TOKEN: ${{ github.token }}','        id: plan-vat'),
+  original.replace('      - name: Actual native publisher Save vat\n','      - name: Actual native publisher Save vat\n        env:\n          PUBLISHER_METADATA_TOKEN: ${{ github.token }}\n'),
   original.replace('name: Actual native publisher Save vat','name: Omitted publisher Save vat'),
   original.replace('node test/public-display-native-save-browser.mjs','true'),
   original.replace("process.kill(-child.pid,'SIGKILL')","console.error('ignored')"),
@@ -91,7 +114,7 @@ test('public publisher shards stay bound to the exact candidate and the original
   original.replace('skip-decompress: true\n          digest-mismatch: error','skip-decompress: true\n          digest-mismatch: warn'),
   original.replace('needs: [public-publisher-native, public-publisher-shard]','needs: public-publisher-shard'),
   original.replace('test "$PUBLISHER_RESULT" = success && { test "$NATIVE_RESULT" = success || test "$NATIVE_RESULT" = failure; } && test "$SHARDS_RESULT" = success','test "$SHARDS_RESULT" = success'),
- ])assert.throws(()=>publisherGate(reduced));
+ ]){assert.notEqual(reduced,original,'mutation must change exact current workflow');assert.throws(()=>publisherGate(reduced));}
 });
 
 test('release gate rejects missing dependency, omitted result, and unsucceeded lane',()=>{
