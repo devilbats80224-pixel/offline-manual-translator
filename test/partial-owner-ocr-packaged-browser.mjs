@@ -14,6 +14,11 @@ import {imageTextCandidates,planImageCrops,projectOcrRows} from '../src/ocr-cove
 import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {independentPublisherRaster} from './publisher-poppler-raster.mjs';
 import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
+import {renderText,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
+import {exactVerifiedEquipmentLabel} from '../src/verified-equipment-lexical-labels.mjs';
 
 const mode=process.argv[2],fixture=process.argv[3];assert.ok(['ordinary','sop'].includes(mode));assert.ok(['numeric','partial'].includes(fixture),'explicit mandatory fixture lane');
 const H=x=>createHash('sha256').update(x).digest('hex'),html=await readFile('dist/維修手冊_離線翻譯.html'),packageSHA=H(html);
@@ -41,6 +46,15 @@ const partialSpecs=[
  {x:625,y:250,w:100,h:80,A:null,B:null,bsize:0}
 ];
 const specs=fixture==='numeric'?numericSpecs:partialSpecs;
+// The existing reading UI explicitly retains the source term in full-width
+// parentheses. These two invented labels have deterministic current terms,
+// not model guesses; visual placement is proved separately below.
+const reviewedReading=Object.freeze({
+ FOCUS:Object.freeze({target:'對焦（FOCUS）',sha:'29060b0010f90087f8a4d541dc0045fe723d061e16ceef313e2807baa817760e'}),
+ WAFER:Object.freeze({target:'晶圓（WAFER）',sha:'3689501305eec4e762043d615225ec7fa0774a87e0fa1cd4cffd4dcf4cb1ffe7'})
+});
+
+
 const count=(lines,text)=>lines.filter(x=>x.trim().toUpperCase()===text).length;
 const open=bytes=>getDocument({data:Uint8Array.from(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
 let browser,context,sourceTask,targetTask,view,stage='launch',outward=0;
@@ -73,6 +87,18 @@ async function failureState(view,edition){
  }catch{return {observation:'unavailable'};}finally{clearTimeout(timer);}
 }
 try{
+ stage='source-canonical-terms';
+ const actualProfile=detectDocumentProfile([{units:[]}]);assert.equal(actualProfile,'fab');
+ const actualTerms=parseGlossary(defaultTerms(actualProfile));
+ for(const [source,expected] of Object.entries(reviewedReading)){
+  assert.equal(H(expected.target),expected.sha);
+  assert.equal(readApprovedDomainRelation(source,[]),null,'no foreign procedure role');
+  const lexical=exactVerifiedEquipmentLabel(source,actualTerms,[]);
+  assert.equal(lexical,source==='WAFER'?expected.target:null);
+  const draft=await renderText(source,actualTerms,()=>{throw Error('fixture target must not call a model');},{nativePageLines:[]});
+  assert.equal(draft.text,expected.target);assert.equal(draft.review,false);assert.ok(!draft.untranslated);
+ }
+ stage='launch';
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--disable-background-networking','--disable-component-update']});
  context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
  // Observe the actual initial source inventory even if the first native row
@@ -280,9 +306,10 @@ try{
   if(calls.length!==1||calls[0].hash===first.hash){d.state='exact-partial-crop-unproved';recoveryFailures.push({owner:i,state:d.state});continue;}
   if(d.cropProjectedB!==1||d.cropProjectedBOwned!==1){d.state='partial-crop-B-not-exact-owned';continue;}
   if(d.finalA!==1||d.finalB!==1){d.state='final-A-or-B-cardinality';recoveryFailures.push({owner:i,state:d.state});continue;}
-  const text=targets[lines.findIndex(x=>x.trim().toUpperCase()===s.B)];
-  if(!(text.trim()===(s.B==='FOCUS'?'對焦':'晶圓')||text.trim()===s.B)){d.state='final-target-mismatch';recoveryFailures.push({owner:i,state:d.state});continue;}
-  d.state='recovered';recovered.push({i,source:s.B,translated:/\p{Script=Han}/u.test(text),cropHash:calls[0].hash});
+  const text=targets[lines.findIndex(x=>x.trim().toUpperCase()===s.B)]?.trim(),expected=reviewedReading[s.B];
+  d.expectedTargetSHA=expected.sha;d.targetSHA=typeof text==='string'?H(text):null;
+  if(text!==expected.target||d.targetSHA!==expected.sha){d.state='final-target-mismatch';recoveryFailures.push({owner:i,state:d.state});continue;}
+  d.state='recovered';recovered.push({i,source:s.B,targetSHA:d.targetSHA,translated:true,cropHash:calls[0].hash});
  }
  await view.evaluate(()=>window.fixtureReleaseOriginal());
  receipt.trace={calls:trace.length,wholeHash:first.hash,crops:plans.length,actualRecovered:recovered.length,oldSingleLabelSkipWouldExclude:ownerDiagnostics.filter(x=>x.oldSingleLabelSkip).length,owners:ownerDiagnostics,recoveryFailures};
@@ -360,23 +387,19 @@ try{
   const matchesSource=record=>Array.isArray(record.sourceBox)&&record.sourceBox.length===4&&record.sourceBox.every(Number.isFinite)&&
    record.sourceBox[0]>=sourceBox[0]&&record.sourceBox[1]>=sourceBox[1]&&record.sourceBox[2]<=sourceBox[2]&&record.sourceBox[3]<=sourceBox[3]&&record.sourceBox[2]>record.sourceBox[0]&&record.sourceBox[3]>record.sourceBox[1];
   const exactPlaced=exact.length===1&&exact[0].state==='ocr-image-text-replaced'&&matchesSource(exact[0]);
-  const exactHeld=exact.length===1&&exact[0].state==='image-caption-unplaced'&&matchesSource(exact[0]);
-  // An untranslated B with no placement request can still be an exact
-  // held reading only when it is the sole identical OCR source/target,
-  // and the actual image-only receipt's untranslated cardinality is one.
-  // Never use native-body placementHeld or a generic page warning alone.
-  const observedLines=lines.filter(x=>!/^另有 |^圖像或向量來源範圍/u.test(x));
-  const identical=observedLines.filter(x=>{const at=lines.indexOf(x);return x.trim()===targets[at]?.trim();});
-  const soleUntranslated=!r.translated&&targetText===r.source&&identical.length===1&&identical[0].trim()===r.source&&coverage.imageUntranslated===1&&review[0].untranslated===1;
+  const exactHeld=exact.length===1&&exact[0].state==='image-caption-unplaced'&&matchesSource(exact[0])&&typeof exact[0].reason==='string'&&exact[0].reason.trim().length>0;
   const placed=exactPlaced&&r.translated&&before.removed>0&&before.added>0&&pixels.removed>0&&pixels.added>0;
   const ordinal=lines.findIndex(x=>x.trim().toUpperCase()===r.source);
   const imageRow=savedLive.sections?.[0]?.imageRows?.find(x=>x.page===1&&x.edition===receipt.sourceSHA&&x.ordinal===ordinal);
+  assert.equal(H(targetText),r.targetSHA);
   const exactImageHeld=ordinal>=0&&lines[ordinal].trim().toUpperCase()===r.source&&targets[ordinal].trim()===targetText&&
-   imageRow&&['reading-only','unverified','anchor-blocked','budget-deferred'].includes(imageRow.placement)&&
-   (review[0].unplaced??0)+(review[0].untranslated??0)+(review[0].deferred??0)>0;
-  const held=(exactHeld||soleUntranslated||exactImageHeld)&&before.exactChanged===0&&pixels.changed===0&&/尚未確認|未放回|原圖/u.test(layout);
+   imageRow?.ownerBound===true&&imageRow.state==='reading-screen-clear'&&['reading-only','unverified','anchor-blocked','budget-deferred'].includes(imageRow.placement)&&
+   (review[0].unplaced??0)+(review[0].deferred??0)>0&&typeof review[0].reason==='string'&&review[0].reason.trim().length>0;
+  const held=(exactHeld||exactImageHeld)&&before.exactChanged===0&&pixels.changed===0&&/尚未確認|未放回|原圖/u.test(layout);
+  const placementReason=placed?'exact-layout-and-ink':exactHeld?'exact-layout-held':exactImageHeld?imageRow.placement:'unproved';
+  receipt.placementDiagnostics??=[];receipt.placementDiagnostics.push({owner:r.i,targetSHA:r.targetSHA,placementReason,preview:before,saved:pixels});
   assert.ok(placed||held,'partial owner source neither safely placed nor explicitly held');
-  return {owner:r.i,sourceSHA:H(r.source),cropHash:r.cropHash,readingRecovered:true,placement:placed?'pixel-change-observed':'held-original',preview:before,saved:pixels};
+  return {owner:r.i,sourceSHA:H(r.source),targetSHA:r.targetSHA,cropHash:r.cropHash,readingRecovered:true,placement:placed?'pixel-change-observed':'held-original',placementReason,preview:before,saved:pixels};
  });
  assert.equal(outward,0);receipt.partialOwnerRecoveryProof=receipt.recovered.length>=1&&recoveryFailures.length===0;
  receipt.affectedPathObserved=receipt.partialOwnerRecoveryProof;
