@@ -108,3 +108,32 @@ test('failed whole compact request cannot obtain fresh compact allowance from ch
  assert.equal(calls.filter(q=>compact.test(q)).length,1);
  assert.equal(result.untranslated,true);
 });
+
+test('exact protected source echo gets the same one short whole-source retry without accepting the echo',async()=>{
+ const calls=[];
+ const out=await renderText(source,terms,async q=>{calls.push(q);return compact.test(q)?valid:q;},{maintenanceContext:true});
+ assert.equal(out.retryKind,'compact-protected-whole');assert.equal(out.untranslated,false);
+ assert.equal(out.review,true);assert.equal(out.verifiedProcedure,false);
+ assert.equal(calls.length,2);assert.match(calls[0],long);assert.match(calls[1],compact);
+ assert.equal(printedNumericInvariant(source,out.text).exact,true);assert.deepEqual(translationIssues(source,out.text,true),[]);
+});
+
+test('unlocked exact protected echo after the ordinary retry is repaired once; arbitrary English is not another retry trigger',async()=>{
+ const s='Inspect the quartz window after 12 s.',reply='在 QZXMN0000XZQ 之後檢查石英窗。';
+ async function run(answer,echo=q=>q,options={}){
+  const calls=[];
+  const out=await renderText(s,terms,async q=>{calls.push(q);return compact.test(q)?answer:echo(q);},options);
+  return {out,calls};
+ }
+ const good=await run(reply);assert.equal(good.calls.length,3);assert.equal(good.out.retryKind,'compact-protected-whole');assert.equal(good.out.review,true);assert.equal(good.out.verifiedProcedure,false);
+ assert.equal(printedNumericInvariant(s,good.out.text).exact,true);assert.deepEqual(translationIssues(s,good.out.text),[]);
+ for(const bad of ['在 QZXMN0000XZQ 之後檢查石英窗。 stop now','在 QZXMN0000XZQ 之後檢查石英窗。12 s','在 QZXMN0000XZQ 之後檢查石英窗。QZXMN0000XZQ',''])assert.equal((await run(bad)).out.untranslated,true);
+ const wrong=await run(reply,q=>q+' additional English');assert.equal(wrong.out.untranslated,true);assert.equal(wrong.calls.filter(q=>compact.test(q)).length,0);
+ const malformed=await run(reply,q=>q.replace('QZXMNAB','QZXMAB'));assert.equal(malformed.out.untranslated,true);assert.equal(malformed.calls.filter(q=>compact.test(q)).length,0);
+ const blocked=await run(reply,q=>q,{verifiedFailedAnchorRetry:async q=>compact.test(q)});assert.equal(blocked.out.untranslated,true);assert.equal(blocked.calls.filter(q=>compact.test(q)).length,0);
+});
+test('a repeated source echo cannot obtain a second compact allowance from child sentences',async()=>{
+ const calls=[];
+ const out=await renderText('Use a MiraWIPE cloth. Inspect the chamber wall.',terms,async q=>{calls.push(q);return q;},{maintenanceContext:true});
+ assert.equal(out.untranslated,true);assert.equal(calls.filter(q=>compact.test(q)).length,1);
+});

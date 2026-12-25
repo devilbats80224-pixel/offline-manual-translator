@@ -253,7 +253,8 @@ test('first mixed equipment prose inference protects exact model, rejects corrup
  assert.equal(seen.length,1);assert.equal(good.text,model+' 處於閒置狀態。');assert.notEqual(good.verifiedProcedure,true);assert.notEqual(good.untranslated,true);
  // The compact retry is a distinct full-source encoding, never a
  // permission to accept a missing or corrupted entity. Cases that fail only
- // surrounding-prose validation must still take exactly one call.
+ // surrounding-prose validation must still take exactly one call. The exact
+ // provider echo takes the single compact retry but remains rejected if echoed again.
  for(const [reply,expectedCalls] of [
   [q=>{marker(q);return '設備處於閒置狀態。';},2],
   [q=>marker(q).replace('QZXMN','QZXMX')+' 處於閒置狀態。',2],
@@ -264,7 +265,7 @@ test('first mixed equipment prose inference protects exact model, rejects corrup
   [q=>marker(q)+'（The is idle.）中文。',1],
   [q=>marker(q)+' (The is idle.) 中文。',1],
   [q=>marker(q)+'（The）is idle. 中文。',1],
-  [q=>{marker(q);return q;},1],
+  [q=>{marker(q);return q;},2],
  ]){
   const calls=[];const bad=await renderText(source,new Map(),q=>{calls.push(q);return reply(q);},options);
   assert.equal(calls.length,expectedCalls);assert.match(calls[0],/QZXMNAB\d{4}CDXZQ/u);

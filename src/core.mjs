@@ -727,8 +727,15 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     return fixed!==null&&!modelIssues(fixed).length&&admitsDomainSentence(source,fixed)
       ?{text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'compact-protected-whole'}:null;
   };
+  // A provider returning its exact ASCII protected request is a concrete
+  // failed inference, not a reading. Retry only this exact echo (not an
+  // arbitrary untranslated sentence or a malformed marker), using the same
+  // one-shot compact plan and all existing acceptance checks.
+  const exactProtectedEcho=(draft,request)=>typeof draft==='string'&&
+    !/\p{Script=Han}/u.test(draft)&&!badRepeat(draft)&&draft.trim()===request.trim();
   if(lockedTerminology&&(whole===null&&primaryIssues[0]==='protected-anchor-unmatched'||
-     primaryIssues.includes('changed-trademark'))&&typeof raw==='string'&&/[\p{Script=Han}]/u.test(raw)&&!badRepeat(raw)){
+     primaryIssues.includes('changed-trademark'))&&typeof raw==='string'&&!badRepeat(raw)&&
+     (/[\p{Script=Han}]/u.test(raw)||exactProtectedEcho(raw,prompt))){
     const repaired=await retryCompact(protectedInput);
     if(repaired)return repaired;
   }
@@ -755,7 +762,8 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const retry=knownFailure?null:await call(retryInput);
     const fixed=retry?.trim()&&!badRepeat(retry)&&/[\p{Script=Han}]/u.test(retry)?restore(retry,z.seq):null;
     if(fixed!==null&&!modelIssues(fixed).length)return {text:fixed,caution,review:true};
-    if(knownFailure||typeof retry==='string'&&/[\p{Script=Han}]/u.test(retry)&&!badRepeat(retry)&&
+    if(knownFailure||exactProtectedEcho(retry,retryInput)||
+       typeof retry==='string'&&/[\p{Script=Han}]/u.test(retry)&&!badRepeat(retry)&&
        (fixed===null||modelIssues(fixed).includes('changed-trademark'))){
       const repaired=await retryCompact(z);
       if(repaired)return repaired;
