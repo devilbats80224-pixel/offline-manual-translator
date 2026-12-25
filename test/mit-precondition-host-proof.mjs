@@ -1,3 +1,4 @@
+import {openAdvanced} from './open-advanced.mjs';
 // Test-only bounded source-row paint witnesses. No app or owner authority.
 export function mitBandPixelProof({before,after,width,height,channels,band,masks},documentLike=globalThis.document){
  if(!before&&!after){
@@ -75,25 +76,27 @@ export function installMitStyleTrace(){
 // A page switch alone can reuse either of the two committed direct frames.
 // Close the settled public panel first (the real close handler clears those
 // frames), then arm the passive witness before opening a new generation.
-export async function freshMitPreviewTrace(view){
+export async function freshMitPreviewTrace(view,onStage=()=>{}){
  const compare=view.locator('#pdf-compare'),select=view.locator('#pdf-compare-page');
  const settled=page=>view.waitForFunction(expected=>{
   const d=document.getElementById('pdf-compare-stage')?.dataset,a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');
   return d?.page===expected&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true'&&document.getElementById('pdf-compare-page')?.value===expected&&a?.width>0&&a.height>0&&a.width===b?.width&&a.height===b.height;
  },page,{timeout:60000});
  if(await compare.isVisible()){
-  await settled(await select.inputValue());
-  await view.locator('#pdf-compare-close').click({timeout:15000});
-  await compare.waitFor({state:'hidden',timeout:15000});
+  onStage('prior-preview-settle');await settled(await select.inputValue());
+  onStage('prior-preview-disclosure');const close=await openAdvanced(view,'pdf-compare-close',{timeout:15000});
+  onStage('prior-preview-close');await close.click({timeout:15000});
+  onStage('prior-preview-hidden');await compare.waitFor({state:'hidden',timeout:15000});
  }
- await view.evaluate(()=>window.qaMitTraceReset());
- await view.locator('#pdf-compare-open').click({timeout:15000});
+ onStage('preview-trace-reset');await view.evaluate(()=>window.qaMitTraceReset());
+ onStage('preview-reopen');await view.locator('#pdf-compare-open').click({timeout:15000});
  const selected=await select.inputValue();
- await settled(selected);
+ onStage('reopened-page-settle');await settled(selected);
  if(selected!=='1'){
   // Reopen may restore page 2. Settle it before resetting the witness;
   // page 1 is still absent from the freshly-cleared direct frame cache.
-  await view.evaluate(()=>window.qaMitTraceReset());
-  await select.selectOption('1');await settled('1');
+  onStage('page-one-trace-reset');await view.evaluate(()=>window.qaMitTraceReset());
+  onStage('page-one-select');await select.selectOption('1');
+  onStage('page-one-settle');await settled('1');
  }
 }

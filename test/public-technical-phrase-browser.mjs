@@ -318,7 +318,9 @@ async function mitStyleRead(view,geo,caseName,mode){
  return proof;
 }
 async function verifyMitPreview(view){
- const geo=await mitRegions();await freshMitPreviewTrace(view);
+ const geo=await mitRegions();let phase='preview-selection';
+ try{await freshMitPreviewTrace(view,current=>{phase=current;});}
+ catch(e){firstVisualFailure??={case:'MIT-preview-fresh-frame',page:1,phase};throw e;}
  const width=Math.ceil(geo.preview.width),height=Math.ceil(geo.preview.height),project=q=>exactPreviewPdfPixels(q,geo.preview,width,height);
  const proof=await view.evaluate(mitBandPixelProof,{width,height,band:project(geo.band),masks:geo.masks.map(project)});
  requireMitBand(proof,'MIT-preview-two-source-tiles-and-protected-exterior');

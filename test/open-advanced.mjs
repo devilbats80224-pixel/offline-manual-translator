@@ -1,5 +1,5 @@
 // Open the same native disclosures a person uses, from outer to inner.
-export async function openAdvanced(page,id){
+export async function openAdvanced(page,id,clickOptions){
  const locator=page.locator('#'+id);
  const ancestors=await locator.evaluate(el=>{
   const ids=[];
@@ -11,6 +11,6 @@ export async function openAdvanced(page,id){
   }
   return ids;
  });
- for(const id of ancestors)await page.locator('#'+id+' > summary').click();
+ for(const id of ancestors)await page.locator('#'+id+' > summary').click(clickOptions);
  return locator;
 }

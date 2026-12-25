@@ -19,10 +19,11 @@ test('two disjoint source mask interiors, rounded shared seam and exterior remai
 });
 
 test('fresh MIT Preview witness crosses public close/reset/reopen even when both pages cached',async()=>{
- const calls=[],cached=new Set([1,2]);let visible=true,page=1,ready=true,reset=false,fresh=0;
+ const calls=[],cached=new Set([1,2]);let visible=true,page=1,ready=true,reset=false,fresh=0,disclosure=false;
  const view={locator:id=>({
-  isVisible:async()=>visible,inputValue:async()=>String(page),
-  click:async()=>{calls.push(id);if(id==='#pdf-compare-close'){assert.ok(ready);visible=false;cached.clear();}else{assert.equal(id,'#pdf-compare-open');assert.ok(reset);visible=true;page=1;ready=false;if(!cached.has(page)){cached.add(page);fresh++;}}},
+  isVisible:async()=>id==='#pdf-compare-close'?visible&&disclosure:visible,inputValue:async()=>String(page),
+  evaluate:async fn=>{assert.equal(id,'#pdf-compare-close');return fn({id:'pdf-compare-close',closest:()=>({id:'preview-more',open:disclosure,parentElement:null})});},
+  click:async opts=>{calls.push(id);assert.equal(opts.timeout,15000);if(id==='#preview-more > summary'){assert.equal(disclosure,false);disclosure=true;return;}if(id==='#pdf-compare-close'){assert.ok(ready&&disclosure);visible=false;cached.clear();}else{assert.equal(id,'#pdf-compare-open');assert.ok(reset);visible=true;page=1;ready=false;if(!cached.has(page)){cached.add(page);fresh++;}}},
   selectOption:async v=>{page=Number(v);ready=false;if(!cached.has(page)){cached.add(page);fresh++;}},
   waitFor:async opts=>{assert.equal(opts.state,'hidden');assert.equal(visible,false);}
  }),waitForFunction:async(_fn,expected)=>{assert.ok(visible);assert.equal(page,Number(expected));ready=true;calls.push('ready:'+page);},evaluate:async()=>{assert.equal(visible,false);reset=true;calls.push('reset');}};
@@ -30,7 +31,8 @@ test('fresh MIT Preview witness crosses public close/reset/reopen even when both
  await view.locator('#pdf-compare-page').selectOption('2');await view.waitForFunction(null,'2');
  await view.locator('#pdf-compare-page').selectOption('1');await view.waitForFunction(null,'1');
  assert.equal(fresh,0);calls.length=0;
- await freshMitPreviewTrace(view);
+ const phases=[];await freshMitPreviewTrace(view,p=>phases.push(p));
  assert.equal(fresh,1);
- assert.deepEqual(calls,['ready:1','#pdf-compare-close','reset','#pdf-compare-open','ready:1']);
+ assert.deepEqual(calls,['ready:1','#preview-more > summary','#pdf-compare-close','reset','#pdf-compare-open','ready:1']);
+ assert.deepEqual(phases,['prior-preview-settle','prior-preview-disclosure','prior-preview-close','prior-preview-hidden','preview-trace-reset','preview-reopen','reopened-page-settle']);
 });
