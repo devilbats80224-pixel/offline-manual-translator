@@ -61,7 +61,7 @@ test('heading, grit wording and PDF grouping wire edits invalidate automatic reu
 });
 
 test('approved-domain source rules and transitive material and publisher modules invalidate old history, preview observation does not',async()=>{
- const variants=['approved-domain-relations','publisher-vat-maintenance-relations','publisher-extended-cleaning-relations','printed-abrasive-role','repeated-maintenance-relations'];
+ const variants=['approved-domain-relations','protected-operational-relations','publisher-vat-maintenance-relations','publisher-extended-cleaning-relations','printed-abrasive-role','repeated-maintenance-relations'];
  for(const lite of [false,true]){
   const current=await buildIdentity(lite);
   for(const path of variants.map(n=>'src/'+n+'.mjs')){

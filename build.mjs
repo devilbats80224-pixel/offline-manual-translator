@@ -31,7 +31,7 @@ const nativeWorkerFiles=['build.mjs','package-lock.json','src/layout.mjs','src/c
  'src/public-technical-image-claim.mjs','src/public-technical-image.mjs','src/public-technical-image-reading-catalog.mjs','src/public-technical-image-bulk.mjs','src/public-image-ocr-observations.mjs','src/reviewed-native-ocr-reading.mjs','src/public-composited-source-claims.mjs','src/public-composited-source-reader.mjs','src/reviewed-image-owner-canonical.mjs','src/reviewed-image-owner-worker-client.mjs',
  'src/pdf-image-bounds.mjs','src/rotated-raster-ocr-frame.mjs','src/rotated-raster-glyph-mask.mjs','src/private-reviewed-raster-association.mjs',
  'src/verified-maintenance-phrases.mjs','src/supply-labels.mjs','src/pdf-local-codecs.mjs',
- 'src/approved-domain-relations.mjs','src/approved-material-caption-relations.mjs','src/approved-native-caption-relations.mjs','src/contextual-terms.mjs','src/control-settings.mjs',
+ 'src/approved-domain-relations.mjs','src/protected-operational-relations.mjs','src/approved-material-caption-relations.mjs','src/approved-native-caption-relations.mjs','src/contextual-terms.mjs','src/control-settings.mjs',
  'src/measured-consumable-pack.mjs','src/pdf-contextual-emphasis.mjs','src/printed-abrasive-role.mjs','src/publisher-abrasive-operation-relations.mjs','src/publisher-cleanroom-practice-relations.mjs',
  'src/publisher-coater-cleaning-relations.mjs','src/publisher-cross-page-relations.mjs','src/publisher-extended-cleaning-relations.mjs','src/publisher-figure-caption-relations.mjs','src/publisher-final-wipe-relations.mjs',
  'src/publisher-liquid-warning-relations.mjs','src/publisher-lithography-safety-relations.mjs','src/publisher-pad-cleaning-relations.mjs','src/publisher-pm-summary-relations.mjs','src/publisher-prep-relations.mjs',

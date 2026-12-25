@@ -1,3 +1,4 @@
+import {verifyProtectedOperationalFixture} from './protected-operational-relations-fixture.mjs';
 import {verifyReviewedPairAppPublicFixture} from './reviewed-pair-app-public-fixture.mjs';
 import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 import {verifyContextualEmphasisSourceFixture} from './contextual-emphasis-source-fixture.mjs';
@@ -70,6 +71,7 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 const root=await realpath(process.argv[2]??'');
 const manifest=await readFile(path.join(root,'manifest.json'));
 assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed public originals required');
+const protectedOperational=await verifyProtectedOperationalFixture(root);assert.equal(protectedOperational.positive,7);console.log(JSON.stringify({protectedOperational}));
 const reviewedPairSource=await verifyReviewedPairSourceFixture(root);assert.equal(reviewedPairSource.actualVerifiedRelations,2);console.log(JSON.stringify({reviewedPairSource}));
 const novelReviewedPair=await verifyNovelReviewedPairPdf();assert.equal(novelReviewedPair.novelActualPdf,1);console.log(JSON.stringify({novelReviewedPair}));
 const nativeOcrProof=await verifyReviewedNativeOcrFixture(root);console.log(JSON.stringify({nativeOcrProof}));
