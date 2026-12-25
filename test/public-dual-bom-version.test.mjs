@@ -4,6 +4,8 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
+import {fo13HostReading} from '../src/public-fo13-native-binding.mjs';
+import {bindReviewedKlaBoldRow} from '../src/pdf-style.mjs';
 const text=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 
 test('every compact BOM transitive source changes the actual native worker version',async()=>{
@@ -27,14 +29,16 @@ test('stale compact BOM reviews never fall through to ordinary composition',asyn
  const src=await text('src/layout.mjs');
  const a=src.indexOf('    const pendingCurrent='),b=src.indexOf('    if(!pendingCurrent())return null;',a);
  assert.ok(a>0&&b>a,'exact pending-current gate must exist');
- const constructGate=new Function('pending','publicBomStartCurrent','telStartCurrent','urlCurrent',src.slice(a,b)+'return pendingCurrent;');
- const gate=(pending,publicBomStartCurrent,urlCurrent=()=>true)=>constructGate(pending,publicBomStartCurrent,()=>true,urlCurrent);
- assert.equal(constructGate(null,()=>true,()=>false,()=>true)(),false,'TEL stale guard stays independent');
+ const constructGate=new Function('pending','publicBomStartCurrent','telStartCurrent','urlCurrent','klaBoldStartCurrent','fo13Current',src.slice(a,b)+'return pendingCurrent;');
+ const gate=(pending,publicBomStartCurrent,urlCurrent=()=>true,klaBoldStartCurrent=()=>true,fo13Current=()=>true)=>constructGate(pending,publicBomStartCurrent,()=>true,urlCurrent,klaBoldStartCurrent,fo13Current);
+ assert.equal(constructGate(null,()=>true,()=>false,()=>true,()=>true,()=>true)(),false,'TEL stale guard stays independent');
  let live=true;const pending={displayPages:[{rows:[{kind:'public-bom',current:()=>live}]}]};
  assert.equal(gate(pending,()=>true)(),true);live=false;assert.equal(gate(pending,()=>true)(),false);
  assert.equal(gate(null,()=>false)(),false,'worker refusal cannot erase initial marker supersession');
  assert.equal(gate(null,()=>true,()=>false)(),false,'independent URL custody also rejects stale source');
- for(const kind of ['trailing-url-prefix','trailing-url-companion']){
+ assert.equal(gate(null,()=>true,()=>true,()=>false)(),false,'independent KLA custody rejects stale source');
+ assert.equal(gate(null,()=>true,()=>true,()=>true,()=>false)(),false,'Fo13 initial custody rejects stale after refusal');
+ for(const kind of ['trailing-url-prefix','trailing-url-companion','fo13-two-line']){
   let urlLive=true;const urlPending={displayPages:[{rows:[{kind,current:()=>urlLive}]}]};
   assert.equal(gate(urlPending,()=>true)(),true,kind);urlLive=false;assert.equal(gate(urlPending,()=>true)(),false,kind);
  }
@@ -63,10 +67,11 @@ test('initial exact BOM custody survives intervening selection awaits and refusa
  const src=await text('src/layout.mjs'),a=src.indexOf('    const editionHex=await digest;'),b=src.indexOf('    let adoptedHostCanvas,retryTarget;',a);
  assert.ok(a>=0&&b>a);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const select=new AsyncFunction('ctx',`const {digest,sections,prepareDualBomMarkerPlan,prepareFo17CompactMarkerPlan,checkedTelCompositeSave,checkedDisplaySave,checkedNativeReview,checkedScopedSave,hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows}=ctx;
+ const select=new AsyncFunction('ctx',`const {digest,sections,prepareDualBomMarkerPlan,prepareFo17CompactMarkerPlan,checkedTelCompositeSave,checkedDisplaySave,checkedNativeReview,checkedScopedSave,hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,fo13HostReading,bindReviewedKlaBoldRow}=ctx;
  const previewPage=null,directCanvases=null,hostRenderer=null,nativeHostPreview=null,documentBuffer={byteLength:1},
  artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false},
  pdfPreviewSections=s=>s,readPublicPrimaryBodyReading=()=>null,readReviewedContextualNative=()=>null,
+ klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap(),
  telCompositeEdition='foreign',telCompositeBytes=2,prepareTelCompositeHostPlan=()=>null;
  ${src.slice(a,b)}return pending;`);
  // Edition is now captured once before selection. Exercise the remaining actual
@@ -76,7 +81,7 @@ test('initial exact BOM custody survives intervening selection awaits and refusa
   const plan=()=>({current:()=>live}),none=()=>null;
   const digest={then(ok){reads++;ok('a'.repeat(64));}};
   assert.equal(await select({digest,sections:[{units:[]}],prepareDualBomMarkerPlan:lane==='public-bom'?plan:none,prepareFo17CompactMarkerPlan:lane==='fo17-compact'?plan:none,
-   hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,
+   hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,fo13HostReading,bindReviewedKlaBoldRow,
    checkedNativeReview:async()=>{native++;if(phase==='native-review')live=false;return null;},
    checkedScopedSave:async()=>{scoped++;if(phase==='scoped-review')live=false;return null;},
    checkedTelCompositeSave:async()=>{tel++;if(phase==='tel-refusal')live=false;return null;},
@@ -86,11 +91,12 @@ test('initial exact BOM custody survives intervening selection awaits and refusa
   assert.equal(native,lane==='public-bom'?1:0);assert.equal(scoped,lane==='public-bom'&&phase!=='native-review'?1:0);
  }
  const g=src.indexOf('    const procedureGuards='),h=src.indexOf('\n',g);
- const guards=new Function('telStart','telStartCurrent','publicBomStart','fo17Start','publicBomStartCurrent','review',src.slice(g,h)+'return procedureGuards;');
+ const guards=new Function('telStart','telStartCurrent','publicBomStart','fo17Start','publicBomStartCurrent','review','klaBoldStart','fo13Start','fo13Current',src.slice(g,h)+'return procedureGuards;');
  for(const lane of ['public-bom','fo17-compact']){
-  let live=true,fn=()=>live;const list=guards(null,()=>true,lane==='public-bom'?[{}]:[],lane==='fo17-compact'?[{}]:[],fn,null);
+  let live=true,fn=()=>live;const list=guards(null,()=>true,lane==='public-bom'?[{}]:[],lane==='fo17-compact'?[{}]:[],fn,null,[],null,()=>true);
   assert.ok(list.every(check=>check()));live=false;assert.ok(list.some(check=>!check()),lane+' fallback cleanup has no initial guard');
  }
+ for(const lane of ['kla-bold','fo13-two-line']){let live=true,fn=()=>live;const list=guards(null,()=>true,[],[],()=>true,null,lane==='kla-bold'?[{current:fn}]:[],lane==='fo13-two-line'?{}:null,fn);assert.ok(list.every(check=>check()));live=false;assert.ok(list.some(check=>!check()),lane+' fallback cleanup has no initial guard');}
 });
 
 test('actual display selection never queues a new worker after initial compact custody changes',async()=>{
