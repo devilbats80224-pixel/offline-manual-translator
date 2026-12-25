@@ -35,6 +35,9 @@ export async function readActualDisjointFit(root){
 export async function verifyActualDisjointFitSource(root){
  const input=await readActualDisjointFit(root),r=await prepareNativeFitDisjointSource(input);assert.ok(r);
  assert.equal(r.sourceSHA,srcSHA);assert.equal(r.targetSHA,trSHA);assert.equal(r.operators,1);
+ assert.ok(await prepareNativeFitDisjointSource({...input,expectedBox:{...r.sourceBox}}));
+ assert.equal(await prepareNativeFitDisjointSource({...input,expectedBox:{...r.sourceBox,x:r.sourceBox.x+.01}}),null);
+ assert.equal(await prepareNativeFitDisjointSource({...input,expectedBox:{...r.sourceBox,get x(){throw Error('accessor must not run');}}}),null);
  assert.equal(r.sourceOnly,true);assert.equal(r.paintAuthority,false);assert.equal(r.physicalPending,true);
  assert.ok(r.placementScope[2]>r.sourceScope[2]+3);
  assert.ok(r.measuredFenceScope[2]>r.placementScope[2]+3);
@@ -42,7 +45,7 @@ export async function verifyActualDisjointFitSource(root){
  assert.deepEqual(r.placementScope.slice(0,2),r.sourceScope.slice(0,2));assert.equal(r.placementScope[3],r.sourceScope[3]);
  const omitted=readNativeFitDisjointOmission(r,input.source);assert.ok(omitted);assert.equal(H(omitted),r.omissionSha);
  assert.equal(readNativeFitDisjointOmission({...r},input.source),null);
- let negatives=1;
+ let negatives=3;
  for(const extra of [{rowIndex:24},{target:input.target+'。'},{original:input.original+'!'},{sourceSha:'0'.repeat(64)},{pageNumber:2}]){
   assert.equal(await prepareNativeFitDisjointSource({...input,...extra}),null);negatives++;
  }

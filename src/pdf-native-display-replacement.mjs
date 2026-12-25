@@ -1,3 +1,4 @@
+import {disjointFitWireRequest,disjointFitWireProof} from './pdf-native-disjoint-fit-wire.mjs';
 import {exactMixedCarrierReadback,mixedCarrierLineReceipt} from './pdf-native-mixed-member-fit.mjs';
 import {prepareAtomicPrimaryNativeSource,atomicPrimaryNativeSourceCurrent} from './pdf-native-primary-group-source.mjs';
 import {paintAtomicPrimaryMixedCandidate,verifyMixedCarrierOccurrenceReadback,measureAtomicPrimaryMemberLines} from './pdf-native-mixed-primary-carrier.mjs';
@@ -460,13 +461,13 @@ function measuredDisjointFitMetrics(plan,target,createCanvas){
 // Separate one-row verified fit candidate. Reuse the existing native
 // carrier's 8pt floor and dual-scale actual source/clean/visible/final
 // proof. Source-only geometry is never enough to return a worker receipt.
-export async function prepareNativeFitDisjointReplacement({source,sourceSha,pageNumber,rowIndex,original,target,open,OPS,createCanvas,signal,onStage}={}){
+export async function prepareNativeFitDisjointReplacement({source,sourceSha,pageNumber,rowIndex,original,target,expectedBox,open,OPS,createCanvas,signal,onStage}={}){
  if(typeof createCanvas!=='function'||signal?.aborted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k))||source.length>8*1024*1024)return null;
  const sealed=source.slice();
  const note=stage=>{try{onStage?.(stage);}catch{}};
  try{
   note('disjoint-fit-source');
-  const plan=await prepareNativeFitDisjointSource({source:sealed,sourceSha,pageNumber,rowIndex,original,target,open,OPS,signal});
+  const plan=await prepareNativeFitDisjointSource({source:sealed,sourceSha,pageNumber,rowIndex,original,target,expectedBox,open,OPS,signal});
   if(!plan)return null;
   const omitted=readNativeFitDisjointOmission(plan,source),current=()=>!signal?.aborted&&nativeFitDisjointSourceCurrent(plan,source);
   if(!omitted||!current())return null;
@@ -507,8 +508,57 @@ export async function prepareNativeFitDisjointReplacement({source,sourceSha,page
    changes.push({scale,removed:removed[i],written,finalDelta});
   }
   const outputSha=await hash(final);if(!current())return null;
-  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation:0,scopes:[scope],sourceScope,sha:outputSha,changes,sourceSHA:plan.sourceSHA,targetSHA:plan.targetSHA,measuredFenceUsed:scope[2]>plan.placementScope[2],requiredPx:metrics.requiredPx}};
+  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation:0,scopes:[scope],sourceScope,sha:outputSha,changes,sourceSHA:plan.sourceSHA,targetSHA:plan.targetSHA,measuredFenceUsed:scope[2]>plan.placementScope[2],requiredPx:metrics.requiredPx,placement:{...painted.rows[0].placement},advances:Array.from(target,ch=>Math.round(painted.rows[0].measure(ch)*1000))}};
  }catch{return null;}
+}
+
+// Independent actual window-side verification of the transferred candidate.
+// The worker's geometry/receipt is not authority. Re-derive source, exact
+// target and clean PDF, rebuild the expected target foreground on the host,
+// and compare real outline pixels plus actual default-renderer exterior.
+export async function verifyNativeFitDisjointHostCandidate({source,sourceSha,request,candidate,receipt,open,OPS,createCanvas,signal,current,onStage}={}){
+ let plan,last='fit-host-admission';
+ const stage=s=>{last=s;try{onStage?.(s);}catch{}},hold=s=>{stage(s);return false;};
+ const live=()=>!signal?.aborted&&current?.()===true&&(!plan||nativeFitDisjointSourceCurrent(plan,source));
+ try{
+  const wire=disjointFitWireRequest(sourceSha,request);
+  if(!wire||!live()||!(candidate instanceof Uint8Array)||!receipt||receipt.sourceSha!==sourceSha||await hash(candidate)!==receipt.finalSha||!live())return hold('fit-host-admission-held');
+  const p=disjointFitWireProof(wire,sourceSha,receipt.scopes,receipt.proofs,receipt.nativeFit),r=wire.rows[0];
+  if(!p)return hold('fit-host-wire-held');
+  stage('fit-host-source');
+  plan=await prepareNativeFitDisjointSource({source,sourceSha,pageNumber:wire.pageNumber,rowIndex:r.rowIndex,original:r.original,target:r.localized,expectedBox:r.boxes[0],open,OPS,signal});
+  const omitted=plan&&readNativeFitDisjointOmission(plan,source);
+  if(!plan||!omitted||!live()||!same(plan.sourceScope,p.sourceScope)||plan.sourceSHA!==p.sourceSHA||plan.targetSHA!==p.targetSHA)return hold('fit-host-source-held');
+  const metrics=measuredDisjointFitMetrics(plan,r.localized,createCanvas),scope=minimalMeasuredNativeFitScope(plan,metrics);
+  if(!scope||!same(scope,p.placementScope)||metrics.requiredPx!==p.requiredPx||(scope[2]>plan.placementScope[2])!==p.measuredFenceUsed)return hold('fit-host-measured-scope-held');
+  stage('fit-host-expected-foreground');
+  const expected=await paintDisplayNativeCjkCandidate({omissionPdf:omitted,omissionSha:plan.omissionSha,pageNumber:wire.pageNumber,displayRotation:0,
+   rows:[{box:scope,localized:r.localized,placement:plan.placement,ink:plan.ink,traits:plan.traits,createCanvas}],signal});
+  const expectedRow=expected?.rows?.[0];
+  if(!expectedRow||expected.rows.length!==1||!same(expectedRow.placement,p.placement)||!same(Array.from(r.localized,ch=>Math.round(expectedRow.measure(ch)*1000)),p.advances)||!live())return hold('fit-host-expected-foreground-held');
+  const raw=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),next=await PDFDocument.load(candidate,{updateMetadata:false,throwOnInvalidObject:true});
+  if(!await sameAtomicPrimaryNonselectedPages(raw,next,wire.pageNumber)||!live())return hold('fit-host-nonselected-held');
+  const read=async(o,bytes,alpha=false)=>readPage(o,bytes,wire.pageNumber,createCanvas,signal,alpha);
+  stage('fit-host-default-renders');
+  const d=await read(open,source),dc=await read(open,omitted),e=await read(open,candidate);
+  if(!d||!dc||!e||!live()||[d,dc,e].some(q=>q.rotation!==0||q.pages!==d.pages||!same(q.view,wire.view)))return hold('fit-host-default-render-held');
+  for(const [i,f] of d.renders.entries())if(!delta(f,e.renders[i],[scope])||!exactDisjointFitExtensionVacancy(f,dc.renders[i],plan.placementScope,scope))return hold('fit-host-default-exterior-held');
+  d.renders.length=dc.renders.length=e.renders.length=0;
+  stage('fit-host-outline-renders');
+  const outline=atomicPrimaryOutlineOpen(open),before=await read(outline,source),clean=await read(outline,omitted),visible=await read(outline,expected.visiblePdf,true),final=await read(outline,candidate,true);
+  if(!before||!clean||!visible||!final||!live()||[before,clean,visible,final].some(q=>q.rotation!==0||q.pages!==d.pages||!same(q.view,wire.view))||!same(visible.items,clean.items))return hold('fit-host-outline-render-held');
+  let n=0;const additions=[];for(const item of final.items){if(n<clean.items.length&&same(item,clean.items[n]))n++;else additions.push(item);}
+  if(n!==clean.items.length||additions.length!==1||carrierOwner(additions[0],expected.rows,0)!==0)return hold('fit-host-native-readback-held');
+  for(const [i,a] of before.renders.entries()){
+   const b=clean.renders[i],v=visible.renders[i],f=final.renders[i];
+   if(!delta(a,b,[plan.sourceScope])||!delta(b,v,[scope])||!delta(a,f,[scope])||!sameFrame(v,f)||!exactDisjointFitExtensionVacancy(a,b,plan.placementScope,scope))return hold('fit-host-outline-pixels-held');
+   // Exact expected foreground, not a worker-provided pixel count. Any
+   // changed nonwhite clean ink, even inside the proposed scope, is held.
+   for(let k=0;k<b.pixels.length;k+=4)if([0,1,2,3].some(j=>b.pixels[k+j]!==v.pixels[k+j])&&([0,1,2,3].some(j=>b.pixels[k+j]!==255)||v.pixels[k+3]!==255))return hold('fit-host-protected-ink-held');
+  }
+  if(!live()||await hash(candidate)!==receipt.finalSha||!live())return hold('fit-host-custody-held');
+  stage('fit-host-proved');return true;
+ }catch{return hold(last+'-exception');}
 }
 
 export async function prepareDisplayNativePageReplacement({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,createCanvas,signal,onStage}={}){

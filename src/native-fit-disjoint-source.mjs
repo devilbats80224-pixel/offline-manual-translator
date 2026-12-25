@@ -46,7 +46,7 @@ export function disjointNativeFitInterval({sourceBounds,sourceScope,neighbors,pr
  return {sourceScope:tight,placementScope:widened,measuredFenceScope};
 }
 const receipts=new WeakMap();
-export async function prepareNativeFitDisjointSource({source,sourceSha,pageNumber,rowIndex,original,target,open,OPS,signal}={}){
+export async function prepareNativeFitDisjointSource({source,sourceSha,pageNumber,rowIndex,original,target,expectedBox,open,OPS,signal}={}){
  if(!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k))||source.length<14||source.length>8*1024*1024||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||
   !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!Number.isSafeInteger(rowIndex)||rowIndex<0||rowIndex>=250||
   typeof original!=='string'||original.length<2||original.length>85||typeof target!=='string'||target.length<2||target.length>96||
@@ -62,6 +62,9 @@ export async function prepareNativeFitDisjointSource({source,sourceSha,pageNumbe
   const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:pageNumber,OPS});
   const unit=section?.units?.[rowIndex];
   if(!unit||unit.text!==original||unit.orig!==original||unit.boxes?.length!==1||unit.boxes[0].noOverlay===true||section.units.filter(x=>x.text===original).length!==1)return null;
+  const {x,y,w,h}=unit.boxes[0],sourceBox={x,y,w,h};
+  if(expectedBox!==undefined){const ds=['x','y','w','h'].map(k=>Object.getOwnPropertyDescriptor(expectedBox??{},k));
+   if(Object.getPrototypeOf(expectedBox??{})!==Object.prototype||Reflect.ownKeys(expectedBox??{}).length!==4||ds.some(d=>!d||!Object.hasOwn(d,'value'))||!same(ds.map(d=>d.value),[x,y,w,h]))return null;}
   const sections=Array(doc.numPages).fill(null);sections[pageNumber-1]=section;
   const token=await preparePublicTechnicalPhrasePage({fileDigest:sourceSha,sections},section),reading=publicTechnicalPhraseReading(token,unit);
   if(!reading||reading.primaryOnly||reading.nativeOnly||reading.text!==target||reading.sourceSHA!==await textHash(original)||reading.targetSHA!==await textHash(target)||!current())return null;
@@ -83,7 +86,7 @@ export async function prepareNativeFitDisjointSource({source,sourceSha,pageNumbe
   const omission=await prepareDisplayBoundPageOmission({source:sealed,sourceSha,open,OPS,pageNumber,displayRotation:0,targets:[{scope:interval.sourceScope.slice(),original}]});
   if(!omission||omission.binding?.sourceSha!==sourceSha||!same(omission.binding.scopes,[interval.sourceScope])||await hash(omission.bytes)!==omission.binding.sha||!current()||publicTechnicalPhraseReading(token,unit)!==reading)return null;
   const proof=Object.freeze({sourceSha,pageNumber,rowIndex,sourceSHA:reading.sourceSHA,targetSHA:reading.targetSHA,
-   sourceScope:Object.freeze(interval.sourceScope),placementScope:Object.freeze(interval.placementScope),measuredFenceScope:Object.freeze(interval.measuredFenceScope),sourceBounds:Object.freeze(src),
+   sourceBox:Object.freeze(sourceBox),sourceScope:Object.freeze(interval.sourceScope),placementScope:Object.freeze(interval.placementScope),measuredFenceScope:Object.freeze(interval.measuredFenceScope),sourceBounds:Object.freeze(src),
    placement:Object.freeze({x:item.transform[4],y:item.transform[5],size:item.height}),ink:bound.ink,traits:Object.freeze({bold:traits.bold,italic:traits.italic}),
    omissionSha:omission.binding.sha,operators:omission.binding.operators,sourceOnly:true,paintAuthority:false,physicalPending:true});
   receipts.set(proof,{bytes:omission.bytes.slice(),sealed});return proof;

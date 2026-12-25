@@ -1552,6 +1552,15 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+      - name: Actual source-bound native fit in ordinary and SOP Preview and Save
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          NATIVE_FIT_LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          node --test test/pdf-native-disjoint-fit-wire.test.mjs
+          node --input-type=module -e "import {verifyActualDisjointFitSource} from './test/native-fit-disjoint-source-fixture.mjs'; console.log(JSON.stringify(await verifyActualDisjointFitSource('fixed-public-fixtures')))"
+          node test/native-fit-disjoint-packaged-browser.mjs fixed-public-fixtures "$NATIVE_FIT_LANE"
       - name: Exact three Yale alpha ink source diagnostics (no placement)
         if: matrix.lane == 'ordinary'
         run: node test/yale-alpha-ink-browser.mjs fixed-public-fixtures

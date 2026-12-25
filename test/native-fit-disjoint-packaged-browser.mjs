@@ -1,0 +1,156 @@
+// Actual ordinary + authenticated SOP receiver, exact pinned public source,
+// no artificial model/worker responses. This proves one original source row
+// in the actual current package, not whole-document semantic acceptance.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {chromium} from '@playwright/test';
+import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+import {readActualDisjointFit} from './native-fit-disjoint-source-fixture.mjs';
+import {prepareNativeFitDisjointSource,readNativeFitDisjointOmission} from '../src/native-fit-disjoint-source.mjs';
+import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
+// Same independent covering-pixel geometry and bounded Poppler process as
+// the existing RIT native proof lanes, but test the complete worker-candidate
+// exterior as well as the final app output's exact protected scope/halo.
+function raster(bytes,dpi){
+ assert.ok([144,216].includes(dpi));
+ const r=spawnSync('pdftoppm',['-f','1','-l','1','-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:16*1024*1024,timeout:20000});
+ assert.ok(r.status===0&&Buffer.isBuffer(r.stdout)&&r.stdout.length);
+ const m=r.stdout.subarray(0,100).toString('ascii').match(/^P6\s+(\d+)\s+(\d+)\s+255\n/u);assert.ok(m);
+ const w=Number(m[1]),h=Number(m[2]),pix=r.stdout.subarray(m[0].length);assert.equal(pix.length,w*h*3);
+ return {w,h,pix};
+}
+const validPixelBox=(q,w,h)=>q?.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h&&q[0]<q[2]&&q[1]<q[3];
+function haloOf([l,t,r,b],w,h){
+ const out=[[l-1,t-1,r+1,t],[l-1,b,r+1,b+1],[l-1,t,l,b],[r,t,r+1,b]];
+ assert.ok(out.every(q=>validPixelBox(q,w,h)));return out;
+}
+function changes(a,b,box,exterior=false){
+ assert.deepEqual([a.w,a.h],[b.w,b.h]);assert.ok(validPixelBox(box,a.w,a.h));
+ const [l,t,r,z]=box;let changed=0,removed=0,added=0,examined=0;
+ for(let y=exterior?0:t;y<(exterior?a.h:z);y++)for(let x=exterior?0:l;x<(exterior?a.w:r);x++){
+  if(exterior&&x>=l&&x<r&&y>=t&&y<z)continue;
+  examined++;const k=(y*a.w+x)*3,old=Math.min(...a.pix.subarray(k,k+3)),next=Math.min(...b.pix.subarray(k,k+3));
+  if(!a.pix.subarray(k,k+3).equals(b.pix.subarray(k,k+3)))changed++;
+  if(old<150&&next>210)removed++;if(old>210&&next<150)added++;
+ }
+ assert.ok(examined>0);return {changed,removed,added,examined};
+}
+
+const mode=process.argv[3];assert.ok(['ordinary','sop'].includes(mode));
+const input=await readActualDisjointFit(process.argv[2]),plan=await prepareNativeFitDisjointSource(input);assert.ok(plan);
+const H=x=>createHash('sha256').update(x).digest('hex'),html=await readFile('dist/維修手冊_離線翻譯.html'),sha=H(html),manifest=await readFile('dist/SHA256SUMS','utf8');
+assert.ok(manifest.split('\n').includes(sha+'  維修手冊_離線翻譯.html'));
+const sop=mode==='sop'?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
+const server=createServer((q,r)=>{if(q.method!=='GET')return r.writeHead(405).end();const b=q.url==='/'?html:q.url==='/sop-browser/'&&sop?Buffer.from('<!doctype html><html><body></body></html>'):q.url==='/offline-manual-translator/sop-full.html'?sop:null;return b?r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(b):r.writeHead(404).end();});
+server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
+let browser,context,sourceTask,targetTask,cleanTask,candidateTask,stage='launch',outward=0,report={mode,packageSHA:sha,sourceSHA:input.sourceSha,rowSourceSHA:plan.sourceSHA,rowTargetSHA:plan.targetSHA,wholeDocumentSemanticAcceptance:false};
+try{
+ sourceTask=input.open(input.source.slice());const sourceDoc=await sourceTask.promise,sourcePage=await sourceDoc.getPage(1),viewport=sourcePage.getViewport({scale:1});
+ const sourceRaw=(await sourcePage.getTextContent()).items.filter(x=>x.str?.trim()),sourceItems=sourceRaw.filter(x=>x.str.trim()===input.original);assert.equal(sourceItems.length,1);
+ browser=await chromium.launch();context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
+ await context.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname))return r.continue();outward++;return r.abort();});
+ await context.routeWebSocket('**/*',async s=>{outward++;await s.close();});
+ // Passive private-channel observation only. Never replace a worker
+ // response, renderer or model output. Retain only the one requested
+ // native-fit response in this test process, not in logs or artifacts.
+ await context.addInitScript(edition=>{
+  const Native=globalThis.MessageChannel,observed=[];
+  Object.defineProperty(globalThis,'__fitCapture',{value:()=>observed.slice()});
+  Object.defineProperty(globalThis,'__fitCaptureSave',{value:false,writable:true});
+  globalThis.MessageChannel=class extends Native{
+   constructor(){super();this.port1.addEventListener('message',e=>{
+    const d=e.data;if(!globalThis.__fitCaptureSave||d?.kind!=='scoped-reviewed'||d.sourceSha!==edition||!d.nativeFitProof||!(d.bytes instanceof Uint8Array)||d.bytes.length<14||d.bytes.length>32*1024*1024)return;
+    observed.push({bytes:d.bytes.slice(),finalSha:d.finalSha,scopes:d.scopes,proof:d.nativeFitProof});
+   });}
+  };
+ },input.sourceSha);
+ const p=await context.newPage();let view=p;
+ const disable=async v=>{for(const id of ['#public-auto','#public-sentence-enable','#page-step'])await v.locator(id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});};
+ if(mode==='ordinary'){
+  stage='ordinary-upload';await p.goto(base+'/',{waitUntil:'load',timeout:120000});await disable(p);
+  await p.locator('#file').setInputFiles({name:'foamtec-35.pdf',mimeType:'application/pdf',buffer:Buffer.from(input.source)});
+ }else{
+  stage='authenticated-sop-transfer';await p.goto(base+'/sop-browser/',{waitUntil:'load',timeout:120000});
+  await p.evaluate(bytes=>{window.qaTerminal=null;const f=document.createElement('iframe');f.src='/offline-manual-translator/sop-full.html';let sent=false;
+   addEventListener('message',e=>{if(sent||e.source!==f.contentWindow||e.origin!==location.origin||e.data?.type!=='sop:full-ready:v1'||!(/^[a-f0-9]{32}$/.test(e.data.nonce)))return;sent=true;
+    const c=new MessageChannel(),id='0123456789abcdef0123456789abcdef';window.qaPort=c.port1;c.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.qaTerminal=data.type;};c.port1.start();f.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:e.data.nonce,page:1,file:new File([new Uint8Array(bytes)],'foamtec-35.pdf',{type:'application/pdf'})},location.origin,[c.port2]);});document.body.append(f);},Array.from(input.source));
+  await p.waitForFunction(()=>window.qaTerminal!==null,null,{timeout:120000});assert.equal(await p.evaluate(()=>window.qaTerminal),'sop:full-accepted:v1');view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(view);await disable(view);await view.locator('#go').click({timeout:15000});
+ }
+ stage='actual-translation-ready';
+ await view.waitForFunction(n=>document.getElementById('status')?.dataset.bad==='true'||document.getElementById('save')?.disabled===false&&document.querySelectorAll('#results > section').length===n,sourceDoc.numPages,{timeout:240000});
+ assert.equal(await view.locator('#status').evaluate(e=>e.dataset.bad==='true'),false);
+ const card=view.locator('#results > section').first(),src=(await card.locator('pre[data-side=source]').textContent()).split('\n'),target=(await card.locator('pre[data-side=translation]').textContent()).split('\n');
+ assert.equal(src.filter(x=>x===input.original).length,1);assert.equal(target[src.indexOf(input.original)],input.target);
+ stage='actual-independent-save';await view.evaluate(()=>{window.__fitCaptureSave=true;});const [download]=await Promise.all([p.waitForEvent('download',{timeout:120000}),view.locator('#save').click({timeout:15000})]);
+ let output;try{output=await readFile(await download.path());}finally{await download.delete();}
+ const captured=await view.evaluate(()=>{window.__fitCaptureSave=false;return window.__fitCapture().map(r=>({...r,bytes:Array.from(r.bytes)}));});
+ assert.equal(captured.length,1,'one actual native fit Save worker response');
+ const candidate=new Uint8Array(captured[0].bytes);assert.equal(H(candidate),captured[0].finalSha);
+ assert.equal(captured[0].proof.sourceSHA,plan.sourceSHA);assert.equal(captured[0].proof.targetSHA,plan.targetSHA);
+ report.workerCandidateSHA=H(candidate);
+ report.outputSHA=H(output);assert.notEqual(report.outputSHA,input.sourceSha);
+ targetTask=input.open(new Uint8Array(output));const saved=await targetTask.promise;assert.equal(saved.numPages,sourceDoc.numPages);
+ for(let i=1;i<=saved.numPages;i++){const a=await sourceDoc.getPage(i),b=await saved.getPage(i);assert.deepEqual(b.view,a.view);assert.equal(b.rotate,a.rotate);}
+ const items=(await(await saved.getPage(1)).getTextContent()).items.filter(x=>x.str?.trim()),exact=items.filter(x=>x.str===input.target&&Math.abs(x.transform[4]-plan.placement.x)<=.08&&Math.abs(x.transform[5]-plan.placement.y)<=.08);
+ assert.equal(exact.length,1);assert.ok(exact[0].height>=8-.08);assert.equal(items.filter(x=>x.str.trim()===input.original).length,0);
+ const omitted=readNativeFitDisjointOmission(plan,input.source);assert.ok(omitted);
+ cleanTask=input.open(omitted);candidateTask=input.open(candidate.slice());
+ const [cleanDoc,candidateDoc]=await Promise.all([cleanTask.promise,candidateTask.promise]);
+ assert.equal(cleanDoc.numPages,sourceDoc.numPages);assert.equal(candidateDoc.numPages,sourceDoc.numPages);
+ const tuple=i=>[i.str,i.dir,i.transform,i.width,i.height];
+ const native=async doc=>(await(await doc.getPage(1)).getTextContent()).items.filter(i=>i.str?.trim()).map(tuple);
+ const cleanItems=await native(cleanDoc);
+ for(const actual of [await native(candidateDoc),items.map(tuple)]){
+  const extra=[];let cursor=0;
+  for(const it of actual){if(cursor<cleanItems.length&&JSON.stringify(it)===JSON.stringify(cleanItems[cursor]))cursor++;else extra.push(it);}
+  assert.equal(cursor,cleanItems.length,'all original nonselected native items preserved');assert.equal(extra.length,1);
+  const it=extra[0],tr=it[2];assert.equal(it[0],input.target);assert.equal(it[1],'ltr');assert.ok(tr[0]>=8&&tr[1]===0&&tr[2]===0&&tr[3]===tr[0]);assert.ok(Math.abs(tr[4]-plan.placement.x)<=.08&&Math.abs(tr[5]-plan.placement.y)<=.08);
+ }
+ report.independentReopen=true;report.nonselectedNativeTranscript=true;
+ stage='actual-save-layout-receipt';
+ if(!await view.locator('#layout-report').isVisible()){
+  const more=view.locator('#result-more');if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:15000});
+ }
+ const [reportDown]=await Promise.all([p.waitForEvent('download',{timeout:30000}),view.locator('#layout-report').click({timeout:15000})]);
+ let rawReport;try{rawReport=JSON.parse(await readFile(await reportDown.path(),'utf8'));}finally{await reportDown.delete();}
+ const layout=Array.isArray(rawReport)?rawReport:rawReport.layout;assert.ok(Array.isArray(layout));
+ const diag=layout.filter(r=>r.kind==='native-disjoint-fit-boundary'&&r.page===1),row=layout.filter(r=>r.kind==='native-searchable-disjoint-fit'&&r.page===1&&r.source===input.original&&r.translation===input.target);
+ assert.equal(diag.length,1);assert.equal(diag[0].stage,'disjoint-fit-host-proved');assert.equal(diag[0].hostStage,'fit-host-proved');assert.equal(diag[0].placed,1);assert.equal(diag[0].fallback,false);
+ assert.equal(row.length,1);const scope=row[0].scope;assert.ok(Array.isArray(scope)&&scope.length===4&&scope.every(Number.isFinite));
+ assert.deepEqual(scope.slice(0,2),plan.placementScope.slice(0,2));assert.equal(scope[3],plan.placementScope[3]);assert.ok(scope[2]>plan.placementScope[2]&&scope[2]<=plan.measuredFenceScope[2]);
+ // Independently protect untouched right guard strip, away from source text
+ // and all neighboring native rows/raster owners proven by source fence.
+ const guard=[scope[2]+.5,scope[1],plan.measuredFenceScope[2]-.5,scope[3]];assert.ok(guard[2]>guard[0]);
+ assert.deepEqual(captured[0].scopes,[scope]);
+ report.independentSavedScales=[];
+ for(const dpi of [144,216]){
+  const original=raster(input.source,dpi),isolated=raster(candidate,dpi),savedRaster=raster(output,dpi),vp=sourcePage.getViewport({scale:dpi/72});
+  const mask=exactPreviewPdfPixels(scope,vp,original.w,original.h),right=exactPreviewPdfPixels(guard,vp,original.w,original.h);assert.ok(mask&&right);
+  const originalCandidate=changes(original,isolated,mask),originalSaved=changes(original,savedRaster,mask);
+  assert.ok(originalCandidate.changed>=20&&originalCandidate.removed>=8&&originalCandidate.added>=8);
+  assert.ok(originalSaved.changed>=20&&originalSaved.removed>=8&&originalSaved.added>=8);
+  // Entire page exterior of the real application worker candidate, not
+  // a source-only generated stand-in. Whole final app output may contain
+  // unrelated translations; selected owner plus exact exterior halo may not.
+  const exterior=changes(original,isolated,mask,true);assert.equal(exterior.changed,0);
+  const protectedHalos=haloOf(mask,original.w,original.h);for(const h of protectedHalos){
+   assert.equal(changes(original,savedRaster,h).changed,0);
+   assert.equal(changes(isolated,savedRaster,h).changed,0);
+  }
+  assert.equal(changes(isolated,savedRaster,mask).changed,0);
+  assert.equal(changes(original,savedRaster,right).changed,0);
+  report.independentSavedScales.push({dpi,originalCandidate,originalSaved,exteriorPixels:exterior.examined,exteriorChanged:0,protectedHaloPixels:protectedHalos.reduce((n,q)=>n+(q[2]-q[0])*(q[3]-q[1]),0),protectedHaloChanged:0,actualCandidateOwnerUnchanged:true});
+ }
+ stage='actual-preview';
+ if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
+ await view.locator('#pdf-compare-page').selectOption('1');await view.waitForFunction(()=>{const d=document.getElementById('pdf-compare-stage')?.dataset;return d?.page==='1'&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true';},null,{timeout:120000});
+ const dims=await view.evaluate(()=>{const c=document.getElementById('pdf-compare-before');return {width:c.width,height:c.height};}),previewView=[1.5,1].map(scale=>sourcePage.getViewport({scale})).find(v=>Math.ceil(v.width)===dims.width&&Math.ceil(v.height)===dims.height);assert.ok(previewView);const boxes=[scope,guard].map(q=>exactPreviewPdfPixels(q,previewView,dims.width,dims.height));assert.ok(boxes.every(Boolean));const halos=haloOf(boxes[0],dims.width,dims.height);
+ const preview=await view.evaluate(previewRasterChanges,{boxes:[...boxes,...halos],...dims,page:1,compactStart:boxes.length+halos.length});assert.equal(preview.length,boxes.length+halos.length);assert.ok(preview[0].changed>=20&&preview[0].removed>=8&&preview[0].added>=8);assert.ok(preview.slice(1).every(x=>x.exactChanged===0));
+ report.previewTarget=preview[0];report.protectedRightGuard=true;report.hostScope=scope;assert.equal(outward,0);report.outward=outward;report.actualPackagedProof=true;
+ console.log(JSON.stringify(report));
+}catch(e){console.error(JSON.stringify({...report,stage,physicalProof:false,failure:e.name,outward}));process.exitCode=1;}
+finally{await targetTask?.destroy();await cleanTask?.destroy();await candidateTask?.destroy();await sourceTask?.destroy();await context?.close();await browser?.close();server.closeAllConnections();server.close();}
