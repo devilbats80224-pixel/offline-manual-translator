@@ -17,3 +17,15 @@ test('foreign, shared, wrong-pixel, isolated-only, native/vector protected, colo
   [f=>{ink(f.omitted,1,3,[200,200,200]);ink(f.isolated[0],1,3,[200,200,200]);},'nonWhiteRemoval'],
  ]){const f=fixture();mutate(f);const r=attributeAtomicSourceFringe(f);assert.equal(r.eligible,false);assert.ok(r[key]>0,key);}
 });
+
+test('separate inside/fringe opacity, chroma, background and darkening reasons are diagnostic only',()=>{
+ const ok=attributeAtomicSourceFringe(fixture());assert.equal(ok.removal.inside.neutralWhiteRemoval,40);assert.equal(ok.removal.outside.neutralWhiteRemoval,2);
+ const f=fixture();ink(f.original,1,3,[110,100,90]);ink(f.isolated[1],1,3,[110,100,90]);const r=attributeAtomicSourceFringe(f);
+ assert.equal(r.eligible,false);assert.equal(r.removal.outside.pixels,2);assert.equal(r.removal.outside.sourceChroma,1);assert.equal(r.removal.outside.opaqueChromaOnly,1);assert.equal(r.removal.inside.sourceChroma,0);
+ for(const [mutate,reason] of [
+  [f=>{const q=(3*f.width+1)*4;f.original[q+3]=254;f.isolated[1][q+3]=254;},'alpha'],
+  [f=>{ink(f.omitted,1,3,[250,245,255]);ink(f.isolated[0],1,3,[250,245,255]);},'cleanChroma'],
+  [f=>{ink(f.omitted,1,3,[240,240,240]);ink(f.isolated[0],1,3,[240,240,240]);},'cleanBelow244'],
+  [f=>{ink(f.original,1,3,[250,250,250]);ink(f.isolated[1],1,3,[250,250,250]);ink(f.omitted,1,3,[245,245,245]);ink(f.isolated[0],1,3,[245,245,245]);},'channelDarkening'],
+ ]){const x=fixture();mutate(x);const v=attributeAtomicSourceFringe(x);assert.equal(v.eligible,false);assert.equal(v.removal.outside[reason],1);assert.equal(v.removal.outside.opaqueChromaOnly,0);assert.equal(v.removal.inside[reason],0);}
+});

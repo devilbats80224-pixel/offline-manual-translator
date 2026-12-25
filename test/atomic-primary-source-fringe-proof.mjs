@@ -9,6 +9,8 @@ export function attributeAtomicSourceFringe({original,omitted,isolated,width,hei
   ![original,omitted,...isolated].every(a=>a instanceof Uint8ClampedArray&&a.length===width*height*4)||
   !Array.isArray(nativeProtected)||!Array.isArray(vectorProtected)||![...scopes,...nativeProtected,...vectorProtected].every(valid))return null;
  const eq=(a,b,k)=>a[k]===b[k]&&a[k+1]===b[k+1]&&a[k+2]===b[k+2]&&a[k+3]===b[k+3];
+ const typedRemoval=()=>({pixels:0,alpha:0,sourceChroma:0,cleanChroma:0,cleanBelow244:0,channelDarkening:0,neutralWhiteRemoval:0,opaqueChromaOnly:0});
+ const removal={inside:typedRemoval(),outside:typedRemoval()};
  const owners=scopes.map(()=>({inside:0,outside:0,left:0,right:0,top:0,bottom:0,corner:0,maxDistance:0}));let outside=0,ambiguous=0,unattributed=0,isolatedOnly=0,wrongOwner=0,nativeNeighbor=0,vectorNeighbor=0,nonWhiteRemoval=0;
  for(let k=0;k<original.length;k+=4){
   const changed=!eq(original,omitted,k),hits=isolated.flatMap((a,i)=>eq(original,a,k)?[]:[i]);if(!changed&&!hits.length)continue;
@@ -18,7 +20,11 @@ export function attributeAtomicSourceFringe({original,omitted,isolated,width,hei
   const i=hits[0],q=scopes[i];if(!eq(omitted,isolated[i],k)){unattributed++;continue;}
   if(geometric.length>1||geometric.length===1&&geometric[0]!==i){wrongOwner++;continue;}
   const hi=Math.max(original[k],original[k+1],original[k+2]),lo=Math.min(original[k],original[k+1],original[k+2]),afterHi=Math.max(omitted[k],omitted[k+1],omitted[k+2]),afterLo=Math.min(omitted[k],omitted[k+1],omitted[k+2]);
-  if(original[k+3]!==255||omitted[k+3]!==255||hi-lo>2||afterHi-afterLo>2||afterLo<244||[0,1,2].some(j=>original[k+j]>omitted[k+j]))nonWhiteRemoval++;
+  const r=geometric.length?removal.inside:removal.outside;
+  const alpha=original[k+3]!==255||omitted[k+3]!==255,sourceChroma=hi-lo>2,cleanChroma=afterHi-afterLo>2,cleanBelow244=afterLo<244,channelDarkening=[0,1,2].some(j=>original[k+j]>omitted[k+j]);
+  r.pixels++;for(const [name,failed] of Object.entries({alpha,sourceChroma,cleanChroma,cleanBelow244,channelDarkening}))if(failed)r[name]++;
+  if(alpha||sourceChroma||cleanChroma||cleanBelow244||channelDarkening)nonWhiteRemoval++;else r.neutralWhiteRemoval++;
+  if(sourceChroma&&!alpha&&!cleanChroma&&!cleanBelow244&&!channelDarkening)r.opaqueChromaOnly++;
   if(geometric.length){owners[i].inside++;continue;}
   if(nativeProtected.some(r=>has(r,x,y)))nativeNeighbor++;
   if(vectorProtected.some(r=>has(r,x,y)))vectorNeighbor++;
@@ -27,5 +33,5 @@ export function attributeAtomicSourceFringe({original,omitted,isolated,width,hei
   if(dx&&dy)owners[i].corner++;else if(dx)owners[i][x<L?'left':'right']++;else if(dy)owners[i][y<T?'top':'bottom']++;else wrongOwner++;
  }
  const eligible=owners.every(o=>o.inside>=20)&&owners.reduce((n,o)=>n+o.outside,0)===outside&&[ambiguous,unattributed,isolatedOnly,wrongOwner,nativeNeighbor,vectorNeighbor,nonWhiteRemoval].every(n=>n===0);
- return {outside,ambiguous,unattributed,isolatedOnly,wrongOwner,nativeNeighbor,vectorNeighbor,nonWhiteRemoval,owners,eligible,sourceOnly:true,paintAuthority:false};
+ return {outside,ambiguous,unattributed,isolatedOnly,wrongOwner,nativeNeighbor,vectorNeighbor,nonWhiteRemoval,removal,owners,eligible,sourceOnly:true,paintAuthority:false};
 }
