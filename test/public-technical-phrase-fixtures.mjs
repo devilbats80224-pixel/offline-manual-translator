@@ -13,6 +13,7 @@ import {wipeScopes,verifyAdditionalFinalWipeSourceFixture} from './additional-fi
 import {verifyPublicCompleteProcedureFixture} from './public-complete-procedure-fixture.mjs';
 import {verifyRitAlignmentFiveSource} from './rit-alignment-five-source-fixture.mjs';
 import {verifyRitReticleUnloadSource} from './rit-reticle-unload-source-fixture.mjs';
+import {verifyAtomicPrimaryNativeSource} from './atomic-primary-native-source-fixture.mjs';
 import {verifyFo32CompleteConditionFixture} from './fo32-complete-condition-fixture.mjs';
 import {verifyFo11DegreeSupplementFixture} from './fo11-degree-supplement-fixture.mjs';
 import {verifyRitAsmlReferenceRoleFixture} from './rit-asml-reference-role-fixture.mjs';
@@ -229,6 +230,7 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
      }
      reconstructedAffected+=proof.affected;reconstructedMembers+=proof.readings.length;
      const ritReticle=await verifyRitReticleUnloadSource({doc,args,token,proof,entry:reconstructedCatalog.find(x=>x.edition===edition&&x.page===page)});ritReticleUnloadGroups+=ritReticle.groups;negatives+=ritReticle.negatives;
+     const atomicPrimary=await verifyAtomicPrimaryNativeSource({args,entry:reconstructedCatalog.find(x=>x.edition===edition&&x.page===page)});assert.equal(atomicPrimary.groups,ritReticle.groups);negatives+=atomicPrimary.negatives;
      const ritAlignment=await verifyRitAlignmentFiveSource({doc,args,token,proof,entry:reconstructedCatalog.find(x=>x.edition===edition&&x.page===page)});ritAlignmentFiveReadings+=ritAlignment.groups;negatives+=ritAlignment.negatives;
      if(m.id==='foamtec-32'&&page===5){
       const result=await verifyFo32CompleteConditionFixture({doc,args,token,proof});

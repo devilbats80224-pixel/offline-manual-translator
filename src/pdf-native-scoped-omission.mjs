@@ -6,7 +6,7 @@ export {fo13NativeScopes};
 // no bytes may be shown or saved until Chinese paint, native text, and
 // independent original/outside-region visual comparisons are all proved.
 import {PDFArray,PDFDocument,PDFName,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
-import {pdfVectorMarks} from './pdf-style.mjs';
+import {pdfVectorMarks,pdfFontTraits} from './pdf-style.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {telCompositeEdition,telCompositeBytes,telCompositeScopes,telCompositeProtectedNeighbor} from './public-tel-composite.mjs';
 import {readNativePageResourceWitness,sameTelResourceClosure,sameFo13ResourceClosure,fo13NativeEdition} from './pdf-native-resource-witness.mjs';
@@ -39,12 +39,12 @@ export function nativeOmissionUsesIdentityMatrix(font,fontId,exactSingleHelvetic
  return font?.vertical===false&&font.isType3Font===false&&(same(Array.from(font.fontMatrix??[]),[.001,0,0,.001,0,0])||
   exactSingleHelvetica===true&&font.fontMatrix===undefined&&typeof fontId==='string'&&(font.loadedName===fontId&&font.systemFontInfo==null||pinnedSystemHelvetica(font,fontId)));
 }
-function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false){
+function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false){
  const out=[],modes=[],stack=[];
  const display=displayRotation===undefined?null:page.getViewport({scale:1});
  const fontIds=allowHelveticaDefault&&new Set(list.fnArray.flatMap((op,i)=>op===OPS.setFont?[list.argsArray[i]?.[0]]:[]));
  const singleRenderedFont=fontIds&&fontIds.size===1&&typeof [...fontIds][0]==='string';
- let s={ctm:[1,0,0,1,0,0],tm:[1,0,0,1,0,0],cx:0,lx:0,ly:0,leading:0,spacing:0,word:0,scale:100,rise:0,mode:0};
+ let s={ctm:[1,0,0,1,0,0],tm:[1,0,0,1,0,0],cx:0,lx:0,ly:0,leading:0,spacing:0,word:0,scale:100,rise:0,mode:0,ink:'#000000'};
  for(const [i,op] of list.fnArray.entries()){
   const a=list.argsArray[i];
   if(op===OPS.save)stack.push({...s});
@@ -59,6 +59,8 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false){
   if(op===OPS.setLeading)s.leading=a[0];
   if(op===OPS.nextLine){s.ly-=s.leading;s.cx=s.lx;}
   if(op===OPS.setFont){s.font=page.commonObjs.get(a[0]);s.fontId=a[0];s.size=a[1];}
+  if(styleProof){if(op===OPS.setFillRGBColor||op===OPS.setFillGray)s.ink=/^#[0-9a-f]{6}$/iu.test(a?.[0])?a[0].toLowerCase():null;
+   else if([OPS.setFillColor,OPS.setFillColorN,OPS.setFillColorSpace,OPS.setFillCMYKColor].filter(Number.isInteger).includes(op))s.ink=null;}
   if(op===OPS.setCharSpacing)s.spacing=a[0];
   if(op===OPS.setWordSpacing)s.word=a[0];
   if(op===OPS.setHScale)s.scale=a[0];
@@ -105,19 +107,20 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false){
   const eligible=box(bounds)&&orientation&&
     s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&
     nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true);
-  out.push({i,text,eligible,units,bounds});
+  const style=styleProof&&s.ink&&typeof s.font?.name==='string'&&s.font.name&&s.font.missingFile===false?{ink:s.ink,font:s.font.name,...pdfFontTraits(s.font)}:null;
+  out.push({i,text,eligible,units,bounds,...(styleProof?{style}:{})});
   s.cx+=advance;
  }
  return !stack.length?{out,modes}:null;
 }
-async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDefault=false,seventh=false){
+async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDefault=false,seventh=false,styleProof=false){
  let task;
  try{
-  task=open(new Uint8Array(buffer));const doc=await task.promise,page=await doc.getPage(pageNumber);
+  task=open(new Uint8Array(buffer),...(styleProof?[{fontExtraProperties:true}]:[]));const doc=await task.promise,page=await doc.getPage(pageNumber);
   if((displayRotation===undefined?Boolean(page.rotate):page.rotate!==displayRotation)||doc.numPages>24)return null;
   const list=await page.getOperatorList();
   if(list.fnArray.length>6000)return null;
-  const transcript=capture(page,list,OPS,displayRotation,allowHelveticaDefault);if(!transcript)return null;
+  const transcript=capture(page,list,OPS,displayRotation,allowHelveticaDefault,styleProof);if(!transcript)return null;
   const items=(await page.getTextContent()).items.filter(v=>typeof v.str==='string').map(v=>[v.str,v.transform,v.width,v.height]);
   if(seventh){
    const white=pdfVectorMarks(list,OPS).filter(m=>m.pathIndex===3);
@@ -127,10 +130,10 @@ async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDef
   return {...transcript,items,view:page.view,rotation:page.rotate,pages:doc.numPages};
  }finally{if(task)await task.destroy().catch(()=>{});}
 }
-async function stage(source,p,expected,edits,scopedOriginalSha,seventh=false,preservedDigest=null){
+async function stage(source,p,expected,edits,scopedOriginalSha,seventh=false,preservedDigest=null,modeOnlyClosure=null){
  const doc=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),page=doc.getPage(p-1);
- const witness=await readNativePageResourceWitness({document:doc,pageNumber:p,expectedDecodedSha:expected,ordered:true,scopedOriginalSha,preservedRasterResources:preservedDigest!==null});
- if(!witness||preservedDigest!==null&&witness.preservedRasterResourceClosure!==preservedDigest)return null;
+ const witness=await readNativePageResourceWitness({document:doc,pageNumber:p,expectedDecodedSha:expected,ordered:true,scopedOriginalSha,preservedRasterResources:preservedDigest!==null,soleOverprintModeResources:modeOnlyClosure!==null});
+ if(!witness||preservedDigest!==null&&witness.preservedRasterResourceClosure!==preservedDigest||!same(witness.soleOverprintModeResourceClosure??null,modeOnlyClosure))return null;
  const content=page.node.get(N('Contents')),refs=content instanceof PDFArray?content.asArray():[content],changed=new Map();
  const expectedStreams=seventh?[]:null;
  // The independently reopened structural transaction keeps every byte
@@ -184,6 +187,7 @@ async function stage(source,p,expected,edits,scopedOriginalSha,seventh=false,pre
  if(witness.exactFo13ResourceClosure&&
    !await sameFo13ResourceClosure(await PDFDocument.load(staged,{updateMetadata:false,throwOnInvalidObject:true}),p))return null;
  if(preservedDigest!==null&&!await samePreservedRasterResourceClosure(await PDFDocument.load(staged,{updateMetadata:false,throwOnInvalidObject:true}),p,preservedDigest))return null;
+ if(modeOnlyClosure){const reopened=await PDFDocument.load(staged,{updateMetadata:false,throwOnInvalidObject:true});const proof=await readNativePageResourceWitness({document:reopened,pageNumber:p,ordered:true,scopedOriginalSha,soleOverprintModeResources:true});if(!proof||!same(proof.soleOverprintModeResourceClosure,modeOnlyClosure))return null;}
  return {bytes:staged,changedStreams:changed.size};
 }
 // The exceptional source scope is leased to the same six caller-owned
@@ -294,7 +298,16 @@ export async function preparePreservedRasterSourceOmission(args={}){
   return result&&current()?result:null;
  }catch{return null;}
 }
-export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,fo13Page4Original,fo13PriorPage5,onStage,[telSeventhMode]:seventhCurrent=null,[preservedRasterMode]:preservedCurrent=null}={}){
+// A separate source-only route; no existing generic worker acquires this
+// graph or blank-next-line admission through a caller-provided flag.
+const atomicPrimarySourceMode=Symbol('atomic primary source-only omission');
+export async function prepareAtomicPrimarySourceOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation}={}){
+ if(displayRotation!==0||!Array.isArray(targets)||targets.length<2||targets.length>12)return null;
+ const fence=exactTargetFence(targets,targets.length);if(!fence)return null;
+ const result=await prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets:fence.snapshot,displayRotation,[atomicPrimarySourceMode]:true});
+ return fence.current()&&result?.binding.sourceOnly===true&&result.binding.paintAuthority===false?result:null;
+}
+export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,fo13Page4Original,fo13PriorPage5,onStage,[telSeventhMode]:seventhCurrent=null,[preservedRasterMode]:preservedCurrent=null,[atomicPrimarySourceMode]:atomicPrimary=false}={}){
  const seventh=typeof seventhCurrent==='function',preserved=typeof preservedCurrent==='function';
  const exactOversize=source instanceof Uint8Array&&source.length===14783623&&sourceSha==='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'&&pageNumber===1&&displayRotation===0&&Array.isArray(targets)&&targets.length===(seventh?7:6);
  if(seventh&&(!exactOversize||!exactTelSeventhTargets(targets)))return null;
@@ -323,7 +336,8 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   }
   const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});check();
   const scopedOriginalSha=displayRotation===0?(derivativeFo13?fo13NativeEdition:sealedSha):undefined;
-  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha,preservedRasterResources:preserved});check();if(!witness||exactOversize&&!witness.exactTelResourceClosure||exactFo13!==Boolean(witness.exactFo13ResourceClosure))return fail('source-resource');
+  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha,preservedRasterResources:preserved,soleOverprintModeResources:atomicPrimary});check();if(!witness||exactOversize&&!witness.exactTelResourceClosure||exactFo13!==Boolean(witness.exactFo13ResourceClosure)||witness.soleOverprintModeResourceClosure&&displayRotation!==0)return fail('source-resource');
+  const styleProof=!!witness.soleOverprintModeResourceClosure;
   // PDF.js CanvasGraphics.setFont uses the pinned identity matrix only
   // when a font omits its matrix. For contextual rows only, a single exact
   // standard Helvetica raw Type1 reference (all aliases same ref) may
@@ -331,7 +345,15 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   // explicit invalid rendered matrix can borrow this proof.
   const fonts=Object.values(witness.fonts),allowHelveticaDefault=contextualFontDefaults&&fonts.length>0&&fonts.every(f=>f.standardHelveticaDefaultMatrix===true&&f.ref===fonts[0].ref);
   const text=raw(witness.decodedBytes),tokens=tokenize(text),slots=tokens&&quotedShowOps(tokens);
-  if(!slots?.length||tokens.some(x=>["'",'"','Tr'].includes(x.word)))return null;
+  if(!slots?.length||tokens.some(x=>['"','Tr'].includes(x.word)))return null;
+  // Preserve an exact blank next-line show in raw/native ordering. It is
+  // never editable: the actual PDF.js run must be exactly one space, its
+  // advance and next-line effect survive the full nonselected transcript.
+  for(const [i,t] of tokens.entries())if(t.word==="'"){
+   const operand=tokens[i-1];if(!styleProof||operand?.kind!=='literal'||text.slice(operand.from,operand.to)!=='( )')return null;
+   slots.push({from:operand.from,to:t.to,k:'blank-next-line'});
+  }
+  slots.sort((a,b)=>a.from-b.from);
   // Only the separately witnessed dual descriptor page may exceed the
   // ordinary 192-atom limit. Never slice/truncate the native transcript.
   const enlarged=slots.length>192;
@@ -342,11 +364,11 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    targets=pairedTargets;
   }
   note('native-transcript');
-  const before=await read(open,OPS,sealed,pageNumber,displayRotation,allowHelveticaDefault,seventh);check();
+  const before=await read(open,OPS,sealed,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof);check();
   if(!before)return fail('native-transcript-unavailable');
   if(before.modes.length)return fail('preexisting-render-mode');
   if(targets.some(t=>!inside(t.scope,before.view)))return fail('scope-outside-page');
-  if(before.out.length!==slots.length)return fail('raw-native-slot-count');
+  if(before.out.length!==slots.length||slots.some((r,i)=>r.k==='blank-next-line'&&before.out[i].text!==' '))return fail('raw-native-slot-count');
   const string=normal(before.items.map(v=>v[0]).join('')),runText=normal(before.out.map(r=>r.text).join(''));
   const selected=[],ranges=[],operatorGroups=[];
   for(const {scope,original} of targets){
@@ -383,6 +405,8 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   if(witness.exactTelResourceClosure&&!(seventh?same(operatorGroups,telSeventhGroups):exactTelOperatorGroups(operatorGroups)))return fail('source-resource-scope');
   if(witness.exactFo13ResourceClosure&&!(pageNumber===4?same(operatorGroups,[fo13Page4Operators]):exactFo13OperatorGroups(operatorGroups)))return fail('source-resource-scope');
   selected.sort((a,b)=>a-b);
+  if(selected.some(i=>slots[i].k==='blank-next-line'))return fail('source-glyph-group');
+  if(styleProof&&selected.some(i=>!before.out[i].style||before.out[i].style.ink!=='#000000'))return fail('source-style-held');
   if(enlarged&&!exactDualBomSelection({selected,operatorIndices:selected.map(i=>before.out[i].i),renderedCount:before.out.length}))return fail('bounded-bom-atom-selection');
   ranges.sort((a,b)=>a[0]-b[0]);
   if(ranges.some((r,i)=>i&&r[0]<ranges[i-1][1]))return null;
@@ -390,15 +414,15 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   for(const [a,b] of ranges.toReversed())expectedText=expectedText.slice(0,a)+expectedText.slice(b);
   const edits=selected.map(i=>({...slots[i],offset:slots[i].from,length:slots[i].to-slots[i].from}));
   note('raw-slot-probe');
-  const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})),scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null);check();
-  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh);check();
+  const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})),scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null,witness.soleOverprintModeResourceClosure??null);check();
+  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof);check();
   if(!attested||!same(before.items,attested.items)||!same(before.view,attested.view)||attested.pages!==before.pages||
     !same(attested.out.map(({i,...r})=>r),before.out.map(({i,...r})=>r))||
     !same(attested.modes,selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]])))return fail('raw-slot-probe-unbound');
   note('numeric-omission');
   const omission=await stage(sealed,pageNumber,witness.decodedSha,edits.map((e,j)=>({...e,
-   value:'['+(-before.out[selected[j]].units).toFixed(9)+'] TJ'})),scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null);check();
-  const after=omission&&await read(open,OPS,omission.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh);check();
+   value:'['+(-before.out[selected[j]].units).toFixed(9)+'] TJ'})),scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null,witness.soleOverprintModeResourceClosure??null);check();
+  const after=omission&&await read(open,OPS,omission.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof);check();
   if(!after||after.pages!==before.pages||!same(after.view,before.view)||after.rotation!==before.rotation||
     normal(after.items.map(v=>v[0]).join(''))!==expectedText||
     !same(after.out.filter(r=>r.text).map(({i,...r})=>r),before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r)))return fail('native-readback-drift');
@@ -406,6 +430,6 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   const finalSha=await hash(omission.bytes);check();
   if((seventh||preserved)&&(source.length!==sealed.length||!Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v)))return null;
   return {bytes:omission.bytes,binding:{sourceSha:sealedSha,pageNumber,sha:finalSha,scopes:targets.map(t=>t.scope.slice()),...(targets.length===1?{scope:targets[0].scope.slice()}:{}),
-   ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams,...(preserved?{sourceOnly:true,paintAuthority:false,preservedRasterResourceClosure:witness.preservedRasterResourceClosure}:{}),...(seventh?{sourceOnly:true,paintAuthority:false,seventhTargetSHA:telSeventhTargetHash}: {})}};
+   ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams,...(styleProof?{sourceOnly:true,paintAuthority:false,sourceStyles:operatorGroups.map(g=>g.map(op=>{const r=before.out.find(x=>x.i===op);return {operatorIndex:op,sourceSHA:boundedSourceSHA256(r.text.trim()),style:r.style};})),soleOverprintModeResourceClosure:witness.soleOverprintModeResourceClosure}:{}),...(preserved?{sourceOnly:true,paintAuthority:false,preservedRasterResourceClosure:witness.preservedRasterResourceClosure}:{}),...(seventh?{sourceOnly:true,paintAuthority:false,seventhTargetSHA:telSeventhTargetHash}: {})}};
  }catch{return null;}
 }

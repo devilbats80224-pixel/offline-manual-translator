@@ -72,6 +72,28 @@ function typedExt(v){
     !Number.isFinite(sm.asNumber())||sm.asNumber()<0||sm.asNumber()>1)return null;
  return {Type:'ExtGState',OPM:1,OP:false,op:false,SA:false,SM:sm.asNumber()};
 }
+// ISO 32000-1 section 8.6.7: overprint defaults false and OPM has effect
+// only while overprint is true. The exact direct-page scope below proves
+// no inherited Form/pattern/group or other state can enable it.
+// https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf#page=178
+// An ExtGState containing only
+// OPM changes the mode, not either overprint boolean. Admit it only when
+// the complete directly executed page has no XObject / inline image and
+// its sole referenced graphics-state dictionary is exactly this inert form.
+// Never infer defaults when another graphics state could enable overprint.
+function solePageOverprintMode(tokens,resources,page){
+ const directWords=new Set(['q','Q','cm','gs','rg','RG','BT','ET','Tf','Tm','TJ','Tj','Td','TD','TL','T*',"'",'Tr','w','M','J','re','S']);
+ if(page.node.get(N('Resources'))!==resources||page.node.has(N('Group'))||page.node.has(N('Annots'))||
+    !eq(resources.keys().map(s).sort(),['/ExtGState','/Font','/ProcSet'])||tokens.some(t=>t.kind==='word'&&!directWords.has(t.word)))return null;
+ const uses=tokens.flatMap((t,i)=>t.word==='gs'?[tokens[i-1]]:[]);
+ if(!uses.length||uses.some(t=>t?.kind!=='name'||t.word!==uses[0].word))return null;
+ const table=resources.lookup(N('ExtGState')),key=N(uses[0].word.slice(1));
+ if(!(table instanceof PDFDict)||table.keys().length!==1||!(table.get(key) instanceof PDFRef))return null;
+ const v=table.lookup(key);
+ if(!(v instanceof PDFDict)||!eq(v.keys().map(s).sort(),['/OPM','/Type'])||s(v.get(N('Type')))!=='/ExtGState'||
+    !(v.get(N('OPM')) instanceof PDFNumber)||v.get(N('OPM')).asNumber()!==1)return null;
+ return {name:uses[0].word,facts:Object.freeze({Type:'ExtGState',OPM:1,overprintModeOnly:true})};
+}
 function typedImage(img){
  if(!(img instanceof PDFRawStream))return null;
  const d=img.dict;
@@ -106,7 +128,7 @@ const fo13Page4ResourceDigest='3fc40b0596ddd5576094a4542d55ae2a492373f390eaeafd6
 const fo13Page4ContentsDigest='913d3dfdf4a90436848861bcbeb1aab3ee9b8935569c0d373a76f3e345d38cf7';
 const utf=s=>new TextEncoder().encode(s);
 const textHash=s=>hash(utf(s));
-async function exactBoundedGraph(document,r,count,byteCount,digest){
+async function boundedGraphReceipt(document,r){
  const seen=new Map(),active=new Set();let total=0,nodes=0;
  async function visit(v,depth=0){
   if(++nodes>20000||depth>32||active.has(v))throw Error('bounded-resource-graph');
@@ -129,9 +151,11 @@ async function exactBoundedGraph(document,r,count,byteCount,digest){
   }
  }
  await visit(r);
- if(seen.size!==count||total!==byteCount)return false;
  const graph=await textHash(JSON.stringify([await textHash(s(r)),Array.from(seen.entries()).sort(([a],[b])=>a<b?-1:a>b?1:0)]));
- return graph===digest;
+ return {digest:graph,refs:seen.size,bytes:total};
+}
+async function exactBoundedGraph(document,r,count,byteCount,digest){
+ const graph=await boundedGraphReceipt(document,r);return graph.refs===count&&graph.bytes===byteCount&&graph.digest===digest;
 }
 const exactTelGraph=(document,r)=>exactBoundedGraph(document,r,29,249884,telResourceDigest);
 const exactFo13Graph=(document,r,page=5)=>page===4?exactBoundedGraph(document,r,30,259742,fo13Page4ResourceDigest):page===5?exactBoundedGraph(document,r,36,241991,fo13ResourceDigest):false;
@@ -253,11 +277,11 @@ async function exactFo13Resources(document,pageNumber,refs,r,sourceSha){
 // A trusted parser opens the exact original before supplying this page handle.
 // This only bounds the page-stream read; it is not a PDF document sandbox.
 const contentRefs=node=>{const value=node.get(N('Contents'));return value instanceof PDFArray?value.asArray():[value];};
-export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false}={}){
+export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false,soleOverprintModeResources=false}={}){
  if(!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
  try{
   const p=document.getPage(pageNumber-1),refs=contentRefs(p.node);
-  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||preservedRasterResources&&!ordered||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
+  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||(preservedRasterResources||soleOverprintModeResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
   const ids=refs.map(s),idSet=new Set(ids);
   if(ids.length!==idSet.size||ordered&&document.getPages().some((page,index)=>index!==pageNumber-1&&
     contentRefs(page.node).some(value=>idSet.has(s(value)))))return null;
@@ -283,6 +307,8 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
   const exactTel=ordered&&scopedOriginalSha===telEdition&&await exactTelResources(document,pageNumber,refs,r,scopedOriginalSha);
   const exactFo13=ordered&&scopedOriginalSha===fo13NativeEdition&&await exactFo13Resources(document,pageNumber,refs,r,scopedOriginalSha);
   const preserved=preservedRasterResources?await readPreservedRasterResourceClosure(document,pageNumber):null;
+  const modeOnly=soleOverprintModeResources?solePageOverprintMode(tokens,r,p):null,modeOnlyClosure=modeOnly?await boundedGraphReceipt(document,r):null;
+  if(soleOverprintModeResources&&!modeOnlyClosure)return null;
   if(preservedRasterResources&&!preserved)return null;
   for(const [i,t] of tokens.entries()){
    if(t.word==='Tf'){
@@ -292,7 +318,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     const raw=tokens[i-1];if(raw?.kind!=='name')return null;
     const table=r.lookup(N(t.word==='Do'?'XObject':'ExtGState')),key=N(raw.word.slice(1));
     if(!(table instanceof PDFDict)||!(table.get(key) instanceof PDFRef))return null;
-    const ordinary=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key));
+    const ordinary=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key))??(modeOnly?.name===raw.word?modeOnly.facts:null);
     const facts=ordinary??(exactTel&&(t.word==='Do'?['/Im0','/Im1','/Im2'].includes(raw.word):['/GS0','/GS1'].includes(raw.word))?
       Object.freeze({exactTelResourceClosure:telResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'masked-CMYK-image':'nonneutral-ExtGState'}):null)??
       (exactFo13?Object.freeze({exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'source-bound-image':'nonneutral-ExtGState'}):null)??
@@ -301,7 +327,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     (t.word==='Do'?images:extStates)[raw.word]=facts;
    }
   }
-  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{}),...(preserved?{preservedRasterResourceClosure:preserved.digest}:{})};
+  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{}),...(preserved?{preservedRasterResourceClosure:preserved.digest}:{}),...(modeOnlyClosure?{soleOverprintModeResourceClosure:modeOnlyClosure}: {})};
   if(!ordered)return result;
   result.streams=Object.freeze(streams);
   result.ownerOf=(offset,length)=>{
