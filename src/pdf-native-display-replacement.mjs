@@ -945,11 +945,65 @@ export async function prepareAtomicPrimaryNativeCandidate({source,sourceSha,requ
  }catch{return null;}
 }
 
+// Host-only diagnostic: quantify the exact same delta predicate without
+// retaining bytes, source text or any pixel coordinate. It cannot grant paint.
+export function atomicPrimaryDeltaEvidence(a,b,scopes){
+ try{
+  if(!a||!b||!Number.isSafeInteger(a.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w*a.h>2_000_000||a.w!==b.w||a.h!==b.h||a.pixels.length!==a.w*a.h*4||b.pixels.length!==a.pixels.length||!Array.isArray(scopes)||scopes.length<2||scopes.length>12)return {state:'shape',outside:0,shared:0,owned:[]};
+  const regions=scopes.map(([l,bt,r,t])=>range([[l,bt],[l,t],[r,bt],[r,t]].map(q=>a.point(...q)))).map(q=>q.map((v,i)=>i<2?Math.floor(v):Math.ceil(v)));
+  if(regions.some(q=>q[0]<0||q[1]<0||q[2]>a.w||q[3]>a.h||q[0]>=q[2]||q[1]>=q[3]||!q.every(Number.isSafeInteger)))return {state:'shape',outside:0,shared:0,owned:[]};
+  const owned=regions.map(()=>0);let outside=0,shared=0;
+  for(let k=0;k<a.pixels.length;k+=4){
+   if(a.pixels[k]===b.pixels[k]&&a.pixels[k+1]===b.pixels[k+1]&&a.pixels[k+2]===b.pixels[k+2]&&a.pixels[k+3]===b.pixels[k+3])continue;
+   const x=k/4%a.w,y=Math.floor(k/4/a.w),owner=regions.flatMap(([L,T,R,B],i)=>x>=L&&x<R&&y>=T&&y<B?[i]:[]);
+   if(owner.length===1)owned[owner[0]]++;else if(owner.length===0)outside++;else shared++;
+  }
+  return {state:outside?'foreign':shared?'shared':owned.some(n=>n<20)?'ink-count':'pass',outside,shared,owned};
+ }catch{return {state:'shape',outside:0,shared:0,owned:[]};}
+}
+// Ordinary renderer independently proves actual white-source removal and
+// new dark ink. Controlled outline proof does not excuse a foreign pixel
+// or color change on the user's normal canvas.
+function atomicDefaultVisibleInk(a,b,scopes){
+ try{
+  for(const [l,bt,r,t] of scopes){
+   const [L,T,R,B]=range([[l,bt],[l,t],[r,bt],[r,t]].map(q=>a.point(...q))).map((v,i)=>i<2?Math.floor(v):Math.ceil(v));
+   if(![L,T,R,B].every(Number.isSafeInteger)||L<0||T<0||R>a.w||B>a.h||L>=R||T>=B)return false;
+   let removed=0,added=0;
+   for(let y=T;y<B;y++)for(let x=L;x<R;x++){
+    const k=(y*a.w+x)*4,p=a.pixels,q=b.pixels;if([0,1,2,3].every(j=>p[k+j]===q[k+j]))continue;
+    const hiA=Math.max(p[k],p[k+1],p[k+2]),loA=Math.min(p[k],p[k+1],p[k+2]),hiB=Math.max(q[k],q[k+1],q[k+2]),loB=Math.min(q[k],q[k+1],q[k+2]);
+    if(p[k+3]!==255||q[k+3]!==255||hiA-loA>2||hiB-loB>2)return false;
+    if(hiA<128&&loB>=244)removed++;
+    if(loA>=244&&hiB<128)added++;
+   }
+   if(removed<8||added<8)return false;
+  }
+  return true;
+ }catch{return false;}
+}
+// Exact existing full controlled omission proof AND full actual ordinary
+// renderer original→candidate exterior/ink. Ordinary clean is an additional
+// diagnostic, never a substitute for either physical witness.
+export function proveAtomicPrimaryHostRenderScale({outlineOriginal:a,outlineClean:b,outlineCandidate:c,defaultOriginal:d,defaultCandidate:e,scopes}={}){
+ try{
+  if(!delta(a,b,scopes))return 'omission';
+  if(!delta(b,c,scopes))return 'foreground';
+  if(!delta(a,c,scopes))return 'final';
+  if(scopes.some(q=>!preservedRasterHeadingPixels(a,b,c,q)))return 'protected';
+  if(!delta(d,e,scopes))return 'default-final';
+  if(!atomicDefaultVisibleInk(d,e,scopes))return 'default-ink';
+  return 'pass';
+ }catch{return 'shape';}
+}
+// Only the private atomic source-proof opens use glyph outline rendering;
+// the ordinary display renderer and its actual candidate check stay default.
+export const atomicPrimaryOutlineOpen=open=>(data,extra={})=>open(data,{...extra,disableFontFace:true});
 // Host independently rebuilds the source/style/omission proof from original
 // bytes and validates the actual transferred candidate, not merely a claimed
 // worker count. Nothing is published here; the host must still run direct
 // canvas and final Save protection against this exact candidate.
-export async function verifyAtomicPrimaryNativeHostCandidate({source,sourceSha,request,candidate,receipt,open,OPS,createCanvas,signal,current,onStage}={}){
+export async function verifyAtomicPrimaryNativeHostCandidate({source,sourceSha,request,candidate,receipt,open,OPS,createCanvas,signal,current,onStage,onRasterEvidence}={}){
  let plan,last='host-admission';
  const live=()=>!signal?.aborted&&current?.()===true&&(!plan||atomicPrimaryNativeSourceCurrent(plan));
  const stage=s=>{last=s;try{onStage?.(s);}catch{}};
@@ -980,20 +1034,38 @@ export async function verifyAtomicPrimaryNativeHostCandidate({source,sourceSha,r
   if(!live()||!await sameAtomicPrimaryResourceSubset(raw,next,request.pageNumber,lines,true)||!live())return hold('host-resource-projection-held');
   stage('host-nonselected-pages');if(!await sameAtomicPrimaryNonselectedPages(raw,next,request.pageNumber)||!live())return hold('host-nonselected-pages-held');
   stage('host-raw-carrier');if(!await verifyMixedCarrierOccurrenceReadback(candidate,request.pageNumber,lines)||!live())return hold('host-raw-carrier-held');
-  stage('host-original-render');const before=await readPage(open,source,request.pageNumber,createCanvas,signal);if(!live()||!before)return hold('host-original-render-held');
-  stage('host-clean-render');const clean=await readPage(open,plan.omitted.bytes,request.pageNumber,createCanvas,signal);if(!live()||!clean)return hold('host-clean-render-held');
-  stage('host-candidate-render');const final=await readPage(open,candidate,request.pageNumber,createCanvas,signal,true);
-  if(!live()||!final)return hold('host-candidate-render-held');
-  if([before,clean,final].some(r=>r.rotation!==0||r.pages!==before.pages||!same(r.view,request.view)))return hold('host-candidate-geometry-held');
-  stage('host-native-transcript');const additions=[];let cursor=0;for(const item of final.items){if(cursor<clean.items.length&&same(item,clean.items[cursor]))cursor++;else additions.push(item);}
+  // Keep the actual ordinary window renderer independent. Render the
+  // same original, omitted and actual candidate; preserve the omitted
+  // comparison as typed evidence even when the intermediate renderer
+  // disagrees. The actual ordinary candidate still must be exact exterior.
+  stage('host-original-render');const ordinaryOriginal=await readPage(open,source,request.pageNumber,createCanvas,signal);if(!live()||!ordinaryOriginal)return hold('host-original-render-held');
+  stage('host-clean-render');const ordinaryClean=await readPage(open,plan.omitted.bytes,request.pageNumber,createCanvas,signal);if(!live()||!ordinaryClean)return hold('host-clean-render-held');
+  stage('host-candidate-render');const ordinaryCandidate=await readPage(open,candidate,request.pageNumber,createCanvas,signal);
+  if(!live()||!ordinaryCandidate)return hold('host-candidate-render-held');
+  if([ordinaryOriginal,ordinaryClean,ordinaryCandidate].some(r=>r.rotation!==0||r.pages!==ordinaryOriginal.pages||!same(r.view,request.view)))return hold('host-candidate-geometry-held');
+  const comparison=ordinaryOriginal.renders.map((r,i)=>({scale:[1,1.5][i],defaultOmission:atomicPrimaryDeltaEvidence(r,ordinaryClean.renders[i],receipt.scopes),defaultCandidate:atomicPrimaryDeltaEvidence(r,ordinaryCandidate.renders[i],receipt.scopes)}));
+  // No more ordinary omitted pixels are needed after the bounded counts;
+  // retain only its independent native transcript.
+  ordinaryClean.renders.length=0;
+  try{onRasterEvidence?.(comparison);}catch{}if(!live())return hold('host-final-custody-held');
+  // Independently render controlled source glyph outlines on this host;
+  // never borrow the private worker's pixels. Same exact original/omission
+  // bytes, same scopes, and unchanged original/clean/candidate checks.
+  const outline=atomicPrimaryOutlineOpen(open);
+  stage('host-outline-original-render');const before=await readPage(outline,source,request.pageNumber,createCanvas,signal);if(!live()||!before)return hold('host-outline-original-render-held');
+  stage('host-outline-clean-render');const clean=await readPage(outline,plan.omitted.bytes,request.pageNumber,createCanvas,signal);if(!live()||!clean)return hold('host-outline-clean-render-held');
+  stage('host-outline-candidate-render');const final=await readPage(outline,candidate,request.pageNumber,createCanvas,signal,true);
+  if(!live()||!final)return hold('host-outline-candidate-render-held');
+  if([before,clean,final].some(r=>r.rotation!==0||r.pages!==ordinaryOriginal.pages||!same(r.view,request.view)))return hold('host-candidate-geometry-held');
+  stage('host-native-transcript');
+  if(!same(before.items,ordinaryOriginal.items)||!same(clean.items,ordinaryClean.items)||!same(final.items,ordinaryCandidate.items))return hold('host-renderer-transcript-held');
+  const additions=[];let cursor=0;for(const item of final.items){if(cursor<clean.items.length&&same(item,clean.items[cursor]))cursor++;else additions.push(item);}
   if(cursor!==clean.items.length||additions.length!==lines.length)return hold('host-native-transcript-held');
   if(additions.some((item,i)=>!exactMixedCarrierReadback(item,lines[i])))return hold('host-native-carrier-held');
-  for(const [i,a] of before.renders.entries()){const b=clean.renders[i],c=final.renders[i],scale=i===0?'one':'one-five';
+  for(const [i,a] of before.renders.entries()){const scale=i===0?'one':'one-five';
    stage('host-pixels-'+scale);
-   if(!delta(a,b,receipt.scopes))return hold('host-omission-pixels-'+scale+'-held');
-   if(!delta(b,c,receipt.scopes))return hold('host-foreground-pixels-'+scale+'-held');
-   if(!delta(a,c,receipt.scopes))return hold('host-final-pixels-'+scale+'-held');
-   if(receipt.scopes.some(q=>!preservedRasterHeadingPixels(a,b,c,q)))return hold('host-protected-pixels-'+scale+'-held');
+   const proved=proveAtomicPrimaryHostRenderScale({outlineOriginal:a,outlineClean:clean.renders[i],outlineCandidate:final.renders[i],defaultOriginal:ordinaryOriginal.renders[i],defaultCandidate:ordinaryCandidate.renders[i],scopes:receipt.scopes});
+   if(proved!=='pass')return hold('host-'+proved+'-pixels-'+scale+'-held');
   }
   if(!live()||await hash(candidate)!==receipt.finalSha||!live())return hold('host-final-custody-held');
   stage('host-proved');return live();

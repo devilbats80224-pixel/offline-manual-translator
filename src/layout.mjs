@@ -794,7 +794,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(!initialCurrent()||!atomicStart.current())return null;
             if(receipt&&isNativeWorkerReceipt(receipt)&&receipt.sourceSha===sourceSha&&receipt.atomicPrimary?.group===atomicStart.request.atomicPrimary.group&&receipt.atomicPrimary?.revision===atomicStart.request.atomicPrimary.revision){
               const bytes=receipt.read(),live=()=>initialCurrent()&&atomicStart.current();
-              const verified=await verifyAtomicPrimaryNativeHostCandidate({source:current.slice(),sourceSha,request:atomicStart.bound.request,candidate:bytes,receipt,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},signal,current:live,onStage:stage=>{if(pageTrace)pageTrace.atomicHostStage=stage;}});
+              const verified=await verifyAtomicPrimaryNativeHostCandidate({source:current.slice(),sourceSha,request:atomicStart.bound.request,candidate:bytes,receipt,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},signal,current:live,onStage:stage=>{if(pageTrace)pageTrace.atomicHostStage=stage;},onRasterEvidence:evidence=>{if(pageTrace)pageTrace.atomicHostRaster=evidence;}});
               if(!live())return null;
               if(verified){
                 current=bytes;sourceSha=receipt.finalSha;let i=0;
@@ -3348,7 +3348,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
        return rejected;
       }
       if(atomicStart&&scopedDiagnostic){const p=scopedDiagnostic.displayTrace?.pages.find(v=>v.page===atomicStart.section.p),rows=review?.displayPages?.find(v=>v.page===atomicStart.section.p&&v.atomicPrimary)?.rows??[];
-        layout.push({kind:'native-atomic-primary-boundary',state:'diagnostic',page:atomicStart.section.p,stage:p?.stage??'not-dispatched',workerStage:p?.workerStage??'not-dispatched',hostStage:p?.atomicHostStage??'not-dispatched',members:new Set(rows.map(r=>r.unit)).size,scopes:rows.length,fallback:!!scopedDiagnostic.displayTrace?.fallback});}
+        layout.push({kind:'native-atomic-primary-boundary',state:'diagnostic',page:atomicStart.section.p,stage:p?.stage??'not-dispatched',workerStage:p?.workerStage??'not-dispatched',hostStage:p?.atomicHostStage??'not-dispatched',...(p?.atomicHostRaster?{rasterEvidence:p.atomicHostRaster}:{}),members:new Set(rows.map(r=>r.unit)).size,scopes:rows.length,fallback:!!scopedDiagnostic.displayTrace?.fallback});}
       if(scopedDiagnostic?.url){const u=scopedDiagnostic.url,verified=review?.displayPages?.find(p=>p.page===2)?.rows.filter(r=>r.kind==='trailing-url-prefix'||r.kind==='trailing-url-companion').length??0;layout.push({kind:'native-url-boundary',state:'diagnostic',...u,placed:verified,fallback:!!scopedDiagnostic.displayTrace?.fallback});}
       if(scopedDiagnostic)for(const f of fo13DiagnosticPages){
         const trace=scopedDiagnostic.displayTrace,p=trace?.pages.find(x=>x.page===f.page);

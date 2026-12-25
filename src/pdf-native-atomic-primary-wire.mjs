@@ -54,5 +54,25 @@ export function atomicPrimaryWireProof(p,edition,scopes,proofs,receipt){
 // metrics, resource names, source hashes or arbitrary exception strings.
 const hostStages=new Set(['host-admission','host-admission-held','host-source-plan','host-source-plan-held','host-source-scopes-held','host-carrier-plan','host-carrier-target-held','host-carrier-plan-held','host-carrier-style-held','host-font-fit','host-font-fit-held','host-font-line-held','host-font-placement-held','host-font-advances-held','host-resource-projection','host-resource-projection-held','host-nonselected-pages','host-nonselected-pages-held','host-raw-carrier','host-raw-carrier-held','host-original-render','host-original-render-held','host-clean-render','host-clean-render-held','host-candidate-render','host-candidate-render-held','host-candidate-geometry-held','host-native-transcript','host-native-transcript-held','host-native-carrier-held','host-pixels-one','host-pixels-one-five','host-final-custody-held','host-proved']);
 for(const scale of ['one','one-five'])for(const kind of ['omission','foreground','final','protected'])hostStages.add('host-'+kind+'-pixels-'+scale+'-held');
+for(const mode of ['original','clean','candidate']){hostStages.add('host-outline-'+mode+'-render');hostStages.add('host-outline-'+mode+'-render-held');}
+hostStages.add('host-renderer-transcript-held');
+for(const scale of ['one','one-five'])for(const kind of ['default-final','default-ink','shape'])hostStages.add('host-'+kind+'-pixels-'+scale+'-held');
 for(const s of [...hostStages])if(!s.endsWith('-held'))hostStages.add(s+'-exception');
 export const atomicPrimaryHostStage=value=>typeof value==='string'&&hostStages.has(value)?value:'unknown';
+
+// Closed diagnostic only: report counts, never pixel coordinates, colors,
+// glyphs, source bytes, arbitrary messages or any new authority.
+export function atomicPrimaryHostRasterEvidence(value){
+ try{
+  if(!dense(value,2))return null;
+  const out=[];for(const [i,r] of value.entries()){
+   if(!data(r,['scale','defaultOmission','defaultCandidate'])||r.scale!==[1,1.5][i])return null;
+   const safe={scale:r.scale};
+   for(const k of ['defaultOmission','defaultCandidate']){
+    const d=r[k];if(!data(d,['state','outside','shared','owned'])||!['shape','foreign','shared','ink-count','pass'].includes(d.state)||!int(d.outside,0,2_000_000)||!int(d.shared,0,2_000_000)||!dense(d.owned,d.state==='shape'?0:2,d.state==='shape'?0:12)||d.owned.some(n=>!int(n,0,2_000_000))||d.outside+d.shared+d.owned.reduce((a,b)=>a+b,0)>2_000_000)return null;
+    if(d.state==='shape'?(d.outside!==0||d.shared!==0):d.state!==(d.outside?'foreign':d.shared?'shared':d.owned.some(n=>n<20)?'ink-count':'pass'))return null;
+    safe[k]={state:d.state,outside:d.outside,shared:d.shared,owned:d.owned.slice()};
+   }out.push(safe);
+  }return out;
+ }catch{return null;}
+}

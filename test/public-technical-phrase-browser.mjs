@@ -1,4 +1,4 @@
-import {atomicPrimaryHostStage} from '../src/pdf-native-atomic-primary-wire.mjs';
+import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence} from '../src/pdf-native-atomic-primary-wire.mjs';
 import {prepareAtomicPrimaryNativeSource} from '../src/pdf-native-primary-group-source.mjs';
 import {readFo13PreviewFrames,independentFo13CleanPreviewProof,independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
 import {nativeRasterHeadingReproof} from '../src/native-raster-heading-reproof.mjs';
@@ -781,9 +781,13 @@ async function verifyAtomicPreview(ui){
  await ui.waitForFunction(()=>{const ds=document.getElementById('pdf-compare-stage')?.dataset;return ds?.page==='7'&&ds.ready==='true'&&ds.imagesReady==='true'&&ds.updating!=='true';},null,{timeout:60000});
  const dims=await ui.evaluate(()=>{const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after'),d=document.getElementById('pdf-compare-stage')?.dataset;return {width:a?.width,height:a?.height,afterWidth:b?.width,afterHeight:b?.height,mode:d?.renderPath,proof:d?.atomicPrimaryProof??null,diag:d?.atomicPrimaryStage??null};});
  if(!(dims.mode==='direct'&&dims.width===dims.afterWidth&&dims.height===dims.afterHeight&&dims.width===Math.ceil(viewport.width)&&dims.height===Math.ceil(viewport.height)&&dims.proof==='{"members":2,"scopes":3}')){
-  let diag=null;try{const d=JSON.parse(dims.diag??'null');if(d&&['stage','workerStage'].every(k=>typeof d[k]==='string'&&/^[a-z-]{1,42}$/u.test(d[k]))&&typeof d.fallback==='boolean')diag={stage:d.stage,workerStage:d.workerStage,hostStage:atomicPrimaryHostStage(d.hostStage),fallback:d.fallback};}catch{}
+  let diag=null;try{const d=JSON.parse(dims.diag??'null');if(d&&['stage','workerStage'].every(k=>typeof d[k]==='string'&&/^[a-z-]{1,42}$/u.test(d[k]))&&typeof d.fallback==='boolean')diag={stage:d.stage,workerStage:d.workerStage,hostStage:atomicPrimaryHostStage(d.hostStage),fallback:d.fallback,...(atomicPrimaryHostRasterEvidence(d.rasterEvidence)?{rasterEvidence:atomicPrimaryHostRasterEvidence(d.rasterEvidence)}:{})};}catch{}
   firstVisualFailure={case:'atomic-direct-preview-receipt',page:7,expected:3,actual:dims.proof==='{"members":2,"scopes":3}'?3:0,diag};throw Error('actual atomic authenticated direct preview receipt');
  }
+ let actualDiagnostic;try{actualDiagnostic=JSON.parse(dims.diag??'null');}catch{}
+ const rasterEvidence=atomicPrimaryHostRasterEvidence(actualDiagnostic?.rasterEvidence);
+ need(actualDiagnostic?.hostStage==='host-proved'&&rasterEvidence?.length===2&&rasterEvidence.every(r=>r.defaultCandidate.state==='pass'&&r.defaultCandidate.outside===0&&r.defaultCandidate.shared===0),'atomic independent actual ordinary renderer exterior evidence');
+ console.log(JSON.stringify({stage:'atomic-primary-dual-renderer',lane,hostStage:'host-proved',rasterEvidence}));
  const boxes=plan.omitted.binding.scopes.map(q=>exactPreviewPdfPixels(q,viewport,dims.width,dims.height));need(boxes.every(Boolean),'atomic exact scope viewport');
  const halos=atomicScopeHalos(boxes,dims.width,dims.height),pixels=await ui.evaluate(previewRasterChanges,{boxes:[...boxes,...halos],width:dims.width,height:dims.height,page:7,compactStart:3+halos.length});
  need(pixels?.length===3+halos.length&&pixels.slice(0,3).every(q=>q.changed>=20&&q.removed>=8&&q.added>=8)&&pixels.slice(3).every(q=>q.exactChanged===0),'atomic actual three-scope original-position preview and protected halo');atomicPreview=3;
