@@ -52,7 +52,10 @@ test('scoped host exception remains attributed before proof and replaces earlier
  for(const page of [4,5]){
    assert.deepEqual(run({displayTrace:{}},page),{page,stage:'host-composition-exception'});
    assert.deepEqual(run({displayTrace:{host:{page,stage:'direct-witness-proved'}}},page),{page,stage:'host-composition-exception'});
+   for(const stage of ['direct-witness-foreign-exterior','post-stamp-witness-held','protected-crop-held'])assert.deepEqual(run({displayTrace:{host:{page,stage}}},page),{page,stage});
+   assert.deepEqual(run({displayTrace:{host:{page,stage:'pixel-proof'}}},page),{page,stage:'host-composition-exception'});
  }
+ assert.deepEqual(run({displayTrace:{host:{page:4,stage:'direct-witness-foreign-exterior'}}},5),{page:5,stage:'host-composition-exception'});
  assert.deepEqual(run({displayTrace:{host:{page:2,stage:'generic-stamp-overlap'}}},null),{page:2,stage:'generic-stamp-overlap'});
  assert.match(layout,/fo13AttemptPage=fo13Attempt\?\.page\?\?null/u);
  assert.match(layout,/fo13AttemptPage=fo13Page\?s\.p:null/u);

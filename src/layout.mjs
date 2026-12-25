@@ -3038,8 +3038,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
        }
       }catch{
         if(scopedDiagnostic?.displayTrace){
-          if(fo13AttemptPage!==null)scopedDiagnostic.displayTrace.host={page:fo13AttemptPage,stage:'host-composition-exception'};
-          else scopedDiagnostic.displayTrace.host??={stage:'host-composition-exception'};
+          if(fo13AttemptPage!==null){
+            const previous=scopedDiagnostic.displayTrace.host;
+            const concrete=previous?.page===fo13AttemptPage&&['direct-witness-held','direct-witness-shape','direct-witness-geometry','direct-witness-foreign-exterior','direct-witness-row-ink','direct-witness-readback','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception'].includes(previous.stage);
+            if(!concrete)scopedDiagnostic.displayTrace.host={page:fo13AttemptPage,stage:'host-composition-exception'};
+          }else scopedDiagnostic.displayTrace.host??={stage:'host-composition-exception'};
         }
         if(scopedDiagnostic?.url)scopedDiagnostic.url.host??='host-composition-exception';
       }
