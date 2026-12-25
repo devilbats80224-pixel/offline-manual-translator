@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {screenReading,tryTargetRepair,pageCoverage,uploadCoverage,recordImageCoverage,imageCoverage,captureImageCoverageContext,captureOutputCoverageContext,outputCoverageCurrent,pageSourceContextCurrent,captureDocumentSourceContext,captureOcrSourceContext,ocrSourceContextCurrent} from '../src/upload-coverage.mjs';
+import {screenReading,tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,pageCoverage,uploadCoverage,recordImageCoverage,imageCoverage,captureImageCoverageContext,captureOutputCoverageContext,outputCoverageCurrent,pageSourceContextCurrent,captureDocumentSourceContext,captureOcrSourceContext,ocrSourceContextCurrent} from '../src/upload-coverage.mjs';
 test('unchanged screen distinguishes exact literal, prose, missing, partial and quality',()=>{
  assert.equal(screenReading('https://example.test','https://example.test').state,'exact-printed-literal');
  assert.equal(screenReading('40 nm','40 nm').state,'exact-printed-literal');
@@ -196,4 +196,71 @@ test('OCR held physical strip member identities are included in live source cust
  labels[0].graphicMemberIDs[1][0]=16;assert.equal(ocrSourceContextCurrent(t,labels),false);
  labels[0].graphicMemberIDs[1][0]=15;assert.ok(ocrSourceContextCurrent(t,labels));
  labels[0].sourceGroupedObservation=false;assert.equal(ocrSourceContextCurrent(t,labels),false);
+});
+
+test('actual core exact English echo is already explicitly failed and uses existing alternate once',async()=>{
+ const {renderText}=await import('../src/core.mjs');
+ const source='The panel is visible with the indicator.',target='面板可見。 '+source;
+ let calls=0,alternates=0;
+ const draft=await renderText(source,new Map(),async()=>{calls++;return target;},{maintenanceContext:true});
+ assert.deepEqual(screenReading(source,target,{maintenance:true}),{state:'quality-screen',issues:['english-clause-left']});
+ assert.equal(calls,1);assert.equal(draft.untranslated,true);assert.equal(draft.text,source);assert.equal(draft.issue,'english-clause-left');
+ const args={source,draft,maintenance:true,eligible:true,current:()=>true,alternate:async()=>{alternates++;return {text:'面板與指示器清楚可見。',issue:'native-sentence-draft'};},accept:()=>true};
+ const fixed=await tryTargetRepair(args);
+ assert.equal(alternates,1);assert.equal(fixed.text,'面板與指示器清楚可見。');assert.equal(fixed.verifiedProcedure,false);
+ const qualityOnly={text:target,review:true,caution:false};
+ assert.equal(await tryTargetRepair({...args,draft:qualityOnly}),qualityOnly);assert.equal(alternates,1,'screen-only observation is not a second provider request');
+});
+
+function boundFixture(source='The panel is visible with the indicator.'){
+ const mk=()=>({text:source,orig:source,boxes:[{x:1,y:2,w:3,h:4}]});
+ const doc={fileDigest:'a'.repeat(64),renderComparison(){},sections:[{p:1,units:[mk(),mk()]},{p:2,units:[mk()]}]};
+ let revision=['terms','correction-1'];const whole=captureDocumentSourceContext(doc);
+ const proof=(page=1,ordinal=0)=>({token:captureImageCoverageContext(doc,page,revision,whole),doc,page,ordinal,revision:()=>revision});
+ return {doc,whole,proof,setRevision:r=>revision=r};
+}
+test('memo stores only final screened exact occurrence after repair, rejects unresolved/quality/revision/foreign context and restore',()=>{
+ const source='The panel is visible with the indicator.',x=boundFixture(source),cache=new Map(),memo=sourceBoundDraftMemo(cache,'terms',x.whole);
+ const args={proof:x.proof(),source,maintenance:true,current:()=>true,accept:()=>true};
+ const clean={text:'面板與指示器清楚可見。',review:true,caution:false,verifiedProcedure:false,untranslated:false};
+ for(const draft of [{...clean,untranslated:true},{...clean,text:'面板可見。 '+source},{...clean,issue:'missing-condition'},{...clean,privateReviewedSlot:true},{...clean,caution:true},{...clean,verifiedProcedure:true},{...clean,verifiedProcedure:true,caution:true},{...clean,issue:'native-quality-repair-draft'},{...clean,issue:'native-sentence-draft'},{...clean,held:true},{...clean,provisional:true}]){
+  assert.equal(rememberSourceBoundDraft(memo,'row',draft,args),false);
+ }
+ assert.equal(rememberSourceBoundDraft(memo,'row',clean,args),true);
+ const copy=readSourceBoundDraft(memo,'row',args);assert.deepEqual(copy,clean);copy.text='changed';
+ assert.deepEqual(readSourceBoundDraft(memo,'row',args),clean);
+ // same source text, different physical occurrence/context cannot borrow even
+ // a deliberately identical caller key.
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:x.proof(2,0)}),null);
+ assert.equal(rememberSourceBoundDraft(memo,'row',clean,args),true);
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:x.proof(1,1)}),null);
+ assert.equal(rememberSourceBoundDraft(memo,'row',clean,args),true);
+ x.setRevision(['terms','correction-2']);
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:x.proof()}),null);
+ x.setRevision(['terms','correction-1']);
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:x.proof()}),null,'revoked entry does not resurrect on restored values');
+ assert.equal(rememberSourceBoundDraft(memo,'row',clean,{...args,proof:x.proof()}),true);
+ const restored=boundFixture(source),other=sourceBoundDraftMemo(cache,'terms',restored.whole);
+ assert.notEqual(other,memo);assert.equal(readSourceBoundDraft(other,'row',{...args,proof:restored.proof()}),null);
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:restored.proof()}),null);
+ assert.equal(sourceBoundDraftMemo(cache,'terms',{}),null);
+ assert.equal(rememberSourceBoundDraft(other,'forged',clean,{...args,proof:restored.proof()}),true);
+ other.set('forged',{...other.get('forged')});
+ assert.equal(readSourceBoundDraft(other,'forged',{...args,proof:restored.proof()}),null);
+});
+test('actual fresh app path reads exact source-bound memo and writes only after alternate and whole single-piece screen',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=app.indexOf('async function resolveDraft(u,lane)'),b=app.indexOf('return {units:s.units,revision,resolveDraft}',a),body=app.slice(a,b);
+ assert.match(body,/readSourceBoundDraft\(cache,cacheKey,memoArgs\)/);
+ assert.doesNotMatch(body,/cache\.set\(cacheKey,a\)/);
+ assert.doesNotMatch(body,/rememberSourceBoundDraft\(/);
+ const commit=app.slice(app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent'),app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',b));
+ assert.match(commit,/u.put\(a.text\);[\s\S]*?rememberSourceBoundDraft/);
+ assert.match(commit,/memoCommit&&a===draft&&u.tr===a.text/);
+ assert.match(body,/cacheableFresh=pieces.length===1&&!pieces.some/);
+ assert.match(body,/composeSemanticChunkDraft\(source,parts,pieces,\{maintenance,current:chunkCurrent\}\)/);
+ assert.match(body,/a.issue!=='whole-source-group-unproved'/);
+ assert.match(body,/fallbackCurrent=cachedDraft\?same:chunkCurrent&&!a.untranslated\?chunkCurrent:null/);
+ assert.ok(body.indexOf('const remembered=')<body.indexOf('readSourceBoundDraft'));
+ assert.match(body,/current:\(\)=>same\(\)&&!reviewedMemoryOverride\(j,u\)/);
 });

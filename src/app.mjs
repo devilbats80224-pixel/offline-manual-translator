@@ -14,7 +14,7 @@ import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
 import {bulkImageClaimsAt,graphicSourceUnknownAt,protectUnverifiedBulkImageLabels,recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection} from './public-technical-image-bulk.mjs';
 import {renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextualRows,hasContextualStoredRows,authorizeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
-import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading,cassetteRelation} from './approved-domain-relations.mjs';
+import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
@@ -71,7 +71,8 @@ import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} fro
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
-import {tryTargetRepair,uploadCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
+import {composeSemanticChunkDraft} from './source-semantic-group.mjs';
+import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,uploadCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
 import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
 import {pdfjs} from './read.mjs';
@@ -2454,7 +2455,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const [glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber]=revision;
         const catalog=j.docConsumables,terms=termsFor(j,glossary);
         const cacheStamp=JSON.stringify([scopedLexicalRevision,glossary,catalogKey,reviewedKey]);
-        let cache=localCache.get(cacheStamp);if(!cache){cache=new Map();localCache.set(cacheStamp,cache);}
+        const cache=sourceBoundDraftMemo(localCache,cacheStamp,alternateDocumentContext);
+        const draftRevisionKey=JSON.stringify(automaticRevision);
         const pageSources=s.units.map(u=>u.text),renderContext=maintenanceRenderingContext(j.doc,index,chamber,documentMaintenance,j.cassetteFeedContext,j.automaticScope);
         const maintenance=renderContext.maintenanceContext;
         const reviewedMemory=await revalidateReviewedPdfPage({edition:coverageDoc.fileDigest,page:s.p,units:s.units,terms,profile:j.profile,context:renderContext,overridden:u=>reviewedMemoryOverride(j,u)||Boolean(sourceConflictFor(u.text,j.docConsumables,terms)),sourceCurrent:reviewedMemorySource(j,s,terms,()=>!signal.aborted),
@@ -2548,7 +2550,11 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,renderContext);
           if(foreignHome)return {u,a:foreignHome,remembered:null,builtinText:null,autoHit:null};
-          const cacheKey=JSON.stringify([scope,chamber,maintenance,j.cassetteFeedContext,scopedLexicalRevision,/\bcassettes?\b/iu.test(u.text)?cassetteRelation(u.text,renderContext.nativePageLines):null,u.text]);
+          const source=u.text,ordinal=s.units.indexOf(u);
+          const same=()=>!signal.aborted&&!cancelled&&running===j&&j.doc===coverageDoc&&s.units[ordinal]===u&&u.text===source&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j));
+          const memoContext={token:alternatePageContext,doc:coverageDoc,page:s.p,ordinal,revision:()=>coverageRevision(j)};
+          const cacheKey=JSON.stringify([s.p,ordinal,scope,chamber,maintenance,draftRevisionKey,source]);
+          const memoArgs={proof:memoContext,source,maintenance,current:()=>same()&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(u.text,j.docConsumables,terms),accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)};
           const learned=conflict?null:canonicalMiraWipeReading(u.text,findScopedCorrection(correctionSnapshot,scope,u.text));
           const abrasiveBath=conflict?null:resolveVerifiedAbrasiveBathDraft(u.text,renderContext);
           const remembered=acceptsApprovedEtchText(u.text,learned)&&acceptsApprovedBrandText(u.text,learned)?learned:null;
@@ -2588,9 +2594,11 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(!abrasiveBath&&!nativeObjective&&remembered===null&&!lexicalLabel&&builtinText===null&&autoHit===null&&!controlledDraft&&!panelLabel){
            const batch=batchDraft(u);if(batch)return batch;
           }
-          let a=abrasiveBath??nativeObjective??(remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:lexicalLabel?{text:lexicalLabel,review:false,caution:false}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:controlledDraft??(panelLabel?{text:panelLabel,review:false,caution:false}:cache.get(cacheKey)));
-          if(!a){const pieces=[];
-            for(const part of splitLong(u.text)){
+          let cachedDraft=null;
+          let a=abrasiveBath??nativeObjective??(remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:lexicalLabel?{text:lexicalLabel,review:false,caution:false}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:controlledDraft??(panelLabel?{text:panelLabel,review:false,caution:false}:(cachedDraft=readSourceBoundDraft(cache,cacheKey,memoArgs))));
+          const freshDraft=!a;let cacheableFresh=false,chunkCurrent=null;
+          if(freshDraft){const pieces=[],parts=splitLong(source);
+            for(const part of parts){
               if(cancelled)throw new DOMException('已暫停','AbortError');
               pieces.push(await renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason)),{...renderContext,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
@@ -2599,15 +2607,20 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
                 return skip;
                }}));
             }
-            a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution),verifiedProcedure:pieces.length===1&&pieces[0].verifiedProcedure===true};
-            const rejected=pieces.find(x=>x.untranslated);
-            if(rejected){a.untranslated=true;a.issue=rejected.issue;}
-            if(cache.size<15000&&!pieces.some(x=>x.relations?.length))cache.set(cacheKey,a);
+            if(parts.length===1){
+              a={text:pieces[0].text,review:pieces[0].review,caution:pieces[0].caution,verifiedProcedure:pieces[0].verifiedProcedure===true};
+              if(pieces[0].untranslated){a.untranslated=true;a.issue=pieces[0].issue;}
+            }else {
+              chunkCurrent=()=>j.doc.renderComparison?same():!signal.aborted&&!cancelled&&running===j&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&s.units[ordinal]===u&&u.text===source&&revision.every((x,k)=>x===pageRevision()[k]);
+              a=composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
+            }
+            // Multi-piece composition needs its own whole-source receipt;
+            // never borrow it as an ordinary single-row memo.
+            cacheableFresh=pieces.length===1&&!pieces.some(x=>x.relations?.length);
           }
-          let fallbackCurrent=null;
-          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated){
-            const source=u.text,document=coverageDoc,ordinal=s.units.indexOf(u),prior=a;
-            const same=()=>!signal.aborted&&j.doc===document&&s.units[ordinal]===u&&u.text===source&&pageSourceContextCurrent(alternatePageContext,document,s.p,coverageRevision(j));
+          let fallbackCurrent=cachedDraft?same:chunkCurrent&&!a.untranslated?chunkCurrent:null;
+          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'){
+            const document=coverageDoc,prior=a;
             a=await tryTargetRepair({source,draft:a,maintenance,eligible:remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel,current:same,
              alternate:async failed=>{
               const native=await nativeFallback.translate(source,failed,signal,requestMeta('body',renderContext,u,'native-alternate'));
@@ -2617,7 +2630,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
              },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
             if(a!==prior)fallbackCurrent=same;
           }
-          return {u,a,remembered,builtinText,autoHit,fallbackCurrent,automaticCurrent:automaticReading?.current};
+          const memoCommit=freshDraft&&cacheableFresh?{cache,cacheKey,memoArgs}:null;
+          return {u,a,remembered,builtinText,autoHit,fallbackCurrent,memoCommit,automaticCurrent:automaticReading?.current};
         }
         return {units:s.units,revision,resolveDraft};
       }
@@ -2780,7 +2794,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         // No asynchronous yields until an affected phrase page's complete
         // set of source-bound groups has been applied. Ordinary pages retain
         // the existing per-three-row progressive pacing.
-        for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent,reviewedPairReceipt} of drafts){
+        for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent,reviewedPairReceipt,memoCommit} of drafts){
           if(reviewedPairReceipt&&!reviewedPairReceipt.current())throw Error('已核對句庫來源已變動，請重新處理此頁。');
           if(fallbackCurrent&&!fallbackCurrent())throw Error('備援譯文來源或詞庫已變動，請重新處理此頁。');
           clearReviewedContextualNative(u);
@@ -2811,6 +2825,10 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           else if(a.caution&&!(j.doc.renderComparison&&(a.verifiedProcedure||publicTechnicalValid||isReviewedCorrection(corrections,memoryScopeFor(j),u.text,a.text)))){j.protected=(j.protected??0)+1;keptOriginal++;}
           else {
            u.put(a.text);
+           // A memo represents only the exact committed, ordinary reading;
+           // provisional or protected placement routes never reach this branch.
+           if(memoCommit&&a===draft&&u.tr===a.text&&memoCommit.memoArgs.current())
+            rememberSourceBoundDraft(memoCommit.cache,memoCommit.cacheKey,a,memoCommit.memoArgs);
            if(a.privateReviewedSlot)markReviewedContextualNative(u,a.text);
            if(a.verifiedProcedure===true&&!a.pageBoundRecovery&&!a.review&&!a.issue&&remembered===null&&builtinText===null&&autoHit===null&&
              j.automaticScope&&memoryOption.checkbox.checked)

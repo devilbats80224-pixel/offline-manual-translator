@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {PDFDocument,PDFDict,PDFName,StandardFonts} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
+import {openAdvanced} from './open-advanced.mjs';
 const profile=process.argv[2]??'desktop';
 const sentence='The layer is 30 nm thick on part AB-995.';
 const expected='零件 AB-995 上的薄膜厚度為 30 nm。';
@@ -12,6 +13,12 @@ const unknown='The credential check rejected sample F-49.';
 const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),page=doc.addPage([700,300]);
 page.drawText(sentence,{font,size:13,x:40,y:240});page.drawText(unknown,{font,size:13,x:40,y:175});
 const original=Buffer.from(await doc.save());
+// A distinct edition with the same selected source row and a different
+// adjacent source. Only synthetic source bytes are used by this CI fixture.
+const driftDoc=await PDFDocument.create(),driftFont=await driftDoc.embedFont(StandardFonts.Helvetica),driftPage=driftDoc.addPage([700,300]);
+driftPage.drawText(sentence,{font:driftFont,size:13,x:40,y:240});
+driftPage.drawText('The credential check rejected sample G-51.',{font:driftFont,size:13,x:40,y:175});
+const driftBytes=Buffer.from(await driftDoc.save());
 const server=createServer((q,r)=>{
  if(q.method!=='GET'||q.url!=='/')return r.writeHead(404).end();
  r.writeHead(200,{'content-type':'text/html;charset=utf-8'});
@@ -76,7 +83,33 @@ try{
   assert.equal(overlays,mode==='valid'?1:0,mode);
   assert.equal(calls,0,'private document never attempts a public lookup');
   assert.equal(await p.evaluate(()=>window.nativePrepares),['valid','reversed'].includes(mode)?1:0);
-  if(mode==='valid')await expect(p.locator('#results')).toContainText(expected);
+  if(mode==='valid'){
+   await expect(p.locator('#results')).toContainText(expected);
+   const snapshotEvent=p.waitForEvent('download',{timeout:25000});
+   await (await openAdvanced(p,'workspace-save')).click();
+   const snapshot=await readFile(await (await snapshotEvent).path());
+   const priorCalls=await p.evaluate(()=>window.nativeCalls);
+   await p.locator('.remove').click();
+   await p.locator('#file').setInputFiles({name:'generated-PRIVATE.pdf',mimeType:'application/pdf',buffer:driftBytes});
+   await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 1 / 1'||document.querySelector('#status').dataset.bad==='true',null,{timeout:65000});
+   assert.equal(await p.locator('#count').textContent(),'正文 1 / 1');
+   await expect(p.locator('#results')).toContainText(expected);
+   assert.ok(await p.evaluate(()=>window.nativeCalls)>priorCalls,'changed source edition must acquire its own draft');
+   const beforeRestore=await p.evaluate(()=>window.nativeCalls);
+   await p.locator('.remove').click();
+   await p.locator('#workspace-open').setInputFiles({name:'generated.paperflow',mimeType:'application/octet-stream',buffer:snapshot});
+   await expect(p.locator('#status')).toContainText('已讀回本機快照');
+   await expect(p.locator('#results')).toContainText(expected);
+   assert.equal(await p.evaluate(()=>window.nativeCalls),beforeRestore,'exact snapshot restoration does not infer a new reading');
+   await p.locator('#pdf-compare-stage[data-ready="true"]').waitFor({timeout:20000});
+   const restoredPixels=await p.evaluate(()=>['pdf-compare-before','pdf-compare-after'].map(id=>document.getElementById(id).toDataURL()));
+   assert.notEqual(restoredPixels[0],restoredPixels[1]);
+   const restoredEvent=p.waitForEvent('download',{timeout:25000});await p.locator('#save').click();
+   const restoredPdf=await PDFDocument.load(await readFile(await (await restoredEvent).path()));
+   assert.equal(restoredPdf.getPageCount(),1);
+   assert.equal(restoredPdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0,1);
+   assert.equal(calls,0,'changed source and restore remain private');
+  }
   await ctx.close();
  }
  console.log('mock Chrome-native prepares only on click, private preview/export supported, no public egress');

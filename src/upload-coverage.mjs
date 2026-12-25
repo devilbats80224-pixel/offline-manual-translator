@@ -6,6 +6,7 @@ import {readPublicImageOcrObservations} from './public-image-ocr-observations.mj
 // Per-upload local reading/output screen. Never a semantic or visual approval.
 // Source occurrence IDs are scoped to the exact live document and row ordinal.
 import {translationIssues} from './translation-quality.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 import {printedLiteralPolicy,printedNumericTokens as numeric,printedNumericInvariant,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {checkedImageReview,noConfirmedImageText} from './image-review.mjs';
@@ -155,6 +156,59 @@ function pageContextCurrent(token,doc,page,revision,memo){
 }
 export function pageSourceContextCurrent(token,doc,page,revision){
  return pageContextCurrent(token,doc,page,revision);
+}
+// The memo is intentionally job-local, not durable translation memory.
+// The unforgeable whole source token is a WeakMap key; page occurrence
+// identity and exact revision are mandatory on every read/write.
+function boundDraftSourceCurrent(proof,source){
+ try{
+  const {token,doc,page,ordinal,revision}=proof??{};
+  return typeof doc?.renderComparison==='function'&&/^[a-f0-9]{64}$/u.test(doc.fileDigest)&&Number.isSafeInteger(ordinal)&&ordinal>=0&&
+    typeof revision==='function'&&doc.sections?.[page-1]?.units?.[ordinal]?.text===source&&
+    pageSourceContextCurrent(token,doc,page,revision());
+ }catch{return false;}
+}
+const memoScopes=new WeakMap(),memoEntries=new WeakSet();
+export function sourceBoundDraftMemo(cache,stamp,whole){
+ if(!(cache instanceof Map)||!documentContexts.has(whole)||typeof stamp!=='string')return null;
+ let jobs=cache.get(stamp);if(!jobs){jobs=new WeakMap();cache.set(stamp,jobs);}
+ let memo=jobs.get(whole);if(!memo){memo=new Map();jobs.set(whole,memo);memoScopes.set(memo,whole);}
+ return memo;
+}
+function copyScreenedDraft(draft,source,maintenance,accept){
+ try{
+  if(!draft||Object.getPrototypeOf(draft)!==Object.prototype||Reflect.ownKeys(draft).some(k=>!['text','review','caution','verifiedProcedure','untranslated','issue'].includes(k)||
+   !Object.hasOwn(Object.getOwnPropertyDescriptor(draft,k)??{},'value'))||
+   draft.untranslated||typeof draft.text!=='string'||draft.text===source||![true,false].includes(draft.review)||draft.caution!==false||
+   draft.verifiedProcedure!==false||draft.issue!==undefined||
+   screenReading(source,draft.text,{maintenance}).state!=='reading-screen-clear'||!accept(draft.text)||!admitsDomainSentence(source,draft.text))return null;
+  return Object.freeze({...draft});
+ }catch{return null;}
+}
+// Callers supply the current native occurrence and revision key. These
+// ephemeral copies retain their ordinary review/caution status; never
+// confer a reviewed relationship, approved memory or placement receipt.
+function memoProof(memo,proof,source){
+ if(!boundDraftSourceCurrent(proof,source))return null;
+ const entry=sourceContexts.get(proof.token);
+ if(!entry||memoScopes.get(memo)!==entry.whole)return null;
+ return {whole:entry.whole,page:entry.page,ordinal:proof.ordinal,unit:entry.native.units[proof.ordinal],source,revision:entry.revision.slice()};
+}
+export function readSourceBoundDraft(memo,key,{proof,source,maintenance,current,accept}){
+ if(!(memo instanceof Map)||!memo.has(key))return null;
+ const stored=memo.get(key),live=current()?memoProof(memo,proof,source):null;
+ if(!live||!stored||!memoEntries.has(stored)||stored.whole!==live.whole||stored.page!==live.page||stored.ordinal!==live.ordinal||
+    stored.unit!==live.unit||stored.source!==live.source||!exactly(stored.revision,live.revision)){memo.delete(key);return null;}
+ const draft=copyScreenedDraft(stored.draft,source,maintenance,accept);
+ if(!draft){memo.delete(key);return null;}
+ return {...draft};
+}
+export function rememberSourceBoundDraft(memo,key,draft,{proof,source,maintenance,current,accept}){
+ if(!(memo instanceof Map)||memo.size>=15000)return false;
+ const screened=copyScreenedDraft(draft,source,maintenance,accept);
+ if(!screened||!current())return false;
+ const live=memoProof(memo,proof,source);if(!live)return false;
+ const entry=Object.freeze({...live,revision:Object.freeze(live.revision),draft:screened});memoEntries.add(entry);memo.set(key,entry);return true;
 }
 // The suffix consists exclusively of current typed UI diagnostics, never OCR
 // source rows. Recompute exact suffix including its count; fail closed on any
