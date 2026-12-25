@@ -11,7 +11,13 @@ import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {prepareMixedTrailingUrlNativeReplacement} from '../src/pdf-native-display-replacement.mjs';
+import {nativeDisplayFrame,uprightTrailingUrlSourcePlan} from '../src/native-artwork-source.mjs';
+import {fenceDisplayScope} from '../src/display-neighbor-fence.mjs';
+import {exactPublicTrailingUrlReplyGeometry} from '../src/pdf-native-worker-boundary.mjs';
+import {publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
 import {trailingUrlFixtureContract as contract} from './native-trailing-url-source-fixture.mjs';
+const range=points=>[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))];
+const nativeBounds=i=>{const [a,b,c,d,x,y]=i.transform,n=Math.hypot(a,b),v=Math.hypot(c,d),w=i.width,h=i.height;return range([[0,-h*.22],[w,-h*.22],[0,h*.88],[w,h*.88]].map(([u,t])=>[x+a*u/n+c*t/v,y+b*u/n+d*t/v]));};
 const H=x=>createHash('sha256').update(x).digest('hex');
 const ordinarySourceSHA='4f47bbe8198b05880409b72ee6a9b26592d1b2380f286b2008b1622389a2587c';
 const ordinaryTargetSHA='1669f70de9a61a7ab136d86e381c818490a37670eefcdcf4a98257ecb32cd82a';
@@ -25,7 +31,7 @@ const holds=[];
 for(const id of contract.ids){
  const m=registry.find(x=>x.id===id),file=path.join(fixtures,id+'.pdf');assert.equal(await realpath(file),file);
  const st=await lstat(file),source=new Uint8Array(await readFile(file));assert.ok(st.isFile()&&!st.isSymbolicLink());assert.equal(H(source),m.sha256);assert.equal(source.length,m.bytes);
- let targets;const task=open(source.slice());
+ let targets,wire;const task=open(source.slice());
  try{
   const doc=await task.promise,page=await doc.getPage(2),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:2,OPS});assert.equal(doc.numPages,m.pages);
   const prefix=section.units.filter(u=>H(u.text)===contract.sourceSHA),ordinary=section.units.filter(u=>H(u.text)===ordinarySourceSHA);
@@ -39,6 +45,20 @@ for(const id of contract.ids){
    assert.equal(H(r.text),targetSHA);assert.ok(!r.issue&&!r.review&&!r.untranslated);
    const {x,y,w,h}=u.boxes[0];targets.push({kind,rowIndex:section.units.indexOf(u),original:u.text,target:r.text,box:{x,y,w,h}});
   }
+  wire={pageNumber:2,displayRotation:0,view:Array.from(page.view),trailingUrl:{edition:m.sha256,layoutSHA:H(JSON.stringify(targets)),revision:1},rows:publicTrailingUrlRows(m.sha256).map((r,i)=>({...r,original:targets[i].original,localized:targets[i].target,current:targets[i].target,boxes:[targets[i].box]}))};
+  const list=await page.getOperatorList(),vp=page.getViewport({scale:2}),sourceProof=[];
+  for(const [i,t] of targets.entries()){
+   const item=raw.items.find(r=>r.str===t.original);assert.ok(item);let scope,protectedScope;
+   if(t.kind==='trailing-url-prefix'){
+    const a=uprightTrailingUrlSourcePlan({source:t.original,target:t.target,items:raw.items,list,ops:OPS,rotation:page.rotate,annotations:await page.getAnnotations({intent:'any'})});assert.ok(a);
+    scope=[a.prefixX,a.baseline-item.height*.22,a.prefixEnd,a.baseline+item.height*.88];protectedScope=[scope[0],scope[1],a.urlEnd,scope[3]];
+   }else{
+    const a=nativeDisplayFrame({source:t.original,target:t.target,box:t.box,items:raw.items,list,ops:OPS,viewport:vp,rotation:0});assert.ok(a);const [L,T,R,B]=a.frame.rect;
+    scope=fenceDisplayScope(range([[L-2,T-2],[L-2,B+2],[R+2,T-2],[R+2,B+2]].map(q=>vp.convertToPdfPoint(...q))),nativeBounds(item),raw.items.filter(r=>r!==item&&typeof r.str==='string'&&r.str.trim()).map(nativeBounds));assert.ok(scope);
+   }
+   sourceProof.push({...publicTrailingUrlRows(m.sha256)[i],scope,...(protectedScope?{protectedScope}:{})});
+  }
+  assert.equal(exactPublicTrailingUrlReplyGeometry(wire,sourceProof,sourceProof.map(r=>r.scope)),true,'current original mixed frame passes host geometry');
   sourcePairs++;
  }finally{await task.destroy();}
  if(id===contract.ids[0]){
@@ -70,6 +90,7 @@ for(const id of contract.ids){
  const b=candidate.binding;assert.equal(H(candidate.bytes),b.sha);assert.equal(b.sourceSha,m.sha256);assert.equal(b.pageNumber,2);
  assert.equal(b.transactionCount,1);assert.equal(b.carrierCount,2);assert.equal(b.hostAdmitted,false);assert.equal(b.paintAuthority,false);assert.equal(b.sourceOnly,true);
  assert.equal(b.rows.length,2);assert.deepEqual(b.rows.map(r=>r.kind),['trailing-url-prefix','display']);assert.ok(b.rows[0].protectedScope[2]>b.scopes[0][2]);
+ assert.equal(exactPublicTrailingUrlReplyGeometry(wire,b.rows.map(r=>({kind:r.kind,rowIndex:r.rowIndex,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,scope:r.scope,...(r.protectedScope?{protectedScope:r.protectedScope}:{})})),b.scopes),true,'actual physical worker scopes must pass independent host geometry');
  assert.deepEqual(b.proofs.map(x=>x.scale),[1,1.5]);assert.ok(b.proofs.every(x=>['removed','written','finalDelta'].every(k=>x[k].length===2&&x[k].every(n=>n>=20))));
  assert.equal(stages.at(-1),'mixed-joint-pixels');proved++;
 }

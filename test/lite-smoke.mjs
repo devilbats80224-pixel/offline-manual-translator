@@ -1,3 +1,4 @@
+import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {openAdvanced} from './open-advanced.mjs';
 import {chromium} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
@@ -388,13 +389,13 @@ try{
 
  const linkPdf=await PDFDocument.create(),lp=linkPdf.addPage([650,220]);
  const lf=await linkPdf.embedFont(StandardFonts.Helvetica),lb=await linkPdf.embedFont(StandardFonts.HelveticaBold);
- const linkUrl='https://example.invalid/learn/',linkLead='Watch the instructional video at';
+ const linkUrl='https://example.invalid/learn/',linkDestination='https://example.invalid/actual-destination/',linkLead='Watch the instructional video at';
  lp.drawText('AMAT ENDURA PVD DEGAS CHAMBER PM PROCEDURE:',{x:20,y:180,font:lf,size:12});
  lp.drawText(linkLead,{x:20,y:100,font:lf,size:13});
  const urlX=25+lf.widthOfTextAtSize(linkLead,13);
  lp.drawText(linkUrl,{x:urlX,y:100,font:lb,size:13,color:rgb(0,.34,.65)});
  const rect=[urlX,97,urlX+lb.widthOfTextAtSize(linkUrl,13),113];
- const annot=linkPdf.context.register(linkPdf.context.obj({Type:'Annot',Subtype:'Link',Rect:rect,Border:[0,0,0],A:{S:'URI',URI:PDFString.of(linkUrl)}}));
+ const annot=linkPdf.context.register(linkPdf.context.obj({Type:'Annot',Subtype:'Link',Rect:rect,Border:[0,0,0],A:{S:'URI',URI:PDFString.of(linkDestination)}}));
  lp.node.set(PDFName.of('Annots'),linkPdf.context.obj([annot]));
  const linkSource=linkLead+' '+linkUrl,linkTranslation='觀看操作示範影片：'+linkUrl;
  const readManualCount=async()=>Number((await learning.locator('#memory-count').textContent()).match(/本機 (\d+) 筆可套用/u)?.[1]);
@@ -425,10 +426,16 @@ try{
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),linkSource),false,'The newly imported URL translation must not go to the model');
  const linkFile=learning.waitForEvent('download');
  await learning.locator('#save').click();
- const renderedLink=await PDFDocument.load(await fs.readFile(await (await linkFile).path()));
+ const linkOutput=await fs.readFile(await (await linkFile).path()),renderedLink=await PDFDocument.load(linkOutput);
+ const annotationTask=getDocument({data:new Uint8Array(linkOutput),disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ try{
+  const annotationDoc=await annotationTask.promise,annotationPage=await annotationDoc.getPage(1),ann=await annotationPage.getAnnotations({intent:'any'});
+  assert.equal(ann.length,1);assert.equal(ann[0].subtype,'Link');assert.equal(ann[0].url,linkDestination);
+  assert.notEqual(ann[0].url,linkUrl);assert.deepEqual(ann[0].rect,rect);
+ }finally{await annotationTask.destroy();}
  const poly=renderedLink.getPages()[0].node.Annots().lookup(0);
  assert.equal(poly.lookup(PDFName.of('Rect')).toString(),linkPdf.context.lookup(annot).lookup(PDFName.of('Rect')).toString());
- assert.equal(poly.lookup(PDFName.of('A')).lookup(PDFName.of('URI')).decodeText(),linkUrl);
+ assert.equal(poly.lookup(PDFName.of('A')).lookup(PDFName.of('URI')).decodeText(),linkDestination);
  const linkReport=learning.waitForEvent('download');
  await (await openAdvanced(learning,'layout-report')).click();
  const linkNotes=JSON.parse(await fs.readFile(await (await linkReport).path(),'utf8'));

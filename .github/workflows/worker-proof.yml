@@ -1,16 +1,21 @@
-# Supplementary source/worker evidence only. No PR/production admission.
-name: Supplemental exact URL and mixed worker proof
+# Supplementary exact host evidence only. Required PR matrix remains unchanged.
+name: Supplemental exact URL host proof
 on:
   push:
     branches: ['review/worker-proof-*']
 permissions:
   contents: read
 jobs:
-  isolated-worker-proof:
-    name: Source cohorts and standalone/mixed URL workers (not host Save)
+  isolated-host-proof:
+    name: Exact URL host ${{ matrix.mode }} shard ${{ matrix.shard }}
     if: github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/review/worker-proof-')
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [ordinary, sop]
+        shard: [0, 1, 2, 3]
     defaults:
       run:
         shell: bash
@@ -18,20 +23,21 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-          # Three exact ancestors: both proof attempts and reviewed base.
-          fetch-depth: 4
+          # Four exact ancestors: previous physical receipts and reviewed base.
+          fetch-depth: 5
       - name: Seal exact reviewed source graph
         id: seal
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0
-          test "$(git rev-parse HEAD^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda
-          test "$(git rev-parse HEAD^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
+          test "$(git rev-parse HEAD^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd
+          test "$(git rev-parse HEAD^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0
+          test "$(git rev-parse HEAD^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda
+          test "$(git rev-parse HEAD^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e
           test "$GITHUB_REF" = refs/heads/review/worker-proof-c81b9818
-          git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs)$' | sha256sum | grep -q '^0db32b4283ea759efab46b9fa6544db12dbcea63f55adfda701f8d9610cf803f '
-          test "$(sha256sum .github/workflows/verify.yml | cut -d' ' -f1)" = 78d1cab8ab9fb289215684261c9ee266acde532383795c13e0b01d5f892bd812
-          printf 'head=%s\ntree=%s\nreviewed-source-tree=a226864f1e09d17edb644f81d607ce5b015b2e2a\n' "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" >> "$GITHUB_STEP_SUMMARY"
+          git ls-tree -r --full-tree HEAD | grep -vE $'\t(\.github/workflows/worker-proof.yml|test/worker-proof-workflow.test.mjs|test/worker-proof-host-runner.mjs)$' | sha256sum | grep -q '^5578259633b359b497b9e59f2d54b9e90ed067b6e423e6b4bb137de2a81c78ad '
+          test "$(sha256sum .github/workflows/verify.yml | cut -d' ' -f1)" = f261f212653b60243039b67b32380739f68400e3669f3b39b0103d10239a42f8
+          printf 'head=%s\ntree=%s\nreviewed-source-tree=15ea24eea15c611ce53905996db4e2393f23eb63\n' "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v5
         with:
           repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
@@ -70,6 +76,7 @@ jobs:
           printf 'dist-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
           cat dist/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - name: Exact source cohorts (URL13, Yale9, Fo10 four)
+        if: matrix.mode == 'ordinary' && matrix.shard == 0
         id: source
         run: |
           set -euo pipefail
@@ -85,38 +92,20 @@ jobs:
           import {readFileSync} from 'node:fs';
           const rows=readFileSync(process.argv[2],'utf8').split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});
           const target=rows.filter(r=>r?.yaleGroupedReadings===9&&r?.fo10WholeReadings===4&&r?.reconstructedAffected===86&&r?.reconstructedMembers===60&&r?.model===0);
-          const url=rows.filter(r=>r?.trailingUrlSource?.sourceMatched===13&&r?.trailingUrlSource?.omissionProved===13&&r?.trailingUrlSource?.model===0);
+          const url=rows.filter(r=>r?.trailingUrlSource?.sourceMatched===13&&r?.trailingUrlSource?.omissionProved===13&&r?.trailingUrlSource?.hostIntent===13&&r?.trailingUrlSource?.hostNegatives===5&&r?.trailingUrlSource?.model===0);
           if(target.length!==1||url.length!==1)throw Error('missing typed source-cohort receipt');
           console.log(JSON.stringify({sourceCohorts:{url:13,yale:9,fo10:4,affected:86,members:60,model:0,paintAuthority:false}}));
           JS
           fi
           exit "$status"
-      - name: Exact thirteen trailing URL prefix-only worker candidates
-        id: worker
+      - name: Verify prior exact standalone physical evidence source files unchanged
+        if: matrix.mode == 'ordinary' && matrix.shard == 0
         run: |
           set -euo pipefail
-          log="$(mktemp "$RUNNER_TEMP/worker-proof.XXXXXX")"
-          trap 'rm -f "$log"' EXIT
-          set +e
-          node test/native-trailing-url-worker-fixture.mjs fixed-public-fixtures > "$log" 2>&1
-          status=$?
-          set -e
-          printf 'worker expectation=13/13; actual subprocess exit=%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
-          node --input-type=module - "$log" <<'JS'
-          import {readFileSync} from 'node:fs';
-          const rows=readFileSync(process.argv[2],'utf8').split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});
-          const proofs=rows.filter(r=>r?.trailingUrlWorker);
-          if(proofs.length!==1){console.log(JSON.stringify({workerReceipt:'missing',hostAdmitted:false,paintAuthority:false}));process.exitCode=1;}
-          else {
-           const p=proofs[0].trailingUrlWorker,ids=new Set(['tel-unity-drm','foamtec-35','foamtec-27','foamtec-34','foamtec-22','foamtec-33','foamtec-23','foamtec-32','tel-rie-pc','foamtec-26','foamtec-29','foamtec-20','foamtec-31']);
-           const stages=new Set(['admission','trailing-url-source','trailing-url-omission-raster','trailing-url-visible','trailing-url-carrier','trailing-url-reopen','trailing-url-pixel-proof']);
-           if(p.expected!==13||!Number.isInteger(p.proved)||p.proved<0||p.proved>13||p.model!==0||p.hostAdmitted!==false||p.paintAuthority!==false||!Array.isArray(p.holds)||p.holds.length!==13-p.proved||p.holds.some(h=>!ids.has(h.id)||!stages.has(h.stage))||new Set(p.holds.map(h=>h.id)).size!==p.holds.length)throw Error('invalid typed worker receipt');
-           console.log(JSON.stringify({workerReceipt:{expected:13,proved:p.proved,holds:p.holds.map(h=>({id:h.id,stage:h.stage})),model:0,hostAdmitted:false,paintAuthority:false}}));
-           if(p.proved!==13)process.exitCode=1;
-          }
-          JS
-          exit "$status"
+          git diff --quiet HEAD^ HEAD -- src/native-trailing-url-omission.mjs src/pdf-native-display-replacement.mjs src/native-artwork-source.mjs src/pdf-native-mixed-url-contract.mjs test/native-trailing-url-worker-fixture.mjs
+          printf 'Prior standalone actual proof: run51721233961, exact parent ce3f6e5; standalone13/13. Current host proof is separate.\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Exact twelve genuine mixed URL and ordinary native worker pairs
+        if: matrix.mode == 'ordinary' && matrix.shard == 0
         id: mixed
         run: |
           set -euo pipefail
@@ -141,6 +130,33 @@ jobs:
           }
           JS
           exit "$status"
+      - name: Prepare pinned Chromium and independent Poppler
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && steps.fixture.outcome == 'success' }}
+        id: browser
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium
+          command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+      - name: Actual ordinary saved synthetic Link destination, rectangle and count
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' && matrix.mode == 'ordinary' && matrix.shard == 0 }}
+        id: link
+        run: |
+          set -euo pipefail
+          log="$(mktemp "$RUNNER_TEMP/link-proof.XXXXXX")"
+          trap 'rm -f "$log"' EXIT
+          if node test/lite-smoke.mjs > "$log" 2>&1 && grep -Fxq 'LIGHT BUILD: no weights; disabled/unrecognized model fails closed without attempting download; no requests' "$log"; then
+            printf 'synthetic-link actual lite Save and independent reopen exit=0; metadata assertions passed; no requests\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'synthetic-link actual lite Save/reopen expected complete exit0; actual failed/unproved\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Actual packaged browser Preview, Save and independent native/Poppler reopen
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        id: host
+        env:
+          MODE: ${{ matrix.mode }}
+          SHARD: ${{ matrix.shard }}
+        run: node test/worker-proof-host-runner.mjs fixed-public-fixtures "$MODE" "$SHARD"
       - name: Exact first failed stage (no raw source logs)
         if: failure()
         env:
@@ -149,8 +165,10 @@ jobs:
           SETUP: ${{ steps.setup.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
           SOURCE: ${{ steps.source.outcome }}
-          WORKER: ${{ steps.worker.outcome }}
           MIXED: ${{ steps.mixed.outcome }}
+          BROWSER: ${{ steps.browser.outcome }}
+          LINK: ${{ steps.link.outcome }}
+          HOST: ${{ steps.host.outcome }}
         run: |
           set -euo pipefail
-          printf 'Supplement only: expected all stages success; seal=%s fixture=%s setup=%s package=%s source=%s worker=%s mixed=%s. First non-success is the earliest unproved stage. No host application or deployment claim.\n' "$SEAL" "$FIXTURE" "$SETUP" "$PACKAGE" "$SOURCE" "$WORKER" "$MIXED" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Supplement only: expected selected stages success; seal=%s fixture=%s setup=%s package=%s source=%s mixed=%s browser=%s link=%s host=%s. First unexpected non-success is the earliest unproved stage; skipped auxiliary steps belong to other shards. No deployment/owner claim.\n' "$SEAL" "$FIXTURE" "$SETUP" "$PACKAGE" "$SOURCE" "$MIXED" "$BROWSER" "$LINK" "$HOST" >> "$GITHUB_STEP_SUMMARY"
