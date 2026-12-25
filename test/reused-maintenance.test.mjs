@@ -32,7 +32,7 @@ test('translation starts from verified wording; does not boot the model until ne
  const importBlock=app.split('async function addFiles')[1].split('async function runBatch')[0];
  assert.doesNotMatch(importBlock,/await prepareEngine\(/);
  assert.match(app,/await renderText\(part,terms,\(x,reason\)=>translateDraft\(x,lane,requestMeta\('body',renderContext,u,reason\)\)/);
- assert.match(app,/if\(lane===0\)return translateOnDemand\(text,signal\)/);
+ assert.match(app,/if\(lane===0\)return translateOnDemand\(text,signal,provenance\)/);
  assert.match(app,/runOrderedInference\(input,\(\{index,u\},lane\)=>plans\[index\]\.resolveDraft\(u,lane\),\{parallel:canPair\(first\),signal\}\)/);
  assert.match(app,/verifiedPageDraft\(evidence,liveRevision/);
  assert.match(app,/保留英文，尚未校對/);
