@@ -161,6 +161,14 @@ export function publicFo13Diagnostic(value){
   const page=own(value,'page'),intent=own(value,'intent'),direct=own(value,'direct'),enabled=own(value,'enabled'),placed=own(value,'placed'),fallback=own(value,'fallback');
   if(![4,5].includes(page)||typeof intent!=='boolean'||typeof direct!=='boolean'||typeof enabled!=='boolean'||typeof fallback!=='boolean'||!Number.isSafeInteger(placed)||placed<0||placed>(page===4?1:2))return null;
   const pick=(k,set)=>set.has(own(value,k))?own(value,k):'other-held';
-  return {page,intent,direct,enabled,stage:pick('stage',fo13DiagnosticStages),gate:pick('gate',fo13DiagnosticGates),workerStage:isFo13PixelRefusalStage(own(value,'workerStage'))?own(value,'workerStage'):pick('workerStage',fo13DiagnosticWorkerStages),pageStage:pick('pageStage',fo13DiagnosticPageStages),host:pick('host',fo13DiagnosticHostStages),placed,fallback};
+  const out={page,intent,direct,enabled,stage:pick('stage',fo13DiagnosticStages),gate:pick('gate',fo13DiagnosticGates),workerStage:isFo13PixelRefusalStage(own(value,'workerStage'))?own(value,'workerStage'):pick('workerStage',fo13DiagnosticWorkerStages),pageStage:pick('pageStage',fo13DiagnosticPageStages),host:pick('host',fo13DiagnosticHostStages),placed,fallback};
+  if(page===5&&direct&&out.stage==='worker-verified'){
+   for(const k of ['hostDefaultExterior','hostMatchedExterior']){
+    const d=own(value,k),keys=['gap','near','distant'];
+    if(d&&Object.getPrototypeOf(d)===Object.prototype&&Reflect.ownKeys(d).length===3&&keys.every(j=>Number.isSafeInteger(own(d,j))&&own(d,j)>=0)&&keys.reduce((n,j)=>n+own(d,j),0)>0&&keys.reduce((n,j)=>n+own(d,j),0)<=2_000_000)out[k]=Object.fromEntries(keys.map(j=>[j,own(d,j)]));
+   }
+   if(own(value,'hostPreviewScale')===1.5&&placed===2&&!fallback&&out.host==='direct-witness-proved'&&out.hostDefaultExterior&&!out.hostMatchedExterior)out.hostPreviewScale=1.5;
+  }
+  return out;
  }catch{return null;}
 }

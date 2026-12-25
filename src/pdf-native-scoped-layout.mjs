@@ -209,34 +209,58 @@ export async function verifyScopedSaveAfterPaint({original,candidate,output,page
 }
 
 
+// Select only a scale already present in an admitted exact scoped worker
+// proof. It does not confer worker identity or approve any host pixels.
+export function scopedWorkerPreviewScale(proofs,rows,preferred){
+ if(!Number.isSafeInteger(rows)||rows<1||rows>192||!Number.isFinite(preferred)||!Array.isArray(proofs)||proofs.length!==2||
+   ![0,1].every(i=>Object.hasOwn(proofs,i)&&proofs[i]?.scale===[1,1.5][i]&&['removed','written','finalDelta'].every(k=>Array.isArray(proofs[i][k])&&proofs[i][k].length===rows&&Array.from(proofs[i][k]).every(n=>Number.isSafeInteger(n)&&n>=20&&n<=2_000_000))))return null;
+ return proofs[1].scale<preferred?proofs[1].scale:null;
+}
+
 // Independently validate the visible direct compare surfaces, then keep an
 // immutable scoped witness for any subsequent generic paint on that frame.
-export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason){
- const held=reason=>{try{onReason?.(reason);}catch{}return null;};
+export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,protectedScopes=[]){
+ const held=(reason,detail)=>{try{if(detail)onReason?.(reason,detail);else onReason?.(reason);}catch{}return null;};
  if(!before||!after||before.width!==after.width||before.height!==after.height||!Array.isArray(scopes)||!scopes.length)return held('direct-witness-shape');
  const w=before.width,h=before.height;
  if(!w||!h||w*h>2_000_000)return held('direct-witness-shape');
  try{
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
   const source=read(before),candidate=read(after);
-  const ranges=scopes.map(scope=>{
+  if(protectedScopes.length&&(source.length!==w*h*4||candidate.length!==source.length||source.buffer===candidate.buffer))return held('direct-witness-shape');
+  const project=scope=>{
    const [x,y]=viewport.convertToViewportPoint(scope[0],scope[3]),[X,Y]=viewport.convertToViewportPoint(scope[2],scope[1]);
    return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];
-  });
-  if(ranges.some(([a,b,c,d])=>a<0||b<0||c>w||d>h||a>=c||b>=d))return held('direct-witness-geometry');
+  };
+  const ranges=scopes.map(project),protectedRanges=protectedScopes.map(project);
+  if([...ranges,...protectedRanges].some(([a,b,c,d])=>a<0||b<0||c>w||d>h||a>=c||b>=d))return held('direct-witness-geometry');
   const counts=ranges.map(()=>0),owned=new Uint8Array(w*h);
+  const exterior={gap:0,near:0,distant:0};
   const different=(a,b,i)=>a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3];
   for(let offset=0;offset<owned.length;offset++){
    if(!different(source,candidate,offset*4))continue;
    const x=offset%w,y=Math.floor(offset/w);
    const owners=ranges.flatMap(([l,t,r,b],i)=>x>=l&&x<r&&y>=t&&y<b?[i]:[]);
-   if(!owners.length)return held('direct-witness-foreign-exterior');
+   if(!owners.length){
+    if(!onReason)return held('direct-witness-foreign-exterior');
+    const gap=ranges.some(([l,t,r,b],i)=>ranges.some(([L,T,R,B],j)=>i!==j&&b<=T&&y>=b&&y<T&&x>=Math.max(l,L)&&x<Math.min(r,R)&&T-b<=1));
+    const near=ranges.some(([l,t,r,b])=>x>=l-1&&x<r+1&&y>=t-1&&y<b+1);
+    exterior[gap?'gap':near?'near':'distant']++;continue;
+   }
    for(const owner of owners)counts[owner]++;
    owned[offset]=1;
   }
+  if(exterior.gap+exterior.near+exterior.distant)return held('direct-witness-foreign-exterior',exterior);
+  for(const [l,t,r,b] of protectedRanges)for(let y=t;y<b;y++)for(let x=l;x<r;x++)if(different(source,candidate,(y*w+x)*4))return held('protected-crop-held');
   if(counts.some(n=>n<20))return held('direct-witness-row-ink');
   return {ranges,check(){
+   if(before.width!==w||after.width!==w||before.height!==h||after.height!==h)return false;
    const final=read(after);
+   if(protectedRanges.length){
+    const originalNow=read(before);
+    if(originalNow.length!==source.length||final.length!==candidate.length||source.some((n,i)=>n!==originalNow[i]))return false;
+    for(const [l,t,r,b] of protectedRanges)for(let y=t;y<b;y++)for(let x=l;x<r;x++)if(different(candidate,final,(y*w+x)*4))return false;
+   }
    for(const [l,t,r,b] of ranges)for(let y=t;y<b;y++)for(let x=l;x<r;x++){
     const at=y*w+x;
     if(!different(candidate,final,at*4))continue;

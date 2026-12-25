@@ -249,7 +249,8 @@ async function sourceRegions(page,{preview=false}={}){
    if(isTelComposite&&page===1)regions.push(...telCompositeScopes.map(normalizedBox));
    if(!preview)return regions;
    const v=pg.getViewport({scale:Math.min(1.8,1200/Math.max(view.width,view.height))});
-   return {regions,viewport:{width:v.width,height:v.height,transform:Array.from(v.transform)}};
+   const matched=isFo13&&page===5&&view.width===612&&view.height===792&&pg.rotate===0?pg.getViewport({scale:1.5}):null;
+   return {regions,viewport:{width:v.width,height:v.height,transform:Array.from(v.transform)},...(matched?{matchedViewport:{width:matched.width,height:matched.height,transform:Array.from(matched.transform)}}:{})};
   }finally{pg.cleanup();}
  }finally{await task.destroy();}
 }
@@ -352,13 +353,21 @@ async function verifyPreview(view){
  for(const page of [...new Set([...groups.map(g=>g.page),...imageClaims.filter(()=>isRaster).map(c=>c.page),...(isTelComposite?[1]:[])])]){
   const select=view.locator('#pdf-compare-page');if(await select.inputValue()!==String(page))await select.selectOption(String(page));
   await view.waitForFunction(expected=>{const ds=document.getElementById('pdf-compare-stage')?.dataset;return document.getElementById('pdf-compare-page')?.value===expected&&ds?.page===expected&&ds.ready==='true'&&ds.imagesReady==='true'&&ds.updating!=='true';},String(page),{timeout:60000});
-  const {regions:native,viewport}=await sourceRegions(page,{preview:true}),protectedRegions=protectedBoxes(page,q=>q),compact=compactBoxes(page,q=>q);
+  const {regions:native,viewport,matchedViewport}=await sourceRegions(page,{preview:true}),protectedRegions=protectedBoxes(page,q=>q),compact=compactBoxes(page,q=>q);
   const dims=await view.evaluate(()=>{const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');return {width:a?.width,height:a?.height,afterWidth:b?.width,afterHeight:b?.height,renderPath:document.getElementById('pdf-compare-stage')?.dataset.renderPath};});
-  const {width,height}=dims,project=q=>exactPreviewPdfPixels(q,viewport,width,height);
+  const {width,height}=dims;
+  let chosen=viewport;
+  if(matchedViewport&&width===Math.ceil(matchedViewport.width)&&height===Math.ceil(matchedViewport.height)){
+   const d=publicFo13Diagnostic(JSON.parse(await view.locator('#pdf-compare-stage').getAttribute('data-fo13-proof',{timeout:250})??'null'));
+   need(d?.hostPreviewScale===1.5&&d.placed===2&&!d.fallback&&d.host==='direct-witness-proved'&&dims.renderPath==='direct','actual Fo13 matched worker-scale direct frame');
+   chosen=matchedViewport;
+   protectedRegions.push(...fo13RasterBounds);
+  }
+  const project=q=>exactPreviewPdfPixels(q,chosen,width,height);
   const protectedPixels=protectedRegions.map(project),compactPixels=compact.map(project);
-  const boxes=[...native.map(([l,t,r,b])=>[Math.floor(l*width),Math.floor(t*height),Math.ceil(r*width),Math.ceil(b*height)]),...protectedPixels,...compactPixels];
-  if(!width||width!==dims.afterWidth||height!==dims.afterHeight||boxes.some(q=>!q)){
-   firstVisualFailure={case:'preview-viewport-projection',page,width,height,expectedWidth:Math.ceil(viewport.width),expectedHeight:Math.ceil(viewport.height)};throw Error('actual preview viewport projection');
+  const boxes=[...(isFo13&&page===5?fo13NativeScopes.map(project):native.map(([l,t,r,b])=>[Math.floor(l*width),Math.floor(t*height),Math.ceil(r*width),Math.ceil(b*height)])),...protectedPixels,...compactPixels];
+  if(!width||width!==dims.afterWidth||height!==dims.afterHeight||isFo13&&page===5&&(width!==Math.ceil(chosen.width)||height!==Math.ceil(chosen.height))||boxes.some(q=>!q)){
+   firstVisualFailure={case:'preview-viewport-projection',page,width,height,expectedWidth:Math.ceil(chosen.width),expectedHeight:Math.ceil(chosen.height)};throw Error('actual preview viewport projection');
   }
   const pixels=await view.evaluate(previewRasterChanges,{boxes,width,height,page,compactStart:native.length+protectedRegions.length});
   if(pixels?.length!==boxes.length){firstVisualFailure={case:'preview-plate-dimensions',page,width,height};throw Error('actual preview plate dimensions');}

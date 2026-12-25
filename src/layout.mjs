@@ -28,7 +28,7 @@ import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
-import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
+import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,scopedWorkerPreviewScale,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
 import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
 import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
@@ -833,7 +833,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(receipt&&isNativeWorkerReceipt(receipt)&&receipt.sourceSha===sourceSha&&priorProof?.sourceSha===sourceSha&&priorProof.pageNumber===5&&priorProof.displayRotation===0&&exactFo13NativeScopes(priorProof.scopes)&&(!p4||receipt.pageNumber===4&&receipt.displayRotation===0&&exactFo13Page4Scopes(receipt.scopes))){
               current=receipt.read();sourceSha=receipt.finalSha;
               if(pageTrace){pageTrace.stage='worker-verified';pageTrace.verified=1;}
-              proved.push({page:5,fo13TwoLine:true,rows:priorProof.scopes.map(scope=>({unit:fo13Start.unit,scope,translation:fo13Start.row.localized,kind:'fo13-two-line',current:fo13Start.current}))});
+              proved.push({page:5,fo13TwoLine:true,hostProofScale:scopedWorkerPreviewScale(priorProof.proofs,2,1.8),rows:priorProof.scopes.map(scope=>({unit:fo13Start.unit,scope,translation:fo13Start.row.localized,kind:'fo13-two-line',current:fo13Start.current}))});
               if(p4)proved.push({page:4,fo13PageFour:true,rows:[{unit:fo13Page4Start.unit,scope:receipt.scopes[0],translation:fo13Page4Start.row.localized,kind:'fo13-page4',current:fo13Page4Start.current}]});
               continue;
             }
@@ -1066,7 +1066,33 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(next.rotate!==originalPage.rotate||nextView.transform.some((v,i)=>v!==canvasViewport.transform[i]))return rejected;
               await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
               await next.render({canvas:after,viewport:nextView,background:'white'}).promise;
-              scopedDirect=scopedDirectCanvasWitness(before,after,canvasNativeRows.map(r=>r.scope),canvasViewport,fo13Page?stage=>{if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage};}:undefined);
+              const fo13Trace=fo13Page?scopedDiagnostic?.displayTrace:null,fo13PageTrace=fo13Trace?.pages.find(p=>p.page===s.p);
+              const hostReason=(stage,detail)=>{if(fo13Trace)fo13Trace.host={page:s.p,stage};if(fo13PageTrace&&detail)fo13PageTrace.hostDefaultExterior=detail;};
+              const nativeScopes=canvasNativeRows.map(r=>r.scope);
+              scopedDirect=scopedDirectCanvasWitness(before,after,nativeScopes,canvasViewport,fo13Page?hostReason:undefined);
+              // Only a branded exact two-line native receipt supplies this
+              // alternate proof scale. No larger mask or color tolerance.
+              // Re-render both actual visible canvases, never adopt an
+              // unchecked frame or leave later stamps on the old viewport.
+              if((typeof __LITE__==='undefined'||!__LITE__)&&!scopedDirect&&fo13Trace?.host?.stage==='direct-witness-foreign-exterior'&&s.p===5&&activeEdition===fo13NativeEdition&&
+                displayPage?.fo13TwoLine===true&&!scoped.length&&displayRows.length===2&&displayRows.every(r=>r.kind==='fo13-two-line'&&r.current())&&
+                exactFo13NativeScopes(nativeScopes)&&displayPage.hostProofScale===1.5&&displayPage.hostProofScale<canvasViewport.scale){
+                const current=()=>pendingCurrent()&&!artwork.stopped()&&directCanvases[0]===before&&directCanvases[1]===after;
+                const scale=displayPage.hostProofScale,matched=originalPage.getViewport({scale}),matchedNext=next.getViewport({scale});
+                if(!current())return staleProcedure;
+                if(matched.width!==918||matched.height!==1188||matched.rotation!==0||matchedNext.rotation!==0||
+                   matchedNext.width!==matched.width||matchedNext.height!==matched.height||matched.transform.some((v,i)=>v!==matchedNext.transform[i]))return rejected;
+                before.width=after.width=Math.ceil(matched.width);before.height=after.height=Math.ceil(matched.height);
+                await originalPage.render({canvas:before,viewport:matched,background:'white'}).promise;
+                if(!current())return staleProcedure;
+                await next.render({canvas:after,viewport:matchedNext,background:'white'}).promise;
+                if(!current())return staleProcedure;
+                scopedDirect=scopedDirectCanvasWitness(before,after,nativeScopes,matched,(stage,detail)=>{
+                  if(fo13Trace)fo13Trace.host={page:s.p,stage};if(fo13PageTrace&&detail)fo13PageTrace.hostMatchedExterior=detail;
+                },fo13PageRasters);
+                if(!current())return staleProcedure;
+                if(scopedDirect){canvasViewport=matched;if(fo13PageTrace)fo13PageTrace.hostPreviewScale=scale;}
+              }
               // The lite package never embeds or authorizes the native worker.
               // Keep this authenticated full/SOP-only recovery out of that bundle.
               if((typeof __LITE__==='undefined'||!__LITE__)&&!scopedDirect&&s.p===2&&displayRows.length===canvasNativeRows.length&&displayRows[0]?.kind==='trailing-url-prefix'&&displayRows.every((r,i)=>r.kind===(i?'trailing-url-companion':'trailing-url-prefix'))){
@@ -3004,7 +3030,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const placed=review?.displayPages?.find(x=>x.page===f.page)?.rows.filter(r=>r.kind==='fo13-two-line'||r.kind==='fo13-page4').length??0;
         layout.push({kind:'native-fo13-boundary',state:'diagnostic',page:f.page,intent:f.intent,direct,enabled:scopedPreview||explicitSave||!direct,
           stage:trace?.stage??'not-dispatched',gate:p?.fo13Gate??'not-dispatched',workerStage:p?.workerStage??'not-dispatched',
-          pageStage:p?.stage??'not-dispatched',host:trace?.host?.page===f.page?trace.host.stage:'not-attempted',placed,fallback:!!trace?.fallback});
+          pageStage:p?.stage??'not-dispatched',host:trace?.host?.page===f.page?trace.host.stage:'not-attempted',placed,fallback:!!trace?.fallback,
+          ...(p?.hostDefaultExterior?{hostDefaultExterior:p.hostDefaultExterior}:{}),...(p?.hostMatchedExterior?{hostMatchedExterior:p.hostMatchedExterior}:{}),
+          ...(p?.hostPreviewScale===1.5&&placed===2&&!trace?.fallback?{hostPreviewScale:1.5}:{})});
       }
       if(scopedDiagnostic?.displayTrace)layout.push({kind:'native-display-boundary',state:'diagnostic',...scopedDiagnostic.displayTrace});
       if(scopedDiagnostic)layout.push({kind:'native-scoped-boundary',state:'diagnostic',
