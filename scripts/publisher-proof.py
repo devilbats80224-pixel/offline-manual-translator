@@ -358,6 +358,7 @@ def plan(ctx, attempt, shard, reuse, file):
             nonlocal retry_budget
             observed={}
             while True:
+                detail=""
                 try:
                     rows=get_json(path,field)
                     # A complete response after any partial response must
@@ -367,8 +368,14 @@ def plan(ctx, attempt, shard, reuse, file):
                         raise MetadataPlanError("metadata-partial-known-row-drift")
                     return rows
                 except urllib.error.HTTPError as error:
+                    # Only fixed endpoint categories and bounded numeric fields,
+                    # never the response URL, reason, headers or body.
+                    status=error.code if type(error.code) is int and 100<=error.code<=599 else "unknown"
+                    category=field if field in ("artifacts","jobs") else "unknown"
+                    attempt_label=(f" attempt={job_attempt}" if valid_id(job_attempt) else " attempt=unknown") if category=="jobs" else ""
+                    detail=f" [endpoint={category}{attempt_label} status={status}]"
                     if error.code not in (408,429,500,502,503,504):
-                        raise MetadataPlanError("metadata-http-terminal") from None
+                        raise MetadataPlanError("metadata-http-terminal"+detail) from None
                     reason="metadata-transient-http"
                 except IncompleteMetadata as error:
                     known=partial_known_rows(ctx,attempt,shard,field,error.rows,job_attempt,reuse)
@@ -383,9 +390,9 @@ def plan(ctx, attempt, shard, reuse, file):
                 except (ValueError,TypeError,KeyError):
                     raise MetadataPlanError("metadata-malformed-or-conflicting") from None
                 if not retry_budget:
-                    raise MetadataPlanError(reason+"-exhausted")
+                    raise MetadataPlanError(reason+"-exhausted"+detail)
                 retry_budget-=1
-                print(f"Publisher proof {shard}: {reason}; retrying exact metadata endpoint.")
+                print(f"Publisher proof {shard}: {reason}{detail}; retrying exact metadata endpoint.")
                 time.sleep(2-retry_budget)
         try:
             artifacts=metadata(f"/actions/runs/{ctx['run']}/artifacts?per_page=100","artifacts")

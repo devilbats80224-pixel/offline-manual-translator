@@ -1,4 +1,6 @@
 import hashlib
+import contextlib
+import io
 import importlib.util
 import json
 import os
@@ -173,6 +175,39 @@ class PublisherProofTests(unittest.TestCase):
                 self.assertEqual(bool(selected),admitted)
                 self.assertEqual(out.read_text(),"ids=301\n" if admitted else "ids=\n")
                 self.assertEqual(calls,expected_paths)
+
+    def test_http_diagnostics_preserve_exact_terminal_and_retry_budget(self):
+        jobs,arts=fixtures("vat")
+        bundle=artifact("offline-html",CTX["bundle"]["id"])
+        bundle["digest"]="sha256:"+CTX["bundle"]["digest"]
+        sensitive="SYNTHETIC_PRIVATE_HTTP_DETAIL"
+        for endpoint in ("artifacts","jobs"):
+            for status in (401,403,404,429,503,999):
+                with self.subTest(endpoint=endpoint,status=status),tempfile.TemporaryDirectory() as d:
+                    root=pathlib.Path(d)
+                    plan=root/"plan.json"
+                    out=root/"output"
+                    trace=io.StringIO()
+                    transient=status in (429,503)
+                    calls=[]
+                    def fetch(path,field):
+                        calls.append(field)
+                        if field=="artifacts" and endpoint=="jobs":
+                            return [bundle,*arts]
+                        raise urllib.error.HTTPError("https://example.invalid/"+sensitive,status,
+                            sensitive,{"Synthetic":sensitive},io.BytesIO(sensitive.encode()))
+                    with patch.dict(os.environ,{"GITHUB_OUTPUT":str(out)}),patch("time.sleep") as sleep,patch.object(proof,"get_json",side_effect=fetch),contextlib.redirect_stdout(trace):
+                        proof.plan(CTX,1,"vat",False,plan)
+                    self.assertIsNone(json.loads(plan.read_bytes())["selected"])
+                    self.assertEqual(out.read_text(),"ids=\n")
+                    expected=(["artifacts"] if endpoint=="jobs" else [])+[endpoint]*(3 if transient else 1)
+                    self.assertEqual(calls,expected)
+                    self.assertEqual(sleep.call_count,2 if transient else 0)
+                    reason="metadata-transient-http-exhausted" if transient else "metadata-http-terminal"
+                    diagnostic=f"{reason} [endpoint={endpoint}"+(" attempt=1" if endpoint=="jobs" else "")+f" status={status if status!=999 else 'unknown'}]"
+                    self.assertIn(diagnostic,trace.getvalue())
+                    self.assertNotIn(sensitive,trace.getvalue())
+                    self.assertNotIn("https://",trace.getvalue())
 
     def test_artifact_server_finalization_inside_exact_job_without_padding(self):
         jobs,arts=fixtures()
