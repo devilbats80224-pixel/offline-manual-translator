@@ -56,7 +56,7 @@ import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
 import {reviewedWordmarkPlacement, isRasterWordmarkSize, verifiedRasterWordmark, reviewedRasterWordmarkAsset, verifyRasterWordmarkBacking, publishRasterWordmark} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
-import {ocrFlatLabelBackdrop,fitFlatOcrLabel} from './ocr-flat-label-layout.mjs';
+import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes} from './ocr-flat-label-layout.mjs';
 import {pdfPreviewSections} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
@@ -1796,25 +1796,62 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
         async function replaceFlatOcrLabel(source,translation,box,figure,reject){
-          const [l,b,r,t]=box, pad=1.6, w=r-l+2*pad,h=t-b+2*pad;
-          if(!/^[\p{L}\d][^\r\n]{1,84}$/u.test(source)||/[\r\n]/u.test(translation)||h<8||h>28||w<14||w>165)return reject('flat-source-size');
-          const rect=[l-pad,b-pad,r+pad,t+pad];
+          const [l,b,r,t]=box,pad=1.6;
+          let w=r-l+2*pad,h=t-b+2*pad,rect=[l-pad,b-pad,r+pad,t+pad],expanded=null;
+          if(!/^[\p{L}\d][^\r\n]{1,84}$/u.test(source)||/[\r\n]/u.test(translation)||h>28||w<14||w>165)return reject('flat-source-size');
+          const nativePageLines=s.units.map(u=>u.orig);
+          const textRects=s.units.flatMap(line=>line.boxes.map(u=>[u.x-1,u.y-u.h*.25-1,u.x+u.w+1,u.y+u.h+1]));
+          let live=()=>false;
+          if(h<8){
+            const matches=labelBoxes.filter(x=>x.box===box&&notes.lines[x.i]===source&&notes.result[x.i]===translation);
+            const candidate=matches.length===1?matches[0]:null;
+            const units=s.units,seal=()=>JSON.stringify([box,figure,units.map(u=>[u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h])]),notes.lines,notes.result,labelBoxes]);
+            const sourceValues=seal();
+            live=()=>pendingCurrent()&&!artwork.stopped()&&ocrNotes[s.p-1]===notes&&notes.labelBoxes===labelBoxes&&labelBoxes.includes(candidate)&&s.units===units&&seal()===sourceValues;
+            if(!candidate||!live()||!candidate.figure.every((x,j)=>Math.abs(x-figure[j])<1e-6)||
+              photoRegions.filter(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5)).length!==1)return reject('flat-source-size');
+            const annotationOwners=await allFlatLabelAnnotationBoxes(originalPage);
+            if(!live()||!annotationOwners)return reject('flat-small-owner-held');
+            expanded=smallFlatLabelFrame({box,figure,source,translation,nativePageLines,
+              protectedBoxes:[...committedCaptions,...textRects,...photoRegions.filter(q=>q!==figure),...labelBoxes.filter(q=>q!==candidate).map(q=>q.box),...annotationOwners,...vectorMarks.map(q=>q.box),...stampedRegions]});
+            if(!expanded)return reject('flat-small-owner-held');
+            rect=expanded.rect;w=rect[2]-rect[0];h=8;
+          }
           if(rect.some((x,i)=>i<2?x<figure[i]:x>figure[i]))return reject('flat-owner-boundary');
           const overlap=q=>Math.min(q[2],rect[2])>Math.max(q[0],rect[0])&&Math.min(q[3],rect[3])>Math.max(q[1],rect[1]);
-          const textRects=s.units.flatMap(line=>line.boxes.map(u=>[u.x-1,u.y-u.h*.25-1,u.x+u.w+1,u.y+u.h+1]));
           if([...committedCaptions,...textRects,...photoRegions.filter(q=>q!==figure)].some(overlap))return reject('flat-protected-overlap');
           const snap=await getPageProof();if(!snap)return reject('flat-source-proof');
           const {pv,context,proof}=snap;
           const a=pv.convertToViewportPoint(rect[0],rect[3]), z=pv.convertToViewportPoint(rect[2],rect[1]);
           const x=Math.floor(a[0]),y=Math.floor(a[1]),pw=Math.ceil(z[0])-x,ph=Math.ceil(z[1])-y;
           if(x<0||y<0||x+pw>proof.width||y+ph>proof.height||pw<14||ph<12)return reject('flat-pixel-size');
-          const colors=ocrFlatLabelBackdrop(context.getImageData(x,y,pw,ph).data,pw,ph);
+          const original=context.getImageData(x,y,pw,ph).data;
+          const colors=ocrFlatLabelBackdrop(original,pw,ph);
           if(!colors)return reject('flat-backdrop');
+          if(expanded){
+            const inner=(view,X,Y)=>{
+              const [l0,t0]=view.convertToViewportPoint(expanded.base[0],expanded.base[3]),[r0,b0]=view.convertToViewportPoint(expanded.base[2],expanded.base[1]);
+              return [Math.ceil(l0)-X,Math.ceil(t0)-Y,Math.floor(r0)-X,Math.floor(b0)-Y];
+            };
+            if(!live()||colors.background.some(v=>v!==255)||!exactWhiteFlatExtension({pixels:original,width:pw,height:ph,inner:inner(pv,x,y)}))return reject('flat-small-white-held');
+            // Independent original source render: bounded clipped second scale,
+            // not an upscaled prior crop, and never a complete page allocation.
+            const verifyView=originalPage.getViewport({scale:4});
+            const [left,top]=verifyView.convertToViewportPoint(rect[0],rect[3]),[right,bottom]=verifyView.convertToViewportPoint(rect[2],rect[1]);
+            const X=Math.floor(left),Y=Math.floor(top),W=Math.ceil(right)-X,H=Math.ceil(bottom)-Y;
+            if(X<0||Y<0||X+W>Math.ceil(verifyView.width)||Y+H>Math.ceil(verifyView.height)||W<14||H<12||W*H>350000)return reject('flat-small-white-held');
+            const independent=document.createElement('canvas');independent.width=W;independent.height=H;
+            try{
+              await originalPage.render({canvas:independent,viewport:verifyView,transform:[1,0,0,1,-X,-Y],background:'white'}).promise;
+              const data=independent.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
+              if(!live()||!exactWhiteFlatExtension({pixels:data,width:W,height:H,inner:inner(verifyView,X,Y)})||!ocrFlatLabelBackdrop(data,W,H))return reject('flat-small-white-held');
+            }finally{independent.width=independent.height=0;}
+          }
           const c=document.createElement('canvas'), px=3;
           c.width=Math.ceil(w*px);c.height=Math.ceil(h*px);
           try {
             const g=c.getContext('2d'),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-            const fitted=fitFlatOcrLabel({source,translation,nativePageLines:s.units.map(u=>u.orig),w,h},(text,size)=>{
+            const fitted=fitFlatOcrLabel({source,translation,nativePageLines,w,h},(text,size)=>{
               g.font=size*px+'px '+family;
               return g.measureText(text).width/px;
             });
@@ -1823,10 +1860,23 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             g.font=size*px+'px '+family;
             g.fillStyle='rgb('+colors.background.join(',')+')';g.fillRect(0,0,c.width,c.height);
             g.fillStyle='rgb('+colors.ink.join(',')+')';g.textAlign='center';g.textBaseline='middle';
+            if(expanded){
+              const m=g.measureText(text);
+              if(![m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||
+                m.actualBoundingBoxLeft>c.width/2-px||m.actualBoundingBoxRight>c.width/2-px||
+                m.actualBoundingBoxAscent>c.height/2-px||m.actualBoundingBoxDescent>c.height/2-px||!live())return reject('flat-small-target-held');
+            }
             g.fillText(text,c.width/2,c.height/2);
-            if(!await stamp(c,{x:rect[0],y:rect[1],width:w,height:h}))return reject('flat-stamp-held');
+            if(expanded){
+              const pixels=g.getImageData(0,0,c.width,c.height).data;
+              let ink=0;
+              for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]===255&&Math.min(pixels[i],pixels[i+1],pixels[i+2])<150)ink++;
+              if(ink<9||!live())return reject('flat-small-target-held');
+            }
+            if(!await stamp(c,{x:rect[0],y:rect[1],width:w,height:h},undefined,undefined,expanded?live:undefined))return reject('flat-stamp-held');
+            if(expanded)procedureGuards.push(live);
             committedCaptions.push(rect);
-            layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:size,...(compact?{renderedLines:[text],compactImageLabel:true}:{})});
+            layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:size,...(compact?{renderedLines:[text],compactImageLabel:true}:{}),...(expanded?{smallWhiteExpansion:true,originalFootprint:expanded.base}:{})});
             return true;
           }finally{c.width=c.height=0;}
         }

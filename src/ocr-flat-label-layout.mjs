@@ -87,3 +87,62 @@ export function fitFlatOcrLabel({source,translation,nativePageLines,w,h},measure
  const compact=compactVerifiedEquipmentLabel(source,translation,nativePageLines);
  return compact&&compact!==translation?fit(compact,true)??null:null;
 }
+
+// Physical size is never relaxed: admit the smallest balanced expansion to
+// exactly the existing height floor, and only a verified compact noun.
+// This is a geometric candidate, not permission to erase a source pixel.
+export function smallFlatLabelFrame({box,figure,source,translation,nativePageLines,protectedBoxes}){
+ const data=(a,i)=>{const d=Object.getOwnPropertyDescriptor(a,String(i));return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+ const valid=q=>Array.isArray(q)&&q.length===4&&Array.from({length:4},(_,i)=>data(q,i)).every(Number.isFinite)&&q[2]>q[0]&&q[3]>q[1];
+ if(!valid(box)||!valid(figure)||!Array.isArray(protectedBoxes)||protectedBoxes.length>100000||
+    !Array.from({length:protectedBoxes.length},(_,i)=>data(protectedBoxes,i)).every(valid)||
+    typeof source!=='string'||typeof translation!=='string'||!compactVerifiedEquipmentLabel(source,translation,nativePageLines))return null;
+ const [l,b,r,t]=box,pad=1.6,base=[l-pad,b-pad,r+pad,t+pad],w=base[2]-base[0],h=base[3]-base[1];
+ if(w<14||w>165||h<6||h>=8)return null;
+ const middle=(b+t)/2,rect=[base[0],middle-4,base[2],middle+4];
+ // Limit to exact source owner. No growth horizontally and no growth above
+ // the old minimum; every other proved owner remains a hard exclusion.
+ if(rect.some((v,i)=>i<2?v<figure[i]:v>figure[i])||
+    protectedBoxes.some(q=>Math.min(q[2],rect[2])>Math.max(q[0],rect[0])&&Math.min(q[3],rect[3])>Math.max(q[1],rect[1])))return null;
+ return {base,rect};
+}
+
+// Every new, even fractionally covered, source pixel must be opaque pure
+// white. Inner coordinates describe only whole pixels in the old footprint.
+// This does not establish source ink or target ink; the backdrop and fit
+// proofs remain independent mandatory checks.
+export function exactWhiteFlatExtension({pixels,width,height,inner}){
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
+    width*height>350000||pixels?.length!==4*width*height||!Array.isArray(inner)||inner.length!==4||
+    !inner.every(Number.isSafeInteger))return false;
+ const [l,t,r,b]=inner;
+ if(l<0||t<0||r>width||b>height||r<=l||b<=t||l===0&&t===0&&r===width&&b===height)return false;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  if(x>=l&&x<r&&y>=t&&y<b)continue;
+  const i=(y*width+x)*4;
+  if(pixels[i]!==255||pixels[i+1]!==255||pixels[i+2]!==255||pixels[i+3]!==255)return false;
+ }
+ return true;
+}
+
+// Display-only annotation enumeration misses print-only or hidden source
+// ownership. A missing/invalid original annotation rectangle is a refusal,
+// rather than treating unknown geometry as blank space.
+export async function allFlatLabelAnnotationBoxes(page){
+ try{
+  const records=await page.getAnnotations({intent:'any'});
+  if(!Array.isArray(records)||records.length>100000)return null;
+  const boxes=[];
+  for(let i=0;i<records.length;i++){
+   const row=Object.getOwnPropertyDescriptor(records,String(i));
+   const field=row&&Object.hasOwn(row,'value')&&row.value&&Object.getOwnPropertyDescriptor(row.value,'rect');
+   const a=field&&Object.hasOwn(field,'value')?field.value:null;
+   if(!Array.isArray(a)||a.length!==4)return null;
+   const rect=[];
+   for(let j=0;j<4;j++){const d=Object.getOwnPropertyDescriptor(a,String(j));if(!d||!Object.hasOwn(d,'value')||!Number.isFinite(d.value))return null;rect.push(d.value);}
+   if(rect[2]<=rect[0]||rect[3]<=rect[1])return null;
+   boxes.push(rect);
+  }
+  return boxes;
+ }catch{return null;}
+}

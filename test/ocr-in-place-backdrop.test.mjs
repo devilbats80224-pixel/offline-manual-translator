@@ -54,3 +54,32 @@ test('exact verified bilingual label fits first, otherwise only canonical compac
  assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},()=>NaN),null);
  assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},(text,size)=>text===full?NaN:text.length*size),null);
 });
+
+test('minimal balanced height expansion proves exactly white source bands without widening the readable floor',()=>{
+ const box=[10,10,29,13.6],figure=[0,0,50,50],frame=review.smallFlatLabelFrame({box,figure,source:'WAFER',translation:'晶圓（WAFER）',protectedBoxes:[]});
+ assert.ok(frame);assert.deepEqual(frame.base,[8.4,8.4,30.6,15.2]);
+ assert.ok(Math.abs(frame.rect[3]-frame.rect[1]-8)<1e-8);
+ assert.deepEqual([frame.rect[0],frame.rect[2]],[frame.base[0],frame.base[2]]);
+ for(const args of [{translation:'別的（WAFER）'},{source:'FOCUS',translation:'對焦（FOCUS）'},{box:[10,10,29,11]},{figure:[9,0,50,50]},{protectedBoxes:[[9,7,11,8.3]]},{protectedBoxes:[[NaN,0,1,1]]}])
+  assert.equal(review.smallFlatLabelFrame({box,figure,source:'WAFER',translation:'晶圓（WAFER）',protectedBoxes:[],...args}),null);
+ const data=new Uint8ClampedArray(24*24*4).fill(255);
+ const args={pixels:data,width:24,height:24,inner:[0,3,24,21]};
+ data[(10*24+10)*4]=0; // original OCR footprint ink
+ assert.equal(review.exactWhiteFlatExtension(args),true);
+ data[(2*24+10)*4]=254; // a single nonwhite pixel in the new strip blocks
+ assert.equal(review.exactWhiteFlatExtension(args),false);
+ data[(2*24+10)*4]=255;data[(23*24+10)*4+3]=254;
+ assert.equal(review.exactWhiteFlatExtension(args),false);
+ assert.equal(review.exactWhiteFlatExtension({...args,inner:[0,0,24,24]}),false);
+});
+
+test('small label expansion consults all original annotation intents and preserves hidden print-only geometry',async()=>{
+ const printOnly={rect:[9,7,11,8.3],viewable:false,printable:true};
+ const flags=[];
+ const page={getAnnotations:async options=>{flags.push(options);return options?.intent==='any'?[printOnly]:[];}};
+ const protectedBoxes=await review.allFlatLabelAnnotationBoxes(page);
+ assert.deepEqual(flags,[{intent:'any'}]);assert.deepEqual(protectedBoxes,[printOnly.rect]);
+ assert.equal(review.smallFlatLabelFrame({box:[10,10,29,13.6],figure:[0,0,50,50],source:'WAFER',translation:'晶圓（WAFER）',protectedBoxes}),null);
+ for(const invalid of [[{rect:[9,7,NaN,8]}],[{}],[{rect:[1,2,1,5]}],null,new Array(1)])
+  assert.equal(await review.allFlatLabelAnnotationBoxes({getAnnotations:async()=>invalid}),null);
+});
