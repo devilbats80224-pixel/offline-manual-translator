@@ -1,0 +1,77 @@
+{
+  "schema": "letter-anchor-ab-source-v1",
+  "manifestSHA": "18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5",
+  "sourceReceiptRun": 51797056663,
+  "rows": [
+    {
+      "document": "foamtec-10",
+      "edition": "e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
+      "page": 2,
+      "ordinal": 7,
+      "sourceSHA": "64f8c96f20fb34fbf4db73e58dbfe8d335a7577f3c96bd5a9730fa8c35c9bc6f",
+      "oldTargetSHA": "698fecfcf6be61300d3f9d393baed9659b3ae689e8dfde1f6a995b46c536044c",
+      "profile": "fab",
+      "anchorSHA": "7728736c140366b46ea2e5628b47dd0836b1a550bb97ba2841097763a201f0e1",
+      "sourceNativeSHA": "2bfae5931e189f4ab268ae1259381a28eb47fa9554dfed6fad3a2d80d60687fd",
+      "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+      "legacyQuerySHA": "6de34e6f1dda3f8a55875c5f4eb19692cb1a4e3fac80bbc26884d83cb1363c31",
+      "anchorCount": 2
+    },
+    {
+      "document": "foamtec-12",
+      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "page": 3,
+      "ordinal": 7,
+      "sourceSHA": "543ea3b16d596cba066f04fde33ddbd634c782f0e791243cfa02b7e00128b41d",
+      "oldTargetSHA": "5ba4db0b3807420d87e5a8530bc89881dab9dc9f987335998da19304f468bfef",
+      "profile": "fab",
+      "anchorSHA": "b592a2ab9e58d824b9d3011413fae9f11dc507cd56a855f3e98f461564871af4",
+      "sourceNativeSHA": "5b2043704e01169e56cd6afc471c4ed1cb7334b67bba6e0ee2e2ae5b164bbe20",
+      "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+      "legacyQuerySHA": "cb5f27757b62e23ae86e4b46a28df80446c64dc8a6790bf3a38475cc80681842",
+      "anchorCount": 1
+    },
+    {
+      "document": "asml-cornell-job-programming",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 7,
+      "ordinal": 2,
+      "sourceSHA": "c83353e9c9b9f9201ca5d1c8b44fbb762b6e7e6f82268b0f5cf638ffbeed6480",
+      "oldTargetSHA": "3187565de7bdc0bb371d0838d50201507faca39347137bd9369fe0a787b9302a",
+      "profile": "fab",
+      "anchorSHA": "523da4d47f668fdfa2549a8563acf7bcc15f4a9ed99baa7c5fea9e871c66ec6d",
+      "sourceNativeSHA": "ca22d2e8ccca2df120cc26970fa6ecac398545c556681b152df141dba84bedc1",
+      "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+      "legacyQuerySHA": "0bdc579d06c4951c5fa445fb15decd07c26814f66a9d4eaf572349a9c7af9d27",
+      "anchorCount": 1
+    },
+    {
+      "document": "asml-cornell-stepper-training",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 1,
+      "ordinal": 4,
+      "sourceSHA": "a8fb4bd1287bf997bac353aff7889f0e8a005c81abd5eea53e9b1f84265b4f86",
+      "oldTargetSHA": "389c956856b27e10aa95736aa8619b8b592b63cb9de39d861abc29a6234128bd",
+      "profile": "fab",
+      "anchorSHA": "ffee64c7e9b284a75429ed6448bc9f1095bbd6bc580320737fbd0b5372b88c0c",
+      "sourceNativeSHA": "2ee21f2ea998750c9a3cb757b35cf9aedb4bbd8681d782f04f6d8813dd4c38a2",
+      "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+      "legacyQuerySHA": "798060c372829fd961a18488f24b1b4ee85ecece565f37b402bc79e6c46591ea",
+      "anchorCount": 1
+    },
+    {
+      "document": "foamtec-14",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 1,
+      "ordinal": 4,
+      "sourceSHA": "b044c83c12b06ff9a3832f0847c07be55dc4d0aef393a4b4cf08cf08a5ca513a",
+      "oldTargetSHA": "dee5a00723814a2acdc0c56bd60422bb282928c6ac0cb9f370bf3967b3b13db2",
+      "profile": "fab",
+      "anchorSHA": "ddeeb9ab305146d2ea3146e26929c4523f7389b4638dc2cd0f5d14d937731577",
+      "sourceNativeSHA": "63b3c1ebd404bbc4ab25b14b0cc51a9c1ce9812ca7b1838ef17c5ed76409e173",
+      "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+      "legacyQuerySHA": "3a23bb7d8fc488619b8b9ae02441f332a60f3012e7158c06e178a0b098274b87",
+      "anchorCount": 1
+    }
+  ]
+}
