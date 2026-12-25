@@ -15,7 +15,7 @@ test('ordinary and SOP fixed Arizona lanes retain all old checks and add actual 
  const read=p=>readFile(new URL(p,import.meta.url),'utf8');
  const [runner,workflow,build,host,worker]=await Promise.all(['./public-technical-phrase-browser.mjs','../.github/workflows/verify.yml','../build.mjs','../src/layout.mjs','../src/pdf-native-display-replacement.mjs'].map(read));
  for(const needle of ['raster-arizona-ordinary','raster-arizona-sop'])assert.ok(workflow.includes(needle));
- for(const needle of ['verifyRasterHeadingPreview(view)','verifyRasterHeadingOutput(output)','verifyPreview(view)','verifyOutput(output)','144,216','snapshotMatched','outward===0'])assert.ok(runner.includes(needle));
+ for(const needle of ['verifyRasterHeadingPreview(view)','verifyRasterHeadingOutput(output)','verifyPreview(view,c)','verifyOutput(output)','144,216','snapshotMatched','outward===0'])assert.ok(runner.includes(needle));
  for(const name of ['native-raster-heading-reproof.mjs','pdf-preserved-raster-resource-closure.mjs'])assert.ok(build.includes("'src/"+name+"'"));
  assert.ok(host.includes('rasterHeadingPreview')&&host.includes('preservedRasterOriginal:new Uint8Array(documentBuffer.slice(0))'));
  for(const word of ['preparePreservedRasterSourceOmission','preservedRasterHeadingPixels','samePreservedRasterOriginalSubset','independent-reopen','pixel-proof','native-readback'])assert.ok(worker.includes(word));

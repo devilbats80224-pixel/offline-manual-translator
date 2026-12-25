@@ -6,6 +6,7 @@ import {constants,closeSync,fstatSync,openSync,readSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {bundledReviewedPairSourcePins} from '../src/reviewed-pair-bundled.mjs';
+import {isBundledIndependentOccurrenceAnchor} from '../src/reviewed-pair-occurrence-source-pins.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const sha1=x=>typeof x==='string'&&/^[a-f0-9]{40}$/u.test(x);
@@ -16,7 +17,8 @@ const loc=(edition,page,ordinal)=>JSON.stringify([edition,page,ordinal]);
 const verifiedState=new Set(['approved-complete','verified-relation','context-verified-relation','page-local-context-verified','typed-role-verified','typed-label-verified','named-header-verified','structural-role-verified']);
 const authorizedState=new Set([...verifiedState,'source-only','candidate']);
 const boundRows=20000;
-const same=(record,page,row)=>record.sourceSHA===row.sourceSHA&&record.targetSHA===row.targetSHA&&record.sourceNativeSHA===page.sourceNativeSHA&&record.sourceGeometrySHA===page.sourceGeometrySHA&&record.nativeAnchorSHA===row.sourceAnchorSHA;
+const sameSource=(record,page,row)=>record.sourceSHA===row.sourceSHA&&record.targetSHA===row.targetSHA&&record.sourceNativeSHA===page.sourceNativeSHA&&record.sourceGeometrySHA===page.sourceGeometrySHA;
+const same=(record,page,row)=>sameSource(record,page,row)&&record.nativeAnchorSHA===row.sourceAnchorSHA;
 const complete=(p,r)=>[r.sourceSHA,r.targetSHA,p.sourceNativeSHA,p.sourceGeometrySHA,r.sourceAnchorSHA].every(hex)&&r.sourceSHA!==r.targetSHA;
 
 export function classifyReviewedPairAudit(pages,pins){
@@ -26,7 +28,7 @@ export function classifyReviewedPairAudit(pages,pins){
   need(r&&hex(r.edition)&&pos(r.page)&&pos(r.ordinal)&&[r.sourceSHA,r.targetSHA,r.sourceNativeSHA,r.sourceGeometrySHA,r.nativeAnchorSHA,r.contextSHA,r.reviewEvidenceSHA].every(hex)&&authorizedState.has(r.state),'prior-pin-shape');
   const k=loc(r.edition,r.page,r.ordinal);need(!prior.has(k),'prior-physical-conflict');prior.set(k,r);
  }
- const counts={body:0,ocr:0,bodyScreenClear:0,existingExact:0,existingDeterministic:0,existingSourceOnlyOrCandidate:0,existingDrift:0,pinsNotObserved:0,unindexedClear:0,priorityReproof:0,unindexedClearReview:0,otherBody:0};
+ const counts={body:0,ocr:0,bodyScreenClear:0,existingExact:0,existingIndependentAnchor:0,existingDeterministic:0,existingSourceOnlyOrCandidate:0,existingDrift:0,pinsNotObserved:0,unindexedClear:0,priorityReproof:0,unindexedClearReview:0,otherBody:0};
  const pinSeen=new Set();
  for(const p of pages){
   need(p&&hex(p.edition)&&pos(p.page)&&Array.isArray(p.rows)&&p.rows.length<=2500,'page-shape');
@@ -40,6 +42,7 @@ export function classifyReviewedPairAudit(pages,pins){
    if(existing){
     pinSeen.add(key);
     if(same(existing,p,r)){counts.existingExact++;if(verifiedState.has(existing.state))counts.existingDeterministic++;else counts.existingSourceOnlyOrCandidate++;}
+    else if(r.sourceAnchorSHA===null&&sameSource(existing,p,r)&&verifiedState.has(existing.state)&&isBundledIndependentOccurrenceAnchor(existing)){counts.existingIndependentAnchor++;counts.existingDeterministic++;}
     else counts.existingDrift++;
     continue;
    }

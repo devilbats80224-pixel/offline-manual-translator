@@ -27,6 +27,7 @@ import {renderControlSettings,renderMeasurementField} from './control-settings.m
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,readBoundDepositionRemovalFigure,renderCleaningGrammar} from './supply-labels.mjs';
+import {readReviewedContextualLabel} from './reviewed-contextual-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {readNarrativeZh,readSharedConsumableOutcome,verifiedConsumablePhaseDescription} from './narrative-zh.mjs';
 import {readProcedureZh,readCassetteFeedLimit,isCassetteFeedLimitStatement,readWaferTransferAfter} from './procedure-zh.mjs';
@@ -93,28 +94,41 @@ export function restore(raw, seq) {
 // A second protected encoding reduces marker length, without exposing a
 // protected term to inference. It is a distinct bounded retry, not fuzzy
 // repair of a damaged marker. The original full source remains the QA owner.
-function compactProtectedSentence(source,protectedInput){
+// A completely delimited legacy marker with ONLY lost zero padding is
+// evidence of one transport failure, not permission to restore its output.
+// Require the whole expected ordered identity sequence before selecting the
+// independently tested zero-free encoding for the existing retry budget.
+function legacyPaddingDamage(raw,protectedInput){
+ if(typeof raw!=='string'||raw.length>2200||!protectedInput?.seq.length||protectedInput.seq.length>24)return false;
+ const marks=[...raw.matchAll(/(?<![A-Za-z0-9])QZXMNAB(\d{1,4})CDXZQ(?![A-Za-z0-9])/gu)];
+ if(marks.length!==protectedInput.seq.length||!marks.some(m=>m[1].length<4))return false;
+ if(marks.some((m,i)=>m[1].padStart(4,'0')!==protectedInput.seq[i][0].slice(7,11)))return false;
+ return !leakedMarker(raw.replace(/QZXMNAB\d{1,4}CDXZQ/gu,''))&&!/XZQ/iu.test(raw.replace(/QZXMNAB\d{1,4}CDXZQ/gu,''));
+}
+function compactProtectedSentence(source,protectedInput,paddingDamage=false){
   if(source.length>550||!/^[A-Z]/u.test(source.trim())||!/[.!?]$/u.test(source.trim())||
      !protectedInput?.seq.length||protectedInput.seq.length>24)return null;
-  const seq=protectedInput.seq.map(([mark,value],i)=>['QZXMN'+String(i).padStart(4,'0')+'XZQ',value]);
+  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const seq=protectedInput.seq.map(([mark,value],i)=>[paddingDamage?'QZXMNK'+alphabet[i]+'XZQ':'QZXMN'+String(i).padStart(4,'0')+'XZQ',value]);
   let text=protectedInput.text;
   protectedInput.seq.forEach(([mark],i)=>{text=text.replace(mark,seq[i][0]);});
-  return {text,seq};
+  return {text,seq,...(paddingDamage?{letter:true}:{})};
 }
 function restoreCompactSentence(raw,compact){
   const {text,seq}=compact;
+  const rx=compact.letter?/\bQZXMNK[A-HJ-NP-Z]XZQ\b/gu:/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu;
   if(typeof raw!=='string'||!raw.trim()||raw.length>2200||badRepeat(raw)||!/[\p{Script=Han}]/u.test(raw))return null;
-  const marks=[...raw.matchAll(/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu)];
+  const marks=[...raw.matchAll(rx)];
   // A retry is accepted only when each exact anchor occurs once, in its
   // original order. Never recover by guessing a missing or malformed ID.
-  if(marks.length!==seq.length||marks.some((m,i)=>m[0].toUpperCase()!==seq[i][0]))return null;
-  const remainder=raw.replace(/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu,'');
-  if(leakedMarker(remainder)||/XZQ/iu.test(remainder)||!/[\p{Script=Han}]/u.test(remainder))return null;
+  if(marks.length!==seq.length||marks.some((m,i)=>(compact.letter?m[0]:m[0].toUpperCase())!==seq[i][0]))return null;
+  const remainder=raw.replace(rx,'');
+  if(leakedMarker(remainder)||/XZQ/iu.test(remainder)||!/[\p{Script=Han}]/u.test(remainder)||compact.letter&&/\p{Script=Latin}/u.test(remainder))return null;
   // All residual Latin letters must belong to an exact, still-unprotected
   // source literal. Use only established printed roles and exact marked
   // trademarks, never arbitrary glossary/English word presence. In mixed
   // prose AS/IT and ordinal suffixes are not independently safe literals.
-  const sourceRest=text.replace(/QZXMN\d{4}XZQ/gu,' ');
+  const sourceRest=text.replace(compact.letter?/QZXMNK[A-HJ-NP-Z]XZQ/gu:/QZXMN\d{4}XZQ/gu,' ');
   const literalCounts=new Map();
   for(const [word] of sourceRest.matchAll(/(?<![\p{L}\d])(?:[A-Za-z][A-Za-z\d._/-]*[®™℠]|[A-Za-z][A-Za-z\d_-]*)(?![\p{L}\d])/gu)){
     const role=printedSafeLabelRole(word);
@@ -129,7 +143,7 @@ function restoreCompactSentence(raw,compact){
     residual=residual.replace(new RegExp('(?<![\\p{Script=Latin}\\d])'+literal(word)+'(?![\\p{Script=Latin}\\d])','gu'),' ');
   }
   if(/\p{Script=Latin}/u.test(residual))return null;
-  return raw.replace(/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu,(_,offset)=>seq[marks.findIndex(m=>m.index===offset)][1]).trim();
+  return raw.replace(rx,(_,offset)=>seq[marks.findIndex(m=>m.index===offset)][1]).trim();
 }
 // Existing closed figure syntax identifies a printed address independently
 // of the surrounding prose. A terminal failed body can get ONE distinct
@@ -343,7 +357,7 @@ function readFirstUserFullCycle(source,nativePageLines){
     '選擇「3-Shut-Down (Full)」並按「Start」，再選擇「2-Start-Up (Full)」並按「Start」。',
   ][page.indexOf(target)-start]??null;
 }
-function readNavigation(source){
+export function readNavigation(source){
  const t=source.trim();
  // Translate the documented UI labels without authorizing a new action,
  // substituting a menu ID, or combining separate shutdown/startup commands.
@@ -569,6 +583,8 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(home)return home;
   const firstUserFullCycle=readFirstUserFullCycle(source,nativePageLines);
   if(firstUserFullCycle)return {text:firstUserFullCycle,caution:false,review:false,verifiedProcedure:true};
+  const reviewedContextLabel=readReviewedContextualLabel(source,terms,nativePageLines);
+  if(reviewedContextLabel!==null)return {text:reviewedContextLabel,caution:preserveInstruction(source),review:false};
   const nav=readNavigation(source);
   if(nav)return {text:nav,caution:false,review:false};
   // Selecting a recognized tab is navigation, not permission to submit a
@@ -768,9 +784,9 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // complete source with a short distinct encoding, never an isolated
   // English gap or a bare equipment name. Preserve the same provider and
   // existing full-source domain, numeric, trademark and condition gates.
-  const retryCompact=async protectedSource=>{
+  const retryCompact=async (protectedSource,failedRaw)=>{
     if(compactBudget.used)return null;
-    const compact=compactProtectedSentence(source,protectedSource);
+    const compact=compactProtectedSentence(source,protectedSource,legacyPaddingDamage(failedRaw,protectedSource));
     if(!compact)return null;
     compactBudget.used=true;
     const retryInput=input===source?compact.text:expand(compact.text);
@@ -778,8 +794,21 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     try{knownFailure=(await verifiedFailedAnchorRetry?.(retryInput))===true;}catch{}
     const retry=knownFailure?null:await call(retryInput,'compact-retry');
     const fixed=restoreCompactSentence(retry,compact);
-    return fixed!==null&&!modelIssues(fixed).length&&admitsDomainSentence(source,fixed)
-      ?{text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'compact-protected-whole'}:null;
+    // The new source-qualified encoding must not lose a printed
+    // condition or negation even if marker restoration itself succeeds.
+    const cues=[[/\bbefore\b/iu,/(?:之前|以前|前)/u],[/\bafter\b/iu,/(?:之後|以後|後)/u],[/\buntil\b/iu,/(?:直到|直至|為止|待|等到)/u],[/\bunless\b/iu,/除非/u],[/\b(?:when|while)\b/iu,/(?:當|之時|時|期間|同時)/u],[/\bif\b/iu,/(?:如果|若|假如|倘若)/u],[/\b(?:not|never|without)\b/iu,/(?:不|勿|未|無|禁止|別)/u]];
+    // A positive leading maintenance imperative must not become optional
+    // or explicitly negated. Inspect only the matching action verb, not
+    // incidental 不 in a material name or in a different source condition.
+    const action=source.trim().match(/^(?:please\s+)?(inspect|check|clean|wipe|scrub|rinse|remove|install|place|load|unload|wait|close|open|tighten|loosen|replace|apply|use)\b/iu)?.[1]?.toLowerCase();
+    const actionZh={inspect:'(?:檢查|檢視|查看|檢驗|確認)',check:'(?:檢查|檢視|查看|檢驗|確認)',clean:'(?:清潔|清洗)',wipe:'(?:擦拭|擦)',scrub:'(?:刷洗|擦洗|研磨)',rinse:'(?:沖洗|清洗)',remove:'(?:移除|拆除|取下|拆卸)',install:'(?:安裝|裝設)',place:'(?:放置|置入|放入)',load:'(?:裝載|裝入)',unload:'(?:卸載|卸下)',wait:'(?:等待|等候)',close:'(?:關閉|關上)',open:'(?:打開|開啟)',tighten:'(?:鎖緊|擰緊|緊固)',loosen:'(?:鬆開|放鬆)',replace:'(?:更換|替換)',apply:'(?:施加|塗抹|塗佈|塗上)',use:'(?:使用|採用)'};
+    const optionalAction=action&&new RegExp('(?:不(?:需要|必要|應|必|須|需|用|要|會|能|可)?|無(?:需要|必要|需|須|法)|毋(?:須|庸)|免(?:於)?|勿|未)(?:\\s*(?:再度|再次|再|進行|執行|做|去)){0,2}\\s*'+actionZh[action],'u');
+    const letterCues=fixed!==null&&(!optionalAction||!optionalAction.test(fixed))&&cues.every(([en,zh])=>!en.test(source)||zh.test(fixed))&&
+      !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/(?:之後|以後|後才)/u.test(fixed))&&
+      !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/(?:之前|以前)/u.test(fixed))&&
+      !(!/\b(?:not|never|without|no)\b/iu.test(source)&&/(?:請勿|不得|禁止|不要)/u.test(fixed));
+    return fixed!==null&&(!compact.letter||letterCues)&&!modelIssues(fixed).length&&admitsDomainSentence(source,fixed)
+      ?{text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:compact.letter?'letter-protected-whole':'compact-protected-whole'}:null;
   };
   // A provider returning its exact ASCII protected request is a concrete
   // failed inference, not a reading. Retry only this exact echo (not an
@@ -790,7 +819,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(lockedTerminology&&(whole===null&&primaryIssues[0]==='protected-anchor-unmatched'||
      primaryIssues.includes('changed-trademark'))&&typeof raw==='string'&&!badRepeat(raw)&&
      (/[\p{Script=Han}]/u.test(raw)||exactProtectedEcho(raw,prompt))){
-    const repaired=await retryCompact(protectedInput);
+    const repaired=await retryCompact(protectedInput,raw);
     if(repaired)return repaired;
   }
   // A failed full paragraph gets one case-normalized retry, not another
@@ -819,7 +848,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(knownFailure||exactProtectedEcho(retry,retryInput)||
        typeof retry==='string'&&/[\p{Script=Han}]/u.test(retry)&&!badRepeat(retry)&&
        (fixed===null||modelIssues(fixed).includes('changed-trademark'))){
-      const repaired=await retryCompact(z);
+      const repaired=await retryCompact(z,retry);
       if(repaired)return repaired;
     }
   }

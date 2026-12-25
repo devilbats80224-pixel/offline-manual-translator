@@ -251,7 +251,11 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
    owned[offset]=1;
   }
   if(exterior.gap+exterior.near+exterior.distant)return held('direct-witness-foreign-exterior',exterior);
-  for(const [l,t,r,b] of protectedRanges)for(let y=t;y<b;y++)for(let x=l;x<r;x++)if(different(source,candidate,(y*w+x)*4))return held('protected-crop-held');
+  const protectedChanged=protectedRanges.map(([l,t,r,b])=>{
+   let count=0;for(let y=t;y<b;y++)for(let x=l;x<r;x++)if(different(source,candidate,(y*w+x)*4))count++;
+   return count;
+  });
+  if(protectedChanged.some(Boolean))return held('protected-crop-held',{protectedChanged});
   if(counts.some(n=>n<20))return held('direct-witness-row-ink');
   return {ranges,check(){
    if(before.width!==w||after.width!==w||before.height!==h||after.height!==h)return false;
@@ -272,4 +276,204 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
    return true;
   }};
  }catch{return held('direct-witness-readback');}
+}
+
+
+// Exact independent original→omission→visible pixel relation. The caller
+// must supply the independently source-bound omission, not a painted or
+// arbitrary canvas. Every change has exactly one text owner; all raster
+// envelope pixels are identical to the clean, source-only omission.
+export function ownedOmissionRasterProof({original,clean,final,width,height,scopes,rasters}={}){
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>2_000_000||
+    [original,clean,final].some(f=>f?.length!==width*height*4)||!Array.isArray(scopes)||scopes.length!==2||!Array.isArray(rasters)||rasters.length!==7)return null;
+ const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
+ if(![...scopes,...rasters].every(valid))return null;
+ const within=(r,x,y)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3];
+ const different=(a,b,i)=>a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3];
+ const omitted=[0,0],written=[0,0],protectedRemoval=Array(7).fill(0);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const k=(y*width+x)*4,removed=different(original,clean,k),added=different(clean,final,k),delta=different(original,final,k);
+  if(!removed&&!added&&!delta)continue;
+  const owners=scopes.flatMap((r,i)=>within(r,x,y)?[i]:[]);if(owners.length!==1)return null;
+  if(removed)omitted[owners[0]]++;if(added)written[owners[0]]++;
+  for(const [i,r] of rasters.entries())if(within(r,x,y)){
+   if(added)return null;
+   if(removed){if(i!==5||owners[0]!==1)return null;protectedRemoval[i]++;}
+  }
+ }
+ if(omitted.some(n=>n<20)||written.some(n=>n<20)||!protectedRemoval[5])return null;
+ return {omitted,written,protectedRemoval};
+}
+export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewport,protectedScopes){
+ try{
+  const w=before.width,h=before.height;
+  if(clean===before||clean===after||clean.width!==w||clean.height!==h||after.width!==w||after.height!==h)return null;
+  const project=scope=>{const [x,y]=viewport.convertToViewportPoint(scope[0],scope[3]),[X,Y]=viewport.convertToViewportPoint(scope[2],scope[1]);return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];};
+  const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  const original=read(before),omitted=read(clean),final=read(after),rasters=protectedScopes.map(project);
+  const proof=ownedOmissionRasterProof({original,clean:omitted,final,width:w,height:h,scopes:scopes.map(project),rasters});
+  const base=proof&&scopedDirectCanvasWitness(before,after,scopes,viewport);
+  if(!base)return null;
+  return {ranges:base.ranges,protectedRemoval:proof.protectedRemoval,check(){
+   if(!base.check()||before.width!==w||before.height!==h||after.width!==w||after.height!==h)return false;
+   const a=read(before),b=read(after);
+   if(a.length!==original.length||b.length!==final.length||original.some((n,i)=>n!==a[i]))return false;
+   for(const [l,t,r,z] of rasters)for(let y=t;y<z;y++)for(let x=l;x<r;x++)for(let c=0;c<4;c++)if(b[(y*w+x)*4+c]!==omitted[(y*w+x)*4+c])return false;
+   return true;
+  }};
+ }catch{return null;}
+}
+
+// Detached owner paint transaction for existing direct native protection.
+// Every proposed physical footprint is projected before painting; the
+// owner's actual scratch delta, not a rectangle guess, decides rejection.
+// No owner may commit through a prior native/raster witness failure.
+export function beginProtectedOwnerCanvas({target,createCanvas,footprints,current,verify}={}){
+ const equal=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
+ let scratch;
+ try{
+  const canvas=target.canvas,w=canvas.width,h=canvas.height;
+  const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[0]<r[2]&&r[1]<r[3];
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!Array.isArray(footprints)||!footprints.length||!footprints.every(valid)||!current()||!verify())return null;
+  const read=ctx=>ctx.getImageData(0,0,w,h),baseline=read(target);
+  const attrs=target.getContextAttributes?.(),transform=target.getTransform?.();
+  if(!attrs||!transform||target.globalAlpha!==1||target.globalCompositeOperation!=='source-over'||transform.a!==1||transform.b||transform.c||transform.d!==1||transform.e||transform.f)return null;
+  scratch=createCanvas(w,h);if(!scratch||scratch===canvas||scratch.width!==w||scratch.height!==h)return null;
+  const ctx=scratch.getContext('2d',{alpha:attrs.alpha,colorSpace:attrs.colorSpace,willReadFrequently:attrs.willReadFrequently});
+  if(!ctx||ctx.getContextAttributes?.()?.alpha!==attrs.alpha||ctx.getContextAttributes?.()?.colorSpace!==attrs.colorSpace){scratch.width=scratch.height=1;return null;}
+  ctx.imageSmoothingEnabled=target.imageSmoothingEnabled;ctx.imageSmoothingQuality=target.imageSmoothingQuality;
+  ctx.putImageData(baseline,0,0);
+  if(!equal(read(ctx).data,baseline.data)){scratch.width=scratch.height=1;return null;}
+  let done=false;
+  const dispose=()=>{scratch.width=scratch.height=1;};
+  const finish=({conflictingStamp=false,cancel=false,onCommit}={})=>{
+   if(done)return 'invalid';done=true;
+   try{
+    if(cancel||!current())return 'stale';
+    if(canvas.width!==w||canvas.height!==h||!equal(read(target).data,baseline.data)||!verify())return 'invalid';
+    if(conflictingStamp)return 'held';
+    const next=read(ctx);
+    for(const [l,t,r,b] of footprints)for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+     const i=(y*w+x)*4;if([0,1,2,3].some(j=>next.data[i+j]!==baseline.data[i+j]))return 'held';
+    }
+    if(!current())return 'stale';
+    target.putImageData(next,0,0);
+    if(!verify()||onCommit&&(!equal(read(target).data,next.data)||!onCommit(baseline.data,next.data))){
+     target.putImageData(baseline,0,0);
+     return equal(read(target).data,baseline.data)&&verify()?'held':'invalid';
+    }
+    return 'committed';
+   }catch{
+    try{if(current()&&canvas.width===w&&canvas.height===h)target.putImageData(baseline,0,0);}catch{}
+    return 'invalid';
+   }finally{dispose();}
+  };
+  return {context:ctx,finish};
+ }catch{if(scratch)scratch.width=scratch.height=1;return null;}
+}
+
+// A body owner may try several independent paint strategies. A failed or
+// caught strategy must not leave earlier partial tiles on the owner's
+// detached frame and then borrow a later strategy's success. Preserve
+// diagnostics on a truly no-paint false; rollback all paint metadata when
+// the failed attempt touched pixels or registered paint footprints.
+export async function attemptProtectedOwnerPaint({context,arrays,paint,catchFailure=true}={}){
+ if(!context){if(catchFailure)return paint().catch(()=>false);return paint();}
+ const w=context.canvas.width,h=context.canvas.height,read=()=>context.getImageData(0,0,w,h),before=read(),lengths=arrays.map(a=>a.length);
+ let result,failed=false,error;
+ try{result=await paint();}catch(e){failed=true;error=e;}
+ if(failed||!result){
+  if(context.canvas.width!==w||context.canvas.height!==h)throw Error('owner attempt frame changed');
+  const after=read().data;
+  const changed=after.length!==before.data.length||before.data.some((n,i)=>n!==after[i]);
+  const metadata=arrays.slice(2).some((a,i)=>a.length!==lengths[i+2])||
+    arrays[0].slice(lengths[0]).some(r=>['adjusted','image-text-replaced','ocr-image-text-replaced','image-caption'].includes(r?.state));
+  if(changed||metadata){
+   context.putImageData(before,0,0);
+   const restored=read().data;if(restored.length!==before.data.length||before.data.some((n,i)=>n!==restored[i]))throw Error('owner attempt rollback failed');
+   arrays.forEach((a,i)=>{a.length=lengths[i];});
+  }
+  if(failed&&!catchFailure)throw error;
+  return false;
+ }
+ return result;
+}
+
+
+// Saved PDF paint is append-only. Defer each logical owner's page operators
+// until all of its actual clip/paint bounds are disjoint from the native
+// candidate protection at both independent host proof scales. A failed
+// optional strategy can rewind the command queue without touching the PDF.
+export function beginProtectedOwnerPdf({protectedScopes,viewports,current}={}){
+ const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
+ if(!Array.isArray(protectedScopes)||!protectedScopes.length||!protectedScopes.every(valid)||!Array.isArray(viewports)||viewports.length!==2||!current())return null;
+ const project=(q,v,halo)=>{
+  const a=v.convertToViewportPoint(q[0],q[3]),b=v.convertToViewportPoint(q[2],q[1]);
+  return [Math.floor(Math.min(a[0],b[0]))-halo,Math.floor(Math.min(a[1],b[1]))-halo,Math.ceil(Math.max(a[0],b[0]))+halo,Math.ceil(Math.max(a[1],b[1]))+halo];
+ };
+ const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+ const footprints=viewports.map(v=>protectedScopes.map(q=>project(q,v,1)));
+ if(footprints.some(group=>!group.every(valid)))return null;
+ let done=false;const commands=[];
+ return {
+  checkpoint:()=>commands.length,
+  rewind(n){if(done||!Number.isSafeInteger(n)||n<0||n>commands.length)throw Error('invalid PDF owner checkpoint');commands.length=n;},
+  add(bounds,apply){if(done||!valid(bounds)||typeof apply!=='function'||commands.length>=512)throw Error('invalid PDF owner paint');commands.push({bounds:bounds.slice(),apply});},
+  finish({cancel=false,conflictingStamp=false}={}){
+   if(done)return 'invalid';done=true;
+   if(cancel||!current())return 'stale';
+   if(conflictingStamp||commands.some(({bounds})=>viewports.some((v,i)=>{const q=project(bounds,v,1);return !valid(q)||footprints[i].some(p=>overlaps(q,p));})))return 'held';
+   // Failure during real PDF mutation must invalidate the entire candidate,
+   // never return a partially appended owner as successful.
+   try{for(const {apply} of commands)apply();return current()?'committed':'invalid';}catch{return 'invalid';}
+  }
+ };
+}
+export async function attemptProtectedOwnerPdf({transaction,arrays,paint,catchFailure=true}={}){
+ const checkpoint=transaction.checkpoint(),lengths=arrays.map(a=>a.length);
+ let result,error,failed=false;
+ try{result=await paint();}catch(e){error=e;failed=true;}
+ if(failed||!result){
+  if(transaction.checkpoint()!==checkpoint||arrays.slice(2).some((a,i)=>a.length!==lengths[i+2])){
+   transaction.rewind(checkpoint);arrays.forEach((a,i)=>{a.length=lengths[i];});
+  }
+  if(failed&&!catchFailure)throw error;
+  return false;
+ }
+ return result;
+}
+
+// Exact committed-owner exterior ledger. The initial native candidate has
+// already independently proved every exterior pixel equal to the original.
+// Each accepted owner must account for every changed byte in its own actual
+// recorded paint boxes; all prior pixels remain chained byte-for-byte.
+// Only a bounded count/hash is exposed, never geometry, pixels or source.
+export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedScopes,current}={}){
+ try{
+  const w=target.canvas.width,h=target.canvas.height,read=()=>target.getImageData(0,0,w,h).data,valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[0]<r[2]&&r[1]<r[3];
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!sourceScopes?.length||!protectedScopes?.length||![...sourceScopes,...protectedScopes].every(valid)||!current())return null;
+  const initial=read();let expected=initial.slice(),owners=0;
+  const same=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]),inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],changed=(a,b,k)=>[0,1,2,3].some(j=>a[k+j]!==b[k+j]);
+  return {
+   accept(before,after,boxes){
+    if(!current()||!same(before,expected)||after.length!==expected.length||!Array.isArray(boxes)||boxes.length>512||!boxes.every(valid))return false;
+    let changes=0;
+    for(let i=0;i<w*h;i++){const k=i*4;if(!changed(before,after,k))continue;const x=i%w,y=Math.floor(i/w);
+     if(!boxes.some(q=>inside(q,x,y))||[...sourceScopes,...protectedScopes].some(q=>inside(q,x,y)))return false;changes++;
+    }
+    if(changes){if(owners>=300)return false;owners++;expected=after.slice();}
+    return true;
+   },
+   async seal(){
+    if(!current()||!same(read(),expected))return null;
+    const packed=new Uint8Array(w*h*12),view=new DataView(packed.buffer);let count=0;
+    for(let i=0;i<w*h;i++){const k=i*4;if(!changed(initial,expected,k))continue;
+     const x=i%w,y=Math.floor(i/w);if([...sourceScopes,...protectedScopes].some(q=>inside(q,x,y)))return null;
+     const at=count++*12;view.setUint32(at,i);packed.set(initial.subarray(k,k+4),at+4);packed.set(expected.subarray(k,k+4),at+8);
+    }
+    const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',packed.subarray(0,count*12))),n=>n.toString(16).padStart(2,'0')).join('');
+    return current()&&same(read(),expected)?{owners,count,sha}:null;
+   }
+  };
+ }catch{return null;}
 }

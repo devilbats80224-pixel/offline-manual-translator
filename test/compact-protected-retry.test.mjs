@@ -137,3 +137,22 @@ test('a repeated source echo cannot obtain a second compact allowance from child
  const out=await renderText('Use a MiraWIPE cloth. Inspect the chamber wall.',terms,async q=>{calls.push(q);return q;},{maintenanceContext:true});
  assert.equal(out.untranslated,true);assert.equal(calls.filter(q=>compact.test(q)).length,1);
 });
+
+test('only fully delimited ordered legacy padding damage replaces the existing compact budget with letters',async()=>{
+ const s='Inspect the quartz window after 12 s.',old='檢查石英窗 QZXMNAB0CDXZQ。',good='在 QZXMNKAXZQ 之後檢查石英窗。';
+ async function run(legacy,answer=good){
+  const calls=[];const out=await renderText(s,new Map(),async q=>{calls.push(q);if(q.includes('QZXMNAB'))return legacy;if(q.includes('QZXMNK'))return answer;if(q.includes('QZXMN0000XZQ'))return '在 QZXMN0000XZQ 之後檢查石英窗。';return q;},{maintenanceContext:true,documentMaintenanceContext:true});
+  return {calls,out};
+ }
+ const r=await run(old);
+ assert.equal(r.calls.length,3);assert.ok(r.calls[2].includes('QZXMNKAXZQ'));assert.equal(r.out.retryKind,'letter-protected-whole');assert.equal(r.out.review,true);assert.equal(r.out.verifiedProcedure,false);assert.equal(r.out.untranslated,false);
+ for(const bad of ['檢查石英窗。','在 QZXMNKAXZQ 檢查石英窗。',good+' stop now', '在 QZXMNKAXZQ 之後不檢查石英窗。','在 QZXMNKAXZQ 之後無需檢查石英窗。', '在 QZXMNKAXZQ 之後不必再檢查石英窗。','在 QZXMNKAXZQ 之後無需 進行檢查石英窗。','在 QZXMNKAXZQ 之後未檢查石英窗。','在 QZXMNKAXZQ 之後無法檢查石英窗。',good+' 999',good+' QZXMNKAXZQ',good.replace('KAX','KBX'),good.toLowerCase()]){const q=await run(old,bad);assert.equal(q.calls.length,3);assert.equal(q.out.untranslated,true);}
+ for(const unknown of ['檢查 QZXMNAB1CDXZQ。','檢查 QZXMNAB0CD。','檢查 QZXMNAB0CDXZQ QZXMNAB0CDXZQ。','檢查 QZXMNAB0000CDXZQ QZXMNAB0CDXZQ。']){const q=await run(unknown);assert.ok(q.calls.every(x=>!x.includes('QZXMNK')));}
+ const ordinary=await run('檢查 QZXMNAB0000CDXZQ。');assert.ok(ordinary.calls.every(x=>!x.includes('QZXMNK')));
+});
+
+test('letter positive imperative allows incidental 不 in the actual named material',async()=>{
+ const s='Inspect the stainless steel fixture after 12 s.',calls=[];
+ const out=await renderText(s,new Map(),async q=>{calls.push(q);if(q.includes('QZXMNAB'))return '檢查不鏽鋼治具 QZXMNAB0CDXZQ。';if(q.includes('QZXMNK'))return '在 QZXMNKAXZQ 之後檢查不鏽鋼治具。';return q;},{maintenanceContext:true,documentMaintenanceContext:true});
+ assert.equal(calls.length,3);assert.equal(out.retryKind,'letter-protected-whole');assert.equal(out.review,true);assert.equal(out.verifiedProcedure,false);assert.match(out.text,/檢查不鏽鋼治具/u);
+});

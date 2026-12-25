@@ -125,14 +125,14 @@ self.onmessage=async({data,ports})=>{
     const result=await prepareFo13Page4NativeCandidate({...opts,source:prior?.bytes??safe.source,sourceSha:prior?.binding.sha??safe.sourceSha,...(prior?{original:safe.source,priorPage5:prior}:{}),request:intent});
     if(!result||result.binding.sourceSha!==(prior?.binding.sha??safe.sourceSha)||await hash(result.bytes)!==result.binding.sha)return miss();
     const b=prior?.binding;
-    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:result.binding.sha,pageNumber:4,displayRotation:0,scopes:result.binding.scopes,proofs:result.binding.changes,...(b?{fo13Prior:{sourceSha:b.sourceSha,finalSha:b.sha,pageNumber:5,displayRotation:0,scopes:b.scopes,proofs:b.changes}}:{})},[result.bytes.buffer]);
+    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:result.binding.sha,pageNumber:4,displayRotation:0,scopes:result.binding.scopes,proofs:result.binding.changes,...(b?{fo13RasterAttribution:prior.rasterAttribution,fo13Prior:{sourceSha:b.sourceSha,finalSha:b.sha,pageNumber:5,displayRotation:0,scopes:b.scopes,proofs:b.changes}}:{})},[result.bytes.buffer]);
    }
    if(intent.rows.length===1&&intent.rows[0].kind==='fo13-two-line'){
     const result=await prepareFo13TwoLineNativeCandidate({source:safe.source,sourceSha:safe.sourceSha,request:intent,
       open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}});
     if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
     return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:result.binding.sha,pageNumber:5,
-      displayRotation:0,scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
+      displayRotation:0,scopes:result.binding.scopes,proofs:result.binding.changes,fo13RasterAttribution:result.rasterAttribution},[result.bytes.buffer]);
    }
    const task=open(safe.source.slice());
    let targets;

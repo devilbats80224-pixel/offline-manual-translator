@@ -14,17 +14,33 @@ import {detectAutomaticMemoryScope} from '../src/automatic-translation-memory.mj
 import {detectDocumentChamber} from '../src/chamber-context.mjs';
 import {cassetteFeedProcedureContext} from '../src/procedure-zh.mjs';
 import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+import {bundledOccurrenceSourcePins} from '../src/reviewed-pair-occurrence-source-pins.mjs';
+import {exactJoinedOccurrenceAnchor} from '../scripts/reviewed-pair-occurrence-reproof.mjs';
+import {bundledContextualLabelSourcePins} from '../src/reviewed-pair-contextual-label-source-pins.mjs';
+import {bundledFinalFiniteSourcePins} from '../src/reviewed-pair-final-finite-source-pins.mjs';
+import {bundledNavigationSourcePins} from '../src/reviewed-pair-navigation-source-pins.mjs';
+import {bundledEquipmentNounSourcePins} from '../src/reviewed-pair-equipment-noun-source-pins.mjs';
+import {bundledRecoveryTimeSourcePins} from '../src/reviewed-pair-recovery-time-source-pins.mjs';
+import {bundledClosedLabelSourcePins} from '../src/reviewed-pair-closed-label-source-pins.mjs';
+import {nativeItems,exactSourceAnchor} from '../scripts/reviewed-pair-source-reproof.mjs';
 import {bundledResidualSourcePins} from '../src/reviewed-pair-bulk-residual-pins.mjs';
 import {bundledBulkSourcePins} from '../src/reviewed-pair-bulk-source-pins.mjs';
 import {bundledReviewedPairIndex,bundledReviewedPairSourcePins} from '../src/reviewed-pair-bundled.mjs';
 import {prepareContextBatchPage,contextBatchDraft} from '../src/reviewed-pair-app-bridge.mjs';
-const H=x=>createHash('sha256').update(x).digest('hex');
-export async function verifyReviewedPairAppPublicFixture(root){
+const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));
+export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=false,precisionOnly=false,closedOnly=false,newOnly=false,recoveryOnly=false,equipmentOnly=false,navigationOnly=false,finalFiniteOnly=false,contextualLabelOnly=false}={}){
  const manifest=await readFile(path.join(root,'manifest.json'));
  assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
- const registry=JSON.parse(manifest).rows,fixtureRoot=await realpath(path.join(root,'fixtures')),pins=bundledReviewedPairSourcePins(),index=await bundledReviewedPairIndex();
- assert.ok(index);assert.equal(pins.length,1706);assert.equal(index.records,pins.length);assert.equal(index.held,0);
- let pages=0,hits=0,held=0,negatives=0,novel=0,bulkHits=0,residualHits=0;
+ const registry=JSON.parse(manifest).rows,fixtureRoot=await realpath(path.join(root,'fixtures')),allPins=bundledReviewedPairSourcePins(),pins=contextualLabelOnly?bundledContextualLabelSourcePins:finalFiniteOnly?bundledFinalFiniteSourcePins:navigationOnly?bundledNavigationSourcePins:equipmentOnly?bundledEquipmentNounSourcePins:recoveryOnly?bundledRecoveryTimeSourcePins:newOnly?[...bundledOccurrenceSourcePins,...bundledClosedLabelSourcePins,...bundledRecoveryTimeSourcePins,...bundledEquipmentNounSourcePins,...bundledNavigationSourcePins,...bundledFinalFiniteSourcePins,...bundledContextualLabelSourcePins]:closedOnly?bundledClosedLabelSourcePins:precisionOnly?bundledOccurrenceSourcePins.slice(55):occurrenceOnly?bundledOccurrenceSourcePins:allPins,index=await bundledReviewedPairIndex();
+ assert.ok(index);assert.equal(allPins.length,1941);assert.equal(index.records,allPins.length);assert.equal(index.held,0);
+ let pages=0,hits=0,held=0,negatives=0,novel=0,bulkHits=0,residualHits=0,occurrenceHits=0,closedHits=0,recoveryHits=0,equipmentHits=0,navigationHits=0,finalFiniteHits=0,contextualLabelHits=0;
+ const contextualLabel=new Set(bundledContextualLabelSourcePins),contextualLabelRoles=new Set(),contextualLabelModeHits={ordinary:0,sop:0};
+ const finalFinite=new Set(bundledFinalFiniteSourcePins),finalFiniteRoles=new Set(),finalFiniteModeHits={ordinary:0,sop:0};
+ const navigation=new Set(bundledNavigationSourcePins),navigationRoles=new Set(),navigationModeHits={ordinary:0,sop:0};
+ const equipment=new Set(bundledEquipmentNounSourcePins),equipmentRoles=new Set(),equipmentModeHits={ordinary:0,sop:0};
+ const recovery=new Set(bundledRecoveryTimeSourcePins),recoveryRoles=new Set(),recoveryModeHits={ordinary:0,sop:0};
+ const closed=new Set(bundledClosedLabelSourcePins),closedRoles=new Set(),closedModeHits={ordinary:0,sop:0};
+ const occurrence=new Set(bundledOccurrenceSourcePins),occurrenceStates=new Set(),occurrenceModeHits={ordinary:0,sop:0};
  const residual=new Set(bundledResidualSourcePins),residualStates=new Set(),residualModeHits={ordinary:0,sop:0};
  const bulk=new Set(bundledBulkSourcePins),bulkStates=new Set(),bulkModeHits={ordinary:0,sop:0};
  const newStates=new Set(),modeHits={ordinary:0,sop:0};
@@ -40,10 +56,11 @@ export async function verifyReviewedPairAppPublicFixture(root){
   assert.equal(await realpath(p),p);const st=await lstat(p);assert.ok(st.isFile()&&!st.isSymbolicLink());
   const bytes=await readFile(p);assert.equal(bytes.length,m.bytes);assert.equal(H(bytes),edition);
   const task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
-  const sections=[];
+  const sections=[],occurrenceNative=new Map();
   try{const pdf=await task.promise;assert.equal(pdf.numPages,m.pages);
    for(let page=1;page<=pdf.numPages;page++){
-    const pg=await pdf.getPage(page);sections.push((await extractNativePdfPageText({pg,raw:await pg.getTextContent(),view:pg.getViewport({scale:1}),p:page,OPS})).section);pages++;
+    const pg=await pdf.getPage(page),raw=await pg.getTextContent();sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS})).section);pages++;
+    if([...bundledOccurrenceSourcePins,...bundledClosedLabelSourcePins,...bundledRecoveryTimeSourcePins,...bundledEquipmentNounSourcePins,...bundledNavigationSourcePins,...bundledFinalFiniteSourcePins,...bundledContextualLabelSourcePins].some(r=>r.edition===edition&&r.page===page)){const items=nativeItems(raw,pg.getViewport({scale:2}));occurrenceNative.set(page,{items,native:J(items),geometry:J([pg.view,pg.rotate])});}
    }
   }finally{await task.destroy();}
   const doc={fileDigest:edition,sections,renderComparison(){}},profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScope(sections);
@@ -87,6 +104,35 @@ export async function verifyReviewedPairAppPublicFixture(root){
       const overridden=await prepareContextBatchPage(index,{...args,overridden:v=>v===u});assert.equal(overridden.has(u),false);
      }
     }
+    if(closed.has(r)||recovery.has(r)||equipment.has(r)||navigation.has(r)||finalFinite.has(r)||contextualLabel.has(r)){
+     const source=occurrenceNative.get(page);assert.equal(source.native,r.sourceNativeSHA);assert.equal(source.geometry,r.sourceGeometrySHA);assert.equal(exactSourceAnchor(source.items,u.orig),r.nativeAnchorSHA);
+     const contextLabel=contextualLabel.has(r),finite=finalFinite.has(r),navigated=navigation.has(r),recovered=recovery.has(r),equipped=equipment.has(r),roleSet=contextLabel?contextualLabelRoles:finite?finalFiniteRoles:navigated?navigationRoles:equipped?equipmentRoles:recovered?recoveryRoles:closedRoles,roleModeHits=contextLabel?contextualLabelModeHits:finite?finalFiniteModeHits:navigated?navigationModeHits:equipped?equipmentModeHits:recovered?recoveryModeHits:closedModeHits;if(contextLabel)contextualLabelHits++;else if(finite)finalFiniteHits++;else if(navigated)navigationHits++;else if(equipped)equipmentHits++;else if(recovered)recoveryHits++;else closedHits++;assert.equal(draft.a.verifiedProcedure,false);
+     if(!roleSet.has(r.role)){
+      roleSet.add(r.role);
+      for(const mode of ['ordinary','sop']){
+       assert.match(app,mode==='sop'?/translateJobs\(\[job\],\{focusPage:page\}\)/u:/async function runBatch\(eligible\)[\s\S]*?translateJobs\(/u);
+       let provider=0;const resolved=await invoke(receipts,()=>false,contextBatchDraft,u,()=>{provider++;return null;});
+       assert.equal(provider,0);assert.equal(H(resolved.a.text),r.targetSHA);roleModeHits[mode]++;
+       assert.throws(()=>invoke(receipts,v=>v===u,contextBatchDraft,u,()=>{provider++;return null;}),/已核對句庫/u);assert.equal(provider,0);
+      }
+      const overridden=await prepareContextBatchPage(index,{...args,overridden:v=>v===u});assert.equal(overridden.has(u),false);
+     }
+    }
+    if(occurrence.has(r)){
+     const source=occurrenceNative.get(page);assert.equal(source.native,r.sourceNativeSHA);assert.equal(source.geometry,r.sourceGeometrySHA);
+     assert.equal(exactJoinedOccurrenceAnchor(source.items,u,units),r.nativeAnchorSHA);
+     occurrenceHits++;assert.equal(draft.a.verifiedProcedure,['context-verified-relation','typed-role-verified'].includes(r.state));
+     if(!occurrenceStates.has(r.state)){
+      occurrenceStates.add(r.state);
+      for(const mode of ['ordinary','sop']){
+       assert.match(app,mode==='sop'?/translateJobs\(\[job\],\{focusPage:page\}\)/u:/async function runBatch\(eligible\)[\s\S]*?translateJobs\(/u);
+       let provider=0;const resolved=await invoke(receipts,()=>false,contextBatchDraft,u,()=>{provider++;return null;});
+       assert.equal(provider,0);assert.equal(H(resolved.a.text),r.targetSHA);occurrenceModeHits[mode]++;
+       assert.throws(()=>invoke(receipts,v=>v===u,contextBatchDraft,u,()=>{provider++;return null;}),/已核對句庫/u);assert.equal(provider,0);
+      }
+      const overridden=await prepareContextBatchPage(index,{...args,overridden:v=>v===u});assert.equal(overridden.has(u),false);
+     }
+    }
     if(newEvidence.has(r.reviewEvidenceSHA)){
      assert.equal(draft.a.verifiedProcedure,r.state==='context-verified-relation');
      if(!newStates.has(r.state)){
@@ -106,7 +152,7 @@ export async function verifyReviewedPairAppPublicFixture(root){
      }
     }
    }
-   if(!novel&&receipts.size){
+   if(!contextualLabelOnly&&!finalFiniteOnly&&!navigationOnly&&!equipmentOnly&&!recoveryOnly&&!newOnly&&!closedOnly&&!occurrenceOnly&&!novel&&receipts.size){
     // A distinct document with genuinely identical source context must
     // qualify without borrowing the first document's physical coordinates.
     // Use a different edition with cloned source rows/coordinates; its own
@@ -124,9 +170,18 @@ export async function verifyReviewedPairAppPublicFixture(root){
    }
   }
  }
+ if(contextualLabelOnly){assert.equal(hits,14);assert.equal(held,0);assert.equal(contextualLabelHits,14);assert.equal(contextualLabelRoles.size,8);assert.deepEqual(contextualLabelModeHits,{ordinary:8,sop:8});return {sourcePages:pages,contextualLabelHits,contextualLabelModeHits,automaticStore:false,paintAuthority:false};}
+ if(finalFiniteOnly){assert.equal(hits,6);assert.equal(held,0);assert.equal(finalFiniteHits,6);assert.equal(finalFiniteRoles.size,3);assert.deepEqual(finalFiniteModeHits,{ordinary:3,sop:3});return {sourcePages:pages,finalFiniteHits,finalFiniteModeHits,automaticStore:false,paintAuthority:false};}
+ if(navigationOnly){assert.equal(hits,41);assert.equal(held,0);assert.equal(navigationHits,41);assert.equal(navigationRoles.size,5);assert.deepEqual(navigationModeHits,{ordinary:5,sop:5});return {sourcePages:pages,navigationHits,navigationModeHits,automaticStore:false,paintAuthority:false};}
+ if(equipmentOnly){assert.equal(hits,27);assert.equal(held,0);assert.equal(equipmentHits,27);assert.equal(equipmentRoles.size,2);assert.deepEqual(equipmentModeHits,{ordinary:2,sop:2});return {sourcePages:pages,equipmentHits,equipmentModeHits,automaticStore:false,paintAuthority:false};}
+ if(recoveryOnly){assert.equal(hits,2);assert.equal(held,0);assert.equal(recoveryHits,2);assert.equal(recoveryRoles.size,1);assert.deepEqual(recoveryModeHits,{ordinary:1,sop:1});return {sourcePages:pages,recoveryHits,recoveryModeHits,automaticStore:false,paintAuthority:false};}
+ if(newOnly){assert.equal(hits,235);assert.equal(held,0);assert.equal(occurrenceHits,62);assert.equal(occurrenceStates.size,4);assert.deepEqual(occurrenceModeHits,{ordinary:4,sop:4});assert.equal(closedHits,83);assert.equal(closedRoles.size,5);assert.deepEqual(closedModeHits,{ordinary:5,sop:5});assert.equal(recoveryHits,2);assert.deepEqual(recoveryModeHits,{ordinary:1,sop:1});assert.equal(equipmentHits,27);assert.deepEqual(equipmentModeHits,{ordinary:2,sop:2});assert.equal(navigationHits,41);assert.equal(navigationRoles.size,5);assert.deepEqual(navigationModeHits,{ordinary:5,sop:5});assert.equal(finalFiniteHits,6);assert.equal(finalFiniteRoles.size,3);assert.deepEqual(finalFiniteModeHits,{ordinary:3,sop:3});assert.equal(contextualLabelHits,14);assert.equal(contextualLabelRoles.size,8);assert.deepEqual(contextualLabelModeHits,{ordinary:8,sop:8});return {sourcePages:pages,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,recoveryHits,recoveryModeHits,equipmentHits,equipmentModeHits,navigationHits,navigationModeHits,finalFiniteHits,finalFiniteModeHits,contextualLabelHits,contextualLabelModeHits,automaticStore:false,paintAuthority:false};}
+ if(closedOnly){assert.equal(hits,83);assert.equal(held,0);assert.equal(closedHits,83);assert.equal(closedRoles.size,5);assert.deepEqual(closedModeHits,{ordinary:5,sop:5});return {sourcePages:pages,closedHits,closedModeHits,automaticStore:false,paintAuthority:false};}
+ if(precisionOnly){assert.equal(hits,7);assert.equal(held,0);assert.equal(occurrenceHits,7);assert.equal(occurrenceStates.size,2);assert.deepEqual(occurrenceModeHits,{ordinary:2,sop:2});return {sourcePages:pages,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,automaticStore:false,paintAuthority:false};}
+ if(occurrenceOnly){assert.equal(hits,62);assert.equal(held,0);assert.equal(occurrenceHits,62);assert.equal(occurrenceStates.size,4);assert.deepEqual(occurrenceModeHits,{ordinary:4,sop:4});return {sourcePages:pages,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,automaticStore:false,paintAuthority:false};}
  assert.equal(novel,1);assert.equal(newStates.size,3);assert.deepEqual(modeHits,{ordinary:3,sop:3});assert.equal(negatives,14);assert.equal(hits+held,pins.length);
  assert.equal(held,pins.filter(r=>r.state==='source-only').length,'held source-only never becomes a successful lookup');
- assert.equal(hits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits,1699);assert.equal(held,7);assert.equal(bulkHits,302);assert.equal(bulkStates.size,2);assert.deepEqual(bulkModeHits,{ordinary:2,sop:2});assert.equal(residualHits,244);assert.equal(residualStates.size,4);assert.deepEqual(residualModeHits,{ordinary:4,sop:4});
- return {sourcePages:pages,hashOnlyRecords:pins.length,actualLookups:hits,held,novel,negatives,modeHits,bulkHits,bulkModeHits,residualHits,residualModeHits,automaticStore:false,paintAuthority:false};
+ assert.equal(hits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits,1934);assert.equal(held,7);assert.equal(bulkHits,302);assert.equal(bulkStates.size,2);assert.deepEqual(bulkModeHits,{ordinary:2,sop:2});assert.equal(residualHits,244);assert.equal(residualStates.size,4);assert.deepEqual(residualModeHits,{ordinary:4,sop:4});assert.equal(occurrenceHits,62);assert.equal(occurrenceStates.size,4);assert.deepEqual(occurrenceModeHits,{ordinary:4,sop:4});assert.equal(closedHits,83);assert.equal(closedRoles.size,5);assert.deepEqual(closedModeHits,{ordinary:5,sop:5});assert.equal(recoveryHits,2);assert.deepEqual(recoveryModeHits,{ordinary:1,sop:1});assert.equal(equipmentHits,27);assert.deepEqual(equipmentModeHits,{ordinary:2,sop:2});assert.equal(navigationHits,41);assert.equal(navigationRoles.size,5);assert.deepEqual(navigationModeHits,{ordinary:5,sop:5});assert.equal(finalFiniteHits,6);assert.equal(finalFiniteRoles.size,3);assert.deepEqual(finalFiniteModeHits,{ordinary:3,sop:3});assert.equal(contextualLabelHits,14);assert.equal(contextualLabelRoles.size,8);assert.deepEqual(contextualLabelModeHits,{ordinary:8,sop:8});
+ return {sourcePages:pages,hashOnlyRecords:pins.length,actualLookups:hits,held,novel,negatives,modeHits,bulkHits,bulkModeHits,residualHits,residualModeHits,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,recoveryHits,recoveryModeHits,equipmentHits,equipmentModeHits,navigationHits,navigationModeHits,finalFiniteHits,finalFiniteModeHits,contextualLabelHits,contextualLabelModeHits,automaticStore:false,paintAuthority:false};
 }
-if(process.argv[1]&&await realpath(process.argv[1])===await realpath(new URL(import.meta.url).pathname))console.log(JSON.stringify(await verifyReviewedPairAppPublicFixture(await realpath(process.argv[2]??''))));
+if(process.argv[1]&&await realpath(process.argv[1])===await realpath(new URL(import.meta.url).pathname))console.log(JSON.stringify(await verifyReviewedPairAppPublicFixture(await realpath(process.argv[2]??''),{occurrenceOnly:process.argv[3]==='--occurrence-only',precisionOnly:process.argv[3]==='--precision-only',closedOnly:process.argv[3]==='--closed-only',newOnly:process.argv[3]==='--new-only',recoveryOnly:process.argv[3]==='--recovery-only',equipmentOnly:process.argv[3]==='--equipment-only',navigationOnly:process.argv[3]==='--navigation-only',finalFiniteOnly:process.argv[3]==='--final-finite-only',contextualLabelOnly:process.argv[3]==='--contextual-label-only'})));

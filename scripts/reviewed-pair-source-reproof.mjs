@@ -19,16 +19,17 @@ import {admitsDomainSentence} from '../src/domain-candidate-admission.mjs';
 import {automaticReuseSourceEligible} from '../src/automatic-translation-memory.mjs';
 import {captureReviewedPairDocument,compileReviewedPairRecords,buildReviewedPairIndex,lookupReviewedPairs} from '../src/reviewed-pair-index.mjs';
 import {readExactAuditBatch,classifyReviewedPairAudit} from './reviewed-pair-audit-intake.mjs';
-import {exactReviewedRoleReading,exactReviewedNamedHeader,exactReviewedClosedLabel} from '../src/reviewed-pair-role-reproof.mjs';
+import {exactReviewedRoleReading,exactReviewedNamedHeader,exactReviewedClosedLabel,exactReviewedEquipmentNoun,exactReviewedNavigationLabel} from '../src/reviewed-pair-role-reproof.mjs';
+import {readReviewedContextualLabel,exactReviewedContextualLabel,reviewedContextualLabelRoles} from '../src/reviewed-contextual-labels.mjs';
 import {reproveLocalContextBatchRelation} from '../src/reviewed-pair-app-bridge.mjs';
 import {bundledReviewedPairSourcePins,bundledReviewedPairRoleProof} from '../src/reviewed-pair-bundled.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x)),need=(x,reason)=>{if(!x)throw Error(reason);},hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const norm=x=>x.normalize('NFC').replace(/\s+/gu,' ').trim();
 const validNative=x=>x&&typeof x.text==='string'&&x.text.length<=20000&&[x.x,x.y,x.w,x.h].every(Number.isFinite)&&x.w>=0&&x.h>0;
-export function exactSourceAnchor(items,source){
+export function exactSourceAnchorCandidates(items,source){
  // Independently apply the same native contiguous witness used by the
  // exact fixed-product audit (32 source items, six lines, no fuzzy match).
- const needle=norm(source),matches=[];if(!needle)return null;
+ const needle=norm(source),matches=[];if(!needle)return [];
  for(let i=0;i<items.length;i++){
   const start=items[i];if(!validNative(start)||start.upright!==true)continue;
   let joined='',lineStart=start,lines=1;
@@ -42,9 +43,10 @@ export function exactSourceAnchor(items,source){
    if(joined===needle){const span=items.slice(i,j+1);matches.push({start:i,end:j,itemsSha:J(span),boxes:span.map(({x,y,w,h})=>[x,y,w,h])});break;}
   }
  }
- return matches.length===1?J(matches[0]):null;
+ return matches;
 }
-function nativeItems(raw,view){
+export function exactSourceAnchor(items,source){const matches=exactSourceAnchorCandidates(items,source);return matches.length===1?J(matches[0]):null;}
+export function nativeItems(raw,view){
  return raw.items.filter(i=>typeof i.str==='string'&&i.str.trim()).map(i=>{
   const x=i.transform[4],y=i.transform[5],w=i.width,h=i.height,points=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>view.convertToViewportPoint(a,b));
   return {text:i.str,x,y,w,h,pixelBox:[Math.min(...points.map(q=>q[0])),Math.min(...points.map(q=>q[1])),Math.max(...points.map(q=>q[0])),Math.max(...points.map(q=>q[1]))],upright:Math.abs(i.transform[1])<.02&&Math.abs(i.transform[2])<.02&&i.transform[0]>0&&i.transform[3]>0};
@@ -72,7 +74,7 @@ const roleReaders=Object.freeze([
  ['readHdpMaintenanceLabel','equipment-ui'],['readSupplyLabel','counted-bom'],
  ...['maintenance-stage-heading','document-section-heading','revision-column-heading','known-institution-heading','signed-revision-record'].map(r=>['readApprovedDomainRelation',r])
 ]);
-const closedRoles=['document-reference-disclaimer','note-heading','objective-heading','procedure-comparison-heading','instructions-heading','revision-date-heading'];
+const closedRoles=['document-reference-disclaimer','note-heading','objective-heading','procedure-comparison-heading','instructions-heading','revision-date-heading','vacuum-residue-heading','vacuum-maintenance-method-heading','process-residue-heading','asml-stepper-title','vacuum-components-heading','recovery-time-label'];
 const namedRoles=['named-maintenance-procedure-header','named-equipment-procedure-title','named-equipment-module-heading'];
 const sensitive=/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|(?:https?:\/\/|www\.)/iu;
 const safeReading=(source,target)=>typeof target==='string'&&source!==target&&!sensitive.test(source)&&!sensitive.test(target)&&printedNumericInvariant(source,target).exact&&printedNumericInvariant(source,target).rawOrderMatch&&admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length;
@@ -99,6 +101,22 @@ export async function reproveResidualRelation(source,targetSHA,terms,context,obs
     return {role,state:'typed-label-verified',text:exact,roleProof:{roleReader:'safeLabels',readerContextDependent:false,profilesReproved:['fab','litho']}};
    }
   }
+  const equipmentRole=['vacuum-chamber-noun','wafer-workpiece-noun'].find(role=>exactReviewedEquipmentNoun(source,draft.text,role,terms,context.nativePageLines));
+  if(equipmentRole){
+   for(const profile of ['fab','litho'])for(const maintenanceContext of [false,true])if(!await prove(parseGlossary(defaultTerms(profile)),{maintenanceContext}))return null;
+   return {role:equipmentRole,state:'typed-label-verified',text:draft.text,roleProof:{roleReader:'exactVerifiedEquipmentLabel',readerContextDependent:false,profilesReproved:['fab','litho']}};
+  }
+  const navigationRole=['navigation-control-label','navigation-equipment-heading','navigation-printed-revision','navigation-numbered-section','navigation-figure-caption'].find(role=>exactReviewedNavigationLabel(source,draft.text,role));
+  if(navigationRole){
+   for(const profile of ['fab','litho'])for(const maintenanceContext of [false,true])if(!await prove(parseGlossary(defaultTerms(profile)),{maintenanceContext}))return null;
+   return {role:navigationRole,state:'typed-label-verified',text:draft.text,roleProof:{roleReader:'readNavigation',readerContextDependent:false,profilesReproved:['fab','litho']}};
+  }
+  const contextual=reviewedContextualLabelRoles.find(role=>exactReviewedContextualLabel(source,draft.text,role))&&readReviewedContextualLabel(source,terms,context.nativePageLines)===draft.text;
+  if(contextual){
+   for(const profile of ['fab','litho'])for(const maintenanceContext of [false,true])if(!await prove(parseGlossary(defaultTerms(profile)),{...context,profile,maintenanceContext}))return null;
+   const role=reviewedContextualLabelRoles.find(role=>exactReviewedContextualLabel(source,draft.text,role));
+   return {role,state:'typed-label-verified',text:draft.text,roleProof:{roleReader:'readReviewedContextualLabel',readerContextDependent:true,profilesReproved:['fab','litho']}};
+  }
   if(draft.verifiedProcedure!==true)return null;
   const named=namedRoles.find(r=>exactReviewedNamedHeader(source,draft.text,r));
   if(named&&await prove(defaultMap,context)&&await verifySavedProcedure(source,draft.text,terms,context)&&await prove(new Map(),context))return {role:named,state:'named-header-verified',text:draft.text};
@@ -115,19 +133,27 @@ export async function reproveResidualRelation(source,targetSHA,terms,context,obs
   return null;
  }catch{return null;}
 }
-function contextFor(document,token,page){
+export function contextFor(document,token,page){
  const sections=document.sections,index=page-1,s=sections[index],lines=s.units.map(u=>u.orig),front=sections.slice(0,2).flatMap(x=>x.units.map(u=>u.orig));
  const adjacent=offset=>{const p=sections[index+offset];return p?{page:p.p,lines:p.units.map(u=>u.orig)}:null;};
  return {profile:token.profile,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)},maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:maintenanceContext(front),
   chamberScope:token.profile==='fab'?detectDocumentChamber(sections,token.profile)?.scope??null:null,cassetteFeedContext:cassetteFeedProcedureContext(sections,document.publicManual),documentScope:token.scope,documentDigest:document.fileDigest,sourcePage:page,nativePageLines:lines,
   nativeDocumentRef:document,nativeSectionRef:s,nativePageUnits:s.units,nativePageRotation:s.view?.rotation,nativePageView:s.view,nativeDocumentLines:front};
 }
-export async function reproveAuditBatch({auditDirectory,indexSHA,fixtureDirectory,onProgress=()=>{},residual=false}){
+export async function reproveAuditBatch({auditDirectory,indexSHA,fixtureDirectory,onProgress=()=>{},residual=false,selected=null}){
  const {pages,identity}=readExactAuditBatch(auditDirectory,indexSHA),prior=bundledReviewedPairSourcePins(),intake=classifyReviewedPairAudit(pages,prior);
  const locator=r=>r.edition+':'+r.page+':'+r.ordinal,priorLocations=new Set(prior.map(locator)),allRows=new Map();
  for(const page of pages)for(const r of page.rows)if(r.kind==='body')allRows.set(locator({...r,edition:page.edition,page:page.page}),{...r,edition:page.edition,page:page.page});
- const queue=residual?intake.queue:intake.queue.filter(x=>x.disposition==='deterministic-reproof-required'),queued=new Set(queue.map(locator));
- const excluded=residual?[...allRows.values()].filter(r=>r.category==='chineseScreenClear'&&!priorLocations.has(locator(r))&&!queued.has(locator(r))):[];
+ const available=residual?intake.queue:intake.queue.filter(x=>x.disposition==='deterministic-reproof-required');
+ let queue=available;
+ if(selected!==null){
+  need(residual&&Array.isArray(selected)&&selected.length>0&&selected.length<=2000,'selected-source-bounds');
+  const exact=new Map(available.map(r=>[locator(r),r])),seen=new Set();
+  queue=selected.map(r=>{const k=locator(r),v=exact.get(k);
+   need(v&&!seen.has(k)&&['sourceSHA','targetSHA','sourceNativeSHA','sourceGeometrySHA','nativeAnchorSHA'].every(f=>v[f]===r[f]),'selected-source-identity');seen.add(k);return v;});
+ }
+ const queued=new Set(queue.map(locator));
+ const excluded=residual&&selected===null?[...allRows.values()].filter(r=>r.category==='chineseScreenClear'&&!priorLocations.has(locator(r))&&!queued.has(locator(r))):[];
  const prove=residual?reproveResidualRelation:reprovePriorityRelation;
  const manifestFile=resolve(fixtureDirectory,'manifest.json'),rawManifest=await readFile(manifestFile);need(H(rawManifest)===identity.manifestSha,'fixture-manifest');
  const manifest=JSON.parse(rawManifest),byEdition=new Map(manifest.rows.map(r=>[r.sha256,r]));need(byEdition.size===manifest.rows.length,'fixture-duplicate-edition');

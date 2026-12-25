@@ -46,7 +46,7 @@ test('generic contextual source and native geometry custody remains stale across
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.match(layout,/contextualStyleRevisions\.set\(unit,contextualStyleRevisions\.get\(unit\)\+1\)/u);
  assert.match(layout,/procedureGuards\.push\(contextualStyle\.current\)/u);
- assert.match(layout,/owner,klaBoldBinding\|\|contextualActive\?styleCurrent:undefined\)/u);
+ assert.match(layout,/owner,klaBoldBinding\|\|contextualActive\?styleCurrent:undefined,seamClip\)/u);
 });
 
 test('actual contextual ink path must preserve minority red source run instead of whole-box black, and refuse missing or late-stale evidence',async()=>{

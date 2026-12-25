@@ -2,12 +2,14 @@
 // index has its own provenance; the app cannot turn a draft, OCR or user file
 // into a reviewed-pair record. Local manual/automatic memory stays separate.
 import {captureReviewedPairDocument,lookupReviewedPairs} from './reviewed-pair-index.mjs';
-import {preserveInstruction,verifyAutomaticRelation,verifySavedProcedure,renderText,parseGlossary,safeLabels} from './core.mjs';
+import {preserveInstruction,verifyAutomaticRelation,verifySavedProcedure,renderText,parseGlossary,safeLabels,readNavigation} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues,maintenanceContext} from './translation-quality.mjs';
-import {exactReviewedRoleReading,exactReviewedNamedHeader,exactReviewedClosedLabel} from './reviewed-pair-role-reproof.mjs';
+import {exactReviewedRoleReading,exactReviewedNamedHeader,exactReviewedClosedLabel,exactReviewedEquipmentNoun,exactReviewedNavigationLabel} from './reviewed-pair-role-reproof.mjs';
+import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
+import {readReviewedContextualLabel,exactReviewedContextualLabel} from './reviewed-contextual-labels.mjs';
 import {bundledReviewedPairRoleProof} from './reviewed-pair-bundled.mjs';
 
 // Reproduce the deterministic reading from current live vocabulary; SHA-only
@@ -45,12 +47,13 @@ export async function reproveContextBatchRelation(source,targetSHA,terms,context
    return proof?reproveLocalContextBatchRelation(source,targetSHA,terms,context,{...record,...proof},current):null;
   }
   if(record?.state==='typed-label-verified'){
-   if(!current()||targetSHA!==record.targetSHA||bundledReviewedPairRoleProof(record)?.roleReader!=='safeLabels')return null;
-   const exact=safeLabels(source,{maintenanceContext:context?.maintenanceContext===true});
-   if(typeof exact!=='string'||!exactReviewedClosedLabel(source,exact,record.role)||!current()||!admitsDomainSentence(source,exact)||!printedNumericInvariant(source,exact).exact||translationIssues(source,exact,true).length)return null;
+   const proof=bundledReviewedPairRoleProof(record),equipment=proof?.roleReader==='exactVerifiedEquipmentLabel',navigation=proof?.roleReader==='readNavigation',contextual=proof?.roleReader==='readReviewedContextualLabel';
+   if(!current()||targetSHA!==record.targetSHA||!equipment&&!navigation&&!contextual&&proof?.roleReader!=='safeLabels')return null;
+   const exact=equipment?exactVerifiedEquipmentLabel(source,terms,context?.nativePageLines):navigation?readNavigation(source):contextual?readReviewedContextualLabel(source,terms,context?.nativePageLines):safeLabels(source,{maintenanceContext:context?.maintenanceContext===true});
+   if(typeof exact!=='string'||!(equipment?exactReviewedEquipmentNoun(source,exact,record.role,terms,context?.nativePageLines):navigation?exactReviewedNavigationLabel(source,exact,record.role):contextual?exactReviewedContextualLabel(source,exact,record.role):exactReviewedClosedLabel(source,exact,record.role))||!current()||!admitsDomainSentence(source,exact)||!printedNumericInvariant(source,exact).exact||translationIssues(source,exact,true).length)return null;
    let called=false;const prove=async(map,ctx)=>{try{const r=await renderText(source,map,()=>{called=true;throw Error('Closed label may not invoke inference');},ctx);return !called&&current()&&r.text===exact&&!r.review&&!r.issue&&!r.untranslated&&!r.sourceOnlyCandidate;}catch{return false;}};
    if(!await prove(terms,context))return null;
-   for(const profile of ['fab','litho'])for(const maintenanceContext of [false,true])if(!await prove(parseGlossary(defaultTerms(profile)),{maintenanceContext}))return null;
+   for(const profile of ['fab','litho'])for(const maintenanceContext of [false,true])if(!await prove(parseGlossary(defaultTerms(profile)),contextual?{...context,profile,maintenanceContext}:{maintenanceContext}))return null;
    return current()?exact:null;
   }
   if(record?.state==='structural-role-verified'){

@@ -9,7 +9,7 @@ const pin=(n,state='verified-relation')=>({edition,page:1,ordinal:n,sourceSHA:ro
 test('bulk audit joins exact old physical pins and queues distinct review candidates without minting authority',async()=>{
  const p=page([row(1),row(2),row(3),row(4,{qaFlags:['number-mismatch']}),row(5,{procedureRelation:false}),row(6,{sourceAnchorSHA:null}),row(7,{category:'partialEnglishLeft'}),row(1,{kind:'ocr'})]);
  const result=classifyReviewedPairAudit([p],[pin(1),pin(2,'source-only')]);
- assert.deepEqual(result.counts,{body:7,ocr:1,bodyScreenClear:6,existingExact:2,existingDeterministic:1,existingSourceOnlyOrCandidate:1,existingDrift:0,pinsNotObserved:0,unindexedClear:4,priorityReproof:1,unindexedClearReview:3,otherBody:1});
+ assert.deepEqual(result.counts,{body:7,ocr:1,bodyScreenClear:6,existingExact:2,existingIndependentAnchor:0,existingDeterministic:1,existingSourceOnlyOrCandidate:1,existingDrift:0,pinsNotObserved:0,unindexedClear:4,priorityReproof:1,unindexedClearReview:3,otherBody:1});
  assert.deepEqual(result.queue.map(r=>[r.ordinal,r.disposition]),[[3,'deterministic-reproof-required'],[4,'semantic-review-required'],[5,'semantic-review-required']]);
  assert.equal(result.approval,'not-granted');assert.equal(result.automaticStore,false);assert.equal(result.paintAuthority,false);
  // Existing index deliberately cannot accept bare audit rows or turn the

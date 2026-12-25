@@ -249,6 +249,53 @@ export function proveFo13PixelScale(original,clean,visible,final,scopes,rasters,
  if(!fo13ProtectedForegroundUnchanged(clean,visible,rasters,fail))return null;
  return {written,finalDelta};
 }
+// Diagnostic only: compare the ORIGINAL, independently omitted, and final
+// frames over the identical protected raster envelopes. The existing omission,
+// resource closure, visible-paint and host exterior gates remain mandatory.
+// A nonzero removed count does not authorize pixel replacement.
+export function protectedRasterTransitionCounts(original,clean,final,rasters){
+ try{
+  const frames=[original,clean,final],{w,h}=original;
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||
+     frames.some(f=>f?.w!==w||f.h!==h||f.pixels?.length!==w*h*4||typeof f.point!=='function')||
+     !Array.isArray(rasters)||rasters.length!==7)return null;
+  const differs=(a,b,k)=>[0,1,2,3].some(j=>a.pixels[k+j]!==b.pixels[k+j]);
+  const rows=[];
+  for(const scope of rasters){
+   if(!Array.isArray(scope)||scope.length!==4||!scope.every(Number.isFinite)||scope[0]>=scope[2]||scope[1]>=scope[3])return null;
+   const [l,b,r,t]=scope,points=[[l,b],[l,t],[r,b],[r,t]],box=range(points.map(q=>original.point(...q)));
+   if(!box.every(Number.isFinite)||frames.slice(1).some(f=>!same(box,range(points.map(q=>f.point(...q))))))return null;
+   const [L,T,R,B]=box.map((n,i)=>i<2?Math.floor(n):Math.ceil(n));
+   if(L<0||T<0||R>w||B>h||L>=R||T>=B)return null;
+   let removed=0,finalDelta=0,retainedDelta=0;
+   for(let y=T;y<B;y++)for(let x=L;x<R;x++){
+    const k=(y*w+x)*4;
+    if(differs(original,clean,k))removed++;
+    if(differs(original,final,k))finalDelta++;
+    if(differs(clean,final,k))retainedDelta++;
+   }
+   rows.push({removed,finalDelta,retainedDelta});
+  }
+  return rows;
+ }catch{return null;}
+}
+// A new host-side, original-only omission proof. It returns no placement
+// authority: the independent source pixels and resource closure must still
+// agree with the actual visible host frame before it can be used.
+export async function prepareFo13HostCleanSource({source,request,open,OPS,signal,current}={}){
+ const live=()=>!signal?.aborted&&typeof current==='function'&&current()&&exactFo13NativeRequest(fo13NativeEdition,request);
+ try{
+  if(!live())return null;
+  const sealed=sealFo13Source(source);if(!sealed||!live())return null;
+  const plan=await readFo13NativeCandidateInputs({source:sealed,sourceSha:fo13NativeEdition,request,open,OPS,signal});
+  if(!plan||!live()||!sameFo13Source(source,sealed))return null;
+  const targets=plan.rows.map(r=>({original:r.original,scope:r.box.slice()}));
+  const omitted=await prepareDisplayBoundPageOmission({source:sealed,sourceSha:fo13NativeEdition,open,OPS,pageNumber:5,displayRotation:0,targets});
+  if(!live()||!sameFo13Source(source,sealed)||!omitted||omitted.binding.sourceSha!==fo13NativeEdition||omitted.binding.operators!==9||!same(omitted.binding.scopes,fo13NativeScopes))return null;
+  if(await hash(omitted.bytes)!==omitted.binding.sha||!live()||!sameFo13Source(source,sealed))return null;
+  return omitted;
+ }catch{return null;}
+}
 const fo13VerifiedPrior=new WeakMap();
 export function verifiedFo13Page5Bytes(result,source,sha){const p=fo13VerifiedPrior.get(result);return !!p&&p.sha===sha&&sameFo13Source(source,p.bytes);}
 export async function prepareFo13TwoLineNativeCandidate({source,sourceSha,request,open,OPS,createCanvas,signal,onStage}={}){
@@ -289,16 +336,17 @@ export async function prepareFo13TwoLineNativeCandidate({source,sourceSha,reques
     flat(additions.map(r=>r[0]).join(' '))!==flat(request.rows[0].localized)||
     f.items.some(r=>fo13LineHashes.includes(textSHA(r[0].trim()))))return null;
   note('pixel-proof');
-  const changes=[];
+  const changes=[],rasterAttribution=[];
   for(const [i,scale] of [1,1.5].entries()){
    const proof=proveFo13PixelScale(original.renders[i],clean.renders[i],v.renders[i],f.renders[i],scopes,rasters,scale,note);if(!proof)return null;
    changes.push({scale,removed:removed[i],...proof});
+   rasterAttribution.push({scale,rasters:protectedRasterTransitionCounts(original.renders[i],clean.renders[i],f.renders[i],rasters)});
   }
   const sha=await hash(final);
   if(!live())return null;
   try{if(!await sameFo13NonselectedPages(await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}),5)){note('fo13-other-page-graph-held');return null;}}catch{note('fo13-other-page-graph-held');return null;}
   if(!live())return null;
-  const result={bytes:final,binding:{sourceSha,pageNumber:5,displayRotation:0,scopes,sha,changes}};
+  const result={bytes:final,binding:{sourceSha,pageNumber:5,displayRotation:0,scopes,sha,changes},rasterAttribution};
   fo13VerifiedPrior.set(result,{bytes:final.slice(),sha});return result;
  }catch{return null;}
 }

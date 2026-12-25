@@ -121,3 +121,14 @@ test('printed Step role is exact canonical structural reading across different a
  assert.equal((await build([{...row,role:'complete-native-prose'}])).records,0);
  assert.equal((await build([{...row,profile:'fab'}])).records,0);
 });
+
+test('new contextual label without named scope is re-used only in the exact physical source occurrence',async()=>{
+ const s='Scan Speed',t='掃描速度',before='Scan Length',after='Sampling Rate',role='context-scan-speed-setting-label',edition='a'.repeat(64),lines=[before,s,after];
+ const r={...await record({s,t,prev:before,after,edition,state:'typed-label-verified',sourceRole:role}),contextSHA:await reviewedPageLocalContextSHA({role,sourceSHA:H(s),pageLinesSHA:H(JSON.stringify(lines)),previousSHA:H(before),nextSHA:H(after),profile:'fab',scope:null})};
+ const ix=await build([r]);assert.equal(ix.records,1);
+ const opts={verifyRelation:()=>t};
+ assert.equal((await take(ix,make(lines,edition),opts)).length,1);
+ assert.equal((await take(ix,make(lines,'b'.repeat(64)),opts)).length,0);
+ assert.equal((await take(ix,make([before,s,'Foreign'],edition),opts)).length,0);
+ assert.equal((await take(ix,make(lines,edition),{verifyRelation:()=>t+'錯'})).length,0);
+});

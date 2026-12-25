@@ -15,7 +15,8 @@ import {readMaintenanceHeading,readHdpMaintenanceLabel} from './maintenance-head
 import {readSupplyLabel} from './supply-labels.mjs';
 import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
 import {equipmentModelSpans} from './domain-source-sense.mjs';
-import {safeLabels} from './core.mjs';
+import {safeLabels,readNavigation} from './core.mjs';
+import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 const norm=x=>x.trim().replace(/\s+/gu,' ');
 const rowContext=(source,lines)=>{
  if(!Array.isArray(lines)||lines.some(x=>typeof x!=='string'))return null;
@@ -90,6 +91,35 @@ export function exactReviewedClosedLabel(source,target,role){
   /^Objective\s*:?$/iu.test(x)?'objective-heading':
   /^(?:Old|New) Procedure:?$/iu.test(x)?'procedure-comparison-heading':
   /^Instructions$/iu.test(x)?'instructions-heading':
+  /^Vacuum Chamber Process Residue:?$/iu.test(x)?'vacuum-residue-heading':
+  /^Vacuum Chamber PM Technique$/iu.test(x)?'vacuum-maintenance-method-heading':
+  /^Process(?:-| )Induced Residue:?$/iu.test(x)?'process-residue-heading':
+  /^Title:\s*ASML Stepper$/iu.test(x)?'asml-stepper-title':
+  /^Vacuum Chamber Components:?$/iu.test(x)?'vacuum-components-heading':
+  /^Recovery time:\s*\d+(?:\.\d+)?(?:\s*(?:to|[-–])\s*\d+(?:\.\d+)?)?\s+(?:hours?|minutes?|seconds?)\.?$/iu.test(x)?'recovery-time-label':
   /^(?:Date\s*\/\s*Rev\.?|Rev\.?\s*\/\s*Date)$/iu.test(x)?'revision-date-heading':null;
  return role===match&&match!==null&&safeLabels(source,{maintenanceContext:false})===target&&safeLabels(source,{maintenanceContext:true})===target;
+}
+
+// Only two complete already-verified nouns, not the whole lexical catalogue.
+// No action, contextual fragment, brand or alternate user glossary value can
+// inherit these roles. Current live target is still independently reproduced.
+export function exactReviewedEquipmentNoun(source,target,role,terms=new Map(),lines=[]){
+ if(typeof source!=='string'||typeof target!=='string'||/[\x00-\x1f\x7f\u2028\u2029]/u.test(source))return false;
+ const s=source.trim().replace(/\s+/gu,' '),expected=/^Vacuum Chamber[:：]?$/iu.test(s)?'vacuum-chamber-noun':/^Wafer[:：]?$/iu.test(s)?'wafer-workpiece-noun':null;
+ return expected!==null&&role===expected&&exactVerifiedEquipmentLabel(source,terms,lines)===target&&exactVerifiedEquipmentLabel(source,new Map(),[])===target;
+}
+
+// Existing closed navigation labels only, not the reader's numbered action
+// sentences. Exact model/revision captures, figure/section numbers and the
+// original reader's complete target must all survive.
+export function exactReviewedNavigationLabel(source,target,role){
+ if(typeof source!=='string'||typeof target!=='string'||source.length>240||/[\x00-\x1f\x7f\u2028\u2029]/u.test(source))return false;
+ const s=source.trim(),heading=s.match(/^((?:KLA[- ]Tencor|Tencor|SUSS|Oxford Instruments|Oxford|ASML)(?:\s+[A-Z]+[-]?\d{1,4})?)\s+(?:profilometer|mask aligner|etcher|wafer prober|spin coater)\s+(?:SOP|operating procedures?)$/iu),revision=s.match(/^revision\s+([A-Z]?\d{1,4}-[A-Z0-9.-]{2,30})$/iu);
+ const expected=/^(?:Stylus Force|Contact Speed|Position)$/u.test(s)?'navigation-control-label':
+  heading&&target.includes(heading[1])?'navigation-equipment-heading':
+  revision&&target.includes(revision[1])?'navigation-printed-revision':
+  /^\d{1,2}(?:\.\d{1,2}){0,3}\.?\s+(?:scope|table of contents|reference documents|equipment and\/or materials|safety|setup procedures|figures|tables|revision history)$/iu.test(s)?'navigation-numbered-section':
+  /^fig(?:ure)?\.?\s+\d{1,3}[a-z]?\s*[,.:：]\s*[^.!?]+[.]?$/iu.test(s)?'navigation-figure-caption':null;
+ return expected!==null&&role===expected&&readNavigation(source)===target;
 }

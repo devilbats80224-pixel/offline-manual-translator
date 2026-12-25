@@ -7,6 +7,8 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant,printedSafeLabelRole} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {safeLabels} from './core.mjs';
+import {exactReviewedContextualLabel,reviewedContextualLabelRoles} from './reviewed-contextual-labels.mjs';
+import {exactReviewedEquipmentNoun,exactReviewedNavigationLabel} from './reviewed-pair-role-reproof.mjs';
 import {captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent} from './upload-coverage.mjs';
 
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
@@ -18,7 +20,7 @@ const keys=['edition','page','ordinal','sourceSHA','targetSHA','target','sourceN
 const states=new Set(['approved-complete','verified-relation','context-verified-relation','page-local-context-verified','typed-role-verified','typed-label-verified','named-header-verified','structural-role-verified','source-only','candidate']);
 const typedRoles=new Set(['short-label','native-caption','figure-caption','profilometer-ui','structural-heading','preparation-label','short-complete-action','equipment-ui','pm-summary-label','counted-bom','material-caption','residue-tool-label','maintenance-stage-heading','known-institution-heading','revision-column-heading','signed-revision-record','document-section-heading']);
 const namedHeaderRoles=new Set(['named-maintenance-procedure-header','named-equipment-procedure-title','named-equipment-module-heading']);
-const closedLabelRoles=new Set(['document-reference-disclaimer','note-heading','objective-heading','procedure-comparison-heading','instructions-heading','revision-date-heading']);
+const closedLabelRoles=new Set(['document-reference-disclaimer','note-heading','objective-heading','procedure-comparison-heading','instructions-heading','revision-date-heading','vacuum-residue-heading','vacuum-maintenance-method-heading','process-residue-heading','asml-stepper-title','vacuum-components-heading','recovery-time-label','vacuum-chamber-noun','wafer-workpiece-noun','navigation-control-label','navigation-equipment-heading','navigation-printed-revision','navigation-numbered-section','navigation-figure-caption',...reviewedContextualLabelRoles]);
 const roles=new Set(['complete-native-prose','source-context-fragment','protected-literal','unbound','printed-step-heading',...typedRoles,...namedHeaderRoles,...closedLabelRoles]);
 const local=r=>['page-local-context-verified','typed-role-verified','typed-label-verified'].includes(r.state);
 const structural=r=>r.state==='structural-role-verified';
@@ -128,7 +130,12 @@ export function captureReviewedPairDocument(document,{current}={}){
 function sourceSafe(source,target,r={role,state:'approved-complete'}){
  if(!cleanText(source,1400)||!cleanText(target,2200)||source===target||!/[\p{Script=Han}]/u.test(target)||
     (structural(r)?!stepSource(source):['typed-role-verified','typed-label-verified','named-header-verified'].includes(r.state)?false:(source.match(/[A-Za-z]+/gu)??[]).length<4)||printedSafeLabelRole(source,{maintenanceContext:true}))return false;
- if((structural(r)||r.state==='typed-label-verified')&&safeLabels(source)!==target)return false;
+ if(structural(r)||r.state==='typed-label-verified'){
+  const equipment=r.state==='typed-label-verified'&&['vacuum-chamber-noun','wafer-workpiece-noun'].includes(r.role);
+  const navigation=r.state==='typed-label-verified'&&['navigation-control-label','navigation-equipment-heading','navigation-printed-revision','navigation-numbered-section','navigation-figure-caption'].includes(r.role);
+  const contextual=r.state==='typed-label-verified'&&reviewedContextualLabelRoles.includes(r.role);
+  if(equipment?!exactReviewedEquipmentNoun(source,target,r.role):navigation?!exactReviewedNavigationLabel(source,target,r.role):contextual?!exactReviewedContextualLabel(source,target,r.role):safeLabels(source)!==target)return false;
+ }
  const n=printedNumericInvariant(source,target);
  return n.exact&&n.rawOrderMatch&&admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length;
 }
@@ -196,7 +203,9 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
    const entry=d.flat[i];if(entry.unit.tr!==entry.target)continue;
    const sourceSHA=await hashSource(d,i);if(!requestCurrent())return null;if(!sourceSHA||!ix.bySource.has(sourceSHA))continue;
    const alternatives=ix.bySource.get(sourceSHA),matched=[],keysSeen=new Set(),contexts=new Map();let conflict=false;
+   const physical=r=>!reviewedContextualLabelRoles.includes(r.role)||r.scope!==null||r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal;
    for(const r of alternatives){
+    if(!physical(r))continue;
     // Pending candidates contribute to an exact-context conflict but cannot
     // activate a role. Reject multiple otherwise eligible different targets.
     const signature=JSON.stringify([r.profile,r.scope,r.role,local(r),structural(r)]);
@@ -204,7 +213,7 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
     if(contextSHA===undefined){contextSHA=await contextFor(d,i,sourceSHA,r);if(!requestCurrent()||!d.live())return null;contexts.set(signature,contextSHA);}
     if(contextSHA!==r.contextSHA)continue;
     const k=contextKey(r);if(keysSeen.has(k))continue;keysSeen.add(k);
-    if(ix.conflicts.has(k)){conflict=true;break;}matched.push(...(ix.byContext.get(k)??[]).filter(approved));
+    if(ix.conflicts.has(k)){conflict=true;break;}matched.push(...(ix.byContext.get(k)??[]).filter(r=>physical(r)&&approved(r)));
    }
    if(conflict||new Set(matched.map(r=>r.targetSHA)).size>1)continue;
    const r=matched[0];if(!r)continue;const {contextSHA}=r;const verified=await ix.verifyReview(r);if(!requestCurrent()||!d.live())return null;if(verified!==r.state)continue;

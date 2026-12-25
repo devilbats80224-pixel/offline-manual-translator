@@ -155,7 +155,7 @@ function technicalReadingGate(workflow){
  assert.match(lane,/if: matrix\.lane == 'ordinary'\s+run: node test\/public-technical-phrase-fixtures\.mjs fixed-public-fixtures/u);
  assert.match(lane,/name: Exact rotated native glyph fringe and protected neighbours\s+if: matrix\.lane == 'ordinary'\s+run: node test\/rotated-native-overhang-fixture\.mjs fixed-public-fixtures/u);
  assert.match(lane,/^      - name: Actual ordinary or authenticated SOP body, Save and reopen\n        if: "!startsWith\(matrix\.lane, 'novel-novellus-'\)"\n        env:\n          LANE: \$\{\{ matrix\.lane \}\}\n        run: node test\/public-technical-phrase-browser\.mjs fixed-public-fixtures "\$LANE"$/mu);
- assert.match(lane,/^      - name: Actual unseen Novellus full body, figures, Preview, Save and reopen\n        if: startsWith\(matrix\.lane, 'novel-novellus-'\)\n        env:\n          LANE: \$\{\{ matrix\.lane \}\}\n        run: node test\/novellus-whole-browser\.mjs "\$\{LANE#novel-novellus-\}"$/mu);
+ assert.match(lane,/^      - name: Actual unseen Novellus full body, figures, Preview, Save and reopen\n        if: startsWith\(matrix\.lane, 'novel-novellus-'\)\n        env:\n          LANE: \$\{\{ matrix\.lane \}\}\n          NOVELLUS_BUNDLE_ID: \$\{\{ needs\.bundle\.outputs\.publisher-bundle-id \}\}\n          NOVELLUS_BUNDLE_DIGEST: \$\{\{ needs\.bundle\.outputs\.publisher-bundle-digest \}\}\n          NOVELLUS_DIST_SHA: \$\{\{ needs\.bundle\.outputs\.publisher-manifest-sha \}\}\n          NOVELLUS_FONT_ID: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-id \}\}\n          NOVELLUS_FONT_SHA: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-package-sha \}\}\n          NOVELLUS_BUNDLE_CHECKOUT: \$\{\{ needs\.bundle\.outputs\.publisher-source-checkout \}\}\n          NOVELLUS_FONT_CHECKOUT: \$\{\{ needs\.ubuntu-font\.outputs\.font-source-checkout \}\}\n          NOVELLUS_BUNDLE_TREE: \$\{\{ needs\.bundle\.outputs\.publisher-source-tree \}\}\n          NOVELLUS_FONT_TREE: \$\{\{ needs\.ubuntu-font\.outputs\.font-source-tree \}\}\n          NOVELLUS_BUNDLE_HEAD: \$\{\{ needs\.bundle\.outputs\.publisher-source-head \}\}\n          NOVELLUS_FONT_HEAD: \$\{\{ needs\.ubuntu-font\.outputs\.font-source-head \}\}\n          NOVELLUS_BUNDLE_BASE: \$\{\{ needs\.bundle\.outputs\.publisher-source-base \}\}\n          NOVELLUS_FONT_BASE: \$\{\{ needs\.ubuntu-font\.outputs\.font-source-base \}\}\n          NOVELLUS_BUNDLE_PR: \$\{\{ needs\.bundle\.outputs\.publisher-source-pr \}\}\n          NOVELLUS_FONT_PR: \$\{\{ needs\.ubuntu-font\.outputs\.font-source-pr \}\}\n          NOVELLUS_BUNDLE_EVENT: \$\{\{ needs\.bundle\.outputs\.publisher-source-event \}\}\n          NOVELLUS_FONT_EVENT: \$\{\{ needs\.ubuntu-font\.outputs\.font-source-event \}\}\n          NOVELLUS_BUNDLE_ATTEMPT: \$\{\{ needs\.bundle\.outputs\.publisher-source-attempt \}\}\n          NOVELLUS_FONT_ATTEMPT: \$\{\{ needs\.ubuntu-font\.outputs\.font-source-attempt \}\}\n          NOVELLUS_BUNDLE_RUN: \$\{\{ needs\.bundle\.outputs\.publisher-source-run \}\}\n          NOVELLUS_FONT_RUN: \$\{\{ needs\.ubuntu-font\.outputs\.font-source-run \}\}\n        run: python3 -B test\/trusted-novellus-receipt\.py "\$\{LANE#novel-novellus-\}"$/mu);
  assert.match(lane,/^      - name: Actual authenticated full SOP includes local image reading before Save\n        if: matrix\.lane == 'sop'\n        run: node test\/sop-full-image-scheduling-browser\.mjs$/mu);
  assert.doesNotMatch(lane,/continue-on-error/u);
  gate(workflow);
@@ -184,9 +184,9 @@ test('public technical readings require exact candidate ordinary and authenticat
   original.replace('run: node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"','run: true'),
   ...['novel-novellus-ordinary','novel-novellus-sop'].map(l=>original.replace(', '+l,'')),
   original.replace("if: startsWith(matrix.lane, 'novel-novellus-')","if: false"),
-  original.replace('run: node test/novellus-whole-browser.mjs "${LANE#novel-novellus-}"','run: true'),
+  original.replace('run: python3 -B test/trusted-novellus-receipt.py "${LANE#novel-novellus-}"','run: true'),
   original.replace('run: node test/sop-full-image-scheduling-browser.mjs','run: true'),
-  original.replace('ref: 6716439664290cd205ae47d219b0c349fd14972f','ref: main'),
+  mutateTechnical('ref: 6716439664290cd205ae47d219b0c349fd14972f','ref: main'),
   original.replace('name: Actual ordinary or authenticated SOP body, Save and reopen','name: Actual ordinary or authenticated SOP body, Save and reopen\n        continue-on-error: true'),
   original.replace('name: Actual ordinary or authenticated SOP body, Save and reopen','name: Actual ordinary or authenticated SOP body, Save and reopen\n        if: false'),
  ])assert.throws(()=>technicalReadingGate(mutation));
@@ -230,4 +230,14 @@ test('the actual ordinary publisher harness and its imports compile before provi
   assert.equal(result.status,0,result.stderr);
  }
  assert.match(original,/^      - run: node --check test\/public-publisher-save-browser\.mjs$/mu);
+});
+
+test('native publisher reuses the same exact fixed source manifest before running actual shards',()=>{
+ const job=workflow=>{
+  const lane=workflow.split(/^  public-publisher-native:\s*$/mu)[1]?.split(/^  [a-z-]+:\s*$/mu)[0];assert.ok(lane);
+  assert.match(lane,/repository: devilbats80224-pixel\/offline-manual-translator-public-fixtures\s+ref: 6716439664290cd205ae47d219b0c349fd14972f\s+path: fixed-public-fixtures\s+persist-credentials: false/u);
+  assert.match(lane,/name: Require exact cached publisher source manifest[\s\S]*?test "\$\(git -C fixed-public-fixtures rev-parse HEAD\)" = 6716439664290cd205ae47d219b0c349fd14972f[\s\S]*?18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5[\s\S]*?name: Actual native publisher Save core/u);
+ };
+ job(original);assert.throws(()=>job(original.replace('ref: 6716439664290cd205ae47d219b0c349fd14972f','ref: main')));
+ assert.throws(()=>job(original.replace('18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','0'.repeat(64))));
 });

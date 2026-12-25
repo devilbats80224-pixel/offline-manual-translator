@@ -23,13 +23,13 @@ test('deterministic full target hash required, undeclared provider attempt never
 });
 test('new hash-only records additive to exact old1160, no authority or conflicts; source-only remains held',async()=>{
  const all=bundledReviewedPairSourcePins(),ix=await bundledReviewedPairIndex();
- assert.equal(all.length,1706);assert.equal(J(all.slice(0,1160)),'96d12f732f4f55daaf60459fb786307428edacf725d2d63cf51adab6750a6053');
+ assert.equal(all.length,1941);assert.equal(J(all.slice(0,1160)),'96d12f732f4f55daaf60459fb786307428edacf725d2d63cf51adab6750a6053');
  assert.equal(J(bundledBulkSourcePins),'db0c01ffb67c13dcba76d4fd28d372a3aea9e0ed8e6e29cbfd7982df915fb03d');
  assert.equal(bundledBulkSourceReproofSHA,'d9c8ee197ca6153079aaac3383dd4885d709f17e50eb3014d1e62a4b2df6c71c');
  assert.equal(bundledBulkSourcePins.length,302);assert.equal(bundledBulkSourcePins.filter(r=>r.state==='verified-relation').length,2);
  assert.equal(bundledBulkSourcePins.filter(r=>r.state==='context-verified-relation').length,300);
  assert.ok(bundledBulkSourcePins.every(r=>r.target===null&&r.role==='complete-native-prose'&&Object.isFrozen(r)&&r.reviewEvidenceSHA==='97af6af316b30c31ff53055e3d025e53f9d047461ba4dc618a43b13b0585f4c2'));
- assert.equal(new Set(all.map(r=>r.edition+':'+r.page+':'+r.ordinal)).size,1706);
- assert.deepEqual(ix,{records:1706,held:0,sourceKeys:637,contextKeys:1097,conflicts:0,automaticStore:false,paintAuthority:false});
+ assert.equal(new Set(all.map(r=>r.edition+':'+r.page+':'+r.ordinal)).size,1941);
+ assert.deepEqual(ix,{records:1941,held:0,sourceKeys:679,contextKeys:1303,conflicts:0,automaticStore:false,paintAuthority:false});
  assert.equal(all.filter(r=>r.state==='source-only').length,7);
 });
