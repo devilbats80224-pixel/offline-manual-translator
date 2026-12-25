@@ -1,0 +1,210 @@
+name: Isolated atomic primary actual application host diagnostic
+on:
+  push:
+    branches: [review/atomic-primary-host-diagnostic-d0eceed]
+permissions:
+  contents: read
+jobs:
+  diagnostic-bundle:
+    name: Diagnostic build exact reviewed HTML once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      bundle-id: ${{ steps.bundle-upload.outputs.artifact-id }}
+      bundle-digest: ${{ steps.bundle-upload.outputs.artifact-digest }}
+      manifest-sha: ${{ steps.bundle.outputs.manifest-sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Seal exact reviewed application source and diagnostic-only additions
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/review/atomic-primary-host-diagnostic-d0eceed
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = d0eceed654fba55b16742e1b56bcdf2dac64608a
+          test "$(git rev-parse "HEAD^^{tree}")" = 205f9a2a378e37fdad6cdf1cca39e11d2932b166
+          test "$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/atomic-primary-host-diagnostic-d0eceed.yml test/atomic-primary-font-direct.py test/atomic-primary-host-diagnostic-workflow.test.mjs test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+          test "$(git cat-file -p HEAD | grep -c '^parent ')" = 1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install pinned build dependencies
+        run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Diagnostic-only static workflow and port regressions
+        run: node --test test/atomic-primary-host-diagnostic-workflow.test.mjs test/pdf-native-worker-boundary.test.mjs
+      - name: Rebuild artifact from pinned public inputs
+        id: bundle
+        run: |
+          set -euo pipefail
+          bash scripts/fetch-model.sh
+          npm run build
+          npm run build -- --ci-test-fixture
+          (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
+          node scripts/verify-dist.mjs
+          printf 'manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        id: bundle-upload
+        with:
+          name: diagnostic-atomic-primary-html
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  diagnostic-font:
+    name: Diagnostic authenticated exact Ubuntu CJK font
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      font-id: ${{ steps.font-upload.outputs.artifact-id }}
+      font-sha: ${{ steps.font.outputs.package-sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Seal exact reviewed application source and diagnostic-only additions
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/review/atomic-primary-host-diagnostic-d0eceed
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = d0eceed654fba55b16742e1b56bcdf2dac64608a
+          test "$(git rev-parse "HEAD^^{tree}")" = 205f9a2a378e37fdad6cdf1cca39e11d2932b166
+          test "$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/atomic-primary-host-diagnostic-d0eceed.yml test/atomic-primary-font-direct.py test/atomic-primary-host-diagnostic-workflow.test.mjs test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+          test "$(git cat-file -p HEAD | grep -c '^parent ')" = 1
+      - name: Verify alternate official HTTPS transport tests
+        run: python3 -B -m unittest discover -s test -p test_atomic_primary_font_direct.py -v
+      - name: Authenticated official HTTPS font transport after signed Packages proof
+        id: font
+        run: python3 -B test/atomic-primary-font-direct.py "${RUNNER_TEMP}/atomic-primary-font"
+      - name: Require the exact existing signed CJK font package
+        env:
+          FONT_PACKAGE_SHA: ${{ steps.font.outputs.package-sha }}
+        run: test "$FONT_PACKAGE_SHA" = 7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c
+      - uses: actions/upload-artifact@v4
+        id: font-upload
+        with:
+          name: diagnostic-atomic-primary-font
+          path: ${{ runner.temp }}/atomic-primary-font/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Delete only this diagnostic font staging files
+        if: always()
+        run: |
+          set -euo pipefail
+          p="${RUNNER_TEMP}/atomic-primary-font"
+          if [[ -d "$p" && ! -L "$p" ]]; then
+            rm -f -- "$p/font.deb" "$p/receipt.json"
+            rmdir -- "$p"
+          fi
+
+  diagnostic-host:
+    name: Exact RIT application host Preview and Save (diagnostic ${{ matrix.lane }})
+    needs: [diagnostic-bundle, diagnostic-font]
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [native-atomic-primary-ordinary, native-atomic-primary-sop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Seal exact reviewed application source and diagnostic-only additions
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/review/atomic-primary-host-diagnostic-d0eceed
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = d0eceed654fba55b16742e1b56bcdf2dac64608a
+          test "$(git rev-parse "HEAD^^{tree}")" = 205f9a2a378e37fdad6cdf1cca39e11d2932b166
+          test "$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/atomic-primary-host-diagnostic-d0eceed.yml test/atomic-primary-font-direct.py test/atomic-primary-host-diagnostic-workflow.test.mjs test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+          test "$(git cat-file -p HEAD | grep -c '^parent ')" = 1
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+          sparse-checkout: |
+            /manifest.json
+            /fixtures/rit-asml.pdf
+          sparse-checkout-cone-mode: false
+      - name: Require only existing immutable RIT source and manifest
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
+          test "$(sha256sum fixed-public-fixtures/fixtures/rit-asml.pdf | cut -d' ' -f1)" = 311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9
+          test "$(find fixed-public-fixtures -path fixed-public-fixtures/.git -prune -o -type f -print | LC_ALL=C sort)" = "$(printf '%s\n' fixed-public-fixtures/manifest.json fixed-public-fixtures/fixtures/rit-asml.pdf | LC_ALL=C sort)"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install pinned test dependencies
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.diagnostic-bundle.outputs.bundle-id }}
+          digest-mismatch: error
+          path: dist
+      - name: Verify same-run full candidate bundle
+        env:
+          PACKAGE_MANIFEST_SHA: ${{ needs.diagnostic-bundle.outputs.manifest-sha }}
+          PACKAGE_ARTIFACT_DIGEST: ${{ needs.diagnostic-bundle.outputs.bundle-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$PACKAGE_ARTIFACT_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$PACKAGE_MANIFEST_SHA" =~ ^[a-f0-9]{64}$ ]]
+          test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$PACKAGE_MANIFEST_SHA"
+          node scripts/verify-dist.mjs
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.diagnostic-font.outputs.font-id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/atomic-primary-font
+      - name: Verify same-run exact Traditional Chinese font
+        env:
+          FONT_PACKAGE_SHA: ${{ needs.diagnostic-font.outputs.font-sha }}
+        run: |
+          set -euo pipefail
+          test "$FONT_PACKAGE_SHA" = 7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c
+          python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/atomic-primary-font" "$FONT_PACKAGE_SHA"
+      - name: Prepare pinned Chromium and independent Poppler
+        run: |
+          npx playwright install --with-deps chromium
+          command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+      - name: Actual application original-position Preview and independent Save reopen
+        id: host
+        env:
+          LANE: ${{ matrix.lane }}
+        run: node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"
+      - name: Delete only this diagnostic font staging files
+        if: always()
+        run: |
+          set -euo pipefail
+          p="${RUNNER_TEMP}/atomic-primary-font"
+          if [[ -d "$p" && ! -L "$p" ]]; then
+            rm -f -- "$p/font.deb" "$p/receipt.json"
+            rmdir -- "$p"
+          fi
+      - name: Diagnostic evidence boundary
+        if: always()
+        env:
+          HOST_RESULT: ${{ steps.host.outcome }}
+        run: |
+          printf 'Expected: actual exact RIT two-member/three-scope direct Preview and independent Save/reopen. Actual host=%s; failed/skipped is not accepted. This diagnostic does not replace any release-required CI. No original PDF or output/source text uploaded.\n' "$HOST_RESULT" >> "$GITHUB_STEP_SUMMARY"
