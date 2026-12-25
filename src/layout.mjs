@@ -70,7 +70,7 @@ import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdf
 import {rasterBounds,namedUprightRasterPlacements,sameUprightRasterPlacement,namedOrthogonalRasterPlacements,sameEmbeddedImagePlacement,embeddedOwnerPaintWindow,embeddedRasterOmission,hitsRaster,verifiedBlankAdvance,verifiedRightBlankFence,verifiedSourceFenceBlockers,nearCaptionSlot,sameRgba,captureSourceTextGeometry,ocrTextBox,previewTextBox} from './pdf-image-bounds.mjs';
 import {pdfRepairRegion,matchingOcrRepair} from './region-repair.mjs';
 import {compactPdfHeading,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
-import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows,distinctPartialOwnerRows,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
+import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows,partialOwnerSourceCropFrame,distinctPartialOwnerRows,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
 import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
@@ -455,7 +455,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(shouldStop())break;
             crop.width=Math.ceil(plan.w*plan.zoom);crop.height=Math.ceil(plan.h*plan.zoom);
             const ctx=crop.getContext('2d');
-            ctx.drawImage(canvas,plan.x,plan.y,plan.w,plan.h,0,0,plan.w*plan.zoom,plan.h*plan.zoom);
+            if(plan.partialOwner===true){
+              const frame=partialOwnerSourceCropFrame(plan,view);
+              if(!frame||crop.width!==frame.width||crop.height!==frame.height)throw Error('Partial image source frame unavailable');
+              // Do not resample the lossy whole-page first pass: recover the
+              // original embedded pixels directly, clipped to this same
+              // bounded crop canvas. Keep the exact previous OCR projection.
+              const render=page.render({canvas:crop,viewport:page.getViewport({scale:frame.scale}),transform:frame.transform,background:'white'});
+              const cancel=()=>render.cancel();
+              signal?.addEventListener('abort',cancel,{once:true});
+              try{if(signal?.aborted)cancel();await render.promise;}
+              finally{signal?.removeEventListener('abort',cancel);}
+              if(shouldStop())break;
+            }else ctx.drawImage(canvas,plan.x,plan.y,plan.w,plan.h,0,0,plan.w*plan.zoom,plan.h*plan.zoom);
             if(plan.contrast){
               const frame=ctx.getImageData(0,0,crop.width,crop.height), pixels=frame.data;
               let min=255,max=0;

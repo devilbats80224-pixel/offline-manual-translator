@@ -387,6 +387,20 @@ export function planImageCrops(regions,labels,width,height){
  }
  return out;
 }
+// Re-render only the already scheduled partial-owner crop from immutable
+// source PDF pixels. The first-page raster is a lower-resolution observation,
+// not the source of a fresh high-resolution crop.
+export function partialOwnerSourceCropFrame(plan,view){
+ if(plan?.partialOwner!==true||!view||!Number.isFinite(view.scale)||view.scale<=0||view.scale>2.5||
+    !Number.isFinite(view.width)||!Number.isFinite(view.height)||view.width<=0||view.height<=0||
+    ![plan.x,plan.y,plan.w,plan.h].every(Number.isSafeInteger)||plan.x<0||plan.y<0||plan.w<28||plan.h<20||
+    plan.x+plan.w>Math.ceil(view.width)||plan.y+plan.h>Math.ceil(view.height)||
+    !Number.isFinite(plan.zoom)||plan.zoom<1.18||plan.zoom>3||!valid(plan.ownerBounds)||
+    plan.ownerBounds.x<plan.x||plan.ownerBounds.y<plan.y||plan.ownerBounds.x+plan.ownerBounds.w>plan.x+plan.w||plan.ownerBounds.y+plan.ownerBounds.h>plan.y+plan.h)return null;
+ const width=Math.ceil(plan.w*plan.zoom),height=Math.ceil(plan.h*plan.zoom);
+ if(width>1441||height>1441)return null;
+ return {width,height,scale:view.scale*plan.zoom,transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]};
+}
 // New partial-owner scans may discover another line but cannot replace an
 // independently observed initial label or give an overlapping fragment an
 // implied owner. Keep every overlap unresolved for the current source census.

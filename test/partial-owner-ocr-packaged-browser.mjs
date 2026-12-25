@@ -179,8 +179,50 @@ try{
  const plans=planImageCrops(regions,initial.labels,2200,2200);
  const blank=plans.find(q=>!q.partialOwner&&q.x<=regions[2].x&&q.x+q.w>=regions[2].x+regions[2].w);
  assert.ok(blank,'prior uncovered owner must remain scheduled');
+ // Independent browser instance, same pinned PDF.js release, same exact
+ // original PDF bytes. Fresh crops must match its original render, not a
+ // resample of the first-pass canvas. No raw pixels leave either page.
+ const directPlans=plans.filter(q=>q.partialOwner===true);
+ const directHashes=new Map();
+ if(directPlans.length){
+  const [pdfModule,workerModule]=await Promise.all(['pdf.mjs','pdf.worker.mjs'].map(name=>readFile(new URL(import.meta.resolve('pdfjs-dist/legacy/build/'+name)),'utf8')));
+  const independent=await context.newPage();
+  try{
+   await independent.goto(base+'/sop-browser/');
+   const hashes=await independent.evaluate(async({source,edition,pdfModule,workerModule,plans})=>{
+    const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+    const bytes=Uint8Array.from(atob(source),c=>c.charCodeAt(0)),urls=[],canvases=[];let task;
+    const moduleURL=code=>{const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));urls.push(u);return u;};
+    try{
+     if(await sha(bytes)!==edition||plans.length>2)throw Error('source crop custody');
+     const workerURL=moduleURL(workerModule),worker=await import(workerURL),pdfjs=await import(moduleURL(pdfModule));
+     globalThis.pdfjsWorker={WorkerMessageHandler:worker.WorkerMessageHandler};
+     pdfjs.GlobalWorkerOptions.workerSrc=workerURL;
+     class BinaryDataFactory{async fetch(){throw Error('unavailable synthetic codec');}}
+     task=pdfjs.getDocument({data:bytes,isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory,useSystemFonts:true,stopAtErrors:true});
+     const doc=await task.promise;if(doc.numPages!==1)throw Error('source crop page count');
+     const pg=await doc.getPage(1),base=pg.getViewport({scale:1}),scale=Math.min(2.5,2200/Math.max(base.width,base.height)),first=pg.getViewport({scale});
+     if(pg.rotate!==0||first.width!==2200||first.height!==2200)throw Error('source crop viewport');
+     const result=[];
+     for(const q of plans){
+      const width=Math.ceil(q.w*q.zoom),height=Math.ceil(q.h*q.zoom);
+      if(![q.x,q.y,q.w,q.h].every(Number.isSafeInteger)||q.x<0||q.y<0||q.x+q.w>2200||q.y+q.h>2200||q.zoom<1.18||q.zoom>3||width>1441||height>1441)throw Error('source crop bounds');
+      const c=document.createElement('canvas');canvases.push(c);c.width=width;c.height=height;
+      await pg.render({canvas:c,viewport:pg.getViewport({scale:scale*q.zoom}),transform:[1,0,0,1,-q.x*q.zoom,-q.y*q.zoom],background:'white'}).promise;
+      result.push(await sha(c.getContext('2d').getImageData(0,0,width,height).data));c.width=c.height=0;
+     }
+     return result;
+    }finally{await task?.destroy();for(const c of canvases)c.width=c.height=0;for(const u of urls)URL.revokeObjectURL(u);}
+   },{source:input.toString('base64'),edition:receipt.sourceSHA,pdfModule,workerModule,plans:directPlans});
+   assert.equal(hashes.length,directPlans.length);
+   for(const [i,q] of directPlans.entries()){assert.match(hashes[i],/^[a-f0-9]{64}$/u);directHashes.set(q,hashes[i]);}
+  }finally{await independent.close();}
+ }
  const exactCall=async q=>{
-  const expected=await view.evaluate(plan=>window.fixtureCropHash(plan),q);assert.match(expected,/^[a-f0-9]{64}$/u);
+  const prior=await view.evaluate(plan=>window.fixtureCropHash(plan),q);assert.match(prior,/^[a-f0-9]{64}$/u);
+  const expected=q.partialOwner===true?directHashes.get(q):prior;
+  assert.match(expected,/^[a-f0-9]{64}$/u);
+  if(q.partialOwner===true)assert.notEqual(expected,prior,'fresh original crop must differ from the lossy whole-page resample');
   return trace.slice(1).filter(r=>r.dim[0]===Math.ceil(q.w*q.zoom)&&r.dim[1]===Math.ceil(q.h*q.zoom)&&r.hash===expected);
  };
  assert.equal((await exactCall(blank)).length,1,'actual prior uncovered crop exact original pixels');
@@ -209,7 +251,7 @@ try{
   if(ownerPlan){
    calls=await exactCall(ownerPlan);d.exactCropCalls=calls.length;
    if(calls.length===1){
-    d.cropHash=calls[0].hash;d.cropRawB=count(calls[0].rows.map(x=>x.text??''),s.B);
+    d.cropHash=calls[0].hash;d.freshSourceCrop=ownerPlan.partialOwner===true;d.cropRawB=count(calls[0].rows.map(x=>x.text??''),s.B);
     const recognized=imageTextCandidates(projectOcrRows(calls[0].rows,ownerPlan),settings);
     d.cropProjectedB=count(recognized.labels.map(x=>x.text),s.B);d.cropProjectedBOwned=countOwned(recognized.labels,i,s.B);
    }

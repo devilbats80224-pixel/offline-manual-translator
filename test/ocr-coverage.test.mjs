@@ -192,3 +192,18 @@ test('partial-owner overlap analysis refuses an oversized unexamined crop',async
  const rows=Array.from({length:1501},()=>row('TEXT',40,65,115,78));
  assert.deepEqual(distinctPartialOwnerRows(rows,[],{x:20,y:20,w:200,h:120}),{rows:[],held:1501});
 });
+
+test('partial owner fresh source viewport preserves exact original crop projection and existing bounds',async()=>{
+ const {partialOwnerSourceCropFrame}=await import('../src/ocr-coverage.mjs');
+ const view={width:2200,height:2200,scale:2.2};
+ const owner={x:154,y:462,w:462,h:308};
+ const plan=planImageCrops([owner],[{rect:{x:174,y:480,w:150,h:30}}],2200,2200)[0];
+ assert.equal(plan.partialOwner,true);
+ const frame=partialOwnerSourceCropFrame(plan,view);
+ assert.deepEqual(frame,{width:Math.ceil(plan.w*plan.zoom),height:Math.ceil(plan.h*plan.zoom),scale:2.2*plan.zoom,transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]});
+ const [x,y]=[200,500],cropPoint=[x*plan.zoom+frame.transform[4],y*plan.zoom+frame.transform[5]];
+ assert.ok(Math.abs(cropPoint[0]/plan.zoom+plan.x-x)<1e-9);
+ assert.ok(Math.abs(cropPoint[1]/plan.zoom+plan.y-y)<1e-9);
+ for(const bad of [{...plan,partialOwner:false},{...plan,zoom:4},{...plan,x:-1},{...plan,w:2201},{...plan,ownerBounds:{...owner,x:0}},{...plan,x:NaN}])assert.equal(partialOwnerSourceCropFrame(bad,view),null);
+ assert.equal(partialOwnerSourceCropFrame(plan,{...view,scale:3}),null);
+});
