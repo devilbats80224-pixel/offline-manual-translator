@@ -114,7 +114,9 @@ try{
   assert.equal(residual.edition,hash(data));assert.equal(residual.rows.length,coverage.body);
   assert.equal(residual.automaticStore,false);assert.equal(residual.activeApproval,false);assert.equal(residual.paintAuthority,false);assert.equal(residual.physicalOwnerProven,false);assert.equal(residual.visualAccepted,false);assert.equal(residual.actualOutput,null);
   const exactControl=residual.rows.find(r=>r.sourceSHA===hash(control));assert.ok(exactControl,'typed source identity missing');
-  assert.equal(exactControl.targetSHA,hash(zh1));
+  // The approved body includes the original printed step ordinal.
+  // Hash the whole source-bound target, not the displayed phrase substring.
+  assert.equal(exactControl.targetSHA,hash('7. '+zh1));
   assert.ok(['contextual-review-pending','reproof-complete-physical-pending','explicitly-held'].includes(exactControl.actionState));
   assert.ok(!JSON.stringify(residual).includes(control));assert.ok(!JSON.stringify(residual).includes(zh1));
   const calls=await page.evaluate(()=>window.syntheticWipeCalls);
