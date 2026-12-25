@@ -24,11 +24,7 @@ jobs:
           node-version: '24'
           cache: npm
       - name: Ensure Traditional Chinese font for raster regression
-        run: |
-          if [[ -z "$(fc-list ':lang=zh-tw' family)" ]]; then
-            sudo apt-get install -y fonts-noto-cjk
-          fi
-          test -n "$(fc-list ':lang=zh-tw' family)"
+        run: bash scripts/ensure-ubuntu-zh-tw-font.sh
       - name: Unit cases and regressions
         id: terms
         run: set -o pipefail; (npm ci --ignore-scripts && npm test) 2>&1 | tee unit-summary.log
@@ -1377,10 +1373,7 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
-          if [[ -z "$(fc-list ':lang=zh-tw' family)" ]]; then
-            sudo apt-get install -y fonts-noto-cjk
-          fi
-          test -n "$(fc-list ':lang=zh-tw' family)"
+          bash scripts/ensure-ubuntu-zh-tw-font.sh
       - name: Exact Fo17 native compact worker candidate with verified CJK font
         if: matrix.lane == 'native-bom-foam17-ordinary'
         run: node test/fo17-compact-native-candidate-fixture.mjs fixed-public-fixtures

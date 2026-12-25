@@ -54,8 +54,8 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
   const pdf=await task.promise;assert.equal(pdf.numPages,m.pages);
   const doc={fileDigest:edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1}))};
   const bom=g.find(x=>x.group==='fo09-p1-complete-bom');
-  const loaded=new Map(),fo13Primary=edition==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899',reviewedProcedurePrimaryPage=new Map([['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',3],['9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac',5]]).get(edition),fo14CaptionPrimary=edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7';
-  if(bom||fo13Primary||reviewedProcedurePrimaryPage||fo14CaptionPrimary){
+  const loaded=new Map(),fo13Primary=edition==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899',reviewedProcedurePrimaryPage=new Map([['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',3],['9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac',5]]).get(edition),fo14CaptionPrimary=edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',ocrPrimary=new Map([["e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",[5,4,"b9ca42d0d48d396d82ea045f3d6eedf300684ecdb3d21c364987b9895b9b3154","76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b"]],["40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",[1,8,"d4327f5b2426e44b791156f66d922652087b1703ea01b5fe3dce14d22510ee2b","f66200d80a1ba93481c09da29593e15e7da756d13e39db494c5dd486d52db7f7"]],["5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",[1,6,"f7d4153898680447da7ce206c48b0cd66e95f93efb16614e619a49c230b673b7","e52fe66ad18c44456559474464fb691b745e06e70df27e8d819f93907728e4e8"]]]).get(edition);
+  if(bom||fo13Primary||reviewedProcedurePrimaryPage||fo14CaptionPrimary||ocrPrimary){
    // Actual untouched native source for every page of this one edition:
    // exercise the same fresh document-scoped lexical resolution that can
    // veto an otherwise valid complete group in the ordinary/SOP writer.
@@ -142,6 +142,19 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
       const u=s.units[index];assert.equal(H(u.text),r.sourceSHA);
       assert.equal(Boolean(catalogConflict(u.text,catalogue)??scopedLexicalConflict(u.text,resolved)),false);assert.deepEqual(translationIssues(u.text,r.target,true),[]);
       assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary),1);assert.equal(proof.paintAuthority,false);
+     }
+     // Three already-reviewed, complete single native source members had
+     // only supplemental readings. Exercise the real exact primary path.
+     if(ocrPrimary&&page===ocrPrimary[0]){
+      const primary=reconstructedCatalog.find(x=>x.edition===edition&&x.page===page),[,index,sourceSHA,targetSHA]=ocrPrimary;
+      assert.equal(primary.primaryGroups?.length,1);assert.equal(primary.primaryGroups[0].rows.length,1);assert.equal(primary.affected.length,1);
+      const r=primary.primaryGroups[0].rows[0],u=s.units[index];assert.equal(r.index,index);assert.equal(r.literal,false);
+      assert.equal(r.sourceSHA,sourceSHA);assert.equal(r.targetSHA,targetSHA);assert.equal(H(u.text),sourceSHA);assert.equal(proof.readings[0].targetSHA,targetSHA);
+      const catalogue=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),defaults=parseGlossary(defaultTerms(detectDocumentProfile(doc.sections))),reviewed=reviewedCorpusTerms(doc.sections,edition);
+      const resolved=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(edition)});
+      assert.equal(Boolean(catalogConflict(u.text,catalogue)??scopedLexicalConflict(u.text,resolved)),false);assert.deepEqual(translationIssues(u.text,r.target,true),[]);
+      assert.equal(await verifyPublicPrimaryBodyFixture(doc,s,token,primary),1);
+      assert.equal(proof.paintAuthority,false);assert.equal(proof.ownerApproved,false);assert.equal(proof.automaticStore,false);
      }
      const numericBOM=['055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39','da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'].includes(edition)&&page===1;
      if(numericBOM){
