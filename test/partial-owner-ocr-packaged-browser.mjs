@@ -37,6 +37,14 @@ const receipt={mode,packageSHA,acceptance:false};
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--disable-background-networking','--disable-component-update']});
  context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
+ // Observe the actual initial source inventory even if the first native row
+ // is processed before Playwright can inspect it. Keep bounded metadata only.
+ await context.addInitScript(()=>{
+  window.fixtureLiveReader=[];
+  const record=value=>{try{const q=JSON.parse(value);if(q&&window.fixtureLiveReader.length<128)window.fixtureLiveReader.push({edition:q.edition,total:q.total,processed:q.processed,graphicPending:q.graphicPending,processState:q.processState});}catch{}};
+  new MutationObserver(events=>{for(const e of events)record(e.oldValue);record(document.querySelector('#count')?.dataset.liveReaderCoverage);}).observe(document,{subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['data-live-reader-coverage']});
+ });
+
  await context.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());return q.method()==='GET'&&q.isNavigationRequest()&&u.origin===base&&['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(u.pathname)?r.continue():(outward++,r.abort());});
  await context.routeWebSocket('**/*',async s=>{outward++;await s.close();});
  const page=await context.newPage();await page.goto(base+'/sop-browser/');
@@ -107,6 +115,14 @@ try{
  }
  stage='actual-embedded-ocr';
  await view.waitForFunction(()=>document.querySelectorAll('#ocr-results > section').length===1&&document.getElementById('save')?.disabled===false,null,{timeout:180000});
+ const live=await view.locator('#count').evaluate(e=>JSON.parse(e.dataset.liveReaderCoverage??'null'));
+ const liveHistory=await view.evaluate(()=>window.fixtureLiveReader);
+ assert.ok(liveHistory.some(x=>x.edition===receipt.sourceSHA&&x.total>0&&x.processed===0&&x.graphicPending>0),'source must be known before first translation');
+ assert.ok(liveHistory.filter(x=>x.edition===receipt.sourceSHA).every(x=>x.total===live.total),'immutable source denominator across all live mutations');
+ assert.equal(live.edition,receipt.sourceSHA);assert.equal(live.processed,live.total);assert.equal(live.processState,'processed-incomplete');
+ assert.equal(live.semanticAccepted,false);assert.equal(live.visualAccepted,false);assert.ok(live.graphicPending>0,'OCR observation is not source closure');
+ assert.ok(live.sections[0].regions?.length>0,'actual owner crop census attached to live receipt');
+ assert.ok(live.sections[0].imageRows?.length>0);
  const trace=await view.evaluate(()=>window.fixtureRealOcr);
  assert.ok(trace.length>=2&&trace.every(q=>/^[a-f0-9]{64}$/.test(q.hash)));
  const first=trace[0];assert.deepEqual(first.dim,[2200,2200]);
@@ -182,6 +198,9 @@ try{
   savedExamined++;const k=(y*1000+x)*3;if(!ar.pix.subarray(k,k+3).equals(br.pix.subarray(k,k+3)))savedOutside++;
  }
  assert.ok(savedExamined>0);assert.equal(savedOutside,0);receipt.exterior={preview:outside,saved:{changed:savedOutside,examined:savedExamined}};
+ await view.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#count')?.dataset.liveReaderCoverage??'null');return Number.isInteger(q?.actualOutput?.overflow);});
+ const savedLive=await view.locator('#count').evaluate(e=>JSON.parse(e.dataset.liveReaderCoverage));
+ assert.equal(savedLive.edition,live.edition);assert.equal(savedLive.total,live.total);assert.equal(savedLive.semanticAccepted,false);assert.equal(savedLive.visualAccepted,false);
  const layout=await view.locator('#layout-summary').textContent(),coverage=await view.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage??'null'));
  const [reportDownload]=await Promise.all([page.waitForEvent('download',{timeout:30000}),view.locator('#layout-report').click({timeout:15000})]);
  let layoutReport;

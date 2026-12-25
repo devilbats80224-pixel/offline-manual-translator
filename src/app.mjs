@@ -70,6 +70,7 @@ import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
+import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
 import {composeSemanticChunkDraft} from './source-semantic-group.mjs';
 import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
@@ -1293,6 +1294,39 @@ async function recheckStoredOrdinary(j,section,u,ordinal,target,terms,context,ap
   }:undefined,accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
 }
 const uploadOutputReceipts=new WeakMap(),requestResidualAssociationAudit=createResidualAssociationAudit();
+// A document-local ledger starts when source extraction finishes, then
+// receives actual row/page and image receipt commits. Never scans a PDF or
+// dispatches an alternate from the progress path.
+const liveReaderLedgers=new WeakMap(),liveReaderPublished=new WeakMap();
+function liveReaderOutput(){
+ let out=$('live-reader-coverage');
+ if(!out){out=document.createElement('output');out.id='live-reader-coverage';out.setAttribute('aria-live','polite');out.style.display='block';$('count').parentElement.after(out);}
+ return out;
+}
+function liveReader(j,{sync=false,force=false,row=null,page=null,scan=null}={}){
+ if(!j?.doc){if(current===j){delete $('count').dataset.liveReaderCoverage;liveReaderOutput().textContent='';}return null;}
+ try{
+  const revision=coverageRevision(j);let r=liveReaderLedgers.get(j);
+  if(!r||r.doc!==j.doc||!r.ledger.current(revision)){
+   r={doc:j.doc,ledger:createLiveReaderLedger(j.doc,revision,{maintenance:documentMaintenanceFor(j.doc)})};
+   if(!r.ledger)throw Error('source ledger unavailable');
+   liveReaderLedgers.set(j,r);sync=true;
+  }
+  if(sync&&!r.ledger.sync(j.sections,j.imageSections,revision,running===j))throw Error('source ledger stale');
+  if(row&&!r.ledger.row(...row,revision))throw Error('source row stale');
+  if(scan)r.ledger.recordGraphicScan(...scan,revision);
+  if(page!==null&&!r.ledger.refreshPage(page,j.sections[page],j.imageSections?.[page],revision))throw Error('source page stale');
+  if(current!==j)return null;
+  const now=performance.now();
+  if(!force&&now-(liveReaderPublished.get(j)??-Infinity)<250)return null;
+  liveReaderPublished.set(j,now);
+  const output=uploadOutputReceipts.get(j),valid=output&&output.selectionEpoch===nativeSelectionEpoch&&(output.generation?output.generation.current():outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,revision));
+  const report=r.ledger.snapshot({bodyFinished:finished(j),output:valid?{overflow:output.overflow,layoutRows:output.layoutRows}:null});
+  if(!report)throw Error('source ledger stale');
+  $('count').dataset.liveReaderCoverage=JSON.stringify(report);liveReaderOutput().textContent=liveCoverageLabel(report);return report;
+ }catch{liveReaderLedgers.delete(j);if(current===j){delete $('count').dataset.liveReaderCoverage;liveReaderOutput().textContent=liveCoverageLabel(null);}return null;}
+}
+
 function refreshResidualAssociationAudit(j){
  const count=$('count');
  if(!j?.doc?.renderComparison||!finished(j)){delete count.dataset.residualAssociationQueue;return;}
@@ -1307,6 +1341,7 @@ function refreshResidualAssociationAudit(j){
  }});
 }
 function updateUploadCoverage(j){
+  liveReader(j,{sync:true,force:true});
   if(!j?.doc){delete $('count').dataset.sourceCoverage;delete $('count').dataset.residualAssociationQueue;return;}
   const audit=uploadCoverage(j.doc,j.sections,j.imageSections,{maintenance:documentMaintenanceFor(j.doc),revision:coverageRevision(j)});
   const output=uploadOutputReceipts.get(j),valid=output&&(output.generation?output.generation.current():outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,coverageRevision(j)));
@@ -1692,6 +1727,7 @@ let nativeSelectionEpoch=0;
 const syncNativeSelection=createNativeWorkerSelectionTracker(previous=>{
   nativeSelectionEpoch++;
   delete $('count').dataset.residualAssociationQueue;
+  delete $('count').dataset.liveReaderCoverage;liveReaderOutput().textContent='';
   previous?.doc?.cancelNativeWorkerReview?.();
   nativePdfWorker?.discardPrepared?.();
   stopDocumentOCR(previous);
@@ -1759,6 +1795,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       nativeReplacementProducer:nativePdfWorker?bindNativeWorkerPreparation(nativePdfWorkerReplacement,()=>current===j&&!cancelled):null,
       nativeHostPreview,
     });
+    liveReader(j,{sync:true,force:true});
     for(const s of j.doc.sections)if(isPublicTechnicalImagePage(j,s.p)||reviewedNativeOcrPage(j,s.p)){j.publicTechnicalImagePending??=new Set();j.publicTechnicalImagePending.add(s.p);}
     if(fullSopDocumentImageReview(j,fullSopPage))j.autoOcr=true;
     j.profile=detectDocumentProfile(j.doc.sections);
@@ -2790,6 +2827,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          const saved={...retained,lines:partialLines,result:revisedResults,unresolved:revisedUnresolved,caution:cached.caution||foreignHomeReview,review:cached.review||foreignHomeReview||s.units.some(u=>sourceConflictFor(u.text,j.docConsumables,terms))};
          if(focus)return saved;
          j.sections.push(saved);
+        liveReader(j,{page:i,force:true});
          if(current===j){$('results').append(card(saved,j));$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;}
          offerProgressivePreview(j);
          continue;
@@ -2883,6 +2921,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));if(syntheticPublic)semanticOnly.push(Boolean(a.syntheticSemantic));
+          if(!focus)liveReader(j,{row:[i,lines.length-1,u,a.text,Boolean(a.untranslated)]});
           if(!syntheticPublic&&!speculative&&!publicPageDrafts.length&&!automaticPage&&!reviewedMemoryPage&&!contextBatchPage&&!footerPageDrafts.length&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         if(!focus&&exactPrivateSlotsFor(j)){
@@ -2902,6 +2941,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(committedPairHits){j.batchMemoryHits=(j.batchMemoryHits??0)+committedPairHits;$('progress').dataset.batchMemoryHits=String(j.batchMemoryHits);}
         if(focus)return entry;
         j.sections.push(entry);
+        liveReader(j,{page:i,force:true});
         if(current===j){
           $('results').append(card(entry,j));$('progress').dataset.memoryHits=String(j.memoryHits??0);$('progress').dataset.procedureHits=String(j.procedureHits??0);$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
         }
@@ -2911,7 +2951,9 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
       }
     }
     if(one&&pending.some(j=>!finished(j))){status('已完成一頁／區塊。可以存工作快照，或按開始繼續翻下一頁。');return;}
-    status((jobs.some(x=>x.doc?.scannedPages?.length)?'已處理文字層；掃描頁另列圖片對照。':jobs.some(x=>x.incomplete)?'文字層已處理，有些片段保留原文待確認。':jobs.length===1?'已處理文字層。':'本批已處理文字層。')+'可切換文件查看，並匯出原格式。');
+    const completion=liveReader(current,{sync:true,force:true});
+    if(completion?.processState==='processed-incomplete')status('文字處理已完成，但仍有待補譯、圖字或原位核對項目。可查看來源清冊並匯出草稿。');
+    else status((jobs.some(x=>x.doc?.scannedPages?.length)?'已處理文字層；掃描頁另列圖片對照。':jobs.some(x=>x.incomplete)?'文字層已處理，有些片段保留原文待確認。':jobs.length===1?'已處理文字層。':'本批已處理文字層。')+'可切換文件查看，並匯出原格式。');
   }catch(e){status(cancelled||e.name==='AbortError'?'已暫停。保留已完成頁面，可以繼續。':'翻譯未完成：'+e.message+'。已完成部分仍保留。',!cancelled);}
   finally{signal.removeEventListener('abort',releaseExtra);releaseExtra();running=null;halt=null;persistLearning();redraw();}
 }
@@ -3019,6 +3061,7 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
 }
 function appendImageSection(j,section){
  j.imageSections.push(section);
+ liveReader(j,{page:j.imageSections.length-1,force:true});
  if(current===j){
    $('ocr-results').append(card(section));
    showImageProgress(j);
@@ -3196,6 +3239,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         const imageReview={images:data.imageCount,labels,uncertain:unsure,untranslated,...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{}),...(graphicSourceUnknown?{graphicSourceUnknown}:{})};
         const section={label,lines,result,unresolved,imageReview,review:true,caution:false,...(publicImageSourceReadings.length?{publicImageSourceReadings}:{}),...(publicImageOcrObservations.length?{publicImageOcrObservations}:{}),...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})};
         const recorded=alternateSourceCurrent()&&recordImageCoverage(j.doc,index,section,observations,{context:coverageContext,revision:coverageRevision(j),diagnostics:{empty,uncertainRows,sourceHeld,untranslated}});
+        if(recorded&&!focus)liveReader(j,{scan:[index-1,section,data.sourceCoverage]});
         if(reviewedRevisit){
          // Keep the prior page and its custody on any missing/uncertain
          // fresh row, changed unrelated reading/marker, or absent proof.
