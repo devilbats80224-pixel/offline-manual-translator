@@ -131,6 +131,56 @@ function restoreCompactSentence(raw,compact){
   if(/\p{Script=Latin}/u.test(residual))return null;
   return raw.replace(/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu,(_,offset)=>seq[marks.findIndex(m=>m.index===offset)][1]).trim();
 }
+// Existing closed figure syntax identifies a printed address independently
+// of the surrounding prose. A terminal failed body can get ONE distinct
+// complete-source retry with that address protected at its original edge.
+// This is not a deterministic reading, memory admission, or partial gap fix.
+const figureRetryIssues=new Set(['draft-empty','draft-source-echo','draft-no-target-script','protected-anchor-unmatched','english-clause-left','changed-trademark','missing-condition','number-mismatch','number-unit-binding','printed-numeric-order-screen','printed-measurement-changed']);
+async function retryFigureProtectedWhole({source,bodySource,address,leading,body,terms,call,fromPage,budget,knownRetry,caution}){
+ if(budget.used||body?.untranslated!==true||body.review!==true||body.verifiedProcedure||body.privateReviewedSlot||body.sourceConflict||!figureRetryIssues.has(body.issue)||
+    source.length>550||bodySource.length<3||!/[A-Za-z]/u.test(bodySource)||/\bfig(?:ure)?s?\.?\s+\d/iu.test(bodySource)||
+    !/^[^\p{Script=Han}]*$/u.test(bodySource)||guardDomainSenseDraft(source,{text:source,review:true}).issue==='printed-equipment-model-identity')return null;
+ let protectedBody;
+ try{protectedBody=protect(bodySource,terms);}catch{return null;}
+ if(protectedBody.seq.length>=24)return null;
+ const addressIndex=leading?0:protectedBody.seq.length,mark=i=>'QZXMN'+String(i).padStart(4,'0')+'XZQ';
+ let text=protectedBody.text;
+ const bodySeq=protectedBody.seq.map(([old,value],i)=>{const key=mark(i+(leading?1:0));text=text.replace(old,key);return [key,value];});
+ const anchor=[mark(addressIndex),address],seq=leading?[anchor,...bodySeq]:[...bodySeq,anchor];
+ text=leading?anchor[0]+' '+text:text+' '+anchor[0];
+ const compact={text,seq};
+ budget.used=true;
+ let knownFailure=false;
+ try{knownFailure=(await knownRetry?.(text))===true;}catch{}
+ if(knownFailure)return null;
+ let raw;try{raw=await call(text);}catch(e){if(e?.name==='AbortError')throw e;return null;}
+ if(typeof raw!=='string')return null;
+ const edge=raw.trim().toUpperCase(),addressKey=anchor[0];
+ if(leading?!edge.startsWith(addressKey):!edge.endsWith(addressKey))return null;
+ const restored=restoreCompactSentence(raw,compact);
+ if(restored===null||(leading?!restored.startsWith(address):!restored.endsWith(address)))return null;
+ const prose=(leading?restored.slice(address.length):restored.slice(0,-address.length)).trim();
+ if(!/\p{Script=Han}/u.test(prose))return null;
+ const target=leading?address+prose:prose.replace(/[。.]$/u,'')+address;
+ // Preserve even marked identifiers outside the glossary; exact spelling,
+ // mark, occurrence count and order, as well as existing numeric/domain QA.
+ const trademarks=text=>Array.from(text.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>m[0]);
+ // This retry remains a review draft; a missing printed condition
+ // cannot pass merely because the figure number and trademark survived.
+ const conditions=[
+  [/\bbefore\b/iu,/(?:之前|以前|前)/u],[/\bafter\b/iu,/(?:之後|以後|後)/u],
+  [/\buntil\b/iu,/(?:直到|直至|為止|待|等到)/u],[/\bunless\b/iu,/除非/u],
+  [/\bprovided that\b/iu,/(?:前提|條件|須在|必須)/u],
+  [/\b(?:when|while)\b/iu,/(?:當|之時|時|期間|同時)/u],
+  [/\bif\b/iu,/(?:如果|若|假如|倘若)/u],[/\bwithout\b/iu,/(?:未|不|無|沒有)/u]
+ ];
+ if((/\bbefore\b/iu.test(bodySource)&&!/\bafter\b/iu.test(bodySource)&&/(?:之後|以後|之後才)/u.test(prose))||
+    (/\bafter\b/iu.test(bodySource)&&!/\bbefore\b/iu.test(bodySource)&&/(?:之前|以前)/u.test(prose))||
+    conditions.some(([en,zh])=>en.test(bodySource)&&!zh.test(prose))||
+    JSON.stringify(trademarks(source))!==JSON.stringify(trademarks(target))||!printedNumericInvariant(source,target).exact||
+    translationIssues(source,target,fromPage).length||!admitsDomainSentence(source,target))return null;
+ return {text:target,caution:caution||body.caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'figure-protected-whole'};
+}
 export function splitLong(text, limit=550) {
   if (text.length<=limit) return [text];
   let t=text, out=[];
@@ -612,6 +662,8 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
+    const repaired=await retryFigureProtectedWhole({source,bodySource:follow[1],address:'（見圖 '+formatFigures(follow[2])+'）。',leading:false,body,terms,call,fromPage,budget:compactBudget,knownRetry:verifiedFailedAnchorRetry,caution});
+    if(repaired)return repaired;
     return {text:source,caution,review:true,untranslated:true,...(body.issue?{issue:body.issue}:{})};
   }
   const caption=source.trim().match(new RegExp('^fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu'));
@@ -637,6 +689,8 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:'圖 '+formatFigures(caption[1])+'：'+body.text};
     }
+    const repaired=await retryFigureProtectedWhole({source,bodySource:caption[2],address:'圖 '+formatFigures(caption[1])+'：',leading:true,body,terms,call,fromPage,budget:compactBudget,knownRetry:verifiedFailedAnchorRetry,caution});
+    if(repaired)return repaired;
     return {text:source,caution,review:true,untranslated:true,...(body.issue?{issue:body.issue}:{})};
   }
   const m=source.match(/^with\s+(IPA|DI water|UPW)[.]?$/iu);
