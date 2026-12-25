@@ -1,7 +1,7 @@
 // A reviewed document-local TM record remains a reading candidate, not
 // permanent authority over a newer exact independently verified relation.
 // Recheck stale printed-identity readings, never repair with inference.
-import {lookupReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
+import {lookupReviewedPdfPage,hasReviewedPdfPage} from './reviewed-pdf-reuse.mjs';
 import {renderText,parseGlossary,preserveInstruction} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -39,6 +39,9 @@ export function reviewedMemoryOverridePresent(items,scope,exactScope,source){
  // from the live job, not from the captured Map alone.
 export function captureReviewedMemorySource({doc,section,terms,profile,current,revision,readTerms,readProfile}){
  const page=section?.p,edition=doc?.fileDigest;
+ // An impossible catalogue hit cannot use this guard. Do not capture the
+ // entire document again in fresh, restored, partial or warm processing.
+ if(!hasReviewedPdfPage(edition,page))return ()=>false;
  const stamp=map=>map instanceof Map?JSON.stringify([...map]):null;
  let expected,token,revoked=false;
  try{expected=stamp(terms);token=captureImageCoverageContext(doc,page,revision());}catch{}
@@ -73,6 +76,10 @@ export async function revalidatePrintedIdentityCandidate({source,prior,terms,pro
 }
 
 export async function revalidateReviewedPdfPage({edition,page,units,terms,profile,context,current=()=>true,sourceCurrent=()=>false,overridden=()=>false}={}){
+ // Same table as lookup: absence grants no target or permission and the
+ // original empty-result current() semantics are unchanged. Positive scopes
+ // still take every prior source/override/current/review check.
+ if(!hasReviewedPdfPage(edition,page))return Object.freeze({readings:new Map(),actions:new Map(),current:()=>true});
  const rows=Array.isArray(units)?units.slice():[],sources=rows.map(u=>u?.text),termStamp=terms instanceof Map?JSON.stringify([...terms]):null;
  const contextStamp=context&&[context.nativePageLines,context.maintenanceContext,context.documentMaintenanceContext,context.documentScope];
  const hasContext=digest.test(edition??'')&&Number.isSafeInteger(page)&&page>0&&rows.every(sourceOwn)&&

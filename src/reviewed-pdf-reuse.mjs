@@ -24,9 +24,21 @@ export async function matchReviewedGroups(units,groups) {
   return out;
 }
 
+// Negative catalogue membership is a deterministic miss, not a proof that
+// the source needs no translation. Keep membership and lookup on the same
+// lexical module-owned table; this is not a file-name or normalized alias.
+function reviewedGroupsForPage(fileDigest,page){
+  if(typeof fileDigest!=='string'||!Object.hasOwn(scoped,fileDigest)||
+     (typeof page!=='number'&&typeof page!=='string'))return null;
+  const record=scoped[fileDigest];
+  return Object.hasOwn(record,page)?record[page]:null;
+}
+export function hasReviewedPdfPage(fileDigest,page){
+  const groups=reviewedGroupsForPage(fileDigest,page);
+  return Array.isArray(groups)&&groups.length>0;
+}
 export function lookupReviewedPdfPage(fileDigest,page,units) {
-  const record=Object.hasOwn(scoped,fileDigest)?scoped[fileDigest]:null;
-  return matchReviewedGroups(units,record?.[page]);
+  return matchReviewedGroups(units,reviewedGroupsForPage(fileDigest,page));
 }
 
 const scoped=Object.freeze({
