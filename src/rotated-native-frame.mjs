@@ -53,6 +53,51 @@ export function nativeLineMatrix(fn,args,ops,index,upright=false){
 export function rotatedNativeFrame(source,items,list,ops,viewport,rotation){
  return nativeTextFrame(source,items,list,ops,viewport,rotation,false);
 }
+// Exact lexical source normalization only. A printed ASCII space may carry
+// an actual glyph (including PDF.js isSpace=false); every such operation is
+// retained in the selected counterfactual and must pass the unchanged full
+// pixel/neighbor proof. No Unicode-empty glyph or extra word may be inferred.
+const asciiSpaceBindings=new WeakMap();
+const collapseAsciiSpaces=t=>typeof t==='string'&&!/[^\S ]/u.test(t)?t.replace(/^ +| +$/gu,'').replace(/ {2,}/gu,' '):null;
+const normalizedAsciiSource=(raw,source)=>typeof raw==='string'&&/ {2,}/u.test(raw)&&raw.trim()!==source&&collapseAsciiSpaces(raw)===source;
+export function rotatedNativeAsciiSpaceFrame(source,items,list,ops,viewport,rotation){
+ if(typeof source!=='string'||!source.includes(' ')||collapseAsciiSpaces(source)!==source)return null;
+ const snapshot=adjacentOperatorSnapshot(list);if(!snapshot||rotatedNativeFrame(source,items,snapshot.list,ops,viewport,rotation))return null;
+ const frame=nativeTextFrame(source,items,snapshot.list,ops,viewport,rotation,false,85,false,null,true);
+ if(!frame?.stateBound)return null;
+ const group=frame.group??[frame.only],{fnArray:fn,argsArray:args}=snapshot.list;
+ // No skipped visible glyph, empty decoded Unicode or changed operand is
+ // treated as spacing. The group is a unique consecutive raw show sequence.
+ const text=i=>{const a=args[i];if(fn[i]!==ops.showText||!Array.isArray(a)||a.length!==1||!Array.isArray(a[0])||!a[0].length||a[0].length>1024||!a[0].every(v=>Number.isFinite(v)||v&&typeof v.unicode==='string'&&v.unicode.length>0&&Number.isFinite(v.width)&&v.width>=0))return null;return a[0].map(v=>typeof v==='number'?'':v.unicode).join('');};
+ const pieces=group.map(text);if(pieces.some(v=>v===null)||!normalizedAsciiSource(pieces.join(''),source))return null;
+ const shows=fn.flatMap((op,i)=>op===ops.showText?[i]:[]),matches=[];
+ for(let a=0;a<shows.length;a++){
+  let raw='';for(let b=a;b<Math.min(a+3,shows.length);b++){
+   const q=text(shows[b]);if(q===null)break;raw+=q;
+   const normalized=collapseAsciiSpaces(raw);
+   if(normalized===null||!source.startsWith(normalized))break;
+   if(normalized===source)matches.push(shows.slice(a,b+1));
+  }
+ }
+ if(matches.length!==1||JSON.stringify(matches[0])!==JSON.stringify(group))return null;
+ // The grouped path may include a space-only show, but each later raw show
+ // must start at its independently reset text-line matrix, same font scale,
+ // and in monotonically ordered advance bounds. No skipped cursor effects.
+ if(group.length>1){let last=null,first=null;
+  for(const n of group){
+   if(fn[n-1]!==ops.moveText&&fn[n-1]!==ops.setTextMatrix)return null;
+   const state=nativeLineMatrix(fn,args,ops,n,false);if(!state)return null;
+   const point=viewport.convertToViewportPoint(...state.matrix.slice(4));
+   if(!point?.every(Number.isFinite)||first&&(state.fontSize!==first.fontSize||state.matrix.slice(0,4).some((v,i)=>Math.abs(v-first.matrix[i])>=.05)||point[0]<=last[0]||Math.abs(point[1]-last[1])>=.1)||point[0]<frame.rect[0]-.1||point[0]>frame.rect[2]+.1)return null;
+   first??=state;last=point;
+  }
+ }
+ const normalized=Object.freeze({...frame,rect:Object.freeze(frame.rect.slice()),stampOrigin:Object.freeze(frame.stampOrigin.slice()),...(frame.group?{group:Object.freeze(frame.group.slice())}:{}),normalizedAsciiSpaces:true});asciiSpaceBindings.set(normalized,snapshot.seal);return normalized;
+}
+export function sameRotatedAsciiSpaceSource(frame,first,second){
+ const sealed=asciiSpaceBindings.get(frame);return !!sealed&&adjacentOperatorSnapshot(first)?.seal===sealed&&adjacentOperatorSnapshot(second)?.seal===sealed;
+}
+
 // A final showText may start at the *advanced* glyph cursor, rather than
 // the text-line matrix. Strictly bind only the observed horizontal standard
 // font dialect; omitting a terminal show cannot move a later glyph in this BT.
@@ -160,7 +205,7 @@ export function uprightNativeFrame(source,items,list,ops,viewport){
 export function uprightContextualNativeFrame(source,items,list,ops,viewport){
  return nativeTextFrame(source,items,list,ops,viewport,0,true,240);
 }
-function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSource=85,allowAdjacent=false,terminalFont=null){
+function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSource=85,allowAdjacent=false,terminalFont=null,normalizeSpaces=false){
  if(!(upright?rotation===0:[90,180,270].includes(rotation))||typeof source!=='string'||!source||source.length>maxSource)return null;
  const found=items.filter(x=>x.str?.trim()===source&&x.dir==='ltr');
  if(found.length!==1)return null;
@@ -168,6 +213,8 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
  const [xv,yv,xw,yw,x,y]=[a*g+c*h,b*g+d*h,a*i+c*j,b*i+d*j,a*k+c*l+e,b*k+d*l+f];
  if(![xv,yv,xw,yw,x,y,width].every(Number.isFinite)||xv<=0||yw>=0||Math.abs(yv)>.01||Math.abs(xw)>.01)return null;
  const {fnArray:fn,argsArray:args}=list, indices=[];
+ const matchesText=t=>t.trim()===source||normalizeSpaces&&normalizedAsciiSource(t,source);
+ const matchesGroup=parts=>matchesText(parts.join(''))||parts.join(' ').trim()===source;
  const resets=new Set([ops.setTextMatrix,ops.moveText].filter(Number.isInteger));
  // The new TD dialect proves a single complete showText only. The grouped
  // fallback must retain its preexisting Tm/Td reset boundary.
@@ -176,7 +223,7 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
   ...(upright?[ops.setLeading,ops.nextLine,ops.setLeadingMoveText,ops.setFillRGBColor,ops.setStrokeRGBColor]:[ops.setFlatness])].filter(Number.isInteger));
  const validNext=n=>nextAllowed.has(fn[n])&&(fn[n]!==ops.setFlatness||Array.isArray(args[n])&&args[n].length===1&&Number.isFinite(args[n][0])&&args[n][0]>=0&&args[n][0]<=100);
  for(let n=1;n<fn.length-1;n++){
-  if(fn[n]!==ops.showText||!Array.isArray(args[n]?.[0])||args[n][0].map(v=>v?.unicode??'').join('').trim()!==source)continue;
+  if(fn[n]!==ops.showText||!Array.isArray(args[n]?.[0])||!matchesText(args[n][0].map(v=>v?.unicode??'').join('')))continue;
   // Count all matching glyph groups, not merely the syntactically eligible one.
   const legacy=fn[n-1]===ops.setTextMatrix&&fn[n+1]===ops.endText;
   const exact=raw=>raw?.length===6&&transform.every((v,i)=>Math.abs(v-raw[i])<.05);
@@ -203,7 +250,7 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
    if(fn[j]!==ops.showText)continue;
    const text=glyphText(j);if(text===null)break;
    parts.push(text);members.push(j);if(parts.length>3)break;
-   if(parts.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source)){rawMatches++;alias=members.slice();}
+   if(parts.length>=2&&matchesGroup(parts)){rawMatches++;alias=members.slice();}
 
   }
  }
@@ -254,14 +301,14 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
      }
      parts.push(text);glyphOps.push(j);
      if(parts.length>3)break;
-     if(parts.length>=2&&(parts.join('').trim()===source||parts.join(' ').trim()===source)&&validNext(j+1))
+     if(parts.length>=2&&matchesGroup(parts)&&validNext(j+1))
       groups.push({n,group:glyphOps.slice(),matched:true,legacy:false});
     }
    }
   }
   if(groups.length===1)selected=groups[0];
  }
- if(!selected)return null;
+ if(!selected||normalizeSpaces&&selected.legacy)return null;
  const rect=[Math.floor(x),Math.floor(y+yw),Math.ceil(x+width*viewport.scale),Math.ceil(y-yw*.22)];
  const [L,T,R,B]=rect;
  if(L<0||T<0||R>viewport.width||B>viewport.height||R-L<8||B-T<10)return null;

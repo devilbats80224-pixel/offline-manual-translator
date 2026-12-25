@@ -71,17 +71,42 @@ function measurementLabelGeometry(line,text,rect){
     Math.min(bottom,value.y+value.h)-Math.max(y,value.y)<Math.min(bottom-y,value.h)*.65)return reading;
  return {text:measurement.label,rect:{x,y,w:right-x,h:bottom-y}};
 }
-export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence=65}){
+const nativeOverlapResults=new WeakMap(),nativeOverlapProjections=new WeakMap(),nativeOverlapRecords=new WeakSet();
+function nativeOverlapViewStamp(view){
+ const values=['width','height','rotation','transform','viewBox','scale'].map(k=>stripData(view,k));
+ if(!Number.isFinite(values[0])||values[0]<=0||!Number.isFinite(values[1])||values[1]<=0||values[2]!==0||
+    !stripDense(values[3])||values[3].length!==6||!values[3].every(Number.isFinite)||!stripDense(values[4])||values[4].length!==4||!values[4].every(Number.isFinite))return null;
+ return JSON.stringify(values);
+}
+function currentNativeOverlapFrame(r){
+ try{
+  const now=stripSourceSeal(r.context,r.reviewedGroups);
+  return !!now&&now.graph===r.seal.graph&&now.refs.length===r.seal.refs.length&&now.refs.every((x,i)=>x===r.seal.refs[i])&&
+    r.viewStamp===nativeOverlapViewStamp(r.view)&&r.convert===r.view.convertToPdfPoint&&
+    r.nativeContext.section===r.nativeContext.binding?.section&&r.nativeContext.inventory===r.nativeContext.binding?.inventory;
+ }catch{return false;}
+}
+export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence=65,observeNativeOverlap=false}){
+ const nativeOverlap=[];let unknownNativeOverlap=false;
  const labels=[], suspects=[], rejected={invalid:0,lowConfidence:0,outsideImage:0,textLayer:0,noEnglish:0,duplicate:0,unverified:0};
  const figures=imageRegions.filter(valid), prior=textRegions.filter(valid);
  for(const line of rows.flatMap(row=>splitOcrCaptionColumns(row,figures,minConfidence))){
   const rawRect=rowRect(line?.bbox);
   const raw=typeof line?.text==='string'?line.text.replace(/\s+/gu,' ').trim():'';
   const {text,rect,readingOnly}=valid(rawRect)?measurementLabelGeometry(line,raw,rawRect):{text:raw,rect:rawRect};
+  // Capture every observed nonempty line before any existing OCR discard.
+  // Missing geometry cannot be attributed to an owner, so it holds the
+  // duplicate-reading classification rather than silently shrinking the set.
+  let observation=null;
+  if(observeNativeOverlap&&raw){
+   if(!valid(rawRect)||!Number.isFinite(line.confidence))unknownNativeOverlap=true;
+   else if(nativeOverlap.length>=1000)unknownNativeOverlap=true;
+   else{observation={text:raw,confidence:line.confidence,rect:{...rawRect},nativeMatch:false};nativeOverlap.push(observation);}
+  }
   if(!valid(rect)||!Number.isFinite(line.confidence)){rejected.invalid++;continue;}
   if(!/[A-Z]/iu.test(text)||normalize(text).length<2){rejected.noEnglish++;continue;}
   if(!figures.some(r=>overlap(rect,r)>=area(rect)*.68)){rejected.outsideImage++;continue;}
-  if(prior.some(r=>overlap(rect,r)>=Math.min(area(rect),area(r))*.68&&overlap(rect,r)>=area(rect)*.4)){rejected.textLayer++;continue;}
+  if(prior.some(r=>overlap(rect,r)>=Math.min(area(rect),area(r))*.68&&overlap(rect,r)>=area(rect)*.4)){rejected.textLayer++;if(observation&&text===raw&&!readingOnly&&['x','y','w','h'].every(k=>rect[k]===rawRect[k]))observation.nativeMatch=true;continue;}
   if(line.confidence<minConfidence){
    rejected.lowConfidence++;
    if(line.confidence>=22&&suspects.length<60&&rect.w>=rect.h*1.5&&labelKind(text)==='label')
@@ -99,7 +124,39 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
   }
   labels.push(label);
  }
- return {labels,rejected,suspects};
+ const result={labels,rejected,suspects};
+ if(observeNativeOverlap&&!unknownNativeOverlap&&nativeOverlap.some(x=>x.nativeMatch)){
+  const revision=observeNativeOverlap.revision;
+  const nativeContext=Object.freeze({...observeNativeOverlap,revision:stripDense(revision)?Object.freeze(revision.slice()):null}),view=nativeContext.view,viewStamp=nativeOverlapViewStamp(view);
+  const context={regions:imageRegions,paintReceipts:[],uprightNamed:[],textRegions,inventory:nativeContext.inventory},reviewedGroups=[];
+  const seal=stripSourceSeal(context,reviewedGroups);
+  if(seal&&viewStamp&&nativeContext.revision&&typeof view.convertToPdfPoint==='function'&&typeof nativeContext.edition==='string'&&nativeContext.section?.p>0&&
+    nativeContext.binding?.section===nativeContext.section&&nativeContext.binding?.inventory===nativeContext.inventory)
+   nativeOverlapResults.set(result,{nativeContext,context,reviewedGroups,seal,view,viewStamp,convert:view.convertToPdfPoint,
+    rows:Object.freeze(nativeOverlap.map(x=>Object.freeze({...x,rect:Object.freeze({...x.rect})})))});
+ }
+ return result;
+}
+
+// Fresh recognizer result only, never a serialized/caller-provided line set.
+export function projectNativeOverlap(result,view){
+ try{
+  const r=nativeOverlapResults.get(result);nativeOverlapResults.delete(result);if(!r||r.view!==view||!currentNativeOverlapFrame(r))return null;
+  const token=Object.freeze({});
+  const projected=r.rows.map(x=>{
+   const a=view.convertToPdfPoint(x.rect.x,x.rect.y+x.rect.h),b=view.convertToPdfPoint(x.rect.x+x.rect.w,x.rect.y);
+   if(![...a,...b].every(Number.isFinite))throw Error('source geometry unavailable');
+   return Object.freeze({...x,box:Object.freeze([Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])])});
+  });
+  const record=Object.freeze({...r,rows:Object.freeze(projected)});nativeOverlapRecords.add(record);nativeOverlapProjections.set(token,record);return token;
+ }catch{return null;}
+}
+export function takeNativeOverlapProjection(token,inventory,regions){
+ const r=nativeOverlapProjections.get(token);nativeOverlapProjections.delete(token);
+ return r&&r.nativeContext.inventory===inventory&&r.context.regions===regions&&currentNativeOverlapFrame(r)?r:null;
+}
+export function currentNativeOverlapProjection(record){
+ return nativeOverlapRecords.has(record)&&currentNativeOverlapFrame(record)?record.rows:null;
 }
 
 // Bounded physical area analysis for continuous one-pixel image strips.

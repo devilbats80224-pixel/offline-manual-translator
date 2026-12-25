@@ -39,7 +39,7 @@ test('shared app actual pre-provider resolution in both entry modes, changed con
  }
  assert.match(app,/contextBatchPage&&drafts\.some\(d=>d\.reviewedPairReceipt&&\(!d\.reviewedPairReceipt\.current\(\)/u);
  assert.match(app,/if\(reviewedPairReceipt&&!reviewedPairReceipt\.current\(\)\)throw Error/u);
- assert.match(app,/!reviewedMemoryPage&&!contextBatchPage&&!footerPageDrafts.length/u);
+ assert.match(app,/!reviewedMemoryPage&&!contextBatchPage&&!paragraphPage&&!footerPageDrafts.length/u);
  assert.match(app,/verifiedProcedure===true&&!a.pageBoundRecovery/u);
 });
 

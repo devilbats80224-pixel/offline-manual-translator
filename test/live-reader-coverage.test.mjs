@@ -117,3 +117,75 @@ test('live graphic work reports completed context classification held separately
  context.width--;assert.equal(ledger.refreshPage(0,null,image,revision),true);
  assert.equal(ledger.snapshot().graphicSourceWork.contextScannedClassificationHeld,0,'same-valued restored viewport cannot resurrect');
 });
+
+test('entire exact observed graphic text-layer rejection set is attributed to current native reading only, never placement',async()=>{
+ const {imageTextCandidates,projectNativeOverlap}=await import('../src/ocr-coverage.mjs');
+ const {graphicSourceBinding,sourceCoverageCensus}=await import('../src/source-graphic-inventory.mjs');
+ const {recordNativeItemOwnership,nativeLineSourceProjection,bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs');
+ function make({variant='',trusted=true,tokenOnly=false}={}){
+  // Invented complete warning heading and instruction; same geometry/role
+  // as the independently observed complete safety panel, not a page patch.
+  const texts=['NOTICE','Close the access panel before starting.'];
+  const raw={items:texts.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,20,80-i*20],width:i?160:38,height:10,hasEOL:true,fontName:'f'}))};
+  const boxes=raw.items.map(x=>({...nativeLineSourceProjection([x]),noOverlay:false}));
+  const units=boxes.map(x=>({...x,boxes:[x],tr:null}));
+  const view={width:220,height:120,rotation:0,transform:[1,0,0,-1,0,120],viewBox:[0,0,220,120],convertToPdfPoint:(x,y)=>[x,120-y]};
+  const sections=[{p:1,view,units}],edition='e'.repeat(64);
+  if(trusted)recordNativeItemOwnership(raw,sections[0],new Map(boxes.map((b,i)=>[b,[i]])));
+  const inventory={rasterCount:1,vector:false,annotation:false,annotationUnknown:false,annotationCount:0,tiny:0,unboundRaster:false,needsQuickScan:true};
+  const doc={fileDigest:edition,sections,renderComparison(){},scanIllustrations(){},graphicInventoryAt:()=>inventory,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)};
+  const revision=['terms'],body={lines:texts.slice(),result:['注意','啟動前請關閉檢修面板。'],unresolved:[false,false]};
+  const sourceRegion={x:10,y:20,w:190,h:65,ownerFigure:[10,35,200,100]};
+  const regions=[sourceRegion],textRegions=boxes.map(b=>({x:b.x,y:120-b.y-b.h,w:b.w,h:b.h*1.23}));
+  const ocr=texts.map((text,i)=>({text,confidence:95,bbox:{x0:20,y0:31+i*20,x1:20+raw.items[i].width,y1:40+i*20}}));
+  if(variant==='duplicate')ocr.push({...ocr[0]});
+  if(variant==='partial')ocr[1].text='Close the access panel';
+  if(variant==='confidence')ocr[1].confidence=81;
+  if(variant==='weak-competing')ocr.push({text:'Replace the cover',confidence:40,bbox:{x0:20,y0:70,x1:130,y1:80}});
+  if(variant==='unverified-competing')ocr.push({text:'X Y',confidence:97,bbox:{x0:20,y0:70,x1:45,y1:80}});
+  if(variant==='edge-competing')ocr.push({text:'Foreign observation',confidence:97,bbox:{x0:190,y0:70,x1:212,y1:80}});
+  if(variant==='unknown-geometry')ocr.push({text:'Foreign observation',confidence:97,bbox:null});
+  if(variant==='foreign')sourceRegion.ownerFigure=[10,35,30,100];
+  if(variant==='unknown-owner')regions.push({...sourceRegion});
+  if(variant==='missing-body')body.result[1]='';
+  const source={edition:variant==='foreign-edition'?'b'.repeat(64):edition,section:sections[0],binding:graphicSourceBinding(sections[0],inventory),view,inventory,revision:variant==='revision-mismatch'?['old']:revision};
+  const found=imageTextCandidates(ocr,{imageRegions:regions,textRegions,observeNativeOverlap:source});
+  assert.equal(found.labels.length,0);assert.ok(found.rejected.textLayer>=2);
+  const projected=variant==='foreign-token'?make({tokenOnly:true}):projectNativeOverlap(found,variant==='foreign-view'?{...view}:view);
+  if(tokenOnly)return projected;
+  const censusArgs={regions,plans:regions,completed:regions.length,quickDone:true,labels:found.labels,nativeOverlap:variant==='copied-token'?{...projected}:projected};
+  if(variant==='reused-token')sourceCoverageCensus(inventory,censusArgs);
+  if(variant==='region-drift')sourceRegion.ownerFigure[0]++;
+  const census=sourceCoverageCensus(inventory,censusArgs);
+  return {doc,revision,body,census,units,sourceRegion};
+ }
+ const {noConfirmedImageText}=await import('../src/image-review.mjs');
+ function ledgerFor(f){
+  const image={label:'image',lines:[noConfirmedImageText,'圖像或向量來源範圍尚未完整核對。'],result:['可能無英文，或辨識不清。請查看原圖。','仍待核對來源範圍；不能視為全部翻譯完成。'],imageReview:{images:f.census.regions.length,labels:0,uncertain:1,untranslated:0}};
+  assert.equal(recordImageCoverage(f.doc,1,image,[],{context:captureImageCoverageContext(f.doc,1,f.revision),revision:f.revision,diagnostics:{empty:'unknown-image',uncertainRows:0,sourceHeld:1,untranslated:0}}),true);
+  const ledger=createLiveReaderLedger(f.doc,f.revision);
+  assert.equal(ledger.recordGraphicScan(0,image,f.census,f.revision),true);
+  assert.equal(ledger.refreshPage(0,f.body,image,f.revision),true);return {ledger,image};
+ }
+ const f=make(),{ledger,image}=ledgerFor(f);
+ let s=ledger.snapshot({bodyFinished:true});
+ assert.equal(s.graphicSourceWork.nativeReadingAlreadyCoveredRegions,1);
+ assert.equal(s.graphicSourceWork.nativeReadingAlreadyCoveredRows,2);
+ assert.equal(s.sections[0].regions[0].nativeReadingCoverage.physicalReplacement,'held');
+ assert.equal(s.sections[0].regions[0].state,'negative-unverified');
+ assert.equal(s.graphicPending,1);assert.equal(s.semanticAccepted,false);assert.equal(s.visualAccepted,false);
+ assert.equal(s.processState,'processed-incomplete');
+ assert.match(liveCoverageLabel(s),/正文來源完全相符 2 段/);
+ assert.ok(!JSON.stringify(s).includes(f.body.lines[1]));
+ for(const variant of ['duplicate','partial','confidence','weak-competing','unverified-competing','edge-competing','unknown-geometry','foreign','unknown-owner','missing-body','foreign-edition','copied-token','foreign-token','foreign-view','revision-mismatch','reused-token','region-drift']){
+  const q=ledgerFor(make({variant})).ledger.snapshot({bodyFinished:true});
+  assert.equal(q.graphicSourceWork.nativeReadingAlreadyCoveredRows,0,variant);
+ }
+ assert.equal(ledgerFor(make({trusted:false})).ledger.snapshot().graphicSourceWork.nativeReadingAlreadyCoveredRows,0);
+ assert.equal(ledgerFor(f).ledger.snapshot().graphicSourceWork.nativeReadingAlreadyCoveredRows,0,'current scan receipt cannot be rebound to another image');
+ f.units[0].boxes[0].x++;
+ assert.equal(ledger.snapshot(),null);
+ f.units[0].boxes[0].x--;
+ assert.equal(ledger.refreshPage(0,f.body,image,f.revision),true);
+ assert.equal(ledger.snapshot().graphicSourceWork.nativeReadingAlreadyCoveredRows,0,'observed source drift stays retired');
+});

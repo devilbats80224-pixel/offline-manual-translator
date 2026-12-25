@@ -3252,8 +3252,9 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
  };
  const run=(lo,hi)=>{
   observe('source-open',lo);
-  return ocr.illustrations?ocr.illustrations.scan(lane,lo,hi,deliver,stopped,recognize,observe,confirmLabel)
-   :job.doc.scanIllustrations(recognize,lo,hi,deliver,stopped,{signal:ocr.signal,observe,confirmLabel});
+  const graphicReadingRevision=coverageRevision(job);
+  return ocr.illustrations?ocr.illustrations.scan(lane,lo,hi,deliver,stopped,recognize,observe,confirmLabel,graphicReadingRevision)
+   :job.doc.scanIllustrations(recognize,lo,hi,deliver,stopped,{signal:ocr.signal,observe,confirmLabel,graphicReadingRevision});
  };
  const reviewed=job.reviewedPhotoOnly;
  const wordmarks=job.reviewedWordmarks;

@@ -164,11 +164,13 @@ test('actual scan caller counts every OCR invocation by mode without replacing c
  const {readFileSync}=await import('node:fs');
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
- const compile=new Function('current','$','activeGlossary','catalogStamp',app.slice(start,end)+';return scanImageRange;');
+ const compile=new Function('current','$','activeGlossary','catalogStamp','coverageRevision',app.slice(start,end)+';return scanImageRange;');
  const job={doc:{},ocrWork:createImageRecognitionCounter()},progress={dataset:{}},calls=[],results=[];
- const scan=compile(job,()=>progress,()=> 'current',()=> 'catalog');
+ const readingRevision=['current-source','terms'];
+ const scan=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>readingRevision);
  const signal=new AbortController();
- const ocr={signal:signal.signal,async recognize(lane,frame,mode){calls.push([lane,frame,mode]);return [{frame}];},illustrations:{async scan(lane,lo,hi,deliver,stopped,recognize,observe){
+ const ocr={signal:signal.signal,async recognize(lane,frame,mode){calls.push([lane,frame,mode]);return [{frame}];},illustrations:{async scan(lane,lo,hi,deliver,stopped,recognize,observe,_confirm,revision){
+  assert.equal(revision,readingRevision);
   const rows=[];
   for(const [stage,frame,mode] of [['whole-image','full',undefined],['suspect-crop','retry',7],['image-crop','image',11],['unknown','opaque',11]]){
    observe(stage,lo);rows.push(...await recognize(frame,mode));
@@ -196,18 +198,20 @@ test('actual app confirmation policy is deterministic, current and source-only; 
  const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
- const compile=new Function('current','$','activeGlossary','catalogStamp','termsFor','bulkSourceFence','readApprovedDomainRelation','approvedBrandTerm','approvedEtchEquipmentTerm','readSupplyLabel','safeLabels','exactVerifiedEquipmentLabel','guardDomainSenseDraft','renderText','reviewedNativeOcrPage','isPublicTechnicalImagePage','bulkClaimAt','graphicSourceUnknownAt','ocrConfirmationRevision','nativeSelectionEpoch','memoryEpoch','scopedLexicalRevision','stickyHeldConfirmationCurrent',app.slice(start,end)+';return {scanImageRange,bump:()=>{ocrConfirmationRevision++;}};');
+ const compile=new Function('current','$','activeGlossary','catalogStamp','termsFor','bulkSourceFence','readApprovedDomainRelation','approvedBrandTerm','approvedEtchEquipmentTerm','readSupplyLabel','safeLabels','exactVerifiedEquipmentLabel','guardDomainSenseDraft','renderText','reviewedNativeOcrPage','isPublicTechnicalImagePage','bulkClaimAt','graphicSourceUnknownAt','ocrConfirmationRevision','nativeSelectionEpoch','memoryEpoch','scopedLexicalRevision','stickyHeldConfirmationCurrent','coverageRevision',app.slice(start,end)+';return {scanImageRange,bump:()=>{ocrConfirmationRevision++;}};');
  const job={doc:{sections:[{units:[]}]}},progress={dataset:{}},terms=new Map([['focus','對焦']]);
  let current=true,override=false,mode='valid';
  const fence=()=>({current:()=>current,overridden:()=>override}),none=()=>null;
  const {stickyHeldConfirmationCurrent}=await import('../src/ocr-coverage.mjs');
+ const readingRevision=['source-identity','terms'];
  const {scanImageRange:scan,bump}=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>terms,fence,none,none,none,none,none,none,(_s,d)=>d,
   async(source,_terms,call)=>{
    if(mode==='provider')try{call('draft');}catch{}
    return {text:mode==='wrong'?'其他（FOCUS）':'對焦（FOCUS）',review:mode==='review',untranslated:false};
-  },()=>false,()=>false,()=>[],()=>0,1,1,1,1,stickyHeldConfirmationCurrent);
+  },()=>false,()=>false,()=>[],()=>0,1,1,1,1,stickyHeldConfirmationCurrent,()=>readingRevision);
  const owner=createDocumentIllustrationSession(()=>({promise:Promise.resolve({}),destroy(){}}),
-  async(_source,lo,_hi,deliver,_stop,_recognize,_signal,_observe,confirm)=>{
+  async(_source,lo,_hi,deliver,_stop,_recognize,_signal,_observe,confirm,revision)=>{
+   assert.equal(revision,readingRevision);
    assert.equal(typeof confirm,'function');
    const verified=await confirm(lo,'FOCUS');assert.ok(verified?.current());
    current=false;assert.equal(verified.current(),false);assert.equal(await confirm(lo,'FOCUS'),null);current=true;assert.equal(verified.current(),false);

@@ -57,9 +57,90 @@ function resetShowGroup(source,list,ops){
  return style?.ink==='#000000'?{selected,style,seal:snap.seal}:null;
 }
 
+// PDF.js moveText resets x/y from lineX/lineY, not the showText-advanced
+// cursor. Permit only the observed horizontal positive relative reset and
+// one literal terminal space trimmed by native extraction. Internal spacing,
+// other state, ambiguous lexical occurrence, and foreign text remain held.
+function relativeResetShowGroup(source,list,ops,resolveFont,rendererVersion){
+ if(rendererVersion!=='6.5.438'||typeof resolveFont!=='function'||!source||source!==source.trim()||!Number.isInteger(ops.moveText))return null;
+ const snap=adjacentOperatorSnapshot(list);if(!snap)return null;
+ const {fnArray:fn,argsArray:args}=snap.list;
+ const boundedMove=i=>[ops.moveText,ops.setLeadingMoveText].filter(Number.isInteger).includes(fn[i])&&Array.isArray(args[i])&&args[i].length===2&&args[i].every(n=>Number.isFinite(n)&&Math.abs(n)<=10000)&&args[i].some(n=>n!==0);
+ const isMove=i=>boundedMove(i)&&fn[i]===ops.moveText&&args[i][0]>0&&args[i][1]===0;
+ const spacing=i=>[ops.setCharSpacing,ops.setWordSpacing].filter(Number.isInteger).includes(fn[i])&&Array.isArray(args[i])&&args[i].length===1&&Number.isFinite(args[i][0])&&Math.abs(args[i][0])<=1000;
+ const font=i=>fn[i]===ops.setFont&&Array.isArray(args[i])&&args[i].length===2&&typeof args[i][0]==='string'&&Number.isFinite(args[i][1])&&args[i][1]>0;
+ // The start and the very next foreign text must independently reset.
+ // Neither clipping, paths, nor any unknown state may bridge the selected
+ // owner boundary. Font changes outside the selected text are harmless only
+ // before the new cursor reset.
+ const boundedReset=(start,dir)=>{
+  for(let i=start;i>=0&&i<fn.length&&Math.abs(i-start)<10;i+=dir){
+   if(boundedMove(i))return true;
+   if(dir>0&&Number.isInteger(ops.endText)&&fn[i]===ops.endText)return true;
+   if(!spacing(i)&&!font(i))return false;
+  }return false;
+ };
+ const candidates=[],wanted=source+' ';
+ for(let start=0;start<fn.length;start++){
+  if(fn[start]!==ops.showText||!boundedReset(start-1,-1))continue;
+  let text=glyph(snap.list,start,ops);if(!text?.trim()||!wanted.startsWith(text))continue;
+  const selected=[start];let resets=0;
+  if(text===wanted&&boundedReset(start+1,1))candidates.push(selected.slice());
+  for(let j=start+1;text!==wanted&&j<Math.min(fn.length,start+40);j++){
+   if(spacing(j))continue;
+   if(isMove(j)){if(++resets!==1)break;continue;}
+   if(fn[j]!==ops.showText||resets!==1||selected.length>=8)break;
+   const next=glyph(snap.list,j,ops);if(!next?.trim())break;
+   selected.push(j);text+=next;resets=0;
+   if(!wanted.startsWith(text))break;
+   if(text===wanted&&boundedReset(j+1,1))candidates.push(selected.slice());
+  }
+ }
+ if(candidates.length!==1)return null;
+ // Independently reject every second exact or terminal-space occurrence,
+ // regardless of whether the neighboring cursor grammar would admit it.
+ const shows=fn.flatMap((op,i)=>op===ops.showText?[i]:[]);let lexical=0;
+ for(let a=0;a<shows.length;a++){
+  let text='';for(let b=a;b<Math.min(a+8,shows.length);b++){
+   const part=glyph(snap.list,shows[b],ops);if(!part?.trim())break;
+   text+=part;if(!wanted.startsWith(text))break;
+   if(text===source||text===wanted){if(++lexical>1)return null;break;}
+  }
+ }
+ if(lexical!==1)return null;
+ const selected=candidates[0],style=sourceInkFont(snap.list,selected,ops);
+ if(style?.ink!=='#000000')return null;
+ const terminal=args[selected.at(-1)]?.[0]?.at(-1);
+ // PDF.js 6.5.438 CanvasGraphics.showText skips ordinary glyph paint
+ // precisely when !glyph.isInFont && !font.missingFile. A Unicode space
+ // alone is not a blank glyph, especially with a missing/invalid font.
+ if(!terminal||terminal.unicode!==' '||terminal.fontChar!==' '||terminal.isSpace!==true||terminal.isInFont!==false||
+    terminal.accent!==null||terminal.isRotated!==false||terminal.vmetric!==undefined||!Number.isFinite(terminal.width)||terminal.width<0)return null;
+ const resolved=resolveFont(style.font),flags=['missingFile','isInvalidPDFjsFont','isType3Font','vertical','loadedName'];
+ if(!resolved||typeof resolved!=='object')return null;
+ const proto=Object.getPrototypeOf(resolved),descriptor=(obj,key)=>obj&&Object.getOwnPropertyDescriptor(obj,key);
+ // The pinned PDF.js FontFaceObject exposes these exact fields through
+ // prototype getters over private font data. Capture their identities;
+ // unknown or shadowing instance accessors never confer a blank proof.
+ const pinnedFontPrototype=typeof descriptor(proto,'createNativeFontFace')?.value==='function'&&typeof descriptor(proto,'getPathGenerator')?.value==='function';
+ const readers=flags.map(key=>{
+  const d=descriptor(resolved,key),p=descriptor(proto,key);
+  if(d)return Object.hasOwn(d,'value')?{key,own:true}:null;
+  return pinnedFontPrototype&&typeof p?.get==='function'&&!p.set?{key,own:false,get:p.get}:null;
+ });
+ if(readers.some(x=>!x))return null;
+ const fontCurrent=()=>{try{return resolveFont(style.font)===resolved&&Object.getPrototypeOf(resolved)===proto&&readers.every(r=>{
+  const d=descriptor(resolved,r.key),p=descriptor(proto,r.key),expected=r.key==='loadedName'?style.font:false;
+  if(r.own)return !!d&&Object.hasOwn(d,'value')&&d.value===expected;
+  return !d&&p?.get===r.get&&!p.set&&r.get.call(resolved)===expected;
+ });}catch{return false;}};
+ if(!fontCurrent())return null;
+ return {selected,style,seal:snap.seal,fontCurrent};
+}
+
 // One exact upright native show, not a guess based on text color or arbitrary
 // OCR. The original glyph extent owns an actual selected-omission probe only.
-export function planNeutralNativeInk({source,box,items,list,ops,viewport,probe,top,bottom,width,height}={}){
+export function planNeutralNativeInk({source,box,items,list,ops,viewport,probe,top,bottom,width,height,resolveFont,rendererVersion}={}){
  try{
   if(typeof source!=='string'||!source.trim()||source.length>240||!box||!Array.isArray(items)||items.length>60000||!list?.fnArray||list.fnArray.length>60000||!rectangle(probe,width,height)||width*height>4_000_000||!Number.isFinite(top)||!Number.isFinite(bottom))return null;
   const matches=items.filter(i=>i?.str===source),item=matches[0],t=item?.transform;
@@ -83,16 +164,16 @@ export function planNeutralNativeInk({source,box,items,list,ops,viewport,probe,t
    if(!neighbor||overlap(probe,neighbor))return null;
   }
   let selected=[];for(let i=0;i<list.fnArray.length;i++)if(glyph(list,i,ops)===source)selected.push(i);
-  const group=selected.length===0?resetShowGroup(source,list,ops):null;
+  const group=selected.length===0?(resetShowGroup(source,list,ops)??relativeResetShowGroup(source,list,ops,resolveFont,rendererVersion)):null;
   if(group)selected=group.selected;
   const style=group?.style??(selected.length===1?sourceInkFont(list,selected,ops):null);
   if(!style||style.ink!=='#000000')return null;
   const index=selected[0],operand=group?null:digest(list.argsArray[index]);if(!group&&!operand)return null;
   const calls=new Set();let wrong=false;
-  const complete=()=>calls.size===selected.length&&!wrong;
-  const token=Object.freeze({font:style.font,owned:Object.freeze(owned),filter(i,actual){if(!selected.includes(i))return true;
+  const complete=()=>{if(group?.fontCurrent&&!group.fontCurrent())wrong=true;return calls.size===selected.length&&!wrong;};
+  const token=Object.freeze({font:style.font,owned:Object.freeze(owned),filter(i,actual){if(group?.fontCurrent&&wrong||!selected.includes(i))return true;
   if(calls.has(i)||i!==selected[calls.size]){wrong=true;return true;}calls.add(i);try{
-   if(group){if(adjacentOperatorSnapshot(actual)?.seal!==group.seal){wrong=true;return true;}}
+   if(group){if(group.fontCurrent&&!group.fontCurrent()||adjacentOperatorSnapshot(actual)?.seal!==group.seal){wrong=true;return true;}}
    else{const rebound=sourceInkFont(actual,[i],ops);if(glyph(actual,i,ops)!==source||digest(actual.argsArray[i])!==operand||rebound?.font!==style.font||rebound?.ink!==style.ink){wrong=true;return true;}}
   }catch{wrong=true;return true;}return false;},selected:complete});
   plans.set(token,{width,height,probe:probe.slice(),selected:complete,used:false});return token;
