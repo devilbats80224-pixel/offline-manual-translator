@@ -1,0 +1,100 @@
+name: Isolated disjoint native fit physical diagnostic
+on:
+  push:
+    branches: [review/native-fit-exact-floor-aabe49]
+permissions:
+  contents: read
+jobs:
+  actual-fo35-fit:
+    name: Exact Fo35 signed font and native physical proof (diagnostic only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 5
+          persist-credentials: false
+      - name: Seal reviewed source and diagnostic-only delta
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/review/native-fit-exact-floor-aabe49
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD~1)" = 44e753fd008867afc36e0e10a4a346b12f3ae2dc
+          test "$(git rev-parse 'HEAD~1^{tree}')" = 8aae83133a115a5861672257234c77bbff63bfa7
+          test "$(git rev-parse HEAD~2)" = aabe49a0fa8de573d3a805006ba6bff218bf3c40
+          test "$(git rev-parse 'HEAD~2^{tree}')" = ea621d40b54a8d64994d436e973043e5abfae208
+          test "$(git rev-parse HEAD~3)" = 29a0ea2b6a0ce4dfafe9e0a47e98adffa2e5156f
+          test "$(git rev-parse 'HEAD~3^{tree}')" = c2395784c2085afd8f0d63c9d812ad0f167bfd93
+          test "$(git rev-parse HEAD~4)" = 65382d74486bc2afc857d3f038b482d492450111
+          test "$(git rev-parse 'HEAD~4^{tree}')" = 7096185e1419c709ad69e22c025596df55771c5c
+          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-disjoint-diagnostic-65382d.yml test/native-fit-disjoint-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+          git diff --quiet HEAD~4 HEAD -- . ':!.github/workflows/native-fit-disjoint-diagnostic-65382d.yml' ':!test/native-fit-disjoint-diagnostic-workflow.test.mjs' ':!test/atomic-primary-font-direct.py' ':!test/test_atomic_primary_font_direct.py' ':!build.mjs' ':!src/native-fit-disjoint-source.mjs' ':!src/pdf-native-display-replacement.mjs' ':!test/native-fit-disjoint-source-fixture.mjs' ':!test/native-fit-disjoint-physical-fixture.mjs' ':!test/native-fit-measured-fence.test.mjs' ':!test/signed-noto-tc-face.py' ':!test/signed-noto-tc-font.mjs' ':!test/signed-noto-tc-font.test.mjs' ':!test/test_signed_noto_tc_face.py' ':!src/pdf-native-chinese-carrier.mjs' ':!test/native-display-exact-floor.test.mjs'
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+          sparse-checkout: |
+            /manifest.json
+            /fixtures/foamtec-35.pdf
+          sparse-checkout-cone-mode: false
+      - name: Require only existing immutable Fo35 source and manifest
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
+          test "$(sha256sum fixed-public-fixtures/fixtures/foamtec-35.pdf | cut -d' ' -f1)" = fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f
+          test "$(find fixed-public-fixtures -path fixed-public-fixtures/.git -prune -o -type f -print | LC_ALL=C sort)" = "$(printf '%s\n' fixed-public-fixtures/manifest.json fixed-public-fixtures/fixtures/foamtec-35.pdf | LC_ALL=C sort)"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Install pinned public test dependencies
+        run: npm ci --ignore-scripts
+      - name: Exact source interval, unchanged font transport and diagnostic contract
+        id: source
+        run: |
+          set -euo pipefail
+          node --test test/native-fit-disjoint-diagnostic-workflow.test.mjs test/native-fit-measured-fence.test.mjs test/signed-noto-tc-font.test.mjs test/native-display-exact-floor.test.mjs
+          python3 -B -m unittest discover -s test -p test_atomic_primary_font_direct.py -v
+          python3 -B -m unittest discover -s test -p test_signed_noto_tc_face.py -v
+          node --input-type=module -e "import {verifyActualDisjointFitSource} from './test/native-fit-disjoint-source-fixture.mjs'; console.log(JSON.stringify(await verifyActualDisjointFitSource('fixed-public-fixtures')))"
+      - name: Authenticated official HTTPS font transport after signed Packages proof
+        id: font
+        run: python3 -B test/atomic-primary-font-direct.py "${RUNNER_TEMP}/native-fit-disjoint-font"
+      - name: Require the exact existing signed CJK font package
+        env:
+          FONT_PACKAGE_SHA: ${{ steps.font.outputs.package-sha }}
+        run: test "$FONT_PACKAGE_SHA" = 7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c
+      - name: Exact installed package member and independent TC regular face projection
+        id: face
+        run: |
+          set -euo pipefail
+          p="${RUNNER_TEMP}/native-fit-disjoint-font"
+          timeout --kill-after=5s 45s python3 -B test/signed-noto-tc-face.py "$p/font.deb" "$p/face.otf" > "$p/face-receipt.json"
+          cat "$p/face-receipt.json"
+      - name: Actual signed-font old cap refusal and measured dual-scale native worker proof
+        id: physical
+        run: node test/native-fit-disjoint-physical-fixture.mjs fixed-public-fixtures "${RUNNER_TEMP}/native-fit-disjoint-font/face.otf" "${RUNNER_TEMP}/native-fit-disjoint-font/face-receipt.json"
+      - name: Delete only this diagnostic's reproducible font staging files
+        if: always()
+        run: |
+          set -euo pipefail
+          p="${RUNNER_TEMP}/native-fit-disjoint-font"
+          if [[ -d "$p" && ! -L "$p" ]]; then
+            rm -f -- "$p/font.deb" "$p/receipt.json" "$p/face.otf" "$p/face-receipt.json"
+            rmdir -- "$p"
+          fi
+      - name: Diagnostic evidence boundary
+        if: always()
+        env:
+          SOURCE_RESULT: ${{ steps.source.outcome }}
+          FACE_RESULT: ${{ steps.face.outcome }}
+          PHYSICAL_RESULT: ${{ steps.physical.outcome }}
+        run: |
+          printf 'Expected: exact Fo35 disjoint native source interval and signed 8pt font fit with independent original/clean/visible/final two-scale proof; actual source=%s, face=%s, physical=%s. A floor refusal is a real hold, not success. This is not an application Preview/Save or release receipt. No PDF or source text retained or uploaded.\n' "$SOURCE_RESULT" "$FACE_RESULT" "$PHYSICAL_RESULT" >> "$GITHUB_STEP_SUMMARY"
