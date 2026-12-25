@@ -1388,6 +1388,9 @@ jobs:
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
           bash scripts/ensure-ubuntu-zh-tw-font.sh
+      - name: Exact three Yale alpha ink source diagnostics (no placement)
+        if: matrix.lane == 'ordinary'
+        run: node test/yale-alpha-ink-browser.mjs fixed-public-fixtures
       - name: Exact thirteen trailing URL prefix-only worker candidates with verified CJK font
         if: matrix.lane == 'ordinary'
         run: node test/native-trailing-url-worker-fixture.mjs fixed-public-fixtures && node test/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures
