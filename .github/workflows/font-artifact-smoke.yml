@@ -1,0 +1,57 @@
+name: Isolated Ubuntu font artifact smoke
+on:
+  push:
+    branches: [test/ubuntu-signed-font-smoke-08413]
+permissions:
+  contents: read
+jobs:
+  font-producer:
+    name: Exact signed Ubuntu package producer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      font-id: ${{ steps.upload.outputs.artifact-id }}
+      package-sha: ${{ steps.prepare.outputs.package-sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Synthetic source regression (no network or root)
+        run: python3 -B -m unittest discover -s test -p test_ubuntu_cjk_font_artifact.py -v
+      - name: Actual configured Ubuntu package proof and local font gate
+        id: prepare
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/ubuntu-cjk-font"
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: ubuntu-cjk-font-smoke
+          path: ${{ runner.temp }}/ubuntu-cjk-font/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Summarize first producer failure
+        if: failure()
+        run: |
+          echo 'Expected exact configured signed Ubuntu index, exact bounded public package acquisition, verified local installation and zh-TW font. Actual first failed typed stage above; no product data or deploy.' >> "$GITHUB_STEP_SUMMARY"
+  font-consumer:
+    name: Independent signed Ubuntu package consumer
+    needs: font-producer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.font-producer.outputs.font-id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/ubuntu-cjk-font
+      - name: Actual independent signature, exact local package, zh-TW
+        env:
+          FONT_PACKAGE_SHA: ${{ needs.font-producer.outputs.package-sha }}
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
+      - name: Summarize first consumer failure
+        if: failure()
+        run: |
+          echo 'Expected same-run immutable artifact, independent authenticated Ubuntu index/package, exact installed version and zh-TW. Actual first failed typed stage above; no product data or deploy.' >> "$GITHUB_STEP_SUMMARY"

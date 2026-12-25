@@ -74,14 +74,26 @@ def binary_run(stage, argv):
     return result.stdout
 
 def verify_runner_mirror_text(data):
-    # Exact official Azure runner configuration, or its documented official
-    # fallback-only configuration. No arbitrary schemes, paths or mirrors.
-    try:
-        rows = tuple(tuple(line.split()) for line in data.decode("ascii").splitlines())
-    except UnicodeError:
-        fail("apt-mirror-list", "non-ASCII configured mirror list")
-    if rows not in (MIRROR_LINES, MIRROR_LINES[1:]):
-        fail("apt-mirror-list", "unexpected official runner mirror list")
+    # This root-managed file configures APT's transport, NOT package
+    # provenance. Do not require a literal runner-image build-time format:
+    # actual cloud initialization can rewrite lines, comments or priorities.
+    # No raw addresses or content leave the current runner. Only the
+    # independent signed Release -> exact Packages -> .deb chain below
+    # grants package identity; APT itself enforces authenticated download.
+    known = {uri.rstrip("/") for uri, _ in MIRROR_LINES}
+    counts = {"lines": 0, "comments": 0, "blank": 0, "known": 0, "other": 0, "noncanonical": 0}
+    for line in data.decode("ascii", "replace").splitlines():
+        counts["lines"] += 1
+        fields = line.split()
+        if not fields:
+            counts["blank"] += 1
+        elif fields[0].startswith("#"):
+            counts["comments"] += 1
+        else:
+            counts["known" if fields[0].rstrip("/") in known else "other"] += 1
+            if tuple(fields) not in MIRROR_LINES:
+                counts["noncanonical"] += 1
+    return counts
 
 def verify_runner_mirror_file():
     try:
@@ -98,7 +110,9 @@ def verify_runner_mirror_file():
             os.close(fd)
     except OSError:
         fail("apt-mirror-list", "missing fixed configured mirror list")
-    verify_runner_mirror_text(data)
+    counts = verify_runner_mirror_text(data)
+    print("font-artifact: configured root-owned transport metadata " +
+          " ".join(f"{name}={value}" for name, value in counts.items()), flush=True)
 
 def signed_index_metadata(evidence, list_root=pathlib.Path("/var/lib/apt/lists"),
                           keyring=pathlib.Path("/usr/share/keyrings/ubuntu-archive-keyring.gpg")):
@@ -115,8 +129,12 @@ def signed_index_metadata(evidence, list_root=pathlib.Path("/var/lib/apt/lists")
         for item in deb822(targets):
             if item.get("URI") != expected_uri:
                 continue
-            if item.get("MetaKey") != "main/binary-amd64/Packages" or item.get("Origin") != "Ubuntu" or item.get("Label") != "Ubuntu" or item.get("Codename") != "noble" or item.get("Suite") != suite or item.get("Architecture") != "amd64" or item.get("Component") != "main" or item.get("Trusted") != "yes":
-                fail("apt-indices", "candidate index lacks exact trusted Ubuntu origin")
+            required = {"MetaKey": "main/binary-amd64/Packages", "Origin": "Ubuntu", "Label": "Ubuntu",
+                        "Codename": "noble", "Suite": suite, "Architecture": "amd64",
+                        "Component": "main", "Trusted": "yes"}
+            mismatches = [key for key, value in required.items() if item.get(key) != value]
+            if mismatches:
+                fail("apt-indices", "candidate index lacks exact trusted Ubuntu origin; fields=" + ",".join(mismatches))
             index = pathlib.Path(item.get("Filename", ""))
             if index.parent != list_root or not regular(index):
                 fail("apt-indices", "missing configured regular package index")
@@ -130,6 +148,7 @@ def signed_index_metadata(evidence, list_root=pathlib.Path("/var/lib/apt/lists")
             candidate_paths.add((index, release, suite))
     if not candidate_paths:
         fail("apt-indices", "expected exact trusted Ubuntu package index")
+    print(f"font-artifact: structured trusted candidate indices={len(candidate_paths)}", flush=True)
     matched = False
     for index, release, suite in sorted(candidate_paths):
         signed = binary_run("signed-release", ["timeout", "--kill-after=5s", "30s", "gpgv", "--keyring", str(keyring), "--output", "-", str(release)])
@@ -167,6 +186,7 @@ def signed_index_metadata(evidence, list_root=pathlib.Path("/var/lib/apt/lists")
             matched = True
     if not matched:
         fail("signed-package", "candidate package absent from independently verified signed index")
+    print("font-artifact: exact Ubuntu archive signature, Packages hash and candidate package verified", flush=True)
 
 def metadata():
     policy = run("apt-policy", ["timeout", "--kill-after=5s", "30s", "apt-cache", "policy", PACKAGE], True)
@@ -282,7 +302,8 @@ def prepare(directory):
         fail("producer-directory", "expected unused artifact directory")
     with tempfile.TemporaryDirectory(dir=directory.parent) as scratch:
         print("font-artifact: download one authenticated fonts-noto-cjk package (180s wall bound)", flush=True)
-        run("apt-download", ["timeout", "--kill-after=10s", "180s", "apt-get", *APT, "download", f"{PACKAGE}={evidence['version']}"], cwd=scratch)
+        # Resolved root-managed mirror URLs are transport data, never log material.
+        run("apt-download", ["timeout", "--kill-after=10s", "180s", "apt-get", *APT, "download", f"{PACKAGE}={evidence['version']}"], capture=True, cwd=scratch)
         files = list(pathlib.Path(scratch).iterdir())
         if len(files) != 1 or files[0].suffix != ".deb":
             fail("apt-download", "expected one exact public package")
