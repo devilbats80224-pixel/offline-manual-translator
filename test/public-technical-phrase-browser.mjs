@@ -545,12 +545,26 @@ async function verifyOutput(output){
   }
  }finally{await a.destroy();await b.destroy();}
 }
+// Real small Chromium Worker canvas probe: no source PDF, no network and no
+// normalization. Compare the identical authored black glyph primitive on
+// two fresh sRGB destinations, and ensure authored blue is still chromatic.
+async function verifyUrlCanvasContext(page){
+ const report=await page.evaluate(async()=>{
+  const code=`self.onmessage=()=>{try{const rows=[];for(const alpha of [false,true])for(const scale of [1,1.5]){const w=96*scale,h=48*scale,c=new OffscreenCanvas(w,h),g=c.getContext('2d',{alpha,colorSpace:'srgb',willReadFrequently:true}),a=g.getContextAttributes();g.fillStyle='#fff';g.fillRect(0,0,w,h);g.scale(scale,scale);g.font='13px Arial, sans-serif';g.fillStyle='#000';g.fillText('Native black label',2.25,18.25);g.fillStyle='#0070c0';g.fillText('Blue URL label',2.25,40.25);const p=g.getImageData(0,0,w,h).data;const black={ink:0,nonNeutral:0,dark:0,nonOpaque:0},blue={ink:0,nonNeutral:0,dark:0,nonOpaque:0};for(let k=0;k<p.length;k+=4){const y=Math.floor(k/4/w),v=y<24*scale?black:blue,hi=Math.max(p[k],p[k+1],p[k+2]),lo=Math.min(p[k],p[k+1],p[k+2]);if(p[k+3]!==255)v.nonOpaque++;if(lo===255&&p[k+3]===255)continue;v.ink++;if(hi-lo>2)v.nonNeutral++;if(hi<=35)v.dark++;}rows.push({alpha:a.alpha,colorSpace:a.colorSpace,scale,black,blue});c.width=c.height=1;}self.postMessage({rows});}catch{self.postMessage({rows:null});}};`;
+  const source=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));let worker;
+  try{worker=new Worker(source);const result=await new Promise(resolve=>{const timeout=setTimeout(()=>resolve(null),5000);worker.onmessage=({data})=>{clearTimeout(timeout);resolve(data);};worker.onerror=()=>{clearTimeout(timeout);resolve(null);};worker.postMessage(null);});return result?.rows??null;}
+  finally{worker?.terminate();URL.revokeObjectURL(source);}
+ });
+ const good=Array.isArray(report)&&report.length===4&&report.every((r,i)=>r.alpha===(i>=2)&&r.scale===[1,1.5][i%2]&&r.colorSpace==='srgb'&&[r.black,r.blue].every(v=>v&&['ink','nonNeutral','dark','nonOpaque'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0&&v[k]<=11000)&&v.ink>=20&&v.nonOpaque===0)&&r.blue.nonNeutral>=8&&(i<2||r.black.nonNeutral===0&&r.black.dark>=8));
+ console.log(JSON.stringify({urlCanvasProbe:{lane,document:docId,rows:Array.isArray(report)?report:null,passed:good}}));
+ need(good,'URL real alpha-backed black/blue canvas probe');
+}
 try{
  browser=await chromium.launch();
  const c=await context();try{
   const p=await c.newPage();let view=p;
   if(!isSop){
-   stage='ordinary-exact-upload';await p.goto(base+'/',{waitUntil:'load',timeout:120000});await disableLookup(p);
+   stage='ordinary-exact-upload';await p.goto(base+'/',{waitUntil:'load',timeout:120000});await disableLookup(p);if(isUrl)await verifyUrlCanvasContext(p);
    await p.locator('#file').setInputFiles({name:docId+'.pdf',mimeType:'application/pdf',buffer:input});
   }else{
    stage='ordinary-authenticated-SOP-transfer';await p.goto(base+'/sop-browser/',{waitUntil:'load',timeout:120000});
@@ -567,7 +581,7 @@ try{
    await p.waitForFunction(()=>window.qaSopTerminal!==null,null,{timeout:120000});
    need(await p.evaluate(()=>window.qaSopTerminal)==='sop:full-accepted:v1','actual SOP file handoff rejected');
    view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');need(view,'actual SOP receiver');
-   await disableLookup(view);
+   await disableLookup(view);if(isUrl)await verifyUrlCanvasContext(view);
    await view.locator('#go').click({timeout:15000});
   }
   stage='actual-current-body-and-image-reading';await waitForExactReading(view);

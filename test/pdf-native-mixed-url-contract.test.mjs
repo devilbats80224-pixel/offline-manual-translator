@@ -169,3 +169,7 @@ test('mixed physical failures retain exact strict rejection and typed invariant 
  const a=proof(),reports=[];a.scales[0].final.point=(x,y)=>[x+1,36-y];assert.equal(proveMixedTrailingUrlPixels(a,r=>reports.push(r)),null);assert.equal(reports[0].reason,'affine-geometry');assert.equal(reports[0].counts,null);
  const valid=[];assert.ok(proveMixedTrailingUrlPixels(proof(),r=>valid.push(r)));assert.equal(valid.length,0);
 });
+
+test('mixed original strong black ink must meet eight pixels in every owned row',()=>{
+ const a=proof(),reports=[];fill(a.scales[0].original,7,15,15,19,[100,100,100]);fill(a.scales[0].original,7,15,14,16,[0,0,0]);assert.equal(proveMixedTrailingUrlPixels(a,r=>reports.push(r)),null);assert.equal(reports[0].reason,'ink-count');assert.equal(reports[0].delta.darkRemoved[0],7);assert.ok(reports[0].delta.removed[0]>=20);fill(a.scales[0].original,14,15,15,16,[0,0,0]);assert.ok(proveMixedTrailingUrlPixels(a));
+});

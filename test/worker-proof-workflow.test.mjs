@@ -15,8 +15,8 @@ test('branch-only supplemental host proof cannot run on main/PR or deploy/upload
  assert.match(required,/pull_request:\n  push:\n    branches: \[main\]/);
 });
 test('exact source graph, four ancestors, fixed manifest and locked package',()=>{
- for(const f of ['fetch-depth: 7','HEAD^)" = 3c7daad67fdcfcd098ed1c54217fb69c43e2b713','HEAD^^)" = 92ed382d95f329908a6e520536dafe04968b92a3','HEAD^^^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd','HEAD^^^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0','HEAD^^^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda','HEAD^^^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e','7c554191fe041c4f87b8f944f339482e36d97b12d578260c3adf164d2ed6e8f2','6716439664290cd205ae47d219b0c349fd14972f','18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','npm ci --ignore-scripts','ensure-ubuntu-zh-tw-font.sh','npm run build -- --lite','node scripts/verify-dist.mjs','npx playwright install --with-deps chromium','poppler-utils'])assert.ok(workflow.includes(f),f);
- assert.match(workflow,/git diff --quiet ce3f6e568664b92da178b0837d77903eeb7da7dd HEAD -- src\/native-trailing-url-omission.mjs/);
+ for(const f of ['fetch-depth: 8','HEAD^)" = 05556e27c26245a83117b5a7a447c1eb2706d31e','HEAD^^)" = 3c7daad67fdcfcd098ed1c54217fb69c43e2b713','HEAD^^^)" = 92ed382d95f329908a6e520536dafe04968b92a3','HEAD^^^^)" = ce3f6e568664b92da178b0837d77903eeb7da7dd','HEAD^^^^^)" = 2e2a8677bd5325017a8781c3bb4d9b9dcf1480e0','HEAD^^^^^^)" = f07421b1f6e2f4b72d405ee38c541e943b954bda','HEAD^^^^^^^)" = fe1f50c5e98493f6db2389b12b7c4d21dca25f0e','e4fc3d0e80d02e9bfe8a621a73a7d3945b3dbb3d48fe10fe069e8214fa8c2cbd','6716439664290cd205ae47d219b0c349fd14972f','18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','npm ci --ignore-scripts','ensure-ubuntu-zh-tw-font.sh','npm run build -- --lite','node scripts/verify-dist.mjs','npx playwright install --with-deps chromium','poppler-utils'])assert.ok(workflow.includes(f),f);
+ assert.match(workflow,/node test\/native-trailing-url-worker-fixture.mjs fixed-public-fixtures > "\$log" 2>&1/);
  assert.match(workflow,/node test\/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures > "\$log" 2>&1/);
  assert.match(workflow,/p\.proved!==12/);assert.match(workflow,/hostIntent===13&&r\?\.trailingUrlSource\?\.hostNegatives===5/);
  assert.match(workflow,/node test\/lite-smoke.mjs > "\$log" 2>&1/);
@@ -33,12 +33,13 @@ test('exact 26 ordinary/SOP cases, balanced shards and no required lane removed'
 test('typed host receipt refuses incomplete or foreign success and never forwards raw failed logs',()=>{
  const doc={id:'tel-rie-pc',sha256:'288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3',pages:9},assetSha='a'.repeat(64),mode='ordinary',status=0;
  const base={stage:'passed-scoped-reading-and-save',lane:'url-tel-rie-pc-ordinary',document:doc.id,sourceSHA:doc.sha256,assetSha,ordinaryOutputSHA:'b'.repeat(64),bodyRows:1,previewRowsChanged:1,savedRowsChanged:1,nativeGeometryPages:9,snapshotMatched:true,outward:0,ownerAuthority:false};
- const run=(r,code=0)=>hostReceipt(JSON.stringify(r),{mode,doc,assetSha,status:code});
- assert.equal(run(base).passed,true);
+ const probe=lane=>({urlCanvasProbe:{lane,document:doc.id,passed:true,rows:[false,true].flatMap(alpha=>[1,1.5].map(scale=>({alpha,scale,colorSpace:'srgb',black:{ink:80,nonNeutral:alpha?0:8,dark:10,nonOpaque:0},blue:{ink:80,nonNeutral:60,dark:0,nonOpaque:0}})))}});
+ const run=(r,code=0)=>hostReceipt(JSON.stringify(probe(base.lane))+'\n'+JSON.stringify(r),{mode,doc,assetSha,status:code});
+ assert.equal(run(base).passed,true);assert.equal(hostReceipt(JSON.stringify(base),{mode,doc,assetSha,status}).passed,false);const broken=probe(base.lane);broken.urlCanvasProbe.rows[2].black.nonNeutral=1;assert.equal(hostReceipt(JSON.stringify(broken)+'\n'+JSON.stringify(base),{mode,doc,assetSha,status}).passed,false);
  for(const m of [{bodyRows:0},{previewRowsChanged:0},{savedRowsChanged:0},{nativeGeometryPages:8},{snapshotMatched:false},{outward:1},{ownerAuthority:true},{assetSha:'b'.repeat(64)},{sourceSHA:'c'.repeat(64)},{ordinaryOutputSHA:null},{lane:'url-tel-rie-pc-sop'}])assert.equal(run({...base,...m}).passed,false);
  assert.equal(run(base,1).passed,false);assert.equal(hostReceipt(JSON.stringify(base)+'\n'+JSON.stringify(base),{mode,doc,assetSha,status}).passed,false);
  const r=run({lane:base.lane,document:doc.id,stage:'actual-url-original-position-preview',actual:'Error',raw:'private test sentinel'},1);assert.equal(r.stage,'actual-url-original-position-preview');assert.doesNotMatch(JSON.stringify(r),/private test sentinel/);
- assert.equal(hostReceipt(JSON.stringify({...base,lane:'url-tel-rie-pc-sop',snapshotMatched:false}),{mode:'sop',doc,assetSha,status}).passed,true);
+ assert.equal(hostReceipt(JSON.stringify(probe('url-tel-rie-pc-sop'))+'\n'+JSON.stringify({...base,lane:'url-tel-rie-pc-sop',snapshotMatched:false}),{mode:'sop',doc,assetSha,status}).passed,true);
 });
 
 test('diagnostic exact Fo35 only, raw logs stripped, bounded ROI counts and source/Link locations',()=>{

@@ -36,17 +36,27 @@ export function safeAuxiliaryReceipt(log,kind,status){
  return {kind,status:Number.isInteger(status)?status:null,frame,...(kind==='link'?{linkStage:markers.at(-1)??'not-reached',...(typed?{intake:typed}:{})}:{})};
 }
 function parsed(log){return log.split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});}
+function canvasProbe(rows,lane,doc){
+ const r=rows.filter(x=>x?.urlCanvasProbe?.lane===lane&&x.urlCanvasProbe.document===doc.id).map(x=>x.urlCanvasProbe);
+ if(r.length!==1||!Array.isArray(r[0].rows)||r[0].rows.length!==4)return null;
+ const out=[];for(const [i,v] of r[0].rows.entries()){
+  if(!v||v.alpha!==(i>=2)||v.scale!==[1,1.5][i%2]||v.colorSpace!=='srgb'||![v.black,v.blue].every(x=>x&&['ink','nonNeutral','dark','nonOpaque'].every(k=>n(x[k],11000))))return null;
+  const count=x=>({ink:x.ink,nonNeutral:x.nonNeutral,dark:x.dark,nonOpaque:x.nonOpaque});out.push({alpha:v.alpha,scale:v.scale,colorSpace:'srgb',black:count(v.black),blue:count(v.blue)});
+ }
+ const passed=r[0].passed===true&&out.every((v,i)=>v.black.ink>=20&&v.blue.ink>=20&&v.black.nonOpaque===0&&v.blue.nonOpaque===0&&v.blue.nonNeutral>=8&&(i<2||v.black.nonNeutral===0&&v.black.dark>=8));
+ return {passed,rows:out};
+}
 export function hostReceipt(log,{mode,doc,assetSha,status}){
  const expected=publicTrailingUrlRows(doc.sha256)?.length,lane=`url-${doc.id}-${mode}`;
- const rows=parsed(log),success=rows.filter(r=>r?.stage==='passed-scoped-reading-and-save');
- if(status===0&&success.length===1){
+ const rows=parsed(log),success=rows.filter(r=>r?.stage==='passed-scoped-reading-and-save'),probe=canvasProbe(rows,lane,doc);
+ if(status===0&&success.length===1&&probe?.passed){
   const r=success[0];
   if(expected&&r.lane===lane&&r.document===doc.id&&r.sourceSHA===doc.sha256&&r.assetSha===assetSha&&hash(assetSha)&&hash(r.ordinaryOutputSHA)&&r.bodyRows===expected&&r.previewRowsChanged===expected&&r.savedRowsChanged===expected&&r.nativeGeometryPages===doc.pages&&r.snapshotMatched===(mode==='ordinary')&&r.outward===0&&r.ownerAuthority===false){
-   return {lane,document:doc.id,sourceSHA:doc.sha256,assetSha,outputSHA:r.ordinaryOutputSHA,bodyRows:expected,previewRowsChanged:expected,savedRowsChanged:expected,nativeGeometryPages:doc.pages,workspaceReopened:r.snapshotMatched,outward:0,ownerAuthority:false,passed:true};
+   return {lane,document:doc.id,sourceSHA:doc.sha256,assetSha,outputSHA:r.ordinaryOutputSHA,bodyRows:expected,previewRowsChanged:expected,savedRowsChanged:expected,nativeGeometryPages:doc.pages,workspaceReopened:r.snapshotMatched,outward:0,ownerAuthority:false,canvasProbe:probe,passed:true};
   }
  }
  const failure=rows.filter(r=>r?.lane===lane&&r.document===doc.id&&stages.has(r.stage)&&failureTypes.has(r.actual)).at(-1);
- const detail=visualDetail(failure?.firstVisualFailure);return {lane,document:doc.id,passed:false,stage:failure?.stage??'missing-or-invalid-receipt',actual:failure?.actual??'unproved',status:Number.isInteger(status)?status:null,...(detail?{detail}:{})};
+ const detail=visualDetail(failure?.firstVisualFailure);return {lane,document:doc.id,passed:false,stage:failure?.stage??'missing-or-invalid-receipt',actual:failure?.actual??'unproved',status:Number.isInteger(status)?status:null,...(detail?{detail}:{}),...(probe?{canvasProbe:probe}:{})};
 }
 function run(args,timeout=16*60*1000){const r=spawnSync(process.execPath,args,{encoding:'utf8',timeout,maxBuffer:8*1024*1024,stdio:['ignore','pipe','pipe']});return {status:r.status,log:(r.stdout??'')+'\n'+(r.stderr??'')};}
 function main(){

@@ -40,7 +40,22 @@ function nativeItemBounds(item){
  if(!n||!v)return null;
  return range([[0,-h*.22],[w,-h*.22],[0,h*.88],[w,h*.88]].map(([u,t])=>[x+a*u/n+c*t/v,y+b*u/n+d*t/v]));
 }
-async function readPage(open,bytes,pageNumber,createCanvas,signal){
+// Exact trailing-URL proof only: initialize the fresh destination as
+// alpha-enabled sRGB before PDF.js asks for its default opaque context.
+// Browser substituted font fillText may use RGB subpixel antialiasing on an
+// opaque destination. We do not convert or normalize any source pixels;
+// independently render every original/clean/visible/final plane with the
+// same white backing and require the existing exact per-channel proof.
+export function prepareTrailingUrlRasterContext(canvas){
+ try{
+  const ctx=canvas.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});
+  const a=ctx?.getContextAttributes?.();
+  if(!ctx||a?.alpha!==true||a.colorSpace!=='srgb'||ctx!==canvas.getContext('2d'))return null;
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  return ctx;
+ }catch{return null;}
+}
+async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha=false){
  let task;
  try{
   task=open(new Uint8Array(bytes));const doc=await task.promise,page=await doc.getPage(pageNumber);
@@ -55,9 +70,13 @@ async function readPage(open,bytes,pageNumber,createCanvas,signal){
    if(!(w>0&&h>0&&w*h<=2_000_000))return null;
    const canvas=createCanvas(w,h);
    try{
+    const urlContext=whiteBackedAlpha?prepareTrailingUrlRasterContext(canvas):null;
+    if(whiteBackedAlpha&&!urlContext)return null;
     await page.render({canvas,viewport:vp,background:'white'}).promise;
-    renders.push({w,h,pixels:canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,
-     point:(x,y)=>vp.convertToViewportPoint(x,y)});
+    const ctx=canvas.getContext('2d',{willReadFrequently:true}),pixels=ctx.getImageData(0,0,w,h).data;
+    if(whiteBackedAlpha&&(ctx!==urlContext||ctx.getContextAttributes?.()?.alpha!==true||ctx.getContextAttributes?.()?.colorSpace!=='srgb'))return null;
+    if(whiteBackedAlpha)for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255)return null;
+    renders.push({w,h,pixels,point:(x,y)=>vp.convertToViewportPoint(x,y)});
    }finally{canvas.width=canvas.height=1;}
   }
   return {items,nativeItems,renders,pages:doc.numPages,view:page.view,rotation:page.rotate};
@@ -264,6 +283,8 @@ function trailingUrlFrameRect(frames,plan){
 export function trailingUrlPrefixRemoval(original,clean,plan){
  const rect=trailingUrlFrameRect([original,clean],plan);
  if(!rect||!splitNativeFromWhitePage(original.pixels,clean.pixels,original.w,rect,{blackInk:true}))return null;
+ let strong=0;const [L,T,R,B]=rect;for(let y=T;y<B;y++)for(let x=L;x<R;x++){const i=(y*original.w+x)*4,a=original.pixels,b=clean.pixels;if((a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])&&Math.max(a[i],a[i+1],a[i+2])<=35)strong++;}
+ if(strong<8)return null;
  return delta(original,clean,[plan.box]);
 }
 export function trailingUrlPrefixPixels(original,clean,visible,final,plan){
@@ -303,8 +324,8 @@ export async function prepareTrailingUrlNativeReplacement({source,sourceSha,page
   const protectedScope=Object.freeze([scope[0],scope[1],plan.urlEnd,scope[3]]);
   if(plan.paintAuthority!==false||!plan.sourceOnly||!plan.traits||plan.prefixTarget.length>96)return null;
   note('trailing-url-omission-raster');
-  const before=await readPage(open,sealed,pageNumber,createCanvas,signal);if(!live())return null;
-  const clean=await readPage(open,omitted.bytes,pageNumber,createCanvas,signal);if(!live())return null;
+  const before=await readPage(open,sealed,pageNumber,createCanvas,signal,true);if(!live())return null;
+  const clean=await readPage(open,omitted.bytes,pageNumber,createCanvas,signal,true);if(!live())return null;
   if(!before||!clean||before.pages!==clean.pages||before.rotation!==0||clean.rotation!==0||!same(before.view,clean.view))return null;
   // Prove exact source ink was removed, and the blue URL/exterior and
   // white backing were already preserved, before invoking the painter.
@@ -320,8 +341,8 @@ export async function prepareTrailingUrlNativeReplacement({source,sourceSha,page
   const bytes=await appendDisplayScopedPageCarriers({visiblePdf:painted.visiblePdf,visibleSha,pageNumber,displayRotation:0,rows:painted.rows,signal});
   if(!bytes||!live())return null;
   note('trailing-url-reopen');
-  const v=await readPage(open,painted.visiblePdf,pageNumber,createCanvas,signal);if(!live())return null;
-  const f=await readPage(open,bytes,pageNumber,createCanvas,signal);if(!live())return null;
+  const v=await readPage(open,painted.visiblePdf,pageNumber,createCanvas,signal,true);if(!live())return null;
+  const f=await readPage(open,bytes,pageNumber,createCanvas,signal,true);if(!live())return null;
   if(!v||!f||[v,f].some(q=>q.pages!==before.pages||q.rotation!==0||!same(q.view,before.view))||!same(clean.items,v.items))return null;
   const additions=[];let next=0;
   for(const item of f.items){if(next<clean.items.length&&same(item,clean.items[next]))next++;else additions.push(item);}
@@ -430,8 +451,8 @@ export async function prepareMixedTrailingUrlNativeReplacement({source,sourceSha
    targets:bound.map(r=>({scope:r.identity.scope.slice(),original:r.omit})),onStage:stage=>note('mixed-omission-'+stage)});
   if(!omitted||!live()||omitted.binding.operators!==bound.length||!same(omitted.binding.scopes,bound.map(r=>r.identity.scope)))return null;
   note('mixed-original-clean');
-  const before=await readPage(open,sealed,pageNumber,createCanvas,signal);if(!live())return null;
-  const clean=await readPage(open,omitted.bytes,pageNumber,createCanvas,signal);if(!live()||!before||!clean)return null;
+  const before=await readPage(open,sealed,pageNumber,createCanvas,signal,true);if(!live())return null;
+  const clean=await readPage(open,omitted.bytes,pageNumber,createCanvas,signal,true);if(!live()||!before||!clean)return null;
   if([before,clean].some(r=>r.pages!==sourcePlan.pageCount||r.rotation!==0||!same(r.view,sourcePlan.view)))return null;
   note('mixed-joint-visible');
   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:omitted.bytes,omissionSha:omitted.binding.sha,pageNumber,displayRotation:0,rows:bound.map(r=>r.paint),signal,onStage:note});
@@ -441,8 +462,8 @@ export async function prepareMixedTrailingUrlNativeReplacement({source,sourceSha
   const bytes=await appendDisplayScopedPageCarriers({visiblePdf:painted.visiblePdf,visibleSha,pageNumber,displayRotation:0,rows:painted.rows,signal});
   if(!bytes||!live())return null;
   note('mixed-independent-reopen');
-  const visible=await readPage(open,painted.visiblePdf,pageNumber,createCanvas,signal);if(!live())return null;
-  const final=await readPage(open,bytes,pageNumber,createCanvas,signal);if(!live()||!visible||!final||[visible,final].some(r=>r.pages!==sourcePlan.pageCount||r.rotation!==0||!same(r.view,sourcePlan.view))||!same(clean.items,visible.items))return null;
+  const visible=await readPage(open,painted.visiblePdf,pageNumber,createCanvas,signal,true);if(!live())return null;
+  const final=await readPage(open,bytes,pageNumber,createCanvas,signal,true);if(!live()||!visible||!final||[visible,final].some(r=>r.pages!==sourcePlan.pageCount||r.rotation!==0||!same(r.view,sourcePlan.view))||!same(clean.items,visible.items))return null;
   // Existing independently reopened carrierOwner maps each searchable
   // addition to its exact painter row, using measured placement and size.
   const additions=[];let next=0;

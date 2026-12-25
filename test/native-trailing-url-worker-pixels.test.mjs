@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {trailingUrlPrefixRemoval,trailingUrlPrefixPixels} from '../src/pdf-native-display-replacement.mjs';
+import {trailingUrlPrefixRemoval,trailingUrlPrefixPixels,prepareTrailingUrlRasterContext} from '../src/pdf-native-display-replacement.mjs';
 function frame(scale){
  const w=48*scale,h=32*scale,pixels=new Uint8ClampedArray(w*h*4).fill(255);
  return {w,h,pixels,point:(x,y)=>[x*scale,h-y*scale]};
@@ -37,4 +37,13 @@ test('no proof for overhang, wrong color, dirty underlay, missing glyphs, URL or
   a=>a.plan.urlX=24.2,a=>a.plan.paintAuthority=true,a=>a.final.point=(x,y)=>[x+1,32-y],
  ];
  for(const m of mutants){const a=sample(1);m(a);assert.equal(trailingUrlPrefixPixels(a.original,a.clean,a.visible,a.final,a.plan),null);}
+});
+
+test('specific URL raster initializes a real alpha-enabled sRGB white-backed context without conversion',()=>{
+ let calls=[],fills=0;const ctx={getContextAttributes:()=>({alpha:true,colorSpace:'srgb'}),fillRect:(x,y,w,h)=>{assert.deepEqual([x,y,w,h],[0,0,20,10]);assert.equal(ctx.fillStyle,'#ffffff');fills++;}};
+ const canvas={width:20,height:10,getContext(type,opts){calls.push({type,opts});return ctx;}};assert.equal(prepareTrailingUrlRasterContext(canvas),ctx);assert.equal(fills,1);assert.deepEqual(calls[0].opts,{alpha:true,colorSpace:'srgb',willReadFrequently:true});
+ for(const a of [{alpha:false,colorSpace:'srgb'},{alpha:true,colorSpace:'display-p3'}]){ctx.getContextAttributes=()=>a;assert.equal(prepareTrailingUrlRasterContext(canvas),null);}assert.equal(fills,1);
+});
+test('actual original black prefix strong dark minimum cannot be replaced with pale gray antialias',()=>{
+ const a=sample(1);filled(a.original,7,10,15,14,[100,100,100]);for(let i=0;i<7;i++)set(a.original,7+i,10,[0,0,0]);assert.equal(trailingUrlPrefixRemoval(a.original,a.clean,a.plan),null);set(a.original,14,10,[0,0,0]);assert.ok(trailingUrlPrefixRemoval(a.original,a.clean,a.plan));
 });

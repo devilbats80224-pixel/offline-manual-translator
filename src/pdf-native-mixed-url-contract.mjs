@@ -67,7 +67,7 @@ export function readMixedTrailingUrlPixelFailure(value,expectedRows){
   if(frameReasons.has(value.reason))return value.counts===null&&value.delta===null?minimal():null;
   if(!physicalReasons.has(value.reason)||!dataKeys(value.counts,counterKeys)||!counterKeys.every(k=>validCount(value.counts[k]))||!dataKeys(value.delta,countKeys)||!countKeys.every(k=>dense(value.delta[k],value.rows)&&value.delta[k].every(validCount)))return null;
   const key=physicalReasons.get(value.reason);
-  if(key?value.counts[key]<1:counterKeys.some(k=>value.counts[k]!==0)||!value.delta.removed.some(n=>n<20)&&!value.delta.written.some(n=>n<20)&&!value.delta.finalDelta.some(n=>n<20)&&!value.delta.darkRemoved.some(n=>n===0)&&!value.delta.darkWritten.some(n=>n===0))return null;
+  if(key?value.counts[key]<1:counterKeys.some(k=>value.counts[k]!==0)||!value.delta.removed.some(n=>n<20)&&!value.delta.written.some(n=>n<20)&&!value.delta.finalDelta.some(n=>n<20)&&!value.delta.darkRemoved.some(n=>n<8)&&!value.delta.darkWritten.some(n=>n===0))return null;
   if(value.delta.darkRemoved.some((n,i)=>n>value.delta.removed[i])||value.delta.darkWritten.some((n,i)=>n>value.delta.written[i]))return null;
   return {reason:value.reason,scale:value.scale,rows:value.rows,counts:Object.fromEntries(counterKeys.map(k=>[k,value.counts[k]])),delta:Object.fromEntries(countKeys.map(k=>[k,value.delta[k].slice()]))};
  }catch{return null;}
@@ -119,7 +119,7 @@ function scaleProof(frames,rows,scale,report){
   if(omit)removed[owner]++;if(write)written[owner]++;if(fin)finalDelta[owner]++;
  }
  if(first)return reject(first,counts,delta);
- if(darkRemoved.some(n=>!n)||darkWritten.some(n=>!n)||[removed,written,finalDelta].some(a=>a.some(x=>x<20)))return reject('ink-count',counts,delta);
+ if(darkRemoved.some(n=>n<8)||darkWritten.some(n=>!n)||[removed,written,finalDelta].some(a=>a.some(x=>x<20)))return reject('ink-count',counts,delta);
  return {scale,removed,written,finalDelta};
 }
 // Frames must be the original, single joint omission, single visible painter
