@@ -96,17 +96,19 @@ try{
  // Read only the existing user-facing diagnostic (no retranslate or renderer).
  // The typed observation must never soften the actual native receipt gate.
  // Before-Save observations count only; never eligible as Save evidence.
- if(saveCaptures.length!==1){
+ let layout=null;
+ {
   try{
    if(!await view.locator('#layout-report').isVisible()){
     const more=view.locator('#result-more');if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:15000});
    }
    const [diagnosticDown]=await Promise.all([p.waitForEvent('download',{timeout:30000}),view.locator('#layout-report').click({timeout:15000})]);
    let diagnosticRaw;try{diagnosticRaw=JSON.parse(await readFile(await diagnosticDown.path(),'utf8'));}finally{await diagnosticDown.delete();}
-   const layout=Array.isArray(diagnosticRaw)?diagnosticRaw:diagnosticRaw.layout;
+   layout=Array.isArray(diagnosticRaw)?diagnosticRaw:diagnosticRaw.layout;
    const boundedStage=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,80}$/u.test(x)?x:'unknown';
    report.saveFitLayout=Array.isArray(layout)?layout.filter(r=>r.kind==='native-disjoint-fit-boundary'&&r.page===1).map(r=>({stage:boundedStage(r.stage),workerStage:boundedStage(r.workerStage),hostStage:boundedStage(r.hostStage),placed:Number.isInteger(r.placed)?r.placed:null,urlCompatible:typeof r.urlCompatible==='boolean'?r.urlCompatible:null,urlPage:Number.isInteger(r.urlPage)?r.urlPage:null,sourceExact:typeof r.sourceExact==='boolean'?r.sourceExact:null,typed:Number.isInteger(r.typed)?r.typed:null,otherCandidates:Number.isInteger(r.otherCandidates)?r.otherCandidates:null,fallback:typeof r.fallback==='boolean'?r.fallback:null})).slice(0,8):null;
    report.saveFitAdmission=Array.isArray(layout)?layout.filter(r=>r.kind==='native-disjoint-fit-admission'&&r.page===1).map(r=>({stage:boundedStage(r.stage),relations:Number.isInteger(r.relations)?r.relations:null,eligibleRows:Number.isInteger(r.eligibleRows)?r.eligibleRows:null,overWidth:Number.isInteger(r.overWidth)?r.overWidth:null,coarseBlocked:Number.isInteger(r.coarseBlocked)?r.coarseBlocked:null,documentCandidates:Number.isInteger(r.documentCandidates)?r.documentCandidates:null,atomicCompeting:typeof r.atomicCompeting==='boolean'?r.atomicCompeting:null,priorCompeting:typeof r.priorCompeting==='boolean'?r.priorCompeting:null})).slice(0,8):null;
+   report.saveUrlLayout=Array.isArray(layout)?layout.filter(r=>r.kind==='native-url-boundary'&&r.page===2).map(r=>({stage:boundedStage(r.stage),workerStage:boundedStage(r.workerStage),placed:Number.isInteger(r.placed)?r.placed:null,fitChain:boundedStage(r.fitChain),fallback:typeof r.fallback==='boolean'?r.fallback:null})).slice(0,8):null;
    report.saveFitPlacedRows=Array.isArray(layout)?layout.filter(r=>r.kind==='native-searchable-disjoint-fit'&&r.page===1&&r.source===input.original&&r.translation===input.target).length:null;
   }catch{report.saveFitLayout='diagnostic-unavailable';}
  }
@@ -115,37 +117,37 @@ try{
  stage='actual-save-worker-edition-sha';assert.equal(saveCaptures[0].sourceSha,input.sourceSha);
  stage='actual-save-worker-source-sha';assert.equal(saveCaptures[0].proof.sourceSHA,plan.sourceSHA);
  stage='actual-save-worker-target-sha';assert.equal(saveCaptures[0].proof.targetSHA,plan.targetSHA);
- stage='actual-independent-reopen';report.workerCandidateSHA=H(candidate);
- report.outputSHA=H(output);assert.notEqual(report.outputSHA,input.sourceSha);
- targetTask=input.open(new Uint8Array(output));const saved=await targetTask.promise;assert.equal(saved.numPages,sourceDoc.numPages);
- for(let i=1;i<=saved.numPages;i++){const a=await sourceDoc.getPage(i),b=await saved.getPage(i);assert.deepEqual(b.view,a.view);assert.equal(b.rotate,a.rotate);}
- const items=(await(await saved.getPage(1)).getTextContent()).items.filter(x=>x.str?.trim()),exact=items.filter(x=>x.str===input.target&&Math.abs(x.transform[4]-plan.placement.x)<=.08&&Math.abs(x.transform[5]-plan.placement.y)<=.08);
- assert.equal(exact.length,1);assert.ok(exact[0].height>=8-.08);assert.equal(items.filter(x=>x.str.trim()===input.original).length,0);
- const omitted=readNativeFitDisjointOmission(plan,input.source);assert.ok(omitted);
- cleanTask=input.open(omitted);candidateTask=input.open(candidate.slice());
- const [cleanDoc,candidateDoc]=await Promise.all([cleanTask.promise,candidateTask.promise]);
+ report.workerCandidateSHA=H(candidate);report.urlChainsFitDigest=urlCaptures.length===1&&urlCaptures[0].sourceSha===saveCaptures[0].finalSha;
+ stage='actual-reopen-output-sha';report.outputSHA=H(output);assert.notEqual(report.outputSHA,input.sourceSha);
+ stage='actual-reopen-page-count';targetTask=input.open(new Uint8Array(output));const saved=await targetTask.promise;report.reopenPageCount={source:sourceDoc.numPages,saved:saved.numPages};assert.equal(saved.numPages,sourceDoc.numPages);
+ for(let i=1;i<=saved.numPages;i++){const a=await sourceDoc.getPage(i),b=await saved.getPage(i);stage='actual-reopen-page-geometry';report.reopenGeometryPage=i;report.reopenGeometry={sourceBox:a.view,savedBox:b.view,sourceRotation:a.rotate,savedRotation:b.rotate};assert.deepEqual(b.view,a.view);stage='actual-reopen-page-rotation';assert.equal(b.rotate,a.rotate);}
+ stage='actual-reopen-saved-native-read';const items=(await(await saved.getPage(1)).getTextContent()).items.filter(x=>x.str?.trim()),exact=items.filter(x=>x.str===input.target&&Math.abs(x.transform[4]-plan.placement.x)<=.08&&Math.abs(x.transform[5]-plan.placement.y)<=.08);
+ const observeNative=rows=>({items:rows.length,sourceSHA:plan.sourceSHA,targetSHA:plan.targetSHA,exactSource:rows.filter(x=>x.str.trim()===input.original).length,exactTarget:rows.filter(x=>x.str===input.target).length,targetAnchors:rows.filter(x=>x.str===input.target).slice(0,8).map(x=>({dx:Number.isFinite(x.transform?.[4])?Math.round((x.transform[4]-plan.placement.x)*1000)/1000:null,dy:Number.isFinite(x.transform?.[5])?Math.round((x.transform[5]-plan.placement.y)*1000)/1000:null,height:Number.isFinite(x.height)?Math.round(x.height*1000)/1000:null}))});
+ report.savedNative=observeNative(items);
+ // Independently inspect the actual worker candidate before requiring final
+ // readback, so a rejected host candidate and a bad worker can be separated.
+ stage='actual-reopen-isolated-native-read';candidateTask=input.open(candidate.slice());const candidateDoc=await candidateTask.promise;
+ report.candidateNative=observeNative((await(await candidateDoc.getPage(1)).getTextContent()).items.filter(x=>x.str?.trim()));
+ stage='actual-reopen-target-anchor-count';assert.equal(exact.length,1);stage='actual-reopen-target-font-floor';assert.ok(exact[0].height>=8-.08);stage='actual-reopen-source-removal';assert.equal(items.filter(x=>x.str.trim()===input.original).length,0);
+ stage='actual-reopen-omission-sha';const omitted=readNativeFitDisjointOmission(plan,input.source);assert.ok(omitted);
+ stage='actual-reopen-omission-page-count';cleanTask=input.open(omitted);const cleanDoc=await cleanTask.promise;
  assert.equal(cleanDoc.numPages,sourceDoc.numPages);assert.equal(candidateDoc.numPages,sourceDoc.numPages);
  const tuple=i=>[i.str,i.dir,i.transform,i.width,i.height];
  const native=async doc=>(await(await doc.getPage(1)).getTextContent()).items.filter(i=>i.str?.trim()).map(tuple);
  const cleanItems=await native(cleanDoc);
- for(const actual of [await native(candidateDoc),items.map(tuple)]){
+ for(const [which,actual] of [['isolated',await native(candidateDoc)],['saved',items.map(tuple)]]){
   const extra=[];let cursor=0;
   for(const it of actual){if(cursor<cleanItems.length&&JSON.stringify(it)===JSON.stringify(cleanItems[cursor]))cursor++;else extra.push(it);}
-  assert.equal(cursor,cleanItems.length,'all original nonselected native items preserved');assert.equal(extra.length,1);
-  const it=extra[0],tr=it[2];assert.equal(it[0],input.target);assert.equal(it[1],'ltr');assert.ok(tr[0]>=8&&tr[1]===0&&tr[2]===0&&tr[3]===tr[0]);assert.ok(Math.abs(tr[4]-plan.placement.x)<=.08&&Math.abs(tr[5]-plan.placement.y)<=.08);
+  report[which+'NativeTranscript']={expectedRetained:cleanItems.length,matchedRetained:cursor,extraItems:extra.length,firstMissingOrdinal:cursor===cleanItems.length?null:cursor+1};
+  stage='actual-reopen-'+which+'-retained-transcript';assert.equal(cursor,cleanItems.length,'all original nonselected native items preserved');stage='actual-reopen-'+which+'-carrier-count';assert.equal(extra.length,1);
+  const it=extra[0],tr=it[2];stage='actual-reopen-'+which+'-carrier-text';assert.equal(it[0],input.target);stage='actual-reopen-'+which+'-carrier-direction';assert.equal(it[1],'ltr');stage='actual-reopen-'+which+'-carrier-transform';assert.ok(tr[0]>=8&&tr[1]===0&&tr[2]===0&&tr[3]===tr[0]);stage='actual-reopen-'+which+'-carrier-anchor';assert.ok(Math.abs(tr[4]-plan.placement.x)<=.08&&Math.abs(tr[5]-plan.placement.y)<=.08);
  }
  report.independentReopen=true;report.nonselectedNativeTranscript=true;
  stage='actual-save-layout-receipt';
- if(!await view.locator('#layout-report').isVisible()){
-  const more=view.locator('#result-more');if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:15000});
- }
- const [reportDown]=await Promise.all([p.waitForEvent('download',{timeout:30000}),view.locator('#layout-report').click({timeout:15000})]);
- let rawReport;try{rawReport=JSON.parse(await readFile(await reportDown.path(),'utf8'));}finally{await reportDown.delete();}
- const layout=Array.isArray(rawReport)?rawReport:rawReport.layout;assert.ok(Array.isArray(layout));
+ assert.ok(Array.isArray(layout));
  const diag=layout.filter(r=>r.kind==='native-disjoint-fit-boundary'&&r.page===1),row=layout.filter(r=>r.kind==='native-searchable-disjoint-fit'&&r.page===1&&r.source===input.original&&r.translation===input.target);
  assert.equal(diag.length,1);assert.equal(diag[0].stage,'disjoint-fit-host-proved');assert.equal(diag[0].hostStage,'fit-host-proved');assert.equal(diag[0].placed,1);assert.equal(diag[0].fallback,false);
  const urlDiag=layout.filter(r=>r.kind==='native-url-boundary'&&r.page===2);
- report.saveUrlLayout=urlDiag.map(r=>({stage:r.stage,workerStage:r.workerStage,placed:r.placed,fitChain:r.fitChain,fallback:r.fallback}));
  stage='actual-save-disjoint-url-chain';assert.equal(diag[0].urlCompatible,true);assert.equal(diag[0].urlPage,2);
  assert.equal(urlCaptures.length,1);const url=urlCaptures[0],urlCandidate=Uint8Array.from(url.bytes),urlRows=publicTrailingUrlRows(input.sourceSha);
  assert.equal(url.sourceSha,saveCaptures[0].finalSha);assert.equal(H(urlCandidate),url.finalSha);assert.equal(url.pageNumber,2);
