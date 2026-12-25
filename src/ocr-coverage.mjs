@@ -354,9 +354,14 @@ const sameAnchor=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.leng
 function residualOwnerCrop(owner,hit){
  const left=Math.ceil(owner.x),top=Math.ceil(owner.y),right=Math.floor(owner.x+owner.w),bottom=Math.floor(owner.y+owner.h);
  if(right<=left||bottom<=top||!hit.length||hit.length>1500)return null;
- const known={x:Math.max(left,Math.floor(Math.min(...hit.map(q=>q.rect.x))-4)),y:Math.max(top,Math.floor(Math.min(...hit.map(q=>q.rect.y))-4)),w:0,h:0};
- known.w=Math.min(right,Math.ceil(Math.max(...hit.map(q=>q.rect.x+q.rect.w))+4))-known.x;
- known.h=Math.min(bottom,Math.ceil(Math.max(...hit.map(q=>q.rect.y+q.rect.h))+4))-known.y;
+ // OCR rectangles can undershoot ascenders, descenders and edge ink at
+ // the first-pass resolution. Reserve a half-line height around each
+ // observation (also account for width on long printed runs). This is a
+ // conservative scheduling exclusion, NOT a proof of covered glyphs.
+ const expanded=hit.map(({rect:r})=>{const pad=Math.max(4,Math.ceil(r.h/2),Math.ceil(r.w*.06));return {l:r.x-pad,t:r.y-pad,r:r.x+r.w+pad,b:r.y+r.h+pad};});
+ const known={x:Math.max(left,Math.floor(Math.min(...expanded.map(q=>q.l)))),y:Math.max(top,Math.floor(Math.min(...expanded.map(q=>q.t)))),w:0,h:0};
+ known.w=Math.min(right,Math.ceil(Math.max(...expanded.map(q=>q.r))))-known.x;
+ known.h=Math.min(bottom,Math.ceil(Math.max(...expanded.map(q=>q.b))))-known.y;
  if(!valid(known))return null;
  const sides=[
   {x:left,y:top,w:right-left,h:known.y-top},

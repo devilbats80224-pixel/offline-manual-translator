@@ -231,6 +231,7 @@ try{
  assert.equal(lines.length,targets.length);
  assert.equal(count(lines,'123456789'),0,'native-only text must not duplicate as OCR');
  const recovered=[],ownerDiagnostics=[],recoveryFailures=[];
+ receipt.ownerDiagnostics=ownerDiagnostics; // typed partial evidence survives a later gate failure
  const ownedReading=(label,i,text)=>{
   const source=sourceBoxes.find(q=>q.i===i&&q.text===text);if(!source||!label?.rect)return false;
   const r=label.rect,box=vp(source.box);
@@ -249,6 +250,12 @@ try{
   ownerDiagnostics.push(d);
   let calls=[];
   if(ownerPlan){
+   calls=await exactCall(ownerPlan);d.exactCropCalls=calls.length;
+   if(calls.length===1){
+    d.cropHash=calls[0].hash;d.freshSourceCrop=ownerPlan.partialOwner===true;d.cropRawB=count(calls[0].rows.map(x=>x.text??''),s.B);
+    const recognized=imageTextCandidates(projectOcrRows(calls[0].rows,ownerPlan),settings);
+    d.cropProjectedB=count(recognized.labels.map(x=>x.text),s.B);d.cropProjectedBOwned=countOwned(recognized.labels,i,s.B);
+   }
    if(ownerPlan.partialOwner===true){
     // Exact current source ledger must admit this bounded residual only,
     // not imply that the remaining owner source was resampled or cleared.
@@ -256,17 +263,14 @@ try{
     const intersects=(a,b)=>Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x)&&Math.min(a.y+a.h,b.y+b.h)>Math.max(a.y,b.y);
     assert.ok(!intersects(residual,known));
     const expectedB=vp(sourceBoxes.find(q=>q.i===i&&q.text===s.B).box),expectedA=vp(sourceBoxes.find(q=>q.i===i&&q.text===s.A).box);
+    const overlapArea=(a,b)=>Math.ceil(Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)));
+    const size=q=>[Math.ceil(q.w),Math.ceil(q.h)];
+    d.residualGeometry={scan:size(residual),excluded:size(known),originalA:size(expectedA),originalB:size(expectedB),originalAOverlap:overlapArea(residual,expectedA),originalBOverlap:overlapArea(residual,expectedB),originalBArea:Math.ceil(expectedB.w*expectedB.h)};
     assert.ok(!intersects(residual,expectedA),'known original label excluded');
     assert.ok(residual.x<=expectedB.x&&residual.y<=expectedB.y&&residual.x+residual.w>=expectedB.x+expectedB.w&&residual.y+residual.h>=expectedB.y+expectedB.h,'missing original label inside residual source');
     const ledger=live.sections[0].regions[i]?.partialResidual;
     assert.deepEqual(ledger,{planned:true,completed:true,unscannedBands:ownerPlan.unscannedResidualBounds.length,ownerRemainderHeld:true});
     d.residualBandsHeld=ledger.unscannedBands;d.ownerRemainderHeld=true;
-   }
-   calls=await exactCall(ownerPlan);d.exactCropCalls=calls.length;
-   if(calls.length===1){
-    d.cropHash=calls[0].hash;d.freshSourceCrop=ownerPlan.partialOwner===true;d.cropRawB=count(calls[0].rows.map(x=>x.text??''),s.B);
-    const recognized=imageTextCandidates(projectOcrRows(calls[0].rows,ownerPlan),settings);
-    d.cropProjectedB=count(recognized.labels.map(x=>x.text),s.B);d.cropProjectedBOwned=countOwned(recognized.labels,i,s.B);
    }
   }
   if(d.initialA!==1||d.initialAOwned!==1){d.state='initial-A-not-exact-owned';continue;}

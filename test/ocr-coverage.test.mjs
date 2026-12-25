@@ -159,7 +159,7 @@ test('a distinct partially read raster receives a bounded current crop, not a co
  assert.equal(plans[0].partialOwner,undefined);
  assert.equal(plans[1].partialOwner,true);
  assert.equal(plans[1].unscannedResidualBounds.length,3);
- assert.deepEqual([plans[1].x,plans[1].y,plans[1].w,plans[1].h],[20,48,200,92]);
+ assert.deepEqual([plans[1].x,plans[1].y,plans[1].w,plans[1].h],[20,51,200,89]);
  // Simulate two genuinely distinct local OCR rows and native overlapping
  // text; existing source/geometry classification, not crop count, admits.
  const result=imageTextCandidates([...initial,row('EXHAUST VALVE',45,70,150,84),row('PDF HEADER',30,100,120,118)],settings);
@@ -213,9 +213,9 @@ test('one residual owner crop excludes known label and leaves other disjoint ban
  const {distinctPartialOwnerRows,partialOwnerSourceCropFrame}=await import('../src/ocr-coverage.mjs');
  const {sourceCoverageCensus}=await import('../src/source-graphic-inventory.mjs');
  const owner={x:20,y:20,w:200,h:120},labels=[{rect:{x:40,y:30,w:60,h:14}}],plans=planImageCrops([owner],labels,400,200),p=plans[0];
- assert.deepEqual(p.residualBounds,{x:20,y:48,w:200,h:92});
- assert.deepEqual(p.excludedKnownBounds,{x:36,y:26,w:68,h:22});
- assert.deepEqual(p.unscannedResidualBounds,[{x:20,y:20,w:200,h:6},{x:20,y:26,w:16,h:22},{x:104,y:26,w:116,h:22}]);
+ assert.deepEqual(p.residualBounds,{x:20,y:51,w:200,h:89});
+ assert.deepEqual(p.excludedKnownBounds,{x:33,y:23,w:74,h:28});
+ assert.deepEqual(p.unscannedResidualBounds,[{x:20,y:20,w:200,h:3},{x:20,y:23,w:13,h:28},{x:107,y:23,w:113,h:28}]);
  const newRow=row('EXHAUST VALVE',45,70,150,84),foreign=row('OTHER BAND',110,29,180,40);
  assert.deepEqual(distinctPartialOwnerRows([newRow,foreign],labels,owner,p.residualBounds),{rows:[newRow],held:1});
  const inventory={needsQuickScan:true},census=sourceCoverageCensus(inventory,{regions:[owner],plans,completed:1,quickDone:true,labels});
@@ -227,4 +227,8 @@ test('one residual owner crop excludes known label and leaves other disjoint ban
  assert.equal(partialOwnerSourceCropFrame({...p,unscannedResidualBounds:[p.residualBounds]},view),null);
  assert.equal(partialOwnerSourceCropFrame({...p,excludedKnownBounds:p.residualBounds},view),null);
  assert.equal(partialOwnerSourceCropFrame({...p,unscannedResidualBounds:[]},view),null);
+ const tall=planImageCrops([owner],[{rect:{x:40,y:30,w:60,h:32}}],400,200)[0];
+ assert.deepEqual(tall.excludedKnownBounds,{x:24,y:20,w:92,h:58});
+ assert.equal(tall.residualBounds.y,78);
+ assert.equal(tall.unscannedResidualBounds.every(r=>r!==tall.residualBounds),true);
 });
