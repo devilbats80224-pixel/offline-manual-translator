@@ -37,7 +37,13 @@ export function disjointNativeFitInterval({sourceBounds,sourceScope,neighbors,pr
  if(right<=tight[2])return null;
  const widened=fenceDisplayScope([tight[0],tight[1],right,tight[3]],sourceBounds,all);
  if(!widened||widened[0]!==tight[0]||widened[1]!==tight[1]||widened[3]!==tight[3]||widened[2]<=tight[2]+3||!contains(widened,tight))return null;
- return {sourceScope:tight,placementScope:widened};
+ // This is a separate maximum *candidate* fence, not the normal
+ // right-extension allowance and never paint authority. It may be used
+ // only by a measured, original/clean whole-strip vacancy verifier.
+ const maximumRight=Math.min(pageView[2]-10,sourceBounds[2]+44);
+ const maximum=fenceDisplayScope([tight[0],tight[1],maximumRight,tight[3]],sourceBounds,all);
+ const measuredFenceScope=maximum&&maximum[0]===widened[0]&&maximum[1]===widened[1]&&maximum[3]===widened[3]&&contains(maximum,widened)?maximum:widened;
+ return {sourceScope:tight,placementScope:widened,measuredFenceScope};
 }
 const receipts=new WeakMap();
 export async function prepareNativeFitDisjointSource({source,sourceSha,pageNumber,rowIndex,original,target,open,OPS,signal}={}){
@@ -77,7 +83,7 @@ export async function prepareNativeFitDisjointSource({source,sourceSha,pageNumbe
   const omission=await prepareDisplayBoundPageOmission({source:sealed,sourceSha,open,OPS,pageNumber,displayRotation:0,targets:[{scope:interval.sourceScope.slice(),original}]});
   if(!omission||omission.binding?.sourceSha!==sourceSha||!same(omission.binding.scopes,[interval.sourceScope])||await hash(omission.bytes)!==omission.binding.sha||!current()||publicTechnicalPhraseReading(token,unit)!==reading)return null;
   const proof=Object.freeze({sourceSha,pageNumber,rowIndex,sourceSHA:reading.sourceSHA,targetSHA:reading.targetSHA,
-   sourceScope:Object.freeze(interval.sourceScope),placementScope:Object.freeze(interval.placementScope),sourceBounds:Object.freeze(src),
+   sourceScope:Object.freeze(interval.sourceScope),placementScope:Object.freeze(interval.placementScope),measuredFenceScope:Object.freeze(interval.measuredFenceScope),sourceBounds:Object.freeze(src),
    placement:Object.freeze({x:item.transform[4],y:item.transform[5],size:item.height}),ink:bound.ink,traits:Object.freeze({bold:traits.bold,italic:traits.italic}),
    omissionSha:omission.binding.sha,operators:omission.binding.operators,sourceOnly:true,paintAuthority:false,physicalPending:true});
   receipts.set(proof,{bytes:omission.bytes.slice(),sealed});return proof;

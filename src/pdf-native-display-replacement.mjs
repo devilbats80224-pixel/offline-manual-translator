@@ -416,6 +416,47 @@ export async function prepareFo13Page4NativeCandidate({source,sourceSha,original
  }catch{return null;}
 }
 
+// Internal measured-only alternative to the old relative cap; the old
+// candidate is unchanged. Measure the existing native carrier's exact 8pt
+// glyph width and choose only the minimal extra quarter-point right edge.
+// Never stretch glyphs, lower the floor or accept a caller width estimate.
+export function minimalMeasuredNativeFitScope(plan,metrics){
+ const a=plan?.placementScope,b=plan?.measuredFenceScope,p=plan?.placement;
+ if(!Array.isArray(a)||!Array.isArray(b)||a.length!==4||b.length!==4||![...a,...b,p?.x,metrics?.requiredPx].every(Number.isFinite)||metrics.requiredPx<=0||
+  a[0]!==b[0]||a[1]!==b[1]||a[3]!==b[3]||b[2]<a[2]||p.x<a[0]||p.x>=a[2])return null;
+ const start=(p.x-a[0])*4,need=Math.ceil(start+metrics.requiredPx+2);
+ if(need<=Math.floor((a[2]-a[0])*4))return a.slice();
+ const right=a[0]+need/4;
+ if(right<=a[2]||right>b[2]||Math.floor((right-a[0])*4)<need)return null;
+ return [a[0],a[1],right,a[3]];
+}
+// The additional rounded strip must be actual unmodified, strictly opaque
+// white in BOTH original and clean renders. This is stronger than checking
+// only changed pixels and independent of coarse native bounds.
+export function exactDisjointFitExtensionVacancy(before,clean,base,expanded){
+ if(!Array.isArray(base)||!Array.isArray(expanded)||base.length!==4||expanded.length!==4||![...base,...expanded].every(Number.isFinite)||
+  base[0]!==expanded[0]||base[1]!==expanded[1]||base[3]!==expanded[3]||expanded[2]<base[2])return false;
+ if(expanded[2]===base[2])return true;
+ if(!before||!clean||before.w!==clean.w||before.h!==clean.h||before.pixels?.length!==before.w*before.h*4||clean.pixels?.length!==before.pixels.length)return false;
+ const [l,t,r,b]=range([[base[2],base[1]],[base[2],base[3]],[expanded[2],base[1]],[expanded[2],base[3]]].map(q=>before.point(...q)));
+ const sameRegion=range([[base[2],base[1]],[base[2],base[3]],[expanded[2],base[1]],[expanded[2],base[3]]].map(q=>clean.point(...q)));
+ if(!same([l,t,r,b],sameRegion)||![l,t,r,b].every(Number.isFinite))return false;
+ const L=Math.floor(l),T=Math.floor(t),R=Math.ceil(r),B=Math.ceil(b);
+ if(L<0||T<0||R>before.w||B>before.h||R<=L||B<=T)return false;
+ for(let y=T;y<B;y++)for(let x=L;x<R;x++){const k=(y*before.w+x)*4;
+  for(let j=0;j<4;j++)if(before.pixels[k+j]!==255||clean.pixels[k+j]!==255)return false;}
+ return true;
+}
+function measuredDisjointFitMetrics(plan,target,createCanvas){
+ let c;try{
+  c=createCanvas(8,8);const g=c.getContext('2d');
+  g.font=(plan.traits.italic?'italic ':'')+(plan.traits.bold?'bold ':'')+'32px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+  const m=g.measureText(target),carrier=Array.from(target).map(ch=>g.measureText(ch).width/32);
+  if(![m.width,m.actualBoundingBoxRight,m.actualBoundingBoxLeft,...carrier].every(Number.isFinite)||carrier.some(x=>x<.110||x>1.8))return null;
+  return {requiredPx:Math.max(m.width,m.actualBoundingBoxRight,carrier.reduce((n,x)=>n+Math.round(x*1000),0)*32/1000)};
+ }catch{return null;}finally{if(c)c.width=c.height=1;}
+}
+
 // Separate one-row verified fit candidate. Reuse the existing native
 // carrier's 8pt floor and dual-scale actual source/clean/visible/final
 // proof. Source-only geometry is never enough to return a worker receipt.
@@ -429,12 +470,16 @@ export async function prepareNativeFitDisjointReplacement({source,sourceSha,page
   if(!plan)return null;
   const omitted=readNativeFitDisjointOmission(plan,source),current=()=>!signal?.aborted&&nativeFitDisjointSourceCurrent(plan,source);
   if(!omitted||!current())return null;
-  const scope=plan.placementScope,sourceScope=plan.sourceScope;
+  const sourceScope=plan.sourceScope;
   note('disjoint-fit-omission-raster');
   const before=await readPage(open,sealed.slice(),pageNumber,createCanvas,signal);
   const clean=await readPage(open,omitted,pageNumber,createCanvas,signal);
   if(!before||!clean||before.rotation!==0||clean.rotation!==0||before.pages!==clean.pages||!same(before.view,clean.view)||!current())return null;
   const removed=before.renders.map((r,i)=>delta(r,clean.renders[i],[sourceScope]));if(removed.some(x=>!x))return null;
+  const metrics=measuredDisjointFitMetrics(plan,target,createCanvas);
+  const scope=minimalMeasuredNativeFitScope(plan,metrics);
+  if(!scope){note('disjoint-fit-measured-fence-floor');return null;}
+  if(!before.renders.every((r,i)=>exactDisjointFitExtensionVacancy(r,clean.renders[i],plan.placementScope,scope))){note('disjoint-fit-measured-fence-not-vacant');return null;}
   note('disjoint-fit-visible');
   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:omitted,omissionSha:plan.omissionSha,pageNumber,displayRotation:0,
    rows:[{box:scope,localized:target,placement:plan.placement,ink:plan.ink,traits:plan.traits,createCanvas}],signal,onStage:note});
@@ -462,7 +507,7 @@ export async function prepareNativeFitDisjointReplacement({source,sourceSha,page
    changes.push({scale,removed:removed[i],written,finalDelta});
   }
   const outputSha=await hash(final);if(!current())return null;
-  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation:0,scopes:[scope],sourceScope,sha:outputSha,changes,sourceSHA:plan.sourceSHA,targetSHA:plan.targetSHA}};
+  return {bytes:final,binding:{sourceSha,pageNumber,displayRotation:0,scopes:[scope],sourceScope,sha:outputSha,changes,sourceSHA:plan.sourceSHA,targetSHA:plan.targetSHA,measuredFenceUsed:scope[2]>plan.placementScope[2],requiredPx:metrics.requiredPx}};
  }catch{return null;}
 }
 

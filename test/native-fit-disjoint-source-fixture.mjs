@@ -37,6 +37,8 @@ export async function verifyActualDisjointFitSource(root){
  assert.equal(r.sourceSHA,srcSHA);assert.equal(r.targetSHA,trSHA);assert.equal(r.operators,1);
  assert.equal(r.sourceOnly,true);assert.equal(r.paintAuthority,false);assert.equal(r.physicalPending,true);
  assert.ok(r.placementScope[2]>r.sourceScope[2]+3);
+ assert.ok(r.measuredFenceScope[2]>r.placementScope[2]+3);
+ assert.deepEqual(r.measuredFenceScope.slice(0,2),r.placementScope.slice(0,2));assert.equal(r.measuredFenceScope[3],r.placementScope[3]);
  assert.deepEqual(r.placementScope.slice(0,2),r.sourceScope.slice(0,2));assert.equal(r.placementScope[3],r.sourceScope[3]);
  const omitted=readNativeFitDisjointOmission(r,input.source);assert.ok(omitted);assert.equal(H(omitted),r.omissionSha);
  assert.equal(readNativeFitDisjointOmission({...r},input.source),null);
@@ -51,5 +53,5 @@ export async function verifyActualDisjointFitSource(root){
  assert.equal(disjointNativeFitInterval({...base,neighbors:[[20,25,25,35]]}),null);negatives++;
  assert.equal(disjointNativeFitInterval({...base,protectedBoxes:[[62,20,80,30]]}),null);negatives++;
  assert.equal(disjointNativeFitInterval({...base,neighbors:[null]}),null);negatives++;
- return {edition,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,sourceScope:r.sourceScope,placementScope:r.placementScope,omissionSha:r.omissionSha,operators:r.operators,negatives,sourceOnly:true,paintAuthority:false,physicalPending:true};
+ return {edition,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,sourceScope:r.sourceScope,placementScope:r.placementScope,measuredFenceScope:r.measuredFenceScope,omissionSha:r.omissionSha,operators:r.operators,negatives,sourceOnly:true,paintAuthority:false,physicalPending:true};
 }
