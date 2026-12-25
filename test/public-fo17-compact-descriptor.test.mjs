@@ -45,7 +45,8 @@ test('Fo17 transitive worker and actual Ordinary/SOP test routes stay separately
 
 test('actual browser startup admits one complete Fo17 canonical group and retains exact Fo11 pair',async()=>{
  const source=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');
- assert.ok(source.includes('need(isUrl?!!publicTrailingUrlRows(row.sha256):isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17})'));
+ const startup=source.split('\n').find(line=>line.includes("'expected public technical groups'"));
+ assert.ok(startup?.includes('need(')&&startup.includes('isUrl?!!publicTrailingUrlRows(row.sha256):isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17}):isReconstructed?reconstructed.length>0'),'startup must still apply the exact Fo17/BOM predicate and reject incomplete groups after the additional MIT lane');
  // The hosted old guard required two groups in both lanes; the exact
  // public Fo17 edition has one complete group and two distinct rows.
  assert.equal(catalog.some(g=>g.edition===fo17CompactEdition&&g.primaryGroups?.length===2),false);
