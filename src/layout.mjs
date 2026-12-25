@@ -31,7 +31,7 @@ import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
-import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,scopedOwnedOmissionCanvasWitness,beginProtectedOwnerCanvas,attemptProtectedOwnerPaint,beginCommittedOwnerDeltaLedger,scopedWorkerPreviewScale,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
+import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,scopedOwnedOmissionCanvasWitness,beginProtectedOwnerCanvas,attemptProtectedOwnerPaint,beginProtectedOwnerPdf,attemptProtectedOwnerPdf,beginCommittedOwnerDeltaLedger,scopedWorkerPreviewScale,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
 import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
 import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
@@ -1066,6 +1066,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         try {
         let canvasViewport,target,scopedDirect,telProtectedPixels;const urlProtectedPixels=[],directProtectedHalos=[];
         const stampedRegions=[],stampOwners=new Map();
+        let savedOwner=null;
+        const saveBounds=r=>[r.x,r.y,r.x+r.width,r.y+r.height];
+        const deferredSavePaint=(bounds,apply)=>{if(protectSavedOwners){if(!savedOwner)throw Error('unbound protected PDF paint');savedOwner.add(bounds,apply);}else apply();};
         if(direct){
           if((originalPage.rotate??0)!==0)return null;
           const base=originalPage.getViewport({scale:1});
@@ -1262,10 +1265,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }
             stampedRegions.push(bounds);
           }else stampedRegions.push([actual.x,actual.y,actual.x+actual.width,actual.y+actual.height]);
-          if(clipRect){
+          deferredSavePaint(saveBounds(actual),()=>{if(clipRect){
             page.pushOperators(pushGraphicsState(),rectangle(clipRect.x,clipRect.y,clipRect.width,clipRect.height),clip(),endPath());
             try{page.drawImage(embedded,rect);}finally{page.pushOperators(popGraphicsState());}
-          }else page.drawImage(embedded,rect);
+          }else page.drawImage(embedded,rect);});
           return true;
         }
         const opList=await originalPage.getOperatorList();
@@ -1278,6 +1281,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // display witness exists. Preexisting non-body paint must have passed
         // all prior gates; do not attribute it to an unrelated body owner.
         const protectBodyOwners=direct&&displayRows.length>0&&!!scopedDirect&&directProtectedHalos.length>0;
+        const protectSavedOwners=!direct&&(originalPage.rotate??0)===0&&displayRows.length>0;
+        const savedScopes=[...committedCaptions,...(displayPage?.mixedScopes??[]),...scoped.map(r=>r.scope)];
+        const savedCurrent=()=>pendingCurrent()&&!artwork.stopped()&&!procedureGuards.some(check=>!check());
+        const beginSavedOwner=()=>beginProtectedOwnerPdf({protectedScopes:savedScopes,viewports:[1,1.5].map(scale=>originalPage.getViewport({scale})),current:savedCurrent});
+        const rollbackOwner=(arrays,lengths)=>{for(const bounds of stampedRegions.slice(lengths[2]))stampOwners.delete(bounds);arrays.forEach((a,i)=>{a.length=lengths[i];});};
         const verifyProtectedOwners=()=>!!scopedDirect?.check()&&(!compositePage||!!telProtectedPixels?.())&&!urlProtectedPixels.some(check=>!check())&&
           (!displayRows.some(r=>r.kind==='public-bom')||dualBomProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport))&&
           (!displayRows.some(r=>r.kind==='fo17-compact')||fo17CompactProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport));
@@ -1299,6 +1307,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...nativeRegion.protectedPaint.slice(lengths[5])
         ]):undefined;
         async function runProtectedImageOwner(paint){
+          if(protectSavedOwners){
+            const arrays=[layout,overflow,stampedRegions,committedCaptions,procedureGuards],lengths=arrays.map(a=>a.length),tx=beginSavedOwner();
+            if(!tx||savedOwner)throw Error('protected PDF image owner unavailable');
+            let result=false,error=null;savedOwner=tx;
+            try{result=await paint();}catch(e){error=e;}finally{savedOwner=null;}
+            const state=tx.finish({cancel:!!error||!result,conflictingStamp:stampedRegions.slice(lengths[2]).some(box=>savedScopes.some(q=>overlapsNativeReview(box,q)))});
+            if(state!=='committed')rollbackOwner(arrays,lengths);
+            if(error)throw error;
+            if(state==='invalid'||!savedCurrent())throw Error('protected PDF image owner invalid');
+            return state==='committed'&&!!result;
+          }
           if(!protectBodyOwners)return paint();
           const ownerTarget=target,arrays=[layout,overflow,stampedRegions,committedCaptions,nativeRegion.placements,nativeRegion.protectedPaint],lengths=arrays.map(a=>a.length);
           const current=()=>pendingCurrent()&&!artwork.stopped()&&directCanvases[1]===ownerTarget.canvas;
@@ -1798,7 +1817,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }
             const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
             if(!blob)return reject('rotated-output-encode');
-            page.drawImage(await out.embedPng(new Uint8Array(await blob.arrayBuffer())),{...frame.stamp,rotate:degrees(rotation)});
+            const image=await out.embedPng(new Uint8Array(await blob.arrayBuffer()));
+            deferredSavePaint(frame.pdfBox,()=>page.drawImage(image,{...frame.stamp,rotate:degrees(rotation)}));
             committedCaptions.push(frame.pdfBox);stampedRegions.push(frame.pdfBox);
             layout.push({page:s.p,state:'ocr-image-text-replaced',kind:'verified-rotated-raster',source,translation,
               anchor:figure,sourceBox:box,box:frame.pdfBox,displayRect:frame.pixelRect.map(v=>v/pv.scale),fontPoints:size/pv.scale});
@@ -2295,7 +2315,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const [x,y]=pv.convertToPdfPoint(left,bottom);
             const embedded=await out.embedPng(new Uint8Array(await blob.arrayBuffer()));
             if(!live())return false;
-            page.drawImage(embedded,{x,y,width:w/pv.scale,height:h/pv.scale,rotate:degrees(originalPage.rotate)});
+            deferredSavePaint(pdfBounds,()=>page.drawImage(embedded,{x,y,width:w/pv.scale,height:h/pv.scale,rotate:degrees(originalPage.rotate)}));
             rotatedRegions.push(kept);stampedRegions.push(pdfBounds);procedureGuards.push(live);
             if(adjacent)rotatedAdjacentHeld.delete(t);
             layout.push({page:s.p,state:'verified-rotated-native-paper',source,translation:target,...(adjacent?{nativeAdjacentGlyphProof:true}:{}),...(inkOverhang?{nativeMeasuredInkOverhang:true}:{}),displayRect:kept.map(v=>v/pv.scale),...(kept.some((v,i)=>i<2?v>frame.rect[i]:v<frame.rect[i])?{nativeNeighborWhiteMarginClipped:true}:{})});
@@ -2439,7 +2459,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 embedded.push({image:await out.embedPng(new Uint8Array(await png.arrayBuffer())),patch});
               }
               for(const {image,patch} of embedded){
-                page.drawImage(image,patch);
+                deferredSavePaint(saveBounds(patch),()=>page.drawImage(image,patch));
                 stampedRegions.push([patch.x,patch.y,patch.x+patch.width,patch.y+patch.height]);
               }
             }else{
@@ -2519,7 +2539,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 if(!png)return false;
                 embedded.push({image:await out.embedPng(new Uint8Array(await png.arrayBuffer())),patch});
               }
-              for(const {image,patch} of embedded){page.drawImage(image,patch);stampedRegions.push([patch.x,patch.y,patch.x+patch.width,patch.y+patch.height]);}
+              for(const {image,patch} of embedded){deferredSavePaint(saveBounds(patch),()=>page.drawImage(image,patch));stampedRegions.push([patch.x,patch.y,patch.x+patch.width,patch.y+patch.height]);}
             }
             layout.push({page:s.p,state:'decoration-aligned',kind:'native-particle-caption-sku',source:t.orig,translation:t.tr,
               identifier:plan.sku,boxes:ready.map(({patch})=>patch)});
@@ -2558,8 +2578,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             continue;
           }
           if(!t.tr||t.tr===t.orig)continue;
-          const ownerTarget=target,ownerArrays=[layout,overflow,stampedRegions,committedCaptions,nativeRegion?.placements,nativeRegion?.protectedPaint].filter(Boolean),ownerLengths=ownerArrays.map(a=>a.length);
-          let ownerTransaction=null,ownerFailed=false;
+          const ownerTarget=target,ownerArrays=[layout,overflow,stampedRegions,committedCaptions,nativeRegion?.placements,nativeRegion?.protectedPaint,...(protectSavedOwners?[procedureGuards]:[])].filter(Boolean),ownerLengths=ownerArrays.map(a=>a.length);
+          let ownerTransaction=null,ownerFailed=false,pdfOwner=null;
+          if(protectSavedOwners){pdfOwner=beginSavedOwner();if(!pdfOwner||savedOwner)return rejected;savedOwner=pdfOwner;}
           if(protectBodyOwners){
             const ownerCurrent=()=>pendingCurrent()&&!artwork.stopped()&&directCanvases[1]===ownerTarget.canvas;
             ownerTransaction=beginProtectedOwnerCanvas({target:ownerTarget,footprints:ownerFootprints,current:ownerCurrent,verify:verifyProtectedOwners,
@@ -2567,7 +2588,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(!ownerTransaction)return rejected;
             target=ownerTransaction.context;
           }
-          const tryOwnerPaint=(paint,catchFailure=true)=>attemptProtectedOwnerPaint({context:ownerTransaction?.context,arrays:ownerArrays,paint,catchFailure});
+          const tryOwnerPaint=(paint,catchFailure=true)=>pdfOwner?attemptProtectedOwnerPdf({transaction:pdfOwner,arrays:ownerArrays,paint,catchFailure}):attemptProtectedOwnerPaint({context:ownerTransaction?.context,arrays:ownerArrays,paint,catchFailure});
           try{
           if(isNativePaperSafetyLabel(t.orig,t.tr)){
             if(!t.boxes.some(b=>b.noOverlay)&&await tryOwnerPaint(()=>replaceNativeWhiteIsland(t,rowId)))continue;
@@ -2943,7 +2964,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               nativeTiles.push(pixelBox(rect));
             }else{
               const [r,g,b]=ink.slice(1).match(/../gu).map(x=>parseInt(x,16)/255);
-              page.drawRectangle({...rect,color:pdfRgb(r,g,b)});
+              deferredSavePaint(saveBounds(rect),()=>page.drawRectangle({...rect,color:pdfRgb(r,g,b)}));
             }
           }
           // Only an already bound contextual pair, exact original tiles,
@@ -3056,7 +3077,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 // as the attached native text; it is part of this row's paint.
                 nativeTiles.push(pixelBox(blank));
               }
-              else page.drawRectangle({...blank,color:pdfRgb(1,1,1)});
+              else deferredSavePaint(saveBounds(blank),()=>page.drawRectangle({...blank,color:pdfRgb(1,1,1)}));
               const top=c.height-(t-baseline)*scale, bottom=c.height-(b-baseline)*scale;
               g.fillStyle='#fff';g.fillRect((l-box.x-pad)*scale,top-pad*scale,(r-l+2*pad)*scale,(t-b+2*pad)*scale);
               // The height and vertical anchor are taken from the source path.
@@ -3127,6 +3148,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(direct&&nativeTiles.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:nativeTiles});
           }catch(error){ownerFailed=true;throw error;}
           finally{
+            if(pdfOwner){
+              savedOwner=null;
+              const state=pdfOwner.finish({cancel:ownerFailed,conflictingStamp:stampedRegions.slice(ownerLengths[2]).some(box=>savedScopes.some(q=>overlapsNativeReview(box,q)))});
+              if(state!=='committed')rollbackOwner(ownerArrays,ownerLengths);
+              if(state==='held'){const record={page:s.p,state:'unsupported-layout',kind:'native-protected-owner-conflict',source:t.orig,translation:t.tr,reason:'獨立原始文字或圖片保護區有衝突；保留原圖與完整閱讀譯文。'};layout.push(record);overflow.push(record);}
+              else if(state==='invalid'&&!ownerFailed)return rejected;
+              else if(state==='stale'&&!ownerFailed)return staleProcedure;
+            }
             if(ownerTransaction){
               target=ownerTarget;
               const newStamps=stampedRegions.slice(ownerLengths[2]),conflictingStamp=newStamps.some(box=>displayRows.some(r=>overlapsNativeReview(box,r.protectedScope??r.scope))||compositeProtected.some(q=>overlapsNativeReview(box,q))||

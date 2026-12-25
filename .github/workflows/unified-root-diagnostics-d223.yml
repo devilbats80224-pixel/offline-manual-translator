@@ -1,13 +1,13 @@
 name: Focused Fo13 Save failure proof only
 on:
   push:
-    branches: [test/fo13-save-proof-551edb5]
+    branches: [test/fo13-save-owner-c62248f]
 permissions:
   contents: read
 jobs:
   bundle:
     name: Diagnostic only - Build pinned HTML once
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-save-proof-551edb5'
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-save-owner-c62248f'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -26,10 +26,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/fo13-save-proof-551edb5
+          test "$GITHUB_REF" = refs/heads/test/fo13-save-owner-c62248f
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 551edb5a6e3f8cff89232ce2670cef90455d2749
+          test "$(git rev-parse HEAD^)" = c62248f137fc26b3422f70655b3b360de12c9f02
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
       - uses: actions/setup-node@v5
         with:
@@ -74,7 +74,7 @@ jobs:
 
   ubuntu-font:
     name: Diagnostic only - Authenticated Ubuntu CJK font artifact
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-save-proof-551edb5'
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-save-owner-c62248f'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -92,10 +92,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/fo13-save-proof-551edb5
+          test "$GITHUB_REF" = refs/heads/test/fo13-save-owner-c62248f
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 551edb5a6e3f8cff89232ce2670cef90455d2749
+          test "$(git rev-parse HEAD^)" = c62248f137fc26b3422f70655b3b360de12c9f02
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
       - name: Ensure Traditional Chinese font for raster regression
         id: ubuntu-font
@@ -118,7 +118,7 @@ jobs:
 
   public-technical-reading:
     name: Diagnostic only - Exact public technical reading and Save (${{ matrix.lane }})
-    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-save-proof-551edb5'
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-save-owner-c62248f'
     needs: [bundle, ubuntu-font]
     strategy:
       fail-fast: false
@@ -135,10 +135,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/fo13-save-proof-551edb5
+          test "$GITHUB_REF" = refs/heads/test/fo13-save-owner-c62248f
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 551edb5a6e3f8cff89232ce2670cef90455d2749
+          test "$(git rev-parse HEAD^)" = c62248f137fc26b3422f70655b3b360de12c9f02
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
       - uses: actions/checkout@v5
         with:

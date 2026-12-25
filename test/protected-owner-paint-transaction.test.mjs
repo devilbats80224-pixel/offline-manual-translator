@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {beginProtectedOwnerCanvas} from '../src/pdf-native-scoped-layout.mjs';
+import {beginProtectedOwnerCanvas,beginProtectedOwnerPdf,attemptProtectedOwnerPdf} from '../src/pdf-native-scoped-layout.mjs';
 const canvas=(width,height)=>{
  const pixels=new Uint8ClampedArray(width*height*4).fill(255);
  const c={width,height};const ctx={canvas:c,globalAlpha:1,globalCompositeOperation:'source-over',imageSmoothingEnabled:true,imageSmoothingQuality:'low',getContextAttributes:()=>({alpha:true,colorSpace:'srgb'}),getTransform:()=>({a:1,b:0,c:0,d:1,e:0,f:0}),
@@ -29,7 +29,7 @@ test('actual layout routes each generic body owner into detached target and reve
  assert.match(body,/directProtectedHalos\.length>0/);
  assert.match(body,/if\(protectBodyOwners&&!verifyProtectedOwners\(\)\)/);
  assert.match(body,/target=ownerTransaction\.context;[\s\S]*?try\{/);
- assert.match(body,/finally\{\s+if\(ownerTransaction\)\{\s+target=ownerTarget;/);
+ assert.match(body,/finally\{[\s\S]*?if\(ownerTransaction\)\{\s+target=ownerTarget;/);
  assert.match(body,/ownerTransaction\.finish\(\{cancel:ownerFailed,conflictingStamp,onCommit:ownerCommitProof\(ownerLengths\)\}\)/);
  assert.match(body,/result==='held'[\s\S]*?ownerArrays\.forEach\(\(a,i\)=>\{a\.length=ownerLengths\[i\];\}\)[\s\S]*?native-protected-owner-conflict/);
  assert.match(source.slice(end),/if\(!scopedDirect\?\.check\(\)\|\|compositePage&&!telProtectedPixels\?\.\(\)\|\|urlProtectedPixels\.some/);
@@ -40,7 +40,7 @@ test('actual pre-body image owner wrapper atomically commits only proved disjoin
  assert.ok(start>=0&&end>start);
  const run=new Function('env','beginProtectedOwnerCanvas','put',`
   let {target,layout,overflow,stampedRegions,committedCaptions,nativeRegion,directCanvases,document}=env;
-  const ownerCommitProof=()=>undefined,protectBodyOwners=true,ownerFootprints=[[3,3,6,6]],displayRows=[{scope:[3,3,6,6]}],compositeProtected=[];
+  const ownerCommitProof=()=>undefined,protectSavedOwners=false,protectBodyOwners=true,ownerFootprints=[[3,3,6,6]],displayRows=[{scope:[3,3,6,6]}],compositeProtected=[];
   const pendingCurrent=()=>true,artwork={stopped:()=>false},verifyProtectedOwners=()=>directCanvases[1].getContext().getImageData().data[(4*12+4)*4]===255;
   const overlapsNativeReview=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
   ${source.slice(start,end)}
@@ -60,11 +60,11 @@ test('actual pre-body image owner wrapper atomically commits only proved disjoin
 import {attemptProtectedOwnerPaint} from '../src/pdf-native-scoped-layout.mjs';
 test('actual extracted caught body paint strategy must rollback the first tile before a second throws or declines; earlier and later disjoint owners remain',async()=>{
  const source=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const declaration=source.match(/const tryOwnerPaint=\(paint,catchFailure=true\)=>attemptProtectedOwnerPaint\([^;]+;/u)?.[0];
+ const declaration=source.match(/const tryOwnerPaint=\(paint,catchFailure=true\)=>[^;]+;/u)?.[0];
  const actual=source.match(/if\(await tryOwnerPaint\(\(\)=>paintNativeNamedSupplyTail\(t,rowId\)\)\)continue;/u)?.[0];
  assert.ok(declaration&&actual);
  const run=new Function('c','attemptProtectedOwnerPaint',`
-   return (async()=>{const {ownerTransaction,ownerArrays,paintNativeNamedSupplyTail,fallback}=c;
+   return (async()=>{const {ownerTransaction,ownerArrays,paintNativeNamedSupplyTail,fallback}=c;const pdfOwner=null;
      ${declaration}
      for(const [rowId,t] of [[0,{}]]){ ${actual} await fallback(); }
    })();`);
@@ -85,4 +85,40 @@ test('actual extracted caught body paint strategy must rollback the first tile b
  // The former actual catch-only expression would leave this first tile.
  const old=tx();const oldRun=new Function('paintNativeNamedSupplyTail','return (async()=>{await paintNativeNamedSupplyTail().catch(()=>false)})();');
  await oldRun(async()=>{put(old.context,2,2,0);throw Error('second stamp');});assert.equal(old.context.getImageData().data[(2*12+2)*4],0);old.finish({cancel:true});
+});
+
+test('actual Save owner routes queue conflict before PDF mutation, preserve disjoint owners and cancel incomplete strategies',async()=>{
+ const source=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('async function runProtectedImageOwner(paint)'),end=source.indexOf('let whiteProof,embeddedProof',start);
+ const run=new Function('beginProtectedOwnerPdf','attemptProtectedOwnerPdf',`
+  const protectSavedOwners=true,layout=[],overflow=[],stampedRegions=[],committedCaptions=[],procedureGuards=[],applied=[];
+  let savedOwner=null;
+  const savedScopes=[[3,3,6,6]],savedCurrent=()=>true,viewports=[1,1.5].map(s=>({convertToViewportPoint:(x,y)=>[x*s,-y*s]}));
+  const beginSavedOwner=()=>beginProtectedOwnerPdf({protectedScopes:savedScopes,viewports,current:savedCurrent});
+  const overlapsNativeReview=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+  const rollbackOwner=(arrays,lengths)=>arrays.forEach((a,i)=>a.length=lengths[i]);
+  ${source.slice(start,end)}
+  const stamp=(id,box)=>{savedOwner.add(box,()=>applied.push(id));stampedRegions.push(box);layout.push(id);};
+  return (async()=>{
+   const first=await runProtectedImageOwner(async()=>{stamp('first',[20,20,22,22]);return true;});
+   const conflict=await runProtectedImageOwner(async()=>{stamp('unrelated-in-same-owner',[30,30,32,32]);stamp('conflict',[4,4,5,5]);return true;});
+   const halo=await runProtectedImageOwner(async()=>{stamp('halo',[6.1,4,7,5]);return true;});
+   const partial=await runProtectedImageOwner(async()=>{stamp('partial',[40,40,42,42]);return false;});
+   const later=await runProtectedImageOwner(async()=>{stamp('later',[50,50,52,52]);return true;});
+   const tx=beginSavedOwner(),arrays=[layout,overflow,stampedRegions,committedCaptions,procedureGuards];savedOwner=tx;
+   await attemptProtectedOwnerPdf({transaction:tx,arrays,paint:async()=>{stamp('partial2',[60,60,62,62]);throw Error('second tile');}});
+   stamp('later2',[70,70,72,72]);savedOwner=null;const state=tx.finish();
+   return {first,conflict,halo,partial,later,applied,layout,state,stamps:stampedRegions.length};
+  })();`);
+ assert.deepEqual(await run(beginProtectedOwnerPdf,attemptProtectedOwnerPdf),{first:true,conflict:false,halo:false,partial:false,later:true,applied:['first','later','later2'],layout:['first','later','later2'],state:'committed',stamps:3});
+ assert.match(source,/const tryOwnerPaint=\(paint,catchFailure=true\)=>pdfOwner\?attemptProtectedOwnerPdf/);
+ assert.match(source,/deferredSavePaint\(saveBounds\(actual\),\(\)=>\{if\(clipRect\)/);
+ assert.match(source,/if\(pdfOwner\)\{\s+savedOwner=null;[\s\S]*?pdfOwner.finish/);
+ assert.match(source,/verifyDisplayNativeAfterPaint\(\{candidate:payload,output/);
+});
+test('PDF owner stale or append failure never claims commit',()=>{
+ let current=true,applied=0;
+ const start=()=>beginProtectedOwnerPdf({protectedScopes:[[3,3,6,6]],viewports:[1,1.5].map(s=>({convertToViewportPoint:(x,y)=>[x*s,-y*s]})),current:()=>current});
+ const stale=start();stale.add([20,20,22,22],()=>applied++);current=false;assert.equal(stale.finish(),'stale');assert.equal(applied,0);current=true;
+ const bad=start();bad.add([20,20,22,22],()=>{throw Error('append');});assert.equal(bad.finish(),'invalid');assert.equal(bad.finish(),'invalid');
 });

@@ -400,6 +400,49 @@ export async function attemptProtectedOwnerPaint({context,arrays,paint,catchFail
 }
 
 
+// Saved PDF paint is append-only. Defer each logical owner's page operators
+// until all of its actual clip/paint bounds are disjoint from the native
+// candidate protection at both independent host proof scales. A failed
+// optional strategy can rewind the command queue without touching the PDF.
+export function beginProtectedOwnerPdf({protectedScopes,viewports,current}={}){
+ const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
+ if(!Array.isArray(protectedScopes)||!protectedScopes.length||!protectedScopes.every(valid)||!Array.isArray(viewports)||viewports.length!==2||!current())return null;
+ const project=(q,v,halo)=>{
+  const a=v.convertToViewportPoint(q[0],q[3]),b=v.convertToViewportPoint(q[2],q[1]);
+  return [Math.floor(Math.min(a[0],b[0]))-halo,Math.floor(Math.min(a[1],b[1]))-halo,Math.ceil(Math.max(a[0],b[0]))+halo,Math.ceil(Math.max(a[1],b[1]))+halo];
+ };
+ const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+ const footprints=viewports.map(v=>protectedScopes.map(q=>project(q,v,1)));
+ if(footprints.some(group=>!group.every(valid)))return null;
+ let done=false;const commands=[];
+ return {
+  checkpoint:()=>commands.length,
+  rewind(n){if(done||!Number.isSafeInteger(n)||n<0||n>commands.length)throw Error('invalid PDF owner checkpoint');commands.length=n;},
+  add(bounds,apply){if(done||!valid(bounds)||typeof apply!=='function'||commands.length>=512)throw Error('invalid PDF owner paint');commands.push({bounds:bounds.slice(),apply});},
+  finish({cancel=false,conflictingStamp=false}={}){
+   if(done)return 'invalid';done=true;
+   if(cancel||!current())return 'stale';
+   if(conflictingStamp||commands.some(({bounds})=>viewports.some((v,i)=>{const q=project(bounds,v,1);return !valid(q)||footprints[i].some(p=>overlaps(q,p));})))return 'held';
+   // Failure during real PDF mutation must invalidate the entire candidate,
+   // never return a partially appended owner as successful.
+   try{for(const {apply} of commands)apply();return current()?'committed':'invalid';}catch{return 'invalid';}
+  }
+ };
+}
+export async function attemptProtectedOwnerPdf({transaction,arrays,paint,catchFailure=true}={}){
+ const checkpoint=transaction.checkpoint(),lengths=arrays.map(a=>a.length);
+ let result,error,failed=false;
+ try{result=await paint();}catch(e){error=e;failed=true;}
+ if(failed||!result){
+  if(transaction.checkpoint()!==checkpoint||arrays.slice(2).some((a,i)=>a.length!==lengths[i+2])){
+   transaction.rewind(checkpoint);arrays.forEach((a,i)=>{a.length=lengths[i];});
+  }
+  if(failed&&!catchFailure)throw error;
+  return false;
+ }
+ return result;
+}
+
 // Exact committed-owner exterior ledger. The initial native candidate has
 // already independently proved every exterior pixel equal to the original.
 // Each accepted owner must account for every changed byte in its own actual

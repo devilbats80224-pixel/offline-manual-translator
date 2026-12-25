@@ -5,16 +5,16 @@ import {createHash} from 'node:crypto';
 const required=await readFile(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
 const diag=await readFile(new URL('../.github/workflows/unified-root-diagnostics-d223.yml',import.meta.url),'utf8');
 const lanes=['native-fo13-ordinary','native-fo13-sop'];
-const header='name: Focused Fo13 Save failure proof only\non:\n  push:\n    branches: [test/fo13-save-proof-551edb5]\npermissions:\n  contents: read\njobs:\n';
-const guard="    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-save-proof-551edb5'\n";
+const header='name: Focused Fo13 Save failure proof only\non:\n  push:\n    branches: [test/fo13-save-owner-c62248f]\npermissions:\n  contents: read\njobs:\n';
+const guard="    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/fo13-save-owner-c62248f'\n";
 const identity=`      - name: Verify exact diagnostic candidate checkout and base
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/test/fo13-save-proof-551edb5
+          test "$GITHUB_REF" = refs/heads/test/fo13-save-owner-c62248f
           test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = 551edb5a6e3f8cff89232ce2670cef90455d2749
+          test "$(git rev-parse HEAD^)" = c62248f137fc26b3422f70655b3b360de12c9f02
           test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
 `;
 const manifest=`      - name: Verify exact same-run diagnostic bundle manifest
@@ -70,11 +70,11 @@ test('exact d223 required workflow untouched; diagnostic branch scope, two fixed
 });
 test('actual mutations of branch, exact base, permission, package linkage, physical lane or inherited gate refuse',()=>{
  for(const mutate of [
-  s=>s.replace('branches: [test/fo13-save-proof-551edb5]','branches: [main]'),
+  s=>s.replace('branches: [test/fo13-save-owner-c62248f]','branches: [main]'),
   s=>s.replace('contents: read','contents: write'),
   s=>s.replace('Diagnostic only - Build pinned HTML once','Build pinned HTML once'),
   s=>s.replace('fetch-depth: 2','fetch-depth: 1'),
-  s=>s.replace('551edb5a6e3f8cff89232ce2670cef90455d2749','0'.repeat(40)),
+  s=>s.replace('c62248f137fc26b3422f70655b3b360de12c9f02','0'.repeat(40)),
   s=>s.replace('native-fo13-ordinary, ',''),
   s=>s.replace(ownerUnit,''),
   s=>s.replace(ownerFixture,''),
