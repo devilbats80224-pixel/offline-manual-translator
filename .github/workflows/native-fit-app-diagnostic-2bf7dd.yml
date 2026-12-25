@@ -1,0 +1,204 @@
+name: Diagnostic only - exact Fo35 application Preview and Save
+on:
+  push:
+    branches: [review/native-fit-app-2bf7dd]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    name: Build exact full application once
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/review/native-fit-app-2bf7dd'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      manifest-sha: ${{ steps.bundle.outputs.manifest-sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact diagnostic source and immutable product parent
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$GITHUB_REF" = refs/heads/review/native-fit-app-2bf7dd
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD~1)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
+          test "$(git rev-parse 'HEAD~1^{tree}')" = d6e14584fd2883474e012f1642dda0855f92bbb2
+          test "$(git rev-list --parents -n 1 HEAD | awk '{print NF}')" = 2
+          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install exact lockfile dependencies
+        run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        with:
+          path: model-cache
+          key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+      - name: Focused packet, font floor, measured fence and diagnostic contracts
+        run: node --test test/native-fit-app-diagnostic-workflow.test.mjs test/pdf-native-disjoint-fit-wire.test.mjs test/native-display-exact-floor.test.mjs test/native-fit-measured-fence.test.mjs
+      - name: Build exact public full package and seal manifest
+        id: bundle
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          bash scripts/fetch-model.sh
+          npm run build
+          (cd dist && sha256sum '維修手冊_離線翻譯.html' sop-contextual-session-v1.mjs > SHA256SUMS)
+          node scripts/verify-dist.mjs --full-only
+          printf 'manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-fit-full-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 1
+      - name: Name first bundle failure
+        if: failure()
+        run: |
+          printf 'Expected: exact reviewed parent and verified full public package. Actual: producer failed; see first failed source, dependency, asset or build check. Neither lane counts as passed.\n' >> "$GITHUB_STEP_SUMMARY"
+  font:
+    name: Authenticate exact same signed Ubuntu CJK package once
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/review/native-fit-app-2bf7dd'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    outputs:
+      package-sha: ${{ steps.font.outputs.package-sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact diagnostic parent
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$GITHUB_REF" = refs/heads/review/native-fit-app-2bf7dd
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD~1)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
+          test "$(git rev-parse 'HEAD~1^{tree}')" = d6e14584fd2883474e012f1642dda0855f92bbb2
+          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+      - name: Existing exact signed font transport regressions
+        run: python3 -B -m unittest discover -s test -p test_atomic_primary_font_direct.py -v
+      - name: Authenticated official HTTPS font package
+        id: font
+        run: python3 -B test/atomic-primary-font-direct.py "${RUNNER_TEMP}/native-fit-app-font"
+      - name: Require exact previously authenticated Ubuntu CJK
+        env:
+          FONT_PACKAGE_SHA: ${{ steps.font.outputs.package-sha }}
+        run: test "$FONT_PACKAGE_SHA" = 7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-fit-font-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-fit-app-font/
+          if-no-files-found: error
+          overwrite: false
+          compression-level: 0
+          retention-days: 1
+      - name: Name first font failure
+        if: failure()
+        run: |
+          printf 'Expected: exact signed Noto CJK package. Actual: font producer failed; see first authenticated transport or package check. No font fallback or physical pass.\n' >> "$GITHUB_STEP_SUMMARY"
+  app:
+    name: Actual Fo35 package Preview and Save (${{ matrix.lane }})
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/review/native-fit-app-2bf7dd'
+    needs: [bundle, font]
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [ordinary, sop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact diagnostic parent and same-run inputs
+        id: source
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = devilbats80224-pixel/offline-manual-translator
+          test "$GITHUB_REF" = refs/heads/review/native-fit-app-2bf7dd
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD~1)" = 2bf7dd3b6ba5e43eb540df21008410d7c94b7ec9
+          test "$(git rev-parse 'HEAD~1^{tree}')" = d6e14584fd2883474e012f1642dda0855f92bbb2
+          test "$(git diff --name-only HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf '%s\n' .github/workflows/native-fit-app-diagnostic-2bf7dd.yml test/native-fit-app-diagnostic-workflow.test.mjs test/atomic-primary-font-direct.py test/test_atomic_primary_font_direct.py | LC_ALL=C sort)"
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+          sparse-checkout: |
+            /manifest.json
+            /fixtures/foamtec-35.pdf
+          sparse-checkout-cone-mode: false
+      - name: Require only existing immutable Fo35 source and manifest
+        id: fixture
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
+          test "$(sha256sum fixed-public-fixtures/fixtures/foamtec-35.pdf | cut -d' ' -f1)" = fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f
+          test "$(find fixed-public-fixtures -path fixed-public-fixtures/.git -prune -o -type f -print | LC_ALL=C sort)" = "$(printf '%s\n' fixed-public-fixtures/manifest.json fixed-public-fixtures/fixtures/foamtec-35.pdf | LC_ALL=C sort)"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install pinned consumer dependencies
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-fit-full-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-fit-font-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-fit-app-font/
+      - name: Verify same-run package and signed font
+        id: runtime
+        timeout-minutes: 5
+        env:
+          FULL_MANIFEST_SHA: ${{ needs.bundle.outputs.manifest-sha }}
+          FONT_PACKAGE_SHA: ${{ needs.font.outputs.package-sha }}
+        run: |
+          set -euo pipefail
+          test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$FULL_MANIFEST_SHA"
+          node scripts/verify-dist.mjs --full-only
+          test "$FONT_PACKAGE_SHA" = 7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c
+          python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/native-fit-app-font" "$FONT_PACKAGE_SHA"
+          npx playwright install --with-deps chromium
+          command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+          command -v pdftoppm >/dev/null
+      - name: Actual Fo35 original source geometry and worker request
+        id: sourceProof
+        run: node --input-type=module -e "import {verifyActualDisjointFitSource} from './test/native-fit-disjoint-source-fixture.mjs'; console.log(JSON.stringify(await verifyActualDisjointFitSource('fixed-public-fixtures')))"
+      - name: Actual package Preview, independent Save and 144/216dpi Poppler
+        id: physical
+        timeout-minutes: 7
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs --full-only
+          node test/native-fit-disjoint-packaged-browser.mjs fixed-public-fixtures "$LANE"
+      - name: Report first incomplete actual app stage
+        if: always()
+        env:
+          SOURCE: ${{ steps.source.outcome }}
+          FIXTURE: ${{ steps.fixture.outcome }}
+          RUNTIME: ${{ steps.runtime.outcome }}
+          SOURCE_PROOF: ${{ steps.sourceProof.outcome }}
+          PHYSICAL: ${{ steps.physical.outcome }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          printf 'Expected: exact same full package, actual Fo35 current source, authenticated normal Chromium font, %s Preview/Save/reopen and independent 144/216dpi protected pixels. Actual source=%s fixture=%s runtime=%s sourceProof=%s physical=%s. Inspect first incomplete step; no skipped check is a pass. Not a release or whole-corpus acceptance.\n' "$LANE" "$SOURCE" "$FIXTURE" "$RUNTIME" "$SOURCE_PROOF" "$PHYSICAL" >> "$GITHUB_STEP_SUMMARY"
+          test "$SOURCE" = success && test "$FIXTURE" = success && test "$RUNTIME" = success && test "$SOURCE_PROOF" = success && test "$PHYSICAL" = success
