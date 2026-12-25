@@ -270,7 +270,16 @@ try{
  const savedLive=await view.locator('#count').evaluate(e=>JSON.parse(e.dataset.liveReaderCoverage));
  assert.equal(savedLive.edition,live.edition);assert.equal(savedLive.total,live.total);assert.equal(savedLive.semanticAccepted,false);assert.equal(savedLive.visualAccepted,false);
  const layout=await view.locator('#layout-summary').textContent(),coverage=await view.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage??'null'));
- const [reportDownload]=await Promise.all([page.waitForEvent('download',{timeout:30000}),view.locator('#layout-report').click({timeout:15000})]);
+ // The real report is intentionally under the ordinary collapsed
+ // download disclosure. Open it through the visible user control first.
+ stage='actual-layout-report';
+ const reportDisclosure=view.locator('#result-more');
+ if(!await reportDisclosure.evaluate(e=>e.open===true))await reportDisclosure.locator('summary').click({timeout:15000});
+ assert.equal(await reportDisclosure.evaluate(e=>e.open===true),true);
+ const reportButton=view.locator('#layout-report');
+ assert.equal(await reportButton.isVisible(),true,'actual layout report must be available after disclosure');
+ assert.equal(await reportButton.isEnabled(),true);
+ const [reportDownload]=await Promise.all([page.waitForEvent('download',{timeout:30000}),reportButton.click({timeout:15000})]);
  let layoutReport;
  try{layoutReport=JSON.parse(await readFile(await reportDownload.path(),'utf8'));}finally{await reportDownload.delete();}
  assert.ok(Array.isArray(layoutReport));
