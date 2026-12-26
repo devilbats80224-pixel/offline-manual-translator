@@ -29,17 +29,18 @@ test('independently reviewed native complete groups add exact whole readings, ne
  assert.equal(reviewedComplete.reviewReceiptSHA,'6a15710ea91ff9578b8476b571c6e620eeb160be2a2c379342e070da6e24066a');
  assert.equal(reviewedComplete.additionalReviewReceiptSHA,'e91e108ac7c322f84df970e20501ffd1fe15bff6764c8f3b7df208fecd92d775');
  assert.equal(reviewedComplete.ownerProofVersion,2);assert.equal(reviewedComplete.remainingReviewReceiptSHA,'81d807ef8f67b7ddb0bfb474bbb9361dbdc1d6191546ee5edd4d347c1c5b739b');
- assert.equal(reviewedComplete.pages.length,26);let groups=0,members=0,coexisting=0;
+ assert.equal(reviewedComplete.supersessionReviewReceiptSHA,'90ee8f8d0651826a8a846b7fb85b093551c4e56812a5e0c531fc6ea608b12151');
+ assert.equal(reviewedComplete.pages.length,28);let groups=0,members=0,coexisting=0;
  for(const page of reviewedComplete.pages){
   assert.ok(Object.isFrozen(page));assert.ok([page.edition,page.rawSHA,page.nativeSHA,page.fontPartitionSHA].every(valid));const old=catalog.find(g=>g.edition===page.edition&&g.page===page.page);
   if(old){coexisting++;assert.equal(old.rawSHA,page.rawSHA);assert.equal(old.nativeSHA,page.nativeSHA);}
   const seen=new Set(old?.affected.map(r=>r.index)??[]);
-  for(const g of page.groups){assert.deepEqual(Object.keys(g).sort(),g.nextBoundary?['nextBoundary','nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:['nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']);assert.ok([g.sourceSHA,g.targetSHA,g.previousSHA].every(valid));if(g.nextBoundary){assert.equal(g.nextSHA,null);assert.equal(g.nextBoundary.page,page.page+1);assert.ok([g.nextBoundary.nativeSHA,g.nextBoundary.firstSourceSHA,g.nextBoundary.firstOwnerSHA].every(valid));}else assert.ok(valid(g.nextSHA));assert.equal(hash(g.target),g.targetSHA);
-   for(const r of g.rows){assert.deepEqual(Object.keys(r).sort(),['index','ownerSHA','sourceSHA']);assert.ok(valid(r.sourceSHA)&&valid(r.ownerSHA));assert.ok(!seen.has(r.index));seen.add(r.index);members++;}
+  for(const g of page.groups){assert.deepEqual(Object.keys(g).sort(),g.nextBoundary?['nextBoundary','nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.supersedes?['nextSHA','previousSHA','rows','sourceSHA','supersedes','target','targetSHA']:['nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']);assert.ok([g.sourceSHA,g.targetSHA,g.previousSHA].every(valid));if(g.nextBoundary){assert.equal(g.nextSHA,null);assert.equal(g.nextBoundary.page,page.page+1);assert.ok([g.nextBoundary.nativeSHA,g.nextBoundary.firstSourceSHA,g.nextBoundary.firstOwnerSHA].every(valid));}else assert.ok(valid(g.nextSHA));assert.equal(hash(g.target),g.targetSHA);
+   for(const r of g.rows){assert.deepEqual(Object.keys(r).sort(),['index','ownerSHA','sourceSHA']);assert.ok(valid(r.sourceSHA)&&valid(r.ownerSHA));if(seen.has(r.index)){assert.equal(g.supersedes?.index,r.index);const prior=old.members.find(x=>x.index===r.index);assert.equal(g.supersedes.sourceSHA,prior.sourceSHA);assert.equal(g.supersedes.targetSHA,prior.targetSHA);assert.ok(g.target.includes(prior.target));}else seen.add(r.index);members++;}
    groups++;
   }
  }
- assert.equal(groups,29);assert.equal(members,55);assert.equal(coexisting,5);
+ assert.equal(groups,31);assert.equal(members,61);assert.equal(coexisting,7);
 });
 test('actual app reading-only adapter keeps canonical rows, vetoes stale companion and correction, no stored authority',async()=>{
  const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs');

@@ -1206,7 +1206,7 @@ async function reconstructedBodySection(j,body){
   const current=()=>{
    const now=coverageRevision(j),live=doc.publicReconstructedBodyReadingAt(page);
    return j.doc===doc&&j.sections.includes(body)&&doc.sections[page-1]===sourcePage&&body.lines===bodyLines&&body.result===bodyTargets&&
-    JSON.stringify([bodyLines,bodyTargets])===pairs&&Array.isArray(now)&&revision.length===now.length&&revision.every((v,i)=>v===now[i])&&live?.readings===proof.readings;
+    JSON.stringify([bodyLines,bodyTargets])===pairs&&Array.isArray(now)&&revision.length===now.length&&revision.every((v,i)=>v===now[i])&&live?.readings===proof.readings&&live?.supersededReadings===proof.supersededReadings;
   };
   const blocked=source=>Boolean(sourceConflictFor(source,j.docConsumables,termMap))||findScopedCorrection(corrections,scope,source)!==null||findScopedCorrection(corrections,exactScope,source)!==null;
   if(proof.affectedRows.some(r=>!sourcePage.units[r.index]||blocked(sourcePage.units[r.index].text))||proof.readings.some(r=>blocked(r.source)))return null;
@@ -1215,7 +1215,7 @@ async function reconstructedBodySection(j,body){
   const skipped=primary.filter(committed);
   const lines=[],result=[];
   for(const [member,r] of proof.readings.entries()){
-   if(skipped.some(g=>g.member===member))continue;
+   if(skipped.some(g=>g.member===member)||proof.supersededReadings?.includes(r))continue;
    let target=r.target;
    if(target===null){
     if(!Number.isSafeInteger(r.index)||bodyLines[r.index]!==r.source||typeof bodyTargets[r.index]!=='string')return null;

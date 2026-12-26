@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
+import {compileSourceExtraction} from './source-extraction-closure.mjs';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups} from '../src/public-reconstructed-body-reading.mjs';
 import {nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
@@ -15,7 +16,7 @@ const H=s=>createHash('sha256').update(s).digest('hex');
 const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const pin=reviewed.pages.find(p=>p.edition===args.edition&&p.page===args.section.p);
- if(!pin)return {groups:0,members:0,negatives:0};
+ if(!pin)return {groups:0,members:0,newAffected:0,negatives:0};
  const s=args.section,newRows=proof.readings.filter(r=>r.reviewedCompleteNativeGroup);
  assert.deepEqual(newRows.map(r=>r.targetSHA),pin.groups.map(r=>r.targetSHA));
  assert.equal(readPublicReconstructedPrimaryGroups(proof,{edition:args.edition,section:s,sections:doc.sections}),null);
@@ -34,6 +35,22 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const run=new Function(...Object.keys(bindings),app.slice(start,end)+'return reconstructedBodySection;')(...Object.values(bindings));
  const card=await run(job,body);assert.ok(card?.current());assert.equal(JSON.stringify(body),before);assert.ok(pin.groups.every(g=>card.section.result.map(H).includes(g.targetSHA)));
  let negatives=0;
+ const supersession=pin.groups.find(g=>g.supersedes);
+ if(supersession){
+  const old=supersession.supersedes,prior=proof.readings.find(r=>r.index===old.index&&r.sourceSHA===old.sourceSHA&&r.targetSHA===old.targetSHA);
+  assert.ok(prior);assert.equal(proof.supersededReadings?.length,1);assert.equal(proof.supersededReadings[0],prior);
+  assert.ok(!card.section.result.map(H).includes(old.targetSHA));assert.ok(supersession.target.includes(prior.target));
+  // Mutate only the independent reviewed registry, never a real original.
+  // No supersession marker or a wrong old source/target must leave the
+  // original source-only reading independently available and unsuppressed.
+  const sourceURL=new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),moduleSource=await readFile(sourceURL,'utf8');
+  const compile=await compileSourceExtraction({sourceURL,source:moduleSource,body:moduleSource.replace(/^import .*;$/gmu,'').replace(/export /gu,''),mockImports:['reviewedComplete'],suffix:'return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading};'});
+  for(const mutate of [g=>delete g.supersedes,g=>g.supersedes.sourceSHA='0'.repeat(64),g=>g.supersedes.targetSHA='0'.repeat(64),g=>g.supersedes.index=-1,g=>{g.target='其他譯文';g.targetSHA=H(g.target);},g=>{g.target+=prior.target;g.targetSHA=H(g.target);}]) {
+   const all=structuredClone(reviewed),g=all.pages.find(p=>p.edition===pin.edition&&p.page===pin.page).groups.find(g=>g.supersedes);mutate(g);const api=compile({reviewedComplete:all});
+   const held=api.readPublicReconstructedBodyReading(await api.preparePublicReconstructedBodyReading(args));
+   assert.ok(held?.readings.some(r=>r.targetSHA===old.targetSHA));assert.ok(!held?.readings.some(r=>r.reviewedCompleteNativeGroup));assert.ok(!held?.supersededReadings?.length);negatives++;
+  }
+ }
  const boundary=pin.groups.find(g=>g.nextBoundary)?.nextBoundary;
  if(boundary){
   const next=doc.sections[boundary.page-1];assert.ok(next?.units?.length);const delayed=doc.sections.slice();
@@ -69,8 +86,10 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
   assert.ok(!readPublicReconstructedBodyReading(fontToken)?.readings.some(r=>r.reviewedCompleteNativeGroup));
   const changed=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));assert.ok(!changed?.readings.some(r=>r.reviewedCompleteNativeGroup));
  }finally{for(const item of sameFont)item.fontName=font;}
- assert.ok(!readPublicReconstructedBodyReading(fontToken)?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives+=2;
+ const revoked=readPublicReconstructedBodyReading(fontToken);assert.ok(!revoked?.readings.some(r=>r.reviewedCompleteNativeGroup));
+ if(supersession){assert.ok(revoked?.readings.some(r=>r.targetSHA===supersession.supersedes.targetSHA));assert.ok(!revoked?.supersededReadings?.length);}
+ negatives+=2;
  const reloaded=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));
  assert.deepEqual(reloaded?.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),pin.groups.map(g=>g.targetSHA));
- return {groups:newRows.length,members,negatives};
+ return {groups:newRows.length,members,newAffected:members-(proof.supersededReadings?.length??0),negatives};
 }
