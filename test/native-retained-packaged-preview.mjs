@@ -10,15 +10,18 @@ import {createHash} from 'node:crypto';
 import {dirname,join,resolve} from 'node:path';
 import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
-import {makeRetainedLiteralSyntheticSource} from './native-retained-synthetic-source-fixture.mjs';
+import {makeRetainedLiteralSyntheticSource,makeIndependentRetainedLiteralSyntheticSource} from './native-retained-synthetic-source-fixture.mjs';
 import {readRetainedNativeUltraSolvBom} from '../src/supply-labels.mjs';
 import {retainedNativePreviewDiagnostic} from '../src/native-retained-preview.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-const [root,dist,executablePath,mode]=process.argv.slice(2);
-assert.ok(root&&dist);
+const args=process.argv.slice(2),independentOnly=args[0]==='--independent-only';
+const [root,dist,executablePath,mode]=independentOnly?[null,args[1],args[2],args[0]]:args;
+assert.ok(dist&&(independentOnly||root));
+
 const req=createRequire(import.meta.url),pdfRoot=dirname(dirname(dirname(req.resolve('pdfjs-dist/legacy/build/pdf.mjs'))));
-const original=await readFile(join(root,'fixtures','foamtec-17.pdf'));
-assert.equal(H(original),'da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680');
+// In public synthetic mode there is no root or original-source read.
+const original=independentOnly?null:await readFile(join(root,'fixtures','foamtec-17.pdf'));
+if(!independentOnly)assert.equal(H(original),'da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680');
 const htmlPath=join(dist,'維修手冊_離線翻譯.html'),digest=createHash('sha256');
 for await(const chunk of createReadStream(htmlPath))digest.update(chunk);
 const assetSHA=digest.digest('hex'),manifest=await readFile(join(dist,'SHA256SUMS'),'utf8');
@@ -89,10 +92,10 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.
 let browser,outward=0,failed=false;
 try{
  browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{}),args:['--disable-background-networking']});
- for(const real of mode==='--real-only'?[true]:[true,false]){
+ for(const real of independentOnly?[false]:mode==='--real-only'?[true]:[true,false]){
   let stage='launch',readingDiagnostic=null,hostDiagnostic=null;const context=await browser.newContext({serviceWorkers:'block'});
   try{
-   const input=real?original:await makeRetainedLiteralSyntheticSource(original),sourceSha=H(input);
+   const input=real?original:independentOnly?await makeIndependentRetainedLiteralSyntheticSource():await makeRetainedLiteralSyntheticSource(original),sourceSha=H(input);
    await context.route(/^https?:/u,r=>{if(r.request().method()==='GET'&&r.request().url().startsWith(base+'/'))return r.continue();outward++;return r.abort();});
    await context.routeWebSocket('**/*',async s=>{outward++;await s.close();});
    const page=await context.newPage();stage='upload';await page.goto(base+'/',{waitUntil:'load',timeout:120000});

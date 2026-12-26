@@ -266,3 +266,33 @@ test('native publisher reuses the same exact fixed source manifest before runnin
  job(original);assert.throws(()=>job(original.replace('ref: 6716439664290cd205ae47d219b0c349fd14972f','ref: main')));
  assert.throws(()=>job(original.replace('18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','0'.repeat(64))));
 });
+
+test('required full-package retained native preview uses only independent public synthetic data and existing exact font/package',()=>{
+ const check=workflow=>{
+  const lane=workflow.split(/^  folder-backup:\s*$/mu)[1]?.split(/^  public-publisher-native:\s*$/mu)[0];assert.ok(lane);
+  const steps=lane.split(/^      - name: /mu);
+  const invented=steps.filter(s=>s.startsWith('Actual full-package retained native Preview from independently invented public PDF'));
+  assert.equal(invented.length,1);
+  assert.equal(invented[0].trim(),`Actual full-package retained native Preview from independently invented public PDF
+        id: retained_public_preview
+        timeout-minutes: 4
+        run: set -o pipefail; node test/native-retained-packaged-preview.mjs --independent-only dist 2>&1 | tee retained-public-preview.log`);
+  assert.match(lane,/needs: \[bundle, ubuntu-font\]/u);
+  assert.match(lane,/timeout-minutes: 8/u);
+  assert.match(lane,/name: offline-html\s+path: dist/u);
+  assert.match(lane,/run: node scripts\/verify-dist\.mjs/u);
+  assert.match(lane,/artifact-ids: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-id \}\}\s+digest-mismatch: error/u);
+  assert.match(lane,/FONT_PACKAGE_SHA: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-package-sha \}\}/u);
+  assert.match(lane,/ubuntu-cjk-font-artifact\.py install/u);
+  assert.doesNotMatch(lane,/fixed-public-fixtures|repository:|id-token:/u);
+  assert.ok(lane.indexOf('npx playwright install --with-deps chromium')<lane.indexOf('Verify Traditional Chinese font before independent retained Preview'));
+  assert.ok(lane.indexOf('Verify exact reviewed context in standalone native Save and both SOP receivers')<lane.indexOf('Actual full-package retained native Preview'));
+  assert.ok(lane.indexOf('Verify Traditional Chinese font before independent retained Preview')<lane.indexOf('Actual full-package retained native Preview'));
+  assert.match(workflow,/name: Exact Fo17 native compact worker candidate with verified CJK font\s+if: matrix\.lane == 'native-bom-foam17-ordinary'\s+run: node test\/fo17-compact-native-candidate-fixture\.mjs fixed-public-fixtures/u);
+  assert.match(lane,/RETAINED_PUBLIC_FONT: \$\{\{ steps\.retained_public_font\.outcome \}\}/u);
+  assert.match(lane,/RETAINED_PUBLIC_PREVIEW: \$\{\{ steps\.retained_public_preview\.outcome \}\}/u);
+  assert.match(lane,/grep '\^\{"real":false,"stage":' retained-public-preview\.log/u);
+ };
+ check(original);
+ for(const changed of [original.replace('--independent-only dist','fixed-public-fixtures dist'),original.replace('id: retained_public_preview','id: retained_public_preview\n        continue-on-error: true'),original.replace('id: retained_public_preview','id: retained_public_preview\n        if: false')])assert.throws(()=>check(changed));
+});

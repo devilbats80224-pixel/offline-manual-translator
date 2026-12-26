@@ -728,7 +728,7 @@ jobs:
 
   folder-backup:
     name: Packaged private folder backup and site-clear recovery
-    needs: bundle
+    needs: [bundle, ubuntu-font]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -752,9 +752,28 @@ jobs:
         run: |
           set -o pipefail
           (node test/private-contextual-reviewed-packaged-browser.mjs && node test/sop-contextual-session-packaged-browser.mjs) 2>&1 | tee contextual-pack.log
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/ubuntu-cjk-font
+      - name: Verify Traditional Chinese font before independent retained Preview
+        id: retained_public_font
+        env:
+          FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
+      - name: Actual full-package retained native Preview from independently invented public PDF
+        id: retained_public_preview
+        timeout-minutes: 4
+        run: set -o pipefail; node test/native-retained-packaged-preview.mjs --independent-only dist 2>&1 | tee retained-public-preview.log
       - name: Report the first backup failure
         if: failure()
+        env:
+          RETAINED_PUBLIC_FONT: ${{ steps.retained_public_font.outcome }}
+          RETAINED_PUBLIC_PREVIEW: ${{ steps.retained_public_preview.outcome }}
         run: |
+          printf 'Expected: original-independent invented retained native PDF actual full-package Preview, exact source/target/protected pixels, Save held and zero outward requests; actual signed font step=%s, retained Preview step=%s.\n' "$RETAINED_PUBLIC_FONT" "$RETAINED_PUBLIC_PREVIEW" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f retained-public-preview.log ]]; then grep '^{"real":false,"stage":' retained-public-preview.log >> "$GITHUB_STEP_SUMMARY" || true; fi
           echo 'Expected: local backup write, explicit correct-folder restore after an origin clear, and no silent recovery. See first failed step.' >> "$GITHUB_STEP_SUMMARY"
           if [[ -f folder-backup.log ]]; then tail -35 folder-backup.log >> "$GITHUB_STEP_SUMMARY"; fi
           if [[ -f contextual-pack.log ]]; then tail -35 contextual-pack.log >> "$GITHUB_STEP_SUMMARY"; fi
