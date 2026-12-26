@@ -97,16 +97,22 @@ test('mixed stale plus competing native rejection or cleanup failure always keep
  // Verify this actual boundary encloses both composition AND disposal, and
  // is routed through the previously exercised actual dispatch.
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const start=layout.indexOf('    return settleNativeWhiteProcedureAttempt(async()=>{');
+ const start=layout.indexOf('    const settled=await settleNativeWhiteProcedureAttempt(async()=>{');
  const end=layout.indexOf('    if(pending){',start);
+ assert.ok(start>=0&&end>start,'actual settlement and final lease boundary must be present');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const invoke=new AsyncFunction('settleNativeWhiteProcedureAttempt','direct','directSource','compose','alternate',
-  'pdfjs','pipePDF','documentBuffer','procedureGuards','staleProcedure',layout.slice(start,end).trimEnd().replace(/\n    \}$/u,''));
+  'pdfjs','pipePDF','documentBuffer','procedureGuards','staleProcedure','retainedGenericFinalCurrent',layout.slice(start,end).trimEnd().replace(/\n    \}$/u,''));
  for(const direct of [true,false]){
   let live=true,cleanup=0;
   const compose=async()=>{await Promise.resolve();return rejected;},dispose=async()=>{live=false;cleanup++;};
   const result=await invoke(settleNativeWhiteProcedureAttempt,direct,{withDocument:compose},compose,{destroy:dispose},
-   {getDocument:()=>({promise:Promise.resolve({}),destroy:dispose})},()=>({}),new ArrayBuffer(0),[()=>live],stale);
+   {getDocument:()=>({promise:Promise.resolve({}),destroy:dispose})},()=>({}),new ArrayBuffer(0),[()=>live],stale,null);
   assert.equal(result,stale);assert.equal(cleanup,1);
+  let retainedLive=true,retainedCleanup=0;
+  const good=async()=>ok,discard=async()=>{retainedLive=false;retainedCleanup++;};
+  const retained=await invoke(settleNativeWhiteProcedureAttempt,direct,{withDocument:good},good,{destroy:discard},
+   {getDocument:()=>({promise:Promise.resolve({}),destroy:discard})},()=>({}),new ArrayBuffer(0),[()=>true],stale,()=>retainedLive);
+  assert.equal(retained,stale);assert.equal(retainedCleanup,1);
  }
 });
