@@ -13,6 +13,7 @@ import {chromium} from '@playwright/test';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 import {openAdvanced} from './open-advanced.mjs';
 import {reviewedSingletonWorkerDiagnosticStage,reviewedSingletonPhaseRecipeSHA} from '../src/pdf-native-worker-boundary.mjs';
+import {reviewedSingletonReopenDiagnosticStage} from '../src/native-reviewed-singleton-carrier.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 // Only one exact expected recipe per observed phase. The native client has
 // already matched its actual private port, nonce, edition and wire revision.
@@ -155,7 +156,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     stage='save-report';const [reportFile]=await Promise.all([p.waitForEvent('download',{timeout:30000}),(await openAdvanced(view,'layout-report',{timeout:15000})).click({timeout:15000})]);let report;
     try{report=JSON.parse(await readFile(await reportFile.path(),'utf8'));}finally{await reportFile.delete();}
     const saveStage=report.find(r=>r.kind==='native-reviewed-singleton-boundary'&&r.page===wire.pageNumber),rows=report.filter(r=>r.kind==='native-searchable-reviewed-singleton'&&r.page===wire.pageNumber);
-    if(saveStage?.stage!=='save-reopen-proved'||saveStage.placed!==wire.nativeSingleton.rows.length||rows.length!==wire.nativeSingleton.rows.length||save.length!==1)return {stage:saveStage?.stage??(sourceReadingPresent?(await sourceReading.count()===1?'save-reading-unregistered':'save-reading-revoked'):'save-reading-not-current'),workerStage:reviewedSingletonWorkerDiagnosticStage(saveStage?.workerStage),workerPage:Number.isSafeInteger(saveStage?.workerPage)&&saveStage.workerPage>0&&saveStage.workerPage<=pages?saveStage.workerPage:null,saveVerified:false,workerPhases};
+    if(saveStage?.stage!=='save-reopen-proved'||saveStage.placed!==wire.nativeSingleton.rows.length||rows.length!==wire.nativeSingleton.rows.length||save.length!==1)return {stage:saveStage?.stage??(sourceReadingPresent?(await sourceReading.count()===1?'save-reading-unregistered':'save-reading-revoked'):'save-reading-not-current'),reopenStage:saveStage?.stage==='save-reopen-held'?reviewedSingletonReopenDiagnosticStage(saveStage.reopenStage):null,workerStage:reviewedSingletonWorkerDiagnosticStage(saveStage?.workerStage),workerPage:Number.isSafeInteger(saveStage?.workerPage)&&saveStage.workerPage>0&&saveStage.workerPage<=pages?saveStage.workerPage:null,saveVerified:false,workerPhases};
     // Clear a prior progressive preview through the real disclosure and
     // close control; the following click must build a fresh current frame.
     if(await view.locator('#pdf-compare').isVisible())await (await openAdvanced(view,'pdf-compare-close',{timeout:15000})).click({timeout:15000});

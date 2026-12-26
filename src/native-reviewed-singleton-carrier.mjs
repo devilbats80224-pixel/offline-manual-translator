@@ -184,50 +184,77 @@ export async function reviewedSingletonHostPreviewMatches(host,before,after){
 // page was changed or an append is not structurally proved, this transaction
 // stays held and normal independent output is retained. Generic stamped
 // regions never grant permission to touch any selected source scope.
-export async function verifyReviewedSingletonComposedSave({host,output,stampedScopes,open,createCanvas,signal,current=()=>false}={}){
+// A closed first-refusal report is observation only. It cannot admit an
+// output, disclose PDF object IDs/geometry, or trigger another proof pass.
+const reopenStages=new Set(['source-current','input-bound','candidate-digest','graph-source-current','graph-nonselected-page','graph-selected-page','graph-original-object','graph-page-tree','graph-resource','graph-content-prefix','graph-closure','graph-bound','graph-exception','graph-readback','stamp-geometry','stamp-overlap','reopen-read','reopen-geometry','reopen-native','reopen-frames','pixel-shape','pixel-geometry','pixel-alpha','pixel-protected','pixel-exterior','final-current','exception']);
+export const reviewedSingletonReopenDiagnosticStage=stage=>reopenStages.has(stage)?stage:null;
+export function reviewedSingletonReopenGraphStage(reason,kind){
+ if(reason==='source-current')return 'graph-source-current';
+ if(reason==='selected-page-metadata')return 'graph-selected-page';
+ if(reason==='original-object-changed')return kind==='nonselected-page'?'graph-nonselected-page':'graph-original-object';
+ if(reason==='page-tree-or-trailer')return 'graph-page-tree';
+ if(reason==='content-prefix')return 'graph-content-prefix';
+ if(['resource-dictionary','old-resource-missing','old-resource-changed','foreign-resource','resource-not-fresh'].includes(reason))return 'graph-resource';
+ if(reason==='unreachable-append')return 'graph-closure';
+ if(['input-bound','object-inventory','preservation-bound','append-bound','stream-bound','missing-ref','unknown-object-type','direct-cycle'].includes(reason))return 'graph-bound';
+ return 'graph-exception';
+}
+export async function verifyReviewedSingletonComposedSave({host,output,stampedScopes,open,createCanvas,signal,current=()=>false,onRefusal}={}){
+ const hold=s=>{try{onRefusal?.(reviewedSingletonReopenDiagnosticStage(s));}catch{}return false;};
  try{
   const live=()=>!signal?.aborted&&current()===true&&reviewedSingletonHostCurrent(host);
-  if(!live()||!(output instanceof Uint8Array)||!Array.isArray(stampedScopes)||stampedScopes.length>512||typeof open!=='function'||typeof createCanvas!=='function')return false;
+  if(!live())return hold('source-current');
+  if(!(output instanceof Uint8Array)||!Array.isArray(stampedScopes)||stampedScopes.length>512||typeof open!=='function'||typeof createCanvas!=='function')return hold('input-bound');
   const candidate=host.read(),b=host.binding,page=b.pageNumber,sha=await hash(output);
-  if(!live()||await hash(candidate)!==b.finalSha)return false;
+  if(!live())return hold('source-current');
+  if(await hash(candidate)!==b.finalSha)return hold('candidate-digest');
   if(sha!==b.finalSha){
-   const graph=await proveNativeLogicalRoleCarrierPreservation({clean:candidate,cleanSha:b.finalSha,candidate:output,selectedPage:page,current:live});
-   if(!graph||graph.candidateSHA!==sha||!live())return false;
+   let reason='graph-exception';
+   const graph=await proveNativeLogicalRoleCarrierPreservation({clean:candidate,cleanSha:b.finalSha,candidate:output,selectedPage:page,current:live,onRefusal:(s,kind)=>{reason=reviewedSingletonReopenGraphStage(s,kind);}});
+   if(!graph)return hold(reason);
+   if(graph.candidateSHA!==sha)return hold('graph-readback');
+   if(!live())return hold('source-current');
   }
   const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],overlap=(a,z)=>a[0]<z[2]&&a[2]>z[0]&&a[1]<z[3]&&a[3]>z[1];
   const stamps=stampedScopes.map(q=>q.slice()),protectedScopes=b.scopes;
-  if(!stamps.every(valid)||stamps.some(q=>protectedScopes.some(s=>overlap(q,s))))return false;
+  if(!stamps.every(valid))return hold('stamp-geometry');
+  if(stamps.some(q=>protectedScopes.some(s=>overlap(q,s))))return hold('stamp-overlap');
   const opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
   for(const scale of scales){
    const a=await readReviewedSingletonHostPageAtScale(opener,candidate,page,createCanvas,signal,scale),z=await readReviewedSingletonHostPageAtScale(opener,output,page,createCanvas,signal,scale);
-   if(!live()||!a||!z||a.pages!==z.pages||a.rotation!==0||z.rotation!==0||!same(a.view,z.view)||!same(a.nativeItems,z.nativeItems)||!same(a.rawItems,z.rawItems))return false;
-   const frames=[...a.renders,...z.renders];if(frames.length!==2||!independentNativeParagraphFrames(frames))return false;
-   if(!reviewedSingletonComposedPixels(frames[0],frames[1],protectedScopes,stamps))return false;
+   if(!live())return hold('source-current');
+   if(!a||!z)return hold('reopen-read');
+   if(a.pages!==z.pages||a.rotation!==0||z.rotation!==0||!same(a.view,z.view))return hold('reopen-geometry');
+   if(!same(a.nativeItems,z.nativeItems)||!same(a.rawItems,z.rawItems))return hold('reopen-native');
+   const frames=[...a.renders,...z.renders];if(frames.length!==2||!independentNativeParagraphFrames(frames))return hold('reopen-frames');
+   let reason='pixel-shape';if(!reviewedSingletonComposedPixels(frames[0],frames[1],protectedScopes,stamps,s=>{reason=s;}))return hold(reason);
   }
-  return live()&&same(stamps,stampedScopes)&&await hash(output)===sha&&live();
- }catch{return false;}
+  return live()&&same(stamps,stampedScopes)&&await hash(output)===sha&&live()||hold('final-current');
+ }catch{return hold('exception');}
 }
 
 
 // A separately reusable final-output pixel predicate. The caller must have
 // branded source/candidate, current geometry and committed owner stamps; no
 // supplied synthetic frames alone can admit a PDF.
-export function reviewedSingletonComposedPixels(x,y,protectedScopes,stamps){
+export function reviewedSingletonComposedPixels(x,y,protectedScopes,stamps,onRefusal){
+ const hold=s=>{try{onRefusal?.(s);}catch{}return false;};
  try{
-  if(!independentNativeParagraphFrames([x,y])||!Number.isSafeInteger(x.w)||!Number.isSafeInteger(x.h)||x.w<1||x.h<1||x.w*x.h>13_000_000||x.w!==y.w||x.h!==y.h||x.pixels.length!==x.w*x.h*4||x.pixels.length!==y.pixels.length)return false;
+  if(!independentNativeParagraphFrames([x,y])||!Number.isSafeInteger(x.w)||!Number.isSafeInteger(x.h)||x.w<1||x.h<1||x.w*x.h>13_000_000||x.w!==y.w||x.h!==y.h||x.pixels.length!==x.w*x.h*4||x.pixels.length!==y.pixels.length)return hold('pixel-shape');
   const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
-  if(!Array.isArray(protectedScopes)||!protectedScopes.length||!protectedScopes.every(valid)||!Array.isArray(stamps)||stamps.length>512||!stamps.every(valid))return false;
+  if(!Array.isArray(protectedScopes)||!protectedScopes.length||!protectedScopes.every(valid)||!Array.isArray(stamps)||stamps.length>512||!stamps.every(valid))return hold('pixel-geometry');
   const project=(q,halo=0)=>{const [l,t]=x.point(q[0],q[3]),[r,d]=x.point(q[2],q[1]);return [Math.floor(l)-halo,Math.floor(t)-halo,Math.ceil(r)+halo,Math.ceil(d)+halo];};
   const protectedPixels=protectedScopes.map(q=>project(q,1)),allowed=stamps.map(q=>project(q)),inside=(q,i,j)=>q[0]<=i&&i<q[2]&&q[1]<=j&&j<q[3];
-  if(!protectedPixels.every(valid)||allowed.some(q=>!valid(q)||q[0]<0||q[1]<0||q[2]>x.w||q[3]>x.h))return false;
+  if(!protectedPixels.every(valid)||allowed.some(q=>!valid(q)||q[0]<0||q[1]<0||q[2]>x.w||q[3]>x.h))return hold('pixel-geometry');
   for(let i=0;i<x.pixels.length;i+=4){
-   if(x.pixels[i+3]!==255||y.pixels[i+3]!==255)return false;
+   if(x.pixels[i+3]!==255||y.pixels[i+3]!==255)return hold('pixel-alpha');
    if(x.pixels[i]===y.pixels[i]&&x.pixels[i+1]===y.pixels[i+1]&&x.pixels[i+2]===y.pixels[i+2])continue;
    const cx=i/4%x.w,cy=Math.floor(i/4/x.w);
-   if(protectedPixels.some(q=>inside(q,cx,cy))||!allowed.some(q=>inside(q,cx,cy)))return false;
+   if(protectedPixels.some(q=>inside(q,cx,cy)))return hold('pixel-protected');
+   if(!allowed.some(q=>inside(q,cx,cy)))return hold('pixel-exterior');
   }
   return true;
- }catch{return false;}
+ }catch{return hold('pixel-shape');}
 }
 
 // Whole-document diagnostic: exact private committed per-page singleton/joint

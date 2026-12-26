@@ -65,6 +65,9 @@ test('actual normal UI singleton route is mandatory and uses current read, brand
  assert.match(layout,/beginReviewedSingletonHostDispatch\(input,source,intent.revision,intent.current\)/u);
  assert.match(layout,/reviewedSingletonHostPreviewMatches\(displayPage.reviewedSingleton,before,after\)/u);
  assert.match(layout,/verifyReviewedSingletonComposedSave\(\{host:singletonPage.reviewedSingleton,output,stampedScopes:singletonStamps/u);
+ assert.match(layout,/singletonTrace\.stage==='save-reopen-held'&&reviewedSingletonReopenDiagnosticStage\(singletonTrace\.reopenStage\)/u);
+ assert.match(ui,/reopenStage:saveStage\?\.stage==='save-reopen-held'\?reviewedSingletonReopenDiagnosticStage\(saveStage\.reopenStage\):null/u);
+ assert.match(runner,/reopenStage=reason==='save-reopen-held'\?reviewedSingletonReopenDiagnosticStage\(actual\.reopenStage\):null/u);
  assert.match(ui,/setInputFiles\(\{name:'public-reviewed-singleton.pdf'/u);
  assert.match(ui,/type:'sop:full-open:v1'/u);
  assert.match(ui,/view.locator\('#save'\).click/u);assert.match(ui,/view.locator\('#pdf-compare-open'\).click/u);
@@ -180,4 +183,37 @@ test('actual Save diagnosis projects only closed bounded stage and pointer/downl
  assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:'replaced',trustedClicks:1,stage:'download-issued'}),'save-pointer-complete-control-replaced');
  assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:2,stage:'download-issued'}),'save-pointer-complete-duplicate-trusted-click');
 
+});
+
+test('composed Save first refusal distinguishes actual nonselected page graph from input and pixel failure without new rendering',async()=>{
+ const {PDFDocument,PDFName}=await import('pdf-lib'),{readFile}=await import('node:fs/promises'),{proveNativeLogicalRoleCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs');
+ const {reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenGraphStage}=await import('../src/native-reviewed-singleton-carrier.mjs');
+ const N=PDFName.of,d=await PDFDocument.create({updateMetadata:false});for(let i=0;i<2;i++){const p=d.addPage([40,30]);p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));p.node.set(N('Resources'),d.context.obj({Font:{}}));}
+ const candidate=await d.save({useObjectStreams:false}),sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join(''),finalSha=await sha(candidate);
+ const load=()=>PDFDocument.load(candidate.slice(),{updateMetadata:false,throwOnInvalidObject:true});
+ const src=await readFile(new URL('../src/native-reviewed-singleton-carrier.mjs',import.meta.url),'utf8'),body=src.slice(src.indexOf('export async function verifyReviewedSingletonComposedSave('),src.indexOf('// A separately reusable final-output pixel predicate.')).replace('export async function','async function');
+ let opens=0;const stages=[],onRefusal=s=>stages.push(s),fake=Object.freeze({binding:{pageNumber:1,finalSha,scopes:[[4,4,10,10]]},read:()=>candidate.slice()});
+ // Extract only the actual already-branded boundary with a controlled host
+ // predicate. Every graph refusal below uses real PDF bytes and the actual
+ // preservation function; no physical host receipt/acceptance is minted.
+ const run=new Function('reviewedSingletonHostCurrent','hash','same','proveNativeLogicalRoleCarrierPreservation','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenGraphStage',body+'return verifyReviewedSingletonComposedSave;')(()=>true,sha,(a,b)=>JSON.stringify(a)===JSON.stringify(b),proveNativeLogicalRoleCarrierPreservation,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenGraphStage);
+ const args={host:fake,current:()=>true,open(){opens++;},createCanvas(){opens++;},stampedScopes:[],onRefusal};
+ const foreign=await load();foreign.getPage(1).setCropBox(1,1,20,20);
+ assert.equal(await run({...args,output:await foreign.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-nonselected-page']);assert.equal(opens,0);
+ const selected=await load();selected.getPage(0).node.set(N('Annots'),selected.context.obj([]));
+ assert.equal(await run({...args,output:await selected.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-selected-page']);assert.equal(opens,0);
+ const oldObject=await load(),oldRef=oldObject.getPage(0).node.get(N('Contents')).get(0);oldObject.context.assign(oldRef,oldObject.context.flateStream('q q Q Q'));
+ assert.equal(await run({...args,output:await oldObject.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-original-object']);assert.equal(opens,0);
+ const resource=await load(),rp=resource.getPage(0);rp.node.get(N('Contents')).push(resource.context.register(resource.context.flateStream('q Q')));rp.node.set(N('Resources'),resource.context.obj({}));
+ assert.equal(await run({...args,output:await resource.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-resource']);assert.equal(opens,0);
+ assert.equal(await run({...args,output:candidate,stampedScopes:[[9,9,11,11]]}),false);assert.deepEqual(stages.splice(0),['stamp-overlap']);assert.equal(opens,0);
+ assert.equal(await run({...args,output:candidate,stampedScopes:[[9,9,8,11]]}),false);assert.deepEqual(stages.splice(0),['stamp-geometry']);assert.equal(opens,0);
+ assert.equal(await verifyReviewedSingletonComposedSave({...args,host:{},output:candidate}),false);assert.deepEqual(stages.splice(0),['source-current']);assert.equal(opens,0);
+ const frame=()=>({w:20,h:20,pixels:new Uint8ClampedArray(20*20*4).fill(255),point:(x,y)=>[x,20-y]}),a=frame(),b=frame();b.pixels[(10*20+4)*4]=0;
+ assert.equal(reviewedSingletonComposedPixels(a,b,[[4,4,10,10]],[],onRefusal),false);assert.deepEqual(stages.splice(0),['pixel-protected']);
+ const exterior=frame();exterior.pixels[0]=0;assert.equal(reviewedSingletonComposedPixels(a,exterior,[[4,4,10,10]],[],onRefusal),false);assert.deepEqual(stages.splice(0),['pixel-exterior']);
+ const alpha=frame();alpha.pixels[3]=0;assert.equal(reviewedSingletonComposedPixels(a,alpha,[[4,4,10,10]],[],onRefusal),false);assert.deepEqual(stages.splice(0),['pixel-alpha']);
+ assert.equal(reviewedSingletonComposedPixels(a,frame(),[[4,4,10,10]],[],onRefusal),true);assert.deepEqual(stages,[]);
+ assert.equal(reviewedSingletonComposedPixels(a,b,[[4,4,10,10]],[],()=>{throw Error('observer');}),false);
+ for(const x of [null,'raw sensitive value',{},'graph-nonselected-page-1'])assert.equal(reviewedSingletonReopenDiagnosticStage(x),null);
 });

@@ -102,7 +102,7 @@ export async function proveNativeOriginalResourcePreservation({source,sourceSha,
 // Font/ExtGState/XObject entries. Rendering and carrier transcript are
 // mandatory independent checks; this function alone grants no authority.
 export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,candidate,selectedPage,current=()=>false,onRefusal}={}){
- const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};
+ const hold=(reason,kind)=>{try{if(kind===undefined)onRefusal?.(reason);else onRefusal?.(reason,kind);}catch{}return null;};
  try{
   if(!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||clean.length>limit||candidate.length<1||candidate.length>clean.length+8*contentBytes||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return hold('input-bound');
   const a=clean.slice(),b=candidate.slice();let valid=true;
@@ -114,7 +114,7 @@ export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,
   if(!old||!now)return hold('object-inventory');
   if(!same(old.pageRefs,now.pageRefs)||old.selectedRef!==now.selectedRef||old.trailerSHA!==now.trailerSHA)return hold('page-tree-or-trailer');
   if(!(old.resources instanceof PDFDict)||!(now.resources instanceof PDFDict))return hold('resource-dictionary');
-  for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return hold(ref===old.selectedRef?'selected-page-metadata':'original-object-changed');
+  for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return hold(ref===old.selectedRef?'selected-page-metadata':'original-object-changed',ref===old.selectedRef?'selected-page':old.pageRefs.includes(ref)?'nonselected-page':'original-object');
   const existing=old.contents.refs,refs=now.contents.refs,offset=refs.findIndex(r=>r===existing[0]);
   if(offset<0||offset>1||!same(refs.slice(offset,offset+existing.length),existing)||refs.length<=existing.length||refs.filter(r=>!existing.includes(r)).some(r=>old.signatures.has(r)))return hold('content-prefix');
   const fresh=new Set([...now.signatures.keys()].filter(k=>!old.signatures.has(k))),reachable=new Set();
