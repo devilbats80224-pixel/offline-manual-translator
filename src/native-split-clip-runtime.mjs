@@ -295,3 +295,119 @@ export function readSplitClipLogicalDraft(token,doc,page,unit){
  const proof=readSplitClipNativeInput(token,doc,page,unit),r=logicalDrafts.get(token);
  return proof&&r?.target&&r.live()&&r.target.sourceSHA===proof.sourceSHA?r.target:null;
 }
+
+// A corrected logical fragment may acquire only a *whole adjacent reading*
+// capability from ordered original native owners and exact current glyph
+// tokens. This is not an ordinary row target, TM key or physical paint plan.
+const adjacentLogicalReadings=new WeakMap();
+// Never invoke methods, accessors or iterators supplied by the caller.
+function adjacentClaimsSnapshot(claims){
+ if(!Array.isArray(claims)||Object.getPrototypeOf(claims)!==Array.prototype)return null;
+ const length=Object.getOwnPropertyDescriptor(claims,'length')?.value;
+ if(!Number.isSafeInteger(length)||length<1||length>32||Reflect.ownKeys(claims).length!==length+1)return null;
+ const refs=[];
+ for(let i=0;i<length;i++){
+  const d=Object.getOwnPropertyDescriptor(claims,String(i));
+  if(!d||!Object.hasOwn(d,'value'))return null;
+  refs.push(d.value);
+ }
+ return refs;
+}
+const adjacentClaimsCurrent=(claims,refs)=>{
+ const now=adjacentClaimsSnapshot(claims);
+ return !!now&&now.length===refs.length&&refs.every((r,i)=>r===now[i]);
+};
+const overlapLogical=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+const logicalBoxOK=(b,v,selected=true)=>b&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.w>0&&b.h>0&&b.x>=0&&b.y>=0&&b.x+b.w<=v.width&&b.y+b.h<=v.height&&(!selected||b.noOverlay===false);
+const logicalLeading=(a,b)=>Math.abs(a.x-b.x)<=Math.min(3,Math.min(a.h,b.h)*.3)&&Math.abs(a.h-b.h)<=Math.min(2,Math.min(a.h,b.h)*.2)&&a.y-b.y>=Math.max(a.h,b.h)&&a.y-b.y<=Math.max(a.h,b.h)*1.65;
+const logicalFont=(b,end)=>{const rs=b.styleRuns;return Array.isArray(rs)&&rs.length?rs[end?rs.length-1:0]?.fontName:null;};
+function logicalAdjacentProjection(doc,page,first,claims){
+ try{
+  if(!nativeAssociationGraphOwn(doc)||!Number.isSafeInteger(page)||!Number.isSafeInteger(first)||first<0||!Array.isArray(claims)||claims.length>32)return null;
+  const s=doc.sections[page-1],v=s?.view,units=s?.units;if(s?.p!==page||v?.rotation!==0||!Array.isArray(units)||first+1>=units.length||v.viewBox?.[0]!==0||v.viewBox?.[1]!==0)return null;
+  const owners=nativeItemOwnershipForPage(s),a=units[first],b=units[first+1],members=[a,b],indices=[],logical=[],bindings=[];
+  const map=new Map();
+  for(const token of claims){const r=draftInputs.get(token);if(!r||r.doc!==doc||r.page!==page||map.has(r.row.unit)||!readSplitClipNativeInput(token,doc,page,r.row.unit))return null;map.set(r.row.unit,token);}
+  let corrected=0;
+  for(const [k,u] of members.entries()){
+   const owner=owners?.rows[first+k];
+   if(!owner||owner.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(u.orig)||u.orig!==u.text||!Array.isArray(u.boxes)||!u.boxes.length||u.boxes.length>8||u.boxes.some(x=>!logicalBoxOK(x,v)))return null;
+   if(owner.indices.some(n=>indices.length&&n<=indices.at(-1)))return null;
+   indices.push(...owner.indices);
+   let text=u.orig;
+   if(text.includes('\ufffd')){
+    const token=map.get(u),proof=readSplitClipNativeInput(token,doc,page,u);
+    if(!proof||proof.kind!=='damaged-ligature'||proof.originalSourceSHA!==owner.sourceSHA||proof.rawIndices.some(n=>!owner.indices.includes(n))||proof.source.includes('\ufffd')||proof.sourceSHA!==boundedSourceSHA256(proof.source))return null;
+    text=proof.source;corrected++;
+   }
+   logical.push(text);bindings.push([owner.sourceSHA,owner.geometrySHA,owner.indices,owner.lineItemSHAs,boundedSourceSHA256(text)]);
+  }
+  if(!corrected||/[.!?;:]$/u.test(logical[0].trim())||!(/^[a-z][a-zA-Z]/u.test(logical[1].trim())))return null;
+  const lines=members.flatMap(u=>u.boxes),firstBox=lines[0],left=a.boxes.at(-1),right=b.boxes[0];
+  if(!logicalFont(left,true)||logicalFont(left,true)!==logicalFont(right,false)||lines.some((q,i)=>Math.abs(q.x-firstBox.x)>Math.min(3,Math.min(q.h,firstBox.h)*.3)||i>0&&!logicalLeading(lines[i-1],q)))return null;
+  // Refuse any competing original owner crossing the same physical region,
+  // even if it was not itself independently owned.
+  if(units.some((u,i)=>i!==first&&i!==first+1&&(!Array.isArray(u.boxes)||u.boxes.some(q=>!logicalBoxOK(q,v,false)||lines.some(x=>overlapLogical(x,q))))))return null;
+  // A preceding source member may not silently become an omitted prefix.
+  const before=units[first-1];
+  if(before&&logicalLeading(before.boxes.at(-1),a.boxes[0])&&!/[.!?]$/u.test(before.orig.trim()))return null;
+  const source=logical.join(' '),parts=completeParagraphParts(source);
+  if(parts?.length!==1||parts[0]!==source)return null;
+  return {source,sourceSHA:boundedSourceSHA256(source),members:Object.freeze(members.map((u,i)=>Object.freeze({page,ordinal:first+i,sourceSHA:bindings[i][0],logicalSourceSHA:bindings[i][4],geometrySHA:bindings[i][1]}))),binding:JSON.stringify(bindings)};
+ }catch{return null;}
+}
+export function prepareAdjacentLogicalReading({doc,page,first,claims,current=()=>false}={}){
+ try{
+  const refs=adjacentClaimsSnapshot(claims);
+  if(!refs||typeof current!=='function'||current()!==true||!adjacentClaimsCurrent(claims,refs))return null;
+  const section=doc.sections[page-1],whole=captureDocumentSourceContext(doc),context=captureImageCoverageContext(doc,page,[],whole),projection=logicalAdjacentProjection(doc,page,first,refs);
+  if(!context||!projection||!adjacentClaimsCurrent(claims,refs))return null;
+  const token=Object.freeze({source:projection.source,sourceSHA:projection.sourceSHA,members:projection.members,sourceOnly:true,paintAuthority:false,automaticStore:false,oldMemoryEligible:false});
+  const state={doc,page,first,section,claims,refs,projection,context,current,valid:true};adjacentLogicalReadings.set(token,state);
+  return readAdjacentLogicalReading(token,doc)?token:null;
+ }catch{return null;}
+}
+export function readAdjacentLogicalReading(token,doc){
+ const r=adjacentLogicalReadings.get(token);if(!r||!r.valid||r.doc!==doc)return null;
+ try{
+  const live=()=>adjacentClaimsCurrent(r.claims,r.refs)&&r.current()===true&&adjacentClaimsCurrent(r.claims,r.refs)&&doc.sections[r.page-1]===r.section&&pageSourceContextCurrent(r.context,doc,r.page,[]);
+  if(!live())return (r.valid=false,null);
+  const p=logicalAdjacentProjection(doc,r.page,r.first,r.refs);
+  if(!p||p.binding!==r.projection.binding||p.source!==token.source||!live())return (r.valid=false,null);
+  return token;
+ }catch{r.valid=false;return null;}
+}
+
+// No target is ever assigned to a physical member. Share the one bounded
+// complete-source review request and keep its result on the group token.
+const adjacentLogicalDrafts=new WeakMap();
+export async function translateAdjacentLogicalReading(token,doc,{terms,context,translate,current=()=>false}={}){
+ try{
+  if(!readAdjacentLogicalReading(token,doc)||!(terms instanceof Map)||typeof translate!=='function'||!current())return null;
+  const prior=adjacentLogicalDrafts.get(token);
+  if(prior)return prior.terms===terms&&prior.context===context&&prior.live()?prior.promise:null;
+  const r=adjacentLogicalReadings.get(token),lines=r.section.units.map(u=>u.text),termStamp=JSON.stringify([...terms]),contextStamp=()=>JSON.stringify([context.nativePageLines,context.nativeAdjacentPageLines,context.nativeDocumentLines,context.maintenanceContext,context.documentMaintenanceContext,context.chamberScope,context.cassetteFeedContext,context.documentScope,context.documentDigest,context.sourcePage]),stamp=contextStamp();
+  if(!same(context.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==r.page)return null;
+  const source=token.source,logicalLines=lines.slice();logicalLines.splice(r.first,2,source);
+  const logicalDocumentLines=Array.isArray(context.nativeDocumentLines)?context.nativeDocumentLines.slice():null;
+  if(logicalDocumentLines&&r.page<=2){
+   const at=(r.page===2?doc.sections[0].units.length:0)+r.first;
+   if(!same(logicalDocumentLines.slice(at,at+2),lines.slice(r.first,r.first+2)))return null;
+   logicalDocumentLines.splice(at,2,source);
+  }
+  const options={maintenanceContext:context.maintenanceContext,documentMaintenanceContext:context.documentMaintenanceContext,documentScope:context.documentScope,chamberScope:context.chamberScope,cassetteFeedContext:context.cassetteFeedContext,documentDigest:doc.fileDigest,sourcePage:r.page,sourceOrdinal:r.first,nativePageLines:Object.freeze(logicalLines),nativeDocumentLines:logicalDocumentLines?Object.freeze(logicalDocumentLines):null,nativeAdjacentPageLines:context.nativeAdjacentPageLines,allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
+  let valid=true,calls=0;const live=()=>{try{return valid=valid&&current()===true&&!!readAdjacentLogicalReading(token,doc)&&JSON.stringify([...terms])===termStamp&&contextStamp()===stamp;}catch{return valid=false;}};
+  const record={terms,context,live,promise:null,target:null};adjacentLogicalDrafts.set(token,record);
+  record.promise=(async()=>{try{
+   if(!live())return null;
+   const answer=await renderText(source,terms,async(text,reason)=>{if(!live()||calls++!==0)throw Error('group reading held');const x=await translate(text,reason,options);if(!live())throw Error('group reading changed');return x;},options);
+   if(!live()||!answer||answer.issue||answer.untranslated||!screenClosedSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true})||guardDomainSenseDraft(source,answer).issue||screenReading(source,answer.text,{maintenance:context.maintenanceContext===true,nativePageLines:logicalLines}).state!=='reading-screen-clear')return null;
+   const targetSHA=boundedSourceSHA256(answer.text);if(!targetSHA||!live())return null;
+   return record.target=Object.freeze({text:answer.text,targetSHA,sourceSHA:token.sourceSHA,sourceOnly:true,semanticAccepted:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false});
+  }catch{return null;}})();
+  return record.promise;
+ }catch{return null;}
+}
+export function readAdjacentLogicalDraft(token,doc){
+ const r=adjacentLogicalDrafts.get(token);return readAdjacentLogicalReading(token,doc)&&r?.live()&&r.target?r.target:null;
+}

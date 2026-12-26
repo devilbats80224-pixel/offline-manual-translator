@@ -20,7 +20,7 @@ import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextual
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
-import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipPrintedManufacturer} from './native-split-clip-runtime.mjs';
+import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipPrintedManufacturer,prepareAdjacentLogicalReading,readAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from './native-split-clip-runtime.mjs';
 import {resolveReviewedLogicalSource} from './logical-contextual-source.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
 import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
@@ -1398,6 +1398,17 @@ function card(s,j=null){
     const title=document.createElement('h4');title.textContent='獨立來源閱讀草稿（語意及原位未驗收）';
     const target=document.createElement('pre');target.dataset.nativeLogicalTranslation='true';target.textContent=splitClip.targets.map(t=>t??'中文草稿待核對').join('\n');
     const source=document.createElement('pre');source.dataset.nativeLogicalSource='true';source.textContent=splitClip.source.join('\n');extra.append(title,target,source);el.append(extra);
+  }
+  if(j){
+   const groups=[...new Set((nativeSplitClipReadings.get(s)??[]).map(r=>r.logicalOwner?.group).filter(Boolean))];
+   for(const group of groups){
+    if(!j.sections.includes(s)||!group.members.every(m=>{const u=j.doc.sections[m.page-1]?.units[m.ordinal];return u&&s.lines[m.ordinal]===u.orig&&s.result[m.ordinal]===u.orig&&s.unresolved?.[m.ordinal]===true&&(nativeSplitClipReadings.get(s)??[]).some(r=>r.ordinal===m.ordinal&&r.logicalOwner?.group===group&&r.logicalOwner.current());}))continue;
+    const reading=readAdjacentLogicalDraft(group,j.doc);if(!reading)continue;
+    const extra=document.createElement('aside');extra.dataset.nativeAdjacentLogicalReading='true';
+    const title=document.createElement('h4');title.textContent='完整來源閱讀草稿（語意及原位未驗收）';
+    const target=document.createElement('pre');target.textContent=reading.text;
+    const source=document.createElement('pre');source.textContent=group.source;extra.append(title,target,source);el.append(extra);
+   }
   }
   const paragraph=j&&nativeParagraphSection(j,s);
   if(paragraph?.current()){
@@ -2896,6 +2907,20 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         }
         const splitClipOwners=splitClipByUnit.size?await prepareLogicalOwnerPage(j,{doc:coverageDoc,section:s,byUnit:splitClipByUnit,terms,
          context:renderContext,revision:automaticRevision,readRevision:()=>coverageRevision(j),current:splitClipCurrent,scope,exactScope,signal}):new Map();
+        // Pair only exact damaged members with no active owner/correction or
+        // source conflict. One whole group target; old physical rows unchanged.
+        const logicalGroupSourceBlocked=source=>Boolean(sourceConflictFor(source,catalog,terms))||
+         reviewedMemoryOverridePresent(correctionSnapshot,scope,exactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source);
+        const logicalGroupBlocked=u=>splitClipOwners.has(u)||batchOverridden(u)||(()=>{const t=splitClipByUnit.get(u),r=t&&readSplitClipNativeInput(t,coverageDoc,s.p,u);return !r||r.kind!=='damaged-ligature'||logicalGroupSourceBlocked(r.source);})();
+        const logicalGroupClaims=[...splitClipByUnit.values()];
+        for(let first=0;first+1<s.units.length;first++){
+         const members=s.units.slice(first,first+2);if(members.some(logicalGroupBlocked))continue;
+         let groupSource=null;const groupCurrent=()=>splitClipCurrent()&&(!groupSource||!logicalGroupSourceBlocked(groupSource))&&members.every(u=>!batchOverridden(u)&&(()=>{const r=readSplitClipNativeInput(splitClipByUnit.get(u),coverageDoc,s.p,u);return !!r&&!logicalGroupSourceBlocked(r.source);})());
+         const group=prepareAdjacentLogicalReading({doc:coverageDoc,page:s.p,first,claims:logicalGroupClaims,current:groupCurrent});
+         if(!group)continue;groupSource=group.source;if(!groupCurrent())continue;
+         const owner=Object.freeze({group,reviewed:null,current:()=>groupCurrent()&&!!readAdjacentLogicalReading(group,coverageDoc)});
+         for(const u of members)splitClipOwners.set(u,owner);
+        }
         const paragraphGroups=!syntheticPublic&&!__LITE__&&alternatePageContext?nativeSemanticGroupsForPage(coverageDoc,index).filter(g=>g.role==='native-continued-paragraph'&&completeParagraphParts(g.source)):[],paragraphByUnit=new Map(),paragraphPromises=new Map();
         const paragraphMemory=paragraphGroups.length?automaticMemory:null,paragraphMemoryStamp=paragraphMemory?serializeAutomaticMemory(paragraphMemory):null;
         const paragraphBlocked=u=>splitClipUnits.has(u)||batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||renderUnscopedRobotAxisHomeDraft(u.text,renderContext)||publicTechnicalPhraseReading(publicTechnical,u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
@@ -2966,6 +2991,11 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             const permitted=reading&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null;
             const logicalOwner=permitted?splitClipOwners.get(u):null;
             if(logicalOwner&&!logicalOwner.current())throw Error('原始字形來源或用語已變更。');
+            if(permitted&&logicalOwner?.group){
+             await translateAdjacentLogicalReading(logicalOwner.group,coverageDoc,{terms,context:renderContext,current:logicalOwner.current,
+              translate:(text,reason,logicalContext)=>translateDraft(text,lane,requestMeta('body',logicalContext,logicalOwner.group,reason))});
+             if(!logicalOwner.current())throw Error('原始字形來源或用語已變更。');
+            }
             if(permitted&&!logicalOwner){
              await translateSplitClipLogicalInput(token,coverageDoc,s.p,u,{terms,context:renderContext,current:()=>splitClipCurrent()&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null,
                translate:(text,reason,logicalContext)=>translateDraft(text,lane,requestMeta('body',logicalContext,token,reason))});
