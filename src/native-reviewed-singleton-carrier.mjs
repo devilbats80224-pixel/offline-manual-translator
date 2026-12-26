@@ -4,7 +4,7 @@
 import {reviewedSingletonCarrierInputCurrent,reviewedSingletonJointCarrierInputCurrent,reviewedSingletonCarrierSource,prepareReviewedSingletonCarrierWire,proveReviewedSingletonRenderScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
 import {planReviewedRoleTargetFlow,proveNativeLogicalRoleCarrierSequence} from './native-logical-role-physical-candidate.mjs';
 import {paintAppendOnlyNativeLogicalRoleCandidate,appendDisplayScopedPageCarriers} from './pdf-native-chinese-carrier.mjs';
-import {proveNativeLogicalRoleCarrierPreservation} from './native-original-resource-preservation.mjs';
+import {proveNativeLogicalRoleCarrierPreservation,proveNativeMultiPageCarrierPreservation,proveNativeMultiPageOmissionPreservation,equalNativeOmittedPageContent,joinNativeMultiPageCarrierLayers} from './native-original-resource-preservation.mjs';
 import {isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
 import {readReviewedSingletonPageAtScale} from './pdf-native-display-replacement.mjs';
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join(''),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -116,7 +116,7 @@ export function reviewedSingletonHostCurrent(result){
 // exact approved reading and font measurement, then checks the same worker
 // clean/visible/final bytes at all five normal default-renderer scales.
 // No worker proof alone grants this role.
-export async function verifyReviewedSingletonHostCarrier({dispatch,input,source,receipt,open,createCanvas,signal,onStage}={}){
+export async function verifyReviewedSingletonHostCarrier({dispatch,input,source,receipt,open,createCanvas,signal,onStage,retainLayers=false}={}){
  const stage=s=>{try{onStage?.(s);}catch{}},single=reviewedSingletonCarrierInputCurrent(input,source),joint=!single&&reviewedSingletonJointCarrierInputCurrent(input,source),live=()=>!signal?.aborted&&latestHostDispatches.get(input)===dispatch&&hostDispatches.get(dispatch)?.current()===true&&(single?reviewedSingletonCarrierInputCurrent(input,source):joint&&reviewedSingletonJointCarrierInputCurrent(input,source));
  try{
   const bound=hostDispatches.get(dispatch);
@@ -163,7 +163,7 @@ export async function verifyReviewedSingletonHostCarrier({dispatch,input,source,
   }
   if(proofs.length!==5||!preview||await hash(final)!==receipt.finalSha||!live())return null;
   const sealed=final.slice(),result=Object.freeze({binding:freeze({...b,hostProofs:proofs,physicalAcceptance:'host-default-proved'}),read:()=>sealed.slice(),rows:freeze(groups.flatMap(g=>g.scopes.map((scope,line)=>({ordinal:g.ordinal,line,scope:scope.slice(),translation:g.target}))))});
-  hostProofs.set(result,{live,valid:true,preview});return reviewedSingletonHostCurrent(result)?result:null;
+  hostProofs.set(result,{live,valid:true,preview,...(retainLayers===true?{source,input,clean:clean.slice(),visible:visible.slice()}: {})});return reviewedSingletonHostCurrent(result)?result:null;
  }catch{return null;}
 }
 
@@ -227,5 +227,106 @@ export function reviewedSingletonComposedPixels(x,y,protectedScopes,stamps){
    if(protectedPixels.some(q=>inside(q,cx,cy))||!allowed.some(q=>inside(q,cx,cy)))return false;
   }
   return true;
+ }catch{return false;}
+}
+
+// Whole-document diagnostic: exact private committed per-page singleton/joint
+// proofs, exact clean omission content per page, then independent expected ink
+// and all original five scales in both rendering modes. This is not a worker
+// receipt or a host grant; ordinary Save remains unchanged.
+export async function proveReviewedMultiPageCarrier({inputs,source,clean,visible,final,open,createCanvas,prepareDefaultFonts,signal}={}){
+ try{
+  if(!Array.isArray(inputs)||Object.getPrototypeOf(inputs)!==Array.prototype||inputs.length<2||inputs.length>24||Reflect.ownKeys(inputs).length!==inputs.length+1||typeof open!=='function'||typeof createCanvas!=='function'||typeof prepareDefaultFonts!=='function')return null;
+  const readInputs=()=>Array.from({length:inputs.length},(_,i)=>Object.getOwnPropertyDescriptor(inputs,String(i))?.value),records=readInputs();
+  if(records.some(x=>!x||reviewedSingletonCarrierSource(x)!==source))return null;
+  const plans=records.map(input=>{const single=reviewedSingletonCarrierInputCurrent(input,source),plan=single?input.plan:input,groups=single?[{ordinal:plan.members[0],target:input.target,lines:plan.lines,scopes:plan.scopes,style:input.style}]:input.groups;return {input,plan,groups};});
+  const pages=plans.map(x=>x.plan.page),sourceSha=plans[0].plan.edition;
+  if(pages.some((p,i)=>i&&p<=pages[i-1])||plans.some(x=>x.plan.edition!==sourceSha||x.groups.some(g=>g.style.effectiveStyle!=='regular-sans-black'||g.style.completeGlyphIdentity!==false||g.style.paintAuthority!==false)))return null;
+  const bytes=[source,clean,visible,final];if(bytes.some(b=>!(b instanceof Uint8Array)||Object.getPrototypeOf(b)!==Uint8Array.prototype||!(b.buffer instanceof ArrayBuffer)||b.buffer.resizable===true||['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(b,k)))||new Set(bytes.map(b=>b.buffer)).size!==4)return null;
+  const seals=bytes.map(b=>b.slice());let valid=true;
+  const live=()=>{try{return valid=valid&&!signal?.aborted&&Reflect.ownKeys(inputs).length===records.length+1&&readInputs().every((x,i)=>x===records[i])&&inputs.length===records.length&&records.every(x=>reviewedSingletonCarrierSource(x)===source)&&bytes.every((b,i)=>b.length===seals[i].length&&Uint8Array.prototype.every.call(seals[i],(v,j)=>b[j]===v));}catch{return valid=false;}};
+  if(!live()||await hash(source)!==sourceSha||!live())return null;
+  const cleanSha=await hash(clean),visibleSHA=await hash(visible),finalSha=await hash(final);
+  if(new Set([sourceSha,cleanSha,visibleSHA,finalSha]).size!==4||!live())return null;
+  const omission=await proveNativeMultiPageOmissionPreservation({source,sourceSha,candidate:clean,selectedPages:pages,current:live});if(omission?.candidateSHA!==cleanSha)return null;
+  for(const [candidate,sha] of [[visible,visibleSHA],[final,finalSha]]){const graph=await proveNativeMultiPageCarrierPreservation({clean,cleanSha,candidate,selectedPages:pages,current:live});if(graph?.candidateSHA!==sha)return null;}
+  const proofs=[],frames=new WeakSet(),buffers=new WeakSet();
+  for(const {plan,groups} of plans){
+   const page=plan.page;
+   if(!await equalNativeOmittedPageContent({joint:clean,single:plan.omitted.bytes,page,current:live})||!live())return null;
+   let flow,c;try{c=createCanvas(8,8);const ctx=c.getContext('2d');flow=planReviewedRoleTargetFlow(groups.map(g=>({ordinal:g.ordinal,target:g.target,lines:g.lines.map((l,i)=>({scope:g.scopes[i],placement:{x:l.x,y:l.y,size:l.h},ink:'#000000',traits:{bold:false,italic:false}}))})),(text,size,traits)=>{if(traits.bold||traits.italic)return null;ctx.font=size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';const m=ctx.measureText(text),carrier=[...text].reduce((n,ch)=>n+Math.round(ctx.measureText(ch).width/size*1000),0)*size/1000;return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent,carrier};});}finally{if(c)c.width=c.height=1;}
+   if(!flow||groups.some(g=>flow.rows.filter(r=>r.ordinal===g.ordinal).map(r=>r.localized).join('')!==g.target)||!live())return null;
+   const expected=await paintAppendOnlyNativeLogicalRoleCandidate({omissionPdf:clean,omissionSha:cleanSha,pageNumber:page,displayRotation:0,rows:flow.rows.map(r=>({...r,createCanvas})),signal});if(!expected||!live())return null;
+   for(const mode of ['default','outline'])for(const scale of scales){
+    const disableFontFace=mode==='outline',opener=data=>open(data,{disableFontFace,...(!disableFontFace?{fontExtraProperties:true}:{})});
+    const read=async data=>{if(!live())return null;const result=await readReviewedSingletonPageAtScale(opener,data,page,createCanvas,signal,scale,undefined,disableFontFace?undefined:prepareDefaultFonts);return live()?result:null;};
+    const a=await read(source),cl=await read(clean),e=await read(expected.visiblePdf),v=await read(visible),f=await read(final);
+    if(!a||[cl,e,v,f].some(x=>!x||x.rotation!==0||x.pages!==a.pages||!same(x.view,a.view))||a.rotation!==0||!proveNativeLogicalRoleCarrierSequence(cl,v,f,expected.rows))return null;
+    const all=[a,cl,e,v,f].flatMap(x=>x.renders);if(all.length!==5||!independentNativeParagraphFrames(all))return null;
+    for(const frame of all){if(frames.has(frame)||buffers.has(frame.pixels.buffer))return null;frames.add(frame);buffers.add(frame.pixels.buffer);}
+    if(all[3].w!==all[4].w||all[3].h!==all[4].h||all[3].pixels.some((x,i)=>x!==all[4].pixels[i]))return null;
+    const proof=proveReviewedSingletonRenderScale({original:all[0],clean:all[1],expected:all[2],candidate:all[4],scopes:flow.slots.map(s=>s.scope),used:flow.slots.map(s=>s.used),protectedSource:plan.protectedSource},scale);if(!proof||!live())return null;
+    proofs.push(Object.freeze({page,mode,scale,...proof}));
+   }
+  }
+  if(!live()||proofs.length!==pages.length*10)return null;
+  return Object.freeze({sourceSha,cleanSha,visibleSHA,finalSha,pages:Object.freeze(pages),proofs:Object.freeze(proofs),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
+ }catch{return null;}
+}
+
+const multiHostProofs=new WeakMap();
+export function reviewedMultiPageHostCurrent(result){const r=multiHostProofs.get(result);try{return !!r&&(r.valid=r.valid&&r.live());}catch{if(r)r.valid=false;return false;}}
+// Exact separately proved hosts, no caller-supplied pixels or translated
+// target. Compose once and independently compare every selected page of the
+// joined file with its own actual accepted carrier at all existing scales.
+export async function composeReviewedSingletonHosts({hosts,source,open,createCanvas,signal,current=()=>false}={}){
+ try{
+  if(!Array.isArray(hosts)||Object.getPrototypeOf(hosts)!==Array.prototype||hosts.length<2||hosts.length>4||Reflect.ownKeys(hosts).length!==hosts.length+1||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function')return null;
+  const records=Array.from({length:hosts.length},(_,i)=>Object.getOwnPropertyDescriptor(hosts,String(i))?.value),states=records.map(h=>hostProofs.get(h));
+  if(states.some(r=>!r||r.source!==source||!r.clean||!r.visible)||records.some((h,i)=>i&&h.binding.pageNumber<=records[i-1].binding.pageNumber))return null;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&!signal?.aborted&&hosts.length===records.length&&Reflect.ownKeys(hosts).length===records.length+1&&records.every((h,i)=>Object.getOwnPropertyDescriptor(hosts,String(i))?.value===h&&reviewedSingletonHostCurrent(h));}catch{return valid=false;}};
+  if(!live())return null;const sourceSha=records[0].binding.sourceSha;if(records.some(h=>h.binding.sourceSha!==sourceSha))return null;
+  const parts=records.map((h,i)=>({page:h.binding.pageNumber,clean:states[i].clean,visible:states[i].visible,final:h.read()}));
+  const joined=await joinNativeMultiPageCarrierLayers({source,sourceSha,parts,current:live});if(!joined||!live())return null;
+  const seen=new WeakSet(),buffers=new WeakSet();
+  for(const p of parts)for(const mode of ['default','outline'])for(const scale of scales){
+   if(!live())return null;const disableFontFace=mode==='outline',opener=data=>open(data,{disableFontFace,...(!disableFontFace?{fontExtraProperties:true}:{})});
+   const a=await readReviewedSingletonPageAtScale(opener,p.final,p.page,createCanvas,signal,scale),b=await readReviewedSingletonPageAtScale(opener,joined.final,p.page,createCanvas,signal,scale);
+   if(!live()||!a||!b||a.pages!==b.pages||a.rotation!==0||b.rotation!==0||!same(a.view,b.view)||!same(a.nativeItems,b.nativeItems)||!same(a.rawItems,b.rawItems))return null;
+   const all=[...a.renders,...b.renders];if(all.length!==2||!independentNativeParagraphFrames(all))return null;
+   for(const f of all){if(seen.has(f)||buffers.has(f.pixels.buffer))return null;seen.add(f);buffers.add(f.pixels.buffer);}
+   if(all[0].w!==all[1].w||all[0].h!==all[1].h||all[0].pixels.length!==all[1].pixels.length||all[0].pixels.some((v,i)=>v!==all[1].pixels[i]||i%4===3&&v!==255))return null;
+  }
+  if(!live()||await hash(joined.final)!==joined.finalSha||!live())return null;
+  const sealed=joined.final.slice(),result=Object.freeze({binding:freeze({sourceSha,finalSha:joined.finalSha,pages:joined.pages.slice(),physicalAcceptance:'host-default-proved'}),read:()=>sealed.slice(),hosts:Object.freeze(records.slice())});
+  multiHostProofs.set(result,{live,valid:true});return reviewedMultiPageHostCurrent(result)?result:null;
+ }catch{return null;}
+}
+
+// Final output may contain independently scoped ordinary stamps only on the
+// exact committed singleton pages. Any other changed page still holds this
+// candidate; fallback retains the independently normal output path.
+export async function verifyReviewedMultiPageComposedSave({host,output,stampedPages,open,createCanvas,signal,current=()=>false}={}){
+ try{
+  const live=()=>!signal?.aborted&&current()===true&&reviewedMultiPageHostCurrent(host);
+  if(!live()||!(output instanceof Uint8Array)||!Array.isArray(stampedPages)||stampedPages.length!==host.hosts.length||typeof open!=='function'||typeof createCanvas!=='function')return false;
+  const stamps=stampedPages.map(x=>({page:x.page,scopes:x.scopes.map(q=>q.slice())})),pages=host.binding.pages,candidate=host.read(),sha=await hash(output);
+  if(!live()||await hash(candidate)!==host.binding.finalSha||stamps.some((x,i)=>x.page!==pages[i]))return false;
+  const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],overlap=(a,z)=>a[0]<z[2]&&a[2]>z[0]&&a[1]<z[3]&&a[3]>z[1];
+  if(stamps.some((x,i)=>x.scopes.length>512||!x.scopes.every(valid)||x.scopes.some(q=>host.hosts[i].binding.scopes.some(s=>overlap(q,s)))))return false;
+  if(sha!==host.binding.finalSha){
+   const changed=stamps.filter(x=>x.scopes.length).map(x=>x.page);if(!changed.length)return false;
+   const graph=changed.length===1?await proveNativeLogicalRoleCarrierPreservation({clean:candidate,cleanSha:host.binding.finalSha,candidate:output,selectedPage:changed[0],current:live}):await proveNativeMultiPageCarrierPreservation({clean:candidate,cleanSha:host.binding.finalSha,candidate:output,selectedPages:changed,current:live});
+   if(graph?.candidateSHA!==sha||!live())return false;
+  }
+  const seen=new WeakSet(),buffers=new WeakSet(),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
+  for(const [i,page] of pages.entries())for(const scale of scales){
+   const a=await readReviewedSingletonPageAtScale(opener,candidate,page,createCanvas,signal,scale),z=await readReviewedSingletonPageAtScale(opener,output,page,createCanvas,signal,scale);
+   if(!live()||!a||!z||a.pages!==z.pages||a.rotation!==0||z.rotation!==0||!same(a.view,z.view)||!same(a.nativeItems,z.nativeItems)||!same(a.rawItems,z.rawItems))return false;
+   const frames=[...a.renders,...z.renders];if(frames.length!==2||!independentNativeParagraphFrames(frames))return false;
+   for(const f of frames){if(seen.has(f)||buffers.has(f.pixels.buffer))return false;seen.add(f);buffers.add(f.pixels.buffer);}
+   if(!reviewedSingletonComposedPixels(frames[0],frames[1],host.hosts[i].binding.scopes,stamps[i].scopes))return false;
+  }
+  return live()&&same(stamps,stampedPages)&&await hash(output)===sha&&live();
  }catch{return false;}
 }

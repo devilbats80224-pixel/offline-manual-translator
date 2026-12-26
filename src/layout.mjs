@@ -1,5 +1,5 @@
 import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,createReviewedSingletonPageCollection} from './native-paragraph-physical-runtime.mjs';
-import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent,reviewedSingletonHostPreviewMatches,verifyReviewedSingletonComposedSave} from './native-reviewed-singleton-carrier.mjs';
+import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent,reviewedSingletonHostPreviewMatches,verifyReviewedSingletonComposedSave,composeReviewedSingletonHosts,reviewedMultiPageHostCurrent,verifyReviewedMultiPageComposedSave} from './native-reviewed-singleton-carrier.mjs';
 import {disjointFitWireRequest} from './pdf-native-disjoint-fit-wire.mjs';
 import {atomicPrimaryWireRequest} from './pdf-native-atomic-primary-wire.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForPage} from './native-item-ownership.mjs';
@@ -1180,16 +1180,25 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     try{
       const source=new Uint8Array(documentBuffer.slice(0)),open=(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),createCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
       note('source');const prepared=await intent.prepare({source,sourceSha:inventoryEdition,open,OPS:pdfjs.OPS,signal});if(!prepared||!intent.current()||signal?.aborted){note('source-held');return null;}
-      const {input,page}=prepared;trace.page=page;
-      const dispatch=beginReviewedSingletonHostDispatch(input,source,intent.revision,intent.current);if(!dispatch||!intent.current()){note('dispatch-held');return null;}
-      note('worker');const receipt=await nativeReplacementProducer({source,sourceSha:inventoryEdition,scopedPage:dispatch.wire,signal,directPreview:false});
-      if(!isNativeWorkerReceipt(receipt)||!intent.current()){note('worker-held');return null;}
-      note('host');const host=await verifyReviewedSingletonHostCarrier({dispatch,input,source,receipt,open,createCanvas,signal});
-      const current=()=>intent.current()&&reviewedSingletonHostCurrent(host)&&!signal?.aborted;
-      if(!host||!current()){note('host-held');return null;}
-      const section=sections[page-1],rows=host.rows.map((r,i)=>({unit:section.units[r.ordinal],scope:r.scope,translation:r.translation,line:r.line,used:host.binding.used[i],kind:'reviewed-singleton',current}));
-      if(!rows.length||rows.some(r=>!r.unit||r.unit.tr!==null||typeof r.used!=='boolean'||!current())){note('member-held');return null;}
-      note('host-proved');return {display:true,displayPages:[{page,rows,reviewedSingleton:host}],displayUnresolved:prior?.displayUnresolved??[],read:host.read};
+      const candidates=prepared.pages??[prepared],hosts=[],displayPages=[];
+      trace.page=candidates[0].page;trace.heldPages=prepared.heldPages?.length??0;
+      // A single authenticated worker client is deliberately serial (busy
+      // rejects a duplicate concurrent dispatch). Parallel bounded source
+      // preparation above never creates a second private worker slot.
+      for(const {input,page} of candidates){
+       const dispatch=beginReviewedSingletonHostDispatch(input,source,intent.revision,intent.current);if(!dispatch||!intent.current()){note('dispatch-held');return null;}
+       note('worker');const receipt=await nativeReplacementProducer({source,sourceSha:inventoryEdition,scopedPage:dispatch.wire,signal,directPreview:false});
+       if(!isNativeWorkerReceipt(receipt)||!intent.current()){note('worker-held');return null;}
+       note('host');const host=await verifyReviewedSingletonHostCarrier({dispatch,input,source,receipt,open,createCanvas,signal,retainLayers:candidates.length>1});
+       const current=()=>intent.current()&&reviewedSingletonHostCurrent(host)&&!signal?.aborted;
+       if(!host||!current()){note('host-held');return null;}
+       const section=sections[page-1],rows=host.rows.map((r,i)=>({unit:section.units[r.ordinal],scope:r.scope,translation:r.translation,line:r.line,used:host.binding.used[i],kind:'reviewed-singleton',current}));
+       if(!rows.length||rows.some(r=>!r.unit||r.unit.tr!==null||typeof r.used!=='boolean'||!current())){note('member-held');return null;}
+       hosts.push(host);displayPages.push({page,rows,reviewedSingleton:host});
+      }
+      const multi=hosts.length>1?await composeReviewedSingletonHosts({hosts,source,open,createCanvas,signal,current:intent.current}):null;
+      if(hosts.length>1&&!multi||!intent.current()||hosts.some(h=>!reviewedSingletonHostCurrent(h))){note('joint-held');return null;}
+      note('host-proved');return {display:true,displayPages,displayUnresolved:prior?.displayUnresolved??[],read:multi?multi.read:hosts[0].read,...(multi?{reviewedSingletonMulti:multi,compositeGuard:()=>intent.current()&&reviewedMultiPageHostCurrent(multi)}:{})};
     }catch{note('exception-held');return null;}
   }
   const result={sections,publicManual,publicFigurePages,prepareNativeParagraphReadingSource,prepareNativeSingletonReadingSource,
@@ -1302,7 +1311,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     if(out&&out.getPageCount()!==sections.length)return rejected;
     const alternate=direct&&review&&!fractional?pdfjs.getDocument({...pipePDF(),data:payload}):null;
     const overflow=[],layout=[];
-    let singletonStamps=null,singletonOtherWork=false;
+    let singletonStamps=null,singletonOtherWork=false;const singletonStampPages=[];
     let nativeRegion=null,scopedNeedsReproof=false,scopedStamps=null;
     const procedureGuards=[fitCurrent,atomicCurrent,...klaBoldStart.map(binding=>binding.current),...(fo13Start||fo13Page4Start?[fo13Current]:[]),...(telStart?[telStartCurrent]:[]),...(publicBomStart.length||fo17Start.length?[publicBomStartCurrent]:[]),...(review?.compositeGuard?[review.compositeGuard]:[])];
     if(procedureGuards.some(check=>!check())){await alternate?.destroy().catch(()=>{});return staleProcedure;}
@@ -3634,7 +3643,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(compositePage&&i!==0||(displayPage?.atomicPrimary||displayPage?.reviewedSingleton)&&r.line!==0)continue;
           layout.push({page:s.p,state:'adjusted',kind:r.kind==='reviewed-singleton'?'native-searchable-reviewed-singleton':r.kind==='disjoint-fit'?'native-searchable-disjoint-fit':r.kind==='atomic-primary'?'native-searchable-atomic-primary':r.kind==='trailing-url-prefix'?'native-searchable-url-prefix':r.kind==='trailing-url-companion'?'native-searchable-url-companion':r.kind==='fo17-compact'?'native-searchable-fo17-compact':r.kind==='public-bom'?'native-searchable-public-bom-descriptor':['display','contextual','tel-composite'].includes(r.kind)?'native-searchable-display-review':'native-searchable-scoped-review',source:r.unit.orig,translation:r.kind==='fo17-compact'?r.canonicalTranslation:r.translation,...(r.kind==='fo17-compact'?{paintedText:r.translation}:{}),anchor:{x:r.scope[0],y:r.scope[1]},...(r.kind==='disjoint-fit'?{scope:r.scope.slice()}:{}) ,...(compositePage?{physicalMasks:6,telFit:displayPage.telFit}:displayPage?.reviewedSingleton?{physicalMasks:displayRows.filter(v=>v.unit===r.unit).length,targetMasks:displayRows.filter(v=>v.unit===r.unit&&v.used).length}:displayPage?.atomicPrimary?{physicalMasks:displayRows.filter(v=>v.unit===r.unit).length}:{})});
         }
-        if(displayPage?.reviewedSingleton)singletonStamps=stampedRegions.map(q=>q.slice());
+        if(displayPage?.reviewedSingleton){singletonStamps=stampedRegions.map(q=>q.slice());singletonStampPages.push({page:s.p,scopes:singletonStamps});}
         if(stampedRegions.length)singletonOtherWork=true;
         for(const u of s.units)if(readReviewedContextualNative(u,{section:s,edition:activeEdition})&&!displayRows.some(r=>r.unit===u)){const pending={page:s.p,state:'unresolved',kind:'native-contextual-proof-pending',source:u.orig,translation:u.tr,reason:'原位可搜尋中文的原生文字驗證未完成，未確認已移除原英文。'};layout.push(pending);overflow.push(pending);}
         if(scoped.length){
@@ -3665,7 +3674,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(!await verifyDisplayNativeAfterPaint({candidate:payload,output,pageNumber:p.page,scopes:[...p.rows.map(r=>r.protectedScope??r.scope),...(p.mixedScopes??[]),...(p.rows.some(r=>r.kind==='public-bom')?[dualBomProtectedBand()]:[]),...(p.rows.some(r=>r.kind==='fo17-compact')?[fo17CompactProtectedBand()]:[]),...(p.composite?[p.protectedScope]:[]),...(p.fo13TwoLine?fo13RasterBounds:p.fo13PageFour?fo13Page4RasterBounds:[])],telComposite:p.composite===true,fo13TwoLine:p.fo13TwoLine===true||p.fo13PageFour===true,...(p.preservedRasterHeading?{preservedRasterOriginal:new Uint8Array(documentBuffer.slice(0))}:{}),open:data=>pdfjs.getDocument({...pipePDF(),data}),signal:artworkControl.signal,createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},onStage:stage=>{if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:p.page,stage};}}))return rejected;
       }
       if(singletonPage&&!direct){
-       if(!Array.isArray(singletonStamps)||!await verifyReviewedSingletonComposedSave({host:singletonPage.reviewedSingleton,output,stampedScopes:singletonStamps,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),signal:artworkControl.signal,current:pendingCurrent})){if(singletonTrace)singletonTrace.stage='save-reopen-held';return rejected;}
+       const check={output,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),signal:artworkControl.signal,current:pendingCurrent};
+       const ok=review.reviewedSingletonMulti?await verifyReviewedMultiPageComposedSave({...check,host:review.reviewedSingletonMulti,stampedPages:singletonStampPages}):Array.isArray(singletonStamps)&&await verifyReviewedSingletonComposedSave({host:singletonPage.reviewedSingleton,output,stampedScopes:singletonStamps,...check});
+       if(!ok){if(singletonTrace)singletonTrace.stage='save-reopen-held';return rejected;}
       }
       if(reflowTarget)scopedDiagnostic.retryPhase='reproof';
       if((scopedNeedsReproof||reflowTarget)&&!await verifyScopedSaveAfterPaint({original:documentBuffer,candidate:payload,output,pageNumber:review.page,
@@ -3707,7 +3718,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         ...(scopedDiagnostic.hostNeighbor&&scopedDiagnostic.stage==='host-neighbor-pixels'?{hostNeighbor:scopedDiagnostic.hostNeighbor}:{}),
         ...(reflowTarget&&review?.scoped?{neighborRetry:'proved'}:scopedDiagnostic.neighborRetried?{neighborRetry:'rejected'}:{}),
         ...(scopedDiagnostic.retryPhase?{neighborRetryPhase:scopedDiagnostic.retryPhase,retryTile:scopedDiagnostic.retryTile}:{})});
-      if(singletonTrace)layout.push({kind:'native-reviewed-singleton-boundary',state:'diagnostic',page:singletonTrace.page,stage:singletonPage?(direct?'preview-proved':'save-reopen-proved'):(singletonTrace.stage==='host-proved'?'composition-held':singletonTrace.stage),placed:singletonPage?new Set(singletonPage.rows.map(r=>r.unit)).size:0});
+      if(singletonTrace)layout.push({kind:'native-reviewed-singleton-boundary',state:'diagnostic',page:singletonTrace.page,stage:singletonPage?(direct?'preview-proved':'save-reopen-proved'):(singletonTrace.stage==='host-proved'?'composition-held':singletonTrace.stage),placed:singletonPage?new Set(review.displayPages.filter(p=>p.reviewedSingleton).flatMap(p=>p.rows.map(r=>r.unit))).size:0,...(singletonTrace.heldPages?{sourceHeldPages:singletonTrace.heldPages}: {})});
       if(procedureGuards.some(check=>!check()))return staleProcedure;
       return {blob:direct?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
     }

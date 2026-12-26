@@ -241,23 +241,25 @@ export function createReviewedSingletonPageCollection(){
     return Object.freeze({page:slots[0].section.p,revision:generation,current:live,async prepare({source,sourceSha,open,OPS,signal}={}){
      try{
       if(!live()||signal?.aborted)return null;
-      const candidates=[];
-      for(const slot of slots){
+      const candidates=[],heldPages=[];
+      // Source/operator proof is page-local. Two at a time bounds memory;
+      // the transport itself has a single authenticated worker slot.
+      const preparePage=async slot=>{
        const inputs=[];
        for(const {token} of slot.items){
         const input=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha,open,OPS,signal});
-        if(!live()||signal?.aborted)return null;
-        if(!input)break;inputs.push(input);
+        if(!live()||signal?.aborted||!input)return null;inputs.push(input);
        }
-       // All-or-none on each page. A truly mixed or unknown source page
-       // remains held; it does not prevent a separate proved page candidate.
-       if(inputs.length!==slot.items.length)continue;
        const input=inputs.length===1?inputs[0]:await prepareReviewedSingletonJointCarrierInput({inputs,source,open,OPS,signal});
-       if(!live()||signal?.aborted)return null;
-       if(input)candidates.push({page:slot.section.p,input});
+       return input&&live()&&!signal?.aborted?Object.freeze({page:slot.section.p,input}):null;
+      };
+      for(let i=0;i<slots.length;i+=2){const batch=slots.slice(i,i+2),proofs=await Promise.all(batch.map(preparePage));if(!live()||signal?.aborted)return null;
+       for(const [j,proof] of proofs.entries())if(proof)candidates.push(proof);else heldPages.push(batch[j].section.p);
       }
-      // No last-writer-wins across separate whole-PDF derivative files.
-      return candidates.length===1&&live()?Object.freeze(candidates[0]):null;
+      // Unsupported source/style remains explicit. The independently proved
+      // eligible pages must be joined atomically, not last-writer-wins.
+      if(!candidates.length||!live())return null;
+      return candidates.length===1?Object.freeze({...candidates[0],heldPages:Object.freeze(heldPages)}):Object.freeze({pages:Object.freeze(candidates),heldPages:Object.freeze(heldPages)});
      }catch{return null;}
     }});
    }catch{return null;}
