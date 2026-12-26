@@ -3689,9 +3689,14 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
   await run(lo,page-1);
  }
 }
-function appendImageSection(j,section){
+function appendImageSection(j,section,scan=null){
+ // A fresh scan and its exact appended page have one synchronous ledger
+ // commit. Do not publish a snapshot against the preceding image state,
+ // then immediately repeat the whole-document source/coverage evaluation.
+ const page=j.imageSections.length,sameScan=scan?.[0]===page&&scan[1]===section;
+ if(scan&&!sameScan)liveReader(j,{scan}); // Preserve the previous out-of-order hold path.
  j.imageSections.push(section);
- liveReader(j,{page:j.imageSections.length-1,force:true});
+ liveReader(j,{page,force:true,...(sameScan?{scan}:{})});
  if(current===j){
    $('ocr-results').append(card(section));
    showImageProgress(j);
@@ -3716,7 +3721,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
     const start=focus?focus.start+1:j.imageSections.length+1;
     const last=focus?start:$('page-step').checked?Math.min(start,total):total;
     let focused;
-    const store=section=>{if(stopped())return;if(focus)focused=section;else appendImageSection(j,section);};
+    const store=(section,scan=null)=>{if(stopped())return;if(focus)focused=section;else appendImageSection(j,section,scan);};
     const consume=async(index,data,sourcePrefetch=null)=>{
         if(stopped())return;
         const confirmationRecord=data,confirmationCurrent=takeHeldConfirmationRecord(data),ownerContinuationCurrent=takeOwnerContinuationRecord(data);
@@ -3892,8 +3897,9 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         const section={label,lines,result,unresolved,imageReview,review:true,caution:false,...(publicImageSourceReadings.length?{publicImageSourceReadings}:{}),...(publicImageOcrObservations.length?{publicImageOcrObservations}:{}),...(data.wordmark?.anchor?{imageAnchor:data.wordmark.anchor,verifiedWordmark:data.wordmark.verifiedPlacement===true}:{}),...(labelBoxes.length?{labelBoxes}:{})};
         requireConfirmation();
         const recorded=alternateSourceCurrent()&&recordImageCoverage(j.doc,index,section,observations,{context:coverageContext,revision:coverageRevision(j),diagnostics:{empty,uncertainRows,sourceHeld,untranslated}});
-        if(recorded&&!focus)liveReader(j,{scan:[index-1,section,data.sourceCoverage]});
+        const scan=recorded&&!focus?[index-1,section,data.sourceCoverage]:null;
         if(reviewedRevisit){
+         if(scan)liveReader(j,{scan});
          // Keep the prior page and its custody on any missing/uncertain
          // fresh row, changed unrelated reading/marker, or absent proof.
          // Revisit once in this pass and retain its pending/held state.
@@ -3903,7 +3909,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         }
         if(reviewedNativeOcrPage(j,index)&&acceptedNativeOcrReading&&recorded&&!focus)j.publicTechnicalImagePending?.delete(index);
         requireConfirmation();
-        store(section);
+        store(section,scan);
         status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
     };
     // An old snapshot with an unresolved public screenshot is revisited
