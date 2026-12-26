@@ -148,7 +148,7 @@ test('fused measured scan rejects matching-but-translucent exterior and actual t
   const s=setup({mode,bad});assert.equal(await captureNativeTransitiveScale({...s,width,height,group}),null);assert.equal(s.metrics().live,0);
  }
  const s=setup({mode:'ownership'}),cap=await captureNativeTransitiveScale({...s,width,height,group,timing:true});
- assert.ok(cap);const m=cap.stats().timing;assert.equal(m.renderedPlanes,4);for(const k of ['renderMs','readbackMs','compareMs'])assert.ok(Number.isSafeInteger(m[k])&&m[k]>=0);
+ assert.ok(cap);const m=cap.stats().timing;assert.equal(m.renderedPlanes,4);for(const k of ['renderMs','readbackMs','compareMs','archiveAddMs','baselineReadMs','exteriorCompareMs','interiorCompareMs','roiMaterializeMs'])assert.ok(Number.isSafeInteger(m[k])&&m[k]>=0);
  cap.close();
 });
 
@@ -324,5 +324,20 @@ test('fully interior exact retained reads elide the redundant root decode but pa
   // Returned bytes are detached; no caller can alter the captured region.
   const q=reader(2,30,5,5);q.fill(0);assert.deepEqual(new Uint8ClampedArray(reader(2,30,5,5)),source(2,30,5,5));
   assert.equal(cap.stats().peakAppCanvases,1);assert.ok(cap.stats().peak<=cap.stats().limit);cap.close();assert.equal(cap.stats().bytes,0);assert.equal(reader(2,30,5,5),null);
+ }
+});
+
+test('actual timing-only scale detail measures every category without changing bytes or untimed clock use',async t=>{
+ let ticks=0;t.mock.method(performance,'now',()=>++ticks);
+ for(const mode of ['ownership','final']){
+  const before=ticks,plain=setup({mode}),untimed=await captureNativeTransitiveScale({...plain,width,height,group});
+  assert.ok(untimed);assert.equal(ticks,before);assert.equal(untimed.stats().timing,undefined);
+  const measured=setup({mode}),timed=await captureNativeTransitiveScale({...measured,width,height,group,timing:true});
+  assert.ok(timed);
+  for(const [i,read] of timed.readers.entries())for(const rect of [[0,0,width,32],[0,32,width,8],[2,30,5,5]])assert.deepEqual(read(...rect),untimed.readers[i](...rect));
+  const detail=timed.stats().timing;
+  for(const key of ['archiveAddMs','baselineReadMs','exteriorCompareMs','interiorCompareMs','roiMaterializeMs'])assert.ok(Number.isSafeInteger(detail[key])&&detail[key]>0,key);
+  assert.equal(timed.stats().peakAppCanvases,untimed.stats().peakAppCanvases);
+  timed.close();untimed.close();assert.equal(timed.stats().bytes,0);assert.equal(untimed.stats().bytes,0);
  }
 });

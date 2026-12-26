@@ -25,7 +25,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  const archive=borrowed??createNativeStripeArchive({width,height,stripeRows:rows,budget});
  if(!archive)return null;
  const readRoot=stripeReader({archive,width,height,stripeRows:rows}),regions=[];
- const root=(...args)=>closed?null:readRoot(...args);
+ const root=(...args)=>{if(closed)return null;if(timing!==true)return readRoot(...args);const started=clock();try{return readRoot(...args);}finally{baselineReadMs+=clock()-started;}};
  let active,closed=false,done=false,live=0,peak=0;
  const close=(keep=false)=>{
   if(closed)return;
@@ -43,6 +43,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  }
  let retainedInk=0,changed=0,uniformExteriorComparisons=0,elidedBaselineBytes=0,elidedInteriorBaselineReads=0;
  let renderMs=0,readbackMs=0,compareMs=0,renderedPlanes=0;
+ let archiveAddMs=0,baselineReadMs=0,exteriorCompareMs=0,interiorCompareMs=0,roiMaterializeMs=0;
  const clock=()=>timing===true?performance.now():0;
  const getRoi=({pixels},y)=>view(pixels.subarray((y-top)*cropWidth*4,(y-top+1)*cropWidth*4));
  async function render(i,visit){
@@ -116,7 +117,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  // Keep for narrow proof consumers as well as full-width comparison. The
  // reference readers restore only byte relationships already proven above.
  function readRegion(r){
-  return (x,y,w,h)=>{
+  const materialize=(x,y,w,h)=>{
    if(closed||!r.pixels||!range(x,0,width-1)||!range(y,0,height-1)||!range(w,1,width-x)||!range(h,1,Math.min(rows,height-y)))return null;
    // An entirely contained region was independently captured already;
    // every returned byte would otherwise overwrite its decoded baseline
@@ -140,6 +141,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    }
    return plate;
   };
+  return timing!==true?materialize:(...args)=>{const started=clock(),prior=baselineReadMs;try{return materialize(...args);}finally{roiMaterializeMs+=Math.max(0,clock()-started-(baselineReadMs-prior));}};
  }
  function compareStripe(r,blank,verifyInterior,measure){
   return (rgba,y,h)=>{
@@ -151,7 +153,8 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    const uniform=exterior?(blank?0xffffffff:archive.uniformWord(y/rows)):undefined;
    if(uniform!==undefined){
     if(measure&&!opaque(uniform))return false;
-    if(!allNativeWordsEqual(a,uniform))return false;
+    const started=clock(),equal=allNativeWordsEqual(a,uniform);if(timing===true)exteriorCompareMs+=clock()-started;
+    if(!equal)return false;
     if(measure==='owned-retained'&&uniform!==0xffffffff)retainedInk+=a.length;
     uniformExteriorComparisons++;
     if(!blank)elidedBaselineBytes+=rgba.byteLength;
@@ -163,7 +166,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    // Fuse the measured-plane opacity/ink scan with the already required
    // exact exterior comparisons. Each fresh pixel is checked once per
    // required relation; retained counts still include the entire viewport.
-   function exteriorWords(start,end){
+   function checkExteriorWords(start,end){
     if(measure==='owned-retained'){
      for(let k=start;k<end;k++){const word=a[k];if(word!==(blank?0xffffffff:expected[k])||!opaque(word))return false;if(word!==0xffffffff)retainedInk++;}
     }else if(measure==='visible'){
@@ -171,27 +174,30 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
     }else for(let k=start;k<end;k++)if(a[k]!==(blank?0xffffffff:expected[k]))return false;
     return true;
    }
+   const exteriorWords=timing!==true?checkExteriorWords:(start,end)=>{const started=clock();try{return checkExteriorWords(start,end);}finally{exteriorCompareMs+=clock()-started;}};
    for(let row=0;row<h;row++){
     const Y=y+row,inside=Y>=top&&Y<bottom,a0=row*width;
     if(!inside){if(!exteriorWords(a0,a0+width))return false;continue;}
     if(!exteriorWords(a0,a0+left)||!exteriorWords(a0+right,a0+width))return false;
-    const piece=getRoi(r,Y);
+    const started=clock(),piece=getRoi(r,Y);
+    let materialized=0;
     if(verifyInterior){
      for(let k=0;k<cropWidth;k++)if(a[a0+left+k]!==piece[k])return false;
     }else{
-     piece.set(a.subarray(a0+left,a0+right));
+     const began=clock();piece.set(a.subarray(a0+left,a0+right));if(timing===true){materialized=clock()-began;roiMaterializeMs+=materialized;}
      if(measure==='owned-retained'){
       for(let k=left;k<right;k++){const word=a[a0+k];if(!opaque(word))return false;if(word!==0xffffffff)retainedInk++;}
      }else if(measure==='visible'){
       for(let k=left;k<right;k++){const word=a[a0+k],beforeWord=expected[a0+k];if(!opaque(word)||!opaque(beforeWord))return false;if(word!==beforeWord)changed++;}
      }
     }
+    if(timing===true)interiorCompareMs+=Math.max(0,clock()-started-materialized);
    }
    return true;
   };
  }
  try{
-  if(!borrowed&&!await render(0,(a,y)=>archive.add(y/rows,a)))return null;
+  if(!borrowed&&!await render(0,(a,y)=>{if(timing!==true)return archive.add(y/rows,a);const started=clock();try{return archive.add(y/rows,a);}finally{archiveAddMs+=clock()-started;}}))return null;
   const retained=createRegion(false);if(!retained)return null;
   let readers,proof;
   if(ownership){
@@ -216,7 +222,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   }
   if(signal?.aborted||closed)return null;
   done=true;
-  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,elidedInteriorBaselineReads,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs)}}:{})}),
+  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,elidedInteriorBaselineReads,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs),archiveAddMs:Math.round(archiveAddMs),baselineReadMs:Math.round(baselineReadMs),exteriorCompareMs:Math.round(exteriorCompareMs),interiorCompareMs:Math.round(interiorCompareMs),roiMaterializeMs:Math.round(roiMaterializeMs)}}:{})}),
    close(keepSource=false){close(keepSource===true&&ownership&&!signal?.aborted);signal?.removeEventListener('abort',cancel);}});
   proofs.set(capture,{mode,width,height,scale,binding,group:group.slice(),proof,active:()=>!closed&&!signal?.aborted});
   return capture;

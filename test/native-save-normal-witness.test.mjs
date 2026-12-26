@@ -56,7 +56,20 @@ test('source binding subphase trace keeps only fixed post-dispatch timing metada
 
 test('per-scale measurements carry only exact bounded synthetic phase metadata',async()=>{
  const {readNormalSaveScaleTiming}=await import('../src/pdf-native-normal-witness.mjs');
- const x={phase:'omission',scale:5,renderedPlanes:4,renderMs:100,readbackMs:250,compareMs:45};
+ const x={phase:'omission',scale:5,renderedPlanes:4,renderMs:100,readbackMs:250,compareMs:45,archiveAddMs:8,baselineReadMs:12,exteriorCompareMs:14,interiorCompareMs:3,roiMaterializeMs:2};
  assert.deepEqual(readNormalSaveScaleTiming(x),x);
- for(const bad of [{source:'never log'},{scale:1.4},{phase:'private'},{renderedPlanes:5},{renderMs:-1},{compareMs:120000},{readbackMs:1.2}])assert.equal(readNormalSaveScaleTiming({...x,...bad}),null);
+ for(const bad of [{source:'never log'},{scale:1.4},{phase:'private'},{renderedPlanes:5},{renderMs:-1},{compareMs:120000},{readbackMs:1.2},{archiveAddMs:-1},{baselineReadMs:120000},{exteriorCompareMs:NaN},{interiorCompareMs:"1"},{roiMaterializeMs:0.5}])assert.equal(readNormalSaveScaleTiming({...x,...bad}),null);
+});
+
+test('expanded exact timing envelope fits both bounded browser observers',async()=>{
+ const {normalSaveScaleTag,readNormalSaveScaleTiming}=await import('../src/pdf-native-normal-witness.mjs');
+ const {readFile}=await import('node:fs/promises');
+ const fields=['archiveAddMs','baselineReadMs','compareMs','exteriorCompareMs','interiorCompareMs','readbackMs','renderMs','roiMaterializeMs'];
+ const max={phase:'omission',scale:1.8,renderedPlanes:4,...Object.fromEntries(fields.map(k=>[k,119999]))};
+ assert.ok(readNormalSaveScaleTiming(max));
+ const envelope=normalSaveScaleTag+' '+JSON.stringify(max);
+ for(const file of ['native-worker-normal-package-browser.mjs','native-worker-delayed-switch-browser.mjs']){
+  const src=await readFile(new URL(file,import.meta.url),'utf8'),limit=Number(src.match(/raw\.startsWith\(scalePrefix\)&&raw\.length<=(\d+)/u)?.[1]);
+  assert.ok(limit>=envelope.length&&limit<=320);
+ }
 });

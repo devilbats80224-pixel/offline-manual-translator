@@ -41,9 +41,9 @@ export function normalSaveDispatchPhases(records,{origin,matchedSentAt}={}){
 
 export const normalSaveScaleTag='native-normal-save-scale';
 export function readNormalSaveScaleTiming(raw){
- const keys=['compareMs','phase','readbackMs','renderMs','renderedPlanes','scale'];
+ const keys=['archiveAddMs','baselineReadMs','compareMs','exteriorCompareMs','interiorCompareMs','phase','readbackMs','renderMs','renderedPlanes','roiMaterializeMs','scale'];
  if(!raw||Object.keys(raw).sort().join(',')!==keys.join(',')||!['omission','final'].includes(raw.phase)||![1,1.8,2.7,4,5].includes(raw.scale)||
     !Number.isSafeInteger(raw.renderedPlanes)||raw.renderedPlanes<1||raw.renderedPlanes>4||
-    !['compareMs','readbackMs','renderMs'].every(k=>Number.isSafeInteger(raw[k])&&raw[k]>=0&&raw[k]<120000))return null;
+    !['archiveAddMs','baselineReadMs','compareMs','exteriorCompareMs','interiorCompareMs','readbackMs','renderMs','roiMaterializeMs'].every(k=>Number.isSafeInteger(raw[k])&&raw[k]>=0&&raw[k]<120000))return null;
  return Object.fromEntries(keys.map(k=>[k,raw[k]]));
 }
