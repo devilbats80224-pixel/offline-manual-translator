@@ -55,7 +55,13 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   // No association ledger is created by this source-only extracted branch;
   // the real live row notification is checked at the fixture boundary.
   const restoreStart=app.indexOf('const publicCurrent=publicPending.every('),restoreEnd=app.indexOf('    }\n    // An approved reading',restoreStart);
-  const restore=new Function(...Object.keys(bindings),'receipt','i','j','publicPending','publicTechnical','keepOriginal','let provePublicResult=true;const originalReceipt=receipt[i],restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:[...originalReceipt.unresolved]},stagedMemory=true,stagedPuts=[],put=(u,t)=>stagedPuts.push(()=>u.put(t)),restoreFooterDrafts=[],receiptCurrent=()=>receipt[i]===originalReceipt;'+app.slice(restoreStart,restoreEnd)+'return receipt[i];');
+  // The actual restore commit now also fences source-only logical rows.
+  // This isolated primary-group fixture has no staged logical row; bind the
+  // actual empty source-lane state instead of cutting out the new guard.
+  const restore=new Function(...Object.keys(bindings),'receipt','i','j','publicPending','publicTechnical','keepOriginal','split','let provePublicResult=true;const originalReceipt=receipt[i],restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:[...originalReceipt.unresolved]},stagedMemory=true,stagedPuts=[],put=(u,t)=>stagedPuts.push(()=>u.put(t)),restoreFooterDrafts=[],receiptCurrent=()=>receipt[i]===originalReceipt;const restoreSplitUnits=split?.units??new Set(),restoreSplitReadings=[],restoreLogicalOwners=split?.owners??new Map(),restoreSplitCurrent=()=>true;'+app.slice(restoreStart,restoreEnd)+'return receipt[i];');
+  mark();const heldReceipt=[body()],heldBefore=heldReceipt[0];
+  assert.throws(()=>restore(...Object.values(bindings),heldReceipt,0,{},pending,token,()=>{},{units:new Set([pending[0].u]),owners:new Map([[pending[0].u,{current:()=>false}]])}),/原始字形來源已變更/);
+  assert.equal(heldReceipt[0],heldBefore,'stale logical guard cannot commit primary restore');
   mark();const restored=restore(...Object.values(bindings),[body()],0,{},pending,token,()=>{});check(restored.result);
   const partialStart=app.indexOf('const publicCurrent=publicPending.every(',restoreEnd),partialEnd=app.indexOf('if(addedIncomplete)j.incomplete=',partialStart);
   const partial=new Function(...Object.keys(bindings),'publicPending','publicTechnical','revisedResults','revisedUnresolved','stagedPuts','signal','partial','let foreignHomeReview=false,addedIncomplete=0,keptOriginal=0;'+app.slice(partialStart,partialEnd));
