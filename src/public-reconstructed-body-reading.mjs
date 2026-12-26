@@ -5,6 +5,8 @@
 import {readReticleUnloadUiPair,readReticleUnloadUiWhole} from './publisher-equipment-ui-relations.mjs';
 import catalog from './public-reconstructed-body-catalog.json' with {type:'json'};
 import reviewedComplete from './reviewed-complete-native-source-groups.json' with {type:'json'};
+import {recoverInterleavedDurationReading} from './native-interleaved-duration-reading.mjs';
+import {nativeRepeatedBomGlyphs} from './pdf-interleaved-bom.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
@@ -379,7 +381,37 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
  // exact owner proof is present. Existing independent groups stay usable.
  return current()&&ownerCurrent()?{readings,affected,superseded,reviewedGroups:Object.freeze(reviewedGroups),current:boundCurrent}:null;
 }
-export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section,sections=null}={}){
+// Keep this optional reading independent from the catalogue and all
+// reviewed/physical associations. Each complete raw item has exactly one
+// current native owner; neither a foreign neighbour nor an existing reading
+// may be subsumed. A failed supplement never revokes the old catalogue.
+function interleavedDurationSupplement(g,s,occupied,operatorList,OPS,current){
+ try{
+  if(!operatorList||!OPS||s.rotation!==0||!current())return null;
+  const recovered=recoverInterleavedDurationReading(s.items,nativeRepeatedBomGlyphs(operatorList,OPS));
+  if(!recovered||!printedNumericInvariant(recovered.source,recovered.target).exact||translationIssues(recovered.source,recovered.target,true).length||!admitsDomainSentence(recovered.source,recovered.target)||!acceptsApprovedBrandText(recovered.source,recovered.target)||!acceptsApprovedEtchText(recovered.source,recovered.target))return null;
+  const owner=nativeItemOwnershipForPage(s.section),names=reviewedFontNames(s),view=crossViewStamp(s.view);
+  if(!owner||!names||!view)return null;
+  const prior=new Set([...occupied.map(r=>r.index),...g.members.flatMap(m=>Number.isSafeInteger(m.index)?[m.index]:m.nativeIndices??[])]);
+  const priorRaw=new Set(g.members.flatMap(m=>m.indices??[]));
+  const picked=new Set(recovered.indices),heading=new Set(recovered.headingIndices),found=[],covered=new Set();
+  if([...picked].some(i=>priorRaw.has(i)||heading.has(i)))return null;
+  for(const [index,row] of owner.rows.entries()){
+   if(!row?.indices.some(i=>picked.has(i)))continue;
+   if(prior.has(index)||row.indices.some(i=>!picked.has(i)||covered.has(i))||!reviewedOwnerSHA(row,s,names))return null;
+   for(const i of row.indices)covered.add(i);
+   found.push([index,JSON.stringify(row)]);
+  }
+  if(covered.size!==picked.size||found.length<2)return null;
+  const reading=Object.freeze({source:recovered.source,target:recovered.target,sourceSHA:boundedSourceSHA256(recovered.source),targetSHA:boundedSourceSHA256(recovered.target),indices:Object.freeze(found.map(([i])=>i)),sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false});
+  let valid=true;
+  return {rows:Object.freeze([reading]),current:()=>{
+   if(!valid)return false;
+   try{const liveOwner=nativeItemOwnershipForPage(s.section),liveNames=reviewedFontNames(s);return valid=current()&&crossViewStamp(s.view)===view&&!!liveNames&&equalRefs(liveNames,names)&&!!liveOwner&&found.every(([i,stamp])=>JSON.stringify(liveOwner.rows[i])===stamp);}catch{return valid=false;}
+  }};
+ }catch{return null;}
+}
+export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section,sections=null,operatorList=null,OPS=null}={}){
  try{
   if(typeof edition!=='string'||!section||!own(section,'p')||!Number.isSafeInteger(section.p))return null;
   const key=edition+':'+section.p,base=byPage.get(key),reviewed=reviewedByPage.get(key);
@@ -470,6 +502,7 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
   if(nitride){readings.push(nitride.reading);affected.push(...nitride.affected);}
   const complete=reviewedCompleteNativeGroups(reviewed,g,s,affected,readings,current,sections);
   if(!base&&!complete)return null;
+  const duration=interleavedDurationSupplement(g,s,[...affected,...(complete?.affected??[])],operatorList,OPS,current);
   // Observed drift irrevocably revokes only the new reviewed reading, not a
   // distinct existing catalogue's independently validated reading/primary.
   const scope=(rows,affected)=>({readings:Object.freeze(rows),affected:affected.length,affectedRows:Object.freeze(affected.map(r=>Object.freeze({...r})))});
@@ -479,11 +512,11 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
   const reviewedCurrent=()=>{if(!reviewedValid)return false;try{if(!current()){reviewedValid=false;return false;}const state=complete.current();if(state===null)return false;reviewedValid=state===true;}catch{reviewedValid=false;}return reviewedValid;};
   let singletonLive=!!complete?.reviewedGroups.some(g=>g.singletonBeforeProvider);
   const singletonCurrent=()=>{if(!singletonLive)return false;try{singletonLive=plainCrossInput(raw,section,sections)&&current();}catch{singletonLive=false;}return singletonLive;};
-  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),ordinary,reviewedScope,reviewedGroups:complete?.reviewedGroups??null,reviewedCurrent,singletonCurrent});return token;
+  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,duration,primaryGroups:Object.freeze(primaryGroups),ordinary,reviewedScope,reviewedGroups:complete?.reviewedGroups??null,reviewedCurrent,singletonCurrent});return token;
  }catch{return null;}
 }
 export function readPublicReconstructedBodyReading(token){
- try{const proof=tokens.get(token);if(!proof)return null;const reviewedCurrent=proof.reviewedCurrent();if(!proof.current())return null;const scope=reviewedCurrent?proof.reviewedScope:proof.ordinary;if(!scope)return null;const result=Object.freeze({...scope,sourceOnly:true,paintAuthority:false,ownerApproved:false,automaticStore:false});proofs.set(result,proof);return result;}catch{return null;}
+ try{const proof=tokens.get(token);if(!proof)return null;const reviewedCurrent=proof.reviewedCurrent();if(!proof.current())return null;const scope=reviewedCurrent?proof.reviewedScope:proof.ordinary;if(!scope)return null;const durationReadings=proof.duration?.current()?proof.duration.rows:undefined;const result=Object.freeze({...scope,...(durationReadings?{durationReadings}:{}),sourceOnly:true,paintAuthority:false,ownerApproved:false,automaticStore:false});proofs.set(result,proof);return result;}catch{return null;}
 }
 
 function primaryDocumentCurrent(p,sections){

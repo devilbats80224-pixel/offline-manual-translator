@@ -1249,7 +1249,7 @@ async function reconstructedBodySection(j,body){
   const current=()=>{
    const now=coverageRevision(j),live=doc.publicReconstructedBodyReadingAt(page);
    return j.doc===doc&&j.sections.includes(body)&&doc.sections[page-1]===sourcePage&&body.lines===bodyLines&&body.result===bodyTargets&&
-    JSON.stringify([bodyLines,bodyTargets])===pairs&&Array.isArray(now)&&revision.length===now.length&&revision.every((v,i)=>v===now[i])&&live?.readings===proof.readings&&live?.supersededReadings===proof.supersededReadings;
+    JSON.stringify([bodyLines,bodyTargets])===pairs&&Array.isArray(now)&&revision.length===now.length&&revision.every((v,i)=>v===now[i])&&live?.readings===proof.readings&&live?.supersededReadings===proof.supersededReadings&&live?.durationReadings===proof.durationReadings;
   };
   const blocked=source=>Boolean(sourceConflictFor(source,j.docConsumables,termMap))||findScopedCorrection(corrections,scope,source)!==null||findScopedCorrection(corrections,exactScope,source)!==null;
   if(proof.affectedRows.some(r=>!sourcePage.units[r.index]||blocked(sourcePage.units[r.index].text))||proof.readings.some(r=>blocked(r.source)))return null;
@@ -1303,6 +1303,12 @@ async function reconstructedBodySection(j,body){
    }
    if(guardDomainSenseDraft(r.source,{text:target}).issue)return null;
    lines.push(r.source);result.push(target);
+  }
+  // Recovered complete duration is an independent source-only reading:
+  // keep old cards when a scoped correction or glossary conflict holds it.
+  for(const r of proof.durationReadings??[]){
+   if(blocked(r.source)||r.indices.some(i=>!sourcePage.units[i]||blocked(sourcePage.units[i].text))||guardDomainSenseDraft(r.source,{text:r.target}).issue)continue;
+   lines.push(r.source);result.push(r.target);
   }
   if(!current()||!skipped.every(committed)||!shortCurrent()||!usedAssociations.every(r=>r.current())||!lines.length)return null;
   return {current:()=>current()&&skipped.every(committed)&&shortCurrent()&&usedAssociations.every(r=>r.current()),section:{label:'PDF 第 '+page+' 頁 · 核對來源閱讀（原圖未覆蓋）',lines,result,review:true,caution:true}};

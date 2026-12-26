@@ -72,6 +72,21 @@ test('actual app reading-only adapter keeps canonical rows, vetoes stale compani
  assert.equal((await run(job,body)).current(),true);
 });
 
+test('actual app duration supplement is visible on reading card alone and a scoped override holds only that supplement',async()=>{
+ const {guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a);
+ const body={label:'PDF 第 1 頁',lines:['Settings','Fragment A','Fragment B'],result:['設定','Fragment A','Fragment B']},native={label:body.label,units:body.lines.map(text=>({text}))};
+ const durationReadings=[{source:'33 minutes using Atlas Lab products with DI water',target:'耗時 33 分鐘，使用 Atlas Lab 的產品搭配去離子水。',indices:[1,2]}];
+ const proof={readings:[{source:'Settings',target:'設定'}],affectedRows:[{index:0}],durationReadings};
+ let live=proof;const job={doc:{fileDigest:'a'.repeat(64),sections:[native],publicReconstructedBodyReadingAt:()=>live},sections:[body]};
+ let overridden=false;
+ const bindings={coverageRevision:()=>[1],termsFor:()=>new Map(),memoryScopeFor:()=> 'litho',fileCorrectionScope:()=> 'litho:document-'+'a'.repeat(64),scopeFor:()=> 'litho',sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,source)=>overridden&&source==='Fragment A'?'other':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups:()=>null,readPublicPrimaryBodyReading:()=>null};
+ const run=new Function(...Object.keys(bindings),app.slice(a,b)+'return reconstructedBodySection;')(...Object.values(bindings)),before=JSON.stringify(body);
+ const all=await run(job,body);assert.deepEqual(all.section.result,['設定',durationReadings[0].target]);assert.equal(JSON.stringify(body),before);
+ overridden=true;assert.deepEqual((await run(job,body)).section.result,['設定']);
+ live={...proof,durationReadings:undefined};assert.equal(all.current(),false);assert.deepEqual((await run(job,body)).section.result,['設定']);
+});
+
 test('actual supplemental card obeys existing reading-side selector without replacing native body',async()=>{
  const {readFile}=await import('node:fs/promises');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');

@@ -307,7 +307,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       if(digest&&publicReconstructedBodyPages.some(q=>q.page===p&&q.pageCount===pd.numPages&&q.rotation===view.rotation&&q.rawCount===raw.items.length)){
         const edition=await digest;
         if(publicReconstructedBodyPages.some(q=>q.edition===edition&&q.page===p)){
-          const token=await preparePublicReconstructedBodyReading({source:new Uint8Array(documentBuffer),edition,pageCount:pd.numPages,raw,section,sections});
+          let durationOperators=null;
+          if(view.rotation===0&&raw.items.some(r=>/^\d{1,4} minutes?\b/u.test(r.str??'')))try{durationOperators=extracted.operatorList??=await pg.getOperatorList();}catch{/* Optional source-only supplement remains held. */}
+          const token=await preparePublicReconstructedBodyReading({source:new Uint8Array(documentBuffer),edition,pageCount:pd.numPages,raw,section,sections,operatorList:durationOperators,OPS:pdfjs.OPS});
           if(token)reconstructedBodyProofs.set(p,{edition,section,token});
         }
       }
