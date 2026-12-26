@@ -66,6 +66,34 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
 // original printed engineering spelling and explicit operator stay attached
 // to each numeric value; generic translation may not reorder these tokens.
 export const printedNumericTokens=s=>s.normalize('NFKC').match(/(?:[-+−±][ \t]*)?(?:\d+(?:[.,]\d+)*|\.\d+)(?:[Ee][-+−]?\d+)?/gu)?.map(x=>x.replace(/\s+/gu,'').replace('−','-'))??[];
+// A lexical hyphen is not a sign when the complete printed phrase proves
+// its role. Preserve the qualifier itself as an ordered numeric witness;
+// simply stripping a hyphen would otherwise allow a lost decade phase or
+// a changed threshold. No model ID, signed value, range, or unit conversion
+// is included. Keep offsets stable and all other printed bytes unchanged.
+const decadeSource=/(?<![A-Za-z0-9_/-])(early|mid|late)-[ \t]*((?:18|19|20)\d0)(?:['’]s|s)(?![A-Za-z0-9])/gu;
+const subLengthSource=/(?<![A-Za-z0-9._/-])sub-[ \t]*((?:[1-9]\d*(?:\.\d+)?|0\.\d+|\.\d+))[ \t]*(nm|[μµu]m|mm)(?![A-Za-z0-9])(?=[ \t]+(?:step heights?|feature widths?|line widths?|features?|dimensions?|thickness(?:es)?|resolution|gaps?|distances?|particles?)\b)/gu;
+const decadeTarget=/(?<![0-9])((?:18|19|20)\d0)[ \t]*年代[ \t]*(初期|中期|末期|晚期)/gu;
+const subLengthTarget=/(低於|小於)[ \t]*((?:[1-9]\d*(?:\.\d+)?|0\.\d+|\.\d+))[ \t]*(nm|[μµu]m|mm)(?![A-Za-z0-9])/gu;
+const phase={初期:'early',中期:'mid',末期:'late',晚期:'late'};
+const numericOrdinal=(s,at)=>printedNumericTokens(s.slice(0,at)).length;
+function lexicalNumericQualification(source,target){
+ const found=[];
+ for(const m of source.matchAll(decadeSource))found.push({at:m.index,hyphen:m.index+m[1].length,role:['decade',m[1],m[2]]});
+ for(const m of source.matchAll(subLengthSource))if(Number.isFinite(Number(m[1]))&&Number(m[1])>0)found.push({at:m.index,hyphen:m.index+3,role:['strict-below',m[1],m[2]]});
+ if(!found.length)return {source,target,match:true};
+ const observed=[];
+ for(const m of target.matchAll(decadeTarget))observed.push({at:m.index,role:['decade',phase[m[2]],m[1]]});
+ for(const m of target.matchAll(subLengthTarget)){
+  // Do not mistake a negated/forbidden lower threshold for a positive one.
+  if(/(?:不|非|無|不得|不能|不可|不應|不宜|不會|並非|並不|不是)[ \t]*$/u.test(target.slice(0,m.index))||!Number.isFinite(Number(m[2]))||Number(m[2])<=0)continue;
+  observed.push({at:m.index,role:['strict-below',m[2],m[3]]});
+ }
+ const witness=(text,items)=>items.sort((a,b)=>a.at-b.at).map(x=>[numericOrdinal(text,x.at),...x.role]);
+ const chars=source.split('');for(const x of found)chars[x.hyphen]=' ';
+ const normalized=chars.join('');
+ return {source:normalized,target:source===target?normalized:target,match:source===target||same(witness(source,found),witness(target,observed))};
+}
 const operators=s=>Array.from(s.matchAll(/(?:<=|>=|≤|≥|<|>|=|±)\s*[-+−]?(?:\d+(?:\.\d+)?|\.\d+)/gu),m=>m[0].replace(/\s+/gu,'').replace('−','-'));
 const measurements=s=>printedEngineeringLiteralRanges(s).map(([a,b])=>s.slice(a,b).replace(/\s+/gu,''));
 // A structured printed identifier is only lexically protected, not an
@@ -88,10 +116,10 @@ function protectedNumbers(text){
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function printedNumericInvariant(source,target){
- const left=protectedNumbers(source),right=protectedNumbers(target);
+ const lexical=lexicalNumericQualification(source,target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
  const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(stripCompoundExponents(quantities))),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
  const expected=witness(left),actual=witness(right);
- const rawOrderMatch=same(printedNumericTokens(source),printedNumericTokens(target));
+ const rawOrderMatch=same(printedNumericTokens(lexical.source),printedNumericTokens(lexical.target))&&lexical.match;
  // Keep the established independently checked thickness/part draft gate
  // and its raw-order warning. A similar but incomplete role must not gain
  // ordinary clear-reading admission via the new identifier separation.
@@ -111,5 +139,5 @@ export function printedNumericInvariant(source,target){
  // an independent source role establishes the standard. Keep them visible
  // for review; no generic translation or silent conversion earns acceptance.
  const unresolvedUnitRole=[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
- return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,exact:identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
+ return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,exact:lexical.match&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
 }
