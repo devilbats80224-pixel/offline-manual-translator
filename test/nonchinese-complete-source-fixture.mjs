@@ -8,6 +8,8 @@ import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument} from '../src/public-reconstructed-body-reading.mjs';
 import {printedNumericInvariant,printedNumericTokens} from '../src/printed-literal-policy.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';
+import {exactBrandOrder} from '../src/whole-source-operational-screen.mjs';
+import {acceptsApprovedBrandText} from '../src/approved-consumable-brands.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
@@ -48,6 +50,16 @@ export async function verifyNonChineseCompleteSourceFixture({doc,args,token,proo
  const reading=proof.readings.find(r=>r.targetSHA===targetSHA),member=g.members.find(r=>r.targetSHA===targetSHA),parts=indices.map(i=>s.units[i].text),source=parts.join(' ');
  assert.equal(reading.source,source);assert.equal(H(source),member.sourceSHA);assert.equal(H(reading.target),targetSHA);assert.equal(reading.targetSHA,targetSHA);
  let projected=source,negatives=0;
+ if(supplement){
+  // Existing independently reviewed Fo22 whole source remains the only
+  // exact target. Its source uppercase brand and canonical Chinese-reading
+  // brand must satisfy both screens; no duplicate target is imported.
+  assert.equal(H(source),'4110373007692b56148b5e97f805089dc5460c608f997377bbe6ba4e80e349a8');
+  assert.equal(acceptsApprovedBrandText(source,reading.target),true);
+  assert.equal(exactBrandOrder(source,reading.target),true);
+  const foreign=source.replace('SCOTCH-BRITE™','SCOTCH-BRIT™');assert.notEqual(foreign,source);
+  assert.equal(exactBrandOrder(foreign,reading.target),false);negatives++;
+ }
  if(rawStart!==undefined){
   const [base,raised,suffix]=args.raw.items.slice(rawStart,rawStart+3);
   assert.ok(base.str.endsWith(temp)&&raised.str==='o'&&suffix.str.startsWith('C.'));

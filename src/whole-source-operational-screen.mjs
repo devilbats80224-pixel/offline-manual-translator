@@ -1,5 +1,6 @@
 // Common exact operational polarity, direction, conditions and printed brand-order
 // checks for independently scoped whole-source readings. No authority or provider.
+import {approvedBrandTerm} from './approved-consumable-brands.mjs';
 const conditions=[
  [/\bbefore\b/giu,/(?:之前|以前|前)/gu],
  [/\bafter\b/giu,/(?:之後|以後|後)/gu],
@@ -37,6 +38,12 @@ export function conditionScreen(source,target){
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
 }
 export const exactBrandOrder=(source,target)=>{
- const tokens=t=>Array.from(t.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>m[0]);
+ const tokens=t=>Array.from(t.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>{
+  const printed=m[0],canonical=approvedBrandTerm(printed);
+  // The independently reviewed alias table is the only authority here.
+  // Match ASCII casing alone: marks, separators, unknown spellings, token
+  // counts and occurrence order remain exactly as printed.
+  return canonical&&canonical.toLowerCase()===printed.toLowerCase()?canonical:printed;
+ });
  return JSON.stringify(tokens(source))===JSON.stringify(tokens(target));
 };

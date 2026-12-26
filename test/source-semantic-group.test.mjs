@@ -405,3 +405,16 @@ test('explicit original not-able-to inability has exact operational polarity rat
  assert.equal(conditionScreen('Able to remove the residue','無法去除殘留物'),false);
  assert.equal(conditionScreen('Do not remove the residue','去除殘留物'),false);
 });
+
+test('exact printed brand order canonicalizes only registered brand casing',async()=>{
+ const {exactBrandOrder}=await import('../src/whole-source-operational-screen.mjs');
+ const {acceptsApprovedBrandText}=await import('../src/approved-consumable-brands.mjs');
+ const source='Clean with SCOTCH-BRITE™ and MiraWIPE®.',target='使用 Scotch-Brite™ 和 MiraWIPE® 清潔。';
+ assert.equal(acceptsApprovedBrandText(source,target),true);
+ assert.equal(exactBrandOrder(source,target),true);
+ for(const changed of ['使用 Scotch-Brite® 和 MiraWIPE® 清潔。','使用 Scotch-Brite™ 清潔。','使用 Scotch-Brite™ Scotch-Brite™ 和 MiraWIPE® 清潔。','使用 MiraWIPE® 和 Scotch-Brite™ 清潔。','使用 ScotchBrite™ 和 MiraWIPE® 清潔。','使用 Scotch-Brite™ 和 MIRAWIPE® 清潔。','使用 Scotch-Brite™ 和 Foreign™ 清潔。'])assert.equal(exactBrandOrder(source,changed),false);
+ assert.equal(exactBrandOrder('Clean with SCOTCH-BRIT™.','使用 Scotch-Brite™ 清潔。'),false);
+ assert.equal(exactBrandOrder('Clean with SCOTCH-BRITE℠.','使用 Scotch-Brite™ 清潔。'),false);
+ assert.equal(exactBrandOrder('Clean the UNKNOWN™.','清潔 Unknown™。'),false);
+ assert.equal(exactBrandOrder('Clean with SCOTCH-BRITE™.','使用 SCOTCH-BRITE™ 清潔。'),true);
+});
