@@ -3117,7 +3117,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           let cachedDraft=null;
           let a=abrasiveBath??nativeObjective??(remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:lexicalLabel?{text:lexicalLabel,review:false,caution:false}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:controlledDraft??(panelLabel?{text:panelLabel,review:false,caution:false}:(cachedDraft=readSourceBoundDraft(cache,cacheKey,memoArgs))));
           const freshDraft=!a;let cacheableFresh=false,chunkCurrent=null;
-          if(freshDraft){const pieces=[],parts=(source.length>550?completeParagraphParts(source):null)??splitLong(source);
+          if(freshDraft){const pieces=[],parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
             for(const part of parts){
               if(cancelled)throw new DOMException('已暫停','AbortError');
               pieces.push(await renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason)),{...renderContext,
