@@ -68,31 +68,31 @@ export function prepareTrailingUrlRasterContext(canvas){
   return ctx;
  }catch{return null;}
 }
-export async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha=false){
- let task;
+export async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha=false,includeRawItems=false,onStage){
+ let task;const stage=s=>{try{onStage?.(s);}catch{}};
  try{
-  task=open(new Uint8Array(bytes));const doc=await task.promise,page=await doc.getPage(pageNumber);
+  stage('open');task=open(new Uint8Array(bytes));const doc=await task.promise,page=await doc.getPage(pageNumber);
   if(doc.numPages>24||signal?.aborted)return null;
-  const native=(await page.getTextContent()).items.filter(i=>typeof i.str==='string'&&i.str.trim());
+  stage('native-text');const all=(await page.getTextContent()).items, native=all.filter(i=>typeof i.str==='string'&&i.str.trim());
   const items=native.map(i=>[i.str,i.transform,i.width,i.height]);
   const nativeItems=native.map(i=>[i.str,i.dir,i.transform,i.width,i.height]);
   const renders=[];
   for(const scale of [1,1.5]){
    if(signal?.aborted)return null;
-   const vp=page.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
+   stage('viewport');const vp=page.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
    if(!(w>0&&h>0&&w*h<=2_000_000))return null;
-   const canvas=createCanvas(w,h);
+   stage('canvas');const canvas=createCanvas(w,h);
    try{
     const urlContext=whiteBackedAlpha?prepareTrailingUrlRasterContext(canvas):null;
     if(whiteBackedAlpha&&!urlContext)return null;
-    await page.render({canvas,viewport:vp,background:'white'}).promise;
-    const ctx=canvas.getContext('2d',{willReadFrequently:true}),pixels=ctx.getImageData(0,0,w,h).data;
+    stage('render');await page.render({canvas,viewport:vp,background:'white'}).promise;
+    stage('pixels');const ctx=canvas.getContext('2d',{willReadFrequently:true}),pixels=ctx.getImageData(0,0,w,h).data;
     if(whiteBackedAlpha&&(ctx!==urlContext||ctx.getContextAttributes?.()?.alpha!==true||ctx.getContextAttributes?.()?.colorSpace!=='srgb'))return null;
     if(whiteBackedAlpha)for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255)return null;
     renders.push({w,h,pixels,point:(x,y)=>vp.convertToViewportPoint(x,y)});
    }finally{canvas.width=canvas.height=1;}
   }
-  return {items,nativeItems,renders,pages:doc.numPages,view:page.view,rotation:page.rotate};
+  stage('complete');return {items,nativeItems,renders,pages:doc.numPages,view:page.view,rotation:page.rotate,...(includeRawItems?{rawItems:all.filter(i=>typeof i.str==='string'&&i.str.length>0).map(i=>[i.str,i.transform,i.width,i.height])}:{})};
  }finally{if(task)await task.destroy().catch(()=>{});}
 }
 function delta(a,b,scopes,onRefusal){

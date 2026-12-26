@@ -27,7 +27,8 @@ test('exact source cyan-blue coverage is independently proved on white, not gene
   return {original,clean,expected,candidate,scopes:[[2,2,25,15]],protectedSource:[[20,2,24,15]],used:[true],ink};};
  const g=make();assert.equal(proveNativeLogicalRoleRenderScale(g),null);assert.deepEqual(proveNativeLogicalRoleSourceInkRenderScale(g,['#0059ab'])?.removed,[25]);
  for(const mutate of [v=>v.ink(v.original,4,3,[0,120,171]),v=>v.ink(v.clean,4,3,[254,254,254]),v=>{v.ink(v.expected,12,3,[0,90,100]);v.ink(v.candidate,12,3,[0,90,100]);},v=>v.ink(v.original,22,3)]){const v=make();mutate(v);assert.equal(proveNativeLogicalRoleSourceInkRenderScale(v,['#0059ab']),null);}
- assert.equal(proveNativeLogicalRoleSourceInkRenderScale(g,['#2c2e35']),null);
+ const reasons=[];assert.equal(proveNativeLogicalRoleSourceInkRenderScale(g,['#2c2e35'],r=>reasons.push(r)),null);assert.equal(reasons.at(-1),'source-ink-mixture');
+ const exterior=make();exterior.ink(exterior.original,30,20);assert.equal(proveNativeLogicalRoleSourceInkRenderScale(exterior,['#0059ab'],r=>reasons.push(r)),null);assert.equal(reasons.at(-1),'exterior-delta');
 });
 test('append-only graph accepts fresh selected resources/content but rejects old resource and other page mutation',async()=>{
  const {PDFDocument,PDFName,PDFArray}=await import('pdf-lib'),{proveNativeLogicalRoleCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs');
@@ -72,4 +73,37 @@ test('actual pdf-lib image assembly retains original page metadata and indirect 
   const altered=await load(final);altered.getPage(0).node.set(N('Annots'),altered.context.obj([]));assert.equal(await check(await altered.save({useObjectStreams:false})),null);assert.equal(reasons.at(-1),'selected-page-metadata');
   const modified=await load(final);modified.getPage(1).setCropBox(1,1,25,25);assert.equal(await check(await modified.save({useObjectStreams:false})),null);assert.equal(reasons.at(-1),'original-object-changed');
  }
+});
+test('actual Type3 carrier all ten reviewed headings preserve exact whitespace fragments and independent position',async()=>{
+ const {PDFDocument,PDFName,StandardFonts}=await import('pdf-lib'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{appendDisplayScopedPageCarriers}=await import('../src/pdf-native-chinese-carrier.mjs'),{reviewedLogicalRolePins,reviewedLogicalRoleTargets}=await import('../src/logical-role-source-pins.mjs'),{proveNativeLogicalRoleCarrierSequence}=await import('../src/native-logical-role-physical-candidate.mjs');
+ const N=PDFName.of,sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
+ const pins=reviewedLogicalRolePins.filter(p=>p.members.length===1&&p.role.endsWith('-heading')),groups=new Map();
+ for(const p of pins){const k=p.edition+':'+p.page;groups.set(k,[...(groups.get(k)??[]),p]);}
+ assert.equal(pins.length,10);assert.equal(groups.size,8);
+ const read=async data=>{const task=getDocument({data:new Uint8Array(data),disableFontFace:false,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});try{
+  const pg=await(await task.promise).getPage(1),raw=(await pg.getTextContent()).items.filter(i=>typeof i.str==='string'&&i.str.length>0);
+  const map=i=>[i.str,i.transform,i.width,i.height];return {rawItems:raw.map(map),items:raw.filter(i=>i.str.trim()).map(map)};
+ }finally{await task.destroy();}};
+ let oldRedPages=0,newGreenRows=0,rejections=0;
+ for(const wide of [true,false])for(const list of groups.values()){
+  const doc=await PDFDocument.create(),page=doc.addPage([600,120]),font=await doc.embedFont(StandardFonts.Helvetica);page.drawText('Original',{x:50,y:95,size:8,font});
+  const cleanBytes=await doc.save({useObjectStreams:false}),clean=await read(cleanBytes),rows=list.map((p,i)=>({box:[0,5+i*30,550,30+i*30],localized:reviewedLogicalRoleTargets[p.targetSHA],placement:{x:5,y:15+i*30,size:8},measure:ch=>wide?.8:ch===' '?.224:/[0-9.]/u.test(ch)?.56:1}));
+  const bytes=await appendDisplayScopedPageCarriers({visiblePdf:cleanBytes,visibleSha:await sha(cleanBytes),pageNumber:1,displayRotation:0,rows});
+  assert.ok(bytes);const final=await read(bytes),oldItems=final.items.slice(clean.items.length);
+  const oldRed=oldItems.length!==rows.length||oldItems.some((v,i)=>v[0]!==rows[i].localized);assert.equal(oldRed,wide);if(oldRed)oldRedPages++;
+  assert.ok(proveNativeLogicalRoleCarrierSequence(clean,clean,final,rows));newGreenRows+=rows.length;
+  const first=clean.rawItems.length,space=final.rawItems.findIndex((item,i)=>i>=first&&item[0]===' ');
+  if(wide&&space>=0){
+   const clone=()=>structuredClone(final),mutations=[
+    [f=>f.rawItems.splice(space,1),'carrier-text'],
+    [f=>{f.rawItems[space][1][4]+=.5;},'carrier-fragment-position'],
+    [f=>{f.rawItems[space][2]+=.5;},'carrier-fragment-advance'],
+    [f=>f.rawItems.splice(space,0,structuredClone(f.rawItems[space])),'carrier-text'],
+    [f=>{f.rawItems[0][1][4]+=.5;},'original-native-changed'],
+    [f=>f.rawItems.push(structuredClone(f.rawItems.at(-1))),'carrier-extra']
+   ];
+   for(const [mutate,reason] of mutations){const bad=clone(),reasons=[];mutate(bad);bad.items=bad.rawItems.filter(item=>item[0].trim());assert.equal(proveNativeLogicalRoleCarrierSequence(clean,clean,bad,rows,r=>reasons.push(r)),false);assert.equal(reasons.at(-1),reason);rejections++;}
+  }
+ }
+ assert.equal(oldRedPages,8);assert.equal(newGreenRows,20);assert.equal(rejections,48);
 });

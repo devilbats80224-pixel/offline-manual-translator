@@ -43,11 +43,42 @@ export function planReviewedRoleTargetFlow(groups,measure){
   return {rows,slots};
  }catch{return null;}
 }
-function nativeCarrierSequence(clean,visible,final,rows){
- if(!same(clean.items,visible.items))return false;
- let p=0;const additions=[];
- for(const item of final.items){if(p<clean.items.length&&same(item,clean.items[p]))p++;else additions.push(item);}
- return p===clean.items.length&&additions.length===rows.length&&additions.every((item,i)=>item[0]===rows[i].localized&&carrierOwner(item,rows,0)===i);
+// PDF.js may emit a distinct, physically measured whitespace item inside
+// a Type3 carrier. Retain the real fragment, never synthesize a space or
+// normalize a target, and prove the complete original prefix unchanged.
+export function proveNativeLogicalRoleCarrierSequence(clean,visible,final,rows,onRefusal){
+ const hold=reason=>{try{onRefusal?.(reason);}catch{}return false;};
+ try{
+  const bound=f=>Array.isArray(f?.items)&&Array.isArray(f.rawItems)&&f.rawItems.every(item=>Array.isArray(item)&&item.length===4&&typeof item[0]==='string'&&item[0].length>0)&&same(f.items,f.rawItems.filter(item=>item[0].trim()));
+  if(![clean,visible,final].every(bound)||!Array.isArray(rows)||!rows.length||rows.length>24)return hold('native-shape');
+  if(!same(clean.items,visible.items)||!same(clean.rawItems,visible.rawItems))return hold('visible-native-changed');
+  if(!same(clean.rawItems,final.rawItems.slice(0,clean.rawItems.length)))return hold('original-native-changed');
+  const additions=final.rawItems.slice(clean.rawItems.length);let at=0;
+  for(const [i,row] of rows.entries()){
+   const {localized,placement:p,measure}=row??{};
+   if(typeof localized!=='string'||!localized.trim()||localized.length>96||typeof measure!=='function'||![p?.x,p?.y,p?.size].every(Number.isFinite)||p.size<8)return hold('carrier-row-shape');
+   let text='',advance=0,first=null,last=null;
+   while(at<additions.length&&text!==localized){
+    const item=additions[at++];if(!Array.isArray(item)||item.length!==4)return hold('carrier-fragment-shape');
+    const [part,tr,w,h]=item;
+    if(typeof part!=='string'||!part.length||!localized.startsWith(text+part))return hold('carrier-text');
+    if(!Array.isArray(tr)||tr.length!==6||!tr.every(Number.isFinite)||![w,h].every(Number.isFinite)||w<=0||
+       [p.size,0,0,p.size,p.x+advance,p.y].some((n,j)=>Math.abs(tr[j]-n)>.08))return hold('carrier-fragment-position');
+    const widths=Array.from(part,ch=>Math.round(measure(ch)*1000));
+    if(widths.some(n=>!Number.isFinite(n)||n<110||n>1800))return hold('carrier-fragment-advance');
+    const expected=widths.reduce((n,v)=>n+v,0)*p.size/1000;
+    if(Math.abs(w-expected)>.08)return hold('carrier-fragment-advance');
+    first??=item;last=item;text+=part;advance+=expected;
+   }
+   if(!first||text!==localized)return hold('carrier-text-incomplete');
+   // Entire concatenated group must still have one and only one actual
+   // candidate owner using the previous strict scope/transform verifier.
+   const actualAdvance=last[1][4]+last[2]-first[1][4];
+   if(Math.abs(actualAdvance-advance)>.16||carrierOwner([text,first[1],actualAdvance,first[3]],rows,0)!==i)return hold('carrier-owner');
+  }
+  if(at!==additions.length)return hold('carrier-extra');
+  return true;
+ }catch{return hold('carrier-exception');}
 }
 // The actual source omission must be branded. Both full-document graph
 // preservation and native target transcript are checked independently of
@@ -90,15 +121,23 @@ export async function prepareReviewedLogicalRolePhysicalCandidate({source,omissi
   const result=[],seenFrames=new WeakSet(),seenBuffers=new WeakSet();
   for(const [mode,disableFontFace] of [['default',false],['outline',true]]){
    stage('independent-'+mode);
-   const opener=b=>open(b,{disableFontFace}),a=await readPage(opener,source,pageNumber,createCanvas,signal),b=await readPage(opener,clean,pageNumber,createCanvas,signal),v=await readPage(opener,visible.visiblePdf,pageNumber,createCanvas,signal),f=await readPage(opener,final,pageNumber,createCanvas,signal);
-   if(!a||!b||!v||!f||!await live()||[b,v,f].some(x=>x.rotation!==0||x.pages!==a.pages||!same(x.view,a.view))||!nativeCarrierSequence(b,v,f,visible.rows)||
-      !independentNativeParagraphFrames([a,b,v,f].flatMap(x=>x.renders)))return null;
+   const opener=b=>open(b,{disableFontFace}),read=async(data,role)=>{
+    const result=await readPage(opener,data,pageNumber,createCanvas,signal,false,true,s=>stage('independent-'+mode+'-'+role+'-'+s));return result;
+   };
+   const a=await read(source,'original');if(!a)return null;
+   const b=await read(clean,'clean');if(!b)return null;
+   const v=await read(visible.visiblePdf,'visible');if(!v)return null;
+   const f=await read(final,'carrier');if(!f)return null;
+   if(!await live()){stage('independent-'+mode+'-source-current');return null;}
+   if(a.rotation!==0||[b,v,f].some(x=>x.rotation!==0||x.pages!==a.pages||!same(x.view,a.view))){stage('independent-'+mode+'-page-geometry');return null;}
+   if(!proveNativeLogicalRoleCarrierSequence(b,v,f,visible.rows,reason=>stage('independent-'+mode+'-'+reason)))return null;
+   if(!independentNativeParagraphFrames([a,b,v,f].flatMap(x=>x.renders))){stage('independent-'+mode+'-frame-identity');return null;}
    for(const frame of [a,b,v,f].flatMap(x=>x.renders)){
-    if(seenFrames.has(frame)||seenBuffers.has(frame.pixels.buffer))return null;
+    if(seenFrames.has(frame)||seenBuffers.has(frame.pixels.buffer)){stage('independent-'+mode+'-frame-alias');return null;}
     seenFrames.add(frame);seenBuffers.add(frame.pixels.buffer);
    }
    for(const [i,scale] of [1,1.5].entries()){
-    const proof=proveNativeLogicalRoleSourceInkRenderScale({original:a.renders[i],clean:b.renders[i],expected:v.renders[i],candidate:f.renders[i],scopes:plan.slots.map(s=>s.scope),used:plan.slots.map(s=>s.used),protectedSource},plan.slots.map(s=>s.ink));
+    const proof=proveNativeLogicalRoleSourceInkRenderScale({original:a.renders[i],clean:b.renders[i],expected:v.renders[i],candidate:f.renders[i],scopes:plan.slots.map(s=>s.scope),used:plan.slots.map(s=>s.used),protectedSource},plan.slots.map(s=>s.ink),reason=>stage('independent-'+mode+'-pixel-'+scale+'-'+reason));
     // Protected regions were independently disjoint in original geometry;
     // every pixel outside the selected exact scopes remains byte-identical.
     if(!proof)return null;result.push({mode,scale,...proof});
