@@ -1274,7 +1274,7 @@ const nativeParagraphPhysicalTokens=new WeakMap();
 function registerNativeParagraphPhysicalReadings(j,entry){
  try{const doc=j.doc,records=nativeParagraphReadings.get(entry)?.filter(r=>r.group?.role!=='native-reviewed-short-step');if(!records?.length||!j.sections.includes(entry)||typeof doc.prepareNativeParagraphReadingSource!=='function')return;
   const tokens=records.map(reading=>bindNativeParagraphPhysicalReading({doc,reading,body:entry,current:()=>j.doc===doc&&j.sections.includes(entry)}));
-  if(tokens.every(Boolean))nativeParagraphPhysicalTokens.set(entry,Object.freeze(tokens));
+  if(tokens.every(Boolean)){const sealed=Object.freeze(tokens);nativeParagraphPhysicalTokens.set(entry,sealed);doc.registerNativeSingletonReadings?.(entry,sealed);}
  }catch{/* Source-only lane remains held. */}
 }
 // Private current source-only bridge for a future independently attested whole
@@ -1935,7 +1935,7 @@ async function exportResult(j,generation){
       requireCurrentRenderGeneration(generation);
     }
     if(!current())throw new StaleRenderGenerationError();
-    return doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true});
+    return doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeReviewedCurrent:current});
   });
 }
 let sopWarmComparison=null;
@@ -1980,7 +1980,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
         const canvas=[original,second][i];bindCommittedRenderFrame(canvas,originalGeneration);canvas.id=id;$(id).replaceWith(canvas);
       }
       stage.dataset.ready='true';stage.dataset.page=String(p);
-      stage.dataset.renderPath='local-region-original';delete stage.dataset.atomicPrimaryProof;delete stage.dataset.atomicPrimaryStage;
+      stage.dataset.renderPath='local-region-original';delete stage.dataset.atomicPrimaryProof;delete stage.dataset.atomicPrimaryStage;delete stage.dataset.reviewedSingletonStage;
       stage.dataset.imagesReady=j.doc.hasEnglish===false?String(imageOnlyPreviewCurrent(j,p)):'true';delete stage.dataset.updating;
       const hasFailedOwnerSlot=corrections.some(q=>q.association?.role==='rotated-raster'&&q.association.edition===j.doc.fileDigest&&q.association.page===p);
       $('pdf-compare-note').textContent=hasFailedOwnerSlot?'這頁有核對過的圖字，但這台裝置未能核對原圖位置，先顯示原頁。':
@@ -2024,6 +2024,11 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     const atomicWorkerStages=['not-dispatched','worker-timeout','worker-reply-admission','mixed-source','mixed-omission-raster','mixed-visible-fit','mixed-visible-foreground','mixed-search-carrier','mixed-visible-resource-projection','mixed-final-resource-projection','mixed-nonselected-pages','mixed-raw-carrier-occurrences','mixed-independent-reopen','mixed-pixel-proof'];
     if(atomicDiagnostic){const rasterEvidence=atomicPrimaryHostRasterEvidence(atomicDiagnostic.rasterEvidence);stage.dataset.atomicPrimaryStage=JSON.stringify({stage:atomicStages.includes(atomicDiagnostic.stage)?atomicDiagnostic.stage:'unknown',workerStage:atomicWorkerStages.includes(atomicDiagnostic.workerStage)?atomicDiagnostic.workerStage:'unknown',hostStage:atomicPrimaryHostStage(atomicDiagnostic.hostStage),fallback:atomicDiagnostic.fallback===true,...(rasterEvidence?{rasterEvidence}:{})});}
     else delete stage.dataset.atomicPrimaryStage;
+    const singletonDiagnostic=pdf.layout?.find(r=>r.kind==='native-reviewed-singleton-boundary'&&r.page===p);
+    const singletonStages=['competing-owner-held','source','source-held','dispatch-held','worker','worker-held','host','host-held','member-held','exception-held','composition-held','save-reopen-held','preview-proved','save-reopen-proved'];
+    if(singletonDiagnostic&&singletonStages.includes(singletonDiagnostic.stage)&&Number.isSafeInteger(singletonDiagnostic.placed)&&singletonDiagnostic.placed>=0&&singletonDiagnostic.placed<=4)
+     stage.dataset.reviewedSingletonStage=JSON.stringify({stage:singletonDiagnostic.stage,placed:singletonDiagnostic.placed});
+    else delete stage.dataset.reviewedSingletonStage;
     const contextualProof=contextualNativeSummary(j,p,pdf);if(contextualProof){stage.dataset.contextualExpected=String(contextualProof.expected);stage.dataset.contextualVerified=String(contextualProof.verified);}else{delete stage.dataset.contextualExpected;delete stage.dataset.contextualVerified;}
     if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     delete stage.dataset.updating;

@@ -28,7 +28,7 @@ export function getPdfPreviewOutput(job,page,imageCurrent){
   cache.delete(page);cache.set(page,previous);return previous.promise;
  }
  cache.delete(page);
- const value={scope,generation,promise:Promise.resolve().then(async()=>{requireCurrentRenderGeneration(generation);const result=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page);requireCurrentRenderGeneration(generation);return result;})};
+ const value={scope,generation,promise:Promise.resolve().then(async()=>{requireCurrentRenderGeneration(generation);const result=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,null,{nativeReviewedCurrent:generation.current});requireCurrentRenderGeneration(generation);return result;})};
  cache.set(page,value);
  while(cache.size>2)cache.delete(cache.keys().next().value);
  value.promise.catch(()=>{if(cache.get(page)===value)cache.delete(page);});
@@ -60,7 +60,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   const canvases=allocate();
   const localHost=typeof allocateTarget==='function';
   const stopped=()=>directFrames.get(job)!==state||localHost&&state.last!==value||shouldStop?.();
-  const pdf=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{shouldStop:stopped,allocateTarget,nativeScopedPreview});
+  const pdf=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{shouldStop:stopped,allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current});
   if(!generation.current()){
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
    requireCurrentRenderGeneration(generation);

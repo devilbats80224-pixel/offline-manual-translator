@@ -245,3 +245,18 @@ test('image-only committed frame and cache latch exact OCR-current predicate aft
  const fresh=await getPdfDirectPreview(job,1,allocate,{imageCurrent:exact});
  assert.notEqual(fresh,direct);assert.equal(calls,3);
 });
+
+test('reviewed singleton source-only reading generation invalidates actual preview and Save cache without changing native targets',async()=>{
+ const {job,calls}=unseen(),states=[0,0];
+ job.doc.captureNativeSingletonRenderState=pages=>{
+  const values=pages.map(p=>states[p-1]);let valid=true;
+  return ()=>valid=valid&&pages.every((p,i)=>states[p-1]===values[i]);
+ };
+ const prior=await getPdfPreviewOutput(job,1),other=await getPdfPreviewOutput(job,2),oldSave=await save(job);
+ const oldDirect=await getPdfDirectPreview(job,1,allocate);
+ const oldGeneration=generation(job);states[0]++;assert.equal(oldGeneration.current(),false);
+ states[0]--;assert.equal(oldGeneration.current(),false);states[0]++;
+ assert.notEqual(await getPdfPreviewOutput(job,1),prior);assert.notEqual(await getPdfDirectPreview(job,1,allocate),oldDirect);
+ assert.notEqual(await save(job),oldSave);assert.equal(await getPdfPreviewOutput(job,2),other);
+ assert.equal(calls.filter(x=>x.p===2).length,1);
+});

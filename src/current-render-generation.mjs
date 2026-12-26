@@ -83,12 +83,12 @@ export function capturePageRenderGeneration(job,page,figureFor,imageCurrent){
   const doc=job?.doc,native=(doc?.sections??job?.sections)?.[page-1],body=job?.sections?.[page-1],
     figure=figureFor(job,page),underlying=effectiveFigureInput(job,page),repairs=job?.repairs,glossary=job?.glossary,edition=doc?.fileDigest;
   if(!doc||!native||typeof figureFor!=='function'||imageCurrent!==undefined&&typeof imageCurrent!=='function')return null;
-  const paint=nativePaintGeneration(native,doc);
+  const paint=nativePaintGeneration(native,doc),reading=doc.captureNativeSingletonRenderState?.([page]);
   const state=()=>encode([body,figure,underlying,repairs]);
   const bytes=state();
   const current=latch(()=>job.doc===doc&&doc.fileDigest===edition&&(doc.sections??job.sections)[page-1]===native&&
    job.sections?.[page-1]===body&&effectiveFigureInput(job,page)===underlying&&figureFor(job,page)===figure&&job.repairs===repairs&&job.glossary===glossary&&
-   state()===bytes&&paint()&&(imageCurrent===undefined||imageCurrent(job,page)===true));
+   state()===bytes&&paint()&&(!reading||reading()===true)&&(imageCurrent===undefined||imageCurrent(job,page)===true));
   return current()?Object.freeze({current}):null;
  }catch{return null;}
 }
@@ -102,9 +102,10 @@ export function captureDocumentRenderGeneration(job,readRevision){
   const revision=readRevision(job),context=captureOutputCoverageContext(doc,body,images,revision);
   if(!context)return null;
   const paint=doc.renderComparison?doc.sections.map(p=>nativePaintGeneration(p,doc)):[];
+  const reading=doc.captureNativeSingletonRenderState?.(doc.sections.map(p=>p.p));
   const repairBytes=encode(repairs);
   const current=latch(()=>job.doc===doc&&job.repairs===repairs&&encode(repairs)===repairBytes&&
-    outputCoverageCurrent(context,doc,job.sections,job.imageSections,readRevision(job))&&paint.every(p=>p?.()));
+    outputCoverageCurrent(context,doc,job.sections,job.imageSections,readRevision(job))&&paint.every(p=>p?.())&&(!reading||reading()===true));
   return current()?Object.freeze({current,context,doc}):null;
  }catch{return null;}
 }

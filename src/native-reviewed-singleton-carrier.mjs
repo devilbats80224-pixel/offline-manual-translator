@@ -98,13 +98,14 @@ async function prepareCarrier({input,source,open,createCanvas,signal,onStage,pre
 }
 
 const hostProofs=new WeakMap(),hostDispatches=new WeakMap(),latestHostDispatches=new WeakMap(),consumedWorkerReceipts=new WeakSet();
-export function beginReviewedSingletonHostDispatch(input,source,revision){
+export function beginReviewedSingletonHostDispatch(input,source,revision,current=()=>true){
  try{
+  if(typeof current!=='function'||current()!==true)return null;
   const wire=prepareReviewedSingletonCarrierWire(input,source,revision);if(!wire)return null;
   const previous=latestHostDispatches.get(input),prior=previous&&hostDispatches.get(previous);
   if(prior&&revision<=prior.wire.nativeSingleton.revision)return null;
   const token=Object.freeze({wire,sourceOnly:true,paintAuthority:false});
-  hostDispatches.set(token,{input,source,wire,used:false});latestHostDispatches.set(input,token);return token;
+  if(current()!==true)return null;hostDispatches.set(token,{input,source,wire,used:false,current});latestHostDispatches.set(input,token);return token;
  }catch{return null;}
 }
 export function reviewedSingletonHostCurrent(result){
@@ -116,7 +117,7 @@ export function reviewedSingletonHostCurrent(result){
 // clean/visible/final bytes at all five normal default-renderer scales.
 // No worker proof alone grants this role.
 export async function verifyReviewedSingletonHostCarrier({dispatch,input,source,receipt,open,createCanvas,signal,onStage}={}){
- const stage=s=>{try{onStage?.(s);}catch{}},single=reviewedSingletonCarrierInputCurrent(input,source),joint=!single&&reviewedSingletonJointCarrierInputCurrent(input,source),live=()=>!signal?.aborted&&latestHostDispatches.get(input)===dispatch&&(single?reviewedSingletonCarrierInputCurrent(input,source):joint&&reviewedSingletonJointCarrierInputCurrent(input,source));
+ const stage=s=>{try{onStage?.(s);}catch{}},single=reviewedSingletonCarrierInputCurrent(input,source),joint=!single&&reviewedSingletonJointCarrierInputCurrent(input,source),live=()=>!signal?.aborted&&latestHostDispatches.get(input)===dispatch&&hostDispatches.get(dispatch)?.current()===true&&(single?reviewedSingletonCarrierInputCurrent(input,source):joint&&reviewedSingletonJointCarrierInputCurrent(input,source));
  try{
   const bound=hostDispatches.get(dispatch);
   if(!bound||bound.used||bound.input!==input||bound.source!==source||!live()||typeof open!=='function'||typeof createCanvas!=='function'||!isNativeWorkerReceipt(receipt)||!receipt.nativeSingleton||!receipt.nativeSingletonIntent||typeof receipt.readSingletonLayers!=='function'||consumedWorkerReceipts.has(receipt))return null;
@@ -145,7 +146,7 @@ export async function verifyReviewedSingletonHostCarrier({dispatch,input,source,
    const graph=await proveNativeLogicalRoleCarrierPreservation({clean:plan.omitted.bytes,cleanSha:b.cleanSha,candidate:bytes,selectedPage:pageNumber,current:live});
    if(!graph||graph.candidateSHA!==sha||!live())return null;
   }
-  const proofs=[],seen=new WeakSet(),buffers=new WeakSet(),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
+  let preview=null;const proofs=[],seen=new WeakSet(),buffers=new WeakSet(),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
   for(const scale of scales){
    if(!live())return null;const prefix='host-default-'+String(scale).replace('.','-');
    const read=async(data,role)=>{stage(prefix+'-'+role);const result=await readReviewedSingletonPageAtScale(opener,data,pageNumber,createCanvas,signal,scale,s=>stage(prefix+'-'+role+'-'+s));return live()?result:null;};
@@ -157,10 +158,74 @@ export async function verifyReviewedSingletonHostCarrier({dispatch,input,source,
    // Worker visible cannot hide a different intermediate from the final.
    if(all[3].w!==all[4].w||all[3].h!==all[4].h||all[3].pixels.some((x,i)=>x!==all[4].pixels[i]))return null;
    const proof=proveReviewedSingletonRenderScale({original:all[0],clean:all[1],expected:all[2],candidate:all[4],scopes:b.scopes,used:b.used,protectedSource:plan.protectedSource},scale,r=>stage(prefix+'-pixel-'+r));if(!proof||!live())return null;
+   if(scale===1){preview={w:all[0].w,h:all[0].h,original:await hash(all[0].pixels),final:await hash(all[4].pixels)};if(!live())return null;}
    proofs.push({mode:'default',scale,...proof});
   }
-  if(proofs.length!==5||await hash(final)!==receipt.finalSha||!live())return null;
+  if(proofs.length!==5||!preview||await hash(final)!==receipt.finalSha||!live())return null;
   const sealed=final.slice(),result=Object.freeze({binding:freeze({...b,hostProofs:proofs,physicalAcceptance:'host-default-proved'}),read:()=>sealed.slice(),rows:freeze(groups.flatMap(g=>g.scopes.map((scope,line)=>({ordinal:g.ordinal,line,scope:scope.slice(),translation:g.target}))))});
-  hostProofs.set(result,{live,valid:true});return reviewedSingletonHostCurrent(result)?result:null;
+  hostProofs.set(result,{live,valid:true,preview});return reviewedSingletonHostCurrent(result)?result:null;
  }catch{return null;}
+}
+
+// The actual visible scale-one canvases must be the exact previously
+// independently rendered default frames; source-only omitted slots do not
+// borrow a target-paint claim from adjacent filled slots.
+export async function reviewedSingletonHostPreviewMatches(host,before,after){
+ try{
+  const r=hostProofs.get(host),p=r?.preview;if(!p||!reviewedSingletonHostCurrent(host)||before===after||before.width!==p.w||after.width!==p.w||before.height!==p.h||after.height!==p.h)return false;
+  const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,p.w,p.h).data;
+  const a=read(before),b=read(after);
+  if(a.length!==p.w*p.h*4||b.length!==a.length||a.buffer===b.buffer)return false;
+  return await hash(a)===p.original&&await hash(b)===p.final&&reviewedSingletonHostCurrent(host)&&await hash(read(before))===p.original&&await hash(read(after))===p.final&&reviewedSingletonHostCurrent(host);
+ }catch{return false;}
+}
+
+// Re-open the actual output, not just the prior worker carrier. If another
+// page was changed or an append is not structurally proved, this transaction
+// stays held and normal independent output is retained. Generic stamped
+// regions never grant permission to touch any selected source scope.
+export async function verifyReviewedSingletonComposedSave({host,output,stampedScopes,open,createCanvas,signal,current=()=>false}={}){
+ try{
+  const live=()=>!signal?.aborted&&current()===true&&reviewedSingletonHostCurrent(host);
+  if(!live()||!(output instanceof Uint8Array)||!Array.isArray(stampedScopes)||stampedScopes.length>512||typeof open!=='function'||typeof createCanvas!=='function')return false;
+  const candidate=host.read(),b=host.binding,page=b.pageNumber,sha=await hash(output);
+  if(!live()||await hash(candidate)!==b.finalSha)return false;
+  if(sha!==b.finalSha){
+   const graph=await proveNativeLogicalRoleCarrierPreservation({clean:candidate,cleanSha:b.finalSha,candidate:output,selectedPage:page,current:live});
+   if(!graph||graph.candidateSHA!==sha||!live())return false;
+  }
+  const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],overlap=(a,z)=>a[0]<z[2]&&a[2]>z[0]&&a[1]<z[3]&&a[3]>z[1];
+  const stamps=stampedScopes.map(q=>q.slice()),protectedScopes=b.scopes;
+  if(!stamps.every(valid)||stamps.some(q=>protectedScopes.some(s=>overlap(q,s))))return false;
+  const opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
+  for(const scale of scales){
+   const a=await readReviewedSingletonPageAtScale(opener,candidate,page,createCanvas,signal,scale),z=await readReviewedSingletonPageAtScale(opener,output,page,createCanvas,signal,scale);
+   if(!live()||!a||!z||a.pages!==z.pages||a.rotation!==0||z.rotation!==0||!same(a.view,z.view)||!same(a.nativeItems,z.nativeItems)||!same(a.rawItems,z.rawItems))return false;
+   const frames=[...a.renders,...z.renders];if(frames.length!==2||!independentNativeParagraphFrames(frames))return false;
+   if(!reviewedSingletonComposedPixels(frames[0],frames[1],protectedScopes,stamps))return false;
+  }
+  return live()&&same(stamps,stampedScopes)&&await hash(output)===sha&&live();
+ }catch{return false;}
+}
+
+
+// A separately reusable final-output pixel predicate. The caller must have
+// branded source/candidate, current geometry and committed owner stamps; no
+// supplied synthetic frames alone can admit a PDF.
+export function reviewedSingletonComposedPixels(x,y,protectedScopes,stamps){
+ try{
+  if(!independentNativeParagraphFrames([x,y])||!Number.isSafeInteger(x.w)||!Number.isSafeInteger(x.h)||x.w<1||x.h<1||x.w*x.h>13_000_000||x.w!==y.w||x.h!==y.h||x.pixels.length!==x.w*x.h*4||x.pixels.length!==y.pixels.length)return false;
+  const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
+  if(!Array.isArray(protectedScopes)||!protectedScopes.length||!protectedScopes.every(valid)||!Array.isArray(stamps)||stamps.length>512||!stamps.every(valid))return false;
+  const project=(q,halo=0)=>{const [l,t]=x.point(q[0],q[3]),[r,d]=x.point(q[2],q[1]);return [Math.floor(l)-halo,Math.floor(t)-halo,Math.ceil(r)+halo,Math.ceil(d)+halo];};
+  const protectedPixels=protectedScopes.map(q=>project(q,1)),allowed=stamps.map(q=>project(q)),inside=(q,i,j)=>q[0]<=i&&i<q[2]&&q[1]<=j&&j<q[3];
+  if(!protectedPixels.every(valid)||allowed.some(q=>!valid(q)||q[0]<0||q[1]<0||q[2]>x.w||q[3]>x.h))return false;
+  for(let i=0;i<x.pixels.length;i+=4){
+   if(x.pixels[i+3]!==255||y.pixels[i+3]!==255)return false;
+   if(x.pixels[i]===y.pixels[i]&&x.pixels[i+1]===y.pixels[i+1]&&x.pixels[i+2]===y.pixels[i+2])continue;
+   const cx=i/4%x.w,cy=Math.floor(i/4/x.w);
+   if(protectedPixels.some(q=>inside(q,cx,cy))||!allowed.some(q=>inside(q,cx,cy)))return false;
+  }
+  return true;
+ }catch{return false;}
 }

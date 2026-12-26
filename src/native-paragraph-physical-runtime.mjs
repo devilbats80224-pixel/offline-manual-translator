@@ -184,6 +184,79 @@ export function proveNativeParagraphRuntimePixels(candidate,witness){
 // Exact committed reviewed singleton target custody. This is a separate
 // candidate recipe; neither an ordinary row nor a source-only reading may
 // be treated as primary native translation or a Save admission.
+// The application registers only committed native reading tokens. A
+// renderer may inspect their exact role/location but never mint a target.
+export function reviewedSingletonPhysicalTokenLocation(token,doc){
+ try{
+  const r=owned.get(token);
+  if(r?.doc!==doc||!nativeParagraphPhysicalReadingCurrent(token)||r.reading.group.role!=='native-reviewed-singleton'||r.reading.reviewedWholeParagraph!==true||r.reading.members.length!==1)return null;
+  const {page,ordinal}=r.reading.members[0];
+  return Object.freeze({page,ordinal});
+ }catch{return null;}
+}
+// Per-document collection belongs to the actual layout instance. No caller
+// supplied target, ordinal or revision can replace a committed token.
+export function createReviewedSingletonPageCollection(){
+ const pages=new Map();let revision=0;
+ return Object.freeze({
+  register(doc,body,tokens){
+   try{
+    if(!Array.isArray(tokens)||Object.getPrototypeOf(tokens)!==Array.prototype||!Object.isFrozen(tokens)||tokens.length>32||Reflect.ownKeys(tokens).length!==tokens.length+1)return false;
+    const items=[];
+    for(let i=0;i<tokens.length;i++){
+     const token=Object.getOwnPropertyDescriptor(tokens,String(i))?.value,r=owned.get(token);
+     if(!r||r.doc!==doc||r.body!==body||!nativeParagraphPhysicalReadingCurrent(token))return false;
+     if(r.reading.group.role==='native-reviewed-singleton'){
+      const loc=reviewedSingletonPhysicalTokenLocation(token,doc);if(!loc)return false;
+      items.push(Object.freeze({token,...loc}));
+     }
+    }
+    if(!items.length)return false;
+    items.sort((a,b)=>a.ordinal-b.ordinal);const page=items[0].page,section=doc.sections[page-1];
+    if(items.some((x,i)=>x.page!==page||i&&x.ordinal===items[i-1].ordinal)||!section)return false;
+    pages.set(page,Object.freeze({doc,body,section,items:Object.freeze(items)}));revision++;return true;
+   }catch{return false;}
+  },
+  snapshot(doc,selected){
+   try{
+    const active=slot=>!!slot&&slot.doc===doc&&doc.sections[slot.section.p-1]===slot.section&&slot.items.every(x=>{const loc=reviewedSingletonPhysicalTokenLocation(x.token,doc);return loc?.page===slot.section.p&&loc.ordinal===x.ordinal;});
+    const captured=selected.map(page=>{const slot=pages.get(page);return {page,slot,active:active(slot)};});let valid=true;
+    return ()=>{try{return valid=valid&&captured.every(x=>pages.get(x.page)===x.slot&&active(x.slot)===x.active);}catch{return valid=false;}};
+   }catch{return ()=>false;}
+  },
+  captureOnly(doc,selected,current=()=>false){
+   try{
+    const slots=selected.map(page=>pages.get(page)).filter(slot=>slot?.doc===doc);
+    if(!slots.length||slots.length>4||slots.some(s=>s.items.length>4)||typeof current!=='function')return null;
+    const generation=++revision;let valid=true;
+    const live=()=>{try{return valid=valid&&current()===true&&revision===generation&&slots.every(slot=>pages.get(slot.section.p)===slot&&doc.sections[slot.section.p-1]===slot.section&&slot.items.every(x=>{const loc=reviewedSingletonPhysicalTokenLocation(x.token,doc);return loc?.page===slot.section.p&&loc.ordinal===x.ordinal;}));}catch{return valid=false;}};
+    if(!live())return null;
+    return Object.freeze({page:slots[0].section.p,revision:generation,current:live,async prepare({source,sourceSha,open,OPS,signal}={}){
+     try{
+      if(!live()||signal?.aborted)return null;
+      const candidates=[];
+      for(const slot of slots){
+       const inputs=[];
+       for(const {token} of slot.items){
+        const input=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha,open,OPS,signal});
+        if(!live()||signal?.aborted)return null;
+        if(!input)break;inputs.push(input);
+       }
+       // All-or-none on each page. A truly mixed or unknown source page
+       // remains held; it does not prevent a separate proved page candidate.
+       if(inputs.length!==slot.items.length)continue;
+       const input=inputs.length===1?inputs[0]:await prepareReviewedSingletonJointCarrierInput({inputs,source,open,OPS,signal});
+       if(!live()||signal?.aborted)return null;
+       if(input)candidates.push({page:slot.section.p,input});
+      }
+      // No last-writer-wins across separate whole-PDF derivative files.
+      return candidates.length===1&&live()?Object.freeze(candidates[0]):null;
+     }catch{return null;}
+    }});
+   }catch{return null;}
+  }
+ });
+}
 const singletonInputs=new WeakMap();
 export async function prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha,open,OPS,signal}={}){
  try{

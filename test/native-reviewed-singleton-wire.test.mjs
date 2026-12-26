@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {reviewedSingletonWireRequest,reviewedSingletonWorkerReply} from '../src/native-reviewed-singleton-wire.mjs';
 import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
-import {verifyReviewedSingletonHostCarrier} from '../src/native-reviewed-singleton-carrier.mjs';
+import {verifyReviewedSingletonHostCarrier,reviewedSingletonHostPreviewMatches,verifyReviewedSingletonComposedSave,reviewedSingletonComposedPixels} from '../src/native-reviewed-singleton-carrier.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex'),pdf=s=>new TextEncoder().encode('%PDF-1.7\n'+s),version='a'.repeat(64),nonce='b'.repeat(32);
 function fixture(){
  const source=pdf('source-only test'),clean=pdf('clean-only test'),visible=pdf('visible-only test'),bytes=pdf('final-only test'),sourceSha=H(source),scopes=[[2,2,30,12],[2,15,30,25]],rows=scopes.map((q,i)=>({ordinal:i+2,sourceSHA:H('s'+i),targetSHA:H('t'+i),styleSHA:H('style'+i),rawSHA:H('raw'+i),scopes:[q]}));
@@ -44,4 +44,31 @@ test('mandatory hosted singleton fixture invokes actual packaged private worker 
  assert.match(runner,/assert\.equal\(counts\.jointPhysical,lanes\);assert\.equal\(counts\.jointPoppler,lanes\)/u);
  assert.match(runner,/assert\.equal\(counts\.splitSingleVerified,lanes\);assert\.equal\(counts\.splitJointVerified,lanes\)/u);
  assert.match(runner,/assert\.equal\(counts\.splitSinglePoppler,lanes\);assert\.equal\(counts\.splitJointPoppler,lanes\)/u);
+});
+
+
+test('normal output reproof protects all selected source/unused slots and halo, allows only attributable disjoint changes',async()=>{
+ const frame=()=>({w:20,h:20,pixels:new Uint8ClampedArray(20*20*4).fill(255),point:(x,y)=>[x,20-y]}),a=frame(),b=frame(),scope=[[4,4,10,10]],stamps=[[12,12,17,17]];
+ const ink=(f,x,y)=>{f.pixels[(y*f.w+x)*4]=f.pixels[(y*f.w+x)*4+1]=f.pixels[(y*f.w+x)*4+2]=0;};
+ ink(b,14,5);assert.equal(reviewedSingletonComposedPixels(a,b,scope,stamps),true);
+ for(const [x,y] of [[4,10],[3,10],[11,2]]){const bad=frame();ink(bad,14,5);ink(bad,x,y);assert.equal(reviewedSingletonComposedPixels(a,bad,scope,stamps),false);}
+ const halo=frame();ink(halo,10,10);assert.equal(reviewedSingletonComposedPixels(a,halo,scope,[[10,8,12,11]]),false);
+ const alpha=frame();alpha.pixels[3]=0;assert.equal(reviewedSingletonComposedPixels(a,alpha,scope,stamps),false);
+ assert.equal(reviewedSingletonComposedPixels(a,a,scope,[]),false);assert.equal(reviewedSingletonComposedPixels(a,b,scope,[]),false);
+ let calls=0;assert.equal(await reviewedSingletonHostPreviewMatches({},null,null),false);
+ assert.equal(await verifyReviewedSingletonComposedSave({host:{},output:new Uint8Array(),stampedScopes:[],current:()=>true,open(){calls++;},createCanvas(){calls++;}}),false);assert.equal(calls,0);
+});
+test('actual normal UI singleton route is mandatory and uses current read, branded reply, exact direct frame, all-five Save proof',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8'),ui=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8');
+ assert.match(app,/doc\.registerNativeSingletonReadings\?\.\(entry,sealed\)/u);
+ assert.match(layout,/beginReviewedSingletonHostDispatch\(input,source,intent.revision,intent.current\)/u);
+ assert.match(layout,/reviewedSingletonHostPreviewMatches\(displayPage.reviewedSingleton,before,after\)/u);
+ assert.match(layout,/verifyReviewedSingletonComposedSave\(\{host:singletonPage.reviewedSingleton,output,stampedScopes:singletonStamps/u);
+ assert.match(ui,/setInputFiles\(\{name:'public-reviewed-singleton.pdf'/u);
+ assert.match(ui,/type:'sop:full-open:v1'/u);
+ assert.match(ui,/view.locator\('#save'\).click/u);assert.match(ui,/view.locator\('#pdf-compare-open'\).click/u);
+ assert.match(ui,/a.binding.finalSha!==b.binding.finalSha/u);
+ assert.match(runner,/assert\.equal\(counts.uiSingleVerified,lanes\);assert\.equal\(counts.uiJointVerified,lanes\)/u);
+ assert.match(runner,/assert\.equal\(counts.uiSinglePoppler,lanes\);assert\.equal\(counts.uiJointPoppler,lanes\)/u);
 });
