@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 const H=b=>createHash('sha256').update(b).digest('hex');
 const family='Noto Sans CJK TC',alias='PokadotVerifiedNotoTc';
 const stack='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-export function sfntGlyphAdvance(font,ch){
+export function sfntGlyphIdentity(font,ch){
  try{
   const u16=(b,p)=>b.readUInt16BE(p),u32=(b,p)=>b.readUInt32BE(p),ts=new Map(),n=u16(font,4);
   if(n<1||n>128)return null;
@@ -36,9 +36,10 @@ export function sfntGlyphAdvance(font,ch){
    if(glyph)matches.push(glyph);
   }
   if(!matches.length||new Set(matches).size!==1||matches[0]>=max)return null;
-  const advance=u16(hmtx,4*Math.min(matches[0],hcount-1));return advance/units;
+  const advance=u16(hmtx,4*Math.min(matches[0],hcount-1));return {glyphId:matches[0],advance:advance/units,units};
  }catch{return null;}
 }
+export function sfntGlyphAdvance(font,ch){return sfntGlyphIdentity(font,ch)?.advance??null;}
 export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFonts,canvas,style='Regular'}){
  assert.ok(style==='Regular'||style==='Bold');
  const variantAlias=style==='Bold'?alias+'Bold':alias,fontPrefix=style==='Bold'?'bold ':'';
