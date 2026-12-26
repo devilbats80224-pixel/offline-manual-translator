@@ -1,3 +1,4 @@
+import {fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
 // Generic native stamp preservation beside an independently verified worker
 // carrier. The ordinary unreviewed Save route does not consume this proof.
 // This first lane deliberately holds all graphic/unbound/rotated owners.
@@ -20,7 +21,7 @@ const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Obje
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),hex=/^[a-f0-9]{64}$/u;
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
 const bytes=b=>b instanceof Uint8Array&&Object.getPrototypeOf(b)===Uint8Array.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true&&!['length','byteLength','buffer','slice','byteOffset'].some(k=>Object.hasOwn(b,k));
-const equalBytes=(a,b)=>bytes(a)&&bytes(b)&&a.length===b.length&&Uint8Array.prototype.every.call(a,(n,i)=>n===b[i]);
+const equalBytes=(a,b)=>bytes(a)&&bytes(b)&&a.length===b.length&&(fastExactPhysicalSourceBytesEqual(a,b)??Uint8Array.prototype.every.call(a,(n,i)=>n===b[i]));
 const dense=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
 const box=q=>dense(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const within=(a,b)=>a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3],overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];

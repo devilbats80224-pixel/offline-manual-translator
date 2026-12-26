@@ -1,3 +1,4 @@
+import {fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
 // Exact current single-line generic tile evidence, only for the composed
 // reviewed-worker Save path. Existing ordinary painting remains independent.
 import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from './native-rect-vector-source.mjs';
@@ -13,7 +14,7 @@ const originals=new WeakMap(),filters=new WeakMap(),rasters=new WeakMap(),tiles=
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const bytes=b=>b instanceof Uint8Array&&Object.getPrototypeOf(b)===Uint8Array.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true&&!['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(b,k));
-const equal=(a,b)=>bytes(a)&&bytes(b)&&a.length===b.length&&Uint8Array.prototype.every.call(a,(v,i)=>v===b[i]);
+const equal=(a,b)=>bytes(a)&&bytes(b)&&a.length===b.length&&(fastExactPhysicalSourceBytesEqual(a,b)??Uint8Array.prototype.every.call(a,(v,i)=>v===b[i]));
 const rgba=b=>b instanceof Uint8ClampedArray&&Object.getPrototypeOf(b)===Uint8ClampedArray.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true;
 const sameRGBA=(a,b)=>rgba(a)&&rgba(b)&&a.length===b.length&&Uint8ClampedArray.prototype.every.call(a,(v,i)=>v===b[i]);
 const pure=i=>i?.vector===false&&i.annotation===false&&i.annotationUnknown===false&&i.annotationCount===0&&i.rasterCount===0&&i.unboundRaster===false&&i.needsQuickScan===false;

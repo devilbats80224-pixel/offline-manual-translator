@@ -1,3 +1,4 @@
+import {fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
 // Structural assembly only. No source/paint/Save authority: caller must
 // independently prove exact source, protected pixels and every stamped page.
 // Keep PDFPage.drawImage/drawRectangle's native operators without its
@@ -7,7 +8,7 @@ import {proveNativeLogicalRoleCarrierPreservation,proveNativeMultiPageCarrierPre
 const assemblies=new WeakMap(),sealed=new WeakMap();
 const H=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const plainBytes=b=>b instanceof Uint8Array&&Object.getPrototypeOf(b)===Uint8Array.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true&&!['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(b,k));
-const exact=(a,b)=>plainBytes(a)&&a.length===b.length&&Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v);
+const exact=(a,b)=>plainBytes(a)&&a.length===b.length&&(fastExactPhysicalSourceBytesEqual(a,b)??Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v));
 const N=PDFName.of,zero=degrees(0),limit=512,maxPages=24,maxContentRefs=16,maxOps=512,streamBytes=65536;
 const own=(v,k)=>Object.getOwnPropertyDescriptor(v,k)?.value;
 const dense=(a,max)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length>0&&a.length<=max&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.hasOwn(a,String(i))&&Object.hasOwn(Object.getOwnPropertyDescriptor(a,String(i)),'value')).every(Boolean);

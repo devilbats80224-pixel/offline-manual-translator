@@ -1,3 +1,4 @@
+import {fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
 import {readReviewedWorkerJoinParts} from './native-reviewed-singleton-carrier.mjs';
 // Exact commit-only collector for the existing native owner transaction.
 // A tile token is not a placement grant. Only genuine deferred commands
@@ -10,7 +11,7 @@ import {captureReviewedGenericNativeStamp,reviewedGenericNativeStampCurrent,capt
 import {appendOwnedGenericPagePaint,sealOwnedGenericPagePaint,readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
 const max=512,hex=/^[a-f0-9]{64}$/u;
 const plainBytes=b=>b instanceof Uint8Array&&Object.getPrototypeOf(b)===Uint8Array.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true&&!['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(b,k));
-const sameBytes=(a,b)=>plainBytes(a)&&a.length===b.length&&Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v);
+const sameBytes=(a,b)=>plainBytes(a)&&a.length===b.length&&(fastExactPhysicalSourceBytesEqual(a,b)??Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v));
 const box=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length===4&&Reflect.ownKeys(a).length===5&&[0,1,2,3].every(i=>Number.isFinite(Object.getOwnPropertyDescriptor(a,String(i))?.value))&&a[0]<a[2]&&a[1]<a[3];
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const data=(v,k)=>Object.getOwnPropertyDescriptor(v,k)?.value;
