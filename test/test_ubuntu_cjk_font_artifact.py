@@ -93,6 +93,50 @@ class FontArtifact(unittest.TestCase):
         self.assertIn("APT::Get::AllowUnauthenticated=false",dl[0])
         self.assertEqual(output.read_text(),"package-sha="+self.evidence["sha256"]+"\n")
         self.assertEqual(sorted(x.name for x in (self.root/"artifact").iterdir()),["font.deb","receipt.json"])
+    def test_verified_package_cache_miss_then_hit_reauthenticates_and_seals_fresh_receipt(self):
+        cache=self.root/"cache";first=self.root/"first";second=self.root/"second";out=self.root/"output"
+        key=font.cache_key(self.evidence)
+        self.assertRegex(key,r"^ubuntu-noble-cjk-v1-[0-9a-f]{64}$")
+        with mock.patch.dict(os.environ,{"GITHUB_OUTPUT":str(out)}),mock.patch.object(font,"metadata",return_value=self.evidence) as auth,mock.patch.object(font,"run",side_effect=self.fake_run):
+            font.prepare(first,cache,key)
+            self.assertEqual(auth.call_count,2)
+            self.assertEqual(sorted(x.name for x in cache.iterdir()),["font.deb"])
+            self.assertEqual((cache/"font.deb").read_bytes(),self.data)
+            fresh=dict(self.evidence,origins=["https://archive.ubuntu.com/ubuntu noble/main amd64 Packages"])
+            auth.return_value=fresh
+            self.assertEqual(font.cache_key(fresh),key)
+            font.prepare(second,cache,key)
+            self.assertEqual(auth.call_count,4)
+        self.assertEqual(sum(s=="apt-download" for s,_ in self.calls),1)
+        self.assertEqual(sum(s=="local-install" for s,_ in self.calls),2)
+        self.assertEqual(json.loads((second/"receipt.json").read_text()),fresh)
+        self.assertEqual(out.read_text(),("package-sha="+self.evidence["sha256"]+"\n")*2)
+        self.assertNotEqual((first/"font.deb").stat().st_ino,(second/"font.deb").stat().st_ino)
+        self.assertNotEqual((cache/"font.deb").stat().st_ino,(second/"font.deb").stat().st_ino)
+
+    def test_cache_rejects_wrong_key_bytes_symlink_receipt_hardlink_and_auth_failure(self):
+        key=font.cache_key(self.evidence)
+        for change in ["version","size","sha256","filename"]:
+            bad=dict(self.evidence);bad[change]=str(bad[change])+"1"
+            self.assertNotEqual(font.cache_key(bad),key)
+        for case in ["wrong-key","wrong-bytes","wrong-size","symlink","receipt","hardlink","directory-symlink","auth"]:
+            with self.subTest(case=case),tempfile.TemporaryDirectory(dir=self.root) as tmp:
+                d=pathlib.Path(tmp);cache=d/"cache";artifact=d/"artifact";cache.mkdir()
+                package=cache/"font.deb";package.write_bytes(self.data)
+                if case=="wrong-bytes":package.write_bytes(b"x"*len(self.data))
+                if case=="wrong-size":package.write_bytes(self.data+b"x")
+                if case=="symlink":package.unlink();(d/"foreign").write_bytes(self.data);package.symlink_to(d/"foreign")
+                if case=="receipt":(cache/"receipt.json").write_text("{}")
+                if case=="hardlink":os.link(package,d/"foreign")
+                if case=="directory-symlink":cache.rename(d/"foreign-dir");cache.symlink_to(d/"foreign-dir",target_is_directory=True)
+                self.calls=[]
+                with mock.patch.dict(os.environ,{"GITHUB_OUTPUT":str(d/"output")}),mock.patch.object(font,"metadata",side_effect=font.FontError("signature held") if case=="auth" else None,return_value=self.evidence),mock.patch.object(font,"run",side_effect=self.fake_run):
+                    with self.assertRaises(font.FontError):
+                        font.prepare(artifact,cache,"wrong-key" if case=="wrong-key" else key)
+                self.assertFalse(artifact.exists())
+                self.assertFalse(any(s in {"apt-download","local-install"} for s,_ in self.calls))
+                self.assertFalse((d/"output").exists())
+
     def test_real_metadata_parser_excludes_status_only_and_foreign_source(self):
         policy=f"""fonts-noto-cjk:
   Installed: {self.version}

@@ -19,7 +19,11 @@ function assertFontUnitGate(wf){
  assert.match(units,/name: Unit cases and regressions\s+id: terms\s+run: set -o pipefail; \(npm ci --ignore-scripts && npm test\) 2>&1 \| tee unit-summary\.log/u);
  assert.match(font,/ubuntu-font-id: \$\{\{ steps\.ubuntu-font-upload\.outputs\.artifact-id \}\}/u);
  assert.match(font,/ubuntu-font-package-sha: \$\{\{ steps\.ubuntu-font\.outputs\.package-sha \}\}/u);
- assert.match(font,/id: ubuntu-font\s+run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py prepare "\$\{RUNNER_TEMP\}\/ubuntu-cjk-font"\s+- uses: actions\/upload-artifact@v4\s+id: ubuntu-font-upload/u);
+ assert.match(font,/id: ubuntu-font-cache-key\s+run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py cache-key\s+- uses: actions\/cache\/restore@v4\s+id: ubuntu-font-cache-restore\s+with:\s+path: \$\{\{ runner\.temp \}\}\/ubuntu-cjk-package-cache\/font\.deb\s+key: \$\{\{ steps\.ubuntu-font-cache-key\.outputs\.cache-key \}\}/u);
+ assert.doesNotMatch(font,/restore-keys:|path:.*ubuntu-cjk-package-cache\/$/mu);
+ assert.match(font,/id: ubuntu-font\s+env:\s+FONT_CACHE_KEY: \$\{\{ steps\.ubuntu-font-cache-key\.outputs\.cache-key \}\}\s+run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py prepare "\$\{RUNNER_TEMP\}\/ubuntu-cjk-font" "\$\{RUNNER_TEMP\}\/ubuntu-cjk-package-cache" "\$FONT_CACHE_KEY"\s+- uses: actions\/upload-artifact@v4\s+id: ubuntu-font-upload/u);
+ assert.match(font,/id: ubuntu-font-upload[\s\S]*?- uses: actions\/cache\/save@v4\s+id: ubuntu-font-cache-save\s+if: success\(\) && steps\.ubuntu-font-cache-restore\.outputs\.cache-hit != 'true'\s+with:\s+path: \$\{\{ runner\.temp \}\}\/ubuntu-cjk-package-cache\/font\.deb\s+key: \$\{\{ steps\.ubuntu-font-cache-key\.outputs\.cache-key \}\}/u);
+ for (const id of ['ubuntu-font-cache-key','ubuntu-font-cache-restore','ubuntu-font-cache-save']) assert.ok(font.includes(`steps.${id}.outcome`));
  assert.match(font,/name: ubuntu-cjk-font\s+path: \$\{\{ runner\.temp \}\}\/ubuntu-cjk-font\/\s+if-no-files-found: error\s+retention-days: 1/u);
  const technical=wf.slice(wf.indexOf('name: Exact public technical reading and Save'),wf.indexOf('\n  offline-regression:'));
  assert.match(technical,/needs: \[bundle, ubuntu-font\]/u);
@@ -53,6 +57,11 @@ test('independent required font job preserves exact unit gates and the immutable
   mutate('npm ci --ignore-scripts && npm test','npm ci --ignore-scripts && true'),
   wf.replace('needs: [bundle, ubuntu-font]','needs: [bundle, ubuntu-font, ubuntu-units]'),
   wf.replace('test "$UNIT_RESULT" = success','true'),
+  wf.replace('python3 -B scripts/ubuntu-cjk-font-artifact.py cache-key','true'),
+  wf.replace('path: ${{ runner.temp }}/ubuntu-cjk-package-cache/font.deb','path: ${{ runner.temp }}/ubuntu-cjk-font/'),
+  wf.replace('id: ubuntu-font-cache-restore\n        with:','id: ubuntu-font-cache-restore\n        with:\n          restore-keys: broad'),
+  wf.replace("if: success() && steps.ubuntu-font-cache-restore.outputs.cache-hit != 'true'","if: always()"),
+
  ]){
   assert.notEqual(changed,wf);assert.throws(()=>assertFontUnitGate(changed));
  }

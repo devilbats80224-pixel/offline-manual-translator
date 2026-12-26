@@ -104,9 +104,19 @@ jobs:
           SOURCE_PR_BASE: ${{ github.event.pull_request.base.sha }}
           SOURCE_PR_NUMBER: ${{ github.event.pull_request.number }}
         run: python3 -B test/publisher-source-custody.py
+      - name: Authenticate current Ubuntu font package identity for cache key
+        id: ubuntu-font-cache-key
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py cache-key
+      - uses: actions/cache/restore@v4
+        id: ubuntu-font-cache-restore
+        with:
+          path: ${{ runner.temp }}/ubuntu-cjk-package-cache/font.deb
+          key: ${{ steps.ubuntu-font-cache-key.outputs.cache-key }}
       - name: Ensure Traditional Chinese font for raster regression
         id: ubuntu-font
-        run: python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/ubuntu-cjk-font"
+        env:
+          FONT_CACHE_KEY: ${{ steps.ubuntu-font-cache-key.outputs.cache-key }}
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/ubuntu-cjk-font" "${RUNNER_TEMP}/ubuntu-cjk-package-cache" "$FONT_CACHE_KEY"
       - uses: actions/upload-artifact@v4
         id: ubuntu-font-upload
         with:
@@ -115,13 +125,22 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
+      - uses: actions/cache/save@v4
+        id: ubuntu-font-cache-save
+        if: success() && steps.ubuntu-font-cache-restore.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/ubuntu-cjk-package-cache/font.deb
+          key: ${{ steps.ubuntu-font-cache-key.outputs.cache-key }}
       - name: Font failure details
         if: failure()
         env:
+          CACHE_KEY: ${{ steps.ubuntu-font-cache-key.outcome }}
+          CACHE_RESTORE: ${{ steps.ubuntu-font-cache-restore.outcome }}
           FONT: ${{ steps.ubuntu-font.outcome }}
           UPLOAD: ${{ steps.ubuntu-font-upload.outcome }}
+          CACHE_SAVE: ${{ steps.ubuntu-font-cache-save.outcome }}
         run: |
-          printf 'Expected: authenticated Ubuntu zh-TW font and immutable artifact. Actual: font=%s, upload=%s; see first failed step.\n' "$FONT" "$UPLOAD" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Expected: authenticated Ubuntu zh-TW font and immutable artifact. Actual: authenticate=%s, restore=%s, font=%s, upload=%s, cache-save=%s; see first failed step.\n' "$CACHE_KEY" "$CACHE_RESTORE" "$FONT" "$UPLOAD" "$CACHE_SAVE" >> "$GITHUB_STEP_SUMMARY"
 
   ubuntu-units:
     # Preserve the former named required check, now independent of technical lanes.

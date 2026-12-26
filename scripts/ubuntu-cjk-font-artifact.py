@@ -296,37 +296,120 @@ def install(directory, expected_sha):
         fail("zh-tw-font", "expected nonempty Traditional Chinese font family; actual=empty")
     print("font-artifact: ready exact authenticated same-run package and zh-TW")
 
-def prepare(directory):
-    evidence = metadata()
-    if directory.exists() or directory.is_symlink():
-        fail("producer-directory", "expected unused artifact directory")
-    with tempfile.TemporaryDirectory(dir=directory.parent) as scratch:
-        print("font-artifact: download one authenticated fonts-noto-cjk package (180s wall bound)", flush=True)
-        # Resolved root-managed mirror URLs are transport data, never log material.
-        run("apt-download", ["timeout", "--kill-after=10s", "180s", "apt-get", *APT, "download", f"{PACKAGE}={evidence['version']}"], capture=True, cwd=scratch)
-        files = list(pathlib.Path(scratch).iterdir())
-        if len(files) != 1 or files[0].suffix != ".deb":
-            fail("apt-download", "expected one exact public package")
-        check_deb(files[0], evidence)
-        directory.mkdir(mode=0o700)
-        files[0].rename(directory / "font.deb")
-        (directory / "receipt.json").write_text(json.dumps(evidence, sort_keys=True) + "\n")
-    install(directory, evidence["sha256"])
+def cache_key(evidence):
+    # Callers obtain evidence only after current signed Release / Packages
+    # verification. Transport origins may change, package bytes may not.
+    fields = [evidence[k] for k in ("schema", "package", "version", "architecture", "filename", "size", "sha256")]
+    return "ubuntu-noble-cjk-v1-" + hashlib.sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()
+
+
+def write_output(key, value):
     output = os.environ.get("GITHUB_OUTPUT")
     if not output:
         fail("producer-output", "missing same-run workflow output")
     with open(output, "a", encoding="utf-8") as handle:
-        handle.write(f"package-sha={evidence['sha256']}\n")
+        handle.write(f"{key}={value}\n")
+
+
+def cached_package(cache, destination, evidence):
+    # Cached transport is untrusted. Never install from the cache path or
+    # restore a receipt. Open the exact regular file relative to its bounded
+    # directory, copy to the owned scratch, and verify the copied package.
+    if not os.path.lexists(cache):
+        return False
+    try:
+        fd = os.open(cache, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            parent = os.fstat(fd)
+            if not os.path.samestat(parent, cache.lstat()) or sorted(os.listdir(fd)) != ["font.deb"]:
+                fail("cache-shape", "expected exactly one regular cached package")
+            with os.fdopen(os.open("font.deb", os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd), "rb") as source:
+                before = os.fstat(source.fileno())
+                if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size != evidence["size"]:
+                    fail("cache-package", "expected regular single-link authenticated package size")
+                count = 0
+                with destination.open("xb") as out:
+                    for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                        count += len(chunk)
+                        if count > evidence["size"]:
+                            fail("cache-package", "cached package changed during copy")
+                        out.write(chunk)
+                pin = lambda x: (x.st_dev, x.st_ino, x.st_size, x.st_mtime_ns, x.st_ctime_ns, x.st_mode, x.st_nlink)
+                after = os.fstat(source.fileno())
+                current = os.stat("font.deb", dir_fd=fd, follow_symlinks=False)
+                if count != evidence["size"] or pin(before) != pin(after) or pin(before) != pin(current) or not os.path.samestat(parent, cache.lstat()) or sorted(os.listdir(fd)) != ["font.deb"]:
+                    fail("cache-package", "cached package or directory changed during copy")
+        finally:
+            os.close(fd)
+    except OSError:
+        fail("cache-package", "missing or unsafe cached package")
+    check_deb(destination, evidence)
+    return True
+
+
+def prepare(directory, cache=None, expected_cache_key=None):
+    evidence = metadata()
+    if directory.exists() or directory.is_symlink():
+        fail("producer-directory", "expected unused artifact directory")
+    if (cache is None) != (expected_cache_key is None) or cache is not None and (cache == directory or expected_cache_key != cache_key(evidence)):
+        fail("cache-key", "current authenticated package identity differs")
+    hit = False
+    with tempfile.TemporaryDirectory(dir=directory.parent) as scratch:
+        cached = pathlib.Path(scratch) / "font.deb"
+        if cache is not None:
+            hit = cached_package(cache, cached, evidence)
+        if hit:
+            print("font-artifact: exact cached package independently authenticated", flush=True)
+            package = cached
+        else:
+            print("font-artifact: download one authenticated fonts-noto-cjk package (180s wall bound)", flush=True)
+            # Resolved root-managed mirror URLs are transport data, never log material.
+            run("apt-download", ["timeout", "--kill-after=10s", "180s", "apt-get", *APT, "download", f"{PACKAGE}={evidence['version']}"], capture=True, cwd=scratch)
+            files = list(pathlib.Path(scratch).iterdir())
+            if len(files) != 1 or files[0].suffix != ".deb":
+                fail("apt-download", "expected one exact public package")
+            package = files[0]
+            check_deb(package, evidence)
+        directory.mkdir(mode=0o700)
+        package.rename(directory / "font.deb")
+        (directory / "receipt.json").write_text(json.dumps(evidence, sort_keys=True) + "\n")
+    install(directory, evidence["sha256"])
+    if cache is not None and not hit:
+        # Publish no prior evidence: only the just-installed, verified package
+        # bytes are saved for future runs; never a receipt or an artifact ID.
+        try:
+            cache.mkdir(mode=0o700)
+            with os.fdopen(os.open(directory / "font.deb", os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC), "rb") as source, (cache / "font.deb").open("xb") as out:
+                before = os.fstat(source.fileno())
+                if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size != evidence["size"]:
+                    fail("cache-save", "expected current verified package size")
+                count = 0
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    count += len(chunk)
+                    if count > evidence["size"]:
+                        fail("cache-save", "current verified package changed")
+                    out.write(chunk)
+                after = os.fstat(source.fileno())
+                if count != evidence["size"] or not os.path.samestat(before, after) or before.st_mtime_ns != after.st_mtime_ns or before.st_ctime_ns != after.st_ctime_ns:
+                    fail("cache-save", "current verified package changed")
+        except OSError:
+            fail("cache-save", "expected unused package cache")
+        check_deb(cache / "font.deb", evidence)
+    write_output("package-sha", evidence["sha256"])
 
 def main():
     try:
         args = sys.argv[1:]
         if len(args) == 2 and args[0] == "prepare":
             prepare(pathlib.Path(args[1]).absolute())
+        elif len(args) == 4 and args[0] == "prepare":
+            prepare(pathlib.Path(args[1]).absolute(), pathlib.Path(args[2]).absolute(), args[3])
+        elif args == ["cache-key"]:
+            write_output("cache-key", cache_key(metadata()))
         elif len(args) == 3 and args[0] == "install":
             install(pathlib.Path(args[1]).absolute(), args[2])
         else:
-            fail("arguments", "expected prepare DIR or install DIR SHA")
+            fail("arguments", "expected cache-key, prepare DIR [CACHE KEY], or install DIR SHA")
         return 0
     except FontError as err:
         print(err, file=sys.stderr)
