@@ -1,5 +1,5 @@
 import {createReviewedGenericCommitCollector,composeReviewedGenericCommittedFullOwnerPages} from './native-generic-commit-collector.mjs';
-import {captureReviewedGenericNativePage,readReviewedGenericDisjointJoin,readReviewedGenericSamePageOutput,readReviewedGenericMixedOwnerOutput,renderReviewedGenericSamePagePreview} from './native-generic-stamped-page-verification.mjs';
+import {captureReviewedGenericNativePage,prepareReviewedRectVectorNativePages,readReviewedGenericNativeVectorScopes,readReviewedGenericDisjointJoin,readReviewedGenericSamePageOutput,readReviewedGenericMixedOwnerOutput,renderReviewedGenericSamePagePreview} from './native-generic-stamped-page-verification.mjs';
 import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,prepareReviewedGenericNativeTargetTile} from './native-generic-target-tile.mjs';
 import {prepareRetainedInitialPreviewPair,prepareRetainedNativePreview,noteRetainedNativePreview,retainedNativePreviewStage,retainedNativePreviewDiagnostic,collectRetainedNativePreviewCandidates,partitionRetainedPreviewStampOwners,retainedProtectedKind} from './native-retained-preview.mjs';
 import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,createReviewedSingletonPageCollection} from './native-paragraph-physical-runtime.mjs';
@@ -1335,7 +1335,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const overlap=workPages.filter(p=>genericWorker.pages.includes(p));
         genericMode=overlap.length===0&&workPages.length&&workPages.length+genericWorker.pages.length<=4?'disjoint':overlap.length===1&&genericWorker.pages.length===1?(workPages.length===1?'same-page':workPages.length<=4?'mixed':null):null;
         if(eligible&&genericMode){
-          for(const page of workPages){const token=captureReviewedGenericNativePage({doc:sourceOwnerDocument,page,current:genericCurrent});if(!token){eligible=false;break;}genericPageTokens.set(page,token);}
+          const vectorPages=[];
+          for(const page of workPages){const token=captureReviewedGenericNativePage({doc:sourceOwnerDocument,page,current:genericCurrent});if(token)genericPageTokens.set(page,token);else if(sourceOwnerDocument.graphicInventoryAt?.(page)?.vector===true)vectorPages.push(page);else{eligible=false;break;}}
+          if(eligible&&vectorPages.length){
+            const proven=await prepareReviewedRectVectorNativePages({doc:sourceOwnerDocument,pages:vectorPages,source:review.genericSource,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),data,...extra}),OPS:pdfjs.OPS,current:genericCurrent});
+            if(!proven||!genericCurrent())eligible=false;else for(const [page,token] of proven)genericPageTokens.set(page,token);
+          }
         }
         if(!eligible||genericPageTokens.size!==workPages.length){genericPageTokens.clear();genericMode=null;}
       }
@@ -1647,7 +1652,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!Number.isSafeInteger(ordinal)){genericCollector.holdUnsupported();return null;}
           // Disjoint work page has no worker-owned bands. Protect every
           // other actual source row in addition to existing saved scopes.
-          const protectedScopes=[...savedScopes,...s.units.flatMap((u,i)=>i===ordinal?[]:u.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]))];
+          const vectorScopes=readReviewedGenericNativeVectorScopes(genericPageToken);if(!vectorScopes){genericCollector.holdUnsupported();return null;}
+          const protectedScopes=[...savedScopes,...vectorScopes,...s.units.flatMap((u,i)=>i===ordinal?[]:u.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]))];
           return genericCollector.beginOwner({pageToken:genericPageToken,ordinal,protectedScopes,viewports,current:savedCurrent});
         };
         const rollbackOwner=(arrays,lengths)=>{for(const bounds of stampedRegions.slice(lengths[2]))stampOwners.delete(bounds);arrays.forEach((a,i)=>{a.length=lengths[i];});};

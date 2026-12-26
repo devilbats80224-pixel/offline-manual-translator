@@ -7,7 +7,8 @@ import {renderUnitRevision} from './render-unit-revision.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
 import {reviewedSingletonHostCurrent,reviewedMultiPageHostCurrent,readReviewedWorkerJoinParts,readReviewedWorkerSamePageLayers} from './native-reviewed-singleton-carrier.mjs';
-import {preparePureNativeOwnerVisibility} from './pdf-native-scoped-omission.mjs';
+import {preparePureNativeOwnerVisibility,prepareRectVectorOwnerVisibility} from './pdf-native-scoped-omission.mjs';
+import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from './native-rect-vector-source.mjs';
 import {readReviewedGenericNativeTargetTile,bindReviewedGenericTargetImage} from './native-generic-target-tile.mjs';
 import {readReviewedGenericMixedBatch} from './native-generic-commit-collector.mjs';
 import {readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
@@ -25,6 +26,7 @@ const box=q=>dense(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q
 const within=(a,b)=>a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3],overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 const rowBox=b=>{const x=own(b,'x'),y=own(b,'y'),w=own(b,'w'),h=own(b,'h');return own(b,'noOverlay')!==true&&[x,y,w,h].every(Number.isFinite)&&w>0&&h>0?[x,y-h*.22,x+w,y+h]:null;};
 const pure=i=>i?.vector===false&&i.annotation===false&&i.annotationUnknown===false&&i.annotationCount===0&&i.rasterCount===0&&i.unboundRaster===false&&i.needsQuickScan===false;
+const rectVectorInventory=i=>i?.vector===true&&i.annotation===false&&i.annotationUnknown===false&&i.annotationCount===0&&i.rasterCount===0&&i.unboundRaster===false&&i.needsQuickScan===true;
 const ownerKey=(ordinal,tile)=>ordinal+':'+tile;
 // Font object names in PDF.js raw-item hashes are process-local. The exact
 // original edition plus its independently derived source/geometry/member
@@ -39,15 +41,41 @@ function sourceRows(section){
 }
 // Mint once per actual live source page, not from a supplied scope list. The
 // original is independently reopened again by the final verifier below.
-export function captureReviewedGenericNativePage({doc,page,current=()=>false}={}){
+export function captureReviewedGenericNativePage(args={}){return captureGenericNativePage(args,null);}
+function captureGenericNativePage({doc,page,current=()=>false}={},vector=null){
  try{
   if(!hex.test(doc?.fileDigest??'')||!Number.isSafeInteger(page)||page<1||typeof current!=='function'||current()!==true)return null;
   const edition=doc.fileDigest,section=doc.sections?.[page-1],inventory=doc.graphicInventoryAt?.(page),rows=sourceRows(section),owners=nativeItemOwnershipForDocument(doc,page);
-  if(section?.p!==page||!pure(inventory)||!rows||!stableOwnership(owners))return null;
+  if(section?.p!==page||(vector?!rectVectorInventory(inventory):!pure(inventory))||!rows||!stableOwnership(owners))return null;
   const graph=JSON.stringify(nativeSourceGraph(section)),ownerState=JSON.stringify(owners),refs=section.units.slice();let valid=true;
-  const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units.length===refs.length&&refs.every((r,i)=>section.units[i]===r)&&JSON.stringify(nativeSourceGraph(section))===graph&&doc.graphicInventoryAt?.(page)===inventory&&pure(inventory)&&JSON.stringify(nativeItemOwnershipForDocument(doc,page))===ownerState;}catch{return valid=false;}};
-  if(!live())return null;const token=Object.freeze({});pages.set(token,{doc,edition,page,section,rows,owners,live});return token;
+  const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units.length===refs.length&&refs.every((r,i)=>section.units[i]===r)&&JSON.stringify(nativeSourceGraph(section))===graph&&doc.graphicInventoryAt?.(page)===inventory&&(vector?rectVectorInventory(inventory):pure(inventory))&&JSON.stringify(nativeItemOwnershipForDocument(doc,page))===ownerState;}catch{return valid=false;}};
+  if(!live())return null;const token=Object.freeze({});pages.set(token,{doc,edition,page,section,rows,owners,vector,live});return token;
  }catch{return null;}
+}
+// A vector path never borrows pure-native admission. Batch independently
+// re-open exact original bytes once, bind each actual native owner graph
+// and the closed rectangular vector witness to its private page token.
+export async function prepareReviewedRectVectorNativePages({doc,pages:requested,source,open,OPS,current=()=>false}={}){
+ let task;
+ try{
+  if(!bytes(source)||!hex.test(doc?.fileDigest??'')||source.length<1||source.length>8*1024*1024||!dense(requested)||!requested.length||requested.length>4||requested.some((p,i)=>!Number.isSafeInteger(p)||p<1||i&&p<=requested[i-1])||typeof open!=='function'||typeof current!=='function'||!OPS||current()!==true)return null;
+  const original=source.slice(),edition=doc.fileDigest,refs=requested.slice();let valid=true;
+  const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&same(requested,refs)&&equalBytes(source,original);}catch{return valid=false;}};
+  if(await sha(original)!==edition||!live())return null;
+  task=open(original.slice(),{disableFontFace:true,fontExtraProperties:false});const pdf=await task.promise;
+  if(!live()||pdf.numPages!==doc.sections.length||pdf.numPages>24)return null;
+  const tokens=new Map();
+  for(const page of refs){
+   const section=doc.sections[page-1],inventory=doc.graphicInventoryAt?.(page),owned=nativeItemOwnershipForDocument(doc,page),rows=sourceRows(section);if(!rectVectorInventory(inventory)||!rows||!stableOwnership(owned)||!live())return null;
+   const pg=await pdf.getPage(page),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section:exact}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS}),receipts=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>receipts.push(r)}),annotations=await pg.getAnnotations({intent:'any'}),actual=sourceGraphicInventory(list,OPS,raster,receipts,Array.isArray(annotations)?annotations.length:null),fresh=nativeItemOwnershipForPage(exact),w=exactRectVectorSourceWitness({list,OPS,view:pg.view,annotationCount:actual.annotationCount});
+   if(!live()||!w||!rectVectorInventory(actual)||!same(rows,sourceRows(exact))||!stableOwnership(fresh)||!same(stableOwnership(owned),stableOwnership(fresh))||!same(exact.view.viewBox,section.view.viewBox))return null;
+   const token=captureGenericNativePage({doc,page,current:live},w);if(!token)return null;tokens.set(page,token);
+  }
+  return live()&&tokens.size===refs.length?tokens:null;
+ }catch{return null;}finally{await task?.destroy().catch(()=>{});}
+}
+export function readReviewedGenericNativeVectorScopes(token){
+ const p=pages.get(token);return p?.live()?Object.freeze((p.vector?.rects??[]).map(q=>Object.freeze(q.slice()))):null;
 }
 // Bind the actual row before its deferred paint transaction begins. The page
 // token is genuine source ownership, not a caller-supplied identity/scope.
@@ -67,6 +95,7 @@ export function captureReviewedGenericNativeStamp({pageToken,ordinal,tile,operat
  try{
   const p=pages.get(pageToken),unit=p?.section.units?.[ordinal],owned=p?.owners.rows?.[ordinal],line=p?.rows.find(r=>r.ordinal===ordinal&&r.tile===tile),scope=own(operation,'scope'),bounds=own(operation,'bounds'),clip=own(operation,'clip'),identity=own(operation,'operationIdentity'),image=own(operation,'image');
   if(!p?.live()||typeof current!=='function'||current()!==true||!unit||!owned||!line||!Number.isSafeInteger(ordinal)||!Number.isSafeInteger(tile)||tile<0||own(operation,'kind')!=='image'||!operation||Object.getPrototypeOf(operation)!==Object.prototype||operationTokens.has(operation)||!identity||typeof identity!=='object'||Object.getPrototypeOf(identity)!==Object.prototype||!Object.isFrozen(identity)||Reflect.ownKeys(identity).length!==0||identityTokens.has(identity)||!image||typeof image!=='object'||!box(scope)||!box(bounds)||clip!==null&&!box(clip)||!same(scope,clip??bounds)||!within(scope,bounds)||(!targetToken&&!within(scope,line.scope))||!within(bounds,p.section.view.viewBox)||p.rows.some(r=>r!==line&&overlap(r.scope,scope)))return null;
+  if(p.vector&&(!targetToken||!rectVectorDisjointFromScopes(p.vector,[bounds])))return null;
   const source=unit.orig,target=unit.tr,revision=renderUnitRevision(unit),scopeState=JSON.stringify(scope),boundsState=JSON.stringify(bounds),clipState=JSON.stringify(clip);if(typeof source!=='string'||source!==unit.text||typeof target!=='string'||!target.trim()||target===source)return null;
   const targetProof=targetToken&&readReviewedGenericNativeTargetTile(targetToken);
   if(targetToken&&(!targetProof||targetProof.edition!==p.edition||targetProof.page!==p.page||targetProof.ordinal!==ordinal||targetProof.tile!==tile||!same(targetProof.scope,scope)||!same(targetProof.bounds,bounds)||clip!==null))return null;
@@ -108,7 +137,8 @@ export async function reproveReviewedGenericNativePageSource({pageToken,sourcePa
   if(!live()||pg?.pageNumber!==p.page||pg.rotate!==0||!OPS)return false;
   const raw=await pg.getTextContent(),list=await pg.getOperatorList();if(!live())return false;
   const {section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:p.page,OPS}),receipts=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>receipts.push(r)}),annotations=await pg.getAnnotations({intent:'any'}),inventory=sourceGraphicInventory(list,OPS,raster,receipts,Array.isArray(annotations)?annotations.length:null),owners=nativeItemOwnershipForPage(section),rows=sourceRows(section);
-  return live()&&pure(inventory)&&!!stableOwnership(owners)&&!!rows&&same(rows,p.rows)&&same(stableOwnership(owners),stableOwnership(p.owners))&&same(section.view.viewBox,p.section.view.viewBox);
+  const vector=p.vector&&exactRectVectorSourceWitness({list,OPS,view:pg.view,annotationCount:inventory.annotationCount});
+  return live()&&(p.vector?rectVectorInventory(inventory)&&exactRectVectorSourcesEqual(p.vector,vector):pure(inventory))&&!!stableOwnership(owners)&&!!rows&&same(rows,p.rows)&&same(stableOwnership(owners),stableOwnership(p.owners))&&same(section.view.viewBox,p.section.view.viewBox);
  }catch{return false;}
 }
 // Exact assembled candidate/output byte custody and graph closure are already
@@ -134,7 +164,7 @@ async function verifyGenericStampedPages({host,assembly,doc,source,output,open,O
   const seen=new WeakSet(),buffers=new WeakSet(),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
   for(const g of groups){
    const pg=await originalDoc.getPage(g.page);if(!await reproveReviewedGenericNativePageSource({pageToken:g.records[0].pageToken,sourcePage:pg,OPS,current:live})||!live())return false;
-   const allowed=g.records.map(r=>r.allowed),protectedScopes=[...g.p.rows.filter(r=>!g.keys.has(ownerKey(r.ordinal,r.tile))).map(r=>r.scope),...(h.protected.get(g.page)??[])];
+   const allowed=g.records.map(r=>r.allowed),protectedScopes=[...g.p.rows.filter(r=>!g.keys.has(ownerKey(r.ordinal,r.tile))).map(r=>r.scope),...(g.p.vector?.rects??[]),...(h.protected.get(g.page)??[])];
    if(allowed.some(q=>protectedScopes.some(r=>overlap(q,r))))return false;
    for(const scale of scales){
     if(!live())return false;const x=await readReviewedSingletonHostPageAtScale(opener,candidate,g.page,createCanvas,signal,scale),y=await readReviewedSingletonHostPageAtScale(opener,result,g.page,createCanvas,signal,scale);
@@ -159,8 +189,8 @@ export async function prepareReviewedGenericFullOwnerSource({pageToken,targetTok
   const refs=targetTokens.slice(),original=source.slice();let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&current()===true&&p.live()&&dense(targetTokens)&&targetTokens.length===refs.length&&refs.every((r,i)=>targetTokens[i]===r&&records[i].view.current())&&equalBytes(source,original);}catch{return valid=false;}};
   if(!live()||await sha(original)!==p.edition||!live())return null;
   const targets=ordinals.map(i=>({scope:p.rows.find(r=>r.ordinal===i&&r.tile===0).scope.slice(),original:p.section.units[i].orig}));
-  const proof=await preparePureNativeOwnerVisibility({source:original,sourceSha:p.edition,pageNumber:p.page,targets,open,OPS,current:live});
-  if(!proof||!live()||!same(proof.selectedOrdinals,ordinals))return null;
+  const proof=await (p.vector?prepareRectVectorOwnerVisibility:preparePureNativeOwnerVisibility)({source:original,sourceSha:p.edition,pageNumber:p.page,targets,open,OPS,current:live});
+  if(!proof||!live()||!same(proof.selectedOrdinals,ordinals)||p.vector&&!exactRectVectorSourcesEqual(p.vector,proof.vectorWitness))return null;
   const token=Object.freeze({});fullOwnerSources.set(token,{p,pageToken,records,ordinals,original,proof,live});return token;
  }catch{return null;}
 }
@@ -199,7 +229,7 @@ export async function verifyReviewedGenericFullOwnerPage({sourceToken,assembly,o
   for(const op of ops){const stamp=stamps.get(op.ownerReceipt);if(!stamp?.binding||stamp.pageToken!==r.pageToken||!r.records.some(q=>q.token===stamp.targetToken)||records.some(q=>q.targetToken===stamp.targetToken)||!a.matchesOperation(r.p.page,op.ownerReceipt,op.operationIdentity,stamp.operation))return null;records.push(stamp);}
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&current()===true&&r.live()&&r.proof.current()&&a.current()===true&&equalBytes(output,final)&&records.every(q=>q.live());}catch{return valid=false;}};
   if(!live()||await sha(clean)!==r.proof.omissionSHA||await sha(visibility)!==r.proof.visibilitySHA||await sha(final)!==a.outputSHA||!live())return null;
-  const protectedScopes=r.p.rows.filter(q=>!r.ordinals.includes(q.ordinal)).map(q=>q.scope),sourceScopes=r.p.rows.filter(q=>r.ordinals.includes(q.ordinal)).map(q=>q.scope),targetScopes=records.map(q=>q.allowed),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true}),seen=new WeakSet(),buffers=new WeakSet(),proofs=[];
+  const protectedScopes=[...r.p.rows.filter(q=>!r.ordinals.includes(q.ordinal)).map(q=>q.scope),...(r.p.vector?.rects??[])],sourceScopes=r.p.rows.filter(q=>r.ordinals.includes(q.ordinal)).map(q=>q.scope),targetScopes=records.map(q=>q.allowed),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true}),seen=new WeakSet(),buffers=new WeakSet(),proofs=[];
   for(const scale of scales){
    const results=[];for(const data of [r.original,visibility,clean,final]){if(!live())return null;const v=await readReviewedSingletonHostPageAtScale(opener,data,r.p.page,createCanvas,signal,scale);if(!v||!live()||v.rotation!==0||v.pages!==r.p.doc.sections.length||!same(v.view,r.p.section.view.viewBox)||v.renders.length!==1)return null;results.push(v);}
    if(!same(results[0].nativeItems,results[1].nativeItems)||!same(results[0].rawItems,results[1].rawItems)||!same(results[2].nativeItems,results[3].nativeItems)||!same(results[2].rawItems,results[3].rawItems))return null;
@@ -255,8 +285,8 @@ export async function prepareReviewedGenericSamePageSource({host,pageToken,targe
   const rows=p.rows.filter(q=>r.ordinals.includes(q.ordinal));
   if(rows.some(q=>w.scopes.some(s=>overlap(q.scope,s))))return null;
   const clean=w.readClean(),workerFinal=w.readFinal();if(!bytes(clean)||!bytes(workerFinal)||await sha(clean)!==w.cleanSHA||await sha(workerFinal)!==w.finalSHA||!live())return null;
-  const targets=r.ordinals.map(i=>({scope:p.rows.find(q=>q.ordinal===i&&q.tile===0).scope.slice(),original:p.section.units[i].orig})),surviving=await preparePureNativeOwnerVisibility({source:clean,sourceSha:w.cleanSHA,pageNumber:p.page,targets,open,OPS,current:()=>live()&&r.live()});
-  if(!surviving||!live()||!r.live()||!same(surviving.selectedRawSHAs,r.proof.selectedRawSHAs))return null;
+  const targets=r.ordinals.map(i=>({scope:p.rows.find(q=>q.ordinal===i&&q.tile===0).scope.slice(),original:p.section.units[i].orig})),surviving=await (p.vector?prepareRectVectorOwnerVisibility:preparePureNativeOwnerVisibility)({source:clean,sourceSha:w.cleanSHA,pageNumber:p.page,targets,open,OPS,current:()=>live()&&r.live()});
+  if(!surviving||!live()||!r.live()||!same(surviving.selectedRawSHAs,r.proof.selectedRawSHAs)||p.vector&&!exactRectVectorSourcesEqual(p.vector,surviving.vectorWitness))return null;
   const omitted=surviving.readOmission(),visibility=surviving.readVisibility(),common={clean,cleanSha:w.cleanSHA,workerFinal,workerFinalSHA:w.finalSHA,selectedPage:p.page,current:()=>live()&&r.live()&&surviving.current()};
   const combined=await transplantNativeSamePageCleanPrefix({...common,omitted,omittedSha:surviving.omissionSHA}),hidden=await transplantNativeSamePageCleanPrefix({...common,omitted:visibility,omittedSha:surviving.visibilitySHA});
   if(!combined||!hidden||!live()||!r.live()||!surviving.current())return null;
@@ -315,7 +345,7 @@ export async function verifyReviewedGenericSamePageOutput({sourceToken,assembly,
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&current()===true&&s.live()&&a.current()===true&&equalBytes(output,final)&&records.every(q=>q.live());}catch{return valid=false;}};
   const originalOmission=r.proof.readOmission(),originalHidden=r.proof.readVisibility();
   if(!live()||await sha(originalOmission)!==r.proof.omissionSHA||await sha(originalHidden)!==r.proof.visibilitySHA||await sha(s.workerFinal)!==s.w.finalSHA||await sha(clean)!==s.combined.outputSHA||await sha(s.hidden.bytes)!==s.hidden.outputSHA||await sha(final)!==a.outputSHA||!live())return null;
-  const protectedScopes=[...r.p.rows.filter(q=>!r.ordinals.includes(q.ordinal)).map(q=>q.scope),...s.w.scopes],sourceScopes=r.p.rows.filter(q=>r.ordinals.includes(q.ordinal)).map(q=>q.scope),targetScopes=records.map(q=>q.allowed),declaredScopes=records.map(q=>q.scope),proofs=[],seen=new WeakSet(),buffers=new WeakSet(),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
+  const protectedScopes=[...r.p.rows.filter(q=>!r.ordinals.includes(q.ordinal)).map(q=>q.scope),...(r.p.vector?.rects??[]),...s.w.scopes],sourceScopes=r.p.rows.filter(q=>r.ordinals.includes(q.ordinal)).map(q=>q.scope),targetScopes=records.map(q=>q.allowed),declaredScopes=records.map(q=>q.scope),proofs=[],seen=new WeakSet(),buffers=new WeakSet(),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
   let displaySeal=null;
   for(const scale of scales){
    const read=async data=>{if(!live())return null;const v=await readReviewedSingletonHostPageAtScale(opener,data,r.p.page,createCanvas,signal,scale);if(!v||!live()||v.rotation!==0||v.pages!==r.p.doc.sections.length||!same(v.view,r.p.section.view.viewBox)||v.renders.length!==1)return null;const f=v.renders[0];if(seen.has(f)||buffers.has(f.pixels.buffer))return null;seen.add(f);buffers.add(f.pixels.buffer);return v;};

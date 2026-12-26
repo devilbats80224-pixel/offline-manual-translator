@@ -11,7 +11,9 @@ import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs'
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,publicReviewedNativeSingletonRows} from '../src/public-reconstructed-body-reading.mjs';
 import {reviewedNativeSingletonGroupsForPage} from '../src/source-semantic-group.mjs';
 import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow} from '../src/native-paragraph-physical-source.mjs';
-import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission,preparePureNativeOwnerVisibility,captureBoundedNativeLogicalOmissionTranscript} from '../src/pdf-native-scoped-omission.mjs';
+import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission,preparePureNativeOwnerVisibility,captureBoundedNativeLogicalOmissionTranscript,prepareRectVectorOwnerVisibility,prepareReviewedNativeSingletonJointSourceOmission} from '../src/pdf-native-scoped-omission.mjs';
+import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from '../src/native-rect-vector-source.mjs';
+import {reviewedGenericNativeTileBounds} from '../src/native-generic-target-tile.mjs';
 import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from '../src/native-reviewed-singleton-effective-style.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const expected=[
@@ -30,6 +32,28 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
  for(const id of new Set(expected.map(e=>e.id))){
   const entry=manifest.find(r=>r.id===id),filename=join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);const source=new Uint8Array(await readFile(filename)),sourceSha=H(source);assert.equal(sourceSha,entry.sha256);const task=open(source.slice()),pdf=await task.promise;
   try{
+   if(id==='foamtec-15'){
+    // Actual exact vector-only source closure: no OCR/graphic translation,
+    // no target/paint authority. Reuse already opened original PDF. Every
+    // original rectangle stays in the source/numeric/independent hidden
+    // transcript and all selected raw groups are distinct from prior worker.
+    const counts=[39,39,65,13],singleCounts=[14,24,21,6],selectedOps=[1,8,1,1];
+    for(let page=1;page<=4;page++){
+     const pg=await pdf.getPage(page),raw=await pg.getTextContent(),list=await pg.getOperatorList(),annotations=await pg.getAnnotations({intent:'any'}),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS}),vector=exactRectVectorSourceWitness({list,OPS,view:pg.view,annotationCount:annotations.length});
+     assert.ok(vector);assert.equal(vector.vectorCount,counts[page-1]);
+     const rows=section.units.flatMap(u=>u.boxes.length===1?[reviewedGenericNativeTileBounds(u.boxes[0])]:[]);assert.equal(rows.length,singleCounts[page-1]);assert.ok(rows.every(Boolean));assert.ok(rectVectorDisjointFromScopes(vector,rows.map(q=>q.bounds)));
+     const ordinal=page===1?1:0,u=section.units[ordinal],b=u.boxes[0],targets=[{scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],original:u.orig}],args={source,sourceSha,pageNumber:page,targets,open,OPS,current:()=>true};
+     assert.equal(await preparePureNativeOwnerVisibility(args),null,'pure-native vector gate remains strict');
+     const proved=await prepareRectVectorOwnerVisibility(args);assert.ok(proved);assert.equal(proved.vectorCount,counts[page-1]);assert.equal(proved.selectedOperatorGroups.flat().length,selectedOps[page-1]);assert.ok(exactRectVectorSourcesEqual(vector,proved.vectorWitness));
+     if(page===1){
+      const sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));sections[0]=section;
+      const token=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:pdf.numPages,raw,section,sections}),doc={fileDigest:sourceSha,sections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha),publicReconstructedBodyReadingAt:p=>p===1?readPublicReconstructedBodyReading(token):null};
+      const groups=[2,4].map(i=>{const pin=publicReviewedNativeSingletonRows.find(p=>p.edition===sourceSha&&p.page===1&&p.ordinal===i);return reviewedNativeSingletonGroupsForPage(doc,0,{profile:pin.profile,scope:pin.scope}).find(g=>g.members[0].ordinal===i);});
+      const workerTargets=[2,4].flatMap(i=>section.units[i].boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]}))),worker=await prepareReviewedNativeSingletonJointSourceOmission({groups,source,sourceSha,doc,open,OPS,pageNumber:1,targets:workerTargets,displayRotation:0});assert.ok(worker);assert.equal(worker.binding.operators,13);
+      const surviving=await prepareRectVectorOwnerVisibility({...args,source:worker.bytes,sourceSha:worker.binding.sha});assert.ok(surviving);assert.deepEqual(surviving.selectedRawSHAs,proved.selectedRawSHAs);assert.ok(exactRectVectorSourcesEqual(vector,surviving.vectorWitness));assert.ok(proved.selectedOperatorGroups.flat().every(i=>!worker.binding.selectedOperatorGroups.flat().includes(i)));
+     }
+    }
+   }
    for(const e of expected.filter(e=>e.id===id)){
     const pg=await pdf.getPage(e.page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:e.page,OPS}),sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));sections[e.page-1]=section;
     const token=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:pdf.numPages,raw,section,sections}),doc={fileDigest:sourceSha,sections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha),publicReconstructedBodyReadingAt:p=>p===e.page?readPublicReconstructedBodyReading(token):null};
