@@ -11,7 +11,7 @@ import {pdfFontTraits,pdfInk} from '../src/pdf-style.mjs';
 import {indexPdfPageFonts} from '../src/pdf-preview-fonts.mjs';
 import {pdfWrapAtoms,fitPdfRows} from '../src/layout-report.mjs';
 import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,reviewedGenericNativeTileBounds,bindReviewedGenericNativeTargetGroup,prepareReviewedGenericNativeTargetTile} from '../src/native-generic-target-tile.mjs';
-import {captureReviewedGenericNativePage,captureReviewedGenericNativeTransactionOwner} from '../src/native-generic-stamped-page-verification.mjs';
+import {captureReviewedGenericNativePage,prepareReviewedRectVectorNativePages,captureReviewedGenericNativeTransactionOwner} from '../src/native-generic-stamped-page-verification.mjs';
 const fontDir=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
 const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFonts:false,fontExtraProperties:true,isEvalSupported:false,standardFontDataUrl:fontDir,verbosity:VerbosityLevel.ERRORS,...extra});
 const H=b=>createHash('sha256').update(b).digest('hex');
@@ -25,7 +25,7 @@ export async function completeNativeRowTargetFixture({source,sourceSha=H(source)
   for(let page=1;page<=pdf.numPages;page++){const pg=await pdf.getPage(page),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS}),receipts=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>receipts.push(r)});sections.push(section);inventories.push(sourceGraphicInventory(list,OPS,raster,receipts,(await pg.getAnnotations({intent:'any'})).length));}
   const doc={fileDigest:sourceSha,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha),graphicInventoryAt:p=>inventories[p-1]},originalPage=await pdf.getPage(1),raw=await originalPage.getTextContent(),names=indexPdfPageFonts(raw.items),current=()=>true;
   for(const ordinal of ordinals){const u=sections[0].units[ordinal],target=await targets(u,ordinal,sections[0]);assert.ok(typeof target==='string'&&target!==u.orig);u.put(target);}
-  const token=await bindReviewedGenericOriginalDocument({doc,source,originalDocument:pdf,current}),pageToken=captureReviewedGenericNativePage({doc,page:1,current});assert.ok(token&&pageToken);
+  const token=await bindReviewedGenericOriginalDocument({doc,source,originalDocument:pdf,current}),pageToken=captureReviewedGenericNativePage({doc,page:1,current})??(await prepareReviewedRectVectorNativePages({doc,pages:[1],source,open:opener,OPS,current}))?.get(1);assert.ok(token&&pageToken);
   const viewport=originalPage.getViewport({scale:2.7}),before=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height)),clean=createCanvas(before.width,before.height);scratch.push(before,clean);
   const originalTask=originalPage.render({canvas:before,viewport,background:'white'});await originalTask.promise;
   const cleanTask=originalPage.render({canvas:clean,viewport,background:'white',operationsFilter:reviewedGenericTextFreeFilter(OPS)});await cleanTask.promise;

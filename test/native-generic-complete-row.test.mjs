@@ -2,13 +2,13 @@ import {completeNativeRowTargetFixture} from './native-generic-complete-row-fixt
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {PDFDocument,StandardFonts,pushGraphicsState,popGraphicsState,setFillingColor,rgb,rectangle,fill} from 'pdf-lib';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {createCanvas} from '@napi-rs/canvas';
 import {fileURLToPath} from 'node:url';
 import {bindReviewedGenericNativeTargetGroup,reviewedGenericNativeTargetGroupCurrent,prepareReviewedGenericNativeTargetTile,readReviewedGenericNativeTargetTile} from '../src/native-generic-target-tile.mjs';
 import {prepareReviewedGenericFullOwnerSource} from '../src/native-generic-stamped-page-verification.mjs';
-import {preparePureNativeOwnerVisibility} from '../src/pdf-native-scoped-omission.mjs';
+import {preparePureNativeOwnerVisibility,prepareRectVectorOwnerVisibility} from '../src/pdf-native-scoped-omission.mjs';
 import {createReviewedGenericCommitCollector,readReviewedGenericCommittedFullOwnerPages} from '../src/native-generic-commit-collector.mjs';
 import {nativeItemOwnershipForDocument,nativeStableLineSourceSHAForDocument,bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
@@ -19,9 +19,10 @@ import {noteRenderUnitChange} from '../src/render-unit-revision.mjs';
 const fontDir=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
 const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFonts:false,fontExtraProperties:true,isEvalSupported:false,standardFontDataUrl:fontDir,verbosity:VerbosityLevel.ERRORS,...extra});
 const H=b=>createHash('sha256').update(b).digest('hex');
-async function invented({x=12,word='returning'}={}){
+async function invented({x=12,word='returning',vector=false}={}){
  const d=await PDFDocument.create({updateMetadata:false}),font=await d.embedFont(StandardFonts.Helvetica),page=d.addPage([240,120]);
  page.drawText('Keep this invented component clean and',{x:12,y:80,size:10,font});page.drawText('inspect the surface before '+word+' it.',{x,y:67,size:10,font});page.drawText('OTHER LABEL',{x:12,y:22,size:10,font});
+ if(vector)page.pushOperators(pushGraphicsState(),setFillingColor(rgb(0,0,0)),rectangle(190,18,12,7),fill(),popGraphicsState());
  return d.save({useObjectStreams:false});
 }
 test('actual complete two-line source/target owner commits atomically; empty line removes source without invented target ink',async()=>{
@@ -81,4 +82,17 @@ test('independent actual PDF loads retain exact stable multiline source identity
  assert.equal(a.stable.length,2);assert.ok(a.stable.every(s=>/^[a-f0-9]{64}$/u.test(s)));assert.deepEqual(a.stable,b.stable);assert.notDeepEqual(a.privateLines,b.privateLines);
  const moved=await independentLineRead(await invented({x:13})),changed=await independentLineRead(await invented({word:'replacing'}));
  assert.equal(a.stable[0],moved.stable[0]);assert.notEqual(a.stable[1],moved.stable[1]);assert.notEqual(a.stable[1],changed.stable[1]);
+});
+
+test('exact rectangular vector page completes a multiline owner, including an empty target line, with all five protected pixel scales',async()=>{
+ const source=await invented({vector:true}),f=await completeNativeRowTargetFixture({source,targets:()=> '清潔並檢查此部件'});try{
+  const o=f.owners[0],tokens=o.tiles.map(t=>t.tileToken),views=tokens.map(readReviewedGenericNativeTargetTile),sourceTargets=o.unit.boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]})),args={source,sourceSha:f.sourceSha,pageNumber:1,targets:sourceTargets,open,OPS,current:f.current};
+  assert.deepEqual(views.map(t=>t.used),[true,false]);assert.equal(await preparePureNativeOwnerVisibility(args),null);
+  const proof=await prepareRectVectorOwnerVisibility(args);assert.ok(proof);assert.equal(proof.vectorCount,1);assert.deepEqual(proof.selectedOrdinals,[0]);
+  assert.equal(await prepareRectVectorOwnerVisibility({...args,targets:sourceTargets.slice(0,1)}),null);assert.equal(await prepareRectVectorOwnerVisibility({...args,targets:sourceTargets.slice().reverse()}),null);
+  const full={pageToken:f.pageToken,targetTokens:tokens,source,open,OPS,current:f.current};assert.ok(await prepareReviewedGenericFullOwnerSource(full));assert.equal(await prepareReviewedGenericFullOwnerSource({...full,targetTokens:tokens.slice(0,1)}),null);
+  const out=await PDFDocument.load(source.slice(),{updateMetadata:false}),c=createReviewedGenericCommitCollector({doc:out,sourceSha:f.sourceSha,candidate:source,candidateSha:f.sourceSha,current:f.current}),other=f.doc.sections[0].units[1].boxes[0],ownerArgs={pageToken:f.pageToken,ordinal:0,protectedScopes:[...proof.protectedVectorScopes,[other.x,other.y-other.h*.22,other.x+other.w,other.y+other.h]],viewports:[1,1.5].map(scale=>f.originalPage.getViewport({scale})),current:f.current},expected=[{page:1,scopes:views.map(t=>t.scope.slice())}];
+  const tx=c.beginOwner(ownerArgs);assert.ok(tx);for(const token of tokens)assert.ok(c.stage(tx,f.pageToken,token));assert.equal(tx.finish(),'committed');
+  const batch=await c.finalizeFullOwnerPages(expected,{source,open,OPS,createCanvas});assert.ok(batch);assert.deepEqual(readReviewedGenericCommittedFullOwnerPages(batch).proofs[0].proofs.map(p=>p.scale),[1,1.8,2.7,4,5]);assert.deepEqual(c.readFinalizedLedger().pages[0].rows[0].tiles.map(t=>t.used),[true,false]);
+ }finally{await f.close();}
 });

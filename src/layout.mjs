@@ -3491,7 +3491,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let genericTargetGroup=null;
           if(genericPageToken&&t.boxes.length>1){
             const vectorScopes=readReviewedGenericNativeVectorScopes(genericPageToken);
-            if(!vectorScopes||vectorScopes.length||compact||expanded||emphasis||draw.length!==t.boxes.length){genericCollector.holdUnsupported();return rejected;}
+            if(!vectorScopes||compact||expanded||emphasis||draw.length!==t.boxes.length){genericCollector.holdUnsupported();return rejected;}
             genericTargetGroup=bindReviewedGenericNativeTargetGroup({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,draw,current:()=>savedCurrent()&&styleCurrent()});
             if(!genericTargetGroup){genericCollector.holdUnsupported();return rejected;}
           }

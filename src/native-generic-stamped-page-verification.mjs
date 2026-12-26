@@ -82,7 +82,7 @@ export function readReviewedGenericNativeVectorScopes(token){
 export function captureReviewedGenericNativeTransactionOwner(pageToken,ordinal){
  try{
   const p=pages.get(pageToken),unit=p?.section.units?.[ordinal],row=p?.rows.find(r=>r.ordinal===ordinal&&r.tile===0),source=unit?.orig,target=unit?.tr,revision=renderUnitRevision(unit),view=p?.section.view;
-  if(!p?.live()||!Number.isSafeInteger(ordinal)||ordinal<0||!row||!unit?.boxes?.length||unit.boxes.length>24||p.vector&&unit.boxes.length!==1||p.owners.rows[ordinal]?.lineItemSHAs?.length!==unit.boxes.length||unit.boxes.length>1&&unit.boxes.map(b=>b.text).join(' ')!==source||typeof source!=='string'||source!==unit.text||typeof target!=='string'||!target.trim()||source===target)return null;
+  if(!p?.live()||!Number.isSafeInteger(ordinal)||ordinal<0||!row||!unit?.boxes?.length||unit.boxes.length>24||p.vector&&!rectVectorDisjointFromScopes(p.vector,p.rows.filter(r=>r.ordinal===ordinal).map(r=>r.scope))||p.owners.rows[ordinal]?.lineItemSHAs?.length!==unit.boxes.length||unit.boxes.length>1&&unit.boxes.map(b=>b.text).join(' ')!==source||typeof source!=='string'||source!==unit.text||typeof target!=='string'||!target.trim()||source===target)return null;
   const viewState=JSON.stringify([view.viewBox,view.rotation,view.userUnit,view.transform,view.scale]);let valid=true;const current=()=>{try{return valid=valid&&p.live()&&p.section.view===view&&JSON.stringify([view.viewBox,view.rotation,view.userUnit,view.transform,view.scale])===viewState&&p.section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&renderUnitRevision(unit)===revision;}catch{return valid=false;}};
   return current()?Object.freeze({doc:p.doc,unit,edition:p.edition,page:p.page,ordinal,view,current}):null;
  }catch{return null;}
@@ -95,7 +95,7 @@ export function captureReviewedGenericNativeStamp({pageToken,ordinal,tile,operat
  try{
   const p=pages.get(pageToken),unit=p?.section.units?.[ordinal],owned=p?.owners.rows?.[ordinal],line=p?.rows.find(r=>r.ordinal===ordinal&&r.tile===tile),scope=own(operation,'scope'),bounds=own(operation,'bounds'),clip=own(operation,'clip'),identity=own(operation,'operationIdentity'),image=own(operation,'image');
   if(!p?.live()||typeof current!=='function'||current()!==true||!unit||!owned||!line||!Number.isSafeInteger(ordinal)||!Number.isSafeInteger(tile)||tile<0||own(operation,'kind')!=='image'||!operation||Object.getPrototypeOf(operation)!==Object.prototype||operationTokens.has(operation)||!identity||typeof identity!=='object'||Object.getPrototypeOf(identity)!==Object.prototype||!Object.isFrozen(identity)||Reflect.ownKeys(identity).length!==0||identityTokens.has(identity)||!image||typeof image!=='object'||!box(scope)||!box(bounds)||clip!==null&&!box(clip)||!same(scope,clip??bounds)||!within(scope,bounds)||(!targetToken&&!within(scope,line.scope))||!within(bounds,p.section.view.viewBox)||p.rows.some(r=>r!==line&&overlap(r.scope,scope)))return null;
-  if(p.vector&&(unit.boxes.length!==1||!targetToken||!rectVectorDisjointFromScopes(p.vector,[bounds])))return null;
+  if(p.vector&&(!targetToken||!rectVectorDisjointFromScopes(p.vector,[bounds])))return null;
   const source=unit.orig,target=unit.tr,revision=renderUnitRevision(unit),scopeState=JSON.stringify(scope),boundsState=JSON.stringify(bounds),clipState=JSON.stringify(clip);if(typeof source!=='string'||source!==unit.text||typeof target!=='string'||!target.trim()||target===source)return null;
   const targetProof=targetToken&&readReviewedGenericNativeTargetTile(targetToken);
   if(targetToken&&(!targetProof||!reviewedGenericNativeTargetTileMatchesOwner(targetToken,p.doc,unit)||(unit.boxes.length>1&&!reviewedGenericNativeTargetGroupCurrent(targetProof.groupToken))||targetProof.edition!==p.edition||targetProof.page!==p.page||targetProof.ordinal!==ordinal||targetProof.tile!==tile||!same(targetProof.scope,scope)||!same(targetProof.bounds,bounds)||clip!==null))return null;
@@ -186,7 +186,7 @@ export async function prepareReviewedGenericFullOwnerSource({pageToken,targetTok
  try{
   const p=pages.get(pageToken);if(!p?.live()||!dense(targetTokens)||!targetTokens.length||targetTokens.length>192||!bytes(source)||typeof open!=='function'||typeof current!=='function'||current()!==true||!OPS||signal?.aborted)return null;
   const records=targetTokens.map(token=>({token,view:readReviewedGenericNativeTargetTile(token)})),selected=new Map();
-  for(const r of records){const v=r.view,u=p.section.units[v?.ordinal];if(!v||!u||p.vector&&u.boxes.length!==1||v.edition!==p.edition||v.page!==p.page||!reviewedGenericNativeTargetTileMatchesOwner(r.token,p.doc,u)||!p.rows.some(q=>q.ordinal===v.ordinal&&q.tile===v.tile))return null;
+  for(const r of records){const v=r.view,u=p.section.units[v?.ordinal];if(!v||!u||v.edition!==p.edition||v.page!==p.page||!reviewedGenericNativeTargetTileMatchesOwner(r.token,p.doc,u)||!p.rows.some(q=>q.ordinal===v.ordinal&&q.tile===v.tile))return null;
    const group=selected.get(v.ordinal)??{rows:[],token:v.groupToken};
    if(v.tile!==group.rows.length||v.groupToken!==group.token||u.boxes.length>1&&!reviewedGenericNativeTargetGroupCurrent(group.token)||u.boxes.length===1&&group.token!==null)return null;
    group.rows.push(r);selected.set(v.ordinal,group);

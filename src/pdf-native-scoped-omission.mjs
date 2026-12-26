@@ -583,7 +583,7 @@ async function prepareNativeOwnerVisibility({source,sourceSha,pageNumber,targets
   for(const t of fence.snapshot){
    const matches=section.units.flatMap((u,i)=>u.boxes.flatMap((b,j)=>{const original=u.boxes.length===1?u.orig:b.text;return original===t.original&&same([b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],t.scope)?[{ordinal:i,tile:j,b}]:[];}));
    if(matches.length!==1)return null;const {ordinal,tile,b}=matches[0],u=section.units[ordinal],owner=owners.rows[ordinal];
-   if(b.noOverlay===true||u.boxes.length>24||vectorOnly&&u.boxes.length!==1||owner?.lineItemSHAs?.length!==u.boxes.length||u.orig!==u.text||u.boxes.length>1&&u.boxes.map(b=>b.text).join(' ')!==u.orig||ordinal<previous)return null;
+   if(b.noOverlay===true||u.boxes.length>24||owner?.lineItemSHAs?.length!==u.boxes.length||u.orig!==u.text||u.boxes.length>1&&u.boxes.map(b=>b.text).join(' ')!==u.orig||ordinal<previous)return null;
    const count=matched.get(ordinal)??0;if(tile!==count)return null;matched.set(ordinal,count+1);previous=ordinal;
   }
   if([...matched].some(([i,n])=>n!==section.units[i].boxes.length))return null;

@@ -51,6 +51,11 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
       const groups=[2,4].map(i=>{const pin=publicReviewedNativeSingletonRows.find(p=>p.edition===sourceSha&&p.page===1&&p.ordinal===i);return reviewedNativeSingletonGroupsForPage(doc,0,{profile:pin.profile,scope:pin.scope}).find(g=>g.members[0].ordinal===i);});
       const workerTargets=[2,4].flatMap(i=>section.units[i].boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]}))),worker=await prepareReviewedNativeSingletonJointSourceOmission({groups,source,sourceSha,doc,open,OPS,pageNumber:1,targets:workerTargets,displayRotation:0});assert.ok(worker);assert.equal(worker.binding.operators,13);
       const surviving=await prepareRectVectorOwnerVisibility({...args,source:worker.bytes,sourceSha:worker.binding.sha});assert.ok(surviving);assert.deepEqual(surviving.selectedRawSHAs,proved.selectedRawSHAs);assert.ok(exactRectVectorSourcesEqual(vector,surviving.vectorWitness));assert.ok(proved.selectedOperatorGroups.flat().every(i=>!worker.binding.selectedOperatorGroups.flat().includes(i)));
+      const multi=section.units[0];assert.equal(multi.boxes.length,3);assert.ok(rectVectorDisjointFromScopes(vector,multi.boxes.map(b=>reviewedGenericNativeTileBounds(b).bounds)));
+      const allLines=multi.boxes.map(b=>({scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],original:b.text})),complete={...args,targets:allLines},full=await prepareRectVectorOwnerVisibility(complete),after=await prepareRectVectorOwnerVisibility({...complete,source:worker.bytes,sourceSha:worker.binding.sha});
+      assert.ok(full&&after);assert.deepEqual(full.selectedOrdinals,[0]);assert.equal(full.selectedOperatorGroups.flat().length,4);assert.deepEqual(full.selectedRawSHAs,after.selectedRawSHAs);assert.ok(exactRectVectorSourcesEqual(full.vectorWitness,after.vectorWitness));assert.ok(full.selectedOperatorGroups.flat().every(i=>!worker.binding.selectedOperatorGroups.flat().includes(i)));
+      assert.equal(await prepareRectVectorOwnerVisibility({...complete,targets:allLines.slice(0,2)}),null);assert.equal(await prepareRectVectorOwnerVisibility({...complete,targets:allLines.slice().reverse()}),null);
+
      }
     }
    }
