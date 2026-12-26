@@ -58,7 +58,7 @@ async function checkedRecord(input,verifyReview){
  if(await verifyReview(r)!==r.state)return null;
  return r;
 }
-export async function buildReviewedPairIndex(records,{verifyReview}={}){
+export async function buildReviewedPairIndex(records,{verifyReview,verifyApprovedOccurrence}={}){
  try{
   if(!dense(records,20000)||typeof verifyReview!=='function')return null;
   const byContext=new Map(),bySource=new Map(),byOccurrence=new Map();
@@ -82,7 +82,7 @@ export async function buildReviewedPairIndex(records,{verifyReview}={}){
   // A physical source witness cannot furnish two distinct contexts/targets.
   for(const rows of byOccurrence.values())if(new Set(rows.map(r=>JSON.stringify([contextKey(r),r.targetSHA]))).size>1)for(const r of rows)conflicts.add(contextKey(r));
   const token=Object.freeze({records:admitted,held,sourceKeys:bySource.size,contextKeys:byContext.size,conflicts:conflicts.size,automaticStore:false,paintAuthority:false});
-  if(!snapshot.current())return null;indexes.set(token,{byContext,bySource,conflicts,verifyReview});return token;
+  if(!snapshot.current())return null;indexes.set(token,{byContext,bySource,conflicts,verifyReview,verifyApprovedOccurrence});return token;
  }catch{return null;}
 }
 
@@ -124,7 +124,7 @@ export function captureReviewedPairDocument(document,{current}={}){
   let valid=true;const live=()=>{if(!valid)return false;try{valid=Boolean(current()&&sourceCurrent()&&pageSourceContextCurrent(geometry,document,1,[]));}catch{valid=false;}return valid;};
   const token=Object.freeze({edition:document.fileDigest,profile,scope,current:live});
   if(!live())return null;
-  documents.set(token,{flat,byUnit,hashes:new Map(),pageHashes:new Map(),pageLines:sections.map(s=>s.units.map(u=>u.orig)),live,profile,scope,pageCount:sections.length});return token;
+  documents.set(token,{document,flat,byUnit,hashes:new Map(),pageHashes:new Map(),pageLines:sections.map(s=>s.units.map(u=>u.orig)),live,profile,scope,pageCount:sections.length});return token;
  }catch{return null;}
 }
 function sourceSafe(source,target,r={role,state:'approved-complete'}){
@@ -203,7 +203,7 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
    const entry=d.flat[i];if(entry.unit.tr!==entry.target)continue;
    const sourceSHA=await hashSource(d,i);if(!requestCurrent())return null;if(!sourceSHA||!ix.bySource.has(sourceSHA))continue;
    const alternatives=ix.bySource.get(sourceSHA),matched=[],keysSeen=new Set(),contexts=new Map();let conflict=false;
-   const physical=r=>!reviewedContextualLabelRoles.includes(r.role)||r.scope!==null||r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal;
+   const physical=r=>r.state==='approved-complete'&&ix.verifyApprovedOccurrence?r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal:!reviewedContextualLabelRoles.includes(r.role)||r.scope!==null||r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal;
    for(const r of alternatives){
     if(!physical(r))continue;
     // Pending candidates contribute to an exact-context conflict but cannot
@@ -217,10 +217,16 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
    }
    if(conflict||new Set(matched.map(r=>r.targetSHA)).size>1)continue;
    const r=matched[0];if(!r)continue;const {contextSHA}=r;const verified=await ix.verifyReview(r);if(!requestCurrent()||!d.live())return null;if(verified!==r.state)continue;
+   let occurrenceCurrent=null;
+   if(r.state==='approved-complete'&&ix.verifyApprovedOccurrence){
+    occurrenceCurrent=await ix.verifyApprovedOccurrence(r,d.document,unit);
+    if(!requestCurrent()||!d.live())return null;
+    if(typeof occurrenceCurrent!=='function'||!occurrenceCurrent())continue;
+   }
    const target=deterministic(r)?(typeof verifyRelation==='function'?await verifyRelation(entry.source,r.targetSHA,unit,r):null):r.target;
    if(!requestCurrent()||!d.live())return null;
    if(!sourceSafe(entry.source,target,r))continue;const targetSHA=await hash(target);if(!requestCurrent()||!d.live())return null;if(targetSHA!==r.targetSHA)continue;
-   const current=()=>requestCurrent()&&d.live()&&unit.tr===entry.target;
+   const current=()=>requestCurrent()&&d.live()&&unit.tr===entry.target&&(!occurrenceCurrent||occurrenceCurrent());
    if(!current())continue;
    outputs.push(Object.freeze({unit,text:target,sourceSHA,targetSHA:r.targetSHA,contextSHA,reviewEvidenceSHA:r.reviewEvidenceSHA,state:r.state,sourceOnly:false,automaticStore:false,paintAuthority:false,current}));
   }

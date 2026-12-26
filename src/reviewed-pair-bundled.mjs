@@ -1,7 +1,10 @@
 // Exact public-source deterministic relation proofs independently reviewed
-// against the original native groups. Only exact source/context/target hashes
-// are bundled; no original or translated prose, paths, owner approvals or corpus
+// against the original native groups. Deterministic records carry only source/context/target hashes
+// are bundled; separately approved complete targets contain reviewed Chinese only; no English original, paths, owner approvals or corpus
 // receipt content. Runtime independently reproves in the current context.
+import {bundledApprovedCompletePins,approvedCompletePageSHA} from './reviewed-pair-approved-complete-pins.mjs';
+import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
+import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {buildReviewedPairIndex} from './reviewed-pair-index.mjs';
 import {bundledBulkSourcePins} from './reviewed-pair-bulk-source-pins.mjs';
 import {bundledResidualSourcePins,bundledResidualRoleProof} from './reviewed-pair-bulk-residual-pins.mjs';
@@ -1174,13 +1177,23 @@ const reviewed=Object.freeze([
  Object.freeze({"edition":"5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7","page":3,"ordinal":8,"sourceSHA":"b52d125ce46a42c8b6f99053d986702a20ba22587ffec7f6d773488e3497f795","targetSHA":"f9b9f348c8acab5bd52c5996d98f3c8563f013a516974c401ecaacb1b60e0f1b","target":null,"sourceNativeSHA":"dfd2f0719c0f0eb4c5ab89b4f040df4367ccde48b30a61f6210aedb7d9eab5f6","sourceGeometrySHA":"55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9","nativeAnchorSHA":"985673cff719ff57042f4d4c6579521753210336b21cacac9f09636ef98fa270","contextSHA":"cec58eb555014707b39b7d2f86f2dcaccec740d3b7530ba4075529ef7a34f581","profile":null,"scope":null,"role":"instructions-heading","state":"typed-label-verified","reviewEvidenceSHA":"7e039ad183e378946c5d3e1c219284d57a6f09bfe64e0f12da7636d4de5c34da"}),
  Object.freeze({"edition":"5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7","page":8,"ordinal":25,"sourceSHA":"a068276f226f72258302b3689d87259d1db5b151c5de40134bdc420d974f2fa5","targetSHA":"69275b3b2be90a9bb784f1c7646fe332d6fc9994b9f863a703c7178a0f3b456c","target":null,"sourceNativeSHA":"2f67de56373d1afa84e6538708d7dc042c6f35f9aac76d082d3c85f98555443b","sourceGeometrySHA":"55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9","nativeAnchorSHA":"a54ece2a665a3ee09ef59a73eddf27bc6b86ab6dc5903ca8ef10d0425725260d","contextSHA":"df07e6b07f407991c8278ae2cf0bd96961fa79ed6c75ea6299182e61454cfd82","profile":null,"scope":null,"role":"revision-date-heading","state":"typed-label-verified","reviewEvidenceSHA":"7e039ad183e378946c5d3e1c219284d57a6f09bfe64e0f12da7636d4de5c34da"}),
 ]);
-const allReviewed=Object.freeze([...reviewed,...bundledBulkSourcePins,...bundledResidualSourcePins,...bundledOccurrenceSourcePins,...bundledClosedLabelSourcePins,...bundledRecoveryTimeSourcePins,...bundledEquipmentNounSourcePins,...bundledNavigationSourcePins,...bundledFinalFiniteSourcePins,...bundledContextualLabelSourcePins]);
+const allReviewed=Object.freeze([...reviewed,...bundledBulkSourcePins,...bundledResidualSourcePins,...bundledOccurrenceSourcePins,...bundledClosedLabelSourcePins,...bundledRecoveryTimeSourcePins,...bundledEquipmentNounSourcePins,...bundledNavigationSourcePins,...bundledFinalFiniteSourcePins,...bundledContextualLabelSourcePins,...bundledApprovedCompletePins]);
 const pins=new Map(allReviewed.map(r=>[JSON.stringify(r),r.state]));
+// Exact original owner must remain current even after the page hash and
+// later semantic awaits. No owner proof can be reconstructed from a target.
+async function approvedCompleteOccurrence(r,doc,unit){
+ const section=doc.sections[r.page-1],owner=nativeItemOwnershipForPage(section)?.rows[r.ordinal-1],stamp=JSON.stringify(owner);
+ let valid=true;const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===r.edition&&doc.sections[r.page-1]===section&&section.units[r.ordinal-1]===unit&&
+  JSON.stringify(nativeItemOwnershipForPage(section)?.rows[r.ordinal-1])===stamp;}catch{valid=false;}return valid;};
+ if(!approvedCompletePageSHA(r)||unit.orig!==unit.text||owner?.sourceSHA!==r.sourceSHA||owner.role!=='native-extraction-source-items-only'||!current()||
+   await contextualPageDigest(section)!==approvedCompletePageSHA(r)||!current())return null;
+ return current;
+}
 let index;
 export function bundledReviewedPairIndex(){
  // This exact bundled registry is the only authority; not local storage,
  // imported JSON, a typed QA row, or an external result.
- return index??=(buildReviewedPairIndex(allReviewed,{verifyReview:r=>pins.get(JSON.stringify(r))??null}));
+ return index??=(buildReviewedPairIndex(allReviewed,{verifyReview:r=>pins.get(JSON.stringify(r))??null,verifyApprovedOccurrence:approvedCompleteOccurrence}));
 }
 // Seven exact context proofs have a protected/sensitive neighboring source.
 // Kept as source-only hash observations; not an active lookup or learned pair.

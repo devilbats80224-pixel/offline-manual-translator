@@ -97,6 +97,14 @@ export async function prepareContextBatchPage(index,{doc,units,current,terms,con
  const result=new Map();
  for(const receipt of receipts){
   if(!receipt.current()||overridden(receipt.unit))continue;
+  if(receipt.state==='approved-complete'){
+   // Current deterministic conflict or different authoritatively verified
+   // reading still wins. A reviewed complete target never invokes inference.
+   let canonical=null;try{canonical=await renderText(receipt.unit.orig,terms,()=>{throw Error('Approved complete review cannot invoke inference');},
+    {...context,sourceOrdinal:units.indexOf(receipt.unit),allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null});}catch{}
+   if(!receipt.current()||!current()||overridden(receipt.unit)||['source-context-conflict','inconsistent-procedure-source'].includes(canonical?.issue)||
+     canonical?.verifiedProcedure===true&&!canonical.review&&!canonical.untranslated&&canonical.text!==receipt.text)continue;
+  }
   result.set(receipt.unit,receipt);
  }
  return result;
