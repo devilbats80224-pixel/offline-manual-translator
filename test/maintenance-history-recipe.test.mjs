@@ -151,3 +151,12 @@ test('local quality and source egress gates are part of each actual semantic rec
   for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[file]:changed}),await buildIdentity(lite));
  }
 });
+
+test('exact-edition automatic reading and native ownership change both full and lite semantic identities',async()=>{
+ for(const lite of [false,true]){
+  const current=await buildIdentity(lite);
+  for(const file of ['src/core.mjs','src/automatic-translation-memory.mjs','src/native-item-ownership.mjs']){
+   assert.notEqual(await buildIdentity(lite,{[file]:(await files(file))+'\n// exact-edition ownership change'}),current,file);
+  }
+ }
+});

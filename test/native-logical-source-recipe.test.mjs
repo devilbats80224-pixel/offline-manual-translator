@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 
 const file=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
-const sources=['native-split-clip-runtime','native-split-clip-source','native-damaged-ligature-source','native-repeated-glyph-logical-source','logical-contextual-source'];
+const sources=['core','native-item-ownership','native-split-clip-runtime','native-split-clip-source','native-damaged-ligature-source','native-repeated-glyph-logical-source','logical-contextual-source'];
 
 test('every logical source module invalidates the actual worker stamp and is sealed in semantic history',async()=>{
  const packager=await file('build.mjs');

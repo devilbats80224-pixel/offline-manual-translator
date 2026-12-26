@@ -4,12 +4,15 @@ import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {equivalentVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {isNamedCorrectionScope,namedCorrectionHeading} from './translation-memory.mjs';
+import {nativeItemOwnershipForDocumentPages} from './native-item-ownership.mjs';
+import {nativeSourceGraph,validNativeSource,denseOwnDataArray} from './source-graphic-inventory.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
 export const automaticMemoryKey='paperflow.verified-automatic-sentences.v1';
 // Match the existing local backup envelope (5000 rows / two million
 // JSON characters), not its old arbitrary 240-row subset. No eviction.
 const limit=5000,serializedLimit=2_000_000, sha=/^[a-f0-9]{64}$/u;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
-const quality=(source,target)=>admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length;
+const quality=(source,target,scope)=>admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length&&(!editionScope.test(scope??'')||printedNumericInvariant(source,target).exact);
 const acceptable=t=>typeof t==='string'&&t.length<=760&&/\p{Script=Han}/u.test(t);
 const sensitive=/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|(?:https?:\/\/|www\.)/iu;
 const extraTitles=[
@@ -25,7 +28,7 @@ const similarTitle=[
 ];
 const recognized=s=>isNamedCorrectionScope(s)||extraTitles.some(([scope])=>scope===s);
 const scopeOfTitle=title=>namedCorrectionHeading(title)??extraTitles.find(([,pattern])=>pattern.test(title))?.[0];
-export function detectAutomaticMemoryScope(sections){
+function scopeInspection(sections){
  if(!Array.isArray(sections)||!sections.length||sections.length>1200)return null;
  let front=null, seen=null, count=0;
  for(const [page,section] of sections.entries()){
@@ -47,7 +50,43 @@ export function detectAutomaticMemoryScope(sections){
    }
   }
  }
- return front;
+ return {scope:front,unknown:seen===null};
+}
+export const detectAutomaticMemoryScope=sections=>scopeInspection(sections)?.scope??null;
+const editionScope=/^(fab|litho):edition-local-([a-f0-9]{64})$/u;
+const editionSourceGuards=new WeakMap();
+function editionAllowed(scope,source,guard){
+ if(!editionScope.test(scope??''))return true;
+ const r=typeof guard==='function'?editionSourceGuards.get(guard):null;
+ return !!r&&r.scope===scope&&r.sources.has(source)&&guard();
+}
+export const automaticRenderingScope=scope=>editionScope.test(scope??'')?null:scope;
+const completeLocalSource=source=>typeof source==='string'&&/[.!?]$/u.test(source.trim())&&!/[\ufffd\u0000-\u0008]/u.test(source);
+function exactEditionSource(document,scope){
+ try{
+  const m=editionScope.exec(scope??''),sections=document?.sections;
+  if(!m||m[2]!==document.fileDigest||typeof document.renderComparison!=='function'||!Array.isArray(document.scannedPages)||document.scannedPages.length||
+    !denseOwnDataArray(sections)||!sections.length||scopeInspection(sections)?.unknown!==true)return null;
+  const graph=[],ownerships=nativeItemOwnershipForDocumentPages(document);if(!ownerships)return null;
+  for(const [i,s] of sections.entries()){
+   if(s.p!==i+1||!validNativeSource(s,true)||!s.units.length||s.units.some(u=>u.orig!==u.text||/[\ufffd\u0000-\u0008]/u.test(u.text)))return null;
+   const ownership=ownerships[i];
+   if(!ownership||ownership.rows.length!==s.units.length||ownership.unboundNonblankItemCount!==0||ownership.rows.some(r=>r?.role!=='native-extraction-source-items-only'))return null;
+   graph.push([s,s.units,s.units.slice(),JSON.stringify(nativeSourceGraph(s)),JSON.stringify(ownership)]);
+  }
+  return graph;
+ }catch{return null;}
+}
+// Unknown equipment gets only the exact original native edition, never an
+// inferred family, filename-based scope, raster source or mixed/conflicting
+// title. Named scopes retain their previous behavior.
+export function detectAutomaticMemoryScopeForDocument(document,profile){
+ if(document?.scannedPages?.length)return null;
+ const inspected=scopeInspection(document?.sections);
+ if(inspected?.scope)return inspected.scope;
+ if(inspected?.unknown!==true||!['fab','litho'].includes(profile)||!sha.test(document?.fileDigest??''))return null;
+ const scope=profile+':edition-local-'+document.fileDigest;
+ return exactEditionSource(document,scope)?scope:null;
 }
 // Shared source custody fence for both durable promotion and reuse of a
 // stored relation. Exact current ordered source graph and the recognized
@@ -55,6 +94,21 @@ export function detectAutomaticMemoryScope(sections){
 export function captureAutomaticSourceGraph(document,scope){
  try{
   const sections=document?.sections,renderer=document?.renderComparison,edition=document?.fileDigest,native=typeof renderer==='function';
+  if(editionScope.test(scope??'')){
+   const graph=exactEditionSource(document,scope);if(!graph)return null;let live=true;
+   const sources=new Set(graph.flatMap(g=>g[2].map(u=>u.text)));
+   // All source texts and order were independently classified at capture.
+   // Recheck their exact graph and ownership on each call, but do not
+   // recategorize unchanged titles or rebuild duplicate snapshot arrays.
+   const guard=()=>{try{
+    if(!live||document.fileDigest!==edition||document.sections!==sections||document.renderComparison!==renderer||!Array.isArray(document.scannedPages)||document.scannedPages.length||
+      !denseOwnDataArray(sections)||sections.length!==graph.length)return live=false;
+    const ownerships=nativeItemOwnershipForDocumentPages(document);if(!ownerships)return live=false;
+    return live=graph.every(([s,units,refs,sourceBytes,ownerBytes],i)=>sections[i]===s&&s.p===i+1&&s.units===units&&validNativeSource(s,true)&&
+     units.length===refs.length&&refs.every((u,n)=>units[n]===u)&&JSON.stringify(nativeSourceGraph(s))===sourceBytes&&JSON.stringify(ownerships[i])===ownerBytes);
+   }catch{return live=false;}};
+   editionSourceGuards.set(guard,{scope,sources});return guard;
+  }
   if(!Array.isArray(sections)||!sections.length||(!native&&renderer!==undefined)||(native&&!/^[a-f0-9]{64}$/u.test(edition??'')))return null;
   const identity=u=>typeof u?.text==='string'&&(native?typeof u.orig==='string'&&u.orig===u.text:u.orig===undefined||u.orig===u.text);
   if(!sections.every(s=>Array.isArray(s?.units)&&s.units.every(identity))||detectAutomaticMemoryScope(sections)!==scope)return null;
@@ -75,14 +129,14 @@ function disambiguatedHome(source){
  return navigation?!/\b(?:axis|axes|robot|loader|motion|stage)\b/iu.test(s):
    !/\b(?:home (?:page|screen|tab)|website|browser)\b/iu.test(s);
 }
-const admissible=(scope,source)=>recognized(scope)&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
+const admissible=(scope,source)=>(recognized(scope)||editionScope.test(scope??'')&&completeLocalSource(source))&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
  (source.match(/[A-Za-z]+/gu)??[]).length>=4;
 export const automaticReuseSourceEligible=(scope,source)=>admissible(scope,source);
 const completeQueues=new WeakSet();
 export const newAutomaticProposals=()=>({rows:[],seen:new Set()});
 export function newAutomaticBatchProposals(){const q=newAutomaticProposals();completeQueues.add(q);return q;}
 export function offerAutomaticProposal(queue,row){
- if(queue.rows.length>=(completeQueues.has(queue)?25000:80)||!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!quality(row.source,row.translation))return;
+ if(queue.rows.length>=(completeQueues.has(queue)?25000:80)||!admissible(row?.scope,row?.source)||!acceptable(row?.translation)||!quality(row.source,row.translation,row.scope))return;
  const signature=JSON.stringify([row.scope,norm(row.source),row.translation]);
  if(queue.seen.has(signature))return;
  queue.seen.add(signature);
@@ -127,7 +181,7 @@ export function readAutomaticMemory(json){
  }catch{return [];}
 }
 export const serializeAutomaticMemory=rows=>JSON.stringify({version:1,rows});
-export async function learnFinishedTranslations(base,proposals,{completed,verify,allowed=()=>true,completeBatch=false,onReport}){
+export async function learnFinishedTranslations(base,proposals,{completed,verify,allowed=()=>true,completeBatch=false,onReport,sourceGuard}){
  if(!completed||!allowed()||typeof verify!=='function'||!proposals?.length)return base;
  if(completeBatch&&(!Array.isArray(proposals)||proposals.length>25000))return base;
  let memory=base;
@@ -138,7 +192,7 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
  for(const row of proposals){if(!completeBatch&&queue.rows.length>=80)break;offerAutomaticProposal(queue,row);}
  report.eligible=queue.rows.length;report.duplicateOrHeld=report.input-report.eligible;
  for(const row of queue.rows){
-  if(!acceptable(row.translation))continue;
+  if(!acceptable(row.translation)||!editionAllowed(row.scope,row.source,sourceGuard))continue;
   const key=await keyFor(row.scope,row.source);
   if(!allowed())return base;
   if(key===null)continue;
@@ -150,7 +204,7 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
   const addition={key,translation:row.translation},addedSize=JSON.stringify(addition).length+(memory.length?1:0);
   if(!old&&(memory.length>=limit||used+addedSize>serializedLimit)){report.capacityHeld++;continue;}
   let verified=false;try{verified=await verify(row.source,row.translation,row)===true;}catch{}
-  if(!allowed())return base;
+  if(!allowed()||!editionAllowed(row.scope,row.source,sourceGuard))return base;
   if(!verified){report.reproofRejected++;continue;}
   if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation)){report.alreadyBound++;continue;}
   if(old){const blocked={key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;used+=JSON.stringify(blocked).length-JSON.stringify(old).length;report.conflictBlocked++;continue;}
@@ -160,11 +214,11 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
  if(completeBatch&&allowed()&&typeof onReport==='function'){const oldKeys=new Set(base.map(r=>r.key));report.newPairs=memory.filter(r=>!r.blocked&&!oldKeys.has(r.key)).length;onReport(Object.freeze(report));}
  return memory;
 }
-export async function getAutomaticTranslation(memory,scope,source,verify){
- if(!memory.length||typeof verify!=='function')return null;
+export async function getAutomaticTranslation(memory,scope,source,verify,sourceGuard){
+ if(!memory.length||typeof verify!=='function'||!editionAllowed(scope,source,sourceGuard))return null;
  const key=await keyFor(scope,source);
  if(key===null)return null;
  const translation=memory.find(x=>x.key===key&&!x.blocked)?.translation;
- if(!acceptable(translation)||!quality(source,translation))return null;
- try{return await verify(source,translation)===true?translation:null;}catch{return null;}
+ if(!acceptable(translation)||!quality(source,translation,scope))return null;
+ try{return await verify(source,translation)===true&&editionAllowed(scope,source,sourceGuard)?translation:null;}catch{return null;}
 }

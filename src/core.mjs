@@ -1056,9 +1056,13 @@ export async function verifySavedProcedure(source,candidate,terms,options={}){
 // rendering. Reprove with the bundled glossary, no source-neighbor evidence,
 // and no inference; arbitrary current/custom terms cannot certify themselves.
 export async function verifyAutomaticRelation(source,candidate,terms,options={}){
- if(typeof source!=='string'||typeof candidate!=='string'||!options.documentScope||
+ if(typeof source!=='string'||typeof candidate!=='string'||!(options.automaticMemoryScope??options.documentScope)||
     !admitsDomainSentence(source,candidate)||translationIssues(source,candidate,true).length)return false;
- const scope=options.documentScope,profile=scope.startsWith('litho:')?'litho':'fab';
+ const scope=options.automaticMemoryScope??options.documentScope,profile=scope.startsWith('litho:')?'litho':'fab';
+ const edition=scope.match(/^(?:fab|litho):edition-local-([a-f0-9]{64})$/u);
+ // Exact-edition automatic reuse is still a deterministic two-probe
+ // relation. It cannot certify a model draft or an arbitrary title.
+ if(edition&&(options.documentDigest!==edition[1]||!/[.!?]$/u.test(source.trim())||/[\ufffd\u0000-\u0008]/u.test(source)||!printedNumericInvariant(source,candidate).exact))return false;
  const prove=async(map,ctx)=>{
   let invoked=false;
   try{
@@ -1066,7 +1070,7 @@ export async function verifyAutomaticRelation(source,candidate,terms,options={})
    return !invoked&&r.verifiedProcedure===true&&!r.review&&!r.issue&&!r.untranslated&&!r.pageBoundRecovery&&r.text===candidate;
   }catch{return false;}
  };
- return await prove(terms,options)&&await prove(parseGlossary(defaultTerms(profile)),{documentScope:scope});
+ return await prove(terms,edition?{...options,documentScope:null}:options)&&await prove(parseGlossary(defaultTerms(profile)),{documentScope:edition?null:scope});
 }
 // Fields often have one or two mixed-case words, so a prose length
 // threshold cannot identify them. Recognize reviewed field names and short

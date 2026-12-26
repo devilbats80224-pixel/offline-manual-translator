@@ -252,32 +252,102 @@ const tokens=new WeakMap(),proofs=new WeakMap();
 // an older reading on the same page. Exact native member ownership and
 // surrounding source are required; never borrow OCR scope or create physical
 // row targets from one whole sentence. No arbitrary caller pin input.
-function reviewedCompleteNativeGroups(pin,g,s,occupied,current){
- if(!pin||['edition','page','pageCount','rotation','rawCount','rawSHA','nativeSHA'].some(k=>pin[k]!==g[k])||!dense(pin.groups,20)||!pin.groups.length||!current())return null;
- const affected=[],readings=[],seen=new Set(occupied.map(r=>r.index)),proofs=[];
- const owner=nativeItemOwnershipForPage(s.section);if(!owner)return null;
+// PDF.js runtime font object IDs vary by document/page opening order. Seal
+// the original raw typography equivalence partition, not those ephemeral IDs.
+// Recompute each exact line-item witness against this live raw graph before
+// comparing the stable owner projection; keep the full runtime owner and raw
+// font names immutable throughout the token's lifetime.
+function reviewedFontNames(s){
+ const names=s.items.map(r=>own(r,'fontName')?r.fontName:null);
+ return names.every(n=>typeof n==='string'&&n.length>0&&n.length<=256)?names:null;
+}
+function fontPartitionSHA(names){
+ const ids=new Map();return boundedSourceSHA256(JSON.stringify(names.map(n=>{if(!ids.has(n))ids.set(n,ids.size);return ids.get(n); })));
+}
+function reviewedOwnerSHA(row,s,names){
+ if(row?.role!=='native-extraction-source-items-only'||!dense(row.indices,1500)||!row.indices.length||!dense(row.lineItemSHAs,20)||!row.lineItemSHAs.length)return null;
+ const fields=row.indices.map(i=>Number.isSafeInteger(i)&&i>=0&&i<s.rawRows.length?[...s.rawRows[i],names[i]]:null);
+ if(fields.some(x=>!x))return null;
+ const lines=[];let start=0;
+ for(const hash of row.lineItemSHAs){
+  let end=start+1;
+  for(;end<=fields.length;end++)if(boundedSourceSHA256(JSON.stringify(fields.slice(start,end)))===hash)break;
+  if(end>fields.length)return null;
+  lines.push(end-start);start=end;
+ }
+ if(start!==fields.length)return null;
+ return boundedSourceSHA256(JSON.stringify([row.ordinal,row.sourceSHA,row.geometrySHA,row.indices,row.role,lines]));
+}
+// A complete sentence at the native page end must also bind the actual
+// following page's first original owner. Extraction is sequential, so first
+// read may legitimately be pending. Once a boundary is observed, any drift
+// or removal irrevocably revokes only this reviewed source reading.
+function reviewedNextBoundary(pin,s,sections){
+ if(!pin||pin.page!==s.p+1||!Array.isArray(sections)||typeof pin.firstSourceSHA!=='string'||typeof pin.firstOwnerSHA!=='string'||typeof pin.nativeSHA!=='string')return null;
+ let captured=null,valid=true;
+ return ()=>{
+  if(!valid)return false;
+  try{
+   const held=()=>{valid=false;return false;};
+   const nextDescriptor=Object.getOwnPropertyDescriptor(sections,String(pin.page-1));
+   if(nextDescriptor&&!Object.hasOwn(nextDescriptor,'value'))return held();
+   const next=nextDescriptor?.value;
+   if(!next||!own(next,'units'))return captured||next&&'units' in next?held():null;
+   if(!own(sections,String(s.p-1))||sections[s.p-1]!==s.section||!own(next,'p')||next.p!==pin.page||!own(next,'view')||!own(next.view,'rotation')||!dense(next.units,1500)||!next.units.length)return held();
+   const rows=[];
+   for(const u of next.units){
+    if(!u||!['text','orig','boxes'].every(k=>own(u,k))||typeof u.text!=='string'||u.orig!==u.text||!dense(u.boxes,20)||!u.boxes.length)return held();
+    const boxes=[];
+    for(const b of u.boxes){if(!b||!['x','y','w','h'].every(k=>own(b,k)&&finite(b[k]))||Object.hasOwn(b,'noOverlay')&&(!own(b,'noOverlay')||typeof b.noOverlay!=='boolean'))return held();boxes.push([b.x,b.y,b.w,b.h,b.noOverlay===true]);}
+    rows.push([u.text,u.orig,boxes]);
+   }
+   const owner=nativeItemOwnershipForPage(next)?.rows[0];
+   if(owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==pin.firstSourceSHA||boundedSourceSHA256(rows[0][0])!==pin.firstSourceSHA||
+    boundedSourceSHA256(JSON.stringify([next.p,next.view.rotation,rows]))!==pin.nativeSHA||
+    boundedSourceSHA256(JSON.stringify([owner.ordinal,owner.sourceSHA,owner.geometrySHA,owner.indices,owner.role]))!==pin.firstOwnerSHA)return held();
+   const stamp=JSON.stringify(owner);
+   if(captured&&(captured.next!==next||captured.units!==next.units||captured.view!==next.view||!equalRefs(captured.refs,next.units)||captured.stamp!==stamp))return held();
+   captured??={next,units:next.units,view:next.view,refs:next.units.slice(),stamp};return true;
+  }catch{valid=false;return false;}
+ };
+}
+function reviewedCompleteNativeGroups(pin,g,s,occupied,current,sections){
+ if(reviewedComplete.ownerProofVersion!==2||!pin||['edition','page','pageCount','rotation','rawCount','rawSHA','nativeSHA'].some(k=>pin[k]!==g[k])||!dense(pin.groups,20)||!pin.groups.length||!current())return null;
+ const affected=[],readings=[],seen=new Set(occupied.map(r=>r.index)),proofs=[],boundaries=[];
+ const owner=nativeItemOwnershipForPage(s.section),fontNames=reviewedFontNames(s);if(!owner||!fontNames||fontPartitionSHA(fontNames)!==pin.fontPartitionSHA)return null;
  const ownerCurrent=()=>{
   const now=nativeItemOwnershipForPage(s.section);
-  return !!now&&proofs.every(([index,stamp])=>JSON.stringify(now.rows[index])===stamp);
+  const names=reviewedFontNames(s);
+  return !!now&&!!names&&equalRefs(names,fontNames)&&proofs.every(([index,stamp])=>JSON.stringify(now.rows[index])===stamp);
  };
  for(const q of pin.groups){
   if(!dense(q.rows,20)||!q.rows.length||typeof q.target!=='string'||!/[\p{Script=Han}]/u.test(q.target))return null;
   const indices=q.rows.map(r=>r.index),first=indices[0],last=indices.at(-1);
-  if(first<1||last>=s.nativeRows.length-1||indices.some((index,k)=>!Number.isSafeInteger(index)||seen.has(index)||k>0&&index!==indices[k-1]+1))return null;
+  if(first<1||last>=s.nativeRows.length||indices.some((index,k)=>!Number.isSafeInteger(index)||seen.has(index)||k>0&&index!==indices[k-1]+1))return null;
   const source=indices.map(i=>s.nativeRows[i][0]).join(' ');
+  if(last===s.nativeRows.length-1){
+   if(q.nextSHA!==null||q.nextBoundary?.page>g.pageCount||!/[.!?]$/u.test(source))return null;
+   const bound=reviewedNextBoundary(q.nextBoundary,s,sections);if(!bound)return null;boundaries.push(bound);
+  }else if(Object.hasOwn(q,'nextBoundary')||boundedSourceSHA256(s.nativeRows[last+1][0])!==q.nextSHA)return null;
   if(boundedSourceSHA256(source)!==q.sourceSHA||boundedSourceSHA256(q.target)!==q.targetSHA||
-   boundedSourceSHA256(s.nativeRows[first-1][0])!==q.previousSHA||boundedSourceSHA256(s.nativeRows[last+1][0])!==q.nextSHA||
+   boundedSourceSHA256(s.nativeRows[first-1][0])!==q.previousSHA||
    !printedNumericInvariant(source,q.target).exact||translationIssues(source,q.target,true).length||!admitsDomainSentence(source,q.target)||!acceptsApprovedBrandText(source,q.target)||!acceptsApprovedEtchText(source,q.target))return null;
   const owned=[];
   for(const r of q.rows){
    const row=owner.rows[r.index],stamp=JSON.stringify(row);
-   if(row?.role!=='native-extraction-source-items-only'||row.sourceSHA!==r.sourceSHA||boundedSourceSHA256(s.nativeRows[r.index][0])!==r.sourceSHA||boundedSourceSHA256(stamp)!==r.ownerSHA)return null;
+   if(row?.role!=='native-extraction-source-items-only'||row.sourceSHA!==r.sourceSHA||boundedSourceSHA256(s.nativeRows[r.index][0])!==r.sourceSHA||reviewedOwnerSHA(row,s,fontNames)!==r.ownerSHA)return null;
    owned.push(...row.indices);proofs.push([r.index,stamp]);seen.add(r.index);affected.push({index:r.index,sourceSHA:r.sourceSHA});
   }
   if(owned.some((n,i)=>i>0&&n<=owned[i-1]))return null;
   readings.push(Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true}));
  }
- return current()&&ownerCurrent()?{readings,affected,current:ownerCurrent}:null;
+ const boundCurrent=()=>{
+  if(!ownerCurrent())return false;
+  const checks=boundaries.map(check=>check());return checks.some(v=>v===false)?false:checks.some(v=>v===null)?null:true;
+ };
+ // A pending following page is not evidence and emits no reading until
+ // exact owner proof is present. Existing independent groups stay usable.
+ return current()&&ownerCurrent()?{readings,affected,current:boundCurrent}:null;
 }
 export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section,sections=null}={}){
  try{
@@ -368,7 +438,7 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
   if(wipe){readings.push(wipe.reading);affected.push(...wipe.affected);}
   if(amatScrub){readings.push(...amatScrub.readings);affected.push(...amatScrub.affected);}
   if(nitride){readings.push(nitride.reading);affected.push(...nitride.affected);}
-  const complete=reviewedCompleteNativeGroups(reviewed,g,s,affected,current);
+  const complete=reviewedCompleteNativeGroups(reviewed,g,s,affected,current,sections);
   if(!base&&!complete)return null;
   // Observed drift irrevocably revokes only the new reviewed reading, not a
   // distinct existing catalogue's independently validated reading/primary.
@@ -376,7 +446,7 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
   const ordinary=base?scope(readings,affected):null;
   let reviewedValid=!!complete;
   const reviewedScope=complete?scope([...readings,...complete.readings],[...affected,...complete.affected]):null;
-  const reviewedCurrent=()=>{if(!reviewedValid)return false;try{reviewedValid=current()&&complete.current();}catch{reviewedValid=false;}return reviewedValid;};
+  const reviewedCurrent=()=>{if(!reviewedValid)return false;try{if(!current()){reviewedValid=false;return false;}const state=complete.current();if(state===null)return false;reviewedValid=state===true;}catch{reviewedValid=false;}return reviewedValid;};
   const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),ordinary,reviewedScope,reviewedCurrent});return token;
  }catch{return null;}
 }

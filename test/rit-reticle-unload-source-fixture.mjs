@@ -21,8 +21,9 @@ export async function verifyRitReticleUnloadSource({doc,args,token,proof,entry})
  assert.equal(readApprovedDomainRelation(a.text,lines),null);assert.equal(readApprovedDomainRelation(b.text,lines),null);
  const correct=readReticleUnloadUiPair(lines,16),expected=entry.primaryGroups[0].rows.map(x=>x.target);
  assert.deepEqual(correct,expected);
- assert.equal(proof.affected,2);assert.equal(proof.readings.length,1);assert.equal(H(expected.join(' ')),'62c58e28fc634ed292b305fa319d562069232f7e19b752545892fa7c69626d8c');
- assert.equal(proof.readings[0].targetSHA,H(expected.join(' ')));assert.equal(proof.paintAuthority,false);assert.equal(proof.automaticStore,false);assert.equal(proof.ownerApproved,false);
+ const primaryReadings=proof.readings.filter(r=>!r.reviewedCompleteNativeGroup);
+ assert.equal(proof.affectedRows.filter(r=>[16,17].includes(r.index)).length,2);assert.equal(primaryReadings.length,1);assert.equal(H(expected.join(' ')),'62c58e28fc634ed292b305fa319d562069232f7e19b752545892fa7c69626d8c');
+ assert.equal(primaryReadings[0].targetSHA,H(expected.join(' ')));assert.equal(proof.paintAuthority,false);assert.equal(proof.automaticStore,false);assert.equal(proof.ownerApproved,false);
  for(const [i,u] of [a,b].entries()){
   assert.deepEqual(translationIssues(u.text,expected[i],true),[]);assert.ok(printedNumericInvariant(u.text,expected[i]).exact&&admitsDomainSentence(u.text,expected[i]));
  }

@@ -195,9 +195,11 @@ try{
   await translate(await make(title,'different PDF with verified heading '+index,{phrase}),zh);
   await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
  }
- const rows=Array.from({length:240},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已驗證的測試譯句。'}));
+ // Reopen a full bank at the current existing backup envelope. The old 240
+ // row subset must no longer report full.
+ const rows=Array.from({length:5000},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已驗證的測試譯句。'}));
  await page.evaluate(replaceVettedAutomaticForCapacityTest,JSON.stringify({version:1,rows}));
- await countRows(page,240);
+ await countRows(page,5000);
  await page.reload({timeout:90000});
  await page.waitForFunction(()=>document.querySelector('#memory-count').textContent.includes('自動句庫已滿'),null,{timeout:10000}).catch(async cause=>{
   const rendered=await page.evaluate(()=>({
@@ -210,7 +212,7 @@ try{
   try{
    const durable=await Promise.race([automaticRows(page).then(value=>value.length),
     new Promise(resolve=>{readTimer=setTimeout(()=>resolve('read-timed-out'),3000);})]).catch(error=>error.name);
-   throw Error(JSON.stringify({phase:'capacity after reload',expectedDurableRows:240,actualDurableRows:durable,rendered}),{cause});
+   throw Error(JSON.stringify({phase:'capacity after reload',expectedDurableRows:5000,actualDurableRows:durable,rendered}),{cause});
   }finally{clearTimeout(readTimer);}
  });
  assert.equal(documentLoads,3,'only initial load, explicit second-tab persistence proof and final capacity reload use a full HTML load');

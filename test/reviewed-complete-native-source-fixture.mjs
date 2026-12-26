@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups} from '../src/public-reconstructed-body-reading.mjs';
+import {nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
 import {readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
 import {guardDomainSenseDraft,admitsDomainSentence} from '../src/domain-candidate-admission.mjs';
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
@@ -32,7 +33,23 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const bindings={coverageRevision:()=>[revision],termsFor:()=>new Map(),memoryScopeFor:()=> 'fab',fileCorrectionScope:()=> 'fab:document-'+args.edition,scopeFor:()=> 'fab',sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,t)=>t===override?'owner correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading};
  const run=new Function(...Object.keys(bindings),app.slice(start,end)+'return reconstructedBodySection;')(...Object.values(bindings));
  const card=await run(job,body);assert.ok(card?.current());assert.equal(JSON.stringify(body),before);assert.ok(pin.groups.every(g=>card.section.result.map(H).includes(g.targetSHA)));
- let negatives=0;override=s.units[pin.groups[0].rows[0].index].text;revision++;assert.equal(card.current(),false);assert.equal(await run(job,body),null);override=null;negatives++;
+ let negatives=0;
+ const boundary=pin.groups.find(g=>g.nextBoundary)?.nextBoundary;
+ if(boundary){
+  const next=doc.sections[boundary.page-1];assert.ok(next?.units?.length);const delayed=doc.sections.slice();
+  delayed[boundary.page-1]={p:boundary.page};const delayedToken=await preparePublicReconstructedBodyReading({...args,sections:delayed});
+  const pending=readPublicReconstructedBodyReading(delayedToken);assert.ok(pending);assert.ok(!pending.readings.some(r=>r.reviewedCompleteNativeGroup));assert.ok(pending.readings.length>0);
+  delayed[boundary.page-1]=next;const available=readPublicReconstructedBodyReading(delayedToken);assert.deepEqual(available.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),pin.groups.map(g=>g.targetSHA));negatives++;
+  const u=next.units[0],text=u.text;u.text=u.orig=text+' drift';
+  try{const stale=readPublicReconstructedBodyReading(delayedToken);assert.ok(stale?.readings.length&&!stale.readings.some(r=>r.reviewedCompleteNativeGroup));}
+  finally{u.text=u.orig=text;}
+  assert.ok(!readPublicReconstructedBodyReading(delayedToken)?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
+  const copied=doc.sections.slice();copied[boundary.page-1]={...next,units:next.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))};
+  const foreign=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,sections:copied}));assert.ok(foreign?.readings.length&&!foreign.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
+  let calls=0;const accessor=doc.sections.slice();Object.defineProperty(accessor,String(boundary.page-1),{get(){calls++;return next;}});
+  const wrong=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,sections:accessor}));assert.ok(wrong?.readings.length&&!wrong.readings.some(r=>r.reviewedCompleteNativeGroup));assert.equal(calls,0);negatives++;
+ }
+ override=s.units[pin.groups[0].rows[0].index].text;revision++;assert.equal(card.current(),false);assert.equal(await run(job,body),null);override=null;negatives++;
  const fake={...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},sections=doc.sections.slice();sections[s.p-1]=fake;
  const forged=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,section:fake,sections}));
  assert.ok(!forged?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
@@ -40,7 +57,20 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const neighbor=s.units[pin.groups[0].rows[0].index-1],old=neighbor.text;neighbor.text=neighbor.orig=old+' drift';
  try{assert.equal(readPublicReconstructedBodyReading(token),null);}finally{neighbor.text=neighbor.orig=old;}
  assert.ok(!readPublicReconstructedBodyReading(token)?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
- const exact=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));
+ const fontToken=await preparePublicReconstructedBodyReading(args),exact=readPublicReconstructedBodyReading(fontToken);
  assert.deepEqual(exact?.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),pin.groups.map(g=>g.targetSHA));
+ // Same canonical font partition is not sufficient for a mutated live
+ // source: an exact runtime line witness must still bind the raw font IDs.
+ const owned=nativeItemOwnershipForPage(s).rows[pin.groups[0].rows[0].index],first=owned.indices[0],font=args.raw.items[first].fontName,
+  sameFont=args.raw.items.filter(r=>r.fontName===font);
+ assert.ok(sameFont.length>0);const replacement='foreign-font-'+font;assert.ok(!args.raw.items.some(r=>r.fontName===replacement));
+ for(const item of sameFont)item.fontName=replacement;
+ try{
+  assert.ok(!readPublicReconstructedBodyReading(fontToken)?.readings.some(r=>r.reviewedCompleteNativeGroup));
+  const changed=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));assert.ok(!changed?.readings.some(r=>r.reviewedCompleteNativeGroup));
+ }finally{for(const item of sameFont)item.fontName=font;}
+ assert.ok(!readPublicReconstructedBodyReading(fontToken)?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives+=2;
+ const reloaded=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));
+ assert.deepEqual(reloaded?.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),pin.groups.map(g=>g.targetSHA));
  return {groups:newRows.length,members,negatives};
 }

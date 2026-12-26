@@ -50,7 +50,7 @@ import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
-import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
+import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScopeForDocument,automaticRenderingScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
@@ -172,7 +172,7 @@ function maintenanceRenderingContext(doc,index,chamberScope,documentMaintenanceC
   const lines=doc.sections[index]?.units.map(unit=>unit.text)??[];
   const adjacent=offset=>{const part=doc.sections[index+offset];return part?{page:part.p,lines:part.units.map(unit=>unit.text)}:null;};
   const nativeAdjacentPageLines=doc.renderComparison?{prev:adjacent(-1),next:adjacent(1)}:null;
-  return {nativeAdjacentPageLines,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext,chamberScope,cassetteFeedContext,documentScope,documentDigest:doc.fileDigest,sourcePage:doc.sections[index]?.p,nativePageLines:doc.renderComparison?lines:null,nativeDocumentRef:doc.renderComparison?doc:null,nativeSectionRef:doc.renderComparison?doc.sections[index]:null,nativePageUnits:doc.renderComparison?doc.sections[index]?.units:null,nativePageRotation:doc.renderComparison?doc.sections[index]?.view?.rotation:null,nativePageView:doc.renderComparison?doc.sections[index]?.view:null,nativeDocumentLines:doc.renderComparison?doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)):null};
+  return {nativeAdjacentPageLines,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext,chamberScope,cassetteFeedContext,documentScope:automaticRenderingScope(documentScope),automaticMemoryScope:documentScope,documentDigest:doc.fileDigest,sourcePage:doc.sections[index]?.p,nativePageLines:doc.renderComparison?lines:null,nativeDocumentRef:doc.renderComparison?doc:null,nativeSectionRef:doc.renderComparison?doc.sections[index]:null,nativePageUnits:doc.renderComparison?doc.sections[index]?.units:null,nativePageRotation:doc.renderComparison?doc.sections[index]?.view?.rotation:null,nativePageView:doc.renderComparison?doc.sections[index]?.view:null,nativeDocumentLines:doc.renderComparison?doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)):null};
 }
 
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -2095,7 +2095,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.sourceConsumables=deriveConsumableTerms(j.doc.sections);
     j.docConsumables=publicCatalog.apply(j.sourceConsumables,j.doc.sections,j.doc.fileDigest);
     j.correctionScope=detectCorrectionScope(j.doc.sections,j.profile);
-    j.automaticScope=j.doc.scannedPages?.length?null:detectAutomaticMemoryScope(j.doc.sections);
+    j.automaticScope=detectAutomaticMemoryScopeForDocument(j.doc,j.profile);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     j.cassetteFeedContext=cassetteFeedProcedureContext(j.doc.sections,j.doc.publicManual);
     if(syntheticPublicParent){
@@ -2483,7 +2483,7 @@ async function learnFinishedJob(job){
    proposals.every(x=>sections[x.page]?.units[x.unit]?.text===x.source&&output[x.page]?.lines[x.unit]===x.source&&output[x.page]?.result[x.unit]===x.translation&&!output[x.page]?.unresolved?.[x.unit]&&!sourceConflictFor(x.source,catalog,terms)&&!findScopedCorrection(corrections,manualScope,x.source))&&(!doc.renderComparison||(()=>{const checks=translationAssociationProposalsCurrent(doc,output,proposals);return checks.length===proposals.length&&checks.every(Boolean);})());}catch{return false;}};
  if(!allowed())return;
  let batchReport=null;
- const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,completeBatch:true,onReport:r=>{batchReport=r;},verify:(source,translation,row)=>
+ const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,completeBatch:true,sourceGuard:currentSource,onReport:r=>{batchReport=r;},verify:(source,translation,row)=>
     verifyAutomaticRelation(source,translation,terms,maintenanceRenderingContext(doc,row.page,chamberScope,undefined,cassetteFeedContext,scope))});
  if(!allowed())return;
  if(memory===savedState){if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:false,changed:false};job.associationBatchState='unchanged';}return;}
@@ -2942,7 +2942,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
              findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null)return null;
           const document=j.doc,source=u.text,namedScope=j.automaticScope,stored=automaticMemory;
           const currentSource=captureAutomaticSourceGraph(document,namedScope),unitIndex=s.units.indexOf(u);
-          if(!currentSource||document.sections[index]!==s||unitIndex<0||renderContext.documentScope!==namedScope||
+          if(!currentSource||document.sections[index]!==s||unitIndex<0||(renderContext.automaticMemoryScope??renderContext.documentScope)!==namedScope||
              document.renderComparison&&(renderContext.nativePageLines?.length!==s.units.length||s.units.some((unit,i)=>unit.text!==renderContext.nativePageLines[i])))
             throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
           const ledger=serializeAutomaticMemory(stored),termBytes=JSON.stringify([...terms]);
@@ -2957,7 +2957,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           };
           const current=()=>authorityCurrent()&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
           const candidate=await getAutomaticTranslation(stored,namedScope,source,(original,translation)=>
-            (canonical===null||translation===canonical)&&verifyAutomaticRelation(original,translation,terms,renderContext));
+            (canonical===null||translation===canonical)&&verifyAutomaticRelation(original,translation,terms,renderContext),currentSource);
           if(!authorityCurrent())throw Error('查證資料在翻譯中更新，請繼續以套用最新詞庫');
           return candidate!==null&&current()?{text:candidate,current}:null;
         }

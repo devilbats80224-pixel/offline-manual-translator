@@ -111,7 +111,7 @@ export function recordNativeItemOwnership(raw,section,lineBindings){
   const itemGraph=rows.some(r=>r?.oriented)?rawGraph(items):null;
   if(itemGraph===null)for(let i=0;i<rows.length;i++)if(rows[i]?.oriented)rows[i]=null;
   const hasOriented=rows.some(r=>r?.oriented);if(rotation!==0&&!hasOriented)return;
-  evidence.set(section,{p:own(section,'p'),view,viewGraph:viewBytes(view),rotation,units,refs,rows,itemCount:items.length,...(hasOriented?{raw,items,itemRefs:items.slice(),itemGraph}:{})});
+  evidence.set(section,{p:own(section,'p'),view,viewGraph:viewBytes(view),rotation,units,refs,rows,itemCount:items.length,nonblankItemCount:items.filter(x=>typeof own(x,'str')==='string'&&own(x,'str').trim()).length,...(hasOriented?{raw,items,itemRefs:items.slice(),itemGraph}:{})});
  }catch{/* no proof is better than inferred proof */}
 }
 export function nativeItemOwnershipForPage(section){
@@ -128,7 +128,7 @@ export function nativeItemOwnershipForPage(section){
      indices:Object.freeze(row.indices.slice()),lineItemSHAs:Object.freeze(row.boxReceipts.map(b=>b.runSHA)),role:row.oriented?'native-oriented-extraction-source-items-only':'native-extraction-source-items-only',...(row.oriented?{sourceOnly:true,paintAuthority:false,visualOwnership:'unknown'}:{})});
   });
   const boundItemCount=result.reduce((n,row)=>n+(row?.indices.length??0),0);
-  return Object.freeze({itemCount:r.itemCount,boundItemCount,unboundItemCount:r.itemCount-boundItemCount,rows:Object.freeze(result),
+  return Object.freeze({itemCount:r.itemCount,boundItemCount,unboundItemCount:r.itemCount-boundItemCount,nonblankItemCount:r.nonblankItemCount,unboundNonblankItemCount:r.nonblankItemCount-boundItemCount,rows:Object.freeze(result),
    sourceAcceptance:'unknown',visualOwnership:'unknown'});
  }catch{return null;}
 }
@@ -146,4 +146,13 @@ export function nativeItemOwnershipForDocument(doc,page){
  if(!b||own(doc,'fileDigest')!==b.edition||own(doc,'sections')!==b.sections||!same(b.refs,b.sections)||
     !Number.isSafeInteger(page)||page<1||page>b.sections.length)return null;
  const section=b.sections[page-1];return own(section,'p')===page?nativeItemOwnershipForPage(section):null;
+}
+
+// Validate the same document binding once for the whole ordered native
+// graph rather than repeating an O(page-count) reference check per page.
+export function nativeItemOwnershipForDocumentPages(doc){
+ const b=documentBindings.get(own(doc,'nativeSourceItemAt'));
+ if(!b||own(doc,'fileDigest')!==b.edition||own(doc,'sections')!==b.sections||!same(b.refs,b.sections))return null;
+ const out=b.sections.map((s,i)=>own(s,'p')===i+1?nativeItemOwnershipForPage(s):null);
+ return out.every(Boolean)?out:null;
 }
