@@ -106,7 +106,7 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
   read:key=>using('readonly',async db=>id(key)?historyReadingDTO(await db.get('docs',key)):null),
   async save(input,{generation,associationCurrent}={}){
    const row=savedRecord(input,now());
-   const wholeCurrent=()=>!row.associationEvidence?.some(p=>p.whole?.length)||liveWholeHistoryEvidenceCurrent(input.associationEvidence,row.fileDigest,input.body);
+   const wholeCurrent=()=>!row.associationEvidence?.some(p=>p.whole?.length||p.rows.some(r=>r.state==='existing-reviewed-conflict-context'))||liveWholeHistoryEvidenceCurrent(input.associationEvidence,row.fileDigest,input.body);
    if(row.associationEvidence&&(!await historyAssociationTargetsMatch(row.associationEvidence,row.body,input.body)||typeof associationCurrent!=='function'||associationCurrent()!==true||!wholeCurrent()))throw TypeError('譯文關聯指紋與儲存內容不符。');
    return using('readwrite',async (db,s)=>{
     check(s,generation);const old=await db.get('docs',row.key);
@@ -116,7 +116,7 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
     if(old?.state==='saved'&&(old.fileDigest!==row.fileDigest||old.recipe!==row.recipe))throw TypeError('翻譯紀錄身分衝突。');
     if(old?.status==='approved'&&row.status!=='approved')return {saved:false,reason:'retain-approved',record:summary(old)};
     row.createdAt=old?.createdAt??row.createdAt;
-    if(!row.associationEvidence&&old?.associationEvidence&&JSON.stringify(old.body)===JSON.stringify(row.body))row.associationEvidence=old.associationEvidence.map(({whole,...page})=>page);
+    if(!row.associationEvidence&&old?.associationEvidence&&JSON.stringify(old.body)===JSON.stringify(row.body))row.associationEvidence=old.associationEvidence.map(({whole,...page})=>({...page,rows:page.rows.map(r=>r.state==='existing-reviewed-conflict-context'?{...r,state:'review-required'}:r)}));
     await db.put('docs',row.key,row);if(input.associationEvidence?.length)verifyAssociation();return {saved:true,record:summary(row)};
    });
   },

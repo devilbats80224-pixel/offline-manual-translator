@@ -1,7 +1,8 @@
 // One application adapter for ordinary and SOP PDF jobs. The bundled reviewed
 // index has its own provenance; the app cannot turn a draft, OCR or user file
 // into a reviewed-pair record. Local manual/automatic memory stays separate.
-import {captureReviewedPairDocument,lookupReviewedPairs} from './reviewed-pair-index.mjs';
+import {captureReviewedPairDocument,lookupReviewedPairs,beginReviewedPairCommit} from './reviewed-pair-index.mjs';
+import {verifiedPriorTargetOccurrence} from './reviewed-pair-reviewed-target-fallback.mjs';
 import {preserveInstruction,verifyAutomaticRelation,verifySavedProcedure,renderText,parseGlossary,safeLabels,readNavigation} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
@@ -117,6 +118,59 @@ export async function prepareContextBatchPage(index,{doc,units,current,terms,con
   result.set(receipt.unit,receipt);
  }
  return result;
+}
+const conflictAssociations=new WeakMap(),conflictCommits=new WeakMap();
+// A disputed catalogue label remains disputed. Observe only an already
+// produced exact source-role reading if the independently reviewed prior
+// target and the current no-provider deterministic relation agree. Never
+// use this observation to supply a draft, learn a SKU, or clear review.
+export async function prepareReviewedConflictAssociation(index,{doc,unit,draft,terms,context,current,committedCurrent,blocked,conflict}={}){
+ try{
+  if(!index||typeof current!=='function'||typeof committedCurrent!=='function'||typeof blocked!=='function'||typeof conflict!=='function'||
+    Object.getPrototypeOf(terms)!==Map.prototype||draft?.sourceConflict!==true||draft?.review!==true||draft?.verifiedProcedure!==true||draft?.issue!=='source-role-disagreement'||draft?.untranslated===true)return null;
+  const userDescriptor=Object.getOwnPropertyDescriptor(terms,'userKeys');
+  if(userDescriptor&&!Object.hasOwn(userDescriptor,'value')||!userDescriptor&&'userKeys' in terms)return null;
+  const termBytes=()=>JSON.stringify([...Map.prototype.entries.call(terms)]),source=unit?.orig,target=draft.text,page=context?.sourcePage,ordinal=doc?.sections?.[page-1]?.units?.indexOf(unit),claim=conflict(),termStamp=termBytes(),userKeys=userDescriptor?.value;
+  if(typeof source!=='string'||unit.text!==source||typeof target!=='string'||!target||!Number.isSafeInteger(ordinal)||ordinal<0||typeof claim!=='string'||!claim||
+    userKeys!==undefined&&Object.getPrototypeOf(userKeys)!==Set.prototype)return null;
+  const userValues=()=>userKeys===undefined?[]:[...Set.prototype.values.call(userKeys)],userStamp=JSON.stringify(userValues()),normalized=source.toLowerCase();
+  if(userValues().some(k=>typeof k!=='string'||!k||normalized.includes(k.toLowerCase())))return null;
+  let valid=true;const sourceCurrent=()=>{if(!valid)return false;try{return valid=committedCurrent()===true&&blocked()===false&&conflict()===claim&&
+   doc.sections[page-1].units[ordinal]===unit&&unit.orig===source&&unit.text===source&&termBytes()===termStamp&&Object.getOwnPropertyDescriptor(terms,'userKeys')?.value===userKeys&&
+   (userDescriptor?Object.hasOwn(Object.getOwnPropertyDescriptor(terms,'userKeys')??{},'value'):!('userKeys' in terms))&&JSON.stringify(userValues())===userStamp;}catch{return valid=false;}};
+  const pending=()=>current()===true&&sourceCurrent()&&draft.text===target&&draft.verifiedProcedure===true&&draft.issue==='source-role-disagreement'&&draft.review===true&&draft.sourceConflict===true&&draft.untranslated!==true;
+  if(!pending())return null;const token=captureReviewedPairDocument(doc,{current:pending});if(!token)return null;
+  let proof=null;
+  const hits=await lookupReviewedPairs(index,token,[unit],{verifyRelation:async(s,sha,u,r)=>{
+   if(s!==source||u!==unit||r.edition!==doc.fileDigest||r.page!==page||r.ordinal!==ordinal+1||r.role!=='complete-native-prose'||!pending())return null;
+   const prior=await verifiedPriorTargetOccurrence(r,doc,u);
+   if(!prior?.current()||prior.text!==target||!pending())return null;
+   const exact=await reproveContextBatchRelation(s,sha,terms,context,r,pending);
+   if(exact!==target||!pending()||!prior.current())return null;
+   proof=prior;return exact;
+  }});
+  const receipt=hits?.[0];
+  if(hits?.length!==1||!receipt?.current()||receipt.reviewedFallback||receipt.text!==target||!proof?.current()||!pending())return null;
+  const association=Object.freeze({receipt,current:()=>sourceCurrent()&&proof.sourceCurrent()});
+  conflictAssociations.set(association,{doc,unit,source,target,receipt});return association;
+ }catch{return null;}
+}
+// Brand only the genuine exact source-role association's one-use row
+// handoff. An arbitrary proofCurrent callback cannot mint this row state.
+export function beginReviewedConflictAssociationCommit(association,{doc,unit,target}={}){
+ try{
+  const r=conflictAssociations.get(association);
+  if(!r||r.doc!==doc||r.unit!==unit||r.target!==target)return null;
+  const finish=beginReviewedPairCommit(r.receipt,{doc,unit,target,current:association.current});if(!finish)return null;
+  return placement=>{const result=finish(placement);if(result)conflictCommits.set(result.current,r);return result;};
+ }catch{return null;}
+}
+export function reviewedConflictCommitCurrent(proof,{doc,unit,source,target,entry}={}){
+ try{
+  const r=conflictCommits.get(proof);
+  if(!r||!entry||r.doc!==doc||r.unit!==unit||r.source!==source||r.target!==target||r.entry&&r.entry!==entry||proof()!==true)return false;
+  r.entry=entry;return true;
+ }catch{return false;}
 }
 // No additional placement or learning authority. A verified relation uses the
 // existing native procedure rules; a separately approved complete reading

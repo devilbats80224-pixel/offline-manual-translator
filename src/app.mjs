@@ -4,7 +4,7 @@ import {stickyHeldConfirmationCurrent,takeHeldConfirmationRecord,takeOwnerContin
 import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence} from './pdf-native-atomic-primary-wire.mjs';
 import {requestMeta} from './local-model-request-observation.mjs';
 import {localBodyFailureProbe,recordCommittedLocalBodyFailures} from './local-body-failure-observation.mjs';
-import {prepareContextBatchPage,contextBatchDraft} from './reviewed-pair-app-bridge.mjs';
+import {prepareContextBatchPage,contextBatchDraft,prepareReviewedConflictAssociation,beginReviewedConflictAssociationCommit} from './reviewed-pair-app-bridge.mjs';
 import {beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {bundledReviewedPairIndex} from './reviewed-pair-bundled.mjs';
 import {captureDocumentRenderGeneration,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,effectiveFigureInput,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
@@ -3170,8 +3170,9 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          if(!live())throw Error('已核對句庫來源或詞庫已變動，請重新處理此頁。');
          return {u,a:{text:source,caution:true,review:true,untranslated:true,issue:'active-owner-known-held',pageBoundRecovery:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:live,knownPrivateHeld:true};
         };
-        const batchOverridden=u=>reviewedMemoryOverride(j,u)||knownPrivateSlot(u)||reviewedMemoryOverridePresent(privateEntriesFor(j),scope,exactScope,u.text)||Boolean(sourceConflictFor(u.text,catalog,terms))||
+        const batchOwnerOverridden=u=>reviewedMemoryOverride(j,u)||knownPrivateSlot(u)||reviewedMemoryOverridePresent(privateEntriesFor(j),scope,exactScope,u.text)||
          findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null;
+        const batchOverridden=u=>batchOwnerOverridden(u)||Boolean(sourceConflictFor(u.text,catalog,terms));
         // Only the committed exact pair evidence survives normal batch end.
         // The existing pre-provider lookup still requires the active job.
         const pairCommitCurrent=u=>jobs.includes(j)&&nativeSelectionEpoch===batchSelectionEpoch&&batchContextCurrent()&&!batchOverridden(u);
@@ -3385,7 +3386,12 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
                 if(safe){a=safe;fallbackCurrent=same;}
               }
             }
-            return {u,a,remembered:null,builtinText:null,autoHit:null,fallbackCurrent};
+            const reviewedConflictAssociation=!syntheticPublic&&alternatePageContext&&scopeFor(j)===j.profile&&!batchOwnerOverridden(u)?
+              await prepareReviewedConflictAssociation(batchIndex,{doc:coverageDoc,unit:u,draft:a,terms,context:renderContext,
+               current:()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch,
+               committedCurrent:()=>jobs.includes(j)&&nativeSelectionEpoch===batchSelectionEpoch&&batchContextCurrent(),
+               blocked:()=>batchOwnerOverridden(u),conflict:()=>sourceConflictFor(u.text,catalog,terms)}):null;
+            return {u,a,remembered:null,builtinText:null,autoHit:null,fallbackCurrent,reviewedConflictAssociation};
           }
           const technical=publicTechnicalPhraseReading(publicTechnical,u);
           if(technical)return {u,a:{text:technical.text,caution:preserveInstruction(u.text),review:true,verifiedProcedure:false,publicTechnicalToken:publicTechnical,pageBoundRecovery:true,primaryOnly:technical.primaryOnly===true},remembered:null,builtinText:null,autoHit:null};
@@ -3687,7 +3693,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         // No asynchronous yields until an affected phrase page's complete
         // set of source-bound groups has been applied. Ordinary pages retain
         // the existing per-three-row progressive pacing.
-        for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent,reviewedPairReceipt,memoCommit} of drafts){
+        for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent,reviewedPairReceipt,reviewedConflictAssociation,memoCommit} of drafts){
           if(reviewedPairReceipt&&!reviewedPairReceipt.current())throw Error('已核對句庫來源已變動，請重新處理此頁。');
           if(fallbackCurrent&&!fallbackCurrent())throw Error('備援譯文來源或詞庫已變動，請重新處理此頁。');
           clearReviewedContextualNative(u);
@@ -3704,6 +3710,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           const pairCommit=associationToken&&!syntheticPublic&&reviewedPairReceipt&&reviewedPairReceipt.text===a.text&&!a.untranslated&&!a.issue&&!a.review?
            beginReviewedPairCommit(reviewedPairReceipt,{doc:associationDoc,unit:u,target:a.text,current:()=>evidence.association.pairCommitCurrent(u)}):null;
+          const conflictPairCommit=associationToken&&!syntheticPublic&&a.sourceConflict===true&&a.review===true&&a.verifiedProcedure===true&&a.issue==='source-role-disagreement'&&!a.untranslated&&reviewedConflictAssociation?.receipt.text===a.text?
+           beginReviewedConflictAssociationCommit(reviewedConflictAssociation,{doc:associationDoc,unit:u,target:a.text}):null;
           let pairPlaced=false;
           if(draft.sourceFilenameFooter){
            if(a.text!==u.text||!draft.sourceFooterCurrent?.())throw Error('原始文件頁尾來源已變更');
@@ -3731,11 +3739,11 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             offerAutomaticProposal(j.autoProposals??=newAutomaticBatchProposals(),{scope:j.automaticScope,page:i,unit:lines.length,source:u.text,translation:a.text});
           }
           if(associationToken&&!syntheticPublic){
-           const disposition=a.untranslated?'untranslated':a.issue||a.review?'review-required':a.publicTechnicalToken||a.sourceOnlyCandidate?'source-only':
+           const disposition=a.untranslated?'untranslated':conflictPairCommit?'existing-reviewed-conflict-context':a.issue||a.review?'review-required':a.publicTechnicalToken||a.sourceOnlyCandidate?'source-only':
             reviewedPairReceipt&&reviewedPairReceipt.text===a.text?'existing-reviewed-context':
             a.verifiedProcedure===true&&!a.pageBoundRecovery&&remembered===null&&builtinText===null&&autoHit===null?'verified-current-relation':'not-verified';
-           const committedPair=disposition==='existing-reviewed-context'?pairCommit?.({placed:pairPlaced}):null;
-           associationRows.push(Object.freeze({unit:u,source:u.text,target:a.text,disposition,...(disposition==='existing-reviewed-context'?{proofCurrent:committedPair?.current??(()=>false)}:{})}));
+           const committedPair=disposition==='existing-reviewed-context'?pairCommit?.({placed:pairPlaced}):disposition==='existing-reviewed-conflict-context'?conflictPairCommit({placed:pairPlaced}):null;
+           associationRows.push(Object.freeze({unit:u,source:u.text,target:a.text,disposition,...(['existing-reviewed-context','existing-reviewed-conflict-context'].includes(disposition)?{proofCurrent:committedPair?.current??(()=>false)}:{})}));
           }
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));if(a.nativeClosedLabelGroup&&!a.untranslated&&!a.issue)nativeLabelReadings.push(lines.length-1);if(syntheticPublic)semanticOnly.push(Boolean(a.syntheticSemantic));

@@ -34,12 +34,68 @@ import {nativeItems,exactSourceAnchor} from '../scripts/reviewed-pair-source-rep
 import {bundledResidualSourcePins} from '../src/reviewed-pair-bulk-residual-pins.mjs';
 import {bundledBulkSourcePins} from '../src/reviewed-pair-bulk-source-pins.mjs';
 import {bundledReviewedPairIndex,bundledReviewedPairSourcePins} from '../src/reviewed-pair-bundled.mjs';
-import {prepareContextBatchPage,contextBatchDraft} from '../src/reviewed-pair-app-bridge.mjs';
+import {prepareContextBatchPage,contextBatchDraft,prepareReviewedConflictAssociation,beginReviewedConflictAssociationCommit} from '../src/reviewed-pair-app-bridge.mjs';
+import {resolveSourceConflictDraft} from '../src/source-conflict-reading.mjs';
+import {makeDocumentHistory} from '../src/document-history.mjs';
 import {captureImageCoverageContext} from '../src/upload-coverage.mjs';
-import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalCurrent,historyAssociationEvidence} from '../src/translation-time-association.mjs';
+import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalCurrent,historyAssociationEvidence,liveWholeHistoryEvidenceCurrent} from '../src/translation-time-association.mjs';
 import {verifyReviewedNativeParagraphSource} from './reviewed-native-paragraph-source-fixture.mjs';
 import {reviewedNativeParagraphPins} from '../src/reviewed-native-paragraph-pins.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));
+export async function verifyReviewedConflictRelation({app,index,doc,section,unit,record,terms,context,conflict,conflicts,commitPair}){
+ const ordinal=record.ordinal-1,source=unit.orig;assert.equal(H(source),record.sourceSHA);
+ let provider=0,live=true,blocked=false,overrideConflict=false;
+ const begin=app.indexOf('          if(conflict){\n            const held=knownPrivateHold(u);'),end=app.indexOf('          const technical=publicTechnicalPhraseReading(publicTechnical,u);',begin);
+ assert.ok(begin>=0&&end>begin);
+ const j={doc,profile:record.profile},jobs=[j],actualConflict=new Function('b',
+  'const {conflict,u,knownPrivateHold,readPrintedConflict,catalog,terms,translateDraft,lane,requestMeta,renderContext,syntheticPublic,alternatePageContext,scopeFor,j,batchOwnerOverridden,prepareReviewedConflictAssociation,batchIndex,coverageDoc,batchCurrent,nativeSelectionEpoch,batchSelectionEpoch,jobs,batchContextCurrent,sourceConflictFor,fullSopOffline}=b;return(async()=>{'+app.slice(begin,end)+'})();');
+ const resolved=await actualConflict({conflict:conflict(),u:unit,knownPrivateHold:()=>null,readPrintedConflict:(s,_catalog,t,translate,c)=>resolveSourceConflictDraft(s,t,conflicts,translate,c),
+  catalog:null,terms,translateDraft:()=>{provider++;throw Error('Exact reviewed conflict must not infer');},lane:0,requestMeta:()=>null,renderContext:context,
+  syntheticPublic:false,alternatePageContext:true,scopeFor:()=>record.profile,j,batchOwnerOverridden:()=>blocked,prepareReviewedConflictAssociation,batchIndex:index,coverageDoc:doc,
+  batchCurrent:()=>live,nativeSelectionEpoch:1,batchSelectionEpoch:1,jobs,batchContextCurrent:()=>live,sourceConflictFor:()=>overrideConflict?null:conflict(),fullSopOffline:true});
+ const draft=resolved.a,relation=resolved.reviewedConflictAssociation;
+ if(draft.untranslated||draft.verifiedProcedure!==true||H(draft.text)!==record.targetSHA)return {active:0,provider};
+ assert.equal(provider,0);assert.equal(draft.review,true);assert.equal(draft.sourceConflict,true);
+ const args={doc,unit,draft,terms,context,current:()=>live,committedCurrent:()=>live,blocked:()=>blocked,conflict:()=>overrideConflict?null:conflict()};
+ assert.ok(relation?.current());assert.equal(H(relation.receipt.text),record.targetSHA);
+ assert.equal(await prepareReviewedConflictAssociation(index,{...args,draft:{...draft,text:'其他譯文'}}),null);
+ assert.equal(await prepareReviewedConflictAssociation(index,{...args,blocked:()=>true}),null);
+ assert.equal(await prepareReviewedConflictAssociation(index,{...args,conflict:()=>null}),null);
+ const overrideTerms=new Map(terms);Object.defineProperty(overrideTerms,'userKeys',{value:new Set([source.split(/\s+/u).find(s=>/[A-Za-z]/u.test(s)).toLowerCase()])});
+ assert.equal(await prepareReviewedConflictAssociation(index,{...args,terms:overrideTerms}),null);
+ const rev=['reviewed-conflict'],token=captureImageCoverageContext(doc,section.p,rev),entry={label:section.label,lines:section.units.map(u=>u.orig),result:section.units.map(u=>u===unit?draft.text:u.orig),review:true},old=unit.tr,rows=[];
+ if(!commitPair){
+  const start=app.indexOf('          const pairCommit=associationToken'),end=app.indexOf('          if(draft.sourceFilenameFooter)',start),rowStart=app.indexOf('           const committedPair=disposition==='),rowEnd=app.indexOf('\n          }',rowStart);
+  commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit',app.slice(start,end)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(rowStart,rowEnd));
+ }
+ try{
+  commitPair(token,false,null,doc,unit,draft,{},beginReviewedPairCommit,false,rows,'existing-reviewed-conflict-context',relation,beginReviewedConflictAssociationCommit);
+  assert.ok(rows[0]?.proofCurrent());assert.equal(rows[0].disposition,'existing-reviewed-conflict-context');assert.equal(unit.tr,old);
+  const all=section.units.map(u=>Object.freeze(u===unit?rows[0]:{unit:u,source:u.orig,target:u.orig,disposition:'untranslated'})),entries=doc.sections.map(s=>s===section?entry:{label:s.label,lines:s.units.map(u=>u.orig),result:s.units.map(u=>u.orig)});
+  assert.equal(await sealTranslationAssociationPage({doc,section,entry,rows:all,token,revision:rev,readRevision:()=>rev,current:()=>true,verify:()=>false}),true);
+  const forgedEntry={...entry},forged=all.map((r,i)=>i===ordinal?Object.freeze({...r,proofCurrent:()=>true}):r);
+  assert.equal(await sealTranslationAssociationPage({doc,section,entry:forgedEntry,rows:forged,token,revision:rev,readRevision:()=>rev,current:()=>true,verify:()=>false}),true);
+  assert.equal(readTranslationAssociationEvidence(doc,entries.map(e=>e===entry?forgedEntry:e))[0].rows[ordinal].state,'target-reproof-held');
+  const replayed={...entry};assert.equal(await sealTranslationAssociationPage({doc,section,entry:replayed,rows:all,token,revision:rev,readRevision:()=>rev,current:()=>true,verify:()=>false}),true);
+  assert.equal(readTranslationAssociationEvidence(doc,entries.map(e=>e===entry?replayed:e))[0].rows[ordinal].state,'target-reproof-held');
+  const evidence=readTranslationAssociationEvidence(doc,entries);assert.equal(evidence[0].rows[ordinal].state,'existing-reviewed-conflict-context');assert.equal(evidence[0].rows[ordinal].targetSHA,record.targetSHA);
+  assert.equal(liveWholeHistoryEvidenceCurrent(evidence,doc.fileDigest,entries),true);
+  assert.equal(liveWholeHistoryEvidenceCurrent(structuredClone(evidence),doc.fileDigest,entries),false);
+  assert.equal(translationAssociationProposalCurrent({doc,entry,page:section.p,ordinal,source,target:draft.text}),false);
+  const stores={docs:new Map(),meta:new Map()},history=makeDocumentHistory(async(_mode,fn)=>fn({get:(s,k)=>structuredClone(stores[s].get(k)),all:s=>[...stores[s].values()].map(v=>structuredClone(v)),put:(s,k,v)=>stores[s].set(k,structuredClone(v))}));
+  const identity={key:H('reviewed-conflict-'+section.p),fileDigest:doc.fileDigest,recipe:H('source-role receipt')};
+  const input={...identity,name:'synthetic-history.pdf',type:'pdf',completed:true,status:'draft',body:entries,associationEvidence:evidence};
+  assert.equal((await history.save(input,{generation:0,associationCurrent:()=>true})).saved,true);
+  assert.deepEqual((await history.get(identity)).record.associationEvidence,evidence);
+  const savedBytes=JSON.stringify([...stores.docs.values()]);
+  await assert.rejects(history.save({...input,associationEvidence:structuredClone(evidence)},{generation:0,associationCurrent:()=>true}),TypeError);
+  assert.equal(JSON.stringify([...stores.docs.values()]),savedBytes);
+  overrideConflict=true;assert.equal(rows[0].proofCurrent(),false);assert.equal(liveWholeHistoryEvidenceCurrent(evidence,doc.fileDigest,entries),false);
+  overrideConflict=false;assert.equal(rows[0].proofCurrent(),false);
+  await assert.rejects(history.save(input,{generation:0,associationCurrent:()=>true}),TypeError);assert.equal(JSON.stringify([...stores.docs.values()]),savedBytes);
+ }finally{if(unit.tr!==old)unit.put(old);}
+ return {active:1,provider,review:true,automaticStore:false,paintAuthority:false};
+}
 export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=false,precisionOnly=false,closedOnly=false,newOnly=false,recoveryOnly=false,equipmentOnly=false,navigationOnly=false,finalFiniteOnly=false,contextualLabelOnly=false,approvedCompleteOnly=false}={}){
  const manifest=await readFile(path.join(root,'manifest.json'));
  assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
@@ -47,7 +103,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
  assert.ok(index);assert.equal(allPins.length,1967);assert.equal(index.records,allPins.length);assert.equal(index.held,0);
  const fallbackKeys=new Set(reviewedTargetFallbackPins.map(r=>r.key)),fallbackFields=['edition','page','ordinal','sourceSHA','targetSHA','target','sourceNativeSHA','sourceGeometrySHA','nativeAnchorSHA','contextSHA','profile','scope','role','state','reviewEvidenceSHA'];
  const isFallback=r=>fallbackKeys.has(J(fallbackFields.map(k=>r[k])));
- let fallbackHits=0,fallbackNegative=0;const fallbackModes={ordinary:0,sop:0};
+ let fallbackHits=0,fallbackNegative=0,reviewedConflictContextHits=0;const fallbackModes={ordinary:0,sop:0};
  let reviewedWholeParagraphs=null;
  let pages=0,hits=0,held=0,negatives=0,novel=0,bulkHits=0,residualHits=0,occurrenceHits=0,closedHits=0,recoveryHits=0,equipmentHits=0,navigationHits=0,finalFiniteHits=0,contextualLabelHits=0;
  const approvedComplete=new Set(bundledApprovedCompletePins),approvedCompleteModeHits={ordinary:0,sop:0};let approvedCompleteHits=0,approvedCompleteNegatives=0,newApprovedNegatives=0;
@@ -70,7 +126,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
  // unit.put only when the existing layout path would allow it.
  const commitStart=app.indexOf('          const pairCommit=associationToken'),commitEnd=app.indexOf('          if(draft.sourceFilenameFooter)',commitStart),rowStart=app.indexOf('           const committedPair=disposition==='),rowEnd=app.indexOf('\n          }',rowStart);
  assert.ok(commitStart>0&&commitEnd>commitStart&&rowStart>commitEnd&&rowEnd>rowStart);
- const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition',
+ const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit',
   app.slice(commitStart,commitEnd)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(rowStart,rowEnd));
  let committedContextRows=0,oldPlacementHeld=0,commitNegatives=0,fallbackCommitObserved=0,reloadedLookup=0;
  const newEvidence=new Set(['8a2dd9720cf6662450b0b39cda6f1e70be944d013356c28760f9b13c9ab44aae','7e039ad183e378946c5d3e1c219284d57a6f09bfe64e0f12da7636d4de5c34da']);
@@ -90,7 +146,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
   const doc={fileDigest:edition,sections,renderComparison(){}},profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScope(sections);
   if(reviewedNativeParagraphPins.some(p=>p.edition===edition))reviewedWholeParagraphs=await verifyReviewedNativeParagraphSource(doc,app);
   const terms=parseGlossary(defaultTerms(profile)),documentLines=sections.slice(0,2).flatMap(s=>s.units.map(u=>u.orig));
-  const approvedCatalogue=pins.some(r=>r.edition===edition&&approvedComplete.has(r))?applyCatalogFacts(deriveConsumableTerms(sections),sections,[]):null;
+  const approvedCatalogue=pins.some(r=>r.edition===edition&&(approvedComplete.has(r)||isFallback(r)))?applyCatalogFacts(deriveConsumableTerms(sections),sections,[]):null;
   const currentApprovedTerms=approvedCatalogue?resolveScopedLexicalTerms({defaults:terms,current:terms,catalogue:approvedCatalogue,reviewed:reviewedCorpusTerms(sections,edition),reviewedAuthoritative:!!verifiedPublicSource(edition)}):null;
   const chamberScope=profile==='fab'?detectDocumentChamber(sections,profile)?.scope??null:null,cassetteFeedContext=cassetteFeedProcedureContext(sections,verifiedPublicSource(edition));
   for(const page of new Set(pins.filter(r=>r.edition===edition).map(r=>r.page))){
@@ -114,6 +170,13 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     finally{u.put(before);}
    }
    const fallbackRows=records.filter(isFallback);
+   if(currentApprovedTerms)for(const r of fallbackRows){
+    const u=units[r.ordinal-1],claim=catalogConflict(u.text,approvedCatalogue)??scopedLexicalConflict(u.text,currentApprovedTerms);
+    if(!claim)continue;
+    // Existing reviewed exact source-conflict output only; no provider,
+    // fresh target drafting, corrected catalogue mapping or placement grant.
+    reviewedConflictContextHits+=(await verifyReviewedConflictRelation({app,index,doc,section,unit:u,record:r,terms:currentApprovedTerms.terms,context,conflict:()=>catalogConflict(u.text,approvedCatalogue)??scopedLexicalConflict(u.text,currentApprovedTerms),conflicts:new Set([...(approvedCatalogue.conflicts??[]),...currentApprovedTerms.conflicts]),commitPair})).active;
+   }
    if(fallbackRows.length){
     const selected=fallbackRows.map(r=>units[r.ordinal-1]),token=captureReviewedPairDocument(doc,{current:()=>true});assert.ok(token);
     // The real native source graph, actual bundled prior review and existing
@@ -303,7 +366,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
  if(occurrenceOnly){assert.equal(hits,62);assert.equal(held,0);assert.equal(occurrenceHits,62);assert.equal(occurrenceStates.size,4);assert.deepEqual(occurrenceModeHits,{ordinary:4,sop:4});return {sourcePages:pages,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,automaticStore:false,paintAuthority:false};}
  assert.equal(novel,1);assert.equal(newStates.size,3);assert.deepEqual(modeHits,{ordinary:3,sop:3});assert.equal(negatives,14);assert.equal(hits+held,pins.length);
  assert.equal(held,pins.filter(r=>r.state==='source-only').length,'held source-only never becomes a successful lookup');
- assert.equal(hits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits,1960);assert.equal(reviewedWholeParagraphs?.groups,9);assert.equal(reviewedWholeParagraphs?.members,20);assert.equal(reviewedWholeParagraphs?.provider,0);assert.equal(reviewedWholeParagraphs?.negatives,4);assert.equal(fallbackHits,147);assert.deepEqual(fallbackModes,{ordinary:147,sop:147});assert.equal(fallbackNegative,4);assert.equal(approvedCompleteHits,26);assert.deepEqual(approvedCompleteModeHits,{ordinary:26,sop:26});assert.equal(approvedCompleteNegatives,4);assert.equal(newApprovedNegatives,32);assert.equal(committedContextRows,2);assert.equal(oldPlacementHeld,1);assert.equal(commitNegatives,6);assert.equal(fallbackCommitObserved,1);assert.equal(reloadedLookup,2);assert.equal(held,7);assert.equal(bulkHits,302);assert.equal(bulkStates.size,2);assert.deepEqual(bulkModeHits,{ordinary:2,sop:2});assert.equal(residualHits,244);assert.equal(residualStates.size,4);assert.deepEqual(residualModeHits,{ordinary:4,sop:4});assert.equal(occurrenceHits,62);assert.equal(occurrenceStates.size,4);assert.deepEqual(occurrenceModeHits,{ordinary:4,sop:4});assert.equal(closedHits,83);assert.equal(closedRoles.size,5);assert.deepEqual(closedModeHits,{ordinary:5,sop:5});assert.equal(recoveryHits,2);assert.deepEqual(recoveryModeHits,{ordinary:1,sop:1});assert.equal(equipmentHits,27);assert.deepEqual(equipmentModeHits,{ordinary:2,sop:2});assert.equal(navigationHits,41);assert.equal(navigationRoles.size,5);assert.deepEqual(navigationModeHits,{ordinary:5,sop:5});assert.equal(finalFiniteHits,6);assert.equal(finalFiniteRoles.size,3);assert.deepEqual(finalFiniteModeHits,{ordinary:3,sop:3});assert.equal(contextualLabelHits,14);assert.equal(contextualLabelRoles.size,8);assert.deepEqual(contextualLabelModeHits,{ordinary:8,sop:8});
- return {sourcePages:pages,hashOnlyRecords:pins.length-approvedCompleteHits,approvedCompleteHits,approvedCompleteModeHits,committedContextRows,oldPlacementHeld,commitNegatives,fallbackCommitObserved,reloadedLookup,fallbackHits,fallbackModes,fallbackNegative,reviewedWholeParagraphs,actualLookups:hits,held,novel,negatives,modeHits,bulkHits,bulkModeHits,residualHits,residualModeHits,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,recoveryHits,recoveryModeHits,equipmentHits,equipmentModeHits,navigationHits,navigationModeHits,finalFiniteHits,finalFiniteModeHits,contextualLabelHits,contextualLabelModeHits,automaticStore:false,paintAuthority:false};
+ assert.equal(hits,pins.filter(r=>r.state!=='source-only').length);assert.equal(hits,1960);assert.equal(reviewedWholeParagraphs?.groups,9);assert.equal(reviewedWholeParagraphs?.members,20);assert.equal(reviewedWholeParagraphs?.provider,0);assert.equal(reviewedWholeParagraphs?.negatives,4);assert.equal(fallbackHits,147);assert.equal(reviewedConflictContextHits,3);assert.deepEqual(fallbackModes,{ordinary:147,sop:147});assert.equal(fallbackNegative,4);assert.equal(approvedCompleteHits,26);assert.deepEqual(approvedCompleteModeHits,{ordinary:26,sop:26});assert.equal(approvedCompleteNegatives,4);assert.equal(newApprovedNegatives,32);assert.equal(committedContextRows,2);assert.equal(oldPlacementHeld,1);assert.equal(commitNegatives,6);assert.equal(fallbackCommitObserved,1);assert.equal(reloadedLookup,2);assert.equal(held,7);assert.equal(bulkHits,302);assert.equal(bulkStates.size,2);assert.deepEqual(bulkModeHits,{ordinary:2,sop:2});assert.equal(residualHits,244);assert.equal(residualStates.size,4);assert.deepEqual(residualModeHits,{ordinary:4,sop:4});assert.equal(occurrenceHits,62);assert.equal(occurrenceStates.size,4);assert.deepEqual(occurrenceModeHits,{ordinary:4,sop:4});assert.equal(closedHits,83);assert.equal(closedRoles.size,5);assert.deepEqual(closedModeHits,{ordinary:5,sop:5});assert.equal(recoveryHits,2);assert.deepEqual(recoveryModeHits,{ordinary:1,sop:1});assert.equal(equipmentHits,27);assert.deepEqual(equipmentModeHits,{ordinary:2,sop:2});assert.equal(navigationHits,41);assert.equal(navigationRoles.size,5);assert.deepEqual(navigationModeHits,{ordinary:5,sop:5});assert.equal(finalFiniteHits,6);assert.equal(finalFiniteRoles.size,3);assert.deepEqual(finalFiniteModeHits,{ordinary:3,sop:3});assert.equal(contextualLabelHits,14);assert.equal(contextualLabelRoles.size,8);assert.deepEqual(contextualLabelModeHits,{ordinary:8,sop:8});
+ return {sourcePages:pages,hashOnlyRecords:pins.length-approvedCompleteHits,approvedCompleteHits,approvedCompleteModeHits,committedContextRows,oldPlacementHeld,commitNegatives,fallbackCommitObserved,reloadedLookup,fallbackHits,fallbackModes,fallbackNegative,reviewedConflictContextHits,reviewedWholeParagraphs,actualLookups:hits,held,novel,negatives,modeHits,bulkHits,bulkModeHits,residualHits,residualModeHits,occurrenceHits,occurrenceModeHits,closedHits,closedModeHits,recoveryHits,recoveryModeHits,equipmentHits,equipmentModeHits,navigationHits,navigationModeHits,finalFiniteHits,finalFiniteModeHits,contextualLabelHits,contextualLabelModeHits,automaticStore:false,paintAuthority:false};
 }
 if(process.argv[1]&&await realpath(process.argv[1])===await realpath(new URL(import.meta.url).pathname))console.log(JSON.stringify(await verifyReviewedPairAppPublicFixture(await realpath(process.argv[2]??''),{occurrenceOnly:process.argv[3]==='--occurrence-only',precisionOnly:process.argv[3]==='--precision-only',closedOnly:process.argv[3]==='--closed-only',newOnly:process.argv[3]==='--new-only',recoveryOnly:process.argv[3]==='--recovery-only',equipmentOnly:process.argv[3]==='--equipment-only',navigationOnly:process.argv[3]==='--navigation-only',finalFiniteOnly:process.argv[3]==='--final-finite-only',contextualLabelOnly:process.argv[3]==='--contextual-label-only'})));

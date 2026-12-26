@@ -7,10 +7,12 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {currentApprovedCompleteAssociationReadings,currentApprovedCommittedParagraphReading} from './source-semantic-group.mjs';
+import {reviewedConflictCommitCurrent} from './reviewed-pair-app-bridge.mjs';
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const receipts=new WeakMap(),liveWholeHistoryReads=new WeakMap();
-const stateNames=new Set(['verified-current-relation','existing-reviewed-context','target-reproof-held','review-required','source-only','untranslated','not-verified']);
+const stateNames=new Set(['verified-current-relation','existing-reviewed-context','existing-reviewed-conflict-context','target-reproof-held','review-required','source-only','untranslated','not-verified']);
+const reviewedState=s=>s==='existing-reviewed-context'||s==='existing-reviewed-conflict-context';
 const snap=e=>JSON.stringify([e.lines,e.result,e.unresolved]);
 const ownData=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d:null;};
 const arrayShell=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype;
@@ -89,6 +91,8 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
   const live=()=>current()===true&&sourceCurrent();
   if(!live())return false;
   const pageSHA=await hash(sourceGraph),out=[];
+  const reviewedRowCurrent=(r,state)=>state==='existing-reviewed-conflict-context'?
+   reviewedConflictCommitCurrent(r.proofCurrent,{doc,unit:r.unit,source:r.source,target:r.target,entry}):r.proofCurrent?.()===true;
   if(!live())return false;
   // Hash-only rows are batched once. Only the existing exact procedure
   // reproof calls require a live check before/after each await.
@@ -101,19 +105,19 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
     const clean=r.source!==r.target&&admitsDomainSentence(r.source,r.target)&&printedNumericInvariant(r.source,r.target).exact&&!translationIssues(r.source,r.target,true).length;
     let proof=false;if(clean){if(!live())return false;try{proof=await verify(r.source,r.target,ordinal)===true;}catch{}if(!live())return false;}
     if(!proof)state='target-reproof-held';
-   }else if(state==='existing-reviewed-context'){
-    if(typeof r.proofCurrent!=='function'||!r.proofCurrent())state='target-reproof-held';
+   }else if(reviewedState(state)){
+    if(typeof r.proofCurrent!=='function'||!reviewedRowCurrent(r,state))state='target-reproof-held';
    }
    if(!stateNames.has(state))return false;
    out.push(Object.freeze({ordinal,...identities[ordinal],state}));
   }
-  if(!live()||rows.some((r,i)=>out[i].state==='existing-reviewed-context'&&!r.proofCurrent?.()))return false;
+  if(!live()||rows.some((r,i)=>reviewedState(out[i].state)&&!reviewedRowCurrent(r,out[i].state)))return false;
   const evidence=Object.freeze({edition,page,pageSHA,rows:Object.freeze(out),automaticStore:false,paintAuthority:false});
   const whole=approvedAssociations||committedReadings.length?await sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,approvedAssociations,committedReadings,live}):[];
   if(!live())return false;
-  const reviewedCurrent=()=>rows.every((r,i)=>out[i].state!=='existing-reviewed-context'||r.proofCurrent?.()===true);
+  const reviewedCurrent=()=>rows.every((r,i)=>!reviewedState(out[i].state)||reviewedRowCurrent(r,out[i].state));
   const receiptCurrent=()=>sourceCurrent()&&reviewedCurrent();
-  if(!receiptCurrent())return false;receipts.set(entry,{doc,evidence,whole,current:receiptCurrent,refs,rowCurrent,rowDataCurrent:()=>rowDataOwn(entry,rows),reviewedCurrent,request:()=>({token,page,revision:readRevision()}),hasReviewed:out.some(r=>r.state==='existing-reviewed-context')});return true;
+  if(!receiptCurrent())return false;receipts.set(entry,{doc,evidence,whole,current:receiptCurrent,refs,rowCurrent,rowDataCurrent:()=>rowDataOwn(entry,rows),reviewedCurrent,request:()=>({token,page,revision:readRevision()}),hasReviewed:out.some(r=>reviewedState(r.state))});return true;
  }catch{return false;}
 }
 // No marker callback is memoized or repeated for final source proof.
@@ -140,7 +144,7 @@ export function readTranslationAssociationEvidence(doc,entries){
   const whole=records.map(r=>r?.whole?.filter(g=>g.current()===true).map(g=>g.evidence)??[]);
   const {current}=receiptSequenceEvaluation(doc,records,entryInput.current);
   const evidence=records.flatMap((r,i)=>r&&current[i]?[whole[i].length?Object.freeze({...r.evidence,whole:Object.freeze(whole[i])}):r.evidence]:[]);
-  if(evidence.some(p=>p.whole?.length)){
+  if(evidence.some(p=>p.whole?.length||p.rows.some(r=>r.state==='existing-reviewed-conflict-context'))){
    Object.freeze(evidence);
    liveWholeHistoryReads.set(evidence,{doc,entries,stamp:JSON.stringify(evidence)});
   }
