@@ -32,12 +32,12 @@ test('footer source and digest dependencies are in both actual native worker ver
 });
 test('fresh, restore and partial actual app branches preserve original footer without paint/hints and recheck live commit',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- assert.match(app,/restoreFooterDrafts=sourcePage\.units\.flatMap[\s\S]*?currentFilenameFooter\(j,u,restoredContext,k,restoreTerms\)[\s\S]*?stagedMemory=reviewedMemory\.actions\.size>0\|\|restoreFooterDrafts\.length>0[\s\S]*?if\(restoreFooterUnits\.has\(u\)\)continue;/);
+ assert.match(app,/restoreFooterDrafts=sourcePage\.units\.flatMap[\s\S]*?currentFilenameFooter\(j,u,restoredContext,k,restoreTerms\)[\s\S]*?stagedMemory=Boolean\(originalReceipt\.nativeLabelReadings\?\.length\)\|\|reviewedMemory\.actions\.size>0\|\|restoreFooterDrafts\.length>0[\s\S]*?if\(restoreFooterUnits\.has\(u\)\)continue;/);
  assert.match(app,/restoreFooterDrafts\.some\(\(\{current\}\)=>!current\(\)\)[\s\S]*?for\(const \{u,k\} of restoreFooterDrafts\)[\s\S]*?put\(u,null\)/);
  assert.match(app,/if\(currentFilenameFooter\(j,u,renderContext,s\.units\.indexOf\(u\),terms,correctionSnapshot\)\)[\s\S]*?sourceFilenameFooter:true,sourceFooterCurrent\},remembered:null,builtinText:null,autoHit:null/);
  assert.match(app,/if\(currentFilenameFooter\(j,u,partialContext,k,terms\)\)\{[\s\S]*?footerCurrent\.push[\s\S]*?revisedResults\[k\]=u\.text;revisedUnresolved\[k\]=false;stagedPuts\.push\(\(\)=>u\.put\(null\)\);continue;/);
  assert.match(app,/footerCurrent\.some\(check=>!check\(\)\)/);
- assert.match(app,/!a\.sourceFilenameFooter&&!a\.reviewedPair&&\$\('learning-collect'\)/);
+ assert.match(app,/!a\.sourceFilenameFooter&&!a\.reviewedPair&&!a\.nativeClosedLabelGroup&&\$\('learning-collect'\)/);
  assert.match(app,/if\(draft\.sourceFilenameFooter\)\{[\s\S]*?draft\.sourceFooterCurrent\?\.\(\)[\s\S]*?u\.put\(null\)/);
 });
 test('actual Lite resolver excludes full footer data and retains previous no-role behavior',async()=>{
