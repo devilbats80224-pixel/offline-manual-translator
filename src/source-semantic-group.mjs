@@ -176,9 +176,10 @@ export function prepareReviewedCompleteNativeAssociations(doc,index,{profile,sco
    const prior=sourceRelations.find(r=>r.reading===reading),hold=reason=>{held.push(Object.freeze({reading,reason}));return [];};
    if(!prior)return hold('source-context-held');
    const members=prior.ordinals.map(i=>section.units[i]),source=prior.source;
-   if(!compatibleReviewedParagraphTerms(terms,profile,source))return hold('current-term-conflict');
+   const glossary=prior.sourceGlossary?reviewedSingletonSourceGlossary(doc,profile,source,prior.text,terms,prior.sourceGlossary,{strictAssociation:prior}):null;
+   if(prior.sourceGlossary?!glossary:!compatibleReviewedParagraphTerms(terms,profile,source))return hold('current-term-conflict');
    if(!clean(source,prior.text,true))return hold('whole-quality-held');
-   let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&JSON.stringify([...terms])===stamp&&prior.current()&&blocked(source)===false&&members.every(u=>blocked(u.text)===false);}catch{return valid=false;}};
+   let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&JSON.stringify([...terms])===stamp&&prior.current()&&(!glossary||glossary.current())&&blocked(source)===false&&members.every(u=>blocked(u.text)===false);}catch{return valid=false;}};
    return live()?[Object.freeze({...prior,current:live})]:hold('current-context-held');
   });
   const result=Object.freeze({known,active:Object.freeze(active),held:Object.freeze(held),supersessions:reviewedCompleteNativeAssociationSupersessions(proof),sourceOnly:true,automaticStore:false,paintAuthority:false});
@@ -462,25 +463,42 @@ export function compatibleReviewedParagraphTerms(terms,profile,source){
 // relevant term additions may differ from global defaults. The current
 // term value, trusted source value and exact approved Chinese target term
 // must all agree. Literal SKU/brand/numeric guards continue separately.
-function reviewedSingletonSourceGlossary(doc,profile,source,target,terms,pins){
+// Lexical identity check only; the authenticated source and target pins,
+// approved glossary, current terms and semantic QA remain separate gates.
+export function catalogueIdentityTokensPreserved(value,core,k,source,target){
+    const suffix=value.slice(core.length),parts=[...suffix.matchAll(/（([A-Za-z0-9][A-Za-z0-9®™-]*)）/gu)].map(m=>m[1]);
+    if(!parts.length||suffix!==parts.map(x=>'（'+x+'）').join('')||!parts.some(x=>x.toLowerCase()===k.toLowerCase()))return false;
+    const occurrences=(text,t)=>[...text.matchAll(new RegExp('(?<![A-Za-z0-9-])'+t.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&')+'(?![A-Za-z0-9-])','giu'))].map(m=>m[0].toLowerCase());
+    return parts.every(t=>{const a=occurrences(source,t),b=occurrences(target,t);return a.length>0&&JSON.stringify(a)===JSON.stringify(b);});
+}
+function reviewedSingletonSourceGlossary(doc,profile,source,target,terms,pins,{strictAssociation=false}={}){
  try{
-  if(!verifiedPublicSource(doc.fileDigest)||!(terms instanceof Map)||!Array.isArray(pins)||!pins.length)return null;
+  // A whole association already comes from an exact native proof, whose
+  // edition need not be in the separate network-query allowlist. It never
+  // grants that permission. The singleton route keeps its original gate.
+  if((strictAssociation?strictAssociation.source!==source||strictAssociation.text!==target||strictAssociation.sourceGlossary!==pins||!strictAssociation.current():!verifiedPublicSource(doc.fileDigest))||!(terms instanceof Map)||!Array.isArray(pins)||!pins.length)return null;
   const plain=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&denseOwnDataArray(a);
   const sections=own(doc,'sections');if(!plain(sections))return null;
   const rows=[];for(const section of sections){const units=own(section,'units');if(!plain(units))return null;const members=[];for(const unit of units){const text=own(unit,'text');if(typeof text!=='string')return null;members.push({unit,text});}rows.push({section,units,members});}
-  let valid=true;const current=()=>{if(!valid)return false;try{valid=own(doc,'sections')===sections&&plain(sections)&&sections.length===rows.length&&rows.every(({section,units,members},i)=>sections[i]===section&&own(section,'units')===units&&plain(units)&&units.length===members.length&&members.every(({unit,text},j)=>units[j]===unit&&own(unit,'text')===text));}catch{valid=false;}return valid;};
-  const defaults=parseGlossary(defaultTerms(profile)),baseline=domainCandidateIndex(defaults),catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),reviewed=reviewedCorpusTerms(sections,doc.fileDigest),trusted=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:true}).terms;
+  const userKeys=terms.userKeys,userStamp=strictAssociation&&userKeys!==undefined?JSON.stringify([...Set.prototype.values.call(userKeys)]):null;
+  const userCurrent=()=>!strictAssociation||terms.userKeys===userKeys&&(userKeys===undefined||JSON.stringify([...Set.prototype.values.call(userKeys)])===userStamp);
+  let valid=true;const current=()=>{if(!valid)return false;try{valid=userCurrent()&&(!strictAssociation||strictAssociation.current())&&own(doc,'sections')===sections&&plain(sections)&&sections.length===rows.length&&rows.every(({section,units,members},i)=>sections[i]===section&&own(section,'units')===units&&plain(units)&&units.length===members.length&&members.every(({unit,text},j)=>units[j]===unit&&own(unit,'text')===text));}catch{valid=false;}return valid;};
+  const defaults=parseGlossary(defaultTerms(profile)),baseline=domainCandidateIndex(defaults),catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),reviewed=reviewedCorpusTerms(sections,doc.fileDigest),trusted=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:strictAssociation?!!verifiedPublicSource(doc.fileDigest):true});
   if(!current())return null;
   const normalized=source.toLowerCase(),relevant=k=>typeof k==='string'&&k.length&&normalized.includes(k.toLowerCase()),seen=new Set();
-  const keys=new Set([...baseline.keys(),...trusted.keys(),...terms.keys()]);
+  const keys=new Set([...baseline.keys(),...trusted.terms.keys(),...terms.keys()]);
   for(const k of keys){
    if(!relevant(k))continue;
-   if(terms.get(k)!==trusted.get(k))return null;
-   if(trusted.get(k)===baseline.get(k))continue;
-   const value=trusted.get(k),pin=pins.find(q=>q.keySHA===boundedSourceSHA256(k));
+   if(terms.get(k)!==trusted.terms.get(k)||strictAssociation&&(trusted.conflicts.has(k)||userKeys?.has(k)))return null;
+   if(trusted.terms.get(k)===baseline.get(k))continue;
+   const value=trusted.terms.get(k),pin=pins.find(q=>q.keySHA===boundedSourceSHA256(k));
    if(typeof value!=='string'||!pin||pin.valueSHA!==boundedSourceSHA256(value))return null;
    const core=value.split('（',1)[0].trim();
    if(!core||!/[\p{Script=Han}]/u.test(core)||pin.targetTermSHA!==boundedSourceSHA256(core)||!target.includes(core)||seen.has(pin))return null;
+   // Whole approved group equivalence is limited to a fully pinned catalogue
+   // value whose printed SKU and every parenthetical brand/identity token
+   // are present as complete literals in both original and approved target.
+   if(strictAssociation&&!catalogueIdentityTokensPreserved(value,core,k,source,target))return null;
    seen.add(pin);
   }
   return seen.size===pins.length&&current()?{current}:null;

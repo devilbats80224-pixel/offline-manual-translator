@@ -418,3 +418,12 @@ test('exact printed brand order canonicalizes only registered brand casing',asyn
  assert.equal(exactBrandOrder('Clean the UNKNOWN™.','清潔 Unknown™。'),false);
  assert.equal(exactBrandOrder('Clean with SCOTCH-BRITE™.','使用 SCOTCH-BRITE™ 清潔。'),true);
 });
+
+test('approved catalogue equivalence identity needs complete unchanged SKU and brand literals, not partial substrings',async()=>{
+ const {catalogueIdentityTokensPreserved:preserved}=await import('../src/source-semantic-group.mjs');
+ const value='纖維擦拭布（TestWIPE）（ZX4401）',core='纖維擦拭布',key='zx4401',source='Use ZX4401 TestWIPE. Repeat TestWIPE.',target='使用 ZX4401 TestWIPE 纖維擦拭布。再次使用 TestWIPE。';
+ assert.equal(preserved(value,core,key,source,target),true);
+ for(const altered of [target.replace('ZX4401','ZX44010'),target.replace('TestWIPE','TestWIPE2'),target.replace('再次使用 TestWIPE','再次使用'),target.replace('纖維擦拭布','纖維擦拭布 ZX4401')])assert.equal(preserved(value,core,key,source,altered),false);
+ assert.equal(preserved(value+'（未印規格）',core,key,source,target),false);
+ assert.equal(preserved(value,core,'zx4402',source,target),false);
+});

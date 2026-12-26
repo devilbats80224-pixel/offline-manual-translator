@@ -6,6 +6,19 @@ import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,publicTech
 import {readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument} from '../src/public-reconstructed-body-reading.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 import {canonicalMiraWipeReading} from '../src/approved-domain-relations.mjs';
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {detectAutomaticMemoryScopeForDocument} from '../src/automatic-translation-memory.mjs';
+import {parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {deriveConsumableTerms,catalogConflict} from '../src/document-consumables.mjs';
+import {applyCatalogFacts} from '../src/public-catalog.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+import {resolveScopedLexicalTerms,scopedLexicalConflict} from '../src/scoped-lexical-resolution.mjs';
+import {prepareReviewedCompleteNativeAssociations,compatibleReviewedParagraphTerms} from '../src/source-semantic-group.mjs';
+import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
+
 const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const nativeLayout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
 export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalog,{supplementalExpected=[]}={}){
@@ -73,13 +86,37 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   // Existing supplemental path suppresses only the members whose complete
   // physical canonical primary markers are current (all original groups here).
   const finalBody={...body(),label:section.label};for(const x of pending)finalBody.result[x.k]=x.reading.text;
-  const ctx={coverageRevision:()=>[0],termsFor:()=>new Map(),memoryScopeFor:()=> 'fab',fileCorrectionScope:()=> 'fab:exact',scopeFor:()=> 'fab',sourceConflictFor:()=>false,findScopedCorrection:()=>null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading};
+  // A restored source-only card has no transient batch receipt. Exercise
+  // the genuine app's fresh approved-association lookup on an exact native
+  // document capability, not an unbound synthetic doc or arbitrary target.
+  const coverageDoc={...doc,renderComparison(){throw Error('source-only fixture cannot paint');},nativeSourceItemAt:bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest)};
+  const profile=detectDocumentProfile(coverageDoc.sections),scope=detectAutomaticMemoryScopeForDocument(coverageDoc,profile);
+  const defaults=parseGlossary(defaultTerms(profile)),catalogue=applyCatalogFacts(deriveConsumableTerms(coverageDoc.sections),coverageDoc.sections,[]),resolved=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed:reviewedCorpusTerms(coverageDoc.sections,coverageDoc.fileDigest),reviewedAuthoritative:!!verifiedPublicSource(coverageDoc.fileDigest)});
+  const terms=resolved.terms,revision=[0],active=[];
+  const ctx={coverageRevision:()=>revision,termsFor:()=>terms,memoryScopeFor:()=>scope,fileCorrectionScope:()=>profile+':exact',scopeFor:()=>profile,sourceConflictFor:source=>Boolean(catalogConflict(source,catalogue)??scopedLexicalConflict(source,resolved)),findScopedCorrection:()=>null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading,memoryPending:false,nativeSelectionEpoch:1,activePrivateEntriesFor:()=>active,reviewedMemoryOverridePresent,prepareReviewedCompleteNativeAssociations,compatibleReviewedParagraphTerms};
   const a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a);
   const supplemental=new Function(...Object.keys(ctx),app.slice(a,b)+'return reconstructedBodySection;')(...Object.values(ctx));
-  const job={doc,sections:[finalBody]};
+  const job={doc:coverageDoc,profile,automaticScope:scope,sections:[finalBody]};
   const completeSupplement=await supplemental(job,finalBody);
   if(supplementalExpected.length){assert.ok(completeSupplement?.current());assert.deepEqual(completeSupplement.section.result,supplementalExpected);}
   else assert.equal(completeSupplement,null);
+  const glossaryReading=proof.readings.find(r=>r.sourceSHA==='7494ce40ab313a2eda98ef2f69288bd31cedfb243fabe0a742c3aeb79b841073');
+  if(glossaryReading){
+   // Every exact approved target remains expected, including the catalogue
+   // identity with the same target bytes. Wrong term and same-value user
+   // override must hold only that approved association, not revive it.
+   const lookup=()=>prepareReviewedCompleteNativeAssociations(coverageDoc,section.p-1,{profile,scope,terms,current:()=>true,blocked:s=>ctx.sourceConflictFor(s)});
+   const original=lookup(),current=original.active.find(r=>r.reading===glossaryReading);assert.ok(current?.current());assert.equal(current.text,glossaryReading.target);
+   const key='ht5790s',value=terms.get(key);assert.ok(value);
+   terms.set(key,'不同耗材');assert.equal(current.current(),false);assert.equal((await supplemental(job,finalBody))?.section.result.includes(glossaryReading.target),false);
+   terms.set(key,value);assert.equal(current.current(),false);assert.ok(lookup().active.some(r=>r.reading===glossaryReading));
+   const userKeys=terms.userKeys;if(userKeys===undefined)terms.userKeys=new Set();
+   const fresh=lookup().active.find(r=>r.reading===glossaryReading);assert.ok(fresh?.current());
+   terms.userKeys.add(key);assert.equal(fresh.current(),false);assert.ok(lookup().held.some(h=>h.reading===glossaryReading&&h.reason==='current-term-conflict'));
+   terms.userKeys.delete(key);if(userKeys===undefined)delete terms.userKeys;
+   assert.equal(fresh.current(),false);assert.ok(lookup().active.some(r=>r.reading===glossaryReading));
+   assert.ok(!(await supplemental({...job,profile:profile==='fab'?'litho':'fab'},finalBody))?.section.result.includes(glossaryReading.target));
+  }
   clearPublicPrimaryBodyReading(pending[0].u);
   const same=catalog.primaryGroups[0].rows.map(r=>section.units[r.index]),disjoint=pending.filter(x=>!same.includes(x.u));
   assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));
