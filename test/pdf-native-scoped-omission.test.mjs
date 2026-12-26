@@ -81,3 +81,19 @@ test('display row selection excludes trailing blank width but numeric omission k
   assert.ok(txt.items.some(v=>v.str==='KEEP'&&v.transform[5]>113));
  }finally{await job.destroy();}
 });
+
+test('exact unselected fi presentation glyph permits only the correct duplicate searchable offset',async()=>{
+ const {genericUnselectedFiSearchOffset}=await import('../src/pdf-native-scoped-omission.mjs');
+ const glyph=unicode=>({unicode,originalCharCode:17,fontChar:'x',width:500,accent:null,isSpace:false,isInFont:true,isRotated:false});
+ const parts=['ROW','\uFB01','ROW'],make=()=>({out:parts.map((text,i)=>({i,text})),rawOperatorList:{fnArray:parts.map(()=>OPS.showText),argsArray:parts.map(text=>[[glyph(text)]])}});
+ const before=make(),search='ROWfiROW';
+ assert.equal(genericUnselectedFiSearchOffset(before,OPS,[2],search,'ROW'),5);
+ assert.equal(genericUnselectedFiSearchOffset(before,OPS,[0],search,'ROW'),0);
+ assert.equal(genericUnselectedFiSearchOffset(before,OPS,[0,2],search,'ROW'),-1);
+ assert.equal(genericUnselectedFiSearchOffset(before,OPS,[1],search,'ROW'),-1);
+ assert.equal(genericUnselectedFiSearchOffset(before,OPS,[2],'ROWflROW','ROW'),-1);
+ assert.equal(genericUnselectedFiSearchOffset(before,OPS,[2],'ROWfiROWROW','ROW'),-1);
+ for(const mutate of [x=>x.out[1].text='\uFB02',x=>x.rawOperatorList.argsArray[1][0][0].unicode='\uFB02',x=>x.rawOperatorList.argsArray[1][0][0].originalCharCode=undefined,x=>x.rawOperatorList.argsArray[1][0][0].isInFont=false,x=>x.rawOperatorList.argsArray[1][0][0].isRotated=true,x=>x.rawOperatorList.argsArray[1][0][0].accent={},x=>x.rawOperatorList.argsArray[1][0][0].width=0,x=>x.out[2].i=0]){
+  const bad=make();mutate(bad);assert.equal(genericUnselectedFiSearchOffset(bad,OPS,[2],search,'ROW'),-1);
+ }
+});

@@ -379,6 +379,34 @@ async function prepareReviewedSingletonOmission({source,sourceSha,doc,groups,ope
   return await prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets:fence.snapshot,displayRotation,onStage,[reviewedSingletonLigatureMode]:current});
  }catch{return null;}
 }
+// A duplicate searchable line can still be attributed to its unique raw
+// geometry-owned occurrence when an unrelated, exact standard U+FB01
+// presentation glyph is expanded by PDF.js in the searchable transcript.
+// This is only an ordered search offset, never source repair or paint.
+// No other ligature/character substitution or selected ligature is allowed.
+export function genericUnselectedFiSearchOffset(before,OPS,group,string,needle){
+ try{
+  const out=before?.out,raw=adjacentOperatorSnapshot(before?.rawOperatorList)?.list;
+  if(!raw||!Array.isArray(out)||!Array.isArray(group)||!group.length||typeof string!=='string'||typeof needle!=='string'||!needle||string.split(needle).length<=2||
+     group.some((i,j)=>!Number.isSafeInteger(i)||i<0||i>=out.length||j&&i<=group[j-1]))return -1;
+  const shows=raw.fnArray.flatMap((op,i)=>op===OPS.showText?[i]:[]);
+  if(shows.length!==out.length)return -1;
+  let count=0,ligatures=new Set();
+  for(const [i,row] of out.entries()){
+   if(row.i!==shows[i])return -1;const glyphs=raw.argsArray[row.i]?.[0];
+   if(!Array.isArray(glyphs)||glyphs.some(g=>typeof g!=='number'&&typeof g?.unicode!=='string')||glyphs.map(g=>typeof g==='number'?'':g.unicode).join('')!==row.text)return -1;
+   for(const g of glyphs)if(g?.unicode?.includes('\uFB01')){
+    if(g.unicode!=='\uFB01'||!Number.isSafeInteger(g.originalCharCode)||g.originalCharCode<0||typeof g.fontChar!=='string'||g.fontChar.length!==1||!Number.isFinite(g.width)||g.width<=0||g.accent!==null||g.isSpace!==false||g.isInFont!==true||g.isRotated!==false)return -1;
+    count++;ligatures.add(i);
+   }
+  }
+  if(!count||group.some(i=>ligatures.has(i))||normal(out.map(r=>r.text).join('')).replace(/\uFB01/gu,'fi')!==string||normal(out.map(r=>r.text).join(''))===string)return -1;
+  const selected=normal(group.map(i=>out[i].text).join('')),from=group[0],to=group.at(-1);
+  if(selected!==needle||normal(out.slice(from,to+1).map(r=>r.text).join(''))!==needle)return -1;
+  const offset=normal(out.slice(0,from).map(r=>r.text).join('')).replace(/\uFB01/gu,'fi').length;
+  return string.slice(offset,offset+needle.length)===needle?offset:-1;
+ }catch{return -1;}
+}
 export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,fo13Page4Original,fo13PriorPage5,onStage,[telSeventhMode]:seventhCurrent=null,[preservedRasterMode]:preservedCurrent=null,[atomicPrimarySourceMode]:atomicPrimary=false,[reviewedSingletonLigatureMode]:singletonCurrent=null,[genericSourceVisibilityMode]:genericCurrent=null}={}){
  const generic=typeof genericCurrent==='function';
  const singleton=typeof singletonCurrent==='function',selectedNormal=singleton?s=>normal(s).replace(/\uFB01/gu,'fi'):normal;
@@ -468,7 +496,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    // A repeated line may be edited only when actual searchable and paint
    // order agree, so the exact original occurrence is bound.
    const offset=runText===string&&string.slice(scopedOffset,scopedOffset+needle.length)===needle
-    ?scopedOffset:string.split(needle).length===2?string.indexOf(needle):-1;
+    ?scopedOffset:string.split(needle).length===2?string.indexOf(needle):generic?genericUnselectedFiSearchOffset(before,OPS,group,string,needle):-1;
    if(offset<0)return fail('search-source-offset');
    ranges.push([offset,offset+needle.length]);
    selected.push(...group);operatorGroups.push(group.map(i=>before.out[i].i));

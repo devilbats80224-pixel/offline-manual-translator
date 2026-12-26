@@ -1,3 +1,4 @@
+import {preparePureNativeOwnerVisibility} from '../src/pdf-native-scoped-omission.mjs';
 import {completeNativeRowTargetFixture} from './native-generic-complete-row-fixture.mjs';
 import {prepareReviewedGenericFullOwnerSource} from '../src/native-generic-stamped-page-verification.mjs';
 import {readReviewedGenericNativeTargetTile} from '../src/native-generic-target-tile.mjs';
@@ -51,7 +52,7 @@ function registerActualCollection({doc,body,job,readings,collection}){
   route.registerNativeParagraphPhysicalReadings(job,body);assert.ok(route.nativeParagraphPhysicalReadingsFor(job,body)?.length===readings.length);
  }finally{if(previousPrepare===undefined)delete doc.prepareNativeParagraphReadingSource;else doc.prepareNativeParagraphReadingSource=previousPrepare;if(previousRegister===undefined)delete doc.registerNativeSingletonReadings;else doc.registerNativeSingletonReadings=previousRegister;}
 }
-const counts={completeMultiOwnerSource:0,completeMultiOwnerTiles:0,sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,uiSingleGeneric:0,uiJointGeneric:0,uiGenericModes:{ordinary:0,sop:0},splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},uiWorkerFailures:[],uiReopenFailures:[],jointWorkerPhaseTraces:[],modes:{ordinary:0,sop:0}};
+const counts={completeMultiOwnerSource:0,completeMultiOwnerTiles:0,completeGenericSourceRows:0,completeGenericSourceLineGroups:0,completeGenericWorkerCleanParity:0,sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,uiSingleGeneric:0,uiJointGeneric:0,uiGenericModes:{ordinary:0,sop:0},splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},uiWorkerFailures:[],uiReopenFailures:[],jointWorkerPhaseTraces:[],modes:{ordinary:0,sop:0}};
 function raster(bytes,dpi,page){
  const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:32*1024*1024,timeout:20000});
  if(r.status!==0||!Buffer.isBuffer(r.stdout))return null;
@@ -218,6 +219,23 @@ try{
      const wire=prepareReviewedSingletonCarrierWire(input,source,1);assert.ok(wire);assert.equal(wire.nativeSingleton.rows.length,1);
      assert.equal(prepareReviewedSingletonCarrierWire(input,source.slice(),1),null);const dispatch=beginReviewedSingletonHostDispatch(input,source,1);assert.ok(dispatch);assert.equal(beginReviewedSingletonHostDispatch(input,source,1),null);assert.equal(beginReviewedSingletonHostDispatch(input,source.slice(),2),null);
      if(id==='tel-oxs-sop'){
+      // Exact real original whole nonworker owner batch. One duplicate
+      // searchable line previously held solely because an unrelated worker
+      // glyph has the standard presentation ligature. The full original
+      // numeric/hidden proof and actual worker-clean raw group parity must
+      // now both succeed; no physical placement claim follows.
+      const nonworker=sections[page-1].units.map((u,i)=>({u,i})).filter(({i})=>i!==ordinal),targets=nonworker.flatMap(({u})=>u.boxes.map(b=>({original:u.boxes.length===1?u.orig:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]}))),sourceArgs={source,sourceSha:edition,pageNumber:page,targets,open:browserSourceOpen,OPS,current:()=>reviewedSingletonCarrierInputCurrent(input,source)};
+      assert.equal(nonworker.length,17);assert.equal(targets.length,24);
+      const originalProof=await preparePureNativeOwnerVisibility(sourceArgs);
+      assert.ok(originalProof);assert.equal(originalProof.selectedOrdinals.length,17);assert.equal(originalProof.selectedOperatorGroups.length,24);assert.equal(originalProof.selectedOperatorGroups.flat().length,56);
+      const clean=input.plan.omitted.bytes,cleanProof=await preparePureNativeOwnerVisibility({...sourceArgs,source:clean,sourceSha:input.plan.omitted.binding.sha});
+      assert.ok(cleanProof);assert.deepEqual(cleanProof.selectedRawSHAs,originalProof.selectedRawSHAs);
+      counts.completeGenericSourceRows+=17;counts.completeGenericSourceLineGroups+=24;counts.completeGenericWorkerCleanParity++;
+      const duplicate=nonworker.find(({i})=>i===11).u,duplicateTarget={original:duplicate.orig,scope:[duplicate.boxes[0].x,duplicate.boxes[0].y-duplicate.boxes[0].h*.22,duplicate.boxes[0].x+duplicate.boxes[0].w,duplicate.boxes[0].y+duplicate.boxes[0].h]};
+      assert.ok(await preparePureNativeOwnerVisibility({...sourceArgs,targets:[duplicateTarget]}));
+      assert.equal(await preparePureNativeOwnerVisibility({...sourceArgs,targets:[duplicateTarget,{...duplicateTarget,scope:duplicateTarget.scope.slice()}]}),null);
+      assert.equal(await preparePureNativeOwnerVisibility({...sourceArgs,targets:[{...duplicateTarget,original:duplicateTarget.original+'?' }]}),null);
+      assert.equal(await preparePureNativeOwnerVisibility({...sourceArgs,sourceSha:'0'.repeat(64),targets:[duplicateTarget]}),null);
       const other=source.slice(),reconstructed=await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wire,open:browserSourceOpen,OPS});
       assert.ok(reconstructed);assert.deepEqual(prepareReviewedSingletonCarrierWire(reconstructed,other,1),wire);counts.workerSource++;
       const wrong=structuredClone(wire);wrong.nativeSingleton.rows[0].targetSHA='0'.repeat(64);assert.equal(await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wrong,open,OPS}),null);
@@ -281,7 +299,7 @@ try{
    }
   }finally{await task.destroy();}
  }
- const lanes=mode==='both'?2:1;assert.equal(counts.completeMultiOwnerSource,2);assert.equal(counts.completeMultiOwnerTiles,5);assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
+ const lanes=mode==='both'?2:1;assert.equal(counts.completeMultiOwnerSource,2);assert.equal(counts.completeGenericSourceRows,17*lanes);assert.equal(counts.completeGenericSourceLineGroups,24*lanes);assert.equal(counts.completeGenericWorkerCleanParity,lanes);assert.equal(counts.completeMultiOwnerTiles,5);assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
  if(!sourceOnly)for(const lane of missingGenericUiModes(mode,counts.uiGenericModes))counts.held['ui-generic-positive-missing-'+lane]=1;
  console.log(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,physicalCandidateOnly:true,hostSaveAcceptance:'held'}));
  // No held or source-only outcome can satisfy the actual carrier gate.
