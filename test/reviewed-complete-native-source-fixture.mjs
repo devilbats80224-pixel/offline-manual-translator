@@ -77,7 +77,19 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const forged=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,section:fake,sections}));
  assert.ok(!forged?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
  assert.equal(await preparePublicReconstructedBodyReading({...args,edition:'0'.repeat(64)}),null);negatives++;
- const neighbor=s.units[pin.groups[0].rows[0].index-1],old=neighbor.text;neighbor.text=neighbor.orig=old+' drift';
+ const firstIndex=pin.groups[0].rows[0].index,priorBoundary=pin.groups[0].previousBoundary;
+ if(priorBoundary){
+  const previous=doc.sections[priorBoundary.page-1],missing=doc.sections.slice();delete missing[priorBoundary.page-1];
+  const absent=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,sections:missing}));assert.ok(!absent?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
+  const forgedPrior=doc.sections.slice();forgedPrior[priorBoundary.page-1]={...previous,units:previous.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))};
+  const bad=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,sections:forgedPrior}));assert.ok(!bad?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
+  let calls=0;const accessor=doc.sections.slice();Object.defineProperty(accessor,String(priorBoundary.page-1),{get(){calls++;return previous;}});
+  const wrong=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,sections:accessor}));assert.ok(!wrong?.readings.some(r=>r.reviewedCompleteNativeGroup));assert.equal(calls,0);negatives++;
+  const swapped=doc.sections.slice(),original=await preparePublicReconstructedBodyReading({...args,sections:swapped});assert.ok(readPublicReconstructedBodyReading(original));
+  swapped[priorBoundary.page-1]=forgedPrior[priorBoundary.page-1];assert.ok(!readPublicReconstructedBodyReading(original)?.readings.some(r=>r.reviewedCompleteNativeGroup));swapped[priorBoundary.page-1]=previous;
+  assert.ok(!readPublicReconstructedBodyReading(original)?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
+ }
+ const neighbor=priorBoundary?doc.sections[priorBoundary.page-1].units.at(-1):s.units[firstIndex-1],old=neighbor.text;neighbor.text=neighbor.orig=old+' drift';
  try{assert.equal(readPublicReconstructedBodyReading(token),null);}finally{neighbor.text=neighbor.orig=old;}
  assert.ok(!readPublicReconstructedBodyReading(token)?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
  const fontToken=await preparePublicReconstructedBodyReading(args),exact=readPublicReconstructedBodyReading(fontToken);

@@ -281,12 +281,13 @@ function reviewedOwnerSHA(row,s,names){
  if(start!==fields.length)return null;
  return boundedSourceSHA256(JSON.stringify([row.ordinal,row.sourceSHA,row.geometrySHA,row.indices,row.role,lines]));
 }
-// A complete sentence at the native page end must also bind the actual
-// following page's first original owner. Extraction is sequential, so first
-// read may legitimately be pending. Once a boundary is observed, any drift
-// or removal irrevocably revokes only this reviewed source reading.
-function reviewedNextBoundary(pin,s,sections){
- if(!pin||pin.page!==s.p+1||!Array.isArray(sections)||typeof pin.firstSourceSHA!=='string'||typeof pin.firstOwnerSHA!=='string'||typeof pin.nativeSHA!=='string')return null;
+// A reviewed sentence at a native page edge must bind the exact adjacent
+// original owner: preceding terminal or following first. Following pages
+// may be pending during sequential extraction; a preceding page must already
+// exist. Observed drift or removal irrevocably revokes the reading.
+function reviewedAdjacentBoundary(pin,s,sections,direction){
+ const previous=direction===-1,sourceKey=previous?'lastSourceSHA':'firstSourceSHA',ownerKey=previous?'lastOwnerSHA':'firstOwnerSHA';
+ if(!pin||pin.page!==s.p+direction||pin.page<1||!Array.isArray(sections)||typeof pin[sourceKey]!=='string'||typeof pin[ownerKey]!=='string'||typeof pin.nativeSHA!=='string')return null;
  let captured=null,valid=true;
  return ()=>{
   if(!valid)return false;
@@ -295,7 +296,7 @@ function reviewedNextBoundary(pin,s,sections){
    const nextDescriptor=Object.getOwnPropertyDescriptor(sections,String(pin.page-1));
    if(nextDescriptor&&!Object.hasOwn(nextDescriptor,'value'))return held();
    const next=nextDescriptor?.value;
-   if(!next||!own(next,'units'))return captured||next&&'units' in next?held():null;
+   if(!next||!own(next,'units'))return previous||captured||next&&'units' in next?held():null;
    if(!own(sections,String(s.p-1))||sections[s.p-1]!==s.section||!own(next,'p')||next.p!==pin.page||!own(next,'view')||!own(next.view,'rotation')||!dense(next.units,1500)||!next.units.length)return held();
    const rows=[];
    for(const u of next.units){
@@ -304,10 +305,10 @@ function reviewedNextBoundary(pin,s,sections){
     for(const b of u.boxes){if(!b||!['x','y','w','h'].every(k=>own(b,k)&&finite(b[k]))||Object.hasOwn(b,'noOverlay')&&(!own(b,'noOverlay')||typeof b.noOverlay!=='boolean'))return held();boxes.push([b.x,b.y,b.w,b.h,b.noOverlay===true]);}
     rows.push([u.text,u.orig,boxes]);
    }
-   const owner=nativeItemOwnershipForPage(next)?.rows[0];
-   if(owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==pin.firstSourceSHA||boundedSourceSHA256(rows[0][0])!==pin.firstSourceSHA||
+   const ordinal=previous?rows.length-1:0,owner=nativeItemOwnershipForPage(next)?.rows[ordinal];
+   if(owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==pin[sourceKey]||boundedSourceSHA256(rows[ordinal][0])!==pin[sourceKey]||
     boundedSourceSHA256(JSON.stringify([next.p,next.view.rotation,rows]))!==pin.nativeSHA||
-    boundedSourceSHA256(JSON.stringify([owner.ordinal,owner.sourceSHA,owner.geometrySHA,owner.indices,owner.role]))!==pin.firstOwnerSHA)return held();
+    boundedSourceSHA256(JSON.stringify([owner.ordinal,owner.sourceSHA,owner.geometrySHA,owner.indices,owner.role]))!==pin[ownerKey])return held();
    const stamp=JSON.stringify(owner);
    if(captured&&(captured.next!==next||captured.units!==next.units||captured.view!==next.view||!equalRefs(captured.refs,next.units)||captured.stamp!==stamp))return held();
    captured??={next,units:next.units,view:next.view,refs:next.units.slice(),stamp};return true;
@@ -326,7 +327,7 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
  for(const q of pin.groups){
   if(!dense(q.rows,20)||!q.rows.length||typeof q.target!=='string'||!/[\p{Script=Han}]/u.test(q.target))return null;
   const indices=q.rows.map(r=>r.index),first=indices[0],last=indices.at(-1);
-  if(first<1||last>=s.nativeRows.length||indices.some((index,k)=>!Number.isSafeInteger(index)||newlyOwned.has(index)||k>0&&index!==indices[k-1]+1))return null;
+  if(first<0||last>=s.nativeRows.length||indices.some((index,k)=>!Number.isSafeInteger(index)||newlyOwned.has(index)||k>0&&index!==indices[k-1]+1))return null;
   const overlaps=indices.filter(index=>seen.has(index));
   // A reviewed complete reading may extend precisely one existing source-
   // only singleton. Preserve its old text/provenance and suppress its
@@ -348,10 +349,13 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   const source=indices.map(i=>s.nativeRows[i][0]).join(' ');
   if(last===s.nativeRows.length-1){
    if(q.nextSHA!==null||q.nextBoundary?.page>g.pageCount||!/[.!?]$/u.test(source))return null;
-   const bound=reviewedNextBoundary(q.nextBoundary,s,sections);if(!bound)return null;boundaries.push(bound);
+   const bound=reviewedAdjacentBoundary(q.nextBoundary,s,sections,1);if(!bound)return null;boundaries.push(bound);
   }else if(Object.hasOwn(q,'nextBoundary')||boundedSourceSHA256(s.nativeRows[last+1][0])!==q.nextSHA)return null;
+  if(first===0){
+   if(q.previousSHA!==null||!q.previousBoundary||!/^\s*[A-Z][A-Za-z]/u.test(source)||!/[.!?]$/u.test(source))return null;
+   const bound=reviewedAdjacentBoundary(q.previousBoundary,s,sections,-1);if(!bound||bound()!==true)return null;boundaries.push(bound);
+  }else if(Object.hasOwn(q,'previousBoundary')||boundedSourceSHA256(s.nativeRows[first-1][0])!==q.previousSHA)return null;
   if(boundedSourceSHA256(source)!==q.sourceSHA||boundedSourceSHA256(q.target)!==q.targetSHA||
-   boundedSourceSHA256(s.nativeRows[first-1][0])!==q.previousSHA||
    !printedNumericInvariant(source,q.target).exact||translationIssues(source,q.target,true).length||!admitsDomainSentence(source,q.target)||!acceptsApprovedBrandText(source,q.target)||!acceptsApprovedEtchText(source,q.target))return null;
   const owned=[];
   for(const r of q.rows){
