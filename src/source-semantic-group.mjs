@@ -12,7 +12,7 @@ import {parseGlossary,nativeParagraphMemberEstablished} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {contextualSemanticPageDigest,contextualUnitNeighbors} from './semantic-contextual-review-contract.mjs';
 import {reviewedNativeParagraphPins} from './reviewed-native-paragraph-pins.mjs';
-import {readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton} from './public-reconstructed-body-reading.mjs';
+import {readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 
 const own=(v,k)=>{const d=v&&Object.getOwnPropertyDescriptor(v,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
@@ -138,10 +138,27 @@ function make(doc,edition,role,pages,occurrences){
  const token=Object.freeze({}),group=Object.freeze({token,source,members,role,sourceProvenance});receipts.set(token,{group,doc,edition,pages,source,members,role,itemGraph,...(['native-continued-paragraph','native-reviewed-short-step'].includes(role)?{fontStamp:paragraphFonts(occurrences.map(([i,n])=>pages.get(i).rows[n]))}:{})});
  return group;
 }
+// A singleton is eligible only from an independently reviewed native row
+// and its exact original private page token. It participates in the same
+// whole-reading lifecycle, not the ordinary physical target/learning path.
+export function reviewedNativeSingletonGroupsForPage(doc,index,{profile,scope}={}){
+ try{
+  const page=index+1,section=doc?.sections?.[index],pins=publicReviewedNativeSingletonRows.filter(p=>p.edition===doc?.fileDigest&&p.page===page&&p.profile===profile&&p.scope===scope);
+  if(!pins.length||!section||!own(doc,'renderComparison'))return [];
+  const proof=doc.publicReconstructedBodyReadingAt?.(page);if(!proof)return [];
+  return pins.flatMap(p=>{
+   const unit=section.units[p.ordinal],prior=readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal:p.ordinal,unit,profile,scope});if(!prior?.current())return [];
+   const token=Object.freeze({}),members=Object.freeze([Object.freeze({page,ordinal:p.ordinal})]),source=unit.text,role='native-reviewed-singleton',group=Object.freeze({token,source,members,role,sourceProvenance:'native-item-bound'});
+   receipts.set(token,{group,doc,edition:doc.fileDigest,source,members,role,unit,proof,prior,profile,scope});
+   return [group];
+  });
+ }catch{return [];}
+}
 export function nativeSemanticGroupCurrent(group,doc){
  const r=receipts.get(group?.token);
  try{
   if(!r||r.group!==group||r.doc!==doc||r.edition!==own(doc,'fileDigest')||group.source!==r.source||group.members!==r.members||group.role!==r.role)return false;
+  if(r.role==='native-reviewed-singleton')return r.prior.current()&&doc.sections[r.members[0].page-1]?.units[r.members[0].ordinal]===r.unit&&r.unit.text===r.source;
   // One synchronous exact graph and owner proof per physical page per
   // invocation. Never retain these mutable-source observations across calls,
   // awaits, or revisions; all original row, font and owner gates remain.
@@ -391,21 +408,22 @@ export function reviewedShortStepTarget(group,doc,{profile,scope}={}){
   return prior&&nativeSemanticGroupCurrent(group,doc)&&prior.current()?prior:null;
  }catch{return null;}
 }
-export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope}={}){
- const short=group?.role==='native-reviewed-short-step';
- if(!short&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
- const parts=short?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
+export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext}={}){
+ const singleton=group?.role==='native-reviewed-singleton',short=group?.role==='native-reviewed-short-step';
+ if(!short&&!singleton&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
+ const parts=short||singleton?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
  if(!parts||!live())return null;
- const prior=short?(compatibleReviewedParagraphTerms(reviewedTerms,reviewedProfile,group.source)?reviewedShortStepTarget(group,doc,{profile:reviewedProfile,scope:reviewedScope}):null):await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
+ const receipt=singleton?receipts.get(group.token):null;
+ const prior=singleton?await reviewedNativeSingletonReading({proof:receipt?.proof,doc,page:group.members[0].page,ordinal:group.members[0].ordinal,unit:receipt?.unit,profile:reviewedProfile,scope:reviewedScope,terms:reviewedTerms,context:reviewedContext,current:live,blocked:()=>false}):short?(compatibleReviewedParagraphTerms(reviewedTerms,reviewedProfile,group.source)?reviewedShortStepTarget(group,doc,{profile:reviewedProfile,scope:reviewedScope}):null):await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
  if(!live())return null;
  if(prior&&accept(prior.text)&&live()&&prior.current()&&screenNativeSemanticGroup(group,doc,{text:prior.text},{maintenance,current:()=>live()&&prior.current()})){
   const reading=Object.freeze({group,text:prior.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false,reviewedWholeParagraph:true});
-  wholeParagraphReadings.set(reading,{doc,group,text:prior.text,current,reviewProofCurrent:prior.current,valid:true});
+  wholeParagraphReadings.set(reading,{doc,group,text:prior.text,current,reviewProofCurrent:singleton?receipt.prior.current:prior.current,valid:true});
   return continuedParagraphReadingCurrent(reading,doc)?reading:null;
  }
  // Unreviewed or stale short steps must use the existing independent row
  // pipeline. Never generate a new grouped draft or mark the rows translated.
- if(short)return null;
+ if(short||singleton)return null;
  const drafts=[];
  for(const part of parts){
   if(!live())return null;

@@ -513,6 +513,7 @@ function validReviewedSingletonRole(role,edition){
  if(!role||Reflect.ownKeys(role).length!==2||!['profile','scope'].every(k=>own(role,k))||!['fab','litho'].includes(role.profile))return false;
  return role.scope===null||typeof role.scope==='string'&&role.scope.length<=120&&role.scope.startsWith(role.profile+':')&&/^[a-z0-9:-]+$/u.test(role.scope)&&(!role.scope.includes(':edition-local-')||role.scope===role.profile+':edition-local-'+edition);
 }
+export const publicReviewedNativeSingletonRows=Object.freeze(reviewedComplete.pages.flatMap(p=>p.groups.filter(g=>g.singletonBeforeProvider).map(g=>Object.freeze({edition:p.edition,page:p.page,ordinal:g.rows[0].index,profile:g.singletonBeforeProvider.profile,scope:g.singletonBeforeProvider.scope}))));
 export function readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit,profile,scope}={}){
  try{const p=proofs.get(proof),section=doc?.sections?.[page-1];
   if(!p||!Number.isSafeInteger(ordinal)||ordinal<0||p.edition!==doc.fileDigest||p.sections!==doc.sections||p.section!==section||section?.p!==page||section.units[ordinal]!==unit||proof.readings!==p.reviewedScope?.readings)return null;

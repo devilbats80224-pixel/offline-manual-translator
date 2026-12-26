@@ -59,7 +59,7 @@ import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-ter
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-plan.mjs';
 import {revalidateReviewedPdfPage,captureReviewedMemorySource,reviewedMemoryOverridePresent,reviewedMemoryShouldRefresh} from './reviewed-memory-revalidation.mjs';
-import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup} from './public-reconstructed-body-reading.mjs';
+import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton} from './public-reconstructed-body-reading.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim,recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh,holdPublicTechnicalImageSection} from './public-technical-image.mjs';
 import {applyReviewedResult,applyPartialReviewedResult} from './reviewed-results-pack.mjs';
@@ -81,7 +81,7 @@ import {glossarySeed,parseGlossary,splitLong,renderText,renderClosedNativeLabelG
 import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
-import {composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedShortStepTarget,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
+import {composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalsCurrent} from './translation-time-association.mjs';
 import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,imageCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
@@ -1218,12 +1218,13 @@ async function reconstructedBodySection(j,body){
   // committed short group is actually available on the existing paragraph
   // card. If an unrelated source-card correction holds the latter, the
   // current paragraph remains visible; never suppress a different reading.
-  const shortRecords=(nativeParagraphReadings.get(body)??[]).filter(r=>r.group?.role==='native-reviewed-short-step'),shortDuplicates=new Map();
-  if(shortRecords.length&&nativeParagraphSection(j,body)?.current())for(const record of shortRecords){
-   const prior=readReviewedCompleteNativeGroup(proof,{doc,page,ordinals:record.members.map(m=>m.ordinal),source:record.source,profile:j.profile,scope:j.automaticScope});
-   if(prior?.text===record.text&&prior.current()&&continuedParagraphReadingCurrent(record,doc))shortDuplicates.set(prior.reading,prior);
+  const shortRecords=(nativeParagraphReadings.get(body)??[]).filter(r=>['native-reviewed-short-step','native-reviewed-singleton'].includes(r.group?.role)),shortDuplicates=new Map();
+  if(shortRecords.length)for(const record of shortRecords){
+   if(!nativeParagraphSection(j,body,record.group.role==='native-reviewed-singleton'?{singletonOnly:true}:{excludeSingleton:true})?.current())continue;
+   const ordinal=record.members[0].ordinal,prior=record.group.role==='native-reviewed-singleton'?readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit:sourcePage.units[ordinal],profile:j.profile,scope:j.automaticScope}):readReviewedCompleteNativeGroup(proof,{doc,page,ordinals:record.members.map(m=>m.ordinal),source:record.source,profile:j.profile,scope:j.automaticScope});
+   if(prior?.text===record.text&&prior.current()&&continuedParagraphReadingCurrent(record,doc))shortDuplicates.set(prior.reading,{current:()=>prior.current()&&!!nativeParagraphSection(j,body,record.group.role==='native-reviewed-singleton'?{singletonOnly:true}:{excludeSingleton:true})?.current()});
   }
-  const shortCurrent=()=>!shortDuplicates.size||!!nativeParagraphSection(j,body)?.current()&&[...shortDuplicates.values()].every(r=>r.current());
+  const shortCurrent=()=>!shortDuplicates.size||[...shortDuplicates.values()].every(r=>r.current());
   const lines=[],result=[];
   for(const [member,r] of proof.readings.entries()){
    if(skipped.some(g=>g.member===member)||proof.supersededReadings?.includes(r)||shortDuplicates.has(r))continue;
@@ -1271,7 +1272,7 @@ function nativeParagraphObservation(j,body){
 }
 const nativeParagraphPhysicalTokens=new WeakMap();
 function registerNativeParagraphPhysicalReadings(j,entry){
- try{const doc=j.doc,records=nativeParagraphReadings.get(entry)?.filter(r=>r.group?.role!=='native-reviewed-short-step');if(!records?.length||!j.sections.includes(entry)||typeof doc.prepareNativeParagraphReadingSource!=='function')return;
+ try{const doc=j.doc,records=nativeParagraphReadings.get(entry)?.filter(r=>!['native-reviewed-short-step','native-reviewed-singleton'].includes(r.group?.role));if(!records?.length||!j.sections.includes(entry)||typeof doc.prepareNativeParagraphReadingSource!=='function')return;
   const tokens=records.map(reading=>bindNativeParagraphPhysicalReading({doc,reading,body:entry,current:()=>j.doc===doc&&j.sections.includes(entry)}));
   if(tokens.every(Boolean))nativeParagraphPhysicalTokens.set(entry,Object.freeze(tokens));
  }catch{/* Source-only lane remains held. */}
@@ -1383,11 +1384,11 @@ function nativeSplitClipSection(j,body){
   })}:null;
  }catch{return null;}
 }
-function nativeParagraphSection(j,body){
+function nativeParagraphSection(j,body,{singletonOnly=false,excludeSingleton=false}={}){
  try{
-  const records=nativeParagraphReadings.get(body),doc=j?.doc;
+  const records=nativeParagraphReadings.get(body)?.filter(r=>singletonOnly?r.group?.role==='native-reviewed-singleton':excludeSingleton?r.group?.role!=='native-reviewed-singleton':true),doc=j?.doc;
   if(!doc||!records?.length||!j.sections.includes(body))return null;
-  const current=()=>j.doc===doc&&j.sections.includes(body)&&records.every(r=>continuedParagraphReadingCurrent(r,doc)&&r.members.every(m=>{
+  const current=()=>!records.some(r=>r.group?.role==='native-reviewed-singleton'&&memoryPending)&&j.doc===doc&&j.sections.includes(body)&&records.every(r=>continuedParagraphReadingCurrent(r,doc)&&r.members.every(m=>{
    const u=doc.sections[m.page-1]?.units[m.ordinal];return u&&body.lines[m.ordinal]===u.text&&body.result[m.ordinal]===u.text&&body.unresolved?.[m.ordinal]===true;
   }));
   if(!current())return null;
@@ -1435,19 +1436,19 @@ function reviewedCrossPageSection(j,body){
 // provider, task mutation or physical replacement. A later valid revision
 // is independently re-proved rather than reviving a revoked reading.
 function hideReviewedCrossPageCard(slot){
- slot.hidden=true;delete slot.dataset.reviewedCrossPageReading;slot.replaceChildren();
+ slot.hidden=true;delete slot.dataset.reviewedCrossPageReading;delete slot.dataset.reviewedNativeSingletonReading;slot.replaceChildren();
 }
 function refreshReviewedCrossPageCard(record){
  const {slot,j,body}=record;
  if(record.reading?.current()&&j===current)return;
  hideReviewedCrossPageCard(slot);record.reading=null;
  if(j!==current||!j.sections.includes(body))return;
- const reading=reviewedCrossPageSection(j,body);if(!reading?.current())return;
+ const reading=(record.read??reviewedCrossPageSection)(j,body);if(!reading?.current())return;
  const title=document.createElement('h4');title.textContent=reading.section.label;
  const target=document.createElement('pre');target.dataset.nativeGroupTranslation='true';target.textContent=reading.section.result.join('\n');
  const source=document.createElement('pre');source.dataset.nativeGroupSource='true';source.textContent=reading.section.lines.join('\n');
  if(!reading.current())return;
- slot.replaceChildren(title,target,source);slot.dataset.reviewedCrossPageReading='true';slot.hidden=false;record.reading=reading;
+ slot.replaceChildren(title,target,source);slot.dataset[record.marker??'reviewedCrossPageReading']='true';slot.hidden=false;record.reading=reading;
 }
 function mountReviewedCrossPageCard(el,j,body){
  try{
@@ -1456,6 +1457,13 @@ function mountReviewedCrossPageCard(el,j,body){
   if(!doc.publicCrossPageReviewedReadingAt?.(page)?.current())return;
   const slot=document.createElement('aside');hideReviewedCrossPageCard(slot);el.append(slot);
   const record={slot,j,body,reading:null};visibleReviewedCrossPageCards.set(slot,record);refreshReviewedCrossPageCard(record);
+ }catch{/* Unproved reading remains hidden. */}
+}
+function mountReviewedSingletonCard(el,j,body){
+ try{
+  if(j!==current||!nativeParagraphReadings.get(body)?.some(r=>r.group?.role==='native-reviewed-singleton'))return;
+  const slot=document.createElement('aside');hideReviewedCrossPageCard(slot);el.append(slot);
+  const record={slot,j,body,reading:null,marker:'reviewedNativeSingletonReading',read:(job,row)=>nativeParagraphSection(job,row,{singletonOnly:true})};visibleReviewedCrossPageCards.set(slot,record);refreshReviewedCrossPageCard(record);
  }catch{/* Unproved reading remains hidden. */}
 }
 function refreshReviewedCrossPageCards(){
@@ -1517,7 +1525,7 @@ function card(s,j=null){
    node.dataset.page=String(attempt.page);node.dataset.ordinal=String(attempt.ordinal);
    node.dataset.edition=attempt.edition;node.dataset.ownerSha=attempt.ownerSHA;node.dataset.originalSourceSha=attempt.originalSourceSHA;node.dataset.logicalSourceSha=attempt.logicalSourceSHA;el.append(node);
   }
-  const paragraph=j&&nativeParagraphSection(j,s);
+  const paragraph=j&&nativeParagraphSection(j,s,{excludeSingleton:true});
   if(paragraph?.current()){
    const extra=document.createElement('aside');extra.dataset.nativeContinuedParagraphReading='true';
    const title=document.createElement('h4');title.textContent=paragraph.section.label;
@@ -1525,7 +1533,7 @@ function card(s,j=null){
    const src=document.createElement('pre');src.dataset.nativeGroupSource='true';src.textContent=paragraph.section.lines.join('\n');
    extra.append(title,target,src);el.append(extra);
   }
-  if(j)mountReviewedCrossPageCard(el,j,s);
+  if(j){mountReviewedCrossPageCard(el,j,s);mountReviewedSingletonCard(el,j,s);}
   appendNativeParagraphObservation(el,j,s);
   if(j)void reconstructedBodySection(j,s).then(reading=>{
    if(!reading?.current()||current!==j||!el.isConnected)return;
@@ -3104,6 +3112,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          }
         }
         const paragraphGroups=!syntheticPublic&&!__LITE__&&alternatePageContext?nativeSemanticGroupsForPage(coverageDoc,index,{includeReviewedShortSteps:true}).filter(g=>(g.role==='native-continued-paragraph'&&completeParagraphParts(g.source)||g.role==='native-reviewed-short-step'&&reviewedShortStepTarget(g,coverageDoc,{profile:j.profile,scope:j.automaticScope}))):[],paragraphByUnit=new Map(),paragraphPromises=new Map();
+        if(!syntheticPublic&&!__LITE__&&alternatePageContext&&scopeFor(j)===j.profile)for(const g of reviewedNativeSingletonGroupsForPage(coverageDoc,index,{profile:j.profile,scope:j.automaticScope}))if(!paragraphGroups.some(other=>other.members.some(m=>m.page===g.members[0].page&&m.ordinal===g.members[0].ordinal)))paragraphGroups.push(g);
         const paragraphMemory=paragraphGroups.length?automaticMemory:null,paragraphMemoryStamp=paragraphMemory?serializeAutomaticMemory(paragraphMemory):null;
         const paragraphBlocked=u=>splitClipUnits.has(u)||batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||renderUnscopedRobotAxisHomeDraft(u.text,renderContext)||publicTechnicalPhraseReading(publicTechnical,u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
           readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext)!==null||verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||readCassetteFeedLimit(u.text,j.cassetteFeedContext)?.verifiedProcedure||
@@ -3115,7 +3124,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         for(const g of paragraphGroups){
          const members=g.members.map(m=>s.units[m.ordinal]);
          if(g.members.some(m=>m.page!==s.p)||members.some(u=>!u||paragraphBlocked(u))||sourceConflictFor(g.source,catalog,terms))continue;
-         const shortCurrent=g.role==='native-reviewed-short-step'?()=>!logicalGroupSourceBlocked(g.source)&&members.every(u=>!logicalGroupSourceBlocked(u.text))&&findScopedCorrection(correctionSnapshot,scope,g.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,g.source)===null:null;
+         const shortCurrent=['native-reviewed-short-step','native-reviewed-singleton'].includes(g.role)?()=>!logicalGroupSourceBlocked(g.source)&&members.every(u=>!logicalGroupSourceBlocked(u.text))&&findScopedCorrection(correctionSnapshot,scope,g.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,g.source)===null:null;
          if(shortCurrent&&!shortCurrent())continue;
          for(const u of members)paragraphByUnit.set(u,{group:g,members,shortCurrent});
         }
@@ -3134,8 +3143,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            // sentence chunks. No alternate, provider or learning occurs here.
            for(const unit of members){
             const source=unit.text,parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
-            if(await nativeParagraphMemberEstablished(source,terms,renderContext))return undefined;
-            if(parts.length>1){
+            if(group.role!=='native-reviewed-singleton'&&await nativeParagraphMemberEstablished(source,terms,renderContext))return undefined;
+            if(group.role!=='native-reviewed-singleton'&&parts.length>1){
              let allEstablished=true;
              for(const part of parts)if(!await nativeParagraphMemberEstablished(part,terms,renderContext)){allEstablished=false;break;}
              if(allEstablished)return undefined;
@@ -3147,7 +3156,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            const relevantMemory=await captureAutomaticMemberMemory(paragraphMemory,j.automaticScope,members.map(unit=>unit.text));
            if(!relevantMemory||!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
            const paragraphReadCurrent=()=>paragraphSourceCurrent()&&relevantMemory(automaticMemory);
-           const reading=await translateNativeContinuedParagraph(group,coverageDoc,{current:paragraphCurrent,maintenance,reviewedTerms:terms,reviewedProfile:paragraphProfile,reviewedScope:paragraphScope,
+           const reading=await translateNativeContinuedParagraph(group,coverageDoc,{current:paragraphCurrent,maintenance,reviewedTerms:terms,reviewedProfile:paragraphProfile,reviewedScope:paragraphScope,reviewedContext:renderContext,
             translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,members[0],reason)),renderContext),
             accept:text=>acceptsApprovedEtchText(group.source,text)&&acceptsApprovedBrandText(group.source,text)});
            if(!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
@@ -3156,7 +3165,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           paragraphPromises.set(group,pending);
           pending.catch(()=>{if(paragraphPromises.get(group)===pending)paragraphPromises.delete(group);});
          }
-         const outcome=await pending;if(outcome===undefined||group.role==='native-reviewed-short-step'&&!outcome.reading)return undefined;
+         const outcome=await pending;if(outcome===undefined||['native-reviewed-short-step','native-reviewed-singleton'].includes(group.role)&&!outcome.reading)return undefined;
          return {u,a:{text:u.text,caution:true,review:true,untranslated:true,issue:'native-continued-paragraph-reading-only',sourceOnlyCandidate:true,nativeContinuedParagraph:true},remembered:null,builtinText:null,autoHit:null,nativeParagraph:outcome.reading,nativeParagraphGroup:group,paragraphCurrent:outcome.paragraphCurrent,paragraphReadCurrent:outcome.paragraphReadCurrent};
         }
         async function resolveDraft(u,lane){
@@ -4058,7 +4067,7 @@ $('save').onclick=async()=>{
 $('reading').onclick=async()=>{const j=current;if(awaitingImages(j)||!(finished(j)||ocrReady(j)))return;
  const body=j.sections.slice(),doc=j.doc,readings=await Promise.all(body.map(s=>reconstructedBodySection(j,s)));
  if(current!==j||j.doc!==doc||body.length!==j.sections.length||body.some((s,i)=>s!==j.sections[i])||awaitingImages(j)||!(finished(j)||ocrReady(j)))return;
- const extra=[...readings,...body.map(s=>nativeParagraphSection(j,s)),...body.map(s=>reviewedCrossPageSection(j,s))].filter(x=>x?.current()).map(x=>x.section);
+ const extra=[...readings,...body.map(s=>nativeParagraphSection(j,s,{excludeSingleton:true})),...body.map(s=>nativeParagraphSection(j,s,{singletonOnly:true})),...body.map(s=>reviewedCrossPageSection(j,s))].filter(x=>x?.current()).map(x=>x.section);
  save(new Blob([makeExport(j.file.name,[...body,...extra,...(j.imageSections??[]).filter(keepImageReading),...(j.repairs??[]).map(repairCard)])],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));
 };
 $('overflow').onclick=()=>{const j=current;if(j?.overflow?.length)save(new Blob([JSON.stringify(j.overflow,null,2)],{type:'application/json'}),translatedName(j.file,'_待排版清單.json'));};

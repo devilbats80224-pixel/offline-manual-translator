@@ -302,7 +302,7 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const after=[{key:'b'.repeat(64),translation:'無關內容'}];replaceMemory(after);
  assert.equal(values[0].paragraphCurrent(),false);
  assert.equal(view.nativeParagraphSection(bindings.j,body)?.section.result[0],target);
- assert.match(app,/body.map\(s=>nativeParagraphSection\(j,s\)\)/);
+ assert.match(app,/body.map\(s=>nativeParagraphSection\(j,s,\{excludeSingleton:true\}\)\)/);assert.match(app,/body.map\(s=>nativeParagraphSection\(j,s,\{singletonOnly:true\}\)\)/);
  blocked=true;const stale=view.nativeParagraphObservation(bindings.j,body);assert.deepEqual(stale,[{members:[{page:1,ordinal:1},{page:1,ordinal:2}],status:'whole-reading-stale',source:group.source,target:null}]);assert.equal(view.nativeParagraphSection(bindings.j,body),null);assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),stale,'redraw retains attempted stale marker');
  const redraw={children:[],append(...nodes){this.children.push(...nodes);}};
  view.appendNativeParagraphObservation(redraw,bindings.j,body);
