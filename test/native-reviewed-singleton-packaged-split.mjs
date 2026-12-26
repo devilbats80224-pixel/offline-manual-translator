@@ -51,7 +51,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
    result.signedMetricParity=exact;if(!exact)return {...result,stage};
    globalThis.pdfjsWorker={WorkerMessageHandler};
    const open=(data,extra={})=>pdfjs.getDocument({...pipePDF(),disableFontFace:true,...extra,data});
-   stage='host-source';const input=await prepareReviewedSingletonWorkerSource({source,sourceSha,scopedPage:wire,open,OPS:pdfjs.OPS});
+   stage='host-source';const input=await prepareReviewedSingletonWorkerSource({source,sourceSha,scopedPage:wire,open,OPS:pdfjs.OPS,onStage:s=>{stage='host-source-'+s;}});
    if(!input||JSON.stringify(prepareReviewedSingletonCarrierWire(input,source,wire.nativeSingleton.revision))!==JSON.stringify(wire))return {...result,stage};
    const stale=beginReviewedSingletonHostDispatch(input,source,wire.nativeSingleton.revision),dispatch=beginReviewedSingletonHostDispatch(input,source,wire.nativeSingleton.revision+1);if(!stale||!dispatch||beginReviewedSingletonHostDispatch(input,source,wire.nativeSingleton.revision+1)!==null)return {...result,stage};
    stage='embedded-worker';const native=embeddedNativePdfWorker(version);if(!native)return {...result,stage};
@@ -115,6 +115,8 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
      await p.waitForFunction(()=>window.qaTerminal!==null,null,{timeout:120000});assert.equal(await p.evaluate(()=>window.qaTerminal),'sop:full-accepted:v1');await disable(view);await view.locator('#go').click({timeout:15000});
     }
     stage='translation';await view.waitForFunction(n=>document.getElementById('status')?.dataset.bad==='true'||document.getElementById('save')?.disabled===false&&document.querySelectorAll('#results > section').length===n,pages,{timeout:240000});assert.equal(await view.locator('#status').evaluate(e=>e.dataset.bad==='true'),false);
+    const sourceReading=view.locator('#results > section').nth(wire.pageNumber-1).locator('[data-reviewed-native-singleton-reading=true]');
+    const sourceReadingPresent=await sourceReading.count()===1;
     stage='save';await view.evaluate(()=>window.__singletonObservePhase('save'));
     const [down]=await Promise.all([p.waitForEvent('download',{timeout:120000}),view.locator('#save').click({timeout:15000})]);let output;
     try{output=new Uint8Array(await readFile(await down.path()));}finally{await down.delete();}
@@ -122,7 +124,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     stage='save-report';const [reportFile]=await Promise.all([p.waitForEvent('download',{timeout:30000}),(await openAdvanced(view,'layout-report',{timeout:15000})).click({timeout:15000})]);let report;
     try{report=JSON.parse(await readFile(await reportFile.path(),'utf8'));}finally{await reportFile.delete();}
     const saveStage=report.find(r=>r.kind==='native-reviewed-singleton-boundary'&&r.page===wire.pageNumber),rows=report.filter(r=>r.kind==='native-searchable-reviewed-singleton'&&r.page===wire.pageNumber);
-    if(saveStage?.stage!=='save-reopen-proved'||saveStage.placed!==wire.nativeSingleton.rows.length||rows.length!==wire.nativeSingleton.rows.length||save.length!==1)return {stage:saveStage?.stage??'save-no-admission',saveVerified:false};
+    if(saveStage?.stage!=='save-reopen-proved'||saveStage.placed!==wire.nativeSingleton.rows.length||rows.length!==wire.nativeSingleton.rows.length||save.length!==1)return {stage:saveStage?.stage??(sourceReadingPresent?(await sourceReading.count()===1?'save-reading-unregistered':'save-reading-revoked'):'save-reading-not-current'),saveVerified:false};
     // Clear a prior progressive preview through the real disclosure and
     // close control; the following click must build a fresh current frame.
     if(await view.locator('#pdf-compare').isVisible())await (await openAdvanced(view,'pdf-compare-close',{timeout:15000})).click({timeout:15000});

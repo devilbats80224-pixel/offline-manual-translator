@@ -149,7 +149,11 @@ export function reviewedSingletonSelectedRawSHAs(list,OPS,groups){
 async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDefault=false,seventh=false,styleProof=false,sealRaw=false){
  let task;
  try{
-  task=open(new Uint8Array(buffer),...(styleProof?[{fontExtraProperties:true}]:[]));const doc=await task.promise,page=await doc.getPage(pageNumber);
+  // Exact reviewed singleton raw hashes include the PDF.js originalCharCode
+  // field, exposed only with fontExtraProperties. The independently opened
+  // style proof already requests it. Bind both original/probe reads to that
+  // same metadata contract; ordinary/native default renderer unchanged.
+  task=open(new Uint8Array(buffer),...(styleProof||sealRaw?[{fontExtraProperties:true}]:[]));const doc=await task.promise,page=await doc.getPage(pageNumber);
   if((displayRotation===undefined?Boolean(page.rotate):page.rotate!==displayRotation)||doc.numPages>24)return null;
   const list=await page.getOperatorList();
   const rawSnapshot=sealRaw?adjacentOperatorSnapshot(list):null;if(sealRaw&&!rawSnapshot)return null;

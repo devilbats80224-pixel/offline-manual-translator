@@ -11,7 +11,7 @@ import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
-import {bindNativeParagraphPhysicalReading,prepareReviewedSingletonCarrierInput,reviewedSingletonCarrierInputCurrent,prepareReviewedSingletonJointCarrierInput,reviewedSingletonJointCarrierInputCurrent,prepareReviewedSingletonCarrierWire,createReviewedSingletonPageCollection} from '../src/native-paragraph-physical-runtime.mjs';
+import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,reviewedSingletonCarrierInputCurrent,prepareReviewedSingletonJointCarrierInput,reviewedSingletonJointCarrierInputCurrent,prepareReviewedSingletonCarrierWire,createReviewedSingletonPageCollection} from '../src/native-paragraph-physical-runtime.mjs';
 import {prepareReviewedSingletonNativeCarrier,reviewedSingletonNativeCarrierCurrent,readReviewedSingletonNativeCarrier,beginReviewedSingletonHostDispatch} from '../src/native-reviewed-singleton-carrier.mjs';
 import {prepareReviewedSingletonWorkerSource} from '../src/native-reviewed-singleton-worker-source.mjs';
 import {verifyReviewedSingletonSource} from './reviewed-native-singleton-source-fixture.mjs';
@@ -25,6 +25,25 @@ const root=await realpath(process.argv[2]),manifestBytes=await readFile(path.joi
 const rows=JSON.parse(manifestBytes).rows,app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const standardFontDataUrl=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
 const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS,...extra});
+// Mirror the actual browser/worker source options. Only the exact reviewed
+// raw proof may request fontExtraProperties; it must not rely on the Node
+// fixture's global extra metadata default.
+const browserSourceOpen=(data,extra={})=>open(data,{useSystemFonts:true,stopAtErrors:true,fontExtraProperties:false,useWasm:true,useWorkerFetch:false,...extra});
+// Drive the actual app registration after the actual source paragraph commit,
+// not only a test-minted collection. The layout collection still owns every
+// exact private token; no UI/worker answer or source selector is replaced.
+const registrationStart=app.indexOf('const nativeParagraphPhysicalTokens=new WeakMap();'),registrationEnd=app.indexOf('const nativeSplitClipReadings=',registrationStart);
+assert.ok(registrationStart>=0&&registrationEnd>registrationStart);
+function registerActualCollection({doc,body,job,readings,collection}){
+ const previousPrepare=doc.prepareNativeParagraphReadingSource,previousRegister=doc.registerNativeSingletonReadings;
+ doc.prepareNativeParagraphReadingSource=prepareReviewedSingletonCarrierInput;
+ doc.registerNativeSingletonReadings=(entry,tokens)=>collection.register(doc,entry,tokens);
+ try{
+  const bindings={nativeParagraphReadings:new WeakMap([[body,Object.freeze(readings.slice())]]),bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent};
+  const route=new Function(...Object.keys(bindings),app.slice(registrationStart,registrationEnd)+'return {registerNativeParagraphPhysicalReadings,nativeParagraphPhysicalReadingsFor};')(...Object.values(bindings));
+  route.registerNativeParagraphPhysicalReadings(job,body);assert.ok(route.nativeParagraphPhysicalReadingsFor(job,body)?.length===readings.length);
+ }finally{if(previousPrepare===undefined)delete doc.prepareNativeParagraphReadingSource;else doc.prepareNativeParagraphReadingSource=previousPrepare;if(previousRegister===undefined)delete doc.registerNativeSingletonReadings;else doc.registerNativeSingletonReadings=previousRegister;}
+}
 const counts={sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},modes:{ordinary:0,sop:0}};
 function raster(bytes,dpi,page){
  const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:32*1024*1024,timeout:20000});
@@ -120,7 +139,7 @@ try{
  for(const id of new Set(wanted.map(w=>w.id))){
   const entry=rows.find(r=>r.id===id),filename=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);
   const source=new Uint8Array(await readFile(filename)),edition=H(source);assert.equal(edition,entry.sha256);
-  const task=open(source.slice());
+  const task=browserSourceOpen(source.slice());
   try{
    const pdf=await task.promise;assert.equal(pdf.numPages,entry.pages);const sections=[],raws=[];
    for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p,OPS});sections.push(section);raws.push(raw);}
@@ -139,13 +158,13 @@ try{
      if(id==='tel-oxs-sop'){
       const collection=createReviewedSingletonPageCollection(),tokens=Object.freeze([token]);let live=true;
       assert.equal(collection.register(doc,{},tokens),false);assert.equal(collection.register(doc,body,Object.freeze([{}])),false);
-      assert.ok(collection.register(doc,body,tokens));
+      registerActualCollection({doc,body,job,readings:[reading],collection});
       const initial=collection.captureOnly(doc,[page],()=>live),next=collection.captureOnly(doc,[page],()=>live);
       assert.ok(initial&&!initial.current()&&next.current()&&next.revision>initial.revision);
       let deniedCalls=0;assert.equal(await initial.prepare({source,sourceSha:edition,open(){deniedCalls++;},OPS}),null);assert.equal(deniedCalls,0);
-      const prepared=await next.prepare({source,sourceSha:edition,open,OPS});assert.equal(prepared?.page,page);input=prepared.input;counts.uiCollectionSingle++;
+      const prepared=await next.prepare({source,sourceSha:edition,open:browserSourceOpen,OPS});assert.equal(prepared?.page,page);input=prepared.input;counts.uiCollectionSingle++;
       live=false;assert.equal(next.current(),false);live=true;assert.equal(next.current(),false);
-     }else input=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha:edition,open,OPS});
+     }else input=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha:edition,open:browserSourceOpen,OPS});
      if(!expected.ready){
       assert.equal(input,null);counts.mixedHeld++;
       const check=scopeTests.get(lane);assert.ok(check&&check.doc===doc);
@@ -164,7 +183,7 @@ try{
      const wire=prepareReviewedSingletonCarrierWire(input,source,1);assert.ok(wire);assert.equal(wire.nativeSingleton.rows.length,1);
      assert.equal(prepareReviewedSingletonCarrierWire(input,source.slice(),1),null);const dispatch=beginReviewedSingletonHostDispatch(input,source,1);assert.ok(dispatch);assert.equal(beginReviewedSingletonHostDispatch(input,source,1),null);assert.equal(beginReviewedSingletonHostDispatch(input,source.slice(),2),null);
      if(id==='tel-oxs-sop'){
-      const other=source.slice(),reconstructed=await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wire,open,OPS});
+      const other=source.slice(),reconstructed=await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wire,open:browserSourceOpen,OPS});
       assert.ok(reconstructed);assert.deepEqual(prepareReviewedSingletonCarrierWire(reconstructed,other,1),wire);counts.workerSource++;
       const wrong=structuredClone(wire);wrong.nativeSingleton.rows[0].targetSHA='0'.repeat(64);assert.equal(await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wrong,open,OPS}),null);
       if(!sourceOnly){await checkSplit({source,edition,wire,input,view:sections[page-1].view.viewBox});await checkActualUi({source,edition,wire,input,view:sections[page-1].view.viewBox,pages:pdf.numPages});}
@@ -190,11 +209,11 @@ try{
      const inputs=[],tokens=[];
      for(const reading of readings.filter(r=>ready.some(w=>w.ordinal===r.members[0].ordinal))){
       const token=bindNativeParagraphPhysicalReading({doc,reading,body,current:()=>job.doc===doc&&job.sections.includes(body)});assert.ok(token);
-      const pre=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha:edition,open,OPS});assert.ok(pre);inputs.push(pre);tokens.push(token);
+      const pre=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha:edition,open:browserSourceOpen,OPS});assert.ok(pre);inputs.push(pre);tokens.push(token);
      }
      inputs.sort((a,b)=>a.plan.members[0]-b.plan.members[0]);assert.equal(inputs.length,ready.length);
-     const collection=createReviewedSingletonPageCollection();assert.ok(collection.register(doc,body,Object.freeze(tokens)));
-     const intent=collection.captureOnly(doc,[page],()=>true),prepared=await intent.prepare({source,sourceSha:edition,open,OPS});assert.equal(prepared?.page,page);
+     const collection=createReviewedSingletonPageCollection();registerActualCollection({doc,body,job,readings,collection});
+     const intent=collection.captureOnly(doc,[page],()=>true),prepared=await intent.prepare({source,sourceSha:edition,open:browserSourceOpen,OPS});assert.equal(prepared?.page,page);
      const joint=prepared.input;assert.ok(joint&&reviewedSingletonJointCarrierInputCurrent(joint,source));counts.uiCollectionJoint++;
      const previewCollection=createReviewedSingletonPageCollection(),saveCollection=createReviewedSingletonPageCollection(),sealed=Object.freeze(tokens);
      assert.ok(previewCollection.register(doc,body,sealed));assert.ok(saveCollection.register(doc,body,sealed));
@@ -205,7 +224,7 @@ try{
      assert.equal(await prepareReviewedSingletonJointCarrierInput({inputs:[inputs[0],inputs[0]],source,open,OPS}),null);
      assert.ok(readings.every(r=>doc.sections[page-1].units[r.members[0].ordinal].tr===null));counts.jointSource++;
      const wire=prepareReviewedSingletonCarrierWire(joint,source,2);assert.ok(wire);assert.equal(wire.nativeSingleton.rows.length,2);
-     const other=source.slice();let workerStage='initial';const reconstructed=await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wire,open,OPS,onStage:s=>{workerStage=s;}});
+     const other=source.slice();let workerStage='initial';const reconstructed=await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wire,open:browserSourceOpen,OPS,onStage:s=>{workerStage=s;}});
      if(!reconstructed)counts.held['joint-worker-'+workerStage]=1;assert.ok(reconstructed);assert.deepEqual(prepareReviewedSingletonCarrierWire(reconstructed,other,2),wire);counts.jointWorkerSource++;
      const wrong=structuredClone(wire);wrong.nativeSingleton.rows[0].rawSHA='0'.repeat(64);assert.equal(await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wrong,open,OPS}),null);
      if(!sourceOnly){await checkSplit({source,edition,wire,input:joint,view:sections[page-1].view.viewBox,joint:true});await checkActualUi({source,edition,wire,input:joint,view:sections[page-1].view.viewBox,pages:pdf.numPages,joint:true});}
