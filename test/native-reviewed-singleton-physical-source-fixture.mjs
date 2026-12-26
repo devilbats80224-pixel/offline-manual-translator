@@ -11,7 +11,7 @@ import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs'
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,publicReviewedNativeSingletonRows} from '../src/public-reconstructed-body-reading.mjs';
 import {reviewedNativeSingletonGroupsForPage} from '../src/source-semantic-group.mjs';
 import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow} from '../src/native-paragraph-physical-source.mjs';
-import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission} from '../src/pdf-native-scoped-omission.mjs';
+import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission,preparePureNativeOwnerVisibility,captureBoundedNativeLogicalOmissionTranscript} from '../src/pdf-native-scoped-omission.mjs';
 import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from '../src/native-reviewed-singleton-effective-style.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const expected=[
@@ -41,6 +41,20 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
     const stages=[],old=await prepareDisplayBoundPageOmission({...omissionArgs,onStage:s=>stages.push(s)});
     assert.equal(!!old,e.old);if(!e.old){assert.equal(stages.at(-1),'source-glyph-group');negatives++;}
     assert.ok(plan&&nativeParagraphPhysicalSourceCurrent(plan));assert.equal(plan.omitted.binding.operators,e.operators);assert.equal(plan.rawItemCount,e.rawItems);assert.equal(plan.protectedSource.length,e.protected);assert.deepEqual(plan.protectedConflicts,[]);assert.equal(plan.omitted.binding.reviewedSingletonLigature,true);assert.equal(plan.omitted.binding.sourceOnly,true);assert.equal(plan.omitted.binding.paintAuthority,false);assert.equal(plan.sourceOnly,true);assert.equal(plan.paintAuthority,false);assert.equal(plan.physicalAcceptance,'held');
+    if(id==='tel-oxs-sop'&&e.page===1){
+     // Existing actual reviewed worker omission, not a synthetic identity.
+     // Prove only the independently exact disjoint single-box source cohort;
+     // duplicate searchable text with the unresolved original ligature
+     // offset remains held even though the worker-clean batch alone passes.
+     const box=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]),eligible=section.units.flatMap((u,i)=>i!==e.index&&u.boxes.length===1&&!u.boxes[0].noOverlay&&!plan.scopes.some(w=>overlap(w,box(u.boxes[0])))?[{ordinal:i,scope:box(u.boxes[0]),original:u.orig}]:[]);
+     assert.deepEqual(eligible.map(q=>q.ordinal),[2,4,5,6,7,8,9,10,11,12,13,14,16]);
+     const normal=s=>s.normalize('NFC').replace(/\s/gu,''),transcript=captureBoundedNativeLogicalOmissionTranscript(pg,await pg.getOperatorList(),OPS),search=normal(raw.items.filter(x=>typeof x.str==='string').map(x=>x.str).join('')),operators=normal(transcript.out.map(x=>x.text).join(''));
+     assert.notEqual(search,operators);assert.equal(operators.replace(/\uFB01/gu,'fi'),search);assert.equal(search.split(normal(section.units[11].orig)).length-1,2);
+     const proof=targets=>preparePureNativeOwnerVisibility({source,sourceSha,pageNumber:e.page,targets,open,OPS,current:()=>nativeParagraphPhysicalSourceCurrent(plan)}),workerProof=targets=>preparePureNativeOwnerVisibility({source:plan.omitted.bytes,sourceSha:plan.omitted.binding.sha,pageNumber:e.page,targets,open,OPS,current:()=>nativeParagraphPhysicalSourceCurrent(plan)});
+     const firstFive=eligible.slice(0,5).map(({scope,original})=>({scope,original})),a=await proof(firstFive),b=await workerProof(firstFive);
+     assert.ok(a&&b);assert.deepEqual(a.selectedRawSHAs,b.selectedRawSHAs);assert.equal(a.selectedOperatorGroups.flat().length,19);assert.ok(a.selectedOperatorGroups.flat().every(i=>!plan.omitted.binding.selectedOperatorGroups.flat().includes(i)));
+     const all=eligible.map(({scope,original})=>({scope,original}));assert.equal(await proof(all),null,'original duplicate searchable owner remains held without exact offset proof');assert.ok(await workerProof(all),'worker-clean only cannot authorize the unproved original owner');
+    }
     // Full target reading stays one semantic unit; width proof is controlled,
     // not signed-font actual renderer or visual placement evidence.
     const flow=probeNativeParagraphFlow(plan,target,(text,size)=>Array.from(text).reduce((n,c)=>n+(c.charCodeAt(0)>255?size:size*.55),0));assert.ok(flow);assert.equal(flow.lines.map(l=>l.text).join(''),target);assert.equal(flow.physicalAcceptance,'held');

@@ -404,6 +404,21 @@ export async function attemptProtectedOwnerPaint({context,arrays,paint,catchFail
 // until all of its actual clip/paint bounds are disjoint from the native
 // candidate protection at both independent host proof scales. A failed
 // optional strategy can rewind the command queue without touching the PDF.
+// Closed observation of the already existing owner transaction. No new
+// paint authority: private add queues the exact same deferred command and
+// only the genuine transaction's finish/rollback can decide its outcome.
+const protectedPdfTransactions=new WeakMap();
+const protectedPdfRecord=tx=>{
+ const r=protectedPdfTransactions.get(tx);if(!r?.live)return null;try{r.live=['add','checkpoint','rewind','finish'].every(k=>Object.getOwnPropertyDescriptor(tx,k)?.value===r.methods[k])&&r.current()===true;return r.live?r:null;}catch{r.live=false;return null;}
+};
+export function stageProtectedOwnerPdfCommit(tx,bounds,apply){
+ const r=protectedPdfRecord(tx);
+ if(!r||r.state!=='pending')return false;
+ try{r.methods.add(bounds,apply);return true;}catch{return false;}
+}
+export function protectedOwnerPdfCommitState(tx){
+ return protectedPdfRecord(tx)?.state??null;
+}
 export function beginProtectedOwnerPdf({protectedScopes,viewports,current}={}){
  const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
  if(!Array.isArray(protectedScopes)||!protectedScopes.length||!protectedScopes.every(valid)||!Array.isArray(viewports)||viewports.length!==2||!current())return null;
@@ -414,20 +429,22 @@ export function beginProtectedOwnerPdf({protectedScopes,viewports,current}={}){
  const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
  const footprints=viewports.map(v=>protectedScopes.map(q=>project(q,v,1)));
  if(footprints.some(group=>!group.every(valid)))return null;
- let done=false;const commands=[];
- return {
+ let done=false;const commands=[],record={state:'pending',methods:null,current,live:true};
+ const settle=state=>(record.state=state,state);
+ const tx={
   checkpoint:()=>commands.length,
   rewind(n){if(done||!Number.isSafeInteger(n)||n<0||n>commands.length)throw Error('invalid PDF owner checkpoint');commands.length=n;},
   add(bounds,apply){if(done||!valid(bounds)||typeof apply!=='function'||commands.length>=512)throw Error('invalid PDF owner paint');commands.push({bounds:bounds.slice(),apply});},
   finish({cancel=false,conflictingStamp=false}={}){
-   if(done)return 'invalid';done=true;
-   if(cancel||!current())return 'stale';
-   if(conflictingStamp||commands.some(({bounds})=>viewports.some((v,i)=>{const q=project(bounds,v,1);return !valid(q)||footprints[i].some(p=>overlaps(q,p));})))return 'held';
+   if(done)return settle('invalid');done=true;
+   if(cancel||!current())return settle('stale');
+   if(conflictingStamp||commands.some(({bounds})=>viewports.some((v,i)=>{const q=project(bounds,v,1);return !valid(q)||footprints[i].some(p=>overlaps(q,p));})))return settle('held');
    // Failure during real PDF mutation must invalidate the entire candidate,
    // never return a partially appended owner as successful.
-   try{for(const {apply} of commands)apply();return current()?'committed':'invalid';}catch{return 'invalid';}
+   try{for(const {apply} of commands)apply();return settle(current()?'committed':'invalid');}catch{return settle('invalid');}
   }
  };
+ record.methods={add:tx.add,checkpoint:tx.checkpoint,rewind:tx.rewind,finish:tx.finish};protectedPdfTransactions.set(tx,record);return tx;
 }
 export async function attemptProtectedOwnerPdf({transaction,arrays,paint,catchFailure=true}={}){
  const checkpoint=transaction.checkpoint(),lengths=arrays.map(a=>a.length);

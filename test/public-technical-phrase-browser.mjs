@@ -38,6 +38,8 @@ import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mj
 import {exactPreviewPdfPixels,previewRasterChanges,protectedUrlExterior} from './public-technical-preview-geometry.mjs';
 import {dualBomCellScopes,dualBomCompact,dualBomProtectedBand} from '../src/public-dual-bom-descriptor.mjs';
 import {dualBomPixelProof} from './public-dual-bom-visual.mjs';
+import {buildRetainedIndependentPreview} from './native-retained-independent-preview.mjs';
+import {createRequire} from 'node:module';
 import {telCompositeScopes,telCompositeProtectedNeighbor,telCompositeEdition} from '../src/public-tel-composite.mjs';
 import {compactSeamWitness} from './public-technical-save-protection.mjs';
 import {mitBandPixelProof,verifyMitStyleTrace,installMitStyleTrace,freshMitPreviewTrace} from './mit-precondition-host-proof.mjs';
@@ -59,8 +61,16 @@ const reconstructedRoles=isReconstructed?exactFoam10ReconstructedRoles(reconstru
 const htmlPath=path.resolve('dist/維修手冊_離線翻譯.html'),html=await readFile(htmlPath),manifest=await readFile('dist/SHA256SUMS','utf8'),assetSha=manifest.split('\n').find(x=>x.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0];
 need(assetSha===H(html),'actual package digest');
 const sop=isSop?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
-const server=createServer((q,r)=>{
+const retainedBundle=isFo17?await buildRetainedIndependentPreview():null;
+const retainedPdfRoot=isFo17?path.dirname(path.dirname(path.dirname(createRequire(import.meta.url).resolve('pdfjs-dist/legacy/build/pdf.mjs')))):null;
+const retainedAsset=p=>/^\/(?:legacy\/build\/pdf(?:\.worker)?\.mjs|standard_fonts\/[A-Za-z0-9_.-]+|wasm\/[A-Za-z0-9_.-]+)$/u.test(p);
+const server=createServer(async(q,r)=>{
  if(q.method!=='GET')return r.writeHead(405).end();
+ if(isFo17&&q.url==='/retained-independent/')return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><html><body></body></html>');
+ if(isFo17&&q.url==='/independent.mjs')return r.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'}).end(retainedBundle);
+ if(isFo17&&retainedAsset(q.url)){try{const file=await realpath(path.join(retainedPdfRoot,q.url));if(!file.startsWith(retainedPdfRoot+path.sep))return r.writeHead(403).end();
+  return r.writeHead(200,{'Content-Type':q.url.endsWith('.mjs')?'text/javascript':q.url.endsWith('.wasm')?'application/wasm':'application/octet-stream','Cache-Control':'no-store'}).end(await readFile(file));
+ }catch{return r.writeHead(404).end();}}
  if(isFo13&&q.url==='/fo13-independent-proof/')return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><html><body></body></html>');
  if(q.url==='/')return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(html);
  if(q.url==='/sop-browser/'&&sop)return r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><html><body></body></html>');
@@ -73,7 +83,7 @@ let mitPreviewStyle=null,mitSavedStyle=null,mitSavedBandProofs=[];
 let browser,firstReadingFailure=null,firstVisualFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
- await c.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&(['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname)||isFo13&&url.pathname==='/fo13-independent-proof/'))return r.continue();outward++;return r.abort();});
+ await c.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(isFo17&&q.method()==='GET'&&url.origin===base&&!url.search&&(url.pathname==='/retained-independent/'&&q.isNavigationRequest()||url.pathname==='/independent.mjs'||retainedAsset(url.pathname)))return r.continue();if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&(['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname)||isFo13&&url.pathname==='/fo13-independent-proof/'))return r.continue();outward++;return r.abort();});
  await c.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});if(isMit)await c.addInitScript(installMitStyleTrace);return c;
 }
 async function disableLookup(view){
@@ -409,14 +419,36 @@ async function verifyRasterHeadingOutput(output){
  }finally{await task.destroy();}
  need(rasterHeadingPreviewRows===2&&rasterHeadingSavedRows===2,'two original heading positions required');
 }
-async function verifyBomPreview(view){
+async function verifyBomPreview(view,hostContext){
  const geo=await bomRegions();
  if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
  await view.waitForFunction(()=>{const ds=document.getElementById('pdf-compare-stage')?.dataset;return ds?.page==='1'&&ds.ready==='true'&&ds.imagesReady==='true'&&ds.updating!=='true';},null,{timeout:60000});
  const width=Math.ceil(geo.view.width),height=Math.ceil(geo.view.height);
  const project=q=>exactPreviewPdfPixels(q,geo.view,width,height);
  const proof=await view.evaluate(dualBomPixelProof,{width,height,band:project(geo.band),masks:geo.masks.map(project)});
- requireBomPixels(proof,isFo17?'actual-fo17-preview-original-position':'actual-bom-preview-original-position');
+ if(isFo17){
+  // The previous band covers part of a newly verified native owner. Never
+  // excuse a pixel by count/rectangle: independently render the exact
+  // source omission and target, compare actual host bytes, then restore
+  // only independently proved prior pixels and re-run the old band oracle.
+  const frame=await view.evaluate(({width,height})=>{
+   const a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after'),ds=document.getElementById('pdf-compare-stage')?.dataset;
+   if(!a||!b||a.width!==width||b.width!==width||a.height!==height||b.height!==height||ds?.page!=='1'||ds.ready!=='true'||ds.imagesReady!=='true'||ds.updating==='true')return null;
+   const encode=c=>{const data=c.getContext('2d').getImageData(0,0,width,height).data;let s='';for(let i=0;i<data.length;i+=16384)s+=String.fromCharCode(...data.subarray(i,i+16384));return btoa(s);};
+   return {width,height,beforeData:encode(a),afterData:encode(b)};
+  },{width,height});
+  if(!frame||!proof)throw Error('Fo17 exact current preview frame absent');
+  let isolated,exact;try{
+   isolated=await hostContext.newPage();await isolated.goto(base+'/retained-independent/');
+   exact=await isolated.evaluate(async args=>(await import('/independent.mjs')).verify(args),{data:input.toString('base64'),sourceSha:row.sha256,real:true,...frame});
+  }finally{await isolated?.close().catch(()=>{});}
+  const {source,target,...receipt}=exact??{};
+  if(receipt.stage!=='proved-packaged-preview'||receipt.ordinal!==24||typeof source!=='string'||typeof target!=='string'||H(source)!=='4c80265cde9f094f314ae63d6e4055a2dc495e1ad805c3cb6fc02afeead371fe'||H(target)!=='d04bf82a4ebd79540b8daed0796ce6c4fa60a803666f4029a6cec9916060fa7a'||
+    receipt.historicalOwned!==proof.protectedChanged||receipt.restoredBandProof?.protectedPixels!==proof.protectedPixels||JSON.stringify(receipt.restoredBandProof?.rows)!==JSON.stringify(proof.rows)||receipt.proof?.exteriorChanged!==0||receipt.proof?.protectedChanged!==0){
+   firstVisualFailure={case:'actual-fo17-independent-retained-band',page:1,expected:{sourceOwner:24,protectedChanged:0,exteriorChanged:0},actual:{stage:receipt.stage??'held',historicalOwned:receipt.historicalOwned??null,band:receipt.restoredBandProof??null,originalBand:proof}};throw Error('actual Fo17 independent retained source/target proof');
+  }
+  requireBomPixels(receipt.restoredBandProof,'actual-fo17-preview-original-position');
+ }else requireBomPixels(proof,'actual-bom-preview-original-position');
  previewRowsChanged+=2;protectedPreviewRows+=isFo17?7:4;
 }
 async function verifyFo13IndependentCleanPreview(view,hostContext,width,height,scopes,rasters,genericReceipt){
@@ -890,7 +922,7 @@ try{
   const reconstructedRows=await verifyReconstructed(view);reconstructedReadings=reconstructedRows;if(isReconstructed){stage='actual-source-only-reading-download';await verifyReconstructedDownload(p,view);}
   if(isAtomic){stage='atomic-primary-original-position-preview';await verifyAtomicPreview(view);}
   else if(isMit){stage='MIT-paired-precondition-original-position-preview';await verifyMitPreview(view);}
-  else if(isBom){stage='exact-bom-original-position-preview';await verifyBomPreview(view);}
+  else if(isBom){stage='exact-bom-original-position-preview';await verifyBomPreview(view,c);}
   else if(isUrl){stage='actual-url-original-position-preview';await verifyUrlPreview(view);}
   else if(!isReconstructed){stage='actual-original-position-preview';await verifyPreview(view,c);}
   if(isRasterHeading){stage='actual-raster-heading-original-position-preview';await verifyRasterHeadingPreview(view);}

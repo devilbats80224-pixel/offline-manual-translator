@@ -86,16 +86,31 @@ function completeNativeOwners(doc,page,ordinals){
  const ownership=nativeItemOwnershipForDocument(doc,page),rows=ordinals.map(n=>ownership?.rows[n]);
  return rows.every(r=>r?.role==='native-extraction-source-items-only')&&rows.flatMap(r=>r.indices).every((n,i,a)=>i===0||n>a[i-1]);
 }
+
+// The extractor also stops after caption-like heading words. A long body
+// ending in the same sentinel may still be an open paragraph. Do not relax
+// the physical extractor or the ordinary six-line case: require two complete
+// source-owned rows and full-width original body lines, not a heading or label.
+const shortParagraphBoundary=(a,b)=>{
+ if(!b||a.members.length<3||a.members.length>5||a.text.length<160||
+    (a.text.match(/[A-Za-z]+/gu)??[]).length<25||
+    !/\b(?:technique|procedure|instructions)$/iu.test(a.text.trim())||
+    b.members.length<2||b.members.length>5||!closedProse(b.text))return false;
+ const tail=a.members.at(-1)[0];if(!/^[a-z][a-zA-Z]/u.test(tail)||tail.length<30||(tail.match(/[A-Za-z]+/gu)??[]).length<5)return false;
+ const lines=[...a.members,...b.members],width=Math.max(...lines.map(m=>m[3]));
+ return width>=120&&lines.slice(0,-1).every(m=>m[3]>=width*.85);
+};
 function continuedParagraphs(doc,index,s){
  const groups=[];
  for(let i=0;i<s.rows.length;i++){
   const a=s.rows[i],first=a.members[0],prior=s.rows[i-1];
-  if(i===0&&index>0||a.members.length<6||a.text.length<400||!paragraphStart(a.text)||
+  const short=shortParagraphBoundary(a,s.rows[i+1]);
+  if(i===0&&index>0||!short&&(a.members.length<6||a.text.length<400)||!paragraphStart(a.text)||
      prior&&adjacent(prior.members.at(-1),first)&&!closedProse(prior.text))continue;
   const ordinals=[i];let end=i,total=a.text.length;
   while(!closedProse(s.rows[end].text)&&end+1<s.rows.length&&ordinals.length<4){
    const left=s.rows[end],right=s.rows[end+1],last=left.members.at(-1),next=right.members[0];
-   if(left.members.length<6||!paragraphContinuation(right.text)||!adjacent(last,next)||!aligned(first,next)||
+   if(left.members.length<6&&!(short&&end===i)||!paragraphContinuation(right.text)||!adjacent(last,next)||!aligned(first,next)||
       !sameParagraphFont([a,left,right])||total+1+right.text.length>2400)break;
    total+=1+right.text.length;ordinals.push(++end);
   }
@@ -555,11 +570,19 @@ export function reviewedShortStepTarget(group,doc,{profile,scope}={}){
   return prior&&nativeSemanticGroupCurrent(group,doc)&&prior.current()?prior:null;
  }catch{return null;}
 }
-export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext}={}){
+// Closed diagnostic vocabulary. This is an observation of the live renderer
+// and whole-source QA, never an inference or authority to accept a target.
+const paragraphFailureIssues=new Set(['draft-empty','draft-source-echo','draft-no-target-script','protected-anchor-unmatched','english-clause-left','changed-trademark','printed-numeric-order-screen','number-mismatch','number-unit-binding','printed-measurement-changed','missing-condition','missing-prohibition','printed-model-prose-echo','data-intent-unverified','whole-source-instruction-unverified','whole-source-group-unproved','marian-input-token-limit','marian-output-token-limit','source-context-conflict','inconsistent-procedure-source','mirawipe-material-role','native-continued-paragraph-reading-only']);
+export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext,observeFailure}={}){
  const singleton=group?.role==='native-reviewed-singleton',completeReview=group?.role==='native-reviewed-complete-reading',short=group?.role==='native-reviewed-short-step';
  if(!short&&!singleton&&!completeReview&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
  const parts=short||singleton?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
- if(!parts||!live())return null;
+ const fail=(stage,issue='other')=>{
+  if(typeof observeFailure==='function'&&live())try{observeFailure(Object.freeze({stage,issue:paragraphFailureIssues.has(issue)?issue:'other'}));}catch{}
+  return null;
+ };
+ if(!live())return null;
+ if(!parts)return fail('source-plan');
  const receipt=singleton?receipts.get(group.token):null;
  const prior=completeReview?reviewedNativeCompleteGroupTarget(group,doc):singleton?await reviewedNativeSingletonReading({proof:receipt?.proof,doc,page:group.members[0].page,ordinal:group.members[0].ordinal,unit:receipt?.unit,profile:reviewedProfile,scope:reviewedScope,terms:reviewedTerms,context:reviewedContext,current:live,blocked:()=>false}):short?(compatibleReviewedParagraphTerms(reviewedTerms,reviewedProfile,group.source)?reviewedShortStepTarget(group,doc,{profile:reviewedProfile,scope:reviewedScope}):null):await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
  if(!live())return null;
@@ -575,14 +598,21 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
  for(const part of parts){
   if(!live())return null;
   const draft=await translate(part);
-  if(!live()||!draft||typeof draft.text!=='string')return null;
+  if(!live())return null;
+  if(!draft||typeof draft.text!=='string')return fail('local-renderer');
   drafts.push(draft.issue?{...draft,untranslated:true}:draft);
  }
  let merged=composeSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live});
  if(merged.untranslated&&!drafts.some(d=>d.untranslated===true&&(d.issue==="marian-input-token-limit"||d.issue==="marian-output-token-limit")))merged=await repairSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live,translate:async part=>{
    const draft=await translate(part);return draft?.issue?{...draft,untranslated:true}:draft;
  }});
- if(merged.untranslated||!accept(merged.text)||!live()||!screenNativeSemanticGroup(group,doc,merged,{maintenance,current:live}))return null;
+ if(!live())return null;
+ if(merged.untranslated){
+  const first=drafts.find(d=>d.untranslated);
+  return first?fail('local-renderer',first.issue):fail('whole-source-qa',merged.issue);
+ }
+ if(!accept(merged.text)||!live()||!screenNativeSemanticGroup(group,doc,merged,{maintenance,current:live}))return fail('whole-source-qa');
+
  const reading=Object.freeze({group,text:merged.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false});
  wholeParagraphReadings.set(reading,{doc,group,text:merged.text,current,valid:true});
  return continuedParagraphReadingCurrent(reading,doc)?reading:null;

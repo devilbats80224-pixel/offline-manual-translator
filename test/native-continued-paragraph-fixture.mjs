@@ -8,7 +8,7 @@ import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from '..
 import {nativeParagraphMemberEstablished,parseGlossary,splitLong,renderText} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
-import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts} from '../src/source-semantic-group.mjs';
+import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts,translateNativeContinuedParagraph} from '../src/source-semantic-group.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),edition='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042';
 const expected=[
  [1,[5,6,7],'69c6aa067aa658dbf768218f0954ea913ae44fc08e9dc6cd853634789c2d8fdf'],
@@ -27,6 +27,33 @@ const held=[
  [6,6,'d711f6c7f186bd24e2790b8900a4669bd872d8ca776ca17586fcc50a4d9b5c68'],[10,3,'15da50f3148081b0e4b132c221b59ddd7468726089c737aaec661df4f70942b5'],
  [10,4,'ed2992327fc08b789a50f0bcb26c7147306974c1d280a90fa5d5cc300c6b594c'],[11,2,'e9dc1fd5fdc5fd7af1378b9ec7ace3c402cc59b8e306af918ade71615518de8d']
 ];
+// Separate actual source: an ordinary multi-line body is split early by
+// the extractor's conservative heading-word boundary. Physical owners stay intact.
+export async function verifyShortNativeContinuationFixture(root){
+ const path=join(await realpath(root),'fixtures','foamtec-13.pdf'),bytes=await readFile(path);
+ const digest='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899';
+ assert.equal(H(bytes),digest);
+ const task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ try{
+  const pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent();
+  const {section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS});
+  const sections=[section],doc={fileDigest:digest,sections,renderComparison:true};doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,digest);
+  const ordinals=[17,18],members=ordinals.map(i=>section.units[i]);
+  const memberHashes=['490741a4c543103887b1ef38a99b8dcb2d8a2485c42f7d8b39c6dd64fd2b3437','d417fe9ee1748637a07dfad5105ba31597d23bc9fc54f72be1d236c582b45fd6'];
+  assert.deepEqual(members.map(m=>H(m.text)),memberHashes);assert.deepEqual(members.map(m=>m.boxes.length),[4,2]);
+  assert.deepEqual(ordinals.map(i=>nativeItemOwnershipForDocument(doc,1).rows[i].sourceSHA),memberHashes);
+  const group=nativeSemanticGroupsForPage(doc,0).find(g=>g.role==='native-continued-paragraph'&&JSON.stringify(g.members.map(m=>m.ordinal))===JSON.stringify(ordinals));
+  assert.ok(group,'actual bounded short body must have one logical source reading');
+  assert.equal(H(group.source),'1223098a3bbf2d9b5d71e3ac8b5532860bdffa181454ca04682a4be43f680ae1');
+  assert.equal(group.sourceProvenance,'native-item-bound');assert.equal(nativeSemanticGroupCurrent(group,doc),true);
+  const parts=completeParagraphParts(group.source);assert.ok(parts&&parts.join('')===group.source);assert.ok(members.every(m=>m.tr===null));
+  const typed=[];let controlledCalls=0;
+  assert.equal(await translateNativeContinuedParagraph(group,doc,{current:()=>true,translate:part=>renderText(part,parseGlossary(defaultTerms('fab')),()=>{controlledCalls++;return null},{nativePageLines:section.units.map(u=>u.text),maintenanceContext:maintenanceContext(section.units.map(u=>u.text))}),observeFailure:value=>typed.push(value)}),null);
+  assert.ok(controlledCalls>=1);assert.equal(typed.length,1);assert.equal(typed[0].stage,'local-renderer');assert.ok(typeof typed[0].issue==='string');assert.ok(members.every(m=>m.tr===null));
+  const first=members[0].boxes[0],old=first.x;first.x+=.01;assert.equal(nativeSemanticGroupCurrent(group,doc),false);first.x=old;
+  return {groups:1,members:2,controlledNoResponseObservation:typed[0],sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
+ }finally{await task.destroy();}
+}
 export async function verifyNativeContinuedParagraphFixture(root){
  root=await realpath(root);
  const path=join(root,'fixtures','asml-cornell-stepper-training.pdf'),manifest=await readFile(join(root,'manifest.json'));
@@ -42,6 +69,11 @@ export async function verifyNativeContinuedParagraphFixture(root){
   for(const [page,indices,sha] of expected){
    const section=sections[page-1],group=indices.length===1?nativeSemanticGroupsForPage(doc,page-1).find(g=>g.role==='native-multiline-unit'&&g.members[0]?.ordinal===indices[0]&&g.members.length===1):nativeSemanticGroupsForPage(doc,page-1).find(g=>g.role==='native-continued-paragraph'&&JSON.stringify(g.members.map(m=>m.ordinal))===JSON.stringify(indices));
    assert.ok(group,'all expected closed source paragraphs are bound');assert.equal(group.sourceProvenance,'native-item-bound');assert.equal(H(group.source),sha);assert.equal(nativeSemanticGroupCurrent(group,doc),true);
+   if(groups===0){
+    const seen=[];let controlledCalls=0;
+    const reading=await translateNativeContinuedParagraph(group,doc,{current:()=>true,translate:part=>renderText(part,parseGlossary(defaultTerms('litho')),()=>{controlledCalls++;return null},{nativePageLines:section.units.map(u=>u.text),maintenanceContext:maintenanceContext(section.units.map(u=>u.text))}),observeFailure:value=>seen.push(value)});
+    assert.equal(reading,null);assert.ok(controlledCalls>=1);assert.equal(seen.length,1);assert.equal(seen[0].stage,'local-renderer');
+   }
    const parts=completeParagraphParts(group.source);assert.ok(parts&&parts.length>=2&&parts.every(p=>p.length<=550));assert.equal(parts.join(''),group.source);requests+=parts.length;groups++;
    if(indices.length>1){
     const terms=parseGlossary(defaultTerms('litho')),lines=section.units.map(u=>u.text),context={nativePageLines:lines,nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),nativeAdjacentPageLines:{prev:sections[page-2]?{page:page-1,lines:sections[page-2].units.map(u=>u.text)}:null,next:sections[page]?{page:page+1,lines:sections[page].units.map(u=>u.text)}:null},documentDigest:edition,sourcePage:page,maintenanceContext:maintenanceContext(lines)};
@@ -72,6 +104,7 @@ export async function verifyNativeContinuedParagraphFixture(root){
   },{nativePageLines:partialLines,nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),documentDigest:edition,sourcePage:1,maintenanceContext:maintenanceContext(partialLines)});
   const compactCalls=partialTrace.filter(c=>c.reason==='compact-retry');assert.equal(compactCalls.length,1);assert.deepEqual(compactCalls[0].letter,['A','B']);
   assert.equal(partial.untranslated,true);assert.equal(ownPartial.tr,null);
-  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,strictPartialPaddingTransportReproof:1,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
+  const shortBody=await verifyShortNativeContinuationFixture(root);assert.equal(shortBody.members,2);
+  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,shortBody,strictPartialPaddingTransportReproof:1,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
  }finally{await task.destroy();}
 }

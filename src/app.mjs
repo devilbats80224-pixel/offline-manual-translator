@@ -1337,7 +1337,7 @@ function nativeParagraphObservation(j,body){
   const doc=j?.doc,attempts=nativeParagraphAttempts.get(body);
   if(!doc||!attempts?.length||!j.sections.includes(body))return [];
   return attempts.map(attempt=>{
-   const {group,reading,current}=attempt,members=group.members.map(m=>({page:m.page,ordinal:m.ordinal+1}));
+   const {group,reading,current,failure}=attempt,members=group.members.map(m=>({page:m.page,ordinal:m.ordinal+1}));
    const bound=()=>j.doc===doc&&j.sections.includes(body)&&nativeSemanticGroupCurrent(group,doc)&&group.members.every(m=>{
     const u=doc.sections[m.page-1]?.units[m.ordinal];return u&&body.lines[m.ordinal]===u.text&&body.result[m.ordinal]===u.text&&body.unresolved?.[m.ordinal]===true;
    });
@@ -1349,7 +1349,7 @@ function nativeParagraphObservation(j,body){
    if(unboundNativeParagraphAttempts.has(attempt))return {members,status:'whole-reading-unbound',source:null,target:null};
    if(!live)revokedNativeParagraphAttempts.add(attempt);
    if(revokedNativeParagraphAttempts.has(attempt))return {members,status:'whole-reading-stale',source:group.source,target:null};
-   return {members,status:reading?'whole-reading-screened':'whole-reading-held',source:group.source,target:reading?reading.text:null};
+   return {members,status:reading?'whole-reading-screened':'whole-reading-held',source:group.source,target:reading?reading.text:null,...(!reading&&failure?{failure}: {})};
   });
  }catch{return [];}
 }
@@ -1566,6 +1566,7 @@ function appendNativeParagraphObservation(el,j,s){
   for(const group of j?nativeParagraphObservation(j,s):[]){
    const node=document.createElement('aside');node.hidden=true;node.dataset.nativeParagraphObservation=group.status;
    node.dataset.members=JSON.stringify(group.members);
+   if(group.failure)node.dataset.nativeParagraphFailure=JSON.stringify(group.failure);
    if(group.source!==null){const src=document.createElement('pre');src.dataset.nativeParagraphSource='true';src.textContent=group.source;node.append(src);}
    if(group.target!==null){const target=document.createElement('pre');target.dataset.nativeParagraphTarget='true';target.textContent=group.target;node.append(target);}
    el.append(node);
@@ -3341,17 +3342,18 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            const relevantMemory=await captureAutomaticMemberMemory(paragraphMemory,j.automaticScope,members.map(unit=>unit.text));
            if(!relevantMemory||!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
            const paragraphReadCurrent=()=>paragraphSourceCurrent()&&relevantMemory(automaticMemory);
+           let failure=null;
            const reading=await translateNativeContinuedParagraph(group,coverageDoc,{current:paragraphCurrent,maintenance,reviewedTerms:terms,reviewedProfile:paragraphProfile,reviewedScope:paragraphScope,reviewedContext:renderContext,
             translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,members[0],reason)),renderContext),
-            accept:text=>acceptsApprovedEtchText(group.source,text)&&acceptsApprovedBrandText(group.source,text)});
+            accept:text=>acceptsApprovedEtchText(group.source,text)&&acceptsApprovedBrandText(group.source,text),observeFailure:value=>{failure=value;}});
            if(!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
-           return {reading,paragraphCurrent,paragraphReadCurrent};
+           return {reading,paragraphCurrent,paragraphReadCurrent,failure};
           })();
           paragraphPromises.set(group,pending);
           pending.catch(()=>{if(paragraphPromises.get(group)===pending)paragraphPromises.delete(group);});
          }
          const outcome=await pending;if(outcome===undefined||['native-reviewed-short-step','native-reviewed-singleton','native-reviewed-complete-reading'].includes(group.role)&&!outcome.reading)return undefined;
-         return {u,a:{text:u.text,caution:true,review:true,untranslated:true,issue:'native-continued-paragraph-reading-only',sourceOnlyCandidate:true,nativeContinuedParagraph:true},remembered:null,builtinText:null,autoHit:null,nativeParagraph:outcome.reading,nativeParagraphGroup:group,paragraphCurrent:outcome.paragraphCurrent,paragraphReadCurrent:outcome.paragraphReadCurrent};
+         return {u,a:{text:u.text,caution:true,review:true,untranslated:true,issue:'native-continued-paragraph-reading-only',sourceOnlyCandidate:true,nativeContinuedParagraph:true},remembered:null,builtinText:null,autoHit:null,nativeParagraph:outcome.reading,nativeParagraphGroup:group,paragraphFailure:outcome.failure,paragraphCurrent:outcome.paragraphCurrent,paragraphReadCurrent:outcome.paragraphReadCurrent};
         }
         async function resolveDraft(u,lane){
           const conflict=sourceConflictFor(u.text,catalog,terms);
@@ -3804,7 +3806,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          if(readings.length)nativeParagraphReadings.set(entry,Object.freeze(readings));
          const attempts=[...new Set(paragraphDrafts.map(d=>d.nativeParagraphGroup))].map(group=>{
           const d=paragraphDrafts.find(x=>x.nativeParagraphGroup===group);
-          return Object.freeze({group,reading:d.nativeParagraph,current:d.paragraphReadCurrent});
+          return Object.freeze({group,reading:d.nativeParagraph,current:d.paragraphReadCurrent,failure:d.paragraphFailure});
          });
          nativeParagraphAttempts.set(entry,Object.freeze(attempts));
         }

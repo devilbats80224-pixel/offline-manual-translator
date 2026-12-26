@@ -15,6 +15,7 @@ import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent
 import {prepareReviewedSingletonNativeCarrier,reviewedSingletonNativeCarrierCurrent,readReviewedSingletonNativeCarrier,beginReviewedSingletonHostDispatch,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic} from '../src/native-reviewed-singleton-carrier.mjs';
 import {prepareReviewedSingletonWorkerSource} from '../src/native-reviewed-singleton-worker-source.mjs';
 import {reviewedSingletonWorkerDiagnosticStage} from '../src/pdf-native-worker-boundary.mjs';
+import {proveGenericUiNativeTranscript,genericUiPopplerPixels,missingGenericUiModes} from './native-reviewed-generic-ui-proof.mjs';
 import {verifyReviewedSingletonSource} from './reviewed-native-singleton-source-fixture.mjs';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 const H=x=>createHash('sha256').update(x).digest('hex');
@@ -45,7 +46,7 @@ function registerActualCollection({doc,body,job,readings,collection}){
   route.registerNativeParagraphPhysicalReadings(job,body);assert.ok(route.nativeParagraphPhysicalReadingsFor(job,body)?.length===readings.length);
  }finally{if(previousPrepare===undefined)delete doc.prepareNativeParagraphReadingSource;else doc.prepareNativeParagraphReadingSource=previousPrepare;if(previousRegister===undefined)delete doc.registerNativeSingletonReadings;else doc.registerNativeSingletonReadings=previousRegister;}
 }
-const counts={sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},uiWorkerFailures:[],uiReopenFailures:[],jointWorkerPhaseTraces:[],modes:{ordinary:0,sop:0}};
+const counts={sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,uiSingleGeneric:0,uiJointGeneric:0,uiGenericModes:{ordinary:0,sop:0},splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},uiWorkerFailures:[],uiReopenFailures:[],jointWorkerPhaseTraces:[],modes:{ordinary:0,sop:0}};
 function raster(bytes,dpi,page){
  const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:32*1024*1024,timeout:20000});
  if(r.status!==0||!Buffer.isBuffer(r.stdout))return null;
@@ -88,7 +89,7 @@ function popplerSavedScope(candidate,output,view,binding,dpi){
  }
  return true;
 }
-async function checkActualUi({source,edition,wire,input,view,pages,joint=false}){
+async function checkActualUi({source,edition,wire,input,view,pages,lane,joint=false}){
  const key=joint?'Joint':'Single';counts['ui'+key+'Attempted']++;
  try{
   const actual=await splitProbe.runUi({source,sourceSha:edition,wire,pages});
@@ -97,15 +98,29 @@ async function checkActualUi({source,edition,wire,input,view,pages,joint=false})
   const {binding,output,bytes,clean}=actual;
   assert.equal(binding.sourceSha,edition);assert.equal(binding.finalSha,H(bytes));assert.equal(binding.cleanSha,H(clean));assert.equal(binding.cleanSha,(joint?input:input.plan).omitted.binding.sha);
   assert.deepEqual(joint?binding.targetSHAs:[binding.targetSHA],wire.nativeSingleton.rows.map(r=>r.targetSHA));assert.deepEqual(binding.proofs.map(p=>[p.mode,p.scale]),wantedScales.map(scale=>['outline',scale]));
+  let genericChecks=[];
+  if(actual.genericReceipt){
+   genericChecks=await proveGenericUiNativeTranscript({source,edition,candidate:bytes,workerClean:clean,output,binding,report:actual.genericReceipt,bodies:actual.genericBodies,open:browserSourceOpen,OPS,pages});
+   assert.equal(genericChecks.length,actual.genericReceipt.pages.length);
+  }else{
   const candidateTask=open(bytes.slice()),outputTask=open(output.slice());
   try{
    const a=await candidateTask.promise,b=await outputTask.promise;assert.equal(a.numPages,pages);assert.equal(b.numPages,pages);
    const pa=await a.getPage(wire.pageNumber),pb=await b.getPage(wire.pageNumber),native=p=>p.getTextContent().then(x=>x.items.filter(i=>typeof i.str==='string'&&i.str.length).map(i=>[i.str,i.dir,i.transform,i.width,i.height]));
    assert.equal(pa.rotate,0);assert.equal(pb.rotate,0);assert.deepEqual(pa.view,pb.view);assert.deepEqual(await native(pa),await native(pb));
   }finally{await candidateTask.destroy();await outputTask.destroy();}
+  }
   counts['ui'+key+'Verified']++;
   const ok=[144,216].every(dpi=>popplerProof(source,joint?{plan:input}:input,{bytes,binding},view,dpi)&&popplerSavedScope(bytes,output,view,binding,dpi));
   if(!ok){counts.held['ui-'+key.toLowerCase()+'-independent-poppler']=1;return;}
+  if(genericChecks.length){
+   for(const q of genericChecks)for(const dpi of [144,216]){
+    const names=['original','originalHidden','originalClean','baseline','hidden','expected','output'],read=Object.fromEntries(names.map(name=>[name,raster(q[name],dpi,q.page)]));
+    if(!genericUiPopplerPixels({...read,view:q.view,selected:q.selected,protectedScopes:q.protectedScopes,dpi})){counts.held['ui-'+key.toLowerCase()+'-generic-independent-poppler']=1;return;}
+   }
+   counts['ui'+key+'Generic']++;
+   assert.ok(lane==='ordinary'||lane==='sop');counts.uiGenericModes[lane]++;
+  }
   counts['ui'+key+'Poppler']++;
  }catch{counts.held['ui-'+key.toLowerCase()+'-proof-held']=1;}
 }
@@ -189,7 +204,7 @@ try{
       const other=source.slice(),reconstructed=await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wire,open:browserSourceOpen,OPS});
       assert.ok(reconstructed);assert.deepEqual(prepareReviewedSingletonCarrierWire(reconstructed,other,1),wire);counts.workerSource++;
       const wrong=structuredClone(wire);wrong.nativeSingleton.rows[0].targetSHA='0'.repeat(64);assert.equal(await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wrong,open,OPS}),null);
-      if(!sourceOnly){await checkSplit({source,edition,wire,input,view:sections[page-1].view.viewBox});await checkActualUi({source,edition,wire,input,view:sections[page-1].view.viewBox,pages:pdf.numPages});}
+      if(!sourceOnly){await checkSplit({source,edition,wire,input,view:sections[page-1].view.viewBox});await checkActualUi({source,edition,wire,input,view:sections[page-1].view.viewBox,pages:pdf.numPages,lane});}
      }
      if(sourceOnly)return;
      counts.attempted++;let stage='initial',fontHealthy=true,fitPassed=false;
@@ -230,7 +245,7 @@ try{
      const other=source.slice();let workerStage='initial';const reconstructed=await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wire,open:browserSourceOpen,OPS,onStage:s=>{workerStage=s;}});
      if(!reconstructed)counts.held['joint-worker-'+workerStage]=1;assert.ok(reconstructed);assert.deepEqual(prepareReviewedSingletonCarrierWire(reconstructed,other,2),wire);counts.jointWorkerSource++;
      const wrong=structuredClone(wire);wrong.nativeSingleton.rows[0].rawSHA='0'.repeat(64);assert.equal(await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wrong,open,OPS}),null);
-     if(!sourceOnly){await checkSplit({source,edition,wire,input:joint,view:sections[page-1].view.viewBox,joint:true});await checkActualUi({source,edition,wire,input:joint,view:sections[page-1].view.viewBox,pages:pdf.numPages,joint:true});}
+     if(!sourceOnly){await checkSplit({source,edition,wire,input:joint,view:sections[page-1].view.viewBox,joint:true});await checkActualUi({source,edition,wire,input:joint,view:sections[page-1].view.viewBox,pages:pdf.numPages,lane,joint:true});}
      if(sourceOnly)return;
      // Hosted joint proof is separate: never substitute two individually
      // passing whole-page derivative objects for one same-original output.
@@ -250,6 +265,7 @@ try{
   }finally{await task.destroy();}
  }
  const lanes=mode==='both'?2:1;assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
+ if(!sourceOnly)for(const lane of missingGenericUiModes(mode,counts.uiGenericModes))counts.held['ui-generic-positive-missing-'+lane]=1;
  console.log(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,physicalCandidateOnly:true,hostSaveAcceptance:'held'}));
  // No held or source-only outcome can satisfy the actual carrier gate.
  if(!sourceOnly){
@@ -262,6 +278,7 @@ try{
   assert.equal(counts.uiSingleAttempted,lanes);assert.equal(counts.uiJointAttempted,lanes);
   assert.equal(counts.uiSingleVerified,lanes);assert.equal(counts.uiJointVerified,lanes);
   assert.equal(counts.uiSinglePoppler,lanes);assert.equal(counts.uiJointPoppler,lanes);
+  assert.deepEqual(missingGenericUiModes(mode,counts.uiGenericModes),[],'actual TEL-OXS/Foamtec-15 packaged generic Preview/Save/Poppler cohort held; legacy carrier cannot substitute');
  }
 }catch{
  console.error(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,result:'held',physicalCandidateOnly:true,hostSaveAcceptance:'held'}));process.exitCode=1;

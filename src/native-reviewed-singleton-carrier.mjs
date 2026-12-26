@@ -314,6 +314,33 @@ export async function proveReviewedMultiPageCarrier({inputs,source,clean,visible
 
 const multiHostProofs=new WeakMap();
 export function reviewedMultiPageHostCurrent(result){const r=multiHostProofs.get(result);try{return !!r&&(r.valid=r.valid&&r.live());}catch{if(r)r.valid=false;return false;}}
+// Read only the exact original worker page layers from the existing
+// private host proof. This is composition material, not a new host grant.
+export function readReviewedWorkerJoinParts(host,source){
+ try{
+  const multi=reviewedMultiPageHostCurrent(host),records=multi?host.hosts:reviewedSingletonHostCurrent(host)?[host]:null;
+  if(!records?.length||records.length>4)return null;
+  const states=records.map(h=>hostProofs.get(h));if(states.some(r=>!r||r.source!==source||!r.clean||!r.visible))return null;
+  let valid=true;const current=()=>{try{return valid=valid&&(multi?reviewedMultiPageHostCurrent(host):reviewedSingletonHostCurrent(host))&&records.every((h,i)=>reviewedSingletonHostCurrent(h)&&hostProofs.get(h)===states[i]&&states[i].source===source);}catch{return valid=false;}};
+  if(!current())return null;
+  const pages=Object.freeze(records.map(h=>h.binding.pageNumber)),sourceSHA=records[0].binding.sourceSha;if(records.some(h=>h.binding.sourceSha!==sourceSHA))return null;
+  return Object.freeze({sourceSHA,pages,current,readParts:()=>current()?records.map((h,i)=>({page:pages[i],clean:states[i].clean.slice(),visible:states[i].visible.slice(),final:h.read()})):null});
+ }catch{return null;}
+}
+// Same-page continuation can only use the real retained worker-clean and
+// final layers plus the selected original raw operator identity. A generic
+// stamp declaration cannot mint this worker authority.
+export function readReviewedWorkerSamePageLayers(host,source,page){
+ try{
+  if(!reviewedSingletonHostCurrent(host)||host.binding.pageNumber!==page)return null;
+  const r=hostProofs.get(host),plan=r?.input?.plan??r?.input,groups=plan?.omitted?.binding?.selectedOperatorGroups,raw=plan?.omitted?.binding?.selectedRawSHAs;
+  if(r?.source!==source||!r.clean||!r.visible||plan?.page!==page||plan?.edition!==host.binding.sourceSha||plan.omitted.binding.sha!==host.binding.cleanSha||!Array.isArray(groups)||!groups.length||!Array.isArray(raw)||raw.length!==groups.length||groups.some((g,i)=>!g.length||raw[i].length!==g.length||g.some(n=>!Number.isSafeInteger(n)||n<0)))return null;
+  const selected=groups.flat(),rawSHAs=raw.flat();if(new Set(selected).size!==selected.length||rawSHAs.some(x=>typeof x!=='string'||!/^[a-f0-9]{64}$/u.test(x)))return null;
+  let valid=true;const current=()=>{try{return valid=valid&&reviewedSingletonHostCurrent(host)&&hostProofs.get(host)===r&&r.source===source;}catch{return valid=false;}};
+  if(!current())return null;
+  return Object.freeze({page,sourceSHA:host.binding.sourceSha,cleanSHA:host.binding.cleanSha,finalSHA:host.binding.finalSha,scopes:host.binding.scopes,selectedOperators:Object.freeze(selected.slice()),selectedRawSHAs:Object.freeze(rawSHAs.slice()),readClean:()=>current()?r.clean.slice():null,readFinal:()=>current()?host.read():null,current});
+ }catch{return null;}
+}
 // Exact separately proved hosts, no caller-supplied pixels or translated
 // target. Compose once and independently compare every selected page of the
 // joined file with its own actual accepted carrier at all existing scales.

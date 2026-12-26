@@ -427,3 +427,45 @@ test('approved catalogue equivalence identity needs complete unchanged SKU and b
  assert.equal(preserved(value+'（未印規格）',core,key,source,target),false);
  assert.equal(preserved(value,core,'zx4402',source,target),false);
 });
+
+test('actual extractor short body heading-word boundary permits a complete source-only continuation, not headings or foreign rows',async()=>{
+ const lines=[
+  'The trained operator should inspect the red cover and keep the gray tray on the table',
+  'throughout the work and ensure that all items remain in their original arrangement',
+  'until the inspection is complete according to the established documented procedure',
+  'described in the current manual and applicable work instructions for this area',
+  'before returning the cover to the original storage location.'
+ ];
+ const fixture=async(mutate=()=>{})=>{
+  const v=page(1,[]).view,raw={items:lines.map((s,i)=>pdfRun(s,40,720-i*13,i===4?190:370,true))};
+  mutate(raw);const {section:p}=await extractNativePdfPageText({pg:{rotate:0},raw,view:v,p:1,OPS:{}});
+  const d=source(p);d.nativeSourceItemAt=bindNativeItemOwnershipDocument(d.sections,d.fileDigest);
+  return {p,d,groups:nativeSemanticGroupsForPage(d,0).filter(g=>g.role==='native-continued-paragraph')};
+ };
+ const {p,d,groups}=await fixture();assert.equal(groups.length,1);assert.equal(groups[0].source,lines.join(' '));assert.equal(groups[0].sourceProvenance,'native-item-bound');assert.deepEqual(p.units.map(u=>u.boxes.length),[3,2]);assert.ok(p.units.every(u=>u.tr===null));
+ assert.equal(nativeSemanticGroupCurrent(groups[0],d),true);
+ for(const [i,mutation] of [
+  raw=>raw.items[2].str='Maintenance procedure',
+  raw=>raw.items[3].fontName='Foreign',
+  raw=>raw.items[3].transform[4]+=150,
+  raw=>raw.items[3].transform[5]-=40,
+  raw=>raw.items[1].width=85,
+  raw=>raw.items[3].str='2. Maintain the lid.',
+  raw=>raw.items[4].str='before returning the cover',
+  raw=>raw.items[3].str='The new independent procedure begins here.',
+  raw=>raw.items.splice(0,2)
+ ].entries()) assert.equal((await fixture(mutation)).groups.length,0,'negative '+i);
+ delete d.nativeSourceItemAt;assert.equal(nativeSemanticGroupsForPage(d,0).some(g=>g.role==='native-continued-paragraph'),false);
+});
+
+test('held whole native paragraph exposes only live closed-vocabulary failure, never a target or approval',async()=>{
+ const {d,p,groups}=await continuedFixture(),group=groups[0];
+ const run=async(issue)=>{
+  const seen=[];let calls=0;
+  const reading=await translateNativeContinuedParagraph(group,d,{current:()=>true,translate:async part=>{calls++;return {text:part,untranslated:true,issue};},observeFailure:value=>seen.push(value)});
+  assert.equal(reading,null);assert.ok(calls>=1);assert.equal(seen.length,1);assert.equal(seen[0].stage,'local-renderer');assert.equal(seen[0].issue,issue==='foreign text should never leak'?'other':issue);assert.ok(Object.isFrozen(seen[0]));assert.ok(p.units.every(u=>u.tr===null));
+ };
+ await run('protected-anchor-unmatched');await run('marian-input-token-limit');await run('foreign text should never leak');
+ const seen=[];let live=true;
+ assert.equal(await translateNativeContinuedParagraph(group,d,{current:()=>live,translate:async()=>{live=false;return {text:'foreign',untranslated:true,issue:'draft-empty'};},observeFailure:value=>seen.push(value)}),null);assert.deepEqual(seen,[]);
+});

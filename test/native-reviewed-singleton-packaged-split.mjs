@@ -11,6 +11,7 @@ import {once} from 'node:events';
 import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+import {readGenericUiSaveReport} from './native-reviewed-generic-ui-proof.mjs';
 import {openAdvanced} from './open-advanced.mjs';
 import {reviewedSingletonWorkerDiagnosticStage,reviewedSingletonPhaseRecipeSHA} from '../src/pdf-native-worker-boundary.mjs';
 import {reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic} from '../src/native-reviewed-singleton-carrier.mjs';
@@ -50,6 +51,8 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
  import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent} from './src/native-reviewed-singleton-carrier.mjs';
  import {isNativeWorkerReceipt} from './src/pdf-native-worker-boundary.mjs';
  import {readReviewedSingletonHostPageAtScale} from './src/pdf-native-display-replacement.mjs';
+ import {verifyGenericUiVisible} from './test/native-reviewed-generic-ui-visible.mjs';
+ globalThis.__reviewedGenericVisibleCheck=x=>verifyGenericUiVisible(x,pdfjs,pipePDF);
  globalThis.__reviewedSingletonVisibleCheck=async ({original,candidate,page,scopes})=>{
   try{
    globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -157,6 +160,14 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     try{report=JSON.parse(await readFile(await reportFile.path(),'utf8'));}finally{await reportFile.delete();}
     const saveStage=report.find(r=>r.kind==='native-reviewed-singleton-boundary'&&r.page===wire.pageNumber),rows=report.filter(r=>r.kind==='native-searchable-reviewed-singleton'&&r.page===wire.pageNumber);
     if(saveStage?.stage!=='save-reopen-proved'||saveStage.placed!==wire.nativeSingleton.rows.length||rows.length!==wire.nativeSingleton.rows.length||save.length!==1)return {stage:saveStage?.stage??(sourceReadingPresent?(await sourceReading.count()===1?'save-reading-unregistered':'save-reading-revoked'):'save-reading-not-current'),reopenStage:saveStage?.stage==='save-reopen-held'?reviewedSingletonReopenDiagnosticStage(saveStage.reopenStage):null,reopenBound:saveStage?.stage==='save-reopen-held'&&saveStage?.reopenStage==='graph-bound'?reviewedSingletonReopenBoundDiagnostic(saveStage.reopenBound):null,workerStage:reviewedSingletonWorkerDiagnosticStage(saveStage?.workerStage),workerPage:Number.isSafeInteger(saveStage?.workerPage)&&saveStage.workerPage>0&&saveStage.workerPage<=pages?saveStage.workerPage:null,saveVerified:false,workerPhases};
+    stage='generic-save-receipt';const genericReceipt=readGenericUiSaveReport(report,H(output),wire.pageNumber,pages);
+    const genericBodies=genericReceipt?await view.locator('#results > section').evaluateAll((xs,selectedPages)=>{
+     const out={};for(const section of xs){const label=section.querySelector('h3')?.textContent?.match(/^PDF 第 (\d+) 頁$/u),page=Number(label?.[1]);if(!selectedPages.includes(page))continue;
+      if(Object.hasOwn(out,page))return null;
+      out[page]={source:section.querySelector(':scope > pre[data-side=source]')?.textContent?.split('\n'),target:section.querySelector(':scope > pre[data-side=translation]')?.textContent?.split('\n')};
+     }return out;
+    },genericReceipt.pages.map(p=>p.page)):null;
+    if(genericReceipt&&(!genericBodies||genericReceipt.pages.some(p=>!Array.isArray(genericBodies[p.page]?.source)||!Array.isArray(genericBodies[p.page]?.target))))return {stage:'generic-body-held',saveVerified:false,previewVerified:false,workerPhases};
     // Clear a prior progressive preview through the real disclosure and
     // close control; the following click must build a fresh current frame.
     if(await view.locator('#pdf-compare').isVisible())await (await openAdvanced(view,'pdf-compare-close',{timeout:15000})).click({timeout:15000});
@@ -170,7 +181,16 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     if(a.binding.finalSha!==b.binding.finalSha||a.binding.cleanSha!==b.binding.cleanSha||a.binding.sourceSha!==sourceSha||b.binding.sourceSha!==sourceSha||H(new Uint8Array(a.bytes))!==a.binding.finalSha||H(new Uint8Array(b.bytes))!==b.binding.finalSha||H(new Uint8Array(a.clean))!==a.binding.cleanSha)return {stage:'same-carrier-held',saveVerified:true,previewVerified:false,workerPhases};
     const actualVisible=await view.evaluate(x=>window.__reviewedSingletonVisibleCheck(x),{original:Array.from(source),candidate:b.bytes,page:wire.pageNumber,scopes:b.binding.scopes});
     if(!actualVisible||outward!==0)return {stage:'visible-independent-held',saveVerified:true,previewVerified:false,workerPhases};
-    return {stage:'actual-ui-preview-save',saveVerified:true,previewVerified:true,binding:a.binding,bytes:new Uint8Array(a.bytes),clean:new Uint8Array(a.clean),output,workerPhases};
+    if(genericReceipt){
+     stage='generic-preview';
+     for(const r of genericReceipt.pages){
+      if(await select.inputValue()!==String(r.page))await select.selectOption(String(r.page),{timeout:15000});
+      await view.waitForFunction(page=>{const s=document.getElementById('pdf-compare-stage')?.dataset;return s?.page===String(page)&&s.ready==='true'&&s.imagesReady==='true'&&s.updating!=='true';},r.page,{timeout:120000});
+      const actualGeneric=await view.evaluate(x=>window.__reviewedGenericVisibleCheck(x),{original:Buffer.from(source).toString('base64'),output:Buffer.from(output).toString('base64'),page:r.page,reported:r,body:genericBodies[r.page]});
+      if(!actualGeneric||outward!==0)return {stage:'generic-visible-independent-held',saveVerified:true,previewVerified:false,workerPhases};
+     }
+    }
+    return {stage:'actual-ui-preview-save',saveVerified:true,previewVerified:true,binding:a.binding,bytes:new Uint8Array(a.bytes),clean:new Uint8Array(a.clean),output,workerPhases,...(genericReceipt?{genericReceipt,genericBodies}: {})};
    }catch(error){if(stage==='save'||stage==='preview')await captureTrace(stage);
     if(stage==='save'){
      let diagnostic={domCurrent:false};try{diagnostic=await view.evaluate(()=>globalThis.__singletonSaveDispatchState?.()??{domCurrent:false});}catch{}

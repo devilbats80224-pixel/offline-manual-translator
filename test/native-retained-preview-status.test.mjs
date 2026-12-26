@@ -125,7 +125,7 @@ test('actual invented native black-owner pre-first-render route removes simulate
  await withPage(true,async args=>{const before=canvas(),after=canvas();assert.equal(await prepareRetainedInitialPreviewPair({...args,before,after}),false);assert.deepEqual(before.events,[]);assert.deepEqual(after.events,[]);});
  // Actual production paths and packaged independent verifier must both
  // bind the same source plane before their only initial source render.
- const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),host=await readFile(new URL('./native-retained-packaged-preview.mjs',import.meta.url),'utf8');
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),host=await readFile(new URL('./native-retained-independent-preview.mjs',import.meta.url),'utf8');
  const start=layout.indexOf('if(scopedPreview&&!accepted&&!scoped.length&&displayRows.every'),end=layout.indexOf('if(accepted&&fractional)',start);assert.ok(start>=0&&end>start);
  assert.match(layout.slice(start,end),/collectRetainedNativePreviewCandidates\(s\.units\)[\s\S]*?owner\?\.role==='native-extraction-source-items-only'[\s\S]*?await prepareRetainedInitialPreviewPair\(\{page:originalPage,[\s\S]*?if\(prepared===null\)return rejected;if\(!current\(\)\)return staleProcedure;/u);
  assert.match(host,/await prepareRetainedInitialPreviewPair\(\{page:pg,[^\n]*\n const sourceRender=pg\.render\(\{canvas:before,viewport,background:'white'\}\);/u);
