@@ -75,6 +75,7 @@ import {prefetchImagePages,scanImageGroups,chooseImageLanes,sourceImageWorkload,
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDisposition} from './image-review.mjs';
 import {prepareOwnedOcrContextReadings} from './ocr-closed-context.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
+import {createRawFigureJob,closeRawFigureJob,beginRawFigureCandidate,finishRawFigureCandidate} from './raw-figure-model-candidate.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,renderClosedNativeLabelGroup,marianBudgetHeldDraft,isMarianBudgetHold,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
@@ -2160,11 +2161,11 @@ async function ensureEngine(){
   engineBoot=start;
   try{return await start;}finally{if(engineBoot===start)engineBoot=null;}
 }
-async function translateOnDemand(text,signal,provenance){
+async function translateOnDemand(text,signal,provenance,rawFigureAttempt=null){
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
   const engine=await ensureEngine();
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
-  return engine.translate(text,{signal,provenance});
+  return engine.translate(text,{signal,provenance,...(rawFigureAttempt?{rawFigureAttempt}:{})});
 }
 async function prepareEngine(){
   if(loading||running||session)return Boolean(session);
@@ -3803,7 +3804,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
   if(j.imageGlossary!==stamp){j.imageSections=[];j.publicBulkImageDiagnostics=[];if(current===j)delete $('progress').dataset.publicBulkImageDiagnostics;j.imageGlossary=stamp;if(!prefetch)j.imageScanned=0;refreshPdfPreviewProgress(j);}
   if(j.imageSections.length===j.doc.sections.length&&!j.publicTechnicalImagePending?.size){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
   const imageJobRevision=coverageRevision(j),imageJobDocument=j.doc,imageDocumentContext=captureDocumentSourceContext(imageJobDocument);
-  cancelled=false;halt=new AbortController();running=j;redraw();
+  cancelled=false;halt=new AbortController();const rawFigureJob=createRawFigureJob(halt.signal);running=j;redraw();
   try{
    return await withDocumentOCR(j,halt.signal,async ocr=>{
     const stopped=()=>cancelled||ocr.signal.aborted;
@@ -3922,10 +3923,14 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           const conflict=catalogConflict(x.text,j.docConsumables)??scopedLexicalConflict(x.text,terms[lexicalResolutionKey]);
           const lexicalLabel=exactVerifiedEquipmentLabel(x.text,terms,localLines);
           const domainReading=readApprovedDomainRelation(x.text,localLines);
+          const figureArea=x.readingOnly||!Array.isArray(x.box)||!Array.isArray(x.figure)?'figure-uncertain':'figure';
+          const candidateSource=x.text,candidateOrdinal=data.labels.indexOf(x);
+          const candidateSignal=halt.signal;
+          const rawFigureAttempt=figureArea==='figure-uncertain'?beginRawFigureCandidate(rawFigureJob,coverageContext,x,()=>running===j&&halt?.signal===candidateSignal&&alternateSourceCurrent()&&data.labels[candidateOrdinal]===x&&x.text===candidateSource):null;
           const rawDraft=x.kind==='reference'?{text:x.text}:conflict?await readPrintedConflict(x.text,j.docConsumables,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta('figure-conflict',coverageContext,x,reason)),{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines)}):domainReading!==null?{text:domainReading,verifiedProcedure:true}:approvedEquipment?{text:approvedEquipment}:
-            remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta(x.readingOnly||!Array.isArray(x.box)||!Array.isArray(x.figure)?'figure-uncertain':'figure',coverageContext,x,reason)),{nativePageLines:localLines});
+            remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta(figureArea,coverageContext,x,reason),rawFigureAttempt),{nativePageLines:localLines});
           requireConfirmation();
-          let tr=guardDomainSenseDraft(x.text,rawDraft);
+          let tr=guardDomainSenseDraft(x.text,rawDraft);const screenedRaw=tr;
           // Do not turn the native/visual overlap into a paint or automatic
           // learning authority. Preserve a valid ordinary draft; only an
           // untranslated/identical mixed-prose line can receive this exact
@@ -3937,6 +3942,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
            const guardedReading=originalReading?guardDomainSenseDraft(x.text,originalReading):null;
            if(originalReading&&guardedReading?.text===originalReading.text&&!guardedReading.untranslated&&(tr.untranslated||tr.text===x.text||tr.text===originalReading.text)){
             if(!alternateSourceCurrent())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
+            finishRawFigureCandidate(rawFigureAttempt,false);
             observations.push({ordinal:lines.length,source:x.text,target:originalReading.text,ownerBound:false,placement:'reading-only',unresolved:false});
             lines.push(x.text);result.push(originalReading.text);unresolved.push(false);unplaced++;alternateAccepted=true;acceptedNativeOcrReading=originalReading;continue;
            }
@@ -3953,6 +3959,10 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
             requireConfirmation();
             if(tr!==prior){tr=guardDomainSenseDraft(x.text,tr);alternateAccepted=true;}
           }
+          // Only independently clean, non-retried current raw readings may
+          // seed a same-job raw candidate. Physical reading-only remains held.
+          finishRawFigureCandidate(rawFigureAttempt,()=>tr===screenedRaw&&tr.text===rawDraft.text&&!tr.review&&!tr.untranslated&&!tr.issue&&!tr.retryKind&&!tr.sourceConflict&&typeof tr.text==='string'&&tr.text!==x.text&&
+            /\p{Script=Han}/u.test(tr.text)&&!regionIssues(x.text,tr.text,true).length&&acceptsApprovedEtchText(x.text,tr.text)&&acceptsApprovedBrandText(x.text,tr.text));
           if(!tr.sourceConflict&&$('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),x.text,terms));
             if(tr.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:tr.issue??'whole-sentence-unverified',source:x.text});
@@ -4031,7 +4041,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
    });
   }catch(e){const interrupted=cancelled||e.name==='AbortError';
    if(current===j)status(interrupted?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!interrupted);}
-  finally{running=null;halt=null;persistLearning();redraw();}
+  finally{closeRawFigureJob(rawFigureJob);running=null;halt=null;persistLearning();redraw();}
 }
 $('ocr').onclick=async()=>{if(syntheticPublic)return;const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
 $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};

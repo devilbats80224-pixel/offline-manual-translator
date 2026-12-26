@@ -3,7 +3,7 @@
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const H=x=>createHash('sha256').update(x).digest('hex');
-const files=Object.freeze(['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs']);
+const files=Object.freeze(['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs','src/raw-figure-model-candidate.mjs']);
 const previousEngineSHA='1d3cbd5f5f11ab18699b141bdee7b5f232b64fe895295cbd54b192eb1f462e47';
 const telemetryEngineSHA='fc29b25d55b5c561fa4bb6d8c112043a6c0ab670f7d2339319fed0bb64c2ec1f';
 const observationSHA='c38478da1813f67e946235fec05e5bc3bd15578a9eb89e7fdd5270a8234a16c4';

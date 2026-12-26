@@ -1,9 +1,10 @@
-import {recordLocalModelRequest} from './local-model-request-observation.mjs';
+import {recordLocalModelRequest,recordRawFigureModelMemo} from './local-model-request-observation.mjs';
+import {prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration} from './raw-figure-model-candidate.mjs';
 import {decodePackedResource,packedResources} from './packed-resource.mjs';
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function createEngineOwner({auxiliary=false}={}){
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
-let pageEpoch=0,bootTimer=null,localFallback=null;
+let pageEpoch=0,bootTimer=null,localFallback=null,rawFigureJob=null;
 const bootIdle=20000;
 const reopenKey='paperflow.webkit-engine-owner.v1';
 function reopenedWebKit(){
@@ -13,6 +14,7 @@ function reopenedWebKit(){
 const silenceCode='EMBEDDED_WASM_NO_PROGRESS', inferenceSilence='EMBEDDED_WASM_TRANSLATE_NO_REPLY';
 function closeWorker(reason,{release=true}={}){
  const previous=worker;worker=null;
+ invalidateRawFigureGeneration(rawFigureJob,previous);rawFigureJob=null;
  if(release)ready=null;
  clearTimeout(bootTimer);bootTimer=null;
  previous?.terminate();
@@ -169,7 +171,11 @@ const session={async translate(t,opts){
  const epoch=pageEpoch;
  let result;
  if(localFallback){recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);}
- else try{result=await call('translate',{text:t},opts?.provenance);}
+ else try{
+  const generation=worker,send=()=>call('translate',{text:t},opts?.provenance);
+  const memo=auxiliary?null:prepareRawFigureWorkerCandidate(opts,t,generation,()=>worker===generation&&!localFallback&&epoch===pageEpoch,recordRawFigureModelMemo);
+  if(memo){if(rawFigureJob&&rawFigureJob!==memo.job)invalidateRawFigureGeneration(rawFigureJob,generation);rawFigureJob=memo.job;result=await memo.run(send);}else result=await send();
+ }
  catch(e){
   if(auxiliary||e.code!==inferenceSilence||epoch!==pageEpoch||!usesWebKit()||opts?.signal?.aborted)throw e;
   if(!ready){

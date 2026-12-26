@@ -8,7 +8,7 @@ const bound=2048,maxText=65536;
 let active;
 export function createRequestObservation(){
  const contexts=new WeakMap(),sources=new WeakMap(),seen=new Map(),pairs=new Set(),triples=new Set(),reasonTriples=new Set(),groups=new Set(),knownInputs=new Set();
- const counts={workerRequests:0,nativeAlternateRequests:0,localFallbackRequests:0,unknownProvenance:0,unboundSourceRequests:0,untrackedRequests:0,duplicateInputRequests:0,sameCapturedContextDuplicates:0,sameSourceContextDuplicates:0,sameReasonSourceContextDuplicates:0,differentCapturedContextOnly:0,sourceGroups:0,areas:{},reasons:{},nativeAreas:{},localFallbackAreas:{}};
+ const counts={workerRequests:0,nativeAlternateRequests:0,localFallbackRequests:0,unknownProvenance:0,unboundSourceRequests:0,untrackedRequests:0,duplicateInputRequests:0,sameCapturedContextDuplicates:0,sameSourceContextDuplicates:0,sameReasonSourceContextDuplicates:0,differentCapturedContextOnly:0,sourceGroups:0,rawFigureMemoHits:0,rawFigureMemoStores:0,areas:{},reasons:{},nativeAreas:{},localFallbackAreas:{}};
  let serial=0,chars=0;
  const id=(map,value)=>{if(!value||typeof value!=='object')return null;let n=map.get(value);if(n===undefined){n=++serial;map.set(value,n);}return n;};
  const inc=(obj,key)=>{obj[key]=(obj[key]??0)+1;};
@@ -35,7 +35,7 @@ export function createRequestObservation(){
   if(reasonTriples.has(reasonTriple))counts.sameReasonSourceContextDuplicates++;
   pairs.add(pair);triples.add(triple);reasonTriples.add(reasonTriple);knownInputs.add(t);
  }
- return {record,read:()=>({...counts,areas:{...counts.areas},reasons:{...counts.reasons},nativeAreas:{...counts.nativeAreas},localFallbackAreas:{...counts.localFallbackAreas}})};
+ return {record,recordMemo:kind=>{if(kind==='hit')counts.rawFigureMemoHits++;else if(kind==='store')counts.rawFigureMemoStores++;},read:()=>({...counts,areas:{...counts.areas},reasons:{...counts.reasons},nativeAreas:{...counts.nativeAreas},localFallbackAreas:{...counts.localFallbackAreas}})};
 }
 function enabled(){
  try{
@@ -51,9 +51,11 @@ export function recordLocalModelRequest(text,meta,channel){
  try{enabled()?.record(text,meta,channel);}catch{/* Observation cannot affect the request. */}
 }
 
+export function recordRawFigureModelMemo(kind){try{enabled()?.recordMemo(kind);}catch{}}
+
 export function typedModelRequestObservation(value){
  try{
-  const fields=['workerRequests','nativeAlternateRequests','localFallbackRequests','unknownProvenance','unboundSourceRequests','untrackedRequests','duplicateInputRequests','sameCapturedContextDuplicates','sameSourceContextDuplicates','sameReasonSourceContextDuplicates','differentCapturedContextOnly','sourceGroups'];
+  const fields=['workerRequests','nativeAlternateRequests','localFallbackRequests','unknownProvenance','unboundSourceRequests','untrackedRequests','duplicateInputRequests','sameCapturedContextDuplicates','sameSourceContextDuplicates','sameReasonSourceContextDuplicates','differentCapturedContextOnly','sourceGroups','rawFigureMemoHits','rawFigureMemoStores'];
   const own=(obj,key)=>{const d=Object.getOwnPropertyDescriptor(obj,key);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
   const bounded=n=>Number.isSafeInteger(n)&&n>=0;
   const out={};
@@ -63,7 +65,7 @@ export function typedModelRequestObservation(value){
    const entries=Object.keys(obj);if(entries.some(k=>!allowed.has(k)||!bounded(own(obj,k))))return null;
    const map=Object.fromEntries(entries.map(k=>[k,own(obj,k)]));if(Object.values(map).reduce((a,b)=>a+b,0)!==total)return null;out[key]=map;
   }
-  if(out.sameReasonSourceContextDuplicates>out.sameSourceContextDuplicates||out.sameSourceContextDuplicates>out.sameCapturedContextDuplicates||out.sameCapturedContextDuplicates+out.differentCapturedContextOnly>out.duplicateInputRequests||
+  if(out.rawFigureMemoStores>out.workerRequests||out.sameReasonSourceContextDuplicates>out.sameSourceContextDuplicates||out.sameSourceContextDuplicates>out.sameCapturedContextDuplicates||out.sameCapturedContextDuplicates+out.differentCapturedContextOnly>out.duplicateInputRequests||
    [out.unknownProvenance,out.unboundSourceRequests,out.untrackedRequests,out.duplicateInputRequests,out.sourceGroups].some(n=>n>out.workerRequests))return null;
   return out;
  }catch{return null;}
