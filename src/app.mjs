@@ -2993,6 +2993,9 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&!syntheticPublicChild&&
   const builtin=reviewedMemory.readings;
   if(!builtin.size||!reviewedMemory.current()||f!==sopWarmComparison||f.ticket!==compareTicket||compareJob!==j)return false;
   const native=f.native;
+  // A preview-only foreground is not an independently exportable/native
+  // physical receipt; the entire shared warm plate must remain unoffered.
+  if(native?.placements?.some(p=>p.previewOnly===true))return false;
   const approved=new Map();
   for(const row of native.rows){
    const unit=source.units[row.rowId],text=builtin.get(unit);
