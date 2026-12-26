@@ -64,7 +64,8 @@ test('actual mergeSession loader cannot adopt newer readback correction basis wi
  assert.ok(start>=0&&end>start);
  for(const newer of [false,true]){
   const bindings={memoryEpoch:0,memoryOption:{checkbox:{checked:true}},memoryNeedsRetry:false,memoryPending:true,automaticMemory:[],automaticMemoryStoredBytes:'',automaticMemoryBasis:null,corrections:['local'],readCorrections:JSON.parse,mergeCorrections:(a,b)=>[...a,...b],serializeCorrections:JSON.stringify,readAutomaticMemory:JSON.parse,localCache:{clear(){}},setButtons(){},$:()=>({}),lastPreset:'fab',vettedMemory:{start:async()=>({data:{corrections:'["prior"]',automatic:'[]',glossary:''}}),save:async patch=>({data:{corrections:newer?'["other-tab"]':patch.corrections,automatic:'[]',glossary:''}})}};
-  const run=new Function(...Object.keys(bindings),app.slice(start,end)+'\nreturn async()=>({ok:await loadVettedMemory({mergeSession:true}),basis:automaticMemoryBasis,corrections});')(...Object.values(bindings));
+  const cardsStart=app.indexOf('function refreshReviewedCrossPageCards('),cardsEnd=app.indexOf('function nativeParagraphCoverage(',cardsStart);assert.ok(cardsStart>=0&&cardsEnd>cardsStart);
+  const run=new Function(...Object.keys(bindings),'const visibleReviewedCrossPageCards=new Map();'+app.slice(cardsStart,cardsEnd)+app.slice(start,end)+'\nreturn async()=>({ok:await loadVettedMemory({mergeSession:true}),basis:automaticMemoryBasis,corrections});')(...Object.values(bindings));
   const r=await run();assert.equal(r.ok,!newer);assert.deepEqual(r.corrections,['prior','local']);assert.equal(r.basis?.corrections,newer?undefined:'["prior","local"]');
  }
 });

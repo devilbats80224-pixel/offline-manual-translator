@@ -8,11 +8,12 @@ import {startsPdfIndependentRow,isPdfContentsRow} from './pdf-grouping.mjs';
 import {printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence,domainCandidateIndex} from './domain-candidate-admission.mjs';
-import {parseGlossary} from './core.mjs';
+import {parseGlossary,nativeParagraphMemberEstablished} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {contextualSemanticPageDigest,contextualUnitNeighbors} from './semantic-contextual-review-contract.mjs';
 import {reviewedNativeParagraphPins} from './reviewed-native-paragraph-pins.mjs';
-import {readReviewedCompleteNativeGroup} from './public-reconstructed-body-reading.mjs';
+import {readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton} from './public-reconstructed-body-reading.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 
 const own=(v,k)=>{const d=v&&Object.getOwnPropertyDescriptor(v,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const same=(a,b)=>denseOwnDataArray(a)&&denseOwnDataArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
@@ -189,41 +190,6 @@ export function nativeSemanticGroupsForPage(doc,index,{includeReviewedShortSteps
 }
 
 const han=/\p{Script=Han}/u;
-const conditions=[
- [/\bbefore\b/giu,/(?:之前|以前|前)/gu],
- [/\bafter\b/giu,/(?:之後|以後|後)/gu],
- [/\buntil\b/giu,/(?:直到|直至|為止|待|等到)/gu],
- [/\bunless\b/giu,/除非/gu],
- [/\bnot yet\b/giu,/(?:尚未|還未|仍未|還沒|還沒有)/gu],
- [/\bif\b/giu,/(?:如果|若|假如|倘若)/gu],
- [/\b(?:when|while)\b/giu,/(?:當|之時|時|期間|同時)/gu],
- [/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/giu,/(?:不得|禁止|勿|切勿|不可|不應|不要|必須不)/gu],
-];
-// Explicit operational negation and direction roles: preserve polarity and
-// order without treating ordinary material names (e.g. 不鏽鋼) as negation.
-const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
- /(?:不得|禁止|切勿|勿|不可|不應|不要|不必|無需|無須|無法|不(?:清潔|擦拭|檢查|移動|轉動|安裝|拆除|使用|沖洗|乾燥))/gu:
- /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|cannot|can['’]t)\b/giu)].length;
-const directionRoles=(s,zh)=>{
- const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|向上|往上|向下|往下/gu:
- /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?)\b/giu;
- return Array.from(s.matchAll(re),m=>{
- const x=m[0].toLowerCase();
- if(/逆時針|counter|anti/u.test(x))return 'ccw';if(/順時針|clockwise/u.test(x))return 'cw';
- if(/左|left/u.test(x))return 'left';if(/右|right/u.test(x))return 'right';
- if(/內|inward/u.test(x))return 'in';if(/外|outward/u.test(x))return 'out';
- if(/上|upward/u.test(x))return 'up';return 'down';
- });
-};
-function conditionScreen(source,target){
- return operationalPolarity(source,false)===operationalPolarity(target,true)&&JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh])=>[...source.matchAll(en)].length<=[...target.matchAll(zh)].length)&&
- !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
- !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
-}
-const exactBrandOrder=(source,target)=>{
- const tokens=t=>Array.from(t.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>m[0]);
- return JSON.stringify(tokens(source))===JSON.stringify(tokens(target));
-};
 const clean=(s,t,maintenance)=>typeof t==='string'&&!!t.trim()&&
  (s===t?printedLiteralPolicy(s,{maintenanceContext:maintenance}).approved:
   han.test(t)&&printedNumericInvariant(s,t).exact&&!translationIssues(s,t,maintenance).length&&admitsDomainSentence(s,t)&&conditionScreen(s,t)&&exactBrandOrder(s,t));
@@ -372,12 +338,26 @@ export function commitContinuedParagraphReading(reading,doc,readCurrent){
 const reviewedParagraphByEdition=new Map();
 for(const pin of reviewedNativeParagraphPins){const group=reviewedParagraphByEdition.get(pin.edition)??[];group.push(pin);reviewedParagraphByEdition.set(pin.edition,group);}
 const paragraphDigest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
-function compatibleReviewedParagraphTerms(terms,profile,source){
+export function compatibleReviewedParagraphTerms(terms,profile,source){
  if(!(terms instanceof Map)||!['fab','litho'].includes(profile))return false;
  const baseline=domainCandidateIndex(parseGlossary(defaultTerms(profile))),normalized=source.toLowerCase();
  // A changed relevant glossary term must not be bypassed by old reviewed
  // wording. Unrelated vocabulary does not revoke this exact paragraph.
  return [...new Set([...baseline.keys(),...terms.keys()])].every(k=>baseline.get(k)===terms.get(k)||typeof k==='string'&&k.length>0&&!normalized.includes(k.toLowerCase()));
+}
+// Source-only pre-provider reading. Existing established member routes and
+// explicit owner/correction holds take precedence. Never a row draft or paint.
+export async function reviewedNativeSingletonReading({proof,doc,page,ordinal,unit,profile,scope,terms,context,current,blocked}={}){
+ try{
+  if(typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map))return null;
+  const source=unit?.text,stamp=JSON.stringify([...terms]),prior=readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit,profile,scope});
+  if(!prior||typeof source!=='string'||!compatibleReviewedParagraphTerms(terms,profile,source))return null;
+  let valid=true;const live=()=>{if(!valid)return false;try{valid=current()===true&&blocked()===false&&prior.current()&&JSON.stringify([...terms])===stamp;}catch{valid=false;}return valid;};
+  if(!live()||!screenClosedSourceOnlyDraft(source,prior.text,{maintenance:context?.maintenanceContext===true||context?.documentMaintenanceContext===true}))return null;
+  const established=await nativeParagraphMemberEstablished(source,terms,{...context,sourceOrdinal:ordinal,sourcePage:page,documentDigest:doc.fileDigest,documentScope:scope});
+  if(!live()||established)return null;
+  return Object.freeze({source,text:prior.text,current:live,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false});
+ }catch{return null;}
 }
 async function reviewedParagraphTarget(group,doc,{profile,terms,live}){
  try{

@@ -12,6 +12,7 @@ import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {printedNumericInvariant,printedNumericTokens} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(catalog);
 freeze(reviewedComplete);
@@ -359,8 +360,9 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   if(owned.some((n,i)=>i>0&&n<=owned[i-1]))return null;
   if(prior)superseded.push(prior);
   if(Object.hasOwn(q,'beforeProvider')&&(!q.beforeProvider||Reflect.ownKeys(q.beforeProvider).length!==2||!['profile','scope'].every(k=>own(q.beforeProvider,k))||!['fab','litho'].includes(q.beforeProvider.profile)||q.beforeProvider.scope!==null||indices.length<2||prior))return null;
+  if(Object.hasOwn(q,'singletonBeforeProvider')&&(!validReviewedSingletonRole(q.singletonBeforeProvider,g.edition)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')))return null;
   const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true});
-  readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null}));
+  readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null}));
  }
  const boundCurrent=()=>{
   if(!ownerCurrent())return false;
@@ -372,12 +374,12 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
 }
 export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section,sections=null}={}){
  try{
-  if(typeof edition!=='string'||!section||!own(section,'p')||!Number.isSafeInteger(section.p)||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||source.length>24*1024*1024||!source.length)return null;
+  if(typeof edition!=='string'||!section||!own(section,'p')||!Number.isSafeInteger(section.p))return null;
   const key=edition+':'+section.p,base=byPage.get(key),reviewed=reviewedByPage.get(key);
   const g=base??(reviewed?{...reviewed,affected:[],members:[]}:null);if(!g||pageCount!==g.pageCount)return null;
   const s=snapshot(raw,section);if(!s||s.rotation!==g.rotation||s.items.length!==g.rawCount||Object.hasOwn(g,'nativeGroups')&&!nativeReadingPartition(g,s.nativeRows))return null;
-  const bytes=Uint8Array.from(source),sameBytes=()=>source.length===bytes.length&&bytes.every((b,i)=>b===source[i]);
-  const current=()=>live(s)&&sameBytes();
+  const sourceBytes=captureExactSourceBytes(source);if(!sourceBytes)return null;const {bytes}=sourceBytes;
+  const current=()=>live(s)&&sourceBytes.current();
   if(await digest(bytes)!==g.edition||!current()||await shaText(s.rawShape)!==g.rawSHA||!current()||await shaText(s.nativeShape)!==g.nativeSHA||!current())return null;
   for(const r of g.affected)if(!s.nativeRows[r.index]||await shaText(s.nativeRows[r.index][0])!==r.sourceSHA||!current())return null;
   if((Object.hasOwn(g,'referenceModelSuffix')||g.edition===ritReferenceEdition&&g.page===1)&&!await exactRitReferenceModelSuffix(g,s,current))return null;
@@ -468,7 +470,9 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
   let reviewedValid=!!complete;
   const reviewedScope=complete?{...scope([...readings,...complete.readings],[...affected,...complete.affected]),supersededReadings:Object.freeze(complete.superseded.slice())}:null;
   const reviewedCurrent=()=>{if(!reviewedValid)return false;try{if(!current()){reviewedValid=false;return false;}const state=complete.current();if(state===null)return false;reviewedValid=state===true;}catch{reviewedValid=false;}return reviewedValid;};
-  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),ordinary,reviewedScope,reviewedGroups:complete?.reviewedGroups??null,reviewedCurrent});return token;
+  let singletonLive=!!complete?.reviewedGroups.some(g=>g.singletonBeforeProvider);
+  const singletonCurrent=()=>{if(!singletonLive)return false;try{singletonLive=plainCrossInput(raw,section,sections)&&current();}catch{singletonLive=false;}return singletonLive;};
+  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),ordinary,reviewedScope,reviewedGroups:complete?.reviewedGroups??null,reviewedCurrent,singletonCurrent});return token;
  }catch{return null;}
 }
 export function readPublicReconstructedBodyReading(token){
@@ -499,5 +503,109 @@ export function readReviewedCompleteNativeGroup(proof,{doc,page,ordinals,source,
   if(found.length!==1||!p.reviewedCurrent()||!p.current())return null;const g=found[0],units=section.units,refs=g.indices.map(i=>units[i]);let valid=true;
   const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&g.indices.every((i,k)=>units[i]===refs[k])&&p.reviewedCurrent()&&p.current();}catch{valid=false;}return valid;};
   return current()?Object.freeze({text:g.reading.target,reading:g.reading,current}):null;
+ }catch{return null;}
+}
+
+// Independently approved complete single native rows may offer a reading-only
+// draft to the current caller. This does not grant any physical or durable
+// authority. Explicit per-record opt-in and exact current scope are required.
+function validReviewedSingletonRole(role,edition){
+ if(!role||Reflect.ownKeys(role).length!==2||!['profile','scope'].every(k=>own(role,k))||!['fab','litho'].includes(role.profile))return false;
+ return role.scope===null||typeof role.scope==='string'&&role.scope.length<=120&&role.scope.startsWith(role.profile+':')&&/^[a-z0-9:-]+$/u.test(role.scope)&&(!role.scope.includes(':edition-local-')||role.scope===role.profile+':edition-local-'+edition);
+}
+export function readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit,profile,scope}={}){
+ try{const p=proofs.get(proof),section=doc?.sections?.[page-1];
+  if(!p||!Number.isSafeInteger(ordinal)||ordinal<0||p.edition!==doc.fileDigest||p.sections!==doc.sections||p.section!==section||section?.p!==page||section.units[ordinal]!==unit||proof.readings!==p.reviewedScope?.readings)return null;
+  const source=unit?.text,found=p.reviewedGroups.filter(g=>g.singletonBeforeProvider&&g.singletonBeforeProvider.profile===profile&&g.singletonBeforeProvider.scope===scope&&g.indices.length===1&&g.indices[0]===ordinal&&g.reading.source===source);
+  if(found.length!==1||!p.singletonCurrent()||!p.reviewedCurrent()||!p.current())return null;const g=found[0],units=section.units;let valid=true;
+  const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.text===source&&p.singletonCurrent()&&p.reviewedCurrent()&&p.current();}catch{valid=false;}return valid;};
+  return current()?Object.freeze({text:g.reading.target,reading:g.reading,current}):null;
+ }catch{return null;}
+}
+
+// Cross-page source reading pins are separately authenticated from both
+// original pages. No terminal fragment, caller data, or ordinary TM may
+// provide the missing source or target. No pin is present until reviewed.
+const crossReviewed=reviewedComplete.crossPageGroups??[];
+const crossSourceTokens=new WeakMap();
+export const publicReviewedCrossPageSourcePages=Object.freeze(crossReviewed.flatMap(g=>[g.left,g.right].map(q=>Object.freeze({edition:g.edition,page:q.page,pageCount:g.pageCount,rotation:q.rotation,rawCount:q.rawCount}))));
+// Shared original-byte custody for both legacy page-derived (including the
+// new singleton opt-in) and cross-page reviewed readings. No caller iterator,
+// own length/getter, species, shared or resizable backing can substitute bytes.
+const sourceTypedPrototype=Object.getPrototypeOf(Uint8Array.prototype);
+const sourceLength=Object.getOwnPropertyDescriptor(sourceTypedPrototype,'length').get;
+const sourceByteLength=Object.getOwnPropertyDescriptor(sourceTypedPrototype,'byteLength').get;
+const sourceByteOffset=Object.getOwnPropertyDescriptor(sourceTypedPrototype,'byteOffset').get;
+const sourceBuffer=Object.getOwnPropertyDescriptor(sourceTypedPrototype,'buffer').get;
+const fixedBufferLength=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'byteLength').get;
+const bufferResizable=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
+function exactSourceByteState(source){
+ try{
+  if(!source||Object.getPrototypeOf(source)!==Uint8Array.prototype||['length','byteLength','buffer','byteOffset','constructor',Symbol.iterator].some(k=>Object.hasOwn(source,k)))return null;
+  const length=sourceLength.call(source),byteLength=sourceByteLength.call(source),offset=sourceByteOffset.call(source),buffer=sourceBuffer.call(source);
+  if(!Number.isSafeInteger(length)||length<=0||length>24*1024*1024||length!==byteLength||!Number.isSafeInteger(offset)||offset<0||Object.getPrototypeOf(buffer)!==ArrayBuffer.prototype||bufferResizable?.call(buffer)===true)return null;
+  const bufferLength=fixedBufferLength.call(buffer);if(offset+byteLength>bufferLength)return null;
+  return {length,buffer,offset,bufferLength};
+ }catch{return null;}
+}
+function captureExactSourceBytes(source){
+ try{
+  const state=exactSourceByteState(source);if(!state)return null;
+  const bytes=new Uint8Array(state.length);Uint8Array.prototype.set.call(bytes,source);let valid=true;
+  const current=()=>{if(!valid)return false;try{
+   const now=exactSourceByteState(source);valid=!!now&&now.length===state.length&&now.buffer===state.buffer&&now.offset===state.offset&&now.bufferLength===state.bufferLength&&Uint8Array.prototype.every.call(bytes,(b,i)=>b===source[i]);
+  }catch{valid=false;}return valid;};
+  return current()?{bytes,current}:null;
+ }catch{return null;}
+}
+const plainCrossArray=(a,max)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&dense(a,max);
+function plainCrossInput(raw,section,sections){
+ try{
+  if(!plainCrossArray(sections,400)||!raw||!own(raw,'items')||!plainCrossArray(raw.items,1500)||!section||!own(section,'units')||!plainCrossArray(section.units,1500))return false;
+  for(const u of raw.items)if(!u||!own(u,'transform')||!plainCrossArray(u.transform,6))return false;
+  for(const u of section.units){if(!u||!own(u,'boxes')||!plainCrossArray(u.boxes,20))return false;for(const b of u.boxes)if(!b||Object.hasOwn(b,'styleRuns')&&(!own(b,'styleRuns')||!plainCrossArray(b.styleRuns,1500)))return false;}
+  return true;
+ }catch{return false;}
+}
+function crossViewStamp(view){
+ if(!view||!['width','height','rotation','transform','viewBox'].every(k=>own(view,k))||!finite(view.width)||!finite(view.height)||view.width<=0||view.height<=0||view.rotation!==0||!plainCrossArray(view.transform,6)||view.transform.length!==6||!view.transform.every(finite)||!plainCrossArray(view.viewBox,4)||view.viewBox.length!==4||!view.viewBox.every(finite)||!equalRefs(view.viewBox,[0,0,view.width,view.height])||!equalRefs(view.transform,[1,0,0,-1,0,view.height]))return null;
+ return boundedSourceSHA256(JSON.stringify([view.width,view.height,view.rotation,view.transform,view.viewBox]));
+}
+function exactCrossSide(pin,side,s,names,row,pageCount){
+ if(!pin||!row||pin.page!==s.p||pin.rotation!==0||s.rotation!==0||!crossViewStamp(s.view)||pin.viewSHA!==crossViewStamp(s.view)||pin.rawCount!==s.items.length||pin.rawSHA!==boundedSourceSHA256(s.rawShape)||pin.nativeSHA!==boundedSourceSHA256(s.nativeShape)||pin.fontPartitionSHA!==fontPartitionSHA(names))return false;
+ const i=side==='left'?s.nativeRows.length-1:0;
+ if(pin.index!==i||row.ordinal!==i||row.sourceSHA!==pin.sourceSHA||boundedSourceSHA256(s.nativeRows[i][0])!==pin.sourceSHA||reviewedOwnerSHA(row,s,names)!==pin.ownerSHA)return false;
+ const neighbor=s.nativeRows[i+(side==='left'?-1:1)];
+ return neighbor?boundedSourceSHA256(neighbor[0])===pin.neighborSHA:side==='right'&&s.p===pageCount&&pin.neighborSHA===null;
+}
+export async function prepareReviewedCrossPageSourcePage({source,edition,pageCount,raw,section,sections}={}){
+ try{if(typeof edition!=='string'||!Number.isSafeInteger(pageCount)||pageCount<2||pageCount>400||!section||!own(section,'p')||!plainCrossInput(raw,section,sections))return null;
+  const candidates=crossReviewed.flatMap(g=>g.edition===edition&&g.pageCount===pageCount&&g.left.page+1===g.right.page?[['left',g.left],['right',g.right]].filter(([_side,q])=>q.page===section.p).map(([side,q])=>({g,side,q})):[]);if(!candidates.length)return null;
+  const s=snapshot(raw,section),names=s&&reviewedFontNames(s),owner=s&&nativeItemOwnershipForPage(section);if(!s||!names||!owner)return null;
+  const sourceBytes=captureExactSourceBytes(source);if(!sourceBytes)return null;const {bytes}=sourceBytes;let valid=true;
+  const exact=candidates.filter(({side,q})=>exactCrossSide(q,side,s,names,owner.rows[q.index],pageCount));if(!exact.length)return null;
+  const ownerStamps=exact.map(({q})=>[q.index,JSON.stringify(owner.rows[q.index])]),viewStamp=crossViewStamp(s.view);
+  const current=()=>{if(!valid)return false;try{const currentNames=reviewedFontNames(s),now=nativeItemOwnershipForPage(section);valid=plainCrossInput(raw,section,sections)&&live(s)&&crossViewStamp(s.view)===viewStamp&&sourceBytes.current()&&!!currentNames&&equalRefs(currentNames,names)&&!!now&&ownerStamps.every(([index,stamp])=>JSON.stringify(now.rows[index])===stamp);}catch{valid=false;}return valid;};
+  if(await digest(bytes)!==edition||!current())return null;const token=Object.freeze({});crossSourceTokens.set(token,{edition,pageCount,section,sections,s,exact,current});return token;
+ }catch{return null;}
+}
+function crossFrame(left,right){
+ const a=left.s,b=right.s,l=a.nativeRows.at(-1),r=b.nativeRows[0];
+ const last=l[2].at(-1),first=r[2][0],leftView=a.view,rightView=b.view;
+ if(![leftView.width,leftView.height,rightView.width,rightView.height].every(finite)||leftView.width!==rightView.width||leftView.height!==rightView.height)return false;
+ if(last[4]||first[4]||last[2]<=0||first[2]<=0||last[3]<=0||first[3]<=0||Math.abs(last[0]-first[0])>Math.min(3,last[3]*.3)||Math.abs(last[3]-first[3])>Math.min(2,last[3]*.2)||last[1]>leftView.height*.18||first[1]<rightView.height*.82)return false;
+ // Current full native source has already been authenticated. This lexical
+ // boundary only excludes closed/independent page rows, never infers text.
+ return !/[.!?]$/u.test(l[0])&&/^[a-z][a-zA-Z]/u.test(r[0])&&/[.!?]$/u.test(r[0]);
+}
+export function readReviewedCrossPageSourceGroup(leftToken,rightToken,doc){
+ try{const l=crossSourceTokens.get(leftToken),r=crossSourceTokens.get(rightToken);
+  if(!l||!r||l===r||!doc||!own(doc,'fileDigest')||!own(doc,'sections')||l.edition!==doc.fileDigest||r.edition!==l.edition||l.sections!==doc.sections||r.sections!==doc.sections||!plainCrossArray(doc.sections,400)||doc.sections.length!==l.pageCount||r.pageCount!==l.pageCount||l.section!==doc.sections[l.s.p-1]||r.section!==doc.sections[r.s.p-1]||r.s.p!==l.s.p+1)return null;
+  const matching=l.exact.filter(q=>q.side==='left'&&r.exact.some(z=>z.side==='right'&&z.g===q.g));if(matching.length!==1||!l.current()||!r.current()||!crossFrame(l,r))return null;
+  const {g}=matching[0];if(!validReviewedSingletonRole({profile:g.profile,scope:g.scope},g.edition))return null;const source=l.s.nativeRows[g.left.index][0]+' '+r.s.nativeRows[g.right.index][0];
+  if(source.length>2400||g.sourceSHA!==boundedSourceSHA256(source)||typeof g.target!=='string'||!/[\p{Script=Han}]/u.test(g.target)||g.targetSHA!==boundedSourceSHA256(g.target)||!printedNumericInvariant(source,g.target).exact||translationIssues(source,g.target,true).length||!admitsDomainSentence(source,g.target)||!acceptsApprovedBrandText(source,g.target)||!acceptsApprovedEtchText(source,g.target)||!conditionScreen(source,g.target)||!exactBrandOrder(source,g.target))return null;
+  const refs=doc.sections.slice();let valid=true;const current=()=>{if(!valid)return false;try{valid=own(doc,'fileDigest')&&own(doc,'sections')&&doc.fileDigest===l.edition&&doc.sections===l.sections&&plainCrossArray(doc.sections,400)&&equalRefs(refs,doc.sections)&&l.current()&&r.current()&&crossFrame(l,r);}catch{valid=false;}return valid;};
+  const members=Object.freeze([Object.freeze({page:g.left.page,index:g.left.index}),Object.freeze({page:g.right.page,index:g.right.index})]);
+  return current()?Object.freeze({source,target:g.target,members,profile:g.profile,scope:g.scope,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,current}):null;
  }catch{return null;}
 }
