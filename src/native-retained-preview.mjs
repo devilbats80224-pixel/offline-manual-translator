@@ -16,9 +16,35 @@ export function collectRetainedNativePreviewCandidates(units){
  }
  return {recognized,candidates};
 }
+const validPixelBox=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[0]<q[2]&&q[1]<q[3];
+const sameBox=(a,b)=>validPixelBox(a)&&validPixelBox(b)&&a.every((v,i)=>v===b[i]);
+const protectedKinds=new Set(['fixed','composite','raster','mixed','scoped','halo','stamp-unknown','protected-paint','multiple','unknown']);
+export function retainedProtectedKind(value){return protectedKinds.has(value)?value:'unknown';}
+export function retainedPreviewHardConflict(boxes,protectedPixelBoxes,protectedPixelGroups){
+ const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
+ if(!Array.isArray(protectedPixelGroups))return 'unknown';
+ const groups=[{kind:'fixed',boxes:protectedPixelBoxes},...protectedPixelGroups],conflicts=groups.filter(g=>!Array.isArray(g?.boxes)||g.boxes.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3]||boxes.some(b=>overlap(b,q))));
+ return !conflicts.length?null:conflicts.length===1?retainedProtectedKind(conflicts[0]?.kind):'multiple';
+}
+export function retainedPriorOwnerPixelOverlap(prior,x,y){return prior.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);}
+// Bind an actual direct stamp's tile object and array to its unique current
+// native placement. Mere coordinates cannot identify an image or unknown stamp.
+export function partitionRetainedPreviewStampOwners({stamps,receipts,project,placements,units,selectedOrdinal,protectedPaint=[]}){
+ const hard=[],prior=[],projections=stamps.map(project);
+ for(const [i,stamp] of stamps.entries()){
+  const box=projections[i],receipt=receipts.get(stamp),owners=placements.filter(p=>receipt&&p?.boxes===receipt.painted&&Array.isArray(p.boxes)&&p.boxes.filter(q=>q===receipt.box).length===1);
+  const owner=owners.length===1?owners[0]:null,unit=owner&&units[owner.rowId];
+  const proved=receipt&&sameBox(box,receipt.box)&&projections.filter(q=>sameBox(q,box)).length===1&&owner&&
+   Number.isSafeInteger(owner.rowId)&&owner.rowId>=0&&owner.rowId!==selectedOrdinal&&!owner.previewOnly&&
+   typeof unit?.orig==='string'&&typeof unit?.tr==='string'&&unit.tr!==unit.orig&&unit.orig===owner.source&&unit.tr===owner.translation&&
+   !protectedPaint.some(q=>sameBox(q,box));
+  (proved?prior:hard).push(box);
+ }
+ return {hard,prior};
+}
 export function retainedNativePreviewDiagnostic(value){
  const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000?n:0;
- return {stage:retainedNativePreviewStage(value?.stage),recognized:count(value?.recognized),candidates:count(value?.candidates),targetCurrent:value?.targetCurrent===true,ownerGeometry:value?.ownerGeometry===true,exactOwnerLedger:value?.exactOwnerLedger===true,procedureCurrent:value?.procedureCurrent===true};
+ return {stage:retainedNativePreviewStage(value?.stage),recognized:count(value?.recognized),candidates:count(value?.candidates),targetCurrent:value?.targetCurrent===true,ownerGeometry:value?.ownerGeometry===true,exactOwnerLedger:value?.exactOwnerLedger===true,procedureCurrent:value?.procedureCurrent===true,priorStamps:count(value?.priorStamps),hardStamps:count(value?.hardStamps),protectedKind:retainedProtectedKind(value?.protectedKind)};
 }
 // A preview-only plate is not a downloadable PDF placement.
 export function noteRetainedNativePreview({layout,overflow,nativeRegion,page,ordinal,source,translation,boxes}){
@@ -44,8 +70,8 @@ export function alignRetainedPreviewAwayFromBand(row,transform,bands){
  if(moves.length!==1)return null;const candidate={...aligned,placement:{...aligned.placement,y:aligned.placement.y+moves[0]/transform[3]}},h=hull(candidate);
  return h&&!bands.some(b=>overlap(h,b))?candidate:null;
 }
-export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,ordinal,unit,ownerGeometrySHA,open,OPS,viewport,before,after,createCanvas,current=()=>false,onStage,protectedPixelBoxes=[],priorOwnerPixelBoxes=[],historicalSourceBands=[],postCommit=()=>true}={}){
- let rollbackHard=false;const canvases=[],stage=x=>{try{onStage?.(x);}catch{}};
+export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,ordinal,unit,ownerGeometrySHA,open,OPS,viewport,before,after,createCanvas,current=()=>false,onStage,protectedPixelBoxes=[],protectedPixelGroups=[],priorOwnerPixelBoxes=[],historicalSourceBands=[],postCommit=()=>true}={}){
+ let rollbackHard=false;const canvases=[],stage=(x,detail)=>{try{onStage?.(x,detail);}catch{}};
  try{
   stage("admission");const expectedSource=unit?.orig,target=unit?.tr;
   if(!target||readRetainedNativeUltraSolvBom(expectedSource)!==target||!current()||before===after||before.width!==after.width||before.height!==after.height)return null;
@@ -57,7 +83,8 @@ export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,
   const w=before.width,h=before.height,point=(x,y)=>viewport.convertToViewportPoint(x,y),frame=c=>({w,h,pixels:c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,point});
   const ctx=after.getContext('2d',{willReadFrequently:true}),original=frame(before),base=frame(after),scopes=proof.plan.groups.map(g=>g.scope);
   const boxes=scopes.map(q=>{const a=point(q[0],q[3]),b=point(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];}),inside=(x,y)=>boxes.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
-  stage("existing-owner");const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);if(!Array.isArray(protectedPixelBoxes)||protectedPixelBoxes.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3]||boxes.some(b=>overlap(b,q)))){stage("protected-owner-overlap");return null;}if(!Array.isArray(priorOwnerPixelBoxes)||priorOwnerPixelBoxes.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3]))return null;
+  stage("existing-owner");const conflict=retainedPreviewHardConflict(boxes,protectedPixelBoxes,protectedPixelGroups);
+  if(conflict){stage("protected-owner-overlap",{protectedKind:conflict});return null;}if(!Array.isArray(priorOwnerPixelBoxes)||priorOwnerPixelBoxes.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3]))return null;
   const render=async()=>{const task=open(proof.bytes.slice());try{const p=await(await task.promise).getPage(pageNumber);await p.getTextContent();const c=createCanvas(w,h);canvases.push(c);const g=c.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});g.fillStyle='white';g.fillRect(0,0,w,h);await p.render({canvas:c,viewport,background:'white'}).promise;
     return frame(c);}finally{await task.destroy();}};
   stage("independent-render");const clean=await render();if(!clean)return null;
@@ -76,7 +103,7 @@ export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,
   if(!Array.isArray(historicalSourceBands)||historicalSourceBands.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3]))return null;
   const inBand=(x,y)=>historicalSourceBands.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]),merged=new Uint8ClampedArray(base.pixels),changes=[];let historicalOwned=0;
   for(let i=0;i<merged.length;i+=4){const x=i/4%w,y=Math.floor(i/4/w);if(!inside(x,y)||eq(original.pixels,candidate.pixels,i))continue;
-   if(priorOwnerPixelBoxes.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3])){stage("prior-owner-pixel-overlap");return null;}
+   if(retainedPriorOwnerPixelOverlap(priorOwnerPixelBoxes,x,y)){stage("prior-owner-pixel-overlap");return null;}
    if(inBand(x,y)){if(!historicalBandSourceRemoval(original.pixels,clean.pixels,candidate.pixels,i)){stage("historical-blank-held");return null;}historicalOwned++;}
    if(!eq(base.pixels,original.pixels,i))return null;merged.set(candidate.pixels.subarray(i,i+4),i);changes.push(i);
   }

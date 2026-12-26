@@ -35,5 +35,21 @@ test('Fo17-shaped protected source-only markers with null target do not obscure 
  assert.equal(collectRetainedNativePreviewCandidates(units.slice(0,2)).candidates.length,0);
  assert.equal(collectRetainedNativePreviewCandidates([...units,{orig,tr:null}]).candidates.length,1);
  assert.equal(collectRetainedNativePreviewCandidates([...units,{orig,tr}]).candidates.length,2);
- assert.deepEqual(retainedNativePreviewDiagnostic({stage:'target-not-current',recognized:1,candidates:0,targetCurrent:false,raw:'secret'}),{stage:'target-not-current',recognized:1,candidates:0,targetCurrent:false,ownerGeometry:false,exactOwnerLedger:false,procedureCurrent:false});
+ assert.deepEqual(retainedNativePreviewDiagnostic({stage:'target-not-current',recognized:1,candidates:0,targetCurrent:false,raw:'secret'}),{stage:'target-not-current',recognized:1,candidates:0,targetCurrent:false,ownerGeometry:false,exactOwnerLedger:false,procedureCurrent:false,priorStamps:0,hardStamps:0,protectedKind:'unknown'});
+});
+
+test('only exact live committed stamp identity changes coarse crop overlap to prior pixel protection',async()=>{
+ const {partitionRetainedPreviewStampOwners,retainedPreviewHardConflict,retainedPriorOwnerPixelOverlap}=await import('../src/native-retained-preview.mjs');
+ const stamp=[10,20,30,40],box=[10,20,30,40],painted=[box],units=[{orig:'prior',tr:'先前'}],placements=[{rowId:0,source:'prior',translation:'先前',boxes:painted}],receipts=new WeakMap([[stamp,{painted,box}]]),args={stamps:[stamp],receipts,project:q=>q.slice(),placements,units,selectedOrdinal:1};
+ const crop=[[25,35,50,55]];assert.equal(retainedPreviewHardConflict(crop,[box],[]),'fixed'); // old held
+ const classified=partitionRetainedPreviewStampOwners(args);assert.deepEqual(classified,{hard:[],prior:[box]});
+ assert.equal(retainedPreviewHardConflict(crop,[],[{kind:'stamp-unknown',boxes:classified.hard}]),null);
+ assert.equal(retainedPriorOwnerPixelOverlap(classified.prior,28,38),true); // actual target/source delta must hold
+ assert.equal(retainedPriorOwnerPixelOverlap(classified.prior,31,41),false);
+ for(const bad of [{receipts:new WeakMap()},{placements:[{...placements[0],boxes:[box.slice()]}]},{units:[{orig:'prior',tr:'不同'}]},{selectedOrdinal:0},{placements:[placements[0],placements[0]]},{protectedPaint:[box]},{stamps:[stamp,stamp.slice()]}]){
+  const r=partitionRetainedPreviewStampOwners({...args,...bad});assert.equal(r.prior.length,0);assert.equal(retainedPreviewHardConflict(crop,[],[{kind:'stamp-unknown',boxes:r.hard}]),'stamp-unknown');
+ }
+ assert.equal(retainedPreviewHardConflict(crop,[],[{kind:'protected-paint',boxes:[box]}]),'protected-paint');
+ assert.equal(retainedPreviewHardConflict(crop,[],[{kind:'halo',boxes:[box]}]),'halo');
+ assert.equal(retainedPreviewHardConflict(crop,[],[{kind:'foreign-private-data',boxes:[box]}]),'unknown');
 });
