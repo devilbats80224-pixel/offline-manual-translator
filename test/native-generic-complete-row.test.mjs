@@ -12,6 +12,9 @@ import {preparePureNativeOwnerVisibility} from '../src/pdf-native-scoped-omissio
 import {createReviewedGenericCommitCollector,readReviewedGenericCommittedFullOwnerPages} from '../src/native-generic-commit-collector.mjs';
 import {nativeItemOwnershipForDocument,nativeStableLineSourceSHAForDocument,bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {readGenericUiSaveReport,bindGenericUiOwners} from './native-reviewed-generic-ui-proof.mjs';
+import {verifyGenericUiFragmentFit} from './native-reviewed-generic-ui-visible.mjs';
+import {nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
 import {noteRenderUnitChange} from '../src/render-unit-revision.mjs';
 const fontDir=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
 const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFonts:false,fontExtraProperties:true,isEvalSupported:false,standardFontDataUrl:fontDir,verbosity:VerbosityLevel.ERRORS,...extra});
@@ -46,6 +49,22 @@ test('actual complete two-line source/target owner commits atomically; empty lin
   assert.deepEqual(row.tiles.map(t=>t.stableLineSHA),o.draw.map((_,i)=>nativeStableLineSourceSHAForDocument(f.doc,1,0,i)));
   assert.notEqual(row.tiles[0].stableLineSHA,row.tiles[1].stableLineSHA);
   assert.deepEqual(views.map(t=>t.lineItemSHA),nativeItemOwnershipForDocument(f.doc,1).rows[0].lineItemSHAs);
+  const section=f.doc.sections[0],ownership=nativeItemOwnershipForPage(section),reported={page:1,ordinals:[0],rows:[row]},body={source:section.units.map(u=>u.orig),target:section.units.map(u=>u.tr??u.orig)},report={kind:'native-reviewed-generic-save-boundary',state:'diagnostic',mode:'same-page',pages:[reported],finalSHA:H(source)};
+  assert.deepEqual(readGenericUiSaveReport([report],H(source),1,1),report);
+  const result=bindGenericUiOwners({section,ownership,sourceDocument:f.doc,reported,body});
+  assert.deepEqual(result.selected.map(q=>[q.ordinal,q.tile,q.used,q.source,q.target]),o.unit.boxes.map((b,i)=>[0,i,i===0,b.text,o.unit.tr]));
+  for(const wrong of [{...row,tiles:row.tiles.slice(0,1)},{...row,tiles:row.tiles.slice().reverse()},{...row,tiles:row.tiles.map(t=>({...t,used:false}))},{...row,targetSHA:'0'.repeat(64)},{...row,tiles:row.tiles.map((t,i)=>i===0?{...t,stableLineSHA:'0'.repeat(64)}:t)},{...row,tiles:row.tiles.map((t,i)=>i===1?{...t,scope:[...t.scope.slice(0,3),t.scope[3]+1]}:t)}])
+   assert.throws(()=>bindGenericUiOwners({section,ownership,sourceDocument:f.doc,reported:{...reported,rows:[wrong]},body}));
+  assert.throws(()=>bindGenericUiOwners({section,ownership,sourceDocument:f.doc,reported,body,workerScopes:[row.tiles[1].scope]}));
+  assert.throws(()=>bindGenericUiOwners({section,ownership,sourceDocument:f.doc,reported,body:{...body,target:['另一個內容',...body.target.slice(1)]}}));
+  assert.equal(bindGenericUiOwners({section,ownership,sourceDocument:f.doc,reported:{...reported,rows:[{...row,tiles:row.tiles.map(t=>({...t,used:true,fragmentSHA:H('另一段')}))}]},body}).selected.every(t=>t.used),true);
+  const measure=createCanvas(8,8),raw=await f.originalPage.getTextContent(),fitArgs={unit:o.unit,target:o.unit.tr,tiles:row.tiles,originalPage:f.originalPage,raw,canvas:measure};
+  try{
+   assert.equal(await verifyGenericUiFragmentFit(fitArgs),true);
+   assert.equal(await verifyGenericUiFragmentFit({...fitArgs,tiles:row.tiles.map((t,i)=>i===0?{...t,fragmentSHA:H('另一段')}:t)}),false);
+   assert.equal(await verifyGenericUiFragmentFit({...fitArgs,tiles:row.tiles.map(t=>({...t,used:true,fragmentSHA:H('另一段')}))}),false);
+   assert.equal(await verifyGenericUiFragmentFit({...fitArgs,tiles:row.tiles.slice().reverse()}),false);
+  }finally{measure.width=measure.height=1;}
   noteRenderUnitChange(o.unit);o.unit.put('其他');assert.equal(readReviewedGenericCommittedFullOwnerPages(batch),null);o.unit.put('清潔並檢查此部件');assert.equal(readReviewedGenericCommittedFullOwnerPages(batch),null);
  }finally{await f.close();}
 });

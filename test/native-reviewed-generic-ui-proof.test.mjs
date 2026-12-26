@@ -67,3 +67,19 @@ test('actual generic cohort gate rejects legacy-only and mismatched-mode success
  assert.deepEqual(missingGenericUiModes('both',{ordinary:1,sop:1}),[]);
  assert.deepEqual(missingGenericUiModes('ordinary',{ordinary:1,sop:0}),[]);
 });
+
+test('every multi-line source tile omitted; all-used needs target ink in every tile, unused permits zero only',()=>{
+ const w=56,h=40,frame=()=>({w,h,pixels:new Uint8Array(w*h*3).fill(255)}),set=(f,x,y,v)=>f.pixels.fill(v,(y*w+x)*3,(y*w+x)*3+3);
+ const block=(f,x0,y0,v)=>{for(let y=y0;y<y0+5;y++)for(let x=x0;x<x0+5;x++)set(f,x,y,v);};
+ const setup=used=>{const original=frame(),originalHidden=frame(),originalClean=frame(),baseline=frame(),hidden=frame(),expected=frame(),output=frame();
+  for(const f of [original,baseline]){block(f,4,4,0);block(f,4,24,0);}
+  block(output,12,4,0);if(used)block(output,12,24,0);
+  return {original,originalHidden,originalClean,baseline,hidden,expected,output,view:[0,0,w,h],selected:[{scope:[2,28,20,38],used:true},{scope:[2,8,20,18],used}],protectedScopes:[],dpi:72};
+ };
+ assert.equal(genericUiPopplerPixels(setup(true)),true);
+ assert.equal(genericUiPopplerPixels(setup(false)),true);
+ let q=setup(true);block(q.output,12,24,255);assert.equal(genericUiPopplerPixels(q),false);
+ q=setup(false);set(q.output,12,24,254);assert.equal(genericUiPopplerPixels(q),false,'unused must have zero target delta, even pale');
+ q=setup(false);for(const f of [q.originalHidden,q.originalClean,q.hidden,q.expected,q.output])block(f,4,24,0);assert.equal(genericUiPopplerPixels(q),false,'unused source still must be removed');
+ q=setup(true);set(q.output,35,24,0);assert.equal(genericUiPopplerPixels(q),false);
+});
