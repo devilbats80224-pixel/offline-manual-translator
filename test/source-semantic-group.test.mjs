@@ -332,3 +332,17 @@ test('actual app shared grouped reader schedules complete source once, never pub
  assert.match(app,/if\(readings.length\)nativeParagraphReadings.set\(entry,Object.freeze\(readings\)\)/);
  assert.match(app,/!a\.nativeContinuedParagraph&&!a\.nativeSplitClip&&!a\.sourceFilenameFooter&&!a\.reviewedPair&&\$\('learning-collect'\)\.checked/);
 });
+
+test('one synchronous current paragraph proof reads each complete native page snapshot and owner only once',async()=>{
+ const {d,p,groups}=await continuedFixture(),g=groups[0];assert.ok(g);
+ // Descriptor observation is passive and synchronous. Count the full page
+ // reads on the actual helper, never mock source proof or accept stale data.
+ const descriptor=Object.getOwnPropertyDescriptor;let pageViewReads=0;
+ Object.getOwnPropertyDescriptor=function(obj,key){if(obj===p&&key==='view')pageViewReads++;return descriptor(obj,key);};
+ try{assert.equal(nativeSemanticGroupCurrent(g,d),true);}
+ finally{Object.getOwnPropertyDescriptor=descriptor;}
+ assert.equal(pageViewReads,2,'one page snapshot and one complete owner read only');
+ const box=p.units[1].boxes[0],before=box.x;
+ box.x+=1;assert.equal(nativeSemanticGroupCurrent(g,d),false);box.x=before;
+ assert.equal(nativeSemanticGroupCurrent(g,d),true,'fresh synchronous proof must recompute, not cache across calls');
+});

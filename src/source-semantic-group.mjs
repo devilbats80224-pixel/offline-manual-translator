@@ -113,10 +113,23 @@ function make(doc,edition,role,pages,occurrences){
 }
 export function nativeSemanticGroupCurrent(group,doc){
  const r=receipts.get(group?.token);
- try{return !!r&&r.group===group&&r.doc===doc&&r.edition===own(doc,'fileDigest')&&group.source===r.source&&group.members===r.members&&group.role===r.role&&
- [...r.pages].every(([index,before])=>currentSnapshot(before,snapshot(doc,index)))&&
- JSON.stringify(r.members.map(m=>nativeItemOwnershipForDocument(doc,m.page)?.rows[m.ordinal]??null))===r.itemGraph&&
- (r.role!=='native-continued-paragraph'||paragraphFonts(r.members.map(m=>snapshot(doc,m.page-1)?.rows[m.ordinal]).filter(Boolean))===r.fontStamp);}catch{return false;}
+ try{
+  if(!r||r.group!==group||r.doc!==doc||r.edition!==own(doc,'fileDigest')||group.source!==r.source||group.members!==r.members||group.role!==r.role)return false;
+  // One synchronous exact graph and owner proof per physical page per
+  // invocation. Never retain these mutable-source observations across calls,
+  // awaits, or revisions; all original row, font and owner gates remain.
+  const pages=new Map(),owners=new Map();
+  for(const [index,before] of r.pages){
+   const now=snapshot(doc,index);if(!currentSnapshot(before,now))return false;
+   pages.set(index,now);
+  }
+  const itemProof=r.members.map(m=>{
+   if(!owners.has(m.page))owners.set(m.page,nativeItemOwnershipForDocument(doc,m.page));
+   return owners.get(m.page)?.rows[m.ordinal]??null;
+  });
+  return JSON.stringify(itemProof)===r.itemGraph&&
+   (r.role!=='native-continued-paragraph'||paragraphFonts(r.members.map(m=>pages.get(m.page-1)?.rows[m.ordinal]).filter(Boolean))===r.fontStamp);
+ }catch{return false;}
 }
 // New groups are scoped read proposals, never replacement of two native units
 // with a synthetic row. Cross-page proposals require a simple one-column page
