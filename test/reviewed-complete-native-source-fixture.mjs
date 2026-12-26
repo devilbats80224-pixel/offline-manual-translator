@@ -1,0 +1,46 @@
+// The existing mandatory public-source fixture calls this with the actual
+// untouched native page. No browser, inference, original text publication or
+// physical target segmentation.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
+import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups} from '../src/public-reconstructed-body-reading.mjs';
+import {readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
+import {guardDomainSenseDraft,admitsDomainSentence} from '../src/domain-candidate-admission.mjs';
+import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
+import {translationIssues} from '../src/translation-quality.mjs';
+const H=s=>createHash('sha256').update(s).digest('hex');
+const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
+ const pin=reviewed.pages.find(p=>p.edition===args.edition&&p.page===args.section.p);
+ if(!pin)return {groups:0,members:0,negatives:0};
+ const s=args.section,newRows=proof.readings.filter(r=>r.reviewedCompleteNativeGroup);
+ assert.deepEqual(newRows.map(r=>r.targetSHA),pin.groups.map(r=>r.targetSHA));
+ assert.equal(readPublicReconstructedPrimaryGroups(proof,{edition:args.edition,section:s,sections:doc.sections}),null);
+ let members=0;
+ for(const [i,g] of pin.groups.entries()){
+  const source=g.rows.map(r=>s.units[r.index].text).join(' '),r=newRows[i];
+  assert.equal(H(source),g.sourceSHA);assert.equal(H(r.target),g.targetSHA);assert.equal(r.source,source);
+  assert.ok(printedNumericInvariant(source,r.target).exact);assert.ok(admitsDomainSentence(source,r.target));assert.deepEqual(translationIssues(source,r.target,true),[]);
+  assert.equal(r.sourceOnly,true);assert.equal(r.review,true);assert.equal(r.paintAuthority,false);assert.equal(r.ownerApproved,false);assert.equal(r.automaticStore,false);
+  for(const a of g.rows){assert.equal(H(s.units[a.index].text),a.sourceSHA);assert.ok(proof.affectedRows.some(q=>q.index===a.index&&q.sourceSHA===a.sourceSHA));members++;}
+ }
+ const token=await preparePublicReconstructedBodyReading(args);assert.ok(token);
+ const body={label:s.label,lines:s.units.map(u=>u.text),result:s.units.map(u=>u.orig)},d={fileDigest:args.edition,sections:doc.sections,publicReconstructedBodyReadingAt:p=>p===s.p?readPublicReconstructedBodyReading(token):null},job={doc:d,sections:[body]},before=JSON.stringify(body),start=app.indexOf('async function reconstructedBodySection('),end=app.indexOf('function card(',start);
+ assert.ok(start>0&&end>start);let revision=0,override=null;
+ const bindings={coverageRevision:()=>[revision],termsFor:()=>new Map(),memoryScopeFor:()=> 'fab',fileCorrectionScope:()=> 'fab:document-'+args.edition,scopeFor:()=> 'fab',sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,t)=>t===override?'owner correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading};
+ const run=new Function(...Object.keys(bindings),app.slice(start,end)+'return reconstructedBodySection;')(...Object.values(bindings));
+ const card=await run(job,body);assert.ok(card?.current());assert.equal(JSON.stringify(body),before);assert.ok(pin.groups.every(g=>card.section.result.map(H).includes(g.targetSHA)));
+ let negatives=0;override=s.units[pin.groups[0].rows[0].index].text;revision++;assert.equal(card.current(),false);assert.equal(await run(job,body),null);override=null;negatives++;
+ const fake={...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},sections=doc.sections.slice();sections[s.p-1]=fake;
+ const forged=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,section:fake,sections}));
+ assert.ok(!forged?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
+ assert.equal(await preparePublicReconstructedBodyReading({...args,edition:'0'.repeat(64)}),null);negatives++;
+ const neighbor=s.units[pin.groups[0].rows[0].index-1],old=neighbor.text;neighbor.text=neighbor.orig=old+' drift';
+ try{assert.equal(readPublicReconstructedBodyReading(token),null);}finally{neighbor.text=neighbor.orig=old;}
+ assert.ok(!readPublicReconstructedBodyReading(token)?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
+ const exact=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));
+ assert.deepEqual(exact?.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),pin.groups.map(g=>g.targetSHA));
+ return {groups:newRows.length,members,negatives};
+}

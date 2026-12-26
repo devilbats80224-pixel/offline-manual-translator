@@ -82,7 +82,7 @@ export async function verifyAdjacentLogicalSourceFixture(root){
     sourceChecks=0;const observed=observe();assert.equal(sourceChecks,3);assert.equal(observed.length,1);assert.deepEqual(observed[0].dataset,{nativeLogicalAttempt:'source-not-admissible',page:String(page),ordinal:String(identity.ordinal),edition,ownerSha:identity.ownerSHA,originalSourceSha:identity.originalSourceSHA,logicalSourceSha:identity.logicalSourceSHA});
     body.result[identity.ordinal]='different';assert.equal(observe().length,0);body.result[identity.ordinal]=member.orig;assert.equal(observe().length,0);
     attemptLive=false;assert.equal(outcome(),null);assert.equal(observe().length,0);attemptLive=true;assert.equal(outcome(),null);assert.equal(observe().length,0);negative+=3;
-    let calls=0;const options={terms:new Map(),context,current:()=>live,translate:async()=>{calls++;return '錯誤 999999 nm';}};
+    let calls=0;const options={terms:new Map(),context:{...context,maintenanceContext:false},current:()=>live,translate:async()=>{calls++;return '錯誤 999999 nm';}};
     assert.equal(await translateAdjacentLogicalReading(g,doc,options),null);
     assert.equal(await translateAdjacentLogicalReading(g,doc,options),null);
     assert.equal(calls,1);assert.equal(readAdjacentLogicalDraft(g,doc),null);assert.ok(section.units.every(u=>u.tr===null));negative++;

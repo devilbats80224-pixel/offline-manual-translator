@@ -4,17 +4,25 @@
 // This proof is reading-only; never an owner, placement or learning grant.
 import {readReticleUnloadUiPair,readReticleUnloadUiWhole} from './publisher-equipment-ui-relations.mjs';
 import catalog from './public-reconstructed-body-catalog.json' with {type:'json'};
+import reviewedComplete from './reviewed-complete-native-source-groups.json' with {type:'json'};
+import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
+import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
+import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {printedNumericInvariant,printedNumericTokens} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(catalog);
+freeze(reviewedComplete);
 const byPage=new Map(catalog.map(g=>[g.edition+':'+g.page,g]));
+const reviewedByPage=new Map(reviewedComplete.pages.map(g=>[g.edition+':'+g.page,g]));
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
 const shaText=text=>digest(new TextEncoder().encode(text));
 const own=(x,k)=>{const d=Object.getOwnPropertyDescriptor(x,k);return !!d&&Object.hasOwn(d,'value');};
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 function dense(a,max){if(!Array.isArray(a)||a.length>max||Reflect.ownKeys(a).length!==a.length+1)return false;for(let i=0;i<a.length;i++)if(!own(a,String(i)))return false;return true;}
-export const publicReconstructedBodyPages=Object.freeze(catalog.map(({edition,page,pageCount,rotation,rawCount})=>Object.freeze({edition,page,pageCount,rotation,rawCount})));
+export const publicReconstructedBodyPages=Object.freeze([...catalog,...reviewedComplete.pages.filter(g=>!byPage.has(g.edition+':'+g.page))].map(({edition,page,pageCount,rotation,rawCount})=>Object.freeze({edition,page,pageCount,rotation,rawCount})));
 function snapshot(raw,section){
  if(!raw||!own(raw,'items')||!dense(raw.items,1500)||!section||!['p','view','units'].every(k=>own(section,k))||!own(section.view,'rotation')||!dense(section.units,1500))return null;
  const items=raw.items,units=section.units,rawRows=[],nativeRows=[],transforms=[],boxes=[];
@@ -240,10 +248,42 @@ async function exactFo11NitrideSupplement(g,s,current){
  return {reading:Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,retainTargetSHA:null,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false}),affected:q.affected};
 }
 const tokens=new WeakMap(),proofs=new WeakMap();
+// Independently reviewed complete native source sentences can coexist with
+// an older reading on the same page. Exact native member ownership and
+// surrounding source are required; never borrow OCR scope or create physical
+// row targets from one whole sentence. No arbitrary caller pin input.
+function reviewedCompleteNativeGroups(pin,g,s,occupied,current){
+ if(!pin||['edition','page','pageCount','rotation','rawCount','rawSHA','nativeSHA'].some(k=>pin[k]!==g[k])||!dense(pin.groups,20)||!pin.groups.length||!current())return null;
+ const affected=[],readings=[],seen=new Set(occupied.map(r=>r.index)),proofs=[];
+ const owner=nativeItemOwnershipForPage(s.section);if(!owner)return null;
+ const ownerCurrent=()=>{
+  const now=nativeItemOwnershipForPage(s.section);
+  return !!now&&proofs.every(([index,stamp])=>JSON.stringify(now.rows[index])===stamp);
+ };
+ for(const q of pin.groups){
+  if(!dense(q.rows,20)||!q.rows.length||typeof q.target!=='string'||!/[\p{Script=Han}]/u.test(q.target))return null;
+  const indices=q.rows.map(r=>r.index),first=indices[0],last=indices.at(-1);
+  if(first<1||last>=s.nativeRows.length-1||indices.some((index,k)=>!Number.isSafeInteger(index)||seen.has(index)||k>0&&index!==indices[k-1]+1))return null;
+  const source=indices.map(i=>s.nativeRows[i][0]).join(' ');
+  if(boundedSourceSHA256(source)!==q.sourceSHA||boundedSourceSHA256(q.target)!==q.targetSHA||
+   boundedSourceSHA256(s.nativeRows[first-1][0])!==q.previousSHA||boundedSourceSHA256(s.nativeRows[last+1][0])!==q.nextSHA||
+   !printedNumericInvariant(source,q.target).exact||translationIssues(source,q.target,true).length||!admitsDomainSentence(source,q.target)||!acceptsApprovedBrandText(source,q.target)||!acceptsApprovedEtchText(source,q.target))return null;
+  const owned=[];
+  for(const r of q.rows){
+   const row=owner.rows[r.index],stamp=JSON.stringify(row);
+   if(row?.role!=='native-extraction-source-items-only'||row.sourceSHA!==r.sourceSHA||boundedSourceSHA256(s.nativeRows[r.index][0])!==r.sourceSHA||boundedSourceSHA256(stamp)!==r.ownerSHA)return null;
+   owned.push(...row.indices);proofs.push([r.index,stamp]);seen.add(r.index);affected.push({index:r.index,sourceSHA:r.sourceSHA});
+  }
+  if(owned.some((n,i)=>i>0&&n<=owned[i-1]))return null;
+  readings.push(Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true}));
+ }
+ return current()&&ownerCurrent()?{readings,affected,current:ownerCurrent}:null;
+}
 export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section,sections=null}={}){
  try{
   if(typeof edition!=='string'||!section||!own(section,'p')||!Number.isSafeInteger(section.p)||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||source.length>24*1024*1024||!source.length)return null;
-  const g=byPage.get(edition+':'+section.p);if(!g||pageCount!==g.pageCount)return null;
+  const key=edition+':'+section.p,base=byPage.get(key),reviewed=reviewedByPage.get(key);
+  const g=base??(reviewed?{...reviewed,affected:[],members:[]}:null);if(!g||pageCount!==g.pageCount)return null;
   const s=snapshot(raw,section);if(!s||s.rotation!==g.rotation||s.items.length!==g.rawCount||Object.hasOwn(g,'nativeGroups')&&!nativeReadingPartition(g,s.nativeRows))return null;
   const bytes=Uint8Array.from(source),sameBytes=()=>source.length===bytes.length&&bytes.every((b,i)=>b===source[i]);
   const current=()=>live(s)&&sameBytes();
@@ -328,11 +368,20 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
   if(wipe){readings.push(wipe.reading);affected.push(...wipe.affected);}
   if(amatScrub){readings.push(...amatScrub.readings);affected.push(...amatScrub.affected);}
   if(nitride){readings.push(nitride.reading);affected.push(...nitride.affected);}
-  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),readings:Object.freeze(readings),affected:affected.length,affectedRows:Object.freeze(affected.map(r=>Object.freeze({...r})))});return token;
+  const complete=reviewedCompleteNativeGroups(reviewed,g,s,affected,current);
+  if(!base&&!complete)return null;
+  // Observed drift irrevocably revokes only the new reviewed reading, not a
+  // distinct existing catalogue's independently validated reading/primary.
+  const scope=(rows,affected)=>({readings:Object.freeze(rows),affected:affected.length,affectedRows:Object.freeze(affected.map(r=>Object.freeze({...r})))});
+  const ordinary=base?scope(readings,affected):null;
+  let reviewedValid=!!complete;
+  const reviewedScope=complete?scope([...readings,...complete.readings],[...affected,...complete.affected]):null;
+  const reviewedCurrent=()=>{if(!reviewedValid)return false;try{reviewedValid=current()&&complete.current();}catch{reviewedValid=false;}return reviewedValid;};
+  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),ordinary,reviewedScope,reviewedCurrent});return token;
  }catch{return null;}
 }
 export function readPublicReconstructedBodyReading(token){
- try{const proof=tokens.get(token);if(!proof?.current())return null;const result=Object.freeze({readings:proof.readings,affected:proof.affected,affectedRows:proof.affectedRows,sourceOnly:true,paintAuthority:false,ownerApproved:false,automaticStore:false});proofs.set(result,proof);return result;}catch{return null;}
+ try{const proof=tokens.get(token);if(!proof)return null;const reviewedCurrent=proof.reviewedCurrent();if(!proof.current())return null;const scope=reviewedCurrent?proof.reviewedScope:proof.ordinary;if(!scope)return null;const result=Object.freeze({...scope,sourceOnly:true,paintAuthority:false,ownerApproved:false,automaticStore:false});proofs.set(result,proof);return result;}catch{return null;}
 }
 
 function primaryDocumentCurrent(p,sections){

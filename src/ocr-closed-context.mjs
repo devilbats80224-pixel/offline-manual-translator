@@ -19,6 +19,37 @@ const contiguous=(a,b)=>{
 // names are preserved as printed and never inferred from neighboring text.
 export function readClosedOcrMeaning(rows){
  const a=rows.map(clean);
+ // Complete cross-line cleaning tasks. Each returned reading follows the
+ // original line's role; a terminal condition is mandatory, never invented.
+ const fresh=a[0].match(/^Step (\d{1,3}): Replace (?:the )?(MiraWIPE[®™]?) with a fresh (MiraWIPE[®™]?),? as necessary,? and continue(?: (wiping))?$/iu);
+ if(fresh){
+  const first='步驟 '+fresh[1]+'：視需要以新的 '+fresh[3]+' 高纖無塵布更換 '+fresh[2]+' 高纖無塵布，並繼續';
+  let m;
+  if(a.length===2&&fresh[4]&&(m=a[1].match(/^(hot plate) until (MiraWIPE[®™]?) is no longer able to remove visible film$/iu)))
+   return [first+'擦拭','加熱板，直到 '+m[2]+' 高纖無塵布不再能去除可見薄膜。'];
+  if(a.length===3&&fresh[4]&&(m=a[1].match(/^(Degas Chamber) until (MiraWIPE[®™]?) no longer is able to remove process film from$/iu))&&/^chamber$/iu.test(a[2]))
+   return [first+'擦拭 ',m[1]+'，直到 '+m[2]+' 高纖無塵布不再能從 ','Chamber 上去除製程薄膜。'];
+  if(a.length===3&&!fresh[4]&&(m=a[1].match(/^wiping (HDP process chamber) until (MiraWIPE[®™]?) no longer is able to remove$/iu))&&/^process film from chamber$/iu.test(a[2]))
+   return [first,'擦拭 HDP 製程 Chamber，直到 '+m[2]+' 高纖無塵布不再能去除 ','Chamber 上的製程薄膜。'];
+ }
+ const damp=a[0].match(/^Step (\d{1,3}): (?:Dampen the (HT5790S MiraWIPES[®™]?) with IPA|Using IPA, dampen the (HT5790S MiraWIPES[®™]?)[,]?) (?:and )?perform a THOROUGH AND$/iu);
+ if(damp){
+  const first='步驟 '+damp[1]+'：以 IPA 沾濕 '+(damp[2]??damp[3])+' 高纖無塵布，進行徹底且';
+  if(a.length===2&&/^EFFECTIVE FINAL WIPE PROCEDURE of the entire lid$/iu.test(a[1]))return [first,'有效的最終擦拭程序，擦拭整個上蓋。'];
+  if(a.length===3&&/^EFFECTIVE FINAL WIPE-DOWN of the entire buffer lid assembly\s*[-–—]\s*including$/iu.test(a[1])&&/^quartz windows, slots and all vacuum sealing surfaces$/iu.test(a[2]))return [first,'有效的最終擦拭，涵蓋整個 Buffer 上蓋組件，包括','石英窗、狹槽及所有真空密封面。'];
+  const q=a[1]?.match(/^EFFECTIVE FINAL WIPE-DOWN of the entire (Quantum[-–]X Process Chamber),$/iu);
+  if(a.length===3&&q&&/^including o-ring grooves and all vacuum sealing surfaces$/iu.test(a[2]))return [first,'有效的最終擦拭，涵蓋整個 '+q[1].replace(/ Process Chamber$/iu,' 製程 Chamber')+'，','包括 O-ring 溝槽及所有真空密封面。'];
+ }
+ if(a.length===2){
+  const v=a[0].match(/^Step (\d{1,3}): Using (?:the )?same technique, wipe the inside of the (VAT valve|isolation valve) with (?:the )?(HT4754)$/iu);
+  if(v&&/^UltraSOLV[®™]? Sponge$/iu.test(a[1]))return ['步驟 '+v[1]+'：沿用相同手法，使用 '+v[3]+' ',a[1]+' 無塵清潔海綿擦拭 '+(v[2].toLowerCase()==='vat valve'?'VAT 閥':'隔離閥')+'內部。'];
+  const pm=a[0].match(/^EFFECTIVELY PM THE (TEL [A-Z0-9]+ CLEANTRACK) IN A TIMELY MANNER USING SUPERIOR PM TECHNIQUES$/u);
+  if(pm&&/^THAT ELIMINATE THE USE OF IPA, REDUCE TOOL DOWNTIME AND IMPROVE PARTICLE PERFORMANCE$/u.test(a[1]))return ['採用優良的 PM 技術，及時且有效地保養 '+pm[1]+'，','免用 IPA、減少機台停機時間並改善粒子表現。'];
+ }
+ if(a.length===3){
+  const v=a[0].match(/^Step (\d{1,3}): Wipe the chamber periodically with the (UltraSOLV[®™]? Sponge) during the scrub$/iu),end=a[2].match(/^the DI water \(See Fig (\d{1,3}) (&|and) (\d{1,3})\)$/iu);
+  if(v&&end&&/^process\. When the sponge becomes loaded up with process residue wring it out in$/iu.test(a[1]))return ['步驟 '+v[1]+'：刷洗期間定期使用 '+v[2]+' 無塵清潔海綿擦拭 Chamber，','海綿沾滿製程殘留物時，將其在','去離子水中擰洗乾淨（見圖 '+end[1]+' 與 '+end[3]+'）。'];
+ }
  if(a.length===2){
   const m=a[0].match(/^TO PM THE ((?:AMAT|LAM|TEL|KLA|ASML) [A-Z0-9®™/ -]{2,75}) CHAMBER IN AN? (?:EFFECTIVE AND TIMELY|TIMELY AND EFFECTIVE) MANNER,? WHILE$/u);
   if(m&&/^IMPROVING PARTICLE PERFORMANCE, TOOL RECOVERY AND MAXIMIZ(?:E|ING) TOOL UP[- ]?TIME$/u.test(a[1]))return ['及時且有效地保養 '+m[1]+' Chamber，','同時改善粒子表現與機台復機效率，並最大化機台運行時間。'];

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 // Exercise the same request handler used by the physical full-origin-clear
 // fixture without starting a browser or opening any user profile/data.
-test('full-origin-clear fixture serves only the three exact public JSON imports',async()=>{
+test('full-origin-clear fixture serves only the four exact public JSON imports',async()=>{
  const source=fileURLToPath(new URL('../src/',import.meta.url));
  const script=await readFile(new URL('./local-backup-full-origin-clear-browser.mjs',import.meta.url),'utf8');
  const from=script.indexOf('const server=createServer('),to=script.indexOf("server.listen(0,'127.0.0.1')",from);
@@ -17,7 +17,7 @@ test('full-origin-clear fixture serves only the three exact public JSON imports'
  try{
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const origin='http://127.0.0.1:'+server.address().port;
-  const permitted=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json'];
+  const permitted=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','reviewed-complete-native-source-groups.json'];
   // Read the actual static graph of the four browser entry imports. New
   // transitive JSON dependencies must be explicitly and narrowly reviewed.
   const seen=new Set(),jsonImports=new Set();

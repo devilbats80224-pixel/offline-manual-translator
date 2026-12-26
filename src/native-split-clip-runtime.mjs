@@ -14,6 +14,7 @@ import {parseGlossary,renderText} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {admitsDomainSentence,guardDomainSenseDraft} from './domain-candidate-admission.mjs';
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
+import {reviewedReconstructedSingle,reviewedReconstructedGroup} from './reviewed-reconstructed-reading.mjs';
 import {completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft} from './source-semantic-group.mjs';
 const candidates=new WeakMap(),draftInputs=new WeakMap();
 const graph=s=>JSON.stringify(nativeSourceGraph(s));
@@ -299,7 +300,8 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  record.promise=(async()=>{
   try{
    if(!live())return null;
-   const answer=deterministic?{text:deterministic.text,review:true,verifiedProcedure:false,untranslated:false}:await renderText(source,terms,async(text,reason)=>{
+   const relation=deterministic?reviewedReconstructedSingle({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source}):null;
+   const answer=deterministic?{text:relation?.text??deterministic.text,review:true,verifiedProcedure:false,untranslated:false}:await renderText(source,terms,async(text,reason)=>{
     if(!live())throw Error('logical source draft budget held');
     if(requests!==0){retryHeld=true;throw Error('logical source draft budget held');}
     requests++;let response;try{response=await translate(text,reason,logicalContext);}catch(e){providerFailed=true;throw e;}
@@ -312,7 +314,9 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
    const targetSHA=boundedSourceSHA256(answer.text);
    if(!targetSHA||!live())return null;
    attempt.state='screened';
-   record.target=Object.freeze({sourceSHA:proof.sourceSHA,targetSHA,text:answer.text,sourceOnly:true,review:true,semanticAccepted:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false});
+   const reading={sourceSHA:proof.sourceSHA,targetSHA,text:answer.text,sourceOnly:true,review:true,semanticAccepted:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false};
+   const reviewedRelation=relation?.targetSHA===targetSHA?relation:null;
+   record.target=Object.freeze({...reading,...(reviewedRelation?{reviewedRelation}:{})});
    return record.target;
   }catch{if(live())attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempt-error':'provider-not-asked';return null;}
  })();
@@ -349,11 +353,33 @@ const overlapLogical=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
 const logicalBoxOK=(b,v,selected=true)=>b&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.w>0&&b.h>0&&b.x>=0&&b.y>=0&&b.x+b.w<=v.width&&b.y+b.h<=v.height&&(!selected||b.noOverlay===false);
 const logicalLeading=(a,b)=>Math.abs(a.x-b.x)<=Math.min(3,Math.min(a.h,b.h)*.3)&&Math.abs(a.h-b.h)<=Math.min(2,Math.min(a.h,b.h)*.2)&&a.y-b.y>=Math.max(a.h,b.h)&&a.y-b.y<=Math.max(a.h,b.h)*1.65;
 const logicalFont=(b,end)=>{const rs=b.styleRuns;return Array.isArray(rs)&&rs.length?rs[end?rs.length-1:0]?.fontName:null;};
-function logicalAdjacentProjection(doc,page,first,claims){
+// A printed numbered heading can start at the section-number margin while
+// its body continuation aligns with the original heading-label run. Admit
+// that measured hanging indent only for an exact complete role grammar,
+// not merely because text looks related. All ownership, leading, overlap
+// and original geometry checks below remain independently required.
+function structuredHangingLeading(a,lines,source,members){
+ if(a.boxes.length!==1||lines.length<2||!recoveredMaintenanceReading(source))return false;
+ const first=lines[0],right=lines[1],runs=first.styleRuns,body=logicalFont(first,true);
+ if(!Array.isArray(runs)||runs.length<3||!/^\d{1,2}\.\d{1,2}$/u.test(runs[0]?.text??'')||!body||runs[1]?.fontName===body||
+    typeof runs[1]?.text!=='string'||!runs.slice(1,-1).some(r=>typeof r.text==='string'&&r.text.trim().endsWith(':'))||
+    !Number.isFinite(runs[1].x)||right.x-first.x<=0||right.x-first.x>3*right.h||Math.abs(right.x-runs[1].x)>.5||
+    Math.abs(first.x-runs[0].x)>.5||!logicalLeading({...first,x:right.x},right))return false;
+ // A separately printed final word can complete an explicit DI Water
+ // material in a three-member exact grammar. The font change is permitted
+ // only for that final one-word run at the same measured leading/indent;
+ // do not infer an arbitrary fragment or physically overwrite emphasis.
+ const materialTail=members?.length===3&&members[2].orig==='Water.'&&members[2].boxes.length===1&&
+  /\bDI$/u.test(members[1].orig.trim())&&/\bDI Water\.$/u.test(source)&&lines.at(-1)===members[2].boxes[0]&&
+  lines.at(-1).styleRuns?.length===1&&logicalFont(lines.at(-1),false)===runs[0].fontName;
+ return lines.slice(1).every((q,i)=>Math.abs(q.x-right.x)<=Math.min(3,Math.min(q.h,right.h)*.3)&&
+  (logicalFont(q,false)===body||materialTail&&q===lines.at(-1))&&(!i||logicalLeading(lines[i],q)));
+}
+function logicalAdjacentProjection(doc,page,first,claims,count=2){
  try{
-  if(!nativeAssociationGraphOwn(doc)||!Number.isSafeInteger(page)||!Number.isSafeInteger(first)||first<0||!Array.isArray(claims)||claims.length>32)return null;
-  const s=doc.sections[page-1],v=s?.view,units=s?.units;if(s?.p!==page||v?.rotation!==0||!Array.isArray(units)||first+1>=units.length||v.viewBox?.[0]!==0||v.viewBox?.[1]!==0)return null;
-  const owners=nativeItemOwnershipForPage(s),a=units[first],b=units[first+1],members=[a,b],indices=[],logical=[],bindings=[];
+  if(!nativeAssociationGraphOwn(doc)||!Number.isSafeInteger(page)||!Number.isSafeInteger(first)||first<0||![2,3].includes(count)||!Array.isArray(claims)||claims.length>32)return null;
+  const s=doc.sections[page-1],v=s?.view,units=s?.units;if(s?.p!==page||v?.rotation!==0||!Array.isArray(units)||first+count>units.length||v.viewBox?.[0]!==0||v.viewBox?.[1]!==0)return null;
+  const owners=nativeItemOwnershipForPage(s),members=units.slice(first,first+count),[a,b]=members,indices=[],logical=[],bindings=[];
   const map=new Map();
   for(const token of claims){const r=draftInputs.get(token);if(!r||r.doc!==doc||r.page!==page||map.has(r.row.unit)||!readSplitClipNativeInput(token,doc,page,r.row.unit))return null;map.set(r.row.unit,token);}
   let corrected=0;
@@ -370,28 +396,31 @@ function logicalAdjacentProjection(doc,page,first,claims){
    }
    logical.push(text);bindings.push([owner.sourceSHA,owner.geometrySHA,owner.indices,owner.lineItemSHAs,boundedSourceSHA256(text)]);
   }
-  if(!corrected||/[.!?;:]$/u.test(logical[0].trim())||!(/^[a-z][a-zA-Z]/u.test(logical[1].trim())))return null;
+  if(!corrected||logical.slice(0,-1).some((part,i)=>/[.!?;:]$/u.test(part.trim())||!(/^[a-z][a-zA-Z]/u.test(logical[i+1].trim()))&&!(count===3&&i===1&&/^[A-Za-z]+\.$/u.test(logical[i+1].trim()))))return null;
   const lines=members.flatMap(u=>u.boxes),firstBox=lines[0],left=a.boxes.at(-1),right=b.boxes[0];
-  if(!logicalFont(left,true)||logicalFont(left,true)!==logicalFont(right,false)||lines.some((q,i)=>Math.abs(q.x-firstBox.x)>Math.min(3,Math.min(q.h,firstBox.h)*.3)||i>0&&!logicalLeading(lines[i-1],q)))return null;
+  const source=logical.join(' ');
+  if(count===3&&!recoveredMaintenanceReading(source))return null;
+  if(!logicalFont(left,true)||logicalFont(left,true)!==logicalFont(right,false)||
+    lines.some((q,i)=>Math.abs(q.x-firstBox.x)>Math.min(3,Math.min(q.h,firstBox.h)*.3)||i>0&&!logicalLeading(lines[i-1],q))&&!structuredHangingLeading(a,lines,source,members))return null;
   // Refuse any competing original owner crossing the same physical region,
   // even if it was not itself independently owned.
-  if(units.some((u,i)=>i!==first&&i!==first+1&&(!Array.isArray(u.boxes)||u.boxes.some(q=>!logicalBoxOK(q,v,false)||lines.some(x=>overlapLogical(x,q))))))return null;
+  if(units.some((u,i)=>(i<first||i>=first+count)&&(!Array.isArray(u.boxes)||u.boxes.some(q=>!logicalBoxOK(q,v,false)||lines.some(x=>overlapLogical(x,q))))))return null;
   // A preceding source member may not silently become an omitted prefix.
   const before=units[first-1];
   if(before&&logicalLeading(before.boxes.at(-1),a.boxes[0])&&!/[.!?]$/u.test(before.orig.trim()))return null;
-  const source=logical.join(' '),parts=completeParagraphParts(source);
-  if(parts?.length!==1||parts[0]!==source)return null;
+  const parts=completeParagraphParts(source);
+  if(!recoveredMaintenanceReading(source)&&(parts?.length!==1||parts[0]!==source))return null;
   return {source,sourceSHA:boundedSourceSHA256(source),members:Object.freeze(members.map((u,i)=>Object.freeze({page,ordinal:first+i,sourceSHA:bindings[i][0],logicalSourceSHA:bindings[i][4],geometrySHA:bindings[i][1]}))),binding:JSON.stringify(bindings)};
  }catch{return null;}
 }
-export function prepareAdjacentLogicalReading({doc,page,first,claims,current=()=>false}={}){
+export function prepareAdjacentLogicalReading({doc,page,first,claims,count=2,current=()=>false}={}){
  try{
   const refs=adjacentClaimsSnapshot(claims);
   if(!refs||typeof current!=='function'||current()!==true||!adjacentClaimsCurrent(claims,refs))return null;
-  const section=doc.sections[page-1],whole=captureDocumentSourceContext(doc),context=captureImageCoverageContext(doc,page,[],whole),projection=logicalAdjacentProjection(doc,page,first,refs);
+  const section=doc.sections[page-1],whole=captureDocumentSourceContext(doc),context=captureImageCoverageContext(doc,page,[],whole),projection=logicalAdjacentProjection(doc,page,first,refs,count);
   if(!context||!projection||!adjacentClaimsCurrent(claims,refs))return null;
   const token=Object.freeze({source:projection.source,sourceSHA:projection.sourceSHA,members:projection.members,sourceOnly:true,paintAuthority:false,automaticStore:false,oldMemoryEligible:false});
-  const state={doc,page,first,section,claims,refs,projection,context,current,valid:true};adjacentLogicalReadings.set(token,state);
+  const state={doc,page,first,count,section,claims,refs,projection,context,current,valid:true};adjacentLogicalReadings.set(token,state);
   return readAdjacentLogicalReading(token,doc)?token:null;
  }catch{return null;}
 }
@@ -400,12 +429,23 @@ export function readAdjacentLogicalReading(token,doc){
  try{
   const live=()=>adjacentClaimsCurrent(r.claims,r.refs)&&r.current()===true&&adjacentClaimsCurrent(r.claims,r.refs)&&doc.sections[r.page-1]===r.section&&pageSourceContextCurrent(r.context,doc,r.page,[]);
   if(!live())return (r.valid=false,null);
-  const p=logicalAdjacentProjection(doc,r.page,r.first,r.refs);
+  const p=logicalAdjacentProjection(doc,r.page,r.first,r.refs,r.count);
   if(!p||p.binding!==r.projection.binding||p.source!==token.source||!live())return (r.valid=false,null);
   return token;
  }catch{r.valid=false;return null;}
 }
 
+// Intact members of a proved mixed group have no damaged-glyph token.
+// Expose their exact member identity only while the whole group is current.
+export function readAdjacentLogicalIntactMember(token,doc,page,unit){
+ try{
+  const group=readAdjacentLogicalReading(token,doc),section=doc?.sections?.[page-1],ordinal=section?.units?.indexOf(unit);
+  const members=group?.members.filter(m=>m.page===page&&m.ordinal===ordinal)??[];
+  if(members.length!==1||unit.orig!==unit.text||unit.orig.includes('\ufffd')||members[0].sourceSHA!==members[0].logicalSourceSHA||
+     boundedSourceSHA256(unit.orig)!==members[0].sourceSHA)return null;
+  return Object.freeze({page,ordinal,source:unit.orig,sourceSHA:members[0].sourceSHA,sourceOnly:true,paintAuthority:false,automaticStore:false});
+ }catch{return null;}
+}
 // No target is ever assigned to a physical member. Share the one bounded
 // complete-source review request and keep its result on the group token.
 const adjacentLogicalDrafts=new WeakMap();
@@ -416,22 +456,26 @@ export async function translateAdjacentLogicalReading(token,doc,{terms,context,t
   if(prior)return prior.terms===terms&&prior.context===context&&prior.live()?prior.promise:null;
   const r=adjacentLogicalReadings.get(token),lines=r.section.units.map(u=>u.text),termStamp=JSON.stringify([...terms]),contextStamp=()=>JSON.stringify([context.nativePageLines,context.nativeAdjacentPageLines,context.nativeDocumentLines,context.maintenanceContext,context.documentMaintenanceContext,context.chamberScope,context.cassetteFeedContext,context.documentScope,context.documentDigest,context.sourcePage]),stamp=contextStamp();
   if(!same(context.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==r.page)return null;
-  const source=token.source,logicalLines=lines.slice();logicalLines.splice(r.first,2,source);
+  const source=token.source,logicalLines=lines.slice();logicalLines.splice(r.first,r.count,source);
   const logicalDocumentLines=Array.isArray(context.nativeDocumentLines)?context.nativeDocumentLines.slice():null;
   if(logicalDocumentLines&&r.page<=2){
    const at=(r.page===2?doc.sections[0].units.length:0)+r.first;
-   if(!same(logicalDocumentLines.slice(at,at+2),lines.slice(r.first,r.first+2)))return null;
-   logicalDocumentLines.splice(at,2,source);
+   if(!same(logicalDocumentLines.slice(at,at+r.count),lines.slice(r.first,r.first+r.count)))return null;
+   logicalDocumentLines.splice(at,r.count,source);
   }
+  const deterministic=(context.maintenanceContext||context.documentMaintenanceContext)?recoveredMaintenanceReading(source):null;
   const options={maintenanceContext:context.maintenanceContext,documentMaintenanceContext:context.documentMaintenanceContext,documentScope:context.documentScope,chamberScope:context.chamberScope,cassetteFeedContext:context.cassetteFeedContext,documentDigest:doc.fileDigest,sourcePage:r.page,sourceOrdinal:r.first,nativePageLines:Object.freeze(logicalLines),nativeDocumentLines:logicalDocumentLines?Object.freeze(logicalDocumentLines):null,nativeAdjacentPageLines:context.nativeAdjacentPageLines,allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
   let valid=true,calls=0;const live=()=>{try{return valid=valid&&current()===true&&!!readAdjacentLogicalReading(token,doc)&&JSON.stringify([...terms])===termStamp&&contextStamp()===stamp;}catch{return valid=false;}};
   const record={terms,context,live,promise:null,target:null};adjacentLogicalDrafts.set(token,record);
   record.promise=(async()=>{try{
    if(!live())return null;
-   const answer=await renderText(source,terms,async(text,reason)=>{if(!live()||calls++!==0)throw Error('group reading held');const x=await translate(text,reason,options);if(!live())throw Error('group reading changed');return x;},options);
-   if(!live()||!answer||answer.issue||answer.untranslated||!screenClosedSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true})||guardDomainSenseDraft(source,answer).issue||screenReading(source,answer.text,{maintenance:context.maintenanceContext===true,nativePageLines:logicalLines}).state!=='reading-screen-clear')return null;
+   const relation=deterministic?reviewedReconstructedGroup({edition:doc.fileDigest,page:r.page,first:r.first,group:token}):null;
+   const answer=deterministic?{text:relation?.text??deterministic.text,review:true,verifiedProcedure:false,untranslated:false}:await renderText(source,terms,async(text,reason)=>{if(!live()||calls++!==0)throw Error('group reading held');const x=await translate(text,reason,options);if(!live())throw Error('group reading changed');return x;},options);
+   if(!live()||!answer||answer.issue||answer.untranslated||!(deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true}))||guardDomainSenseDraft(source,answer).issue||screenReading(source,answer.text,{maintenance:context.maintenanceContext===true,nativePageLines:logicalLines}).state!=='reading-screen-clear')return null;
    const targetSHA=boundedSourceSHA256(answer.text);if(!targetSHA||!live())return null;
-   return record.target=Object.freeze({text:answer.text,targetSHA,sourceSHA:token.sourceSHA,sourceOnly:true,semanticAccepted:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false});
+   const reading={text:answer.text,targetSHA,sourceSHA:token.sourceSHA,sourceOnly:true,semanticAccepted:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false};
+   const reviewedRelation=relation?.targetSHA===targetSHA?relation:null;
+   return record.target=Object.freeze({...reading,...(reviewedRelation?{reviewedRelation}:{})});
   }catch{return null;}})();
   return record.promise;
  }catch{return null;}

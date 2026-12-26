@@ -5,9 +5,10 @@ import {translationIssues} from '../src/translation-quality.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
+import reviewedComplete from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 test('only exact source-only group metadata, no full source text, no authority or inferred painting',async()=>{
- assert.equal(publicReconstructedBodyPages.length,100);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),206);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),154);
+ assert.equal(publicReconstructedBodyPages.length,120);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),206);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),154);
  for(const g of catalog){assert.ok(Object.isFrozen(g));assert.match(g.rawSHA,/^[a-f0-9]{64}$/);assert.match(g.nativeSHA,/^[a-f0-9]{64}$/);
   for(const x of g.members){assert.equal(Object.hasOwn(x,'source'),false);assert.match(x.sourceSHA,/^[a-f0-9]{64}$/);if(x.slices)assert.ok(x.slices.every(([i,k,n])=>x.indices.includes(i)&&k>=0&&n>0));}
  }
@@ -23,6 +24,22 @@ test('only exact source-only group metadata, no full source text, no authority o
  assert.equal(calls,0);
 });
 
+test('independently reviewed native complete groups add exact whole readings, never source text or primary rows',()=>{
+ const hash=x=>createHash('sha256').update(x).digest('hex'),valid=s=>/^[a-f0-9]{64}$/u.test(s);
+ assert.equal(reviewedComplete.reviewReceiptSHA,'6a15710ea91ff9578b8476b571c6e620eeb160be2a2c379342e070da6e24066a');
+ assert.equal(reviewedComplete.additionalReviewReceiptSHA,'e91e108ac7c322f84df970e20501ffd1fe15bff6764c8f3b7df208fecd92d775');
+ assert.equal(reviewedComplete.pages.length,24);let groups=0,members=0,coexisting=0;
+ for(const page of reviewedComplete.pages){
+  assert.ok(Object.isFrozen(page));assert.ok([page.edition,page.rawSHA,page.nativeSHA].every(valid));const old=catalog.find(g=>g.edition===page.edition&&g.page===page.page);
+  if(old){coexisting++;assert.equal(old.rawSHA,page.rawSHA);assert.equal(old.nativeSHA,page.nativeSHA);}
+  const seen=new Set(old?.affected.map(r=>r.index)??[]);
+  for(const g of page.groups){assert.deepEqual(Object.keys(g).sort(),['nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']);assert.ok([g.sourceSHA,g.targetSHA,g.previousSHA,g.nextSHA].every(valid));assert.equal(hash(g.target),g.targetSHA);
+   for(const r of g.rows){assert.deepEqual(Object.keys(r).sort(),['index','ownerSHA','sourceSHA']);assert.ok(valid(r.sourceSHA)&&valid(r.ownerSHA));assert.ok(!seen.has(r.index));seen.add(r.index);members++;}
+   groups++;
+  }
+ }
+ assert.equal(groups,26);assert.equal(members,50);assert.equal(coexisting,4);
+});
 test('actual app reading-only adapter keeps canonical rows, vetoes stale companion and correction, no stored authority',async()=>{
  const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');

@@ -1,17 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newAutomaticBatchProposals,offerAutomaticProposal,learnFinishedTranslations,serializeAutomaticMemory,readAutomaticMemory} from '../src/automatic-translation-memory.mjs';
-const rows=Array.from({length:260},(_,i)=>({scope:'fab:amat-p5000-pecvd',source:'Inspect the shield and chamber in sample '+i,translation:'檢查樣品 '+i+' 的護罩與腔室。'}));
+const rows=Array.from({length:1200},(_,i)=>({scope:'fab:amat-p5000-pecvd',source:'Inspect the shield and chamber in sample '+i,translation:'檢查樣品 '+i+' 的護罩與腔室。'}));
 test('completed approved occurrence batch does not silently discard the 81st and later proposal, retains storage cap and exact readback',async()=>{
  const queue=newAutomaticBatchProposals();for(const r of rows)offerAutomaticProposal(queue,r);offerAutomaticProposal(queue,rows[0]);
- assert.equal(queue.rows.length,260);
+ assert.equal(queue.rows.length,1200);
  let report,calls=0;
  const memory=await learnFinishedTranslations([],queue.rows,{completed:true,completeBatch:true,verify:async()=>{calls++;return true;},onReport:r=>report=r});
- assert.equal(memory.length,240);assert.equal(calls,240);assert.equal(report.newPairs,240);assert.equal(report.capacityHeld,20);
+ assert.equal(memory.length,1200);assert.equal(calls,1200);assert.equal(report.newPairs,1200);assert.equal(report.capacityHeld,0);
  assert.deepEqual(readAutomaticMemory(serializeAutomaticMemory(memory)),memory);
  let duplicate;
  const again=await learnFinishedTranslations(memory,queue.rows,{completed:true,completeBatch:true,verify:async()=>{throw Error('no reproof needed');},onReport:r=>duplicate=r});
- assert.equal(again,memory);assert.equal(duplicate.alreadyBound,240);assert.equal(duplicate.capacityHeld,20);
+ assert.equal(again,memory);assert.equal(duplicate.alreadyBound,1200);assert.equal(duplicate.capacityHeld,0);
+});
+test('existing backup-compatible character budget holds new entries without losing existing rows',async()=>{
+ const base=[];let used=serializeAutomaticMemory(base).length;
+ for(let i=1;;i++){
+  const row={key:i.toString(16).padStart(64,'0'),translation:'核'.repeat(760)},size=JSON.stringify(row).length+(base.length?1:0);
+  if(used+size>2_000_000){const available=2_000_000-used-JSON.stringify({key:row.key,translation:''}).length-(base.length?1:0);if(available>=1)base.push({...row,translation:'核'.repeat(available)});break;}
+  base.push(row);used+=size;
+ }
+ const bytes=serializeAutomaticMemory(base);assert.ok(bytes.length<=2_000_000);assert.deepEqual(readAutomaticMemory(bytes),base);
+ let report;const stored=await learnFinishedTranslations(base,[rows[0]],{completed:true,completeBatch:true,verify:async()=>assert.fail('unpersistable candidate must not retranslate'),onReport:r=>report=r});
+ assert.equal(stored,base);assert.equal(report.capacityHeld,1);
 });
 test('failed reproof and stale authority cannot write a partially verified batch',async()=>{
  let allowed=true,calls=0,reported=false;

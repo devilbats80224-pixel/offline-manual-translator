@@ -28,7 +28,7 @@ test('footer source and digest dependencies are in both actual native worker ver
  }
  assert.match(packager,/'native-filename-footer','bounded-source-sha','native-filename-footer-lite'/);
  assert.match(packager,/nativeFilenameFooterPack=await readFile\('src\/native-filename-footer-catalog\.json'/);
- assert.match(packager,/publicTechnicalPack,publicReconstructedBodyPack,nativeFilenameFooterPack,exactNaerApproved/);
+ assert.match(packager,/publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,nativeFilenameFooterPack,exactNaerApproved/);
 });
 test('fresh, restore and partial actual app branches preserve original footer without paint/hints and recheck live commit',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');

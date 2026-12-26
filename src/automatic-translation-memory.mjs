@@ -5,7 +5,9 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {equivalentVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {isNamedCorrectionScope,namedCorrectionHeading} from './translation-memory.mjs';
 export const automaticMemoryKey='paperflow.verified-automatic-sentences.v1';
-const limit=240, sha=/^[a-f0-9]{64}$/u;
+// Match the existing local backup envelope (5000 rows / two million
+// JSON characters), not its old arbitrary 240-row subset. No eviction.
+const limit=5000,serializedLimit=2_000_000, sha=/^[a-f0-9]{64}$/u;
 const norm=s=>s.trim().replace(/\s+/gu,' ');
 const quality=(source,target)=>admitsDomainSentence(source,target)&&!translationIssues(source,target,true).length;
 const acceptable=t=>typeof t==='string'&&t.length<=760&&/\p{Script=Han}/u.test(t);
@@ -88,7 +90,7 @@ export function offerAutomaticProposal(queue,row){
 }
 export function automaticMemoryStatus(memory){
  const blocked=memory.filter(x=>x.blocked).length;
- return {eligible:memory.length-blocked,blocked,remaining:limit-memory.length,full:memory.length>=limit};
+ return {eligible:memory.length-blocked,blocked,remaining:Math.max(0,limit-memory.length),full:memory.length>=limit||serializeAutomaticMemory(memory).length>=serializedLimit};
 }
 async function keyFor(scope,source){
  if(!admissible(scope,source)||!globalThis.crypto?.subtle)return null;
@@ -111,12 +113,12 @@ export async function captureAutomaticMemberMemory(memory,scope,sources){
 }
 export function readAutomaticMemory(json){
  try{
-  if(typeof json!=='string'||json.length>280000)return [];
+  if(typeof json!=='string'||json.length>serializedLimit)return [];
   const {version,rows}=JSON.parse(json);
   if(version!==1||!Array.isArray(rows)||rows.length>limit)return [];
-  const entries=[];
+  const entries=[],seen=new Set();
   for(const row of rows){
-   if(!sha.test(row?.key??'')||entries.some(x=>x.key===row.key))return [];
+   if(!sha.test(row?.key??'')||seen.has(row.key))return [];seen.add(row.key);
    if(row.blocked===true&&Object.keys(row).length===2){entries.push({key:row.key,blocked:true});continue;}
    if(Object.keys(row).length!==2||!acceptable(row.translation))return [];
    entries.push({key:row.key,translation:row.translation});
@@ -129,6 +131,8 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
  if(!completed||!allowed()||typeof verify!=='function'||!proposals?.length)return base;
  if(completeBatch&&(!Array.isArray(proposals)||proposals.length>25000))return base;
  let memory=base;
+ const index=new Map(base.map((r,i)=>[r.key,i]));
+ let used=serializeAutomaticMemory(base).length;
  const queue=completeBatch?newAutomaticBatchProposals():newAutomaticProposals();
  const report={input:proposals.length,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
  for(const row of proposals){if(!completeBatch&&queue.rows.length>=80)break;offerAutomaticProposal(queue,row);}
@@ -138,19 +142,20 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
   const key=await keyFor(row.scope,row.source);
   if(!allowed())return base;
   if(key===null)continue;
-  const old=memory.find(x=>x.key===key);
+  const position=index.get(key),old=position===undefined?undefined:memory[position];
   if(old?.blocked){report.duplicateOrHeld++;continue;}
   if(old?.translation===row.translation){report.alreadyBound++;continue;}
   // Full storage does not grant eviction rights or skip conflict handling.
   // Only existing keys may still be re-proved after the fixed capacity.
-  if(completeBatch&&!old&&memory.length>=limit){report.capacityHeld++;continue;}
+  const addition={key,translation:row.translation},addedSize=JSON.stringify(addition).length+(memory.length?1:0);
+  if(!old&&(memory.length>=limit||used+addedSize>serializedLimit)){report.capacityHeld++;continue;}
   let verified=false;try{verified=await verify(row.source,row.translation,row)===true;}catch{}
   if(!allowed())return base;
   if(!verified){report.reproofRejected++;continue;}
   if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation)){report.alreadyBound++;continue;}
-  if(old){memory=memory.map(r=>r.key===key?{key,blocked:true}:r);report.conflictBlocked++;continue;}
-  if(memory.length>=limit){report.capacityHeld++;continue;}
-  memory=[...memory,{key,translation:row.translation}];report.newPairs++;
+  if(old){const blocked={key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;used+=JSON.stringify(blocked).length-JSON.stringify(old).length;report.conflictBlocked++;continue;}
+  if(memory.length>=limit||used+addedSize>serializedLimit){report.capacityHeld++;continue;}
+  if(memory===base)memory=base.slice();index.set(key,memory.length);memory.push(addition);used+=addedSize;report.newPairs++;
  }
  if(completeBatch&&allowed()&&typeof onReport==='function'){const oldKeys=new Set(base.map(r=>r.key));report.newPairs=memory.filter(r=>!r.blocked&&!oldKeys.has(r.key)).length;onReport(Object.freeze(report));}
  return memory;

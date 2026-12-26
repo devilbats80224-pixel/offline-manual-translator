@@ -20,7 +20,9 @@ import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextual
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
-import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipLogicalOutcome,readSplitClipLogicalIdentity,readSplitClipPrintedManufacturer,prepareAdjacentLogicalReading,readAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from './native-split-clip-runtime.mjs';
+import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
+import {restoreReconstructedReadingPage} from './reconstructed-history-reading.mjs';
+import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipLogicalOutcome,readSplitClipLogicalIdentity,readSplitClipPrintedManufacturer,prepareAdjacentLogicalReading,readAdjacentLogicalReading,readAdjacentLogicalIntactMember,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from './native-split-clip-runtime.mjs';
 import {resolveReviewedLogicalSource} from './logical-contextual-source.mjs';
 import {reviewedLogicalRolePin,reviewedLogicalRoleProjection} from './logical-role-source.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
@@ -1354,7 +1356,8 @@ function nativeSplitClipSection(j,body){
   if(!records?.length||!doc||!j.sections.includes(body))return null;
   const current=()=>j.doc===doc&&j.sections.includes(body)&&records.every(r=>{
    const u=doc.sections[r.page-1]?.units[r.ordinal];
-   return !!u&&body.lines[r.ordinal]===u.text&&body.result[r.ordinal]===u.text&&body.unresolved?.[r.ordinal]===true&&readSplitClipNativeInput(r.token,doc,r.page,u)?.sourceSHA===r.sourceSHA&&(!r.logicalOwner||r.logicalOwner.current());
+   const proof=u&&(r.token?readSplitClipNativeInput(r.token,doc,r.page,u):r.logicalOwner?.group&&readAdjacentLogicalIntactMember(r.logicalOwner.group,doc,r.page,u));
+   return !!u&&body.lines[r.ordinal]===u.text&&body.result[r.ordinal]===u.text&&body.unresolved?.[r.ordinal]===true&&proof?.sourceSHA===r.sourceSHA&&(!r.logicalOwner||r.logicalOwner.current());
   });
   return current()?{current,source:records.map(r=>r.logicalOwner?.reviewed?.reviewedLogicalRole?r.logicalOwner.reviewed.source:r.source),targets:records.map(r=>{
    const u=doc.sections[r.page-1].units[r.ordinal],proof=readSplitClipNativeInput(r.token,doc,r.page,u),terms=termsFor(j);
@@ -2221,6 +2224,32 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       current:()=>j.doc===reviewedDoc&&reviewedDoc.sections[i]===sourcePage&&corrections===reviewedCorrections&&reviewedStamp===activeGlossary(j)&&reviewedCatalog===catalogStamp(j.docConsumables)&&reviewedTerms===catalogStamp(j.reviewedTerms)});
      const builtin=reviewedMemory.readings;
      const publicTechnical=await publicTechnicalPageFor(j,sourcePage,restoreTerms);
+     if(restoreSplitByUnit.size){
+      const restoreScope=memoryScopeFor(j),restoreTermBytes=JSON.stringify([...restoreTerms]);
+      const restoredSourceCurrent=()=>restoreSplitCurrent()&&corrections===reviewedCorrections&&activeGlossary(j)===reviewedStamp&&catalogStamp(j.docConsumables)===reviewedCatalog&&catalogStamp(j.reviewedTerms)===reviewedTerms&&JSON.stringify([...restoreTerms])===restoreTermBytes;
+      const sourceBlocked=(u,source)=>reviewedMemoryOverride(j,u)||Boolean(sourceConflictFor(u.text,j.docConsumables,restoreTerms)||sourceConflictFor(source,j.docConsumables,restoreTerms))||
+       reviewedMemoryOverridePresent(corrections,restoreScope,restoreExactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),restoreScope,restoreExactScope,source);
+      const index=await bundledReviewedPairIndex();
+      const restoreBatch=await prepareContextBatchPage(index,{doc:reviewedDoc,units:sourcePage.units,current:restoredSourceCurrent,terms:restoreTerms,context:restoredContext,overridden:u=>sourceBlocked(u,u.text)});
+      const recovered=await restoreReconstructedReadingPage({doc:reviewedDoc,section:sourcePage,byUnit:restoreSplitByUnit,owners:restoreLogicalOwners,terms:restoreTerms,context:restoredContext,stored:originalReceipt,
+       current:restoredSourceCurrent,storedCurrent:receiptCurrent,blocked:sourceBlocked,blockedIntact:async intact=>{
+        const conflict=u=>sourceBlocked(u,u.orig)||builtin.has(u)||reviewedMemory.actions.has(u)||restoreBatch.has(u)||publicTechnicalPhraseReading(publicTechnical,u)||
+         readApprovedDomainRelation(u.text,restoredContext.nativePageLines,restoredContext)!==null||verifiedRecoveryForPdfUnit(sourcePage,u,reviewedDoc.fileDigest)||
+         currentFilenameFooter(j,u,restoredContext,sourcePage.units.indexOf(u),restoreTerms,reviewedCorrections)||verifiedInstitutionHeaderLiteral(u.text,{...restoredContext,sourceOrdinal:sourcePage.units.indexOf(u)});
+        if(intact.some(conflict))return null;
+        for(const u of intact)if(await nativeParagraphMemberEstablished(u.text,restoreTerms,restoredContext))return null;
+        const relevant=memoryOption.checkbox.checked&&intact.length?await captureAutomaticMemberMemory(automaticMemory,j.automaticScope,intact.map(u=>u.text)):null;
+        // An existing relevant automatic record (even blocked) is not ours
+        // to replace. Unrelated memory changes need not revoke this group.
+        if(memoryOption.checkbox.checked&&intact.length&&(!relevant||!relevant([])))return null;
+        return ()=>intact.every(u=>!conflict(u))&&(!relevant||relevant(automaticMemory));
+       }});
+      if(!restoredSourceCurrent()||!receiptCurrent())throw Error('原始字形來源已變更。');
+      if(recovered.records.length){
+       for(let k=restoreSplitReadings.length-1;k>=0;k--)if(recovered.claimed.has(sourcePage.units[restoreSplitReadings[k].ordinal]))restoreSplitReadings.splice(k,1);
+       for(const record of recovered.records){restoreSplitReadings.push(record);const u=sourcePage.units[record.ordinal];restoreSplitUnits.add(u);if(record.logicalOwner)restoreLogicalOwners.set(u,record.logicalOwner);}
+      }
+     }
      const publicPending=sourcePage.units.flatMap((u,k)=>{if(restoreSplitUnits.has(u))return [];const reading=publicTechnicalPhraseReading(publicTechnical,u);return reading?[{u,k,reading}]:[];});
      const publicPendingUnits=new Set(publicPending.map(x=>x.u)),restoreFooterDrafts=sourcePage.units.flatMap((u,k)=>!restoreSplitUnits.has(u)&&!publicPendingUnits.has(u)&&currentFilenameFooter(j,u,restoredContext,k,restoreTerms)?[{u,k,current:captureFilenameFooterCurrent(j,u,restoredContext,k,restoreTerms)}]:[]);
      const restoreFooterUnits=new Set(restoreFooterDrafts.map(x=>x.u));
@@ -2344,7 +2373,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
        else if(safety(u,reading.text,{nativePdf:true}))j.paperSafetyProvisional=true;
        else put(u,reading.text);
      }
-     if(restoreSplitUnits.size&&(!receiptCurrent()||!restoreSplitCurrent()||restoreSplitReadings.some(r=>!readSplitClipNativeInput(r.token,reviewedDoc,sourcePage.p,sourcePage.units[r.ordinal])||r.logicalOwner&&!r.logicalOwner.current())||[...restoreLogicalOwners.values()].some(r=>!r.current())))throw Error('原始字形來源已變更。');
+     if(restoreSplitUnits.size&&(!receiptCurrent()||!restoreSplitCurrent()||restoreSplitReadings.some(r=>!(r.token?readSplitClipNativeInput(r.token,reviewedDoc,sourcePage.p,sourcePage.units[r.ordinal]):r.logicalOwner?.group&&readAdjacentLogicalIntactMember(r.logicalOwner.group,reviewedDoc,sourcePage.p,sourcePage.units[r.ordinal]))||r.logicalOwner&&!r.logicalOwner.current())||[...restoreLogicalOwners.values()].some(r=>!r.current())))throw Error('原始字形來源已變更。');
      if(stagedMemory){
       if(storedChecked&&(!receiptCurrent()||storedToken&&!pageSourceContextCurrent(storedToken,j.doc,sourcePage.p,coverageRevision(j))))throw Error('原始頁面或用語已變更，請重新翻譯。');
       if(receipt[i]!==originalReceipt||!reviewedMemory.current()||restoreLabelCurrent.some(check=>!check()))throw Error('已核對譯文來源已變動，請重新匯入。');
@@ -2419,16 +2448,20 @@ function queuePublicMaintenance(job){
 }
 async function learnFinishedJob(job){
  job.associationBatchState='not-eligible';
- if(fullSopOffline||!memoryOption.checkbox.checked||!readyDocument(job)||cancelled||$('page-step').checked||
+ // Native pages carry their own sealed source/target observation. An
+ // unrelated unfinished page or image must not withhold an already
+ // verified complete sentence. Legacy inputs still require whole readiness.
+ const committedReadingAvailable=()=>readyDocument(job)||Boolean(job.doc?.renderComparison&&!job.error&&Array.isArray(job.sections)&&job.sections.length>0&&job.sections.length<=job.doc.sections.length);
+ if(fullSopOffline||!memoryOption.checkbox.checked||!committedReadingAvailable()||cancelled||$('page-step').checked||
     job.resumed||job.publicResultRevision||!job.autoProposals?.rows.length||!job.automaticScope)return;
  job.associationBatchState='held';
- // The preview is ready. If the initial IndexedDB open timed out, reopen
+ // A committed reading is ready. If the initial IndexedDB open timed out, reopen
  // once now, without delaying extraction or translation. Do not treat a
  // missing ledger as empty or merge in a different glossary generation.
  if(memoryNeedsRetry){
   memoryNeedsRetry=false;
   if(!await loadVettedMemory({recoverTimeout:true})||!jobs.includes(job)||cancelled||
-     !memoryOption.checkbox.checked||!readyDocument(job)||activeGlossary(job)!==job.glossary)return;
+     !memoryOption.checkbox.checked||!committedReadingAvailable()||activeGlossary(job)!==job.glossary)return;
  }
  const scope=job.automaticScope,manualScope=memoryScopeFor(job),epoch=memoryEpoch;
  const savedState=automaticMemory,savedBytes=automaticMemoryStoredBytes,savedBasis=automaticMemoryBasis;if(!savedBasis)return;
@@ -2444,7 +2477,7 @@ async function learnFinishedJob(job){
  const chamberScope=chamberScopeFor(job),cassetteFeedContext=job.cassetteFeedContext;
  const currentSource=captureAutomaticSourceGraph(doc,scope);if(!currentSource)return;
  const allowed=()=>{try{return memoryEpoch===epoch&&automaticMemory===savedState&&automaticMemoryStoredBytes===savedBytes&&automaticMemoryBasis===savedBasis&&jobs.includes(job)&&memoryOption.checkbox.checked&&!cancelled&&
-   readyDocument(job)&&!$('page-step').checked&&!job.resumed&&!job.publicResultRevision&&job.doc===doc&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&currentSource()&&
+   committedReadingAvailable()&&!$('page-step').checked&&!job.resumed&&!job.publicResultRevision&&job.doc===doc&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&currentSource()&&
    job.automaticScope===scope&&chamberScopeFor(job)===chamberScope&&job.cassetteFeedContext===cassetteFeedContext&&memoryScopeFor(job)===manualScope&&job.profile===profile&&activeGlossary(job)===version&&
    corrections===correctionSnapshot&&serializeCorrections(corrections)===correctionBytes&&job.docConsumables===catalog&&JSON.stringify([...termsFor(job)])===termSnapshot&&
    proposals.every(x=>sections[x.page]?.units[x.unit]?.text===x.source&&output[x.page]?.lines[x.unit]===x.source&&output[x.page]?.result[x.unit]===x.translation&&!output[x.page]?.unresolved?.[x.unit]&&!sourceConflictFor(x.source,catalog,terms)&&!findScopedCorrection(corrections,manualScope,x.source))&&(!doc.renderComparison||(()=>{const checks=translationAssociationProposalsCurrent(doc,output,proposals);return checks.length===proposals.length&&checks.every(Boolean);})());}catch{return false;}};
@@ -2498,6 +2531,11 @@ async function runBatch(eligible){
   }finally{
     await prefetch?.close();
     if(pendingImagePrefetch===prefetch)pendingImagePrefetch=null;
+    // Preserve verified completed native-page associations even if a later
+    // body or figure fails. A cancelled or intentionally single-page run
+    // still stays excluded; no unsealed rows enter the existing CAS gate.
+    if(!cancelled&&$('status').dataset.bad==='true'&&!$('page-step').checked)
+      for(const job of eligible)await learnFinishedJob(job);
     if(!cancelled&&$('status').dataset.bad!=='true'){
       const whole=!$('page-step').checked;
       if(whole&&eligible.includes(current)){
@@ -2945,13 +2983,37 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          reviewedMemoryOverridePresent(correctionSnapshot,scope,exactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source);
         const logicalGroupBlocked=u=>splitClipOwners.has(u)||batchOverridden(u)||(()=>{const t=splitClipByUnit.get(u),r=t&&readSplitClipNativeInput(t,coverageDoc,s.p,u);return !r||r.kind!=='damaged-ligature'||logicalGroupSourceBlocked(r.source);})();
         const logicalGroupClaims=[...splitClipByUnit.values()];
+        // The intact neighbor of a damaged group is not automatically a
+        // candidate. Preserve every earlier source/owner/batch/correction
+        // authority, then independently preflight its complete ordinary
+        // reading and automatic memory before assigning any group owner.
+        const intactLogicalSourceBlocked=u=>syntheticTargets.has(u)||batchOverridden(u)||logicalGroupSourceBlocked(u.orig)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
+          publicTechnicalPhraseReading(publicTechnical,u)||readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext)!==null||verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||
+          currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)||verifiedInstitutionHeaderLiteral(u.text,{...renderContext,sourceOrdinal:s.units.indexOf(u)});
+        const groupMemory=automaticMemory,groupMemoryStamp=logicalGroupClaims.length?serializeAutomaticMemory(groupMemory):null;
         for(let first=0;first+1<s.units.length;first++){
-         const members=s.units.slice(first,first+2);if(members.some(logicalGroupBlocked))continue;
-         let groupSource=null;const groupCurrent=()=>splitClipCurrent()&&(!groupSource||!logicalGroupSourceBlocked(groupSource))&&members.every(u=>!batchOverridden(u)&&(()=>{const r=readSplitClipNativeInput(splitClipByUnit.get(u),coverageDoc,s.p,u);return !!r&&!logicalGroupSourceBlocked(r.source);})());
-         const group=prepareAdjacentLogicalReading({doc:coverageDoc,page:s.p,first,claims:logicalGroupClaims,current:groupCurrent});
-         if(!group)continue;groupSource=group.source;if(!groupCurrent())continue;
-         const owner=Object.freeze({group,reviewed:null,current:()=>groupCurrent()&&!!readAdjacentLogicalReading(group,coverageDoc)});
-         for(const u of members)splitClipOwners.set(u,owner);
+         // Prefer the longer complete exact grammar, if any. Ordinary
+         // damaged-only pairs retain their original admission contract.
+         for(const count of [3,2]){
+          if(first+count>s.units.length)continue;
+          const members=s.units.slice(first,first+count),damaged=members.filter(u=>splitClipByUnit.has(u)),intact=members.filter(u=>!splitClipByUnit.has(u));
+          if(!damaged.length||members.some(u=>splitClipOwners.has(u))||damaged.some(logicalGroupBlocked)||intact.some(u=>u.orig!==u.text||u.orig.includes('\ufffd')||intactLogicalSourceBlocked(u)))continue;
+          let groupSource=null,groupLive=true;
+          const groupCurrent=()=>{if(!groupLive)return false;try{groupLive=splitClipCurrent()&&(!groupSource||!logicalGroupSourceBlocked(groupSource))&&damaged.every(u=>!batchOverridden(u)&&(()=>{const r=readSplitClipNativeInput(splitClipByUnit.get(u),coverageDoc,s.p,u);return !!r&&!logicalGroupSourceBlocked(r.source);})())&&
+            intact.every(u=>!intactLogicalSourceBlocked(u))&&(!intact.length||automaticMemory===groupMemory&&serializeAutomaticMemory(groupMemory)===groupMemoryStamp);}catch{groupLive=false;}return groupLive;};
+          const group=prepareAdjacentLogicalReading({doc:coverageDoc,page:s.p,first,count,claims:logicalGroupClaims,current:groupCurrent});
+          if(!group||((intact.length||count===3)&&!recoveredMaintenanceReading(group.source)))continue;
+          groupSource=group.source;if(!groupCurrent())continue;
+          let protectedNeighbor=false;
+          for(const u of intact){
+           if(!readAdjacentLogicalIntactMember(group,coverageDoc,s.p,u)||await nativeParagraphMemberEstablished(u.text,terms,renderContext)||
+              memoryOption.checkbox.checked&&await currentAutomaticHit(u)){protectedNeighbor=true;break;}
+          }
+          if(protectedNeighbor||!groupCurrent())continue;
+          const owner=Object.freeze({group,reviewed:null,current:()=>groupCurrent()&&!!readAdjacentLogicalReading(group,coverageDoc)});
+          for(const u of members)splitClipOwners.set(u,owner);
+          break;
+         }
         }
         const paragraphGroups=!syntheticPublic&&!__LITE__&&alternatePageContext?nativeSemanticGroupsForPage(coverageDoc,index).filter(g=>g.role==='native-continued-paragraph'&&completeParagraphParts(g.source)):[],paragraphByUnit=new Map(),paragraphPromises=new Map();
         const paragraphMemory=paragraphGroups.length?automaticMemory:null,paragraphMemoryStamp=paragraphMemory?serializeAutomaticMemory(paragraphMemory):null;
@@ -3013,15 +3075,18 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            if(canonical?.verifiedProcedure===true&&!canonical.review&&!canonical.untranslated&&canonical.text!==target||!publicSyntheticCurrent(j.syntheticBinding))throw Error('Synthetic reviewer target held');
            return {u,a:{text:target,caution:preserveInstruction(u.text),review:false,syntheticSemantic:true},remembered:null,builtinText:null,autoHit:null};
           }
-          if(splitClipUnits.has(u)){
+          const groupOwner=splitClipOwners.get(u)?.group?splitClipOwners.get(u):null;
+          if(splitClipUnits.has(u)||groupOwner){
             if(!splitClipCurrent())throw Error('原始字形來源已變更。');
             const token=splitClipByUnit.get(u)??null,held=splitClipHeldPhysicalDraft(u,token,coverageDoc,s.p);
             if(!held)throw Error('原始字形證據已失效。');
             const reading=token&&readSplitClipNativeInput(token,coverageDoc,s.p,u);
             // The logical input is a review-only reading candidate. Current
             // user/source conflicts suppress even that separate draft input.
-            const permitted=reading&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null;
+            const intactMember=!reading&&groupOwner?.current()?readAdjacentLogicalIntactMember(groupOwner.group,coverageDoc,s.p,u):null;
+            const permitted=!!intactMember||(reading&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null);
             const logicalOwner=permitted?splitClipOwners.get(u):null;
+            if(groupOwner&&!logicalOwner)throw Error('原始群組資料已變更，請重新處理。');
             if(logicalOwner&&!logicalOwner.current())throw Error('原始字形來源或用語已變更。');
             if(permitted&&logicalOwner?.group){
              await translateAdjacentLogicalReading(logicalOwner.group,coverageDoc,{terms,context:renderContext,current:logicalOwner.current,
@@ -3444,8 +3509,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(splitClipDrafts.length){
          if(!splitClipPageCurrent())throw Error('原始字形來源已變更。');
          const readings=splitClipDrafts.flatMap(d=>{
-          if(!d.splitClipInput)return [];
-          const r=readSplitClipNativeInput(d.splitClipInput,j.doc,s.p,d.u);
+          if(!d.splitClipInput&&!d.logicalOwner?.group)return [];
+          const r=d.splitClipInput?readSplitClipNativeInput(d.splitClipInput,j.doc,s.p,d.u):readAdjacentLogicalIntactMember(d.logicalOwner.group,j.doc,s.p,d.u);
           if(!r||entry.lines[r.ordinal]!==d.u.text||entry.result[r.ordinal]!==d.u.text||entry.unresolved?.[r.ordinal]!==true)throw Error('原始字形實體列已變更。');
           return [{token:d.splitClipInput,page:s.p,ordinal:r.ordinal,source:r.source,sourceSHA:r.sourceSHA,logicalOwner:d.logicalOwner}];
          });

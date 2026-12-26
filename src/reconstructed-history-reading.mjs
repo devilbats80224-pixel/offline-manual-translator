@@ -1,0 +1,48 @@
+// Freshly reprove bundled reviewed complete source readings on history
+// restore. Serialized history provides no authority: original native
+// tokens, exact current contextual pin, and all competing authorities
+// must be checked. A restored group owns no physical paint or memory.
+import {prepareAdjacentLogicalReading,readAdjacentLogicalReading,readAdjacentLogicalIntactMember,
+ readSplitClipNativeInput,translateSplitClipLogicalInput,translateAdjacentLogicalReading} from './native-split-clip-runtime.mjs';
+import {reviewedReconstructedSingle,reviewedReconstructedGroup} from './reviewed-reconstructed-reading.mjs';
+const noInference=()=>{throw Error('history cannot invoke inference');};
+export async function restoreReconstructedReadingPage({doc,section,byUnit,owners,terms,context,stored,current,storedCurrent,blocked,blockedIntact}){
+ const records=[],units=section.units,claims=[...byUnit.values()],claimed=new Set();
+ if(!claims.length||!current()||!storedCurrent()||!(context.maintenanceContext||context.documentMaintenanceContext))return {records,claimed};
+ // Only the saved physical-hold disposition can be reconstructed. Do not
+ // replace a stored valid ordinary translation with a source-only group.
+ const wasHeld=u=>{const i=units.indexOf(u);return i>=0&&stored.lines[i]===u.orig&&stored.result[i]===u.orig&&stored.unresolved?.[i]===true;};
+ const proof=u=>readSplitClipNativeInput(byUnit.get(u),doc,section.p,u);
+ const eligible=u=>!owners.has(u)&&!claimed.has(u)&&wasHeld(u)&&!blocked(u,u.orig);
+ for(let first=0;first+1<units.length;first++)for(const count of [3,2]){
+  if(first+count>units.length)continue;
+  const members=units.slice(first,first+count),damaged=members.filter(u=>byUnit.has(u)),intact=members.filter(u=>!byUnit.has(u));
+  if(!damaged.length||members.some(u=>!eligible(u))||damaged.some(u=>proof(u)?.kind!=='damaged-ligature'||blocked(u,proof(u).source)))continue;
+  let fullSource=null,valid=true,memberCurrent=null;
+  const live=()=>{try{return valid=valid&&current()&&(!fullSource||!members.some(u=>blocked(u,fullSource)))&&members.every(u=>!blocked(u,u.orig))&&
+   damaged.every(u=>!!proof(u)&&!blocked(u,proof(u).source))&&(!memberCurrent||memberCurrent());}catch{return valid=false;}};
+  const group=prepareAdjacentLogicalReading({doc,page:section.p,first,count,claims,current:live});
+  if(!group||!reviewedReconstructedGroup({edition:doc.fileDigest,page:section.p,first,group}))continue;
+  fullSource=group.source;
+  memberCurrent=await blockedIntact(intact,group);
+  if(!memberCurrent||!live()||!storedCurrent()||intact.some(u=>!readAdjacentLogicalIntactMember(group,doc,section.p,u)))continue;
+  const reading=await translateAdjacentLogicalReading(group,doc,{terms,context,current:live,translate:noInference});
+  if(!reading?.reviewedRelation||!live()||!storedCurrent())continue;
+  const owner=Object.freeze({group,reviewed:null,current:()=>live()&&!!readAdjacentLogicalReading(group,doc)});
+  const groupRecords=members.map(u=>{const token=byUnit.get(u)??null,p=token?proof(u):readAdjacentLogicalIntactMember(group,doc,section.p,u);
+   return p?{token,page:section.p,ordinal:units.indexOf(u),source:p.source,sourceSHA:p.sourceSHA,logicalOwner:owner}:null;});
+  if(groupRecords.some(x=>!x)||!owner.current())continue;
+  for(const u of members)claimed.add(u);
+  records.push(...groupRecords);break;
+ }
+ for(const [u,token] of byUnit){
+  const p=proof(u);
+  if(!eligible(u)||p?.kind!=='damaged-ligature'||blocked(u,p.source)||!reviewedReconstructedSingle({edition:doc.fileDigest,page:section.p,ordinal:p.ordinal,originalSourceSHA:p.originalSourceSHA,source:p.source}))continue;
+  let valid=true;
+  const live=()=>{try{return valid=valid&&current()&&!!proof(u)&&!blocked(u,u.orig)&&!blocked(u,p.source);}catch{return valid=false;}};
+  const reading=await translateSplitClipLogicalInput(token,doc,section.p,u,{terms,context,current:live,translate:noInference});
+  if(reading?.reviewedRelation&&live()&&storedCurrent()){claimed.add(u);records.push({token,page:section.p,ordinal:p.ordinal,source:p.source,sourceSHA:p.sourceSHA,logicalOwner:null});}
+ }
+ if(!current()||!storedCurrent())throw Error('原始字形來源已變更。');
+ return {records,claimed};
+}

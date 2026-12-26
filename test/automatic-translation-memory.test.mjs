@@ -79,12 +79,16 @@ test('capacity stays visible and a verified conflict remains blocked even at cap
  const m=await import('../src/automatic-translation-memory.mjs');
  let storage=[];
  for(let i=0;i<3;i++)storage=await m.learnFinishedTranslations(storage,Array.from({length:80},(_,n)=>({...proposal,source:'Inspect the shield and chamber in sample '+(80*i+n),translation:'檢查樣品 '+(80*i+n)+' 的護罩與腔室。'})),{completed:true,verify:async()=>true});
- assert.deepEqual(m.automaticMemoryStatus(storage),{eligible:240,blocked:0,remaining:0,full:true});
+ assert.deepEqual(m.automaticMemoryStatus(storage),{eligible:240,blocked:0,remaining:4760,full:false});
+ // Existing verified rows and a full valid synthetic backing bank. No
+ // unnoticed eviction at the expanded backup-compatible row limit.
+ storage=[...storage,...Array.from({length:4760},(_,i)=>({key:(i+1).toString(16).padStart(64,'0'),translation:'既有核對譯文'}))];
+ assert.deepEqual(m.automaticMemoryStatus(storage),{eligible:5000,blocked:0,remaining:0,full:true});
  const extra=await m.learnFinishedTranslations(storage,[proposal],{completed:true,verify:async()=>true});
  assert.equal(extra,storage);
  const conflict={...proposal,source:'Inspect the shield and chamber in sample 3',translation:'清潔樣品 3 的腔室。'};
  const flagged=await m.learnFinishedTranslations(storage,[conflict],{completed:true,verify:async()=>true});
- assert.deepEqual(m.automaticMemoryStatus(flagged),{eligible:239,blocked:1,remaining:0,full:true});
+ assert.deepEqual(m.automaticMemoryStatus(flagged),{eligible:4999,blocked:1,remaining:0,full:true});
  assert.equal(await m.getAutomaticTranslation(flagged,same,conflict.source,async()=>true),null);
 });
 
@@ -139,7 +143,7 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
  const {defaultTerms}=await import('../src/glossary.mjs');
  const {sealTranslationAssociationPage,translationAssociationProposalsCurrent}=await import('../src/translation-time-association.mjs');
  const {captureImageCoverageContext}=await import('../src/upload-coverage.mjs');
- for(const mutation of ['none','nonnative','source','target','terms','corrections','scope','transaction','preexisting-selected','preexisting-distant','missing-native-original','native-mode-change','missing-receipt','context-only-receipt','revoked-receipt']){
+ for(const mutation of ['none','nonnative','source','target','terms','corrections','scope','transaction','preexisting-selected','preexisting-distant','missing-native-original','native-mode-change','missing-receipt','context-only-receipt','revoked-receipt','partial-committed','partial-unsealed']){
   const title='AMAT P5000 PE-CVD SOP',head={text:title,orig:title},unit={text:source,orig:source},doc={fileDigest:'a'.repeat(64),renderComparison:()=>{},sections:[{p:1,units:[head,unit]}]};
   if(mutation==='preexisting-selected')unit.orig='foreign original source';
   if(mutation==='preexisting-distant')head.orig='foreign distant original';
@@ -149,7 +153,8 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
    autoProposals:{rows:[{...proposal,page:0,unit:1}]},automaticScope:same,profile:'fab',docConsumables:new Map(),glossary:'known'};
   const terms=parseGlossary(defaultTerms('fab')),corrections=[],automaticMemory=[],saved=[];
   let receiptLive=true;
-  if(doc.renderComparison&&mutation!=='missing-receipt'){
+  if(mutation.startsWith('partial-'))doc.sections.push({p:2,units:[{text:'Next page still pending.',orig:'Next page still pending.'}]});
+  if(doc.renderComparison&&mutation!=='missing-receipt'&&mutation!=='partial-unsealed'){
    const revision=['terms-current'],entry=job.sections[0],rows=[{unit:head,source:title,target:title,disposition:'not-verified'},{unit,source,target:translation,disposition:mutation==='context-only-receipt'?'existing-reviewed-context':'verified-current-relation',proofCurrent:()=>receiptLive}];
    await sealTranslationAssociationPage({doc,section:doc.sections[0],entry,rows,token:captureImageCoverageContext(doc,1,revision),revision,readRevision:()=>revision,current:()=>true,verify:(s,t)=>verifySavedProcedure(s,t,terms,{documentScope:same})});
    if(mutation==='revoked-receipt')entry.result[1]='changed after receipt';
@@ -163,7 +168,7 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
    case 'scope':job.automaticScope=other;break;
    case 'native-mode-change':delete doc.renderComparison;break;
   }};
-  const bindings={fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>true,cancelled:false,$:()=>({checked:false}),
+  const bindings={fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>!mutation.startsWith('partial-'),cancelled:false,$:()=>({checked:false}),
    memoryNeedsRetry:false,jobs:[job],memoryScopeFor:()=>same,memoryEpoch:0,automaticMemory,automaticMemoryStoredBytes:'',automaticMemoryBasis:{corrections:'',glossary:''},termsFor:()=>terms,activeGlossary:()=>job.glossary,
    corrections,serializeCorrections:JSON.stringify,sourceConflictFor:()=>false,findScopedCorrection:()=>null,detectAutomaticMemoryScope:m.detectAutomaticMemoryScope,captureAutomaticSourceGraph:m.captureAutomaticSourceGraph,translationAssociationProposalsCurrent,
    learnFinishedTranslations:m.learnFinishedTranslations,verifyAutomaticRelation:async(...args)=>{const good=await verifyAutomaticRelation(...args);mutate();return good;},
@@ -171,7 +176,7 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
    vettedMemory:{save:async(patch,{allowed})=>{if(mutation==='transaction')unit.text+=' changed';if(allowed())saved.push(patch);}},queueFolderBackup:()=>{},refreshMemory:()=>{}};
   const run=new Function(...Object.keys(bindings),actual+'\nreturn learnFinishedJob;')(...Object.values(bindings));
   await run(job);
-  assert.equal(saved.length,['none','nonnative'].includes(mutation)?1:0,mutation);
+  assert.equal(saved.length,['none','nonnative','partial-committed'].includes(mutation)?1:0,mutation);
  }
 });
 

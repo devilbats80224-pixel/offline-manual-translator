@@ -125,7 +125,7 @@ export async function verifyNativeDamagedLigatureRuntimeFixture(root){
       // actual normal renderer protects glossary and validates the target.
       const reply='ESC 上蓋安裝：MiraSATS® 完全浸潤 IPA 後，將 ESC 上蓋放在 ESC 上，以確保 MiraSATS® 與 ESC 表面完全接觸。組合應略為緊密。';
       const translate=async(text,_reason,logical)=>{syntheticProviderCalls++;assert.ok(!text.includes('\ufffd'));assert.equal(logical.nativePageLines[ordinal-1],reading.source);return reply;};
-      const args={terms,context,translate,current:()=>true};
+      const args={terms,context:{...context,maintenanceContext:false},translate,current:()=>true};
       const draft=await translateSplitClipLogicalInput(token,doc,p,unit,args);
       assert.equal(draft?.targetSHA,'76a903c60e6cc9a8f552c4186d1f6321791da1f7da1f6705305ac0dafe3124c5');
       assert.equal(draft.sourceSHA,after);assert.equal(draft.paintAuthority,false);assert.equal(draft.semanticAccepted,false);assert.equal(draft.automaticStore,false);
@@ -134,12 +134,12 @@ export async function verifyNativeDamagedLigatureRuntimeFixture(root){
       logicalDrafts++;
      }
      if(id==='tel-oxs-appnote'&&p===3&&ordinal===5){
-      let calls=0;const args={terms,context,current:()=>true,translate:async()=>{calls++;syntheticProviderCalls++;return '錯誤 999 nm';}};
+      let calls=0;const args={terms,context:{...context,maintenanceContext:false},current:()=>true,translate:async()=>{calls++;syntheticProviderCalls++;return '錯誤 999 nm';}};
       assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);
       assert.equal(calls,1);assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'draft-retry-budget-held');assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),null);logicalHeld++;
      }
      if(id==='tel-oxs-appnote'&&p===1&&ordinal===6){
-      let live=true,calls=0;const args={terms,context,current:()=>live,translate:async()=>{calls++;syntheticProviderCalls++;live=false;return '來源已變動';}};
+      let live=true,calls=0;const args={terms,context:{...context,maintenanceContext:false},current:()=>live,translate:async()=>{calls++;syntheticProviderCalls++;live=false;return '來源已變動';}};
       assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit),null);live=true;assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit),null);
       assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(calls,1);logicalHeld++;
       assert.equal(await translateSplitClipLogicalInput({},doc,p,unit,args),null);assert.equal(calls,1);logicalHeld++;

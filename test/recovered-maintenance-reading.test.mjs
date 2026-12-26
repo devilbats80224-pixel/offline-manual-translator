@@ -31,3 +31,20 @@ test('structured complete operations do not require false paragraph heuristics o
  assert.equal(screenRecoveredStructuredSourceOnlyDraft(field,d.text,{maintenance:true}),true);
  assert.equal(recoveredMaintenanceReading(field.replace('from PVD process','from etch process')),null);
 });
+test('full grouped procedure grammar preserves a printed header, material and exclusive surface condition',()=>{
+ const s='5.2 Lid Cleaning: Use the same 360 Diamond ScrubPAD® for cleaning the lid that was used for the chamber portion. The 360 Diamond ScrubPAD® must ONLY be used on NON-VACUUM sealing surfaces, specifically the vertical surfaces of the lid.';
+ const r=recoveredMaintenanceReading(s);assert.match(r.text,/5\.2.*360.*僅可用於非真空密封表面.*垂直表面/u);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(s,r.text,{maintenance:true}),true);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(s,r.text.replace('非真空','真空'),{maintenance:true}),false);
+ assert.equal(recoveredMaintenanceReading(s.replace('NON-VACUUM','VACUUM')),null);
+ const first=s.slice(0,s.indexOf(' for the chamber portion'));
+ assert.equal(recoveredMaintenanceReading(first),null);
+});
+test('the complete polymer sentence requires the explicit DI Water and visible adhesion condition',()=>{
+ const s='6.1 Chamber Cleaning(Continued): When using a damp Diamond ScrubPAD® on chamber surfaces, note that loosened polymer deposition will remain adhered to the wall—even on vertical surfaces—without dripping into the chamber. This swirl-patterned polymer residue is a clear indication that the Diamond ScrubPAD® is correctly saturated with DI Water.';
+ const a=recoveredMaintenanceReading(s);assert.match(a.text,/6\.1.*垂直表面.*不會滴入 Chamber.*去離子水/u);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(s,a.text,{maintenance:true}),true);
+ assert.equal(recoveredMaintenanceReading(s.replace('DI Water.','DI')),null);
+ assert.equal(recoveredMaintenanceReading(s.replace('without dripping','while dripping')),null);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(s,a.text.replace('不會滴入','會滴入'),{maintenance:true}),false);
+});

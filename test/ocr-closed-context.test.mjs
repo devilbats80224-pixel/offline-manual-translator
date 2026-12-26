@@ -30,3 +30,23 @@ test('deny ambiguous adjacency, other figure/column, corrupted source, override,
  const q=pair();assert.equal(prepareOwnedOcrContextReadings(q,{current:()=>true,overridden:x=>x===q[1]}).size,0);
  let live=true;const map=prepareOwnedOcrContextReadings(q,{current:()=>live});live=false;assert.equal(map.get(q[0]).current(),false);
 });
+
+test('split fresh-wipe and final IPA wipe grammars preserve entire printed condition and all three original lines',()=>{
+ const a=rows(['Step 31: Replace MiraWIPE® with a fresh MiraWIPE® as necessary, and continue wiping','hot plate until MiraWIPE® is no longer able to remove visible film']);
+ const r=prepareOwnedOcrContextReadings(a,{current:()=>true});
+ assert.equal(r.size,2);assert.match(r.get(a[0]).text,/31.*視需要.*高纖無塵布/u);assert.match(r.get(a[1]).text,/加熱板.*直到.*不再能去除可見薄膜/u);
+ const b=rows(['Step 30: Dampen the HT5790S MiraWIPES® with IPA and perform a THOROUGH AND','EFFECTIVE FINAL WIPE-DOWN of the entire buffer lid assembly – including','quartz windows, slots and all vacuum sealing surfaces']);
+ const q=prepareOwnedOcrContextReadings(b,{current:()=>true});assert.equal(q.size,3);assert.match(q.get(b[0]).text,/30.*IPA.*HT5790S/u);assert.match(q.get(b[1]).text,/Buffer.*上蓋/u);assert.match(q.get(b[2]).text,/石英.*狹槽.*真空密封/u);
+ const c=rows(['Step 31: Replace MiraWIPE® with a fresh MiraWIPE® as necessary, and continue wiping','hot plate until MiraWIPE® is no longer able to remove visible film or after 4 seconds']);
+ assert.equal(prepareOwnedOcrContextReadings(c,{current:()=>true}).size,0);
+});
+test('split sponge cleaning and printed figure references retain the exact action and units',()=>{
+ const a=rows(['Step 41: Wipe the chamber periodically with the UltraSOLV® Sponge during the scrub','process. When the sponge becomes loaded up with process residue wring it out in','the DI water (See Fig 15 & 16)']);
+ const r=prepareOwnedOcrContextReadings(a,{current:()=>true});assert.equal(r.size,3);
+ assert.match(r.get(a[0]).text,/41.*UltraSOLV® Sponge.*Chamber/u);
+ assert.match(r.get(a[2]).text,/去離子水.*圖 15 與 16/u);
+ const v=rows(['Step 40: Using same technique, wipe the inside of the isolation valve with the HT4754','UltraSOLV® Sponge']);
+ assert.equal(prepareOwnedOcrContextReadings(v,{current:()=>true}).size,2);
+ const cut=rows(['Step 40: Using same technique, wipe the inside of the isolation valve with the HT4754','UltraSOLV® Sponge and IPA']);
+ assert.equal(prepareOwnedOcrContextReadings(cut,{current:()=>true}).size,0);
+});
