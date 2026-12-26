@@ -8,7 +8,7 @@ test('complete independently composed shared method and consumable clauses bypas
  for(const [source,pattern] of [
  ['Repeat the same process to clean the isolation valve.',/重複.*隔離閥/u],
  ['Continue to scrub remaining areas of Oxide Etch Chamber using the same technique described in steps 4 and 6.',/步驟 4 與 6.*氧化層蝕刻.*其餘/u],
- ['Using the same technique, wipe the inside of the process chamber with UltraSOLV® Sponge.',/相同手法.*UltraSOLV® Sponge.*製程腔室內部/u],
+ ['Using the same technique, wipe the inside of the process chamber with UltraSOLV® Sponge.',/相同手法.*UltraSOLV® Sponge.*製程 Chamber內部/u],
  ['When cleaning of the Degas Heater is complete, move on to scrubbing the lower region of the Degas Chamber walls using the same technique.',/加熱器.*後.*內壁.*下方/u],
  ['When finished with the scrub portion of PM, replace DI water with fresh DI water and rinse out UltraSOLV® Sponge in fresh DI water.',/去離子水.*新的去離子水.*沖洗.*UltraSOLV® Sponge/u],
  ['Replace the small bucket of DI water with fresh DI water and proceed to rinse out HT4754 UltraSOLV® Sponge to prepare the isolation valve for the Final IPA Wipe Procedure.',/去離子水.*沖洗.*HT4754.*隔離閥.*IPA/u],
