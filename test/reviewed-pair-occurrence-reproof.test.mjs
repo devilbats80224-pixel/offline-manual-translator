@@ -28,13 +28,13 @@ test('existing ambiguous repeated source only binds distinct physical occurrence
 });
 test('independently anchored bundled exact record is counted separately from original audit anchor, drift cannot self-certify',async()=>{
  const pins=bundledReviewedPairSourcePins(),ix=await bundledReviewedPairIndex(),r=bundledOccurrenceSourcePins[0];
- assert.equal(pins.length,1959);assert.equal(H(pins.slice(0,1706)),'9c544c1207f9818a3d1b56699da2e0de4c57316cb54b2e31be0d0acc0f65aebf');
+ assert.equal(pins.length,1967);assert.equal(H(pins.slice(0,1706)),'9c544c1207f9818a3d1b56699da2e0de4c57316cb54b2e31be0d0acc0f65aebf');
  assert.equal(H(bundledOccurrenceSourcePins.slice(0,55)),'857e25766c98e0288fcd1c414762e79a68cd20f075995318bc4236782302197a');
  assert.equal(H(bundledOccurrenceSourcePins),'8f62a5e57c46964f0ea9c21c53e9c4470da4e36d73a5c00d3d619c6dcac540d4');
  assert.equal(bundledPrecisionOccurrenceReproofSHA,'be77ffc2cddabbf893d24315e61c8dc7cc1a75708ca2d91f3870c0568ad72da5');
  assert.equal(bundledOccurrenceReproofSHA,'000a4127b8cecce0256560f5ba2f6c44fd9b99107fab27328d05deab7d496215');
  assert.ok(bundledOccurrenceSourcePins.every(x=>x.target===null&&Object.isFrozen(x)));assert.equal(pins.filter(x=>x.state==='source-only').length,7);
- assert.deepEqual(ix,{records:1959,held:0,sourceKeys:697,contextKeys:1321,conflicts:0,automaticStore:false,paintAuthority:false});
+ assert.deepEqual(ix,{records:1967,held:0,sourceKeys:705,contextKeys:1329,conflicts:0,automaticStore:false,paintAuthority:false});
  const page={edition:r.edition,page:r.page,sourceNativeSHA:r.sourceNativeSHA,sourceGeometrySHA:r.sourceGeometrySHA,rows:[{kind:'body',ordinal:r.ordinal,category:'chineseScreenClear',sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,sourceAnchorSHA:null,procedureRelation:false,qaFlags:[]}]};
  const counts=classifyReviewedPairAudit([page],[r]).counts;assert.equal(counts.existingExact,0);assert.equal(counts.existingIndependentAnchor,1);assert.equal(counts.existingDeterministic,1);
  for(const row of [{...page.rows[0],targetSHA:H('wrong')},{...page.rows[0],sourceAnchorSHA:H('new')}])assert.equal(classifyReviewedPairAudit([{...page,rows:[row]}],[r]).counts.existingDrift,1);
