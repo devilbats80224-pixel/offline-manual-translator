@@ -1,0 +1,36 @@
+name: Offline alternate translation research (synthetic only)
+on:
+  push:
+    branches: [research/offline-m2m-benchmark-a14bcf7]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RUN_OFFLINE_ENGINE_RESEARCH: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install exact existing runtime and run source guard
+        run: |
+          npm ci --ignore-scripts
+          node --test test/offline-alternative-benchmark.test.mjs
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/offline-engine-research
+          key: offline-research-ubuntu-x64-${{ hashFiles('research/offline-translation-benchmark/model-pins.json', 'assets.sha256.json', 'package-lock.json') }}
+      - name: Acquire only hash-pinned public model artifacts
+        run: node research/offline-translation-benchmark/fetch.mjs
+      - name: Measure one inference per fictional row per engine (no model retries)
+        run: node research/offline-translation-benchmark/run.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-engine-fictional-comparison
+          path: ${{ runner.temp }}/offline-engine-report.json
+          if-no-files-found: error
+          retention-days: 3
