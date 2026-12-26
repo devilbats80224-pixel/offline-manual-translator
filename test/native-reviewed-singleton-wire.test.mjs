@@ -173,4 +173,10 @@ test('actual Save diagnosis projects only closed bounded stage and pointer/downl
  assert.equal(projectUiSaveBoundary({stage:'intent-handoff-source-held',pointerComplete:true}),'save-pointer-complete-intent-handoff-source-held');
  assert.equal(projectUiSaveBoundary({stage:'download-issued',downloadObserved:true}),'save-download-received-download-issued');
  assert.equal(projectUiSaveBoundary({stage:'raw sensitive text',failure:'raw failure',pointerComplete:'true',downloadObserved:'true'}),'save-pointer-held-no-intent');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:false,closedCause:'page-crash'}),'save-pointer-complete-dom-unavailable-page-crash');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:0,closedCause:'timeout'}),'save-pointer-complete-no-trusted-click-timeout');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:1}),'save-pointer-complete-trusted-click-no-intent');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:'replaced',trustedClicks:1,stage:'download-issued'}),'save-pointer-complete-control-replaced');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:2,stage:'download-issued'}),'save-pointer-complete-duplicate-trusted-click');
+
 });

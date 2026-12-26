@@ -29,9 +29,9 @@ export function projectSingletonPhaseTrace(records,wire,revision=null){
  }catch{return [];}
 }
 const saveBoundaryStages=new Set(['intent-requested','intent-unavailable','intent-context-held','intent-generation-held','intent-source-held','intent-busy-held','intent-acquired','intent-queued','intent-batch-held','intent-handoff-source-held','intent-exception-held','preview-reservation-held','preview-reservation-acquired','preview-drain-wait','preview-drain-held','preview-drained','native-export-entered','native-export-returned','download-issued']);
-export function projectUiSaveBoundary({stage,failure,pointerComplete,downloadObserved}={}){
- const phase=saveBoundaryStages.has(stage)?stage:'no-intent';
- const suffix=failure==='stale'||failure==='exception'?'-'+failure:'';
+export function projectUiSaveBoundary({stage,failure,pointerComplete,downloadObserved,domCurrent,trustedClicks,closedCause}={}){
+ const phase=domCurrent===false?'dom-unavailable':domCurrent==='replaced'?'control-replaced':trustedClicks===2?'duplicate-trusted-click':saveBoundaryStages.has(stage)?stage:trustedClicks===0?'no-trusted-click':trustedClicks===1?'trusted-click-no-intent':'no-intent';
+ const suffix=failure==='stale'||failure==='exception'?'-'+failure:closedCause==='page-crash'||closedCause==='page-closed'||closedCause==='frame-detached'||closedCause==='timeout'?'-'+closedCause:'';
  return 'save-'+(downloadObserved===true?'download-received':pointerComplete===true?'pointer-complete':'pointer-held')+'-'+phase+suffix;
 }
 export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
@@ -112,7 +112,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
   if(mode==='sop'){bootstrapStage='sop-parent-ready';await page.waitForFunction(()=>window.ready===true,null,{timeout:120000});frame=page.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(frame);}
   bootstrapStage='packed-worker-ready';await frame.waitForFunction(v=>document.querySelector('script[data-native-pdf-worker]')?.dataset.nativePdfWorker===v&&typeof globalThis.__reviewedSingletonSplitProbe==='function',workerVersion,{timeout:120000});
   async function runUi({source,sourceSha,wire,pages}){
-   const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});let outward=0,stage='upload',view=null,pointerComplete=false,downloadObserved=false;const workerPhases={save:[],preview:[]};
+   const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});let outward=0,stage='upload',view=null,pointerComplete=false,downloadObserved=false,pageCrashed=false,pageClosed=false,frameDetached=false;const workerPhases={save:[],preview:[]};
    const captureTrace=async phase=>{try{if(view)workerPhases[phase]=projectSingletonPhaseTrace(await view.evaluate(()=>globalThis.__takeReviewedSingletonPhaseTrace?.()??[]),wire);}catch{}};
    try{
     await ui.addInitScript({content:compiled});
@@ -129,7 +129,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     },sourceSha);
     await ui.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&u.origin===base&&[parentPath,'/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();outward++;return r.abort();});
     await ui.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
-    const p=await ui.newPage();await p.goto(base+parentPath,{waitUntil:'load',timeout:120000});view=p;
+    const p=await ui.newPage();p.on('crash',()=>{pageCrashed=true;});p.on('close',()=>{pageClosed=true;});p.on('framedetached',frame=>{if(frame===view)frameDetached=true;});await p.goto(base+parentPath,{waitUntil:'load',timeout:120000});view=p;
     const disable=async v=>{for(const id of ['#public-auto','#public-sentence-enable','#page-step'])await v.locator(id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});};
     if(mode==='ordinary'){
      await disable(view);await view.locator('#file').setInputFiles({name:'public-reviewed-singleton.pdf',mimeType:'application/pdf',buffer:Buffer.from(source)});
@@ -142,7 +142,13 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     stage='translation';await view.waitForFunction(n=>document.getElementById('status')?.dataset.bad==='true'||document.getElementById('save')?.disabled===false&&document.querySelectorAll('#results > section').length===n,pages,{timeout:240000});assert.equal(await view.locator('#status').evaluate(e=>e.dataset.bad==='true'),false);
     const sourceReading=view.locator('#results > section').nth(wire.pageNumber-1).locator('[data-reviewed-native-singleton-reading=true]');
     const sourceReadingPresent=await sourceReading.count()===1;
-    stage='save';await view.evaluate(()=>{globalThis.__takeReviewedSingletonPhaseTrace?.();window.__singletonObservePhase('save');});
+    stage='save';await view.evaluate(()=>{
+     globalThis.__takeReviewedSingletonPhaseTrace?.();window.__singletonObservePhase('save');
+     const control=document.getElementById('save');let clicks=0;
+     if(!control)throw Error('Save control unavailable');
+     document.addEventListener('click',e=>{if(e.isTrusted&&e.composedPath().includes(control))clicks=Math.min(clicks+1,2);},true);
+     Object.defineProperty(globalThis,'__singletonSaveDispatchState',{value:()=>({domCurrent:document.getElementById('save')===control?true:'replaced',trustedClicks:clicks,stage:control.dataset.exportStage,failure:control.dataset.exportFailure})});
+    });
     const [down]=await Promise.all([p.waitForEvent('download',{timeout:120000}).then(d=>{downloadObserved=true;return d;}),view.locator('#save').click({timeout:15000}).then(()=>{pointerComplete=true;})]);let output;
     try{output=new Uint8Array(await readFile(await down.path()));}finally{await down.delete();}
     const save=await view.evaluate(()=>{window.__singletonObservePhase('');return window.__singletonObserved('save');});await captureTrace('save');
@@ -164,8 +170,12 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     const actualVisible=await view.evaluate(x=>window.__reviewedSingletonVisibleCheck(x),{original:Array.from(source),candidate:b.bytes,page:wire.pageNumber,scopes:b.binding.scopes});
     if(!actualVisible||outward!==0)return {stage:'visible-independent-held',saveVerified:true,previewVerified:false,workerPhases};
     return {stage:'actual-ui-preview-save',saveVerified:true,previewVerified:true,binding:a.binding,bytes:new Uint8Array(a.bytes),clean:new Uint8Array(a.clean),output,workerPhases};
-   }catch{if(stage==='save'||stage==='preview')await captureTrace(stage);
-    if(stage==='save'){let diagnostic={};try{diagnostic=await view.evaluate(()=>({stage:document.getElementById('save')?.dataset.exportStage,failure:document.getElementById('save')?.dataset.exportFailure}));}catch{}stage=projectUiSaveBoundary({...diagnostic,pointerComplete,downloadObserved});}
+   }catch(error){if(stage==='save'||stage==='preview')await captureTrace(stage);
+    if(stage==='save'){
+     let diagnostic={domCurrent:false};try{diagnostic=await view.evaluate(()=>globalThis.__singletonSaveDispatchState?.()??{domCurrent:false});}catch{}
+     const closedCause=pageCrashed?'page-crash':pageClosed?'page-closed':frameDetached?'frame-detached':error?.name==='TimeoutError'?'timeout':null;
+     stage=projectUiSaveBoundary({...diagnostic,pointerComplete,downloadObserved,closedCause});
+    }
     return {stage,saveVerified:false,previewVerified:false,workerPhases};}finally{await ui.close();}
   }
   return {packageSHA,workerVersion,runUi,async run({source,sourceSha,wire}){
