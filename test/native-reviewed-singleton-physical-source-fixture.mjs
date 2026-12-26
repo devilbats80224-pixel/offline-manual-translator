@@ -1,0 +1,145 @@
+// Actual immutable source only: the bounded existing raw omission engine
+// and exact native owner/term reading. No target paint, browser, model,
+// synthetic source text or acceptance. Flow uses a controlled measurement.
+import assert from 'node:assert/strict';
+import {readFile,realpath} from 'node:fs/promises';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
+import {reviewedNativeSingletonGroupsForPage} from '../src/source-semantic-group.mjs';
+import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow} from '../src/native-paragraph-physical-source.mjs';
+import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission} from '../src/pdf-native-scoped-omission.mjs';
+import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from '../src/native-reviewed-singleton-effective-style.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+const expected=[
+ {id:'foamtec-15',page:1,index:2,target:'99dcb1e0',operators:9,rawItems:7,protected:81,old:false},
+ {id:'foamtec-15',page:1,index:4,target:'69dfd724',operators:4,rawItems:4,protected:84,old:false},
+ {id:'tel-oxs-sop',page:1,index:1,target:'67260e0c',operators:7,rawItems:5,protected:40,old:false},
+ {id:'foamtec-15',page:2,index:20,target:'6ed6e31a',operators:2,rawItems:2,protected:103,old:true},
+ // Real vector conflict and raster-bearing page remain held.
+ {id:'tel-unity-drm',page:3,index:11,target:'e9db3b48',held:true},
+ {id:'foamtec-03',page:2,index:6,target:'52c1b974',held:true},
+];
+export async function verifyReviewedSingletonPhysicalSourceFixture(root){
+ root=await realpath(root);const manifestBytes=await readFile(join(root,'manifest.json'));assert.equal(H(manifestBytes),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');const manifest=JSON.parse(manifestBytes).rows;
+ const open=data=>getDocument({data,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS});
+ let groups=0,held=0,operators=0,negatives=0,effectiveStyles=0,styleHeld=0;
+ for(const id of new Set(expected.map(e=>e.id))){
+  const entry=manifest.find(r=>r.id===id),filename=join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);const source=new Uint8Array(await readFile(filename)),sourceSha=H(source);assert.equal(sourceSha,entry.sha256);const task=open(source.slice()),pdf=await task.promise;
+  try{
+   for(const e of expected.filter(e=>e.id===id)){
+    const pg=await pdf.getPage(e.page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:e.page,OPS}),sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));sections[e.page-1]=section;
+    const token=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:pdf.numPages,raw,section,sections}),doc={fileDigest:sourceSha,sections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha),publicReconstructedBodyReadingAt:p=>p===e.page?readPublicReconstructedBodyReading(token):null};
+    const group=reviewedNativeSingletonGroupsForPage(doc,e.page-1,{profile:'fab',scope:null}).find(g=>g.members[0].ordinal===e.index);assert.ok(group);
+    const target=readPublicReconstructedBodyReading(token).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===group.source).target;assert.equal(H(target).slice(0,8),e.target);
+    const args={source,sourceSha,doc,group,open,OPS},plan=await prepareNativeParagraphPhysicalSource(args);
+    if(e.held){assert.equal(plan,null);held++;continue;}
+    const targets=section.units[e.index].boxes.map(b=>({scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],original:b.text})),omissionArgs={source,sourceSha,open,OPS,pageNumber:e.page,targets,displayRotation:0};
+    const stages=[],old=await prepareDisplayBoundPageOmission({...omissionArgs,onStage:s=>stages.push(s)});
+    assert.equal(!!old,e.old);if(!e.old){assert.equal(stages.at(-1),'source-glyph-group');negatives++;}
+    assert.ok(plan&&nativeParagraphPhysicalSourceCurrent(plan));assert.equal(plan.omitted.binding.operators,e.operators);assert.equal(plan.rawItemCount,e.rawItems);assert.equal(plan.protectedSource.length,e.protected);assert.deepEqual(plan.protectedConflicts,[]);assert.equal(plan.omitted.binding.reviewedSingletonLigature,true);assert.equal(plan.omitted.binding.sourceOnly,true);assert.equal(plan.omitted.binding.paintAuthority,false);assert.equal(plan.sourceOnly,true);assert.equal(plan.paintAuthority,false);assert.equal(plan.physicalAcceptance,'held');
+    // Full target reading stays one semantic unit; width proof is controlled,
+    // not signed-font actual renderer or visual placement evidence.
+    const flow=probeNativeParagraphFlow(plan,target,(text,size)=>Array.from(text).reduce((n,c)=>n+(c.charCodeAt(0)>255?size:size*.55),0));assert.ok(flow);assert.equal(flow.lines.map(l=>l.text).join(''),target);assert.equal(flow.physicalAcceptance,'held');
+    const style=await prepareReviewedSingletonEffectiveStyle({source,plan,open,OPS});
+    if(e.index===20&&id==='foamtec-15'){assert.equal(style,null);styleHeld++;}
+    else{assert.ok(style&&reviewedSingletonEffectiveStyleCurrent(style),'effective regular subset source style');assert.equal(style.sourceOnly,true);assert.equal(style.paintAuthority,false);assert.equal(style.completeGlyphIdentity,false);assert.equal(style.physicalAcceptance,'held');assert.ok(style.sharedGlyphs>=2&&style.unresolvedSelectedGlyphs>0);assert.ok(style.selectedAbsentSpaceAdvances>0);
+      assert.equal(reviewedSingletonEffectiveStyleCurrent({...style}),false);negatives++;
+      assert.equal(await prepareReviewedSingletonEffectiveStyle({source,plan:{...plan},open,OPS}),null);negatives++;
+      // Same actual PDF/operator ownership, but one shared glyph's returned
+      // outline in a subset no longer agrees. No source style equivalence.
+      if(id==='foamtec-15'&&e.index===2){
+       let changed=0;
+       const driftOpen=(data,extra)=>{
+        const task=open(data,extra);
+        return {destroy:()=>task.destroy(),promise:task.promise.then(pdf=>({numPages:pdf.numPages,getPage:async n=>{
+         const page=await pdf.getPage(n),list=await page.getOperatorList(),fonts=new Map();let f;
+         for(const [i,op] of list.fnArray.entries()){
+          if(op===OPS.setFont){f=list.argsArray[i][0];if(!fonts.has(f))fonts.set(f,new Map());}
+          else if(op===OPS.showText&&f)for(const g of list.argsArray[i][0])if(g?.isInFont===true&&g.unicode&&!g.isSpace&&g.fontChar)fonts.get(f).set(g.unicode,g.fontChar);
+         }
+         const ids=[...fonts.keys()].filter(id=>page.commonObjs.get(id).name.endsWith('+Aptos'));
+         assert.equal(ids.length,2);
+         const [a,b]=ids,shared=[...fonts.get(a).keys()].find(u=>fonts.get(b).has(u));assert.ok(shared);
+         const key=b+'_path_'+fonts.get(b).get(shared),get=page.commonObjs.get.bind(page.commonObjs);
+         page.commonObjs.get=(id,...args)=>{const v=get(id,...args);if(id!==key)return v;assert.ok(ArrayBuffer.isView(v?.path));const path=v.path.slice();path[1]+=1;changed++;return {...v,path};};
+         return page;
+        }}))};
+       };
+       assert.equal(await prepareReviewedSingletonEffectiveStyle({source,plan,open:driftOpen,OPS}),null);assert.ok(changed>0);negatives++;
+       // Previously accepted before any fresh style transcript: change
+       // selected Unicode while retaining original glyph path, fontChar,
+       // advances, source bytes, resource closure and source plan.
+       let early=0;
+       const earlyOpen=(data,extra)=>{
+        const task=open(data,extra);
+        return {destroy:()=>task.destroy(),promise:task.promise.then(pdf=>({numPages:pdf.numPages,getPage:async n=>{
+         const page=await pdf.getPage(n),list=await page.getOperatorList(),op=plan.omitted.binding.selectedOperatorGroups[0][0],glyph=list.argsArray[op][0].find(v=>v&&typeof v==='object'&&/^\p{L}$/u.test(v.unicode)&&v.isInFont===true);assert.ok(glyph);
+         glyph.unicode='\u03a9';early++;return page;
+        }}))};
+       };
+       assert.equal(await prepareReviewedSingletonEffectiveStyle({source,plan,open:earlyOpen,OPS}),null);assert.equal(early,1);assert.ok(nativeParagraphPhysicalSourceCurrent(plan));negatives++;
+       // Accessor-backed selected raw data must fail before any read.
+       // Both cases retain real PDF bytes and exact authenticated source.
+       for(const kind of ['argument-index','glyph-unicode']){
+        let invoked=0,installed=0;
+        const getterOpen=(data,extra)=>{
+         const task=open(data,extra);
+         return {destroy:()=>task.destroy(),promise:task.promise.then(pdf=>({numPages:pdf.numPages,getPage:async n=>{
+          const page=await pdf.getPage(n),list=await page.getOperatorList(),op=plan.omitted.binding.selectedOperatorGroups[0][0],args=list.argsArray[op];
+          if(kind==='argument-index')Object.defineProperty(list.argsArray,String(op),{enumerable:true,configurable:true,get:()=>{invoked++;return args;}});
+          else{const glyph=args[0].find(v=>v&&typeof v==='object'&&typeof v.unicode==='string');assert.ok(glyph);const value=glyph.unicode;Object.defineProperty(glyph,'unicode',{enumerable:true,configurable:true,get:()=>{invoked++;return value;}});}
+          installed++;return page;
+         }}))};
+        };
+        assert.equal(await prepareReviewedSingletonEffectiveStyle({source,plan,open:getterOpen,OPS}),null);
+        assert.equal(installed,1);assert.equal(invoked,0);assert.ok(nativeParagraphPhysicalSourceCurrent(plan));negatives++;
+       }
+       // An actual operator-list mutation scheduled during the first font
+       // proof becomes visible across the independent descriptor await.
+       let late=0,queued=false;
+       const lateOpen=(data,extra)=>{
+        const task=open(data,extra);
+        return {destroy:()=>task.destroy(),promise:task.promise.then(pdf=>({numPages:pdf.numPages,getPage:async n=>{
+         const page=await pdf.getPage(n),list=await page.getOperatorList(),get=page.commonObjs.get.bind(page.commonObjs);
+         const op=plan.omitted.binding.selectedOperatorGroups[0][0],glyph=list.argsArray[op][0].find(v=>v&&typeof v==='object'&&Number.isFinite(v.width));assert.ok(glyph);
+         page.commonObjs.get=(id,...args)=>{const v=get(id,...args);if(!queued&&id.includes('_path_')){queued=true;queueMicrotask(()=>{glyph.width+=1;late++;});}return v;};
+         return page;
+        }}))};
+       };
+       assert.equal(await prepareReviewedSingletonEffectiveStyle({source,plan,open:lateOpen,OPS}),null);assert.equal(late,1);negatives++;
+      }
+      effectiveStyles++;}
+    groups++;operators+=e.operators;
+    assert.equal(await prepareNativeParagraphPhysicalSource({...args,group:{...group}}),null);negatives++;
+    assert.equal(await prepareReviewedNativeSingletonSourceOmission({...omissionArgs,doc,group,targets:targets.map((t,i)=>i? t:{...t,original:t.original+'X'})}),null);negatives++;
+    assert.equal(await prepareReviewedNativeSingletonSourceOmission({...omissionArgs,doc,group,targets:targets.map((t,i)=>i? t:{...t,scope:[t.scope[0]-.1,...t.scope.slice(1)]})}),null);negatives++;
+    assert.equal(await prepareReviewedNativeSingletonSourceOmission({...omissionArgs,doc,group,source:plan.omitted.bytes}),null,'missing original raw selected glyphs cannot be reused');negatives++;
+    if(id==='foamtec-15'&&e.page===1&&e.index===2){
+     // Only the actual final surviving searchable transcript is perturbed.
+     // Raw operators, source bytes, geometry and probe all remain real.
+     let finalRead=false,mutated=0;const driftStages=[];
+     const driftOpen=data=>{
+      const task=open(data);
+      if(!finalRead)return task;
+      return {destroy:()=>task.destroy(),promise:task.promise.then(pdf=>({numPages:pdf.numPages,getPage:async n=>{
+       const page=await pdf.getPage(n),read=page.getTextContent.bind(page);
+       page.getTextContent=async (...args)=>{
+        const raw=await read(...args),i=raw.items.findIndex(item=>typeof item.str==='string'&&item.str.includes('fi'));
+        if(i>=0){mutated++;raw.items[i]={...raw.items[i],str:raw.items[i].str.replace('fi','\uFB01')};}
+        return raw;
+       };return page;
+      }}))};
+     };
+     assert.equal(await prepareReviewedNativeSingletonSourceOmission({...omissionArgs,doc,group,open:driftOpen,onStage:s=>{driftStages.push(s);if(s==='numeric-omission')finalRead=true;}}),null);
+     assert.equal(mutated,1);assert.equal(driftStages.at(-1),'native-readback-drift');negatives++;
+    }
+    const changed=plan.omitted.bytes[0];plan.omitted.bytes[0]=changed^1;assert.equal(nativeParagraphPhysicalSourceCurrent(plan),false);plan.omitted.bytes[0]=changed;assert.equal(nativeParagraphPhysicalSourceCurrent(plan),false);if(style)assert.equal(reviewedSingletonEffectiveStyleCurrent(style),false);negatives++;
+   }
+  }finally{await task.destroy();}
+ }
+ assert.equal(groups,4);assert.equal(held,2);assert.equal(effectiveStyles,3);assert.equal(styleHeld,1);return {groups,held,operators,negatives,effectiveStyles,styleHeld,sourceOnly:true,syntheticFit:true,physicalAcceptance:'held',actualPaint:false};
+}

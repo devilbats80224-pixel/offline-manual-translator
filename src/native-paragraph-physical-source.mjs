@@ -1,10 +1,11 @@
 // Whole paragraph source-only candidate: no translated member slicing, no
 // placement/Save/semantic or memory authority. Re-open immutable original
 // bytes and prove every selected source line through existing native omission.
-import {nativeSemanticGroupCurrent,nativeSemanticGroupsForPage} from './source-semantic-group.mjs';
+import {nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage} from './source-semantic-group.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
-import {prepareDisplayBoundPageOmission} from './pdf-native-scoped-omission.mjs';
+import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
+import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission} from './pdf-native-scoped-omission.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {pdfWrapAtoms} from './layout-report.mjs';
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -17,9 +18,10 @@ const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3]
 const scope=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
 const freeze=x=>{if(x&&typeof x==='object'&&!ArrayBuffer.isView(x)){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 function paragraphShape(doc,group){
- if(group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||!nativeSemanticGroupCurrent(group,doc))return null;
+ const singleton=group?.role==='native-reviewed-singleton';
+ if(!singleton&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||!nativeSemanticGroupCurrent(group,doc))return null;
  const page=group.members[0].page,ordinals=group.members.map(m=>m.ordinal);
- if(page<1||page>24||ordinals.length<2||ordinals.length>4||group.members.some(m=>m.page!==page)||ordinals.some((o,i)=>i>0&&o!==ordinals[i-1]+1))return null;
+ if(page<1||page>24||ordinals.length<(singleton?1:2)||ordinals.length>(singleton?1:4)||group.members.some(m=>m.page!==page)||ordinals.some((o,i)=>i>0&&o!==ordinals[i-1]+1))return null;
  const section=doc.sections[page-1],owners=nativeItemOwnershipForDocument(doc,page)?.rows;
  const rows=ordinals.map(i=>{
   const u=section.units[i],r=owners?.[i];
@@ -28,7 +30,7 @@ function paragraphShape(doc,group){
  });
  if(rows.some(r=>!r)||rows.map(r=>r.source).join(' ')!==group.source)return null;
  const lines=rows.flatMap(r=>r.lines),selected=rows.flatMap(r=>r.indices),scopes=lines.map(scope),view=section.view.viewBox;
- if(lines.length<2||lines.length>24||!box(view)||selected.some((n,i)=>i>0&&n<=selected[i-1])||lines.some(l=>typeof l.source!=='string'||!l.source.trim()||l.source.length>300||l.h<8||l.h>18)||
+ if(lines.length<(singleton?1:2)||lines.length>24||!box(view)||selected.some((n,i)=>i>0&&n<=selected[i-1])||lines.some(l=>typeof l.source!=='string'||!l.source.trim()||l.source.length>300||l.h<8||l.h>18)||
     scopes.some((q,i)=>!box(q)||!inside(q,view)||scopes.some((r,j)=>i!==j&&overlap(q,r))))return null;
  // lineItemSHAs include PDF.js process-local font ids. Each source owner
  // independently verifies them in its own extraction. Cross-task comparison
@@ -55,7 +57,15 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
   const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:shape.page,OPS});if(!current())return null;
   const sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));sections[shape.page-1]=section;
   const original={fileDigest:sourceSha,sections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha)};
-  const members=nativeSemanticGroupsForPage(original,shape.page-1).filter(g=>g.role===group.role&&same(g.members,group.members));
+  const singleton=group.role==='native-reviewed-singleton';
+  let sourceGroups;
+  if(singleton){
+   const pins=publicReviewedNativeSingletonRows.filter(p=>p.edition===sourceSha&&p.page===shape.page&&p.ordinal===shape.ordinals[0]);if(pins.length!==1)return null;
+   const pin=pins[0],token=await preparePublicReconstructedBodyReading({source:sealed,edition:sourceSha,pageCount:pdf.numPages,raw,section,sections});if(!token||!current())return null;
+   original.publicReconstructedBodyReadingAt=p=>p===shape.page?readPublicReconstructedBodyReading(token):null;
+   sourceGroups=reviewedNativeSingletonGroupsForPage(original,shape.page-1,{profile:pin.profile,scope:pin.scope});
+  }else sourceGroups=nativeSemanticGroupsForPage(original,shape.page-1);
+  const members=sourceGroups.filter(g=>g.role===group.role&&same(g.members,group.members));
   if(members.length!==1||!same(paragraphShape(original,members[0]),shape))return null;
   const rasterNames=['paintImageXObject','paintInlineImageXObject','paintImageMaskXObject','paintSolidColorImageMask','paintImageXObjectRepeat','paintInlineImageXObjectGroup','paintImageMaskXObjectGroup','paintImageMaskXObjectRepeat'];
   const raster=new Set(rasterNames.map(n=>OPS[n]).filter(Number.isInteger));
@@ -63,7 +73,9 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
   const protectedSource=atomicSourceProtectedGeometry(raw,new Set(shape.selected),list,shape.view,OPS);
   if(!protectedSource||!current())return null;
   const targets=freeze(shape.lines.map((b,i)=>({scope:shape.scopes[i].slice(),original:b.source})));
-  const omitted=await prepareDisplayBoundPageOmission({source:sealed.slice(),sourceSha,open,OPS,pageNumber:shape.page,targets,displayRotation:0});
+  if(singleton&&shape.scopes.some(q=>protectedSource.some(r=>overlap(q,r))))return null;
+  const args={source:sealed.slice(),sourceSha,open,OPS,pageNumber:shape.page,targets,displayRotation:0};
+  const omitted=singleton?await prepareReviewedNativeSingletonSourceOmission({...args,doc:original,group:members[0]}):await prepareDisplayBoundPageOmission(args);
   if(!current()||!omitted||omitted.binding.sourceSha!==sourceSha||omitted.binding.pageNumber!==shape.page||!same(omitted.binding.scopes,shape.scopes)||
      !Number.isSafeInteger(omitted.binding.operators)||omitted.binding.operators<shape.lines.length||await sha(omitted.bytes)!==omitted.binding.sha||!current())return null;
   await task.destroy();task=null;if(!current())return null;

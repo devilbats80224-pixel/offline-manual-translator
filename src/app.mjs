@@ -1272,7 +1272,7 @@ function nativeParagraphObservation(j,body){
 }
 const nativeParagraphPhysicalTokens=new WeakMap();
 function registerNativeParagraphPhysicalReadings(j,entry){
- try{const doc=j.doc,records=nativeParagraphReadings.get(entry)?.filter(r=>!['native-reviewed-short-step','native-reviewed-singleton'].includes(r.group?.role));if(!records?.length||!j.sections.includes(entry)||typeof doc.prepareNativeParagraphReadingSource!=='function')return;
+ try{const doc=j.doc,records=nativeParagraphReadings.get(entry)?.filter(r=>r.group?.role!=='native-reviewed-short-step');if(!records?.length||!j.sections.includes(entry)||typeof doc.prepareNativeParagraphReadingSource!=='function')return;
   const tokens=records.map(reading=>bindNativeParagraphPhysicalReading({doc,reading,body:entry,current:()=>j.doc===doc&&j.sections.includes(entry)}));
   if(tokens.every(Boolean))nativeParagraphPhysicalTokens.set(entry,Object.freeze(tokens));
  }catch{/* Source-only lane remains held. */}

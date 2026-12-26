@@ -1,3 +1,4 @@
+import {verifyReviewedSingletonPhysicalSourceFixture} from './native-reviewed-singleton-physical-source-fixture.mjs';
 import {verifyReviewedCrossPageSource} from './reviewed-cross-page-source-fixture.mjs';
 import {verifyNativeRasterHeadingReproofSource} from './native-raster-heading-reproof-source-fixture.mjs';
 import {verifyPreservedRasterResourceSource} from './preserved-raster-resource-source-fixture.mjs';
@@ -100,6 +101,7 @@ console.log(JSON.stringify({nativeResetInkGroupSource:await verifyNativeResetInk
 console.log(JSON.stringify({contextualEmphasisSource:await verifyContextualEmphasisSourceFixture(root)}));
 const continuedParagraphProof=await verifyNativeContinuedParagraphFixture(root);assert.equal(continuedParagraphProof.coveredOriginalHeldRows,10);console.log(JSON.stringify({continuedParagraphProof}));
 const paragraphPhysicalSource=await verifyNativeParagraphPhysicalSourceFixture(root);assert.equal(paragraphPhysicalSource.groups,2);assert.equal(paragraphPhysicalSource.physicalAcceptance,'held');console.log(JSON.stringify({paragraphPhysicalSource}));
+const singletonPhysicalSource=await verifyReviewedSingletonPhysicalSourceFixture(root);assert.equal(singletonPhysicalSource.groups,4);assert.equal(singletonPhysicalSource.held,2);assert.equal(singletonPhysicalSource.physicalAcceptance,'held');console.log(JSON.stringify({singletonPhysicalSource}));
 const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);assert.equal(flatnessProof.terminalCursor.positive,11);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
 console.log(JSON.stringify({nativeSplitClipSource:await verifyNativeSplitClipSourceFixture(root)}));
 console.log(JSON.stringify({adjacentLogicalSource:await verifyAdjacentLogicalSourceFixture(root)}));

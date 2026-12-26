@@ -29,7 +29,22 @@ export async function verifyNonChineseCompleteSourceFixture({doc,args,token,proo
  const scope=scopes.find(x=>x[0]===args.edition&&x[1]===args.section.p);
  if(!scope)return {groups:0,negatives:0};
  const [edition,page,indices,targetSHA,rawStart,temp]=scope,s=args.section,g=catalog.find(x=>x.edition===edition&&x.page===page);
- assert.equal(g.nativeGroups,true);assert.ok(!Object.hasOwn(g,'primaryGroups'));const joinedPair=g.edition.startsWith('91eb5db3')&&page===6;const expectedIndices=joinedPair?[9,11,...indices]:indices;assert.equal(proof.affected,expectedIndices.length);assert.deepEqual(proof.affectedRows.map(x=>x.index),expectedIndices);assert.equal(proof.readings.length,joinedPair?3:1);
+ assert.equal(g.nativeGroups,true);assert.ok(!Object.hasOwn(g,'primaryGroups'));
+ const joinedPair=g.edition.startsWith('91eb5db3')&&page===6,expectedIndices=joinedPair?[9,11,...indices]:indices;
+ // Independently reviewed, disjoint original singleton sharing this page.
+ // Keep the old non-Chinese group oracle exact, and require the new source
+ // owner/target explicitly rather than merely increasing aggregate counts.
+ const supplement=edition==='f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04'&&page===1?{
+  index:14,sourceSHA:'aefbd053fb31c52f1ac9483c5f162d7aa38b05bdb8f0d6f8f66139f5a78a5d77',targetSHA:'fb2e54037e3f97d4203c9e8ebb4b3b36b477ae217d6cd2deccd9c7dbfaffd26b'
+ }:null;
+ const expectedRows=[...g.affected,...(supplement?[{index:supplement.index,sourceSHA:supplement.sourceSHA}]:[])];
+ assert.deepEqual(g.affected.map(r=>r.index),expectedIndices);assert.equal(proof.affected,expectedRows.length);
+ assert.deepEqual(proof.affectedRows.map(({index,sourceSHA})=>({index,sourceSHA})),expectedRows.map(({index,sourceSHA})=>({index,sourceSHA})));
+ const baseTargets=g.members.map(r=>r.targetSHA),expectedTargets=[...baseTargets,...(supplement?[supplement.targetSHA]:[])];
+ assert.equal(baseTargets.length,joinedPair?3:1);assert.deepEqual(proof.readings.map(r=>r.targetSHA),expectedTargets);
+ assert.deepEqual(proof.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),supplement?[supplement.targetSHA]:[]);
+ if(supplement){const r=proof.readings.at(-1);assert.equal(H(s.units[supplement.index].text),supplement.sourceSHA);assert.equal(H(r.source),supplement.sourceSHA);assert.equal(H(r.target),supplement.targetSHA);assert.equal(r.paintAuthority,false);assert.equal(r.ownerApproved,false);assert.equal(r.automaticStore,false);}
+
  const reading=proof.readings.find(r=>r.targetSHA===targetSHA),member=g.members.find(r=>r.targetSHA===targetSHA),parts=indices.map(i=>s.units[i].text),source=parts.join(' ');
  assert.equal(reading.source,source);assert.equal(H(source),member.sourceSHA);assert.equal(H(reading.target),targetSHA);assert.equal(reading.targetSHA,targetSHA);
  let projected=source,negatives=0;
@@ -55,17 +70,26 @@ export async function verifyNonChineseCompleteSourceFixture({doc,args,token,proo
  if(rawStart!==undefined){mutate.push(q=>delete q.raisedDegreeNativeGroup,q=>q.raisedDegreeNativeGroup=false,q=>{q.members[0].target=q.members[0].target.replace(temp+'°C',temp+'°F');q.members[0].targetSHA=H(q.members[0].target);});}
  for(const m of mutate){const altered=structuredClone(catalog),record=altered.find(x=>x.edition===edition&&x.page===page);m(record);
   const bad=compile(altered).preparePublicReconstructedBodyReading;assert.equal(await bad(args),null);negatives++;}
+ // Observed source drift revokes the old reviewed supplement, even if
+ // original bytes are restored. Only a freshly re-proved original may
+ // participate in the combined display oracle.
+ if(supplement){assert.ok(!readPublicReconstructedBodyReading(token)?.readings.some(r=>r.targetSHA===supplement.targetSHA));negatives++;}
+ const freshToken=await preparePublicReconstructedBodyReading(args);assert.deepEqual(readPublicReconstructedBodyReading(freshToken)?.readings.map(r=>r.targetSHA),expectedTargets);
  const clone={...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},sections=doc.sections.slice();sections[page-1]=clone;
  const restoredArgs={...args,raw:structuredClone(args.raw),section:clone,sections},restoredToken=await preparePublicReconstructedBodyReading(restoredArgs);
  assert.equal(readPublicReconstructedBodyReading(restoredToken)?.readings.find(r=>r.targetSHA===targetSHA)?.targetSHA,targetSHA);
+ // A plain clone does not carry the private original native owner token.
+ // Its independently established legacy group stays available, but the
+ // original-owner-only supplement must not be manufactured from clone data.
+ assert.deepEqual(readPublicReconstructedBodyReading(restoredToken)?.readings.map(r=>r.targetSHA),baseTargets);if(supplement)negatives++;
  const removed=clone.units.splice(indices.at(-1),1)[0];assert.equal(await preparePublicReconstructedBodyReading(restoredArgs),null);clone.units.splice(indices.at(-1),0,removed);negatives++;
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a);assert.ok(a>=0&&b>a);
  let revision=0,correction=null;
  const bindings={coverageRevision:()=>[revision],termsFor:()=>new Map(),memoryScopeFor:()=> 'fab',fileCorrectionScope:()=> 'fab:document-'+edition,scopeFor:()=> 'fab',sourceConflictFor:lexical,findScopedCorrection:(_c,_scope,source)=>source===correction?'explicit correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading:()=>null};
  const run=new Function(...Object.keys(bindings),app.slice(a,b)+'return reconstructedBodySection;')(...Object.values(bindings));
- for(const [section,graph,t] of [[s,doc.sections,token],[clone,sections,restoredToken]]){
+ for(const [section,graph,t,targets] of [[s,doc.sections,freshToken,expectedTargets],[clone,sections,restoredToken,baseTargets]]){
   const body={label:section.label,lines:section.units.map(u=>u.text),result:section.units.map(u=>u.orig)},job={doc:{fileDigest:edition,sections:graph,publicReconstructedBodyReadingAt:p=>p===page?readPublicReconstructedBodyReading(t):null},sections:[body]};
-  const before=H(JSON.stringify(body)),card=await run(job,body);assert.ok(card?.current());assert.deepEqual(card.section.result.map(H),proof.readings.map(r=>r.targetSHA));assert.equal(H(JSON.stringify(body)),before);
+  const before=H(JSON.stringify(body)),card=await run(job,body);assert.ok(card?.current());assert.deepEqual(card.section.result.map(H),targets);assert.equal(H(JSON.stringify(body)),before);
   correction=section.units[indices[0]].text;revision++;assert.equal(card.current(),false);assert.equal(await run(job,body),null);correction=null;negatives++;
   const tail=body.result.pop();assert.equal(await run(job,body),null);body.result.push(tail);negatives++;
  }
