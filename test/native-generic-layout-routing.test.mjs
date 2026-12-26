@@ -7,6 +7,7 @@ import {createCanvas} from '@napi-rs/canvas';
 import {fileURLToPath} from 'node:url';
 import {makeInventedGenericTargetTileFixture} from './native-generic-target-tile-fixture.mjs';
 import {readReviewedGenericNativeTargetTile} from '../src/native-generic-target-tile.mjs';
+import {readReviewedGenericNativeVectorScopes} from '../src/native-generic-stamped-page-verification.mjs';
 import {createReviewedGenericCommitCollector,readReviewedGenericCommittedFullOwnerPages} from '../src/native-generic-commit-collector.mjs';
 import {beginProtectedOwnerPdf} from '../src/pdf-native-scoped-layout.mjs';
 const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
@@ -29,7 +30,7 @@ test('actual extracted layout stamp queues exact genuine target at owner begin; 
  const f=await makeInventedGenericTargetTileFixture();try{
   const [p1,p2]=f.pages,doc=await PDFDocument.load(f.source.slice(),{updateMetadata:false}),collector=createReviewedGenericCommitCollector({doc,sourceSha:f.sourceSha,candidate:f.source,candidateSha:f.sourceSha,current:()=>true});
   const stampCode=piece('async function stamp(canvas,rect,painted,owner,guard,clipRect,reviewedTile)', '        const opList=await originalPage.getOperatorList()'),beginCode=piece('const beginSavedOwner=(ordinal)=>','        const rollbackOwner=');
-  const run=new Function('p','s','out','genericCollector','beginProtectedOwnerPdf','readReviewedGenericNativeTargetTile','legacy',`
+  const run=new Function('p','s','out','genericCollector','beginProtectedOwnerPdf','readReviewedGenericNativeTargetTile','readReviewedGenericNativeVectorScopes','legacy',`
     return (async()=>{const direct=false,genericPageToken=legacy?null:p.pageToken,originalPage=p.args.originalPage,savedScopes=[[140,85,150,95]],savedCurrent=()=>true,scoped=[],reflowTarget=null,stampedRegions=[],stampOwners=new Map();
     const saveBounds=r=>[r.x,r.y,r.x+r.width,r.y+r.height];
     let savedOwner=null;const page=out.getPage(p.page-1),deferredSavePaint=(bounds,fn)=>savedOwner.add(bounds,fn);
@@ -38,11 +39,11 @@ test('actual extracted layout stamp queues exact genuine target at owner begin; 
     savedOwner=beginSavedOwner(0);if(!savedOwner)return null;
     const ok=await stamp(p.args.canvas,rect,[],null,null,null,legacy?null:p.tileToken);
     const before=out.images.length,state=savedOwner.finish();return {ok,before,state,scopes:stampedRegions};})();`);
-  const old=await PDFDocument.load(f.source.slice(),{updateMetadata:false}),legacy=await run(p1,f.doc.sections[0],old,null,beginProtectedOwnerPdf,readReviewedGenericNativeTargetTile,true);
+  const old=await PDFDocument.load(f.source.slice(),{updateMetadata:false}),legacy=await run(p1,f.doc.sections[0],old,null,beginProtectedOwnerPdf,readReviewedGenericNativeTargetTile,readReviewedGenericNativeVectorScopes,true);
   assert.equal(legacy.ok,true);assert.equal(legacy.before,1,'old real stamp already embeds before transaction commit');
   const stamps=[];
   for(const p of [p1,p2]){
-   const actual=await run(p,f.doc.sections[p.page-1],doc,collector,beginProtectedOwnerPdf,readReviewedGenericNativeTargetTile,false);
+   const actual=await run(p,f.doc.sections[p.page-1],doc,collector,beginProtectedOwnerPdf,readReviewedGenericNativeTargetTile,readReviewedGenericNativeVectorScopes,false);
    assert.equal(actual.ok,true);assert.equal(actual.before,0);assert.equal(actual.state,'committed');stamps.push({page:p.page,scopes:actual.scopes});
   }
   const batch=await collector.finalizeFullOwnerPages(stamps,{source:f.source,open,OPS,createCanvas});assert.ok(batch);
