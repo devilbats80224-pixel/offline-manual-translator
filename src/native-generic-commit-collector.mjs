@@ -82,8 +82,20 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
     let valid=true;const still=()=>{try{return valid=valid&&live()&&owner.current()&&ownerCurrent()===true&&same(protectedScopes,scopes)&&protectedScopes.length===refs.length&&refs.every((q,i)=>protectedScopes[i]===q)&&viewports.length===views.length&&views.every((v,i)=>viewports[i]===v&&v.convertToViewportPoint===methods[i]&&JSON.stringify(transform(v))===viewStates[i]);}catch{return valid=false;}};
     if(!still())return null;
     const tx=beginProtectedOwnerPdf({protectedScopes:scopes,viewports:fixedViews,current:still});
-    if(!tx)return null;sourceDoc=owner.doc;owners.set(tx,{owner,pageToken,still});ownerKeys.add(ownerKey);transactions.add(tx);return tx;
+    if(!tx)return null;sourceDoc=owner.doc;owners.set(tx,{owner,pageToken,still,finish:tx.finish});ownerKeys.add(ownerKey);transactions.add(tx);return tx;
    }catch{return null;}
+  };
+  // A deliberately unsupported tile is a candidate rejection, not by itself
+  // a stale source. Close the exact private queue before invalidating the
+  // collector, with fresh complete owner/source custody on both sides.
+  // Never admit a failed/foreign/stale transaction, or execute any command.
+  const rejectUnsupportedOwner=tx=>{
+   try{
+    const o=owners.get(tx);if(!o||started)return 'stale';
+    const wasCurrent=live()&&o.still()&&protectedOwnerPdfCommitState(tx)==='pending';
+    const cancelled=o.finish({cancel:true})==='stale';
+    return wasCurrent&&cancelled&&o.still()&&protectedOwnerPdfCommitState(tx)==='stale'?'rejected':'stale';
+   }catch{return 'stale';}finally{invalid();}
   };
   const tileCurrent=r=>{
    const t=readReviewedGenericNativeTargetTile(r.token);
@@ -279,6 +291,6 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
    }catch{return null;}finally{if(!success)invalid();}
   };
   const readFinalizedLedger=()=>acceptedLedger?.current()?Object.freeze({pages:acceptedLedger.pages,current:acceptedLedger.current}):null;
-  return Object.freeze({beginOwner,stage,holdUnsupported:invalid,finalize,finalizeFullOwnerPages,finalizeSamePage,finalizeMixedOwnerPages,readFinalizedLedger});
+  return Object.freeze({beginOwner,stage,rejectUnsupportedOwner,holdUnsupported:invalid,finalize,finalizeFullOwnerPages,finalizeSamePage,finalizeMixedOwnerPages,readFinalizedLedger});
  }catch{return null;}
 }

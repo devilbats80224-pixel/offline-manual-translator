@@ -119,3 +119,31 @@ test('mixed stale plus competing native rejection or cleanup failure always keep
   }
  }
 });
+
+
+test('explicit generic unsupported owner rolls back as rejection, never masks genuine stale custody',async()=>{
+ const {beginProtectedOwnerPdf,protectedOwnerPdfCommitState,stageProtectedOwnerPdfCommit}=await import('../src/pdf-native-scoped-layout.mjs');
+ const source=readFileSync(new URL('../src/native-generic-commit-collector.mjs',import.meta.url),'utf8'),layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const from=source.indexOf('const max='),to=source.indexOf('export function createReviewedGenericCommitCollector(');assert.ok(from>=0&&to>from);
+ class PDFDocument{}
+ const makeView=scale=>({viewBox:[0,0,100,100],rotation:0,userUnit:1,scale,transform:[scale,0,0,-scale,0,100*scale],convertToViewportPoint:(x,y)=>[x*scale,100*scale-y*scale],clone:({scale})=>makeView(scale)});
+ const build=new Function('PDFDocument','beginProtectedOwnerPdf','protectedOwnerPdfCommitState','captureReviewedGenericNativeTransactionOwner','fastExactPhysicalSourceBytesEqual',source.slice(from).replaceAll('export ','')+'return createReviewedGenericCommitCollector;');
+ const start=layout.indexOf('          let ownerTransaction=null,ownerFailed=false,pdfOwner=null,genericOwnerRefusal=null;'),declEnd=layout.indexOf('          if(protectSavedOwners)',start);
+ const finalStart=layout.indexOf('          }catch(error){ownerFailed=true;throw error;}\n          finally{',start),finalEnd=layout.indexOf('            if(ownerTransaction){',finalStart);
+ assert.ok(start>=0&&declEnd>start&&finalStart>declEnd&&finalEnd>finalStart);
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ const run=new AsyncFunction('genericCollector','tx','rejected','staleProcedure','rollbackOwner','savedCurrent','beforeReject','ownerArrays','ownerLengths','stampedRegions','savedScopes','overlapsNativeReview','layout','overflow','s','t',
+  'let savedOwner=null;'+layout.slice(start,declEnd)+'pdfOwner=tx;try{beforeReject();return rejectGenericOwner();'+layout.slice(finalStart,finalEnd)+'}');
+ const rejected=Symbol('ordinary fallback'),stale=Symbol('stale'),sha='a'.repeat(64);
+ for(const mode of ['current','source','terms','abort','foreign','prior-invalid','mixed-error','stale-after-cancel']){
+  let live=true,terms=true,aborted=false,ownerLive=true,commands=0,rollbacks=0;const candidate=Uint8Array.of(1,2,3),pageToken={},doc=new PDFDocument(),view=makeView(1),owner={doc:{},edition:sha,page:1,ordinal:0,view,current:()=>ownerLive};
+  const collector=build(PDFDocument,beginProtectedOwnerPdf,protectedOwnerPdfCommitState,(p,o)=>p===pageToken&&o===0?owner:null,()=>null)({doc,sourceSha:sha,candidate,candidateSha:sha,current:()=>live&&!aborted});
+  const tx=collector.beginOwner({pageToken,ordinal:0,protectedScopes:[[20,20,30,30]],viewports:[makeView(1),makeView(1.5)],current:()=>terms&&!aborted});assert.ok(tx);
+  assert.ok(stageProtectedOwnerPdfCommit(tx,[1,1,2,2],()=>commands++));
+  if(mode==='mixed-error')collector.holdUnsupported();
+  const beforeReject=()=>{if(mode==='source')candidate[0]^=1;if(mode==='terms')terms=false;if(mode==='abort')aborted=true;if(mode==='prior-invalid')ownerLive=false;};
+  const actual=await run(collector,mode==='foreign'?{}:tx,rejected,stale,()=>rollbacks++,()=>mode!=='stale-after-cancel'&&live&&terms&&!aborted,beforeReject,[],[],[],[],()=>false,[],[],{p:1},{orig:'',tr:''});
+  assert.equal(actual,mode==='current'?rejected:stale,mode);assert.equal(commands,0,mode);assert.equal(rollbacks,1,mode);
+  assert.equal(collector.readFinalizedLedger(),null,mode);assert.equal(collector.beginOwner({pageToken,ordinal:0,protectedScopes:[[20,20,30,30]],viewports:[makeView(1),makeView(1.5)]}),null,mode);
+ }
+});

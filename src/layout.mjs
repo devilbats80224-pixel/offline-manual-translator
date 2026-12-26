@@ -3152,7 +3152,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
           if(!t.tr||t.tr===t.orig)continue;
           const ownerTarget=target,ownerArrays=[layout,overflow,stampedRegions,committedCaptions,nativeRegion?.placements,nativeRegion?.protectedPaint,...(protectSavedOwners?[procedureGuards]:[])].filter(Boolean),ownerLengths=ownerArrays.map(a=>a.length);
-          let ownerTransaction=null,ownerFailed=false,pdfOwner=null;
+          let ownerTransaction=null,ownerFailed=false,pdfOwner=null,genericOwnerRefusal=null;
+          const rejectGenericOwner=()=>{genericOwnerRefusal=genericCollector.rejectUnsupportedOwner(pdfOwner);return genericOwnerRefusal==='rejected'?rejected:staleProcedure;};
           if(protectSavedOwners){pdfOwner=beginSavedOwner(rowId);if(!pdfOwner||savedOwner)return rejected;savedOwner=pdfOwner;}
           if(protectBodyOwners){
             const ownerCurrent=()=>pendingCurrent()&&!artwork.stopped()&&directCanvases[1]===ownerTarget.canvas;
@@ -3528,9 +3529,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let genericTargetGroup=null;
           if(genericPageToken&&t.boxes.length>1){
             const vectorScopes=readReviewedGenericNativeVectorScopes(genericPageToken);
-            if(!vectorScopes||compact||expanded||emphasis||draw.length!==t.boxes.length){genericCollector.holdUnsupported();return rejected;}
+            if(!vectorScopes||compact||expanded||emphasis||draw.length!==t.boxes.length){return rejectGenericOwner();}
             genericTargetGroup=bindReviewedGenericNativeTargetGroup({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,draw,current:()=>savedCurrent()&&styleCurrent()});
-            if(!genericTargetGroup){genericCollector.holdUnsupported();return rejected;}
+            if(!genericTargetGroup){return rejectGenericOwner();}
           }
           const nativeTiles=[],finalUnderlines=[];
           const repeatedSet=new Set(repeatedMarks??[]);
@@ -3719,9 +3720,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }
             let reviewedTile=null;
             if(genericPageToken){
-              if(draw.length!==t.boxes.length||box!==t.boxes[i]||(!genericTargetGroup&&(draw.length!==1||line!==t.tr))||compact||expanded||emphasis||opposingSeam||seamClip||touchesScopedMargin||removedUnderlines.length||finalUnderlines.length||underlines.length||highlights.length||oldInline.length||inlineMarks.length||shift!==0||(line?inkRuns.length!==1:inkRuns.length!==0)||!genericRaster){genericCollector.holdUnsupported();return rejected;}
+              if(draw.length!==t.boxes.length||box!==t.boxes[i]||(!genericTargetGroup&&(draw.length!==1||line!==t.tr))||compact||expanded||emphasis||opposingSeam||seamClip||touchesScopedMargin||removedUnderlines.length||finalUnderlines.length||underlines.length||highlights.length||oldInline.length||inlineMarks.length||shift!==0||(line?inkRuns.length!==1:inkRuns.length!==0)||!genericRaster){return rejectGenericOwner();}
               reviewedTile=await prepareReviewedGenericNativeTargetTile({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,tile:i,groupToken:genericTargetGroup,originalPage,sourceRaster:genericRaster,draw:draw[i],style,run:inkRuns[0]??null,baseline:inkBaseline,scale,canvas:c,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>savedCurrent()&&styleCurrent()});
-              if(!reviewedTile){genericCollector.holdUnsupported();return rejected;}
+              if(!reviewedTile){return rejectGenericOwner();}
             }
             if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale},nativeTiles,owner,klaBoldBinding||contextualActive?styleCurrent:undefined,seamClip,reviewedTile)){
               if(!styleCurrent())return staleProcedure;
@@ -3737,11 +3738,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           finally{
             if(pdfOwner){
               savedOwner=null;
+              if(genericOwnerRefusal!==null){
+                // The collector already cancelled the genuine queue. Roll
+                // back this owner's layout/footprint bookkeeping; no second
+                // finish of the closed transaction and no stale override
+                // merely because the intentionally rejected collector died.
+                rollbackOwner(ownerArrays,ownerLengths);
+                if(genericOwnerRefusal!=='rejected'||!savedCurrent())return staleProcedure;
+              }else{
               const state=pdfOwner.finish({cancel:ownerFailed,conflictingStamp:stampedRegions.slice(ownerLengths[2]).some(box=>savedScopes.some(q=>overlapsNativeReview(box,q)))});
               if(state!=='committed')rollbackOwner(ownerArrays,ownerLengths);
               if(state==='held'){const record={page:s.p,state:'unsupported-layout',kind:'native-protected-owner-conflict',source:t.orig,translation:t.tr,reason:'獨立原始文字或圖片保護區有衝突；保留原圖與完整閱讀譯文。'};layout.push(record);overflow.push(record);}
               else if(state==='invalid'&&!ownerFailed)return rejected;
               else if(state==='stale'&&!ownerFailed)return staleProcedure;
+              }
             }
             if(ownerTransaction){
               target=ownerTarget;
