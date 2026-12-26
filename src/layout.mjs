@@ -3422,9 +3422,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let concise=contextualActive?null:nativeMaterial??compactPdfHeading(t.orig,t.tr);
           const fieldHeading=/^Vacuum Chamber(?: Process Residue| Components)?:$/iu.test(t.orig.trim());
           const verifiedSupplyRow=!contextualActive&&t.boxes.length===1?(preferredVerifiedDiamondRow(t.orig,t.tr)??preferredVerifiedUltraSolvRow(t.orig,t.tr)):null;
-          let compact=Boolean(concise&&(fieldHeading||verifiedSupplyRow||nativeMaterial));
+          // Exact generic ownership accepts only the complete current
+          // target in the original boxes. Do not choose an already-inadmissible
+          // abbreviation/expansion before testing that full target.
+          let compact=!genericPageToken&&Boolean(concise&&(fieldHeading||verifiedSupplyRow||nativeMaterial));
           if(compact)glyphs=styledAtoms(concise);
           fit();
+          if(genericPageToken&&!found)return rejectGenericOwner();
           let compactScopedControl=false,compactMethod=false;
           if(!found&&!contextualActive){
             if(!concise&&t.boxes.length===1){

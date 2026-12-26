@@ -1,4 +1,5 @@
 import {preparePureNativeOwnerVisibility} from '../src/pdf-native-scoped-omission.mjs';
+import {verifyGenericFullTargetPlan} from './native-generic-full-target-plan.mjs';
 import {completeNativeRowTargetFixture} from './native-generic-complete-row-fixture.mjs';
 import {prepareReviewedGenericFullOwnerSource} from '../src/native-generic-stamped-page-verification.mjs';
 import {readReviewedGenericNativeTargetTile} from '../src/native-generic-target-tile.mjs';
@@ -180,6 +181,14 @@ try{
    const pdf=await task.promise;assert.equal(pdf.numPages,entry.pages);const sections=[],raws=[];
    for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p,OPS});sections.push(section);raws.push(raw);}
    const doc={fileDigest:edition,sections,scannedPages:raws.flatMap((raw,i)=>raw.items.some(x=>x.str?.trim())?[]:[i+1])},proofs=new Map(),scopeTests=new Map();
+   // Existing exact original source + deterministic target, no browser fit
+   // or placement credit. Both had prior compact-before-full planning.
+   const compactOrdinal=id==='tel-oxs-sop'?8:12,compactUnit=sections[0].units[compactOrdinal],compactTerms=parseGlossary(defaultTerms('fab'));
+   assert.equal(compactUnit.boxes.length,1);assert.equal(compactUnit.boxes[0].styleRuns.length,1);
+   assert.equal(H(compactUnit.orig),id==='tel-oxs-sop'?'1c13be78b641096ef4ef961e35e2c1ac43b3a75f24674bc4adf31bd7fd34bb1e':'dea36741ef52eb26b0ccb29bce9ba2998a681d4fd02081f066d40f24091f43ba');
+   let compactCalls=0;const fullDraft=await renderText(compactUnit.orig,compactTerms,()=>{compactCalls++;throw Error('complete target planning fixture never calls provider');},{nativePageLines:sections[0].units.map(u=>u.orig),maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
+   assert.equal(compactCalls,0);assert.ok(!fullDraft.issue&&!fullDraft.untranslated);assert.equal(H(fullDraft.text),id==='tel-oxs-sop'?'a05ba6cb56d91d7bcefe36afd46b5cb5470cdb23bd9046174199a945882c1a7d':'4ef41911ba3f572301e46a0300bc7806d0a1ea74a0eaf20046ce6421e3d79a84');
+   const targetPlan=await verifyGenericFullTargetPlan(compactUnit,fullDraft.text);assert.ok(['full','held'].includes(targetPlan));
    const pages=new Set(wanted.filter(w=>w.id===id).map(w=>w.page));
    for(const page of pages){
     const args={source,edition,pageCount:pdf.numPages,raw:raws[page-1],section:sections[page-1],sections},proof=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));assert.ok(proof);proofs.set(page,proof);

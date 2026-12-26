@@ -96,3 +96,12 @@ test('exact rectangular vector page completes a multiline owner, including an em
   const batch=await c.finalizeFullOwnerPages(expected,{source,open,OPS,createCanvas});assert.ok(batch);assert.deepEqual(readReviewedGenericCommittedFullOwnerPages(batch).proofs[0].proofs.map(p=>p.scale),[1,1.8,2.7,4,5]);assert.deepEqual(c.readFinalizedLedger().pages[0].rows[0].tiles.map(t=>t.used),[true,false]);
  }finally{await f.close();}
 });
+
+
+test('generic full target planning is restricted to the existing verified owner path',async()=>{
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ assert.match(layout,/let compact=!genericPageToken&&Boolean\(concise&&\(fieldHeading\|\|verifiedSupplyRow\|\|nativeMaterial\)\);\s*if\(compact\)glyphs=styledAtoms\(concise\);\s*fit\(\);\s*if\(genericPageToken&&!found\)return rejectGenericOwner\(\);/u);
+ assert.match(layout,/if\(!found&&!contextualActive\)\{/u); // ordinary compact fallback remains
+ assert.match(layout,/if\(!found&&!compactScopedControl&&!nativeMaterial\)\{/u); // ordinary extension remains
+ assert.match(layout,/if\(!vectorScopes\|\|compact\|\|expanded\|\|emphasis\|\|draw.length!==t.boxes.length\)/u); // complete owner gate remains
+});
