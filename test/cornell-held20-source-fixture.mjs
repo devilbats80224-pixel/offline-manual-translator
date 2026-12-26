@@ -1,3 +1,4 @@
+import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 // Exact hash-only locator proof for previously held Cornell source paragraphs.
 // Reviewer candidate only. No target text, runtime admission, learning or paint.
 import assert from 'node:assert/strict';
@@ -13,7 +14,7 @@ import locators from './cornell-held20-source-locators.json' with {type:'json'};
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument} from '../src/public-reconstructed-body-reading.mjs';
 import reconstructedCatalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {translationIssues} from '../src/translation-quality.mjs';
-import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
+import {printedNumericInvariant,printedNumericTokens} from '../src/printed-literal-policy.mjs';
 import {admitsDomainSentence,guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
@@ -91,8 +92,8 @@ export async function verifyCornellReviewedPage({doc,args,token,proof,entry}){
  const wrong=new Uint8Array(args.source);wrong[0]^=1;assert.equal(await preparePublicReconstructedBodyReading({...args,source:wrong}),null);negatives++;
  assert.equal(await preparePublicReconstructedBodyReading({...args,edition:'0'.repeat(64)}),null);negatives++;
  const altered=structuredClone(reconstructedCatalog),changed=altered.find(g=>g.edition===args.edition&&g.page===section.p);changed.members[0].target+=' 999';
- const exactCode=(await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8')).replace(/^import catalog .*;$/mu,'').replace(/export /gu,'');
- const bad=new Function('catalog',exactCode+';return preparePublicReconstructedBodyReading;')(altered);
+ const compile=await compileReconstructedFixture();
+ const bad=compile(altered).preparePublicReconstructedBodyReading;
  assert.equal(await bad(args),null);negatives++;
  // Fresh and restored reading-only adapter, no replacement of ordinary body,
  // malformed partial body and explicit scoped correction rejected.

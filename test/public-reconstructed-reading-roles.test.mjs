@@ -2,21 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {reconstructedReadingRoles,verifyReconstructedPrimaryRows,verifyReconstructedSupplementalRows,collectReconstructedExportSections} from './public-reconstructed-reading-roles.mjs';
+import {reconstructedReadingRoles,exactFoam10ReconstructedRoles,verifyReconstructedPrimaryRows,verifyReconstructedSupplementalRows,collectReconstructedExportSections} from './public-reconstructed-reading-roles.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-test('Foam10 exact catalogue has two reviewed groups but only one supplemental card after primary commitment',()=>{
+test('Foam10 keeps exact two legacy groups, two new source-only pages and one original primary after commitment',()=>{
  const catalog=JSON.parse(readFileSync(new URL('../src/public-reconstructed-body-catalog.json',import.meta.url),'utf8'));
  const edition='e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf';
- const groups=catalog.filter(g=>g.edition===edition),plan=reconstructedReadingRoles(groups);
- assert.equal(groups.length,2);assert.equal(plan.members,14);
+ const groups=catalog.filter(g=>g.edition===edition),plan=exactFoam10ReconstructedRoles(groups);
+ assert.equal(groups.length,4);assert.equal(plan.members,17);
  assert.equal(plan.primary.length,1);
  assert.deepEqual(plan.primary.map(r=>[r.page,r.index,r.sourceSHA,r.targetSHA]),[[5,4,'b9ca42d0d48d396d82ea045f3d6eedf300684ecdb3d21c364987b9895b9b3154','76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b']]);
- assert.deepEqual(plan.supplemental.map(g=>[g.page,g.members.length]),[[1,13]]);
- // Old two-card count deterministically rejects the current role-complete
+ assert.deepEqual(plan.supplemental.map(g=>[g.page,g.members.length]).sort((a,b)=>a[0]-b[0]),[[1,13],[2,1],[7,2]]);
+ for(const q of [groups.filter(g=>g.page!==2),groups.filter(g=>g.page!==7),[...groups.slice(0,3),groups[0]],groups.map(g=>g.page===7?{...g,primaryGroups:[{member:0,rows:[]}]}:g),groups.map(g=>g.page===2?{...g,members:g.members.map(m=>({...m,targetSHA:'0'.repeat(64)}))}:g)])assert.throws(()=>exactFoam10ReconstructedRoles(q),/Foam10 exact/);
+ // Treating the original primary as a supplemental card still rejects the current role-complete
  // catalog projection. This does not claim that a browser was executed.
  assert.throws(()=>assert.equal(plan.supplemental.length,groups.length));
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
- assert.match(app,/const skipped=primary\.filter\(committed\);[\s\S]*?if\(skipped\.some\(g=>g\.member===member\)\)continue;[\s\S]*?if\(!current\(\)\|\|!skipped\.every\(committed\)\|\|!lines\.length\)return null;/u);
+ assert.match(app,/live\?\.readings===proof\.readings&&live\?\.supersededReadings===proof\.supersededReadings/u);
+ assert.match(app,/const skipped=primary\.filter\(committed\);[\s\S]*?if\(skipped\.some\(g=>g\.member===member\)\|\|shortDuplicates\.has\(r\)\)continue;[\s\S]*?if\(proof\.supersededReadings\?\.includes\(r\)\)\{\s*const replacement=associated\?\.supersessions\.find\(p=>p\.previous===r\);\s*if\(!replacement\|\|activeAssociations\.get\(replacement\.reading\)\?\.current\(\)\|\|!compatibleReviewedParagraphTerms\(termMap,j\.profile,r\.source\)\)continue;\s*\}[\s\S]*?if\(knownAssociations\.includes\(r\)&&!association\?\.current\(\)\)continue;[\s\S]*?if\(!current\(\)\|\|!skipped\.every\(committed\)\|\|!shortCurrent\(\)\|\|!usedAssociations\.every\(r=>r\.current\(\)\)\|\|!lines\.length\)return null;/u);
 });
 test('role-complete synthetic DOM and export pass; missing or duplicate readings refuse',()=>{
  const primary={index:1,sourceSHA:H('Source primary'),targetSHA:H('Primary target'),target:'Primary target'};

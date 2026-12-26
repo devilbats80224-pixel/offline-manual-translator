@@ -1,19 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {takeHeldConfirmationRecord,takeOwnerContinuationRecord} from '../src/ocr-coverage.mjs';
 import {readPublicImageOcrObservations} from '../src/public-image-ocr-observations.mjs';
 import {publicImageReadingCatalog,publicImageReadingGroups,publicGraphicHeldRegions,publicImageProtectedContexts,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {bulkImageClaimsAt,graphicSourceUnknownAt,recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection,verifiedBulkSavedReadings,protectUnverifiedBulkImageLabels} from '../src/public-technical-image-bulk.mjs';
 import {reviewedImageOwnerClaims,publicTechnicalControlPaintBlocked,publicTechnicalImageClaim,publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
 import {reviewedCompositedSourceClaims,verifiedCompositedWitness,exactAlphaCompositedRegion} from '../src/public-composited-source-reader.mjs';
 import {publicCompositedSourceGroups} from '../src/public-composited-source-claims.mjs';
+import {nativeImageReadingRegionClear,exactReviewedImageOwnerClaim} from '../src/reviewed-image-owner-canonical.mjs';
 import {holdPublicTechnicalImageSection} from '../src/public-technical-image.mjs';
 import {readReceipt,makeWorkspace,readWorkspace} from '../src/workspace.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-test('exact independent 71 selected readings, thirteen complete groups, two unknown only and no bulk paint admission',()=>{
- assert.equal(publicImageReadingCatalog.length,71);assert.equal(new Set(publicImageReadingCatalog.map(c=>c.document)).size,10);
+test('exact independent 75 selected readings, thirteen complete groups, three unknown only and no bulk paint admission',()=>{
+ assert.equal(publicImageReadingCatalog.length,75);assert.equal(new Set(publicImageReadingCatalog.map(c=>c.document)).size,13);
  assert.deepEqual(publicImageReadingGroups,{'uic-form-fields':4,'yale-stylus-safety-diagram':5,'fo22-package':1,'p3-status-and-selector':9,'p1-monitor':14,'fo33-concentration':1,'pecvd-control-status':6,'pecvd-atomic-table':5,'pecvd-full-menu':6,'yale-scan-composited':2,'oxs-lockout-composited':1,'oxs-package-composited':2,'teos-hotbox-strips':1});
- assert.equal(publicGraphicSourceUnknown.reduce((n,x)=>n+x[2],0),2);assert.equal(publicGraphicHeldRegions.length,2);
+ assert.equal(publicGraphicSourceUnknown.reduce((n,x)=>n+x[2],0),3);assert.equal(publicGraphicHeldRegions.length,2);
  for(const c of publicImageReadingCatalog){
   assert.equal(H(c.source),c.sourceSHA);assert.equal(H(c.target),c.targetSHA);
   assert.equal(Object.isFrozen(c),true);assert.equal(Object.isFrozen(c.sourceReadingBox),true);
@@ -69,15 +71,21 @@ test('foreign saved source marker in an affected native group cannot leave an un
 test('actual fresh held OCR loop exits as source-only unresolved before generic model, lookup, placement or learning',async()=>{
  const raw=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=raw.indexOf('for(const x of data.labels){',raw.indexOf('async function translateImages(')),end=raw.indexOf('          const learned=canonicalMiraWipeReading',start);
- const actual=raw.slice(start,end)+'throw Error("held source reached generic fallback"); }';
+ const guardStart=raw.indexOf('const confirmationRecord=data,confirmationCurrent=takeHeldConfirmationRecord(data),',raw.indexOf('async function translateImages('));
+ const guardEnd=raw.indexOf('if(confirmationCurrent&&(data.savedSection',guardStart);
+ assert.ok(guardStart>0&&guardEnd>guardStart&&start>guardEnd&&end>start);
+ const actual=raw.slice(guardStart,guardEnd)+raw.slice(start,end)+'throw Error("held source reached generic fallback"); }';
  const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[];
  const none=()=>null,fail=()=>{throw Error('held source reached ordinary provider or source authority');};
- const run=new Function('data','stopped','bulkPublicImageReading','bulkToken','bulkLive','publicTechnicalImageTarget','publicImageToken','publicImageLive','lines','result','unresolved','publicImageSourceReadings','publicImageOcrObservations','hints','labelBoxes','observations',
+ const run=new Function('data','stopped','bulkPublicImageReading','bulkToken','bulkLive','publicTechnicalImageTarget','publicImageToken','publicImageLive','lines','result','unresolved','publicImageSourceReadings','publicImageOcrObservations','hints','labelBoxes','observations','takeHeldConfirmationRecord','takeOwnerContinuationRecord',
   'let untranslated=0, unplaced=0, sourceObservationUncertain=0;'+actual+';return {untranslated,unplaced,sourceObservationUncertain};');
- assert.deepEqual(run({labels:[{text:'uncertain printed source',bulkImageSourceHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations),{untranslated:1,unplaced:0,sourceObservationUncertain:0});
+ assert.deepEqual(run({labels:[{text:'uncertain printed source',bulkImageSourceHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations,takeHeldConfirmationRecord,takeOwnerContinuationRecord),{untranslated:1,unplaced:0,sourceObservationUncertain:0});
  assert.deepEqual(lines,['uncertain printed source']);assert.deepEqual(result,lines);assert.deepEqual(unresolved,[true]);assert.deepEqual(hints,[]);assert.deepEqual(labelBoxes,[]);assert.deepEqual(publicImageSourceReadings,[]);assert.deepEqual(observations,[{ordinal:0,source:'uncertain printed source',target:'uncertain printed source',ownerBound:false,placement:'reading-only',unresolved:true}]);
- assert.deepEqual(run({labels:[{text:'Susten Control Screen',bulkImageSourceHeld:true,bulkImageObservationHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations),{untranslated:0,unplaced:0,sourceObservationUncertain:1});
+ assert.deepEqual(run({labels:[{text:'Susten Control Screen',bulkImageSourceHeld:true,bulkImageObservationHeld:true}]},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations,takeHeldConfirmationRecord,takeOwnerContinuationRecord),{untranslated:0,unplaced:0,sourceObservationUncertain:1});
  assert.deepEqual(publicImageOcrObservations,[1]);assert.deepEqual(lines,['uncertain printed source','Susten Control Screen']);assert.deepEqual(result,lines);assert.deepEqual(unresolved,[true,true]);assert.deepEqual(hints,[]);assert.deepEqual(labelBoxes,[]);assert.deepEqual(publicImageSourceReadings,[]);
+ assert.throws(()=>run({labels:[{text:'uncertain printed source',bulkImageSourceHeld:true}],labelConfirmation:{state:'confirmed'}},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations,takeHeldConfirmationRecord,takeOwnerContinuationRecord),/原始圖字辨識範圍或用語已變動/u);
+ assert.throws(()=>run({labels:[{text:'uncertain printed source',bulkImageSourceHeld:true}],sourceCoverage:{ownerContinuation:{completed:1}}},()=>false,none,null,()=>false,fail,null,fail,lines,result,unresolved,publicImageSourceReadings,publicImageOcrObservations,hints,labelBoxes,observations,takeHeldConfirmationRecord,takeOwnerContinuationRecord),/原始圖字辨識範圍或用語已變動/u);
+ assert.equal(lines.length,2,'unbound claimed confirmation must not append a held or generic reading');
  assert.match(raw,/const uncertainRows=\(counts\.lowConfidence\?\?0\)\+\(counts\.unverified\?\?0\)\+sourceObservationUncertain/);
 });
 
@@ -338,4 +346,44 @@ test('exact PECVD p2 Lot is one owner-bound reading with existing menu context, 
  assert.equal(api.recoverBulkPublicImageReadings({},[input],edition,page,rotation).entries.length,0);
  assert.equal(api.recoverBulkPublicImageReadings(token,[input],edition,page,90).entries.length,0);
  assert.equal(api.recoverBulkPublicImageReadings(token,[input],'0'.repeat(64),page,rotation).entries.length,0);
+});
+
+test('new independent owner labels are reading-only and require actual native-region clearance',async()=>{
+ const token={},fs=await import('node:fs/promises');let witness=null;
+ const code=(await fs.readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return {recoverBulkPublicImageReadings,bulkPublicImageReading};')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&witness!==null&&exactReviewedImageOwnerClaim(witness,c),readPublicImageOcrObservations);
+ const claims=publicImageReadingCatalog.filter(c=>c.nativeRegionClear===true);
+ assert.equal(claims.length,4);assert.equal(claims.filter(c=>c.sourceReadRotation===180).length,1);
+ for(const c of claims){
+  const wire=reviewedImageOwnerClaims(c.edition).find(q=>exactReviewedImageOwnerClaim(q,c));
+  assert.ok(wire);assert.equal(wire.nativeRegionClear,true);assert.equal(wire.sourceReadRotation,c.sourceReadRotation);
+  assert.equal(wire.compactPaint,undefined);assert.equal(c.compactPaint,undefined);
+  for(const changed of [{...c,nativeRegionClear:false},{...c,sourceReadRotation:90},{...c,regionRGBAsha:'0'.repeat(64)},{...c,rgbaSHA:'0'.repeat(64)},{...c,sourceGeometrySHA:'0'.repeat(64)}])
+   assert.equal(exactReviewedImageOwnerClaim(wire,changed),false);
+  const box=c.sourceReadingBox,[l,b,r,t]=box;
+  const disjoint={str:'synthetic-other-owner',width:5,height:3,transform:[3,0,0,3,r+10,t+10]};
+  const overlapping={...disjoint,transform:[3,0,0,3,l,b]};
+  assert.equal(nativeImageReadingRegionClear([disjoint],box),true);
+  assert.equal(nativeImageReadingRegionClear([overlapping],box),false);
+  assert.equal(nativeImageReadingRegionClear([{...overlapping,str:c.source}],box),false);
+  assert.equal(nativeImageReadingRegionClear([{...overlapping,str:'',height:0}],box),false);
+  assert.equal(nativeImageReadingRegionClear([{...disjoint,height:NaN}],box),false);
+  assert.equal(nativeImageReadingRegionClear([],box),false);
+  let called=0;const getter={...disjoint};Object.defineProperty(getter,'transform',{enumerable:true,get(){called++;return disjoint.transform;}});
+  assert.equal(nativeImageReadingRegionClear([getter],box),false);assert.equal(called,0);
+  const label={text:c.source,box:box.slice(),figure:c.anchor.slice(),confidence:99,kind:'label'},elsewhere={...label,box:[c.anchor[2]+10,c.anchor[3]+10,c.anchor[2]+12,c.anchor[3]+12],figure:[c.anchor[2]+5,c.anchor[3]+5,c.anchor[2]+20,c.anchor[3]+20]};
+  if(c.sourceReadRotation===180)assert.equal(graphicSourceUnknownAt(c.edition,c.page),1);
+  const held=recoverBulkPublicImageReadings({},[label,elsewhere],c.edition,c.page,c.rotation);
+  assert.equal(held.entries.length,0);assert.equal(held.labels[0].readingOnly,true);assert.equal(held.labels[1],elsewhere);
+  // Controlled proof adapter tests the actual shared reading route; not a
+  // real worker token. A same-string separate owner is never consumed.
+  witness=wire;const fresh=api.recoverBulkPublicImageReadings(token,[label,elsewhere],c.edition,c.page,c.rotation);
+  assert.equal(fresh.entries.length,1);assert.equal(fresh.labels[0],elsewhere);
+  const e=fresh.entries[0];assert.equal(e.readingOnly,true);assert.equal(e.box,undefined);assert.equal(e.figure,undefined);
+  assert.equal(api.bulkPublicImageReading(token,e)?.target,c.target);
+  assert.equal(api.bulkPublicImageReading({},e),null);
+  witness={...wire,regionRGBAsha:'0'.repeat(64)};assert.equal(api.bulkPublicImageReading(token,e),null);
+  assert.equal(api.recoverBulkPublicImageReadings(token,[label,elsewhere],c.edition,c.page,c.rotation).entries.length,0);
+
+ }
 });

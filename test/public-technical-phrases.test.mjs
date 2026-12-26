@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pack from '../src/public-technical-phrase-pack.json' with {type:'json'};
-import {hasPublicTechnicalPhrasePage,preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,publicTechnicalPhraseForSource,publicTechnicalPhraseStats} from '../src/public-technical-phrases.mjs';
+import {hasPublicTechnicalPhrasePage,preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,publicTechnicalPhraseForSource,publicTechnicalPhraseStats,completePublicProcedureCandidate} from '../src/public-technical-phrases.mjs';
 test('public exact technical pack has no raw source, owner, or private memory fields and no duplicate positions',()=>{
  const seen=new Set(),editions=new Set();
  for(const g of pack){
-  assert.deepEqual(Object.keys(g).sort(),['edition','group','page','pageCount','pageSHA','rotation','rows',...(g.raisedDegree===true?['raisedDegree']:[])].sort());
+  assert.deepEqual(Object.keys(g).sort(),['edition','group','page','pageCount','pageSHA','rotation','rows',...(g.raisedDegree===true?['raisedDegree']:[]),...(g.completeProcedure===true?['completeProcedure']:[])].sort());
   editions.add(g.edition);
   assert.match(g.edition,/^[a-f0-9]{64}$/);assert.match(g.pageSHA,/^[a-f0-9]{64}$/);
   assert.ok(Object.isFrozen(g)&&Object.isFrozen(g.rows));
@@ -53,9 +53,9 @@ test('restored page whose exact group becomes stale reverts only its old native 
  const actual=app.slice(start,end);
  const source={text:'Settings',tr:'設定',put(v){this.tr=v;}},disjoint={text:'Clean area',tr:'清潔區域',put(v){this.tr=v;}};
  const reading={text:'設定'},revisedResults=['設定','清潔區域'],revisedUnresolved=[false,false],publicPending=[{u:source,k:0,reading}];
- const bindings={publicPending,publicTechnical:{},publicTechnicalPhraseReading:()=>null,guardDomainSenseDraft:(_,d)=>d,revisedResults,revisedUnresolved,stagedPuts:[],signal:{aborted:false},partial:{current:()=>true},stageSafety:()=>false,reviewedMemory:{current:()=>true},footerCurrent:[]};
+ const bindings={publicPending,publicTechnical:{},publicTechnicalPhraseReading:()=>null,guardDomainSenseDraft:(_,d)=>d,revisedResults,revisedUnresolved,stagedPuts:[],signal:{aborted:false},partial:{current:()=>true},stageSafety:()=>false,reviewedMemory:{current:()=>true},footerCurrent:[],storedChecked:false};
  const receipt=[{lines:[source.text,disjoint.text],result:['設定','清潔區域'],review:false}],j={publicResultRevision:'old'};
- const restored=new Function('receipt','i','j','publicPending','publicTechnical','publicTechnicalPhraseReading','guardDomainSenseDraft','preserveInstruction','keepOriginal','let provePublicResult=true;const originalReceipt=receipt[i],restoredRow={...originalReceipt,result:[...originalReceipt.result]},stagedMemory=true,stagedPuts=[],put=(u,text)=>stagedPuts.push(()=>u.put(text)),reviewedMemory={current:()=>true},restoreFooterDrafts=[],receiptCurrent=()=>receipt[i]===originalReceipt;'+app.slice(restoreStart,restoreEnd)+'return provePublicResult;');
+ const restored=new Function('receipt','i','j','publicPending','publicTechnical','publicTechnicalPhraseReading','guardDomainSenseDraft','preserveInstruction','keepOriginal','let provePublicResult=true;const storedChecked=false,originalReceipt=receipt[i],restoredRow={...originalReceipt,result:[...originalReceipt.result]},stagedMemory=true,stagedPuts=[],put=(u,text)=>stagedPuts.push(()=>u.put(text)),reviewedMemory={current:()=>true},restoreFooterDrafts=[],restoreLabelCurrent=[],restoreSplitUnits=new Set(),restoreSplitReadings=[],receiptCurrent=()=>receipt[i]===originalReceipt;'+app.slice(restoreStart,restoreEnd)+'return provePublicResult;');
  let kept=0;assert.equal(restored(receipt,0,j,publicPending,{},()=>null,(_,d)=>d,()=>false,()=>kept++),null);
  assert.deepEqual(receipt[0].result,['Settings','清潔區域']);assert.deepEqual(receipt[0].unresolved,[true,false]);assert.equal(source.tr,null);assert.equal(disjoint.tr,'清潔區域');assert.equal(j.incomplete,1);assert.equal(kept,1);assert.equal(j.publicResultRevision,undefined);
  source.tr='設定';
@@ -86,4 +86,20 @@ test('role-v8 contextual technical groups preserve reviewed temperature glyphs, 
  assert.ok(groups.find(g=>g.group==='foamtec-20-role-v8-5-7').rows.length===2);
  const held=new Set(['foamtec-30-role-v8-2-8','foamtec-13-role-v8-2-13']);
  assert.equal(groups.some(g=>held.has(g.group)),false);
+});
+
+test('complete procedure invariant rejects invented grit, duplicate magnitudes, changed part and missing end condition',()=>{
+ const source='Use HT4580D-10-1 800 Grit Diamond ScrubPAD® until no residue is visible.';
+ const target='使用 HT4580D-10-1 800 Grit 鑽石研磨墊（Diamond ScrubPAD®），直到看不見殘留物。';
+ assert.equal(completePublicProcedureCandidate(source,target),true);
+ for(const bad of [target.replace('800 Grit','800 Grit 800 Grit'),target+' 180 Grit',target.replace('800 Grit','280 Grit'),target.replace('HT4580D-10-1','HT4580D-10-2'),target.replace('直到看不見殘留物。','清潔殘留物。'),target.replace('看不見','看得見'),target.replace('800 Grit','800 mm')])assert.equal(completePublicProcedureCandidate(source,bad),false);
+ assert.equal(completePublicProcedureCandidate('Use HT4580D-10-1 Diamond ScrubPAD®.', '使用 HT4580D-10-1 800 Grit 鑽石研磨墊（Diamond ScrubPAD®）。'),false);
+ const ordered='Use HT4580D-10-1 then HT4754.';
+ assert.equal(completePublicProcedureCandidate(ordered,'先使用 HT4580D-10-1，再使用 HT4754。'),true);
+ assert.equal(completePublicProcedureCandidate(ordered,'先使用 HT4754，再使用 HT4580D-10-1。'),false);
+ assert.equal(completePublicProcedureCandidate('The 800 Grit pad may not remove all residue.','800 Grit 研磨墊可能無法去除全部殘留物。'),true);
+ assert.equal(completePublicProcedureCandidate('The 800 Grit pad may not remove all residue.','800 Grit 研磨墊可能去除全部殘留物。'),false);
+ assert.equal(completePublicProcedureCandidate('Apply only light pressure.','僅施以輕微壓力。'),true);
+ assert.equal(completePublicProcedureCandidate('Apply only light pressure.','施以重壓。'),false);
+ assert.equal(pack.filter(g=>g.completeProcedure).reduce((sum,g)=>sum+g.rows.length,0),15);
 });

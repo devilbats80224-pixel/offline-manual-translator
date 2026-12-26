@@ -46,6 +46,13 @@ function objective(t){const m=t?.match(/^TO EFFECTIVELY PM THE (.+?) IN A TIMELY
 export function readPublisherPmSummaryRelation(t,ctx){
  if(!ctx)return null;
  let m;
+ // Complete PM evaluation recommendation repeated in independently reviewed
+ // maintenance editions. The preceding original cleaning note establishes
+ // preventive-maintenance (not project-management) context. Preserve the
+ // printed increasing range and recommendation (not a mandatory action).
+ if((m=t.match(/^RECOMMEND: PERFORM A ROUND OF ([1-9]\d?)([-–])([1-9]\d?) PM[’']S ON SAME TOOL TO ESTABLISH SUFFICIENT DATA FOR EVALUATION$/u))&&
+    Number(m[1])<Number(m[3])&&/^NOTE: INITIAL CLEAN MAY REQUIRE THE USE OF ADDITIONAL PRODUCTS TO EFFECTIVELY CLEAN CHAMBER BACK TO BARE METAL[.]?$/u.test(ctx.prev??''))
+  return '建議：在同一台機台上執行一輪 '+m[1]+m[2]+m[3]+' 次 PM，以建立足夠的評估資料。';
  if((m=t.match(/^(AMAT DPS®\*) (\d+MM) CHAMBER SCRUB$/u))&&up(ctx.prev)==='VACUUM CHAMBER PM TECHNIQUE'&&up(ctx.next)==='OBJECTIVE:')return m[1]+' '+m[2]+' Chamber 刷洗保養';
  const o=objective(t);
  if(o&&up(ctx.prev)==='OBJECTIVE:'){

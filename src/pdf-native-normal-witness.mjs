@@ -1,7 +1,7 @@
 // Opt-in timing evidence for the synthetic normal-Save CI request only.
 // This data cannot approve a reply or participate in the worker deadline.
 export const normalSavePhaseTag='native-normal-save-phase';
-const stages=Object.freeze(['bundle-ready','request-delivered','request-admitted',
+const stages=Object.freeze(['bundle-ready','request-delivered','request-shaped','source-digest-dispatched','source-digest-resolved','request-admitted',
  'source-open','source-baseline-operators','source-baseline-rendered','source-baseline-text',
  'source-probe-reopened','source-probe-operators','source-probe-rendered','source-probe-text','source-provenance-verified',
  'source-bound','omission-cache-local-serial','omission-serial-scale-1','omission-serial-scale-1-8','omission-serial-scale-2-7','omission-serial-scale-4','omission-serial-scale-5','omission-two-lanes','omission-owner-start','omission-owner-scale-1-8','omission-owner-scale-2-7','omission-owner-scale-4','omission-owner-complete','omission-owner-refused','omission-child-dispatched','omission-child-start','omission-child-scale-1','omission-child-scale-5','omission-child-complete','omission-child-refused','omission-proved','candidate-composed',
@@ -39,11 +39,24 @@ export function normalSaveDispatchPhases(records,{origin,matchedSentAt}={}){
  return out;
 }
 
+// Same exact original admission gate, split only for the opt-in synthetic
+// witness so the actual failed worker can distinguish synchronous shape/copy
+// from a submitted but unresolved WebCrypto operation. No fallback, extra
+// hash, private metadata, alternate authority, or deadline change.
+export async function verifyNormalNativeRequestSource({safe,hash,allowOpaque,note}){
+ if(!safe||safe.renderMode==='opaque'&&!allowOpaque)return false;
+ note?.('request-shaped');
+ note?.('source-digest-dispatched');
+ const actual=await hash(safe.source);
+ note?.('source-digest-resolved');
+ return actual===safe.sourceSha;
+}
+
 export const normalSaveScaleTag='native-normal-save-scale';
 export function readNormalSaveScaleTiming(raw){
- const keys=['compareMs','phase','readbackMs','renderMs','renderedPlanes','scale'];
+ const keys=['archiveAddMs','baselineReadMs','compareMs','exteriorCompareMs','interiorCompareMs','phase','readbackMs','renderMs','renderedPlanes','roiMaterializeMs','scale'];
  if(!raw||Object.keys(raw).sort().join(',')!==keys.join(',')||!['omission','final'].includes(raw.phase)||![1,1.8,2.7,4,5].includes(raw.scale)||
     !Number.isSafeInteger(raw.renderedPlanes)||raw.renderedPlanes<1||raw.renderedPlanes>4||
-    !['compareMs','readbackMs','renderMs'].every(k=>Number.isSafeInteger(raw[k])&&raw[k]>=0&&raw[k]<120000))return null;
+    !['archiveAddMs','baselineReadMs','compareMs','exteriorCompareMs','interiorCompareMs','readbackMs','renderMs','roiMaterializeMs'].every(k=>Number.isSafeInteger(raw[k])&&raw[k]>=0&&raw[k]<120000))return null;
  return Object.fromEntries(keys.map(k=>[k,raw[k]]));
 }

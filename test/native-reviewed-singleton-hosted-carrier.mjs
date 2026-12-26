@@ -1,0 +1,268 @@
+// Actual original source, actual ordinary/SOP paragraphDraft/commit seam,
+// signed CJK carrier and independent candidate readback. This is not a
+// packaged host Save admission; the candidate stays held until that proof.
+import assert from 'node:assert/strict';
+import {readFile,realpath,mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {spawnSync,execFileSync} from 'node:child_process';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
+import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,reviewedSingletonCarrierInputCurrent,prepareReviewedSingletonJointCarrierInput,reviewedSingletonJointCarrierInputCurrent,prepareReviewedSingletonCarrierWire,createReviewedSingletonPageCollection} from '../src/native-paragraph-physical-runtime.mjs';
+import {prepareReviewedSingletonNativeCarrier,reviewedSingletonNativeCarrierCurrent,readReviewedSingletonNativeCarrier,beginReviewedSingletonHostDispatch,reviewedSingletonReopenDiagnosticStage} from '../src/native-reviewed-singleton-carrier.mjs';
+import {prepareReviewedSingletonWorkerSource} from '../src/native-reviewed-singleton-worker-source.mjs';
+import {reviewedSingletonWorkerDiagnosticStage} from '../src/pdf-native-worker-boundary.mjs';
+import {verifyReviewedSingletonSource} from './reviewed-native-singleton-source-fixture.mjs';
+import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
+const H=x=>createHash('sha256').update(x).digest('hex');
+const wanted=[{id:'foamtec-15',page:1,ordinal:2,ready:true},{id:'foamtec-15',page:1,ordinal:4,ready:true},{id:'tel-oxs-sop',page:1,ordinal:1,ready:true},{id:'foamtec-15',page:2,ordinal:20,ready:false}];
+const sourceOnly=process.argv.includes('--source-only');
+const mode=process.argv[3]??'both';assert.ok(['ordinary','sop','both'].includes(mode));
+if(!sourceOnly)assert.equal(process.env.NATIVE_SINGLETON_HOSTED_PHYSICAL,'1');
+const root=await realpath(process.argv[2]),manifestBytes=await readFile(path.join(root,'manifest.json'));assert.equal(H(manifestBytes),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
+const rows=JSON.parse(manifestBytes).rows,app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+const standardFontDataUrl=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
+const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS,...extra});
+// Mirror the actual browser/worker source options. Only the exact reviewed
+// raw proof may request fontExtraProperties; it must not rely on the Node
+// fixture's global extra metadata default.
+const browserSourceOpen=(data,extra={})=>open(data,{useSystemFonts:true,stopAtErrors:true,fontExtraProperties:false,useWasm:true,useWorkerFetch:false,...extra});
+// Drive the actual app registration after the actual source paragraph commit,
+// not only a test-minted collection. The layout collection still owns every
+// exact private token; no UI/worker answer or source selector is replaced.
+const registrationStart=app.indexOf('const nativeParagraphPhysicalTokens=new WeakMap();'),registrationEnd=app.indexOf('const nativeSplitClipReadings=',registrationStart);
+assert.ok(registrationStart>=0&&registrationEnd>registrationStart);
+function registerActualCollection({doc,body,job,readings,collection}){
+ const previousPrepare=doc.prepareNativeParagraphReadingSource,previousRegister=doc.registerNativeSingletonReadings;
+ doc.prepareNativeParagraphReadingSource=prepareReviewedSingletonCarrierInput;
+ doc.registerNativeSingletonReadings=(entry,tokens)=>collection.register(doc,entry,tokens);
+ try{
+  const bindings={nativeParagraphReadings:new WeakMap([[body,Object.freeze(readings.slice())]]),bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent};
+  const route=new Function(...Object.keys(bindings),app.slice(registrationStart,registrationEnd)+'return {registerNativeParagraphPhysicalReadings,nativeParagraphPhysicalReadingsFor};')(...Object.values(bindings));
+  route.registerNativeParagraphPhysicalReadings(job,body);assert.ok(route.nativeParagraphPhysicalReadingsFor(job,body)?.length===readings.length);
+ }finally{if(previousPrepare===undefined)delete doc.prepareNativeParagraphReadingSource;else doc.prepareNativeParagraphReadingSource=previousPrepare;if(previousRegister===undefined)delete doc.registerNativeSingletonReadings;else doc.registerNativeSingletonReadings=previousRegister;}
+}
+const counts={sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},uiWorkerFailures:[],uiReopenFailures:[],jointWorkerPhaseTraces:[],modes:{ordinary:0,sop:0}};
+function raster(bytes,dpi,page){
+ const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:32*1024*1024,timeout:20000});
+ if(r.status!==0||!Buffer.isBuffer(r.stdout))return null;
+ const m=r.stdout.subarray(0,100).toString('ascii').match(/^P6\s+(\d+)\s+(\d+)\s+255\n/u);if(!m)return null;
+ const w=Number(m[1]),h=Number(m[2]),pixels=r.stdout.subarray(m[0].length);return pixels.length===w*h*3?{w,h,pixels}:null;
+}
+function popplerProof(source,input,result,view,dpi){
+ const page=input.plan.page,a=raster(source,dpi,page),b=raster(input.plan.omitted.bytes,dpi,page),c=raster(result.bytes,dpi,page);
+ if(!a||!b||!c||a.w!==b.w||a.w!==c.w||a.h!==b.h||a.h!==c.h)return false;
+ const factor=dpi/72,[x0,y0,x1,y1]=view;
+ if(a.w!==Math.ceil((x1-x0)*factor)||a.h!==Math.ceil((y1-y0)*factor))return false;
+ const project=q=>[Math.floor((q[0]-x0)*factor),Math.floor((y1-q[3])*factor),Math.ceil((q[2]-x0)*factor),Math.ceil((y1-q[1])*factor)];
+ const scopes=result.binding.scopes.map(project),protectedRegions=input.plan.protectedSource.map(project),used=result.binding.used;
+ const inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+ if(scopes.some(q=>q[0]<0||q[1]<0||q[2]>a.w||q[3]>a.h))return false;
+ const removed=scopes.map(()=>0),added=scopes.map(()=>0),oc=scopes.map(()=>0),ce=scopes.map(()=>0);
+ for(let i=0;i<a.pixels.length;i+=3){
+  const diff=(p,q)=>p[i]!==q[i]||p[i+1]!==q[i+1]||p[i+2]!==q[i+2],d1=diff(a.pixels,b.pixels),d2=diff(b.pixels,c.pixels);
+  if(!d1&&!d2)continue;
+  const x=i/3%a.w,y=Math.floor(i/3/a.w),owners=scopes.flatMap((q,j)=>inside(q,x,y)?[j]:[]);
+  if(owners.length!==1||protectedRegions.some(q=>inside(q,x,y)))return false;
+  const j=owners[0],neutral=p=>Math.max(p[i],p[i+1],p[i+2])-Math.min(p[i],p[i+1],p[i+2])<=1,white=p=>p[i]===255&&p[i+1]===255&&p[i+2]===255,dark=p=>Math.max(p[i],p[i+1],p[i+2])<128;
+  if(d1){if(!neutral(a.pixels)||!white(b.pixels))return false;oc[j]++;if(dark(a.pixels))removed[j]++;}
+  if(d2){if(!used[j]||!white(b.pixels)||!neutral(c.pixels))return false;ce[j]++;if(dark(c.pixels))added[j]++;}
+ }
+ return removed.every((n,i)=>n>=8&&oc[i]>=20&&(!used[i]||added[i]>=8&&ce[i]>=20));
+}
+// Independent actual Save vs the same click's verified worker carrier.
+// The candidate original/clean/final exterior proof remains mandatory;
+// generic output may change only outside the selected owner/halo.
+function popplerSavedScope(candidate,output,view,binding,dpi){
+ const a=raster(candidate,dpi,binding.pageNumber),b=raster(output,dpi,binding.pageNumber);
+ if(!a||!b||a.w!==b.w||a.h!==b.h)return false;
+ const factor=dpi/72,[x0,y0,x1,y1]=view;
+ if(a.w!==Math.ceil((x1-x0)*factor)||a.h!==Math.ceil((y1-y0)*factor))return false;
+ for(const q of binding.scopes){
+  const l=Math.max(0,Math.floor((q[0]-x0)*factor)-1),t=Math.max(0,Math.floor((y1-q[3])*factor)-1),r=Math.min(a.w,Math.ceil((q[2]-x0)*factor)+1),d=Math.min(a.h,Math.ceil((y1-q[1])*factor)+1);
+  if(l>=r||t>=d)return false;
+  for(let y=t;y<d;y++){const start=(y*a.w+l)*3,end=(y*a.w+r)*3;if(!a.pixels.subarray(start,end).equals(b.pixels.subarray(start,end)))return false;}
+ }
+ return true;
+}
+async function checkActualUi({source,edition,wire,input,view,pages,joint=false}){
+ const key=joint?'Joint':'Single';counts['ui'+key+'Attempted']++;
+ try{
+  const actual=await splitProbe.runUi({source,sourceSha:edition,wire,pages});
+  if(joint)counts.jointWorkerPhaseTraces.push({path:'actual-ui',save:actual.workerPhases?.save??[],preview:actual.workerPhases?.preview??[]});
+  if(!actual.saveVerified||!actual.previewVerified){const reason=typeof actual.stage==='string'&&/^[a-z0-9-]{1,80}$/u.test(actual.stage)?actual.stage:'held';const workerStage=reviewedSingletonWorkerDiagnosticStage(actual.workerStage);const workerPage=Number.isSafeInteger(actual.workerPage)&&actual.workerPage>0&&actual.workerPage<=pages?actual.workerPage:null;if(workerStage&&workerPage)counts.uiWorkerFailures.push({kind:key.toLowerCase(),page:workerPage,stage:workerStage});const reopenStage=reason==='save-reopen-held'?reviewedSingletonReopenDiagnosticStage(actual.reopenStage):null;if(reopenStage)counts.uiReopenFailures.push({kind:key.toLowerCase(),stage:reopenStage});counts.held['ui-'+key.toLowerCase()+'-'+reason+(workerStage&&workerPage?'-'+workerStage:'')]=1;return;}
+  const {binding,output,bytes,clean}=actual;
+  assert.equal(binding.sourceSha,edition);assert.equal(binding.finalSha,H(bytes));assert.equal(binding.cleanSha,H(clean));assert.equal(binding.cleanSha,(joint?input:input.plan).omitted.binding.sha);
+  assert.deepEqual(joint?binding.targetSHAs:[binding.targetSHA],wire.nativeSingleton.rows.map(r=>r.targetSHA));assert.deepEqual(binding.proofs.map(p=>[p.mode,p.scale]),wantedScales.map(scale=>['outline',scale]));
+  const candidateTask=open(bytes.slice()),outputTask=open(output.slice());
+  try{
+   const a=await candidateTask.promise,b=await outputTask.promise;assert.equal(a.numPages,pages);assert.equal(b.numPages,pages);
+   const pa=await a.getPage(wire.pageNumber),pb=await b.getPage(wire.pageNumber),native=p=>p.getTextContent().then(x=>x.items.filter(i=>typeof i.str==='string'&&i.str.length).map(i=>[i.str,i.dir,i.transform,i.width,i.height]));
+   assert.equal(pa.rotate,0);assert.equal(pb.rotate,0);assert.deepEqual(pa.view,pb.view);assert.deepEqual(await native(pa),await native(pb));
+  }finally{await candidateTask.destroy();await outputTask.destroy();}
+  counts['ui'+key+'Verified']++;
+  const ok=[144,216].every(dpi=>popplerProof(source,joint?{plan:input}:input,{bytes,binding},view,dpi)&&popplerSavedScope(bytes,output,view,binding,dpi));
+  if(!ok){counts.held['ui-'+key.toLowerCase()+'-independent-poppler']=1;return;}
+  counts['ui'+key+'Poppler']++;
+ }catch{counts.held['ui-'+key.toLowerCase()+'-proof-held']=1;}
+}
+let fonts,temp,splitProbe;
+const wantedScales=[1,1.8,2.7,4,5];
+async function checkSplit({source,edition,wire,input,view,joint=false}){
+ const key=joint?'Joint':'Single';counts['split'+key+'Attempted']++;
+ try{
+  const result=await splitProbe.run({source,sourceSha:edition,wire});
+  if(joint)counts.jointWorkerPhaseTraces.push({path:'split',phases:result.workerPhases??[]});
+  if(!result.hostVerified){const reason=typeof result.stage==='string'&&/^[a-z0-9-]{1,100}$/u.test(result.stage)?result.stage:'held';counts.held['split-'+key.toLowerCase()+'-'+reason]=(counts.held['split-'+key.toLowerCase()+'-'+reason]??0)+1;return;}
+  assert.equal(result.workerInvoked,true);assert.equal(result.hostInvoked,true);assert.equal(result.signedMetricParity,true);assert.equal(result.staleRevisionRejected,true);assert.equal(result.replayRejected,true);
+  assert.deepEqual(result.workerOutline,wantedScales.map(s=>['outline',s]));assert.deepEqual(result.hostDefault,wantedScales.map(s=>['default',s]));
+  assert.equal(result.binding.sourceSha,edition);assert.equal(result.binding.cleanSha,(joint?input:input.plan).omitted.binding.sha);assert.equal(result.binding.finalSha,H(result.bytes));assert.equal(result.binding.paintAuthority,false);assert.equal(result.binding.physicalAcceptance,'host-default-proved');
+  assert.deepEqual(joint?result.binding.targetSHAs:[result.binding.targetSHA],wire.nativeSingleton.rows.map(r=>r.targetSHA));
+  counts['split'+key+'Verified']++;
+  if(![144,216].every(dpi=>popplerProof(source,joint?{plan:input}:input,result,view,dpi))){counts.held['split-'+key.toLowerCase()+'-independent-poppler']=1;return;}
+  counts['split'+key+'Poppler']++;
+ }catch{counts.held['split-'+key.toLowerCase()+'-proof-held']=1;}
+}
+
+try{
+ if(!sourceOnly){
+  assert.ok(process.env.RUNNER_TEMP);temp=await mkdtemp(path.join(process.env.RUNNER_TEMP,'native-singleton-font-'));
+  const {createCanvas:canvas,GlobalFonts}=await import('@napi-rs/canvas'),{attestSignedNotoTc,sfntGlyphAdvance}=await import('./signed-noto-tc-font.mjs');
+  const fontPath=path.join(temp,'tc-Regular.otf'),receiptPath=path.join(temp,'face-Regular.json');
+  const receipt=execFileSync('python3',['-B',fileURLToPath(new URL('./signed-noto-tc-face.py',import.meta.url)),path.join(process.env.RUNNER_TEMP,'ubuntu-cjk-font/font.deb'),fontPath,'Regular'],{encoding:'utf8',timeout:30000});await writeFile(receiptPath,receipt,{flag:'wx',mode:0o600});
+  const targets=wanted.filter(w=>w.ready).flatMap(w=>{const m=rows.find(r=>r.id===w.id),p=reviewed.pages.find(p=>p.edition===m.sha256&&p.page===w.page),g=p.groups.find(g=>g.rows[0].index===w.ordinal);return [...g.target];});
+  const unique=[...new Set(targets)],fontBytes=await readFile(fontPath),metrics=unique.map(ch=>[ch,sfntGlyphAdvance(fontBytes,ch)]);assert.ok(metrics.every(([,advance])=>Number.isFinite(advance)&&advance>0));
+  fonts={font:await attestSignedNotoTc({fontPath,receiptPath,target:unique.join(''),GlobalFonts,canvas}),canvas,GlobalFonts};
+  assert.ok(['ordinary','sop'].includes(mode),'hosted split is one actual packaged mode per lane');
+  const {createPackagedSingletonSplitProbe}=await import('./native-reviewed-singleton-packaged-split.mjs');splitProbe=await createPackagedSingletonSplitProbe(mode,metrics);
+ }
+ for(const id of new Set(wanted.map(w=>w.id))){
+  const entry=rows.find(r=>r.id===id),filename=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);
+  const source=new Uint8Array(await readFile(filename)),edition=H(source);assert.equal(edition,entry.sha256);
+  const task=browserSourceOpen(source.slice());
+  try{
+   const pdf=await task.promise;assert.equal(pdf.numPages,entry.pages);const sections=[],raws=[];
+   for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p,OPS});sections.push(section);raws.push(raw);}
+   const doc={fileDigest:edition,sections,scannedPages:raws.flatMap((raw,i)=>raw.items.some(x=>x.str?.trim())?[]:[i+1])},proofs=new Map(),scopeTests=new Map();
+   const pages=new Set(wanted.filter(w=>w.id===id).map(w=>w.page));
+   for(const page of pages){
+    const args={source,edition,pageCount:pdf.numPages,raw:raws[page-1],section:sections[page-1],sections},proof=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));assert.ok(proof);proofs.set(page,proof);
+   }
+   const ownedDocument={...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition),publicReconstructedBodyReadingAt:p=>proofs.get(p)??null};
+   for(const page of pages){
+    const pin=reviewed.pages.find(p=>p.edition===edition&&p.page===page),proof=proofs.get(page);
+    await verifyReviewedSingletonSource(doc,app,proof,pin,{ownedDocument,onCommitted:async ({doc,body,job,reading,mode:lane,ordinal,page})=>{
+     const expected=wanted.find(w=>w.id===id&&w.page===page&&w.ordinal===ordinal);if(!expected||mode!=='both'&&lane!==mode)return;
+     const token=bindNativeParagraphPhysicalReading({doc,reading,body,current:()=>job.doc===doc&&job.sections.includes(body)});assert.ok(token);
+     let input;
+     if(id==='tel-oxs-sop'){
+      const collection=createReviewedSingletonPageCollection(),tokens=Object.freeze([token]);let live=true;
+      assert.equal(collection.register(doc,{},tokens),false);assert.equal(collection.register(doc,body,Object.freeze([{}])),false);
+      registerActualCollection({doc,body,job,readings:[reading],collection});
+      const initial=collection.captureOnly(doc,[page],()=>live),next=collection.captureOnly(doc,[page],()=>live);
+      assert.ok(initial&&!initial.current()&&next.current()&&next.revision>initial.revision);
+      let deniedCalls=0;assert.equal(await initial.prepare({source,sourceSha:edition,open(){deniedCalls++;},OPS}),null);assert.equal(deniedCalls,0);
+      const prepared=await next.prepare({source,sourceSha:edition,open:browserSourceOpen,OPS});assert.equal(prepared?.page,page);input=prepared.input;counts.uiCollectionSingle++;
+      live=false;assert.equal(next.current(),false);live=true;assert.equal(next.current(),false);
+     }else input=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha:edition,open:browserSourceOpen,OPS});
+     if(!expected.ready){
+      assert.equal(input,null);counts.mixedHeld++;
+      const check=scopeTests.get(lane);assert.ok(check&&check.doc===doc);
+      assert.ok(check.preview.current()&&check.save.current()&&check.previewSnapshot()&&check.saveSnapshot());
+      const tokens=Object.freeze([token]);assert.ok(check.previewCollection.register(doc,body,tokens));assert.ok(check.saveCollection.register(doc,body,tokens));
+      assert.equal(check.preview.current(),true,'new unrelated actual page must not supersede exact page Preview');assert.equal(check.previewSnapshot(),true);counts.uiUnrelatedPreviewKept++;
+      assert.equal(check.save.current(),false,'new actual page is part of the whole Save source snapshot');assert.equal(check.saveSnapshot(),false);counts.uiWholeSaveInvalidated++;
+      let opened=0;assert.equal(await check.save.prepare({source,sourceSha:edition,open(){opened++;},OPS}),null);assert.equal(opened,0);
+      // A same-page registration still revokes both source-generation
+      // intents forever; no replay of the earlier dispatch revision.
+      assert.ok(check.previewCollection.register(doc,check.body,check.tokens));assert.equal(check.preview.current(),false);assert.equal(check.previewSnapshot(),false);
+      return;
+     }
+     assert.ok(input&&reviewedSingletonCarrierInputCurrent(input,source));assert.equal(H(input.target),H(reading.text));assert.equal(input.paintAuthority,false);assert.equal(doc.sections[page-1].units[ordinal].tr,null);counts.sourceInputs++;counts.modes[lane]++;
+     assert.equal(reviewedSingletonCarrierInputCurrent({...input},source),false);
+     const wire=prepareReviewedSingletonCarrierWire(input,source,1);assert.ok(wire);assert.equal(wire.nativeSingleton.rows.length,1);
+     assert.equal(prepareReviewedSingletonCarrierWire(input,source.slice(),1),null);const dispatch=beginReviewedSingletonHostDispatch(input,source,1);assert.ok(dispatch);assert.equal(beginReviewedSingletonHostDispatch(input,source,1),null);assert.equal(beginReviewedSingletonHostDispatch(input,source.slice(),2),null);
+     if(id==='tel-oxs-sop'){
+      const other=source.slice(),reconstructed=await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wire,open:browserSourceOpen,OPS});
+      assert.ok(reconstructed);assert.deepEqual(prepareReviewedSingletonCarrierWire(reconstructed,other,1),wire);counts.workerSource++;
+      const wrong=structuredClone(wire);wrong.nativeSingleton.rows[0].targetSHA='0'.repeat(64);assert.equal(await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wrong,open,OPS}),null);
+      if(!sourceOnly){await checkSplit({source,edition,wire,input,view:sections[page-1].view.viewBox});await checkActualUi({source,edition,wire,input,view:sections[page-1].view.viewBox,pages:pdf.numPages});}
+     }
+     if(sourceOnly)return;
+     counts.attempted++;let stage='initial',fontHealthy=true,fitPassed=false;
+     const {prepareExactEmbeddedNativeFonts}=await import('./native-role-embedded-fonts.mjs');
+     const createCanvas=(w,h)=>{const c=fonts.canvas(w,h);c.toBlob=f=>void c.encode('png').then(b=>f(new Blob([b],{type:'image/png'})));return c;};
+     const renderOpen=(b,extra={})=>open(b,{...extra,useSystemFonts:true,standardFontDataUrl});
+     const prepareDefaultFonts=async (page,onRefusal)=>{const p=await prepareExactEmbeddedNativeFonts({page,OPS,GlobalFonts:fonts.GlobalFonts,canvas:fonts.canvas,onRefusal:reason=>{if(reason==='font-release')fontHealthy=false;onRefusal(reason);}});if(!p)return null;return {release:()=>{const ok=p.release();if(!ok)fontHealthy=false;return ok;}};};
+     const result=await prepareReviewedSingletonNativeCarrier({input,source,open:renderOpen,createCanvas,prepareDefaultFonts,onStage:s=>{stage=s;if(s==='visible')fitPassed=true;}});
+     assert.ok(fontHealthy);
+     counts.fit.push({id,page,ordinal,targetSHA:H(input.target),passed:fitPassed});
+     if(!result){counts.held[stage]=(counts.held[stage]??0)+1;return;}
+     assert.ok(reviewedSingletonNativeCarrierCurrent(result));assert.equal(readReviewedSingletonNativeCarrier({...result}),null);const held=readReviewedSingletonNativeCarrier(result);assert.equal(H(held.bytes),result.binding.finalSha);assert.notEqual(held.bytes,result.bytes);assert.equal(H(result.bytes),result.binding.finalSha);assert.equal(result.binding.targetSHA,H(input.target));assert.equal(result.binding.paintAuthority,false);assert.equal(result.binding.physicalAcceptance,'held-until-host-save');assert.deepEqual(result.binding.proofs.map(p=>[p.mode,p.scale]),['default','outline'].flatMap(m=>[1,1.8,2.7,4,5].map(s=>[m,s])));counts.physical++;
+     if(![144,216].every(dpi=>popplerProof(source,input,result,sections[page-1].view.viewBox,dpi))){counts.held['independent-poppler']=(counts.held['independent-poppler']??0)+1;return;}
+     counts.poppler++;
+     const byte=result.bytes[0];result.bytes[0]^=1;assert.equal(reviewedSingletonNativeCarrierCurrent(result),false);result.bytes[0]=byte;assert.equal(reviewedSingletonNativeCarrierCurrent(result),false);
+    },onCommittedBatch:async ({doc,body,job,readings,mode:lane,page})=>{
+     if(mode!=='both'&&lane!==mode)return;
+     const ready=wanted.filter(w=>w.id===id&&w.page===page&&w.ready);
+     if(ready.length<2)return;
+     const inputs=[],tokens=[];
+     for(const reading of readings.filter(r=>ready.some(w=>w.ordinal===r.members[0].ordinal))){
+      const token=bindNativeParagraphPhysicalReading({doc,reading,body,current:()=>job.doc===doc&&job.sections.includes(body)});assert.ok(token);
+      const pre=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha:edition,open:browserSourceOpen,OPS});assert.ok(pre);inputs.push(pre);tokens.push(token);
+     }
+     inputs.sort((a,b)=>a.plan.members[0]-b.plan.members[0]);assert.equal(inputs.length,ready.length);
+     const collection=createReviewedSingletonPageCollection();registerActualCollection({doc,body,job,readings,collection});
+     const intent=collection.captureOnly(doc,[page],()=>true),prepared=await intent.prepare({source,sourceSha:edition,open:browserSourceOpen,OPS});assert.equal(prepared?.page,page);
+     const joint=prepared.input;assert.ok(joint&&reviewedSingletonJointCarrierInputCurrent(joint,source));counts.uiCollectionJoint++;
+     const previewCollection=createReviewedSingletonPageCollection(),saveCollection=createReviewedSingletonPageCollection(),sealed=Object.freeze(tokens);
+     assert.ok(previewCollection.register(doc,body,sealed));assert.ok(saveCollection.register(doc,body,sealed));
+     const all=doc.sections.map(s=>s.p),preview=previewCollection.captureOnly(doc,[page],()=>true),save=saveCollection.captureOnly(doc,all,()=>true);
+     assert.ok(preview?.current()&&save?.current());scopeTests.set(lane,{doc,body,tokens:sealed,previewCollection,saveCollection,preview,save,previewSnapshot:previewCollection.snapshot(doc,[page]),saveSnapshot:saveCollection.snapshot(doc,all)});
+     assert.equal(joint.omitted.binding.operators,inputs.reduce((n,x)=>n+x.plan.omitted.binding.operators,0));assert.equal(joint.paintAuthority,false);
+     assert.equal(await prepareReviewedSingletonJointCarrierInput({inputs:inputs.slice().reverse(),source,open,OPS}),null);
+     assert.equal(await prepareReviewedSingletonJointCarrierInput({inputs:[inputs[0],inputs[0]],source,open,OPS}),null);
+     assert.ok(readings.every(r=>doc.sections[page-1].units[r.members[0].ordinal].tr===null));counts.jointSource++;
+     const wire=prepareReviewedSingletonCarrierWire(joint,source,2);assert.ok(wire);assert.equal(wire.nativeSingleton.rows.length,2);
+     const other=source.slice();let workerStage='initial';const reconstructed=await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wire,open:browserSourceOpen,OPS,onStage:s=>{workerStage=s;}});
+     if(!reconstructed)counts.held['joint-worker-'+workerStage]=1;assert.ok(reconstructed);assert.deepEqual(prepareReviewedSingletonCarrierWire(reconstructed,other,2),wire);counts.jointWorkerSource++;
+     const wrong=structuredClone(wire);wrong.nativeSingleton.rows[0].rawSHA='0'.repeat(64);assert.equal(await prepareReviewedSingletonWorkerSource({source:other,sourceSha:edition,scopedPage:wrong,open,OPS}),null);
+     if(!sourceOnly){await checkSplit({source,edition,wire,input:joint,view:sections[page-1].view.viewBox,joint:true});await checkActualUi({source,edition,wire,input:joint,view:sections[page-1].view.viewBox,pages:pdf.numPages,joint:true});}
+     if(sourceOnly)return;
+     // Hosted joint proof is separate: never substitute two individually
+     // passing whole-page derivative objects for one same-original output.
+     counts.jointAttempted++;let stage='joint-initial',fontHealthy=true;
+     const {prepareExactEmbeddedNativeFonts}=await import('./native-role-embedded-fonts.mjs');
+     const createCanvas=(w,h)=>{const c=fonts.canvas(w,h);c.toBlob=f=>void c.encode('png').then(b=>f(new Blob([b],{type:'image/png'})));return c;};
+     const renderOpen=(b,extra={})=>open(b,{...extra,useSystemFonts:true,standardFontDataUrl});
+     const prepareDefaultFonts=async(p,onRefusal)=>{const q=await prepareExactEmbeddedNativeFonts({page:p,OPS,GlobalFonts:fonts.GlobalFonts,canvas:fonts.canvas,onRefusal:r=>{if(r==='font-release')fontHealthy=false;onRefusal(r);}});if(!q)return null;return {release:()=>{const ok=q.release();if(!ok)fontHealthy=false;return ok;}};};
+     const result=await prepareReviewedSingletonNativeCarrier({input:joint,source,open:renderOpen,createCanvas,prepareDefaultFonts,onStage:s=>{stage=s;}});
+     assert.ok(fontHealthy);
+     if(!result){counts.held['joint-'+stage]=(counts.held['joint-'+stage]??0)+1;return;}
+     assert.ok(reviewedSingletonNativeCarrierCurrent(result));assert.deepEqual(result.binding.ordinals,inputs.map(x=>x.plan.members[0]));assert.deepEqual(result.binding.targetSHAs,inputs.map(x=>H(x.target)));assert.equal(H(result.bytes),result.binding.finalSha);assert.equal(result.binding.paintAuthority,false);counts.jointPhysical++;
+     if(![144,216].every(dpi=>popplerProof(source,{plan:joint},result,sections[page-1].view.viewBox,dpi))){counts.held['joint-independent-poppler']=(counts.held['joint-independent-poppler']??0)+1;return;}
+     counts.jointPoppler++;
+    }});
+   }
+  }finally{await task.destroy();}
+ }
+ const lanes=mode==='both'?2:1;assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
+ console.log(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,physicalCandidateOnly:true,hostSaveAcceptance:'held'}));
+ // No held or source-only outcome can satisfy the actual carrier gate.
+ if(!sourceOnly){
+  assert.equal(counts.fit.length,3*lanes);assert.ok(counts.fit.every(r=>r.passed),'exact signed target flow did not fit all three original source scopes');
+  assert.ok(counts.poppler>0,'no actual independent candidate and Poppler proof');
+  assert.equal(counts.jointPhysical,lanes);assert.equal(counts.jointPoppler,lanes);
+  assert.equal(counts.splitSingleAttempted,lanes);assert.equal(counts.splitJointAttempted,lanes);
+  assert.equal(counts.splitSingleVerified,lanes);assert.equal(counts.splitJointVerified,lanes);
+  assert.equal(counts.splitSinglePoppler,lanes);assert.equal(counts.splitJointPoppler,lanes);
+  assert.equal(counts.uiSingleAttempted,lanes);assert.equal(counts.uiJointAttempted,lanes);
+  assert.equal(counts.uiSingleVerified,lanes);assert.equal(counts.uiJointVerified,lanes);
+  assert.equal(counts.uiSinglePoppler,lanes);assert.equal(counts.uiJointPoppler,lanes);
+ }
+}catch{
+ console.error(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,result:'held',physicalCandidateOnly:true,hostSaveAcceptance:'held'}));process.exitCode=1;
+}finally{try{await splitProbe?.close();}finally{fonts?.font.release();if(temp)await rm(temp,{recursive:true,force:false});}}

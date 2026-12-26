@@ -28,16 +28,16 @@ test('footer source and digest dependencies are in both actual native worker ver
  }
  assert.match(packager,/'native-filename-footer','bounded-source-sha','native-filename-footer-lite'/);
  assert.match(packager,/nativeFilenameFooterPack=await readFile\('src\/native-filename-footer-catalog\.json'/);
- assert.match(packager,/publicTechnicalPack,publicReconstructedBodyPack,nativeFilenameFooterPack,exactNaerApproved/);
+ assert.match(packager,/publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,nativeFilenameFooterPack,exactNaerApproved/);
 });
 test('fresh, restore and partial actual app branches preserve original footer without paint/hints and recheck live commit',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- assert.match(app,/restoreFooterDrafts=sourcePage\.units\.flatMap[\s\S]*?currentFilenameFooter\(j,u,restoredContext,k,restoreTerms\)[\s\S]*?stagedMemory=reviewedMemory\.actions\.size>0\|\|restoreFooterDrafts\.length>0[\s\S]*?if\(restoreFooterUnits\.has\(u\)\)continue;/);
+ assert.match(app,/restoreFooterDrafts=sourcePage\.units\.flatMap[\s\S]*?currentFilenameFooter\(j,u,restoredContext,k,restoreTerms\)[\s\S]*?stagedMemory=Boolean\(originalReceipt\.nativeLabelReadings\?\.length\)\|\|reviewedMemory\.actions\.size>0\|\|restoreFooterDrafts\.length>0[\s\S]*?if\(restoreFooterUnits\.has\(u\)\)continue;/);
  assert.match(app,/restoreFooterDrafts\.some\(\(\{current\}\)=>!current\(\)\)[\s\S]*?for\(const \{u,k\} of restoreFooterDrafts\)[\s\S]*?put\(u,null\)/);
  assert.match(app,/if\(currentFilenameFooter\(j,u,renderContext,s\.units\.indexOf\(u\),terms,correctionSnapshot\)\)[\s\S]*?sourceFilenameFooter:true,sourceFooterCurrent\},remembered:null,builtinText:null,autoHit:null/);
  assert.match(app,/if\(currentFilenameFooter\(j,u,partialContext,k,terms\)\)\{[\s\S]*?footerCurrent\.push[\s\S]*?revisedResults\[k\]=u\.text;revisedUnresolved\[k\]=false;stagedPuts\.push\(\(\)=>u\.put\(null\)\);continue;/);
  assert.match(app,/footerCurrent\.some\(check=>!check\(\)\)/);
- assert.match(app,/!a\.sourceFilenameFooter&&\$\('learning-collect'\)/);
+ assert.match(app,/!a\.sourceFilenameFooter&&!a\.reviewedPair&&!a\.nativeClosedLabelGroup&&\$\('learning-collect'\)/);
  assert.match(app,/if\(draft\.sourceFilenameFooter\)\{[\s\S]*?draft\.sourceFooterCurrent\?\.\(\)[\s\S]*?u\.put\(null\)/);
 });
 test('actual Lite resolver excludes full footer data and retains previous no-role behavior',async()=>{
@@ -57,10 +57,12 @@ test('actual Lite resolver excludes full footer data and retains previous no-rol
 });
 test('actual fresh page commit never yields between footer proof and result publication',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const start=app.indexOf('const reviewedMemoryPage=drafts.some'),end=app.indexOf('if(focus)return entry;',start);
+ const start=app.indexOf('const contextBatchPage=drafts.some'),end=app.indexOf('if(focus)return entry;',start);
  assert.ok(start>=0&&end>start);
  const run=new Function('state','return (async()=>{'+`
   const {drafts,j,s,signal}=state,lines=[],texts=[],hints=[],unresolved=[];
+  const associationToken={},associationRows=state.associationRows;
+  const evidence={reviewedCompleteAssociations:state.reviewedCompleteAssociations??null},reviewedCompleteAssociationReadings=state.reviewedCompleteAssociationReadings??new WeakMap();
   let keptOriginal=0,review=false,caution=false;
   const syntheticPublic=false,speculative=false,automaticPage=false,focus=true,i=0,fullSopOffline=false;
   const verifiedPublicSource=()=>false;
@@ -70,13 +72,13 @@ test('actual fresh page commit never yields between footer proof and result publ
   `+app.slice(start,end)+'return entry;})()');
  const setup=(footer,live=true)=>{
   const puts=[],units=Array.from({length:4},(_,i)=>({text:'source'+i,put:value=>puts.push([i,value])}));
-  const state={live,yields:0,puts,signal:{aborted:false},s:{p:1,label:'page',units}};
+  const state={live,yields:0,puts,associationRows:[],signal:{aborted:false},s:{p:1,label:'page',units}};
   state.j={doc:{sections:[state.s]}};
   state.drafts=units.map((u,i)=>({u,a:{text:u.text,caution:false,review:false,...(footer&&i===1?{sourceFilenameFooter:true,sourceFooterCurrent:()=>state.live}:{})},remembered:null,builtinText:null,autoHit:null}));
   return state;
  };
- const current=setup(true);const entry=await run(current);assert.equal(current.yields,0);assert.equal(current.live,true);assert.equal(current.puts.length,4);assert.equal(entry.result.length,4);
- const stale=setup(true,false);await assert.rejects(run(stale),/頁尾來源已變更/);assert.equal(stale.puts.length,0);
+ const current=setup(true);const entry=await run(current);assert.equal(current.yields,0);assert.equal(current.live,true);assert.equal(current.puts.length,4);assert.equal(entry.result.length,4);assert.equal(current.associationRows.length,4);assert.ok(current.associationRows.every(r=>r.disposition==='not-verified'));
+ const stale=setup(true,false);await assert.rejects(run(stale),/頁尾來源已變更/);assert.equal(stale.puts.length,0);assert.equal(stale.associationRows.length,0);
  const aborted=setup(true);aborted.signal.aborted=true;await assert.rejects(run(aborted),/頁尾來源已變更/);assert.equal(aborted.puts.length,0);
  const moved=setup(true);[moved.s.units[1],moved.s.units[2]]=[moved.s.units[2],moved.s.units[1]];await assert.rejects(run(moved),/頁尾來源已變更/);assert.equal(moved.puts.length,0);
  const combined=setup(true);combined.drafts[2].reviewedMemoryCurrent=()=>combined.live;const combinedEntry=await run(combined);assert.equal(combinedEntry.result.length,4);assert.equal(combined.yields,0);assert.equal(combined.puts.length,4);

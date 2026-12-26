@@ -5,6 +5,9 @@ export const publisherNeedsInferenceWitness=id=>id==='lam9400'||id==='lam9600vat
 export function installPublisherInferenceWitness(g=globalThis){
  const Native=g.Worker;
  if(typeof Native!=='function')return;
+ // Existing local request observer reports only typed counts and bounded
+ // provenance areas. No raw query, context identity or result leaves page.
+ Object.defineProperty(g,'__observeLocalModelRequests',{value:true});
  const states=new Map(),bound=new WeakMap();
  const clock=()=>Math.floor(g.performance.now());
  const inc=(s,k)=>{s[k]=Math.min(10_000,s[k]+1);};

@@ -21,6 +21,19 @@ export function reconstructedReadingRoles(groups){
  }
  return {primary,supplemental,members};
 }
+// The same exact role census is required in both source tests and the actual
+// ordinary/SOP browser lane. Prior p1/p5 objects remain byte-value identical;
+// p2/p7 are independently reviewed source-only additions, never new primaries.
+export function exactFoam10ReconstructedRoles(groups){
+ const edition='e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf';
+ const pins=new Map([[1,'7eee085a65c3335c8a059bfe3ec39f2a2b1916db45c40374f07d88ba8c2cfa14'],[5,'71ca54d2c1ccfa178ec8a34a02bca33daac6b3b2f2e67fe80f1117bb0bcafb3a'],[7,'7f991c1c3d24665385585668aafaaf96f1d74b1295de1532a9d489b01d86a1dc'],[2,'3aca04ae05361664ff3f77d21e5ad1909cebe4790d9f2eebc823bcacf7038763']]);
+ need(Array.isArray(groups)&&groups.length===pins.size&&new Set(groups.map(g=>g.page)).size===pins.size&&groups.every(g=>g.edition===edition&&H(JSON.stringify(g))===pins.get(g.page)),'Foam10 exact reviewed page identities');
+ const plan=reconstructedReadingRoles(groups);
+ need(plan.members===17&&plan.primary.length===1&&plan.primary[0].page===5&&plan.primary[0].index===4&&
+  plan.primary[0].sourceSHA==='b9ca42d0d48d396d82ea045f3d6eedf300684ecdb3d21c364987b9895b9b3154'&&plan.primary[0].targetSHA==='76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b'&&
+  plan.supplemental.length===3&&JSON.stringify(plan.supplemental.map(g=>[g.page,g.members.length]).sort((a,b)=>a[0]-b[0]))==='[[1,13],[2,1],[7,2]]','Foam10 exact reconstructed roles');
+ return plan;
+}
 export function verifyReconstructedPrimaryRows(plan,body){
  for(const r of plan.primary){
   const p=body[r.page];

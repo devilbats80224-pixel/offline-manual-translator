@@ -70,7 +70,13 @@ try{
   await n.locator('#file').setInputFiles({name:'truncated-package.pdf',mimeType:'application/pdf',buffer:truncated});
   await expect(n.locator('#status')).toHaveAttribute('data-engine-phase','waiting-for-package',{timeout:18000});
   reply.end(); // successful HTTP completion with incomplete HTML, no marker
-  await expect(n.locator('#status')).toContainText('離線翻譯模型尚未完整讀入',{timeout:15000});
+  try{await expect(n.locator('#status')).toContainText('離線翻譯模型尚未完整讀入',{timeout:15000});}
+  catch(error){
+   // Closed state-only diagnostics: distinguish parser closure from
+   // incomplete network receipt, without logging document/model contents.
+   console.log(JSON.stringify({stage:'truncated-package-state',...await n.evaluate(()=>({readyState:document.readyState,marker:!!document.querySelector('template[data-translation-assets-ready]'),decoderPresent:!!document.querySelector('script[data-resource="onnx/decoder_model_merged_quantized.onnx"]'),workers:globalThis.offlineOwners}))}));
+   throw error;
+  }
   assert.equal(await n.evaluate(()=>globalThis.offlineOwners),0);
   assert.equal(await n.locator('#results [data-side=translation]').count(),0);
   assert.deepEqual(blocked,[]);

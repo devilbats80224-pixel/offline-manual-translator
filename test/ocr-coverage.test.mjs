@@ -36,7 +36,7 @@ test('preserves readable reference marks but does not turn photo date stamps or 
  assert.equal(result.rejected.unverified,3);
 });
 
-test('plans zoomed image crops in page coordinates without re-scanning successfully read images',()=>{
+test('plans zoomed image crops in page coordinates without duplicating overlapping ordinary source regions',()=>{
  const detected=[{rect:{x:18,y:20,w:28,h:15}}];
  const crops=planImageCrops([
   {x:0,y:10,w:80,h:90},
@@ -147,4 +147,251 @@ test('actual strip source role fence binds physical receipts, named dimensions, 
  Object.defineProperty(f.paintReceipts[0],'operatorIndex',{get(){getters++;return 100;}});
  assert.equal(heldGraphicStripSpan(label,p,f),null);assert.deepEqual(groupedGraphicOcrObservations(ocr,p,f),[]);
  assert.deepEqual(continuousGraphicStripAreas(f),[]);assert.equal(getters,0);
+});
+
+test('a distinct partially read raster receives a bounded current crop, not a completeness exemption',()=>{
+ const imageRegions=[{x:20,y:20,w:200,h:120},{x:250,y:20,w:100,h:60}];
+ const settings={imageRegions,textRegions:[{x:30,y:100,w:90,h:18}]};
+ const initial=[row('CHAMBER',40,30,100,44)];
+ const first=imageTextCandidates(initial,settings);
+ const plans=planImageCrops(imageRegions,first.labels,400,200);
+ assert.equal(plans.length,2);
+ assert.equal(plans[0].partialOwner,undefined);
+ assert.equal(plans[1].partialOwner,true);
+ assert.equal(plans[1].unscannedResidualBounds.length,3);
+ assert.deepEqual([plans[1].x,plans[1].y,plans[1].w,plans[1].h],[20,51,200,89]);
+ // Simulate two genuinely distinct local OCR rows and native overlapping
+ // text; existing source/geometry classification, not crop count, admits.
+ const result=imageTextCandidates([...initial,row('EXHAUST VALVE',45,70,150,84),row('PDF HEADER',30,100,120,118)],settings);
+ assert.deepEqual(result.labels.map(x=>x.text),['CHAMBER','EXHAUST VALVE']);
+ assert.equal(result.rejected.textLayer,1);
+});
+
+test('partial-owner recognition cannot overwrite an earlier label or exhaust old crop slots',async()=>{
+ const {distinctPartialOwnerRows}=await import('../src/ocr-coverage.mjs');
+ const owner={x:20,y:20,w:200,h:120},labels=[{rect:{x:40,y:30,w:60,h:14}}];
+ assert.deepEqual(distinctPartialOwnerRows([row('CONFLICT',39,30,100,44),row('NEW LABEL',50,80,110,95),row('FOREIGN',219,80,240,95)],labels,owner),
+ {rows:[row('NEW LABEL',50,80,110,95)],held:2});
+ assert.equal(planImageCrops([owner,{...owner}],labels,400,200).length,0);
+ const others=Array.from({length:12},(_,i)=>({x:250+(i%4)*100,y:20+Math.floor(i/4)*100,w:60,h:60}));
+ const full=planImageCrops([owner,...others],labels,800,400);
+ assert.equal(full.length,12);assert.ok(full.every(p=>!p.partialOwner));
+ assert.equal(planImageCrops([owner],[{rect:{x:25,y:25,w:190,h:110}}],400,200).length,0);
+});
+
+test('a partially observed owner never accepts mutually overlapping new crop rows',async()=>{
+ const {distinctPartialOwnerRows}=await import('../src/ocr-coverage.mjs');
+ const owner={x:20,y:20,w:200,h:120},labels=[{rect:{x:40,y:30,w:60,h:14}}];
+ const ambiguous=[row('EXHAUST VALVE',40,65,115,78),row('INLET VALVE',45,66,100,79),row('INLET VALVE',45,66,100,79)];
+ const distinct=[row('CHAMBER WALL',40,90,100,104),row('COIL',130,90,160,104)];
+ assert.deepEqual(distinctPartialOwnerRows([...ambiguous,...distinct],labels,owner),{rows:distinct,held:3});
+ assert.deepEqual(distinctPartialOwnerRows([...distinct,...ambiguous].reverse(),labels,owner),{rows:distinct.slice().reverse(),held:3});
+});
+
+test('partial-owner overlap analysis refuses an oversized unexamined crop',async()=>{
+ const {distinctPartialOwnerRows}=await import('../src/ocr-coverage.mjs');
+ const rows=Array.from({length:1501},()=>row('TEXT',40,65,115,78));
+ assert.deepEqual(distinctPartialOwnerRows(rows,[],{x:20,y:20,w:200,h:120}),{rows:[],held:1501});
+});
+
+test('partial owner fresh source viewport preserves exact original crop projection and existing bounds',async()=>{
+ const {partialOwnerSourceCropFrame}=await import('../src/ocr-coverage.mjs');
+ const view={width:2200,height:2200,scale:2.2};
+ const owner={x:154,y:462,w:462,h:308};
+ const plan=planImageCrops([owner],[{rect:{x:174,y:480,w:150,h:30}}],2200,2200)[0];
+ assert.equal(plan.partialOwner,true);
+ const frame=partialOwnerSourceCropFrame(plan,view);
+ assert.deepEqual(frame,{width:Math.ceil(plan.w*plan.zoom),height:Math.ceil(plan.h*plan.zoom),scale:2.2*plan.zoom,transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]});
+ const [x,y]=[200,500],cropPoint=[x*plan.zoom+frame.transform[4],y*plan.zoom+frame.transform[5]];
+ assert.ok(Math.abs(cropPoint[0]/plan.zoom+plan.x-x)<1e-9);
+ assert.ok(Math.abs(cropPoint[1]/plan.zoom+plan.y-y)<1e-9);
+ for(const bad of [{...plan,partialOwner:false},{...plan,zoom:4},{...plan,x:-1},{...plan,w:2201},{...plan,ownerBounds:{...owner,x:0}},{...plan,x:NaN}])assert.equal(partialOwnerSourceCropFrame(bad,view),null);
+ assert.equal(partialOwnerSourceCropFrame(plan,{...view,scale:3}),null);
+});
+
+test('one residual owner crop excludes known label and leaves other disjoint bands explicitly held',async()=>{
+ const {distinctPartialOwnerRows,partialOwnerSourceCropFrame}=await import('../src/ocr-coverage.mjs');
+ const {sourceCoverageCensus}=await import('../src/source-graphic-inventory.mjs');
+ const owner={x:20,y:20,w:200,h:120},labels=[{rect:{x:40,y:30,w:60,h:14}}],plans=planImageCrops([owner],labels,400,200),p=plans[0];
+ assert.deepEqual(p.residualBounds,{x:20,y:51,w:200,h:89});
+ assert.deepEqual(p.excludedKnownBounds,{x:33,y:23,w:74,h:28});
+ assert.deepEqual(p.unscannedResidualBounds,[{x:20,y:20,w:200,h:3},{x:20,y:23,w:13,h:28},{x:107,y:23,w:113,h:28}]);
+ const newRow=row('EXHAUST VALVE',45,70,150,84),foreign=row('OTHER BAND',110,29,180,40);
+ assert.deepEqual(distinctPartialOwnerRows([newRow,foreign],labels,owner,p.residualBounds),{rows:[newRow],held:1});
+ const inventory={needsQuickScan:true},census=sourceCoverageCensus(inventory,{regions:[owner],plans,completed:1,quickDone:true,labels});
+ assert.equal(census.regions[0].fullyCropped,false);
+ assert.deepEqual(census.regions[0].partialResidual,{planned:true,completed:true,unscannedBands:3,ownerRemainderHeld:true});
+ assert.equal(census.held,1);
+ assert.equal(sourceCoverageCensus(inventory,{regions:[owner],plans,completed:0,quickDone:true,labels}).regions[0].partialResidual.completed,false);
+ const view={scale:2,width:400,height:200};
+ assert.equal(partialOwnerSourceCropFrame({...p,unscannedResidualBounds:[p.residualBounds]},view),null);
+ assert.equal(partialOwnerSourceCropFrame({...p,excludedKnownBounds:p.residualBounds},view),null);
+ assert.equal(partialOwnerSourceCropFrame({...p,unscannedResidualBounds:[]},view),null);
+ const tall=planImageCrops([owner],[{rect:{x:40,y:30,w:60,h:32}}],400,200)[0];
+ assert.deepEqual(tall.excludedKnownBounds,{x:24,y:20,w:92,h:58});
+ assert.equal(tall.residualBounds.y,78);
+ assert.equal(tall.unscannedResidualBounds.every(r=>r!==tall.residualBounds),true);
+});
+
+test('a single bounded independent original owner confirmation cannot lower the existing confidence or admit a conflicting row',async()=>{
+ const {planHeldImageLabelConfirmation,takeConfirmedImageLabel}=await import('../src/ocr-coverage.mjs');
+ const label={text:'WAFER',kind:'label',confidence:81,rect:{x:100,y:80,w:40,h:6.333333333333333}},labels=[label],imageRegions=[{x:50,y:50,w:150,h:100}],textRegions=[];
+ const context={labels,imageRegions,textRegions,width:500,height:500,completedCrops:3,plannedCrops:3,suspectCrops:0,inventory:{vector:false,annotation:false,annotationCount:0,annotationUnknown:false,unboundRaster:false,rasterCount:1},protectedRegions:[]};
+ const plan=planHeldImageLabelConfirmation(label,context);assert.ok(plan);assert.equal(plan.zoom,4);assert.equal(plan.mode,7);
+ assert.ok(plan.w*plan.zoom<=1441&&plan.h*plan.zoom<=1441);
+ const row={text:'WAFER',confidence:96,bbox:{x0:(100-plan.x)*4,y0:(80-plan.y)*4,x1:(140-plan.x)*4,y1:(86.33333333333333-plan.y)*4}};
+ const accepted=takeConfirmedImageLabel(plan,[row],context,()=>true);assert.equal(accepted.row.confidence,96);assert.equal(accepted.row.text,'WAFER');
+ assert.equal(takeConfirmedImageLabel(plan,[row],context,()=>true).state,'stale');
+ for(const [rows,state] of [[[ {...row,confidence:81} ],'confidence-held'],[[ {...row,text:'FOCUS'} ],'source-conflict'],[[row,row],'source-conflict'],[[ {...row,bbox:{...row.bbox,x0:0,x1:4}} ],'geometry-held']]){
+  const p=planHeldImageLabelConfirmation(label,context);assert.equal(takeConfirmedImageLabel(p,rows,context,()=>true).state,state);
+ }
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,plannedCrops:12,completedCrops:12}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,plannedCrops:4}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,suspectCrops:4}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,textRegions:[{x:98,y:78,w:5,h:5}]}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...context,imageRegions:[...imageRegions,{x:90,y:70,w:12,h:12}],inventory:{...context.inventory,rasterCount:2}}),null);
+ for(const edit of [{vector:true},{unboundRaster:true},{annotationUnknown:true},{annotationCount:1},{rasterCount:2}])
+  assert.equal(planHeldImageLabelConfirmation(label,{...context,inventory:{...context.inventory,...edit}}),null);
+ const annotated={...context,inventory:{...context.inventory,annotation:true,annotationCount:1},protectedRegions:[{x:100,y:70,w:5,h:5}]};
+ assert.equal(planHeldImageLabelConfirmation(label,annotated),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...annotated,protectedRegions:[{x:NaN,y:0,w:1,h:1}]}),null);
+ assert.equal(planHeldImageLabelConfirmation(label,{...annotated,protectedRegions:new Array(1)}),null);
+ const disjoint={...annotated,protectedRegions:[{x:190,y:120,w:5,h:5}]},disjointPlan=planHeldImageLabelConfirmation(label,disjoint);assert.ok(disjointPlan);
+ disjoint.protectedRegions[0].x=100;assert.equal(takeConfirmedImageLabel(disjointPlan,[row],disjoint,()=>true).state,'stale');
+ const stale=planHeldImageLabelConfirmation(label,context);label.rect.x++;assert.equal(takeConfirmedImageLabel(stale,[row],context,()=>true).state,'stale');label.rect.x--;
+ const stopped=planHeldImageLabelConfirmation(label,context);assert.equal(takeConfirmedImageLabel(stopped,[row],context,()=>false).state,'stale');
+});
+
+test('confirmed source receipt stays nonserializable and irrevocably stale across asynchronous consumer boundaries',async()=>{
+ const {stickyHeldConfirmationCurrent,bindHeldConfirmationRecord,takeHeldConfirmationRecord}=await import('../src/ocr-coverage.mjs');
+ let live=true;const guard=stickyHeldConfirmationCurrent(()=>live);
+ const record={labels:[{text:'WAFER',confidence:96}],labelConfirmation:{state:'confirmed'}};
+ assert.equal(bindHeldConfirmationRecord(record,guard),true);
+ assert.equal(takeHeldConfirmationRecord(JSON.parse(JSON.stringify(record)))(),false);
+ const current=takeHeldConfirmationRecord(record);assert.equal(current(),true);
+ await Promise.resolve();live=false;assert.equal(current(),false);
+ await Promise.resolve();live=true;assert.equal(current(),false);
+ assert.equal(takeHeldConfirmationRecord(record)(),false);
+ assert.equal(bindHeldConfirmationRecord(record,()=>true),false);
+ const stripped={labels:[{text:'FOCUS',confidence:96}],labelConfirmation:{state:'confirmed'}};
+ assert.equal(bindHeldConfirmationRecord(stripped,()=>true),true);stripped.labelConfirmation.state='held';
+ assert.equal(takeHeldConfirmationRecord(stripped)(),false);
+ const changed={labels:[{text:'FOCUS'}],labelConfirmation:{state:'confirmed'}};
+ assert.equal(bindHeldConfirmationRecord(changed,()=>true),true);
+ const check=takeHeldConfirmationRecord(changed);changed.labels[0].text='WAFER';assert.equal(check(),false);
+ changed.labels[0].text='FOCUS';assert.equal(check(),false);
+});
+
+test('exact graphic source fence detects same-reference native geometry drift after annotation read and cannot be re-certified on restoration',async()=>{
+ const {graphicSourceBinding,currentGraphicInventory}=await import('../src/source-graphic-inventory.mjs');
+ const {stickyHeldConfirmationCurrent,bindHeldConfirmationRecord,takeHeldConfirmationRecord}=await import('../src/ocr-coverage.mjs');
+ const section={p:1,label:'fixture',view:{width:500,height:500,rotation:0,transform:[1,0,0,-1,0,500],viewBox:[0,0,500,500]},
+  units:[{text:'SOURCE',orig:'SOURCE',boxes:[{x:5,y:10,w:20,h:8}]}]};
+ const inventory={annotationCount:0,annotationUnknown:false,annotation:false,vector:false,unboundRaster:false,rasterCount:1};
+ const binding=graphicSourceBinding(section,inventory);assert.ok(binding);
+ const graph=()=>stickyHeldConfirmationCurrent(()=>currentGraphicInventory(binding,section)===inventory);
+ const source=graph();assert.equal(source(),true);
+ await Promise.resolve();section.units[0].boxes[0].x=6;assert.equal(source(),false);
+ section.units[0].boxes[0].x=5;assert.equal(source(),false,'restored same reference cannot revive observed stale geometry');
+ const next=graph();assert.equal(next(),true);
+ const record={labels:[{text:'FOCUS',confidence:96}],labelConfirmation:{state:'confirmed'}};
+ assert.equal(bindHeldConfirmationRecord(record,next),true);
+ const consumer=takeHeldConfirmationRecord(record);assert.equal(consumer(),true);
+ await Promise.resolve();section.units[0].boxes[0].w=21;assert.equal(consumer(),false);
+ section.units[0].boxes[0].w=20;assert.equal(consumer(),false);
+});
+
+test('exact current uncovered owner queue continues only after original12, in bounded unique batches and leaves all remaining held',async()=>{
+ const {prepareUncoveredImageContinuation,planImageCrops}=await import('../src/ocr-coverage.mjs');
+ const make=(count=40)=>{
+  const regions=Array.from({length:count},(_,i)=>({x:10+i%8*60,y:10+Math.floor(i/8)*60,w:30,h:24,ownerFigure:[10+i%8*60,100+Math.floor(i/8)*60,40+i%8*60,124+Math.floor(i/8)*60]}));
+  const context={regions,width:540,height:400,rotation:0,inventory:{rasterCount:count,vector:false,annotation:false,annotationUnknown:false,annotationCount:0,unboundRaster:false,needsQuickScan:true},paintReceipts:regions.map((_,operatorIndex)=>({operatorIndex,bound:1,expected:1,malformed:false})),uprightNamed:[],textRegions:[],reviewedGroups:[]};
+  const initial=planImageCrops(regions,[],context.width,context.height);return {context,initial};
+ };
+ function queue(f,current=()=>true,now=()=>0){return prepareUncoveredImageContinuation(f.context,{initialImagePlans:f.initial,completedPlans:f.initial,labels:[],current,now});}
+ const f=make(),q=queue(f);assert.equal(f.initial.length,12);
+ const first=q.takeBatch([]),second=[];assert.equal(first.length,12);for(const p of first){assert.equal(q.ready(p,[]),true);assert.equal(q.complete(p),true);}
+ second.push(...q.takeBatch([]));assert.equal(second.length,12);for(const p of second){assert.equal(q.ready(p,[]),true);assert.equal(q.complete(p),true);}
+ assert.deepEqual(q.takeBatch([]),[]);assert.equal(new Set([...first,...second].map(p=>p.sourceOwnerIndex)).size,24);
+ assert.deepEqual(q.status(),{candidates:28,scheduled:24,completed:24,remaining:4,reason:'batch-cap'});
+ const {sourceCoverageCensus,readGraphicSourceWork}=await import('../src/source-graphic-inventory.mjs');
+ const census=sourceCoverageCensus(f.context.inventory,{regions:f.context.regions,plans:[...f.initial,...first,...second],completed:36,quickDone:true,labels:[],groupContext:f.context,ownerContinuation:q.status()});
+ assert.deepEqual(census.ownerContinuation,q.status());assert.equal(census.held,1);
+ const work=readGraphicSourceWork(census,f.context.inventory);assert.equal(work.filter(v=>v==='uncovered-source-crop-pending').length,4);assert.equal(work.filter(v=>v==='individual-crop-completed').length,36);
+ census.ownerContinuation={...census.ownerContinuation,remaining:0};assert.equal(readGraphicSourceWork(census,f.context.inventory),null);
+ assert.equal(queue(make(5)),null,'ordinary/FOCUS partial budget does not trigger another pass');
+ const stale=make(),a=queue(stale);const batch=a.takeBatch([]);stale.context.regions[15].ownerFigure[0]++;assert.equal(a.current(),false);stale.context.regions[15].ownerFigure[0]--;assert.equal(a.complete(batch[0]),false);assert.equal(a.status().reason,'stale');assert.deepEqual(a.takeBatch([]),[]);
+ let active=true;const canceled=queue(make(),()=>active);const selected=canceled.takeBatch([]);active=false;assert.equal(canceled.complete(selected[0]),false);assert.equal(canceled.status().reason,'stale');
+ let ms=0;const bounded=queue(make(),()=>true,()=>ms);bounded.takeBatch([]);ms=30001;assert.equal(bounded.current(),false);assert.equal(bounded.status().reason,'time-cap');assert.equal(bounded.sourceCurrent(),true,'scheduler expiry does not revoke previously accepted exact source');
+ const vector=make();vector.context.inventory.vector=true;assert.equal(queue(vector),null);
+ const padded=make(),r=padded.context.regions[39],label={rect:{x:r.x-3,y:r.y,w:2,h:2}};const paddingQueue=prepareUncoveredImageContinuation(padded.context,{initialImagePlans:padded.initial,completedPlans:padded.initial,labels:[label],current:()=>true,now:()=>0});assert.equal(paddingQueue.status().candidates,27);
+ const mid=queue(make()),midBatch=mid.takeBatch([]);assert.equal(mid.ready(midBatch[0],[]),true);assert.equal(mid.complete(midBatch[0]),true);
+ const next=midBatch[1];assert.equal(mid.ready(next,[{rect:{x:next.x,y:next.y,w:1,h:1}}]),false);assert.equal(mid.status().reason,'observed-owner-held');assert.equal(mid.sourceCurrent(),true);
+ const buffered=make(),producer=new AbortController();let liveSource=true;
+ const eof=prepareUncoveredImageContinuation(buffered.context,{initialImagePlans:buffered.initial,completedPlans:buffered.initial,labels:[],current:()=>!producer.signal.aborted,sourceCurrent:()=>liveSource,now:()=>0});
+ const bufferedPlan=eof.takeBatch([])[0];assert.equal(eof.ready(bufferedPlan,[]),true);assert.equal(eof.complete(bufferedPlan),true);
+ const {bindOwnerContinuationRecord,takeOwnerContinuationRecord,stickyHeldConfirmationCurrent}=await import('../src/ocr-coverage.mjs');
+ const record={labels:[],sourceCoverage:{ownerContinuation:{completed:1}}};assert.equal(bindOwnerContinuationRecord(record,eof.sourceCurrent),true);
+ const {prefetchImagePages}=await import('../src/image-prefetch.mjs');
+ let eofReached;const ended=new Promise(resolve=>eofReached=resolve);
+ const prefetched=prefetchImagePages(async emit=>{try{emit(1,record);}finally{producer.abort();eofReached();}});
+ await ended;assert.equal(eof.current(),false,'normal producer closed');assert.equal(eof.sourceCurrent(),true,'buffered source custody is independent of producer EOF');
+ assert.equal(prefetched.current(),true);const consumer=takeOwnerContinuationRecord(await prefetched.take(1));let jobCanceled=false,selection=1,revision=1;
+ const live=stickyHeldConfirmationCurrent(()=>!jobCanceled&&prefetched.current()&&selection===1&&revision===1&&consumer());assert.equal(live(),true,'normal EOF buffered source may be consumed');
+ prefetched.cancel();assert.equal(live(),false,'actual prefetch cancel revokes buffered source consumption');await prefetched.close();
+ jobCanceled=false;assert.equal(live(),false,'real job cancellation sticky');
+ liveSource=false;assert.equal(consumer(),false);
+ const overlap=make();overlap.context.regions[39].x=overlap.context.regions[38].x;overlap.context.regions[39].y=overlap.context.regions[38].y;const isolated=queue(overlap);assert.equal(isolated.status().candidates,26);
+});
+
+test('actual reader resumes only after exact complete first pass, guards new OCR at dispatch and before result, and publishes held count',async()=>{
+ const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const begin=source.indexOf('const initialImagePlans=planImageCrops'),end=source.indexOf('let labelConfirmation=',begin);
+ assert.ok(begin>=0&&end>begin);const loop=source.slice(begin,end);
+ assert.match(loop,/completedCrops===crops.length&&stripContext&&continuationCurrent\(\)/u);
+ assert.match(loop,/initialImagePlans,completedPlans:crops.slice\(\),labels:imageTextCandidates\(rows,settings\).labels,current:continuationCurrent,sourceCurrent:continuationSourceCurrent/u);
+ assert.match(loop,/const next=ownerContinuation\?\.takeBatch[\s\S]*?crops.push\(\.\.\.next\)/u);
+ assert.match(loop,/observe\?\.\([\s\S]*?if\(plan.sourceOwnerContinuation&&!ownerContinuation.ready\(plan,imageTextCandidates\(rows,settings\).labels\)\)break;\s*const projected=projectOcrRows\(await recognize\(crop,plan.mode\),plan\);\s*if\(plan.sourceOwnerContinuation\)\{[\s\S]*?currentOwnerContinuationRows\(projected,plan\)[\s\S]*?ownerContinuation.complete\(plan\)/u);
+ assert.match(loop,/if\(!plan.sourceOwnerContinuation\)throw error;ownerContinuation.hold\(\);break;/u);
+ assert.match(source,/ownerContinuation:ownerContinuation\?\.status\(\)/u);
+ assert.match(source,/crops.length<12&&completedCrops===crops.length\?await allFlatLabelAnnotationBoxes/u);
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/const consume=async\(index,data,sourcePrefetch=null\)/u);
+ assert.match(app,/!sourcePrefetch\|\|sourcePrefetch.current\?\.\(\)===true/u);
+ assert.match(app,/await consume\(next\+\+,data,prefetch\)/u);
+ assert.match(app,/await prefetch.close\(\);[\s\S]*?await scanImageRange\(j,page,Math.min\(page\+3,last\),consume,stopped,ocr\)/u);
+
+});
+
+test('additional owner crop output may not escape its exact frame; one-use source witness remains sticky after producer and consumer awaits',async()=>{
+ const {currentOwnerContinuationRows,bindOwnerContinuationRecord,takeOwnerContinuationRecord,stickyHeldConfirmationCurrent}=await import('../src/ocr-coverage.mjs');
+ const plan={x:10,y:20,w:20,h:10,sourceOwnerContinuation:true},row={text:'TEST',bbox:{x0:11,y0:21,x1:22,y1:28}};
+ assert.deepEqual(currentOwnerContinuationRows([row],plan),[row]);
+ for(const altered of [{...row,bbox:{...row.bbox,x0:9}},{...row,bbox:{...row.bbox,x1:31}},{...row,words:[{bbox:{x0:11,y0:21,x1:22,y1:31}}]}])assert.equal(currentOwnerContinuationRows([altered],plan),null);
+ let sourceLive=true;
+ const current=stickyHeldConfirmationCurrent(()=>sourceLive),record={labels:[row],sourceCoverage:{ownerContinuation:{completed:1}}};
+ assert.equal(bindOwnerContinuationRecord(record,current),true);
+ assert.equal(takeOwnerContinuationRecord(structuredClone(record))(),false);
+ const consume=takeOwnerContinuationRecord(record);assert.equal(consume(),true);
+ await Promise.resolve();sourceLive=false;assert.equal(consume(),false);sourceLive=true;assert.equal(consume(),false);assert.equal(takeOwnerContinuationRecord(record)(),false);
+ const stale={labels:[row],sourceCoverage:{ownerContinuation:{completed:1}}};sourceLive=false;assert.equal(bindOwnerContinuationRecord(stale,()=>sourceLive),false,'producer drift immediately before consume refuses');
+});
+
+test('actual consume guard permits a fresh direct fallback after queue close, not a cancelled buffered record or stale source',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {takeHeldConfirmationRecord,takeOwnerContinuationRecord,bindOwnerContinuationRecord,stickyHeldConfirmationCurrent}=await import('../src/ocr-coverage.mjs');
+ const {captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent}=await import('../src/upload-coverage.mjs');
+ const {prefetchImagePages}=await import('../src/image-prefetch.mjs');
+ const raw=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=raw.indexOf('const confirmationRecord=data,confirmationCurrent=takeHeldConfirmationRecord(data),'),b=raw.indexOf('requireConfirmation();',a);
+ assert.ok(a>=0&&b>a);
+ const execute=new Function('data','sourcePrefetch','takeHeldConfirmationRecord','takeOwnerContinuationRecord','bindOwnerContinuationRecord','stickyHeldConfirmationCurrent','captureImageCoverageContext','pageSourceContextCurrent','imageJobDocument','imageJobRevision','imageDocumentContext','index','current','nativeSelectionEpoch','running','j','stopped','coverageRevision',raw.slice(a,b)+'requireConfirmation();return requireConfirmation;');
+ const unit={text:'Invented source',orig:'Invented source',boxes:[{x:10,y:10,w:20,h:8}]},doc={fileDigest:'a'.repeat(64),sections:[{p:1,units:[unit]}],renderComparison(){}},job={doc};
+ const revision=['current terms'],whole=captureDocumentSourceContext(doc);assert.ok(whole);let canceled=false;
+ const closed=prefetchImagePages(async()=>{});await closed.close();assert.equal(closed.current(),false);
+ const record=()=>{const r={labels:[],sourceCoverage:{ownerContinuation:{completed:1}}};assert.equal(bindOwnerContinuationRecord(r,()=>true),true);return r;};
+ const invoke=(data,origin)=>execute(data,origin,takeHeldConfirmationRecord,takeOwnerContinuationRecord,bindOwnerContinuationRecord,stickyHeldConfirmationCurrent,captureImageCoverageContext,pageSourceContextCurrent,doc,revision,whole,1,job,3,job,job,()=>canceled,()=>revision);
+ const current=invoke(record(),null);assert.doesNotThrow(current,'fresh fallback ignores unrelated closed prefetch');
+ assert.throws(()=>invoke(record(),closed),/原始圖字辨識範圍或用語已變動/u);
+ unit.boxes[0].x++;assert.throws(current,/原始圖字辨識範圍或用語已變動/u);unit.boxes[0].x--;assert.throws(current,/原始圖字辨識範圍或用語已變動/u);
+ const fresh=invoke(record(),null);canceled=true;assert.throws(fresh,/原始圖字辨識範圍或用語已變動/u);
 });

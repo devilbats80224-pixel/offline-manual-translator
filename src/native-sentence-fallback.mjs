@@ -1,3 +1,4 @@
+import {recordLocalModelRequest} from './local-model-request-observation.mjs';
 import {approvedBackupDraft,safeBackupSentence} from './public-sentence-fallback.mjs';
 const options=Object.freeze({sourceLanguage:'en',targetLanguage:'zh-Hant'});
 const desktopChrome=()=>Boolean(globalThis.isSecureContext&&navigator.userAgentData?.mobile===false&&
@@ -23,13 +24,13 @@ export function createNativeSentenceFallback({isDesktopChrome=desktopChrome,
   }catch{return false;}finally{starting=false;}
  }
  function disable(){generation++;const old=translator;translator=null;try{old?.destroy?.();}catch{}}
- async function translate(text,failed,signal){
+ async function translate(text,failed,signal,provenance){
   if(!translator||signal?.aborted||used>=12||!failed?.untranslated||failed?.issue?.startsWith('catalog-conflict:')||!safeBackupSentence(text))return null;
   const current=translator;used++;
   const abort=new AbortController(),stop=()=>abort.abort();
   const timer=setTimeout(stop,1500);signal?.addEventListener('abort',stop,{once:true});
   try{
-   const result=await current.translate(text,{signal:abort.signal});
+   recordLocalModelRequest(text,provenance,'native');const result=await current.translate(text,{signal:abort.signal});
    return !abort.signal.aborted&&current===translator?approvedBackupDraft(text,result):null;
   }catch{return null;}finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
  }

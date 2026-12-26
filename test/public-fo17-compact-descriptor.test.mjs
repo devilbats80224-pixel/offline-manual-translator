@@ -39,13 +39,14 @@ test('Fo17 transitive worker and actual Ordinary/SOP test routes stay separately
  const build=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),workflow=await readFile(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
  for(const f of ['public-fo17-compact-descriptor','pdf-native-fo17-partial-omission','pdf-native-fo17-compact-candidate'])assert.ok(build.includes('src/'+f+'.mjs'));
  assert.ok(workflow.includes('native-bom-foam17-ordinary, native-bom-foam17-sop'));
- assert.ok(workflow.indexOf('test/fo17-compact-native-candidate-fixture.mjs')>workflow.lastIndexOf('Prepare pinned Chromium, independent Poppler and Traditional Chinese font'));
+ assert.ok(workflow.indexOf('test/fo17-compact-native-candidate-fixture.mjs')>workflow.lastIndexOf('Verify Traditional Chinese font before native source and browser proofs'));
 });
 
 
 test('actual browser startup admits one complete Fo17 canonical group and retains exact Fo11 pair',async()=>{
  const source=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');
- assert.ok(source.includes('need(isUrl?!!publicTrailingUrlRows(row.sha256):isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17})'));
+ const startup=source.split('\n').find(line=>line.includes("'expected public technical groups'"));
+ assert.ok(startup?.includes('need(')&&startup.includes('isUrl?!!publicTrailingUrlRows(row.sha256):isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17}):isReconstructed?reconstructed.length>0'),'startup must still apply the exact Fo17/BOM predicate and reject incomplete groups after the additional MIT lane');
  // The hosted old guard required two groups in both lanes; the exact
  // public Fo17 edition has one complete group and two distinct rows.
  assert.equal(catalog.some(g=>g.edition===fo17CompactEdition&&g.primaryGroups?.length===2),false);

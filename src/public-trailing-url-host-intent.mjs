@@ -1,6 +1,7 @@
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 // Exact public source cohort, no raw source lines. This is a host request
 // candidate only, not a worker receipt or permission to mark placement.
+const mintedUrlIntents=new WeakSet();
 const editions=new Map([
  ['5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630',[4,10]],
  ['fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f',[4,9]],
@@ -65,8 +66,16 @@ export async function preparePublicTrailingUrlHostIntent({edition,section,sectio
    const [x,y,w,h]=r[2][0];rows.push(Object.freeze({...k,original:r[0],localized:r[1],current:r[1],boxes:Object.freeze([Object.freeze({x,y,w,h})])}));
   }
   const layoutSHA=await sha(snapshot.shape);if(!live())return null;
-  return Object.freeze({edition,pageNumber:2,displayRotation:0,layoutSHA,rows:Object.freeze(rows),current:live});
+  const intent=Object.freeze({edition,pageNumber:2,displayRotation:0,layoutSHA,rows:Object.freeze(rows),current:live});mintedUrlIntents.add(intent);return intent;
  }catch{return null;}
+}
+// A different-page URL transaction may follow an independently verified fit
+// candidate. This is ordering compatibility, not any authority to paint.
+// Require the real private host intent, original edition and still-current
+// graph; fabricated/same-page/expired intents remain incompatible.
+export function disjointFitUrlCompatibility(edition,fitPage,urlIntent){
+ if(urlIntent==null)return true;
+ try{return Number.isSafeInteger(fitPage)&&fitPage>=1&&fitPage<=24&&mintedUrlIntents.has(urlIntent)&&urlIntent.edition===edition&&urlIntent.pageNumber!==fitPage&&urlIntent.current()===true;}catch{return false;}
 }
 // Wire admission checks only immutable reviewed row descriptors; the real
 // worker independently validates source bytes, rows, and physical output.

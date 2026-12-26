@@ -26,3 +26,14 @@ export function renderScopedChamberTitle(source,scoped){
  const kind=product?.toLowerCase()==='kit'?'套件':product?'流程':'';
  return (prefix?prefix+' ':'')+unit+'腔室'+(scrub?'刷洗':'')+'預防保養'+kind+(continued?'（續）':'')+(terminal?'：':'');
 }
+
+// A complete independently printed vendor/model + etching-process heading
+// does not denote a chemical (ethylene oxide) or an imperative. Reuse the
+// closed maintenance-title process vocabulary without inventing a chamber.
+export function renderScopedEquipmentProcessTitle(source,nativePageLines){
+ if(typeof source!=='string'||source.length>110||/[\r\n]/u.test(source)||!Array.isArray(nativePageLines)||nativePageLines.filter(x=>x===source).length!==1)return null;
+ const m=source.match(/^(.*?)[ \t]+((?:Metal|Oxide|Poly)[ \t]+Etch)([:：])?$/iu);
+ if(!m||!knownIdentity.test(m[1])||unwanted.test(m[1]))return null;
+ const type=types.get(m[2].toLowerCase().replace(/[ \t]+/gu,' '));
+ return type?m[1]+' '+type+(m[3]?'：':''):null;
+}

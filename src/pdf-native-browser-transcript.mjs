@@ -75,6 +75,10 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked,
   note(marked?'source-probe-operators':'source-baseline-operators');
   if(!Array.isArray(list.fnArray)||list.fnArray.length>3600)return null;
   canvas=createCanvas(w,h);
+  // PDF.js acquires the first canvas context during render. Opt in before
+  // that immutable context is created, identically for original and probe.
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  if(!context)return null;
   await page.render({canvas,viewport,background:'white'}).promise;
   note(marked?'source-probe-rendered':'source-baseline-rendered');
   const runs=transcript(page,list,OPS,raw,fonts,marked);
@@ -82,7 +86,7 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked,
   const items=(await page.getTextContent()).items;
   if(items.length>1500)return null;
   note(marked?'source-probe-text':'source-baseline-text');
-  const px=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  const px=context.getImageData(0,0,w,h).data;
   return {runs,marks:pdfVectorMarks(list,OPS),items:items.map(v=>[v.str,v.transform,v.width,v.height]),
    dimensions:[w,h,page.view],pageCount:doc.numPages,ink:await sha(px)};
  }catch{return null;}

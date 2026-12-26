@@ -25,6 +25,16 @@ export function readPublisherLiquidWarningRelation(t,ctx){if(!ctx)return null;le
  if(/^Wipe chamber body using standard fab wipers & IPA$/u.test(t))return '使用一般無塵室擦拭布及 IPA 擦拭腔室本體。';
  if(/^Wipe chamber body using standard fab wipers with DI water, Final wipe with IPA$/u.test(t))return '使用沾有去離子水的一般無塵室擦拭布擦拭腔室本體，最終使用 IPA 擦拭。';
  if((m=t.match(/^When entire chamber scrub is complete, use the same technique described above and use remaining (HT1511FC MiraSWABS®) and (HT5790S MiraWIPES®) with alcohol and perform a complete chamber wipe down \(See Fig (27 & 28)\)$/u)))return '整個腔室刷洗完成後，依照上述相同技術，使用剩餘的 '+m[1]+' 超細纖維清潔棉棒與 '+m[2]+' 高纖無塵布及酒精，完整擦拭腔室'+figure(m[3])+'。';
+ // Role grammar for optional tape cleanup and dry-gas moisture removal.
+ // No document, page, or full original-sentence lookup. The two source
+ // fragments qualify only when their adjacent action/gas roles agree.
+ const tapePattern=new RegExp(['^(?:You )?[Mm]ay need to use ','(\\d{1,4} Grit Diamond ScrubPAD)',' to remove (?:any )?excess ','clean[ -]?room tape',' from (?:the )?edges? of (?:the )?process chamber[.]?$'].join(''),'u');
+ if((m=t.match(tapePattern)))return '可能需要使用 '+m[1]+' 鑽石研磨墊，去除製程 Chamber 邊緣多餘的無塵室膠帶。';
+ const gasRole='Using clean(?:,| and)? dry (N2),',removalRole=['[Bb]low out ','moisture ','from (?:the )?tight corners and (?:the )?edges of (?:the )?chamber[.]?'].join('');
+ const gasPattern=new RegExp('^'+gasRole+'$','u'),removalPattern=new RegExp('^'+removalRole+'$','u');
+ if(gasPattern.test(t)&&removalPattern.test(ctx.next??''))return '使用潔淨乾燥的 N2，';
+ if(removalPattern.test(t)&&gasPattern.test(ctx.prev??''))return '吹除 Chamber 狹窄角落及邊緣的水分。';
+ if(new RegExp('^'+gasRole+' '+removalRole+'$','u').test(t))return '使用潔淨乾燥的 N2，吹除 Chamber 狹窄角落及邊緣的水分。';
  if((m=t.match(/^If available, recommend using clean dry air or N2 to blow out moisture from tight corners and edges that you are not able to effectively reach with (MiraWIPES®) \(See Fig (15)\)$/u)))return '如有可用氣源，建議使用潔淨乾燥空氣或 N2 氮氣，吹除 '+m[1]+' 高纖無塵布無法有效觸及的狹窄角落及邊緣上的水分'+figure(m[2])+'。';
  if((m=t.match(/^Take an (HT5790S MiraWIPE®) and wipe down Metal ETCH Chamber ENTIRELY prior to closing and placing under hi-vac$/u)))return '關閉金屬蝕刻腔室並置於高真空狀態前，取 '+m[1]+' 高纖無塵布完整擦拭整個腔室。';
  if((m=t.match(/^Just prior to closing chamber lid, effectively wipe out entire chamber one last time using a fresh (MiraWIPE®) with IPA \(See Fig (24)\)$/u)))return '即將關閉腔室上蓋前，使用新的 '+m[1]+' 高纖無塵布及 IPA，最後一次有效擦拭整個腔室'+figure(m[2])+'。';

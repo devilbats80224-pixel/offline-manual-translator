@@ -2,7 +2,7 @@
 // Keep the OCR workers bounded upstream and the translation engine downstream.
 export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
  const controller=new AbortController(),ready=new Map(),waiters=new Set();
- let bytes=0,done=false;
+ let bytes=0,done=false,revoked=false;
  const signal=controller.signal;
  const wake=()=>{for(const notify of waiters)notify();waiters.clear();};
  const emit=(page,data)=>{
@@ -22,19 +22,59 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
      if(!item)return null;
      bytes-=item.size;ready.delete(page);return item.data;
    },
-   cancel(){controller.abort();wake();},
-   async close(){controller.abort();wake();await settled;ready.clear();},
+   // A normal producer EOF or buffer-cap stop preserves already buffered
+   // pages. Explicit queue cancellation/closure revokes their custody.
+   current(){return !revoked;},
+   cancel(){revoked=true;controller.abort();wake();},
+   async close(){revoked=true;controller.abort();wake();await settled;ready.clear();},
  };
 }
 
-// Small or constrained devices keep the original single worker; omit costly
-// parallel setup on short files. Never change page count, crops or OCR engine.
-export function chooseImageLanes({pages,memory,cores,pointer}){
- // Each lane has an independent OCR worker and one rendered page. Only
- // desktops with a reported memory floor and spare logical cores use two;
- // absent device reports and mobile continue on precisely one lane.
- return Number.isSafeInteger(pages)&&pages>=10&&Number.isFinite(memory)&&memory>=8&&
-  Number.isSafeInteger(cores)&&cores>=4&&pointer==='fine'?2:1;
+// Source census is a workload hint only: it grants no authority about
+// recognized text, crop completeness, or physical ownership.
+export function sourceImageWorkload(doc,first,last){
+ if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||last-first+1>9||
+    !Array.isArray(doc?.sections)||last>doc.sections.length||typeof doc.graphicInventoryAt!=='function')return null;
+ try{
+  const rows=[];
+  for(let p=first;p<=last;p++){
+   const census=doc.graphicInventoryAt(p);
+   if(doc.sections[p-1]?.p!==p||!census||typeof census.needsQuickScan!=='boolean'||
+      !Number.isSafeInteger(census.rasterCount)||census.rasterCount<0||census.rasterCount>500000||
+      !census.needsQuickScan&&census.rasterCount!==0)return null;
+   rows.push(census.rasterCount);
+  }
+  return rows;
+ }catch{return null;}
+}
+
+// Small light documents or constrained devices retain the original single
+// worker. The same maximum two lanes applies to short dense graphic jobs;
+// each lane still independently scans its assigned pages/regions unchanged.
+export function chooseImageLanes({pages,memory,cores,pointer,workload}){
+ if(!Number.isSafeInteger(pages)||pages<1||!Number.isFinite(memory)||memory<8||
+    !Number.isSafeInteger(cores)||cores<4||pointer!=='fine')return 1;
+ if(pages>=10)return 2;
+ if(pages<4||!Array.isArray(workload)||workload.length!==pages)return 1;
+ const values=Array.from({length:pages},(_,i)=>Object.getOwnPropertyDescriptor(workload,String(i)));
+ if(values.some(d=>!d||!Object.hasOwn(d,'value')||!Number.isSafeInteger(d.value)||d.value<0||d.value>500000))return 1;
+ const counts=values.map(d=>d.value);
+ return counts.filter(n=>n>0).length>=4&&counts.reduce((a,b)=>a+b,0)>=24?2:1;
+}
+
+// Count actually requested OCR modes, not planned crops or source coverage.
+// No OCR text, raster bytes, device identifiers or ownership proof retained.
+export function createImageRecognitionCounter(){
+ const counts={wholeImage:0,suspectCrop:0,imageCrop:0,other:0,completed:0};
+ return Object.freeze({
+  start(stage,mode){
+   const regular=mode===undefined||mode===11;
+   const key=stage==='whole-image'&&regular?'wholeImage':stage==='suspect-crop'&&mode===7?'suspectCrop':stage==='image-crop'&&regular?'imageCrop':'other';
+   if(counts[key]<Number.MAX_SAFE_INTEGER)counts[key]++;
+  },
+  complete(){if(counts.completed<Number.MAX_SAFE_INTEGER)counts.completed++;},
+  snapshot(){return {...counts};}
+ });
 }
 export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
  const width=lanes===2?8:4,maxBuffered=1_500_000;
@@ -152,7 +192,7 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
    if(stopped())abort();
   });
  }
- return {close,async scan(lane,first,last,consume,shouldStop,recognize,observe){
+ return {close,async scan(lane,first,last,consume,shouldStop,recognize,observe,confirmLabel,graphicReadingRevision){
   if(stopped()){await close();throw interrupted();}
   if(lane!==0&&lane!==1)throw new Error('不支援的 PDF 圖片讀取工作編號');
   let slot=slots.get(lane);
@@ -165,7 +205,7 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
    const isStopped=()=>stopped()||shouldStop();
    return await active(readRange(source,first,last,(p,data)=>{
     if(!isStopped())return consume(p,data);
-   },isStopped,recognize,signal,(...fields)=>{if(!isStopped())try{observe?.(...fields);}catch{/* Diagnostic only. */}}));
+   },isStopped,recognize,signal,(...fields)=>{if(!isStopped())try{observe?.(...fields);}catch{/* Diagnostic only. */}},confirmLabel,graphicReadingRevision));
   }catch(error){await close();throw error;}
   finally{slot.busy=false;}
  }};

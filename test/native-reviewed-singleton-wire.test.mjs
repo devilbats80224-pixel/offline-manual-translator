@@ -1,0 +1,219 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {reviewedSingletonWireRequest,reviewedSingletonWorkerReply} from '../src/native-reviewed-singleton-wire.mjs';
+import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt,nativePreviewWorkerStartFailed,reviewedSingletonWorkerDiagnosticStage} from '../src/pdf-native-worker-boundary.mjs';
+import {verifyReviewedSingletonHostCarrier,reviewedSingletonHostPreviewMatches,verifyReviewedSingletonComposedSave,reviewedSingletonComposedPixels} from '../src/native-reviewed-singleton-carrier.mjs';
+const H=b=>createHash('sha256').update(b).digest('hex'),pdf=s=>new TextEncoder().encode('%PDF-1.7\n'+s),version='a'.repeat(64),nonce='b'.repeat(32);
+function fixture(){
+ const source=pdf('source-only test'),clean=pdf('clean-only test'),visible=pdf('visible-only test'),bytes=pdf('final-only test'),sourceSha=H(source),scopes=[[2,2,30,12],[2,15,30,25]],rows=scopes.map((q,i)=>({ordinal:i+2,sourceSHA:H('s'+i),targetSHA:H('t'+i),styleSHA:H('style'+i),rawSHA:H('raw'+i),scopes:[q]}));
+ const scopedPage={pageNumber:1,view:[0,0,80,40],displayRotation:0,nativeSingleton:{edition:sourceSha,revision:1,cleanSHA:H(clean),rows}};
+ const input={source,sourceSha,scopedPage},binding={sourceSha,cleanSha:H(clean),visibleSHA:H(visible),finalSha:H(bytes),pageNumber:1,scopes,used:[true,true],proofs:[1,1.8,2.7,4,5].map(scale=>({mode:'outline',scale,removed:[8,8],added:[8,8],omitted:[20,20],written:[20,20],unused:0,exteriorChanged:0,protectedChanged:0})),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held-until-host-default',ordinals:[2,3],targetSHAs:rows.map(r=>r.targetSHA)};
+ return {input,reply:{kind:'singleton-scoped-reviewed',version,nonce,sourceSha,pageNumber:1,bytes,clean,visible,binding}};
+}
+test('joint original hash-only request and outline reply reject incomplete, foreign, or getter-backed data',()=>{
+ const x=fixture(),request=boundedScopedSaveWorkerRequest(x.input,version);assert.ok(request);assert.ok(reviewedSingletonWorkerReply(x.reply,request,nonce,version));
+ assert.deepEqual(reviewedSingletonWireRequest(x.input.sourceSha,x.input.scopedPage),x.input.scopedPage);
+ for(const change of [
+  r=>r.binding.targetSHAs[0]='f'.repeat(64),r=>r.binding.cleanSha='f'.repeat(64),r=>r.binding.used[0]=false,
+  r=>r.binding.proofs[0].removed[0]=7,r=>r.binding.proofs[2].scale=1.5,r=>r.binding.proofs[0].protectedChanged=1,
+  r=>r.binding.proofs[4].written[1]=19,r=>r.binding.physicalAcceptance='host-default-proved',
+  r=>r.nonce='c'.repeat(32),r=>r.clean=r.visible,r=>r.binding.extra=true,
+ ]){const y=fixture();change(y.reply);assert.equal(reviewedSingletonWorkerReply(y.reply,request,nonce,version),null);}
+ let calls=0;const bad=structuredClone(x.input.scopedPage);Object.defineProperty(bad.nativeSingleton.rows[0],'targetSHA',{get(){calls++;return 'f'.repeat(64);},enumerable:true});assert.equal(reviewedSingletonWireRequest(x.input.sourceSha,bad),null);assert.equal(calls,0);
+});
+test('private worker channel binds all three immutable PDF digests but receipt remains host-held',async()=>{
+ let channel,request;const x=fixture(),client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(r){request=r;}})});
+ const pending=client(x.input);await Promise.resolve();assert.equal(request.kind,'scoped-review');assert.ok(request.scopedPage.nativeSingleton);
+ channel.port1.onmessage({data:{...x.reply,nonce:request.nonce}});
+ const r=await pending;assert.ok(isNativeWorkerReceipt(r));assert.equal(r.nativeSingleton.physicalAcceptance,'held-until-host-default');assert.equal(r.nativeSingleton.paintAuthority,false);assert.equal(H(r.read()),x.reply.binding.finalSha);assert.equal(H(r.readSingletonLayers().clean),x.reply.binding.cleanSha);assert.equal(H(r.readSingletonLayers().visible),x.reply.binding.visibleSHA);
+ let calls=0;assert.equal(await verifyReviewedSingletonHostCarrier({input:{},source:x.input.source,receipt:r,open(){calls++;},createCanvas(){calls++;}}),null);assert.equal(calls,0);
+ const y=fixture(),again=client(y.input);await Promise.resolve();y.reply.clean[14]^=1;channel.port1.onmessage({data:{...y.reply,nonce:request.nonce}});assert.equal(await again,null);
+});
+
+test('mandatory hosted singleton fixture invokes actual packaged private worker and default host split, with strict joint/Poppler gates',async()=>{
+ const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8');
+ assert.match(source,/data-native-pdf-worker/);
+ assert.match(source,/localFullSopBundle\(html\.toString\('utf8'\),\{verifiedHostPreview:true\}\)/u);
+ assert.match(source,/dispatch=beginReviewedSingletonHostDispatch\(input,source,wire\.nativeSingleton\.revision\+1\)/u);
+ assert.match(source,/const native=embeddedNativePdfWorker\(version\)/u);
+ assert.match(source,/await native\(\{source,sourceSha,scopedPage:dispatch\.wire,directPreview:false/u);
+ assert.match(source,/await verifyReviewedSingletonHostCarrier\(\{dispatch,input,source,receipt,open,createCanvas/u);
+ assert.match(source,/stale=beginReviewedSingletonHostDispatch\(input,source,wire\.nativeSingleton\.revision\)/u);
+ assert.match(source,/if\(replay\|\|wrongCalls\)/u);
+ assert.match(runner,/assert\.equal\(counts\.jointPhysical,lanes\);assert\.equal\(counts\.jointPoppler,lanes\)/u);
+ assert.match(runner,/assert\.equal\(counts\.splitSingleVerified,lanes\);assert\.equal\(counts\.splitJointVerified,lanes\)/u);
+ assert.match(runner,/assert\.equal\(counts\.splitSinglePoppler,lanes\);assert\.equal\(counts\.splitJointPoppler,lanes\)/u);
+});
+
+
+test('normal output reproof protects all selected source/unused slots and halo, allows only attributable disjoint changes',async()=>{
+ const frame=()=>({w:20,h:20,pixels:new Uint8ClampedArray(20*20*4).fill(255),point:(x,y)=>[x,20-y]}),a=frame(),b=frame(),scope=[[4,4,10,10]],stamps=[[12,12,17,17]];
+ const ink=(f,x,y)=>{f.pixels[(y*f.w+x)*4]=f.pixels[(y*f.w+x)*4+1]=f.pixels[(y*f.w+x)*4+2]=0;};
+ ink(b,14,5);assert.equal(reviewedSingletonComposedPixels(a,b,scope,stamps),true);
+ for(const [x,y] of [[4,10],[3,10],[11,2]]){const bad=frame();ink(bad,14,5);ink(bad,x,y);assert.equal(reviewedSingletonComposedPixels(a,bad,scope,stamps),false);}
+ const halo=frame();ink(halo,10,10);assert.equal(reviewedSingletonComposedPixels(a,halo,scope,[[10,8,12,11]]),false);
+ const alpha=frame();alpha.pixels[3]=0;assert.equal(reviewedSingletonComposedPixels(a,alpha,scope,stamps),false);
+ assert.equal(reviewedSingletonComposedPixels(a,a,scope,[]),false);assert.equal(reviewedSingletonComposedPixels(a,b,scope,[]),false);
+ let calls=0;assert.equal(await reviewedSingletonHostPreviewMatches({},null,null),false);
+ assert.equal(await verifyReviewedSingletonComposedSave({host:{},output:new Uint8Array(),stampedScopes:[],current:()=>true,open(){calls++;},createCanvas(){calls++;}}),false);assert.equal(calls,0);
+});
+test('actual normal UI singleton route is mandatory and uses current read, branded reply, exact direct frame, all-five Save proof',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8'),ui=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8');
+ assert.match(app,/doc\.registerNativeSingletonReadings\?\.\(entry,sealed\)/u);
+ assert.match(layout,/beginReviewedSingletonHostDispatch\(input,source,intent.revision,intent.current\)/u);
+ assert.match(layout,/reviewedSingletonHostPreviewMatches\(displayPage.reviewedSingleton,before,after\)/u);
+ assert.match(layout,/verifyReviewedSingletonComposedSave\(\{host:singletonPage.reviewedSingleton,output,stampedScopes:singletonStamps/u);
+ assert.match(layout,/singletonTrace\.stage==='save-reopen-held'&&reviewedSingletonReopenDiagnosticStage\(singletonTrace\.reopenStage\)/u);
+ assert.match(ui,/reopenStage:saveStage\?\.stage==='save-reopen-held'\?reviewedSingletonReopenDiagnosticStage\(saveStage\.reopenStage\):null/u);
+ assert.match(runner,/reopenStage=reason==='save-reopen-held'\?reviewedSingletonReopenDiagnosticStage\(actual\.reopenStage\):null/u);
+ assert.match(ui,/setInputFiles\(\{name:'public-reviewed-singleton.pdf'/u);
+ assert.match(ui,/type:'sop:full-open:v1'/u);
+ assert.match(ui,/view.locator\('#save'\).click/u);assert.match(ui,/view.locator\('#pdf-compare-open'\).click/u);
+ assert.match(ui,/a.binding.finalSha!==b.binding.finalSha/u);
+ assert.match(runner,/assert\.equal\(counts.uiSingleVerified,lanes\);assert\.equal\(counts.uiJointVerified,lanes\)/u);
+ assert.match(runner,/assert\.equal\(counts.uiSinglePoppler,lanes\);assert\.equal\(counts.uiJointPoppler,lanes\)/u);
+});
+
+test('actual singleton private-client refusal stages distinguish busy, abort, startup, channel, transport and reply',async()=>{
+ const x=fixture(),trace=[],request=(extra={})=>({...x.input,onStage:s=>trace.push(s),...extra});
+ const aborted=new AbortController();aborted.abort();let starts=0;
+ let client=createNativePdfWorkerClient({version,start:()=>{starts++;return null;}});
+ assert.equal(await client(request({signal:aborted.signal})),null);assert.deepEqual(trace.splice(0),['worker-aborted']);assert.equal(starts,0);
+ assert.equal(await client(request()),null);assert.deepEqual(trace.splice(0),['worker-start-held']);assert.equal(starts,1);
+ assert.equal(await client(request({sourceSha:'f'.repeat(64)})),null);assert.deepEqual(trace.splice(0),['request-admission']);
+ client=createNativePdfWorkerClient({version,start:()=>nativePreviewWorkerStartFailed});assert.equal(await client(request()),nativePreviewWorkerStartFailed);assert.deepEqual(trace.splice(0),['worker-start-held']);
+ const abort=new AbortController();let channel,worker,sent;
+ client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>worker={postMessage(r){sent=r;},terminate(){}}});
+ const pending=client(request({signal:abort.signal}));await Promise.resolve();assert.ok(sent);
+ assert.equal(await client(request()),null);assert.deepEqual(trace.splice(0),['worker-busy']);abort.abort();assert.equal(await pending,null);assert.deepEqual(trace.splice(0),['worker-aborted']);
+ for(const [newChannel,start,expected] of [
+  [()=>({port1:null,port2:{close(){}}}),()=>({terminate(){}}),'worker-channel-held'],
+  [()=>({port1:{start(){},close(){}},port2:{close(){}}}),()=>({postMessage(){throw Error('private marker must not leak');},terminate(){}}),'worker-transport-held'],
+ ]){client=createNativePdfWorkerClient({version,newChannel,start});assert.equal(await client(request()),null);assert.deepEqual(trace.splice(0),[expected]);}
+ client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({postMessage(r){sent=r;},terminate(){}})});
+ for(const [stage,expected] of [['singleton-source-context','singleton-source-context'],['singleton-carrier-independent-outline-1-pixel-sensitivedata','worker-reply-admission']]){
+  const p=client(request());await Promise.resolve();channel.port1.onmessage({data:{kind:'scoped-no-op',version,nonce:sent.nonce,sourceSha:x.input.sourceSha,pageNumber:1,stage}});assert.equal(await p,null);assert.deepEqual(trace.splice(0),[expected]);
+ }
+ for(const wrong of [{nonce:'c'.repeat(32)},{pageNumber:2}]){const held=client(request());await Promise.resolve();channel.port1.onmessage({data:{kind:'scoped-no-op',version,nonce:sent.nonce,sourceSha:x.input.sourceSha,pageNumber:1,stage:'singleton-source-context',...wrong}});assert.equal(await held,null);assert.deepEqual(trace.splice(0),['worker-reply-admission']);}
+ const y=fixture(),p=client({...y.input,onStage:s=>trace.push(s)});await Promise.resolve();y.reply.clean[14]^=1;channel.port1.onmessage({data:{...y.reply,nonce:sent.nonce}});assert.equal(await p,null);assert.deepEqual(trace.splice(0),['worker-receipt-hash-held']);
+ const verified=fixture(),good=client({...verified.input,onStage:s=>trace.push(s)});await Promise.resolve();channel.port1.onmessage({data:{...verified.reply,nonce:sent.nonce}});assert.ok(isNativeWorkerReceipt(await good));assert.deepEqual(trace.splice(0),['worker-receipt-verified']);
+ const invalidStage=Object.freeze({toString(){throw Error('no coercion');}});assert.equal(reviewedSingletonWorkerDiagnosticStage(invalidStage),null);assert.equal(reviewedSingletonWorkerDiagnosticStage('worker-receipt-hash-held'), 'worker-receipt-hash-held');
+ const lost=client(request());await Promise.resolve();channel.port1.onmessageerror();assert.equal(await lost,null);assert.deepEqual(trace.splice(0),['worker-message-held']);
+ const timeout=createNativePdfWorkerClient({version,deadline:1,newChannel:()=>({port1:{start(){},close(){}},port2:{close(){}}}),start:()=>({postMessage(){},terminate(){}})});
+ assert.equal(await timeout(request()),null);assert.deepEqual(trace.splice(0),['worker-timeout']);
+});
+
+test('actual checked singleton Save extraction transports only closed worker refusal stage, distinguishes stale intent',async()=>{
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=layout.indexOf('  async function checkedReviewedSingletonSave('),end=layout.indexOf('\n  const result={sections,',start);assert.ok(start>=0&&end>start);
+ const extract=new Function('bindings','const {documentBuffer,nativeReplacementProducer,inventoryEdition,pdfjs,pipePDF,document,sections,beginReviewedSingletonHostDispatch,isNativeWorkerReceipt,reviewedSingletonWorkerDiagnosticStage,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent}=bindings;'+layout.slice(start,end)+';return checkedReviewedSingletonSave;');
+ let current=true;const intent={current:()=>current,revision:1,prepare:async()=>({input:{},page:1})};
+ for(const [reported,stale,expected] of [['worker-busy',false,'worker-busy'],['arbitrary-private-marker',false,'worker-result-held'],['worker-receipt-verified',true,'worker-intent-stale']]){
+  current=true;const trace={};const run=extract({documentBuffer:new Uint8Array(30).buffer,nativeReplacementProducer:async input=>{input.onStage?.(reported);if(stale){current=false;return {};}return null;},inventoryEdition:'a'.repeat(64),pdfjs:{OPS:{}},pipePDF:()=>({}),document:{},sections:[{p:1}],beginReviewedSingletonHostDispatch:()=>({wire:{pageNumber:1}}),isNativeWorkerReceipt:receipt=>stale&&receipt!==null,reviewedSingletonWorkerDiagnosticStage});
+  assert.equal(await run(intent,null,undefined,trace),null);assert.equal(trace.stage,'worker-held');assert.equal(trace.workerStage,expected);assert.equal(trace.workerPage,1);
+ } const pages=[{p:1,units:[{tr:null}]},{p:2,units:[{tr:null}]}],multi={current:()=>true,revision:2,prepare:async()=>({pages:[{page:1,input:{page:1}},{page:2,input:{page:2}}]})},trace={};
+ const run=extract({documentBuffer:new Uint8Array(30).buffer,nativeReplacementProducer:async input=>{input.onStage?.(input.scopedPage.pageNumber===1?'worker-receipt-verified':'worker-timeout');return input.scopedPage.pageNumber===1?{}:null;},inventoryEdition:'a'.repeat(64),pdfjs:{OPS:{}},pipePDF:()=>({}),document:{},sections:pages,beginReviewedSingletonHostDispatch:input=>({wire:{pageNumber:input.page}}),isNativeWorkerReceipt:receipt=>receipt!==null,reviewedSingletonWorkerDiagnosticStage,verifyReviewedSingletonHostCarrier:async()=>({rows:[{ordinal:0,scope:[0,0,1,1],translation:'測試',line:0}],binding:{used:[true]}}),reviewedSingletonHostCurrent:()=>true});
+ assert.equal(await run(multi,null,undefined,trace),null);assert.equal(trace.page,1);assert.equal(trace.workerPage,2);assert.equal(trace.workerStage,'worker-timeout');assert.equal(trace.stage,'worker-held');
+});
+
+// The actual UI projection exposes no unrecognised diagnostic strings and
+// keeps the prior stage/placed gate authoritative.
+test('actual singleton Preview dataset emits only the closed worker-stage vocabulary',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),ui=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8');
+ const a=app.indexOf('    const singletonDiagnostic=pdf.layout?.find('),b=app.indexOf('    const contextualProof=',a);assert.ok(a>=0&&b>a);
+ const run=new Function('pdf','p','stage','reviewedSingletonWorkerDiagnosticStage',app.slice(a,b));
+ const stage={dataset:{}};
+ for(const [input,expected] of [['worker-timeout','worker-timeout'],['singleton-carrier-independent-outline-1-pixel-private-marker',undefined]]){run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:0,workerStage:input,workerPage:1}]},1,stage,reviewedSingletonWorkerDiagnosticStage);const q=JSON.parse(stage.dataset.reviewedSingletonStage);assert.equal(q.stage,'worker-held');assert.equal(q.placed,0);assert.equal(q.workerStage,expected);assert.equal(q.workerPage,expected?1:undefined);}
+ run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:0,workerStage:'worker-busy',workerPage:2}]},1,stage,reviewedSingletonWorkerDiagnosticStage);assert.equal(JSON.parse(stage.dataset.reviewedSingletonStage).workerPage,undefined);
+ run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:5,workerStage:'worker-busy'}]},1,stage,reviewedSingletonWorkerDiagnosticStage);assert.equal(stage.dataset.reviewedSingletonStage,undefined);
+ assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(saveStage\?\.workerStage\)/u);assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(visual\?\.workerStage\)/u);assert.match(runner,/const workerStage=reviewedSingletonWorkerDiagnosticStage\(actual.workerStage\)/u);
+});
+
+test('opt-in exact private scoped phase observations survive timeout without becoming a worker reply',async()=>{
+ const {reviewedSingletonPhaseRecipeSHA,readReviewedSingletonPhaseTrace}=await import('../src/pdf-native-worker-boundary.mjs');
+ const {projectSingletonPhaseTrace}=await import('./native-reviewed-singleton-packaged-split.mjs');
+ let channel,sent,kills=0;const x=fixture(),client=createNativePdfWorkerClient({version,deadline:20,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({postMessage(r){sent=r;},terminate(){kills++;}})});
+ const stages=[];const input={...x.input,onStage:s=>stages.push(s)};
+ const old=client(input);await Promise.resolve();assert.equal(Object.hasOwn(sent,'reviewedSingletonPhaseTrace'),false);assert.equal(await old,null);assert.deepEqual(stages.splice(0),['worker-timeout']);assert.equal(globalThis.__takeReviewedSingletonPhaseTrace,undefined);
+ globalThis.__observeReviewedSingletonWorkerPhases=true;
+ try{
+  const pending=client(input);await Promise.resolve();assert.equal(sent.reviewedSingletonPhaseTrace,true);const actual=sent,deliver=channel.port1.onmessage;
+  const identity={nonce:actual.nonce,version,sourceSha:actual.sourceSha,pageNumber:actual.scopedPage.pageNumber,revision:actual.scopedPage.nativeSingleton.revision,recipeSHA:reviewedSingletonPhaseRecipeSHA(actual.scopedPage)};
+  const phase={kind:'singleton-phase-trace',...identity,stage:'singleton-source-wire',elapsedMs:3};assert.deepEqual(readReviewedSingletonPhaseTrace(phase,identity),{stage:phase.stage,workerElapsedMs:3});
+  for(const wrong of [{nonce:'f'.repeat(32)},{pageNumber:2},{revision:2},{sourceSha:'f'.repeat(64)},{recipeSHA:'f'.repeat(64)},{stage:'private raw marker'},{elapsedMs:-1},{extra:'private'}])deliver({data:{...phase,...wrong}});
+  deliver({data:phase});deliver({data:phase});deliver({data:{...phase,stage:'singleton-carrier-independent-outline-1-original-render',elapsedMs:4}});deliver({data:{...phase,stage:'singleton-source-native',elapsedMs:2}});
+  assert.equal(await pending,null);assert.deepEqual(stages.splice(0),['worker-timeout']);assert.equal(kills,2);
+  deliver({data:{...phase,stage:'singleton-source-context',elapsedMs:5}});
+  const records=globalThis.__takeReviewedSingletonPhaseTrace(),projected=projectSingletonPhaseTrace(records,x.input.scopedPage,1);
+  assert.deepEqual(projected.map(p=>[p.stage,p.workerElapsedMs]),[[phase.stage,3],['singleton-carrier-independent-outline-1-original-render',4]]);assert.doesNotMatch(JSON.stringify(projected),/nonce|sourceSha|recipeSHA|private/);assert.deepEqual(projectSingletonPhaseTrace(records,x.input.scopedPage,2),[]);
+  assert.deepEqual(projectSingletonPhaseTrace([...records,...records],x.input.scopedPage,1),[]);
+  const abort=new AbortController(),aborted=client({...input,signal:abort.signal});await Promise.resolve();const newDeliver=channel.port1.onmessage;abort.abort();assert.equal(await aborted,null);assert.deepEqual(stages.splice(0),['worker-aborted']);newDeliver({data:{...phase,nonce:sent.nonce}});assert.equal(globalThis.__takeReviewedSingletonPhaseTrace()[0].phases.length,0);
+  // A normal exact final reply remains independently admissible only through
+  // its existing byte/outline verification, even with a trace enabled.
+  const y=fixture(),good=client(y.input);await Promise.resolve();channel.port1.onmessage({data:{...y.reply,nonce:sent.nonce}});assert.ok(isNativeWorkerReceipt(await good));globalThis.__takeReviewedSingletonPhaseTrace();
+ }finally{delete globalThis.__observeReviewedSingletonWorkerPhases;}
+});
+
+test('actual scoped worker stage reporter is opt-in, finite, source-stamped and never emits raw or an acceptance receipt',async()=>{
+ const {readFile}=await import('node:fs/promises'),{reviewedSingletonPhaseRecipeSHA,readReviewedSingletonPhaseTrace}=await import('../src/pdf-native-worker-boundary.mjs');
+ const worker=await readFile(new URL('../src/pdf-native-worker.mjs',import.meta.url),'utf8'),buildRecipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
+ const a=worker.indexOf('    const trace=data.reviewedSingletonPhaseTrace===true?'),b=worker.indexOf("    report('singleton-source-wire');",a);assert.ok(a>0&&b>a);
+ const make=new Function('data','intent','performance','reviewedSingletonPhaseRecipeSHA','reviewedSingletonWorkerDiagnosticStage','channel','nonce','build','safe','let scopedStage;'+worker.slice(a,b)+'return {report,stage:()=>scopedStage};');
+ const x=fixture(),intent=x.input.scopedPage,identity={nonce,version,sourceSha:x.input.sourceSha,pageNumber:1,revision:1,recipeSHA:reviewedSingletonPhaseRecipeSHA(intent)};
+ for(const enabled of [false,true]){let now=0;const emitted=[],reporter=make({reviewedSingletonPhaseTrace:enabled},intent,{now:()=>now},reviewedSingletonPhaseRecipeSHA,reviewedSingletonWorkerDiagnosticStage,{postMessage:r=>emitted.push(r)},nonce,version,{sourceSha:x.input.sourceSha});
+  reporter.report('singleton-source-wire');reporter.report('singleton-source-wire');now=4;reporter.report('singleton-carrier-independent-outline-1-original-render');reporter.report('arbitrary-private');now=12001;reporter.report('singleton-source-context');
+  assert.equal(reporter.stage(),'singleton-source-context');assert.equal(emitted.length,enabled?2:0);
+  assert.deepEqual(emitted.map(r=>readReviewedSingletonPhaseTrace(r,identity)?.stage),enabled?['singleton-source-wire','singleton-carrier-independent-outline-1-original-render']:[]);assert.doesNotMatch(JSON.stringify(emitted),/arbitrary-private|paintAuthority|physicalAcceptance/);
+ }
+ const stamp=buildRecipe.slice(buildRecipe.indexOf('const nativeWorkerFiles='),buildRecipe.indexOf('const nativeWorkerVersion='));assert.match(stamp,/'worker-boundary','worker','normal-witness'/u);assert.match(stamp,/'src\/bounded-source-sha\.mjs'/u);assert.match(stamp,/\.map\(x=>'src\/pdf-native-'\+x\+'\.mjs'\)/u);
+});
+
+test('actual Save diagnosis projects only closed bounded stage and pointer/download flags',async()=>{
+ const {projectUiSaveBoundary}=await import('./native-reviewed-singleton-packaged-split.mjs');
+ assert.equal(projectUiSaveBoundary({stage:'preview-drain-held',failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-preview-drain-held-stale');
+ for(const stage of ['preview-drain-timeout-held','preview-drain-current-held'])assert.equal(projectUiSaveBoundary({stage,failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-'+stage+'-stale');
+ assert.equal(projectUiSaveBoundary({stage:'intent-handoff-source-held',pointerComplete:true}),'save-pointer-complete-intent-handoff-source-held');
+ assert.equal(projectUiSaveBoundary({stage:'download-issued',downloadObserved:true}),'save-download-received-download-issued');
+ assert.equal(projectUiSaveBoundary({stage:'raw sensitive text',failure:'raw failure',pointerComplete:'true',downloadObserved:'true'}),'save-pointer-held-no-intent');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:false,closedCause:'page-crash'}),'save-pointer-complete-dom-unavailable-page-crash');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:0,closedCause:'timeout'}),'save-pointer-complete-no-trusted-click-timeout');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:1}),'save-pointer-complete-trusted-click-no-intent');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:'replaced',trustedClicks:1,stage:'download-issued'}),'save-pointer-complete-control-replaced');
+ assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:2,stage:'download-issued'}),'save-pointer-complete-duplicate-trusted-click');
+
+});
+
+test('composed Save first refusal distinguishes actual nonselected page graph from input and pixel failure without new rendering',async()=>{
+ const {PDFDocument,PDFName}=await import('pdf-lib'),{readFile}=await import('node:fs/promises'),{proveNativeLogicalRoleCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs');
+ const {reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenGraphStage}=await import('../src/native-reviewed-singleton-carrier.mjs');
+ const N=PDFName.of,d=await PDFDocument.create({updateMetadata:false});for(let i=0;i<2;i++){const p=d.addPage([40,30]);p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));p.node.set(N('Resources'),d.context.obj({Font:{}}));}
+ const candidate=await d.save({useObjectStreams:false}),sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join(''),finalSha=await sha(candidate);
+ const load=()=>PDFDocument.load(candidate.slice(),{updateMetadata:false,throwOnInvalidObject:true});
+ const src=await readFile(new URL('../src/native-reviewed-singleton-carrier.mjs',import.meta.url),'utf8'),body=src.slice(src.indexOf('export async function verifyReviewedSingletonComposedSave('),src.indexOf('// A separately reusable final-output pixel predicate.')).replace('export async function','async function');
+ let opens=0;const stages=[],onRefusal=s=>stages.push(s),fake=Object.freeze({binding:{pageNumber:1,finalSha,scopes:[[4,4,10,10]]},read:()=>candidate.slice()});
+ // Extract only the actual already-branded boundary with a controlled host
+ // predicate. Every graph refusal below uses real PDF bytes and the actual
+ // preservation function; no physical host receipt/acceptance is minted.
+ const run=new Function('reviewedSingletonHostCurrent','hash','same','proveNativeLogicalRoleCarrierPreservation','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenGraphStage',body+'return verifyReviewedSingletonComposedSave;')(()=>true,sha,(a,b)=>JSON.stringify(a)===JSON.stringify(b),proveNativeLogicalRoleCarrierPreservation,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenGraphStage);
+ const args={host:fake,current:()=>true,open(){opens++;},createCanvas(){opens++;},stampedScopes:[],onRefusal};
+ const foreign=await load();foreign.getPage(1).setCropBox(1,1,20,20);
+ assert.equal(await run({...args,output:await foreign.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-nonselected-page']);assert.equal(opens,0);
+ const selected=await load();selected.getPage(0).node.set(N('Annots'),selected.context.obj([]));
+ assert.equal(await run({...args,output:await selected.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-selected-page']);assert.equal(opens,0);
+ const oldObject=await load(),oldRef=oldObject.getPage(0).node.get(N('Contents')).get(0);oldObject.context.assign(oldRef,oldObject.context.flateStream('q q Q Q'));
+ assert.equal(await run({...args,output:await oldObject.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-original-object']);assert.equal(opens,0);
+ const resource=await load(),rp=resource.getPage(0);rp.node.get(N('Contents')).push(resource.context.register(resource.context.flateStream('q Q')));rp.node.set(N('Resources'),resource.context.obj({}));
+ assert.equal(await run({...args,output:await resource.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-resource']);assert.equal(opens,0);
+ assert.equal(await run({...args,output:candidate,stampedScopes:[[9,9,11,11]]}),false);assert.deepEqual(stages.splice(0),['stamp-overlap']);assert.equal(opens,0);
+ assert.equal(await run({...args,output:candidate,stampedScopes:[[9,9,8,11]]}),false);assert.deepEqual(stages.splice(0),['stamp-geometry']);assert.equal(opens,0);
+ assert.equal(await verifyReviewedSingletonComposedSave({...args,host:{},output:candidate}),false);assert.deepEqual(stages.splice(0),['source-current']);assert.equal(opens,0);
+ const frame=()=>({w:20,h:20,pixels:new Uint8ClampedArray(20*20*4).fill(255),point:(x,y)=>[x,20-y]}),a=frame(),b=frame();b.pixels[(10*20+4)*4]=0;
+ assert.equal(reviewedSingletonComposedPixels(a,b,[[4,4,10,10]],[],onRefusal),false);assert.deepEqual(stages.splice(0),['pixel-protected']);
+ const exterior=frame();exterior.pixels[0]=0;assert.equal(reviewedSingletonComposedPixels(a,exterior,[[4,4,10,10]],[],onRefusal),false);assert.deepEqual(stages.splice(0),['pixel-exterior']);
+ const alpha=frame();alpha.pixels[3]=0;assert.equal(reviewedSingletonComposedPixels(a,alpha,[[4,4,10,10]],[],onRefusal),false);assert.deepEqual(stages.splice(0),['pixel-alpha']);
+ assert.equal(reviewedSingletonComposedPixels(a,frame(),[[4,4,10,10]],[],onRefusal),true);assert.deepEqual(stages,[]);
+ assert.equal(reviewedSingletonComposedPixels(a,b,[[4,4,10,10]],[],()=>{throw Error('observer');}),false);
+ for(const x of [null,'raw sensitive value',{},'graph-nonselected-page-1'])assert.equal(reviewedSingletonReopenDiagnosticStage(x),null);
+});

@@ -1,5 +1,5 @@
 import {allowParallelNativeOwnership,nativeOwnershipChildReady} from './pdf-native-ownership-parallel.mjs';
-import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
+import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed,reportReviewedSingletonWorkerStage} from './pdf-native-worker-boundary.mjs';
 
 // Scope only the opportunistic byte-free preparation, not the existing
 // authenticated review path. Recheck selection at the delayed invocation.
@@ -18,19 +18,24 @@ export function createNativeWorkerSelectionTracker(changed){
  };
 }
 
-// One opportunity while the first eligible body page is actually in flight.
+// Exactly two opportunities on the same first eligible body page.
+// The existing private worker slot enforces its independent absolute cap.
 export function scheduleNativeWorkerBodyWarm({renew,isActive,signal,schedule=setTimeout,cancel=clearTimeout}={}){
  if(typeof renew!=='function'||typeof isActive!=='function'||signal?.aborted||!isActive())return ()=>{};
- let stopped=false,timer;
+ let stopped=false,timer,attempts=0;
  const stop=()=>{
   if(stopped)return;
   stopped=true;cancel(timer);signal?.removeEventListener('abort',stop);
  };
- timer=schedule(()=>{
+ const tick=()=>{
   if(stopped)return;
-  stop();
-  if(!signal?.aborted&&isActive())renew();
- },8000);
+  if(signal?.aborted||!isActive()){stop();return;}
+  attempts++;
+  let retained=false;try{retained=renew()===true;}catch{stop();return;}
+  if(retained&&attempts<2&&!signal?.aborted&&isActive())timer=schedule(tick,8000);
+  else stop();
+ };
+ timer=schedule(tick,8000);
  signal?.addEventListener('abort',stop,{once:true});
  return stop;
 }
@@ -111,7 +116,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
   }
  });
  const review=input=>{
-  if(!eligible(input)){worker.discardPrepared();return null;}
+  if(!eligible(input)){worker.discardPrepared();reportReviewedSingletonWorkerStage(input,'worker-unavailable');return null;}
   const opaque=!input.scopedPage&&opaqueMobileReview===true&&ios();
   return worker({...input,renderMode:opaque?'opaque':'standard',fractionalPreview:opaque&&input.fractionalPreview===true});
  };

@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PDFDocument,PDFName,StandardFonts} from 'pdf-lib';
+import {readPreservedRasterResourceClosure,samePreservedRasterResourceClosure} from '../src/pdf-preserved-raster-resource-closure.mjs';
+const N=PDFName.of;
+test('independently invented image+mask resource graph seals without a page or publisher allowlist',async()=>{
+ const doc=await PDFDocument.create(),page=doc.addPage([120,100]),ctx=doc.context,f=await doc.embedFont(StandardFonts.Helvetica);
+ const mask=ctx.flateStream(Uint8Array.of(255,128,0,255),{Type:'XObject',Subtype:'Image',ColorSpace:'DeviceGray',BitsPerComponent:8,Width:2,Height:2,Interpolate:false,Matte:[0,0,0]});
+ const maskRef=ctx.register(mask);
+ const image=ctx.flateStream(new Uint8Array(12).fill(234),{Type:'XObject',Subtype:'Image',ColorSpace:'DeviceRGB',BitsPerComponent:8,Width:2,Height:2,Interpolate:true,SMask:maskRef});
+ const imageRef=ctx.register(image),stateRef=ctx.register(ctx.obj({Type:'ExtGState',BM:'Normal',ca:1,CA:1}));
+ page.node.Resources().set(N('ProcSet'),ctx.obj(['PDF','Text','ImageC']));
+ page.node.setFontDictionary(N('ArbitraryFont'),f.ref);page.node.setXObject(N('ArbitraryRaster'),imageRef);page.node.setExtGState(N('ArbitraryState'),stateRef);
+ const sealed=await doc.save({useObjectStreams:false}),original=await PDFDocument.load(sealed,{updateMetadata:false});
+ const proof=await readPreservedRasterResourceClosure(original,1);assert.ok(proof);
+ assert.equal(proof.sourceOnly,true);assert.equal(proof.paintAuthority,false);assert.equal(proof.masks,1);
+ assert.equal(await samePreservedRasterResourceClosure(await PDFDocument.load(await original.save({useObjectStreams:false}),{updateMetadata:false}),1,proof.digest),true);
+ const img=original.context.lookup(imageRef);img.dict.set(N('SMask'),imageRef);
+ assert.equal(await readPreservedRasterResourceClosure(original,1),null);
+ img.dict.set(N('SMask'),maskRef);
+ original.context.lookup(stateRef).set(N('CA'),ctx.obj(.5));assert.equal(await readPreservedRasterResourceClosure(original,1),null);
+});

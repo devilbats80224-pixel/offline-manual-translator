@@ -132,3 +132,102 @@ test('phase observation is sourced from the active scan and cannot reject an OCR
  assert.deepEqual(phases,[['whole-image',3,0,0,1500]]);
  assert.deepEqual(rows,[{labels:['kept']}]);
 });
+
+test('short image-heavy documents qualify for the already bounded two-lane plan without changing total ordered OCR work',async()=>{
+ const {chooseImageLanes,scanImageGroups,sourceImageWorkload}=await import('../src/image-prefetch.mjs');
+ const {readFileSync}=await import('node:fs');
+ const pins=JSON.parse(readFileSync(new URL('./novellus-whole-source-pins.json',import.meta.url)));
+ const counts=pins.pages.map(p=>p.rasterRegionSHAs.length);
+ assert.equal(counts.length,9);assert.equal(counts.reduce((a,b)=>a+b,0),33);
+ const doc={sections:counts.map((_,i)=>({p:i+1})),graphicInventoryAt:p=>({rasterCount:counts[p-1],needsQuickScan:true})};
+ const caps={pages:9,memory:8,cores:4,pointer:'fine'},workload=sourceImageWorkload(doc,1,9);
+ assert.deepEqual(workload,counts);assert.equal(chooseImageLanes({...caps,workload}),2);
+ for(const bad of [{memory:undefined},{memory:4},{cores:3},{pointer:'coarse'},{workload:null},{workload:new Array(9)},{workload:counts.slice(1)},{workload:[...counts.slice(0,8),NaN]},{workload:[...counts.slice(0,8),-1]}])assert.equal(chooseImageLanes({...caps,workload,...bad}),1);
+ assert.equal(chooseImageLanes({...caps,workload:Array(9).fill(1)}),1);
+ assert.equal(chooseImageLanes({...caps,workload:[33,0,0,0,0,0,0,0,0]}),1);
+ assert.equal(sourceImageWorkload({...doc,graphicInventoryAt:p=>p===4?undefined:doc.graphicInventoryAt(p)},1,9),null);
+ const scan=async lanes=>{
+  const calls=[],emitted=[];
+  await scanImageGroups(async(first,last,send,stopped,lane)=>{
+   for(let p=first;p<=last&&!stopped();p++){
+    const rows=Array.from({length:counts[p-1]+1},(_,i)=>[p,i]);calls.push(...rows);
+    await Promise.resolve();send(p,{rows,sourceCoverage:'unknown'});
+   }
+  },{first:1,last:9,lanes,shouldStop:()=>false,emit:(p,r)=>emitted.push([p,r])});
+  return {calls:calls.sort((a,b)=>a[0]-b[0]||a[1]-b[1]),emitted};
+ };
+ const serial=await scan(1);assert.equal(serial.calls.length,42);assert.deepEqual(await scan(2),serial);
+});
+
+test('actual scan caller counts every OCR invocation by mode without replacing crop outputs or admitting held work',async()=>{
+ const {createImageRecognitionCounter}=await import('../src/image-prefetch.mjs');
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
+ const compile=new Function('current','$','activeGlossary','catalogStamp','coverageRevision',app.slice(start,end)+';return scanImageRange;');
+ const job={doc:{},ocrWork:createImageRecognitionCounter()},progress={dataset:{}},calls=[],results=[];
+ const readingRevision=['current-source','terms'];
+ const scan=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>readingRevision);
+ const signal=new AbortController();
+ const ocr={signal:signal.signal,async recognize(lane,frame,mode){calls.push([lane,frame,mode]);return [{frame}];},illustrations:{async scan(lane,lo,hi,deliver,stopped,recognize,observe,_confirm,revision){
+  assert.equal(revision,readingRevision);
+  const rows=[];
+  for(const [stage,frame,mode] of [['whole-image','full',undefined],['suspect-crop','retry',7],['image-crop','image',11],['unknown','opaque',11]]){
+   observe(stage,lo);rows.push(...await recognize(frame,mode));
+  }
+  // A planned but not executed crop must not appear in the counters.
+  observe('image-crop',lo);deliver(lo,{labels:rows,sourceCoverage:'unknown'});
+ }}};
+ await scan(job,1,1,(_p,r)=>results.push(r),()=>false,ocr,0,true);
+ assert.deepEqual(calls,[[0,'full',undefined],[0,'retry',7],[0,'image',11],[0,'opaque',11]]);
+ assert.deepEqual(results,[{labels:[{frame:'full'},{frame:'retry'},{frame:'image'},{frame:'opaque'}],sourceCoverage:'unknown'}]);
+ assert.deepEqual(JSON.parse(progress.dataset.ocrWork),{wholeImage:1,suspectCrop:1,imageCrop:1,other:1,completed:4});
+ // Actual cancelled recognition remains an attempt, without a completed
+ // observation or a committed result. It cannot become coverage.
+ ocr.illustrations.scan=async(_lane,lo,_hi,deliver,_stopped,recognize,observe)=>{
+  observe('whole-image',lo);await recognize('cancelled');deliver(lo,{labels:['never']});
+ };
+ ocr.recognize=async()=>{signal.abort();throw new DOMException('cancelled','AbortError');};
+ await assert.rejects(scan(job,2,2,(_p,r)=>results.push(r),()=>false,ocr,0,true),{name:'AbortError'});
+ assert.deepEqual(JSON.parse(progress.dataset.ocrWork),{wholeImage:2,suspectCrop:1,imageCrop:1,other:1,completed:4});
+ assert.equal(results.length,1);
+});
+
+test('actual app confirmation policy is deterministic, current and source-only; callback reaches the bounded document session',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
+ const compile=new Function('current','$','activeGlossary','catalogStamp','termsFor','bulkSourceFence','readApprovedDomainRelation','approvedBrandTerm','approvedEtchEquipmentTerm','readSupplyLabel','safeLabels','exactVerifiedEquipmentLabel','guardDomainSenseDraft','renderText','reviewedNativeOcrPage','isPublicTechnicalImagePage','bulkClaimAt','graphicSourceUnknownAt','ocrConfirmationRevision','nativeSelectionEpoch','memoryEpoch','scopedLexicalRevision','stickyHeldConfirmationCurrent','coverageRevision',app.slice(start,end)+';return {scanImageRange,bump:()=>{ocrConfirmationRevision++;}};');
+ const job={doc:{sections:[{units:[]}]}},progress={dataset:{}},terms=new Map([['focus','對焦']]);
+ let current=true,override=false,mode='valid';
+ const fence=()=>({current:()=>current,overridden:()=>override}),none=()=>null;
+ const {stickyHeldConfirmationCurrent}=await import('../src/ocr-coverage.mjs');
+ const readingRevision=['source-identity','terms'];
+ const {scanImageRange:scan,bump}=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>terms,fence,none,none,none,none,none,none,(_s,d)=>d,
+  async(source,_terms,call)=>{
+   if(mode==='provider')try{call('draft');}catch{}
+   return {text:mode==='wrong'?'其他（FOCUS）':'對焦（FOCUS）',review:mode==='review',untranslated:false};
+  },()=>false,()=>false,()=>[],()=>0,1,1,1,1,stickyHeldConfirmationCurrent,()=>readingRevision);
+ const owner=createDocumentIllustrationSession(()=>({promise:Promise.resolve({}),destroy(){}}),
+  async(_source,lo,_hi,deliver,_stop,_recognize,_signal,_observe,confirm,revision)=>{
+   assert.equal(revision,readingRevision);
+   assert.equal(typeof confirm,'function');
+   const verified=await confirm(lo,'FOCUS');assert.ok(verified?.current());
+   current=false;assert.equal(verified.current(),false);assert.equal(await confirm(lo,'FOCUS'),null);current=true;assert.equal(verified.current(),false);
+   override=true;assert.equal(await confirm(lo,'FOCUS'),null);override=false;
+   for(const m of ['provider','wrong','review']){mode=m;assert.equal(await confirm(lo,'FOCUS'),null);}
+   mode='valid';assert.equal(await confirm(lo,'UNKNOWN'),null);
+   const transient=await confirm(lo,'FOCUS');assert.ok(transient.current());bump();bump();assert.equal(transient.current(),false);
+   deliver(lo,{labels:[]});
+  });
+ try{await scan(job,1,1,()=>{},()=>false,{signal:new AbortController().signal,illustrations:owner},0,true);}
+ finally{await owner.close();}
+});
+
+test('normal buffer cap preserves already buffered source custody; actual cancellation retires it',async()=>{
+ let ended;const done=new Promise(resolve=>ended=resolve);
+ const p=prefetchImagePages(async emit=>{try{emit(1,{labels:['one']});emit(2,{labels:['x'.repeat(200)]});}finally{ended();}},{maxBytes:100});
+ await done;assert.equal(p.current(),true);assert.deepEqual(await p.take(1),{labels:['one']});assert.equal(await p.take(2),null);
+ p.cancel();assert.equal(p.current(),false);await p.close();
+});

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
+import {fetchPublisherSourcePdf,readPinnedPublisherCache,readExactTrustedLocalSource,publicAcquisitionFailure} from './publisher-source.mjs';
 
 const path='2026/01/test-source.pdf', bytes=Buffer.from('%PDF-public-synthetic');
 const sha=createHash('sha256').update(bytes).digest('hex');
@@ -16,7 +16,7 @@ function setup(events){
   attempts.push([address,options?.redirect,options?.method,options?.signal instanceof AbortSignal]);
   const e=events.shift(); if(e instanceof Error)throw e; return e;
  };
- return {attempts,pauses,run:(inputSha=sha)=>publisherSourcePdf(path,inputSha,{
+ return {attempts,pauses,run:(inputSha=sha)=>fetchPublisherSourcePdf(path,inputSha,{
   fetcher,pause:ms=>pauses.push(ms),now:()=>0,
  })};
 }
@@ -74,4 +74,51 @@ test('status 202 or a publisher challenge never reaches PDF parsing or retries, 
   assert.equal(x.attempts.length,1);
   assert.deepEqual(x.pauses,[]);
  }
+});
+
+import {mkdtemp,mkdir,writeFile,rm,symlink} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+test('already approved fixed source resolves exact SHA locally; known missing, wrong pin or foreign origin never fetch',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'publisher-source-cache-'));
+ try{
+  await mkdir(join(root,'fixtures'));await mkdir(join(root,'supplemental'));
+  const manifest=Buffer.from(JSON.stringify({rows:[{id:'known',sha256:sha,bytes:bytes.length,sourceUrl:url}]}));
+  await writeFile(join(root,'manifest.json'),manifest);await writeFile(join(root,'fixtures','known.pdf'),bytes);
+  const options={fixedRoot:root,manifestSHA:createHash('sha256').update(manifest).digest('hex'),supplementalRoot:join(root,'supplemental')};
+  const rejected=reason=>e=>publicAcquisitionFailure(e)?.sourceFailure===reason;
+  assert.deepEqual(await readPinnedPublisherCache(path,sha,options),bytes);
+  const unknownPath='2026/01/other-source.pdf',unknown=Buffer.from('%PDF-existing-novel'),unknownSHA=createHash('sha256').update(unknown).digest('hex');
+  await writeFile(join(root,'supplemental',unknownSHA+'.pdf'),unknown);
+  assert.deepEqual(await readPinnedPublisherCache(unknownPath,unknownSHA,options),unknown);
+  await assert.rejects(readPinnedPublisherCache(unknownPath,unknownSHA,{...options,supplementalRoot:undefined}),rejected('cache-source-unbound'));
+  await assert.rejects(readPinnedPublisherCache(path,unknownSHA,options),rejected('cache-source-digest'));
+  await assert.rejects(readPinnedPublisherCache(unknownPath,sha,options),rejected('cache-source-origin'));
+  await assert.rejects(readPinnedPublisherCache(path,sha,{...options,manifestSHA:'0'.repeat(64)}),rejected('cache-manifest-digest'));
+  await writeFile(join(root,'fixtures','known.pdf'),Buffer.from('%PDF-drift'));
+  await assert.rejects(readPinnedPublisherCache(path,sha,options),rejected('cache-source-digest'));
+  await rm(join(root,'fixtures','known.pdf'));await writeFile(join(root,'supplemental',sha+'.pdf'),bytes);
+  await assert.rejects(readPinnedPublisherCache(path,sha,options),rejected('cache-source-missing'));
+  await symlink(join(root,'supplemental',sha+'.pdf'),join(root,'fixtures','known.pdf'));
+  await assert.rejects(readPinnedPublisherCache(path,sha,options),rejected('cache-source-invalid'));
+ }finally{await rm(root,{recursive:true,force:true});}
+});
+
+import {chmod,realpath,link} from 'node:fs/promises';
+test('explicit trusted local source requires exact identity and private owned bytes, never falls back',async()=>{
+ const root=await mkdtemp(join(process.cwd(),'test-trusted-local-'));
+ const originalFetch=globalThis.fetch;let calls=0;globalThis.fetch=()=>{calls++;throw Error('network held')};
+ try{
+  const privateDir=join(await realpath(root),'private-drive-novellus');await mkdir(privateDir,{mode:0o700});
+  const exact=join(privateDir,'exact-source.pdf');await writeFile(exact,bytes,{mode:0o600});
+  assert.deepEqual(await readExactTrustedLocalSource(exact,sha,bytes.length),bytes);
+  await assert.rejects(readExactTrustedLocalSource(exact,'0'.repeat(64),bytes.length));
+  await assert.rejects(readExactTrustedLocalSource(exact,sha,bytes.length-1));
+  await chmod(exact,0o644);await assert.rejects(readExactTrustedLocalSource(exact,sha,bytes.length));await chmod(exact,0o600);
+  const alias=join(privateDir,'foreign.pdf');await link(exact,alias);
+  await assert.rejects(readExactTrustedLocalSource(exact,sha,bytes.length));await rm(alias);
+  await rm(exact);await writeFile(alias,bytes,{mode:0o600});await symlink(alias,exact);
+  await assert.rejects(readExactTrustedLocalSource(exact,sha,bytes.length));
+  assert.equal(calls,0);
+ }finally{globalThis.fetch=originalFetch;await rm(root,{recursive:true,force:true});}
 });

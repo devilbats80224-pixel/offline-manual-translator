@@ -18,6 +18,22 @@ export function allNativeWordsEqual(words,word){
  for(;i<end;i++)if(words[i]!==word)return false;
  return true;
 }
+// Exact whole-range comparison. Each block covers eight actual RGBA
+// words; opacity uses the common channel mask and retained ink is counted
+// from those same independently rendered words, never an approximate hash.
+export function compareNativeWordRange(a,b,start,end,alphaMask,countInk){
+ if(!(a instanceof Uint32Array)||!(b instanceof Uint32Array)||a.length!==b.length||
+    !size(start,0,a.length)||!size(end,start,a.length)||!size(alphaMask,0,0xffffffff)||typeof countInk!=='boolean')return null;
+ let ink=0,i=start;
+ for(;i+8<=end;i+=8){
+  const a0=a[i],a1=a[i+1],a2=a[i+2],a3=a[i+3],a4=a[i+4],a5=a[i+5],a6=a[i+6],a7=a[i+7];
+  if(((a0^b[i])|(a1^b[i+1])|(a2^b[i+2])|(a3^b[i+3])|(a4^b[i+4])|(a5^b[i+5])|(a6^b[i+6])|(a7^b[i+7]))!==0||
+     ((a0&a1&a2&a3&a4&a5&a6&a7&alphaMask)>>>0)!==alphaMask)return null;
+  if(countInk)ink+=(a0!==0xffffffff)+(a1!==0xffffffff)+(a2!==0xffffffff)+(a3!==0xffffffff)+(a4!==0xffffffff)+(a5!==0xffffffff)+(a6!==0xffffffff)+(a7!==0xffffffff);
+ }
+ for(;i<end;i++){const word=a[i];if(word!==b[i]||((word&alphaMask)>>>0)!==alphaMask)return null;if(countInk&&word!==0xffffffff)ink++;}
+ return ink;
+}
 export function createNativeStripeBudget(limit=maxArchiveBytes){
  if(!size(limit,1,maxArchiveBytes))return null;
  let bytes=0,peak=0;
@@ -76,6 +92,18 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   }catch{return null;}
   finally{if(consume){rows.delete(index);stripe.release();}}
  }
+ // The caller owns a private, budget-accounted fixed scratch buffer.
+ // Never return archive storage, and never retain the caller's output.
+ function readInto(index,out){
+  const stripe=closed?null:rows.get(index);
+  if(!stripe||!(out instanceof Uint8Array)||out.byteLength!==stripe.length||out.byteOffset%4)return false;
+  try{
+   if(stripe.uniform!==undefined){new Uint32Array(out.buffer,out.byteOffset,out.byteLength/4).fill(stripe.uniform);return true;}
+   if(!stripe.compressed){out.set(stripe.bytes);return true;}
+   const result=unzlibSync(stripe.bytes,{out});
+   return result.byteLength===stripe.length&&result.buffer===out.buffer&&result.byteOffset===out.byteOffset;
+  }catch{return false;}
+ }
  function close(){closed=true;for(const s of rows.values())s.release();rows.clear();}
  async function addPlatform(index,rgba,signal){
   if(closed||rows.has(index)||signal?.aborted)return false;
@@ -92,7 +120,7 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   const stripe=closed?null:rows.get(index);
   return stripe?.uniform;
  }
- return Object.freeze({total,geometry,add,addPlatform,read,uniformWord,close});
+ return Object.freeze({total,geometry,add,addPlatform,read,readInto,uniformWord,close});
 }
 
 // The stream consumes app-produced RGBA only. No source PDF or external

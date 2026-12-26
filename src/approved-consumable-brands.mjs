@@ -1,3 +1,4 @@
+import {repeatedPrintedConsumablePackConflict} from './measured-consumable-pack.mjs';
 // Reviewed consumable aliases, not a list of forbidden Chinese words.
 // Preserve the brand's identity and the printed trademark mark.
 const approved = [
@@ -24,6 +25,7 @@ export function withApprovedBrandTerms(source, terms) {
 }
 
 export function acceptsApprovedBrandText(source,candidate) {
+ if(repeatedPrintedConsumablePackConflict(source,candidate)||miraWipeMaterialRoleConflict(source,candidate))return false;
  const list=verifiedConsumableMaterialList(source);
  if(list)return candidate===list.full;
  const expected=scan(source);
@@ -92,7 +94,82 @@ const figureIds=String.raw`\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,|[-–])\s*\d+
 const follow=new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$','iu');
 const caption=new RegExp('^Fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*:\\s*(.+)$','iu');
 const formatFigures=ids=>ids.replace(/\s*(?:,\s*(?:&|and)|&|and|,)\s*/giu,'、').replace(/\s*[-–]\s*/gu,'～');
-// Only known complete source-role grammars participate in this predicate.
+// Bind an explicit printed material noun to its own trademark occurrence.
+const wipeToken=/(?<![A-Za-z0-9-])MiraWIPES?[®™]?(?![A-Za-z0-9®™-])/giu;
+const withoutURLs=s=>s.replace(/(?:https?:\/\/|www\.)\S+/giu,m=>' '.repeat(m.length));
+const wipeOccurrences=s=>[...withoutURLs(s).matchAll(wipeToken)];
+const attachedCloth=/^\s+(?:cloths?|wipers?)(?![A-Za-z0-9-])/iu;
+const attachedSponge=/^\s+sponge(?:s)?(?![A-Za-z0-9-])/iu;
+const linearBefore=/\bLinear\s+$/iu;
+const anyMaterialBefore='(?:'+[...clothRoles,'條形清潔海綿','清潔海綿','海綿','擦拭布','抹布'].join('|')+')';
+function materialAt(s,m){
+ const before=s.slice(0,m.index),after=s.slice(m.index+m[0].length);
+ const hit=after.match(new RegExp('^\\s*('+anyMaterialBefore+')','u'));
+ const right=hit?.[1];
+ if(hit&&new RegExp('^\\s*'+anyMaterialBefore,'u').test(after.slice(hit[0].length)))return null;
+ const leftHit=before.match(new RegExp('('+anyMaterialBefore+')\\s*[（(]\\s*(?:Linear\\s+)?$','u'));
+ const left=leftHit?.[1];
+ if(leftHit&&/(?:非|不是|並非|不屬於)\s*$/u.test(before.slice(0,leftHit.index)))return null;
+ const closing=/^\s*[）)]/u.test(after);
+ if(left&&!closing||left&&right)return null;
+ const role=right??(closing?left:undefined);
+ // A directly attached negative applicability predicate is not an approved
+ // material reading by itself. Hold this unresolved relation rather than
+ // claiming the brand/cloth words prove a positive use instruction. A
+ // separate later clause (after punctuation) is deliberately not inspected.
+ const tail=right?after.slice(hit[0].length):closing?after.replace(/^\s*[）)]/u,''):after;
+ if(/^(?:\s*[）)])?\s*(?:不適用|不宜使用|不應使用|不得使用|禁止使用|不可使用|不能使用|停止使用)/u.test(tail))return null;
+ return {role,linear:linearBefore.test(before)};
+}
+// For a complete simple action sentence, prove the whole action and material
+// relation rather than search for a role word in an arbitrary Chinese clause.
+// This finite grammar does not claim to validate every other sentence meaning.
+function simpleMiraWipeAction(source,target){
+ const m=source.match(/^(?:(do not|never)\s+)?(use|remove)\s+(?:(?:an?|the)\s+)?(Linear\s+)?(MiraWIPES?[®™]?)\s+(cloths?|wipers?|sponges?)[.!]?$/iu);
+ if(!m)return null;
+ const [,neg,verb,line,brand,noun]=m;
+ const sponge=/^sponges?$/iu.test(noun);
+ if(Boolean(line)!==sponge)return false;
+ const name=(line??'')+brand;
+ const roles=sponge?['條形清潔海綿']:clothRoles;
+ const labels=roles.flatMap(r=>[name+' '+r,r+'（'+name+'）']);
+ const verbs=verb.toLowerCase()==='use'?['使用','用','採用','取用']:['移除','取下','拆下'];
+ const polarity=neg?['請勿','勿','不得','不要','不可','禁止','切勿','絕不可']:['','請'];
+ return polarity.some(p=>verbs.some(v=>labels.some(l=>[p+v+l,p+v+' '+l].some(x=>[x,x+'。',x+'！'].includes(target)))));
+}
+function attachedMiraWipeConflict(source,target){
+ const direct=simpleMiraWipeAction(source,target);if(direct!==null)return !direct;
+ const src=wipeOccurrences(source),dst=wipeOccurrences(target);
+ // Unknown joined model suffixes with an explicit material noun are held,
+ // not guessed to be a reviewed consumable.
+ if(/(?<![A-Za-z0-9-])MiraWIPES?[®™]?[\p{Pd}_/][A-Za-z0-9_/-]+\s+(?:cloths?|wipers?|sponges?)\b/iu.test(withoutURLs(source)))return true;
+ const roles=src.map(m=>{
+  const before=source.slice(0,m.index),after=source.slice(m.index+m[0].length);
+  if(attachedCloth.test(after))return linearBefore.test(before)?'ambiguous':'cloth';
+  if(attachedSponge.test(after))return linearBefore.test(before)?'linear':/^(?:Fig(?:ure)?\.? \d+[a-z]?:\s*)?Linear MiraWIPE® sponge place on the inlet of the RPS, using air gun to blow the MiraWIPE® sponge to another end\.$/u.test(source)?'sponge':'ambiguous';
+  return null;
+ });
+ if(!roles.some(Boolean))return false;
+ if(roles.includes('ambiguous')||src.length!==dst.length||src.some((m,i)=>m[0]!==dst[i][0]))return true;
+ return roles.some((role,i)=>{
+  if(!role)return false;
+  const value=materialAt(target,dst[i]);if(!value)return true;
+  const srcPrefix=source.slice(0,src[i].index),dstPrefix=target.slice(0,dst[i].index);
+  // Unrecognized direct prohibition of a material operation cannot be
+  // certified by an unrelated negative word elsewhere in the target.
+  if(/\b(?:do not|never)\s+[a-z]+\s+(?:(?:an?|the)\s+)?(?:Linear\s+)?$/iu.test(srcPrefix))return true;
+  const enUse=srcPrefix.match(/(?:(do not|never)\s+)?\buse\s+(?:(?:an?|the)\s+)?(?:Linear\s+)?$/iu);
+  if(enUse){
+   const roleBefore=new RegExp(anyMaterialBefore+'\\s*[（(]\\s*(?:Linear\\s+)?$','u');
+   const lead=dstPrefix.replace(roleBefore,'').replace(/Linear\s+$/iu,'');
+   const zhNegative=/(?:請勿|勿|不得|不要|不可|禁止|切勿|絕不可)\s*(?:使用|用|採用|取用)\s*$/u.test(lead);
+   if(Boolean(enUse[1])!==zhNegative)return true;
+  }
+  return role==='cloth'?value.linear||!clothRoles.includes(value.role):
+   role==='linear'?!value.linear||value.role!=='條形清潔海綿':value.linear||!['清潔海綿','條形清潔海綿'].includes(value.role);
+ });
+}
+// Only complete reviewed or explicit attached source-role grammars participate in this predicate.
 // Nested count labels, trademark/legal/URL rows, standalone model IDs and
 // ordinary unrelated sponge text must not inherit a cloth role.
 export function miraWipeMaterialRoleConflict(source,candidate){
@@ -106,7 +183,7 @@ export function miraWipeMaterialRoleConflict(source,candidate){
  }
  const entry=raw.match(caption),body=entry?entry[2]:raw;
  const mixed=body.match(/^(MiraWIPE[®™]?) w\/string cleaning\. Same technique using (Linear) (MiraWIPE[®™]?) sponge\.?$/iu);
- if(!mixed)return false;
+ if(!mixed)return attachedMiraWipeConflict(raw,candidate);
  const prefix=entry?'圖 '+formatFigures(entry[1])+'：':'';
  return !clothReadings(mixed[1]).some(first=>candidate===prefix+'使用帶繩的 '+first+'清潔，技術與使用 '+mixed[2]+' '+mixed[3]+' 條形清潔海綿相同。');
 }

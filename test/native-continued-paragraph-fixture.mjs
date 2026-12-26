@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {readFile,realpath} from 'node:fs/promises';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from '../src/native-item-ownership.mjs';
+import {nativeParagraphMemberEstablished,parseGlossary,splitLong,renderText} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {maintenanceContext} from '../src/translation-quality.mjs';
+import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts} from '../src/source-semantic-group.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex'),edition='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042';
+const expected=[
+ [1,[5,6,7],'69c6aa067aa658dbf768218f0954ea913ae44fc08e9dc6cd853634789c2d8fdf'],
+ [2,[1,2],'f6a16a6cf37d1dfbb83278450345c639e587407dbe7b40ed15737632652d6039'],
+ [2,[4,5],'f18d1bb97519ec669a5a54fb44473c0df33640a8a317face78172107a359d9bd'],
+ [4,[7],'3aadb05d6888764d1b7b37742490b9003c8fbb879e2ef477fb63636bf6026e74'],
+ [6,[2,3],'465c20450a8c89963b4e1fe31596bd59ad583b3196414c5ddcca8989d7457fdf'],
+ [6,[6,7],'1edce077d8e8ae0d4f8de2c5f238723fee981793966f000c009c47decf46b9c1'],
+ [10,[3,4,5],'6262b540def7bb4dd3eb61f3f4aba4e4e72680787331be234fe57183786c6522'],
+ [11,[2,3],'84ef7be63dfc9d2d6eba527d69d0a6b8b73ab693f4c8bd8b2130f76811fbd680']
+];
+const held=[
+ [1,5,'7f99c5081cfb50c93337fead1809ff5d93f956e1c8fa4e418e149ff6a934be7e'],[1,6,'04df046dbabc3d628fd27087b0fe9ad997428e24bf683a7e96025b30b372b71f'],
+ [2,2,'a16ffb6f7b5d85704a0a7f05e7aa53e2c491b7d9aba77e2e2290efebc2056a6b'],[2,4,'b227a1b14940c5151423bbd619d9d7fbb6c2f0708b82c46c152d3de716b93662'],
+ [4,7,'3aadb05d6888764d1b7b37742490b9003c8fbb879e2ef477fb63636bf6026e74'],[6,2,'e9a8be5b178b4e4b595b86965879da5c9b2cc06628f2def3ea8f37ce803390b1'],
+ [6,6,'d711f6c7f186bd24e2790b8900a4669bd872d8ca776ca17586fcc50a4d9b5c68'],[10,3,'15da50f3148081b0e4b132c221b59ddd7468726089c737aaec661df4f70942b5'],
+ [10,4,'ed2992327fc08b789a50f0bcb26c7147306974c1d280a90fa5d5cc300c6b594c'],[11,2,'e9dc1fd5fdc5fd7af1378b9ec7ace3c402cc59b8e306af918ade71615518de8d']
+];
+export async function verifyNativeContinuedParagraphFixture(root){
+ root=await realpath(root);
+ const path=join(root,'fixtures','asml-cornell-stepper-training.pdf'),manifest=await readFile(join(root,'manifest.json'));
+ assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
+ assert.equal(await realpath(path),path);const bytes=await readFile(path);assert.equal(H(bytes),edition);
+ const task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ try{
+  const pdf=await task.promise,sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));
+  for(const page of new Set(expected.map(r=>r[0]))){const pg=await pdf.getPage(page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS});sections[page-1]=section;}
+  const doc={fileDigest:edition,sections,renderComparison:true};doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,edition);
+  for(const [page,i,sha] of held){const u=sections[page-1].units[i],r=nativeItemOwnershipForDocument(doc,page).rows[i];assert.equal(H(u.text),sha);assert.equal(r.sourceSHA,sha);assert.equal(u.boxes.length,6);assert.equal(u.tr,null);}
+  let groups=0,requests=0,covered=0,eligibleJoinedGroups=0;
+  for(const [page,indices,sha] of expected){
+   const section=sections[page-1],group=indices.length===1?nativeSemanticGroupsForPage(doc,page-1).find(g=>g.role==='native-multiline-unit'&&g.members[0]?.ordinal===indices[0]&&g.members.length===1):nativeSemanticGroupsForPage(doc,page-1).find(g=>g.role==='native-continued-paragraph'&&JSON.stringify(g.members.map(m=>m.ordinal))===JSON.stringify(indices));
+   assert.ok(group,'all expected closed source paragraphs are bound');assert.equal(group.sourceProvenance,'native-item-bound');assert.equal(H(group.source),sha);assert.equal(nativeSemanticGroupCurrent(group,doc),true);
+   const parts=completeParagraphParts(group.source);assert.ok(parts&&parts.length>=2&&parts.every(p=>p.length<=550));assert.equal(parts.join(''),group.source);requests+=parts.length;groups++;
+   if(indices.length>1){
+    const terms=parseGlossary(defaultTerms('litho')),lines=section.units.map(u=>u.text),context={nativePageLines:lines,nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),nativeAdjacentPageLines:{prev:sections[page-2]?{page:page-1,lines:sections[page-2].units.map(u=>u.text)}:null,next:sections[page]?{page:page+1,lines:sections[page].units.map(u=>u.text)}:null},documentDigest:edition,sourcePage:page,maintenanceContext:maintenanceContext(lines)};
+    let blocked=false;
+    for(const ordinal of indices){
+     const text=section.units[ordinal].text,parts=(text.length>550?completeParagraphParts(text):null)??splitLong(text);
+     if(await nativeParagraphMemberEstablished(text,terms,context))blocked=true;
+     if(parts.length>1){let all=true;for(const part of parts)if(!await nativeParagraphMemberEstablished(part,terms,context)){all=false;break;}if(all)blocked=true;}
+    }
+    if(!blocked)eligibleJoinedGroups++;
+   }
+   covered+=held.filter(([p,i])=>p===page&&indices.includes(i)).length;
+   const u=section.units[indices[0]],box=u.boxes[0],old=box.x;box.x+=.01;assert.equal(nativeSemanticGroupCurrent(group,doc),false);box.x=old;
+  }
+  assert.equal(groups,8);assert.equal(covered,10);assert.equal(eligibleJoinedGroups,7);
+  // Separate actual native source; the historical rejected paired target
+  // contains an ordered strict subset (one of two marker identities, with
+  // short zero-padding). Recreate only its transport shape, not its text.
+  // Reuse the already decoded original page and do not call a provider.
+  const ownPartial=sections[0].units[8],ownPartialSHA='6e4728ffc2fc61d96ce55ff3c39425c9234ab7fb1affa88b163fc2de9673cb18';
+  assert.equal(H(ownPartial.text),ownPartialSHA);assert.equal(nativeItemOwnershipForDocument(doc,1).rows[8].sourceSHA,ownPartialSHA);
+  const partialLines=sections[0].units.map(u=>u.text),partialTrace=[];
+  const partial=await renderText(ownPartial.text,parseGlossary(defaultTerms('litho')),async(q,reason)=>{
+   const ids=[...q.matchAll(/QZXMNAB(\d{4})CDXZQ/gu)].map(m=>m[1]),letter=[...q.matchAll(/QZXMNK([A-HJ-NP-Z])XZQ/gu)].map(m=>m[1]);
+   partialTrace.push({reason,ids,letter});
+   if(ids.length===2&&ids[0]==='0000'&&ids[1]==='0001')return '中文 QZXMNAB000CDXZQ。';
+   return null;
+  },{nativePageLines:partialLines,nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),documentDigest:edition,sourcePage:1,maintenanceContext:maintenanceContext(partialLines)});
+  const compactCalls=partialTrace.filter(c=>c.reason==='compact-retry');assert.equal(compactCalls.length,1);assert.deepEqual(compactCalls[0].letter,['A','B']);
+  assert.equal(partial.untranslated,true);assert.equal(ownPartial.tr,null);
+  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,strictPartialPaddingTransportReproof:1,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
+ }finally{await task.destroy();}
+}

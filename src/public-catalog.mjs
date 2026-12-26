@@ -77,9 +77,13 @@ export function mergeVerifiedCatalog(rows,row){
 const bundledTipRecords=Object.freeze([
  ['HT179080','silicon carbide'],['HT179080D','diamond'],
 ].map(([sku,material])=>Object.freeze({sku,material,grit:800,zh:label(800,material,'TIP'),source:productLink(sku),kind:'TIP'})));
+const catalogueReadingRecords=new WeakMap();
+// Exact records admitted by the current document's manufacturer, SKU and family.
+export function verifiedCatalogReadingRecords(terms){const held=catalogueReadingRecords.get(terms);return held?new Map([...held].filter(([key,row])=>!terms.conflicts?.has(key)&&terms.get(key)===row.zh+'（'+row.sku+'）')):new Map();}
 const localPair=/(?<![A-Z0-9-])(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(?:(\d{2,4})[ \t]+Grit[ \t]+(Diamond|SiC|Silicon Carbide|Aluminum Oxide)[ \t]+)?Scrub(PAD|BELT|TIP)\b/gi;
 export function applyCatalogFacts(original,sections,records){
- const out=new Map(original);
+ const out=new Map(original),readings=new Map();
+ catalogueReadingRecords.set(out,readings);
  Object.defineProperty(out,'conflicts',{value:new Set(original.conflicts??[])});
  Object.defineProperty(out,'identityBySku',{value:new Map(original.identityBySku??[])});
  const foamtec=sections.slice(0,3).some(s=>s.units.some(u=>/\b(?:foamtec international|foamtecintlwcc\.com)\b/i.test(u.text)));
@@ -102,7 +106,7 @@ export function applyCatalogFacts(original,sections,records){
   if(!obs?.size)continue;
   const kind=kindOf(x);
   if([...obs].some(o=>o!==kind&&o!==[x.grit,x.material,kind].join(':'))){out.delete(key);out.conflicts.add(key);continue;}
-  if(!out.conflicts.has(key))out.set(key,x.zh+'（'+x.sku+'）');
+  if(!out.conflicts.has(key)){out.set(key,x.zh+'（'+x.sku+'）');readings.set(key,Object.freeze({...x}));}
  }
  return out;
 }

@@ -1,3 +1,4 @@
+import {historyAssociationEvidence,historyAssociationTargetsMatch,liveWholeHistoryEvidenceCurrent} from './translation-time-association.mjs';
 import {packRepeat,inflateRepeat,repeatKey} from './repeat-cache.mjs';
 import {readReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
@@ -40,10 +41,15 @@ function savedRecord(input,at){
   throw TypeError('只儲存已處理完、可識別檔案與翻譯設定的紀錄。');
  const rows=packRepeat(input.body,input.images??[],input.repairs??[]);
  if(!rows.body.length&&!rows.images.length)throw TypeError('沒有可儲存的譯文。');
- const layout=layoutDTO(input.layout),exportMeta=metadata(input.exportMeta,input.type);
+ const layout=layoutDTO(input.layout),exportMeta=metadata(input.exportMeta,input.type),associationEvidence=historyAssociationEvidence(input.associationEvidence,input.fileDigest,rows.body);
+ // An explicitly supplied receipt cannot be silently discarded before a
+ // write. Restoring an old record is separate, as is saving without one.
+ if(input.associationEvidence!=null&&(!Array.isArray(input.associationEvidence)||
+   input.associationEvidence.length>0&&associationEvidence?.length!==input.associationEvidence.length))
+  throw TypeError('譯文關聯紀錄格式不符。');
  return {key:input.key,fileDigest:input.fileDigest,recipe:input.recipe,name:input.name,type:input.type,
   createdAt:at,updatedAt:at,state:'saved',status:input.status==='approved'&&!flags(rows)&&!layout.some(r=>!['adjusted','decoration-aligned','decoration-tail-trimmed','image-caption','ocr-image-text-replaced','image-text-replaced','not-visible'].includes(r.state))&&!exportMeta.warningCount?'approved':'draft',
-  body:rows.body,images:rows.images,repairs:rows.repairs??[],layout,exportMeta};
+  body:rows.body,images:rows.images,repairs:rows.repairs??[],layout,exportMeta,...(associationEvidence?.length?{associationEvidence}:{})};
 }
 const intDate=n=>Number.isSafeInteger(n)&&n>=0;
 const validRecord=r=>r?.state==='saved'&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.repairs)&&Array.isArray(r.layout)&&r.exportMeta&&[...r.body,...r.images].every(x=>x&&typeof x.label==='string'&&Array.isArray(x.result)&&x.result.every(y=>typeof y==='string'));
@@ -98,15 +104,20 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
    return {generation:s.generation,record:exact||r?.state==='legacy'&&identity.allowLegacy===true&&!s.legacyBlocked?r:null};
   }),
   read:key=>using('readonly',async db=>id(key)?historyReadingDTO(await db.get('docs',key)):null),
-  async save(input,{generation}={}){
+  async save(input,{generation,associationCurrent}={}){
    const row=savedRecord(input,now());
+   const wholeCurrent=()=>!row.associationEvidence?.some(p=>p.whole?.length||p.rows.some(r=>r.state==='existing-reviewed-conflict-context'))||liveWholeHistoryEvidenceCurrent(input.associationEvidence,row.fileDigest,input.body);
+   if(row.associationEvidence&&(!await historyAssociationTargetsMatch(row.associationEvidence,row.body,input.body)||typeof associationCurrent!=='function'||associationCurrent()!==true||!wholeCurrent()))throw TypeError('譯文關聯指紋與儲存內容不符。');
    return using('readwrite',async (db,s)=>{
     check(s,generation);const old=await db.get('docs',row.key);
+    const verifyAssociation=()=>{if(row.associationEvidence&&(associationCurrent?.()!==true||!wholeCurrent()))throw TypeError('譯文關聯來源已變動。');};
+    if(row.associationEvidence)verifyAssociation();
     if(old?.state==='deleted')return {saved:false,reason:'deleted'};
     if(old?.state==='saved'&&(old.fileDigest!==row.fileDigest||old.recipe!==row.recipe))throw TypeError('翻譯紀錄身分衝突。');
     if(old?.status==='approved'&&row.status!=='approved')return {saved:false,reason:'retain-approved',record:summary(old)};
     row.createdAt=old?.createdAt??row.createdAt;
-    await db.put('docs',row.key,row);return {saved:true,record:summary(row)};
+    if(!row.associationEvidence&&old?.associationEvidence&&JSON.stringify(old.body)===JSON.stringify(row.body))row.associationEvidence=old.associationEvidence.map(({whole,...page})=>({...page,rows:page.rows.map(r=>r.state==='existing-reviewed-conflict-context'?{...r,state:'review-required'}:r)}));
+    await db.put('docs',row.key,row);if(input.associationEvidence?.length)verifyAssociation();return {saved:true,record:summary(row)};
    });
   },
   exportForBackup:({includeDrafts=false}={})=>using('readonly',async db=>

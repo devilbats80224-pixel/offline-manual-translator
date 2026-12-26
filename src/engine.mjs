@@ -1,8 +1,10 @@
+import {recordLocalModelRequest,recordRawFigureModelMemo} from './local-model-request-observation.mjs';
+import {prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration} from './raw-figure-model-candidate.mjs';
 import {decodePackedResource,packedResources} from './packed-resource.mjs';
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function createEngineOwner({auxiliary=false}={}){
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
-let pageEpoch=0,bootTimer=null,localFallback=null;
+let pageEpoch=0,bootTimer=null,localFallback=null,rawFigureJob=null;
 const bootIdle=20000;
 const reopenKey='paperflow.webkit-engine-owner.v1';
 function reopenedWebKit(){
@@ -12,6 +14,7 @@ function reopenedWebKit(){
 const silenceCode='EMBEDDED_WASM_NO_PROGRESS', inferenceSilence='EMBEDDED_WASM_TRANSLATE_NO_REPLY';
 function closeWorker(reason,{release=true}={}){
  const previous=worker;worker=null;
+ invalidateRawFigureGeneration(rawFigureJob,previous);rawFigureJob=null;
  if(release)ready=null;
  clearTimeout(bootTimer);bootTimer=null;
  previous?.terminate();
@@ -25,7 +28,7 @@ function shutDown(){
  if(previous)void Promise.resolve(previous.dispose?.()).catch(()=>{});
 }
 addEventListener('pagehide',shutDown);
-function call(type,rest={}){
+function call(type,rest={},provenance){
  const id=++serial;
  return new Promise((resolve,reject)=>{
   const owner=worker;
@@ -37,7 +40,7 @@ function call(type,rest={}){
   },Math.min(26000,12000+rest.text.length*40)):null;
   const settle=fn=>value=>{clearTimeout(giveUp);fn(value);};
   waiting.set(id,{resolve:settle(resolve),reject:settle(reject)});
-  try{owner.postMessage({type,id,...rest});}catch(err){waiting.delete(id);settle(reject)(err);}
+  try{owner.postMessage({type,id,...rest});if(type==='translate')recordLocalModelRequest(rest.text,provenance);}catch(err){waiting.delete(id);settle(reject)(err);}
  });
 }
 function startAttempt(progress){
@@ -78,7 +81,7 @@ function startAttempt(progress){
   }
   else if(data.type==='result'){
    const p=waiting.get(data.id);if(!p)return;
-   waiting.delete(data.id);if(data.error)p.reject(Error(data.error));else p.resolve(data.value);
+   waiting.delete(data.id);if(data.error){const e=Error(data.error);if(['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT'].includes(data.errorCode))e.code=data.errorCode;p.reject(e);}else p.resolve(data.value);
   }
  };
  current.onerror=()=>{if(current===worker)closeWorker('本機翻譯執行緒無法啟動。',{release:!initializing});};
@@ -167,8 +170,12 @@ const session={async translate(t,opts){
  await prepare(progressReporter);
  const epoch=pageEpoch;
  let result;
- if(localFallback)result=await localFallback.translate(t,opts);
- else try{result=await call('translate',{text:t});}
+ if(localFallback){recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);}
+ else try{
+  const generation=worker,send=()=>call('translate',{text:t},opts?.provenance);
+  const memo=auxiliary?null:prepareRawFigureWorkerCandidate(opts,t,generation,()=>worker===generation&&!localFallback&&epoch===pageEpoch,recordRawFigureModelMemo);
+  if(memo){if(rawFigureJob&&rawFigureJob!==memo.job)invalidateRawFigureGeneration(rawFigureJob,generation);rawFigureJob=memo.job;result=await memo.run(send);}else result=await send();
+ }
  catch(e){
   if(auxiliary||e.code!==inferenceSilence||epoch!==pageEpoch||!usesWebKit()||opts?.signal?.aborted)throw e;
   if(!ready){
@@ -177,7 +184,7 @@ const session={async translate(t,opts){
   }
   await ready;
   if(epoch!==pageEpoch||opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
-  result=await localFallback.translate(t,opts);
+  recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);
  }
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  return result;
