@@ -242,8 +242,11 @@ test('actual approved-domain renderer reuses an independently verified durable a
    const earlier={text:'Unrelated earlier row',put:text=>writes.push(text)};
    const actualDraft={u,a:draft.a??{text:draft.autoHit,verifiedProcedure:true,review:false,caution:true},remembered:null,builtinText:null,...draft};
    const earlierDraft={u:earlier,a:{text:'其他文字',review:false,caution:false},remembered:null,builtinText:null,autoHit:null};
-   const loopStart=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent,reviewedPairReceipt,memoCommit} of drafts)',checkEnd),
-    loopEnd=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',loopStart);
+   // Extract the actual commit loop, not its exact optional receipt field list.
+   // A newly added independent observation receipt must not bypass this test.
+   const loopHeader=/for\(const \{u,a:draft,[^{}\r\n]+\} of drafts\)\{/gu,headers=[...app.slice(checkEnd).matchAll(loopHeader)];
+   assert.equal(headers.length,1,'actual draft commit loop must be unique');
+   const loopStart=checkEnd+headers[0].index,loopEnd=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',loopStart);
    assert.ok(loopStart>0&&loopEnd>loopStart);
    const bindings={drafts:[earlierDraft,actualDraft],j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,focus:false,i:0,associationToken:null,associationRows:[],
     liveReader:(job,{row})=>{assert.equal(job,j);observed.push([row[0],row[1],row[2].text,row[3],row[4]]);},
