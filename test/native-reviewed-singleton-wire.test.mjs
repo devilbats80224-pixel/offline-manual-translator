@@ -68,6 +68,10 @@ test('actual normal UI singleton route is mandatory and uses current read, brand
  assert.match(layout,/singletonTrace\.stage==='save-reopen-held'&&reviewedSingletonReopenDiagnosticStage\(singletonTrace\.reopenStage\)/u);
  assert.match(ui,/reopenStage:saveStage\?\.stage==='save-reopen-held'\?reviewedSingletonReopenDiagnosticStage\(saveStage\.reopenStage\):null/u);
  assert.match(runner,/reopenStage=reason==='save-reopen-held'\?reviewedSingletonReopenDiagnosticStage\(actual\.reopenStage\):null/u);
+ assert.match(layout,/singletonTrace\.reopenStage==='graph-bound'&&reviewedSingletonReopenBoundDiagnostic\(singletonTrace\.reopenBound\)/u);
+ assert.match(ui,/saveStage\?\.reopenStage==='graph-bound'\?reviewedSingletonReopenBoundDiagnostic\(saveStage\.reopenBound\):null/u);
+ assert.match(runner,/reopenBound=reopenStage==='graph-bound'\?reviewedSingletonReopenBoundDiagnostic\(actual\.reopenBound\):null/u);
+
  assert.match(ui,/setInputFiles\(\{name:'public-reviewed-singleton.pdf'/u);
  assert.match(ui,/type:'sop:full-open:v1'/u);
  assert.match(ui,/view.locator\('#save'\).click/u);assert.match(ui,/view.locator\('#pdf-compare-open'\).click/u);
@@ -187,17 +191,31 @@ test('actual Save diagnosis projects only closed bounded stage and pointer/downl
 
 test('composed Save first refusal distinguishes actual nonselected page graph from input and pixel failure without new rendering',async()=>{
  const {PDFDocument,PDFName}=await import('pdf-lib'),{readFile}=await import('node:fs/promises'),{proveNativeLogicalRoleCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs');
- const {reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenGraphStage}=await import('../src/native-reviewed-singleton-carrier.mjs');
+ const {reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenGraphStage,reviewedSingletonReopenBoundDiagnostic}=await import('../src/native-reviewed-singleton-carrier.mjs');
  const N=PDFName.of,d=await PDFDocument.create({updateMetadata:false});for(let i=0;i<2;i++){const p=d.addPage([40,30]);p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));p.node.set(N('Resources'),d.context.obj({Font:{}}));}
  const candidate=await d.save({useObjectStreams:false}),sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join(''),finalSha=await sha(candidate);
  const load=()=>PDFDocument.load(candidate.slice(),{updateMetadata:false,throwOnInvalidObject:true});
  const src=await readFile(new URL('../src/native-reviewed-singleton-carrier.mjs',import.meta.url),'utf8'),body=src.slice(src.indexOf('export async function verifyReviewedSingletonComposedSave('),src.indexOf('// A separately reusable final-output pixel predicate.')).replace('export async function','async function');
- let opens=0;const stages=[],onRefusal=s=>stages.push(s),fake=Object.freeze({binding:{pageNumber:1,finalSha,scopes:[[4,4,10,10]]},read:()=>candidate.slice()});
+ let opens=0;const stages=[],bounds=[],onRefusal=(s,d)=>{stages.push(s);if(d)bounds.push(d);},fake=Object.freeze({binding:{pageNumber:1,finalSha,scopes:[[4,4,10,10]]},read:()=>candidate.slice()});
  // Extract only the actual already-branded boundary with a controlled host
  // predicate. Every graph refusal below uses real PDF bytes and the actual
  // preservation function; no physical host receipt/acceptance is minted.
- const run=new Function('reviewedSingletonHostCurrent','hash','same','proveNativeLogicalRoleCarrierPreservation','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenGraphStage',body+'return verifyReviewedSingletonComposedSave;')(()=>true,sha,(a,b)=>JSON.stringify(a)===JSON.stringify(b),proveNativeLogicalRoleCarrierPreservation,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenGraphStage);
+ const run=new Function('reviewedSingletonHostCurrent','hash','same','proveNativeLogicalRoleCarrierPreservation','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenGraphStage','reviewedSingletonReopenBoundDiagnostic',body+'return verifyReviewedSingletonComposedSave;')(()=>true,sha,(a,b)=>JSON.stringify(a)===JSON.stringify(b),proveNativeLogicalRoleCarrierPreservation,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenGraphStage,reviewedSingletonReopenBoundDiagnostic);
  const args={host:fake,current:()=>true,open(){opens++;},createCanvas(){opens++;},stampedScopes:[],onRefusal};
+ // Actual byte-bound refusal, not simulated reason or acceptance. This
+ // candidate exceeds the existing limit before parse/reopen. Old observer
+ // emitted only graph-bound; all typed counts now follow the real refusal.
+ const tooLarge=new Uint8Array(candidate.length+8*65536+1);
+ assert.equal(await run({...args,output:tooLarge}),false);assert.deepEqual(stages.splice(0),['graph-bound']);assert.equal(opens,0);
+ assert.deepEqual(bounds.splice(0),[{reason:'input-bound',candidateBytes:candidate.length,outputBytes:tooLarge.length,stampCount:0}]);
+ const many=await load();for(let i=0;i<513;i++)many.context.register(many.context.obj(i));
+ const crowded=await many.save({useObjectStreams:false});
+ assert.equal(await run({...args,output:crowded}),false);assert.deepEqual(stages.splice(0),['graph-bound']);assert.equal(opens,0);
+ assert.deepEqual(bounds.splice(0),[{reason:'object-inventory',candidateBytes:candidate.length,outputBytes:crowded.length,stampCount:0}]);
+ const detail={reason:'stream-bound',candidateBytes:100,outputBytes:200,stampCount:1};
+ assert.deepEqual(reviewedSingletonReopenBoundDiagnostic(detail),detail);
+ for(const x of [null,{...detail,reason:'raw-id'},{...detail,candidateBytes:-1},{...detail,stampCount:513},{...detail,path:'foreign'},Object.defineProperty({...detail},'reason',{get(){throw Error('getter');}})])assert.equal(reviewedSingletonReopenBoundDiagnostic(x),null);
+
  const foreign=await load();foreign.getPage(1).setCropBox(1,1,20,20);
  assert.equal(await run({...args,output:await foreign.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-nonselected-page']);assert.equal(opens,0);
  const selected=await load();selected.getPage(0).node.set(N('Annots'),selected.context.obj([]));

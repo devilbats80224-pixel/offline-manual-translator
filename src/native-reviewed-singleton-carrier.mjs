@@ -188,6 +188,17 @@ export async function reviewedSingletonHostPreviewMatches(host,before,after){
 // output, disclose PDF object IDs/geometry, or trigger another proof pass.
 const reopenStages=new Set(['source-current','input-bound','candidate-digest','graph-source-current','graph-nonselected-page','graph-selected-page','graph-original-object','graph-page-tree','graph-resource','graph-content-prefix','graph-closure','graph-bound','graph-exception','graph-readback','stamp-geometry','stamp-overlap','reopen-read','reopen-geometry','reopen-native','reopen-frames','pixel-shape','pixel-geometry','pixel-alpha','pixel-protected','pixel-exterior','final-current','exception']);
 export const reviewedSingletonReopenDiagnosticStage=stage=>reopenStages.has(stage)?stage:null;
+const reopenBoundReasons=new Set(['input-bound','object-inventory','preservation-bound','append-bound','stream-bound','missing-ref','unknown-object-type','direct-cycle']);
+export function reviewedSingletonReopenBoundDiagnostic(detail){
+ try{
+  const names=['reason','candidateBytes','outputBytes','stampCount'];
+  if(!detail||Reflect.ownKeys(detail).length!==names.length)return null;
+  const values=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(detail,k)?.value]));
+  if(!reopenBoundReasons.has(values.reason)||!['candidateBytes','outputBytes'].every(k=>Number.isSafeInteger(values[k])&&values[k]>=0&&values[k]<=250_000_000)||!Number.isSafeInteger(values.stampCount)||values.stampCount<0||values.stampCount>512)return null;
+  return Object.freeze(values);
+ }catch{return null;}
+}
+
 export function reviewedSingletonReopenGraphStage(reason,kind){
  if(reason==='source-current')return 'graph-source-current';
  if(reason==='selected-page-metadata')return 'graph-selected-page';
@@ -196,11 +207,11 @@ export function reviewedSingletonReopenGraphStage(reason,kind){
  if(reason==='content-prefix')return 'graph-content-prefix';
  if(['resource-dictionary','old-resource-missing','old-resource-changed','foreign-resource','resource-not-fresh'].includes(reason))return 'graph-resource';
  if(reason==='unreachable-append')return 'graph-closure';
- if(['input-bound','object-inventory','preservation-bound','append-bound','stream-bound','missing-ref','unknown-object-type','direct-cycle'].includes(reason))return 'graph-bound';
+ if(reopenBoundReasons.has(reason))return 'graph-bound';
  return 'graph-exception';
 }
 export async function verifyReviewedSingletonComposedSave({host,output,stampedScopes,open,createCanvas,signal,current=()=>false,onRefusal}={}){
- const hold=s=>{try{onRefusal?.(reviewedSingletonReopenDiagnosticStage(s));}catch{}return false;};
+ const hold=(s,bound)=>{try{onRefusal?.(reviewedSingletonReopenDiagnosticStage(s),s==='graph-bound'?reviewedSingletonReopenBoundDiagnostic(bound):null);}catch{}return false;};
  try{
   const live=()=>!signal?.aborted&&current()===true&&reviewedSingletonHostCurrent(host);
   if(!live())return hold('source-current');
@@ -209,9 +220,9 @@ export async function verifyReviewedSingletonComposedSave({host,output,stampedSc
   if(!live())return hold('source-current');
   if(await hash(candidate)!==b.finalSha)return hold('candidate-digest');
   if(sha!==b.finalSha){
-   let reason='graph-exception';
-   const graph=await proveNativeLogicalRoleCarrierPreservation({clean:candidate,cleanSha:b.finalSha,candidate:output,selectedPage:page,current:live,onRefusal:(s,kind)=>{reason=reviewedSingletonReopenGraphStage(s,kind);}});
-   if(!graph)return hold(reason);
+   let reason='graph-exception',bound=null;
+   const graph=await proveNativeLogicalRoleCarrierPreservation({clean:candidate,cleanSha:b.finalSha,candidate:output,selectedPage:page,current:live,onRefusal:(s,kind)=>{reason=reviewedSingletonReopenGraphStage(s,kind);if(reason==='graph-bound')bound={reason:s,candidateBytes:candidate.length,outputBytes:output.length,stampCount:stampedScopes.length};}});
+   if(!graph)return hold(reason,bound);
    if(graph.candidateSHA!==sha)return hold('graph-readback');
    if(!live())return hold('source-current');
   }
