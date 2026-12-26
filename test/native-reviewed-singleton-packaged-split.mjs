@@ -74,18 +74,19 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
  };
  `}})).outputFiles[0].text;
  const parent=Buffer.from('<!doctype html><meta charset="utf-8"><script>window.ready=false;addEventListener("message",e=>{const f=document.querySelector("iframe");if(e.origin===location.origin&&e.source===f?.contentWindow&&e.data?.type==="sop:full-ready:v1"&&/^[0-9a-f]{32}$/.test(e.data.nonce)){window.ready=true;window.readyNonce=e.data.nonce;}});</script><iframe src="/offline-manual-translator/sop-full.html"></iframe>');
- const server=createServer((q,r)=>{const b=q.method!=='GET'?null:q.url==='/'?(mode==='ordinary'?html:parent):q.url==='/offline-manual-translator/sop-full.html'&&mode==='sop'?bytes:null;return b?r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(b):r.writeHead(404).end();});
+ const parentPath=mode==='sop'?'/sop-browser/':'/';
+ const server=createServer((q,r)=>{const b=q.method!=='GET'?null:q.url===parentPath?(mode==='ordinary'?html:parent):q.url==='/offline-manual-translator/sop-full.html'&&mode==='sop'?bytes:null;return b?r.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(b):r.writeHead(404).end();});
  server.listen(0,'127.0.0.1');await once(server,'listening');
- const base='http://127.0.0.1:'+server.address().port;let browser,context,outward=0;
+ const base='http://127.0.0.1:'+server.address().port;let browser,context,outward=0,bootstrapStage='browser-launch';
  try{
-  browser=await chromium.launch();context=await browser.newContext({serviceWorkers:'block'});
+  browser=await chromium.launch();bootstrapStage='browser-context';context=await browser.newContext({serviceWorkers:'block'});
   await context.addInitScript({content:compiled});
-  await context.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&u.origin===base&&['/','/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();outward++;return r.abort();});
+  await context.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&u.origin===base&&[parentPath,'/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();outward++;return r.abort();});
   await context.routeWebSocket('**/*',async s=>{outward++;await s.close();});
-  const page=await context.newPage();await page.goto(base+'/',{waitUntil:'load',timeout:120000});
+  bootstrapStage='parent-navigation';const page=await context.newPage();await page.goto(base+parentPath,{waitUntil:'load',timeout:120000});
   let frame=page;
-  if(mode==='sop'){await page.waitForFunction(()=>window.ready===true,null,{timeout:120000});frame=page.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(frame);}
-  await frame.waitForFunction(v=>document.querySelector('script[data-native-pdf-worker]')?.dataset.nativePdfWorker===v&&typeof globalThis.__reviewedSingletonSplitProbe==='function',workerVersion,{timeout:120000});
+  if(mode==='sop'){bootstrapStage='sop-parent-ready';await page.waitForFunction(()=>window.ready===true,null,{timeout:120000});frame=page.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(frame);}
+  bootstrapStage='packed-worker-ready';await frame.waitForFunction(v=>document.querySelector('script[data-native-pdf-worker]')?.dataset.nativePdfWorker===v&&typeof globalThis.__reviewedSingletonSplitProbe==='function',workerVersion,{timeout:120000});
   async function runUi({source,sourceSha,wire,pages}){
    const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});let outward=0,stage='upload';
    try{
@@ -101,9 +102,9 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
       });}
      };
     },sourceSha);
-    await ui.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&u.origin===base&&['/','/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();outward++;return r.abort();});
+    await ui.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&u.origin===base&&[parentPath,'/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();outward++;return r.abort();});
     await ui.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
-    const p=await ui.newPage();await p.goto(base+'/',{waitUntil:'load',timeout:120000});let view=p;
+    const p=await ui.newPage();await p.goto(base+parentPath,{waitUntil:'load',timeout:120000});let view=p;
     const disable=async v=>{for(const id of ['#public-auto','#public-sentence-enable','#page-step'])await v.locator(id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});};
     if(mode==='ordinary'){
      await disable(view);await view.locator('#file').setInputFiles({name:'public-reviewed-singleton.pdf',mimeType:'application/pdf',buffer:Buffer.from(source)});
@@ -142,5 +143,5 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
    const result=await frame.evaluate(async({sourceBytes,sourceSha,wire,version,metrics})=>globalThis.__reviewedSingletonSplitProbe({sourceBytes,sourceSha,wire,version,metrics}),{sourceBytes:Array.from(source),sourceSha,wire,version:workerVersion,metrics:glyphMetrics});
    assert.equal(outward,0);return {...result,...(result.bytes?{bytes:new Uint8Array(result.bytes)}:{})};
   },async close(){try{assert.equal(outward,0);}finally{await context.close();await browser.close();await new Promise(r=>server.close(r));}}};
- }catch(e){await context?.close();await browser?.close();await new Promise(r=>server.close(r));throw e;}
+ }catch(e){console.error(JSON.stringify({stage:'reviewed-singleton-bootstrap',mode,firstFailure:bootstrapStage}));try{await context?.close();await browser?.close();await new Promise(r=>server.close(r));}finally{throw e;}}
 }

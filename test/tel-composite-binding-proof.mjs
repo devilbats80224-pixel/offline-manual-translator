@@ -1,4 +1,4 @@
-import {compileSourceExtraction,layoutFixtureSource} from './source-extraction-closure.mjs';
+import {compileSourceExtraction,layoutFixtureSource,layoutSingletonSelectionSource} from './source-extraction-closure.mjs';
 import {hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent,publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
 // Existing fixed public original. This verifies canonical one-row→six-mask
 // transport, worker and original-slot proof without claiming paint or Save.
@@ -26,13 +26,13 @@ async function hostSelectionCustody({source,sections,section,unit,host,token}){
  assert.ok(source.byteLength>8*1024*1024);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  let ordinary=0,workers=0,scopedCalls=0,negatives=0;const originalX=unit.boxes[0].x,stale=()=>{unit.boxes[0].x+=.01;};
- const execute=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:layout,body:layout.slice(a,b)+'\n'+layout.slice(c,d),async:true,
+ const execute=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:layout,body:'return (async function(){\n'+layout.slice(a,b)+'\n'+layoutSingletonSelectionSource(layout)+'\n'+layout.slice(c,d),async:true,
   mockImports:['isNativeWorkerReceipt'],prelude:`const {source,sections,section,token,nativeReplacementProducer,checkedNativeReview,checkedScopedSave,checkedDisplaySave}=ctx;
    const documentBuffer=source.buffer,previewPage=null,directCanvases=null,digest=Promise.resolve(telCompositeEdition),
    artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},hostRenderer=null,nativeHostPreview=null,
    artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap(),
    reconstructedBodyProofs=new Map([[section.p,{edition:telCompositeEdition,section,token}]]);`,
-  suffix:'return {pending,pendingCurrent};'});
+  suffix:'return {pending,pendingCurrent,singletonIntent,singletonTrace};}).call({sections,fileDigest:telCompositeEdition});'});
  const base={source,sections,section,token,checkedNativeReview:async()=>null,checkedScopedSave:async()=>{scopedCalls++;return null;},checkedDisplaySave:async()=>{ordinary++;return null;},isNativeWorkerReceipt:()=>true};
  const receipt={composite:true,sourceSha:telCompositeEdition,displayRotation:0,pageNumber:1,scopes:telCompositeScopes,protectedScope:telCompositeProtectedNeighbor,telFit:Array.from({length:6},()=>({points:8,widthFactor:1})),read:()=>source};
  const produce=outcome=>{workers++;if(outcome==='exception')throw Error('fixture refusal');return outcome==='receipt'?receipt:outcome==='refused'?{composite:false}:null;};
@@ -56,7 +56,7 @@ async function hostSelectionCustody({source,sections,section,unit,host,token}){
  }
  for(const outcome of ['null','refused','exception']){
   ordinary=workers=0;const result=await execute({...base,nativeReplacementProducer:async()=>produce(outcome)});
-  assert.ok(result&&result.pendingCurrent()&&result.pending===null);assert.equal(ordinary,1);assert.equal(workers,1);
+  assert.ok(result&&result.pendingCurrent()&&result.pending===null);assert.equal(result.singletonIntent,null);assert.equal(result.singletonTrace,null);assert.equal(ordinary,1);assert.equal(workers,1);
  }
  // Exercise the actual exported attempt/fallback dispatch and cleanup seam.
  const dispatchStart=layout.lastIndexOf('    if(pending){'),dispatchEnd=layout.indexOf('  }};',dispatchStart);

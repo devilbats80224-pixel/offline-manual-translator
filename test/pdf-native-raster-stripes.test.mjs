@@ -119,3 +119,17 @@ test('fixed caller scratch reuses one exact buffer for compressed, raw and parti
  }
  assert.equal(a.readInto(0,scratch.subarray(0,-4)),false);a.close();assert.equal(a.readInto(0,scratch),false);assert.equal(budget.stats().bytes,0);
 });
+
+test('exact pair range checks all words and opacity, returns exact retained ink without sampling',async()=>{
+ const {compareNativeWordRange}=await import('../src/pdf-native-raster-stripes.mjs');
+ const alpha=new Uint32Array(Uint8Array.of(0,0,0,255).buffer)[0];
+ const a=new Uint32Array(37).fill(0xffffffff);for(const i of [3,8,16,23,35])a[i]=alpha;
+ const b=a.slice();assert.equal(compareNativeWordRange(a,b,2,36,alpha,true),5);
+ assert.equal(compareNativeWordRange(a,b,2,36,alpha,false),0);
+ for(let i=2;i<36;i++){const changed=b.slice();changed[i]^=1;assert.equal(compareNativeWordRange(a,changed,2,36,alpha,true),null,i);}
+ const transparent=a.slice();transparent[19]=0;assert.equal(compareNativeWordRange(transparent,transparent,2,36,alpha,true),null);
+ assert.equal(compareNativeWordRange(transparent,transparent,2,36,0,false),0);
+ assert.equal(compareNativeWordRange(a,b,-1,36,alpha,true),null);
+ assert.equal(compareNativeWordRange(a,b,36,38,alpha,true),null);
+ assert.equal(compareNativeWordRange(a,b.subarray(1),2,36,alpha,true),null);
+});

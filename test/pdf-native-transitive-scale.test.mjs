@@ -381,3 +381,18 @@ test('all five scales reuse one budget-accounted source decoder scratch rather t
   assert.ok(cap.stats().peak<=8*1024*1024);cap.close();assert.equal(cap.stats().bytes,0);
  }
 });
+
+test('nonuniform complete exterior stripes compare each full source relation in a single exact batch at all proof scales',async()=>{
+ const W=64,H=96,G=[4,35,60,61];
+ for(const mode of ['ownership','final'])for(const scale of [1,1.8,2.7,4,5]){
+  const o=canvasSource([0,0,foreign],[63,95,foreign],[10,45,old]);
+  const retained=canvasSource([0,0,foreign],[63,95,foreign]),owned=canvasSource([10,45,old]),translated=canvasSource([0,0,foreign],[63,95,foreign],[14,45,chinese]);
+  const paints=mode==='ownership'?[o,owned,retained,retained]:[o,translated,translated];
+  const createCanvas=(w,h)=>({width:w,height:h,getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}});
+  const planes=paints.map(paint=>({viewport:{width:W,height:H},page:{render({canvas}){canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode,scale,binding,createCanvas});
+  assert.ok(cap);assert.equal(cap.stats().pairedExteriorBatchCalls,4);
+  for(let y=0;y<H;y+=32)for(let i=0;i<paints.length;i++)assert.deepEqual(new Uint8ClampedArray(cap.readers[i](0,y,W,32)),paints[i](0,y,W,32));
+  cap.close();assert.equal(cap.stats().bytes,0);
+ }
+});

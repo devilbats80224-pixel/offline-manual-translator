@@ -1,4 +1,4 @@
-import {compileSourceExtraction,layoutFixtureSource} from './source-extraction-closure.mjs';
+import {compileSourceExtraction,layoutFixtureSource,layoutSingletonSelectionSource} from './source-extraction-closure.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
@@ -71,10 +71,10 @@ test('initial exact BOM custody survives intervening selection awaits and refusa
  assert.ok(a>=0&&b>a);
  const atomicA=src.indexOf('  let atomicPrimaryRevision=0;'),atomicB=src.indexOf('  let disjointFitRevision=0;',atomicA);
  assert.ok(atomicA>=0&&atomicB>atomicA);
- const select=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:src.slice(atomicA,atomicB)+src.slice(a,b),async:true,
+ const select=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:'return (async function(){\n'+src.slice(atomicA,atomicB)+layoutSingletonSelectionSource(src)+src.slice(a,b),async:true,
   mockImports:['prepareDualBomMarkerPlan','prepareFo17CompactMarkerPlan'],prelude:`const {digest,sections,checkedTelCompositeSave,checkedDisplaySave,checkedNativeReview,checkedScopedSave}=ctx;
   const previewPage=null,directCanvases=null,hostRenderer=null,nativeHostPreview=null,documentBuffer={byteLength:1},
-  artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false},reconstructedBodyProofs=new Map(),nativeReplacementProducer=null,klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();`,suffix:'return pending;'});
+  artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false},reconstructedBodyProofs=new Map(),nativeReplacementProducer=null,klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();`,suffix:'return pending;}).call({sections});'});
  // Edition is now captured once before selection. Exercise the remaining actual
  // awaited review boundaries; Fo17 intentionally skips legacy/scoped review.
  for(const lane of ['public-bom','fo17-compact'])for(const phase of lane==='public-bom'?['native-review','scoped-review','tel-refusal']:['tel-refusal']){

@@ -1,6 +1,6 @@
 import {isNativeSourceRasterCache} from './pdf-native-source-raster-cache.mjs';
 import {proveIndependentNativeInkGroup} from './pdf-native-owned-group.mjs';
-import {allNativeWordsEqual,createNativeStripeArchive,createNativeStripeBudget,stripeReader} from './pdf-native-raster-stripes.mjs';
+import {allNativeWordsEqual,compareNativeWordRange,createNativeStripeArchive,createNativeStripeBudget,stripeReader} from './pdf-native-raster-stripes.mjs';
 
 const range=(n,l,h)=>Number.isSafeInteger(n)&&n>=l&&n<=h;
 const hasRoi=(g,w,h)=>Array.isArray(g)&&g.length===4&&range(g[0],0,w-1)&&range(g[1],0,h-1)&&range(g[2],g[0]+1,w)&&range(g[3],g[1]+1,h);
@@ -55,7 +55,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   d.pixels=new Uint8Array(cropWidth*cropHeight*4);
   return d;
  }
- let retainedInk=0,changed=0,uniformExteriorComparisons=0,elidedBaselineBytes=0,elidedInteriorBaselineReads=0;
+ let retainedInk=0,changed=0,uniformExteriorComparisons=0,elidedBaselineBytes=0,elidedInteriorBaselineReads=0,pairedExteriorBatchCalls=0;
  let renderMs=0,readbackMs=0,compareMs=0,renderedPlanes=0;
  let archiveAddMs=0,baselineReadMs=0,exteriorCompareMs=0,interiorCompareMs=0,roiMaterializeMs=0;
  const clock=()=>timing===true?performance.now():0;
@@ -181,6 +181,15 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    if(uniform===undefined&&!before)return false;
    const expected=before&&view(before);
    if(!blank&&uniform!==undefined)elidedBaselineBytes+=rgba.byteLength;
+   if(exterior&&expected){
+    // Entire stripe lies outside replacement. Compare contiguous ranges
+    // once instead of one callback/timer per row, with the identical
+    // opacity and exact retained-ink requirements for this plane.
+    const started=clock(),ink=compareNativeWordRange(a,expected,0,a.length,measure?alphaWord:0,measure==='owned-retained');
+    if(timing===true)exteriorCompareMs+=clock()-started;
+    if(ink===null)return false;
+    retainedInk+=ink;pairedExteriorBatchCalls++;return true;
+   }
    // Fuse the measured-plane opacity/ink scan with the already required
    // exact exterior comparisons. Each fresh pixel is checked once per
    // required relation; retained counts still include the entire viewport.
@@ -190,11 +199,9 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
      if(measure==='owned-retained'&&uniform!==0xffffffff)retainedInk+=end-start;
      return true;
     }
-    if(measure==='owned-retained'){
-     for(let k=start;k<end;k++){const word=a[k];if(word!==(expected[k])||!opaque(word))return false;if(word!==0xffffffff)retainedInk++;}
-    }else if(measure==='visible'){
-     for(let k=start;k<end;k++){const word=a[k];if(word!==(expected[k])||!opaque(word))return false;}
-    }else for(let k=start;k<end;k++)if(a[k]!==(expected[k]))return false;
+    const ink=compareNativeWordRange(a,expected,start,end,measure?alphaWord:0,measure==='owned-retained');
+    if(ink===null)return false;
+    retainedInk+=ink;
     return true;
    }
    const exteriorWords=timing!==true?checkExteriorWords:(start,end)=>{const started=clock();try{return checkExteriorWords(start,end);}finally{exteriorCompareMs+=clock()-started;}};
@@ -248,7 +255,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   }
   if(signal?.aborted||closed)return null;
   done=true;
-  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,elidedInteriorBaselineReads,reusedBaselineStripeReads,baselineStripeScratchAllocations,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs),archiveAddMs:Math.round(archiveAddMs),baselineReadMs:Math.round(baselineReadMs),exteriorCompareMs:Math.round(exteriorCompareMs),interiorCompareMs:Math.round(interiorCompareMs),roiMaterializeMs:Math.round(roiMaterializeMs)}}:{})}),
+  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,elidedInteriorBaselineReads,pairedExteriorBatchCalls,reusedBaselineStripeReads,baselineStripeScratchAllocations,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs),archiveAddMs:Math.round(archiveAddMs),baselineReadMs:Math.round(baselineReadMs),exteriorCompareMs:Math.round(exteriorCompareMs),interiorCompareMs:Math.round(interiorCompareMs),roiMaterializeMs:Math.round(roiMaterializeMs)}}:{})}),
    close(keepSource=false){close(keepSource===true&&ownership&&!signal?.aborted);signal?.removeEventListener('abort',cancel);}});
   proofs.set(capture,{mode,width,height,scale,binding,group:group.slice(),proof,active:()=>!closed&&!signal?.aborted});
   return capture;

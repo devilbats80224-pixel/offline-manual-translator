@@ -83,8 +83,8 @@ test('actual pending export and direct preview discard stale target and edit-res
 
 test('actual integration checks generation at output/download and tracks existing native put route',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- assert.match(app,/const generation=j\.doc\.renderComparison\?captureDocumentRenderGeneration\(j,coverageRevision\):null/u);
- assert.match(app,/if\(generation\)requireCurrentRenderGeneration\(generation\);\s*if\(current===j\)showLayoutResult\(j\);\s*save\(/u);
+ assert.match(app,/generation=doc\.renderComparison\?captureDocumentRenderGeneration\(job,coverageRevision\):null/u);
+ assert.match(app,/requireDocumentExportIntent\(intent\);\s*if\(current===j\)showLayoutResult\(j\);\s*requireDocumentExportIntent\(intent\);\s*save\(/u);
  assert.match(app,/valid=output&&\(output\.generation\?output\.generation\.current\(\):outputCoverageCurrent/u);
  assert.match(app,/requireCurrentRenderGeneration\(generation\);\s*if\(j\.doc\.hasEnglish===false&&!hasReviewedRaster&&!imageOnlyPreviewCurrent\(j,p\)\)throw new StaleRenderGenerationError\(\);\s*for\(const \[i,id\] of \['pdf-compare-before','pdf-compare-after'\]/u);
  const instrument=await compileLayoutUnitPutHook(layout);
@@ -259,4 +259,67 @@ test('reviewed singleton source-only reading generation invalidates actual previ
  assert.notEqual(await getPdfPreviewOutput(job,1),prior);assert.notEqual(await getPdfDirectPreview(job,1,allocate),oldDirect);
  assert.notEqual(await save(job),oldSave);assert.equal(await getPdfPreviewOutput(job,2),other);
  assert.equal(calls.filter(x=>x.p===2).length,1);
+});
+
+test('actual ready Save queues once across batch learning/history and acquires loading before releasing the batch; stale intent never exports',async()=>{
+ const {requireCurrentRenderGeneration}=await import('../src/current-render-generation.mjs');
+ const {captureOutputCoverageContext,outputCoverageCurrent}=await import('../src/upload-coverage.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const extract=(a,b)=>{const start=app.indexOf(a),end=app.indexOf(b,start);assert.ok(start>=0&&end>start);return app.slice(start,end);};
+ const reservation=extract('function documentSaveAvailable(','function setButtons()'),batch=extract('async function runBatch(',"$('file').addEventListener");
+ const button=app.split('\n').find(x=>x.includes("$('save').disabled=")).split(';')[0];
+ for(const scenario of ['stable','duplicate','selection','epoch-aba','doc','source','target','revision','cancel','not-ready','batch-failed','batch-throw']){
+  const {job,a}=unseen(),events=new Map(),learning=Promise.withResolvers(),entered=Promise.withResolvers(),calls=[];let ready=true;
+  const $=id=>{if(!events.has(id))events.set(id,{dataset:{},checked:false});return events.get(id);};
+  const env={memoryBootstrap:Promise.resolve(),loading:false,running:null,activeBatch:null,queuedExport:null,current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,pendingImagePrefetch:null,__LITE__:false,$,syntheticPublic:false,syntheticFixtureCurrent:()=>true,
+   captureDocumentRenderGeneration,requireCurrentRenderGeneration,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
+   readyDocument:j=>j===job&&ready,finished:()=>true,awaitingImages:()=>false,activeGlossary:j=>j.glossary,refreshDocumentCatalog:()=>{},publicCatalog:{startFor(){}},createImageRecognitionCounter:()=>({snapshot:()=>({})}),readTranslationAssociationEvidence:()=>[],setButtons:()=>{},redraw:()=>{},offerProgressivePreview:()=>{},
+   translateJobs:async()=>{calls.push('body');},learnFinishedJob:async()=>{calls.push('learning');entered.resolve();await learning.promise;if(scenario==='batch-throw')throw Error('synthetic batch failure');},translateImages:async()=>{assert.fail('no images pending');},saveHistory:async()=>{calls.push('history');return true;},saveRepeat:async()=>{},captureAssociationBatchTerminalCurrent:()=>()=>true,updateAssociationBatchTerminal:()=>{},retrySettledEvidence:async()=>{calls.push('retry');}};
+  const x=new Function(...Object.keys(env),reservation+batch+`
+   return {runBatch,reserveDocumentExport,disabled:()=>{${button};return $('save').disabled;},state:()=>({active:!!activeBatch,queued:!!queuedExport,loading}),
+   select:(j)=>{current=j;nativeSelectionEpoch++;},cancel:()=>{cancelled=true;}};`)(...Object.values(env));
+  const work=x.runBatch([job]);await entered.promise;
+  assert.equal(x.disabled(),false,scenario);const intent=x.reserveDocumentExport();assert.deepEqual(x.state(),{active:true,queued:true,loading:false});assert.equal(x.disabled(),true);
+  await x.runBatch([job]);assert.deepEqual(calls,['body','learning']);
+  if(scenario==='duplicate')assert.equal(await x.reserveDocumentExport(),null);
+  if(scenario==='selection')x.select(null);
+  if(scenario==='epoch-aba'){x.select(null);x.select(job);}
+  if(scenario==='doc')job.doc={...job.doc};
+  if(scenario==='source')a.orig='Changed original source';
+  if(scenario==='target')job.sections[0].result[0]='變更譯文';
+  if(scenario==='revision')job.revision=['changed'];
+  if(scenario==='cancel')x.cancel();
+  if(scenario==='not-ready')ready=false;
+  if(scenario==='batch-failed')$('status').dataset.bad='true';
+  learning.resolve();if(scenario==='batch-throw')await assert.rejects(work,/synthetic batch failure/);else await work;
+  const result=await intent,accepted=['stable','duplicate'].includes(scenario);
+  assert.equal(result?.job??null,accepted?job:null,scenario);if(accepted)assert.equal(result.current(),true);assert.deepEqual(x.state(),{active:false,queued:false,loading:accepted},scenario);
+  if(accepted){assert.deepEqual(calls,['body','learning','history']);await x.runBatch([job]);assert.deepEqual(calls,['body','learning','history'],'loading reservation excludes the next batch');}
+  else assert.equal(calls.filter(x=>x==='retry').length,1,'revoked queue releases late retry');
+ }
+});
+
+test('actual asynchronously queued Save click retains the reserved source generation through handoff and actual download',async()=>{
+ const {requireCurrentRenderGeneration}=await import('../src/current-render-generation.mjs');
+ const {captureOutputCoverageContext,outputCoverageCurrent}=await import('../src/upload-coverage.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const extract=(a,b)=>{const start=app.indexOf(a),end=app.indexOf(b,start);assert.ok(start>=0&&end>start);return app.slice(start,end);};
+ const reserve=extract('function documentSaveAvailable(','function setButtons()'),handler=extract("$('save').onclick=async()=>{","$('reading').onclick");
+ for(const scenario of ['direct','direct-running','queued','handoff-microtask','download-await','future-selection']){
+  const {job,a}=unseen();job.file={name:'synthetic.pdf'};const events=new Map(),batchDone=Promise.withResolvers(),exportDone=Promise.withResolvers(),exportEntered=Promise.withResolvers(),calls=[];
+  const $=id=>{if(!events.has(id))events.set(id,{dataset:{},textContent:''});return events.get(id);};
+  const activeBatch=scenario.startsWith('direct')?null:{completed:false,success:false,done:batchDone.promise};
+  const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:scenario==='direct-running'?job:null,activeBatch,queuedExport:null,syntheticPublic:false,syntheticFixtureCurrent:()=>true,$,
+   readyDocument:()=>true,captureDocumentRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
+   setButtons:()=>{},redraw:()=>{},retrySettledEvidence:async()=>{calls.push('retry');},status:()=>{},
+   exportResult:async(j,g)=>{assert.equal(j,job);assert.equal(g.current(),true);calls.push('export');exportEntered.resolve();if(scenario==='download-await'||scenario==='future-selection')await exportDone.promise;return {overflow:[],layout:[],blob:new Blob(['synthetic'])};},
+   uploadOutputReceipts:new WeakMap(),imageReviewNotice:()=>'',imageReviewReport:()=>({}),untranslatedParagraphs:()=>[],uploadCoverage:()=>({body:0,counts:{},graphicSourceUnknown:0}),documentMaintenanceFor:()=>false,draftSuffix:()=>'',showLayoutResult:()=>{},save:()=>calls.push('download'),translatedName:()=>'',saveHistory:async()=>{calls.push('history');}};
+  const x=new Function(...Object.keys(env),reserve+handler+`return {click:$('save').onclick,available:()=>documentSaveAvailable(current),state:()=>({active:!!activeBatch,queued:!!queuedExport,loading}),select:()=>{nativeSelectionEpoch++;}};`)(...Object.values(env));
+  assert.equal(x.available(),scenario!=='direct-running');const work=x.click();
+  if(activeBatch){assert.deepEqual(x.state(),{active:true,queued:true,loading:false});activeBatch.completed=true;activeBatch.success=true;batchDone.resolve();if(scenario==='handoff-microtask')queueMicrotask(()=>{a.tr='更新';job.sections[0].result[0]='更新';});}
+  if(scenario==='download-await'||scenario==='future-selection'){await exportEntered.promise;if(scenario==='future-selection')x.select();else{a.tr='更新';job.sections[0].result[0]='更新';}exportDone.resolve();}
+  await work;assert.deepEqual(x.state(),{active:false,queued:false,loading:false},scenario);
+  const expected=scenario==='direct-running'?[]:scenario==='handoff-microtask'?['retry']:scenario==='download-await'||scenario==='future-selection'?['export','retry']:['export','download','history','retry'];
+  assert.deepEqual(calls,expected,scenario);
+ }
 });

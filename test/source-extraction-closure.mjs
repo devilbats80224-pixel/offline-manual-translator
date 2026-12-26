@@ -65,3 +65,14 @@ export async function compileLayoutUnitPutHook(source){
  return compileSourceExtraction({sourceURL:layoutFixtureSource,source,body:putHook,
   prelude:'const {section,klaBoldRevisions,fo13Revisions,contextualStyleRevisions}=ctx;'});
 }
+
+// Existing legacy-only fixtures do not register reviewed singleton tokens.
+// Extract the actual empty collection, checked worker helper and capture
+// declarations rather than inventing a null singleton intent. Callers bind
+// the original fixture document as the export receiver.
+export function layoutSingletonSelectionSource(source){
+ const a=source.indexOf('  const reviewedSingletonPages=createReviewedSingletonPageCollection();'),b=source.indexOf('  const result={sections,publicManual',a);
+ const c=source.indexOf('    const singletonEnabled=',b),d=source.indexOf('    const editionHex=await digest;',c);
+ assert.ok(a>=0&&b>a&&c>b&&d>c,'actual singleton capture/helper scope');
+ return source.slice(a,b)+source.slice(c,d);
+}

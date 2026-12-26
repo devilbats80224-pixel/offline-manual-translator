@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
-import {compileSourceExtraction,sourceExtractionImports,layoutFixtureSource,compileReconstructedFixture,compileLayoutUnitPutHook} from './source-extraction-closure.mjs';
+import {compileSourceExtraction,sourceExtractionImports,layoutFixtureSource,compileReconstructedFixture,compileLayoutUnitPutHook,layoutSingletonSelectionSource} from './source-extraction-closure.mjs';
 import {bindReviewedKlaBoldRow} from '../src/pdf-style.mjs';
 import {fo13HostReading} from '../src/public-fo13-native-binding.mjs';
 import {prepareTelCompositeHostPlan} from '../src/public-tel-composite.mjs';
@@ -44,4 +44,20 @@ test('every extracted actual host selection and reconstructed proof mutation use
 test('actual shared unit.put extraction automatically acquires any added production hook import',async()=>{
  const source=await readFile(layoutFixtureSource,'utf8'),instrument=await compileLayoutUnitPutHook(source),u={put:v=>{u.tr=v;}},klaBoldRevisions=new WeakMap([[u,0]]),fo13Revisions=new WeakMap([[u,0]]),contextualStyleRevisions=new WeakMap([[u,0]]);
  instrument({section:{units:[u]},klaBoldRevisions,fo13Revisions,contextualStyleRevisions});u.put('new');assert.equal(u.tr,'new');assert.equal(klaBoldRevisions.get(u),1);assert.equal(fo13Revisions.get(u),1);assert.equal(contextualStyleRevisions.get(u),1);
+});
+
+
+test('legacy export selection includes actual singleton capture and checked dispatch in the same receiver scope',async()=>{
+ const source=await readFile(layoutFixtureSource,'utf8'),body=layoutSingletonSelectionSource(source);
+ assert.match(body,/const reviewedSingletonPages=createReviewedSingletonPageCollection\(\)/u);
+ assert.match(body,/async function checkedReviewedSingletonSave\(/u);
+ assert.match(body,/const singletonIntent=singletonEnabled\?reviewedSingletonPages\.captureOnly\(this,/u);
+ const run=await compileSourceExtraction({sourceURL:layoutFixtureSource,source,body:'return (function(){'+body+'\nreturn {singletonEnabled,singletonIntent,singletonTrace};}).call(ctx.doc)',prelude:'const {doc}=ctx,sections=doc.sections,previewPage=null,artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false};'});
+ const out=run({doc:{sections:[{p:1,units:[]}]}});
+ assert.deepEqual(out,{singletonEnabled:true,singletonIntent:null,singletonTrace:null});
+ for(const file of ['tel-composite-binding-proof.mjs','public-dual-bom-version.test.mjs']){
+  const text=await readFile(new URL(file,import.meta.url),'utf8');
+  assert.match(text,/layoutSingletonSelectionSource\((?:layout|src)\)/u);
+  assert.match(text,/\.call\(\{sections(?:,fileDigest:telCompositeEdition)?\}\)/u);
+ }
 });
