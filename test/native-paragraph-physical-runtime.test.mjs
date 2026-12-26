@@ -64,3 +64,38 @@ test('unbranded singleton candidate has no renderer or provider call',async()=>{
  assert.equal(await prepareReviewedSingletonNativeCarrier({input:{plan:{},style:{},target:'中文'},source:new Uint8Array(10),open:adapter,createCanvas:adapter,prepareDefaultFonts:adapter}),null);
  assert.equal(calls,0);
 });
+
+test('aligned exact opaque RGBA word shortcut equals the unchanged scalar path, including rejection order/detail and unaligned storage',()=>{
+ const frames=x=>[x.original,x.clean,x.expected,x.candidate];
+ const unalign=x=>{for(const f of frames(x)){const b=new Uint8ClampedArray(new ArrayBuffer(f.pixels.length+1),1,f.pixels.length);b.set(f.pixels);f.pixels=b;}return x;};
+ const run=(x,scale)=>{let reason=null,detail=null;const proof=proveReviewedSingletonRenderScale(x,scale,(r,d)=>{reason=r;detail=d??null;});return {proof,reason,detail};};
+ const cases=[()=>{},x=>{for(const f of frames(x))f.pixels[3]=254;},x=>{x.original.pixels[3]=254;},x=>{x.clean.pixels[3]=254;},x=>{x.expected.pixels[3]=254;},x=>{x.candidate.pixels[3]=254;},x=>x.ink(x.original,40,8),
+ x=>{x.ink(x.expected,27,3);x.ink(x.candidate,27,3);},x=>x.ink(x.candidate,10,3,255),
+ x=>{x.ink(x.clean,4,3,244);},x=>{x.original.pixels[(3*x.original.w+4)*4+1]=20;},
+ x=>{x.ink(x.expected,5,20);x.ink(x.candidate,5,20);},x=>{for(const f of frames(x))x.ink(f,42,28,55);},
+ x=>{Object.defineProperty(x.original.pixels,'byteOffset',{get(){throw Error('must not read override');}});},
+ x=>{Object.defineProperty(x.original.pixels,'byteLength',{get(){throw Error('must not read override');}});}];
+ for(const scale of [1,1.8,2.7,4,5])for(const mutate of cases){const x=fixture(),y=unalign(fixture());mutate(x);mutate(y);assert.deepEqual(run(x,scale),run(y,scale));}
+ let seed=0x5f1d903a;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};
+ for(let i=0;i<100;i++){
+  const a=fixture(),b=unalign(fixture());
+  for(let j=0;j<3;j++){const k=random()%4,n=random()%a.original.pixels.length,v=random()%256;frames(a)[k].pixels[n]=v;frames(b)[k].pixels[n]=v;}
+  assert.deepEqual(run(a,5),run(b,5));
+ }
+});
+
+test('exact source-byte fast comparison checks each word/tail, refuses fast path for unaligned/accessor/resizable views',async()=>{
+ const {fastExactPhysicalSourceBytesEqual:fast}=await import('../src/native-paragraph-physical-source.mjs');
+ const scalar=(a,b)=>a.length===b.length&&Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v);
+ for(const n of [0,1,3,4,5,7,8,31,32,33,65,127]){
+  const a=new Uint8Array(n),b=a.slice();for(let j=0;j<n;j++)a[j]=b[j]=(j*19)%256;
+  assert.equal(fast(a,b),scalar(a,b));
+  for(let i=0;i<n;i++){b[i]^=1;assert.equal(fast(a,b),scalar(a,b));b[i]^=1;}
+  assert.equal(fast(a,new Uint8Array(n+1)),false);
+ }
+ const a=new Uint8Array(new ArrayBuffer(69),4,65),b=new Uint8Array(new ArrayBuffer(69),4,65);b[64]=7;assert.equal(fast(a,b),false);b[64]=0;assert.equal(fast(a,b),true);
+ const c=new Uint8Array(new ArrayBuffer(66),1,65);assert.equal(fast(a,c),null);assert.equal(scalar(a,c),true);c[64]=9;assert.equal(fast(a,c),null);assert.equal(scalar(a,c),false);
+ const d=new Uint8Array(new ArrayBuffer(65,{maxByteLength:128}));assert.equal(fast(a,d),null);
+ const shared=new Uint8Array(new SharedArrayBuffer(65));assert.equal(fast(a,shared),null);
+ let reads=0;Object.defineProperty(b,'byteOffset',{get(){reads++;throw Error('override');}});assert.equal(fast(a,b),null);assert.equal(reads,0);
+});

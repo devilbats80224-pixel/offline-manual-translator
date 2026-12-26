@@ -17,6 +17,7 @@ import {reviewedCorpusTerms} from './verified-corpus-terms.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {bindNativeParagraphPhysicalReading,prepareReviewedSingletonCarrierInput,prepareReviewedSingletonJointCarrierInput,prepareReviewedSingletonCarrierWire} from './native-paragraph-physical-runtime.mjs';
+import {fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join(''),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export async function prepareReviewedSingletonWorkerSource({source,sourceSha,scopedPage,open,OPS,signal,onStage}={}){
@@ -25,7 +26,7 @@ export async function prepareReviewedSingletonWorkerSource({source,sourceSha,sco
   stage('wire');
   const wire=reviewedSingletonWireRequest(sourceSha,scopedPage);
   if(!wire||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||source.length<14||source.length>8*1024*1024||typeof open!=='function'||!OPS||signal?.aborted||await hash(source)!==sourceSha)return null;
-  const sealed=source.slice();let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&source.length===sealed.length&&Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v);}catch{return valid=false;}};
+  const sealed=source.slice();let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&source.length===sealed.length&&(fastExactPhysicalSourceBytesEqual(source,sealed)??Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v));}catch{return valid=false;}};
   if(!live())return null;
   task=open(sealed.slice());const pdf=await task.promise;
   if(pdf.numPages>24||pdf.numPages<wire.pageNumber||!live())return null;

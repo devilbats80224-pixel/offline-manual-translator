@@ -13,7 +13,26 @@ import {pdfWrapAtoms} from './layout-report.mjs';
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const bytes=v=>v instanceof Uint8Array&&Object.getPrototypeOf(v)===Uint8Array.prototype&&ArrayBuffer.isView(v)&&!['length','byteLength','byteOffset','buffer','slice','constructor'].some(k=>Object.hasOwn(v,k));
-const eqBytes=(v,w)=>bytes(v)&&bytes(w)&&v.length===w.length&&Uint8Array.prototype.every.call(w,(n,i)=>n===v[i]);
+// Exact fixed-buffer fast path. Returning null asks the existing caller to
+// retain its own scalar guard for unaligned/exotic storage. No native source
+// authority is inferred from equality, and no byte or tail is skipped.
+const typedBytes=Object.getPrototypeOf(Uint8Array.prototype);
+const byteOffsetOf=Object.getOwnPropertyDescriptor(typedBytes,'byteOffset').get,byteLengthOf=Object.getOwnPropertyDescriptor(typedBytes,'byteLength').get,bufferOf=Object.getOwnPropertyDescriptor(typedBytes,'buffer').get;
+const resizableOf=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
+export function fastExactPhysicalSourceBytesEqual(a,b){
+ try{
+  if(!bytes(a)||!bytes(b)||!resizableOf)return null;
+  const ab=bufferOf.call(a),bb=bufferOf.call(b),ao=byteOffsetOf.call(a),bo=byteOffsetOf.call(b),n=byteLengthOf.call(a);
+  if(Object.getPrototypeOf(ab)!==ArrayBuffer.prototype||Object.getPrototypeOf(bb)!==ArrayBuffer.prototype||resizableOf.call(ab)!==false||resizableOf.call(bb)!==false||ao%4||bo%4||n!==a.length||byteLengthOf.call(b)!==b.length)return null;
+  if(n!==b.length)return false;
+  const count=Math.floor(n/4),aw=new Uint32Array(ab,ao,count),bw=new Uint32Array(bb,bo,count);let i=0;
+  for(;i+8<=count;i+=8)if(((aw[i]^bw[i])|(aw[i+1]^bw[i+1])|(aw[i+2]^bw[i+2])|(aw[i+3]^bw[i+3])|(aw[i+4]^bw[i+4])|(aw[i+5]^bw[i+5])|(aw[i+6]^bw[i+6])|(aw[i+7]^bw[i+7]))!==0)return false;
+  for(;i<count;i++)if(aw[i]!==bw[i])return false;
+  for(let j=count*4;j<n;j++)if(a[j]!==b[j])return false;
+  return true;
+ }catch{return null;}
+}
+const eqBytes=(v,w)=>bytes(v)&&bytes(w)&&v.length===w.length&&(fastExactPhysicalSourceBytesEqual(v,w)??Uint8Array.prototype.every.call(w,(n,i)=>n===v[i]));
 const finite=n=>typeof n==='number'&&Number.isFinite(n),box=q=>Array.isArray(q)&&q.length===4&&q.every(finite)&&q[0]<q[2]&&q[1]<q[3];
 const inside=(a,b)=>a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3];
 const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);

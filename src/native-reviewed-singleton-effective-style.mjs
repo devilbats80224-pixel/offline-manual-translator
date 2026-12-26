@@ -2,7 +2,7 @@
 // not the same complete glyph face: subset-only outlines remain unresolved.
 // Never used by the existing strict uniform painter or any paint admission.
 import {PDFDocument,PDFName,PDFDict,PDFArray,PDFRawStream} from 'pdf-lib';
-import {nativeParagraphPhysicalSourceCurrent} from './native-paragraph-physical-source.mjs';
+import {nativeParagraphPhysicalSourceCurrent,fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
 import {captureBoundedNativeLogicalStyleTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {proveNativeOriginalResourcePreservation} from './native-original-resource-preservation.mjs';
 import {readBoundedNativeContentStream} from './pdf-native-resource-witness.mjs';
@@ -15,7 +15,7 @@ const fixed=v=>{
   const b=bufferOf.call(v);return b instanceof ArrayBuffer&&Object.getPrototypeOf(b)===ArrayBuffer.prototype&&resizable.call(b)===false;
  }catch{return false;}
 };
-const equal=(a,b)=>fixed(a)&&a.length===b.length&&Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v);
+const equal=(a,b)=>fixed(a)&&a.length===b.length&&(fastExactPhysicalSourceBytesEqual(a,b)??Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v));
 const fields=['/Ascent','/CapHeight','/Descent','/FontBBox','/FontFamily','/FontStretch','/FontWeight','/ItalicAngle','/StemV','/Type','/XHeight'];
 const exactTableNames=['OS/2','hhea','fpgm','prep','cvt '];
 function tables(bytes){

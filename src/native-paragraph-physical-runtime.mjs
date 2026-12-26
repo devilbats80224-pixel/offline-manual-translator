@@ -4,7 +4,7 @@
 // final Save bytes. Neither a screened draft nor these supplied frames prove
 // that a real carrier was produced. No model, OCR, learning or I/O here.
 import {committedContinuedParagraphReadingCurrent} from './source-semantic-group.mjs';
-import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow} from './native-paragraph-physical-source.mjs';
+import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow,fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
 import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from './native-reviewed-singleton-effective-style.mjs';
 import {prepareReviewedNativeSingletonJointSourceOmission} from './pdf-native-scoped-omission.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
@@ -129,7 +129,16 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
     }
     return hold('exterior-delta');
   };
+  // Only independently captured, aligned fixed RGBA views may use this
+  // exact equality shortcut. The four words agree (including alpha==255);
+  // every changed or nonopaque pixel still takes the original scalar path,
+  // with its original ordered rejection reason and detailed exterior audit.
+  const typed=Object.getPrototypeOf(Uint8Array.prototype),getOffset=Object.getOwnPropertyDescriptor(typed,'byteOffset').get,getLength=Object.getOwnPropertyDescriptor(typed,'byteLength').get;
+  const wordViews=independentNativeParagraphFrames(frames)&&[o,c,e,f].every((v,i)=>Object.getOwnPropertyDescriptor(frames[i],'pixels')?.value===v&&!['length','byteLength','byteOffset','buffer'].some(k=>Object.hasOwn(v,k))&&getOffset.call(v)%4===0&&getLength.call(v)===o.length)?[o,c,e,f].map(v=>new Uint32Array(v.buffer,getOffset.call(v),getLength.call(v)/4)):null;
+  const alphaMask=new Uint32Array(Uint8Array.of(0,0,0,255).buffer)[0], [ow,cw,ew,fw]=wordViews??[];
   for(let k=0;k<o.length;k+=4){
+   if(wordViews){const i=k/4,x=ow[i];if(((x&alphaMask)>>>0)===alphaMask&&x===cw[i]&&x===ew[i]&&x===fw[i])continue;}
+
    // Explicit rendered target independently equals actual candidate,
    // including bytes that neither proof intended to modify.
    if(frames.some(v=>v.pixels[k+3]!==255))return hold('alpha');
@@ -303,7 +312,7 @@ const immutable=x=>{if(x&&typeof x==='object'&&!ArrayBuffer.isView(x)){for(const
 const overlapScopes=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
 export function reviewedSingletonJointCarrierInputCurrent(input,source){
  const r=jointInputs.get(input);if(!r||!r.valid||r.source!==source)return false;
- try{return r.valid=r.live()&&input.omitted.bytes.length===r.sealed.length&&Uint8Array.prototype.every.call(r.sealed,(v,i)=>input.omitted.bytes[i]===v);}
+ try{return r.valid=r.live()&&input.omitted.bytes.length===r.sealed.length&&(fastExactPhysicalSourceBytesEqual(input.omitted.bytes,r.sealed)??Uint8Array.prototype.every.call(r.sealed,(v,i)=>input.omitted.bytes[i]===v));}
  catch{return r.valid=false;}
 }
 // One original page, independently committed exact singleton readings.
