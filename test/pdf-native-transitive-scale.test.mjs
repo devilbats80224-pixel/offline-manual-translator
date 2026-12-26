@@ -370,13 +370,16 @@ test('uniform baseline stripes intersecting the ROI avoid redundant source alloc
  }
 });
 
-test('all five scales reuse one budget-accounted source decoder scratch rather than allocating per comparison stripe',async()=>{
+test('all five scales retain exact decoded source stripes across independent comparison planes with no more than existing budget',async()=>{
  for(const mode of ['ownership','final'])for(const scale of [1,1.8,2.7,4,5]){
   const s=setup({mode}),cap=await captureNativeTransitiveScale({...s,width,height,group,scale});
   assert.ok(cap);
-  // Both source stripes are nonuniform; each of the two independent
-  // source-comparison planes requires both exactly decoded stripes.
-  assert.equal(cap.stats().reusedBaselineStripeReads,4);assert.equal(cap.stats().baselineStripeScratchAllocations,1);
+  // Both source stripes are nonuniform; the second independent
+  // comparison reuses the same exact original bytes, not its output.
+  assert.equal(cap.stats().reusedBaselineStripeReads,2);
+  assert.equal(cap.stats().pairedBaselineHits,2);
+  assert.equal(cap.stats().pairedBaselineBytes,width*height*4);
+  assert.equal(cap.stats().baselineStripeScratchAllocations,1);
   for(const [i,read] of cap.readers.entries())for(const xy of [[0,0,9,32],[0,32,9,8],[2,30,5,5]])assert.deepEqual(new Uint8ClampedArray(read(...xy)),s.set[i](...xy));
   assert.ok(cap.stats().peak<=8*1024*1024);cap.close();assert.equal(cap.stats().bytes,0);
  }
@@ -394,5 +397,17 @@ test('nonuniform complete exterior stripes compare each full source relation in 
   assert.ok(cap);assert.equal(cap.stats().pairedExteriorBatchCalls,4);
   for(let y=0;y<H;y+=32)for(let i=0;i<paints.length;i++)assert.deepEqual(new Uint8ClampedArray(cap.readers[i](0,y,W,32)),paints[i](0,y,W,32));
   cap.close();assert.equal(cap.stats().bytes,0);
+ }
+});
+
+test('paired decoded source reuse is optional when idle budget cannot preserve full readback headroom',async()=>{
+ const {createNativeSourceRasterCache}=await import('../src/pdf-native-source-raster-cache.mjs');
+ for(const mode of ['ownership','final']){
+  const s=setup({mode}),open=()=>{},cache=createNativeSourceRasterCache({sourceSha:binding.sourceSha,pageNumber:binding.pageNumber,open,createCanvas:s.createCanvas,limit:256*1024});
+  for(const p of s.planes)p.viewport.transform=[1,0,0,-1,0,height];
+  const cap=await captureNativeTransitiveScale({...s,width,height,group,open,sourceCache:cache});
+  assert.ok(cap);assert.equal(cap.stats().pairedBaselineHits,0);assert.equal(cap.stats().pairedBaselineBytes,0);assert.equal(cap.stats().reusedBaselineStripeReads,4);
+  for(const [i,read] of cap.readers.entries())assert.deepEqual(new Uint8ClampedArray(read(0,0,width,32)),s.set[i](0,0,width,32));
+  assert.ok(cap.stats().peak<=256*1024);cap.close();cache.close();assert.equal(cap.stats().bytes,0);
  }
 });

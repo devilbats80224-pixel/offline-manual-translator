@@ -27,18 +27,43 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  const readRoot=stripeReader({archive,width,height,stripeRows:rows}),regions=[];
  const root=(...args)=>{if(closed)return null;if(timing!==true)return readRoot(...args);const started=clock();try{return readRoot(...args);}finally{baselineReadMs+=clock()-started;}};
  let active,closed=false,done=false,live=0,peak=0,baselineScratch=null,releaseBaselineScratch;
- let reusedBaselineStripeReads=0,baselineStripeScratchAllocations=0;
- const dropBaselineScratch=()=>{baselineScratch=null;releaseBaselineScratch?.();releaseBaselineScratch=undefined;};
+ let reusedBaselineStripeReads=0,baselineStripeScratchAllocations=0,pairedBaselineHits=0,pairedBaselineBytes=0;
+ let pairedArena=null,releasePairedArena,pairedAt=0,firstComparison=true;
+ const pairedStripes=new Map();
+ const dropBaselineScratch=()=>{
+  pairedStripes.clear();pairedArena=null;releasePairedArena?.();releasePairedArena=undefined;
+  baselineScratch=null;releaseBaselineScratch?.();releaseBaselineScratch=undefined;
+ };
  // One exact private stripe scratch, reserved against the same shared
  // archive budget. If not enough idle capacity, retain the old reader.
  const prepareBaselineScratch=()=>{
   const n=width*Math.min(rows,height)*4,release=budget.reserve(n);if(!release)return;
   try{baselineScratch=new Uint8Array(n);releaseBaselineScratch=release;baselineStripeScratchAllocations++;}catch{release();}
  };
+ // The two independently rendered comparison planes read the same
+ // immutable original archive. Keep a small exact decoded prefix of its
+ // nonuniform stripes only in otherwise-idle budget. Reserve the entire
+ // existing maximum 6 MiB comparison readback headroom first, so this
+ // cannot reduce its batch size or evict any source-cache lease.
+ const preparePairedArena=()=>{
+  if(!baselineScratch)return;
+  const {bytes:held,limit}=budget.stats(),n=Math.floor(Math.min(width*height*4,2*1024*1024,Math.max(0,limit-held-6*1024*1024))/4)*4;
+  if(n<width*Math.min(rows,height)*4)return;
+  const release=budget.reserve(n);if(!release)return;
+  try{pairedArena=new Uint8Array(n);releasePairedArena=release;pairedBaselineBytes=n;}catch{release();}
+ };
  const baselineStripe=(y,h)=>{
+  const key=y/rows,n=width*h*4,cached=pairedStripes.get(key);
+  if(cached){if(cached.byteLength!==n)return null;pairedBaselineHits++;return cached;}
   if(!baselineScratch)return root(0,y,width,h);
-  const started=clock(),out=baselineScratch.subarray(0,width*h*4);
-  try{if(!archive.readInto(y/rows,out))return null;reusedBaselineStripeReads++;return out;}
+  const retain=firstComparison&&pairedArena&&pairedAt+n<=pairedArena.length;
+  const started=clock(),out=retain?pairedArena.subarray(pairedAt,pairedAt+n):baselineScratch.subarray(0,n);
+  try{
+   if(!archive.readInto(key,out))return null;
+   reusedBaselineStripeReads++;
+   if(retain){pairedStripes.set(key,out);pairedAt+=n;}
+   return out;
+  }
   finally{if(timing===true)baselineReadMs+=clock()-started;}
  };
  const close=(keep=false)=>{
@@ -229,12 +254,14 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  try{
   if(!borrowed&&!await render(0,(a,y)=>{if(timing!==true)return archive.add(y/rows,a);const started=clock();try{return archive.add(y/rows,a);}finally{archiveAddMs+=clock()-started;}}))return null;
   const retained=createRegion(false);if(!retained)return null;
-  prepareBaselineScratch();
+  prepareBaselineScratch();preparePairedArena();
   let readers,proof;
   if(ownership){
    // R=O outside, D=O outside, D=R inside; exact equality D=R
    // everywhere may then be represented by one scoped retained reader.
-   if(!await render(3,compareStripe(retained,false,false,'owned-retained'))||!await render(2,compareStripe(retained,false,true)))return null;
+   if(!await render(3,compareStripe(retained,false,false,'owned-retained')))return null;
+   firstComparison=false;
+   if(!await render(2,compareStripe(retained,false,true)))return null;
    dropBaselineScratch(); // Owned exterior is independently white; no source decode required.
    const owned=createRegion(true);
    if(!owned||!await render(1,compareStripe(owned,true,false)))return null;
@@ -247,7 +274,9 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   }else{
    // V=O outside, F=O outside, F=V inside: still a full comparison of
    // independently rendered visual and final—not a cropped assumption.
-   if(!await render(1,compareStripe(retained,false,false,'visible'))||!await render(2,compareStripe(retained,false,true)))return null;
+   if(!await render(1,compareStripe(retained,false,false,'visible')))return null;
+   firstComparison=false;
+   if(!await render(2,compareStripe(retained,false,true)))return null;
    dropBaselineScratch();
    const change=readRegion(retained);readers=[root,change,change];
    if(!changed)return null;
@@ -255,7 +284,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   }
   if(signal?.aborted||closed)return null;
   done=true;
-  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,elidedInteriorBaselineReads,pairedExteriorBatchCalls,reusedBaselineStripeReads,baselineStripeScratchAllocations,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs),archiveAddMs:Math.round(archiveAddMs),baselineReadMs:Math.round(baselineReadMs),exteriorCompareMs:Math.round(exteriorCompareMs),interiorCompareMs:Math.round(interiorCompareMs),roiMaterializeMs:Math.round(roiMaterializeMs)}}:{})}),
+  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,elidedInteriorBaselineReads,pairedExteriorBatchCalls,reusedBaselineStripeReads,baselineStripeScratchAllocations,pairedBaselineHits,pairedBaselineBytes,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs),archiveAddMs:Math.round(archiveAddMs),baselineReadMs:Math.round(baselineReadMs),exteriorCompareMs:Math.round(exteriorCompareMs),interiorCompareMs:Math.round(interiorCompareMs),roiMaterializeMs:Math.round(roiMaterializeMs)}}:{})}),
    close(keepSource=false){close(keepSource===true&&ownership&&!signal?.aborted);signal?.removeEventListener('abort',cancel);}});
   proofs.set(capture,{mode,width,height,scale,binding,group:group.slice(),proof,active:()=>!closed&&!signal?.aborted});
   return capture;
