@@ -341,3 +341,31 @@ test('actual timing-only scale detail measures every category without changing b
   timed.close();untimed.close();assert.equal(timed.stats().bytes,0);assert.equal(untimed.stats().bytes,0);
  }
 });
+
+test('uniform baseline stripes intersecting the ROI avoid redundant source allocations at all five scales, with unchanged exact plane evidence',async()=>{
+ const W=64,H=96,G=[4,21,60,75],area=W*32*4;
+ // Middle stripe is nonuniform and carries actual old ink. The first and
+ // last stripes intersect this same target and are independently uniform.
+ for(const scale of [1,1.8,2.7,4,5]){
+  for(const failure of [null,'visual-exterior','final-exterior','final-interior','alpha']){
+   const original=canvasSource([10,45,old]),visible=canvasSource([14,45,chinese],...(failure==='visual-exterior'?[[0,24,foreign]]:[]),...(failure==='alpha'?[[15,50,[0,0,0,254]]]:[]));
+   const final=canvasSource([14,45,chinese],...(failure==='final-exterior'?[[63,70,foreign]]:[]),...(failure==='final-interior'?[[15,70,foreign]]:[]),...(failure==='alpha'?[[15,50,[0,0,0,254]]]:[]));
+   const paints=[original,visible,final];
+   let renders=0;
+   const planes=paints.map(paint=>({viewport:{width:W,height:H},page:{render({canvas}){renders++;canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+   const createCanvas=(w,h)=>({width:w,height:h,getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}});
+   const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas});
+   assert.equal(!!cap,!failure);
+   if(!cap)continue;
+   assert.equal(renders,3);
+   // Before: zero bytes elided, since every stripe intersects the ROI.
+   // After: both independently uniform stripes on both comparison planes.
+   assert.equal(cap.stats().elidedBaselineBytes,4*area);
+   const [originalRead,visualRead,finalRead]=cap.readers;
+   const layer=bindExactTransitiveLayer(cap,{original:originalRead,visual:visualRead,final:finalRead,width:W,height:H,group:G,binding,scale});
+   assert.deepEqual(exactTransitiveProof(layer,{mode:'final',scale,binding}),{changed:2});
+   for(let y=0;y<H;y+=32)for(let i=0;i<3;i++)assert.deepEqual(new Uint8ClampedArray(cap.readers[i](0,y,W,32)),paints[i](0,y,W,32));
+   cap.close();assert.equal(cap.stats().bytes,0);
+  }
+ }
+});

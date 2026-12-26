@@ -150,8 +150,8 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    // frame. Outside the target, checking every new word for exactly that
    // constant is equivalent to allocating a fresh, uniform RGBA stripe.
    const exterior=y+h<=top||y>=bottom;
-   const uniform=exterior?(blank?0xffffffff:archive.uniformWord(y/rows)):undefined;
-   if(uniform!==undefined){
+   const uniform=blank?0xffffffff:archive.uniformWord(y/rows);
+   if(exterior&&uniform!==undefined){
     if(measure&&!opaque(uniform))return false;
     const started=clock(),equal=allNativeWordsEqual(a,uniform);if(timing===true)exteriorCompareMs+=clock()-started;
     if(!equal)return false;
@@ -160,18 +160,27 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
     if(!blank)elidedBaselineBytes+=rgba.byteLength;
     return true;
    }
-   const before=blank?null:root(0,y,width,h);
-   if(!blank&&!before)return false;
+   // A uniform archive stripe intersecting the target has the same
+   // exact constant evidence as an exterior-only stripe. No full source
+   // RGBA allocation is needed merely to obtain that expected word.
+   const before=uniform===undefined?root(0,y,width,h):null;
+   if(uniform===undefined&&!before)return false;
    const expected=before&&view(before);
+   if(!blank&&uniform!==undefined)elidedBaselineBytes+=rgba.byteLength;
    // Fuse the measured-plane opacity/ink scan with the already required
    // exact exterior comparisons. Each fresh pixel is checked once per
    // required relation; retained counts still include the entire viewport.
    function checkExteriorWords(start,end){
+    if(uniform!==undefined){
+     if(measure&&!opaque(uniform)||!allNativeWordsEqual(a.subarray(start,end),uniform))return false;
+     if(measure==='owned-retained'&&uniform!==0xffffffff)retainedInk+=end-start;
+     return true;
+    }
     if(measure==='owned-retained'){
-     for(let k=start;k<end;k++){const word=a[k];if(word!==(blank?0xffffffff:expected[k])||!opaque(word))return false;if(word!==0xffffffff)retainedInk++;}
+     for(let k=start;k<end;k++){const word=a[k];if(word!==(expected[k])||!opaque(word))return false;if(word!==0xffffffff)retainedInk++;}
     }else if(measure==='visible'){
-     for(let k=start;k<end;k++){const word=a[k];if(word!==(blank?0xffffffff:expected[k])||!opaque(word))return false;}
-    }else for(let k=start;k<end;k++)if(a[k]!==(blank?0xffffffff:expected[k]))return false;
+     for(let k=start;k<end;k++){const word=a[k];if(word!==(expected[k])||!opaque(word))return false;}
+    }else for(let k=start;k<end;k++)if(a[k]!==(expected[k]))return false;
     return true;
    }
    const exteriorWords=timing!==true?checkExteriorWords:(start,end)=>{const started=clock();try{return checkExteriorWords(start,end);}finally{exteriorCompareMs+=clock()-started;}};
@@ -188,7 +197,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
      if(measure==='owned-retained'){
       for(let k=left;k<right;k++){const word=a[a0+k];if(!opaque(word))return false;if(word!==0xffffffff)retainedInk++;}
      }else if(measure==='visible'){
-      for(let k=left;k<right;k++){const word=a[a0+k],beforeWord=expected[a0+k];if(!opaque(word)||!opaque(beforeWord))return false;if(word!==beforeWord)changed++;}
+      for(let k=left;k<right;k++){const word=a[a0+k],beforeWord=uniform===undefined?expected[a0+k]:uniform;if(!opaque(word)||!opaque(beforeWord))return false;if(word!==beforeWord)changed++;}
      }
     }
     if(timing===true)interiorCompareMs+=Math.max(0,clock()-started-materialized);
