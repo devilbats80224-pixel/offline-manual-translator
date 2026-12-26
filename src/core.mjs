@@ -899,6 +899,34 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
       if(!modelIssues(marked).length)return {text:marked,caution,review:true};
     }
   }
+  // Some local translators discard the synthetic protected marker alphabet.
+  // Recover a complete *descriptive* source once with the original terminology
+  // visible to the same local engine. This is never procedure approval:
+  // conditions, negation, directions and risky instructions retain their
+  // original stronger contracts. Require exact, unique anchors and no Latin
+  // residue outside their approved target representations.
+  if(!compactBudget.readingUsed&&lockedTerminology&&prompt!==input&&source.length<=360&&
+     /[.!?]$/u.test(source.trim())&&!/[!?;\r\n]/u.test(source.trim())&&
+     (source.match(/[A-Za-z]+/gu)??[]).length>=6&&
+     !preserveInstruction(source)&&
+     !/\b(?:not|never|no|without|except|only|before|after|unless|until|if|when|while|must|shall|should|may|can|cannot|will|would|could|might|do|avoid|left|right|above|below|upward|downward|direction|open|close|remove|install|load|unload|tighten|loosen|apply|clean|wipe|scrub|rinse|wait)\b/iu.test(source)&&
+     primaryIssues.some(x=>['draft-empty','draft-no-target-script','draft-source-echo','protected-anchor-unmatched','english-clause-left'].includes(x))&&
+     spans.length>0&&new Set(spans.map(x=>x.value)).size===spans.length){
+    compactBudget.readingUsed=true;
+    const originalInput=source; // distinct from protected model request, not a fragment
+    const candidate=await call(originalInput,'whole-source-reading-retry');
+    const fixed=alignWholeSentence(candidate,spans);
+    if(fixed!==null&&!modelIssues(fixed).length&&admitsDomainSentence(source,fixed)){
+      let rest=fixed,unique=true;
+      for(const token of spans){
+        const matches=[...rest.matchAll(new RegExp(literal(token.value),'gu'))];
+        if(matches.length!==1){unique=false;break;}
+        rest=rest.replace(token.value,' ');
+      }
+      if(unique&&!/\p{Script=Latin}/u.test(rest)&&(rest.match(/\p{Script=Han}/gu)??[]).length>=4&&/[。.!?]$/u.test(fixed))
+        return {text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-reading-retry'};
+    }
+  }
   // Never translate isolated gaps: without their object or condition they can invert the operation.
   let explained=source;
   for(const token of [...spans].reverse())explained=explained.slice(0,token.start)+token.value+explained.slice(token.end);
