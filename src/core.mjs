@@ -96,14 +96,21 @@ export function restore(raw, seq) {
 // repair of a damaged marker. The original full source remains the QA owner.
 // A completely delimited legacy marker with ONLY lost zero padding is
 // evidence of one transport failure, not permission to restore its output.
-// Require the whole expected ordered identity sequence before selecting the
-// independently tested zero-free encoding for the existing retry budget.
+// A strictly ordered subset of known identities with lost padding is
+// also evidence for the encoding choice, never for recovery of the damaged
+// answer. The next single retry must reproduce EVERY exact new marker.
 function legacyPaddingDamage(raw,protectedInput){
  if(typeof raw!=='string'||raw.length>2200||!protectedInput?.seq.length||protectedInput.seq.length>24)return false;
  const marks=[...raw.matchAll(/(?<![A-Za-z0-9])QZXMNAB(\d{1,4})CDXZQ(?![A-Za-z0-9])/gu)];
- if(marks.length!==protectedInput.seq.length||!marks.some(m=>m[1].length<4))return false;
- if(marks.some((m,i)=>m[1].padStart(4,'0')!==protectedInput.seq[i][0].slice(7,11)))return false;
- return !leakedMarker(raw.replace(/QZXMNAB\d{1,4}CDXZQ/gu,''))&&!/XZQ/iu.test(raw.replace(/QZXMNAB\d{1,4}CDXZQ/gu,''));
+ if(!marks.length||marks.length>protectedInput.seq.length||!marks.some(m=>m[1].length<4))return false;
+ const expected=protectedInput.seq.map(([marker])=>marker.slice(7,11));
+ let prior=-1;
+ for(const m of marks){
+  const at=expected.indexOf(m[1].padStart(4,'0'));
+  if(at<0||at<=prior)return false;prior=at;
+ }
+ const remainder=raw.replace(/(?<![A-Za-z0-9])QZXMNAB\d{1,4}CDXZQ(?![A-Za-z0-9])/gu,'');
+ return !leakedMarker(remainder)&&!/(?:Q[ -]?Z[ -]?X|CD[ -]?XZ|XZQ)/iu.test(remainder);
 }
 function compactProtectedSentence(source,protectedInput,paddingDamage=false){
   if(source.length>550||!/^[A-Z]/u.test(source.trim())||!/[.!?]$/u.test(source.trim())||

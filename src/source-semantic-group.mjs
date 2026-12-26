@@ -187,6 +187,11 @@ const exactBrandOrder=(source,target)=>{
 const clean=(s,t,maintenance)=>typeof t==='string'&&!!t.trim()&&
  (s===t?printedLiteralPolicy(s,{maintenanceContext:maintenance}).approved:
   han.test(t)&&printedNumericInvariant(s,t).exact&&!translationIssues(s,t,maintenance).length&&admitsDomainSentence(s,t)&&conditionScreen(s,t)&&exactBrandOrder(s,t));
+// Standalone reconstructed logical source uses the same complete-reading
+// quality screen without claiming a physical native group or placement.
+export function screenClosedSourceOnlyDraft(source,target,{maintenance=false}={}){
+ try{const parts=completeParagraphParts(source);return parts?.length===1&&parts[0]===source&&clean(source,target,maintenance)&&source!==target;}catch{return false;}
+}
 const boundary=(left,right)=>/[.!?][ \t\r\n]*$/u.test(left)&&/^[ \t\r\n]*[A-Z\d]/u.test(right)&&
  (/\s$/u.test(left)||/^\s/u.test(right))&&!/\b(?:Fig|No|Dr|Mr|Mrs|Ms|vs|e\.g|i\.e|approx|min|sec)\.[ \t\r\n]*$/iu.test(left);
 // A closed whole-source paragraph has an exact ordered sentence plan.
@@ -261,6 +266,11 @@ export function continuedParagraphReadingCurrent(reading,doc){
  if(!r||r.doc!==doc||!r.valid)return false;
  try{r.valid=Boolean(r.current()&&nativeSemanticGroupCurrent(r.group,doc)&&reading.text===r.text);return r.valid;}
  catch{r.valid=false;return false;}
+}
+// A grouped preview draft is not a durable source capability until the
+// existing live page commit has succeeded. This is still reading-only.
+export function committedContinuedParagraphReadingCurrent(reading,doc){
+ const r=wholeParagraphReadings.get(reading);return !!r?.committed&&continuedParagraphReadingCurrent(reading,doc);
 }
 // Only a still-current pending reading can cross the page commit boundary.
 // This merely retains its review reading; no native paint or TM grant.

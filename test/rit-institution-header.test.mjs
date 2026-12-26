@@ -52,7 +52,7 @@ test('actual RIT restore branch publishes original through the shared staged pag
  const commit=app.slice(commitStart,commitEnd);
  assert.ok(commit.includes('for(const commit of stagedPuts)commit();')&&commit.includes('}else receipt[i]=restoredRow;'));
  const run=new Function('verifiedInstitutionHeaderLiteral','state',`
-  const {receipt,j,stagedMemory,restoredContext,u}=state,i=0,originalReceipt=receipt[i],reviewedMemory={current:()=>state.live},restoreFooterDrafts=[];
+  const {receipt,j,stagedMemory,restoredContext,u}=state,i=0,originalReceipt=receipt[i],reviewedMemory={current:()=>state.live},restoreFooterDrafts=[],restoreSplitReadings=[];
   const receiptCurrent=()=>receipt[i]===originalReceipt;let provePublicResult=true;
   `+app.slice(rowStart,rowEnd)+`
   for(const [k,unit] of [[0,u]]){const u=unit;

@@ -1,3 +1,4 @@
+import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent} from './native-paragraph-physical-runtime.mjs';
 import {stickyHeldConfirmationCurrent,takeHeldConfirmationRecord,takeOwnerContinuationRecord} from './ocr-coverage.mjs';
 import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence} from './pdf-native-atomic-primary-wire.mjs';
 import {requestMeta} from './local-model-request-observation.mjs';
@@ -19,6 +20,8 @@ import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextual
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
+import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipPrintedManufacturer} from './native-split-clip-runtime.mjs';
+import {resolveReviewedLogicalSource} from './logical-contextual-source.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
 import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
@@ -74,7 +77,7 @@ import {glossarySeed,parseGlossary,splitLong,renderText,nativeParagraphMemberEst
 import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
-import {composeSemanticChunkDraft,nativeSemanticGroupsForPage,completeParagraphParts,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
+import {composeSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,completeParagraphParts,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalsCurrent} from './translation-time-association.mjs';
 import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,imageCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
@@ -409,7 +412,8 @@ if(!fullSopOffline&&!__LITE__&&nativeFallback.supported()){
 
 const scopeFor=j=>['fab','litho'].includes($('profile').value)?$('profile').value:j?.profile??'fab';
 const chamberScopeFor=j=>scopeFor(j)==='fab'?j?.contextChamber?.scope??null:null;
-const privateEntriesFor=j=>(fullSopOffline?(j?.sessionContextualEntries??[]):memoryOption.checkbox.checked?corrections:[]).filter(x=>!unrelatedDomainSenseIssues(x.source,x.translation).length);
+const activePrivateEntriesFor=j=>fullSopOffline?(j?.sessionContextualEntries??[]):memoryOption.checkbox.checked?corrections:[];
+const privateEntriesFor=j=>activePrivateEntriesFor(j).filter(x=>!unrelatedDomainSenseIssues(x.source,x.translation).length);
 const exactPrivateSlotsFor=j=>Boolean(j?.doc?.fileDigest)&&privateEntriesFor(j).some(x=>x.association?.edition===j.doc.fileDigest&&x.scope===fileCorrectionScope(scopeFor(j),j.doc.fileDigest));
 async function publicFixtureBinding(j){
  return createPublicSyntheticBinding({job:j,docCurrent:()=>jobs.length===1&&jobs[0]===j&&current===j?j.doc:null,scopeCurrent:()=>fileCorrectionScope(scopeFor(j),j.doc.fileDigest),
@@ -729,19 +733,29 @@ async function retrySettledEvidence(){
   const controller=new AbortController(), signal=controller.signal;
   const stamp=activeGlossary(job), correctionSnapshot=corrections;
   const terms=termsFor(job,stamp), changedPages=new Set();
+  const retryDoc=job.doc, originalCandidates=new Set(retryDoc.sections.flatMap(s=>retryDoc.nativeSplitClipCandidatesAt?.(s.p)??[])), retrySources=new Map();
+  const currentRetrySource=({section,unit,source})=>{
+   if(job.doc!==retryDoc)return null;
+   const page=retryDoc.sections[section],target=page?.units?.[unit];
+   if(!target||target.text!==source||originalCandidates.has(target)||retryDoc.nativeSplitClipCandidatesAt?.(page.p)?.includes(target))return null;
+   return {page,target};
+  };
   halt=controller;running=job;setButtons();
   try{
    await retryLateVerifiedTerms(job.sections,before,after,{
-    resolve:({section,source})=>{
-     if(findScopedCorrection(corrections,memoryScopeFor(job),source)!==null)return null;
+    resolve:item=>{
+     const {section,source}=item,sourceBinding=currentRetrySource(item);
+     if(!sourceBinding||findScopedCorrection(corrections,memoryScopeFor(job),source)!==null)return null;
+     retrySources.set(item,sourceBinding);
      const context=maintenanceRenderingContext(job.doc,section,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope);
      return sourceConflictFor(source,after,terms)?readPrintedConflict(source,after,terms,(text,reason)=>translateOnDemand(text,signal,requestMeta('late-retry',context,null,reason)),context):renderText(source,terms,(text,reason)=>translateOnDemand(text,signal,requestMeta('late-retry',context,null,reason)),context);
     },
-    shouldStop:()=>signal.aborted||!jobs.includes(job)||correctionSnapshot!==corrections||
+    shouldStop:()=>signal.aborted||!jobs.includes(job)||job.doc!==retryDoc||correctionSnapshot!==corrections||
      activeGlossary(job)!==stamp||job.docConsumables!==after,
-    commit:({section,unit,source},result)=>{
-     const target=job.doc.sections[section]?.units?.[unit];
-     if(target?.text!==source||sourceConflictFor(source,after,terms)&&!result.sourceConflict)return false;
+    commit:(item,result)=>{
+     const {section,unit,source}=item,binding=retrySources.get(item),live=currentRetrySource(item);
+     if(!live||!binding||live.page!==binding.page||live.target!==binding.target||sourceConflictFor(source,after,terms)&&!result.sourceConflict)return false;
+     const target=live.target;
      const previous=job.sections[section],out={...previous,result:previous.result.slice(),unresolved:previous.unresolved.slice()};
      out.result[unit]=result.text;out.unresolved[unit]=false;
      target.put(result.text);job.sections[section]=out;
@@ -1216,6 +1230,141 @@ async function reconstructedBodySection(j,body){
 // result. No synthetic row, original-position stamp, restored TM or
 // durable automatic relation can acquire this review-only reading.
 const nativeParagraphReadings=new WeakMap();
+const nativeParagraphAttempts=new WeakMap();
+const revokedNativeParagraphAttempts=new WeakSet();
+const unboundNativeParagraphAttempts=new WeakSet();
+function nativeParagraphObservation(j,body){
+ try{
+  const doc=j?.doc,attempts=nativeParagraphAttempts.get(body);
+  if(!doc||!attempts?.length||!j.sections.includes(body))return [];
+  return attempts.map(attempt=>{
+   const {group,reading,current}=attempt,members=group.members.map(m=>({page:m.page,ordinal:m.ordinal+1}));
+   const bound=()=>j.doc===doc&&j.sections.includes(body)&&nativeSemanticGroupCurrent(group,doc)&&group.members.every(m=>{
+    const u=doc.sections[m.page-1]?.units[m.ordinal];return u&&body.lines[m.ordinal]===u.text&&body.result[m.ordinal]===u.text&&body.unresolved?.[m.ordinal]===true;
+   });
+   if(!bound())unboundNativeParagraphAttempts.add(attempt);
+   if(unboundNativeParagraphAttempts.has(attempt))return {members,status:'whole-reading-unbound',source:null,target:null};
+   let live=false;
+   try{live=current()===true&&(!reading||continuedParagraphReadingCurrent(reading,doc));}catch{}
+   if(!bound())unboundNativeParagraphAttempts.add(attempt);
+   if(unboundNativeParagraphAttempts.has(attempt))return {members,status:'whole-reading-unbound',source:null,target:null};
+   if(!live)revokedNativeParagraphAttempts.add(attempt);
+   if(revokedNativeParagraphAttempts.has(attempt))return {members,status:'whole-reading-stale',source:group.source,target:null};
+   return {members,status:reading?'whole-reading-screened':'whole-reading-held',source:group.source,target:reading?reading.text:null};
+  });
+ }catch{return [];}
+}
+const nativeParagraphPhysicalTokens=new WeakMap();
+function registerNativeParagraphPhysicalReadings(j,entry){
+ try{const doc=j.doc,records=nativeParagraphReadings.get(entry);if(!records?.length||!j.sections.includes(entry)||typeof doc.prepareNativeParagraphReadingSource!=='function')return;
+  const tokens=records.map(reading=>bindNativeParagraphPhysicalReading({doc,reading,body:entry,current:()=>j.doc===doc&&j.sections.includes(entry)}));
+  if(tokens.every(Boolean))nativeParagraphPhysicalTokens.set(entry,Object.freeze(tokens));
+ }catch{/* Source-only lane remains held. */}
+}
+// Private current source-only bridge for a future independently attested whole
+// paragraph carrier. No current Preview/Save path paints these candidates.
+function nativeParagraphPhysicalReadingsFor(j,entry){
+ const tokens=nativeParagraphPhysicalTokens.get(entry);return j.sections.includes(entry)&&tokens?.every(nativeParagraphPhysicalReadingCurrent)?tokens:null;
+}
+const nativeSplitClipReadings=new WeakMap();
+// Session entries are not part of coverageRevision. Bind presence *and
+// absence* before any source or bounded provider await; observed drift is
+// irreversible for the current page, even if the old value is restored.
+function captureSplitClipSessionCurrent(j,session=j.sessionContextualEntries,state=JSON.stringify(session??null)){
+ let valid=true;return ()=>{if(!valid)return false;try{
+  valid=j.sessionContextualEntries===session&&JSON.stringify(j.sessionContextualEntries??null)===state;
+ }catch{valid=false;}return valid;};
+}
+// Owner-controlled contextual v2 slots for a corrected logical source are
+// independent of the old damaged physical row and its TM key. No owner slot
+// means the existing bounded reading path; a known but refused slot holds.
+async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revision,readRevision,current,scope,exactScope,signal}){
+ const out=new Map();
+  if(!byUnit.size||!doc.renderComparison||!current())return out;
+  const active=activePrivateEntriesFor(j),activeRefs=active.slice(),activeStamp=JSON.stringify(active),entries=privateEntriesFor(j),entryStamp=JSON.stringify(entries),
+   correctionSnapshot=corrections,sessionSnapshot=j.sessionContextualEntries;
+  let valid=true;
+  const live=()=>{if(!valid)return false;try{
+   const nowActive=activePrivateEntriesFor(j),now=privateEntriesFor(j);
+   valid=current()&&j.doc===doc&&j.sessionContextualEntries===sessionSnapshot&&corrections===correctionSnapshot&&
+    nowActive.length===activeRefs.length&&nowActive.every((e,i)=>e===activeRefs[i])&&JSON.stringify(nowActive)===activeStamp&&
+    now.length===entries.length&&now.every((e,i)=>e===entries[i])&&JSON.stringify(now)===entryStamp;
+  }catch{valid=false;}return valid;};
+  const claims=[],selected=[];
+  for(const [unit,token] of byUnit){
+   const proof=readSplitClipNativeInput(token,doc,section.p,unit);
+   if(proof?.kind!=='damaged-ligature')continue;
+   claims.push({token,page:section.p,unit});
+   const matching=e=>e.scope===exactScope&&e.source===proof.source&&e.association?.version===2&&e.association.edition===doc.fileDigest&&e.association.page===section.p;
+   const known=active.filter(matching),usable=entries.filter(matching);
+   if(known.length)selected.push({unit,proof,usable:known.length===1&&usable.length===1&&known[0]===usable[0]});
+  }
+  if(!selected.length)return out;
+  // Preserve correction precedence on both old physical and new logical
+  // source. The exact reviewed slot is not its own ordinary correction.
+  const overridden=(unit,logical)=>reviewedMemoryOverride(j,unit)||reviewedMemoryOverridePresent(active,scope,exactScope,unit.text)||
+   reviewedMemoryOverridePresent([...correctionSnapshot,...active].filter(e=>!e.association),scope,exactScope,logical)||
+   Boolean(sourceConflictFor(unit.text,j.docConsumables,terms)||sourceConflictFor(logical,j.docConsumables,terms))||
+   findScopedCorrection(correctionSnapshot,scope,logical)!==null||findScopedCorrection(correctionSnapshot,exactScope,logical)!==null;
+  const neighborClaims=new Map();
+  for(const {unit,proof,usable} of selected){
+   if(!live())throw Error('原始字形來源或用語已變更。');
+   // A wrong-sense or ambiguous active slot is known-but-refused, not an
+   // absent slot entitled to another model call. No extra source work.
+   if(!usable){out.set(unit,Object.freeze({reviewed:null,current:live}));continue;}
+   // Each selected occurrence has the same fixed projection input policy:
+   // all proved repaired rows on its own page, plus only its immediate
+   // cross-page damaged neighbor if one is needed. No extra fuzzy lookup.
+   const selectedClaims=claims.slice();
+   const before=proof.ordinal===0?doc.sections[section.p-2]?.units?.at(-1):null;
+   const after=proof.ordinal===section.units.length-1?doc.sections[section.p]?.units?.[0]:null;
+   for(const [neighbor,p] of [[before,section.p-1],[after,section.p+1]]){
+    if(!neighbor?.orig?.includes('\ufffd'))continue;
+    if(!neighborClaims.has(neighbor)){
+     const candidates=doc.nativeSplitClipCandidatesAt?.(p)??[];
+     let claim=null;
+     if(candidates.includes(neighbor)&&live()){
+      const tokens=await doc.prepareNativeSplitClipInputs(p,{revision,readRevision,current:live,signal});
+      for(const token of tokens??[])if(readSplitClipNativeInput(token,doc,p,neighbor)?.kind==='damaged-ligature'){
+       if(claim)throw Error('原始字形來源不唯一。');claim={token,page:p,unit:neighbor};
+      }
+     }
+     neighborClaims.set(neighbor,claim);
+    }
+    const claim=neighborClaims.get(neighbor);if(claim)selectedClaims.push(claim);
+   }
+   if(!live())throw Error('原始字形來源或用語已變更。');
+   const reviewed=overridden(unit,proof.source)?null:await resolveReviewedLogicalSource({doc,page:section.p,unit,tokens:selectedClaims,
+    entries,terms,context,scope:exactScope,revision,readRevision,current:live,overridden});
+   if(!live()||reviewed&&!reviewed.current())throw Error('原始字形來源或用語已變更。');
+   // A known entry which loses any source/target/context/authority proof
+   // remains held and never pays for a fallback or reuses an old draft.
+   const selectedCurrent=()=>live()&&(!reviewed||reviewed.current());
+   out.set(unit,Object.freeze({reviewed,current:selectedCurrent}));
+  }
+  return out;
+}
+function nativeSplitClipSection(j,body){
+ try{
+  const records=nativeSplitClipReadings.get(body),doc=j?.doc;
+  if(!records?.length||!doc||!j.sections.includes(body))return null;
+  const current=()=>j.doc===doc&&j.sections.includes(body)&&records.every(r=>{
+   const u=doc.sections[r.page-1]?.units[r.ordinal];
+   return !!u&&body.lines[r.ordinal]===u.text&&body.result[r.ordinal]===u.text&&body.unresolved?.[r.ordinal]===true&&readSplitClipNativeInput(r.token,doc,r.page,u)?.sourceSHA===r.sourceSHA&&(!r.logicalOwner||r.logicalOwner.current());
+  });
+  return current()?{current,source:records.map(r=>r.source),targets:records.map(r=>{
+   const u=doc.sections[r.page-1].units[r.ordinal],proof=readSplitClipNativeInput(r.token,doc,r.page,u),terms=termsFor(j);
+   if(r.logicalOwner)return r.logicalOwner.current()?r.logicalOwner.reviewed?.text??null:null;
+   if(proof?.kind==='overprint'){
+    const literal=readSplitClipPrintedManufacturer(r.token,doc,r.page,u,terms);
+    if(literal&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(proof.source,j.docConsumables,terms)&&findScopedCorrection(corrections,memoryScopeFor(j),proof.source)===null&&findScopedCorrection(corrections,fileCorrectionScope(scopeFor(j),doc.fileDigest),proof.source)===null)
+     return literal.text+'（已核對製造商原文；原位待核對）';
+   }
+   if(proof?.kind==='multi-clip')return '原文片段未完整；待完整上下文核對';
+   return readSplitClipLogicalDraft(r.token,doc,r.page,u)?.text??null;
+  })}:null;
+ }catch{return null;}
+}
 function nativeParagraphSection(j,body){
  try{
   const records=nativeParagraphReadings.get(body),doc=j?.doc;
@@ -1227,9 +1376,29 @@ function nativeParagraphSection(j,body){
   return {current,section:{label:body.label+' · 完整段落閱讀（原位待核對）',lines:records.map(r=>r.source),result:records.map(r=>r.text),review:true,caution:true}};
  }catch{return null;}
 }
+function nativeParagraphCoverage(j){
+ return j?.doc?j.sections.flatMap(body=>nativeParagraphObservation(j,body).map(({members,status})=>({members,status}))):[];
+}
+function appendNativeParagraphObservation(el,j,s){
+  // Separate exact group boundaries; never infer member placement or approval.
+  for(const group of j?nativeParagraphObservation(j,s):[]){
+   const node=document.createElement('aside');node.hidden=true;node.dataset.nativeParagraphObservation=group.status;
+   node.dataset.members=JSON.stringify(group.members);
+   if(group.source!==null){const src=document.createElement('pre');src.dataset.nativeParagraphSource='true';src.textContent=group.source;node.append(src);}
+   if(group.target!==null){const target=document.createElement('pre');target.dataset.nativeParagraphTarget='true';target.textContent=group.target;node.append(target);}
+   el.append(node);
+  }
+}
 function card(s,j=null){
   const el=document.createElement('section');
   el.innerHTML='<h3>'+escapeHTML(s.label)+'</h3>'+(s.caution||s.review?'<small>請核對原文'+(s.review?' · 有待校對':' · 含操作指令，請核原文')+'</small>':'')+'<pre data-side="translation">'+escapeHTML(s.result.join('\n'))+'</pre><pre data-side="source">'+escapeHTML(s.lines.join('\n'))+'</pre>';
+  const splitClip=j&&nativeSplitClipSection(j,s);
+  if(splitClip?.current()){
+    const extra=document.createElement('aside');extra.dataset.nativeSplitClipSourceOnly='true';
+    const title=document.createElement('h4');title.textContent='獨立來源閱讀草稿（語意及原位未驗收）';
+    const target=document.createElement('pre');target.dataset.nativeLogicalTranslation='true';target.textContent=splitClip.targets.map(t=>t??'中文草稿待核對').join('\n');
+    const source=document.createElement('pre');source.dataset.nativeLogicalSource='true';source.textContent=splitClip.source.join('\n');extra.append(title,target,source);el.append(extra);
+  }
   const paragraph=j&&nativeParagraphSection(j,s);
   if(paragraph?.current()){
    const extra=document.createElement('aside');extra.dataset.nativeContinuedParagraphReading='true';
@@ -1238,6 +1407,7 @@ function card(s,j=null){
    const src=document.createElement('pre');src.dataset.nativeGroupSource='true';src.textContent=paragraph.section.lines.join('\n');
    extra.append(title,target,src);el.append(extra);
   }
+  appendNativeParagraphObservation(el,j,s);
   if(j)void reconstructedBodySection(j,s).then(reading=>{
    if(!reading?.current()||current!==j||!el.isConnected)return;
    const extra=document.createElement('aside');extra.dataset.reconstructedBodyReading='true';
@@ -1395,6 +1565,7 @@ function updateUploadCoverage(j){
   const output=uploadOutputReceipts.get(j),valid=output&&(output.generation?output.generation.current():outputCoverageCurrent(output.context,j.doc,j.sections,j.imageSections,coverageRevision(j)));
   audit.actualOutputOverflow=valid?output.overflow:null;
   audit.actualOutputLayoutRows=valid?output.layoutRows:null;
+  audit.nativeParagraphObservation=nativeParagraphCoverage(j);
   $('count').dataset.sourceCoverage=JSON.stringify(audit);
   refreshResidualAssociationAudit(j);
   const pending=audit.body-(audit.counts['reading-screen-clear']??0)-(audit.counts['exact-printed-literal']??0);
@@ -1814,6 +1985,9 @@ function updateAssociationBatchTerminal(job){
 }
 // A read-only diagnostic refresh revalidates the live graph on demand. It
 // cannot write memory or restore an expired source receipt.
+$('progress').addEventListener('paperflow-native-paragraph-observe',()=>{
+ $('progress').dataset.nativeParagraphObservation=JSON.stringify(current?.doc?current.sections.flatMap(body=>nativeParagraphObservation(current,body)):[]);
+});
 $('progress').addEventListener('paperflow-association-terminal-observe',()=>updateAssociationBatchTerminal(current));
 function redraw(){
   syncNativeSelection(current);
@@ -1993,15 +2167,32 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const reviewedDoc=j.doc,reviewedCorrections=corrections,reviewedStamp=activeGlossary(j),reviewedCatalog=catalogStamp(j.docConsumables),reviewedTerms=catalogStamp(j.reviewedTerms);
      const originalReceipt=receipt[i],receiptStamp=JSON.stringify(originalReceipt),storedToken=captureImageCoverageContext(j.doc,sourcePage.p,coverageRevision(j),storedWhole);
      const receiptCurrent=()=>receipt[i]===originalReceipt&&JSON.stringify(originalReceipt)===receiptStamp;
+     const restoreSplitUnits=new Set(!__LITE__?reviewedDoc.nativeSplitClipCandidatesAt?.(sourcePage.p)??[]:[]);
+     const restoreSplitRevision=coverageRevision(j),restoreSplitSessionCurrent=captureSplitClipSessionCurrent(j),restoreSplitCurrent=()=>restoreSplitSessionCurrent()&&j.doc===reviewedDoc&&reviewedDoc.sections[i]===sourcePage&&storedToken&&pageSourceContextCurrent(storedToken,j.doc,sourcePage.p,coverageRevision(j));
+     const restoreSplitTokens=restoreSplitUnits.size&&restoreSplitCurrent()?await reviewedDoc.prepareNativeSplitClipInputs(sourcePage.p,{revision:restoreSplitRevision,readRevision:()=>coverageRevision(j),current:restoreSplitCurrent}):[];
+     const restoreSplitReadings=[],restoreSplitByUnit=new Map();
+     for(const token of restoreSplitTokens??[])for(const u of restoreSplitUnits){
+      if(readSplitClipNativeInput(token,reviewedDoc,sourcePage.p,u)){if(restoreSplitByUnit.has(u))throw Error('原始字形來源不唯一。');restoreSplitByUnit.set(u,token);}
+     }
+     const restoreExactScope=fileCorrectionScope(scopeFor(j),reviewedDoc.fileDigest);
+     const restoreLogicalOwners=restoreSplitByUnit.size?await prepareLogicalOwnerPage(j,{doc:reviewedDoc,section:sourcePage,byUnit:restoreSplitByUnit,terms:restoreTerms,
+      context:restoredContext,revision:restoreSplitRevision,readRevision:()=>coverageRevision(j),current:restoreSplitCurrent,scope:memoryScopeFor(j),exactScope:restoreExactScope}):new Map();
+     for(const [u,token] of restoreSplitByUnit){
+      const r=readSplitClipNativeInput(token,reviewedDoc,sourcePage.p,u),logicalOwner=restoreLogicalOwners.get(u);
+      if(r&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(u.text,j.docConsumables,restoreTerms)&&!sourceConflictFor(r.source,j.docConsumables,restoreTerms)&&
+       findScopedCorrection(corrections,memoryScopeFor(j),r.source)===null&&findScopedCorrection(corrections,restoreExactScope,r.source)===null)
+       restoreSplitReadings.push({token,page:sourcePage.p,ordinal:r.ordinal,source:r.source,sourceSHA:r.sourceSHA,logicalOwner});
+     }
+     if(restoreSplitUnits.size&&!restoreSplitCurrent())throw Error('原始字形來源已變更。');
      const reviewedMemory=await revalidateReviewedPdfPage({edition:reviewedDoc.fileDigest,page:sourcePage.p,units:sourcePage.units,terms:restoreTerms,profile:j.profile,context:restoredContext,overridden:u=>reviewedMemoryOverride(j,u)||Boolean(sourceConflictFor(u.text,j.docConsumables,restoreTerms)),sourceCurrent:reviewedMemorySource(j,sourcePage,restoreTerms,receiptCurrent),
       current:()=>j.doc===reviewedDoc&&reviewedDoc.sections[i]===sourcePage&&corrections===reviewedCorrections&&reviewedStamp===activeGlossary(j)&&reviewedCatalog===catalogStamp(j.docConsumables)&&reviewedTerms===catalogStamp(j.reviewedTerms)});
      const builtin=reviewedMemory.readings;
      const publicTechnical=await publicTechnicalPageFor(j,sourcePage,restoreTerms);
-     const publicPending=sourcePage.units.flatMap((u,k)=>{const reading=publicTechnicalPhraseReading(publicTechnical,u);return reading?[{u,k,reading}]:[];});
-     const publicPendingUnits=new Set(publicPending.map(x=>x.u)),restoreFooterDrafts=sourcePage.units.flatMap((u,k)=>!publicPendingUnits.has(u)&&currentFilenameFooter(j,u,restoredContext,k,restoreTerms)?[{u,k,current:captureFilenameFooterCurrent(j,u,restoredContext,k,restoreTerms)}]:[]);
+     const publicPending=sourcePage.units.flatMap((u,k)=>{if(restoreSplitUnits.has(u))return [];const reading=publicTechnicalPhraseReading(publicTechnical,u);return reading?[{u,k,reading}]:[];});
+     const publicPendingUnits=new Set(publicPending.map(x=>x.u)),restoreFooterDrafts=sourcePage.units.flatMap((u,k)=>!restoreSplitUnits.has(u)&&!publicPendingUnits.has(u)&&currentFilenameFooter(j,u,restoredContext,k,restoreTerms)?[{u,k,current:captureFilenameFooterCurrent(j,u,restoredContext,k,restoreTerms)}]:[]);
      const restoreFooterUnits=new Set(restoreFooterDrafts.map(x=>x.u));
      const storedScreened=Boolean(j.doc.renderComparison)&&sourcePage.units.some((u,k)=>ordinaryStoredQualityNeedsCheck(u.text,originalReceipt.result[k],{maintenance:restoredContext.maintenanceContext}));
-     const stagedMemory=reviewedMemory.actions.size>0||restoreFooterDrafts.length>0||storedScreened;
+     const stagedMemory=reviewedMemory.actions.size>0||restoreFooterDrafts.length>0||storedScreened||restoreSplitUnits.size>0;
      let storedChecked=false;
      const restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:originalReceipt.unresolved?[...originalReceipt.unresolved]:undefined};
      const stagedPuts=[];
@@ -2012,6 +2203,11 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       stagedPuts.push(()=>u.put(text));return true;
      };
      for(const [k,u] of sourcePage.units.entries()){
+      if(restoreSplitUnits.has(u)){
+       restoredRow.result[k]=u.text;(restoredRow.unresolved??=restoredRow.lines.map(()=>false))[k]=true;
+       restoredRow.review=true;restoredRow.caution=true;provePublicResult=null;j.publicResultRevision=undefined;
+       put(u,null);j.incomplete=(j.incomplete??0)+1;keepOriginal();continue;
+      }
       if(publicPendingUnits.has(u))continue;
       if(restoreFooterUnits.has(u))continue;
       if(verifiedInstitutionHeaderLiteral(u.text,{...restoredContext,sourceOrdinal:k})){
@@ -2105,6 +2301,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
        else if(safety(u,reading.text,{nativePdf:true}))j.paperSafetyProvisional=true;
        else put(u,reading.text);
      }
+     if(restoreSplitUnits.size&&(!receiptCurrent()||!restoreSplitCurrent()||restoreSplitReadings.some(r=>!readSplitClipNativeInput(r.token,reviewedDoc,sourcePage.p,sourcePage.units[r.ordinal])||r.logicalOwner&&!r.logicalOwner.current())||[...restoreLogicalOwners.values()].some(r=>!r.current())))throw Error('原始字形來源已變更。');
      if(stagedMemory){
       if(storedChecked&&(!receiptCurrent()||storedToken&&!pageSourceContextCurrent(storedToken,j.doc,sourcePage.p,coverageRevision(j))))throw Error('原始頁面或用語已變更，請重新翻譯。');
       if(receipt[i]!==originalReceipt||!reviewedMemory.current())throw Error('已核對譯文來源已變動，請重新匯入。');
@@ -2112,6 +2309,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       receipt[i]=restoredRow;
       for(const commit of stagedPuts)commit();
      }else receipt[i]=restoredRow;
+     if(restoreSplitReadings.length)nativeSplitClipReadings.set(restoredRow,Object.freeze(restoreSplitReadings.map(Object.freeze)));
     }
     // An approved reading translation can be reused even when the original
     // warning must stay visible. An atlas cannot bypass that per-unit decision.
@@ -2685,9 +2883,22 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         // Select only exact current native paragraph runs which cannot use
         // an existing reviewed/typed/manual relation. One shared promise per
         // physical group, before any individual fragment inference.
+        const splitClipUnits=new Set(!syntheticPublic&&!__LITE__?coverageDoc.nativeSplitClipCandidatesAt?.(s.p)??[]:[]);
+        const splitClipSessionCurrent=captureSplitClipSessionCurrent(j,batchSession,batchSessionState);
+        const splitClipCurrent=()=>splitClipSessionCurrent()&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&!signal.aborted&&!cancelled&&
+          alternatePageContext&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j))&&JSON.stringify([...terms])===batchTerms;
+        const splitClipTokens=splitClipUnits.size&&splitClipCurrent()?await coverageDoc.prepareNativeSplitClipInputs(s.p,{revision:automaticRevision,readRevision:()=>coverageRevision(j),current:splitClipCurrent,signal}):[];
+        if(splitClipUnits.size&&!splitClipCurrent())throw Error('原始字形來源或用語已變更，請重新處理此頁。');
+        const splitClipByUnit=new Map();
+        for(const token of splitClipTokens??[])for(const u of splitClipUnits){
+          const r=readSplitClipNativeInput(token,coverageDoc,s.p,u);
+          if(r){if(splitClipByUnit.has(u))throw Error('原始字形來源不唯一。');splitClipByUnit.set(u,token);}
+        }
+        const splitClipOwners=splitClipByUnit.size?await prepareLogicalOwnerPage(j,{doc:coverageDoc,section:s,byUnit:splitClipByUnit,terms,
+         context:renderContext,revision:automaticRevision,readRevision:()=>coverageRevision(j),current:splitClipCurrent,scope,exactScope,signal}):new Map();
         const paragraphGroups=!syntheticPublic&&!__LITE__&&alternatePageContext?nativeSemanticGroupsForPage(coverageDoc,index).filter(g=>g.role==='native-continued-paragraph'&&completeParagraphParts(g.source)):[],paragraphByUnit=new Map(),paragraphPromises=new Map();
         const paragraphMemory=paragraphGroups.length?automaticMemory:null,paragraphMemoryStamp=paragraphMemory?serializeAutomaticMemory(paragraphMemory):null;
-        const paragraphBlocked=u=>batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||renderUnscopedRobotAxisHomeDraft(u.text,renderContext)||publicTechnicalPhraseReading(publicTechnical,u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
+        const paragraphBlocked=u=>splitClipUnits.has(u)||batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||renderUnscopedRobotAxisHomeDraft(u.text,renderContext)||publicTechnicalPhraseReading(publicTechnical,u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
           readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext)!==null||verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||readCassetteFeedLimit(u.text,j.cassetteFeedContext)?.verifiedProcedure||
           exactVerifiedEquipmentLabel(u.text,terms,renderContext.nativePageLines)||resolveVerifiedWipeDraft(u.text,renderContext)||verifiedNativeMaintenanceObjective(u.text,renderContext.nativePageLines,null)||
           resolveVerifiedAbrasiveBathDraft(u.text,renderContext)||resolveChamberComponentDraft(u.text,renderContext.nativePageLines,null)||resolveChamberMethodDraft(u.text,renderContext.nativePageLines,null)||
@@ -2735,7 +2946,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           pending.catch(()=>{if(paragraphPromises.get(group)===pending)paragraphPromises.delete(group);});
          }
          const outcome=await pending;if(outcome===undefined)return undefined;
-         return {u,a:{text:u.text,caution:true,review:true,untranslated:true,issue:'native-continued-paragraph-reading-only',sourceOnlyCandidate:true,nativeContinuedParagraph:true},remembered:null,builtinText:null,autoHit:null,nativeParagraph:outcome.reading,paragraphCurrent:outcome.paragraphCurrent,paragraphReadCurrent:outcome.paragraphReadCurrent};
+         return {u,a:{text:u.text,caution:true,review:true,untranslated:true,issue:'native-continued-paragraph-reading-only',sourceOnlyCandidate:true,nativeContinuedParagraph:true},remembered:null,builtinText:null,autoHit:null,nativeParagraph:outcome.reading,nativeParagraphGroup:group,paragraphCurrent:outcome.paragraphCurrent,paragraphReadCurrent:outcome.paragraphReadCurrent};
         }
         async function resolveDraft(u,lane){
           const conflict=sourceConflictFor(u.text,catalog,terms);
@@ -2744,6 +2955,23 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            let canonical=null;try{canonical=await renderText(u.text,terms,()=>{throw Error('Synthetic source check cannot invoke model');},renderContext);}catch{}
            if(canonical?.verifiedProcedure===true&&!canonical.review&&!canonical.untranslated&&canonical.text!==target||!publicSyntheticCurrent(j.syntheticBinding))throw Error('Synthetic reviewer target held');
            return {u,a:{text:target,caution:preserveInstruction(u.text),review:false,syntheticSemantic:true},remembered:null,builtinText:null,autoHit:null};
+          }
+          if(splitClipUnits.has(u)){
+            if(!splitClipCurrent())throw Error('原始字形來源已變更。');
+            const token=splitClipByUnit.get(u)??null,held=splitClipHeldPhysicalDraft(u,token,coverageDoc,s.p);
+            if(!held)throw Error('原始字形證據已失效。');
+            const reading=token&&readSplitClipNativeInput(token,coverageDoc,s.p,u);
+            // The logical input is a review-only reading candidate. Current
+            // user/source conflicts suppress even that separate draft input.
+            const permitted=reading&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null;
+            const logicalOwner=permitted?splitClipOwners.get(u):null;
+            if(logicalOwner&&!logicalOwner.current())throw Error('原始字形來源或用語已變更。');
+            if(permitted&&!logicalOwner){
+             await translateSplitClipLogicalInput(token,coverageDoc,s.p,u,{terms,context:renderContext,current:()=>splitClipCurrent()&&!batchOverridden(u)&&!sourceConflictFor(reading.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,reading.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,reading.source)===null,
+               translate:(text,reason,logicalContext)=>translateDraft(text,lane,requestMeta('body',logicalContext,token,reason))});
+             if(!splitClipCurrent())throw Error('原始字形來源或用語已變更。');
+            }
+            return {...held,splitClipInput:permitted?token:null,splitClipCurrent,logicalOwner};
           }
           const grouped=await paragraphDraft(u,lane);if(grouped!==undefined)return grouped;
           if(currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)){
@@ -2893,6 +3121,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const s=j.doc.sections[i],lines=[],texts=[],unresolved=[],hints=[],associationRows=[];let keptOriginal=0;
         const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)&&(!j.pageReuse.current||j.pageReuse.current())?j.pageReuse:null;
         let cached=partial?.body[i];
+        if(cached&&j.doc.nativeSplitClipCandidatesAt?.(s.p)?.length)cached=null; // original malformed source is not a reusable old reading.
         if(cached&&partial.contextChanged){
          const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
          cached=await revalidateChangedRepeatBody({section:s,cached,terms,context,current:()=>!signal.aborted&&partial.current?.(),hasConflict:u=>!!sourceConflictFor(u.text,j.docConsumables,terms)});
@@ -3023,6 +3252,9 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const drafts=evidence.drafts;
         const automaticPage=drafts.some(({autoHit})=>autoHit!==null);
         const contextBatchPage=drafts.some(d=>d.reviewedPairReceipt);
+        const splitClipDrafts=drafts.filter(d=>d.a.nativeSplitClip);
+        const splitClipPageCurrent=()=>splitClipDrafts.every(d=>d.splitClipCurrent()&&(!d.splitClipInput||readSplitClipNativeInput(d.splitClipInput,j.doc,s.p,d.u))&&(!d.logicalOwner||d.logicalOwner.current()));
+        if(!splitClipPageCurrent())throw Error('原始字形來源已變更。');
         const paragraphDrafts=drafts.filter(d=>d.paragraphCurrent),paragraphPage=paragraphDrafts.length>0;
         const paragraphPageCurrent=()=>paragraphDrafts.every(d=>d.paragraphCurrent()&&(!d.nativeParagraph||continuedParagraphReadingCurrent(d.nativeParagraph,j.doc)));
         if(paragraphPage&&!paragraphPageCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
@@ -3032,7 +3264,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(syntheticPublic){const selected=publicSyntheticRows(j.syntheticBinding,s);if(!selected||selected.length!==2||drafts.filter(d=>d.a?.syntheticSemantic).length!==2||selected.some(r=>!drafts.some(d=>d.u===s.units[r.index]&&d.a.syntheticSemantic&&d.a.text===r.target)))throw Error('Synthetic complete source held');}
         const semanticOnly=[];
         if(!fullSopOffline&&Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
-          for(const candidate of choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph)))
+          for(const candidate of choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph&&!a.nativeSplitClip)))
             void publicCatalog.searchExcerpt(candidate);
         }
 
@@ -3056,13 +3288,13 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(fallbackCurrent&&!fallbackCurrent())throw Error('備援譯文來源或詞庫已變動，請重新處理此頁。');
           clearReviewedContextualNative(u);
           const text=draft.untranslated?draft.text:canonicalMiraWipeReading(u.text,draft.text);
-          let a=guardDomainSenseDraft(u.text,text===draft.text?draft:{...draft,text});
+          let a=draft.nativeSplitClip?draft:guardDomainSenseDraft(u.text,text===draft.text?draft:{...draft,text});
           const publicTechnicalValid=Boolean(a.publicTechnicalToken&&publicPageCurrent&&publicTechnicalPhraseReading(a.publicTechnicalToken,u)?.text===a.text);
           if(draft.publicTechnicalToken&&!publicTechnicalValid){if(draft.primaryOnly)u.put(null);a={...a,publicTechnicalToken:draft.publicTechnicalToken,text:u.text,untranslated:true,issue:'public-source-reading-changed'};}
           if(autoHit!==null){j.autoMemoryHits=(j.autoMemoryHits??0)+1;$('progress').dataset.autoMemoryHits=String(j.autoMemoryHits);}
           if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
           if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.procedureHits=(j.procedureHits??0)+1;
-          if(!draft.reviewedMemoryRefresh&&!a.sourceInstitutionHeader&&!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceConflict&&!a.nativeContinuedParagraph&&!a.sourceFilenameFooter&&!a.reviewedPair&&$('learning-collect').checked){
+          if(!draft.reviewedMemoryRefresh&&!a.sourceInstitutionHeader&&!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceConflict&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.sourceFilenameFooter&&!a.reviewedPair&&$('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),u.text,terms));
             if(a.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:a.issue??'whole-sentence-unverified',source:u.text});
           }
@@ -3075,7 +3307,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           else if(draft.primaryOnly&&publicTechnicalValid){if(a.text!==u.text)keptOriginal++;}
           else if(syntheticPublic&&a.syntheticSemantic){keepSemanticReadingOnly(u);keptOriginal++;}
-          else if(a.untranslated){if(a.nativeContinuedParagraph)u.put(null);j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
+          else if(a.untranslated){if(a.nativeContinuedParagraph||a.nativeSplitClip)u.put(null);j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
           else if(proposeNativePaperSafetyLabel(u,a.text,{nativePdf:Boolean(j.doc.renderComparison)})){
            j.paperSafetyProvisional=true; // Physical proof is separate; no automatic proposal.
           }
@@ -3100,7 +3332,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));if(syntheticPublic)semanticOnly.push(Boolean(a.syntheticSemantic));
           if(!focus)liveReader(j,{row:[i,lines.length-1,u,a.text,Boolean(a.untranslated)]});
-          if(!syntheticPublic&&!speculative&&!publicPageDrafts.length&&!automaticPage&&!reviewedMemoryPage&&!contextBatchPage&&!paragraphPage&&!footerPageDrafts.length&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
+          if(!syntheticPublic&&!speculative&&!publicPageDrafts.length&&!automaticPage&&!reviewedMemoryPage&&!contextBatchPage&&!paragraphPage&&!splitClipDrafts.length&&!footerPageDrafts.length&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         if(!focus&&exactPrivateSlotsFor(j)){
           const stamp=j.privateSlotMatches;
@@ -3123,6 +3355,21 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
          if(readings.some(r=>!r.members.every(m=>drafts[m.ordinal]?.nativeParagraph===r&&entry.lines[m.ordinal]===entry.result[m.ordinal]&&entry.unresolved?.[m.ordinal])))throw Error('完整段落成員已變更，請重新翻譯。');
          if(readings.some(r=>!commitContinuedParagraphReading(r,j.doc,paragraphDrafts.find(d=>d.nativeParagraph===r).paragraphReadCurrent)))throw Error('完整段落成員已變更，請重新翻譯。');
          if(readings.length)nativeParagraphReadings.set(entry,Object.freeze(readings));
+         const attempts=[...new Set(paragraphDrafts.map(d=>d.nativeParagraphGroup))].map(group=>{
+          const d=paragraphDrafts.find(x=>x.nativeParagraphGroup===group);
+          return Object.freeze({group,reading:d.nativeParagraph,current:d.paragraphReadCurrent});
+         });
+         nativeParagraphAttempts.set(entry,Object.freeze(attempts));
+        }
+        if(splitClipDrafts.length){
+         if(!splitClipPageCurrent())throw Error('原始字形來源已變更。');
+         const readings=splitClipDrafts.flatMap(d=>{
+          if(!d.splitClipInput)return [];
+          const r=readSplitClipNativeInput(d.splitClipInput,j.doc,s.p,d.u);
+          if(!r||entry.lines[r.ordinal]!==d.u.text||entry.result[r.ordinal]!==d.u.text||entry.unresolved?.[r.ordinal]!==true)throw Error('原始字形實體列已變更。');
+          return [{token:d.splitClipInput,page:s.p,ordinal:r.ordinal,source:r.source,sourceSHA:r.sourceSHA,logicalOwner:d.logicalOwner}];
+         });
+         if(readings.length)nativeSplitClipReadings.set(entry,Object.freeze(readings.map(Object.freeze)));
         }
         if(focus)return entry;
         if(associationToken&&associationRows.length===s.units.length){
@@ -3131,7 +3378,9 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           verify:(source,target,ordinal)=>verifySavedProcedure(source,target,associationTerms,{...associationContext,sourceOrdinal:ordinal})});
          if(!currentAssociation())throw Error('譯文關聯來源或詞庫已變動，請重新處理此頁。');
         }
+        if(!splitClipPageCurrent())throw Error('原始字形來源或用語已變更。');
         j.sections.push(entry);
+        registerNativeParagraphPhysicalReadings(j,entry);
         liveReader(j,{page:i,force:true});
         if(current===j){
           $('results').append(card(entry,j));$('progress').dataset.memoryHits=String(j.memoryHits??0);$('progress').dataset.procedureHits=String(j.procedureHits??0);$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;

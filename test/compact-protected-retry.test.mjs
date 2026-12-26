@@ -156,3 +156,34 @@ test('letter positive imperative allows incidental 不 in the actual named mater
  const out=await renderText(s,new Map(),async q=>{calls.push(q);if(q.includes('QZXMNAB'))return '檢查不鏽鋼治具 QZXMNAB0CDXZQ。';if(q.includes('QZXMNK'))return '在 QZXMNKAXZQ 之後檢查不鏽鋼治具。';return q;},{maintenanceContext:true,documentMaintenanceContext:true});
  assert.equal(calls.length,3);assert.equal(out.retryKind,'letter-protected-whole');assert.equal(out.review,true);assert.equal(out.verifiedProcedure,false);assert.match(out.text,/檢查不鏽鋼治具/u);
 });
+
+test('ordered strict subset of padded protected IDs changes encoding, never restores the damaged reply',async()=>{
+ const legacy='使用 QZXMNAB0CDXZQ。',good='使用 QZXMNKAXZQ，並等待 QZXMNKBXZQ。';
+ async function run(damaged,answer=good){
+  const calls=[],out=await renderText(source,terms,async(q,reason)=>{calls.push({q,reason});if(long.test(q))return damaged;if(q.includes('QZXMNK'))return answer;return null;},{maintenanceContext:true});
+  return {calls,out};
+ }
+ const r=await run(legacy);assert.equal(r.calls.length,2);assert.ok(r.calls[1].q.includes('QZXMNKAXZQ')&&r.calls[1].q.includes('QZXMNKBXZQ'));
+ assert.equal(r.out.retryKind,'letter-protected-whole');assert.equal(r.out.untranslated,false);assert.equal(r.out.review,true);assert.equal(r.out.verifiedProcedure,false);
+ assert.equal(printedNumericInvariant(source,r.out.text).exact,true);assert.deepEqual(translationIssues(source,r.out.text,true),[]);
+ for(const unknown of ['使用 QZXMNAB2CDXZQ。','使用 QZXMNAB0CDXZQ QZXMNAB0CDXZQ。','使用 QZXMNAB1CDXZQ QZXMNAB0CDXZQ。','使用 QZXMNAB0CDXZQ QZXMNAB1CD。','使用 QZXMNAB0000CDXZQ。']){
+  const a=await run(unknown);assert.ok(a.calls.every(c=>!c.q.includes('QZXMNK')));assert.equal(a.out.untranslated,true);
+ }
+ for(const bad of ['使用 QZXMNKAXZQ。','使用 QZXMNKAXZQ，並等待 QZXMNKAXZQ。','等待 QZXMNKBXZQ，再使用 QZXMNKAXZQ。',good+' 20 s',good+' wait here','請勿使用 QZXMNKAXZQ，並等待 QZXMNKBXZQ。']){
+  const a=await run(legacy,bad);assert.equal(a.calls.filter(c=>c.reason==='compact-retry').length,1);assert.equal(a.out.untranslated,true);
+ }
+});
+
+test('noncontiguous ordered known IDs may select letters but malformed or reordered subsets stay decimal-only',async()=>{
+ const s='Inspect the quartz window after 12 s, 20 s, and 30 s.';
+ async function run(legacy){
+  const calls=[],out=await renderText(s,new Map(),async(q,reason)=>{calls.push({q,reason});if(long.test(q)){assert.equal([...q.matchAll(/QZXMNAB\d{4}CDXZQ/gu)].length,3);return legacy;}return null;},{maintenanceContext:true});
+  assert.equal(out.untranslated,true);assert.equal(calls.filter(c=>c.reason==='compact-retry').length,1);
+  return calls.find(c=>c.reason==='compact-retry').q;
+ }
+ assert.match(await run('檢查 QZXMNAB0CDXZQ，與 QZXMNAB0002CDXZQ。'),/QZXMNKAXZQ.*QZXMNKBXZQ.*QZXMNKCXZQ/u);
+ for(const bad of ['檢查 QZXMNAB2CDXZQ，與 QZXMNAB0CDXZQ。','檢查 QZXMNAB0CDXZQ，與 QZXMNAB0CDXZQ。',
+  '檢查 QZXMNAB0CDXZQ QZXMAB1CD。','檢查 QZXMNAB0CDXZQ QZXMNAB2CDXZQx。','檢查 QZXMNAB0CDXZQ QZXMNAB0003CDXZQ。']){
+  assert.match(await run(bad),compact);
+ }
+});

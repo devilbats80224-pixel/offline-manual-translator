@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from '../src/native-item-ownership.mjs';
-import {nativeParagraphMemberEstablished,parseGlossary,splitLong} from '../src/core.mjs';
+import {nativeParagraphMemberEstablished,parseGlossary,splitLong,renderText} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
 import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts} from '../src/source-semantic-group.mjs';
@@ -57,6 +57,21 @@ export async function verifyNativeContinuedParagraphFixture(root){
    const u=section.units[indices[0]],box=u.boxes[0],old=box.x;box.x+=.01;assert.equal(nativeSemanticGroupCurrent(group,doc),false);box.x=old;
   }
   assert.equal(groups,8);assert.equal(covered,10);assert.equal(eligibleJoinedGroups,7);
-  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
+  // Separate actual native source; the historical rejected paired target
+  // contains an ordered strict subset (one of two marker identities, with
+  // short zero-padding). Recreate only its transport shape, not its text.
+  // Reuse the already decoded original page and do not call a provider.
+  const ownPartial=sections[0].units[8],ownPartialSHA='6e4728ffc2fc61d96ce55ff3c39425c9234ab7fb1affa88b163fc2de9673cb18';
+  assert.equal(H(ownPartial.text),ownPartialSHA);assert.equal(nativeItemOwnershipForDocument(doc,1).rows[8].sourceSHA,ownPartialSHA);
+  const partialLines=sections[0].units.map(u=>u.text),partialTrace=[];
+  const partial=await renderText(ownPartial.text,parseGlossary(defaultTerms('litho')),async(q,reason)=>{
+   const ids=[...q.matchAll(/QZXMNAB(\d{4})CDXZQ/gu)].map(m=>m[1]),letter=[...q.matchAll(/QZXMNK([A-HJ-NP-Z])XZQ/gu)].map(m=>m[1]);
+   partialTrace.push({reason,ids,letter});
+   if(ids.length===2&&ids[0]==='0000'&&ids[1]==='0001')return '中文 QZXMNAB000CDXZQ。';
+   return null;
+  },{nativePageLines:partialLines,nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),documentDigest:edition,sourcePage:1,maintenanceContext:maintenanceContext(partialLines)});
+  const compactCalls=partialTrace.filter(c=>c.reason==='compact-retry');assert.equal(compactCalls.length,1);assert.deepEqual(compactCalls[0].letter,['A','B']);
+  assert.equal(partial.untranslated,true);assert.equal(ownPartial.tr,null);
+  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,strictPartialPaddingTransportReproof:1,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
  }finally{await task.destroy();}
 }

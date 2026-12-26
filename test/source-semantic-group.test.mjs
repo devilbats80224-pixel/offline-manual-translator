@@ -281,15 +281,37 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const reading=values[0].nativeParagraph,body={label:'PDF',lines:members.map(u=>u.text),result:members.map(u=>u.text),unresolved:members.map(()=>true)};
  bindings.j.sections=[body];
  const sr=app.slice(app.indexOf('const nativeParagraphReadings=new WeakMap();'),app.indexOf('function card(s,j=null)'));
- const view=new Function('continuedParagraphReadingCurrent',sr+'return {nativeParagraphSection,nativeParagraphReadings};')(continuedParagraphReadingCurrent);
+ const view=new Function('continuedParagraphReadingCurrent','nativeSemanticGroupCurrent','document',sr+'return {nativeParagraphSection,nativeParagraphReadings,nativeParagraphObservation,nativeParagraphAttempts,appendNativeParagraphObservation};')(continuedParagraphReadingCurrent,nativeSemanticGroupCurrent,{createElement:tag=>({tag,dataset:{},children:[],append(...nodes){this.children.push(...nodes);}})});
  assert.ok(commitContinuedParagraphReading(reading,d,values[0].paragraphReadCurrent));view.nativeParagraphReadings.set(body,Object.freeze([reading]));
+ const {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent}=await import('../src/native-paragraph-physical-runtime.mjs');
+ const {committedContinuedParagraphReadingCurrent}=await import('../src/source-semantic-group.mjs');assert.equal(committedContinuedParagraphReadingCurrent(reading,d),true);
+ d.prepareNativeParagraphReadingSource=()=>null; // The source-only binder is tested at the actual app commit seam, without rendering.
+ const actualPhysical=new Function('continuedParagraphReadingCurrent','bindNativeParagraphPhysicalReading','nativeParagraphPhysicalReadingCurrent',sr+'return {nativeParagraphReadings,registerNativeParagraphPhysicalReadings,nativeParagraphPhysicalReadingsFor};')(continuedParagraphReadingCurrent,bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent);
+ actualPhysical.nativeParagraphReadings.set(body,Object.freeze([reading]));actualPhysical.registerNativeParagraphPhysicalReadings(bindings.j,body);
+ const [physical]=actualPhysical.nativeParagraphPhysicalReadingsFor(bindings.j,body);assert.equal(nativeParagraphPhysicalReadingCurrent(physical),true);assert.equal(physical.paintAuthority,false);
+ body.result[0]='foreign';assert.equal(nativeParagraphPhysicalReadingCurrent(physical),false);body.result[0]=body.lines[0];assert.equal(nativeParagraphPhysicalReadingCurrent(physical),false);
+ assert.match(app,/j.sections.push\(entry\);\s*registerNativeParagraphPhysicalReadings\(j,entry\)/u);
  assert.ok(view.nativeParagraphSection(bindings.j,body)?.current());
+ view.nativeParagraphAttempts.set(body,Object.freeze([{group,reading,current:values[0].paragraphReadCurrent}]));
+ assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),[{members:[{page:1,ordinal:1},{page:1,ordinal:2}],status:'whole-reading-screened',source:group.source,target}]);
+ view.nativeParagraphAttempts.set(body,Object.freeze([{group,reading:null,current:values[0].paragraphReadCurrent}]));
+ assert.equal(view.nativeParagraphObservation(bindings.j,body)[0].status,'whole-reading-held');
+ assert.equal(view.nativeParagraphObservation(bindings.j,body)[0].target,null);
+ body.result[0]='foreign';assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),[{members:[{page:1,ordinal:1},{page:1,ordinal:2}],status:'whole-reading-unbound',source:null,target:null}]);body.result[0]=body.lines[0];assert.equal(view.nativeParagraphObservation(bindings.j,body)[0].status,'whole-reading-unbound');
+ view.nativeParagraphAttempts.set(body,Object.freeze([{group,reading,current:values[0].paragraphReadCurrent}]));
  const after=[{key:'b'.repeat(64),translation:'無關內容'}];replaceMemory(after);
  assert.equal(values[0].paragraphCurrent(),false);
  assert.equal(view.nativeParagraphSection(bindings.j,body)?.section.result[0],target);
  assert.match(app,/body.map\(s=>nativeParagraphSection\(j,s\)\)/);
- blocked=true;assert.equal(view.nativeParagraphSection(bindings.j,body),null);
- blocked=false;assert.equal(view.nativeParagraphSection(bindings.j,body),null);
+ blocked=true;const stale=view.nativeParagraphObservation(bindings.j,body);assert.deepEqual(stale,[{members:[{page:1,ordinal:1},{page:1,ordinal:2}],status:'whole-reading-stale',source:group.source,target:null}]);assert.equal(view.nativeParagraphSection(bindings.j,body),null);assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),stale,'redraw retains attempted stale marker');
+ const redraw={children:[],append(...nodes){this.children.push(...nodes);}};
+ view.appendNativeParagraphObservation(redraw,bindings.j,body);
+ assert.equal(redraw.children.length,1);
+ assert.equal(redraw.children[0].dataset.nativeParagraphObservation,'whole-reading-stale');
+ assert.equal(redraw.children[0].children.length,1);
+ assert.equal(redraw.children[0].children[0].textContent,group.source);
+ assert.equal(redraw.children[0].children.some(n=>n.dataset.nativeParagraphTarget),false);
+ blocked=false;assert.equal(view.nativeParagraphSection(bindings.j,body),null);assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),stale,'revoked attempt cannot return after terms ABA');
  replaceMemory(memory);bindings.paragraphPromises.clear();blocked=true;assert.equal(await draft(members[0],0),undefined);assert.equal(calls,1);
  // A real core deterministic alignment reading defeats the prior group-first
  // selection even though physical lines look like a continuation.
@@ -308,5 +330,5 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const alignedRun=run(alignedBindings);assert.deepEqual(await Promise.all(aligned.p.units.map(u=>alignedRun.draft(u,0))),[undefined,undefined]);
  assert.equal(calls,1);
  assert.match(app,/if\(readings.length\)nativeParagraphReadings.set\(entry,Object.freeze\(readings\)\)/);
- assert.match(app,/!a\.nativeContinuedParagraph&&!a\.sourceFilenameFooter&&!a\.reviewedPair&&\$\('learning-collect'\)\.checked/);
+ assert.match(app,/!a\.nativeContinuedParagraph&&!a\.nativeSplitClip&&!a\.sourceFilenameFooter&&!a\.reviewedPair&&\$\('learning-collect'\)\.checked/);
 });

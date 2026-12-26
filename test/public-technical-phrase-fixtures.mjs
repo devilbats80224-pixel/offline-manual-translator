@@ -33,8 +33,12 @@ import {verifyRitInstitutionHeaderFixture} from './rit-institution-header-fixtur
 import {verifyPublicPrimaryBodyFixture} from './public-primary-body-fixture.mjs';
 import {verifyFo17PartialNativeFixture} from './fo17-partial-native-structure.mjs';
 import {verifyRotatedFlatnessFixture} from './rotated-native-flatness-fixture.mjs';
+import {verifyNativeSplitClipSourceFixture,verifyNativeSplitClipRuntimeFixture} from './native-split-clip-source-fixture.mjs';
+import {verifyNativeDamagedLigatureSourceFixture,verifyNativeDamagedLigatureRuntimeFixture} from './native-damaged-ligature-source-fixture.mjs';
+import {verifyNativeRepeatedGlyphLogicalSourceFixture,verifyNativeRepeatedGlyphRuntimeFixture} from './native-repeated-glyph-logical-source-fixture.mjs';
 import {verifyRotatedNativeAsciiSpaceFixture} from './rotated-native-ascii-space-fixture.mjs';
 import {verifyNativeContinuedParagraphFixture} from './native-continued-paragraph-fixture.mjs';
+import {verifyNativeParagraphPhysicalSourceFixture} from './native-paragraph-physical-source-fixture.mjs';
 // Run only against the separately pinned public fixture repository, not an
 // arbitrary user folder. It emits counts/digests, never the original text.
 import assert from 'node:assert/strict';
@@ -89,7 +93,14 @@ console.log(JSON.stringify({yaleInkDiagnosticSource:await verifyYaleInkDiagnosti
 console.log(JSON.stringify({nativeResetInkGroupSource:await verifyNativeResetInkGroupSource(root)}));
 console.log(JSON.stringify({contextualEmphasisSource:await verifyContextualEmphasisSourceFixture(root)}));
 const continuedParagraphProof=await verifyNativeContinuedParagraphFixture(root);assert.equal(continuedParagraphProof.coveredOriginalHeldRows,10);console.log(JSON.stringify({continuedParagraphProof}));
+const paragraphPhysicalSource=await verifyNativeParagraphPhysicalSourceFixture(root);assert.equal(paragraphPhysicalSource.groups,2);assert.equal(paragraphPhysicalSource.physicalAcceptance,'held');console.log(JSON.stringify({paragraphPhysicalSource}));
 const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);assert.equal(flatnessProof.terminalCursor.positive,11);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
+console.log(JSON.stringify({nativeSplitClipSource:await verifyNativeSplitClipSourceFixture(root)}));
+console.log(JSON.stringify({nativeDamagedLigatureSource:await verifyNativeDamagedLigatureSourceFixture(root)}));
+console.log(JSON.stringify({nativeSplitClipRuntime:await verifyNativeSplitClipRuntimeFixture(root)}));
+console.log(JSON.stringify({nativeDamagedLigatureRuntime:await verifyNativeDamagedLigatureRuntimeFixture(root)}));
+console.log(JSON.stringify({nativeRepeatedGlyphLogicalSource:await verifyNativeRepeatedGlyphLogicalSourceFixture(root)}));
+console.log(JSON.stringify({nativeRepeatedGlyphRuntime:await verifyNativeRepeatedGlyphRuntimeFixture(root)}));
 console.log(JSON.stringify({rotatedAsciiSpaceSource:await verifyRotatedNativeAsciiSpaceFixture(root)}));
 const klaBold=await verifyKlaUtahBoldSourceFixture(root);assert.equal(klaBold.positive,6);console.log(JSON.stringify({klaBold}));
 const registry=JSON.parse(manifest).rows;
