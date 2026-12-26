@@ -17,7 +17,8 @@ test('Foam10 keeps exact two legacy groups, two new source-only pages and one or
  // catalog projection. This does not claim that a browser was executed.
  assert.throws(()=>assert.equal(plan.supplemental.length,groups.length));
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
- assert.match(app,/const skipped=primary\.filter\(committed\);[\s\S]*?if\(skipped\.some\(g=>g\.member===member\)\)continue;[\s\S]*?if\(!current\(\)\|\|!skipped\.every\(committed\)\|\|!lines\.length\)return null;/u);
+ assert.match(app,/live\?\.readings===proof\.readings&&live\?\.supersededReadings===proof\.supersededReadings/u);
+ assert.match(app,/const skipped=primary\.filter\(committed\);[\s\S]*?if\(skipped\.some\(g=>g\.member===member\)\|\|proof\.supersededReadings\?\.includes\(r\)\)continue;[\s\S]*?if\(!current\(\)\|\|!skipped\.every\(committed\)\|\|!lines\.length\)return null;/u);
 });
 test('role-complete synthetic DOM and export pass; missing or duplicate readings refuse',()=>{
  const primary={index:1,sourceSHA:H('Source primary'),targetSHA:H('Primary target'),target:'Primary target'};

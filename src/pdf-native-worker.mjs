@@ -6,7 +6,7 @@ import {readCanonicalReviewedCompositedBatch} from './public-composited-source-r
 import {verifyNativeContextualWorkerTargets} from './native-contextual-worker-proof.mjs';
 import {createNativeOwnershipChild,serveNativeOwnershipChild} from './pdf-native-ownership-parallel.mjs';
 import {provePdfInkScalePartition} from './pdf-native-paint-oracle.mjs';
-import {normalSaveScaleTag,readNormalSaveScaleTiming,recordNormalSavePhases} from './pdf-native-normal-witness.mjs';
+import {normalSaveScaleTag,readNormalSaveScaleTiming,recordNormalSavePhases,verifyNormalNativeRequestSource} from './pdf-native-normal-witness.mjs';
 import {wireFractionalNativeRegion} from './pdf-native-fractional-region.mjs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
@@ -181,7 +181,7 @@ self.onmessage=async({data,ports})=>{
     finalSha:result.binding.sha,pageNumber:intent.pageNumber,...(fo17?{fo17Compact:true,canonicalRows:result.binding.canonicalRows,measuredPoints:result.binding.measuredPoints,sourceOmissionSHA:result.binding.sourceOmissionSHA}:{}),...(intent.rows[0]?.kind==='tel-composite'?{composite:true,protectedScope:targets[0].protectedScope,telFit:result.binding.telFit}:{}),...(intent.displayRotation!==undefined?{displayRotation:intent.displayRotation}:{}),scopes:result.binding.scopes,proofs:result.binding.changes},[result.bytes.buffer]);
   }
   const safe=boundedNativeWorkerRequest(data,build);
-  if(!safe||safe.renderMode==='opaque'&&!__NATIVE_PDF_OPAQUE_REVIEW__||await hash(safe.source)!==safe.sourceSha)return miss();
+  if(!await verifyNormalNativeRequestSource({safe,hash,allowOpaque:__NATIVE_PDF_OPAQUE_REVIEW__,note}))return miss();
   note?.('request-admitted');
   let fractional;
   if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build,{onPhase:note});

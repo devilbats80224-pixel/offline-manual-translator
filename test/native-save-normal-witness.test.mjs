@@ -73,3 +73,21 @@ test('expanded exact timing envelope fits both bounded browser observers',async(
   assert.ok(limit>=envelope.length&&limit<=320);
  }
 });
+
+test('same worker isolates request shape and source digest from provider phases',async()=>{
+ const {verifyNormalNativeRequestSource}=await import('../src/pdf-native-normal-witness.mjs');
+ const source=new Uint8Array([1,2,3]),safe={source,sourceSha:'a'.repeat(64),renderMode:'standard'};
+ const observed=[];
+ let release;
+ const pending=verifyNormalNativeRequestSource({safe,hash:()=>new Promise(r=>{release=r;}),allowOpaque:false,note:p=>observed.push(p)});
+ assert.deepEqual(observed,['request-shaped','source-digest-dispatched']);
+ release(safe.sourceSha);
+ assert.equal(await pending,true);
+ assert.deepEqual(observed,['request-shaped','source-digest-dispatched','source-digest-resolved']);
+ const bad=[];
+ assert.equal(await verifyNormalNativeRequestSource({safe,hash:async()=> 'b'.repeat(64),allowOpaque:false,note:p=>bad.push(p)}),false);
+ assert.deepEqual(bad,['request-shaped','source-digest-dispatched','source-digest-resolved']);
+ assert.equal(await verifyNormalNativeRequestSource({safe:null,hash:()=>{throw Error('must not hash');},note:p=>bad.push(p)}),false);
+ assert.equal(await verifyNormalNativeRequestSource({safe:{...safe,renderMode:'opaque'},hash:()=>{throw Error('must not hash');},allowOpaque:false}),false);
+ for(const phase of observed)assert.ok(readNormalSavePhase({phase,at:1_700_000_000_000}));
+});
