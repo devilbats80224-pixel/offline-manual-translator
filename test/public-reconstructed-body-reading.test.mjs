@@ -74,16 +74,36 @@ test('actual app reading-only adapter keeps canonical rows, vetoes stale compani
 
 test('actual app duration supplement is visible on reading card alone and a scoped override holds only that supplement',async()=>{
  const {guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs');
+ const {reviewedMemoryOverridePresent}=await import('../src/reviewed-memory-revalidation.mjs');
+ const {compatibleReviewedParagraphTerms}=await import('../src/source-semantic-group.mjs');
+ const {domainCandidateIndex}=await import('../src/domain-candidate-admission.mjs');
+ const {parseGlossary}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a);
  const body={label:'PDF 第 1 頁',lines:['Settings','Fragment A','Fragment B'],result:['設定','Fragment A','Fragment B']},native={label:body.label,units:body.lines.map(text=>({text}))};
  const durationReadings=[{source:'33 minutes using Atlas Lab products with DI water',target:'耗時 33 分鐘，使用 Atlas Lab 的產品搭配去離子水。',indices:[1,2]}];
  const proof={readings:[{source:'Settings',target:'設定'}],affectedRows:[{index:0}],durationReadings};
- let live=proof;const job={doc:{fileDigest:'a'.repeat(64),sections:[native],publicReconstructedBodyReadingAt:()=>live},sections:[body]};
- let overridden=false;
- const bindings={coverageRevision:()=>[1],termsFor:()=>new Map(),memoryScopeFor:()=> 'litho',fileCorrectionScope:()=> 'litho:document-'+'a'.repeat(64),scopeFor:()=> 'litho',sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,source)=>overridden&&source==='Fragment A'?'other':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups:()=>null,readPublicPrimaryBodyReading:()=>null};
- const run=new Function(...Object.keys(bindings),app.slice(a,b)+'return reconstructedBodySection;')(...Object.values(bindings)),before=JSON.stringify(body);
+ let live=proof;const job={profile:'litho',doc:{fileDigest:'a'.repeat(64),sections:[native],publicReconstructedBodyReadingAt:()=>live},sections:[body]};
+ let overridden=false,active=[],terms=domainCandidateIndex(parseGlossary(defaultTerms('litho')));
+ const bindings={coverageRevision:()=>[1],termsFor:()=>terms,activePrivateEntriesFor:()=>active,reviewedMemoryOverridePresent,compatibleReviewedParagraphTerms,memoryScopeFor:()=> 'litho',fileCorrectionScope:()=> 'litho:document-'+'a'.repeat(64),scopeFor:()=> 'litho',sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,source)=>overridden&&source==='Fragment A'?'other':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups:()=>null,readPublicPrimaryBodyReading:()=>null};
+ const run=new Function(...Object.keys(bindings),'let memoryPending=false;'+app.slice(a,b)+'return reconstructedBodySection;')(...Object.values(bindings)),before=JSON.stringify(body);
  const all=await run(job,body);assert.deepEqual(all.section.result,['設定',durationReadings[0].target]);assert.equal(JSON.stringify(body),before);
- overridden=true;assert.deepEqual((await run(job,body)).section.result,['設定']);
+ const expected=['設定'];
+ for(const [scope,source] of [['litho',durationReadings[0].source],['litho:document-'+'a'.repeat(64),'Fragment A']]){
+  active=[{scope,source,translation:'deliberately wrong sense'}];
+  assert.deepEqual((await run(job,body)).section.result,expected,'raw active source must hold only supplement');
+  assert.equal(all.current(),false);active=[];assert.equal(all.current(),false,'observed reversal cannot revive stale card');
+ }
+ const beforeTerm=await run(job,body);
+ terms=new Map(terms);terms.set('di water','一般水');
+ assert.deepEqual((await run(job,body)).section.result,expected);
+ assert.equal(beforeTerm.current(),false);
+ terms=domainCandidateIndex(parseGlossary(defaultTerms('litho')));assert.equal(beforeTerm.current(),false);
+ const custom=new Map(terms);Object.defineProperty(custom,'userKeys',{value:new Set(['di water'])});terms=custom;
+ assert.deepEqual((await run(job,body)).section.result,expected,'relevant user term intent must not be bypassed even if default value matches');
+ const unrelated=new Map(terms);Object.defineProperty(unrelated,'userKeys',{value:new Set(['missing unrelated noun'])});terms=unrelated;
+ assert.equal((await run(job,body)).section.result.length,2);
+ overridden=true;assert.deepEqual((await run(job,body)).section.result,expected);
  live={...proof,durationReadings:undefined};assert.equal(all.current(),false);assert.deepEqual((await run(job,body)).section.result,['設定']);
 });
 

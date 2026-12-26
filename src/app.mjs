@@ -1304,14 +1304,24 @@ async function reconstructedBodySection(j,body){
    if(guardDomainSenseDraft(r.source,{text:target}).issue)return null;
    lines.push(r.source);result.push(target);
   }
-  // Recovered complete duration is an independent source-only reading:
-  // keep old cards when a scoped correction or glossary conflict holds it.
+  // Duration is independent from prior readings. Presence of a raw
+  // active owner entry (even a currently rejected/wrong-sense entry) and
+  // any relevant glossary intent take precedence over this draft.
+  const usedDurations=[];
   for(const r of proof.durationReadings??[]){
-   if(blocked(r.source)||r.indices.some(i=>!sourcePage.units[i]||blocked(sourcePage.units[i].text))||guardDomainSenseDraft(r.source,{text:r.target}).issue)continue;
-   lines.push(r.source);result.push(r.target);
+   const sources=[r.source,...r.indices.map(i=>sourcePage.units[i]?.text)],session=j.sessionContextualEntries,profile=j.profile;
+   let valid=true;
+   const durationCurrent=()=>{if(!valid)return false;try{
+    const terms=termsFor(j),active=activePrivateEntriesFor(j),keys=terms.userKeys??new Set();
+    const lexical=s=>compatibleReviewedParagraphTerms(terms,profile,s)&&keys instanceof Set&&![...keys].some(k=>typeof k!=='string'||!k.length||s.toLowerCase().includes(k.toLowerCase()));
+    return valid=!memoryPending&&current()&&j.profile===profile&&scopeFor(j)===profile&&memoryScopeFor(j)===scope&&fileCorrectionScope(profile,doc.fileDigest)===exactScope&&j.sessionContextualEntries===session&&
+      sources.every(s=>typeof s==='string'&&lexical(s)&&!blocked(s)&&!sourceConflictFor(s,j.docConsumables,terms)&&!reviewedMemoryOverridePresent(corrections,scope,exactScope,s)&&!reviewedMemoryOverridePresent(active,scope,exactScope,s));
+   }catch{return valid=false;}};
+   if(!durationCurrent()||guardDomainSenseDraft(r.source,{text:r.target}).issue)continue;
+   usedDurations.push(durationCurrent);lines.push(r.source);result.push(r.target);
   }
-  if(!current()||!skipped.every(committed)||!shortCurrent()||!usedAssociations.every(r=>r.current())||!lines.length)return null;
-  return {current:()=>current()&&skipped.every(committed)&&shortCurrent()&&usedAssociations.every(r=>r.current()),section:{label:'PDF 第 '+page+' 頁 · 核對來源閱讀（原圖未覆蓋）',lines,result,review:true,caution:true}};
+  if(!current()||!skipped.every(committed)||!shortCurrent()||!usedAssociations.every(r=>r.current())||!usedDurations.every(f=>f())||!lines.length)return null;
+  return {current:()=>current()&&skipped.every(committed)&&shortCurrent()&&usedAssociations.every(r=>r.current())&&usedDurations.every(f=>f()),section:{label:'PDF 第 '+page+' 頁 · 核對來源閱讀（原圖未覆蓋）',lines,result,review:true,caution:true}};
  }catch{return null;}
 }
 // Whole source paragraph readings are separate from the physical-row

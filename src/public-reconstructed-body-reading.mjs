@@ -388,7 +388,13 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
 function interleavedDurationSupplement(g,s,occupied,operatorList,OPS,current){
  try{
   if(!operatorList||!OPS||s.rotation!==0||!current())return null;
-  const recovered=recoverInterleavedDurationReading(s.items,nativeRepeatedBomGlyphs(operatorList,OPS));
+  const styles=s.raw.styles??null;
+  const styleStamp=()=>JSON.stringify([...new Set(s.items.map(r=>r.fontName))].map(name=>{
+   const r=styles&&own(styles,name)?styles[name]:null;
+   return [name,...['ascent','descent','vertical'].map(k=>r&&own(r,k)?r[k]:null)];
+  }));
+  const metrics=styleStamp();
+  const recovered=recoverInterleavedDurationReading(s.items,nativeRepeatedBomGlyphs(operatorList,OPS),styles);
   if(!recovered||!printedNumericInvariant(recovered.source,recovered.target).exact||translationIssues(recovered.source,recovered.target,true).length||!admitsDomainSentence(recovered.source,recovered.target)||!acceptsApprovedBrandText(recovered.source,recovered.target)||!acceptsApprovedEtchText(recovered.source,recovered.target))return null;
   const owner=nativeItemOwnershipForPage(s.section),names=reviewedFontNames(s),view=crossViewStamp(s.view);
   if(!owner||!names||!view)return null;
@@ -407,7 +413,7 @@ function interleavedDurationSupplement(g,s,occupied,operatorList,OPS,current){
   let valid=true;
   return {rows:Object.freeze([reading]),current:()=>{
    if(!valid)return false;
-   try{const liveOwner=nativeItemOwnershipForPage(s.section),liveNames=reviewedFontNames(s);return valid=current()&&crossViewStamp(s.view)===view&&!!liveNames&&equalRefs(liveNames,names)&&!!liveOwner&&found.every(([i,stamp])=>JSON.stringify(liveOwner.rows[i])===stamp);}catch{return valid=false;}
+   try{const liveOwner=nativeItemOwnershipForPage(s.section),liveNames=reviewedFontNames(s);return valid=current()&&(s.raw.styles??null)===styles&&styleStamp()===metrics&&crossViewStamp(s.view)===view&&!!liveNames&&equalRefs(liveNames,names)&&!!liveOwner&&found.every(([i,stamp])=>JSON.stringify(liveOwner.rows[i])===stamp);}catch{return valid=false;}
   }};
  }catch{return null;}
 }
