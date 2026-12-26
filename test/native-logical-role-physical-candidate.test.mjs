@@ -28,7 +28,10 @@ test('exact source cyan-blue coverage is independently proved on white, not gene
  const g=make();assert.equal(proveNativeLogicalRoleRenderScale(g),null);assert.deepEqual(proveNativeLogicalRoleSourceInkRenderScale(g,['#0059ab'])?.removed,[25]);
  for(const mutate of [v=>v.ink(v.original,4,3,[0,120,171]),v=>v.ink(v.clean,4,3,[254,254,254]),v=>{v.ink(v.expected,12,3,[0,90,100]);v.ink(v.candidate,12,3,[0,90,100]);},v=>v.ink(v.original,22,3)]){const v=make();mutate(v);assert.equal(proveNativeLogicalRoleSourceInkRenderScale(v,['#0059ab']),null);}
  const reasons=[];assert.equal(proveNativeLogicalRoleSourceInkRenderScale(g,['#2c2e35'],r=>reasons.push(r)),null);assert.equal(reasons.at(-1),'source-ink-mixture');
- const exterior=make();exterior.ink(exterior.original,30,20);assert.equal(proveNativeLogicalRoleSourceInkRenderScale(exterior,['#0059ab'],r=>reasons.push(r)),null);assert.equal(reasons.at(-1),'exterior-delta');
+ for(const [kind,mutate] of [['source',v=>v.ink(v.original,30,20)],['target',v=>{v.ink(v.expected,30,20);v.ink(v.candidate,30,20);}],['carrier',v=>v.ink(v.candidate,30,20)],['multiple',v=>{v.ink(v.original,30,20);v.ink(v.expected,30,20);v.ink(v.candidate,30,20);}]]){
+  const exterior=make();mutate(exterior);let diagnostic;assert.equal(proveNativeLogicalRoleSourceInkRenderScale(exterior,['#0059ab'],(r,d)=>{reasons.push(r);diagnostic=d;}),null);assert.equal(reasons.at(-1),'exterior-'+kind);
+  for(const name of ['source','target','carrier'])assert.deepEqual(diagnostic[name],{exterior:kind===name||kind==='multiple'&&name!=='carrier'?1:0,protectedPixels:0,maxDistance:kind===name||kind==='multiple'&&name!=='carrier'?6:0});
+ }
 });
 test('append-only graph accepts fresh selected resources/content but rejects old resource and other page mutation',async()=>{
  const {PDFDocument,PDFName,PDFArray}=await import('pdf-lib'),{proveNativeLogicalRoleCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs');

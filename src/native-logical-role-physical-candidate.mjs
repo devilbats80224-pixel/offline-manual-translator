@@ -83,10 +83,10 @@ export function proveNativeLogicalRoleCarrierSequence(clean,visible,final,rows,o
 // The actual source omission must be branded. Both full-document graph
 // preservation and native target transcript are checked independently of
 // the visible painter. Any failure stays held, including unsupported fonts.
-export async function prepareReviewedLogicalRolePhysicalCandidate({source,omission,open,OPS,createCanvas,signal,onStage}={}){
- const stage=s=>{try{onStage?.(s);}catch{}},live=async()=>!signal?.aborted&&await nativeLogicalRolePageOmissionCurrent(omission,source);
+export async function prepareReviewedLogicalRolePhysicalCandidate({source,omission,open,OPS,createCanvas,signal,onStage,prepareDefaultFonts}={}){
+ const stage=(s,detail)=>{try{onStage?.(s,detail);}catch{}},live=async()=>!signal?.aborted&&await nativeLogicalRolePageOmissionCurrent(omission,source);
  try{
-  if(typeof createCanvas!=='function'||typeof open!=='function'||!await live())return null;
+  if(typeof createCanvas!=='function'||typeof open!=='function'||typeof prepareDefaultFonts!=='function'||!await live())return null;
   stage('source-style');
   const groups=await readNativeLogicalRolePaintInputs(omission,source,(b,extra={})=>open(b,{...extra,disableFontFace:true}),OPS);
   if(!groups||groups.some(g=>g.lines.some(l=>l.traits.italic))||!await live())return null;
@@ -121,8 +121,9 @@ export async function prepareReviewedLogicalRolePhysicalCandidate({source,omissi
   const result=[],seenFrames=new WeakSet(),seenBuffers=new WeakSet();
   for(const [mode,disableFontFace] of [['default',false],['outline',true]]){
    stage('independent-'+mode);
-   const opener=b=>open(b,{disableFontFace}),read=async(data,role)=>{
-    const result=await readPage(opener,data,pageNumber,createCanvas,signal,false,true,s=>stage('independent-'+mode+'-'+role+'-'+s));return result;
+   const opener=b=>open(b,{disableFontFace,...(!disableFontFace?{fontExtraProperties:true}:{})}),read=async(data,role)=>{
+    const prep=disableFontFace?undefined:async page=>prepareDefaultFonts(page,reason=>stage('independent-'+mode+'-'+role+'-'+reason));
+    const result=await readPage(opener,data,pageNumber,createCanvas,signal,false,true,s=>stage('independent-'+mode+'-'+role+'-'+s),prep);return result;
    };
    const a=await read(source,'original');if(!a)return null;
    const b=await read(clean,'clean');if(!b)return null;
@@ -137,7 +138,7 @@ export async function prepareReviewedLogicalRolePhysicalCandidate({source,omissi
     seenFrames.add(frame);seenBuffers.add(frame.pixels.buffer);
    }
    for(const [i,scale] of [1,1.5].entries()){
-    const proof=proveNativeLogicalRoleSourceInkRenderScale({original:a.renders[i],clean:b.renders[i],expected:v.renders[i],candidate:f.renders[i],scopes:plan.slots.map(s=>s.scope),used:plan.slots.map(s=>s.used),protectedSource},plan.slots.map(s=>s.ink),reason=>stage('independent-'+mode+'-pixel-'+scale+'-'+reason));
+    const proof=proveNativeLogicalRoleSourceInkRenderScale({original:a.renders[i],clean:b.renders[i],expected:v.renders[i],candidate:f.renders[i],scopes:plan.slots.map(s=>s.scope),used:plan.slots.map(s=>s.used),protectedSource},plan.slots.map(s=>s.ink),(reason,detail)=>stage('independent-'+mode+'-pixel-'+scale+'-'+reason,detail));
     // Protected regions were independently disjoint in original geometry;
     // every pixel outside the selected exact scopes remains byte-identical.
     if(!proof)return null;result.push({mode,scale,...proof});

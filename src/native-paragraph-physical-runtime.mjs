@@ -74,7 +74,7 @@ export function independentNativeParagraphFrames(frames){
 // alpha/color tolerance for empty slots, or source removal-only waiver for
 // a populated slot. Full page outside and every protected mask unchanged.
 function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,protectedSource,used}={},minimum,sourceInks=null,onRefusal){
- const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};
+ const hold=(reason,detail)=>{try{onRefusal?.(reason,detail);}catch{}return null;};
  try{
   const frames=[original,clean,expected,candidate],a=original;
   if(!independentNativeParagraphFrames(frames)||!Number.isSafeInteger(a?.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w*a.h>2_000_000||
@@ -101,14 +101,36 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
    return m>0&&m<=1&&ink.every((n,i)=>Math.abs(p[k+i]-(255-(255-n)*m))<=1)?m:0;
   };
   const [o,c,e,f]=frames.map(v=>v.pixels),removed=slots.map(()=>0),added=slots.map(()=>0),omitted=slots.map(()=>0),written=slots.map(()=>0);
+  const exteriorHold=()=>{
+    // Same strict rejection. Only on an actual exterior failure, classify
+    // all already-rendered pair deltas without coordinates or pixel bytes.
+    if(typeof onRefusal==='function'){
+     const pairs=[['source',o,c],['target',c,e],['carrier',e,f]],detail={};
+     for(const [name,left,right] of pairs){
+      let exterior=0,protectedPixels=0,maxDistance=0;
+      for(let j=0;j<left.length;j+=4){
+       if(pair(left,right,j))continue;const px=j/4%a.w,py=Math.floor(j/4/a.w);
+       if(protectedRegions.some(q=>inBox(q,px,py)))protectedPixels++;
+       if(slots.some(q=>inBox(q,px,py)))continue;
+       exterior++;
+       const nearest=Math.min(...slots.map(([l,t,r,b])=>Math.max(0,l-px,px-r+1,t-py,py-b+1)));
+       maxDistance=Math.max(maxDistance,nearest);
+      }
+      detail[name]={exterior,protectedPixels,maxDistance};
+     }
+     const failed=Object.keys(detail).filter(name=>detail[name].exterior>0);
+     return hold('exterior-'+(failed.length===1?failed[0]:'multiple'),detail);
+    }
+    return hold('exterior-delta');
+  };
   for(let k=0;k<o.length;k+=4){
    // Explicit rendered target independently equals actual candidate,
    // including bytes that neither proof intended to modify.
    if(frames.some(v=>v.pixels[k+3]!==255))return hold('alpha');
-   if(!pair(e,f,k))return hold('visible-carrier-delta');
+   if(!pair(e,f,k)){const x=k/4%a.w,y=Math.floor(k/4/a.w);return slots.some(q=>inBox(q,x,y))?hold('visible-carrier-delta'):exteriorHold();}
    const oc=!pair(o,c,k),ce=!pair(c,e,k),of=!pair(o,f,k);if(!oc&&!ce&&!of)continue;
    const x=k/4%a.w,y=Math.floor(k/4/a.w),owner=slots.findIndex(q=>inBox(q,x,y));
-   if(owner<0)return hold('exterior-delta');
+   if(owner<0)return exteriorHold();
    if(protectedRegions.some(q=>inBox(q,x,y)))return hold('protected-delta');
    if(oc){
     if(inks){const a=coverage(o,k,inks[owner]);if(!a)return hold('source-ink-mixture');if(low(c,k)!==255)return hold('source-clean-nonwhite');omitted[owner]++;if(a>=.75)removed[owner]++;}

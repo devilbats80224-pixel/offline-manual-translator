@@ -68,11 +68,12 @@ export function prepareTrailingUrlRasterContext(canvas){
   return ctx;
  }catch{return null;}
 }
-export async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha=false,includeRawItems=false,onStage){
- let task;const stage=s=>{try{onStage?.(s);}catch{}};
+export async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha=false,includeRawItems=false,onStage,preparePage){
+ let task,prepared;const stage=s=>{try{onStage?.(s);}catch{}};
  try{
   stage('open');task=open(new Uint8Array(bytes));const doc=await task.promise,page=await doc.getPage(pageNumber);
   if(doc.numPages>24||signal?.aborted)return null;
+  if(preparePage){stage('embedded-fonts');prepared=await preparePage(page);if(!prepared||typeof prepared.release!=='function')return null;}
   stage('native-text');const all=(await page.getTextContent()).items, native=all.filter(i=>typeof i.str==='string'&&i.str.trim());
   const items=native.map(i=>[i.str,i.transform,i.width,i.height]);
   const nativeItems=native.map(i=>[i.str,i.dir,i.transform,i.width,i.height]);
@@ -93,7 +94,7 @@ export async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBa
    }finally{canvas.width=canvas.height=1;}
   }
   stage('complete');return {items,nativeItems,renders,pages:doc.numPages,view:page.view,rotation:page.rotate,...(includeRawItems?{rawItems:all.filter(i=>typeof i.str==='string'&&i.str.length>0).map(i=>[i.str,i.transform,i.width,i.height])}:{})};
- }finally{if(task)await task.destroy().catch(()=>{});}
+ }finally{try{if(prepared&&!prepared.release()){stage('embedded-font-release');throw Error('embedded-font-release');}}finally{if(task)await task.destroy().catch(()=>{});}}
 }
 function delta(a,b,scopes,onRefusal){
  const held=reason=>{onRefusal?.(reason);return null;};
