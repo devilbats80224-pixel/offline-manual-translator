@@ -147,6 +147,7 @@ try{
  assert.ok(region?.diff>30&&region.blue>20,'translated heading must replace the original in its blue preview region; observed '+JSON.stringify(region));
 
  // No workbook or glossary import: the fresh document identifies its own scope.
+ let scopeCase=0;
  for(const [head,source,expected] of [
   ['AMAT P5000 CVD CHAMBER',['HT4536D-10','HT4536DS-10','HT4540S-10'],[/360 號鑽石研磨墊.*HT4536D-10/u,/360 號開槽式鑽石研磨墊.*HT4536DS-10/u,/400 號開槽式碳化矽研磨墊.*HT4540S-10/u]],
   ['TEL OXS ETCH',['HT5723B-1','HT5291K-5'],[/MiraWIPE® 大型無塵擦拭布.*HT5723B-1/u,/黑色 PolyCHECK® 檢查用擦拭布.*HT5291K-5/u]],
@@ -162,6 +163,10 @@ try{
   const text=await p.locator('#results pre[data-side=translation]').innerText();
   expected.forEach(re=>assert.match(text,re,head));
   if(head.startsWith('TEL'))assert.doesNotMatch(text,/2[24]\s*[×x]\s*44/u,'Never invent or resolve conflicting cloth sizes');
+  const scopeWitness=await p.evaluate(()=>globalThis.__knownReuseWorkerWitness());
+  console.log(JSON.stringify({stage:'fresh-scope-title',case:scopeCase++,translationStarts:scopeWitness.translationStarts-witness.translationStarts,translationMessages:scopeWitness.translationMessages-witness.translationMessages}));
+  assert.equal(scopeWitness.translationStarts,witness.translationStarts,'known scoped title/parts must not start a model');
+  assert.equal(scopeWitness.translationMessages,witness.translationMessages,'known scoped title/parts must not dispatch inference');
  }
 
  // Official model context is read locally on first import, never derived from a private filename.

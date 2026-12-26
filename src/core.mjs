@@ -22,7 +22,7 @@ import {verifiedWaferCassetteDescription} from './wafer-cassette-transfer-role.m
 import {verifiedNativeHeading,verifiedNativeMaintenanceObjective,verifiedNativeWetCleanPurpose,verifiedNativeManufacturerRecovery} from './native-contextual-heading.mjs';
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
-import {renderScopedChamberTitle,renderScopedEquipmentProcessTitle} from './maintenance-title-roles.mjs';
+import {renderScopedChamberTitle,renderScopedEquipmentProcessTitle,renderScopedCorpusEquipmentTitle} from './maintenance-title-roles.mjs';
 import {renderScopedHomeSentence,renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
@@ -593,6 +593,9 @@ export async function renderText(source,terms,call,options={}){
  if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
  const catalogueLabel=readScopedVerifiedCatalogueLabel(source,terms);
  if(catalogueLabel!==null)return guardDomainSenseDraft(source,{text:catalogueLabel,caution:false,review:false,verifiedProcedure:false});
+ const equipmentTitle=renderScopedCorpusEquipmentTitle(source,terms,options);
+ if(equipmentTitle&&printedNumericInvariant(source,equipmentTitle.text).exact&&!translationIssues(source,equipmentTitle.text,options.maintenanceContext).length&&admitsDomainSentence(source,equipmentTitle.text))
+  return guardDomainSenseDraft(source,{text:equipmentTitle.text,caution:false,review:false,verifiedProcedure:false});
  let result;
  try{result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));}catch(error){const held=marianBudgetHeldDraft(source,error);if(!held)throw error;return held;}
  if(result.untranslated)return result;

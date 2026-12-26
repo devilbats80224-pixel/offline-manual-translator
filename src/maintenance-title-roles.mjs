@@ -1,3 +1,6 @@
+import {reviewedCorpusScopeId} from './verified-corpus-terms.mjs';
+import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 // Map roles in an entire source heading; arbitrary prose never enters this path.
 // Keep the manufacturer/model prefix and printed measurements byte-for-byte.
 const types=new Map([
@@ -36,4 +39,47 @@ export function renderScopedEquipmentProcessTitle(source,nativePageLines){
  if(!m||!knownIdentity.test(m[1])||unwanted.test(m[1]))return null;
  const type=types.get(m[2].toLowerCase().replace(/[ \t]+/gu,' '));
  return type?m[1]+' '+type+(m[3]?'：':''):null;
+}
+
+// Only these independently recognized complete corpus identity + role
+// combinations may reuse the existing closed process vocabulary. The
+// original manufacturer/model prefix is never passed through inference.
+// Chamber is the user's retained equipment term, not an extra operation.
+const scopedCorpusTitles=[
+ {id:'tel-oxs-etch',pattern:/^(TEL[ \t]+OXS)[ \t]+ETCH$/iu,role:'蝕刻',roleKeys:[['etch','蝕刻']]},
+ {id:'lam-rainbow-9600-metal-etch',pattern:/^(LAM[ \t]+RAINBOW[ \t]+9600)[ \t]+METAL[ \t]+ETCH[ \t]+SYSTEM$/iu,role:types.get('metal etch')+'系統',roleKeys:[['etch','蝕刻'],['metal etch','金屬蝕刻'],['system','系統'],['etch system','蝕刻系統'],['metal etch system','金屬蝕刻系統']]},
+ {id:'amat-pvd-txz',pattern:/^(AMAT[ \t]+PVD[ \t]+TXZ)[ \t]+CHAMBER$/iu,role:'Chamber',roleKeys:[['chamber','Chamber']],literal:true}
+];
+function exactScopedCorpusTitle(source,{nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:units,nativePageLines:lines,documentDigest,sourcePage}={}){
+ try{
+  if(typeof source!=='string'||source.length>110)return null;
+  const candidates=scopedCorpusTitles.map(rule=>({rule,match:source.match(rule.pattern)})).filter(x=>x.match);
+  if(candidates.length!==1)return null;
+  const {rule,match}=candidates[0];
+  if(!doc?.renderComparison||documentDigest!==doc.fileDigest||!/^[a-f0-9]{64}$/u.test(documentDigest??'')||
+     !Number.isSafeInteger(sourcePage)||sourcePage<1||sourcePage>3||doc.sections?.[sourcePage-1]!==section||section?.units!==units||
+     !Array.isArray(units)||!Array.isArray(lines)||units.length!==lines.length||units.some((u,i)=>u.text!==lines[i])||
+     lines.filter(t=>t===source).length!==1||reviewedCorpusScopeId(doc.sections)!==rule.id)return null;
+  const i=lines.indexOf(source),unit=units[i],owner=nativeItemOwnershipForDocument(doc,sourcePage)?.rows[i];
+  if(i<0||i>=28||unit.orig!==source||unit.boxes?.length!==1||unit.noOverlay===true||owner?.role!=='native-extraction-source-items-only'||
+     owner.sourceSHA!==boundedSourceSHA256(source))return null;
+  const text=match[1]+' '+rule.role;
+  return {rule,text};
+ }catch{return null;}
+}
+export function renderScopedCorpusEquipmentTitle(source,terms,context){
+ const proof=exactScopedCorpusTitle(source,context);if(!proof||!(terms instanceof Map)||!(terms.userKeys instanceof Set))return null;
+ const lower=source.toLowerCase(),inside=k=>typeof k==='string'&&k.length>0&&new RegExp('(?<![A-Za-z0-9])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z0-9])','iu').test(lower);
+ // Explicit current corrections win; a related foreign glossary entry must
+ // not be silenced by the reviewed title. Chamber may itself be the exact
+ // current literal preference; the old default is not a user override.
+ if([...terms.userKeys].some(k=>inside(k)&&!(proof.rule.literal&&k==='chamber'&&terms.get(k)==='Chamber')))return null;
+ if(terms.has(lower))return null;
+ for(const [key,value] of proof.rule.roleKeys)if(terms.has(key)&&terms.get(key)!==value&&
+     !(proof.rule.literal&&key==='chamber'&&!terms.userKeys.has(key)&&terms.get(key)==='腔室'))return null;
+ return {text:proof.text,literal:proof.rule.literal===true};
+}
+export function verifiedScopedCorpusEquipmentLiteral(source,context){
+ const proof=exactScopedCorpusTitle(source,context);
+ return !!proof?.rule.literal&&proof.text===source;
 }

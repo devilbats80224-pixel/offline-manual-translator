@@ -179,3 +179,55 @@ test('5500 TxZ reuses exact reviewed maintenance nouns without changing a solven
  assert.equal(prepareVerifiedPublicExcerpt({documentDigest:'1'.repeat(64),sections:doc,page:3,text}),null);
  assert.ok(prepareVerifiedPublicExcerpt({documentDigest:digest,sections:doc,page:3,text}));
 });
+
+test('actual fresh-scope PDF headings use exact current equipment identity before model, not a prose or foreign scope guess',async()=>{
+ const {PDFDocument,StandardFonts}=await import('pdf-lib');
+ const {getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {createHash}=await import('node:crypto');
+ const {extractNativePdfPageText}=await import('../src/native-page-text.mjs');
+ const {bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs');
+ const {reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs');
+ const {resolveScopedLexicalTerms}=await import('../src/scoped-lexical-resolution.mjs');
+ const {parseGlossary}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ const {maintenanceContext}=await import('../src/translation-quality.mjs');
+ const {printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs');
+ async function actual(lines){
+  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),p=pdf.addPage([520,360]);lines.forEach((line,i)=>p.drawText(line,{x:40,y:315-i*38,size:13,font}));
+  const bytes=await pdf.save(),digest=createHash('sha256').update(bytes).digest('hex'),task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
+  try{const d=await task.promise,pg=await d.getPage(1),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS});
+   const doc={fileDigest:digest,sections:[section],renderComparison:true};doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(doc.sections,digest);
+   const defaults=parseGlossary(defaultTerms('fab')),reviewed=reviewedCorpusTerms(doc.sections,digest),res=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:new Map(),reviewed});
+   const nativePageLines=section.units.map(u=>u.text);assert.deepEqual(nativePageLines,lines);
+   const context={documentDigest:digest,sourcePage:1,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageLines,nativeDocumentLines:nativePageLines,maintenanceContext:maintenanceContext(nativePageLines)};
+   return {doc,context,terms:res.terms,defaults,reviewed};
+  }finally{await task.destroy();}
+ }
+ const cases=[
+  [['AMAT P5000 CVD CHAMBER','HT4536D-10','HT4536DS-10','HT4540S-10'],null],
+  [['TEL OXS ETCH','HT5723B-1','HT5291K-5'],'TEL OXS 蝕刻'],
+  [['Lam Rainbow 9600 Metal Etch System','Exit Load Lock'],'Lam Rainbow 9600 金屬蝕刻系統'],
+  [['AMAT PVD TxZ Chamber','HT5790S-EHS','HT4580DC3-1'],'AMAT PVD TxZ Chamber']
+ ];
+ for(const [lines,expected] of cases){
+  const x=await actual(lines);assert.ok(x.reviewed.size>0);let calls=0;
+  for(const [i,source] of lines.entries()){
+   const result=await renderText(source,x.terms,async()=>{calls++;return null;},x.context);
+   assert.equal(calls,0,'every known fresh-scope title and existing SKU must stay off model');
+   assert.equal(result.untranslated!==true,true);if(i===0&&expected!==null){assert.equal(result.text,expected);assert.equal(result.verifiedProcedure,false);}
+  }
+  if(expected===lines[0]){assert.equal(printedLiteralPolicy(lines[0],x.context).role,'verified-scope-equipment-title');assert.equal(printedLiteralPolicy(lines[0]).approved,false);}
+ }
+ for(const lines of [
+  ['TEL OXS ETCH before inspection','HT5723B-1'],
+  ['TEL OXS ETCH','AMAT PVD TxZ Chamber'],
+  ['TEL OXS ETCH','TEL OXS ETCH','HT5723B-1'],
+  ['Lam Rainbow 9601 Metal Etch System','Exit Load Lock'],
+  ['AMAT PVD TxZ2 Chamber','HT5790S-EHS']
+ ]){
+  const x=await actual(lines);let calls=0;await renderText(lines[0],x.terms,async()=>{calls++;return null;},x.context);assert.ok(calls>0,'foreign/conflicting/duplicate title must not gain new reviewed source route');
+ }
+ const x=await actual(cases[1][0]);const changed=new Map(x.defaults);changed.set('etch','自訂蝕刻術語');const custom=resolveScopedLexicalTerms({defaults:x.defaults,current:changed,catalogue:new Map(),reviewed:x.reviewed}).terms;
+ let calls=0;await renderText(cases[1][0][0],custom,async()=>{calls++;return null;},x.context);assert.ok(calls>0);
+ calls=0;await renderText(cases[1][0][0],x.terms,async()=>{calls++;return null;},{...x.context,documentDigest:'0'.repeat(64)});assert.ok(calls>0);
+});

@@ -5,6 +5,7 @@ import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs'
 import {isStandalonePrintedNotation,printedEngineeringLiteralRanges,explicitNumberUnitPairs,stripCompoundExponents} from './operation-bindings.mjs';
 import {knownPrintedEquipmentModel} from './domain-source-sense.mjs';
 import {readPublisherLiteralTable} from './publisher-literal-table.mjs';
+import {verifiedScopedCorpusEquipmentLiteral} from './maintenance-title-roles.mjs';
 // Localize the complete printed page label without changing its printed
 // page number or total (including leading zeroes). Not a PDF page counter,
 // immutable literal, semantic approval, procedure, or numeric exception.
@@ -47,10 +48,11 @@ export function verifiedInstitutionHeaderLiteral(source,{documentDigest=null,sou
  return lines[0]==='RIT'&&lines[1]===title&&lines[sourcePage===1?8:5]===institution&&
   ['RIT',title,institution].every(x=>lines.filter(line=>line===x).length===1);
 }
-export function printedLiteralPolicy(source,{maintenanceContext=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageUnits=null,nativePageRotation=null,nativePageView=null}={}){
+export function printedLiteralPolicy(source,{maintenanceContext=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageUnits=null,nativePageRotation=null,nativePageView=null,nativeDocumentRef=null,nativeSectionRef=null}={}){
  if(typeof source!=='string'||!source.trim())return Object.freeze({role:null,preserve:false,approved:false});
  const t=source.trim(),label=printedSafeLabelRole(source,{maintenanceContext});
  let role=label,approved=true;
+ if(!role&&verifiedScopedCorpusEquipmentLiteral(source,{nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageLines,documentDigest,sourcePage}))role='verified-scope-equipment-title';
  if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';
  if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))role='verified-public-filename-footer';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}
