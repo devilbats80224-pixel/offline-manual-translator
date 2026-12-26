@@ -100,7 +100,7 @@ import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
-import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,revalidateChangedRepeatBody,hasRepeatAliases,readRepeatCache,readRepeatStorage,clearRepeatStorage,commitRepeatStorage,isRepeatStorageCurrent,isRepeatReuseCurrent,repeatStoragePayloadKey,packRepeat,inflateRepeat} from './repeat-cache.mjs';
+import {repeatKey,repeatKeyCandidates,repeatPageProofs,repeatAutomaticScope,findRepeatPages,revalidateChangedRepeatBody,hasRepeatAliases,readRepeatCache,readRepeatStorage,clearRepeatStorage,commitRepeatStorage,isRepeatStorageCurrent,isRepeatReuseCurrent,repeatStoragePayloadKey,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
 import {choosePublicResearchExcerpts,preflightPublicMaintenanceQueries} from './public-excerpt-research.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
@@ -1094,7 +1094,7 @@ function partialRepeatContext(j){
  return [recipe,scopeFor(j),chamberScopeFor(j),correctionScope,activeGlossary(j),j.cassetteFeedContext,
   catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),serializeCorrections(corrections),scopedLexicalRevision,
   !__LITE__&&!!j.doc.scanIllustrations,__LITE__?navigator.userAgent:'',j.doc.hasEnglish,
-  j.automaticScope,!!verifiedPublicSource(j.doc.fileDigest),memoryOption.checkbox.checked,$('public-auto').checked,$('public-sentence-enable').checked,$('native-fallback-disable').hidden,fullSopOffline];
+  repeatAutomaticScope(j.automaticScope,j.doc.fileDigest).matchScope,!!verifiedPublicSource(j.doc.fileDigest),memoryOption.checkbox.checked,$('public-auto').checked,$('public-sentence-enable').checked,$('native-fallback-disable').hidden,fullSopOffline];
 }
 function partialRepeatFence(j){
  const doc=j.doc,context=captureImageCoverageContext(doc,1,coverageRevision(j));
@@ -1113,7 +1113,7 @@ async function sameContextPageProofs(j){
   inventory:full?doc.graphicInventoryAt?.(s.p):'ocr-disabled'}));
  const pages=await j.contentProof;
  if(!pages||!current())return null;
- const proof=await repeatPageProofs(context,pages,doc.sections,plans);
+ const proof=await repeatPageProofs(context,pages,doc.sections,plans,{exactEditionScope:repeatAutomaticScope(j.automaticScope,doc.fileDigest).exactEditionScope});
  return current()?proof:null;
 }
 const automaticImageReview=j=>!__LITE__&&!!j.doc?.scanIllustrations&&(j.doc.illustratedPages.length>0||j.doc.hasEnglish===false);

@@ -174,8 +174,16 @@ function repeatGraphicPlan(plan){
  if(x.annotationUnknown||x.unboundRaster)return null;
  return [plan.scanned,x.vector,x.annotation,x.annotationCount,x.annotationUnknown,x.rasterCount,x.tiny,x.unboundRaster,x.needsQuickScan];
 }
-export async function repeatPageProofs(context,pages,sections,plans){
- if(!denseOwnDataArray(pages)||!denseOwnDataArray(sections)||!denseOwnDataArray(plans)||!pages.length||pages.length>120||
+// An unknown equipment manual's verified automatic associations are scoped
+// to its exact original edition. A related visual page is still discoverable
+// for ordinary deterministic revalidation, never an inherited automatic
+// relation. Distinguish matching scope from the exact revalidation identity.
+export function repeatAutomaticScope(scope,edition){
+ const match=typeof scope==='string'?/^(fab|litho):edition-local-([a-f0-9]{64})$/u.exec(scope):null;
+ return match&&match[2]===edition?{matchScope:['edition-local-candidate-v1',match[1]],exactEditionScope:scope}:{matchScope:scope,exactEditionScope:null};
+}
+export async function repeatPageProofs(context,pages,sections,plans,{exactEditionScope=null}={}){
+ if(exactEditionScope!==null&&(typeof exactEditionScope!=='string'||!/^(?:fab|litho):edition-local-[a-f0-9]{64}$/u.test(exactEditionScope))||!denseOwnDataArray(pages)||!denseOwnDataArray(sections)||!denseOwnDataArray(plans)||!pages.length||pages.length>120||
   pages.length!==sections.length||pages.length!==plans.length||
   !sections.every((s,i)=>s.p===i+1&&validNativeSource(s,true))||
   !pages.every(p=>denseOwnDataArray(p)&&p.length===4&&p.slice(0,3).every(Number.isFinite)&&p[0]>0&&p[1]>0&&validKey(p[3])))return null;
@@ -185,7 +193,7 @@ export async function repeatPageProofs(context,pages,sections,plans){
   const graph=sections.map(repeatNativeGraph);
   const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
   const shared=JSON.stringify(['page-content-v3',context]);
-  const documentGraph=JSON.stringify(graph);
+  const documentGraph=JSON.stringify(exactEditionScope===null?graph:['edition-revalidate-v1',exactEditionScope,graph]);
   // Missing/unbound/unknown inventory is an explicit non-match slot. It
   // cannot match itself or a later known page, but other exact pages remain
   // eligible under the original page-count threshold.

@@ -283,7 +283,10 @@ try{
    const pageReuse=await p.locator('#repeat-note').textContent().catch(()=> 'unavailable');
    throw new Error('expected 3 of 4 unchanged pages to reuse; '+pageReuse+'; phase='+phase,{cause:error});
  });
- assert.match(await p.locator('#repeat-note').textContent(),/3 頁可沿用/u);
+ // The edited original is a different edition-local automatic-memory
+ // identity. Three matching visual pages must independently revalidate
+ // their body readings; the progress assertion above still requires all 3.
+ assert.equal(await p.locator('#repeat-note').textContent(),'找到 3 頁原文相符，將重新核對語意；通過才沿用。');
  // The edited vector page is not admitted by the unchanged native body.
  // Current source inventory keeps its generic OCR observation unknown.
  await p.waitForFunction(()=>document.querySelector('#ocr-count').textContent==='圖片頁面 4 / 4',null,{timeout:25000});
