@@ -1,3 +1,4 @@
+import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 import {renderPrintedPageLabel,printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
 import {equipmentModelSpans} from './domain-source-sense.mjs';
@@ -572,10 +573,46 @@ export async function renderText(source,terms,call,options={}){
  if(printedSafeLabelRole(source)==='known-equipment-model'||verifiedInstitutionHeaderLiteral(source,options)||verifiedPublicFilenameFooterLiteral(source,options))return {text:source,caution:false,review:false};
  const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options);
  if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
- const result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));
+ let result;
+ try{result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));}catch(error){const held=marianBudgetHeldDraft(source,error);if(!held)throw error;return held;}
  if(result.untranslated)return result;
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
+}
+// A bounded local generation failure belongs to this source row, not the document.
+export function marianBudgetHeldDraft(source,error){
+ const issue=error?.code==='MARIAN_INPUT_TOKEN_LIMIT'?'marian-input-token-limit':error?.code==='MARIAN_OUTPUT_TOKEN_LIMIT'?'marian-output-token-limit':null;
+ return issue?{text:source,caution:preserveInstruction(source),review:true,untranslated:true,verifiedProcedure:false,issue}:null;
+}
+export function isMarianBudgetHold(draft){return draft?.untranslated===true&&(draft.issue==='marian-input-token-limit'||draft.issue==='marian-output-token-limit');}
+
+// Native extraction can combine separately printed terminology labels. Only
+// exact independent built-in labels with an original item receipt qualify.
+// This is a reading, never a raster/native placement or learning authority.
+export async function renderClosedNativeLabelGroup({doc,page,unit,terms,profile,context,current,blocked}={}){
+ if(!doc||!Number.isSafeInteger(page)||typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map))return null;
+ const section=doc.sections?.[page-1],ordinal=section?.units?.indexOf(unit),source=unit?.text,boxes=unit?.boxes;
+ if(context?.nativeDocumentRef!==doc||context.nativeSectionRef!==section||context.nativePageUnits!==section?.units||context.documentDigest!==doc.fileDigest||typeof source!=='string'||source!==unit.orig||!Array.isArray(boxes)||boxes.length<2||boxes.length>4||!Number.isSafeInteger(ordinal)||ordinal<0)return null;
+ const labels=boxes.map(b=>b.text),canonical=parseGlossary(defaultTerms(profile)),stamp=JSON.stringify([...terms]);
+ if(source!==labels.join(' ')||terms.has(source.toLowerCase())||new Set(labels.map(x=>String(x).toLowerCase())).size!==labels.length)return null;
+ const forbidden=/\b(?:and|or|if|when|before|after|without|not|never|no|must|shall|warning|danger|caution|safety|emergency|lockout|interlock|hazard|stop|clean|remove|install|inspect)\b/iu;
+ if(labels.some((x,i)=>typeof x!=='string'||!/^[A-Z][A-Za-z-]*(?: [A-Za-z][A-Za-z-]*){1,7}$/u.test(x)||forbidden.test(x)||!canonical.has(x.toLowerCase())||canonical.get(x.toLowerCase())!==terms.get(x.toLowerCase())||
+  boxes[i].orig!==x||boxes[i].noOverlay!==false||!['x','y','w','h'].every(k=>Number.isFinite(boxes[i][k]))||boxes[i].w<=0||boxes[i].h<=0||Math.abs(boxes[i].x-boxes[0].x)>2||
+  i>0&&(boxes[i-1].y-boxes[i].y<.8*Math.max(boxes[i-1].h,boxes[i].h)||boxes[i-1].y-boxes[i].y>3*Math.max(boxes[i-1].h,boxes[i].h))))return null;
+ const own=()=>nativeItemOwnershipForDocument(doc,page)?.rows[ordinal];
+ const valid=r=>r?.role==='native-extraction-source-items-only'&&r.lineItemSHAs.length===boxes.length&&new Set(r.lineItemSHAs).size===boxes.length&&new Set(r.indices).size===r.indices.length;
+ const receipt=own();if(!valid(receipt))return null;
+ const receiptBytes=JSON.stringify(receipt);let revoked=false;
+ const live=()=>{if(revoked)return false;try{if(current()!==true||blocked(source)||labels.some(blocked)||JSON.stringify([...terms])!==stamp||section.units[ordinal]!==unit||unit.boxes!==boxes||unit.text!==source||JSON.stringify(own())!==receiptBytes)revoked=true;}catch{revoked=true;}return !revoked;};
+ if(!live())return null;
+ const targets=[],sentinel=Error('Closed native label cannot infer');
+ for(const label of labels){
+  let draft;try{draft=await renderText(label,terms,()=>{throw sentinel;},{...context,verifiedFailedAnchorRetry:null,contextualRetry:null});}catch{return null;}
+  if(!live()||draft.review||draft.caution||draft.untranslated||draft.issue||draft.text!==formatTerm(label,domainCandidateIndex(terms))||!/[\p{Script=Han}]/u.test(draft.text))return null;
+  targets.push(draft.text);
+ }
+ const text=targets.join('\n'),draft=guardDomainSenseDraft(source,{text,caution:false,review:false,verifiedProcedure:false,sourceOnlyCandidate:true,pageBoundRecovery:true,nativeClosedLabelGroup:true});
+ return live()&&!draft.issue&&!draft.untranslated&&draft.text===text?{draft,current:live}:null;
 }
 // The existing deterministic renderer, not a duplicated list of roles,
 // decides whether a physical source member already has its own reading.

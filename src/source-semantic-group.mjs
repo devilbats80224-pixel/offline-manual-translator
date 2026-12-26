@@ -345,7 +345,7 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
   drafts.push(draft.issue?{...draft,untranslated:true}:draft);
  }
  let merged=composeSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live});
- if(merged.untranslated)merged=await repairSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live,translate:async part=>{
+ if(merged.untranslated&&!drafts.some(d=>d.untranslated===true&&(d.issue==="marian-input-token-limit"||d.issue==="marian-output-token-limit")))merged=await repairSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live,translate:async part=>{
    const draft=await translate(part);return draft?.issue?{...draft,untranslated:true}:draft;
  }});
  if(merged.untranslated||!accept(merged.text)||!live()||!screenNativeSemanticGroup(group,doc,merged,{maintenance,current:live}))return null;

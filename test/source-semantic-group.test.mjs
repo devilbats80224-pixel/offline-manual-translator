@@ -330,7 +330,7 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const alignedRun=run(alignedBindings);assert.deepEqual(await Promise.all(aligned.p.units.map(u=>alignedRun.draft(u,0))),[undefined,undefined]);
  assert.equal(calls,1);
  assert.match(app,/if\(readings.length\)nativeParagraphReadings.set\(entry,Object.freeze\(readings\)\)/);
- assert.match(app,/!a\.nativeContinuedParagraph&&!a\.nativeSplitClip&&!a\.sourceFilenameFooter&&!a\.reviewedPair&&\$\('learning-collect'\)\.checked/);
+ assert.match(app,/!a\.nativeContinuedParagraph&&!a\.nativeSplitClip&&!a\.sourceFilenameFooter&&!a\.reviewedPair&&!a\.nativeClosedLabelGroup&&\$\('learning-collect'\)\.checked/);
 });
 
 test('one synchronous current paragraph proof reads each complete native page snapshot and owner only once',async()=>{
@@ -370,5 +370,5 @@ test('primary long paragraph plan preserves every closed sentence without arbitr
  const {completeParagraphSentences,completeParagraphParts}=await import('../src/source-semantic-group.mjs');
  const s=['Inspect the protective cover and confirm the mounting surface remains dry before beginning the maintenance operation.','Verify the pressure shown on the display and compare it against the approved value in the maintenance instruction.','Clean the exposed surface with a lint-free wipe and do not change the position of the aligned assembly.','Check the valve and confirm that all connections are secure without applying additional force to the fitting.','Record the observed value in the maintenance record before returning the equipment to the approved condition.','Remove the protective cover only after the authorized inspection has been completed and all conditions are confirmed.'].join(' ');
  assert.ok(s.length>550);const plan=completeParagraphSentences(s);assert.ok(plan.length>completeParagraphParts(s).length);assert.equal(plan.join(''),s);assert.equal(plan.length,6);assert.ok(plan.every(x=>x.trim().endsWith('.')));
- const app=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');assert.match(app,/source\.length>550\?completeParagraphSentences\(source\):null/);assert.match(app,/if\(a\.untranslated\)a=await repairSemanticChunkDraft/);
+ const app=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');assert.match(app,/source\.length>550\?completeParagraphSentences\(source\):null/);assert.match(app,/if\(a\.untranslated&&!pieces\.some\(isMarianBudgetHold\)\)a=await repairSemanticChunkDraft/);
 });

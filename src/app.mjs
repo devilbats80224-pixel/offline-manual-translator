@@ -74,7 +74,7 @@ import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotic
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,renderClosedNativeLabelGroup,marianBudgetHeldDraft,isMarianBudgetHold,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
@@ -111,7 +111,7 @@ import {readPublicImageOcrObservations} from './public-image-ocr-observations.mj
 function sourceConflictFor(source,catalog,terms){return catalogConflict(source,catalog)??scopedLexicalConflict(source,terms?.[lexicalResolutionKey]);}
 function conflictLookupKeys(catalog,terms){return new Set([...(catalog?.conflicts??[]),...(terms?.[lexicalResolutionKey]?.conflicts??[])]);}
 async function readPrintedConflict(source,catalog,terms,translate,context){
- return resolveSourceConflictDraft(source,terms,conflictLookupKeys(catalog,terms),translate,context);
+ try{return await resolveSourceConflictDraft(source,terms,conflictLookupKeys(catalog,terms),translate,context);}catch(error){const held=marianBudgetHeldDraft(source,error);if(!held)throw error;return {...held,sourceConflict:true};}
 }
 
 async function refreshConflictImageSection(section,localLines,catalog,terms,translate){
@@ -1537,7 +1537,7 @@ async function recheckStoredOrdinary(j,section,u,ordinal,target,terms,context,ap
    const pieces=(text.length>550?completeParagraphSentences(text):null)??splitLong(text),drafts=[];
    for(const part of pieces){if(!same())return null;drafts.push(await renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason)),context));}
    let draft=composeSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same});
-   if(draft.untranslated)draft=await repairSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same,
+   if(draft.untranslated&&!drafts.some(isMarianBudgetHold))draft=await repairSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same,
      translate:part=>renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason==='primary'?'sentence-retry':reason)),context)});
    return draft&&{...draft,text:canonicalMiraWipeReading(text,draft.text)};
   }:undefined,accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
@@ -2224,10 +2224,10 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const publicPendingUnits=new Set(publicPending.map(x=>x.u)),restoreFooterDrafts=sourcePage.units.flatMap((u,k)=>!restoreSplitUnits.has(u)&&!publicPendingUnits.has(u)&&currentFilenameFooter(j,u,restoredContext,k,restoreTerms)?[{u,k,current:captureFilenameFooterCurrent(j,u,restoredContext,k,restoreTerms)}]:[]);
      const restoreFooterUnits=new Set(restoreFooterDrafts.map(x=>x.u));
      const storedScreened=Boolean(j.doc.renderComparison)&&sourcePage.units.some((u,k)=>ordinaryStoredQualityNeedsCheck(u.text,originalReceipt.result[k],{maintenance:restoredContext.maintenanceContext}));
-     const stagedMemory=reviewedMemory.actions.size>0||restoreFooterDrafts.length>0||storedScreened||restoreSplitUnits.size>0;
+     const stagedMemory=Boolean(originalReceipt.nativeLabelReadings?.length)||reviewedMemory.actions.size>0||restoreFooterDrafts.length>0||storedScreened||restoreSplitUnits.size>0;
      let storedChecked=false;
      const restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:originalReceipt.unresolved?[...originalReceipt.unresolved]:undefined};
-     const stagedPuts=[];
+     const stagedPuts=[],restoreLabelCurrent=[];
      const put=(u,text)=>stagedMemory?stagedPuts.push(()=>u.put(text)):u.put(text);
      const safety=(u,text,opts)=>{
       if(!stagedMemory)return proposeNativePaperSafetyLabel(u,text,opts);
@@ -2239,6 +2239,16 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
        restoredRow.result[k]=u.text;(restoredRow.unresolved??=restoredRow.lines.map(()=>false))[k]=true;
        restoredRow.review=true;restoredRow.caution=true;provePublicResult=null;j.publicResultRevision=undefined;
        put(u,null);j.incomplete=(j.incomplete??0)+1;keepOriginal();continue;
+      }
+      if(originalReceipt.nativeLabelReadings?.includes(k)){
+       const same=()=>j.doc===reviewedDoc&&JSON.stringify(originalReceipt)===receiptStamp&&storedToken&&pageSourceContextCurrent(storedToken,reviewedDoc,sourcePage.p,coverageRevision(j));
+       const group=await renderClosedNativeLabelGroup({doc:reviewedDoc,page:sourcePage.p,unit:u,terms:restoreTerms,profile:j.profile,context:restoredContext,current:same,blocked:source=>Boolean(sourceConflictFor(source,j.docConsumables,restoreTerms))||reviewedMemoryOverridePresent(corrections,memoryScopeFor(j),restoreExactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),memoryScopeFor(j),restoreExactScope,source)});
+       const accepted=group?.current()&&group.draft.text===originalReceipt.result[k];
+       if(accepted)restoreLabelCurrent.push(group.current);
+       provePublicResult=null;j.publicResultRevision=undefined;
+       if(!same())throw Error('原始頁面或用語已變更，請重新翻譯。');
+       if(!accepted){restoredRow.result[k]=u.text;(restoredRow.unresolved??=restoredRow.lines.map(()=>false))[k]=true;restoredRow.review=true;j.incomplete=(j.incomplete??0)+1;}
+       put(u,null);keepOriginal();continue;
       }
       if(publicPendingUnits.has(u))continue;
       if(restoreFooterUnits.has(u))continue;
@@ -2336,7 +2346,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      if(restoreSplitUnits.size&&(!receiptCurrent()||!restoreSplitCurrent()||restoreSplitReadings.some(r=>!readSplitClipNativeInput(r.token,reviewedDoc,sourcePage.p,sourcePage.units[r.ordinal])||r.logicalOwner&&!r.logicalOwner.current())||[...restoreLogicalOwners.values()].some(r=>!r.current())))throw Error('原始字形來源已變更。');
      if(stagedMemory){
       if(storedChecked&&(!receiptCurrent()||storedToken&&!pageSourceContextCurrent(storedToken,j.doc,sourcePage.p,coverageRevision(j))))throw Error('原始頁面或用語已變更，請重新翻譯。');
-      if(receipt[i]!==originalReceipt||!reviewedMemory.current())throw Error('已核對譯文來源已變動，請重新匯入。');
+      if(receipt[i]!==originalReceipt||!reviewedMemory.current()||restoreLabelCurrent.some(check=>!check()))throw Error('已核對譯文來源已變動，請重新匯入。');
       if(restoreFooterDrafts.length&&(!receiptCurrent()||restoreFooterDrafts.some(({current})=>!current())))throw Error('原始文件頁尾來源已變更');
       receipt[i]=restoredRow;
       for(const commit of stagedPuts)commit();
@@ -3116,6 +3126,11 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           let cachedDraft=null;
           let a=abrasiveBath??nativeObjective??(remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:lexicalLabel?{text:lexicalLabel,review:false,caution:false}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:controlledDraft??(panelLabel?{text:panelLabel,review:false,caution:false}:(cachedDraft=readSourceBoundDraft(cache,cacheKey,memoArgs))));
+          if(!a&&coverageDoc.renderComparison&&u.boxes?.length>1){
+           const group=await renderClosedNativeLabelGroup({doc:coverageDoc,page:s.p,unit:u,terms,profile:j.profile,context:renderContext,current:same,
+            blocked:source=>Boolean(sourceConflictFor(source,catalog,terms))||reviewedMemoryOverridePresent(correctionSnapshot,scope,exactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source)||findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null});
+           if(group)return {u,a:group.draft,remembered:null,builtinText:null,autoHit:null,fallbackCurrent:group.current};
+          }
           const freshDraft=!a;let cacheableFresh=false,chunkCurrent=null;
           if(freshDraft){const pieces=[],parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
             for(const part of parts){
@@ -3132,8 +3147,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
               if(pieces[0].untranslated){a.untranslated=true;a.issue=pieces[0].issue;}
             }else {
               chunkCurrent=()=>j.doc.renderComparison?same():!signal.aborted&&!cancelled&&running===j&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&s.units[ordinal]===u&&u.text===source&&revision.every((x,k)=>x===pageRevision()[k]);
-              a=composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
-              if(a.untranslated)a=await repairSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent,
+              a=pieces.some(isMarianBudgetHold)?{...pieces.find(isMarianBudgetHold),text:source}:composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
+              if(a.untranslated&&!pieces.some(isMarianBudgetHold))a=await repairSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent,
                 translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason==='primary'?'sentence-retry':reason)),renderContext)});
             }
             // Multi-piece composition needs its own whole-source receipt;
@@ -3183,6 +3198,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const partial=j.pageReuse?.stamp===stamp&&j.pageReuse.catalog===catalogStamp(j.docConsumables)&&(!j.pageReuse.current||j.pageReuse.current())?j.pageReuse:null;
         let cached=partial?.body[i];
         if(cached&&j.doc.nativeSplitClipCandidatesAt?.(s.p)?.length)cached=null; // original malformed source is not a reusable old reading.
+        if(cached?.nativeLabelReadings?.length)cached=null;
         if(cached&&partial.contextChanged){
          const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
          cached=await revalidateChangedRepeatBody({section:s,cached,terms,context,current:()=>!signal.aborted&&partial.current?.(),hasConflict:u=>!!sourceConflictFor(u.text,j.docConsumables,terms)});
@@ -3323,9 +3339,10 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         const reviewedMemoryPage=drafts.some(d=>typeof d.reviewedMemoryCurrent==='function');
         if(reviewedMemoryPage&&drafts.some(d=>d.reviewedMemoryCurrent&&!d.reviewedMemoryCurrent()))throw Error('已核對譯文來源已變動，請重新處理此頁。');
         if(syntheticPublic){const selected=publicSyntheticRows(j.syntheticBinding,s);if(!selected||selected.length!==2||drafts.filter(d=>d.a?.syntheticSemantic).length!==2||selected.some(r=>!drafts.some(d=>d.u===s.units[r.index]&&d.a.syntheticSemantic&&d.a.text===r.target)))throw Error('Synthetic complete source held');}
-        const semanticOnly=[];
+        const semanticOnly=[],nativeLabelReadings=[],labelGroupDrafts=drafts.filter(d=>d.a.nativeClosedLabelGroup);
+        if(labelGroupDrafts.some(d=>!d.fallbackCurrent?.()))throw Error("原始標籤來源或用語已變更。");
         if(!fullSopOffline&&Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
-          for(const candidate of choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph&&!a.nativeSplitClip)))
+          for(const candidate of choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.nativeClosedLabelGroup)))
             void publicCatalog.searchExcerpt(candidate);
         }
 
@@ -3355,7 +3372,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(autoHit!==null){j.autoMemoryHits=(j.autoMemoryHits??0)+1;$('progress').dataset.autoMemoryHits=String(j.autoMemoryHits);}
           if(remembered!==null||builtinText!==null)j.memoryHits=(j.memoryHits??0)+1;
           if(remembered===null&&builtinText===null&&a.verifiedProcedure)j.procedureHits=(j.procedureHits??0)+1;
-          if(!draft.reviewedMemoryRefresh&&!a.sourceInstitutionHeader&&!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceConflict&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.sourceFilenameFooter&&!a.reviewedPair&&$('learning-collect').checked){
+          if(!draft.reviewedMemoryRefresh&&!a.sourceInstitutionHeader&&!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceConflict&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeClosedLabelGroup&&$('learning-collect').checked){
             hints.push(...pendingTermHints(memoryScopeFor(j),u.text,terms));
             if(a.untranslated)hints.push({scope:memoryScopeFor(j),kind:'translation',reason:a.issue??'whole-sentence-unverified',source:u.text});
           }
@@ -3367,7 +3384,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            u.put(null);
           }
           else if(draft.primaryOnly&&publicTechnicalValid){if(a.text!==u.text)keptOriginal++;}
-          else if(syntheticPublic&&a.syntheticSemantic){keepSemanticReadingOnly(u);keptOriginal++;}
+          else if(syntheticPublic&&a.syntheticSemantic||a.nativeClosedLabelGroup&&!a.untranslated&&!a.issue){keepSemanticReadingOnly(u);keptOriginal++;}
           else if(a.untranslated){if(a.nativeContinuedParagraph||a.nativeSplitClip)u.put(null);j.incomplete=(j.incomplete??0)+1;keptOriginal++;}
           else if(proposeNativePaperSafetyLabel(u,a.text,{nativePdf:Boolean(j.doc.renderComparison)})){
            j.paperSafetyProvisional=true; // Physical proof is separate; no automatic proposal.
@@ -3391,9 +3408,9 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            associationRows.push(Object.freeze({unit:u,source:u.text,target:a.text,disposition,...(disposition==='existing-reviewed-context'?{proofCurrent:reviewedPairReceipt.current}:{})}));
           }
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
-          unresolved.push(Boolean(a.untranslated));if(syntheticPublic)semanticOnly.push(Boolean(a.syntheticSemantic));
+          unresolved.push(Boolean(a.untranslated));if(a.nativeClosedLabelGroup&&!a.untranslated&&!a.issue)nativeLabelReadings.push(lines.length-1);if(syntheticPublic)semanticOnly.push(Boolean(a.syntheticSemantic));
           if(!focus)liveReader(j,{row:[i,lines.length-1,u,a.text,Boolean(a.untranslated)]});
-          if(!syntheticPublic&&!speculative&&!publicPageDrafts.length&&!automaticPage&&!reviewedMemoryPage&&!contextBatchPage&&!paragraphPage&&!splitClipDrafts.length&&!footerPageDrafts.length&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
+          if(!syntheticPublic&&!speculative&&!publicPageDrafts.length&&!automaticPage&&!reviewedMemoryPage&&!contextBatchPage&&!paragraphPage&&!splitClipDrafts.length&&!footerPageDrafts.length&&!labelGroupDrafts.length&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
         if(!focus&&exactPrivateSlotsFor(j)){
           const stamp=j.privateSlotMatches;
@@ -3404,7 +3421,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         recordLearning(j,i+1,hints);
         const isScan=j.doc.scannedPages?.includes(s.p);
         (j.keptOriginalByPage??=[])[i]=keptOriginal;
-        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{}),...(syntheticPublic?{semanticOnly}:{})};
+        const entry={label:s.label,lines,result:texts,caution,review:review||!!isScan,...(unresolved.some(Boolean)?{unresolved}:{}),...(syntheticPublic?{semanticOnly}:{}),...(nativeLabelReadings.length?{nativeLabelReadings}:{})};
+        if(labelGroupDrafts.some(d=>!d.fallbackCurrent?.()))throw Error("原始標籤來源或用語已變更。");
         if(footerPageDrafts.length&&!footerPageCurrent())throw Error('原始文件頁尾來源已變更');
         if(reviewedMemoryPage&&drafts.some(d=>d.reviewedMemoryCurrent&&!d.reviewedMemoryCurrent()))throw Error('已核對譯文來源已變動，請重新處理此頁。');
         if(syntheticPublic&&!publicSyntheticCurrent(j.syntheticBinding))throw Error('Synthetic current source changed');
