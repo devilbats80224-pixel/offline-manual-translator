@@ -251,3 +251,13 @@ test('exact telemetry transport projection preserves old worker wire, results, f
  const oldFallback=await fallback(previous,false);
  assert.equal(await fallback(engine,false),oldFallback);assert.equal(await fallback(engine,true),oldFallback);
 });
+
+test('exact Marian input/output holds survive worker transport without retry or untrusted error codes',async()=>{
+ const c=context(),opening=c.load(),w=c.workers[0],prep=w.sent.shift().m;w.emit({type:'result',id:prep.id,value:true});const engine=await opening;
+ for(const code of ['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','UNTRUSTED']){
+  const result=engine.translate('invented sentence');await Promise.resolve();const req=w.sent.shift().m;
+  w.emit({type:'result',id:req.id,error:'typed held',errorCode:code});
+  await assert.rejects(result,e=>e.message==='typed held'&&e.code===(code==='UNTRUSTED'?undefined:code));
+  assert.equal(c.workers.length,1);assert.equal(w.sent.length,0);
+ }
+});

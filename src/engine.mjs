@@ -79,7 +79,7 @@ function startAttempt(progress){
   }
   else if(data.type==='result'){
    const p=waiting.get(data.id);if(!p)return;
-   waiting.delete(data.id);if(data.error)p.reject(Error(data.error));else p.resolve(data.value);
+   waiting.delete(data.id);if(data.error){const e=Error(data.error);if(['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT'].includes(data.errorCode))e.code=data.errorCode;p.reject(e);}else p.resolve(data.value);
   }
  };
  current.onerror=()=>{if(current===worker)closeWorker('本機翻譯執行緒無法啟動。',{release:!initializing});};

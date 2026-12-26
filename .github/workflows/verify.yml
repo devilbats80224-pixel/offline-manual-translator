@@ -52,6 +52,7 @@ jobs:
         id: bundle
         run: |
           bash scripts/fetch-model.sh
+          node test/marian-target-tokenizer-custody.mjs
           npm run build
           npm run build -- --ci-test-fixture
           (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
@@ -245,6 +246,9 @@ jobs:
           else
             npx playwright install chromium
           fi
+      - name: Actual packed WASM Marian first-pass technical A/B
+        if: matrix.runner == 'ubuntu-24.04'
+        run: node test/marian-first-pass-packaged-browser.mjs
       - name: Run cold hosted subpath and staged SOP fixture
         id: hosted
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
