@@ -568,7 +568,9 @@ function refreshMemory(){
  $('memory-export').disabled=$('memory-md').disabled=!corrections.length;
  $('memory-import').disabled=memoryPending||loading||!!running||!!activeBatch;
  memoryOption.checkbox.disabled=fullSopOffline||memoryPending||loading||!!running||!!activeBatch;
- $('memory-clear').disabled=fullSopOffline||memoryPending||loading||!!activeBatch;
+ // Explicit memory revocation must remain available mid-translation; its
+ // existing epoch/tombstone invalidates every in-flight draft and CAS.
+ $('memory-clear').disabled=fullSopOffline||memoryPending||loading;
 }
 async function saveCorrections(items){
  if(fullSopOffline||memoryPending||activeBatch)return false;
@@ -1163,7 +1165,8 @@ function setButtons(){
   $('region-remember').hidden=fullSopOffline;$('region-remember').disabled=fullSopOffline||!!activeBatch||regionBusy||!repairDraft;
   $('ocr-save').hidden=!current?.imageSections?.length;
   $('ocr-download-option').hidden=$('ocr-save').hidden;
-  $('ocr-save').disabled=loading||!!running||!!activeBatch;
+  // The completed OCR reading download is read-only, unlike document Save.
+  $('ocr-save').disabled=loading||!!running;
   $('workspace-save').disabled=syntheticPublic||loading||!!running||!!activeBatch||!jobs.length;$('workspace-open').disabled=syntheticPublic||loading||!!running||!!activeBatch;
   refreshMemory();
   refreshLearning();

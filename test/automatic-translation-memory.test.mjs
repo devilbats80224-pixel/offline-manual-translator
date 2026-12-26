@@ -321,3 +321,15 @@ test('actual batch commits validated body relations before slow figures, once, a
   else if(!bodyFailed)assert.equal(job.associationBatchTerminal.batch.durableReadback,true);
  }
 });
+
+test('ongoing batch still allows deliberate memory revocation and read-only completed OCR download',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const find=id=>{const m=app.match(new RegExp("\\$\\('"+id+"'\\)\\.disabled=[^;]+;","u"));assert.ok(m,id);return m[0];};
+ const actual=new Function('activeBatch','fullSopOffline','memoryPending','loading','running','$',find('memory-clear')+find('ocr-save'));
+ const run=({activeBatch={},fullSopOffline=false,memoryPending=false,loading=false,running=null}={})=>{const controls=new Map();actual(activeBatch,fullSopOffline,memoryPending,loading,running,id=>{if(!controls.has(id))controls.set(id,{});return controls.get(id);});return [...controls.values()].map(x=>Boolean(x.disabled));};
+ assert.deepEqual(run(),[false,false],'intentional revoke remains live; OCR reading download is read-only after OCR itself stops');
+ assert.deepEqual(run({running:{}}),[false,true],'never block explicit stale-draft invalidation; do not export unfinished OCR');
+ assert.deepEqual(run({loading:true}),[true,true]);
+ assert.deepEqual(run({memoryPending:true}),[true,false]);
+ assert.deepEqual(run({fullSopOffline:true}),[true,false]);
+});
