@@ -8,6 +8,12 @@ import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {screenClosedSourceOnlyDraft} from './source-semantic-group.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {renderText} from './core.mjs';
+import {reviewedLogicalRolePin,reviewedLogicalRoleProjection} from './logical-role-source.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {screenReading} from './upload-coverage.mjs';
+import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
+import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
+import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
 
 const domain='paperflow-proved-logical-page-v1';
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
@@ -48,10 +54,33 @@ const safePolicy=(context,doc,page)=>{
  if(!dense(lines,1500)||!equal(lines,raw))return null;
  return out;
 };
-function termBytes(terms){
- if(Object.getPrototypeOf(terms)!==Map.prototype||Reflect.ownKeys(terms).length)return null;
- const pairs=Array.from(Map.prototype.entries.call(terms));
- return pairs.every(e=>e.every(x=>typeof x==='string'))?JSON.stringify(pairs):null;
+function termBytes(terms,role=false){
+ if(Object.getPrototypeOf(terms)!==Map.prototype)return null;
+ const keys=Reflect.ownKeys(terms),pairs=Array.from(Map.prototype.entries.call(terms));
+ if(!pairs.every(e=>e.every(x=>typeof x==='string'))||!role&&keys.length)return null;
+ const setStamp=v=>Object.getPrototypeOf(v??{})===Set.prototype&&Reflect.ownKeys(v).length===0&&[...v].every(x=>typeof x==='string')?[...v]:null;
+ const meta=[];
+ for(const k of keys){
+  const d=Object.getOwnPropertyDescriptor(terms,k);
+  if(!d||!Object.hasOwn(d,'value')||d.writable||d.configurable)return null;
+  if(k==='userKeys'||k==='canonicalConsumableKeys'){
+   const stamp=setStamp(d.value);if(!stamp)return null;meta.push([k,stamp]);
+  }else if(typeof k==='symbol'&&k.description==='document-scoped-terms'){
+   const r=d.value;if(!fields(r,['terms','conflicts','userKeys'])||r.terms!==terms)return null;
+   const conflicts=setStamp(r.conflicts),userKeys=setStamp(r.userKeys);if(!conflicts||!userKeys)return null;
+   meta.push(['document-scoped-terms',conflicts,userKeys]);
+  }else return null;
+ }
+ return JSON.stringify([pairs,meta]);
+}
+function roleTermConflict(source,target,terms){
+ const keys=own(terms,'userKeys');if(keys===undefined)return false;
+ const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim(),hay=norm(source);
+ for(const key of keys){
+  const k=norm(key),escaped=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  if(k&&new RegExp('(?<![A-Za-z0-9])'+escaped+'(?![A-Za-z0-9])','iu').test(hay)&&(!terms.has(key)||typeof terms.get(key)!=='string'||!terms.get(key).trim()||!norm(target).includes(norm(terms.get(key)))))return true;
+ }
+ return false;
 }
 
 // No token is minted here. The only replacements accepted are authenticated
@@ -135,7 +164,7 @@ function startRead({doc,page,unit,tokens,current,revision,readRevision}){
   if(!valid)return false;
   try{
    if(!current()||!claimsCurrent()||!nativeAssociationGraphOwn(doc)||!pageSourceContextCurrent(proof,doc,page,readRevision()))return valid=false;
-   const next=readProjection({doc,page,unit,tokens});
+   const next=reviewedLogicalRolePin(doc,page,unit)?reviewedLogicalRoleProjection({doc,page,unit,tokens}):readProjection({doc,page,unit,tokens});
    if(!next||!claimsCurrent()||!nativeAssociationGraphOwn(doc)||!pageSourceContextCurrent(proof,doc,page,expectedRevision)||initial&&next.payload!==initial.payload)return valid=false;
    if(!initial)initial=next;
    return true;
@@ -151,7 +180,7 @@ export async function readReviewedLogicalContextBinding(input){
   const r=startRead(input);if(!r)return null;
   const {projection:p,live}=r,pageSha=await digest(p.payload);if(!live())return null;
   return Object.freeze({source:p.source,sourceSHA:p.sourceSHA,pageSha,boxes:freezeRows(p.boxes),neighbors:Object.freeze(p.neighbors.slice()),
-   edition:input.doc.fileDigest,page:input.page,rotation:0,sourceOnly:true,paintAuthority:false,automaticStore:false,oldMemoryEligible:false,current:live});
+   edition:input.doc.fileDigest,page:input.page,rotation:0,...(p.role?{role:p.role,targetSHA:p.targetSHA,members:Object.freeze(p.members)}:{}),sourceOnly:true,paintAuthority:false,automaticStore:false,oldMemoryEligible:false,current:live});
  }catch{return null;}
 }
 
@@ -163,7 +192,7 @@ export async function resolveReviewedLogicalSource(input){
   if(!dense(entries,500)||!(terms instanceof Map)||!plain(context)||typeof overridden!=='function'||typeof current!=='function')return null;
   const r=startRead(input);if(!r)return null;const {projection:p,live}=r;
   if(overridden(unit,p.source)||!live())return null;
-  const policy=safePolicy(context,doc,page),termStamp=termBytes(terms),contextStamp=JSON.stringify(policy);
+  const policy=safePolicy(context,doc,page),termStamp=termBytes(terms,!!p.role),contextStamp=JSON.stringify(policy);
   if(!policy||!termStamp)return null;
   // Capture the matching exact wire record before the first async boundary.
   // Ordinary entries may be present, but must not masquerade as contextual
@@ -171,33 +200,40 @@ export async function resolveReviewedLogicalSource(input){
   const find=()=>entries.filter(e=>fields(e,['scope','source','translation','association'])&&
    own(e,'scope')===scope&&own(e,'source')===p.source&&own(own(e,'association'),'page')===page);
   const ordinaryConflict=()=>entries.some(e=>own(e,'scope')===scope&&own(e,'source')===p.source&&!own(e,'association'));
-  const matches=find();if(matches.length!==1||ordinaryConflict())return null;
-  const entry=matches[0],entryStamp=wireEntry(entry);if(!entryStamp)return null;
-  const association=own(entry,'association'),target=own(entry,'translation');
+  const matches=find();if(matches.length>1||ordinaryConflict()||!matches.length&&!p.role)return null;
+  const entry=matches[0]??null,entryStamp=entry?wireEntry(entry):null;if(entry&&!entryStamp)return null;
+  const association=entry?own(entry,'association'):null,target=entry?own(entry,'translation'):p.target;
+  // A known exact private owner entry retains precedence. It cannot silently
+  // fall back to the bundled review if it is invalid, stale or different.
+  if(p.role&&(!['fab:document-','litho:document-'].some(prefix=>scope===prefix+doc.fileDigest)||sha(target)!==p.targetSHA||roleTermConflict(p.source,target,terms)))return null;
   let valid=true;
   const fresh=()=>{
    if(!valid)return false;
-   try{if(!live()||overridden(unit,p.source)||!live()||termBytes(terms)!==termStamp||JSON.stringify(safePolicy(context,doc,page))!==contextStamp||!dense(entries,500)||ordinaryConflict()||find().length!==1||find()[0]!==entry||wireEntry(entry)!==entryStamp)valid=false;}catch{valid=false;}
+   try{if(!live()||overridden(unit,p.source)||!live()||termBytes(terms,!!p.role)!==termStamp||JSON.stringify(safePolicy(context,doc,page))!==contextStamp||!dense(entries,500)||ordinaryConflict())return valid=false;const found=find();if(found.length!==(entry?1:0)||entry&&(found[0]!==entry||wireEntry(entry)!==entryStamp))valid=false;}catch{valid=false;}
    return valid;
   };
   if(!fresh())return null;
-  const pageSha=await digest(p.payload);if(!fresh())return null;
-  const b=contextualSlotBinding(association,scope);
-  if(!b||b.edition!==doc.fileDigest||b.page!==page||b.unitSha!==p.sourceSHA||b.pageSha!==pageSha||
-    !equal(b.boxes.map(quant),p.boxes.map(quant))||!equal(b.neighbors,p.neighbors)||sha(target)!==b.targetSha||!fresh())return null;
-  const draft=await createContextualReviewEntry({scope,source:p.source,translation:target,association:{edition:b.edition,page:b.page,rotation:b.rotation,pageSha:b.pageSha,boxes:b.boxes,neighbors:b.neighbors}});
-  if(!fresh()||draft?.association.reviewSha!==b.reviewSha)return null;
-  const approval=await digest(JSON.stringify([contextualPackSchema,b.batchSha,b.reviewSha,scope,b.edition,b.page,b.rotation,b.unitSha,b.targetSha,b.pageSha,b.boxes.map(quant),b.neighbors]));
-  if(!fresh()||approval!==b.approvalSha)return null;
+  if(entry){
+   const pageSha=await digest(p.payload);if(!fresh())return null;
+   const b=contextualSlotBinding(association,scope);
+   if(!b||b.edition!==doc.fileDigest||b.page!==page||b.unitSha!==p.sourceSHA||b.pageSha!==pageSha||
+     !equal(b.boxes.map(quant),p.boxes.map(quant))||!equal(b.neighbors,p.neighbors)||sha(target)!==b.targetSha||!fresh())return null;
+   const draft=await createContextualReviewEntry({scope,source:p.source,translation:target,association:{edition:b.edition,page:b.page,rotation:b.rotation,pageSha:b.pageSha,boxes:b.boxes,neighbors:b.neighbors}});
+   if(!fresh()||draft?.association.reviewSha!==b.reviewSha)return null;
+   const approval=await digest(JSON.stringify([contextualPackSchema,b.batchSha,b.reviewSha,scope,b.edition,b.page,b.rotation,b.unitSha,b.targetSha,b.pageSha,b.boxes.map(quant),b.neighbors]));
+   if(!fresh()||approval!==b.approvalSha)return null;
+  }
   // No inference. Keep current verified canonical domain precedence just as
   // the physical v2 resolver does, but use only the actual logical source.
-  if(!screenClosedSourceOnlyDraft(p.source,target,{maintenance:policy.maintenanceContext===true})||!admitsDomainSentence(p.source,target))return null;
+  if(p.role){
+   if(sha(target)!==p.targetSHA||!printedNumericInvariant(p.source,target).exact||unrelatedDomainSenseIssues(p.source,target).length||!acceptsApprovedBrandText(p.source,target)||!acceptsApprovedEtchText(p.source,target)||screenReading(p.source,target,{maintenance:policy.maintenanceContext===true,nativePageLines:p.lines}).state!=='reading-screen-clear')return null;
+  }else if(!screenClosedSourceOnlyDraft(p.source,target,{maintenance:policy.maintenanceContext===true})||!admitsDomainSentence(p.source,target))return null;
   let canonical=null;
   try{canonical=await renderText(p.source,terms,()=>{throw Error('logical reviewed slot cannot invoke inference');},
    {...policy,sourceOrdinal:p.ordinal,nativePageLines:p.lines.slice(),nativeAdjacentPageLines:structuredClone(p.adjacent),nativeDocumentLines:p.firstLines.slice(),allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null});}catch{}
   if(!fresh()||['source-context-conflict','inconsistent-procedure-source'].includes(canonical?.issue)||canonical?.verifiedProcedure===true&&!canonical.review&&!canonical.untranslated&&canonical.text!==target)return null;
   if(!fresh())return null;
-  return Object.freeze({text:target,sourceSHA:p.sourceSHA,targetSHA:b.targetSha,review:true,ownerReviewedContextualReading:true,
+  return Object.freeze({text:target,sourceSHA:p.sourceSHA,targetSHA:sha(target),review:true,ownerReviewedContextualReading:!!entry,...(p.role?{reviewedLogicalRole:p.role,source:p.source,members:Object.freeze(p.members),bundledReviewedReading:!entry}:{}),
    sourceOnly:true,semanticAccepted:false,verifiedProcedure:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false,current:fresh});
  }catch{return null;}
 }

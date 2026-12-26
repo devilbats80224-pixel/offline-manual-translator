@@ -22,6 +22,7 @@ import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedCont
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipLogicalOutcome,readSplitClipLogicalIdentity,readSplitClipPrintedManufacturer,prepareAdjacentLogicalReading,readAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from './native-split-clip-runtime.mjs';
 import {resolveReviewedLogicalSource} from './logical-contextual-source.mjs';
+import {reviewedLogicalRolePin,reviewedLogicalRoleProjection} from './logical-role-source.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
 import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
@@ -1295,9 +1296,10 @@ async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revis
    const proof=readSplitClipNativeInput(token,doc,section.p,unit);
    if(proof?.kind!=='damaged-ligature')continue;
    claims.push({token,page:section.p,unit});
-   const matching=e=>e.scope===exactScope&&e.source===proof.source&&e.association?.version===2&&e.association.edition===doc.fileDigest&&e.association.page===section.p;
+   const rolePin=reviewedLogicalRolePin(doc,section.p,unit),role=rolePin?reviewedLogicalRoleProjection({doc,page:section.p,unit,tokens:[{token,page:section.p,unit}]}):null;
+   const matching=e=>e.scope===exactScope&&(e.source===proof.source||role&&e.source===role.source)&&e.association?.version===2&&e.association.edition===doc.fileDigest&&e.association.page===section.p;
    const known=active.filter(matching),usable=entries.filter(matching);
-   if(known.length)selected.push({unit,proof,usable:known.length===1&&usable.length===1&&known[0]===usable[0]});
+   if(rolePin||known.length)selected.push({unit,proof,rolePin,role,usable:rolePin&&!role?false:known.length===0?!!role:known.length===1&&usable.length===1&&known[0]===usable[0]&&(!role||known[0].source===role.source)});
   }
   if(!selected.length)return out;
   // Preserve correction precedence on both old physical and new logical
@@ -1307,7 +1309,7 @@ async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revis
    Boolean(sourceConflictFor(unit.text,j.docConsumables,terms)||sourceConflictFor(logical,j.docConsumables,terms))||
    findScopedCorrection(correctionSnapshot,scope,logical)!==null||findScopedCorrection(correctionSnapshot,exactScope,logical)!==null;
   const neighborClaims=new Map();
-  for(const {unit,proof,usable} of selected){
+  for(const {unit,proof,usable,rolePin,role} of selected){
    if(!live())throw Error('原始字形來源或用語已變更。');
    // A wrong-sense or ambiguous active slot is known-but-refused, not an
    // absent slot entitled to another model call. No extra source work.
@@ -1315,10 +1317,11 @@ async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revis
    // Each selected occurrence has the same fixed projection input policy:
    // all proved repaired rows on its own page, plus only its immediate
    // cross-page damaged neighbor if one is needed. No extra fuzzy lookup.
-   const selectedClaims=claims.slice();
+   const selectedClaims=rolePin?claims.filter(c=>c.unit===unit):claims.slice();
+   const selectedOverride=(u,logical)=>overridden(u,logical)||!!role&&(overridden(unit,proof.source)||role.members.slice(1).some(m=>{const member=doc.sections[m.page-1]?.units[m.ordinal];return !member||overridden(member,member.orig);}));
    const before=proof.ordinal===0?doc.sections[section.p-2]?.units?.at(-1):null;
    const after=proof.ordinal===section.units.length-1?doc.sections[section.p]?.units?.[0]:null;
-   for(const [neighbor,p] of [[before,section.p-1],[after,section.p+1]]){
+   for(const [neighbor,p] of rolePin?[]:[[before,section.p-1],[after,section.p+1]]){
     if(!neighbor?.orig?.includes('\ufffd'))continue;
     if(!neighborClaims.has(neighbor)){
      const candidates=doc.nativeSplitClipCandidatesAt?.(p)??[];
@@ -1334,8 +1337,8 @@ async function prepareLogicalOwnerPage(j,{doc,section,byUnit,terms,context,revis
     const claim=neighborClaims.get(neighbor);if(claim)selectedClaims.push(claim);
    }
    if(!live())throw Error('原始字形來源或用語已變更。');
-   const reviewed=overridden(unit,proof.source)?null:await resolveReviewedLogicalSource({doc,page:section.p,unit,tokens:selectedClaims,
-    entries,terms,context,scope:exactScope,revision,readRevision,current:live,overridden});
+   const reviewed=selectedOverride(unit,role?.source??proof.source)?null:await resolveReviewedLogicalSource({doc,page:section.p,unit,tokens:selectedClaims,
+    entries,terms,context,scope:exactScope,revision,readRevision,current:live,overridden:selectedOverride});
    if(!live()||reviewed&&!reviewed.current())throw Error('原始字形來源或用語已變更。');
    // A known entry which loses any source/target/context/authority proof
    // remains held and never pays for a fallback or reuses an old draft.
@@ -1352,7 +1355,7 @@ function nativeSplitClipSection(j,body){
    const u=doc.sections[r.page-1]?.units[r.ordinal];
    return !!u&&body.lines[r.ordinal]===u.text&&body.result[r.ordinal]===u.text&&body.unresolved?.[r.ordinal]===true&&readSplitClipNativeInput(r.token,doc,r.page,u)?.sourceSHA===r.sourceSHA&&(!r.logicalOwner||r.logicalOwner.current());
   });
-  return current()?{current,source:records.map(r=>r.source),targets:records.map(r=>{
+  return current()?{current,source:records.map(r=>r.logicalOwner?.reviewed?.reviewedLogicalRole?r.logicalOwner.reviewed.source:r.source),targets:records.map(r=>{
    const u=doc.sections[r.page-1].units[r.ordinal],proof=readSplitClipNativeInput(r.token,doc,r.page,u),terms=termsFor(j);
    if(r.logicalOwner)return r.logicalOwner.current()?r.logicalOwner.reviewed?.text??null:null;
    if(proof?.kind==='overprint'){
@@ -3020,7 +3023,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             const attemptCurrent=()=>splitClipCurrent()&&(!logicalOwner||logicalOwner.current());
             const observeAttempt=()=>{if(!attemptCurrent())return null;
              if(permitted&&!logicalOwner)return readSplitClipLogicalOutcome(token,coverageDoc,s.p,u);
-             const state=!permitted?'active-override-or-source-conflict-held':logicalOwner?.group?(readAdjacentLogicalDraft(logicalOwner.group,coverageDoc)?'whole-group-screened':'whole-group-held'):(logicalOwner.reviewed?'owner-reviewed':'active-owner-known-held');
+             const state=!permitted?'active-override-or-source-conflict-held':logicalOwner?.group?(readAdjacentLogicalDraft(logicalOwner.group,coverageDoc)?'whole-group-screened':'whole-group-held'):(logicalOwner.reviewed?(logicalOwner.reviewed.bundledReviewedReading?'bundled-role-reviewed':'owner-reviewed'):'active-owner-known-held');
              const identity=readSplitClipLogicalIdentity(token,coverageDoc,s.p,u);return identity?Object.freeze({...identity,state}):null;
             };
             const attemptIdentity=reading?.kind==='damaged-ligature'?readSplitClipLogicalIdentity(token,coverageDoc,s.p,u):null;

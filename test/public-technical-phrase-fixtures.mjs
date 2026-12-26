@@ -35,6 +35,7 @@ import {verifyFo17PartialNativeFixture} from './fo17-partial-native-structure.mj
 import {verifyRotatedFlatnessFixture} from './rotated-native-flatness-fixture.mjs';
 import {verifyNativeSplitClipSourceFixture,verifyNativeSplitClipRuntimeFixture} from './native-split-clip-source-fixture.mjs';
 import {verifyAdjacentLogicalSourceFixture} from './native-logical-adjacent-source-fixture.mjs';
+import {verifyNativeLogicalRoleSourceFixture} from './native-logical-role-source-fixture.mjs';
 import {verifyNativeDamagedLigatureSourceFixture,verifyNativeDamagedLigatureRuntimeFixture} from './native-damaged-ligature-source-fixture.mjs';
 import {verifyNativeRepeatedGlyphLogicalSourceFixture,verifyNativeRepeatedGlyphRuntimeFixture} from './native-repeated-glyph-logical-source-fixture.mjs';
 import {verifyRotatedNativeAsciiSpaceFixture} from './rotated-native-ascii-space-fixture.mjs';
@@ -98,6 +99,7 @@ const paragraphPhysicalSource=await verifyNativeParagraphPhysicalSourceFixture(r
 const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);assert.equal(flatnessProof.terminalCursor.positive,11);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
 console.log(JSON.stringify({nativeSplitClipSource:await verifyNativeSplitClipSourceFixture(root)}));
 console.log(JSON.stringify({adjacentLogicalSource:await verifyAdjacentLogicalSourceFixture(root)}));
+console.log(JSON.stringify({reviewedLogicalRoles:await verifyNativeLogicalRoleSourceFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureSource:await verifyNativeDamagedLigatureSourceFixture(root)}));
 console.log(JSON.stringify({nativeSplitClipRuntime:await verifyNativeSplitClipRuntimeFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureRuntime:await verifyNativeDamagedLigatureRuntimeFixture(root)}));

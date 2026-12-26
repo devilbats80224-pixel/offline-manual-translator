@@ -73,14 +73,15 @@ test('actual owner page selection enforces active exact source+scope, no old ali
  const begin=app.indexOf('async function prepareLogicalOwnerPage('),end=app.indexOf('function nativeSplitClipSection(',begin);
  assert.ok(begin>0&&end>begin);
  const {reviewedMemoryOverridePresent}=await import('../src/reviewed-memory-revalidation.mjs');
+ const {reviewedLogicalRolePin,reviewedLogicalRoleProjection}=await import('../src/logical-role-source.mjs');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const execute=new AsyncFunction('j','input','activePrivateEntriesFor','privateEntriesFor','corrections','readSplitClipNativeInput','reviewedMemoryOverride','reviewedMemoryOverridePresent','sourceConflictFor','findScopedCorrection','resolveReviewedLogicalSource',app.slice(begin,end)+'return prepareLogicalOwnerPage(j,input);');
+ const execute=new AsyncFunction('j','input','activePrivateEntriesFor','privateEntriesFor','corrections','readSplitClipNativeInput','reviewedMemoryOverride','reviewedMemoryOverridePresent','sourceConflictFor','findScopedCorrection','resolveReviewedLogicalSource','reviewedLogicalRolePin','reviewedLogicalRoleProjection',app.slice(begin,end)+'return prepareLogicalOwnerPage(j,input);');
  const raw='The opera\ufffdon is complete.',source='The operation is complete.',unit={text:raw,orig:raw,tr:null},section={p:1,units:[unit]},edition='a'.repeat(64),exactScope='fab:document-'+edition,doc={sections:[section],fileDigest:edition,renderComparison(){}},token=Object.freeze({});
  const entry={scope:exactScope,source,translation:'操作已完成。',association:{version:2,edition,page:1}},corrections=[],j={doc,docConsumables:{},sessionContextualEntries:[]};
  let rows=[],calls=0,accept=true,live=true;
  const proof={kind:'damaged-ligature',ordinal:0,source};
  const input={doc,section,byUnit:new Map([[unit,token]]),terms:new Map(),context:{},revision:[],readRevision:()=>[],current:()=>live,scope:exactScope,exactScope};
- const run=()=>execute(j,input,()=>rows,()=>rows.filter(e=>!unrelatedDomainSenseIssues(e.source,e.translation).length),corrections,()=>proof,()=>false,reviewedMemoryOverridePresent,()=>false,()=>null,async arg=>{calls++;assert.equal(arg.tokens[0].token,token);assert.equal(arg.entries[0],entry);assert.equal(arg.overridden(unit,source),false);return accept?{text:entry.translation,current:()=>true}:null;});
+ const run=()=>execute(j,input,()=>rows,()=>rows.filter(e=>!unrelatedDomainSenseIssues(e.source,e.translation).length),corrections,()=>proof,()=>false,reviewedMemoryOverridePresent,()=>false,()=>null,async arg=>{calls++;assert.equal(arg.tokens[0].token,token);assert.equal(arg.entries[0],entry);assert.equal(arg.overridden(unit,source),false);return accept?{text:entry.translation,current:()=>true}:null;},reviewedLogicalRolePin,reviewedLogicalRoleProjection);
  rows=[{...entry,source:raw}];assert.equal((await run()).size,0);assert.equal(calls,0);
  rows=[{...entry,scope:'other'}];assert.equal((await run()).size,0);assert.equal(calls,0);
  rows=[{...entry,translation:'大學'}];assert.ok(unrelatedDomainSenseIssues(source,rows[0].translation).length);
