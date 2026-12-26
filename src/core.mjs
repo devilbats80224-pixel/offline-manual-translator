@@ -112,6 +112,43 @@ function legacyPaddingDamage(raw,protectedInput){
  const remainder=raw.replace(/(?<![A-Za-z0-9])QZXMNAB\d{1,4}CDXZQ(?![A-Za-z0-9])/gu,'');
  return !leakedMarker(remainder)&&!/(?:Q[ -]?Z[ -]?X|CD[ -]?XZ|XZQ)/iu.test(remainder);
 }
+// Closed, compositional timed instruction recovery. We cannot infer the
+// object or condition from a bag of words; both must have their own exact
+// source span. No compound action, pronoun or extra unprotected modifier.
+const timedRecoveryActions={use:'使用|採用',inspect:'檢查|檢視|查看|檢驗',check:'檢查|確認',clean:'清潔|清洗',wipe:'擦拭',rinse:'沖洗',remove:'移除|取下|拆除',install:'安裝|裝設',replace:'更換|替換'};
+function timedRecoveryContract(source,spans){
+ const match=source.match(/^(Do not )?(Use|Inspect|Check|Clean|Wipe|Rinse|Remove|Install|Replace) (.+?) (before|after) (\d+(?:[.]\d+)?[ \t]*(?:ms|s|min|h))[.]$/iu);
+ if(!match||spans.length!==2)return null;
+ const [,negative,action,object,timing,quantity]=match;
+ const a=spans[0],b=spans[1],objectStart=source.indexOf(object,match[1]?.length??0);
+ if(a.start<objectStart||a.end>objectStart+object.length||b.old!==quantity||
+    !/^(?:(?:the|an?|this) )?X(?: cloth| wiper)?$/iu.test(object.slice(0,a.start-objectStart)+'X'+object.slice(a.end-objectStart)))return null;
+ // A residual classifier is only redundant for an already translated cloth.
+ if(/(?: cloth| wiper)$/iu.test(object)&&a.end<objectStart+object.length&&!/(?:布|擦拭巾)/u.test(a.value))return null;
+ return {negative:!!negative,action:action.toLowerCase(),timing:timing.toLowerCase(),object:a.value,quantity:b.value};
+}
+function acceptsTimedRecovery(contract,target){
+ if(!contract)return false;
+ const objectMatches=[...target.matchAll(new RegExp(literal(contract.object),'gu'))],quantityMatches=[...target.matchAll(new RegExp(literal(contract.quantity),'gu'))];
+ if(objectMatches.length!==1||quantityMatches.length!==1)return false;
+ const action=timedRecoveryActions[contract.action];
+ const other=Object.entries(timedRecoveryActions).filter(([key])=>key!==contract.action).flatMap(([,value])=>value.split('|')).filter(x=>!action.split('|').includes(x));
+ const body=target.replace(contract.object,'物').replace(contract.quantity,'時量');
+ const before=/時量\s*(?:之前|以前|前)/u,after=/時量\s*(?:之後|以後|後)/u;
+ if(!(contract.timing==='before'?before:after).test(body)||(contract.timing==='before'?after:before).test(body))return false;
+ if(other.some(x=>body.includes(x))||[...body.matchAll(new RegExp('(?:'+action+')','gu'))].length!==1)return false;
+ const negativeAction=new RegExp('(?:不得|不可|禁止|請勿|切勿|不要|勿|不能|不應|不須|不需|無需|無須)\\s*(?:再|進行)?\\s*(?:'+action+')','u');
+ if(contract.negative){
+  // Express prohibition under the same time condition rather than a
+  // detached negation that might govern a different instruction.
+  const timing=contract.timing==='before'?'(?:之前|以前|前)':'(?:之後|以後|後)';
+  const prefix='(?:不得|不可|禁止|請勿|切勿|不要|勿)';
+  const attached=new RegExp('時量\\s*'+timing+'[，,、：:\\s]*'+prefix+'\\s*(?:'+action+')','u');
+  const trailing=new RegExp(prefix+'\\s*(?:'+action+')[\\s]*物[\\s]*[（(]在\\s*時量\\s*'+timing+'[）)]','u');
+  if(!attached.test(body)&&!trailing.test(body))return false;
+ }else if(negativeAction.test(body)||/(?:不得|不可|禁止|請勿|切勿|不要|不必|無須|無需)/u.test(body))return false;
+ return !/(?:除非|如果|若|直到|同時|或|反向|向左|向右)/u.test(body);
+}
 function compactProtectedSentence(source,protectedInput,paddingDamage=false){
   if(source.length>550||!/^[A-Z]/u.test(source.trim())||!/[.!?]$/u.test(source.trim())||
      !protectedInput?.seq.length||protectedInput.seq.length>24)return null;
@@ -752,6 +789,52 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const lockedTerminology=lockedModel||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
+  const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
+  // First-pass natural-language reading, not a second request for a
+  // marker-encoded source that the local model never learned to decode.
+  // Closed descriptive and timed instruction shapes still have every
+  // original anchor checked; unknown model identity and contextual data
+  // contracts stay on their existing protected pathway.
+  const timed=timedRecoveryContract(source,spans);
+  const descriptive=source.length<=360&&/[.]$/u.test(source.trim())&&!/[!?;\r\n]/u.test(source.trim())&&
+    (source.match(/[A-Za-z]+/gu)??[]).length>=6&&!preserveInstruction(source)&&
+    !/\b(?:not|never|no|without|except|only|before|after|unless|until|if|when|while|must|shall|should|may|can|cannot|will|would|could|might|do|avoid|left|right|above|below|upward|downward|direction|open|close|remove|install|load|unload|tighten|loosen|apply|clean|wipe|scrub|rinse|wait)\b/iu.test(source);
+  const naturalPrimary=!compactBudget.readingUsed&&lockedTerminology&&!lockedModel&&!contextual&&!scanLimit&&prompt!==input&&input===source&&
+    (descriptive||timed)&&spans.length>0&&new Set(spans.map(x=>x.value)).size===spans.length;
+  const checkedNatural=raw=>{
+    // Literal tokens must survive the model byte-for-byte, rather than be
+    // silently case/spacing-corrected by glossary alignment.
+    if(typeof raw!=='string'||spans.some(t=>t.value===t.old&&[...raw.matchAll(new RegExp(literal(t.old),'gu'))].length!==1))return null;
+    const fixed=alignWholeSentence(raw,spans);
+    if(fixed===null||modelIssues(fixed).length||!admitsDomainSentence(source,fixed)||timed&&!acceptsTimedRecovery(timed,fixed))return null;
+    let rest=fixed;
+    for(const token of spans){
+      const matches=[...rest.matchAll(new RegExp(literal(token.value),'gu'))];
+      if(matches.length!==1)return null;
+      rest=rest.replace(token.value,' ');
+    }
+    if(/\p{Script=Latin}/u.test(rest)||(rest.match(/\p{Script=Han}/gu)??[]).length<4||!/[。.!?]$/u.test(fixed))return null;
+    return {text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-reading-primary'};
+  };
+  if(naturalPrimary){
+    compactBudget.readingUsed=true;
+    const natural=await call(source,'primary');
+    const accepted=checkedNatural(natural);
+    if(accepted)return accepted;
+    // Only a distinct bounded protected request remains for this same
+    // source. No silent acceptance of the rejected natural reading.
+    if(timed){
+      const compact=compactProtectedSentence(source,protectedInput);
+      if(compact&&!compactBudget.used){
+        compactBudget.used=true;
+        let knownFailure=false;try{knownFailure=(await verifiedFailedAnchorRetry?.(compact.text))===true;}catch{}
+        const fallback=knownFailure?null:restoreCompactSentence(await call(compact.text,'compact-retry'),compact);
+        if(fallback!==null&&acceptsTimedRecovery(timed,fallback)&&!modelIssues(fallback).length&&admitsDomainSentence(source,fallback))
+          return {text:fallback,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'compact-protected-whole'};
+      }
+      return {text:source,caution,review:true,untranslated:true,issue:'whole-source-instruction-unverified'};
+    }
+  }
   const raw=await call(prompt,'primary');
   const whole=protectedInput
     ? (typeof raw==='string'&&/\p{Script=Han}/u.test(raw)&&!badRepeat(raw)?restore(raw,protectedInput.seq):null)
@@ -764,7 +847,6 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(!/\p{Script=Han}/u.test(raw))return 'draft-no-target-script';
     return 'protected-anchor-unmatched';
   };
-  const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
   const primaryIssues=whole===null?[failedDraftReason()]:modelIssues(whole);
   if(contextual&&whole!==null&&!acceptsContextualDataRetry(contextual,whole))primaryIssues.push('data-intent-unverified');
   if(scanLimit){
@@ -803,7 +885,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // complete source with a short distinct encoding, never an isolated
   // English gap or a bare equipment name. Preserve the same provider and
   // existing full-source domain, numeric, trademark and condition gates.
-  const retryCompact=async (protectedSource,failedRaw)=>{
+  const retryCompact=async (protectedSource,failedRaw,strictTimed=null)=>{
     if(compactBudget.used)return null;
     const compact=compactProtectedSentence(source,protectedSource,legacyPaddingDamage(failedRaw,protectedSource));
     if(!compact)return null;
@@ -826,7 +908,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
       !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/(?:之後|以後|後才)/u.test(fixed))&&
       !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/(?:之前|以前)/u.test(fixed))&&
       !(!/\b(?:not|never|without|no)\b/iu.test(source)&&/(?:請勿|不得|禁止|不要)/u.test(fixed));
-    return fixed!==null&&(!compact.letter||letterCues)&&!modelIssues(fixed).length&&admitsDomainSentence(source,fixed)
+    return fixed!==null&&(!compact.letter||letterCues)&&(!strictTimed||acceptsTimedRecovery(strictTimed,fixed))&&!modelIssues(fixed).length&&admitsDomainSentence(source,fixed)
       ?{text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:compact.letter?'letter-protected-whole':'compact-protected-whole'}:null;
   };
   // A provider returning its exact ASCII protected request is a concrete
@@ -871,6 +953,13 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
       if(repaired)return repaired;
     }
   }
+  // Previously a blank locked response could never reach the compact
+  // transport. Try exactly one still-unused bounded whole protected request,
+  // with stricter action/time/negation checks for this closed source shape.
+  if(timed&&!compactBudget.used&&primaryIssues.some(x=>['draft-empty','draft-no-target-script','english-clause-left'].includes(x))){
+    const recovered=await retryCompact(protectedInput??protect(source,terms),raw,timed);
+    if(recovered)return recovered;
+  }
   // Retry only whole standalone sentences, and only once after the full context
   // failed. A single failed sentence rejects the merged candidate.
   if(allowSentenceRetry){
@@ -897,34 +986,6 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(!retry.untranslated&&/\p{Script=Han}/u.test(retry.text)){
       const marked=/^(?:務必|必須)/u.test(retry.text)?retry.text:'務必'+retry.text;
       if(!modelIssues(marked).length)return {text:marked,caution,review:true};
-    }
-  }
-  // Some local translators discard the synthetic protected marker alphabet.
-  // Recover a complete *descriptive* source once with the original terminology
-  // visible to the same local engine. This is never procedure approval:
-  // conditions, negation, directions and risky instructions retain their
-  // original stronger contracts. Require exact, unique anchors and no Latin
-  // residue outside their approved target representations.
-  if(!compactBudget.readingUsed&&lockedTerminology&&prompt!==input&&source.length<=360&&
-     /[.!?]$/u.test(source.trim())&&!/[!?;\r\n]/u.test(source.trim())&&
-     (source.match(/[A-Za-z]+/gu)??[]).length>=6&&
-     !preserveInstruction(source)&&
-     !/\b(?:not|never|no|without|except|only|before|after|unless|until|if|when|while|must|shall|should|may|can|cannot|will|would|could|might|do|avoid|left|right|above|below|upward|downward|direction|open|close|remove|install|load|unload|tighten|loosen|apply|clean|wipe|scrub|rinse|wait)\b/iu.test(source)&&
-     primaryIssues.some(x=>['draft-empty','draft-no-target-script','draft-source-echo','protected-anchor-unmatched','english-clause-left'].includes(x))&&
-     spans.length>0&&new Set(spans.map(x=>x.value)).size===spans.length){
-    compactBudget.readingUsed=true;
-    const originalInput=source; // distinct from protected model request, not a fragment
-    const candidate=await call(originalInput,'whole-source-reading-retry');
-    const fixed=alignWholeSentence(candidate,spans);
-    if(fixed!==null&&!modelIssues(fixed).length&&admitsDomainSentence(source,fixed)){
-      let rest=fixed,unique=true;
-      for(const token of spans){
-        const matches=[...rest.matchAll(new RegExp(literal(token.value),'gu'))];
-        if(matches.length!==1){unique=false;break;}
-        rest=rest.replace(token.value,' ');
-      }
-      if(unique&&!/\p{Script=Latin}/u.test(rest)&&(rest.match(/\p{Script=Han}/gu)??[]).length>=4&&/[。.!?]$/u.test(fixed))
-        return {text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-reading-retry'};
     }
   }
   // Never translate isolated gaps: without their object or condition they can invert the operation.
