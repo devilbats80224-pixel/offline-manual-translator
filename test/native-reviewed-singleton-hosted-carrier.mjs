@@ -121,7 +121,7 @@ async function checkActualUi({source,edition,wire,input,view,pages,lane,joint=fa
   if(genericChecks.length){
    for(const q of genericChecks)for(const dpi of [144,216]){
     const names=['original','originalHidden','originalClean','baseline','hidden','expected','output'],read=Object.fromEntries(names.map(name=>[name,raster(q[name],dpi,q.page)]));
-    if(!genericUiPopplerPixels({...read,view:q.view,selected:q.selected,protectedScopes:q.protectedScopes,dpi})){counts.held['ui-'+key.toLowerCase()+'-generic-independent-poppler']=1;return;}
+    if(!genericUiPopplerPixels({...read,view:q.view,selected:q.selected,protectedScopes:q.protectedScopes,vectorScopes:q.vectorScopes,dpi})){counts.held['ui-'+key.toLowerCase()+'-generic-independent-poppler']=1;return;}
    }
    counts['ui'+key+'Generic']++;
    assert.ok(lane==='ordinary'||lane==='sop');counts.uiGenericModes[lane]++;

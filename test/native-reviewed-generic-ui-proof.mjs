@@ -4,7 +4,8 @@ import {createHash} from 'node:crypto';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {nativeItemOwnershipForPage,bindNativeItemOwnershipDocument,nativeStableLineSourceSHAForDocument} from '../src/native-item-ownership.mjs';
 import {reviewedGenericNativeTileBounds} from '../src/native-generic-target-tile.mjs';
-import {preparePureNativeOwnerVisibility} from '../src/pdf-native-scoped-omission.mjs';
+import {preparePureNativeOwnerVisibility,prepareRectVectorOwnerVisibility} from '../src/pdf-native-scoped-omission.mjs';
+import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from '../src/native-rect-vector-source.mjs';
 import {transplantNativeSamePageCleanPrefix} from '../src/native-original-resource-preservation.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),hex=/^[a-f0-9]{64}$/u;
 const exact=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).sort().join(',')===keys.slice().sort().join(',');
@@ -75,13 +76,22 @@ export async function proveGenericUiNativeTranscript({source,edition,candidate,w
    const sourceDocument={fileDigest:edition,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)};
    const {selected,protectedScopes}=bindGenericUiOwners({section,ownership:nativeItemOwnershipForPage(section),reported:r,body:bodies[page],sourceDocument,workerScopes:samePage?binding.scopes:[]});
    const targets=selected.map(q=>({original:q.source,scope:q.scope})),args={pageNumber:page,targets,open,OPS,current:()=>true};
-   const originalProof=await preparePureNativeOwnerVisibility({...args,source,sourceSha:edition});
+   // Classify from independently opened original operators and annotations;
+   // a null/unknown vector certificate never grants a broader source route.
+   const list=await pg.getOperatorList(),annotations=await pg.getAnnotations({intent:'any'}),vector=exactRectVectorSourceWitness({list,OPS,view:pg.view,annotationCount:Array.isArray(annotations)?annotations.length:null});
+   if(vector&&!rectVectorDisjointFromScopes(vector,[...selected.map(q=>q.bounds),...(samePage?binding.scopes:[])]))throw Error('generic-original-vector-overlap');
+   const prepare=vector?prepareRectVectorOwnerVisibility:preparePureNativeOwnerVisibility;
+   const originalProof=await prepare({...args,source,sourceSha:edition});
    if(!originalProof||!same(originalProof.selectedOrdinals,r.ordinals))throw Error('generic-original-group');
+   if(vector&&!exactRectVectorSourcesEqual(vector,originalProof.vectorWitness))throw Error('generic-original-vector');
+   const vectorScopes=vector?vector.rects.map(q=>q.slice()):[];
+   protectedScopes.push(...vectorScopes);
    let expected=originalProof.readOmission(),hidden=originalProof.readVisibility(),baseline=source;
    const originalClean=expected.slice(),originalHidden=hidden.slice();
    if(samePage){
-    const surviving=await preparePureNativeOwnerVisibility({...args,source:workerClean,sourceSha:binding.cleanSha});
+    const surviving=await prepare({...args,source:workerClean,sourceSha:binding.cleanSha});
     if(!surviving||!same(surviving.selectedRawSHAs,originalProof.selectedRawSHAs))throw Error('generic-worker-group');
+    if(vector&&!exactRectVectorSourcesEqual(vector,surviving.vectorWitness))throw Error('generic-worker-vector');
     const common={clean:workerClean,cleanSha:binding.cleanSha,workerFinal:candidate,workerFinalSHA:binding.finalSha,selectedPage:page,current:()=>true};
     const [o,h]=await Promise.all([transplantNativeSamePageCleanPrefix({...common,omitted:surviving.readOmission(),omittedSha:surviving.omissionSHA}),transplantNativeSamePageCleanPrefix({...common,omitted:surviving.readVisibility(),omittedSha:surviving.visibilitySHA})]);
     if(!o||!h)throw Error('generic-worker-transplant');
@@ -89,7 +99,7 @@ export async function proveGenericUiNativeTranscript({source,edition,candidate,w
    }else if(!same(await native(pg),await native(wp)))throw Error('generic-disjoint-worker-transcript');
    const ed=await read(expected),ep=await ed.getPage(page);
    if(!same(await native(ep),await native(fp)))throw Error('generic-final-native-transcript');
-   checks.push({page,view:pg.view.slice(),selected,protectedScopes,original:source,originalHidden,originalClean,baseline,hidden,expected,output});
+   checks.push({page,view:pg.view.slice(),selected,protectedScopes,vectorScopes,original:source,originalHidden,originalClean,baseline,hidden,expected,output});
    // Retain only this source/target receipt; dispose independent tasks.
    const t=tasks.pop();await t.destroy();
   }
@@ -100,19 +110,32 @@ export async function proveGenericUiNativeTranscript({source,edition,candidate,w
 // Independent Poppler RGB. Source hidden/numeric masks agree byte-for-byte;
 // the same exact pixel delta applies beside the worker, including glyph
 // fringe outside nominal advance. Only target draw may be in allowed scope.
-export function genericUiPopplerPixels({original,originalHidden,originalClean,baseline,hidden,expected,output,view,selected,protectedScopes,dpi}={}){
+export function genericUiPopplerPixels({original,originalHidden,originalClean,baseline,hidden,expected,output,view,selected,protectedScopes,vectorScopes=[],dpi}={}){
  const frames=[original,originalHidden,originalClean,baseline,hidden,expected,output],a=original;
- if(!a||!Number.isSafeInteger(a.w)||!Number.isSafeInteger(a.h)||a.w*a.h>13_000_000||frames.some(f=>!f||f.w!==a.w||f.h!==a.h||f.pixels.length!==a.w*a.h*3)||!Array.isArray(selected)||!selected.length||!Array.isArray(protectedScopes))return false;
+ if(!a||!Number.isSafeInteger(a.w)||!Number.isSafeInteger(a.h)||a.w*a.h>13_000_000||frames.some(f=>!f||f.w!==a.w||f.h!==a.h||f.pixels.length!==a.w*a.h*3)||!Array.isArray(selected)||!selected.length||!Array.isArray(protectedScopes)||!Array.isArray(vectorScopes)||vectorScopes.some(q=>!box(q)||!protectedScopes.some(p=>same(p,q))))return false;
  const factor=dpi/72,[x0,y0,x1,y1]=view;if(a.w!==Math.ceil((x1-x0)*factor)||a.h!==Math.ceil((y1-y0)*factor))return false;
  const project=(q,halo=0)=>[Math.floor((q[0]-x0)*factor)-halo,Math.floor((y1-q[3])*factor)-halo,Math.ceil((q[2]-x0)*factor)+halo,Math.ceil((y1-q[1])*factor)+halo],inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
- const allowed=selected.map(q=>project(q.scope)),protectedPixels=protectedScopes.map(q=>project(q,1)),removed=allowed.map(()=>0),added=allowed.map(()=>0),oc=allowed.map(()=>0),ce=allowed.map(()=>0);
+ const allowed=selected.map(q=>project(q.scope)),protectedPixels=protectedScopes.map(q=>project(q,1)),vectorPixels=vectorScopes.map(q=>project(q,1)),removed=allowed.map(()=>0),added=allowed.map(()=>0),oc=allowed.map(()=>0),ce=allowed.map(()=>0);
  if(allowed.some((q,i)=>q[0]<0||q[1]<0||q[2]>a.w||q[3]>a.h||allowed.some((b,j)=>i!==j&&overlap(q,b))||protectedPixels.some(b=>overlap(q,b))))return false;
  const eq=(p,q,i)=>[0,1,2].every(k=>p.pixels[i+k]===q.pixels[i+k]),white=(p,i)=>[0,1,2].every(k=>p.pixels[i+k]===255),dark=(p,i)=>Math.max(...p.pixels.subarray(i,i+3))<128;
+ // Rectangle + halo must agree with original in ALL seven independent
+ // frames, including the prior worker base, even when no later delta
+ // appears. Merge by row, so overlapping rects compare each pixel once
+ // and no full framebuffer times rect-count search or mask allocation.
+ if(vectorPixels.length)for(let y=0;y<a.h;y++){
+  const spans=vectorPixels.filter(q=>y>=q[1]&&y<q[3]).map(q=>[Math.max(0,q[0]),Math.min(a.w,q[2])]).filter(q=>q[0]<q[1]).sort((p,q)=>p[0]-q[0]);
+  let end=0;
+  for(const [l,r] of spans){
+   for(let x=Math.max(l,end);x<r;x++){const i=(y*a.w+x)*3;if(frames.some(f=>!eq(a,f,i)))return false;}
+   end=Math.max(end,r);
+  }
+ }
  for(let i=0;i<a.pixels.length;i+=3){
   if(!eq(originalHidden,originalClean,i)||!eq(hidden,expected,i))return false;
+  const x=i/3%a.w,y=Math.floor(i/3/a.w);
   const d=!eq(a,originalClean,i),workerDelta=!eq(baseline,expected,i),targetDelta=!eq(expected,output,i);
   if(d!==workerDelta)return false;if(!d&&!targetDelta)continue;
-  const x=i/3%a.w,y=Math.floor(i/3/a.w),owner=allowed.findIndex(q=>inside(q,x,y));
+  const owner=allowed.findIndex(q=>inside(q,x,y));
   if(protectedPixels.some(q=>inside(q,x,y)))return false;
   if(d){if(!eq(a,baseline,i)||!white(originalClean,i)||!white(expected,i))return false;if(owner>=0){oc[owner]++;if(dark(a,i))removed[owner]++;}}
   if(targetDelta){if(owner<0||selected[owner].used===false||!white(expected,i))return false;ce[owner]++;if(dark(output,i))added[owner]++;}
