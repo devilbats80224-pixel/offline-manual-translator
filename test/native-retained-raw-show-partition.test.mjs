@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {exactRetainedRawShowPartition} from '../src/native-logical-role-page-omission.mjs';
+const t=x=>[12,0,0,12,x,100],items=[{str:'or ZX4402',transform:t(20),width:60,height:12}];
+const runs=[{i:1,text:'or ',eligible:true,bounds:[20,97.36,39,110.56]},{i:2,text:'ZX4402',eligible:true,bounds:[39,97.36,80,110.56]}];
+test('coalesced raw item binds complete unique ordered source shows without cardinality assumption',()=>{
+ assert.equal(exactRetainedRawShowPartition(runs,{indices:[0]},items),true);
+ for(const bad of [runs.slice(1),runs.slice().reverse(),runs.map((r,i)=>i===1?{...r,bounds:[90,97,130,110]}:r),runs.map((r,i)=>i===1?{...r,text:'ZX4403'}:r)])assert.equal(exactRetainedRawShowPartition(bad,{indices:[0]},items),false);
+ assert.equal(exactRetainedRawShowPartition(runs,{indices:[0,0]},items),false);
+});

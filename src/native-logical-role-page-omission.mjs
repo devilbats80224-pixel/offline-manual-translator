@@ -159,6 +159,25 @@ export async function readNativeLogicalRolePaintInputs(result,source,open,OPS){
  return groups?.every(g=>g.lines.every(Boolean))?groups:null;
 }
 
+// PDF.js may coalesce adjacent native shows into one raw text item. Prove
+// an ordered exhaustive partition by exact text and actual item geometry,
+// including only immediately adjacent native whitespace advances.
+export function exactRetainedRawShowPartition(runs,owner,items){
+ try{
+  if(!Array.isArray(runs)||!runs.length||runs.length>24||!Array.isArray(owner?.indices)||!owner.indices.length||owner.indices.length>24||!Array.isArray(items))return false;
+  let at=0,prev=-1;for(const i of owner.indices){
+   if(!Number.isSafeInteger(i)||i<=prev||i>=items.length)return false;prev=i;
+   const item=items[i],t=item?.transform,needle=typeof item?.str==='string'?normal(item.str):'';
+   if(!needle||!Array.isArray(t)||t.length!==6||!t.every(Number.isFinite)||t[1]!==0||t[2]!==0||t[0]<=0||t[3]<=0||!Number.isFinite(item.width)||item.width<=0||!Number.isFinite(item.height)||item.height<=0)return false;
+   const q=[t[4],t[5]-item.height*.22,t[4]+item.width,t[5]+item.height*.88];
+   for(const j of [i-1,i+1]){const n=items[j],v=n?.transform;if(typeof n?.str==='string'&&n.str.length>0&&!n.str.trim()&&Array.isArray(v)&&v.length===6&&v.every(Number.isFinite)&&v[1]===0&&v[2]===0&&Math.abs(v[5]-t[5])<=.25&&Number.isFinite(n.width)&&n.width>=0){q[0]=Math.min(q[0],v[4]);q[2]=Math.max(q[2],v[4]+n.width);}}
+   let text='',count=0;
+   while(at<runs.length&&text!==needle){const r=runs[at++],part=normal(r.text);if(!part||!r.eligible||!inside(r.bounds,q,.25))return false;text+=part;count++;if(!needle.startsWith(text))return false;}
+   if(!count||text!==needle)return false;
+  }
+  return at===runs.length;
+ }catch{return false;}
+}
 // Exact original retained-literal source transaction; no paint grant.
 export async function prepareRetainedNativeLiteralOmission({source,sourceSha,pageNumber,ordinal,expectedSource,target,open,OPS,current,measure,ownerGeometrySHA,onStage}={}){
  const stageNote=x=>{try{onStage?.(x);}catch{}};let task;try{
@@ -169,7 +188,7 @@ export async function prepareRetainedNativeLiteralOmission({source,sourceSha,pag
   stageNote("source-owner");task=open(sealed.slice());const p=await(await task.promise).getPage(pageNumber),raw=await p.getTextContent(),list=await p.getOperatorList(),{section}=await extractNativePdfPageText({pg:p,raw,view:p.getViewport({scale:1}),p:pageNumber,OPS}),unit=section.units[ordinal],owner=nativeItemOwnershipForPage(section)?.rows[ordinal],transcript=captureBoundedNativeLogicalOmissionTranscript(p,list,OPS);
   if(p.rotate!==0||!unit||unit.orig!==expectedSource||unit.text!==expectedSource||unit.boxes.length!==1||owner?.sourceSHA!==sha(expectedSource)||owner.geometrySHA!==ownerGeometrySHA||owner.role!=='native-extraction-source-items-only'||!transcript||transcript.modes.length||transcript.out.length!==slots.length||(await p.getAnnotations({intent:'any'})).length)return null;
   stageNote("source-show-match");const out=transcript.out,needle=normal(expectedSource),matches=[];for(let i=0;i<out.length;i++){if(!normal(out[i].text))continue;let text='',g=[];for(let j=i;j<Math.min(i+24,out.length);j++){const part=normal(out[j].text);if(!part)continue;if(!out[j].eligible)break;text+=part;g.push(j);if(text===needle){matches.push(g);break;}if(!needle.startsWith(text))break;}}
-  if(matches.length!==1||matches[0].length!==owner.indices.length)return null;const indexes=matches[0],runs=indexes.map(i=>out[i]),marks=pdfVectorMarks(list,OPS),box=unit.boxes[0],right=Math.max(...runs.map(r=>r.bounds[2])),vertical=[Math.min(...runs.map(r=>r.bounds[1])),Math.max(...runs.map(r=>r.bounds[3]))],next=out.filter((r,i)=>!indexes.includes(i)&&r.text.trim()&&r.bounds[0]>right&&r.bounds[1]<vertical[1]&&r.bounds[3]>vertical[0]),rightLimit=Math.min(p.view[2],...next.map(r=>r.bounds[0]))-.75;
+  if(matches.length!==1)return null;const indexes=matches[0],runs=indexes.map(i=>out[i]);if(indexes.length!==owner.indices.length&&!exactRetainedRawShowPartition(runs,owner,raw.items))return null;const marks=pdfVectorMarks(list,OPS),box=unit.boxes[0],right=Math.max(...runs.map(r=>r.bounds[2])),vertical=[Math.min(...runs.map(r=>r.bounds[1])),Math.max(...runs.map(r=>r.bounds[3]))],next=out.filter((r,i)=>!indexes.includes(i)&&r.text.trim()&&r.bounds[0]>right&&r.bounds[1]<vertical[1]&&r.bounds[3]>vertical[0]),rightLimit=Math.min(p.view[2],...next.map(r=>r.bounds[0]))-.75;
   stageNote("source-plan");const plan=planRetainedNativeLiteralGroups({source:expectedSource,target,runs,placement:{y:box.y,size:box.h},rightLimit,measure,neighborScopes:[...out.filter((r,i)=>r.text.trim()&&!indexes.includes(i)).map(r=>r.bounds),...marks.map(m=>m.box)]});if(!plan||!live())return null;
   const chosen=new Set(plan.groups.flatMap(g=>g.sourceOperators)),selected=indexes.filter(i=>chosen.has(out[i].i));if(!selected.length||selected.length===indexes.length)return null;
   stageNote("source-transcript");const before=await inspect(open,OPS,sealed,pageNumber);if(!before||!same(before.transcript.out,out)||!live())return null;
